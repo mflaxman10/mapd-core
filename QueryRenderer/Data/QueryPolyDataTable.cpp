@@ -917,23 +917,12 @@ bool SqlQueryPolyDataTableJSON::hasData() const {
 
 bool SqlQueryPolyDataTableJSON::hasAttribute(const std::string& attrName) const {
   if (_query_was_in_situ) {
-    auto itr = _perGpuData.begin();
-    if (itr == _perGpuData.end()) {
-      return false;
-    }
     const auto vbolayout = getVboQueryDataLayout();
+    if (vbolayout && vbolayout->hasAttribute(attrName)) {
+      return true;
+    }
     const auto ssbolayout = getSsboQueryDataLayout();
-    CHECK(vbolayout);
-    CHECK(ssbolayout);
-    CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
-    CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
-    if (vbolayout->hasAttribute(attrName)) {
-      return true;
-    }
-    if (ssbolayout->hasAttribute(attrName)) {
-      return true;
-    }
-    return false;
+    return ssbolayout && ssbolayout->hasAttribute(attrName);
   }
   return (_sqlCache ? _sqlCache->hasAttribute(attrName) : false);
 }
@@ -941,20 +930,16 @@ bool SqlQueryPolyDataTableJSON::hasAttribute(const std::string& attrName) const 
 std::set<std::string> SqlQueryPolyDataTableJSON::getAllAttrNames() const {
   if (_query_was_in_situ) {
     std::set<std::string> rtn;
-    auto itr = _perGpuData.begin();
-    if (itr == _perGpuData.end()) {
-      return rtn;
-    }
     const auto vbolayout = getVboQueryDataLayout();
+    if (vbolayout) {
+      auto attrs = vbolayout->getAllAttrNames();
+      std::copy(attrs.begin(), attrs.end(), std::inserter(rtn, rtn.end()));
+    }
     const auto ssbolayout = getSsboQueryDataLayout();
-    CHECK(vbolayout);
-    CHECK(ssbolayout);
-    CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
-    auto attrs = vbolayout->getAllAttrNames();
-    std::copy(attrs.begin(), attrs.end(), std::inserter(rtn, rtn.end()));
-    CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
-    attrs = ssbolayout->getAllAttrNames();
-    std::copy(attrs.begin(), attrs.end(), std::inserter(rtn, rtn.end()));
+    if (ssbolayout) {
+      auto attrs = ssbolayout->getAllAttrNames();
+      std::copy(attrs.begin(), attrs.end(), std::inserter(rtn, rtn.end()));
+    }
     return rtn;
   }
   if (!_sqlCache) {
@@ -1045,28 +1030,21 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableJSON::getAttributeDataBuf
 SQLTypeInfo SqlQueryPolyDataTableJSON::getAttributeTypeInfo(
     const std::string& attrName) const {
   if (_query_was_in_situ || _ctx.isLeafRender()) {
-    auto itr = _perGpuData.begin();
-    // all buffers should have the same set of attributes, so only need to check the first
-    // one.
-    RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                      createJSONRefError("Cannot get type info for \"" + attrName +
-                                         "\". There is no line data defined."));
     const auto vbolayout = getVboQueryDataLayout();
-    const auto ssbolayout = getSsboQueryDataLayout();
-    CHECK(vbolayout);
-    CHECK(ssbolayout);
-    if (vbolayout->hasAttribute(attrName)) {
-      CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
+    if (vbolayout && vbolayout->hasAttribute(attrName)) {
       return vbolayout->getAttrSQLTypeInfoRef(attrName);
     }
-    if (ssbolayout->hasAttribute(attrName)) {
-      CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
+
+    const auto ssbolayout = getSsboQueryDataLayout();
+    if (ssbolayout && ssbolayout->hasAttribute(attrName)) {
       return ssbolayout->getAttrSQLTypeInfoRef(attrName);
     }
-    THROW_RUNTIME_EX(
-        createJSONRefError("Cannot get type info for \"" + attrName +
-                           "\". The attribute does not exist in the line data."));
-    return SQLTypeInfo();
+
+    RUNTIME_EX_ASSERT(vbolayout || ssbolayout,
+                      createJSONRefError("Cannot get type for \"" + attrName +
+                                         "\". The poly vega data table has no data."));
+    THROW_RUNTIME_EX(createJSONRefError("Cannot get type for \"" + attrName +
+                                        "\". The attribute does not exist."));
   }
   RUNTIME_EX_ASSERT(_sqlCache,
                     createJSONRefError("Cannot get type info for \"" + attrName +
@@ -1094,34 +1072,24 @@ QueryDataType SqlQueryPolyDataTableJSON::getAttributeType(
 GLBufferAttrType SqlQueryPolyDataTableJSON::getAttributeGLType(
     const std::string& attrName) const {
   if (_query_was_in_situ || _ctx.isLeafRender()) {
-    // all buffers should have the same set of attributes, so only need to check the first
-    // one.
-    auto itr = _perGpuData.begin();
-    RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                      createJSONRefError("Cannot get type for \"" + attrName +
-                                         "\". There is no poly data defined."));
-    bool invbo = false;
     const auto vbolayout = getVboQueryDataLayout();
     const auto ssbolayout = getSsboQueryDataLayout();
-    CHECK(vbolayout);
-    CHECK(ssbolayout);
-    const auto gllayout =
-        ((invbo = vbolayout->hasAttribute(attrName))
-             ? vbolayout->getBufferLayout()
-             : (ssbolayout->hasAttribute(attrName) ? ssbolayout->getBufferLayout()
-                                                   : nullptr));
+    const auto gllayout = (vbolayout && vbolayout->hasAttribute(attrName)
+                               ? vbolayout->getBufferLayout()
+                               : (ssbolayout && ssbolayout->hasAttribute(attrName)
+                                      ? ssbolayout->getBufferLayout()
+                                      : nullptr));
     if (gllayout) {
-      if (invbo) {
-        CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
-      } else {
-        CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
-      }
       return gllayout->getAttributeType(attrName);
     }
+
+    RUNTIME_EX_ASSERT(
+        vbolayout || ssbolayout,
+        createJSONRefError("Cannot get type for \"" + attrName +
+                           "\". The poly table has not been initialized with data yet."));
     THROW_RUNTIME_EX(
         createJSONRefError("Cannot get type for \"" + attrName +
-                           "\". Attribute does not exist in the poly data."));
-    return GLBufferAttrType::INT;
+                           "\". The attribute does not exist in the line data."));
   }
   RUNTIME_EX_ASSERT(_sqlCache,
                     createJSONRefError("Cannot get type for \"" + attrName +
@@ -1135,34 +1103,23 @@ GLBufferAttrType SqlQueryPolyDataTableJSON::getAttributeGLType(
 GLBufferLayoutShPtr SqlQueryPolyDataTableJSON::getAttributeGLDataLayout(
     const std::string& attrName) {
   if (_query_was_in_situ || _ctx.isLeafRender()) {
-    // all buffers should have the same set of attributes, so only need to check the first
-    // one.
-    auto itr = _perGpuData.begin();
-    RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                      createJSONRefError("Cannot get layout for \"" + attrName +
-                                         "\". There is no poly data defined."));
-    bool invbo = false;
     const auto vbolayout = getVboQueryDataLayout();
     const auto ssbolayout = getSsboQueryDataLayout();
-    CHECK(vbolayout);
-    CHECK(ssbolayout);
-    const auto gllayout =
-        ((invbo = vbolayout->hasAttribute(attrName))
-             ? vbolayout->getBufferLayout()
-             : (ssbolayout->hasAttribute(attrName) ? ssbolayout->getBufferLayout()
-                                                   : nullptr));
+    const auto gllayout = (vbolayout && vbolayout->hasAttribute(attrName)
+                               ? vbolayout->getBufferLayout()
+                               : (ssbolayout && ssbolayout->hasAttribute(attrName)
+                                      ? ssbolayout->getBufferLayout()
+                                      : nullptr));
     if (gllayout) {
-      if (invbo) {
-        CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
-      } else {
-        CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
-      }
       return gllayout;
     }
-    THROW_RUNTIME_EX(
-        createJSONRefError("Cannot get layout for \"" + attrName +
-                           "\". Attribute does not exist in the poly data."));
-    return nullptr;
+
+    RUNTIME_EX_ASSERT(vbolayout || ssbolayout,
+                      createJSONRefError("Cannot get the layout for \"" + attrName +
+                                         "\". The poly vega data table has no data."));
+
+    THROW_RUNTIME_EX(createJSONRefError("Cannot get layout for \"" + attrName +
+                                        "\". The attribute does not exist."));
   }
   RUNTIME_EX_ASSERT(_sqlCache,
                     createJSONRefError("Cannot get layout for \"" + attrName +

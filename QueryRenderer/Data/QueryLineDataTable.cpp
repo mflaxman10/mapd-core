@@ -440,22 +440,16 @@ bool SqlQueryLineDataTableJSON::hasAttribute(const std::string& attrName) const 
 
 std::set<std::string> SqlQueryLineDataTableJSON::getAllAttrNames() const {
   std::set<std::string> rtn;
-  auto itr = _perGpuData.begin();
-  if (itr == _perGpuData.end()) {
-    return rtn;
-  }
-
   const auto vbolayout = getVboQueryDataLayout();
+  if (vbolayout) {
+    auto attrs = vbolayout->getAllAttrNames();
+    std::copy(attrs.begin(), attrs.end(), std::inserter(rtn, rtn.end()));
+  }
   const auto ssbolayout = getSsboQueryDataLayout();
-  CHECK(vbolayout);
-  CHECK(ssbolayout);
-  CHECK(!itr->second.vbo || itr->second.vbo->hasBufferLayout(vbolayout));
-  auto attrs = vbolayout->getAllAttrNames();
-  std::copy(attrs.begin(), attrs.end(), std::inserter(rtn, rtn.end()));
-
-  CHECK(!itr->second.ssbo || itr->second.ssbo->hasBufferLayout(ssbolayout));
-  attrs = ssbolayout->getAllAttrNames();
-  std::copy(attrs.begin(), attrs.end(), std::inserter(rtn, rtn.end()));
+  if (ssbolayout) {
+    auto attrs = ssbolayout->getAllAttrNames();
+    std::copy(attrs.begin(), attrs.end(), std::inserter(rtn, rtn.end()));
+  }
 
   return rtn;
 }
@@ -550,10 +544,9 @@ QueryDataType SqlQueryLineDataTableJSON::getAttributeType(
 
 GLBufferAttrType SqlQueryLineDataTableJSON::getAttributeGLType(
     const std::string& attrName) const {
-  bool invbo = false;
   const auto vbolayout = getVboQueryDataLayout();
   const auto ssbolayout = getSsboQueryDataLayout();
-  const auto gllayout = ((invbo = vbolayout && vbolayout->hasAttribute(attrName))
+  const auto gllayout = (vbolayout && vbolayout->hasAttribute(attrName)
                              ? vbolayout->getBufferLayout()
                              : (ssbolayout && ssbolayout->hasAttribute(attrName)
                                     ? ssbolayout->getBufferLayout()
@@ -574,10 +567,9 @@ GLBufferAttrType SqlQueryLineDataTableJSON::getAttributeGLType(
 
 GLBufferLayoutShPtr SqlQueryLineDataTableJSON::getAttributeGLDataLayout(
     const std::string& attrName) {
-  bool invbo = false;
   const auto vbolayout = getVboQueryDataLayout();
   const auto ssbolayout = getSsboQueryDataLayout();
-  const auto gllayout = ((invbo = vbolayout && vbolayout->hasAttribute(attrName))
+  const auto gllayout = (vbolayout && vbolayout->hasAttribute(attrName)
                              ? vbolayout->getBufferLayout()
                              : (ssbolayout && ssbolayout->hasAttribute(attrName)
                                     ? ssbolayout->getBufferLayout()

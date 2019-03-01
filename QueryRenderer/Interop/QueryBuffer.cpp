@@ -3,11 +3,14 @@
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Drivers/GL/Resources/GLBaseBuffer.h>
 
-using namespace gl;  // note, we need to do this before importing from cudaGL.h
-
 #ifdef HAVE_CUDA
-#include <cudaGL.h>
 #include "../Utils/CudaUtils.h"
+// don't reorder
+#include <cuda.h>
+#if CUDA_VERSION < 10010
+using namespace gl;  // note, we need to do this before importing from cudaGL.h
+#endif               // CUDA_VERSION < 10010
+#include <cudaGL.h>
 #endif  // HAVE_CUDA
 
 namespace QueryRenderer {

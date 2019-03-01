@@ -1,6 +1,8 @@
 #ifndef GFXDRIVER_COLORS_BASECOLOR4F_H_
 #define GFXDRIVER_COLORS_BASECOLOR4F_H_
 
+#include <glbinding/gl/enum.h>
+
 #include "Types.h"
 #include "Utils.h"
 

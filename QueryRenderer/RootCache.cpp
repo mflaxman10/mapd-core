@@ -17,13 +17,13 @@
 
 #include <chrono>
 
-using namespace gl;  // note, we need to do this before importing from cudaGL.h
-
 #ifdef HAVE_CUDA
+// don't reorder
 #include <cuda.h>
+#if CUDA_VERSION < 10010
+using namespace gl;  // note, we need to do this before importing from cudaGL.h
+#endif               // CUDA_VERSION < 10010
 #include <cudaGL.h>
-#else
-#include <Shared/nocuda.h>
 #endif  // HAVE_CUDA
 
 namespace QueryRenderer {

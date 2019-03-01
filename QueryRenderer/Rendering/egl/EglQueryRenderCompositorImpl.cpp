@@ -15,11 +15,12 @@
 
 #include <boost/algorithm/string/replace.hpp>
 
-using namespace gl;  // note, we need to do this before importing from cudaGL.h
-
 #ifdef HAVE_CUDA
-#include <cudaGL.h>
 #include "../../Utils/CudaUtils.h"
+#if CUDA_VERSION < 10010
+using namespace gl;  // note, we need to do this before importing from cudaGL.h
+#endif               // CUDA_VERSION < 10010
+#include <cudaGL.h>
 #endif  // HAVE_CUDA
 
 namespace QueryRenderer {
@@ -113,7 +114,7 @@ void copyTextureToTextureArray(
 CUgraphicsResource initCudaGraphicsResource(
     const GpuId gpuId,
     const GLuint glTexId,
-    const GLenum glTarget,
+    const gl::GLenum glTarget,
     unsigned int usageFlags = CU_GRAPHICS_REGISTER_FLAGS_NONE) {
   CUdevice ctxDevice;
 
@@ -126,7 +127,8 @@ CUgraphicsResource initCudaGraphicsResource(
                         std::to_string(ctxDevice) + ".");
 
   CUgraphicsResource rsrc;
-  auto result = cuGraphicsGLRegisterImage(&rsrc, glTexId, glTarget, usageFlags);
+  auto result = cuGraphicsGLRegisterImage(
+      &rsrc, glTexId, static_cast<GLenum>(glTarget), usageFlags);
 
   if (result == CUDA_ERROR_UNKNOWN || result == CUDA_ERROR_NOT_SUPPORTED) {
     throw ::GfxDriver::OutOfGpuMemoryError(
@@ -337,7 +339,7 @@ void EglQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRende
 
   // TODO(croot): automate the texture image unit binding
   auto lastUsedImgUnit = _shader->setSamplerArrayTextureImageUnit(
-      "rgbaArraySampler", GL_TEXTURE0, numSamples);
+      "rgbaArraySampler", static_cast<gl::GLenum>(GL_TEXTURE0), numSamples);
   _shader->setSamplerTextureImageUnit("id1AArraySampler", lastUsedImgUnit + 1);
   _shader->setSamplerTextureImageUnit("id1BArraySampler", lastUsedImgUnit + 2);
   _shader->setSamplerTextureImageUnit("id2ArraySampler", lastUsedImgUnit + 3);
@@ -357,8 +359,8 @@ void EglQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRende
   _rgbaRsrcs.resize(numSamples);
 
   for (size_t i = 0; i < numSamples; ++i) {
-    _rgbaTextureArrays[i] =
-        rsrcMgr.createTexture2dArray(width, height, depth, GL_RGBA8, 1, sampleProps);
+    _rgbaTextureArrays[i] = rsrcMgr.createTexture2dArray(
+        width, height, depth, static_cast<gl::GLenum>(GL_RGBA8), 1, sampleProps);
     _rgbaRsrcs[i] = initCudaGraphicsResource(gpuId,
                                              _rgbaTextureArrays[i]->getId(),
                                              _rgbaTextureArrays[i]->getTarget(),
@@ -366,24 +368,24 @@ void EglQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRende
   }
 
   if (doHitTest()) {
-    _id1ATextureArray =
-        rsrcMgr.createTexture2dArray(width, height, depth, GL_R32UI, 1, sampleProps);
+    _id1ATextureArray = rsrcMgr.createTexture2dArray(
+        width, height, depth, static_cast<gl::GLenum>(GL_R32UI), 1, sampleProps);
     _id1ARsrc = initCudaGraphicsResource(gpuId,
                                          _id1ATextureArray->getId(),
                                          _id1ATextureArray->getTarget(),
                                          CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
 
     if (supportsInt64) {
-      _id1BTextureArray =
-          rsrcMgr.createTexture2dArray(width, height, depth, GL_R32UI, 1, sampleProps);
+      _id1BTextureArray = rsrcMgr.createTexture2dArray(
+          width, height, depth, static_cast<gl::GLenum>(GL_R32UI), 1, sampleProps);
       _id1BRsrc = initCudaGraphicsResource(gpuId,
                                            _id1BTextureArray->getId(),
                                            _id1BTextureArray->getTarget(),
                                            CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
     }
 
-    _id2TextureArray =
-        rsrcMgr.createTexture2dArray(width, height, depth, GL_R32I, 1, sampleProps);
+    _id2TextureArray = rsrcMgr.createTexture2dArray(
+        width, height, depth, static_cast<gl::GLenum>(GL_R32I), 1, sampleProps);
     _id2Rsrc = initCudaGraphicsResource(gpuId,
                                         _id2TextureArray->getId(),
                                         _id2TextureArray->getTarget(),
@@ -671,15 +673,15 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
     auto& rsrcMgr = OpenGLContext::getGLFromDevice(_deviceContext)->getResourceManager();
     auto shaderBuilder = _deviceContext.getShaderBuilder();
 
-    _accumulationCpTextureArray =
-        rsrcMgr.createTexture2dArray(width, height, depth, GL_R32UI);
+    _accumulationCpTextureArray = rsrcMgr.createTexture2dArray(
+        width, height, depth, static_cast<gl::GLenum>(GL_R32UI));
     _accumulationCpRsrc =
         initCudaGraphicsResource(gpuId,
                                  _accumulationCpTextureArray->getId(),
                                  _accumulationCpTextureArray->getTarget(),
                                  CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
-    _accumulationTextureArray =
-        rsrcMgr.createTexture2dArray(width, height, depth, GL_R32UI);
+    _accumulationTextureArray = rsrcMgr.createTexture2dArray(
+        width, height, depth, static_cast<gl::GLenum>(GL_R32UI));
     _accumulatorShader = rsrcMgr.createShader(
         shaderBuilder->getTemplate("Rendering/multiGpuComposite.vert"),
         shaderBuilder->getTemplate("Rendering/multiGpuCompositeAccumulator.frag"));
@@ -924,7 +926,9 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
 
     // clear out the accumulation texture the first time
     if (accumulatorCnt == 0 && gpuCnt == 0) {
-      _accumulationTextureArray->clear(GL_RED_INTEGER, GL_UNSIGNED_INT, nullptr);
+      _accumulationTextureArray->clear(static_cast<gl::GLenum>(GL_RED_INTEGER),
+                                       static_cast<gl::GLenum>(GL_UNSIGNED_INT),
+                                       nullptr);
     }
 
     // deactivate writing to the id/depth buffers - do that by disabling hit/depth
@@ -936,7 +940,8 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
     _framebufferPtr->bind();
     auto glContext = OpenGLContext::getGLFromDevice(_deviceContext);
     glContext->bindShader(_accumulatorShader);
-    _accumulatorShader->setSamplerTextureImageUnit("accumulatorSampler", GL_TEXTURE0);
+    _accumulatorShader->setSamplerTextureImageUnit("accumulatorSampler",
+                                                   static_cast<gl::GLenum>(GL_TEXTURE0));
     _accumulatorShader->setSamplerAttribute("accumulatorSampler",
                                             _accumulationCpTextureArray);
     _accumulatorShader->setImageLoadStoreAttribute("inTxPixelCounter",
@@ -945,18 +950,19 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
     glContext->bindVertexArray(_vao);
 
     // NOTE: the blend equations should have been set in QueryRenderer
-    glContext->enable(GL_BLEND);
+    glContext->enable(static_cast<gl::GLenum>(GL_BLEND));
 
     // no multisampling, so force-disable any sample shading
-    const auto multisampleEnabled = glContext->getAttr<bool>(GL_MULTISAMPLE);
-    glContext->disable(GL_MULTISAMPLE);
+    const auto multisampleEnabled =
+        glContext->getAttr<bool>(static_cast<gl::GLenum>(GL_MULTISAMPLE));
+    glContext->disable(static_cast<gl::GLenum>(GL_MULTISAMPLE));
 
     glContext->setViewport(0, 0, width, height);
 
-    glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
+    glContext->drawVertexBuffers(static_cast<gl::GLenum>(GL_TRIANGLE_STRIP));
 
     // TODO(croot): push/pop state
-    glContext->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
+    glContext->setEnabled(static_cast<gl::GLenum>(GL_MULTISAMPLE), multisampleEnabled);
 
     // reset framebuffer hit/depth settings
     _framebufferPtr->setHitTest(currHitTest);
@@ -1144,7 +1150,7 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
 
   if (accumulatorScalePtr) {
     // NOTE: the blend equations should have been set in QueryRenderer
-    glContext->enable(GL_BLEND);
+    glContext->enable(static_cast<gl::GLenum>(GL_BLEND));
 
     if (!_passCompleteOverrideCB) {
       accumulatorScalePtr->renderAccumulation(
@@ -1186,7 +1192,7 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
 
   // When multi-sampling, we want to read from all the samples too,
   // so enable sample shading to enforce that.
-  glContext->enable(GL_MULTISAMPLE);
+  glContext->enable(static_cast<gl::GLenum>(GL_MULTISAMPLE));
   _shader->setSamplerArrayAttribute("rgbaArraySampler", _rgbaTextureArrays);
   _shader->setUniformAttribute("rgbaArraySize", renderUsedGpus.size());
 
@@ -1209,7 +1215,7 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
 
   _shader->setSubroutine(
       "Compositor", (accumulatorScalePtr ? "compositeAccumulatorIds" : "compositeColor"));
-  glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
+  glContext->drawVertexBuffers(static_cast<gl::GLenum>(GL_TRIANGLE_STRIP));
 
   if (_passCompleteOverrideCB) {
     _passCompleteOverrideCB(renderUsedGpus,

@@ -3,16 +3,20 @@ struct TDictRef {
   2: i32 dictId
 }
 
+exception TSDSException {
+  1: string error_msg
+}
+
 service RemoteStringDictionary {
-  void create(1: TDictRef dict_ref, 2: bool is_temp)
-  void drop(1: TDictRef dict_ref)
-  i32 get(1: string str, 2: TDictRef dict_ref)
-  string get_string(1: i32 string_id, 2: TDictRef dict_ref)
-  i64 storage_entry_count(1: TDictRef dict_ref)
-  list<i32> get_like(1: string pattern, 2: bool icase, 3: bool is_simple, 4: string escape, 5: i64 generation, 6: TDictRef dict_ref)
-  list<i32> get_compare(1: string pattern, 4: string comp_operator, 5: i64 generation, 6: TDictRef dict_ref)  
-  list<i32> get_regexp_like(1: string pattern, 2: string escape, 3: i64 generation, 4: TDictRef dict_ref)
-  list<i32> get_or_add_bulk(1: list<string> strings, 2: TDictRef dict_ref)
-  list<i32> translate_string_ids(1: TDictRef dest_dict_ref, 2: list<i32> source_ids, 3: TDictRef source_dict_, 4: i32 dest_generation)
-  bool checkpoint(1: TDictRef dict_id)
+  void create(1: TDictRef dict_ref, 2: bool is_temp) throws (1: TSDSException e)
+  void drop(1: TDictRef dict_ref) throws (1: TSDSException e)
+  i32 get(1: string str, 2: TDictRef dict_ref) throws (1: TSDSException e)
+  string get_string(1: i32 string_id, 2: TDictRef dict_ref) throws (1: TSDSException e)
+  i64 storage_entry_count(1: TDictRef dict_ref) throws (1: TSDSException e)
+  list<i32> get_like(1: string pattern, 2: bool icase, 3: bool is_simple, 4: string escape, 5: i64 generation, 6: TDictRef dict_ref) throws (1: TSDSException e)
+  list<i32> get_compare(1: string pattern, 4: string comp_operator, 5: i64 generation, 6: TDictRef dict_ref) throws (1: TSDSException e)
+  list<i32> get_regexp_like(1: string pattern, 2: string escape, 3: i64 generation, 4: TDictRef dict_ref) throws (1: TSDSException e)
+  list<i32> get_or_add_bulk(1: list<string> strings, 2: TDictRef dict_ref) throws (1: TSDSException e)
+  list<i32> translate_string_ids(1: TDictRef dest_dict_ref, 2: list<i32> source_ids, 3: TDictRef source_dict_, 4: i32 dest_generation) throws (1: TSDSException e)
+  bool checkpoint(1: TDictRef dict_id) throws (1: TSDSException e)
 }

@@ -25,6 +25,13 @@
 #include <string>
 #include <unordered_map>
 
+void throw_sds_exception(const std::string& errstr) {
+  TSDSException ex;
+  ex.error_msg = errstr;
+  LOG(ERROR) << ex.error_msg;
+  throw ex;
+}
+
 namespace {
 
 class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
@@ -33,7 +40,7 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     LOG(INFO) << "Remote String Dictionary Started, base_path : " << base_path_;
   }
 
-  void create(const TDictRef& dict_ref, const bool is_temp) noexcept override {
+  void create(const TDictRef& dict_ref, const bool is_temp) override {
     const DictRef ref(dict_ref.dbId, dict_ref.dictId);
     auto dict_path = base_path_ / ("DB_" + std::to_string(ref.dbId) + "_DICT_" +
                                    std::to_string(ref.dictId));
@@ -43,13 +50,13 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     createDictionaryFromPath(ref, dict_path, is_temp);
   }
 
-  void drop(const TDictRef& dict_ref) noexcept override {
+  void drop(const TDictRef& dict_ref) override {
     mapd_lock_guard<mapd_shared_mutex> write_lock(string_dictionaries_mutex_);
     auto dict_path = base_path_ / ("DB_" + std::to_string(dict_ref.dbId) + "_DICT_" +
                                    std::to_string(dict_ref.dictId));
     DictRef ref(dict_ref.dbId, dict_ref.dictId);
     const auto deleted = string_dictionaries_.erase(ref);
-    if (deleted != 1) {
+    if (size_t(1) != deleted) {
       LOG(ERROR) << "Tried to Drop Dictionary " << dict_path
                  << " but it does not exist, please run VALIDATE on your cluster";
     }
@@ -57,19 +64,19 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     File_Namespace::renameForDelete(dict_path.string());
   }
 
-  int32_t get(const std::string& str, const TDictRef& dict_ref) noexcept override {
+  int32_t get(const std::string& str, const TDictRef& dict_ref) override {
     const DictRef ref(dict_ref.dbId, dict_ref.dictId);
     return getStringDictionary(ref)->getIdOfString(str);
   }
 
   void get_string(std::string& _return,
                   const int32_t string_id,
-                  const TDictRef& dict_ref) noexcept override {
+                  const TDictRef& dict_ref) override {
     const DictRef ref(dict_ref.dbId, dict_ref.dictId);
     _return = getStringDictionary(ref)->getString(string_id);
   }
 
-  int64_t storage_entry_count(const TDictRef& dict_ref) noexcept override {
+  int64_t storage_entry_count(const TDictRef& dict_ref) override {
     const DictRef ref(dict_ref.dbId, dict_ref.dictId);
     return getStringDictionary(ref)->storageEntryCount();
   }
@@ -81,7 +88,9 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
                 const std::string& escape,
                 const int64_t generation,
                 const TDictRef& dict_ref) override {
-    CHECK_EQ(size_t(1), escape.size());
+    if (size_t(1) != escape.size()) {
+      throw_sds_exception("Expected a 1-character escape");
+    }
     const DictRef ref(dict_ref.dbId, dict_ref.dictId);
     _return = getStringDictionary(ref)->getLike(
         pattern, icase, is_simple, escape.front(), generation);
@@ -92,7 +101,9 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
                    const std::string& comp_operator,
                    const int64_t generation,
                    const TDictRef& dict_ref) override {
-    CHECK_LE(comp_operator.size(), size_t(2));
+    if (comp_operator.size() > size_t(2)) {
+      throw_sds_exception("Expected a comparison operator of up to 2 characters");
+    }
     const DictRef ref(dict_ref.dbId, dict_ref.dictId);
     _return = getStringDictionary(ref)->getCompare(pattern, comp_operator, generation);
   }
@@ -102,7 +113,9 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
                        const std::string& escape,
                        const int64_t generation,
                        const TDictRef& dict_ref) override {
-    CHECK_EQ(size_t(1), escape.size());
+    if (size_t(1) != escape.size()) {
+      throw_sds_exception("Expected a 1-character escape");
+    }
     const DictRef ref(dict_ref.dbId, dict_ref.dictId);
     _return =
         getStringDictionary(ref)->getRegexpLike(pattern, escape.front(), generation);
@@ -125,13 +138,15 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
                             const TDictRef& source_dict_ref,
                             const int32_t dest_generation) override {
     const DictRef d_ref(dest_dict_ref.dbId, dest_dict_ref.dictId);
-    const DictRef s_ref(source_dict_ref.dbId, dest_dict_ref.dictId);
+    const DictRef s_ref(source_dict_ref.dbId, source_dict_ref.dictId);
 
     auto dest_dict = getStringDictionary(d_ref);
     auto source_dict = getStringDictionary(s_ref);
     dest_ids.reserve(source_ids.size());
     for (const int32_t source_id : source_ids) {
-      CHECK_GE(source_id, 0);
+      if (source_id < 0) {
+        throw_sds_exception("Unexpected negative source ID");
+      }
       dest_ids.push_back(truncate_to_generation(
           dest_dict->getIdOfString(source_dict->getString(source_id)), dest_generation));
     }
@@ -173,7 +188,10 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     auto clock_begin = timer_start();
     const auto it_ok = string_dictionaries_.emplace(
         ref, boost::make_unique<StringDictionary>(dict_path.string(), is_temp, true));
-    CHECK(it_ok.second);
+    if (!it_ok.second) {
+      throw_sds_exception("Duplicate dict_ref " + std::to_string(ref.dbId) + "+" +
+                          std::to_string(ref.dictId));
+    }
     LOG(INFO) << "Dictionary Initialization for DB " << dict_ref.dbId << " DICT_ID "
               << dict_ref.dictId << " took " << timer_stop(clock_begin) << " ms ";
     return (*it_ok.first).second.get();

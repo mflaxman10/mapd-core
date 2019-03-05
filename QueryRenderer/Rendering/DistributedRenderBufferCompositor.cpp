@@ -281,14 +281,16 @@ void DistributedRenderBufferCompositor::render(
               CHECK(markConfigs.size() >= 1 && markConfigs[0]->hasAccumulator());
               auto scalePtr = markConfigs[0]->getAccumulatorScale();
               CHECK(scalePtr);
-              scalePtr->_initGpuResources(ctx, true);
+              auto accumRender = scalePtr->getAccumRender();
+              CHECK(accumRender);
+              accumRender->initGpuResources(ctx, true);
 
               glContext->bindFramebuffer(rndrFbo,
                                          ::GfxDriver::GL::FboBind::READ_AND_DRAW);
               rndrFbo->setEnabledAttachments({GL_COLOR_ATTACHMENT0});
               rndrFbo->activateEnabledAttachmentsForDrawing();
               glContext->clearAll();
-              scalePtr->renderAccumulation(
+              accumRender->render(
                   glContext, deviceContext.getGpuId(), _accumulationTextureArray);
 
               // run an antialiasing pass only for accumulation layers

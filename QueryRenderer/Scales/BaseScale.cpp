@@ -2,227 +2,129 @@
 #include "ScaleRef.h"
 #include "Utils.h"
 
-#include "../Rendering/QueryAccumTxPool.h"
 #include "../Utils/ShaderUtils.h"
-
-#include <GfxDriver/Drivers/GL/GLResourceManager.h>
-#include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/Drivers/GL/Resources/GLTexture2dArray.h>
 
 #include <GfxDriver/ShaderCompiler/Builder.h>
 
-using namespace gl;
-
 namespace QueryRenderer {
-
-ScaleInterpType getScaleInterpTypeFromJSONObj(const QueryRendererContext& ctx,
-                                              const JSONLocation& json_loc) {
-  CHECK(json_loc.isValid() && json_loc.isObject())
-      << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
-  auto interp_loc = json_loc.getMember(JSONSchema_v1::Scales::kInterpolatorProp);
-  if (!interp_loc.isValid()) {
-    return ScaleInterpType::UNDEFINED;
-  }
-
-  RUNTIME_EX_ASSERT(
-      interp_loc.isString(),
-      RapidJSONUtils::createJsonParseError(
-          interp_loc,
-          "Scale interpolators must be a string of one of the following: [" +
-              boost::algorithm::join(getScaleInterpTypes(), ", ") + "]"));
-
-  const auto strVal = std::string(interp_loc.getString());
-  static std::vector<std::regex> interpRegex;
-  if (!interpRegex.size()) {
-    auto interpStrings = getScaleInterpTypes();
-    for (auto& interpStr : interpStrings) {
-      interpRegex.emplace_back("^\\s*" + interpStr + "\\s*$",
-                               std::regex_constants::icase);
-    }
-  }
-
-  for (size_t i = 0; i < interpRegex.size(); ++i) {
-    if (std::regex_match(strVal, interpRegex[i])) {
-      return static_cast<ScaleInterpType>(i);
-    }
-  }
-
-  THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-      interp_loc,
-      "Interpolator \"" + strVal +
-          "\" is not a supported interpolator type. Supported validators are [" +
-          boost::algorithm::join(getScaleInterpTypes(), ", ") + "]"));
-  return ScaleInterpType::UNDEFINED;
-}
-
-const size_t BaseScale::maxAccumTextures = 30;
-size_t BaseScale::convertNumAccumValsToNumAccumTextures(const size_t numAccumVals,
-                                                        const AccumulatorType accumType) {
-  switch (accumType) {
-    case AccumulatorType::DENSITY:
-      return 1;
-    case AccumulatorType::PCT:
-      return 2;
-    case AccumulatorType::BLEND:
-    case AccumulatorType::MIN:
-    case AccumulatorType::MAX:
-      return (numAccumVals + 1) / 2;
-    case AccumulatorType::UNDEFINED:
-      return 0;
-    case AccumulatorType::ALL:
-      CHECK(false);
-  }
-  return 0;
-}
-
-size_t BaseScale::convertNumAccumTexturesToNumAccumVals(const size_t numAccumTxts,
-                                                        const AccumulatorType accumType) {
-  RUNTIME_EX_ASSERT(
-      accumType != AccumulatorType::DENSITY && accumType != AccumulatorType::PCT,
-      "Cannot determine the number of accumulator values from a density/pct accumulator "
-      "type.");
-  return numAccumTxts * 2;
-}
-
-::GfxDriver::GL::TypeGLShPtr BaseScale::getPctAccumulatorTypeGL(
-    BaseScale* scalePtr,
-    const std::unique_ptr<AnyDataType>& pctCatValPtr) {
-  CHECK(scalePtr);
-  if (pctCatValPtr) {
-    const auto supports_int64 = scalePtr->_ctx.supportsInt64();
-    switch (pctCatValPtr->getType()) {
-      case QueryDataType::UINT:
-        return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::UINT>::type>::getTypeGLPtr(supports_int64);
-        break;
-      case QueryDataType::INT:
-        return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::INT>::type>::getTypeGLPtr(supports_int64);
-        break;
-      case QueryDataType::FLOAT:
-        return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::FLOAT>::type>::getTypeGLPtr(supports_int64);
-        break;
-      case QueryDataType::DOUBLE:
-        return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::DOUBLE>::type>::getTypeGLPtr(supports_int64);
-        break;
-      case QueryDataType::UINT64:
-        return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::UINT64>::type>::getTypeGLPtr(supports_int64);
-        break;
-      case QueryDataType::INT64:
-        return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::INT64>::type>::getTypeGLPtr(supports_int64);
-        break;
-      default:
-        THROW_RUNTIME_EX("A percent accumulation scale with a category value of type " +
-                         to_string(pctCatValPtr->getType()) + " is not supported.");
-    }
-  }
-  return nullptr;
-}
-
-void BaseScale::updatePctAccumulatorShaderSrc(
-    std::string& shaderCode,
-    BaseScale* scalePtr,
-    const std::unique_ptr<AnyDataType>& pctCatValPtr,
-    const std::unique_ptr<AnyDataType>& pctMarginValPtr) {
-  CHECK(scalePtr && pctCatValPtr &&
-        (!pctMarginValPtr || pctCatValPtr->getType() == pctMarginValPtr->getType()));
-  auto typeGLPtr = getPctAccumulatorTypeGL(scalePtr, pctCatValPtr);
-  boost::replace_first(shaderCode, "<domainType>", typeGLPtr->glslType());
-  boost::replace_all(shaderCode,
-                     "<domainTypeEnum>",
-                     std::to_string(static_cast<int>(typeGLPtr->glslGLType())));
-}
-
-template <typename T>
-static void bindPctUniforms(::GfxDriver::GL::GLShader* activeShader,
-                            BaseScale* scalePtr,
-                            const std::string& extraSuffix,
-                            const std::unique_ptr<AnyDataType>& pctCatValPtr,
-                            const std::unique_ptr<AnyDataType>& pctMarginValPtr) {
-  CHECK(scalePtr && pctCatValPtr &&
-        (!pctMarginValPtr || pctCatValPtr->getType() == pctMarginValPtr->getType()));
-  activeShader->setUniformAttribute<T>(
-      scalePtr->getPctAccumCategoryUniformName() + extraSuffix,
-      pctCatValPtr->getVal<T>());
-  activeShader->setUniformAttribute<T>(
-      scalePtr->getPctAccumMarginUniformName() + extraSuffix,
-      pctMarginValPtr ? pctMarginValPtr->getVal<T>() : (T)0);
-}
-
-void BaseScale::bindPctAccumulatorUniforms(
-    ::GfxDriver::GL::GLShader* activeShader,
-    BaseScale* scalePtr,
-    const std::string& extraSuffix,
-    const std::unique_ptr<AnyDataType>& pctCatValPtr,
-    const std::unique_ptr<AnyDataType>& pctMarginValPtr) {
-  CHECK(scalePtr && pctCatValPtr);
-  switch (pctCatValPtr->getType()) {
-    case QueryDataType::UINT:
-      bindPctUniforms<QueryDataTypeSelector<QueryDataType::UINT>::type>(
-          activeShader, scalePtr, extraSuffix, pctCatValPtr, pctMarginValPtr);
-      break;
-    case QueryDataType::INT:
-      bindPctUniforms<QueryDataTypeSelector<QueryDataType::INT>::type>(
-          activeShader, scalePtr, extraSuffix, pctCatValPtr, pctMarginValPtr);
-      break;
-    case QueryDataType::FLOAT:
-      bindPctUniforms<QueryDataTypeSelector<QueryDataType::FLOAT>::type>(
-          activeShader, scalePtr, extraSuffix, pctCatValPtr, pctMarginValPtr);
-      break;
-    case QueryDataType::DOUBLE:
-      bindPctUniforms<QueryDataTypeSelector<QueryDataType::DOUBLE>::type>(
-          activeShader, scalePtr, extraSuffix, pctCatValPtr, pctMarginValPtr);
-      break;
-    case QueryDataType::UINT64:
-      bindPctUniforms<QueryDataTypeSelector<QueryDataType::UINT64>::type>(
-          activeShader, scalePtr, extraSuffix, pctCatValPtr, pctMarginValPtr);
-      break;
-    case QueryDataType::INT64:
-      bindPctUniforms<QueryDataTypeSelector<QueryDataType::INT64>::type>(
-          activeShader, scalePtr, extraSuffix, pctCatValPtr, pctMarginValPtr);
-      break;
-    default:
-      THROW_RUNTIME_EX("A percent accumulation scale with a category value of type " +
-                       to_string(pctCatValPtr->getType()) +
-                       " is not supported. Cannot bind attributes.");
-  }
-}
 
 BaseScale::BaseScale(const JSONLocation& json_loc,
                      QueryRendererContext& ctx,
                      const std::string& name,
-                     const ScaleType type,
-                     const bool allowsAccumulator,
-                     const uint8_t accumTypeMask)
+                     const ScaleType type)
     : JSONRefObject(ctx, RefType::SCALE, name, json_loc.getPathRef())
     , _type(type)
-    , _domainTypeGL(nullptr)
-    , _rangeTypeGL(nullptr)
-    , _allowsAccumulator(allowsAccumulator)
-    , _useNullVal(false)
-    , _accumType(AccumulatorType::UNDEFINED)
-    , _accumTypeChanged(false)
-    , _accumTypeMask(accumTypeMask)
-    , _numAccumulatorVals(0)
-    , _numAccumulatorValsChanged(false)
-    , _numAccumulatorTxtsChanged(false)
-    , _numMinStdDev(0)
-    , _minDensity(0)
-    , _findMinDensity(false)
-    , _numMaxStdDev(0)
-    , _maxDensity(0)
-    , _findMaxDensity(false)
-    , _findStdDev(false)
-    , _pctAccumChanged(false)
-    , _justBuilt(false)
+    , _drChangedFlags(ScaleDRChangedFlags::None)
+    , _accumulatorChanged(false)
     , _markedForDeletion(false) {}
 
-BaseScale::~BaseScale() {
-  _clearResources();
+BaseScale::~BaseScale() {}
+
+void BaseScale::setScaleImpl(ScaleImplUqPtr scalePtr) {
+  CHECK(_implPtr == nullptr);
+  _implPtr = std::move(scalePtr);
+}
+
+void BaseScale::setDomainData(ScaleDomainRangeDataUqPtr domainDataPtr) {
+  _domainDataPtr = std::move(domainDataPtr);
+  _domainDataPtr->setParentScale(this);
+  _domainTypeGL = _domainDataPtr->getTypeGL();
+}
+void BaseScale::setRangeData(ScaleDomainRangeDataUqPtr rangeDataPtr) {
+  _rangeDataPtr = std::move(rangeDataPtr);
+  _rangeDataPtr->setParentScale(this);
+  _rangeTypeGL = _rangeDataPtr->getTypeGL();
+}
+
+bool BaseScale::updateFromJSONObj(const JSONLocation& json_loc) {
+  bool domainRangeUpdated = false;
+  if (!_ctx.isJSONCacheUpToDate(_jsonPath, json_loc)) {
+    RUNTIME_EX_ASSERT(
+        json_loc.isObject(),
+        RapidJSONUtils::createJsonParseError(json_loc, "Scale items must be objects."));
+
+    // Update implementation first - allowing validate and convert functions to
+    // properly initialize before updating input DomainRangeData objects
+    _implPtr->_updateFromJSONObj(json_loc);
+
+    // Update DomainRangeData inputs
+    _drChangedFlags |= _implPtr->_updateDRDataFromJSONObj(json_loc);
+    domainRangeUpdated = _drChangedFlags != ScaleDRChangedFlags::None;
+
+    if (hasDomainDataChanged()) {
+      _domainOverrideData.reset();
+    }
+
+    if (hasRangeDataChanged()) {
+      _rangeOverrideData.reset();
+    }
+
+    // Final parse cleanup and validation
+    if (domainRangeUpdated) {
+      _implPtr->_postDRDataJSONUpdate(json_loc);
+    }
+
+    // Implementation specific null handling
+    _implPtr->_initNullValueFromJSONObj(json_loc);
+
+    // Update the accumulator (create/validate/destroy)
+    // TODO(scb): Ideally this call can be moved out of BaseScale and handled by QRC
+    if (_implPtr->_allowsAccumulation()) {
+      const bool accumUpdated = _updateAccumulatorFromJSONObj(json_loc);
+      domainRangeUpdated = domainRangeUpdated || accumUpdated;
+      QueryDataType dtype = getDomainDataType();
+      RUNTIME_EX_ASSERT(
+          getAccumulatorType() != AccumulatorType::DENSITY ||
+              dtype == QueryDataType::FLOAT || dtype == QueryDataType::DOUBLE,
+          RapidJSONUtils::createJsonParseError(
+              json_loc,
+              "Density accumulator scales must have floats/doubles as its domain "
+              "values which are used as percentages of the final accumulation "
+              "counts."));
+    }
+
+  } else if (_jsonPath != json_loc.getPathRef()) {
+    _drChangedFlags = ScaleDRChangedFlags::None;
+    _domainDataPtr->updateJSONPath(json_loc.getPathRef(), false);
+    _rangeDataPtr->updateJSONPath(json_loc.getPathRef(), false);
+  }
+  _setJSONPathRef(json_loc.getPathRef());
+
+  return domainRangeUpdated;
+}
+
+const BaseScaleDomainRangeData* BaseScale::getDomainData(const bool getOrig) const {
+  if (!getOrig && _domainOverrideData.dataPtr) {
+    return _domainOverrideData.dataPtr.get();
+  }
+  return _domainDataPtr.get();
+};
+
+const BaseScaleDomainRangeData* BaseScale::getRangeData(const bool getOrig) const {
+  if (!getOrig && _rangeOverrideData) {
+    return _rangeOverrideData.get();
+  }
+  return _rangeDataPtr.get();
+};
+
+QueryDataType BaseScale::getDomainDataType() const {
+  return _domainDataPtr->getType();
+}
+QueryDataType BaseScale::getRangeDataType() const {
+  return _rangeDataPtr->getType();
+}
+
+::GfxDriver::ColorType BaseScale::getRangeColorType() const {
+  return _implPtr->_getRangeColorType();
+}
+
+QueryDataType BaseScale::getPrimaryDomainDataType() const {
+  if (_accumRender != nullptr && _accumRender->getType() == AccumulatorType::PCT &&
+      _accumRender->getPercentCategoryVal()) {
+    return _accumRender->getPercentCategoryVal()->getType();
+  }
+
+  return getDomainDataType();
 }
 
 const ::GfxDriver::GL::TypeGLShPtr& BaseScale::getDomainTypeGL() {
@@ -262,15 +164,15 @@ const std::unordered_set<QueryDataTableShPtr> BaseScale::getDataRefs() const {
   return rtn;
 }
 
-std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
-BaseScale::getDomainTypeUniforms(const std::string& extra_suffix,
-                                 const SQLTypeInfo* sql_type_info_ptr) const {
+BaseScale::DomainTypeUniforms BaseScale::getDomainTypeUniforms(
+    const std::string& extra_suffix,
+    const SQLTypeInfo* sql_type_info_ptr) const {
   const auto type = sql_type_info_ptr ? convertToQueryDataType(*sql_type_info_ptr)
                                       : getDomainDataType();
   std::pair<QueryDataType, std::unordered_map<std::string, boost::any>> rtn(
       type, std::unordered_map<std::string, boost::any>());
   if (sql_type_info_ptr) {
-    if (_useNullVal) {
+    if (_implPtr->_useNullValue()) {
       boost::any null_val;
       switch (rtn.first) {
         case QueryDataType::INT:
@@ -313,16 +215,22 @@ BaseScale::getDomainTypeUniforms(const std::string& extra_suffix,
     }
   }
 
-  _getDomainTypeUniformsInternal(rtn, extra_suffix, sql_type_info_ptr);
+  _implPtr->_getDomainTypeUniformsInternal(rtn, extra_suffix, sql_type_info_ptr);
 
   return rtn;
+}
+
+BaseScale::RangeTypeUniforms BaseScale::getRangeTypeUniforms(
+    const std::string& extraSuffix) const {
+  return _implPtr->_getRangeTypeUniforms(extraSuffix);
 }
 
 std::string BaseScale::getScaleGLSLFuncName(const std::string& extraSuffix,
                                             const bool useAccumulator) {
   std::string scaleName;
 
-  if (useAccumulator && _accumType == AccumulatorType::PCT) {
+  // TODO(scb): move this
+  if (useAccumulator && getAccumulatorType() == AccumulatorType::PCT) {
     return "getPctScale_" + _name + extraSuffix;
   }
 
@@ -350,601 +258,273 @@ std::string BaseScale::getScaleGLSLFuncName(const std::string& extraSuffix,
   return "get" + scaleName + "Scale_" + _name + extraSuffix;
 }
 
-std::string BaseScale::getAccumulator1stPassFragSrc() const {
-  CHECK(hasAccumulator() && _perGpuData.size());
-
-  std::string fragSrc =
-      _ctx.getShaderBuilder()->getTemplate("Scales/accumulatorScale_1stPass.frag");
-
-  boost::replace_all(fragSrc, "<name>", _name);
-  boost::replace_all(
-      fragSrc, "<numAccumTextures>", std::to_string(getNumAccumulatorTextures()));
-
-  return fragSrc;
-}
-
-void BaseScale::accumulationPreRender(const GpuId& gpuId) {
-  CHECK(hasAccumulator());
-
-  auto itr = _perGpuData.find(gpuId);
-  CHECK(itr != _perGpuData.end()) << "GpuId: " << gpuId;
-
-  size_t textureArraySize = getNumAccumulatorTextures();
-  auto compositorPtr = _ctx.getCompositorPtr();
-  auto& txPool = itr->second.getAccumTxPool(compositorPtr);
-
-  CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 0) << "GpuId: " << gpuId;
-  itr->second.accumulatorTexPtrArray =
-      txPool.getInactiveAccumTx(_ctx.getWidth(), _ctx.getHeight(), textureArraySize);
-}
-
-void BaseScale::accumulationPostRender(const GpuId& gpuId) {
-  CHECK(hasAccumulator());
-
-  auto itr = _perGpuData.find(gpuId);
-  CHECK(itr != _perGpuData.end()) << "GpuId: " << gpuId;
-
-  auto compositorPtr = _ctx.getCompositorPtr();
-  auto& txPool = itr->second.getAccumTxPool(compositorPtr);
-  txPool.setAccumTxInactive(itr->second.accumulatorTexPtrArray);
-
-  itr->second.accumulatorTexPtrArray.clear();
-}
-
-void BaseScale::renderAccumulation(
-    ::GfxDriver::GL::OpenGLContext* glContext,
-    const GpuId& gpuId,
-    const ::GfxDriver::GL::GLTexture2dArrayShPtr& compTxArrayPtr) {
-  CHECK(hasAccumulator());
-
-  auto itr = _perGpuData.find(gpuId);
-  CHECK(itr != _perGpuData.end()) << "GpuId: " << gpuId;
-
-  // unneccesary checks?
-  // TODO(croot): should I pass the fbo as an argument
-  auto fbo = glContext->getBoundFramebuffer(::GfxDriver::GL::FboBind::READ_AND_DRAW);
-  CHECK(fbo != nullptr);
-
-  // there will be no multisampling for rendering based on
-  // accumulation textures
-  const auto multisampleEnabled = glContext->getAttr<bool>(GL_MULTISAMPLE);
-  glContext->disable(GL_MULTISAMPLE);
-
-  // the 2nd pass of the accumulation, when using 1 gpu, does not
-  // do anything with the ids, or in other words GL_COLOR_ATTACHMENT1 of
-  // the fbo, so disable it.
-
-  // TODO(croot): re-activate GL_COLOR_ATTACHMENT1/2 after we're all done?
-  // TODO(croot): improve this API:
-  // 1) the enable/disableAttachment functions should maybe return true/false
-  //    if the attachment was changed? But how would we deal with the multiple
-  //    attachment methods?
-  // 2) add a separate activate method just for drawing and only temporarily
-  //    enables/disables the attachments provided?
-  // 3) improve the activateEnabledAttachmentsForDrawing method name?
-  fbo->disableAttachment(GL_COLOR_ATTACHMENT1);
-  fbo->disableAttachment(GL_COLOR_ATTACHMENT2);
-  fbo->disableAttachment(GL_COLOR_ATTACHMENT3);
-  fbo->activateEnabledAttachmentsForDrawing();
-
-  ::GfxDriver::GL::GLTexture2dShPtr extentTx;
-  if (_accumType == AccumulatorType::DENSITY &&
-      (_findMinDensity || _findMaxDensity || _findStdDev)) {
-    auto compositorPtr = _ctx.getCompositorPtr();
-    auto& accumPool = itr->second.getAccumTxPool(compositorPtr);
-
-    // there should only be 1 accumulation texture when the accumulation
-    // type is DENSITY
-
-    RenderAccumStats accumStats;
-    if (compTxArrayPtr) {
-      CHECK_GE(compTxArrayPtr->getDepth(), 1) << "GpuId: " << gpuId;
-      std::tie(extentTx, accumStats) =
-          accumPool.getInactiveExtentsTx(compTxArrayPtr, _findStdDev);
+void BaseScale::_bindCommonSubroutines(
+    ::GfxDriver::GL::GLShader& shader,
+    std::unordered_map<std::string, std::string>& subroutineMap,  // TODO(scb): alias
+    const std::string& extraSuffix,
+    const BindOptions& bindOpt) {
+  // NOTE: when rendering the final accumulation pass, the null val func
+  // can be turned off.
+  // TODO(croot): Should we find a better way to deactive null vals for
+  // accumulation passes?
+  const bool isPctAccum = getAccumulatorType() == AccumulatorType::PCT;
+  if (bindOpt.useNull &&
+      (!isPctAccum || bindOpt.useAccum != isPctAccum)) {  // TODO(scb): clarify
+    if (_implPtr->_useNullValue() && bindOpt.useAccum) {
+      subroutineMap["isNullValFunc_" + _name + extraSuffix] =
+          "isNullVal_" + _name + extraSuffix;
     } else {
-      CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 1) << "GpuId: " << gpuId;
-      std::tie(extentTx, accumStats) = accumPool.getInactiveExtentsTx(
-          itr->second.accumulatorTexPtrArray[0], _findStdDev);
+      subroutineMap["isNullValFunc_" + _name + extraSuffix] =
+          "isNullValPassThru_" + _name + extraSuffix;
     }
-    _accumStats = std::make_unique<RenderAccumStats>(std::move(accumStats));
-  }
-
-  // make sure the command buffer is flushed to ensure all previous commands are buffered
-  // first
-  glContext->flush();
-  glContext->bindShader(itr->second.accumulator2ndPassShaderPtr);
-
-  if (compTxArrayPtr) {
-    // match the binding unit from the shader
-    itr->second.accumulator2ndPassShaderPtr->setImageLoadStoreImageUnit(
-        "inTxArrayPixelCounter", compTxArrayPtr->getDepth());
-    itr->second.accumulator2ndPassShaderPtr->setImageLoadStoreAttribute(
-        "inTxArrayPixelCounter", compTxArrayPtr);
-  } else {
-    itr->second.accumulator2ndPassShaderPtr->setImageLoadStoreAttribute(
-        "inTxPixelCounter", itr->second.accumulatorTexPtrArray);
-  }
-
-  std::unordered_map<std::string, std::string> subroutines(
-      {{"getAccumulatedColor", ""},
-       {"getAccumulatedCnt",
-        (compTxArrayPtr != nullptr ? "getTxArrayAccumulatedCnt" : "getTxAccumulatedCnt")},
-       {"getMinDensity", "getUniformMinDensity"},
-       {"getMaxDensity", "getUniformMaxDensity"},
-       {"calcMeanStdDev", "getEmptyMeanStdDev"}});
-
-  if (_findMinDensity || _findMaxDensity || _findStdDev) {
-    CHECK(extentTx);
-    itr->second.accumulator2ndPassShaderPtr->setSamplerTextureImageUnit("densityExtents",
-                                                                        GL_TEXTURE0);
-    itr->second.accumulator2ndPassShaderPtr->setSamplerAttribute("densityExtents",
-                                                                 extentTx);
-
-    if (_findMinDensity) {
-      if (_numMinStdDev > 0) {
-        subroutines["getMinDensity"] = "getStdDevMinDensity";
-      } else {
-        subroutines["getMinDensity"] = "getTextureMinDensity";
-      }
-    }
-
-    if (_findMaxDensity) {
-      if (_numMaxStdDev > 0) {
-        subroutines["getMaxDensity"] = "getStdDevMaxDensity";
-
-      } else {
-        subroutines["getMaxDensity"] = "getTextureMaxDensity";
-      }
-    }
-
-    if (_findStdDev) {
-      subroutines["calcMeanStdDev"] = "getTextureMeanStdDev";
-    }
-  }
-
-  std::string accumFunc;
-  bool useDomain = false;
-  bool useRange = false;
-  switch (_accumType) {
-    case AccumulatorType::MIN:
-      accumFunc = "getMinAccumulatedColor";
-      break;
-    case AccumulatorType::MAX:
-      accumFunc = "getMaxAccumulatedColor";
-      break;
-    case AccumulatorType::BLEND:
-      accumFunc = "getBlendAccumulatedColor";
-      break;
-    case AccumulatorType::DENSITY:
-      accumFunc = "getDensityAccumulatedColor";
-      useDomain = true;
-      useRange = true;
-      break;
-    case AccumulatorType::PCT:
-      accumFunc = "getPctAccumulatedColor";
-      useDomain = true;
-      useRange = true;
-      break;
-    default:
-      THROW_RUNTIME_EX("Accumulator type " + to_string(_accumType) +
-                       " is currently unsupported for rendering");
-  }
-  subroutines["getAccumulatedColor"] = accumFunc;
-
-  bindUniformsToRenderer(itr->second.accumulator2ndPassShaderPtr.get(),
-                         subroutines,
-                         "_ACCUMULATION",  // TODO(croot): expose as a global
-                         useDomain,
-                         useRange,
-                         false,
-                         false,
-                         nullptr);
-
-  itr->second.accumulator2ndPassShaderPtr->setSubroutines(subroutines);
-  itr->second.accumulator2ndPassShaderPtr->setUniformAttribute<uint32_t>("minDensity",
-                                                                         _minDensity);
-  itr->second.accumulator2ndPassShaderPtr->setUniformAttribute<uint32_t>("maxDensity",
-                                                                         _maxDensity);
-  itr->second.accumulator2ndPassShaderPtr->setUniformAttribute<float>(
-      "minStdDev", static_cast<float>(_numMinStdDev));
-  itr->second.accumulator2ndPassShaderPtr->setUniformAttribute<float>(
-      "maxStdDev", static_cast<float>(_numMaxStdDev));
-
-  bindAccumulatorColors(itr->second.accumulator2ndPassShaderPtr, "inColors");
-
-  glContext->bindVertexArray(itr->second.vao);
-  glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
-
-  // restore state/multi-sampling
-  glContext->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
-
-  if (extentTx) {
-    auto compositorPtr = _ctx.getCompositorPtr();
-    auto& accumTxPool = itr->second.getAccumTxPool(compositorPtr);
-    accumTxPool.setExtentsTxInactive(extentTx);
+  } else if (shader.hasSubroutine("isNullValFunc_" + _name + extraSuffix)) {
+    subroutineMap["isNullValFunc_" + _name + extraSuffix] =
+        "isNullValPassThru_" + _name + extraSuffix;
   }
 }
 
-const std::vector<::GfxDriver::GL::GLTexture2dShPtr>&
-BaseScale::getAccumulatorTextureArrayRef(const GpuId& gpuId) {
-  RUNTIME_EX_ASSERT(
-      hasAccumulator(),
-      std::string(*this) +
-          ": The scale is not an accumulator scale. Cannot get accumulator textures.");
-
-  auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(
-      itr != _perGpuData.end(),
-      std::string(*this) + ": " + std::to_string(gpuId) + " is not a valid gpu id.");
-
-  return itr->second.accumulatorTexPtrArray;
+//
+// Accumulation rendering
+//
+uint8_t BaseScale::getValidAccumTypeMask() const {
+  return _implPtr->_getValidAccumTypeMask();
 }
 
-void BaseScale::bindAccumulatorColors(::GfxDriver::GL::GLShaderShPtr& shaderPtr,
-                                      const std::string& attrName,
-                                      bool checkFullSize) {
-  THROW_RUNTIME_EX("Accumulation is not activated for the scale type: " +
-                   to_string(_type));
+ScaleAccumRender* BaseScale::getAccumRender() const {
+  return _accumRender.get();
 }
 
-std::string BaseScale::_printInfo() const {
-  return "(name: " + _name + ") " + std::string(_ctx.getRenderSession());
+AccumulatorType BaseScale::getAccumulatorType() const {
+  return _accumRender != nullptr ? _accumRender->getType() : AccumulatorType::UNDEFINED;
+}
+
+bool BaseScale::hasAccumulator() const {
+  return _accumRender != nullptr;
+}
+
+uint32_t BaseScale::getNumValuesForAccumulation() const {
+  return _implPtr->_getNumValuesForAccumulation();
 }
 
 bool BaseScale::_updateAccumulatorFromJSONObj(const JSONLocation& json_loc) {
-  // NOTE: obj should be a JSON object by the time it reaches here
-  CHECK(json_loc.isValid() && json_loc.isObject())
-      << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
-
-  auto type = getScaleAccumulatorTypeFromJSONObj(json_loc, _ctx);
-  bool rtn;
-
+  auto type = getScaleAccumulatorTypeFromJSONObj(json_loc);
   if (type != AccumulatorType::UNDEFINED) {
-    if (type == AccumulatorType::DENSITY) {
-      _findStdDev = false;
-      _numMinStdDev = 0;
-      _numMaxStdDev = 0;
-
-      auto density_validator = [this](const JSONLocation& json_loc,
-                                      const char property_name[],
-                                      uint32_t& density_val,
-                                      uint8_t& stddev_num,
-                                      bool& auto_find_density,
-                                      const std::array<std::string, 3>& valid_strs) {
-        constexpr int kMaxIdx = 0;
-        constexpr int kStdIdx1 = 1;
-        constexpr int kStdIdx2 = 2;
-        constexpr char kStdStr1[] = "1st";
-        constexpr char kStdStr2[] = "2nd";
-
-        bool use_std_dev = false;
-        const auto density_loc = json_loc.getMember(property_name);
-        RUNTIME_EX_ASSERT(
-            density_loc.isValid(),
-            RapidJSONUtils::createJsonParseError(
-                json_loc,
-                "A \"" + std::string(property_name) +
-                    "\" attribute is required for density-based accumulations"));
-
-        const auto item_type = RapidJSONUtils::getDataTypeFromJSONObj(density_loc, true);
-        RUNTIME_EX_ASSERT(
-            item_type == QueryDataType::UINT || item_type == QueryDataType::INT ||
-                item_type == QueryDataType::STRING,
-            RapidJSONUtils::createJsonParseError(
-                density_loc,
-                "Property must be an integer or one of the following strings: " +
-                    boost::algorithm::join(valid_strs, ", ") + "."));
-
-        if (item_type == QueryDataType::STRING) {
-          const auto val = makeLowerCase(density_loc.getString());
-          RUNTIME_EX_ASSERT(
-              val == makeLowerCase(valid_strs[kMaxIdx]) ||
-                  (use_std_dev = (val == makeLowerCase(valid_strs[kStdIdx1]))) ||
-                  (use_std_dev = (val == makeLowerCase(valid_strs[kStdIdx2]))),
-              RapidJSONUtils::createJsonParseError(
-                  density_loc,
-                  "Property must be an integer or one of the following strings: " +
-                      boost::algorithm::join(valid_strs, ", ") + "."));
-
-          auto_find_density = true;
-          if (use_std_dev) {
-            if (val.find(kStdStr1) != std::string::npos) {
-              stddev_num = 1;
-            } else if (val.find(kStdStr2) != std::string::npos) {
-              stddev_num = 2;
-            } else {
-              CHECK(false) << val;
-            }
-          }
-        } else if (item_type == QueryDataType::INT) {
-          RUNTIME_EX_ASSERT(density_loc.getInt() >= 0,
-                            RapidJSONUtils::createJsonParseError(
-                                density_loc, "Property must be an integer > 0."));
-          density_val = static_cast<uint32_t>(density_loc.getInt());
-        } else {
-          density_val = static_cast<uint32_t>(density_loc.getUint());
-        }
-        return use_std_dev;
-      };
-
-      _findStdDev = density_validator(json_loc,
-                                      JSONSchema_v1::Scales::kDensityMaxProp,
-                                      _maxDensity,
-                                      _numMaxStdDev,
-                                      _findMaxDensity,
-                                      {"max", "1stStdDev", "2ndStdDev"});
-
-      _findStdDev = density_validator(json_loc,
-                                      JSONSchema_v1::Scales::kDensityMinProp,
-                                      _minDensity,
-                                      _numMinStdDev,
-                                      _findMinDensity,
-                                      {"min", "-1stStdDev", "-2ndStdDev"}) ||
-                    _findStdDev;
-    } else if (type == AccumulatorType::PCT) {
-      const auto pctcat_loc = json_loc.getMember(JSONSchema_v1::Scales::kPctCatProp);
-      RUNTIME_EX_ASSERT(pctcat_loc.isValid(),
-                        RapidJSONUtils::createJsonParseError(
-                            json_loc,
-                            "A \"" + std::string(JSONSchema_v1::Scales::kPctCatProp) +
-                                "\" attribute is missing which is required for "
-                                "percent-based accumulations"));
-
-      if (!_pctCatValPtr) {
-        _pctCatValPtr = std::make_unique<AnyDataType>();
-      }
-      const auto newPctCatVal = RapidJSONUtils::getAnyDataFromJSONObj(pctcat_loc, true);
-      if (newPctCatVal != (*_pctCatValPtr)) {
-        _pctAccumChanged = true;
-        (*_pctCatValPtr) = newPctCatVal;
-      }
-      const auto pctCatType = _pctCatValPtr->getType();
-      JSONLocation pctmargin_loc;
-      if (isArithmeticQueryDataType(pctCatType) &&
-          (pctmargin_loc = json_loc.getMember(JSONSchema_v1::Scales::kPctCatMarginProp))
-              .isValid()) {
-        RUNTIME_EX_ASSERT(
-            pctmargin_loc.isNumber(),
-            RapidJSONUtils::createJsonParseError(
-                pctmargin_loc,
-                "Property must be a numeric value for percent-based accumulations"));
-
-        if (!_pctMarginValPtr) {
-          _pctMarginValPtr = std::make_unique<AnyDataType>();
-        }
-        const auto newPctMargin =
-            RapidJSONUtils::getAnyDataFromJSONObj(pctmargin_loc, false);
-        if (newPctMargin != (*_pctMarginValPtr)) {
-          _pctAccumChanged = true;
-          (*_pctMarginValPtr) = newPctMargin;
-        }
-        auto mainType =
-            RapidJSONUtils::getHigherPriorityDataType(*_pctCatValPtr, *_pctMarginValPtr);
-        if (mainType != pctCatType) {
-          _pctAccumChanged = true;
-          _pctCatValPtr->convertToType(mainType);
-        }
-
-        if (mainType != _pctMarginValPtr->getType()) {
-          _pctAccumChanged = true;
-          _pctMarginValPtr->convertToType(mainType);
-        }
-      } else {
-        if (_pctMarginValPtr) {
-          _pctAccumChanged = true;
-        }
-        _pctMarginValPtr.reset();
-      }
+    if (_accumRender == nullptr) {
+      _accumRender = std::make_unique<ScaleAccumRender>(*this, _ctx);
+      CHECK(_accumRender);
     }
-
-    RUNTIME_EX_ASSERT(
-        (_accumTypeMask & static_cast<uint8_t>(type)) > 0,
-        RapidJSONUtils::createJsonParseError(
-            json_loc,
-            "Scale of type " + to_string(_type) +
-                " does not support an accumulator of type " + to_string(type) + "."));
+    _accumulatorChanged = _accumRender->updateFromJSONObj(json_loc);
+  } else if (_accumRender != nullptr) {
+    // purge existing accumulation renderer
+    _accumRender = nullptr;
+    _accumulatorChanged = true;
   }
-
-  if (type != AccumulatorType::PCT) {
-    _pctCatValPtr.reset();
-    _pctMarginValPtr.reset();
-    _pctAccumChanged = (_accumType == AccumulatorType::PCT);
-  } else if (type != AccumulatorType::DENSITY) {
-    _accumStats.reset();
-  }
-
-  rtn = (type != _accumType);
-
-  _accumType = type;
-  _accumTypeChanged = rtn;
-
-  if (rtn && !hasAccumulator()) {
-    // clean out the gpu resources if the scale has changed to not be an accumulator
-    _clearResources();
-    _perGpuData.clear();
-    _ctx.removeAccumulatorScale(_name);
-  }
-
-  return rtn || _pctAccumChanged;
+  return _accumulatorChanged;
 }
 
-void BaseScale::_setNumAccumulatorVals(const int numAccumulatorVals,
-                                       const AccumulatorType prevAccumType) {
-  RUNTIME_EX_ASSERT(numAccumulatorVals > 0,
-                    std::string(*this) + ", need to have at least 1 accumulator.");
-  if (numAccumulatorVals != _numAccumulatorVals) {
-    _numAccumulatorValsChanged = true;
-
-    auto prevNumTxts =
-        convertNumAccumValsToNumAccumTextures(_numAccumulatorVals, prevAccumType);
-    RUNTIME_EX_ASSERT(
-        convertNumAccumValsToNumAccumTextures(numAccumulatorVals, _accumType) <=
-            maxAccumTextures,
-        std::string(*this) +
-            " There are too many accumulator values to do a render-based accumation as "
-            "it requires too "
-            "many textures. There are " +
-            std::to_string(numAccumulatorVals) +
-            " values requested for accumulation requiring " +
-            std::to_string(
-                convertNumAccumValsToNumAccumTextures(numAccumulatorVals, _accumType)) +
-            " but there's a limit of " + std::to_string(maxAccumTextures) + " textures");
-    _numAccumulatorVals = numAccumulatorVals;
-    auto newNumTxts =
-        convertNumAccumValsToNumAccumTextures(_numAccumulatorVals, _accumType);
-
-    _numAccumulatorTxtsChanged = (prevNumTxts != newNumTxts);
-  } else {
-    _numAccumulatorValsChanged = false;
-    _numAccumulatorTxtsChanged = false;
-  }
+void BaseScale::bindAccumulatorColors(::GfxDriver::GL::GLShader& shader,
+                                      const std::string& attrName) {
+  _implPtr->_bindAccumulatorColors(shader, attrName);
 }
 
-void BaseScale::_bindUniformsToRenderer(
-    ::GfxDriver::GL::GLShader* activeShader,
+void BaseScale::bindUniforms(::GfxDriver::GL::GLShader& shader,
+                             const std::string& extraSuffix,
+                             bool useDomain,
+                             bool useRange,
+                             bool useAccumAttrs,
+                             bool useAccum,
+                             const SQLTypeInfo* sql_type_info_ptr) {
+  // configure binding options
+  BindOptions bind_options{useDomain, useRange, useAccumAttrs, useAccum, true};
+  _implPtr->_modifyBindOptions(bind_options);
+
+  // Common uniforms are handled by Scale, covering the domain and range inputs
+  // Implementation uniforms are for specific features of the scale such as
+  // the Range default in OrdinalScale.
+
+  // FIXME(scb): in the original implementation, uniforms were updated in the
+  // order captured here. Need to check if that is required (can accum go last).
+  // That would allow folding the common/impl uniform update calls together,
+  // and possibly lifting accum uniforms out entirely.
+
+  // common bindings
+  _implPtr->_bindCommonUniforms(shader, extraSuffix, bind_options, sql_type_info_ptr);
+
+  // Handle accumulation uniforms
+  if (useAccum && _accumRender) {
+    _accumRender->bindUniforms(shader, extraSuffix, useAccumAttrs);
+  }
+
+  // implementation bindings (minimal, put here for now to preserve original call order)
+  _implPtr->_bindImplementationUniforms(
+      shader, extraSuffix, bind_options, sql_type_info_ptr);
+}
+
+void BaseScale::bindSubroutines(
+    ::GfxDriver::GL::GLShader& shader,
     std::unordered_map<std::string, std::string>& subroutineMap,
     const std::string& extraSuffix,
-    const bool useAccumAttrs,
-    const bool useAccum) {
+    bool useDomain,
+    bool useRange,
+    bool useAccumAttrs,
+    bool useAccum) {
+  // configure binding options
+  BindOptions bind_options{useDomain, useRange, useAccumAttrs, useAccum, true};
+  _implPtr->_modifyBindOptions(bind_options);
+
+  // Handle accumulation subroutines
   if (useAccum && hasAccumulator()) {
-    auto gpuId = activeShader->getDeviceContext().getGpuId();
-    auto itr = this->_perGpuData.find(gpuId);
-    CHECK(itr != this->_perGpuData.end());
-    activeShader->setImageLoadStoreAttribute("inTxPixelCounter",
-                                             itr->second.accumulatorTexPtrArray);
-
-    std::string accumFunc;
-    switch (getAccumulatorType()) {
-      case AccumulatorType::MIN:
-      case AccumulatorType::MAX:
-      case AccumulatorType::BLEND:
-        accumFunc = "minMaxBlendAccumulate";
-        break;
-      case AccumulatorType::DENSITY:
-        accumFunc = "densityAccumulate";
-        break;
-      case AccumulatorType::PCT: {
-        accumFunc = "pctAccumulate";
-
-        if (useAccumAttrs) {
-          // TODO(croot): Do we need to be concerned about the possibility of
-          // the pct data being overridden?
-          bindPctAccumulatorUniforms(
-              activeShader, this, extraSuffix, _pctCatValPtr, _pctMarginValPtr);
-        }
-      } break;
-      default:
-        THROW_RUNTIME_EX("Accumulator type " + to_string(getAccumulatorType()) +
-                         " is not currently supported for mark rendering.");
-        break;
-    }
-
-    // TODO(croot): should we verify that subroutines of the
-    // same name don't exist? I'm choosing not to as I'm
-    // assuming the shader compilation would fail if there are two
-    // subroutines of the same name.
-    subroutineMap["accumulate"] = accumFunc;
+    subroutineMap["accumulate"] = _accumRender->getSubroutineName();
   }
+  _bindCommonSubroutines(shader, subroutineMap, extraSuffix, bind_options);
+
+  _implPtr->_bindImplementationSubroutines(subroutineMap, extraSuffix, bind_options);
 }
 
-::GfxDriver::GL::GLShaderShPtr BaseScale::_buildAccumulatorShader(
-    ::GfxDriver::GL::GLResourceManager& rsrcMgr,
-    size_t numTextures) {
-  auto builder = _ctx.getShaderBuilder();
-  std::string vertSrc = builder->getTemplate("Scales/accumulatorScale_2ndPass.vert");
-  std::string fragSrc = builder->getTemplate("Scales/accumulatorScale_2ndPass.frag");
-
-  boost::replace_all(fragSrc, "<name>", _name);
-  boost::replace_all(fragSrc, "<numAccumColors>", std::to_string(_numAccumulatorVals));
-  boost::replace_all(fragSrc, "<numAccumTextures>", std::to_string(numTextures));
-
-  std::string suffix = "_ACCUMULATION";
-  auto funcRange = ShaderUtils::getGLSLFunctionBounds(fragSrc, "getDensityColor");
-  std::string scaleCode = getGLSLCode(suffix, true, true, false, false);
-  boost::replace_range(fragSrc, funcRange, scaleCode);
-
-  const auto funcSignature = getScaleGLSLFuncName(suffix, false) + "(pct)";
-  boost::replace_all(fragSrc, "getDensityColor(pct)", funcSignature);
-  boost::replace_all(fragSrc, "getPctColor(pct)", funcSignature);
-
-  return rsrcMgr.createShader(builder->addExtensionAndPreprocessorInfo(vertSrc),
-                              builder->addExtensionAndPreprocessorInfo(fragSrc));
-}
-
-void BaseScale::_initGpuResources(QueryRendererContext& ctx, bool initializing) {
-  if (!hasAccumulator()) {
-    return;
+namespace {
+// FIXME(scb): Push these out into the implementations. Revisit with shader builder.
+static std::string getScaleShaderTemplate(
+    const BaseScale::ScaleShaderType type,
+    const GfxDriver::ShaderCompiler::Builder& builder) {
+  std::string rtn;
+  switch (type) {
+    case BaseScale::ScaleShaderType::QUANTITATIVE:
+      rtn = builder.getTemplate("Scales/quantitativeScaleTemplate.vert");
+      break;
+    case BaseScale::ScaleShaderType::ORDINAL:
+      rtn = builder.getTemplate("Scales/ordinalScaleTemplate.vert");
+      break;
+    case BaseScale::ScaleShaderType::QUANTIZE:
+      rtn = builder.getTemplate("Scales/quantizeScaleTemplate.vert");
+      break;
+    case BaseScale::ScaleShaderType::THRESHOLD:
+      rtn = builder.getTemplate("Scales/thresholdScaleTemplate.vert");
+      break;
+    default:
+      THROW_RUNTIME_EX("getScaleShaderTemplate(): scale type is not supported.");
   }
+  return rtn;
+}
+}  // namespace
 
-  size_t textureArraySize = getNumAccumulatorTextures();
+std::string BaseScale::getGLSLCode(const std::string& extraSuffix,
+                                   const bool useDomain,
+                                   const bool useRange,
+                                   const bool useAccumAttrs,
+                                   const bool useAccum) {
+  const auto scaleShaderType = _implPtr->_getShaderType();
+  CHECK(!_domainOverrideData.dataPtr ||
+        _domainOverrideData.dataPtr->size() == getDomainData()->size());
+  RUNTIME_EX_ASSERT(getDomainData()->size() > 0 && getRangeData()->size() > 0,
+                    std::string(*this) + " getGLSLCode(): domain/range of scale \"" +
+                        _name + "\" has no value.");
 
-  if (!_perGpuData.size()) {
-    if (!initializing) {
-      // doing a lazy init, so only initialize when properly instructed to do so
-      return;
+  bool hasAccum = useAccum && hasAccumulator();
+  bool hasPctAccum = hasAccum && getAccumulatorType() == AccumulatorType::PCT;
+
+  std::string shaderCode;
+  // FIXME(scb): Push accumulation shader handling into the accumulator
+  if (hasPctAccum) {
+    shaderCode =
+        _ctx.getShaderBuilder()->getTemplate("Scales/accumulatorScalePct_1stPass.vert");
+
+    if (useAccumAttrs) {
+      _accumRender->updatePercentShaderSrc(shaderCode,
+                                           _accumRender->getPercentCategoryVal(),
+                                           _accumRender->getPercentMargin());
     }
 
-    auto bufferLayout = std::make_shared<::GfxDriver::GL::GLInterleavedBufferLayout>();
-    bufferLayout->addAttribute<float, 2>("pos");
-
-    for (auto& itr : _ctx.getRootGpuCache().getRootPerGpuData()) {
-      auto rtn = _perGpuData.emplace(std::piecewise_construct,
-                                     std::forward_as_tuple(itr->getGpuId()),
-                                     std::forward_as_tuple(*itr));
-      auto& gpuData = rtn.first->second;
-
-      auto glContext =
-          ::GfxDriver::GL::OpenGLContext::getGLFromDevice(itr->getDeviceContext());
-      auto& rsrcMgr = itr->getResourceManager();
-      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&itr->getDeviceContext(), false);
-      gpuData.accumulator2ndPassShaderPtr =
-          _buildAccumulatorShader(rsrcMgr, textureArraySize);
-
-      gpuData.rectvbo = rsrcMgr.createVertexBuffer<float>(
-          {-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
-
-      glContext->bindShader(gpuData.accumulator2ndPassShaderPtr);
-      gpuData.vao = rsrcMgr.createVertexArray({{gpuData.rectvbo, {}}});
-    }
-
-    ctx.addAccumulatorScale(_name);
-    _justBuilt = true;
-  } else if (!_justBuilt &&
-             (hasNumAccumulatorValsChanged() || hasAccumulatorTypeChanged())) {
-    for (auto& gpuItr : _perGpuData) {
-      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
-          &gpuItr.second.getDeviceContext(), false);
-      auto& rsrcMgr = gpuItr.second.getResourceManager();
-      gpuItr.second.accumulator2ndPassShaderPtr =
-          _buildAccumulatorShader(rsrcMgr, textureArraySize);
+    if (useRange) {
+      // TODO(croot): Right now, since PCT accumulation is the only accumulation
+      // type requiring a specific shader such as this, we can get by with
+      // this logic, but if other accumulation types come along, we
+      // probably need to designate between domain-related accumAttrs and
+      // range-related accumAttrs
+      boost::replace_first(shaderCode, "<rangeType>", _rangeTypeGL->glslType());
+      boost::replace_all(shaderCode,
+                         "<rangeTypeEnum>",
+                         std::to_string(static_cast<int>(_rangeTypeGL->glslGLType())));
     }
   } else {
-    _justBuilt = false;
+    shaderCode = getScaleShaderTemplate(scaleShaderType, *_ctx.getShaderBuilder());
   }
+
+  std::ostringstream ss;
+
+  if (!hasPctAccum) {
+    if (useDomain) {  // false when coerced or called from _buildAccumulationShader
+                      // below
+      auto typeGLToUse = _domainTypeGL;
+      if (_domainOverrideData.dataPtr) {
+        typeGLToUse = _domainOverrideData.dataPtr->getTypeGL();
+      }
+
+      CHECK(typeGLToUse);
+      boost::replace_first(shaderCode, "<domainType>", typeGLToUse->glslType());
+      boost::replace_all(shaderCode,
+                         "<domainTypeEnum>",
+                         std::to_string(static_cast<int>(typeGLToUse->glslGLType())));
+    }
+
+    if (useRange) {  // false when coerced or called from from _buildAccumulationShader
+                     // below
+      // NOTE: not using the range override data here because it should
+      // be the same type as the original range data
+      boost::replace_first(shaderCode, "<rangeType>", _rangeTypeGL->glslType());
+      boost::replace_all(shaderCode,
+                         "<rangeTypeEnum>",
+                         std::to_string(static_cast<int>(_rangeTypeGL->glslGLType())));
+    }
+
+    ss << getDomainData()->size();
+    boost::replace_first(shaderCode, "<numDomains>", ss.str());
+
+    ss.str("");
+    ss << getRangeData()->size();
+    boost::replace_first(shaderCode, "<numRanges>", ss.str());
+    boost::replace_all(shaderCode, "<doAccum>", std::to_string(hasAccum));
+  }
+
+  boost::replace_all(shaderCode, "<name>", _name + extraSuffix);
+
+  shaderCode += '\n';
+
+  _implPtr->_modifyShaderTemplate(shaderCode);
+
+  return shaderCode;
 }
 
-void BaseScale::_postJSONUpdate() {
+void BaseScale::postJSONUpdate() {
   // unset from update
   // TODO(croot): should scales have an update function much like a mark
   // that's called in QueryRendererContext::update?
-  _domainSizeChanged = false;
-  _domainValsChanged = false;
-  _rangeSizeChanged = false;
-  _rangeValsChanged = false;
-  _accumTypeChanged = false;
-  _numAccumulatorValsChanged = false;
-  _numAccumulatorTxtsChanged = false;
-  _pctAccumChanged = false;
+  _drChangedFlags = ScaleDRChangedFlags::None;
+  _accumulatorChanged = false;
+  if (_accumRender) {
+    _accumRender->resetChangedFlags();
+  }
 
   auto domainPtr = getDomainData();
   if (domainPtr) {
-    domainPtr->_postJSONUpdate();
+    domainPtr->postJSONUpdate();
   }
 
   auto rangePtr = getRangeData();
   if (rangePtr) {
-    rangePtr->_postJSONUpdate();
+    rangePtr->postJSONUpdate();
   }
+}
+
+void BaseScale::markForDeletion() {
+  auto domainPtr = getDomainData();
+  if (domainPtr) {
+    domainPtr->markForDeletion();
+  }
+  auto rangePtr = getRangeData();
+  if (rangePtr) {
+    rangePtr->markForDeletion();
+  }
+  _markedForDeletion = true;
 }
 
 void BaseScale::_toJSONInternal(rapidjson::Value& obj,
@@ -959,68 +539,11 @@ void BaseScale::_toJSONInternal(rapidjson::Value& obj,
   CHECK(rangePtr);
   obj.AddMember("range", rangePtr->toJSON(allocator), allocator);
 
-  if (_accumType != AccumulatorType::UNDEFINED) {
-    obj.AddMember("accumulator",
-                  RapidJSONUtils::valToJSON(to_string(_accumType), allocator),
-                  allocator);
-    switch (_accumType) {
-      case AccumulatorType::PCT: {
-        rapidjson::Value pct;
-        if (_pctCatValPtr) {
-          pct = RapidJSONUtils::valToJSON(*_pctCatValPtr, allocator);
-        } else {
-          pct = rapidjson::Value("undefined");
-        }
-        obj.AddMember("pctCategory", pct, allocator);
-        if (_pctMarginValPtr) {
-          obj.AddMember("pctCategoryMargin",
-                        RapidJSONUtils::valToJSON(*_pctMarginValPtr, allocator),
-                        allocator);
-        }
-      } break;
-      case AccumulatorType::DENSITY: {
-        rapidjson::Value densityv;
-        if (!_findMinDensity) {
-          densityv = _minDensity;
-        } else {
-          if (_accumStats) {
-            if (_numMinStdDev) {
-              densityv = std::max(double(_accumStats->min),
-                                  _accumStats->avg - _numMinStdDev * _accumStats->stddev);
-            } else {
-              densityv = _accumStats->min;
-            }
-          } else {
-            densityv = "undefined";
-          }
-        }
-        obj.AddMember("minDensityCnt", densityv, allocator);
-        // TODO(croot): make sure this doesn't mess up the min value added above
-        if (!_findMaxDensity) {
-          densityv = _maxDensity;
-        } else {
-          if (_accumStats) {
-            if (_numMaxStdDev) {
-              densityv = std::min(double(_accumStats->max),
-                                  _accumStats->avg + _numMaxStdDev * _accumStats->stddev);
-            } else {
-              densityv = _accumStats->max;
-            }
-          } else {
-            densityv = "undefined";
-          }
-        }
-        obj.AddMember("maxDensityCnt", densityv, allocator);
-      } break;
-      case AccumulatorType::MIN:
-      case AccumulatorType::MAX:
-      case AccumulatorType::BLEND:
-      case AccumulatorType::UNDEFINED:
-      case AccumulatorType::ALL:
-        // noop
-        break;
-    }
+  if (_accumRender != nullptr) {
+    _accumRender->toJSON(obj, allocator);
   }
+
+  _implPtr->_toJSONInternal(obj, allocator);
 }
 
 void BaseScale::_setDomainOverride(const ScaleDomainRangeDataShPtr& domainOverridePtr,
@@ -1055,17 +578,35 @@ std::string BaseScale::_getDomainOverrideTableName() const {
   return "";
 }
 
-void BaseScale::_clearResources() {
-  // need to clear out the accumulation buffers if we still have them checked out
-  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
-  for (auto& gpuData : _perGpuData) {
-    if (gpuData.second.accumulatorTexPtrArray.size() && gpuData.second.hasAccumTxPool()) {
-      ctx_guard.activate(&gpuData.second.getDeviceContext());
-      auto compositorPtr = _ctx.getCompositorPtr();
-      auto& accumTxPool = gpuData.second.getAccumTxPool(compositorPtr);
-      accumTxPool.setAccumTxInactive(gpuData.second.accumulatorTexPtrArray);
-    }
+bool BaseScale::hasPropertiesChanged() const {
+  return _implPtr->_hasPropertiesChanged();
+};
+
+bool BaseScale::isShaderValid() const {
+  bool size_changed =
+      ScaleDRChangedFlags::None != (_drChangedFlags & (ScaleDRChangedFlags::DomainSize |
+                                                       ScaleDRChangedFlags::RangeSize));
+  if (hasPropertiesChanged() || _accumulatorChanged || size_changed) {
+    return false;
   }
+  if (_accumRender) {
+    return _accumRender->hasTypeChanged() || _accumRender->hasNumTexturesChanged();
+  }
+  return true;
+}
+
+void BaseScale::_setDRChangedFlags(ScaleDRChangedFlags flags) {
+  _drChangedFlags |= flags;
+  if ((flags & ScaleDRChangedFlags::DomainSize) != ScaleDRChangedFlags::None) {
+    _implPtr->_validateDomainRangeSizes(_domainDataPtr->getJSONLocation());
+  }
+  if ((flags & ScaleDRChangedFlags::RangeSize) != ScaleDRChangedFlags::None) {
+    _implPtr->_validateDomainRangeSizes(_rangeDataPtr->getJSONLocation());
+  }
+}
+
+std::string BaseScale::_printInfo() const {
+  return "(name: " + _name + ") " + std::string(_ctx.getRenderSession());
 }
 
 }  // namespace QueryRenderer

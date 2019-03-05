@@ -1,7 +1,7 @@
 #include "PointMark.h"
 #include "../Data/QueryDataTable.h"
 #include "../Projections/Projection.h"
-#include "../Scales/ScaleRef.h"
+#include "../Scales/BaseScaleRef.h"
 #include "../Utils/ShaderUtils.h"
 #include "MarkProjectionShaderPolicy.h"
 #include "Utils.h"
@@ -245,16 +245,16 @@ void PointMark::_bindUniformProperties(GLShader* activeShader) {
 
   GLShader::SubroutineMap subroutines;
   for (auto prop : _vboProps) {
-    const ScaleRefShPtr& scalePtr = prop->getScaleReference();
-    if (scalePtr != nullptr) {
-      scalePtr->bindUniformsToRenderer(activeShader, subroutines, "_" + prop->getName());
+    const auto& scaleRefPtr = prop->getScaleReference();
+    if (scaleRefPtr != nullptr) {
+      scaleRefPtr->bindUniforms(*activeShader, subroutines, "_" + prop->getName());
     }
   }
 
   for (auto prop : _uniformProps) {
-    const ScaleRefShPtr& scalePtr = prop->getScaleReference();
-    if (scalePtr != nullptr) {
-      scalePtr->bindUniformsToRenderer(activeShader, subroutines, "_" + prop->getName());
+    const auto& scaleRefPtr = prop->getScaleReference();
+    if (scaleRefPtr != nullptr) {
+      scaleRefPtr->bindUniforms(*activeShader, subroutines, "_" + prop->getName());
     }
 
     if (activeShader->hasUniformAttribute(prop->getName())) {

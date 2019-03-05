@@ -1,0 +1,147 @@
+#ifndef QUERYRENDERER_SCALES_SCALE_ACCUM_RENDER_H_
+#define QUERYRENDERER_SCALES_SCALE_ACCUM_RENDER_H_
+
+#include "../Types.h"
+#include "../Utils/AnyDataType.h"
+#include "Types.h"
+#include "rapidjson/document.h"
+
+namespace QueryRenderer {
+
+struct RenderAccumStats;
+
+class ScaleAccumRender {
+ public:
+  static const uint32_t maxTextures;
+
+  explicit ScaleAccumRender(BaseScale& prnt, QueryRendererContext& ctx);
+  ~ScaleAccumRender();
+
+  AccumulatorType getType() const { return _type; }
+  bool supportsDomainCoercion() const;
+
+  static uint32_t convertNumTexturesToNumVals(const uint32_t numAccumTxts,
+                                              const AccumulatorType accumType);
+
+  // Percent accumulation
+  void updatePercentShaderSrc(std::string& shaderCode,
+                              const std::unique_ptr<AnyDataType>& pctCatValPtr,
+                              const std::unique_ptr<AnyDataType>& pctMarginValPtr);
+  void bindPercentUniforms(::GfxDriver::GL::GLShader& shader,
+                           const std::string& extraSuffix,
+                           const std::unique_ptr<AnyDataType>& pctCatValPtr,
+                           const std::unique_ptr<AnyDataType>& pctMarginValPtr);
+
+  // parsing
+  bool updateFromJSONObj(const JSONLocation& json_loc);
+  void resetChangedFlags();
+  void toJSON(rapidjson::Value& obj, rapidjson::Document::AllocatorType& allocator) const;
+
+  // validity
+  bool hasTypeChanged() const { return _typeChanged; }
+  bool hasNumTexturesChanged() const { return _numTexturesChanged; }
+  bool hasPctAccumChanged() const { return _pctAccumChanged; }
+
+  // uniforms
+  void bindUniforms(::GfxDriver::GL::GLShader& shader,
+                    const std::string& extraSuffix,
+                    bool useAccumAttrs);
+
+  // shaders
+  std::string get1stPassFragSrc();
+  std::string getSubroutineName() const;
+
+  // rendering
+  void preRender(const GpuId& gpuId);
+  void postRender(const GpuId& gpuId);
+  void render(::GfxDriver::GL::OpenGLContext* glContext,
+              const GpuId& gpuId,
+              const ::GfxDriver::GL::GLTexture2dArrayShPtr& compTxArrayPtr = nullptr);
+
+  // textures
+  void initGpuResources(QueryRendererContext& ctx, bool initializing);
+  const std::vector<::GfxDriver::GL::GLTexture2dShPtr>& getTextureArrayRef(
+      const GpuId& gpuId);
+
+  //
+  // Percent Accumulation
+  //
+  ::GfxDriver::GL::TypeGLShPtr getPercentTypeGL() const;
+  const std::unique_ptr<AnyDataType>& getPercentCategoryVal() const;
+  const std::unique_ptr<AnyDataType>& getPercentMargin() const;
+
+  // no default ctor, no copy
+  ScaleAccumRender() = delete;
+  ScaleAccumRender(const ScaleAccumRender&) = delete;
+  ScaleAccumRender& operator=(const ScaleAccumRender&) = delete;
+
+ private:
+  BaseScale& _prntScale;
+  AccumulatorType _type;
+  QueryRendererContext& _ctx;
+
+  bool _typeChanged;
+
+  class PerGpuData;
+  using PerGpuDataMap = std::map<GpuId, PerGpuData>;
+
+  PerGpuDataMap _perGpuData;
+
+  uint32_t _numVals;
+  uint32_t _numTextures;
+  bool _numValsChanged;
+  bool _numTexturesChanged;
+
+  uint8_t _numMinStdDev;
+  uint32_t _minDensity;
+  bool _findMinDensity;
+
+  uint8_t _numMaxStdDev;
+  uint32_t _maxDensity;
+  bool _findMaxDensity;
+  bool _findStdDev;
+  std::unique_ptr<RenderAccumStats> _accumStats;
+
+  std::unique_ptr<AnyDataType> _pctCatValPtr;
+  std::unique_ptr<AnyDataType> _pctMarginValPtr;
+  bool _pctAccumChanged;
+
+  // using this bool to determine whether the gpu resources for an accumulator
+  // scale were just built in the current render configuration update.
+  // _initGpuResources() can be called from 2 locations, in BaseScaleRef and
+  // QueryRendererContext classes. The former builds the gpu resources because
+  // we know at that point whether a scale is used by a mark or not - we don't
+  // want to build the resources if the scale isn't used by a mark anywhere.
+  // QueryRendererContext updates the gpu resources (rebuilds shaders or
+  // resizes). _justBuilt is a flag used solely for saying whether the
+  // resources were build in the same update loop to prevent possible
+  // duplication of effort.
+
+  // TODO(scb) - a better approach might be to have a list/set of things in QRC that
+  // needs to init/destroy gpu resources. This would simplify the call once problem
+  // while also creating a centralized point (the list iterator) to track down
+  // leakages and such. We can use std::function objects for the actual init/clear
+  // functions, but I would wrap these in a light interface class and store that
+  // instead of a tuple of function pointers (easier to add debugging, reflection,
+  // etc. stuff to an interface struct/class)
+  bool _justBuilt;
+
+  void _clearResources();
+
+  ::GfxDriver::GL::GLShaderShPtr _buildAccumulatorShader(
+      ::GfxDriver::GL::GLResourceManager& rsrcMgr,
+      uint32_t numTextures);
+
+  std::string _getPercentCategoryUniformName() const;
+  std::string _getPercentMarginUniformName() const;
+
+  void _setNumVals(const uint32_t numVals);
+  uint32_t _getNumTextures();
+
+  // FIXME(scb) - verify output is useful + naming (operator/toString/str...)
+  std::string _str() const;
+};
+
+}  // namespace QueryRenderer
+
+#endif  // QUERYRENDERER_SCALES_SCALE_ACCUM_RENDER_H_

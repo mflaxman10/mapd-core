@@ -19,6 +19,8 @@ static Rtn baseColorMemberFuncCall(const ColorType type,
       return (colorUnion.lab.*labfunc)(std::forward<Args2>(args)...);
     case ColorType::HCL:
       return (colorUnion.hcl.*hclfunc)(std::forward<Args2>(args)...);
+    case ColorType::INVALID:
+      CHECK(type == ColorType::INVALID);
     default:
       THROW_RUNTIME_EX("Color type " + ::GfxDriver::to_string(type) +
                        " is not supported in a ColorUnion");
@@ -42,6 +44,8 @@ static Rtn baseColorMemberFuncCallConst(const ColorType type,
       return (colorUnion.lab.*labfunc)(std::forward<Args2>(args)...);
     case ColorType::HCL:
       return (colorUnion.hcl.*hclfunc)(std::forward<Args2>(args)...);
+    case ColorType::INVALID:
+      CHECK(type == ColorType::INVALID);
     default:
       THROW_RUNTIME_EX("Color type " + ::GfxDriver::to_string(type) +
                        " is not supported in a ColorUnion");
@@ -99,6 +103,8 @@ static void convertUnionColor(const ColorType type,
     case ColorType::HCL:
       convertColor(colorUnion.hcl, color);
       break;
+    case ColorType::INVALID:
+      CHECK(type == ColorType::INVALID);
   }
 }
 
@@ -167,6 +173,8 @@ ColorUnion::~ColorUnion() {
     case ColorType::HCL:
       colorData.hcl.~ColorHCL();
       break;
+    case ColorType::INVALID:
+      CHECK(_tag == ColorType::INVALID);
   }
 }
 
@@ -309,6 +317,8 @@ void ColorUnion::convertToType(const ColorType colorType) {
     case ColorType::HCL:
       convertUnionColor(_tag, colorData, colorData.hcl);
       break;
+    case ColorType::INVALID:
+      CHECK(colorType == ColorType::INVALID);
   }
 }
 
@@ -342,6 +352,8 @@ bool ColorUnion::isValidTypeGL(const ::GfxDriver::GL::TypeGLShPtr& typeGL) {
       return ColorLAB::isValidTypeGL(typeGL);
     case ColorType::HCL:
       return ColorHCL::isValidTypeGL(typeGL);
+    case ColorType::INVALID:
+      CHECK(_tag == ColorType::INVALID);
   }
 
   return false;

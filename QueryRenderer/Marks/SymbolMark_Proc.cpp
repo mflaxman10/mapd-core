@@ -618,16 +618,16 @@ void SymbolMark_Proc::_bindUniformProperties(GLShader* activeShader) {
 
   GLShader::SubroutineMap subroutines;
   for (auto prop : _vboProps) {
-    const ScaleRefShPtr& scalePtr = prop->getScaleReference();
-    if (scalePtr != nullptr) {
-      scalePtr->bindUniformsToRenderer(activeShader, subroutines, "_" + prop->getName());
+    const auto& scaleRefPtr = prop->getScaleReference();
+    if (scaleRefPtr != nullptr) {
+      scaleRefPtr->bindUniforms(*activeShader, subroutines, "_" + prop->getName());
     }
   }
 
   for (auto prop : _uniformProps) {
-    const ScaleRefShPtr& scalePtr = prop->getScaleReference();
-    if (scalePtr != nullptr) {
-      scalePtr->bindUniformsToRenderer(activeShader, subroutines, "_" + prop->getName());
+    const auto& scaleRefPtr = prop->getScaleReference();
+    if (scaleRefPtr != nullptr) {
+      scaleRefPtr->bindUniforms(*activeShader, subroutines, "_" + prop->getName());
     }
 
     if (activeShader->hasUniformAttribute(prop->getName())) {

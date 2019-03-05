@@ -10,102 +10,55 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
  public:
   QuantizeScale(const JSONLocation& json_loc,
                 QueryRendererContext& ctx,
+                BaseScale& prntBaseScale,
                 const QueryDataType domainDataType,
-                const QueryDataType rangeDataType,
-                const std::string& name = "")
+                const QueryDataType rangeDataType)
       : Scale<DomainType, RangeType>(json_loc,
                                      ctx,
+                                     prntBaseScale,
                                      domainDataType,
-                                     rangeDataType,
-                                     name,
-                                     ScaleType::QUANTIZE,
-                                     true) {
-    updateFromJSONObj(json_loc);
-  }
+                                     rangeDataType) {}
 
   ~QuantizeScale() override {}
 
-  // bool hasPropertiesChanged() final { return hasClampChanged(); }
-
-  void bindUniformsToRenderer(::GfxDriver::GL::GLShader* activeShader,
-                              std::unordered_map<std::string, std::string>& subroutineMap,
-                              const std::string& extraSuffix,
-                              bool useDomain,
-                              bool useRange,
-                              bool useAccumAttrs,
-                              bool useAccum,
-                              const SQLTypeInfo* sql_type_info_ptr) final {
-    if (useAccum && this->hasAccumulator()) {
-      this->_bindUniformsToRenderer(activeShader,
-                                    subroutineMap,
-                                    extraSuffix,
-                                    useDomain,
-                                    false,
-                                    useAccumAttrs,
-                                    useAccum,
-                                    true,
-                                    sql_type_info_ptr);
-    } else {
-      this->_bindUniformsToRenderer(activeShader,
-                                    subroutineMap,
-                                    extraSuffix,
-                                    useDomain,
-                                    useRange,
-                                    useAccumAttrs,
-                                    useAccum,
-                                    true,
-                                    sql_type_info_ptr);
-    }
-  }
-
-  std::string getGLSLCode(const std::string& extraSuffix,
-                          const bool useDomain,
-                          const bool useRange,
-                          const bool useAccumAttrs,
-                          const bool useAccum) final {
-    std::string shaderCode = this->_getGLSLCode(extraSuffix,
-                                                useDomain,
-                                                useRange,
-                                                useAccumAttrs,
-                                                useAccum,
-                                                BaseScale::ScaleShaderType::QUANTIZE);
-    return shaderCode;
-  }
-
-  bool updateFromJSONObj(const JSONLocation& json_loc) final {
-    bool drUpdated, cacheUpdated;
-    const auto prevAccumType = this->getAccumulatorType();
-    std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(json_loc);
-    this->_updateState(json_loc.getPathRef(), cacheUpdated);
-
-    if (this->hasAccumulator()) {
-      // null values will be accumulated separately, where appropriate
-      this->_setNumAccumulatorVals(
-          this->_rangeDataPtr->size() + (this->_useNullVal ? 1 : 0), prevAccumType);
-    }
-
-    return drUpdated;
-  }
-
+ public:
   operator std::string() const final { return "QuantizeScale" + this->_printInfo(); }
 
  private:
-  void bindAccumulatorColors(::GfxDriver::GL::GLShaderShPtr& shaderPtr,
-                             const std::string& attrName,
-                             bool checkFullSize = true) final {
-    RUNTIME_EX_ASSERT(
-        this->_rangeDataPtr->getType() == QueryDataType::COLOR,
-        "Colors are currently the only supported accumulation range types.");
+  void _modifyBindOptions(BaseScale::BindOptions& opt) final {
+    if (opt.useAccum && this->_prntBaseScale.hasAccumulator()) {
+      opt.useRange = false;
+      opt.useNull = true;
+    } else {
+      opt.useNull = true;
+    }
+  }
 
-    auto overrideData = std::dynamic_pointer_cast<ScaleDomainRangeData<RangeType>>(
-        this->_rangeOverrideData);
-    auto data = (overrideData ? overrideData->getVectorData()
-                              : this->_rangeDataPtr->getVectorData());
+  BaseScale::ScaleShaderType _getShaderType() final {
+    return BaseScale::ScaleShaderType::QUANTIZE;
+  }
+
+  void _updateFromJSONObj(const JSONLocation& json_loc) final {}
+
+  uint32_t _getNumValuesForAccumulation() const {
+    return this->_prntBaseScale.getRangeData()->size() + (this->_useNullVal ? 1 : 0);
+  }
+
+  // FIXME(scb): Boilerplate + coupling. Should be containable to BaseScale + AccumRender.
+  void _bindAccumulatorColors(::GfxDriver::GL::GLShader& shader,
+                              const std::string& attrName) final {
+    RUNTIME_EX_ASSERT(this->_prntBaseScale.getRangeDataType() == QueryDataType::COLOR,
+                      "Colors are currently the only supported accumulation types.");
+
+    // use override if present otherwise base
+    auto data = this->_getRangeVectorData();
+
     if (this->_useNullVal) {
       data.push_back(this->_nullVal);
     }
-    CHECK(static_cast<int>(data.size()) == this->getNumAccumulatorValues());
-    shaderPtr->setUniformAttribute(attrName, data, checkFullSize);
+
+    CHECK(static_cast<uint32_t>(data.size()) == _getNumValuesForAccumulation());
+    shader.setUniformAttribute(attrName, data, true);
   }
 };
 

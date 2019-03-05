@@ -1,6 +1,7 @@
 #ifndef QUERYRENDERER_SCALES_SCALEDOMAINRANGEDATA_H_
 #define QUERYRENDERER_SCALES_SCALEDOMAINRANGEDATA_H_
 
+#include "BaseScaleDomainRangeData.h"
 #include "Types.h"
 #include "Utils.h"
 
@@ -22,132 +23,26 @@
 
 namespace QueryRenderer {
 
-class BaseScaleDomainRangeData {
- public:
-  BaseScaleDomainRangeData(BaseScale* prntScale,
-                           QueryRendererContext& ctx,
-                           const bool isDomain,
-                           const std::string& name,
-                           const QueryDataType dataType,
-                           const bool useString = false)
-      : _prntScale(prntScale)
-      , _ctx(ctx)
-      , _isDomain(isDomain)
-      , _name(name)
-      , _dataType(dataType)
-      , _useString(useString)
-      , _dataRefSubscriptionId(0)
-      , _justUpdated(false) {}
-  virtual ~BaseScaleDomainRangeData() {}
-  virtual int size() const = 0;
-  QueryDataType getType() const { return _dataType; }
-  virtual const ::GfxDriver::GL::TypeGLShPtr& getTypeGL() = 0;
-  virtual const std::type_info& getTypeInfo() const = 0;
-  virtual rapidjson::Value toJSON(
-      rapidjson::Document::AllocatorType& allocator) const = 0;
-
-  bool isDomain() const { return _isDomain; }
-  std::string getName() const { return _name; }
-  bool useString() const { return _useString; }
-
-  JSONLocation getJSONLocation() {
-    return JSONLocation(_ctx.getRenderSession(), nullptr, _jsonPath);
-  }
-
-  void updateJSONPath(const rapidjson::Pointer& objPath, const bool updating) {
-    // _jsonPath should only be updated via this function
-    _jsonPath = objPath.Append(_name.c_str(), _name.length());
-    _justUpdated = updating;
-  }
-
-  bool hasDataRef() const { return _dataRefPtr != nullptr; }
-  QueryDataTableShPtr getDataRef() const { return _dataRefPtr; }
-
-  virtual operator std::string() const = 0;
-
- protected:
-  BaseScale* _prntScale;
-  QueryRendererContext& _ctx;
-  const bool _isDomain;
-  const std::string _name;
-  const QueryDataType _dataType;
-  const bool _useString;
-  rapidjson::Pointer _jsonPath;
-
-  void _subscribeToDataEvent(const QueryDataTableShPtr& dataRefPtr);
-  void _unsubscribeFromDataEvent();
-
-  static std::string validateArrayColsFromDataRef(
-      const std::vector<std::string>& columnNames,
-      const QuerySourceDataTable* sourcedDataPtr) {
-    std::vector<std::string> arraycols;
-    for (const auto& columnName : columnNames) {
-      if (sourcedDataPtr->isVectorAttribute(columnName)) {
-        arraycols.push_back(columnName);
-      }
-    }
-    const auto arraycnt = arraycols.size();
-    if (arraycnt > 1 || (arraycnt == 1 && columnNames.size() != 1)) {
-      throw std::runtime_error(
-          (arraycnt == 1
-               ? "Data column " + arraycols[0] + " is an array column, but there are " +
-                     std::to_string(columnNames.size()) +
-                     " columns attempted to be retrieved from the " +
-                     sourcedDataPtr->getName() + " data table."
-               : to_string(arraycols) + " are all array columns.") +
-          " When an array column is being referenced, it must be the only column.");
-    }
-
-    return (arraycnt ? arraycols[0] : "");
-  }
-
- private:
-  QueryDataTableShPtr _dataRefPtr;
-  RefCallbackId _dataRefSubscriptionId;
-  bool _justUpdated;
-
-  void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
-
-  virtual std::pair<bool, bool> _updateDataFromDataRef(
-      const ScaleType type,
-      const JSONLocation& data_loc,
-      const QueryDataTableShPtr& dataRefPtr) {
-    CHECK(false);
-    return std::make_pair(false, false);
-  }
-
-  void _markForDeletion() { _unsubscribeFromDataEvent(); }
-
-  void _postJSONUpdate() { _justUpdated = false; }
-
-  friend class BaseScale;
-};
-
-using BaseScaleDomainRangeDataUqPtr = std::unique_ptr<BaseScaleDomainRangeData>;
-
 template <typename T>
 class ScaleDomainRangeData : public BaseScaleDomainRangeData {
  public:
-  ScaleDomainRangeData(BaseScale* prntScale,
-                       QueryRendererContext& ctx,
+  ScaleDomainRangeData(QueryRendererContext& ctx,
                        const bool isDomain,
                        const std::string& name,
                        const QueryDataType dataType,
                        const bool useString = false)
-      : BaseScaleDomainRangeData(prntScale, ctx, isDomain, name, dataType, useString)
-      , _vectorPtr(nullptr)
+      : BaseScaleDomainRangeData(ctx, isDomain, name, dataType, useString)
       , _cachedTypeGL(nullptr)
       , _propCbSubscriptionId(0) {}
 
-  ScaleDomainRangeData(BaseScale* prntScale,
-                       QueryRendererContext& ctx,
+  ScaleDomainRangeData(QueryRendererContext& ctx,
                        const bool isDomain,
                        const std::string& name,
                        const QueryDataType dataType,
                        size_t size,
                        bool useString = false)
-      : BaseScaleDomainRangeData(prntScale, ctx, isDomain, name, dataType, useString)
-      , _vectorPtr(std::make_unique<std::vector<T>>(size))
+      : BaseScaleDomainRangeData(ctx, isDomain, name, dataType, useString)
+      , _dataVector(size)
       , _cachedTypeGL(nullptr)
       , _propCbSubscriptionId(0) {}
 
@@ -156,16 +51,12 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     _unsubscribeFromDataEvent();
   }
 
-  void initializeFromJSONObj(const JSONLocation& json_loc,
-                             const ScaleType type,
-                             bool& sizeChanged,
-                             bool& valsChanged,
-                             // NOTE: we're storing this validate func for later use. Need
-                             // to be careful when using lambdas
-                             ValidateFuncT<T> validateValFunc) {
-    sizeChanged = false;
-    valsChanged = false;
-    bool isObject = false, isString = false;
+  ScaleDRChangedFlags initializeFromJSONObj(const JSONLocation& json_loc,
+                                            const ScaleType type,
+                                            ValidateFuncT<T> validateValFunc) {
+    ScaleDRChangedFlags changed_flags = ScaleDRChangedFlags::None;
+    bool isObject = false;
+    bool isString = false;
     QueryDataTableShPtr tablePtr;
 
     const auto domainrange_loc = json_loc.getMember(_name);
@@ -197,7 +88,8 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
         _unsubscribePropCB();
       }
 
-      int prevSz = (_vectorPtr ? _vectorPtr->size() : 0);
+      const auto prevSz = _dataVector.size();
+
       _validateValFunc = validateValFunc;
       if (isObject) {
         RUNTIME_EX_ASSERT(
@@ -227,50 +119,56 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
         if (isString) {
           _setFromStringValue(domainrange_loc, type);
         } else {
-          _vectorPtr = std::make_unique<std::vector<T>>(domainrange_loc.size());
+          _dataVector.resize(domainrange_loc.size());
+          _dataVector.shrink_to_fit();
 
           // gather all the items
           for (size_t i = 0; i < domainrange_loc.size(); ++i) {
             const auto domainrange_item_loc = domainrange_loc[i];
-            (*_vectorPtr)[i] = getDataValueFromJSONObj(domainrange_item_loc);
-            if (validateValFunc) {
-              validateValFunc(domainrange_item_loc, (*_vectorPtr)[i]);
+            _dataVector[i] = getDataValueFromJSONObj(domainrange_item_loc);
+            if (_validateValFunc) {
+              _validateValFunc(domainrange_item_loc, _dataVector[i]);
             }
           }
         }
       }
 
-      int newSz = (_vectorPtr ? _vectorPtr->size() : 0);
+      const auto newSz = _dataVector.size();
 
       // only need to regenerate the shader if the size of the
       // scale data changed, but we need to update any coerced
       // values if the scale's values changed, which means
       // we need to distinguish between when the size of the
       // data changed vs only the values changed.
-      valsChanged = true;
-      sizeChanged = (prevSz != newSz);
+
+      // valsChanged = true;
+      // sizeChanged = (prevSz != newSz);
+      changed_flags =
+          _isDomain ? ScaleDRChangedFlags::DomainVals : ScaleDRChangedFlags::RangeVals;
+      if (prevSz != newSz) {
+        changed_flags |=
+            _isDomain ? ScaleDRChangedFlags::DomainSize : ScaleDRChangedFlags::RangeSize;
+      }
     } else {
       updateJSONPath(json_loc.getPathRef(), false);
     }
+
+    return static_cast<ScaleDRChangedFlags>(changed_flags);
   }
 
-  int size() const override { return (_vectorPtr == nullptr ? 0 : _vectorPtr->size()); }
+  uint32_t size() const override { return static_cast<uint32_t>(_dataVector.size()); }
 
   double getDifference(const double divisor = 1) const {
-    int sz = size();
+    uint32_t sz = size();
     RUNTIME_EX_ASSERT(sz > 0, "Cannot get difference from an empty domain/range.");
-    return double((*_vectorPtr)[sz - 1] - (*_vectorPtr)[0]) / divisor;
+    return double(_dataVector[sz - 1] - _dataVector[0]) / divisor;
   }
 
-  std::vector<T>& getVectorDataRef() {
-    CHECK(_vectorPtr);
-    return *_vectorPtr;
-  }
+  std::vector<T>& getVectorDataRef() { return _dataVector; }
 
   std::vector<T> getVectorData(
       std::function<T(const T&)> domainValConvert = nullptr) const {
-    CHECK(_vectorPtr);
-    auto rtn = *_vectorPtr;
+    auto rtn = _dataVector;
     if (domainValConvert) {
       std::transform(rtn.begin(), rtn.end(), rtn.begin(), domainValConvert);
     }
@@ -279,7 +177,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
   rapidjson::Value toJSON(rapidjson::Document::AllocatorType& allocator) const final {
     rapidjson::Value arrval(rapidjson::kArrayType);
-    for (const auto& val : *_vectorPtr) {
+    for (const auto& val : _dataVector) {
       arrval.PushBack(RapidJSONUtils::valToJSON(val, allocator), allocator);
     }
     return arrval;
@@ -306,7 +204,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
   }
 
  private:
-  std::unique_ptr<std::vector<T>> _vectorPtr;
+  std::vector<T> _dataVector;
   ::GfxDriver::GL::TypeGLShPtr _cachedTypeGL;
   PropUpdateCallbackId _propCbSubscriptionId;
   ValidateFuncT<T> _validateValFunc;
@@ -370,43 +268,40 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     auto columnNames = getFieldsFromDataRef(data_loc, _ctx, dataRefPtr);
     CHECK(columnNames.size());
 
-    const auto prevSz = (_vectorPtr ? _vectorPtr->size() : 0);
-    if (!_vectorPtr) {
-      _vectorPtr = std::make_unique<std::vector<T>>();
-    }
+    const auto prevSz = _dataVector.size();
+    // TODO(scb): replace with
     if (tableType == QueryDataTableType::EMBEDDED) {
+      // TODO(scb): replace explicit scale type checks with supports / capabilities flags
       if (type == ScaleType::LINEAR || type == ScaleType::QUANTIZE) {
         try {
-          (*_vectorPtr) = _getDataFromEmbeddedDataRef(columnNames, dataRefPtr.get());
+          _dataVector = _getDataFromEmbeddedDataRef(columnNames, dataRefPtr.get());
         } catch (std::exception& e) {
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(data_loc, e.what()));
         }
-      }
+      }  // TODO(scb): else??
     } else {
       try {
-        (*_vectorPtr) = _getDataFromSourcedDataRef(columnNames, dataRefPtr.get());
+        _dataVector = _getDataFromSourcedDataRef(columnNames, dataRefPtr.get());
       } catch (std::exception& e) {
         THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(data_loc, e.what()));
       }
     }
     if (_validateValFunc) {
-      CHECK(_vectorPtr);
-      for (const auto& val : (*_vectorPtr)) {
+      for (const auto& val : _dataVector) {
         _validateValFunc(data_loc, val);
       }
     }
-    const auto newSz = (_vectorPtr ? _vectorPtr->size() : 0);
-    return std::make_pair(newSz != prevSz, true);
+    return std::make_pair(_dataVector.size() != prevSz, true);
   }
 
   void _widthHeightUpdateCB(const size_t newval, const size_t oldval) {
-    CHECK(_vectorPtr && _vectorPtr->size() == 2);
-    (*_vectorPtr)[0] = T(0);
-    (*_vectorPtr)[1] = static_cast<T>(newval);
+    CHECK(_dataVector.size() == 2);
+    _dataVector[0] = T(0);
+    _dataVector[1] = static_cast<T>(newval);
     if (_validateValFunc) {
       const JSONLocation tmp_loc = getJSONLocation();
-      _validateValFunc(tmp_loc, (*_vectorPtr)[0]);
-      _validateValFunc(tmp_loc, (*_vectorPtr)[1]);
+      _validateValFunc(tmp_loc, _dataVector[0]);
+      _validateValFunc(tmp_loc, _dataVector[1]);
     }
   }
 
@@ -441,15 +336,14 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
       } else {
         max = static_cast<T>(_ctx.getHeight());
       }
-      _vectorPtr = std::make_unique<std::vector<T>>(std::initializer_list<T>{0, max});
+      _dataVector = std::vector<T>{0, max};
       _setupWidthHeightPropCB(lowercase);
     } else {
       _unsubscribePropCB();
       if (type == ScaleType::ORDINAL && (lowercase == "symbol")) {
-        _vectorPtr = std::make_unique<std::vector<T>>(
-            static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE));
+        _dataVector = std::vector<T>(static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE));
         for (int i = 0; i < static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE); ++i) {
-          (*_vectorPtr)[i] = static_cast<T>(i);
+          _dataVector[i] = static_cast<T>(i);
         }
       } else {
         THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
@@ -576,6 +470,30 @@ std::vector<std::string> ScaleDomainRangeData<std::string>::_getDataFromSourcedD
 template <>
 void ScaleDomainRangeData<std::string>::_setFromStringValue(const JSONLocation& str_loc,
                                                             const ScaleType type);
+
+/*
+ * unsigned int specializations
+ */
+
+/*
+ * int specializations
+ */
+
+/*
+ * float specializations
+ */
+
+/*
+ * double specializations
+ */
+
+/*
+ * int64_t specializations
+ */
+
+/*
+ * uint64_t specializations
+ */
 
 }  // namespace QueryRenderer
 

@@ -396,10 +396,9 @@ class RenderProperty : public BaseRenderProperty {
     const bool isCurrentScale = (scalePtr == _scalePtr);
 
     const bool scaleAccumulation = _checkAccumulator(scalePtr);
-    const bool scaleDensityPctAccumulation =
-        (scaleAccumulation &&
-         (scalePtr->getAccumulatorType() == AccumulatorType::DENSITY ||
-          scalePtr->getAccumulatorType() == AccumulatorType::PCT));
+    auto accumRender = scalePtr->getAccumRender();
+    auto accumType =
+        (accumRender == nullptr) ? AccumulatorType::UNDEFINED : accumRender->getType();
 
     auto inTypeToUse = _inType;
     if (inTypeToUse) {
@@ -408,8 +407,9 @@ class RenderProperty : public BaseRenderProperty {
       }
 
       if (_vboInitType != VboInitType::FROM_DATAREF) {
-        if (scaleAccumulation && scalePtr->getAccumulatorType() == AccumulatorType::PCT) {
-          inTypeToUse = scalePtr->getPctAccumTypeGL();
+        // FIXME(scb): accum renderer should handle this logic
+        if (scaleAccumulation && accumType == AccumulatorType::PCT) {
+          inTypeToUse = accumRender->getPercentTypeGL();
         } else {
           inTypeToUse = scalePtr->getDomainTypeGL();
         }
@@ -440,6 +440,9 @@ class RenderProperty : public BaseRenderProperty {
       } else if (dynamic_cast<::GfxDriver::GL::TypeGL<uint64_t, 1>*>(inTypeToUse.get())) {
         _scaleConfigPtr.reset(new ScaleRef<uint64_t, T>(_ctx, scalePtr, this));
       } else {
+        const bool scaleDensityPctAccumulation =
+            (scaleAccumulation && (accumType == AccumulatorType::DENSITY ||
+                                   accumType == AccumulatorType::PCT));
         RUNTIME_EX_ASSERT(scaleDensityPctAccumulation,
                           std::string(*this) + ": Scale domain with shader type \"" +
                               scalePtr->getDomainTypeGL()->glslType() +
@@ -645,23 +648,17 @@ class RenderProperty : public BaseRenderProperty {
     CHECK(scalePtr);
     switch (refEventType) {
       case RefEventType::UPDATE: {
-        const bool accumulatorChanged = scalePtr->hasAccumulatorTypeChanged() ||
-                                        scalePtr->hasNumAccumulatorTexturesChanged();
-        RUNTIME_EX_ASSERT(
-            !accumulatorChanged || _allowsAccumulatorScale || !scalePtr->hasAccumulator(),
-            std::string(*this) + ": scale \"" + scalePtr->getName() +
-                "\" has been updated into an accumulator scale, but this property "
-                "doesn't allow for "
-                "accumulator scales.");
+        RUNTIME_EX_ASSERT(_allowsAccumulatorScale || !scalePtr->hasAccumulator(),
+                          std::string(*this) + ": scale \"" + scalePtr->getName() +
+                              "\" has an accumulator scale, but this property "
+                              "doesn't allow for accumulator scales.");
 
         if (_scaleConfigPtr) {
           _scaleConfigPtr->updateScaleRef(scalePtr);
         }
         // TODO(croot): should we do something here if there is no _scaleConfigPtr?
         // Should we check if the data has changed or something?
-
-        if (accumulatorChanged || scalePtr->hasPropertiesChanged() ||
-            scalePtr->hasDomainChangedInSize() || scalePtr->hasRangeChangedInSize()) {
+        if (!_scalePtr->isShaderValid()) {
           _setShaderDirty();
         }
       } break;

@@ -2,6 +2,7 @@
 #define QUERYRENDERER_SCALES_ORDINAL_SCALE_H_
 
 #include "Scale.h"
+#include "ScaleAccumRender.h"
 
 namespace QueryRenderer {
 
@@ -10,158 +11,126 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
  public:
   OrdinalScale(const JSONLocation& json_loc,
                QueryRendererContext& ctx,
+               BaseScale& prntBaseScale,
                const QueryDataType domainDataType,
-               const QueryDataType rangeDataType,
-               const std::string& name = "")
+               const QueryDataType rangeDataType)
       : Scale<DomainType, RangeType>(json_loc,
                                      ctx,
+                                     prntBaseScale,
                                      domainDataType,
-                                     rangeDataType,
-                                     name,
-                                     ScaleType::ORDINAL,
-                                     true,
-                                     (static_cast<uint8_t>(AccumulatorType::MIN) |
-                                      static_cast<uint8_t>(AccumulatorType::MAX) |
-                                      static_cast<uint8_t>(AccumulatorType::BLEND)))
-      , _defaultVal() {
-    updateFromJSONObj(json_loc);
-  }
+                                     rangeDataType)
+      , _defaultRangeVal() {}
 
   ~OrdinalScale() override {}
 
-  std::string getRangeDefaultGLSLUniformName() const { return "uDefault_" + this->_name; }
+  operator std::string() const final { return "OrdinalScale" + this->_printInfo(); }
 
-  void bindUniformsToRenderer(::GfxDriver::GL::GLShader* activeShader,
-                              std::unordered_map<std::string, std::string>& subroutineMap,
-                              const std::string& extraSuffix,
-                              bool useDomain,
-                              bool useRange,
-                              bool useAccumAttrs,
-                              bool useAccum,
-                              const SQLTypeInfo* sql_type_info_ptr) final {
-    if (useAccum && this->hasAccumulator()) {
-      this->_bindUniformsToRenderer(activeShader,
-                                    subroutineMap,
-                                    extraSuffix,
-                                    useDomain,
-                                    false,
-                                    useAccumAttrs,
-                                    useAccum,
-                                    true,
-                                    sql_type_info_ptr);
-    } else {
-      this->_bindUniformsToRenderer(activeShader,
-                                    subroutineMap,
-                                    extraSuffix,
-                                    useDomain,
-                                    useRange,
-                                    useAccumAttrs,
-                                    useAccum,
-                                    true,
-                                    sql_type_info_ptr);
-
-      if (useRange) {
-        activeShader->setUniformAttribute(
-            this->getRangeDefaultGLSLUniformName() + extraSuffix, _defaultVal);
-      }
-    }
+ protected:
+  uint8_t _getValidAccumTypeMask() const final {
+    return (static_cast<uint8_t>(AccumulatorType::MIN) |
+            static_cast<uint8_t>(AccumulatorType::MAX) |
+            static_cast<uint8_t>(AccumulatorType::BLEND));
   }
 
-  std::string getGLSLCode(const std::string& extraSuffix,
-                          const bool useDomain,
-                          const bool useRange,
-                          const bool useAccumAttrs,
-                          const bool useAccum) final {
-    std::string shaderCode = this->_getGLSLCode(extraSuffix,
-                                                useDomain,
-                                                useRange,
-                                                useAccumAttrs,
-                                                useAccum,
-                                                BaseScale::ScaleShaderType::ORDINAL);
+  BaseScale::RangeTypeUniforms _getRangeTypeUniforms(
+      const std::string& extraSuffix) const final {
+    auto rtn = Scale<DomainType, RangeType>::_getRangeTypeUniforms(extraSuffix);
 
-    return shaderCode;
-  }
-
-  bool updateFromJSONObj(const JSONLocation& json_loc) final {
-    bool drUpdated, cacheUpdated;
-    const auto prevAccumType = this->getAccumulatorType();
-    std::tie(drUpdated, cacheUpdated) = this->_updateFromJSONObj(json_loc);
-
-    if (!this->_ctx.isJSONCacheUpToDate(_defaultJsonPath, json_loc)) {
-      const auto default_loc = json_loc.getMember(JSONSchema_v1::Scales::kDefaultProp);
-      if (default_loc.isValid()) {
-        const auto itemType = RapidJSONUtils::getDataTypeFromJSONObj(default_loc);
-        RUNTIME_EX_ASSERT(
-            areTypesCompatible(this->_rangeDataPtr->getType(), itemType),
-            RapidJSONUtils::createJsonParseError(
-                default_loc,
-                "The scale \"" + this->_name + "\" has a type for its \"" +
-                    std::string(JSONSchema_v1::Scales::kDefaultProp) + "\" (" +
-                    to_string(itemType) + ") that is not the same type as its range (" +
-                    to_string(this->_rangeDataPtr->getType()) +
-                    "). These types must be equal"));
-
-        _defaultVal = this->_rangeDataPtr->getDataValueFromJSONObj(default_loc);
-      } else {
-        // set an undefined default
-        _defaultVal = RangeType();
-      }
-    }
-
-    this->_updateState(json_loc.getPathRef(), cacheUpdated);
-    _updateDefaultJSONPath(json_loc.getPathRef());
-
-    // add an additional accumulator for "defaults"
-    if (this->hasAccumulator()) {
-      // null values will be accumulated separately, where appropriate
-      this->_setNumAccumulatorVals(
-          this->_rangeDataPtr->size() + 1 + (this->_useNullVal ? 1 : 0), prevAccumType);
-    }
-
-    return drUpdated;
-  }
-
-  std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>
-  getRangeTypeUniforms(const std::string& extraSuffix) const override {
-    auto rtn = Scale<DomainType, RangeType>::getRangeTypeUniforms(extraSuffix);
-
-    rtn.second.emplace(this->getRangeDefaultGLSLUniformName() + extraSuffix, _defaultVal);
+    rtn.second.emplace(_getRangeDefaultGLSLUniformName() + extraSuffix, _defaultRangeVal);
 
     return rtn;
   }
 
-  operator std::string() const final { return "OrdinalScale" + this->_printInfo(); }
-
  private:
-  RangeType _defaultVal;
-  rapidjson::Pointer _defaultJsonPath;
+  RangeType _defaultRangeVal;
+  rapidjson::Pointer _rangeDefaultPropJsonPath;
 
-  void _updateDefaultJSONPath(const rapidjson::Pointer& objPath) {
-    // TODO(croot): expose "default" as a constant somewhere;
-    std::string defaultStr = "default";
-    _defaultJsonPath = objPath.Append(defaultStr.c_str(), defaultStr.length());
+  std::string _getRangeDefaultGLSLUniformName() const {
+    return "uDefault_" + this->_prntBaseScale.getName();
   }
 
-  void bindAccumulatorColors(::GfxDriver::GL::GLShaderShPtr& shaderPtr,
-                             const std::string& attrName,
-                             bool checkFullSize = true) final {
-    RUNTIME_EX_ASSERT(this->_rangeDataPtr->getType() == QueryDataType::COLOR,
+  void _updateFromJSONObj(const JSONLocation& json_loc) final {
+    const auto default_loc = json_loc.getMember(JSONSchema_v1::Scales::kDefaultProp);
+    if (default_loc.isValid()) {
+      const auto itemType = RapidJSONUtils::getDataTypeFromJSONObj(default_loc);
+      RUNTIME_EX_ASSERT(
+          areTypesCompatible(this->_prntBaseScale.getRangeDataType(), itemType),
+          RapidJSONUtils::createJsonParseError(
+              default_loc,
+              "The scale \"" + this->_prntBaseScale.getName() +
+                  "\" has a type for its \"" +
+                  std::string(JSONSchema_v1::Scales::kDefaultProp) + "\" (" +
+                  to_string(itemType) + ") that is not the same type as its range (" +
+                  to_string(this->_prntBaseScale.getRangeDataType()) +
+                  "). These types must be equal"));
+
+      _defaultRangeVal = this->_getTypedRangeData()->getDataValueFromJSONObj(default_loc);
+    } else {
+      // set an undefined default
+      _defaultRangeVal = RangeType();
+    }
+    _updateRangeDefaultPropJSONPath(json_loc.getPathRef());
+  }
+
+  uint32_t _getNumValuesForAccumulation() const override {
+    // null values will be accumulated separately, where appropriate
+    // TODO(scb): use rangedata override??
+    return this->_prntBaseScale.getRangeData(true)->size() + 1 +
+           (this->_useNullVal ? 1 : 0);
+  }
+
+  //
+  // Uniform binding
+  //
+  void _modifyBindOptions(BaseScale::BindOptions& opt) final {
+    if (opt.useAccum && this->_prntBaseScale.hasAccumulator()) {
+      opt.useRange = false;
+      opt.useNull = true;
+    } else {
+      opt.useNull = true;
+    }
+  }
+
+  BaseScale::ScaleShaderType _getShaderType() final {
+    return BaseScale::ScaleShaderType::ORDINAL;
+  }
+
+  void _bindImplementationUniforms(::GfxDriver::GL::GLShader& shader,
+                                   const std::string& extraSuffix,
+                                   const BaseScale::BindOptions& bindOpt,
+                                   const SQLTypeInfo* sql_type_info_ptr) final {
+    if (bindOpt.useRange) {
+      shader.setUniformAttribute(_getRangeDefaultGLSLUniformName() + extraSuffix,
+                                 _defaultRangeVal);
+    }
+  }
+
+  // FIXME(scb): Boilerplate + coupling. Should be containable to BaseScale + AccumRender.
+  void _bindAccumulatorColors(::GfxDriver::GL::GLShader& shader,
+                              const std::string& attrName) final {
+    RUNTIME_EX_ASSERT(this->_prntBaseScale.getRangeDataType() == QueryDataType::COLOR,
                       "Colors are currently the only supported accumulation types.");
 
-    auto overrideData = std::dynamic_pointer_cast<ScaleDomainRangeData<RangeType>>(
-        this->_rangeOverrideData);
-    auto data = (overrideData ? overrideData->getVectorData()
-                              : this->_rangeDataPtr->getVectorData());
-    data.push_back(_defaultVal);
+    auto data = this->_getRangeVectorData();
+    data.push_back(_defaultRangeVal);
 
-    // nulls will be last here. The ordinal scale shader accounds for this by doing a
+    // nulls will be last here. The ordinal scale shader accounts for this by doing a
     // and the default val by doing a numDomains_<name> + 1
     if (this->_useNullVal) {
       data.push_back(this->_nullVal);
     }
 
-    CHECK(static_cast<int>(data.size()) == this->getNumAccumulatorValues());
-    shaderPtr->setUniformAttribute(attrName, data, checkFullSize);
+    CHECK(static_cast<uint32_t>(data.size()) == this->_getNumValuesForAccumulation());
+    shader.setUniformAttribute(attrName, data, true);
+  }
+
+  //
+  // JSON parse / serialization
+  //
+  void _updateRangeDefaultPropJSONPath(const rapidjson::Pointer& objPath) {
+    // TODO(croot): expose "default" as a constant somewhere;
+    std::string defaultStr = "default";
+    _rangeDefaultPropJsonPath = objPath.Append(defaultStr.c_str(), defaultStr.length());
   }
 
   void _toJSONInternal(rapidjson::Value& obj,
@@ -169,7 +138,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
     Scale<DomainType, RangeType>::_toJSONInternal(obj, allocator);
     // TODO(croot): expose "default" as a constant somewhere;
     obj.AddMember(
-        "default", RapidJSONUtils::valToJSON(_defaultVal, allocator), allocator);
+        "default", RapidJSONUtils::valToJSON(_defaultRangeVal, allocator), allocator);
   }
 };
 

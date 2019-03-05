@@ -1,0 +1,85 @@
+#ifndef QUERYRENDERER_SCALES_BASESCALEREF_H_
+#define QUERYRENDERER_SCALES_BASESCALEREF_H_
+
+#include "../Data/Types.h"
+#include "../Marks/Types.h"
+#include "../Types.h"
+#include "Types.h"
+
+#include <GfxDriver/Drivers/GL/Types.h>
+
+#include <unordered_set>
+
+namespace QueryRenderer {
+
+class AnyDataType;
+
+class BaseScaleRef {
+ public:
+  BaseScaleRef(QueryRendererContext& ctx,
+               const ScaleShPtr& scalePtr,
+               BaseRenderProperty* rndrProp);
+
+  virtual ~BaseScaleRef() {}
+
+  std::string getName() const;
+  const std::string& getNameRef();
+
+  virtual QueryDataType getDomainDataType() const = 0;
+  virtual QueryDataType getRangeDataType() const = 0;
+
+  virtual const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL();
+  virtual const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL();
+
+  std::string getDomainGLSLTypeName(const std::string& extraSuffix);
+  std::string getRangeGLSLTypeName(const std::string& extraSuffix);
+  std::string getScaleGLSLFuncName(const std::string& extraSuffix);
+
+  const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL() const;
+  const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL() const;
+
+  virtual std::string getGLSLCode(const std::string& extraSuffix);
+
+  virtual void bindUniforms(::GfxDriver::GL::GLShader& shader,
+                            std::unordered_map<std::string, std::string>& subroutineMap,
+                            const std::string& extraSuffix);
+
+  virtual BaseScaleDomainRangeData* getDomainData() = 0;
+  virtual BaseScaleDomainRangeData* getRangeData() = 0;
+
+  virtual void updateScaleRef(const ScaleShPtr& scalePtr) = 0;
+
+  ScaleShPtr getScalePtr() { return _scalePtr; }
+  const std::unordered_set<QueryDataTableShPtr> getDataRefs() const;
+
+  AccumulatorType getAccumulatorType() const;
+  bool hasAccumulator() const;
+
+  virtual operator std::string() const = 0;
+
+ protected:
+  void _verifyScalePointer() const;
+
+  std::string _printInfo() const;
+
+  const QueryDataTableShPtr& _getDataTablePtr();
+  std::string _getDataColumnName();
+  std::string _getRndrPropName();
+
+  void _initScalePtr(const ScaleDomainRangeDataShPtr& domainDataPtr,
+                     const ScaleDomainRangeDataShPtr& rangeDataPtr);
+  void _deleteScalePtr();
+
+  QueryRendererContext& _ctx;
+  ScaleShPtr _scalePtr;
+
+  std::unique_ptr<AnyDataType> _pctCatValPtr;
+  std::unique_ptr<AnyDataType> _pctMarginValPtr;
+
+ private:
+  BaseRenderProperty* _rndrPropPtr;
+};
+
+}  // namespace QueryRenderer
+
+#endif  // QUERYRENDERER_SCALES_BASESCALEREF_H_

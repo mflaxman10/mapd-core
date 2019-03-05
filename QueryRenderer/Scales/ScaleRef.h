@@ -2,91 +2,15 @@
 #define QUERYRENDERER_SCALES_SCALEREF_H_
 
 #include "../Data/Utils.h"
-#include "../Marks/Types.h"
-#include "../Types.h"
-#include "BaseScale.h"
+#include "BaseScaleRef.h"
+#include "ScaleAccumRender.h"
 #include "ScaleDomainRangeData.h"
-#include "Types.h"
-#include "Utils.h"
-
-#include <GfxDriver/Drivers/GL/Resources/GLShader.h>
-#include <GfxDriver/Drivers/GL/TypeGL.h>
 
 #include <QueryEngine/Execute.h>
 
 #include <boost/algorithm/string/replace.hpp>
 
 namespace QueryRenderer {
-
-class BaseScaleRef {
- public:
-  BaseScaleRef(QueryRendererContext& ctx,
-               const ScaleShPtr& scalePtr,
-               BaseRenderProperty* rndrProp);
-
-  virtual ~BaseScaleRef() {}
-
-  std::string getName() const;
-  const std::string& getNameRef();
-
-  virtual QueryDataType getDomainDataType() const = 0;
-  virtual QueryDataType getRangeDataType() const = 0;
-
-  virtual const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL();
-  virtual const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL();
-
-  std::string getDomainGLSLTypeName(const std::string& extraSuffix);
-  std::string getRangeGLSLTypeName(const std::string& extraSuffix);
-  std::string getScaleGLSLFuncName(const std::string& extraSuffix);
-
-  const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL() const;
-  const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL() const;
-
-  virtual std::string getGLSLCode(const std::string& extraSuffix);
-
-  virtual void bindUniformsToRenderer(
-      ::GfxDriver::GL::GLShader* activeShader,
-      std::unordered_map<std::string, std::string>& subroutineMap,
-      const std::string& extraSuffix);
-
-  virtual BaseScaleDomainRangeData* getDomainData() = 0;
-  virtual BaseScaleDomainRangeData* getRangeData() = 0;
-
-  virtual void updateScaleRef(const ScaleShPtr& scalePtr) = 0;
-
-  ScaleShPtr getScalePtr() { return _scalePtr; }
-  const std::unordered_set<QueryDataTableShPtr> getDataRefs() const {
-    return (_scalePtr ? _scalePtr->getDataRefs()
-                      : std::unordered_set<QueryDataTableShPtr>());
-  }
-
-  AccumulatorType getAccumulatorType() const;
-  bool hasAccumulator() const;
-
-  virtual operator std::string() const = 0;
-
- protected:
-  void _verifyScalePointer() const;
-
-  std::string _printInfo() const;
-
-  const QueryDataTableShPtr& _getDataTablePtr();
-  std::string _getDataColumnName();
-  std::string _getRndrPropName();
-
-  void _initScalePtr(const ScaleDomainRangeDataShPtr& domainDataPtr,
-                     const ScaleDomainRangeDataShPtr& rangeDataPtr);
-  void _deleteScalePtr();
-
-  QueryRendererContext& _ctx;
-  ScaleShPtr _scalePtr;
-
-  std::unique_ptr<AnyDataType> _pctCatValPtr;
-  std::unique_ptr<AnyDataType> _pctMarginValPtr;
-
- private:
-  BaseRenderProperty* _rndrPropPtr;
-};
 
 template <class T, class TT, class Enable = void>
 struct ConvertDomainRangeData {
@@ -96,7 +20,6 @@ struct ConvertDomainRangeData {
     std::vector<TT>& srcVec = srcData->getVectorDataRef();
 
     destData = std::make_shared<ScaleDomainRangeData<T>>(
-        nullptr,
         ctx,
         srcData->isDomain(),
         srcData->getName(),
@@ -148,8 +71,7 @@ struct ConvertDomainRangeData<T,
                   ScaleDomainRangeData<TT>* srcData) {
     std::vector<TT>& srcVec = srcData->getVectorDataRef();
 
-    destData = std::make_shared<ScaleDomainRangeData<T>>(nullptr,
-                                                         ctx,
+    destData = std::make_shared<ScaleDomainRangeData<T>>(ctx,
                                                          srcData->isDomain(),
                                                          srcData->getName(),
                                                          QueryDataType::COLOR,
@@ -218,7 +140,7 @@ class ScaleRef : public BaseScaleRef {
     return _scalePtr->getRangeTypeGL();
   }
 
-  std::string getGLSLCode(const std::string& extraSuffix = "") override {
+  std::string getGLSLCode(const std::string& extraSuffix) override {
     _verifyScalePointer();
 
     const bool coerceDomain = (_coercedDomainData != nullptr);
@@ -230,9 +152,9 @@ class ScaleRef : public BaseScaleRef {
     std::string shaderCode = _scalePtr->getGLSLCode(
         extraSuffix, !coerceDomain, !coerceRange, !overridePctAccum, true);
 
-    if (overridePctAccum) {
-      BaseScale::updatePctAccumulatorShaderSrc(
-          shaderCode, _scalePtr.get(), _pctCatValPtr, _pctMarginValPtr);
+    if (overridePctAccum && _scalePtr->getAccumRender() != nullptr) {
+      _scalePtr->getAccumRender()->updatePercentShaderSrc(
+          shaderCode, _pctCatValPtr, _pctMarginValPtr);
     }
 
     if (coerceDomain) {
@@ -257,37 +179,33 @@ class ScaleRef : public BaseScaleRef {
   }
 
   void updateScaleRef(const ScaleShPtr& scalePtr) override {
+    // check if we arrived here in response to a RefEventType::REPLACE callback from
+    // RenderProperty
     if (scalePtr != _scalePtr) {
-      // TODO(croot): does we ever reach this code? As of 02/09/2017 it seems this
-      // function is only called by a render property during a scale update event cb,
-      // which means the scale isn't being replaced, but updated. By that logic, scalePtr
-      // should always equal _scalePtr in the above if (). I don't recall why I put this
-      // in in the first place. There was a special case, but perhaps that special case is
-      // now treated differently? Need to investigate this.
       _deleteScalePtr();
       _scalePtr = scalePtr;
     }
 
-    _updateDomainRange(_scalePtr->hasDomainDataChanged(),
-                       _scalePtr->hasRangeDataChanged(),
-                       _scalePtr->hasPctAccumChanged());
+    _updateDomainRange(
+        _scalePtr->hasDomainDataChanged(),
+        _scalePtr->hasRangeDataChanged(),
+        _scalePtr->getAccumRender() && scalePtr->getAccumRender()->hasPctAccumChanged());
 
     // if we get to this point, that means the scale is going to be used by a mark.
     // So we'll initialize any gpu resources the scale may use now.
     _initScalePtr(_coercedDomainData, _coercedRangeData);
   }
 
-  void bindUniformsToRenderer(::GfxDriver::GL::GLShader* activeShader,
-                              std::unordered_map<std::string, std::string>& subroutineMap,
-                              const std::string& extraSuffix = "") override {
+  void bindUniforms(::GfxDriver::GL::GLShader& shader,
+                    std::unordered_map<std::string, std::string>& subroutineMap,
+                    const std::string& extraSuffix) override {
     _verifyScalePointer();
 
-    auto accumType = _scalePtr->getAccumulatorType();
+    auto accumRender = _scalePtr->getAccumRender();
     bool coerceDomain =
-        (accumType != AccumulatorType::DENSITY && accumType != AccumulatorType::PCT &&
-         _coercedDomainData != nullptr);
-    bool coerceRange =
-        (accumType == AccumulatorType::UNDEFINED && _coercedRangeData != nullptr);
+        (_coercedDomainData != nullptr &&
+         (accumRender == nullptr || accumRender->supportsDomainCoercion()));
+    bool coerceRange = _coercedRangeData != nullptr && accumRender == nullptr;
 
     const SQLTypeInfo* sql_type_info = nullptr;
     const auto column_name = _getDataColumnName();
@@ -299,9 +217,8 @@ class ScaleRef : public BaseScaleRef {
     }
 
     if (coerceDomain) {
-      activeShader->setUniformAttribute(
-          _scalePtr->getDomainGLSLUniformName() + extraSuffix,
-          _coercedDomainData->getVectorDataRef());
+      shader.setUniformAttribute(_scalePtr->getDomainGLSLUniformName() + extraSuffix,
+                                 _coercedDomainData->getVectorDataRef());
 
       auto domainUniformData =
           _scalePtr->getDomainTypeUniforms(extraSuffix, sql_type_info);
@@ -310,42 +227,38 @@ class ScaleRef : public BaseScaleRef {
       const auto ignore_null_conversion = true;
 
       for (auto& itr : uniformMap) {
-        activeShader->setUniformAttribute(
+        shader.setUniformAttribute(
             itr.first,
             convertType<DomainType>(domainType, itr.second, ignore_null_conversion));
       }
     }
 
+    // FIXME(scb): see comment in ScaleAccumRender::bindUniforms for discussion
     bool useAccum = true;
-    if (accumType == AccumulatorType::PCT && _pctCatValPtr) {
-      BaseScale::bindPctAccumulatorUniforms(
-          activeShader, _scalePtr.get(), extraSuffix, _pctCatValPtr, _pctMarginValPtr);
+    if (accumRender && accumRender->getType() == AccumulatorType::PCT && _pctCatValPtr) {
+      accumRender->bindPercentUniforms(
+          shader, extraSuffix, _pctCatValPtr, _pctMarginValPtr);
       useAccum = false;
     }
 
     if (coerceRange) {
-      activeShader->setUniformAttribute(
-          _scalePtr->getRangeGLSLUniformName() + extraSuffix,
-          _coercedRangeData->getVectorDataRef());
+      shader.setUniformAttribute(_scalePtr->getRangeGLSLUniformName() + extraSuffix,
+                                 _coercedRangeData->getVectorDataRef());
 
       auto rangeUniformData = _scalePtr->getRangeTypeUniforms(extraSuffix);
       auto& rangeType = rangeUniformData.first;
       auto& uniformMap = rangeUniformData.second;
 
       for (auto& itr : uniformMap) {
-        activeShader->setUniformAttribute(itr.first,
-                                          convertType<RangeType>(rangeType, itr.second));
+        shader.setUniformAttribute(itr.first,
+                                   convertType<RangeType>(rangeType, itr.second));
       }
     }
 
-    _scalePtr->bindUniformsToRenderer(activeShader,
-                                      subroutineMap,
-                                      extraSuffix,
-                                      !coerceDomain,
-                                      !coerceRange,
-                                      useAccum,
-                                      true,
-                                      sql_type_info);
+    _scalePtr->bindUniforms(
+        shader, extraSuffix, !coerceDomain, !coerceRange, useAccum, true, sql_type_info);
+    _scalePtr->bindSubroutines(
+        shader, subroutineMap, extraSuffix, !coerceDomain, !coerceRange, useAccum, true);
   }
 
   BaseScaleDomainRangeData* getDomainData() final {
@@ -403,7 +316,9 @@ class ScaleRef : public BaseScaleRef {
     _sorted = false;
 
     const bool isQuantScale = isQuantitativeScale(_scalePtr->getType());
-    const bool isPctAccum = _scalePtr->getAccumulatorType() == AccumulatorType::PCT;
+    auto accumRender = _scalePtr->getAccumRender();
+    const bool isPctAccum = accumRender && accumRender->getType() == AccumulatorType::PCT;
+
     if (updateDomain && !isPctAccum) {
       BaseScaleDomainRangeData* domainDataPtr = _scalePtr->getDomainData(true);
       const auto& theirDomainType = domainDataPtr->getTypeInfo();
@@ -447,7 +362,7 @@ class ScaleRef : public BaseScaleRef {
     }
 
     if (updateAccum && isPctAccum) {
-      const auto& theirPctCat = _scalePtr->getPctAccumCategoryVal();
+      const auto& theirPctCat = accumRender->getPercentCategoryVal();
       CHECK(theirPctCat);
       const auto theirPctType = theirPctCat->getType();
       const auto ourPctType = TypeToQueryDataTypeSelector<DomainType>::getQueryDataType();
@@ -465,7 +380,7 @@ class ScaleRef : public BaseScaleRef {
           _pctCatValPtr->convertToType(ourPctType);
         }
 
-        const auto& theirPctMargin = _scalePtr->getPctAccumMargin();
+        const auto& theirPctMargin = accumRender->getPercentMargin();
         if (theirPctMargin) {
           if (!_pctMarginValPtr) {
             _pctMarginValPtr = std::make_unique<AnyDataType>();
@@ -603,8 +518,7 @@ class ScaleRef : public BaseScaleRef {
     if (domainData) {
       auto& vec = domainData->getVectorDataRef();
       _coercedDomainData =
-          std::make_shared<ScaleDomainRangeData<DomainType>>(nullptr,
-                                                             _ctx,
+          std::make_shared<ScaleDomainRangeData<DomainType>>(_ctx,
                                                              true,
                                                              domainData->getName(),
                                                              _coercedDomainDataType,

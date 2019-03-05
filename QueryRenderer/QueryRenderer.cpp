@@ -14,7 +14,7 @@
 #include "Rendering/QueryRenderCompositor.h"
 #include "Rendering/QueryRenderSMAAPass.h"
 #include "Scales/BaseScale.h"
-#include "Scales/Utils.h"
+#include "Scales/ScaleFactory.h"
 #include "Utils/ProfUtils.h"
 
 #include <png.h>
@@ -477,7 +477,7 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
                     getScaleRangeDataTypeFromJSONObj(
                         scale_item_loc, *_ctx, currScaleType) ||
                 (rangeDataType == QueryDataType::COLOR &&
-                 getScaleRangeColorTypeFromJSONObj(*_ctx, scale_item_loc).first !=
+                 getScaleRangeColorTypeFromJSONObj(scale_item_loc).first !=
                      scalePtr->getRangeColorType())) {
               // completely new scale type, so destroy previous one and
               // build a new one from scratch.
@@ -489,7 +489,7 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
               auto prevScalePtr = *itr;
               scalePtr = createScale(scale_item_loc, *_ctx, scaleName);
               nameLookup.replace(itr, scalePtr);
-              prevScalePtr->_markForDeletion();
+              prevScalePtr->markForDeletion();
 
               scaleEvents[static_cast<size_t>(RefEventType::REPLACE)].push_back(scalePtr);
             } else {
@@ -509,7 +509,7 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
             _ctx->_scaleConfigMap.get<QueryRendererContext::ScaleName>();
         for (const auto& unvisitedName : unvisitedNames) {
           scalePtr = _ctx->getScale(unvisitedName);
-          scalePtr->_markForDeletion();
+          scalePtr->markForDeletion();
           scaleNameLookup.erase(unvisitedName);
           _ctx->_accumulatorScales.erase(unvisitedName);
           scaleEvents[static_cast<size_t>(RefEventType::REMOVE)].push_back(scalePtr);
@@ -518,7 +518,7 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
       } else {
         for (auto& kv : _ctx->_scaleConfigMap) {
           const auto scalePtr = _ctx->getScale(kv->getNameRef());
-          scalePtr->_markForDeletion();
+          scalePtr->markForDeletion();
           _ctx->_accumulatorScales.erase(kv->getNameRef());
           scaleEvents[static_cast<size_t>(RefEventType::REMOVE)].push_back(scalePtr);
         }
@@ -852,7 +852,7 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
                                  const std::set<GpuId>& usedGpus,
                                  PerPassGpuCBFunc perPassGpuCB,
                                  PassCompleteCBFunc passCompleteCB) {
-  ScaleShPtr activeScale, prevScale, currScale;
+  ScaleShPtr activeAccumScale, prevAccumScale, currAccumScale;
   int accumulatorCnt = 0;
   int passCnt = 0;
   int gpuCnt = 0;
@@ -862,10 +862,11 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
   auto doDepthTest = ctx.doDepthTest();
   std::set<GpuId> passGpus;
 
+  // FIXME(scb): Replace all Scale with ScaleAccumRender throughout
   for (size_t i = 0; i < ctx._markConfigs.size(); ++i) {
-    currScale = ctx._markConfigs[i]->getAccumulatorScale();
-    if (activeScale) {
-      if (activeScale != currScale) {
+    currAccumScale = ctx._markConfigs[i]->getAccumulatorScale();
+    if (activeAccumScale) {
+      if (activeAccumScale != currAccumScale) {
         // finish the accumulation by running the blending pass
         // accumulationPassCompleteCB(scalePtr);
         if (passCompleteCB) {
@@ -876,21 +877,21 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
                          doHitTest,
                          doDepthTest,
                          passCnt++,
-                         activeScale);
+                         activeAccumScale);
         }
-        prevScale = activeScale;
+        prevAccumScale = activeAccumScale;
         passGpus.clear();
         accumulatorCnt = 0;
       } else {
         accumulatorCnt++;
       }
-    } else if (currScale) {
-      prevScale = nullptr;
+    } else if (currAccumScale) {
+      prevAccumScale = nullptr;
     } else {
-      prevScale = nullptr;
+      prevAccumScale = nullptr;
       accumulatorCnt = 0;
     }
-    activeScale = currScale;
+    activeAccumScale = currAccumScale;
 
     gpuCnt = 0;
     for (auto gpuId : usedGpus) {
@@ -899,12 +900,12 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&(*itr)->getDeviceContext(),
                                                          false);
 
-      if (prevScale) {
-        prevScale->accumulationPostRender(gpuId);
+      if (prevAccumScale) {
+        prevAccumScale->getAccumRender()->postRender(gpuId);
       }
 
-      if (accumulatorCnt == 0 && activeScale) {
-        activeScale->accumulationPreRender(gpuId);
+      if (accumulatorCnt == 0 && activeAccumScale) {
+        activeAccumScale->getAccumRender()->preRender(gpuId);
       }
 
       auto glContext = OpenGLContext::getGLFromDevice((*itr)->getDeviceContext());
@@ -926,7 +927,9 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
 
         // TODO(croot): enable a push/pop state stack for the DeviceContext state...
         glContext->enable(GL_BLEND);
-        glContext->setEnabled(GL_MULTISAMPLE, !activeScale);
+        glContext->setEnabled(
+            GL_MULTISAMPLE,
+            !activeAccumScale);  // multi-sample only when not accumulating
         glContext->setBlendEquation(GL_FUNC_ADD);
         glContext->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -970,12 +973,12 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
                      doHitTest,
                      doDepthTest,
                      gpuCnt++,
-                     activeScale,
+                     activeAccumScale ? activeAccumScale->getAccumRender() : nullptr,
                      accumulatorCnt);
       }
     }
 
-    if (!activeScale) {
+    if (!activeAccumScale) {
       if (passCompleteCB) {
         passCompleteCB(usedGpus,
                        passGpus,
@@ -984,7 +987,7 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
                        doHitTest,
                        doDepthTest,
                        passCnt++,
-                       activeScale);
+                       activeAccumScale);
       }
       passGpus.clear();
     }
@@ -992,7 +995,7 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
     // NOTE: We're not swapping buffers because we're using pbuffers
   }
 
-  if (activeScale) {
+  if (activeAccumScale) {
     // finish the accumulation by running the blending pass
     // accumulationPassCompleteCB(scalePtr)
     if (passCompleteCB) {
@@ -1003,7 +1006,7 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
                      doHitTest,
                      doDepthTest,
                      passCnt++,
-                     activeScale);
+                     activeAccumScale);
     }
     passGpus.clear();
 
@@ -1011,7 +1014,7 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
       auto itr = qrmPerGpuData.find(gpuId);
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&(*itr)->getDeviceContext(),
                                                          false);
-      activeScale->accumulationPostRender(gpuId);
+      activeAccumScale->getAccumRender()->postRender(gpuId);
     }
   }
 }
@@ -1040,23 +1043,24 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus,
       if (numGpusToRender == 1) {
         auto glContext = OpenGLContext::getGLFromDevice((*qrmItr)->getDeviceContext());
         auto usedFbo = (*qrmItr)->getRenderFramebuffer();
-        QueryRenderer::renderPasses(qrmPerGpuData,
-                                    *_ctx,
-                                    {(*qrmItr)->getGpuId()},
-                                    nullptr,
-                                    [&glContext](const std::set<GpuId>&,
-                                                 const std::set<GpuId>&,
-                                                 size_t,
-                                                 size_t,
-                                                 bool,
-                                                 bool,
-                                                 int,
-                                                 ScaleShPtr& accumulatorScalePtr) {
-                                      if (accumulatorScalePtr) {
-                                        accumulatorScalePtr->renderAccumulation(
-                                            glContext, glContext->getGpuId());
-                                      }
-                                    });
+        QueryRenderer::renderPasses(
+            qrmPerGpuData,
+            *_ctx,
+            {(*qrmItr)->getGpuId()},
+            nullptr,
+            [&glContext](const std::set<GpuId>&,
+                         const std::set<GpuId>&,
+                         size_t,
+                         size_t,
+                         bool,
+                         bool,
+                         int,
+                         ScaleShPtr& accumulatorScalePtr) {
+              if (accumulatorScalePtr && accumulatorScalePtr->getAccumRender()) {
+                accumulatorScalePtr->getAccumRender()->render(glContext,
+                                                              glContext->getGpuId());
+              }
+            });
 
         auto aaFbo = _runAntialiasingPass(*qrmItr, *usedFbo);
         if (usedFbo->getNumSamples() > 1) {
@@ -1199,9 +1203,10 @@ RawRenderData QueryRenderer::renderRawData() {
                 std::shared_ptr<uint32_t> rowIdA, rowIdB;
                 std::shared_ptr<int32_t> tableId;
 
-                if (accumulatorScalePtr) {
-                  auto& textures = accumulatorScalePtr->getAccumulatorTextureArrayRef(
-                      deviceContext.getGpuId());
+                if (accumulatorScalePtr && accumulatorScalePtr->getAccumRender()) {
+                  auto& textures =
+                      accumulatorScalePtr->getAccumRender()->getTextureArrayRef(
+                          deviceContext.getGpuId());
                   CHECK(textures.size());
                   auto txWidth = textures[0]->getWidth();
                   auto txHeight = textures[0]->getHeight();

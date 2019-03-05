@@ -4,6 +4,7 @@
 #include "Scale.h"
 
 #include <boost/algorithm/string/join.hpp>
+#include <boost/algorithm/string/replace.hpp>
 #include <cfenv>
 
 namespace QueryRenderer {
@@ -41,6 +42,129 @@ ConvertFuncT<T> getQuantConvertFunc(const ScaleType scale_type,
                                     const float exponent = 1.0) {
   return nullptr;
 }
+
+// WIP(scb): experimental builder code, do not use yet
+#if 0
+static void validateSqrt(const JSONLocation& json_loc, const double& val) {
+  RUNTIME_EX_ASSERT(
+      val >= 0,
+      RapidJSONUtils::createJsonParseError(
+          json_loc,
+          std::to_string(val) + " is < 0. sqrt scales only work with positive values"));
+}
+
+static void validateLog(const JSONLocation& json_loc, const double& val) {
+  RUNTIME_EX_ASSERT(
+      val > 0,
+      RapidJSONUtils::createJsonParseError(
+          json_loc,
+          std::to_string(val) + " is <= 0. Log scales only work with positive values."));
+}
+
+static void validatePow(const JSONLocation& json_loc,
+                        const double& val,
+                        const double _exponent) {
+  if (math_errhandling & MATH_ERREXCEPT) {
+    std::feclearexcept(FE_ALL_EXCEPT);
+    std::pow(val, _exponent);
+    RUNTIME_EX_ASSERT(
+        !std::fetestexcept(FE_DIVBYZERO),
+        RapidJSONUtils::createJsonParseError(json_loc,
+                                             "pow(" + std::to_string(val) + ", " +
+                                                 std::to_string(_exponent) +
+                                                 ") results in a divide-by-zero."));
+    RUNTIME_EX_ASSERT(!std::fetestexcept(FE_INVALID),
+                      RapidJSONUtils::createJsonParseError(
+                          json_loc,
+                          "pow(" + std::to_string(val) + ", " +
+                              std::to_string(_exponent) + ") cannot be evaluated."));
+    RUNTIME_EX_ASSERT(
+        !std::fetestexcept(FE_OVERFLOW),
+        RapidJSONUtils::createJsonParseError(json_loc,
+                                             "pow(" + std::to_string(val) + ", " +
+                                                 std::to_string(_exponent) +
+                                                 ") results in an overflow error."));
+    RUNTIME_EX_ASSERT(
+        !std::fetestexcept(FE_UNDERFLOW),
+        RapidJSONUtils::createJsonParseError(json_loc,
+                                             "pow(" + std::to_string(val) + ", " +
+                                                 std::to_string(_exponent) +
+                                                 ") results in an underflow error."));
+  } else {
+    errno = 0;
+    std::pow(val, _exponent);
+    RUNTIME_EX_ASSERT(
+        errno != ERANGE,
+        RapidJSONUtils::createJsonParseError(json_loc,
+                                             "pow(" + std::to_string(val) + ", " +
+                                                 std::to_string(_exponent) +
+                                                 ") results in a divide-by-zero or "
+                                                 "overflow or underflow error."));
+    RUNTIME_EX_ASSERT(!std::fetestexcept(EDOM),
+                      RapidJSONUtils::createJsonParseError(
+                          json_loc,
+                          "pow(" + std::to_string(val) + ", " +
+                              std::to_string(_exponent) + ") cannot be evaluated."));
+  }
+}
+
+template <typename T>
+class QuantitativeValidator : public ScaleValueValidator<T> {
+ public:
+  void setExponent(T e) {}
+  void operator()(const JSONLocation& json_loc, const T& val) {}
+};
+template <>
+class QuantitativeValidator<double> {
+ public:
+  QuantitativeValidator(ScaleType scaleType) { _scaleType = scaleType; }
+  void setExponent(double e) { _exponent = e; }
+  void operator()(const JSONLocation& json_loc, const double& val) {
+    switch (_scaleType) {
+      case ScaleType::LINEAR:
+        break;
+      case ScaleType::SQRT:
+        validateSqrt(json_loc, val);
+        break;
+      case ScaleType::LOG:
+        validateLog(json_loc, val);
+        break;
+      case ScaleType::POW:
+        validatePow(json_loc, val, _exponent);
+        break;
+      default:
+        CHECK(false);
+    }
+  }
+
+ private:
+  ScaleType _scaleType = ScaleType::LINEAR;
+  double _exponent = 1.0;
+};
+
+class QuantitativeScaleBuilder : public ScaleBuilder<QuantitativeScaleBuilder> {
+  template <typename T>
+  ConvertFuncT<T> getDomainConvertFunction() {
+    return nullptr;
+  }
+
+  template <typename T>
+  ScaleValueValidatorUqPtr<T> getDomainValidator() {
+    return make_unique<QuantitativeValidator>(scaleType);
+  }
+};
+
+template <>
+ConvertFuncT<double> QuantitativeScaleBuilder::getDomainConvertFunction() {
+  return nullptr;
+}
+
+template <>
+ScaleValueValidatorUqPtr<double, scaleType>
+QuantitativeScaleBuilder::getDomainValidator() {
+  return std::make_unique<QuantitativeValidator<double, scaleType>>;
+}
+#endif
 }  // namespace details
 
 template <typename DomainType, typename RangeType>
@@ -48,27 +172,25 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
  public:
   QuantitativeScale(const JSONLocation& json_loc,
                     QueryRendererContext& ctx,
+                    BaseScale& prntBaseScale,
                     const QueryDataType domainDataType,
                     const QueryDataType rangeDataType,
-                    const std::string& name,
-                    const ScaleType scaleType,
                     const ScaleInterpType interpType = ScaleInterpType::UNDEFINED)
       : Scale<DomainType, RangeType>(json_loc,
                                      ctx,
+                                     prntBaseScale,
                                      domainDataType,
-                                     rangeDataType,
-                                     name,
-                                     scaleType,
-                                     true,
-                                     static_cast<uint8_t>(AccumulatorType::DENSITY) |
-                                         static_cast<uint8_t>(AccumulatorType::PCT))
+                                     rangeDataType)
+
       , _useClamp(false)
       , _interpType(interpType)
       , _domainValidateFunc(nullptr)
       , _domainConvertFunc(nullptr)
       , _powExponent(1.0f) {
     // Map external scale type to internal quantitative type
-    switch (scaleType) {
+    auto scale_type = prntBaseScale.getType();
+
+    switch (scale_type) {
       case ScaleType::LINEAR:
         _quantitativeType = QuantitativeType::kLinear;
         break;
@@ -90,218 +212,13 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
       default:
         THROW_RUNTIME_EX("Invalid QuantitativeScale type");
     }
-    _domainConvertFunc = details::getQuantConvertFunc<DomainType>(scaleType);
-
-    updateFromJSONObj(json_loc);
+    _domainConvertFunc = details::getQuantConvertFunc<DomainType>(scale_type);
   }
 
   ~QuantitativeScale() override {}
 
-  bool hasPropertiesChanged() const final { return hasClampChanged(); }
-  bool hasClampChanged() const { return _clampChanged; }
-
-  // void bindUniformsToRenderer(...)
-  //
-  // Required from BaseScale. Not implemented in Scale.
-  // This is called by ScaleRef::bindUniformsToRenderer (via Marks), which is the source
-  // of the use* flags. useDomain and useRange are set if the domain or range
-  // are being coerced to different values. useRange may be further forced to true by
-  // Ordinal, Quantize, and Threshold when using accumulation.
-
-  // This method will call parent Scale, possibly modifying the useFlags. This
-  // modification appears to be the only reason for this leaf->parent call order.
-
-  // Parent Scale will do a bunch of override stuff and then call its parent
-  // BaseScale::_bindUniformsToRenderer, which does more accumulation stuff, before
-  // returning back here where we do more subroutine stuff.
-  //
-  //
-  // Ordinal, Quantize, and Threshold force useRange to true when accumulation is
-  // active. Active is defined as useAccum && BaseScale::hasAccumulator==true
-  // (latter is just an enum check).
-  void bindUniformsToRenderer(::GfxDriver::GL::GLShader* activeShader,
-                              std::unordered_map<std::string, std::string>& subroutineMap,
-                              const std::string& extraSuffix,
-                              bool useDomain,
-                              bool useRange,
-                              const bool useAccumAttrs,
-                              const bool useAccum,
-                              const SQLTypeInfo* sql_type_info_ptr) final {
-    bool doAccum = false;  // also controls null usage in Scale::_bindUniformsToRenderer
-    if (useAccum && this->hasAccumulator()) {
-      useDomain = false;
-      useRange = false;
-      doAccum = true;
-    }
-
-    this->_bindUniformsToRenderer(activeShader,
-                                  subroutineMap,
-                                  extraSuffix,
-                                  useDomain,
-                                  useRange,
-                                  useAccumAttrs,
-                                  useAccum,
-                                  !doAccum,  // controls null usage
-                                  sql_type_info_ptr,
-                                  _domainConvertFunc);
-    if (!doAccum) {
-      // TODO(croot): cache these name bindings so we're not building up these strings
-      // every time.
-
-      std::string transformFunc;
-      std::string interpFunc;
-      switch (this->_type) {
-        case ScaleType::LINEAR:
-          transformFunc = "passThruTransform";
-          break;
-        case ScaleType::LOG:
-          transformFunc = "logTransform";
-          break;
-        case ScaleType::POW:
-          transformFunc = "powTransform";
-          break;
-        case ScaleType::SQRT:
-          transformFunc = "sqrtTransform";
-          break;
-        default:
-          THROW_RUNTIME_EX("ScaleType " + to_string(this->_type) +
-                           " does not have a supported glsl transform func.");
-      }
-
-      switch (_interpType) {
-        case ScaleInterpType::InterpolateHsl:
-        case ScaleInterpType::InterpolateHcl:
-          interpFunc = "colorInterpHslHcl";
-          break;
-        case ScaleInterpType::InterpolateHslLong:
-        case ScaleInterpType::InterpolateHclLong:
-          interpFunc = "colorInterpHslHclLong";
-          break;
-        default:
-          interpFunc = "defaultInterp";
-          break;
-      }
-
-      transformFunc += "_" + this->_name + extraSuffix;
-      interpFunc += "_" + this->_name + extraSuffix;
-
-      subroutineMap["quantTransform_" + this->_name + extraSuffix] = transformFunc;
-      subroutineMap["quantInterp_" + this->_name + extraSuffix] = interpFunc;
-
-      if (_quantitativeType == QuantitativeType::kPow) {
-        activeShader->setUniformAttribute("uExponent_" + this->_name + extraSuffix,
-                                          _powExponent);
-      }
-    }
-  }
-
-  std::string getGLSLCode(const std::string& extraSuffix,
-                          const bool useDomain,
-                          const bool useRange,
-                          const bool useAccumAttrs,
-                          const bool useAccum) final {
-    std::string shaderCode = this->_getGLSLCode(extraSuffix,
-                                                useDomain,
-                                                useRange,
-                                                useAccumAttrs,
-                                                useAccum,
-                                                BaseScale::ScaleShaderType::QUANTITATIVE);
-
-    std::ostringstream ss;
-    ss << _useClamp;
-    boost::replace_all(shaderCode, "<useClamp>", ss.str());
-
-    return shaderCode;
-  }
-
-  bool updateFromJSONObj(const JSONLocation& json_loc) final {
-    bool drUpdated, cacheUpdated;
-    const auto prevAccumType = this->getAccumulatorType();
-
-    if (!this->_ctx.isJSONCacheUpToDate(this->_jsonPath, json_loc)) {
-      if (_quantitativeType == QuantitativeType::kPow) {
-        const auto exp_loc = json_loc.getMember(JSONSchema_v1::Scales::kExponentProp);
-        if (exp_loc.isValid()) {
-          RUNTIME_EX_ASSERT(exp_loc.isNumber(),
-                            RapidJSONUtils::createJsonParseError(
-                                exp_loc, "Expecting a number for pow scales."));
-
-          _powExponent = RapidJSONUtils::getNumValFromJSONObj<float>(exp_loc);
-        } else {
-          // TODO(croot): set a const default for _powExponent somewhere
-          _powExponent = 1.0f;
-        }
-
-        _domainValidateFunc = std::bind(_validatePowFunc<DomainType>,
-                                        std::placeholders::_1,
-                                        std::placeholders::_2,
-                                        _powExponent);
-        _domainConvertFunc =
-            details::getQuantConvertFunc<DomainType>(this->getType(), _powExponent);
-      }
-    }
-
-    std::tie(drUpdated, cacheUpdated) =
-        this->_updateFromJSONObj(json_loc, _domainValidateFunc);
-
-    if (drUpdated || cacheUpdated) {
-      const bool prevClamp = _useClamp;
-      const auto clamp_loc = json_loc.getMember(JSONSchema_v1::Scales::kClampProp);
-      if (clamp_loc.isValid()) {
-        RUNTIME_EX_ASSERT(clamp_loc.isBool(),
-                          RapidJSONUtils::createJsonParseError(
-                              clamp_loc, "The property must be a boolean."));
-        _useClamp = clamp_loc.getBool();
-      } else {
-        // TODO(croot): set a const default for _useClamp somewhere
-        // Clamping by default makes sense for DENSITY accumulation.
-        // TODO(croot): should that be a default for other types?
-        _useClamp =
-            (this->getAccumulatorType() == AccumulatorType::DENSITY ? true : false);
-      }
-
-      if (prevClamp != _useClamp) {
-        _clampChanged = true;
-      } else {
-        _clampChanged = false;
-      }
-
-      auto interpType = getScaleInterpTypeFromJSONObj(this->_ctx, json_loc);
-      if (interpType != ScaleInterpType::UNDEFINED) {
-        RUNTIME_EX_ASSERT(
-            _validateInterpolator(interpType),
-            RapidJSONUtils::createJsonParseError(
-                json_loc,
-                "Invalid type " + to_string(interpType) + ". " + to_string(this->_type) +
-                    " scales with a range of type " +
-                    to_string(this->getRangeDataType()) +
-                    " only support the following interpolators: [" +
-                    boost::algorithm::join(
-                        getScaleInterpTypes(_getSupportedInterpolators()), ", ") +
-                    "]"));
-      }
-      _interpType = interpType;
-    }
-
-    if (this->hasAccumulator()) {
-      // null values will be accumulated separately, where appropriate
-      this->_setNumAccumulatorVals(
-          this->_rangeDataPtr->size() + (this->_useNullVal ? 1 : 0), prevAccumType);
-    }
-
-    this->_updateState(json_loc.getPathRef(), cacheUpdated);
-
-    return drUpdated;
-  }
-
-  void _toJSONInternal(rapidjson::Value& obj,
-                       rapidjson::Document::AllocatorType& allocator) const override {
-    Scale<DomainType, RangeType>::_toJSONInternal(obj, allocator);
-    // TODO(croot): move the "clamp" prop name into a const somewhere.
-    obj.AddMember("clamp", _useClamp, allocator);
-    if (_quantitativeType == QuantitativeType::kPow) {
-      obj.AddMember("exponent", _powExponent, allocator);
-    }
+  ConvertFuncT<DomainType> _getDomainConvertFunction() final {
+    return _domainConvertFunc;
   }
 
   operator std::string() const final {
@@ -319,6 +236,16 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
     }
   }
 
+ protected:
+  virtual uint8_t _getValidAccumTypeMask() const {
+    return (static_cast<uint8_t>(AccumulatorType::DENSITY) |
+            static_cast<uint8_t>(AccumulatorType::PCT));
+  }
+
+  bool _hasPropertiesChanged() const final { return _hasClampChanged(); }
+
+  ValidateFuncT<DomainType> _getDomainValidateFunction() { return _domainValidateFunc; }
+
  private:
   // Internal enum controlling type, isolated from the public enum which spans all
   // scale types.
@@ -331,6 +258,176 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   ValidateFuncT<DomainType> _domainValidateFunc;
   ConvertFuncT<DomainType> _domainConvertFunc;
   bool _clampChanged;
+
+  void _updateFromJSONObj(const JSONLocation& json_loc) final {
+    // Pull special properties
+    if (_quantitativeType == QuantitativeType::kPow) {
+      const auto exp_loc = json_loc.getMember(JSONSchema_v1::Scales::kExponentProp);
+      if (exp_loc.isValid()) {
+        RUNTIME_EX_ASSERT(exp_loc.isNumber(),
+                          RapidJSONUtils::createJsonParseError(
+                              exp_loc, "Expecting a number for pow scales."));
+
+        _powExponent = RapidJSONUtils::getNumValFromJSONObj<float>(exp_loc);
+      } else {
+        // TODO(croot): set a const default for _powExponent somewhere
+        _powExponent = 1.0f;
+      }
+
+      _domainValidateFunc = std::bind(_validatePowFunc<DomainType>,
+                                      std::placeholders::_1,
+                                      std::placeholders::_2,
+                                      _powExponent);
+      _domainConvertFunc = details::getQuantConvertFunc<DomainType>(
+          this->_prntBaseScale.getType(), _powExponent);
+    }
+
+    // Handle clamp updating
+    {
+      const bool prevClamp = _useClamp;
+      const auto clamp_loc = json_loc.getMember(JSONSchema_v1::Scales::kClampProp);
+      if (clamp_loc.isValid()) {
+        RUNTIME_EX_ASSERT(clamp_loc.isBool(),
+                          RapidJSONUtils::createJsonParseError(
+                              clamp_loc, "The property must be a boolean."));
+        _useClamp = clamp_loc.getBool();
+      } else {
+        // TODO(croot): set a const default for _useClamp somewhere
+        // Clamping by default makes sense for DENSITY accumulation.
+        // TODO(croot): should that be a default for other types?
+        _useClamp = (this->_prntBaseScale.getAccumulatorType() == AccumulatorType::DENSITY
+                         ? true
+                         : false);
+      }
+
+      if (prevClamp != _useClamp) {
+        _clampChanged = true;
+      } else {
+        _clampChanged = false;
+      }
+    }
+  }
+
+  void _postDRDataJSONUpdate(const JSONLocation& json_loc) final {
+    auto interpType = getScaleInterpTypeFromJSONObj(json_loc);
+    if (interpType != ScaleInterpType::UNDEFINED) {
+      RUNTIME_EX_ASSERT(
+          _validateInterpolator(interpType),
+          RapidJSONUtils::createJsonParseError(
+              json_loc,
+              "Invalid type " + to_string(interpType) + ". " +
+                  to_string(this->_prntBaseScale.getType()) +
+                  " scales with a range of type " +
+                  to_string(this->_prntBaseScale.getRangeDataType()) +
+                  " only support the following interpolators: [" +
+                  boost::algorithm::join(
+                      getScaleInterpTypes(_getSupportedInterpolators()), ", ") +
+                  "]"));
+    }
+    _interpType = interpType;
+  }
+
+  uint32_t _getNumValuesForAccumulation() const {
+    // null values will be accumulated separately, where appropriate
+    // FIXME(scb): allow override here? (base, coerced, override consistency)
+    return this->_prntBaseScale.getRangeData(true)->size() + (this->_useNullVal ? 1 : 0);
+  }
+
+  bool _hasClampChanged() const { return _clampChanged; }
+
+  void _toJSONInternal(rapidjson::Value& obj,
+                       rapidjson::Document::AllocatorType& allocator) const override {
+    Scale<DomainType, RangeType>::_toJSONInternal(obj, allocator);
+    // TODO(croot): move the "clamp" prop name into a const somewhere.
+    obj.AddMember("clamp", _useClamp, allocator);
+    if (_quantitativeType == QuantitativeType::kPow) {
+      obj.AddMember("exponent", _powExponent, allocator);
+    }
+  }
+
+  void _modifyBindOptions(BaseScale::BindOptions& opt) final {
+    if (opt.useAccum && this->_prntBaseScale.hasAccumulator()) {
+      opt.useDomain = false;
+      opt.useRange = false;
+      opt.useNull = false;
+    } else {
+      opt.useNull = true;
+    }
+  }
+
+  void _bindImplementationUniforms(::GfxDriver::GL::GLShader& shader,
+                                   const std::string& extraSuffix,
+                                   const BaseScale::BindOptions& bindOpt,
+                                   const SQLTypeInfo* sql_type_info_ptr) final {
+    // uniforms (stays here)
+    if (_quantitativeType == QuantitativeType::kPow) {
+      shader.setUniformAttribute(
+          "uExponent_" + this->_prntBaseScale.getName() + extraSuffix, _powExponent);
+    }
+  }
+
+  void _bindImplementationSubroutines(
+      std::unordered_map<std::string, std::string>& subroutineMap,
+      const std::string& extraSuffix,
+      const BaseScale::BindOptions& bindOpt) final {
+    bool doAccum = bindOpt.useAccum && this->_prntBaseScale.hasAccumulator();
+    if (!doAccum) {
+      // TODO(croot): cache these name bindings so we're not building up these strings
+      // every time.
+
+      std::string transformFunc;
+      std::string interpFunc;
+      switch (this->_prntBaseScale.getType()) {
+        case ScaleType::LINEAR:
+          transformFunc = "passThruTransform";
+          break;
+        case ScaleType::LOG:
+          transformFunc = "logTransform";
+          break;
+        case ScaleType::POW:
+          transformFunc = "powTransform";
+          break;
+        case ScaleType::SQRT:
+          transformFunc = "sqrtTransform";
+          break;
+        default:
+          THROW_RUNTIME_EX("ScaleType " + to_string(this->_prntBaseScale.getType()) +
+                           " does not have a supported glsl transform func.");
+      }
+
+      switch (_interpType) {
+        case ScaleInterpType::InterpolateHsl:
+        case ScaleInterpType::InterpolateHcl:
+          interpFunc = "colorInterpHslHcl";
+          break;
+        case ScaleInterpType::InterpolateHslLong:
+        case ScaleInterpType::InterpolateHclLong:
+          interpFunc = "colorInterpHslHclLong";
+          break;
+        default:
+          interpFunc = "defaultInterp";
+          break;
+      }
+
+      // TODO: string_view
+      const std::string name = this->_prntBaseScale.getName();
+      transformFunc += "_" + name + extraSuffix;
+      interpFunc += "_" + name + extraSuffix;
+
+      subroutineMap["quantTransform_" + name + extraSuffix] = transformFunc;
+      subroutineMap["quantInterp_" + name + extraSuffix] = interpFunc;
+    }
+  }
+
+  BaseScale::ScaleShaderType _getShaderType() final {
+    return BaseScale::ScaleShaderType::QUANTITATIVE;
+  }
+
+  void _modifyShaderTemplate(std::string& source) final {
+    std::ostringstream ss;
+    ss << _useClamp;
+    boost::replace_all(source, "<useClamp>", ss.str());
+  }
 
   // Log support (DomainType=double only)
   template <typename T = DomainType, EnableIfDouble<T>* = nullptr>
@@ -459,23 +556,18 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
     return {ScaleInterpType::InterpolateHcl, ScaleInterpType::InterpolateHclLong};
   }
 
-  void bindAccumulatorColors(::GfxDriver::GL::GLShaderShPtr& shaderPtr,
-                             const std::string& attrName,
-                             bool checkFullSize = true) final {
-    RUNTIME_EX_ASSERT(
-        this->_rangeDataPtr->getType() == QueryDataType::COLOR,
-        "Colors are currently the only supported accumulation range types.");
+  void _bindAccumulatorColors(::GfxDriver::GL::GLShader& shader,
+                              const std::string& attrName) final {
+    RUNTIME_EX_ASSERT(this->_prntBaseScale.getRangeDataType() == QueryDataType::COLOR,
+                      "Colors are currently the only supported accumulation types.");
 
-    auto overrideData = std::dynamic_pointer_cast<ScaleDomainRangeData<RangeType>>(
-        this->_rangeOverrideData);
-    auto data = (overrideData ? overrideData->getVectorData()
-                              : this->_rangeDataPtr->getVectorData());
+    auto data = this->_getRangeVectorData();
     if (this->_useNullVal) {
       data.push_back(this->_nullVal);
     }
 
-    CHECK(static_cast<int>(data.size()) == this->getNumAccumulatorValues());
-    shaderPtr->setUniformAttribute(attrName, data, checkFullSize);
+    CHECK(static_cast<uint32_t>(data.size()) == _getNumValuesForAccumulation());
+    shader.setUniformAttribute(attrName, data, true);
   }
 };
 

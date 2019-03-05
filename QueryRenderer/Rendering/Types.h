@@ -50,7 +50,7 @@ using PerPassGpuCBFunc = std::function<void(const ::GfxDriver::DeviceContext&,
                                             const bool,
                                             const bool,
                                             const int,
-                                            ScaleShPtr&,
+                                            ScaleAccumRender*,
                                             const int)>;
 
 using PassCompleteCBFunc = std::function<void(const std::set<GpuId>&,

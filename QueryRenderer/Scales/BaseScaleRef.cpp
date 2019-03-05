@@ -1,4 +1,4 @@
-#include "ScaleRef.h"
+#include "BaseScaleRef.h"
 #include "../Marks/RenderProperty.h"
 #include "BaseScale.h"
 
@@ -64,13 +64,13 @@ std::string BaseScaleRef::getGLSLCode(const std::string& extraSuffix) {
   return _scalePtr->getGLSLCode(extraSuffix, true, true, true, true);
 }
 
-void BaseScaleRef::bindUniformsToRenderer(
-    ::GfxDriver::GL::GLShader* activeShader,
+void BaseScaleRef::bindUniforms(
+    ::GfxDriver::GL::GLShader& shader,
     std::unordered_map<std::string, std::string>& subroutineMap,
     const std::string& extraSuffix) {
   _verifyScalePointer();
-  return _scalePtr->bindUniformsToRenderer(
-      activeShader, subroutineMap, extraSuffix, true, true, true, true, nullptr);
+  _scalePtr->bindUniforms(shader, extraSuffix, true, true, true, true, nullptr);
+  _scalePtr->bindSubroutines(shader, subroutineMap, extraSuffix, true, true, true, true);
 }
 
 void BaseScaleRef::_verifyScalePointer() const {
@@ -152,7 +152,9 @@ void BaseScaleRef::_initScalePtr(const ScaleDomainRangeDataShPtr& domainDataPtr,
     }
   }
 
-  _scalePtr->_initGpuResources(_ctx, true);
+  if (_scalePtr->getAccumRender()) {
+    _scalePtr->getAccumRender()->initGpuResources(_ctx, true);
+  }
 
   if (accumulates) {
     _rndrPropPtr->_setAccumulatorFromScale(_scalePtr);
@@ -186,6 +188,11 @@ AccumulatorType BaseScaleRef::getAccumulatorType() const {
 bool BaseScaleRef::hasAccumulator() const {
   _verifyScalePointer();
   return _scalePtr->hasAccumulator();
+}
+
+const std::unordered_set<QueryDataTableShPtr> BaseScaleRef::getDataRefs() const {
+  return (_scalePtr ? _scalePtr->getDataRefs()
+                    : std::unordered_set<QueryDataTableShPtr>());
 }
 
 }  // namespace QueryRenderer

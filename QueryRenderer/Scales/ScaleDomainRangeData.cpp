@@ -1,8 +1,6 @@
 #include "ScaleDomainRangeData.h"
-#include <GfxDriver/Colors/ColorUnion.h>
-#include "Scale.h"
 
-namespace QueryRenderer {
+#include <GfxDriver/Colors/ColorUnion.h>
 
 using ::GfxDriver::ColorHCL;
 using ::GfxDriver::ColorHSL;
@@ -11,81 +9,7 @@ using ::GfxDriver::ColorRGBA;
 using ::GfxDriver::ColorUnion;
 using ::GfxDriver::GL::TypeGLShPtr;
 
-void BaseScaleDomainRangeData::_subscribeToDataEvent(
-    const QueryDataTableShPtr& dataRefPtr) {
-  // setup callbacks for data updates
-  CHECK(_prntScale);
-  CHECK_EQ(_dataRefSubscriptionId, 0);
-  auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataRefPtr);
-  CHECK(dataJSONPtr);
-  auto cb = std::bind(&BaseScaleDomainRangeData::_dataRefUpdateCB,
-                      this,
-                      std::placeholders::_1,
-                      std::placeholders::_2);
-  _dataRefSubscriptionId = _ctx.subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, cb);
-  _dataRefPtr = dataRefPtr;
-}
-
-void BaseScaleDomainRangeData::_unsubscribeFromDataEvent() {
-  if (_dataRefPtr && _dataRefSubscriptionId) {
-    CHECK(_prntScale);
-    auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataRefPtr);
-    CHECK(dataJSONPtr);
-    _ctx.unsubscribeFromRefEvent(RefEventType::ALL, dataJSONPtr, _dataRefSubscriptionId);
-    _dataRefSubscriptionId = 0;
-  }
-}
-
-void BaseScaleDomainRangeData::_dataRefUpdateCB(RefEventType refEventType,
-                                                const RefObjShPtr& refObjPtr) {
-  CHECK(_prntScale);
-  auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTable>(refObjPtr);
-  CHECK(dataPtr);
-  switch (refEventType) {
-    case RefEventType::UPDATE:
-      CHECK(dataPtr == _dataRefPtr);
-    // pass thru to the REPLACE code
-    case RefEventType::REPLACE: {
-      if (_justUpdated) {
-        return;
-      }
-      const auto dataobj_loc = _ctx.getJSONObj(_jsonPath);
-      CHECK(dataobj_loc.isValid())
-          << RapidJSONUtils::getPointerPath(dataobj_loc.getPathRef());
-      bool sizeChanged, valsChanged;
-      std::tie(sizeChanged, valsChanged) =
-          _updateDataFromDataRef(_prntScale->getType(), dataobj_loc, dataPtr);
-      if (sizeChanged) {
-        if (isDomain()) {
-          _prntScale->_setDomainSizeChanged();
-        } else {
-          _prntScale->_setRangeSizeChanged();
-        }
-        // validate the change in the domain/range sizes
-        _prntScale->_validateDomainRangeSizes(getJSONLocation());
-      }
-      if (valsChanged) {
-        if (isDomain()) {
-          _prntScale->_setDomainValsChanged();
-        } else {
-          _prntScale->_setRangeValsChanged();
-        }
-
-        // NOTE: not doing a vals changed validation here as that is currently being done
-        // in the above _updateDataFromDataRef() call
-      }
-      _ctx.fireRefEvent(RefEventType::UPDATE, _prntScale);
-    } break;
-    case RefEventType::REMOVE:
-      THROW_RUNTIME_EX(
-          std::string(*this) + ": Error, data table " + refObjPtr->getName() +
-          " has been removed but is still being referenced by this scale domain/range.")
-      break;
-    case RefEventType::ALL:
-      CHECK(false);
-      break;
-  }
-}
+namespace QueryRenderer {
 
 /*
  * RGBA specializations
@@ -267,29 +191,5 @@ void ScaleDomainRangeData<std::string>::_setFromStringValue(const JSONLocation& 
                                                             ScaleType type) {
   CHECK(false) << RapidJSONUtils::getPointerPath(str_loc.getPathRef());
 }
-
-/*
- * unsigned int specializations
- */
-
-/*
- * int specializations
- */
-
-/*
- * float specializations
- */
-
-/*
- * double specializations
- */
-
-/*
- * int64_t specializations
- */
-
-/*
- * uint64_t specializations
- */
 
 }  // namespace QueryRenderer

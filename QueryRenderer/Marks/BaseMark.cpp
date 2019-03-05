@@ -708,7 +708,8 @@ void BaseMark::_insertAccumulationShaderCode(std::string& vertSrc, std::string& 
 
     auto scalePtr = _ctx.getScale(getAccumulatorScaleName());
 
-    std::string accumSrc = scalePtr->getAccumulator1stPassFragSrc();
+    CHECK(scalePtr->getAccumRender());
+    std::string accumSrc = scalePtr->getAccumRender()->get1stPassFragSrc();
 
     boost::replace_range(fragSrc, funcRange, accumSrc);
   }
@@ -1503,8 +1504,8 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
     }
 
     const std::string propFuncName = prop->getGLSLFunc();
-    const ScaleRefShPtr& scalePtr = prop->getScaleReference();
-    if (scalePtr != nullptr) {
+    const auto& scaleRefPtr = prop->getScaleReference();
+    if (scaleRefPtr != nullptr) {
       // Replace the getter function with the appropriate scale function. Note these are
       // generally found in the vertex shader, but they can be found in other shaders, so
       // we need to loop through them all.
@@ -1526,12 +1527,12 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
       // scale be referenced many times at this point (11/9/15), so
       // it's probably not worth the effort to optimize.
       std::string suffix = "_" + propName;
-      std::string scaleCode = scalePtr->getGLSLCode(suffix);
-      std::string domainType = scalePtr->getDomainGLSLTypeName(suffix);
-      const std::string funcName = scalePtr->getScaleGLSLFuncName(suffix);
+      std::string scaleCode = scaleRefPtr->getGLSLCode(suffix);
+      std::string domainType = scaleRefPtr->getDomainGLSLTypeName(suffix);
+      const std::string funcName = scaleRefPtr->getScaleGLSLFuncName(suffix);
 
-      if ((!is_decimal && *prop->getInTypeGL() != *scalePtr->getDomainTypeGL()) ||
-          (is_decimal && *prop->getDecimalTypeGL() != *scalePtr->getDomainTypeGL())) {
+      if ((!is_decimal && *prop->getInTypeGL() != *scaleRefPtr->getDomainTypeGL()) ||
+          (is_decimal && *prop->getDecimalTypeGL() != *scaleRefPtr->getDomainTypeGL())) {
         prop_writer = std::make_unique<CastWriter>(std::move(prop_writer), domainType);
       }
 

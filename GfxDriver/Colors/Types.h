@@ -62,7 +62,7 @@ struct ConvertUInt8To0to1 {
 
 struct ColorInitializer;
 
-enum class ColorType { RGBA = 0, HSL, LAB, HCL };
+enum class ColorType { RGBA, HSL, LAB, HCL, INVALID };
 using ColorArray = std::array<float, 4>;
 class ColorRGBA;
 class ColorHSL;

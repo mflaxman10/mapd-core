@@ -1,17 +1,22 @@
 #include "../../Scales/BaseScale.h"
+#include "../../Scales/ScaleAccumRender.h"
+
+#include "../../Scales/ScaleDomainRangeData.h"
 
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Drivers/GL/egl/EglDisplayManager.h>
 #include <GfxDriver/RenderError.h>
 #include <GfxDriver/ShaderCompiler/Builder.h>
-#include <Shared/scope.h>
+
 #include "../../QueryRenderManager.h"
 #include "../../QueryRenderer.h"
 #include "../../QueryRendererContext.h"
 #include "../QueryFramebuffer.h"
 #include "../QueryRenderSMAAPass.h"
 #include "EglQueryRenderCompositorImpl.h"
+
+#include <Shared/scope.h>
 
 #include <boost/algorithm/string/replace.hpp>
 
@@ -273,8 +278,8 @@ void EglQueryRenderCompositorImpl::CudaStateGuard::unmapAllCudaRsrcs() {
 }
 
 const int EglQueryRenderCompositorImpl::maxAccumColors = static_cast<int>(
-    BaseScale::convertNumAccumTexturesToNumAccumVals(BaseScale::maxAccumTextures,
-                                                     AccumulatorType::BLEND));
+    ScaleAccumRender::convertNumTexturesToNumVals(ScaleAccumRender::maxTextures,
+                                                  AccumulatorType::BLEND));
 
 EglQueryRenderCompositorImpl::EglQueryRenderCompositorImpl(
     QueryRenderManager* prnt,
@@ -834,7 +839,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
     const bool doHitTest,
     const bool doDepthTest,
     const int gpuCnt,
-    ScaleShPtr& accumulatorScalePtr,
+    ScaleAccumRender* accumRender,
     const int accumulatorCnt) {
 #ifdef HAVE_CUDA
   // TODO(croot): do we need to do a flush/finish before copying?
@@ -860,7 +865,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
   std::unique_ptr<CudaStateGuard> localCudaStateGuard;
 
   DeviceContext::ContextGuard ctx_guard(nullptr, false);
-  if (accumulatorScalePtr) {
+  if (accumRender) {
     CHECK(_accumulationCpTextureArray && _accumulationTextureArray);
     CHECK_EQ(_accumulationCpTextureArray->getDepth(),
              _accumulationTextureArray->getDepth());
@@ -868,7 +873,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
     _rndrCudaStateGuard->mapCudaRsrc(_accumulationCpRsrc);
 
     ctx_guard.activate(&srcDeviceContext);
-    auto& textures = accumulatorScalePtr->getAccumulatorTextureArrayRef(srcGpuId);
+    auto& textures = accumRender->getTextureArrayRef(srcGpuId);
     CHECK(textures.size() <= _accumulationCpTextureArray->getDepth() &&
           textures.size() <= rsrcItr->second.accumTextures.size());
 
@@ -1112,7 +1117,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
                           doHitTest,
                           doDepthTest,
                           gpuCnt,
-                          accumulatorScalePtr,
+                          accumRender,
                           accumulatorCnt);
   }
 
@@ -1148,12 +1153,12 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
     _deviceContext.clearAll();
   }
 
-  if (accumulatorScalePtr) {
+  if (accumulatorScalePtr && accumulatorScalePtr->getAccumRender()) {
     // NOTE: the blend equations should have been set in QueryRenderer
     glContext->enable(static_cast<gl::GLenum>(GL_BLEND));
 
     if (!_passCompleteOverrideCB) {
-      accumulatorScalePtr->renderAccumulation(
+      accumulatorScalePtr->getAccumRender()->render(
           glContext, _deviceContext.getGpuId(), _accumulationTextureArray);
     }
 

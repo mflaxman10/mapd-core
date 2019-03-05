@@ -50,23 +50,17 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
                                                const QueryRendererContext& ctx,
                                                const ScaleType scaleType);
 std::pair<::GfxDriver::ColorType, ScaleInterpType> getScaleRangeColorTypeFromJSONObj(
-    const QueryRendererContext& ctx,
     const JSONLocation& json_loc);
 
-AccumulatorType getScaleAccumulatorTypeFromJSONObj(const JSONLocation& json_loc,
-                                                   const QueryRendererContext& ctx);
-
-ScaleShPtr createScale(const JSONLocation& json_loc,
-                       QueryRendererContext& ctx,
-                       const std::string& name = "",
-                       // TODO(croot): expose default as a constant somewhere
-                       ScaleType type = ScaleType::UNDEFINED);
+ScaleInterpType getScaleInterpTypeFromJSONObj(const JSONLocation& json_loc);
+AccumulatorType getScaleAccumulatorTypeFromJSONObj(const JSONLocation& json_loc);
 
 bool isScaleDomainCompatible(const ScaleType scaleType, const QueryDataType domainType);
 bool isScaleRangeCompatible(const ScaleType scaleType, const QueryDataType rangeType);
 bool areTypesCompatible(const QueryDataType srcType, const QueryDataType inType);
 bool areTypesCompatible(const std::type_info& srcType, const std::type_info& inType);
 
+// TODO(scb): use ScaleManager
 QueryDataType convertTypeIdToDataType(const std::type_info& srcTypeId);
 
 template <>

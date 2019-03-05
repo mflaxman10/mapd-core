@@ -99,7 +99,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
                          const bool doHitTest,
                          const bool doDepthTest,
                          const int passCnt,
-                         ScaleShPtr& accumulatorScalePtr,
+                         ScaleAccumRender* accumRender,
                          const int accumulatorCnt);
 
   void _compositePass(const std::set<GpuId>& renderUsedGpus,

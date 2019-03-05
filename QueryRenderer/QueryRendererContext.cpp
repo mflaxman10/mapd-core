@@ -78,7 +78,9 @@ void QueryRendererContext::_updateConfigGpuResources() {
   }
 
   for (auto& scalePtr : _scaleConfigMap) {
-    scalePtr->_initGpuResources(*this, false);
+    if (scalePtr->getAccumRender() != nullptr) {
+      scalePtr->getAccumRender()->initGpuResources(*this, false);
+    }
   }
 
   for (auto& markItr : _markConfigs) {
@@ -92,7 +94,7 @@ void QueryRendererContext::_postJSONUpdate() {
   }
 
   for (auto& scalePtr : _scaleConfigMap) {
-    scalePtr->_postJSONUpdate();
+    scalePtr->postJSONUpdate();
   }
 
   for (auto& markItr : _markConfigs) {

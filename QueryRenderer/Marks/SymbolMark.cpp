@@ -952,10 +952,9 @@ void SymbolMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
     if ((props.find(prop) != props.end() &&
          activeShader->hasVertexAttribute(prop->getName())) ||
         prop->hasAccumulatorScale()) {
-      const ScaleRefShPtr& scalePtr = prop->getScaleReference();
-      if (scalePtr != nullptr) {
-        scalePtr->bindUniformsToRenderer(
-            activeShader, subroutines, "_" + prop->getName());
+      const auto& scaleRefPtr = prop->getScaleReference();
+      if (scaleRefPtr != nullptr) {
+        scaleRefPtr->bindUniforms(*activeShader, subroutines, "_" + prop->getName());
       }
     }
   }
@@ -964,11 +963,10 @@ void SymbolMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
     if ((props.find(prop) != props.end() &&
          activeShader->hasUniformAttribute(prop->getName())) ||
         prop->hasAccumulatorScale()) {
-      const ScaleRefShPtr& scalePtr = prop->getScaleReference();
+      const auto& scaleRefPtr = prop->getScaleReference();
 
-      if (scalePtr != nullptr) {
-        scalePtr->bindUniformsToRenderer(
-            activeShader, subroutines, "_" + prop->getName());
+      if (scaleRefPtr != nullptr) {
+        scaleRefPtr->bindUniforms(*activeShader, subroutines, "_" + prop->getName());
       }
 
       if (activeShader->hasUniformAttribute(prop->getName())) {

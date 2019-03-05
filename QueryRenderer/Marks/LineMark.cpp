@@ -404,29 +404,27 @@ void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
   for (const auto prop : _vboProps) {
     if (props.find(prop) != props.end() &&
         activeShader->hasVertexAttribute(prop->getName())) {
-      const ScaleRefShPtr& scalePtr = prop->getScaleReference();
-      if (scalePtr != nullptr) {
-        scalePtr->bindUniformsToRenderer(
-            activeShader, subroutines, "_" + prop->getName());
+      const auto& scaleRefPtr = prop->getScaleReference();
+      if (scaleRefPtr != nullptr) {
+        scaleRefPtr->bindUniforms(*activeShader, subroutines, "_" + prop->getName());
       }
     }
   }
 
   for (auto prop : _ssboProps) {
     if (props.find(prop) != props.end()) {
-      const ScaleRefShPtr& scalePtr = prop->getScaleReference();
-      if (scalePtr != nullptr &&
+      const auto& scaleRefPtr = prop->getScaleReference();
+      if (scaleRefPtr != nullptr &&
           activeShader->hasShaderStorageBlockAttribute(prop->getDataColumnName())) {
-        scalePtr->bindUniformsToRenderer(
-            activeShader, subroutines, "_" + prop->getName());
+        scaleRefPtr->bindUniforms(*activeShader, subroutines, "_" + prop->getName());
       }
     }
   }
 
   for (auto prop : _uniformProps) {
-    const auto& scalePtr = prop->getScaleReference();
-    if (scalePtr != nullptr) {
-      scalePtr->bindUniformsToRenderer(activeShader, subroutines, "_" + prop->getName());
+    const auto& scaleRefPtr = prop->getScaleReference();
+    if (scaleRefPtr != nullptr) {
+      scaleRefPtr->bindUniforms(*activeShader, subroutines, "_" + prop->getName());
     }
 
     if (activeShader->hasUniformAttribute(prop->getName())) {

@@ -95,6 +95,8 @@ class ColorUnion {
       case ColorType::HCL:
         convertColor(colorData.hcl, color);
         break;
+      case ColorType::INVALID:
+        CHECK(_tag == ColorType::INVALID);
     }
     return color;
   }

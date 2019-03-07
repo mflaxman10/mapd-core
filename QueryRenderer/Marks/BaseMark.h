@@ -21,7 +21,7 @@ class BaseMark {
  public:
   // for multi-index hash-by-property-name tag
   struct PropertyName {};
-  typedef boost::multi_index_container<
+  using PropMap = boost::multi_index_container<
       const BaseRenderProperty*,
       boost::multi_index::indexed_by<
           boost::multi_index::ordered_unique<
@@ -31,8 +31,7 @@ class BaseMark {
               boost::multi_index::tag<PropertyName>,
               boost::multi_index::const_mem_fun<BaseRenderProperty,
                                                 std::string,
-                                                &BaseRenderProperty::getName>>>>
-      PropMap;
+                                                &BaseRenderProperty::getName>>>>;
   using PropMap_by_Name = PropMap::index<PropertyName>::type;
 
   BaseMark(GeomType geomType,
@@ -90,6 +89,15 @@ class BaseMark {
 
   virtual operator std::string() const = 0;
 
+  struct PropBufferState {
+    BaseRenderPropertyConstSet vboProps;
+    BaseRenderPropertyConstSet ssboProps;
+    BaseRenderPropertyConstSet uniformProps;
+    BaseRenderPropertyConstSet decimalProps;
+
+    BaseRenderPropertyConstSet getAllUsedProps() const;
+  };
+
  protected:
   using ValidateFunc = std::function<void(const std::string&, const JSONLocation&)>;
   using JSONParseCBFunc = std::function<void(const JSONLocation&)>;
@@ -104,11 +112,6 @@ class BaseMark {
                                           JSONParseCBFunc postDataUpdateFunc = nullptr,
                                           JSONParseCBFunc postUpToDateFunc = nullptr,
                                           JSONParseCBFunc postEmptyFunc = nullptr);
-
-  static void initIdPropertyFromJSONObj(BaseMark& mark,
-                                        RenderProperty<uint64_t>& id,
-                                        const bool dataChanged,
-                                        const JSONLocation& prop_loc);
 
   static ValidateFunc validateNumPropFunc(BaseMark& mark);
   static ValidateFunc validateColorPropFunc(BaseMark& mark);
@@ -167,13 +170,11 @@ class BaseMark {
   bool _shaderDirty;
   bool _propsDirty;
 
-  PropMap _vboProps;
-  PropMap _ssboProps;
-  PropMap _uniformProps;
-  PropMap _decimalProps;
+  PropBufferState _propBufLocState;
 
   // common mark properties
-  RenderProperty<uint64_t> _id;
+  void _initIds(const bool dataChanged);
+  std::vector<RenderProperty<uint64_t>> _ids;
   RenderProperty<float> _x;
   RenderProperty<float> _y;
   RenderProperty<float> _opacity;
@@ -188,7 +189,7 @@ class BaseMark {
 
   virtual BaseRenderPropertyConstSet _getUsedProps() const = 0;
 
-  void _updateProps(const BaseRenderPropertyConstSet& usedProps, bool force = false);
+  void _updateProps(const BaseRenderPropertyConstSet& usedProps);
   void _insertAccumulationShaderCode(std::string& vertSrc, std::string& fragSrc);
   void _setKeyInShaderSrc(std::string& shaderSrc);
 

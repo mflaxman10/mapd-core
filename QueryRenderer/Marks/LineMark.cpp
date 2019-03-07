@@ -50,9 +50,6 @@ LineMark::LineMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
                 &_miterLimit};
 
   // TODO(scb): move to id management to BaseMark
-  if (_ctx.doHitTest()) {
-    _usedProps.insert(&_id);
-  }
   _usedPropsConst.insert(_usedProps.begin(), _usedProps.end());
   _initPropertiesFromJSONObj(obj_loc, true, true);
   _initTransformsFromJSONObj(obj_loc, getCoordProps());
@@ -204,7 +201,7 @@ void LineMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
           _strokeColor.initializeValue(::GfxDriver::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
         });
 
-    BaseMark::initIdPropertyFromJSONObj(*this, _id, dataChanged, prop_loc);
+    _initIds(dataChanged);
 
     if (init || dataChanged) {
       _updateProps(_getUsedProps());
@@ -349,7 +346,7 @@ void LineMark::_updateShader() {
 }
 
 void LineMark::_buildVAOData(const GpuId& gpuId,
-                             const BaseMark::PropMap& vboProps,
+                             const BaseRenderPropertyConstSet& vboProps,
                              const QueryDataTableShPtr& dataPtr,
                              ::GfxDriver::GL::GLShader* activeShader,
                              ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap& attrMap,
@@ -388,7 +385,7 @@ void LineMark::_buildStrokeVAO(PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap;
   GLIndexBufferShPtr ibo;
   _buildVAOData(gpuData.getGpuId(),
-                _vboProps,
+                _propBufLocState.vboProps,
                 _dataPtr,
                 gpuData.strokeShaderPtr.get(),
                 attrMap,
@@ -401,7 +398,7 @@ void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
                                       const bool isFillPass) {
   GLShader::SubroutineMap subroutines;
 
-  for (const auto prop : _vboProps) {
+  for (const auto prop : _propBufLocState.vboProps) {
     if (props.find(prop) != props.end() &&
         activeShader->hasVertexAttribute(prop->getName())) {
       const auto& scaleRefPtr = prop->getScaleReference();
@@ -411,7 +408,7 @@ void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
     }
   }
 
-  for (auto prop : _ssboProps) {
+  for (auto prop : _propBufLocState.ssboProps) {
     if (props.find(prop) != props.end()) {
       const auto& scaleRefPtr = prop->getScaleReference();
       if (scaleRefPtr != nullptr &&
@@ -421,7 +418,7 @@ void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
     }
   }
 
-  for (auto prop : _uniformProps) {
+  for (auto prop : _propBufLocState.uniformProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
       scaleRefPtr->bindUniforms(*activeShader, subroutines, "_" + prop->getName());
@@ -432,7 +429,7 @@ void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
     }
   }
 
-  for (auto prop : _decimalProps) {
+  for (auto prop : _propBufLocState.decimalProps) {
     if (props.find(prop) != props.end()) {
       prop->bindUniformScaleToRenderer(activeShader);
     }
@@ -493,10 +490,12 @@ bool LineMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
     glContext->bindVertexArray(itr->second.strokeVaoPtr);
     _bindUniformProperties(itr->second.strokeShaderPtr.get(), _usedPropsConst, false);
 
-    if (_ssboProps.size()) {
+    if (_propBufLocState.ssboProps.size()) {
       // the same ssbo should be used for all ssbo props, so only need to grab
       // from first one
-      ssbo = (*_ssboProps.begin())->getSsboPtr(gpuId)->getGLShaderStorageBufferPtr();
+      ssbo = (*_propBufLocState.ssboProps.begin())
+                 ->getSsboPtr(gpuId)
+                 ->getGLShaderStorageBufferPtr();
 
       glContext->bindShaderStorageBuffer(ssbo);
       itr->second.strokeShaderPtr->setUniformAttribute("uSSBOIndexBase", (int)0);

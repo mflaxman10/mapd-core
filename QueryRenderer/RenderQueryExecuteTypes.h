@@ -19,11 +19,32 @@ using TableId = decltype(TableDescriptor::tableId);
 struct DBTableInfo {
   TableId tableId;
   std::string tableName;
+  int64_t num_rows;
 
   inline bool operator==(const DBTableInfo& other) const {
     return tableId == other.tableId && tableName == other.tableName;
   }
+
+  struct IdTag;
+  struct NameTag;
 };
+
+using DBTableContainer = ::boost::multi_index_container<
+    DBTableInfo,
+    ::boost::multi_index::indexed_by<
+        ::boost::multi_index::random_access<>,
+
+        ::boost::multi_index::hashed_unique<
+            ::boost::multi_index::tag<DBTableInfo::IdTag>,
+            ::boost::multi_index::member<DBTableInfo, TableId, &DBTableInfo::tableId>>,
+
+        ::boost::multi_index::hashed_unique<
+            ::boost::multi_index::tag<DBTableInfo::NameTag>,
+            ::boost::multi_index::
+                member<DBTableInfo, std::string, &DBTableInfo::tableName>>>>;
+
+using DBTableContainer_by_TableId = DBTableContainer::index<DBTableInfo::IdTag>::type;
+using DBTableContainer_by_TableName = DBTableContainer::index<DBTableInfo::NameTag>::type;
 
 struct RenderQueryExecuteTimer {
   int64_t queue_time_ms;
@@ -48,14 +69,14 @@ struct RenderQueryExecuteTimer {
 using TargetEntries = std::vector<std::shared_ptr<Analyzer::TargetEntry>>;
 struct RenderQueryParseData {
   TargetEntries target_entries;
-  std::vector<DBTableInfo> referenced_tables;
+  DBTableContainer referenced_tables;
   QueryDataLayoutShPtr vbo_data_layout;
   QueryDataLayoutShPtr ssbo_data_layout;
 
   RenderQueryParseData() {}
 
   RenderQueryParseData(const TargetEntries& in_target_entries,
-                       const std::vector<DBTableInfo>& referenced_tables,
+                       const DBTableContainer& referenced_tables,
                        const QueryDataLayoutShPtr vbo_data_layout,
                        const QueryDataLayoutShPtr ssbo_data_layout)
       : target_entries(in_target_entries)
@@ -64,7 +85,7 @@ struct RenderQueryParseData {
       , ssbo_data_layout(ssbo_data_layout) {}
 
   RenderQueryParseData(const TargetEntries& in_target_entries,
-                       std::vector<DBTableInfo>&& referenced_tables,
+                       DBTableContainer&& referenced_tables,
                        QueryDataLayoutShPtr vbo_data_layout,
                        QueryDataLayoutShPtr ssbo_data_layout)
       : target_entries(in_target_entries)
@@ -103,7 +124,7 @@ struct RenderQueryExecuteData {
   const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner;
 
   RenderQueryExecuteData(const TargetEntries& in_target_entries,
-                         const std::vector<DBTableInfo>& referenced_tables,
+                         const DBTableContainer& referenced_tables,
                          const QueryDataLayoutShPtr vbo_data_layout,
                          const QueryDataLayoutShPtr ssbo_data_layout,
                          const std::shared_ptr<ResultSet> result_rows,
@@ -120,7 +141,7 @@ struct RenderQueryExecuteData {
       , row_set_mem_owner(row_set_mem_owner) {}
 
   RenderQueryExecuteData(const TargetEntries& in_target_entries,
-                         const std::vector<DBTableInfo>&& referenced_tables,
+                         const DBTableContainer&& referenced_tables,
                          const QueryDataLayoutShPtr vbo_data_layout,
                          const QueryDataLayoutShPtr ssbo_data_layout,
                          const std::shared_ptr<ResultSet> result_rows,
@@ -146,7 +167,7 @@ struct RenderQueryExecuteData {
     return query_parse_data.getTargetMetaInfo();
   }
 
-  const std::vector<DBTableInfo>& getReferencedTables() const {
+  const DBTableContainer& getReferencedTables() const {
     return query_parse_data.referenced_tables;
   }
 };
@@ -308,6 +329,15 @@ struct HitInfo {
           const uint8_t vegaDataId,
           const int16_t nodeIdx = -1)
       : tableId(tableId), rowId(rowId), vegaDataId(vegaDataId), nodeIdx(nodeIdx) {}
+};
+
+struct HitTestCacheResults {
+  std::string query_str;
+  ResultSet* result_set_ptr;
+  TargetEntries* result_targets;
+  std::vector<const DBTableInfo*> query_table_info;
+  std::vector<int64_t> row_ids;
+  bool is_projection_query;
 };
 
 struct RenderRequestInfo {

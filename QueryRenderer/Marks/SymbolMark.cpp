@@ -240,10 +240,6 @@ SymbolMark::SymbolMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
                       &_strokeOpacity,
                       &_lineJoin,
                       &_miterLimit};
-  if (_ctx.doHitTest()) {
-    _usedFillProps.insert(&_id);
-    _usedStrokeProps.insert(&_id);
-  }
 
   _usedFillPropsConst.insert(_usedFillProps.begin(), _usedFillProps.end());
   _usedStrokePropsConst.insert(_usedStrokeProps.begin(), _usedStrokeProps.end());
@@ -257,8 +253,8 @@ SymbolMark::SymbolMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
 
 SymbolMark::~SymbolMark() {}
 
-std::set<const BaseRenderProperty*> SymbolMark::_getUsedProps() const {
-  std::set<const BaseRenderProperty*> rtn(_usedFillPropsConst);
+BaseRenderPropertyConstSet SymbolMark::_getUsedProps() const {
+  BaseRenderPropertyConstSet rtn(_usedFillPropsConst);
   rtn.insert(_usedStrokePropsConst.begin(), _usedStrokePropsConst.end());
   return rtn;
 }
@@ -561,7 +557,7 @@ void SymbolMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
       setShaderDirty();
     }
 
-    BaseMark::initIdPropertyFromJSONObj(*this, _id, dataChanged, prop_loc);
+    _initIds(dataChanged);
 
     if (init || dataChanged) {
       _updateProps(_getUsedProps());
@@ -583,7 +579,7 @@ bool SymbolMark::_doStroke() {
 }
 
 void SymbolMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
-                                 const std::set<const BaseRenderProperty*>& props,
+                                 const BaseRenderPropertyConstSet& props,
                                  const std::string& ssboName,
                                  const std::string& ssboInstanceName) {
   // TODO(croot): support per vertex colors?
@@ -795,7 +791,7 @@ void SymbolMark::_buildFillVAO(PerGpuData& gpuData) {
   int vboSize = 0;
   int itrSize = 0;
 
-  for (auto& itr : _vboProps) {
+  for (auto& itr : _propBufLocState.vboProps) {
     if (!gpuData.shaderPtr->hasVertexAttribute(itr->getName())) {
       continue;
     }
@@ -879,7 +875,7 @@ void SymbolMark::_buildStrokeVAO(PerGpuData& gpuData) {
   int vboSize = 0;
   int itrSize = 0;
 
-  for (auto& itr : _vboProps) {
+  for (auto& itr : _propBufLocState.vboProps) {
     if (!gpuData.strokeShaderPtr->hasVertexAttribute(itr->getName())) {
       continue;
     }
@@ -948,7 +944,7 @@ void SymbolMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
                                         const bool isFillPass) {
   BaseMark::_bindKeyPropUniformAttributes(activeShader);
   GLShader::SubroutineMap subroutines;
-  for (auto prop : _vboProps) {
+  for (auto prop : _propBufLocState.vboProps) {
     if ((props.find(prop) != props.end() &&
          activeShader->hasVertexAttribute(prop->getName())) ||
         prop->hasAccumulatorScale()) {
@@ -959,7 +955,7 @@ void SymbolMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
     }
   }
 
-  for (auto prop : _uniformProps) {
+  for (auto prop : _propBufLocState.uniformProps) {
     if ((props.find(prop) != props.end() &&
          activeShader->hasUniformAttribute(prop->getName())) ||
         prop->hasAccumulatorScale()) {
@@ -975,7 +971,7 @@ void SymbolMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
     }
   }
 
-  for (auto prop : _decimalProps) {
+  for (auto prop : _propBufLocState.decimalProps) {
     if (props.find(prop) != props.end()) {
       prop->bindUniformScaleToRenderer(activeShader);
     }
@@ -1006,7 +1002,7 @@ void SymbolMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
 void SymbolMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
                                                    const std::set<GpuId>& usedGpus,
                                                    const std::set<GpuId>& unusedGpus) {
-  std::set<BaseRenderProperty*> props(_usedFillProps);
+  BaseRenderPropertySet props(_usedFillProps);
   props.insert(_usedStrokeProps.begin(), _usedStrokeProps.end());
   for (auto prop : props) {
     prop->initGpuResources(ctx, usedGpus, unusedGpus);

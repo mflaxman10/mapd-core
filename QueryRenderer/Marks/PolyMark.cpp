@@ -57,11 +57,6 @@ PolyMark::PolyMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
                       &_lineJoin,
                       &_miterLimit};
 
-  // TODO(scb): move id management to BaseMark
-  if (_ctx.doHitTest()) {
-    _usedFillProps.insert(&_id);
-    _usedStrokeProps.insert(&_id);
-  }
   _usedFillPropsConst.insert(_usedFillProps.begin(), _usedFillProps.end());
   _usedStrokePropsConst.insert(_usedStrokeProps.begin(), _usedStrokeProps.end());
   _initPropertiesFromJSONObj(obj_loc, true, true);
@@ -247,7 +242,7 @@ void PolyMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
       setShaderDirty();
     }
 
-    BaseMark::initIdPropertyFromJSONObj(*this, _id, dataChanged, prop_loc);
+    _initIds(dataChanged);
 
     if (init || dataChanged) {
       _updateProps(_getUsedProps());
@@ -428,7 +423,7 @@ void PolyMark::_updateShader() {
 }
 
 void PolyMark::_buildAttrMap(const GpuId& gpuId,
-                             const BaseMark::PropMap& vboProps,
+                             const BaseRenderPropertyConstSet& vboProps,
                              ::GfxDriver::GL::GLShader* activeShader,
                              ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap& attrMap) {
   int cnt = 0;
@@ -457,13 +452,17 @@ void PolyMark::_buildAttrMap(const GpuId& gpuId,
 
 void PolyMark::_buildFillVAO(PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap;
-  _buildAttrMap(gpuData.getGpuId(), _vboProps, gpuData.shaderPtr.get(), attrMap);
+  _buildAttrMap(
+      gpuData.getGpuId(), _propBufLocState.vboProps, gpuData.shaderPtr.get(), attrMap);
   gpuData.vaoPtr = gpuData.getResourceManager().createVertexArray(attrMap, nullptr);
 }
 
 void PolyMark::_buildStrokeVAO(PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap;
-  _buildAttrMap(gpuData.getGpuId(), _vboProps, gpuData.strokeShaderPtr.get(), attrMap);
+  _buildAttrMap(gpuData.getGpuId(),
+                _propBufLocState.vboProps,
+                gpuData.strokeShaderPtr.get(),
+                attrMap);
   gpuData.strokeVaoPtr = gpuData.getResourceManager().createVertexArray(attrMap, nullptr);
 }
 
@@ -472,7 +471,7 @@ void PolyMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
                                       const bool isFillPass) {
   GLShader::SubroutineMap subroutines;
 
-  for (auto prop : _vboProps) {
+  for (auto prop : _propBufLocState.vboProps) {
     if (props.find(prop) != props.end() &&
         activeShader->hasVertexAttribute(prop->getName())) {
       const auto& scaleRefPtr = prop->getScaleReference();
@@ -482,7 +481,7 @@ void PolyMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
     }
   }
 
-  for (auto prop : _ssboProps) {
+  for (auto prop : _propBufLocState.ssboProps) {
     if (props.find(prop) != props.end()) {
       const auto& scaleRefPtr = prop->getScaleReference();
       if (scaleRefPtr != nullptr &&
@@ -492,7 +491,7 @@ void PolyMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
     }
   }
 
-  for (auto prop : _uniformProps) {
+  for (auto prop : _propBufLocState.uniformProps) {
     if (props.find(prop) != props.end()) {
       const auto& scaleRefPtr = prop->getScaleReference();
       if (scaleRefPtr != nullptr) {
@@ -505,7 +504,7 @@ void PolyMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
     }
   }
 
-  for (auto prop : _decimalProps) {
+  for (auto prop : _propBufLocState.decimalProps) {
     if (props.find(prop) != props.end()) {
       prop->bindUniformScaleToRenderer(activeShader);
     }
@@ -530,7 +529,7 @@ void PolyMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
 void PolyMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
                                                  const std::set<GpuId>& usedGpus,
                                                  const std::set<GpuId>& unusedGpus) {
-  std::set<BaseRenderProperty*> props(_usedFillProps);
+  BaseRenderPropertySet props(_usedFillProps);
   props.insert(_usedStrokeProps.begin(), _usedStrokeProps.end());
   for (auto prop : props) {
     prop->initGpuResources(ctx, usedGpus, unusedGpus);
@@ -609,10 +608,12 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
     const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup =
         polyTable->getRowsAndPolysPerRenderGroup(gpuId);
 
-    if (_ssboProps.size()) {
+    if (_propBufLocState.ssboProps.size()) {
       // the same ssbo should be used for all ssbo props, so only need to grab
       // from first one
-      ssbo = (*_ssboProps.begin())->getSsboPtr(gpuId)->getGLShaderStorageBufferPtr();
+      ssbo = (*_propBufLocState.ssboProps.begin())
+                 ->getSsboPtr(gpuId)
+                 ->getGLShaderStorageBufferPtr();
       CHECK(ssbo);
       CHECK(ssbo->numItems() == indvbo_bounds->numItems());
 
@@ -721,10 +722,12 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
     CHECK(indvbo_lines);
     glContext->bindIndirectDrawBuffer(indvbo_lines);
 
-    if (_ssboProps.size()) {
+    if (_propBufLocState.ssboProps.size()) {
       // the same SSBO should be used for all SSBO props, so only need to grab
       // from first one
-      ssbo = (*_ssboProps.begin())->getSsboPtr(gpuId)->getGLShaderStorageBufferPtr();
+      ssbo = (*_propBufLocState.ssboProps.begin())
+                 ->getSsboPtr(gpuId)
+                 ->getGLShaderStorageBufferPtr();
       CHECK(ssbo);
       CHECK(ssbo->numItems() == indvbo_lines->numItems());
 

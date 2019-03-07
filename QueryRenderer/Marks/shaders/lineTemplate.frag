@@ -16,8 +16,13 @@ layout(std140) uniform LINE_FRAG_UBO_TYPE_<uniqueUboSuffix> {
   int uNodeIdx;
 };
 
+#define numid <numid>
+#if numid > 0
 #define inTid <inTidType>
 #define inTidEnum <inTidEnum>
+#else
+#define inTid int
+#endif
 flat in inTid fPrimitiveId;
 
 #define usePerVertColor <usePerVertColor>

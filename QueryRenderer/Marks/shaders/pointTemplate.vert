@@ -38,15 +38,20 @@
 #define outTfillOpacity <outTfillOpacityType>
 #define outTfillOpacityEnum <outTfillOpacityEnum>
 
-#define useUid <useUid>
+#define numid <numid>
+#if numid > 0
 #define inTid <inTidType>
 #define inTidEnum <inTidEnum>
+#else
+#define inTid int
+#endif
 
 #define useKey <useKey>
 #define useUkey <useUkey>
 #define inTkey <inTkeyType>
 
-#if EXT_GL_NV_gpu_shader5 == 1 || EXT_GL_AMD_gpu_shader_int64 == 1 || EXT_GL_ARB_gpu_shader5 == 1 
+#if EXT_GL_NV_gpu_shader5 == 1 || EXT_GL_AMD_gpu_shader_int64 == 1 || \
+    EXT_GL_ARB_gpu_shader5 == 1
 #define EXP_TYPE uint64_t
 #else
 #define EXP_TYPE uint
@@ -76,8 +81,14 @@ in inTfillColor fillColor;
 in inTfillOpacity fillOpacity;
 #endif
 
-#if useUid == 0
+#if numid >= 1
 in inTid id;
+#endif
+#if numid >= 2
+in inTid id1;
+#endif
+#if numid >= 3
+in inTid id2;
 #endif
 
 #if useKey == 1
@@ -87,12 +98,11 @@ in inTkey key;
 #endif
 
 // viewport data
-struct Viewport
-{
-    int x;
-    int y;
-    int width;
-    int height;
+struct Viewport {
+  int x;
+  int y;
+  int width;
+  int height;
 };
 
 layout(std140) uniform POINT_VERT_UBO_TYPE_<uniqueUboSuffix> {
@@ -128,8 +138,8 @@ layout(std140) uniform POINT_VERT_UBO_TYPE_<uniqueUboSuffix> {
 #endif
   EXP_TYPE fillOpacity_ExpScale;
 
-#if useUid == 1
-  inTid id;
+#if numid > 1
+  int id_offsets[numid - 1];
 #endif
 
 #if useKey == 1
@@ -201,12 +211,13 @@ outTfillOpacity getfillOpacity(in inTfillOpacity fillOpacity) {
 #endif
 }
 
-<colorConvertSubroutines>
-subroutine uniform TransformColorToRGBSubroutine transformfillColorToRGB;
+<colorConvertSubroutines> subroutine uniform TransformColorToRGBSubroutine
+    transformfillColorToRGB;
 subroutine uniform UnpackColorSubroutine unpackfillColor;
-    
+
 outTfillColor getfillColor(in inTfillColor fillColor) {
-#if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && outTfillColorEnum == FLOAT_VEC4
+#if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && \
+    outTfillColorEnum == FLOAT_VEC4
   return unpackfillColor(fillColor);
 #elif inTfillColorEnum == INT64_NV || inTfillColorEnum == UNSIGNED_INT64_NV
   return unpackfillColor(uint(fillColor));
@@ -217,17 +228,20 @@ outTfillColor getfillColor(in inTfillColor fillColor) {
 
 ////////////////////////////////////////////////////////////////
 /**
-* Non-interpolated shader outputs.
-*/
+ * Non-interpolated shader outputs.
+ */
 flat out inTid fPrimitiveId;  // the id of the primitive
-flat out vec4 fColor;        // the output color of the primitive
-flat out float fPointSize;   // the point size of the vertex
+flat out vec4 fColor;         // the output color of the primitive
+flat out float fPointSize;    // the point size of the vertex
 
 void main() {
 #if useKey == 1
   if (key != invalidKey) {
-    gl_Position = vec4(float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], float(gety(projecty(y))) *
-    uViewProjMatrix[1][1] + uViewProjMatrix[2][1], 0.5, 1.0);
+    gl_Position =
+        vec4(float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0],
+             float(gety(projecty(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1],
+             0.5,
+             1.0);
     float sz = float(getsize(size));
     fPointSize = sz;
     gl_PointSize = sz;
@@ -240,8 +254,11 @@ void main() {
     fColor = vec4(0, 0, 0, 0);
   }
 #else
-  gl_Position = vec4(float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0], float(gety(projecty(y))) *
-  uViewProjMatrix[1][1] + uViewProjMatrix[2][1], 0.5, 1.0);
+  gl_Position =
+      vec4(float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0],
+           float(gety(projecty(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1],
+           0.5,
+           1.0);
   float sz = float(getsize(size));
   fPointSize = sz;
   gl_PointSize = sz;
@@ -251,10 +268,19 @@ void main() {
 
   fColor.a *= float(getopacity(opacity)) * float(getfillOpacity(fillOpacity));
 
-// ids from queries go from 0 to numrows-1, but since we're storing
-// the ids as unsigned ints, and there isn't a way to specify the
-// clear value for secondary buffers, we need to account for that
-// offset here
+  // ids from queries go from 0 to numrows-1, but since we're storing
+  // the ids as unsigned ints, and there isn't a way to specify the
+  // clear value for secondary buffers, we need to account for that
+  // offset here
+#if numid >= 1
   fPrimitiveId = id + 1;
+#endif
+#if numid >= 2
+  int total_bitshift = id_offsets[0];
+  fPrimitiveId = ((id1 + 1) << total_bitshift) | fPrimitiveId;
+#endif
+#if numid >= 3
+  total_bitshift += id_offsets[1];
+  fPrimitiveId = ((id2 + 1) << total_bitshift) | fPrimitiveId;
+#endif
 }
-

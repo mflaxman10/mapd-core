@@ -1972,10 +1972,9 @@ QueryRenderManager::getIdAt(size_t x, size_t y, size_t pixelRadius) {
   _rndrCmdQueue->submit(
       [&] { hitInfo = _activeItr->renderer->getIdAt(x, y, pixelRadius); });
 
-  // ids go from 0 to numitems-1, but since we're storing
-  // the ids as unsigned ints, and there isn't a way to specify the
-  // clear value for secondary buffers, we need to account for that
-  // offset here
+  // since ids go from 0 to numitems-1 and we're storing the ids as uints, we set a 0 in
+  // the id buffers for pixels without hit-test data, and all other rowids are offset by 1
+  // in the shaders, so we account for that offset here.
   int32_t rtnTableId = hitInfo.tableId - 1;
   auto rtnRowId = static_cast<int64_t>(hitInfo.rowId) - 1;
   auto idx = static_cast<int8_t>(hitInfo.vegaDataId) - 1;
@@ -1996,21 +1995,29 @@ bool QueryRenderManager::isPolyQueryCache(const TableId tableId) const {
          QueryDataTableBaseType::POLY;
 }
 
-std::string QueryRenderManager::getQueryForQueryCache(const TableId tableId) const {
-  return _gpuCache.getRenderQueryCacheMap().getQueryForCache(tableId);
-}
-
-const DBTableInfo& QueryRenderManager::getPrimaryQueryCacheTableInfoRef(
-    const TableId tableId) const {
-  return _gpuCache.getRenderQueryCacheMap().getQueryCachePrimaryTableInfoRef(tableId);
-}
-
-std::tuple<const ResultSet*, const TargetEntries*, bool>
-QueryRenderManager::getQueryCacheResults(
-    const TableId tableId,
+HitTestCacheResults QueryRenderManager::getQueryCacheResults(
+    const TableId table_id,
+    const int64_t rowid_to_unpack,
     const ResultSet::GeoReturnType geo_return_type) const {
-  return _gpuCache.getRenderQueryCacheMap().getQueryCacheResults(tableId,
-                                                                 geo_return_type);
+  // Since ids go from 0 to numitems-1 and we store the ids as uints, we set a 0 in
+  // the id buffers for pixels without hit-test data, and all other rowids are offset by
+  // 1 in the shaders. That +1 offset should've been accounted for in
+  // QueryRenderManager::getIdAt(). However, in this case, we need to add that offset back
+  // because reprocessing the cached result requires the offset to be re-applied.
+  // TODO(croot): This is somewhat of a hidden operation, and it'd be better for it to be
+  // more explicit somehow, but given the current API, which is to retrieve the whole
+  // rowid, and if that rowid is valid, unpack via this call, this is the best place.
+  //
+  // TODO(croot): a better API would be to have a dedicated hit-test manager class that
+  // manages the current per-user rendered id state. This offsetting logic can all be
+  // handled there. See: https://jira.omnisci.com/browse/BE-3260
+  auto rtn = _gpuCache.getRenderQueryCacheMap().getQueryCacheResults(
+      table_id, rowid_to_unpack + 1, geo_return_type);
+
+  // Reapply the -1 offset now.
+  std::for_each(rtn.row_ids.begin(), rtn.row_ids.end(), [](auto& rowid) { rowid -= 1; });
+
+  return rtn;
 }
 
 /**

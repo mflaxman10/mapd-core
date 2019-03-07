@@ -1416,7 +1416,7 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
           << (*_allTableInfo)[0].tableName
           << ". Using the table referenced in the query.";
 
-      _allTableInfo = std::make_shared<std::vector<DBTableInfo>>(std::move(tableInfo));
+      _allTableInfo = std::make_shared<DBTableContainer>(std::move(tableInfo));
 
       // Check columns for poly geo column, if it exists, inject the extra column info if
       // necessary (i.e. bounds/render_group info)

@@ -61,18 +61,23 @@
 #define inTopacityEnum <inTopacityEnum>
 #define outTopacity <outTopacityType>
 #define outTopacityEnum <outTopacityEnum>
-    
-#define useUid <useUid>
+
+#define numid <numid>
+#if numid > 0
 #define inTid <inTidType>
 #define inTidEnum <inTidEnum>
+#else
+#define inTid int
+#endif
 
 #define useKey <useKey>
 #define useUkey <useUkey>
 #define inTkey <inTkeyType>
 
-#if EXT_GL_NV_gpu_shader5 == 1 || EXT_GL_AMD_gpu_shader_int64 == 1 || EXT_GL_ARB_gpu_shader5 == 1
+#if EXT_GL_NV_gpu_shader5 == 1 || EXT_GL_AMD_gpu_shader_int64 == 1 || \
+    EXT_GL_ARB_gpu_shader5 == 1
 #define EXP_TYPE uint64_t
-  #else
+#else
 #define EXP_TYPE uint
 #endif
 
@@ -82,27 +87,27 @@ in float shapeu;
 in float shapev;
 
 #if useUshape == 0
-  in inTshape shape;
+in inTshape shape;
 #endif
 
 #if useUx == 0
-  in inTx x;
+in inTx x;
 #endif
 
 #if useUx2 == 0
-  in inTx2 x2;
+in inTx2 x2;
 #endif
 
 #if useUxc == 0
-  in inTxc xc;
+in inTxc xc;
 #endif
 
 #if useUy == 0
-  in inTy y;
+in inTy y;
 #endif
 
 #if useUy2 == 0
-  in inTy2 y2;
+in inTy2 y2;
 #endif
 
 #if useUyc == 0
@@ -120,81 +125,86 @@ in inTheight height;
 #if useUopacity == 0
 in inTopacity opacity;
 #endif
-    
+
 #define isFillPass <isFillPass>
 #if isFillPass == 1
-  #define useUfillColor <useUfillColor>
-  #define inTfillColor <inTfillColorType>
-  #define inTfillColorEnum <inTfillColorEnum>
-  #define outTfillColor <outTfillColorType>
-  #define outTfillColorEnum <outTfillColorEnum>
-  #if useUfillColor == 0
-    in inTfillColor fillColor;
-  #endif
-    
-  #define useUfillOpacity <useUfillOpacity>
-  #define inTfillOpacity <inTfillOpacityType>
-  #define inTfillOpacityEnum <inTfillOpacityEnum>
-  #define outTfillOpacity <outTfillOpacityType>
-  #define outTfillOpacityEnum <outTfillOpacityEnum> 
-    
-  #if useUfillOpacity == 0
-    in inTfillOpacity fillOpacity;
-  #endif
-#else // isFillPass
-  #define useUstrokeColor <useUstrokeColor>
-  #define inTstrokeColor <inTstrokeColorType>
-  #define inTstrokeColorEnum <inTstrokeColorEnum>
-  #define outTstrokeColor <outTstrokeColorType>
-  #define outTstrokeColorEnum <outTstrokeColorEnum>
-  #if useUstrokeColor == 0
-    in inTstrokeColor strokeColor;
-  #endif
+#define useUfillColor <useUfillColor>
+#define inTfillColor <inTfillColorType>
+#define inTfillColorEnum <inTfillColorEnum>
+#define outTfillColor <outTfillColorType>
+#define outTfillColorEnum <outTfillColorEnum>
+#if useUfillColor == 0
+in inTfillColor fillColor;
+#endif
 
-  #define useUstrokeWidth <useUstrokeWidth>
-  #define inTstrokeWidth <inTstrokeWidthType>
-  #define inTstrokeWidthEnum <inTstrokeWidthEnum>
-  #define outTstrokeWidth <outTstrokeWidthType>
-  #define outTstrokeWidthEnum <outTstrokeWidthEnum>
-  #if useUstrokeWidth == 0
-    in inTstrokeWidth strokeWidth;
-  #endif
+#define useUfillOpacity <useUfillOpacity>
+#define inTfillOpacity <inTfillOpacityType>
+#define inTfillOpacityEnum <inTfillOpacityEnum>
+#define outTfillOpacity <outTfillOpacityType>
+#define outTfillOpacityEnum <outTfillOpacityEnum>
 
-  #define useUstrokeOpacity <useUstrokeOpacity>
-  #define inTstrokeOpacity <inTstrokeOpacityType>
-  #define inTstrokeOpacityEnum <inTstrokeOpacityEnum>
-  #define outTstrokeOpacity <outTstrokeOpacityType>
-  #define outTstrokeOpacityEnum <outTstrokeOpacityEnum> 
-      
-  #if useUstrokeOpacity == 0
-    in inTstrokeOpacity strokeOpacity;
-  #endif
-    
-  #define useUlineJoin <useUlineJoin>
-  #if useUlineJoin == 0
-    in int lineJoin;
-  #endif
+#if useUfillOpacity == 0
+in inTfillOpacity fillOpacity;
+#endif
+#else  // isFillPass
+#define useUstrokeColor <useUstrokeColor>
+#define inTstrokeColor <inTstrokeColorType>
+#define inTstrokeColorEnum <inTstrokeColorEnum>
+#define outTstrokeColor <outTstrokeColorType>
+#define outTstrokeColorEnum <outTstrokeColorEnum>
+#if useUstrokeColor == 0
+in inTstrokeColor strokeColor;
+#endif
 
-  #define useUmiterLimit <useUmiterLimit>
-  #define inTmiterLimit <inTmiterLimitType>
-  #define outTmiterLimit <outTmiterLimitType>
-  #if useUmiterLimit == 0
-    in inTmiterLimit miterLimit;
-  #endif
-#endif // isFillPass
+#define useUstrokeWidth <useUstrokeWidth>
+#define inTstrokeWidth <inTstrokeWidthType>
+#define inTstrokeWidthEnum <inTstrokeWidthEnum>
+#define outTstrokeWidth <outTstrokeWidthType>
+#define outTstrokeWidthEnum <outTstrokeWidthEnum>
+#if useUstrokeWidth == 0
+in inTstrokeWidth strokeWidth;
+#endif
 
-#if useUid == 0
-  in inTid id;
+#define useUstrokeOpacity <useUstrokeOpacity>
+#define inTstrokeOpacity <inTstrokeOpacityType>
+#define inTstrokeOpacityEnum <inTstrokeOpacityEnum>
+#define outTstrokeOpacity <outTstrokeOpacityType>
+#define outTstrokeOpacityEnum <outTstrokeOpacityEnum>
+
+#if useUstrokeOpacity == 0
+in inTstrokeOpacity strokeOpacity;
+#endif
+
+#define useUlineJoin <useUlineJoin>
+#if useUlineJoin == 0
+in int lineJoin;
+#endif
+
+#define useUmiterLimit <useUmiterLimit>
+#define inTmiterLimit <inTmiterLimitType>
+#define outTmiterLimit <outTmiterLimitType>
+#if useUmiterLimit == 0
+in inTmiterLimit miterLimit;
+#endif
+#endif  // isFillPass
+
+#if numid >= 1
+in inTid id;
+#endif
+#if numid >= 2
+in inTid id1;
+#endif
+#if numid >= 3
+in inTid id2;
 #endif
 
 #if useKey == 1
 #if useUkey == 0
-  in inTkey key;
+in inTkey key;
 #endif
 #endif
 
-struct Viewport
-{
+struct Viewport {
   int x;
   int y;
   int width;
@@ -257,44 +267,44 @@ layout(std140) uniform SYMBOL_VERT_UBO_TYPE_<uniqueUboSuffix> {
   inTopacity opacity;
 #endif
   EXP_TYPE opacity_ExpScale;
-    
+
 #if isFillPass == 1
-  #if useUfillColor == 1
-    inTfillColor fillColor;
-  #endif
+#if useUfillColor == 1
+  inTfillColor fillColor;
+#endif
   EXP_TYPE fillColor_ExpScale;
-    
-  #if useUfillOpacity == 1
-    inTfillOpacity fillOpacity;
-  #endif
+
+#if useUfillOpacity == 1
+  inTfillOpacity fillOpacity;
+#endif
   EXP_TYPE fillOpacity_ExpScale;
-#else // isFillPass
-  #if useUstrokeColor == 1
-    inTstrokeColor strokeColor;
-  #endif
+#else  // isFillPass
+#if useUstrokeColor == 1
+  inTstrokeColor strokeColor;
+#endif
   EXP_TYPE strokeColor_ExpScale;
 
-  #if useUstrokeWidth == 1
-    inTstrokeWidth strokeWidth;
-  #endif
+#if useUstrokeWidth == 1
+  inTstrokeWidth strokeWidth;
+#endif
   EXP_TYPE strokeWidth_ExpScale;
 
-  #if useUstrokeOpacity == 1
-    inTstrokeOpacity strokeOpacity;
-  #endif
+#if useUstrokeOpacity == 1
+  inTstrokeOpacity strokeOpacity;
+#endif
   EXP_TYPE strokeOpacity_ExpScale;
-    
-  #if useUlineJoin == 1
-    int lineJoin;
-  #endif
-  #if useUmiterLimit == 1
-    inTmiterLimit miterLimit;
-  #endif
-  EXP_TYPE miterLimit_ExpScale;
-#endif // isFillPass
 
-#if useUid == 1
-  inTid id;
+#if useUlineJoin == 1
+  int lineJoin;
+#endif
+#if useUmiterLimit == 1
+  inTmiterLimit miterLimit;
+#endif
+  EXP_TYPE miterLimit_ExpScale;
+#endif  // isFillPass
+
+#if numid > 1
+  int id_offsets[numid - 1];
 #endif
 
 #if useKey == 1
@@ -303,7 +313,7 @@ layout(std140) uniform SYMBOL_VERT_UBO_TYPE_<uniqueUboSuffix> {
 #endif
   inTkey invalidKey;
 #endif
-    
+
   Viewport viewport;
 };
 
@@ -400,81 +410,83 @@ outTopacity getopacity(in inTopacity opacity) {
 
 <colorConvertSubroutines>
 #if isFillPass == 1
-subroutine uniform TransformColorToRGBSubroutine transformfillColorToRGB;
+    subroutine uniform TransformColorToRGBSubroutine transformfillColorToRGB;
 subroutine uniform UnpackColorSubroutine unpackfillColor;
 #else
-subroutine uniform TransformColorToRGBSubroutine transformstrokeColorToRGB;
+    subroutine uniform TransformColorToRGBSubroutine transformstrokeColorToRGB;
 subroutine uniform UnpackColorSubroutine unpackstrokeColor;
 #endif
 
 #if isFillPass == 1
 outTfillColor getfillColor(in inTfillColor fillColor) {
-#if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && outTfillColorEnum == FLOAT_VEC4
-    return unpackfillColor(fillColor);
+#if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && \
+    outTfillColorEnum == FLOAT_VEC4
+  return unpackfillColor(fillColor);
 #elif inTfillColorEnum == INT64_NV || inTfillColorEnum == UNSIGNED_INT64_NV
-    return unpackfillColor(uint(fillColor));
+  return unpackfillColor(uint(fillColor));
 #else
-    return fillColor;
+  return fillColor;
 #endif
 }
 outTfillOpacity getfillOpacity(in inTfillOpacity fillOpacity) {
 #if inTfillOpacityEnum == outTfillOpacityEnum
-    return fillOpacity;
+  return fillOpacity;
 #else
-    return outTfillOpacity(fillOpacity);
+  return outTfillOpacity(fillOpacity);
 #endif
-}   
-#else // isFillPass
+}
+#else  // isFillPass
 outTstrokeColor getstrokeColor(in inTstrokeColor strokeColor) {
-#if (inTstrokeColorEnum == INT || inTstrokeColorEnum == UNSIGNED_INT) && outTstrokeColorEnum == FLOAT_VEC4
-    return unpackstrokeColor(strokeColor);
+#if (inTstrokeColorEnum == INT || inTstrokeColorEnum == UNSIGNED_INT) && \
+    outTstrokeColorEnum == FLOAT_VEC4
+  return unpackstrokeColor(strokeColor);
 #elif inTstrokeColorEnum == INT64_NV || inTstrokeColorEnum == UNSIGNED_INT64_NV
-    return unpackstrokeColor(uint(strokeColor));
+  return unpackstrokeColor(uint(strokeColor));
 #else
-    return strokeColor;
+  return strokeColor;
 #endif
 }
 
-outTstrokeWidth getstrokeWidth(in inTstrokeWidth strokeWidth)  {
+outTstrokeWidth getstrokeWidth(in inTstrokeWidth strokeWidth) {
 #if inTstrokeWidthEnum == outTstrokeWidthEnum
-    return strokeWidth;
+  return strokeWidth;
 #else
-    return outTstrokeWidthEnum(strokeWidth);
+  return outTstrokeWidthEnum(strokeWidth);
 #endif
 }
 
 outTmiterLimit getmiterLimit(in inTmiterLimit miterLimit) {
 #if inTmiterLimitEnum == outTmiterLimitEnum
-    return miterLimit;
+  return miterLimit;
 #else
-    return outTmiterLimitEnum(miterLimit)
+  return outTmiterLimitEnum(miterLimit)
 #endif
 }
 
 outTstrokeOpacity getstrokeOpacity(in inTstrokeOpacity strokeOpacity) {
 #if inTstrokeOpacityEnum == outTstrokeOpacityEnum
-    return strokeOpacity;
+  return strokeOpacity;
 #else
-    return outTstrokeOpacity(strokeOpacity);
+  return outTstrokeOpacity(strokeOpacity);
 #endif
-}   
-    
-vec2 NDCtoScreen(in float x, in float y) {
-  return vec2((x + 1) * (float(viewport.width) / 2.0) + viewport.x, (y + 1) * (float(viewport.height) / 2.0) +
-viewport.y);
 }
-#endif // isFillPass
+
+vec2 NDCtoScreen(in float x, in float y) {
+  return vec2((x + 1) * (float(viewport.width) / 2.0) + viewport.x,
+              (y + 1) * (float(viewport.height) / 2.0) + viewport.y);
+}
+#endif  // isFillPass
 
 inTx projectx(in inTx x) {
-    return x;
+  return x;
 }
 
 inTx2 projectx2(in inTx2 x) {
-    return x;
+  return x;
 }
 
 inTxc projectxc(in inTxc x) {
-    return x;
+  return x;
 }
 
 inTy projecty(in inTy y) {
@@ -482,22 +494,22 @@ inTy projecty(in inTy y) {
 }
 
 inTy2 projecty2(in inTy2 y) {
-    return y;
+  return y;
 }
 
 inTyc projectyc(in inTyc y) {
-    return y;
+  return y;
 }
 
 #define isCircle <isCircle>
 
 ////////////////////////////////////////////////////////////////
 /**
-* Non-interpolated shader outputs.
-*/
+ * Non-interpolated shader outputs.
+ */
 #if isFillPass == 1 || isCircle == 1
-flat out inTid fId;  // the id of the primitive
-flat out vec4 fColor;         // the output color of the primitive
+flat out inTid fId;    // the id of the primitive
+flat out vec4 fColor;  // the output color of the primitive
 #if isCircle == 1
 flat out float fWidth;
 flat out float fHeight;
@@ -505,8 +517,8 @@ out vec2 fouterUVCoord;
 #if isFillPass == 0
 out vec2 finnerUVCoord;
 flat out float fStrokeWidth;
-#endif // isFillPass == 0
-#endif // isCircle == 1
+#endif  // isFillPass == 0
+#endif  // isCircle == 1
 #else
 out inTid gId;
 out float gOpacity;
@@ -515,7 +527,7 @@ out float gStrokeWidth;
 out float gStrokeOpacity;
 out int gLineJoin;
 out float gMiterLimit;
-#endif // isFillPass
+#endif  // isFillPass
 
 #define computeX <computeX>
 #define computeY <computeY>
@@ -536,14 +548,13 @@ void processEmptyVertex() {
 #endif
 #else
   gOpacity = 0.0;
-  gColor = vec4(0, 0, 0, 0);    
+  gColor = vec4(0, 0, 0, 0);
   gStrokeWidth = 0;
   gStrokeOpacity = 0;
   gLineJoin = 0;
   gMiterLimit = 0;
-#endif // isFillPass == 1
+#endif  // isFillPass == 1
 }
-
 
 void processVertex() {
   uint shapeType = uint(getshape(shape));
@@ -556,26 +567,24 @@ void processVertex() {
     float finalxPos = float(getx2(projectx2(x2)));
 #else
     float finalxPos = float(getxc(projectxc(xc)));
-#endif // computeX
+#endif  // computeX
 #if computeY == 0
     float finalyPos = float(gety(projecty(y)));
 #elif computeY == 1
     float finalyPos = float(gety2(projecty2(y2)));
 #else
     float finalyPos = float(getyc(projectyc(yc)));
-#endif // computeY
+#endif  // computeY
 #if computeWidth == 0
     float widthToUse = float(getwidth(width));
 #else
     float widthToUse = float(getx2(projectx2(x2))) - finalxPos;
-#endif // computeWidth
+#endif  // computeWidth
 #if computeHeight == 0
     float heightToUse = float(getheight(height));
 #else
     float heightToUse = float(gety2(projecty2(y2))) - finalyPos;
-#endif // computeHeight
-
-
+#endif  // computeHeight
 
 #if isFillPass == 0
     float finalStrokeWidth = float(getstrokeWidth(strokeWidth));
@@ -591,27 +600,34 @@ void processVertex() {
     finalyPos -= finalStrokeWidth / 2.0;
 #endif
     float strokewRatio = finalStrokeWidth / widthToUse;
-    float strokewDenom = 1.0 - 2*strokewRatio;
+    float strokewDenom = 1.0 - 2 * strokewRatio;
     float strokehRatio = finalStrokeWidth / heightToUse;
-    float strokehDenom = 1.0 - 2*strokehRatio;
+    float strokehDenom = 1.0 - 2 * strokehRatio;
     if (strokewDenom <= 0 || strokehDenom <= 0) {
       finnerUVCoord = vec2(0.0);
     } else {
       finnerUVCoord.x = (shapeu - strokewRatio) / strokewDenom;
       finnerUVCoord.y = (shapev - strokehRatio) / strokehDenom;
     }
-#endif // isCircle == 1
-#endif // isFillPass == 0
-    // vec2 screenPt = floor(vec2(finalxPos, finalyPos)) + vec2(0.5) - vec2(uPivotx, uPivoty);
+#endif  // isCircle == 1
+#endif  // isFillPass == 0
+    // vec2 screenPt = floor(vec2(finalxPos, finalyPos)) + vec2(0.5) - vec2(uPivotx,
+    // uPivoty);
     vec2 screenPt = vec2(finalxPos, finalyPos);
-    mat3x2 mvp = mat3x2(uViewProjMatrix[0][0] * widthToUse, 0, 0, uViewProjMatrix[1][1] * heightToUse,
-uViewProjMatrix[0][0] * screenPt.x + uViewProjMatrix[2][0], uViewProjMatrix[1][1] * screenPt.y +
-uViewProjMatrix[2][1]);
+    mat3x2 mvp = mat3x2(uViewProjMatrix[0][0] * widthToUse,
+                        0,
+                        0,
+                        uViewProjMatrix[1][1] * heightToUse,
+                        uViewProjMatrix[0][0] * screenPt.x + uViewProjMatrix[2][0],
+                        uViewProjMatrix[1][1] * screenPt.y + uViewProjMatrix[2][1]);
 
 #if isFillPass == 1 || isCircle == 1
-    gl_Position = vec4((shapeposx + uPivotx) * mvp[0][0] + mvp[2][0], (shapeposy + uPivoty) * mvp[1][1] +
-mvp[2][1], max(-1.0, min(2.0 * float(gl_InstanceID) / float(totalNumInstances) - 1.0, 1.0)), 1.0);
-    
+    gl_Position = vec4(
+        (shapeposx + uPivotx) * mvp[0][0] + mvp[2][0],
+        (shapeposy + uPivoty) * mvp[1][1] + mvp[2][1],
+        max(-1.0, min(2.0 * float(gl_InstanceID) / float(totalNumInstances) - 1.0, 1.0)),
+        1.0);
+
 #if isCircle == 1
     fWidth = widthToUse;
     fHeight = heightToUse;
@@ -630,12 +646,15 @@ mvp[2][1], max(-1.0, min(2.0 * float(gl_InstanceID) / float(totalNumInstances) -
 #endif
 #else
     // start stroke output data
-    gl_Position = vec4(NDCtoScreen((shapeposx + uPivotx) * mvp[0][0] + mvp[2][0], (shapeposy + uPivoty) *
-mvp[1][1] + mvp[2][1]), max(-1.0, min(1.0, 2.0 * float(gl_InstanceID) / float(totalNumInstances) - 1.0)), 1.0);
-    
+    gl_Position = vec4(
+        NDCtoScreen((shapeposx + uPivotx) * mvp[0][0] + mvp[2][0],
+                    (shapeposy + uPivoty) * mvp[1][1] + mvp[2][1]),
+        max(-1.0, min(1.0, 2.0 * float(gl_InstanceID) / float(totalNumInstances) - 1.0)),
+        1.0);
+
     gOpacity = float(getopacity(opacity));
     gColor = transformstrokeColorToRGB(getstrokeColor(strokeColor));
-    
+
     gStrokeWidth = finalStrokeWidth;
     gStrokeOpacity = float(getstrokeOpacity(strokeOpacity));
     gLineJoin = lineJoin;
@@ -643,10 +662,9 @@ mvp[1][1] + mvp[2][1]), max(-1.0, min(1.0, 2.0 * float(gl_InstanceID) / float(to
       gMiterLimit = float(getmiterLimit(miterLimit));
     }
     // end stroke output data
-#endif // isFillPass
+#endif  // isFillPass
   }
 }
-
 
 void main() {
 #if useKey == 1
@@ -657,15 +675,26 @@ void main() {
   }
 #else
   processVertex();
-#endif // useKey
+#endif  // useKey
 
   // ids from queries go from 0 to numrows-1, but since we're storing
   // the ids as unsigned ints, and there isn't a way to specify the
   // clear value for secondary buffers, we need to account for that
   // offset here
+#if numid >= 1
+  inTid outId = id + 1;
+#if numid >= 2
+  int total_bitshift = id_offsets[0];
+  outId = ((id1 + 1) << total_bitshift) | outId;
+#endif
+#if numid >= 3
+  total_bitshift += id_offsets[1];
+  outId = ((id2 + 1) << total_bitshift) | outId;
+#endif
 #if isFillPass == 1 || isCircle == 1
-  fId = id + 1;
+  fId = outId;
 #else
-  gId = id + 1;
+  gId = outId;
+#endif
 #endif
 }

@@ -31,7 +31,7 @@ class PolyMark : public BaseMark {
   void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) final;
   bool _doFill();
   bool _doStroke();
-  std::set<const BaseRenderProperty*> _getUsedProps() const final;
+  BaseRenderPropertyConstSet _getUsedProps() const final;
   void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                   const bool dataChanged,
                                   const bool init) final;
@@ -55,7 +55,7 @@ class PolyMark : public BaseMark {
                                          const std::set<GpuId>& unusedGpus) final;
 
   static void _buildAttrMap(const GpuId& gpuId,
-                            const PropMap& vboProps,
+                            const BaseRenderPropertyConstSet& vboProps,
                             ::GfxDriver::GL::GLShader* activeShader,
                             ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap& attrMap);
 

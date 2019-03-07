@@ -77,52 +77,73 @@ void init_render_allocator(RenderInfo& render_info,
   }
 }
 
-std::vector<::QueryRenderer::DBTableInfo> getReferencedTablesFromRenderInfo(
+::QueryRenderer::DBTableContainer getReferencedTablesFromRenderInfo(
     const Catalog_Namespace::Catalog& cat,
     const std::string& query_str,
     const RenderInfo* render_info,
     const QueryRenderer::RenderQuerySpecialtyType render_query_type) {
-  std::vector<::QueryRenderer::DBTableInfo> referenced_tables;
-  std::transform(
-      render_info->table_names.begin(),
-      render_info->table_names.end(),
-      std::back_inserter(referenced_tables),
-      [&cat](const auto& tableName) {
-        const auto tablemeta = cat.getMetadataForTable(tableName);
-        CHECK(tablemeta) << "Cant get metadata for table \"" << tableName << "\"";
-        // NOTE: we're doing a move here because render_info->table_names is no longer
-        // needed after this. If at any point it is used, this needs to be a copy.
-        return ::QueryRenderer::DBTableInfo({tablemeta->tableId, std::move(tableName)});
-      });
+  ::QueryRenderer::DBTableContainer referenced_tables;
 
+  // TODO(croot): can we remove this "primary table name" requirement now that we're
+  // handling multiple rowids in hit-testing?
+  //
+  // INVESTIGATE THIS!
+  //
   if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS) {
-    int polyTableIdx = -1;
-    for (size_t i = 0; i < referenced_tables.size(); ++i) {
-      if (is_poly_table(referenced_tables[i].tableId, cat)) {
+    const TableDescriptor* poly_td = nullptr;
+    for (size_t i = 0; i < render_info->table_names.size(); ++i) {
+      const auto tablemeta = cat.getMetadataForTable(render_info->table_names[i]);
+      CHECK(tablemeta) << "Cant get metadata for table \"" << render_info->table_names[i]
+                       << "\"";
+      // NOTE: we're doing a move here because render_info->table_names is no
+      // longer needed after this. If at any point it is used, this needs to
+      // be a copy.
+
+      if (is_poly_table(tablemeta->tableId, cat)) {
         // NOTE: throwing std::runtime_erros, as this will be caught further up the
         // call stack and a TMapDException thrown instead
-        if (polyTableIdx >= 0) {
+        if (poly_td) {
           throw std::runtime_error(
               "There are multiple poly tables referenced in the sql: \"" + query_str +
               "\". This is not yet supported");
         }
-        polyTableIdx = i;
+        poly_td = tablemeta;
+        continue;
       }
+
+      referenced_tables.push_back(::QueryRenderer::DBTableInfo(
+          {tablemeta->tableId,
+           std::move(render_info->table_names[i]),
+           static_cast<int64_t>(tablemeta->fragmenter->getNumRows())}));
     }
 
-    if (polyTableIdx < 0) {
+    if (!poly_td) {
       throw std::runtime_error("There are no poly tables referenced in the sql: \"" +
                                query_str + "\". Cannot render poly.");
     }
 
-    if (polyTableIdx > 0) {
-      // make sure the primary rendered table is in the first slot. This is necessary for
-      // proper render validation
-
-      // TODO(croot): rather than making this a requirement, pass the primary rendered
-      // table name and id in the RenderQueryExecuteData instance.
-      std::swap(referenced_tables[0], referenced_tables[polyTableIdx]);
-    }
+    // make sure the primary rendered table is in the first slot. This is necessary for
+    // proper render validation
+    referenced_tables.push_front(::QueryRenderer::DBTableInfo(
+        {poly_td->tableId,
+         poly_td->tableName,
+         static_cast<int64_t>(poly_td->fragmenter->getNumRows())}));
+  } else {
+    std::transform(render_info->table_names.begin(),
+                   render_info->table_names.end(),
+                   std::back_inserter(referenced_tables),
+                   [&cat](const auto& tableName) {
+                     const auto tablemeta = cat.getMetadataForTable(tableName);
+                     CHECK(tablemeta)
+                         << "Cant get metadata for table \"" << tableName << "\"";
+                     // NOTE: we're doing a move here because render_info->table_names is
+                     // no longer needed after this. If at any point it is used, this
+                     // needs to be a copy.
+                     return ::QueryRenderer::DBTableInfo(
+                         {tablemeta->tableId,
+                          std::move(tableName),
+                          static_cast<int64_t>(tablemeta->fragmenter->getNumRows())});
+                   });
   }
 
   return referenced_tables;
@@ -1121,8 +1142,8 @@ void MapDRenderHandler::get_result_row_for_pixel(
   _return.pixel = pixel;
 
   if (!render_manager_->hasRenderSession(*render_session)) {
-    _return.table_id = -1;
-    _return.row_id = -1;
+    _return.table_id = {-1};
+    _return.row_id = {-1};
     _return.vega_table_name = "";
     return;
   }
@@ -1137,8 +1158,8 @@ void MapDRenderHandler::get_result_row_for_pixel(
       render_manager_->getIdAt(pixel.x, pixel.y, pixelRadius);
 
   _return.vega_table_name = vega_table_name;
-  _return.table_id = table_id;
-  _return.row_id = row_id;
+  _return.table_id = {table_id};
+  _return.row_id = {row_id};
 
   // NOTE: -1 for table_id or row_id indicates nothing was hit
   // Table ids < -1 are for cached non-projection queries.
@@ -1173,64 +1194,73 @@ void MapDRenderHandler::get_result_row_for_pixel(
     }
 
     if (isCache) {
-      // Query is a non-projection query and may be cached.
-      auto total_time = measure<>::execution([&]() {
-        // retrieve the tableinfo of the primary table from the query
-        const auto& table_info =
-            render_manager_->getPrimaryQueryCacheTableInfoRef(table_id);
-        _return.table_id = table_info.tableId;
-
-        auto itr = table_col_names.find(vega_table_name);
-        if (itr == table_col_names.end() || itr->second.empty()) {
-          return;
-        }
-
-        ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
-                                                           ExecutorDeviceType::CPU,
-                                                           QueryMemoryDescriptor(),
-                                                           nullptr,
-                                                           nullptr),
-                               {}};
-        const ResultSet* resultRowPtr;
-        const ::QueryRenderer::TargetEntries* result_targets;
-        bool is_projection_query;
-
-        // Note we're grabbing the result set with the appropriate geo return type (if
-        // results have geo)
-        // TODO(croot): handle other geo return types here, such as geojson
-        std::tie(resultRowPtr, result_targets, is_projection_query) =
-            render_manager_->getQueryCacheResults(table_id,
-                                                  ResultSet::GeoReturnType::WktString);
-
-        if (!resultRowPtr || !result_targets->size()) {
-          // cached results don't exist for the query. The cache may have been cleared
-          // or the query itself may be fast enough to run per-hit-test. Rerun query
-          // here.
-          std::string query_str = render_manager_->getQueryForQueryCache(table_id);
-          throw std::runtime_error(
-              "Cannot retrieve results for query \"" + query_str +
-              "\". The results have not been cached for hit-testing.");
-        }
-
-        const bool has_rows =
-            !resultRowPtr->isExplain() && !resultRowPtr->definitelyHasNoRows();
-        if (!has_rows && is_projection_query && leaf_aggregator.leafCount() > 0) {
+      if (leaf_aggregator.leafCount() > 0 &&
+          node_idx != ::QueryRenderer::QueryRenderManager::AGGREGATOR_NODE_IDX) {
 #ifdef MAPD_EDITION_EE
-          // this is a scenario where a query was forced to run non-insitu in distributed
-          // mode, but could've run in-situ. In this case an empty results is stored in
-          // the cache as an indicator that we need to run the hit-test query on the leaf
-          auto leaf_result = leaf_aggregator.getResultRowForPixelOnLeaf(*render_session,
-                                                                        pixel,
-                                                                        table_col_names,
-                                                                        column_format,
-                                                                        pixelRadius,
-                                                                        nonce,
-                                                                        node_idx);
-          ret.row_set = leaf_result.row_set;
+        // We've hit a pixel that was rendered by a leaf, so redistribute the hit-test to
+        // that leaf
+        _return = leaf_aggregator.getResultRowForPixelOnLeaf(*render_session,
+                                                             pixel,
+                                                             table_col_names,
+                                                             column_format,
+                                                             pixelRadius,
+                                                             nonce,
+                                                             node_idx);
 #else
-          throw_distributed_render_disabled();
+        throw_distributed_render_disabled();
 #endif
-        } else {
+      } else {
+        // All render queries should now be cached in some way. Non-insitu queries will
+        // have their result sets stored, whereas insisu queries will not. In-situ queries
+        // however will have additional bit-shift offset data supplied to handle
+        // multiple-rowids (to support join hit-testing).
+        auto total_time = measure<>::execution([&]() {
+          auto itr = table_col_names.find(vega_table_name);
+          if (itr == table_col_names.end() || itr->second.empty()) {
+            return;
+          }
+
+          ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
+                                                             ExecutorDeviceType::CPU,
+                                                             QueryMemoryDescriptor(),
+                                                             nullptr,
+                                                             nullptr),
+                                 {}};
+
+          // Now grab all the relevant query and rowid info from the initial hit-test
+          // info. We'll need the result set (if it exists), the result targets, all the
+          // relevant table info from the query, all the unpacked rowids, and whether the
+          // query is a projection query. The projection query bool is used to determine
+          // whether we can use the unpacked rowids to back-reference into the existing
+          // tables for more column information.
+
+          // NOTE: we're grabbing the result set with the
+          // appropriate geo return type (if results have geo)
+          // TODO(croot): handle other geo return types here, such as geojson
+          const auto hittest_cache_results = render_manager_->getQueryCacheResults(
+              table_id, row_id, ResultSet::GeoReturnType::WktString);
+
+          // TODO(croot): use c++17 structured bindings to flatten this
+          auto& query_str = hittest_cache_results.query_str;
+          auto result_row_ptr = hittest_cache_results.result_set_ptr;
+          auto result_targets = hittest_cache_results.result_targets;
+          auto& all_table_info = hittest_cache_results.query_table_info;
+          auto& row_ids = hittest_cache_results.row_ids;
+          auto is_projection_query = hittest_cache_results.is_projection_query;
+
+          CHECK_GT(all_table_info.size(), 0);
+          CHECK_GE(all_table_info.size(), row_ids.size());
+
+          if (!result_row_ptr || !result_targets->size()) {
+            // cached results don't exist for the query.
+            throw std::runtime_error(
+                "Cannot retrieve results for query \"" + query_str +
+                "\". The results have not been cached for hit-testing.");
+          }
+
+          const bool has_rows =
+              !result_row_ptr->isExplain() && !result_row_ptr->definitelyHasNoRows();
+
           std::regex projectAsRegex(
               "\\s*(\\w+)\\s+as\\s+(\\w+)\\s*",
               std::regex_constants::ECMAScript | std::regex_constants::icase);
@@ -1240,11 +1270,12 @@ void MapDRenderHandler::get_result_row_for_pixel(
           std::smatch projectAsMatch;
 
           size_t i;
-          int backref_rowid_idx = -1;
           TRow trow;
 
-          std::vector<std::string> unused_projected_cols;
-          std::vector<size_t> unused_projected_col_idx;
+          std::unordered_map<::QueryRenderer::TableId, std::vector<std::string>>
+              unused_projected_cols;
+          std::unordered_map<::QueryRenderer::TableId, std::vector<size_t>>
+              unused_projected_col_idx;
 
           // TODO(croot): we can remove the need for this isPolyQueryCache()
           // when we fully add the geo column to the render query sql.
@@ -1277,18 +1308,43 @@ void MapDRenderHandler::get_result_row_for_pixel(
 
             // iterate through results to see if we've already generated results
             // for this particular column.
+            const Analyzer::ColumnVar* col_var = nullptr;
             for (i = 0; i < result_targets->size(); ++i) {
-              CHECK((*result_targets)[i]) << "Undefined target at idx " << i;
-              // TODO(croot): do I need to ignore case or not?
-              if (backref_rowid_idx < 0 &&
-                  (*result_targets)[i]->get_resname() == "rowid") {
-                // found rowid in the results -- need this to be able to actually
-                // backrefence the true rowid of a particular table
-                backref_rowid_idx = static_cast<int>(i);
-              }
-
-              if ((*result_targets)[i]->get_resname() == colName) {
+              auto target = (*result_targets)[i];
+              CHECK(target) << "Undefined target at idx " << i;
+              if (target->get_resname() == colName) {
                 // found the column
+                if (!has_rows) {
+                  // if the hit-test query doesn't have rows, we'll need to generate a
+                  // simple projection query (i.e. "SELECT col1, col2 FROM <table> where
+                  // rowid=<rowid>") to extract the data from a table. So let's get at the
+                  // original column data for this target. However, we can only support
+                  // columns that reference a single table for now. For example, if we
+                  // have a column from a join query that references columns from each
+                  // table in the join, then we'll throw an error.
+                  auto expr = target->get_expr();
+                  CHECK(expr) << "No expr for target: " << target->toString();
+                  std::set<const Analyzer::ColumnVar*,
+                           bool (*)(const Analyzer::ColumnVar*,
+                                    const Analyzer::ColumnVar*)>
+                      colvar_set(Analyzer::ColumnVar::colvar_comp);
+                  expr->collect_column_var(colvar_set, false);
+                  if (!colvar_set.empty()) {
+                    col_var = *(colvar_set.begin());
+                    const auto table_id = col_var->get_table_id();
+                    if (static_cast<size_t>(std::count_if(
+                            colvar_set.begin(),
+                            colvar_set.end(),
+                            [table_id](const auto col_var_ptr) {
+                              return col_var_ptr->get_table_id() == table_id;
+                            })) != colvar_set.size()) {
+                      throw std::runtime_error(
+                          "Column \"" + colName + "\" from the query \"" + query_str +
+                          "\" references columns from separate tables. Hit-testing "
+                          "columns of this type is not currently supported");
+                    }
+                  }
+                }
                 break;
               }
             }
@@ -1312,13 +1368,13 @@ void MapDRenderHandler::get_result_row_for_pixel(
                 if (ret.row_set.columns.empty()) {
                   ret.row_set.columns.resize(itr->second.size());
                 }
-                const auto crt_row = resultRowPtr->getRowAt(row_id);
+                const auto crt_row = result_row_ptr->getRowAt(row_id);
                 if (crt_row.empty()) {
                   throw std::runtime_error(
                       "get_result_row_for_pixel(): invalid result entry id " +
-                      std::to_string(row_id) + " for query \"" +
-                      render_manager_->getQueryForQueryCache(table_id) + "\" at pixel [" +
-                      std::to_string(pixel.x) + ", " + std::to_string(pixel.y) + "].");
+                      std::to_string(row_id) + " for query \"" + query_str +
+                      "\" at pixel [" + std::to_string(pixel.x) + ", " +
+                      std::to_string(pixel.y) + "].");
                 }
                 TColumn tcol;
                 mapd_handler_->value_to_thrift_column(crt_row[i], type_info, tcol);
@@ -1327,29 +1383,32 @@ void MapDRenderHandler::get_result_row_for_pixel(
                 if (trow.cols.empty()) {
                   trow.cols.resize(itr->second.size());
                 }
-                const auto crt_row = resultRowPtr->getRowAt(row_id);
+                const auto crt_row = result_row_ptr->getRowAt(row_id);
                 if (crt_row.empty()) {
                   throw std::runtime_error(
                       "get_result_row_for_pixel(): invalid result entry id " +
-                      std::to_string(row_id) + " for query \"" +
-                      render_manager_->getQueryForQueryCache(table_id) + "\" at pixel [" +
-                      std::to_string(pixel.x) + ", " + std::to_string(pixel.y) + "].");
+                      std::to_string(row_id) + " for query \"" + query_str +
+                      "\" at pixel [" + std::to_string(pixel.x) + ", " +
+                      std::to_string(pixel.y) + "].");
                 }
                 trow.cols[idx] = mapd_handler_->value_to_thrift(crt_row[i], type_info);
               }
             } else if (is_projection_query || isPolyCache) {
-              // TODO(croot): handle custom projections of existing columns. For example,
-              // if the original SQL was something like this: "SELECT lon as x, lat as y
+              // TODO(croot): handle custom projections of existing columns. For
+              // example, if the original SQL was something like this: "SELECT lon as x,
+              // lat as y
               // ... FROM ... WHERE ..." and the column expression supplied by the user
-              // for the hit-test was this: "conv_4326_900913_x(x) as new_x", we should be
-              // able to run that expression using the expression from the original query
-              // as an argument with the rowid sql. Using the example here, that would
-              // ultimately equate to "SELECT conv_4326_900913_x(lon) as new_x WHERE
-              // rowid=<>", but it's difficult to decipher whether the intent is custom
-              // expressions against columns from the original query, or legacy
+              // for the hit-test was this: "conv_4326_900913_x(x) as new_x", we should
+              // be able to run that expression using the expression from the original
+              // query as an argument with the rowid sql. Using the example here, that
+              // would ultimately equate to "SELECT conv_4326_900913_x(lon) as new_x
+              // WHERE rowid=<>", but it's difficult to decipher whether the intent is
+              // custom expressions against columns from the original query, or legacy
               // expressions. Best way to determine this is to check whether the expr
               // supplied by the user is found in the original sql, but as immerse only
               // generates legacy expressions, this isn't necessary currently.
+              auto tableid_to_use =
+                  col_var ? col_var->get_table_id() : all_table_info[0]->tableId;
               if (projectAsMatch.empty() && i != result_targets->size()) {
                 auto expr = (*result_targets)[i]->get_expr();
                 CHECK(expr) << "Invalid target entry "
@@ -1358,38 +1417,92 @@ void MapDRenderHandler::get_result_row_for_pixel(
                 // TODO(croot): this could be overkill. A regex on the original query
                 // would be "safer", and perhaps easier, as it would assure that the
                 // reconstruction of the SQL for the column would be intact, whereas the
-                // sql builder is prone to bugs and incompleteness. However, I was scared
-                // off from doing that due to how complex the regex would need to be to
-                // handle the embedded, hierarchical nature of all the sql expression
-                // possibilities, but it may not be all that bad. My regex-foo is just not
-                // very strong.
+                // sql builder is prone to bugs and incompleteness. However, I was
+                // scared off from doing that due to how complex the regex would need to
+                // be to handle the embedded, hierarchical nature of all the sql
+                // expression possibilities, but it may not be all that bad. My
+                // regex-foo is just not very strong.
                 ProjHitTestColSqlBuilder sql_builder(cat, *expr, colName);
-                unused_projected_cols.emplace_back(sql_builder.build());
+                unused_projected_cols[tableid_to_use].emplace_back(sql_builder.build());
               } else {
-                unused_projected_cols.emplace_back(itr->second[idx]);
+                if (projectAsMatch.empty()) {
+                  // TODO(croot): this does not handle the case where the user is
+                  // requesting a column that exists in multiple tables from the query. To
+                  // resolve this arbitrary column, the user would need to supply the
+                  // column like this: <table>.<column>, but this is not supported yet.
+                  auto table_itr = std::find_if(
+                      all_table_info.begin(),
+                      all_table_info.end(),
+                      [&cat, &colName](const auto db_table_info_ptr) {
+                        return cat.getMetadataForColumn(db_table_info_ptr->tableId,
+                                                        colName) != nullptr;
+                      });
+                  if (table_itr != all_table_info.end()) {
+                    tableid_to_use = (*table_itr)->tableId;
+                  }
+                }
+                unused_projected_cols[tableid_to_use].emplace_back(itr->second[idx]);
               }
-              unused_projected_col_idx.emplace_back(idx);
+              unused_projected_col_idx[tableid_to_use].emplace_back(idx);
             } else {
-              throw std::runtime_error("get_result_row_for_pixel(): cannot find column " +
-                                       colName + " in query cache.");
+              throw std::runtime_error("Cannot find column " + colName +
+                                       " in hit-test cache for query \"" + query_str +
+                                       "\".");
             }
           }
 
           // Run a final request to generate results of the columns that weren't found
           // in the original render query.
           // Requires a rowid column of a referenc-able table for backreferencing.
-          // TODO(croot): only support poly tables right now, but extend to anything else
-          // as long as the original table is back-referencable.
+          // TODO(croot): only support poly tables right now, but extend to anything
+          // else as long as the original table is back-referencable.
           if (is_projection_query || isPolyCache) {
-            if (unused_projected_cols.size()) {
-              auto orig_row_id = row_id;
+            // TODO(croot): this is duplicated from QueryResultCache, combine somehow
+            std::regex rowidRegex("^rowid[0-3]?$");
+            std::smatch rowidMatch;
+
+            _return.table_id.clear();
+            _return.row_id.clear();
+
+            for (auto item : unused_projected_cols) {
+              for (i = 0; i < all_table_info.size(); ++i) {
+                if (all_table_info[i]->tableId == item.first) {
+                  break;
+                }
+              }
+              CHECK_NE(i, all_table_info.size());
+
+              const auto db_table_info = all_table_info[i];  // TODO(croot): check there's
+                                                             // no additional copy here
+              auto orig_row_id = row_ids[i];
 
               // rowid hasn't been found yet, look for it
               if (has_rows) {
-                if (backref_rowid_idx < 0) {
-                  for (i = 0; i < result_targets->size(); ++i) {
-                    // TODO(croot): do I need to ignore case or not?
-                    if ((*result_targets)[i]->get_resname() == "rowid") {
+                int backref_rowid_idx = -1;
+                for (i = 0; i < result_targets->size(); ++i) {
+                  auto target = (*result_targets)[i];
+                  if (std::regex_match(target->get_resname(), rowidMatch, rowidRegex)) {
+                    auto expr = target->get_expr();
+                    CHECK(expr) << "No expr for target: " << target->toString();
+                    std::set<const Analyzer::ColumnVar*,
+                             bool (*)(const Analyzer::ColumnVar*,
+                                      const Analyzer::ColumnVar*)>
+                        colvar_set(Analyzer::ColumnVar::colvar_comp);
+                    expr->collect_column_var(colvar_set, false);
+                    if (!colvar_set.empty()) {
+                      if (colvar_set.size() != 1) {
+                        throw std::runtime_error(
+                            "Rowid column \"" + target->get_resname() +
+                            "\" from the query \"" + query_str +
+                            "\" references columns from separate tables. This is not "
+                            "supported for rowid columns");
+                      }
+                      auto col_table_id = (*colvar_set.begin())->get_table_id();
+                      if (col_table_id == db_table_info->tableId || col_table_id < 0) {
+                        backref_rowid_idx = i;
+                        break;
+                      }
+                    } else {
                       backref_rowid_idx = i;
                       break;
                     }
@@ -1400,17 +1513,18 @@ void MapDRenderHandler::get_result_row_for_pixel(
                 if (backref_rowid_idx < 0) {
                   throw std::runtime_error(
                       "A \"rowid\" column is required for hit-testing columns that are "
-                      "not "
-                      "part of the original projection query.");
+                      "not part of the original query. The original query: \"" +
+                      query_str + "\".");
                 }
 
                 // get the true row id of the primary table
-                const auto crt_row = resultRowPtr->getRowAt(row_id);
+                // TODO(croot): there's a hidden dependency here that
+                // "rowid" is the first item in rowid
+                const auto crt_row = result_row_ptr->getRowAt(row_ids[0]);
                 if (crt_row.empty()) {
                   throw std::runtime_error(
-                      "get_result_row_for_pixel(): invalid result entry id " +
-                      std::to_string(row_id) + " for render query \"" +
-                      render_manager_->getQueryForQueryCache(table_id) + "\" at pixel [" +
+                      "Invalid hit-test result index " + std::to_string(row_id) +
+                      " for render query \"" + +"\" at pixel [" +
                       std::to_string(pixel.x) + ", " + std::to_string(pixel.y) + "].");
                 }
 
@@ -1422,10 +1536,13 @@ void MapDRenderHandler::get_result_row_for_pixel(
                 orig_row_id = *int_val;
               }
 
+              _return.table_id.push_back(db_table_info->tableId);
+              _return.row_id.push_back(orig_row_id);
+
               // Compile final query to retrieve extra columns
               // TODO(alex): fix potential SQL injection issues?
               const auto query_str = build_hittest_projection_query(
-                  cat, table_info.tableId, orig_row_id, unused_projected_cols);
+                  cat, db_table_info->tableId, orig_row_id, item.second);
 
               TQueryResult tmpResult;
               if (leaf_aggregator.leafCount() > 0) {
@@ -1450,39 +1567,50 @@ void MapDRenderHandler::get_result_row_for_pixel(
                                                 -1);
               }
 
-              CHECK_EQ(tmpResult.row_set.row_desc.size(),
-                       unused_projected_col_idx.size());
+              auto proj_col_itr = unused_projected_col_idx.find(db_table_info->tableId);
+              CHECK(proj_col_itr != unused_projected_col_idx.end());
+              CHECK_EQ(tmpResult.row_set.row_desc.size(), proj_col_itr->second.size());
               CHECK(column_format || tmpResult.row_set.rows.size() == 1)
                   << "column_format: " << column_format
                   << ", row size: " << tmpResult.row_set.rows.size();
               // convert query results into the appropriate return struct
               if (ret.row_set.row_desc.empty()) {
-                ret = std::move(tmpResult);
-              } else {
-                for (i = 0; i < unused_projected_col_idx.size(); ++i) {
-                  auto idx = unused_projected_col_idx[i];
-                  ret.row_set.row_desc[idx] = tmpResult.row_set.row_desc[i];
+                ret.row_set.row_desc.resize(itr->second.size());
+              }
+              for (i = 0; i < proj_col_itr->second.size(); ++i) {
+                auto idx = proj_col_itr->second[i];
+                ret.row_set.row_desc[idx] = tmpResult.row_set.row_desc[i];
 
-                  if (column_format) {
-                    CHECK(!ret.row_set.columns.empty());
-                    ret.row_set.columns[idx] = tmpResult.row_set.columns[i];
-                  } else {
-                    // NOTE: already checked that the number of rows in tmp result is 1
-                    CHECK(!trow.cols.empty());
-                    trow.cols[idx] = tmpResult.row_set.rows[0].cols[i];
+                if (column_format) {
+                  if (ret.row_set.columns.empty()) {
+                    ret.row_set.columns.resize(itr->second.size());
                   }
+                  ret.row_set.columns[idx] = tmpResult.row_set.columns[i];
+                } else {
+                  // NOTE: already checked that the number of rows in tmp result is 1
+                  CHECK(!trow.cols.empty());
+                  trow.cols[idx] = tmpResult.row_set.rows[0].cols[i];
                 }
               }
             }
+          } else {
+            CHECK_EQ(all_table_info.size(), row_ids.size());
+            _return.table_id.clear();
+            std::transform(all_table_info.begin(),
+                           all_table_info.end(),
+                           std::back_inserter(_return.table_id),
+                           [](const auto table_info) { return table_info->tableId; });
+            _return.row_id = row_ids;
           }
 
           if (!trow.cols.empty()) {
             ret.row_set.rows.push_back(trow);
           }
-        }
-      });
-      LOG(INFO) << "Resolving hit test for non-projection query. Total: " << total_time
-                << " (ms)";
+        });
+        _return.row_set = ret.row_set;
+        LOG(INFO) << "Resolving hit test cache for query. Total: " << total_time
+                  << " (ms)";
+      }
     } else {
       auto itr = table_col_names.find(vega_table_name);
       if (itr == table_col_names.end()) {
@@ -1503,8 +1631,8 @@ void MapDRenderHandler::get_result_row_for_pixel(
                                         -1,
                                         -1);
       }
+      _return.row_set = ret.row_set;
     }
-    _return.row_set = ret.row_set;
   }
 #else
   throw_render_disabled();

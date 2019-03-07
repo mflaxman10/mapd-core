@@ -31,6 +31,7 @@ using QueryRendererContextUqPtr = std::unique_ptr<QueryRendererContext>;
 
 class RootCache;
 
+struct RowIdHitTestOffsetData;
 struct QueryResultCacheItem;
 using QueryResultCacheItemShPtr = std::shared_ptr<QueryResultCacheItem>;
 

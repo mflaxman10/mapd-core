@@ -48,7 +48,7 @@ class LineMark : public BaseMark {
                                          const std::set<GpuId>& unusedGpus) final;
 
   static void _buildVAOData(const GpuId& gpuId,
-                            const PropMap& vboProps,
+                            const BaseRenderPropertyConstSet& vboProps,
                             const QueryDataTableShPtr& dataPtr,
                             ::GfxDriver::GL::GLShader* activeShader,
                             ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap& attrMap,

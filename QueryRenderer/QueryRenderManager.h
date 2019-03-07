@@ -281,10 +281,10 @@ class QueryRenderManager {
                                                              size_t pixelRadius = 0);
 
   bool isPolyQueryCache(const TableId tableId) const;
-  std::string getQueryForQueryCache(const TableId tableId) const;
-  const DBTableInfo& getPrimaryQueryCacheTableInfoRef(const TableId tableId) const;
-  std::tuple<const ResultSet*, const TargetEntries*, bool> getQueryCacheResults(
-      const TableId tableId,
+
+  HitTestCacheResults getQueryCacheResults(
+      const TableId table_id,
+      const int64_t rowid_to_unpack,
       const ResultSet::GeoReturnType geo_return_type) const;
 
   bool supportsInt64() { return _gpuCache.supportsInt64(); }

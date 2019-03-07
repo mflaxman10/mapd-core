@@ -2579,7 +2579,6 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
 
   // get query buffer column indices for the
   // mandatory columns, and all the others
-  uint32_t rowid_buffer_col_idx = 0;
   uint32_t coords_ptr_buffer_col_idx = 0;
   uint32_t ring_sizes_ptr_buffer_col_idx = 0;
   uint32_t bounds_ptr_buffer_col_idx = 0;
@@ -2600,12 +2599,7 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
   for (size_t i = 0; i < resultTargets.size(); i++) {
     const auto& t = resultTargets[i];
     const auto& ti = t.get_type_info();
-    if (t.get_resname() == kRowIdColumnName) {
-      // capture rowid
-      CHECK(ti.get_type() == kBIGINT);
-      rowid_buffer_col_idx = buffer_col_idx++;
-      rowid_target_col_idx = (int)i;
-    } else if (t.get_resname() == geo_column_name) {
+    if (t.get_resname() == geo_column_name) {
       // capture the geo (coords, ring_sizes, and [if multi] poly_rings)
       switch (in_situ_geo_render_type) {
         case InSituGeoRenderType::kLINES:
@@ -2649,10 +2643,6 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
   }
 
   // check we've got everything we need
-  if (rowid_buffer_col_idx == 0) {
-    throw std::runtime_error("Failed to find '" + std::string(kRowIdColumnName) +
-                             "' in query result");
-  }
   if (coords_ptr_buffer_col_idx == 0) {
     throw std::runtime_error("Failed to find '" + geo_column_name +
                              "_coords' in query result");
@@ -2724,12 +2714,6 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
   std::vector<uint32_t> per_row_data_buffer_col_idxs;
   std::vector<uint32_t> per_row_data_ssbo_offsets;
   std::vector<::GfxDriver::GL::GLBufferAttrType> per_row_data_buffer_col_types;
-
-  // add rowid
-  per_row_data_buffer_col_idxs.push_back(rowid_buffer_col_idx);
-  per_row_data_ssbo_offsets.push_back(
-      pSSBOLayout->getAttributeByteOffset(kRowIdColumnName));
-  per_row_data_buffer_col_types.push_back(::GfxDriver::GL::GLBufferAttrType::INT64);
 
   // then the other attrs in buffer_col_idx order (implicit from being a std::set)
   for (const auto& o : other_buffer_col_idx_to_name) {

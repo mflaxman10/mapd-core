@@ -14,8 +14,13 @@ layout(location = 1) out uint idA;
 layout(location = 2) out uint idB;
 layout(location = 3) out int tableId;
 
+#define numid <numid>
+#if numid > 0
 #define inTid <inTidType>
 #define inTidEnum <inTidEnum>
+#else
+#define inTid int
+#endif
 
 // table data
 layout(std140) uniform FAST_SYMBOL_FRAG_UBO_TYPE_<uniqueUboSuffix> {

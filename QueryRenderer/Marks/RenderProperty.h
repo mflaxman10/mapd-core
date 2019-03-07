@@ -243,8 +243,8 @@ class BaseRenderProperty {
   friend class BaseScaleRef;
 };
 
-using BaseRenderPropertyConstSet = std::set<const BaseRenderProperty*>;
-using BaseRenderPropertySet = std::set<BaseRenderProperty*>;
+using BaseRenderPropertyConstSet = std::unordered_set<const BaseRenderProperty*>;
+using BaseRenderPropertySet = std::unordered_set<BaseRenderProperty*>;
 
 template <typename T, int numComponents = 1>
 class RenderProperty : public BaseRenderProperty {

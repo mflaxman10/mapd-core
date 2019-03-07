@@ -87,57 +87,6 @@ JSONLocation BaseMark::initPropFromJSONObj(const QueryRendererContext* ctx,
   return prop_item_loc;
 }
 
-void BaseMark::initIdPropertyFromJSONObj(BaseMark& mark,
-                                         RenderProperty<uint64_t>& id,
-                                         const bool dataChanged,
-                                         const JSONLocation& prop_loc) {
-  if (mark._ctx.doHitTest()) {
-    auto propName = id.getName();
-
-    const auto prevPath = id.getJsonPath();
-    auto id_loc = prop_loc.getMember(propName.c_str());
-    if (id_loc.isValid()) {
-      const auto idJsonPath = id_loc.getPathRef();
-      if (!mark._ctx.isJSONCacheUpToDate(prevPath, id_loc)) {
-        RUNTIME_EX_ASSERT(id_loc.isObject(),
-                          RapidJSONUtils::createJsonParseError(
-                              id_loc,
-                              "\"" + propName +
-                                  "\" is a special mark property that must be defined by "
-                                  "a data reference."));
-        id.initializeFromJSONObj(id_loc, mark._dataPtr);
-      } else if (dataChanged) {
-        id.initializeFromJSONObj(id_loc, mark._dataPtr);
-      } else {
-        id.updateJsonPath(idJsonPath);
-      }
-      RUNTIME_EX_ASSERT(id.getDataTablePtr(),
-                        RapidJSONUtils::createJsonParseError(
-                            id_loc,
-                            "\"" + propName +
-                                "\" is a special mark property that must be defined by a "
-                                "data reference."));
-    } else {
-      if (RapidJSONUtils::isValidPath(prevPath) || dataChanged ||
-          mark._dataPtr != id.getDataTablePtr()) {
-        if (mark._dataPtr != nullptr) {
-          id.initializeFromData(DataTable::defaultIdColumnName, mark._dataPtr);
-        } else {
-          id.initializeValue(0);  // reaching here "should" guarantee that there's only
-                                  // 1 row of data
-        }
-      }
-      id.updateJsonPath(rapidjson::Pointer());
-    }
-  } else {
-    // clear out id path
-    id.updateJsonPath(rapidjson::Pointer());
-    if (id.getDataTablePtr()) {
-      id.initializeValue(0);
-    }
-  }
-}
-
 BaseMark::ValidateFunc BaseMark::validateNumPropFunc(BaseMark& mark) {
   return [&mark](const std::string& prop_name, const JSONLocation& json_loc) {
     CHECK(json_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
@@ -190,15 +139,6 @@ BaseMark::BaseMark(GeomType geomType,
     , _isEmpty(true)
     , _shaderDirty(true)
     , _propsDirty(true)
-    , _vboProps()
-    , _ssboProps()
-    , _uniformProps()
-    , _decimalProps()
-    ,
-    // TODO(croot): let's log a warning and continue onwards if
-    // hit testing is asked for, but the input sql data doesn't
-    // have an id.
-    _id(this, "id", ctx, false)
     , _x(this, "x", ctx)
     , _y(this, "y", ctx)
     , _opacity(this, "opacity", ctx) {
@@ -209,6 +149,127 @@ BaseMark::~BaseMark() {
   _unsubscribeFromProjectionEvent();
   _unsubscribeFromDataEvent();
 }
+
+void BaseMark::_initIds(const bool dataChanged) {
+  bool idsChanged = dataChanged;
+  const auto prevSize = _ids.size();
+
+  if (_ctx.doHitTest()) {
+    BaseQueryDataTableSQL* sqlDataTablePtr = nullptr;
+    const RowIdHitTestOffsetData* rowidOffsets = nullptr;
+    bool rowidOffsetsFound = false;
+    if (!idsChanged) {
+      if (!_dataPtr) {
+        // This mark isn't referencing any data tables, so there's no rowids to be found.
+        _ids.clear();
+      } else {
+        sqlDataTablePtr = dynamic_cast<BaseQueryDataTableSQL*>(_dataPtr.get());
+        rowidOffsets = sqlDataTablePtr ? sqlDataTablePtr->getRowIdOffsetData() : nullptr;
+        rowidOffsetsFound = true;
+
+        if (rowidOffsets && rowidOffsets->rowid_cols.size() != _ids.size()) {
+          idsChanged = true;
+        } else {
+          // Double check existing ids for discrepencies between data references. All id
+          // properties should reference the same data table.
+          for (auto& id : _ids) {
+            if (id.getDataTablePtr() != _dataPtr) {
+              idsChanged = true;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    if (idsChanged) {
+      // Set id properties according to all rowids columns from data table - named
+      // "rowid", "rowid0", "rowid1".
+      CHECK(_dataPtr);
+
+      if (!rowidOffsetsFound) {
+        sqlDataTablePtr = dynamic_cast<BaseQueryDataTableSQL*>(_dataPtr.get());
+        rowidOffsets = sqlDataTablePtr ? sqlDataTablePtr->getRowIdOffsetData() : nullptr;
+      }
+      if (rowidOffsets && rowidOffsets->rowid_cols.size()) {
+        // NOTE: in the case that an aggregate query is performed, "rowid" is injected
+        // into the rendered result set for hit-testing. In this case, the rowid_cols from
+        // the offset data should be empty, hence the rowid_cols.size() check above.
+        const auto& rowidAttrs = rowidOffsets->rowid_cols;
+        auto numIds = rowidAttrs.size();
+
+        if (numIds != _ids.size()) {
+          // Destroy/create id properties where appropriate
+          if (numIds < _ids.size()) {
+            // deleting unused id properties off the end of the vector. NOTE: not using
+            // vector::rebuild() here because the RenderProperty class does not have a
+            // default constructor defined, nor can we use vector::erase() because
+            // RenderProperty class is not MoveAssignable. Popping each off the end is the
+            // only way given constructor limitations.
+            for (auto i = numIds; i < _ids.size(); ++i) {
+              _ids.pop_back();
+            }
+          } else {
+            auto start_idx = _ids.size();
+            if (!start_idx) {
+              // The first id prop must be named "id" to align with shaders.
+              _ids.emplace_back(
+                  this,
+                  "id",   // property name
+                  _ctx,   // context
+                  false,  // cannot use scales
+                  true,   // is a flexible type, so can be int/uint/int64/uint64
+                  false,  // cannot use accumulation
+                  false,  // is not a color
+                  true);  // resets itself when no data is present
+              start_idx++;
+            }
+            // Build other ids, with the name id[1-2]
+            for (auto i = start_idx; i < numIds; ++i) {
+              _ids.emplace_back(
+                  this, "id" + std::to_string(i), _ctx, false, true, false, false, true);
+            }
+          }
+        }
+
+        for (size_t i = 0; i < numIds; ++i) {
+          _ids[i].initializeFromData(rowidAttrs[i]->get_resname(), _dataPtr);
+        }
+      } else {
+        // Look for a "rowid" column in the data.
+        auto dataAttrs = _dataPtr->getAllAttrNames();
+        bool foundRowId = false;
+        for (auto& attr : dataAttrs) {
+          if (attr == DataTable::defaultIdColumnName) {
+            foundRowId = true;
+            break;
+          }
+        }
+
+        if (foundRowId) {
+          if (_ids.size() == 0) {
+            _ids.emplace_back(this, "id", _ctx, false, true, false, false, true);
+          } else {
+            for (size_t i = 1; i < _ids.size(); ++i) {
+              _ids.pop_back();
+            }
+          }
+
+          _ids[0].initializeFromData(DataTable::defaultIdColumnName, _dataPtr);
+        } else {
+          _ids.clear();
+        }
+      }
+    }
+  } else {
+    // Hit-testing is not configured for this user
+    _ids.clear();
+  }
+
+  if (idsChanged || _ids.size() != prevSize) {
+    setShaderDirty();
+  }
+}  // namespace QueryRenderer
 
 const std::unordered_set<QueryDataTableShPtr> BaseMark::getDataRefs() const {
   std::unordered_set<QueryDataTableShPtr> rtn;
@@ -382,12 +443,12 @@ void BaseMark::_initTransformsFromJSONObj(
                         RapidJSONUtils::createJsonParseError(
                             xform_loc, "Mark transform reference must be an object."));
 
-      // TODO(adb): should enumerate supported transformations somewhere -- enum or array
-      // or somesuch?
+      // TODO(adb): should enumerate supported transformations somewhere -- enum or
+      // array or somesuch?
       // TODO(adb): this is fine for now. However, once we support more than one type of
       // transform, we will need to ensure that we clear each type of transform
-      // independently (if, for example, the user switches from a projection transform to
-      // a different type of transform)
+      // independently (if, for example, the user switches from a projection transform
+      // to a different type of transform)
       const auto proj_loc = xform_loc.getMember(JSONSchema_v1::Marks::kProjectionProp);
       if (proj_loc.isValid()) {
         RUNTIME_EX_ASSERT(proj_loc.isString(),
@@ -442,17 +503,236 @@ void BaseMark::_initTransformsFromJSONObj(
   }
 }
 
-void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps,
-                            bool force) {
-  // Now update which props are vbo-defined, and which will be uniforms
-  size_t sum = _vboProps.size() + _ssboProps.size() + _uniformProps.size();
-  CHECK(sum == 0 || usedProps.size() == sum ||
-        usedProps.size() == sum - 1);  // include the possible use of key
+BaseRenderPropertyConstSet BaseMark::PropBufferState::getAllUsedProps() const {
+  BaseRenderPropertyConstSet rtn;
+  rtn.insert(vboProps.begin(), vboProps.end());
+  rtn.insert(ssboProps.begin(), ssboProps.end());
+  rtn.insert(uniformProps.begin(), uniformProps.end());
 
-  bool keyAdded = false;
+  // NOTE: not adding any of the decimal props because all those properties will be found
+  // in the vbo, ssbo, or ubo
+
+  return rtn;
+}
+
+namespace {
+
+/**
+ * PropBufferStateHandler manages the updating of an active mark property's buffer state,
+ * which can be in either a vbo, ssbo, or ubo. It also handles managing props driven by
+ * decimal types. Decimals require special handling as they require additional uniform
+ * attributes to handle the conversion from decimal to floating-pt in the shaders. When a
+ * prop is newly added or removed from a buffer state, the overall state is marked as
+ * dirty. The dirty flag can be used to handle state management further up-stream (in this
+ * case marking a shader as dirty)
+ */
+class PropBufferStateHandler {
+ public:
+  PropBufferStateHandler(const GeomType inType,
+                         BaseMark::PropBufferState& inPropBufState,
+                         const QueryDataLayout* inVboLayout,
+                         const QueryDataLayout* inSsboLayout)
+      : _type(inType)
+      , _isEmpty(false)
+      , _isDirty(false)
+      , _vboCnt(0)
+      , _ssboCnt(0)
+      , _propBufState(inPropBufState)
+      , _vboLayout(inVboLayout)
+      , _ssboLayout(inSsboLayout)
+      , _unvisitedProps(inPropBufState.getAllUsedProps())
+      , _finished(false) {}
+
+  // not moveable/copy-constructable.
+  PropBufferStateHandler() = delete;
+  PropBufferStateHandler(const PropBufferStateHandler&) = delete;
+
+  /**
+   * State update handler for used mark properties.
+   * This method handles setting the buffer state for the property. A property can only
+   * exist in a vbo, ssbo, or ubo. If a property ever switches between buffer state, the
+   * shader is marked as dirty. This method also handles validation of property data, for
+   * instance, if a property is completely empty, then all properties must be empty.
+   */
+  void handleProp(const BaseRenderProperty* prop) {
+    const QueryDataLayout* layoutToUse = nullptr;
+    if (prop->hasVboPtr()) {
+      // Polys can have vbos even when they're technically "empty" since their vbo
+      // data can be cached.
+      // TODO(croot): are there other mark types that need this
+      // specification? Should we handle this logic in derived classes?
+      CHECK(!_isEmpty || _type == GeomType::POLYS)
+          << " (isEmpty? " << _isEmpty << ") - property: " << prop->getName();
+
+      ++_vboCnt;
+
+      if (_propBufState.vboProps.insert(prop).second) {
+        // This prop was newly added to the vbo, so mark ourselves as dirty
+        // and remove the prop from the ssbo or ubo.
+        _isDirty = true;
+        if (!_propBufState.ssboProps.erase(prop)) {
+          _propBufState.uniformProps.erase(prop);
+        }
+      }
+      layoutToUse = _vboLayout;
+    } else if (prop->hasSsboPtr()) {
+      CHECK(!_isEmpty) << " (isEmpty? " << _isEmpty
+                       << ") - property: " << prop->getName();
+
+      ++_ssboCnt;
+
+      if (_propBufState.ssboProps.insert(prop).second) {
+        // This prop was newly added to the ssbo, so mark ourselves as dirty
+        // and remove the prop from the vbo or ubo.
+        _isDirty = true;
+        if (!_propBufState.vboProps.erase(prop)) {
+          _propBufState.uniformProps.erase(prop);
+        }
+      }
+      layoutToUse = _ssboLayout;
+    } else {
+      if (prop->isUndefined()) {
+        // If we hit this state, then all properties should be marked as undefined.
+        // Validating that here.
+
+        // NOTE: Polys can have vbos even when they're technically "empty"
+        // since that data can be cached, so we need to handle that special case.
+        // TODO(croot): are there other mark types that need this
+        // specification? Should we handle this logic in derived classes?
+        CHECK(_isEmpty || (!_ssboCnt && (!_vboCnt || _type == GeomType::POLYS)))
+            << "(isEmpty? " << _isEmpty << ") - property: \"" << prop->getName()
+            << "\", vbo prop size: " << _vboCnt << ", ssbo prop size: " << _ssboCnt;
+        _isEmpty = true;
+      }
+
+      if (_propBufState.uniformProps.insert(prop).second) {
+        // This prop was newly added to the ubo, so mark ourselves as dirty
+        // and remove the prop from the vbo or ssbo.
+        _isDirty = true;
+        if (!_propBufState.vboProps.erase(prop)) {
+          _propBufState.ssboProps.erase(prop);
+        }
+      }
+    }
+
+    // Handle the 'decimal' state of the driving data ptr. This is required as special
+    // uniform attributes are used for decimals to handle the decimal->floating pt
+    // conversion in the shaders
+    if (layoutToUse && layoutToUse->isDecimalAttr(prop->getDataColumnName())) {
+      if (_propBufState.decimalProps.insert(prop).second) {
+        _isDirty = true;
+      }
+    } else if (_propBufState.decimalProps.erase(prop)) {
+      _isDirty = true;
+    }
+
+    _postPropHandle(prop);
+  }
+
+  /**
+   * Special handler for the key property. The key property is a special-case property
+   * that is an externally hidden prop so requires special handling. The key property is
+   * also only found in the vbo of in-situ point/symbol renders.
+   */
+  void handleKey(KeyRenderProperty& key, QueryDataTableShPtr dataPtr) {
+    bool keyAdded = false;
+
+    // NOTE: key is only found in vbos and would be present only from in-situ point
+    // queries. Insitu lines/polys filter out empty keys in ExecuteRenderInterface when
+    // building out the render buffers.
+    if (_propBufState.vboProps.size()) {
+      auto keyName = key.getName();
+      auto vboPtr = (*_propBufState.vboProps.begin())->getVboPtr();
+      if (vboPtr && vboPtr->getType() == QueryBuffer::BufType::QUERY_RESULT_BUFFER &&
+          vboPtr->hasAttribute(keyName, _vboLayout)) {
+        key.initializeFromData(keyName, dataPtr);
+        if (_propBufState.vboProps.insert(&key).second) {
+          _isDirty = true;
+        }
+        keyAdded = true;
+      }
+    }
+
+    if (!keyAdded) {
+      key.initializeValue(0);
+      if (_propBufState.vboProps.erase(&key)) {
+        _isDirty = true;
+      }
+    }
+
+    _postPropHandle(&key);
+  }
+
+  /**
+   * This method is called after all props have been processed. At this point, if there
+   * were any props from the original state that were not processed, then those props are
+   * removed from the state, and we mark ourselves as dirty.
+   */
+  void propHandlingFinished() {
+    if (_unvisitedProps.size()) {
+      for (auto prop : _unvisitedProps) {
+        if (!_propBufState.vboProps.erase(prop)) {
+          if (!_propBufState.ssboProps.erase(prop)) {
+            _propBufState.uniformProps.erase(prop);
+          }
+        }
+        _propBufState.decimalProps.erase(prop);
+      }
+      _unvisitedProps.clear();
+      _isDirty = true;
+    }
+
+    _finished = true;
+  }
+
+  bool isEmpty() {
+    CHECK(_finished);
+    return _isEmpty;
+  }
+
+  bool isDirty() {
+    CHECK(_finished);
+    return _isDirty;
+  }
+
+ private:
+  // Parent mark type, used for type handling
+  GeomType _type;
+
+  // True when all props do not have data (i.e. query was empty)
+  bool _isEmpty;
+
+  // True when at least 1 prop switches state
+  bool _isDirty;
+
+  // Counters used for validating 'empty' state
+  uint16_t _vboCnt;
+  uint16_t _ssboCnt;
+
+  BaseMark::PropBufferState& _propBufState;
+
+  // Parent mark's buffer layouts.
+  const QueryDataLayout* _vboLayout;
+  const QueryDataLayout* _ssboLayout;
+
+  // Captures unhandled props.
+  BaseRenderPropertyConstSet _unvisitedProps;
+
+  // True when all props are handled.
+  bool _finished;
+
+  inline void _postPropHandle(const BaseRenderProperty* prop) {
+    // set prop as visited.
+    _unvisitedProps.erase(prop);
+  }
+};
+}  // namespace
+
+void BaseMark::_updateProps(const BaseRenderPropertyConstSet& usedProps) {
+  // Now update which props are vbo/ssbo/ubo-defined,
+  // while auto adding the invalid key property along the way
 
   QueryDataLayoutShPtr vbolayout, ssbolayout;
-  QueryDataLayoutShPtr* layoutToUse;
   if (_dataPtr) {
     auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(_dataPtr);
     if (dataPtr) {
@@ -461,148 +741,28 @@ void BaseMark::_updateProps(const std::set<const BaseRenderProperty*>& usedProps
     }
   }
 
-  _isEmpty = false;
+  PropBufferStateHandler propStateHandler(
+      _type, _propBufLocState, vbolayout.get(), ssbolayout.get());
 
-  if (force) {
-    _vboProps.clear();
-    _ssboProps.clear();
-    _uniformProps.clear();
-    _decimalProps.clear();
-
-    for (const auto& prop : usedProps) {
-      layoutToUse = nullptr;
-      if (prop->hasVboPtr()) {
-        // Polys can have vbos even when they're technically "empty" since their vbo data
-        // can be cached.
-        // TODO(croot): are there other mark types that need this
-        // specification? Should we handle this logic in derived classes?
-        CHECK(!_isEmpty || _type == GeomType::POLYS)
-            << std::string(*this) << " (isEmpty? " << _isEmpty
-            << ") - property: " << prop->getName();
-        _vboProps.insert(prop);
-        if (!keyAdded) {
-          auto keyName = _key.getName();
-          auto vboPtr = prop->getVboPtr();
-          QueryDataLayoutShPtr vbolayout = nullptr;
-
-          if (vboPtr && vboPtr->getType() == QueryBuffer::BufType::QUERY_RESULT_BUFFER &&
-              vboPtr->hasAttribute(keyName, vbolayout)) {
-            _key.initializeFromData(keyName, _dataPtr);
-            _vboProps.insert(&_key);
-            keyAdded = true;
-          }
-        }
-        layoutToUse = &vbolayout;
-      } else if (prop->hasSsboPtr()) {
-        CHECK(!_isEmpty);
-        _ssboProps.insert(prop);
-        layoutToUse = &ssbolayout;
-      } else {
-        if (prop->isUndefined()) {
-          // Polys can have vbos even when they're technically "empty" since that data can
-          // be cached.
-          // TODO(croot): are there other mark types that need this
-          // specification? Should we handle this logic in derived classes?
-          CHECK(_isEmpty || (_ssboProps.size() == 0 &&
-                             (_vboProps.size() == 0 || _type == GeomType::POLYS)))
-              << std::string(*this) << " (isEmpty? " << _isEmpty << ") - property: \""
-              << prop->getName() << "\", vbo prop size: " << _vboProps.size()
-              << ", ssbo prop size: " << _ssboProps.size();
-          _isEmpty = true;
-        }
-
-        setShaderDirty();
-        _uniformProps.insert(prop);
-      }
-
-      if (layoutToUse && *layoutToUse &&
-          (*layoutToUse)->isDecimalAttr(prop->getDataColumnName())) {
-        _decimalProps.insert(prop);
-      }
-    }
-
-    setShaderDirty();
-  } else {
-    int vboCnt = 0, ssboCnt = 0;
-    for (const auto& prop : usedProps) {
-      layoutToUse = nullptr;
-      if (prop->hasVboPtr()) {
-        // Polys can have vbos even when they're technically "empty" since their vbo data
-        // can be cached.
-        // TODO(croot): are there other mark types that need this
-        // specification? Should we handle this logic in derived classes?
-        CHECK(!_isEmpty || _type == GeomType::POLYS)
-            << std::string(*this) << " (isEmpty? " << _isEmpty
-            << ") - property: " << prop->getName();
-        ++vboCnt;
-
-        if (_vboProps.insert(prop).second) {
-          setShaderDirty();
-          if (!_ssboProps.erase(prop)) {
-            _uniformProps.erase(prop);
-          }
-        }
-        if (!keyAdded) {
-          auto keyName = _key.getName();
-          auto vboPtr = prop->getVboPtr();
-          if (vboPtr && vboPtr->getType() == QueryBuffer::BufType::QUERY_RESULT_BUFFER &&
-              vboPtr->hasAttribute(keyName, vbolayout)) {
-            _key.initializeFromData(keyName, _dataPtr);
-            if (_vboProps.insert(&_key).second) {
-              setShaderDirty();
-            }
-            keyAdded = true;
-          }
-        }
-        layoutToUse = &vbolayout;
-      } else if (prop->hasSsboPtr()) {
-        CHECK(!_isEmpty) << std::string(*this) << " (isEmpty? " << _isEmpty
-                         << ") - property: " << prop->getName();
-        ++ssboCnt;
-        if (_ssboProps.insert(prop).second) {
-          setShaderDirty();
-          if (!_vboProps.erase(prop)) {
-            _uniformProps.erase(prop);
-          }
-        }
-        layoutToUse = &ssbolayout;
-      } else {
-        if (prop->isUndefined()) {
-          // Polys can have vbos even when they're technically "empty" since that data can
-          // be cached.
-          // TODO(croot): are there other mark types that need this
-          // specification? Should we handle this logic in derived classes?
-          CHECK(_isEmpty || (!ssboCnt && (!vboCnt || _type == GeomType::POLYS)))
-              << std::string(*this) << "(isEmpty? " << _isEmpty << ") - property: \""
-              << prop->getName() << "\", vbo prop size: " << vboCnt
-              << ", ssbo prop size: " << ssboCnt;
-          _isEmpty = true;
-        }
-
-        if (_uniformProps.insert(prop).second) {
-          setShaderDirty();
-          if (!_vboProps.erase(prop)) {
-            _ssboProps.erase(prop);
-          }
-        }
-      }
-
-      if (layoutToUse && *layoutToUse &&
-          (*layoutToUse)->isDecimalAttr(prop->getDataColumnName())) {
-        if (_decimalProps.insert(prop).second) {
-          setShaderDirty();
-        }
-      } else if (_decimalProps.erase(prop)) {
-        setShaderDirty();
-      }
-    }
+  // props used from the mark implementations
+  for (const auto& prop : usedProps) {
+    propStateHandler.handleProp(prop);
   }
 
-  if (!keyAdded) {
-    _key.initializeValue(0);
-    if (_vboProps.erase(&_key)) {
-      setShaderDirty();
-    }
+  // Ids
+  for (const auto& id : _ids) {
+    propStateHandler.handleProp(&id);
+  }
+
+  // Invalid key property (special-case)
+  propStateHandler.handleKey(_key, _dataPtr);
+
+  // Finalize and dirty shader if necessary
+  propStateHandler.propHandlingFinished();
+
+  _isEmpty = propStateHandler.isEmpty();
+  if (propStateHandler.isDirty()) {
+    setShaderDirty();
   }
 }
 
@@ -615,11 +775,11 @@ bool BaseMark::updateFromJSONObj(const JSONLocation& obj_loc) {
     _initGpuResources(_ctx, false);
     rtn = true;
   } else if (_jsonPath != obj_loc.getPathRef()) {
-    // TODO(croot) - Bug! What if the cache is up-to-date, but the path has changed -- we
-    // need to update the paths for this and all sub-objects that manage paths. NOTE: We
-    // should never get in here since marks are stored as an array but if we ever change
-    // the storage container in the future (i.e. an unordered_map or the like), we'd reach
-    // this
+    // TODO(croot) - Bug! What if the cache is up-to-date, but the path has changed --
+    // we need to update the paths for this and all sub-objects that manage paths. NOTE:
+    // We should never get in here since marks are stored as an array but if we ever
+    // change the storage container in the future (i.e. an unordered_map or the like),
+    // we'd reach this
     THROW_RUNTIME_EX(std::string(*this) + ": The cache for mark \"" +
                      RapidJSONUtils::getPointerPath(obj_loc.getPathRef()) +
                      "\" is up-to-date, but the path in the JSON has changed from " +
@@ -688,6 +848,7 @@ void BaseMark::update() {
     }
   }
 
+  _initIds(false);
   _updateProps(_getUsedProps());
   _updateShader();
   _buildVertexArrayObjectFromProperties(dataPtr, forceFill, forceStroke);
@@ -724,8 +885,8 @@ void BaseMark::_setKeyInShaderSrc(std::string& shaderSrc) {
 
 void BaseMark::_bindUniformProperties(GLShader* activeShader) {
   if (hasProjection()) {
-    // bind projection properties separately from viewport, since we need renderer context
-    // to bind viewport uniform
+    // bind projection properties separately from viewport, since we need renderer
+    // context to bind viewport uniform
     const auto projectionPtr = getProjection();
     RUNTIME_EX_ASSERT(projectionPtr,
                       "Mark references a projection but no projection object was found.");
@@ -744,6 +905,12 @@ void BaseMark::_bindIDPropUniformAttributes(GLShader* activeShader) {
       activeShader->setUniformAttribute("uTableId", tableId);
       activeShader->setUniformAttribute("uDataId", idx);
       activeShader->setUniformAttribute("uNodeIdx", static_cast<int>(_ctx.getNodeIdx()));
+
+      if (_ids.size() > 1) {
+        auto rowidOffsets = sqlDataPtr->getRowIdOffsetData();
+        CHECK(rowidOffsets);
+        activeShader->setUniformAttribute("id_offsets", rowidOffsets->rowid_offsets);
+      }
     }
   }
 }
@@ -775,10 +942,10 @@ void BaseMark::_bindKeyPropUniformAttributes(GLShader* activeShader) {
   }
 }
 
-// TODO(scb): caller modifiable subroutine naming to allow multiple color conversion subs
-// eg. pass in "Color" or "FillColor" and inject that string into the SubroutineMap key
-// name "transform*ToRGB" and "unpack*". Alternatively this could be derived from the
-// property name
+// TODO(scb): caller modifiable subroutine naming to allow multiple color conversion
+// subs eg. pass in "Color" or "FillColor" and inject that string into the SubroutineMap
+// key name "transform*ToRGB" and "unpack*". Alternatively this could be derived from
+// the property name
 void BaseMark::_setColorConvertSubroutines(GLShader* activeShader,
                                            const ColorRenderProperty& colorProp,
                                            GLShader::SubroutineMap& subroutineMap) {
@@ -1102,7 +1269,10 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
   _key.initGpuResources(ctx, usedGpuIds, unusedGpus);
 
   if (!initializing) {
-    _updateRenderPropertyGpuResources(ctx, usedGpuIds, unusedGpus);
+    for (auto& id : _ids) {
+      id.initGpuResources(ctx, usedGpuIds, unusedGpus);
+      _updateRenderPropertyGpuResources(ctx, usedGpuIds, unusedGpus);
+    }
   }
 
   if (createdNewGpuRsrc) {
@@ -1167,9 +1337,9 @@ void BaseMark::_projectionRefUpdateCB(RefEventType refEventType,
   CHECK(projectionPtr);
   switch (refEventType) {
     case RefEventType::UPDATE: {
-      // NOTE(adb): Currently, no need to mark shaders dirty when the mercator projection
-      // changes. However, if we add attributes to the projection that require rebuilding
-      // the shader, we will need to trigger that action here.
+      // NOTE(adb): Currently, no need to mark shaders dirty when the mercator
+      // projection changes. However, if we add attributes to the projection that
+      // require rebuilding the shader, we will need to trigger that action here.
     } break;
     case RefEventType::REPLACE: {
       auto curProjectionPtr = _activeProjection.lock();
@@ -1318,17 +1488,17 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
   ////////////////////////////////////////////////////////////////////////////////////////
   //
   // This function injects render property-related code into the templatized shader
-  // strings. The shader templates follow fairly strict syntax rules for this injection to
-  // work correctly. The general property rules in the templates are as follows:
+  // strings. The shader templates follow fairly strict syntax rules for this injection
+  // to work correctly. The general property rules in the templates are as follows:
   //
-  // As an example, we'll discuss the following rules using a render property x, which is
-  // a positional property that can be 2d projected (i.e. lat/lon to mercator)
+  // As an example, we'll discuss the following rules using a render property x, which
+  // is a positional property that can be 2d projected (i.e. lat/lon to mercator)
   //
   // 1) The following macros for defining the property type (input type & type enum,
   //    output type & type enum) and use case (uniform or buffer attr,
-  //    input type and type enum, & output type and type enum) defined at the head of the
-  //    shader. Note that if a property is to always be uniform or buffer defined, the
-  //    useU<propname> macro is excluded. Also note that the type enum is used for
+  //    input type and type enum, & output type and type enum) defined at the head of
+  //    the shader. Note that if a property is to always be uniform or buffer defined,
+  //    the useU<propname> macro is excluded. Also note that the type enum is used for
   //    possible type-related macros at other points in the shader:
   //       useU<propname>
   //       inT<propname>
@@ -1355,7 +1525,8 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
   //    defined as int64_t with a scale to convert that int into a floating-point value.
   //    So if x is a decimal, the x_ExpScale would be set to convert the int to a float.
   //
-  // 3) Every property (other than special properties id & key) have dummy getters such as
+  // 3) Every property (other than special properties id & key) have dummy getters such
+  // as
   //    this:
   //
   //    outTx getx(in inTx x) {
@@ -1377,10 +1548,11 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
   //      return x;
   //    }
   //
-  //    Again, this is just a dummy function that gets replaced with projection code if a
-  //    projection is defined. If not, this dummy function is left as is.
+  //    Again, this is just a dummy function that gets replaced with projection code if
+  //    a projection is defined. If not, this dummy function is left as is.
   //
-  // 5) Finally, when a property is first used in the shader, it should be retrieved with
+  // 5) Finally, when a property is first used in the shader, it should be retrieved
+  // with
   //    code such as the following:
   //
   //    getx(projectx(x));
@@ -1408,10 +1580,12 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
 
   // update SSBO use flag..
   // This flag, if active, will define the properties using an ssbo interface block
-  // struct, so properties that can be potentially defined via ssbos can have a different
-  // input source. See: https://www.khronos.org/opengl/wiki/Interface_Block_(GLSL) for
-  // more on interface block structures if curious
-  const bool useSSBO = (ssboName && ssboInstanceName && _ssboProps.size() > 0);
+  // struct, so properties that can be potentially defined via ssbos can have a
+  // different input source. See:
+  // https://www.khronos.org/opengl/wiki/Interface_Block_(GLSL) for more on interface
+  // block structures if curious
+  const bool useSSBO =
+      (ssboName && ssboInstanceName && _propBufLocState.ssboProps.size() > 0);
   for (auto& shaderSrc : shaderSrcs) {
     boost::replace_first(shaderSrc, "<useSSBO>", std::to_string(useSSBO));
   }
@@ -1419,9 +1593,9 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
     // double check the ssbo block layout
     // matches that in the shader
     CHECK(_dataPtr);
-    auto ssbo = (_perGpuData.size()
-                     ? (*_ssboProps.begin())->getSsboPtr(_perGpuData.begin()->first)
-                     : nullptr);
+    auto ssbo = (_perGpuData.size() ? (*_propBufLocState.ssboProps.begin())
+                                          ->getSsboPtr(_perGpuData.begin()->first)
+                                    : nullptr);
     CHECK(ssbo);
 
     auto glSsbo = ssbo->getGLShaderStorageBufferPtr();
@@ -1438,7 +1612,7 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
 
   // set the uniform flag for all vbo props to false
   // i.e. #define useUx <useUx> is set to #define useUx 0
-  for (auto& prop : _vboProps) {
+  for (auto& prop : _propBufLocState.vboProps) {
     for (auto& shaderSrc : shaderSrcs) {
       ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrc, false);
     }
@@ -1446,7 +1620,7 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
 
   // set the uniform flag for all ssbo props to false
   // i.e. #define useUx <useUx> is set to #define useUx 0
-  for (auto& prop : _ssboProps) {
+  for (auto& prop : _propBufLocState.ssboProps) {
     for (auto& shaderSrc : shaderSrcs) {
       ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrc, false);
     }
@@ -1454,7 +1628,7 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
 
   // set the uniform flag for all uniform props to true
   // i.e. #define useUx <useUx> is set to #define useUx 1
-  for (auto& prop : _uniformProps) {
+  for (auto& prop : _propBufLocState.uniformProps) {
     for (auto& shaderSrc : shaderSrcs) {
       ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrc, true);
     }
@@ -1468,15 +1642,36 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
         _ctx.getShaderBuilder()->getTemplate("Marks/colorConvertSubroutines.glsl"));
   }
 
-  // now update id property, which is not generally found in the
-  // _vboProps/_ssboProps/_uniformProps structs
-  bool useUniformId = true;
-  if (_ctx.doHitTest()) {
-    useUniformId = !(_id.hasVboPtr() || _id.hasSsboPtr());
+  // Now update id properties
+  if (_ctx.doHitTest() && _ids.size()) {
+    const bool has_vbo = _ids[0].hasVboPtr();
+    const bool has_ssbo = _ids[0].hasSsboPtr();
+    for (const auto& id : _ids) {
+      CHECK_EQ(has_vbo, id.hasVboPtr());
+      CHECK_EQ(has_ssbo, id.hasSsboPtr());
+      auto prop_writer = std::make_unique<PropArgWriter>(
+          &id,
+          (ssboInstanceName && _propBufLocState.ssboProps.find(&id) !=
+                                   _propBufLocState.ssboProps.end()
+               ? ssboInstanceName
+               : nullptr));
+      const auto templateProp = prop_writer->getTemplateStr();
+      const auto finalProp = prop_writer->getFinalStr();
+      if (templateProp != finalProp) {
+        for (auto& shaderSrc : shaderSrcs) {
+          boost::replace_all(shaderSrc, templateProp, finalProp);
+        }
+      }
+    }
   }
   for (auto& shaderSrc : shaderSrcs) {
-    ShaderUtils::setRenderPropertyTypeInShaderSrc(_id, shaderSrc);
-    ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(_id, shaderSrc, useUniformId);
+    // set the number of separate rowids we need to handle
+    boost::replace_first(shaderSrc, "<numid>", std::to_string(_ids.size()));
+
+    if (_ids.size()) {
+      ShaderUtils::setRenderPropertyTypeInShaderSrc(_ids[0], shaderSrc);
+      ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(_ids[0], shaderSrc, false);
+    }
   }
 
   // now inject extra function calls on the property. This can be done either via
@@ -1484,8 +1679,10 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
   for (auto prop : props) {
     std::unique_ptr<GLSLAbstractPropWriter> prop_writer = std::make_unique<PropArgWriter>(
         prop,
-        (ssboInstanceName && _ssboProps.find(prop) != _ssboProps.end() ? ssboInstanceName
-                                                                       : nullptr));
+        (ssboInstanceName &&
+                 _propBufLocState.ssboProps.find(prop) != _propBufLocState.ssboProps.end()
+             ? ssboInstanceName
+             : nullptr));
 
     const auto is_decimal = prop->isDecimal();
     if (is_decimal) {
@@ -1507,8 +1704,8 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
       // Replace the getter function with the appropriate scale function. Note these are
-      // generally found in the vertex shader, but they can be found in other shaders, so
-      // we need to loop through them all.
+      // generally found in the vertex shader, but they can be found in other shaders,
+      // so we need to loop through them all.
       //
       // So: getx(projectx(x)) would now be
       // getQuantitativeScale_x_x(projectx(x)) if a quantitative scale is used, for
@@ -1558,15 +1755,6 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
                         std::string(*this) + ": Cannot find a properly defined \"" +
                             propFuncName + "\" function in the shader.");
     } else {
-      if (propName != "id") {
-        // the id prop is the only property that can't be given a scale and isn't
-        // defined within a 'getid(id)' function in the shaders, so don't add the
-        // function writer
-        // TODO(croot): if other properties can be defined without a get<propname>()
-        // in the shader, we should consider a more dynamic way to handle that here.
-        prop_writer =
-            std::make_unique<ScaleFunctionWriter>(std::move(prop_writer), propFuncName);
-      }
       const auto templateProp = prop_writer->getTemplateStr();
       const auto finalProp = prop_writer->getFinalStr();
       if (templateProp != finalProp) {

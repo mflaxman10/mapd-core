@@ -63,15 +63,20 @@
 #define outTopacity <outTopacityType>
 #define outTopacityEnum <outTopacityEnum>
 
-#define useUid <useUid>
+#define numid <numid>
+#if numid > 0
 #define inTid <inTidType>
 #define inTidEnum <inTidEnum>
+#else
+#define inTid int
+#endif
 
 #define useKey <useKey>
 #define useUkey <useUkey>
 #define inTkey <inTkeyType>
 
-#if EXT_GL_NV_gpu_shader5 == 1 || EXT_GL_AMD_gpu_shader_int64 == 1 || EXT_GL_ARB_gpu_shader5 == 1
+#if EXT_GL_NV_gpu_shader5 == 1 || EXT_GL_AMD_gpu_shader_int64 == 1 || \
+    EXT_GL_ARB_gpu_shader5 == 1
 #define EXP_TYPE uint64_t
 #else
 #define EXP_TYPE uint
@@ -209,10 +214,15 @@ in inTstrokeOpacity strokeOpacity;
 #endif
 uniform EXP_TYPE strokeOpacity_ExpScale;
 
-#if useUid == 1
-uniform inTid id;
-#else
+#if numid >= 1
 in inTid id;
+uniform int id_offsets[numid - 1];
+#endif
+#if numid >= 2
+in inTid id1;
+#endif
+#if numid >= 3
+in inTid id2;
 #endif
 
 #if useKey == 1
@@ -316,7 +326,8 @@ outTopacity getopacity(in inTopacity opacity) {
 }
 
 outTfillColor getfillColor(in inTfillColor fillColor) {
-#if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && outTfillColorEnum == FLOAT_VEC4
+#if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && \
+    outTfillColorEnum == FLOAT_VEC4
   return unpackfillColor(fillColor);
 #elif inTfillColorEnum == INT64_NV || inTfillColorEnum == UNSIGNED_INT64_NV
   return unpackfillColor(uint(fillColor));
@@ -334,7 +345,8 @@ outTfillOpacity getfillOpacity(in inTfillOpacity fillOpacity) {
 }
 
 outTstrokeColor getstrokeColor(in inTstrokeColor strokeColor) {
-#if (inTstrokeColorEnum == INT || inTstrokeColorEnum == UNSIGNED_INT) && outTstrokeColorEnum == FLOAT_VEC4
+#if (inTstrokeColorEnum == INT || inTstrokeColorEnum == UNSIGNED_INT) && \
+    outTstrokeColorEnum == FLOAT_VEC4
   return unpackstrokeColor(strokeColor);
 #elif inTstrokeColorEnum == INT64_NV || inTstrokeColorEnum == UNSIGNED_INT64_NV
   return unpackstrokeColor(uint(strokeColor));
@@ -472,8 +484,8 @@ void processVertex() {
 
   vec2 screenPt = vec2(finalxPos, finalyPos);
 
-  // Grow the point slightly in order to guarantee there are no subpixel gaps between the points
-  // when rendering binned heatmaps
+  // Grow the point slightly in order to guarantee there are no subpixel gaps between the
+  // points when rendering binned heatmaps
   size_x += 0.1;
   size_y += 0.1;
 
@@ -484,17 +496,20 @@ void processVertex() {
   // for sizes < 1.0
   // TODO: incorporate stroke width?
   fApproxMaxCoverage = min(1.0, size_x) * min(1.0, size_y);
-  
+
   // always round up otherwise we'll lose strokes that are < 0.5 pixels
   // on shapes that abut the edge of the quad
   fPointSize = maxSize + ceil(useStrokeWidth);
 
-  mat3x2 mvp = mat3x2(uViewProjMatrix[0][0] * size_x, 0, 0,
+  mat3x2 mvp = mat3x2(uViewProjMatrix[0][0] * size_x,
+                      0,
+                      0,
                       uViewProjMatrix[1][1] * size_y,
                       uViewProjMatrix[0][0] * screenPt.x + uViewProjMatrix[2][0],
                       uViewProjMatrix[1][1] * screenPt.y + uViewProjMatrix[2][1]);
 
-  gl_Position = vec4(uPivotx * mvp[0][0] + mvp[2][0], uPivoty * mvp[1][1] + mvp[2][1], 0.0, 1.0);
+  gl_Position =
+      vec4(uPivotx * mvp[0][0] + mvp[2][0], uPivoty * mvp[1][1] + mvp[2][1], 0.0, 1.0);
 
   float d = 1.0 / fPointSize;
   vec2 scale = vec2(size_x * d, size_y * d);
@@ -614,5 +629,15 @@ void main() {
   // the ids as unsigned ints, and there isn't a way to specify the
   // clear value for secondary buffers, we need to account for that
   // offset here
+#if numid >= 1
   fId = id + 1;
+#endif
+#if numid >= 2
+  int total_bitshift = id_offsets[0];
+  fId = ((id1 + 1) << total_bitshift) | fId;
+#endif
+#if numid >= 3
+  total_bitshift += id_offsets[1];
+  fId = ((id2 + 1) << total_bitshift) | fId;
+#endif
 }

@@ -29,10 +29,6 @@ PointMark::PointMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
     , _fillOpacity(this, "fillOpacity", ctx, true, false) {
   _usedProps = {&_x, &_y, &_size, &_opacity, &_fillColor, &_fillOpacity};
 
-  // TODO(scb): BaseMark should handle id
-  if (_ctx.doHitTest()) {
-    _usedProps.insert(&_id);
-  }
   _usedPropsConst.insert(_usedProps.begin(), _usedProps.end());
   _initPropertiesFromJSONObj(obj_loc, true, true);
   _initTransformsFromJSONObj(obj_loc, getCoordProps());
@@ -169,7 +165,7 @@ void PointMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                 "from the vega. Opacities < 1 are currently unsupported with "
                 "accumulation rendering."));
 
-    BaseMark::initIdPropertyFromJSONObj(*this, _id, dataChanged, prop_loc);
+    _initIds(dataChanged);
 
     if (init || dataChanged) {
       _updateProps(_getUsedProps());
@@ -215,7 +211,7 @@ void PointMark::_buildFillVAO(PerGpuData& gpuData) {
   int itrSize = 0;
 
   VboLayoutAttrToShaderAttrMap attrMap;
-  for (auto& itr : _vboProps) {
+  for (auto& itr : _propBufLocState.vboProps) {
     if (!gpuData.shaderPtr->hasVertexAttribute(itr->getName())) {
       continue;
     }
@@ -244,14 +240,14 @@ void PointMark::_bindUniformProperties(GLShader* activeShader) {
   BaseMark::_bindKeyPropUniformAttributes(activeShader);
 
   GLShader::SubroutineMap subroutines;
-  for (auto prop : _vboProps) {
+  for (auto prop : _propBufLocState.vboProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
       scaleRefPtr->bindUniforms(*activeShader, subroutines, "_" + prop->getName());
     }
   }
 
-  for (auto prop : _uniformProps) {
+  for (auto prop : _propBufLocState.uniformProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
       scaleRefPtr->bindUniforms(*activeShader, subroutines, "_" + prop->getName());
@@ -262,7 +258,7 @@ void PointMark::_bindUniformProperties(GLShader* activeShader) {
     }
   }
 
-  for (auto prop : _decimalProps) {
+  for (auto prop : _propBufLocState.decimalProps) {
     prop->bindUniformScaleToRenderer(activeShader);
   }
 

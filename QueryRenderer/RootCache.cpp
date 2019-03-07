@@ -1212,6 +1212,139 @@ const std::chrono::milliseconds QueryResultCache::maxCacheIdleTime =
     std::chrono::milliseconds(300000);  // 5 minutes, in ms
 const TableId QueryResultCache::emptyTableId = -1;
 
+namespace {
+inline uint32_t numBits(const uint64_t number) {
+  return static_cast<uint64_t>(std::log2(number)) + 1;
+}
+
+constexpr bool traverseAggFunctions = false;
+}  // namespace
+
+RowIdHitTestOffsetData::RowIdHitTestOffsetData(const std::string& in_sql_str,
+                                               const DBTableContainer& used_tables,
+                                               const TargetEntries& result_targets)
+    : sql_str(in_sql_str) {
+  // Builds up the rowid bit-shift offsets from all the rowid columns in the sql.
+  const auto& idLookup = used_tables.get<DBTableInfo::IdTag>();
+
+  // rowid_regex captures "rowid", "rowid0", "rowid1" right now, as our shaders only
+  // handle 3 separate rowids.
+  // TODO(croot): should this be exposed in a higher-level place?
+  std::regex rowid_regex("^" + DataTable::defaultIdColumnName + "[0-1]?$");
+  std::smatch rowid_match;
+  uint32_t total_bits = 0;
+
+  // rowid_cols, rowid_tables, & rowid_offsets are const, so grab an un-const version of
+  // those members and clear them out. These will be initialized/modified only in the
+  // constructor
+  auto& columns = const_cast<std::vector<const Analyzer::TargetEntry*>&>(rowid_cols);
+  auto& tables = const_cast<std::vector<const DBTableInfo*>&>(rowid_tables);
+  auto& offsets = const_cast<std::vector<uint32_t>&>(rowid_offsets);
+  columns.clear();
+  tables.clear();
+  offsets.clear();
+
+  for (auto& target : result_targets) {
+    if (std::regex_match(target->get_resname(), rowid_match, rowid_regex)) {
+      // found a column from the sql that matches our rowid regex, so grab the expr and
+      // collect the ColumnVar to build out the table and bit-shift data
+      auto expr = target->get_expr();
+      CHECK(expr) << "No expr for target: " << target->toString();
+
+      // Collect all the ColumnVar nodes from this expr, but don't collect from agg
+      // functions
+      std::set<const Analyzer::ColumnVar*,
+               bool (*)(const Analyzer::ColumnVar*, const Analyzer::ColumnVar*)>
+          colvar_set(Analyzer::ColumnVar::colvar_comp);
+      expr->collect_column_var(colvar_set, traverseAggFunctions);
+
+      if (colvar_set.size()) {
+        // rowid columns should only back-reference a single table
+        RUNTIME_EX_ASSERT(colvar_set.size() == 1,
+                          "Invalid rowid column \"" + target->get_resname() +
+                              "\" in query \"" + sql_str +
+                              "\". It should reference exactly 1 rowid column from a "
+                              "table, but it references " +
+                              std::to_string(colvar_set.size()) + " columns.");
+
+        auto col_target = *colvar_set.begin();
+        if (col_target->get_table_id() < 0) {
+          // apparently ColumnVar Expr objects can have negative table ids. I'm not sure
+          // exactly the use case, but it can happen in at least 1 place -
+          // i.e. RelAlgTranslator::translateInput(). The only noticeable time I've hit
+          // this case is with an aggregate query such as this: "SELECT
+          // zipcodes_2017.rowid, CASE WHEN rowid IN (25101) THEN LAST_SAMPLE(ZCTA5CE10)
+          // END as color FROM zipcodes_2017 GROUP BY zipcodes_2017.rowid" which is a
+          // legacy poly render query. If this is the only time we will see negative table
+          // ids, then this should be safe as the aggregate is ultimately a non-in-situ
+          // query which means we'll extract the rowid directly from the results anyway,
+          // but just noting here.
+          // TODO(croot): if we ever get around to gpu-reductions, meaning aggregate
+          // queries in theory could be run in-situ, then what?
+          continue;
+        }
+
+        // Double check that we have the table info for this rowid in the query.
+        auto itr = idLookup.find(col_target->get_table_id());
+        if (itr == idLookup.end()) {
+          CHECK(false) << "Cannot find table id " << col_target->get_table_id()
+                       << " in used tables of size " << idLookup.size()
+                       << ". Query: " << sql_str;
+        }
+
+        columns.push_back(target.get());
+        tables.push_back(&(*itr));
+
+        // caculate the number of bits required to handle rowid for this table.
+        const auto num_bits_for_rows = numBits(itr->num_rows);
+        offsets.push_back(num_bits_for_rows);  // build out the bit-shift offsets
+        total_bits += num_bits_for_rows;
+      }
+    }
+  }
+
+  // Validate that the number of bits required for all rowids fit within 64 bits.
+
+  // TODO(croot): should this just be a warning instead and carry on with hit-testing
+  // ignored?
+  RUNTIME_EX_ASSERT(
+      total_bits <= 64,
+      "Cannot build a hit-testing packing policy in less than 64 bits for query \"" +
+          sql_str + "\". Total number of bits required: " + std::to_string(total_bits) +
+          ".");
+}
+
+/**
+ * Unpacks a rowid from the id buffers from the render and returns the rowids and their
+ * respective table data.
+ */
+std::pair<std::vector<const DBTableInfo*>, std::vector<int64_t>>
+RowIdHitTestOffsetData::unpackRowId(const int64_t rowid_to_unpack,
+                                    const DBTableContainer& used_tables) const {
+  auto rowid = rowid_to_unpack;
+  std::vector<const DBTableInfo*> table_info;
+  std::vector<int64_t> rowids;
+
+  if (rowid_offsets.size()) {
+    // unpack rowids from their bit-shift offsets.
+    for (size_t i = 0; i < rowid_offsets.size(); ++i) {
+      auto curr_rowid = rowid & (static_cast<int64_t>(std::exp2(rowid_offsets[i])) - 1);
+      if (curr_rowid > 0) {
+        table_info.push_back(rowid_tables[i]);
+        rowids.push_back(curr_rowid);
+      }
+      rowid = rowid >> rowid_offsets[i];
+    }
+  } else {
+    // this means we could not properly backtrace the TargetValue expr to a valid table
+    // (see comments in RowIdHitTestOffsetData::initialize() for more info). In this case
+    // we assume the primary table from the query is the table the rowid is being from.
+    table_info.push_back(&(*used_tables.begin()));
+    rowids.push_back(rowid_to_unpack);
+  }
+  return std::make_pair(table_info, rowids);
+}
+
 QueryResultCache::UpdateCacheResults::UpdateCacheResults(
     const std::shared_ptr<ResultSet>& results,
     TargetEntries&& resultTargets,
@@ -1232,6 +1365,16 @@ void QueryResultCache::UpdateCacheResults::operator()(
   renderCache->results = std::move(new_results);
   renderCache->resultTargets = std::move(new_result_targets);
   renderCache->cachedBytes = new_size;
+  CHECK(renderCache->usedTablesInQuery);
+  // the new result targets above require an update of the rowid offsets to ensure
+  // pointers are in-sync
+
+  if (renderCache->hasResults()) {
+    renderCache->rowidOffsetData = std::make_unique<RowIdHitTestOffsetData>(
+        renderCache->sqlStr, *renderCache->usedTablesInQuery, renderCache->resultTargets);
+  } else {
+    renderCache->rowidOffsetData = nullptr;
+  }
 }
 
 void QueryResultCache::UpdateCacheGeoReturnType::operator()(
@@ -1278,7 +1421,7 @@ QueryResultCacheItemShPtr QueryResultCache::addQueryResultToCache(
     const std::string& sqlStr,
     const std::shared_ptr<ResultSet>& results,
     TargetEntries&& resultTargets,
-    const std::shared_ptr<std::vector<DBTableInfo>>& usedTablesInQuery,
+    const std::shared_ptr<DBTableContainer>& usedTablesInQuery,
     const bool couldRunInSitu) {
   // TODO(croot): make thread safe?
 
@@ -1378,33 +1521,45 @@ bool QueryResultCache::hasQueryCache(const std::string& sqlStr) {
   return cacheMapBySql.find(sqlStr) != cacheMapBySql.end();
 }
 
-std::string QueryResultCache::getQueryForCache(const TableId tableId) const {
-  auto itr = _queryResultMap.find(tableId);
-  RUNTIME_EX_ASSERT(itr != _queryResultMap.end(),
-                    "A render query result cache for table id " +
-                        std::to_string(tableId) + " does not exist.");
-  return (*itr)->sqlStr;
-}
-
-const DBTableInfo& QueryResultCache::getQueryCachePrimaryTableInfoRef(
-    const TableId tableId) const {
-  auto itr = _queryResultMap.find(tableId);
-  RUNTIME_EX_ASSERT(itr != _queryResultMap.end(),
-                    "A render query result cache for table id " +
-                        std::to_string(tableId) + " does not exist.");
-  return (*itr)->getPrimaryTableInfoRef();
-}
-
-std::tuple<ResultSet*, TargetEntries*, bool> QueryResultCache::getQueryCacheResults(
-    const TableId tableId,
+HitTestCacheResults QueryResultCache::getQueryCacheResults(
+    const TableId table_id,
+    const int64_t rowid_to_unpack,
     const ResultSet::GeoReturnType geo_return_type) const {
-  auto itr = _queryResultMap.find(tableId);
+  auto itr = _queryResultMap.find(table_id);
   RUNTIME_EX_ASSERT(itr != _queryResultMap.end(),
                     "A render query result cache for table id " +
-                        std::to_string(tableId) + " does not exist.");
+                        std::to_string(table_id) + " does not exist.");
   _queryResultMap.modify(itr, UpdateCacheGeoReturnType(geo_return_type));
-  return std::make_tuple(
-      (*itr)->results.get(), &(*itr)->resultTargets, (*itr)->isProjectionQuery());
+
+  const auto& rowid_offset_data = (*itr)->rowidOffsetData;
+  std::vector<const DBTableInfo*> table_info;
+  std::vector<int64_t> rowids;
+  if (rowid_offset_data) {
+    std::tie(table_info, rowids) =
+        rowid_offset_data->unpackRowId(rowid_to_unpack, *(*itr)->usedTablesInQuery);
+  } else {
+    auto& used_tables = *(*itr)->usedTablesInQuery;
+    if ((*itr)->isProjectionQuery()) {
+      // If a query is cached as a non-projection query, but it could run in-situ (i.e.
+      // forced non-insitu for some reason, usually this means legacy poly rendering using
+      // chunkitr interface), we can still utilize multiple rowids for backwards lookups,
+      // so make sure to include all the table info for this rowid. NOTE: rowid here is
+      // the index into a result set, and that result set could have multiple rowids
+      std::transform(used_tables.begin(),
+                     used_tables.end(),
+                     std::back_inserter(table_info),
+                     [](const auto& used_table) { return &used_table; });
+    } else {
+      table_info.push_back(&(*used_tables.begin()));
+    }
+    rowids.push_back(rowid_to_unpack);
+  }
+  return {(*itr)->sqlStr,
+          (*itr)->results.get(),
+          &(*itr)->resultTargets,
+          table_info,
+          rowids,
+          (*itr)->isProjectionQuery()};
 }
 
 namespace {

@@ -223,11 +223,16 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
     deleteAllQueryDataLayouts();
   }
 
-  bool hasAttribute(const std::string& attrName,
-                    const QueryDataLayoutShPtr& layoutPtr = nullptr) const {
+  bool hasAttribute(const std::string& attrName, const QueryDataLayout* layoutPtr) const {
     CHECK(_bufRsrc && (!layoutPtr || layoutPtr->hasBeenConverted()));
     return _getGLResource()->hasAttribute(
         attrName, (layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
+  }
+
+  // TODO(croot): Remove this method and use the pointer-based method above instead
+  bool hasAttribute(const std::string& attrName,
+                    const QueryDataLayoutShPtr& layoutPtr = nullptr) const {
+    return hasAttribute(attrName, layoutPtr.get());
   }
 
   bool hasBufferLayout(const QueryDataLayoutShPtr& layoutPtr) const {

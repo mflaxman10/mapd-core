@@ -29,6 +29,10 @@ int32_t BaseQueryDataTableSQL::getPrimaryTableId() const {
                                                   : QueryResultCache::emptyTableId));
 }
 
+const RowIdHitTestOffsetData* BaseQueryDataTableSQL::getRowIdOffsetData() const {
+  return _queryCachePtr ? _queryCachePtr->rowidOffsetData.get() : nullptr;
+}
+
 BaseQueryDataTableSQLJSON::BaseQueryDataTableSQLJSON(
     QueryRendererContext& ctx,
     const std::string& name,
@@ -77,7 +81,7 @@ void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const JSONLocation& json_loc,
 
   // TODO(croot) - for backwards compatibility, the dbTableName doesn't have to be present
   // but should it be required? Or can we somehow extract it from the sql?
-  _allTableInfo.reset(new std::vector<DBTableInfo>());
+  _allTableInfo = std::make_shared<DBTableContainer>();
   const auto db_table_loc = json_loc.getMember(JSONSchema_v1::Data::kDbNameProp);
   if (db_table_loc.isValid()) {
     RUNTIME_EX_ASSERT(db_table_loc.isString(),
@@ -86,7 +90,8 @@ void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const JSONLocation& json_loc,
                           "\"" + std::string(JSONSchema_v1::Data::kDbNameProp) +
                               "\" property must be a string"));
 
-    _allTableInfo->push_back({QueryResultCache::emptyTableId, db_table_loc.getString()});
+    _allTableInfo->push_back(
+        {QueryResultCache::emptyTableId, db_table_loc.getString(), 0});
   }
   // TODO(croot): call the query parse cb to get at all the tables used in the query here?
 
@@ -120,7 +125,7 @@ void BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
     const std::shared_ptr<ResultSet>& results,
     const std::string& sql_query,
     TargetEntries&& target_entries,
-    const std::shared_ptr<std::vector<DBTableInfo>>& all_table_info,
+    const std::shared_ptr<DBTableContainer>& all_table_info,
     const bool could_run_insitu) {
   auto& queryCacheMap = _ctx.getRootGpuCache().getRenderQueryCacheMap();
 
@@ -183,7 +188,7 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
             << (*_allTableInfo)[0].tableName
             << ". Using the table referenced in the query.";
 
-        _allTableInfo.reset(new std::vector<DBTableInfo>(std::move(table_info)));
+        _allTableInfo = std::make_shared<DBTableContainer>(std::move(table_info));
 
         _resultRows = render_execute_info.result_rows;
 

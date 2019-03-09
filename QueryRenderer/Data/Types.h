@@ -94,9 +94,8 @@ struct TypeToQueryDataTypeSelector {
     CHECK(false) << "Needs to be defined in a specialization";
     return QueryDataType::INT;
   }
-  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64) {
-    return std::make_shared<::GfxDriver::GL::TypeGL<BufferType, numComponents()>>(
-        useInt64);
+  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr() {
+    return std::make_shared<::GfxDriver::GL::TypeGL<BufferType, numComponents()>>();
   }
 };
 
@@ -108,9 +107,8 @@ struct TypeToQueryDataTypeSelector<
   using BufferType = float;
   static constexpr int numComponents() { return 4; }
   static QueryDataType getQueryDataType() { return QueryDataType::COLOR; }
-  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64) {
-    return std::make_shared<::GfxDriver::GL::TypeGL<BufferType, numComponents()>>(
-        useInt64);
+  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr() {
+    return std::make_shared<::GfxDriver::GL::TypeGL<BufferType, numComponents()>>();
   }
 };
 
@@ -137,9 +135,8 @@ struct TypeToQueryDataTypeSelector<std::string> {
   using BufferType = int32_t;
   static constexpr int numComponents() { return 1; }
   static QueryDataType getQueryDataType();
-  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64) {
-    return std::make_shared<::GfxDriver::GL::TypeGL<BufferType, numComponents()>>(
-        useInt64);
+  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr() {
+    return std::make_shared<::GfxDriver::GL::TypeGL<BufferType, numComponents()>>();
   }
 };
 

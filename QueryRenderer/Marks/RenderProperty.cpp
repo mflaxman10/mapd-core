@@ -125,7 +125,7 @@ void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
           if (_flexibleType || !_inType) {
             _outType = _inType;
           } else {
-            _outType = _createDefaultType(_ctx.getRootGpuCache());
+            _outType = _createDefaultType();
           }
           _setShaderDirty();
         }
@@ -373,12 +373,7 @@ void BaseRenderProperty::addToVboAttrMap(
 void BaseRenderProperty::bindUniformScaleToRenderer(
     ::GfxDriver::GL::GLShader* activeShader) const {
   if (_decimalExpScale > 0 && _outType) {
-    if (_ctx.supportsInt64()) {
-      activeShader->setUniformAttribute<uint64_t>(_name + "_ExpScale", _decimalExpScale);
-    } else {
-      activeShader->setUniformAttribute<unsigned int>(
-          _name + "_ExpScale", static_cast<unsigned int>(_decimalExpScale));
-    }
+    activeShader->setUniformAttribute<uint64_t>(_name + "_ExpScale", _decimalExpScale);
   }
 }
 
@@ -685,16 +680,13 @@ RenderProperty<ColorUnion, 1>::RenderProperty(BaseMark* prntMark,
     , _mult()
     , _offset() {
   _resetValue();
-
-  auto& rootGpuCache = ctx.getRootGpuCache();
-  _inType = ColorUnion::getTypeGLPtr(rootGpuCache.supportsInt64());
-  _outType = ColorUnion::getTypeGLPtr(rootGpuCache.supportsInt64());
+  _inType = ColorUnion::getTypeGLPtr();
+  _outType = ColorUnion::getTypeGLPtr();
 }
 
 template <>
-::GfxDriver::GL::TypeGLShPtr RenderProperty<ColorUnion, 1>::_createDefaultType(
-    const RootCache& rootGpuCache) const {
-  return ColorUnion::getTypeGLPtr(rootGpuCache.supportsInt64());
+::GfxDriver::GL::TypeGLShPtr RenderProperty<ColorUnion, 1>::_createDefaultType() const {
+  return ColorUnion::getTypeGLPtr();
 }
 
 template <>

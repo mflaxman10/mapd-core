@@ -206,8 +206,7 @@ class BaseRenderProperty {
                                  const RefObjShPtr& refObjPtr) = 0;
   virtual void _updateScalePtr(const ScaleShPtr& scalePtr);
 
-  virtual ::GfxDriver::GL::TypeGLShPtr _createDefaultType(
-      const RootCache& rootGpuCache) const = 0;
+  virtual ::GfxDriver::GL::TypeGLShPtr _createDefaultType() const = 0;
   virtual bool _validateInType(const ::GfxDriver::GL::TypeGLShPtr& type) = 0;
   virtual bool _validateOutType(const ::GfxDriver::GL::TypeGLShPtr& type) = 0;
 
@@ -268,11 +267,8 @@ class RenderProperty : public BaseRenderProperty {
       , _mult()
       , _offset() {
     _resetValue();
-    auto& rootGpuCache = ctx.getRootGpuCache();
-    _inType.reset(
-        new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache.supportsInt64()));
-    _outType.reset(
-        new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache.supportsInt64()));
+    _inType = std::make_shared<::GfxDriver::GL::TypeGL<T, numComponents>>();
+    _outType = std::make_shared<::GfxDriver::GL::TypeGL<T, numComponents>>();
   }
 
   ~RenderProperty() override {}
@@ -342,10 +338,8 @@ class RenderProperty : public BaseRenderProperty {
  protected:
   AnyDataType _uniformVal;
 
-  ::GfxDriver::GL::TypeGLShPtr _createDefaultType(
-      const RootCache& rootGpuCache) const final {
-    return ::GfxDriver::GL::TypeGLShPtr(
-        new ::GfxDriver::GL::TypeGL<T, numComponents>(rootGpuCache.supportsInt64()));
+  ::GfxDriver::GL::TypeGLShPtr _createDefaultType() const final {
+    return std::make_shared<::GfxDriver::GL::TypeGL<T, numComponents>>();
   }
 
  private:
@@ -425,20 +419,21 @@ class RenderProperty : public BaseRenderProperty {
       }
 
       if (isDecimal()) {
-        _scaleConfigPtr.reset(new ScaleRef<double, T>(_ctx, scalePtr, this));
+        _scaleConfigPtr = std::make_shared<ScaleRef<double, T>>(_ctx, scalePtr, this);
       } else if (dynamic_cast<::GfxDriver::GL::TypeGL<unsigned int, 1>*>(
                      inTypeToUse.get())) {
-        _scaleConfigPtr.reset(new ScaleRef<unsigned int, T>(_ctx, scalePtr, this));
+        _scaleConfigPtr =
+            std::make_shared<ScaleRef<unsigned int, T>>(_ctx, scalePtr, this);
       } else if (dynamic_cast<::GfxDriver::GL::TypeGL<int, 1>*>(inTypeToUse.get())) {
-        _scaleConfigPtr.reset(new ScaleRef<int, T>(_ctx, scalePtr, this));
+        _scaleConfigPtr = std::make_shared<ScaleRef<int, T>>(_ctx, scalePtr, this);
       } else if (dynamic_cast<::GfxDriver::GL::TypeGL<float, 1>*>(inTypeToUse.get())) {
-        _scaleConfigPtr.reset(new ScaleRef<float, T>(_ctx, scalePtr, this));
+        _scaleConfigPtr = std::make_shared<ScaleRef<float, T>>(_ctx, scalePtr, this);
       } else if (dynamic_cast<::GfxDriver::GL::TypeGL<double, 1>*>(inTypeToUse.get())) {
-        _scaleConfigPtr.reset(new ScaleRef<double, T>(_ctx, scalePtr, this));
+        _scaleConfigPtr = std::make_shared<ScaleRef<double, T>>(_ctx, scalePtr, this);
       } else if (dynamic_cast<::GfxDriver::GL::TypeGL<int64_t, 1>*>(inTypeToUse.get())) {
-        _scaleConfigPtr.reset(new ScaleRef<int64_t, T>(_ctx, scalePtr, this));
+        _scaleConfigPtr = std::make_shared<ScaleRef<int64_t, T>>(_ctx, scalePtr, this);
       } else if (dynamic_cast<::GfxDriver::GL::TypeGL<uint64_t, 1>*>(inTypeToUse.get())) {
-        _scaleConfigPtr.reset(new ScaleRef<uint64_t, T>(_ctx, scalePtr, this));
+        _scaleConfigPtr = std::make_shared<ScaleRef<uint64_t, T>>(_ctx, scalePtr, this);
       } else {
         const bool scaleDensityPctAccumulation =
             (scaleAccumulation && (accumType == AccumulatorType::DENSITY ||
@@ -452,7 +447,7 @@ class RenderProperty : public BaseRenderProperty {
 
         switch (scalePtr->getDomainDataType()) {
           case QueryDataType::DOUBLE:
-            _scaleConfigPtr.reset(new ScaleRef<double, T>(_ctx, scalePtr, this));
+            _scaleConfigPtr = std::make_shared<ScaleRef<double, T>>(_ctx, scalePtr, this);
             break;
           default:
             THROW_RUNTIME_EX(
@@ -499,10 +494,9 @@ class RenderProperty : public BaseRenderProperty {
   bool _resetTypes(const bool resetInType = true,
                    const bool resetOutType = true) override {
     bool rtn = false;
-    auto& rootGpuCache = _ctx.getRootGpuCache();
 
     if (resetInType && _vboInitType != VboInitType::FROM_VALUE) {
-      auto newInType = _createDefaultType(rootGpuCache);
+      auto newInType = _createDefaultType();
 
       for (auto& itr : _perGpuData) {
         itr.second.vbo.reset();
@@ -522,7 +516,7 @@ class RenderProperty : public BaseRenderProperty {
     }
 
     if (resetOutType) {
-      auto newOutType = _createDefaultType(rootGpuCache);
+      auto newOutType = _createDefaultType();
 
       if (!_outType || (*_outType) != (*newOutType)) {
         _setShaderDirty();
@@ -583,7 +577,6 @@ class RenderProperty : public BaseRenderProperty {
     auto typeToUse = vboType;
 
     _decimalExpScale = 0;
-    auto& rootGpuCache = _ctx.getRootGpuCache();
     if (!_flexibleType && (!_useScale || !hasScale)) {
       // if _flexibleType is false, then the render property is rigid,
       // meaning it cannot accept certain types. So validate the type of the attribute
@@ -594,11 +587,10 @@ class RenderProperty : public BaseRenderProperty {
                             (vboType ? std::string(*vboType) : "\"null\"") +
                             " is not a valid input type for the mark property \"" +
                             _name + ".");
-      typeToUse = _createDefaultType(rootGpuCache);
+      typeToUse = _createDefaultType();
     } else {
       if (layout && layout->isDecimalAttr(_vboAttrName)) {
-        typeToUse.reset(new ::GfxDriver::GL::TypeGL<double, 1>(
-            rootGpuCache.supportsInt64(), false, false));
+        typeToUse = std::make_shared<::GfxDriver::GL::TypeGL<double, 1>>(false, false);
 
         // NOTE: decimal types are only determined via data buffers.
         _decimalExpScale = layout->getDecimalExp(_vboAttrName);
@@ -621,7 +613,7 @@ class RenderProperty : public BaseRenderProperty {
   }
 
   bool _validateInType(const ::GfxDriver::GL::TypeGLShPtr& type) override {
-    auto typeToUse = (_outType ? _outType : _createDefaultType(_ctx.getRootGpuCache()));
+    auto typeToUse = (_outType ? _outType : _createDefaultType());
     CHECK(type && typeToUse) << "comparing type: " << (type ? std::string(*type) : "null")
                              << " = " << (typeToUse ? std::string(*typeToUse) : "null")
                              << " for " << _name << " property";
@@ -636,7 +628,7 @@ class RenderProperty : public BaseRenderProperty {
     if (_flexibleType) {
       return (*type) == (*_inType);
     } else {
-      return (*type) == (*_createDefaultType(_ctx.getRootGpuCache()));
+      return (*type) == (*_createDefaultType());
     }
   }
 
@@ -710,8 +702,7 @@ void RenderProperty<::GfxDriver::ColorUnion, 1>::_updateScalePtr(
 
 template <>
 ::GfxDriver::GL::TypeGLShPtr
-RenderProperty<::GfxDriver::ColorUnion, 1>::_createDefaultType(
-    const RootCache& rootGpuCache) const;
+RenderProperty<::GfxDriver::ColorUnion, 1>::_createDefaultType() const;
 
 template <>
 void RenderProperty<::GfxDriver::ColorUnion, 1>::_resetValue();
@@ -775,7 +766,7 @@ class KeyRenderProperty : public RenderProperty<int64_t> {
     // attributes. Here, we simply ensure that the glsl types match, as an int64_t key
     // will automatically be converted to int32_t when the vertex buffer layout is
     // converted (if the underlying hardware does not support int64_t vertex attributes).
-    auto typeToUse = (_outType ? _outType : _createDefaultType(_ctx.getRootGpuCache()));
+    auto typeToUse = (_outType ? _outType : _createDefaultType());
 
     return (type->glslGLType() == typeToUse->glslGLType());
   }

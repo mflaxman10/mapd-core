@@ -653,43 +653,36 @@ void ShaderBlockAttrInfo::bindBuffer(const GLuint bufferId,
 void ShaderBlockAttrInfo::addActiveAttr(const std::string& attrName,
                                         const GLenum type,
                                         const GLint size,
-                                        const GLuint idx,
-                                        const bool useInt64) {
-  activeAttrs.insert(
-      make_pair(attrName, createUniformAttrInfoPtr(type, size, -1, useInt64)));
-
-  if (useInt64) {
-    switch (type) {
-      case GL_INT64_NV:
-        blockLayoutPtr->addUniformAttrWithOffset<int64_t>(attrName, idx);
-        return;
-      case GL_INT64_VEC2_NV:
-        blockLayoutPtr->addUniformAttrWithOffset<int64_t, 2>(attrName, idx);
-        return;
-      case GL_INT64_VEC3_NV:
-        blockLayoutPtr->addUniformAttrWithOffset<int64_t, 3>(attrName, idx);
-        return;
-      case GL_INT64_VEC4_NV:
-        blockLayoutPtr->addUniformAttrWithOffset<int64_t, 4>(attrName, idx);
-        return;
-      case GL_UNSIGNED_INT64_NV:
-        blockLayoutPtr->addUniformAttrWithOffset<uint64_t>(attrName, idx);
-        return;
-      case GL_UNSIGNED_INT64_VEC2_NV:
-        blockLayoutPtr->addUniformAttrWithOffset<uint64_t, 2>(attrName, idx);
-        return;
-      case GL_UNSIGNED_INT64_VEC3_NV:
-        blockLayoutPtr->addUniformAttrWithOffset<uint64_t, 3>(attrName, idx);
-        return;
-      case GL_UNSIGNED_INT64_VEC4_NV:
-        blockLayoutPtr->addUniformAttrWithOffset<uint64_t, 4>(attrName, idx);
-        return;
-      default: {
-      }  // let pass thru. Error will be thrown by default catch in later switch.
-    }
-  }
+                                        const GLuint idx) {
+  activeAttrs.insert(make_pair(attrName, createUniformAttrInfoPtr(type, size, -1)));
 
   switch (type) {
+    case GL_INT64_NV:
+      blockLayoutPtr->addUniformAttrWithOffset<int64_t>(attrName, idx);
+      return;
+    case GL_INT64_VEC2_NV:
+      blockLayoutPtr->addUniformAttrWithOffset<int64_t, 2>(attrName, idx);
+      return;
+    case GL_INT64_VEC3_NV:
+      blockLayoutPtr->addUniformAttrWithOffset<int64_t, 3>(attrName, idx);
+      return;
+    case GL_INT64_VEC4_NV:
+      blockLayoutPtr->addUniformAttrWithOffset<int64_t, 4>(attrName, idx);
+      return;
+
+    case GL_UNSIGNED_INT64_NV:
+      blockLayoutPtr->addUniformAttrWithOffset<uint64_t>(attrName, idx);
+      return;
+    case GL_UNSIGNED_INT64_VEC2_NV:
+      blockLayoutPtr->addUniformAttrWithOffset<uint64_t, 2>(attrName, idx);
+      return;
+    case GL_UNSIGNED_INT64_VEC3_NV:
+      blockLayoutPtr->addUniformAttrWithOffset<uint64_t, 3>(attrName, idx);
+      return;
+    case GL_UNSIGNED_INT64_VEC4_NV:
+      blockLayoutPtr->addUniformAttrWithOffset<uint64_t, 4>(attrName, idx);
+      return;
+
     case GL_UNSIGNED_INT:
       blockLayoutPtr->addUniformAttrWithOffset<unsigned int>(attrName, idx);
       return;
@@ -864,31 +857,26 @@ GLuint UniformSubroutineAttrInfo::getCompatibleSubroutineIndex(
 
 std::unique_ptr<UniformAttrInfo> createUniformAttrInfoPtr(const GLenum type,
                                                           const GLint size,
-                                                          const GLuint location,
-                                                          bool useInt64) {
-  if (useInt64) {
-    switch (type) {
-      case GL_INT64_NV:
-        return std::make_unique<Uniform1i64Attr>(type, size, location);
-      case GL_INT64_VEC2_NV:
-        return std::make_unique<Uniform2i64Attr>(type, size, location);
-      case GL_INT64_VEC3_NV:
-        return std::make_unique<Uniform3i64Attr>(type, size, location);
-      case GL_INT64_VEC4_NV:
-        return std::make_unique<Uniform4i64Attr>(type, size, location);
-      case GL_UNSIGNED_INT64_NV:
-        return std::make_unique<Uniform1ui64Attr>(type, size, location);
-      case GL_UNSIGNED_INT64_VEC2_NV:
-        return std::make_unique<Uniform2ui64Attr>(type, size, location);
-      case GL_UNSIGNED_INT64_VEC3_NV:
-        return std::make_unique<Uniform3ui64Attr>(type, size, location);
-      case GL_UNSIGNED_INT64_VEC4_NV:
-        return std::make_unique<Uniform4ui64Attr>(type, size, location);
-      default: {}  // let next switch handle the error
-    }
-  }
-
+                                                          const GLuint location) {
   switch (type) {
+    case GL_INT64_NV:
+      return std::make_unique<Uniform1i64Attr>(type, size, location);
+    case GL_INT64_VEC2_NV:
+      return std::make_unique<Uniform2i64Attr>(type, size, location);
+    case GL_INT64_VEC3_NV:
+      return std::make_unique<Uniform3i64Attr>(type, size, location);
+    case GL_INT64_VEC4_NV:
+      return std::make_unique<Uniform4i64Attr>(type, size, location);
+
+    case GL_UNSIGNED_INT64_NV:
+      return std::make_unique<Uniform1ui64Attr>(type, size, location);
+    case GL_UNSIGNED_INT64_VEC2_NV:
+      return std::make_unique<Uniform2ui64Attr>(type, size, location);
+    case GL_UNSIGNED_INT64_VEC3_NV:
+      return std::make_unique<Uniform3ui64Attr>(type, size, location);
+    case GL_UNSIGNED_INT64_VEC4_NV:
+      return std::make_unique<Uniform4ui64Attr>(type, size, location);
+
     // NOTE: uniform booleans can be set using
     // any of the ui/i/f constructs. It does
     // not have one of its own.

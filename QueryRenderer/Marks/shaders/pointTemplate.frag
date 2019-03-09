@@ -8,12 +8,6 @@ layout(location = 2) out uint idB;
 layout(location = 3) out int tableId;
 
 #define numid <numid>
-#if numid > 0
-#define inTid <inTidType>
-#define inTidEnum <inTidEnum>
-#else
-#define inTid int // default id type
-#endif
 
 layout(std140) uniform POINT_FRAG_UBO_TYPE_<uniqueUboSuffix> {
   int uTableId;
@@ -21,7 +15,7 @@ layout(std140) uniform POINT_FRAG_UBO_TYPE_<uniqueUboSuffix> {
   int uNodeIdx;
 };
 
-flat in inTid fPrimitiveId;
+flat in uint64_t fPrimitiveId;
 flat in vec4 fColor;
 // Note that Intel's GLSL compiler seems to prefer not having the flat qualifier on non-vector types
 in float fPointSize;
@@ -41,17 +35,8 @@ void main() {
   vec4 fragColor = getFragColor(fColor);
   fragColor.a *= alpha;
   color = vec4(fragColor.rgb * fragColor.a, fragColor.a);
-#if inTidEnum == UNSIGNED_INT64_NV
   uvec2 vals = unpackUint2x32(fPrimitiveId);
   idA = vals[0];
   idB = vals[1];
-#elif inTidEnum == INT64_NV
-  ivec2 vals = unpackInt2x32(fPrimitiveId);
-  idA = uint(vals[0]);
-  idB = uint(vals[1]);
-#else
-  idA = fPrimitiveId;
-  idB = 0;
-#endif
   tableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));
 }

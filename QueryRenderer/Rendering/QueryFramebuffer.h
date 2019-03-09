@@ -36,12 +36,10 @@ class QueryFramebuffer {
                    bool doHitTest = false,
                    bool doDepthTest = false,
                    bool doStencil = false,
-                   uint32_t numSamples = 1,
-                   const bool useInt64Id = true);
+                   uint32_t numSamples = 1);
 
   QueryFramebuffer(QueryRenderCompositor* compositor,
                    const GfxDriver::DeviceContext& deviceCtx,
-                   const bool useInt64Id = true,
                    const bool* overrideDepth = nullptr,
                    const bool* overrideStencil = nullptr);
   ~QueryFramebuffer();
@@ -117,11 +115,9 @@ class QueryFramebuffer {
   void _init(const ::GfxDriver::DeviceContext& deviceContext,
              int32_t width,
              int32_t height,
-             uint32_t numSamples,
-             const bool useInt64Id);
+             uint32_t numSamples);
   void _init(QueryRenderCompositor* compositor,
-             const ::GfxDriver::DeviceContext& deviceContext,
-             const bool useInt64Id);
+             const ::GfxDriver::DeviceContext& deviceContext);
   std::pair<std::vector<gl::GLenum>, std::vector<gl::GLenum>>
   _getEnabledDisabledAttachments() const;
 };

@@ -834,9 +834,7 @@ void SqlQueryPolyDataTableCache::updatePostQuery(
 
     if (vertLayoutPtr) {
       itr->second.vbo->setBufferLayout(
-          vertLayoutPtr->convertToBufferLayout(_qrmGpuCache.supportsInt64()),
-          usedBytes,
-          0);
+          vertLayoutPtr->convertToBufferLayout(), usedBytes, 0);
     }
   }
 
@@ -846,7 +844,7 @@ void SqlQueryPolyDataTableCache::updatePostQuery(
 
     if (ssboLayoutPtr) {
       itr->second.ssbo->setBufferLayout(
-          ssboLayoutPtr->convertToSSBOLayout(_qrmGpuCache.supportsInt64()), usedBytes, 0);
+          ssboLayoutPtr->convertToSSBOLayout(), usedBytes, 0);
     }
   }
 
@@ -873,7 +871,7 @@ void SqlQueryPolyDataTableCache::setVboLayout(const QueryDataLayoutShPtr& vboLay
   CHECK(vboLayout);
   _cachedVboQueryDataLayoutPtr = vboLayout;
   if (!_cachedVboQueryDataLayoutPtr->hasBeenConverted()) {
-    _cachedVboQueryDataLayoutPtr->convertToBufferLayout(_qrmGpuCache.supportsInt64());
+    _cachedVboQueryDataLayoutPtr->convertToBufferLayout();
   }
 }
 
@@ -881,7 +879,7 @@ void SqlQueryPolyDataTableCache::setSsboLayout(const QueryDataLayoutShPtr& ssboL
   CHECK(ssboLayout);
   _cachedSsboQueryDataLayoutPtr = ssboLayout;
   if (!_cachedSsboQueryDataLayoutPtr->hasBeenConverted()) {
-    _cachedSsboQueryDataLayoutPtr->convertToSSBOLayout(_qrmGpuCache.supportsInt64());
+    _cachedSsboQueryDataLayoutPtr->convertToSSBOLayout();
   }
 }
 

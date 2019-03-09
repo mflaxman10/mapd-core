@@ -16,19 +16,6 @@
 #define outTyEnum <outTyEnum>
 
 #define numid <numid>
-#if numid > 0
-#define inTid <inTidType>
-#define inTidEnum <inTidEnum>
-#else
-#define inTid int
-#endif
-
-#if EXT_GL_NV_gpu_shader5 == 1 || EXT_GL_AMD_gpu_shader_int64 == 1 || \
-    EXT_GL_ARB_gpu_shader5 == 1
-#define EXP_TYPE uint64_t
-#else
-#define EXP_TYPE uint
-#endif
 
 in inTx x;
 in inTy y;
@@ -70,7 +57,7 @@ in inTfillOpacity fillOpacity;
 // TODO(croot): create general conversion utilities somewhere
 // that can be added via #include
 #define NULL_DECIMAL (int64_t(1) << 63)
-    double convertDecimalToDouble(in int64_t val, in EXP_TYPE scale) {
+    double convertDecimalToDouble(in int64_t val, in uint64_t scale) {
   double rtn = double(val);
   if (val != NULL_DECIMAL) {
     rtn /= double(scale);
@@ -90,8 +77,8 @@ layout(std140) uniform POLY_VERT_UBO_TYPE_<uniqueUboSuffix> {
   uint totalNumPolys;
   mat3x2 uViewProjMatrix;
 
-  EXP_TYPE x_ExpScale;
-  EXP_TYPE y_ExpScale;
+  uint64_t x_ExpScale;
+  uint64_t y_ExpScale;
 
 #if numid > 1
   int id_offsets[numid - 1];
@@ -100,17 +87,17 @@ layout(std140) uniform POLY_VERT_UBO_TYPE_<uniqueUboSuffix> {
 #if useUfillColor == 1
   inTfillColor fillColor;
 #endif
-  EXP_TYPE fillColor_ExpScale;
+  uint64_t fillColor_ExpScale;
 
 #if useUopacity == 1
   inTopacity opacity;
 #endif
-  EXP_TYPE opacity_ExpScale;
+  uint64_t opacity_ExpScale;
 
 #if useUfillOpacity == 1
   inTfillOpacity fillOpacity;
 #endif
-  EXP_TYPE fillOpacity_ExpScale;
+  uint64_t fillOpacity_ExpScale;
 
 #if useSSBO == 1
   int uSSBOIndexBase;
@@ -179,7 +166,7 @@ outTfillOpacity getfillOpacity(in inTfillOpacity fillOpacity) {
 /**
  * Non-interpolated shader outputs.
  */
-flat out inTid fPrimitiveId;  // the id of the primitive
+flat out uint64_t fPrimitiveId;  // the id of the primitive
 
 // the output color of the primitive
 #if usePerVertColor == 1

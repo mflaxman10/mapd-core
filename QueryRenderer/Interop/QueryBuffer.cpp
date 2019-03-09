@@ -365,14 +365,12 @@ void QueryBuffer::_unmapCudaGraphicsResource(CUgraphicsResource& rsrc) {
 template <>
 void QueryLayoutBuffer<::GfxDriver::GL::GLShaderStorageBuffer,
                        ::GfxDriver::GL::GLShaderBlockLayout>::
-    setQueryDataLayout(const bool useInt64,
-                       const QueryDataLayoutShPtr& queryDataLayoutPtr,
+    setQueryDataLayout(const QueryDataLayoutShPtr& queryDataLayoutPtr,
                        uint64_t usedBytes,
                        uint64_t offsetBytes) {
   CHECK(queryDataLayoutPtr && getType() == QueryBuffer::BufType::QUERY_RESULT_BUFFER);
   BaseQueryLayoutBuffer::setQueryDataLayout(queryDataLayoutPtr);
-  setBufferLayout(
-      queryDataLayoutPtr->convertToSSBOLayout(useInt64), usedBytes, offsetBytes);
+  setBufferLayout(queryDataLayoutPtr->convertToSSBOLayout(), usedBytes, offsetBytes);
 }
 
 QueryVertexBuffer::QueryVertexBuffer(QueryBuffer::BufType type)

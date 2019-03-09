@@ -6,12 +6,6 @@
 layout(lines_adjacency) in;
 layout(triangle_strip, max_vertices = 10) out;
 
-#if EXT_GL_NV_gpu_shader5 == 1 || EXT_GL_AMD_gpu_shader_int64 == 1 || EXT_GL_ARB_gpu_shader5 == 1
-#define EXP_TYPE uint64_t
-#else
-#define EXP_TYPE uint
-#endif
-
 struct Viewport
 {
   int x;
@@ -26,12 +20,6 @@ layout(std140) uniform LINE_GEOM_UBO_TYPE_<uniqueUboSuffix> {
 
 #define usePerVertId <usePerVertId>
 #define numid <numid>
-#if numid > 0
-#define inTid <inTidType>
-#define inTidEnum <inTidEnum>
-#else
-#define inTid int
-#endif
 
 #define usePerVertColor <usePerVertColor>
 #define usePerVertOpacity <usePerVertOpacity>
@@ -40,7 +28,7 @@ layout(std140) uniform LINE_GEOM_UBO_TYPE_<uniqueUboSuffix> {
 #define doStrokeAccum <doStrokeAccum>
 
 // start input data
-in inTid gId[];
+in uint64_t gId[];
 in vec4 gColor[];
 in float gOpacity[];
 in float gStrokeWidth[];
@@ -61,7 +49,7 @@ in int gAccumIdx[];
 flat out int fLineJoin;
 out vec2 fNormDistCoords;
 flat out int fIsCorner;
-flat out inTid fPrimitiveId;  // the id of the primitive
+flat out uint64_t fPrimitiveId;  // the id of the primitive
 #if usePerVertColor == 1
 out vec4 fColor;
 #else
@@ -100,7 +88,7 @@ void emitBevelVertexData(
       in float halfMiterLength1,
       in float halfThickness1,
       in float fullThickness1,
-      in inTid id1,
+      in uint64_t id1,
       in vec4 color1,
       in float opacity1,
       in float strokeOpacity1,
@@ -112,7 +100,7 @@ void emitBevelVertexData(
       in float halfThickness2,
       in float fullThickness2,
 #if usePerVertId == 1
-      in inTid id2,
+      in uint64_t id2,
 #endif
 #if usePerVertColor == 1
       in vec4 color2,
@@ -209,7 +197,7 @@ void emitRoundVertexData(
       in float halfMiterLength1,
       in float halfThickness1,
       in float fullThickness1,
-      in inTid id1,
+      in uint64_t id1,
       in vec4 color1,
       in float opacity1,
       in float strokeOpacity1,
@@ -221,7 +209,7 @@ void emitRoundVertexData(
       in float halfThickness2,
       in float fullThickness2,
 #if usePerVertId == 1
-      in inTid id2,
+      in uint64_t id2,
 #endif
 #if usePerVertColor == 1
       in vec4 color2,
@@ -322,7 +310,7 @@ void emitMiterVertexData(
       in float halfMiterLength1,
       in float halfThickness1,
       in float fullThickness1,
-      in inTid id1,
+      in uint64_t id1,
       in vec4 color1,
       in float opacity1,
       in float strokeOpacity1,
@@ -334,7 +322,7 @@ void emitMiterVertexData(
       in float halfThickness2,
       in float fullThickness2,
 #if usePerVertId == 1
-      in inTid id2,
+      in uint64_t id2,
 #endif
 #if usePerVertColor == 1
       in vec4 color2,
@@ -447,9 +435,9 @@ void emitAccumInfo() {
 
 void renderStroke(
   in vec2 pos0, in vec2 pos1, in vec2 pos2, in vec2 pos3,
-  in inTid id1,
+  in uint64_t id1,
 #if usePerVertId == 1
-  in inTid id2,
+  in uint64_t id2,
 #endif
   in vec4 color1,
 #if usePerVertColor == 1

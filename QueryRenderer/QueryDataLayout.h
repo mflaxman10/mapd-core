@@ -91,8 +91,8 @@ struct QueryDataLayout {
 
   inline size_t numAttributes() const { return _aliasInfoMap.size(); }
 
-  GfxDriver::GL::GLBufferLayoutShPtr convertToBufferLayout(const bool useInt64);
-  GfxDriver::GL::GLShaderBlockLayoutShPtr convertToSSBOLayout(const bool useInt64);
+  GfxDriver::GL::GLBufferLayoutShPtr convertToBufferLayout();
+  GfxDriver::GL::GLShaderBlockLayoutShPtr convertToSSBOLayout();
 
   bool hasBeenConverted() const { return _convertedLayout != nullptr; }
   GfxDriver::GL::GLBufferLayoutShPtr getBufferLayout() const { return _convertedLayout; }

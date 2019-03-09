@@ -61,7 +61,6 @@ class QueryRendererContext {
   // Hit testing
   bool doHitTest() const { return _doHitTest; }
   bool doDepthTest() const { return _doDepthTest; }
-  bool supportsInt64() const { return _qrmGpuCache.supportsInt64(); }
   size_t numSamples() const { return _qrmGpuCache.getNumSamples(); }
 
   // QueryEngine / Executor

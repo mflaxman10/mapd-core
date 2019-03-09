@@ -36,7 +36,6 @@ class OpenGLContext : public DeviceContext {
   GLResourceManager& getResourceManager() const;
 
   // Capabilities
-  bool support64BitIntAttribs() const { return _supports64BitIntAttribs; }
 
   // State related functions
 
@@ -277,7 +276,6 @@ class OpenGLContext : public DeviceContext {
   void _createResourceManager() final;
 
   GLBindState _bindState;
-  bool _supports64BitIntAttribs;
 };
 
 // specializations

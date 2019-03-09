@@ -17,13 +17,7 @@ layout(std140) uniform LINE_FRAG_UBO_TYPE_<uniqueUboSuffix> {
 };
 
 #define numid <numid>
-#if numid > 0
-#define inTid <inTidType>
-#define inTidEnum <inTidEnum>
-#else
-#define inTid int
-#endif
-flat in inTid fPrimitiveId;
+flat in uint64_t fPrimitiveId;
 
 #define usePerVertColor <usePerVertColor>
 #if usePerVertColor == 1
@@ -63,18 +57,9 @@ void main() {
       discard;
     }
   }
-#if inTidEnum == UNSIGNED_INT64_NV
   uvec2 vals = unpackUint2x32(fPrimitiveId);
   finalIdA = vals[0];
   finalIdB = vals[1];
-#elif inTidEnum == INT64_NV
-  ivec2 vals = unpackInt2x32(fPrimitiveId);
-  finalIdA = uint(vals[0]);
-  finalIdB = uint(vals[1]);
-#else
-  finalIdA = fPrimitiveId;
-  finalIdB = 0;
-#endif
 
   vec4 fragColor = getFragColor(fColor);
   finalColor = vec4(fragColor.rgb, fragColor.a * fOpacity * fStrokeOpacity);

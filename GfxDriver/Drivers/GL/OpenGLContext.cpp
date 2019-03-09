@@ -25,10 +25,7 @@ OpenGLContext* OpenGLContext::getGLFromDevice(const DeviceContext& deviceContext
 }
 
 OpenGLContext::OpenGLContext(const BaseDriver& driver, const RendererSettings& settings)
-    : DeviceContext(settings)
-    , _bindState()
-    , _supports64BitIntAttribs(
-          driver.queryCapability(DriverCapability::Int64VertexAttribs)) {}
+    : DeviceContext(settings), _bindState() {}
 
 GLResourceManager& OpenGLContext::getResourceManager() const {
   RUNTIME_EX_ASSERT(

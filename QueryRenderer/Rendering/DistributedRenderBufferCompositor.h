@@ -11,8 +11,7 @@
 namespace QueryRenderer {
 class DistributedRenderBufferCompositor {
  public:
-  DistributedRenderBufferCompositor(QueryFramebuffer& framebuffer,
-                                    const bool supportsInt64);
+  DistributedRenderBufferCompositor(QueryFramebuffer& framebuffer);
   ~DistributedRenderBufferCompositor();
 
   const ::GfxDriver::DeviceContext& getDeviceContext() const;
@@ -42,7 +41,7 @@ class DistributedRenderBufferCompositor {
 
   // TODO(croot): do depth
 
-  void _initResources(const bool supportsInt64);
+  void _initResources();
   void _combineAccumulationLayers(
       const ::GfxDriver::DeviceContext& deviceContext,
       const std::vector<RawRenderData>::const_iterator& startDataItr,

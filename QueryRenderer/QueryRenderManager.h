@@ -287,8 +287,6 @@ class QueryRenderManager {
       const int64_t rowid_to_unpack,
       const ResultSet::GeoReturnType geo_return_type) const;
 
-  bool supportsInt64() { return _gpuCache.supportsInt64(); }
-
   /**
    * Utility functions to clear gpu/cpu memory as much as possible
    */

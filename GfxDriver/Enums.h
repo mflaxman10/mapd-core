@@ -16,7 +16,6 @@ enum class DriverType : uint8_t { OpenGL, Vulkan };
  * flag will be deprecated and later removed.
  * */
 enum class DriverCapability : uint8_t {
-  Int64VertexAttribs,
   NoError,
   SpirV,
   PipelineStats,

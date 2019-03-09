@@ -146,7 +146,7 @@ TypeGLMiddleLayer<int64_t>::_getAltVertexAttribPointerFunc() const;
 
 template <typename T, uint32_t componentCnt, class Enable = void>
 struct TypeGL : TypeGLMiddleLayer<T> {
-  TypeGL(const bool useInt64);
+  TypeGL();
   TypeGL(const TypeGL<T, componentCnt>& typeGL) : TypeGLMiddleLayer<T>(typeGL) {}
   ~TypeGL() override = default;
 
@@ -165,9 +165,7 @@ struct TypeGL<
     componentCnt,
     typename std::enable_if<BaseTypeGL::is_convertible_to_float<T>::value>::type>
     : TypeGLMiddleLayer<T> {
-  TypeGL(const bool useInt64,
-         const bool useAsFloat = false,
-         const bool normalize = false);
+  TypeGL(const bool useAsFloat = false, const bool normalize = false);
   TypeGL(const TypeGL<T, componentCnt>& typeGL) : TypeGLMiddleLayer<T>(typeGL) {}
   ~TypeGL() override = default;
 
@@ -189,131 +187,105 @@ struct TypeGL<
 // BOOL:
 
 template <>
-TypeGL<bool, 1>::TypeGL(const bool useInt64);
+TypeGL<bool, 1>::TypeGL();
 
 template <>
-TypeGL<bool, 2>::TypeGL(const bool useInt64);
+TypeGL<bool, 2>::TypeGL();
 
 template <>
-TypeGL<bool, 3>::TypeGL(const bool useInt64);
+TypeGL<bool, 3>::TypeGL();
 
 template <>
-TypeGL<bool, 4>::TypeGL(const bool useInt64);
+TypeGL<bool, 4>::TypeGL();
 
 // UNSIGNED INT:
 
 template <>
-TypeGL<uint32_t, 1>::TypeGL(const bool useInt64,
-                            const bool useAsFloat,
-                            const bool normalize);
+TypeGL<uint32_t, 1>::TypeGL(const bool useAsFloat, const bool normalize);
 
 template <>
-TypeGL<uint32_t, 2>::TypeGL(const bool useInt64,
-                            const bool useAsFloat,
-                            const bool normalize);
+TypeGL<uint32_t, 2>::TypeGL(const bool useAsFloat, const bool normalize);
 
 template <>
-TypeGL<uint32_t, 3>::TypeGL(const bool useInt64,
-                            const bool useAsFloat,
-                            const bool normalize);
+TypeGL<uint32_t, 3>::TypeGL(const bool useAsFloat, const bool normalize);
 
 template <>
-TypeGL<uint32_t, 4>::TypeGL(const bool useInt64,
-                            const bool useAsFloat,
-                            const bool normalize);
+TypeGL<uint32_t, 4>::TypeGL(const bool useAsFloat, const bool normalize);
 
 // INT:
 
 template <>
-TypeGL<int32_t, 1>::TypeGL(const bool useInt64,
-                           const bool useAsFloat,
-                           const bool normalize);
+TypeGL<int32_t, 1>::TypeGL(const bool useAsFloat, const bool normalize);
 
 template <>
-TypeGL<int32_t, 2>::TypeGL(const bool useInt64,
-                           const bool useAsFloat,
-                           const bool normalize);
+TypeGL<int32_t, 2>::TypeGL(const bool useAsFloat, const bool normalize);
 
 template <>
-TypeGL<int32_t, 3>::TypeGL(const bool useInt64,
-                           const bool useAsFloat,
-                           const bool normalize);
+TypeGL<int32_t, 3>::TypeGL(const bool useAsFloat, const bool normalize);
 
 template <>
-TypeGL<int32_t, 4>::TypeGL(const bool useInt64,
-                           const bool useAsFloat,
-                           const bool normalize);
+TypeGL<int32_t, 4>::TypeGL(const bool useAsFloat, const bool normalize);
 
 // FLOAT
 
 template <>
-TypeGL<float, 1>::TypeGL(const bool useInt64);
+TypeGL<float, 1>::TypeGL();
 
 template <>
-TypeGL<float, 2>::TypeGL(const bool useInt64);
+TypeGL<float, 2>::TypeGL();
 
 template <>
-TypeGL<float, 3>::TypeGL(const bool useInt64);
+TypeGL<float, 3>::TypeGL();
 
 template <>
-TypeGL<float, 4>::TypeGL(const bool useInt64);
+TypeGL<float, 4>::TypeGL();
 
 template <>
-TypeGL<float, 6>::TypeGL(const bool useInt64);
+TypeGL<float, 6>::TypeGL();
 
 // DOUBLE
 
 template <>
-TypeGL<double, 1>::TypeGL(const bool useInt64,
-                          const bool useAsFloat,
-                          const bool normalize);
+TypeGL<double, 1>::TypeGL(const bool useAsFloat, const bool normalize);
 
 template <>
-TypeGL<double, 2>::TypeGL(const bool useInt64,
-                          const bool useAsFloat,
-                          const bool normalize);
+TypeGL<double, 2>::TypeGL(const bool useAsFloat, const bool normalize);
 
 template <>
-TypeGL<double, 3>::TypeGL(const bool useInt64,
-                          const bool useAsFloat,
-                          const bool normalize);
+TypeGL<double, 3>::TypeGL(const bool useAsFloat, const bool normalize);
 
 template <>
-TypeGL<double, 4>::TypeGL(const bool useInt64,
-                          const bool useAsFloat,
-                          const bool normalize);
+TypeGL<double, 4>::TypeGL(const bool useAsFloat, const bool normalize);
 
 template <>
-TypeGL<double, 6>::TypeGL(const bool useInt64,
-                          const bool useAsFloat,
-                          const bool normalize);
+TypeGL<double, 6>::TypeGL(const bool useAsFloat, const bool normalize);
 // UINT64
 
 template <>
-TypeGL<uint64_t, 1>::TypeGL(const bool useInt64);
+TypeGL<uint64_t, 1>::TypeGL();
 
 template <>
-TypeGL<uint64_t, 2>::TypeGL(const bool useInt64);
+TypeGL<uint64_t, 2>::TypeGL();
 
 template <>
-TypeGL<uint64_t, 3>::TypeGL(const bool useInt64);
+TypeGL<uint64_t, 3>::TypeGL();
 
 template <>
-TypeGL<uint64_t, 4>::TypeGL(const bool useInt64);
+TypeGL<uint64_t, 4>::TypeGL();
 
 // INT64
 
 template <>
-TypeGL<int64_t, 1>::TypeGL(const bool useInt64);
+TypeGL<int64_t, 1>::TypeGL();
 
 template <>
-TypeGL<int64_t, 2>::TypeGL(const bool useInt64);
+TypeGL<int64_t, 2>::TypeGL();
 
 template <>
-TypeGL<int64_t, 3>::TypeGL(const bool useInt64);
+TypeGL<int64_t, 3>::TypeGL();
 
 template <>
-TypeGL<int64_t, 4>::TypeGL(const bool useInt64);
+TypeGL<int64_t, 4>::TypeGL();
 
 }  // namespace GL
 }  // namespace GfxDriver

@@ -634,10 +634,8 @@ void SqlPolyQueryCacheMap::updateCache(
       if (useLegacyCache) {
         if (polyCache->vbo) {
           if (vertLayoutPtr) {
-            polyCache->vbo->setQueryDataLayout(prntGpuCache.supportsInt64(),
-                                               vertLayoutPtr,
-                                               initTableData.numVertBytes,
-                                               0);
+            polyCache->vbo->setQueryDataLayout(
+                vertLayoutPtr, initTableData.numVertBytes, 0);
           }
           sqlPolyCache->setVboLayout(
               vertLayoutPtr ? vertLayoutPtr : polyCache->vbo->getQueryDataLayout());
@@ -667,13 +665,13 @@ void SqlPolyQueryCacheMap::updateCache(
         cachedBuffers->vbo = polyCache->vbo;
       } else if (vertLayoutPtr && cachedBuffers->vbo) {
         cachedBuffers->vbo->setQueryDataLayout(
-            prntGpuCache.supportsInt64(), vertLayoutPtr, initTableData.numVertBytes, 0);
+            vertLayoutPtr, initTableData.numVertBytes, 0);
         sqlPolyCache->setVboLayout(vertLayoutPtr);
       }
     } else if (i == BufferType::SSBO) {
       if (ssboLayoutPtr && cachedBuffers->ssbo) {
         cachedBuffers->ssbo->setQueryDataLayout(
-            prntGpuCache.supportsInt64(), ssboLayoutPtr, initTableData.numDataBytes, 0);
+            ssboLayoutPtr, initTableData.numDataBytes, 0);
         sqlPolyCache->setSsboLayout(ssboLayoutPtr);
       }
     }
@@ -1661,8 +1659,6 @@ void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstance& gfxDriv
   uint32_t endDevice = startGpu + numGpus;
   uint32_t startDevice = startGpu;
 
-  useInt64 = gfxDriver.queryCapability(::GfxDriver::DriverCapability::Int64VertexAttribs);
-
   for (uint32_t i = startDevice; i < endDevice; ++i) {
     ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
@@ -1736,8 +1732,7 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
           true,
           // TODO(croot): do depth testing/stenciling in the compositor.
           false,
-          false,
-          useInt64);
+          false);
     }
 
     // TODO(croot): can make the query result buffer a unique ptr when the embedded data
@@ -1775,7 +1770,6 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
       gpuDataPtr->msFramebufferPtr =
           std::make_unique<QueryFramebuffer>(compositorPtr.get(),
                                              deviceContext,
-                                             true,
                                              &overrideCompositorDepth,
                                              &overrideCompositorStencil);
     } else {
@@ -1866,7 +1860,7 @@ DistributedRenderBufferCompositor& RootCache::getDistributedCompositor() {
                       "to use for the compositor has " +
                           std::to_string(fbo->getNumSamples()) +
                           " samples. It needs to be a 1 sample fbo.");
-    distCompPtr = std::make_unique<DistributedRenderBufferCompositor>(*fbo, useInt64);
+    distCompPtr = std::make_unique<DistributedRenderBufferCompositor>(*fbo);
   }
   return *distCompPtr;
 }

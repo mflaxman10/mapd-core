@@ -16,17 +16,9 @@ QueryRenderCompositor::QueryRenderCompositor(QueryRenderManager* prnt,
                                              const size_t numSamples,
                                              const bool doHitTest,
                                              const bool doDepthTest,
-                                             const bool doStencil,
-                                             const bool supportsInt64) {
-  _implPtr = std::make_unique<Impl::EGL::EglQueryRenderCompositorImpl>(prnt,
-                                                                       deviceContext,
-                                                                       width,
-                                                                       height,
-                                                                       numSamples,
-                                                                       doHitTest,
-                                                                       doDepthTest,
-                                                                       doStencil,
-                                                                       supportsInt64);
+                                             const bool doStencil) {
+  _implPtr = std::make_unique<Impl::EGL::EglQueryRenderCompositorImpl>(
+      prnt, deviceContext, width, height, numSamples, doHitTest, doDepthTest, doStencil);
 }
 
 QueryRenderCompositor::~QueryRenderCompositor() {}

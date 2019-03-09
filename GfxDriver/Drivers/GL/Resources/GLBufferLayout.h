@@ -54,7 +54,7 @@ class GLBaseBufferLayout {
   GLBaseBufferLayout(GLBufferLayoutType layoutType);
   virtual ~GLBaseBufferLayout() {}
 
-  static void initializeAttributeTypes(const bool useInt64);
+  static void initializeAttributeTypes();
 
   GLBufferLayoutType getLayoutType() const { return _layoutType; }
   virtual uint64_t getNumBytesPerItem() const { return _itemByteSize; }

@@ -64,23 +64,9 @@
 #define outTopacityEnum <outTopacityEnum>
 
 #define numid <numid>
-#if numid > 0
-#define inTid <inTidType>
-#define inTidEnum <inTidEnum>
-#else
-#define inTid int
-#endif
 
 #define useKey <useKey>
 #define useUkey <useUkey>
-#define inTkey <inTkeyType>
-
-#if EXT_GL_NV_gpu_shader5 == 1 || EXT_GL_AMD_gpu_shader_int64 == 1 || \
-    EXT_GL_ARB_gpu_shader5 == 1
-#define EXP_TYPE uint64_t
-#else
-#define EXP_TYPE uint
-#endif
 
 #if useUshape == 0
 in inTshape shape;
@@ -170,18 +156,18 @@ in inTstrokeOpacity strokeOpacity;
 #endif
 
 #if numid >= 1
-in inTid id;
+in uint64_t id;
 #endif
 #if numid >= 2
-in inTid id1;
+in uint64_t id1;
 #endif
 #if numid >= 3
-in inTid id2;
+in uint64_t id2;
 #endif
 
 #if useKey == 1
 #if useUkey == 0
-in inTkey key;
+in int64_t key;
 #endif
 #endif
 
@@ -200,77 +186,77 @@ layout(std140) uniform FAST_SYMBOL_VERT_UBO_TYPE_<uniqueUboSuffix> {
 #if useUshape == 1
   inTshape shape;
 #endif
-  EXP_TYPE shape_ExpScale;
+  uint64_t shape_ExpScale;
 
 #if useUx == 1
   inTx x;
 #endif
-  EXP_TYPE x_ExpScale;
+  uint64_t x_ExpScale;
 
 #if useUx2 == 1
   inTx2 x2;
 #endif
-  EXP_TYPE x2_ExpScale;
+  uint64_t x2_ExpScale;
 
 #if useUxc == 1
   inTxc xc;
 #endif
-  EXP_TYPE xc_ExpScale;
+  uint64_t xc_ExpScale;
 
 #if useUy == 1
   inTy y;
 #endif
-  EXP_TYPE y_ExpScale;
+  uint64_t y_ExpScale;
 
 #if useUy2 == 1
   inTy2 y2;
 #endif
-  EXP_TYPE y2_ExpScale;
+  uint64_t y2_ExpScale;
 
 #if useUyc == 1
   inTyc yc;
 #endif
-  EXP_TYPE yc_ExpScale;
+  uint64_t yc_ExpScale;
 
 #if useUwidth == 1
   inTwidth width;
 #endif
-  EXP_TYPE width_ExpScale;
+  uint64_t width_ExpScale;
 
 #if useUheight == 1
   inTheight height;
 #endif
-  EXP_TYPE height_ExpScale;
+  uint64_t height_ExpScale;
 
 #if useUopacity == 1
   inTopacity opacity;
 #endif
-  EXP_TYPE opacity_ExpScale;
+  uint64_t opacity_ExpScale;
 
 #if useUfillColor == 1
   inTfillColor fillColor;
 #endif
-  EXP_TYPE fillColor_ExpScale;
+  uint64_t fillColor_ExpScale;
 
 #if useUfillOpacity == 1
   inTfillOpacity fillOpacity;
 #endif
-  EXP_TYPE fillOpacity_ExpScale;
+  uint64_t fillOpacity_ExpScale;
 
 #if useUstrokeColor == 1
   inTstrokeColor strokeColor;
 #endif
-  EXP_TYPE strokeColor_ExpScale;
+  uint64_t strokeColor_ExpScale;
 
 #if useUstrokeWidth == 1
   inTstrokeWidth strokeWidth;
 #endif
-  EXP_TYPE strokeWidth_ExpScale;
+  uint64_t strokeWidth_ExpScale;
 
 #if useUstrokeOpacity == 1
   inTstrokeOpacity strokeOpacity;
 #endif
-  EXP_TYPE strokeOpacity_ExpScale;
+  uint64_t strokeOpacity_ExpScale;
 
 #if numid > 1
   int id_offsets[numid - 1];
@@ -278,9 +264,9 @@ layout(std140) uniform FAST_SYMBOL_VERT_UBO_TYPE_<uniqueUboSuffix> {
 
 #if useKey == 1
 #if useUkey == 1
-  inTkey key;
+  int64_t key;
 #endif
-  inTkey invalidKey;
+  int64_t invalidKey;
 #endif
 
   Viewport viewport;
@@ -289,7 +275,7 @@ layout(std140) uniform FAST_SYMBOL_VERT_UBO_TYPE_<uniqueUboSuffix> {
 // TODO(croot): create general conversion utilities somewhere
 // that can be added via #include
 #define NULL_DECIMAL (int64_t(1) << 63)
-double convertDecimalToDouble(in int64_t val, in EXP_TYPE scale) {
+double convertDecimalToDouble(in int64_t val, in uint64_t scale) {
   double rtn = double(val);
   if (val != NULL_DECIMAL) {
     rtn /= double(scale);
@@ -484,7 +470,7 @@ inTyc projectyc(in inTyc y) {
 
 #define NUM_SYMBOL_TYPES 10
 
-flat out inTid fId;
+flat out uint64_t fId;
 flat out vec4 fFillColor;
 flat out vec4 fStrokeColor;
 flat out float fStrokeWidth;

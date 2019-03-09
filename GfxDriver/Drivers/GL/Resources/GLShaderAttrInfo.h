@@ -107,8 +107,7 @@ struct ShaderBlockAttrInfo {
   void addActiveAttr(const std::string& attrName,
                      const gl::GLenum type,
                      const gl::GLint size,
-                     const gl::GLuint idx,
-                     const bool useInt64);
+                     const gl::GLuint idx);
 };
 
 // subclass for UBOs
@@ -168,8 +167,7 @@ struct UniformSubroutineAttrInfo : UniformAttrInfo {
 
 std::unique_ptr<UniformAttrInfo> createUniformAttrInfoPtr(const gl::GLenum type,
                                                           const gl::GLint size,
-                                                          const gl::GLuint location,
-                                                          bool useInt64);
+                                                          const gl::GLuint location);
 
 }  // namespace GL
 }  // namespace GfxDriver

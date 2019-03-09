@@ -27,7 +27,6 @@ struct extensionCapability {
 
 // clang-format off
 const std::vector<extensionCapability> extensionCapabilities{
-    {DriverCapability::Int64VertexAttribs, {"GL_NV_vertex_attrib_integer_64bit"}},
     {DriverCapability::SpirV, {"GL_ARB_gl_spirv", "GL_ARB_spirv_extensions"}},
     {DriverCapability::NoError, {"GL_KHR_no_error"}},
     {DriverCapability::PipelineStats, {"GL_ARB_pipeline_statistics_query"}},
@@ -36,14 +35,19 @@ const std::vector<extensionCapability> extensionCapabilities{
     {DriverCapability::ExternalSemaphore, {"GL_EXT_semaphore", "GL_EXT_semaphore_fd"}}};
 // clang-format on
 
+namespace {
+std::vector<std::string> getRequiredExtensions() {
+  return {"GL_NV_vertex_attrib_integer_64bit"};
+}
+}  // namespace
+
 OpenGLDriver::OpenGLDriver(uint32_t startGpu) {
   _platformPtr = std::make_unique<EglPlatform>();
   CHECK(_platformPtr);
 
   _initializePlatform(startGpu);
 
-  GLBaseBufferLayout::initializeAttributeTypes(
-      queryCapability(DriverCapability::Int64VertexAttribs));
+  GLBaseBufferLayout::initializeAttributeTypes();
 
   // Check OpenGL version >= 4.5
   MajorMinorPair gl_vers = _platformPtr->_getOpenGLVersion();
@@ -101,6 +105,12 @@ void OpenGLDriver::_initExtensionsAndCapabilities() {
   for (GLint i = 0; i < num_extensions; ++i) {
     _supportedGLExtensions.emplace(
         (const char*)MAPD_CHECK_GL_ERROR(glGetStringi(GL_EXTENSIONS, i)));
+  }
+
+  for (const auto& extension : getRequiredExtensions()) {
+    RUNTIME_EX_ASSERT(
+        _supportsGLExtension(extension),
+        "Cannot initialize OpenGL. Extension \"" + extension + "\" is required.");
   }
 
   for (const auto ext_cap : extensionCapabilities) {
@@ -211,34 +221,31 @@ std::string OpenGLDriver::_getShaderTypeDefinesMacro() const {
       std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC3)) +
       "\n"
       "#define UNSIGNED_INT_VEC4 " +
-      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC4)) + "\n";
-  if (queryCapability(DriverCapability::Int64VertexAttribs)) {
-    rtn +=
-        ""
-        "#define UNSIGNED_INT64_NV " +
-        std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_NV)) +
-        "\n"
-        "#define UNSIGNED_INT64_VEC2_NV " +
-        std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC2_NV)) +
-        "\n"
-        "#define UNSIGNED_INT64_VEC3_NV " +
-        std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC3_NV)) +
-        "\n"
-        "#define UNSIGNED_INT64_VEC4_NV " +
-        std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC4_NV)) +
-        "\n"
-        "#define INT64_NV " +
-        std::to_string(static_cast<unsigned int>(GL_INT64_NV)) +
-        "\n"
-        "#define INT64_VEC2_NV " +
-        std::to_string(static_cast<unsigned int>(GL_INT64_VEC2_NV)) +
-        "\n"
-        "#define INT64_VEC3_NV " +
-        std::to_string(static_cast<unsigned int>(GL_INT64_VEC3_NV)) +
-        "\n"
-        "#define INT64_VEC4_NV " +
-        std::to_string(static_cast<unsigned int>(GL_INT64_VEC4_NV)) + "\n";
-  }
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC4)) +
+      "\n"
+      "#define UNSIGNED_INT64_NV " +
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_NV)) +
+      "\n"
+      "#define UNSIGNED_INT64_VEC2_NV " +
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC2_NV)) +
+      "\n"
+      "#define UNSIGNED_INT64_VEC3_NV " +
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC3_NV)) +
+      "\n"
+      "#define UNSIGNED_INT64_VEC4_NV " +
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC4_NV)) +
+      "\n"
+      "#define INT64_NV " +
+      std::to_string(static_cast<unsigned int>(GL_INT64_NV)) +
+      "\n"
+      "#define INT64_VEC2_NV " +
+      std::to_string(static_cast<unsigned int>(GL_INT64_VEC2_NV)) +
+      "\n"
+      "#define INT64_VEC3_NV " +
+      std::to_string(static_cast<unsigned int>(GL_INT64_VEC3_NV)) +
+      "\n"
+      "#define INT64_VEC4_NV " +
+      std::to_string(static_cast<unsigned int>(GL_INT64_VEC4_NV)) + "\n";
   return rtn + "\n";
 }
 

@@ -469,7 +469,6 @@ class RootCache : private boost::noncopyable {
 
   DistributedRenderBufferCompositor& getDistributedCompositor();
   GpuId getCompositorGpuId() const;
-  inline bool supportsInt64() const { return useInt64; }
   inline int32_t getRenderMemBytes() const { return renderMemBytes; }
   inline size_t getNumSamples() const { return numSamples; }
   inline SqlPolyQueryCacheMap& getPolyCacheMap() {
@@ -489,8 +488,6 @@ class RootCache : private boost::noncopyable {
   RootPerGpuDataMap perGpuData;
   QueryRenderCompositorUqPtr compositorPtr;
   DistributedRenderBufferCompositorUqPtr distCompPtr;
-
-  bool useInt64;
 
   std::unique_ptr<SqlPolyQueryCacheMap> polyCacheMap;
 

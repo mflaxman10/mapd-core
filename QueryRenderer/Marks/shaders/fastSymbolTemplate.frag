@@ -15,12 +15,6 @@ layout(location = 2) out uint idB;
 layout(location = 3) out int tableId;
 
 #define numid <numid>
-#if numid > 0
-#define inTid <inTidType>
-#define inTidEnum <inTidEnum>
-#else
-#define inTid int
-#endif
 
 // table data
 layout(std140) uniform FAST_SYMBOL_FRAG_UBO_TYPE_<uniqueUboSuffix> {
@@ -28,7 +22,7 @@ layout(std140) uniform FAST_SYMBOL_FRAG_UBO_TYPE_<uniqueUboSuffix> {
   int uDataId;
   int uNodeIdx;
 };
-flat in inTid fId;
+flat in uint64_t fId;
 
 // symbol inputs
 flat in vec2 fSymbolVerts[MAX_SYMBOL_VERTS];
@@ -146,18 +140,9 @@ void main(void) {
   vec4 tempColor = mapDistanceToColor(dpix, isOutside);
   color = getFragColor(tempColor);
 
-#if inTidEnum == UNSIGNED_INT64_NV
   uvec2 vals = unpackUint2x32(fId);
   idA = vals[0];
   idB = vals[1];
-#elif inTidEnum == INT64_NV
-  ivec2 vals = unpackInt2x32(fId);
-  idA = uint(vals[0]);
-  idB = uint(vals[1]);
-#else
-  idA = fId;
-  idB = 0;
-#endif
   tableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));
 }
 

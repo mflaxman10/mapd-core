@@ -341,7 +341,6 @@ void GLShader::_setupUniformBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
   MAPD_CHECK_GL_ERROR(glGetProgramiv(_programId, GL_ACTIVE_UNIFORM_BLOCKS, &numAttrs));
   std::set<GLuint> uniformBlockAttrIndices;
 
-  bool useInt64 = getOpenGLContext().support64BitIntAttribs();
   for (GLint i = 0; i < numAttrs; ++i) {
     MAPD_CHECK_GL_ERROR(glGetActiveUniformBlockName(_programId, i, 512, NULL, attrName));
     std::string attrBlockName(attrName);
@@ -439,15 +438,14 @@ void GLShader::_setupUniformBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
       // not the right order the attrs are defined in the block
       // we may need to parse the block in the src line-by-line to get the right order
       blockItr->second->addActiveAttr(
-          attrMemberNameStr, static_cast<GLenum>(attrType), attrSz, i, useInt64);
+          attrMemberNameStr, static_cast<GLenum>(attrType), attrSz, i);
     } else {
       attrLoc =
           MAPD_CHECK_GL_ERROR(glGetUniformLocation(_programId, attrFullNameStr.c_str()));
 
-      _uniformAttrs.insert(
-          make_pair(attrFullNameStr,
-                    createUniformAttrInfoPtr(
-                        static_cast<GLenum>(attrType), attrSz, attrLoc, useInt64)));
+      _uniformAttrs.insert(make_pair(
+          attrFullNameStr,
+          createUniformAttrInfoPtr(static_cast<GLenum>(attrType), attrSz, attrLoc)));
     }
   }
 
@@ -491,7 +489,6 @@ void GLShader::_setupShaderStorageBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
   MAPD_CHECK_GL_ERROR(glGetProgramInterfaceiv(
       _programId, GL_SHADER_STORAGE_BLOCK, GL_ACTIVE_RESOURCES, &numAttrs));
 
-  bool useInt64 = getOpenGLContext().support64BitIntAttribs();
   for (GLint i = 0; i < numAttrs; ++i) {
     // get block name
     MAPD_CHECK_GL_ERROR(glGetProgramResourceName(
@@ -579,7 +576,7 @@ void GLShader::_setupShaderStorageBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
 
     // add element
     blockItr->second->addActiveAttr(
-        dotSepNames[1], attrType, attrSz, bufferVariableIndex, useInt64);
+        dotSepNames[1], attrType, attrSz, bufferVariableIndex);
   }
 
   // verify that the SSBO was built properly

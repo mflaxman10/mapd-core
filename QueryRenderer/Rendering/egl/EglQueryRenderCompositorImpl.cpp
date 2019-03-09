@@ -289,8 +289,7 @@ EglQueryRenderCompositorImpl::EglQueryRenderCompositorImpl(
     const size_t numSamples,
     const bool doHitTest,
     const bool doDepthTest,
-    const bool doStencil,
-    const bool supportsInt64)
+    const bool doStencil)
     : QueryRenderCompositorImpl(prnt,
                                 deviceContext,
                                 width,
@@ -304,12 +303,12 @@ EglQueryRenderCompositorImpl::EglQueryRenderCompositorImpl(
     , _rebuildCudaConsumedRsrcs(false) {
 #ifdef HAVE_CUDA
   _cudaMgr = prnt->getCudaMgr();
-  _initResources(prnt, supportsInt64);
+  _initResources(prnt);
 #endif
 }
 
-void EglQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRenderManager,
-                                                  const bool supportsInt64) {
+void EglQueryRenderCompositorImpl::_initResources(
+    QueryRenderManager* queryRenderManager) {
 #ifdef HAVE_CUDA
   auto gpuId = _deviceContext.getGpuId();
   DeviceContext::ContextGuard ctx_guard(&_deviceContext, false);
@@ -380,14 +379,12 @@ void EglQueryRenderCompositorImpl::_initResources(QueryRenderManager* queryRende
                                          _id1ATextureArray->getTarget(),
                                          CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
 
-    if (supportsInt64) {
-      _id1BTextureArray = rsrcMgr.createTexture2dArray(
-          width, height, depth, static_cast<gl::GLenum>(GL_R32UI), 1, sampleProps);
-      _id1BRsrc = initCudaGraphicsResource(gpuId,
-                                           _id1BTextureArray->getId(),
-                                           _id1BTextureArray->getTarget(),
-                                           CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
-    }
+    _id1BTextureArray = rsrcMgr.createTexture2dArray(
+        width, height, depth, static_cast<gl::GLenum>(GL_R32UI), 1, sampleProps);
+    _id1BRsrc = initCudaGraphicsResource(gpuId,
+                                         _id1BTextureArray->getId(),
+                                         _id1BTextureArray->getTarget(),
+                                         CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
 
     _id2TextureArray = rsrcMgr.createTexture2dArray(
         width, height, depth, static_cast<gl::GLenum>(GL_R32I), 1, sampleProps);

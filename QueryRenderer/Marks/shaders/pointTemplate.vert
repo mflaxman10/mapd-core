@@ -39,23 +39,9 @@
 #define outTfillOpacityEnum <outTfillOpacityEnum>
 
 #define numid <numid>
-#if numid > 0
-#define inTid <inTidType>
-#define inTidEnum <inTidEnum>
-#else
-#define inTid int
-#endif
 
 #define useKey <useKey>
 #define useUkey <useUkey>
-#define inTkey <inTkeyType>
-
-#if EXT_GL_NV_gpu_shader5 == 1 || EXT_GL_AMD_gpu_shader_int64 == 1 || \
-    EXT_GL_ARB_gpu_shader5 == 1
-#define EXP_TYPE uint64_t
-#else
-#define EXP_TYPE uint
-#endif
 
 #if useUx == 0
 in inTx x;
@@ -82,18 +68,18 @@ in inTfillOpacity fillOpacity;
 #endif
 
 #if numid >= 1
-in inTid id;
+in uint64_t id;
 #endif
 #if numid >= 2
-in inTid id1;
+in uint64_t id1;
 #endif
 #if numid >= 3
-in inTid id2;
+in uint64_t id2;
 #endif
 
 #if useKey == 1
 #if useUkey == 0
-in inTkey key;
+in int64_t key;
 #endif
 #endif
 
@@ -111,32 +97,32 @@ layout(std140) uniform POINT_VERT_UBO_TYPE_<uniqueUboSuffix> {
 #if useUx == 1
   inTx x;
 #endif
-  EXP_TYPE x_ExpScale;
+  uint64_t x_ExpScale;
 
 #if useUy == 1
   inTy y;
 #endif
-  EXP_TYPE y_ExpScale;
+  uint64_t y_ExpScale;
 
 #if useUsize == 1
   inTsize size;
 #endif
-  EXP_TYPE size_ExpScale;
+  uint64_t size_ExpScale;
 
 #if useUopacity == 1
   inTopacity opacity;
 #endif
-  EXP_TYPE opacity_ExpScale;
+  uint64_t opacity_ExpScale;
 
 #if useUfillColor == 1
   inTfillColor fillColor;
 #endif
-  EXP_TYPE fillColor_ExpScale;
+  uint64_t fillColor_ExpScale;
 
 #if useUfillOpacity == 1
   inTfillOpacity fillOpacity;
 #endif
-  EXP_TYPE fillOpacity_ExpScale;
+  uint64_t fillOpacity_ExpScale;
 
 #if numid > 1
   int id_offsets[numid - 1];
@@ -144,9 +130,9 @@ layout(std140) uniform POINT_VERT_UBO_TYPE_<uniqueUboSuffix> {
 
 #if useKey == 1
 #if useUkey == 1
-  inTkey key;
+  int64_t key;
 #endif
-  inTkey invalidKey;
+  int64_t invalidKey;
 #endif
 
   Viewport viewport;
@@ -155,7 +141,7 @@ layout(std140) uniform POINT_VERT_UBO_TYPE_<uniqueUboSuffix> {
 // TODO(croot): create general conversion utilities somewhere
 // that can be added via #include
 #define NULL_DECIMAL (int64_t(1) << 63)
-double convertDecimalToDouble(in int64_t val, in EXP_TYPE scale) {
+double convertDecimalToDouble(in int64_t val, in uint64_t scale) {
   double rtn = double(val);
   if (val != NULL_DECIMAL) {
     rtn /= double(scale);
@@ -230,7 +216,7 @@ outTfillColor getfillColor(in inTfillColor fillColor) {
 /**
  * Non-interpolated shader outputs.
  */
-flat out inTid fPrimitiveId;  // the id of the primitive
+flat out uint64_t fPrimitiveId;  // the id of the primitive
 flat out vec4 fColor;         // the output color of the primitive
 flat out float fPointSize;    // the point size of the vertex
 

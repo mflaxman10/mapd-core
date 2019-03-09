@@ -120,19 +120,18 @@ class ColorUnion {
     return ColorRGBA::isPackedTypeGL(typeGL);
   }
 
-  static ::GfxDriver::GL::TypeGL<float, 4> getTypeGL(const bool useInt64) {
-    return ::GfxDriver::GL::TypeGL<float, 4>(useInt64);
+  static ::GfxDriver::GL::TypeGL<float, 4> getTypeGL() {
+    return ::GfxDriver::GL::TypeGL<float, 4>();
   }
-  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr(const bool useInt64) {
-    return ::GfxDriver::GL::TypeGLShPtr(new ::GfxDriver::GL::TypeGL<float, 4>(useInt64));
+  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr() {
+    return ::GfxDriver::GL::TypeGLShPtr(new ::GfxDriver::GL::TypeGL<float, 4>());
   }
 
-  static ::GfxDriver::GL::TypeGL<uint32_t, 1> getPackedTypeGL(const bool useInt64) {
-    return ::GfxDriver::GL::TypeGL<uint32_t, 1>(useInt64);
+  static ::GfxDriver::GL::TypeGL<uint32_t, 1> getPackedTypeGL() {
+    return ::GfxDriver::GL::TypeGL<uint32_t, 1>();
   }
-  static ::GfxDriver::GL::TypeGLShPtr getPackedTypeGLPtr(const bool useInt64) {
-    return ::GfxDriver::GL::TypeGLShPtr(
-        new ::GfxDriver::GL::TypeGL<uint32_t, 1>(useInt64));
+  static ::GfxDriver::GL::TypeGLShPtr getPackedTypeGLPtr() {
+    return ::GfxDriver::GL::TypeGLShPtr(new ::GfxDriver::GL::TypeGL<uint32_t, 1>());
   }
 #endif  // MAPDGL
 

@@ -69,8 +69,7 @@ LineBufferPtrs createTheLineTableBuffers(const std::string& data_table_name,
 
 void setTheLineTableBuffersReadyForRender(const LineBufferPtrs& lineBufferShPtrs,
                                           const QueryDataLayoutShPtr& vertLayoutPtr,
-                                          const QueryDataLayoutShPtr& ssboLayoutPtr,
-                                          const bool useInt64) {
+                                          const QueryDataLayoutShPtr& ssboLayoutPtr) {
   // NOTE: it is assumed that all bytes allocated are used
   if (lineBufferShPtrs.verts) {
     auto usedBytes = lineBufferShPtrs.verts->getNumBytes();
@@ -78,10 +77,10 @@ void setTheLineTableBuffersReadyForRender(const LineBufferPtrs& lineBufferShPtrs
 
     if (vertLayoutPtr) {
       lineBufferShPtrs.verts->setBufferLayout(
-          vertLayoutPtr->convertToBufferLayout(useInt64), usedBytes, 0);
+          vertLayoutPtr->convertToBufferLayout(), usedBytes, 0);
     }
   } else if (vertLayoutPtr && !vertLayoutPtr->hasBeenConverted()) {
-    vertLayoutPtr->convertToBufferLayout(useInt64);
+    vertLayoutPtr->convertToBufferLayout();
   }
 
   if (lineBufferShPtrs.perRowData) {
@@ -90,10 +89,10 @@ void setTheLineTableBuffersReadyForRender(const LineBufferPtrs& lineBufferShPtrs
 
     if (ssboLayoutPtr) {
       lineBufferShPtrs.perRowData->setBufferLayout(
-          ssboLayoutPtr->convertToSSBOLayout(useInt64), usedBytes, 0);
+          ssboLayoutPtr->convertToSSBOLayout(), usedBytes, 0);
     }
   } else if (ssboLayoutPtr && !ssboLayoutPtr->hasBeenConverted()) {
-    ssboLayoutPtr->convertToSSBOLayout(useInt64);
+    ssboLayoutPtr->convertToSSBOLayout();
   }
 
   if (lineBufferShPtrs.indices) {
@@ -169,8 +168,7 @@ void setThePolyTableRowsAndPolysPerRenderGroup(
 
 void setThePolyTableBuffersReadyForRender(const PolyBufferPtrs& polyBufferShPtrs,
                                           const QueryDataLayoutShPtr& vertLayoutPtr,
-                                          const QueryDataLayoutShPtr& ssboLayoutPtr,
-                                          const bool useInt64) {
+                                          const QueryDataLayoutShPtr& ssboLayoutPtr) {
   // NOTE: it is assumed that all bytes allocated are used
   if (polyBufferShPtrs.verts) {
     auto usedBytes = polyBufferShPtrs.verts->getNumBytes();
@@ -178,7 +176,7 @@ void setThePolyTableBuffersReadyForRender(const PolyBufferPtrs& polyBufferShPtrs
 
     if (vertLayoutPtr) {
       polyBufferShPtrs.verts->setBufferLayout(
-          vertLayoutPtr->convertToBufferLayout(useInt64), usedBytes, 0);
+          vertLayoutPtr->convertToBufferLayout(), usedBytes, 0);
     }
   }
 
@@ -188,7 +186,7 @@ void setThePolyTableBuffersReadyForRender(const PolyBufferPtrs& polyBufferShPtrs
 
     if (ssboLayoutPtr) {
       polyBufferShPtrs.perRowData->setBufferLayout(
-          ssboLayoutPtr->convertToSSBOLayout(useInt64), usedBytes, 0);
+          ssboLayoutPtr->convertToSSBOLayout(), usedBytes, 0);
     }
   }
 
@@ -592,8 +590,7 @@ void QueryRenderManager::setCudaHandleUsedBytes(
       query_result_buffer_ptr->updatePostQuery(numUsedBytes);
 
       if (vertLayoutPtr) {
-        query_result_buffer_ptr->setQueryDataLayout(
-            _gpuCache.supportsInt64(), vertLayoutPtr, numUsedBytes);
+        query_result_buffer_ptr->setQueryDataLayout(vertLayoutPtr, numUsedBytes);
       } else if (!numUsedBytes) {
         query_result_buffer_ptr->deleteAllQueryDataLayouts();
       }
@@ -670,8 +667,7 @@ void QueryRenderManager::setRenderBufferDataLayout(
   auto query_result_buffer_ptr = inOrder[gpuIdx]->getQueryResultBuffer();
   if (query_result_buffer_ptr) {
 #ifdef HAVE_CUDA
-    query_result_buffer_ptr->setQueryDataLayout(
-        _gpuCache.supportsInt64(), vertLayoutPtr, numUsedBytes, offsetBytes);
+    query_result_buffer_ptr->setQueryDataLayout(vertLayoutPtr, numUsedBytes, offsetBytes);
 #else   // !HAVE_CUDA
     _rndrCmdQueue->submit([&] {
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
@@ -679,7 +675,7 @@ void QueryRenderManager::setRenderBufferDataLayout(
       query_result_buffer_ptr->updatePostQuery(numUsedBytes);
 
       query_result_buffer_ptr->setQueryDataLayout(
-          _gpuCache.supportsInt64(), vertLayoutPtr, numUsedBytes, offsetBytes);
+          vertLayoutPtr, numUsedBytes, offsetBytes);
     });
 #endif  // HAVE_CUDA
   }
@@ -1312,8 +1308,7 @@ void QueryRenderManager::releasePolyTableInSituBuffersForRendering(
   _rndrCmdQueue->submit([&] {
     _cudaMgr->setContext(gpuIdx);
     DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
-    setThePolyTableBuffersReadyForRender(
-        buffers, vertLayoutPtr, ssboLayoutPtr, _gpuCache.supportsInt64());
+    setThePolyTableBuffersReadyForRender(buffers, vertLayoutPtr, ssboLayoutPtr);
   });
 }
 
@@ -1474,7 +1469,7 @@ void QueryRenderManager::bufferLineData(
     }
 #endif  // HAVE_CUDA
     setTheLineTableBuffersReadyForRender(
-        lineDataBufferPtrs, vertLayoutPtr, ssboLayoutPtr, _gpuCache.supportsInt64());
+        lineDataBufferPtrs, vertLayoutPtr, ssboLayoutPtr);
   });
 }
 
@@ -1553,8 +1548,7 @@ void QueryRenderManager::releaseLineTableInSituBuffersForRendering(
   _rndrCmdQueue->submit([&] {
     _cudaMgr->setContext(gpuIdx);
     DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
-    setTheLineTableBuffersReadyForRender(
-        buffers, vertLayoutPtr, ssboLayoutPtr, _gpuCache.supportsInt64());
+    setTheLineTableBuffersReadyForRender(buffers, vertLayoutPtr, ssboLayoutPtr);
   });
 }
 

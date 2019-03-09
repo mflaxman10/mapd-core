@@ -64,93 +64,79 @@
 #define outTopacityEnum <outTopacityEnum>
 
 #define numid <numid>
-#if numid > 0
-#define inTid <inTidType>
-#define inTidEnum <inTidEnum>
-#else
-#define inTid int
-#endif
 
 #define useKey <useKey>
 #define useUkey <useUkey>
-#define inTkey <inTkeyType>
-
-#if EXT_GL_NV_gpu_shader5 == 1 || EXT_GL_AMD_gpu_shader_int64 == 1 || \
-    EXT_GL_ARB_gpu_shader5 == 1
-#define EXP_TYPE uint64_t
-#else
-#define EXP_TYPE uint
-#endif
 
 #if useUshape == 1
 uniform inTshape shape;
 #else
 in inTshape shape;
 #endif
-uniform EXP_TYPE shape_ExpScale;
+uniform uint64_t shape_ExpScale;
 
 #if useUx == 1
 uniform inTx x;
 #else
 in inTx x;
 #endif
-uniform EXP_TYPE x_ExpScale;
+uniform uint64_t x_ExpScale;
 
 #if useUx2 == 1
 uniform inTx2 x2;
 #else
 in inTx2 x2;
 #endif
-uniform EXP_TYPE x2_ExpScale;
+uniform uint64_t x2_ExpScale;
 
 #if useUxc == 1
 uniform inTxc xc;
 #else
 in inTxc xc;
 #endif
-uniform EXP_TYPE xc_ExpScale;
+uniform uint64_t xc_ExpScale;
 
 #if useUy == 1
 uniform inTy y;
 #else
 in inTy y;
 #endif
-uniform EXP_TYPE y_ExpScale;
+uniform uint64_t y_ExpScale;
 
 #if useUy2 == 1
 uniform inTy2 y2;
 #else
 in inTy2 y2;
 #endif
-uniform EXP_TYPE y2_ExpScale;
+uniform uint64_t y2_ExpScale;
 
 #if useUyc == 1
 uniform inTyc yc;
 #else
 in inTyc yc;
 #endif
-uniform EXP_TYPE yc_ExpScale;
+uniform uint64_t yc_ExpScale;
 
 #if useUwidth == 1
 uniform inTwidth width;
 #else
 in inTwidth width;
 #endif
-uniform EXP_TYPE width_ExpScale;
+uniform uint64_t width_ExpScale;
 
 #if useUheight == 1
 uniform inTheight height;
 #else
 in inTheight height;
 #endif
-uniform EXP_TYPE height_ExpScale;
+uniform uint64_t height_ExpScale;
 
 #if useUopacity == 1
 uniform inTopacity opacity;
 #else
 in inTopacity opacity;
 #endif
-uniform EXP_TYPE opacity_ExpScale;
+uniform uint64_t opacity_ExpScale;
 
 #define useUfillColor <useUfillColor>
 #define inTfillColor <inTfillColorType>
@@ -162,7 +148,7 @@ uniform inTfillColor fillColor;
 #else
 in inTfillColor fillColor;
 #endif
-uniform EXP_TYPE fillColor_ExpScale;
+uniform uint64_t fillColor_ExpScale;
 
 #define useUfillOpacity <useUfillOpacity>
 #define inTfillOpacity <inTfillOpacityType>
@@ -175,7 +161,7 @@ uniform inTfillOpacity fillOpacity;
 #else
 in inTfillOpacity fillOpacity;
 #endif
-uniform EXP_TYPE fillOpacity_ExpScale;
+uniform uint64_t fillOpacity_ExpScale;
 
 #define useUstrokeColor <useUstrokeColor>
 #define inTstrokeColor <inTstrokeColorType>
@@ -187,7 +173,7 @@ uniform inTstrokeColor strokeColor;
 #else
 in inTstrokeColor strokeColor;
 #endif
-uniform EXP_TYPE strokeColor_ExpScale;
+uniform uint64_t strokeColor_ExpScale;
 
 #define useUstrokeWidth <useUstrokeWidth>
 #define inTstrokeWidth <inTstrokeWidthType>
@@ -199,7 +185,7 @@ uniform inTstrokeWidth strokeWidth;
 #else
 in inTstrokeWidth strokeWidth;
 #endif
-uniform EXP_TYPE strokeWidth_ExpScale;
+uniform uint64_t strokeWidth_ExpScale;
 
 #define useUstrokeOpacity <useUstrokeOpacity>
 #define inTstrokeOpacity <inTstrokeOpacityType>
@@ -212,32 +198,32 @@ uniform inTstrokeOpacity strokeOpacity;
 #else
 in inTstrokeOpacity strokeOpacity;
 #endif
-uniform EXP_TYPE strokeOpacity_ExpScale;
+uniform uint64_t strokeOpacity_ExpScale;
 
 #if numid >= 1
-in inTid id;
+in uint64_t id;
 uniform int id_offsets[numid - 1];
 #endif
 #if numid >= 2
-in inTid id1;
+in uint64_t id1;
 #endif
 #if numid >= 3
-in inTid id2;
+in uint64_t id2;
 #endif
 
 #if useKey == 1
 #if useUkey == 1
-uniform inTkey key;
+uniform int64_t key;
 #else
-in inTkey key;
+in int64_t key;
 #endif
-uniform inTkey invalidKey;
+uniform int64_t invalidKey;
 #endif
 
 // TODO(croot): create general conversion utilities somewhere
 // that can be added via #include
 #define NULL_DECIMAL (int64_t(1) << 63)
-double convertDecimalToDouble(in int64_t val, in EXP_TYPE scale) {
+double convertDecimalToDouble(in int64_t val, in uint64_t scale) {
   double rtn = double(val);
   if (val != NULL_DECIMAL) {
     rtn /= double(scale);
@@ -438,7 +424,7 @@ inTyc projectyc(in inTyc y) {
 
 #define NUM_SYMBOL_TYPES 10
 
-flat out inTid fId;
+flat out uint64_t fId;
 flat out vec4 fFillColor;
 flat out vec4 fStrokeColor;
 flat out float fStrokeWidth;

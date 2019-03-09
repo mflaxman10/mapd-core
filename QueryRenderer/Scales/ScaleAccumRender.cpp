@@ -40,33 +40,32 @@ size_t convertNumValsToNumTextures(const size_t numVals, const AccumulatorType t
 }
 
 ::GfxDriver::GL::TypeGLShPtr _getPercentTypeGL(
-    const std::unique_ptr<AnyDataType>& pctCatValPtr,
-    const bool supportsInt64) {
+    const std::unique_ptr<AnyDataType>& pctCatValPtr) {
   if (pctCatValPtr) {
     switch (pctCatValPtr->getType()) {
       case QueryDataType::UINT:
-        return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::UINT>::type>::getTypeGLPtr(supportsInt64);
+        return TypeToQueryDataTypeSelector<
+            QueryDataTypeSelector<QueryDataType::UINT>::type>::getTypeGLPtr();
         break;
       case QueryDataType::INT:
         return TypeToQueryDataTypeSelector<
-            QueryDataTypeSelector<QueryDataType::INT>::type>::getTypeGLPtr(supportsInt64);
+            QueryDataTypeSelector<QueryDataType::INT>::type>::getTypeGLPtr();
         break;
       case QueryDataType::FLOAT:
-        return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::FLOAT>::type>::getTypeGLPtr(supportsInt64);
+        return TypeToQueryDataTypeSelector<
+            QueryDataTypeSelector<QueryDataType::FLOAT>::type>::getTypeGLPtr();
         break;
       case QueryDataType::DOUBLE:
-        return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::DOUBLE>::type>::getTypeGLPtr(supportsInt64);
+        return TypeToQueryDataTypeSelector<
+            QueryDataTypeSelector<QueryDataType::DOUBLE>::type>::getTypeGLPtr();
         break;
       case QueryDataType::UINT64:
-        return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::UINT64>::type>::getTypeGLPtr(supportsInt64);
+        return TypeToQueryDataTypeSelector<
+            QueryDataTypeSelector<QueryDataType::UINT64>::type>::getTypeGLPtr();
         break;
       case QueryDataType::INT64:
-        return TypeToQueryDataTypeSelector<QueryDataTypeSelector<
-            QueryDataType::INT64>::type>::getTypeGLPtr(supportsInt64);
+        return TypeToQueryDataTypeSelector<
+            QueryDataTypeSelector<QueryDataType::INT64>::type>::getTypeGLPtr();
         break;
       default:
         THROW_RUNTIME_EX("A percent accumulation scale with a category value of type " +
@@ -95,7 +94,7 @@ void ScaleAccumRender::updatePercentShaderSrc(
     const std::unique_ptr<AnyDataType>& pctMarginValPtr) {
   CHECK(pctCatValPtr &&
         (!pctMarginValPtr || pctCatValPtr->getType() == pctMarginValPtr->getType()));
-  auto typeGLPtr = _getPercentTypeGL(pctCatValPtr, _ctx.supportsInt64());
+  auto typeGLPtr = _getPercentTypeGL(pctCatValPtr);
   boost::replace_first(shaderCode, "<domainType>", typeGLPtr->glslType());
   boost::replace_all(shaderCode,
                      "<domainTypeEnum>",
@@ -451,7 +450,7 @@ void ScaleAccumRender::toJSON(rapidjson::Value& obj,
 // PctAccum
 //
 ::GfxDriver::GL::TypeGLShPtr ScaleAccumRender::getPercentTypeGL() const {
-  return _getPercentTypeGL(_pctCatValPtr, _ctx.supportsInt64());
+  return _getPercentTypeGL(_pctCatValPtr);
 }
 const std::unique_ptr<AnyDataType>& ScaleAccumRender::getPercentCategoryVal() const {
   return _pctCatValPtr;

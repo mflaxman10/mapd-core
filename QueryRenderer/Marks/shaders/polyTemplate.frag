@@ -8,12 +8,6 @@ layout(location = 2) out uint idB;
 layout(location = 3) out int tableId;
 
 #define numid <numid>
-#if numid > 0
-#define inTid <inTidType>
-#define inTidEnum <inTidEnum>
-#else
-#define inTid int
-#endif
 
 layout(std140) uniform POLY_FRAG_UBO_TYPE_<uniqueUboSuffix> {
   int uTableId;
@@ -21,7 +15,7 @@ layout(std140) uniform POLY_FRAG_UBO_TYPE_<uniqueUboSuffix> {
   int uNodeIdx;
 };
 
-flat in inTid fPrimitiveId;
+flat in uint64_t fPrimitiveId;
 
 #define usePerVertColor <usePerVertColor>
 #if usePerVertColor == 1
@@ -49,17 +43,8 @@ void main() {
     color = vec4(fColor.rgb, fColor.a * fOpacity * fFillOpacity);
     // make sure the color is premultipled
     color.rgb *= color.a;
-#if inTidEnum == UNSIGNED_INT64_NV
     uvec2 vals = unpackUint2x32(fPrimitiveId);
     idA = vals[0];
     idB = vals[1];
-#elif inTidEnum == INT64_NV
-    ivec2 vals = unpackInt2x32(fPrimitiveId);
-    idA = uint(vals[0]);
-    idB = uint(vals[1]);
-#else
-    idA = fPrimitiveId;
-    idB = 0;
-#endif
     tableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));
 }

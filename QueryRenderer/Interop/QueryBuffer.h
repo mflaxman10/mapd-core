@@ -280,14 +280,12 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
     _setUsedBytes(numBytes);
   }
 
-  void setQueryDataLayout(const bool useInt64,
-                          const QueryDataLayoutShPtr& queryDataLayoutPtr,
+  void setQueryDataLayout(const QueryDataLayoutShPtr& queryDataLayoutPtr,
                           size_t usedBytes = 0,
                           size_t offsetBytes = 0) {
     CHECK(queryDataLayoutPtr && getType() == QueryBuffer::BufType::QUERY_RESULT_BUFFER);
     BaseQueryLayoutBuffer::setQueryDataLayout(queryDataLayoutPtr);
-    setBufferLayout(
-        queryDataLayoutPtr->convertToBufferLayout(useInt64), usedBytes, offsetBytes);
+    setBufferLayout(queryDataLayoutPtr->convertToBufferLayout(), usedBytes, offsetBytes);
   }
 
   void deleteAllQueryDataLayouts() {
@@ -308,8 +306,7 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
 template <>
 void QueryLayoutBuffer<::GfxDriver::GL::GLShaderStorageBuffer,
                        ::GfxDriver::GL::GLShaderBlockLayout>::
-    setQueryDataLayout(const bool useInt64,
-                       const QueryDataLayoutShPtr& queryDataLayoutPtr,
+    setQueryDataLayout(const QueryDataLayoutShPtr& queryDataLayoutPtr,
                        uint64_t usedBytes,
                        uint64_t offsetBytes);
 

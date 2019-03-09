@@ -187,7 +187,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
   const ::GfxDriver::GL::TypeGLShPtr& getTypeGL() override {
     if (!_cachedTypeGL) {
-      _cachedTypeGL = TypeToQueryDataTypeSelector<T>::getTypeGLPtr(_ctx.supportsInt64());
+      _cachedTypeGL = TypeToQueryDataTypeSelector<T>::getTypeGLPtr();
     }
     return _cachedTypeGL;
   }

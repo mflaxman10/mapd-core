@@ -65,20 +65,18 @@ QueryFramebuffer::QueryFramebuffer(const DeviceContext& deviceContext,
                                    bool doHitTest,
                                    bool doDepthTest,
                                    bool doStencil,
-                                   uint32_t numSamples,
-                                   const bool useInt64Id)
+                                   uint32_t numSamples)
     : _defaultDoHitTest(doHitTest)
     , _defaultDoDepthTest(doDepthTest)
     , _defaultDoStencil(doStencil)
     , _doHitTest(doHitTest)
     , _doDepthTest(doDepthTest)
     , _doStencil(doStencil) {
-  _init(deviceContext, width, height, numSamples, useInt64Id);
+  _init(deviceContext, width, height, numSamples);
 }
 
 QueryFramebuffer::QueryFramebuffer(QueryRenderCompositor* compositor,
                                    const DeviceContext& deviceContext,
-                                   const bool useInt64Id,
                                    const bool* overrideDepth,
                                    const bool* overrideStencil)
     // TODO(croot): Temporarily creating a way to override whether depth
@@ -95,7 +93,7 @@ QueryFramebuffer::QueryFramebuffer(QueryRenderCompositor* compositor,
     , _doHitTest(compositor->doHitTest())
     , _doDepthTest(overrideDepth ? *overrideDepth : compositor->doDepthTest())
     , _doStencil(overrideStencil ? *overrideStencil : compositor->doStencil()) {
-  _init(compositor, deviceContext, useInt64Id);
+  _init(compositor, deviceContext);
 }
 
 QueryFramebuffer::~QueryFramebuffer() {}
@@ -103,8 +101,7 @@ QueryFramebuffer::~QueryFramebuffer() {}
 void QueryFramebuffer::_init(const DeviceContext& deviceContext,
                              int32_t width,
                              int32_t height,
-                             uint32_t numSamples,
-                             const bool useInt64Id) {
+                             uint32_t numSamples) {
   auto& rsrcMgr = OpenGLContext::getGLFromDevice(deviceContext)->getResourceManager();
 
   _rgbaTex = createFboTexture2d(rsrcMgr, FboAttachment::Color, width, height, numSamples);
@@ -116,11 +113,9 @@ void QueryFramebuffer::_init(const DeviceContext& deviceContext,
         createFboTexture2d(rsrcMgr, FboAttachment::ID1A, width, height, numSamples);
     attachments.insert({GL_COLOR_ATTACHMENT1, _idTex1A});
 
-    if (useInt64Id) {
-      _idTex1B =
-          createFboTexture2d(rsrcMgr, FboAttachment::ID1B, width, height, numSamples);
-      attachments.insert({GL_COLOR_ATTACHMENT2, _idTex1B});
-    }
+    _idTex1B =
+        createFboTexture2d(rsrcMgr, FboAttachment::ID1B, width, height, numSamples);
+    attachments.insert({GL_COLOR_ATTACHMENT2, _idTex1B});
 
     _idTex2 = createFboTexture2d(rsrcMgr, FboAttachment::ID2, width, height, numSamples);
     attachments.insert({GL_COLOR_ATTACHMENT3, _idTex2});
@@ -141,8 +136,7 @@ void QueryFramebuffer::_init(const DeviceContext& deviceContext,
 }
 
 void QueryFramebuffer::_init(QueryRenderCompositor* compositor,
-                             const DeviceContext& deviceContext,
-                             const bool useInt64Id) {
+                             const DeviceContext& deviceContext) {
   auto& rsrcMgr = OpenGLContext::getGLFromDevice(deviceContext)->getResourceManager();
 
   _rgbaTex = compositor->createFboTexture2d(deviceContext, FboAttachment::Color);
@@ -152,10 +146,8 @@ void QueryFramebuffer::_init(QueryRenderCompositor* compositor,
     _idTex1A = compositor->createFboTexture2d(deviceContext, FboAttachment::ID1A);
     attachments.insert({GL_COLOR_ATTACHMENT1, _idTex1A});
 
-    if (useInt64Id) {
-      _idTex1B = compositor->createFboTexture2d(deviceContext, FboAttachment::ID1B);
-      attachments.insert({GL_COLOR_ATTACHMENT2, _idTex1B});
-    }
+    _idTex1B = compositor->createFboTexture2d(deviceContext, FboAttachment::ID1B);
+    attachments.insert({GL_COLOR_ATTACHMENT2, _idTex1B});
 
     _idTex2 = compositor->createFboTexture2d(deviceContext, FboAttachment::ID2);
     attachments.insert({GL_COLOR_ATTACHMENT3, _idTex2});

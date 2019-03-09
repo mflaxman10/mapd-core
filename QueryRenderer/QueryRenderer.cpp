@@ -637,12 +637,10 @@ void QueryRenderer::setWidthHeight(size_t width, size_t height) {
       _id1APixels->resize(width, height);
     }
 
-    if (_ctx->supportsInt64()) {
-      if (!_id1BPixels) {
-        _id1BPixels.reset(new Array2dui(width, height));
-      } else {
-        _id1BPixels->resize(width, height);
-      }
+    if (!_id1BPixels) {
+      _id1BPixels.reset(new Array2dui(width, height));
+    } else {
+      _id1BPixels->resize(width, height);
     }
 
     if (!_id2Pixels) {
@@ -759,10 +757,8 @@ void QueryRenderer::_createPbo(const std::set<GpuId>& usedGpus,
     auto heightToUse = (height < 0 ? _ctx->getHeight() : height);
     _pbo1Awk = (*qrmItr)->getInactiveRowIdMapPbo(widthToUse, heightToUse);
     _pbo1A = _pbo1Awk.lock();
-    if (_ctx->supportsInt64()) {
-      _pbo1Bwk = (*qrmItr)->getInactiveRowIdMapPbo(widthToUse, heightToUse);
-      _pbo1B = _pbo1Bwk.lock();
-    }
+    _pbo1Bwk = (*qrmItr)->getInactiveRowIdMapPbo(widthToUse, heightToUse);
+    _pbo1B = _pbo1Bwk.lock();
     _pbo2wk = (*qrmItr)->getInactiveTableIdMapPbo(widthToUse, heightToUse);
     _pbo2 = _pbo2wk.lock();
 
@@ -1029,8 +1025,7 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus,
     // update everything marked dirty before rendering
     _update();
 
-    if (_ctx->doHitTest() &&
-        ((!_pbo1A || !_pbo2) || (_ctx->supportsInt64() && !_pbo1B))) {
+    if (_ctx->doHitTest() && (!_pbo1A || !_pbo1B || !_pbo2)) {
       _createPbo(usedGpus);
     }
 
@@ -1157,8 +1152,7 @@ RawRenderData QueryRenderer::renderRawData() {
     _update();
 
     auto usedGpus = _ctx->getUsedGpus();
-    if (_ctx->doHitTest() &&
-        ((!_pbo1A || !_pbo2) || (_ctx->supportsInt64() && !_pbo1B))) {
+    if (_ctx->doHitTest() && (!_pbo1A || !_pbo1B || !_pbo2)) {
       _createPbo(usedGpus);
     }
 
@@ -1522,8 +1516,7 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
     }
 
     setWidthHeight(width, height);
-    if (_ctx->doHitTest() &&
-        ((!_pbo1A || !_pbo2) || (_ctx->supportsInt64() && !_pbo1B))) {
+    if (_ctx->doHitTest() && (!_pbo1A || !_pbo1B || !_pbo2)) {
       _createPbo({deviceContext.getGpuId()}, width, height);
     }
 

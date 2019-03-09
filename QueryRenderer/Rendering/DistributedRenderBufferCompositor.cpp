@@ -19,11 +19,10 @@ using ::GfxDriver::GL::OpenGLContext;
 namespace QueryRenderer {
 
 DistributedRenderBufferCompositor::DistributedRenderBufferCompositor(
-    QueryFramebuffer& framebuffer,
-    const bool supportsInt64)
+    QueryFramebuffer& framebuffer)
     : _framebuffer(framebuffer) {
   CHECK_EQ(framebuffer.getNumSamples(), 1);
-  _initResources(supportsInt64);
+  _initResources();
 }
 
 DistributedRenderBufferCompositor::~DistributedRenderBufferCompositor() {
@@ -32,7 +31,7 @@ DistributedRenderBufferCompositor::~DistributedRenderBufferCompositor() {
   DeviceContext::ContextGuard ctx_guard(&_framebuffer.getDeviceContext(), false);
 }
 
-void DistributedRenderBufferCompositor::_initResources(const bool supportsInt64) {
+void DistributedRenderBufferCompositor::_initResources() {
   const auto& deviceContext = _framebuffer.getDeviceContext();
 
   DeviceContext::ContextGuard ctx_guard(&deviceContext, true);
@@ -68,10 +67,8 @@ void DistributedRenderBufferCompositor::_initResources(const bool supportsInt64)
       rsrcMgr, FboAttachment::Color, width, height, 1);
   _id1ATexture = QueryFramebuffer::createFboTexture2d(
       rsrcMgr, FboAttachment::ID1A, width, height, 1);
-  if (supportsInt64) {
-    _id1BTexture = QueryFramebuffer::createFboTexture2d(
-        rsrcMgr, FboAttachment::ID1B, width, height, 1);
-  }
+  _id1BTexture = QueryFramebuffer::createFboTexture2d(
+      rsrcMgr, FboAttachment::ID1B, width, height, 1);
   _id2Texture =
       QueryFramebuffer::createFboTexture2d(rsrcMgr, FboAttachment::ID2, width, height, 1);
 }

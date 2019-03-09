@@ -154,8 +154,7 @@ class QueryRenderCompositor {
                         const size_t numSamples,
                         const bool doHitTest,
                         const bool doDepthTest,
-                        const bool doStencil,
-                        const bool supportsInt64);
+                        const bool doStencil);
 
   ~QueryRenderCompositor();
 

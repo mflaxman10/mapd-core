@@ -18,30 +18,17 @@
 #define outTyEnum <outTyEnum>
 
 #define numid <numid>
-#if numid > 0
-#define inTid <inTidType>
-#define inTidEnum <inTidEnum>
-#else
-#define inTid int
-#endif
 #define usePerVertId <usePerVertId>
-
-#if EXT_GL_NV_gpu_shader5 == 1 || EXT_GL_AMD_gpu_shader_int64 == 1 || \
-    EXT_GL_ARB_gpu_shader5 == 1
-#define EXP_TYPE uint64_t
-#else
-#define EXP_TYPE uint
-#endif
 
 #if usePerVertId == 1 || useSSBO == 0
 #if numid >= 1
-in inTid id;
+in uint64_t id;
 #endif
 #if numid >= 2
-in inTid id1;
+in uint64_t id1;
 #endif
 #if numid >= 3
-in inTid id2;
+in uint64_t id2;
 #endif
 #endif
 
@@ -121,28 +108,28 @@ layout(std140) uniform LINE_VERT_UBO_TYPE_<uniqueUboSuffix> {
   int id_offsets[numid - 1];
 #endif
 
-  EXP_TYPE x_ExpScale;
-  EXP_TYPE y_ExpScale;
+  uint64_t x_ExpScale;
+  uint64_t y_ExpScale;
 
 #if useUstrokeColor == 1
   inTstrokeColor strokeColor;
 #endif
-  EXP_TYPE strokeColor_ExpScale;
+  uint64_t strokeColor_ExpScale;
 
 #if useUopacity == 1
   inTopacity opacity;
 #endif
-  EXP_TYPE opacity_ExpScale;
+  uint64_t opacity_ExpScale;
 
 #if useUstrokeWidth == 1
   inTstrokeWidth strokeWidth;
 #endif
-  EXP_TYPE strokeWidth_ExpScale;
+  uint64_t strokeWidth_ExpScale;
 
 #if useUstrokeOpacity == 1
   inTstrokeOpacity strokeOpacity;
 #endif
-  EXP_TYPE strokeOpacity_ExpScale;
+  uint64_t strokeOpacity_ExpScale;
 
 #if useUlineJoin == 1
   int lineJoin;
@@ -151,7 +138,7 @@ layout(std140) uniform LINE_VERT_UBO_TYPE_<uniqueUboSuffix> {
 #if useUmiterLimit == 1
   inTmiterLimit miterLimit;
 #endif
-  EXP_TYPE miterLimit_ExpScale;
+  uint64_t miterLimit_ExpScale;
 
 #if useSSBO == 1
   int uSSBOIndexBase;
@@ -163,7 +150,7 @@ layout(std140) uniform LINE_VERT_UBO_TYPE_<uniqueUboSuffix> {
 // TODO(croot): create general conversion utilities somewhere
 // that can be added via #include
 #define NULL_DECIMAL (int64_t(1) << 63)
-double convertDecimalToDouble(in int64_t val, in EXP_TYPE scale) {
+double convertDecimalToDouble(in int64_t val, in uint64_t scale) {
   double rtn = double(val);
   if (val != NULL_DECIMAL) {
     rtn /= double(scale);
@@ -252,7 +239,7 @@ vec2 NDCtoScreen(in float x, in float y) {
 
 // TODO(scb): can I merge opacity and stroke opacity?
 
-out inTid gId;
+out uint64_t gId;
 out float gOpacity;
 out vec4 gColor;
 out float gStrokeWidth;

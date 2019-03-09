@@ -11,12 +11,6 @@ layout(location = 2) out uint idB;
 layout(location = 3) out int tableId;
 
 #define numid <numid>
-#if numid > 0
-#define inTid <inTidType>
-#define inTidEnum <inTidEnum>
-#else
-#define inTid int
-#endif
 
 layout(std140) uniform SYMBOL_FRAG_UBO_TYPE_<uniqueUboSuffix> {
   int uTableId;
@@ -25,7 +19,7 @@ layout(std140) uniform SYMBOL_FRAG_UBO_TYPE_<uniqueUboSuffix> {
 };
 
 // start input data
-flat in inTid fId;
+flat in uint64_t fId;
 flat in vec4 fColor;
 #if isCircle == 1
 flat in float fWidth;
@@ -76,17 +70,8 @@ void main() {
   vec4 fragColor = getFragColor(fColor);
   fragColor.a *= alpha;
   color = vec4(fragColor.rgb * fragColor.a, fragColor.a);
-#if inTidEnum == UNSIGNED_INT64_NV
   uvec2 vals = unpackUint2x32(fId);
   idA = vals[0];
   idB = vals[1];
-#elif inTidEnum == INT64_NV
-  ivec2 vals = unpackInt2x32(fId);
-  idA = uint(vals[0]);
-  idB = uint(vals[1]);
-#else
-  idA = fId;
-  idB = 0;
-#endif
   tableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));
 }

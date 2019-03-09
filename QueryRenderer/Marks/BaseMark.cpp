@@ -879,8 +879,6 @@ void BaseMark::_insertAccumulationShaderCode(std::string& vertSrc, std::string& 
 void BaseMark::_setKeyInShaderSrc(std::string& shaderSrc) {
   bool useKey = _key.hasVboPtr();
   boost::replace_first(shaderSrc, "<useKey>", std::to_string(useKey));
-
-  ShaderUtils::setRenderPropertyTypeInShaderSrc(_key, shaderSrc);
 }
 
 void BaseMark::_bindUniformProperties(GLShader* activeShader) {
@@ -1519,7 +1517,7 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
   //    #else
   //      in inTx x;
   //    #endif
-  //      uniform EXP_TYPE x_ExpScale;
+  //      uniform uint64_t x_ExpScale;
   //
   //    The x_ExpScale is an additional scale used by decimal attributes. Decimals are
   //    defined as int64_t with a scale to convert that int into a floating-point value.
@@ -1667,11 +1665,6 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
   for (auto& shaderSrc : shaderSrcs) {
     // set the number of separate rowids we need to handle
     boost::replace_first(shaderSrc, "<numid>", std::to_string(_ids.size()));
-
-    if (_ids.size()) {
-      ShaderUtils::setRenderPropertyTypeInShaderSrc(_ids[0], shaderSrc);
-      ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(_ids[0], shaderSrc, false);
-    }
   }
 
   // now inject extra function calls on the property. This can be done either via

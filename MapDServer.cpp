@@ -39,7 +39,6 @@
 #include "Shared/MapDProgramOptions.h"
 #include "Shared/file_delete.h"
 #include "Shared/mapd_shared_ptr.h"
-#include "Shared/measure.h"
 #include "Shared/scope.h"
 
 #include "Licensing/AWSMarketplace.h"
@@ -63,6 +62,7 @@ using namespace ::apache::thrift::transport;
 extern unsigned g_connect_timeout;
 extern unsigned g_recv_timeout;
 extern unsigned g_send_timeout;
+extern bool g_cache_string_hash;
 extern size_t g_leaf_count;
 extern size_t g_compression_limit_bytes;
 
@@ -425,6 +425,11 @@ void MapDProgramOptions::fillOptions(po::options_description& desc) {
   desc.add_options()("db-query-list",
                      po::value<std::string>(&db_query_file),
                      "Path to file containing OmniSci queries");
+  desc.add_options()("cache-string-hash",
+                     po::value<bool>(&g_cache_string_hash)
+                         ->default_value(g_cache_string_hash)
+                         ->implicit_value(true),
+                     "Enable chache to store hashes in string dictionary server");
 #ifdef HAVE_RENDERING
   desc.add_options()("rendering",
                      po::value<bool>(&enable_rendering)

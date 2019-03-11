@@ -32,6 +32,7 @@ void throw_sds_exception(const std::string& errstr) {
   throw ex;
 }
 
+bool g_sds_cache_string_hash{false};
 namespace {
 
 class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
@@ -187,7 +188,9 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
 
     auto clock_begin = timer_start();
     const auto it_ok = string_dictionaries_.emplace(
-        ref, boost::make_unique<StringDictionary>(dict_path.string(), is_temp, true));
+        ref,
+        boost::make_unique<StringDictionary>(
+            dict_path.string(), is_temp, true, g_sds_cache_string_hash));
     if (!it_ok.second) {
       throw_sds_exception("Duplicate dict_ref " + std::to_string(ref.dbId) + "+" +
                           std::to_string(ref.dictId));
@@ -219,6 +222,12 @@ void parse_command_line(int argc, char** argv, std::string& base_path, int& port
   desc.add_options()(
       "path", po::value<std::string>(&base_path), "Base path for dictionary storage");
   desc.add_options()("port", po::value<int>(&port)->default_value(port), "Port number");
+  desc.add_options()("cache-string-hash",
+                     po::value<bool>(&g_sds_cache_string_hash)
+                         ->default_value(g_sds_cache_string_hash)
+                         ->implicit_value(true),
+                     "Enable chache to store hashes in string dictionary server");
+
   po::variables_map vm;
 
   po::store(po::command_line_parser(argc, argv).options(desc).run(), vm);

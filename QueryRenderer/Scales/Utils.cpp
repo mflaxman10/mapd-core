@@ -121,7 +121,7 @@ std::string getScaleNameFromJSONObj(const JSONLocation& json_loc) {
 
 ScaleType getScaleTypeFromJSONObj(const JSONLocation& json_loc) {
   // TODO(croot): expose default as a static attr.
-  ScaleType rtn = ScaleType::LINEAR;
+  ScaleType rtn = ScaleType::kLinear;
 
   RUNTIME_EX_ASSERT(json_loc.isObject(),
                     RapidJSONUtils::createJsonParseError(
@@ -136,19 +136,19 @@ ScaleType getScaleTypeFromJSONObj(const JSONLocation& json_loc) {
                               "\" property in scale objects must be a string."));
     std::string strScaleType(type_loc.getString());
     if (strScaleType == "linear") {
-      rtn = ScaleType::LINEAR;
+      rtn = ScaleType::kLinear;
     } else if (strScaleType == "log") {
-      rtn = ScaleType::LOG;
+      rtn = ScaleType::kLog;
     } else if (strScaleType == "pow") {
-      rtn = ScaleType::POW;
+      rtn = ScaleType::kPow;
     } else if (strScaleType == "sqrt") {
-      rtn = ScaleType::SQRT;
+      rtn = ScaleType::kSqrt;
     } else if (strScaleType == "ordinal") {
-      rtn = ScaleType::ORDINAL;
+      rtn = ScaleType::kOrdinal;
     } else if (strScaleType == "quantize") {
-      rtn = ScaleType::QUANTIZE;
+      rtn = ScaleType::kQuantize;
     } else if (strScaleType == "threshold") {
-      rtn = ScaleType::THRESHOLD;
+      rtn = ScaleType::kThreshold;
     } else {
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
           type_loc, "Scale type \"" + strScaleType + "\" is not a supported type."));
@@ -185,9 +185,9 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const JSONLocation& json_loc,
     AnyDataType domainAnyType, itemAnyType;
     size_t startIdx = 0;
     switch (scaleType) {
-      case ScaleType::LOG:
-      case ScaleType::SQRT:
-      case ScaleType::POW:
+      case ScaleType::kLog:
+      case ScaleType::kSqrt:
+      case ScaleType::kPow:
         // TODO(croot): support float?
         domainAnyType.set(QueryDataType::DOUBLE, double(0));
         startIdx = 0;
@@ -222,7 +222,7 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const JSONLocation& json_loc,
   }
 
   auto accumType = getScaleAccumulatorTypeFromJSONObj(json_loc);
-  if (accumType == AccumulatorType::DENSITY) {
+  if (accumType == AccumulatorType::kDensity) {
     domainType =
         RapidJSONUtils::getHigherPriorityDataType(domainType, QueryDataType::FLOAT);
   }
@@ -291,7 +291,7 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
   // scale type. Since a refactor regarding a decoupling of json parser and operators,
   // I'll leave save that for then rather than deal with it now.
   switch (scaleType) {
-    case ScaleType::ORDINAL: {
+    case ScaleType::kOrdinal: {
       const auto default_loc = json_loc.getMember(JSONSchema_v1::Scales::kDefaultProp);
       if (default_loc.isValid()) {
         auto itemType = RapidJSONUtils::getDataTypeFromJSONObj(default_loc);
@@ -331,17 +331,17 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
 namespace {
 ::GfxDriver::ColorType getColorTypeFromScaleInterpType(const ScaleInterpType interpType) {
   switch (interpType) {
-    case ScaleInterpType::InterpolateRgb:
+    case ScaleInterpType::kRgb:
       return ::GfxDriver::ColorType::RGBA;
-    case ScaleInterpType::InterpolateHsl:
-    case ScaleInterpType::InterpolateHslLong:
+    case ScaleInterpType::kHsl:
+    case ScaleInterpType::kHslLong:
       return ::GfxDriver::ColorType::HSL;
-    case ScaleInterpType::InterpolateLab:
+    case ScaleInterpType::kLab:
       return ::GfxDriver::ColorType::LAB;
-    case ScaleInterpType::InterpolateHcl:
-    case ScaleInterpType::InterpolateHclLong:
+    case ScaleInterpType::kHcl:
+    case ScaleInterpType::kHclLong:
       return ::GfxDriver::ColorType::HCL;
-    case ScaleInterpType::UNDEFINED:
+    case ScaleInterpType::kUndefined:
       return ::GfxDriver::ColorType::INVALID;
   }
   return ::GfxDriver::ColorType::INVALID;
@@ -353,7 +353,7 @@ ScaleInterpType getScaleInterpTypeFromJSONObj(const JSONLocation& json_loc) {
       << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
   auto interp_loc = json_loc.getMember(JSONSchema_v1::Scales::kInterpolatorProp);
   if (!interp_loc.isValid()) {
-    return ScaleInterpType::UNDEFINED;
+    return ScaleInterpType::kUndefined;
   }
 
   RUNTIME_EX_ASSERT(
@@ -384,7 +384,7 @@ ScaleInterpType getScaleInterpTypeFromJSONObj(const JSONLocation& json_loc) {
       "Interpolator \"" + strVal +
           "\" is not a supported interpolator type. Supported validators are [" +
           boost::algorithm::join(getScaleInterpTypes(), ", ") + "]"));
-  return ScaleInterpType::UNDEFINED;
+  return ScaleInterpType::kUndefined;
 }
 
 std::pair<::GfxDriver::ColorType, ScaleInterpType> getScaleRangeColorTypeFromJSONObj(
@@ -408,7 +408,7 @@ std::pair<::GfxDriver::ColorType, ScaleInterpType> getScaleRangeColorTypeFromJSO
 }
 
 AccumulatorType getScaleAccumulatorTypeFromJSONObj(const JSONLocation& json_loc) {
-  auto rtn = AccumulatorType::UNDEFINED;
+  auto rtn = AccumulatorType::kUndefined;
   const auto accum_loc = json_loc.getMember(JSONSchema_v1::Scales::kAccumulatorProp);
   if (accum_loc.isValid()) {
     auto item_type = RapidJSONUtils::getDataTypeFromJSONObj(accum_loc, true);
@@ -423,15 +423,15 @@ AccumulatorType getScaleAccumulatorTypeFromJSONObj(const JSONLocation& json_loc)
     auto accum_type_str = makeUpperCase(accum_loc.getString());
 
     if (accum_type_str == "MIN") {
-      rtn = AccumulatorType::MIN;
+      rtn = AccumulatorType::kMin;
     } else if (accum_type_str == "MAX") {
-      rtn = AccumulatorType::MAX;
+      rtn = AccumulatorType::kMax;
     } else if (accum_type_str == "BLEND") {
-      rtn = AccumulatorType::BLEND;
+      rtn = AccumulatorType::kBlend;
     } else if (accum_type_str == "DENSITY") {
-      rtn = AccumulatorType::DENSITY;
+      rtn = AccumulatorType::kDensity;
     } else if (accum_type_str == "PCT") {
-      rtn = AccumulatorType::PCT;
+      rtn = AccumulatorType::kPct;
     } else {
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
           accum_loc,
@@ -449,12 +449,12 @@ bool isScaleDomainCompatible(const ScaleType scaleType, const QueryDataType doma
   // otherwise we'd have to do template specializations, which would require a lot
   // of extra code, so keeping here for now.
   switch (scaleType) {
-    case ScaleType::LOG:
-    case ScaleType::POW:
-    case ScaleType::SQRT:
+    case ScaleType::kLog:
+    case ScaleType::kPow:
+    case ScaleType::kSqrt:
       return (domainType == QueryDataType::DOUBLE || domainType == QueryDataType::FLOAT);
-    case ScaleType::QUANTIZE:
-    case ScaleType::THRESHOLD:
+    case ScaleType::kQuantize:
+    case ScaleType::kThreshold:
       return (domainType == QueryDataType::UINT || domainType == QueryDataType::INT ||
               domainType == QueryDataType::UINT64 || domainType == QueryDataType::INT64 ||
               domainType == QueryDataType::FLOAT || domainType == QueryDataType::DOUBLE);

@@ -122,60 +122,28 @@ class ScaleRef : public BaseScaleRef {
     return _scalePtr->getRangeDataType();
   }
 
-  const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL() override {
+  const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL() const override {
     _verifyScalePointer();
     if (_coercedDomainData) {
       return _coercedDomainData->getTypeGL();
     }
 
-    return _scalePtr->getDomainTypeGL();
+    return _scalePtr->getDomainTypeGL(false);
   }
 
-  const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL() override {
+  const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL() const override {
     _verifyScalePointer();
     if (_coercedRangeData) {
       return _coercedRangeData->getTypeGL();
     }
 
-    return _scalePtr->getRangeTypeGL();
+    return _scalePtr->getRangeTypeGL(false);
   }
 
   std::string getGLSLCode(const std::string& extraSuffix) override {
     _verifyScalePointer();
-
-    const bool coerceDomain = (_coercedDomainData != nullptr);
-    const bool coerceRange = (_coercedRangeData != nullptr);
-    const bool overridePctAccum =
-        (_scalePtr->getAccumulatorType() == AccumulatorType::PCT && _pctCatValPtr);
-
-    // force to ignore the domain of the original scale
-    std::string shaderCode = _scalePtr->getGLSLCode(
-        extraSuffix, !coerceDomain, !coerceRange, !overridePctAccum, true);
-
-    if (overridePctAccum && _scalePtr->getAccumRender() != nullptr) {
-      _scalePtr->getAccumRender()->updatePercentShaderSrc(
-          shaderCode, _pctCatValPtr, _pctMarginValPtr);
-    }
-
-    if (coerceDomain) {
-      boost::replace_first(
-          shaderCode, "<domainType>", _coercedDomainData->getTypeGL()->glslType());
-      boost::replace_all(shaderCode,
-                         "<domainTypeEnum>",
-                         std::to_string(static_cast<int>(
-                             _coercedDomainData->getTypeGL()->glslGLType())));
-    }
-
-    if (coerceRange) {
-      boost::replace_first(
-          shaderCode, "<rangeType>", _coercedRangeData->getTypeGL()->glslType());
-      boost::replace_all(
-          shaderCode,
-          "<rangeTypeEnum>",
-          std::to_string(static_cast<int>(_coercedRangeData->getTypeGL()->glslGLType())));
-    }
-
-    return shaderCode;
+    std::string shader_code = _scalePtr->getGLSLCode(this, extraSuffix, true);
+    return shader_code;
   }
 
   void updateScaleRef(const ScaleShPtr& scalePtr) override {
@@ -233,14 +201,6 @@ class ScaleRef : public BaseScaleRef {
       }
     }
 
-    // FIXME(scb): see comment in ScaleAccumRender::bindUniforms for discussion
-    bool useAccum = true;
-    if (accumRender && accumRender->getType() == AccumulatorType::PCT && _pctCatValPtr) {
-      accumRender->bindPercentUniforms(
-          shader, extraSuffix, _pctCatValPtr, _pctMarginValPtr);
-      useAccum = false;
-    }
-
     if (coerceRange) {
       shader.setUniformAttribute(_scalePtr->getRangeGLSLUniformName() + extraSuffix,
                                  _coercedRangeData->getVectorDataRef());
@@ -255,10 +215,21 @@ class ScaleRef : public BaseScaleRef {
       }
     }
 
+    // extraSuffix comes from the renderProperty allowing the shader to hold more
+    // than one instance of the scale (e.g. "_x" and "_y" for quantitative scales)
     _scalePtr->bindUniforms(
-        shader, extraSuffix, !coerceDomain, !coerceRange, useAccum, true, sql_type_info);
-    _scalePtr->bindSubroutines(
-        shader, subroutineMap, extraSuffix, !coerceDomain, !coerceRange, useAccum, true);
+        shader, extraSuffix, !coerceDomain, !coerceRange, true, sql_type_info);
+    _scalePtr->bindSubroutines(shader, subroutineMap, extraSuffix, false);
+
+    if (accumRender) {
+      if (accumRender->getType() == AccumulatorType::kPct && _pctCatValPtr) {
+        accumRender->bindUniforms(
+            shader, extraSuffix, _pctCatValPtr.get(), _pctMarginValPtr.get());
+      } else {
+        accumRender->bindUniforms(shader, extraSuffix, nullptr, nullptr);
+      }
+      accumRender->bindScaleSubroutines(subroutineMap);
+    }
   }
 
   BaseScaleDomainRangeData* getDomainData() final {
@@ -317,7 +288,8 @@ class ScaleRef : public BaseScaleRef {
 
     const bool isQuantScale = isQuantitativeScale(_scalePtr->getType());
     auto accumRender = _scalePtr->getAccumRender();
-    const bool isPctAccum = accumRender && accumRender->getType() == AccumulatorType::PCT;
+    const bool isPctAccum =
+        accumRender && accumRender->getType() == AccumulatorType::kPct;
 
     if (updateDomain && !isPctAccum) {
       BaseScaleDomainRangeData* domainDataPtr = _scalePtr->getDomainData(true);

@@ -1,6 +1,8 @@
 #ifndef QUERYRENDERER_SCALES_TYPES_H_
 #define QUERYRENDERER_SCALES_TYPES_H_
 
+#include "../Utils/EnumBitmaskOps.h"
+
 #include <functional>
 #include <memory>
 #include <vector>
@@ -8,58 +10,57 @@
 namespace QueryRenderer {
 
 enum class ScaleType {
-  LINEAR = 0,
-  LOG,
-  POW,
-  SQRT,
-  ORDINAL,
-  QUANTIZE,
-  THRESHOLD,
-  UNDEFINED
+  kLinear,
+  kLog,
+  kPow,
+  kSqrt,
+  kOrdinal,
+  kQuantize,
+  kThreshold,
+  kUndefined
 };
-enum class ScaleInterpType {
-  InterpolateRgb = 0,
-  InterpolateHsl,
-  InterpolateHslLong,
-  InterpolateLab,
-  InterpolateHcl,
-  InterpolateHclLong,
-  UNDEFINED
+enum class ScaleInterpType { kRgb, kHsl, kHslLong, kLab, kHcl, kHclLong, kUndefined };
+
+/**
+ * AccumlatorType is used as both an explicit identifier, as well
+ * as a type support mask returned by Scales
+ * */
+enum class AccumulatorType : uint8_t {
+  kUndefined = 0x00,
+  kMin = 0x01,
+  kMax = 0x02,
+  kBlend = 0x04,
+  kPct = 0x08,
+  kDensity = 0x10,
+  kAll = 0xFF
 };
 
-enum class AccumulatorType : uint8_t {
-  MIN = 0x01,
-  MAX = 0x02,
-  BLEND = 0x04,
-  PCT = 0x08,
-  DENSITY = 0x10,
-  UNDEFINED = DENSITY + 1,
-  ALL = 0xFF
-};
+ENABLE_BITMASK_OPS(AccumulatorType)
 
 // Domain / range validity flags
 enum class ScaleDRChangedFlags : uint8_t {
-  None = 0,
-  DomainSize = 1,
-  DomainVals = 2,
-  Domain = 3,  // DomainSize | DomainVals
-  RangeSize = 4,
-  RangeVals = 8,
-  Range = 12  // RangeSize | RangeVals
+  kNone = 0x00,
+  kDomainSize = 0x01,
+  kDomainVals = 0x02,
+  kDomain = 0x03,  // DomainSize | DomainVals
+  kRangeSize = 0x04,
+  kRangeVals = 0x08,
+  kRange = 0x0C  // RangeSize | RangeVals
 };
-inline ScaleDRChangedFlags operator&(ScaleDRChangedFlags lhs, ScaleDRChangedFlags rhs) {
-  return static_cast<ScaleDRChangedFlags>(static_cast<uint8_t>(lhs) &
-                                          static_cast<uint8_t>(rhs));
-}
-inline ScaleDRChangedFlags operator|(ScaleDRChangedFlags lhs, ScaleDRChangedFlags rhs) {
-  return static_cast<ScaleDRChangedFlags>(static_cast<uint8_t>(lhs) |
-                                          static_cast<uint8_t>(rhs));
-}
-inline ScaleDRChangedFlags& operator|=(ScaleDRChangedFlags& lhs,
-                                       ScaleDRChangedFlags rhs) {
-  lhs = lhs | rhs;
-  return lhs;
-}
+
+ENABLE_BITMASK_OPS(ScaleDRChangedFlags)
+
+enum class ScaleShaderUpdateFlags : uint8_t {
+  kNone = 0x00,
+  kTemplate = 0x01,
+  kDomain = 0x02,
+  kRange = 0x04,
+  kNumDomains = 0x08,
+  kNumRanges = 0x10,
+  kAll = 0xFF
+};
+
+ENABLE_BITMASK_OPS(ScaleShaderUpdateFlags)
 
 class BaseScaleDomainRangeData;
 using ScaleDomainRangeDataUqPtr = std::unique_ptr<BaseScaleDomainRangeData>;

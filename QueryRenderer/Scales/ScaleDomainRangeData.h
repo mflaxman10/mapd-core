@@ -54,7 +54,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
   ScaleDRChangedFlags initializeFromJSONObj(const JSONLocation& json_loc,
                                             const ScaleType type,
                                             ValidateFuncT<T> validateValFunc) {
-    ScaleDRChangedFlags changed_flags = ScaleDRChangedFlags::None;
+    ScaleDRChangedFlags changed_flags = ScaleDRChangedFlags::kNone;
     bool isObject = false;
     bool isString = false;
     QueryDataTableShPtr tablePtr;
@@ -140,14 +140,11 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
       // values if the scale's values changed, which means
       // we need to distinguish between when the size of the
       // data changed vs only the values changed.
-
-      // valsChanged = true;
-      // sizeChanged = (prevSz != newSz);
       changed_flags =
-          _isDomain ? ScaleDRChangedFlags::DomainVals : ScaleDRChangedFlags::RangeVals;
+          _isDomain ? ScaleDRChangedFlags::kDomainVals : ScaleDRChangedFlags::kRangeVals;
       if (prevSz != newSz) {
-        changed_flags |=
-            _isDomain ? ScaleDRChangedFlags::DomainSize : ScaleDRChangedFlags::RangeSize;
+        changed_flags |= _isDomain ? ScaleDRChangedFlags::kDomainSize
+                                   : ScaleDRChangedFlags::kRangeSize;
       }
     } else {
       updateJSONPath(json_loc.getPathRef(), false);
@@ -272,7 +269,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     // TODO(scb): replace with
     if (tableType == QueryDataTableType::EMBEDDED) {
       // TODO(scb): replace explicit scale type checks with supports / capabilities flags
-      if (type == ScaleType::LINEAR || type == ScaleType::QUANTIZE) {
+      if (type == ScaleType::kLinear || type == ScaleType::kQuantize) {
         try {
           _dataVector = _getDataFromEmbeddedDataRef(columnNames, dataRefPtr.get());
         } catch (std::exception& e) {
@@ -340,7 +337,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
       _setupWidthHeightPropCB(lowercase);
     } else {
       _unsubscribePropCB();
-      if (type == ScaleType::ORDINAL && (lowercase == "symbol")) {
+      if (type == ScaleType::kOrdinal && (lowercase == "symbol")) {
         _dataVector = std::vector<T>(static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE));
         for (int i = 0; i < static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE); ++i) {
           _dataVector[i] = static_cast<T>(i);

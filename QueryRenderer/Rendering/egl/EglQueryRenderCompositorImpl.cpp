@@ -279,7 +279,7 @@ void EglQueryRenderCompositorImpl::CudaStateGuard::unmapAllCudaRsrcs() {
 
 const int EglQueryRenderCompositorImpl::maxAccumColors = static_cast<int>(
     ScaleAccumRender::convertNumTexturesToNumVals(ScaleAccumRender::maxTextures,
-                                                  AccumulatorType::BLEND));
+                                                  AccumulatorType::kBlend));
 
 EglQueryRenderCompositorImpl::EglQueryRenderCompositorImpl(
     QueryRenderManager* prnt,

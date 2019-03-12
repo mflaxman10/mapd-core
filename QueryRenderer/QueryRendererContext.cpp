@@ -660,7 +660,7 @@ std::string QueryRendererContext::getVegaMetaData() const {
                   const auto scales = markConfig->getScaleRefs();
                   for (const auto& scale : scales) {
                     if ((scale->hasDataRef() ||
-                         scale->getAccumulatorType() == AccumulatorType::DENSITY) &&
+                         scale->getAccumulatorType() == AccumulatorType::kDensity) &&
                         visited_scales.find(scale->getName()) == visited_scales.end()) {
                       if (!arrval) {
                         arrval =

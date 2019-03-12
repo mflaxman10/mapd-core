@@ -888,8 +888,9 @@ void RenderProperty<::GfxDriver::ColorUnion, 1>::_updateScalePtr(
 
   const bool scaleAccumulation = _checkAccumulator(scalePtr);
   const bool scaleDensityPctAccumulation =
-      (scaleAccumulation && (scalePtr->getAccumulatorType() == AccumulatorType::DENSITY ||
-                             scalePtr->getAccumulatorType() == AccumulatorType::PCT));
+      (scaleAccumulation &&
+       (scalePtr->getAccumulatorType() == AccumulatorType::kDensity ||
+        scalePtr->getAccumulatorType() == AccumulatorType::kPct));
 
   auto inTypeToUse = _inType;
   if (inTypeToUse) {
@@ -901,7 +902,7 @@ void RenderProperty<::GfxDriver::ColorUnion, 1>::_updateScalePtr(
       auto accumRender = scalePtr->getAccumRender();
       CHECK(accumRender);
       // FIXME(scb): accum renderer should handle this logic
-      if (scaleAccumulation && accumRender->getType() == AccumulatorType::PCT) {
+      if (scaleAccumulation && accumRender->getType() == AccumulatorType::kPct) {
         inTypeToUse = accumRender->getPercentTypeGL();
       } else {
         inTypeToUse = scalePtr->getDomainTypeGL();

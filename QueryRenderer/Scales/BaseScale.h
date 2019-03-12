@@ -13,12 +13,11 @@ using ScaleImplUqPtr = std::unique_ptr<ScaleImplBase>;
 
 class BaseScale : public JSONRefObject {
  public:
-  enum class ScaleShaderType { QUANTITATIVE, ORDINAL, QUANTIZE, THRESHOLD };
+  enum class ScaleShaderType : uint8_t { kQuantitative, kOrdinal, kQuantize, kThreshold };
 
   struct BindOptions {
     bool useDomain;
     bool useRange;
-    bool useAccumAttrs;
     bool useAccum;
     bool useNull;
   };
@@ -46,7 +45,11 @@ class BaseScale : public JSONRefObject {
   //
   // Accumulation rendering
   //
-  uint8_t getValidAccumTypeMask() const;
+  // Support flags. Kept direct for now. Will move to bitflags if
+  // necessary in the future.
+  AccumulatorType getValidAccumTypeMask() const;
+  bool supportsAccumNulls() const;
+
   AccumulatorType getAccumulatorType() const;
   bool hasAccumulator() const;
 
@@ -68,8 +71,13 @@ class BaseScale : public JSONRefObject {
   // called by RenderProperty.
   QueryDataType getPrimaryDomainDataType() const;
 
-  const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL();
-  const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL();
+  // When getOrig == false, returns the TypeGL to use. In cases with an override type
+  // (e.g. uint for string data), it returns the override type.
+  // This flag exists due to external callers that expected the non-override return,
+  // particularly in RenderProperty.
+  // FIXME(scb): continue cleaning up external callers so getOrig is not required.
+  const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL(bool getOrig = true);
+  const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL(bool getOrig = true);
 
   // DomainRangeData accessors
   const BaseScaleDomainRangeData* getDomainData(const bool getOrig = false) const;
@@ -91,16 +99,12 @@ class BaseScale : public JSONRefObject {
   //
   // Shader code
   //
-  std::string getScaleGLSLFuncName(const std::string& extraSuffix,
-                                   const bool useAccumulator);
+  std::string getScaleGLSLFuncName(const std::string& extraSuffix, bool useAccumulator);
 
-  // called by ScaleRef only (from Marks)
-  // useDomain and useRange are only used when building accumulation shaders
-  std::string getGLSLCode(const std::string& extraSuffix,
-                          const bool useDomain,
-                          const bool useRange,
-                          const bool useAccumAttrs,
-                          const bool useAccum);
+  // Called by ScaleRef (from Marks) and ScaleAccumRender
+  std::string getGLSLCode(const BaseScaleRef* refPtr,
+                          const std::string& extraSuffix,
+                          bool useAccum);
 
   std::string getDomainGLSLTypeName(const std::string& extraSuffix = "") {
     return "domainType_" + _name + extraSuffix;
@@ -112,21 +116,17 @@ class BaseScale : public JSONRefObject {
   std::string getDomainGLSLUniformName() { return "uDomains_" + _name; }
   std::string getRangeGLSLUniformName() { return "uRanges_" + _name; }
 
-  void bindSubroutines(::GfxDriver::GL::GLShader& shader,
-                       std::unordered_map<std::string, std::string>& subroutineMap,
-                       const std::string& extraSuffix,
-                       bool useDomain,
-                       bool useRange,
-                       bool useAccumAttrs,
-                       bool useAccum);
-
   void bindUniforms(::GfxDriver::GL::GLShader& shader,
                     const std::string& extraSuffix,
                     bool useDomain,
                     bool useRange,
-                    bool useAccumAttrs,
                     bool useAccum,
                     const SQLTypeInfo* sql_type_info_ptr);
+
+  void bindSubroutines(::GfxDriver::GL::GLShader& shader,
+                       std::unordered_map<std::string, std::string>& subroutineMap,
+                       const std::string& extraSuffix,
+                       bool isAccumFinalPass);
 
   //
   // Change notification
@@ -134,10 +134,10 @@ class BaseScale : public JSONRefObject {
   bool hasPropertiesChanged() const;
 
   bool hasDomainDataChanged() const {
-    return (_drChangedFlags & ScaleDRChangedFlags::Domain) != ScaleDRChangedFlags::None;
+    return (_drChangedFlags & ScaleDRChangedFlags::kDomain) != ScaleDRChangedFlags::kNone;
   }
   bool hasRangeDataChanged() const {
-    return (_drChangedFlags & ScaleDRChangedFlags::Range) != ScaleDRChangedFlags::None;
+    return (_drChangedFlags & ScaleDRChangedFlags::kRange) != ScaleDRChangedFlags::kNone;
   }
 
   bool isMarkedForDeletion() const { return _markedForDeletion; }
@@ -196,14 +196,6 @@ class BaseScale : public JSONRefObject {
     return "nullDomainVal_" + this->_name + extraSuffix;
   }
 
-  //
-  // Subroutines
-  //
-  void _bindCommonSubroutines(::GfxDriver::GL::GLShader& shader,
-                              std::unordered_map<std::string, std::string>& subroutineMap,
-                              const std::string& extraSuffix,
-                              const BaseScale::BindOptions& bindOpt);
-
   // Domain / Range overrides
   // These are set by ScaleRef when coercing types
   void _setDomainOverride(const ScaleDomainRangeDataShPtr& domainOverridePtr,
@@ -244,15 +236,16 @@ class ScaleImplBase {
 
  protected:
   // Accumulation
-  virtual bool _allowsAccumulation() const = 0;
-  virtual uint8_t _getValidAccumTypeMask() const = 0;
+  virtual AccumulatorType _getValidAccumTypeMask() const = 0;
+  virtual bool _supportsAccumNulls() const = 0;
+
   virtual uint32_t _getNumValuesForAccumulation() const = 0;
   virtual void _bindAccumulatorColors(::GfxDriver::GL::GLShader& shader,
                                       const std::string& attrName) = 0;
   // Properties and nulls
   virtual bool _hasPropertiesChanged() const = 0;
   virtual void _initNullValueFromJSONObj(const JSONLocation& json_loc) = 0;
-  virtual bool _useNullValue() const = 0;
+  virtual bool _hasNullValue() const = 0;
 
   // Range binding
   virtual ::GfxDriver::ColorType _getRangeColorType() const = 0;
@@ -286,27 +279,21 @@ class ScaleImplBase {
   virtual BaseScale::ScaleShaderType _getShaderType() = 0;
   virtual void _modifyShaderTemplate(std::string& source) {}
 
-  virtual void _bindCommonUniforms(::GfxDriver::GL::GLShader& shader,
-                                   const std::string& extraSuffix,
-                                   const BaseScale::BindOptions& bindOpt,
-                                   const SQLTypeInfo* sql_type_info_ptr) = 0;
-
-  // Set uniforms specifc to the implementation (optional)
-  virtual void _bindImplementationUniforms(::GfxDriver::GL::GLShader& shader,
-                                           const std::string& extraSuffix,
-                                           const BaseScale::BindOptions& bindOpt,
-                                           const SQLTypeInfo* sql_type_info_ptr) {}
+  virtual void _bindUniforms(::GfxDriver::GL::GLShader& shader,
+                             const std::string& extraSuffix,
+                             const BaseScale::BindOptions& bindOpt,
+                             const SQLTypeInfo* sqlTypeInfoPtr) = 0;
 
   virtual void _getDomainTypeUniformsInternal(
       BaseScale::DomainTypeUniforms& uniform_data,
       const std::string& extra_suffix,
-      const SQLTypeInfo* sql_type_info_ptr) const = 0;
+      const SQLTypeInfo* sqlTypeInfoPtr) const = 0;
 
   // Set subroutines specifc to the implementation (optional)
   virtual void _bindImplementationSubroutines(
       std::unordered_map<std::string, std::string>& subroutineMap,
       const std::string& extraSuffix,
-      const BaseScale::BindOptions& bindOpt) {}
+      bool isAccumFinalPass) {}
 
   friend class BaseScale;
 };

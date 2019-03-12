@@ -9,6 +9,17 @@
 #include <boost/algorithm/string/predicate.hpp>
 #include <boost/algorithm/string/replace.hpp>
 
+#define SAVE_SHADER_ON_COMPILE_ERROR 0
+#define DEBUG_SUBROUTINE_BINDING 0
+
+#if SAVE_SHADER_ON_COMPILE_ERROR
+#include <pwd.h>
+#include <sys/types.h>
+#include <unistd.h>
+#include <fstream>
+#include <iostream>
+#endif
+
 using namespace gl;
 
 namespace GfxDriver {
@@ -101,6 +112,19 @@ GLShader::~GLShader() {
   cleanupResource();
 }
 
+#if SAVE_SHADER_ON_COMPILE_ERROR
+static void write_to_file(std::string filename, const std::string& src) {
+  const char* homedir;
+  if ((homedir = getenv("HOME")) == nullptr) {
+    homedir = getpwuid(getuid())->pw_dir;
+  }
+  std::string path(homedir);
+  std::ofstream out(path + "/temp/" + filename);
+  out << src;
+  out.close();
+}
+#endif
+
 void GLShader::_initResource(const std::string& vertSrc,
                              const std::string& fragSrc,
                              const std::string& geomSrc) {
@@ -127,6 +151,9 @@ void GLShader::_initResource(const std::string& vertSrc,
   MAPD_CHECK_GL_ERROR((_vertShaderId = glCreateShader(GL_VERTEX_SHADER)));
 
   if (!_compileShader(_vertShaderId, vert_src, errStr)) {
+#if SAVE_SHADER_ON_COMPILE_ERROR
+    write_to_file("bad_vertex_shader.vs", vert_src);
+#endif
     _cleanupResource();
     THROW_RUNTIME_EX("Error compiling vertex shader: " + errStr +
                      ".\n\nVertex shader src:\n\n" + vert_src);
@@ -135,6 +162,9 @@ void GLShader::_initResource(const std::string& vertSrc,
   if (geomSrc.length()) {
     MAPD_CHECK_GL_ERROR((_geomShaderId = glCreateShader(GL_GEOMETRY_SHADER)));
     if (!_compileShader(_geomShaderId, geom_src, errStr)) {
+#if SAVE_SHADER_ON_COMPILE_ERROR
+      write_to_file("bad_geom_shader.gs", geom_src);
+#endif
       _cleanupResource();
       THROW_RUNTIME_EX("Error compiling geometry shader: " + errStr +
                        ".\n\nGeometry shader src:\n\n" + geom_src);
@@ -143,6 +173,9 @@ void GLShader::_initResource(const std::string& vertSrc,
 
   MAPD_CHECK_GL_ERROR((_fragShaderId = glCreateShader(GL_FRAGMENT_SHADER)));
   if (!_compileShader(_fragShaderId, frag_src, errStr)) {
+#if SAVE_SHADER_ON_COMPILE_ERROR
+    write_to_file("bad_frag_shader.fs", frag_src);
+#endif
     _cleanupResource();
     THROW_RUNTIME_EX("Error compiling fragment shader: " + errStr +
                      ".\n\nFragment shader src:\n\n" + frag_src);
@@ -1098,10 +1131,39 @@ void GLShader::setSubroutines(const SubroutineMap& subroutineVals) {
     cnt += itr.second.size();
   }
 
+#if DEBUG_SUBROUTINE_BINDING
+  if (subroutineVals.size() != cnt) {
+    std::cerr << "bindings set (" << std::to_string(subroutineVals.size())
+              << "):" << std::endl;
+    for (const auto& s : subroutineVals) {
+      std::cerr << "[" << s.first << "] = " << s.second << std::endl;
+    }
+
+    GLchar attrName[512];
+    GLint numSubroutines;
+
+    std::vector<std::pair<GLenum, std::string>> stages = {{GL_VERTEX_SHADER, "Vert"},
+                                                          {GL_GEOMETRY_SHADER, "Geom"},
+                                                          {GL_FRAGMENT_SHADER, "Frag"}};
+    for (const auto& stage : stages) {
+      MAPD_CHECK_GL_ERROR(glGetProgramStageiv(
+          _programId, stage.first, GL_ACTIVE_SUBROUTINE_UNIFORMS, &numSubroutines));
+      if (numSubroutines > 0) {
+        std::cerr << stage.second << " bindings required (" << numSubroutines
+                  << "):" << std::endl;
+        for (int i = 0; i < numSubroutines; ++i) {
+          MAPD_CHECK_GL_ERROR(glGetActiveSubroutineUniformName(
+              _programId, stage.first, i, 512, NULL, attrName));
+          std::cerr << std::string(attrName) << std::endl;
+        }
+      }
+    }
+  }
+#endif
+
   RUNTIME_EX_ASSERT(subroutineVals.size() == cnt,
                     "setSubroutines() requires all subroutine uniform attributes to be "
-                    "set for the entire shader "
-                    "program. The user supplied " +
+                    "set for the entire shader program. The user supplied " +
                         std::to_string(subroutineVals.size()) +
                         " subroutines to set but there are " + std::to_string(cnt) +
                         " uniform subroutines to set in the shader.");

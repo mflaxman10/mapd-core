@@ -26,22 +26,20 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
 
  private:
   void _modifyBindOptions(BaseScale::BindOptions& opt) final {
-    if (opt.useAccum && this->_prntBaseScale.hasAccumulator()) {
+    opt.useNull = true;
+    if (opt.useAccum) {
       opt.useRange = false;
-      opt.useNull = true;
-    } else {
-      opt.useNull = true;
     }
   }
 
   BaseScale::ScaleShaderType _getShaderType() final {
-    return BaseScale::ScaleShaderType::QUANTIZE;
+    return BaseScale::ScaleShaderType::kQuantize;
   }
 
   void _updateFromJSONObj(const JSONLocation& json_loc) final {}
 
   uint32_t _getNumValuesForAccumulation() const {
-    return this->_prntBaseScale.getRangeData()->size() + (this->_useNullVal ? 1 : 0);
+    return this->_prntBaseScale.getRangeData()->size() + (this->_hasNullVal ? 1 : 0);
   }
 
   // FIXME(scb): Boilerplate + coupling. Should be containable to BaseScale + AccumRender.
@@ -53,7 +51,7 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
     // use override if present otherwise base
     auto data = this->_getRangeVectorData();
 
-    if (this->_useNullVal) {
+    if (this->_hasNullVal) {
       data.push_back(this->_nullVal);
     }
 

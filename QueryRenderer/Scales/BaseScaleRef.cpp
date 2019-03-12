@@ -26,12 +26,12 @@ const std::string& BaseScaleRef::getNameRef() {
 
 const ::GfxDriver::GL::TypeGLShPtr& BaseScaleRef::getDomainTypeGL() {
   _verifyScalePointer();
-  return _scalePtr->getDomainTypeGL();
+  return _scalePtr->getDomainTypeGL(false);
 }
 
 const ::GfxDriver::GL::TypeGLShPtr& BaseScaleRef::getRangeTypeGL() {
   _verifyScalePointer();
-  return _scalePtr->getRangeTypeGL();
+  return _scalePtr->getRangeTypeGL(false);
 }
 
 std::string BaseScaleRef::getDomainGLSLTypeName(const std::string& extraSuffix) {
@@ -49,28 +49,12 @@ std::string BaseScaleRef::getScaleGLSLFuncName(const std::string& extraSuffix) {
   return _scalePtr->getScaleGLSLFuncName(extraSuffix, true);
 }
 
-const ::GfxDriver::GL::TypeGLShPtr& BaseScaleRef::getDomainTypeGL() const {
-  _verifyScalePointer();
-  return _scalePtr->getDomainTypeGL();
+const AnyDataType* BaseScaleRef::getPctCatValPtr() const {
+  return _pctCatValPtr.get();
 }
 
-const ::GfxDriver::GL::TypeGLShPtr& BaseScaleRef::getRangeTypeGL() const {
-  _verifyScalePointer();
-  return _scalePtr->getRangeTypeGL();
-}
-
-std::string BaseScaleRef::getGLSLCode(const std::string& extraSuffix) {
-  _verifyScalePointer();
-  return _scalePtr->getGLSLCode(extraSuffix, true, true, true, true);
-}
-
-void BaseScaleRef::bindUniforms(
-    ::GfxDriver::GL::GLShader& shader,
-    std::unordered_map<std::string, std::string>& subroutineMap,
-    const std::string& extraSuffix) {
-  _verifyScalePointer();
-  _scalePtr->bindUniforms(shader, extraSuffix, true, true, true, true, nullptr);
-  _scalePtr->bindSubroutines(shader, subroutineMap, extraSuffix, true, true, true, true);
+const AnyDataType* BaseScaleRef::getPctMarginValPtr() const {
+  return _pctMarginValPtr.get();
 }
 
 void BaseScaleRef::_verifyScalePointer() const {
@@ -91,6 +75,10 @@ std::string BaseScaleRef::_getRndrPropName() {
   return _rndrPropPtr->getName();
 }
 
+// FIXME(scb): What if 2 ScaleRefs have different domain overrides?
+// Scales should pull the override from the ScaleRef similar to coerced
+// types. This should allow making the ScalePtr const (which it needs to
+// be if we want to allow multiple refs to the same scale to always work)
 void BaseScaleRef::_initScalePtr(const ScaleDomainRangeDataShPtr& domainDataPtr,
                                  const ScaleDomainRangeDataShPtr& rangeDataPtr) {
   // doing this here because we only need to initialize
@@ -141,8 +129,7 @@ void BaseScaleRef::_initScalePtr(const ScaleDomainRangeDataShPtr& domainDataPtr,
                             dataTable->getPrimaryTableName() +
                             ". Any references to accumulation scales that have a "
                             "dictionary-encoded string domain "
-                            "must use the same "
-                            "data table.");
+                            "must use the same data table.");
 
       if (!hasOverride) {
         _scalePtr->_setDomainOverride(domainDataPtr, dataTable);

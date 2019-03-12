@@ -26,10 +26,8 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
   operator std::string() const final { return "OrdinalScale" + this->_printInfo(); }
 
  protected:
-  uint8_t _getValidAccumTypeMask() const final {
-    return (static_cast<uint8_t>(AccumulatorType::MIN) |
-            static_cast<uint8_t>(AccumulatorType::MAX) |
-            static_cast<uint8_t>(AccumulatorType::BLEND));
+  AccumulatorType _getValidAccumTypeMask() const final {
+    return (AccumulatorType::kMin | AccumulatorType::kMax | AccumulatorType::kBlend);
   }
 
   BaseScale::RangeTypeUniforms _getRangeTypeUniforms(
@@ -76,29 +74,29 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
     // null values will be accumulated separately, where appropriate
     // TODO(scb): use rangedata override??
     return this->_prntBaseScale.getRangeData(true)->size() + 1 +
-           (this->_useNullVal ? 1 : 0);
+           (this->_hasNullVal ? 1 : 0);
   }
 
   //
   // Uniform binding
   //
   void _modifyBindOptions(BaseScale::BindOptions& opt) final {
-    if (opt.useAccum && this->_prntBaseScale.hasAccumulator()) {
+    opt.useNull = true;
+    if (opt.useAccum) {
       opt.useRange = false;
-      opt.useNull = true;
-    } else {
-      opt.useNull = true;
     }
   }
 
   BaseScale::ScaleShaderType _getShaderType() final {
-    return BaseScale::ScaleShaderType::ORDINAL;
+    return BaseScale::ScaleShaderType::kOrdinal;
   }
 
-  void _bindImplementationUniforms(::GfxDriver::GL::GLShader& shader,
-                                   const std::string& extraSuffix,
-                                   const BaseScale::BindOptions& bindOpt,
-                                   const SQLTypeInfo* sql_type_info_ptr) final {
+  void _bindUniforms(::GfxDriver::GL::GLShader& shader,
+                     const std::string& extraSuffix,
+                     const BaseScale::BindOptions& bindOpt,
+                     const SQLTypeInfo* sqlTypeInfoPtr) final {
+    Scale<DomainType, RangeType>::_bindUniforms(
+        shader, extraSuffix, bindOpt, sqlTypeInfoPtr);
     if (bindOpt.useRange) {
       shader.setUniformAttribute(_getRangeDefaultGLSLUniformName() + extraSuffix,
                                  _defaultRangeVal);
@@ -116,7 +114,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
 
     // nulls will be last here. The ordinal scale shader accounts for this by doing a
     // and the default val by doing a numDomains_<name> + 1
-    if (this->_useNullVal) {
+    if (this->_hasNullVal) {
       data.push_back(this->_nullVal);
     }
 

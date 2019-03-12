@@ -19,18 +19,16 @@ class ScaleAccumRender {
 
   AccumulatorType getType() const { return _type; }
   bool supportsDomainCoercion() const;
+  bool supportsCustomNullValue() const;
 
   static uint32_t convertNumTexturesToNumVals(const uint32_t numAccumTxts,
                                               const AccumulatorType accumType);
 
   // Percent accumulation
-  void updatePercentShaderSrc(std::string& shaderCode,
-                              const std::unique_ptr<AnyDataType>& pctCatValPtr,
-                              const std::unique_ptr<AnyDataType>& pctMarginValPtr);
   void bindPercentUniforms(::GfxDriver::GL::GLShader& shader,
                            const std::string& extraSuffix,
-                           const std::unique_ptr<AnyDataType>& pctCatValPtr,
-                           const std::unique_ptr<AnyDataType>& pctMarginValPtr);
+                           const AnyDataType* pctCatValPtr,
+                           const AnyDataType* pctMarginValPtr);
 
   // parsing
   bool updateFromJSONObj(const JSONLocation& json_loc);
@@ -45,11 +43,15 @@ class ScaleAccumRender {
   // uniforms
   void bindUniforms(::GfxDriver::GL::GLShader& shader,
                     const std::string& extraSuffix,
-                    bool useAccumAttrs);
+                    const AnyDataType* pctCatValPtr,
+                    const AnyDataType* pctMarginValPtr);
 
   // shaders
+  ScaleShaderUpdateFlags updateShaderSrc(const BaseScaleRef* scaleRef,
+                                         std::string& shaderCode);
   std::string get1stPassFragSrc();
-  std::string getSubroutineName() const;
+
+  void bindScaleSubroutines(std::unordered_map<std::string, std::string>& subroutineMap);
 
   // rendering
   void preRender(const GpuId& gpuId);
@@ -67,8 +69,12 @@ class ScaleAccumRender {
   // Percent Accumulation
   //
   ::GfxDriver::GL::TypeGLShPtr getPercentTypeGL() const;
-  const std::unique_ptr<AnyDataType>& getPercentCategoryVal() const;
-  const std::unique_ptr<AnyDataType>& getPercentMargin() const;
+  const AnyDataType* getPercentCategoryVal() const;
+  const AnyDataType* getPercentMargin() const;
+
+  // Logging
+  // FIXME(scb) - verify output is useful
+  std::string toString() const;
 
   // no default ctor, no copy
   ScaleAccumRender() = delete;
@@ -127,6 +133,7 @@ class ScaleAccumRender {
   bool _justBuilt;
 
   void _clearResources();
+  std::string _getSubroutineName() const;
 
   ::GfxDriver::GL::GLShaderShPtr _buildAccumulatorShader(
       ::GfxDriver::GL::GLResourceManager& rsrcMgr,
@@ -137,9 +144,6 @@ class ScaleAccumRender {
 
   void _setNumVals(const uint32_t numVals);
   uint32_t _getNumTextures();
-
-  // FIXME(scb) - verify output is useful + naming (operator/toString/str...)
-  std::string _str() const;
 };
 
 }  // namespace QueryRenderer

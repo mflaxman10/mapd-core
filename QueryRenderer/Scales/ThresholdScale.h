@@ -34,20 +34,18 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
   }
 
   uint32_t _getNumValuesForAccumulation() const {
-    return this->_prntBaseScale.getRangeData()->size() + (this->_useNullVal ? 1 : 0);
+    return this->_prntBaseScale.getRangeData()->size() + (this->_hasNullVal ? 1 : 0);
   }
 
   void _modifyBindOptions(BaseScale::BindOptions& opt) final {
-    if (opt.useAccum && this->_prntBaseScale.hasAccumulator()) {
+    opt.useNull = true;
+    if (opt.useAccum) {
       opt.useRange = false;
-      opt.useNull = true;
-    } else {
-      opt.useNull = true;
     }
   }
 
   BaseScale::ScaleShaderType _getShaderType() final {
-    return BaseScale::ScaleShaderType::THRESHOLD;
+    return BaseScale::ScaleShaderType::kThreshold;
   }
 
   // FIXME(scb): Boilerplate + coupling. Should be containable to BaseScale + AccumRender.
@@ -57,7 +55,7 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
                       "Colors are currently the only supported accumulation types.");
 
     auto data = this->_getRangeVectorData();
-    if (this->_useNullVal) {
+    if (this->_hasNullVal) {
       data.push_back(this->_nullVal);
     }
     CHECK(static_cast<uint32_t>(data.size()) == _getNumValuesForAccumulation());

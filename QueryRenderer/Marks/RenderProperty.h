@@ -392,7 +392,7 @@ class RenderProperty : public BaseRenderProperty {
     const bool scaleAccumulation = _checkAccumulator(scalePtr);
     auto accumRender = scalePtr->getAccumRender();
     auto accumType =
-        (accumRender == nullptr) ? AccumulatorType::UNDEFINED : accumRender->getType();
+        (accumRender == nullptr) ? AccumulatorType::kUndefined : accumRender->getType();
 
     auto inTypeToUse = _inType;
     if (inTypeToUse) {
@@ -402,7 +402,7 @@ class RenderProperty : public BaseRenderProperty {
 
       if (_vboInitType != VboInitType::FROM_DATAREF) {
         // FIXME(scb): accum renderer should handle this logic
-        if (scaleAccumulation && accumType == AccumulatorType::PCT) {
+        if (scaleAccumulation && accumType == AccumulatorType::kPct) {
           inTypeToUse = accumRender->getPercentTypeGL();
         } else {
           inTypeToUse = scalePtr->getDomainTypeGL();
@@ -436,8 +436,8 @@ class RenderProperty : public BaseRenderProperty {
         _scaleConfigPtr = std::make_shared<ScaleRef<uint64_t, T>>(_ctx, scalePtr, this);
       } else {
         const bool scaleDensityPctAccumulation =
-            (scaleAccumulation && (accumType == AccumulatorType::DENSITY ||
-                                   accumType == AccumulatorType::PCT));
+            (scaleAccumulation && (accumType == AccumulatorType::kDensity ||
+                                   accumType == AccumulatorType::kPct));
         RUNTIME_EX_ASSERT(scaleDensityPctAccumulation,
                           std::string(*this) + ": Scale domain with shader type \"" +
                               scalePtr->getDomainTypeGL()->glslType() +

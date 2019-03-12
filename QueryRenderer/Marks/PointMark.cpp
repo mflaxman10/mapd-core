@@ -152,7 +152,7 @@ void PointMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     const auto& fillColorScale = _fillColor.getScaleReference();
     RUNTIME_EX_ASSERT(
         !fillColorScale ||
-            fillColorScale->getAccumulatorType() == AccumulatorType::UNDEFINED ||
+            fillColorScale->getAccumulatorType() == AccumulatorType::kUndefined ||
             (!_opacity.isDataDriven() && _opacity.getUniformValue() >= 1.0f &&
              !_fillOpacity.isDataDriven() && _fillOpacity.getUniformValue() >= 1.0f),
         RapidJSONUtils::createJsonParseError(

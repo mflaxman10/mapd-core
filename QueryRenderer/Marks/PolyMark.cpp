@@ -170,10 +170,11 @@ void PolyMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     // TODO(croot): use opacity as a weight when accumulating
     // NOTE: as of 02/22/2018, accumulation rendering has not been activated
     // for polys, but leaving the following check preemptively.
+    // TODO(scb): Boilerplate to move into scale builder validation
     const auto& fillColorScale = _fillColor.getScaleReference();
     RUNTIME_EX_ASSERT(
         !fillColorScale ||
-            fillColorScale->getAccumulatorType() == AccumulatorType::UNDEFINED ||
+            fillColorScale->getAccumulatorType() == AccumulatorType::kUndefined ||
             (!_opacity.isDataDriven() && _opacity.getUniformValue() >= 1.0f &&
              !_fillOpacity.isDataDriven() && _fillOpacity.getUniformValue() >= 1.0f),
         RapidJSONUtils::createJsonParseError(

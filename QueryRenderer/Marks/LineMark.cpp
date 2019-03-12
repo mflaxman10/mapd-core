@@ -153,10 +153,11 @@ void LineMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     // TODO(croot): use opacity as a weight when accumulating
     // NOTE: as of 02/22/2018, accumulation rendering has not been activated
     // for lines, but leaving the following check preemptively.
+    // TODO(scb): Boilerplate to move into scale builder validation
     const auto& strokeColorScale = _strokeColor.getScaleReference();
     RUNTIME_EX_ASSERT(
         !strokeColorScale ||
-            strokeColorScale->getAccumulatorType() == AccumulatorType::UNDEFINED ||
+            strokeColorScale->getAccumulatorType() == AccumulatorType::kUndefined ||
             (!_opacity.isDataDriven() && _opacity.getUniformValue() >= 1.0f &&
              !_strokeOpacity.isDataDriven() && _strokeOpacity.getUniformValue() >= 1.0f),
         RapidJSONUtils::createJsonParseError(

@@ -53,21 +53,21 @@ class Scale : public ScaleImplBase {
         BaseScale& prntBaseScale,
         const QueryDataType domainDataType,
         const QueryDataType rangeDataType)
-      : _prntBaseScale(prntBaseScale), _useNullVal(false), _nullVal(), _ctx(ctx) {}
+      : _prntBaseScale(prntBaseScale), _hasNullVal(false), _nullVal(), _ctx(ctx) {}
 
   ~Scale() override {}
 
  protected:
   BaseScale& _prntBaseScale;
-  bool _useNullVal;
+  bool _hasNullVal;
   RangeType _nullVal;
   const QueryRendererContext& _ctx;
 
-  bool _allowsAccumulation() const override { return true; }
-
-  virtual uint8_t _getValidAccumTypeMask() const {
-    return static_cast<uint8_t>(AccumulatorType::ALL);
+  AccumulatorType _getValidAccumTypeMask() const override {
+    return AccumulatorType::kAll;
   }
+
+  bool _supportsAccumNulls() const { return true; }
 
   virtual ConvertFuncT<DomainType> _getDomainConvertFunction() { return nullptr; }
   virtual ValidateFuncT<DomainType> _getDomainValidateFunction() { return nullptr; }
@@ -89,7 +89,7 @@ class Scale : public ScaleImplBase {
   bool _hasPropertiesChanged() const override { return false; }
 
   ScaleDRChangedFlags _updateDRDataFromJSONObj(const JSONLocation& json_loc) final {
-    ScaleDRChangedFlags flags(ScaleDRChangedFlags::None);
+    ScaleDRChangedFlags flags(ScaleDRChangedFlags::kNone);
     flags |= _getTypedDomainData()->initializeFromJSONObj(
         json_loc, _prntBaseScale.getType(), _getDomainValidateFunction());
 
@@ -113,24 +113,25 @@ class Scale : public ScaleImplBase {
                   std::string(JSONSchema_v1::Scales::kNullValueProp) + "\" of type " +
                   to_string(itemType) + "."));
 
+      // FIXME: use boost::/std:: Optional
       _nullVal = _getTypedRangeData()->getDataValueFromJSONObj(nullval_loc);
-      _useNullVal = true;
+      _hasNullVal = true;
     } else {
       _nullVal = RangeType();
-      _useNullVal = false;
+      _hasNullVal = false;
     }
   }
 
-  bool _useNullValue() const { return _useNullVal; }
+  bool _hasNullValue() const { return _hasNullVal; }
 
-  // TODO(scb): move this to BaseScale?
-  void _bindCommonUniforms(::GfxDriver::GL::GLShader& shader,
-                           const std::string& extraSuffix,
-                           const BaseScale::BindOptions& bindOpt,
-                           const SQLTypeInfo* sql_type_info_ptr) final {
+  // Derived classes must call Scale::_bindUniforms() if they override this method
+  void _bindUniforms(::GfxDriver::GL::GLShader& shader,
+                     const std::string& extraSuffix,
+                     const BaseScale::BindOptions& bindOpt,
+                     const SQLTypeInfo* sqlTypeInfoPtr) override {
     const auto domainValConvert = _getDomainConvertFunction();
 
-    const bool isPctAccum = _prntBaseScale.getAccumulatorType() == AccumulatorType::PCT;
+    const bool isPctAccum = _prntBaseScale.getAccumulatorType() == AccumulatorType::kPct;
     if (bindOpt.useDomain && (!isPctAccum || !bindOpt.useAccum)) {
       // call appropriate _bindDomainUniforms
       auto overridePtr = _prntBaseScale._domainOverrideData.dataPtr.get();
@@ -144,19 +145,19 @@ class Scale : public ScaleImplBase {
         if (auto uintDomain =
                 dynamic_cast<ScaleDomainRangeData<unsigned int>*>(overridePtr)) {
           _bindDomainUniforms(
-              shader, extraSuffix, uintDomain->getVectorDataRef(), sql_type_info_ptr);
+              shader, extraSuffix, uintDomain->getVectorDataRef(), sqlTypeInfoPtr);
         } else if (auto intDomain =
                        dynamic_cast<ScaleDomainRangeData<int>*>(overridePtr)) {
           _bindDomainUniforms(
-              shader, extraSuffix, intDomain->getVectorDataRef(), sql_type_info_ptr);
+              shader, extraSuffix, intDomain->getVectorDataRef(), sqlTypeInfoPtr);
         } else if (auto floatDomain =
                        dynamic_cast<ScaleDomainRangeData<float>*>(overridePtr)) {
           _bindDomainUniforms(
-              shader, extraSuffix, floatDomain->getVectorDataRef(), sql_type_info_ptr);
+              shader, extraSuffix, floatDomain->getVectorDataRef(), sqlTypeInfoPtr);
         } else if (auto doubleDomain =
                        dynamic_cast<ScaleDomainRangeData<double>*>(overridePtr)) {
           _bindDomainUniforms(
-              shader, extraSuffix, doubleDomain->getVectorDataRef(), sql_type_info_ptr);
+              shader, extraSuffix, doubleDomain->getVectorDataRef(), sqlTypeInfoPtr);
         } else {
           THROW_RUNTIME_EX("Override domain type " + to_string(overridePtr->getType()) +
                            " not supported.");
@@ -167,10 +168,11 @@ class Scale : public ScaleImplBase {
                             domainValConvert
                                 ? _getTypedDomainData()->getVectorData(domainValConvert)
                                 : _getTypedDomainData()->getVectorDataRef(),
-                            sql_type_info_ptr);
+                            sqlTypeInfoPtr);
       }
     }
 
+    // Only true if NOT accumulating and NOT coerced
     if (bindOpt.useRange) {
       if (_prntBaseScale._rangeOverrideData) {
         auto overrideData = std::dynamic_pointer_cast<ScaleDomainRangeData<RangeType>>(
@@ -183,7 +185,7 @@ class Scale : public ScaleImplBase {
                                    _getTypedRangeData()->getVectorDataRef());
       }
 
-      if (_useNullVal) {
+      if (_hasNullVal) {
         shader.setUniformAttribute(
             "nullRangeVal_" + _prntBaseScale.getName() + extraSuffix, _nullVal);
       }
@@ -199,7 +201,7 @@ class Scale : public ScaleImplBase {
     BaseScale::RangeTypeUniforms rtn(_prntBaseScale.getRangeDataType(),
                                      std::unordered_map<std::string, boost::any>());
 
-    if (_useNullVal) {
+    if (_hasNullVal) {
       rtn.second.emplace("nullRangeVal_" + _prntBaseScale.getName() + extraSuffix,
                          _nullVal);
     }
@@ -210,7 +212,7 @@ class Scale : public ScaleImplBase {
   // FIXME(scb): External entry point needs to move to BaseScale?
   void _toJSONInternal(rapidjson::Value& obj,
                        rapidjson::Document::AllocatorType& allocator) const override {
-    if (_useNullVal) {  // TODO(scb): can this all just go in BaseScale?
+    if (_hasNullVal) {  // TODO(scb): can this all just go in BaseScale?
       // TODO(croot): expose "nullValue" as a constant somewhere;
       obj.AddMember(
           "nullValue", RapidJSONUtils::valToJSON(_nullVal, allocator), allocator);
@@ -245,7 +247,7 @@ class Scale : public ScaleImplBase {
       CHECK_EQ(uniform_data.second.size(), 0);
       uniform_data.first =
           TypeToQueryDataTypeSelector<OutputBufferType>::getQueryDataType();
-      if (_useNullVal) {
+      if (_hasNullVal) {
         uniform_data.second.emplace(_prntBaseScale._getNullGLSLAttrName(extra_suffix),
                                     getNullValue<OutputBufferType>());
       }
@@ -275,7 +277,7 @@ class Scale : public ScaleImplBase {
                            const SQLTypeInfo* sql_type_info_ptr) {
     shader.setUniformAttribute(_prntBaseScale.getDomainGLSLUniformName() + extraSuffix,
                                domain);
-    if (_useNullVal) {
+    if (_hasNullVal) {
       using OutputBufferType = typename TypeToQueryDataTypeSelector<T>::BufferType;
       shader.setUniformAttribute(
           _prntBaseScale._getNullGLSLAttrName(extraSuffix),
@@ -290,7 +292,7 @@ class Scale : public ScaleImplBase {
                            const std::string& extraSuffix,
                            const std::vector<T>& domain,
                            const SQLTypeInfo* sql_type_info_ptr) {
-    RUNTIME_EX_ASSERT(_useNullVal, "NULL values not yet supported for colors.");
+    RUNTIME_EX_ASSERT(_hasNullVal, "NULL values not yet supported for colors.");
     shader.setUniformAttribute(_prntBaseScale.getDomainGLSLUniformName() + extraSuffix,
                                domain);
   }

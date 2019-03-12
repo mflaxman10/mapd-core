@@ -46,20 +46,21 @@ using ::GfxDriver::ColorRGBA;
 
 namespace {
 template <typename DomainType, typename RangeType>
-ScaleShPtr createScalePtr(const JSONLocation& json_loc,
-                          QueryRendererContext& ctx,
-                          const QueryDataType domainType,
-                          const QueryDataType rangeType,
-                          const std::string& scaleName,
-                          const ScaleType scaleType,
-                          const ScaleInterpType interpType = ScaleInterpType::UNDEFINED) {
+ScaleShPtr createScalePtr(
+    const JSONLocation& json_loc,
+    QueryRendererContext& ctx,
+    const QueryDataType domainType,
+    const QueryDataType rangeType,
+    const std::string& scaleName,
+    const ScaleType scaleType,
+    const ScaleInterpType interpType = ScaleInterpType::kUndefined) {
   ScaleShPtr base_scale_ptr =
       std::make_shared<BaseScale>(json_loc, ctx, scaleName, scaleType);
   CHECK(base_scale_ptr);
   std::unique_ptr<ScaleImplBase> scale_impl_ptr;
   switch (scaleType) {
 #if ENABLE_QUANTITATIVE
-    case ScaleType::LINEAR:
+    case ScaleType::kLinear:
       scale_impl_ptr = std::make_unique<QuantitativeScale<DomainType, RangeType>>(
           json_loc, ctx, *base_scale_ptr.get(), domainType, rangeType, interpType);
       break;
@@ -67,9 +68,9 @@ ScaleShPtr createScalePtr(const JSONLocation& json_loc,
     // log, pow, and sqrt only supported for double domain types
     // TODO: support float?
     // NOTE: DomainType should have been validated before hand (scb:??)
-    case ScaleType::LOG:
-    case ScaleType::POW:
-    case ScaleType::SQRT: {
+    case ScaleType::kLog:
+    case ScaleType::kPow:
+    case ScaleType::kSqrt: {
       // TODO(croot): support float?
       bool isValid = std::is_same<DomainType, double>::value;
       CHECK(isValid);
@@ -79,21 +80,21 @@ ScaleShPtr createScalePtr(const JSONLocation& json_loc,
 #endif
     break;
 
-    case ScaleType::ORDINAL:
+    case ScaleType::kOrdinal:
 #if ENABLE_ORDINAL
       scale_impl_ptr = std::make_unique<OrdinalScale<DomainType, RangeType>>(
           json_loc, ctx, *base_scale_ptr.get(), domainType, rangeType);
 #endif
       break;
 
-    case ScaleType::QUANTIZE:
+    case ScaleType::kQuantize:
 #if ENABLE_QUANTIZE
       scale_impl_ptr = std::make_unique<QuantizeScale<DomainType, RangeType>>(
           json_loc, ctx, *base_scale_ptr.get(), domainType, rangeType);
 #endif
       break;
 
-    case ScaleType::THRESHOLD:
+    case ScaleType::kThreshold:
 #if ENABLE_THRESHOLD
       scale_impl_ptr = std::make_unique<ThresholdScale<DomainType, RangeType>>(
           json_loc, ctx, *base_scale_ptr.get(), domainType, rangeType);
@@ -169,7 +170,7 @@ ScaleShPtr createRangeSymbolShapeEnumPtr(const JSONLocation& json_loc,
                                          ScaleType scaleType) {
   CHECK(rangeType == QueryDataType::SYMBOL_SHAPE_ENUM);
   RUNTIME_EX_ASSERT(
-      scaleType == ScaleType::ORDINAL || scaleType == ScaleType::THRESHOLD,
+      scaleType == ScaleType::kOrdinal || scaleType == ScaleType::kThreshold,
       RapidJSONUtils::createJsonParseError(json_loc,
                                            "Symbol shapes can only be used as the range "
                                            "for ordinal or threshold scales."));
@@ -229,11 +230,11 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
                         json_loc, "Scales must have a \"name\" property"));
 
   ScaleType scaleType(type);
-  if (scaleType == ScaleType::UNDEFINED) {
+  if (scaleType == ScaleType::kUndefined) {
     scaleType = getScaleTypeFromJSONObj(json_loc);
   }
 
-  RUNTIME_EX_ASSERT(scaleType != ScaleType::UNDEFINED,
+  RUNTIME_EX_ASSERT(scaleType != ScaleType::kUndefined,
                     RapidJSONUtils::createJsonParseError(
                         json_loc, "Scale type for \"" + scaleName + "\" is undefined."));
 
@@ -482,7 +483,7 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
               json_loc, ctx, domainType, rangeType, scaleName, scaleType);
         case QueryDataType::SYMBOL_SHAPE_ENUM:
           RUNTIME_EX_ASSERT(
-              scaleType == ScaleType::ORDINAL,
+              scaleType == ScaleType::kOrdinal,
               RapidJSONUtils::createJsonParseError(
                   json_loc,
                   "Symbol shapes can only be used as the range for ordinal scales."));

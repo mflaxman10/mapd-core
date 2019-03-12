@@ -75,24 +75,24 @@ void BaseScaleDomainRangeData::_dataRefUpdateCB(RefEventType refEventType,
       bool sizeChanged, valsChanged;
       std::tie(sizeChanged, valsChanged) =
           _updateDataFromDataRef(_prntScale->getType(), dataobj_loc, dataPtr);
-      ScaleDRChangedFlags changed_flags(ScaleDRChangedFlags::None);
+      ScaleDRChangedFlags changed_flags(ScaleDRChangedFlags::kNone);
 
       if (sizeChanged) {
         if (isDomain()) {
-          changed_flags |= ScaleDRChangedFlags::DomainSize;
+          changed_flags |= ScaleDRChangedFlags::kDomainSize;
         } else {
-          changed_flags |= ScaleDRChangedFlags::RangeSize;
+          changed_flags |= ScaleDRChangedFlags::kRangeSize;
         }
       }
 
       if (valsChanged) {
         if (isDomain()) {
-          changed_flags |= ScaleDRChangedFlags::DomainVals;
+          changed_flags |= ScaleDRChangedFlags::kDomainVals;
         } else {
-          changed_flags |= ScaleDRChangedFlags::RangeVals;
+          changed_flags |= ScaleDRChangedFlags::kRangeVals;
         }
 
-        if (changed_flags != ScaleDRChangedFlags::None) {
+        if (changed_flags != ScaleDRChangedFlags::kNone) {
           _prntScale->_setDRChangedFlags(static_cast<ScaleDRChangedFlags>(changed_flags));
         }
 

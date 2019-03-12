@@ -4,21 +4,21 @@ namespace QueryRenderer {
 
 std::string to_string(const ScaleType scaleType) {
   switch (scaleType) {
-    case ScaleType::LINEAR:
+    case ScaleType::kLinear:
       return "LINEAR";
-    case ScaleType::LOG:
+    case ScaleType::kLog:
       return "LOG";
-    case ScaleType::POW:
+    case ScaleType::kPow:
       return "POW";
-    case ScaleType::SQRT:
+    case ScaleType::kSqrt:
       return "SQRT";
-    case ScaleType::ORDINAL:
+    case ScaleType::kOrdinal:
       return "ORDINAL";
-    case ScaleType::QUANTIZE:
+    case ScaleType::kQuantize:
       return "QUANTIZE";
-    case ScaleType::THRESHOLD:
+    case ScaleType::kThreshold:
       return "THRESHOLD";
-    case ScaleType::UNDEFINED:
+    case ScaleType::kUndefined:
       return "UNDEFINED";
     default:
       return "<scale type " + std::to_string(static_cast<int>(scaleType)) + ">";
@@ -29,19 +29,19 @@ std::string to_string(const ScaleType scaleType) {
 
 std::string to_string(const AccumulatorType accumType) {
   switch (accumType) {
-    case AccumulatorType::MIN:
+    case AccumulatorType::kMin:
       return "MIN";
-    case AccumulatorType::MAX:
+    case AccumulatorType::kMax:
       return "MAX";
-    case AccumulatorType::BLEND:
+    case AccumulatorType::kBlend:
       return "BLEND";
-    case AccumulatorType::PCT:
+    case AccumulatorType::kPct:
       return "PCT";
-    case AccumulatorType::DENSITY:
+    case AccumulatorType::kDensity:
       return "DENSITY";
-    case AccumulatorType::UNDEFINED:
+    case AccumulatorType::kUndefined:
       return "UNDEFINED";
-    case AccumulatorType::ALL:
+    case AccumulatorType::kAll:
       return "ALL";
   }
 
@@ -50,19 +50,19 @@ std::string to_string(const AccumulatorType accumType) {
 
 std::string to_string(const ScaleInterpType interpType) {
   switch (interpType) {
-    case ScaleInterpType::InterpolateRgb:
+    case ScaleInterpType::kRgb:
       return "InterpolateRGB";
-    case ScaleInterpType::InterpolateHsl:
+    case ScaleInterpType::kHsl:
       return "InterpolateHsl";
-    case ScaleInterpType::InterpolateHslLong:
+    case ScaleInterpType::kHslLong:
       return "InterpolateHslLong";
-    case ScaleInterpType::InterpolateLab:
+    case ScaleInterpType::kLab:
       return "InterpolateLab";
-    case ScaleInterpType::InterpolateHcl:
+    case ScaleInterpType::kHcl:
       return "InterpolateHcl";
-    case ScaleInterpType::InterpolateHclLong:
+    case ScaleInterpType::kHclLong:
       return "InterpolateHclLong";
-    case ScaleInterpType::UNDEFINED:
+    case ScaleInterpType::kUndefined:
       return "UNDEFINED";
     default:
       return "scale interpolator type " + std::to_string(static_cast<int>(interpType)) +
@@ -76,7 +76,7 @@ std::vector<std::string> getScaleInterpTypes(
   int numInterpTypes = interps.size();
   bool useArg = numInterpTypes > 0;
   if (!useArg) {
-    numInterpTypes = static_cast<int>(ScaleInterpType::UNDEFINED) - 1;
+    numInterpTypes = static_cast<int>(ScaleInterpType::kUndefined) - 1;
   }
 
   std::vector<std::string> rtn(numInterpTypes);
@@ -94,8 +94,8 @@ std::vector<std::string> getScaleInterpTypes(
 }
 
 bool isQuantitativeScale(const ScaleType type) {
-  return (type == ScaleType::LINEAR || type == ScaleType::LOG || type == ScaleType::POW ||
-          type == ScaleType::SQRT);
+  return (type == ScaleType::kLinear || type == ScaleType::kLog ||
+          type == ScaleType::kPow || type == ScaleType::kSqrt);
 }
 
 }  // namespace QueryRenderer

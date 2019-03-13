@@ -198,7 +198,6 @@ TColumnRanges aggregate_two_leaf_ranges(
             std::min(lhs_column_range.int_min, rhs_column_range.int_min + start_rowid);
         column_range.int_max =
             std::max(lhs_column_range.int_max, rhs_column_range.int_max + start_rowid);
-        column_range.has_nulls = lhs_column_range.has_nulls || rhs_column_range.has_nulls;
         break;
       }
       case TExpressionRangeType::FLOAT:
@@ -215,13 +214,14 @@ TColumnRanges aggregate_two_leaf_ranges(
         }
         column_range.fp_min = std::min(lhs_column_range.fp_min, rhs_column_range.fp_min);
         column_range.fp_max = std::max(lhs_column_range.fp_max, rhs_column_range.fp_max);
-        column_range.has_nulls = lhs_column_range.has_nulls || rhs_column_range.has_nulls;
         break;
       case TExpressionRangeType::INVALID:
         break;
       default:
         CHECK(false);
     }
+
+    column_range.has_nulls = lhs_column_range.has_nulls || rhs_column_range.has_nulls;
     result.push_back(column_range);
   }
   return result;

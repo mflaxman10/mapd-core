@@ -633,6 +633,7 @@ void HAHandler::import_geo_table(const TSessionId& session,
 void HAHandler::check_table_consistency(TTableMeta& _return,
                                         const TSessionId& session,
                                         const int32_t table_id) {
+  // TODO: implement this method
   mapd_handler_->check_table_consistency(_return, session, table_id);
 }
 
@@ -730,6 +731,7 @@ void HAHandler::set_license_key(TLicenseInfo& _return,
                                 const TSessionId& session,
                                 const std::string& key,
                                 const std::string& nonce) {
+  // TODO: implement this method
   mapd_handler_->set_license_key(_return, session, key, nonce);
 }
 
@@ -751,7 +753,9 @@ void HAHandler::sql_execute_df(TDataFrame& _return,
 void HAHandler::deallocate_df(const TSessionId& session,
                               const TDataFrame& df,
                               const TDeviceType::type device_type,
-                              const int32_t device_id) {}
+                              const int32_t device_id) {
+  // TODO: implement this method for localhost
+}
 
 // dashboards
 void HAHandler::get_dashboard(TDashboard& _return,
@@ -917,6 +921,7 @@ void HAHandler::get_dashboard_grantees(std::vector<TDashboardGrantees>& _return,
 void HAHandler::load_table_binary_columnar(const TSessionId& session,
                                            const std::string& table_name,
                                            const std::vector<TColumn>& cols) {
+  // TODO: implement this method
   TMapDException ex;
   ex.error_msg = "HA mode: Unsupported currently";
   LOG(ERROR) << ex.error_msg;
@@ -926,6 +931,7 @@ void HAHandler::load_table_binary_columnar(const TSessionId& session,
 void HAHandler::load_table_binary_arrow(const TSessionId& session,
                                         const std::string& table_name,
                                         const std::string& arrow_stream) {
+  // TODO: implement this method
   TMapDException ex;
   ex.error_msg = "HA mode: Unsupported currently";
   LOG(ERROR) << ex.error_msg;
@@ -935,6 +941,7 @@ void HAHandler::load_table_binary_arrow(const TSessionId& session,
 void HAHandler::checkpoint(const TSessionId& session,
                            const int32_t db_id,
                            const int32_t table_id) {
+  // TODO: implement this method
   TMapDException ex;
   ex.error_msg = "HA mode: checkpoint unsupported currently";
   LOG(ERROR) << ex.error_msg;

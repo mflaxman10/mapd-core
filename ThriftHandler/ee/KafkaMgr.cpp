@@ -82,6 +82,10 @@ void KafkaMgr::create_producer() {
 
   conf->set("metadata.broker.list", brokers_, errstr);
 
+  if (conf->set("enable.auto.commit", "false", errstr) != RdKafka::Conf::CONF_OK) {
+    LOG(FATAL) << errstr;
+  }
+
   producer_ = RdKafka::Producer::create(conf, errstr);
   if (!producer_) {
     LOG(FATAL) << "Failed to create producer: " << errstr;
@@ -366,6 +370,10 @@ void KafkaMgr::work() {
     LOG(FATAL) << errstr;
   }
 
+  if (conf->set("enable.auto.commit", "false", errstr) != RdKafka::Conf::CONF_OK) {
+    LOG(FATAL) << errstr;
+  }
+
   do_conf_dump = true;
 
   topics.push_back(topic_);
@@ -458,6 +466,7 @@ void KafkaMgr::work() {
     RdKafka::Message* msg = consumer->consume(10000);
     if (!use_ccb) {
       msg_consume(msg, NULL);
+      consumer->commitSync();
     }
     delete msg;
   }

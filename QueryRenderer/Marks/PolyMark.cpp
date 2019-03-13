@@ -1,7 +1,7 @@
 #include "PolyMark.h"
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/ShaderCompiler/Builder.h>
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
 #include <Shared/scope.h>
 #include <regex>
 #include "../Data/QueryPolyDataTable.h"
@@ -367,19 +367,19 @@ void PolyMark::_updateShader() {
 
   std::vector<std::string> polyShaders, lineShaders;
   bool doFill = _doFill();
-  auto builder = _ctx.getShaderBuilder();
+  auto& shader_mgr = _ctx.getShaderManager();
   if (doFill) {
-    polyShaders = {builder->getTemplate("Marks/polyTemplate.vert"),
-                   builder->getTemplate("Marks/polyTemplate.frag")};
+    polyShaders = {shader_mgr.getTemplate("Marks/polyTemplate.vert"),
+                   shader_mgr.getTemplate("Marks/polyTemplate.frag")};
 
     _buildShaderSrc(polyShaders, _usedFillPropsConst, getFillBlockName(), "polyData");
   }
 
   bool doStroke = _doStroke();
   if (doStroke) {
-    lineShaders = {builder->getTemplate("Marks/lineTemplate.vert"),
-                   builder->getTemplate("Marks/lineTemplate.frag"),
-                   builder->getTemplate("Marks/lineTemplate.geom")};
+    lineShaders = {shader_mgr.getTemplate("Marks/lineTemplate.vert"),
+                   shader_mgr.getTemplate("Marks/lineTemplate.frag"),
+                   shader_mgr.getTemplate("Marks/lineTemplate.geom")};
 
     _buildShaderSrc(lineShaders, _usedStrokePropsConst, getStrokeBlockName(), "lineData");
 
@@ -394,18 +394,18 @@ void PolyMark::_updateShader() {
     auto& rsrcMgr = qrmGpuData.getResourceManager();
 
     if (doFill) {
-      itr.second.shaderPtr =
-          rsrcMgr.createShader(builder->addExtensionAndPreprocessorInfo(polyShaders[0]),
-                               builder->addExtensionAndPreprocessorInfo(polyShaders[1]));
+      itr.second.shaderPtr = rsrcMgr.createShader(
+          shader_mgr.addExtensionAndPreprocessorInfo(polyShaders[0]),
+          shader_mgr.addExtensionAndPreprocessorInfo(polyShaders[1]));
     } else {
       itr.second.shaderPtr.reset();
     }
 
     if (doStroke) {
-      itr.second.strokeShaderPtr =
-          rsrcMgr.createShader(builder->addExtensionAndPreprocessorInfo(lineShaders[0]),
-                               builder->addExtensionAndPreprocessorInfo(lineShaders[1]),
-                               builder->addExtensionAndPreprocessorInfo(lineShaders[2]));
+      itr.second.strokeShaderPtr = rsrcMgr.createShader(
+          shader_mgr.addExtensionAndPreprocessorInfo(lineShaders[0]),
+          shader_mgr.addExtensionAndPreprocessorInfo(lineShaders[1]),
+          shader_mgr.addExtensionAndPreprocessorInfo(lineShaders[2]));
     } else {
       itr.second.strokeShaderPtr.reset();
     }

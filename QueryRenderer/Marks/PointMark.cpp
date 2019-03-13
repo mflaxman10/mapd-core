@@ -10,7 +10,7 @@
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 
-#include <GfxDriver/ShaderCompiler/Builder.h>
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
 
 #include <boost/algorithm/string/regex.hpp>
 #include <boost/algorithm/string/replace.hpp>
@@ -179,10 +179,10 @@ void PointMark::_updateShader() {
     return;
   }
 
-  auto builder = _ctx.getShaderBuilder();
+  auto& shader_mgr = _ctx.getShaderManager();
   std::vector<std::string> shaderSrcs = {
-      builder->getTemplate("Marks/pointTemplate.vert"),
-      builder->getTemplate("Marks/pointTemplate.frag")};
+      shader_mgr.getTemplate("Marks/pointTemplate.vert"),
+      shader_mgr.getTemplate("Marks/pointTemplate.frag")};
 
   BaseMark::_setKeyInShaderSrc(shaderSrcs[0]);
 
@@ -195,8 +195,8 @@ void PointMark::_updateShader() {
     auto& qrmGpuData = itr.second.getRootPerGpuData();
     ctx_guard.activate(&qrmGpuData.getDeviceContext());
     itr.second.shaderPtr = qrmGpuData.getResourceManager().createShader(
-        builder->addExtensionAndPreprocessorInfo(shaderSrcs[0]),
-        builder->addExtensionAndPreprocessorInfo(shaderSrcs[1]));
+        shader_mgr.addExtensionAndPreprocessorInfo(shaderSrcs[0]),
+        shader_mgr.addExtensionAndPreprocessorInfo(shaderSrcs[1]));
   }
 
   _shaderDirty = false;

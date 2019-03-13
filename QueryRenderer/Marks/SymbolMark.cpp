@@ -7,7 +7,7 @@
 #include <GfxDriver/Drivers/GL/GLProfiler.h>
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/ShaderCompiler/Builder.h>
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
 #include <Shared/scope.h>
 #include <boost/algorithm/string/find.hpp>
 
@@ -633,10 +633,10 @@ void SymbolMark::_updateShader() {
   const bool staticShape = isEnumExplicitlyDefined(_shape);
   const bool doFill = _doFill();
 
-  ::GfxDriver::ShaderCompiler::BuilderShPtr builder = _ctx.getShaderBuilder();
+  auto& shader_mgr = _ctx.getShaderManager();
   if (doFill) {
-    std::string fillVertSrc(builder->getTemplate("Marks/symbolTemplate.vert"));
-    std::string fillFragSrc(builder->getTemplate("Marks/symbolTemplate.frag"));
+    std::string fillVertSrc(shader_mgr.getTemplate("Marks/symbolTemplate.vert"));
+    std::string fillFragSrc(shader_mgr.getTemplate("Marks/symbolTemplate.frag"));
 
     boost::replace_first(
         fillVertSrc, "<computeX>", std::to_string(static_cast<int>(_posDimTypes.xType)));
@@ -678,7 +678,7 @@ void SymbolMark::_updateShader() {
 
   const bool doStroke = _doStroke();
   if (doStroke) {
-    std::string strokeVertSrc(builder->getTemplate("Marks/symbolTemplate.vert"));
+    std::string strokeVertSrc(shader_mgr.getTemplate("Marks/symbolTemplate.vert"));
 
     boost::replace_first(strokeVertSrc,
                          "<computeX>",
@@ -699,7 +699,8 @@ void SymbolMark::_updateShader() {
     if (!staticShape ||
         _shape.getUniformValue() == static_cast<int>(SymbolShapeType::CIRCLE)) {
       std::string circleStrokeVertSrc(strokeVertSrc);
-      std::string circleStrokeFragSrc(builder->getTemplate("Marks/symbolTemplate.frag"));
+      std::string circleStrokeFragSrc(
+          shader_mgr.getTemplate("Marks/symbolTemplate.frag"));
 
       boost::replace_first(circleStrokeVertSrc, "<isCircle>", "1");
       boost::replace_first(circleStrokeFragSrc, "<isCircle>", "1");
@@ -713,9 +714,9 @@ void SymbolMark::_updateShader() {
     if (!staticShape ||
         _shape.getUniformValue() != static_cast<int>(SymbolShapeType::CIRCLE)) {
       boost::replace_first(strokeVertSrc, "<isCircle>", "0");
-      std::string strokeGeomSrc(builder->getTemplate("Marks/lineTemplate.geom"));
+      std::string strokeGeomSrc(shader_mgr.getTemplate("Marks/lineTemplate.geom"));
       boost::replace_first(strokeGeomSrc, "<doStrokeAccum>", std::to_string(false));
-      std::string strokeFragSrc(builder->getTemplate("Marks/lineTemplate.frag"));
+      std::string strokeFragSrc(shader_mgr.getTemplate("Marks/lineTemplate.frag"));
       strokeShaders.push_back(strokeVertSrc);
       strokeShaders.push_back(strokeFragSrc);
       strokeShaders.push_back(strokeGeomSrc);
@@ -735,8 +736,8 @@ void SymbolMark::_updateShader() {
       itr.second.extraFillShaders.resize(fillShaders.size() / 2);
       for (size_t i = 0; i < fillShaders.size(); i += 2) {
         itr.second.extraFillShaders[i / 2] = rsrcMgr.createShader(
-            builder->addExtensionAndPreprocessorInfo(fillShaders[i]),
-            builder->addExtensionAndPreprocessorInfo(fillShaders[i + 1]));
+            shader_mgr.addExtensionAndPreprocessorInfo(fillShaders[i]),
+            shader_mgr.addExtensionAndPreprocessorInfo(fillShaders[i + 1]));
       }
       itr.second.shaderPtr = itr.second.extraFillShaders[0];
     } else {
@@ -748,10 +749,10 @@ void SymbolMark::_updateShader() {
       itr.second.extraStrokeShaders.resize(strokeShaders.size() / 3);
       for (size_t i = 0; i < strokeShaders.size(); i += 3) {
         itr.second.extraStrokeShaders[i / 3] = rsrcMgr.createShader(
-            builder->addExtensionAndPreprocessorInfo(strokeShaders[i]),
-            builder->addExtensionAndPreprocessorInfo(strokeShaders[i + 1]),
+            shader_mgr.addExtensionAndPreprocessorInfo(strokeShaders[i]),
+            shader_mgr.addExtensionAndPreprocessorInfo(strokeShaders[i + 1]),
             (strokeShaders[i + 2].length()
-                 ? builder->addExtensionAndPreprocessorInfo(strokeShaders[i + 2])
+                 ? shader_mgr.addExtensionAndPreprocessorInfo(strokeShaders[i + 2])
                  : ""));
       }
       itr.second.strokeShaderPtr = itr.second.extraStrokeShaders[0];

@@ -4,7 +4,7 @@
 
 #include "../Utils/ShaderUtils.h"
 
-#include <GfxDriver/ShaderCompiler/Builder.h>
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
 
 namespace QueryRenderer {
 
@@ -358,20 +358,20 @@ namespace {
 // FIXME(scb): Push these out into the implementations. Revisit with shader builder.
 static std::string getScaleShaderTemplate(
     const BaseScale::ScaleShaderType type,
-    const GfxDriver::ShaderCompiler::Builder& builder) {
+    const ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr) {
   std::string rtn;
   switch (type) {
     case BaseScale::ScaleShaderType::kQuantitative:
-      rtn = builder.getTemplate("Scales/quantitativeScaleTemplate.vert");
+      rtn = shaderMgr.getTemplate("Scales/quantitativeScaleTemplate.vert");
       break;
     case BaseScale::ScaleShaderType::kOrdinal:
-      rtn = builder.getTemplate("Scales/ordinalScaleTemplate.vert");
+      rtn = shaderMgr.getTemplate("Scales/ordinalScaleTemplate.vert");
       break;
     case BaseScale::ScaleShaderType::kQuantize:
-      rtn = builder.getTemplate("Scales/quantizeScaleTemplate.vert");
+      rtn = shaderMgr.getTemplate("Scales/quantizeScaleTemplate.vert");
       break;
     case BaseScale::ScaleShaderType::kThreshold:
-      rtn = builder.getTemplate("Scales/thresholdScaleTemplate.vert");
+      rtn = shaderMgr.getTemplate("Scales/thresholdScaleTemplate.vert");
       break;
     default:
       THROW_RUNTIME_EX("getScaleShaderTemplate(): scale type is not supported.");
@@ -403,7 +403,7 @@ std::string BaseScale::getGLSLCode(const BaseScaleRef* refPtr,
 
   if ((ScaleShaderUpdateFlags::kTemplate & updated_flags) ==
       ScaleShaderUpdateFlags::kNone) {
-    shader_code = getScaleShaderTemplate(scale_shader_type, *_ctx.getShaderBuilder());
+    shader_code = getScaleShaderTemplate(scale_shader_type, _ctx.getShaderManager());
   }
 
   if ((ScaleShaderUpdateFlags::kDomain & updated_flags) ==

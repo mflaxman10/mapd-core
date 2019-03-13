@@ -4,7 +4,7 @@
 #include "Settings/RendererSettings.h"
 #include "Settings/WindowSettings.h"
 
-#include "ShaderCompiler/Builder.h"
+#include "ShaderCompiler/ShaderManager.h"
 
 #ifdef MAPDGL
 #include "Drivers/GL/GLResourceManager.h"
@@ -25,15 +25,11 @@ using Settings::WindowSettings;
 // must be created on the main thread
 const std::thread::id DriverInstance::_mainThread = std::this_thread::get_id();
 
-DriverInstance::DriverInstance(DriverType type,
-                               ShaderCompiler::BuilderShPtr shaderBuilder,
-                               uint32_t start_gpu)
-    : _driverPtr(nullptr), _shaderBuilder(shaderBuilder) {
+DriverInstance::DriverInstance(DriverType type, uint32_t start_gpu)
+    : _driverPtr(nullptr) {
   if (std::this_thread::get_id() != _mainThread) {
     THROW_RUNTIME_EX("A GLDevice instance can only be created on the main thread");
   }
-
-  CHECK(shaderBuilder != nullptr);
 
   switch (type) {
     case DriverType::OpenGL:
@@ -56,9 +52,6 @@ DriverInstance::DriverInstance(DriverType type,
                        std::to_string(static_cast<int>(type)));
   }
   LOG(INFO) << "Using GfxDriver: " << _driverPtr->getName() << ".";
-
-  shaderBuilder->init(_driverPtr->_getShaderTypeDefinesMacro(),
-                      _driverPtr->_getShaderExtensionStr());
 }
 
 DriverInstance::~DriverInstance() {}
@@ -78,6 +71,11 @@ uint32_t DriverInstance::getNumGpus() const {
   return _driverPtr->getNumGpus();
 }
 
+void DriverInstance::initShaderManager(ShaderCompiler::ShaderManager& shaderMgr) const {
+  shaderMgr.init(_driverPtr->_getShaderTypeDefinesMacro(),
+                 _driverPtr->_getShaderExtensionStr());
+}
+
 DeviceContextUqPtr DriverInstance::createDeviceContext(
     const WindowSettings& windowSettings,
     const RendererSettings& rendererSettings) {
@@ -88,7 +86,6 @@ DeviceContextUqPtr DriverInstance::createDeviceContext(
 
   RUNTIME_EX_ASSERT(deviceContextPtr != nullptr, "Failed to create DeviceContext");
 
-  deviceContextPtr->_setShaderBuilder(_shaderBuilder);
   deviceContextPtr->_createResourceManager();
 
   return deviceContextPtr;

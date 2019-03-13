@@ -2,7 +2,7 @@
 #include <GfxDriver/Drivers/GL/GLProfiler.h>
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/ShaderCompiler/Builder.h>
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
 #include <Shared/scope.h>
 #include <boost/algorithm/string/find.hpp>
 #include <regex>
@@ -502,8 +502,6 @@ bool SymbolMark_Proc::_doStandardBlend() {
 }
 
 void SymbolMark_Proc::_buildShaderStrings(std::vector<std::string>& shaderSrcs) {
-  auto builder = _ctx.getShaderBuilder();
-
   boost::replace_first(
       shaderSrcs[0], "<computeX>", std::to_string(static_cast<int>(_posDimTypes.xType)));
   boost::replace_first(
@@ -530,26 +528,26 @@ void SymbolMark_Proc::_updateShader() {
     return;
   }
 
-  auto builder = _ctx.getShaderBuilder();
+  auto& shader_mgr = _ctx.getShaderManager();
 
 #ifdef HAVE_SPIRV
-  builder->pushSpirv();
+  shader_mgr.pushSpirv();
 #endif
 
   std::vector<std::string> shaderSrcs = {
-      builder->getTemplate("Marks/fastSymbolTemplate.vert"),
-      builder->getTemplate("Marks/fastSymbolTemplate.frag")};
+      shader_mgr.getTemplate("Marks/fastSymbolTemplate.vert"),
+      shader_mgr.getTemplate("Marks/fastSymbolTemplate.frag")};
 
   _buildShaderStrings(shaderSrcs);
 
 #ifdef HAVE_SPIRV
   std::array<::GfxDriver::ShaderCompiler::Spirv, 2> spirv;
-  builder->generateSpirv(
-      shaderSrcs[0], ::GfxDriver::ShaderStage::Vertex, &spirv[0], true, false, true);
-  builder->generateSpirv(
-      shaderSrcs[1], ::GfxDriver::ShaderStage::Fragment, &spirv[1], true, false, true);
+  shader_mgr.generateSpirv(
+      shaderSrcs[0], ::GfxDriver::ShaderStage::kVertex, &spirv[0], true, false, true);
+  shader_mgr.generateSpirv(
+      shaderSrcs[1], ::GfxDriver::ShaderStage::kFragment, &spirv[1], true, false, true);
 
-  builder->popSpirv();
+  shader_mgr.popSpirv();
 #endif
 
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, false);
@@ -562,8 +560,8 @@ void SymbolMark_Proc::_updateShader() {
         spirv[0], spirv[1], ::GfxDriver::ShaderCompiler::Spirv());
 #else
     itr.second.shaderPtr = qrmGpuData.getResourceManager().createShader(
-        builder->addExtensionAndPreprocessorInfo(shaderSrcs[0]),
-        builder->addExtensionAndPreprocessorInfo(shaderSrcs[1]));
+        shader_mgr.addExtensionAndPreprocessorInfo(shaderSrcs[0]),
+        shader_mgr.addExtensionAndPreprocessorInfo(shaderSrcs[1]));
 #endif
 
     // TODO(croot): for marks requiring ssbos,

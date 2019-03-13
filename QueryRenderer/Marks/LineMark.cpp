@@ -3,7 +3,7 @@
 
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/ShaderCompiler/Builder.h>
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
 
 #include "../Data/QueryLineDataTable.h"
 #include "../Projections/Projection.h"
@@ -308,11 +308,11 @@ void LineMark::_updateShader() {
   std::vector<std::string> lineShaders;
 
   bool doStroke = _doStroke();
-  auto builder = _ctx.getShaderBuilder();
+  auto& shader_mgr = _ctx.getShaderManager();
   if (doStroke) {
-    lineShaders = {builder->getTemplate("Marks/lineTemplate.vert"),
-                   builder->getTemplate("Marks/lineTemplate.frag"),
-                   builder->getTemplate("Marks/lineTemplate.geom")};
+    lineShaders = {shader_mgr.getTemplate("Marks/lineTemplate.vert"),
+                   shader_mgr.getTemplate("Marks/lineTemplate.frag"),
+                   shader_mgr.getTemplate("Marks/lineTemplate.geom")};
     _buildShaderSrc(lineShaders, _usedPropsConst, getLineBlockName(), "lineData");
   }
 
@@ -323,9 +323,9 @@ void LineMark::_updateShader() {
 
     if (doStroke) {
       itr.second.strokeShaderPtr = qrmGpuData.getResourceManager().createShader(
-          builder->addExtensionAndPreprocessorInfo(lineShaders[0]),
-          builder->addExtensionAndPreprocessorInfo(lineShaders[1]),
-          builder->addExtensionAndPreprocessorInfo(lineShaders[2]));
+          shader_mgr.addExtensionAndPreprocessorInfo(lineShaders[0]),
+          shader_mgr.addExtensionAndPreprocessorInfo(lineShaders[1]),
+          shader_mgr.addExtensionAndPreprocessorInfo(lineShaders[2]));
     } else {
       itr.second.strokeShaderPtr.reset();
     }

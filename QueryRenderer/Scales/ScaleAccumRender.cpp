@@ -14,7 +14,7 @@
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Drivers/GL/Resources/GLTexture2dArray.h>
 
-#include <GfxDriver/ShaderCompiler/Builder.h>
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
 
 #include <boost/algorithm/string/join.hpp>
 
@@ -75,7 +75,7 @@ ScaleShaderUpdateFlags ScaleAccumRender::updateShaderSrc(const BaseScaleRef* sca
   ScaleShaderUpdateFlags rtn = ScaleShaderUpdateFlags::kNone;
   if (_type == AccumulatorType::kPct) {
     shaderCode =
-        _ctx.getShaderBuilder()->getTemplate("Scales/accumulatorScalePct_1stPass.vert");
+        _ctx.getShaderManager().getTemplate("Scales/accumulatorScalePct_1stPass.vert");
 
     bool use_ref_pct_cat =
         (scaleRef != nullptr) && (scaleRef->getPctCatValPtr() != nullptr);
@@ -586,7 +586,7 @@ std::string ScaleAccumRender::get1stPassFragSrc() {
   _perGpuData.size();
 
   std::string fragSrc =
-      _ctx.getShaderBuilder()->getTemplate("Scales/accumulatorScale_1stPass.frag");
+      _ctx.getShaderManager().getTemplate("Scales/accumulatorScale_1stPass.frag");
 
   boost::replace_all(fragSrc, "<name>", _prntScale.getName());
   boost::replace_all(fragSrc, "<numAccumTextures>", std::to_string(_getNumTextures()));
@@ -803,9 +803,9 @@ ScaleAccumRender::getTextureArrayRef(const GpuId& gpuId) {
 ::GfxDriver::GL::GLShaderShPtr ScaleAccumRender::_buildAccumulatorShader(
     ::GfxDriver::GL::GLResourceManager& rsrcMgr,
     uint32_t numTextures) {
-  auto builder = _ctx.getShaderBuilder();
-  std::string vertSrc = builder->getTemplate("Scales/accumulatorScale_2ndPass.vert");
-  std::string fragSrc = builder->getTemplate("Scales/accumulatorScale_2ndPass.frag");
+  auto& shaderMgr = _ctx.getShaderManager();
+  std::string vertSrc = shaderMgr.getTemplate("Scales/accumulatorScale_2ndPass.vert");
+  std::string fragSrc = shaderMgr.getTemplate("Scales/accumulatorScale_2ndPass.frag");
 
   boost::replace_all(fragSrc, "<name>", _prntScale.getName());
   boost::replace_all(fragSrc, "<numAccumColors>", std::to_string(_numVals));
@@ -822,8 +822,8 @@ ScaleAccumRender::getTextureArrayRef(const GpuId& gpuId) {
   boost::replace_all(fragSrc, "getDensityColor(pct)", funcSignature);
   boost::replace_all(fragSrc, "getPctColor(pct)", funcSignature);
 
-  return rsrcMgr.createShader(builder->addExtensionAndPreprocessorInfo(vertSrc),
-                              builder->addExtensionAndPreprocessorInfo(fragSrc));
+  return rsrcMgr.createShader(shaderMgr.addExtensionAndPreprocessorInfo(vertSrc),
+                              shaderMgr.addExtensionAndPreprocessorInfo(fragSrc));
 }
 
 void ScaleAccumRender::bindScaleSubroutines(

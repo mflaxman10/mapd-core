@@ -467,7 +467,8 @@ class RootCache : private boost::noncopyable {
 
   QueryRenderCompositor* getCompositorPtr() { return compositorPtr.get(); }
 
-  DistributedRenderBufferCompositor& getDistributedCompositor();
+  DistributedRenderBufferCompositor& getDistributedCompositor(
+      ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr);
   GpuId getCompositorGpuId() const;
   inline int32_t getRenderMemBytes() const { return renderMemBytes; }
   inline size_t getNumSamples() const { return numSamples; }

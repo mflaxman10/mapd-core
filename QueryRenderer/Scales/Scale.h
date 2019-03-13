@@ -4,7 +4,7 @@
 #include "BaseScale.h"
 #include "ScaleDomainRangeData.h"
 
-#include <GfxDriver/ShaderCompiler/Builder.h>
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
 
 namespace QueryRenderer {
 

@@ -22,7 +22,7 @@ list(APPEND GFXDRIVER_SOURCES
 
 list(APPEND GFXDRIVER_SOURCES 
   ShaderCompiler/Library.cpp
-  ShaderCompiler/Builder.cpp)
+  ShaderCompiler/ShaderManager.cpp)
 
 set(GFXDRIVER_DEFS "" PARENT_SCOPE)
 set(GFXDRIVER_INCLUDE_DIRS "")

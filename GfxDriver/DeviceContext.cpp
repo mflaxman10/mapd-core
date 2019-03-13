@@ -43,9 +43,7 @@ void DeviceContext::ContextGuard::activate(const DeviceContext* deviceCtx) {
 
 DeviceContext::DeviceContext(const RendererSettings& settings) : _settings(settings) {}
 
-DeviceContext::~DeviceContext() {
-  _shaderBuilderPtr = nullptr;
-}
+DeviceContext::~DeviceContext() {}
 
 DeviceContext* DeviceContext::getCurrentThreadDevice() {
   std::lock_guard<std::mutex> thread_lock(_currDeviceCtxMutex);
@@ -85,14 +83,6 @@ bool DeviceContext::isActiveOnCurrentThread() const {
     return false;
   }
   return true;
-}
-
-ShaderCompiler::Builder* DeviceContext::getShaderBuilder() const {
-  return _shaderBuilderPtr.get();
-}
-
-void DeviceContext::_setShaderBuilder(ShaderCompiler::BuilderShPtr shaderBuilder) {
-  _shaderBuilderPtr = shaderBuilder;
 }
 
 }  // namespace GfxDriver

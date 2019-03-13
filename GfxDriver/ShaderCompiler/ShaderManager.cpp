@@ -1,4 +1,4 @@
-#include "Builder.h"
+#include "ShaderManager.h"
 #include "Library.h"
 #ifdef HAVE_SPIRV
 #include <glslang/Public/ShaderLang.h>
@@ -16,11 +16,11 @@ namespace ShaderCompiler {
 #ifdef HAVE_SPIRV
 static EShLanguage shaderStageToGlslEnum(ShaderStage eStage) {
   switch (eStage) {
-    case ShaderStage::Vertex:
+    case ShaderStage::kVertex:
       return EShLangVertex;
-    case ShaderStage::Fragment:
+    case ShaderStage::kFragment:
       return EShLangFragment;
-    case ShaderStage::Geometry:
+    case ShaderStage::kGeometry:
       return EShLangGeometry;
   }
   THROW_RUNTIME_EX("Unknown shader stage");
@@ -28,26 +28,27 @@ static EShLanguage shaderStageToGlslEnum(ShaderStage eStage) {
 }
 #endif
 
-Builder::Builder(LibraryUqPtr library) : _library(std::move(library)) {
+ShaderManager::ShaderManager(LibraryUqPtr library) : _library(std::move(library)) {
 #ifdef HAVE_SPIRV
   _spvLevel = 0;
   _glslangWrapper = std::make_unique<GlslangWrapper>(*_library);
 #endif
 }
 
-Builder::~Builder() {
+ShaderManager::~ShaderManager() {
 #ifdef HAVE_SPIRV
   _glslangWrapper = nullptr;
 #endif
   _library = nullptr;
 }
 
-void Builder::init(const std::string& typeDefinesMacro, const std::string& extensionStr) {
+void ShaderManager::init(const std::string& typeDefinesMacro,
+                         const std::string& extensionStr) {
   _typeDefinesMacro = typeDefinesMacro;
   _extensionStr = extensionStr;
 }
 
-const std::string& Builder::getTemplate(const std::string& internalPath) const {
+const std::string& ShaderManager::getTemplate(const std::string& internalPath) const {
   CHECK(_library);
 #ifdef HAVE_SPIRV
   if (_spvLevel > 0) {
@@ -61,7 +62,7 @@ const std::string& Builder::getTemplate(const std::string& internalPath) const {
 #endif
 }
 
-std::string Builder::addExtensionAndPreprocessorInfo(const std::string& shaderSrc) {
+std::string ShaderManager::addExtensionAndPreprocessorInfo(const std::string& shaderSrc) {
   std::regex versionRegex("#version\\s+\\d+\\s+core\\s*");
   std::smatch versionMatch;
 
@@ -76,12 +77,12 @@ std::string Builder::addExtensionAndPreprocessorInfo(const std::string& shaderSr
 }
 
 #ifdef HAVE_SPIRV
-bool Builder::validateShader(const std::string& shaderSource,
-                             ShaderStage eShaderStage,
-                             bool automapLocations,
-                             bool useSpvRules,
-                             bool useVulkanRules,
-                             bool dumpAST) {
+bool ShaderManager::validateShader(const std::string& shaderSource,
+                                   ShaderStage eShaderStage,
+                                   bool automapLocations,
+                                   bool useSpvRules,
+                                   bool useVulkanRules,
+                                   bool dumpAST) {
   std::string preamble(
       "#extension GL_KHX_shader_explicit_arithmetic_types : enable \n\n" +
       _typeDefinesMacro);
@@ -96,12 +97,12 @@ bool Builder::validateShader(const std::string& shaderSource,
                                       false);
 }
 
-bool Builder::generateSpirv(const std::string& shaderSource,
-                            ShaderStage eShaderStage,
-                            Spirv* outSpirv,
-                            bool automapLocations,
-                            bool useVulkanRules,
-                            bool saveDisassembly) {
+bool ShaderManager::generateSpirv(const std::string& shaderSource,
+                                  ShaderStage eShaderStage,
+                                  Spirv* outSpirv,
+                                  bool automapLocations,
+                                  bool useVulkanRules,
+                                  bool saveDisassembly) {
   std::string preamble(
       "#extension GL_KHX_shader_explicit_arithmetic_types : enable \n\n" +
       _typeDefinesMacro);

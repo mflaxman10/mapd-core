@@ -9,7 +9,7 @@
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Drivers/GL/Resources/GLShader.h>
-#include <GfxDriver/ShaderCompiler/Builder.h>
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
 #include <iostream>
 
 using namespace gl;
@@ -19,14 +19,17 @@ namespace QueryRenderer {
 using ::GfxDriver::DeviceContext;
 using ::GfxDriver::GL::GLResourceManager;
 using ::GfxDriver::GL::OpenGLContext;
+using ::GfxDriver::ShaderCompiler::ShaderManager;
 
 QueryRenderSMAAPass::QueryRenderSMAAPass(const DeviceContext& deviceContext,
+                                         ShaderManager& shaderMgr,
                                          const size_t width,
                                          const size_t height,
                                          const size_t numSamples,
                                          SMAA_QUALITY_PRESET qualityPreset,
                                          SMAA_EDGE_DETECTION_TYPE edgeDetectType)
     : _deviceContext(deviceContext)
+    , _shaderMgr(shaderMgr)
     , _qualityPreset(qualityPreset)
     , _edgeDetectType(edgeDetectType)
     , _usePredication(false)
@@ -177,8 +180,7 @@ void QueryRenderSMAAPass::_buildShaders(GLResourceManager& rsrcMgr) {
   }
 
   auto glContext = _getOpenGLContext();
-  auto builder = _deviceContext.getShaderBuilder();
-  std::string vertSrc = builder->getTemplate("Rendering/SMAAPassThru.vert");
+  std::string vertSrc = _shaderMgr.getTemplate("Rendering/SMAAPassThru.vert");
 
   {
     // build the edge detection shader first
@@ -189,7 +191,7 @@ void QueryRenderSMAAPass::_buildShaders(GLResourceManager& rsrcMgr) {
     }
     edgeDetectPredefineStr += "\n";
 
-    std::string fragSrc = builder->getTemplate("Rendering/SMAAEdgeDetection.frag");
+    std::string fragSrc = _shaderMgr.getTemplate("Rendering/SMAAEdgeDetection.frag");
     fragSrc.insert(0, edgeDetectPredefineStr);
     _edgeDetectionShader = rsrcMgr.createShader(vertSrc, fragSrc);
     glContext->bindShader(_edgeDetectionShader);
@@ -204,7 +206,7 @@ void QueryRenderSMAAPass::_buildShaders(GLResourceManager& rsrcMgr) {
     blendPredefineStr += "\n";
 
     std::string fragSrc =
-        builder->getTemplate("Rendering/SMAABlendingWeightCalculation.frag");
+        _shaderMgr.getTemplate("Rendering/SMAABlendingWeightCalculation.frag");
     fragSrc.insert(0, blendPredefineStr);
     _blendingWeightShader = rsrcMgr.createShader(vertSrc, fragSrc);
     glContext->bindShader(_blendingWeightShader);
@@ -224,7 +226,8 @@ void QueryRenderSMAAPass::_buildShaders(GLResourceManager& rsrcMgr) {
 
     neighborPredefineStr += "\n";
 
-    std::string fragSrc = builder->getTemplate("Rendering/SMAANeighborhoodBlending.frag");
+    std::string fragSrc =
+        _shaderMgr.getTemplate("Rendering/SMAANeighborhoodBlending.frag");
     fragSrc.insert(0, neighborPredefineStr);
     _neighborhoodBlendShader = rsrcMgr.createShader(vertSrc, fragSrc);
     glContext->bindShader(_neighborhoodBlendShader);
@@ -234,7 +237,8 @@ void QueryRenderSMAAPass::_buildShaders(GLResourceManager& rsrcMgr) {
   }
 
   if (_numSamples > 1) {
-    std::string fragSrc = builder->getTemplate("Rendering/SMAASeparateMultiSample.frag");
+    std::string fragSrc =
+        _shaderMgr.getTemplate("Rendering/SMAASeparateMultiSample.frag");
 
     _separateMSShader = rsrcMgr.createShader(vertSrc, fragSrc);
     glContext->bindShader(_separateMSShader);

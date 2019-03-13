@@ -4,7 +4,7 @@
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 
-#include <GfxDriver/ShaderCompiler/Builder.h>
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
 
 #include "../Projections/Projection.h"
 #include "../Scales/Utils.h"
@@ -1637,7 +1637,7 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
     boost::replace_first(
         shaderSrc,
         "<colorConvertSubroutines>",
-        _ctx.getShaderBuilder()->getTemplate("Marks/colorConvertSubroutines.glsl"));
+        _ctx.getShaderManager().getTemplate("Marks/colorConvertSubroutines.glsl"));
   }
 
   // Now update id properties

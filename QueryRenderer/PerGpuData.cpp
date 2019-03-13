@@ -9,8 +9,9 @@
 
 namespace QueryRenderer {
 
-RootPerGpuData::RootPerGpuData(GfxDriver::DeviceContextUqPtr&& deviceContext)
-    : deviceContextPtr(std::move(deviceContext)) {}
+RootPerGpuData::RootPerGpuData(::GfxDriver::DeviceContextUqPtr&& deviceContext,
+                               ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr)
+    : deviceContextPtr(std::move(deviceContext)), _shaderMgr(shaderMgr) {}
 
 RootPerGpuData::~RootPerGpuData() {
   // need to make active to properly destroy gpu resources
@@ -104,10 +105,11 @@ void RootPerGpuData::setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo
 QueryAccumTxPool& RootPerGpuData::getAccumTxPool(QueryRenderCompositor* compositorPtr) {
   if (!accumTxPoolPtr) {
     CHECK(msFramebufferPtr);
-    accumTxPoolPtr.reset(new QueryAccumTxPool(msFramebufferPtr->getWidth(),
-                                              msFramebufferPtr->getHeight(),
-                                              getDeviceContext(),
-                                              compositorPtr));
+    accumTxPoolPtr = std::make_unique<QueryAccumTxPool>(msFramebufferPtr->getWidth(),
+                                                        msFramebufferPtr->getHeight(),
+                                                        getDeviceContext(),
+                                                        compositorPtr,
+                                                        _shaderMgr);
   }
 
   return *accumTxPoolPtr;

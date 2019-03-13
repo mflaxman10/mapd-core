@@ -79,13 +79,13 @@ static bool idCounterCompare(const std::pair<unsigned int, float>& a,
 QueryRenderer::QueryRenderer(CudaMgr_Namespace::CudaMgr* cudaMgr,
                              const RenderSession* render_session,
                              RootCache& qrmGpuCache,
-                             ::GfxDriver::ShaderCompiler::BuilderShPtr shaderBuilder,
+                             ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr,
                              const bool doHitTest,
                              const bool doDepthTest) noexcept
     : _ctx(std::make_unique<QueryRendererContext>(cudaMgr,
                                                   render_session,
                                                   qrmGpuCache,
-                                                  shaderBuilder,
+                                                  shaderMgr,
                                                   doHitTest,
                                                   doDepthTest))
     , _pboGpu(EMPTY_GPUID)
@@ -120,7 +120,9 @@ void QueryRenderer::_resizeFramebuffers(int width, int height) {
 
   auto compositorPtr = qrmGpuCache.getCompositorPtr();
   auto distCompPtr =
-      (_ctx->isAggregatorRender() ? &qrmGpuCache.getDistributedCompositor() : nullptr);
+      (_ctx->isAggregatorRender()
+           ? &qrmGpuCache.getDistributedCompositor(_ctx->getShaderManager())
+           : nullptr);
   if (qrmPerGpuData.size() > 1) {
     auto qrmItr = qrmPerGpuData.begin();
     qrmItr = qrmPerGpuData.find(qrmGpuCache.getCompositorGpuId());
@@ -1505,7 +1507,7 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
 
     std::shared_ptr<unsigned char> pixelsPtr = nullptr;
     auto& qrmGpuCache = _ctx->getRootGpuCache();
-    auto& distCompositor = qrmGpuCache.getDistributedCompositor();
+    auto& distCompositor = qrmGpuCache.getDistributedCompositor(_ctx->getShaderManager());
     const auto& deviceContext = distCompositor.getDeviceContext();
 
     size_t width = _ctx->getWidth();

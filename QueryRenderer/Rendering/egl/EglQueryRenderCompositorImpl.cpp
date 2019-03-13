@@ -7,7 +7,7 @@
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Drivers/GL/egl/EglDisplayManager.h>
 #include <GfxDriver/RenderError.h>
-#include <GfxDriver/ShaderCompiler/Builder.h>
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
 
 #include "../../QueryRenderManager.h"
 #include "../../QueryRenderer.h"
@@ -314,7 +314,7 @@ void EglQueryRenderCompositorImpl::_initResources(
   DeviceContext::ContextGuard ctx_guard(&_deviceContext, false);
   auto glContext = OpenGLContext::getGLFromDevice(_deviceContext);
   auto& rsrcMgr = glContext->getResourceManager();
-  auto shaderBuilder = _deviceContext.getShaderBuilder();
+  auto& shaderMgr = queryRenderManager->getShaderManager();
 
   // create a rectangle vertex buffer that will cover the entire buffer
   // and textured with the textures from all the gpus
@@ -329,16 +329,16 @@ void EglQueryRenderCompositorImpl::_initResources(
   bool doMultiSample = (numSamples > 1);
 
   if (doMultiSample) {
-    fragSrc = shaderBuilder->getTemplate("Rendering/egl/eglMultiGpuComposite.frag");
+    fragSrc = shaderMgr.getTemplate("Rendering/egl/eglMultiGpuComposite.frag");
     boost::replace_first(fragSrc, "<numSamples>", std::to_string(numSamples));
   } else {
-    fragSrc = shaderBuilder->getTemplate("Rendering/multiGpuComposite.frag");
+    fragSrc = shaderMgr.getTemplate("Rendering/multiGpuComposite.frag");
   }
   boost::replace_first(fragSrc, "<doMultiSample>", std::to_string(doMultiSample));
   boost::replace_first(fragSrc, "<maxAccumColors>", std::to_string(maxAccumColors));
 
   _shader = rsrcMgr.createShader(
-      shaderBuilder->getTemplate("Rendering/multiGpuComposite.vert"), fragSrc);
+      shaderMgr.getTemplate("Rendering/multiGpuComposite.vert"), fragSrc);
   glContext->bindShader(_shader);
 
   // TODO(croot): automate the texture image unit binding
@@ -673,7 +673,7 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
     CHECK(!_accumulationTextureArray && !_accumulatorShader);
 
     auto& rsrcMgr = OpenGLContext::getGLFromDevice(_deviceContext)->getResourceManager();
-    auto shaderBuilder = _deviceContext.getShaderBuilder();
+    auto& shaderMgr = _renderManager->getShaderManager();
 
     _accumulationCpTextureArray = rsrcMgr.createTexture2dArray(
         width, height, depth, static_cast<gl::GLenum>(GL_R32UI));
@@ -685,8 +685,8 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
     _accumulationTextureArray = rsrcMgr.createTexture2dArray(
         width, height, depth, static_cast<gl::GLenum>(GL_R32UI));
     _accumulatorShader = rsrcMgr.createShader(
-        shaderBuilder->getTemplate("Rendering/multiGpuComposite.vert"),
-        shaderBuilder->getTemplate("Rendering/multiGpuCompositeAccumulator.frag"));
+        shaderMgr.getTemplate("Rendering/multiGpuComposite.vert"),
+        shaderMgr.getTemplate("Rendering/multiGpuCompositeAccumulator.frag"));
   } else if (depth > _accumulationCpTextureArray->getDepth()) {
     ctx_guard.activate(&_deviceContext);
     CudaStateGuard cudaStateGuard(_deviceContext, cudaCtxVector[gpuIdx]);

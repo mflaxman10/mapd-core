@@ -4,6 +4,8 @@
 #include "QueryFramebuffer.h"
 
 #include <GfxDriver/Drivers/GL/Resources/Types.h>
+#include <GfxDriver/ShaderCompiler/Types.h>
+
 #include "../RenderQueryExecuteTypes.h"
 
 #include <array>
@@ -11,7 +13,9 @@
 namespace QueryRenderer {
 class DistributedRenderBufferCompositor {
  public:
-  DistributedRenderBufferCompositor(QueryFramebuffer& framebuffer);
+  DistributedRenderBufferCompositor(
+      QueryFramebuffer& framebuffer,
+      ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr);
   ~DistributedRenderBufferCompositor();
 
   const ::GfxDriver::DeviceContext& getDeviceContext() const;
@@ -25,6 +29,8 @@ class DistributedRenderBufferCompositor {
 
  private:
   QueryFramebuffer& _framebuffer;
+
+  ::GfxDriver::ShaderCompiler::ShaderManager& _shaderMgr;
 
   ::GfxDriver::GL::GLVertexBufferShPtr _rectvbo;
   ::GfxDriver::GL::GLShaderShPtr _shader;

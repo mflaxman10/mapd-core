@@ -51,7 +51,6 @@ class DeviceContext {
   void makeInactive();
 
   // System accessors
-  ShaderCompiler::Builder* getShaderBuilder() const;
   const bool queryDriverCapability(const DriverCapability flag) const;
 
   // TODO(scb): Move these to a rasterizer state controlling class
@@ -81,9 +80,7 @@ class DeviceContext {
 
  private:
   static std::mutex _currDeviceCtxMutex;
-  ShaderCompiler::BuilderShPtr _shaderBuilderPtr;
 
-  void _setShaderBuilder(ShaderCompiler::BuilderShPtr shaderBuilder);
   virtual void _createResourceManager() = 0;
 
   friend class BaseDriver;

@@ -1666,7 +1666,8 @@ void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstance& gfxDriv
     rendererSettings.setIntSetting(IntSetting::GPU_ID, i);
 
     auto itr = perGpuData.insert(std::make_unique<RootPerGpuData>(
-        gfxDriver.createDeviceContext(windowSettings, rendererSettings)));
+        gfxDriver.createDeviceContext(windowSettings, rendererSettings),
+        qrm->getShaderManager()));
 
     gpuDataPtr = itr.first->get();
     // TODO(scb): deviceID
@@ -1758,6 +1759,7 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
 
     gpuDataPtr->smaaPassPtr = std::make_unique<QueryRenderSMAAPass>(
         deviceContext,
+        qrm->getShaderManager(),
         defaultWidth,
         defaultHeight,
         numSamples,
@@ -1842,7 +1844,8 @@ GpuId RootCache::getStartGpuId() const {
   return inOrder[0]->getGpuId();
 }
 
-DistributedRenderBufferCompositor& RootCache::getDistributedCompositor() {
+DistributedRenderBufferCompositor& RootCache::getDistributedCompositor(
+    ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr) {
   RUNTIME_EX_ASSERT(perGpuData.size(),
                     "Cannot get a distributed render compositor. There are no render "
                     "contexts initialized.");
@@ -1860,7 +1863,7 @@ DistributedRenderBufferCompositor& RootCache::getDistributedCompositor() {
                       "to use for the compositor has " +
                           std::to_string(fbo->getNumSamples()) +
                           " samples. It needs to be a 1 sample fbo.");
-    distCompPtr = std::make_unique<DistributedRenderBufferCompositor>(*fbo);
+    distCompPtr = std::make_unique<DistributedRenderBufferCompositor>(*fbo, shaderMgr);
   }
   return *distCompPtr;
 }

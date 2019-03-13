@@ -7,6 +7,8 @@
 #include <GfxDriver/Drivers/GL/Resources/Types.h>
 #include <GfxDriver/Drivers/GL/Types.h>
 
+#include <GfxDriver/ShaderCompiler/Types.h>
+
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/member.hpp>
 #include <boost/multi_index_container.hpp>
@@ -55,7 +57,8 @@ class QueryAccumTxPool {
   QueryAccumTxPool(const size_t start_tx_width,
                    const size_t start_tx_height,
                    const ::GfxDriver::DeviceContext& deviceContext,
-                   QueryRenderCompositor* compositorPtr);
+                   QueryRenderCompositor* compositorPtr,
+                   ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr);
   ~QueryAccumTxPool();
 
   ::GfxDriver::GL::GLTexture2dShPtr getInactiveAccumTx(uint32_t width, uint32_t height);
@@ -149,6 +152,7 @@ class QueryAccumTxPool {
   const ::GfxDriver::DeviceContext& _deviceContext;
   ::GfxDriver::GL::GLResourceManager& _rsrcMgr;
   QueryRenderCompositor* _compositorPtr;
+  ::GfxDriver::ShaderCompiler::ShaderManager& _shaderMgr;
   TxMap _accumTxMap;
   std::multiset<const AccumTxContainer*,
                 std::function<bool(const AccumTxContainer*, const AccumTxContainer*)>>

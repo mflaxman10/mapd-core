@@ -31,12 +31,12 @@ QueryRendererContext::QueryRendererContext(
     CudaMgr_Namespace::CudaMgr* cudaMgr,
     const RenderSession* render_session,
     RootCache& qrmGpuCache,
-    ::GfxDriver::ShaderCompiler::BuilderShPtr shaderBuilder,
+    ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr,
     bool doHitTest,
     bool doDepthTest)
     : _cudaMgr(cudaMgr)
     , _qrmGpuCache(qrmGpuCache)
-    , _shaderBuilder(shaderBuilder)
+    , _shaderMgr(shaderMgr)
     , executor_(nullptr)
     , _renderSession(render_session)
     , _doHitTest(doHitTest)

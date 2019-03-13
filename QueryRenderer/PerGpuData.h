@@ -59,7 +59,8 @@ typedef std::unordered_map<std::string, RowsAndPolysPerRenderGroupUqPtr>
 
 class RootPerGpuData : private boost::noncopyable {
  public:
-  RootPerGpuData(GfxDriver::DeviceContextUqPtr&& deviceContext);
+  RootPerGpuData(::GfxDriver::DeviceContextUqPtr&& deviceContext,
+                 ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr);
   ~RootPerGpuData();
 
   GpuId getGpuId() const;
@@ -130,6 +131,7 @@ class RootPerGpuData : private boost::noncopyable {
 
  private:
   GfxDriver::DeviceContextUqPtr deviceContextPtr;
+  GfxDriver::ShaderCompiler::ShaderManager& _shaderMgr;
   QueryResultVertexBufferShPtr queryResultBufferPtr;
 
   // TODO(croot): make a pool of framebuffers?

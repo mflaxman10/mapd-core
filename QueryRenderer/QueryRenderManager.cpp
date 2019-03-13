@@ -5,8 +5,8 @@
 
 #include <GfxDriver/DriverInstance.h>
 #include <GfxDriver/Enums.h>
-#include <GfxDriver/ShaderCompiler/Builder.h>
 #include <GfxDriver/ShaderCompiler/Library.h>
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
 #include <QueryEngine/Rendering/RenderInfo.h>
 #include <Shared/measure.h>
 #include <Shared/scope.h>
@@ -262,13 +262,13 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
       });
 #endif
 
-  _shaderBuilderPtr =
-      std::make_shared<::GfxDriver::ShaderCompiler::Builder>(std::move(shaderLibraryPtr));
+  _gfxDriverPtr = std::make_unique<::GfxDriver::DriverInstance>(
+      ::GfxDriver::DriverType::OpenGL, static_cast<uint32_t>(start_gpu));
 
-  _gfxDriverPtr =
-      std::make_unique<::GfxDriver::DriverInstance>(::GfxDriver::DriverType::OpenGL,
-                                                    _shaderBuilderPtr,
-                                                    static_cast<uint32_t>(start_gpu));
+  _shaderMgrPtr = std::make_unique<::GfxDriver::ShaderCompiler::ShaderManager>(
+      std::move(shaderLibraryPtr));
+
+  _gfxDriverPtr->initShaderManager(*_shaderMgrPtr);
 
 #ifdef HAVE_SPIRV
   RUNTIME_EX_ASSERT(_gfxDriverPtr->queryCapability(GfxDriver::DriverCapability::SpirV),
@@ -298,7 +298,7 @@ QueryRenderManager::~QueryRenderManager() {
 #if HAVE_VULKAN
   _destroyVulkanDriver();
 #endif
-  _shaderBuilderPtr = nullptr;
+  _shaderMgrPtr = nullptr;
 }
 
 #ifdef HAVE_VULKAN
@@ -315,15 +315,15 @@ void QueryRenderManager::_initVulkanDriver(uint32_t startGpu) {
         shaderLibraryPtr->add(path, name);
       });
 #endif
-  _vkShaderBuilderPtr =
-      std::make_shared<::GfxDriver::ShaderCompiler::Builder>(std::move(shaderLibraryPtr));
+  _vkShaderMgrPtr = std::make_unique<::GfxDriver::ShaderCompiler::ShaderManager>(
+      std::move(shaderLibraryPtr));
   _vkDriverPtr = std::make_unique<::GfxDriver::DriverInstance>(
-      ::GfxDriver::DriverType::Vulkan, _vkShaderBuilderPtr, startGpu);
+      ::GfxDriver::DriverType::Vulkan, startGpu);
 }
 
 void QueryRenderManager::_destroyVulkanDriver() {
   _vkDriverPtr = nullptr;
-  _vkShaderBuilderPtr = nullptr;
+  _vkShaderMgrPtr = nullptr;
 }
 #endif  // HAVE_VULKAN
 
@@ -422,7 +422,7 @@ void QueryRenderManager::_addRenderSessionInternal(
                        new QueryRenderer(_cudaMgr,
                                          render_session.get(),
                                          _gpuCache,
-                                         _shaderBuilderPtr,
+                                         *_shaderMgrPtr,
                                          doHitTest,
                                          doDepthTest));
 }

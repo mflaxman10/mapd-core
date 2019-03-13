@@ -1,5 +1,5 @@
-#ifndef GFXDRIVER_SHADER_COMPILER_BUILDER_H_
-#define GFXDRIVER_SHADER_COMPILER_BUILDER_H_
+#ifndef GFXDRIVER_SHADER_COMPILER_SHADERMANAGER_H_
+#define GFXDRIVER_SHADER_COMPILER_SHADERMANAGER_H_
 
 #include "Types.h"
 
@@ -7,7 +7,7 @@
 
 namespace GfxDriver {
 
-enum ShaderStage { Vertex, Fragment, Geometry };
+enum class ShaderStage : uint8_t { kVertex, kFragment, kGeometry };
 
 namespace ShaderCompiler {
 
@@ -15,12 +15,12 @@ namespace ShaderCompiler {
 // shader and possibly even higher level inputs storing the hash with the compiled shader
 // blob.
 
-class Builder {
+class ShaderManager {
  public:
-  Builder(LibraryUqPtr library);
-  ~Builder();
+  ShaderManager(LibraryUqPtr library);
+  ~ShaderManager();
 
-  //! Initialize the builder. Generally only called by the GfxDriver instance
+  //! Initialize the ShaderManager. Generally only called by the GfxDriver instance
   void init(const std::string& typeDefinesMacro, const std::string& extensionStr);
 
   //! Retrieve a raw template string from the shader library
@@ -50,9 +50,9 @@ class Builder {
   void popSpirv() { _spvLevel--; };
 #endif
 
-  Builder() = delete;
-  Builder(const Builder&) = delete;
-  Builder& operator=(const Builder&) = delete;
+  ShaderManager() = delete;
+  ShaderManager(const ShaderManager&) = delete;
+  ShaderManager& operator=(const ShaderManager&) = delete;
 
  private:
   LibraryUqPtr _library;
@@ -67,4 +67,4 @@ class Builder {
 
 }  // namespace ShaderCompiler
 }  // namespace GfxDriver
-#endif  // GFXDRIVER_SHADER_COMPILER_BUILDER_H_
+#endif  // GFXDRIVER_SHADER_COMPILER_SHADERMANAGER_H_

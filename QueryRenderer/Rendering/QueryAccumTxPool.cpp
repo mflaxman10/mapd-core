@@ -6,7 +6,7 @@
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/RenderError.h>
-#include <GfxDriver/ShaderCompiler/Builder.h>
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
 
 #include <limits>
 
@@ -17,6 +17,7 @@ namespace QueryRenderer {
 using ::GfxDriver::DeviceContext;
 using ::GfxDriver::GL::GLTexture2dShPtr;
 using ::GfxDriver::GL::OpenGLContext;
+using ::GfxDriver::ShaderCompiler::ShaderManager;
 
 bool QueryAccumTxPool::containerCmp(const AccumTxContainer* a,
                                     const AccumTxContainer* b) {
@@ -28,12 +29,14 @@ const uint32_t QueryAccumTxPool::maxTextures = 500;
 QueryAccumTxPool::QueryAccumTxPool(const size_t start_tx_width,
                                    const size_t start_tx_height,
                                    const DeviceContext& deviceContext,
-                                   QueryRenderCompositor* compositorPtr)
+                                   QueryRenderCompositor* compositorPtr,
+                                   ShaderManager& shaderMgr)
     : _tx_width(start_tx_width)
     , _tx_height(start_tx_height)
     , _deviceContext(deviceContext)
     , _rsrcMgr(OpenGLContext::getGLFromDevice(deviceContext)->getResourceManager())
     , _compositorPtr(compositorPtr)
+    , _shaderMgr(shaderMgr)
     , _inactiveAccumTxQueue(&QueryAccumTxPool::containerCmp) {}
 
 QueryAccumTxPool::~QueryAccumTxPool() {
@@ -313,8 +316,8 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(
 
 void QueryAccumTxPool::_buildStdDevShader(const ::GfxDriver::GL::GLTexture2d* tx) {
   if (!stdDevShaderPtr) {
-    const std::string& vertSrc = _deviceContext.getShaderBuilder()->getTemplate(
-        "Rendering/accumulator_passThru.vert");
+    const std::string& vertSrc =
+        _shaderMgr.getTemplate("Rendering/accumulator_passThru.vert");
     stdDevShaderPtr =
         _rsrcMgr.createShader(vertSrc, AccumulatorTx_FindStdDev_frag::get(false));
   }
@@ -323,8 +326,8 @@ void QueryAccumTxPool::_buildStdDevShader(const ::GfxDriver::GL::GLTexture2d* tx
 void QueryAccumTxPool::_buildStdDevShader(
     const ::GfxDriver::GL::GLTexture2dArray* txArray) {
   if (!stdDevArrShaderPtr) {
-    const std::string& vertSrc = _deviceContext.getShaderBuilder()->getTemplate(
-        "Rendering/accumulator_passThru.vert");
+    const std::string& vertSrc =
+        _shaderMgr.getTemplate("Rendering/accumulator_passThru.vert");
     stdDevArrShaderPtr =
         _rsrcMgr.createShader(vertSrc, AccumulatorTx_FindStdDev_frag::get(true));
   }
@@ -337,8 +340,8 @@ QueryAccumTxPool::_getInactiveExtentsTxInternal(
     const bool calcStdDev) {
   // NOTE: the pool mutex must be locked before calling this function
   GLTexture2dShPtr rtn;
-  const std::string& vertSrc = _deviceContext.getShaderBuilder()->getTemplate(
-      "Rendering/accumulator_passThru.vert");
+  const std::string& vertSrc =
+      _shaderMgr.getTemplate("Rendering/accumulator_passThru.vert");
 
   // TODO(scb): leaving the static versions of the frag shader in place for now,
   // instead of overly complicating the basic shader library integration.

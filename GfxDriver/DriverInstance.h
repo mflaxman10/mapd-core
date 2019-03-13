@@ -28,14 +28,15 @@ const uint32_t maxRenderDevices = 32;
  */
 class DriverInstance {
  public:
-  explicit DriverInstance(DriverType type,
-                          ShaderCompiler::BuilderShPtr shaderBuilder,
-                          uint32_t startGpu);
+  explicit DriverInstance(DriverType type, uint32_t startGpu);
   ~DriverInstance();
 
   uint32_t getNumGpus() const;
   bool queryCapability(DriverCapability cap) const;
   std::string getName() const;
+
+  //! Initialize driver specific builtins in the ShaderManager
+  void initShaderManager(ShaderCompiler::ShaderManager& shaderMgr) const;
 
   //! Configure device for rendering.
   DeviceContextUqPtr createDeviceContext(
@@ -50,7 +51,6 @@ class DriverInstance {
   static const std::thread::id _mainThread;
 
   BaseDriverUqPtr _driverPtr;
-  ShaderCompiler::BuilderShPtr _shaderBuilder;
 };
 
 /**

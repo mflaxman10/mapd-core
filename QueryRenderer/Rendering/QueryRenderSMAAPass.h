@@ -3,6 +3,7 @@
 
 #include <GfxDriver/Drivers/GL/Resources/Types.h>
 #include <GfxDriver/Drivers/GL/Types.h>
+#include <GfxDriver/ShaderCompiler/Types.h>
 #include <vector>
 
 namespace QueryRenderer {
@@ -14,6 +15,7 @@ class QueryRenderSMAAPass {
 
   QueryRenderSMAAPass(
       const ::GfxDriver::DeviceContext& deviceContext,
+      ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr,
       const size_t width,
       const size_t height,
       const size_t numSamples = 1,
@@ -61,6 +63,7 @@ class QueryRenderSMAAPass {
 
  private:
   const ::GfxDriver::DeviceContext& _deviceContext;
+  ::GfxDriver::ShaderCompiler::ShaderManager& _shaderMgr;
 
   ::GfxDriver::GL::GLTexture2dShPtr _edgeDetectionTex;
   ::GfxDriver::GL::GLFramebufferShPtr _edgeDetectionFbo;

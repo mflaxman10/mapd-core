@@ -33,7 +33,7 @@ class QueryRendererContext {
   explicit QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
                                 const RenderSession* render_session,
                                 RootCache& qrmGpuCache,
-                                ::GfxDriver::ShaderCompiler::BuilderShPtr shaderBuilder,
+                                ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr,
                                 bool doHitTest = false,
                                 bool doDepthTest = false);
 
@@ -41,8 +41,8 @@ class QueryRendererContext {
 
   // system components
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const { return _cudaMgr; }
-  const ::GfxDriver::ShaderCompiler::BuilderShPtr getShaderBuilder() const {
-    return _shaderBuilder;
+  ::GfxDriver::ShaderCompiler::ShaderManager& getShaderManager() const {
+    return _shaderMgr;
   }
 
   // Rendering context
@@ -256,7 +256,7 @@ class QueryRendererContext {
   //
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
   RootCache& _qrmGpuCache;
-  ::GfxDriver::ShaderCompiler::BuilderShPtr _shaderBuilder;
+  ::GfxDriver::ShaderCompiler::ShaderManager& _shaderMgr;
 
   //
   // QueryEngine / Executor

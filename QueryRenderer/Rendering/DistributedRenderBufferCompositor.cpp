@@ -2,7 +2,7 @@
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Drivers/GL/Resources/GLBufferLayout.h>
-#include <GfxDriver/ShaderCompiler/Builder.h>
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
 #include "../Marks/BaseMark.h"
 #include "../QueryRendererContext.h"
 #include "QueryRenderSMAAPass.h"
@@ -15,12 +15,14 @@ using ::GfxDriver::GL::GLInterleavedBufferLayout;
 using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
 using ::GfxDriver::GL::GLTexture2dSampleProps;
 using ::GfxDriver::GL::OpenGLContext;
+using ::GfxDriver::ShaderCompiler::ShaderManager;
 
 namespace QueryRenderer {
 
 DistributedRenderBufferCompositor::DistributedRenderBufferCompositor(
-    QueryFramebuffer& framebuffer)
-    : _framebuffer(framebuffer) {
+    QueryFramebuffer& framebuffer,
+    ShaderManager& shaderMgr)
+    : _framebuffer(framebuffer), _shaderMgr(shaderMgr) {
   CHECK_EQ(framebuffer.getNumSamples(), 1);
   _initResources();
 }
@@ -38,7 +40,6 @@ void DistributedRenderBufferCompositor::_initResources() {
 
   auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
   auto& rsrcMgr = glContext->getResourceManager();
-  auto builder = deviceContext.getShaderBuilder();  // TODO(scb) move library
 
   // create a rectangle vertex buffer that will cover the entire buffer
   GLInterleavedBufferLayoutShPtr bufferLayout =
@@ -47,9 +48,9 @@ void DistributedRenderBufferCompositor::_initResources() {
   _rectvbo = rsrcMgr.createVertexBuffer<float>(
       {-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
 
-  std::string fragSrc(builder->getTemplate("Rendering/distributedCompositor.frag"));
-  _shader = rsrcMgr.createShader(builder->getTemplate("Rendering/multiGpuComposite.vert"),
-                                 fragSrc);
+  std::string fragSrc(_shaderMgr.getTemplate("Rendering/distributedCompositor.frag"));
+  _shader = rsrcMgr.createShader(
+      _shaderMgr.getTemplate("Rendering/multiGpuComposite.vert"), fragSrc);
   glContext->bindShader(_shader);
 
   // TODO(croot): automate the texture image unit binding
@@ -112,7 +113,6 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
   if (!_accumulationCpTextureArray) {
     auto& rsrcMgr = glContext->getResourceManager();
-    auto builder = deviceContext.getShaderBuilder();
 
     _accumulationCpTextureArray =
         rsrcMgr.createTexture2dArray(width, height, depth, GL_R32UI);
@@ -120,8 +120,8 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
         rsrcMgr.createTexture2dArray(width, height, depth, GL_R32UI);
 
     _accumulatorShader = rsrcMgr.createShader(
-        builder->getTemplate("Rendering/multiGpuComposite.vert"),
-        builder->getTemplate("Rendering/multiGpuCompositeAccumulator.frag"));
+        _shaderMgr.getTemplate("Rendering/multiGpuComposite.vert"),
+        _shaderMgr.getTemplate("Rendering/multiGpuCompositeAccumulator.frag"));
   } else {
     if (static_cast<size_t>(width) > _accumulationCpTextureArray->getWidth() ||
         static_cast<size_t>(height) > _accumulationCpTextureArray->getHeight()) {

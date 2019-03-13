@@ -1005,8 +1005,8 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
 #endif
 
   // TODO(croot): do we need to lock the render_mutex_ here?
-  const auto session_it = mapd_handler_->get_session_it(session);
-  const auto& cat = session_it->second->getCatalog();
+  const auto session_ptr = mapd_handler_->get_session_copy_ptr(session);
+  const auto& cat = session_ptr->getCatalog();
 
   auto executor = Executor::getExecutor(cat.getCurrentDB().dbId,
                                         mapd_handler_->jit_debug_ ? "/tmp" : "",
@@ -1016,8 +1016,8 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
 
   auto ra_executor = boost::make_unique<RelAlgExecutor>(executor.get(), cat);
 
-  auto render_session = std::make_shared<const ::QueryRenderer::RenderSession>(
-      session_it->second, widget_id);
+  auto render_session =
+      std::make_shared<const ::QueryRenderer::RenderSession>(session_ptr, widget_id);
   auto render_info = std::make_unique<RenderInfo>(render_session);
 
   auto closure = ::QueryRenderer::PendingRenderClosure::create(

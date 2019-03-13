@@ -140,7 +140,7 @@ rapidjson::Document HAHandler::getDocument(const int32_t msg_type,
   addString(d, K_UUID, uuid);
   d.AddMember(K_MSG_TYPE, msg_type, d.GetAllocator());
   addString(d, K_SESSION_ID, session);
-  Catalog_Namespace::SessionInfo session_info = mapd_handler_->get_session(session);
+  Catalog_Namespace::SessionInfo session_info = mapd_handler_->get_session_copy(session);
   addString(d, K_DB_NAME, session_info.getCatalog().getCurrentDB().dbName);
   addString(d, K_USER_NAME, session_info.get_currentUser().userName);
   return d;
@@ -156,6 +156,10 @@ void HAHandler::connect(TSessionId& session,
 void HAHandler::disconnect(const TSessionId& session) {
   mapd_handler_->disconnect(session);
 };
+
+void HAHandler::switch_database(const TSessionId& session, const std::string& dbname) {
+  mapd_handler_->switch_database(session, dbname);
+}
 
 void HAHandler::interrupt(const TSessionId& session) {
   mapd_handler_->interrupt(session);

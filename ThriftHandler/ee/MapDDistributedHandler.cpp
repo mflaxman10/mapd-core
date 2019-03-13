@@ -230,7 +230,7 @@ void MapDLeafHandler::check_table_consistency(TTableMeta& _return,
                                               const TSessionId& session,
                                               const int32_t table_id) {
 #ifdef MAPD_EDITION_EE
-  const auto session_info = mapd_handler_->get_session(session);
+  const auto session_info = mapd_handler_->get_session_copy(session);
   const auto& cat = session_info.getCatalog();
 
   const auto td = cat.getMetadataForTable(table_id);
@@ -263,7 +263,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
                                   const std::string& query_ra,
                                   const bool just_explain) {
 #ifdef MAPD_EDITION_EE
-  const auto session_info = mapd_handler_->get_session(session);
+  const auto session_info = mapd_handler_->get_session_copy(session);
   const auto& cat = session_info.getCatalog();
 
   // UPDATE/DELETE needs to get a checkpoint lock as the first lock

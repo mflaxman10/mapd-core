@@ -278,7 +278,7 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
 
 #ifdef HAVE_VULKAN
   // Temporary dual driver for Vulkan development
-  _initVulkanDriver(static_cast<uint32_t>(startGpu));
+  _initVulkanDriver(static_cast<uint32_t>(start_gpu));
 
   // uncomment to force test destruction
   //_destroyVulkanDriver();

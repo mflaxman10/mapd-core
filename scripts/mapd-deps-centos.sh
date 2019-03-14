@@ -283,7 +283,7 @@ mv go $PREFIX
 install_awscpp -j $(nproc)
 
 # glslang (with spirv-tools)
-VERS=7.9.2888 # 8/13/18
+VERS=7.11.3113 # 2/8/19
 rm -rf glslang
 mkdir -p glslang
 pushd glslang
@@ -297,6 +297,7 @@ cmake \
     -DCMAKE_BUILD_TYPE=RelWithDebInfo \
     -DCMAKE_INSTALL_PREFIX=$PREFIX \
     -DENABLE_HLSL=off \
+    -DENABLE_NV_EXTENSIONS=on \
     -DENABLE_AMD_EXTENSIONS=off \
     -DENABLE_SPV_REMAPPER=off \
     -DENABLE_GLSLANG_BINARIES=off \
@@ -308,7 +309,7 @@ popd # glslang-$VERS
 popd # glslang
 
 # Vulkan
-VERS=1.1.82.1 # 8/20/18
+VERS=1.1.101 # 3/1/19
 rm -rf vulkan
 mkdir -p vulkan
 pushd vulkan

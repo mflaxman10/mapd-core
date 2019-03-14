@@ -1,6 +1,8 @@
-#include "VulkanDriver.h"
+#include "../../DeviceContext.h"
+
 #include "Instance.h"
 #include "Platform.h"
+#include "VulkanDriver.h"
 
 #include "../../RenderError.h"
 
@@ -28,7 +30,6 @@ uint32_t VulkanDriver::getNumGpus() const {
 
 bool VulkanDriver::queryCapability(const DriverCapability cap) const {
   switch (cap) {
-    case DriverCapability::Int64VertexAttribs:
     case DriverCapability::NoError:
     case DriverCapability::SpirV:
     case DriverCapability::PipelineStats:
@@ -42,12 +43,41 @@ bool VulkanDriver::queryCapability(const DriverCapability cap) const {
   }
 }
 
+// TODO(scb): temporary stub implementation of DeviceContext, required
+// for _createDeviceContext() (unique_ptr needs a complete type).
+class VulkanDeviceContextStub : public DeviceContext {
+ public:
+  explicit VulkanDeviceContextStub(const RendererSettings& settings)
+      : DeviceContext(settings) {}
+  ~VulkanDeviceContextStub() override {}
+
+  DeviceId getGpuId() const final { return 0; }
+  void setClearColor(const ColorRGBA& color) const final {}
+  void setClearColor(const std::array<float, 4>& color) const final {}
+  void setClearColor(const float r,
+                     const float g,
+                     const float b,
+                     const float a) const final {}
+  void setClearDepth(const float depth) const final {}
+
+  void clearColor() const final {}
+  void clearDepth() const final {}
+  void clearAll() const final {}
+
+ protected:
+  void _makeActiveOnCurrentThreadImpl() final {}
+  void _makeInactiveImpl() final {}
+
+ private:
+  void _createResourceManager() final {}
+};
+
 // From BaseDriver
 DeviceContextUqPtr VulkanDriver::_createDeviceContext(
     const BaseDriver& driver,
     const Settings::WindowSettings& windowSettings,
     const Settings::RendererSettings& rendererSettings) {
-  return nullptr;
+  return std::make_unique<VulkanDeviceContextStub>(rendererSettings);
 }
 
 std::string VulkanDriver::_getShaderTypeDefinesMacro() const {

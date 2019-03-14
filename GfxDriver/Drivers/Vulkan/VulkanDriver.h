@@ -40,6 +40,7 @@ class VulkanDriver : public BaseDriver {
   PlatformUqPtr _platformPtr;
   InstanceUqPtr _instancePtr;
 };
+
 }  // namespace Vulkan
 }  // namespace GfxDriver
 

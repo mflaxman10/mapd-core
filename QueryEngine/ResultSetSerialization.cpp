@@ -179,6 +179,8 @@ void serialize_projected_column(int8_t* col_ptr,
       }
       varlen_buffer.emplace_back(varlen_visitor.array_buf.begin(),
                                  varlen_visitor.array_buf.end());
+    } else {
+      *reinterpret_cast<int32_t*>(col_ptr) = -1;
     }
     return;
   }

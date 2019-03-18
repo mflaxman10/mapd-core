@@ -18,7 +18,7 @@ WidgetId RenderSession::getWidgetId() const {
 }
 
 bool RenderSession::operator==(const RenderSession& other) const {
-  return session_info == other.session_info && widget_id == other.widget_id;
+  return getSessionId() == other.getSessionId() && widget_id == other.widget_id;
 }
 
 bool RenderSession::operator!=(const RenderSession& other) const {

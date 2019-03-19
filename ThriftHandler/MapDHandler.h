@@ -131,7 +131,8 @@ class MapDHandler : public MapDIf {
               const bool legacy_syntax,
               const Licensing::License& license_claims,
               const int idle_session_duration,
-              const int max_session_duration);
+              const int max_session_duration,
+              const std::string& udf_filename);
 
   ~MapDHandler() override;
 

@@ -650,8 +650,9 @@ MapDRenderHandler::MapDRenderHandler(MapDHandler* mapd_handler,
                                      const size_t render_mem_bytes,
                                      const size_t render_poly_cache_bytes,
                                      const int num_gpus,
-                                     const int start_gpu)
-    : mapd_handler_(mapd_handler) {
+                                     const int start_gpu,
+                                     const MapDParameters mapd_parameters)
+    : mapd_handler_(mapd_handler), mapd_parameters_(mapd_parameters) {
 #ifdef HAVE_RENDERING
   // TODO(croot): remove the cpu_mode_only_ rendering restriction
   // when cpu-mode with hardware accelerated rendering
@@ -761,8 +762,11 @@ void MapDRenderHandler::render_vega(
             bool force_noninsitu_render = false) {
           std::string query_ra;
           render_timer.query_parse_time_ms += measure<>::execution([&]() {
-            query_ra =
-                mapd_handler_->parse_to_ra(query_str, {}, render_info->getSessionInfo());
+            query_ra = mapd_handler_->parse_to_ra(query_str,
+                                                  {},
+                                                  render_info->getSessionInfo(),
+                                                  boost::none,
+                                                  mapd_parameters_);
           });
 
           // reset any layouts from prior executions
@@ -882,7 +886,8 @@ void MapDRenderHandler::render_vega(
           // the parse/execution of the next layer's query
           std::string query_ra;
           render_timer.query_parse_time_ms += measure<>::execution([&]() {
-            query_ra = mapd_handler_->parse_to_ra(query_str, {}, *session_info);
+            query_ra = mapd_handler_->parse_to_ra(
+                query_str, {}, *session_info, boost::none, mapd_parameters_);
           });
 
           // TODO(croot):
@@ -933,7 +938,8 @@ void MapDRenderHandler::render_vega(
           // the parse/execution of the next layer's query
           std::string query_ra;
           render_timer.query_parse_time_ms += measure<>::execution([&]() {
-            query_ra = mapd_handler_->parse_to_ra(query_str, {}, *session_info);
+            query_ra = mapd_handler_->parse_to_ra(
+                query_str, {}, *session_info, boost::none, mapd_parameters_);
           });
 
           // reset any layouts from prior executions
@@ -1048,7 +1054,8 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
                  QueryRenderer::RenderQuerySpecialtyType::NONE) {
         std::string query_ra;
         render_timer.query_parse_time_ms += measure<>::execution([&]() {
-          query_ra = mapd_handler_->parse_to_ra(query_str, {}, session_info);
+          query_ra = mapd_handler_->parse_to_ra(
+              query_str, {}, session_info, boost::none, mapd_parameters_);
         });
 
         return execute_leaf_render_query(mapd_handler_,

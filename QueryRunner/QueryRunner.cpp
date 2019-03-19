@@ -78,6 +78,7 @@ Planner::RootPlan* parse_plan_calcite(
                           pg_shim(query_str),
                           {},
                           true,
+                          false,
                           false)
           .plan_result;  //  if we want to be able to check plans we may want to calc this
   return translate_query(query_ra, cat);
@@ -263,7 +264,8 @@ ExecutionResult run_select_query(
                          g_gpu_mem_limit_percent};
   auto& calcite_mgr = cat.getCalciteMgr();
   const auto query_ra =
-      calcite_mgr.process(*session, pg_shim(query_str), {}, true, false).plan_result;
+      calcite_mgr.process(*session, pg_shim(query_str), {}, true, false, false)
+          .plan_result;
   RelAlgExecutor ra_executor(executor.get(), cat);
   return ra_executor.executeRelAlgQuery(query_ra, co, eo, nullptr);
 }
@@ -294,7 +296,8 @@ ExecutionResult run_select_query_with_filter_push_down(
                          g_gpu_mem_limit_percent};
   auto& calcite_mgr = cat.getCalciteMgr();
   const auto query_ra =
-      calcite_mgr.process(*session, pg_shim(query_str), {}, true, false).plan_result;
+      calcite_mgr.process(*session, pg_shim(query_str), {}, true, false, false)
+          .plan_result;
   RelAlgExecutor ra_executor(executor.get(), cat);
 
   auto result = ra_executor.executeRelAlgQuery(query_ra, co, eo, nullptr);
@@ -310,7 +313,8 @@ ExecutionResult run_select_query_with_filter_push_down(
     }
     const auto new_query_ra =
         calcite_mgr
-            .process(*session, pg_shim(query_str), filter_push_down_info, true, false)
+            .process(
+                *session, pg_shim(query_str), filter_push_down_info, true, false, false)
             .plan_result;
     const ExecutionOptions eo_modified{eo.output_columnar_hint,
                                        eo.allow_multifrag,
@@ -373,7 +377,7 @@ std::shared_ptr<ResultSet> run_sql_distributed(
       const auto& cat = session->getCatalog();
       auto& calcite_mgr = cat.getCalciteMgr();
       const auto query_ra =
-          calcite_mgr.process(*session, pg_shim(query_str), {}, true, false);
+          calcite_mgr.process(*session, pg_shim(query_str), {}, true, false, false);
       auto executor = Executor::getExecutor(cat.getCurrentDB().dbId);
       const auto result =
           leaf_aggregator->execute(executor.get(), *session, query_ra.plan_result, eo);

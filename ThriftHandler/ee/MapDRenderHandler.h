@@ -25,6 +25,7 @@
 #define MAPDRENDERHANDLER_H_
 
 #include "../MapDHandler.h"
+#include "Shared/MapDParameters.h"
 
 class MapDRenderHandler {
  public:
@@ -35,7 +36,8 @@ class MapDRenderHandler {
                     const size_t render_mem_bytes,
                     const size_t render_poly_cache_bytes,
                     const int num_gpus,
-                    const int start_gpu);
+                    const int start_gpu,
+                    const MapDParameters mapd_parameters);
 
   void disconnect(const TSessionId& session);
 
@@ -76,6 +78,7 @@ class MapDRenderHandler {
 
   std::mutex render_mutex_;
   MapDHandler* mapd_handler_;
+  MapDParameters mapd_parameters_;
 #ifdef HAVE_RENDERING
   std::unique_ptr<::QueryRenderer::QueryRenderManager> render_manager_;
 #endif  // HAVE_RENDERING

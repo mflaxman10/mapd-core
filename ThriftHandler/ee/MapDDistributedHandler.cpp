@@ -108,14 +108,15 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                      const bool column_format,
                                      const std::string& nonce,
                                      const int32_t first_n,
-                                     const int32_t at_most_n) {
+                                     const int32_t at_most_n,
+                                     const MapDParameters& mapd_parameters) {
 #ifdef MAPD_EDITION_EE
   ParserWrapper pw{query_str};
-  std::map<std::string, bool> tableNames;
+  OptionalTableMap tableNames;
   auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
   if (is_calcite_path_permissable(pw)) {
-    const auto query_ra =
-        mapd_handler_->parse_to_ra(query_str, {}, session_info, &tableNames);
+    const auto query_ra = mapd_handler_->parse_to_ra(
+        query_str, {}, session_info, tableNames, mapd_parameters);
     if (pw.is_select_calcite_explain) {
       // return the ra as the result
       mapd_handler_->convert_explain(_return, ResultSet(query_ra), true);
@@ -124,7 +125,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 
     // UPDATE/DELETE needs to get a checkpoint lock as the first lock
     mapd_unique_lock<mapd_shared_mutex> chkptlLock;
-    for (const auto& table : tableNames) {
+    for (const auto& table : tableNames.value()) {
       if (table.second) {
         chkptlLock = getTableLock<mapd_shared_mutex, mapd_unique_lock>(
             session_info.getCatalog(), table.first, LockType::CheckpointLock);
@@ -135,7 +136,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         *LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true));
     std::vector<std::shared_ptr<VLock>> readUpdateDeleteLocks;
     getTableLocks<mapd_shared_mutex>(session_info.getCatalog(),
-                                     tableNames,
+                                     tableNames.value(),
                                      readUpdateDeleteLocks,
                                      LockType::UpdateDeleteLock);
 

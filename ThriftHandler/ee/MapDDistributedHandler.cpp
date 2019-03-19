@@ -112,7 +112,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                      const MapDParameters& mapd_parameters) {
 #ifdef MAPD_EDITION_EE
   ParserWrapper pw{query_str};
-  OptionalTableMap tableNames;
+  OptionalTableMap tableNames = TableMap{};
   auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
   if (is_calcite_path_permissable(pw)) {
     const auto query_ra = mapd_handler_->parse_to_ra(

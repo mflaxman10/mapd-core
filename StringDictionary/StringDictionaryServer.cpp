@@ -133,6 +133,32 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     getStringDictionary(ref)->getOrAddBulk(strings, &_return[0]);
   }
 
+  void populate_string_ids(std::vector<int32_t>& dest_ids,
+                           const TDictRef& dest_dict_ref,
+                           const std::vector<int32_t>& source_ids,
+                           const TDictRef& source_dict_ref,
+                           const int32_t dest_generation) override {
+    const DictRef d_ref(dest_dict_ref.dbId, dest_dict_ref.dictId);
+    const DictRef s_ref(source_dict_ref.dbId, source_dict_ref.dictId);
+
+    auto source_dict = getStringDictionary(s_ref);
+    dest_ids.reserve(source_ids.size());
+
+    std::vector<std::string> strings;
+
+    for (const int32_t source_id : source_ids) {
+      if (source_id == std::numeric_limits<int32_t>::min()) {
+        strings.emplace_back("");
+      } else if (source_id < 0) {
+        throw_sds_exception("Unexpected negative source ID");
+      } else {
+        strings.push_back(source_dict->getString(source_id));
+      }
+    }
+
+    get_or_add_bulk(dest_ids, strings, dest_dict_ref);
+  }
+
   void translate_string_ids(std::vector<int32_t>& dest_ids,
                             const TDictRef& dest_dict_ref,
                             const std::vector<int32_t>& source_ids,

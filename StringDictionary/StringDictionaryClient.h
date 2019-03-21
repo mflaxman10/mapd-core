@@ -60,6 +60,11 @@ class StringDictionaryClient {
   void get_or_add_bulk(std::vector<int32_t>& string_ids,
                        const std::vector<std::string>& strings);
 
+  void populate_string_ids(std::vector<int32_t>& dest_ids,
+                           const DictRef dest_dict_ref,
+                           const std::vector<int32_t>& source_ids,
+                           const DictRef source_dict_ref,
+                           const int32_t dest_generation);
   void translate_string_ids(std::vector<int32_t>& dest_ids,
                             const DictRef dest_dict_ref,
                             const std::vector<int32_t>& source_ids,

@@ -69,13 +69,15 @@ class StringDictionaryClient {
   bool checkpoint();
 
  private:
-  void setupClient();
-
+  void setupClient(bool force = true);
+  std::unique_ptr<RemoteStringDictionaryClient>::pointer getClient();
   const LeafHostInfo server_host_;
   LruCache<int32_t, std::string> id_to_string_cache_;
   const DictRef dict_ref_;
   const bool with_timeout_;
-  std::unique_ptr<RemoteStringDictionaryClient> client_;
+  static thread_local std::unique_ptr<RemoteStringDictionaryClient> client_with_timeout_;
+  static thread_local std::unique_ptr<RemoteStringDictionaryClient>
+      client_without_timeout_;
   std::mutex client_mutex_;
 };
 

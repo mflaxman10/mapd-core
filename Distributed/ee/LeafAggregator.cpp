@@ -803,11 +803,11 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
       }
       merged_data =
           ::QueryRenderer::mergeDistributedRenderStepResults(leaf_render_steps_data);
-    }
 
-    render_manager->_setDistributedMergeData(
-        *render_info->render_session,
-        ::QueryRenderer::convertThriftAggDataMap(*merged_data));
+      render_manager->_setDistributedMergeData(
+          *render_info->render_session,
+          ::QueryRenderer::convertThriftAggDataMap(*merged_data));
+    }
   }
 
   auto max_render_time_itr =

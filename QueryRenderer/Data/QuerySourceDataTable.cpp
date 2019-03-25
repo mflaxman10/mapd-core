@@ -164,6 +164,10 @@ void QuerySourceDataTable::_dataRefUpdateCB(RefEventType refEventType,
       const auto data_loc = _ctx.getJSONObj(xformPath);
       CHECK(data_loc.isValid())
           << "Invalid path: " << RapidJSONUtils::getPointerPath(xformPath);
+      if (_ctx.isAggregatorRender()) {
+        // Be sure to clear out the cached distributed agg xform data on a data change
+        _ctx.clearAggDataForEvaluator(_name);
+      }
       _xformPtr = createTransform(_ctx, _dataPtr, data_loc);
       _ctx.fireRefEvent(RefEventType::UPDATE, this);
     } break;

@@ -644,6 +644,11 @@ void QueryRendererContext::setAggData(const std::string& evaluatorName,
   _currWriteMode = aggMode;
 }
 
+void QueryRendererContext::clearAggDataForEvaluator(const std::string& evaluatorName) {
+  auto aggMap = isAggregatorRender() ? &_postAggData : &_preAggData;
+  aggMap->erase(evaluatorName);
+}
+
 std::string QueryRendererContext::getVegaMetaData() const {
   rapidjson::StringBuffer s;
   rapidjson::Writer<rapidjson::StringBuffer> writer(s);

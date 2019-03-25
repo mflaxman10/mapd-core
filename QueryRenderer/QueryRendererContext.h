@@ -151,6 +151,8 @@ class QueryRendererContext {
                   const AggDataList& value,
                   const DistribDataAggMode aggMode);
 
+  void clearAggDataForEvaluator(const std::string& evaluatorName);
+
   //
   // Vega serialization
   //

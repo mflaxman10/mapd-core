@@ -190,10 +190,7 @@ void StringDictionaryClient::get_or_add_bulk(std::vector<int32_t>& string_ids,
 void StringDictionaryClient::populate_string_ids(std::vector<int32_t>& dest_ids,
                                                  const DictRef dest_dict_ref,
                                                  const std::vector<int32_t>& source_ids,
-                                                 const DictRef source_dict_ref,
-                                                 const int32_t dest_generation) {
-  CHECK_EQ(-1, dict_ref_.dictId);
-
+                                                 const DictRef source_dict_ref) {
   dest_ids.reserve(source_ids.size());
   TDictRef s_ref, d_ref;
   s_ref.dbId = source_dict_ref.dbId;
@@ -201,12 +198,32 @@ void StringDictionaryClient::populate_string_ids(std::vector<int32_t>& dest_ids,
   d_ref.dbId = dest_dict_ref.dbId;
   d_ref.dictId = dest_dict_ref.dictId;
   try {
-    getClient()->populate_string_ids(dest_ids, d_ref, source_ids, s_ref, dest_generation);
+    getClient()->populate_string_ids(dest_ids, d_ref, source_ids, s_ref);
     return;
   } catch (const TTransportException&) {
     setupClient();
   }
-  getClient()->populate_string_ids(dest_ids, d_ref, source_ids, s_ref, dest_generation);
+  getClient()->populate_string_ids(dest_ids, d_ref, source_ids, s_ref);
+}
+
+void StringDictionaryClient::populate_string_array_ids(
+    std::vector<std::vector<int32_t>>& dest_ids,
+    const DictRef dest_dict_ref,
+    const std::vector<std::vector<int32_t>>& source_ids,
+    const DictRef source_dict_ref) {
+  dest_ids.reserve(source_ids.size());
+  TDictRef s_ref, d_ref;
+  s_ref.dbId = source_dict_ref.dbId;
+  s_ref.dictId = source_dict_ref.dictId;
+  d_ref.dbId = dest_dict_ref.dbId;
+  d_ref.dictId = dest_dict_ref.dictId;
+  try {
+    getClient()->populate_string_array_ids(dest_ids, d_ref, source_ids, s_ref);
+    return;
+  } catch (const TTransportException&) {
+    setupClient();
+  }
+  getClient()->populate_string_array_ids(dest_ids, d_ref, source_ids, s_ref);
 }
 
 void StringDictionaryClient::translate_string_ids(std::vector<int32_t>& dest_ids,

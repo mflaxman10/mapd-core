@@ -63,8 +63,12 @@ class StringDictionaryClient {
   void populate_string_ids(std::vector<int32_t>& dest_ids,
                            const DictRef dest_dict_ref,
                            const std::vector<int32_t>& source_ids,
-                           const DictRef source_dict_ref,
-                           const int32_t dest_generation);
+                           const DictRef source_dict_ref);
+  void populate_string_array_ids(
+      std::vector<std::vector<int32_t>>& dest_array_ids,
+      const DictRef dest_dict_ref,
+      const std::vector<std::vector<int32_t>>& source_array_ids,
+      const DictRef source_dict_ref);
   void translate_string_ids(std::vector<int32_t>& dest_ids,
                             const DictRef dest_dict_ref,
                             const std::vector<int32_t>& source_ids,
@@ -72,6 +76,10 @@ class StringDictionaryClient {
                             const int32_t dest_generation);
 
   bool checkpoint();
+
+  LeafHostInfo getHostInfo() { return server_host_; }
+
+  DictRef getDictRef() { return dict_ref_; }
 
  private:
   void setupClient(bool force = true);

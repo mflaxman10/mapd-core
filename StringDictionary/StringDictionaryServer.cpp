@@ -136,27 +136,29 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
   void populate_string_ids(std::vector<int32_t>& dest_ids,
                            const TDictRef& dest_dict_ref,
                            const std::vector<int32_t>& source_ids,
-                           const TDictRef& source_dict_ref,
-                           const int32_t dest_generation) override {
+                           const TDictRef& source_dict_ref) override {
     const DictRef d_ref(dest_dict_ref.dbId, dest_dict_ref.dictId);
     const DictRef s_ref(source_dict_ref.dbId, source_dict_ref.dictId);
 
     auto source_dict = getStringDictionary(s_ref);
-    dest_ids.reserve(source_ids.size());
+    auto dest_dict = getStringDictionary(d_ref);
 
-    std::vector<std::string> strings;
+    StringDictionary::populate_string_ids(dest_ids, dest_dict, source_ids, source_dict);
+  }
 
-    for (const int32_t source_id : source_ids) {
-      if (source_id == std::numeric_limits<int32_t>::min()) {
-        strings.emplace_back("");
-      } else if (source_id < 0) {
-        throw_sds_exception("Unexpected negative source ID");
-      } else {
-        strings.push_back(source_dict->getString(source_id));
-      }
-    }
+  void populate_string_array_ids(
+      std::vector<std::vector<int32_t>>& dest_array_ids,
+      const TDictRef& dest_dict_ref,
+      const std::vector<std::vector<int32_t>>& source_array_ids,
+      const TDictRef& source_dict_ref) override {
+    const DictRef d_ref(dest_dict_ref.dbId, dest_dict_ref.dictId);
+    const DictRef s_ref(source_dict_ref.dbId, source_dict_ref.dictId);
 
-    get_or_add_bulk(dest_ids, strings, dest_dict_ref);
+    auto source_dict = getStringDictionary(s_ref);
+    auto dest_dict = getStringDictionary(d_ref);
+
+    StringDictionary::populate_string_array_ids(
+        dest_array_ids, dest_dict, source_array_ids, source_dict);
   }
 
   void translate_string_ids(std::vector<int32_t>& dest_ids,

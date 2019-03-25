@@ -364,11 +364,6 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
               parent_session_info, dbId, tableId);
         }
 
-        const LeafHostInfo* get_sds_host_info() override {
-          CHECK(mapd_handler_->string_leaves_.size() == 1);
-          return &mapd_handler_->string_leaves_[0];
-        }
-
        private:
         MapDHandler* mapd_handler_;
         decltype(execute_calcite_permissable_query) execute_calcite_permissable_query_;

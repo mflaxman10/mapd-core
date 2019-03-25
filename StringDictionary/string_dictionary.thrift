@@ -17,6 +17,7 @@ service RemoteStringDictionary {
   list<i32> get_compare(1: string pattern, 4: string comp_operator, 5: i64 generation, 6: TDictRef dict_ref) throws (1: TSDSException e)
   list<i32> get_regexp_like(1: string pattern, 2: string escape, 3: i64 generation, 4: TDictRef dict_ref) throws (1: TSDSException e)
   list<i32> get_or_add_bulk(1: list<string> strings, 2: TDictRef dict_ref) throws (1: TSDSException e)
+  list<list<i32>> get_or_add_bulk_array(1: list<list<string>> strings, 2: TDictRef dict_ref) throws (1: TSDSException e)
   list<i32> populate_string_ids(1: TDictRef dest_dict_ref, 2: list<i32> source_ids, 3: TDictRef source_dict_) throws (1: TSDSException e)
   list<list<i32>> populate_string_array_ids(1: TDictRef dest_dict_ref, 2: list<list<i32>> source_array_ids, 3: TDictRef source_dict_) throws (1: TSDSException e)
   list<i32> translate_string_ids(1: TDictRef dest_dict_ref, 2: list<i32> source_ids, 3: TDictRef source_dict_, 4: i32 dest_generation) throws (1: TSDSException e)

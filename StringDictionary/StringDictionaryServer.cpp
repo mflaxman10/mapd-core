@@ -122,6 +122,16 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
         getStringDictionary(ref)->getRegexpLike(pattern, escape.front(), generation);
   }
 
+  void get_or_add_bulk_array(std::vector<std::vector<int32_t>>& ids_array,
+                             const std::vector<std::vector<std::string>>& strings_array,
+                             const TDictRef& dict_ref) override {
+    if (strings_array.empty()) {
+      return;
+    }
+    const DictRef ref(dict_ref.dbId, dict_ref.dictId);
+    getStringDictionary(ref)->getOrAddBulkArray(strings_array, ids_array);
+  }
+
   void get_or_add_bulk(std::vector<int32_t>& _return,
                        const std::vector<std::string>& strings,
                        const TDictRef& dict_ref) override {

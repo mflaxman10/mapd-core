@@ -187,6 +187,21 @@ void StringDictionaryClient::get_or_add_bulk(std::vector<int32_t>& string_ids,
   getClient()->get_or_add_bulk(string_ids, strings, ref);
 }
 
+void StringDictionaryClient::get_or_add_bulk_array(
+    std::vector<std::vector<int32_t>>& string_array_ids,
+    const std::vector<std::vector<std::string>>& strings_array) {
+  TDictRef ref;
+  ref.dbId = dict_ref_.dbId;
+  ref.dictId = dict_ref_.dictId;
+  try {
+    getClient()->get_or_add_bulk_array(string_array_ids, strings_array, ref);
+    return;
+  } catch (const TTransportException&) {
+    setupClient();
+  }
+  getClient()->get_or_add_bulk_array(string_array_ids, strings_array, ref);
+}
+
 void StringDictionaryClient::populate_string_ids(std::vector<int32_t>& dest_ids,
                                                  const DictRef dest_dict_ref,
                                                  const std::vector<int32_t>& source_ids,

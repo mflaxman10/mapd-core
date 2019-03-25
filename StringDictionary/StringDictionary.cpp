@@ -264,6 +264,23 @@ void log_encoding_error(const std::string& str) {
 
 }  // namespace
 
+void StringDictionary::getOrAddBulkArray(
+    const std::vector<std::vector<std::string>>& string_array_vec,
+    std::vector<std::vector<int32_t>>& ids_array_vec) {
+  if (client_no_timeout_) {
+    client_no_timeout_->get_or_add_bulk_array(ids_array_vec, string_array_vec);
+    return;
+  }
+
+  ids_array_vec.resize(string_array_vec.size());
+  for (size_t i = 0; i < string_array_vec.size(); i++) {
+    auto& strings = string_array_vec[i];
+    auto& ids = ids_array_vec[i];
+    ids.resize(strings.size());
+    getOrAddBulk(strings, &ids[0]);
+  }
+}
+
 template <class T>
 void StringDictionary::getOrAddBulk(const std::vector<std::string>& string_vec,
                                     T* encoded_vec) {

@@ -271,20 +271,19 @@ class SqlPolyQueryCacheMap {
 
 struct RowIdHitTestOffsetData {
   RowIdHitTestOffsetData(const std::string& in_sql_str,
-                         const DBTableContainer& used_tables,
+                         const PhysicalTableInfoContainer& used_tables,
                          const TargetEntries& result_targets);
 
   RowIdHitTestOffsetData() = delete;
   RowIdHitTestOffsetData(const RowIdHitTestOffsetData&) = delete;
 
   const std::vector<const Analyzer::TargetEntry*> rowid_cols;
-  const std::vector<const DBTableInfo*> rowid_tables;
+  const std::vector<const SelectedTableInfo*> rowid_tables;
   const std::vector<uint32_t> rowid_offsets;
   const std::string& sql_str;
 
-  std::pair<std::vector<const DBTableInfo*>, std::vector<int64_t>> unpackRowId(
-      const int64_t rowid_to_unpack,
-      const DBTableContainer& used_tables) const;
+  HitTestTableContainer unpackRowId(const int64_t rowid_to_unpack,
+                                    const PhysicalTableInfoContainer& used_tables) const;
 };
 
 struct QueryResultCacheItem {
@@ -293,7 +292,7 @@ struct QueryResultCacheItem {
   size_t cachedBytes;
   std::shared_ptr<ResultSet> results;
   TargetEntries resultTargets;
-  std::shared_ptr<DBTableContainer> usedTablesInQuery;
+  std::shared_ptr<SQLSelectedTableContainer> usedTablesInQuery;
   std::unique_ptr<RowIdHitTestOffsetData> rowidOffsetData;
   bool couldRunInSitu;  // true if the query could be run in-situ, this can be used to
                         // determine, along with the size of usedTablesInQuery, as a
@@ -308,7 +307,7 @@ struct QueryResultCacheItem {
       const size_t numBytes,
       const std::shared_ptr<ResultSet>& results,
       TargetEntries&& inResultTargets,
-      const std::shared_ptr<DBTableContainer>& usedTablesInQuery,
+      const std::shared_ptr<SQLSelectedTableContainer>& usedTablesInQuery,
       const bool couldRunInSitu)
       : tableId(tableId)
       , sqlStr(sqlStr)
@@ -320,7 +319,7 @@ struct QueryResultCacheItem {
       , lastUsedTime(getCurrentTimeMS()) {
     if (!results || results->isExplain()) {  // no results, so build the offset data
       rowidOffsetData = std::make_unique<RowIdHitTestOffsetData>(
-          sqlStr, *usedTablesInQuery, resultTargets);
+          sqlStr, usedTablesInQuery->phys_tables, resultTargets);
     }
   }
 
@@ -338,7 +337,7 @@ class QueryResultCache {
       const std::string& sqlStr,
       const std::shared_ptr<ResultSet>& results,
       TargetEntries&& resultRowShape,
-      const std::shared_ptr<DBTableContainer>& usedTablesInQuery,
+      const std::shared_ptr<SQLSelectedTableContainer>& usedTablesInQuery,
       const bool couldRunInSitu);
 
   QueryResultCacheItemShPtr updateQueryResultsInCache(
@@ -352,6 +351,7 @@ class QueryResultCache {
   bool hasQueryCache(const std::string& sqlStr);
 
   HitTestCacheResults getQueryCacheResults(
+      const Catalog_Namespace::Catalog& cat,
       const TableId table_id,
       const int64_t rowid_to_unpack,
       const ResultSet::GeoReturnType geo_return_type) const;

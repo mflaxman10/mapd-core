@@ -27,6 +27,10 @@
 #include "../MapDHandler.h"
 #include "Shared/MapDParameters.h"
 
+namespace QueryRenderer {
+struct SQLSelectedTablesBuilder;
+}  // namespace QueryRenderer
+
 class MapDRenderHandler {
  public:
   ~MapDRenderHandler();
@@ -76,6 +80,8 @@ class MapDRenderHandler {
   void handle_ddl(Parser::DDLStmt*);
   void shutdown();
 
+  std::string parse_to_ra(const std::string& query_str, RenderInfo& render_info);
+
   std::mutex render_mutex_;
   MapDHandler* mapd_handler_;
   MapDParameters mapd_parameters_;
@@ -84,6 +90,7 @@ class MapDRenderHandler {
 #endif  // HAVE_RENDERING
 
   friend class MapDHandler;
+  friend struct ::QueryRenderer::SQLSelectedTablesBuilder;
 };
 
 #endif /* MAPDRENDERHANDLER_H_ */

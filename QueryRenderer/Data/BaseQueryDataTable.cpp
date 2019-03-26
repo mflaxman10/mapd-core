@@ -25,8 +25,9 @@ bool BaseQueryDataTableJSON::updateFromJSONObj(const JSONLocation& json_loc) {
 int32_t BaseQueryDataTableSQL::getPrimaryTableId() const {
   CHECK(_allTableInfo);
   return (_queryCachePtr ? _queryCachePtr->tableId
-                         : (_allTableInfo->size() ? (*_allTableInfo)[0].tableId
-                                                  : QueryResultCache::emptyTableId));
+                         : (_allTableInfo->phys_tables.size()
+                                ? _allTableInfo->phys_tables[0].table_id
+                                : QueryResultCache::emptyTableId));
 }
 
 const RowIdHitTestOffsetData* BaseQueryDataTableSQL::getRowIdOffsetData() const {
@@ -81,7 +82,7 @@ void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const JSONLocation& json_loc,
 
   // TODO(croot) - for backwards compatibility, the dbTableName doesn't have to be present
   // but should it be required? Or can we somehow extract it from the sql?
-  _allTableInfo = std::make_shared<DBTableContainer>();
+  _allTableInfo = std::make_shared<SQLSelectedTableContainer>();
   const auto db_table_loc = json_loc.getMember(JSONSchema_v1::Data::kDbNameProp);
   if (db_table_loc.isValid()) {
     RUNTIME_EX_ASSERT(db_table_loc.isString(),
@@ -90,8 +91,10 @@ void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const JSONLocation& json_loc,
                           "\"" + std::string(JSONSchema_v1::Data::kDbNameProp) +
                               "\" property must be a string"));
 
-    _allTableInfo->push_back(
-        {QueryResultCache::emptyTableId, db_table_loc.getString(), 0});
+    // TODO(croot): should we throw a deprecation warning? Also, remove support for this
+    // very old poly structure
+    _allTableInfo->phys_tables.emplace_back(
+        QueryResultCache::emptyTableId, db_table_loc.getString(), 0);
   }
   // TODO(croot): call the query parse cb to get at all the tables used in the query here?
 
@@ -125,7 +128,7 @@ void BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
     const std::shared_ptr<ResultSet>& results,
     const std::string& sql_query,
     TargetEntries&& target_entries,
-    const std::shared_ptr<DBTableContainer>& all_table_info,
+    const std::shared_ptr<SQLSelectedTableContainer>& all_table_info,
     const bool could_run_insitu) {
   auto& queryCacheMap = _ctx.getRootGpuCache().getRenderQueryCacheMap();
 
@@ -178,17 +181,18 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
       _rowSetMemOwner = render_execute_info.row_set_mem_owner;
       if (render_execute_info.result_rows) {
         auto& table_info = render_execute_info.getReferencedTables();
-        CHECK(table_info.size() > 0);
+        CHECK(table_info.phys_tables.size() > 0);
         CHECK(_allTableInfo);
         LOG_IF(WARNING,
-               !_allTableInfo->empty() &&
-                   (*_allTableInfo)[0].tableName != table_info[0].tableName)
-            << "The primary table to render \"" << table_info[0].tableName
+               !_allTableInfo->phys_tables.empty() &&
+                   _allTableInfo->phys_tables[0].table_name !=
+                       table_info.phys_tables[0].table_name)
+            << "The primary table to render \"" << table_info.phys_tables[0].table_name
             << "\" does not match the dbTableName json attribute: "
-            << (*_allTableInfo)[0].tableName
+            << _allTableInfo->phys_tables[0].table_name
             << ". Using the table referenced in the query.";
-
-        _allTableInfo = std::make_shared<DBTableContainer>(std::move(table_info));
+        _allTableInfo =
+            std::make_shared<SQLSelectedTableContainer>(std::move(table_info));
 
         _resultRows = render_execute_info.result_rows;
 

@@ -15,6 +15,8 @@
 #include "Rendering/QueryRenderSMAAPass.h"
 #include "RootCache.h"
 
+#include <Catalog/Catalog.h>
+
 #include <chrono>
 
 #ifdef HAVE_CUDA
@@ -1218,12 +1220,13 @@ inline uint32_t numBits(const uint64_t number) {
 constexpr bool traverseAggFunctions = false;
 }  // namespace
 
-RowIdHitTestOffsetData::RowIdHitTestOffsetData(const std::string& in_sql_str,
-                                               const DBTableContainer& used_tables,
-                                               const TargetEntries& result_targets)
+RowIdHitTestOffsetData::RowIdHitTestOffsetData(
+    const std::string& in_sql_str,
+    const PhysicalTableInfoContainer& used_tables,
+    const TargetEntries& result_targets)
     : sql_str(in_sql_str) {
   // Builds up the rowid bit-shift offsets from all the rowid columns in the sql.
-  const auto& idLookup = used_tables.get<DBTableInfo::IdTag>();
+  const auto& idLookup = used_tables.get<SelectedTableInfo::IdTag>();
 
   // rowid_regex captures "rowid", "rowid0", "rowid1" right now, as our shaders only
   // handle 3 separate rowids.
@@ -1236,7 +1239,7 @@ RowIdHitTestOffsetData::RowIdHitTestOffsetData(const std::string& in_sql_str,
   // those members and clear them out. These will be initialized/modified only in the
   // constructor
   auto& columns = const_cast<std::vector<const Analyzer::TargetEntry*>&>(rowid_cols);
-  auto& tables = const_cast<std::vector<const DBTableInfo*>&>(rowid_tables);
+  auto& tables = const_cast<std::vector<const SelectedTableInfo*>&>(rowid_tables);
   auto& offsets = const_cast<std::vector<uint32_t>&>(rowid_offsets);
   columns.clear();
   tables.clear();
@@ -1316,20 +1319,19 @@ RowIdHitTestOffsetData::RowIdHitTestOffsetData(const std::string& in_sql_str,
  * Unpacks a rowid from the id buffers from the render and returns the rowids and their
  * respective table data.
  */
-std::pair<std::vector<const DBTableInfo*>, std::vector<int64_t>>
-RowIdHitTestOffsetData::unpackRowId(const int64_t rowid_to_unpack,
-                                    const DBTableContainer& used_tables) const {
+HitTestTableContainer RowIdHitTestOffsetData::unpackRowId(
+    const int64_t rowid_to_unpack,
+    const PhysicalTableInfoContainer& used_tables) const {
   auto rowid = rowid_to_unpack;
-  std::vector<const DBTableInfo*> table_info;
-  std::vector<int64_t> rowids;
+  HitTestTableContainer hittest_table_info;
 
   if (rowid_offsets.size()) {
     // unpack rowids from their bit-shift offsets.
     for (size_t i = 0; i < rowid_offsets.size(); ++i) {
       auto curr_rowid = rowid & (static_cast<int64_t>(std::exp2(rowid_offsets[i])) - 1);
       if (curr_rowid > 0) {
-        table_info.push_back(rowid_tables[i]);
-        rowids.push_back(curr_rowid);
+        hittest_table_info.push_back(
+            {*rowid_tables[i], {{DataTable::defaultIdColumnName, curr_rowid}}});
       }
       rowid = rowid >> rowid_offsets[i];
     }
@@ -1337,10 +1339,11 @@ RowIdHitTestOffsetData::unpackRowId(const int64_t rowid_to_unpack,
     // this means we could not properly backtrace the TargetValue expr to a valid table
     // (see comments in RowIdHitTestOffsetData::initialize() for more info). In this case
     // we assume the primary table from the query is the table the rowid is being from.
-    table_info.push_back(&(*used_tables.begin()));
-    rowids.push_back(rowid_to_unpack);
+    auto& first_table = *used_tables.begin();
+    hittest_table_info.push_back(
+        {first_table, {{DataTable::defaultIdColumnName, rowid_to_unpack}}});
   }
-  return std::make_pair(table_info, rowids);
+  return hittest_table_info;
 }
 
 QueryResultCache::UpdateCacheResults::UpdateCacheResults(
@@ -1368,8 +1371,11 @@ void QueryResultCache::UpdateCacheResults::operator()(
   // pointers are in-sync
 
   if (renderCache->hasResults()) {
+    CHECK(renderCache->usedTablesInQuery);
     renderCache->rowidOffsetData = std::make_unique<RowIdHitTestOffsetData>(
-        renderCache->sqlStr, *renderCache->usedTablesInQuery, renderCache->resultTargets);
+        renderCache->sqlStr,
+        renderCache->usedTablesInQuery->phys_tables,
+        renderCache->resultTargets);
   } else {
     renderCache->rowidOffsetData = nullptr;
   }
@@ -1419,7 +1425,7 @@ QueryResultCacheItemShPtr QueryResultCache::addQueryResultToCache(
     const std::string& sqlStr,
     const std::shared_ptr<ResultSet>& results,
     TargetEntries&& resultTargets,
-    const std::shared_ptr<DBTableContainer>& usedTablesInQuery,
+    const std::shared_ptr<SQLSelectedTableContainer>& usedTablesInQuery,
     const bool couldRunInSitu) {
   // TODO(croot): make thread safe?
 
@@ -1520,6 +1526,7 @@ bool QueryResultCache::hasQueryCache(const std::string& sqlStr) {
 }
 
 HitTestCacheResults QueryResultCache::getQueryCacheResults(
+    const Catalog_Namespace::Catalog& cat,
     const TableId table_id,
     const int64_t rowid_to_unpack,
     const ResultSet::GeoReturnType geo_return_type) const {
@@ -1530,33 +1537,69 @@ HitTestCacheResults QueryResultCache::getQueryCacheResults(
   _queryResultMap.modify(itr, UpdateCacheGeoReturnType(geo_return_type));
 
   const auto& rowid_offset_data = (*itr)->rowidOffsetData;
-  std::vector<const DBTableInfo*> table_info;
-  std::vector<int64_t> rowids;
+
+  CHECK((*itr)->usedTablesInQuery);
+  auto& used_tables = *(*itr)->usedTablesInQuery;
+
+  HitTestTableContainer hittest_table_info;
   if (rowid_offset_data) {
-    std::tie(table_info, rowids) =
-        rowid_offset_data->unpackRowId(rowid_to_unpack, *(*itr)->usedTablesInQuery);
+    hittest_table_info =
+        rowid_offset_data->unpackRowId(rowid_to_unpack, used_tables.phys_tables);
   } else {
-    auto& used_tables = *(*itr)->usedTablesInQuery;
     if ((*itr)->isProjectionQuery()) {
       // If a query is cached as a non-projection query, but it could run in-situ (i.e.
       // forced non-insitu for some reason, usually this means legacy poly rendering using
       // chunkitr interface), we can still utilize multiple rowids for backwards lookups,
       // so make sure to include all the table info for this rowid. NOTE: rowid here is
       // the index into a result set, and that result set could have multiple rowids
-      std::transform(used_tables.begin(),
-                     used_tables.end(),
-                     std::back_inserter(table_info),
-                     [](const auto& used_table) { return &used_table; });
+      std::transform(used_tables.phys_tables.begin(),
+                     used_tables.phys_tables.end(),
+                     std::back_inserter(hittest_table_info),
+                     [rowid_to_unpack](const auto& used_table) {
+                       return HitTestTableInfo{
+                           used_table,
+                           {{DataTable::defaultIdColumnName, rowid_to_unpack}}};
+                     });
     } else {
-      table_info.push_back(&(*used_tables.begin()));
+      hittest_table_info.push_back({*used_tables.phys_tables.begin(),
+                                    {{DataTable::defaultIdColumnName, rowid_to_unpack}}});
     }
-    rowids.push_back(rowid_to_unpack);
   }
+
+  // Add all view tables to the hit-test cache results if any tables the view references
+  // currently exist in the hit-test results
+  for (auto& view : used_tables.views) {
+    HitTestTableInfo view_info{view, {}};
+    auto& hittest_table_by_name = hittest_table_info.get<HitTestTableInfo::NameTag>();
+    const auto& sel_tables = view.target_table_names;
+
+    for (const auto& table : sel_tables) {
+      auto itr = hittest_table_by_name.find(table);
+      if (itr != hittest_table_by_name.end()) {
+        CHECK_EQ(itr->col_rowid_map.size(), 1);
+        auto rowid_item = itr->col_rowid_map.begin();
+        const auto& rowid_col_name = rowid_item->first;
+        auto cd = cat.getMetadataForColumn(itr->getTableId(), rowid_col_name);
+        CHECK(cd) << itr->getTableNameRef() << ":" << rowid_col_name;
+
+        // gets the column name from the view if it directly aliases the table/column for
+        // a rowid column
+        auto column_name = view.getAliasedColumn(itr->getTableId(), cd->columnId);
+        if (column_name) {
+          view_info.col_rowid_map[*column_name] = rowid_item->second;
+        }
+      }
+    }
+
+    if (view_info.col_rowid_map.size()) {
+      hittest_table_info.push_back(view_info);
+    }
+  }
+
   return {(*itr)->sqlStr,
           (*itr)->results.get(),
-          &(*itr)->resultTargets,
-          table_info,
-          rowids,
+          (*itr)->resultTargets,
+          hittest_table_info,
           (*itr)->isProjectionQuery()};
 }
 

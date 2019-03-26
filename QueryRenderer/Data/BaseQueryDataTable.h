@@ -84,15 +84,17 @@ class BaseQueryDataTableJSON : public JSONRefObject {
 
 class BaseQueryDataTableSQL {
  public:
-  BaseQueryDataTableSQL() : _allTableInfo(std::make_shared<DBTableContainer>()) {}
+  BaseQueryDataTableSQL()
+      : _allTableInfo(std::make_shared<SQLSelectedTableContainer>()) {}
   virtual ~BaseQueryDataTableSQL() {}
 
   int32_t getPrimaryTableId() const;
   std::string getPrimaryTableName() const {
     CHECK(_allTableInfo);
-    return (_allTableInfo->size() ? (*_allTableInfo)[0].tableName : "");
+    return (_allTableInfo->phys_tables.size() ? (*_allTableInfo).phys_tables[0].table_name
+                                              : "");
   }
-  const DBTableContainer& getAllTableInfoRef() const {
+  const SQLSelectedTableContainer& getAllTableInfoRef() const {
     CHECK(_allTableInfo);
     return *_allTableInfo;
   }
@@ -102,7 +104,7 @@ class BaseQueryDataTableSQL {
 
  protected:
   QueryResultCacheItemShPtr _queryCachePtr;
-  std::shared_ptr<DBTableContainer> _allTableInfo;
+  std::shared_ptr<SQLSelectedTableContainer> _allTableInfo;
   std::string _sqlQueryStr;
 };
 
@@ -137,7 +139,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
       const std::shared_ptr<ResultSet>& results,
       const std::string& sql_query,
       TargetEntries&& target_meta_info,
-      const std::shared_ptr<DBTableContainer>& all_table_info,
+      const std::shared_ptr<SQLSelectedTableContainer>& all_table_info,
       const bool could_run_insitu);
   bool _executeQuery(const JSONLocation* json_loc,
                      const OptionalStr& sqlQueryOverride = OptionalStr(),

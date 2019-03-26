@@ -592,7 +592,7 @@ int main(int argc, char* argv[]) {
         }
         auto tmpresults = std::make_shared<ResultSet>(0, 0, nullptr);
         TargetEntries tmptargetentries;
-        DBTableContainer tableinfo = {{0, "empty_table"}};
+        SQLSelectedTableContainer tableinfo;
         return RenderQueryExecuteData(tmptargetentries,
                                       tableinfo,
                                       vbolayout,

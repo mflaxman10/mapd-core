@@ -1990,6 +1990,7 @@ bool QueryRenderManager::isPolyQueryCache(const TableId tableId) const {
 }
 
 HitTestCacheResults QueryRenderManager::getQueryCacheResults(
+    const Catalog_Namespace::Catalog& cat,
     const TableId table_id,
     const int64_t rowid_to_unpack,
     const ResultSet::GeoReturnType geo_return_type) const {
@@ -2006,10 +2007,14 @@ HitTestCacheResults QueryRenderManager::getQueryCacheResults(
   // manages the current per-user rendered id state. This offsetting logic can all be
   // handled there. See: https://jira.omnisci.com/browse/BE-3260
   auto rtn = _gpuCache.getRenderQueryCacheMap().getQueryCacheResults(
-      table_id, rowid_to_unpack + 1, geo_return_type);
+      cat, table_id, rowid_to_unpack + 1, geo_return_type);
 
   // Reapply the -1 offset now.
-  std::for_each(rtn.row_ids.begin(), rtn.row_ids.end(), [](auto& rowid) { rowid -= 1; });
+  auto rowid_offsetter = OffsetAllRowIds(-1);
+  for (auto itr = rtn.hittest_table_info.begin(); itr != rtn.hittest_table_info.end();
+       ++itr) {
+    rtn.hittest_table_info.modify(itr, rowid_offsetter);
+  }
 
   return rtn;
 }

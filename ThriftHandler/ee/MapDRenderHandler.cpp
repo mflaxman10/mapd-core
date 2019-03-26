@@ -8,7 +8,8 @@
 #include <QueryRenderer/PendingRenderClosure.h>
 #include <QueryRenderer/QueryRenderManager.h>
 #include <QueryRenderer/ThriftUtils.h>
-#include "ProjHitTestColSqlBuilder.h"
+#include "Rendering/ProjHitTestColSqlBuilder.h"
+#include "Rendering/SQLSelectedTablesBuilder.h"
 #endif  // HAVE_RENDERING
 
 namespace {
@@ -77,28 +78,25 @@ void init_render_allocator(RenderInfo& render_info,
   }
 }
 
-::QueryRenderer::DBTableContainer getReferencedTablesFromRenderInfo(
+::QueryRenderer::SQLSelectedTableContainer getReferencedTablesFromRenderInfo(
+    MapDHandler& mapd_handler,
+    MapDRenderHandler& render_handler,
     const Catalog_Namespace::Catalog& cat,
     const std::string& query_str,
-    const RenderInfo* render_info,
+    const RenderInfo& render_info,
     const QueryRenderer::RenderQuerySpecialtyType render_query_type) {
-  ::QueryRenderer::DBTableContainer referenced_tables;
+  // maintains the list of tables/views used in the query
+  ::QueryRenderer::SQLSelectedTableContainer referenced_tables;
 
-  // TODO(croot): can we remove this "primary table name" requirement now that we're
-  // handling multiple rowids in hit-testing?
-  //
-  // INVESTIGATE THIS!
-  //
+  // builds the list of tables/views and resolves views
+  ::QueryRenderer::SQLSelectedTablesBuilder table_builder{
+      mapd_handler, render_handler, render_info, referenced_tables};
+
   if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS) {
     const TableDescriptor* poly_td = nullptr;
-    for (size_t i = 0; i < render_info->table_names.size(); ++i) {
-      const auto tablemeta = cat.getMetadataForTable(render_info->table_names[i]);
-      CHECK(tablemeta) << "Cant get metadata for table \"" << render_info->table_names[i]
-                       << "\"";
-      // NOTE: we're doing a move here because render_info->table_names is no
-      // longer needed after this. If at any point it is used, this needs to
-      // be a copy.
-
+    for (const auto& table_name : render_info.table_names) {
+      const auto tablemeta = cat.getMetadataForTable(table_name);
+      CHECK(tablemeta) << "Cant get metadata for table \"" << table_name << "\"";
       if (is_poly_table(tablemeta->tableId, cat)) {
         // NOTE: throwing std::runtime_erros, as this will be caught further up the
         // call stack and a TMapDException thrown instead
@@ -107,14 +105,12 @@ void init_render_allocator(RenderInfo& render_info,
               "There are multiple poly tables referenced in the sql: \"" + query_str +
               "\". This is not yet supported");
         }
+        CHECK(!tablemeta->isView);
         poly_td = tablemeta;
         continue;
       }
 
-      referenced_tables.push_back(::QueryRenderer::DBTableInfo(
-          {tablemeta->tableId,
-           std::move(render_info->table_names[i]),
-           static_cast<int64_t>(tablemeta->fragmenter->getNumRows())}));
+      table_builder.push_back(*tablemeta);
     }
 
     if (!poly_td) {
@@ -122,38 +118,27 @@ void init_render_allocator(RenderInfo& render_info,
                                query_str + "\". Cannot render poly.");
     }
 
-    // make sure the primary rendered table is in the first slot. This is necessary for
-    // proper render validation
-    referenced_tables.push_front(::QueryRenderer::DBTableInfo(
-        {poly_td->tableId,
-         poly_td->tableName,
-         static_cast<int64_t>(poly_td->fragmenter->getNumRows())}));
+    // make sure the primary poly table is in the first slot. This is necessary for
+    // legacy poly cache rendering
+    //
+    // TODO(croot): remove this requirement if/when legacy poly cache is removed.
+    table_builder.push_front(*poly_td);
   } else {
-    std::transform(render_info->table_names.begin(),
-                   render_info->table_names.end(),
-                   std::back_inserter(referenced_tables),
-                   [&cat](const auto& tableName) {
-                     const auto tablemeta = cat.getMetadataForTable(tableName);
-                     CHECK(tablemeta)
-                         << "Cant get metadata for table \"" << tableName << "\"";
-                     // NOTE: we're doing a move here because render_info->table_names is
-                     // no longer needed after this. If at any point it is used, this
-                     // needs to be a copy.
-                     return ::QueryRenderer::DBTableInfo(
-                         {tablemeta->tableId,
-                          std::move(tableName),
-                          static_cast<int64_t>(tablemeta->fragmenter->getNumRows())});
-                   });
+    for (const auto& table_name : render_info.table_names) {
+      const auto tablemeta = cat.getMetadataForTable(table_name);
+      CHECK(tablemeta) << "Cant get metadata for table \"" << table_name << "\"";
+      table_builder.push_back(*tablemeta);
+    }
   }
 
   return referenced_tables;
 }
 
 std::pair<ExecutionResult, QueryRenderer::QueryDataLayoutShPtr> getDataLayoutFromQuery(
-    MapDHandler* mapd_handler,
-    Executor* executor,
+    MapDHandler& mapd_handler,
+    Executor& executor,
     const Catalog_Namespace::Catalog& cat,
-    RenderInfo* render_info,
+    RenderInfo& render_info,
     const std::string& query_ra) {
   CompilationOptions co = {ExecutorDeviceType::CPU,
                            true,
@@ -161,7 +146,7 @@ std::pair<ExecutionResult, QueryRenderer::QueryDataLayoutShPtr> getDataLayoutFro
                            g_enable_dynamic_watchdog};
   ExecutionOptions eo = {
       false,
-      mapd_handler->allow_multifrag_,
+      mapd_handler.allow_multifrag_,
       false,  // TODO(croot): can we just do an explain-only here (set this to true?)
               // that may be possible, but one caveat, as of 02/15/2018 is line 1205
               // in RelAlgExecutor.cpp (inside RelAlgExecutor::executeSort), which
@@ -174,37 +159,37 @@ std::pair<ExecutionResult, QueryRenderer::QueryDataLayoutShPtr> getDataLayoutFro
               // probably set this to true and do an explain only.
       true,
       g_enable_watchdog,
-      mapd_handler->jit_debug_,
+      mapd_handler.jit_debug_,
       true,
       g_enable_dynamic_watchdog,
       g_dynamic_watchdog_time_limit,
       false,
       false,
-      mapd_handler->mapd_parameters_.gpu_input_mem_limit};
+      mapd_handler.mapd_parameters_.gpu_input_mem_limit};
 
-  RelAlgExecutor ra_executor(executor, cat);
-  auto result = ra_executor.executeRelAlgQuery(query_ra, co, eo, render_info);
+  RelAlgExecutor ra_executor(&executor, cat);
+  auto result = ra_executor.executeRelAlgQuery(query_ra, co, eo, &render_info);
   return std::make_pair(
       result,
       QueryRenderer::QueryDataLayoutShPtr(new QueryRenderer::QueryDataLayout(
           &cat,
-          render_info->targets,
+          render_info.targets,
           QueryRenderer::QueryDataLayout::LayoutType::INTERLEAVED,
           QueryRenderer::QueryDataLayout::query_sql_type_to_render_type)));
 }
 
 QueryRenderer::RenderQueryExecuteData execute_render_query(
-    MapDHandler* mapd_handler,
+    MapDHandler& mapd_handler,
+    MapDRenderHandler& render_handler,
     QueryRenderer::RenderQueryExecuteTimer& render_timer,
     const std::string& query_ra,
     const std::string& query_str,
-    Executor* executor,
+    Executor& executor,
     const ::QueryRenderer::JSONLocation* data_loc,
-    RenderInfo* render_info,
+    RenderInfo& render_info,
     const QueryRenderer::RenderQuerySpecialtyType render_query_type =
         QueryRenderer::RenderQuerySpecialtyType::NONE) {
-  CHECK(render_info);
-  const auto& session_info = render_info->getSessionInfo();
+  const auto& session_info = render_info.getSessionInfo();
   const auto& cat = session_info.getCatalog();
 
   // TODO(croot): have a utility function to execute queries, probably in MapDHandler
@@ -219,60 +204,58 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
   // would act as another layer of abstraction that MapDHandler::sql_query_impl would
   // call.
 
-  RelAlgExecutor ra_executor(executor, cat);
+  RelAlgExecutor ra_executor(&executor, cat);
   auto clock_begin = timer_start();
   CompilationOptions co = {session_info.get_executor_device_type(),
                            true,
                            ExecutorOptLevel::Default,
                            g_enable_dynamic_watchdog};
   ExecutionOptions eo = {false,
-                         mapd_handler->allow_multifrag_,
+                         mapd_handler.allow_multifrag_,
                          false,
-                         mapd_handler->allow_loop_joins_,
+                         mapd_handler.allow_loop_joins_,
                          g_enable_watchdog,
-                         mapd_handler->jit_debug_,
+                         mapd_handler.jit_debug_,
                          false,
                          g_enable_dynamic_watchdog,
                          g_dynamic_watchdog_time_limit,
                          false,
                          false,
-                         mapd_handler->mapd_parameters_.gpu_input_mem_limit};
-  if (co.device_type_ == ExecutorDeviceType::CPU && render_info->useCudaBuffers()) {
-    render_info->setForceNonInSituData();
+                         mapd_handler.mapd_parameters_.gpu_input_mem_limit};
+  if (co.device_type_ == ExecutorDeviceType::CPU && render_info.useCudaBuffers()) {
+    render_info.setForceNonInSituData();
   }
-  const auto exe_result = ra_executor.executeRelAlgQuery(query_ra, co, eo, render_info);
-  const auto could_run_insitu =
-      render_info
-          ->couldRunInSitu();  // needs to be called directly after executeRelAlgQuery &
-                               // before the render...() calls below
-                               // TODO(croot): revisit this function so that it isn't
-                               // stateful Perhaps a finish_execution() method could be
-                               // called at the conclusion of the executeRelAlgQuery above
-                               // that would handle copying state on whether the query
-                               // "could" be run in-situ
+  const auto exe_result = ra_executor.executeRelAlgQuery(query_ra, co, eo, &render_info);
+
+  // couldRunInSitu needs to be called directly after executeRelAlgQuery & before the
+  // render...() calls below since the render() call can monkey with the render_info state
+  // TODO(croot): revisit this function so that it isn't stateful Perhaps a
+  // finish_execution() method could be called at the conclusion of the executeRelAlgQuery
+  // above that would handle copying state on whether the query "could" be run in-situ
+  const auto could_run_insitu = render_info.couldRunInSitu();
   const auto& results = exe_result.getRows();
 
   // reduce execution time by the time spent during queue waiting
   int64_t execute_time_ms = timer_stop(clock_begin) - results->getQueueTime();
   render_timer.queue_time_ms += results->getQueueTime();
 
-  auto referenced_tables =
-      getReferencedTablesFromRenderInfo(cat, query_str, render_info, render_query_type);
-  if (render_info->isPotentialInSituRender()) {
+  auto referenced_tables = getReferencedTablesFromRenderInfo(
+      mapd_handler, render_handler, cat, query_str, render_info, render_query_type);
+  if (render_info.isPotentialInSituRender()) {
     // in-situ data
-    render_info->setInSituDataIfUnset(true);
+    render_info.setInSituDataIfUnset(true);
     switch (render_query_type) {
       case QueryRenderer::RenderQuerySpecialtyType::POLYS: {
 #ifdef HAVE_CUDA
         auto rendered_results =
-            executor->renderGeoInSitu(Executor::InSituGeoRenderType::kPOLYGONS,
-                                      query_str,
-                                      exe_result,
-                                      session_info,
-                                      1,
-                                      data_loc,
-                                      render_info,
-                                      referenced_tables[0].tableName);
+            executor.renderGeoInSitu(Executor::InSituGeoRenderType::kPOLYGONS,
+                                     query_str,
+                                     exe_result,
+                                     session_info,
+                                     1,
+                                     data_loc,
+                                     &render_info,
+                                     referenced_tables.phys_tables[0].table_name);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
 #else
@@ -283,14 +266,14 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
       case QueryRenderer::RenderQuerySpecialtyType::LINES: {
 #ifdef HAVE_CUDA
         auto rendered_results =
-            executor->renderGeoInSitu(Executor::InSituGeoRenderType::kLINES,
-                                      query_str,
-                                      exe_result,
-                                      session_info,
-                                      1,
-                                      data_loc,
-                                      render_info,
-                                      referenced_tables[0].tableName);
+            executor.renderGeoInSitu(Executor::InSituGeoRenderType::kLINES,
+                                     query_str,
+                                     exe_result,
+                                     session_info,
+                                     1,
+                                     data_loc,
+                                     &render_info,
+                                     referenced_tables.phys_tables[0].table_name);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
 #else
@@ -299,7 +282,7 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
         break;
       }
       case QueryRenderer::RenderQuerySpecialtyType::NONE: {
-        auto rendered_results = executor->renderPointsInSitu(render_info);
+        auto rendered_results = executor.renderPointsInSitu(&render_info);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
         break;
@@ -309,32 +292,32 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
         break;
       }
     }
-  } else if (!render_info->hasInSituData()) {
+  } else if (!render_info.hasInSituData()) {
     // non-in-situ data
     switch (render_query_type) {
       case QueryRenderer::RenderQuerySpecialtyType::POLYS: {
         auto rendered_results =
-            executor->renderPolygonsNonInSitu(query_str,
-                                              exe_result,
-                                              session_info,
-                                              1,
-                                              data_loc,
-                                              render_info,
-                                              referenced_tables[0].tableName);
+            executor.renderPolygonsNonInSitu(query_str,
+                                             exe_result,
+                                             session_info,
+                                             1,
+                                             data_loc,
+                                             &render_info,
+                                             referenced_tables.phys_tables[0].table_name);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
         break;
       }
       case QueryRenderer::RenderQuerySpecialtyType::LINES: {
-        auto rendered_results = executor->renderLinesNonInSitu(
-            query_str, exe_result, session_info, 1, data_loc, render_info);
+        auto rendered_results = executor.renderLinesNonInSitu(
+            query_str, exe_result, session_info, 1, data_loc, &render_info);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
         break;
       }
       case QueryRenderer::RenderQuerySpecialtyType::NONE: {
-        auto rendered_results = executor->renderPointsNonInSitu(
-            query_str, exe_result, session_info, 1, data_loc, render_info);
+        auto rendered_results = executor.renderPointsNonInSitu(
+            query_str, exe_result, session_info, 1, data_loc, &render_info);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
         break;
@@ -350,30 +333,39 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
 
   render_timer.query_execution_time_ms += execute_time_ms;
 
-  return {render_info->targets,
+  return {render_info.targets,
           std::move(referenced_tables),
-          render_info->getQueryVboLayout(),
-          render_info->getQuerySsboLayout(),
+          render_info.getQueryVboLayout(),
+          render_info.getQuerySsboLayout(),
           results,
-          render_info->hasInSituData(),
+          render_info.hasInSituData(),
           could_run_insitu,
-          render_info->row_set_mem_owner};
+          render_info.row_set_mem_owner};
 }
 
-std::string build_hittest_projection_query(const Catalog_Namespace::Catalog& cat,
-                                           const QueryRenderer::TableId table_id,
-                                           const uint64_t row_id,
-                                           const std::vector<std::string>& col_names) {
+std::string build_hittest_projection_query(
+    const Catalog_Namespace::Catalog& cat,
+    const QueryRenderer::TableId table_id,
+    const std::unordered_map<std::string, int64_t> rowid_info,
+    const std::vector<std::string>& col_names) {
   auto td = cat.getMetadataForTable(table_id);
   CHECK(td) << "Table doesn't exist for table_id: " << table_id;
 
   // TODO(alex): fix potential SQL injection issues?
   auto projection = boost::algorithm::join(col_names, ", ");
 
+  CHECK_GT(rowid_info.size(), 0);
+
+  auto itr = rowid_info.begin();
+  std::string filter = "(" + itr->first + "=" + std::to_string(itr->second);
+  while (++itr != rowid_info.end()) {
+    filter += " AND " + itr->first + "=" + std::to_string(itr->second);
+  }
+  filter += ")";
+
   // TODO(croot): what about non-projection queries?
   // TODO(croot): what about poly tables?
-  return "SELECT " + projection + " FROM " + td->tableName +
-         " WHERE rowid = " + std::to_string(row_id) + ";";
+  return "SELECT " + projection + " FROM " + td->tableName + " WHERE " + filter;
 }
 
 #ifdef MAPD_EDITION_EE
@@ -396,43 +388,41 @@ bool is_aggregate_query(const std::string& query_ra,
 }
 
 QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
-    MapDHandler* mapd_handler,
+    MapDHandler& mapd_handler,
+    MapDRenderHandler& render_handler,
     QueryRenderer::RenderQueryExecuteTimer& render_timer,
     const std::string& query_ra,
     const std::string& query_str,
-    Executor* executor,
+    Executor& executor,
     const ::QueryRenderer::JSONLocation* data_loc,
-    RenderInfo* render_info,
+    RenderInfo& render_info,
     const QueryRenderer::RenderQuerySpecialtyType render_query_type) {
-  CHECK(render_info);
-  const auto& session_info = render_info->getSessionInfo();
+  const auto& session_info = render_info.getSessionInfo();
   const auto& cat = session_info.getCatalog();
 
   const auto clock_begin = timer_start();
   ExecutionOptions eo = {false,
-                         mapd_handler->allow_multifrag_,
+                         mapd_handler.allow_multifrag_,
                          false,
-                         mapd_handler->allow_loop_joins_,
+                         mapd_handler.allow_loop_joins_,
                          g_enable_watchdog,
-                         mapd_handler->jit_debug_,
+                         mapd_handler.jit_debug_,
                          false,
                          g_enable_dynamic_watchdog,
                          g_dynamic_watchdog_time_limit,
                          false,
                          false,
-                         mapd_handler->mapd_parameters_.gpu_input_mem_limit};
-  auto& leaf_aggregator = mapd_handler->leaf_aggregator_;
+                         mapd_handler.mapd_parameters_.gpu_input_mem_limit};
+  auto& leaf_aggregator = mapd_handler.leaf_aggregator_;
   const auto agg_result =
-      leaf_aggregator.execute(executor, session_info, query_ra, eo, render_info);
-  const auto could_run_insitu =
-      render_info
-          ->couldRunInSitu();  // needs to be called directly after executeRelAlgQuery &
-                               // before the render...() calls below
-                               // TODO(croot): revisit this function so that it isn't
-                               // stateful Perhaps a finish_execution() method could be
-                               // called at the conclusion of the executeRelAlgQuery above
-                               // that would handle copying state on whether the query
-                               // "could" be run in-situ
+      leaf_aggregator.execute(&executor, session_info, query_ra, eo, &render_info);
+
+  // couldRunInSitu needs to be called directly after executeRelAlgQuery & before the
+  // render...() calls below since the render() call can monkey with the render_info state
+  // TODO(croot): revisit this function so that it isn't stateful Perhaps a
+  // finish_execution() method could be called at the conclusion of the executeRelAlgQuery
+  // above that would handle copying state on whether the query "could" be run in-situ
+  const auto could_run_insitu = render_info.couldRunInSitu();
   const ExecutionResult exe_result(std::move(agg_result.rs),
                                    std::move(agg_result.targets_meta));
   auto execute_time_ms = timer_stop(clock_begin);
@@ -443,7 +433,7 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
   execute_time_ms -= results->getQueueTime();
   render_timer.queue_time_ms += results->getQueueTime();
 
-  CHECK(!render_info->hasInSituData());
+  CHECK(!render_info.hasInSituData());
   if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS) {
     throw std::runtime_error(
         "Distributed rendering of poly queries is not yet supported.");
@@ -452,15 +442,15 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
       case QueryRenderer::RenderQuerySpecialtyType::POLYS:
         CHECK(false) << "Rendering distributed polys not yet supported";
       case QueryRenderer::RenderQuerySpecialtyType::LINES: {
-        auto rendered_results = executor->renderLinesNonInSitu(
-            query_str, exe_result, session_info, 1, data_loc, render_info);
+        auto rendered_results = executor.renderLinesNonInSitu(
+            query_str, exe_result, session_info, 1, data_loc, &render_info);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
         break;
       }
       case QueryRenderer::RenderQuerySpecialtyType::NONE: {
-        auto rendered_results = executor->renderPointsNonInSitu(
-            query_str, exe_result, session_info, 1, data_loc, render_info);
+        auto rendered_results = executor.renderPointsNonInSitu(
+            query_str, exe_result, session_info, 1, data_loc, &render_info);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
         break;
@@ -474,37 +464,30 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
 
   render_timer.query_execution_time_ms += execute_time_ms;
 
-  return {render_info->targets,
-          std::move(getReferencedTablesFromRenderInfo(
-              cat, query_str, render_info, render_query_type)),
-          render_info->getQueryVboLayout(),
-          render_info->getQuerySsboLayout(),
-          results,
-          render_info->hasInSituData(),
-          could_run_insitu,
-          render_info->row_set_mem_owner};
+  return {
+      render_info.targets,
+      std::move(getReferencedTablesFromRenderInfo(
+          mapd_handler, render_handler, cat, query_str, render_info, render_query_type)),
+      render_info.getQueryVboLayout(),
+      render_info.getQuerySsboLayout(),
+      results,
+      render_info.hasInSituData(),
+      could_run_insitu,
+      render_info.row_set_mem_owner};
 }
 
 QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
-    MapDHandler* mapd_handler,
+    MapDHandler& mapd_handler,
+    MapDRenderHandler& render_handler,
     const std::string& query_ra,
-    Executor* executor,
-    ::QueryRenderer::QueryRenderManager* render_manager,
-    RenderInfo* render_info,
+    Executor& executor,
+    ::QueryRenderer::QueryRenderManager& render_manager,
+    RenderInfo& render_info,
     const std::string& query_str,
     const ::QueryRenderer::JSONLocation* data_loc,
     QueryRenderer::RenderQueryExecuteTimer& render_timer,
     const QueryRenderer::RenderQuerySpecialtyType render_query_type) {
-  CHECK(mapd_handler && executor && render_manager && render_info);
-
-  // reset any layouts from prior executions
-  // use more relaxed logic to disallow in-situ for polys
-  // should be possible for points only, but not yet (breaks hit-testing)
-  const bool disallow_in_situ_only_if_final_ED_is_aggregate =
-      render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
-  render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
-
-  const auto& session_info = render_info->getSessionInfo();
+  const auto& session_info = render_info.getSessionInfo();
   if (is_aggregate_query(query_ra, session_info)) {
     // not doing any aggregated rendering on the leaves
     // but we need to grab the resulting column types from the
@@ -519,20 +502,21 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
                            {}};
 
     // be sure to force render info to not be in-situ here
-    render_info->setForceNonInSituData();
+    render_info.setForceNonInSituData();
     render_timer.query_parse_time_ms += measure<>::execution([&]() {
       std::tie(result, query_data_layout) =
           getDataLayoutFromQuery(mapd_handler, executor, cat, render_info, query_ra);
-      init_render_allocator(*render_info, render_manager, mapd_handler->mapd_parameters_);
-      CHECK(render_info->render_allocator_map_ptr);
-      render_info->render_allocator_map_ptr->setDataLayout(query_data_layout);
+      init_render_allocator(render_info, &render_manager, mapd_handler.mapd_parameters_);
+      CHECK(render_info.render_allocator_map_ptr);
+      render_info.render_allocator_map_ptr->setDataLayout(query_data_layout);
     });
 
     // TODO(croot): Improve the logic here to determine what's determined an agg query
     // and what's not.
     return QueryRenderer::RenderQueryExecuteData(
-        render_info->targets,
-        getReferencedTablesFromRenderInfo(cat, query_str, render_info, render_query_type),
+        render_info.targets,
+        getReferencedTablesFromRenderInfo(
+            mapd_handler, render_handler, cat, query_str, render_info, render_query_type),
         query_data_layout,
         nullptr,
         result.getRows(),  // using empty result rows here, and false for the in-situ
@@ -555,18 +539,18 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
                            // hit-testing.
         false,
         false,
-        render_info->row_set_mem_owner);
+        render_info.row_set_mem_owner);
   }
 
   if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS ||
       render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
-    render_info->setForceNonInSituData();  // do not perform the render post query
-                                           // so force the data to be non-insitu
-                                           // For polys, we call an explicit
-                                           // executor->renderPolygons() For lines, we
-                                           // call an explicit executor->renderLines()
+    render_info.setForceNonInSituData();  // do not perform the render post query
+                                          // so force the data to be non-insitu
+                                          // For polys, we call an explicit
+                                          // executor->renderPolygons() For lines, we
+                                          // call an explicit executor->renderLines()
   } else {
-    init_render_allocator(*render_info, render_manager, mapd_handler->mapd_parameters_);
+    init_render_allocator(render_info, &render_manager, mapd_handler.mapd_parameters_);
   }
 
   // When we get to this point we know we're on a leaf, and we know we're about to
@@ -575,9 +559,9 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
   // haven't been flushed yet. Without doing this, if a sql query was run right before
   // this and failed with an error in the aggregator, we could hang when attempting to
   // acquire the execution lock when executing this query.
-  CHECK(mapd_handler->leaf_handler_);
+  CHECK(mapd_handler.leaf_handler_);
   CHECK(g_cluster);
-  CHECK(!mapd_handler->leaf_aggregator_.leafCount());
+  CHECK(!mapd_handler.leaf_aggregator_.leafCount());
   PendingExecutionClosure::flush();
 
   // TODO(croot): could there ever be a case where after the above flush and before the
@@ -586,6 +570,7 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
   // believe all those cases should be fixed with the try/except in
   // PendingExecutionClosure::executeNextStep, but not 100% sure.
   auto rtnData = execute_render_query(mapd_handler,
+                                      render_handler,
                                       render_timer,
                                       query_ra,
                                       query_str,
@@ -594,7 +579,7 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
                                       render_info,
                                       render_query_type);
 
-  CHECK(rtnData.query_parse_data.referenced_tables.size() > 0);
+  CHECK_GT(rtnData.query_parse_data.referenced_tables.phys_tables.size(), 0);
 
   return rtnData;
 }
@@ -654,6 +639,7 @@ MapDRenderHandler::MapDRenderHandler(MapDHandler* mapd_handler,
                                      const MapDParameters mapd_parameters)
     : mapd_handler_(mapd_handler), mapd_parameters_(mapd_parameters) {
 #ifdef HAVE_RENDERING
+  CHECK(mapd_handler_);
   // TODO(croot): remove the cpu_mode_only_ rendering restriction
   // when cpu-mode with hardware accelerated rendering
   // or cpu-mode with software rendering is supported.
@@ -720,6 +706,7 @@ void MapDRenderHandler::render_vega(
                                         mapd_handler_->jit_debug_ ? "mapdquery" : "",
                                         mapd_handler_->mapd_parameters_,
                                         render_manager_.get());
+  CHECK(executor);
 
   auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
   auto render_session = std::make_shared<const ::QueryRenderer::RenderSession>(
@@ -760,21 +747,16 @@ void MapDRenderHandler::render_vega(
             const QueryRenderer::RenderQuerySpecialtyType render_query_type =
                 QueryRenderer::RenderQuerySpecialtyType::NONE,
             bool force_noninsitu_render = false) {
-          std::string query_ra;
-          render_timer.query_parse_time_ms += measure<>::execution([&]() {
-            query_ra = mapd_handler_->parse_to_ra(query_str,
-                                                  {},
-                                                  render_info->getSessionInfo(),
-                                                  boost::none,
-                                                  mapd_parameters_);
-          });
-
           // reset any layouts from prior executions
           // use more relaxed logic to disallow in-situ for polys
           // should be possible for points only, but not yet (breaks hit-testing)
           const bool disallow_in_situ_only_if_final_ED_is_aggregate =
               render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
           render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
+
+          std::string query_ra;
+          render_timer.query_parse_time_ms += measure<>::execution(
+              [&]() { query_ra = parse_to_ra(query_str, *render_info); });
 
           if (!is_aggregate_query(query_ra, render_info->getSessionInfo())) {
             ::QueryRenderer::QueryDataLayoutShPtr query_data_layout;
@@ -789,7 +771,7 @@ void MapDRenderHandler::render_vega(
             render_info->setForceNonInSituData();
             auto execution_time = measure<>::execution([&]() {
               std::tie(result, query_data_layout) = getDataLayoutFromQuery(
-                  mapd_handler_, executor, cat, render_info.get(), query_ra);
+                  *mapd_handler_, *executor, cat, *render_info, query_ra);
 
               init_render_allocator(
                   *render_info, render_manager_.get(), mapd_handler_->mapd_parameters_);
@@ -808,8 +790,12 @@ void MapDRenderHandler::render_vega(
               // get_result_row_for_pixel.
               return QueryRenderer::RenderQueryExecuteData(
                   render_info->targets,
-                  getReferencedTablesFromRenderInfo(
-                      cat, query_str, render_info.get(), render_query_type),
+                  getReferencedTablesFromRenderInfo(*mapd_handler_,
+                                                    *this,
+                                                    cat,
+                                                    query_str,
+                                                    *render_info,
+                                                    render_query_type),
                   query_data_layout,
                   nullptr,
                   result.getRows(),
@@ -822,8 +808,12 @@ void MapDRenderHandler::render_vega(
             // query and what's not.
             return QueryRenderer::RenderQueryExecuteData(
                 render_info->targets,
-                getReferencedTablesFromRenderInfo(
-                    cat, query_str, render_info.get(), render_query_type),
+                getReferencedTablesFromRenderInfo(*mapd_handler_,
+                                                  *this,
+                                                  cat,
+                                                  query_str,
+                                                  *render_info,
+                                                  render_query_type),
                 query_data_layout,
                 nullptr,
                 nullptr,  // need the result rows to be set to nullptr in order
@@ -834,29 +824,24 @@ void MapDRenderHandler::render_vega(
                 render_info->row_set_mem_owner);
           }
 
-          render_info->setForceNonInSituData();
+          // aggregator queries will not run in-situ
+          render_info->setInSituDataIfUnset(false);
           if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::NONE) {
             init_render_allocator(
                 *render_info, render_manager_.get(), mapd_handler_->mapd_parameters_);
           }
 
-          auto rtnData = execute_agg_render_query(mapd_handler_,
+          auto rtnData = execute_agg_render_query(*mapd_handler_,
+                                                  *this,
                                                   render_timer,
                                                   query_ra,
                                                   query_str,
-                                                  executor,
+                                                  *executor,
                                                   data_loc,
-                                                  render_info.get(),
+                                                  *render_info,
                                                   render_query_type);
 
-          CHECK(rtnData.query_parse_data.referenced_tables.size() > 0);
-
-          if (render_info->hasInSituData() && render_info->render_allocator_map_ptr &&
-              rtnData.query_parse_data.vbo_data_layout) {
-            render_info->render_allocator_map_ptr->setDataLayout(
-                rtnData.query_parse_data.vbo_data_layout);
-          }
-
+          CHECK_GT(rtnData.query_parse_data.referenced_tables.phys_tables.size(), 0);
           return rtnData;
         },
         compression_level,
@@ -879,25 +864,23 @@ void MapDRenderHandler::render_vega(
           CHECK(render_query_type == ::QueryRenderer::RenderQuerySpecialtyType::POLYS)
               << "pre-parse of the render-queries are currently only supported for POLYS";
 
-          // TODO(croot): if we parse and execute, we're duplicating the parse_to_ra(...)
-          // right now. This could be averted by moving query_ra outside and capture it in
-          // the lambda be we need to be careful about the mult-layer case, so the
-          // query_ra needs to be cleared out after every execution to clear it out before
-          // the parse/execution of the next layer's query
-          std::string query_ra;
-          render_timer.query_parse_time_ms += measure<>::execution([&]() {
-            query_ra = mapd_handler_->parse_to_ra(
-                query_str, {}, *session_info, boost::none, mapd_parameters_);
-          });
-
           // TODO(croot):
           // If we do a pre-parse of the query, we don't need to re-gather data, like the
           // referenced tables, during the execution of the query. We should find a way
           // that these parse-steps can be ignored during execution (and re-use the
           // RenderQueryParseData generated here during the execution)
           RenderInfo render_info(render_session,
-                                 "",
                                  true);  // true = force non-in-situ. This needs to be set
+
+          // TODO(croot): if we parse and execute, we're duplicating the parse_to_ra(...)
+          // right now. This could be averted by moving query_ra outside and capture it in
+          // the lambda be we need to be careful about the mult-layer case, so the
+          // query_ra needs to be cleared out after every execution to clear it out before
+          // the parse/execution of the next layer's query
+          std::string query_ra;
+          render_timer.query_parse_time_ms += measure<>::execution(
+              [&]() { query_ra = parse_to_ra(query_str, render_info); });
+
           ::QueryRenderer::QueryDataLayoutShPtr query_data_layout;
           ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
                                                              ExecutorDeviceType::CPU,
@@ -907,7 +890,7 @@ void MapDRenderHandler::render_vega(
                                  {}};
           render_timer.query_parse_time_ms += measure<>::execution([&]() {
             std::tie(result, query_data_layout) = getDataLayoutFromQuery(
-                mapd_handler_, executor, cat, &render_info, query_ra);
+                *mapd_handler_, *executor, cat, render_info, query_ra);
           });
 
           // TODO(croot): note that the following is passing the query_data_layout as the
@@ -919,7 +902,7 @@ void MapDRenderHandler::render_vega(
           return ::QueryRenderer::RenderQueryParseData(
               render_info.targets,
               getReferencedTablesFromRenderInfo(
-                  cat, query_str, &render_info, render_query_type),
+                  *mapd_handler_, *this, cat, query_str, render_info, render_query_type),
               (is_notpolyline_render ? query_data_layout : nullptr),
               (is_notpolyline_render ? nullptr : query_data_layout));
         },
@@ -931,23 +914,21 @@ void MapDRenderHandler::render_vega(
             const QueryRenderer::RenderQuerySpecialtyType render_query_type =
                 QueryRenderer::RenderQuerySpecialtyType::NONE,
             bool force_noninsitu_render = false) {
-          // TODO(croot): if we parse and execute, we're duplicating the parse_to_ra(...)
-          // right now. This could be averted by moving query_ra outside and capture it in
-          // the lambda be we need to be careful about the mult-layer case, so the
-          // query_ra needs to be cleared out after every execution to clear it out before
-          // the parse/execution of the next layer's query
-          std::string query_ra;
-          render_timer.query_parse_time_ms += measure<>::execution([&]() {
-            query_ra = mapd_handler_->parse_to_ra(
-                query_str, {}, *session_info, boost::none, mapd_parameters_);
-          });
-
           // reset any layouts from prior executions
           // use more relaxed logic to disallow in-situ for polys
           // should be possible for points only, but not yet (breaks hit-testing)
           const bool disallow_in_situ_only_if_final_ED_is_aggregate =
               render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
           render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
+
+          // TODO(croot): if we parse and execute, we're duplicating the parse_to_ra(...)
+          // right now. This could be averted by moving query_ra outside and capture it in
+          // the lambda be we need to be careful about the mult-layer case, so the
+          // query_ra needs to be cleared out after every execution to clear it out before
+          // the parse/execution of the next layer's query
+          std::string query_ra;
+          render_timer.query_parse_time_ms += measure<>::execution(
+              [&]() { query_ra = parse_to_ra(query_str, *render_info); });
 
 #ifndef HAVE_CUDA
           // in-situ possible only for points
@@ -969,16 +950,17 @@ void MapDRenderHandler::render_vega(
           }
 
           // now run the query
-          auto rtnData = execute_render_query(mapd_handler_,
+          auto rtnData = execute_render_query(*mapd_handler_,
+                                              *this,
                                               render_timer,
                                               query_ra,
                                               query_str,
-                                              executor,
+                                              *executor,
                                               data_loc,
-                                              render_info.get(),
+                                              *render_info,
                                               render_query_type);
 
-          CHECK(rtnData.query_parse_data.referenced_tables.size() > 0);
+          CHECK_GT(rtnData.query_parse_data.referenced_tables.phys_tables.size(), 0);
           return rtnData;
         },
         compression_level,
@@ -1019,6 +1001,7 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
                                         mapd_handler_->jit_debug_ ? "mapdquery" : "",
                                         mapd_handler_->mapd_parameters_,
                                         render_manager_.get());
+  CHECK(executor);
 
   auto ra_executor = boost::make_unique<RelAlgExecutor>(executor.get(), cat);
 
@@ -1052,17 +1035,23 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
              const ::QueryRenderer::JSONLocation* data_loc,
              QueryRenderer::RenderQuerySpecialtyType render_query_type =
                  QueryRenderer::RenderQuerySpecialtyType::NONE) {
-        std::string query_ra;
-        render_timer.query_parse_time_ms += measure<>::execution([&]() {
-          query_ra = mapd_handler_->parse_to_ra(
-              query_str, {}, session_info, boost::none, mapd_parameters_);
-        });
+        // reset any layouts from prior executions
+        // use more relaxed logic to disallow in-situ for polys
+        // should be possible for points only, but not yet (breaks hit-testing)
+        const bool disallow_in_situ_only_if_final_ED_is_aggregate =
+            render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
+        render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
 
-        return execute_leaf_render_query(mapd_handler_,
+        std::string query_ra;
+        render_timer.query_parse_time_ms += measure<>::execution(
+            [&]() { query_ra = parse_to_ra(query_str, *render_info); });
+
+        return execute_leaf_render_query(*mapd_handler_,
+                                         *this,
                                          query_ra,
-                                         executor,
-                                         render_manager_.get(),
-                                         render_info,
+                                         *executor,
+                                         *render_manager_,
+                                         *render_info,
                                          query_str,
                                          data_loc,
                                          render_timer,
@@ -1244,21 +1233,18 @@ void MapDRenderHandler::get_result_row_for_pixel(
           // NOTE: we're grabbing the result set with the
           // appropriate geo return type (if results have geo)
           // TODO(croot): handle other geo return types here, such as geojson
-          const auto hittest_cache_results = render_manager_->getQueryCacheResults(
-              table_id, row_id, ResultSet::GeoReturnType::WktString);
+          auto hittest_cache_results = render_manager_->getQueryCacheResults(
+              cat, table_id, row_id, ResultSet::GeoReturnType::WktString);
 
           // TODO(croot): use c++17 structured bindings to flatten this
           auto& query_str = hittest_cache_results.query_str;
           auto result_row_ptr = hittest_cache_results.result_set_ptr;
-          auto result_targets = hittest_cache_results.result_targets;
-          auto& all_table_info = hittest_cache_results.query_table_info;
-          auto& row_ids = hittest_cache_results.row_ids;
+          const auto& result_targets = hittest_cache_results.result_targets;
+          auto& all_table_info = hittest_cache_results.hittest_table_info;
+          CHECK_GT(all_table_info.size(), 0);
           auto is_projection_query = hittest_cache_results.is_projection_query;
 
-          CHECK_GT(all_table_info.size(), 0);
-          CHECK_GE(all_table_info.size(), row_ids.size());
-
-          if (!result_row_ptr || !result_targets->size()) {
+          if (!result_row_ptr || !result_targets.size()) {
             // cached results don't exist for the query.
             throw std::runtime_error(
                 "Cannot retrieve results for query \"" + query_str +
@@ -1279,9 +1265,11 @@ void MapDRenderHandler::get_result_row_for_pixel(
           size_t i;
           TRow trow;
 
-          std::unordered_map<::QueryRenderer::TableId, std::vector<std::string>>
+          std::unordered_map<const ::QueryRenderer::HitTestTableInfo*,
+                             std::vector<std::string>>
               unused_projected_cols;
-          std::unordered_map<::QueryRenderer::TableId, std::vector<size_t>>
+          std::unordered_map<const ::QueryRenderer::HitTestTableInfo*,
+                             std::vector<size_t>>
               unused_projected_col_idx;
 
           // TODO(croot): we can remove the need for this isPolyQueryCache()
@@ -1316,8 +1304,8 @@ void MapDRenderHandler::get_result_row_for_pixel(
             // iterate through results to see if we've already generated results
             // for this particular column.
             const Analyzer::ColumnVar* col_var = nullptr;
-            for (i = 0; i < result_targets->size(); ++i) {
-              auto target = (*result_targets)[i];
+            for (i = 0; i < result_targets.size(); ++i) {
+              auto target = result_targets[i];
               CHECK(target) << "Undefined target at idx " << i;
               if (target->get_resname() == colName) {
                 // found the column
@@ -1356,14 +1344,14 @@ void MapDRenderHandler::get_result_row_for_pixel(
               }
             }
 
-            if (has_rows && i != result_targets->size()) {
+            if (has_rows && i != result_targets.size()) {
               // Found the colum in the generated results, so convert it
               // into the return format expected
 
               if (ret.row_set.row_desc.empty()) {
                 ret.row_set.row_desc.resize(itr->second.size());
               }
-              const auto& target_entry = *(*result_targets)[i];
+              const auto& target_entry = *result_targets[i];
               const auto expr = target_entry.get_expr();
               CHECK(expr) << "Invalid target entry " << target_entry.get_resname()
                           << " at idx " << i;
@@ -1414,12 +1402,19 @@ void MapDRenderHandler::get_result_row_for_pixel(
               // expressions. Best way to determine this is to check whether the expr
               // supplied by the user is found in the original sql, but as immerse only
               // generates legacy expressions, this isn't necessary currently.
-              auto tableid_to_use =
-                  col_var ? col_var->get_table_id() : all_table_info[0]->tableId;
-              if (projectAsMatch.empty() && i != result_targets->size()) {
-                auto expr = (*result_targets)[i]->get_expr();
-                CHECK(expr) << "Invalid target entry "
-                            << (*result_targets)[i]->get_resname() << " at idx " << i;
+              auto table_ptr_to_use = &(*all_table_info.begin());
+              if (col_var) {
+                auto& all_table_by_id =
+                    all_table_info.get<::QueryRenderer::HitTestTableInfo::IdTag>();
+                auto table_itr = all_table_by_id.find(col_var->get_table_id());
+                if (table_itr != all_table_by_id.end()) {
+                  table_ptr_to_use = &(*table_itr);
+                }
+              }
+              if (projectAsMatch.empty() && i != result_targets.size()) {
+                auto expr = result_targets[i]->get_expr();
+                CHECK(expr) << "Invalid target entry " << result_targets[i]->get_resname()
+                            << " at idx " << i;
 
                 // TODO(croot): this could be overkill. A regex on the original query
                 // would be "safer", and perhaps easier, as it would assure that the
@@ -1430,27 +1425,31 @@ void MapDRenderHandler::get_result_row_for_pixel(
                 // expression possibilities, but it may not be all that bad. My
                 // regex-foo is just not very strong.
                 ProjHitTestColSqlBuilder sql_builder(cat, *expr, colName);
-                unused_projected_cols[tableid_to_use].emplace_back(sql_builder.build());
+                unused_projected_cols[table_ptr_to_use].emplace_back(sql_builder.build());
               } else {
                 if (projectAsMatch.empty()) {
                   // TODO(croot): this does not handle the case where the user is
                   // requesting a column that exists in multiple tables from the query. To
                   // resolve this arbitrary column, the user would need to supply the
                   // column like this: <table>.<column>, but this is not supported yet.
-                  auto table_itr = std::find_if(
-                      all_table_info.begin(),
-                      all_table_info.end(),
-                      [&cat, &colName](const auto db_table_info_ptr) {
-                        return cat.getMetadataForColumn(db_table_info_ptr->tableId,
-                                                        colName) != nullptr;
-                      });
-                  if (table_itr != all_table_info.end()) {
-                    tableid_to_use = (*table_itr)->tableId;
+                  auto table_itr =
+                      std::find_if(all_table_info.begin(),
+                                   all_table_info.end(),
+                                   [&cat, &colName](const auto table_info_ptr) {
+                                     return table_info_ptr.hasColumn(cat, colName);
+                                   });
+
+                  if (table_itr == all_table_info.end()) {
+                    throw std::runtime_error(
+                        "Cannot find the column " + colName +
+                        " in any of the hit-test tables from query \"" + query_str +
+                        "\".");
                   }
+                  table_ptr_to_use = &(*table_itr);
                 }
-                unused_projected_cols[tableid_to_use].emplace_back(itr->second[idx]);
+                unused_projected_cols[table_ptr_to_use].emplace_back(itr->second[idx]);
               }
-              unused_projected_col_idx[tableid_to_use].emplace_back(idx);
+              unused_projected_col_idx[table_ptr_to_use].emplace_back(idx);
             } else {
               throw std::runtime_error("Cannot find column " + colName +
                                        " in hit-test cache for query \"" + query_str +
@@ -1458,98 +1457,126 @@ void MapDRenderHandler::get_result_row_for_pixel(
             }
           }
 
-          // Run a final request to generate results of the columns that weren't found
+          // Run a final query to generate results of the columns that weren't found
           // in the original render query.
-          // Requires a rowid column of a referenc-able table for backreferencing.
-          // TODO(croot): only support poly tables right now, but extend to anything
-          // else as long as the original table is back-referencable.
+          // Requires a rowid column of a reference-able table for backreferencing.
           if (is_projection_query || isPolyCache) {
             // TODO(croot): this is duplicated from QueryResultCache, combine somehow
             std::regex rowidRegex("^rowid[0-3]?$");
             std::smatch rowidMatch;
 
-            _return.table_id.clear();
-            _return.row_id.clear();
-
-            for (auto item : unused_projected_cols) {
-              for (i = 0; i < all_table_info.size(); ++i) {
-                if (all_table_info[i]->tableId == item.first) {
-                  break;
+            // if the hit-test cache has results, build up all the rowid columns for
+            // back-referencing
+            std::vector<std::pair<const Analyzer::TargetEntry*, size_t>> rowid_targets;
+            if (has_rows) {
+              for (size_t i = 0; i < result_targets.size(); ++i) {
+                if (std::regex_match(
+                        result_targets[i]->get_resname(), rowidMatch, rowidRegex)) {
+                  rowid_targets.emplace_back(result_targets[i].get(), i);
                 }
               }
-              CHECK_NE(i, all_table_info.size());
+            }
 
-              const auto db_table_info = all_table_info[i];  // TODO(croot): check there's
-                                                             // no additional copy here
-              auto orig_row_id = row_ids[i];
+            for (auto item : unused_projected_cols) {
+              auto& hittest_table_info = *item.first;
 
-              // rowid hasn't been found yet, look for it
+              std::string hittest_query_str;
               if (has_rows) {
-                int backref_rowid_idx = -1;
-                for (i = 0; i < result_targets->size(); ++i) {
-                  auto target = (*result_targets)[i];
-                  if (std::regex_match(target->get_resname(), rowidMatch, rowidRegex)) {
-                    auto expr = target->get_expr();
-                    CHECK(expr) << "No expr for target: " << target->toString();
-                    std::set<const Analyzer::ColumnVar*,
-                             bool (*)(const Analyzer::ColumnVar*,
-                                      const Analyzer::ColumnVar*)>
-                        colvar_set(Analyzer::ColumnVar::colvar_comp);
-                    expr->collect_column_var(colvar_set, false);
-                    if (!colvar_set.empty()) {
-                      if (colvar_set.size() != 1) {
-                        throw std::runtime_error(
-                            "Rowid column \"" + target->get_resname() +
-                            "\" from the query \"" + query_str +
-                            "\" references columns from separate tables. This is not "
-                            "supported for rowid columns");
-                      }
-                      auto col_table_id = (*colvar_set.begin())->get_table_id();
-                      if (col_table_id == db_table_info->tableId || col_table_id < 0) {
-                        backref_rowid_idx = i;
-                        break;
-                      }
-                    } else {
-                      backref_rowid_idx = i;
-                      break;
+                // the rowids needed to do queries against the original tables haven't
+                // been found yet. Look for it in the results. This can happen if a query
+                // could run in-situ but was forced non-insitu for some reason.
+
+                // copies the rowid column-name -> rowid number map
+                // this is required because we'll be modifying the rowid item in that map
+                // here
+                decltype(hittest_table_info.col_rowid_map) col_rowid_map_copy;
+                for (auto& rowid_item : rowid_targets) {
+                  // checking that the table is an owner of this result target. Ownership
+                  // is determined by checking whether the result_target is just a simple
+                  // alias of a column in a physical table or if the result target is
+                  // actually referenced by a view.
+                  auto owning_col_name = hittest_table_info.table_info.getOwningColName(
+                      cat, *rowid_item.first);
+
+                  if (!owning_col_name && isPolyCache && rowid_targets.size() == 1 &&
+                      unused_projected_cols.size() == 1 &&
+                      hittest_table_info.col_rowid_map.size() == 1 &&
+                      rowid_item.first->get_resname() ==
+                          hittest_table_info.col_rowid_map.begin()->first) {
+                    // Handle the case where we have a legacy poly render query with
+                    // multiple steps, and therefore the table id associated with a rowid
+                    // column via target Exprs comes back negative. In this case, if the
+                    // number of rowid columns in the results is 1 and there is only 1
+                    // table in the query, we can assume they're associated with each
+                    // other. The only way they wouldn't be would be if the user did
+                    // something like "SELECT 1 as rowid, ... FROM ... WHERE ...".
+                    // Something like this would table break in a number of places.
+                    //
+                    // This is a bit of a hacky place to put this, and would better to
+                    // have this special case handled outside this loop, but as it's
+                    // only legacy poly-cache, it's not worth the effort for cleaner
+                    // code for deprecated, non-performance-critical code. This can be
+                    // removed when the legacy poly cache is fully purged.
+                    owning_col_name = rowid_item.first->get_resname();
+                  }
+
+                  if (owning_col_name) {
+                    // verified that a rowid column belongs to this particular table.
+                    // Extract the result of the rowid projection from the results to use
+                    // in the hit-test query
+                    auto col_rowid_itr =
+                        hittest_table_info.col_rowid_map.find(*owning_col_name);
+                    CHECK(col_rowid_itr != hittest_table_info.col_rowid_map.end())
+                        << hittest_table_info.table_info.table_name << ":"
+                        << *owning_col_name << " - " << rowid_item.first->get_resname();
+                    const auto crt_row = result_row_ptr->getRowAt(col_rowid_itr->second);
+                    if (crt_row.empty()) {
+                      throw std::runtime_error("Invalid hit-test result index " +
+                                               std::to_string(col_rowid_itr->second) +
+                                               " for column \"" + col_rowid_itr->first +
+                                               "\" in render query \"" + query_str +
+                                               "\" at pixel [" + std::to_string(pixel.x) +
+                                               ", " + std::to_string(pixel.y) + "].");
                     }
+
+                    const auto scalar_val =
+                        boost::get<ScalarTargetValue>(&crt_row[rowid_item.second]);
+                    CHECK(scalar_val)
+                        << "\"" + col_rowid_itr->first + "\" is not a scalar column";
+                    const auto int_val = boost::get<int64_t>(scalar_val);
+                    CHECK(int_val)
+                        << "\"" + col_rowid_itr->first + "\" must be an integer";
+
+                    col_rowid_map_copy[col_rowid_itr->first] = *int_val;
                   }
                 }
 
-                // need a rowid
-                if (backref_rowid_idx < 0) {
+                // all rowid columns must be accounted for
+                if (col_rowid_map_copy.size() !=
+                    hittest_table_info.col_rowid_map.size()) {
                   throw std::runtime_error(
-                      "A \"rowid\" column is required for hit-testing columns that are "
-                      "not part of the original query. The original query: \"" +
-                      query_str + "\".");
+                      "Not all rowid columns are accounted for when hit-testing query "
+                      "\"" +
+                      query_str + "\". " +
+                      std::to_string(hittest_table_info.col_rowid_map.size()) +
+                      " rowid columns expected, but found " +
+                      std::to_string(col_rowid_map_copy.size()) +
+                      " rowid columns in the result for table \"" +
+                      hittest_table_info.getTableNameRef() + "\".");
                 }
 
-                // get the true row id of the primary table
-                // TODO(croot): there's a hidden dependency here that
-                // "rowid" is the first item in rowid
-                const auto crt_row = result_row_ptr->getRowAt(row_ids[0]);
-                if (crt_row.empty()) {
-                  throw std::runtime_error(
-                      "Invalid hit-test result index " + std::to_string(row_id) +
-                      " for render query \"" + +"\" at pixel [" +
-                      std::to_string(pixel.x) + ", " + std::to_string(pixel.y) + "].");
-                }
-
-                const auto scalar_val =
-                    boost::get<ScalarTargetValue>(&crt_row[backref_rowid_idx]);
-                CHECK(scalar_val) << "\"rowid\" is not a scalar column";
-                const auto int_val = boost::get<int64_t>(scalar_val);
-                CHECK(int_val) << "\"rowid\" must be an integer";
-                orig_row_id = *int_val;
+                hittest_query_str =
+                    build_hittest_projection_query(cat,
+                                                   hittest_table_info.getTableId(),
+                                                   col_rowid_map_copy,
+                                                   item.second);
+              } else {
+                hittest_query_str =
+                    build_hittest_projection_query(cat,
+                                                   hittest_table_info.getTableId(),
+                                                   hittest_table_info.col_rowid_map,
+                                                   item.second);
               }
-
-              _return.table_id.push_back(db_table_info->tableId);
-              _return.row_id.push_back(orig_row_id);
-
-              // Compile final query to retrieve extra columns
-              // TODO(alex): fix potential SQL injection issues?
-              const auto query_str = build_hittest_projection_query(
-                  cat, db_table_info->tableId, orig_row_id, item.second);
 
               TQueryResult tmpResult;
               if (leaf_aggregator.leafCount() > 0) {
@@ -1562,11 +1589,11 @@ void MapDRenderHandler::get_result_row_for_pixel(
                     << (node_idx == QueryRenderer::QueryRenderManager::AGGREGATOR_NODE_IDX
                             ? "true"
                             : "false");
-                tmpResult = execute_query_on_leaf(query_str, node_idx);
+                tmpResult = execute_query_on_leaf(hittest_query_str, node_idx);
               } else {
                 mapd_handler_->sql_execute_impl(tmpResult,
                                                 *session_info,
-                                                query_str,
+                                                hittest_query_str,
                                                 column_format,
                                                 nonce,
                                                 ExecutorDeviceType::CPU,
@@ -1574,13 +1601,15 @@ void MapDRenderHandler::get_result_row_for_pixel(
                                                 -1);
               }
 
-              auto proj_col_itr = unused_projected_col_idx.find(db_table_info->tableId);
+              // build out the results of from the hit-test query, placed in the
+              // appropriate slot index
+              auto proj_col_itr = unused_projected_col_idx.find(&hittest_table_info);
               CHECK(proj_col_itr != unused_projected_col_idx.end());
               CHECK_EQ(tmpResult.row_set.row_desc.size(), proj_col_itr->second.size());
               CHECK(column_format || tmpResult.row_set.rows.size() == 1)
                   << "column_format: " << column_format
                   << ", row size: " << tmpResult.row_set.rows.size();
-              // convert query results into the appropriate return struct
+
               if (ret.row_set.row_desc.empty()) {
                 ret.row_set.row_desc.resize(itr->second.size());
               }
@@ -1600,14 +1629,6 @@ void MapDRenderHandler::get_result_row_for_pixel(
                 }
               }
             }
-          } else {
-            CHECK_EQ(all_table_info.size(), row_ids.size());
-            _return.table_id.clear();
-            std::transform(all_table_info.begin(),
-                           all_table_info.end(),
-                           std::back_inserter(_return.table_id),
-                           [](const auto table_info) { return table_info->tableId; });
-            _return.row_id = row_ids;
           }
 
           if (!trow.cols.empty()) {
@@ -1619,12 +1640,13 @@ void MapDRenderHandler::get_result_row_for_pixel(
                   << " (ms)";
       }
     } else {
+      // TODO(croot): this should now be deprecated. Throw deprecation warning or remove?
       auto itr = table_col_names.find(vega_table_name);
       if (itr == table_col_names.end()) {
         return;
       }
       const auto query_str =
-          build_hittest_projection_query(cat, table_id, row_id, itr->second);
+          build_hittest_projection_query(cat, table_id, {{"rowid", row_id}}, itr->second);
 
       if (leaf_aggregator.leafCount() > 0) {
         ret = execute_query_on_leaf(query_str, node_idx);
@@ -1718,4 +1740,14 @@ void MapDRenderHandler::shutdown() {
 #ifdef HAVE_RENDERING
   render_manager_.reset();
 #endif
+}
+
+std::string MapDRenderHandler::parse_to_ra(const std::string& query_str,
+                                           RenderInfo& render_info) {
+  return mapd_handler_->parse_to_ra(query_str,
+                                    {},
+                                    render_info.getSessionInfo(),
+                                    boost::none,
+                                    mapd_parameters_,
+                                    &render_info);
 }

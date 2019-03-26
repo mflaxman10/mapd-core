@@ -286,6 +286,7 @@ class QueryRenderManager {
   bool isPolyQueryCache(const TableId tableId) const;
 
   HitTestCacheResults getQueryCacheResults(
+      const Catalog_Namespace::Catalog& cat,
       const TableId table_id,
       const int64_t rowid_to_unpack,
       const ResultSet::GeoReturnType geo_return_type) const;

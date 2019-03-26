@@ -1262,7 +1262,8 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
     _polysKey = key_loc.getString();
 
     RUNTIME_EX_ASSERT(
-        !_allTableInfo->empty() && !(*_allTableInfo)[0].tableName.empty(),
+        !_allTableInfo->phys_tables.empty() &&
+            !_allTableInfo->phys_tables[0].table_name.empty(),
         RapidJSONUtils::createJsonParseError(
             key_loc,
             "Poly data object \"" + _name + "\" has a \"" +
@@ -1404,17 +1405,18 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
           parseCB(*renderTimerPtr, executor, sqlStrToUse, &json_loc, _renderQueryType);
 
       auto& tableInfo = renderParseInfo.referenced_tables;
-      CHECK(tableInfo.size() > 0);
+      CHECK(tableInfo.phys_tables.size() > 0);
       CHECK(_allTableInfo);
       LOG_IF(WARNING,
-             !_allTableInfo->empty() &&
-                 (*_allTableInfo)[0].tableName != tableInfo[0].tableName)
-          << "The primary table to render \"" << tableInfo[0].tableName
+             !_allTableInfo->phys_tables.empty() &&
+                 _allTableInfo->phys_tables[0].table_name !=
+                     tableInfo.phys_tables[0].table_name)
+          << "The primary table to render \"" << tableInfo.phys_tables[0].table_name
           << "\" does not match the dbTableName json attribute: "
-          << (*_allTableInfo)[0].tableName
+          << _allTableInfo->phys_tables[0].table_name
           << ". Using the table referenced in the query.";
 
-      _allTableInfo = std::make_shared<DBTableContainer>(std::move(tableInfo));
+      _allTableInfo = std::make_shared<SQLSelectedTableContainer>(std::move(tableInfo));
 
       // Check columns for poly geo column, if it exists, inject the extra column info if
       // necessary (i.e. bounds/render_group info)
@@ -1467,10 +1469,14 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
           _ctx.getRootGpuCache(), true, &json_loc, use_legacy_render);
     }
   } else {
-    LOG_IF(WARNING, _allTableInfo->size() && *_allTableInfo != *currTableInfo)
-        << "The primary poly table to render \"" << (*currTableInfo)[0].tableName
+    LOG_IF(WARNING,
+           _allTableInfo->phys_tables.size() &&
+               _allTableInfo->phys_tables != currTableInfo->phys_tables)
+        << "The primary poly table to render \""
+        << currTableInfo->phys_tables[0].table_name
         << "\" does not match the \"dbTableName\" json attribute: "
-        << (*_allTableInfo)[0].tableName << ". Using the table referenced in the query.";
+        << _allTableInfo->phys_tables[0].table_name
+        << ". Using the table referenced in the query.";
     _allTableInfo = currTableInfo;
 
     if (force || !_isInternalCacheUpToDate()) {

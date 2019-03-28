@@ -500,7 +500,7 @@ void KafkaMgr::load_table(const rapidjson::Document& document) {
 
     mapd_handler_->disconnect(session);
   } catch (TMapDException& e) {
-    LOG(ERROR) << "HA-ERR FAILED to delete frontend view :" << e.error_msg;
+    LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
 };
 
@@ -542,7 +542,7 @@ void KafkaMgr::create_table(const rapidjson::Document& document) {
 
     mapd_handler_->disconnect(session);
   } catch (TMapDException& e) {
-    LOG(ERROR) << "HA-ERR FAILED to delete frontend view :" << e.error_msg;
+    LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
 };
 
@@ -563,7 +563,7 @@ void KafkaMgr::import_table(const rapidjson::Document& document) {
 
     mapd_handler_->disconnect(session);
   } catch (TMapDException& e) {
-    LOG(ERROR) << "HA-ERR FAILED to delete frontend view :" << e.error_msg;
+    LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
 };
 
@@ -596,12 +596,12 @@ void KafkaMgr::load_table_binary(const rapidjson::Document& document) {
 
     mapd_handler_->disconnect(session);
   } catch (TMapDException& e) {
-    LOG(ERROR) << "HA-ERR FAILED to delete frontend view :" << e.error_msg;
+    LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " :" << e.error_msg;
   }
 };
 
 void KafkaMgr::import_geo_table(const rapidjson::Document& document) {
-  throw "HA: IMPORT GEO TABLE not supported in HA mode";
+  throw std::string("HA: ") + __func__ + std::string(" not supported in HA mode");
 }
 
 void KafkaMgr::delete_frontend_view(const rapidjson::Document& document) {
@@ -614,7 +614,7 @@ void KafkaMgr::delete_frontend_view(const rapidjson::Document& document) {
 
     mapd_handler_->disconnect(session);
   } catch (TMapDException& e) {
-    LOG(ERROR) << "HA-ERR FAILED to delete_frontend_view :" << e.error_msg;
+    LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
 }
 
@@ -629,7 +629,7 @@ void KafkaMgr::sql_execute(const rapidjson::Document& document) {
 
     mapd_handler_->disconnect(session);
   } catch (TMapDException& e) {
-    LOG(ERROR) << "HA-ERR FAILED sql_execute :" << e.error_msg;
+    LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
 }
 
@@ -680,8 +680,11 @@ void KafkaMgr::process_message(const rapidjson::Document& document) {
     case MSG_UNSHARE_DASHBOARD:
       unshare_dashboard(document);
       return;
+    case MSG_SET_LICENSE_KEY:
+      set_license_key(document);
+      return;
   }
-  LOG(FATAL) << "Unknown message type recieved on HA queue :" << msg_type << "UUID "
+  LOG(FATAL) << "Unknown message type received on HA queue : " << msg_type << " UUID "
              << document[K_UUID].GetString();
 };
 
@@ -699,7 +702,7 @@ void KafkaMgr::create_dashboard(const rapidjson::Document& document) {
 
     mapd_handler_->disconnect(session);
   } catch (TMapDException& e) {
-    LOG(ERROR) << "HA-ERR FAILED sql_execute :" << e.error_msg;
+    LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
 }
 
@@ -719,7 +722,7 @@ void KafkaMgr::replace_dashboard(const rapidjson::Document& document) {
 
     mapd_handler_->disconnect(session);
   } catch (TMapDException& e) {
-    LOG(ERROR) << "HA-ERR FAILED sql_execute :" << e.error_msg;
+    LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
 }
 
@@ -733,7 +736,7 @@ void KafkaMgr::delete_dashboard(const rapidjson::Document& document) {
 
     mapd_handler_->disconnect(session);
   } catch (TMapDException& e) {
-    LOG(ERROR) << "HA-ERR FAILED sql_execute :" << e.error_msg;
+    LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
 }
 
@@ -772,7 +775,7 @@ void KafkaMgr::share_dashboard(const rapidjson::Document& document) {
 
     mapd_handler_->disconnect(session);
   } catch (TMapDException& e) {
-    LOG(ERROR) << "HA-ERR FAILED sql_execute :" << e.error_msg;
+    LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
 }
 
@@ -805,6 +808,24 @@ void KafkaMgr::unshare_dashboard(const rapidjson::Document& document) {
 
     mapd_handler_->disconnect(session);
   } catch (TMapDException& e) {
-    LOG(ERROR) << "HA-ERR FAILED sql_execute :" << e.error_msg;
+    LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
+  }
+}
+
+void KafkaMgr::set_license_key(const rapidjson::Document& document) {
+  TSessionId session;
+  try {
+    mapd_handler_->internal_connect(
+        session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
+
+    TLicenseInfo _return;
+    mapd_handler_->set_license_key(
+        _return, session, document[K_LICENSE_KEY].GetString(), "");
+    if (_return.claims.size() == 0) {
+      throw std::runtime_error(
+          std::string("No information retrieved for the License key"));
+    }
+  } catch (TMapDException& e) {
+    LOG(ERROR) << "HA-ERR FAILED to" << __func__ << " : " << e.error_msg;
   }
 }

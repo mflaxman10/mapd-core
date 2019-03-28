@@ -221,7 +221,7 @@ void HAHandler::sql_execute(TQueryResult& _return,
         _return, session, query, column_format, nonce, first_n, at_most_n);
   } else {
     TMapDException ex;
-    ex.error_msg = "HA mode: message failed to be processed.";
+    ex.error_msg = "HA mode: message failed to be processed by the replica";
     LOG(ERROR) << ex.error_msg;
     throw ex;
   }
@@ -278,7 +278,7 @@ void HAHandler::delete_frontend_view(const TSessionId& session,
     mapd_handler_->delete_frontend_view(session, view_name);
   } else {
     TMapDException ex;
-    ex.error_msg = "HA mode: message failed to be processed.";
+    ex.error_msg = "HA mode: message failed to be processed by the replica";
     LOG(ERROR) << ex.error_msg;
     throw ex;
   }
@@ -354,7 +354,7 @@ void HAHandler::load_table_binary(const TSessionId& session,
     mapd_handler_->load_table_binary(session, table_name, rows);
   } else {
     TMapDException ex;
-    ex.error_msg = "HA mode: message failed to be processed.";
+    ex.error_msg = "HA mode: message failed to be processed by the replica";
     LOG(ERROR) << ex.error_msg;
     throw ex;
   }
@@ -379,7 +379,7 @@ void HAHandler::load_table(const TSessionId& session,
     mapd_handler_->load_table(session, table_name, rows);
   } else {
     TMapDException ex;
-    ex.error_msg = "HA mode: message failed to be processed.";
+    ex.error_msg = "HA mode: message failed to be processed by the replica";
     LOG(ERROR) << ex.error_msg;
     throw ex;
   }
@@ -414,7 +414,7 @@ void HAHandler::create_frontend_view(const TSessionId& session,
         session, view_name, view_state, image_hash, view_metadata);
   } else {
     TMapDException ex;
-    ex.error_msg = "HA mode: message failed to be processed.";
+    ex.error_msg = "HA mode: message failed to be processed by the replica";
     LOG(ERROR) << ex.error_msg;
     throw ex;
   }
@@ -452,7 +452,7 @@ void HAHandler::create_table(const TSessionId& session,
     mapd_handler_->create_table(session, table_name, row_desc, file_type, create_params);
   } else {
     TMapDException ex;
-    ex.error_msg = "HA mode: message failed to be processed.";
+    ex.error_msg = "HA mode: message failed to be processed by the replica";
     LOG(ERROR) << ex.error_msg;
     throw ex;
   }
@@ -477,7 +477,7 @@ void HAHandler::import_table(const TSessionId& session,
     ;
   } else {
     TMapDException ex;
-    ex.error_msg = "HA mode: message failed to be processed.";
+    ex.error_msg = "HA mode: message failed to be processed by the replica";
     LOG(ERROR) << ex.error_msg;
     throw ex;
   }
@@ -532,7 +532,7 @@ void HAHandler::create_link(std::string& _return,
     mapd_handler_->create_link(_return, session, view_state, view_metadata);
   } else {
     TMapDException ex;
-    ex.error_msg = "HA mode: message failed to be processed.";
+    ex.error_msg = "HA mode: message failed to be processed by the replica";
     LOG(ERROR) << ex.error_msg;
     throw ex;
   }
@@ -628,7 +628,7 @@ void HAHandler::import_geo_table(const TSessionId& session,
         session, table_name, file_name, copy_params, row_desc, create_params);
   } else {
     TMapDException ex;
-    ex.error_msg = "HA mode: message failed to be processed.";
+    ex.error_msg = "HA mode: message failed to be processed by the replica";
     LOG(ERROR) << ex.error_msg;
     throw ex;
   }
@@ -735,8 +735,20 @@ void HAHandler::set_license_key(TLicenseInfo& _return,
                                 const TSessionId& session,
                                 const std::string& key,
                                 const std::string& nonce) {
-  // TODO: implement this method
-  mapd_handler_->set_license_key(_return, session, key, nonce);
+  std::string uuid_str = getUUID();
+  rapidjson::Document d = getDocument(MSG_SET_LICENSE_KEY, uuid_str, session);
+
+  addString(d, K_LICENSE_KEY, key);
+  std::string t = serializeJson(d);
+
+  if (kafka_->send_message_confirm_local_receipt(uuid_str, t)) {
+    mapd_handler_->set_license_key(_return, session, key, nonce);
+  } else {
+    TMapDException ex;
+    ex.error_msg = "HA mode: message failed to be processed by the replica.";
+    LOG(ERROR) << ex.error_msg;
+    throw ex;
+  }
 }
 
 void HAHandler::get_license_claims(TLicenseInfo& _return,

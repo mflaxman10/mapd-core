@@ -33,6 +33,7 @@ static const int32_t MSG_REPLACE_DASHBOARD{11};
 static const int32_t MSG_DELETE_DASHBOARD{12};
 static const int32_t MSG_SHARE_DASHBOARD{13};
 static const int32_t MSG_UNSHARE_DASHBOARD{14};
+static const int32_t MSG_SET_LICENSE_KEY{15};
 
 #define K_UUID "UUID"
 #define K_MSG_TYPE "MSG_TYPE"
@@ -61,6 +62,7 @@ static const int32_t MSG_UNSHARE_DASHBOARD{14};
 #define K_OBJECTS "OBJECTS"
 #define K_DASHBOARD_PERMISSIONS "DASHBOARD_PERMISSIONS"
 #define K_GRANT_ROLE "GRANT_ROLE"
+#define K_LICENSE_KEY "LICENSE_KEY"
 
 class KafkaMgr {
  public:
@@ -92,6 +94,7 @@ class KafkaMgr {
   void delete_dashboard(const rapidjson::Document& document);
   void share_dashboard(const rapidjson::Document& document);
   void unshare_dashboard(const rapidjson::Document& document);
+  void set_license_key(const rapidjson::Document& document);
 
   std::vector<std::thread> kafka_threads_;
   std::string topic_;

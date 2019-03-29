@@ -62,12 +62,14 @@ class MapDRenderHandler {
                                 const TPendingRenderQuery& pending_render,
                                 const TRenderAggDataMap& merged_data);
 
+  using VegaTableColNamesMap = std::map<std::string, std::vector<std::string>>;
+  static std::string dump_table_col_names(const VegaTableColNamesMap& table_col_names);
   void get_result_row_for_pixel(
       TPixelTableRowResult& _return,
       const std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
       const int64_t widget_id,
       const TPixel& pixel,
-      const std::map<std::string, std::vector<std::string>>& table_col_names,
+      const VegaTableColNamesMap& table_col_names,
       const bool column_format,
       const int32_t pixelRadius,
       const std::string& nonce);

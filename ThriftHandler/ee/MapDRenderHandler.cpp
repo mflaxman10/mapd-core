@@ -1,5 +1,6 @@
 #include "MapDRenderHandler.h"
 #include <Shared/measure.h>
+#include <Shared/scope.h>
 #include "MapDServer.h"
 #include "gen-cpp/CalciteServer.h"
 
@@ -699,6 +700,16 @@ void MapDRenderHandler::render_vega(
   _return.nonce = nonce;
 
   std::lock_guard<std::mutex> render_lock(render_mutex_);
+
+  LOG(INFO) << "render_vega :" << *session_info << ":widget_id:" << widget_id
+            << ":compression_level:" << compression_level << ":vega_json:" << vega_json
+            << ":nonce:" << nonce;
+  ScopeGuard log_at_exit = [&_return, &nonce] {
+    LOG(INFO) << "render_vega-COMPLETED nonce:" << nonce
+              << " Total Execution: " << _return.execution_time_ms
+              << " (ms), Total Render: " << _return.render_time_ms << " (ms)";
+  };
+
   CHECK(session_info);
   const auto& cat = session_info->getCatalog();
   auto executor = Executor::getExecutor(cat.getCurrentDB().dbId,
@@ -1112,12 +1123,24 @@ void MapDRenderHandler::execute_next_render_step(
 #endif  // HAVE_RENDERING
 }
 
+std::string MapDRenderHandler::dump_table_col_names(
+    const VegaTableColNamesMap& table_col_names) {
+  std::ostringstream oss;
+  for (const auto table_col : table_col_names) {
+    oss << ":" << table_col.first;
+    for (const auto col : table_col.second) {
+      oss << "," << col;
+    }
+  }
+  return oss.str();
+}
+
 void MapDRenderHandler::get_result_row_for_pixel(
     TPixelTableRowResult& _return,
     const std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
     const int64_t widget_id,
     const TPixel& pixel,
-    const std::map<std::string, std::vector<std::string>>& table_col_names,
+    const VegaTableColNamesMap& table_col_names,
     const bool column_format,
     const int32_t pixelRadius,
     const std::string& nonce) {
@@ -1125,92 +1148,107 @@ void MapDRenderHandler::get_result_row_for_pixel(
   _return.nonce = nonce;
   std::lock_guard<std::mutex> render_lock(render_mutex_);
   CHECK(session_info);
-  auto& cat = session_info->getCatalog();
-  auto executor = Executor::getExecutor(cat.getCurrentDB().dbId,
-                                        "",
-                                        "",
-                                        mapd_handler_->mapd_parameters_,
-                                        render_manager_.get());
-  CHECK(executor && render_manager_);
-  auto render_session = std::make_shared<const ::QueryRenderer::RenderSession>(
-      session_info, static_cast<::QueryRenderer::WidgetId>(widget_id));
 
-  _return.pixel = pixel;
+  LOG(INFO) << "get_result_row_for_pixel :" << *session_info << ":widget_id:" << widget_id
+            << ":pixel.x:" << pixel.x << ":pixel.y:" << pixel.y
+            << ":column_format:" << column_format << ":pixel_radius:" << pixelRadius
+            << ":table_col_names" << dump_table_col_names(table_col_names)
+            << ":nonce:" << nonce;
 
-  if (!render_manager_->hasRenderSession(*render_session)) {
-    _return.table_id = {-1};
-    _return.row_id = {-1};
-    _return.vega_table_name = "";
-    return;
-  }
+  int64_t total_time = 0;
+  ScopeGuard log_at_exit = [&total_time, &nonce] {
+    LOG(INFO) << "get_result_row_for_pixel-COMPLETED nonce:" << nonce
+              << ", Execute Time: " << total_time << " (ms)";
+  };
 
-  render_manager_->setActiveRenderSession(*render_session);
+  total_time = measure<>::execution([&]() {
+    auto& cat = session_info->getCatalog();
+    auto executor = Executor::getExecutor(cat.getCurrentDB().dbId,
+                                          "",
+                                          "",
+                                          mapd_handler_->mapd_parameters_,
+                                          render_manager_.get());
+    CHECK(executor && render_manager_);
+    auto render_session = std::make_shared<const ::QueryRenderer::RenderSession>(
+        session_info, static_cast<::QueryRenderer::WidgetId>(widget_id));
 
-  int32_t table_id;
-  int64_t row_id;
-  std::string vega_table_name;
-  int16_t node_idx;
-  std::tie(table_id, row_id, vega_table_name, node_idx) =
-      render_manager_->getIdAt(pixel.x, pixel.y, pixelRadius);
+    _return.pixel = pixel;
 
-  _return.vega_table_name = vega_table_name;
-  _return.table_id = {table_id};
-  _return.row_id = {row_id};
-
-  // NOTE: -1 for table_id or row_id indicates nothing was hit
-  // Table ids < -1 are for cached non-projection queries.
-  // Table ids >= 0 are for projection queries and actually
-  // reference database table ids.
-  if (table_id != -1 && row_id >= 0) {
-    TQueryResult ret;
-    ret.row_set.is_columnar = column_format;
-
-    auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
-    bool isCache =
-        (table_id < 0);  // Table ids < -1 indicate rendered non-projection queries.
-                         // The results of these queries may be cached, and if not
-                         // cached, then the queries will be re-run here.
-
-    std::function<TQueryResult(const std::string&, const uint16_t)> execute_query_on_leaf;
-    if (leaf_aggregator.leafCount() > 0) {
-      execute_query_on_leaf = [&session_info, &leaf_aggregator](
-                                  const std::string& query_str, const uint16_t node_idx) {
-#ifdef MAPD_EDITION_EE
-        CHECK(node_idx >= 0 &&
-              static_cast<size_t>(node_idx) < leaf_aggregator.leafCount())
-            << "Attempting to hit test in a distributed network failed - leaf index: "
-            << node_idx << ", number of leaves: " << leaf_aggregator.leafCount()
-            << ", sql: " << query_str;
-        return leaf_aggregator.forwardQueryToLeaf(*session_info, query_str, node_idx);
-#else
-        throw_distributed_render_disabled();
-        return TQueryResult();
-#endif  // MAPD_EDITION_EE
-      };
+    if (!render_manager_->hasRenderSession(*render_session)) {
+      _return.table_id = {-1};
+      _return.row_id = {-1};
+      _return.vega_table_name = "";
+      return;
     }
 
-    if (isCache) {
-      if (leaf_aggregator.leafCount() > 0 &&
-          node_idx != ::QueryRenderer::QueryRenderManager::AGGREGATOR_NODE_IDX) {
+    render_manager_->setActiveRenderSession(*render_session);
+
+    int32_t table_id;
+    int64_t row_id;
+    std::string vega_table_name;
+    int16_t node_idx;
+    std::tie(table_id, row_id, vega_table_name, node_idx) =
+        render_manager_->getIdAt(pixel.x, pixel.y, pixelRadius);
+
+    _return.vega_table_name = vega_table_name;
+    _return.table_id = {table_id};
+    _return.row_id = {row_id};
+
+    // NOTE: -1 for table_id or row_id indicates nothing was hit
+    // Table ids < -1 are for cached non-projection queries.
+    // Table ids >= 0 are for projection queries and actually
+    // reference database table ids.
+    if (table_id != -1 && row_id >= 0) {
+      TQueryResult ret;
+      ret.row_set.is_columnar = column_format;
+
+      auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
+      bool isCache =
+          (table_id < 0);  // Table ids < -1 indicate rendered non-projection queries.
+                           // The results of these queries may be cached, and if not
+                           // cached, then the queries will be re-run here.
+
+      std::function<TQueryResult(const std::string&, const uint16_t)>
+          execute_query_on_leaf;
+      if (leaf_aggregator.leafCount() > 0) {
+        execute_query_on_leaf = [&session_info, &leaf_aggregator](
+                                    const std::string& query_str,
+                                    const uint16_t node_idx) {
 #ifdef MAPD_EDITION_EE
-        // We've hit a pixel that was rendered by a leaf, so redistribute the hit-test to
-        // that leaf
-        _return = leaf_aggregator.getResultRowForPixelOnLeaf(*render_session,
-                                                             pixel,
-                                                             table_col_names,
-                                                             column_format,
-                                                             pixelRadius,
-                                                             nonce,
-                                                             node_idx);
+          CHECK(node_idx >= 0 &&
+                static_cast<size_t>(node_idx) < leaf_aggregator.leafCount())
+              << "Attempting to hit test in a distributed network failed - leaf index: "
+              << node_idx << ", number of leaves: " << leaf_aggregator.leafCount()
+              << ", sql: " << query_str;
+          return leaf_aggregator.forwardQueryToLeaf(*session_info, query_str, node_idx);
 #else
-        throw_distributed_render_disabled();
+          throw_distributed_render_disabled();
+          return TQueryResult();
+#endif  // MAPD_EDITION_EE
+        };
+      }
+
+      if (isCache) {
+        if (leaf_aggregator.leafCount() > 0 &&
+            node_idx != ::QueryRenderer::QueryRenderManager::AGGREGATOR_NODE_IDX) {
+#ifdef MAPD_EDITION_EE
+          // We've hit a pixel that was rendered by a leaf, so redistribute the hit-test
+          // to that leaf
+          _return = leaf_aggregator.getResultRowForPixelOnLeaf(*render_session,
+                                                               pixel,
+                                                               table_col_names,
+                                                               column_format,
+                                                               pixelRadius,
+                                                               nonce,
+                                                               node_idx);
+#else
+          throw_distributed_render_disabled();
 #endif
-      } else {
-        // All render queries should now be cached in some way. Non-insitu queries will
-        // have their result sets stored, whereas insisu queries will not. In-situ queries
-        // however will have additional bit-shift offset data supplied to handle
-        // multiple-rowids (to support join hit-testing).
-        auto total_time = measure<>::execution([&]() {
+        } else {
+          // All render queries should now be cached in some way. Non-insitu queries will
+          // have their result sets stored, whereas insisu queries will not. In-situ
+          // queries however will have additional bit-shift offset data supplied to handle
+          // multiple-rowids (to support join hit-testing).
           auto itr = table_col_names.find(vega_table_name);
           if (itr == table_col_names.end() || itr->second.empty()) {
             return;
@@ -1634,35 +1672,34 @@ void MapDRenderHandler::get_result_row_for_pixel(
           if (!trow.cols.empty()) {
             ret.row_set.rows.push_back(trow);
           }
-        });
-        _return.row_set = ret.row_set;
-        LOG(INFO) << "Resolving hit test cache for query. Total: " << total_time
-                  << " (ms)";
-      }
-    } else {
-      // TODO(croot): this should now be deprecated. Throw deprecation warning or remove?
-      auto itr = table_col_names.find(vega_table_name);
-      if (itr == table_col_names.end()) {
-        return;
-      }
-      const auto query_str =
-          build_hittest_projection_query(cat, table_id, {{"rowid", row_id}}, itr->second);
-
-      if (leaf_aggregator.leafCount() > 0) {
-        ret = execute_query_on_leaf(query_str, node_idx);
+          _return.row_set = ret.row_set;
+        }
       } else {
-        mapd_handler_->sql_execute_impl(ret,
-                                        *session_info,
-                                        query_str,
-                                        column_format,
-                                        nonce,
-                                        ExecutorDeviceType::CPU,
-                                        -1,
-                                        -1);
+        // TODO(croot): this should now be deprecated. Throw deprecation warning or
+        // remove?
+        auto itr = table_col_names.find(vega_table_name);
+        if (itr == table_col_names.end()) {
+          return;
+        }
+        const auto query_str = build_hittest_projection_query(
+            cat, table_id, {{"rowid", row_id}}, itr->second);
+
+        if (leaf_aggregator.leafCount() > 0) {
+          ret = execute_query_on_leaf(query_str, node_idx);
+        } else {
+          mapd_handler_->sql_execute_impl(ret,
+                                          *session_info,
+                                          query_str,
+                                          column_format,
+                                          nonce,
+                                          ExecutorDeviceType::CPU,
+                                          -1,
+                                          -1);
+        }
+        _return.row_set = ret.row_set;
       }
-      _return.row_set = ret.row_set;
     }
-  }
+  });
 #else
   throw_render_disabled();
 #endif  // HAVE_RENDERING

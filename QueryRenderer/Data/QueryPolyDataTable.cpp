@@ -12,6 +12,7 @@
 #include <GfxDriver/Math/AABox.h>
 
 #include <boost/algorithm/string.hpp>
+#include <boost/dynamic_bitset.hpp>
 #include <boost/filesystem.hpp>
 #include <boost/regex.hpp>
 
@@ -1595,10 +1596,11 @@ static JSONLocation validateCoordinate(const JSONLocation& json_loc,
   return coord_loc;
 }
 
+namespace {
 template <typename T>
-static void buildPolygonFromJSONObj(const JSONLocation& x_arr_loc,
-                                    const JSONLocation& y_arr_loc,
-                                    T& polyData) {
+void buildPolygonFromJSONObj(const JSONLocation& x_arr_loc,
+                             const JSONLocation& y_arr_loc,
+                             T& polyData) {
   typename T::datatype x, y;
   double x_d, y_d;
 
@@ -1639,70 +1641,10 @@ static void buildPolygonFromJSONObj(const JSONLocation& x_arr_loc,
   polyData.endRing();
 }
 
-template <>
-void TDataColumn<PolyData2dDS>::push_back(const std::string& val) {}
-
-template <>
-void TDataColumn<PolyData2dDS>::_initFromRowMajorJSONObj(const JSONLocation& json_loc) {
-  RUNTIME_EX_ASSERT(json_loc.isArray(),
-                    RapidJSONUtils::createJsonParseError(
-                        json_loc, "Row-major data object is not an array."));
-
-  for (size_t i = 0; i < json_loc.size(); ++i) {
-    const auto item_loc = json_loc[i];
-    RUNTIME_EX_ASSERT(
-        item_loc.isObject(),
-        RapidJSONUtils::createJsonParseError(
-            item_loc,
-            "Item " + std::to_string(i) +
-                " in data array must be an object for row-major-defined data."));
-
-    const auto x_loc = validateCoordinate(item_loc, PolyDataTable::xcoordName);
-    const auto y_loc = validateCoordinate(item_loc, PolyDataTable::ycoordName);
-
-    // We know after validation that the objects at mitrx & mitry are arrays > 0
-    RUNTIME_EX_ASSERT(x_loc.size() == y_loc.size(),
-                      RapidJSONUtils::createJsonParseError(
-                          item_loc,
-                          "Item " + std::to_string(i) +
-                              " in data array has mismatched sizes in the \"x\" & \"y\" "
-                              "coords. They must be the same length."));
-
-    _columnDataPtr->emplace_back();
-    if (x_loc[0].isArray()) {
-      _columnDataPtr->back().beginPoly();
-      for (size_t i = 0; i < x_loc.size(); i++) {
-        const auto x_item_loc = x_loc[i];
-        const auto y_item_loc = y_loc[i];
-        RUNTIME_EX_ASSERT(
-            x_item_loc.isArray() && y_item_loc.isArray() &&
-                x_item_loc.size() == y_item_loc.size(),
-            RapidJSONUtils::createJsonParseError(
-                item_loc,
-                "Item " + std::to_string(i) +
-                    " in data array has mismatched types/sizes in the \"x\" & \"y\" "
-                    "coords. They must be the same type & same length."));
-
-        buildPolygonFromJSONObj<PolyData2dDS>(
-            x_item_loc, y_item_loc, _columnDataPtr->back());
-      }
-      _columnDataPtr->back().endPoly();
-    } else {
-      _columnDataPtr->back().beginPoly();
-      buildPolygonFromJSONObj<PolyData2dDS>(x_loc, y_loc, _columnDataPtr->back());
-      _columnDataPtr->back().endPoly();
-    }
-  }
-}
-
-template <>
-QueryDataType TDataColumn<PolyData2dDS>::getColumnType() {
-  return QueryDataType::POLYGON_DOUBLE;
-}
-
 template <typename T, bool INTERLEAVED>
-static int populatePolyData(std::unique_ptr<char[]>& byteDataPtr,
-                            TDataColumn<T>* polyDataCol) {
+int populatePolyData(std::unique_ptr<char[]>& byteDataPtr,
+                     RowsAndPolysPerRenderGroupUqPtr& rowsAndPolysPerRenderGroup,
+                     TDataColumn<T>* polyDataCol) {
   // data size
   int dataSz = sizeof(typename T::datatype);
 
@@ -1730,6 +1672,16 @@ static int populatePolyData(std::unique_ptr<char[]>& byteDataPtr,
     int numBoundsVerts = 4;
     // total
     numTotalVerts += (numRawVerts + numRepeatVerts + numSeparatorVerts + numBoundsVerts);
+
+    // now populate the render group data
+    CHECK_GE(pd.renderGroup, 0);
+    auto it = rowsAndPolysPerRenderGroup->find(pd.renderGroup);
+    if (it != rowsAndPolysPerRenderGroup->end()) {
+      it->second.first++;
+      it->second.second += numRings;
+    } else {
+      (*rowsAndPolysPerRenderGroup)[pd.renderGroup] = {1, numRings};
+    }
   }
 
   // how many total bytes
@@ -1868,7 +1820,7 @@ static int populatePolyData(std::unique_ptr<char[]>& byteDataPtr,
   return numTotalBytes;
 }
 
-static JSONLocation getCoordStartItem(const JSONLocation& coord_loc) {
+JSONLocation getCoordStartItem(const JSONLocation& coord_loc) {
   // NOTE: validation of mitr will have taken place before getting in here
   // via the validateCoordinate() function
   const auto first_item_loc = coord_loc[0];
@@ -1904,6 +1856,135 @@ DataColumnUqPtr createPolyDataColumnFromRowMajorObj(const std::string& columnNam
         "supported."));
   }
   return nullptr;
+}
+
+// This class stolen from Importer.h
+// TODO(croot): make this a shared class somehow and generalize it to be useful here and
+// in importer. Not sure how useful such an effort would be since the intent is to lose
+// render group at some point.
+class RenderGroupAnalyzer {
+ public:
+  RenderGroupAnalyzer() : _rtree(std::make_unique<RTree>()), _numRenderGroups(0) {}
+  int insertBoundsAndReturnRenderGroup(const PolyData2dDS::Bounds& bounds) {
+    // get bounds
+    BoundingBox bounding_box;
+    boost::geometry::assign_inverse(bounding_box);
+    boost::geometry::expand(bounding_box, Point(bounds[0], bounds[1]));
+    boost::geometry::expand(bounding_box, Point(bounds[2], bounds[3]));
+
+    // remainder under mutex to allow this to be multi-threaded
+    std::lock_guard<std::mutex> guard(_rtreeMutex);
+
+    // get the intersecting nodes
+    std::vector<Node> intersects;
+    _rtree->query(boost::geometry::index::intersects(bounding_box),
+                  std::back_inserter(intersects));
+
+    // build bitset of render groups of the intersecting rectangles
+    // clear bit means available, allows use of find_first()
+    boost::dynamic_bitset<> bits(_numRenderGroups);
+    bits.set();
+    for (const auto& intersection : intersects) {
+      CHECK(intersection.second < _numRenderGroups);
+      bits.reset(intersection.second);
+    }
+
+    // find first available group
+    int firstAvailableRenderGroup = 0;
+    size_t firstSetBit = bits.find_first();
+    if (firstSetBit == boost::dynamic_bitset<>::npos) {
+      // all known groups represented, add a new one
+      firstAvailableRenderGroup = _numRenderGroups;
+      _numRenderGroups++;
+    } else {
+      firstAvailableRenderGroup = (int)firstSetBit;
+    }
+
+    // insert new node
+    _rtree->insert(std::make_pair(bounding_box, firstAvailableRenderGroup));
+
+    // return it
+    return firstAvailableRenderGroup;
+  }
+
+ private:
+  using Point = boost::geometry::model::point<double, 2, boost::geometry::cs::cartesian>;
+  using BoundingBox = boost::geometry::model::box<Point>;
+  using Node = std::pair<BoundingBox, int>;
+  using RTree =
+      boost::geometry::index::rtree<Node, boost::geometry::index::quadratic<16>>;
+  std::unique_ptr<RTree> _rtree;
+  std::mutex _rtreeMutex;
+  int _numRenderGroups;
+};
+
+}  // namespace
+
+template <>
+void TDataColumn<PolyData2dDS>::push_back(const std::string& val) {}
+
+template <>
+void TDataColumn<PolyData2dDS>::_initFromRowMajorJSONObj(const JSONLocation& json_loc) {
+  RUNTIME_EX_ASSERT(json_loc.isArray(),
+                    RapidJSONUtils::createJsonParseError(
+                        json_loc, "Row-major data object is not an array."));
+
+  RenderGroupAnalyzer renderGroupAnalyzer;
+
+  for (size_t i = 0; i < json_loc.size(); ++i) {
+    const auto item_loc = json_loc[i];
+    RUNTIME_EX_ASSERT(
+        item_loc.isObject(),
+        RapidJSONUtils::createJsonParseError(
+            item_loc,
+            "Item " + std::to_string(i) +
+                " in data array must be an object for row-major-defined data."));
+
+    const auto x_loc = validateCoordinate(item_loc, PolyDataTable::xcoordName);
+    const auto y_loc = validateCoordinate(item_loc, PolyDataTable::ycoordName);
+
+    // We know after validation that the objects at mitrx & mitry are arrays > 0
+    RUNTIME_EX_ASSERT(x_loc.size() == y_loc.size(),
+                      RapidJSONUtils::createJsonParseError(
+                          item_loc,
+                          "Item " + std::to_string(i) +
+                              " in data array has mismatched sizes in the \"x\" & \"y\" "
+                              "coords. They must be the same length."));
+
+    _columnDataPtr->emplace_back();
+    if (x_loc[0].isArray()) {
+      _columnDataPtr->back().beginPoly();
+      for (size_t i = 0; i < x_loc.size(); i++) {
+        const auto x_item_loc = x_loc[i];
+        const auto y_item_loc = y_loc[i];
+        RUNTIME_EX_ASSERT(
+            x_item_loc.isArray() && y_item_loc.isArray() &&
+                x_item_loc.size() == y_item_loc.size(),
+            RapidJSONUtils::createJsonParseError(
+                item_loc,
+                "Item " + std::to_string(i) +
+                    " in data array has mismatched types/sizes in the \"x\" & \"y\" "
+                    "coords. They must be the same type & same length."));
+
+        buildPolygonFromJSONObj<PolyData2dDS>(
+            x_item_loc, y_item_loc, _columnDataPtr->back());
+      }
+      _columnDataPtr->back().endPoly();
+    } else {
+      _columnDataPtr->back().beginPoly();
+      buildPolygonFromJSONObj<PolyData2dDS>(x_loc, y_loc, _columnDataPtr->back());
+      _columnDataPtr->back().endPoly();
+    }
+
+    _columnDataPtr->back().renderGroup =
+        renderGroupAnalyzer.insertBoundsAndReturnRenderGroup(
+            _columnDataPtr->back().bounds);
+  }
+}
+
+template <>
+QueryDataType TDataColumn<PolyData2dDS>::getColumnType() {
+  return QueryDataType::POLYGON_DOUBLE;
 }
 
 std::string PolyDataTable::defaultPolyDataColumnName = "__polydata__";
@@ -2230,7 +2311,9 @@ void PolyDataTable::_initBuffers(BaseQueryPolyDataTable::PerGpuData& gpuData) co
                                                        false);
     auto& rsrcMgr = qrmGpuData.getResourceManager();
 
-    auto vboData = _createVBOData();
+    gpuData.rows_and_polys_per_render_group =
+        std::make_unique<RowsAndPolysPerRenderGroup>();
+    auto vboData = _createVBOData(gpuData.rows_and_polys_per_render_group);
     gpuData.vbo = std::make_shared<QueryVertexBuffer>(rsrcMgr);
     gpuData.vbo->create(
         std::get<1>(vboData).get(), std::get<2>(vboData), std::get<0>(vboData));
@@ -2252,7 +2335,8 @@ void PolyDataTable::_initBuffers(BaseQueryPolyDataTable::PerGpuData& gpuData) co
 }
 
 std::tuple<GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t>
-PolyDataTable::_createVBOData() const {
+PolyDataTable::_createVBOData(
+    RowsAndPolysPerRenderGroupUqPtr& rowsAndPolysPerRenderGroup) const {
   GLBufferLayoutShPtr vboLayoutPtr;
   QueryVertexBufferShPtr vbo;
 
@@ -2280,7 +2364,9 @@ PolyDataTable::_createVBOData() const {
 
           auto tPolyDataColumn =
               dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumn.get());
-          numBytes = populatePolyData<PolyData2dDS, false>(byteDataPtr, tPolyDataColumn);
+
+          numBytes = populatePolyData<PolyData2dDS, false>(
+              byteDataPtr, rowsAndPolysPerRenderGroup, tPolyDataColumn);
 
         } break;
         default:
@@ -2315,7 +2401,8 @@ PolyDataTable::_createVBOData() const {
 
           auto tPolyDataColumn =
               dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumn.get());
-          numBytes = populatePolyData<PolyData2dDS, true>(byteDataPtr, tPolyDataColumn);
+          numBytes = populatePolyData<PolyData2dDS, true>(
+              byteDataPtr, rowsAndPolysPerRenderGroup, tPolyDataColumn);
 
         } break;
         default:

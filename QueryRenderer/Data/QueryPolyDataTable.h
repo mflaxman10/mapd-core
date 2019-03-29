@@ -290,7 +290,7 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
 
   void _initBuffers(BaseQueryPolyDataTable::PerGpuData& perGpuData) const;
   std::tuple<::GfxDriver::GL::GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t>
-  _createVBOData() const;
+  _createVBOData(RowsAndPolysPerRenderGroupUqPtr& rowsAndPolysPerRenderGroup) const;
   std::tuple<::GfxDriver::GL::GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
   _createSSBOData() const;
   std::vector<::GfxDriver::GL::IndirectDrawVertexData> _createLineDrawData() const;

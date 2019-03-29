@@ -65,6 +65,7 @@ extern unsigned g_send_timeout;
 extern bool g_cache_string_hash;
 extern size_t g_leaf_count;
 extern size_t g_compression_limit_bytes;
+extern bool g_skip_intermediate_count;
 
 bool g_enable_thrift_logs{false};
 
@@ -614,6 +615,12 @@ void MapDProgramOptions::fillAdvancedOptions(po::options_description& desc_adv) 
       "auth-rest-url",
       po::value<std::string>(&authMetadata.restUrl)->default_value(std::string("")),
       "URL for REST-based authentication. Enterprise only.");
+  desc_adv.add_options()(
+      "skip-intermediate-count",
+      po::value<bool>(&g_skip_intermediate_count)
+          ->default_value(g_skip_intermediate_count)
+          ->implicit_value(true),
+      "Skip pre-flight counts for intermediate projections with no filters.");
 };
 
 namespace {

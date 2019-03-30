@@ -59,9 +59,8 @@ struct BaseTypeGL {
   }
 
  protected:
-  typedef std::function<
-      void(gl::GLuint, gl::GLint, gl::GLenum, gl::GLsizei, const gl::GLvoid*)>
-      VertexAttribPtrFunc;
+  using VertexAttribPtrFunc = std::function<
+      void(gl::GLuint, gl::GLint, gl::GLenum, gl::GLsizei, const gl::GLvoid*)>;
 
   gl::GLenum _baseGLType;
   gl::GLenum _glslGLType;

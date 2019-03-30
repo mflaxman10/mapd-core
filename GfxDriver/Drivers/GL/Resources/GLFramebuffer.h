@@ -80,7 +80,7 @@ class AttachmentContainer {
           ::boost::multi_index::random_access<::boost::multi_index::tag<inorder>>>>
       AttachmentMap;
 
-  typedef AttachmentMap::index<inorder>::type AttachmentMap_in_order;
+  using AttachmentMap_in_order = AttachmentMap::index<inorder>::type;
 
   bool _didColorAttachmentsChange;
   std::vector<gl::GLenum> _activeColorAttachments;

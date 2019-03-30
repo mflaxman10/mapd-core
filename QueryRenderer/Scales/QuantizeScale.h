@@ -38,7 +38,7 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
 
   void _updateFromJSONObj(const JSONLocation& json_loc) final {}
 
-  uint32_t _getNumValuesForAccumulation() const {
+  uint32_t _getNumValuesForAccumulation() const override {
     return this->_prntBaseScale.getRangeData()->size() + (this->_hasNullVal ? 1 : 0);
   }
 

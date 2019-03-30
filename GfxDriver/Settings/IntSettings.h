@@ -91,7 +91,7 @@ enum class IntSetting {
   ALL  // LEAVE AS LAST ITEM
 };
 
-typedef std::set<IntSetting> IntSettings;
+using IntSettings = std::set<IntSetting>;
 typedef std::unordered_map<std::string, int32_t> IntSettingsMap;
 
 inline IntConstant convertToIntConstant(int32_t val) {

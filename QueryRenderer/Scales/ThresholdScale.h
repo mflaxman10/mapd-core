@@ -27,13 +27,13 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
  private:
   void _updateFromJSONObj(const JSONLocation& json_loc) final {}
 
-  void _postDRDataJSONUpdate(const JSONLocation& json_loc) {
+  void _postDRDataJSONUpdate(const JSONLocation& json_loc) override {
     // FIXME(scb): allow override here? (base, coerced, override consistency)
     _validateDomainRangeSizes(
         this->_prntBaseScale.getDomainData(true)->getJSONLocation());
   }
 
-  uint32_t _getNumValuesForAccumulation() const {
+  uint32_t _getNumValuesForAccumulation() const override {
     return this->_prntBaseScale.getRangeData()->size() + (this->_hasNullVal ? 1 : 0);
   }
 

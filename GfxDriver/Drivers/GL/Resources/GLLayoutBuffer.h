@@ -129,8 +129,8 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
                                          &BoundLayoutData::layoutPtr>>>>
       BufferLayoutMap;
 
-  typedef BufferLayoutMap::index<BufferLayoutOffsetTag>::type BufferLayoutMapByOffset;
-  typedef BufferLayoutMap::index<BufferLayoutTag>::type BufferLayoutMapByPtr;
+  using BufferLayoutMapByOffset = BufferLayoutMap::index<BufferLayoutOffsetTag>::type;
+  using BufferLayoutMapByPtr = BufferLayoutMap::index<BufferLayoutTag>::type;
 
   BufferLayoutMap _layoutMap;
 };

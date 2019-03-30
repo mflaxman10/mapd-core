@@ -9,85 +9,85 @@ namespace GfxDriver {
 namespace GL {
 
 class GLResource;
-typedef std::weak_ptr<GLResource> GLResourceWkPtr;
-typedef std::shared_ptr<GLResource> GLResourceShPtr;
+using GLResourceWkPtr = std::weak_ptr<GLResource>;
+using GLResourceShPtr = std::shared_ptr<GLResource>;
 
 struct GLTexture2dSampleProps;
 class GLShader;
-typedef std::weak_ptr<GLShader> GLShaderWkPtr;
-typedef std::shared_ptr<GLShader> GLShaderShPtr;
+using GLShaderWkPtr = std::weak_ptr<GLShader>;
+using GLShaderShPtr = std::shared_ptr<GLShader>;
 
 class GLFramebuffer;
-typedef std::weak_ptr<GLFramebuffer> GLFramebufferWkPtr;
-typedef std::shared_ptr<GLFramebuffer> GLFramebufferShPtr;
+using GLFramebufferWkPtr = std::weak_ptr<GLFramebuffer>;
+using GLFramebufferShPtr = std::shared_ptr<GLFramebuffer>;
 
 class GLTexture2d;
-typedef std::weak_ptr<GLTexture2d> GLTexture2dWkPtr;
-typedef std::shared_ptr<GLTexture2d> GLTexture2dShPtr;
+using GLTexture2dWkPtr = std::weak_ptr<GLTexture2d>;
+using GLTexture2dShPtr = std::shared_ptr<GLTexture2d>;
 
 class GLTexture2dArray;
-typedef std::weak_ptr<GLTexture2dArray> GLTexture2dArrayWkPtr;
-typedef std::shared_ptr<GLTexture2dArray> GLTexture2dArrayShPtr;
+using GLTexture2dArrayWkPtr = std::weak_ptr<GLTexture2dArray>;
+using GLTexture2dArrayShPtr = std::shared_ptr<GLTexture2dArray>;
 
 class GLBaseBuffer;
-typedef std::weak_ptr<GLBaseBuffer> GLBaseBufferWkPtr;
-typedef std::shared_ptr<GLBaseBuffer> GLBaseBufferShPtr;
+using GLBaseBufferWkPtr = std::weak_ptr<GLBaseBuffer>;
+using GLBaseBufferShPtr = std::shared_ptr<GLBaseBuffer>;
 
 class GLLayoutManagerBuffer;
-typedef std::weak_ptr<GLLayoutManagerBuffer> GLLayoutManagerBufferWkPtr;
-typedef std::shared_ptr<GLLayoutManagerBuffer> GLLayoutManagerBufferShPtr;
+using GLLayoutManagerBufferWkPtr = std::weak_ptr<GLLayoutManagerBuffer>;
+using GLLayoutManagerBufferShPtr = std::shared_ptr<GLLayoutManagerBuffer>;
 
 class GLVertexBuffer;
-typedef std::weak_ptr<GLVertexBuffer> GLVertexBufferWkPtr;
-typedef std::shared_ptr<GLVertexBuffer> GLVertexBufferShPtr;
+using GLVertexBufferWkPtr = std::weak_ptr<GLVertexBuffer>;
+using GLVertexBufferShPtr = std::shared_ptr<GLVertexBuffer>;
 
 class GLPixelBuffer2d;
-typedef std::weak_ptr<GLPixelBuffer2d> GLPixelBuffer2dWkPtr;
-typedef std::shared_ptr<GLPixelBuffer2d> GLPixelBuffer2dShPtr;
+using GLPixelBuffer2dWkPtr = std::weak_ptr<GLPixelBuffer2d>;
+using GLPixelBuffer2dShPtr = std::shared_ptr<GLPixelBuffer2d>;
 
 class GLUniformBuffer;
-typedef std::weak_ptr<GLUniformBuffer> GLUniformBufferWkPtr;
-typedef std::shared_ptr<GLUniformBuffer> GLUniformBufferShPtr;
+using GLUniformBufferWkPtr = std::weak_ptr<GLUniformBuffer>;
+using GLUniformBufferShPtr = std::shared_ptr<GLUniformBuffer>;
 
 class GLIndexBuffer;
-typedef std::weak_ptr<GLIndexBuffer> GLIndexBufferWkPtr;
-typedef std::shared_ptr<GLIndexBuffer> GLIndexBufferShPtr;
+using GLIndexBufferWkPtr = std::weak_ptr<GLIndexBuffer>;
+using GLIndexBufferShPtr = std::shared_ptr<GLIndexBuffer>;
 
 class GLBaseIndirectDrawBuffer;
-typedef std::weak_ptr<GLBaseIndirectDrawBuffer> GLIndirectDrawBufferWkPtr;
-typedef std::shared_ptr<GLBaseIndirectDrawBuffer> GLIndirectDrawBufferShPtr;
+using GLIndirectDrawBufferWkPtr = std::weak_ptr<GLBaseIndirectDrawBuffer>;
+using GLIndirectDrawBufferShPtr = std::shared_ptr<GLBaseIndirectDrawBuffer>;
 
 class GLIndirectDrawVertexBuffer;
-typedef std::weak_ptr<GLIndirectDrawVertexBuffer> GLIndirectDrawVertexBufferWkPtr;
-typedef std::shared_ptr<GLIndirectDrawVertexBuffer> GLIndirectDrawVertexBufferShPtr;
+using GLIndirectDrawVertexBufferWkPtr = std::weak_ptr<GLIndirectDrawVertexBuffer>;
+using GLIndirectDrawVertexBufferShPtr = std::shared_ptr<GLIndirectDrawVertexBuffer>;
 
 class GLIndirectDrawIndexBuffer;
-typedef std::weak_ptr<GLIndirectDrawIndexBuffer> GLIndirectDrawIndexBufferWkPtr;
-typedef std::shared_ptr<GLIndirectDrawIndexBuffer> GLIndirectDrawIndexBufferShPtr;
+using GLIndirectDrawIndexBufferWkPtr = std::weak_ptr<GLIndirectDrawIndexBuffer>;
+using GLIndirectDrawIndexBufferShPtr = std::shared_ptr<GLIndirectDrawIndexBuffer>;
 
 class GLShaderStorageBuffer;
-typedef std::weak_ptr<GLShaderStorageBuffer> GLShaderStorageBufferWkPtr;
-typedef std::shared_ptr<GLShaderStorageBuffer> GLShaderStorageBufferShPtr;
+using GLShaderStorageBufferWkPtr = std::weak_ptr<GLShaderStorageBuffer>;
+using GLShaderStorageBufferShPtr = std::shared_ptr<GLShaderStorageBuffer>;
 
 class GLBaseBufferLayout;
-typedef std::weak_ptr<GLBaseBufferLayout> GLBufferLayoutWkPtr;
-typedef std::shared_ptr<GLBaseBufferLayout> GLBufferLayoutShPtr;
+using GLBufferLayoutWkPtr = std::weak_ptr<GLBaseBufferLayout>;
+using GLBufferLayoutShPtr = std::shared_ptr<GLBaseBufferLayout>;
 
 class GLCustomBufferLayout;
-typedef std::shared_ptr<GLCustomBufferLayout> GLCustomBufferLayoutShPtr;
+using GLCustomBufferLayoutShPtr = std::shared_ptr<GLCustomBufferLayout>;
 
 class GLInterleavedBufferLayout;
-typedef std::shared_ptr<GLInterleavedBufferLayout> GLInterleavedBufferLayoutShPtr;
+using GLInterleavedBufferLayoutShPtr = std::shared_ptr<GLInterleavedBufferLayout>;
 
 class GLSequentialBufferLayout;
-typedef std::shared_ptr<GLSequentialBufferLayout> GLSequentialBufferLayoutShPtr;
+using GLSequentialBufferLayoutShPtr = std::shared_ptr<GLSequentialBufferLayout>;
 
 class GLShaderBlockLayout;
-typedef std::shared_ptr<GLShaderBlockLayout> GLShaderBlockLayoutShPtr;
+using GLShaderBlockLayoutShPtr = std::shared_ptr<GLShaderBlockLayout>;
 
 class GLVertexArray;
-typedef std::weak_ptr<GLVertexArray> GLVertexArrayWkPtr;
-typedef std::shared_ptr<GLVertexArray> GLVertexArrayShPtr;
+using GLVertexArrayWkPtr = std::weak_ptr<GLVertexArray>;
+using GLVertexArrayShPtr = std::shared_ptr<GLVertexArray>;
 
 }  // namespace GL
 }  // namespace GfxDriver

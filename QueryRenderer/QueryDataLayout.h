@@ -50,9 +50,9 @@ struct QueryDataLayout {
 
     struct AliasInfoByAliasTag {};
   };
-  typedef std::function<::GfxDriver::GL::GLBufferAttrType(const std::string&,
-                                                          const SQLTypeInfo&)>
-      TypeConversionFunc;
+  using TypeConversionFunc =
+      std::function<::GfxDriver::GL::GLBufferAttrType(const std::string&,
+                                                      const SQLTypeInfo&)>;
 
   enum class LayoutType { INTERLEAVED = 0, SEQUENTIAL };
 
@@ -157,7 +157,7 @@ struct QueryDataLayout {
                   member<AliasInfo, const std::string, &AliasInfo::attrAlias>>>>
       AliasInfoMap;
 
-  typedef AliasInfoMap::index<AliasInfo::AliasInfoByAliasTag>::type AliasInfoMap_by_alias;
+  using AliasInfoMap_by_alias = AliasInfoMap::index<AliasInfo::AliasInfoByAliasTag>::type;
 
   struct ChangeProjectedState {
     ChangeProjectedState(const bool in_is_projected) : is_projected(in_is_projected) {}

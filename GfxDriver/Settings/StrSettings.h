@@ -34,7 +34,7 @@ enum class StrSetting {
   ALL  // LEAVE AS LAST ITEM
 };
 
-typedef std::set<StrSetting> StrSettings;
+using StrSettings = std::set<StrSetting>;
 typedef std::unordered_map<std::string, std::string> StrSettingsMap;
 
 void setSetting(StrSettingsMap& settings,

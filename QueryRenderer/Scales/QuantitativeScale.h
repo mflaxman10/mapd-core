@@ -243,7 +243,9 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
 
   bool _hasPropertiesChanged() const final { return _hasClampChanged(); }
 
-  ValidateFuncT<DomainType> _getDomainValidateFunction() { return _domainValidateFunc; }
+  ValidateFuncT<DomainType> _getDomainValidateFunction() override {
+    return _domainValidateFunc;
+  }
 
  private:
   // Internal enum controlling type, isolated from the public enum which spans all
@@ -327,7 +329,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
     _interpType = interpType;
   }
 
-  uint32_t _getNumValuesForAccumulation() const {
+  uint32_t _getNumValuesForAccumulation() const override {
     // null values will be accumulated separately, where appropriate
     // FIXME(scb): allow override here? (base, coerced, override consistency)
     return this->_prntBaseScale.getRangeData(true)->size() + (this->_hasNullVal ? 1 : 0);

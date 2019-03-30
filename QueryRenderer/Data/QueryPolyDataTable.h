@@ -275,7 +275,7 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
                   member<DataColumn, std::string, &DataColumn::columnName>>>>
       ColumnMap;
 
-  typedef ColumnMap::index<DataColumn::ColumnName>::type ColumnMap_by_name;
+  using ColumnMap_by_name = ColumnMap::index<DataColumn::ColumnName>::type;
 
   ColumnMap _columns;
 

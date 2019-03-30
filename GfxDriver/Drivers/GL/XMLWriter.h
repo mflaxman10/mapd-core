@@ -20,8 +20,9 @@ class XMLWriter {
 
   XMLWriter& emptyElt(const char* tag) {
     this->closeTag();
-    if (_elt_stack.size() > 0)
+    if (_elt_stack.size() > 0) {
       _os << NEWLINE;
+    }
     this->indent();
     this->_os << "<" << tag << "/>";
     _new_line = true;
@@ -31,8 +32,9 @@ class XMLWriter {
   XMLWriter& openElt(const char* tag, bool newline = true) {
     this->closeTag();
     if (newline) {
-      if (_elt_stack.size() > 0)
+      if (_elt_stack.size() > 0) {
         _os << NEWLINE;
+      }
       this->indent();
     }
     this->_os << "<" << tag;
@@ -62,8 +64,9 @@ class XMLWriter {
   }
 
   XMLWriter& closeAll() {
-    while (_elt_stack.size())
+    while (_elt_stack.size()) {
       this->closeElt();
+    }
     return *this;
   }
 
@@ -101,12 +104,13 @@ class XMLWriter {
   }
 
   inline void indent() {
-    for (size_t i = 0; i < _elt_stack.size(); i++)
+    for (size_t i = 0; i < _elt_stack.size(); i++) {
       _os << (INDENT);
+    }
   }
 
   inline void write_escape(const char* str) {
-    for (; *str; str++)
+    for (; *str; str++) {
       switch (*str) {
         case '&':
           _os << "&amp;";
@@ -127,6 +131,7 @@ class XMLWriter {
           _os.put(*str);
           break;
       }
+    }
   }
 };
 

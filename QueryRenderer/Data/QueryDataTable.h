@@ -122,8 +122,8 @@ class DataColumn {
   struct ColumnName {};
 };
 
-typedef std::unique_ptr<DataColumn> DataColumnUqPtr;
-typedef std::shared_ptr<DataColumn> DataColumnShPtr;
+using DataColumnUqPtr = std::unique_ptr<DataColumn>;
+using DataColumnShPtr = std::shared_ptr<DataColumn>;
 
 template <typename T>
 class TDataColumn : public DataColumn {
@@ -300,7 +300,7 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
                   member<DataColumn, std::string, &DataColumn::columnName>>>>
       ColumnMap;
 
-  typedef ColumnMap::index<DataColumn::ColumnName>::type ColumnMap_by_name;
+  using ColumnMap_by_name = ColumnMap::index<DataColumn::ColumnName>::type;
 
   ColumnMap _columns;
 
@@ -318,8 +318,8 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
   bool _initGpuResources(const RootCache& qrmGpuCache) final;
 };
 
-typedef std::unique_ptr<DataTable> DataTableUqPtr;
-typedef std::shared_ptr<DataTable> DataTableShPtr;
+using DataTableUqPtr = std::unique_ptr<DataTable>;
+using DataTableShPtr = std::shared_ptr<DataTable>;
 
 }  // namespace QueryRenderer
 

@@ -28,12 +28,12 @@
 
 template <typename T, bool SEQUENTIAL>
 struct PolyData2d {
-  typedef T datatype;
+  using datatype = T;
 
   typedef GfxDriver::Math::AABox<T, 2> Bounds;
   typedef GfxDriver::Math::Point<T, 2> Point;
   typedef boost::geometry::model::point<T, 2, boost::geometry::cs::cartesian> BoostPoint;
-  typedef boost::geometry::model::box<BoostPoint> BoostBox;
+  using BoostBox = boost::geometry::model::box<BoostPoint>;
   typedef std::pair<BoostBox, PolyData2d<T, SEQUENTIAL>*> BoostRectangle;
 
   Bounds bounds;

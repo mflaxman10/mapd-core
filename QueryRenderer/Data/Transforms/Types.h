@@ -20,21 +20,21 @@ class OpEmptyDataError : public std::runtime_error {
 };
 
 class BaseXform;
-typedef std::shared_ptr<BaseXform> XformShPtr;
-typedef std::weak_ptr<BaseXform> XformWkPtr;
+using XformShPtr = std::shared_ptr<BaseXform>;
+using XformWkPtr = std::weak_ptr<BaseXform>;
 
 class AggXform;
-typedef std::shared_ptr<AggXform> AggXformShPtr;
+using AggXformShPtr = std::shared_ptr<AggXform>;
 
 class XformOp;
-typedef std::weak_ptr<XformOp> XformOpWkPtr;
-typedef std::shared_ptr<XformOp> XformOpShPtr;
+using XformOpWkPtr = std::weak_ptr<XformOp>;
+using XformOpShPtr = std::shared_ptr<XformOp>;
 
 class AggOp;
-typedef std::shared_ptr<AggOp> AggOpShPtr;
+using AggOpShPtr = std::shared_ptr<AggOp>;
 
 class OpEvaluator;
-typedef std::shared_ptr<OpEvaluator> OpEvaluatorShPtr;
+using OpEvaluatorShPtr = std::shared_ptr<OpEvaluator>;
 
 // this needs to be specialized for every op that inherits from XformOp
 template <OpType opType>

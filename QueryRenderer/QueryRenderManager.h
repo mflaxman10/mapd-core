@@ -341,8 +341,8 @@ class QueryRenderManager {
           ::boost::multi_index::sequenced<::boost::multi_index::tag<LastRenderTimeTag>>>>
       RendererMap;
 
-  typedef RendererMap::index<SessionIdTag>::type RendererMap_by_UserId;
-  typedef RendererMap::index<LastRenderTimeTag>::type RendererMap_by_LastRenderTime;
+  using RendererMap_by_UserId = RendererMap::index<SessionIdTag>::type;
+  using RendererMap_by_LastRenderTime = RendererMap::index<LastRenderTimeTag>::type;
 
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
   std::unique_ptr<RenderCmdQueue> _rndrCmdQueue;

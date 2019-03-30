@@ -67,7 +67,7 @@ class Scale : public ScaleImplBase {
     return AccumulatorType::kAll;
   }
 
-  bool _supportsAccumNulls() const { return true; }
+  bool _supportsAccumNulls() const override { return true; }
 
   virtual ConvertFuncT<DomainType> _getDomainConvertFunction() { return nullptr; }
   virtual ValidateFuncT<DomainType> _getDomainValidateFunction() { return nullptr; }
@@ -81,7 +81,7 @@ class Scale : public ScaleImplBase {
                         : _getTypedRangeData()->getVectorData();
   }
 
-  virtual void _validateDomainRangeSizes(const JSONLocation&) {
+  void _validateDomainRangeSizes(const JSONLocation&) override {
     // Only implemented by ThresholdScale
     // no-op everywhere else
   }
@@ -122,7 +122,7 @@ class Scale : public ScaleImplBase {
     }
   }
 
-  bool _hasNullValue() const { return _hasNullVal; }
+  bool _hasNullValue() const override { return _hasNullVal; }
 
   // Derived classes must call Scale::_bindUniforms() if they override this method
   void _bindUniforms(::GfxDriver::GL::GLShader& shader,

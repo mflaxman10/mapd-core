@@ -12,7 +12,7 @@ namespace GfxDriver {
 namespace GL {
 
 typedef std::pair<std::string, std::string> VboAttrToShaderAttrPair;
-typedef std::vector<VboAttrToShaderAttrPair> VboAttrToShaderAttrList;
+using VboAttrToShaderAttrList = std::vector<VboAttrToShaderAttrPair>;
 typedef std::map<GLVertexBufferShPtr, VboAttrToShaderAttrList> VboAttrToShaderAttrMap;
 typedef std::pair<GLVertexBufferShPtr, GLBufferLayoutShPtr> VboAndLayoutPair;
 typedef std::pair<GLVertexBufferWkPtr, GLBufferLayoutWkPtr> VboAndLayoutWkPair;

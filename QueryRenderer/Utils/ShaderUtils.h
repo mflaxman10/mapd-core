@@ -10,8 +10,8 @@
 namespace QueryRenderer {
 
 struct ShaderUtils {
-  typedef std::string::iterator str_itr;
-  typedef boost::iterator_range<str_itr> str_itr_range;
+  using str_itr = std::string::iterator;
+  using str_itr_range = boost::iterator_range<str_itr>;
 
   static str_itr_range getGLSLFunctionBounds(std::string& codeStr,
                                              const std::string& funcName,

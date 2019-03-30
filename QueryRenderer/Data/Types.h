@@ -48,39 +48,39 @@ bool isBaseDataTableType(const QueryDataTableType);
 std::string getBaseDataTableTypesAsStr();
 
 class BaseQueryDataTable;
-typedef std::unique_ptr<BaseQueryDataTable> QueryDataTableUqPtr;
-typedef std::shared_ptr<BaseQueryDataTable> QueryDataTableShPtr;
+using QueryDataTableUqPtr = std::unique_ptr<BaseQueryDataTable>;
+using QueryDataTableShPtr = std::shared_ptr<BaseQueryDataTable>;
 
 class BaseQueryDataTableJSON;
-typedef std::unique_ptr<BaseQueryDataTableJSON> QueryDataTableJSONUqPtr;
-typedef std::shared_ptr<BaseQueryDataTableJSON> QueryDataTableJSONShPtr;
+using QueryDataTableJSONUqPtr = std::unique_ptr<BaseQueryDataTableJSON>;
+using QueryDataTableJSONShPtr = std::shared_ptr<BaseQueryDataTableJSON>;
 
 class BaseQueryDataTableSQL;
-typedef std::shared_ptr<BaseQueryDataTableSQL> QueryDataTableSqlShPtr;
+using QueryDataTableSqlShPtr = std::shared_ptr<BaseQueryDataTableSQL>;
 
 class BaseQueryDataTableVBO;
-typedef std::unique_ptr<BaseQueryDataTableVBO> QueryDataTableVBOUqPtr;
-typedef std::shared_ptr<BaseQueryDataTableVBO> QueryDataTableVBOShPtr;
+using QueryDataTableVBOUqPtr = std::unique_ptr<BaseQueryDataTableVBO>;
+using QueryDataTableVBOShPtr = std::shared_ptr<BaseQueryDataTableVBO>;
 
 class BaseQueryPolyDataTable;
-typedef std::unique_ptr<BaseQueryPolyDataTable> QueryPolyDataTableUqPtr;
-typedef std::shared_ptr<BaseQueryPolyDataTable> QueryPolyDataTableShPtr;
+using QueryPolyDataTableUqPtr = std::unique_ptr<BaseQueryPolyDataTable>;
+using QueryPolyDataTableShPtr = std::shared_ptr<BaseQueryPolyDataTable>;
 
 class BaseQueryLineDataTable;
-typedef std::unique_ptr<BaseQueryLineDataTable> QueryLineDataTableUqPtr;
-typedef std::shared_ptr<BaseQueryLineDataTable> QueryLineDataTableShPtr;
+using QueryLineDataTableUqPtr = std::unique_ptr<BaseQueryLineDataTable>;
+using QueryLineDataTableShPtr = std::shared_ptr<BaseQueryLineDataTable>;
 
 class SqlQueryPolyDataTableJSON;
-typedef std::shared_ptr<SqlQueryPolyDataTableJSON> SqlQueryPolyDataTableShPtr;
+using SqlQueryPolyDataTableShPtr = std::shared_ptr<SqlQueryPolyDataTableJSON>;
 
 class SqlQueryLineDataTableJSON;
-typedef std::shared_ptr<SqlQueryLineDataTableJSON> SqlQueryLineDataTableShPtr;
+using SqlQueryLineDataTableShPtr = std::shared_ptr<SqlQueryLineDataTableJSON>;
 
 class SqlQueryPolyDataTableCache;
-typedef std::shared_ptr<SqlQueryPolyDataTableCache> SqlQueryPolyDataTableCacheShPtr;
+using SqlQueryPolyDataTableCacheShPtr = std::shared_ptr<SqlQueryPolyDataTableCache>;
 
 class QuerySourceDataTable;
-typedef std::shared_ptr<QuerySourceDataTable> QuerySourceDataTableShPtr;
+using QuerySourceDataTableShPtr = std::shared_ptr<QuerySourceDataTable>;
 
 std::string to_string(QueryDataType dataType);
 std::string to_string(QueryDataTableType dataTableType);

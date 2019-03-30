@@ -87,9 +87,10 @@ struct PhysicalTableInfo : public SelectedTableInfo {
                     const std::string& table_name,
                     const int64_t num_rows);
 
-  bool hasColumn(const Catalog_Namespace::Catalog& cat, const std::string& col) const;
+  bool hasColumn(const Catalog_Namespace::Catalog& cat,
+                 const std::string& col) const override;
   OptionalStr getOwningColName(const Catalog_Namespace::Catalog& cat,
-                               const Analyzer::TargetEntry& result_target) const;
+                               const Analyzer::TargetEntry& result_target) const override;
 
   int64_t num_rows;
 };
@@ -101,9 +102,10 @@ struct ViewTableInfo : public SelectedTableInfo {
                 std::unordered_set<std::string>&& target_tables,
                 TargetEntries&& target_columns);
 
-  bool hasColumn(const Catalog_Namespace::Catalog& cat, const std::string& col) const;
+  bool hasColumn(const Catalog_Namespace::Catalog& cat,
+                 const std::string& col) const override;
   OptionalStr getOwningColName(const Catalog_Namespace::Catalog& cat,
-                               const Analyzer::TargetEntry& result_target) const;
+                               const Analyzer::TargetEntry& result_target) const override;
 
   /**
    * Returns the column name in a view if it aliases a specific physical column.

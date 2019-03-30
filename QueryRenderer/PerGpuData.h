@@ -164,7 +164,7 @@ class RootPerGpuData : private boost::noncopyable {
 
 struct inorder {};
 struct RootPerGpuDataId {
-  typedef GpuId result_type;
+  using result_type = GpuId;
   result_type operator()(const RootPerGpuDataUqPtr& perGpuData) const {
     return perGpuData->getGpuId();
   }

@@ -3,7 +3,7 @@
 
 #include <curand.h>
 #include <curand_kernel.h>
-#include <stdint.h>
+#include <cstdint>
 #include <memory>
 
 namespace QueryRenderer {

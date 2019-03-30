@@ -426,8 +426,8 @@ class AnyDataType {
   friend bool maxCompare(const AnyDataType& lhs, const AnyDataType& rhs);
 };
 
-typedef std::shared_ptr<AnyDataType> AnyDataTypeShPtr;
-typedef std::vector<AnyDataTypeShPtr> AggDataList;
+using AnyDataTypeShPtr = std::shared_ptr<AnyDataType>;
+using AggDataList = std::vector<AnyDataTypeShPtr>;
 
 }  // namespace QueryRenderer
 

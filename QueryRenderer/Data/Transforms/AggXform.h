@@ -35,8 +35,8 @@ class AggXform : public BaseXform {
                                                    std::string,
                                                    &XformOp::serializeOperatorProps>>>>>
       OperatorMap;
-  typedef OperatorMap::index<OpByName>::type OperatorMap_by_Name;
-  typedef OperatorMap::index<OpByNameAndType>::type OperatorMap_by_NameAndType;
+  using OperatorMap_by_Name = OperatorMap::index<OpByName>::type;
+  using OperatorMap_by_NameAndType = OperatorMap::index<OpByNameAndType>::type;
 
   ~AggXform() override {}
 

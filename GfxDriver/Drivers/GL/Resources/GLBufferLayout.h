@@ -94,7 +94,7 @@ class GLBaseBufferLayout {
                   member<GLBufferAttrInfo, std::string, &GLBufferAttrInfo::name>>>>
       BufferAttrMap;
 
-  typedef BufferAttrMap::index<name>::type BufferAttrMap_by_name;
+  using BufferAttrMap_by_name = BufferAttrMap::index<name>::type;
 
   GLBufferLayoutType _layoutType;
   BufferAttrMap _attrMap;

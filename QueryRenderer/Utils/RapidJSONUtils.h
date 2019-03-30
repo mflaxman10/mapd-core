@@ -122,7 +122,7 @@ class JSONLocation {
 
 struct RapidJSONUtils {
   inline static std::string getNullStr() { return "NULL"; }
-  typedef std::unique_ptr<rapidjson::Value> JsonCacheUqPtr;
+  using JsonCacheUqPtr = std::unique_ptr<rapidjson::Value>;
   static inline std::string getPointerPath(const rapidjson::Pointer& ptr) {
     return JSONLocation::getPointerPath(ptr);
   }

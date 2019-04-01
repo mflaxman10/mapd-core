@@ -306,7 +306,13 @@ void StringDictionaryClient::setupClient(bool force) {
     socket->setSendTimeout(10000);
   }
   const auto transport = mapd::make_shared<TBufferedTransport>(socket);
-  transport->open();
+  try {
+    transport->open();
+  } catch (const apache::thrift::TException& e) {
+    throw apache::thrift::TException(std::string(e.what()) + ": host " +
+                                     server_host_.getHost() + ", port " +
+                                     std::to_string(server_host_.getPort()));
+  }
   const auto protocol = mapd::make_shared<TBinaryProtocol>(transport);
 
   if (with_timeout_) {

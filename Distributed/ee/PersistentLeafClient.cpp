@@ -185,7 +185,13 @@ std::unique_ptr<MapDClient> PersistentLeafClient::getClient() {
     socket->setSendTimeout(g_send_timeout);
   }
   const auto transport = mapd::make_shared<TBufferedTransport>(socket);
-  transport->open();
+  try {
+    transport->open();
+  } catch (const apache::thrift::TException& e) {
+    throw apache::thrift::TException(std::string(e.what()) + ": host " +
+                                     leaf_host_.getHost() + ", port " +
+                                     std::to_string(leaf_host_.getPort()));
+  }
   const auto protocol = mapd::make_shared<TBinaryProtocol>(transport);
   return std::make_unique<MapDClient>(protocol);
 }

@@ -264,6 +264,17 @@ void StringDictionaryClient::translate_string_ids(std::vector<int32_t>& dest_ids
   getClient()->translate_string_ids(dest_ids, d_ref, source_ids, s_ref, dest_generation);
 }
 
+TDictStatus StringDictionaryClient::get_status() {
+  TDictStatus return_;
+  try {
+    getClient()->get_status(return_);
+  } catch (const TTransportException&) {
+    setupClient();
+  }
+  getClient()->get_status(return_);
+  return return_;
+}
+
 bool StringDictionaryClient::checkpoint() {
   CHECK(getClient());
   TDictRef ref;

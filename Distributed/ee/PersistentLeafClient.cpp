@@ -202,7 +202,6 @@ std::vector<TServerStatus> PersistentLeafClient::get_leaf_status(
   std::vector<TServerStatus> result;
 
   client->get_status(result, session);
-  result[0].host_name = get_leaf_host_name();
   return result;
 }
 

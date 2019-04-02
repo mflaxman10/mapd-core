@@ -7,6 +7,12 @@ exception TSDSException {
   1: string error_msg
 }
 
+struct TDictStatus {
+  1: i64 start_time
+  2: string host_name
+  3: string version
+}
+
 service RemoteStringDictionary {
   void create(1: TDictRef dict_ref, 2: bool is_temp) throws (1: TSDSException e)
   void drop(1: TDictRef dict_ref) throws (1: TSDSException e)
@@ -22,4 +28,5 @@ service RemoteStringDictionary {
   list<list<i32>> populate_string_array_ids(1: TDictRef dest_dict_ref, 2: list<list<i32>> source_array_ids, 3: TDictRef source_dict_) throws (1: TSDSException e)
   list<i32> translate_string_ids(1: TDictRef dest_dict_ref, 2: list<i32> source_ids, 3: TDictRef source_dict_, 4: i32 dest_generation) throws (1: TSDSException e)
   bool checkpoint(1: TDictRef dict_id) throws (1: TSDSException e)
+  TDictStatus get_status();
 }

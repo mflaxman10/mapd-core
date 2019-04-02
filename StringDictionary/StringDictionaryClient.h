@@ -21,8 +21,8 @@
 #include "LeafHostInfo.h"
 #include "LruCache.hpp"
 #include "StringDictionary.h"
-#include "gen-cpp/RemoteStringDictionary.h"
-#include "gen-cpp/string_dictionary_types.h"
+#include "StringDictionary/gen-cpp/RemoteStringDictionary.h"
+#include "StringDictionary/gen-cpp/string_dictionary_types.h"
 
 #include <memory>
 #include <mutex>
@@ -79,10 +79,10 @@ class StringDictionaryClient {
                             const int32_t dest_generation);
 
   bool checkpoint();
-
   LeafHostInfo getHostInfo() { return server_host_; }
 
   DictRef getDictRef() { return dict_ref_; }
+  TDictStatus get_status();
 
  private:
   void setupClient(bool force = true);

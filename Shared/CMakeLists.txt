@@ -5,6 +5,7 @@ set(shared_source_files
     StringTransform.cpp
     geo_types.cpp
     Compressor.cpp
+    SysInfo.cpp
     File.cpp
 )
 

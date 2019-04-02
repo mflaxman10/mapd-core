@@ -1,5 +1,6 @@
 #include "Shared/File.h"
 
+#include "Shared/SysInfo.h"
 #include "Shared/mapd_shared_ptr.h"
 #include "StringDictionary.h"
 #include "gen-cpp/RemoteStringDictionary.h"
@@ -17,6 +18,7 @@
 #include <boost/range/iterator_range.hpp>
 #include <regex>
 
+#include "MapDRelease.h"
 #include "Shared/file_delete.h"
 #include "Shared/measure.h"
 
@@ -25,6 +27,9 @@
 #include <string>
 #include <unordered_map>
 
+bool g_sds_cache_string_hash{false};
+namespace {
+
 void throw_sds_exception(const std::string& errstr) {
   TSDSException ex;
   ex.error_msg = errstr;
@@ -32,13 +37,11 @@ void throw_sds_exception(const std::string& errstr) {
   throw ex;
 }
 
-bool g_sds_cache_string_hash{false};
-namespace {
-
 class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
  public:
   RemoteStringDictionary(const std::string& base_path) : base_path_(base_path) {
     LOG(INFO) << "Remote String Dictionary Started, base_path : " << base_path_;
+    start_time_ = std::time(nullptr);
   }
 
   void create(const TDictRef& dict_ref, const bool is_temp) override {
@@ -196,6 +199,12 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     return getStringDictionary(ref)->checkpoint();
   }
 
+  void get_status(TDictStatus& return_) override {
+    return_.start_time = start_time_;
+    return_.host_name = get_hostname();
+    return_.version = MAPD_RELEASE;
+  }
+
  private:
   StringDictionary* getStringDictionary(const DictRef& dict_ref) {
     {
@@ -239,6 +248,8 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
   }
 
   boost::filesystem::path base_path_;
+
+  int64_t start_time_;
 
   std::unordered_map<DictRef, std::unique_ptr<StringDictionary>, DictRef>
       string_dictionaries_;

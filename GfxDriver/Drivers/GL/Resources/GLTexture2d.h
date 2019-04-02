@@ -79,6 +79,15 @@ class GLTexture2d : public GLResource {
                  const gl::GLenum pixelType,
                  gl::GLvoid* pixelData);
 
+  void getPixels(const uint32_t width,
+                 const uint32_t height,
+                 const gl::GLenum pixelFormat,
+                 const gl::GLenum pixelType,
+                 gl::GLvoid* pixelData,
+                 const gl::GLsizei bufSize,
+                 const uint32_t startx = 0,
+                 const uint32_t starty = 0);
+
  private:
   explicit GLTexture2d(
       const DeviceContext& deviceCtx,

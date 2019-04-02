@@ -3,6 +3,13 @@
 #include <Shared/Compressor.h>
 #include <ThriftHandler/ee/MapDRenderHandler.h>
 
+#define LOG_COMPRESSOR_TIMES_AND_RATIO 0
+
+#if LOG_COMPRESSOR_TIMES_AND_RATIO
+#include <Shared/measure.h>
+#include <glog/logging.h>
+#endif
+
 namespace QueryRenderer {
 
 PhysicalTableInfo::PhysicalTableInfo(const TableDescriptor& td)
@@ -96,20 +103,30 @@ void SQLSelectedTableContainer::clear() {
 
 RawPassData::RawPassData(const int width,
                          const int height,
-                         const int numChannels,
+                         const int numPixelChannels,
+                         const int numPixelSamples,
                          const std::shared_ptr<unsigned char>& inPixels,
                          const std::shared_ptr<uint32_t>& inRowIdsA,
                          const std::shared_ptr<uint32_t>& inRowIdsB,
                          const std::shared_ptr<int32_t>& inTableIds)
-    : numChannels(numChannels) {
-  const auto numPixels = width * height * numChannels;
+    : numPixelChannels(numPixelChannels), numPixelSamples(numPixelSamples) {
+  const auto numPixels = width * height * numPixelChannels * numPixelSamples;
 
   const auto pixelBytes = numPixels * sizeof(unsigned char);
   pixels.resize(pixelBytes);
   const auto compressor = BloscCompressor::getCompressor();
-  const auto updated_len = compressor->compressOrMemcpy(
-      (uint8_t*)inPixels.get(), (uint8_t*)&pixels[0], pixelBytes, 0);
-  pixels.resize(updated_len);
+#if LOG_COMPRESSOR_TIMES_AND_RATIO
+  float ratio;
+  const auto time_to_compress = measure<>::execution([&]() {
+#endif
+    const auto updated_len = compressor->compressOrMemcpy(
+        (uint8_t*)inPixels.get(), (uint8_t*)&pixels[0], pixelBytes, 0);
+    pixels.resize(updated_len);
+#if LOG_COMPRESSOR_TIMES_AND_RATIO
+    ratio = (float)updated_len / (float)pixelBytes;
+  });
+  LOG(INFO) << "Compress Pixels: " << time_to_compress << "ms, Ratio " << ratio;
+#endif
   _initIdData(width, height, inRowIdsA, inRowIdsB, inTableIds);
 }
 
@@ -122,7 +139,7 @@ RawPassData::RawPassData(const int width,
                          const std::shared_ptr<uint32_t>& inRowIdsA,
                          const std::shared_ptr<uint32_t>& inRowIdsB,
                          const std::shared_ptr<int32_t>& inTableIds)
-    : numChannels(0) {
+    : numPixelChannels(0), numPixelSamples(0) {
   const auto numIds = width * height * dataDepth;
   const auto fullBytes = numIds * sizeof(uint32_t);
   accumData.resize(fullBytes);
@@ -191,13 +208,20 @@ std::unique_ptr<unsigned char[]> RawPassData::getUncompressedPixels(
   std::unique_ptr<unsigned char[]> data;
 
   if (!pixels.empty()) {
-    const auto numPixels = width * height * numChannels;
+    const auto numPixels = width * height * numPixelChannels * numPixelSamples;
     const auto pixelBytes = numPixels * sizeof(unsigned char);
     data.reset(new unsigned char[numPixels]);
     auto obj_ptr = data.get();
     const auto compressor = BloscCompressor::getCompressor();
-    compressor->decompressOrMemcpy(
-        (uint8_t*)&pixels[0], pixels.size(), (uint8_t*)&obj_ptr[0], pixelBytes);
+#if LOG_COMPRESSOR_TIMES_AND_RATIO
+    const auto time_to_decompress = measure<>::execution([&]() {
+#endif
+      compressor->decompressOrMemcpy(
+          (uint8_t*)&pixels[0], pixels.size(), (uint8_t*)&obj_ptr[0], pixelBytes);
+#if LOG_COMPRESSOR_TIMES_AND_RATIO
+    });
+    LOG(INFO) << "Decompress Pixels: " << time_to_decompress << "ms";
+#endif
   }
 
   return data;
@@ -306,7 +330,8 @@ void RawRenderData::addEmptyRenderPass(const int passIdx,
 void RawRenderData::addColorRenderPass(const int passIdx,
                                        const int passWidth,
                                        const int passHeight,
-                                       const int numChannels,
+                                       const int numPixelChannels,
+                                       const int numPixelSamples,
                                        const std::shared_ptr<unsigned char>& inPixels,
                                        const std::shared_ptr<uint32_t>& inRowIdsA,
                                        const std::shared_ptr<uint32_t>& inRowIdsB,
@@ -314,17 +339,23 @@ void RawRenderData::addColorRenderPass(const int passIdx,
   CHECK(passData.find(passIdx) == passData.end())
       << "Pass index " << passIdx << " already exists.";
   CHECK(passWidth == width && passHeight == height);
-  passData.emplace(
-      std::piecewise_construct,
-      std::forward_as_tuple(passIdx),
-      std::forward_as_tuple(
-          width, height, numChannels, inPixels, inRowIdsA, inRowIdsB, inTableIds));
+  passData.emplace(std::piecewise_construct,
+                   std::forward_as_tuple(passIdx),
+                   std::forward_as_tuple(width,
+                                         height,
+                                         numPixelChannels,
+                                         numPixelSamples,
+                                         inPixels,
+                                         inRowIdsA,
+                                         inRowIdsB,
+                                         inTableIds));
 }
 
 void RawRenderData::addCompressedColorRenderPass(const int passIdx,
                                                  const int passWidth,
                                                  const int passHeight,
-                                                 const int numChannels,
+                                                 const int numPixelChannels,
+                                                 const int numPixelSamples,
                                                  std::vector<uint8_t>&& pixels,
                                                  std::vector<uint8_t>&& rowIdsA,
                                                  std::vector<uint8_t>&& rowIdsB,
@@ -337,7 +368,8 @@ void RawRenderData::addCompressedColorRenderPass(const int passIdx,
                               std::forward_as_tuple(passIdx),
                               std::forward_as_tuple(width,
                                                     height,
-                                                    numChannels,
+                                                    numPixelChannels,
+                                                    numPixelSamples,
                                                     std::move(pixels),
                                                     std::move(rowIdsA),
                                                     std::move(rowIdsB),

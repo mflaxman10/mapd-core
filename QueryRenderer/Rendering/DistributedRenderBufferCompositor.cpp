@@ -22,8 +22,9 @@ namespace QueryRenderer {
 DistributedRenderBufferCompositor::DistributedRenderBufferCompositor(
     QueryFramebuffer& framebuffer,
     ShaderManager& shaderMgr)
-    : _framebuffer(framebuffer), _shaderMgr(shaderMgr) {
-  CHECK_EQ(framebuffer.getNumSamples(), 1);
+    : _framebuffer(framebuffer)
+    , _shaderMgr(shaderMgr)
+    , _numSamples(framebuffer.getNumSamples()) {
   _initResources();
 }
 
@@ -54,18 +55,18 @@ void DistributedRenderBufferCompositor::_initResources() {
   glContext->bindShader(_shader);
 
   // TODO(croot): automate the texture image unit binding
-  _shader->setSamplerTextureImageUnit("rgbaSampler", GL_TEXTURE0);
-  _shader->setSamplerTextureImageUnit("id1ASampler", GL_TEXTURE1);
-  _shader->setSamplerTextureImageUnit("id1BSampler", GL_TEXTURE2);
-  _shader->setSamplerTextureImageUnit("id2Sampler", GL_TEXTURE3);
+  auto last_texture_unit =
+      _shader->setSamplerArrayTextureImageUnit("rgbaSamplerArray", GL_TEXTURE0);
+  _shader->setSamplerTextureImageUnit("id1ASampler", last_texture_unit + 1);
+  _shader->setSamplerTextureImageUnit("id1BSampler", last_texture_unit + 2);
+  _shader->setSamplerTextureImageUnit("id2Sampler", last_texture_unit + 3);
 
   _vao = rsrcMgr.createVertexArray({{_rectvbo, {}}});
 
   auto width = _framebuffer.getWidth();
   auto height = _framebuffer.getHeight();
 
-  _rgbaTexture = QueryFramebuffer::createFboTexture2d(
-      rsrcMgr, FboAttachment::Color, width, height, 1);
+  _rgbaTextureArray = rsrcMgr.createTexture2dArray(width, height, _numSamples, GL_RGBA8);
   _id1ATexture = QueryFramebuffer::createFboTexture2d(
       rsrcMgr, FboAttachment::ID1A, width, height, 1);
   _id1BTexture = QueryFramebuffer::createFboTexture2d(
@@ -79,15 +80,15 @@ const DeviceContext& DistributedRenderBufferCompositor::getDeviceContext() const
 }
 
 size_t DistributedRenderBufferCompositor::getWidth() const {
-  return (_rgbaTexture ? _rgbaTexture->getWidth() : 0);
+  return (_rgbaTextureArray ? _rgbaTextureArray->getWidth() : 0);
 }
 
 size_t DistributedRenderBufferCompositor::getHeight() const {
-  return (_rgbaTexture ? _rgbaTexture->getHeight() : 0);
+  return (_rgbaTextureArray ? _rgbaTextureArray->getHeight() : 0);
 }
 
 void DistributedRenderBufferCompositor::resize(const size_t width, const size_t height) {
-  _rgbaTexture->resize(width, height);
+  _rgbaTextureArray->resize(width, height);
   _id1ATexture->resize(width, height);
 
   if (_id1BTexture) {
@@ -281,31 +282,17 @@ void DistributedRenderBufferCompositor::render(
               auto accumRender = scalePtr->getAccumRender();
               CHECK(accumRender);
               accumRender->initGpuResources(ctx, true);
-
-              glContext->bindFramebuffer(rndrFbo,
-                                         ::GfxDriver::GL::FboBind::READ_AND_DRAW);
-              rndrFbo->setEnabledAttachments({GL_COLOR_ATTACHMENT0});
-              rndrFbo->activateEnabledAttachmentsForDrawing();
-              glContext->clearAll();
               accumRender->render(
                   glContext, deviceContext.getGpuId(), _accumulationTextureArray);
 
-              // run an antialiasing pass only for accumulation layers
-              // all other layers should have been anti-aliased at the
-              // leaf level
-              auto outFbo = _framebuffer.getGLFramebuffer();
-              aaPassPtr->runPass(
-                  bufferData.width, bufferData.height, glContext, rndrFbo, outFbo, false);
-
+              // restore state that the accum render changed
               _framebuffer.setHitTest(doHitTest);
               _framebuffer.setDepthTest(doDepthTest);
               _framebuffer.bind();
               glContext->bindShader(_shader);
               glContext->bindVertexArray(_vao);
-              _shader->setSubroutine("Compositor", "compositeAccumulatorIds");
 
-              // reset state on the fbo we've hijacked
-              rndrFbo->enableAllAttachments();
+              _shader->setSubroutine("Compositor", "compositeAccumulatorIds");
             } else {
               _shader->setSubroutine("Compositor", "compositeColor");
             }
@@ -317,31 +304,26 @@ void DistributedRenderBufferCompositor::render(
           if (!isAccumPass) {
             auto pixels = itr->second.getUncompressedPixels(width, height);
             CHECK(pixels);
-            _rgbaTexture->uploadPixelsToTexture(bufferData.width,
-                                                bufferData.height,
-                                                GL_RGBA,
-                                                GL_UNSIGNED_BYTE,
-                                                pixels.get());
-            _shader->setSamplerAttribute("rgbaSampler", _rgbaTexture);
+            for (uint32_t sample_index = 0; sample_index < _numSamples; sample_index++) {
+              unsigned char* sample_pixels =
+                  pixels.get() + (width * height * 4 * sample_index);
+              _rgbaTextureArray->uploadPixelsToBufferIndex(
+                  width, height, GL_RGBA, GL_UNSIGNED_BYTE, sample_pixels, sample_index);
+            }
+            _shader->setSamplerAttribute("rgbaSamplerArray", _rgbaTextureArray);
           }
 
           if (doHitTest) {
             auto rowIds1AData = itr->second.getUncompressedRowIdsA(width, height);
             CHECK(rowIds1AData);
-            _id1ATexture->uploadPixelsToTexture(bufferData.width,
-                                                bufferData.height,
-                                                GL_RED_INTEGER,
-                                                GL_UNSIGNED_INT,
-                                                rowIds1AData.get());
+            _id1ATexture->uploadPixelsToTexture(
+                width, height, GL_RED_INTEGER, GL_UNSIGNED_INT, rowIds1AData.get());
             _shader->setSamplerAttribute("id1ASampler", _id1ATexture);
             if (_id1BTexture) {
               auto rowIds1BData = itr->second.getUncompressedRowIdsB(width, height);
               CHECK(rowIds1BData);
-              _id1BTexture->uploadPixelsToTexture(bufferData.width,
-                                                  bufferData.height,
-                                                  GL_RED_INTEGER,
-                                                  GL_UNSIGNED_INT,
-                                                  rowIds1BData.get());
+              _id1BTexture->uploadPixelsToTexture(
+                  width, height, GL_RED_INTEGER, GL_UNSIGNED_INT, rowIds1BData.get());
               _shader->setSamplerAttribute("id1BSampler", _id1BTexture);
               _shader->setUniformAttribute("useIdBSampler", (int)1);
             } else {
@@ -349,11 +331,8 @@ void DistributedRenderBufferCompositor::render(
             }
             auto tableIdData = itr->second.getUncompressedTableIds(width, height);
             CHECK(tableIdData);
-            _id2Texture->uploadPixelsToTexture(bufferData.width,
-                                               bufferData.height,
-                                               GL_RED_INTEGER,
-                                               GL_INT,
-                                               tableIdData.get());
+            _id2Texture->uploadPixelsToTexture(
+                width, height, GL_RED_INTEGER, GL_INT, tableIdData.get());
             _shader->setSamplerAttribute("id2Sampler", _id2Texture);
           }
 

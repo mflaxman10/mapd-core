@@ -591,7 +591,8 @@ void convert_raw_pixel_data(TRawPixelData& thrift_raw_pixel_data,
   thrift_raw_pixel_data.height = raw_render_data.height;
   for (auto& passItr : raw_render_data.passData) {
     TRawRenderPassDataResult thrift_pass_data;
-    thrift_pass_data.num_channels = passItr.second.numChannels;
+    thrift_pass_data.num_pixel_channels = passItr.second.numPixelChannels;
+    thrift_pass_data.num_pixel_samples = passItr.second.numPixelSamples;
 
     thrift_pass_data.pixels =
         std::string((char*)&passItr.second.pixels[0],

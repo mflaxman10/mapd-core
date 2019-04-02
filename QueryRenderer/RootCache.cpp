@@ -1895,17 +1895,7 @@ DistributedRenderBufferCompositor& RootCache::getDistributedCompositor(
   if (!distCompPtr) {
     auto itr = perGpuData.begin();
     auto fbo = (*itr)->getRenderFramebuffer();
-    if (fbo->getNumSamples() > 1) {
-      // hijack the framebuffer used for anti-aliasing
-      // as the distributed framebuffer since it will have 1 sample and won't be used
-      // during anti-aliasing passes during distributed compositing
-      fbo = (*itr)->getAntiAliasingFramebuffer();
-    }
-    RUNTIME_EX_ASSERT(fbo && fbo->getNumSamples() == 1,
-                      "Cannot create distributed render buffer compositor. Framebuffer "
-                      "to use for the compositor has " +
-                          std::to_string(fbo->getNumSamples()) +
-                          " samples. It needs to be a 1 sample fbo.");
+    CHECK(fbo->getNumSamples() == 4);  // until [BE-3318] is done
     distCompPtr = std::make_unique<DistributedRenderBufferCompositor>(*fbo, shaderMgr);
   }
   return *distCompPtr;

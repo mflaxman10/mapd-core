@@ -6,7 +6,7 @@ layout(location = 1) out uint idA;
 layout(location = 2) out uint idB;
 layout(location = 3) out int tableId;
 
-uniform sampler2D rgbaSampler;
+uniform sampler2DArray rgbaSamplerArray;
 uniform usampler2D id1ASampler;
 uniform usampler2D id1BSampler;
 uniform isampler2D id2Sampler;
@@ -17,13 +17,14 @@ layout(std140) uniform DISTRIBUTED_COMPOSITOR_FRAG_UBO_TYPE {
 
 subroutine void compositeFunc();
 subroutine uniform compositeFunc Compositor;
+
 subroutine(compositeFunc) void compositeColor() {
   ivec2 coord = ivec2(gl_FragCoord.xy);
-  vec4 srcColor = texelFetch(rgbaSampler, coord, 0);
+  vec4 srcColor = texelFetch(rgbaSamplerArray, ivec3(coord, gl_SampleID), 0);
   if (srcColor.a == 0.0) {
     discard;
   }
-  // NOTE: the color from the rgbaSampler should be premultiplied
+  // NOTE: the color from the rgbaSamplerArray should be premultiplied
   color = srcColor;
   idA = texelFetch(id1ASampler, coord, 0).r;
   if (useIdBSampler != 0) {

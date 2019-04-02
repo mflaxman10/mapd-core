@@ -340,5 +340,44 @@ void GLTexture2d::getPixels(const GLenum pixelFormat,
   }
 }
 
+void GLTexture2d::getPixels(const uint32_t width,
+                            const uint32_t height,
+                            const GLenum pixelFormat,
+                            const GLenum pixelType,
+                            GLvoid* pixelData,
+                            const GLsizei bufSize,
+                            const uint32_t startx,
+                            const uint32_t starty) {
+  // TODO(croot): check that the pixel format/type of the pbo is compatible with
+  // the internal format of the GLTexture2dArray
+  CHECK(pixelFormat == _pixelFormat && pixelType == _pixelType);
+
+  // TODO(croot): should we templatize this function so that the pixelFormat/type are
+  // implied? Doing so could also indicate size. Otherwise it's up to the user
+  // here to make sure pixelData is properly allocated to handle the pixel transfer.
+  // If not, a crash will likely ensue.
+
+  // TODO(croot): Should we take into account GL_PACK_ALIGNMENT parameters?
+  RUNTIME_EX_ASSERT(_numSamples == 1,
+                    "Cannot get pixels from a multi-sampled 2d texture");
+
+  CHECK(_target == GL_TEXTURE_2D);
+
+  // we use the bindless glGetTextureSubImage, so no need to change the binding
+
+  MAPD_CHECK_GL_ERROR(glGetTextureSubImage(_textureId,
+                                           0,
+                                           startx,
+                                           starty,
+                                           0,
+                                           width,
+                                           height,
+                                           1,
+                                           pixelFormat,
+                                           pixelType,
+                                           bufSize,
+                                           pixelData));
+}
+
 }  // namespace GL
 }  // namespace GfxDriver

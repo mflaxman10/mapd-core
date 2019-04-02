@@ -36,7 +36,7 @@ class DistributedRenderBufferCompositor {
   ::GfxDriver::GL::GLShaderShPtr _shader;
   ::GfxDriver::GL::GLVertexArrayShPtr _vao;
 
-  ::GfxDriver::GL::GLTexture2dShPtr _rgbaTexture;
+  ::GfxDriver::GL::GLTexture2dArrayShPtr _rgbaTextureArray;
   ::GfxDriver::GL::GLTexture2dShPtr _id1ATexture;
   ::GfxDriver::GL::GLTexture2dShPtr _id1BTexture;
   ::GfxDriver::GL::GLTexture2dShPtr _id2Texture;
@@ -44,6 +44,8 @@ class DistributedRenderBufferCompositor {
   ::GfxDriver::GL::GLShaderShPtr _accumulatorShader;
   ::GfxDriver::GL::GLTexture2dArrayShPtr _accumulationCpTextureArray;
   ::GfxDriver::GL::GLTexture2dArrayShPtr _accumulationTextureArray;
+
+  uint32_t _numSamples;
 
   // TODO(croot): do depth
 

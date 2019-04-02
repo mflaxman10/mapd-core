@@ -260,18 +260,21 @@ using QueryExecCB = std::function<RenderQueryExecuteData(RenderQueryExecuteTimer
                                                          bool)>;
 
 struct RawPassData {
-  int numChannels;
+  int numPixelChannels;
+  int numPixelSamples;
   std::vector<uint8_t> pixels;
   std::vector<uint8_t> accumData;
   std::vector<uint8_t> rowIdsA;
   std::vector<uint8_t> rowIdsB;
   std::vector<uint8_t> tableIds;
 
-  RawPassData(const int width, const int height) : numChannels(0) {}
+  RawPassData(const int width, const int height)
+      : numPixelChannels(0), numPixelSamples(0) {}
 
   RawPassData(const int width,
               const int height,
-              const int numChannels,
+              const int numPixelChannels,
+              const int numPixelSamples,
               const std::shared_ptr<unsigned char>& inPixels,
               const std::shared_ptr<uint32_t>& inRowIdsA,
               const std::shared_ptr<uint32_t>& inRowIdsB,
@@ -279,12 +282,14 @@ struct RawPassData {
 
   RawPassData(const int width,
               const int height,
-              const int numChannels,
+              const int numPixelChannels,
+              const int numPixelSamples,
               const std::vector<uint8_t>&& inPixels,
               const std::vector<uint8_t>&& inRowIdsA,
               const std::vector<uint8_t>&& inRowIdsB,
               const std::vector<uint8_t>&& inTableIds)
-      : numChannels(numChannels)
+      : numPixelChannels(numPixelChannels)
+      , numPixelSamples(numPixelSamples)
       , pixels(std::move(inPixels))
       , rowIdsA(std::move(inRowIdsA))
       , rowIdsB(std::move(inRowIdsB))
@@ -306,7 +311,8 @@ struct RawPassData {
               const std::vector<uint8_t>&& inRowIdsA,
               const std::vector<uint8_t>&& inRowIdsB,
               const std::vector<uint8_t>&& inTableIds)
-      : numChannels(0)
+      : numPixelChannels(0)
+      , numPixelSamples(0)
       , accumData(std::move(inAccumData))
       , rowIdsA(std::move(inRowIdsA))
       , rowIdsB(std::move(inRowIdsB))
@@ -354,7 +360,8 @@ struct RawRenderData {
   void addColorRenderPass(const int passIdx,
                           const int passWidth,
                           const int passHeight,
-                          const int numChannels,
+                          const int numPixelChannels,
+                          const int numPixelSamples,
                           const std::shared_ptr<unsigned char>& inPixels,
                           const std::shared_ptr<uint32_t>& inRowIdsA = nullptr,
                           const std::shared_ptr<uint32_t>& inRowIdsB = nullptr,
@@ -363,7 +370,8 @@ struct RawRenderData {
   void addCompressedColorRenderPass(const int passIdx,
                                     const int passWidth,
                                     const int passHeight,
-                                    const int numChannels,
+                                    const int numPixelChannels,
+                                    const int numPixelSamples,
                                     std::vector<uint8_t>&& pixels,
                                     std::vector<uint8_t>&& rowIdsA,
                                     std::vector<uint8_t>&& rowIdsB,

@@ -2,12 +2,12 @@ cmake_minimum_required(VERSION 3.7)
 
 # Copied from main product CMakeLists.txt
 set(MAPD_VERSION_MAJOR "4")
-set(MAPD_VERSION_MINOR "5")
+set(MAPD_VERSION_MINOR "6")
 set(MAPD_VERSION_PATCH "0")
 set(MAPD_VERSION_EXTRA "prod")
 
 set(MAPD_VERSION_ODBC_MAJOR "3")
-set(MAPD_VERSION_ODBC_MINOR "13")
+set(MAPD_VERSION_ODBC_MINOR "14")
 set(MAPD_VERSION_ODBC_PATCH "000")
 set(MAPD_VERSION_ODBC_EXTRA "0000")
 set(MAPD_VERSION_ODBC_RAW "${MAPD_VERSION_ODBC_MAJOR}.${MAPD_VERSION_ODBC_MINOR}.${MAPD_VERSION_ODBC_PATCH}.${MAPD_VERSION_ODBC_EXTRA}")
@@ -62,6 +62,12 @@ if(MSVC)
 else()
   find_package(Boost REQUIRED COMPONENTS filesystem program_options thread system REQUIRED)
   find_package(Thrift REQUIRED)
+endif()
+
+if("${Thrift_VERSION}" VERSION_LESS "0.11.0")
+  add_definitions("-DHAVE_THRIFT_BOOST_SHAREDPTR")
+else()
+  add_definitions("-DHAVE_THRIFT_STD_SHAREDPTR")
 endif()
 
 add_custom_command(

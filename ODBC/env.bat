@@ -6,7 +6,7 @@ goto body
 set BITNESS=32
 :body
 echo Building for %BITNESS%
-set PATH=%PATH%;c:\opt\thrift\0.10.0\;c:\opt\cmake\11\bin;
+set PATH=%PATH%;c:\opt\thrift\0.11.0\x64\bin;c:\opt\cmake\11\bin;
 set PATH=%PATH%;c:\opt\Python27
 set PATH=%PATH%;c:\opt\7-Zip
 
@@ -20,7 +20,7 @@ set BOOST_ROOT=c:\opt\boost\boost_1_68_0\include\boost-1_68
 ::BOOST_LIB used in mapd build and is common to 32/64 bit
 set BOOST=c:\opt\boost\boost_1_68_0
 
-set THRIFT_ROOT=c:\opt\thrift\0.10.0\
+set THRIFT_ROOT=c:\opt\thrift\0.11.0\
 set THRIFT_LIB_ROOT=%THRIFT_ROOT%\x%BITNESS%\
 
 set SIMBAENGINE_DIR=C:\opt\Simba\SimbaEngineSDK\10.1\DataAccessComponents

@@ -23,12 +23,12 @@ using namespace ::apache::thrift::transport;
  * the underlying Thrift objects used in the connection.
  */
 
-boost::shared_ptr<TTransport> get_transport(
+mapd::shared_ptr<TTransport> get_transport(
     MapDPersistentClient::Protocol_type protocol_type,
     std::string& host,
     int port,
     std::string& server_certificate_file) {
-  boost::shared_ptr<TTransport> transport;
+  mapd::shared_ptr<TTransport> transport;
   if (protocol_type == MapDPersistentClient::Protocol_type::binary) {
     transport = openBufferedClientTransport(host, port, server_certificate_file);
   } else {
@@ -38,10 +38,10 @@ boost::shared_ptr<TTransport> get_transport(
   return transport;
 }
 
-boost::shared_ptr<TProtocol> get_protocol(
+mapd::shared_ptr<TProtocol> get_protocol(
     MapDPersistentClient::Protocol_type protocol_type,
-    boost::shared_ptr<TTransport> transport) {
-  boost::shared_ptr<TProtocol> protocol;
+    mapd::shared_ptr<TTransport> transport) {
+  mapd::shared_ptr<TProtocol> protocol;
   if (protocol_type == MapDPersistentClient::Protocol_type::binary) {
     protocol.reset(new TBinaryProtocol(transport));
   } else {
@@ -115,10 +115,10 @@ void MapDPersistentClient::connect() {
 void MapDPersistentClient::set_connection() {
   std::stringstream e_stream;
   try {
-    boost::shared_ptr<TTransport> transport =
+    mapd::shared_ptr<TTransport> transport =
         get_transport(m_protocol_type, m_server, m_port, m_server_certificate_file);
-    boost::shared_ptr<TProtocol> protocol = get_protocol(m_protocol_type, transport);
-    m_mapd_client = boost::shared_ptr<MapDClient>(new MapDClient(protocol));
+    mapd::shared_ptr<TProtocol> protocol = get_protocol(m_protocol_type, transport);
+    m_mapd_client = mapd::shared_ptr<MapDClient>(new MapDClient(protocol));
   } catch (TMapDException& e) {
     e_stream << "host[" << m_server << "] port [" << m_port << "]"
              << "Error Reason(" << e.what() << ")";

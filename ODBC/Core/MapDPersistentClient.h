@@ -1,5 +1,6 @@
 #ifndef _MAPD_PERSISTENT_CLIENT_H_
 #define _MAPD_PERSISTENT_CLIENT_H_
+#include "Shared/mapd_shared_ptr.h"
 #include "UltraLight.h"
 #include "gen-cpp/MapD.h"
 class MapDPersistentClient;
@@ -44,12 +45,12 @@ class MapDPersistentClient {
   void load_table_binary_columnar(const std::string& table_name,
                                   const std::vector<TColumn>& cols);
 
-  boost::shared_ptr<apache::thrift::transport::TTransport> m_transport;
-  boost::shared_ptr<MapDClient> m_mapd_client;
+  mapd::shared_ptr<apache::thrift::transport::TTransport> m_transport;
+  mapd::shared_ptr<MapDClient> m_mapd_client;
 
  private:
   TSessionId m_sessionId;
-  boost::shared_ptr<apache::thrift::protocol::TProtocol> m_protocol;
+  mapd::shared_ptr<apache::thrift::protocol::TProtocol> m_protocol;
   std::string m_user;
   std::string m_passwd;
   std::string m_dbname;

@@ -391,6 +391,9 @@ void InstallDriver(HWND hwndDlg, boost::filesystem::path& path) {
                      MB_OKCANCEL);
 
   std::string dq = "\"";
+  if (ret != IDCANCEL) {
+    system((dq + std::string(sourcePath) + std::string("vcredist_x64.exe") + dq).c_str());
+  }
 
   if (!GetEnvironmentVariable("systemroot", outPath, MAX_PATH))
     strcpy_s(outPath, MAX_PATH, "C:\\Windows");

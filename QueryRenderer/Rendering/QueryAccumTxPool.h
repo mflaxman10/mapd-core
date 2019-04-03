@@ -126,9 +126,6 @@ class QueryAccumTxPool {
   ::GfxDriver::GL::GLShaderShPtr stdDevShaderPtr;
   ::GfxDriver::GL::GLShaderShPtr stdDevArrShaderPtr;
 
-  ::GfxDriver::GL::GLVertexBufferShPtr rectvbo;
-  ::GfxDriver::GL::GLVertexArrayShPtr vao;
-
   struct ChangeLastUsedTime {
     ChangeLastUsedTime() : new_time(getCurrentTimeMS()) {}
     void operator()(std::shared_ptr<TxContainer>& container) {

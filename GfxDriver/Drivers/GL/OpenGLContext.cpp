@@ -27,6 +27,14 @@ OpenGLContext* OpenGLContext::getGLFromDevice(const DeviceContext& deviceContext
 OpenGLContext::OpenGLContext(const BaseDriver& driver, const RendererSettings& settings)
     : DeviceContext(settings), _bindState() {}
 
+OpenGLContext::~OpenGLContext() {
+  // destroy empty VAO (with this context active)
+  if (_emptyVAO) {
+    DeviceContext::ContextGuard ctx_guard(this, true);
+    MAPD_CHECK_GL_ERROR(glDeleteVertexArrays(1, &_emptyVAO));
+  }
+}
+
 GLResourceManager& OpenGLContext::getResourceManager() const {
   RUNTIME_EX_ASSERT(
       _glRsrcMgrPtr != nullptr,
@@ -605,6 +613,40 @@ void OpenGLContext::drawInstancedIndexBuffers(const GLenum primitiveMode,
       BUFFER_OFFSET(startInstancedIndex * ibo->getIndexTypeByteSize()),
       numInstances,
       startInstancesIndex));
+}
+
+void OpenGLContext::drawFullscreenQuad() {
+  // fetch the raw current bindings
+  GLint vbo_id = 0;
+  GLint ibo_id = 0;
+  GLint vao_id = 0;
+  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &vbo_id));
+  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_ELEMENT_ARRAY_BUFFER_BINDING, &ibo_id));
+  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao_id));
+
+  // restore at all costs
+  ScopeGuard restore_bindings = [&]() {
+    // restore the raw previous bindings (if any)
+    MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, vbo_id));
+    MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo_id));
+    MAPD_CHECK_GL_ERROR(glBindVertexArray(vao_id));
+  };
+
+  // lazy-create the local empty VAO to use
+  if (_emptyVAO == gl::GL_NONE) {
+    MAPD_CHECK_GL_ERROR(glGenVertexArrays(1, &_emptyVAO));
+    CHECK(_emptyVAO != GL_NONE);
+  }
+
+  // clear the raw vertex and index bindings
+  MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, 0));
+  MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0));
+
+  // draw the triangle with the local empty VAO bound manually
+  MAPD_CHECK_GL_ERROR(glBindVertexArray(_emptyVAO));
+  MAPD_CHECK_GL_ERROR(glDrawArrays(GL_TRIANGLES, 0, 3));
+
+  // original state will be restored by the ScopeGuard
 }
 
 void OpenGLContext::getReadFramebufferPixels(const GLenum readBuffer,

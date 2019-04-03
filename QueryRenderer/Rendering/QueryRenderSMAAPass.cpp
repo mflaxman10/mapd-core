@@ -103,33 +103,7 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
 
   _buildShaders(rsrcMgr);
 
-  float fwidth = static_cast<float>(width);
-  float fheight = static_cast<float>(height);
-
-  auto bufferLayout = std::make_shared<::GfxDriver::GL::GLInterleavedBufferLayout>();
-
-  bufferLayout->addAttribute<float, 2>("pos");
-  bufferLayout->addAttribute<float, 2>("texcoord");
-  _rectvbo = rsrcMgr.createVertexBuffer<float>({0.0,
-                                                0.0,
-                                                0.0,
-                                                0.0,
-                                                fwidth,
-                                                0.0,
-                                                1.0,
-                                                0.0,
-                                                0.0,
-                                                fheight,
-                                                0.0,
-                                                1.0,
-                                                fwidth,
-                                                fheight,
-                                                1.0,
-                                                1.0},
-                                               bufferLayout);
-
   glContext->bindShader(_edgeDetectionShader);
-  _vao = rsrcMgr.createVertexArray({{_rectvbo, {}}});
 
   _areaTex = rsrcMgr.createTexture2d(AREATEX_WIDTH,
                                      AREATEX_HEIGHT,
@@ -266,37 +240,9 @@ void QueryRenderSMAAPass::resize(size_t width, size_t height) {
     _separateMSFbo->resize(width, height);
   }
 
+  // why is this done here?
   auto glContext = _getOpenGLContext();
-  auto& rsrcMgr = glContext->getResourceManager();
-
-  // rebuild the vbo -- this is done because we may only render within a subimage of the
-  // full fbo in a multi-user environment. Therefore we should do the
-  // NDC transform in the vertex shader to keep pixels in the right place.
-  float fwidth = static_cast<float>(width);
-  float fheight = static_cast<float>(height);
-  auto bufferLayout = std::make_shared<::GfxDriver::GL::GLInterleavedBufferLayout>();
-  bufferLayout->addAttribute<float, 2>("pos");
-  bufferLayout->addAttribute<float, 2>("texcoord");
-  _rectvbo = rsrcMgr.createVertexBuffer<float>({0.0,
-                                                0.0,
-                                                0.0,
-                                                0.0,
-                                                fwidth,
-                                                0.0,
-                                                1.0,
-                                                0.0,
-                                                0.0,
-                                                fheight,
-                                                0.0,
-                                                1.0,
-                                                fwidth,
-                                                fheight,
-                                                1.0,
-                                                1.0},
-                                               bufferLayout);
-
   glContext->bindShader(_edgeDetectionShader);
-  _vao->initialize({{_rectvbo, {}}});
 }
 
 void QueryRenderSMAAPass::runSeparateMSPass(
@@ -327,10 +273,7 @@ void QueryRenderSMAAPass::runSeparateMSPass(
       "texture. It must be a 2D "
       "texture");
 
-  auto fwidth = static_cast<float>(width);
-  auto fheight = static_cast<float>(height);
-
-  std::array<float, 4> viewportMetrics({1.0f / fwidth, 1.0f / fheight, fwidth, fheight});
+  std::array<float, 2> viewportScaling({1.0f, 1.0f});
 
   const auto blendEnabled = glContext->getAttr<bool>(GL_BLEND);
   const auto multisampleEnabled = glContext->getAttr<bool>(GL_MULTISAMPLE);
@@ -339,11 +282,11 @@ void QueryRenderSMAAPass::runSeparateMSPass(
   glContext->bindFramebuffer(_separateMSFbo, ::GfxDriver::GL::FboBind::READ_AND_DRAW);
   glContext->clearAll();
   glContext->bindShader(_separateMSShader);
-  glContext->bindVertexArray(_vao);
-  _separateMSShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS_vert",
-                                                               viewportMetrics);
+  _separateMSShader->setUniformAttribute<std::array<float, 2>>("VIEWPORT_SCALING",
+                                                               viewportScaling);
   _separateMSShader->setSamplerAttribute("colorTex", inputRsrcTex);
-  glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
+
+  glContext->drawFullscreenQuad();
 
   // TODO(croot): push/pop state
   glContext->setEnabled(GL_BLEND, blendEnabled);
@@ -407,6 +350,8 @@ void QueryRenderSMAAPass::runPass(size_t width,
   std::array<float, 4> fullviewportMetrics(
       {1.0f / fullwidth, 1.0f / fullheight, fullwidth, fullheight});
 
+  std::array<float, 2> viewportScaling({fullwidth / width, fullheight / height});
+
   const auto currEnableBlend = glContext->getAttr<bool>(GL_BLEND);
   const auto currEnableDepth = glContext->getAttr<bool>(GL_DEPTH_TEST);
   const auto currClearColor = glContext->getAttrv<float, 4>(GL_COLOR_CLEAR_VALUE);
@@ -433,11 +378,10 @@ void QueryRenderSMAAPass::runPass(size_t width,
     _separateMSFbo->activateEnabledAttachmentsForDrawing();
     glContext->clearAll();
     glContext->bindShader(_separateMSShader);
-    glContext->bindVertexArray(_vao);
-    _separateMSShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS_vert",
-                                                                 viewportMetrics);
+    _separateMSShader->setUniformAttribute<std::array<float, 2>>("VIEWPORT_SCALING",
+                                                                 viewportScaling);
     _separateMSShader->setSamplerAttribute("colorTex", inputRsrcTex);
-    glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
+    glContext->drawFullscreenQuad();
   }
 
   for (size_t i = 0; i < inputFbo->getNumSamples(); ++i) {
@@ -452,14 +396,13 @@ void QueryRenderSMAAPass::runPass(size_t width,
     glContext->clearAll();
 
     glContext->bindShader(_edgeDetectionShader);
-    glContext->bindVertexArray(_vao);
 
     _edgeDetectionShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS",
                                                                     viewportMetrics);
     _edgeDetectionShader->setUniformAttribute<std::array<float, 4>>(
-        "SMAA_RT_METRICS_vert", viewportMetrics);
-    _edgeDetectionShader->setUniformAttribute<std::array<float, 4>>(
         "FULL_SMAA_RT_METRICS", fullviewportMetrics);
+    _edgeDetectionShader->setUniformAttribute<std::array<float, 2>>("VIEWPORT_SCALING",
+                                                                    viewportScaling);
     _edgeDetectionShader->setSamplerAttribute("colorTex", inputRsrcTex);
 
     switch (_edgeDetectType) {
@@ -478,21 +421,20 @@ void QueryRenderSMAAPass::runPass(size_t width,
                          " is not supported yet.");
     }
 
-    glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
+    glContext->drawFullscreenQuad();
 
     // now run the blending weight calculation pass
     glContext->bindFramebuffer(_blendingWeightFbo,
                                ::GfxDriver::GL::FboBind::READ_AND_DRAW);
     glContext->clearAll();
     glContext->bindShader(_blendingWeightShader);
-    glContext->bindVertexArray(_vao);
 
     _blendingWeightShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS",
                                                                      viewportMetrics);
     _blendingWeightShader->setUniformAttribute<std::array<float, 4>>(
-        "SMAA_RT_METRICS_vert", viewportMetrics);
-    _blendingWeightShader->setUniformAttribute<std::array<float, 4>>(
         "FULL_SMAA_RT_METRICS", fullviewportMetrics);
+    _blendingWeightShader->setUniformAttribute<std::array<float, 2>>("VIEWPORT_SCALING",
+                                                                     viewportScaling);
     if (doMultisample) {
       _blendingWeightShader->setUniformAttribute<std::array<float, 4>>(
           "subsampleIndices", _subsampleIndices[i]);
@@ -501,7 +443,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
     _blendingWeightShader->setSamplerAttribute("areaTex", _areaTex);
     _blendingWeightShader->setSamplerAttribute("searchTex", _searchTex);
 
-    glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
+    glContext->drawFullscreenQuad();
 
     // now do the neighborhood blend pass
     glContext->bindFramebuffer(outputFbo, ::GfxDriver::GL::FboBind::READ_AND_DRAW);
@@ -511,7 +453,6 @@ void QueryRenderSMAAPass::runPass(size_t width,
     outputFbo->activateEnabledAttachmentsForDrawing();
 
     glContext->bindShader(_neighborhoodBlendShader);
-    glContext->bindVertexArray(_vao);
 
     if (i > 0) {
       glContext->enable(GL_BLEND);
@@ -533,13 +474,13 @@ void QueryRenderSMAAPass::runPass(size_t width,
     _neighborhoodBlendShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS",
                                                                         viewportMetrics);
     _neighborhoodBlendShader->setUniformAttribute<std::array<float, 4>>(
-        "SMAA_RT_METRICS_vert", viewportMetrics);
-    _neighborhoodBlendShader->setUniformAttribute<std::array<float, 4>>(
         "FULL_SMAA_RT_METRICS", fullviewportMetrics);
+    _neighborhoodBlendShader->setUniformAttribute<std::array<float, 2>>(
+        "VIEWPORT_SCALING", viewportScaling);
     _neighborhoodBlendShader->setSamplerAttribute("colorTex", inputRsrcTex);
     _neighborhoodBlendShader->setSamplerAttribute("blendTex", _blendingWeightTex);
 
-    glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
+    glContext->drawFullscreenQuad();
   }
 
   // TODO(croot): reset rendering state, use some kind of state stack.

@@ -22,7 +22,7 @@ namespace GL {
 class OpenGLContext : public DeviceContext {
  public:
   OpenGLContext(const BaseDriver& driver, const RendererSettings& settings);
-  ~OpenGLContext() override {}
+  ~OpenGLContext() override;
 
   // TODO(scb) - this function will strip away the constness and perform the
   // required down cast to get an OpenGLContext pointer that can be used in QRM.
@@ -229,6 +229,8 @@ class OpenGLContext : public DeviceContext {
                                  const uint32_t startInstancesIndex = 0,
                                  int32_t numInstances = -1);
 
+  void drawFullscreenQuad();
+
   void getReadFramebufferPixels(const gl::GLenum attachment,
                                 const uint32_t startx,
                                 const uint32_t starty,
@@ -276,6 +278,11 @@ class OpenGLContext : public DeviceContext {
   void _createResourceManager() final;
 
   GLBindState _bindState;
+
+  // empty VAO to use for full-screen quads
+  // manage as a raw GL object because we are
+  // going to remove the GLVertexArray class
+  gl::GLuint _emptyVAO = 0;
 };
 
 // specializations

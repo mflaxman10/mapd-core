@@ -32,9 +32,7 @@ class DistributedRenderBufferCompositor {
 
   ::GfxDriver::ShaderCompiler::ShaderManager& _shaderMgr;
 
-  ::GfxDriver::GL::GLVertexBufferShPtr _rectvbo;
   ::GfxDriver::GL::GLShaderShPtr _shader;
-  ::GfxDriver::GL::GLVertexArrayShPtr _vao;
 
   ::GfxDriver::GL::GLTexture2dArrayShPtr _rgbaTextureArray;
   ::GfxDriver::GL::GLTexture2dShPtr _id1ATexture;

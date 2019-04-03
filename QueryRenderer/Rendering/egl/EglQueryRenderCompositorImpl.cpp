@@ -316,13 +316,6 @@ void EglQueryRenderCompositorImpl::_initResources(
   auto& rsrcMgr = glContext->getResourceManager();
   auto& shaderMgr = queryRenderManager->getShaderManager();
 
-  // create a rectangle vertex buffer that will cover the entire buffer
-  // and textured with the textures from all the gpus
-  auto bufferLayout = std::make_shared<GLInterleavedBufferLayout>();
-  bufferLayout->addAttribute<float, 2>("pos");
-  _rectvbo = rsrcMgr.createVertexBuffer<float>(
-      {-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
-
   std::string fragSrc;
 
   const auto numSamples = getNumSamples();
@@ -347,8 +340,6 @@ void EglQueryRenderCompositorImpl::_initResources(
   _shader->setSamplerTextureImageUnit("id1AArraySampler", lastUsedImgUnit + 1);
   _shader->setSamplerTextureImageUnit("id1BArraySampler", lastUsedImgUnit + 2);
   _shader->setSamplerTextureImageUnit("id2ArraySampler", lastUsedImgUnit + 3);
-
-  _vao = rsrcMgr.createVertexArray({{_rectvbo, {}}});
 
   size_t width = getWidth();
   size_t height = getHeight();
@@ -949,7 +940,6 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
     _accumulatorShader->setImageLoadStoreAttribute("inTxPixelCounter",
                                                    _accumulationTextureArray);
     _accumulatorShader->setUniformAttribute("numAccumTextures", textures.size());
-    glContext->bindVertexArray(_vao);
 
     // NOTE: the blend equations should have been set in QueryRenderer
     glContext->enable(static_cast<gl::GLenum>(GL_BLEND));
@@ -961,7 +951,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
 
     glContext->setViewport(0, 0, width, height);
 
-    glContext->drawVertexBuffers(static_cast<gl::GLenum>(GL_TRIANGLE_STRIP));
+    glContext->drawFullscreenQuad();
 
     // TODO(croot): push/pop state
     glContext->setEnabled(static_cast<gl::GLenum>(GL_MULTISAMPLE), multisampleEnabled);
@@ -1185,7 +1175,6 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
   }
 
   glContext->bindShader(_shader);
-  glContext->bindVertexArray(_vao);
 
   // we're doing the blending manually in the shader, so disable any blending here
   // TODO(croot): but what about multiple passes? Is this going to work then?
@@ -1217,7 +1206,8 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
 
   _shader->setSubroutine(
       "Compositor", (accumulatorScalePtr ? "compositeAccumulatorIds" : "compositeColor"));
-  glContext->drawVertexBuffers(static_cast<gl::GLenum>(GL_TRIANGLE_STRIP));
+
+  glContext->drawFullscreenQuad();
 
   if (_passCompleteOverrideCB) {
     _passCompleteOverrideCB(renderUsedGpus,

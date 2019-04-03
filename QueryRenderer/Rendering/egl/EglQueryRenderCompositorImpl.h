@@ -115,9 +115,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
 
   const ::GfxDriver::DeviceContext& _deviceContext;
 
-  ::GfxDriver::GL::GLVertexBufferShPtr _rectvbo;
   ::GfxDriver::GL::GLShaderShPtr _shader;
-  ::GfxDriver::GL::GLVertexArrayShPtr _vao;
 
   std::vector<::GfxDriver::GL::GLTexture2dArrayShPtr> _rgbaTextureArrays;
   std::vector<CUgraphicsResource> _rgbaRsrcs;

@@ -256,12 +256,7 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(
     extentsArrShaderPtr->setSamplerAttribute("inTxArrayPixelCounter", txArray);
   }
 
-  // TODO(croot): binding the vao here should still work as it has the
-  // same vbo bindings as the accumulator2ndPassShader, but
-  // this subverts the vao creation API, which implies a binding with
-  // a specific shader, or does it?
-  glContext->bindVertexArray(vao);
-  glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
+  glContext->drawFullscreenQuad();
 
   if (calcStdDev) {
     // flushing to make sure all commands from the above extents pass complete
@@ -287,12 +282,7 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(
       stdDevArrShaderPtr->setSamplerAttribute("inTxArrayPixelCounter", txArray);
     }
 
-    // TODO(croot): binding the vao here should still work as it has the
-    // same vbo bindings as the accumulator2ndPassShader, but
-    // this subverts the vao creation API, which implies a binding with
-    // a specific shader, or does it?
-    glContext->bindVertexArray(vao);
-    glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
+    glContext->drawFullscreenQuad();
   }
 
   std::array<unsigned int, 5> extents({0, 0, 0, 0, 0});
@@ -360,22 +350,6 @@ QueryAccumTxPool::_getInactiveExtentsTxInternal(
       stdDevArrShaderPtr =
           _rsrcMgr.createShader(vertSrc, AccumulatorTx_FindStdDev_frag::get(true));
     }
-  }
-
-  if (!rectvbo) {
-    CHECK(!vao && (extentsShaderPtr || extentsArrShaderPtr));
-    auto bufferLayout = std::make_shared<::GfxDriver::GL::GLInterleavedBufferLayout>();
-    bufferLayout->addAttribute<float, 2>("pos");
-
-    rectvbo = _rsrcMgr.createVertexBuffer<float>(
-        {-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
-    auto glContext = OpenGLContext::getGLFromDevice(_deviceContext);
-    if (tx) {
-      glContext->bindShader(extentsShaderPtr);
-    } else if (txArray) {
-      glContext->bindShader(extentsArrShaderPtr);
-    }
-    vao = _rsrcMgr.createVertexArray({{rectvbo, {}}});
   }
 
   if (_inactiveExtentTxQueue.size() == 0) {

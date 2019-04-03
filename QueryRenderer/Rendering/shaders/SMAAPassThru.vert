@@ -1,16 +1,15 @@
 #version 450 core
 
-in vec2 pos;
-in vec2 texcoord;
-
 out vec2 fTexCoord;
 
 layout(std140) uniform SMAA_PASS_THRU_VERT_UBO_TYPE {
-  vec4 SMAA_RT_METRICS_vert;
+  vec2 VIEWPORT_SCALING;
 };
 
-void main(void)
-{
-    fTexCoord = texcoord;
-    gl_Position = vec4(pos.xy * SMAA_RT_METRICS_vert.xy * 2 - 1, 0.5, 1.0);
+void main() {
+  float x = float((gl_VertexID & 1) << 2);
+  float y = float((gl_VertexID & 2) << 1);
+  fTexCoord = vec2(x * 0.5, y * 0.5);
+  gl_Position = vec4((x * VIEWPORT_SCALING.x) - 1.0, (y * VIEWPORT_SCALING.y) - 1.0, 0.5, 1.0);
 }
+

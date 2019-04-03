@@ -155,18 +155,12 @@ class ScaleAccumRender::PerGpuData : public BasePerGpuData {
   std::vector<::GfxDriver::GL::GLTexture2dShPtr> accumulatorTexPtrArray;
 
   ::GfxDriver::GL::GLShaderShPtr accumulator2ndPassShaderPtr;
-  ::GfxDriver::GL::GLVertexBufferShPtr rectvbo;
-  ::GfxDriver::GL::GLVertexArrayShPtr vao;
 
   explicit PerGpuData(
       RootPerGpuData& rootData,
-      const ::GfxDriver::GL::GLShaderShPtr& accumulator2ndPassShaderPtr = nullptr,
-      const ::GfxDriver::GL::GLVertexBufferShPtr& rectvbo = nullptr,
-      const ::GfxDriver::GL::GLVertexArrayShPtr& vao = nullptr)
+      const ::GfxDriver::GL::GLShaderShPtr& accumulator2ndPassShaderPtr = nullptr)
       : BasePerGpuData(rootData)
-      , accumulator2ndPassShaderPtr(accumulator2ndPassShaderPtr)
-      , rectvbo(rectvbo)
-      , vao(vao) {}
+      , accumulator2ndPassShaderPtr(accumulator2ndPassShaderPtr) {}
 
   ~PerGpuData() override {
     // need to make active to properly delete gpu resources
@@ -777,8 +771,7 @@ void ScaleAccumRender::render(
 
   _prntScale.bindAccumulatorColors(accum_shader, "inColors");
 
-  glContext->bindVertexArray(itr->second.vao);
-  glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
+  glContext->drawFullscreenQuad();
 
   // restore state/multi-sampling
   glContext->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
@@ -840,9 +833,6 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initiali
       return;
     }
 
-    auto bufferLayout = std::make_shared<::GfxDriver::GL::GLInterleavedBufferLayout>();
-    bufferLayout->addAttribute<float, 2>("pos");
-
     for (auto& itr : _ctx.getRootGpuCache().getRootPerGpuData()) {
       auto rtn = _perGpuData.emplace(std::piecewise_construct,
                                      std::forward_as_tuple(itr->getGpuId()),
@@ -855,12 +845,7 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initiali
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&itr->getDeviceContext(), false);
       gpuData.accumulator2ndPassShaderPtr =
           _buildAccumulatorShader(rsrcMgr, textureArraySize);
-
-      gpuData.rectvbo = rsrcMgr.createVertexBuffer<float>(
-          {-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
-
       glContext->bindShader(gpuData.accumulator2ndPassShaderPtr);
-      gpuData.vao = rsrcMgr.createVertexArray({{gpuData.rectvbo, {}}});
     }
 
     ctx.addAccumulatorScale(_prntScale.getName());

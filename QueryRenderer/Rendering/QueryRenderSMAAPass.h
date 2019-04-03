@@ -80,9 +80,6 @@ class QueryRenderSMAAPass {
   std::vector<::GfxDriver::GL::GLTexture2dShPtr> _separateMSTexs;
   std::vector<std::array<float, 4>> _subsampleIndices;
 
-  ::GfxDriver::GL::GLVertexBufferShPtr _rectvbo;
-  ::GfxDriver::GL::GLVertexArrayShPtr _vao;
-
   ::GfxDriver::GL::GLTexture2dShPtr _areaTex;
   ::GfxDriver::GL::GLTexture2dShPtr _searchTex;
 

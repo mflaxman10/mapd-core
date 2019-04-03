@@ -42,13 +42,6 @@ void DistributedRenderBufferCompositor::_initResources() {
   auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
   auto& rsrcMgr = glContext->getResourceManager();
 
-  // create a rectangle vertex buffer that will cover the entire buffer
-  GLInterleavedBufferLayoutShPtr bufferLayout =
-      std::make_shared<GLInterleavedBufferLayout>();
-  bufferLayout->addAttribute<float, 2>("pos");
-  _rectvbo = rsrcMgr.createVertexBuffer<float>(
-      {-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0}, bufferLayout);
-
   std::string fragSrc(_shaderMgr.getTemplate("Rendering/distributedCompositor.frag"));
   _shader = rsrcMgr.createShader(
       _shaderMgr.getTemplate("Rendering/multiGpuComposite.vert"), fragSrc);
@@ -60,8 +53,6 @@ void DistributedRenderBufferCompositor::_initResources() {
   _shader->setSamplerTextureImageUnit("id1ASampler", last_texture_unit + 1);
   _shader->setSamplerTextureImageUnit("id1BSampler", last_texture_unit + 2);
   _shader->setSamplerTextureImageUnit("id2Sampler", last_texture_unit + 3);
-
-  _vao = rsrcMgr.createVertexArray({{_rectvbo, {}}});
 
   auto width = _framebuffer.getWidth();
   auto height = _framebuffer.getHeight();
@@ -156,7 +147,6 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   _accumulatorShader->setImageLoadStoreAttribute("inTxPixelCounter",
                                                  _accumulationTextureArray);
   _accumulatorShader->setUniformAttribute("numAccumTextures", depth);
-  glContext->bindVertexArray(_vao);
 
   // NOTE: the blend equations should have been set in QueryRenderer
   glContext->enable(GL_BLEND);
@@ -166,7 +156,7 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
 
   glContext->setViewport(0, 0, width, height);
 
-  glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
+  glContext->drawFullscreenQuad();
 
   for (auto itr = startDataItr + 1; itr != endDataItr; itr++) {
     auto passItr = itr->passData.find(layerIdx);
@@ -183,7 +173,7 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
                                               GL_RED_INTEGER,
                                               GL_UNSIGNED_INT,
                                               &passAccumData[0]);
-    glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
+    glContext->drawFullscreenQuad();
   }
 
   // TODO(croot): push/pop state
@@ -253,7 +243,6 @@ void DistributedRenderBufferCompositor::render(
   glContext->disable(GL_DEPTH_TEST);
 
   glContext->bindShader(_shader);
-  glContext->bindVertexArray(_vao);
 
   for (int i = passIdxRange[0]; i <= passIdxRange[1]; i++) {
     bool passFound = false;
@@ -290,8 +279,6 @@ void DistributedRenderBufferCompositor::render(
               _framebuffer.setDepthTest(doDepthTest);
               _framebuffer.bind();
               glContext->bindShader(_shader);
-              glContext->bindVertexArray(_vao);
-
               _shader->setSubroutine("Compositor", "compositeAccumulatorIds");
             } else {
               _shader->setSubroutine("Compositor", "compositeColor");
@@ -337,7 +324,7 @@ void DistributedRenderBufferCompositor::render(
           }
 
           if (doHitTest || !isAccumPass) {
-            glContext->drawVertexBuffers(GL_TRIANGLE_STRIP);
+            glContext->drawFullscreenQuad();
           }
         }
       }

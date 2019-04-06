@@ -31,7 +31,7 @@
 #include <vector>
 
 #ifdef MAPD_EDITION_EE
-struct TColSlotContext;
+class TColSlotContext;
 #endif
 
 struct SlotSize {

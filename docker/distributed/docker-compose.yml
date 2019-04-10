@@ -1,42 +1,45 @@
-version: '3'
+version: '2.3'
 
 services:
   aggregator:
-    image: 'mapd/mapd'
+    image: 'omnisci/omnisci-ee-cuda'
+    runtime: 'nvidia'
     ports:
       - 6278:6278
       - 6274:6274
       - 6273:6273
     volumes:
-      - ./config/cluster.conf:/mapd-storage/cluster.conf
-      - ./config/mapd.conf.agg:/mapd-storage/mapd.conf
-      - ./data/data-agg:/mapd-storage/data
+      - ./config/cluster.conf:/omnisci-storage/cluster.conf
+      - ./config/omnisci.conf.agg:/omnisci-storage/omnisci.conf
+      - ./data/data-agg:/omnisci-storage/data
   leaf-1:
-    image: 'mapd/mapd'
+    image: 'omnisci/omnisci-ee-cuda'
+    runtime: 'nvidia'
     ports:
       - 6278
       - 6274
       - 6273
     volumes:
-      - ./config/cluster.conf:/mapd-storage/cluster.conf
-      - ./config/mapd.conf.leaf:/mapd-storage/mapd.conf
-      - ./data/data-1:/mapd-storage/data
+      - ./config/cluster.conf:/omnisci-storage/cluster.conf
+      - ./config/omnisci.conf.leaf:/omnisci-storage/omnisci.conf
+      - ./data/data-1:/omnisci-storage/data
   leaf-2:
-    image: 'mapd/mapd'
+    image: 'omnisci/omnisci-ee-cuda'
+    runtime: 'nvidia'
     ports:
       - 6278
       - 6274
       - 6273
     volumes:
-      - ./config/cluster.conf:/mapd-storage/cluster.conf
-      - ./config/mapd.conf.leaf:/mapd-storage/mapd.conf
-      - ./data/data-2:/mapd-storage/data
+      - ./config/cluster.conf:/omnisci-storage/cluster.conf
+      - ./config/omnisci.conf.leaf:/omnisci-storage/omnisci.conf
+      - ./data/data-2:/omnisci-storage/data
   sds:
-    image: 'mapd/mapd'
+    image: 'omnisci/omnisci-ee-cuda'
     ports:
       - 6277
     command: |
-      /bin/bash -c "mkdir -p /mapd-storage/sds &&
-        /mapd/bin/omnisci_sd_server --path /mapd-storage/sds"
+      /bin/bash -c "mkdir -p /omnisci-storage/sds &&
+        /omnisci/bin/omnisci_sd_server --path /omnisci-storage/sds"
     volumes:
-      - ./data/data-sds:/mapd-storage/sds
+      - ./data/data-sds:/omnisci-storage/sds

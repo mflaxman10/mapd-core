@@ -27,13 +27,7 @@ OpenGLContext* OpenGLContext::getGLFromDevice(const DeviceContext& deviceContext
 OpenGLContext::OpenGLContext(const BaseDriver& driver, const RendererSettings& settings)
     : DeviceContext(settings), _bindState() {}
 
-OpenGLContext::~OpenGLContext() {
-  // destroy empty VAO (with this context active)
-  if (_emptyVAO) {
-    DeviceContext::ContextGuard ctx_guard(this, true);
-    MAPD_CHECK_GL_ERROR(glDeleteVertexArrays(1, &_emptyVAO));
-  }
-}
+OpenGLContext::~OpenGLContext() {}
 
 GLResourceManager& OpenGLContext::getResourceManager() const {
   RUNTIME_EX_ASSERT(
@@ -718,6 +712,12 @@ void OpenGLContext::_cleanupResources() {
   };
   // need to make ourselves current to cleanup resources
   DeviceContext::ContextGuard ctx_guard(this, true);
+
+  // destroy empty VAO (with this context active)
+  if (_emptyVAO) {
+    MAPD_CHECK_GL_ERROR(glDeleteVertexArrays(1, &_emptyVAO));
+  }
+
   _glRsrcMgrPtr->_cleanupResources();
   ::glbinding::Binding::releaseCurrentContext();
 

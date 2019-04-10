@@ -199,7 +199,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 
         ExecutionOptions eo = {false,
                                mapd_handler_->allow_multifrag_,
-                               pw.is_select_explain,
+                               pw.isIRExplain(),
                                mapd_handler_->allow_loop_joins_,
                                g_enable_watchdog,
                                mapd_handler_->jit_debug_,
@@ -222,8 +222,8 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
   ParserWrapper pw{query_str};
   OptionalTableMap tableNames = TableMap{};
   auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
-  if (is_calcite_path_permissable(pw)) {
-    if (pw.is_select_calcite_explain) {
+  if (pw.isCalcitePathPermissable()) {
+    if (pw.isCalciteExplain()) {
       OptionalTableMap tableNames;
       const auto query_ra = mapd_handler_->parse_to_ra(
           query_str, {}, session_info, tableNames, mapd_parameters);

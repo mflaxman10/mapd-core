@@ -888,6 +888,7 @@ bool MapDProgramOptions::parse_command_line(int argc, char** argv, int& return_c
   }
 
 #ifdef HAVE_LICENSING
+  boost::algorithm::trim_if(license_path, boost::is_any_of("\"'"));
   if (boost::filesystem::exists(license_path)) {
     try {
       license_claims.updateClaimsFromPath(license_path, true);

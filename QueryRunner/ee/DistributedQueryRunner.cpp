@@ -43,7 +43,8 @@ DistributedQueryRunner::DistributedQueryRunner(
     const std::vector<LeafHostInfo>& string_servers,
     const std::vector<LeafHostInfo>& leaf_servers,
     bool uses_gpus,
-    const size_t reserved_gpu_mem,
+    const size_t max_gpu_mem,
+    const int reserved_gpu_mem,
     const bool create_user,
     const bool create_db)
     : QueryRunner(db_path,
@@ -54,6 +55,7 @@ DistributedQueryRunner::DistributedQueryRunner(
                   leaf_servers,
                   "",  // TODO: support UDF tests in distributed mode
                   uses_gpus,
+                  max_gpu_mem,
                   reserved_gpu_mem,
                   create_user,
                   create_db) {

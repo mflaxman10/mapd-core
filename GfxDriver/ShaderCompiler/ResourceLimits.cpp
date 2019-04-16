@@ -3,7 +3,6 @@
 #include <sstream>
 
 namespace GfxDriver {
-namespace ShaderCompiler {
 
 const TBuiltInResource DefaultTBuiltInResource = {
     /* .MaxLights = */ 32,
@@ -540,5 +539,4 @@ void DecodeResourceLimits(TBuiltInResource* resources, char* config) {
 }
 
 // clang-format on
-}  // namespace ShaderCompiler
 }  // namespace GfxDriver

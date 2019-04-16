@@ -27,13 +27,12 @@ QueryRendererContext::DataTableTypeKey::operator()(
   return static_cast<result_type>(rtn);
 }
 
-QueryRendererContext::QueryRendererContext(
-    CudaMgr_Namespace::CudaMgr* cudaMgr,
-    const RenderSession* render_session,
-    RootCache& qrmGpuCache,
-    ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr,
-    bool doHitTest,
-    bool doDepthTest)
+QueryRendererContext::QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
+                                           const RenderSession* render_session,
+                                           RootCache& qrmGpuCache,
+                                           GfxDriver::ShaderManager& shaderMgr,
+                                           bool doHitTest,
+                                           bool doDepthTest)
     : _cudaMgr(cudaMgr)
     , _qrmGpuCache(qrmGpuCache)
     , _shaderMgr(shaderMgr)

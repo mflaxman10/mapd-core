@@ -36,15 +36,19 @@ class PolyMark : public BaseMark {
                                   const bool dataChanged,
                                   const bool init) final;
 
-  void _buildShaderSrc(std::vector<std::string>& shaderSrcs,
-                       const BaseRenderPropertyConstSet& props,
-                       const std::string& ssboName,
-                       const std::string& ssboInstanceName);
+  void _buildShaders(ShaderBuilderVector& builders,
+                     const BaseRenderPropertyConstSet& props,
+                     const std::string& ssboName,
+                     const std::string& ssboInstanceName);
 
   void _updateShader() final;
 
   void _buildFillVAO(PerGpuData& gpuData) final;
   void _buildStrokeVAO(PerGpuData& gpuData) final;
+
+  // Only the vertex shader uses subroutines
+  void _buildSubroutineBindings(ShaderBuilder& builder,
+                                const BaseRenderPropertyConstSet& props);
 
   void _bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
                               const BaseRenderPropertyConstSet& props,

@@ -7,6 +7,7 @@
 #include "Types.h"
 
 #include <GfxDriver/Drivers/GL/Types.h>
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
 
 #include <unordered_set>
 
@@ -33,6 +34,13 @@ class BaseScaleRef {
   virtual const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL();
   virtual const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL();
 
+  // GLSL support
+  // used by BaseMark to handle writing property types and mangled
+  // scale functions.
+  // TODO(scb): possibly move the ScaleRef handling code in BaseMark
+  // into either the Scale or ScaleRef (Scale would actually be the more
+  // consistent location. Most of these functions could then be made
+  // private
   std::string getDomainGLSLTypeName(const std::string& extraSuffix);
   std::string getRangeGLSLTypeName(const std::string& extraSuffix);
   std::string getScaleGLSLFuncName(const std::string& extraSuffix);
@@ -43,8 +51,10 @@ class BaseScaleRef {
   virtual std::string getGLSLCode(const std::string& extraSuffix) = 0;
 
   virtual void bindUniforms(::GfxDriver::GL::GLShader& shader,
-                            std::unordered_map<std::string, std::string>& subroutineMap,
                             const std::string& extraSuffix) = 0;
+
+  void buildSubroutineBindings(::GfxDriver::ShaderManager::Builder& builder,
+                               const std::string& extraSuffix);
 
   // Get the active Domain and Range data objects. When type coercion is
   // in effect this will be the converted data, otherwise returns the

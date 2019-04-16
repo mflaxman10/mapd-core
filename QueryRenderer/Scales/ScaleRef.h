@@ -165,7 +165,6 @@ class ScaleRef : public BaseScaleRef {
   }
 
   void bindUniforms(::GfxDriver::GL::GLShader& shader,
-                    std::unordered_map<std::string, std::string>& subroutineMap,
                     const std::string& extraSuffix) override {
     _verifyScalePointer();
 
@@ -219,7 +218,6 @@ class ScaleRef : public BaseScaleRef {
     // than one instance of the scale (e.g. "_x" and "_y" for quantitative scales)
     _scalePtr->bindUniforms(
         shader, extraSuffix, !coerceDomain, !coerceRange, true, sql_type_info);
-    _scalePtr->bindSubroutines(shader, subroutineMap, extraSuffix, false);
 
     if (accumRender) {
       if (accumRender->getType() == AccumulatorType::kPct && _pctCatValPtr) {
@@ -228,7 +226,6 @@ class ScaleRef : public BaseScaleRef {
       } else {
         accumRender->bindUniforms(shader, extraSuffix, nullptr, nullptr);
       }
-      accumRender->bindScaleSubroutines(subroutineMap);
     }
   }
 

@@ -14,22 +14,19 @@
 namespace QueryRenderer {
 
 void Projection::updateShaderFunction(
-    std::string& markShaderSrc,
+    ::GfxDriver::ShaderManager::Builder& builder,
     const std::string& funcName,
     const std::string& funcType,
     const ProjectionShaderShPtr& projectionShaderSrcPtr) {
+  // TODO(scb): add subcomponents to the Builder
   auto funcDeclaration =
       projectionShaderSrcPtr->getFunctionDeclaration(funcName, funcType);
   auto funcBody = projectionShaderSrcPtr->getFunctionBody();
 
   auto func = funcDeclaration + "{\n" + funcBody + "}";
-  boost::replace_all(func, "<inTType>", funcType);
+  boost::replace_all(func, builder.makeTag("inTType"), funcType);
 
-  auto markFuncRange = ShaderUtils::getGLSLFunctionBounds(markShaderSrc, funcName);
-
-  if (!markFuncRange.empty()) {
-    boost::replace_range(markShaderSrc, markFuncRange, func);
-  }
+  builder.replaceFunctionDefinition(funcName, func, false);
 }
 
 bool MercatorProjection::updateFromJSONObj(const JSONLocation& json_loc) {

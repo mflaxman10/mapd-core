@@ -5,11 +5,13 @@
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
 #include <Shared/scope.h>
 #include <boost/algorithm/string/find.hpp>
-#include <regex>
 #include "../Projections/Projection.h"
 #include "../Utils/ShaderUtils.h"
 #include "MarkProjectionShaderPolicy.h"
 #include "Utils.h"
+
+#include <iterator>
+#include <regex>
 
 using namespace gl;
 
@@ -501,27 +503,6 @@ bool SymbolMark_Proc::_doStandardBlend() {
   return true;
 }
 
-void SymbolMark_Proc::_buildShaderStrings(std::vector<std::string>& shaderSrcs) {
-  boost::replace_first(
-      shaderSrcs[0], "<computeX>", std::to_string(static_cast<int>(_posDimTypes.xType)));
-  boost::replace_first(
-      shaderSrcs[0], "<computeY>", std::to_string(static_cast<int>(_posDimTypes.yType)));
-  boost::replace_first(shaderSrcs[0],
-                       "<computeWidth>",
-                       std::to_string(static_cast<int>(_posDimTypes.widthType)));
-  boost::replace_first(shaderSrcs[0],
-                       "<computeHeight>",
-                       std::to_string(static_cast<int>(_posDimTypes.heightType)));
-
-  BaseMark::_setKeyInShaderSrc(shaderSrcs[0]);
-
-  // Inject scale code as needed and handle projections
-  BaseMark::_insertPropertyCodeInShaderSrcs(
-      shaderSrcs,
-      _usedPropsConst,
-      MarkProjectionShaderPolicy({&_x, &_x2, &_xc, &_y, &_y2, &_yc}));
-}
-
 void SymbolMark_Proc::_updateShader() {
   if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx.isReadyForRender(*this)) {
     // early out
@@ -530,46 +511,84 @@ void SymbolMark_Proc::_updateShader() {
 
   auto& shader_mgr = _ctx.getShaderManager();
 
-#ifdef HAVE_SPIRV
-  shader_mgr.pushSpirv();
-#endif
+  auto builders = vector_from_initializer_list<ShaderBuilderUqPtr>(
+      {shader_mgr.createBuilder("Marks/fastSymbolTemplate.vert"),
+       shader_mgr.createBuilder("Marks/fastSymbolTemplate.frag")});
 
-  std::vector<std::string> shaderSrcs = {
-      shader_mgr.getTemplate("Marks/fastSymbolTemplate.vert"),
-      shader_mgr.getTemplate("Marks/fastSymbolTemplate.frag")};
+  builders[0]->replaceFirstTag("computeX",
+                               std::to_string(static_cast<int>(_posDimTypes.xType)));
+  builders[0]->replaceFirstTag("computeY",
+                               std::to_string(static_cast<int>(_posDimTypes.yType)));
+  builders[0]->replaceFirstTag("computeWidth",
+                               std::to_string(static_cast<int>(_posDimTypes.widthType)));
+  builders[0]->replaceFirstTag("computeHeight",
+                               std::to_string(static_cast<int>(_posDimTypes.heightType)));
 
-  _buildShaderStrings(shaderSrcs);
+  BaseMark::_setKeyInShaderBuilder(*builders[0]);
 
-#ifdef HAVE_SPIRV
-  std::array<::GfxDriver::ShaderCompiler::Spirv, 2> spirv;
-  shader_mgr.generateSpirv(
-      shaderSrcs[0], ::GfxDriver::ShaderStage::kVertex, &spirv[0], true, false, true);
-  shader_mgr.generateSpirv(
-      shaderSrcs[1], ::GfxDriver::ShaderStage::kFragment, &spirv[1], true, false, true);
+  for (auto prop : _propBufLocState.vboProps) {
+    const auto& scaleRefPtr = prop->getScaleReference();
+    if (scaleRefPtr != nullptr) {
+      scaleRefPtr->buildSubroutineBindings(*builders[0], "_" + prop->getName());
+    }
+  }
 
-  shader_mgr.popSpirv();
+  for (auto prop : _propBufLocState.uniformProps) {
+    const auto& scaleRefPtr = prop->getScaleReference();
+    if (scaleRefPtr != nullptr) {
+      scaleRefPtr->buildSubroutineBindings(*builders[0], "_" + prop->getName());
+    }
+  }
+
+  BaseMark::_insertPropertyCodeInShaderBuilders(
+      builders,
+      _usedPropsConst,
+      MarkProjectionShaderPolicy({&_x, &_x2, &_xc, &_y, &_y2, &_yc}));
+
+  BaseMark::_setColorConvertSubroutines(*builders[0], _fillColor);
+  BaseMark::_setColorConvertSubroutines(*builders[0], _strokeColor);
+
+  // TODO(scb): add special handlers for stroke width < 1.0 which needs slightly
+  // different antialiasing (stroke never fully covers pixel)
+  bool do_fill = _doFill();
+  bool do_stroke = _doStroke();
+
+  if (do_fill && do_stroke) {
+    builders[1]->addSubroutineBinding(
+        "mapDistanceToColor", "mapDistanceToColorBoth", true);
+  } else if (do_fill) {
+    builders[1]->addSubroutineBinding(
+        "mapDistanceToColor", "mapDistanceToColorFill", true);
+  } else {
+    builders[1]->addSubroutineBinding(
+        "mapDistanceToColor", "mapDistanceToColorStroke", true);
+  }
+
+#ifndef HAVE_SPIRV
+  auto vert_shader = shader_mgr.buildGlsl(*builders[0]);
+  auto frag_shader = shader_mgr.buildGlsl(*builders[1]);
+
+  ::GfxDriver::SubroutineMap merged_map = shader_mgr.mergeSubroutineMaps(builders);
+#else
+  std::array< ::GfxDriver::Spirv, 2> spirv;
+  shader_mgr.buildSpirv(
+      builders[0], ::ShaderStage::kVertex, &spirv[0], true, false, true);
+  shader_mgr.buildSpirv(
+      builders[1], ::ShaderStage::kFragment, &spirv[1], true, false, true);
 #endif
 
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, false);
   for (auto& itr : _perGpuData) {
     auto& qrmGpuData = itr.second.getRootPerGpuData();
     ctx_guard.activate(&qrmGpuData.getDeviceContext());
-
-#ifdef HAVE_SPIRV
-    itr.second.shaderPtr = qrmGpuData.getResourceManager().createShader(
-        spirv[0], spirv[1], ::GfxDriver::ShaderCompiler::Spirv());
+#ifndef HAVE_SPIRV
+    itr.second.shaderPtr =
+        qrmGpuData.getResourceManager().createShader(vert_shader, frag_shader);
+    itr.second.shaderPtr->setSubroutines(merged_map);
 #else
     itr.second.shaderPtr = qrmGpuData.getResourceManager().createShader(
-        shader_mgr.addExtensionAndPreprocessorInfo(shaderSrcs[0]),
-        shader_mgr.addExtensionAndPreprocessorInfo(shaderSrcs[1]));
+        spirv[0], spirv[1], ::GfxDriver::Spirv());
 #endif
-
-    // TODO(croot): for marks requiring ssbos,
-    // should check the shader block layout attached
-    // to the ssbo with that in the shader when the GLShader
-    // is fixed to parse the shader code to add interface block
-    // attrs in the order they're defined in the shader because there
-    // doesn't seem to be an opengl api to get those in order.
   }
 
   _shaderDirty = false;
@@ -612,18 +631,17 @@ void SymbolMark_Proc::_buildFillVAO(PerGpuData& gpuData) {
 void SymbolMark_Proc::_bindUniformProperties(GLShader* activeShader) {
   BaseMark::_bindKeyPropUniformAttributes(activeShader);
 
-  GLShader::SubroutineMap subroutines;
   for (auto prop : _propBufLocState.vboProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
-      scaleRefPtr->bindUniforms(*activeShader, subroutines, "_" + prop->getName());
+      scaleRefPtr->bindUniforms(*activeShader, "_" + prop->getName());
     }
   }
 
   for (auto prop : _propBufLocState.uniformProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
-      scaleRefPtr->bindUniforms(*activeShader, subroutines, "_" + prop->getName());
+      scaleRefPtr->bindUniforms(*activeShader, "_" + prop->getName());
     }
 
     if (activeShader->hasUniformAttribute(prop->getName())) {
@@ -638,28 +656,6 @@ void SymbolMark_Proc::_bindUniformProperties(GLShader* activeShader) {
   BaseMark::_bindIDPropUniformAttributes(activeShader);
   BaseMark::_bindUniformProperties(activeShader);
 
-#ifndef HAVE_SPIRV
-  BaseMark::_setColorConvertSubroutines(activeShader, _fillColor, subroutines);
-  BaseMark::_setColorConvertSubroutines(activeShader, _strokeColor, subroutines);
-
-  // TODO(scb): add special handlers for stroke width < 1.0 which needs slightly
-  // different antialiasing (stroke never fully covers pixel)
-  bool do_fill = _doFill();
-  bool do_stroke = _doStroke();
-
-  if (do_fill && do_stroke) {
-    subroutines["mapDistanceToColor"] = "mapDistanceToColorBoth";
-  } else if (do_fill) {
-    subroutines["mapDistanceToColor"] = "mapDistanceToColorFill";
-  } else {
-    subroutines["mapDistanceToColor"] = "mapDistanceToColorStroke";
-  }
-
-  if (subroutines.size()) {
-    activeShader->setSubroutines(subroutines);
-  }
-#endif
-
   float pivotx = (_posDimTypes.xType == CoordinateType::CENTER ? 0.0f : 0.5f);
   float pivoty = (_posDimTypes.yType == CoordinateType::CENTER ? 0.0f : 0.5f);
 
@@ -667,6 +663,8 @@ void SymbolMark_Proc::_bindUniformProperties(GLShader* activeShader) {
                                     _ctx.getViewProjMatrix().getDataArrayRef());
   activeShader->setUniformAttribute("uPivotx", pivotx);
   activeShader->setUniformAttribute("uPivoty", pivoty);
+
+  activeShader->bindSubroutines();  // Non-spirv only
 }
 
 void SymbolMark_Proc::_updateRenderPropertyGpuResources(

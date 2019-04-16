@@ -7,7 +7,6 @@
 #include <unordered_map>
 
 namespace GfxDriver {
-namespace ShaderCompiler {
 
 // TODO(scb): distinguish template strings (which we want to copy and manipulate)
 // versus explicit strings like passthru shaders which we can just compile and stash
@@ -40,7 +39,6 @@ class Library {
   ShaderMap _map;
 };
 
-}  // namespace ShaderCompiler
 }  // namespace GfxDriver
 
 #endif  // GFXDRIVER_SHADER_COMPILER_LIBRARY_H_

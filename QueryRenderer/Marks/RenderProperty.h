@@ -248,6 +248,7 @@ using BaseRenderPropertySet = std::unordered_set<BaseRenderProperty*>;
 template <typename T, int numComponents = 1>
 class RenderProperty : public BaseRenderProperty {
  public:
+  // TODO(scb) replace bools with bitflags
   RenderProperty(BaseMark* prntMark,
                  const std::string& name,
                  QueryRendererContext& ctx,

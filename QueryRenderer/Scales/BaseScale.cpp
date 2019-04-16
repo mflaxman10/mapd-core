@@ -37,7 +37,7 @@ void BaseScale::setRangeData(ScaleDomainRangeDataUqPtr rangeDataPtr) {
 }
 
 bool BaseScale::updateFromJSONObj(const JSONLocation& json_loc) {
-  bool domainRangeUpdated = false;
+  bool changed = false;
   if (!_ctx.isJSONCacheUpToDate(_jsonPath, json_loc)) {
     RUNTIME_EX_ASSERT(
         json_loc.isObject(),
@@ -49,7 +49,7 @@ bool BaseScale::updateFromJSONObj(const JSONLocation& json_loc) {
 
     // Update DomainRangeData inputs
     _drChangedFlags |= _implPtr->_updateDRDataFromJSONObj(json_loc);
-    domainRangeUpdated = _drChangedFlags != ScaleDRChangedFlags::kNone;
+    changed = _drChangedFlags != ScaleDRChangedFlags::kNone;
 
     if (hasDomainDataChanged()) {
       _domainOverrideData.reset();
@@ -60,17 +60,32 @@ bool BaseScale::updateFromJSONObj(const JSONLocation& json_loc) {
     }
 
     // Final parse cleanup and validation
-    if (domainRangeUpdated) {
+    if (changed) {
       _implPtr->_postDRDataJSONUpdate(json_loc);
     }
+
+    // TODO(scb): unify validity tracking
+    // There needs to be more clarity over changes that trigger uniform updates and
+    // changes that may require shader code changes (eg null presence or clamp enable),
+    // though technically clamp could be made a uniform or vulkan push constant.
 
     // Implementation specific null handling
     _implPtr->_initNullValueFromJSONObj(json_loc);
 
+    // Check if any other special properties have changed (eg clamp)
+    bool propsChanged = _implPtr->_havePropertiesChanged();
+
     // Update the accumulator (create/validate/destroy)
     // TODO(scb): Ideally this call can be moved out of BaseScale and handled by QRC
     const bool accumUpdated = _updateAccumulatorFromJSONObj(json_loc);
-    domainRangeUpdated = domainRangeUpdated || accumUpdated;
+
+    if (propsChanged && _accumRender != nullptr) {
+      // Let the accumulation renderer know if any properties changed so it can rebuild
+      // the second pass shader
+      _accumRender->setScalePropsChanged();
+    }
+
+    changed = changed || accumUpdated || propsChanged;
     QueryDataType dtype = getDomainDataType();
     RUNTIME_EX_ASSERT(
         getAccumulatorType() != AccumulatorType::kDensity ||
@@ -87,7 +102,7 @@ bool BaseScale::updateFromJSONObj(const JSONLocation& json_loc) {
   }
   _setJSONPathRef(json_loc.getPathRef());
 
-  return domainRangeUpdated;
+  return changed;
 }
 
 const BaseScaleDomainRangeData* BaseScale::getDomainData(const bool getOrig) const {
@@ -328,12 +343,10 @@ void BaseScale::bindUniforms(::GfxDriver::GL::GLShader& shader,
   _implPtr->_bindUniforms(shader, extraSuffix, bind_options, sqlTypeInfoPtr);
 }
 
-void BaseScale::bindSubroutines(
-    ::GfxDriver::GL::GLShader& shader,
-    std::unordered_map<std::string, std::string>& subroutineMap,
-    const std::string& extraSuffix,
-    bool isAccumFinalPass) {
-  _implPtr->_bindImplementationSubroutines(subroutineMap, extraSuffix, isAccumFinalPass);
+void BaseScale::buildSubroutineBindings(::GfxDriver::ShaderManager::Builder& builder,
+                                        const std::string& extraSuffix,
+                                        bool isAccumFinalPass) {
+  _implPtr->_bindImplementationSubroutines(builder, extraSuffix, isAccumFinalPass);
 
   // Handle null value test
   // useNullValue is only false during the second accumulation pass
@@ -344,21 +357,20 @@ void BaseScale::bindSubroutines(
   // - not accumulating OR
   // - accumulator allows it AND NOT
   // - final accumulation pass
-  if (shader.hasSubroutine("isNullValFunc_" + postfix)) {
-    if (!isAccumFinalPass && _implPtr->_hasNullValue() &&
-        ((_accumRender == nullptr) || _accumRender->supportsCustomNullValue())) {
-      subroutineMap["isNullValFunc_" + postfix] = "isNullVal_" + postfix;
-    } else {
-      subroutineMap["isNullValFunc_" + postfix] = "isNullValPassThru_" + postfix;
-    }
+  if (!isAccumFinalPass && _implPtr->_hasNullValue() &&
+      ((_accumRender == nullptr) || _accumRender->supportsCustomNullValue())) {
+    builder.addSubroutineBinding(
+        "isNullValFunc_" + postfix, "isNullVal_" + postfix, false);
+  } else {
+    builder.addSubroutineBinding(
+        "isNullValFunc_" + postfix, "isNullValPassThru_" + postfix, false);
   }
 }
 
 namespace {
 // FIXME(scb): Push these out into the implementations. Revisit with shader builder.
-static std::string getScaleShaderTemplate(
-    const BaseScale::ScaleShaderType type,
-    const ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr) {
+static std::string getScaleShaderTemplate(const BaseScale::ScaleShaderType type,
+                                          const ::GfxDriver::ShaderManager& shaderMgr) {
   std::string rtn;
   switch (type) {
     case BaseScale::ScaleShaderType::kQuantitative:
@@ -380,7 +392,12 @@ static std::string getScaleShaderTemplate(
 }
 }  // namespace
 
-// refPtr will be null when called from ScaleAccumRender
+// TODO(scb): This code eventually passes through the ShaderBuilder
+// which performs all the tag substitutions. When the builder has
+// sub-components (multi-string), we should use that instead to keep
+// the Scale code in a separate parse tree.
+
+// NOTE: refPtr will be null when called from ScaleAccumRender
 std::string BaseScale::getGLSLCode(const BaseScaleRef* refPtr,
                                    const std::string& extraSuffix,
                                    bool useAccum) {
@@ -537,15 +554,11 @@ std::string BaseScale::_getDomainOverrideTableName() const {
   return "";
 }
 
-bool BaseScale::hasPropertiesChanged() const {
-  return _implPtr->_hasPropertiesChanged();
-};
-
 bool BaseScale::isShaderValid() const {
   bool size_changed =
       ScaleDRChangedFlags::kNone != (_drChangedFlags & (ScaleDRChangedFlags::kDomainSize |
                                                         ScaleDRChangedFlags::kRangeSize));
-  if (hasPropertiesChanged() || _accumulatorChanged || size_changed) {
+  if (_implPtr->_havePropertiesChanged() || _accumulatorChanged || size_changed) {
     return false;
   }
   if (_accumRender) {

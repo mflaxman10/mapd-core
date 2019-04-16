@@ -3,14 +3,17 @@
 
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace GfxDriver {
-namespace ShaderCompiler {
 
 using CStrVector = std::vector<const char*>;
 using StrVector = std::vector<std::string>;
 using Spirv = std::vector<uint32_t>;
+
+// <key, <target, is_required>>
+using SubroutineMap = std::unordered_map<std::string, std::pair<std::string, bool>>;
 
 class Library;
 using LibraryUqPtr = std::unique_ptr<Library>;
@@ -21,7 +24,6 @@ using ShaderManagerUqPtr = std::unique_ptr<ShaderManager>;
 class GlslangWrapper;
 using GlslangWrapperUqPtr = std::unique_ptr<GlslangWrapper>;
 
-}  // namespace ShaderCompiler
 }  // namespace GfxDriver
 
 #endif  // SHADER_COMPILER_TYPES_H

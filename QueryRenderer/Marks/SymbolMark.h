@@ -64,19 +64,20 @@ class SymbolMark : public BaseMark {
 
   bool _doFill();
   bool _doStroke();
-  void _buildShaderSrc(std::vector<std::string>& shaderSrcs,
-                       const BaseRenderPropertyConstSet& props,
-                       const std::string& ssboName = "",
-                       const std::string& ssboInstanceName = "");
+  void _buildShaders(ShaderBuilderVector& builders,
+                     const BaseRenderPropertyConstSet& props);
+
+  // Only the vertex shader uses subroutines
+  void _buildSubroutineBindings(ShaderBuilder& builder,
+                                const BaseRenderPropertyConstSet& props);
 
   void _updateShader() final;
 
   void _buildFillVAO(PerGpuData& gpuData) final;
   void _buildStrokeVAO(PerGpuData& gpuData) final;
 
-  void _bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
-                              const BaseRenderPropertyConstSet& props,
-                              const bool isFillPass);
+  void _bindUniformProperties(const BaseRenderPropertyConstSet& props,
+                              ::GfxDriver::GL::GLShader* activeShader);
 
   void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
                                          const std::set<GpuId>& usedGpus,

@@ -4,7 +4,9 @@
 #include "../Types.h"
 #include "../Utils/AnyDataType.h"
 #include "Types.h"
-#include "rapidjson/document.h"
+
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
+#include <rapidjson/document.h>
 
 namespace QueryRenderer {
 
@@ -29,16 +31,21 @@ class ScaleAccumRender {
                            const std::string& extraSuffix,
                            const AnyDataType* pctCatValPtr,
                            const AnyDataType* pctMarginValPtr);
-
+  //
   // parsing
+  //
+  // return true to indicate the accumulator changed (will trigger shader rebuild)
   bool updateFromJSONObj(const JSONLocation& json_loc);
-  void resetChangedFlags();
-  void toJSON(rapidjson::Value& obj, rapidjson::Document::AllocatorType& allocator) const;
 
   // validity
   bool hasTypeChanged() const { return _typeChanged; }
+  void setScalePropsChanged() { _scalePropsChanged = true; }
   bool hasNumTexturesChanged() const { return _numTexturesChanged; }
   bool hasPctAccumChanged() const { return _pctAccumChanged; }
+  void resetChangedFlags();
+
+  // Serialization
+  void toJSON(rapidjson::Value& obj, rapidjson::Document::AllocatorType& allocator) const;
 
   // uniforms
   void bindUniforms(::GfxDriver::GL::GLShader& shader,
@@ -51,7 +58,7 @@ class ScaleAccumRender {
                                          std::string& shaderCode);
   std::string get1stPassFragSrc();
 
-  void bindScaleSubroutines(std::unordered_map<std::string, std::string>& subroutineMap);
+  void bindScaleSubroutines(::GfxDriver::ShaderManager::Builder& builder);
 
   // rendering
   void preRender(const GpuId& gpuId);
@@ -87,6 +94,7 @@ class ScaleAccumRender {
   QueryRendererContext& _ctx;
 
   bool _typeChanged;
+  bool _scalePropsChanged;
 
   class PerGpuData;
   using PerGpuDataMap = std::map<GpuId, PerGpuData>;
@@ -106,6 +114,7 @@ class ScaleAccumRender {
   uint32_t _maxDensity;
   bool _findMaxDensity;
   bool _findStdDev;
+  GfxDriver::ShaderManager::BuilderUqPtr _shaderBuilder;
   std::unique_ptr<RenderAccumStats> _accumStats;
 
   std::unique_ptr<AnyDataType> _pctCatValPtr;
@@ -135,9 +144,14 @@ class ScaleAccumRender {
   void _clearResources();
   std::string _getSubroutineName() const;
 
-  ::GfxDriver::GL::GLShaderShPtr _buildAccumulatorShader(
-      ::GfxDriver::GL::GLResourceManager& rsrcMgr,
-      uint32_t numTextures);
+  // Build the full-screen shader that will gather the results from the
+  // first accumulation pass and generate a final color mapped image
+  // numTextures is per-gpu, tex-arrays are for multi-gpu or distributed compositors
+  GfxDriver::ShaderManager::BuilderUqPtr _get2ndPassShaderBuilder(uint32_t numTextures,
+                                                                  bool isUsingTexArray);
+  void _buildSubroutineBindings(GfxDriver::ShaderManager::Builder& builder,
+                                bool isUsingTexArray);
+  bool _isShaderValid();
 
   std::string _getPercentCategoryUniformName() const;
   std::string _getPercentMarginUniformName() const;

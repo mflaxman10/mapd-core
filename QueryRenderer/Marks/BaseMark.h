@@ -6,6 +6,8 @@
 #include "Enums.h"
 #include "RenderProperty.h"
 
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
+
 #include <boost/multi_index_container.hpp>
 
 #include "rapidjson/document.h"
@@ -16,6 +18,29 @@ namespace QueryRenderer {
 using ::GfxDriver::GL::GLShader;
 
 class MarkProjectionShaderPolicy;
+
+/**
+ * Template function to create a moveable initializer list from a non-movable
+ * list. Useful for using initializers with unique_ptrs.
+ * Example (create vector<MyUqPtr> using 2 calls to a MyUqPtr factory):
+ *   using MyUqPtr = std::unique_ptr<MyThing>;
+ *   auto things = vector_from_initializer_list<MyUqPtr>({factory.makeThing(1),
+ *                                                        factory.makeThing(2)});
+ * */
+template <class T>
+struct movable_initializer_list {
+  mutable T t;
+  operator T() const&& { return std::move(t); }
+  movable_initializer_list(T&& in) : t(std::move(in)) {}
+};
+
+template <class T, class Allocator = std::allocator<T>>
+std::vector<T, Allocator> vector_from_initializer_list(
+    std::initializer_list<movable_initializer_list<T>> il) {
+  std::vector<T, Allocator> rtn(std::make_move_iterator(il.begin()),
+                                std::make_move_iterator(il.end()));
+  return rtn;
+}
 
 class BaseMark {
  public:
@@ -155,7 +180,10 @@ class BaseMark {
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
     }
   };
-  typedef std::map<GpuId, PerGpuData> PerGpuDataMap;
+  using PerGpuDataMap = std::map<GpuId, PerGpuData>;
+  using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
+  using ShaderBuilderUqPtr = ::GfxDriver::ShaderManager::BuilderUqPtr;
+  using ShaderBuilderVector = std::vector<ShaderBuilderUqPtr>;
 
   PerGpuDataMap _perGpuData;
   QueryRendererContext& _ctx;
@@ -190,18 +218,17 @@ class BaseMark {
   virtual BaseRenderPropertyConstSet _getUsedProps() const = 0;
 
   void _updateProps(const BaseRenderPropertyConstSet& usedProps);
-  void _insertAccumulationShaderCode(std::string& vertSrc, std::string& fragSrc);
-  void _setKeyInShaderSrc(std::string& shaderSrc);
+  void _insertAccumulationShaderCode(ShaderBuilder& fragBuilder);
+  void _setKeyInShaderBuilder(ShaderBuilder& builder);
+  void _setColorConvertSubroutines(ShaderBuilder& builder,
+                                   const ColorRenderProperty& colorProp);
 
   void _bindUniformProperties(GLShader* activeShader);
   void _bindIDPropUniformAttributes(GLShader* activeShader);
   void _bindKeyPropUniformAttributes(GLShader* activeShader);
-  void _setColorConvertSubroutines(GLShader* activeShader,
-                                   const ColorRenderProperty& colorProp,
-                                   GLShader::SubroutineMap& subroutineMap);
 
-  void _insertPropertyCodeInShaderSrcs(
-      std::vector<std::string>& shaderSrcs,
+  void _insertPropertyCodeInShaderBuilders(
+      ShaderBuilderVector& builders,
       const BaseRenderPropertyConstSet& props,
       const MarkProjectionShaderPolicy& projection_policy,
       const std::string* ssboName = nullptr,

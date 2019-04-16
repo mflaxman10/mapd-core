@@ -8,6 +8,8 @@
 #include "ProjectionShader.h"
 #include "Types.h"
 
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
+
 #include <string>
 
 #include "rapidjson/document.h"
@@ -22,7 +24,7 @@ class ProjectionShaderPolicy {
   virtual ~ProjectionShaderPolicy() {}
 
   virtual void updateShader(
-      std::string& markShaderSrc,
+      ::GfxDriver::ShaderManager::Builder& builder,
       const ProjectionShaderShPtr& xProjectionShaderSrcPtr,
       const ProjectionShaderShPtr& yProjectionShaderSrcPtr) const = 0;
 };
@@ -49,9 +51,10 @@ class Projection : public JSONRefObject {
       const RootCache& root_cache,
       const std::vector<BaseMark::CoordAttrInfo2d>& coord_prop_info) const = 0;
 
-  void updateShader(std::string& shaderSrc, const ProjectionShaderPolicy& mark_policy) {
+  void updateShader(::GfxDriver::ShaderManager::Builder& builder,
+                    const ProjectionShaderPolicy& mark_policy) {
     auto projectionShaderSrc = getShaderSrc();
-    mark_policy.updateShader(shaderSrc, projectionShaderSrc.x, projectionShaderSrc.y);
+    mark_policy.updateShader(builder, projectionShaderSrc.x, projectionShaderSrc.y);
   }
 
   ProjectionType type() const { return _type; }
@@ -71,7 +74,7 @@ class Projection : public JSONRefObject {
     TransformPolicy.y(handle, num_bytes, data_layout, y_attr_name, invalidkey);
   }
 
-  static void updateShaderFunction(std::string& markShaderSrc,
+  static void updateShaderFunction(::GfxDriver::ShaderManager::Builder& builder,
                                    const std::string& funcName,
                                    const std::string& funcType,
                                    const ProjectionShaderShPtr& projectionShaderSrcPtr);

@@ -180,23 +180,45 @@ void PointMark::_updateShader() {
   }
 
   auto& shader_mgr = _ctx.getShaderManager();
-  std::vector<std::string> shaderSrcs = {
-      shader_mgr.getTemplate("Marks/pointTemplate.vert"),
-      shader_mgr.getTemplate("Marks/pointTemplate.frag")};
 
-  BaseMark::_setKeyInShaderSrc(shaderSrcs[0]);
+  auto builders = vector_from_initializer_list<ShaderBuilderUqPtr>(
+      {shader_mgr.createBuilder("Marks/pointTemplate.vert"),
+       shader_mgr.createBuilder("Marks/pointTemplate.frag")});
+
+  BaseMark::_setKeyInShaderBuilder(*builders[0]);
+
+  for (auto prop : _propBufLocState.vboProps) {
+    const auto& scaleRefPtr = prop->getScaleReference();
+    if (scaleRefPtr != nullptr) {
+      scaleRefPtr->buildSubroutineBindings(*builders[0], "_" + prop->getName());
+    }
+  }
+
+  for (auto prop : _propBufLocState.uniformProps) {
+    const auto& scaleRefPtr = prop->getScaleReference();
+    if (scaleRefPtr != nullptr) {
+      scaleRefPtr->buildSubroutineBindings(*builders[0], "_" + prop->getName());
+    }
+  }
 
   // Inject scale code as needed and handle projections
-  BaseMark::_insertPropertyCodeInShaderSrcs(
-      shaderSrcs, _usedPropsConst, MarkProjectionShaderPolicy({&_x, &_y}));
+  BaseMark::_insertPropertyCodeInShaderBuilders(
+      builders, _usedPropsConst, MarkProjectionShaderPolicy({&_x, &_y}));
+
+  BaseMark::_setColorConvertSubroutines(*builders[0], _fillColor);
+
+  auto vert_shader = shader_mgr.buildGlsl(*builders[0]);
+  auto frag_shader = shader_mgr.buildGlsl(*builders[1]);
+
+  ::GfxDriver::SubroutineMap merged_map = shader_mgr.mergeSubroutineMaps(builders);
 
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
   for (auto& itr : _perGpuData) {
     auto& qrmGpuData = itr.second.getRootPerGpuData();
     ctx_guard.activate(&qrmGpuData.getDeviceContext());
-    itr.second.shaderPtr = qrmGpuData.getResourceManager().createShader(
-        shader_mgr.addExtensionAndPreprocessorInfo(shaderSrcs[0]),
-        shader_mgr.addExtensionAndPreprocessorInfo(shaderSrcs[1]));
+    itr.second.shaderPtr =
+        qrmGpuData.getResourceManager().createShader(vert_shader, frag_shader);
+    itr.second.shaderPtr->setSubroutines(merged_map);
   }
 
   _shaderDirty = false;
@@ -239,18 +261,17 @@ void PointMark::_buildFillVAO(PerGpuData& gpuData) {
 void PointMark::_bindUniformProperties(GLShader* activeShader) {
   BaseMark::_bindKeyPropUniformAttributes(activeShader);
 
-  GLShader::SubroutineMap subroutines;
   for (auto prop : _propBufLocState.vboProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
-      scaleRefPtr->bindUniforms(*activeShader, subroutines, "_" + prop->getName());
+      scaleRefPtr->bindUniforms(*activeShader, "_" + prop->getName());
     }
   }
 
   for (auto prop : _propBufLocState.uniformProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
-      scaleRefPtr->bindUniforms(*activeShader, subroutines, "_" + prop->getName());
+      scaleRefPtr->bindUniforms(*activeShader, "_" + prop->getName());
     }
 
     if (activeShader->hasUniformAttribute(prop->getName())) {
@@ -264,11 +285,6 @@ void PointMark::_bindUniformProperties(GLShader* activeShader) {
 
   BaseMark::_bindIDPropUniformAttributes(activeShader);
   BaseMark::_bindUniformProperties(activeShader);
-  BaseMark::_setColorConvertSubroutines(activeShader, _fillColor, subroutines);
-
-  if (subroutines.size()) {
-    activeShader->setSubroutines(subroutines);
-  }
 
   activeShader->setUniformAttribute("uViewProjMatrix",
                                     _ctx.getViewProjMatrix().getDataArrayRef());
@@ -304,6 +320,7 @@ bool PointMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpu
   }
 
   _bindUniformProperties(itr->second.shaderPtr.get());
+  itr->second.shaderPtr->bindSubroutines();  // Non-Spirv only
 
   // TODO(croot): render state stack -- push/pop
   glContext->enable(GL_PROGRAM_POINT_SIZE);

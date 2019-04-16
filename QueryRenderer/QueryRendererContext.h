@@ -33,7 +33,7 @@ class QueryRendererContext {
   explicit QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
                                 const RenderSession* render_session,
                                 RootCache& qrmGpuCache,
-                                ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr,
+                                GfxDriver::ShaderManager& shaderMgr,
                                 bool doHitTest = false,
                                 bool doDepthTest = false);
 
@@ -41,9 +41,7 @@ class QueryRendererContext {
 
   // system components
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const { return _cudaMgr; }
-  ::GfxDriver::ShaderCompiler::ShaderManager& getShaderManager() const {
-    return _shaderMgr;
-  }
+  GfxDriver::ShaderManager& getShaderManager() const { return _shaderMgr; }
 
   // Rendering context
   size_t getWidth() const { return _width; }
@@ -258,7 +256,7 @@ class QueryRendererContext {
   //
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
   RootCache& _qrmGpuCache;
-  ::GfxDriver::ShaderCompiler::ShaderManager& _shaderMgr;
+  GfxDriver::ShaderManager& _shaderMgr;
 
   //
   // QueryEngine / Executor

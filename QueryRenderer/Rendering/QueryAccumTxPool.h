@@ -56,26 +56,28 @@ class QueryAccumTxPool {
 
   QueryAccumTxPool(const size_t start_tx_width,
                    const size_t start_tx_height,
-                   const ::GfxDriver::DeviceContext& deviceContext,
+                   const GfxDriver::DeviceContext& deviceContext,
                    QueryRenderCompositor* compositorPtr,
-                   ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr);
+                   GfxDriver::ShaderManager& shaderMgr);
   ~QueryAccumTxPool();
 
-  ::GfxDriver::GL::GLTexture2dShPtr getInactiveAccumTx(uint32_t width, uint32_t height);
-  std::vector<::GfxDriver::GL::GLTexture2dShPtr> getInactiveAccumTx(uint32_t width,
-                                                                    uint32_t height,
-                                                                    uint32_t numTextures);
+  GfxDriver::GL::GLTexture2dShPtr getInactiveAccumTx(uint32_t width, uint32_t height);
+  std::vector<GfxDriver::GL::GLTexture2dShPtr> getInactiveAccumTx(uint32_t width,
+                                                                  uint32_t height,
+                                                                  uint32_t numTextures);
 
-  void setAccumTxInactive(::GfxDriver::GL::GLTexture2dShPtr& tx);
-  void setAccumTxInactive(const std::vector<::GfxDriver::GL::GLTexture2dShPtr>& txs);
+  void setAccumTxInactive(GfxDriver::GL::GLTexture2dShPtr& tx);
+  void setAccumTxInactive(const std::vector<GfxDriver::GL::GLTexture2dShPtr>& txs);
 
-  std::pair<::GfxDriver::GL::GLTexture2dShPtr, RenderAccumStats> getInactiveExtentsTx(
-      ::GfxDriver::GL::GLTexture2dShPtr& tx,
+  // Generate an extents texture and stats using the first available inactive
+  // extents texture in the pool allocating a new one if needed.
+  std::pair<GfxDriver::GL::GLTexture2dShPtr, RenderAccumStats> runExtentsPass(
+      GfxDriver::GL::GLTexture2dShPtr& tx,
       const bool calcStdDev = false);
-  std::pair<::GfxDriver::GL::GLTexture2dShPtr, RenderAccumStats> getInactiveExtentsTx(
-      const ::GfxDriver::GL::GLTexture2dArrayShPtr& txArray,
+  std::pair<GfxDriver::GL::GLTexture2dShPtr, RenderAccumStats> runExtentsPass(
+      const GfxDriver::GL::GLTexture2dArrayShPtr& txArray,
       const bool calcStdDev = false);
-  void setExtentsTxInactive(::GfxDriver::GL::GLTexture2dShPtr& tx);
+  void setExtentsTxInactive(GfxDriver::GL::GLTexture2dShPtr& tx);
 
   void resize(uint32_t width, uint32_t height);
 
@@ -83,22 +85,20 @@ class QueryAccumTxPool {
   void _createTx(uint32_t width, uint32_t height, uint32_t idx, uint32_t numTextures);
   void _initialize(const uint32_t numTextures);
   void _cleanupUnusedTxs();
-  RenderAccumStats _runExtentsPass(::GfxDriver::GL::GLTexture2dShPtr& extentTx,
-                                   const ::GfxDriver::GL::GLTexture2dShPtr& tx,
-                                   const ::GfxDriver::GL::GLTexture2dArrayShPtr& txArray,
+  RenderAccumStats _runExtentsPass(GfxDriver::GL::GLTexture2dShPtr& extentTx,
+                                   const GfxDriver::GL::GLTexture2dShPtr& tx,
+                                   const GfxDriver::GL::GLTexture2dArrayShPtr& txArray,
                                    bool calcStdDev);
-  void _buildStdDevShader(const ::GfxDriver::GL::GLTexture2d* tx);
-  void _buildStdDevShader(const ::GfxDriver::GL::GLTexture2dArray* txArray);
-  std::pair<::GfxDriver::GL::GLTexture2dShPtr, RenderAccumStats>
-  _getInactiveExtentsTxInternal(const ::GfxDriver::GL::GLTexture2dShPtr& tx,
-                                const ::GfxDriver::GL::GLTexture2dArrayShPtr& txArray,
+  std::pair<GfxDriver::GL::GLTexture2dShPtr, RenderAccumStats>
+  _getInactiveExtentsTxInternal(const GfxDriver::GL::GLTexture2dShPtr& tx,
+                                const GfxDriver::GL::GLTexture2dArrayShPtr& txArray,
                                 const bool calcStdDev);
 
   struct TxContainer {
-    ::GfxDriver::GL::GLTexture2dShPtr tx;
+    GfxDriver::GL::GLTexture2dShPtr tx;
     std::chrono::milliseconds lastUsedTime;
 
-    TxContainer(const ::GfxDriver::GL::GLTexture2dShPtr& tx) : tx(tx) {
+    TxContainer(const GfxDriver::GL::GLTexture2dShPtr& tx) : tx(tx) {
       lastUsedTime = getCurrentTimeMS();
     }
     virtual ~TxContainer() {}
@@ -111,7 +111,7 @@ class QueryAccumTxPool {
     // the texture is registered with the compositor
     size_t accumTxIdx;
 
-    AccumTxContainer(const ::GfxDriver::GL::GLTexture2dShPtr& tx, size_t idx)
+    AccumTxContainer(const GfxDriver::GL::GLTexture2dShPtr& tx, size_t idx)
         : TxContainer(tx), accumTxIdx(idx) {
       lastUsedTime = getCurrentTimeMS();
     }
@@ -120,11 +120,12 @@ class QueryAccumTxPool {
   static bool containerCmp(const AccumTxContainer* a, const AccumTxContainer* b);
 
   // TODO(croot): make the extents texture a 1D texture
-  ::GfxDriver::GL::GLTexture2dShPtr extentsTexturePtr;
-  ::GfxDriver::GL::GLShaderShPtr extentsShaderPtr;
-  ::GfxDriver::GL::GLShaderShPtr extentsArrShaderPtr;
-  ::GfxDriver::GL::GLShaderShPtr stdDevShaderPtr;
-  ::GfxDriver::GL::GLShaderShPtr stdDevArrShaderPtr;
+  GfxDriver::GL::GLTexture2dShPtr extentsTexturePtr;
+
+  GfxDriver::GL::GLShaderShPtr extentsShaderPtr;
+  GfxDriver::GL::GLShaderShPtr extentsArrShaderPtr;
+  GfxDriver::GL::GLShaderShPtr stdDevShaderPtr;
+  GfxDriver::GL::GLShaderShPtr stdDevArrShaderPtr;
 
   struct ChangeLastUsedTime {
     ChangeLastUsedTime() : new_time(getCurrentTimeMS()) {}
@@ -136,27 +137,26 @@ class QueryAccumTxPool {
     std::chrono::milliseconds new_time;
   };
 
-  typedef ::boost::multi_index_container<
+  using TxMap = ::boost::multi_index_container<
       std::shared_ptr<TxContainer>,
       ::boost::multi_index::indexed_by<::boost::multi_index::hashed_unique<
           ::boost::multi_index::
-              member<TxContainer, ::GfxDriver::GL::GLTexture2dShPtr, &TxContainer::tx>>>>
-      TxMap;
+              member<TxContainer, GfxDriver::GL::GLTexture2dShPtr, &TxContainer::tx>>>>;
 
   size_t _tx_width;
   size_t _tx_height;
 
-  const ::GfxDriver::DeviceContext& _deviceContext;
-  ::GfxDriver::GL::GLResourceManager& _rsrcMgr;
+  const GfxDriver::DeviceContext& _deviceContext;
+  GfxDriver::GL::GLResourceManager& _rsrcMgr;
   QueryRenderCompositor* _compositorPtr;
-  ::GfxDriver::ShaderCompiler::ShaderManager& _shaderMgr;
+  GfxDriver::ShaderManager& _shaderMgr;
   TxMap _accumTxMap;
   std::multiset<const AccumTxContainer*,
                 std::function<bool(const AccumTxContainer*, const AccumTxContainer*)>>
       _inactiveAccumTxQueue;
 
   TxMap _extentTxMap;
-  std::list<::GfxDriver::GL::GLTexture2dShPtr> _inactiveExtentTxQueue;
+  std::list<GfxDriver::GL::GLTexture2dShPtr> _inactiveExtentTxQueue;
   std::mutex _poolMtx;
 };
 

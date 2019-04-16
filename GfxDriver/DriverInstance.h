@@ -36,7 +36,7 @@ class DriverInstance {
   std::string getName() const;
 
   //! Initialize driver specific builtins in the ShaderManager
-  void initShaderManager(ShaderCompiler::ShaderManager& shaderMgr) const;
+  void initShaderManager(ShaderManager& shaderMgr) const;
 
   //! Configure device for rendering.
   DeviceContextUqPtr createDeviceContext(

@@ -5,23 +5,19 @@ namespace QueryRenderer {
 constexpr char MarkProjectionShaderPolicy::DeclFuncNameStr[];
 
 void MarkProjectionShaderPolicy::updateShader(
-    std::string& markShaderSrc,
+    ::GfxDriver::ShaderManager::Builder& builder,
     const ProjectionShaderShPtr& xProjectionShaderSrcPtr,
     const ProjectionShaderShPtr& yProjectionShaderSrcPtr) const {
-  auto declFuncRange =
-      ShaderUtils::getGLSLFunctionBounds(markShaderSrc, std::string(DeclFuncNameStr));
+  // Add the uniform buffer declaration. Since there's currently just a single
+  // UBO with a matrix, xDeclStr contains the actual body, and yDeclStr will be
+  // be empty (or just newline).
+  // TODO(scb) Builder should handle UBO constructions
+  // const auto insert_pos = declFuncRange.begin() - markShaderSrc.begin();
+  builder.insertBeforeFunction(DeclFuncNameStr, xProjectionShaderSrcPtr->getDecl());
+  builder.insertBeforeFunction(DeclFuncNameStr, yProjectionShaderSrcPtr->getDecl());
 
-  if (declFuncRange.empty()) {
-    return;
-  }
-
-  const auto insert_pos = declFuncRange.begin() - markShaderSrc.begin();
-  auto xDeclStr = xProjectionShaderSrcPtr->getDecl();
-  markShaderSrc.insert(insert_pos, xDeclStr);
-
-  auto yDeclStr = yProjectionShaderSrcPtr->getDecl();
-  markShaderSrc.insert(insert_pos, yDeclStr);
-
+  // TODO(scb): Fragile. Properties should have explicit flags for whether or not they
+  // should be transformed by projections, and which axis to use
   for (const auto& prop : proj_props_) {
     const auto prop_name = prop->getName();
     const auto prop_type_str =
@@ -30,11 +26,11 @@ void MarkProjectionShaderPolicy::updateShader(
     switch (prop_name[0]) {
       case 'x':
         Projection::updateShaderFunction(
-            markShaderSrc, project_func, prop_type_str, xProjectionShaderSrcPtr);
+            builder, project_func, prop_type_str, xProjectionShaderSrcPtr);
         break;
       case 'y':
         Projection::updateShaderFunction(
-            markShaderSrc, project_func, prop_type_str, yProjectionShaderSrcPtr);
+            builder, project_func, prop_type_str, yProjectionShaderSrcPtr);
         break;
       default:
         CHECK(false) << "not a valid position property name: " << prop_name

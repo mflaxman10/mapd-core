@@ -48,6 +48,7 @@ std::string ProjectionShader::getDecl() const {
   }
   ret += "\n";
 
+  // TODO(scb): Builder should handle UBO and tag
   if (uniforms_.size()) {
     ret += "layout(std140) uniform PROJECTION_UBO_TYPE_<uniqueUboSuffix> {\n";
     for (auto& uniformStr : uniforms_) {

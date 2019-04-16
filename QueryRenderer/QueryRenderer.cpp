@@ -80,7 +80,7 @@ static bool idCounterCompare(const std::pair<unsigned int, float>& a,
 QueryRenderer::QueryRenderer(CudaMgr_Namespace::CudaMgr* cudaMgr,
                              const RenderSession* render_session,
                              RootCache& qrmGpuCache,
-                             ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr,
+                             GfxDriver::ShaderManager& shaderMgr,
                              const bool doHitTest,
                              const bool doDepthTest) noexcept
     : _ctx(std::make_unique<QueryRendererContext>(cudaMgr,

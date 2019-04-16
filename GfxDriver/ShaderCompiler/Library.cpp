@@ -10,7 +10,6 @@
 #include <set>
 
 namespace GfxDriver {
-namespace ShaderCompiler {
 
 static std::string readFile(const std::string& filename) {
   std::ifstream file(filename);
@@ -82,5 +81,4 @@ const std::string& Library::get(const std::string& filename) const {
   return itr->second;
 }
 
-}  // namespace ShaderCompiler
 }  // namespace GfxDriver

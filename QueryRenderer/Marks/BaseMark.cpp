@@ -858,27 +858,19 @@ std::vector<BaseMark::CoordAttrInfo2d> BaseMark::getCoordProps() const {
   return {{&_x, &_y}};
 }
 
-void BaseMark::_insertAccumulationShaderCode(std::string& vertSrc, std::string& fragSrc) {
+void BaseMark::_insertAccumulationShaderCode(ShaderBuilder& fragBuilder) {
   if (hasAccumulator()) {
-    const std::string colorFuncName = "getFragColor";
-    auto funcRange = ShaderUtils::getGLSLFunctionBounds(fragSrc, colorFuncName);
-
-    RUNTIME_EX_ASSERT(!funcRange.empty(),
-                      std::string(*this) + ": Cannot find a properly defined \"" +
-                          colorFuncName + "\" function in the fragment shader.");
-
-    auto scalePtr = _ctx.getScale(getAccumulatorScaleName());
-
-    CHECK(scalePtr->getAccumRender());
-    std::string accumSrc = scalePtr->getAccumRender()->get1stPassFragSrc();
-
-    boost::replace_range(fragSrc, funcRange, accumSrc);
+    auto scale_ptr = _ctx.getScale(getAccumulatorScaleName());
+    auto accum_render = scale_ptr->getAccumRender();
+    CHECK(accum_render);
+    fragBuilder.replaceFunctionDefinition(
+        "getFragColor", accum_render->get1stPassFragSrc(), true);
   }
 }
 
-void BaseMark::_setKeyInShaderSrc(std::string& shaderSrc) {
+void BaseMark::_setKeyInShaderBuilder(ShaderBuilder& builder) {
   bool useKey = _key.hasVboPtr();
-  boost::replace_first(shaderSrc, "<useKey>", std::to_string(useKey));
+  builder.replaceFirstTag("useKey", std::to_string(useKey));
 }
 
 void BaseMark::_bindUniformProperties(GLShader* activeShader) {
@@ -944,39 +936,36 @@ void BaseMark::_bindKeyPropUniformAttributes(GLShader* activeShader) {
 // subs eg. pass in "Color" or "FillColor" and inject that string into the SubroutineMap
 // key name "transform*ToRGB" and "unpack*". Alternatively this could be derived from
 // the property name
-void BaseMark::_setColorConvertSubroutines(GLShader* activeShader,
-                                           const ColorRenderProperty& colorProp,
-                                           GLShader::SubroutineMap& subroutineMap) {
-  std::string unpackName("unpack" + colorProp.getName());
-  std::string transformName("transform" + colorProp.getName() + "ToRGB");
+void BaseMark::_setColorConvertSubroutines(ShaderBuilder& builder,
+                                           const ColorRenderProperty& colorProp) {
+  std::string unpack_name("unpack" + colorProp.getName());
+  std::string transform_name("transform" + colorProp.getName() + "ToRGB");
 
-  ::GfxDriver::ColorType colorType = colorProp.getColorType();
-  // Note that some GLSL compilers do not optimize out all subroutines. Here we check to
-  // see if the unpackColor subroutine still exists in the shader.
-  auto unpackColor = colorProp.isColorPacked() || activeShader->hasSubroutine(unpackName);
-
-  switch (colorType) {
+  // Unpacking is made optional just in case the optimizer has removed it. This should
+  // match the original logic
+  auto unpack_color = colorProp.isColorPacked();
+  switch (colorProp.getColorType()) {
     case ::GfxDriver::ColorType::RGBA:
-      subroutineMap[transformName] = "transformRGBtoRGB";
-      if (unpackColor) {
-        subroutineMap[unpackName] = "unpackRGBAColor";
+      builder.addSubroutineBinding(transform_name, "transformRGBtoRGB", true);
+      if (unpack_color) {
+        builder.addSubroutineBinding(unpack_name, "unpackRGBAColor", false);
       }
       break;
     case ::GfxDriver::ColorType::HSL:
-      subroutineMap[transformName] = "transformHSLtoRGB";
+      builder.addSubroutineBinding(transform_name, "transformHSLtoRGB", true);
       break;
     case ::GfxDriver::ColorType::LAB:
-      subroutineMap[transformName] = "transformLABtoRGB";
-      if (unpackColor) {
-        subroutineMap[unpackName] = "unpackLABColor";
+      builder.addSubroutineBinding(transform_name, "transformLABtoRGB", true);
+      if (unpack_color) {
+        builder.addSubroutineBinding(unpack_name, "unpackLABColor", false);
       }
       break;
     case ::GfxDriver::ColorType::HCL:
-      subroutineMap[transformName] = "transformHCLtoRGB";
+      builder.addSubroutineBinding(transform_name, "transformHCLtoRGB", true);
       break;
     default:
       THROW_RUNTIME_EX(std::string(*this) + ": unsupported fill color type " +
-                       std::to_string(static_cast<int>(colorType)) +
+                       std::to_string(static_cast<int>(colorProp.getColorType())) +
                        ". Cannot bind fill color uniform");
   }
 }
@@ -1057,7 +1046,6 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
                                      std::forward_as_tuple(**qrmItr));
 
       auto& gpuData = rtn.first->second;
-
       if (update) {
         auto beginItr = _perGpuData.begin();
         if (beginItr == rtn.first) {
@@ -1112,11 +1100,15 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
           // TODO(croot): make resource copy constructors which appropriately
           // deal with different contexts, including contexts on different gpus
           gpuData.shaderPtr = rsrcMgr.createShader(vertSrc, fragSrc);
+          gpuData.shaderPtr->copyUniformSubroutineAttrMap(
+              beginItr->second.shaderPtr->getUniformSubroutineAttrMap());
         }
 
         if (beginItr->second.strokeShaderPtr) {
           gpuData.strokeShaderPtr =
               rsrcMgr.createShader(strokeVertSrc, strokeFragSrc, strokeGeomSrc);
+          gpuData.strokeShaderPtr->copyUniformSubroutineAttrMap(
+              beginItr->second.strokeShaderPtr->getUniformSubroutineAttrMap());
         }
 
         gpuData.extraFillShaders.resize(extraFillSize);
@@ -1125,6 +1117,8 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
             gpuData.extraFillShaders[i] = gpuData.shaderPtr;
           } else {
             gpuData.extraFillShaders[i] = rsrcMgr.createShader(vertSrcs[i], fragSrcs[i]);
+            gpuData.extraFillShaders[i]->copyUniformSubroutineAttrMap(
+                beginItr->second.extraFillShaders[i]->getUniformSubroutineAttrMap());
           }
         }
 
@@ -1136,6 +1130,8 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
           } else {
             gpuData.extraStrokeShaders[i] = rsrcMgr.createShader(
                 strokeVertSrcs[i], strokeFragSrcs[i], strokeGeomSrcs[i]);
+            gpuData.extraStrokeShaders[i]->copyUniformSubroutineAttrMap(
+                beginItr->second.extraStrokeShaders[i]->getUniformSubroutineAttrMap());
           }
         }
 
@@ -1158,7 +1154,6 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
                                        std::forward_as_tuple((*qrmItr)->getGpuId()),
                                        std::forward_as_tuple(**qrmItr));
         auto& gpuData = rtn.first->second;
-
         if (update) {
           auto beginItr = _perGpuData.begin();
           if (beginItr == rtn.first) {
@@ -1216,11 +1211,15 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
             // TODO(croot): make resource copy constructors which appropriately
             // deal with different contexts, including contexts on different gpus
             gpuData.shaderPtr = rsrcMgr.createShader(vertSrc, fragSrc);
+            gpuData.shaderPtr->copyUniformSubroutineAttrMap(
+                beginItr->second.shaderPtr->getUniformSubroutineAttrMap());
           }
 
           if (beginItr->second.strokeShaderPtr) {
             gpuData.strokeShaderPtr =
                 rsrcMgr.createShader(strokeVertSrc, strokeFragSrc, strokeGeomSrc);
+            gpuData.strokeShaderPtr->copyUniformSubroutineAttrMap(
+                beginItr->second.strokeShaderPtr->getUniformSubroutineAttrMap());
           }
 
           gpuData.extraFillShaders.resize(extraFillSize);
@@ -1230,6 +1229,8 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
             } else {
               gpuData.extraFillShaders[i] =
                   rsrcMgr.createShader(vertSrcs[i], fragSrcs[i]);
+              gpuData.extraFillShaders[i]->copyUniformSubroutineAttrMap(
+                  beginItr->second.extraFillShaders[i]->getUniformSubroutineAttrMap());
             }
           }
 
@@ -1241,6 +1242,8 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
             } else {
               gpuData.extraStrokeShaders[i] = rsrcMgr.createShader(
                   strokeVertSrcs[i], strokeFragSrcs[i], strokeGeomSrcs[i]);
+              gpuData.extraStrokeShaders[i]->copyUniformSubroutineAttrMap(
+                  beginItr->second.extraStrokeShaders[i]->getUniformSubroutineAttrMap());
             }
           }
 
@@ -1473,89 +1476,87 @@ class ScaleFunctionWriter : public GLSLAbstractPropWriter {
 
 }  // namespace
 
-void BaseMark::_insertPropertyCodeInShaderSrcs(
-    std::vector<std::string>& shaderSrcs,
+////////////////////////////////////////////////////////////////////////////////////////
+//
+// This function injects render property-related code into the templatized shader
+// strings. The shader templates follow fairly strict syntax rules for this injection
+// to work correctly. The general property rules in the templates are as follows:
+//
+// As an example, we'll discuss the following rules using a render property x, which
+// is a positional property that can be 2d projected (i.e. lat/lon to mercator)
+//
+// 1) The following macros for defining the property type (input type & type enum,
+//    output type & type enum) and use case (uniform or buffer attr,
+//    input type and type enum, & output type and type enum) defined at the head of
+//    the shader. Note that if a property is to always be uniform or buffer defined,
+//    the useU<propname> macro is excluded. Also note that the type enum is used for
+//    possible type-related macros at other points in the shader:
+//       useU<propname>
+//       inT<propname>
+//       inT<propname>Enum
+//       outT<propname>
+//       outT<propname>Enum
+//
+//    So, using the example, the x property would defined like so:
+//      #define useUx <useUx>
+//      #define inTx <inTxType>
+//      #define inTxEnum <inTxEnum>
+//      #define outTx <outTxType>
+//      #define outTxEnum <outTxEnum>
+//
+// 2) The property is the defined using structure like the following:
+//    #if useUx == 1
+//      uniform inTx x;
+//    #else
+//      in inTx x;
+//    #endif
+//      uniform uint64_t x_ExpScale;
+//
+//    The x_ExpScale is an additional scale used by decimal attributes. Decimals are
+//    defined as int64_t with a scale to convert that int into a floating-point value.
+//    So if x is a decimal, the x_ExpScale would be set to convert the int to a float.
+//
+// 3) Every property (other than special properties id & key) have dummy getters such
+// as
+//    this:
+//
+//    outTx getx(in inTx x) {
+//      #if inTxEnum == outTxEnum
+//        return x;
+//      #else
+//        return outTx(x);
+//      #endif
+//    }
+//
+//    These dummy getters are swapped out for other transform functions that may be
+//    defined by scales. The functions by default act as a pass-thru. If no scales are
+//    defined by the prop, these functions are left alone.
+//
+// 4) If a property is a position property that can be 2D projected, then a project
+//    function is also needed:
+//
+//    inTx projectx(in inTx x) {
+//      return x;
+//    }
+//
+//    Again, this is just a dummy function that gets replaced with projection code if
+//    a projection is defined. If not, this dummy function is left as is.
+//
+// 5) Finally, when a property is first used in the shader, it should be retrieved
+// with
+//    code such as the following:
+//
+//    getx(projectx(x));
+//
+////////////////////////////////////////////////////////////////////////////////////////
+void BaseMark::_insertPropertyCodeInShaderBuilders(
+    ShaderBuilderVector& builders,
     const BaseRenderPropertyConstSet& props,
-
     const MarkProjectionShaderPolicy& projection_policy,
     const std::string* ssboName,
     const std::string* ssboInstanceName) {
   std::string propName, projPropRegexName;
   ShaderUtils::str_itr_range funcRange;
-
-  ////////////////////////////////////////////////////////////////////////////////////////
-  //
-  // This function injects render property-related code into the templatized shader
-  // strings. The shader templates follow fairly strict syntax rules for this injection
-  // to work correctly. The general property rules in the templates are as follows:
-  //
-  // As an example, we'll discuss the following rules using a render property x, which
-  // is a positional property that can be 2d projected (i.e. lat/lon to mercator)
-  //
-  // 1) The following macros for defining the property type (input type & type enum,
-  //    output type & type enum) and use case (uniform or buffer attr,
-  //    input type and type enum, & output type and type enum) defined at the head of
-  //    the shader. Note that if a property is to always be uniform or buffer defined,
-  //    the useU<propname> macro is excluded. Also note that the type enum is used for
-  //    possible type-related macros at other points in the shader:
-  //       useU<propname>
-  //       inT<propname>
-  //       inT<propname>Enum
-  //       outT<propname>
-  //       outT<propname>Enum
-  //
-  //    So, using the example, the x property would defined like so:
-  //      #define useUx <useUx>
-  //      #define inTx <inTxType>
-  //      #define inTxEnum <inTxEnum>
-  //      #define outTx <outTxType>
-  //      #define outTxEnum <outTxEnum>
-  //
-  // 2) The property is the defined using structure like the following:
-  //    #if useUx == 1
-  //      uniform inTx x;
-  //    #else
-  //      in inTx x;
-  //    #endif
-  //      uniform uint64_t x_ExpScale;
-  //
-  //    The x_ExpScale is an additional scale used by decimal attributes. Decimals are
-  //    defined as int64_t with a scale to convert that int into a floating-point value.
-  //    So if x is a decimal, the x_ExpScale would be set to convert the int to a float.
-  //
-  // 3) Every property (other than special properties id & key) have dummy getters such
-  // as
-  //    this:
-  //
-  //    outTx getx(in inTx x) {
-  //      #if inTxEnum == outTxEnum
-  //        return x;
-  //      #else
-  //        return outTx(x);
-  //      #endif
-  //    }
-  //
-  //    These dummy getters are swapped out for other transform functions that may be
-  //    defined by scales. The functions by default act as a pass-thru. If no scales are
-  //    defined by the prop, these functions are left alone.
-  //
-  // 4) If a property is a position property that can be 2D projected, then a project
-  //    function is also needed:
-  //
-  //    inTx projectx(in inTx x) {
-  //      return x;
-  //    }
-  //
-  //    Again, this is just a dummy function that gets replaced with projection code if
-  //    a projection is defined. If not, this dummy function is left as is.
-  //
-  // 5) Finally, when a property is first used in the shader, it should be retrieved
-  // with
-  //    code such as the following:
-  //
-  //    getx(projectx(x));
-  //
-  ////////////////////////////////////////////////////////////////////////////////////////
 
   // update all the property types first
   // This updates this macro property block:
@@ -1571,8 +1572,9 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
   //
   // The enum is the gl type enum (i.e. GL_DOUBLE) cast as an int
   for (const auto& prop : props) {
-    for (auto& shaderSrc : shaderSrcs) {
-      ShaderUtils::setRenderPropertyTypeInShaderSrc(*prop, shaderSrc);
+    for (auto& builder : builders) {
+      builder->setPropertyInOutTypes(
+          prop->getName(), *prop->getInTypeGL(), *prop->getOutTypeGL());
     }
   }
 
@@ -1584,8 +1586,8 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
   // block structures if curious
   const bool useSSBO =
       (ssboName && ssboInstanceName && _propBufLocState.ssboProps.size() > 0);
-  for (auto& shaderSrc : shaderSrcs) {
-    boost::replace_first(shaderSrc, "<useSSBO>", std::to_string(useSSBO));
+  for (auto& builder : builders) {
+    builder->replaceFirstTag("useSSBO", std::to_string(useSSBO));
   }
   if (useSSBO) {
     // double check the ssbo block layout
@@ -1603,41 +1605,40 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
     std::string shaderBlockCode = shaderBlockLayout->buildShaderBlockCode(
         *ssboName, *ssboInstanceName, ::GfxDriver::GL::StorageQualifier::BUFFER);
 
-    for (auto& shaderSrc : shaderSrcs) {
-      boost::replace_first(shaderSrc, "<" + *ssboInstanceName + ">", shaderBlockCode);
+    for (auto& builder : builders) {
+      builder->replaceFirstTag(*ssboInstanceName, shaderBlockCode);
     }
   }
 
   // set the uniform flag for all vbo props to false
   // i.e. #define useUx <useUx> is set to #define useUx 0
   for (auto& prop : _propBufLocState.vboProps) {
-    for (auto& shaderSrc : shaderSrcs) {
-      ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrc, false);
+    for (auto& builder : builders) {
+      builder->setAttributeType(prop->getName(), false);
     }
   }
 
   // set the uniform flag for all ssbo props to false
   // i.e. #define useUx <useUx> is set to #define useUx 0
   for (auto& prop : _propBufLocState.ssboProps) {
-    for (auto& shaderSrc : shaderSrcs) {
-      ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrc, false);
+    for (auto& builder : builders) {
+      builder->setAttributeType(prop->getName(), false);
     }
   }
 
   // set the uniform flag for all uniform props to true
   // i.e. #define useUx <useUx> is set to #define useUx 1
   for (auto& prop : _propBufLocState.uniformProps) {
-    for (auto& shaderSrc : shaderSrcs) {
-      ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(*prop, shaderSrc, true);
+    for (auto& builder : builders) {
+      builder->setAttributeType(prop->getName(), true);
     }
   }
 
   // add the color convert subroutines to the shaders, where applicable
-  for (auto& shaderSrc : shaderSrcs) {
-    boost::replace_first(
-        shaderSrc,
-        "<colorConvertSubroutines>",
-        _ctx.getShaderManager().getTemplate("Marks/colorConvertSubroutines.glsl"));
+  // TODO(scb) move to #include
+  for (auto& builder : builders) {
+    builder->replaceTagWithTemplate("colorConvertSubroutines",
+                                    "Marks/colorConvertSubroutines.glsl");
   }
 
   // Now update id properties
@@ -1656,15 +1657,16 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
       const auto templateProp = prop_writer->getTemplateStr();
       const auto finalProp = prop_writer->getFinalStr();
       if (templateProp != finalProp) {
-        for (auto& shaderSrc : shaderSrcs) {
-          boost::replace_all(shaderSrc, templateProp, finalProp);
+        for (auto& builder : builders) {
+          builder->replaceAll(templateProp, finalProp);
         }
       }
     }
   }
-  for (auto& shaderSrc : shaderSrcs) {
+
+  for (auto& builder : builders) {
     // set the number of separate rowids we need to handle
-    boost::replace_first(shaderSrc, "<numid>", std::to_string(_ids.size()));
+    builder->replaceFirstTag("numid", std::to_string(_ids.size()));
   }
 
   // now inject extra function calls on the property. This can be done either via
@@ -1729,30 +1731,18 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
       prop_writer = std::make_unique<ScaleFunctionWriter>(
           std::move(prop_writer), propFuncName, funcName);
 
-      bool found = false;
-      for (auto& shaderSrc : shaderSrcs) {
-        if (!shaderSrc.length()) {
-          continue;
-        }
-
-        funcRange = ShaderUtils::getGLSLFunctionBounds(shaderSrc, propFuncName);
-        if (!funcRange.empty()) {
-          found = true;
-          boost::replace_range(shaderSrc, funcRange, scaleCode);
-          boost::replace_all(
-              shaderSrc, prop_writer->getTemplateStr(), prop_writer->getFinalStr());
-        }
+      for (auto& builder : builders) {
+        // inject the scale function body
+        builder->replaceFunctionDefinition(propFuncName, scaleCode, false);
+        // replace all calls with resolved and mangled calls
+        builder->replaceAll(prop_writer->getTemplateStr(), prop_writer->getFinalStr());
       }
-
-      RUNTIME_EX_ASSERT(found,
-                        std::string(*this) + ": Cannot find a properly defined \"" +
-                            propFuncName + "\" function in the shader.");
     } else {
       const auto templateProp = prop_writer->getTemplateStr();
       const auto finalProp = prop_writer->getFinalStr();
       if (templateProp != finalProp) {
-        for (auto& shaderSrc : shaderSrcs) {
-          boost::replace_all(shaderSrc, templateProp, finalProp);
+        for (auto& builder : builders) {
+          builder->replaceAll(templateProp, finalProp);
         }
       }
     }
@@ -1766,14 +1756,14 @@ void BaseMark::_insertPropertyCodeInShaderSrcs(
         projectionPtr,
         "Mark " + std::string(*this) +
             " references a projection but projection object is uninitialized.");
-    for (auto& shaderSrc : shaderSrcs) {
-      projectionPtr->updateShader(shaderSrc, projection_policy);
+    for (auto& builder : builders) {
+      projectionPtr->updateShader(*builder, projection_policy);
     }
   }
 
   // Now inject any accumulation functionality into the shader
-  BaseMark::_insertAccumulationShaderCode(shaderSrcs[0], shaderSrcs[1]);
-}  // namespace QueryRenderer
+  BaseMark::_insertAccumulationShaderCode(*builders[1]);
+}
 
 void BaseMark::_updateProjectionPtr(ProjectionShPtr projectionPtr) {
   _unsubscribeFromProjectionEvent();

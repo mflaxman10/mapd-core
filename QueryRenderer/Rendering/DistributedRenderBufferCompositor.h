@@ -13,9 +13,8 @@
 namespace QueryRenderer {
 class DistributedRenderBufferCompositor {
  public:
-  DistributedRenderBufferCompositor(
-      QueryFramebuffer& framebuffer,
-      ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr);
+  DistributedRenderBufferCompositor(QueryFramebuffer& framebuffer,
+                                    ::GfxDriver::ShaderManager& shaderMgr);
   ~DistributedRenderBufferCompositor();
 
   const ::GfxDriver::DeviceContext& getDeviceContext() const;
@@ -30,7 +29,7 @@ class DistributedRenderBufferCompositor {
  private:
   QueryFramebuffer& _framebuffer;
 
-  ::GfxDriver::ShaderCompiler::ShaderManager& _shaderMgr;
+  ::GfxDriver::ShaderManager& _shaderMgr;
 
   ::GfxDriver::GL::GLShaderShPtr _shader;
 

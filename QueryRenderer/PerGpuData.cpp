@@ -10,7 +10,7 @@
 namespace QueryRenderer {
 
 RootPerGpuData::RootPerGpuData(::GfxDriver::DeviceContextUqPtr&& deviceContext,
-                               ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr)
+                               ::GfxDriver::ShaderManager& shaderMgr)
     : deviceContextPtr(std::move(deviceContext)), _shaderMgr(shaderMgr) {}
 
 RootPerGpuData::~RootPerGpuData() {

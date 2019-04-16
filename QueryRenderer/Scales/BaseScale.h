@@ -4,6 +4,8 @@
 #include "../JSONRefObject.h"
 #include "Types.h"
 
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
+
 #include <unordered_set>
 
 namespace QueryRenderer {
@@ -38,7 +40,10 @@ class BaseScale : public JSONRefObject {
 
   ScaleType getType() { return _type; }
 
+  // returns true if domain or range data, null value, accumulator, or any
+  // other special properties changed (eg clamp, which impacts the shader).
   bool updateFromJSONObj(const JSONLocation& json_loc);
+  // cleanup changed flags
   void postJSONUpdate();
   void markForDeletion();
 
@@ -123,16 +128,12 @@ class BaseScale : public JSONRefObject {
                     bool useAccum,
                     const SQLTypeInfo* sql_type_info_ptr);
 
-  void bindSubroutines(::GfxDriver::GL::GLShader& shader,
-                       std::unordered_map<std::string, std::string>& subroutineMap,
-                       const std::string& extraSuffix,
-                       bool isAccumFinalPass);
-
+  void buildSubroutineBindings(::GfxDriver::ShaderManager::Builder& builder,
+                               const std::string& extraSuffix,
+                               bool isAccumFinalPass);
   //
   // Change notification
   //
-  bool hasPropertiesChanged() const;
-
   bool hasDomainDataChanged() const {
     return (_drChangedFlags & ScaleDRChangedFlags::kDomain) != ScaleDRChangedFlags::kNone;
   }
@@ -243,9 +244,9 @@ class ScaleImplBase {
   virtual void _bindAccumulatorColors(::GfxDriver::GL::GLShader& shader,
                                       const std::string& attrName) = 0;
   // Properties and nulls
-  virtual bool _hasPropertiesChanged() const = 0;
   virtual void _initNullValueFromJSONObj(const JSONLocation& json_loc) = 0;
   virtual bool _hasNullValue() const = 0;
+  virtual bool _havePropertiesChanged() const = 0;
 
   // Range binding
   virtual ::GfxDriver::ColorType _getRangeColorType() const = 0;
@@ -291,7 +292,7 @@ class ScaleImplBase {
 
   // Set subroutines specifc to the implementation (optional)
   virtual void _bindImplementationSubroutines(
-      std::unordered_map<std::string, std::string>& subroutineMap,
+      ::GfxDriver::ShaderManager::Builder& builder,
       const std::string& extraSuffix,
       bool isAccumFinalPass) {}
 

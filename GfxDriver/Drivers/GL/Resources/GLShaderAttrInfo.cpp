@@ -5,6 +5,10 @@
 #include "../GLResourceManager.h"
 #include "../MapDGL.h"
 
+#include <iostream>
+
+#define DEBUG_SUBROUTINE_ATTRS 0
+
 using namespace gl;
 
 namespace GfxDriver {
@@ -828,7 +832,14 @@ UniformSubroutineAttrInfo::UniformSubroutineAttrInfo(
     , subroutineName(subroutineName)
     , index(index)
     , shaderStage(shaderStage)
-    , compatibleSubroutines(compatibleSubroutines) {}
+    , compatibleSubroutines(compatibleSubroutines) {
+#if DEBUG_SUBROUTINE_ATTRS
+  std::cout << "SubroutineAttr: " << subroutineName << std::endl;
+  for (const auto& cs : compatibleSubroutines) {
+    std::cout << "  [\"" << cs.first << "\"]=" << cs.second << std::endl;
+  }
+#endif
+}
 
 void UniformSubroutineAttrInfo::setAttr(const void* data, const GLint attrSize) {
   THROW_RUNTIME_EX("UniformSubroutineAttrInfo::setAttr() is not implemented yet.");

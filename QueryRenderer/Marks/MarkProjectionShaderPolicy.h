@@ -4,6 +4,8 @@
 #include "../Projections/Projection.h"
 #include "BaseMark.h"
 
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
+
 namespace QueryRenderer {
 class MarkProjectionShaderPolicy : public ProjectionShaderPolicy {
  public:
@@ -19,7 +21,7 @@ class MarkProjectionShaderPolicy : public ProjectionShaderPolicy {
     return prop_name_lookup.find(prop_name) != prop_name_lookup.end();
   }
 
-  void updateShader(std::string& markShaderSrc,
+  void updateShader(::GfxDriver::ShaderManager::Builder& builder,
                     const ProjectionShaderShPtr& xProjectionShaderSrcPtr,
                     const ProjectionShaderShPtr& yProjectionShaderSrcPtr) const final;
 

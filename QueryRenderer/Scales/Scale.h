@@ -53,13 +53,18 @@ class Scale : public ScaleImplBase {
         BaseScale& prntBaseScale,
         const QueryDataType domainDataType,
         const QueryDataType rangeDataType)
-      : _prntBaseScale(prntBaseScale), _hasNullVal(false), _nullVal(), _ctx(ctx) {}
+      : _prntBaseScale(prntBaseScale)
+      , _hasNullVal(false)
+      , _hasNullChanged(false)
+      , _nullVal()
+      , _ctx(ctx) {}
 
   ~Scale() override {}
 
  protected:
   BaseScale& _prntBaseScale;
   bool _hasNullVal;
+  bool _hasNullChanged;
   RangeType _nullVal;
   const QueryRendererContext& _ctx;
 
@@ -86,7 +91,11 @@ class Scale : public ScaleImplBase {
     // no-op everywhere else
   }
 
-  bool _hasPropertiesChanged() const override { return false; }
+  // TODO(scb): There are currently only two properties we flag here "hasNullVal" and
+  // QuantitativeScale's clamp. Changing these values invalidates the shader, causing
+  // a rebuild. The current ad-hoc flag system works for now, but as we get more scales
+  // and they become more complex, we're going to want a more robust system.
+  bool _havePropertiesChanged() const override { return _hasNullChanged; }
 
   ScaleDRChangedFlags _updateDRDataFromJSONObj(const JSONLocation& json_loc) final {
     ScaleDRChangedFlags flags(ScaleDRChangedFlags::kNone);
@@ -100,7 +109,9 @@ class Scale : public ScaleImplBase {
   }
 
   void _initNullValueFromJSONObj(const JSONLocation& json_loc) override {
+    // TODO(scb): use boost::/std:: Optional for null value and remove bool flag
     const auto nullval_loc = json_loc.getMember(JSONSchema_v1::Scales::kNullValueProp);
+    bool origHasNull = _hasNullVal;
     if (nullval_loc.isValid()) {
       const auto itemType = RapidJSONUtils::getDataTypeFromJSONObj(nullval_loc);
       RUNTIME_EX_ASSERT(
@@ -113,13 +124,13 @@ class Scale : public ScaleImplBase {
                   std::string(JSONSchema_v1::Scales::kNullValueProp) + "\" of type " +
                   to_string(itemType) + "."));
 
-      // FIXME: use boost::/std:: Optional
       _nullVal = _getTypedRangeData()->getDataValueFromJSONObj(nullval_loc);
       _hasNullVal = true;
     } else {
       _nullVal = RangeType();
       _hasNullVal = false;
     }
+    _hasNullChanged = (origHasNull != _hasNullVal);
   }
 
   bool _hasNullValue() const override { return _hasNullVal; }

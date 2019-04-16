@@ -10,20 +10,37 @@
 #include <boost/algorithm/string/replace.hpp>
 
 #define SAVE_SHADER_ON_COMPILE_ERROR 0
+#define SAVE_SHADERS_ON_COMPILE_SUCCEED 0
 #define DEBUG_SUBROUTINE_BINDING 0
 
+// Paths are relative to the current user's home directory
 #if SAVE_SHADER_ON_COMPILE_ERROR
+const std::string kFailShaderDumpPath("/temp/");
+#endif
+
+#if SAVE_SHADERS_ON_COMPILE_SUCCEED
+const std::string kSuccessShaderDumpPath("/temp/builder/");
+#endif
+
+#if SAVE_SHADER_ON_COMPILE_ERROR || SAVE_SHADERS_ON_COMPILE_SUCCEED
 #include <pwd.h>
 #include <sys/types.h>
 #include <unistd.h>
 #include <fstream>
-#include <iostream>
 #endif
+
+#include <iostream>
 
 using namespace gl;
 
 namespace GfxDriver {
 namespace GL {
+
+#if DEBUG_SUBROUTINE_BINDING
+static std::map<GLenum, std::string> shader_stage_names = {{GL_VERTEX_SHADER, "Vert"},
+                                                           {GL_GEOMETRY_SHADER, "Geom"},
+                                                           {GL_FRAGMENT_SHADER, "Frag"}};
+#endif
 
 GLint GLShader::_compileShader(const GLuint shaderId,
                                const std::string& shaderSrc,
@@ -112,14 +129,14 @@ GLShader::~GLShader() {
   cleanupResource();
 }
 
-#if SAVE_SHADER_ON_COMPILE_ERROR
+#if SAVE_SHADER_ON_COMPILE_ERROR || SAVE_SHADERS_ON_COMPILE_SUCCEED
 static void write_to_file(std::string filename, const std::string& src) {
   const char* homedir;
   if ((homedir = getenv("HOME")) == nullptr) {
     homedir = getpwuid(getuid())->pw_dir;
   }
   std::string path(homedir);
-  std::ofstream out(path + "/temp/" + filename);
+  std::ofstream out(path + filename);
   out << src;
   out.close();
 }
@@ -152,23 +169,33 @@ void GLShader::_initResource(const std::string& vertSrc,
 
   if (!_compileShader(_vertShaderId, vert_src, errStr)) {
 #if SAVE_SHADER_ON_COMPILE_ERROR
-    write_to_file("bad_vertex_shader.vs", vert_src);
+    write_to_file(kFailShaderDumpPath + "bad_vertex_shader.vs", vert_src);
 #endif
     _cleanupResource();
     THROW_RUNTIME_EX("Error compiling vertex shader: " + errStr +
                      ".\n\nVertex shader src:\n\n" + vert_src);
   }
+#if SAVE_SHADERS_ON_COMPILE_SUCCEED
+  write_to_file(kSuccessShaderDumpPath + "gpu" + std::to_string(_deviceCtx.getGpuId()) +
+                    "_vert_shader_" + std::to_string(_vertShaderId) + ".vs",
+                vert_src);
+#endif
 
   if (geomSrc.length()) {
     MAPD_CHECK_GL_ERROR((_geomShaderId = glCreateShader(GL_GEOMETRY_SHADER)));
     if (!_compileShader(_geomShaderId, geom_src, errStr)) {
 #if SAVE_SHADER_ON_COMPILE_ERROR
-      write_to_file("bad_geom_shader.gs", geom_src);
+      write_to_file(kFailShaderDumpPath + "bad_geom_shader.gs", geom_src);
 #endif
       _cleanupResource();
       THROW_RUNTIME_EX("Error compiling geometry shader: " + errStr +
                        ".\n\nGeometry shader src:\n\n" + geom_src);
     }
+#if SAVE_SHADERS_ON_COMPILE_SUCCEED
+    write_to_file(kSuccessShaderDumpPath + "gpu" + std::to_string(_deviceCtx.getGpuId()) +
+                      "_geom_shader_" + std::to_string(_geomShaderId) + ".gs",
+                  geom_src);
+#endif
   }
 
   MAPD_CHECK_GL_ERROR((_fragShaderId = glCreateShader(GL_FRAGMENT_SHADER)));
@@ -180,6 +207,11 @@ void GLShader::_initResource(const std::string& vertSrc,
     THROW_RUNTIME_EX("Error compiling fragment shader: " + errStr +
                      ".\n\nFragment shader src:\n\n" + frag_src);
   }
+#if SAVE_SHADERS_ON_COMPILE_SUCCEED
+  write_to_file(kSuccessShaderDumpPath + "gpu" + std::to_string(_deviceCtx.getGpuId()) +
+                    "_frag_shader_" + std::to_string(_fragShaderId) + ".fs",
+                frag_src);
+#endif
 
   MAPD_CHECK_GL_ERROR((_programId = glCreateProgram()));
   RUNTIME_EX_ASSERT(_programId != 0,
@@ -216,8 +248,7 @@ void GLShader::_initResource(const std::string& vertSrc,
 }
 
 #ifdef HAVE_SPIRV
-void GLShader::_compileShader(const gl::GLuint shaderId,
-                              const ::GfxDriver::ShaderCompiler::Spirv& spirv) {
+void GLShader::_compileShader(const gl::GLuint shaderId, const Spirv& spirv) {
   CHECK(spirv.size() > 0);
   MAPD_CHECK_GL_ERROR(glShaderBinary(1,
                                      &shaderId,
@@ -227,9 +258,9 @@ void GLShader::_compileShader(const gl::GLuint shaderId,
   MAPD_CHECK_GL_ERROR(glSpecializeShaderARB(shaderId, "main", 0, nullptr, nullptr));
 }
 
-void GLShader::_initResource(const ::GfxDriver::ShaderCompiler::Spirv& vertSpv,
-                             const ::GfxDriver::ShaderCompiler::Spirv& fragSpv,
-                             const ::GfxDriver::ShaderCompiler::Spirv& geomSpv) {
+void GLShader::_initResource(const Spirv& vertSpv,
+                             const Spirv& fragSpv,
+                             const Spirv& geomSpv) {
   std::string errStr;
 
   // build and compile the vertex shader
@@ -266,11 +297,6 @@ void GLShader::_initResource(const ::GfxDriver::ShaderCompiler::Spirv& vertSpv,
   _setupUniformBlocksAndAttrs(myRsrc);
   _setupShaderStorageBlocksAndAttrs(myRsrc);
   _setupVertexAttrs();
-
-  // TODO(scb): Not sure where subroutine handling will end up so just leaving
-  // this breadcrumb for now.
-  // std::vector<GLenum> supportedStages = {GL_VERTEX_SHADER, GL_FRAGMENT_SHADER};
-  // _setupSubroutines(supportedStages);
 
   setUsable();
 }
@@ -357,7 +383,7 @@ void GLShader::_setupSubroutines(const std::vector<GLenum>& supportedStages) {
       _uniformSubroutineAttrs.emplace(
           attrNameStr,
           std::make_unique<UniformSubroutineAttrInfo>(
-              attrName, attrSz, attrLoc, i, stage, compatibleSubroutines));
+              attrNameStr, attrSz, attrLoc, i, stage, compatibleSubroutines));
     }
   }
 }
@@ -1118,11 +1144,18 @@ void GLShader::setSubroutine(const std::string& subroutineAttrName,
       glUniformSubroutinesuiv(shaderStage, itr->second.size(), &(itr->second[0])));
 }
 
-void GLShader::setSubroutines(const SubroutineMap& subroutineVals) {
-  auto boundShader = getOpenGLContext().getBoundShader();
-  RUNTIME_EX_ASSERT(boundShader != nullptr && boundShader.get() == this,
-                    "Cannot set subroutine uniforms for shader. The shader must be bound "
-                    "to the glContext first.");
+void GLShader::setSubroutines(const SubroutineMap& subroutineValsRaw) {
+  // First resolve required vs optional subroutines.
+  std::unordered_map<std::string, std::string> subroutineVals;
+  for (const auto& s : subroutineValsRaw) {
+    if (hasSubroutine(s.first)) {  // check if we have the subroutine uniform
+      subroutineVals[s.first] = s.second.first;  // copy to the final map
+    } else {
+      // couldn't find subroutine uniform, error if it was required
+      RUNTIME_EX_ASSERT(!s.second.second,
+                        "Unable to locate required subroutine uniform " + s.first + ".");
+    }
+  }
 
   UniformSubroutineAttrInfo* subAttr;
 
@@ -1138,26 +1171,6 @@ void GLShader::setSubroutines(const SubroutineMap& subroutineVals) {
     for (const auto& s : subroutineVals) {
       std::cerr << "[" << s.first << "] = " << s.second << std::endl;
     }
-
-    GLchar attrName[512];
-    GLint numSubroutines;
-
-    std::vector<std::pair<GLenum, std::string>> stages = {{GL_VERTEX_SHADER, "Vert"},
-                                                          {GL_GEOMETRY_SHADER, "Geom"},
-                                                          {GL_FRAGMENT_SHADER, "Frag"}};
-    for (const auto& stage : stages) {
-      MAPD_CHECK_GL_ERROR(glGetProgramStageiv(
-          _programId, stage.first, GL_ACTIVE_SUBROUTINE_UNIFORMS, &numSubroutines));
-      if (numSubroutines > 0) {
-        std::cerr << stage.second << " bindings required (" << numSubroutines
-                  << "):" << std::endl;
-        for (int i = 0; i < numSubroutines; ++i) {
-          MAPD_CHECK_GL_ERROR(glGetActiveSubroutineUniformName(
-              _programId, stage.first, i, 512, NULL, attrName));
-          std::cerr << std::string(attrName) << std::endl;
-        }
-      }
-    }
   }
 #endif
 
@@ -1168,8 +1181,12 @@ void GLShader::setSubroutines(const SubroutineMap& subroutineVals) {
                         " subroutines to set but there are " + std::to_string(cnt) +
                         " uniform subroutines to set in the shader.");
 
+#if DEBUG_SUBROUTINE_BINDING
+  std::cout << "Building subroutine index binding table:" << std::endl;
+#endif
   for (auto itr : subroutineVals) {
     subAttr = _validateSubroutineAttr(itr.first);
+
     RUNTIME_EX_ASSERT(subAttr->size == 1,
                       "Subroutine array sizes do not match. Cannot set an array of  "
                       "subroutine attributes. The \"" +
@@ -1181,23 +1198,54 @@ void GLShader::setSubroutines(const SubroutineMap& subroutineVals) {
     auto attrLoc = subAttr->location;
     auto subIdx = subAttr->getCompatibleSubroutineIndex(itr.second);
 
+#if DEBUG_SUBROUTINE_BINDING
+    std::cout << "  resolving \"" << subAttr->subroutineName << "\"";
+    std::cout << " location: " << std::to_string(attrLoc) << std::endl;
+    std::cout << "  \"" << itr.second << "\"=" << subIdx << std::endl;
+#endif
+
     auto subitr = _activeSubroutines.find(shaderStage);
     CHECK(subitr != _activeSubroutines.end() && subitr->second.size() > attrLoc);
     subitr->second[attrLoc] = subIdx;
   }
 
-  // TODO(croot): As indicated here:
-  // https://www.opengl.org/wiki/Shader_Subroutine#Runtime_selection
-  // The subroutine selection is not actually part of the program but a
-  // context state attribute -- given that, should we move this to
-  // GLBindState somewhere? That's not as logical given the
-  // "shader" object here, but it would ensure things are in
-  // sync in that way, particularly if there's ever a case where
-  // the state is saved/restored.
+#if DEBUG_SUBROUTINE_BINDING
+  std::cout << "Subroutine tables [gpu:" << _deviceCtx.getGpuId() << " shader:" << getId()
+            << "]:" << std::endl;
+  for (auto itr : _activeSubroutines) {
+    std::cout << "  [" << shader_stage_names[itr.first] << "]: ";
+    for (auto i : itr.second) {
+      std::cout << i << ",";
+    }
+    std::cout << std::endl;
+  }
+#endif
+}
+
+void GLShader::bindSubroutines() {
+  auto boundShader = getOpenGLContext().getBoundShader();
+  RUNTIME_EX_ASSERT(boundShader != nullptr && boundShader.get() == this,
+                    "Cannot set subroutine uniforms for shader. The shader must be bound "
+                    "to the glContext first.");
 
   for (auto itr : _activeSubroutines) {
     MAPD_CHECK_GL_ERROR(
         glUniformSubroutinesuiv(itr.first, itr.second.size(), &(itr.second[0])));
+  }
+}
+
+void GLShader::copyUniformSubroutineAttrMap(const UniformSubroutineAttrMap& src) {
+  _uniformSubroutineAttrs.clear();
+  for (const auto& itr : src) {
+    const auto& attr = *itr.second;
+    _uniformSubroutineAttrs.emplace(
+        attr.subroutineName,
+        std::make_unique<UniformSubroutineAttrInfo>(attr.subroutineName,
+                                                    attr.size,
+                                                    attr.location,
+                                                    attr.index,
+                                                    attr.shaderStage,
+                                                    attr.compatibleSubroutines));
   }
 }
 

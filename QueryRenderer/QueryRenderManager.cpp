@@ -250,7 +250,7 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
     , _rendererMap()
     , _activeItr(_rendererMap.end())
     , _renderCacheLimit(render_cache_limit) {
-  auto shaderLibraryPtr = std::make_unique<::GfxDriver::ShaderCompiler::Library>();
+  auto shaderLibraryPtr = std::make_unique<GfxDriver::Library>();
 
 #ifdef HOTLOAD_SHADER_TEMPLATE_FILES
   shaderLibraryPtr->addFromManifestFile("ShaderManifest.json",
@@ -265,8 +265,7 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
   _gfxDriverPtr = std::make_unique<::GfxDriver::DriverInstance>(
       ::GfxDriver::DriverType::OpenGL, static_cast<uint32_t>(start_gpu));
 
-  _shaderMgrPtr = std::make_unique<::GfxDriver::ShaderCompiler::ShaderManager>(
-      std::move(shaderLibraryPtr));
+  _shaderMgrPtr = std::make_unique<GfxDriver::ShaderManager>(std::move(shaderLibraryPtr));
 
   _gfxDriverPtr->initShaderManager(*_shaderMgrPtr);
 
@@ -304,7 +303,7 @@ QueryRenderManager::~QueryRenderManager() {
 #ifdef HAVE_VULKAN
 // Temporary dual driver for Vulkan development
 void QueryRenderManager::_initVulkanDriver(uint32_t startGpu) {
-  auto shaderLibraryPtr = std::make_unique<::GfxDriver::ShaderCompiler::Library>();
+  auto shaderLibraryPtr = std::make_unique<GfxDriver::Library>();
 
 #ifdef HOTLOAD_SHADER_TEMPLATE_FILES
   shaderLibraryPtr->addFromManifestFile("ShaderManifest.json",
@@ -315,8 +314,8 @@ void QueryRenderManager::_initVulkanDriver(uint32_t startGpu) {
         shaderLibraryPtr->add(path, name);
       });
 #endif
-  _vkShaderMgrPtr = std::make_unique<::GfxDriver::ShaderCompiler::ShaderManager>(
-      std::move(shaderLibraryPtr));
+  _vkShaderMgrPtr =
+      std::make_unique<GfxDriver::ShaderManager>(std::move(shaderLibraryPtr));
   _vkDriverPtr = std::make_unique<::GfxDriver::DriverInstance>(
       ::GfxDriver::DriverType::Vulkan, startGpu);
 }

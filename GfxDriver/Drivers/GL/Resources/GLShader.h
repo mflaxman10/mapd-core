@@ -17,15 +17,16 @@
 #include <unordered_map>
 #include <vector>
 
-#ifdef HAVE_SPIRV
-#include "../../../ShaderCompiler/Types.h"
-#endif
+#include <GfxDriver/ShaderCompiler/Types.h>
 
 namespace GfxDriver {
 namespace GL {
 
 class GLShader : public GLResource {
  public:
+  using UniformSubroutineAttrMap =
+      std::unordered_map<std::string, std::unique_ptr<UniformSubroutineAttrInfo>>;
+
   ~GLShader() override;
 
   gl::GLuint getId() const final { return _programId; }
@@ -38,6 +39,12 @@ class GLShader : public GLResource {
   gl::GLenum getUniformAttributeGLType(const std::string& attrName);
 
   bool hasSubroutine(const std::string& attrName);
+
+  const UniformSubroutineAttrMap& getUniformSubroutineAttrMap() const {
+    return _uniformSubroutineAttrs;
+  }
+
+  void copyUniformSubroutineAttrMap(const UniformSubroutineAttrMap& src);
 
   // TODO(croot): this doesn't work if called like so:
   // shader.setUniformAttribute("attrName", 1+2);
@@ -109,10 +116,10 @@ class GLShader : public GLResource {
   // image unit. Should we do the same here?
   void setImageLoadStoreImageUnit(const std::string& attrName, const int startImgUnit);
 
-  using SubroutineMap = std::unordered_map<std::string, std::string>;
   void setSubroutine(const std::string& subroutineAttrName,
                      const std::string& compatibleSubroutineName);
   void setSubroutines(const SubroutineMap& subroutineVals);
+  void bindSubroutines();
 
   bool hasUniformBlock(const std::string& blockName) const;
   bool hasUniformBlockAttribute(const std::string& attrName) const;
@@ -145,8 +152,6 @@ class GLShader : public GLResource {
       std::unordered_map<std::string, std::unique_ptr<UniformAttrInfo>>;
   using UniformBlockAttrMap =
       std::unordered_map<std::string, std::unique_ptr<UniformBlockAttrInfo>>;
-  using UniformSubroutineAttrMap =
-      std::unordered_map<std::string, std::unique_ptr<UniformSubroutineAttrInfo>>;
   using ShaderStorageBlockAttrMap =
       std::unordered_map<std::string, std::unique_ptr<ShaderStorageBlockAttrInfo>>;
 
@@ -183,11 +188,8 @@ class GLShader : public GLResource {
                      const std::string& fragSrc,
                      const std::string& geomSrc = "");
 #ifdef HAVE_SPIRV
-  void _compileShader(const gl::GLuint shaderId,
-                      const ::GfxDriver::ShaderCompiler::Spirv& spirv);
-  void _initResource(const ::GfxDriver::ShaderCompiler::Spirv& vertSpv,
-                     const ::GfxDriver::ShaderCompiler::Spirv& fragSpv,
-                     const ::GfxDriver::ShaderCompiler::Spirv& geomSpv);
+  void _compileShader(const gl::GLuint shaderId, const Spirv& spirv);
+  void _initResource(const Spirv& vertSpv, const Spirv& fragSpv, const Spirv& geomSpv);
 #endif
   void _cleanupResource() final;
   void _makeEmpty() final;

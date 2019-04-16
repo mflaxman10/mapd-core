@@ -37,9 +37,7 @@ class QueryRenderManager {
 
   GpuId getStartGpuId() const;
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const { return _cudaMgr; }
-  ::GfxDriver::ShaderCompiler::ShaderManager& getShaderManager() const {
-    return *_shaderMgrPtr;
-  }
+  GfxDriver::ShaderManager& getShaderManager() const { return *_shaderMgrPtr; }
 
   bool hasSessionId(const SessionId& session_id) const;
   bool hasRenderSession(const RenderSession& render_session) const;
@@ -347,7 +345,7 @@ class QueryRenderManager {
   CudaMgr_Namespace::CudaMgr* _cudaMgr;
   std::unique_ptr<RenderCmdQueue> _rndrCmdQueue;
   ::GfxDriver::DriverInstanceUqPtr _gfxDriverPtr;
-  ::GfxDriver::ShaderCompiler::ShaderManagerUqPtr _shaderMgrPtr;
+  GfxDriver::ShaderManagerUqPtr _shaderMgrPtr;
 
   RootCache _gpuCache;
   mutable RendererMap _rendererMap;
@@ -358,7 +356,7 @@ class QueryRenderManager {
 #ifdef HAVE_VULKAN
   // Temporary dual driver for Vulkan development
   ::GfxDriver::DriverInstanceUqPtr _vkDriverPtr;
-  ::GfxDriver::ShaderCompiler::ShaderManagerUqPtr _vkShaderMgrPtr;
+  GfxDriver::ShaderManagerUqPtr _vkShaderMgrPtr;
   void _initVulkanDriver(uint32_t startGpu);
   void _destroyVulkanDriver();
 #endif

@@ -210,52 +210,50 @@ void LineMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
   }
 }
 
-void LineMark::_buildShaderSrc(std::vector<std::string>& shaderSrcs,
-                               const BaseRenderPropertyConstSet& props,
-                               const std::string& ssboName,
-                               const std::string& ssboInstanceName) {
+void LineMark::_buildShaders(ShaderBuilderVector& builders,
+                             const BaseRenderPropertyConstSet& props,
+                             const std::string& ssboName,
+                             const std::string& ssboInstanceName) {
   // TODO(croot): support per vertex colors?
   bool usePerVertColor = false;
-  for (auto& shaderSrc : shaderSrcs) {
-    boost::replace_first(shaderSrc, "<usePerVertColor>", std::to_string(usePerVertColor));
+  for (auto& builder : builders) {
+    builder->replaceFirstTag("usePerVertColor", std::to_string(usePerVertColor));
   }
 
   // TODO(scb): support per vertex opacity?
   bool usePerVertOpacity = false;
-  for (auto& shaderSrc : shaderSrcs) {
-    boost::replace_first(
-        shaderSrc, "<usePerVertOpacity>", std::to_string(usePerVertOpacity));
+  for (auto& builder : builders) {
+    builder->replaceFirstTag("usePerVertOpacity", std::to_string(usePerVertOpacity));
   }
 
   // TODO(croot): support per vertex widths?
   bool usePerVertWidth = false;
-  for (auto& shaderSrc : shaderSrcs) {
-    boost::replace_first(shaderSrc, "<usePerVertWidth>", std::to_string(usePerVertWidth));
+  for (auto& builder : builders) {
+    builder->replaceFirstTag("usePerVertWidth", std::to_string(usePerVertWidth));
   }
 
   // TODO(scb): support per vertex stroke opacity?
   bool usePerVertStrokeOpacity = false;
-  for (auto& shaderSrc : shaderSrcs) {
-    boost::replace_first(
-        shaderSrc, "<usePerVertStrokeOpacity>", std::to_string(usePerVertStrokeOpacity));
+  for (auto& builder : builders) {
+    builder->replaceFirstTag("usePerVertStrokeOpacity",
+                             std::to_string(usePerVertStrokeOpacity));
   }
 
   bool usePerVertId = false;
-  for (auto& shaderSrc : shaderSrcs) {
-    boost::replace_first(shaderSrc, "<usePerVertId>", std::to_string(usePerVertId));
+  for (auto& builder : builders) {
+    builder->replaceFirstTag("usePerVertId", std::to_string(usePerVertId));
   }
 
   // setup the geom shader for potential accumulation rendering
-  boost::replace_first(
-      shaderSrcs[2], "<doStrokeAccum>", std::to_string(_strokeColor.hasAccumulator()));
+  builders[2]->replaceFirstTag("doStrokeAccum",
+                               std::to_string(_strokeColor.hasAccumulator()));
 
   // Inject all the remaining code
-  BaseMark::_insertPropertyCodeInShaderSrcs(shaderSrcs,
-                                            props,
-                                            MarkProjectionShaderPolicy({&_x, &_y}),
-                                            &ssboName,
-                                            &ssboInstanceName);
-  // TODO(croot): Make thread safe?
+  BaseMark::_insertPropertyCodeInShaderBuilders(builders,
+                                                props,
+                                                MarkProjectionShaderPolicy({&_x, &_y}),
+                                                &ssboName,
+                                                &ssboInstanceName);
 }
 
 void LineMark::_dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) {
@@ -305,15 +303,25 @@ void LineMark::_updateShader() {
     return;
   }
 
-  std::vector<std::string> lineShaders;
+  ShaderBuilderVector builders;
+  std::vector<std::string> shaders;
 
-  bool doStroke = _doStroke();
+  // TODO(scb): If stroke is disabled the Mark should be skipped entirely. We need to add
+  // an API to allow the renderer to check if a Mark should be processed at all. We may
+  // also want to log the reason behind a Mark not rendering if it exists in the Vega as
+  // a debugging tool for users.
+  bool do_stroke = _doStroke();
   auto& shader_mgr = _ctx.getShaderManager();
-  if (doStroke) {
-    lineShaders = {shader_mgr.getTemplate("Marks/lineTemplate.vert"),
-                   shader_mgr.getTemplate("Marks/lineTemplate.frag"),
-                   shader_mgr.getTemplate("Marks/lineTemplate.geom")};
-    _buildShaderSrc(lineShaders, _usedPropsConst, getLineBlockName(), "lineData");
+  if (do_stroke) {
+    builders = vector_from_initializer_list<ShaderBuilderUqPtr>(
+        {shader_mgr.createBuilder("Marks/lineTemplate.vert"),
+         shader_mgr.createBuilder("Marks/lineTemplate.frag"),
+         shader_mgr.createBuilder("Marks/lineTemplate.geom")});
+    _buildShaders(builders, _usedPropsConst, getLineBlockName(), "lineData");
+    _buildSubroutineBindings(*builders[0]);
+    shaders = {shader_mgr.buildGlsl(*builders[0]),
+               shader_mgr.buildGlsl(*builders[1]),
+               shader_mgr.buildGlsl(*builders[2])};
   }
 
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
@@ -321,11 +329,11 @@ void LineMark::_updateShader() {
     auto& qrmGpuData = itr.second.getRootPerGpuData();
     ctx_guard.activate(&qrmGpuData.getDeviceContext());
 
-    if (doStroke) {
+    if (do_stroke) {
       itr.second.strokeShaderPtr = qrmGpuData.getResourceManager().createShader(
-          shader_mgr.addExtensionAndPreprocessorInfo(lineShaders[0]),
-          shader_mgr.addExtensionAndPreprocessorInfo(lineShaders[1]),
-          shader_mgr.addExtensionAndPreprocessorInfo(lineShaders[2]));
+          shaders[0], shaders[1], shaders[2]);
+      itr.second.strokeShaderPtr->setSubroutines(
+          shader_mgr.mergeSubroutineMaps(builders));
     } else {
       itr.second.strokeShaderPtr.reset();
     }
@@ -394,17 +402,42 @@ void LineMark::_buildStrokeVAO(PerGpuData& gpuData) {
   gpuData.strokeVaoPtr = gpuData.getResourceManager().createVertexArray(attrMap, ibo);
 }
 
-void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
-                                      const BaseRenderPropertyConstSet& props,
-                                      const bool isFillPass) {
-  GLShader::SubroutineMap subroutines;
+void LineMark::_buildSubroutineBindings(ShaderBuilder& builder) {
+  for (const auto prop : _propBufLocState.vboProps) {
+    if (_usedPropsConst.find(prop) != _usedPropsConst.end()) {
+      const auto& scaleRefPtr = prop->getScaleReference();
+      if (scaleRefPtr != nullptr) {
+        scaleRefPtr->buildSubroutineBindings(builder, "_" + prop->getName());
+      }
+    }
+  }
 
+  for (auto prop : _propBufLocState.ssboProps) {
+    if (_usedPropsConst.find(prop) != _usedPropsConst.end()) {
+      const auto& scaleRefPtr = prop->getScaleReference();
+      if (scaleRefPtr != nullptr) {
+        scaleRefPtr->buildSubroutineBindings(builder, "_" + prop->getName());
+      }
+    }
+  }
+
+  for (auto prop : _propBufLocState.uniformProps) {
+    const auto& scaleRefPtr = prop->getScaleReference();
+    if (scaleRefPtr != nullptr) {
+      scaleRefPtr->buildSubroutineBindings(builder, "_" + prop->getName());
+    }
+  }
+  BaseMark::_setColorConvertSubroutines(builder, _strokeColor);
+}
+
+void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
+                                      const BaseRenderPropertyConstSet& props) {
   for (const auto prop : _propBufLocState.vboProps) {
     if (props.find(prop) != props.end() &&
         activeShader->hasVertexAttribute(prop->getName())) {
       const auto& scaleRefPtr = prop->getScaleReference();
       if (scaleRefPtr != nullptr) {
-        scaleRefPtr->bindUniforms(*activeShader, subroutines, "_" + prop->getName());
+        scaleRefPtr->bindUniforms(*activeShader, "_" + prop->getName());
       }
     }
   }
@@ -414,7 +447,7 @@ void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
       const auto& scaleRefPtr = prop->getScaleReference();
       if (scaleRefPtr != nullptr &&
           activeShader->hasShaderStorageBlockAttribute(prop->getDataColumnName())) {
-        scaleRefPtr->bindUniforms(*activeShader, subroutines, "_" + prop->getName());
+        scaleRefPtr->bindUniforms(*activeShader, "_" + prop->getName());
       }
     }
   }
@@ -422,7 +455,7 @@ void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
   for (auto prop : _propBufLocState.uniformProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
-      scaleRefPtr->bindUniforms(*activeShader, subroutines, "_" + prop->getName());
+      scaleRefPtr->bindUniforms(*activeShader, "_" + prop->getName());
     }
 
     if (activeShader->hasUniformAttribute(prop->getName())) {
@@ -435,14 +468,10 @@ void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
       prop->bindUniformScaleToRenderer(activeShader);
     }
   }
+  activeShader->bindSubroutines();  // Non-Spirv only
 
   BaseMark::_bindIDPropUniformAttributes(activeShader);
   BaseMark::_bindUniformProperties(activeShader);
-  BaseMark::_setColorConvertSubroutines(activeShader, _strokeColor, subroutines);
-
-  if (subroutines.size()) {
-    activeShader->setSubroutines(subroutines);
-  }
 
   activeShader->setUniformAttribute("uViewProjMatrix",
                                     _ctx.getViewProjMatrix().getDataArrayRef());
@@ -489,7 +518,7 @@ bool LineMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
 
     // NOTE: the ibo will be bound with the vao object
     glContext->bindVertexArray(itr->second.strokeVaoPtr);
-    _bindUniformProperties(itr->second.strokeShaderPtr.get(), _usedPropsConst, false);
+    _bindUniformProperties(itr->second.strokeShaderPtr.get(), _usedPropsConst);
 
     if (_propBufLocState.ssboProps.size()) {
       // the same ssbo should be used for all ssbo props, so only need to grab

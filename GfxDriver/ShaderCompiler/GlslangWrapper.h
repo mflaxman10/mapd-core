@@ -11,7 +11,6 @@
 #include <vector>
 
 namespace GfxDriver {
-namespace ShaderCompiler {
 
 class GlslangIncluder : public glslang::TShader::Includer {
  public:
@@ -69,7 +68,6 @@ class GlslangWrapper {
   void _setParseEnvironment(glslang::TShader* shader);
 };
 
-}  // namespace ShaderCompiler
 }  // namespace GfxDriver
 
 #endif  // GFXDRIVER_SHADER_COMPILER_GLSLANG_WRAPPER_H_

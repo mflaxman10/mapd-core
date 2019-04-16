@@ -11,11 +11,11 @@
 
 using namespace gl;
 using ::GfxDriver::DeviceContext;
+using ::GfxDriver::ShaderManager;
 using ::GfxDriver::GL::GLInterleavedBufferLayout;
 using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
 using ::GfxDriver::GL::GLTexture2dSampleProps;
 using ::GfxDriver::GL::OpenGLContext;
-using ::GfxDriver::ShaderCompiler::ShaderManager;
 
 namespace QueryRenderer {
 

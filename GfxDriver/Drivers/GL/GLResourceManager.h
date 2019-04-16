@@ -36,9 +36,9 @@ class GLResourceManager {
                              const std::string& geometryShaderSrc = "");
 
 #ifdef HAVE_SPIRV
-  GLShaderShPtr createShader(const ::GfxDriver::ShaderCompiler::Spirv& vertexShaderSpv,
-                             const ::GfxDriver::ShaderCompiler::Spirv& fragmentShaderSpv,
-                             const ::GfxDriver::ShaderCompiler::Spirv& geometryShaderSpv);
+  GLShaderShPtr createShader(const Spirv& vertexShaderSpv,
+                             const Spirv& fragmentShaderSpv,
+                             const Spirv& geometryShaderSpv);
 #endif
 
   GLTexture2dShPtr createTexture2d(

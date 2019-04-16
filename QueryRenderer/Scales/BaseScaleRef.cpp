@@ -49,6 +49,15 @@ std::string BaseScaleRef::getScaleGLSLFuncName(const std::string& extraSuffix) {
   return _scalePtr->getScaleGLSLFuncName(extraSuffix, true);
 }
 
+void BaseScaleRef::buildSubroutineBindings(::GfxDriver::ShaderManager::Builder& builder,
+                                           const std::string& extraSuffix) {
+  _scalePtr->buildSubroutineBindings(builder, extraSuffix, false);
+  auto accum_render = _scalePtr->getAccumRender();
+  if (accum_render) {
+    accum_render->bindScaleSubroutines(builder);
+  }
+}
+
 const AnyDataType* BaseScaleRef::getPctCatValPtr() const {
   return _pctCatValPtr.get();
 }

@@ -15,7 +15,7 @@ class QueryRenderSMAAPass {
 
   QueryRenderSMAAPass(
       const ::GfxDriver::DeviceContext& deviceContext,
-      ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr,
+      ::GfxDriver::ShaderManager& shaderMgr,
       const size_t width,
       const size_t height,
       const size_t numSamples = 1,
@@ -63,7 +63,7 @@ class QueryRenderSMAAPass {
 
  private:
   const ::GfxDriver::DeviceContext& _deviceContext;
-  ::GfxDriver::ShaderCompiler::ShaderManager& _shaderMgr;
+  ::GfxDriver::ShaderManager& _shaderMgr;
 
   ::GfxDriver::GL::GLTexture2dShPtr _edgeDetectionTex;
   ::GfxDriver::GL::GLFramebufferShPtr _edgeDetectionFbo;

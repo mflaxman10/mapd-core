@@ -10,7 +10,6 @@
  * */
 
 namespace GfxDriver {
-namespace ShaderCompiler {
 
 // These are the default resources for TBuiltInResources, used for both
 //  - parsing this string for the case where the user didn't supply one,
@@ -23,7 +22,6 @@ std::string GetDefaultTBuiltInResourceString();
 // Decodes the resource limits from |config| to |resources|.
 void DecodeResourceLimits(TBuiltInResource* resources, char* config);
 
-}  // namespace ShaderCompiler
 }  // namespace GfxDriver
 
 #endif  // VKSANDBOX_RESOURCE_LIMITS_H_

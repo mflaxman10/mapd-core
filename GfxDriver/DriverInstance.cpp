@@ -71,7 +71,7 @@ uint32_t DriverInstance::getNumGpus() const {
   return _driverPtr->getNumGpus();
 }
 
-void DriverInstance::initShaderManager(ShaderCompiler::ShaderManager& shaderMgr) const {
+void DriverInstance::initShaderManager(ShaderManager& shaderMgr) const {
   shaderMgr.init(_driverPtr->_getShaderTypeDefinesMacro(),
                  _driverPtr->_getShaderExtensionStr());
 }

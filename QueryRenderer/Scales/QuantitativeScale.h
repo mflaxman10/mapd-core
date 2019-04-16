@@ -241,7 +241,9 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
     return AccumulatorType::kDensity | AccumulatorType::kPct;
   }
 
-  bool _hasPropertiesChanged() const final { return _hasClampChanged(); }
+  bool _havePropertiesChanged() const final {
+    return this->_hasNullChanged || _hasClampChanged;
+  }
 
   ValidateFuncT<DomainType> _getDomainValidateFunction() override {
     return _domainValidateFunc;
@@ -258,7 +260,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   ScaleInterpType _interpType;
   ValidateFuncT<DomainType> _domainValidateFunc;
   ConvertFuncT<DomainType> _domainConvertFunc;
-  bool _clampChanged;
+  bool _hasClampChanged;
 
   void _updateFromJSONObj(const JSONLocation& json_loc) final {
     // Pull special properties
@@ -302,11 +304,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
                  : false);
       }
 
-      if (prevClamp != _useClamp) {
-        _clampChanged = true;
-      } else {
-        _clampChanged = false;
-      }
+      _hasClampChanged = prevClamp != _useClamp;
     }
   }
 
@@ -334,8 +332,6 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
     // FIXME(scb): allow override here? (base, coerced, override consistency)
     return this->_prntBaseScale.getRangeData(true)->size() + (this->_hasNullVal ? 1 : 0);
   }
-
-  bool _hasClampChanged() const { return _clampChanged; }
 
   void _toJSONInternal(rapidjson::Value& obj,
                        rapidjson::Document::AllocatorType& allocator) const override {
@@ -369,10 +365,9 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
     }
   }
 
-  void _bindImplementationSubroutines(
-      std::unordered_map<std::string, std::string>& subroutineMap,
-      const std::string& extraSuffix,
-      bool isAccumFinalPass) final {
+  void _bindImplementationSubroutines(::GfxDriver::ShaderManager::Builder& builder,
+                                      const std::string& extraSuffix,
+                                      bool isAccumFinalPass) final {
     // We need to set these subroutines IF:
     //  - no accumulator has been set on this scale
     //  - accumulator is set and it's the final accumulator pass but NOT for the initial
@@ -421,8 +416,9 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
       transformFunc += "_" + name + extraSuffix;
       interpFunc += "_" + name + extraSuffix;
 
-      subroutineMap["quantTransform_" + name + extraSuffix] = transformFunc;
-      subroutineMap["quantInterp_" + name + extraSuffix] = interpFunc;
+      builder.addSubroutineBinding(
+          "quantTransform_" + name + extraSuffix, transformFunc, true);
+      builder.addSubroutineBinding("quantInterp_" + name + extraSuffix, interpFunc, true);
     }
   }
 

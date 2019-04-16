@@ -28,7 +28,6 @@
 #endif  // AST_WALK
 
 namespace GfxDriver {
-namespace ShaderCompiler {
 
 GlslangIncluder::GlslangIncluder(const Library& library) : _library(library) {}
 
@@ -313,5 +312,4 @@ bool GlslangWrapper::glslToSpirv(const std::string& shaderSource,
   return true;
 }
 
-}  // namespace ShaderCompiler
 }  // namespace GfxDriver

@@ -30,18 +30,19 @@ class LineMark : public BaseMark {
   void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                   const bool dataChanged,
                                   const bool init) final;
-  void _buildShaderSrc(std::vector<std::string>& shaderSrcs,
-                       const BaseRenderPropertyConstSet& props,
-                       const std::string& ssboName,
-                       const std::string& ssboInstanceName);
+  void _buildShaders(ShaderBuilderVector& builders,
+                     const BaseRenderPropertyConstSet& props,
+                     const std::string& ssboName,
+                     const std::string& ssboInstanceName);
 
   void _updateShader() final;
 
   void _buildStrokeVAO(PerGpuData& gpuData) final;
 
+  void _buildSubroutineBindings(ShaderBuilder& builder);
+
   void _bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
-                              const BaseRenderPropertyConstSet& props,
-                              const bool isFillPass);
+                              const BaseRenderPropertyConstSet& props);
 
   void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
                                          const std::set<GpuId>& usedGpus,

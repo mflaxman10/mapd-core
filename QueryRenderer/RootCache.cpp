@@ -1888,7 +1888,7 @@ GpuId RootCache::getStartGpuId() const {
 }
 
 DistributedRenderBufferCompositor& RootCache::getDistributedCompositor(
-    ::GfxDriver::ShaderCompiler::ShaderManager& shaderMgr) {
+    ::GfxDriver::ShaderManager& shaderMgr) {
   RUNTIME_EX_ASSERT(perGpuData.size(),
                     "Cannot get a distributed render compositor. There are no render "
                     "contexts initialized.");

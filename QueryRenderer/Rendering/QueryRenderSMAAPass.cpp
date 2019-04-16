@@ -17,9 +17,9 @@ using namespace gl;
 namespace QueryRenderer {
 
 using ::GfxDriver::DeviceContext;
+using ::GfxDriver::ShaderManager;
 using ::GfxDriver::GL::GLResourceManager;
 using ::GfxDriver::GL::OpenGLContext;
-using ::GfxDriver::ShaderCompiler::ShaderManager;
 
 QueryRenderSMAAPass::QueryRenderSMAAPass(const DeviceContext& deviceContext,
                                          ShaderManager& shaderMgr,

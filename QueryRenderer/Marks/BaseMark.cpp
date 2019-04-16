@@ -1024,6 +1024,40 @@ std::set<GpuId> BaseMark::_initUnusedGpus() const {
   return unusedGpus;
 }
 
+void BaseMark::PerGpuData::cloneShaders(PerGpuData& dest) {
+  auto& dest_device = dest.getDeviceContext();
+  auto& rsrc_mgr = dest.getResourceManager();
+
+  if (shaderPtr) {
+    dest.shaderPtr = rsrc_mgr.cloneShader(*shaderPtr, dest_device);
+  }
+
+  if (strokeShaderPtr) {
+    dest.strokeShaderPtr = rsrc_mgr.cloneShader(*strokeShaderPtr, dest_device);
+  }
+
+  const auto extra_fill_size = extraFillShaders.size();
+  dest.extraFillShaders.resize(extra_fill_size);
+  for (size_t i = 0; i < extra_fill_size; ++i) {
+    if (extraFillShaders[i] == shaderPtr) {
+      dest.extraFillShaders[i] = dest.shaderPtr;
+    } else {
+      dest.extraFillShaders[i] = rsrc_mgr.cloneShader(*extraFillShaders[i], dest_device);
+    }
+  }
+
+  const auto extra_stroke_size = extraStrokeShaders.size();
+  dest.extraStrokeShaders.resize(extra_stroke_size);
+  for (size_t i = 0; i < extra_stroke_size; ++i) {
+    if (extraStrokeShaders[i] == strokeShaderPtr) {
+      dest.extraStrokeShaders[i] = dest.strokeShaderPtr;
+    } else {
+      dest.extraStrokeShaders[i] =
+          rsrc_mgr.cloneShader(*extraStrokeShaders[i], dest_device);
+    }
+  }
+}
+
 void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializing) {
   auto& qrmPerGpuData = ctx.getRootGpuCache().getRootPerGpuData();
 
@@ -1053,87 +1087,10 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
         }
         CHECK(beginItr != _perGpuData.end());
 
-        // TODO(scb): restore state?
-        ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
-            &beginItr->second.getDeviceContext(), false);
-
-        std::string vertSrc, fragSrc, strokeVertSrc, strokeFragSrc, strokeGeomSrc;
-
-        if (beginItr->second.shaderPtr) {
-          vertSrc = beginItr->second.shaderPtr->getVertexSource();
-          fragSrc = beginItr->second.shaderPtr->getFragmentSource();
-        }
-
-        if (beginItr->second.strokeShaderPtr) {
-          strokeVertSrc = beginItr->second.strokeShaderPtr->getVertexSource();
-          strokeGeomSrc = beginItr->second.strokeShaderPtr->getGeometrySource();
-          strokeFragSrc = beginItr->second.strokeShaderPtr->getFragmentSource();
-        }
-
-        std::vector<std::string> vertSrcs, fragSrcs, strokeVertSrcs, strokeFragSrcs,
-            strokeGeomSrcs;
-        const auto extraFillSize = beginItr->second.extraFillShaders.size();
-        vertSrcs.resize(extraFillSize);
-        fragSrcs.resize(extraFillSize);
-
-        size_t i(0);
-        for (i = 0; i < extraFillSize; ++i) {
-          vertSrcs[i] = beginItr->second.extraFillShaders[i]->getVertexSource();
-          fragSrcs[i] = beginItr->second.extraFillShaders[i]->getFragmentSource();
-        }
-
-        const auto extraStrokeSize = beginItr->second.extraStrokeShaders.size();
-        strokeVertSrcs.resize(extraStrokeSize);
-        strokeFragSrcs.resize(extraStrokeSize);
-        strokeGeomSrcs.resize(extraStrokeSize);
-
-        for (i = 0; i < extraStrokeSize; ++i) {
-          strokeVertSrcs[i] = beginItr->second.extraStrokeShaders[i]->getVertexSource();
-          strokeFragSrcs[i] = beginItr->second.extraStrokeShaders[i]->getFragmentSource();
-          strokeGeomSrcs[i] = beginItr->second.extraStrokeShaders[i]->getGeometrySource();
-        }
-
-        ctx_guard.activate(&(*qrmItr)->getDeviceContext());
-        auto& rsrcMgr = (*qrmItr)->getResourceManager();
-
-        if (beginItr->second.shaderPtr) {
-          // TODO(croot): make resource copy constructors which appropriately
-          // deal with different contexts, including contexts on different gpus
-          gpuData.shaderPtr = rsrcMgr.createShader(vertSrc, fragSrc);
-          gpuData.shaderPtr->copyUniformSubroutineAttrMap(
-              beginItr->second.shaderPtr->getUniformSubroutineAttrMap());
-        }
-
-        if (beginItr->second.strokeShaderPtr) {
-          gpuData.strokeShaderPtr =
-              rsrcMgr.createShader(strokeVertSrc, strokeFragSrc, strokeGeomSrc);
-          gpuData.strokeShaderPtr->copyUniformSubroutineAttrMap(
-              beginItr->second.strokeShaderPtr->getUniformSubroutineAttrMap());
-        }
-
-        gpuData.extraFillShaders.resize(extraFillSize);
-        for (i = 0; i < extraFillSize; ++i) {
-          if (beginItr->second.extraFillShaders[i] == beginItr->second.shaderPtr) {
-            gpuData.extraFillShaders[i] = gpuData.shaderPtr;
-          } else {
-            gpuData.extraFillShaders[i] = rsrcMgr.createShader(vertSrcs[i], fragSrcs[i]);
-            gpuData.extraFillShaders[i]->copyUniformSubroutineAttrMap(
-                beginItr->second.extraFillShaders[i]->getUniformSubroutineAttrMap());
-          }
-        }
-
-        gpuData.extraStrokeShaders.resize(extraStrokeSize);
-        for (i = 0; i < extraStrokeSize; ++i) {
-          if (beginItr->second.extraStrokeShaders[i] ==
-              beginItr->second.strokeShaderPtr) {
-            gpuData.extraStrokeShaders[i] = gpuData.strokeShaderPtr;
-          } else {
-            gpuData.extraStrokeShaders[i] = rsrcMgr.createShader(
-                strokeVertSrcs[i], strokeFragSrcs[i], strokeGeomSrcs[i]);
-            gpuData.extraStrokeShaders[i]->copyUniformSubroutineAttrMap(
-                beginItr->second.extraStrokeShaders[i]->getUniformSubroutineAttrMap());
-          }
-        }
+        // TODO(scb): This clone is wasted in cases where the shader is going to be
+        // dirtied by a render property, but we don't have the _shaderDirty flag isn't
+        // updated until later when update is called.
+        beginItr->second.cloneShaders(gpuData);
 
         // NOTE: we need to create the VAO after the properties have
         // been updated.
@@ -1144,6 +1101,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
   } else {
     usedGpuIds = _dataPtr->getUsedGpuIds();
 
+    // Create PerGpuData chunks for any new Gpus
     for (auto& gpuId : usedGpuIds) {
       auto perGpuItr = _perGpuData.find(gpuId);
       if (perGpuItr == _perGpuData.end()) {
@@ -1162,90 +1120,10 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
           CHECK(beginItr != _perGpuData.end() &&
                 (beginItr->second.shaderPtr || beginItr->second.strokeShaderPtr));
 
-          // TODO(scb): restore state?
-          ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
-              &beginItr->second.getDeviceContext(), false);
-
-          std::string vertSrc, fragSrc, strokeVertSrc, strokeFragSrc, strokeGeomSrc;
-
-          if (beginItr->second.shaderPtr) {
-            vertSrc = beginItr->second.shaderPtr->getVertexSource();
-            fragSrc = beginItr->second.shaderPtr->getFragmentSource();
-          }
-
-          if (beginItr->second.strokeShaderPtr) {
-            strokeVertSrc = beginItr->second.strokeShaderPtr->getVertexSource();
-            strokeGeomSrc = beginItr->second.strokeShaderPtr->getGeometrySource();
-            strokeFragSrc = beginItr->second.strokeShaderPtr->getFragmentSource();
-          }
-
-          std::vector<std::string> vertSrcs, fragSrcs, strokeVertSrcs, strokeFragSrcs,
-              strokeGeomSrcs;
-          const auto extraFillSize = beginItr->second.extraFillShaders.size();
-          vertSrcs.resize(extraFillSize);
-          fragSrcs.resize(extraFillSize);
-
-          size_t i(0);
-          for (i = 0; i < extraFillSize; ++i) {
-            vertSrcs[i] = beginItr->second.extraFillShaders[i]->getVertexSource();
-            fragSrcs[i] = beginItr->second.extraFillShaders[i]->getFragmentSource();
-          }
-
-          const auto extraStrokeSize = beginItr->second.extraStrokeShaders.size();
-          strokeVertSrcs.resize(extraStrokeSize);
-          strokeFragSrcs.resize(extraStrokeSize);
-          strokeGeomSrcs.resize(extraStrokeSize);
-
-          for (i = 0; i < extraStrokeSize; ++i) {
-            strokeVertSrcs[i] = beginItr->second.extraStrokeShaders[i]->getVertexSource();
-            strokeFragSrcs[i] =
-                beginItr->second.extraStrokeShaders[i]->getFragmentSource();
-            strokeGeomSrcs[i] =
-                beginItr->second.extraStrokeShaders[i]->getGeometrySource();
-          }
-
-          ctx_guard.activate(&(*qrmItr)->getDeviceContext());
-          auto& rsrcMgr = (*qrmItr)->getResourceManager();
-
-          if (beginItr->second.shaderPtr) {
-            // TODO(croot): make resource copy constructors which appropriately
-            // deal with different contexts, including contexts on different gpus
-            gpuData.shaderPtr = rsrcMgr.createShader(vertSrc, fragSrc);
-            gpuData.shaderPtr->copyUniformSubroutineAttrMap(
-                beginItr->second.shaderPtr->getUniformSubroutineAttrMap());
-          }
-
-          if (beginItr->second.strokeShaderPtr) {
-            gpuData.strokeShaderPtr =
-                rsrcMgr.createShader(strokeVertSrc, strokeFragSrc, strokeGeomSrc);
-            gpuData.strokeShaderPtr->copyUniformSubroutineAttrMap(
-                beginItr->second.strokeShaderPtr->getUniformSubroutineAttrMap());
-          }
-
-          gpuData.extraFillShaders.resize(extraFillSize);
-          for (i = 0; i < extraFillSize; ++i) {
-            if (beginItr->second.extraFillShaders[i] == beginItr->second.shaderPtr) {
-              gpuData.extraFillShaders[i] = gpuData.shaderPtr;
-            } else {
-              gpuData.extraFillShaders[i] =
-                  rsrcMgr.createShader(vertSrcs[i], fragSrcs[i]);
-              gpuData.extraFillShaders[i]->copyUniformSubroutineAttrMap(
-                  beginItr->second.extraFillShaders[i]->getUniformSubroutineAttrMap());
-            }
-          }
-
-          gpuData.extraStrokeShaders.resize(extraStrokeSize);
-          for (i = 0; i < extraStrokeSize; ++i) {
-            if (beginItr->second.extraStrokeShaders[i] ==
-                beginItr->second.strokeShaderPtr) {
-              gpuData.extraStrokeShaders[i] = gpuData.strokeShaderPtr;
-            } else {
-              gpuData.extraStrokeShaders[i] = rsrcMgr.createShader(
-                  strokeVertSrcs[i], strokeFragSrcs[i], strokeGeomSrcs[i]);
-              gpuData.extraStrokeShaders[i]->copyUniformSubroutineAttrMap(
-                  beginItr->second.extraStrokeShaders[i]->getUniformSubroutineAttrMap());
-            }
-          }
+          // TODO(scb): This clone is wasted in cases where the shader is going to be
+          // dirtied by a render property, but we don't have the _shaderDirty flag isn't
+          // updated until later when update is called.
+          beginItr->second.cloneShaders(gpuData);
 
           // NOTE: we need to create the VAO after the properties have
           // been updated.

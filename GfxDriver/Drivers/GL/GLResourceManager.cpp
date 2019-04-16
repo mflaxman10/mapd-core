@@ -49,6 +49,15 @@ GLShaderShPtr GLResourceManager::createShader(const Spirv& vertexShaderSpv,
 }
 #endif
 
+GLShaderShPtr GLResourceManager::cloneShader(const GLShader& src,
+                                             const DeviceContext& targetDevice) {
+  auto gl_context = OpenGLContext::getGLFromDevice(targetDevice);
+  GLShaderShPtr rtn(new GLShader(targetDevice));
+  gl_context->getResourceManager()._addGLResource(rtn);
+  src._clone(*rtn);
+  return rtn;
+}
+
 GLTexture2dShPtr GLResourceManager::createTexture2d(
     uint32_t width,
     uint32_t height,

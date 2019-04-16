@@ -302,6 +302,40 @@ void GLShader::_initResource(const Spirv& vertSpv,
 }
 #endif
 
+void GLShader::_clone(GLShader& dest) const {
+  CHECK(_vertShaderId);
+  CHECK(_fragShaderId);
+
+  // Get the source strings
+  DeviceContext::ContextGuard ctx_guard(&_deviceCtx, true);
+
+  std::string vert_src, frag_src, geom_src;
+  vert_src = _getShaderSource(_vertShaderId);
+  frag_src = _getShaderSource(_fragShaderId);
+  if (_geomShaderId) {
+    geom_src = _getShaderSource(_geomShaderId);
+  }
+
+  // Create the new program on the target context
+  ctx_guard.activate(&dest._deviceCtx);
+
+  dest._initResource(vert_src, frag_src, geom_src);
+
+  // Copy subroutine attr map
+  dest._uniformSubroutineAttrs.clear();
+  for (const auto& itr : _uniformSubroutineAttrs) {
+    const auto& attr = *itr.second;
+    dest._uniformSubroutineAttrs.emplace(
+        attr.subroutineName,
+        std::make_unique<UniformSubroutineAttrInfo>(attr.subroutineName,
+                                                    attr.size,
+                                                    attr.location,
+                                                    attr.index,
+                                                    attr.shaderStage,
+                                                    attr.compatibleSubroutines));
+  }
+}
+
 void GLShader::_setupVertexAttrs() {
   GLint numAttrs;
   GLchar attrName[512];
@@ -1231,21 +1265,6 @@ void GLShader::bindSubroutines() {
   for (auto itr : _activeSubroutines) {
     MAPD_CHECK_GL_ERROR(
         glUniformSubroutinesuiv(itr.first, itr.second.size(), &(itr.second[0])));
-  }
-}
-
-void GLShader::copyUniformSubroutineAttrMap(const UniformSubroutineAttrMap& src) {
-  _uniformSubroutineAttrs.clear();
-  for (const auto& itr : src) {
-    const auto& attr = *itr.second;
-    _uniformSubroutineAttrs.emplace(
-        attr.subroutineName,
-        std::make_unique<UniformSubroutineAttrInfo>(attr.subroutineName,
-                                                    attr.size,
-                                                    attr.location,
-                                                    attr.index,
-                                                    attr.shaderStage,
-                                                    attr.compatibleSubroutines));
   }
 }
 

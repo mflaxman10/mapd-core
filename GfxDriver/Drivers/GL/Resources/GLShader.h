@@ -44,8 +44,6 @@ class GLShader : public GLResource {
     return _uniformSubroutineAttrs;
   }
 
-  void copyUniformSubroutineAttrMap(const UniformSubroutineAttrMap& src);
-
   // TODO(croot): this doesn't work if called like so:
   // shader.setUniformAttribute("attrName", 1+2);
   // Need to find a way to deal with this
@@ -191,6 +189,8 @@ class GLShader : public GLResource {
   void _compileShader(const gl::GLuint shaderId, const Spirv& spirv);
   void _initResource(const Spirv& vertSpv, const Spirv& fragSpv, const Spirv& geomSpv);
 #endif
+  void _clone(GLShader& dest) const;
+
   void _cleanupResource() final;
   void _makeEmpty() final;
 

@@ -41,6 +41,8 @@ class GLResourceManager {
                              const Spirv& geometryShaderSpv);
 #endif
 
+  GLShaderShPtr cloneShader(const GLShader& src, const DeviceContext& targetDevice);
+
   GLTexture2dShPtr createTexture2d(
       uint32_t width,
       uint32_t height,

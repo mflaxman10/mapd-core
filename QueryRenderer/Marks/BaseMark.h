@@ -179,7 +179,10 @@ class BaseMark {
       // TODO(croot): reset to previously active device?
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
     }
+
+    void cloneShaders(PerGpuData& dest);
   };
+
   using PerGpuDataMap = std::map<GpuId, PerGpuData>;
   using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
   using ShaderBuilderUqPtr = ::GfxDriver::ShaderManager::BuilderUqPtr;

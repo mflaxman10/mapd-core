@@ -554,17 +554,17 @@ std::string BaseScale::_getDomainOverrideTableName() const {
   return "";
 }
 
-bool BaseScale::isShaderValid() const {
+bool BaseScale::isShaderDirty() const {
   bool size_changed =
       ScaleDRChangedFlags::kNone != (_drChangedFlags & (ScaleDRChangedFlags::kDomainSize |
                                                         ScaleDRChangedFlags::kRangeSize));
   if (_implPtr->_havePropertiesChanged() || _accumulatorChanged || size_changed) {
-    return false;
+    return true;
   }
-  if (_accumRender) {
-    return _accumRender->hasTypeChanged() || _accumRender->hasNumTexturesChanged();
+  if (_accumRender && _accumRender->hasNumTexturesChanged()) {
+    return true;
   }
-  return true;
+  return false;
 }
 
 void BaseScale::_setDRChangedFlags(ScaleDRChangedFlags flags) {

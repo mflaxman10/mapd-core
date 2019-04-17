@@ -151,7 +151,7 @@ class ScaleAccumRender {
                                                                   bool isUsingTexArray);
   void _buildSubroutineBindings(GfxDriver::ShaderManager::Builder& builder,
                                 bool isUsingTexArray);
-  bool _isShaderValid();
+  bool _isShaderDirty();
 
   std::string _getPercentCategoryUniformName() const;
   std::string _getPercentMarginUniformName() const;

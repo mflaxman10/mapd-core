@@ -142,7 +142,7 @@ class BaseScale : public JSONRefObject {
   }
 
   bool isMarkedForDeletion() const { return _markedForDeletion; }
-  bool isShaderValid() const;
+  bool isShaderDirty() const;
 
   //
   // Domain / Range uniform access

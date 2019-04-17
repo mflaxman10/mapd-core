@@ -651,7 +651,7 @@ class RenderProperty : public BaseRenderProperty {
         }
         // TODO(croot): should we do something here if there is no _scaleConfigPtr?
         // Should we check if the data has changed or something?
-        if (!_scalePtr->isShaderValid()) {
+        if (_scalePtr->isShaderDirty()) {
           _setShaderDirty();
         }
       } break;

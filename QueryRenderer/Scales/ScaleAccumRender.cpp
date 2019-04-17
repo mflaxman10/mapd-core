@@ -217,7 +217,6 @@ bool ScaleAccumRender::updateFromJSONObj(const JSONLocation& json_loc) {
       << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
 
   auto type = getScaleAccumulatorTypeFromJSONObj(json_loc);
-  bool rtn;
 
   if (type != AccumulatorType::kUndefined) {
     if (type == AccumulatorType::kDensity) {
@@ -373,12 +372,10 @@ bool ScaleAccumRender::updateFromJSONObj(const JSONLocation& json_loc) {
     _accumStats.reset();
   }
 
-  rtn = (type != _type);
-
+  _typeChanged = (type != _type);
   _type = type;
-  _typeChanged = rtn;
 
-  return rtn || _pctAccumChanged;
+  return _typeChanged || _pctAccumChanged;
 }
 
 void ScaleAccumRender::resetChangedFlags() {
@@ -389,11 +386,14 @@ void ScaleAccumRender::resetChangedFlags() {
   _pctAccumChanged = false;
 }
 
-bool ScaleAccumRender::_isShaderValid() {
-  if (!_justBuilt && (_typeChanged || _scalePropsChanged || _numValsChanged)) {
+bool ScaleAccumRender::_isShaderDirty() {
+  if (_justBuilt) {
     return false;
   }
-  return true;
+  if (_typeChanged || _scalePropsChanged || _numValsChanged) {
+    return true;
+  }
+  return false;
 }
 
 void ScaleAccumRender::toJSON(rapidjson::Value& obj,
@@ -908,7 +908,7 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initiali
 
     ctx.addAccumulatorScale(_prntScale.getName());
     _justBuilt = true;
-  } else if (!_isShaderValid()) {
+  } else if (_isShaderDirty()) {
     auto shader_builder =
         _get2ndPassShaderBuilder(texture_array_size, is_using_texture_array);
     auto frag_shader = ctx.getShaderManager().buildGlsl(*shader_builder);

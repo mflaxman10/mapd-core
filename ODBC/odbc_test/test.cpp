@@ -366,7 +366,7 @@ TEST(ODBCTests, Test03_SQL_insert_select) {
   bt_tble.bind_col(hstmt);
   bt_tble.zero_bind_data();
 
-  std::wstring sql_statement = L"select * from tt2";
+  std::wstring sql_statement = L"select * from tt_2";
   RETCODE rc =
       SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statement.c_str()), SQL_NTS);
   ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
@@ -564,13 +564,13 @@ TEST(ODBCTests, Test05a_SQLColumns) {
   sql_columns(&bt_tble2, dr_conn);
 
   // Re-enable when time stamps are back
-  // Table_tt3 bt_tble3(dr_conn);
-  // bt_tble3.create_table();
-  // sql_columns(&bt_tble3, dr_conn);
+  Table_tt3 bt_tble3(dr_conn);
+  bt_tble3.create_table();
+  sql_columns(&bt_tble3, dr_conn);
 
-  // Table_tt4 bt_tble4(dr_conn);
-  // bt_tble4.create_table();
-  // sql_columns(&bt_tble4, dr_conn);
+  Table_tt4 bt_tble4(dr_conn);
+  bt_tble4.create_table();
+  sql_columns(&bt_tble4, dr_conn);
 }
 
 /*
@@ -604,6 +604,13 @@ void sql_columns(Base_tble* bt_tble, Driver_connection& dr_conn) {
   }
   std::string tmp_name = bt_tble->tablename();
   std::wstring wide_name(tmp_name.begin(), tmp_name.end());
+
+  // Escape the first '_' in any table name.  Table names
+  // in SQLColumn is a sql type pattern '_' = any char
+  int pos = std::string::npos;
+  if ((pos = wide_name.find(L'_')) != std::string::npos)
+    wide_name.insert(pos, L"\\");
+
   rc =
       SQLColumns(hstmt, NULL, 0, NULL, 0, (SQLWCHAR*)wide_name.c_str(), SQL_NTS, NULL, 0);
   ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
@@ -910,8 +917,9 @@ int main(int argc, char* argv[]) {
     po::options_description desc("Test config options");
 
     desc.add_options()("dsn", po::value<std::string>()->default_value("OmniSci"), "dsn")(
-        "host", po::value<std::string>()->default_value("localhost"), "database host")(
-        "port", po::value<int>()->default_value(6274), "database port");
+        "host",
+        po::value<std::string>()->default_value("forge.mapd.com"),
+        "database host")("port", po::value<int>()->default_value(9091), "database port");
 
     po::variables_map vm;
 

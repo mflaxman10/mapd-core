@@ -3,22 +3,23 @@
 #include "base_tble.h"
 Base_tble::~Base_tble() {}
 
-Table_tt2::Table_tt2(L_connection& conn) : Base_tble(std::string("tt2")), dr_conn(conn) {}
+Table_tt2::Table_tt2(L_connection& conn)
+    : Base_tble(std::string("tt_2")), dr_conn(conn) {}
 
 const std::wstring Table_tt2::param_insert_stm =
-    L"insert into tt2 values (?, ?, ?, ?, ?)";
-const std::wstring Table_tt2::sql_select = L"select * from tt2";
+    L"insert into tt_2 values (?, ?, ?, ?, ?)";
+const std::wstring Table_tt2::sql_select = L"select * from tt_2";
 
 void Table_tt2::create_table() {
   Local_Handle hstmt(SQL_HANDLE_STMT);
   hstmt.allocate(dr_conn.get_connection());
 
-  std::wstring sql_statment = L"drop table if exists tt2";
+  std::wstring sql_statment = L"drop table if exists tt_2";
   RETCODE rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statment.c_str()), SQL_NTS);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 
   sql_statment =
-      L"create table tt2 (p_smallint SMALLINT, p_int INTEGER, p_big BIGINT,"
+      L"create table tt_2 (p_smallint SMALLINT, p_int INTEGER, p_big BIGINT,"
       L"p_real REAL, p_double DOUBLE)";
 
   rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statment.c_str()), SQL_NTS);
@@ -31,7 +32,7 @@ void Table_tt2::load_data(int num_rows) {
   int l_int = 0;
   for (int lint = 0; lint < num_rows; ++lint) {
     std::wstringstream ss;
-    ss << L"insert into tt2 values (" << m_small_int << "," << lint << "," << m_big_int
+    ss << L"insert into tt_2 values (" << m_small_int << "," << lint << "," << m_big_int
        << "," << m_real << "," << m_double << ")";
     RETCODE rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(ss.str().c_str()), SQL_NTS);
     TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
@@ -43,7 +44,7 @@ void Table_tt2::load_data() {
   hstmt.allocate(dr_conn.get_connection());
 
   std::wstringstream ss;
-  ss << L"insert into tt2 values (" << m_small_int << "," << m_int << "," << m_big_int
+  ss << L"insert into tt_2 values (" << m_small_int << "," << m_int << "," << m_big_int
      << "," << m_real << "," << m_double << ")";
 
   RETCODE rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(ss.str().c_str()), SQL_NTS);

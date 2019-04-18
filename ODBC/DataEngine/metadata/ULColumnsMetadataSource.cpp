@@ -16,6 +16,7 @@
 #include "SqlData.h"
 #include "SqlDataTypeUtilities.h"
 #include "TypeDefines.h"
+#include "Utils/Regexp.h"
 
 using namespace Simba::UltraLight;
 using namespace Simba::DSI;
@@ -213,17 +214,21 @@ void ULColumnsMetadataSource::InitializeData(
   m_columns.reserve(3);
   ColumnInfo info;
 
-  std::vector<std::string> thrift_tables;
+  std::vector<std::string> thrift_ref_tables;
   TRowDescriptor row_descriptor;
   TTableDetails table_details;
-
-  // If a table argument is supplied, only fetch for the specified table.  Otherwise,
-  // fetch all of the columns in the database.
-  if (table != "")
-    thrift_tables.push_back(table);
-  else {
-    client->get_tables(thrift_tables);
+  std::vector<std::string> thrift_tables;
+  client->get_tables(thrift_ref_tables);
+  if (table.empty()) {  // add all of the tables
+    thrift_tables = thrift_ref_tables;
+  } else {  // only add the tables the match using SQL wildcards
+    for (std::string ref_table : thrift_ref_tables) {
+      if (regexp_like(
+              ref_table.c_str(), ref_table.length(), table.c_str(), table.length(), '\\'))
+        thrift_tables.push_back(ref_table);
+    }
   }
+
   for (const auto& tname : thrift_tables) {
     client->get_table_details(table_details, tname);
     row_descriptor = table_details.row_desc;
@@ -236,8 +241,10 @@ void ULColumnsMetadataSource::InitializeData(
       TTypeInfo typeInfo = col.col_type;
       /*		std::cout << "Name: " << col.col_name << std::endl;
                       std::cout << "Src_name" << col.src_name << std::endl;
-                      std::cout << "Nullable: " << typeInfo.nullable << std::endl;
-                      std::cout << "Precision: " << typeInfo.precision << std::endl;
+                      std::cout << "Nullable: " << typeInfo.nullable <<
+         std::endl;
+                      std::cout << "Precision: " << typeInfo.precision <<
+         std::endl;
                       std::cout << "Scale: " << typeInfo.scale << std::endl;
                       std::cout << "Type: " << typeInfo.type << std::endl;
 

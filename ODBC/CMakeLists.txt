@@ -8,7 +8,7 @@ set(MAPD_VERSION_EXTRA "prod")
 
 set(MAPD_VERSION_ODBC_MAJOR "3")
 set(MAPD_VERSION_ODBC_MINOR "14")
-set(MAPD_VERSION_ODBC_PATCH "000")
+set(MAPD_VERSION_ODBC_PATCH "001")
 set(MAPD_VERSION_ODBC_EXTRA "0000")
 set(MAPD_VERSION_ODBC_RAW "${MAPD_VERSION_ODBC_MAJOR}.${MAPD_VERSION_ODBC_MINOR}.${MAPD_VERSION_ODBC_PATCH}.${MAPD_VERSION_ODBC_EXTRA}")
 if(MSVC)
@@ -56,11 +56,11 @@ if(MSVC)
   set(ENV{LD_LIBRARY_PATH} ${THRIFT_ROOT}/${RELEASE_TYPE})
   SET(CMAKE_FIND_LIBRARY_PREFIXES "lib")
   find_package(Thrift REQUIRED)
+  find_package(Boost REQUIRED)
   SET(CMAKE_FIND_LIBRARY_PREFIXES "")
   find_package(OpenSSL REQUIRED)
-  find_package(Boost REQUIRED)
 else()
-  find_package(Boost REQUIRED COMPONENTS filesystem program_options thread system REQUIRED)
+  find_package(Boost  COMPONENTS filesystem program_options regex thread system timer REQUIRED)
   find_package(Thrift REQUIRED)
 endif()
 
@@ -110,6 +110,7 @@ set(odbc_source_files
     DataEngine/ULDataEngine.cpp
     DataEngine/ULQueryExecutor.cpp
     ${CMAKE_SOURCE_DIR}/../Shared/ThriftClient.cpp
+    ${CMAKE_SOURCE_DIR}/../Utils/Regexp.cpp
     DataEngine/ULResultSet.cpp)
 
 include_directories(

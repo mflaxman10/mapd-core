@@ -152,18 +152,21 @@ CUgraphicsResource initCudaGraphicsResource(
 void destroyCudaGraphicsResource(const GpuId gpuId, CUgraphicsResource& cudaRsrc) {
   CUdevice ctxDevice;
 
-  auto result = cuCtxGetDevice(&ctxDevice);
-  if (result != CUDA_ERROR_DEINITIALIZED) {
-    CHECK_RENDER_CUDA_ERRORS(result, gpuId);
+  if (cudaRsrc) {
+    auto result = cuCtxGetDevice(&ctxDevice);
+    if (result != CUDA_ERROR_DEINITIALIZED) {
+      CHECK_RENDER_CUDA_ERRORS(result, gpuId);
 
-    RUNTIME_EX_ASSERT(ctxDevice == static_cast<int>(gpuId),
-                      "Invalid cuda context when unregistering a texture used for egl "
-                      "compositing. GL resource gpu id: " +
-                          std::to_string(gpuId) + " does not match cuda device id: " +
-                          std::to_string(ctxDevice) + ".");
+      RUNTIME_EX_ASSERT(ctxDevice == static_cast<int>(gpuId),
+                        "Invalid cuda context when unregistering a texture used for egl "
+                        "compositing. GL resource gpu id: " +
+                            std::to_string(gpuId) + " does not match cuda device id: " +
+                            std::to_string(ctxDevice) + ".");
 
-    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-        cuGraphicsUnregisterResource(cudaRsrc), gpuId, errAppendStr);
+      CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
+          cuGraphicsUnregisterResource(cudaRsrc), gpuId, errAppendStr);
+    }
+    cudaRsrc = 0;
   }
 }
 }  // namespace
@@ -300,6 +303,10 @@ EglQueryRenderCompositorImpl::EglQueryRenderCompositorImpl(
                                 doStencil)
     , _startGpuId(prnt->getStartGpuId())
     , _deviceContext(deviceContext)
+    , _id1ARsrc(0)
+    , _id1BRsrc(0)
+    , _id2Rsrc(0)
+    , _accumulationCpRsrc(0)
     , _rebuildCudaConsumedRsrcs(false) {
 #ifdef HAVE_CUDA
   _cudaMgr = prnt->getCudaMgr();
@@ -351,7 +358,7 @@ void EglQueryRenderCompositorImpl::_initResources(
   GLTexture2dSampleProps sampleProps;
 
   _rgbaTextureArrays.resize(numSamples);
-  _rgbaRsrcs.resize(numSamples);
+  _rgbaRsrcs.resize(numSamples, 0);
 
   for (size_t i = 0; i < numSamples; ++i) {
     _rgbaTextureArrays[i] = rsrcMgr.createTexture2dArray(
@@ -885,6 +892,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
       // TODO(croot): to avert this init/destroy loop here, we could create a
       // QueryTexture object, much like QueryBuffer, that handles the CUDA mapping
       // and remove that resource management from here.
+      CHECK(!rsrcItr->second.accumTextures[i].txCudaRsrc) << i;
       rsrcItr->second.accumTextures[i].txCudaRsrc =
           initCudaGraphicsResource(srcGpuId,
                                    textures[i]->getId(),
@@ -1256,8 +1264,9 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
         CHECK_EQ(smaaPass->getNumSamples(), getNumSamples());
         auto& msTextures = smaaPass->getSeparateMSTextures();
         CHECK_EQ(msTextures.size(), getNumSamples());
-        itr.second.rgbaSamplesRsrcs.resize(msTextures.size());
+        itr.second.rgbaSamplesRsrcs.resize(msTextures.size(), 0);
         for (size_t i = 0; i < msTextures.size(); ++i) {
+          CHECK(!itr.second.rgbaSamplesRsrcs[i]) << i;
           itr.second.rgbaSamplesRsrcs[i] =
               initCudaGraphicsResource(itr.first,
                                        msTextures[i]->getId(),
@@ -1268,6 +1277,7 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
           auto aaFbo = (*perGpuItem)->getAntiAliasingFramebuffer();
           auto id1ATex = aaFbo->getGLTexture2d(FboAttachment::ID1A);
           if (id1ATex) {
+            CHECK(!itr.second.id1ABlitRsrc);
             itr.second.id1ABlitRsrc =
                 initCudaGraphicsResource(itr.first,
                                          id1ATex->getId(),
@@ -1276,6 +1286,7 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
           }
           auto id1BTex = aaFbo->getGLTexture2d(FboAttachment::ID1B);
           if (id1BTex) {
+            CHECK(!itr.second.id1BBlitRsrc);
             itr.second.id1BBlitRsrc =
                 initCudaGraphicsResource(itr.first,
                                          id1BTex->getId(),
@@ -1284,6 +1295,7 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
           }
           auto id2Tex = aaFbo->getGLTexture2d(FboAttachment::ID2);
           if (id2Tex) {
+            CHECK(!itr.second.id2BlitRsrc);
             itr.second.id2BlitRsrc =
                 initCudaGraphicsResource(itr.first,
                                          id2Tex->getId(),

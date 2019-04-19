@@ -151,6 +151,8 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
     void empty() {
       txPtr = nullptr;
       txWkPtr.reset();
+      CHECK(txCudaRsrc == 0)
+          << "Texture rsrc emptied but hasn't had it's cuda resource cleared.";
       txCudaRsrc = 0;
     }
 
@@ -160,7 +162,10 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
   struct UpdateCudaRsrc {
     UpdateCudaRsrc(CUgraphicsResource& rsrc) : newCudaRsrc(rsrc) {}
     UpdateCudaRsrc(CUgraphicsResource&& rsrc) : newCudaRsrc(rsrc) {}
-    void operator()(ConsumedRsrc& rsrc) { rsrc.txCudaRsrc = newCudaRsrc; }
+    void operator()(ConsumedRsrc& rsrc) {
+      CHECK(!rsrc.txCudaRsrc);
+      rsrc.txCudaRsrc = newCudaRsrc;
+    }
 
    private:
     CUgraphicsResource newCudaRsrc;
@@ -179,6 +184,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
       ConsumedRsrcMap;
 
   struct ConsumedResources {
+    ConsumedResources() : id1ABlitRsrc(0), id1BBlitRsrc(0), id2BlitRsrc(0) {}
     ConsumedRsrcMap rgbaTextures;
     ConsumedRsrcMap id1ATextures;
     ConsumedRsrcMap id1BTextures;

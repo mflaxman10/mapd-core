@@ -140,10 +140,9 @@ class ScaleRef : public BaseScaleRef {
     return _scalePtr->getRangeTypeGL(false);
   }
 
-  std::string getGLSLCode(const std::string& extraSuffix) override {
+  std::string getGLSLCode(const std::string& extraSuffix) const override {
     _verifyScalePointer();
-    std::string shader_code = _scalePtr->getGLSLCode(this, extraSuffix, true);
-    return shader_code;
+    return _scalePtr->getGLSLCode(this, extraSuffix, true);
   }
 
   void updateScaleRef(const ScaleShPtr& scalePtr) override {

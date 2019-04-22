@@ -48,7 +48,7 @@ class BaseScaleRef {
   virtual const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL() const = 0;
   virtual const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL() const = 0;
 
-  virtual std::string getGLSLCode(const std::string& extraSuffix) = 0;
+  virtual std::string getGLSLCode(const std::string& extraSuffix) const = 0;
 
   virtual void bindUniforms(::GfxDriver::GL::GLShader& shader,
                             const std::string& extraSuffix) = 0;

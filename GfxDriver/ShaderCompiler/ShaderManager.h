@@ -125,6 +125,13 @@ class ShaderManager {
   BuilderUqPtr createBuilder(const std::string& templateName) const;
   BuilderUqPtr cloneBuilder(const Builder& src) const;
 
+  // Build a raw glsl string with no additional preamble code. This is intended as
+  // a stop-gap to allow scales to use builders without fundamentally changing
+  // processes which requires replacing a function body with a generated string.
+  std::string buildGlslSubString(const Builder& builder) const;
+
+  // Process operators and return a string suitable for final compilation, including
+  // version tag and type defines.
   std::string buildGlsl(const Builder& builder) const;
 
   // Returns a concatenated SubroutineMap that spans an array of builders.
@@ -167,6 +174,8 @@ class ShaderManager {
 #ifdef HAVE_SPIRV
   GlslangWrapperUqPtr _glslangWrapper;
 #endif
+
+  std::string _processOperators(const Builder& builder) const;
 };
 
 }  // namespace GfxDriver

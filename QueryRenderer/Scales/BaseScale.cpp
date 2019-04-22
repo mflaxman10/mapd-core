@@ -142,7 +142,7 @@ QueryDataType BaseScale::getPrimaryDomainDataType() const {
   return getDomainDataType();
 }
 
-const ::GfxDriver::GL::TypeGLShPtr& BaseScale::getDomainTypeGL(bool getOrig) {
+const ::GfxDriver::GL::TypeGLShPtr& BaseScale::getDomainTypeGL(bool getOrig) const {
   RUNTIME_EX_ASSERT(
       _domainTypeGL != nullptr,
       std::string(*this) + " getDomainTypeGL(): the domain type is uninitialized.");
@@ -152,7 +152,7 @@ const ::GfxDriver::GL::TypeGLShPtr& BaseScale::getDomainTypeGL(bool getOrig) {
   return _domainTypeGL;
 }
 
-const ::GfxDriver::GL::TypeGLShPtr& BaseScale::getRangeTypeGL(bool getOrig) {
+const ::GfxDriver::GL::TypeGLShPtr& BaseScale::getRangeTypeGL(bool getOrig) const {
   RUNTIME_EX_ASSERT(
       _rangeTypeGL != nullptr,
       std::string(*this) + " getRangeTypeGL(): the range type is uninitialized.");
@@ -368,27 +368,21 @@ void BaseScale::buildSubroutineBindings(::GfxDriver::ShaderManager::Builder& bui
 }
 
 namespace {
-// FIXME(scb): Push these out into the implementations. Revisit with shader builder.
-static std::string getScaleShaderTemplate(const BaseScale::ScaleShaderType type,
-                                          const ::GfxDriver::ShaderManager& shaderMgr) {
+// FIXME(scb): Push these out into the implementations?
+static std::string get_scale_shader_template_name(const BaseScale::ScaleShaderType type) {
   std::string rtn;
   switch (type) {
     case BaseScale::ScaleShaderType::kQuantitative:
-      rtn = shaderMgr.getTemplate("Scales/quantitativeScaleTemplate.vert");
-      break;
+      return std::string("Scales/quantitativeScaleTemplate.vert");
     case BaseScale::ScaleShaderType::kOrdinal:
-      rtn = shaderMgr.getTemplate("Scales/ordinalScaleTemplate.vert");
-      break;
+      return std::string("Scales/ordinalScaleTemplate.vert");
     case BaseScale::ScaleShaderType::kQuantize:
-      rtn = shaderMgr.getTemplate("Scales/quantizeScaleTemplate.vert");
-      break;
+      return std::string("Scales/quantizeScaleTemplate.vert");
     case BaseScale::ScaleShaderType::kThreshold:
-      rtn = shaderMgr.getTemplate("Scales/thresholdScaleTemplate.vert");
-      break;
+      return std::string("Scales/thresholdScaleTemplate.vert");
     default:
       THROW_RUNTIME_EX("getScaleShaderTemplate(): scale type is not supported.");
   }
-  return rtn;
 }
 }  // namespace
 
@@ -400,27 +394,32 @@ static std::string getScaleShaderTemplate(const BaseScale::ScaleShaderType type,
 // NOTE: refPtr will be null when called from ScaleAccumRender
 std::string BaseScale::getGLSLCode(const BaseScaleRef* refPtr,
                                    const std::string& extraSuffix,
-                                   bool useAccum) {
+                                   bool useAccum) const {
   const auto scale_shader_type = _implPtr->_getShaderType();
 
   // FIXME(scb): update this
   CHECK(!_domainOverrideData.dataPtr ||
         _domainOverrideData.dataPtr->size() == getDomainData()->size());
   RUNTIME_EX_ASSERT(getDomainData()->size() > 0 && getRangeData()->size() > 0,
-                    std::string(*this) + " getGLSLCode(): domain/range of scale \"" +
-                        _name + "\" has no value.");
+                    std::string(*this) +
+                        " updateShaderBuilder(): domain/range of scale \"" + _name +
+                        "\" has no value.");
 
-  std::string shader_code;
-  ScaleShaderUpdateFlags updated_flags = ScaleShaderUpdateFlags::kNone;
+  ScaleShaderUpdateFlags updated_flags = ScaleShaderUpdateFlags::kTemplate;
+
   bool enable_accum = useAccum && hasAccumulator();
-
+  std::string template_name;
   if (enable_accum) {
-    updated_flags = _accumRender->updateShaderSrc(refPtr, shader_code);
+    template_name = _accumRender->getScaleShaderTemplateOverride();
+  }
+  if (template_name.empty()) {
+    template_name = get_scale_shader_template_name(scale_shader_type);
   }
 
-  if ((ScaleShaderUpdateFlags::kTemplate & updated_flags) ==
-      ScaleShaderUpdateFlags::kNone) {
-    shader_code = getScaleShaderTemplate(scale_shader_type, _ctx.getShaderManager());
+  auto sub_builder = _ctx.getShaderManager().createBuilder(template_name);
+
+  if (enable_accum) {
+    updated_flags |= _accumRender->updateScaleShaderBuilder(refPtr, *sub_builder);
   }
 
   if ((ScaleShaderUpdateFlags::kDomain & updated_flags) ==
@@ -429,10 +428,9 @@ std::string BaseScale::getGLSLCode(const BaseScaleRef* refPtr,
         refPtr != nullptr ? refPtr->getDomainTypeGL() : getDomainTypeGL(false);
     CHECK(type_gl_to_use);
     auto glsl_type = type_gl_to_use->glslType();
-    boost::replace_first(shader_code, "<domainType>", glsl_type);
-    boost::replace_all(shader_code,
-                       "<domainTypeEnum>",
-                       std::to_string(static_cast<int>(type_gl_to_use->glslGLType())));
+    sub_builder->replaceFirstTag("domainType", glsl_type);
+    sub_builder->replaceAllTags(
+        "domainTypeEnum", std::to_string(static_cast<int>(type_gl_to_use->glslGLType())));
   }
 
   if ((ScaleShaderUpdateFlags::kRange & updated_flags) == ScaleShaderUpdateFlags::kNone) {
@@ -442,32 +440,28 @@ std::string BaseScale::getGLSLCode(const BaseScaleRef* refPtr,
         refPtr != nullptr ? refPtr->getRangeTypeGL() : getRangeTypeGL(true);
     CHECK(type_gl_to_use);
     auto glsl_type = type_gl_to_use->glslType();
-    boost::replace_first(shader_code, "<rangeType>", glsl_type);
-    boost::replace_all(shader_code,
-                       "<rangeTypeEnum>",
-                       std::to_string(static_cast<int>(type_gl_to_use->glslGLType())));
+    sub_builder->replaceFirstTag("rangeType", glsl_type);
+    sub_builder->replaceAllTags(
+        "rangeTypeEnum", std::to_string(static_cast<int>(type_gl_to_use->glslGLType())));
   }
 
   if ((ScaleShaderUpdateFlags::kNumDomains & updated_flags) ==
       ScaleShaderUpdateFlags::kNone) {
-    boost::replace_first(
-        shader_code, "<numDomains>", std::to_string(getDomainData()->size()));
+    sub_builder->replaceFirstTag("numDomains", std::to_string(getDomainData()->size()));
   }
 
   if ((ScaleShaderUpdateFlags::kNumRanges & updated_flags) ==
       ScaleShaderUpdateFlags::kNone) {
-    boost::replace_first(
-        shader_code, "<numRanges>", std::to_string(getRangeData()->size()));
+    sub_builder->replaceFirstTag("numRanges", std::to_string(getRangeData()->size()));
   }
 
-  boost::replace_all(shader_code, "<doAccum>", std::to_string(enable_accum));
-  boost::replace_all(shader_code, "<name>", _name + extraSuffix);
+  // TODO(scb): global accum flag? scoped to scale? etc.
+  sub_builder->replaceAllTags("doAccum", std::to_string(enable_accum));
+  sub_builder->replaceAllTags("name", _name + extraSuffix);
 
-  shader_code += '\n';
+  _implPtr->_modifyShaderTemplate(*sub_builder);
 
-  _implPtr->_modifyShaderTemplate(shader_code);
-
-  return shader_code;
+  return _ctx.getShaderManager().buildGlslSubString(*sub_builder);
 }
 
 void BaseScale::postJSONUpdate() {

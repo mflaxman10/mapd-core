@@ -4,7 +4,6 @@
 #include "Scale.h"
 
 #include <boost/algorithm/string/join.hpp>
-#include <boost/algorithm/string/replace.hpp>
 #include <cfenv>
 
 namespace QueryRenderer {
@@ -426,10 +425,8 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
     return BaseScale::ScaleShaderType::kQuantitative;
   }
 
-  void _modifyShaderTemplate(std::string& source) final {
-    std::ostringstream ss;
-    ss << _useClamp;
-    boost::replace_all(source, "<useClamp>", ss.str());
+  void _modifyShaderTemplate(GfxDriver::ShaderManager::Builder& builder) const final {
+    builder.replaceAllTags("useClamp", std::to_string(_useClamp));
   }
 
   // Log support (DomainType=double only)

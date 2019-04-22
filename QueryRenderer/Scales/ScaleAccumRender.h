@@ -53,9 +53,15 @@ class ScaleAccumRender {
                     const AnyDataType* pctCatValPtr,
                     const AnyDataType* pctMarginValPtr);
 
-  // shaders
-  ScaleShaderUpdateFlags updateShaderSrc(const BaseScaleRef* scaleRef,
-                                         std::string& shaderCode);
+  //
+  // Shaders
+  //
+  // Override the scale's shader template (needed for pct accumulation)
+  // returns either an empty string or the name of an alternate template to use
+  std::string getScaleShaderTemplateOverride() const;
+  ScaleShaderUpdateFlags updateScaleShaderBuilder(
+      const BaseScaleRef* scaleRef,
+      ::GfxDriver::ShaderManager::Builder& builder) const;
   std::string get1stPassFragSrc();
 
   void bindScaleSubroutines(::GfxDriver::ShaderManager::Builder& builder);

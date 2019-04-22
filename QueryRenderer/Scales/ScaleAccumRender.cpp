@@ -82,13 +82,19 @@ uint32_t ScaleAccumRender::convertNumTexturesToNumVals(const uint32_t numTexture
   return numTextures * 2;
 }
 
-ScaleShaderUpdateFlags ScaleAccumRender::updateShaderSrc(const BaseScaleRef* scaleRef,
-                                                         std::string& shaderCode) {
+std::string ScaleAccumRender::getScaleShaderTemplateOverride() const {
+  if (_type == AccumulatorType::kPct) {
+    return std::string("Scales/accumulatorScalePct_1stPass.vert");
+  } else {
+    return std::string();
+  }
+}
+
+ScaleShaderUpdateFlags ScaleAccumRender::updateScaleShaderBuilder(
+    const BaseScaleRef* scaleRef,
+    GfxDriver::ShaderManager::Builder& builder) const {
   ScaleShaderUpdateFlags rtn = ScaleShaderUpdateFlags::kNone;
   if (_type == AccumulatorType::kPct) {
-    shaderCode =
-        _ctx.getShaderManager().getTemplate("Scales/accumulatorScalePct_1stPass.vert");
-
     bool use_ref_pct_cat =
         (scaleRef != nullptr) && (scaleRef->getPctCatValPtr() != nullptr);
     const auto pct_cat_val_ptr =
@@ -100,12 +106,11 @@ ScaleShaderUpdateFlags ScaleAccumRender::updateShaderSrc(const BaseScaleRef* sca
                                                       pct_margin_val_ptr->getType())));
 
     auto type_gl = _getPercentTypeGL(pct_cat_val_ptr);
-    boost::replace_first(shaderCode, "<domainType>", type_gl->glslType());
-    boost::replace_all(shaderCode,
-                       "<domainTypeEnum>",
-                       std::to_string(static_cast<int>(type_gl->glslGLType())));
-    rtn |= (ScaleShaderUpdateFlags::kTemplate | ScaleShaderUpdateFlags::kDomain |
-            ScaleShaderUpdateFlags::kNumDomains | ScaleShaderUpdateFlags::kNumRanges);
+    builder.replaceFirstTag("domainType", type_gl->glslType());
+    builder.replaceAllTags("domainTypeEnum",
+                           std::to_string(static_cast<int>(type_gl->glslGLType())));
+    rtn |= (ScaleShaderUpdateFlags::kDomain | ScaleShaderUpdateFlags::kNumDomains |
+            ScaleShaderUpdateFlags::kNumRanges);
   }
   return rtn;
 }

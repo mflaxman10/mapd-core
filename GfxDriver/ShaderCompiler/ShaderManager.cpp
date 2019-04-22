@@ -251,7 +251,7 @@ void BuilderImpl::clearOperators() {
 
 }  // namespace
 
-std::string ShaderManager::buildGlsl(const Builder& builder) const {
+std::string ShaderManager::_processOperators(const Builder& builder) const {
   const auto impl = dynamic_cast<const BuilderImpl*>(&builder);
   CHECK(impl);
 
@@ -302,6 +302,15 @@ std::string ShaderManager::buildGlsl(const Builder& builder) const {
       } break;
     }
   }
+  return output;
+}
+
+std::string ShaderManager::buildGlslSubString(const Builder& builder) const {
+  return _processOperators(builder);
+}
+
+std::string ShaderManager::buildGlsl(const Builder& builder) const {
+  auto output = _processOperators(builder);
 
   // Add any preamble information
   // TODO(scb): on the Spirv path this is handled by glslang

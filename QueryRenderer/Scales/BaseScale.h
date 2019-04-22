@@ -81,8 +81,8 @@ class BaseScale : public JSONRefObject {
   // This flag exists due to external callers that expected the non-override return,
   // particularly in RenderProperty.
   // FIXME(scb): continue cleaning up external callers so getOrig is not required.
-  const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL(bool getOrig = true);
-  const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL(bool getOrig = true);
+  const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL(bool getOrig = true) const;
+  const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL(bool getOrig = true) const;
 
   // DomainRangeData accessors
   const BaseScaleDomainRangeData* getDomainData(const bool getOrig = false) const;
@@ -109,7 +109,7 @@ class BaseScale : public JSONRefObject {
   // Called by ScaleRef (from Marks) and ScaleAccumRender
   std::string getGLSLCode(const BaseScaleRef* refPtr,
                           const std::string& extraSuffix,
-                          bool useAccum);
+                          bool useAccum) const;
 
   std::string getDomainGLSLTypeName(const std::string& extraSuffix = "") {
     return "domainType_" + _name + extraSuffix;
@@ -278,7 +278,7 @@ class ScaleImplBase {
   //
   virtual void _modifyBindOptions(BaseScale::BindOptions& opt) = 0;
   virtual BaseScale::ScaleShaderType _getShaderType() = 0;
-  virtual void _modifyShaderTemplate(std::string& source) {}
+  virtual void _modifyShaderTemplate(GfxDriver::ShaderManager::Builder& builder) const {}
 
   virtual void _bindUniforms(::GfxDriver::GL::GLShader& shader,
                              const std::string& extraSuffix,

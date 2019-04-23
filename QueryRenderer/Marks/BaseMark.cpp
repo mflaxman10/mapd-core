@@ -1161,6 +1161,19 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
         ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&deviceContext, false);
         auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
 
+        // need to ensure the the props are updated before building any new VAOs.
+        // Fixes: https://jira.omnisci.com/browse/BE-3451
+        // NOTE: ultimately this is intended to work as a "clone" of any previously
+        // existing resources, and it would be much more intuitive if a clone function
+        // were called here to build any new VAOs similar to the shader cloning above.
+        // This would allow the "BaseMark::update" function that is called later on to
+        // handle all the updates required from dirty flags as intended. However, since
+        // VAOs are likely to be completely removed soon anyway, it doesn't make sense to
+        // put a lot of effort here.
+        if (_propsDirty) {
+          _updateProps(_getUsedProps());
+        }
+
         if (itr.second.shaderPtr) {
           glContext->bindShader(itr.second.shaderPtr);
           _buildFillVAO(itr.second);

@@ -318,22 +318,22 @@ QueryAccumTxPool::_getInactiveExtentsTxInternal(const GLTexture2dShPtr& tx,
     auto builder = _shaderMgr.createBuilder("Rendering/accumulatorTx_singleValFunc.glsl");
     builder->addTemplate("Rendering/accumulatorTx_findExtents.frag");
     extentsShaderPtr = _rsrcMgr.createShader(vertSrc, _shaderMgr.buildGlsl(*builder));
-    if (calcStdDev && !stdDevShaderPtr) {
-      // reuse singleValFunc.glsl
-      builder->clearOperators();
-      builder->addTemplate("Rendering/accumulatorTx_findStdDev.frag");
-      stdDevShaderPtr = _rsrcMgr.createShader(vertSrc, _shaderMgr.buildGlsl(*builder));
-    }
+
+    CHECK(!stdDevShaderPtr);
+    // reuse singleValFunc.glsl
+    builder->clearOperators();
+    builder->addTemplate("Rendering/accumulatorTx_findStdDev.frag");
+    stdDevShaderPtr = _rsrcMgr.createShader(vertSrc, _shaderMgr.buildGlsl(*builder));
   } else if (txArray && !extentsArrShaderPtr) {
     auto builder = _shaderMgr.createBuilder("Rendering/accumulatorTx_arrayValFunc.glsl");
     builder->addTemplate("Rendering/accumulatorTx_findExtents.frag");
     extentsArrShaderPtr = _rsrcMgr.createShader(vertSrc, _shaderMgr.buildGlsl(*builder));
-    if (calcStdDev && !stdDevArrShaderPtr) {
-      // reuse arrayValFunc.glsl
-      builder->clearOperators();
-      builder->addTemplate("Rendering/accumulatorTx_findStdDev.frag");
-      stdDevArrShaderPtr = _rsrcMgr.createShader(vertSrc, _shaderMgr.buildGlsl(*builder));
-    }
+
+    CHECK(!stdDevArrShaderPtr);
+    // reuse arrayValFunc.glsl
+    builder->clearOperators();
+    builder->addTemplate("Rendering/accumulatorTx_findStdDev.frag");
+    stdDevArrShaderPtr = _rsrcMgr.createShader(vertSrc, _shaderMgr.buildGlsl(*builder));
   }
 
   if (_inactiveExtentTxQueue.size() == 0) {

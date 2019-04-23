@@ -430,7 +430,13 @@ void SqlPolyQueryCacheMap::updateCache(
 
   bool useCacheBuffers = true;
 
-  if (range.first == _polyTableMap.end()) {
+  auto range_itr = range.first;
+  for (; range_itr != range.second; ++range_itr) {
+    if ((*range_itr)->perGpuDataPtr == &gpuData) {
+      break;
+    }
+  }
+  if (range_itr == _polyTableMap.end()) {
     RUNTIME_EX_ASSERT(vertLayoutPtr,
                       "Cannot create a poly query cache for table " + polyTableName +
                           " without a vertex layout ptr");
@@ -438,7 +444,8 @@ void SqlPolyQueryCacheMap::updateCache(
     if (gpuData.totalCachedUsedBytes + totalNumBytes > _maxCacheBytes) {
       useCacheBuffers = false;
       LOG(INFO) << "Cannot cache " << totalNumBytes << " bytes ("
-                << (totalNumBytes - uniqueNumBytes)
+                << (useLegacyCache ? totalNumBytes - uniqueNumBytes
+                                   : initTableData.numVertBytes)
                 << " for vbo/ibo) for poly query: " << queryStr << " on gpu " << gpuId
                 << ". There is currently " << gpuData.totalCachedUsedBytes << " of "
                 << _maxCacheBytes << " total bytes used in the poly cache.";
@@ -468,17 +475,10 @@ void SqlPolyQueryCacheMap::updateCache(
     sqlitr = sqlemplaceitr.first;
 
     LOG_IF(INFO, useCacheBuffers)
-        << "Caching " << totalNumBytes << " bytes (" << (totalNumBytes - uniqueNumBytes)
+        << "Caching " << totalNumBytes << " bytes ("
+        << (useLegacyCache ? totalNumBytes - uniqueNumBytes : initTableData.numVertBytes)
         << " for vbo/ibo) for poly query: " << queryStr << " on gpu " << gpuId;
   } else {
-    auto range_itr = range.first;
-    for (; range_itr != range.second; ++range_itr) {
-      if ((*range_itr)->perGpuDataPtr == &gpuData) {
-        break;
-      }
-    }
-    CHECK(range_itr != _polyTableMap.end());
-
     PolyCache_by_ptr& cachePolyLookup = gpuData.polyCacheMap.get<CachePolyPtrTag>();
     PolyCache_by_ptr& overflowPolyLookup = gpuData.overflowPolyMap.get<CachePolyPtrTag>();
 
@@ -665,15 +665,19 @@ void SqlPolyQueryCacheMap::updateCache(
                  "that is being replaced.";
         }
         cachedBuffers->vbo = polyCache->vbo;
-      } else if (vertLayoutPtr && cachedBuffers->vbo) {
-        cachedBuffers->vbo->setQueryDataLayout(
-            vertLayoutPtr, initTableData.numVertBytes, 0);
+      } else if (vertLayoutPtr) {
+        if (cachedBuffers->vbo) {
+          cachedBuffers->vbo->setQueryDataLayout(
+              vertLayoutPtr, initTableData.numVertBytes, 0);
+        }
         sqlPolyCache->setVboLayout(vertLayoutPtr);
       }
     } else if (i == BufferType::SSBO) {
-      if (ssboLayoutPtr && cachedBuffers->ssbo) {
-        cachedBuffers->ssbo->setQueryDataLayout(
-            ssboLayoutPtr, initTableData.numDataBytes, 0);
+      if (ssboLayoutPtr) {
+        if (cachedBuffers->ssbo) {
+          cachedBuffers->ssbo->setQueryDataLayout(
+              ssboLayoutPtr, initTableData.numDataBytes, 0);
+        }
         sqlPolyCache->setSsboLayout(ssboLayoutPtr);
       }
     }
@@ -1075,7 +1079,7 @@ void SqlPolyQueryCacheMap::notifyCacheRelease(
       CHECK(numBytes == sqlitr->totalUsedBytes);
       sqlLookup.erase(sqlitr);
 
-      if (sqlLookup.size() == 0 && !swapQueryStr) {
+      if (sqlLookup.size() == 0 && (!swapQueryStr || !(*range_itr)->vbo)) {
         numBytes += _inactivatePolyVertCache(*gpuPtr, **itr, true);
         LOG_IF(INFO, numBytes > 0)
             << "Purging poly caches for table: " << polyTableName << " on gpu "

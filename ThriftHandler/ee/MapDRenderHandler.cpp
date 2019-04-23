@@ -417,13 +417,6 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
   auto& leaf_aggregator = mapd_handler.leaf_aggregator_;
   const auto agg_result =
       leaf_aggregator.execute(&executor, session_info, query_ra, eo, &render_info);
-
-  // couldRunInSitu needs to be called directly after executeRelAlgQuery & before the
-  // render...() calls below since the render() call can monkey with the render_info state
-  // TODO(croot): revisit this function so that it isn't stateful Perhaps a
-  // finish_execution() method could be called at the conclusion of the executeRelAlgQuery
-  // above that would handle copying state on whether the query "could" be run in-situ
-  const auto could_run_insitu = render_info.couldRunInSitu();
   const ExecutionResult exe_result(std::move(agg_result.rs),
                                    std::move(agg_result.targets_meta));
   auto execute_time_ms = timer_stop(clock_begin);
@@ -435,33 +428,35 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
   render_timer.queue_time_ms += results->getQueueTime();
 
   CHECK(!render_info.hasInSituData());
-  if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS) {
-    throw std::runtime_error(
-        "Distributed rendering of poly queries is not yet supported.");
-  } else {
-    switch (render_query_type) {
-      case QueryRenderer::RenderQuerySpecialtyType::POLYS:
-        CHECK(false) << "Rendering distributed polys not yet supported";
-      case QueryRenderer::RenderQuerySpecialtyType::LINES: {
-        auto rendered_results = executor.renderLinesNonInSitu(
-            query_str, exe_result, session_info, 1, data_loc, &render_info);
-        render_timer.render_time_ms += rendered_results->getRenderTime();
-        render_timer.queue_time_ms += rendered_results->getQueueTime();
-        break;
-      }
-      case QueryRenderer::RenderQuerySpecialtyType::NONE: {
-        auto rendered_results = executor.renderPointsNonInSitu(
-            query_str, exe_result, session_info, 1, data_loc, &render_info);
-        render_timer.render_time_ms += rendered_results->getRenderTime();
-        render_timer.queue_time_ms += rendered_results->getQueueTime();
-        break;
-      }
-      default: {
-        CHECK(false);
-        break;
-      }
+  std::shared_ptr<ResultSet> rendered_results;
+  switch (render_query_type) {
+    case QueryRenderer::RenderQuerySpecialtyType::POLYS: {
+      auto referenced_tables = getReferencedTablesFromRenderInfo(
+          mapd_handler, render_handler, cat, query_str, render_info, render_query_type);
+      rendered_results =
+          executor.renderPolygonsNonInSitu(query_str,
+                                           exe_result,
+                                           session_info,
+                                           1,
+                                           data_loc,
+                                           &render_info,
+                                           referenced_tables.phys_tables[0].table_name);
+    } break;
+    case QueryRenderer::RenderQuerySpecialtyType::LINES:
+      rendered_results = executor.renderLinesNonInSitu(
+          query_str, exe_result, session_info, 1, data_loc, &render_info);
+      break;
+    case QueryRenderer::RenderQuerySpecialtyType::NONE:
+      rendered_results = executor.renderPointsNonInSitu(
+          query_str, exe_result, session_info, 1, data_loc, &render_info);
+      break;
+    default: {
+      CHECK(false);
+      break;
     }
   }
+  render_timer.render_time_ms += rendered_results->getRenderTime();
+  render_timer.queue_time_ms += rendered_results->getQueueTime();
 
   render_timer.query_execution_time_ms += execute_time_ms;
 
@@ -473,7 +468,7 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
       render_info.getQuerySsboLayout(),
       results,
       render_info.hasInSituData(),
-      could_run_insitu,
+      false,  // distributed agg queries can never run in-situ
       render_info.row_set_mem_owner};
 }
 
@@ -543,16 +538,7 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
         render_info.row_set_mem_owner);
   }
 
-  if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS ||
-      render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
-    render_info.setForceNonInSituData();  // do not perform the render post query
-                                          // so force the data to be non-insitu
-                                          // For polys, we call an explicit
-                                          // executor->renderPolygons() For lines, we
-                                          // call an explicit executor->renderLines()
-  } else {
-    init_render_allocator(render_info, &render_manager, mapd_handler.mapd_parameters_);
-  }
+  init_render_allocator(render_info, &render_manager, mapd_handler.mapd_parameters_);
 
   // When we get to this point we know we're on a leaf, and we know we're about to
   // execute a query, so we need to flush the leaf's pending executions to clear
@@ -726,6 +712,60 @@ void MapDRenderHandler::render_vega(
   auto render_info = std::make_unique<RenderInfo>(render_session);
   QueryRenderer::RenderRequestInfo render_request_info;
 
+  auto query_parse_cb =
+      [this, &session_info, &cat, &render_session](
+          QueryRenderer::RenderQueryExecuteTimer& render_timer,
+          Executor* executor,
+          const std::string& query_str,
+          const ::QueryRenderer::JSONLocation* data_loc,
+          const QueryRenderer::RenderQuerySpecialtyType render_query_type =
+              QueryRenderer::RenderQuerySpecialtyType::NONE) {
+        CHECK(render_query_type == ::QueryRenderer::RenderQuerySpecialtyType::POLYS)
+            << "pre-parse of the render-queries are currently only supported for POLYS";
+
+        // TODO(croot):
+        // If we do a pre-parse of the query, we don't need to re-gather data, like the
+        // referenced tables, during the execution of the query. We should find a way
+        // that these parse-steps can be ignored during execution (and re-use the
+        // RenderQueryParseData generated here during the execution)
+        RenderInfo render_info(render_session,
+                               true);  // true = force non-in-situ. This needs to be set
+
+        // TODO(croot): if we parse and execute, we're duplicating the parse_to_ra(...)
+        // right now. This could be averted by moving query_ra outside and capture it in
+        // the lambda be we need to be careful about the mult-layer case, so the
+        // query_ra needs to be cleared out after every execution to clear it out before
+        // the parse/execution of the next layer's query
+        std::string query_ra;
+        render_timer.query_parse_time_ms += measure<>::execution(
+            [&]() { query_ra = parse_to_ra(query_str, render_info); });
+
+        ::QueryRenderer::QueryDataLayoutShPtr query_data_layout;
+        ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
+                                                           ExecutorDeviceType::CPU,
+                                                           QueryMemoryDescriptor(),
+                                                           nullptr,
+                                                           nullptr),
+                               {}};
+        render_timer.query_parse_time_ms += measure<>::execution([&]() {
+          std::tie(result, query_data_layout) = getDataLayoutFromQuery(
+              *mapd_handler_, *executor, cat, render_info, query_ra);
+        });
+
+        // TODO(croot): note that the following is passing the query_data_layout as the
+        // ssbo layout when a lines/polys render. Could there ever be a situation where
+        // the data from the query for lines/polys could go in the vbo? If so, we need
+        // to properly populate the vbo here then too.
+        const bool is_notpolyline_render =
+            render_query_type == ::QueryRenderer::RenderQuerySpecialtyType::NONE;
+        return ::QueryRenderer::RenderQueryParseData(
+            render_info.targets,
+            getReferencedTablesFromRenderInfo(
+                *mapd_handler_, *this, cat, query_str, render_info, render_query_type),
+            (is_notpolyline_render ? query_data_layout : nullptr),
+            (is_notpolyline_render ? nullptr : query_data_layout));
+      };
+
   if (leaf_aggregator.leafCount() > 0) {
 #ifdef MAPD_EDITION_EE
     render_request_info = leaf_aggregator.render(
@@ -734,23 +774,7 @@ void MapDRenderHandler::render_vega(
         executor.get(),
         render_manager_.get(),
         render_info.get(),
-        [](QueryRenderer::RenderQueryExecuteTimer& render_timer,
-           Executor* executor,
-           const std::string& query_str,
-           const ::QueryRenderer::JSONLocation* data_loc,
-           const QueryRenderer::RenderQuerySpecialtyType render_query_type) {
-          switch (render_query_type) {
-            case QueryRenderer::RenderQuerySpecialtyType::POLYS:
-              throw std::runtime_error(
-                  "Distributed polygon rendering is not currently supported.");
-            case QueryRenderer::RenderQuerySpecialtyType::LINES:
-            case QueryRenderer::RenderQuerySpecialtyType::NONE:
-              throw std::runtime_error(
-                  "Not supporting a pre-query parse step for distributed render queries "
-                  "yet.");
-          }
-          return ::QueryRenderer::RenderQueryParseData();
-        },
+        query_parse_cb,
         [this, &cat, &render_info](
             QueryRenderer::RenderQueryExecuteTimer& render_timer,
             Executor* executor,
@@ -828,9 +852,7 @@ void MapDRenderHandler::render_vega(
                                                   render_query_type),
                 query_data_layout,
                 nullptr,
-                nullptr,  // need the result rows to be set to nullptr in order
-                          // for the data associated with this query to be
-                          // marked as an agg query
+                result.getRows(),
                 true,
                 true,
                 render_info->row_set_mem_owner);
@@ -866,58 +888,7 @@ void MapDRenderHandler::render_vega(
         vega_json,
         executor.get(),
         render_info.get(),
-        [this, &session_info, &cat, &render_session](
-            QueryRenderer::RenderQueryExecuteTimer& render_timer,
-            Executor* executor,
-            const std::string& query_str,
-            const ::QueryRenderer::JSONLocation* data_loc,
-            const QueryRenderer::RenderQuerySpecialtyType render_query_type =
-                QueryRenderer::RenderQuerySpecialtyType::NONE) {
-          CHECK(render_query_type == ::QueryRenderer::RenderQuerySpecialtyType::POLYS)
-              << "pre-parse of the render-queries are currently only supported for POLYS";
-
-          // TODO(croot):
-          // If we do a pre-parse of the query, we don't need to re-gather data, like the
-          // referenced tables, during the execution of the query. We should find a way
-          // that these parse-steps can be ignored during execution (and re-use the
-          // RenderQueryParseData generated here during the execution)
-          RenderInfo render_info(render_session,
-                                 true);  // true = force non-in-situ. This needs to be set
-
-          // TODO(croot): if we parse and execute, we're duplicating the parse_to_ra(...)
-          // right now. This could be averted by moving query_ra outside and capture it in
-          // the lambda be we need to be careful about the mult-layer case, so the
-          // query_ra needs to be cleared out after every execution to clear it out before
-          // the parse/execution of the next layer's query
-          std::string query_ra;
-          render_timer.query_parse_time_ms += measure<>::execution(
-              [&]() { query_ra = parse_to_ra(query_str, render_info); });
-
-          ::QueryRenderer::QueryDataLayoutShPtr query_data_layout;
-          ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
-                                                             ExecutorDeviceType::CPU,
-                                                             QueryMemoryDescriptor(),
-                                                             nullptr,
-                                                             nullptr),
-                                 {}};
-          render_timer.query_parse_time_ms += measure<>::execution([&]() {
-            std::tie(result, query_data_layout) = getDataLayoutFromQuery(
-                *mapd_handler_, *executor, cat, render_info, query_ra);
-          });
-
-          // TODO(croot): note that the following is passing the query_data_layout as the
-          // ssbo layout when a lines/polys render. Could there ever be a situation where
-          // the data from the query for lines/polys could go in the vbo? If so, we need
-          // to properly populate the vbo here then too.
-          const bool is_notpolyline_render =
-              render_query_type == ::QueryRenderer::RenderQuerySpecialtyType::NONE;
-          return ::QueryRenderer::RenderQueryParseData(
-              render_info.targets,
-              getReferencedTablesFromRenderInfo(
-                  *mapd_handler_, *this, cat, query_str, render_info, render_query_type),
-              (is_notpolyline_render ? query_data_layout : nullptr),
-              (is_notpolyline_render ? nullptr : query_data_layout));
-        },
+        query_parse_cb,
         [this, &session_info, &render_info](
             QueryRenderer::RenderQueryExecuteTimer& render_timer,
             Executor* executor,
@@ -1027,17 +998,68 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
       render_manager_.get(),
       vega_json,
       render_info,
-      [](const Catalog_Namespace::SessionInfo& session_info,
-         RenderInfo* render_info,
-         QueryRenderer::RenderQueryExecuteTimer& render_timer,
-         Executor* executor,
-         const std::string& query_str,
-         const ::QueryRenderer::JSONLocation* data_loc,
-         QueryRenderer::RenderQuerySpecialtyType render_query_type =
-             QueryRenderer::RenderQuerySpecialtyType::NONE) {
-        CHECK(false)
-            << "Query parsing is not currently supported in distributed rendering";
-        return ::QueryRenderer::RenderQueryParseData();
+      [this](const Catalog_Namespace::SessionInfo& session_info,
+             RenderInfo* render_info,
+             QueryRenderer::RenderQueryExecuteTimer& render_timer,
+             Executor* executor,
+             const std::string& query_str,
+             const ::QueryRenderer::JSONLocation* data_loc,
+             QueryRenderer::RenderQuerySpecialtyType render_query_type =
+                 QueryRenderer::RenderQuerySpecialtyType::NONE) {
+        CHECK(render_query_type == ::QueryRenderer::RenderQuerySpecialtyType::POLYS)
+            << "pre-parse of the render-queries are currently only supported for POLYS";
+
+        // TODO(croot):
+        // If we do a pre-parse of the query, we don't need to re-gather data, like the
+        // referenced tables, during the execution of the query. We should find a way
+        // that these parse-steps can be ignored during execution (and re-use the
+        // RenderQueryParseData generated here during the execution)
+        RenderInfo custom_render_info(
+            render_info->render_session,
+            true);  // true = force non-in-situ. This needs to be set. This is why we're
+                    // creating a new render_info obj
+
+        // TODO(croot): if we parse and execute, we're duplicating the parse_to_ra(...)
+        // right now. This could be averted by moving query_ra outside and capture it in
+        // the lambda be we need to be careful about the mult-layer case, so the
+        // query_ra needs to be cleared out after every execution to clear it out before
+        // the parse/execution of the next layer's query
+        std::string query_ra;
+        render_timer.query_parse_time_ms += measure<>::execution(
+            [&]() { query_ra = parse_to_ra(query_str, custom_render_info); });
+
+        ::QueryRenderer::QueryDataLayoutShPtr query_data_layout;
+        ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
+                                                           ExecutorDeviceType::CPU,
+                                                           QueryMemoryDescriptor(),
+                                                           nullptr,
+                                                           nullptr),
+                               {}};
+        render_timer.query_parse_time_ms += measure<>::execution([&]() {
+          std::tie(result, query_data_layout) =
+              getDataLayoutFromQuery(*mapd_handler_,
+                                     *executor,
+                                     session_info.getCatalog(),
+                                     custom_render_info,
+                                     query_ra);
+        });
+
+        // TODO(croot): note that the following is passing the query_data_layout as the
+        // ssbo layout when a lines/polys render. Could there ever be a situation where
+        // the data from the query for lines/polys could go in the vbo? If so, we need
+        // to properly populate the vbo here then too.
+        const bool is_notpolyline_render =
+            render_query_type == ::QueryRenderer::RenderQuerySpecialtyType::NONE;
+        return ::QueryRenderer::RenderQueryParseData(
+            custom_render_info.targets,
+            getReferencedTablesFromRenderInfo(*mapd_handler_,
+                                              *this,
+                                              session_info.getCatalog(),
+                                              query_str,
+                                              custom_render_info,
+                                              render_query_type),
+            (is_notpolyline_render ? query_data_layout : nullptr),
+            (is_notpolyline_render ? nullptr : query_data_layout));
       },
       [this](const Catalog_Namespace::SessionInfo& session_info,
              RenderInfo* render_info,

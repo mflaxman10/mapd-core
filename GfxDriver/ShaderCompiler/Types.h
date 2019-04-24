@@ -10,7 +10,7 @@ namespace GfxDriver {
 
 using CStrVector = std::vector<const char*>;
 using StrVector = std::vector<std::string>;
-using Spirv = std::vector<uint32_t>;
+using spirv_t = std::vector<uint32_t>;
 
 // <key, <target, is_required>>
 using SubroutineMap = std::unordered_map<std::string, std::pair<std::string, bool>>;

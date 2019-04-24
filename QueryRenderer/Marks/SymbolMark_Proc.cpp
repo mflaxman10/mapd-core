@@ -570,11 +570,9 @@ void SymbolMark_Proc::_updateShader() {
 
   ::GfxDriver::SubroutineMap merged_map = shader_mgr.mergeSubroutineMaps(builders);
 #else
-  std::array< ::GfxDriver::Spirv, 2> spirv;
-  shader_mgr.buildSpirv(
-      builders[0], ::ShaderStage::kVertex, &spirv[0], true, false, true);
-  shader_mgr.buildSpirv(
-      builders[1], ::ShaderStage::kFragment, &spirv[1], true, false, true);
+  std::array<GfxDriver::spirv_t, 2> spirv;
+  spirv[0] = shader_mgr.buildSpirv(*builders[0], GfxDriver::ShaderStage::kVertex);
+  spirv[1] = shader_mgr.buildSpirv(*builders[1], GfxDriver::ShaderStage::kFragment);
 #endif
 
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, false);
@@ -587,7 +585,7 @@ void SymbolMark_Proc::_updateShader() {
     itr.second.shaderPtr->setSubroutines(merged_map);
 #else
     itr.second.shaderPtr = qrmGpuData.getResourceManager().createShader(
-        spirv[0], spirv[1], ::GfxDriver::Spirv());
+        spirv[0], spirv[1], ::GfxDriver::spirv_t());
 #endif
   }
 

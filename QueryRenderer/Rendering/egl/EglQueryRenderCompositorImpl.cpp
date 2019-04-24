@@ -338,7 +338,7 @@ void EglQueryRenderCompositorImpl::_initResources(
   boost::replace_first(fragSrc, "<maxAccumColors>", std::to_string(maxAccumColors));
 
   _shader = rsrcMgr.createShader(
-      shaderMgr.getTemplate("Rendering/multiGpuComposite.vert"), fragSrc);
+      shaderMgr.getTemplate("Rendering/fullScreenTriangle.vert"), fragSrc);
   glContext->bindShader(_shader);
 
   // TODO(croot): automate the texture image unit binding
@@ -683,7 +683,7 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
     _accumulationTextureArray = rsrcMgr.createTexture2dArray(
         width, height, depth, static_cast<gl::GLenum>(GL_R32UI));
     _accumulatorShader = rsrcMgr.createShader(
-        shaderMgr.getTemplate("Rendering/multiGpuComposite.vert"),
+        shaderMgr.getTemplate("Rendering/fullScreenTriangle.vert"),
         shaderMgr.getTemplate("Rendering/multiGpuCompositeAccumulator.frag"));
   } else if (depth > _accumulationCpTextureArray->getDepth()) {
     ctx_guard.activate(&_deviceContext);

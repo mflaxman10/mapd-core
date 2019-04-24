@@ -146,19 +146,7 @@ class ShaderManager {
   SubroutineMap mergeSubroutineMaps(const std::vector<BuilderUqPtr>& builders) const;
 
 #ifdef HAVE_SPIRV
-  bool validateShader(const std::string& shaderSource,
-                      ShaderStage eShaderStage,
-                      bool automapLocations,
-                      bool useSpvRules,
-                      bool useVulkanRules,
-                      bool dumpAST);
-
-  bool generateSpirv(const std::string& shaderSource,
-                     ShaderStage eShaderStage,
-                     Spirv* outSpirv,
-                     bool automapLocations,
-                     bool useVulkanRules,
-                     bool saveDisassembly);
+  spirv_t buildSpirv(const Builder& builder, ShaderStage eStage);
 #endif
 
   // No default ctor / no copy
@@ -170,12 +158,15 @@ class ShaderManager {
   LibraryUqPtr _library;
   std::string _typeDefinesMacro;
   std::string _extensionStr;
+  std::string _spirvPreambleStr;
 
 #ifdef HAVE_SPIRV
   GlslangWrapperUqPtr _glslangWrapper;
 #endif
 
-  std::string _processOperators(const Builder& builder) const;
+  std::string _processOperators(const Builder& builder,
+                                const std::string& templatePrefix,
+                                SubroutineMap* rebindMap) const;
 };
 
 }  // namespace GfxDriver

@@ -1,0 +1,40 @@
+// FRAGMENT SHADER
+
+layout(location = 0) out vec4 color;
+layout(location = 1) out uint idA;
+layout(location = 2) out uint idB;
+layout(location = 3) out int tableId;
+
+#define numid <numid>
+
+layout(std140) uniform POINT_FRAG_UBO_TYPE {
+  int uTableId;
+  int uDataId;
+  int uNodeIdx;
+};
+
+flat in uint64_t fPrimitiveId;
+flat in vec4 fColor;
+// Note that Intel's GLSL compiler seems to prefer not having the flat qualifier on non-vector types
+in float fPointSize;
+const vec2 halfvec = vec2(0.5);
+
+vec4 getFragColor(in vec4 originalColor) {
+  return originalColor;
+}
+
+void main() {
+  float alpha = 1.0;
+  float pixsize = 1.0 / fPointSize;
+  vec2 coord = gl_PointCoord + ((gl_SamplePosition - halfvec) * pixsize);
+  if (distance(coord, halfvec) > 0.5) {
+    discard;
+  }
+  vec4 fragColor = getFragColor(fColor);
+  fragColor.a *= alpha;
+  color = vec4(fragColor.rgb * fragColor.a, fragColor.a);
+  uvec2 vals = unpackUint2x32(fPrimitiveId);
+  idA = vals[0];
+  idB = vals[1];
+  tableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));
+}

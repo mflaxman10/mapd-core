@@ -36,9 +36,9 @@ class GLResourceManager {
                              const std::string& geometryShaderSrc = "");
 
 #ifdef HAVE_SPIRV
-  GLShaderShPtr createShader(const Spirv& vertexShaderSpv,
-                             const Spirv& fragmentShaderSpv,
-                             const Spirv& geometryShaderSpv);
+  GLShaderShPtr createShader(const spirv_t& vertexShaderSpv,
+                             const spirv_t& fragmentShaderSpv,
+                             const spirv_t& geometryShaderSpv);
 #endif
 
   GLShaderShPtr cloneShader(const GLShader& src, const DeviceContext& targetDevice);

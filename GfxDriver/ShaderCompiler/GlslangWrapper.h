@@ -15,7 +15,7 @@ namespace GfxDriver {
 class GlslangIncluder : public glslang::TShader::Includer {
  public:
   explicit GlslangIncluder(const Library& library);
-  virtual ~GlslangIncluder();
+  ~GlslangIncluder() override;
 
   // TODO(scb): any use for system vs local (currently both are treated the same)?
   IncludeResult* includeSystem(const char* headerName,
@@ -42,16 +42,11 @@ class GlslangWrapper {
   explicit GlslangWrapper(const Library& library);
   ~GlslangWrapper();
 
-  // To validate the shader and skip spirv generation, pass nullptr for outSpirv
-  bool glslToSpirv(const std::string& shaderSource,
-                   const std::string& preamble,
-                   EShLanguage eShaderStage,
-                   Spirv* outSpirv,
-                   bool automapLocations,
-                   bool useSpvRules,
-                   bool useVulkanRules,
-                   bool dumpAST,
-                   bool saveDisassembly);
+  spirv_t glslToSpirv(const std::string& source,
+                      const std::string& preamble,
+                      const EShLanguage eShaderStage,
+                      const SubroutineMap& funcRebindMap,
+                      const bool automapLocations);
 
   GlslangWrapper() = delete;
   GlslangWrapper(const GlslangWrapper&) = delete;
@@ -64,8 +59,6 @@ class GlslangWrapper {
 
   using TShaderUqPtr = std::unique_ptr<glslang::TShader>;
   using TProgramUqPtr = std::unique_ptr<glslang::TProgram>;
-
-  void _setParseEnvironment(glslang::TShader* shader);
 };
 
 }  // namespace GfxDriver

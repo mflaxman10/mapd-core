@@ -38,9 +38,9 @@ GLShaderShPtr GLResourceManager::createShader(const std::string& vertexShaderSrc
 }
 
 #ifdef HAVE_SPIRV
-GLShaderShPtr GLResourceManager::createShader(const Spirv& vertexShaderSpv,
-                                              const Spirv& fragmentShaderSpv,
-                                              const Spirv& geomShaderSpv) {
+GLShaderShPtr GLResourceManager::createShader(const spirv_t& vertexShaderSpv,
+                                              const spirv_t& fragmentShaderSpv,
+                                              const spirv_t& geomShaderSpv) {
   GLShaderShPtr rtn(new GLShader(_deviceCtx));
   _addGLResource(rtn);
   rtn->_initResource(vertexShaderSpv, fragmentShaderSpv, geomShaderSpv);

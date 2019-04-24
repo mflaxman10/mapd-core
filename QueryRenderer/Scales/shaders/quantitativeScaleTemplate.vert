@@ -138,7 +138,7 @@ subroutine(QuantInterpFunc_<name>) rangeType_<name> colorInterpHslHclLong_<name>
 
 #endif // doAccum_QuantitativeScale_<name>
 
-rangeType_<name> getQuantitativeScale_<name>(in domainType_<name> domainVal) {
+rangeType_<name> evalQuantitativeScale_<name>(in domainType_<name> domainVal) {
   domainType_<name> val1;
   domainType_<name> val2;
   int idx1, idx2;

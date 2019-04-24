@@ -899,7 +899,7 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initiali
     _shaderBuilder = _get2ndPassShaderBuilder(texture_array_size, is_using_texture_array);
     auto frag_shader = ctx.getShaderManager().buildGlsl(*_shaderBuilder);
     auto vert_shader =
-        ctx.getShaderManager().getTemplate("Scales/accumulatorScale_2ndPass.vert");
+        ctx.getShaderManager().getTemplate("Rendering/fullScreenTriangle.vert");
 
     for (auto& itr : _ctx.getRootGpuCache().getRootPerGpuData()) {
       auto rtn = _perGpuData.emplace(std::piecewise_construct,
@@ -918,7 +918,7 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initiali
         _get2ndPassShaderBuilder(texture_array_size, is_using_texture_array);
     auto frag_shader = ctx.getShaderManager().buildGlsl(*shader_builder);
     auto vert_shader =
-        ctx.getShaderManager().getTemplate("Scales/accumulatorScale_2ndPass.vert");
+        ctx.getShaderManager().getTemplate("Rendering/fullScreenTriangle.vert");
     for (auto& gpu_itr : _perGpuData) {
       DeviceContext::ContextGuard ctx_guard(&gpu_itr.second.getDeviceContext(), false);
       gpu_itr.second.accumulator2ndPassShaderPtr =

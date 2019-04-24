@@ -8,18 +8,18 @@
       "class": "vertex"
     },
     {
-      "filename": "fastSymbolTemplate.frag",
-      "file_path": "./Marks/shaders",
-      "internal_path": "Marks/",
-      "language": "glsl",
-      "class": "fragment"
-    },
-    {
       "filename": "fastSymbolTemplate.vert",
       "file_path": "./Marks/shaders/Spirv",
       "internal_path": "Spirv/Marks/",
       "language": "spirv-glsl",
       "class": "spirv_vertex"
+    },
+    {
+      "filename": "fastSymbolTemplate.frag",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "fragment"
     },
     {
       "filename": "fastSymbolTemplate.frag",
@@ -29,25 +29,18 @@
       "class": "spirv_fragment"
     },
     {
-      "filename": "colorConvertSubroutines.glsl",
-      "file_path": "./Marks/shaders/Spirv",
-      "internal_path": "Spirv/Marks/",
-      "language": "spirv-glsl",
-      "class": "spirv_glsl"
-    },
-    {
-      "filename": "quantitativeScaleTemplate.vert",
-      "file_path": "./Scales/shaders/Spirv",
-      "internal_path": "Spirv/Scales/",
-      "language": "spirv-glsl",
-      "class": "spirv_vertex"
-    },
-    {
       "filename": "lineTemplate.vert",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",
       "language": "glsl",
       "class": "vertex"
+    },
+    {
+      "filename": "lineTemplate.vert",
+      "file_path": "./Marks/shaders/Spirv",
+      "internal_path": "Spirv/Marks/",
+      "language": "spirv-glsl",
+      "class": "spirv_vertex"
     },
     {
       "filename": "lineTemplate.geom",
@@ -57,11 +50,25 @@
       "class": "geometry"
     },
     {
+      "filename": "lineTemplate.geom",
+      "file_path": "./Marks/shaders/Spirv",
+      "internal_path": "Spirv/Marks/",
+      "language": "spirv-glsl",
+      "class": "spirv_geometry"
+    },
+    {
       "filename": "lineTemplate.frag",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",
       "language": "glsl",
       "class": "fragment"
+    },
+    {
+      "filename": "lineTemplate.frag",
+      "file_path": "./Marks/shaders/Spirv",
+      "internal_path": "Spirv/Marks/",
+      "language": "spirv-glsl",
+      "class": "spirv_fragment"
     },
     {
       "filename": "pointTemplate.vert",
@@ -71,11 +78,25 @@
       "class": "vertex"
     },
     {
+      "filename": "pointTemplate.vert",
+      "file_path": "./Marks/shaders/Spirv",
+      "internal_path": "Spirv/Marks/",
+      "language": "spirv-glsl",
+      "class": "spirv_vertex"
+    },
+    {
       "filename": "pointTemplate.frag",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",
       "language": "glsl",
       "class": "fragment"
+    },
+    {
+      "filename": "pointTemplate.frag",
+      "file_path": "./Marks/shaders/Spirv",
+      "internal_path": "Spirv/Marks/",
+      "language": "spirv-glsl",
+      "class": "spirv_fragment"
     },
     {
       "filename": "polyTemplate.vert",
@@ -85,11 +106,25 @@
       "class": "vertex"
     },
     {
+      "filename": "polyTemplate.vert",
+      "file_path": "./Marks/shaders/Spirv",
+      "internal_path": "Spirv/Marks/",
+      "language": "spirv-glsl",
+      "class": "spirv_vertex"
+    },
+    {
       "filename": "polyTemplate.frag",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",
       "language": "glsl",
       "class": "fragment"
+    },
+    {
+      "filename": "polyTemplate.frag",
+      "file_path": "./Marks/shaders/Spirv",
+      "internal_path": "Spirv/Marks/",
+      "language": "spirv-glsl",
+      "class": "spirv_fragment"
     },
     {
       "filename": "symbolTemplate.vert",
@@ -99,11 +134,25 @@
       "class": "vertex"
     },
     {
+      "filename": "symbolTemplate.vert",
+      "file_path": "./Marks/shaders/Spirv",
+      "internal_path": "Spirv/Marks/",
+      "language": "spirv-glsl",
+      "class": "spirv_vertex"
+    },
+    {
       "filename": "symbolTemplate.frag",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",
       "language": "glsl",
       "class": "fragment"
+    },
+    {
+      "filename": "symbolTemplate.frag",
+      "file_path": "./Marks/shaders/Spirv",
+      "internal_path": "Spirv/Marks/",
+      "language": "spirv-glsl",
+      "class": "spirv_fragment"
     },
     {
       "filename": "colorConvertSubroutines.glsl",
@@ -113,18 +162,18 @@
       "class": "glsl"
     },
     {
+      "filename": "colorConvertSubroutines.glsl",
+      "file_path": "./Marks/shaders/Spirv",
+      "internal_path": "Spirv/Marks/",
+      "language": "spirv-glsl",
+      "class": "spirv_glsl"
+    },
+    {
       "filename": "accumulatorScale_1stPass.frag",
       "file_path": "./Scales/shaders",
       "internal_path": "Scales/",
       "language": "glsl",
       "class": "fragment"
-    },
-    {
-      "filename": "accumulatorScale_2ndPass.vert",
-      "file_path": "./Scales/shaders",
-      "internal_path": "Scales/",
-      "language": "glsl",
-      "class": "vertex"
     },
     {
       "filename": "accumulatorScale_2ndPass.frag",
@@ -148,11 +197,25 @@
       "class": "vertex"
     },
     {
+      "filename": "ordinalScaleTemplate.vert",
+      "file_path": "./Scales/shaders/Spirv",
+      "internal_path": "Spirv/Scales/",
+      "language": "spirv-glsl",
+      "class": "spirv_vertex"
+    },
+    {
       "filename": "quantitativeScaleTemplate.vert",
       "file_path": "./Scales/shaders",
       "internal_path": "Scales/",
       "language": "glsl",
       "class": "vertex"
+    },
+    {
+      "filename": "quantitativeScaleTemplate.vert",
+      "file_path": "./Scales/shaders/Spirv",
+      "internal_path": "Spirv/Scales/",
+      "language": "spirv-glsl",
+      "class": "spirv_vertex"
     },
     {
       "filename": "quantizeScaleTemplate.vert",
@@ -162,6 +225,13 @@
       "class": "vertex"
     },
     {
+      "filename": "quantizeScaleTemplate.vert",
+      "file_path": "./Scales/shaders/Spirv",
+      "internal_path": "Spirv/Scales/",
+      "language": "spirv-glsl",
+      "class": "spirv_vertex"
+    },
+    {
       "filename": "thresholdScaleTemplate.vert",
       "file_path": "./Scales/shaders",
       "internal_path": "Scales/",
@@ -169,7 +239,14 @@
       "class": "vertex"
     },
     {
-      "filename": "accumulator_passThru.vert",
+      "filename": "thresholdScaleTemplate.vert",
+      "file_path": "./Scales/shaders/Spirv",
+      "internal_path": "Spirv/Scales/",
+      "language": "spirv-glsl",
+      "class": "spirv_vertex"
+    },
+    {
+      "filename": "fullScreenTriangle.vert",
       "file_path": "./Rendering/shaders",
       "internal_path": "Rendering/",
       "language": "glsl",
@@ -181,13 +258,6 @@
       "internal_path": "Rendering/",
       "language": "glsl",
       "class": "fragment"
-    },
-    {
-      "filename": "multiGpuComposite.vert",
-      "file_path": "./Rendering/shaders",
-      "internal_path": "Rendering/",
-      "language": "glsl",
-      "class": "vertex"
     },
     {
       "filename": "multiGpuComposite.frag",

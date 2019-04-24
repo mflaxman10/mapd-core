@@ -1,6 +1,11 @@
 // VERTEX SHADER
+#include <Spirv/Marks/colorConvertSubroutines.glsl>
 
-#version 450 core
+// Color conversion stubs
+vec4 transformfillColorToRGB(in vec4 c) { return c; }
+vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
+vec4 unpackfillColor(in vec4 c) { return c; }
+vec4 unpackstrokeColor(in vec4 c) { return c; }
 
 // Input RenderProperties
 #define useUshape <useUshape>
@@ -68,87 +73,54 @@
 #define useKey <useKey>
 #define useUkey <useUkey>
 
-#if useUshape == 1
-uniform inTshape shape;
-#else
+#if useUshape == 0
 in inTshape shape;
 #endif
-uniform uint64_t shape_ExpScale;
 
-#if useUx == 1
-uniform inTx x;
-#else
+#if useUx == 0
 in inTx x;
 #endif
-uniform uint64_t x_ExpScale;
 
-#if useUx2 == 1
-uniform inTx2 x2;
-#else
+#if useUx2 == 0
 in inTx2 x2;
 #endif
-uniform uint64_t x2_ExpScale;
 
-#if useUxc == 1
-uniform inTxc xc;
-#else
+#if useUxc == 0
 in inTxc xc;
 #endif
-uniform uint64_t xc_ExpScale;
 
-#if useUy == 1
-uniform inTy y;
-#else
+#if useUy == 0
 in inTy y;
 #endif
-uniform uint64_t y_ExpScale;
 
-#if useUy2 == 1
-uniform inTy2 y2;
-#else
+#if useUy2 == 0
 in inTy2 y2;
 #endif
-uniform uint64_t y2_ExpScale;
 
-#if useUyc == 1
-uniform inTyc yc;
-#else
+#if useUyc == 0
 in inTyc yc;
 #endif
-uniform uint64_t yc_ExpScale;
 
-#if useUwidth == 1
-uniform inTwidth width;
-#else
+#if useUwidth == 0
 in inTwidth width;
 #endif
-uniform uint64_t width_ExpScale;
 
-#if useUheight == 1
-uniform inTheight height;
-#else
+#if useUheight == 0
 in inTheight height;
 #endif
-uniform uint64_t height_ExpScale;
 
-#if useUopacity == 1
-uniform inTopacity opacity;
-#else
+#if useUopacity == 0
 in inTopacity opacity;
 #endif
-uniform uint64_t opacity_ExpScale;
 
 #define useUfillColor <useUfillColor>
 #define inTfillColor <inTfillColorType>
 #define inTfillColorEnum <inTfillColorEnum>
 #define outTfillColor <outTfillColorType>
 #define outTfillColorEnum <outTfillColorEnum>
-#if useUfillColor == 1
-uniform inTfillColor fillColor;
-#else
+#if useUfillColor == 0
 in inTfillColor fillColor;
 #endif
-uniform uint64_t fillColor_ExpScale;
 
 #define useUfillOpacity <useUfillOpacity>
 #define inTfillOpacity <inTfillOpacityType>
@@ -156,36 +128,27 @@ uniform uint64_t fillColor_ExpScale;
 #define outTfillOpacity <outTfillOpacityType>
 #define outTfillOpacityEnum <outTfillOpacityEnum>
 
-#if useUfillOpacity == 1
-uniform inTfillOpacity fillOpacity;
-#else
+#if useUfillOpacity == 0
 in inTfillOpacity fillOpacity;
 #endif
-uniform uint64_t fillOpacity_ExpScale;
 
 #define useUstrokeColor <useUstrokeColor>
 #define inTstrokeColor <inTstrokeColorType>
 #define inTstrokeColorEnum <inTstrokeColorEnum>
 #define outTstrokeColor <outTstrokeColorType>
 #define outTstrokeColorEnum <outTstrokeColorEnum>
-#if useUstrokeColor == 1
-uniform inTstrokeColor strokeColor;
-#else
+#if useUstrokeColor == 0
 in inTstrokeColor strokeColor;
 #endif
-uniform uint64_t strokeColor_ExpScale;
 
 #define useUstrokeWidth <useUstrokeWidth>
 #define inTstrokeWidth <inTstrokeWidthType>
 #define inTstrokeWidthEnum <inTstrokeWidthEnum>
 #define outTstrokeWidth <outTstrokeWidthType>
 #define outTstrokeWidthEnum <outTstrokeWidthEnum>
-#if useUstrokeWidth == 1
-uniform inTstrokeWidth strokeWidth;
-#else
+#if useUstrokeWidth == 0
 in inTstrokeWidth strokeWidth;
 #endif
-uniform uint64_t strokeWidth_ExpScale;
 
 #define useUstrokeOpacity <useUstrokeOpacity>
 #define inTstrokeOpacity <inTstrokeOpacityType>
@@ -193,16 +156,12 @@ uniform uint64_t strokeWidth_ExpScale;
 #define outTstrokeOpacity <outTstrokeOpacityType>
 #define outTstrokeOpacityEnum <outTstrokeOpacityEnum>
 
-#if useUstrokeOpacity == 1
-uniform inTstrokeOpacity strokeOpacity;
-#else
+#if useUstrokeOpacity == 0
 in inTstrokeOpacity strokeOpacity;
 #endif
-uniform uint64_t strokeOpacity_ExpScale;
 
 #if numid >= 1
 in uint64_t id;
-uniform int id_offsets[numid - 1];
 #endif
 #if numid >= 2
 in uint64_t id1;
@@ -212,13 +171,111 @@ in uint64_t id2;
 #endif
 
 #if useKey == 1
-#if useUkey == 1
-uniform int64_t key;
-#else
+#if useUkey == 0
 in int64_t key;
 #endif
-uniform int64_t invalidKey;
 #endif
+
+struct Viewport {
+  int x;
+  int y;
+  int width;
+  int height;
+};
+
+layout(std140) uniform FAST_SYMBOL_VERT_UBO_TYPE {
+  mat3x2 uViewProjMatrix;
+  float uPivotx;
+  float uPivoty;
+
+#if useUshape == 1
+  inTshape shape;
+#endif
+  uint64_t shape_ExpScale;
+
+#if useUx == 1
+  inTx x;
+#endif
+  uint64_t x_ExpScale;
+
+#if useUx2 == 1
+  inTx2 x2;
+#endif
+  uint64_t x2_ExpScale;
+
+#if useUxc == 1
+  inTxc xc;
+#endif
+  uint64_t xc_ExpScale;
+
+#if useUy == 1
+  inTy y;
+#endif
+  uint64_t y_ExpScale;
+
+#if useUy2 == 1
+  inTy2 y2;
+#endif
+  uint64_t y2_ExpScale;
+
+#if useUyc == 1
+  inTyc yc;
+#endif
+  uint64_t yc_ExpScale;
+
+#if useUwidth == 1
+  inTwidth width;
+#endif
+  uint64_t width_ExpScale;
+
+#if useUheight == 1
+  inTheight height;
+#endif
+  uint64_t height_ExpScale;
+
+#if useUopacity == 1
+  inTopacity opacity;
+#endif
+  uint64_t opacity_ExpScale;
+
+#if useUfillColor == 1
+  inTfillColor fillColor;
+#endif
+  uint64_t fillColor_ExpScale;
+
+#if useUfillOpacity == 1
+  inTfillOpacity fillOpacity;
+#endif
+  uint64_t fillOpacity_ExpScale;
+
+#if useUstrokeColor == 1
+  inTstrokeColor strokeColor;
+#endif
+  uint64_t strokeColor_ExpScale;
+
+#if useUstrokeWidth == 1
+  inTstrokeWidth strokeWidth;
+#endif
+  uint64_t strokeWidth_ExpScale;
+
+#if useUstrokeOpacity == 1
+  inTstrokeOpacity strokeOpacity;
+#endif
+  uint64_t strokeOpacity_ExpScale;
+
+#if numid > 1
+  int id_offsets[numid - 1];
+#endif
+
+#if useKey == 1
+#if useUkey == 1
+  int64_t key;
+#endif
+  int64_t invalidKey;
+#endif
+
+  Viewport viewport;
+};
 
 // TODO(croot): create general conversion utilities somewhere
 // that can be added via #include
@@ -357,22 +414,10 @@ outTstrokeOpacity getstrokeOpacity(in inTstrokeOpacity strokeOpacity) {
 #endif
 }
 
-uniform mat3x2 uViewProjMatrix;
-uniform float uPivotx;
-uniform float uPivoty;
-
 #define computeX <computeX>
 #define computeY <computeY>
 #define computeWidth <computeWidth>
 #define computeHeight <computeHeight>
-
-struct Viewport {
-  int x;
-  int y;
-  int width;
-  int height;
-};
-uniform Viewport viewport;
 
 vec2 NDCtoScreen(in float x, in float y) {
   return vec2((x + 1) * (float(viewport.width) / 2.0) + viewport.x,
@@ -591,11 +636,11 @@ void processVertex() {
   gl_PointSize = fPointSize;
 
   fStrokeWidth = useStrokeWidth;
-  fFillColor = getfillColor(fillColor);
+  fFillColor = transformfillColorToRGB(getfillColor(fillColor));
   fFillColor.a *= float(getopacity(opacity)) * float(getfillOpacity(fillOpacity));
   fFillColor = vec4(fFillColor.rgb * fFillColor.a, fFillColor.a);
 
-  fStrokeColor = getstrokeColor(strokeColor);
+  fStrokeColor = transformstrokeColorToRGB(getstrokeColor(strokeColor));
   fStrokeColor.a *= float(getopacity(opacity)) * float(getstrokeOpacity(strokeOpacity));
   fStrokeColor = vec4(fStrokeColor.rgb * fStrokeColor.a, fStrokeColor.a);
 }

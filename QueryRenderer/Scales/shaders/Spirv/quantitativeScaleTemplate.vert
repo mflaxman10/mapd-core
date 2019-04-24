@@ -9,73 +9,91 @@
 #define numRanges_<name> <numRanges>
 #define useClamp_<name> <useClamp>
 
-uniform domainType_<name> uDomains_<name>[numDomains_<name>];
-uniform domainType_<name> nullDomainVal_<name>;
-uniform rangeType_<name> uRanges_<name>[numRanges_<name>];
-uniform rangeType_<name> nullRangeVal_<name>;
+layout(std140) uniform QUANTITATIVE_SCALE_UBO_TYPE_<name> {
+  domainType_<name> uDomains_<name>[numDomains_<name>];
+  domainType_<name> nullDomainVal_<name>;
+  rangeType_<name> uRanges_<name>[numRanges_<name>];
+  rangeType_<name> nullRangeVal_<name>;
+  float uExponent_<name>;
+};
 
-// subroutine bool IsNullValSubroutine_<name>(in domainType_<name>);
-// subroutine uniform IsNullValSubroutine_<name> isNullValFunc_<name>;
-// subroutine(IsNullValSubroutine_<name>) bool isNullValPassThru_<name>(in domainType_<name> val) {
-bool isNullValFunc_<name>(in domainType_<name>) {
+//
+// Null value handling
+//
+// stub
+bool isNullValFunc_<name>(in domainType_<name> val) { return false; }
+
+// Pass-through
+bool isNullValPassThru_<name>(in domainType_<name> val) {
   return false;
 }
 
-// subroutine(IsNullValSubroutine_<name>) bool isNullVal_<name>(in domainType_<name> val) {
-//   if (val == nullDomainVal_<name>) {
-//     return true;
-//   }
-//   return false;
-// }
+// Check
+bool isNullVal_<name>(in domainType_<name> val) {
+  if (val == nullDomainVal_<name>) {
+    return true;
+  }
+  return false;
+}
 
 #define doAccum_QuantitativeScale_<name> <doAccum>
 
 #if doAccum_QuantitativeScale_<name> == 1
-//   #if supportsGeoAccum == 1
-//     out int gAccumIdx;
-//   #else
-//     flat out int accumIdx;   // the ordinal domain index for accumulations
-//   #endif
+#if supportsGeoAccum == 1
+out int gAccumIdx;
+#else
+flat out int accumIdx;   // the ordinal domain index for accumulations
+#endif
 #else
 
-// subroutine domainType_<name> QuantTransformFunc_<name>(in domainType_<name>);
-// subroutine uniform QuantTransformFunc_<name> quantTransform_<name>;
-// subroutine(QuantTransformFunc_<name>) domainType_<name> passThruTransform_<name>(in domainType_<name> val) {
-domainType_<name> quantTransform_<name>(in domainType_<name> val) {
+//
+// Quantitative transform prototype
+//
+// Stub
+domainType_<name> quantTransform_<name>(in domainType_<name> val) { return val; }
+
+// pass-through
+domainType_<name> passThruTransform_<name>(in domainType_<name> val) {
   return val;
 }
 
-// subroutine(QuantTransformFunc_<name>) domainType_<name> logTransform_<name>(in domainType_<name> val) {
-//   return domainType_<name>(log(float(val)));
-// }
+// log
+domainType_<name> logTransform_<name>(in domainType_<name> val) {
+  return domainType_<name>(log(float(val)));
+}
 
-// uniform float uExponent_<name>;
-// subroutine(QuantTransformFunc_<name>) domainType_<name> powTransform_<name>(in domainType_<name> val) {
-//   return domainType_<name>(pow(float(val), uExponent_<name>));
-// }
+// pow
+domainType_<name> powTransform_<name>(in domainType_<name> val) {
+  return domainType_<name>(pow(float(val), uExponent_<name>));
+}
 
-// subroutine(QuantTransformFunc_<name>) domainType_<name> sqrtTransform_<name>(in domainType_<name> val) {
-// #if domainTypeEnum_<name> == DOUBLE
-//   return sqrt(val);
-// #elif domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
-//   return domainType_<name>(sqrt(double(val)));
-// #else
-//   return domainType_<name>(sqrt(float(val)));
-// #endif
-// }
+// sqrt
+domainType_<name> sqrtTransform_<name>(in domainType_<name> val) {
+#if domainTypeEnum_<name> == DOUBLE
+  return sqrt(val);
+#elif domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
+  return domainType_<name>(sqrt(double(val)));
+#else
+  return domainType_<name>(sqrt(float(val)));
+#endif
+}
 
-// subroutine rangeType_<name> QuantInterpFunc_<name>(
-//   in rangeType_<name>,
-//   in rangeType_<name>,
-// #if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
-//   in double);
-// #else
-//   in float);
-// #endif
+//
+// Quantitative interpolation (Range)
+//
+// declaration
+rangeType_<name> quantInterp_<name>(
+  in rangeType_<name> v1,
+  in rangeType_<name>,
+#if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
+  in double)
+#else
+  in float)
+#endif
+{ return v1; }
 
-// subroutine uniform QuantInterpFunc_<name> quantInterp_<name>;
-//subroutine(QuantInterpFunc_<name>) rangeType_<name> defaultInterp_<name>(
-rangeType_<name> quantInterp_<name> (
+// default
+rangeType_<name> defaultInterp_<name>(
   in rangeType_<name> v1,
   in rangeType_<name> v2,
 #if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
@@ -85,70 +103,72 @@ rangeType_<name> quantInterp_<name> (
 #endif
 
 #if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
-  #if rangeTypeEnum_<name> == DOUBLE || rangeTypeEnum_<name> == DOUBLE_VEC2 || rangeTypeEnum_<name> == DOUBLE_VEC3 || rangeTypeEnum_<name> == DOUBLE_VEC4
-    return mix(v1, v2, t);
-  #else
-    return mix(v1, v2, float(t));
-  #endif
+#if rangeTypeEnum_<name> == DOUBLE || rangeTypeEnum_<name> == DOUBLE_VEC2 || rangeTypeEnum_<name> == DOUBLE_VEC3 || rangeTypeEnum_<name> == DOUBLE_VEC4
+  return mix(v1, v2, t);
+#else
+  return mix(v1, v2, float(t));
+#endif
 #else
   return mix(v1, v2, t);
 #endif // if domainTypeEnum_<name> == DOUBLE
 }
 
-// subroutine(QuantInterpFunc_<name>) rangeType_<name> colorInterpHslHcl_<name>(
-//   in rangeType_<name> v1,
-//   in rangeType_<name> v2,
-// #if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
-//   in double t) {
-// #else
-//   in float t) {
-// #endif
-// #if rangeTypeEnum_<name> == FLOAT_VEC4
-//   if (abs(v1[0] - v2[0]) > 180.0) {
-//     if (v1[0] < v2[0]) {
-//       v1[0] += 360.0;
-//     } else {
-//       v2[0] += 360.0;
-//     }
-//   }
-// #endif
-//   return defaultInterp_<name>(v1, v2, t);
-// }
+// Hsl / Hcl
+rangeType_<name> colorInterpHslHcl_<name>(
+  in rangeType_<name> v1,
+  in rangeType_<name> v2,
+#if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
+  in double t) {
+#else
+  in float t) {
+#endif
+#if rangeTypeEnum_<name> == FLOAT_VEC4
+  if (abs(v1[0] - v2[0]) > 180.0) {
+    if (v1[0] < v2[0]) {
+      v1[0] += 360.0;
+    } else {
+      v2[0] += 360.0;
+    }
+  }
+#endif
+  return defaultInterp_<name>(v1, v2, t);
+}
 
-// subroutine(QuantInterpFunc_<name>) rangeType_<name> colorInterpHslHclLong_<name>(
-//   in rangeType_<name> v1,
-//   in rangeType_<name> v2,
-// #if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
-//   in double t) {
-// #else
-//   in float t) {
-// #endif
-// #if rangeTypeEnum_<name> == FLOAT_VEC4
-//   float absval = abs(v1[0] - v2[0]);
-//   if (absval > 0 && absval < 180.0) {
-//     if (v1[0] < v2[0]) {
-//       v2[0] += 360.0;
-//     } else {
-//       v1[0] += 360.0;
-//     }
-//   }
-// #endif
-//   return defaultInterp_<name>(v1, v2, t);
-// }
+// Hsl / Hcl long
+rangeType_<name> colorInterpHslHclLong_<name>(
+  in rangeType_<name> v1,
+  in rangeType_<name> v2,
+#if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
+  in double t) {
+#else
+  in float t) {
+#endif
+#if rangeTypeEnum_<name> == FLOAT_VEC4
+  float absval = abs(v1[0] - v2[0]);
+  if (absval > 0 && absval < 180.0) {
+    if (v1[0] < v2[0]) {
+      v2[0] += 360.0;
+    } else {
+      v1[0] += 360.0;
+    }
+  }
+#endif
+  return defaultInterp_<name>(v1, v2, t);
+}
 
 #endif // doAccum_QuantitativeScale_<name>
 
-rangeType_<name> getQuantitativeScale_<name>(in domainType_<name> domainVal) {
+rangeType_<name> evalQuantitativeScale_<name>(in domainType_<name> domainVal) {
   domainType_<name> val1;
   domainType_<name> val2;
   int idx1, idx2;
 
 #if doAccum_QuantitativeScale_<name> == 1
-  #if supportsGeoAccum == 1
-    gAccumIdx = 0;
-  #else
-    accumIdx = 0;
-  #endif
+#if supportsGeoAccum == 1
+  gAccumIdx = 0;
+#else
+  accumIdx = 0;
+#endif
   return uRanges_<name>[0];
 #else
   if (isNullValFunc_<name>(domainVal)) {

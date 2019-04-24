@@ -1,6 +1,7 @@
 #include "GlslangWrapper.h"
 #include "Library.h"
 #include "ResourceLimits.h"
+#include "TShaderImpl.h"
 
 #include "../RenderError.h"
 
@@ -16,16 +17,6 @@
 #include <sys/types.h>
 #include <unistd.h>
 #endif
-
-#define AST_WALK_TRAVERSER 0
-#define AST_WALK_AUTO 0
-#define OUTPUT_SPIRV_BINARY 0
-#define OUTPUT_SPIRV_DISASSEMBLY 0
-
-#if AST_WALK_TRAVERSER
-#include <glslang/Include/intermediate.h>
-#include <glslang/MachineIndependent/localintermediate.h>
-#endif  // AST_WALK
 
 namespace GfxDriver {
 
@@ -74,90 +65,6 @@ void GlslangIncluder::releaseInclude(glslang::TShader::Includer::IncludeResult* 
   }
 }
 
-#if AST_WALK_TRAVERSER
-class AstVisitor : public glslang::TIntermTraverser {
- public:
-  AstVisitor(bool preVisit = true,
-             bool inVisit = false,
-             bool postVisit = false,
-             bool rightToLeft = false);
-
-  virtual ~AstVisitor() { ; }
-
-  void visitSymbol(glslang::TIntermSymbol*) override final;
-  void visitConstantUnion(glslang::TIntermConstantUnion*) override final;
-  bool visitBinary(glslang::TVisit, glslang::TIntermBinary*) override final;
-  bool visitUnary(glslang::TVisit, glslang::TIntermUnary*) override final;
-  bool visitSelection(glslang::TVisit, glslang::TIntermSelection*) override final;
-  bool visitAggregate(glslang::TVisit, glslang::TIntermAggregate*) override final;
-  bool visitLoop(glslang::TVisit, glslang::TIntermLoop*) override final;
-  bool visitBranch(glslang::TVisit, glslang::TIntermBranch*) override final;
-  bool visitSwitch(glslang::TVisit, glslang::TIntermSwitch*) override final;
-};
-AstVisitor::AstVisitor(bool preVisit /* = true */,
-                       bool inVisit /* = false */,
-                       bool postVisit /* = false */,
-                       bool rightToLeft /* = false */)
-    : glslang::TIntermTraverser(preVisit, inVisit, postVisit, rightToLeft) {}
-void AstVisitor::visitSymbol(glslang::TIntermSymbol* sym) {
-  LOG(INFO) << std::string(depth, ' ') << "visitSymbol: " << sym->getName();
-}
-void AstVisitor::visitConstantUnion(glslang::TIntermConstantUnion* cu) {
-  LOG(INFO) << std::string(depth, ' ')
-            << "visitConstantUnion: " << cu->getCompleteString();
-}
-bool AstVisitor::visitBinary(glslang::TVisit v, glslang::TIntermBinary* bi) {
-  LOG(INFO) << std::string(depth, ' ') << "visitBinary: " << bi->getCompleteString();
-  return true;
-}
-bool AstVisitor::visitUnary(glslang::TVisit v, glslang::TIntermUnary* unary) {
-  LOG(INFO) << std::string(depth, ' ') << "visitUnary: " << unary->getCompleteString();
-  return true;
-}
-bool AstVisitor::visitSelection(glslang::TVisit v, glslang::TIntermSelection* sel) {
-  LOG(INFO) << std::string(depth, ' ') << "visitSelection: " << sel->getCompleteString();
-  return true;
-}
-bool AstVisitor::visitAggregate(glslang::TVisit v, glslang::TIntermAggregate* agg) {
-  std::string opname;
-  switch (agg->getOp()) {
-    case glslang::EOpSequence:
-      opname = "Sequence";
-      break;
-    case glslang::EOpLinkerObjects:
-      opname = "Linker Objects";
-      break;
-    case glslang::EOpFunctionCall:
-      opname = "Function Call";
-      break;
-    case glslang::EOpFunction:
-      opname = "Function";
-      break;
-    case glslang::EOpParameters:
-      opname = "Parameters";
-      break;
-    default:
-      opname = "Unknown operator type";
-      break;
-  }
-  LOG(INFO) << depth << ' ' << "visitAggregate: " << opname << ": " << agg->getName();
-
-  return true;
-}
-bool AstVisitor::visitLoop(glslang::TVisit v, glslang::TIntermLoop* l) {
-  LOG(INFO) << std::string(depth, ' ') << "visitLoop: ";
-  return true;
-}
-bool AstVisitor::visitBranch(glslang::TVisit v, glslang::TIntermBranch* b) {
-  LOG(INFO) << std::string(depth, ' ') << "visitBranch";
-  return true;
-}
-bool AstVisitor::visitSwitch(glslang::TVisit v, glslang::TIntermSwitch* s) {
-  LOG(INFO) << std::string(depth, ' ') << "visitSwitch";
-  return true;
-}
-#endif  // AST_WALK_TRAVERSER
-
 GlslangWrapper::GlslangWrapper(const Library& library)
     : _library(library)
     , _includer(library)
@@ -199,65 +106,50 @@ const char* get_name_from_stage(EShLanguage stage) {
   return name;
 }
 
-void GlslangWrapper::_setParseEnvironment(glslang::TShader* shader) {
-  // TODO(scb): This is all crazy confusing, and perhaps irrelevant since it's effect
-  // is to override stuff that is magically set by the EShMessage system already.
-  // Will revisit when I'm more comfortable with the innards of glslang and have
-  // a better idea if it will be useful or simplify anything.
+spirv_t GlslangWrapper::glslToSpirv(const std::string& shaderSource,
+                                    const std::string& preamble,
+                                    const EShLanguage eShaderStage,
+                                    const SubroutineMap& funcRebindMap,
+                                    const bool automapLocations) {
+  // These may become function parameters in the future so using constexpr
+  // instead of #defines
+  constexpr bool use_vulkan_rules = false;
+  constexpr bool dump_AST = false;
+  constexpr bool save_disassembly = false;
+  constexpr bool dump_spv_build_log = false;
 
-  // shader->setEnvInput(glslang::EShSourceGlsl, eShaderStage,
-  // glslang::EShClientVulkan, glslang::EShTargetVulkan_1_1);
+  auto shader = std::make_unique<TShaderImpl>(eShaderStage);
 
-  // shader->setEnvClient(glslang::EShClientVulkan, glslang::EShTargetVulkan_1_1);
-  // shader->setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_3);
+  // We embed the #version tag in the preamble string, which conflicts with
+  // glslang's handling of its integrated preamble feature, so we just use the preamble
+  // as the first string in the string array.
+  std::array<const char*, 2> strings{preamble.c_str(), shaderSource.c_str()};
+  std::array<int, 2> lengths{static_cast<int>(preamble.size()),
+                             static_cast<int>(shaderSource.size())};
+  spirv_t rtn_spirv;
 
-  // shader->setEnvInput(glslang::EShSourceGlsl, eShaderStage,
-  // glslang::EShClientVulkan, EShTargetVulkan_1_0);
-}
+  shader->setStringsWithLengths(strings.data(), lengths.data(), 2);
 
-bool GlslangWrapper::glslToSpirv(const std::string& shaderSource,
-                                 const std::string& preamble,
-                                 EShLanguage eShaderStage,
-                                 Spirv* outSpirv,
-                                 bool automapLocations,
-                                 bool useSpvRules,
-                                 bool useVulkanRules,
-                                 bool dumpAST,
-                                 bool saveDisassembly) {
-  constexpr int default_version = 100;
-  auto shader = std::make_unique<glslang::TShader>(eShaderStage);
-  auto cstr = shaderSource.c_str();
-  int len = static_cast<int>(shaderSource.size());
-
-  shader->setStringsWithLengths(&cstr, &len, 1);
-  shader->setPreamble(preamble.c_str());
-
-  EShMessages messages = EShMsgDefault;
-  if (useSpvRules || useVulkanRules) {
-    messages = (EShMessages)(messages | EShMsgSpvRules);
-  }
-  if (useVulkanRules) {
+  EShMessages messages = EShMsgSpvRules;
+  if (use_vulkan_rules) {
     messages = (EShMessages)(messages | EShMsgVulkanRules);
   }
-  if (dumpAST) {
+  if (dump_AST) {
     messages = (EShMessages)(messages | EShMsgAST);
   }
 
-  shader->getIntermediate()->setAutoMapLocations(automapLocations);
-
-  if (!shader->parse(&_resources,
-                     default_version,
-                     ECoreProfile,
-                     false,
-                     false,
-                     messages,
-                     _includer)) {
+  shader->setAutoMapLocations(automapLocations);
+  if (!shader->parse(&_resources, 100, ECoreProfile, false, false, messages, _includer)) {
     LOG(ERROR) << "Error parsing shader:\n"
                << shader->getInfoLog() << "\nPreamble:\n"
                << preamble << "End Preamble\n"
                << "\nShader Source:\n"
-               << shaderSource << "\nEnd Shader Source:\n";
-    return false;
+               << shaderSource << "\nEnd Shader Source\n";
+    return rtn_spirv;
+  }
+
+  if (!funcRebindMap.empty()) {
+    shader->rebindCalls(funcRebindMap);
   }
 
   auto program = std::make_unique<glslang::TProgram>();
@@ -266,50 +158,56 @@ bool GlslangWrapper::glslToSpirv(const std::string& shaderSource,
 
   if (!program->link(messages)) {
     LOG(ERROR) << "Error linking shader program:\n" << program->getInfoLog();
-    return false;
+    return rtn_spirv;
   }
 
   if (!program->getIntermediate(eShaderStage)) {
     LOG(ERROR) << "Error generating IR for shader program:\n" << program->getInfoLog();
-    return false;
+    return rtn_spirv;
   }
 
   if (!program->buildReflection()) {
     LOG(ERROR) << "Error building reflection data for shader program:\n"
                << program->getInfoLog();
-    return false;
+    return rtn_spirv;
   }
 
-  if (dumpAST) {
+  if (dump_AST) {
     LOG(INFO) << program->getInfoDebugLog();
   }
 
-  if (outSpirv != nullptr) {
-    glslang::GlslangToSpv(*program->getIntermediate(eShaderStage), *outSpirv);
+  spv::SpvBuildLogger spv_logger;
+  glslang::GlslangToSpv(*program->getIntermediate(eShaderStage), rtn_spirv, &spv_logger);
 
-    if (saveDisassembly && !outSpirv->empty()) {
-      struct passwd* pw = getpwuid(getuid());
-      std::string home_dir(pw->pw_dir);
-      std::string disassembly_filename(home_dir + "/temp/" +
-                                       get_name_from_stage(eShaderStage) + ".spvdis.txt");
-      std::fstream file;
-      file.open(disassembly_filename, std::fstream::out);
-      if (file.is_open()) {
-        LOG(INFO) << "Writing SPIR-V disassembly to \'" << disassembly_filename << "\'";
-        spv::Disassemble(file, *outSpirv);
-        file.close();
-      } else {
-        LOG(ERROR) << "Failed to open file \'" << disassembly_filename << "\'";
-      }
-    }
-  } else {
-    LOG(INFO) << "Shader passed glslang validation";
+  if (dump_spv_build_log) {
+    LOG(INFO) << "Spirv build log:";
+    LOG(INFO) << spv_logger.getAllMessages();
   }
 
+  if (save_disassembly && !rtn_spirv.empty()) {
+    struct passwd* pw = getpwuid(getuid());
+    std::string home_dir(pw->pw_dir);
+    std::string disassembly_filename(home_dir + "/temp/" +
+                                     get_name_from_stage(eShaderStage) + ".spvdis.txt");
+    std::fstream file;
+    file.open(disassembly_filename, std::fstream::out);
+    if (file.is_open()) {
+      LOG(INFO) << "Writing SPIR-V disassembly to \'" << disassembly_filename << "\'";
+      spv::Disassemble(file, rtn_spirv);
+      file.close();
+    } else {
+      LOG(ERROR) << "Failed to open file \'" << disassembly_filename << "\'";
+    }
+  }
+
+  // cleanup and check result before returning
   program = nullptr;
   shader = nullptr;
 
-  return true;
+  RUNTIME_EX_ASSERT(
+      !rtn_spirv.empty(),
+      "Spirv generation from IR failed. Spirv build log: " + spv_logger.getAllMessages());
+  return rtn_spirv;
 }
 
 }  // namespace GfxDriver

@@ -245,16 +245,15 @@ BaseScale::RangeTypeUniforms BaseScale::getRangeTypeUniforms(
   return _implPtr->_getRangeTypeUniforms(extraSuffix);
 }
 
-// Creates a mangled name for evaluating (getting) the scale.
-// Examples: "getQuantitativeScale_pos_x", "getOrdinalScale_color_color"
-// TODO(scb): change prefix from "get" to "eval"
+// Creates a mangled name for evaluating the scale.
+// Examples: "evalQuantitativeScale_pos_x", "evalOrdinalScale_color_color"
 std::string BaseScale::getScaleGLSLFuncName(const std::string& extraSuffix,
                                             const bool useAccumulator) {
   std::string scaleName;
 
   // FIXME(scb): move to accumulator
   if (useAccumulator && getAccumulatorType() == AccumulatorType::kPct) {
-    return "getPctScale_" + _name + extraSuffix;
+    return "evalPctScale_" + _name + extraSuffix;
   }
 
   // FIXME(scb): move to impl
@@ -279,7 +278,7 @@ std::string BaseScale::getScaleGLSLFuncName(const std::string& extraSuffix,
                        " getScaleGLSLFuncName(): scale type is not supported.");
   }
 
-  return "get" + scaleName + "Scale_" + _name + extraSuffix;
+  return "eval" + scaleName + "Scale_" + _name + extraSuffix;
 }
 
 //
@@ -415,6 +414,12 @@ std::string BaseScale::getGLSLCode(const BaseScaleRef* refPtr,
   if (template_name.empty()) {
     template_name = get_scale_shader_template_name(scale_shader_type);
   }
+
+#ifdef HAVE_SPIRV
+  // Using spirv, be sure to grab the appropriate template.
+  // TODO(scb): Drop this once we always use the spirv friendly templates
+  template_name = "Spirv/" + template_name;
+#endif
 
   auto sub_builder = _ctx.getShaderManager().createBuilder(template_name);
 

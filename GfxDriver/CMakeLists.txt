@@ -30,8 +30,11 @@ set(GFXDRIVER_LIBS "")
 
 if (ENABLE_SPIRV)
   find_package(Glslang REQUIRED)
+  # Extension enabling. Must match flags specified when building glslang
+  add_definitions(-DNV_EXTENSIONS)
   list(APPEND GFXDRIVER_SOURCES
     ShaderCompiler/GlslangWrapper.cpp
+    ShaderCompiler/TShaderImpl.cpp
     ShaderCompiler/ResourceLimits.cpp)
   list(APPEND GFXDRIVER_LIBS ${Glslang_LIBRARIES})
 endif()

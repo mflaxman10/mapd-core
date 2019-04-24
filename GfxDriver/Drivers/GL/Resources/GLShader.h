@@ -186,8 +186,10 @@ class GLShader : public GLResource {
                      const std::string& fragSrc,
                      const std::string& geomSrc = "");
 #ifdef HAVE_SPIRV
-  void _compileShader(const gl::GLuint shaderId, const Spirv& spirv);
-  void _initResource(const Spirv& vertSpv, const Spirv& fragSpv, const Spirv& geomSpv);
+  void _compileShader(const gl::GLuint shaderId, const spirv_t& spirv);
+  void _initResource(const spirv_t& vertSpv,
+                     const spirv_t& fragSpv,
+                     const spirv_t& geomSpv);
 #endif
   void _clone(GLShader& dest) const;
 

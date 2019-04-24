@@ -42,7 +42,7 @@ flat out int accumIdx;   // the ordinal domain index for accumulations
 // bit of work. Right now (as of 07/15/16) I'm changing
 // accumulatorScale_1stPass_frag.h to automatically set the
 // accumulator texture index to 0 rather than using 'accumTx'
-rangeType_<name> getQuantizeScale_<name>(in domainType_<name> category) {
+rangeType_<name> evalQuantizeScale_<name>(in domainType_<name> category) {
   int idx = -1;
   rangeType_<name> val = rangeType_<name>(0);
   if (isNullValFunc_<name>(category)) {

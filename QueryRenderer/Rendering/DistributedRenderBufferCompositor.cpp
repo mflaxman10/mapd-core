@@ -44,7 +44,7 @@ void DistributedRenderBufferCompositor::_initResources() {
 
   std::string fragSrc(_shaderMgr.getTemplate("Rendering/distributedCompositor.frag"));
   _shader = rsrcMgr.createShader(
-      _shaderMgr.getTemplate("Rendering/multiGpuComposite.vert"), fragSrc);
+      _shaderMgr.getTemplate("Rendering/fullScreenTriangle.vert"), fragSrc);
   glContext->bindShader(_shader);
 
   // TODO(croot): automate the texture image unit binding
@@ -112,7 +112,7 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
         rsrcMgr.createTexture2dArray(width, height, depth, GL_R32UI);
 
     _accumulatorShader = rsrcMgr.createShader(
-        _shaderMgr.getTemplate("Rendering/multiGpuComposite.vert"),
+        _shaderMgr.getTemplate("Rendering/fullScreenTriangle.vert"),
         _shaderMgr.getTemplate("Rendering/multiGpuCompositeAccumulator.frag"));
   } else {
     if (static_cast<size_t>(width) > _accumulationCpTextureArray->getWidth() ||

@@ -1,42 +1,48 @@
-// SUBROUTINES
+//
+// Color-space conversion functions
+//
 
-subroutine vec4 TransformColorToRGBSubroutine(in vec4);
-subroutine(TransformColorToRGBSubroutine) vec4 transformRGBtoRGB(in vec4 incolorRGB) {
-    return incolorRGB;
+// function signature
+// vec4 transformColorToRGB(in vec4);
+
+// pass-through
+vec4 transformRGBtoRGB(in vec4 incolorRGB) {
+  return incolorRGB;
 }
 
-subroutine(TransformColorToRGBSubroutine) vec4 transformHSLtoRGB(in vec4 incolorHSL) {
-    float h = mod(incolorHSL[0], 360.0), s = incolorHSL[1], l = incolorHSL[2];
-    if (h < 0) {
-        h += 360.0;
-    }
-    float r = 0, g = 0, b = 0;
-    float C = s * (1 - abs(2 * l - 1));
-    float X = C * (1 - abs(mod(h / 60.0, 2.0) - 1));
-    float m = l - C / 2.0;
+// HSL -> RGB
+vec4 transformHSLtoRGB(in vec4 incolorHSL) {
+  float h = mod(incolorHSL[0], 360.0), s = incolorHSL[1], l = incolorHSL[2];
+  if (h < 0) {
+    h += 360.0;
+  }
+  float r = 0, g = 0, b = 0;
+  float C = s * (1 - abs(2 * l - 1));
+  float X = C * (1 - abs(mod(h / 60.0, 2.0) - 1));
+  float m = l - C / 2.0;
 
-    int huecat = int(h / 60.0);
-    if (huecat == 0) {
-        r = C;
-        g = X;
-    } else if (huecat == 1) {
-        r = X;
-        g = C;
-    } else if (huecat == 2) {
-        g = C;
-        b = X;
-    } else if (huecat == 3) {
-        g = X;
-        b = C;
-    } else if (huecat == 4) {
-        r = X;
-        b = C;
-    } else {
-        r = C;
-        b = X;
-    }
+  int huecat = int(h / 60.0);
+  if (huecat == 0) {
+    r = C;
+    g = X;
+  } else if (huecat == 1) {
+    r = X;
+    g = C;
+  } else if (huecat == 2) {
+    g = C;
+    b = X;
+  } else if (huecat == 3) {
+    g = X;
+    b = C;
+  } else if (huecat == 4) {
+    r = X;
+    b = C;
+  } else {
+    r = C;
+    b = X;
+  }
 
-    return vec4(r + m, g + m, b + m, incolorHSL[3]);
+  return vec4(r + m, g + m, b + m, incolorHSL[3]);
 }
 
 const float Kn = 18,
@@ -54,7 +60,8 @@ float lab2xyz(in float labchannel) {
     return (labchannel > t1 ? labchannel * labchannel * labchannel : t2 * (labchannel - t0));
 }
 
-subroutine(TransformColorToRGBSubroutine) vec4 transformLABtoRGB(in vec4 incolorLAB) {
+// LAB -> RGB
+vec4 transformLABtoRGB(in vec4 incolorLAB) {
     float y = (incolorLAB[0] + 16.0) / 116.0, x = isnan(incolorLAB[1]) ? y : y + incolorLAB[1] / 500.0,
           z = isnan(incolorLAB[2]) ? y : y - incolorLAB[2] / 200.0;
     y = Yn * lab2xyz(y);
@@ -66,28 +73,36 @@ subroutine(TransformColorToRGBSubroutine) vec4 transformLABtoRGB(in vec4 incolor
                 incolorLAB.a);
 }
 
-subroutine(TransformColorToRGBSubroutine) vec4 transformHCLtoRGB(in vec4 incolorHCL) {
-    float h = radians(incolorHCL[0]);
-    return transformLABtoRGB(vec4(incolorHCL[2], cos(h) * incolorHCL[1], sin(h) * incolorHCL[1],
-incolorHCL[3]));
+// HCL -> RGB
+vec4 transformHCLtoRGB(in vec4 incolorHCL) {
+  float h = radians(incolorHCL[0]);
+  return transformLABtoRGB(
+      vec4(incolorHCL[2], cos(h) * incolorHCL[1], sin(h) * incolorHCL[1], incolorHCL[3]));
 }
 
-subroutine vec4 UnpackColorSubroutine(in uint);
+//
+// Unpack color functions
+//
 
-subroutine(UnpackColorSubroutine) vec4 unpackRGBAColor(in uint incolorRGB) {
-    vec4 color;
-    color.r = float((incolorRGB >> 24) & 0xFF) / 255.0;
-    color.g = float((incolorRGB >> 16) & 0xFF) / 255.0;
-    color.b = float((incolorRGB >> 8) & 0xFF) / 255.0;
-    color.a = float(incolorRGB & 0xFF) / 255.0;
-    return color;
+// function signature
+//vec4 unpackColorSubroutine(in uint);
+
+// RGB
+vec4 unpackRGBAColor(in uint incolorRGB) {
+  vec4 color;
+  color.r = float((incolorRGB >> 24) & 0xFF) / 255.0;
+  color.g = float((incolorRGB >> 16) & 0xFF) / 255.0;
+  color.b = float((incolorRGB >> 8) & 0xFF) / 255.0;
+  color.a = float(incolorRGB & 0xFF) / 255.0;
+  return color;
 }
 
-subroutine(UnpackColorSubroutine) vec4 unpackLABColor(in uint incolorLAB) {
-    vec4 color;
-    color.r = 100.0 * (float((incolorLAB >> 24) & 0xFF) / 255.0);
-    color.g = 256.0 * (float((incolorLAB >> 16) & 0xFF) / 255.0) - 128.0;
-    color.b = 256.0 * (float((incolorLAB >> 8) & 0xFF) / 255.0) - 128.0;
-    color.a = float(incolorLAB & 0xFF) / 255.0;
-    return color;
+// LAB
+vec4 unpackLABColor(in uint incolorLAB) {
+  vec4 color;
+  color.r = 100.0 * (float((incolorLAB >> 24) & 0xFF) / 255.0);
+  color.g = 256.0 * (float((incolorLAB >> 16) & 0xFF) / 255.0) - 128.0;
+  color.b = 256.0 * (float((incolorLAB >> 8) & 0xFF) / 255.0) - 128.0;
+  color.a = float(incolorLAB & 0xFF) / 255.0;
+  return color;
 }

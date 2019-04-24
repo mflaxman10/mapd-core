@@ -248,7 +248,7 @@ void GLShader::_initResource(const std::string& vertSrc,
 }
 
 #ifdef HAVE_SPIRV
-void GLShader::_compileShader(const gl::GLuint shaderId, const Spirv& spirv) {
+void GLShader::_compileShader(const gl::GLuint shaderId, const spirv_t& spirv) {
   CHECK(spirv.size() > 0);
   MAPD_CHECK_GL_ERROR(glShaderBinary(1,
                                      &shaderId,
@@ -258,9 +258,9 @@ void GLShader::_compileShader(const gl::GLuint shaderId, const Spirv& spirv) {
   MAPD_CHECK_GL_ERROR(glSpecializeShaderARB(shaderId, "main", 0, nullptr, nullptr));
 }
 
-void GLShader::_initResource(const Spirv& vertSpv,
-                             const Spirv& fragSpv,
-                             const Spirv& geomSpv) {
+void GLShader::_initResource(const spirv_t& vertSpv,
+                             const spirv_t& fragSpv,
+                             const spirv_t& geomSpv) {
   std::string errStr;
 
   // build and compile the vertex shader
@@ -486,7 +486,24 @@ void GLShader::_setupUniformBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
 
   for (GLuint i = 0; i < static_cast<GLuint>(numAttrs); ++i) {
     MAPD_CHECK_GL_ERROR(glGetActiveUniformName(_programId, i, 512, NULL, attrName));
+
+#if HAVE_SPIRV
+    // OpenGL spirv using NVidia's driver retains the block name while standard OpenGL
+    // does not. If we intend to keep this workaround long term it will need to be
+    // validated against other drivers since the opengl_spirv extensiondoes not mandate
+    // any specific behavior in this regard (spirv doesn't require any decorators)
+    std::string attrFullNameStr;
+    std::string tempName(attrName);
+    std::size_t pos = tempName.find(".");
+    if (pos != tempName.npos) {
+      attrFullNameStr = tempName.substr(pos + 1);
+    } else {
+      // since all uniforms should be in buffers is this an error?
+      attrFullNameStr = tempName;
+    }
+#else
     std::string attrFullNameStr(attrName);
+#endif
 
     if (boost::algorithm::ends_with(attrFullNameStr, "[0]")) {
       attrFullNameStr.erase(attrFullNameStr.size() - 3, 3);

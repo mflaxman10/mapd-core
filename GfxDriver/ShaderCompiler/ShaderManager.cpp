@@ -47,20 +47,24 @@ ShaderManager::~ShaderManager() {
   _library = nullptr;
 }
 
+constexpr char shader_header[] = R"(#version 450 core
+#extension GL_EXT_shader_explicit_arithmetic_types : enable
+#extension GL_GOOGLE_include_directive : enable
+
+)";
+
 void ShaderManager::init(const std::string& typeDefinesMacro,
                          const std::string& extensionStr) {
   _typeDefinesMacro = typeDefinesMacro;
   _extensionStr = extensionStr;
+  // TODO: use #include for type defines?
+  // TODO: string_view all the things
+  _spirvPreambleStr = shader_header + _typeDefinesMacro;
 }
 
 const std::string& ShaderManager::getTemplate(const std::string& internalPath) const {
   CHECK(_library);
-#ifdef HAVE_SPIRV
-  std::string internalPathSpv = "Spirv/" + internalPath;
-  return _library->get(internalPathSpv);
-#else
   return _library->get(internalPath);
-#endif
 }
 
 namespace {
@@ -251,11 +255,16 @@ void BuilderImpl::clearOperators() {
 
 }  // namespace
 
-std::string ShaderManager::_processOperators(const Builder& builder) const {
+std::string ShaderManager::_processOperators(const Builder& builder,
+                                             const std::string& templatePrefix,
+                                             SubroutineMap* rebindMap) const {
   const auto impl = dynamic_cast<const BuilderImpl*>(&builder);
   CHECK(impl);
 
-  std::string output = _library->get(impl->_baseTemplateName);
+  // Template prefix is just for the base template, and allow pre-pending 'Spirv/'
+  // when building spirv shaders.
+  // TODO(scb): clean this out when we move fully to spirv
+  std::string output = _library->get(templatePrefix + impl->_baseTemplateName);
   CHECK(!output.empty());
 
   using OpType = BuilderImpl::OpType;
@@ -285,7 +294,13 @@ std::string ShaderManager::_processOperators(const Builder& builder) const {
         }
       } break;
       case OpType::kReplaceFuncCall: {
-        boost::replace_all(output, std::get<Pos::kStr1>(op), std::get<Pos::kStr2>(op));
+        if (rebindMap) {  // spirv path
+          // push onto the call rebind map for IR fixup
+          rebindMap->insert({std::get<Pos::kStr1>(op),
+                             {std::get<Pos::kStr2>(op), std::get<Pos::kRequired>(op)}});
+        } else {  // pure GLSL path
+          boost::replace_all(output, std::get<Pos::kStr1>(op), std::get<Pos::kStr2>(op));
+        }
       } break;
       case OpType::kReplaceFuncDef: {
         const std::string& name = std::get<Pos::kStr1>(op);
@@ -306,11 +321,11 @@ std::string ShaderManager::_processOperators(const Builder& builder) const {
 }
 
 std::string ShaderManager::buildGlslSubString(const Builder& builder) const {
-  return _processOperators(builder);
+  return _processOperators(builder, std::string(), nullptr);
 }
 
 std::string ShaderManager::buildGlsl(const Builder& builder) const {
-  auto output = _processOperators(builder);
+  auto output = _processOperators(builder, std::string(), nullptr);
 
   // Add any preamble information
   // TODO(scb): on the Spirv path this is handled by glslang
@@ -326,6 +341,32 @@ std::string ShaderManager::buildGlsl(const Builder& builder) const {
 
   return output;
 }
+
+#ifdef HAVE_SPIRV
+// For Spirv, we generate a Glsl string and a function call replace map. This
+// encapsulates both the kReplaceFuncCall operator and subroutines. These get passed
+// to glslang which first parses the GLSL into ASTs. We then traverse that tree
+// replacing function call nodes with their new targets.
+//
+// For OpenGL Spirv we'll also need to deal with making sure the UBOs are unique across
+// stages
+spirv_t ShaderManager::buildSpirv(const Builder& builder, ShaderStage eStage) {
+  const auto impl = dynamic_cast<const BuilderImpl*>(&builder);
+  CHECK(impl);
+
+  // We need to build a unified function call replacement map to handle both subroutine
+  // call rebinding and plain replacement operators. This can all be cleaned up once
+  // we commit to Spirv exclusively and ditch the pure GLSL path.
+  SubroutineMap func_rebind_map(impl->_subroutineMap.begin(), impl->_subroutineMap.end());
+
+  auto output = _processOperators(builder, "Spirv/", &func_rebind_map);
+
+  spirv_t rtn = _glslangWrapper->glslToSpirv(
+      output, _spirvPreambleStr, shaderStageToGlslEnum(eStage), func_rebind_map, true);
+  // TODO: spirv-opt pass / reflection
+  return rtn;
+}
+#endif
 
 ShaderManager::BuilderUqPtr ShaderManager::createBuilder(
     const std::string& templateName) const {
@@ -351,47 +392,5 @@ SubroutineMap ShaderManager::mergeSubroutineMaps(
   }
   return merged_map;
 }
-
-#ifdef HAVE_SPIRV
-bool ShaderManager::validateShader(const std::string& shaderSource,
-                                   ShaderStage eShaderStage,
-                                   bool automapLocations,
-                                   bool useSpvRules,
-                                   bool useVulkanRules,
-                                   bool dumpAST) {
-  std::string preamble(
-      "#extension GL_KHX_shader_explicit_arithmetic_types : enable \n\n" +
-      _typeDefinesMacro);
-  return _glslangWrapper->glslToSpirv(shaderSource,
-                                      preamble,
-                                      shaderStageToGlslEnum(eShaderStage),
-                                      nullptr,
-                                      automapLocations,
-                                      useSpvRules,
-                                      useVulkanRules,
-                                      dumpAST,
-                                      false);
-}
-
-bool ShaderManager::generateSpirv(const std::string& shaderSource,
-                                  ShaderStage eShaderStage,
-                                  Spirv* outSpirv,
-                                  bool automapLocations,
-                                  bool useVulkanRules,
-                                  bool saveDisassembly) {
-  std::string preamble(
-      "#extension GL_KHX_shader_explicit_arithmetic_types : enable \n\n" +
-      _typeDefinesMacro);
-  return _glslangWrapper->glslToSpirv(shaderSource,
-                                      preamble,
-                                      shaderStageToGlslEnum(eShaderStage),
-                                      outSpirv,
-                                      automapLocations,
-                                      true,
-                                      useVulkanRules,
-                                      false,
-                                      saveDisassembly);
-}
-#endif
 
 }  // namespace GfxDriver

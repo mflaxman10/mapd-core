@@ -37,7 +37,7 @@ flat out int accumIdx;   // the ordinal domain index for accumulations
 #endif
 #endif
 
-rangeType_<name> getOrdinalScale_<name>(in domainType_<name> category) {
+rangeType_<name> evalOrdinalScale_<name>(in domainType_<name> category) {
   int idx = -1;
   rangeType_<name> val = uDefault_<name>;
   if (isNullValFunc_<name>(category)) {

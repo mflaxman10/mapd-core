@@ -312,7 +312,7 @@ QueryAccumTxPool::_getInactiveExtentsTxInternal(const GLTexture2dShPtr& tx,
   // NOTE: the pool mutex must be locked before calling this function
   GLTexture2dShPtr rtn;
   const std::string& vertSrc =
-      _shaderMgr.getTemplate("Rendering/accumulator_passThru.vert");
+      _shaderMgr.getTemplate("Rendering/fullScreenTriangle.vert");
 
   if (tx && !extentsShaderPtr) {
     auto builder = _shaderMgr.createBuilder("Rendering/accumulatorTx_singleValFunc.glsl");

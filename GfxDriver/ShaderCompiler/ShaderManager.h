@@ -158,7 +158,6 @@ class ShaderManager {
   LibraryUqPtr _library;
   std::string _typeDefinesMacro;
   std::string _extensionStr;
-  std::string _spirvPreambleStr;
 
 #ifdef HAVE_SPIRV
   GlslangWrapperUqPtr _glslangWrapper;

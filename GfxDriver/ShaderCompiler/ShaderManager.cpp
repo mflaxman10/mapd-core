@@ -47,7 +47,8 @@ ShaderManager::~ShaderManager() {
   _library = nullptr;
 }
 
-constexpr char shader_header[] = R"(#version 450 core
+// TODO: string_view all the things
+constexpr char spirv_shader_header[] = R"(#version 450 core
 #extension GL_EXT_shader_explicit_arithmetic_types : enable
 #extension GL_GOOGLE_include_directive : enable
 
@@ -57,9 +58,7 @@ void ShaderManager::init(const std::string& typeDefinesMacro,
                          const std::string& extensionStr) {
   _typeDefinesMacro = typeDefinesMacro;
   _extensionStr = extensionStr;
-  // TODO: use #include for type defines?
-  // TODO: string_view all the things
-  _spirvPreambleStr = shader_header + _typeDefinesMacro;
+  _library->add("Marks/typeDefines.glsl", _typeDefinesMacro);
 }
 
 const std::string& ShaderManager::getTemplate(const std::string& internalPath) const {
@@ -362,7 +361,7 @@ spirv_t ShaderManager::buildSpirv(const Builder& builder, ShaderStage eStage) {
   auto output = _processOperators(builder, "Spirv/", &func_rebind_map);
 
   spirv_t rtn = _glslangWrapper->glslToSpirv(
-      output, _spirvPreambleStr, shaderStageToGlslEnum(eStage), func_rebind_map, true);
+      output, spirv_shader_header, shaderStageToGlslEnum(eStage), func_rebind_map, true);
   // TODO: spirv-opt pass / reflection
   return rtn;
 }

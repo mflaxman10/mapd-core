@@ -1,4 +1,5 @@
 // VERTEX SHADER
+#include <Marks/typeDefines.glsl>
 #include <Spirv/Marks/colorConvertSubroutines.glsl>
 
 // Color conversion stubs

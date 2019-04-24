@@ -1,5 +1,6 @@
 // VERTEX SHADER
 
+#include <Marks/typeDefines.glsl>
 #include <Spirv/Marks/colorConvertSubroutines.glsl>
 
 #define useUshape <useUshape>

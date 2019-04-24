@@ -1,6 +1,7 @@
 // VERTEX SHADER
-
 #extension GL_ARB_shader_draw_parameters : require
+
+#include <Marks/typeDefines.glsl>
 #include <Spirv/Marks/colorConvertSubroutines.glsl>
 
 // Color conversion stubs

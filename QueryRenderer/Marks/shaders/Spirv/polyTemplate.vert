@@ -1,12 +1,12 @@
 // VERTEX SHADER
+#extension GL_ARB_shader_draw_parameters : require
 
+#include <Marks/typeDefines.glsl>
 #include <Spirv/Marks/colorConvertSubroutines.glsl>
 
 // Color conversion stubs
 vec4 transformfillColorToRGB(in vec4 c) { return c; }
 vec4 unpackfillColor(in vec4 c) { return c; }
-
-#extension GL_ARB_shader_draw_parameters : require
 
 #define useSSBO <useSSBO>
 

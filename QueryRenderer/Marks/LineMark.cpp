@@ -304,8 +304,10 @@ void LineMark::_updateShader() {
   }
 
   ShaderBuilderVector builders;
-  std::vector<std::string> shaders;
-
+  std::array<std::string, 3> shaders;
+#if HAVE_SPIRV
+  std::array<GfxDriver::spirv_t, 3> spirv;
+#endif
   // TODO(scb): If stroke is disabled the Mark should be skipped entirely. We need to add
   // an API to allow the renderer to check if a Mark should be processed at all. We may
   // also want to log the reason behind a Mark not rendering if it exists in the Vega as
@@ -319,9 +321,15 @@ void LineMark::_updateShader() {
          shader_mgr.createBuilder("Marks/lineTemplate.geom")});
     _buildShaders(builders, _usedPropsConst, getLineBlockName(), "lineData");
     _buildSubroutineBindings(*builders[0]);
+#ifndef HAVE_SPIRV
     shaders = {shader_mgr.buildGlsl(*builders[0]),
                shader_mgr.buildGlsl(*builders[1]),
                shader_mgr.buildGlsl(*builders[2])};
+#else
+    spirv = {shader_mgr.buildSpirv(*builders[0], GfxDriver::ShaderStage::kVertex),
+             shader_mgr.buildSpirv(*builders[1], GfxDriver::ShaderStage::kFragment),
+             shader_mgr.buildSpirv(*builders[2], GfxDriver::ShaderStage::kGeometry)};
+#endif
   }
 
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
@@ -330,10 +338,15 @@ void LineMark::_updateShader() {
     ctx_guard.activate(&qrmGpuData.getDeviceContext());
 
     if (do_stroke) {
+#ifndef HAVE_SPIRV
       itr.second.strokeShaderPtr = qrmGpuData.getResourceManager().createShader(
           shaders[0], shaders[1], shaders[2]);
       itr.second.strokeShaderPtr->setSubroutines(
           shader_mgr.mergeSubroutineMaps(builders));
+#else
+      itr.second.strokeShaderPtr =
+          qrmGpuData.getResourceManager().createShader(spirv[0], spirv[1], spirv[2]);
+#endif
     } else {
       itr.second.strokeShaderPtr.reset();
     }

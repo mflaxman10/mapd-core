@@ -654,7 +654,24 @@ void GLShader::_setupShaderStorageBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
     // get name
     MAPD_CHECK_GL_ERROR(glGetProgramResourceName(
         _programId, GL_BUFFER_VARIABLE, bufferVariableIndex, 512, nullptr, attrName));
+
+#if HAVE_SPIRV
+    // OpenGL spirv using NVidia's driver retains the block name while standard OpenGL
+    // does not. If we intend to keep this workaround long term it will need to be
+    // validated against other drivers since the opengl_spirv extensiondoes not mandate
+    // any specific behavior in this regard (spirv doesn't require any decorators)
+    std::string attrNameStr;
+    std::string tempName(attrName);
+    std::size_t pos = tempName.find(".");
+    if (pos != tempName.npos) {
+      attrNameStr = tempName.substr(pos + 1);
+    } else {
+      // since all uniforms should be in buffers is this an error?
+      attrNameStr = tempName;
+    }
+#else
     std::string attrNameStr(attrName);
+#endif
 
     // get type and size
     const GLenum properties3[2] = {GL_TYPE, GL_ARRAY_SIZE};

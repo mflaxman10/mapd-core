@@ -207,17 +207,27 @@ void PointMark::_updateShader() {
 
   BaseMark::_setColorConvertSubroutines(*builders[0], _fillColor);
 
-  auto vert_shader = shader_mgr.buildGlsl(*builders[0]);
-  auto frag_shader = shader_mgr.buildGlsl(*builders[1]);
-
+#ifndef HAVE_SPIRV
+  std::array<std::string, 2> shaders = {shader_mgr.buildGlsl(*builders[0]),
+                                        shader_mgr.buildGlsl(*builders[1])};
+#else
+  std::array<GfxDriver::spirv_t, 2> spirv = {
+      shader_mgr.buildSpirv(*builders[0], GfxDriver::ShaderStage::kVertex),
+      shader_mgr.buildSpirv(*builders[1], GfxDriver::ShaderStage::kFragment)};
+#endif
   ::GfxDriver::SubroutineMap merged_map = shader_mgr.mergeSubroutineMaps(builders);
 
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
   for (auto& itr : _perGpuData) {
     auto& qrmGpuData = itr.second.getRootPerGpuData();
     ctx_guard.activate(&qrmGpuData.getDeviceContext());
+#ifndef HAVE_SPIRV
     itr.second.shaderPtr =
-        qrmGpuData.getResourceManager().createShader(vert_shader, frag_shader);
+        qrmGpuData.getResourceManager().createShader(shaders[0], shaders[1]);
+#else
+    itr.second.shaderPtr = qrmGpuData.getResourceManager().createShader(
+        spirv[0], spirv[1], GfxDriver::spirv_t());
+#endif
     itr.second.shaderPtr->setSubroutines(merged_map);
   }
 

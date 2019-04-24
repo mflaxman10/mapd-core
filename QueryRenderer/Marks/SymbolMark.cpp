@@ -625,7 +625,11 @@ void SymbolMark::_updateShader() {
   ShaderBuilderVector fill_builders, stroke_builders, circle_stroke_builders;
   GfxDriver::SubroutineMap fill_subroutine_map, stroke_subroutine_map,
       circle_stroke_subroutine_map;
+#ifndef HAVE_SPIRV
   std::vector<std::string> poly_shaders, stroke_shaders;
+#else
+  std::vector<GfxDriver::spirv_t> poly_spirv, stroke_spirv;
+#endif
 
   const bool static_shape = isEnumExplicitlyDefined(_shape);
   const bool do_fill = _doFill();
@@ -661,7 +665,7 @@ void SymbolMark::_updateShader() {
       // like this.
       // A possible alternate option would allow replacing a builder operation, allowing
       // shader strings to be constructed with different tag replacements, without having
-      // to copy the builder.
+      // to copy the builder
       auto circle_vert_builder = shader_mgr.cloneBuilder(*fill_vert_builder);
       auto circle_frag_builder = shader_mgr.cloneBuilder(*fill_frag_builder);
 
@@ -763,10 +767,18 @@ void SymbolMark::_updateShader() {
     if (do_fill) {
       itr.second.extraFillShaders.resize(fill_builders.size() / 2);
       for (size_t i = 0; i < fill_builders.size(); i += 2) {
+#ifndef HAVE_SPIRV
         itr.second.extraFillShaders[i / 2] =
             rsrcMgr.createShader(shader_mgr.buildGlsl(*fill_builders[i]),
                                  shader_mgr.buildGlsl(*fill_builders[i + 1]));
         itr.second.extraFillShaders[i / 2]->setSubroutines(fill_subroutine_map);
+#else
+        itr.second.extraFillShaders[i / 2] = rsrcMgr.createShader(
+            shader_mgr.buildSpirv(*fill_builders[i], GfxDriver::ShaderStage::kVertex),
+            shader_mgr.buildSpirv(*fill_builders[i + 1],
+                                  GfxDriver::ShaderStage::kFragment),
+            GfxDriver::spirv_t());
+#endif
       }
       itr.second.shaderPtr = itr.second.extraFillShaders[0];
     }
@@ -775,19 +787,36 @@ void SymbolMark::_updateShader() {
       // circle shader needs to be first in the list to match enum ordering
       // and other downstream code (like VAO setup).
       if (circle_stroke_builders.size() > 0) {
+#ifndef HAVE_SPIRV
         itr.second.extraStrokeShaders.emplace_back(
             rsrcMgr.createShader(shader_mgr.buildGlsl(*circle_stroke_builders[0]),
                                  shader_mgr.buildGlsl(*circle_stroke_builders[1])));
         itr.second.extraStrokeShaders.back()->setSubroutines(
             circle_stroke_subroutine_map);
+#else
+        itr.second.extraStrokeShaders.emplace_back(
+            rsrcMgr.createShader(shader_mgr.buildSpirv(*circle_stroke_builders[0],
+                                                       GfxDriver::ShaderStage::kVertex),
+                                 shader_mgr.buildSpirv(*circle_stroke_builders[1],
+                                                       GfxDriver::ShaderStage::kFragment),
+                                 GfxDriver::spirv_t()));
+#endif
       }
       // Now add the non-circle shader (which has a geometry shader)
       if (stroke_builders.size()) {
+#ifndef HAVE_SPIRV
         itr.second.extraStrokeShaders.emplace_back(
             rsrcMgr.createShader(shader_mgr.buildGlsl(*stroke_builders[0]),
                                  shader_mgr.buildGlsl(*stroke_builders[1]),
                                  shader_mgr.buildGlsl(*stroke_builders[2])));
         itr.second.extraStrokeShaders.back()->setSubroutines(stroke_subroutine_map);
+#else
+        itr.second.extraStrokeShaders.emplace_back(rsrcMgr.createShader(
+            shader_mgr.buildSpirv(*stroke_builders[0], GfxDriver::ShaderStage::kVertex),
+            shader_mgr.buildSpirv(*stroke_builders[1], GfxDriver::ShaderStage::kFragment),
+            shader_mgr.buildSpirv(*stroke_builders[2],
+                                  GfxDriver::ShaderStage::kGeometry)));
+#endif
       }
       CHECK_GT(itr.second.extraStrokeShaders.size(), 0);
       itr.second.strokeShaderPtr = itr.second.extraStrokeShaders[0];

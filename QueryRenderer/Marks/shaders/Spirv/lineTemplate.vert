@@ -4,7 +4,7 @@
 #include <Spirv/Marks/colorConvertSubroutines.glsl>
 
 // Color conversion stubs
-vec4 transformStrokeColorToRGB(in vec4 c) { return c; }
+vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
 vec4 unpackstrokeColor(in vec4 c) { return c; }
 
 // set to 1 to handle accumulation rendering in a geometry shader

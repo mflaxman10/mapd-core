@@ -366,6 +366,9 @@ void PolyMark::_updateShader() {
 
   ShaderBuilderVector poly_builders, line_builders;
   std::vector<std::string> poly_shaders, line_shaders;
+#ifdef HAVE_SPIRV
+  std::vector<GfxDriver::spirv_t> poly_spirv, line_spirv;
+#endif
 
   bool do_fill = _doFill();
   auto& shader_mgr = _ctx.getShaderManager();
@@ -379,8 +382,14 @@ void PolyMark::_updateShader() {
     _buildSubroutineBindings(*poly_builders[0], _usedFillPropsConst);
     BaseMark::_setColorConvertSubroutines(*poly_builders[0], _fillColor);
 
+#ifndef HAVE_SPIRV
     poly_shaders = {shader_mgr.buildGlsl(*poly_builders[0]),
                     shader_mgr.buildGlsl(*poly_builders[1])};
+#else
+    poly_spirv = {
+        shader_mgr.buildSpirv(*poly_builders[0], GfxDriver::ShaderStage::kVertex),
+        shader_mgr.buildSpirv(*poly_builders[1], GfxDriver::ShaderStage::kFragment)};
+#endif
   }
 
   bool do_stroke = _doStroke();
@@ -396,9 +405,16 @@ void PolyMark::_updateShader() {
     _buildSubroutineBindings(*line_builders[0], _usedStrokePropsConst);
     BaseMark::_setColorConvertSubroutines(*line_builders[0], _strokeColor);
 
+#ifndef HAVE_SPIRV
     line_shaders = {shader_mgr.buildGlsl(*line_builders[0]),
                     shader_mgr.buildGlsl(*line_builders[1]),
                     shader_mgr.buildGlsl(*line_builders[2])};
+#else
+    line_spirv = {
+        shader_mgr.buildSpirv(*line_builders[0], GfxDriver::ShaderStage::kVertex),
+        shader_mgr.buildSpirv(*line_builders[1], GfxDriver::ShaderStage::kFragment),
+        shader_mgr.buildSpirv(*line_builders[2], GfxDriver::ShaderStage::kGeometry)};
+#endif
   }
 
   // Compile shaders
@@ -410,17 +426,27 @@ void PolyMark::_updateShader() {
     auto& rsrc_mgr = qrmGpuData.getResourceManager();
 
     if (do_fill) {
+#ifndef HAVE_SPIRV
       itr.second.shaderPtr = rsrc_mgr.createShader(poly_shaders[0], poly_shaders[1]);
       itr.second.shaderPtr->setSubroutines(shader_mgr.mergeSubroutineMaps(poly_builders));
+#else
+      itr.second.shaderPtr =
+          rsrc_mgr.createShader(poly_spirv[0], poly_spirv[1], GfxDriver::spirv_t());
+#endif
     } else {
       itr.second.shaderPtr.reset();
     }
 
     if (do_stroke) {
+#ifndef HAVE_SPIRV
       itr.second.strokeShaderPtr =
           rsrc_mgr.createShader(line_shaders[0], line_shaders[1], line_shaders[2]);
       itr.second.strokeShaderPtr->setSubroutines(
           shader_mgr.mergeSubroutineMaps(line_builders));
+#else
+      itr.second.strokeShaderPtr =
+          rsrc_mgr.createShader(line_spirv[0], line_spirv[1], line_spirv[2]);
+#endif
     } else {
       itr.second.strokeShaderPtr.reset();
     }

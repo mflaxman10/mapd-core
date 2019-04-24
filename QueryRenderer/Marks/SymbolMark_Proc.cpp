@@ -585,7 +585,7 @@ void SymbolMark_Proc::_updateShader() {
     itr.second.shaderPtr->setSubroutines(merged_map);
 #else
     itr.second.shaderPtr = qrmGpuData.getResourceManager().createShader(
-        spirv[0], spirv[1], ::GfxDriver::spirv_t());
+        spirv[0], spirv[1], GfxDriver::spirv_t());
 #endif
   }
 

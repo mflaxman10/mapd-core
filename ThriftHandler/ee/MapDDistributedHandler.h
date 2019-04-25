@@ -72,9 +72,8 @@ class MapDLeafHandler {
 
   void execute_first_step(TStepResult& _return, const TPendingQuery& pending_query);
 
-  void broadcast_serialized_rows(const std::string& serialized_rows,
+  void broadcast_serialized_rows(const TSerializedRows& serialized_rows,
                                  const TRowDescriptor& row_desc,
-                                 const int64_t uncompressed_size,
                                  const TQueryId query_id);
 
   void flush_queue();

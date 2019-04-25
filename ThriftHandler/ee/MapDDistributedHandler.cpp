@@ -1,9 +1,8 @@
 #include "MapDDistributedHandler.h"
-#include <blosc.h>
 #include "MapDServer.h"
 #include "QueryEngine/PendingExecutionClosure.h"
-#include "Shared/Compressor.h"
 #include "gen-cpp/CalciteServer.h"
+#include "gen-cpp/serialized_result_set_types.h"
 
 extern int64_t g_compression_limit_bytes;
 
@@ -512,33 +511,17 @@ void MapDLeafHandler::execute_first_step(TStepResult& _return,
       string_dictionary_generations_from_thrift(pending_query.dictionary_generations),
       table_generations_from_thrift(pending_query.table_generations));
   const auto& result_set = first_step_result.result.getRows();
-  std::unique_ptr<std::string> serialized_result_set;
 
-  const auto time_to_serialize = measure<>::execution([&]() {
-    serialized_result_set = std::make_unique<std::string>(result_set->serialize());
-    _return.uncompressed_size = serialized_result_set->size();
-  });
-  const auto time_to_compress = measure<>::execution([&]() {
-    // zip data here
-    auto compressor = BloscCompressor::getCompressor();
-    _return.serialized_rows = compressor->compress(*(serialized_result_set.get()));
-  });
-  LOG(INFO) << result_set->rowCount(0) << " rows being returned, time to serialize was "
-            << time_to_serialize << "ms, serialized to " << serialized_result_set->size()
-            << " bytes. "
-            << "Size of uncompressed resultset to broadcast "
-            << _return.uncompressed_size;
-  if (serialized_result_set->size() != _return.serialized_rows.size()) {
-    // only log compression info if we managed to compress
-    LOG(INFO) << "Size of compressed resultset to broadcast "
-              << _return.serialized_rows.size() << " time to compress "
-              << time_to_compress;
-  }
+  const auto time_to_serialize =
+      measure<>::execution([&]() { _return.serialized_rows = result_set->serialize(); });
 
-  if (_return.serialized_rows.size() > MapDHandler::max_bytes_for_thrift()) {
-    throw std::runtime_error("Serialized rows too big: " +
-                             std::to_string(_return.serialized_rows.size()) + " bytes");
-  }
+  LOG(INFO) << result_set->rowCount(0)
+            << " rows being returned, total time to serialize was " << time_to_serialize
+            << "ms, Time to compress was "
+            << _return.serialized_rows.total_compression_time_ms << "ms."
+            << " Uncompressed size was " << _return.serialized_rows.buffers_total_size
+            << " bytes.";
+
   _return.execution_finished = first_step_result.is_outermost_query;
   _return.merge_type = first_step_result.merge_type == MergeType::Reduce
                            ? TMergeType::REDUCE
@@ -552,20 +535,18 @@ void MapDLeafHandler::execute_first_step(TStepResult& _return,
 #endif  // MAPD_EDITION_EE
 }
 
-void MapDLeafHandler::broadcast_serialized_rows(const std::string& serialized_rows,
+void MapDLeafHandler::broadcast_serialized_rows(const TSerializedRows& serialized_rows,
                                                 const TRowDescriptor& row_desc,
-                                                const int64_t uncompressed_size,
                                                 const TQueryId query_id) {
 #ifdef MAPD_EDITION_EE
 
   std::unique_ptr<ResultSet> unserialized_result_set;
-  auto compressor = BloscCompressor::getCompressor();
-  // unzip data here
-  unserialized_result_set =
-      ResultSet::unserialize(compressor->decompress(serialized_rows, uncompressed_size),
-                             PendingExecutionClosure::getExecutor(query_id));
+
+  unserialized_result_set = ResultSet::unserialize(
+      serialized_rows, PendingExecutionClosure::getExecutor(query_id));
 
   std::shared_ptr<ResultSet> result_set(unserialized_result_set.release());
+
   const auto target_meta = target_meta_infos_from_thrift(row_desc);
   const auto subquery_result =
       std::make_shared<const ExecutionResult>(result_set, target_meta);

@@ -1,15 +1,30 @@
+/*
+ * Copyright 2019 OmniSci, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 #include "../MapDServer.h"
 #include "Execute.h"
 #include "GroupByAndAggregate.h"
 #include "ResultSet.h"
+#include "Shared/Compressor.h"
 #include "Shared/likely.h"
 #include "Shared/mapd_shared_ptr.h"
 #include "Shared/scope.h"
 #include "ThriftSerializers.h"
 #include "gen-cpp/serialized_result_set_types.h"
 
-#include <thrift/protocol/TBinaryProtocol.h>
-#include <thrift/transport/TBufferTransports.h>
 #include <boost/smart_ptr/make_shared.hpp>
 
 #include <future>
@@ -27,31 +42,68 @@ bool has_varlen_agg_targets(const std::vector<TargetInfo>& targets) {
   }
   return ret;
 }
+static constexpr size_t MAX_BUFFER = 2 * 1000 * 1000 * 1000;
+
+void package_buffers(const std::string& block, TSerializedRows& serialized_rows) {
+  auto compressor = BloscCompressor::getCompressor();
+  serialized_rows.buffers_total_size = block.size();
+
+  size_t num_of_buffers =
+      (serialized_rows.buffers_total_size + MAX_BUFFER - 1) / MAX_BUFFER;
+
+  for (size_t offset = 0; offset < num_of_buffers; offset++) {
+    size_t len = (offset < (num_of_buffers - 1))
+                     ? MAX_BUFFER
+                     : serialized_rows.buffers_total_size % MAX_BUFFER;
+    const auto time_to_compress = measure<>::execution([&]() {
+      serialized_rows.buffers.emplace_back(
+          compressor->compress(block.substr(offset * MAX_BUFFER, len)));
+    });
+    serialized_rows.total_compression_time_ms += time_to_compress;
+    serialized_rows.buffer_lengths.emplace_back(len);
+  }
+}
+
+void unpackage_buffers(int8_t* storage_buff, const TSerializedRows& serialized_rows) {
+  auto compressor = BloscCompressor::getCompressor();
+  size_t offset = 0;
+  int current = 0;
+  for (const auto& buff : serialized_rows.buffers) {
+    // check for compression
+    const auto uncompressed_result =
+        compressor->decompress(buff, serialized_rows.buffer_lengths[current]);
+    memcpy(storage_buff + offset, uncompressed_result.data(), uncompressed_result.size());
+    offset += uncompressed_result.size();
+    current++;
+  }
+}
 
 }  // namespace
 
-std::string ResultSet::serialize() const {
+TSerializedRows ResultSet::serialize() const {
   if (!just_explain_ &&
       (query_mem_desc_.getQueryDescriptionType() == QueryDescriptionType::Projection ||
        !permutation_.empty())) {
-    return serializeProjection();
+    TSerializedRows serialized_rows = serializeProjection();
+    return serialized_rows;
   }
-  auto buffer = mapd::make_shared<apache::thrift::transport::TMemoryBuffer>();
-  auto proto = mapd::make_shared<apache::thrift::protocol::TBinaryProtocol>(buffer);
   TSerializedRows serialized_rows;
   if (!just_explain_) {
     if (storage_) {
       const auto storage_buffer =
           reinterpret_cast<const char*>(storage_->getUnderlyingBuffer());
-      serialized_rows.buffer = std::string(
+      std::string temp_buffer = std::string(
           storage_buffer, storage_->query_mem_desc_.getBufferSizeBytes(device_type_));
+
       if (has_varlen_agg_targets(targets_)) {
         std::vector<std::string> varlen_buffer;
         serializeVarlenAggColumn(
-            reinterpret_cast<int8_t*>(const_cast<char*>(serialized_rows.buffer.data())),
+            reinterpret_cast<int8_t*>(const_cast<char*>(temp_buffer.data())),
             varlen_buffer);
         serialized_rows.varlen_buffer.swap(varlen_buffer);
       }
+      package_buffers(temp_buffer, serialized_rows);
+
       serialized_rows.target_init_vals = storage_->target_init_vals_;
       serializeCountDistinctColumns(serialized_rows);
     }
@@ -60,8 +112,7 @@ std::string ResultSet::serialize() const {
   } else {
     serialized_rows.explanation = explanation_;
   }
-  serialized_rows.write(proto.get());
-  return buffer->getBufferAsString();
+  return serialized_rows;
 }
 
 namespace {
@@ -274,7 +325,7 @@ size_t get_projected_size(const SQLTypeInfo& ti) {
 // The projection layout could contain lazy values, real strings and arrays.
 // Leverage the high-level row iteration to retrieve the values and put them
 // in the address-space independent buffer which then goes over the network.
-std::string ResultSet::serializeProjection() const {
+TSerializedRows ResultSet::serializeProjection() const {
   moveToBegin();
   ScopeGuard restore_cursor = [this] { moveToBegin(); };
   size_t one_row_size{8};  // Store the index of the row for now, although it's
@@ -326,15 +377,14 @@ std::string ResultSet::serializeProjection() const {
   }
   proj_query_mem_desc.setEntryCount(row_count);
   TSerializedRows serialized_rows;
-  serialized_rows.buffer = std::string(
+  std::string temp_buffer = std::string(
       reinterpret_cast<const char*>(serialized_storage.get()), one_row_size * row_count);
+  package_buffers(temp_buffer, serialized_rows);
+
   serialized_rows.descriptor = QueryMemoryDescriptor::toThrift(proj_query_mem_desc);
   serialized_rows.targets = ThriftSerializers::target_infos_to_thrift(targets_);
   serialized_rows.varlen_buffer.swap(varlen_buffer);
-  auto buffer = mapd::make_shared<apache::thrift::transport::TMemoryBuffer>();
-  auto proto = mapd::make_shared<apache::thrift::protocol::TBinaryProtocol>(buffer);
-  serialized_rows.write(proto.get());
-  return buffer->getBufferAsString();
+  return serialized_rows;
 }
 
 static constexpr size_t TEST_BLOCK_SIZE = 2000;
@@ -555,17 +605,12 @@ int64_t ResultSet::getDistinctBufferRefFromBufferRowwise(
   return int64_t{-1};
 }
 
-std::unique_ptr<ResultSet> ResultSet::unserialize(const std::string& str,
+std::unique_ptr<ResultSet> ResultSet::unserialize(const TSerializedRows& serialized_rows,
                                                   const Executor* executor) {
-  auto buffer_bytes = reinterpret_cast<uint8_t*>(const_cast<char*>(str.data()));
-  auto buffer = mapd::make_shared<apache::thrift::transport::TMemoryBuffer>(buffer_bytes,
-                                                                            str.size());
-  auto proto = mapd::make_shared<apache::thrift::protocol::TBinaryProtocol>(buffer);
-  TSerializedRows serialized_rows;
-  serialized_rows.read(proto.get());
   if (!serialized_rows.explanation.empty()) {
     return std::make_unique<ResultSet>(serialized_rows.explanation);
   }
+
   const auto target_infos =
       ThriftSerializers::target_infos_from_thrift(serialized_rows.targets);
   auto query_mem_desc = QueryMemoryDescriptor(serialized_rows.descriptor);
@@ -577,7 +622,7 @@ std::unique_ptr<ResultSet> ResultSet::unserialize(const std::string& str,
   if (query_mem_desc.getEntryCount()) {
     auto storage = result_set->allocateStorage(serialized_rows.target_init_vals);
     auto storage_buff = storage->getUnderlyingBuffer();
-    memcpy(storage_buff, serialized_rows.buffer.data(), serialized_rows.buffer.size());
+    unpackage_buffers(storage_buff, serialized_rows);
     result_set->unserializeCountDistinctColumns(serialized_rows);
   }
   result_set->separate_varlen_storage_valid_ = true;

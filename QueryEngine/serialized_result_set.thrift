@@ -1,4 +1,6 @@
-include "mapd.thrift"
+namespace java com.mapd.thrift.server
+
+include "../common.thrift"
 
 enum TResultSetLayout {
   GroupByPerfectHash,
@@ -28,7 +30,7 @@ struct TCountDistinctDescriptor {
   2: i64 min_val,
   3: i64 bitmap_sz_bits,
   4: bool approximate,
-  5: mapd.TDeviceType device_type,
+  5: common.TDeviceType device_type,
   6: i64 sub_bitmap_count
 }
 
@@ -57,8 +59,8 @@ enum TAggKind {
 struct TTargetInfo {
   1: bool is_agg,
   2: TAggKind kind,
-  3: mapd.TTypeInfo type,
-  4: mapd.TTypeInfo arg_type,
+  3: common.TTypeInfo type,
+  4: common.TTypeInfo arg_type,
   5: bool skip_nulls,
   6: bool is_distinct
 }
@@ -75,11 +77,14 @@ struct TCountDistinctSet {
 }
 
 struct TSerializedRows {
-  1: binary buffer,
-  2: TResultSetBufferDescriptor descriptor,
-  3: list<TTargetInfo> targets,
-  4: list<i64> target_init_vals,
-  5: list<binary> varlen_buffer,
-  6: list<TCountDistinctSet> count_distinct_sets,
-  7: string explanation
+  1: list<binary> buffers,
+  2: list<i64> buffer_lengths,
+  3: i64 buffers_total_size,
+  4: i32 total_compression_time_ms;
+  5: TResultSetBufferDescriptor descriptor,
+  6: list<TTargetInfo> targets,
+  7: list<i64> target_init_vals,
+  8: list<binary> varlen_buffer,
+  9: list<TCountDistinctSet> count_distinct_sets,
+  10: string explanation
 }

@@ -1150,8 +1150,8 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
   if (!initializing) {
     for (auto& id : _ids) {
       id.initGpuResources(ctx, usedGpuIds, unusedGpus);
-      _updateRenderPropertyGpuResources(ctx, usedGpuIds, unusedGpus);
     }
+    _updateRenderPropertyGpuResources(ctx, usedGpuIds, unusedGpus);
   }
 
   if (createdNewGpuRsrc) {

@@ -1,14 +1,16 @@
 #ifndef QUERYRENDERER_RENDERQUERYEXECUTETYPES_H_
 #define QUERYRENDERER_RENDERQUERYEXECUTETYPES_H_
 
+#include <Analyzer/Analyzer.h>
 #include <Catalog/TableDescriptor.h>
-#include <QueryEngine/ResultRows.h>
+#include <QueryEngine/Descriptors/RowSetMemoryOwner.h>
 #include <QueryEngine/TargetMetaInfo.h>
 #include "Types.h"
 #include "Utils/AnyDataType.h"
 #include "Utils/RapidJSONUtils.h"
 
 #include <boost/multi_index/mem_fun.hpp>
+#include <unordered_set>
 
 class Executor;
 

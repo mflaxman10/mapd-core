@@ -25,6 +25,10 @@
 
 #include "gen-cpp/serialized_result_set_types.h"
 
+#include "CompilationOptions.h"
+#include "Descriptors/CountDistinctDescriptor.h"
+#include "Descriptors/Types.h"
+
 #include <Shared/ThriftTypesConvert.h>
 #include <glog/logging.h>
 

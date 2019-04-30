@@ -813,14 +813,24 @@ void KafkaMgr::unshare_dashboard(const rapidjson::Document& document) {
 }
 
 void KafkaMgr::set_license_key(const rapidjson::Document& document) {
-  TSessionId session;
   try {
-    mapd_handler_->internal_connect(
-        session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
-
     TLicenseInfo _return;
-    mapd_handler_->set_license_key(
-        _return, session, document[K_LICENSE_KEY].GetString(), "");
+    if (mapd_handler_->license_claims_.inStandardPeriod()) {
+      TSessionId session;
+      const auto user_name = document[K_USER_NAME].GetString();
+      const auto db_name = document[K_DB_NAME].GetString();
+
+      mapd_handler_->internal_connect(session, user_name, db_name);
+      mapd_handler_->set_license_key(
+          _return, session, document[K_LICENSE_KEY].GetString(), "");
+    } else {
+      // if license is not in valid period we simply set the license without
+      // checking/validating user and return
+      mapd_handler_->license_claims_.setNewClaims(document[K_LICENSE_KEY].GetString(),
+                                                  mapd_handler_->base_data_path_);
+      return;
+    }
+
     if (_return.claims.size() == 0) {
       throw std::runtime_error(
           std::string("No information retrieved for the License key"));

@@ -733,20 +733,53 @@ void HAHandler::set_license_key(TLicenseInfo& _return,
                                 const TSessionId& session,
                                 const std::string& key,
                                 const std::string& nonce) {
-  std::string uuid_str = getUUID();
-  rapidjson::Document d = getDocument(MSG_SET_LICENSE_KEY, uuid_str, session);
+  rapidjson::Document d;
+  d.SetObject();
+
+  // Check for license claims locally before setting the license locally first
+  const auto current_license_is_valid = mapd_handler_->license_claims_.inStandardPeriod();
+  if (current_license_is_valid) {
+    Catalog_Namespace::SessionInfo session_info =
+        mapd_handler_->get_session_copy(session);
+    addString(d, K_DB_NAME, session_info.getCatalog().getCurrentDB().dbName);
+    addString(d, K_USER_NAME, session_info.get_currentUser().userName);
+  }
+
+  const auto uuid_str = getUUID();
+
+  addString(d, K_UUID, uuid_str);
+  d.AddMember(K_MSG_TYPE, MSG_SET_LICENSE_KEY, d.GetAllocator());
+  addString(d, K_SESSION_ID, session);
 
   addString(d, K_LICENSE_KEY, key);
-  std::string t = serializeJson(d);
 
+  const auto t = serializeJson(d);
+
+  // we're here which means the set_license_key was successful on replicas with correct
+  // user
   if (kafka_->send_message_confirm_local_receipt(uuid_str, t)) {
-    mapd_handler_->set_license_key(_return, session, key, nonce);
-  } else {
-    TMapDException ex;
-    ex.error_msg = "HA mode: message failed to be processed by the replica.";
-    LOG(ERROR) << ex.error_msg;
-    throw ex;
+    if (current_license_is_valid) {
+      Catalog_Namespace::SessionInfo session_info =
+          mapd_handler_->get_session_copy(session);
+
+      TSessionId session;
+      const auto user_name = session_info.get_currentUser().userName;
+      const auto db_name = session_info.getCatalog().getCurrentDB().dbName;
+      mapd_handler_->internal_connect(session, user_name, db_name);
+      TLicenseInfo license_info;
+      mapd_handler_->set_license_key(license_info, session, key, nonce);
+    } else {
+      // if license is not in valid period we simply set the license without
+      // checking/validating user
+      TLicenseInfo license_info;
+      mapd_handler_->license_claims_.setNewClaims(key, mapd_handler_->base_data_path_);
+    }
+    return;
   }
+  TMapDException ex;
+  ex.error_msg = "HA mode: message failed to be processed by the replica.";
+  LOG(ERROR) << ex.error_msg;
+  throw ex;
 }
 
 void HAHandler::get_license_claims(TLicenseInfo& _return,

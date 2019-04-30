@@ -471,8 +471,12 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
             // existing references. One way to do this is store a map of all objects
             // changing in-place in order to validate.
             auto currScaleType = getScaleTypeFromJSONObj(scale_item_loc);
+            auto currAccumRender = scalePtr->getAccumRender();
+            auto currAccumType = currAccumRender ? currAccumRender->getType()
+                                                 : AccumulatorType::kUndefined;
             QueryDataType rangeDataType;
             if (scalePtr->getType() != currScaleType ||
+                currAccumType != getScaleAccumulatorTypeFromJSONObj(scale_item_loc) ||
                 scalePtr->getDomainDataType() !=
                     getScaleDomainDataTypeFromJSONObj(
                         scale_item_loc, *_ctx, currScaleType) ||

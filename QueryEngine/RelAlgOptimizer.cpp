@@ -16,7 +16,8 @@
 
 #include "RelAlgOptimizer.h"
 #include "RexVisitor.h"
-#include "Shared/Logger.h"
+
+#include <glog/logging.h>
 
 #include <numeric>
 #include <string>

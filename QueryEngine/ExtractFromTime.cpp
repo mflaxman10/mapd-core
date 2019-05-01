@@ -18,7 +18,7 @@
 #include "../Shared/funcannotations.h"
 
 #ifndef __CUDACC__
-#include <cstdlib>  // abort()
+#include <glog/logging.h>
 #endif
 
 extern "C" NEVER_INLINE DEVICE int32_t extract_hour(const int64_t* tim_p) {

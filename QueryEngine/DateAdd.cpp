@@ -20,7 +20,7 @@
 #ifdef EXECUTE_INCLUDE
 
 #ifndef __CUDACC__
-#include <cstdlib>  // abort()
+#include <glog/logging.h>
 #endif
 
 DEVICE

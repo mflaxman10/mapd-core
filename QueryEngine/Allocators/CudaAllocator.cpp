@@ -20,7 +20,8 @@
 #include <DataMgr/DataMgr.h>
 #include <Shared/types.h>
 #include "../Rendering/RenderAllocator.h"
-#include "Shared/Logger.h"
+
+#include <glog/logging.h>
 
 CudaAllocator::CudaAllocator(Data_Namespace::DataMgr* data_mgr, const int device_id)
     : data_mgr_(data_mgr), device_id_(device_id) {

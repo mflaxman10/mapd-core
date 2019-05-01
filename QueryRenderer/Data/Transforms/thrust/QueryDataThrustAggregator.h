@@ -63,13 +63,13 @@ class BaseThrustOpEvaluator : public OpEvaluator {
   }
 
   static void checkSingleValueResults(const AggDataList& r) {
-    CHECK_EQ(r.size(), 1u);
+    CHECK_EQ(r.size(), 1);
     CHECK(r[0] != nullptr);
   }
 
   static void checkSingleValueResultsForMerge(const AggDataList& r1,
                                               const AggDataList& r2) {
-    CHECK_EQ(r1.size(), 1u);
+    CHECK_EQ(r1.size(), 1);
     CHECK_EQ(r2.size(), r1.size());
     CHECK(r1[0] != nullptr);
     CHECK(r2[0] != nullptr);

@@ -7,7 +7,6 @@
 #include <sqlext.h>
 #include <sqltypes.h>
 #include <array>
-#include <boost/program_options.hpp>
 #include <chrono>
 #include <exception>
 #include <future>
@@ -17,6 +16,8 @@
 #include <string>
 #include <thread>
 #include <vector>
+//#include "glog/logging.h"
+#include <boost/program_options.hpp>
 
 #include "base_tble.h"
 #include "gtest/gtest.h"

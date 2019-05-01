@@ -662,9 +662,10 @@ std::string to_string(const QueryBuffer::BufType value) {
   return "";
 }
 
-std::ostream& operator<<(std::ostream& os, const QueryBuffer::BufType value) {
-  os << to_string(value);
+}  // namespace QueryRenderer
+
+std::ostream& operator<<(std::ostream& os,
+                         const QueryRenderer::QueryBuffer::BufType value) {
+  os << ::QueryRenderer::to_string(value);
   return os;
 }
-
-}  // namespace QueryRenderer

@@ -33,4 +33,4 @@ if(ENABLE_CUDA)
 endif()
 
 target_include_directories(VegaRenderTest PRIVATE ${GFXDRIVER_INCLUDE_DIRS})
-target_link_libraries(VegaRenderTest ${VEGA_RENDER_TEST_LIBS} ${EXECUTE_TEST_LIBS})
+target_link_libraries(VegaRenderTest ${VEGA_RENDER_TEST_LIBS} QueryEngine QueryRenderer GfxDriver CsvImport QueryRunner DataMgr Chunk ${CMAKE_DL_LIBS} ${CUDA_LIBRARIES} ${LLVM_LINKER_FLAGS} ${CURSES_LIBRARIES})

@@ -5,6 +5,7 @@
 #include "StringDictionary.h"
 #include "gen-cpp/RemoteStringDictionary.h"
 
+#include <glog/logging.h>
 #include <thrift/protocol/TBinaryProtocol.h>
 #include <thrift/server/TThreadedServer.h>
 #include <thrift/transport/TBufferTransports.h>
@@ -18,7 +19,6 @@
 #include <regex>
 
 #include "MapDRelease.h"
-#include "Shared/Logger.h"
 #include "Shared/file_delete.h"
 #include "Shared/measure.h"
 
@@ -277,9 +277,6 @@ void parse_command_line(int argc, char** argv, std::string& base_path, int& port
                          ->implicit_value(true),
                      "Enable chache to store hashes in string dictionary server");
 
-  logger::LogOptions log_options(argv[0]);
-  desc.add(log_options.get_options());
-
   po::variables_map vm;
 
   po::store(po::command_line_parser(argc, argv).options(desc).run(), vm);
@@ -301,9 +298,14 @@ void parse_command_line(int argc, char** argv, std::string& base_path, int& port
               << std::endl;
     exit(1);
   }
+}
 
-  log_options.set_base_path(base_path);
-  logger::init(log_options);
+void init_logging(const std::string& base_path, char* argv0) {
+  const auto log_path = boost::filesystem::path(base_path) / "omnisci_log";
+  (void)boost::filesystem::create_directory(log_path);
+  FLAGS_log_dir = log_path.c_str();
+  FLAGS_logbuflevel = -1;
+  google::InitGoogleLogging(argv0);
 }
 
 void start_string_dictionary_server(const std::string& base_path, int port) {
@@ -340,6 +342,8 @@ int main(int argc, char** argv) {
   std::string base_path;
 
   parse_command_line(argc, argv, base_path, port);
+
+  init_logging(base_path, argv[0]);
 
   start_string_dictionary_server(base_path, port);
 

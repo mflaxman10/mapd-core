@@ -22,7 +22,6 @@
 #include "Parser/parser.h"
 #include "QueryEngine/CalciteAdapter.h"
 #include "Shared/ConfigResolve.h"
-#include "Shared/Logger.h"
 #include "Shared/MapDParameters.h"
 #include "bcrypt.h"
 #include "gen-cpp/CalciteServer.h"
@@ -30,6 +29,7 @@
 #include "QueryEngine/ExtensionFunctionsWhitelist.h"
 #include "QueryEngine/RelAlgExecutor.h"
 
+#include <glog/logging.h>
 #include <boost/filesystem/operations.hpp>
 #include <csignal>
 #include <random>
@@ -113,7 +113,7 @@ void mapd_signal_handler(int signal_number) {
   LOG(ERROR) << "Interrupt signal (" << signal_number << ") received.";
   calcite_shutdown_handler();
   // shut down logging force a flush
-  logger::shutdown();
+  google::ShutdownGoogleLogging();
   // terminate program
   if (signal_number == SIGTERM) {
     std::exit(EXIT_SUCCESS);
@@ -147,7 +147,7 @@ Catalog_Namespace::SessionInfo* get_session(
   Catalog_Namespace::DBMetadata db;
 
   register_signal_handler();
-  logger::set_once_fatal_func(&calcite_shutdown_handler);
+  google::InstallFailureFunction(&calcite_shutdown_handler);
 
   g_calcite = std::make_shared<Calcite>(-1, CALCITEPORT, db_path, 1024);
 

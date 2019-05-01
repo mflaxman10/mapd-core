@@ -17,8 +17,7 @@
 #ifndef DATE_DAYS_ENCODER_H
 #define DATE_DAYS_ENCODER_H
 
-#include "Shared/Logger.h"
-
+#include <glog/logging.h>
 #include <iostream>
 #include <memory>
 #include "AbstractBuffer.h"

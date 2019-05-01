@@ -10,7 +10,6 @@
 #include "VegaRenderTestCpuSetup.h"
 #endif  // HAVE_CUDA
 
-#include <Shared/Logger.h>
 #include <Shared/scope.h>
 
 #include <rapidjson/document.h>
@@ -502,10 +501,6 @@ int main(int argc, char* argv[]) {
   desc.add_options()(
       "inputs,i", po::value<std::vector<std::string>>(), "Input vega files to render");
 
-  logger::LogOptions log_options(argv[0]);
-  log_options.max_files_ = 0;  // stderr only by default
-  desc.add(log_options.get_options());
-
   po::positional_options_description p;
   p.add("inputs", -1);
 
@@ -526,7 +521,8 @@ int main(int argc, char* argv[]) {
 
   auto inputVegas = vm["inputs"].as<std::vector<std::string>>();
 
-  logger::init(log_options);
+  // setup google logging
+  google::InitGoogleLogging(argv[0]);
 
   // setup a custom log dir?
   // FLAGS_log_dir = "./LOGS";

@@ -119,8 +119,9 @@ class SessionInfo {
   std::string public_session_id() const;
 };
 
-std::ostream& operator<<(std::ostream& os, const SessionInfo& session_info);
-
 }  // namespace Catalog_Namespace
+
+std::ostream& operator<<(std::ostream& os,
+                         const Catalog_Namespace::SessionInfo& session_info);
 
 #endif /* SESSION_INFO_H */

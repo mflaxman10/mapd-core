@@ -103,11 +103,11 @@ void setSetting(IntSettingsMap& settings, const std::string& setting, int32_t va
 std::string to_string(const IntSetting value);
 std::string to_string(const IntConstant value);
 
-std::ostream& operator<<(std::ostream&, const IntSetting);
-std::ostream& operator<<(std::ostream&, const IntConstant);
-
 }  // namespace Settings
 
 }  // namespace GfxDriver
+
+std::ostream& operator<<(std::ostream& os, const GfxDriver::Settings::IntSetting value);
+std::ostream& operator<<(std::ostream& os, const GfxDriver::Settings::IntConstant value);
 
 #endif  // GFXDRIVER_SETTINGS_INTSETTINGS_H_

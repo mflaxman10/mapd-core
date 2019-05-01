@@ -192,19 +192,19 @@ QueryDataType convertToQueryDataType(const SQLTypeInfo& typeinfo) {
   return QueryDataType::INT;
 }
 
-std::ostream& operator<<(std::ostream& os, QueryDataType value) {
-  os << to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, QueryDataTableType value) {
-  os << to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, QueryDataTableBaseType value) {
-  os << to_string(value);
-  return os;
-}
-
 }  // namespace QueryRenderer
+
+std::ostream& operator<<(std::ostream& os, QueryRenderer::QueryDataType value) {
+  os << QueryRenderer::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, QueryRenderer::QueryDataTableType value) {
+  os << QueryRenderer::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, QueryRenderer::QueryDataTableBaseType value) {
+  os << QueryRenderer::to_string(value);
+  return os;
+}

@@ -1,8 +1,7 @@
 #ifndef RENDERER_ERROR_H_
 #define RENDERER_ERROR_H_
 
-#include "Shared/Logger.h"
-
+#include <glog/logging.h>
 #include <boost/filesystem.hpp>
 #include <stdexcept>
 #include <string>

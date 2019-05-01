@@ -15,10 +15,11 @@
  */
 
 #include "DateTruncate.h"
+#include "../Shared/unreachable.h"
 #include "ExtractFromTime.h"
 
 #ifndef __CUDACC__
-#include <cstdlib>  // abort()
+#include <glog/logging.h>
 #endif
 
 #include <ctime>

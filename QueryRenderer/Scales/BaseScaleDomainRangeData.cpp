@@ -34,7 +34,7 @@ void BaseScaleDomainRangeData::_subscribeToDataEvent(
     const QueryDataTableShPtr& dataRefPtr) {
   // setup callbacks for data updates
   CHECK(_prntScale);
-  CHECK_EQ(_dataRefSubscriptionId, RefCallbackId(0));
+  CHECK_EQ(_dataRefSubscriptionId, 0);
   auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataRefPtr);
   CHECK(dataJSONPtr);
   auto cb = std::bind(&BaseScaleDomainRangeData::_dataRefUpdateCB,

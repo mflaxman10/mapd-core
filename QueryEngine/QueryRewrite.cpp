@@ -17,7 +17,8 @@
 #include "QueryRewrite.h"
 #include "ExpressionRange.h"
 #include "ExpressionRewrite.h"
-#include "Shared/Logger.h"
+
+#include <glog/logging.h>
 
 RelAlgExecutionUnit QueryRewriter::rewrite(
     const RelAlgExecutionUnit& ra_exe_unit_in) const {

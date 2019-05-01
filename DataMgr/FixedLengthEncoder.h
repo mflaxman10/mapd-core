@@ -16,8 +16,7 @@
 
 #ifndef FIXED_LENGTH_ENCODER_H
 #define FIXED_LENGTH_ENCODER_H
-#include "Shared/Logger.h"
-
+#include <glog/logging.h>
 #include <iostream>
 #include <memory>
 #include <stdexcept>

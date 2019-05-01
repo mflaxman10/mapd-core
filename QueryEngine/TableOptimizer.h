@@ -19,7 +19,7 @@
 #include "Execute.h"
 
 #include <Shared/measure.h>
-#include "Shared/Logger.h"
+#include <glog/logging.h>
 
 /**
  * @brief Driver for running cleanup processes on a table.

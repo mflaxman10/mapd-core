@@ -17,7 +17,13 @@
 #ifndef INLINENULLVALUES_H
 #define INLINENULLVALUES_H
 
-#include "Logger.h"
+#ifndef __CUDACC__
+#include <glog/logging.h>
+#else
+#ifndef CHECK
+#include "../Shared/always_assert.h"
+#endif
+#endif  // __CUDACC__
 
 template <typename T>
 T inline_fp_null_value();

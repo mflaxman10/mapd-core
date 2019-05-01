@@ -17,8 +17,7 @@
 #ifndef SHARED_STRINGTRANSFORM_H
 #define SHARED_STRINGTRANSFORM_H
 
-#include "Logger.h"
-
+#include <glog/logging.h>
 #include <algorithm>
 #include <array>
 #include <boost/algorithm/string/predicate.hpp>

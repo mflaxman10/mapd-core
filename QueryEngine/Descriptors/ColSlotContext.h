@@ -24,7 +24,7 @@
 
 #pragma once
 
-#include "Shared/Logger.h"
+#include <glog/logging.h>
 
 #include <algorithm>
 #include <string>

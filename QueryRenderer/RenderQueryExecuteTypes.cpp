@@ -7,6 +7,7 @@
 
 #if LOG_COMPRESSOR_TIMES_AND_RATIO
 #include <Shared/measure.h>
+#include <glog/logging.h>
 #endif
 
 namespace QueryRenderer {
@@ -290,12 +291,12 @@ std::vector<uint32_t> RawPassData::getUncompressedAccumData(const int width,
     if (compressed_size) {
       CHECK_EQ(compressed_size, accumData.size());
       CHECK_LT(compressed_size, decompressed_size);
-      CHECK_EQ(decompressed_size % sizeof(uint32_t), 0u);
+      CHECK_EQ(decompressed_size % sizeof(uint32_t), 0);
       data.resize(decompressed_size / sizeof(uint32_t));
       compressor->decompress(
           accumData.data(), reinterpret_cast<uint8_t*>(data.data()), decompressed_size);
     } else {
-      CHECK_EQ(accumData.size() % sizeof(uint32_t), 0u);
+      CHECK_EQ(accumData.size() % sizeof(uint32_t), 0);
       data.resize(accumData.size() / sizeof(uint32_t));
       std::memcpy(data.data(), accumData.data(), accumData.size());
     }

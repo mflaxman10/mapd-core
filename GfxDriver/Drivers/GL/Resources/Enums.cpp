@@ -203,41 +203,43 @@ std::string to_string(const StorageQualifier value) {
   return "";
 }
 
-std::ostream& operator<<(std::ostream& os, const GLResourceType value) {
-  os << to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const GLBufferLayoutType value) {
-  os << to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const GLBufferAttrType value) {
-  os << to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const BufferAccessType value) {
-  os << to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const BufferAccessFreq value) {
-  os << to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const ShaderBlockLayoutType value) {
-  os << to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const StorageQualifier value) {
-  os << to_string(value);
-  return os;
-}
-
 }  // namespace GL
 
 }  // namespace GfxDriver
+
+std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::GLResourceType value) {
+  os << GfxDriver::GL::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os,
+                         const GfxDriver::GL::GLBufferLayoutType value) {
+  os << GfxDriver::GL::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::GLBufferAttrType value) {
+  os << GfxDriver::GL::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::BufferAccessType value) {
+  os << GfxDriver::GL::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::BufferAccessFreq value) {
+  os << GfxDriver::GL::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os,
+                         const GfxDriver::GL::ShaderBlockLayoutType value) {
+  os << GfxDriver::GL::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::StorageQualifier value) {
+  os << GfxDriver::GL::to_string(value);
+  return os;
+}

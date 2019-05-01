@@ -346,7 +346,7 @@ XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(
     return {false, std::vector<std::string>()};
   }
   auto dataResults = evalResult.getDataResults();
-  CHECK_EQ(dataResults.size(), 1u);
+  CHECK_EQ(dataResults.size(), 1);
   CHECK(dataResults[0]);
   CHECK(dataResults[0]->isVector());
   auto ids = dataResults[0]->getVectorVal<int>();

@@ -57,42 +57,42 @@ std::vector<TRenderDatum> OpEvaluator::mergeDistributedRenderStepOp(
   std::tie(type, args) = XformOp::deserializeOperatorAndProps(op_type);
   switch (type) {
     case OpType::COUNT:
-      CHECK_EQ(args.size(), 0u);
+      CHECK_EQ(args.size(), 0);
       merged_op = mergeOps<OpType::COUNT>(
           evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
     case OpType::COUNT_VALID:
-      CHECK_EQ(args.size(), 0u);
+      CHECK_EQ(args.size(), 0);
       merged_op = mergeOps<OpType::COUNT_VALID>(
           evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
     case OpType::COUNT_MISSING:
-      CHECK_EQ(args.size(), 0u);
+      CHECK_EQ(args.size(), 0);
       merged_op = mergeOps<OpType::COUNT_MISSING>(
           evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
     case OpType::SUM:
-      CHECK_EQ(args.size(), 0u);
+      CHECK_EQ(args.size(), 0);
       merged_op = mergeOps<OpType::SUM>(
           evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
     case OpType::SQDIFFSUM:
-      CHECK_EQ(args.size(), 0u);
+      CHECK_EQ(args.size(), 0);
       merged_op = mergeOps<OpType::SQDIFFSUM>(
           evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
     case OpType::MIN:
-      CHECK_EQ(args.size(), 0u);
+      CHECK_EQ(args.size(), 0);
       merged_op = mergeOps<OpType::MIN>(
           evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
     case OpType::MAX:
-      CHECK_EQ(args.size(), 0u);
+      CHECK_EQ(args.size(), 0);
       merged_op = mergeOps<OpType::MAX>(
           evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
     case OpType::DISTINCT:
-      CHECK_EQ(args.size(), 0u);
+      CHECK_EQ(args.size(), 0);
       merged_op = mergeOps<OpType::DISTINCT>(
           evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;

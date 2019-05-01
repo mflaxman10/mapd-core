@@ -55,9 +55,9 @@ bool isAggOpType(const OpType opType);
 bool isClientFacingOpType(const OpType opType);
 std::string getAggOpsAsStr();
 
-std::ostream& operator<<(std::ostream& os, const XformType value);
-std::ostream& operator<<(std::ostream& os, const OpType value);
-
 }  // namespace QueryRenderer
+
+std::ostream& operator<<(std::ostream& os, const QueryRenderer::XformType value);
+std::ostream& operator<<(std::ostream& os, const QueryRenderer::OpType value);
 
 #endif  // QUERYRENDERER_DATA_TRANSFORMS_ENUMS_H_

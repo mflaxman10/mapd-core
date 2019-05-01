@@ -20,7 +20,8 @@
 #include <chrono>
 #include <iomanip>
 #include <sstream>
-#include "Logger.h"
+
+#include <glog/logging.h>
 
 extern bool g_enable_debug_timer;
 

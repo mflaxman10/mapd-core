@@ -71,8 +71,6 @@ if(PREFER_STATIC_LIBS)
   endif()
 
   set(CUDA_USE_STATIC_CUDA_RUNTIME ON)
-else()
-  add_definitions("-DBOOST_LOG_DYN_LINK")
 endif()
 
 option(ENABLE_JAVA_REMOTE_DEBUG "Enable Java Remote Debug" OFF )
@@ -109,11 +107,6 @@ if(ENABLE_CUDA)
 else()
   set(CUDA_LIBRARIES "")
   set(MAPD_PACKAGE_FLAGS "${MAPD_PACKAGE_FLAGS}-cpu")
-endif()
-
-option(SUPPRESS_NULL_LOGGER_DEPRECATION_WARNINGS "Suppress NullLogger deprecated warnings.")
-if (SUPPRESS_NULL_LOGGER_DEPRECATION_WARNINGS)
-  add_definitions("-DSUPPRESS_NULL_LOGGER_DEPRECATION_WARNINGS")
 endif()
 
 option(ENABLE_CUDA_KERNEL_DEBUG "Enable debugging symbols for CUDA device Kernels" OFF)
@@ -160,9 +153,6 @@ if(ENABLE_FOLLY)
   find_package(Folly REQUIRED)
   include_directories(${Folly_INCLUDE_DIRS})
   add_definitions("-DHAVE_FOLLY")
-  #list(APPEND Folly_LIBRARIES crypto) # Fix undefined reference to symbol 'OPENSSL_cleanse@@OPENSSL_1_1_0'
-  #list(APPEND Folly_LIBRARIES iberty) # Fix undefined reference to `cplus_demangle_v3_callback'
-  list(APPEND Folly_LIBRARIES ${Glog_LIBRARIES})
 endif()
 
 find_package(Curses REQUIRED)
@@ -176,9 +166,9 @@ if(${CMAKE_SYSTEM_NAME} STREQUAL "Linux" AND (("${CMAKE_CXX_COMPILER_ID}" STREQU
     AND (CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 3.6 OR CMAKE_CXX_COMPILER_VERSION VERSION_EQUAL 3.6))
     OR ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 4.9)))
   add_definitions("-DHAS_SHARED_MUTEX")
-  find_package( Boost COMPONENTS log log_setup filesystem program_options regex system thread timer REQUIRED )
+  find_package( Boost COMPONENTS filesystem program_options regex system timer REQUIRED QUIET )
 else()
-  find_package( Boost COMPONENTS log log_setup filesystem program_options regex system thread timer REQUIRED )
+  find_package( Boost COMPONENTS filesystem program_options regex thread system timer REQUIRED QUIET )
   if(PREFER_STATIC_LIBS AND ${CMAKE_SYSTEM_NAME} STREQUAL "Linux")
     list(APPEND Boost_LIBRARIES rt)
     list(INSERT Boost_LIBRARIES 0 libboost-thread)

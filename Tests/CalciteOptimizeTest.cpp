@@ -1,3 +1,4 @@
+#include <glog/logging.h>
 #include <gtest/gtest.h>
 #include <boost/filesystem/operations.hpp>
 #include <csignal>
@@ -9,7 +10,6 @@
 #include "../Parser/parser.h"
 #include "../QueryRunner/QueryRunner.h"
 #include "Shared/MapDParameters.h"
-#include "TestHelpers.h"
 #include "gen-cpp/CalciteServer.h"
 
 #ifdef BASE_PATH
@@ -38,7 +38,7 @@ void mapd_signal_handler(int signal_number) {
   LOG(ERROR) << "Interrupt signal (" << signal_number << ") received.";
   calcite_shutdown_handler();
   // shut down logging force a flush
-  logger::shutdown();
+  google::ShutdownGoogleLogging();
   // terminate program
   if (signal_number == SIGTERM) {
     std::exit(EXIT_SUCCESS);
@@ -67,7 +67,7 @@ class CalciteOptimizeEnv : public ::testing::Environment {
     auto data_dir = base_path / "mapd_data";
 
     register_signal_handler();
-    logger::set_once_fatal_func(&calcite_shutdown_handler);
+    google::InstallFailureFunction(&calcite_shutdown_handler);
 
     g_calcite = std::make_shared<Calcite>(-1, c_calcite_port, base_path.string(), 1024);
     {
@@ -157,8 +157,8 @@ TEST_F(ViewObject, BasicTest) {
 }
 
 int main(int argc, char* argv[]) {
-  TestHelpers::init_logger_stderr_only(argc, argv);
   testing::InitGoogleTest(&argc, argv);
+  google::InitGoogleLogging(argv[0]);
   testing::AddGlobalTestEnvironment(new CalciteOptimizeEnv);
 
   int err{0};

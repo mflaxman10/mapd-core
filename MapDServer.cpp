@@ -35,7 +35,6 @@
 #include "MapDRelease.h"
 
 #include "Shared/Compressor.h"
-#include "Shared/Logger.h"
 #include "Shared/MapDParameters.h"
 #include "Shared/file_delete.h"
 #include "Shared/mapd_shared_ptr.h"
@@ -117,7 +116,7 @@ void mapd_signal_handler(int signal_number) {
   LOG(INFO) << "Interrupt signal (" << signal_number << ") received.\n";
   shutdown_handler();
   // shut down logging force a flush
-  logger::shutdown();
+  google::ShutdownGoogleLogging();
   // terminate program
   if (signal_number == SIGTERM) {
     std::exit(EXIT_SUCCESS);
@@ -242,10 +241,11 @@ namespace po = boost::program_options;
 
 class MapDProgramOptions {
  public:
-  MapDProgramOptions(char const* argv0) : log_options_(argv0) {
+  MapDProgramOptions() {
     fillOptions();
     fillAdvancedOptions();
   }
+
   int http_port = 6278;
   size_t reserved_gpu_mem = 1 << 27;
   std::string base_path;
@@ -303,15 +303,11 @@ class MapDProgramOptions {
  private:
   void fillOptions();
   void fillAdvancedOptions();
-  [[deprecated(
-      "Glog was replaced by boost.log. See source comments for more info.")]] void
-  temporarily_support_deprecated_log_options_201904();
 
   std::string compressor = std::string(BLOSC_LZ4HC_COMPNAME);
 
   po::options_description help_desc;
   po::options_description developer_desc;
-  logger::LogOptions log_options_;
   po::variables_map vm;
 
  public:
@@ -319,7 +315,7 @@ class MapDProgramOptions {
   std::vector<LeafHostInfo> string_leaves;
   Licensing::License license_claims;
 
-  boost::optional<int> parse_command_line(int argc, char const* const* argv);
+  bool parse_command_line(int argc, char** argv, int& return_code);
 };
 
 void MapDProgramOptions::fillOptions() {
@@ -436,6 +432,10 @@ void MapDProgramOptions::fillOptions() {
                           "Upperbound on the number of rows that should pass the filter "
                           "if the selectivity is less than "
                           "the high fraction threshold.");
+  help_desc.add_options()(
+      "flush-log",
+      po::value<bool>(&flush_log)->default_value(flush_log)->implicit_value(true),
+      R"(Immediately flush logs to disk. Set to false if this is a performance bottleneck.)");
   help_desc.add_options()("from-table-reordering",
                           po::value<bool>(&g_from_table_reordering)
                               ->default_value(g_from_table_reordering)
@@ -623,12 +623,6 @@ void MapDProgramOptions::fillOptions() {
                           po::value<std::string>(&mapd_parameters.ha_shared_data),
                           "Directory path to shared OmniSci directory. Enterprise only.");
 #endif  //  MAPD_EDITION_EE
-  help_desc.add_options()(
-      "flush-log",
-      po::value<bool>(&flush_log)->default_value(flush_log)->implicit_value(true),
-      R"(DEPRECATED - Immediately flush logs to disk. Set to false if this is a performance bottleneck.)"
-      " Replaced by log-auto-flush.");
-  help_desc.add(log_options_.get_options());
 }
 
 void MapDProgramOptions::fillAdvancedOptions() {
@@ -738,8 +732,9 @@ std::stringstream sanitize_config_file(std::ifstream& in) {
 
 }  // namespace
 
-boost::optional<int> MapDProgramOptions::parse_command_line(int argc,
-                                                            char const* const* argv) {
+bool MapDProgramOptions::parse_command_line(int argc, char** argv, int& return_code) {
+  return_code = 0;
+
   po::positional_options_description positional_options;
   positional_options.add("data", 1);
 
@@ -785,7 +780,8 @@ boost::optional<int> MapDProgramOptions::parse_command_line(int argc,
                 << std::endl
                 << std::endl;
       std::cout << help_desc << std::endl;
-      return 0;
+      return_code = 0;
+      return false;
     }
     if (vm.count("dev-options")) {
       std::cout << "Usage: omnisci_server <data directory path> [-p <port number>] "
@@ -793,7 +789,8 @@ boost::optional<int> MapDProgramOptions::parse_command_line(int argc,
                 << std::endl
                 << std::endl;
       std::cout << developer_desc << std::endl;
-      return 0;
+      return_code = 0;
+      return false;
     }
     if (vm.count("version")) {
       std::cout << "OmniSci Version: " << MAPD_RELEASE << std::endl;
@@ -805,12 +802,14 @@ boost::optional<int> MapDProgramOptions::parse_command_line(int argc,
     g_dynamic_watchdog_time_limit = dynamic_watchdog_time_limit;
   } catch (po::error& e) {
     std::cerr << "Usage Error: " << e.what() << std::endl;
-    return 1;
+    return_code = 1;
+    return false;
   }
 
   if (g_hll_precision_bits < 1 || g_hll_precision_bits > 16) {
     std::cerr << "hll-precision-bits must be between 1 and 16." << std::endl;
-    return 1;
+    return_code = 1;
+    return false;
   }
 
   boost::algorithm::trim_if(base_path, boost::is_any_of("\"'"));
@@ -818,7 +817,8 @@ boost::optional<int> MapDProgramOptions::parse_command_line(int argc,
   if (!boost::filesystem::exists(data_path)) {
     std::cerr << "OmniSci data directory does not exist at '" << base_path
               << "'. Run initdb " << base_path << std::endl;
-    return 1;
+    return_code = 1;
+    return false;
   }
 
   const auto lock_file = boost::filesystem::path(base_path) / "omnisci_server_pid.lck";
@@ -828,14 +828,16 @@ boost::optional<int> MapDProgramOptions::parse_command_line(int argc,
     auto err = std::string("Failed to open PID file ") + std::string(lock_file.c_str()) +
                std::string(". ") + strerror(errno) + ".";
     std::cerr << err << std::endl;
-    return 1;
+    return_code = 1;
+    return false;
   }
   if (lockf(pid_fd, F_TLOCK, 0) == -1) {
     auto err = std::string("Another OmniSci Server is using data directory ") +
                base_path + std::string(".");
     std::cerr << err << std::endl;
     close(pid_fd);
-    return 1;
+    return_code = 1;
+    return false;
   }
   if (ftruncate(pid_fd, 0) == -1) {
     auto err = std::string("Failed to truncate PID file ") +
@@ -843,33 +845,42 @@ boost::optional<int> MapDProgramOptions::parse_command_line(int argc,
                std::string(".");
     std::cerr << err << std::endl;
     close(pid_fd);
-    return 1;
+    return_code = 1;
+    return false;
   }
   if (write(pid_fd, pid.c_str(), pid.length()) == -1) {
     auto err = std::string("Failed to write PID file ") + std::string(lock_file.c_str()) +
                ". " + strerror(errno) + ".";
     std::cerr << err << std::endl;
     close(pid_fd);
-    return 1;
+    return_code = 1;
+    return false;
   }
 
-  temporarily_support_deprecated_log_options_201904();
-  if (verbose_logging && logger::Severity::DEBUG1 < log_options_.severity_) {
-    log_options_.severity_ = logger::Severity::DEBUG1;
+  const auto log_path = boost::filesystem::path(base_path) / "mapd_log";
+  (void)boost::filesystem::create_directory(log_path);
+  FLAGS_log_dir = log_path.c_str();
+  if (flush_log) {
+    FLAGS_logbuflevel = -1;
   }
-  log_options_.set_base_path(base_path);
-  logger::init(log_options_);
+  if (verbose_logging) {
+    FLAGS_v = 1;
+  }
+  // Initialize Google's logging library.
+  google::InitGoogleLogging(argv[0]);
 
   boost::algorithm::trim_if(db_query_file, boost::is_any_of("\"'"));
   if (db_query_file.length() > 0 && !boost::filesystem::exists(db_query_file)) {
     LOG(ERROR) << "File containing DB queries " << db_query_file << " does not exist.";
-    return 1;
+    return_code = 1;
+    return false;
   }
   const auto db_file =
       boost::filesystem::path(base_path) / "mapd_catalogs" / MAPD_DEFAULT_DB;
   if (!boost::filesystem::exists(db_file)) {
     LOG(ERROR) << "OmniSci database " << MAPD_DEFAULT_DB << " does not exist.";
-    return 1;
+    return_code = 1;
+    return false;
   }
 
   if (license_path.length() == 0) {
@@ -912,7 +923,8 @@ boost::optional<int> MapDProgramOptions::parse_command_line(int argc,
               << std::endl;
     // give users a 5 day grace period
     if (day_diff > (day_limit + 5)) {
-      return 2;
+      return_code = 2;
+      return false;
     }
   }
 #endif  // TIME_LIMITED_BUILD
@@ -921,12 +933,14 @@ boost::optional<int> MapDProgramOptions::parse_command_line(int argc,
     if (!validate_server()) {
       std::cerr << "License validation failed, please contact support@omnisci.com."
                 << std::endl;
-      return 2;
+      return_code = 2;
+      return false;
     }
   } catch (const std::exception& e) {
     std::cerr << "License validation failed, please contact support@omnisci.com: "
               << e.what() << std::endl;
-    return 2;
+    return_code = 2;
+    return false;
   }
 
   // add all parameters to be displayed on startup
@@ -967,7 +981,8 @@ boost::optional<int> MapDProgramOptions::parse_command_line(int argc,
 
     if (!boost::filesystem::exists(udf_file_name)) {
       LOG(ERROR) << "User defined function file " << udf_file_name << " does not exist.";
-      return 1;
+      return_code = 1;
+      return false;
     }
 
     LOG(INFO) << "User provided extension functions loaded from " << udf_file_name;
@@ -982,19 +997,22 @@ boost::optional<int> MapDProgramOptions::parse_command_line(int argc,
     LOG(INFO) << " HA group id " << mapd_parameters.ha_group_id;
     if (mapd_parameters.ha_unique_server_id.empty()) {
       LOG(ERROR) << "Starting server in HA mode --ha-unique-server-id must be set ";
-      return 5;
+      return_code = 5;
+      return false;
     } else {
       LOG(INFO) << " HA unique server id " << mapd_parameters.ha_unique_server_id;
     }
     if (mapd_parameters.ha_brokers.empty()) {
       LOG(ERROR) << "Starting server in HA mode --ha-brokers must be set ";
-      return 6;
+      return_code = 6;
+      return false;
     } else {
       LOG(INFO) << " HA brokers " << mapd_parameters.ha_brokers;
     }
     if (mapd_parameters.ha_shared_data.empty()) {
       LOG(ERROR) << "Starting server in HA mode --ha-shared-data must be set ";
-      return 7;
+      return_code = 7;
+      return false;
     } else {
       LOG(INFO) << " HA shared data is " << mapd_parameters.ha_shared_data;
     }
@@ -1022,31 +1040,20 @@ boost::optional<int> MapDProgramOptions::parse_command_line(int argc,
   boost::algorithm::trim_if(mapd_parameters.ssl_key_file, boost::is_any_of("\"'"));
   boost::algorithm::trim_if(mapd_parameters.ssl_trust_store, boost::is_any_of("\"'"));
 
-  return boost::none;
-}
-
-// Deprecation plan.
-// Once users have updated their options to not use flush_log:
-//  - Delete this function.
-//  - Delete MapDProgramOptions::flush_log and all references to it.
-//    (Replaced by LogOptions::auto_flush_.)
-void MapDProgramOptions::temporarily_support_deprecated_log_options_201904() {
-  if (!flush_log) {
-    log_options_.auto_flush_ = false;
-  }
+  return true;
 }
 
 int main(int argc, char** argv) {
-  MapDProgramOptions prog_config_opts(argv[0]);
+  MapDProgramOptions prog_config_opts;
+  int return_code = 0;
 
-  if (auto return_code = prog_config_opts.parse_command_line(argc, argv)) {
-    return *return_code;
-  }
-
+  if (!prog_config_opts.parse_command_line(argc, argv, return_code)) {
+    return return_code;
+  };
   // rudimetary signal handling to try to guarantee the logging gets flushed to
   // files on shutdown
   register_signal_handler();
-  logger::set_once_fatal_func(&shutdown_handler);
+  google::InstallFailureFunction(&shutdown_handler);
 
   // start background thread to clean up _DELETE_ME files
   std::atomic<bool> running{true};

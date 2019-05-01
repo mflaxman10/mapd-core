@@ -24,7 +24,7 @@
 #include "QueryEngine/TargetMetaInfo.h"
 #include "gen-cpp/MapD.h"
 
-#include "Shared/Logger.h"
+#include <glog/logging.h>
 
 namespace Catalog_Namespace {
 class SessionInfo;

@@ -1,3 +1,4 @@
+#include <glog/logging.h>
 #include <thrift/protocol/TBinaryProtocol.h>
 #include <thrift/transport/TBufferTransports.h>
 #include <thrift/transport/TSocket.h>
@@ -10,7 +11,6 @@
 #include "MapDServer.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryEngine/ResultSet.h"
-#include "Shared/Logger.h"
 #include "Shared/mapd_shared_ptr.h"
 #include "Shared/scope.h"
 #include "gen-cpp/MapD.h"

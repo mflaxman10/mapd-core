@@ -10,8 +10,8 @@
 #include <glbinding/gl/types.h>
 #include "../State/GLBindState.h"
 
+#include <glog/logging.h>
 #include <thread>
-#include "Shared/Logger.h"
 
 namespace GfxDriver {
 namespace GL {

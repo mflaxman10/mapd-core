@@ -18,7 +18,8 @@
 
 #include "RelAlgExecutor.h"
 #include "ResultSet.h"
-#include "Shared/Logger.h"
+
+#include <glog/logging.h>
 
 SpeculativeTopNMap::SpeculativeTopNMap() : unknown_(0) {}
 

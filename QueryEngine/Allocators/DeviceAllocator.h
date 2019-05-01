@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include "Shared/Logger.h"
+#include <glog/logging.h>
 
 #ifdef HAVE_CUDA
 #include <cuda.h>

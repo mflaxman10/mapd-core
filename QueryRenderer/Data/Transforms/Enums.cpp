@@ -171,14 +171,14 @@ std::string getAggOpsAsStr() {
       [](const OpType val) { return isClientFacingOpType(val) && isAggOpType(val); });
 }
 
-std::ostream& operator<<(std::ostream& os, const XformType value) {
-  os << to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const OpType value) {
-  os << to_string(value);
-  return os;
-}
-
 }  // namespace QueryRenderer
+
+std::ostream& operator<<(std::ostream& os, const QueryRenderer::XformType value) {
+  os << QueryRenderer::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const QueryRenderer::OpType value) {
+  os << QueryRenderer::to_string(value);
+  return os;
+}

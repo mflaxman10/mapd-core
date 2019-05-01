@@ -355,7 +355,7 @@ std::string build_hittest_projection_query(
   // TODO(alex): fix potential SQL injection issues?
   auto projection = boost::algorithm::join(col_names, ", ");
 
-  CHECK_GT(rowid_info.size(), 0u);
+  CHECK_GT(rowid_info.size(), 0);
 
   auto itr = rowid_info.begin();
   std::string filter = "(" + itr->first + "=" + std::to_string(itr->second);
@@ -566,7 +566,7 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
                                       render_info,
                                       render_query_type);
 
-  CHECK_GT(rtnData.query_parse_data.referenced_tables.phys_tables.size(), 0u);
+  CHECK_GT(rtnData.query_parse_data.referenced_tables.phys_tables.size(), 0);
 
   return rtnData;
 }
@@ -875,7 +875,7 @@ void MapDRenderHandler::render_vega(
                                                   *render_info,
                                                   render_query_type);
 
-          CHECK_GT(rtnData.query_parse_data.referenced_tables.phys_tables.size(), 0u);
+          CHECK_GT(rtnData.query_parse_data.referenced_tables.phys_tables.size(), 0);
           return rtnData;
         },
         compression_level,
@@ -943,7 +943,7 @@ void MapDRenderHandler::render_vega(
                                               *render_info,
                                               render_query_type);
 
-          CHECK_GT(rtnData.query_parse_data.referenced_tables.phys_tables.size(), 0u);
+          CHECK_GT(rtnData.query_parse_data.referenced_tables.phys_tables.size(), 0);
           return rtnData;
         },
         compression_level,
@@ -1302,7 +1302,7 @@ void MapDRenderHandler::get_result_row_for_pixel(
           auto result_row_ptr = hittest_cache_results.result_set_ptr;
           const auto& result_targets = hittest_cache_results.result_targets;
           auto& all_table_info = hittest_cache_results.hittest_table_info;
-          CHECK_GT(all_table_info.size(), 0u);
+          CHECK_GT(all_table_info.size(), 0);
           auto is_projection_query = hittest_cache_results.is_projection_query;
 
           if (!result_row_ptr || !result_targets.size()) {

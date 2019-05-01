@@ -18,11 +18,12 @@
 #include <iostream>
 #include <string>
 #include <thread>
-#include "Shared/Logger.h"
 #include "rapidjson/document.h"
 #include "rapidjson/error/en.h"
 #include "rapidjson/stringbuffer.h"
 #include "rapidjson/writer.h"
+
+#include <glog/logging.h>
 
 template <typename K>
 inline K deserializeThrift(const char* cstr, size_t len, K obj) {

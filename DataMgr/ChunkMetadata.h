@@ -20,7 +20,7 @@
 #include <cstddef>
 #include "../Shared/sqltypes.h"
 
-#include "Shared/Logger.h"
+#include <glog/logging.h>
 
 struct ChunkStats {
   Datum min;

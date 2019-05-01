@@ -7,11 +7,11 @@ set(shared_source_files
     Compressor.cpp
     SysInfo.cpp
     File.cpp
-    Logger.cpp
 )
 
 add_library(Shared ${shared_source_files})
 target_link_libraries(Shared ${BLOSC_LIBRARIES})
 
+find_package(Boost COMPONENTS filesystem system REQUIRED QUIET)
 add_library(ThriftClient ThriftClient.cpp)
 target_link_libraries(ThriftClient ${Thrift_LIBRARIES} ${Boost_LIBRARIES})

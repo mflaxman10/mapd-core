@@ -1719,7 +1719,6 @@ void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstance& gfxDriv
   // create renderer settings that will be compatible with the window's settings.
   RendererSettings rendererSettings(windowSettings);
 
-  RootPerGpuData* gpuDataPtr;
   uint32_t endDevice = startGpu + numGpus;
   uint32_t startDevice = startGpu;
 
@@ -1733,12 +1732,7 @@ void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstance& gfxDriv
         gfxDriver.createDeviceContext(windowSettings, rendererSettings),
         qrm->getShaderManager()));
 
-    gpuDataPtr = itr.first->get();
-    // TODO(scb): deviceID
-    gpuDataPtr->deviceContextPtr =
-        gfxDriver.createDeviceContext(windowSettings, rendererSettings);
-
-    auto& deviceContextPtr = gpuDataPtr->getDeviceContext();
+    auto& deviceContextPtr = itr.first->get()->getDeviceContext();
     ctx_guard.activate(&deviceContextPtr);
 
 #if defined(HAVE_CUDA) && defined(MAPDGL)

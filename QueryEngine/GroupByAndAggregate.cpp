@@ -1719,7 +1719,8 @@ std::vector<llvm::Value*> GroupByAndAggregate::codegenAggArg(
                                     bool const fetch_columns) -> LLVMValueVector {
         const auto target_lvs =
             executor_->codegen(selected_target_expr, fetch_columns, co);
-        CHECK_EQ(target_ti.get_physical_coord_cols(), target_lvs.size());
+        CHECK_EQ(static_cast<size_t>(target_ti.get_physical_coord_cols()),
+                 target_lvs.size());
 
         const auto i32_ty = get_int_type(32, executor_->cgen_state_->context_);
         const auto i8p_ty =

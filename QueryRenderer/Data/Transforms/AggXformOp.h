@@ -22,18 +22,18 @@ class AggOp : public XformOp {
     result_type operator()(const XformOpShPtr& xformop) {
       CHECK(xformop);
       const auto& inputs = xformop->getInputs();
-      CHECK_EQ(inputs.size(), 1);
+      CHECK_EQ(inputs.size(), 1u);
       return inputs.begin()->attrName;
     }
   };
 
   CudaMappedBuffers::InputInfo getInputInfo() const {
-    CHECK_EQ(_inputs.size(), 1);
+    CHECK_EQ(_inputs.size(), 1u);
     return *(_inputs.begin());
   }
 
   std::string getInputAttrName() const {
-    CHECK_EQ(_inputs.size(), 1);
+    CHECK_EQ(_inputs.size(), 1u);
     return _inputs.begin()->attrName;
   }
 

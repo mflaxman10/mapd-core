@@ -1,5 +1,4 @@
 #include "SamlServer.h"
-#include <glog/logging.h>
 #include <saml/SAMLConfig.h>
 #include <saml/binding/SecurityPolicy.h>
 #include <saml/binding/SecurityPolicyRule.h>
@@ -24,6 +23,7 @@
 #include <fstream>
 #include <sstream>
 #include "Catalog/Catalog.h"
+#include "Shared/Logger.h"
 
 using namespace opensaml;
 using namespace opensaml::saml2;

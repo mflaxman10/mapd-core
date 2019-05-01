@@ -34,9 +34,9 @@
 #include "PopulateTableRandom.h"
 #include "ScanTable.h"
 #include "Shared/MapDParameters.h"
+#include "TestHelpers.h"
 #include "boost/filesystem.hpp"
 #include "boost/program_options.hpp"
-#include "glog/logging.h"
 #include "gtest/gtest.h"
 
 using namespace std;
@@ -66,7 +66,7 @@ void mapd_signal_handler(int signal_number) {
   LOG(ERROR) << "Interrupt signal (" << signal_number << ") received.";
   calcite_shutdown_handler();
   // shut down logging force a flush
-  google::ShutdownGoogleLogging();
+  logger::shutdown();
   // terminate program
   if (signal_number == SIGTERM) {
     std::exit(EXIT_SUCCESS);
@@ -96,7 +96,7 @@ class SQLTestEnv : public ::testing::Environment {
     DBMetadata db;
 
     register_signal_handler();
-    google::InstallFailureFunction(&calcite_shutdown_handler);
+    logger::set_once_fatal_func(&calcite_shutdown_handler);
 
     g_calcite = std::make_shared<Calcite>(-1, CALCITEPORT, data_dir.string(), 1024);
     {
@@ -445,7 +445,7 @@ TEST(DataLoad, NumbersTable_Parallel_CreateDropCreateTable_InsertRows) {
 }
 
 int main(int argc, char* argv[]) {
-  google::InitGoogleLogging(argv[0]);
+  TestHelpers::init_logger_stderr_only(argc, argv);
   ::testing::InitGoogleTest(&argc, argv);
   ::testing::AddGlobalTestEnvironment(new SQLTestEnv);
 

@@ -15,7 +15,6 @@
  */
 
 #include "InsertOrderFragmenter.h"
-#include <glog/logging.h>
 #include <boost/lexical_cast.hpp>
 #include <cassert>
 #include <cmath>
@@ -28,6 +27,7 @@
 #include "../DataMgr/LockMgr.h"
 #include "../Shared/checked_alloc.h"
 #include "../Shared/thread_count.h"
+#include "Shared/Logger.h"
 
 #define DROP_FRAGMENT_FACTOR \
   0.97  // drop to 97% of max so we don't keep adding and dropping fragments

@@ -7,10 +7,10 @@
 
 #include "LdapServer.h"
 
-#include <glog/logging.h>
 #include <lber.h>
 #include <boost/regex.hpp>
 #include "Catalog/Catalog.h"
+#include "Shared/Logger.h"
 
 LdapServer::LdapServer() {
   LOG(INFO) << "No LDAP server defined, will not attempt to authenticate via ldap";

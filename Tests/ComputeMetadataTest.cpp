@@ -21,7 +21,6 @@
 #include "../QueryEngine/TableOptimizer.h"
 #include "../QueryRunner/QueryRunner.h"
 
-#include <glog/logging.h>
 #include <gtest/gtest.h>
 #include <string>
 
@@ -524,7 +523,7 @@ TEST_F(MetadataUpdate, DeleteReset) {
 }
 
 int main(int argc, char** argv) {
-  google::InitGoogleLogging(argv[0]);
+  TestHelpers::init_logger_stderr_only(argc, argv);
   testing::InitGoogleTest(&argc, argv);
   g_session.reset(QueryRunner::get_session(BASE_PATH));
 

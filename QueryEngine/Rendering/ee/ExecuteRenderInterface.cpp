@@ -1658,7 +1658,7 @@ void renderLegacyPolygonsNonInsitu(::QueryRenderer::QueryRenderManager& render_m
         CHECK_LT(output_row_idx, row_count);
 
         // first vertex for this row?
-        CHECK_LT(rowid, firstVertPerRowPtr->size());
+        CHECK_LT(static_cast<size_t>(rowid), firstVertPerRowPtr->size());
         size_t first_vert_idx = firstVertPerRowPtr->at(rowid);
 
         // first poly slot for this row?
@@ -1959,7 +1959,7 @@ void renderResultPolygonsNonInsitu(::QueryRenderer::QueryRenderManager& render_m
                                    const int polygeo_idx) {
   // which GPU are we rendering on?
   CHECK_GE(polygeo_idx, 0);
-  CHECK_LE(polygeo_idx, result_targets.size());
+  CHECK_LE(static_cast<size_t>(polygeo_idx), result_targets.size());
 
   // set the appropriate poly return type from the result set
   rows->setGeoReturnType(ResultSet::GeoReturnType::GeoTargetValue);
@@ -2781,7 +2781,7 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
     // @TODO make this work for all query types
     // currently only works for simple whole-table projections
     // also breaks with multi-fragment tables
-    CHECK_EQ(num_query_output_buffer_bytes % query_output_buffer_stride, 0)
+    CHECK_EQ(num_query_output_buffer_bytes % query_output_buffer_stride, 0u)
         << "NQOBB=" << num_query_output_buffer_bytes
         << ", QOBS=" << query_output_buffer_stride;
     uint32_t query_output_buffer_row_count =

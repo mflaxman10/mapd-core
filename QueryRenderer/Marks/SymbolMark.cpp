@@ -818,7 +818,7 @@ void SymbolMark::_updateShader() {
                                   GfxDriver::ShaderStage::kGeometry)));
 #endif
       }
-      CHECK_GT(itr.second.extraStrokeShaders.size(), 0);
+      CHECK_GT(itr.second.extraStrokeShaders.size(), 0u);
       itr.second.strokeShaderPtr = itr.second.extraStrokeShaders[0];
     }
   }

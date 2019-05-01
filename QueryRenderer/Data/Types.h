@@ -197,10 +197,10 @@ struct QueryDataTypeSelector<QueryDataType::POLYGON_DOUBLE> {
   using type = double;
 };
 
-}  // namespace QueryRenderer
+std::ostream& operator<<(std::ostream&, QueryDataType);
+std::ostream& operator<<(std::ostream&, QueryDataTableType);
+std::ostream& operator<<(std::ostream&, QueryDataTableBaseType);
 
-std::ostream& operator<<(std::ostream& os, QueryRenderer::QueryDataType value);
-std::ostream& operator<<(std::ostream& os, QueryRenderer::QueryDataTableType value);
-std::ostream& operator<<(std::ostream& os, QueryRenderer::QueryDataTableBaseType value);
+}  // namespace QueryRenderer
 
 #endif  // QUERYRENDERER_DATA_TYPES_H_

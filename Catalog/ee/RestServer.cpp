@@ -1,5 +1,5 @@
 #include "RestServer.h"
-#include <glog/logging.h>
+#include "Shared/Logger.h"
 #include "cpr/cpr.h"
 #include "rapidjson/document.h"
 

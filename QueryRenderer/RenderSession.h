@@ -31,9 +31,8 @@ struct RenderSession {
 
 size_t hash_value(const RenderSession& render_session);
 
-}  // namespace QueryRenderer
+std::ostream& operator<<(std::ostream& os, const RenderSession& render_session);
 
-std::ostream& operator<<(std::ostream& os,
-                         const QueryRenderer::RenderSession& render_session);
+}  // namespace QueryRenderer
 
 #endif  // QUERYRENDERER_RENDERSESSION_H_

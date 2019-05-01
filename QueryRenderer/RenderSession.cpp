@@ -36,10 +36,9 @@ size_t hash_value(const RenderSession& render_session) {
   ::boost::hash_combine(seed, render_session.widget_id);
   return seed;
 }
-}  // namespace QueryRenderer
 
-std::ostream& operator<<(std::ostream& os,
-                         const QueryRenderer::RenderSession& render_session) {
+std::ostream& operator<<(std::ostream& os, const RenderSession& render_session) {
   os << std::string(render_session);
   return os;
 }
+}  // namespace QueryRenderer

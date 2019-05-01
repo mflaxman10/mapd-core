@@ -1,5 +1,4 @@
 #include "Licensing/Licensing.h"
-#include <glog/logging.h>
 #include <boost/algorithm/string.hpp>
 #include <boost/algorithm/string/regex.hpp>
 #include <boost/filesystem.hpp>
@@ -8,6 +7,7 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include "Shared/Logger.h"
 #include "Shared/mapd_shared_mutex.h"
 #include "libjwt.h"
 #include "rapidjson/document.h"

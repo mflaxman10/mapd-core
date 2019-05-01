@@ -17,13 +17,12 @@
 #include "../RenderAllocator.h"
 #include "../../../Shared/checked_alloc.h"
 #include "../../GpuInitGroups.h"
+#include "Shared/Logger.h"
 
 #ifdef HAVE_RENDERING
 #include <QueryRenderer/QueryDataLayout.h>
 #include <QueryRenderer/QueryRenderManager.h>
 #endif  // HAVE_RENDERING
-
-#include <glog/logging.h>
 
 OutOfRenderMemory::OutOfRenderMemory(const size_t device_id,
                                      const size_t total_bytes,
@@ -68,7 +67,7 @@ int8_t* RenderAllocator::alloc(const size_t bytes) {
   std::lock_guard<std::mutex> alloc_lock(*alloc_mtx_ptr_);
 
   if (!preallocated_ptr_) {
-    CHECK_EQ(crt_allocated_bytes_, 0);
+    CHECK_EQ(crt_allocated_bytes_, 0u);
     throw OutOfRenderMemory(device_id_, preallocated_size_, bytes);
   }
 

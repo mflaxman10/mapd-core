@@ -378,7 +378,7 @@ class RenderProperty : public BaseRenderProperty {
 
   void _setupScaleCB(const ScaleShPtr& scalePtr) {
     // setup callbacks for scale updates
-    CHECK_EQ(_scaleRefSubscriptionId, 0);
+    CHECK_EQ(_scaleRefSubscriptionId, RefCallbackId(0));
     auto cb = std::bind(&RenderProperty<T, numComponents>::_scaleRefUpdateCB,
                         this,
                         std::placeholders::_1,

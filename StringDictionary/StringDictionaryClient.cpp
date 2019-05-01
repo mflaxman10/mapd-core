@@ -1,7 +1,7 @@
 #include "StringDictionaryClient.h"
+#include "Shared/Logger.h"
 #include "Shared/mapd_shared_ptr.h"
 
-#include <glog/logging.h>
 #include <thrift/protocol/TBinaryProtocol.h>
 #include <thrift/transport/TBufferTransports.h>
 #include <thrift/transport/TSocket.h>

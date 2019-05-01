@@ -252,16 +252,15 @@ std::string to_string(const BufferAccessFreq value);
 std::string to_string(const ShaderBlockLayoutType value);
 std::string to_string(const StorageQualifier value);
 
+std::ostream& operator<<(std::ostream&, const GLResourceType);
+std::ostream& operator<<(std::ostream&, const GLBufferLayoutType);
+std::ostream& operator<<(std::ostream&, const GLBufferAttrType);
+std::ostream& operator<<(std::ostream&, const BufferAccessType);
+std::ostream& operator<<(std::ostream&, const BufferAccessFreq);
+std::ostream& operator<<(std::ostream&, const ShaderBlockLayoutType);
+std::ostream& operator<<(std::ostream&, const StorageQualifier);
+
 }  // namespace GL
 }  // namespace GfxDriver
-
-std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::GLResourceType value);
-std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::GLBufferLayoutType value);
-std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::GLBufferAttrType value);
-std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::BufferAccessType value);
-std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::BufferAccessFreq value);
-std::ostream& operator<<(std::ostream& os,
-                         const GfxDriver::GL::ShaderBlockLayoutType value);
-std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::StorageQualifier value);
 
 #endif  // GFXDRIVER_GL_RESOURCES_ENUMS_H_

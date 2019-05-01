@@ -20,10 +20,10 @@
 #include "GpuInitGroups.h"
 #include "GpuMemUtils.h"
 #include "ResultSet.h"
+#include "Shared/Logger.h"
 #include "StreamingTopN.h"
 
 #include <Shared/checked_alloc.h>
-#include <glog/logging.h>
 
 namespace {
 
@@ -374,7 +374,7 @@ void QueryMemoryInitializer::initColumnarGroups(
   int32_t init_val_idx = 0;
   for (int32_t i = 0; i < agg_col_count; ++i) {
     if (query_mem_desc.getPaddedColumnWidthBytes(i) > 0) {
-      CHECK_LT(init_val_idx, init_vals.size());
+      CHECK_LT(static_cast<size_t>(init_val_idx), init_vals.size());
       switch (query_mem_desc.getPaddedColumnWidthBytes(i)) {
         case 1:
           buffer_ptr = initColumnarBuffer<int8_t>(

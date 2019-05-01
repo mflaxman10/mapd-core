@@ -91,16 +91,16 @@ std::string to_string(const IntSetting value) {
   return "";
 }
 
+std::ostream& operator<<(std::ostream& os, const IntSetting value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const IntConstant value) {
+  os << to_string(value);
+  return os;
+}
+
 }  // namespace Settings
 
 }  // namespace GfxDriver
-
-std::ostream& operator<<(std::ostream& os, const GfxDriver::Settings::IntSetting value) {
-  os << to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const GfxDriver::Settings::IntConstant value) {
-  os << to_string(value);
-  return os;
-}

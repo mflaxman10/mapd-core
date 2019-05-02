@@ -7,6 +7,7 @@ set(shared_source_files
     Compressor.cpp
     SysInfo.cpp
     File.cpp
+    StackTrace.cpp
 )
 
 add_library(Shared ${shared_source_files})

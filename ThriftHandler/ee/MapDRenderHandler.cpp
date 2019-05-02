@@ -858,7 +858,6 @@ void MapDRenderHandler::render_vega(
                 render_info->row_set_mem_owner);
           }
 
-          // aggregator queries will not run in-situ
           render_info->setInSituDataIfUnset(false);
           if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::NONE) {
             init_render_allocator(
@@ -1068,13 +1067,20 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
              const std::string& query_str,
              const ::QueryRenderer::JSONLocation* data_loc,
              QueryRenderer::RenderQuerySpecialtyType render_query_type =
-                 QueryRenderer::RenderQuerySpecialtyType::NONE) {
+                 QueryRenderer::RenderQuerySpecialtyType::NONE,
+             bool force_noninsitu_render = false) {
         // reset any layouts from prior executions
         // use more relaxed logic to disallow in-situ for polys
         // should be possible for points only, but not yet (breaks hit-testing)
         const bool disallow_in_situ_only_if_final_ED_is_aggregate =
             render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
         render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
+
+        // if we're trying in-situ, init the render allocator, otherwise force
+        // non-in-situ
+        if (force_noninsitu_render) {
+          render_info->setForceNonInSituData();
+        }
 
         std::string query_ra;
         render_timer.query_parse_time_ms += measure<>::execution(

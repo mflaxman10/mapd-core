@@ -42,7 +42,8 @@ class PendingRenderClosure {
                                            Executor*,
                                            const std::string&,
                                            const ::QueryRenderer::JSONLocation*,
-                                           const RenderQuerySpecialtyType)>;
+                                           const RenderQuerySpecialtyType,
+                                           const bool force_noninsitu_render)>;
 
   static PendingRenderClosure* create(const int64_t node_idx,
                                       std::unique_ptr<RelAlgExecutor>& ra_executor,

@@ -28,23 +28,17 @@ PendingRenderClosure::PendingRenderClosure(const int64_t id,
     render_manager_->_cleanupDistributedRender(*render_info_->render_session);
   }));
 
-  auto my_parse_cb = std::bind(query_parse_cb_,
-                               render_info_->getSessionInfo(),
-                               render_info_.get(),
-                               std::placeholders::_1,
-                               std::placeholders::_2,
-                               std::placeholders::_3,
-                               std::placeholders::_4,
-                               std::placeholders::_5);
+  auto my_parse_cb = [&](auto&&... args) {
+    return query_parse_cb_(render_info_->getSessionInfo(),
+                           render_info_.get(),
+                           std::forward<decltype(args)>(args)...);
+  };
 
-  auto my_exec_cb = std::bind(query_exec_cb_,
-                              render_info_->getSessionInfo(),
-                              render_info_.get(),
-                              std::placeholders::_1,
-                              std::placeholders::_2,
-                              std::placeholders::_3,
-                              std::placeholders::_4,
-                              std::placeholders::_5);
+  auto my_exec_cb = [&](auto&&... args) {
+    return query_exec_cb_(render_info_->getSessionInfo(),
+                          render_info_.get(),
+                          std::forward<decltype(args)>(args)...);
+  };
 
   render_manager_->_setDistributedExecutionParamsInternal(render_info_->render_session,
                                                           ra_executor_->getExecutor(),

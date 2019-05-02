@@ -79,12 +79,6 @@ bool BaseScale::updateFromJSONObj(const JSONLocation& json_loc) {
     // TODO(scb): Ideally this call can be moved out of BaseScale and handled by QRC
     const bool accumUpdated = _updateAccumulatorFromJSONObj(json_loc);
 
-    if (propsChanged && _accumRender != nullptr) {
-      // Let the accumulation renderer know if any properties changed so it can rebuild
-      // the second pass shader
-      _accumRender->setScalePropsChanged();
-    }
-
     changed = changed || accumUpdated || propsChanged;
     QueryDataType dtype = getDomainDataType();
     RUNTIME_EX_ASSERT(
@@ -95,6 +89,14 @@ bool BaseScale::updateFromJSONObj(const JSONLocation& json_loc) {
             "Density accumulator scales must have floats/doubles as its domain "
             "values which are used as percentages of the final accumulation "
             "counts."));
+
+    if (_accumRender != nullptr) {
+      // Let the accumulation render do any processing/validation post json update.
+      // Also let the accumulation render know if any properties changed so it can rebuild
+      // the second pass shader
+      // TODO(croot): Would this be better if it were a pull system rather than a push?
+      _accumRender->postScaleUpdateFromJSONObj(propsChanged);
+    }
   } else if (_jsonPath != json_loc.getPathRef()) {
     _drChangedFlags = ScaleDRChangedFlags::kNone;
     _domainDataPtr->updateJSONPath(json_loc.getPathRef(), false);

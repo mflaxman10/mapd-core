@@ -37,9 +37,10 @@ class ScaleAccumRender {
   // return true to indicate the accumulator changed (will trigger shader rebuild)
   bool updateFromJSONObj(const JSONLocation& json_loc);
 
+  void postScaleUpdateFromJSONObj(const bool scale_props_changed);
+
   // validity
   bool hasTypeChanged() const { return _typeChanged; }
-  void setScalePropsChanged() { _scalePropsChanged = true; }
   bool hasNumTexturesChanged() const { return _numTexturesChanged; }
   bool hasPctAccumChanged() const { return _pctAccumChanged; }
   void resetChangedFlags();
@@ -112,6 +113,23 @@ class ScaleAccumRender {
   bool _numValsChanged;
   bool _numTexturesChanged;
 
+  // dirty flag for the accum 2nd pass shader
+  bool _shaderDirty;
+
+  // changed flags that affect the accum 2nd pass shader
+  void _setTypeChanged() {
+    _shaderDirty = true;
+    _typeChanged = true;
+  }
+  void _setScalePropsChanged() {
+    _shaderDirty = true;
+    _scalePropsChanged = true;
+  }
+  void _setNumValsChanged() {
+    _shaderDirty = true;
+    _numValsChanged = true;
+  }
+
   uint8_t _numMinStdDev;
   uint32_t _minDensity;
   bool _findMinDensity;
@@ -157,8 +175,6 @@ class ScaleAccumRender {
                                                                   bool isUsingTexArray);
   void _buildSubroutineBindings(GfxDriver::ShaderManager::Builder& builder,
                                 bool isUsingTexArray);
-  bool _isShaderDirty();
-
   std::string _getPercentCategoryUniformName() const;
   std::string _getPercentMarginUniformName() const;
 

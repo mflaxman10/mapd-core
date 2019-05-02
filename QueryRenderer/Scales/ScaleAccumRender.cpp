@@ -192,6 +192,7 @@ ScaleAccumRender::ScaleAccumRender(BaseScale& prnt, QueryRendererContext& ctx)
     , _numVals(0)
     , _numValsChanged(false)
     , _numTexturesChanged(false)
+    , _shaderDirty(false)
     , _numMinStdDev(0)
     , _minDensity(0)
     , _findMinDensity(false)
@@ -223,151 +224,151 @@ bool ScaleAccumRender::updateFromJSONObj(const JSONLocation& json_loc) {
 
   auto type = getScaleAccumulatorTypeFromJSONObj(json_loc);
 
-  if (type != AccumulatorType::kUndefined) {
-    if (type == AccumulatorType::kDensity) {
-      _findStdDev = false;
-      _numMinStdDev = 0;
-      _numMaxStdDev = 0;
+  CHECK(type != AccumulatorType::kUndefined);
 
-      auto density_validator = [this](const JSONLocation& json_loc,
-                                      const char property_name[],
-                                      uint32_t& density_val,
-                                      uint8_t& stddev_num,
-                                      bool& auto_find_density,
-                                      const std::array<std::string, 3>& valid_strs) {
-        constexpr int kMaxIdx = 0;
-        constexpr int kStdIdx1 = 1;
-        constexpr int kStdIdx2 = 2;
-        constexpr char kStdStr1[] = "1st";
-        constexpr char kStdStr2[] = "2nd";
+  if (type == AccumulatorType::kDensity) {
+    _findStdDev = false;
+    _numMinStdDev = 0;
+    _numMaxStdDev = 0;
 
-        bool use_std_dev = false;
-        const auto density_loc = json_loc.getMember(property_name);
+    auto density_validator = [this](const JSONLocation& json_loc,
+                                    const char property_name[],
+                                    uint32_t& density_val,
+                                    uint8_t& stddev_num,
+                                    bool& auto_find_density,
+                                    const std::array<std::string, 3>& valid_strs) {
+      constexpr int kMaxIdx = 0;
+      constexpr int kStdIdx1 = 1;
+      constexpr int kStdIdx2 = 2;
+      constexpr char kStdStr1[] = "1st";
+      constexpr char kStdStr2[] = "2nd";
+
+      bool use_std_dev = false;
+      const auto density_loc = json_loc.getMember(property_name);
+      RUNTIME_EX_ASSERT(
+          density_loc.isValid(),
+          RapidJSONUtils::createJsonParseError(
+              json_loc,
+              "A \"" + std::string(property_name) +
+                  "\" attribute is required for density-based accumulations"));
+
+      const auto item_type = RapidJSONUtils::getDataTypeFromJSONObj(density_loc, true);
+      RUNTIME_EX_ASSERT(
+          item_type == QueryDataType::UINT || item_type == QueryDataType::INT ||
+              item_type == QueryDataType::STRING,
+          RapidJSONUtils::createJsonParseError(
+              density_loc,
+              "Property must be an integer or one of the following strings: " +
+                  boost::algorithm::join(valid_strs, ", ") + "."));
+
+      if (item_type == QueryDataType::STRING) {
+        const auto val = makeLowerCase(density_loc.getString());
         RUNTIME_EX_ASSERT(
-            density_loc.isValid(),
-            RapidJSONUtils::createJsonParseError(
-                json_loc,
-                "A \"" + std::string(property_name) +
-                    "\" attribute is required for density-based accumulations"));
-
-        const auto item_type = RapidJSONUtils::getDataTypeFromJSONObj(density_loc, true);
-        RUNTIME_EX_ASSERT(
-            item_type == QueryDataType::UINT || item_type == QueryDataType::INT ||
-                item_type == QueryDataType::STRING,
+            val == makeLowerCase(valid_strs[kMaxIdx]) ||
+                (use_std_dev = (val == makeLowerCase(valid_strs[kStdIdx1]))) ||
+                (use_std_dev = (val == makeLowerCase(valid_strs[kStdIdx2]))),
             RapidJSONUtils::createJsonParseError(
                 density_loc,
                 "Property must be an integer or one of the following strings: " +
                     boost::algorithm::join(valid_strs, ", ") + "."));
 
-        if (item_type == QueryDataType::STRING) {
-          const auto val = makeLowerCase(density_loc.getString());
-          RUNTIME_EX_ASSERT(
-              val == makeLowerCase(valid_strs[kMaxIdx]) ||
-                  (use_std_dev = (val == makeLowerCase(valid_strs[kStdIdx1]))) ||
-                  (use_std_dev = (val == makeLowerCase(valid_strs[kStdIdx2]))),
-              RapidJSONUtils::createJsonParseError(
-                  density_loc,
-                  "Property must be an integer or one of the following strings: " +
-                      boost::algorithm::join(valid_strs, ", ") + "."));
-
-          auto_find_density = true;
-          if (use_std_dev) {
-            if (val.find(kStdStr1) != std::string::npos) {
-              stddev_num = 1;
-            } else if (val.find(kStdStr2) != std::string::npos) {
-              stddev_num = 2;
-            } else {
-              CHECK(false) << val;
-            }
+        auto_find_density = true;
+        if (use_std_dev) {
+          if (val.find(kStdStr1) != std::string::npos) {
+            stddev_num = 1;
+          } else if (val.find(kStdStr2) != std::string::npos) {
+            stddev_num = 2;
+          } else {
+            CHECK(false) << val;
           }
-        } else if (item_type == QueryDataType::INT) {
-          RUNTIME_EX_ASSERT(density_loc.getInt() >= 0,
-                            RapidJSONUtils::createJsonParseError(
-                                density_loc, "Property must be an integer > 0."));
-          density_val = static_cast<uint32_t>(density_loc.getInt());
-        } else {
-          density_val = static_cast<uint32_t>(density_loc.getUint());
         }
-        return use_std_dev;
-      };
-
-      _findStdDev = density_validator(json_loc,
-                                      JSONSchema_v1::Scales::kDensityMaxProp,
-                                      _maxDensity,
-                                      _numMaxStdDev,
-                                      _findMaxDensity,
-                                      {"max", "1stStdDev", "2ndStdDev"});
-
-      _findStdDev = density_validator(json_loc,
-                                      JSONSchema_v1::Scales::kDensityMinProp,
-                                      _minDensity,
-                                      _numMinStdDev,
-                                      _findMinDensity,
-                                      {"min", "-1stStdDev", "-2ndStdDev"}) ||
-                    _findStdDev;
-    } else if (type == AccumulatorType::kPct) {
-      const auto pctcat_loc = json_loc.getMember(JSONSchema_v1::Scales::kPctCatProp);
-      RUNTIME_EX_ASSERT(pctcat_loc.isValid(),
-                        RapidJSONUtils::createJsonParseError(
-                            json_loc,
-                            "A \"" + std::string(JSONSchema_v1::Scales::kPctCatProp) +
-                                "\" attribute is missing which is required for "
-                                "percent-based accumulations"));
-
-      if (!_pctCatValPtr) {
-        _pctCatValPtr = std::make_unique<AnyDataType>();
-      }
-      const auto newPctCatVal = RapidJSONUtils::getAnyDataFromJSONObj(pctcat_loc, true);
-      if (newPctCatVal != (*_pctCatValPtr)) {
-        _pctAccumChanged = true;
-        (*_pctCatValPtr) = newPctCatVal;
-      }
-      const auto pctCatType = _pctCatValPtr->getType();
-      JSONLocation pctmargin_loc;
-      if (isArithmeticQueryDataType(pctCatType) &&
-          (pctmargin_loc = json_loc.getMember(JSONSchema_v1::Scales::kPctCatMarginProp))
-              .isValid()) {
-        RUNTIME_EX_ASSERT(
-            pctmargin_loc.isNumber(),
-            RapidJSONUtils::createJsonParseError(
-                pctmargin_loc,
-                "Property must be a numeric value for percent-based accumulations"));
-
-        if (!_pctMarginValPtr) {
-          _pctMarginValPtr = std::make_unique<AnyDataType>();
-        }
-        const auto newPctMargin =
-            RapidJSONUtils::getAnyDataFromJSONObj(pctmargin_loc, false);
-        if (newPctMargin != (*_pctMarginValPtr)) {
-          _pctAccumChanged = true;
-          (*_pctMarginValPtr) = newPctMargin;
-        }
-        auto mainType =
-            RapidJSONUtils::getHigherPriorityDataType(*_pctCatValPtr, *_pctMarginValPtr);
-        if (mainType != pctCatType) {
-          _pctAccumChanged = true;
-          _pctCatValPtr->convertToType(mainType);
-        }
-
-        if (mainType != _pctMarginValPtr->getType()) {
-          _pctAccumChanged = true;
-          _pctMarginValPtr->convertToType(mainType);
-        }
+      } else if (item_type == QueryDataType::INT) {
+        RUNTIME_EX_ASSERT(density_loc.getInt() >= 0,
+                          RapidJSONUtils::createJsonParseError(
+                              density_loc, "Property must be an integer > 0."));
+        density_val = static_cast<uint32_t>(density_loc.getInt());
       } else {
-        if (_pctMarginValPtr) {
-          _pctAccumChanged = true;
-        }
-        _pctMarginValPtr.reset();
+        density_val = static_cast<uint32_t>(density_loc.getUint());
       }
-    }
+      return use_std_dev;
+    };
 
-    RUNTIME_EX_ASSERT(
-        (_prntScale.getValidAccumTypeMask() & type) != AccumulatorType::kUndefined,
-        RapidJSONUtils::createJsonParseError(
-            json_loc,
-            "Scale of type " + to_string(_type) +
-                " does not support an accumulator of type " + to_string(type) + "."));
+    _findStdDev = density_validator(json_loc,
+                                    JSONSchema_v1::Scales::kDensityMaxProp,
+                                    _maxDensity,
+                                    _numMaxStdDev,
+                                    _findMaxDensity,
+                                    {"max", "1stStdDev", "2ndStdDev"});
+
+    _findStdDev = density_validator(json_loc,
+                                    JSONSchema_v1::Scales::kDensityMinProp,
+                                    _minDensity,
+                                    _numMinStdDev,
+                                    _findMinDensity,
+                                    {"min", "-1stStdDev", "-2ndStdDev"}) ||
+                  _findStdDev;
+  } else if (type == AccumulatorType::kPct) {
+    const auto pctcat_loc = json_loc.getMember(JSONSchema_v1::Scales::kPctCatProp);
+    RUNTIME_EX_ASSERT(pctcat_loc.isValid(),
+                      RapidJSONUtils::createJsonParseError(
+                          json_loc,
+                          "A \"" + std::string(JSONSchema_v1::Scales::kPctCatProp) +
+                              "\" attribute is missing which is required for "
+                              "percent-based accumulations"));
+
+    if (!_pctCatValPtr) {
+      _pctCatValPtr = std::make_unique<AnyDataType>();
+    }
+    const auto newPctCatVal = RapidJSONUtils::getAnyDataFromJSONObj(pctcat_loc, true);
+    if (newPctCatVal != (*_pctCatValPtr)) {
+      _pctAccumChanged = true;
+      (*_pctCatValPtr) = newPctCatVal;
+    }
+    const auto pctCatType = _pctCatValPtr->getType();
+    JSONLocation pctmargin_loc;
+    if (isArithmeticQueryDataType(pctCatType) &&
+        (pctmargin_loc = json_loc.getMember(JSONSchema_v1::Scales::kPctCatMarginProp))
+            .isValid()) {
+      RUNTIME_EX_ASSERT(
+          pctmargin_loc.isNumber(),
+          RapidJSONUtils::createJsonParseError(
+              pctmargin_loc,
+              "Property must be a numeric value for percent-based accumulations"));
+
+      if (!_pctMarginValPtr) {
+        _pctMarginValPtr = std::make_unique<AnyDataType>();
+      }
+      const auto newPctMargin =
+          RapidJSONUtils::getAnyDataFromJSONObj(pctmargin_loc, false);
+      if (newPctMargin != (*_pctMarginValPtr)) {
+        _pctAccumChanged = true;
+        (*_pctMarginValPtr) = newPctMargin;
+      }
+      auto mainType =
+          RapidJSONUtils::getHigherPriorityDataType(*_pctCatValPtr, *_pctMarginValPtr);
+      if (mainType != pctCatType) {
+        _pctAccumChanged = true;
+        _pctCatValPtr->convertToType(mainType);
+      }
+
+      if (mainType != _pctMarginValPtr->getType()) {
+        _pctAccumChanged = true;
+        _pctMarginValPtr->convertToType(mainType);
+      }
+    } else {
+      if (_pctMarginValPtr) {
+        _pctAccumChanged = true;
+      }
+      _pctMarginValPtr.reset();
+    }
   }
+
+  RUNTIME_EX_ASSERT(
+      (_prntScale.getValidAccumTypeMask() & type) != AccumulatorType::kUndefined,
+      RapidJSONUtils::createJsonParseError(
+          json_loc,
+          "Scale of type " + to_string(_type) +
+              " does not support an accumulator of type " + to_string(type) + "."));
 
   if (type != AccumulatorType::kPct) {
     _pctCatValPtr.reset();
@@ -377,10 +378,20 @@ bool ScaleAccumRender::updateFromJSONObj(const JSONLocation& json_loc) {
     _accumStats.reset();
   }
 
-  _typeChanged = (type != _type);
-  _type = type;
+  CHECK_EQ(_typeChanged, false);
+  if (type != _type) {
+    _setTypeChanged();
+    _type = type;
+  }
 
   return _typeChanged || _pctAccumChanged;
+}
+
+void ScaleAccumRender::postScaleUpdateFromJSONObj(const bool scale_props_changed) {
+  if (scale_props_changed) {
+    _setScalePropsChanged();
+  }
+  _setNumVals(_prntScale.getNumValuesForAccumulation());
 }
 
 void ScaleAccumRender::resetChangedFlags() {
@@ -389,16 +400,6 @@ void ScaleAccumRender::resetChangedFlags() {
   _numValsChanged = false;
   _numTexturesChanged = false;
   _pctAccumChanged = false;
-}
-
-bool ScaleAccumRender::_isShaderDirty() {
-  if (_justBuilt) {
-    return false;
-  }
-  if (_typeChanged || _scalePropsChanged || _numValsChanged) {
-    return true;
-  }
-  return false;
 }
 
 void ScaleAccumRender::toJSON(rapidjson::Value& obj,
@@ -509,7 +510,7 @@ size_t convertNumValsToNumTextures(const size_t numVals, const AccumulatorType t
 void ScaleAccumRender::_setNumVals(const uint32_t numVals) {
   RUNTIME_EX_ASSERT(numVals > 0, toString() + ", need to have at least 1 accumulator.");
   if (numVals != _numVals) {
-    _numValsChanged = true;
+    _setNumValsChanged();
 
     size_t newNumTextures = convertNumValsToNumTextures(_numVals, _type);
     RUNTIME_EX_ASSERT(newNumTextures <= maxTextures,
@@ -523,9 +524,6 @@ void ScaleAccumRender::_setNumVals(const uint32_t numVals) {
     _numVals = numVals;
     _numTexturesChanged = (_numTextures != newNumTextures);
     _numTextures = newNumTextures;
-  } else {
-    _numValsChanged = false;
-    _numTexturesChanged = false;
   }
 }
 
@@ -592,13 +590,6 @@ std::string ScaleAccumRender::_getSubroutineName() const {
 
 // Get the number of textures to use per-gpu in the first pass rendering.
 uint32_t ScaleAccumRender::_getNumTextures() {
-  // TODO(scb): Need to ensure that we only do this pulling from the scale once.
-  // The current problem is that we need this value while building the shaders over
-  // in BaseMark, but this is prior to any local calls like preRender(). Once the
-  // ShaderBuilder is in place I want to revisit this updating. For now though this
-  // accomplishes the immediate goal of moving from a push from scale to a pull from
-  // accumulation.
-  _setNumVals(_prntScale.getNumValuesForAccumulation());
   return convertNumValsToNumTextures(_numVals, _type);
 }
 
@@ -615,8 +606,6 @@ std::string ScaleAccumRender::get1stPassFragSrc() {
 }
 
 void ScaleAccumRender::preRender(const GpuId& gpuId) {
-  _setNumVals(_prntScale.getNumValuesForAccumulation());
-
   auto itr = _perGpuData.find(gpuId);
   CHECK(itr != _perGpuData.end()) << "GpuId: " << gpuId;
 
@@ -913,7 +902,8 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initiali
 
     ctx.addAccumulatorScale(_prntScale.getName());
     _justBuilt = true;
-  } else if (_isShaderDirty()) {
+    _shaderDirty = false;
+  } else if (!_justBuilt && _shaderDirty) {
     auto shader_builder =
         _get2ndPassShaderBuilder(texture_array_size, is_using_texture_array);
     auto frag_shader = ctx.getShaderManager().buildGlsl(*shader_builder);
@@ -924,6 +914,7 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initiali
       gpu_itr.second.accumulator2ndPassShaderPtr =
           gpu_itr.second.getResourceManager().createShader(vert_shader, frag_shader);
     }
+    _shaderDirty = false;
   } else {
     _justBuilt = false;
   }

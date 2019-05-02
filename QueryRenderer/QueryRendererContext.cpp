@@ -287,7 +287,7 @@ size_t QueryRendererContext::getNumSoloAggRenderableMarks() const {
             if (querySourceDataPtr) {
               auto source = querySourceDataPtr->getSourceDataRef();
               queryDataPtr = dynamic_cast<BaseQueryDataTableSQLJSON*>(source.get());
-              if (queryDataPtr && !queryDataPtr->getResultRows()) {
+              if (!isAggRenderableMark(queryDataPtr)) {
                 return false;
               }
             }

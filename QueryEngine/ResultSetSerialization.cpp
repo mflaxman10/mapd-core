@@ -443,13 +443,13 @@ void ResultSet::serializeVarlenAggColumn(int8_t* buf,
            ++target_logical_idx) {
         const auto& target_info = targets_[target_logical_idx];
         if (target_info.is_agg && target_info.sql_type.is_varlen()) {
-          auto compact_sz1 = query_mem_desc_.getPaddedColumnWidthBytes(target_slot_idx);
+          auto compact_sz1 = query_mem_desc_.getPaddedSlotWidthBytes(target_slot_idx);
 
           int8_t* ptr2{nullptr};
           int8_t compact_sz2{0};
           if (!target_info.sql_type.is_geometry()) {
             ptr2 = const_cast<int8_t*>(target_ptr) + compact_sz1;
-            compact_sz2 = query_mem_desc_.getPaddedColumnWidthBytes(target_slot_idx + 1);
+            compact_sz2 = query_mem_desc_.getPaddedSlotWidthBytes(target_slot_idx + 1);
           }
 
           int32_t col_ptr = -1;

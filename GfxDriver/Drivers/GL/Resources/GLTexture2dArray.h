@@ -12,6 +12,16 @@ namespace GL {
 
 class GLTexture2dArray : public GLResource {
  public:
+  explicit GLTexture2dArray(
+      const DeviceContext& deviceCtx,
+      uint32_t width,
+      uint32_t height,
+      uint32_t depth,
+      gl::GLenum internalFormat,
+      uint32_t numSamples = 1,
+      const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps());
+  explicit GLTexture2dArray(const DeviceContext& deviceCtx,
+                            const std::vector<GLTexture2d*>& initTextures);
   ~GLTexture2dArray() override;
 
   gl::GLuint getId() const final { return _textureArrayId; }
@@ -82,20 +92,9 @@ class GLTexture2dArray : public GLResource {
                  gl::GLvoid* pixelData);
 
  private:
-  GLTexture2dArray(const DeviceContext& deviceCtx,
-                   uint32_t width,
-                   uint32_t height,
-                   uint32_t depth,
-                   gl::GLenum internalFormat,
-                   uint32_t numSamples = 1,
-                   const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps());
-
-  GLTexture2dArray(const DeviceContext& deviceCtx,
-                   const std::vector<GLTexture2dShPtr>& initTextures);
-
   void _initResource();
   void _cleanupResource() final;
-  void _validateTexture(const GLTexture2dShPtr& texture);
+  void _validateTexture(GLTexture2d* texture);
   void _makeEmpty() final;
   void _rebuild(uint32_t width, uint32_t height, uint32_t depth);
 
@@ -109,9 +108,7 @@ class GLTexture2dArray : public GLResource {
   gl::GLuint _textureArrayId;
   gl::GLenum _target;
 
-  std::vector<GLTexture2dShPtr> _textureReferences;
-
-  friend class ::GfxDriver::GL::GLResourceManager;
+  std::vector<GLTexture2d*> _textureReferences;
 };
 
 }  // namespace GL

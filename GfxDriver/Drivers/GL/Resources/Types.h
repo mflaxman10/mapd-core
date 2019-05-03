@@ -11,6 +11,7 @@ namespace GL {
 class GLResource;
 using GLResourceWkPtr = std::weak_ptr<GLResource>;
 using GLResourceShPtr = std::shared_ptr<GLResource>;
+using GLResourceUqPtr = std::unique_ptr<GLResource>;
 
 struct GLTexture2dSampleProps;
 class GLShader;
@@ -22,12 +23,10 @@ using GLFramebufferWkPtr = std::weak_ptr<GLFramebuffer>;
 using GLFramebufferShPtr = std::shared_ptr<GLFramebuffer>;
 
 class GLTexture2d;
-using GLTexture2dWkPtr = std::weak_ptr<GLTexture2d>;
-using GLTexture2dShPtr = std::shared_ptr<GLTexture2d>;
+using GLTexture2dUqPtr = std::unique_ptr<GLTexture2d>;
 
 class GLTexture2dArray;
-using GLTexture2dArrayWkPtr = std::weak_ptr<GLTexture2dArray>;
-using GLTexture2dArrayShPtr = std::shared_ptr<GLTexture2dArray>;
+using GLTexture2dArrayUqPtr = std::unique_ptr<GLTexture2dArray>;
 
 class GLBaseBuffer;
 using GLBaseBufferWkPtr = std::weak_ptr<GLBaseBuffer>;

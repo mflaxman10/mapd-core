@@ -40,6 +40,16 @@ struct GLTexture2dSampleProps {
 
 class GLTexture2d : public GLResource {
  public:
+  explicit GLTexture2d(
+      const DeviceContext& deviceCtx,
+      uint32_t width,
+      uint32_t height,
+      gl::GLenum internalFormat,
+      gl::GLenum pixelFormat,
+      gl::GLenum pixelType,
+      uint32_t numSamples = 1,
+      const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps(),
+      const gl::GLvoid* pixelData = nullptr);
   ~GLTexture2d() override;
 
   gl::GLuint getId() const final { return _textureId; }
@@ -89,17 +99,6 @@ class GLTexture2d : public GLResource {
                  const uint32_t starty = 0);
 
  private:
-  explicit GLTexture2d(
-      const DeviceContext& deviceCtx,
-      uint32_t width,
-      uint32_t height,
-      gl::GLenum internalFormat,
-      gl::GLenum pixelFormat,
-      gl::GLenum pixelType,
-      uint32_t numSamples = 1,
-      const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps(),
-      const gl::GLvoid* pixelData = nullptr);
-
   void _initResource(const gl::GLvoid* pixelData);
   void _cleanupResource() final;
   void _makeEmpty() final;
@@ -114,8 +113,6 @@ class GLTexture2d : public GLResource {
 
   gl::GLuint _textureId;
   gl::GLenum _target;
-
-  friend class ::GfxDriver::GL::GLResourceManager;
 };
 
 }  // namespace GL

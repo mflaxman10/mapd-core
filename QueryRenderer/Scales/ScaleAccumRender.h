@@ -72,11 +72,11 @@ class ScaleAccumRender {
   void postRender(const GpuId& gpuId);
   void render(::GfxDriver::GL::OpenGLContext* glContext,
               const GpuId& gpuId,
-              const ::GfxDriver::GL::GLTexture2dArrayShPtr& compTxArrayPtr = nullptr);
+              const ::GfxDriver::GL::GLTexture2dArray* compTxArrayPtr = nullptr);
 
   // textures
   void initGpuResources(QueryRendererContext& ctx, bool initializing);
-  const std::vector<::GfxDriver::GL::GLTexture2dShPtr>& getTextureArrayRef(
+  const std::vector<::GfxDriver::GL::GLTexture2d*>& getTextureArrayRef(
       const GpuId& gpuId);
 
   //

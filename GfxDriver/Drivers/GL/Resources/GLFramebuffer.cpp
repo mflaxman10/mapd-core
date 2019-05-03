@@ -224,7 +224,7 @@ void GLFramebuffer::_initResource(const GLFramebufferAttachmentMap& attachments)
     GLenum atchmnt = itr.first;
     _attachmentManager.addAttachment(
         atchmnt, itr.second->getId(), itr.second->getTarget());
-    _textureBuffers.emplace(atchmnt, std::static_pointer_cast<GLTexture2d>(itr.second));
+    _textureBuffers.emplace(atchmnt, itr.second);
   }
 
   _attachmentManager.enableGLAttachments();
@@ -625,7 +625,7 @@ std::vector<gl::GLenum> GLFramebuffer::getDisabledAttachments() const {
   return _attachmentManager.getDisabledAttachments();
 }
 
-GLResourceShPtr GLFramebuffer::getAttachmentResource(GLenum attachment) {
+GLTexture2d* GLFramebuffer::getAttachmentTexture(GLenum attachment) {
   auto txItr = _textureBuffers.find(attachment);
   if (txItr != _textureBuffers.end()) {
     return txItr->second;

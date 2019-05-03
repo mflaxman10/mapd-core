@@ -5,6 +5,8 @@
 
 #include "../PngData.h"
 
+#include <QueryRenderer/ResourceTracking.h>
+
 #include <GfxDriver/Drivers/GL/GLProfiler.h>
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
@@ -30,6 +32,10 @@ QueryRenderSMAAPass::QueryRenderSMAAPass(const DeviceContext& deviceContext,
                                          SMAA_EDGE_DETECTION_TYPE edgeDetectType)
     : _deviceContext(deviceContext)
     , _shaderMgr(shaderMgr)
+    , _edgeDetectionTex(nullptr)
+    , _blendingWeightTex(nullptr)
+    , _areaTex(nullptr)
+    , _searchTex(nullptr)
     , _qualityPreset(qualityPreset)
     , _edgeDetectType(edgeDetectType)
     , _usePredication(false)
@@ -42,7 +48,9 @@ QueryRenderSMAAPass::QueryRenderSMAAPass(const DeviceContext& deviceContext,
   _initializeRsrcs(width, height);
 }
 
-QueryRenderSMAAPass::~QueryRenderSMAAPass() {}
+QueryRenderSMAAPass::~QueryRenderSMAAPass() {
+  _destroyRsrcs();
+}
 
 const DeviceContext& QueryRenderSMAAPass::getDeviceContext() const {
   return _deviceContext;
@@ -65,21 +73,42 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
   auto samplingParams = ::GfxDriver::GL::GLTexture2dSampleProps(
       GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
 
-  _edgeDetectionTex = rsrcMgr.createTexture2d(
-      width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, 1, samplingParams);
+  _edgeDetectionTex =
+      rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Edge Detection"),
+                              width,
+                              height,
+                              GL_RGBA8,
+                              GL_RGBA,
+                              GL_UNSIGNED_BYTE,
+                              1,
+                              samplingParams);
   _edgeDetectionFbo =
       rsrcMgr.createFramebuffer({{GL_COLOR_ATTACHMENT0, _edgeDetectionTex}});
 
-  _blendingWeightTex = rsrcMgr.createTexture2d(
-      width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, 1, samplingParams);
+  _blendingWeightTex =
+      rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Blending Weight"),
+                              width,
+                              height,
+                              GL_RGBA8,
+                              GL_RGBA,
+                              GL_UNSIGNED_BYTE,
+                              1,
+                              samplingParams);
   _blendingWeightFbo =
       rsrcMgr.createFramebuffer({{GL_COLOR_ATTACHMENT0, _blendingWeightTex}});
 
   if (_numSamples > 1) {
     ::GfxDriver::GL::GLFramebufferAttachmentMap attachments;
     for (size_t i = 0; i < _numSamples; ++i) {
-      auto texturePtr = rsrcMgr.createTexture2d(
-          width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, 1, samplingParams);
+      auto texturePtr =
+          rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Separate MS", i),
+                                  width,
+                                  height,
+                                  GL_RGBA8,
+                                  GL_RGBA,
+                                  GL_UNSIGNED_BYTE,
+                                  1,
+                                  samplingParams);
       _separateMSTexs.push_back(texturePtr);
       attachments.insert({GL_COLOR_ATTACHMENT0 + i, texturePtr});
     }
@@ -105,7 +134,8 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
 
   glContext->bindShader(_edgeDetectionShader);
 
-  _areaTex = rsrcMgr.createTexture2d(AREATEX_WIDTH,
+  _areaTex = rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Area"),
+                                     AREATEX_WIDTH,
                                      AREATEX_HEIGHT,
                                      GL_RG8,
                                      GL_RG,
@@ -114,7 +144,8 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
                                      samplingParams,
                                      areaTexBytes);
 
-  _searchTex = rsrcMgr.createTexture2d(SEARCHTEX_WIDTH,
+  _searchTex = rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Search"),
+                                       SEARCHTEX_WIDTH,
                                        SEARCHTEX_HEIGHT,
                                        GL_R8,
                                        GL_RED,
@@ -122,6 +153,30 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
                                        1,
                                        samplingParams,
                                        searchTexBytes);
+}
+
+void QueryRenderSMAAPass::_destroyRsrcs() {
+  auto& rsrcMgr = _getOpenGLContext()->getResourceManager();
+
+  // destroy standalone textures
+  rsrcMgr.destroyTexture2d(_edgeDetectionTex);
+  _edgeDetectionTex = nullptr;
+  rsrcMgr.destroyTexture2d(_blendingWeightTex);
+  _blendingWeightTex = nullptr;
+  rsrcMgr.destroyTexture2d(_areaTex);
+  _areaTex = nullptr;
+  rsrcMgr.destroyTexture2d(_searchTex);
+  _searchTex = nullptr;
+
+  // destroy FBO textures
+  // @TODO(se) should FBO object take ownership of these and do this for us?
+  for (auto texPtr : _separateMSTexs) {
+    rsrcMgr.destroyTexture2d(texPtr);
+  }
+  _separateMSTexs.clear();
+
+  // other stuff
+  _subsampleIndices.clear();
 }
 
 size_t QueryRenderSMAAPass::getWidth() const {
@@ -265,7 +320,7 @@ void QueryRenderSMAAPass::runSeparateMSPass(
       << inputFbo->getWidth() << ", " << inputFbo->getHeight() << "], SMAA fbos: ["
       << _separateMSFbo->getWidth() << ", " << _separateMSFbo->getHeight() << "]";
 
-  auto inputRsrcTex = inputFbo->getAttachmentResource(GL_COLOR_ATTACHMENT0);
+  auto inputRsrcTex = inputFbo->getAttachmentTexture(GL_COLOR_ATTACHMENT0);
   RUNTIME_EX_ASSERT(
       inputRsrcTex &&
           inputRsrcTex->getResourceType() == ::GfxDriver::GL::GLResourceType::TEXTURE_2D,
@@ -324,7 +379,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
       << outputFbo->getWidth() << ", " << outputFbo->getHeight() << "], SMAA fbos: ["
       << _edgeDetectionFbo->getWidth() << ", " << _edgeDetectionFbo->getHeight() << "]";
 
-  auto inputRsrcTex = inputFbo->getAttachmentResource(GL_COLOR_ATTACHMENT0);
+  auto inputRsrcTex = inputFbo->getAttachmentTexture(GL_COLOR_ATTACHMENT0);
   RUNTIME_EX_ASSERT(
       inputRsrcTex &&
           inputRsrcTex->getResourceType() == ::GfxDriver::GL::GLResourceType::TEXTURE_2D,
@@ -332,7 +387,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
       "texture. It must be a 2D "
       "texture");
 
-  auto outputRsrcTex = outputFbo->getAttachmentResource(GL_COLOR_ATTACHMENT0);
+  auto outputRsrcTex = outputFbo->getAttachmentTexture(GL_COLOR_ATTACHMENT0);
   RUNTIME_EX_ASSERT(
       outputRsrcTex &&
           outputRsrcTex->getResourceType() == ::GfxDriver::GL::GLResourceType::TEXTURE_2D,

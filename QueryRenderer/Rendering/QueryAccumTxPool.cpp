@@ -1,6 +1,8 @@
 #include "QueryAccumTxPool.h"
 #include "QueryRenderCompositor.h"
 
+#include <QueryRenderer/ResourceTracking.h>
+
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/RenderError.h>
@@ -14,9 +16,9 @@ namespace QueryRenderer {
 
 using ::GfxDriver::DeviceContext;
 using ::GfxDriver::ShaderManager;
-using ::GfxDriver::GL::GLTexture2dArrayShPtr;
+using ::GfxDriver::GL::GLTexture2d;
+using ::GfxDriver::GL::GLTexture2dArray;
 using ::GfxDriver::GL::GLTexture2dSampleProps;
-using ::GfxDriver::GL::GLTexture2dShPtr;
 using ::GfxDriver::GL::OpenGLContext;
 
 bool QueryAccumTxPool::containerCmp(const AccumTxContainer* a,
@@ -44,7 +46,13 @@ QueryAccumTxPool::~QueryAccumTxPool() {
     if (_compositorPtr) {
       _compositorPtr->unregisterAllAccumulatorTextures();
     }
-    DeviceContext::ContextGuard ctx_guard(&_deviceContext, false);
+  }
+  DeviceContext::ContextGuard ctx_guard(&_deviceContext, false);
+  for (auto& txContainer : _inactiveAccumTxQueue) {
+    _rsrcMgr.destroyTexture2d(txContainer->tx);
+  }
+  for (auto& tx : _inactiveExtentTxQueue) {
+    _rsrcMgr.destroyTexture2d(tx);
   }
 }
 
@@ -56,8 +64,15 @@ void QueryAccumTxPool::_createTx(uint32_t width,
                     "Max number of accumulation textures in pool reached!");
   auto samplingParams =
       GLTexture2dSampleProps(GL_NEAREST, GL_NEAREST, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
-  auto txPtr = _rsrcMgr.createTexture2d(
-      width, height, GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, 1, samplingParams);
+  auto txPtr =
+      _rsrcMgr.createTexture2d(ResourceTrackingString("QueryAccumTxPool Texture"),
+                               width,
+                               height,
+                               GL_R32UI,
+                               GL_RED_INTEGER,
+                               GL_UNSIGNED_INT,
+                               1,
+                               samplingParams);
   auto txItr = _accumTxMap.emplace(new AccumTxContainer(txPtr, idx)).first;
   _inactiveAccumTxQueue.insert(dynamic_cast<const AccumTxContainer*>(txItr->get()));
 
@@ -103,6 +118,8 @@ void QueryAccumTxPool::_cleanupUnusedTxs() {
       if (_compositorPtr) {
         _compositorPtr->unregisterAccumulatorTexture((*itr)->tx, (*itr)->accumTxIdx);
       }
+      _rsrcMgr.destroyTexture2d((*itr)->tx);
+
       CHECK(accumItr != _accumTxMap.end());
       _accumTxMap.erase(accumItr);
 
@@ -116,13 +133,13 @@ void QueryAccumTxPool::_cleanupUnusedTxs() {
   }
 }
 
-GLTexture2dShPtr QueryAccumTxPool::getInactiveAccumTx(uint32_t width, uint32_t height) {
+GLTexture2d* QueryAccumTxPool::getInactiveAccumTx(uint32_t width, uint32_t height) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
   CHECK_LE(width, _tx_width);
   CHECK_LE(height, _tx_height);
 
-  GLTexture2dShPtr rtn;
+  GLTexture2d* rtn;
 
   _initialize(1);
 
@@ -144,19 +161,19 @@ GLTexture2dShPtr QueryAccumTxPool::getInactiveAccumTx(uint32_t width, uint32_t h
   return rtn;
 }
 
-std::vector<GLTexture2dShPtr> QueryAccumTxPool::getInactiveAccumTx(uint32_t width,
-                                                                   uint32_t height,
-                                                                   uint32_t numTextures) {
+std::vector<GLTexture2d*> QueryAccumTxPool::getInactiveAccumTx(uint32_t width,
+                                                               uint32_t height,
+                                                               uint32_t numTextures) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
   CHECK_LE(width, _tx_width);
   CHECK_LE(height, _tx_height);
 
-  std::vector<GLTexture2dShPtr> rtn(numTextures);
+  std::vector<GLTexture2d*> rtn(numTextures);
 
   _initialize(numTextures);
 
-  GLTexture2dShPtr txPtr;
+  GLTexture2d* txPtr;
   decltype(_inactiveAccumTxQueue)::iterator itr, nextitr;
   itr = _inactiveAccumTxQueue.begin();
 
@@ -188,7 +205,7 @@ std::vector<GLTexture2dShPtr> QueryAccumTxPool::getInactiveAccumTx(uint32_t widt
   return rtn;
 }
 
-void QueryAccumTxPool::setAccumTxInactive(GLTexture2dShPtr& accumTx) {
+void QueryAccumTxPool::setAccumTxInactive(GLTexture2d* accumTx) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
   _cleanupUnusedTxs();
@@ -200,7 +217,7 @@ void QueryAccumTxPool::setAccumTxInactive(GLTexture2dShPtr& accumTx) {
   _inactiveAccumTxQueue.insert(dynamic_cast<const AccumTxContainer*>(itr->get()));
 }
 
-void QueryAccumTxPool::setAccumTxInactive(const std::vector<GLTexture2dShPtr>& txs) {
+void QueryAccumTxPool::setAccumTxInactive(const std::vector<GLTexture2d*>& txs) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
   _cleanupUnusedTxs();
@@ -214,9 +231,9 @@ void QueryAccumTxPool::setAccumTxInactive(const std::vector<GLTexture2dShPtr>& t
   }
 }
 
-RenderAccumStats QueryAccumTxPool::_runExtentsPass(GLTexture2dShPtr& extentTx,
-                                                   const GLTexture2dShPtr& tx,
-                                                   const GLTexture2dArrayShPtr& txArray,
+RenderAccumStats QueryAccumTxPool::_runExtentsPass(GLTexture2d* extentTx,
+                                                   const GLTexture2d* tx,
+                                                   const GLTexture2dArray* txArray,
                                                    bool calcStdDev) {
   auto glContext = OpenGLContext::getGLFromDevice(_deviceContext);
   // flushing to make sure all commands from the previous passes are complete
@@ -305,12 +322,12 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(GLTexture2dShPtr& extentTx,
   return stats;
 }
 
-std::pair<GLTexture2dShPtr, RenderAccumStats>
-QueryAccumTxPool::_getInactiveExtentsTxInternal(const GLTexture2dShPtr& tx,
-                                                const GLTexture2dArrayShPtr& txArray,
-                                                const bool calcStdDev) {
+std::pair<GLTexture2d*, RenderAccumStats> QueryAccumTxPool::_getInactiveExtentsTxInternal(
+    const GLTexture2d* tx,
+    const GLTexture2dArray* txArray,
+    const bool calcStdDev) {
   // NOTE: the pool mutex must be locked before calling this function
-  GLTexture2dShPtr rtn;
+  GLTexture2d* rtn;
   const std::string& vertSrc =
       _shaderMgr.getTemplate("Rendering/fullScreenTriangle.vert");
 
@@ -339,8 +356,14 @@ QueryAccumTxPool::_getInactiveExtentsTxInternal(const GLTexture2dShPtr& tx,
   if (_inactiveExtentTxQueue.size() == 0) {
     auto samplingParams = GLTexture2dSampleProps(
         GL_NEAREST, GL_NEAREST, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
-    rtn = _rsrcMgr.createTexture2d(
-        5, 1, GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, 1, samplingParams);
+    rtn = _rsrcMgr.createTexture2d(ResourceTrackingString("QueryAccumTxPool Extents"),
+                                   5,
+                                   1,
+                                   GL_R32UI,
+                                   GL_RED_INTEGER,
+                                   GL_UNSIGNED_INT,
+                                   1,
+                                   samplingParams);
     _extentTxMap.emplace(new TxContainer(rtn));
   } else {
     rtn = _inactiveExtentTxQueue.front();
@@ -350,8 +373,8 @@ QueryAccumTxPool::_getInactiveExtentsTxInternal(const GLTexture2dShPtr& tx,
   return std::make_pair(rtn, _runExtentsPass(rtn, tx, txArray, calcStdDev));
 }
 
-std::pair<GLTexture2dShPtr, RenderAccumStats> QueryAccumTxPool::runExtentsPass(
-    GLTexture2dShPtr& tx,
+std::pair<GLTexture2d*, RenderAccumStats> QueryAccumTxPool::runExtentsPass(
+    GLTexture2d* tx,
     const bool calcStdDev) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
@@ -360,15 +383,15 @@ std::pair<GLTexture2dShPtr, RenderAccumStats> QueryAccumTxPool::runExtentsPass(
   return _getInactiveExtentsTxInternal(tx, nullptr, calcStdDev);
 }
 
-std::pair<GLTexture2dShPtr, RenderAccumStats> QueryAccumTxPool::runExtentsPass(
-    const GLTexture2dArrayShPtr& txArray,
+std::pair<GLTexture2d*, RenderAccumStats> QueryAccumTxPool::runExtentsPass(
+    const GLTexture2dArray* txArray,
     const bool calcStdDev) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
   return _getInactiveExtentsTxInternal(nullptr, txArray, calcStdDev);
 }
 
-void QueryAccumTxPool::setExtentsTxInactive(GLTexture2dShPtr& tx) {
+void QueryAccumTxPool::setExtentsTxInactive(GLTexture2d* tx) {
   std::lock_guard<std::mutex> pool_lock(_poolMtx);
 
   auto itr = _extentTxMap.find(tx);

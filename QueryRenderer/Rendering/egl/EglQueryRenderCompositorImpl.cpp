@@ -16,6 +16,8 @@
 #include "../QueryRenderSMAAPass.h"
 #include "EglQueryRenderCompositorImpl.h"
 
+#include <QueryRenderer/ResourceTracking.h>
+
 #include <Shared/scope.h>
 
 #include <boost/algorithm/string/replace.hpp>
@@ -37,8 +39,7 @@ using ::GfxDriver::GL::GLInterleavedBufferLayout;
 using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
 using ::GfxDriver::GL::GLResourceManager;
 using ::GfxDriver::GL::GLShaderShPtr;
-using ::GfxDriver::GL::GLTexture2dArrayShPtr;
-using ::GfxDriver::GL::GLTexture2dShPtr;
+using ::GfxDriver::GL::GLTexture2d;
 using ::GfxDriver::GL::GLVertexArrayShPtr;
 using ::GfxDriver::GL::GLVertexBufferShPtr;
 using ::GfxDriver::GL::OpenGLContext;
@@ -303,9 +304,14 @@ EglQueryRenderCompositorImpl::EglQueryRenderCompositorImpl(
                                 doStencil)
     , _startGpuId(prnt->getStartGpuId())
     , _deviceContext(deviceContext)
+    , _id1ATextureArray(nullptr)
     , _id1ARsrc(0)
+    , _id1BTextureArray(nullptr)
     , _id1BRsrc(0)
+    , _id2TextureArray(nullptr)
     , _id2Rsrc(0)
+    , _accumulationTextureArray(nullptr)
+    , _accumulationCpTextureArray(nullptr)
     , _accumulationCpRsrc(0)
     , _rebuildCudaConsumedRsrcs(false) {
 #ifdef HAVE_CUDA
@@ -362,7 +368,13 @@ void EglQueryRenderCompositorImpl::_initResources(
 
   for (size_t i = 0; i < numSamples; ++i) {
     _rgbaTextureArrays[i] = rsrcMgr.createTexture2dArray(
-        width, height, depth, static_cast<gl::GLenum>(GL_RGBA8), 1, sampleProps);
+        ResourceTrackingString("EglQueryRenderCompositor RGBA", i),
+        width,
+        height,
+        depth,
+        static_cast<gl::GLenum>(GL_RGBA8),
+        1,
+        sampleProps);
     _rgbaRsrcs[i] = initCudaGraphicsResource(gpuId,
                                              _rgbaTextureArrays[i]->getId(),
                                              _rgbaTextureArrays[i]->getTarget(),
@@ -371,21 +383,39 @@ void EglQueryRenderCompositorImpl::_initResources(
 
   if (doHitTest()) {
     _id1ATextureArray = rsrcMgr.createTexture2dArray(
-        width, height, depth, static_cast<gl::GLenum>(GL_R32UI), 1, sampleProps);
+        ResourceTrackingString("EglQueryRenderCompositor ID1A"),
+        width,
+        height,
+        depth,
+        static_cast<gl::GLenum>(GL_R32UI),
+        1,
+        sampleProps);
     _id1ARsrc = initCudaGraphicsResource(gpuId,
                                          _id1ATextureArray->getId(),
                                          _id1ATextureArray->getTarget(),
                                          CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
 
     _id1BTextureArray = rsrcMgr.createTexture2dArray(
-        width, height, depth, static_cast<gl::GLenum>(GL_R32UI), 1, sampleProps);
+        ResourceTrackingString("EglQueryRenderCompositor ID1B"),
+        width,
+        height,
+        depth,
+        static_cast<gl::GLenum>(GL_R32UI),
+        1,
+        sampleProps);
     _id1BRsrc = initCudaGraphicsResource(gpuId,
                                          _id1BTextureArray->getId(),
                                          _id1BTextureArray->getTarget(),
                                          CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
 
     _id2TextureArray = rsrcMgr.createTexture2dArray(
-        width, height, depth, static_cast<gl::GLenum>(GL_R32I), 1, sampleProps);
+        ResourceTrackingString("EglQueryRenderCompositor ID2"),
+        width,
+        height,
+        depth,
+        static_cast<gl::GLenum>(GL_R32I),
+        1,
+        sampleProps);
     _id2Rsrc = initCudaGraphicsResource(gpuId,
                                         _id2TextureArray->getId(),
                                         _id2TextureArray->getTarget(),
@@ -460,31 +490,48 @@ EglQueryRenderCompositorImpl::~EglQueryRenderCompositorImpl() {
 
   DeviceContext::ContextGuard ctx_guard(&_deviceContext, false);
 
+  auto& rsrcMgr = OpenGLContext::getGLFromDevice(_deviceContext)->getResourceManager();
+
   auto gpuId = _deviceContext.getGpuId();
   CudaStateGuard cudaStateGuard(this);
   if (_rgbaTextureArrays.size()) {
     CHECK_EQ(_rgbaTextureArrays.size(), _rgbaRsrcs.size());
     for (size_t i = 0; i < _rgbaTextureArrays.size(); ++i) {
       destroyCudaGraphicsResource(gpuId, _rgbaRsrcs[i]);
+      rsrcMgr.destroyTexture2dArray(_rgbaTextureArrays[i]);
+      _rgbaTextureArrays[i] = nullptr;
     }
   }
 
   if (_id1ATextureArray) {
     destroyCudaGraphicsResource(gpuId, _id1ARsrc);
+    rsrcMgr.destroyTexture2dArray(_id1ATextureArray);
+    _id1ATextureArray = nullptr;
   }
 
   if (_id1BTextureArray) {
     destroyCudaGraphicsResource(gpuId, _id1BRsrc);
+    rsrcMgr.destroyTexture2dArray(_id1BTextureArray);
+    _id1BTextureArray = nullptr;
   }
 
   if (_id2TextureArray) {
     destroyCudaGraphicsResource(gpuId, _id2Rsrc);
+    rsrcMgr.destroyTexture2dArray(_id2TextureArray);
+    _id2TextureArray = nullptr;
   }
 
   // TODO(croot): do depth
 
   if (_accumulationCpTextureArray) {
     destroyCudaGraphicsResource(gpuId, _accumulationCpRsrc);
+    rsrcMgr.destroyTexture2dArray(_accumulationCpTextureArray);
+    _accumulationCpTextureArray = nullptr;
+  }
+
+  if (_accumulationTextureArray) {
+    rsrcMgr.destroyTexture2dArray(_accumulationTextureArray);
+    _accumulationTextureArray = nullptr;
   }
 #else
   DeviceContext::ContextGuard ctx_guard(&_deviceContext, false);
@@ -612,7 +659,8 @@ void EglQueryRenderCompositorImpl::_resizeImpl(size_t width, size_t height) {
 #endif
 }
 
-GLTexture2dShPtr EglQueryRenderCompositorImpl::createFboTexture2d(
+GLTexture2d* EglQueryRenderCompositorImpl::createFboTexture2d(
+    const std::string& resourceTrackingString,
     const DeviceContext& deviceContext,
     FboAttachment texType) {
   size_t width = getWidth();
@@ -621,8 +669,8 @@ GLTexture2dShPtr EglQueryRenderCompositorImpl::createFboTexture2d(
 
   auto gpuId = deviceContext.getGpuId();
   auto& rsrcMgr = OpenGLContext::getGLFromDevice(deviceContext)->getResourceManager();
-  GLTexture2dShPtr tex =
-      QueryFramebuffer::createFboTexture2d(rsrcMgr, texType, width, height, numSamples);
+  GLTexture2d* tex = QueryFramebuffer::createFboTexture2d(
+      resourceTrackingString, rsrcMgr, texType, width, height, numSamples);
 
   auto itr = _consumedRsrcs.find(gpuId);
   if (itr == _consumedRsrcs.end()) {
@@ -674,14 +722,22 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
     auto& shaderMgr = _renderManager->getShaderManager();
 
     _accumulationCpTextureArray = rsrcMgr.createTexture2dArray(
-        width, height, depth, static_cast<gl::GLenum>(GL_R32UI));
+        ResourceTrackingString("EglQueryRenderCompositor AccumCp"),
+        width,
+        height,
+        depth,
+        static_cast<gl::GLenum>(GL_R32UI));
     _accumulationCpRsrc =
         initCudaGraphicsResource(gpuId,
                                  _accumulationCpTextureArray->getId(),
                                  _accumulationCpTextureArray->getTarget(),
                                  CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
     _accumulationTextureArray = rsrcMgr.createTexture2dArray(
-        width, height, depth, static_cast<gl::GLenum>(GL_R32UI));
+        ResourceTrackingString("EglQueryRenderCompositor Accum"),
+        width,
+        height,
+        depth,
+        static_cast<gl::GLenum>(GL_R32UI));
     _accumulatorShader = rsrcMgr.createShader(
         shaderMgr.getTemplate("Rendering/fullScreenTriangle.vert"),
         shaderMgr.getTemplate("Rendering/multiGpuCompositeAccumulator.frag"));
@@ -769,7 +825,7 @@ void EglQueryRenderCompositorImpl::_cleanupAccumResources() {
 #endif
 }
 
-void EglQueryRenderCompositorImpl::registerAccumulatorTexture(GLTexture2dShPtr& tex,
+void EglQueryRenderCompositorImpl::registerAccumulatorTexture(GLTexture2d* tex,
                                                               size_t accumIdx,
                                                               size_t numTexturesInArray) {
   // TODO(croot): make thread safe?
@@ -799,7 +855,7 @@ void EglQueryRenderCompositorImpl::registerAccumulatorTexture(GLTexture2dShPtr& 
 }
 
 void EglQueryRenderCompositorImpl::unregisterAccumulatorTexture(
-    const ::GfxDriver::GL::GLTexture2dShPtr& tex,
+    const ::GfxDriver::GL::GLTexture2d* tex,
     size_t accumIdx) {
   // TODO(croot): if the tex is not found at the accumIdx, should we indicate where it
   // can be found?
@@ -809,7 +865,7 @@ void EglQueryRenderCompositorImpl::unregisterAccumulatorTexture(
   auto gpuId = tex->getDeviceContext().getGpuId();
   auto itr = _consumedRsrcs.find(gpuId);
   CHECK(itr != _consumedRsrcs.end() && accumIdx < itr->second.accumTextures.size() &&
-        itr->second.accumTextures[accumIdx].txPtr == tex.get());
+        itr->second.accumTextures[accumIdx].txPtr == tex);
 
   itr->second.accumTextures[accumIdx].empty();
   _cleanupAccumResources();
@@ -882,7 +938,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
             txWidth <= _accumulationTextureArray->getWidth() &&
             txHeight <= _accumulationTextureArray->getHeight() && width <= txWidth &&
             height <= txHeight);
-      CHECK(rsrcItr->second.accumTextures[i].txPtr == textures[i].get());
+      CHECK(rsrcItr->second.accumTextures[i].txPtr == textures[i]);
 
       // NOTE: we're initializing and destroying the cuda graphics resource
       // for the accumulation count textures as they can be routinely resized,
@@ -981,7 +1037,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
     CHECK_EQ(rgbaTex->getNumSamples(), numSamples);
 
     if (numSamples == 1) {
-      auto rgbaRsrc = rsrcItr->second.rgbaTextures.find(rgbaTex.get());
+      auto rgbaRsrc = rsrcItr->second.rgbaTextures.find(rgbaTex);
       CHECK(rgbaRsrc != rsrcItr->second.rgbaTextures.end());
       auto rgbaCudaRsrc = rgbaRsrc->txCudaRsrc;
 
@@ -1031,7 +1087,9 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
           (*perGpuItem)->getDeviceContext(), cudaCtxVector[srcGpuIdx]);
     }
 
-    GLTexture2dShPtr id1ATex, id1BTex, id2Tex;
+    GLTexture2d* id1ATex = nullptr;
+    GLTexture2d* id1BTex = nullptr;
+    GLTexture2d* id2Tex = nullptr;
     CUgraphicsResource id1ACudaRsrc, id1BCudaRsrc, id2CudaRsrc;
     if (numSamples > 1) {
       auto aaFbo = (*perGpuItem)->getAntiAliasingFramebuffer();
@@ -1051,16 +1109,16 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
       id2Tex = framebuffer.getGLTexture2d(FboAttachment::ID2);
       CHECK(id1ATex && id2Tex);
 
-      auto id1ARsrc = rsrcItr->second.id1ATextures.find(id1ATex.get());
+      auto id1ARsrc = rsrcItr->second.id1ATextures.find(id1ATex);
       CHECK(id1ARsrc != rsrcItr->second.id1ATextures.end());
       id1ACudaRsrc = id1ARsrc->txCudaRsrc;
 
       if (id1BTex) {
-        auto id1BRsrc = rsrcItr->second.id1BTextures.find(id1BTex.get());
+        auto id1BRsrc = rsrcItr->second.id1BTextures.find(id1BTex);
         CHECK(id1BRsrc != rsrcItr->second.id1BTextures.end());
         id1BCudaRsrc = id1BRsrc->txCudaRsrc;
       }
-      auto id2Rsrc = rsrcItr->second.id2Textures.find(id2Tex.get());
+      auto id2Rsrc = rsrcItr->second.id2Textures.find(id2Tex);
       CHECK(id2Rsrc != rsrcItr->second.id2Textures.end());
       id2CudaRsrc = id2Rsrc->txCudaRsrc;
     }
@@ -1307,7 +1365,7 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
         for (auto rsrcItr = itr.second.rgbaTextures.begin();
              rsrcItr != itr.second.rgbaTextures.end();
              rsrcItr++) {
-          CHECK(!rsrcItr->txWkPtr.expired());
+          CHECK(rsrcItr->txPtr);
           itr.second.rgbaTextures.modify(rsrcItr,
                                          UpdateCudaRsrc(initCudaGraphicsResource(
                                              itr.first,
@@ -1319,7 +1377,7 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
         for (auto rsrcItr = itr.second.id1ATextures.begin();
              rsrcItr != itr.second.id1ATextures.end();
              rsrcItr++) {
-          CHECK(!rsrcItr->txWkPtr.expired());
+          CHECK(rsrcItr->txPtr);
           itr.second.id1ATextures.modify(rsrcItr,
                                          UpdateCudaRsrc(initCudaGraphicsResource(
                                              itr.first,
@@ -1331,7 +1389,7 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
         for (auto rsrcItr = itr.second.id1BTextures.begin();
              rsrcItr != itr.second.id1BTextures.end();
              rsrcItr++) {
-          CHECK(!rsrcItr->txWkPtr.expired());
+          CHECK(rsrcItr->txPtr);
           itr.second.id1BTextures.modify(rsrcItr,
                                          UpdateCudaRsrc(initCudaGraphicsResource(
                                              itr.first,
@@ -1343,7 +1401,7 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
         for (auto rsrcItr = itr.second.id2Textures.begin();
              rsrcItr != itr.second.id2Textures.end();
              rsrcItr++) {
-          CHECK(!rsrcItr->txWkPtr.expired());
+          CHECK(rsrcItr->txPtr);
           itr.second.id2Textures.modify(rsrcItr,
                                         UpdateCudaRsrc(initCudaGraphicsResource(
                                             itr.first,
@@ -1360,7 +1418,6 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
   CudaStateGuard cudaCtxGuard(this);
   _rndrCudaStateGuard = &cudaCtxGuard;
 
-  GLTexture2dShPtr rgbaTex, idTex, id2Tex;
   DeviceContext::ContextGuard ctx_guard(nullptr, false);
 
   size_t numFbos = 0;

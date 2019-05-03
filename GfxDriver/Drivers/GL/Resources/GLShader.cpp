@@ -938,49 +938,41 @@ void bindTextureSamplerRsrc(const std::string& attrName,
 }  // namespace
 
 void GLShader::setSamplerAttribute(const std::string& attrName,
-                                   const GLResourceShPtr& rsrc) {
+                                   const GLTexture2d* tex2dPtr) {
   UniformSamplerAttr* samplerAttr = _validateSamplerAttr(attrName);
   OpenGLContext& glContext = getOpenGLContextNonConst();
-  switch (rsrc->getResourceType()) {
-    case GLResourceType::TEXTURE_2D: {
-      auto tex2dPtr = std::dynamic_pointer_cast<GLTexture2d>(rsrc);
-      CHECK(tex2dPtr);
-      bindTextureSamplerRsrc(
-          attrName, samplerAttr, tex2dPtr->getTarget(), tex2dPtr->getId());
-      // need to update the bind state according to the
-      // glActiveTexture(...), glBindTextureUnit(...) & glBindTexture(...)
-      // done in the above bindTextureSamplerRsrc() call
-      // TODO(croot): this changes the state under the nose
-      // of the user, which is not ideal. It's better to
-      // handle active texture unit state in GLBindState
-      // and allow the user to control
-      glContext.unbindAllTextureResources();
-      glContext.bindTexture2d(tex2dPtr);
-    } break;
-    case GLResourceType::TEXTURE_2D_ARRAY: {
-      auto tex2dArrayPtr = std::dynamic_pointer_cast<GLTexture2dArray>(rsrc);
-      CHECK(tex2dArrayPtr);
-      bindTextureSamplerRsrc(
-          attrName, samplerAttr, tex2dArrayPtr->getTarget(), tex2dArrayPtr->getId());
+  bindTextureSamplerRsrc(attrName, samplerAttr, tex2dPtr->getTarget(), tex2dPtr->getId());
+  // need to update the bind state according to the
+  // glActiveTexture(...), glBindTextureUnit(...) & glBindTexture(...)
+  // done in the above bindTextureSamplerRsrc() call
+  // TODO(croot): this changes the state under the nose
+  // of the user, which is not ideal. It's better to
+  // handle active texture unit state in GLBindState
+  // and allow the user to control
+  glContext.unbindAllTextureResources();
+  glContext.bindTexture2d(tex2dPtr);
+}
 
-      // need to update the bind state according to the
-      // glActiveTexture(...), glBindTextureUnit(...) & glBindTexture(...)
-      // done in the above bindTextureSamplerRsrc() call
-      // TODO(croot): this changes the state under the nose
-      // of the user, which is not ideal. It's better to
-      // handle active texture unit state in GLBindState
-      // and allow the user to control
-      glContext.unbindAllTextureResources();
-      glContext.bindTexture2dArray(tex2dArrayPtr);
-    } break;
-    default:
-      THROW_RUNTIME_EX("Attr mismatch. Invalid resource type: " +
-                       to_string(rsrc->getResourceType()));
-  }
+void GLShader::setSamplerAttribute(const std::string& attrName,
+                                   const GLTexture2dArray* tex2dArrayPtr) {
+  UniformSamplerAttr* samplerAttr = _validateSamplerAttr(attrName);
+  OpenGLContext& glContext = getOpenGLContextNonConst();
+  bindTextureSamplerRsrc(
+      attrName, samplerAttr, tex2dArrayPtr->getTarget(), tex2dArrayPtr->getId());
+
+  // need to update the bind state according to the
+  // glActiveTexture(...), glBindTextureUnit(...) & glBindTexture(...)
+  // done in the above bindTextureSamplerRsrc() call
+  // TODO(croot): this changes the state under the nose
+  // of the user, which is not ideal. It's better to
+  // handle active texture unit state in GLBindState
+  // and allow the user to control
+  glContext.unbindAllTextureResources();
+  glContext.bindTexture2dArray(tex2dArrayPtr);
 }
 
 void GLShader::setSamplerArrayAttribute(const std::string& attrName,
-                                        const std::vector<GLTexture2dShPtr>& textures) {
+                                        const std::vector<GLTexture2d*>& textures) {
   auto samplerAttr = _validateSamplerAttr(attrName);
 
   RUNTIME_EX_ASSERT(
@@ -1020,31 +1012,31 @@ void GLShader::setSamplerArrayAttribute(const std::string& attrName,
 
 void GLShader::setSamplerArrayAttribute(
     const std::string& attrName,
-    const std::vector<GLTexture2dArrayShPtr>& textures) {
+    const std::vector<GLTexture2dArray*>& textureArrays) {
   auto samplerAttr = _validateSamplerAttr(attrName);
 
   RUNTIME_EX_ASSERT(
-      textures.size(),
+      textureArrays.size(),
       "The texture array to set sampler attribute \"" + attrName + "\" is empty.");
-  RUNTIME_EX_ASSERT(samplerAttr->size >= static_cast<int>(textures.size()),
+  RUNTIME_EX_ASSERT(samplerAttr->size >= static_cast<int>(textureArrays.size()),
                     "The sampler attribute \"" + attrName + "\" is of size " +
                         std::to_string(samplerAttr->size) +
                         " and the number of textures to set is " +
-                        std::to_string(textures.size()) +
+                        std::to_string(textureArrays.size()) +
                         ". The number of textures must be less than or equal to the "
                         "sampler array size.");
 
-  std::vector<GLuint> rsrcIds(textures.size());
-  for (size_t i = 0; i < textures.size(); ++i) {
-    RUNTIME_EX_ASSERT(samplerAttr->target == textures[i]->getTarget(),
-                      "Attr mismatch. Sampler expects a " +
-                          std::to_string(static_cast<int>(samplerAttr->target)) +
-                          " target but at least one texture in the texture array is a " +
-                          std::to_string(static_cast<int>(textures[i]->getTarget())) +
-                          ".");
-    rsrcIds[i] = textures[i]->getId();
+  std::vector<GLuint> rsrcIds(textureArrays.size());
+  for (size_t i = 0; i < textureArrays.size(); ++i) {
+    RUNTIME_EX_ASSERT(
+        samplerAttr->target == textureArrays[i]->getTarget(),
+        "Attr mismatch. Sampler expects a " +
+            std::to_string(static_cast<int>(samplerAttr->target)) +
+            " target but at least one texture in the texture array is a " +
+            std::to_string(static_cast<int>(textureArrays[i]->getTarget())) + ".");
+    rsrcIds[i] = textureArrays[i]->getId();
   }
-  samplerAttr->setAttr((void*)&rsrcIds[0], textures.size());
+  samplerAttr->setAttr((void*)&rsrcIds[0], textureArrays.size());
 
   // need to update the bind state according to the
   // glActiveTexture(...), glBindTextureUnit(...) & glBindTexture(...)
@@ -1055,7 +1047,7 @@ void GLShader::setSamplerArrayAttribute(
   // and allow the user to control
   OpenGLContext& glContext = getOpenGLContextNonConst();
   glContext.unbindAllTextureResources();
-  glContext.bindTexture2dArray(textures.back());
+  glContext.bindTexture2dArray(textureArrays.back());
 }
 
 void GLShader::setSamplerTextureImageUnit(const std::string& attrName,
@@ -1079,69 +1071,52 @@ GLenum GLShader::setSamplerArrayTextureImageUnit(const std::string& attrName,
 }
 
 void GLShader::setImageLoadStoreAttribute(const std::string& attrName,
-                                          const GLResource* rsrc,
+                                          const GLTexture2d* texture,
                                           const int layerIdx) {
   UniformImageLoadStoreAttr* imgAttr = _validateImageLoadStoreAttr(attrName);
 
   // TODO(croot): validate compatability between the texture/texture array/texture
   // cube/texture rect object's internal format and num samples
-  switch (rsrc->getResourceType()) {
-    case GLResourceType::TEXTURE_2D_ARRAY: {
-      auto tex2dArrayRsrc = dynamic_cast<const GLTexture2dArray*>(rsrc);
-      CHECK(tex2dArrayRsrc);
+  RUNTIME_EX_ASSERT(imgAttr->size == 1,
+                    "The image load store attribute \"" + attrName +
+                        "\" is an array of size " + std::to_string(imgAttr->size) +
+                        " and must be set using a vector, not a single texture resource");
 
-      RUNTIME_EX_ASSERT(
-          imgAttr->size == 1,
-          "The image load store attribute \"" + attrName + "\" is an array of size " +
-              std::to_string(imgAttr->size) +
-              " and must be set using a vector, not a single texture resource");
+  RUNTIME_EX_ASSERT(
+      imgAttr->format == texture->getInternalFormat(),
+      "Attr mismatch. Image load store attr \"" + attrName + "\" expects a " +
+          std::to_string(static_cast<int>(imgAttr->format)) +
+          " formatted image but the image rsrc has a " +
+          std::to_string(static_cast<int>(texture->getInternalFormat())) + " format.");
 
-      RUNTIME_EX_ASSERT(
-          imgAttr->format == tex2dArrayRsrc->getInternalFormat(),
-          "Attr mismatch. Image load store attr \"" + attrName + "\" expects a " +
-              std::to_string(static_cast<int>(imgAttr->format)) +
-              " formatted image but the image rsrc has a " +
-              std::to_string(static_cast<int>(tex2dArrayRsrc->getInternalFormat())) +
-              " format.");
-
-      GLuint id = rsrc->getId();
-      imgAttr->setAttr((void*)(&id), 1, true, layerIdx);
-    } break;
-    case GLResourceType::TEXTURE_2D: {
-      auto tex2dRsrc = dynamic_cast<const GLTexture2d*>(rsrc);
-      CHECK(tex2dRsrc);
-
-      RUNTIME_EX_ASSERT(
-          imgAttr->size == 1,
-          "The image load store attribute \"" + attrName + "\" is an array of size " +
-              std::to_string(imgAttr->size) +
-              " and must be set using a vector, not a single texture resource");
-
-      RUNTIME_EX_ASSERT(
-          imgAttr->format == tex2dRsrc->getInternalFormat(),
-          "Attr mismatch. Image load store attr \"" + attrName + "\" expects a " +
-              std::to_string(static_cast<int>(imgAttr->format)) +
-              " formatted image but the image rsrc has a " +
-              std::to_string(static_cast<int>(tex2dRsrc->getInternalFormat())) +
-              " format.");
-
-      GLuint id = rsrc->getId();
-      imgAttr->setAttr((void*)(&id), 1, false, layerIdx);
-    } break;
-    default:
-      THROW_RUNTIME_EX("Attr mismatch. Invalid resource type: " +
-                       to_string(rsrc->getResourceType()));
-  }
+  GLuint id = texture->getId();
+  imgAttr->setAttr((void*)(&id), 1, false, layerIdx);
 }
 
 void GLShader::setImageLoadStoreAttribute(const std::string& attrName,
-                                          const GLResourceShPtr& rsrc,
+                                          const GLTexture2dArray* textureArray,
                                           const int layerIdx) {
-  setImageLoadStoreAttribute(attrName, rsrc.get(), layerIdx);
+  UniformImageLoadStoreAttr* imgAttr = _validateImageLoadStoreAttr(attrName);
+
+  RUNTIME_EX_ASSERT(imgAttr->size == 1,
+                    "The image load store attribute \"" + attrName +
+                        "\" is an array of size " + std::to_string(imgAttr->size) +
+                        " and must be set using a vector, not a single texture resource");
+
+  RUNTIME_EX_ASSERT(
+      imgAttr->format == textureArray->getInternalFormat(),
+      "Attr mismatch. Image load store attr \"" + attrName + "\" expects a " +
+          std::to_string(static_cast<int>(imgAttr->format)) +
+          " formatted image but the image rsrc has a " +
+          std::to_string(static_cast<int>(textureArray->getInternalFormat())) +
+          " format.");
+
+  GLuint id = textureArray->getId();
+  imgAttr->setAttr((void*)(&id), 1, true, layerIdx);
 }
 
 void GLShader::setImageLoadStoreAttribute(const std::string& attrName,
-                                          const std::vector<GLTexture2dShPtr>& rsrcs) {
+                                          const std::vector<GLTexture2d*>& rsrcs) {
   UniformImageLoadStoreAttr* imgAttr = _validateImageLoadStoreAttr(attrName);
 
   // TODO(croot): validate compatability between the texture/texture array/texture

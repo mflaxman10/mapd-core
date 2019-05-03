@@ -17,6 +17,7 @@ set(QUERY_RENDERER_SOURCES
   JSONRefObject.cpp
   RenderCmdQueue.cpp
   RenderSession.cpp
+  ResourceTracking.cpp
 
   Data/BaseQueryDataTable.cpp 
   Data/QueryDataTable.cpp 

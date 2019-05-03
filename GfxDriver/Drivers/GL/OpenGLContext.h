@@ -145,8 +145,8 @@ class OpenGLContext : public DeviceContext {
 
   void bindResource(const GLResourceShPtr& rsrc);
   void unbindAllTextureResources();
-  void bindTexture2d(const GLTexture2dShPtr& texRsrc);
-  void bindTexture2dArray(const GLTexture2dArrayShPtr& texArrayRsrc);
+  void bindTexture2d(const GLTexture2d* texRsrc);
+  void bindTexture2dArray(const GLTexture2dArray* texArrayRsrc);
   void bindVertexBuffer(const GLVertexBufferShPtr& vboRsrc);
   void bindFramebuffer(const GLFramebufferShPtr& fboRsrc,
                        const FboBind bindType = FboBind::READ_AND_DRAW);
@@ -159,10 +159,10 @@ class OpenGLContext : public DeviceContext {
   void bindIndirectDrawBuffer(const GLIndirectDrawBufferShPtr& indirectRsrc);
   void bindShaderStorageBuffer(const GLShaderStorageBufferShPtr& ssboRsrc);
 
-  GLTexture2dShPtr getBoundTexture2d() const;
+  const GLTexture2d* getBoundTexture2d() const;
   bool hasBoundTexture2d() const;
 
-  GLTexture2dArrayShPtr getBoundTexture2dArray() const;
+  const GLTexture2dArray* getBoundTexture2dArray() const;
   bool hasBoundTexture2dArray() const;
 
   GLVertexBufferShPtr getBoundVertexBuffer() const;
@@ -244,7 +244,7 @@ class OpenGLContext : public DeviceContext {
   // only used by accumulation to read back the extents texture. In Vulkan
   // it will need to come through a staging buffer, and will also need to be
   // properly fenced, so maybe just wait until we formalize that API.
-  void getTexture2dPixels(const GLTexture2dShPtr& texturePtr,
+  void getTexture2dPixels(const GLTexture2d* texturePtr,
                           const uint32_t width,
                           const uint32_t height,
                           const gl::GLenum format,

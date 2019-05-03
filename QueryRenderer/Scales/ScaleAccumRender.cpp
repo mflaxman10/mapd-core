@@ -27,8 +27,8 @@ using ::GfxDriver::ShaderManager;
 using ::GfxDriver::GL::FboBind;
 using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::GLShaderShPtr;
-using ::GfxDriver::GL::GLTexture2dArrayShPtr;
-using ::GfxDriver::GL::GLTexture2dShPtr;
+using ::GfxDriver::GL::GLTexture2d;
+using ::GfxDriver::GL::GLTexture2dArray;
 using ::GfxDriver::GL::GLVertexArrayShPtr;
 using ::GfxDriver::GL::GLVertexBufferShPtr;
 using ::GfxDriver::GL::OpenGLContext;
@@ -169,7 +169,7 @@ void ScaleAccumRender::bindPercentUniforms(GLShader& shader,
 
 class ScaleAccumRender::PerGpuData : public BasePerGpuData {
  public:
-  std::vector<GLTexture2dShPtr> accumulatorTexPtrArray;
+  std::vector<GLTexture2d*> accumulatorTexPtrArray;
   GLShaderShPtr accumulator2ndPassShaderPtr;
 
   explicit PerGpuData(RootPerGpuData& rootData,
@@ -631,7 +631,7 @@ void ScaleAccumRender::postRender(const GpuId& gpuId) {
 
 void ScaleAccumRender::render(OpenGLContext* glContext,
                               const GpuId& gpuId,
-                              const GLTexture2dArrayShPtr& compTxArrayPtr) {
+                              const GLTexture2dArray* compTxArrayPtr) {
   auto itr = _perGpuData.find(gpuId);
   CHECK(itr != _perGpuData.end()) << "GpuId: " << gpuId;
 
@@ -662,7 +662,7 @@ void ScaleAccumRender::render(OpenGLContext* glContext,
   fbo->disableAttachment(GL_COLOR_ATTACHMENT3);
   fbo->activateEnabledAttachmentsForDrawing();
 
-  GLTexture2dShPtr extentTx;
+  GLTexture2d* extentTx = nullptr;
   if (_type == AccumulatorType::kDensity &&
       (_findMinDensity || _findMaxDensity || _findStdDev)) {
     auto compositorPtr = _ctx.getCompositorPtr();
@@ -773,7 +773,7 @@ void ScaleAccumRender::render(OpenGLContext* glContext,
   }
 }
 
-const std::vector<GLTexture2dShPtr>& ScaleAccumRender::getTextureArrayRef(
+const std::vector<GLTexture2d*>& ScaleAccumRender::getTextureArrayRef(
     const GpuId& gpuId) {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(

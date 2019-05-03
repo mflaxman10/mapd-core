@@ -33,20 +33,21 @@ class DistributedRenderBufferCompositor {
 
   ::GfxDriver::GL::GLShaderShPtr _shader;
 
-  ::GfxDriver::GL::GLTexture2dArrayShPtr _rgbaTextureArray;
-  ::GfxDriver::GL::GLTexture2dShPtr _id1ATexture;
-  ::GfxDriver::GL::GLTexture2dShPtr _id1BTexture;
-  ::GfxDriver::GL::GLTexture2dShPtr _id2Texture;
+  ::GfxDriver::GL::GLTexture2dArray* _rgbaTextureArray;
+  ::GfxDriver::GL::GLTexture2d* _id1ATexture;
+  ::GfxDriver::GL::GLTexture2d* _id1BTexture;
+  ::GfxDriver::GL::GLTexture2d* _id2Texture;
 
   ::GfxDriver::GL::GLShaderShPtr _accumulatorShader;
-  ::GfxDriver::GL::GLTexture2dArrayShPtr _accumulationCpTextureArray;
-  ::GfxDriver::GL::GLTexture2dArrayShPtr _accumulationTextureArray;
+  ::GfxDriver::GL::GLTexture2dArray* _accumulationCpTextureArray;
+  ::GfxDriver::GL::GLTexture2dArray* _accumulationTextureArray;
 
   uint32_t _numSamples;
 
   // TODO(croot): do depth
 
   void _initResources();
+  void _destroyResources();
   void _combineAccumulationLayers(
       const ::GfxDriver::DeviceContext& deviceContext,
       const std::vector<RawRenderData>::const_iterator& startDataItr,

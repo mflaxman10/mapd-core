@@ -92,7 +92,7 @@ class AttachmentContainer {
 
 }  // namespace detail
 
-typedef std::map<gl::GLenum, GLTexture2dShPtr> GLFramebufferAttachmentMap;
+using GLFramebufferAttachmentMap = std::map<gl::GLenum, GLTexture2d*>;
 
 ///////////////////////////////////////////////////////////////////////
 /**
@@ -167,7 +167,7 @@ class GLFramebuffer : public GLResource {
   std::vector<gl::GLenum> getEnabledAttachments() const;
   std::vector<gl::GLenum> getDisabledAttachments() const;
 
-  GLResourceShPtr getAttachmentResource(gl::GLenum attachment);
+  GLTexture2d* getAttachmentTexture(gl::GLenum attachment);
 
   void activateEnabledAttachmentsForDrawing();
 
@@ -179,7 +179,7 @@ class GLFramebuffer : public GLResource {
   gl::GLuint _fbo;
 
   // texture buffers
-  std::unordered_map<gl::GLenum, GLTexture2dShPtr> _textureBuffers;
+  std::unordered_map<gl::GLenum, GLTexture2d*> _textureBuffers;
 
   // attachment manager
   detail::AttachmentContainer _attachmentManager;

@@ -96,15 +96,16 @@ class QueryRenderCompositorImpl {
     _framebufferPtr->copyTableIdBufferToPbo(pbo);
   }
 
-  virtual ::GfxDriver::GL::GLTexture2dShPtr createFboTexture2d(
+  virtual ::GfxDriver::GL::GLTexture2d* createFboTexture2d(
+      const std::string& resourceTrackingString,
       const ::GfxDriver::DeviceContext& deviceContext,
       FboAttachment texType) = 0;
 
-  virtual void registerAccumulatorTexture(::GfxDriver::GL::GLTexture2dShPtr& tex,
+  virtual void registerAccumulatorTexture(::GfxDriver::GL::GLTexture2d* tex,
                                           size_t accumIdx,
                                           size_t numTexturesInArray) = 0;
 
-  virtual void unregisterAccumulatorTexture(const ::GfxDriver::GL::GLTexture2dShPtr& tex,
+  virtual void unregisterAccumulatorTexture(const ::GfxDriver::GL::GLTexture2d* tex,
                                             size_t accumIdx) = 0;
 
   virtual void unregisterAllAccumulatorTextures() = 0;
@@ -120,7 +121,7 @@ class QueryRenderCompositorImpl {
                       PerPassGpuCBFunc perPassGpuOverrideCB,
                       PassCompleteCBFunc passCompleteOverrideCB) = 0;
 
-  virtual ::GfxDriver::GL::GLTexture2dArrayShPtr getAccumulationTextureArrayPtr() = 0;
+  virtual ::GfxDriver::GL::GLTexture2dArray* getAccumulationTextureArrayPtr() = 0;
 
  protected:
   QueryRenderCompositorImpl(QueryRenderManager* prnt,
@@ -194,19 +195,20 @@ class QueryRenderCompositor {
                             const bool leastSignificantBits = true);
   void copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo);
 
-  ::GfxDriver::GL::GLTexture2dShPtr createFboTexture2d(
+  ::GfxDriver::GL::GLTexture2d* createFboTexture2d(
+      const std::string& resourceTrackingString,
       const ::GfxDriver::DeviceContext& deviceCtx,
       FboAttachment texType);
 
-  void registerAccumulatorTexture(::GfxDriver::GL::GLTexture2dShPtr& tex,
+  void registerAccumulatorTexture(::GfxDriver::GL::GLTexture2d* tex,
                                   size_t accumIdx,
                                   size_t numTexturesInArray);
 
-  void unregisterAccumulatorTexture(const ::GfxDriver::GL::GLTexture2dShPtr& tex,
+  void unregisterAccumulatorTexture(const ::GfxDriver::GL::GLTexture2d* tex,
                                     size_t accumIdx);
   void unregisterAllAccumulatorTextures();
 
-  ::GfxDriver::GL::GLTexture2dArrayShPtr getAccumulationTextureArrayPtr();
+  ::GfxDriver::GL::GLTexture2dArray* getAccumulationTextureArrayPtr();
 
  private:
   std::unique_ptr<Impl::QueryRenderCompositorImpl> _implPtr;

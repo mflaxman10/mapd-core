@@ -89,11 +89,13 @@ class GLShader : public GLResource {
   }
   // note specialization for <float, 6> below
 
-  void setSamplerAttribute(const std::string& attrName, const GLResourceShPtr& rsrc);
+  void setSamplerAttribute(const std::string& attrName, const GLTexture2d* texture);
+  void setSamplerAttribute(const std::string& attrName,
+                           const GLTexture2dArray* textureArray);
   void setSamplerArrayAttribute(const std::string& attrName,
-                                const std::vector<GLTexture2dShPtr>& textures);
+                                const std::vector<GLTexture2d*>& textures);
   void setSamplerArrayAttribute(const std::string& attrName,
-                                const std::vector<GLTexture2dArrayShPtr>& textures);
+                                const std::vector<GLTexture2dArray*>& textureArrays);
   void setSamplerTextureImageUnit(const std::string& attrName,
                                   const gl::GLenum startTexImageUnit);
   gl::GLenum setSamplerArrayTextureImageUnit(const std::string& attrName,
@@ -102,13 +104,13 @@ class GLShader : public GLResource {
 
   // TODO(croot): support mip-maps
   void setImageLoadStoreAttribute(const std::string& attrName,
-                                  const GLResource* rsrc,
+                                  const GLTexture2d* texture,
                                   const int layerIdx = 0);
   void setImageLoadStoreAttribute(const std::string& attrName,
-                                  const GLResourceShPtr& rsrc,
+                                  const GLTexture2dArray* textureArray,
                                   const int layerIdx = 0);
   void setImageLoadStoreAttribute(const std::string& attrName,
-                                  const std::vector<GLTexture2dShPtr>& rsrcs);
+                                  const std::vector<GLTexture2d*>& textures);
   // TODO(croot): match this api with the setSamplerTextureImageUnit??
   // That function uses a gl::GLenum (i.e. GL_TEXTURE0, etc.) to create the
   // image unit. Should we do the same here?

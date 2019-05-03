@@ -7,6 +7,8 @@
 #include "../QueryRendererContext.h"
 #include "QueryRenderSMAAPass.h"
 
+#include <QueryRenderer/ResourceTracking.h>
+
 #include <Shared/measure.h>
 
 using namespace gl;
@@ -24,14 +26,18 @@ DistributedRenderBufferCompositor::DistributedRenderBufferCompositor(
     ShaderManager& shaderMgr)
     : _framebuffer(framebuffer)
     , _shaderMgr(shaderMgr)
+    , _rgbaTextureArray(nullptr)
+    , _id1ATexture(nullptr)
+    , _id1BTexture(nullptr)
+    , _id2Texture(nullptr)
+    , _accumulationCpTextureArray(nullptr)
+    , _accumulationTextureArray(nullptr)
     , _numSamples(framebuffer.getNumSamples()) {
   _initResources();
 }
 
 DistributedRenderBufferCompositor::~DistributedRenderBufferCompositor() {
-  // make our renderer active on the current thread to ensure
-  // all resources are properly deleted
-  DeviceContext::ContextGuard ctx_guard(&_framebuffer.getDeviceContext(), false);
+  _destroyResources();
 }
 
 void DistributedRenderBufferCompositor::_initResources() {
@@ -57,13 +63,57 @@ void DistributedRenderBufferCompositor::_initResources() {
   auto width = _framebuffer.getWidth();
   auto height = _framebuffer.getHeight();
 
-  _rgbaTextureArray = rsrcMgr.createTexture2dArray(width, height, _numSamples, GL_RGBA8);
+  _rgbaTextureArray = rsrcMgr.createTexture2dArray(
+      ResourceTrackingString("DistributedRenderBufferCompositor RGBA"),
+      width,
+      height,
+      _numSamples,
+      GL_RGBA8);
   _id1ATexture = QueryFramebuffer::createFboTexture2d(
-      rsrcMgr, FboAttachment::ID1A, width, height, 1);
+      ResourceTrackingString("DistributedRenderBufferCompositor ID1A"),
+      rsrcMgr,
+      FboAttachment::ID1A,
+      width,
+      height,
+      1);
   _id1BTexture = QueryFramebuffer::createFboTexture2d(
-      rsrcMgr, FboAttachment::ID1B, width, height, 1);
-  _id2Texture =
-      QueryFramebuffer::createFboTexture2d(rsrcMgr, FboAttachment::ID2, width, height, 1);
+      ResourceTrackingString("DistributedRenderBufferCompositor ID1B"),
+      rsrcMgr,
+      FboAttachment::ID1B,
+      width,
+      height,
+      1);
+  _id2Texture = QueryFramebuffer::createFboTexture2d(
+      ResourceTrackingString("DistributedRenderBufferCompositor ID2"),
+      rsrcMgr,
+      FboAttachment::ID2,
+      width,
+      height,
+      1);
+}
+
+void DistributedRenderBufferCompositor::_destroyResources() {
+  const auto& deviceContext = _framebuffer.getDeviceContext();
+  auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
+  auto& rsrcMgr = glContext->getResourceManager();
+
+  rsrcMgr.destroyTexture2dArray(_rgbaTextureArray);
+  _rgbaTextureArray = nullptr;
+  rsrcMgr.destroyTexture2d(_id1ATexture);
+  _id1ATexture = nullptr;
+  rsrcMgr.destroyTexture2d(_id1BTexture);
+  _id1BTexture = nullptr;
+  rsrcMgr.destroyTexture2d(_id2Texture);
+  _id2Texture = nullptr;
+
+  if (_accumulationCpTextureArray) {
+    rsrcMgr.destroyTexture2dArray(_accumulationCpTextureArray);
+    _accumulationCpTextureArray = nullptr;
+  }
+  if (_accumulationTextureArray) {
+    rsrcMgr.destroyTexture2dArray(_accumulationTextureArray);
+    _accumulationTextureArray = nullptr;
+  }
 }
 
 const DeviceContext& DistributedRenderBufferCompositor::getDeviceContext() const {
@@ -106,10 +156,18 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   if (!_accumulationCpTextureArray) {
     auto& rsrcMgr = glContext->getResourceManager();
 
-    _accumulationCpTextureArray =
-        rsrcMgr.createTexture2dArray(width, height, depth, GL_R32UI);
-    _accumulationTextureArray =
-        rsrcMgr.createTexture2dArray(width, height, depth, GL_R32UI);
+    _accumulationCpTextureArray = rsrcMgr.createTexture2dArray(
+        ResourceTrackingString("DistributedRenderBufferCompositor AccumCp"),
+        width,
+        height,
+        depth,
+        GL_R32UI);
+    _accumulationTextureArray = rsrcMgr.createTexture2dArray(
+        ResourceTrackingString("DistributedRenderBufferCompositor Accum"),
+        width,
+        height,
+        depth,
+        GL_R32UI);
 
     _accumulatorShader = rsrcMgr.createShader(
         _shaderMgr.getTemplate("Rendering/fullScreenTriangle.vert"),

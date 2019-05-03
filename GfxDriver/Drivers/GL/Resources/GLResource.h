@@ -68,6 +68,8 @@ class GLResource {
   bool _usable;
   GLResourceType _rsrcType;
   ResourceId _rsrcId;
+  std::string _resourceTrackingString;
+  std::string _resourceTrackingStackTrace;
 
   friend class ::GfxDriver::GL::GLBindState;
   friend class ::GfxDriver::GL::GLResourceManager;

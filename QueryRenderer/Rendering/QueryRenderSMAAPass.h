@@ -25,7 +25,7 @@ class QueryRenderSMAAPass {
   size_t getWidth() const;
   size_t getHeight() const;
   inline size_t getNumSamples() const { return _numSamples; }
-  const std::vector<::GfxDriver::GL::GLTexture2dShPtr>& getSeparateMSTextures() const {
+  const std::vector<::GfxDriver::GL::GLTexture2d*>& getSeparateMSTextures() const {
     return _separateMSTexs;
   }
 
@@ -65,11 +65,11 @@ class QueryRenderSMAAPass {
   const ::GfxDriver::DeviceContext& _deviceContext;
   ::GfxDriver::ShaderManager& _shaderMgr;
 
-  ::GfxDriver::GL::GLTexture2dShPtr _edgeDetectionTex;
+  ::GfxDriver::GL::GLTexture2d* _edgeDetectionTex;
   ::GfxDriver::GL::GLFramebufferShPtr _edgeDetectionFbo;
   ::GfxDriver::GL::GLShaderShPtr _edgeDetectionShader;
 
-  ::GfxDriver::GL::GLTexture2dShPtr _blendingWeightTex;
+  ::GfxDriver::GL::GLTexture2d* _blendingWeightTex;
   ::GfxDriver::GL::GLFramebufferShPtr _blendingWeightFbo;
   ::GfxDriver::GL::GLShaderShPtr _blendingWeightShader;
 
@@ -77,11 +77,11 @@ class QueryRenderSMAAPass {
 
   ::GfxDriver::GL::GLShaderShPtr _separateMSShader;
   ::GfxDriver::GL::GLFramebufferShPtr _separateMSFbo;
-  std::vector<::GfxDriver::GL::GLTexture2dShPtr> _separateMSTexs;
+  std::vector<::GfxDriver::GL::GLTexture2d*> _separateMSTexs;
   std::vector<std::array<float, 4>> _subsampleIndices;
 
-  ::GfxDriver::GL::GLTexture2dShPtr _areaTex;
-  ::GfxDriver::GL::GLTexture2dShPtr _searchTex;
+  ::GfxDriver::GL::GLTexture2d* _areaTex;
+  ::GfxDriver::GL::GLTexture2d* _searchTex;
 
   SMAA_QUALITY_PRESET _qualityPreset;
   SMAA_EDGE_DETECTION_TYPE _edgeDetectType;
@@ -91,6 +91,7 @@ class QueryRenderSMAAPass {
   size_t _numSamples;
 
   void _initializeRsrcs(const size_t width, const size_t height);
+  void _destroyRsrcs();
   void _buildShaders(::GfxDriver::GL::GLResourceManager& rsrcMgr);
   ::GfxDriver::GL::OpenGLContext* _getOpenGLContext();
 };

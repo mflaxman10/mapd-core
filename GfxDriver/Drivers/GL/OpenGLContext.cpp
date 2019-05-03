@@ -266,11 +266,11 @@ void OpenGLContext::unbindAllTextureResources() {
   _bindState.unbindAllTextureResources();
 }
 
-void OpenGLContext::bindTexture2d(const GLTexture2dShPtr& texRsrc) {
+void OpenGLContext::bindTexture2d(const GLTexture2d* texRsrc) {
   _bindState.bindTexture2d(texRsrc);
 }
 
-void OpenGLContext::bindTexture2dArray(const GLTexture2dArrayShPtr& texArrayRsrc) {
+void OpenGLContext::bindTexture2dArray(const GLTexture2dArray* texArrayRsrc) {
   _bindState.bindTexture2dArray(texArrayRsrc);
 }
 
@@ -316,7 +316,7 @@ void OpenGLContext::bindShaderStorageBuffer(const GLShaderStorageBufferShPtr& ss
   _bindState.bindShaderStorageBuffer(ssboRsrc);
 }
 
-GLTexture2dShPtr OpenGLContext::getBoundTexture2d() const {
+const GLTexture2d* OpenGLContext::getBoundTexture2d() const {
   return _bindState.getBoundTexture2d();
 }
 
@@ -324,7 +324,7 @@ bool OpenGLContext::hasBoundTexture2d() const {
   return _bindState.hasBoundTexture2d();
 }
 
-GLTexture2dArrayShPtr OpenGLContext::getBoundTexture2dArray() const {
+const GLTexture2dArray* OpenGLContext::getBoundTexture2dArray() const {
   return _bindState.getBoundTexture2dArray();
 }
 
@@ -667,7 +667,7 @@ void OpenGLContext::getReadFramebufferPixels(const GLenum readBuffer,
   }
 }
 
-void OpenGLContext::getTexture2dPixels(const GLTexture2dShPtr& texturePtr,
+void OpenGLContext::getTexture2dPixels(const GLTexture2d* texturePtr,
                                        const uint32_t width,
                                        const uint32_t height,
                                        const GLenum format,

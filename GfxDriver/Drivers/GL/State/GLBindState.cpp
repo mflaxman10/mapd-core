@@ -34,6 +34,8 @@ namespace GL {
 #define CHECK_IN_SYNC_GL_STATE(enumval, rsrcid)
 #endif
 
+GLBindState::GLBindState() : boundTex2d(nullptr), boundTex2dArray(nullptr) {}
+
 void GLBindState::bindResource(const GLResourceShPtr& rsrc) {
   GLResourceType type = rsrc->getResourceType();
   switch (type) {
@@ -63,11 +65,11 @@ void GLBindState::unbindAllTextureResources() {
   MAPD_CHECK_GL_ERROR(glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, 0));
   MAPD_CHECK_GL_ERROR(glBindTexture(GL_TEXTURE_2D_ARRAY, 0));
   MAPD_CHECK_GL_ERROR(glBindTexture(GL_TEXTURE_2D_MULTISAMPLE_ARRAY, 0));
-  boundTex2d.reset();
-  boundTex2dArray.reset();
+  boundTex2d = nullptr;
+  boundTex2dArray = nullptr;
 }
 
-void GLBindState::bindTexture2d(const GLTexture2dShPtr& texRsrc) {
+void GLBindState::bindTexture2d(const GLTexture2d* texRsrc) {
   // TODO(croot): Currently binding a texture2d will handle both multi-sampled
   // and non-multi-sampled textures. But do we want to separate the two? Is
   // there ever a case where we'd want to bind a non multi-sampled and a mult-
@@ -84,9 +86,7 @@ void GLBindState::bindTexture2d(const GLTexture2dShPtr& texRsrc) {
     }
   }
 
-  bool bind = (boundTex2d.owner_before(texRsrc) || texRsrc.owner_before(boundTex2d));
-
-  if (bind) {
+  if (boundTex2d != texRsrc) {
     MAPD_CHECK_GL_ERROR(glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, multiSampleTexId));
     MAPD_CHECK_GL_ERROR(glBindTexture(GL_TEXTURE_2D, texId));
 
@@ -97,7 +97,7 @@ void GLBindState::bindTexture2d(const GLTexture2dShPtr& texRsrc) {
   CHECK_IN_SYNC_GL_STATE(GL_TEXTURE_BINDING_2D_MULTISAMPLE, multiSampleTexId);
 }
 
-void GLBindState::bindTexture2dArray(const GLTexture2dArrayShPtr& texArrayRsrc) {
+void GLBindState::bindTexture2dArray(const GLTexture2dArray* texArrayRsrc) {
   // TODO(croot): Currently binding a Texture2dArray will handle both multi-sampled
   // and non-multi-sampled textures. But do we want to separate the two? Is
   // there ever a case where we'd want to bind a non multi-sampled and a mult-
@@ -114,10 +114,7 @@ void GLBindState::bindTexture2dArray(const GLTexture2dArrayShPtr& texArrayRsrc) 
     }
   }
 
-  bool bind = (boundTex2dArray.owner_before(texArrayRsrc) ||
-               texArrayRsrc.owner_before(boundTex2dArray));
-
-  if (bind) {
+  if (boundTex2dArray != texArrayRsrc) {
     MAPD_CHECK_GL_ERROR(glBindTexture(GL_TEXTURE_2D_MULTISAMPLE_ARRAY, multiSampleTexId));
     MAPD_CHECK_GL_ERROR(glBindTexture(GL_TEXTURE_2D_ARRAY, texId));
 
@@ -309,20 +306,20 @@ void GLBindState::bindShaderStorageBuffer(const GLShaderStorageBufferShPtr& ssbo
   CHECK_IN_SYNC_GL_STATE(GL_SHADER_STORAGE_BUFFER_BINDING, ssbo);
 }
 
-GLTexture2dShPtr GLBindState::getBoundTexture2d() const {
-  return boundTex2d.lock();
+const GLTexture2d* GLBindState::getBoundTexture2d() const {
+  return boundTex2d;
 }
 
 bool GLBindState::hasBoundTexture2d() const {
-  return boundTex2d.lock() != nullptr;
+  return boundTex2d != nullptr;
 }
 
-GLTexture2dArrayShPtr GLBindState::getBoundTexture2dArray() const {
-  return boundTex2dArray.lock();
+const GLTexture2dArray* GLBindState::getBoundTexture2dArray() const {
+  return boundTex2dArray;
 }
 
 bool GLBindState::hasBoundTexture2dArray() const {
-  return boundTex2dArray.lock() != nullptr;
+  return boundTex2dArray != nullptr;
 }
 
 GLVertexBufferShPtr GLBindState::getBoundVertexBuffer() const {

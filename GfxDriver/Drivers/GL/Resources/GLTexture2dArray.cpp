@@ -110,7 +110,7 @@ GLTexture2dArray::GLTexture2dArray(const DeviceContext& deviceCtx,
 }
 
 GLTexture2dArray::GLTexture2dArray(const DeviceContext& deviceCtx,
-                                   const std::vector<GLTexture2dShPtr>& initTextures)
+                                   const std::vector<GLTexture2d*>& initTextures)
     : GLResource(deviceCtx, GLResourceType::TEXTURE_2D_ARRAY)
     , _width(0)
     , _height(0)
@@ -174,7 +174,7 @@ void GLTexture2dArray::_cleanupResource() {
   _makeEmpty();
 }
 
-void GLTexture2dArray::_validateTexture(const GLTexture2dShPtr& texture) {
+void GLTexture2dArray::_validateTexture(GLTexture2d* texture) {
   // TODO(croot): verify that the texture is either created from the same
   // renderer or a sharable renderer
   RUNTIME_EX_ASSERT(

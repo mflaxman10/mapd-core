@@ -43,7 +43,8 @@ class GLResourceManager {
 
   GLShaderShPtr cloneShader(const GLShader& src, const DeviceContext& targetDevice);
 
-  GLTexture2dShPtr createTexture2d(
+  GLTexture2d* createTexture2d(
+      const std::string& resourceTrackingString,
       uint32_t width,
       uint32_t height,
       gl::GLenum internalFormat,
@@ -53,7 +54,8 @@ class GLResourceManager {
       const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps(),
       const gl::GLvoid* pixelData = nullptr);
 
-  GLTexture2dArrayShPtr createTexture2dArray(
+  GLTexture2dArray* createTexture2dArray(
+      const std::string& resourceTrackingString,
       uint32_t width,
       uint32_t height,
       uint32_t depth,
@@ -61,8 +63,8 @@ class GLResourceManager {
       uint32_t numSamples = 1,
       const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps());
 
-  GLTexture2dArrayShPtr createTexture2dArray(
-      const std::vector<GLTexture2dShPtr>& initTextures);
+  GLTexture2dArray* createTexture2dArray(const std::string& resourceTrackingString,
+                                         const std::vector<GLTexture2d*>& initTextures);
 
   GLFramebufferShPtr createFramebuffer(const GLFramebufferAttachmentMap& attachments);
 
@@ -131,7 +133,7 @@ class GLResourceManager {
       BufferAccessFreq accessFreq = BufferAccessFreq::STATIC) {
     // TODO(croot): make thread safe?
     GLVertexBufferShPtr rtn(new GLVertexBuffer(_deviceCtx, accessType, accessFreq));
-    _addGLResource(rtn);
+    _addGLResourceOLD(rtn);
 
     // NOTE: the create call must be done after the resource has been appropriately
     // added
@@ -187,7 +189,7 @@ class GLResourceManager {
     // TODO(croot): make thread safe?
     GLUniformBufferShPtr rtn(new GLUniformBuffer(
         _deviceCtx, data, shaderBlockLayoutPtr, accessType, accessFreq));
-    _addGLResource(rtn);
+    _addGLResourceOLD(rtn);
 
     // NOTE: the create call must be done after the resource has been appropriately
     // added
@@ -213,6 +215,9 @@ class GLResourceManager {
       const uint32_t numInstancesPerAttr = 1,
       const GLIndexBufferShPtr& instancedIboPtr = nullptr);
 
+  void destroyTexture2d(GLTexture2d* texPtr);
+  void destroyTexture2dArray(GLTexture2dArray* texArrayPtr);
+
   const GLResourceShPtr getSharedResourcePtr(const GLResource* rsrc) const;
   GLResourceShPtr getSharedResourcePtr(const GLResource* rsrc);
 
@@ -227,7 +232,6 @@ class GLResourceManager {
 
  private:
   const DeviceContext& _deviceCtx;
-  ResourceId _currRsrcId;
 
   /**
    * Cleans up all resources. This will be called during destruction of the renderer
@@ -245,8 +249,17 @@ class GLResourceManager {
   // too for an additional level of categorization.
   // Ideally this data structure should be good about doing a lookup by
   // GLResource* too.
-  std::vector<GLResourceWkPtr> _glResources;
-  void _addGLResource(GLResourceShPtr glResource);
+  std::vector<GLResourceWkPtr> _glResourcesOLD;
+  ResourceId _currRsrcIdOLD;
+
+  void _addGLResourceOLD(GLResourceShPtr glResource);
+
+  std::vector<GLResourceUqPtr> _glResources;
+  std::vector<ResourceId> _freeRsrcIds;
+
+  GLResource* _addGLResource(GLResourceUqPtr&& glResource,
+                             const std::string& resourceTrackingString);
+  void _removeGLResource(GLResource* glResource, GLResourceType resourceType);
 
   friend class OpenGLContext;
 };

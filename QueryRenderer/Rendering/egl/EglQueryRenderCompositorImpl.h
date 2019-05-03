@@ -30,11 +30,6 @@ namespace QueryRenderer {
 namespace Impl {
 namespace EGL {
 
-using AccumulatorMap =
-    std::unordered_map<::GfxDriver::GL::GLTexture2d*, ::GfxDriver::GL::GLTexture2dWkPtr>;
-
-using AccumulatorArray = std::vector<AccumulatorMap>;
-
 class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
  public:
   struct CudaStateGuard {
@@ -62,15 +57,16 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
                                const bool doStencil);
   ~EglQueryRenderCompositorImpl() override;
 
-  ::GfxDriver::GL::GLTexture2dShPtr createFboTexture2d(
+  ::GfxDriver::GL::GLTexture2d* createFboTexture2d(
+      const std::string& resourceTrackingString,
       const ::GfxDriver::DeviceContext& deviceCtx,
       FboAttachment texType) final;
 
-  void registerAccumulatorTexture(::GfxDriver::GL::GLTexture2dShPtr& tex,
+  void registerAccumulatorTexture(::GfxDriver::GL::GLTexture2d* tex,
                                   size_t accumIdx,
                                   size_t numTexturesInArray) final;
 
-  void unregisterAccumulatorTexture(const ::GfxDriver::GL::GLTexture2dShPtr& tex,
+  void unregisterAccumulatorTexture(const ::GfxDriver::GL::GLTexture2d* tex,
                                     size_t accumIdx) final;
   void unregisterAllAccumulatorTextures() final;
 
@@ -79,7 +75,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
               PerPassGpuCBFunc perPassGpuOverrideCB,
               PassCompleteCBFunc passCompleteOverrideCB) final;
 
-  ::GfxDriver::GL::GLTexture2dArrayShPtr getAccumulationTextureArrayPtr() final {
+  ::GfxDriver::GL::GLTexture2dArray* getAccumulationTextureArrayPtr() final {
     return _accumulationTextureArray;
   }
 
@@ -117,40 +113,34 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
 
   ::GfxDriver::GL::GLShaderShPtr _shader;
 
-  std::vector<::GfxDriver::GL::GLTexture2dArrayShPtr> _rgbaTextureArrays;
+  std::vector<::GfxDriver::GL::GLTexture2dArray*> _rgbaTextureArrays;
   std::vector<CUgraphicsResource> _rgbaRsrcs;
 
-  ::GfxDriver::GL::GLTexture2dArrayShPtr _id1ATextureArray;
+  ::GfxDriver::GL::GLTexture2dArray* _id1ATextureArray;
   CUgraphicsResource _id1ARsrc;
 
-  ::GfxDriver::GL::GLTexture2dArrayShPtr _id1BTextureArray;
+  ::GfxDriver::GL::GLTexture2dArray* _id1BTextureArray;
   CUgraphicsResource _id1BRsrc;
 
-  ::GfxDriver::GL::GLTexture2dArrayShPtr _id2TextureArray;
+  ::GfxDriver::GL::GLTexture2dArray* _id2TextureArray;
   CUgraphicsResource _id2Rsrc;
 
   ::GfxDriver::GL::GLShaderShPtr _accumulatorShader;
-  ::GfxDriver::GL::GLTexture2dArrayShPtr _accumulationTextureArray;
-  ::GfxDriver::GL::GLTexture2dArrayShPtr _accumulationCpTextureArray;
+  ::GfxDriver::GL::GLTexture2dArray* _accumulationTextureArray;
+  ::GfxDriver::GL::GLTexture2dArray* _accumulationCpTextureArray;
   CUgraphicsResource _accumulationCpRsrc;
 
   struct ConsumedRsrc {
     ::GfxDriver::GL::GLTexture2d* txPtr;
-    ::GfxDriver::GL::GLTexture2dWkPtr txWkPtr;
     CUgraphicsResource txCudaRsrc;
 
-    ConsumedRsrc() : txPtr(nullptr), txWkPtr(), txCudaRsrc(0) {}
-    ConsumedRsrc(::GfxDriver::GL::GLTexture2dShPtr& txShPtr)
-        : txPtr(txShPtr.get()), txWkPtr(txShPtr) {}
+    ConsumedRsrc() : txPtr(nullptr), txCudaRsrc(0) {}
+    ConsumedRsrc(::GfxDriver::GL::GLTexture2d* txShPtr) : txPtr(txShPtr) {}
 
-    void set(::GfxDriver::GL::GLTexture2dShPtr& tx) {
-      txPtr = tx.get();
-      txWkPtr = tx;
-    }
+    void set(::GfxDriver::GL::GLTexture2d* tx) { txPtr = tx; }
 
     void empty() {
       txPtr = nullptr;
-      txWkPtr.reset();
       CHECK(txCudaRsrc == 0)
           << "Texture rsrc emptied but hasn't had it's cuda resource cleared.";
       txCudaRsrc = 0;

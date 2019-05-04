@@ -80,21 +80,19 @@ void unpackage_buffers(int8_t* storage_buff, const TSerializedRows& serialized_r
 
 }  // namespace
 
-TSerializedRows ResultSet::serialize() const {
+void ResultSet::serialize(TSerializedRows& serialized_rows) const {
   if (!just_explain_ &&
       (query_mem_desc_.getQueryDescriptionType() == QueryDescriptionType::Projection ||
        !permutation_.empty())) {
-    TSerializedRows serialized_rows = serializeProjection();
-    return serialized_rows;
+    serializeProjection(serialized_rows);
+    return;
   }
-  TSerializedRows serialized_rows;
   if (!just_explain_) {
     if (storage_) {
       const auto storage_buffer =
           reinterpret_cast<const char*>(storage_->getUnderlyingBuffer());
       std::string temp_buffer = std::string(
           storage_buffer, storage_->query_mem_desc_.getBufferSizeBytes(device_type_));
-
       if (has_varlen_agg_targets(targets_)) {
         std::vector<std::string> varlen_buffer;
         serializeVarlenAggColumn(
@@ -103,7 +101,6 @@ TSerializedRows ResultSet::serialize() const {
         serialized_rows.varlen_buffer.swap(varlen_buffer);
       }
       package_buffers(temp_buffer, serialized_rows);
-
       serialized_rows.target_init_vals = storage_->target_init_vals_;
       serializeCountDistinctColumns(serialized_rows);
     }
@@ -112,7 +109,7 @@ TSerializedRows ResultSet::serialize() const {
   } else {
     serialized_rows.explanation = explanation_;
   }
-  return serialized_rows;
+  return;
 }
 
 namespace {
@@ -325,7 +322,7 @@ size_t get_projected_size(const SQLTypeInfo& ti) {
 // The projection layout could contain lazy values, real strings and arrays.
 // Leverage the high-level row iteration to retrieve the values and put them
 // in the address-space independent buffer which then goes over the network.
-TSerializedRows ResultSet::serializeProjection() const {
+void ResultSet::serializeProjection(TSerializedRows& serialized_rows) const {
   moveToBegin();
   ScopeGuard restore_cursor = [this] { moveToBegin(); };
   size_t one_row_size{8};  // Store the index of the row for now, although it's
@@ -376,7 +373,6 @@ TSerializedRows ResultSet::serializeProjection() const {
     row_ptr += one_row_size;
   }
   proj_query_mem_desc.setEntryCount(row_count);
-  TSerializedRows serialized_rows;
   std::string temp_buffer = std::string(
       reinterpret_cast<const char*>(serialized_storage.get()), one_row_size * row_count);
   package_buffers(temp_buffer, serialized_rows);
@@ -384,7 +380,7 @@ TSerializedRows ResultSet::serializeProjection() const {
   serialized_rows.descriptor = QueryMemoryDescriptor::toThrift(proj_query_mem_desc);
   serialized_rows.targets = ThriftSerializers::target_infos_to_thrift(targets_);
   serialized_rows.varlen_buffer.swap(varlen_buffer);
-  return serialized_rows;
+  return;
 }
 
 static constexpr size_t TEST_BLOCK_SIZE = 2000;
@@ -501,14 +497,11 @@ void ResultSet::serializeCountDistinctColumns(TSerializedRows& serialized_rows) 
       [](const RowSetMemoryOwner::CountDistinctBitmapBuffer& count_distinct_buffer) {
         return !count_distinct_buffer.system_allocated;
       });
-
   // find and track active CountDistinctBuffers still in the current resultset
   create_active_buffer_set(count_distinct_active_buffer_set);
-
   size_t added_bitmaps = 0;
   size_t reviewed_bitmaps = 0;
   size_t zero_block_count = 0;
-
   for (const auto& bitmap : row_set_mem_owner_->count_distinct_bitmaps_) {
     reviewed_bitmaps++;
     if (bitmap_pool_buffers && bitmap.system_allocated) {
@@ -536,7 +529,6 @@ void ResultSet::serializeCountDistinctColumns(TSerializedRows& serialized_rows) 
     thrift_bitmap.remote_ptr = reinterpret_cast<const int64_t>(bitmap.ptr);
     serialized_rows.count_distinct_sets.emplace_back(thrift_bitmap);
   }
-
   if (reviewed_bitmaps) {
     LOG(INFO) << "Serialization loop processed " << reviewed_bitmaps << " items"
               << ". Total to be serialized " << added_bitmaps
@@ -557,6 +549,20 @@ void ResultSet::create_active_buffer_set(
     LOG(FATAL) << "Trying to serialize leaf results sets, columnar layout not supported "
                   "currently";
   }
+  // this function is only interested in distinct targets so lets short circuit
+  size_t distinct_count = 0;
+
+  for (size_t target_idx = 0; target_idx < storage_->targets_.size(); ++target_idx) {
+    const auto& agg_info = storage_->targets_[target_idx];
+    if (is_distinct_target(agg_info)) {
+      distinct_count++;
+    }
+  }
+  if (distinct_count == 0) {
+    return;
+  }
+
+  std::vector<std::pair<size_t, size_t>> distinct_details;
   for (size_t i = 0; i < query_mem_desc_.getEntryCount(); ++i) {
     const auto storage_lookup_result = StorageLookupResult{storage_.get(), i, 0};
     const auto storage = storage_lookup_result.storage_ptr;
@@ -573,19 +579,41 @@ void ResultSet::create_active_buffer_set(
     const auto key_bytes_with_padding =
         align_to_int64(get_key_bytes_rowwise(query_mem_desc_));
     rowwise_target_ptr = keys_ptr + key_bytes_with_padding;
-    for (size_t target_idx = 0; target_idx < storage_->targets_.size(); ++target_idx) {
-      const auto& agg_info = storage_->targets_[target_idx];
-      auto ref_ptr = getDistinctBufferRefFromBufferRowwise(rowwise_target_ptr, agg_info);
-      if (ref_ptr != int64_t{-1}) {
-        count_distinct_active_buffer_set.emplace(ref_ptr);
-      }
-      rowwise_target_ptr = advance_target_ptr_row_wise(rowwise_target_ptr,
-                                                       agg_info,
-                                                       agg_col_idx,
-                                                       query_mem_desc_,
-                                                       separate_varlen_storage_valid_);
 
-      agg_col_idx = advance_slot(agg_col_idx, agg_info, separate_varlen_storage_valid_);
+    // gather offsets of count buffers from first row
+    if (i == 0) {
+      int8_t* current_target_ptr = rowwise_target_ptr;
+      for (size_t target_idx = 0; target_idx < storage_->targets_.size(); ++target_idx) {
+        const auto& agg_info = storage_->targets_[target_idx];
+        if (is_distinct_target(agg_info)) {
+          auto ref_ptr =
+              getDistinctBufferRefFromBufferRowwise(rowwise_target_ptr, agg_info);
+          if (ref_ptr != int64_t{-1}) {
+            count_distinct_active_buffer_set.emplace(ref_ptr);
+          }
+          // capture the target and the offset from last distinct
+          distinct_details.emplace_back(
+              std::make_pair(target_idx, rowwise_target_ptr - current_target_ptr));
+          current_target_ptr = rowwise_target_ptr;
+        }
+        rowwise_target_ptr = advance_target_ptr_row_wise(rowwise_target_ptr,
+                                                         agg_info,
+                                                         agg_col_idx,
+                                                         query_mem_desc_,
+                                                         separate_varlen_storage_valid_);
+        agg_col_idx = advance_slot(agg_col_idx, agg_info, separate_varlen_storage_valid_);
+      }
+    } else {
+      for (auto target_details : distinct_details) {
+        const auto& agg_info = storage_->targets_[target_details.first];
+        rowwise_target_ptr += target_details.second;
+
+        auto ref_ptr =
+            getDistinctBufferRefFromBufferRowwise(rowwise_target_ptr, agg_info);
+        if (ref_ptr != int64_t{-1}) {
+          count_distinct_active_buffer_set.emplace(ref_ptr);
+        }
+      }
     }
   }
 }
@@ -595,12 +623,11 @@ void ResultSet::create_active_buffer_set(
 int64_t ResultSet::getDistinctBufferRefFromBufferRowwise(
     int8_t* rowwise_target_ptr,
     const TargetInfo& target_info) const {
-  if (is_distinct_target(target_info)) {
-    auto count_distinct_ptr_ptr = reinterpret_cast<int64_t*>(rowwise_target_ptr);
-    const auto remote_ptr = *count_distinct_ptr_ptr;
-    if (remote_ptr) {
-      return remote_ptr;
-    }
+  CHECK(is_distinct_target(target_info));
+  auto count_distinct_ptr_ptr = reinterpret_cast<int64_t*>(rowwise_target_ptr);
+  const auto remote_ptr = *count_distinct_ptr_ptr;
+  if (remote_ptr) {
+    return remote_ptr;
   }
   return int64_t{-1};
 }
@@ -663,8 +690,8 @@ void ResultSet::unserializeCountDistinctColumns(const TSerializedRows& serialize
   }
   // Just because set is empty doesnt mean there are not zero results to be recreated
   // need to check for a column containg count distinct values
-  // look through the resultset to check if there are actualy any distinct columns before
-  // doing this
+  // look through the resultset to check if there are actualy any distinct columns
+  // before doing this
   for (size_t target_idx = 0; target_idx < storage_->targets_.size(); ++target_idx) {
     const auto& target_info = storage_->targets_[target_idx];
     if (is_distinct_target(target_info)) {

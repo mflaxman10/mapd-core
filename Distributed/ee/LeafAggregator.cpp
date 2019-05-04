@@ -1302,7 +1302,8 @@ void LeafAggregator::broadcastResultSet(
     const std::vector<TPendingQuery>& pending_queries) const {
   CHECK_EQ(leaves_.size(), pending_queries.size());
 
-  auto serialized_result_set = result_set->serialize();
+  TSerializedRows serialized_result_set;
+  result_set->serialize(serialized_result_set);
 
   std::vector<std::future<void>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {

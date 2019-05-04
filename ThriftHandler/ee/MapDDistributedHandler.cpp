@@ -513,7 +513,7 @@ void MapDLeafHandler::execute_first_step(TStepResult& _return,
   const auto& result_set = first_step_result.result.getRows();
 
   const auto time_to_serialize =
-      measure<>::execution([&]() { _return.serialized_rows = result_set->serialize(); });
+      measure<>::execution([&]() { result_set->serialize(_return.serialized_rows); });
 
   LOG(INFO) << result_set->rowCount(0)
             << " rows being returned, total time to serialize was " << time_to_serialize

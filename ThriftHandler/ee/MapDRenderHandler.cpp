@@ -783,6 +783,13 @@ void MapDRenderHandler::render_vega(
             const QueryRenderer::RenderQuerySpecialtyType render_query_type =
                 QueryRenderer::RenderQuerySpecialtyType::NONE,
             bool force_noninsitu_render = false) {
+          if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS &&
+              force_noninsitu_render) {
+            throw std::runtime_error(
+                "Legacy poly rendering on distributed is not supported. Please use a "
+                "query that uses the multi-polygon geo column.");
+          }
+
           // reset any layouts from prior executions
           // use more relaxed logic to disallow in-situ for polys
           // should be possible for points only, but not yet (breaks hit-testing)

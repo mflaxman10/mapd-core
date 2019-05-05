@@ -1956,7 +1956,8 @@ void renderResultPolygonsNonInsitu(::QueryRenderer::QueryRenderManager& render_m
                                    RenderInfo& render_query_data,
                                    const std::string& poly_table_name,
                                    const std::vector<TargetMetaInfo>& result_targets,
-                                   const int polygeo_idx) {
+                                   const int polygeo_idx,
+                                   const int rowid_idx) {
   // which GPU are we rendering on?
   CHECK_GE(polygeo_idx, 0);
   CHECK_LE(polygeo_idx, result_targets.size());
@@ -2170,7 +2171,7 @@ void renderResultPolygonsNonInsitu(::QueryRenderer::QueryRenderManager& render_m
                                                  target_column_indices,
                                                  physical_column_target_indices_to_ignore,
                                                  row_count,
-                                                 -1,
+                                                 rowid_idx,
                                                  is_projection_query,
                                                  true);  // allocate local row data buffer
 
@@ -2448,7 +2449,8 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
                                     *render_query_data,
                                     poly_table_name,
                                     result_targets,
-                                    polygeo_idx);
+                                    polygeo_idx,
+                                    rowid_idx);
     }
   } else {
     auto cachedLayoutInfo =

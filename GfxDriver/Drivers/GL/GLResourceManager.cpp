@@ -114,7 +114,7 @@ GLTexture2d* GLResourceManager::createTexture2d(const std::string& resourceTrack
                                                           numSamples,
                                                           sampleProps,
                                                           pixelData);
-  return reinterpret_cast<GLTexture2d*>(
+  return static_cast<GLTexture2d*>(
       _addGLResource(std::move(uq_ptr), resourceTrackingString));
 }
 
@@ -129,17 +129,7 @@ GLTexture2dArray* GLResourceManager::createTexture2dArray(
   // TODO(croot): make thread safe?
   GLTexture2dArrayUqPtr uq_ptr = std::make_unique<GLTexture2dArray>(
       _deviceCtx, width, height, depth, internalFormat, numSamples, sampleProps);
-  return reinterpret_cast<GLTexture2dArray*>(
-      _addGLResource(std::move(uq_ptr), resourceTrackingString));
-}
-
-GLTexture2dArray* GLResourceManager::createTexture2dArray(
-    const std::string& resourceTrackingString,
-    const std::vector<GLTexture2d*>& initTextures) {
-  // TODO(croot): make thread safe?
-  GLTexture2dArrayUqPtr uq_ptr =
-      std::make_unique<GLTexture2dArray>(_deviceCtx, initTextures);
-  return reinterpret_cast<GLTexture2dArray*>(
+  return static_cast<GLTexture2dArray*>(
       _addGLResource(std::move(uq_ptr), resourceTrackingString));
 }
 

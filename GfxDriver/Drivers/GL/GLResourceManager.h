@@ -63,9 +63,6 @@ class GLResourceManager {
       uint32_t numSamples = 1,
       const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps());
 
-  GLTexture2dArray* createTexture2dArray(const std::string& resourceTrackingString,
-                                         const std::vector<GLTexture2d*>& initTextures);
-
   GLFramebufferShPtr createFramebuffer(const GLFramebufferAttachmentMap& attachments);
 
   GLIndexBufferShPtr createIndexBuffer(

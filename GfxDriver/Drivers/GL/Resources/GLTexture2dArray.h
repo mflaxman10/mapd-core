@@ -20,8 +20,6 @@ class GLTexture2dArray : public GLResource {
       gl::GLenum internalFormat,
       uint32_t numSamples = 1,
       const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps());
-  explicit GLTexture2dArray(const DeviceContext& deviceCtx,
-                            const std::vector<GLTexture2d*>& initTextures);
   ~GLTexture2dArray() override;
 
   gl::GLuint getId() const final { return _textureArrayId; }
@@ -58,15 +56,6 @@ class GLTexture2dArray : public GLResource {
                    const gl::GLenum pixelFormat,
                    const gl::GLenum pixelType,
                    const void* pixelData = nullptr);
-
-  /**
-   * Update the pixel contents of the texture array
-   * to the internally referenced textures.
-   * This would be called after any textures this
-   * texture array references has been updated.
-   * This is necessary to keep the two in sync.
-   */
-  void updateFromTextures();
 
   void uploadPixels(const uint32_t xoffset,
                     const uint32_t yoffset,
@@ -107,8 +96,6 @@ class GLTexture2dArray : public GLResource {
 
   gl::GLuint _textureArrayId;
   gl::GLenum _target;
-
-  std::vector<GLTexture2d*> _textureReferences;
 };
 
 }  // namespace GL

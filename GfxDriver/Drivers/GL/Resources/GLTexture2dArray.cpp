@@ -102,40 +102,10 @@ GLTexture2dArray::GLTexture2dArray(const DeviceContext& deviceCtx,
     , _internalFormat(internalFormat)
     , _sampleProps(sampleProps)
     , _numSamples(numSamples)
-    , _textureArrayId(0)
-    , _textureReferences() {
+    , _textureArrayId(0) {
   RUNTIME_EX_ASSERT(width > 0 && height > 0 && depth > 0,
                     "Invalid dimensions for the texture array. Dimensions must be > 0");
   _initResource();
-}
-
-GLTexture2dArray::GLTexture2dArray(const DeviceContext& deviceCtx,
-                                   const std::vector<GLTexture2d*>& initTextures)
-    : GLResource(deviceCtx, GLResourceType::TEXTURE_2D_ARRAY)
-    , _width(0)
-    , _height(0)
-    , _depth(0)
-    , _internalFormat(GL_RGBA8)
-    , _sampleProps()
-    , _numSamples(0)
-    , _textureArrayId(0)
-    , _textureReferences() {
-  RUNTIME_EX_ASSERT(initTextures.size() > 0,
-                    "Input array of textures to initialize the GLTexture2dArray with "
-                    "must have at least 1 texture.");
-
-  _width = initTextures[0]->getWidth();
-  _height = initTextures[0]->getHeight();
-  _depth = initTextures.size();
-  _internalFormat = initTextures[0]->getInternalFormat();
-  _sampleProps = initTextures[0]->getSamplingProps();
-  _numSamples = initTextures[0]->getNumSamples();
-
-  _initResource();
-
-  _textureReferences = initTextures;
-
-  updateFromTextures();
 }
 
 GLTexture2dArray::~GLTexture2dArray() {
@@ -204,20 +174,10 @@ void GLTexture2dArray::_rebuild(uint32_t width, uint32_t height, uint32_t depth)
     _width = width;
     _height = height;
     _depth = depth;
-
-    updateFromTextures();
   }
 }
 
 void GLTexture2dArray::resize(uint32_t depth) {
-  if (depth != _depth && _textureReferences.size()) {
-    // TODO(croot): create a base TextureArray class and create two derived classes with
-    // the different apis to support instead of this, which isn't ideal.
-    THROW_RUNTIME_EX(
-        "Cannot resize a texture array with texture references. Please use the "
-        "push/pop/insert routines");
-  }
-
   _rebuild(_width, _height, depth);
 }
 
@@ -226,14 +186,6 @@ void GLTexture2dArray::resize(uint32_t width, uint32_t height) {
 }
 
 void GLTexture2dArray::resize(uint32_t width, uint32_t height, uint32_t depth) {
-  if (depth != _depth && _textureReferences.size()) {
-    // TODO(croot): create a base TextureArray class and create two derived classes with
-    // the different apis to support instead of this, which isn't ideal.
-    THROW_RUNTIME_EX(
-        "Cannot resize a texture array with texture references. Please use the "
-        "push/pop/insert routines");
-  }
-
   _rebuild(width, height, depth);
 }
 
@@ -286,37 +238,6 @@ void GLTexture2dArray::clearRegion(const int32_t arrayIdx,
   }
 }
 
-void GLTexture2dArray::updateFromTextures() {
-  if (!_textureReferences.size()) {
-    return;
-  }
-
-  CHECK(_textureReferences.size() == _depth);
-
-  for (const auto& texture : _textureReferences) {
-    // make sure the texture references still align properly
-    _validateTexture(texture);
-  }
-
-  for (uint32_t i = 0; i < _depth; ++i) {
-    MAPD_CHECK_GL_ERROR(glCopyImageSubData(_textureReferences[i]->getId(),
-                                           _textureReferences[i]->getTarget(),
-                                           0,
-                                           0,
-                                           0,
-                                           0,
-                                           _textureArrayId,
-                                           _target,
-                                           0,
-                                           0,
-                                           0,
-                                           i,
-                                           _width,
-                                           _height,
-                                           1));
-  }
-}
-
 void GLTexture2dArray::uploadPixels(const uint32_t xoffset,
                                     const uint32_t yoffset,
                                     const uint32_t zoffset,
@@ -328,10 +249,6 @@ void GLTexture2dArray::uploadPixels(const uint32_t xoffset,
                                     const GLvoid* pixelData) {
   // TODO(croot): check that the pixel format/type of the data is compatible with
   // the internal format of the GLTexture2dArray
-
-  RUNTIME_EX_ASSERT(_textureReferences.size() == 0,
-                    "Cannot copy pixels to a 2d texture array that is referencing "
-                    "existing 2d textures.");
 
   RUNTIME_EX_ASSERT(_numSamples == 1,
                     "Cannot copy pixels from to a multi-sampled 2d texture array");
@@ -398,9 +315,6 @@ void GLTexture2dArray::uploadPixelsToBufferIndex(const uint32_t width,
                     "Invalid index " + std::to_string(arrayIdx) +
                         ". The texture array only has " + std::to_string(_depth) +
                         " textures.");
-  RUNTIME_EX_ASSERT(_textureReferences.size() == 0,
-                    "Cannot copy pixels to a 2d texture array that is referencing "
-                    "existing 2d textures.");
   RUNTIME_EX_ASSERT(_numSamples == 1,
                     "Cannot copy pixels from to a multi-sampled 2d texture array");
 

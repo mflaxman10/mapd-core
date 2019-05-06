@@ -7,18 +7,31 @@
 
 #include <SPIRV/GLSL.std.450.h>
 #include <SPIRV/GlslangToSpv.h>
-#include <SPIRV/disassemble.h>
 #include <spirv-tools/libspirv.h>
 
-#include <fstream>
-
-#if (!WIN32)
-#include <pwd.h>
-#include <sys/types.h>
-#include <unistd.h>
-#endif
-
 namespace GfxDriver {
+
+namespace {
+static EShLanguage shader_stage_to_glslang_enum(ShaderStage eStage) {
+  switch (eStage) {
+    case ShaderStage::kVertex:
+      return EShLangVertex;
+    case ShaderStage::kFragment:
+      return EShLangFragment;
+    case ShaderStage::kGeometry:
+      return EShLangGeometry;
+    case ShaderStage::kTessControl:
+      return EShLangTessControl;
+    case ShaderStage::kTessEval:
+      return EShLangTessEvaluation;
+    case ShaderStage::kCompute:
+      return EShLangCompute;
+  }
+  THROW_RUNTIME_EX("Unknown shader stage");
+  return EShLangVertex;
+}
+
+}  // namespace
 
 GlslangIncluder::GlslangIncluder(const Library& library) : _library(library) {}
 
@@ -78,47 +91,19 @@ GlslangWrapper::~GlslangWrapper() {
   glslang::FinalizeProcess();
 }
 
-const char* get_name_from_stage(EShLanguage stage) {
-  const char* name;
-  switch (stage) {
-    case EShLangVertex:
-      name = "vert";
-      break;
-    case EShLangTessControl:
-      name = "tesc";
-      break;
-    case EShLangTessEvaluation:
-      name = "tese";
-      break;
-    case EShLangGeometry:
-      name = "geom";
-      break;
-    case EShLangFragment:
-      name = "frag";
-      break;
-    case EShLangCompute:
-      name = "comp";
-      break;
-    default:
-      name = "unknown";
-      break;
-  }
-  return name;
-}
-
 spirv_t GlslangWrapper::glslToSpirv(const std::string& shaderSource,
                                     const std::string& preamble,
-                                    const EShLanguage eShaderStage,
+                                    const ShaderStage shaderStage,
                                     const SubroutineMap& funcRebindMap,
                                     const bool automapLocations) {
   // These may become function parameters in the future so using constexpr
   // instead of #defines
   constexpr bool use_vulkan_rules = false;
   constexpr bool dump_AST = false;
-  constexpr bool save_disassembly = false;
   constexpr bool dump_spv_build_log = false;
 
-  auto shader = std::make_unique<TShaderImpl>(eShaderStage);
+  auto shader_stage = shader_stage_to_glslang_enum(shaderStage);
+  auto shader = std::make_unique<TShaderImpl>(shader_stage);
 
   // We embed the #version tag in the preamble string, which conflicts with
   // glslang's handling of its integrated preamble feature, so we just use the preamble
@@ -140,6 +125,8 @@ spirv_t GlslangWrapper::glslToSpirv(const std::string& shaderSource,
 
   shader->setAutoMapLocations(automapLocations);
   if (!shader->parse(&_resources, 100, ECoreProfile, false, false, messages, _includer)) {
+    // Just log the error but don't throw yet. This allows ShaderManager to save artifacts
+    // and handle the error
     LOG(ERROR) << "Error parsing shader:\n"
                << shader->getInfoLog() << "\nPreamble:\n"
                << preamble << "End Preamble\n"
@@ -161,7 +148,7 @@ spirv_t GlslangWrapper::glslToSpirv(const std::string& shaderSource,
     return rtn_spirv;
   }
 
-  if (!program->getIntermediate(eShaderStage)) {
+  if (!program->getIntermediate(shader_stage)) {
     LOG(ERROR) << "Error generating IR for shader program:\n" << program->getInfoLog();
     return rtn_spirv;
   }
@@ -177,27 +164,11 @@ spirv_t GlslangWrapper::glslToSpirv(const std::string& shaderSource,
   }
 
   spv::SpvBuildLogger spv_logger;
-  glslang::GlslangToSpv(*program->getIntermediate(eShaderStage), rtn_spirv, &spv_logger);
+  glslang::GlslangToSpv(*program->getIntermediate(shader_stage), rtn_spirv, &spv_logger);
 
   if (dump_spv_build_log) {
     LOG(INFO) << "Spirv build log:";
     LOG(INFO) << spv_logger.getAllMessages();
-  }
-
-  if (save_disassembly && !rtn_spirv.empty()) {
-    struct passwd* pw = getpwuid(getuid());
-    std::string home_dir(pw->pw_dir);
-    std::string disassembly_filename(home_dir + "/temp/" +
-                                     get_name_from_stage(eShaderStage) + ".spvdis.txt");
-    std::fstream file;
-    file.open(disassembly_filename, std::fstream::out);
-    if (file.is_open()) {
-      LOG(INFO) << "Writing SPIR-V disassembly to \'" << disassembly_filename << "\'";
-      spv::Disassemble(file, rtn_spirv);
-      file.close();
-    } else {
-      LOG(ERROR) << "Failed to open file \'" << disassembly_filename << "\'";
-    }
   }
 
   // cleanup and check result before returning
@@ -208,6 +179,11 @@ spirv_t GlslangWrapper::glslToSpirv(const std::string& shaderSource,
       !rtn_spirv.empty(),
       "Spirv generation from IR failed. Spirv build log: " + spv_logger.getAllMessages());
   return rtn_spirv;
+}
+
+void GlslangWrapper::outputSpvBin(const spirv_t& spirv,
+                                  const std::string& filename) const {
+  glslang::OutputSpvBin(spirv, filename.c_str());
 }
 
 }  // namespace GfxDriver

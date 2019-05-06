@@ -8,8 +8,6 @@
 
 namespace GfxDriver {
 
-enum class ShaderStage : uint8_t { kVertex, kFragment, kGeometry };
-
 // TODO(scb): shader cache to speed startup. This will require hashing the input
 // shader and possibly even higher level inputs storing the hash with the compiled shader
 // blob.
@@ -35,6 +33,9 @@ class ShaderManager {
    public:
     virtual ~Builder() {}
 
+    // Get the pipeline stage being built
+    virtual ShaderStage getShaderStage() const = 0;
+
     // Add tag delimiters to a string (utility function, does not retain string)
     // e.g. "useUniform" would become "<useUniform>"
     virtual std::string makeTag(const std::string& name) const = 0;
@@ -58,14 +59,13 @@ class ShaderManager {
     virtual void replaceAllTags(const std::string& tagStr, std::string newStr) = 0;
 
     // Add secondary template as standalone string
-    // (eg) Scale injection, which is independent from the main template
-    // TODO(scb): return a token that can be passed to other Builder functions to restrict
-    // them to the specific template. This will be useful for generating substrings for
-    // the parser
+    // Used by QueryAccumTxPool when generating the FindExtents and FindStdDev pass
+    // shaders.
     virtual void addTemplate(std::string templateName) = 0;
 
-    // Replace the given marker with the template. An example would be color conversion
-    // subroutine code.
+    // Replace the given marker with the template. This is only used by the pure GLSL
+    // path for color conversion code injection.
+    // TODO(scb): Remove once we go full Spirv
     virtual void replaceTagWithTemplate(const std::string& tagStr,
                                         std::string templateName) = 0;
 
@@ -95,9 +95,11 @@ class ShaderManager {
     // a call into a Scale function.
     virtual void replaceFunctionCall(std::string origSig, std::string newSig) = 0;
 
-    // Replace the body code of the function definition with a new string.
+    // Replace a function definition with an entirely new string. This is typically a new
+    // function and other supporting components. This could include additional functions,
+    // UBOs, etc. This is mainly used to inject a Scale into a Mark.
     virtual void replaceFunctionDefinition(std::string funcName,
-                                           std::string newBody,
+                                           std::string newCode,
                                            bool isRequired) = 0;
 
     // Add a subroutine binding.
@@ -116,13 +118,19 @@ class ShaderManager {
     // TODO(scb) remove when possible
     virtual const SubroutineMap& getSubroutineMap() const = 0;
 
-    // Clear the list of operators while preserving the base template
+    // Clear the list of operators while preserving the base template. This is used
+    // during QueryAccumTxPool shader construction.
+    // TODO(scb): This is a deviation from the principle that a builder is a purely
+    // forward process by removing recorded state. It invites abuse and addition of
+    // other convenience functions with nasty side effects. It should probably be
+    // removed during the Spirv update of QueryAccumTxPool.
     virtual void clearOperators() = 0;
   };
 
   using BuilderUqPtr = std::unique_ptr<Builder>;
 
-  BuilderUqPtr createBuilder(const std::string& templateName) const;
+  BuilderUqPtr createBuilder(const std::string& templateName,
+                             const ShaderStage stage) const;
   BuilderUqPtr cloneBuilder(const Builder& src) const;
 
   // Build a raw glsl string with no additional preamble code. This is intended as
@@ -132,7 +140,7 @@ class ShaderManager {
 
   // Process operators and return a string suitable for final compilation, including
   // version tag and type defines.
-  std::string buildGlsl(const Builder& builder) const;
+  std::string buildGlsl(const Builder& builder, bool saveArtifacts = false) const;
 
   // Returns a concatenated SubroutineMap that spans an array of builders.
   // The vector of Builders should contain the 2 or 3 Builders required for the
@@ -146,7 +154,7 @@ class ShaderManager {
   SubroutineMap mergeSubroutineMaps(const std::vector<BuilderUqPtr>& builders) const;
 
 #ifdef HAVE_SPIRV
-  spirv_t buildSpirv(const Builder& builder, ShaderStage eStage);
+  spirv_t buildSpirv(const Builder& builder, bool saveArtifacts = false);
 #endif
 
   // No default ctor / no copy
@@ -166,6 +174,8 @@ class ShaderManager {
   std::string _processOperators(const Builder& builder,
                                 const std::string& templatePrefix,
                                 SubroutineMap* rebindMap) const;
+
+  void _serializeBuilder(const Builder& builder, const std::string& filename) const;
 };
 
 }  // namespace GfxDriver

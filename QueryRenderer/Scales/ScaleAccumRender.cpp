@@ -24,6 +24,7 @@ namespace QueryRenderer {
 // improve readability.
 using ::GfxDriver::DeviceContext;
 using ::GfxDriver::ShaderManager;
+using ::GfxDriver::ShaderStage;
 using ::GfxDriver::GL::FboBind;
 using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::GLShaderShPtr;
@@ -170,12 +171,15 @@ void ScaleAccumRender::bindPercentUniforms(GLShader& shader,
 class ScaleAccumRender::PerGpuData : public BasePerGpuData {
  public:
   std::vector<GLTexture2d*> accumulatorTexPtrArray;
-  GLShaderShPtr accumulator2ndPassShaderPtr;
+  GLShaderShPtr accum2ndPassShaderPtr_Single;
+  GLShaderShPtr accum2ndPassShaderPtr_Array;
 
   explicit PerGpuData(RootPerGpuData& rootData,
-                      const GLShaderShPtr& accumulator2ndPassShaderPtr = nullptr)
+                      const GLShaderShPtr& accum2ndPassShaderPtr_Single = nullptr,
+                      const GLShaderShPtr& accum2ndPassShaderPtr_Array = nullptr)
       : BasePerGpuData(rootData)
-      , accumulator2ndPassShaderPtr(accumulator2ndPassShaderPtr) {}
+      , accum2ndPassShaderPtr_Single(accum2ndPassShaderPtr_Single)
+      , accum2ndPassShaderPtr_Array(accum2ndPassShaderPtr_Array) {}
 
   ~PerGpuData() override {
     // need to make active to properly delete gpu resources
@@ -226,7 +230,12 @@ bool ScaleAccumRender::updateFromJSONObj(const JSONLocation& json_loc) {
 
   CHECK(type != AccumulatorType::kUndefined);
 
+  bool density_accum_changed = false;
   if (type == AccumulatorType::kDensity) {
+    bool orig_find_min_density = _findMinDensity;
+    bool orig_find_max_density = _findMaxDensity;
+    bool orig_find_std_dev = _findStdDev;
+
     _findStdDev = false;
     _numMinStdDev = 0;
     _numMaxStdDev = 0;
@@ -307,6 +316,14 @@ bool ScaleAccumRender::updateFromJSONObj(const JSONLocation& json_loc) {
                                     _findMinDensity,
                                     {"min", "-1stStdDev", "-2ndStdDev"}) ||
                   _findStdDev;
+
+    density_accum_changed = (orig_find_min_density != _findMinDensity) ||
+                            (orig_find_max_density != _findMaxDensity) ||
+                            (orig_find_std_dev != _findStdDev);
+
+    if (density_accum_changed) {
+      _setFindDensityExtentsChanged();
+    }
   } else if (type == AccumulatorType::kPct) {
     const auto pctcat_loc = json_loc.getMember(JSONSchema_v1::Scales::kPctCatProp);
     RUNTIME_EX_ASSERT(pctcat_loc.isValid(),
@@ -594,10 +611,13 @@ uint32_t ScaleAccumRender::_getNumTextures() {
 }
 
 std::string ScaleAccumRender::get1stPassFragSrc() {
-  _perGpuData.size();
-
+#ifndef HAVE_SPIRV
   std::string fragSrc =
       _ctx.getShaderManager().getTemplate("Scales/accumulatorScale_1stPass.frag");
+#else
+  std::string fragSrc =
+      _ctx.getShaderManager().getTemplate("Spirv/Scales/accumulatorScale_1stPass.frag");
+#endif
 
   boost::replace_all(fragSrc, "<name>", _prntScale.getName());
   boost::replace_all(fragSrc, "<numAccumTextures>", std::to_string(_getNumTextures()));
@@ -692,33 +712,30 @@ void ScaleAccumRender::render(OpenGLContext* glContext,
   // buffered first
 
   glContext->flush();
-  glContext->bindShader(itr->second.accumulator2ndPassShaderPtr);
-  auto& accum_shader = *itr->second.accumulator2ndPassShaderPtr.get();
+
+  GLShaderShPtr accum_shader;
+  if (compTxArrayPtr) {
+    accum_shader = itr->second.accum2ndPassShaderPtr_Array;
+  } else {
+    accum_shader = itr->second.accum2ndPassShaderPtr_Single;
+  }
+
+  glContext->bindShader(accum_shader);
 
   if (compTxArrayPtr) {
     // match the binding unit from the shader
-    accum_shader.setImageLoadStoreImageUnit("inTxArrayPixelCounter",
-                                            compTxArrayPtr->getDepth());
-    accum_shader.setImageLoadStoreAttribute("inTxArrayPixelCounter", compTxArrayPtr);
+    accum_shader->setImageLoadStoreImageUnit("inTxArrayPixelCounter",
+                                             compTxArrayPtr->getDepth());
+    accum_shader->setImageLoadStoreAttribute("inTxArrayPixelCounter", compTxArrayPtr);
   } else {
-    accum_shader.setImageLoadStoreAttribute("inTxPixelCounter",
-                                            itr->second.accumulatorTexPtrArray);
+    accum_shader->setImageLoadStoreAttribute("inTxPixelCounter",
+                                             itr->second.accumulatorTexPtrArray);
   }
-
-  // FIXME(scb): This is an interim solution to these particular subroutines. Since
-  // this shader is largely composed of subroutine bindings we're going to need a
-  // different approach with spirv. My initial thinking is we'll hang on to the
-  // unspecialized spirv, with the primary binding returned by _getSubroutineName()
-  // being handled by the entrypoint selection in specialization, and everything else
-  // being a switch statement handled by specialization constants. This will limit
-  // the recompilation to *just* the specialization of the spirv, which generally takes
-  // < 1 ms
-  _buildSubroutineBindings(*_shaderBuilder, compTxArrayPtr != nullptr);
 
   if (_findMinDensity || _findMaxDensity || _findStdDev) {
     CHECK(extentTx);
-    accum_shader.setSamplerTextureImageUnit("densityExtents", GL_TEXTURE0);
-    accum_shader.setSamplerAttribute("densityExtents", extentTx);
+    accum_shader->setSamplerTextureImageUnit("densityExtents", GL_TEXTURE0);
+    accum_shader->setSamplerAttribute("densityExtents", extentTx);
   }
 
   bool useDomain, useRange;
@@ -739,27 +756,27 @@ void ScaleAccumRender::render(OpenGLContext* glContext,
                        " is currently unsupported for rendering");
   }
 
-  _prntScale.bindUniforms(accum_shader,
+  _prntScale.bindUniforms(*accum_shader,
                           "_ACCUMULATION",  // TODO(croot): expose as a global
                           useDomain,
                           useRange,
                           false,
                           nullptr);
 
-  // subroutines
-  _prntScale.buildSubroutineBindings(*_shaderBuilder,
-                                     "_ACCUMULATION",  // TODO(croot): expose as a global
-                                     true);
+  accum_shader->setUniformAttribute<uint32_t>("minDensity", _minDensity);
+  accum_shader->setUniformAttribute<uint32_t>("maxDensity", _maxDensity);
+  accum_shader->setUniformAttribute<float>("minStdDev",
+                                           static_cast<float>(_numMinStdDev));
+  accum_shader->setUniformAttribute<float>("maxStdDev",
+                                           static_cast<float>(_numMaxStdDev));
 
-  accum_shader.setUniformAttribute<uint32_t>("minDensity", _minDensity);
-  accum_shader.setUniformAttribute<uint32_t>("maxDensity", _maxDensity);
-  accum_shader.setUniformAttribute<float>("minStdDev", static_cast<float>(_numMinStdDev));
-  accum_shader.setUniformAttribute<float>("maxStdDev", static_cast<float>(_numMaxStdDev));
+#ifndef HAVE_SPIRV
+  accum_shader->setSubroutines(compTxArrayPtr ? _subroutineMap_Multi
+                                              : _subroutineMap_Single);
+  accum_shader->bindSubroutines();  // Non-spirv only
+#endif
 
-  accum_shader.setSubroutines(_shaderBuilder->getSubroutineMap());
-  accum_shader.bindSubroutines();  // Non-spirv only
-
-  _prntScale.bindAccumulatorColors(accum_shader, "inColors");
+  _prntScale.bindAccumulatorColors(*accum_shader, "inColors");
 
   glContext->drawFullscreenQuad();
 
@@ -783,13 +800,9 @@ const std::vector<GLTexture2d*>& ScaleAccumRender::getTextureArrayRef(
   return itr->second.accumulatorTexPtrArray;
 }
 
-void ScaleAccumRender::_buildSubroutineBindings(ShaderManager::Builder& builder,
-                                                bool isUsingTexArray) {
+void ScaleAccumRender::_buildSubroutineBindings(ShaderManager::Builder& builder) {
   builder.addSubroutineBinding("getAccumulatedColor", "", true);
-  builder.addSubroutineBinding(
-      "getAccumulatedCnt",
-      isUsingTexArray ? "getTxArrayAccumulatedCnt" : "getTxAccumulatedCnt",
-      true);
+
   builder.addSubroutineBinding("getMinDensity", "getUniformMinDensity", true);
   builder.addSubroutineBinding("getMaxDensity", "getUniformMaxDensity", true);
   builder.addSubroutineBinding("calcMeanStdDev", "getEmptyMeanStdDev", true);
@@ -838,14 +851,18 @@ void ScaleAccumRender::_buildSubroutineBindings(ShaderManager::Builder& builder,
                        " is currently unsupported for rendering");
   }
   builder.addSubroutineBinding("getAccumulatedColor", accumFunc, true);
+
+  _prntScale.buildSubroutineBindings(builder,
+                                     "_ACCUMULATION",  // TODO(croot): expose as a global
+                                     true);
 }
 
-ShaderManager::BuilderUqPtr ScaleAccumRender::_get2ndPassShaderBuilder(
-    uint32_t numTextures,
-    bool isUsingTexArray) {
+std::pair<ShaderManager::BuilderUqPtr, ShaderManager::BuilderUqPtr>
+ScaleAccumRender::_get2ndPassShaderBuilders(uint32_t numTextures) {
   // TODO(scb): full-screen pass builder
   auto& shader_mgr = _ctx.getShaderManager();
-  auto builder = shader_mgr.createBuilder("Scales/accumulatorScale_2ndPass.frag");
+  auto builder = shader_mgr.createBuilder("Scales/accumulatorScale_2ndPass.frag",
+                                          ShaderStage::kFragment);
 
   builder->replaceAllTags("name", _prntScale.getName());
   // TODO(scb): resource bindings can be more dynamic (uniforms etc)
@@ -857,27 +874,40 @@ ShaderManager::BuilderUqPtr ScaleAccumRender::_get2ndPassShaderBuilder(
   builder->replaceFunctionDefinition("getDensityColor", scale_code, true);
 
   const auto func_signature = _prntScale.getScaleGLSLFuncName(suffix, false) + "(pct)";
-  builder->replaceFunctionCall("getDensityColor(pct)", func_signature);
-  builder->replaceFunctionCall("getPctColor(pct)", func_signature);
+  builder->replaceAll("getDensityColor(pct)", func_signature);
+  builder->replaceAll("getPctColor(pct)", func_signature);
 
-  return builder;
+  // handle common subroutines
+  _buildSubroutineBindings(*builder);
+
+  // create a multi-gpu builder
+  auto builder_multi = shader_mgr.cloneBuilder(*builder);
+
+  // set single vs multi gpu specific subroutines
+  builder->addSubroutineBinding("getAccumulatedCnt", "getTxAccumulatedCnt", true);
+  builder_multi->addSubroutineBinding(
+      "getAccumulatedCnt", "getTxArrayAccumulatedCnt", true);
+
+#ifndef HAVE_SPIRV
+  _subroutineMap_Single = builder->getSubroutineMap();
+  _subroutineMap_Multi = builder_multi->getSubroutineMap();
+#endif
+
+  return std::make_pair(std::move(builder), std::move(builder_multi));
 }
 
 void ScaleAccumRender::bindScaleSubroutines(ShaderManager::Builder& builder) {
-  builder.addSubroutineBinding("accumulate", _getSubroutineName(), true);
+  if (builder.getShaderStage() == ShaderStage::kFragment) {
+    builder.addSubroutineBinding("accumulate", _getSubroutineName(), true);
+  }
 }
 
 void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initializing) {
   // Get the number of texture to use per-gpu
   uint32_t texture_array_size = _getNumTextures();
+  auto& shader_mgr = ctx.getShaderManager();
 
-  // FIXME(scb): Using the presence or absence of the compositor pointer to determine
-  // if texture arrays are in use, which changes subroutine and resource binding. We
-  // need to know this here since subroutines must be resolved at shader codegen time,
-  // not render time. This is super indirect and needs to be either 1) more explicit or
-  // 2) made irrelevant by always passing a texture array to the shader, even if only
-  // one texture layer is in use.
-  bool is_using_texture_array = ctx.getCompositorPtr() != nullptr;
+  ShaderManager::BuilderUqPtr builder_single, builder_multi;
 
   if (!_perGpuData.size()) {
     if (!initializing) {
@@ -885,10 +915,26 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initiali
       return;
     }
 
-    _shaderBuilder = _get2ndPassShaderBuilder(texture_array_size, is_using_texture_array);
-    auto frag_shader = ctx.getShaderManager().buildGlsl(*_shaderBuilder);
-    auto vert_shader =
-        ctx.getShaderManager().getTemplate("Rendering/fullScreenTriangle.vert");
+    // There's currently no clear way to determine if a query is going to result in
+    // single or multi-gpu results from here, so we build two versions of the shaders
+    // in advance, and select the correct one during the render call.
+    // If we switch to always using texture arrays, or we are able to cleanly determine
+    // single vs multi-gpu earlier in the setup process we can change this, but this is
+    // low overhead enough to not stress about it.
+    std::tie(builder_single, builder_multi) =
+        _get2ndPassShaderBuilders(texture_array_size);
+
+#ifndef HAVE_SPIRV
+    auto vert_shader = shader_mgr.getTemplate("Rendering/fullScreenTriangle.vert");
+    auto frag_shader_single = shader_mgr.buildGlsl(*builder_single);
+    auto frag_shader_multi = shader_mgr.buildGlsl(*builder_multi);
+#else
+    auto vert_builder = shader_mgr.createBuilder("Rendering/fullScreenTriangle.vert",
+                                                 ShaderStage::kVertex);
+    auto vert_spirv = shader_mgr.buildSpirv(*vert_builder);
+    auto frag_spirv_single = shader_mgr.buildSpirv(*builder_single);
+    auto frag_spirv_multi = shader_mgr.buildSpirv(*builder_multi);
+#endif
 
     for (auto& itr : _ctx.getRootGpuCache().getRootPerGpuData()) {
       auto rtn = _perGpuData.emplace(std::piecewise_construct,
@@ -896,23 +942,54 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initiali
                                      std::forward_as_tuple(*itr));
       auto& gpu_data = rtn.first->second;
       DeviceContext::ContextGuard ctx_guard(&itr->getDeviceContext(), false);
-      gpu_data.accumulator2ndPassShaderPtr =
-          itr->getResourceManager().createShader(vert_shader, frag_shader);
+#ifndef HAVE_SPIRV
+      gpu_data.accum2ndPassShaderPtr_Single =
+          itr->getResourceManager().createShader(vert_shader, frag_shader_single);
+      gpu_data.accum2ndPassShaderPtr_Array =
+          itr->getResourceManager().createShader(vert_shader, frag_shader_multi);
+#else
+      gpu_data.accum2ndPassShaderPtr_Single = itr->getResourceManager().createShader(
+          vert_spirv, frag_spirv_single, GfxDriver::spirv_t());
+      gpu_data.accum2ndPassShaderPtr_Array = itr->getResourceManager().createShader(
+          vert_spirv, frag_spirv_multi, GfxDriver::spirv_t());
+#endif
     }
 
     ctx.addAccumulatorScale(_prntScale.getName());
     _justBuilt = true;
     _shaderDirty = false;
   } else if (!_justBuilt && _shaderDirty) {
-    auto shader_builder =
-        _get2ndPassShaderBuilder(texture_array_size, is_using_texture_array);
-    auto frag_shader = ctx.getShaderManager().buildGlsl(*shader_builder);
-    auto vert_shader =
-        ctx.getShaderManager().getTemplate("Rendering/fullScreenTriangle.vert");
+    std::tie(builder_single, builder_multi) =
+        _get2ndPassShaderBuilders(texture_array_size);
+
+#ifndef HAVE_SPIRV
+    auto vert_shader = shader_mgr.getTemplate("Rendering/fullScreenTriangle.vert");
+    auto frag_shader_single = shader_mgr.buildGlsl(*builder_single);
+    auto frag_shader_multi = shader_mgr.buildGlsl(*builder_multi);
+#else
+    auto vert_builder = shader_mgr.createBuilder("Rendering/fullScreenTriangle.vert",
+                                                 ShaderStage::kVertex);
+    auto vert_spirv = shader_mgr.buildSpirv(*vert_builder);
+    auto frag_spirv_single = shader_mgr.buildSpirv(*builder_single);
+    auto frag_spirv_multi = shader_mgr.buildSpirv(*builder_multi);
+#endif
     for (auto& gpu_itr : _perGpuData) {
       DeviceContext::ContextGuard ctx_guard(&gpu_itr.second.getDeviceContext(), false);
-      gpu_itr.second.accumulator2ndPassShaderPtr =
-          gpu_itr.second.getResourceManager().createShader(vert_shader, frag_shader);
+#ifndef HAVE_SPIRV
+      gpu_itr.second.accum2ndPassShaderPtr_Single =
+          gpu_itr.second.getResourceManager().createShader(vert_shader,
+                                                           frag_shader_single);
+      gpu_itr.second.accum2ndPassShaderPtr_Array =
+          gpu_itr.second.getResourceManager().createShader(vert_shader,
+                                                           frag_shader_multi);
+#else
+      gpu_itr.second.accum2ndPassShaderPtr_Single =
+          gpu_itr.second.getResourceManager().createShader(
+              vert_spirv, frag_spirv_single, GfxDriver::spirv_t());
+      gpu_itr.second.accum2ndPassShaderPtr_Array =
+          gpu_itr.second.getResourceManager().createShader(
+              vert_spirv, frag_spirv_multi, GfxDriver::spirv_t());
+#endif
     }
     _shaderDirty = false;
   } else {
@@ -921,7 +998,6 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initiali
 }
 
 void ScaleAccumRender::_clearResources() {
-  _shaderBuilder = nullptr;
   // need to clear out the accumulation buffers if we still have them checked out
   DeviceContext::ContextGuard ctx_guard(nullptr, true);
   for (auto& gpuData : _perGpuData) {

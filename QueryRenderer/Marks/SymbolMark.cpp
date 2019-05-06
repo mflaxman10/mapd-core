@@ -15,6 +15,7 @@ using namespace gl;
 
 namespace QueryRenderer {
 
+using ::GfxDriver::ShaderStage;
 using ::GfxDriver::GL::GLInterleavedBufferLayout;
 using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
 using ::GfxDriver::GL::GLShader;
@@ -642,8 +643,10 @@ void SymbolMark::_updateShader() {
 
   auto& shader_mgr = _ctx.getShaderManager();
   if (do_fill) {
-    auto fill_vert_builder = shader_mgr.createBuilder("Marks/symbolTemplate.vert");
-    auto fill_frag_builder = shader_mgr.createBuilder("Marks/symbolTemplate.frag");
+    auto fill_vert_builder =
+        shader_mgr.createBuilder("Marks/symbolTemplate.vert", ShaderStage::kVertex);
+    auto fill_frag_builder =
+        shader_mgr.createBuilder("Marks/symbolTemplate.frag", ShaderStage::kFragment);
 
     fill_vert_builder->replaceFirstTag(
         "computeX", std::to_string(static_cast<int>(_posDimTypes.xType)));
@@ -659,6 +662,7 @@ void SymbolMark::_updateShader() {
     BaseMark::_setKeyInShaderBuilder(*fill_vert_builder);
     BaseMark::_setColorConvertSubroutines(*fill_vert_builder, _fillColor);
     _buildSubroutineBindings(*fill_vert_builder, _usedFillPropsConst);
+    _buildSubroutineBindings(*fill_frag_builder, _usedFillPropsConst);
 
     if (requires_circle_shaders) {
       // TODO(scb) this is inefficient, but this Mark is the only place we try something
@@ -689,7 +693,8 @@ void SymbolMark::_updateShader() {
 
   const bool do_stroke = _doStroke();
   if (do_stroke) {
-    auto stroke_vert_builder = shader_mgr.createBuilder("Marks/symbolTemplate.vert");
+    auto stroke_vert_builder =
+        shader_mgr.createBuilder("Marks/symbolTemplate.vert", ShaderStage::kVertex);
 
     stroke_vert_builder->replaceFirstTag(
         "computeX", std::to_string(static_cast<int>(_posDimTypes.xType)));
@@ -709,7 +714,7 @@ void SymbolMark::_updateShader() {
     if (requires_circle_shaders) {
       auto circle_stroke_vert_builder = shader_mgr.cloneBuilder(*stroke_vert_builder);
       auto circle_stroke_frag_builder =
-          shader_mgr.createBuilder("Marks/symbolTemplate.frag");
+          shader_mgr.createBuilder("Marks/symbolTemplate.frag", ShaderStage::kFragment);
 
       circle_stroke_vert_builder->replaceFirstTag("isCircle", "1");
       circle_stroke_frag_builder->replaceFirstTag("isCircle", "1");
@@ -726,9 +731,11 @@ void SymbolMark::_updateShader() {
     // requires non-circle shaders (stroke is geometry shader driven)
     if (requires_non_circle_shaders) {
       stroke_vert_builder->replaceFirstTag("isCircle", "0");
-      auto stroke_geom_builder = shader_mgr.createBuilder("Marks/lineTemplate.geom");
+      auto stroke_geom_builder =
+          shader_mgr.createBuilder("Marks/lineTemplate.geom", ShaderStage::kGeometry);
       stroke_geom_builder->replaceFirstTag("doStrokeAccum", "0");
-      auto stroke_frag_builder = shader_mgr.createBuilder("Marks/lineTemplate.frag");
+      auto stroke_frag_builder =
+          shader_mgr.createBuilder("Marks/lineTemplate.frag", ShaderStage::kFragment);
       stroke_builders.push_back(std::move(stroke_vert_builder));
       stroke_builders.push_back(std::move(stroke_frag_builder));
       stroke_builders.push_back(std::move(stroke_geom_builder));
@@ -773,11 +780,10 @@ void SymbolMark::_updateShader() {
                                  shader_mgr.buildGlsl(*fill_builders[i + 1]));
         itr.second.extraFillShaders[i / 2]->setSubroutines(fill_subroutine_map);
 #else
-        itr.second.extraFillShaders[i / 2] = rsrcMgr.createShader(
-            shader_mgr.buildSpirv(*fill_builders[i], GfxDriver::ShaderStage::kVertex),
-            shader_mgr.buildSpirv(*fill_builders[i + 1],
-                                  GfxDriver::ShaderStage::kFragment),
-            GfxDriver::spirv_t());
+        itr.second.extraFillShaders[i / 2] =
+            rsrcMgr.createShader(shader_mgr.buildSpirv(*fill_builders[i]),
+                                 shader_mgr.buildSpirv(*fill_builders[i + 1]),
+                                 GfxDriver::spirv_t());
 #endif
       }
       itr.second.shaderPtr = itr.second.extraFillShaders[0];
@@ -795,10 +801,8 @@ void SymbolMark::_updateShader() {
             circle_stroke_subroutine_map);
 #else
         itr.second.extraStrokeShaders.emplace_back(
-            rsrcMgr.createShader(shader_mgr.buildSpirv(*circle_stroke_builders[0],
-                                                       GfxDriver::ShaderStage::kVertex),
-                                 shader_mgr.buildSpirv(*circle_stroke_builders[1],
-                                                       GfxDriver::ShaderStage::kFragment),
+            rsrcMgr.createShader(shader_mgr.buildSpirv(*circle_stroke_builders[0]),
+                                 shader_mgr.buildSpirv(*circle_stroke_builders[1]),
                                  GfxDriver::spirv_t()));
 #endif
       }
@@ -811,11 +815,10 @@ void SymbolMark::_updateShader() {
                                  shader_mgr.buildGlsl(*stroke_builders[2])));
         itr.second.extraStrokeShaders.back()->setSubroutines(stroke_subroutine_map);
 #else
-        itr.second.extraStrokeShaders.emplace_back(rsrcMgr.createShader(
-            shader_mgr.buildSpirv(*stroke_builders[0], GfxDriver::ShaderStage::kVertex),
-            shader_mgr.buildSpirv(*stroke_builders[1], GfxDriver::ShaderStage::kFragment),
-            shader_mgr.buildSpirv(*stroke_builders[2],
-                                  GfxDriver::ShaderStage::kGeometry)));
+        itr.second.extraStrokeShaders.emplace_back(
+            rsrcMgr.createShader(shader_mgr.buildSpirv(*stroke_builders[0]),
+                                 shader_mgr.buildSpirv(*stroke_builders[1]),
+                                 shader_mgr.buildSpirv(*stroke_builders[2])));
 #endif
       }
       CHECK_GT(itr.second.extraStrokeShaders.size(), 0);

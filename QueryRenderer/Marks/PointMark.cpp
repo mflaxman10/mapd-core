@@ -19,6 +19,7 @@ using namespace gl;
 
 namespace QueryRenderer {
 
+using ::GfxDriver::ShaderStage;
 using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
 
@@ -182,22 +183,26 @@ void PointMark::_updateShader() {
   auto& shader_mgr = _ctx.getShaderManager();
 
   auto builders = vector_from_initializer_list<ShaderBuilderUqPtr>(
-      {shader_mgr.createBuilder("Marks/pointTemplate.vert"),
-       shader_mgr.createBuilder("Marks/pointTemplate.frag")});
+      {shader_mgr.createBuilder("Marks/pointTemplate.vert", ShaderStage::kVertex),
+       shader_mgr.createBuilder("Marks/pointTemplate.frag", ShaderStage::kFragment)});
 
   BaseMark::_setKeyInShaderBuilder(*builders[0]);
 
   for (auto prop : _propBufLocState.vboProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
-      scaleRefPtr->buildSubroutineBindings(*builders[0], "_" + prop->getName());
+      for (auto& builder : builders) {
+        scaleRefPtr->buildSubroutineBindings(*builder, "_" + prop->getName());
+      }
     }
   }
 
   for (auto prop : _propBufLocState.uniformProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
-      scaleRefPtr->buildSubroutineBindings(*builders[0], "_" + prop->getName());
+      for (auto& builder : builders) {
+        scaleRefPtr->buildSubroutineBindings(*builder, "_" + prop->getName());
+      }
     }
   }
 
@@ -210,12 +215,11 @@ void PointMark::_updateShader() {
 #ifndef HAVE_SPIRV
   std::array<std::string, 2> shaders = {shader_mgr.buildGlsl(*builders[0]),
                                         shader_mgr.buildGlsl(*builders[1])};
-#else
-  std::array<GfxDriver::spirv_t, 2> spirv = {
-      shader_mgr.buildSpirv(*builders[0], GfxDriver::ShaderStage::kVertex),
-      shader_mgr.buildSpirv(*builders[1], GfxDriver::ShaderStage::kFragment)};
-#endif
   ::GfxDriver::SubroutineMap merged_map = shader_mgr.mergeSubroutineMaps(builders);
+#else
+  std::array<GfxDriver::spirv_t, 2> spirv = {shader_mgr.buildSpirv(*builders[0]),
+                                             shader_mgr.buildSpirv(*builders[1])};
+#endif
 
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
   for (auto& itr : _perGpuData) {
@@ -224,11 +228,11 @@ void PointMark::_updateShader() {
 #ifndef HAVE_SPIRV
     itr.second.shaderPtr =
         qrmGpuData.getResourceManager().createShader(shaders[0], shaders[1]);
+    itr.second.shaderPtr->setSubroutines(merged_map);
 #else
     itr.second.shaderPtr = qrmGpuData.getResourceManager().createShader(
         spirv[0], spirv[1], GfxDriver::spirv_t());
 #endif
-    itr.second.shaderPtr->setSubroutines(merged_map);
   }
 
   _shaderDirty = false;
@@ -330,7 +334,9 @@ bool PointMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpu
   }
 
   _bindUniformProperties(itr->second.shaderPtr.get());
+#ifndef HAVE_SPIRV
   itr->second.shaderPtr->bindSubroutines();  // Non-Spirv only
+#endif
 
   // TODO(croot): render state stack -- push/pop
   glContext->enable(GL_PROGRAM_POINT_SIZE);

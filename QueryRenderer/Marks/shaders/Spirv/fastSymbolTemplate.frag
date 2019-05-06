@@ -137,9 +137,13 @@ void main(void) {
   vec4 tempColor = mapDistanceToColor(dpix, isOutside);
   color = getFragColor(tempColor);
 
-  uvec2 vals = unpackUint2x32(fId);
-  idA = vals[0];
-  idB = vals[1];
+  // TODO(scb): unpackUint2x32 does not seem to work with the Spir-v toolchain, though it is supported
+  // and the generated Spir-V looks reasonable. Bug? See [BE-3514].
+  // uvec2 vals = unpackUint2x32(fId);
+  // idA = vals[0];
+  // idB = vals[1];
+  idA = uint32_t(fId);
+  idB = uint32_t(uint64_t(fId) >> uint64_t(32));  
   tableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));
 }
 

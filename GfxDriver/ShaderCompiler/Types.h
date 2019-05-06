@@ -12,6 +12,15 @@ using CStrVector = std::vector<const char*>;
 using StrVector = std::vector<std::string>;
 using spirv_t = std::vector<uint32_t>;
 
+enum class ShaderStage : uint8_t {
+  kVertex,
+  kFragment,
+  kGeometry,
+  kTessControl,
+  kTessEval,
+  kCompute
+};
+
 // <key, <target, is_required>>
 using SubroutineMap = std::unordered_map<std::string, std::pair<std::string, bool>>;
 

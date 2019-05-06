@@ -44,9 +44,11 @@ class GlslangWrapper {
 
   spirv_t glslToSpirv(const std::string& source,
                       const std::string& preamble,
-                      const EShLanguage eShaderStage,
+                      const ShaderStage shaderStage,
                       const SubroutineMap& funcRebindMap,
                       const bool automapLocations);
+
+  void outputSpvBin(const spirv_t& spirv, const std::string& filename) const;
 
   GlslangWrapper() = delete;
   GlslangWrapper(const GlslangWrapper&) = delete;

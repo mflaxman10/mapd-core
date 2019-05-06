@@ -16,6 +16,7 @@ namespace QueryRenderer {
 
 using ::GfxDriver::DeviceContext;
 using ::GfxDriver::ShaderManager;
+using ::GfxDriver::ShaderStage;
 using ::GfxDriver::GL::GLTexture2d;
 using ::GfxDriver::GL::GLTexture2dArray;
 using ::GfxDriver::GL::GLTexture2dSampleProps;
@@ -332,7 +333,8 @@ std::pair<GLTexture2d*, RenderAccumStats> QueryAccumTxPool::_getInactiveExtentsT
       _shaderMgr.getTemplate("Rendering/fullScreenTriangle.vert");
 
   if (tx && !extentsShaderPtr) {
-    auto builder = _shaderMgr.createBuilder("Rendering/accumulatorTx_singleValFunc.glsl");
+    auto builder = _shaderMgr.createBuilder("Rendering/accumulatorTx_singleValFunc.glsl",
+                                            ShaderStage::kFragment);
     builder->addTemplate("Rendering/accumulatorTx_findExtents.frag");
     extentsShaderPtr = _rsrcMgr.createShader(vertSrc, _shaderMgr.buildGlsl(*builder));
 
@@ -342,7 +344,8 @@ std::pair<GLTexture2d*, RenderAccumStats> QueryAccumTxPool::_getInactiveExtentsT
     builder->addTemplate("Rendering/accumulatorTx_findStdDev.frag");
     stdDevShaderPtr = _rsrcMgr.createShader(vertSrc, _shaderMgr.buildGlsl(*builder));
   } else if (txArray && !extentsArrShaderPtr) {
-    auto builder = _shaderMgr.createBuilder("Rendering/accumulatorTx_arrayValFunc.glsl");
+    auto builder = _shaderMgr.createBuilder("Rendering/accumulatorTx_arrayValFunc.glsl",
+                                            ShaderStage::kFragment);
     builder->addTemplate("Rendering/accumulatorTx_findExtents.frag");
     extentsArrShaderPtr = _rsrcMgr.createShader(vertSrc, _shaderMgr.buildGlsl(*builder));
 

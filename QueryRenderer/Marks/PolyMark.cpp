@@ -15,6 +15,7 @@ using namespace gl;
 
 namespace QueryRenderer {
 
+using ::GfxDriver::ShaderStage;
 using ::GfxDriver::GL::GLIndexBufferShPtr;
 using ::GfxDriver::GL::GLShaderBlockLayout;
 using ::GfxDriver::GL::OpenGLContext;
@@ -374,35 +375,36 @@ void PolyMark::_updateShader() {
   auto& shader_mgr = _ctx.getShaderManager();
   if (do_fill) {
     poly_builders = vector_from_initializer_list<ShaderBuilderUqPtr>(
-        {shader_mgr.createBuilder("Marks/polyTemplate.vert"),
-         shader_mgr.createBuilder("Marks/polyTemplate.frag")});
+        {shader_mgr.createBuilder("Marks/polyTemplate.vert", ShaderStage::kVertex),
+         shader_mgr.createBuilder("Marks/polyTemplate.frag", ShaderStage::kFragment)});
 
     _buildShaders(poly_builders, _usedFillPropsConst, getFillBlockName(), "polyData");
 
     _buildSubroutineBindings(*poly_builders[0], _usedFillPropsConst);
+    _buildSubroutineBindings(*poly_builders[1], _usedFillPropsConst);
     BaseMark::_setColorConvertSubroutines(*poly_builders[0], _fillColor);
 
 #ifndef HAVE_SPIRV
     poly_shaders = {shader_mgr.buildGlsl(*poly_builders[0]),
                     shader_mgr.buildGlsl(*poly_builders[1])};
 #else
-    poly_spirv = {
-        shader_mgr.buildSpirv(*poly_builders[0], GfxDriver::ShaderStage::kVertex),
-        shader_mgr.buildSpirv(*poly_builders[1], GfxDriver::ShaderStage::kFragment)};
+    poly_spirv = {shader_mgr.buildSpirv(*poly_builders[0]),
+                  shader_mgr.buildSpirv(*poly_builders[1])};
 #endif
   }
 
   bool do_stroke = _doStroke();
   if (do_stroke) {
     line_builders = vector_from_initializer_list<ShaderBuilderUqPtr>(
-        {shader_mgr.createBuilder("Marks/lineTemplate.vert"),
-         shader_mgr.createBuilder("Marks/lineTemplate.frag"),
-         shader_mgr.createBuilder("Marks/lineTemplate.geom")});
+        {shader_mgr.createBuilder("Marks/lineTemplate.vert", ShaderStage::kVertex),
+         shader_mgr.createBuilder("Marks/lineTemplate.frag", ShaderStage::kFragment),
+         shader_mgr.createBuilder("Marks/lineTemplate.geom", ShaderStage::kGeometry)});
 
     _buildShaders(line_builders, _usedStrokePropsConst, getStrokeBlockName(), "lineData");
     line_builders[2]->replaceFirstTag("doStrokeAccum", std::to_string(false));
 
     _buildSubroutineBindings(*line_builders[0], _usedStrokePropsConst);
+    _buildSubroutineBindings(*line_builders[1], _usedStrokePropsConst);
     BaseMark::_setColorConvertSubroutines(*line_builders[0], _strokeColor);
 
 #ifndef HAVE_SPIRV
@@ -410,10 +412,9 @@ void PolyMark::_updateShader() {
                     shader_mgr.buildGlsl(*line_builders[1]),
                     shader_mgr.buildGlsl(*line_builders[2])};
 #else
-    line_spirv = {
-        shader_mgr.buildSpirv(*line_builders[0], GfxDriver::ShaderStage::kVertex),
-        shader_mgr.buildSpirv(*line_builders[1], GfxDriver::ShaderStage::kFragment),
-        shader_mgr.buildSpirv(*line_builders[2], GfxDriver::ShaderStage::kGeometry)};
+    line_spirv = {shader_mgr.buildSpirv(*line_builders[0]),
+                  shader_mgr.buildSpirv(*line_builders[1]),
+                  shader_mgr.buildSpirv(*line_builders[2])};
 #endif
   }
 

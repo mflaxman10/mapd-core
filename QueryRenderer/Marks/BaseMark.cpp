@@ -932,10 +932,6 @@ void BaseMark::_bindKeyPropUniformAttributes(GLShader* activeShader) {
   }
 }
 
-// TODO(scb): caller modifiable subroutine naming to allow multiple color conversion
-// subs eg. pass in "Color" or "FillColor" and inject that string into the SubroutineMap
-// key name "transform*ToRGB" and "unpack*". Alternatively this could be derived from
-// the property name
 void BaseMark::_setColorConvertSubroutines(ShaderBuilder& builder,
                                            const ColorRenderProperty& colorProp) {
   std::string unpack_name("unpack" + colorProp.getName());
@@ -1525,12 +1521,12 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
     }
   }
 
-  // add the color convert subroutines to the shaders, where applicable
-  // TODO(scb) move to #include
+#ifndef HAVE_SPIRV
   for (auto& builder : builders) {
     builder->replaceTagWithTemplate("colorConvertSubroutines",
                                     "Marks/colorConvertSubroutines.glsl");
   }
+#endif
 
   // Now update id properties
   if (_ctx.doHitTest() && _ids.size()) {
@@ -1623,9 +1619,10 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
           std::move(prop_writer), propFuncName, funcName);
 
       for (auto& builder : builders) {
-        // inject the scale function body
+        // Replace original function definition with the entirety of the scale code,
+        // including supporting functions, UBO, etc.
         builder->replaceFunctionDefinition(propFuncName, scaleCode, false);
-        // replace all calls with resolved and mangled calls
+        // replace all the original function calls with the newly injected scale code
         builder->replaceAll(prop_writer->getTemplateStr(), prop_writer->getFinalStr());
       }
     } else {

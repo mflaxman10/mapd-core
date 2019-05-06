@@ -176,6 +176,13 @@
       "class": "fragment"
     },
     {
+      "filename": "accumulatorScale_1stPass.frag",
+      "file_path": "./Scales/shaders/Spirv",
+      "internal_path": "Spirv/Scales/",
+      "language": "spirv-glsl",
+      "class": "spirv_fragment"
+    },
+    {
       "filename": "accumulatorScale_2ndPass.frag",
       "file_path": "./Scales/shaders",
       "internal_path": "Scales/",
@@ -183,11 +190,25 @@
       "class": "fragment"
     },
     {
+      "filename": "accumulatorScale_2ndPass.frag",
+      "file_path": "./Scales/shaders/Spirv",
+      "internal_path": "Spirv/Scales/",
+      "language": "spirv-glsl",
+      "class": "spirv_fragment"
+    },
+    {
       "filename": "accumulatorScalePct_1stPass.vert",
       "file_path": "./Scales/shaders",
       "internal_path": "Scales/",
       "language": "glsl",
       "class": "vertex"
+    },
+    {
+      "filename": "accumulatorScalePct_1stPass.vert",
+      "file_path": "./Scales/shaders/Spirv",
+      "internal_path": "Spirv/Scales/",
+      "language": "spirv-glsl",
+      "class": "spirv_vertex"
     },
     {
       "filename": "ordinalScaleTemplate.vert",
@@ -251,6 +272,13 @@
       "internal_path": "Rendering/",
       "language": "glsl",
       "class": "vertex"
+    },
+    {
+      "filename": "fullScreenTriangle.vert",
+      "file_path": "./Rendering/shaders/Spirv",
+      "internal_path": "Spirv/Rendering/",
+      "language": "spirv-glsl",
+      "class": "spirv_vertex"
     },
     {
       "filename": "distributedCompositor.frag",

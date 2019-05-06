@@ -263,6 +263,12 @@ void GLShader::_initResource(const spirv_t& vertSpv,
                              const spirv_t& geomSpv) {
   std::string errStr;
 
+  // stash the spirv in case we get cloned later (getShaderSource doesn't work with spirv)
+  // Don't use this compile, this is an archival copy
+  _vertSpirv = vertSpv;
+  _fragSpirv = fragSpv;
+  _geomSpirv = geomSpv;
+
   // build and compile the vertex shader
   MAPD_CHECK_GL_ERROR((_vertShaderId = glCreateShader(GL_VERTEX_SHADER)));
   _compileShader(_vertShaderId, vertSpv);
@@ -306,6 +312,7 @@ void GLShader::_clone(GLShader& dest) const {
   CHECK(_vertShaderId);
   CHECK(_fragShaderId);
 
+#ifndef HAVE_SPIRV
   // Get the source strings
   DeviceContext::ContextGuard ctx_guard(&_deviceCtx, true);
 
@@ -334,6 +341,10 @@ void GLShader::_clone(GLShader& dest) const {
                                                     attr.shaderStage,
                                                     attr.compatibleSubroutines));
   }
+#else
+  DeviceContext::ContextGuard ctx_guard(&dest._deviceCtx, true);
+  dest._initResource(_vertSpirv, _fragSpirv, _geomSpirv);
+#endif
 }
 
 void GLShader::_setupVertexAttrs() {
@@ -747,6 +758,14 @@ void GLShader::_makeEmpty() {
   _geomShaderId = 0;
   _fragShaderId = 0;
   _programId = 0;
+#ifdef HAVE_SPIRV
+  _vertSpirv.clear();
+  _fragSpirv.clear();
+  _geomSpirv.clear();
+  _vertSpirv.shrink_to_fit();
+  _fragSpirv.shrink_to_fit();
+  _geomSpirv.shrink_to_fit();
+#endif
 }
 
 UniformAttrInfo* GLShader::_validateAttr(const std::string& attrName) {

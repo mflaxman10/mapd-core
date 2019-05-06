@@ -41,8 +41,14 @@ void main() {
     color = vec4(fColor.rgb, fColor.a * fOpacity * fFillOpacity);
     // make sure the color is premultipled
     color.rgb *= color.a;
-    uvec2 vals = unpackUint2x32(fPrimitiveId);
-    idA = vals[0];
-    idB = vals[1];
+
+    // TODO(scb): unpackUint2x32 does not seem to work with the Spir-v toolchain, though it is supported
+    // and the generated Spir-V looks reasonable. Bug? See [BE-3514].
+    // uvec2 vals = unpackUint2x32(fPrimitiveId);
+    // idA = vals[0];
+    // idB = vals[1];
+    idA = uint32_t(fPrimitiveId);
+    idB = uint32_t(uint64_t(fPrimitiveId) >> uint64_t(32));
+
     tableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));
 }

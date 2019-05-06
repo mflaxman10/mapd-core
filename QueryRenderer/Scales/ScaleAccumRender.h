@@ -129,6 +129,7 @@ class ScaleAccumRender {
     _shaderDirty = true;
     _numValsChanged = true;
   }
+  void _setFindDensityExtentsChanged() { _shaderDirty = true; }
 
   uint8_t _numMinStdDev;
   uint32_t _minDensity;
@@ -138,12 +139,17 @@ class ScaleAccumRender {
   uint32_t _maxDensity;
   bool _findMaxDensity;
   bool _findStdDev;
-  GfxDriver::ShaderManager::BuilderUqPtr _shaderBuilder;
   std::unique_ptr<RenderAccumStats> _accumStats;
 
   std::unique_ptr<AnyDataType> _pctCatValPtr;
   std::unique_ptr<AnyDataType> _pctMarginValPtr;
   bool _pctAccumChanged;
+
+// Subroutine maps for non-spirv mode
+#ifndef HAVE_SPIRV
+  GfxDriver::SubroutineMap _subroutineMap_Single;
+  GfxDriver::SubroutineMap _subroutineMap_Multi;
+#endif
 
   // using this bool to determine whether the gpu resources for an accumulator
   // scale were just built in the current render configuration update.
@@ -171,10 +177,12 @@ class ScaleAccumRender {
   // Build the full-screen shader that will gather the results from the
   // first accumulation pass and generate a final color mapped image
   // numTextures is per-gpu, tex-arrays are for multi-gpu or distributed compositors
-  GfxDriver::ShaderManager::BuilderUqPtr _get2ndPassShaderBuilder(uint32_t numTextures,
-                                                                  bool isUsingTexArray);
-  void _buildSubroutineBindings(GfxDriver::ShaderManager::Builder& builder,
-                                bool isUsingTexArray);
+  std::pair<GfxDriver::ShaderManager::BuilderUqPtr,
+            GfxDriver::ShaderManager::BuilderUqPtr>
+  _get2ndPassShaderBuilders(uint32_t numTextures);
+
+  void _buildSubroutineBindings(GfxDriver::ShaderManager::Builder& builder);
+
   std::string _getPercentCategoryUniformName() const;
   std::string _getPercentMarginUniformName() const;
 

@@ -347,24 +347,32 @@ void BaseScale::bindUniforms(::GfxDriver::GL::GLShader& shader,
 void BaseScale::buildSubroutineBindings(::GfxDriver::ShaderManager::Builder& builder,
                                         const std::string& extraSuffix,
                                         bool isAccumFinalPass) {
-  _implPtr->_bindImplementationSubroutines(builder, extraSuffix, isAccumFinalPass);
+  // Most scales only get integrated into the vertex shader, but we can
+  // end up here due to the need for accumulation to manipulate the fragment shader,
+  // which is handled in ScaleRef (just up the call stack from here). Marks (top of
+  // the stack), have to call down here with both vertex and fragment builders as
+  // a result. If a scale ever needs to modify the fragment shader as well we'll need
+  // to improve this
+  if (isAccumFinalPass || builder.getShaderStage() == ::GfxDriver::ShaderStage::kVertex) {
+    _implPtr->_bindImplementationSubroutines(builder, extraSuffix, isAccumFinalPass);
 
-  // Handle null value test
-  // useNullValue is only false during the second accumulation pass
-  const std::string postfix = _name + extraSuffix;
-  // only allow custom null values if
-  // - shader defines null value test AND
-  // - one has been set AND
-  // - not accumulating OR
-  // - accumulator allows it AND NOT
-  // - final accumulation pass
-  if (!isAccumFinalPass && _implPtr->_hasNullValue() &&
-      ((_accumRender == nullptr) || _accumRender->supportsCustomNullValue())) {
-    builder.addSubroutineBinding(
-        "isNullValFunc_" + postfix, "isNullVal_" + postfix, false);
-  } else {
-    builder.addSubroutineBinding(
-        "isNullValFunc_" + postfix, "isNullValPassThru_" + postfix, false);
+    // Handle null value test
+    // useNullValue is only false during the second accumulation pass
+    const std::string postfix = _name + extraSuffix;
+    // only allow custom null values if
+    // - shader defines null value test AND
+    // - one has been set AND
+    // - not accumulating OR
+    // - accumulator allows it AND NOT
+    // - final accumulation pass
+    if (!isAccumFinalPass && _implPtr->_hasNullValue() &&
+        ((_accumRender == nullptr) || _accumRender->supportsCustomNullValue())) {
+      builder.addSubroutineBinding(
+          "isNullValFunc_" + postfix, "isNullVal_" + postfix, false);
+    } else {
+      builder.addSubroutineBinding(
+          "isNullValFunc_" + postfix, "isNullValPassThru_" + postfix, false);
+    }
   }
 }
 
@@ -423,7 +431,12 @@ std::string BaseScale::getGLSLCode(const BaseScaleRef* refPtr,
   template_name = "Spirv/" + template_name;
 #endif
 
-  auto sub_builder = _ctx.getShaderManager().createBuilder(template_name);
+  // ShaderStage is irrelevant here, but is a required parameter.
+  // TODO(scb): Ultimately we should be able to add this as a child component
+  // to the primary builder. There are several approaches to that, but I prefer
+  // to wait until after we shed the non-Spirv code path.
+  auto sub_builder = _ctx.getShaderManager().createBuilder(
+      template_name, GfxDriver::ShaderStage::kVertex);
 
   if (enable_accum) {
     updated_flags |= _accumRender->updateScaleShaderBuilder(refPtr, *sub_builder);

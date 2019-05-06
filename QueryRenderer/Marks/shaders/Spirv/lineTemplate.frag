@@ -56,9 +56,14 @@ void main() {
       discard;
     }
   }
-  uvec2 vals = unpackUint2x32(fPrimitiveId);
-  finalIdA = vals[0];
-  finalIdB = vals[1];
+
+  // TODO(scb): unpackUint2x32 does not seem to work with the Spir-v toolchain, though it is supported
+  // and the generated Spir-V looks reasonable. Bug? See [BE-3514].
+  // uvec2 vals = unpackUint2x32(fPrimitiveId);
+  // finalIdA = vals[0];
+  // finalIdB = vals[1];
+  finalIdA = uint32_t(fPrimitiveId);
+  finalIdB = uint32_t(uint64_t(fPrimitiveId) >> uint64_t(32));
 
   vec4 fragColor = getFragColor(fColor);
   finalColor = vec4(fragColor.rgb, fragColor.a * fOpacity * fStrokeOpacity);

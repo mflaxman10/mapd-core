@@ -1,6 +1,7 @@
 #include "ShaderManager.h"
 #include "Library.h"
 #ifdef HAVE_SPIRV
+#include <SPIRV/GlslangToSpv.h>
 #include <glslang/Public/ShaderLang.h>
 #include "GlslangWrapper.h"
 #endif
@@ -13,22 +14,146 @@
 #include <regex>
 #include <utility>
 
+// path management for artifacts
+// TODO(scb) std::filesystem all the things
+#include <pwd.h>
+#include <sys/types.h>
+#include <unistd.h>
+
+// Spirv tools
+#include <SPIRV/disassemble.h>
+#include <spirv-tools/libspirv.h>
+
+// WIP spirv-opt support
+#define USE_SPIRV_OPT 0
+
+#if USE_SPIRV_OPT
+#include <spirv-tools/optimizer.hpp>
+#endif
+
 namespace GfxDriver {
 
-#ifdef HAVE_SPIRV
-static EShLanguage shaderStageToGlslEnum(ShaderStage eStage) {
-  switch (eStage) {
+namespace {
+
+std::string to_string(ShaderStage stage) {
+  switch (stage) {
     case ShaderStage::kVertex:
-      return EShLangVertex;
+      return std::string("vert");
     case ShaderStage::kFragment:
-      return EShLangFragment;
+      return std::string("frag");
     case ShaderStage::kGeometry:
-      return EShLangGeometry;
+      return std::string("geom");
+    case ShaderStage::kTessControl:
+      return std::string("tesc");
+    case ShaderStage::kTessEval:
+      return std::string("tese");
+    case ShaderStage::kCompute:
+      return std::string("comp");
   }
-  THROW_RUNTIME_EX("Unknown shader stage");
-  return EShLangVertex;
+  return std::string();
 }
+
+std::string template_name_to_fname(const std::string& templateName, ShaderStage stage) {
+  // strip internal path from base template name
+  std::size_t pos = templateName.find_last_of("/");
+  std::string basename =
+      pos != std::string::npos ? templateName.substr(pos + 1) : templateName;
+  // pop off any extension and add one based on shader stage. These are likely
+  // identical but some have ".glsl" which isn't helpful
+  return basename.substr(0, basename.find_first_of(".")) + "." + to_string(stage);
+}
+
+#ifdef HAVE_SPIRV
+
+#if USE_SPIRV_OPT
+// WIP spirv-opt integration
+spirv_t optimize_spirv(const spirv_t& spirv_in) {
+  spirv_t opt_spv;
+  LOG(INFO) << "Optimizing Spir-V";
+  spv_target_env env = SPV_ENV_OPENGL_4_5;
+  auto log_spv_msg = [](spv_message_level_t level,
+                        const char* source,
+                        const spv_position_t&,
+                        const char* m) {
+    switch (level) {
+      case SPV_MSG_FATAL:
+      case SPV_MSG_INTERNAL_ERROR:
+      case SPV_MSG_ERROR:
+        LOG(ERROR) << "Spirv-tools error: " << m << " Source: " << source;
+        break;
+      case SPV_MSG_WARNING:
+        LOG(WARNING) << "Spirv-tools warning: " << m << "Source: " << source;
+        break;
+      case SPV_MSG_INFO:
+        // TODO(scb): separate logfile support?
+        VLOG(2) << "Spirv-tools: " << m;
+        break;
+      default:
+        // TODO(scb): separate logfile support?
+        VLOG(2) << "Spirv-tools: " << m;
+    }
+  };
+  ::spvtools::Optimizer opt(env);
+  opt.RegisterPerformancePasses().SetMessageConsumer(log_spv_msg);
+  opt.Run(spirv_in.data(), spirv_in.size(), &opt_spv);
+
+  return opt_spv;
+}
+#endif  // USE_SPIRV_OPT
+
+void write_spirv_artifacts(const std::string& glslString,
+                           const spirv_t& spv,
+                           const spirv_t& opt_spv,
+                           const std::string& baseName,
+                           bool writeGlslString,
+                           bool writeBinary,
+                           bool writeDisassembly) {
+  struct passwd* pw = getpwuid(getuid());
+  std::string home_dir(pw->pw_dir);
+
+  if (writeGlslString) {
+    std::string glsl_filename(home_dir + "/temp/" + baseName + ".glsl");
+    std::fstream file;
+    file.open(glsl_filename, std::fstream::out);
+    if (file.is_open()) {
+      file << glslString;
+      file.close();
+    } else {
+      LOG(WARNING) << "Failed to open builder serialization file \'" + glsl_filename +
+                          "\'.";
+    }
+  }
+
+  if (spv.size() > 0) {
+    if (writeBinary) {
+      // unoptimized spirv
+      std::string binary_filename(home_dir + "/temp/" + baseName + ".spv");
+      glslang::OutputSpvBin(spv, binary_filename.c_str());
+
+      // optimized spirv
+#if USE_SPIRV_OPT
+      std::string opt_filename(home_dir + "/temp/" + baseName + ".opt.spv");
+      glslang::OutputSpvBin(opt_spv, binary_filename.c_str());
 #endif
+    }
+    if (writeDisassembly) {
+      // TODO(scb): write optimized spirv disassembly as well?
+      std::string disassembly_filename(home_dir + "/temp/" + baseName + ".spvdis.txt");
+      std::fstream file;
+      file.open(disassembly_filename, std::fstream::out);
+      if (file.is_open()) {
+        spv::Disassemble(file, spv);
+        file.close();
+      } else {
+        LOG(WARNING) << "Failed to open file \'" << disassembly_filename
+                     << "\' while attempting to write spir-v disassembly.";
+      }
+    }
+  }
+}
+#endif  // HAVE_SPIRV
+
+}  // namespace
 
 //
 // ShaderManager
@@ -51,7 +176,7 @@ ShaderManager::~ShaderManager() {
 constexpr char spirv_shader_header[] = R"(#version 450 core
 #extension GL_EXT_shader_explicit_arithmetic_types : enable
 #extension GL_GOOGLE_include_directive : enable
-
+#extension GL_ARB_gpu_shader_int64 : require
 )";
 
 void ShaderManager::init(const std::string& typeDefinesMacro,
@@ -72,10 +197,12 @@ namespace {
 //
 class BuilderImpl : public ShaderManager::Builder {
  public:
-  explicit BuilderImpl(const std::string& baseTemplateName);
+  explicit BuilderImpl(const std::string& baseTemplateName, const ShaderStage stage);
   ~BuilderImpl() override;
 
   // from Builder
+  ShaderStage getShaderStage() const final;
+
   std::string makeTag(const std::string& name) const final;
 
   void replaceAll(std::string searchStr, std::string newStr) final;
@@ -101,6 +228,7 @@ class BuilderImpl : public ShaderManager::Builder {
 
  private:
   std::string _baseTemplateName;
+  ShaderStage _shaderStage;
 
   enum class OpType {
     kReplaceFirst,
@@ -124,13 +252,15 @@ class BuilderImpl : public ShaderManager::Builder {
   SubroutineMap _subroutineMap;
 
   friend class ::GfxDriver::ShaderManager;
+  friend std::string to_string(const BuilderImpl::OpType);
+  friend void serialize_builder(const BuilderImpl&, const std::string& filename);
 };
 
 constexpr char tag_open = '<';
 constexpr char tag_close = '>';
 
-BuilderImpl::BuilderImpl(const std::string& baseTemplateName)
-    : _baseTemplateName(baseTemplateName) {}
+BuilderImpl::BuilderImpl(const std::string& baseTemplateName, ShaderStage stage)
+    : _baseTemplateName(baseTemplateName), _shaderStage(stage) {}
 BuilderImpl::~BuilderImpl() {}
 
 void BuilderImpl::_addOperator(OpType type,
@@ -138,6 +268,10 @@ void BuilderImpl::_addOperator(OpType type,
                                std::string str2,
                                bool required) {
   _opList.emplace_back(std::make_tuple(type, std::move(str1), std::move(str2), required));
+}
+
+ShaderStage BuilderImpl::getShaderStage() const {
+  return _shaderStage;
 }
 
 std::string BuilderImpl::makeTag(const std::string& name) const {
@@ -302,6 +436,15 @@ std::string ShaderManager::_processOperators(const Builder& builder,
         }
       } break;
       case OpType::kReplaceFuncDef: {
+        // TODO(scb): This replaces a function definition with a whole chunk of new code,
+        // usually a Scale. For example, getx() and gety() are typically replaced with
+        // unique versions of quantitative scale, including UBO and sub functions. This
+        // would be much better handled by simply adding these as a separate string that
+        // we feed to glslang, leaving the original function in place. We can then simply
+        // retarget the function calls to point to the new IntermAggregate node.
+        // The tricky part will be dealing with decimal or project wrapped parameters.
+        // We'll need to either restructure the shaders slightly, or explore more advanced
+        // IR merging.
         const std::string& name = std::get<Pos::kStr1>(op);
         auto range = get_function_bounds(output, name);
         if (!range.empty()) {
@@ -323,7 +466,7 @@ std::string ShaderManager::buildGlslSubString(const Builder& builder) const {
   return _processOperators(builder, std::string(), nullptr);
 }
 
-std::string ShaderManager::buildGlsl(const Builder& builder) const {
+std::string ShaderManager::buildGlsl(const Builder& builder, bool saveArtifacts) const {
   auto output = _processOperators(builder, std::string(), nullptr);
 
   // Add any preamble information
@@ -338,6 +481,12 @@ std::string ShaderManager::buildGlsl(const Builder& builder) const {
 
   output.insert(idx, _extensionStr + "\n" + _typeDefinesMacro);
 
+  if (saveArtifacts) {
+    const auto impl = dynamic_cast<const BuilderImpl*>(&builder);
+    CHECK(impl);
+    _serializeBuilder(
+        builder, template_name_to_fname(impl->_baseTemplateName, impl->_shaderStage));
+  }
   return output;
 }
 
@@ -349,7 +498,7 @@ std::string ShaderManager::buildGlsl(const Builder& builder) const {
 //
 // For OpenGL Spirv we'll also need to deal with making sure the UBOs are unique across
 // stages
-spirv_t ShaderManager::buildSpirv(const Builder& builder, ShaderStage eStage) {
+spirv_t ShaderManager::buildSpirv(const Builder& builder, bool saveArtifacts) {
   const auto impl = dynamic_cast<const BuilderImpl*>(&builder);
   CHECK(impl);
 
@@ -358,24 +507,59 @@ spirv_t ShaderManager::buildSpirv(const Builder& builder, ShaderStage eStage) {
   // we commit to Spirv exclusively and ditch the pure GLSL path.
   SubroutineMap func_rebind_map(impl->_subroutineMap.begin(), impl->_subroutineMap.end());
 
-  auto output = _processOperators(builder, "Spirv/", &func_rebind_map);
+  // Build GLSL string and function bindings
+  auto glsl_string = _processOperators(builder, "Spirv/", &func_rebind_map);
 
-  spirv_t rtn = _glslangWrapper->glslToSpirv(
-      output, spirv_shader_header, shaderStageToGlslEnum(eStage), func_rebind_map, true);
-  // TODO: spirv-opt pass / reflection
-  return rtn;
+  // Generate spirv
+  spirv_t spirv = _glslangWrapper->glslToSpirv(
+      glsl_string, spirv_shader_header, impl->_shaderStage, func_rebind_map, true);
+
+  // TODO(scb): formalize spirv-opt pass / reflection
+  // TODO(scb): integrate spirv-cross libraries
+  spirv_t opt_spirv;
+#if USE_SPIRV_OPT
+  // TODO(scb): decide if we want to keep both the vanilla and optimized spirv around.
+  // For now we only keep one, and just return vanilla vs optimized based on the
+  // build flag.
+  // Will resolve this with formal support for spirv-opt [BE-2779]
+  if (!spirv.empty()) {
+    opt_spirv = optimize_spirv(spirv);
+  }
+#endif
+
+  // TODO(scb): properly integrate file saving for internal usage
+  // We need to be able to construct meaningful filenames, so one option
+  // is to attach metadata to the builders at creation time. This would also
+  // be useful for attaching names to the compiled shader resources which
+  // will make them easier to work with in the graphics debugger.
+  if (saveArtifacts) {
+    std::string basename =
+        template_name_to_fname(impl->_baseTemplateName, impl->_shaderStage);
+    _serializeBuilder(builder, basename);
+    write_spirv_artifacts(glsl_string, spirv, opt_spirv, basename, true, true, true);
+  }
+
+  // Check if the spirv is empty. We do this last so we can save any useful artifacts
+  // for debugging first
+  RUNTIME_EX_ASSERT(!spirv.empty(), "Error generating Spir-V");
+#if USE_SPIRV_OPT
+  return opt_spirv;
+#else
+  return spirv;
+#endif
 }
 #endif
 
-ShaderManager::BuilderUqPtr ShaderManager::createBuilder(
-    const std::string& templateName) const {
-  return std::make_unique<BuilderImpl>(templateName);
+ShaderManager::BuilderUqPtr ShaderManager::createBuilder(const std::string& templateName,
+                                                         ShaderStage stage) const {
+  return std::make_unique<BuilderImpl>(templateName, stage);
 }
 
 ShaderManager::BuilderUqPtr ShaderManager::cloneBuilder(const Builder& src) const {
   const auto src_impl = dynamic_cast<const BuilderImpl*>(&src);
   CHECK(src_impl);
-  auto clone = std::make_unique<BuilderImpl>(src_impl->_baseTemplateName);
+  auto clone =
+      std::make_unique<BuilderImpl>(src_impl->_baseTemplateName, src_impl->_shaderStage);
   clone->_opList = src_impl->_opList;
   clone->_subroutineMap = src_impl->_subroutineMap;
   return clone;
@@ -390,6 +574,80 @@ SubroutineMap ShaderManager::mergeSubroutineMaps(
     merged_map.insert(src.begin(), src.end());
   }
   return merged_map;
+}
+
+namespace {
+std::string to_string(const BuilderImpl::OpType op) {
+  using OpType = BuilderImpl::OpType;
+  switch (op) {
+    case OpType::kReplaceFirst:
+      return std::string("kReplaceFirst");
+    case OpType::kReplaceAll:
+      return std::string("kReplaceAll");
+    case OpType::kAddTemplate:
+      return std::string("kAddTemplate");
+    case OpType::kReplaceTemplate:
+      return std::string("kReplaceTemplate");
+    case OpType::kInsertBeforeFunc:
+      return std::string("kInsertBeforeFunc");
+    case OpType::kReplaceFuncCall:
+      return std::string("kReplaceFuncCall");
+    case OpType::kReplaceFuncDef:
+      return std::string("kReplaceFuncDef");
+  }
+  return std::string();
+}
+}  // namespace
+
+void ShaderManager::_serializeBuilder(const Builder& builder,
+                                      const std::string& filename) const {
+  const auto impl = dynamic_cast<const BuilderImpl*>(&builder);
+  CHECK(impl);
+
+  struct passwd* pw = getpwuid(getuid());
+  std::string fullpath(std::string(pw->pw_dir) + "/temp/" + filename + ".builder");
+  std::fstream file;
+  file.open(fullpath, std::fstream::out);
+  if (!file.is_open()) {
+    LOG(WARNING) << "Failed to open builder serialization file \'" + fullpath + "\'.";
+    return;
+  }
+
+  // Simple JSON serialization
+  file << "{\n";
+  file << "  \"baseTemplate\": \"" << impl->_baseTemplateName << "\",\n";
+  file << "  \"operators\": [\n";
+  bool is_first = true;
+  for (const auto& op : impl->_opList) {
+    if (!is_first) {
+      file << ",\n";
+    }
+    is_first = false;
+    file << "    {\n";
+    file << "      \"name\": \"" << to_string(std::get<0>(op)) << "\",\n";
+    file << "      \"string1\": \"" << std::get<1>(op) << "\",\n";
+    file << "      \"string2\": \"" << std::get<2>(op) << "\",\n";
+    file << "      \"required\": \"" << std::to_string(std::get<3>(op)) << "\"\n";
+    file << "    }";
+  }
+  file << "\n  ],\n";
+  file << "  \"subroutines\": [\n";
+  is_first = true;
+  for (const auto& sub : impl->_subroutineMap) {
+    if (!is_first) {
+      file << ",\n";
+    }
+    is_first = false;
+    file << "    {\n";
+    file << "      \"call\": \"" << sub.first << "\",\n";
+    file << "      \"target\": \"" << sub.second.first << "\",\n";
+    file << "      \"required\": \"" << std::to_string(sub.second.second) << "\"\n";
+    file << "    }";
+  }
+  file << "\n  ]\n";
+  file << "}\n";
+
+  file.close();
 }
 
 }  // namespace GfxDriver

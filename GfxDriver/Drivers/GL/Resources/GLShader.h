@@ -172,6 +172,13 @@ class GLShader : public GLResource {
   gl::GLuint _geomShaderId;
   gl::GLuint _fragShaderId;
   gl::GLuint _programId;
+
+#if HAVE_SPIRV
+  spirv_t _vertSpirv;
+  spirv_t _fragSpirv;
+  spirv_t _geomSpirv;
+#endif
+
   UniformAttrMap _uniformAttrs;
   UniformBlockAttrMap _uniformBlockAttrs;
   UniformBlockMap _uniformBlocks;

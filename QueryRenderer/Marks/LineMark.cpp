@@ -14,6 +14,7 @@ using namespace gl;
 
 namespace QueryRenderer {
 
+using ::GfxDriver::ShaderStage;
 using ::GfxDriver::GL::GLIndexBufferShPtr;
 using ::GfxDriver::GL::GLShaderBlockLayout;
 using ::GfxDriver::GL::OpenGLContext;
@@ -316,19 +317,20 @@ void LineMark::_updateShader() {
   auto& shader_mgr = _ctx.getShaderManager();
   if (do_stroke) {
     builders = vector_from_initializer_list<ShaderBuilderUqPtr>(
-        {shader_mgr.createBuilder("Marks/lineTemplate.vert"),
-         shader_mgr.createBuilder("Marks/lineTemplate.frag"),
-         shader_mgr.createBuilder("Marks/lineTemplate.geom")});
+        {shader_mgr.createBuilder("Marks/lineTemplate.vert", ShaderStage::kVertex),
+         shader_mgr.createBuilder("Marks/lineTemplate.frag", ShaderStage::kFragment),
+         shader_mgr.createBuilder("Marks/lineTemplate.geom", ShaderStage::kGeometry)});
     _buildShaders(builders, _usedPropsConst, getLineBlockName(), "lineData");
     _buildSubroutineBindings(*builders[0]);
+    _buildSubroutineBindings(*builders[1]);
 #ifndef HAVE_SPIRV
     shaders = {shader_mgr.buildGlsl(*builders[0]),
                shader_mgr.buildGlsl(*builders[1]),
                shader_mgr.buildGlsl(*builders[2])};
 #else
-    spirv = {shader_mgr.buildSpirv(*builders[0], GfxDriver::ShaderStage::kVertex),
-             shader_mgr.buildSpirv(*builders[1], GfxDriver::ShaderStage::kFragment),
-             shader_mgr.buildSpirv(*builders[2], GfxDriver::ShaderStage::kGeometry)};
+    spirv = {shader_mgr.buildSpirv(*builders[0]),
+             shader_mgr.buildSpirv(*builders[1]),
+             shader_mgr.buildSpirv(*builders[2])};
 #endif
   }
 

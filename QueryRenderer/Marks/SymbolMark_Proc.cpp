@@ -17,6 +17,7 @@ using namespace gl;
 
 namespace QueryRenderer {
 
+using ::GfxDriver::ShaderStage;
 using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::OpenGLContext;
 using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
@@ -512,8 +513,9 @@ void SymbolMark_Proc::_updateShader() {
   auto& shader_mgr = _ctx.getShaderManager();
 
   auto builders = vector_from_initializer_list<ShaderBuilderUqPtr>(
-      {shader_mgr.createBuilder("Marks/fastSymbolTemplate.vert"),
-       shader_mgr.createBuilder("Marks/fastSymbolTemplate.frag")});
+      {shader_mgr.createBuilder("Marks/fastSymbolTemplate.vert", ShaderStage::kVertex),
+       shader_mgr.createBuilder("Marks/fastSymbolTemplate.frag",
+                                ShaderStage::kFragment)});
 
   builders[0]->replaceFirstTag("computeX",
                                std::to_string(static_cast<int>(_posDimTypes.xType)));
@@ -530,6 +532,7 @@ void SymbolMark_Proc::_updateShader() {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
       scaleRefPtr->buildSubroutineBindings(*builders[0], "_" + prop->getName());
+      scaleRefPtr->buildSubroutineBindings(*builders[1], "_" + prop->getName());
     }
   }
 
@@ -537,6 +540,7 @@ void SymbolMark_Proc::_updateShader() {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
       scaleRefPtr->buildSubroutineBindings(*builders[0], "_" + prop->getName());
+      scaleRefPtr->buildSubroutineBindings(*builders[1], "_" + prop->getName());
     }
   }
 
@@ -571,8 +575,8 @@ void SymbolMark_Proc::_updateShader() {
   ::GfxDriver::SubroutineMap merged_map = shader_mgr.mergeSubroutineMaps(builders);
 #else
   std::array<GfxDriver::spirv_t, 2> spirv;
-  spirv[0] = shader_mgr.buildSpirv(*builders[0], GfxDriver::ShaderStage::kVertex);
-  spirv[1] = shader_mgr.buildSpirv(*builders[1], GfxDriver::ShaderStage::kFragment);
+  spirv[0] = shader_mgr.buildSpirv(*builders[0]);
+  spirv[1] = shader_mgr.buildSpirv(*builders[1]);
 #endif
 
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, false);

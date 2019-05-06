@@ -1239,7 +1239,7 @@ RawRenderData QueryRenderer::renderRawData() {
             // support a more context driven render flow, where we setup a context class.
             // This will likely be necessary for Vulkan support anyway, since this will
             // all have to be baked into a Pipeline.
-            [this, &qrmItr, &aa_fbo, &deviceContext, &rtn, &render_fbo, &final_id_fbo](
+            [&qrmItr, &aa_fbo, &deviceContext, &rtn, &render_fbo, &final_id_fbo](
                 const std::set<GpuId>& renderUsedGpus,
                 const std::set<GpuId>& passUsedGpus,
                 size_t width,
@@ -1376,7 +1376,7 @@ RawRenderData QueryRenderer::renderRawData() {
             this,
             usedGpus,
             nullptr,
-            [this, &qrmItr, &rtn, &aa_fbo, &compositorPtr](
+            [&qrmItr, &rtn, &aa_fbo, &compositorPtr](
                 const std::set<GpuId>& renderUsedGpus,
                 const std::set<GpuId>& passUsedGpus,
                 size_t width,

@@ -172,12 +172,14 @@ ShaderManager::~ShaderManager() {
   _library = nullptr;
 }
 
+#ifdef HAVE_SPIRV
 // TODO: string_view all the things
 constexpr char spirv_shader_header[] = R"(#version 450 core
 #extension GL_EXT_shader_explicit_arithmetic_types : enable
 #extension GL_GOOGLE_include_directive : enable
 #extension GL_ARB_gpu_shader_int64 : require
 )";
+#endif
 
 void ShaderManager::init(const std::string& typeDefinesMacro,
                          const std::string& extensionStr) {

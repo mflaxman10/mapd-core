@@ -119,9 +119,6 @@ class QueryAccumTxPool {
 
   static bool containerCmp(const AccumTxContainer* a, const AccumTxContainer* b);
 
-  // TODO(croot): make the extents texture a 1D texture
-  GfxDriver::GL::GLTexture2d* extentsTexturePtr = nullptr;
-
   GfxDriver::GL::GLShaderShPtr extentsShaderPtr;
   GfxDriver::GL::GLShaderShPtr extentsArrShaderPtr;
   GfxDriver::GL::GLShaderShPtr stdDevShaderPtr;

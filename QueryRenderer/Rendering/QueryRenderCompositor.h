@@ -212,8 +212,6 @@ class QueryRenderCompositor {
 
  private:
   std::unique_ptr<Impl::QueryRenderCompositorImpl> _implPtr;
-
-  bool _doHitTest, _doDepthTest;
 };
 
 }  // namespace QueryRenderer

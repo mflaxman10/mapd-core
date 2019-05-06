@@ -43,7 +43,6 @@ class EglWindow {
   void _chooseEGLConfig();
   void _initSurface();
 
-  bool _initialized;
   Settings::WindowSettings _windowSettings;
   EglContextWkPtr _eglCtxPtr;
 

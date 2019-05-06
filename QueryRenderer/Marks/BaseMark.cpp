@@ -88,7 +88,7 @@ JSONLocation BaseMark::initPropFromJSONObj(const QueryRendererContext* ctx,
 }
 
 BaseMark::ValidateFunc BaseMark::validateNumPropFunc(BaseMark& mark) {
-  return [&mark](const std::string& prop_name, const JSONLocation& json_loc) {
+  return [](const std::string& prop_name, const JSONLocation& json_loc) {
     CHECK(json_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
     RUNTIME_EX_ASSERT(
         (json_loc.isObject() || json_loc.isNumber()),
@@ -100,7 +100,7 @@ BaseMark::ValidateFunc BaseMark::validateNumPropFunc(BaseMark& mark) {
 }
 
 BaseMark::ValidateFunc BaseMark::validateColorPropFunc(BaseMark& mark) {
-  return [&mark](const std::string& prop_name, const JSONLocation& json_loc) {
+  return [](const std::string& prop_name, const JSONLocation& json_loc) {
     CHECK(json_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
     RUNTIME_EX_ASSERT((json_loc.isObject() || json_loc.isString()) || json_loc.isInt() ||
                           json_loc.isUint(),
@@ -113,7 +113,7 @@ BaseMark::ValidateFunc BaseMark::validateColorPropFunc(BaseMark& mark) {
 }
 
 BaseMark::ValidateFunc BaseMark::validateEnumPropFunc(BaseMark& mark) {
-  return [&mark](const std::string& propName, const JSONLocation& json_loc) {
+  return [](const std::string& propName, const JSONLocation& json_loc) {
     CHECK(json_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
     RUNTIME_EX_ASSERT(
         json_loc.isInt() || json_loc.isUint64() || json_loc.isString(),

@@ -128,31 +128,30 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& o
   }
 
   XformOp::DepOpMap depops;
-  std::for_each(
-      vmap.begin(), vmap.end(), [this, &prnt, &expr_loc, &depops](const auto& item) {
-        RUNTIME_EX_ASSERT(
-            prnt->hasOutput(item.first),
-            RapidJSONUtils::createJsonParseError(
-                expr_loc,
-                "The expression variable \"" + item.first + "\" cannot be found. The \"" +
-                    std::string(JSONSchema_v1::Xform::kExprProp) +
-                    "\" property is invalid. The available variable names are " +
-                    to_string(prnt->getAllOutputNames())));
+  std::for_each(vmap.begin(), vmap.end(), [&prnt, &expr_loc, &depops](const auto& item) {
+    RUNTIME_EX_ASSERT(
+        prnt->hasOutput(item.first),
+        RapidJSONUtils::createJsonParseError(
+            expr_loc,
+            "The expression variable \"" + item.first + "\" cannot be found. The \"" +
+                std::string(JSONSchema_v1::Xform::kExprProp) +
+                "\" property is invalid. The available variable names are " +
+                to_string(prnt->getAllOutputNames())));
 
-        auto outputOp = prnt->getOutputOp(item.first);
-        CHECK(outputOp) << "Issue with op: " << item.first;
+    auto outputOp = prnt->getOutputOp(item.first);
+    CHECK(outputOp) << "Issue with op: " << item.first;
 
-        RUNTIME_EX_ASSERT(!outputOp->isVectorOp(),
-                          RapidJSONUtils::createJsonParseError(
-                              expr_loc,
-                              "The expression variable \"" + item.first +
-                                  "\" results in an array. Arrays cannot be used in "
-                                  "expressions. The \"" +
-                                  std::string(JSONSchema_v1::Xform::kExprProp) +
-                                  "\" property is invalid."));
+    RUNTIME_EX_ASSERT(!outputOp->isVectorOp(),
+                      RapidJSONUtils::createJsonParseError(
+                          expr_loc,
+                          "The expression variable \"" + item.first +
+                              "\" results in an array. Arrays cannot be used in "
+                              "expressions. The \"" +
+                              std::string(JSONSchema_v1::Xform::kExprProp) +
+                              "\" property is invalid."));
 
-        depops.insert({item.first, prnt->getOutputOp(item.first)});
-      });
+    depops.insert({item.first, prnt->getOutputOp(item.first)});
+  });
 
   _myoutput = asStr;
   _myop = std::make_shared<FormulaXformOp>(ptr, exprStr, depops);

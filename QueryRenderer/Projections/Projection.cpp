@@ -35,7 +35,7 @@ bool MercatorProjection::updateFromJSONObj(const JSONLocation& json_loc) {
   if (!this->_ctx.isJSONCacheUpToDate(prev_path, json_loc)) {
     const auto bounds_loc = json_loc.getMember(JSONSchema_v1::Projections::kBoundsProp);
     if (bounds_loc.isValid()) {
-      auto get_item_loc = [this](const JSONLocation& array_loc, const size_t idx) {
+      auto get_item_loc = [](const JSONLocation& array_loc, const size_t idx) {
         const auto item_loc = array_loc[idx];
         RUNTIME_EX_ASSERT(
             item_loc.isNumber(),
@@ -43,7 +43,7 @@ bool MercatorProjection::updateFromJSONObj(const JSONLocation& json_loc) {
         return item_loc;
       };
 
-      auto get_bounds = [this, get_item_loc](const JSONLocation& array_loc) {
+      auto get_bounds = [get_item_loc](const JSONLocation& array_loc) {
         RUNTIME_EX_ASSERT(
             array_loc.isArray(),
             RapidJSONUtils::createJsonParseError(

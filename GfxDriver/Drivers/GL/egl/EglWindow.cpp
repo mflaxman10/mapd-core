@@ -20,8 +20,7 @@ static void appendFbAttrs(const Settings::BaseSettings& settings,
 EglWindow::EglWindow(const Settings::WindowSettings& windowSettings,
                      EglDisplayManager* displayMgr,
                      const DeviceId gpuId)
-    : _initialized(false)
-    , _windowSettings(windowSettings)
+    : _windowSettings(windowSettings)
     , _dpyPtr(nullptr)
     , _eglSurface(EGL_NO_SURFACE)
     , _eglCfg(nullptr) {

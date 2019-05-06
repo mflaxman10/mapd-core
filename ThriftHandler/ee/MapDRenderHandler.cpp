@@ -713,7 +713,7 @@ void MapDRenderHandler::render_vega(
   QueryRenderer::RenderRequestInfo render_request_info;
 
   auto query_parse_cb =
-      [this, &session_info, &cat, &render_session](
+      [this, &cat, &render_session](
           QueryRenderer::RenderQueryExecuteTimer& render_timer,
           Executor* executor,
           const std::string& query_str,
@@ -895,7 +895,7 @@ void MapDRenderHandler::render_vega(
         executor.get(),
         render_info.get(),
         query_parse_cb,
-        [this, &session_info, &render_info](
+        [this, &render_info](
             QueryRenderer::RenderQueryExecuteTimer& render_timer,
             Executor* executor,
             const std::string& query_str,

@@ -185,7 +185,7 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
     initPropFunc(prop_loc,
                  &_shape,
-                 [this](const std::string& propName, const JSONLocation& shape_loc) {
+                 [](const std::string& propName, const JSONLocation& shape_loc) {
                    RUNTIME_EX_ASSERT(shape_loc.isObject() || shape_loc.isInt() ||
                                          shape_loc.isUint64() || shape_loc.isString(),
                                      RapidJSONUtils::createJsonParseError(

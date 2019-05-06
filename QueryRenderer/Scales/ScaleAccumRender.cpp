@@ -240,12 +240,12 @@ bool ScaleAccumRender::updateFromJSONObj(const JSONLocation& json_loc) {
     _numMinStdDev = 0;
     _numMaxStdDev = 0;
 
-    auto density_validator = [this](const JSONLocation& json_loc,
-                                    const char property_name[],
-                                    uint32_t& density_val,
-                                    uint8_t& stddev_num,
-                                    bool& auto_find_density,
-                                    const std::array<std::string, 3>& valid_strs) {
+    auto density_validator = [](const JSONLocation& json_loc,
+                                const char property_name[],
+                                uint32_t& density_val,
+                                uint8_t& stddev_num,
+                                bool& auto_find_density,
+                                const std::array<std::string, 3>& valid_strs) {
       constexpr int kMaxIdx = 0;
       constexpr int kStdIdx1 = 1;
       constexpr int kStdIdx2 = 2;

@@ -304,11 +304,6 @@ void LineMark::_updateShader() {
     return;
   }
 
-  ShaderBuilderVector builders;
-  std::array<std::string, 3> shaders;
-#if HAVE_SPIRV
-  std::array<GfxDriver::spirv_t, 3> spirv;
-#endif
   // TODO(scb): If stroke is disabled the Mark should be skipped entirely. We need to add
   // an API to allow the renderer to check if a Mark should be processed at all. We may
   // also want to log the reason behind a Mark not rendering if it exists in the Vega as
@@ -316,52 +311,33 @@ void LineMark::_updateShader() {
   bool do_stroke = _doStroke();
   auto& shader_mgr = _ctx.getShaderManager();
   if (do_stroke) {
-    builders = vector_from_initializer_list<ShaderBuilderUqPtr>(
-        {shader_mgr.createBuilder("Marks/lineTemplate.vert", ShaderStage::kVertex),
-         shader_mgr.createBuilder("Marks/lineTemplate.frag", ShaderStage::kFragment),
-         shader_mgr.createBuilder("Marks/lineTemplate.geom", ShaderStage::kGeometry)});
+    auto builders = shader_mgr.createSharedBuilderVector(
+        {{std::string("Marks/lineTemplate.vert"), ShaderStage::kVertex},
+         {std::string("Marks/lineTemplate.frag"), ShaderStage::kFragment},
+         {std::string("Marks/lineTemplate.geom"), ShaderStage::kGeometry}});
+
     _buildShaders(builders, _usedPropsConst, getLineBlockName(), "lineData");
+
+    // Line only has subroutines in the vertex and fragment shaders
     _buildSubroutineBindings(*builders[0]);
     _buildSubroutineBindings(*builders[1]);
-#ifndef HAVE_SPIRV
-    shaders = {shader_mgr.buildGlsl(*builders[0]),
-               shader_mgr.buildGlsl(*builders[1]),
-               shader_mgr.buildGlsl(*builders[2])};
-#else
-    spirv = {shader_mgr.buildSpirv(*builders[0]),
-             shader_mgr.buildSpirv(*builders[1]),
-             shader_mgr.buildSpirv(*builders[2])};
-#endif
-  }
 
-  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
-  for (auto& itr : _perGpuData) {
-    auto& qrmGpuData = itr.second.getRootPerGpuData();
-    ctx_guard.activate(&qrmGpuData.getDeviceContext());
-
-    if (do_stroke) {
-#ifndef HAVE_SPIRV
-      itr.second.strokeShaderPtr = qrmGpuData.getResourceManager().createShader(
-          shaders[0], shaders[1], shaders[2]);
-      itr.second.strokeShaderPtr->setSubroutines(
-          shader_mgr.mergeSubroutineMaps(builders));
-#else
-      itr.second.strokeShaderPtr =
-          qrmGpuData.getResourceManager().createShader(spirv[0], spirv[1], spirv[2]);
-#endif
-    } else {
-      itr.second.strokeShaderPtr.reset();
+    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
+    for (auto& itr : _perGpuData) {
+      auto& qrmGpuData = itr.second.getRootPerGpuData();
+      ctx_guard.activate(&qrmGpuData.getDeviceContext());
+      itr.second.strokeShaderPtr = qrmGpuData.getResourceManager().createShader(builders);
     }
-
-    // TODO(croot): should check the shader block layout attached
-    // to the uniform buffer with that in the shader when the GLShader
-    // is fixed to parse the shader code to add uniform interface block
-    // attrs in the order they're defined in the shader because there
-    // doesn't seem to be an opengl api to get those in order.
-
-    // TODO(croot): should I make make the current thread
-    // have an inactive renderer?
   }
+
+  // TODO(croot): should check the shader block layout attached
+  // to the uniform buffer with that in the shader when the GLShader
+  // is fixed to parse the shader code to add uniform interface block
+  // attrs in the order they're defined in the shader because there
+  // doesn't seem to be an opengl api to get those in order.
+
+  // TODO(croot): should I make make the current thread
+  // have an inactive renderer?
 
   _shaderDirty = false;
 
@@ -483,7 +459,9 @@ void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
       prop->bindUniformScaleToRenderer(activeShader);
     }
   }
-  activeShader->bindSubroutines();  // Non-Spirv only
+#ifndef HAVE_SPIRV
+  activeShader->bindSubroutines();
+#endif
 
   BaseMark::_bindIDPropUniformAttributes(activeShader);
   BaseMark::_bindUniformProperties(activeShader);

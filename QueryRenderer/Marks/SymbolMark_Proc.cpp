@@ -17,6 +17,7 @@ using namespace gl;
 
 namespace QueryRenderer {
 
+using ::GfxDriver::ShaderManager;
 using ::GfxDriver::ShaderStage;
 using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::OpenGLContext;
@@ -511,11 +512,9 @@ void SymbolMark_Proc::_updateShader() {
   }
 
   auto& shader_mgr = _ctx.getShaderManager();
-
-  auto builders = vector_from_initializer_list<ShaderBuilderUqPtr>(
-      {shader_mgr.createBuilder("Marks/fastSymbolTemplate.vert", ShaderStage::kVertex),
-       shader_mgr.createBuilder("Marks/fastSymbolTemplate.frag",
-                                ShaderStage::kFragment)});
+  auto builders = shader_mgr.createSharedBuilderVector(
+      {{std::string("Marks/fastSymbolTemplate.vert"), ShaderStage::kVertex},
+       {std::string("Marks/fastSymbolTemplate.frag"), ShaderStage::kFragment}});
 
   builders[0]->replaceFirstTag("computeX",
                                std::to_string(static_cast<int>(_posDimTypes.xType)));
@@ -568,29 +567,11 @@ void SymbolMark_Proc::_updateShader() {
         "mapDistanceToColor", "mapDistanceToColorStroke", true);
   }
 
-#ifndef HAVE_SPIRV
-  auto vert_shader = shader_mgr.buildGlsl(*builders[0]);
-  auto frag_shader = shader_mgr.buildGlsl(*builders[1]);
-
-  ::GfxDriver::SubroutineMap merged_map = shader_mgr.mergeSubroutineMaps(builders);
-#else
-  std::array<GfxDriver::spirv_t, 2> spirv;
-  spirv[0] = shader_mgr.buildSpirv(*builders[0]);
-  spirv[1] = shader_mgr.buildSpirv(*builders[1]);
-#endif
-
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, false);
   for (auto& itr : _perGpuData) {
     auto& qrmGpuData = itr.second.getRootPerGpuData();
     ctx_guard.activate(&qrmGpuData.getDeviceContext());
-#ifndef HAVE_SPIRV
-    itr.second.shaderPtr =
-        qrmGpuData.getResourceManager().createShader(vert_shader, frag_shader);
-    itr.second.shaderPtr->setSubroutines(merged_map);
-#else
-    itr.second.shaderPtr = qrmGpuData.getResourceManager().createShader(
-        spirv[0], spirv[1], GfxDriver::spirv_t());
-#endif
+    itr.second.shaderPtr = qrmGpuData.getResourceManager().createShader(builders);
   }
 
   _shaderDirty = false;
@@ -666,7 +647,9 @@ void SymbolMark_Proc::_bindUniformProperties(GLShader* activeShader) {
   activeShader->setUniformAttribute("uPivotx", pivotx);
   activeShader->setUniformAttribute("uPivoty", pivoty);
 
-  activeShader->bindSubroutines();  // Non-spirv only
+#ifndef HAVE_SPIRV
+  activeShader->bindSubroutines();
+#endif
 }
 
 void SymbolMark_Proc::_updateRenderPropertyGpuResources(

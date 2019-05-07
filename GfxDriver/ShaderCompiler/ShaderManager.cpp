@@ -200,6 +200,8 @@ namespace {
 class BuilderImpl : public ShaderManager::Builder {
  public:
   explicit BuilderImpl(const std::string& baseTemplateName, const ShaderStage stage);
+  explicit BuilderImpl(const ConstructionArgs& args);
+
   ~BuilderImpl() override;
 
   // from Builder
@@ -245,13 +247,24 @@ class BuilderImpl : public ShaderManager::Builder {
   enum OpPos { kType, kStr1, kStr2, kRequired };
 
   using Operator = std::tuple<OpType, std::string, std::string, bool>;
+  struct Cache {
+#ifdef HAVE_SPIRV
+    spirv_t spirv;
+#endif
+    std::string glsl;
+    bool isValid;
+    Cache() : isValid(false) {}
+  };
+
   void _addOperator(OpType type,
                     std::string str1 = std::string(),
                     std::string str2 = std::string(),
                     bool isRequired = false);
+  void _clearCache();
 
   std::vector<Operator> _opList;
   SubroutineMap _subroutineMap;
+  Cache _cache;
 
   friend class ::GfxDriver::ShaderManager;
   friend std::string to_string(const BuilderImpl::OpType);
@@ -263,13 +276,27 @@ constexpr char tag_close = '>';
 
 BuilderImpl::BuilderImpl(const std::string& baseTemplateName, ShaderStage stage)
     : _baseTemplateName(baseTemplateName), _shaderStage(stage) {}
+BuilderImpl::BuilderImpl(const ConstructionArgs& args)
+    : _baseTemplateName(std::get<0>(args)), _shaderStage(std::get<1>(args)) {}
 BuilderImpl::~BuilderImpl() {}
 
 void BuilderImpl::_addOperator(OpType type,
                                std::string str1,
                                std::string str2,
                                bool required) {
+  // reset the cache
+  _cache.isValid = false;
   _opList.emplace_back(std::make_tuple(type, std::move(str1), std::move(str2), required));
+}
+
+void BuilderImpl::_clearCache() {
+  _cache.isValid = false;
+  _cache.glsl.clear();
+  _cache.glsl.shrink_to_fit();
+#ifdef HAVE_SPIRV
+  _cache.spirv.resize(0);
+  _cache.spirv.shrink_to_fit();
+#endif
 }
 
 ShaderStage BuilderImpl::getShaderStage() const {
@@ -337,6 +364,7 @@ void BuilderImpl::replaceFunctionDefinition(std::string name,
 void BuilderImpl::addSubroutineBinding(std::string call,
                                        std::string target,
                                        bool isRequired) {
+  _cache.isValid = false;
   _subroutineMap[call] = {target, isRequired};
 }
 
@@ -468,8 +496,16 @@ std::string ShaderManager::buildGlslSubString(const Builder& builder) const {
   return _processOperators(builder, std::string(), nullptr);
 }
 
-std::string ShaderManager::buildGlsl(const Builder& builder, bool saveArtifacts) const {
-  auto output = _processOperators(builder, std::string(), nullptr);
+std::string ShaderManager::buildGlsl(Builder& builder, bool saveArtifacts) const {
+  auto impl = dynamic_cast<BuilderImpl*>(&builder);
+  CHECK(impl);
+  if (impl->_cache.isValid) {
+    return impl->_cache.glsl;
+  }
+
+  impl->_clearCache();
+
+  impl->_cache.glsl = _processOperators(builder, std::string(), nullptr);
 
   // Add any preamble information
   // TODO(scb): on the Spirv path this is handled by glslang
@@ -477,11 +513,11 @@ std::string ShaderManager::buildGlsl(const Builder& builder, bool saveArtifacts)
   std::smatch versionMatch;
 
   size_t idx = 0;
-  if (std::regex_search(output, versionMatch, versionRegex)) {
+  if (std::regex_search(impl->_cache.glsl, versionMatch, versionRegex)) {
     idx = versionMatch.position() + versionMatch.length();
   }
 
-  output.insert(idx, _extensionStr + "\n" + _typeDefinesMacro);
+  impl->_cache.glsl.insert(idx, _extensionStr + "\n" + _typeDefinesMacro);
 
   if (saveArtifacts) {
     const auto impl = dynamic_cast<const BuilderImpl*>(&builder);
@@ -489,7 +525,8 @@ std::string ShaderManager::buildGlsl(const Builder& builder, bool saveArtifacts)
     _serializeBuilder(
         builder, template_name_to_fname(impl->_baseTemplateName, impl->_shaderStage));
   }
-  return output;
+  impl->_cache.isValid = true;
+  return impl->_cache.glsl;
 }
 
 #ifdef HAVE_SPIRV
@@ -500,9 +537,15 @@ std::string ShaderManager::buildGlsl(const Builder& builder, bool saveArtifacts)
 //
 // For OpenGL Spirv we'll also need to deal with making sure the UBOs are unique across
 // stages
-spirv_t ShaderManager::buildSpirv(const Builder& builder, bool saveArtifacts) {
-  const auto impl = dynamic_cast<const BuilderImpl*>(&builder);
+spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
+  auto impl = dynamic_cast<BuilderImpl*>(&builder);
   CHECK(impl);
+
+  // Return cached spirv if we have it
+  if (impl->_cache.isValid) {
+    return impl->_cache.spirv;
+  }
+  impl->_clearCache();
 
   // We need to build a unified function call replacement map to handle both subroutine
   // call rebinding and plain replacement operators. This can all be cleaned up once
@@ -513,7 +556,7 @@ spirv_t ShaderManager::buildSpirv(const Builder& builder, bool saveArtifacts) {
   auto glsl_string = _processOperators(builder, "Spirv/", &func_rebind_map);
 
   // Generate spirv
-  spirv_t spirv = _glslangWrapper->glslToSpirv(
+  impl->_cache.spirv = _glslangWrapper->glslToSpirv(
       glsl_string, spirv_shader_header, impl->_shaderStage, func_rebind_map, true);
 
   // TODO(scb): formalize spirv-opt pass / reflection
@@ -524,8 +567,8 @@ spirv_t ShaderManager::buildSpirv(const Builder& builder, bool saveArtifacts) {
   // For now we only keep one, and just return vanilla vs optimized based on the
   // build flag.
   // Will resolve this with formal support for spirv-opt [BE-2779]
-  if (!spirv.empty()) {
-    opt_spirv = optimize_spirv(spirv);
+  if (!impl->_cache.spirv.empty()) {
+    impl->_cache.spirv = optimize_spirv(spirv);
   }
 #endif
 
@@ -538,37 +581,61 @@ spirv_t ShaderManager::buildSpirv(const Builder& builder, bool saveArtifacts) {
     std::string basename =
         template_name_to_fname(impl->_baseTemplateName, impl->_shaderStage);
     _serializeBuilder(builder, basename);
-    write_spirv_artifacts(glsl_string, spirv, opt_spirv, basename, true, true, true);
+    write_spirv_artifacts(
+        glsl_string, impl->_cache.spirv, spirv_t(), basename, true, true, true);
   }
 
   // Check if the spirv is empty. We do this last so we can save any useful artifacts
   // for debugging first
-  RUNTIME_EX_ASSERT(!spirv.empty(), "Error generating Spir-V");
-#if USE_SPIRV_OPT
-  return opt_spirv;
-#else
-  return spirv;
-#endif
+  RUNTIME_EX_ASSERT(!impl->_cache.spirv.empty(), "Error generating Spir-V");
+  impl->_cache.isValid = true;
+
+  return impl->_cache.spirv;
 }
 #endif
 
-ShaderManager::BuilderUqPtr ShaderManager::createBuilder(const std::string& templateName,
+ShaderManager::BuilderShPtr ShaderManager::createBuilder(const std::string& templateName,
                                                          ShaderStage stage) const {
-  return std::make_unique<BuilderImpl>(templateName, stage);
+  return std::make_shared<BuilderImpl>(templateName, stage);
 }
 
-ShaderManager::BuilderUqPtr ShaderManager::cloneBuilder(const Builder& src) const {
+ShaderManager::SharedBuilderVector ShaderManager::createSharedBuilderVector(
+    const std::vector<Builder::ConstructionArgs>& builderArgs) const {
+  std::vector<BuilderShPtr> rtn;
+  for (const auto& args : builderArgs) {
+    rtn.push_back(std::make_shared<BuilderImpl>(args));
+  }
+  return rtn;
+}
+
+ShaderManager::BuilderShPtr ShaderManager::cloneBuilder(const Builder& src) const {
   const auto src_impl = dynamic_cast<const BuilderImpl*>(&src);
   CHECK(src_impl);
   auto clone =
-      std::make_unique<BuilderImpl>(src_impl->_baseTemplateName, src_impl->_shaderStage);
+      std::make_shared<BuilderImpl>(src_impl->_baseTemplateName, src_impl->_shaderStage);
   clone->_opList = src_impl->_opList;
   clone->_subroutineMap = src_impl->_subroutineMap;
+
+  clone->_cache.isValid = src_impl->_cache.isValid;
+  clone->_cache.glsl = src_impl->_cache.glsl;
+#ifdef HAVE_SPIRV
+  clone->_cache.spirv = src_impl->_cache.spirv;
+#endif
+
   return clone;
 }
 
+ShaderManager::SharedBuilderVector ShaderManager::cloneSharedBuilderVector(
+    const SharedBuilderVector& srcVector) const {
+  SharedBuilderVector rtn;
+  for (const auto& src : srcVector) {
+    rtn.push_back(std::move(cloneBuilder(*(src.get()))));
+  }
+  return rtn;
+}
+
 SubroutineMap ShaderManager::mergeSubroutineMaps(
-    const std::vector<BuilderUqPtr>& builders) const {
+    const SharedBuilderVector& builders) const {
   CHECK(builders.size());
   SubroutineMap merged_map;
   for (const auto& b : builders) {

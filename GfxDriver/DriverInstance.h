@@ -41,7 +41,8 @@ class DriverInstance {
   //! Configure device for rendering.
   DeviceContextUqPtr createDeviceContext(
       const Settings::WindowSettings& windowSettings,
-      const Settings::RendererSettings& rendererSettings);
+      const Settings::RendererSettings& rendererSettings,
+      const ShaderManager& shaderMgr);
 
   DriverInstance() = delete;
   DriverInstance(const DriverInstance&) = delete;

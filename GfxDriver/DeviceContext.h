@@ -81,7 +81,7 @@ class DeviceContext {
  private:
   static std::mutex _currDeviceCtxMutex;
 
-  virtual void _createResourceManager() = 0;
+  virtual void _createResourceManager(const ShaderManager& shaderMgr) = 0;
 
   friend class BaseDriver;
   friend class DriverInstance;

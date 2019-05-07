@@ -15,8 +15,9 @@ using namespace gl;
 namespace GfxDriver {
 namespace GL {
 
-GLResourceManager::GLResourceManager(const DeviceContext& deviceCtx)
-    : _deviceCtx(deviceCtx), _currRsrcIdOLD(0) {}
+GLResourceManager::GLResourceManager(const DeviceContext& deviceCtx,
+                                     const ShaderManager& shaderMgr)
+    : _deviceCtx(deviceCtx), _shaderMgr(shaderMgr), _currRsrcIdOLD(0) {}
 
 GLResourceManager::~GLResourceManager() {
   _cleanupResources();
@@ -64,6 +65,10 @@ void GLResourceManager::_cleanupResources() {
   _glResources.clear();
 }
 
+const ShaderManager& GLResourceManager::getShaderManager() const {
+  return _shaderMgr;
+}
+
 GLShaderShPtr GLResourceManager::createShader(const std::string& vertexShaderSrc,
                                               const std::string& fragmentShaderSrc,
                                               const std::string& geometryShaderSrc) {
@@ -74,19 +79,15 @@ GLShaderShPtr GLResourceManager::createShader(const std::string& vertexShaderSrc
   return rtn;
 }
 
-#ifdef HAVE_SPIRV
-GLShaderShPtr GLResourceManager::createShader(const spirv_t& vertexShaderSpv,
-                                              const spirv_t& fragmentShaderSpv,
-                                              const spirv_t& geomShaderSpv) {
+GLShaderShPtr GLResourceManager::createShader(
+    ShaderManager::SharedBuilderVector& builders) {
   GLShaderShPtr rtn(new GLShader(_deviceCtx));
   _addGLResourceOLD(rtn);
-  rtn->_initResource(vertexShaderSpv, fragmentShaderSpv, geomShaderSpv);
-
+  rtn->_initResource(builders);
   return rtn;
 }
-#endif
 
-GLShaderShPtr GLResourceManager::cloneShader(const GLShader& src,
+GLShaderShPtr GLResourceManager::cloneShader(GLShader& src,
                                              const DeviceContext& targetDevice) {
   auto gl_context = OpenGLContext::getGLFromDevice(targetDevice);
   GLShaderShPtr rtn(new GLShader(targetDevice));

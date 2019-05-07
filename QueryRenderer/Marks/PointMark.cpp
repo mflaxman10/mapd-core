@@ -182,9 +182,9 @@ void PointMark::_updateShader() {
 
   auto& shader_mgr = _ctx.getShaderManager();
 
-  auto builders = vector_from_initializer_list<ShaderBuilderUqPtr>(
-      {shader_mgr.createBuilder("Marks/pointTemplate.vert", ShaderStage::kVertex),
-       shader_mgr.createBuilder("Marks/pointTemplate.frag", ShaderStage::kFragment)});
+  auto builders = shader_mgr.createSharedBuilderVector(
+      {{std::string("Marks/pointTemplate.vert"), ShaderStage::kVertex},
+       {std::string("Marks/pointTemplate.frag"), ShaderStage::kFragment}});
 
   BaseMark::_setKeyInShaderBuilder(*builders[0]);
 
@@ -212,27 +212,11 @@ void PointMark::_updateShader() {
 
   BaseMark::_setColorConvertSubroutines(*builders[0], _fillColor);
 
-#ifndef HAVE_SPIRV
-  std::array<std::string, 2> shaders = {shader_mgr.buildGlsl(*builders[0]),
-                                        shader_mgr.buildGlsl(*builders[1])};
-  ::GfxDriver::SubroutineMap merged_map = shader_mgr.mergeSubroutineMaps(builders);
-#else
-  std::array<GfxDriver::spirv_t, 2> spirv = {shader_mgr.buildSpirv(*builders[0]),
-                                             shader_mgr.buildSpirv(*builders[1])};
-#endif
-
-  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
+  GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
   for (auto& itr : _perGpuData) {
     auto& qrmGpuData = itr.second.getRootPerGpuData();
     ctx_guard.activate(&qrmGpuData.getDeviceContext());
-#ifndef HAVE_SPIRV
-    itr.second.shaderPtr =
-        qrmGpuData.getResourceManager().createShader(shaders[0], shaders[1]);
-    itr.second.shaderPtr->setSubroutines(merged_map);
-#else
-    itr.second.shaderPtr = qrmGpuData.getResourceManager().createShader(
-        spirv[0], spirv[1], GfxDriver::spirv_t());
-#endif
+    itr.second.shaderPtr = qrmGpuData.getResourceManager().createShader(builders);
   }
 
   _shaderDirty = false;
@@ -335,7 +319,7 @@ bool PointMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpu
 
   _bindUniformProperties(itr->second.shaderPtr.get());
 #ifndef HAVE_SPIRV
-  itr->second.shaderPtr->bindSubroutines();  // Non-Spirv only
+  itr->second.shaderPtr->bindSubroutines();
 #endif
 
   // TODO(croot): render state stack -- push/pop

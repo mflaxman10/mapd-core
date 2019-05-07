@@ -78,7 +78,8 @@ void DriverInstance::initShaderManager(ShaderManager& shaderMgr) const {
 
 DeviceContextUqPtr DriverInstance::createDeviceContext(
     const WindowSettings& windowSettings,
-    const RendererSettings& rendererSettings) {
+    const RendererSettings& rendererSettings,
+    const ShaderManager& shaderMgr) {
   CHECK(_driverPtr != nullptr);
 
   auto deviceContextPtr =
@@ -86,7 +87,7 @@ DeviceContextUqPtr DriverInstance::createDeviceContext(
 
   RUNTIME_EX_ASSERT(deviceContextPtr != nullptr, "Failed to create DeviceContext");
 
-  deviceContextPtr->_createResourceManager();
+  deviceContextPtr->_createResourceManager(shaderMgr);
 
   return deviceContextPtr;
 }

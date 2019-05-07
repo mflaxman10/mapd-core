@@ -263,12 +263,6 @@ void GLShader::_initResource(const spirv_t& vertSpv,
                              const spirv_t& geomSpv) {
   std::string errStr;
 
-  // stash the spirv in case we get cloned later (getShaderSource doesn't work with spirv)
-  // Don't use this compile, this is an archival copy
-  _vertSpirv = vertSpv;
-  _fragSpirv = fragSpv;
-  _geomSpirv = geomSpv;
-
   // build and compile the vertex shader
   MAPD_CHECK_GL_ERROR((_vertShaderId = glCreateShader(GL_VERTEX_SHADER)));
   _compileShader(_vertShaderId, vertSpv);
@@ -308,26 +302,41 @@ void GLShader::_initResource(const spirv_t& vertSpv,
 }
 #endif
 
-void GLShader::_clone(GLShader& dest) const {
-  CHECK(_vertShaderId);
-  CHECK(_fragShaderId);
+void GLShader::_initResource(ShaderManager::SharedBuilderVector& builders) {
+  _builderPtrs = builders;
+  auto const& shader_mgr = getResourceManager().getShaderManager();
+
+#ifdef HAVE_SPIRV
+  // TODO(scb): this is an unnecessary copy of the spirv, and can be further cleaned
+  // up once everything goes down the builder path.
+  std::array<spirv_t, 3> spirv;
+  for (size_t i = 0; i < _builderPtrs.size(); ++i) {
+    if (_builderPtrs[i] != nullptr) {
+      spirv[i] = shader_mgr.buildSpirv(*_builderPtrs[i]);
+    }
+  }
+  _initResource(spirv[0], spirv[1], spirv[2]);
+#else
+  // TODO(scb): this is an unnecessary copy of the GLSL, and can be further cleaned
+  // up once everything goes down the builder path.
+  std::array<std::string, 3> shader_src;
+  for (size_t i = 0; i < _builderPtrs.size(); ++i) {
+    if (_builderPtrs[i] != nullptr) {
+      shader_src[i] = shader_mgr.buildGlsl(*_builderPtrs[i]);
+    }
+  }
+  _initResource(shader_src[0], shader_src[1], shader_src[2]);
+  auto subroutineMap = shader_mgr.mergeSubroutineMaps(_builderPtrs);
+  setSubroutines(subroutineMap);
+#endif
+}
+
+void GLShader::_clone(GLShader& dest) {
+  CHECK_GT(_builderPtrs.size(), 0);
+  DeviceContext::ContextGuard ctx_guard(&dest._deviceCtx, true);
+  dest._initResource(_builderPtrs);
 
 #ifndef HAVE_SPIRV
-  // Get the source strings
-  DeviceContext::ContextGuard ctx_guard(&_deviceCtx, true);
-
-  std::string vert_src, frag_src, geom_src;
-  vert_src = _getShaderSource(_vertShaderId);
-  frag_src = _getShaderSource(_fragShaderId);
-  if (_geomShaderId) {
-    geom_src = _getShaderSource(_geomShaderId);
-  }
-
-  // Create the new program on the target context
-  ctx_guard.activate(&dest._deviceCtx);
-
-  dest._initResource(vert_src, frag_src, geom_src);
-
   // Copy subroutine attr map
   dest._uniformSubroutineAttrs.clear();
   for (const auto& itr : _uniformSubroutineAttrs) {
@@ -341,9 +350,6 @@ void GLShader::_clone(GLShader& dest) const {
                                                     attr.shaderStage,
                                                     attr.compatibleSubroutines));
   }
-#else
-  DeviceContext::ContextGuard ctx_guard(&dest._deviceCtx, true);
-  dest._initResource(_vertSpirv, _fragSpirv, _geomSpirv);
 #endif
 }
 
@@ -752,20 +758,13 @@ void GLShader::_cleanupResource() {
 }
 
 void GLShader::_makeEmpty() {
+  _builderPtrs.clear();
   _uniformAttrs.clear();
   _vertexAttrs.clear();
   _vertShaderId = 0;
   _geomShaderId = 0;
   _fragShaderId = 0;
   _programId = 0;
-#ifdef HAVE_SPIRV
-  _vertSpirv.clear();
-  _fragSpirv.clear();
-  _geomSpirv.clear();
-  _vertSpirv.shrink_to_fit();
-  _fragSpirv.shrink_to_fit();
-  _geomSpirv.shrink_to_fit();
-#endif
 }
 
 UniformAttrInfo* GLShader::_validateAttr(const std::string& attrName) {
@@ -880,24 +879,6 @@ UniformSubroutineAttrInfo* GLShader::_validateSubroutineAttr(
           "\" is not defined in the shader, or does not have compatible subroutines.");
 
   return itr->second.get();
-}
-
-std::string GLShader::getVertexSource() const {
-  isUsable(__FILE__, __LINE__);
-  return _getShaderSource(_vertShaderId);
-}
-
-std::string GLShader::getGeometrySource() const {
-  isUsable(__FILE__, __LINE__);
-  if (_geomShaderId) {
-    return _getShaderSource(_geomShaderId);
-  }
-  return "";
-}
-
-std::string GLShader::getFragmentSource() const {
-  isUsable(__FILE__, __LINE__);
-  return _getShaderSource(_fragShaderId);
 }
 
 bool GLShader::hasUniformAttribute(const std::string& attrName) {

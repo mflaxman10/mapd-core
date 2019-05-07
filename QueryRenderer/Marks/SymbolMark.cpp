@@ -15,6 +15,7 @@ using namespace gl;
 
 namespace QueryRenderer {
 
+using ::GfxDriver::ShaderManager;
 using ::GfxDriver::ShaderStage;
 using ::GfxDriver::GL::GLInterleavedBufferLayout;
 using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
@@ -623,72 +624,58 @@ void SymbolMark::_updateShader() {
     return;
   }
 
-  ShaderBuilderVector fill_builders, stroke_builders, circle_stroke_builders;
-  GfxDriver::SubroutineMap fill_subroutine_map, stroke_subroutine_map,
-      circle_stroke_subroutine_map;
-#ifndef HAVE_SPIRV
-  std::vector<std::string> poly_shaders, stroke_shaders;
-#else
-  std::vector<GfxDriver::spirv_t> poly_spirv, stroke_spirv;
-#endif
+  ShaderManager::SharedBuilderVector circle_fill_builders, geom_fill_builders;
+  ShaderManager::SharedBuilderVector circle_stroke_builders, geom_stroke_builders;
 
-  const bool static_shape = isEnumExplicitlyDefined(_shape);
+  const bool is_static_shape = isEnumExplicitlyDefined(_shape);
   const bool do_fill = _doFill();
   bool requires_circle_shaders =
-      (!static_shape ||
+      (!is_static_shape ||
        _shape.getUniformValue() == static_cast<int>(SymbolShapeType::CIRCLE));
   bool requires_non_circle_shaders =
-      (!static_shape ||
+      (!is_static_shape ||
        _shape.getUniformValue() != static_cast<int>(SymbolShapeType::CIRCLE));
 
   auto& shader_mgr = _ctx.getShaderManager();
   if (do_fill) {
-    auto fill_vert_builder =
-        shader_mgr.createBuilder("Marks/symbolTemplate.vert", ShaderStage::kVertex);
-    auto fill_frag_builder =
-        shader_mgr.createBuilder("Marks/symbolTemplate.frag", ShaderStage::kFragment);
+    circle_fill_builders = shader_mgr.createSharedBuilderVector(
+        {{std::string("Marks/symbolTemplate.vert"), ShaderStage::kVertex},
+         {std::string("Marks/symbolTemplate.frag"), ShaderStage::kFragment}});
 
-    fill_vert_builder->replaceFirstTag(
+    // vertex shader
+    circle_fill_builders[0]->replaceFirstTag(
         "computeX", std::to_string(static_cast<int>(_posDimTypes.xType)));
-    fill_vert_builder->replaceFirstTag(
+    circle_fill_builders[0]->replaceFirstTag(
         "computeY", std::to_string(static_cast<int>(_posDimTypes.yType)));
-    fill_vert_builder->replaceFirstTag(
+    circle_fill_builders[0]->replaceFirstTag(
         "computeWidth", std::to_string(static_cast<int>(_posDimTypes.widthType)));
-    fill_vert_builder->replaceFirstTag(
+    circle_fill_builders[0]->replaceFirstTag(
         "computeHeight", std::to_string(static_cast<int>(_posDimTypes.heightType)));
-    fill_vert_builder->replaceFirstTag("isFillPass", "1");
-    fill_frag_builder->replaceFirstTag("isFillPass", "1");
+    circle_fill_builders[0]->replaceFirstTag("isFillPass", "1");
+    BaseMark::_setKeyInShaderBuilder(*circle_fill_builders[0]);
+    BaseMark::_setColorConvertSubroutines(*circle_fill_builders[0], _fillColor);
 
-    BaseMark::_setKeyInShaderBuilder(*fill_vert_builder);
-    BaseMark::_setColorConvertSubroutines(*fill_vert_builder, _fillColor);
-    _buildSubroutineBindings(*fill_vert_builder, _usedFillPropsConst);
-    _buildSubroutineBindings(*fill_frag_builder, _usedFillPropsConst);
+    // fragment shader
+    circle_fill_builders[1]->replaceFirstTag("isFillPass", "1");
 
-    if (requires_circle_shaders) {
-      // TODO(scb) this is inefficient, but this Mark is the only place we try something
-      // like this.
-      // A possible alternate option would allow replacing a builder operation, allowing
-      // shader strings to be constructed with different tag replacements, without having
-      // to copy the builder
-      auto circle_vert_builder = shader_mgr.cloneBuilder(*fill_vert_builder);
-      auto circle_frag_builder = shader_mgr.cloneBuilder(*fill_frag_builder);
-
-      circle_vert_builder->replaceFirstTag("isCircle", "1");
-      circle_frag_builder->replaceFirstTag("isCircle", "1");
-
-      fill_builders.push_back(std::move(circle_vert_builder));
-      fill_builders.push_back(std::move(circle_frag_builder));
-    }
+    // subroutines
+    _buildSubroutineBindings(*circle_fill_builders[0], _usedFillPropsConst);
+    _buildSubroutineBindings(*circle_fill_builders[1], _usedFillPropsConst);
 
     if (requires_non_circle_shaders) {
-      fill_vert_builder->replaceFirstTag("isCircle", "0");
-      fill_frag_builder->replaceFirstTag("isCircle", "0");
-      fill_builders.push_back(std::move(fill_vert_builder));
-      fill_builders.push_back(std::move(fill_frag_builder));
+      // TODO(scb) this is inefficient, but this Mark is the only place we try something
+      // like this, and in the grand scheme it's not going to be measurable
+      geom_fill_builders = shader_mgr.cloneSharedBuilderVector(circle_fill_builders);
+      geom_fill_builders[0]->replaceFirstTag("isCircle", "0");
+      geom_fill_builders[1]->replaceFirstTag("isCircle", "0");
+      _buildShaders(geom_fill_builders, _usedFillPropsConst);
     }
 
-    _buildShaders(fill_builders, _usedFillPropsConst);
-    fill_subroutine_map = shader_mgr.mergeSubroutineMaps(fill_builders);
+    if (requires_circle_shaders) {
+      circle_fill_builders[0]->replaceFirstTag("isCircle", "1");
+      circle_fill_builders[1]->replaceFirstTag("isCircle", "1");
+      _buildShaders(circle_fill_builders, _usedFillPropsConst);
+    }
   }
 
   const bool do_stroke = _doStroke();
@@ -720,12 +707,10 @@ void SymbolMark::_updateShader() {
       circle_stroke_frag_builder->replaceFirstTag("isCircle", "1");
       circle_stroke_frag_builder->replaceFirstTag("isFillPass", "0");
 
-      circle_stroke_builders.push_back(std::move(circle_stroke_vert_builder));
-      circle_stroke_builders.push_back(std::move(circle_stroke_frag_builder));
+      circle_stroke_builders.push_back(circle_stroke_vert_builder);
+      circle_stroke_builders.push_back(circle_stroke_frag_builder);
 
       _buildShaders(circle_stroke_builders, _usedStrokePropsConst);
-      circle_stroke_subroutine_map =
-          shader_mgr.mergeSubroutineMaps(circle_stroke_builders);
     }
 
     // requires non-circle shaders (stroke is geometry shader driven)
@@ -736,92 +721,74 @@ void SymbolMark::_updateShader() {
       stroke_geom_builder->replaceFirstTag("doStrokeAccum", "0");
       auto stroke_frag_builder =
           shader_mgr.createBuilder("Marks/lineTemplate.frag", ShaderStage::kFragment);
-      stroke_builders.push_back(std::move(stroke_vert_builder));
-      stroke_builders.push_back(std::move(stroke_frag_builder));
-      stroke_builders.push_back(std::move(stroke_geom_builder));
+      geom_stroke_builders.push_back(stroke_vert_builder);
+      geom_stroke_builders.push_back(stroke_frag_builder);
+      geom_stroke_builders.push_back(stroke_geom_builder);
 
-      _buildShaders(stroke_builders, _usedStrokePropsConst);
-      stroke_subroutine_map = shader_mgr.mergeSubroutineMaps(stroke_builders);
+      _buildShaders(geom_stroke_builders, _usedStrokePropsConst);
     }
   }
 
   // Driving symbol shape with a scale DOES NOT WORK with stroke when using legacy
-  // symbols (this was broken prior to shader builder integration). Fill is fine.
+  // symbols (this was broken prior to shader builder integration). Fill is fine,
+  // as are explicit (static) shapes.
   // We aren't using that mode in production anymore but I would like to get it fixed.
   // My suspicion is the VAO is broken but it could be something else entirely.
   // NOTES: There are 4 possible combinations of stroke shaders:
   //  1 - no stroke, therefore no stroke shaders at all
   //  2 - circle only. extraStrokeShaders will be size 1 and it will be a circle shader
-  //  with `shapeu` vertex attribute.
+  //      with `shapeu` vertex attribute.
   //  3 - only shapes other than circle. extraStrokeShaders will be size 1 and it will be
-  //  the geometry shader based stroke shader and will not have a `shapeu` attribute
+  //      the geometry shader based stroke shader and will not have a `shapeu` attribute
   //  4 - both circle and non-circle shapes supported (shape is scale driven). In this
   //      case extraStrokeShaders will be size 2, the first shader will be the circle
   //      shader and have a `shapeu` vertex attribute, the second shader will be the
   //      shader that generates geometry for all the other symbol shapes
+
   GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
   for (auto& itr : _perGpuData) {
     auto& qrmGpuData = itr.second.getRootPerGpuData();
     ctx_guard.activate(&qrmGpuData.getDeviceContext());
 
-    auto& rsrcMgr = qrmGpuData.getResourceManager();
+    auto& rsrc_mgr = qrmGpuData.getResourceManager();
     // remove any existing shaders
     itr.second.shaderPtr.reset();
-    itr.second.extraFillShaders.clear();
     itr.second.strokeShaderPtr.reset();
+
+    itr.second.extraFillShaders.clear();
     itr.second.extraStrokeShaders.clear();
 
-    if (do_fill) {
-      itr.second.extraFillShaders.resize(fill_builders.size() / 2);
-      for (size_t i = 0; i < fill_builders.size(); i += 2) {
-#ifndef HAVE_SPIRV
-        itr.second.extraFillShaders[i / 2] =
-            rsrcMgr.createShader(shader_mgr.buildGlsl(*fill_builders[i]),
-                                 shader_mgr.buildGlsl(*fill_builders[i + 1]));
-        itr.second.extraFillShaders[i / 2]->setSubroutines(fill_subroutine_map);
-#else
-        itr.second.extraFillShaders[i / 2] =
-            rsrcMgr.createShader(shader_mgr.buildSpirv(*fill_builders[i]),
-                                 shader_mgr.buildSpirv(*fill_builders[i + 1]),
-                                 GfxDriver::spirv_t());
-#endif
+    if (is_static_shape) {
+      if (do_fill) {
+        itr.second.extraFillShaders.push_back(
+            requires_circle_shaders ? rsrc_mgr.createShader(circle_fill_builders)
+                                    : rsrc_mgr.createShader(geom_fill_builders));
       }
-      itr.second.shaderPtr = itr.second.extraFillShaders[0];
+      if (do_stroke) {
+        itr.second.extraStrokeShaders.push_back(
+            requires_circle_shaders ? rsrc_mgr.createShader(circle_stroke_builders)
+                                    : rsrc_mgr.createShader(geom_stroke_builders));
+      }
+    } else {
+      if (do_fill) {
+        itr.second.extraFillShaders.push_back(
+            rsrc_mgr.createShader(circle_fill_builders));
+        itr.second.extraFillShaders.push_back(rsrc_mgr.createShader(geom_fill_builders));
+      }
+      if (do_stroke) {
+        itr.second.extraStrokeShaders.push_back(
+            rsrc_mgr.createShader(circle_stroke_builders));
+        itr.second.extraStrokeShaders.push_back(
+            rsrc_mgr.createShader(geom_stroke_builders));
+      }
     }
 
+    // Code elsewhere assumes the following topology. Note that this requires the
+    // GLShader pointers to be shared, so it would be good to refactor this out.
+    if (do_fill) {
+      itr.second.shaderPtr = itr.second.extraFillShaders[0];
+    }
     if (do_stroke) {
-      // circle shader needs to be first in the list to match enum ordering
-      // and other downstream code (like VAO setup).
-      if (circle_stroke_builders.size() > 0) {
-#ifndef HAVE_SPIRV
-        itr.second.extraStrokeShaders.emplace_back(
-            rsrcMgr.createShader(shader_mgr.buildGlsl(*circle_stroke_builders[0]),
-                                 shader_mgr.buildGlsl(*circle_stroke_builders[1])));
-        itr.second.extraStrokeShaders.back()->setSubroutines(
-            circle_stroke_subroutine_map);
-#else
-        itr.second.extraStrokeShaders.emplace_back(
-            rsrcMgr.createShader(shader_mgr.buildSpirv(*circle_stroke_builders[0]),
-                                 shader_mgr.buildSpirv(*circle_stroke_builders[1]),
-                                 GfxDriver::spirv_t()));
-#endif
-      }
-      // Now add the non-circle shader (which has a geometry shader)
-      if (stroke_builders.size()) {
-#ifndef HAVE_SPIRV
-        itr.second.extraStrokeShaders.emplace_back(
-            rsrcMgr.createShader(shader_mgr.buildGlsl(*stroke_builders[0]),
-                                 shader_mgr.buildGlsl(*stroke_builders[1]),
-                                 shader_mgr.buildGlsl(*stroke_builders[2])));
-        itr.second.extraStrokeShaders.back()->setSubroutines(stroke_subroutine_map);
-#else
-        itr.second.extraStrokeShaders.emplace_back(
-            rsrcMgr.createShader(shader_mgr.buildSpirv(*stroke_builders[0]),
-                                 shader_mgr.buildSpirv(*stroke_builders[1]),
-                                 shader_mgr.buildSpirv(*stroke_builders[2])));
-#endif
-      }
-      CHECK_GT(itr.second.extraStrokeShaders.size(), 0);
       itr.second.strokeShaderPtr = itr.second.extraStrokeShaders[0];
     }
   }
@@ -874,10 +841,6 @@ void SymbolMark::_buildFillVAO(PerGpuData& gpuData) {
   gpuData.extraFillVaos.clear();
   gpuData.extraFillVaos.resize(gpuData.extraFillShaders.size());
 
-  // FIXME(scb): This is entirely inscrutible. VAOs are going away soon
-  // but let's not recreate massively nested initializer lists that require
-  // a maintainer to dig through all the relevant classes to find out what
-  // in the world is being constructed!!
   if (gpuData.extraFillShaders.size() == 1) {
     // using the vertex attribute to identify the circle shader
     if (gpuData.extraFillShaders[0]->hasVertexAttribute("shapeu")) {
@@ -919,20 +882,21 @@ void SymbolMark::_buildFillVAO(PerGpuData& gpuData) {
 }
 
 // Driving symbol shape with a scale DOES NOT WORK with stroke when using legacy
-// symbols (this was broken prior to shader builder integration). We aren't using
-// that mode in production anymore but I would like to get it fixed. My suspicion is
-// the VAO is broken but it could be something else entirely.
+// symbols (this was broken prior to shader builder integration). Fill is fine,
+// as are explicit (static) shapes.
+// We aren't using that mode in production anymore but I would like to get it fixed.
+// My suspicion is the VAO is broken but it could be something else entirely.
 // NOTES: There are 4 possible combinations of stroke shaders:
-//  1 - no stroke, therefore no stroke shaders at all and we shouldn't be here
-//  2 - circle only. extraStrokeShaders will be size 1 and it will be a circle shader with
-//      `shapeu` vertex attribute.
+//  1 - no stroke, therefore no stroke shaders at all
+//  2 - circle only. extraStrokeShaders will be size 1 and it will be a circle shader
+//      with `shapeu` vertex attribute.
 //  3 - only shapes other than circle. extraStrokeShaders will be size 1 and it will be
-//  the
-//      geometry shader based stroke shader and will not have a `shapeu` attribute
-//  4 - both circle and non-circle shapes supported (shape is scale driven). In this case
-//      extraStrokeShaders will be size 2, the first shader will be the circle shader
-//      and have a `shapeu` vertex attribute, the second shader will be the shader that
-//      generates geometry for all the other symbol shapes
+//      the geometry shader based stroke shader and will not have a `shapeu` attribute
+//  4 - both circle and non-circle shapes supported (shape is scale driven). In this
+//      case extraStrokeShaders will be size 2, the first shader will be the circle
+//      shader and have a `shapeu` vertex attribute, the second shader will be the
+//      shader that generates geometry for all the other symbol shapes
+
 void SymbolMark::_buildStrokeVAO(PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap, instancedAttrMap;
   auto& rsrcMgr = gpuData.getResourceManager();
@@ -978,6 +942,8 @@ void SymbolMark::_buildStrokeVAO(PerGpuData& gpuData) {
   gpuData.extraStrokeVaos.clear();
   gpuData.extraStrokeVaos.resize(gpuData.extraStrokeShaders.size());
 
+  CHECK_LE(gpuData.extraStrokeShaders.size(), 2);
+
   if (gpuData.extraStrokeShaders.size() == 1) {
     // is this a circle (this is fragile)
     if (gpuData.extraStrokeShaders[0]->hasVertexAttribute("shapeu")) {
@@ -994,8 +960,7 @@ void SymbolMark::_buildStrokeVAO(PerGpuData& gpuData) {
       gpuData.extraStrokeVaos[0] =
           rsrcMgr.createInstancingVertexArray(instancedAttrMap, attrMap, 1);
     }
-  } else if (gpuData.extraStrokeShaders.size() > 1) {
-    CHECK(gpuData.extraStrokeShaders.size() == 2);
+  } else if (gpuData.extraStrokeShaders.size() == 2) {
     // The circle will be the first shader
     instancedAttrMap = {
         {{gpuData.instancedGeomVboPtr,
@@ -1008,13 +973,10 @@ void SymbolMark::_buildStrokeVAO(PerGpuData& gpuData) {
     instancedAttrMap = {{{gpuData.instancedGeomVboPtr,
                           gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
                          {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
-    for (size_t i = 1; i < gpuData.extraStrokeShaders.size(); ++i) {
-      glContext->bindShader(gpuData.extraStrokeShaders[i]);
-      gpuData.extraStrokeVaos[i] =
-          rsrcMgr.createInstancingVertexArray(instancedAttrMap, attrMap, 1);
-    }
+    glContext->bindShader(gpuData.extraStrokeShaders[1]);
+    gpuData.extraStrokeVaos[1] =
+        rsrcMgr.createInstancingVertexArray(instancedAttrMap, attrMap, 1);
   }
-
   CHECK(gpuData.extraStrokeVaos.size());
   gpuData.strokeVaoPtr = gpuData.extraStrokeVaos[0];
 }

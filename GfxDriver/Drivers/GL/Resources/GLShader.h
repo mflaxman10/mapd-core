@@ -17,7 +17,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include <GfxDriver/ShaderCompiler/Types.h>
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
 
 namespace GfxDriver {
 namespace GL {
@@ -30,10 +30,6 @@ class GLShader : public GLResource {
   ~GLShader() override;
 
   gl::GLuint getId() const final { return _programId; }
-
-  std::string getVertexSource() const;
-  std::string getGeometrySource() const;
-  std::string getFragmentSource() const;
 
   bool hasUniformAttribute(const std::string& attrName);
   gl::GLenum getUniformAttributeGLType(const std::string& attrName);
@@ -173,11 +169,7 @@ class GLShader : public GLResource {
   gl::GLuint _fragShaderId;
   gl::GLuint _programId;
 
-#if HAVE_SPIRV
-  spirv_t _vertSpirv;
-  spirv_t _fragSpirv;
-  spirv_t _geomSpirv;
-#endif
+  ShaderManager::SharedBuilderVector _builderPtrs;
 
   UniformAttrMap _uniformAttrs;
   UniformBlockAttrMap _uniformBlockAttrs;
@@ -200,7 +192,8 @@ class GLShader : public GLResource {
                      const spirv_t& fragSpv,
                      const spirv_t& geomSpv);
 #endif
-  void _clone(GLShader& dest) const;
+  void _initResource(ShaderManager::SharedBuilderVector& builders);
+  void _clone(GLShader& dest);
 
   void _cleanupResource() final;
   void _makeEmpty() final;

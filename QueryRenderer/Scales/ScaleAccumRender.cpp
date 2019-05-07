@@ -857,43 +857,45 @@ void ScaleAccumRender::_buildSubroutineBindings(ShaderManager::Builder& builder)
                                      true);
 }
 
-std::pair<ShaderManager::BuilderUqPtr, ShaderManager::BuilderUqPtr>
-ScaleAccumRender::_get2ndPassShaderBuilders(uint32_t numTextures) {
+ScaleAccumRender::ShaderBuilderPair ScaleAccumRender::_get2ndPassShaderBuilders(
+    uint32_t numTextures) {
   // TODO(scb): full-screen pass builder
   auto& shader_mgr = _ctx.getShaderManager();
-  auto builder = shader_mgr.createBuilder("Scales/accumulatorScale_2ndPass.frag",
-                                          ShaderStage::kFragment);
 
-  builder->replaceAllTags("name", _prntScale.getName());
+  auto builders = shader_mgr.createSharedBuilderVector(
+      {{std::string("Rendering/fullScreenTriangle.vert"), ShaderStage::kVertex},
+       {std::string("Scales/accumulatorScale_2ndPass.frag"), ShaderStage::kFragment}});
+
+  builders[1]->replaceAllTags("name", _prntScale.getName());
   // TODO(scb): resource bindings can be more dynamic (uniforms etc)
-  builder->replaceAllTags("numAccumColors", std::to_string(_numVals));
-  builder->replaceAllTags("numAccumTextures", std::to_string(numTextures));
+  builders[1]->replaceAllTags("numAccumColors", std::to_string(_numVals));
+  builders[1]->replaceAllTags("numAccumTextures", std::to_string(numTextures));
 
   std::string suffix = "_ACCUMULATION";
   std::string scale_code = _prntScale.getGLSLCode(nullptr, suffix, false);
-  builder->replaceFunctionDefinition("getDensityColor", scale_code, true);
+  builders[1]->replaceFunctionDefinition("getDensityColor", scale_code, true);
 
   const auto func_signature = _prntScale.getScaleGLSLFuncName(suffix, false) + "(pct)";
-  builder->replaceAll("getDensityColor(pct)", func_signature);
-  builder->replaceAll("getPctColor(pct)", func_signature);
+  builders[1]->replaceAll("getDensityColor(pct)", func_signature);
+  builders[1]->replaceAll("getPctColor(pct)", func_signature);
 
   // handle common subroutines
-  _buildSubroutineBindings(*builder);
+  _buildSubroutineBindings(*builders[1]);
 
   // create a multi-gpu builder
-  auto builder_multi = shader_mgr.cloneBuilder(*builder);
+  auto builders_multi = shader_mgr.cloneSharedBuilderVector(builders);
 
   // set single vs multi gpu specific subroutines
-  builder->addSubroutineBinding("getAccumulatedCnt", "getTxAccumulatedCnt", true);
-  builder_multi->addSubroutineBinding(
+  builders[1]->addSubroutineBinding("getAccumulatedCnt", "getTxAccumulatedCnt", true);
+  builders_multi[1]->addSubroutineBinding(
       "getAccumulatedCnt", "getTxArrayAccumulatedCnt", true);
 
 #ifndef HAVE_SPIRV
-  _subroutineMap_Single = builder->getSubroutineMap();
-  _subroutineMap_Multi = builder_multi->getSubroutineMap();
+  _subroutineMap_Single = builders[1]->getSubroutineMap();
+  _subroutineMap_Multi = builders_multi[1]->getSubroutineMap();
 #endif
 
-  return std::make_pair(std::move(builder), std::move(builder_multi));
+  return std::make_pair(std::move(builders), std::move(builders_multi));
 }
 
 void ScaleAccumRender::bindScaleSubroutines(ShaderManager::Builder& builder) {
@@ -905,9 +907,8 @@ void ScaleAccumRender::bindScaleSubroutines(ShaderManager::Builder& builder) {
 void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initializing) {
   // Get the number of texture to use per-gpu
   uint32_t texture_array_size = _getNumTextures();
-  auto& shader_mgr = ctx.getShaderManager();
 
-  ShaderManager::BuilderUqPtr builder_single, builder_multi;
+  ShaderManager::SharedBuilderVector builders_single, builders_multi;
 
   if (!_perGpuData.size()) {
     if (!initializing) {
@@ -921,20 +922,8 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initiali
     // If we switch to always using texture arrays, or we are able to cleanly determine
     // single vs multi-gpu earlier in the setup process we can change this, but this is
     // low overhead enough to not stress about it.
-    std::tie(builder_single, builder_multi) =
+    std::tie(builders_single, builders_multi) =
         _get2ndPassShaderBuilders(texture_array_size);
-
-#ifndef HAVE_SPIRV
-    auto vert_shader = shader_mgr.getTemplate("Rendering/fullScreenTriangle.vert");
-    auto frag_shader_single = shader_mgr.buildGlsl(*builder_single);
-    auto frag_shader_multi = shader_mgr.buildGlsl(*builder_multi);
-#else
-    auto vert_builder = shader_mgr.createBuilder("Rendering/fullScreenTriangle.vert",
-                                                 ShaderStage::kVertex);
-    auto vert_spirv = shader_mgr.buildSpirv(*vert_builder);
-    auto frag_spirv_single = shader_mgr.buildSpirv(*builder_single);
-    auto frag_spirv_multi = shader_mgr.buildSpirv(*builder_multi);
-#endif
 
     for (auto& itr : _ctx.getRootGpuCache().getRootPerGpuData()) {
       auto rtn = _perGpuData.emplace(std::piecewise_construct,
@@ -942,54 +931,25 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initiali
                                      std::forward_as_tuple(*itr));
       auto& gpu_data = rtn.first->second;
       DeviceContext::ContextGuard ctx_guard(&itr->getDeviceContext(), false);
-#ifndef HAVE_SPIRV
       gpu_data.accum2ndPassShaderPtr_Single =
-          itr->getResourceManager().createShader(vert_shader, frag_shader_single);
+          itr->getResourceManager().createShader(builders_single);
       gpu_data.accum2ndPassShaderPtr_Array =
-          itr->getResourceManager().createShader(vert_shader, frag_shader_multi);
-#else
-      gpu_data.accum2ndPassShaderPtr_Single = itr->getResourceManager().createShader(
-          vert_spirv, frag_spirv_single, GfxDriver::spirv_t());
-      gpu_data.accum2ndPassShaderPtr_Array = itr->getResourceManager().createShader(
-          vert_spirv, frag_spirv_multi, GfxDriver::spirv_t());
-#endif
+          itr->getResourceManager().createShader(builders_multi);
     }
 
     ctx.addAccumulatorScale(_prntScale.getName());
     _justBuilt = true;
     _shaderDirty = false;
   } else if (!_justBuilt && _shaderDirty) {
-    std::tie(builder_single, builder_multi) =
+    std::tie(builders_single, builders_multi) =
         _get2ndPassShaderBuilders(texture_array_size);
 
-#ifndef HAVE_SPIRV
-    auto vert_shader = shader_mgr.getTemplate("Rendering/fullScreenTriangle.vert");
-    auto frag_shader_single = shader_mgr.buildGlsl(*builder_single);
-    auto frag_shader_multi = shader_mgr.buildGlsl(*builder_multi);
-#else
-    auto vert_builder = shader_mgr.createBuilder("Rendering/fullScreenTriangle.vert",
-                                                 ShaderStage::kVertex);
-    auto vert_spirv = shader_mgr.buildSpirv(*vert_builder);
-    auto frag_spirv_single = shader_mgr.buildSpirv(*builder_single);
-    auto frag_spirv_multi = shader_mgr.buildSpirv(*builder_multi);
-#endif
     for (auto& gpu_itr : _perGpuData) {
       DeviceContext::ContextGuard ctx_guard(&gpu_itr.second.getDeviceContext(), false);
-#ifndef HAVE_SPIRV
       gpu_itr.second.accum2ndPassShaderPtr_Single =
-          gpu_itr.second.getResourceManager().createShader(vert_shader,
-                                                           frag_shader_single);
+          gpu_itr.second.getResourceManager().createShader(builders_single);
       gpu_itr.second.accum2ndPassShaderPtr_Array =
-          gpu_itr.second.getResourceManager().createShader(vert_shader,
-                                                           frag_shader_multi);
-#else
-      gpu_itr.second.accum2ndPassShaderPtr_Single =
-          gpu_itr.second.getResourceManager().createShader(
-              vert_spirv, frag_spirv_single, GfxDriver::spirv_t());
-      gpu_itr.second.accum2ndPassShaderPtr_Array =
-          gpu_itr.second.getResourceManager().createShader(
-              vert_spirv, frag_spirv_multi, GfxDriver::spirv_t());
-#endif
+          gpu_itr.second.getResourceManager().createShader(builders_multi);
     }
     _shaderDirty = false;
   } else {

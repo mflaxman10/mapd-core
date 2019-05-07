@@ -31,6 +31,8 @@ class ShaderManager {
    * */
   class Builder {
    public:
+    using ConstructionArgs = std::tuple<const std::string&, const ShaderStage>;
+
     virtual ~Builder() {}
 
     // Get the pipeline stage being built
@@ -127,11 +129,16 @@ class ShaderManager {
     virtual void clearOperators() = 0;
   };
 
-  using BuilderUqPtr = std::unique_ptr<Builder>;
+  using BuilderShPtr = std::shared_ptr<Builder>;
+  using SharedBuilderVector = std::vector<BuilderShPtr>;
 
-  BuilderUqPtr createBuilder(const std::string& templateName,
+  BuilderShPtr createBuilder(const std::string& templateName,
                              const ShaderStage stage) const;
-  BuilderUqPtr cloneBuilder(const Builder& src) const;
+  SharedBuilderVector createSharedBuilderVector(
+      const std::vector<Builder::ConstructionArgs>& argsVector) const;
+
+  BuilderShPtr cloneBuilder(const Builder& src) const;
+  SharedBuilderVector cloneSharedBuilderVector(const SharedBuilderVector& src) const;
 
   // Build a raw glsl string with no additional preamble code. This is intended as
   // a stop-gap to allow scales to use builders without fundamentally changing
@@ -140,7 +147,7 @@ class ShaderManager {
 
   // Process operators and return a string suitable for final compilation, including
   // version tag and type defines.
-  std::string buildGlsl(const Builder& builder, bool saveArtifacts = false) const;
+  std::string buildGlsl(Builder& builder, bool saveArtifacts = false) const;
 
   // Returns a concatenated SubroutineMap that spans an array of builders.
   // The vector of Builders should contain the 2 or 3 Builders required for the
@@ -151,10 +158,10 @@ class ShaderManager {
   // accept a vector of maps (one per used stage), which aligns better with what OpenGL
   // needs (subroutine bindings are per stage), and Spirv (stages are kept separate).
   // TODO(scb) remove these when possible
-  SubroutineMap mergeSubroutineMaps(const std::vector<BuilderUqPtr>& builders) const;
+  SubroutineMap mergeSubroutineMaps(const SharedBuilderVector& builders) const;
 
 #ifdef HAVE_SPIRV
-  spirv_t buildSpirv(const Builder& builder, bool saveArtifacts = false);
+  spirv_t buildSpirv(Builder& builder, bool saveArtifacts = false) const;
 #endif
 
   // No default ctor / no copy

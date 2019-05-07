@@ -1729,7 +1729,8 @@ void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstance& gfxDriv
     rendererSettings.setIntSetting(IntSetting::GPU_ID, i);
 
     auto itr = perGpuData.insert(std::make_unique<RootPerGpuData>(
-        gfxDriver.createDeviceContext(windowSettings, rendererSettings),
+        gfxDriver.createDeviceContext(
+            windowSettings, rendererSettings, qrm->getShaderManager()),
         qrm->getShaderManager()));
 
     auto& deviceContextPtr = itr.first->get()->getDeviceContext();

@@ -177,9 +177,9 @@ class ScaleAccumRender {
   // Build the full-screen shader that will gather the results from the
   // first accumulation pass and generate a final color mapped image
   // numTextures is per-gpu, tex-arrays are for multi-gpu or distributed compositors
-  std::pair<GfxDriver::ShaderManager::BuilderUqPtr,
-            GfxDriver::ShaderManager::BuilderUqPtr>
-  _get2ndPassShaderBuilders(uint32_t numTextures);
+  using ShaderBuilderPair = std::pair<GfxDriver::ShaderManager::SharedBuilderVector,
+                                      GfxDriver::ShaderManager::SharedBuilderVector>;
+  ShaderBuilderPair _get2ndPassShaderBuilders(uint32_t numTextures);
 
   void _buildSubroutineBindings(GfxDriver::ShaderManager::Builder& builder);
 

@@ -16,9 +16,8 @@
 #include "Resources/Types.h"
 #include "Types.h"
 
-#ifdef HAVE_SPIRV
+#include "../../ShaderCompiler/ShaderManager.h"
 #include "../../ShaderCompiler/Types.h"
-#endif
 
 #include <string>
 #include <vector>
@@ -28,20 +27,22 @@ namespace GL {
 
 class GLResourceManager {
  public:
-  explicit GLResourceManager(const DeviceContext& device);
+  explicit GLResourceManager(const DeviceContext& device,
+                             const ShaderManager& shaderManager);
   ~GLResourceManager();
 
+  const ShaderManager& getShaderManager() const;
+
+  // TODO(scb): Due to the way SymbolMark manages its shaders, GLShader MUST
+  // be a shared_ptr for now.
+  GLShaderShPtr createShader(ShaderManager::SharedBuilderVector& builders);
+
+  // Non-builder path. Still used by compositors and accum extents
   GLShaderShPtr createShader(const std::string& vertexShaderSrc,
                              const std::string& fragmentShaderSrc,
                              const std::string& geometryShaderSrc = "");
 
-#ifdef HAVE_SPIRV
-  GLShaderShPtr createShader(const spirv_t& vertexShaderSpv,
-                             const spirv_t& fragmentShaderSpv,
-                             const spirv_t& geometryShaderSpv);
-#endif
-
-  GLShaderShPtr cloneShader(const GLShader& src, const DeviceContext& targetDevice);
+  GLShaderShPtr cloneShader(GLShader& src, const DeviceContext& targetDevice);
 
   GLTexture2d* createTexture2d(
       const std::string& resourceTrackingString,
@@ -229,6 +230,7 @@ class GLResourceManager {
 
  private:
   const DeviceContext& _deviceCtx;
+  const ShaderManager& _shaderMgr;
 
   /**
    * Cleans up all resources. This will be called during destruction of the renderer

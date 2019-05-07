@@ -156,16 +156,19 @@ class BaseMark {
 
   class PerGpuData : public BasePerGpuData {
    public:
-    ::GfxDriver::GL::GLShaderShPtr shaderPtr;
-    ::GfxDriver::GL::GLVertexArrayShPtr vaoPtr;
-    ::GfxDriver::GL::GLShaderShPtr strokeShaderPtr;
-    ::GfxDriver::GL::GLVertexArrayShPtr strokeVaoPtr;
-    ::GfxDriver::GL::GLVertexBufferShPtr instancedGeomVboPtr;
-    ::GfxDriver::GL::GLIndexBufferShPtr instancedGeomIboPtr;
-    std::vector<::GfxDriver::GL::GLShaderShPtr> extraFillShaders;
-    std::vector<::GfxDriver::GL::GLVertexArrayShPtr> extraFillVaos;
-    std::vector<::GfxDriver::GL::GLShaderShPtr> extraStrokeShaders;
-    std::vector<::GfxDriver::GL::GLVertexArrayShPtr> extraStrokeVaos;
+    // Standard Mark components
+    GfxDriver::GL::GLShaderShPtr shaderPtr;
+    GfxDriver::GL::GLShaderShPtr strokeShaderPtr;
+    GfxDriver::GL::GLVertexArrayShPtr vaoPtr;
+    GfxDriver::GL::GLVertexArrayShPtr strokeVaoPtr;
+
+    // Legacy Symbols (geometry) only
+    std::vector<GfxDriver::GL::GLShaderShPtr> extraFillShaders;
+    std::vector<GfxDriver::GL::GLShaderShPtr> extraStrokeShaders;
+    std::vector<GfxDriver::GL::GLVertexArrayShPtr> extraFillVaos;
+    std::vector<GfxDriver::GL::GLVertexArrayShPtr> extraStrokeVaos;
+    GfxDriver::GL::GLVertexBufferShPtr instancedGeomVboPtr;
+    GfxDriver::GL::GLIndexBufferShPtr instancedGeomIboPtr;
 
     explicit PerGpuData(RootPerGpuData& rootData,
                         const ::GfxDriver::GL::GLShaderShPtr& shaderPtr = nullptr,
@@ -185,8 +188,8 @@ class BaseMark {
 
   using PerGpuDataMap = std::map<GpuId, PerGpuData>;
   using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
-  using ShaderBuilderUqPtr = ::GfxDriver::ShaderManager::BuilderUqPtr;
-  using ShaderBuilderVector = std::vector<ShaderBuilderUqPtr>;
+  using ShaderBuilderShPtr = ::GfxDriver::ShaderManager::BuilderShPtr;
+  using ShaderBuilderVector = ::GfxDriver::ShaderManager::SharedBuilderVector;
 
   PerGpuDataMap _perGpuData;
   QueryRendererContext& _ctx;

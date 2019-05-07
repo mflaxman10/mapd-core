@@ -275,7 +275,7 @@ class OpenGLContext : public DeviceContext {
   template <typename T>
   struct TypeToGLGetSelector {};
 
-  void _createResourceManager() final;
+  void _createResourceManager(const ShaderManager& shaderMgr) final;
 
   GLBindState _bindState;
 

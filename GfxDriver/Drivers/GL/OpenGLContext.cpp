@@ -697,8 +697,8 @@ void OpenGLContext::getTexture2dPixels(const GLTexture2d* texturePtr,
       glGetTextureImage(texturePtr->getId(), 0, format, type, numBytes, data));
 }
 
-void OpenGLContext::_createResourceManager() {
-  _glRsrcMgrPtr = std::make_unique<GLResourceManager>(*this);
+void OpenGLContext::_createResourceManager(const ShaderManager& shaderMgr) {
+  _glRsrcMgrPtr = std::make_unique<GLResourceManager>(*this, shaderMgr);
 }
 
 void OpenGLContext::_cleanupResources() {

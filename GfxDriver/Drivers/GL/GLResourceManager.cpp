@@ -2,6 +2,7 @@
 #include "OpenGLContext.h"
 #include "Types.h"
 
+#define DEBUG_LOG_RESOURCE_ADD_REMOVE 0
 #define STORE_STACK_TRACE 0
 
 #if STORE_STACK_TRACE
@@ -9,8 +10,6 @@
 #endif
 
 using namespace gl;
-
-#define DEBUG_LOG_RESOURCE_ADD_REMOVE 1
 
 namespace GfxDriver {
 namespace GL {
@@ -99,22 +98,13 @@ GLShaderShPtr GLResourceManager::cloneShader(GLShader& src,
 GLTexture2d* GLResourceManager::createTexture2d(const std::string& resourceTrackingString,
                                                 uint32_t width,
                                                 uint32_t height,
-                                                GLenum internalFormat,
-                                                GLenum pixelFormat,
-                                                GLenum pixelType,
+                                                PixelFormat pixelFormat,
                                                 uint32_t numSamples,
                                                 const GLTexture2dSampleProps& sampleProps,
                                                 const GLvoid* pixelData) {
   // TODO(croot): make thread safe?
-  GLTexture2dUqPtr uq_ptr = std::make_unique<GLTexture2d>(_deviceCtx,
-                                                          width,
-                                                          height,
-                                                          internalFormat,
-                                                          pixelFormat,
-                                                          pixelType,
-                                                          numSamples,
-                                                          sampleProps,
-                                                          pixelData);
+  GLTexture2dUqPtr uq_ptr = std::make_unique<GLTexture2d>(
+      _deviceCtx, width, height, pixelFormat, numSamples, sampleProps, pixelData);
   return static_cast<GLTexture2d*>(
       _addGLResource(std::move(uq_ptr), resourceTrackingString));
 }
@@ -124,12 +114,12 @@ GLTexture2dArray* GLResourceManager::createTexture2dArray(
     uint32_t width,
     uint32_t height,
     uint32_t depth,
-    GLenum internalFormat,
+    PixelFormat pixelFormat,
     uint32_t numSamples,
     const GLTexture2dSampleProps& sampleProps) {
   // TODO(croot): make thread safe?
   GLTexture2dArrayUqPtr uq_ptr = std::make_unique<GLTexture2dArray>(
-      _deviceCtx, width, height, depth, internalFormat, numSamples, sampleProps);
+      _deviceCtx, width, height, depth, pixelFormat, numSamples, sampleProps);
   return static_cast<GLTexture2dArray*>(
       _addGLResource(std::move(uq_ptr), resourceTrackingString));
 }
@@ -283,12 +273,11 @@ GLVertexBufferShPtr GLResourceManager::createVertexBuffer(uint64_t numBytes,
 GLPixelBuffer2dShPtr GLResourceManager::createReadPixelBuffer2d(
     uint32_t width,
     uint32_t height,
-    GLenum pixelFormat,
-    GLenum pixelType,
+    PixelFormat pixelFormat,
     BufferAccessFreq accessFreq) {
   // TODO(croot): make thread safe?
-  GLPixelBuffer2dShPtr rtn(new GLPixelBuffer2d(
-      _deviceCtx, width, height, pixelFormat, pixelType, nullptr, accessFreq));
+  GLPixelBuffer2dShPtr rtn(
+      new GLPixelBuffer2d(_deviceCtx, width, height, pixelFormat, nullptr, accessFreq));
   _addGLResourceOLD(rtn);
 
   return rtn;
@@ -297,13 +286,12 @@ GLPixelBuffer2dShPtr GLResourceManager::createReadPixelBuffer2d(
 GLPixelBuffer2dShPtr GLResourceManager::createReadPixelBuffer2d(
     uint32_t width,
     uint32_t height,
-    GLenum pixelFormat,
-    GLenum pixelType,
+    PixelFormat pixelFormat,
     GLvoid* data,
     BufferAccessFreq accessFreq) {
   // TODO(croot): make thread safe?
-  GLPixelBuffer2dShPtr rtn(new GLPixelBuffer2d(
-      _deviceCtx, width, height, pixelFormat, pixelType, data, accessFreq));
+  GLPixelBuffer2dShPtr rtn(
+      new GLPixelBuffer2d(_deviceCtx, width, height, pixelFormat, data, accessFreq));
   _addGLResourceOLD(rtn);
 
   return rtn;

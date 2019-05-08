@@ -6,6 +6,7 @@
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Drivers/GL/egl/EglDisplayManager.h>
+#include <GfxDriver/Enums.h>
 #include <GfxDriver/RenderError.h>
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
 
@@ -35,6 +36,7 @@ namespace Impl {
 namespace EGL {
 
 using ::GfxDriver::DeviceContext;
+using ::GfxDriver::PixelFormat;
 using ::GfxDriver::GL::GLInterleavedBufferLayout;
 using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
 using ::GfxDriver::GL::GLResourceManager;
@@ -372,7 +374,7 @@ void EglQueryRenderCompositorImpl::_initResources(
         width,
         height,
         depth,
-        static_cast<gl::GLenum>(GL_RGBA8),
+        PixelFormat::RGBA8,
         1,
         sampleProps);
     _rgbaRsrcs[i] = initCudaGraphicsResource(gpuId,
@@ -387,7 +389,7 @@ void EglQueryRenderCompositorImpl::_initResources(
         width,
         height,
         depth,
-        static_cast<gl::GLenum>(GL_R32UI),
+        PixelFormat::R32UI,
         1,
         sampleProps);
     _id1ARsrc = initCudaGraphicsResource(gpuId,
@@ -400,7 +402,7 @@ void EglQueryRenderCompositorImpl::_initResources(
         width,
         height,
         depth,
-        static_cast<gl::GLenum>(GL_R32UI),
+        PixelFormat::R32UI,
         1,
         sampleProps);
     _id1BRsrc = initCudaGraphicsResource(gpuId,
@@ -413,7 +415,7 @@ void EglQueryRenderCompositorImpl::_initResources(
         width,
         height,
         depth,
-        static_cast<gl::GLenum>(GL_R32I),
+        PixelFormat::R32I,
         1,
         sampleProps);
     _id2Rsrc = initCudaGraphicsResource(gpuId,
@@ -726,7 +728,7 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
         width,
         height,
         depth,
-        static_cast<gl::GLenum>(GL_R32UI));
+        PixelFormat::R32UI);
     _accumulationCpRsrc =
         initCudaGraphicsResource(gpuId,
                                  _accumulationCpTextureArray->getId(),
@@ -737,7 +739,7 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
         width,
         height,
         depth,
-        static_cast<gl::GLenum>(GL_R32UI));
+        PixelFormat::R32UI);
     _accumulatorShader = rsrcMgr.createShader(
         shaderMgr.getTemplate("Rendering/fullScreenTriangle.vert"),
         shaderMgr.getTemplate("Rendering/multiGpuCompositeAccumulator.frag"));
@@ -983,9 +985,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
 
     // clear out the accumulation texture the first time
     if (accumulatorCnt == 0 && gpuCnt == 0) {
-      _accumulationTextureArray->clear(static_cast<gl::GLenum>(GL_RED_INTEGER),
-                                       static_cast<gl::GLenum>(GL_UNSIGNED_INT),
-                                       nullptr);
+      _accumulationTextureArray->clear(PixelFormat::R32UI, nullptr);
     }
 
     // deactivate writing to the id/depth buffers - do that by disabling hit/depth

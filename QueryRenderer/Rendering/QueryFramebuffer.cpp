@@ -6,6 +6,7 @@
 
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
+#include <GfxDriver/Enums.h>
 
 #include <cstring>
 
@@ -14,6 +15,7 @@ using namespace gl;
 namespace QueryRenderer {
 
 using ::GfxDriver::DeviceContext;
+using ::GfxDriver::PixelFormat;
 using ::GfxDriver::GL::FboBind;
 using ::GfxDriver::GL::GLFramebufferAttachmentMap;
 using ::GfxDriver::GL::GLResourceManager;
@@ -405,8 +407,7 @@ std::shared_ptr<uint8_t> QueryFramebuffer::readColorBuffer(uint32_t startx,
                      starty,
                      widthToUse,
                      heightToUse,
-                     GL_RGBA,
-                     GL_UNSIGNED_BYTE,
+                     PixelFormat::RGBA8,
                      rawPixels);
   }
 
@@ -461,8 +462,7 @@ std::shared_ptr<uint32_t> QueryFramebuffer::readRowIdBuffer(
           starty,
           widthToUse,
           heightToUse,
-          GL_RED_INTEGER,
-          GL_UNSIGNED_INT,
+          PixelFormat::R32UI,
           rawPixels);
     }
   }
@@ -514,8 +514,7 @@ std::shared_ptr<int32_t> QueryFramebuffer::readTableIdBuffer(uint32_t startx,
                      starty,
                      widthToUse,
                      heightToUse,
-                     GL_RED_INTEGER,
-                     GL_INT,
+                     PixelFormat::R32I,
                      rawPixels);
   }
 
@@ -566,8 +565,7 @@ std::shared_ptr<float> QueryFramebuffer::readDepthBuffer(uint32_t startx,
                      starty,
                      widthToUse,
                      heightToUse,
-                     GL_DEPTH_COMPONENT,
-                     GL_FLOAT,
+                     PixelFormat::Depth32F,
                      rawPixels);
   }
 
@@ -698,8 +696,7 @@ void QueryFramebuffer::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
       pboWidth,
       pboHeight,
       0,
-      GL_RED_INTEGER,
-      GL_UNSIGNED_INT);
+      PixelFormat::R32UI);
   glContext->bindWritePixelBuffer(nullptr);
 }
 
@@ -731,7 +728,7 @@ void QueryFramebuffer::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo
   auto glContext = OpenGLContext::getGLFromDevice(getDeviceContext());
   glContext->bindWritePixelBuffer(pbo->getPixelBuffer2d());
   _fbo->copyPixelsToBoundPixelBuffer(
-      GL_COLOR_ATTACHMENT3, 0, 0, pboWidth, pboHeight, 0, GL_RED_INTEGER, GL_INT);
+      GL_COLOR_ATTACHMENT3, 0, 0, pboWidth, pboHeight, 0, PixelFormat::R32I);
   glContext->bindWritePixelBuffer(nullptr);
 }
 
@@ -744,47 +741,25 @@ GLTexture2d* QueryFramebuffer::createFboTexture2d(
     uint32_t numSamples) {
   switch (texType) {
     case FboAttachment::Color:
-      return rsrcMgr.createTexture2d(resourceTrackingString,
-                                     width,
-                                     height,
-                                     GL_RGBA8,
-                                     GL_RGBA,
-                                     GL_UNSIGNED_BYTE,
-                                     numSamples);
+      return rsrcMgr.createTexture2d(
+          resourceTrackingString, width, height, PixelFormat::RGBA8, numSamples);
     case FboAttachment::ID1A:
     case FboAttachment::ID1B:
-      return rsrcMgr.createTexture2d(resourceTrackingString,
-                                     width,
-                                     height,
-                                     GL_R32UI,
-                                     GL_RED_INTEGER,
-                                     GL_UNSIGNED_INT,
-                                     numSamples);
+      return rsrcMgr.createTexture2d(
+          resourceTrackingString, width, height, PixelFormat::R32UI, numSamples);
     case FboAttachment::ID2:
       // The ID2_BUFFER is used to store the table-id of the id stored in ID_BUFFER.
       // We need the table id hit-testing in multi-layer rendering.
-      return rsrcMgr.createTexture2d(resourceTrackingString,
-                                     width,
-                                     height,
-                                     GL_R32I,
-                                     GL_RED_INTEGER,
-                                     GL_INT,
-                                     numSamples);
+      return rsrcMgr.createTexture2d(
+          resourceTrackingString, width, height, PixelFormat::R32I, numSamples);
     case FboAttachment::Depth:
-      return rsrcMgr.createTexture2d(resourceTrackingString,
-                                     width,
-                                     height,
-                                     GL_DEPTH_COMPONENT32F,
-                                     GL_DEPTH,
-                                     GL_FLOAT,
-                                     numSamples);
+      return rsrcMgr.createTexture2d(
+          resourceTrackingString, width, height, PixelFormat::Depth32F, numSamples);
     case FboAttachment::Depth_And_Stencil:
       return rsrcMgr.createTexture2d(resourceTrackingString,
                                      width,
                                      height,
-                                     GL_DEPTH32F_STENCIL8,
-                                     GL_DEPTH_STENCIL,
-                                     GL_FLOAT,
+                                     PixelFormat::Depth32FStencil8,
                                      numSamples);
     default:
       CHECK(false);

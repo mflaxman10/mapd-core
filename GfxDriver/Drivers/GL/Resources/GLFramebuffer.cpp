@@ -319,8 +319,7 @@ void GLFramebuffer::readPixels(GLenum attachment,
                                uint32_t starty,
                                uint32_t width,
                                uint32_t height,
-                               GLenum format,
-                               GLenum type,
+                               const PixelFormat pixelFormat,
                                GLvoid* data) {
   RUNTIME_EX_ASSERT(_attachmentManager.hasAttachment(attachment),
                     "Error trying to read pixels from fbo attachment " +
@@ -344,7 +343,14 @@ void GLFramebuffer::readPixels(GLenum attachment,
     MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &currReadBuffer));
     MAPD_CHECK_GL_ERROR(glReadBuffer(attachment));
   }
-  MAPD_CHECK_GL_ERROR(glReadPixels(startx, starty, width, height, format, type, data));
+  const auto& glPixelFormat = pixelFormatToGLEnum(pixelFormat);
+  MAPD_CHECK_GL_ERROR(glReadPixels(startx,
+                                   starty,
+                                   width,
+                                   height,
+                                   glPixelFormat.pixelFormat,
+                                   glPixelFormat.pixelType,
+                                   data));
 
   if (isColor && currReadBuffer != static_cast<GLint>(attachment)) {
     MAPD_CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(currReadBuffer)));
@@ -509,8 +515,7 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(GLenum attachment,
                                                  uint32_t width,
                                                  uint32_t height,
                                                  uint64_t offsetBytes,
-                                                 GLenum format,
-                                                 GLenum type) {
+                                                 const PixelFormat pixelFormat) {
   // TODO(croot): should we worry about which context here? Or is always defaulting to
   // the parent context ok? If it isn't, we either need to pass the context as a default
   // argument, or supply an api to the context directly, which will then call this
@@ -539,8 +544,14 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(GLenum attachment,
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &currReadBuffer));
   MAPD_CHECK_GL_ERROR(glReadBuffer(attachment));
 
-  MAPD_CHECK_GL_ERROR(glReadPixels(
-      startx, starty, width, height, format, type, BUFFER_OFFSET(offsetBytes)));
+  const auto& glPixelFormat = pixelFormatToGLEnum(pixelFormat);
+  MAPD_CHECK_GL_ERROR(glReadPixels(startx,
+                                   starty,
+                                   width,
+                                   height,
+                                   glPixelFormat.pixelFormat,
+                                   glPixelFormat.pixelType,
+                                   BUFFER_OFFSET(offsetBytes)));
 
   if (currReadBuffer != static_cast<GLint>(attachment)) {
     MAPD_CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(currReadBuffer)));
@@ -557,14 +568,13 @@ void GLFramebuffer::copyPixelsToPixelBuffer(GLenum attachment,
                                             uint32_t width,
                                             uint32_t height,
                                             uint64_t offsetBytes,
-                                            GLenum format,
-                                            GLenum type,
+                                            const PixelFormat pixelFormat,
                                             GLPixelBuffer2dShPtr& pbo) {
   GLPixelBuffer2dShPtr currPbo = getOpenGLContext().getBoundReadPixelBuffer();
 
   getOpenGLContextNonConst().bindWritePixelBuffer(pbo);
   copyPixelsToBoundPixelBuffer(
-      attachment, startx, starty, width, height, offsetBytes, format, type);
+      attachment, startx, starty, width, height, offsetBytes, pixelFormat);
   getOpenGLContextNonConst().bindWritePixelBuffer(currPbo);
 }
 

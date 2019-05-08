@@ -2,6 +2,8 @@
 #include <glbinding/gl/bitfield.h>
 #include "../../../RenderError.h"
 
+#include <glog/logging.h>
+
 using namespace gl;
 
 namespace GfxDriver {
@@ -49,10 +51,7 @@ std::string to_string(const GLResourceType value) {
       return "VERTEXARRAY";
     case GLResourceType::SHADER_STORAGE_BUFFER:
       return "SHADER_STORAGE_BUFFER";
-    default:
-      return std::to_string(static_cast<int>(value));
   }
-
   return "";
 }
 
@@ -134,8 +133,6 @@ std::string to_string(const BufferAccessType value) {
       return "HOST_VISIBLE";
     case BufferAccessType::DEVICE_LOCAL:
       return "DEVICE_LOCAL";
-    default:
-      return std::to_string(static_cast<int>(value));
   }
   return "";
 }
@@ -146,10 +143,7 @@ std::string to_string(const BufferAccessFreq value) {
       return "STATIC";
     case BufferAccessFreq::DYNAMIC:
       return "DYNAMIC";
-    default:
-      return std::to_string(static_cast<int>(value));
   }
-
   return "";
 }
 
@@ -179,10 +173,7 @@ std::string to_string(const ShaderBlockLayoutType value) {
       return "STD140";
     case ShaderBlockLayoutType::STD430:
       return "STD430";
-    default:
-      return "<ShaderBlockLayoutType " + std::to_string(static_cast<int>(value)) + ">";
   }
-
   return "";
 }
 
@@ -196,11 +187,27 @@ std::string to_string(const StorageQualifier value) {
       return "UNIFORM";
     case StorageQualifier::BUFFER:
       return "BUFFER";
-    default:
-      return "<StorageQualifier " + std::to_string(static_cast<int>(value)) + ">";
   }
-
   return "";
+}
+
+// clang-format off
+static constexpr std::array<GLPixelFormat, 10> glPixelFormats{
+//    internalFormat             pixelFormat           pixelType
+    {{gl::GL_R8,                 gl::GL_RED,           gl::GL_UNSIGNED_BYTE},                     // 0 kR8
+     {gl::GL_RG8,                gl::GL_RG,            gl::GL_UNSIGNED_BYTE},                     // 1 kRG8
+     {gl::GL_RGB8,               gl::GL_RGB,           gl::GL_UNSIGNED_BYTE},                     // 2 kRGB8
+     {gl::GL_RGBA8,              gl::GL_RGBA,          gl::GL_UNSIGNED_BYTE},                     // 3 kRGBA8
+     {gl::GL_R32UI,              gl::GL_RED_INTEGER,   gl::GL_UNSIGNED_INT},                      // 4 kR32UI
+     {gl::GL_R32I,               gl::GL_RED_INTEGER,   gl::GL_INT},                               // 5 kR32I
+     {gl::GL_DEPTH_COMPONENT24,  gl::GL_DEPTH,         gl::GL_UNSIGNED_INT},                      // 6 kDepth24
+     {gl::GL_DEPTH_COMPONENT32F, gl::GL_DEPTH,         gl::GL_FLOAT},                             // 7 kDepth32F
+     {gl::GL_DEPTH24_STENCIL8,   gl::GL_DEPTH_STENCIL, gl::GL_UNSIGNED_INT_24_8},                 // 8 kDepth24Stencil8
+     {gl::GL_DEPTH32F_STENCIL8,  gl::GL_DEPTH_STENCIL, gl::GL_FLOAT_32_UNSIGNED_INT_24_8_REV}}};  // 9 kDepth32FStencil8
+// clang-format on
+
+const GLPixelFormat& pixelFormatToGLEnum(const PixelFormat format) {
+  return glPixelFormats[static_cast<int>(format)];
 }
 
 }  // namespace GL

@@ -240,18 +240,6 @@ class OpenGLContext : public DeviceContext {
                                 const gl::GLenum type,
                                 gl::GLvoid* data);
 
-  // TODO(scb) possibly move this directly into GLTexture2d. It is currently
-  // only used by accumulation to read back the extents texture. In Vulkan
-  // it will need to come through a staging buffer, and will also need to be
-  // properly fenced, so maybe just wait until we formalize that API.
-  void getTexture2dPixels(const GLTexture2d* texturePtr,
-                          const uint32_t width,
-                          const uint32_t height,
-                          const gl::GLenum format,
-                          const gl::GLenum type,
-                          gl::GLsizei numBytes,
-                          gl::GLvoid* data);
-
   // flush pending command buffers to make sure they're on the gpu
   void flush();
 

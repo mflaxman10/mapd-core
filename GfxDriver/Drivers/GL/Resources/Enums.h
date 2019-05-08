@@ -1,6 +1,8 @@
 #ifndef GFXDRIVER_GL_RESOURCES_ENUMS_H_
 #define GFXDRIVER_GL_RESOURCES_ENUMS_H_
 
+#include <GfxDriver/Enums.h>
+
 #include <glbinding/gl/enum.h>
 #include <glbinding/gl/types.h>
 #include <string>
@@ -251,6 +253,14 @@ std::string to_string(const BufferAccessType value);
 std::string to_string(const BufferAccessFreq value);
 std::string to_string(const ShaderBlockLayoutType value);
 std::string to_string(const StorageQualifier value);
+
+struct GLPixelFormat {
+  gl::GLenum internalFormat;
+  gl::GLenum pixelFormat;
+  gl::GLenum pixelType;
+};
+
+const GLPixelFormat& pixelFormatToGLEnum(const PixelFormat format);
 
 }  // namespace GL
 }  // namespace GfxDriver

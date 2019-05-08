@@ -11,7 +11,9 @@
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Drivers/GL/Resources/GLShader.h>
+#include <GfxDriver/Enums.h>
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
+
 #include <iostream>
 
 using namespace gl;
@@ -19,6 +21,7 @@ using namespace gl;
 namespace QueryRenderer {
 
 using ::GfxDriver::DeviceContext;
+using ::GfxDriver::PixelFormat;
 using ::GfxDriver::ShaderManager;
 using ::GfxDriver::GL::GLResourceManager;
 using ::GfxDriver::GL::OpenGLContext;
@@ -77,9 +80,7 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
       rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Edge Detection"),
                               width,
                               height,
-                              GL_RGBA8,
-                              GL_RGBA,
-                              GL_UNSIGNED_BYTE,
+                              PixelFormat::RGBA8,
                               1,
                               samplingParams);
   _edgeDetectionFbo =
@@ -89,9 +90,7 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
       rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Blending Weight"),
                               width,
                               height,
-                              GL_RGBA8,
-                              GL_RGBA,
-                              GL_UNSIGNED_BYTE,
+                              PixelFormat::RGBA8,
                               1,
                               samplingParams);
   _blendingWeightFbo =
@@ -104,9 +103,7 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
           rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Separate MS", i),
                                   width,
                                   height,
-                                  GL_RGBA8,
-                                  GL_RGBA,
-                                  GL_UNSIGNED_BYTE,
+                                  PixelFormat::RGBA8,
                                   1,
                                   samplingParams);
       _separateMSTexs.push_back(texturePtr);
@@ -137,9 +134,7 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
   _areaTex = rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Area"),
                                      AREATEX_WIDTH,
                                      AREATEX_HEIGHT,
-                                     GL_RG8,
-                                     GL_RG,
-                                     GL_UNSIGNED_BYTE,
+                                     PixelFormat::RG8,
                                      1,
                                      samplingParams,
                                      areaTexBytes);
@@ -147,9 +142,7 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
   _searchTex = rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Search"),
                                        SEARCHTEX_WIDTH,
                                        SEARCHTEX_HEIGHT,
-                                       GL_R8,
-                                       GL_RED,
-                                       GL_UNSIGNED_BYTE,
+                                       PixelFormat::R8,
                                        1,
                                        samplingParams,
                                        searchTexBytes);

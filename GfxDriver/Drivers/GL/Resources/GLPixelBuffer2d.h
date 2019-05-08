@@ -3,6 +3,8 @@
 
 #include "GLBaseBuffer.h"
 
+#include <GfxDriver/Enums.h>
+
 namespace GfxDriver {
 namespace GL {
 
@@ -19,19 +21,20 @@ class GLPixelBuffer2d : public GLBaseBuffer {
   uint32_t getWidth() const { return _width; }
   uint32_t getHeight() const { return _height; }
   gl::GLenum getPixelBufferType() const { return gl::GL_PIXEL_PACK_BUFFER; }
-  gl::GLenum getPixelFormat() const { return _pixelFormat; }
-  gl::GLenum getPixelType() const { return _pixelType; }
+  PixelFormat getPixelFormat() const { return _pixelFormat; }
 
   void resize(uint32_t width, uint32_t height, gl::GLvoid* data = nullptr);
 
-  void readPixels(uint32_t width, uint32_t height, gl::GLenum dataType, gl::GLvoid* data);
+  void readPixels(uint32_t width,
+                  uint32_t height,
+                  const PixelFormat pixelFormat,
+                  gl::GLvoid* data);
 
  private:
   explicit GLPixelBuffer2d(const DeviceContext& deviceCtx,
                            uint32_t width,
                            uint32_t height,
-                           gl::GLenum pixelFormat,
-                           gl::GLenum pixelType,
+                           const PixelFormat pixelFormat,
                            gl::GLvoid* data = nullptr,
                            BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
 
@@ -39,8 +42,7 @@ class GLPixelBuffer2d : public GLBaseBuffer {
 
   uint32_t _width;
   uint32_t _height;
-  gl::GLenum _pixelFormat;
-  gl::GLenum _pixelType;
+  PixelFormat _pixelFormat;
 
   friend class ::GfxDriver::GL::GLResourceManager;
 };

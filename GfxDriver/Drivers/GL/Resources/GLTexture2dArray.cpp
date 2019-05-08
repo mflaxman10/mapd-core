@@ -14,7 +14,7 @@ static GLuint createTexture2dArray(GLenum& target,
                                    GLint width,
                                    GLint height,
                                    GLint depth,
-                                   GLenum internalFormat,
+                                   PixelFormat pixelFormat,
                                    int numSamples = 1,
                                    GLTexture2dSampleProps* sampleProps = nullptr,
                                    bool keepBound = false) {
@@ -73,11 +73,14 @@ static GLuint createTexture2dArray(GLenum& target,
     sampleProps->apply(target);
   }
 
+  const auto& glPixelFormat = pixelFormatToGLEnum(pixelFormat);
+
   if (numSamples > 1) {
     MAPD_CHECK_GL_ERROR(glTexStorage3DMultisample(
-        target, numSamples, internalFormat, width, height, depth, GL_TRUE));
+        target, numSamples, glPixelFormat.internalFormat, width, height, depth, GL_TRUE));
   } else {
-    MAPD_CHECK_GL_ERROR(glTexStorage3D(target, 1, internalFormat, width, height, depth));
+    MAPD_CHECK_GL_ERROR(
+        glTexStorage3D(target, 1, glPixelFormat.internalFormat, width, height, depth));
   }
 
   if (currTex != static_cast<GLint>(textureArrayId)) {
@@ -92,14 +95,14 @@ GLTexture2dArray::GLTexture2dArray(const DeviceContext& deviceCtx,
                                    uint32_t width,
                                    uint32_t height,
                                    uint32_t depth,
-                                   GLenum internalFormat,
+                                   PixelFormat pixelFormat,
                                    uint32_t numSamples,
                                    const GLTexture2dSampleProps& sampleProps)
     : GLResource(deviceCtx, GLResourceType::TEXTURE_2D_ARRAY)
     , _width(width)
     , _height(height)
     , _depth(depth)
-    , _internalFormat(internalFormat)
+    , _pixelFormat(pixelFormat)
     , _sampleProps(sampleProps)
     , _numSamples(numSamples)
     , _textureArrayId(0) {
@@ -129,8 +132,8 @@ void GLTexture2dArray::_initResource() {
     _target = GL_TEXTURE_2D_ARRAY;
   }
 
-  _textureArrayId = createTexture2dArray(
-      _target, _width, _height, _depth, _internalFormat, _numSamples);
+  _textureArrayId =
+      createTexture2dArray(_target, _width, _height, _depth, _pixelFormat, _numSamples);
 
   setUsable();
 }
@@ -149,7 +152,7 @@ void GLTexture2dArray::_validateTexture(GLTexture2d* texture) {
   // renderer or a sharable renderer
   RUNTIME_EX_ASSERT(
       texture->getWidth() == _width && texture->getHeight() == _height &&
-          texture->getInternalFormat() == _internalFormat &&
+          texture->getPixelFormat() == _pixelFormat &&
           texture->getSamplingProps() == _sampleProps &&
           texture->getNumSamples() == _numSamples,
       "Cannot add texture to GLTexture2dArray. It does not meet the validation "
@@ -170,7 +173,7 @@ void GLTexture2dArray::_rebuild(uint32_t width, uint32_t height, uint32_t depth)
 
     _cleanupResource();
     _textureArrayId =
-        createTexture2dArray(_target, width, height, depth, _internalFormat, _numSamples);
+        createTexture2dArray(_target, width, height, depth, _pixelFormat, _numSamples);
     _width = width;
     _height = height;
     _depth = depth;
@@ -189,11 +192,10 @@ void GLTexture2dArray::resize(uint32_t width, uint32_t height, uint32_t depth) {
   _rebuild(width, height, depth);
 }
 
-void GLTexture2dArray::clear(const gl::GLenum pixelFormat,
-                             const gl::GLenum pixelType,
-                             const void* pixelData) {
-  MAPD_CHECK_GL_ERROR(
-      glClearTexImage(_textureArrayId, 0, pixelFormat, pixelType, pixelData));
+void GLTexture2dArray::clear(const PixelFormat pixelFormat, const void* pixelData) {
+  const auto& glPixelFormat = pixelFormatToGLEnum(pixelFormat);
+  MAPD_CHECK_GL_ERROR(glClearTexImage(
+      _textureArrayId, 0, glPixelFormat.pixelFormat, glPixelFormat.pixelType, pixelData));
 }
 
 void GLTexture2dArray::clearRegion(const int32_t arrayIdx,
@@ -201,8 +203,7 @@ void GLTexture2dArray::clearRegion(const int32_t arrayIdx,
                                    const uint32_t starty,
                                    const uint32_t width,
                                    const uint32_t height,
-                                   const gl::GLenum pixelFormat,
-                                   const gl::GLenum pixelType,
+                                   const PixelFormat pixelFormat,
                                    const void* pixelData) {
   RUNTIME_EX_ASSERT(startx + width <= _width && starty + height <= _height,
                     "The clear area: [" + std::to_string(startx) + "," +
@@ -211,6 +212,7 @@ void GLTexture2dArray::clearRegion(const int32_t arrayIdx,
                         std::to_string(starty + height) +
                         "] extends beyond the bounds of the GLTexture2DArray: " +
                         std::to_string(_width) + "x" + std::to_string(_height) + ".");
+  const auto& glPixelFormat = pixelFormatToGLEnum(pixelFormat);
   if (arrayIdx == -1) {
     glClearTexSubImage(_textureArrayId,
                        0,
@@ -220,8 +222,8 @@ void GLTexture2dArray::clearRegion(const int32_t arrayIdx,
                        width,
                        height,
                        _depth,
-                       pixelFormat,
-                       pixelType,
+                       glPixelFormat.pixelFormat,
+                       glPixelFormat.pixelType,
                        pixelData);
   } else {
     glClearTexSubImage(_textureArrayId,
@@ -232,8 +234,8 @@ void GLTexture2dArray::clearRegion(const int32_t arrayIdx,
                        width,
                        height,
                        1,
-                       pixelFormat,
-                       pixelType,
+                       glPixelFormat.pixelFormat,
+                       glPixelFormat.pixelType,
                        pixelData);
   }
 }
@@ -244,8 +246,7 @@ void GLTexture2dArray::uploadPixels(const uint32_t xoffset,
                                     const uint32_t width,
                                     const uint32_t height,
                                     const uint32_t depth,
-                                    const GLenum pixelFormat,
-                                    const GLenum pixelType,
+                                    const PixelFormat pixelFormat,
                                     const GLvoid* pixelData) {
   // TODO(croot): check that the pixel format/type of the data is compatible with
   // the internal format of the GLTexture2dArray
@@ -282,6 +283,7 @@ void GLTexture2dArray::uploadPixels(const uint32_t xoffset,
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &currTex));
   MAPD_CHECK_GL_ERROR(glBindTexture(_target, _textureArrayId));
 
+  const auto& glPixelFormat = pixelFormatToGLEnum(pixelFormat);
   MAPD_CHECK_GL_ERROR(glTexSubImage3D(_target,
                                       0,
                                       xoffset,
@@ -290,8 +292,8 @@ void GLTexture2dArray::uploadPixels(const uint32_t xoffset,
                                       width,
                                       height,
                                       depth,
-                                      pixelFormat,
-                                      pixelType,
+                                      glPixelFormat.pixelFormat,
+                                      glPixelFormat.pixelType,
                                       pixelData));
 
   if (currTex != static_cast<GLint>(_textureArrayId)) {
@@ -302,8 +304,7 @@ void GLTexture2dArray::uploadPixels(const uint32_t xoffset,
 
 void GLTexture2dArray::uploadPixelsToBufferIndex(const uint32_t width,
                                                  const uint32_t height,
-                                                 const GLenum pixelFormat,
-                                                 const GLenum pixelType,
+                                                 const PixelFormat pixelFormat,
                                                  const GLvoid* pixelData,
                                                  const int32_t arrayIdx,
                                                  const uint32_t startx,
@@ -340,6 +341,7 @@ void GLTexture2dArray::uploadPixelsToBufferIndex(const uint32_t width,
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &currTex));
   MAPD_CHECK_GL_ERROR(glBindTexture(_target, _textureArrayId));
 
+  const auto& glPixelFormat = pixelFormatToGLEnum(pixelFormat);
   if (arrayIdx < 0) {
     for (uint32_t i = 0; i < _depth; ++i) {
       MAPD_CHECK_GL_ERROR(glTexSubImage3D(_target,
@@ -350,8 +352,8 @@ void GLTexture2dArray::uploadPixelsToBufferIndex(const uint32_t width,
                                           width,
                                           height,
                                           1,
-                                          pixelFormat,
-                                          pixelType,
+                                          glPixelFormat.pixelFormat,
+                                          glPixelFormat.pixelType,
                                           pixelData));
     }
   } else {
@@ -363,8 +365,8 @@ void GLTexture2dArray::uploadPixelsToBufferIndex(const uint32_t width,
                                         width,
                                         height,
                                         1,
-                                        pixelFormat,
-                                        pixelType,
+                                        glPixelFormat.pixelFormat,
+                                        glPixelFormat.pixelType,
                                         pixelData));
   }
 
@@ -374,9 +376,7 @@ void GLTexture2dArray::uploadPixelsToBufferIndex(const uint32_t width,
   }
 }
 
-void GLTexture2dArray::getPixels(const GLenum pixelFormat,
-                                 const GLenum pixelType,
-                                 GLvoid* pixelData) {
+void GLTexture2dArray::getPixels(const PixelFormat pixelFormat, GLvoid* pixelData) {
   // TODO(croot): check that the pixel format/type compatible with
   // the internal format of the GLTexture2dArray
 
@@ -390,10 +390,14 @@ void GLTexture2dArray::getPixels(const GLenum pixelFormat,
                     "Cannot get pixels from a multi-sampled 2d texture");
 
   CHECK(_target == GL_TEXTURE_2D_ARRAY);
+
+  const auto& glPixelFormat = pixelFormatToGLEnum(pixelFormat);
+
   GLint currTex;
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &currTex));
   MAPD_CHECK_GL_ERROR(glBindTexture(_target, _textureArrayId));
-  MAPD_CHECK_GL_ERROR(glGetTexImage(_target, 0, pixelFormat, pixelType, pixelData));
+  MAPD_CHECK_GL_ERROR(glGetTexImage(
+      _target, 0, glPixelFormat.pixelFormat, glPixelFormat.pixelType, pixelData));
 
   if (currTex != static_cast<GLint>(_textureArrayId)) {
     // now reset the context bound state back

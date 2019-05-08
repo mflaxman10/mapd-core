@@ -115,8 +115,7 @@ class GLFramebuffer : public GLResource {
                   uint32_t starty,
                   uint32_t width,
                   uint32_t height,
-                  gl::GLenum format,
-                  gl::GLenum type,
+                  const PixelFormat pixelFormat,
                   gl::GLvoid* data);
 
   void blitToFramebuffer(GLFramebuffer& dstFbo,
@@ -138,8 +137,7 @@ class GLFramebuffer : public GLResource {
                                     uint32_t width,
                                     uint32_t height,
                                     uint64_t offsetBytes,
-                                    gl::GLenum format,
-                                    gl::GLenum type);
+                                    const PixelFormat pixelFormat);
 
   void copyPixelsToPixelBuffer(gl::GLenum attachment,
                                uint32_t startx,
@@ -147,8 +145,7 @@ class GLFramebuffer : public GLResource {
                                uint32_t width,
                                uint32_t height,
                                uint64_t offsetBytes,
-                               gl::GLenum format,
-                               gl::GLenum type,
+                               const PixelFormat pixelFormat,
                                GLPixelBuffer2dShPtr& pbo);
 
   void resize(uint32_t width, uint32_t height);

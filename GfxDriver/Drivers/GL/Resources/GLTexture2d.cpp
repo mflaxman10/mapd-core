@@ -14,9 +14,7 @@ static void resizeTexture2d(GLenum& target,
                             GLuint tex,
                             GLint width,
                             GLint height,
-                            GLenum internalFormat,
-                            GLenum pixelFormat,
-                            GLenum pixelType,
+                            PixelFormat pixelFormat,
                             int numSamples = 1,
                             GLTexture2dSampleProps* sampleProps = nullptr,
                             const GLvoid* pixelData = nullptr,
@@ -75,12 +73,20 @@ static void resizeTexture2d(GLenum& target,
     sampleProps->apply(target);
   }
 
+  const auto& glPixelFormat = pixelFormatToGLEnum(pixelFormat);
   if (numSamples > 1) {
     MAPD_CHECK_GL_ERROR(glTexImage2DMultisample(
-        target, numSamples, internalFormat, width, height, GL_TRUE));
+        target, numSamples, glPixelFormat.internalFormat, width, height, GL_TRUE));
   } else {
-    MAPD_CHECK_GL_ERROR(glTexImage2D(
-        target, 0, internalFormat, width, height, 0, pixelFormat, pixelType, pixelData));
+    MAPD_CHECK_GL_ERROR(glTexImage2D(target,
+                                     0,
+                                     glPixelFormat.internalFormat,
+                                     width,
+                                     height,
+                                     0,
+                                     glPixelFormat.pixelFormat,
+                                     glPixelFormat.pixelType,
+                                     pixelData));
   }
 
   if (currTex != static_cast<GLint>(tex)) {
@@ -142,18 +148,14 @@ void GLTexture2dSampleProps::apply(const GLenum target) {
 GLTexture2d::GLTexture2d(const DeviceContext& deviceCtx,
                          uint32_t width,
                          uint32_t height,
-                         GLenum internalFormat,
-                         GLenum pixelFormat,
-                         GLenum pixelType,
+                         PixelFormat pixelFormat,
                          uint32_t numSamples,
                          const GLTexture2dSampleProps& sampleProps,
                          const GLvoid* pixelData)
     : GLResource(deviceCtx, GLResourceType::TEXTURE_2D)
     , _width(width)
     , _height(height)
-    , _internalFormat(internalFormat)
     , _pixelFormat(pixelFormat)
-    , _pixelType(pixelType)
     , _sampleProps(sampleProps)
     , _numSamples(numSamples)
     , _textureId(0) {
@@ -189,9 +191,7 @@ void GLTexture2d::_initResource(const GLvoid* pixelData) {
                   _textureId,
                   _width,
                   _height,
-                  _internalFormat,
                   _pixelFormat,
-                  _pixelType,
                   _numSamples,
                   &_sampleProps,
                   pixelData);
@@ -213,16 +213,20 @@ void GLTexture2d::_makeEmpty() {
   _textureId = 0;
 }
 
-void GLTexture2d::clear(void* pixelData) {
-  MAPD_CHECK_GL_ERROR(
-      glClearTexImage(_textureId, 0, _pixelFormat, _pixelType, pixelData));
+void GLTexture2d::clear(const PixelFormat pixelFormat, void* pixelData) {
+  CHECK(_pixelFormat == pixelFormat);
+  const auto& glPixelFormat = pixelFormatToGLEnum(_pixelFormat);
+  MAPD_CHECK_GL_ERROR(glClearTexImage(
+      _textureId, 0, glPixelFormat.pixelFormat, glPixelFormat.pixelType, pixelData));
 }
 
 void GLTexture2d::clearRegion(const uint32_t startx,
                               const uint32_t starty,
                               const uint32_t width,
                               const uint32_t height,
+                              const PixelFormat pixelFormat,
                               void* pixelData) {
+  CHECK(_pixelFormat == pixelFormat);
   RUNTIME_EX_ASSERT(
       startx + width <= _width && starty + height <= _height,
       "The clear area: [" + std::to_string(startx) + "," + std::to_string(starty) +
@@ -231,6 +235,7 @@ void GLTexture2d::clearRegion(const uint32_t startx,
           "] extends beyond the bounds of the GLTexture2D: " + std::to_string(_width) +
           "x" + std::to_string(_height) + ".");
 
+  const auto& glPixelFormat = pixelFormatToGLEnum(_pixelFormat);
   MAPD_CHECK_GL_ERROR(glClearTexSubImage(_textureId,
                                          0,
                                          startx,
@@ -239,8 +244,8 @@ void GLTexture2d::clearRegion(const uint32_t startx,
                                          width,
                                          height,
                                          1,
-                                         _pixelFormat,
-                                         _pixelType,
+                                         glPixelFormat.pixelFormat,
+                                         glPixelFormat.pixelType,
                                          pixelData));
 }
 
@@ -258,26 +263,18 @@ void GLTexture2d::resize(uint32_t width, uint32_t height) {
 
     // TODO(croot): do we need to supply the sample props down on a resize or will
     // the stay intact?
-    resizeTexture2d(_target,
-                    _textureId,
-                    _width,
-                    _height,
-                    _internalFormat,
-                    _pixelFormat,
-                    _pixelType,
-                    _numSamples,
-                    &_sampleProps);
+    resizeTexture2d(
+        _target, _textureId, _width, _height, _pixelFormat, _numSamples, &_sampleProps);
   }
 }
 
 void GLTexture2d::uploadPixelsToTexture(const uint32_t width,
                                         const uint32_t height,
-                                        const GLenum pixelFormat,
-                                        const GLenum pixelType,
+                                        const PixelFormat pixelFormat,
                                         const GLvoid* pixelData,
                                         const uint32_t startx,
                                         const uint32_t starty) {
-  CHECK(pixelFormat == _pixelFormat && pixelType == _pixelType);
+  CHECK(pixelFormat == _pixelFormat);
 
   RUNTIME_EX_ASSERT(_numSamples == 1,
                     "Cannot copy pixels from to a multi-sampled 2d texture");
@@ -300,11 +297,21 @@ void GLTexture2d::uploadPixelsToTexture(const uint32_t width,
   // TODO(croot): support byte offset into pbo data?
 
   CHECK(_target == GL_TEXTURE_2D);
+
   GLint currTex;
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D, &currTex));
   MAPD_CHECK_GL_ERROR(glBindTexture(_target, _textureId));
-  MAPD_CHECK_GL_ERROR(glTexSubImage2D(
-      _target, 0, startx, starty, width, height, _pixelFormat, _pixelType, pixelData));
+
+  const auto& glPixelFormat = pixelFormatToGLEnum(_pixelFormat);
+  MAPD_CHECK_GL_ERROR(glTexSubImage2D(_target,
+                                      0,
+                                      startx,
+                                      starty,
+                                      width,
+                                      height,
+                                      glPixelFormat.pixelFormat,
+                                      glPixelFormat.pixelType,
+                                      pixelData));
 
   if (currTex != static_cast<GLint>(_textureId)) {
     // now reset the context bound state back
@@ -312,12 +319,10 @@ void GLTexture2d::uploadPixelsToTexture(const uint32_t width,
   }
 }
 
-void GLTexture2d::getPixels(const GLenum pixelFormat,
-                            const GLenum pixelType,
-                            GLvoid* pixelData) {
+void GLTexture2d::getPixels(const PixelFormat pixelFormat, GLvoid* pixelData) {
   // TODO(croot): check that the pixel format/type of the pbo is compatible with
   // the internal format of the GLTexture2dArray
-  CHECK(pixelFormat == _pixelFormat && pixelType == _pixelType);
+  CHECK(pixelFormat == _pixelFormat);
 
   // TODO(croot): should we templatize this function so that the pixelFormat/type are
   // implied? Doing so could also indicate size. Otherwise it's up to the user
@@ -329,10 +334,14 @@ void GLTexture2d::getPixels(const GLenum pixelFormat,
                     "Cannot get pixels from a multi-sampled 2d texture");
 
   CHECK(_target == GL_TEXTURE_2D);
+
   GLint currTex;
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D, &currTex));
   MAPD_CHECK_GL_ERROR(glBindTexture(_target, _textureId));
-  MAPD_CHECK_GL_ERROR(glGetTexImage(_target, 0, pixelFormat, pixelType, pixelData));
+
+  const auto& glPixelFormat = pixelFormatToGLEnum(_pixelFormat);
+  MAPD_CHECK_GL_ERROR(glGetTexImage(
+      _target, 0, glPixelFormat.pixelFormat, glPixelFormat.pixelType, pixelData));
 
   if (currTex != static_cast<GLint>(_textureId)) {
     // now reset the context bound state back
@@ -342,15 +351,14 @@ void GLTexture2d::getPixels(const GLenum pixelFormat,
 
 void GLTexture2d::getPixels(const uint32_t width,
                             const uint32_t height,
-                            const GLenum pixelFormat,
-                            const GLenum pixelType,
+                            const PixelFormat pixelFormat,
                             GLvoid* pixelData,
                             const GLsizei bufSize,
                             const uint32_t startx,
                             const uint32_t starty) {
   // TODO(croot): check that the pixel format/type of the pbo is compatible with
   // the internal format of the GLTexture2dArray
-  CHECK(pixelFormat == _pixelFormat && pixelType == _pixelType);
+  CHECK(pixelFormat == _pixelFormat);
 
   // TODO(croot): should we templatize this function so that the pixelFormat/type are
   // implied? Doing so could also indicate size. Otherwise it's up to the user
@@ -365,6 +373,7 @@ void GLTexture2d::getPixels(const uint32_t width,
 
   // we use the bindless glGetTextureSubImage, so no need to change the binding
 
+  const auto& glPixelFormat = pixelFormatToGLEnum(_pixelFormat);
   MAPD_CHECK_GL_ERROR(glGetTextureSubImage(_textureId,
                                            0,
                                            startx,
@@ -373,8 +382,8 @@ void GLTexture2d::getPixels(const uint32_t width,
                                            width,
                                            height,
                                            1,
-                                           pixelFormat,
-                                           pixelType,
+                                           glPixelFormat.pixelFormat,
+                                           glPixelFormat.pixelType,
                                            bufSize,
                                            pixelData));
 }

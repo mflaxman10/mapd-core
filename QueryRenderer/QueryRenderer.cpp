@@ -1,5 +1,6 @@
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Drivers/GL/Resources/GLTexture2dArray.h>
+#include <GfxDriver/Enums.h>
 
 #include "Data/QueryDataTable.h"
 #include "Data/Utils.h"
@@ -31,6 +32,7 @@ namespace QueryRenderer {
 
 using ::GfxDriver::DeviceContext;
 using ::GfxDriver::DeviceContextShPtr;
+using ::GfxDriver::PixelFormat;
 using ::GfxDriver::GL::FboBind;
 using ::GfxDriver::GL::OpenGLContext;
 
@@ -1183,14 +1185,13 @@ std::shared_ptr<uint8_t> getConcatenatedColorSampleBuffers(
   // fetch textures and copy to output
   for (uint32_t i = 0; i < num_samples; i++) {
     // validate texture format
-    CHECK(separateMSTextures[i]->getPixelFormat() == gl::GL_RGBA);
-    CHECK(separateMSTextures[i]->getPixelType() == gl::GL_UNSIGNED_BYTE);
+    CHECK(separateMSTextures[i]->getPixelFormat() == PixelFormat::RGBA8);
 
     // fetch texture to its area in the buffer
     uint8_t* sample_pixels = concatenated_pixels.get() + (width * height * 4 * i);
     size_t buf_size = width * height * 4;
     separateMSTextures[i]->getPixels(
-        width, height, GL_RGBA, GL_UNSIGNED_BYTE, sample_pixels, buf_size);
+        width, height, PixelFormat::RGBA8, sample_pixels, buf_size);
   }
 
   // this contains all the sample images, one after the other
@@ -1273,7 +1274,7 @@ RawRenderData QueryRenderer::renderRawData() {
                           textures[i]->getHeight() <= txHeight)
                         << i << ": " << textures[i]->getWidth() << " != " << txWidth
                         << " or " << textures[i]->getHeight() << " != " << txHeight;
-                    textures[i]->getPixels(GL_RED_INTEGER, GL_UNSIGNED_INT, rawDataPtr);
+                    textures[i]->getPixels(PixelFormat::R32UI, rawDataPtr);
                   }
 
                   if (doHitTest) {
@@ -1405,8 +1406,7 @@ RawRenderData QueryRenderer::renderRawData() {
                       << width << " > " << txWidth << " or " << height << " > "
                       << txHeight;
                   std::vector<uint32_t> textureArrayData(txWidth * txHeight * txDepth);
-                  textureArray->getPixels(
-                      GL_RED_INTEGER, GL_UNSIGNED_INT, &textureArrayData[0]);
+                  textureArray->getPixels(PixelFormat::R32UI, &textureArrayData[0]);
 
                   if (doHitTest) {
                     if (compositor_fbo->getNumSamples() > 1) {

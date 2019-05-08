@@ -667,36 +667,6 @@ void OpenGLContext::getReadFramebufferPixels(const GLenum readBuffer,
   }
 }
 
-void OpenGLContext::getTexture2dPixels(const GLTexture2d* texturePtr,
-                                       const uint32_t width,
-                                       const uint32_t height,
-                                       const GLenum format,
-                                       const GLenum type,
-                                       GLsizei numBytes,
-                                       GLvoid* data) {
-  RUNTIME_EX_ASSERT(texturePtr->getNumSamples() == 1,
-                    "Cannot get pixels of bound 2D texture. It is a multi-sample "
-                    "texture. Can only get pixels of a  "
-                    "multi-sampled texture when attached to an FBO");
-
-  uint32_t texWidth = texturePtr->getWidth();
-  uint32_t texHeight = texturePtr->getHeight();
-  RUNTIME_EX_ASSERT(width == texWidth && height == texHeight,
-                    "Cannot get pixels of bound 2D texture. Resolution of output data "
-                    "does not match the resolution of "
-                    "the bound texture: (" +
-                        std::to_string(width) + "x" + std::to_string(height) + " != " +
-                        std::to_string(texWidth) + "x" + std::to_string(texHeight) + ")");
-
-  // TODO(croot): expose mipmap level
-
-  // TODO(croot): check the format & type passed as arguments vs format/type of the
-  // texture? I think a check like that could be useful, but would that limit usage
-  // somehow?
-  MAPD_CHECK_GL_ERROR(
-      glGetTextureImage(texturePtr->getId(), 0, format, type, numBytes, data));
-}
-
 void OpenGLContext::_createResourceManager(const ShaderManager& shaderMgr) {
   _glRsrcMgrPtr = std::make_unique<GLResourceManager>(*this, shaderMgr);
 }

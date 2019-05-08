@@ -44,9 +44,7 @@ class GLTexture2d : public GLResource {
       const DeviceContext& deviceCtx,
       uint32_t width,
       uint32_t height,
-      gl::GLenum internalFormat,
-      gl::GLenum pixelFormat,
-      gl::GLenum pixelType,
+      PixelFormat pixelFormat,
       uint32_t numSamples = 1,
       const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps(),
       const gl::GLvoid* pixelData = nullptr);
@@ -56,9 +54,10 @@ class GLTexture2d : public GLResource {
 
   uint32_t getWidth() const { return _width; }
   uint32_t getHeight() const { return _height; }
-  gl::GLenum getInternalFormat() const { return _internalFormat; }
-  gl::GLenum getPixelFormat() const { return _pixelFormat; }
-  gl::GLenum getPixelType() const { return _pixelType; }
+  gl::GLenum getInternalFormat() const {
+    return pixelFormatToGLEnum(_pixelFormat).internalFormat;
+  }
+  PixelFormat getPixelFormat() const { return _pixelFormat; }
   uint32_t getNumSamples() const { return _numSamples; }
 
   // TODO (scb) remove getTarget. This is only called by GLShader
@@ -67,32 +66,29 @@ class GLTexture2d : public GLResource {
 
   GLTexture2dSampleProps getSamplingProps() const { return _sampleProps; }
 
-  void clear(void* pixelData = nullptr);
+  void clear(const PixelFormat pixelFormat, void* pixelData = nullptr);
 
   void clearRegion(const uint32_t startx,
                    const uint32_t starty,
                    const uint32_t width,
                    const uint32_t height,
+                   const PixelFormat pixelFormat,
                    void* pixelData = nullptr);
 
   void resize(const uint32_t width, const uint32_t height);
 
   void uploadPixelsToTexture(const uint32_t width,
                              const uint32_t height,
-                             const gl::GLenum pixelFormat,
-                             const gl::GLenum pixelType,
+                             const PixelFormat pixelFormat,
                              const gl::GLvoid* pixelData,
                              const uint32_t startx = 0,
                              const uint32_t starty = 0);
 
-  void getPixels(const gl::GLenum pixelFormat,
-                 const gl::GLenum pixelType,
-                 gl::GLvoid* pixelData);
+  void getPixels(const PixelFormat pixelFormat, gl::GLvoid* pixelData);
 
   void getPixels(const uint32_t width,
                  const uint32_t height,
-                 const gl::GLenum pixelFormat,
-                 const gl::GLenum pixelType,
+                 const PixelFormat pixelFormat,
                  gl::GLvoid* pixelData,
                  const gl::GLsizei bufSize,
                  const uint32_t startx = 0,
@@ -105,9 +101,7 @@ class GLTexture2d : public GLResource {
 
   uint32_t _width;
   uint32_t _height;
-  gl::GLenum _internalFormat;
-  gl::GLenum _pixelFormat;
-  gl::GLenum _pixelType;
+  PixelFormat _pixelFormat;
   GLTexture2dSampleProps _sampleProps;
   uint32_t _numSamples;
 

@@ -5,6 +5,7 @@
 
 #include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
+#include <GfxDriver/Enums.h>
 #include <GfxDriver/RenderError.h>
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
 
@@ -15,6 +16,7 @@ using namespace gl;
 namespace QueryRenderer {
 
 using ::GfxDriver::DeviceContext;
+using ::GfxDriver::PixelFormat;
 using ::GfxDriver::ShaderManager;
 using ::GfxDriver::ShaderStage;
 using ::GfxDriver::GL::GLTexture2d;
@@ -69,9 +71,7 @@ void QueryAccumTxPool::_createTx(uint32_t width,
       _rsrcMgr.createTexture2d(ResourceTrackingString("QueryAccumTxPool Texture"),
                                width,
                                height,
-                               GL_R32UI,
-                               GL_RED_INTEGER,
-                               GL_UNSIGNED_INT,
+                               PixelFormat::R32UI,
                                1,
                                samplingParams);
   auto txItr = _accumTxMap.emplace(new AccumTxContainer(txPtr, idx)).first;
@@ -157,7 +157,7 @@ GLTexture2d* QueryAccumTxPool::getInactiveAccumTx(uint32_t width, uint32_t heigh
   CHECK_EQ(rtn->getHeight(), _tx_height);
 
   // TODO(croot): clear the texture with the clear pbo before returning
-  rtn->clearRegion(0, 0, width, height);
+  rtn->clearRegion(0, 0, width, height, PixelFormat::R32UI);
 
   return rtn;
 }
@@ -198,7 +198,7 @@ std::vector<GLTexture2d*> QueryAccumTxPool::getInactiveAccumTx(uint32_t width,
     CHECK_EQ(txPtr->getHeight(), _tx_height);
 
     // TODO(croot): clear the texture before returning
-    txPtr->clearRegion(0, 0, width, height);
+    txPtr->clearRegion(0, 0, width, height, PixelFormat::R32UI);
 
     rtn[i] = txPtr;
   }
@@ -248,8 +248,7 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(GLTexture2d* extentTx,
                                             0,
                                             0});
 
-  extentTx->uploadPixelsToTexture(
-      5, 1, GL_RED_INTEGER, GL_UNSIGNED_INT, initExtents.data());
+  extentTx->uploadPixelsToTexture(5, 1, PixelFormat::R32UI, initExtents.data());
 
   if (tx) {
     RUNTIME_EX_ASSERT(extentsShaderPtr,
@@ -305,13 +304,8 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(GLTexture2d* extentTx,
   }
 
   std::array<unsigned int, 5> extents({0, 0, 0, 0, 0});
-  glContext->getTexture2dPixels(extentTx,
-                                5,
-                                1,
-                                GL_RED_INTEGER,
-                                GL_UNSIGNED_INT,
-                                sizeof(unsigned int) * extents.size(),
-                                extents.data());
+  extentTx->getPixels(
+      5, 1, PixelFormat::R32UI, extents.data(), sizeof(unsigned int) * extents.size());
   RenderAccumStats stats(extents);
 
 #if 0
@@ -362,9 +356,7 @@ std::pair<GLTexture2d*, RenderAccumStats> QueryAccumTxPool::_getInactiveExtentsT
     rtn = _rsrcMgr.createTexture2d(ResourceTrackingString("QueryAccumTxPool Extents"),
                                    5,
                                    1,
-                                   GL_R32UI,
-                                   GL_RED_INTEGER,
-                                   GL_UNSIGNED_INT,
+                                   PixelFormat::R32UI,
                                    1,
                                    samplingParams);
     _extentTxMap.emplace(new TxContainer(rtn));

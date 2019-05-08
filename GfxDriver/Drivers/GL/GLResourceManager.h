@@ -48,9 +48,7 @@ class GLResourceManager {
       const std::string& resourceTrackingString,
       uint32_t width,
       uint32_t height,
-      gl::GLenum internalFormat,
-      gl::GLenum pixelFormat,
-      gl::GLenum pixelType,
+      PixelFormat pixelFormat,
       uint32_t numSamples = 1,
       const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps(),
       const gl::GLvoid* pixelData = nullptr);
@@ -60,7 +58,7 @@ class GLResourceManager {
       uint32_t width,
       uint32_t height,
       uint32_t depth,
-      gl::GLenum internalFormat,
+      PixelFormat pixelFormat,
       uint32_t numSamples = 1,
       const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps());
 
@@ -148,15 +146,13 @@ class GLResourceManager {
   GLPixelBuffer2dShPtr createReadPixelBuffer2d(
       uint32_t width,
       uint32_t height,
-      gl::GLenum pixelFormat,
-      gl::GLenum pixelType,
+      PixelFormat pixelFormat,
       BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
 
   GLPixelBuffer2dShPtr createReadPixelBuffer2d(
       uint32_t width,
       uint32_t height,
-      gl::GLenum pixelFormat,
-      gl::GLenum pixelType,
+      PixelFormat pixelFormat,
       gl::GLvoid* data,
       BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
 

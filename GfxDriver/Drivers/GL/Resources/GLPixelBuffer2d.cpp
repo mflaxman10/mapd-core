@@ -14,8 +14,7 @@ namespace GL {
 GLPixelBuffer2d::GLPixelBuffer2d(const DeviceContext& deviceCtx,
                                  uint32_t width,
                                  uint32_t height,
-                                 GLenum pixelFormat,
-                                 GLenum pixelType,
+                                 const PixelFormat pixelFormat,
                                  GLvoid* data,
                                  BufferAccessFreq accessFreq)
     : GLBaseBuffer(deviceCtx,
@@ -27,13 +26,13 @@ GLPixelBuffer2d::GLPixelBuffer2d(const DeviceContext& deviceCtx,
                    accessFreq)
     , _width(width)
     , _height(height)
-    , _pixelFormat(pixelFormat)
-    , _pixelType(pixelType) {
+    , _pixelFormat(pixelFormat) {
   RUNTIME_EX_ASSERT(
       width > 0 && height > 0,
       "Invalid dimensions for the 2d pixel buffer:" + std::to_string(width) + "x" +
           std::to_string(height) + ". Dimensions must be > 0");
-  create(data, width * height * pixelTypeSize(pixelType));
+  create(data,
+         width * height * pixelTypeSize(pixelFormatToGLEnum(_pixelFormat).pixelType));
 }
 
 GLPixelBuffer2d::~GLPixelBuffer2d() {
@@ -53,7 +52,8 @@ void GLPixelBuffer2d::resize(uint32_t width, uint32_t height, GLvoid* data) {
                           std::to_string(height) +
                           " for the texture. Dimensions must be > 0");
 
-    rebuild(data, width * height * pixelTypeSize(_pixelType));
+    rebuild(data,
+            width * height * pixelTypeSize(pixelFormatToGLEnum(_pixelFormat).pixelType));
 
     _width = width;
     _height = height;
@@ -62,19 +62,11 @@ void GLPixelBuffer2d::resize(uint32_t width, uint32_t height, GLvoid* data) {
 
 void GLPixelBuffer2d::readPixels(uint32_t width,
                                  uint32_t height,
-                                 GLenum dataType,
+                                 const PixelFormat pixelFormat,
                                  GLvoid* data) {
   validateUsability(__FILE__, __LINE__);
 
-  if (dataType != _pixelType) {
-    std::stringstream ss1, ss2;
-    ss1 << "0x" << std::hex << dataType;
-    ss2 << "0x" << std::hex << _pixelType;
-
-    THROW_RUNTIME_EX("Invalid data type for pixels: " + ss1.str() +
-                     ". The pbo is of type " + ss2.str() +
-                     " and can only read pixels of that type.")
-  }
+  CHECK(_pixelFormat == pixelFormat);
 
   RUNTIME_EX_ASSERT(
       width == _width && height == _height,
@@ -88,7 +80,9 @@ void GLPixelBuffer2d::readPixels(uint32_t width,
   RUNTIME_EX_ASSERT(ptr != nullptr,
                     "Cannot map pixel buffer due to error: " + getGLErrorStr());
 
-  std::memcpy(data, ptr, width * height * pixelTypeSize(dataType));
+  std::memcpy(data,
+              ptr,
+              width * height * pixelTypeSize(pixelFormatToGLEnum(pixelFormat).pixelType));
 
   MAPD_CHECK_GL_ERROR(glUnmapNamedBuffer(_bufferId));
 }

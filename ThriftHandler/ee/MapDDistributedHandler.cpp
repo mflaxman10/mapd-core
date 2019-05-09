@@ -235,7 +235,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         execute_calcite_permissable_query(_return, session_info, query_str, pw);
     mapd_handler_->convert_rows(
         _return, result.targets_meta, *(result.rs), column_format, first_n, at_most_n);
-  } else if (pw.is_update_dml) {
+  } else if (pw.is_update_dml && !pw.is_itas) {
     leaf_aggregator.leafCatalogConsistencyCheck(session_info);
 
     std::unique_ptr<Planner::RootPlan> plan_ptr(mapd_handler_->parse_to_plan_legacy(
@@ -298,7 +298,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       _return = aggregate_execution_times(all_results);
     }
 
-    if (pw.is_ctas) {
+    if (pw.is_ctas || pw.is_itas) {
       // the step above created the target table on all nodes
       // now the table needs data population
       SQLParser parser;
@@ -307,18 +307,18 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       CHECK_EQ(parser.parse(query_str, parse_trees, last_parsed), 0);
       CHECK_EQ(parse_trees.size(), size_t(1));
       auto stmt = parse_trees.front().get();
-      Parser::CreateTableAsSelectStmt* ctas =
-          dynamic_cast<Parser::CreateTableAsSelectStmt*>(stmt);
-      CHECK(ctas);
+      Parser::InsertIntoTableAsSelectStmt* itas =
+          dynamic_cast<Parser::InsertIntoTableAsSelectStmt*>(stmt);
+      CHECK(itas);
 
-      struct ThriftDistributedCtasLeafConnector
-          : public CreateTableAsSelectStmt::DistributedConnector {
+      struct ThriftDistributedItasLeafConnector
+          : public InsertIntoTableAsSelectStmt::DistributedConnector {
        public:
-        ThriftDistributedCtasLeafConnector(
+        ThriftDistributedItasLeafConnector(
             MapDHandler* handler,
             decltype(execute_calcite_permissable_query) execute_query)
             : mapd_handler_(handler), execute_calcite_permissable_query_(execute_query){};
-        virtual ~ThriftDistributedCtasLeafConnector(){};
+        virtual ~ThriftDistributedItasLeafConnector(){};
 
         AggregatedResult query(const Catalog_Namespace::SessionInfo& parent_session_info,
                                std::string& sql_query_string) override {
@@ -363,6 +363,16 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
               parent_session_info, dbId, tableId);
         }
 
+        void rollback(const Catalog_Namespace::SessionInfo& parent_session_info,
+                      int tableId) override {
+          auto& catalog = parent_session_info.getCatalog();
+          auto dbId = catalog.getCurrentDB().dbId;
+          auto epoch = mapd_handler_->leaf_aggregator_.get_table_epochLeaf(
+              parent_session_info, dbId, tableId);
+          mapd_handler_->leaf_aggregator_.set_table_epochLeaf(
+              parent_session_info, dbId, tableId, epoch);
+        }
+
        private:
         MapDHandler* mapd_handler_;
         decltype(execute_calcite_permissable_query) execute_calcite_permissable_query_;
@@ -370,20 +380,22 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 
       try {
         // using thrift distributed leafs connector
-        ThriftDistributedCtasLeafConnector connector(mapd_handler_,
+        ThriftDistributedItasLeafConnector connector(mapd_handler_,
                                                      execute_calcite_permissable_query);
-        ctas->leafs_connector_ = &connector;
+        itas->leafs_connector_ = &connector;
         const auto clock_begin = timer_start();
-        ctas->execute(session_info);
+        itas->execute(session_info);
         _return.total_time_ms += timer_stop(clock_begin);
         _return.execution_time_ms = _return.total_time_ms;
       } catch (...) {
         try {
           // drop the created table in case of an error...
-          std::string drop_stmt = "DROP TABLE " + ctas->get_table() + ";";
-          TQueryResult drop_result;
-          cluster_execute(
-              drop_result, session_info, drop_stmt, false, "", -1, -1, mapd_parameters);
+          if (pw.is_ctas) {
+            std::string drop_stmt = "DROP TABLE " + itas->get_table() + ";";
+            TQueryResult drop_result;
+            cluster_execute(
+                drop_result, session_info, drop_stmt, false, "", -1, -1, mapd_parameters);
+          }
         } catch (...) {
           // eat it
         }

@@ -68,6 +68,8 @@ const ShaderManager& GLResourceManager::getShaderManager() const {
   return _shaderMgr;
 }
 
+#if 0
+// No builder path (deprecated)
 GLShaderShPtr GLResourceManager::createShader(const std::string& vertexShaderSrc,
                                               const std::string& fragmentShaderSrc,
                                               const std::string& geometryShaderSrc) {
@@ -77,6 +79,7 @@ GLShaderShPtr GLResourceManager::createShader(const std::string& vertexShaderSrc
 
   return rtn;
 }
+#endif
 
 GLShaderShPtr GLResourceManager::createShader(
     ShaderManager::SharedBuilderVector& builders) {

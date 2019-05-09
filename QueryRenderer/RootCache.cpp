@@ -1822,8 +1822,8 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
         defaultWidth,
         defaultHeight,
         numSamples,
-        QueryRenderSMAAPass::SMAA_QUALITY_PRESET::HIGH,
-        QueryRenderSMAAPass::SMAA_EDGE_DETECTION_TYPE::LUMA);
+        QueryRenderSMAAPass::SMAAQualityPreset::kHigh,
+        QueryRenderSMAAPass::SMAAEdgeDetectionType::kLuma);
 
     if (compositorPtr) {
       const bool overrideCompositorDepth = true;

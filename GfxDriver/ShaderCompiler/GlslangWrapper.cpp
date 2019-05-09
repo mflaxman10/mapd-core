@@ -93,6 +93,7 @@ GlslangWrapper::~GlslangWrapper() {
 
 spirv_t GlslangWrapper::glslToSpirv(const std::string& shaderSource,
                                     const std::string& preamble,
+                                    const std::string& entryPoint,
                                     const ShaderStage shaderStage,
                                     const SubroutineMap& funcRebindMap,
                                     const bool automapLocations) {
@@ -114,6 +115,11 @@ spirv_t GlslangWrapper::glslToSpirv(const std::string& shaderSource,
   spirv_t rtn_spirv;
 
   shader->setStringsWithLengths(strings.data(), lengths.data(), 2);
+  if (!entryPoint.empty()) {
+    // These both need to be set if source language is GLSL (HLSL is different)
+    shader->setEntryPoint(entryPoint.c_str());
+    shader->setSourceEntryPoint(entryPoint.c_str());
+  }
 
   EShMessages messages = EShMsgSpvRules;
   if (use_vulkan_rules) {

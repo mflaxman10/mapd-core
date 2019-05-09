@@ -1,13 +1,8 @@
-// FRAGMENT SHADER
-#version 450 core
 
 layout(location = 0) out vec4 color;
 layout(location = 1) out uint idA;
 layout(location = 2) out uint idB;
 layout(location = 3) out int tableId;
-
-subroutine void compositeFunc();
-subroutine uniform compositeFunc Compositor;
 
 #define doMultiSample <doMultiSample>
 #define numSamples <numSamples>
@@ -24,14 +19,18 @@ uniform usampler2DArray id1BArraySampler;
 uniform isampler2DArray id2ArraySampler;
 #endif
 
+#define COMP_FUNC_COLOR 0
+#define COMP_FUNC_ID 1
+
 layout(std140) uniform EGL_MULTI_GPU_COMPOSITE_FRAG_UBO_TYPE {
   int rgbaArraySize;
   int idArraySize;
   int idBArraySize;
   int passIdx;
+  int functionSelector;
 };
 
-subroutine(compositeFunc) void compositeColor() {
+void compositeColor() {
   vec4 dstColor = vec4(0,0,0,0);
   vec4 srcColor = vec4(0,0,0,0);
   float dstFactor = 1.0;
@@ -48,11 +47,9 @@ subroutine(compositeFunc) void compositeColor() {
     // We're doing the same blend according to:
     // glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
     // glBlendEquationsSeparate(GL_ADD);
-    // This is what is beind done in the query rendering, but if that
+    // This is what is being done in the query rendering, but if that
     // were to ever change, we'd have to change that here as well.
-    // We should look at ways of exposing all those options as subroutines.
-    // NOTE: the colors in rgbaArraySampler should be premultiplied
-    // so the above blend funcs/equations work appropriately
+    // These options could be exposed via specialization constants.
 
 #if doMultiSample == 1
     srcColor = texelFetch(rgbaArraySampler[gl_SampleID], ivec3(gl_FragCoord.xy, i), 0);
@@ -93,7 +90,7 @@ subroutine(compositeFunc) void compositeColor() {
   color = dstColor;
 }
 
-subroutine(compositeFunc) void compositeAccumulatorIds() {
+void compositeAccumulatorIds() {
   uint primitiveIdA = 0;
   uint primitiveIdB = 0;
   int primitiveTableId = 0;
@@ -121,6 +118,9 @@ subroutine(compositeFunc) void compositeAccumulatorIds() {
 }
 
 void main() {
-  Compositor();
-};
-
+  if (functionSelector == COMP_FUNC_COLOR) {
+    compositeColor();
+  } else {
+    compositeAccumulatorIds();
+  }
+}

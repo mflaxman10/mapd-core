@@ -10,8 +10,8 @@ namespace QueryRenderer {
 
 class QueryRenderSMAAPass {
  public:
-  enum class SMAA_QUALITY_PRESET { LOW = 0, MEDIUM, HIGH, ULTRA };
-  enum class SMAA_EDGE_DETECTION_TYPE { LUMA = 0, COLOR, DEPTH };
+  enum class SMAAQualityPreset { kLow, kMedium, kHigh, kUltra };
+  enum class SMAAEdgeDetectionType { kLuma, kColor, kDepth };
 
   QueryRenderSMAAPass(
       const ::GfxDriver::DeviceContext& deviceContext,
@@ -19,8 +19,8 @@ class QueryRenderSMAAPass {
       const size_t width,
       const size_t height,
       const size_t numSamples = 1,
-      SMAA_QUALITY_PRESET qualityPreset = SMAA_QUALITY_PRESET::HIGH,
-      SMAA_EDGE_DETECTION_TYPE edgeDetectType = SMAA_EDGE_DETECTION_TYPE::COLOR);
+      SMAAQualityPreset qualityPreset = SMAAQualityPreset::kHigh,
+      SMAAEdgeDetectionType edgeDetectType = SMAAEdgeDetectionType::kColor);
   ~QueryRenderSMAAPass();
   size_t getWidth() const;
   size_t getHeight() const;
@@ -30,14 +30,6 @@ class QueryRenderSMAAPass {
   }
 
   const ::GfxDriver::DeviceContext& getDeviceContext() const;
-
-  void setQuality(SMAA_QUALITY_PRESET quality);
-  SMAA_QUALITY_PRESET getQuality() const { return _qualityPreset; }
-
-  void setEdgeDetectionType(SMAA_EDGE_DETECTION_TYPE edgeDetectType) {
-    _edgeDetectType = edgeDetectType;
-  }
-  SMAA_EDGE_DETECTION_TYPE getEdgeDetectionType() const { return _edgeDetectType; }
 
   void resize(size_t width, size_t height);
 
@@ -83,8 +75,8 @@ class QueryRenderSMAAPass {
   ::GfxDriver::GL::GLTexture2d* _areaTex;
   ::GfxDriver::GL::GLTexture2d* _searchTex;
 
-  SMAA_QUALITY_PRESET _qualityPreset;
-  SMAA_EDGE_DETECTION_TYPE _edgeDetectType;
+  SMAAQualityPreset _qualityPreset;
+  SMAAEdgeDetectionType _edgeDetectType;
 
   bool _usePredication;   // TODO(croot)
   bool _useReprojection;  // TODO(croot)

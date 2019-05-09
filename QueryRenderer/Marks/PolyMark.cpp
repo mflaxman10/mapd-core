@@ -20,6 +20,7 @@ using ::GfxDriver::GL::GLIndexBufferShPtr;
 using ::GfxDriver::GL::GLShaderBlockLayout;
 using ::GfxDriver::GL::OpenGLContext;
 using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
+using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 
 namespace {
 inline std::string getFillBlockName() {
@@ -371,7 +372,9 @@ void PolyMark::_updateShader() {
   auto& shader_mgr = _ctx.getShaderManager();
   if (do_fill) {
     poly_builders = shader_mgr.createSharedBuilderVector(
-        {{std::string("Marks/polyTemplate.vert"), ShaderStage::kVertex},
+        {{std::string("Marks/polyTemplate.vert"),
+          ShaderStage::kVertex,
+          ShaderBuilder::Requires::kTypeDefinesGLSL},
          {std::string("Marks/polyTemplate.frag"), ShaderStage::kFragment}});
 
     _buildShaders(poly_builders, _usedFillPropsConst, getFillBlockName(), "polyData");
@@ -384,7 +387,9 @@ void PolyMark::_updateShader() {
   bool do_stroke = _doStroke();
   if (do_stroke) {
     line_builders = shader_mgr.createSharedBuilderVector(
-        {{std::string("Marks/lineTemplate.vert"), ShaderStage::kVertex},
+        {{std::string("Marks/lineTemplate.vert"),
+          ShaderStage::kVertex,
+          ShaderBuilder::Requires::kTypeDefinesGLSL},
          {std::string("Marks/lineTemplate.frag"), ShaderStage::kFragment},
          {std::string("Marks/lineTemplate.geom"), ShaderStage::kGeometry}});
 

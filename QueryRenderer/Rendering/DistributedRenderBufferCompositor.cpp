@@ -20,7 +20,15 @@ using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
 using ::GfxDriver::GL::GLTexture2dSampleProps;
 using ::GfxDriver::GL::OpenGLContext;
 
+// TODO(scb) Once we can count on glslang, use a header with defines
+// for selection and make it sharable between with the shader and standard
+// compositor which uses the same selection method
+#define COMP_FUNC_COLOR_SELECTOR 0
+#define COMP_FUNC_ID_SELECTOR 1
+
 namespace QueryRenderer {
+
+using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 
 DistributedRenderBufferCompositor::DistributedRenderBufferCompositor(
     QueryFramebuffer& framebuffer,
@@ -47,11 +55,24 @@ void DistributedRenderBufferCompositor::_initResources() {
   DeviceContext::ContextGuard ctx_guard(&deviceContext, true);
 
   auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
-  auto& rsrcMgr = glContext->getResourceManager();
+  auto& rsrc_mgr = glContext->getResourceManager();
+  auto& shader_mgr = rsrc_mgr.getShaderManager();
 
-  std::string fragSrc(_shaderMgr.getTemplate("Rendering/distributedCompositor.frag"));
-  _shader = rsrcMgr.createShader(
-      _shaderMgr.getTemplate("Rendering/fullScreenTriangle.vert"), fragSrc);
+  auto accum_builders = shader_mgr.createSharedBuilderVector(
+      {{std::string("Rendering/fullScreenTriangle.vert"),
+        GfxDriver::ShaderStage::kVertex},
+       {std::string("Rendering/multiGpuCompositeAccumulator.frag"),
+        GfxDriver::ShaderStage::kFragment}});
+
+  _accumulatorShader = rsrc_mgr.createShader(accum_builders);
+
+  auto builders = shader_mgr.createSharedBuilderVector(
+      {{std::string("Rendering/fullScreenTriangle.vert"),
+        GfxDriver::ShaderStage::kVertex},
+       {std::string("Rendering/distributedCompositor.frag"),
+        GfxDriver::ShaderStage::kFragment}});
+
+  _shader = rsrc_mgr.createShader(builders);
   glContext->bindShader(_shader);
 
   // TODO(croot): automate the texture image unit binding
@@ -64,7 +85,7 @@ void DistributedRenderBufferCompositor::_initResources() {
   auto width = _framebuffer.getWidth();
   auto height = _framebuffer.getHeight();
 
-  _rgbaTextureArray = rsrcMgr.createTexture2dArray(
+  _rgbaTextureArray = rsrc_mgr.createTexture2dArray(
       ResourceTrackingString("DistributedRenderBufferCompositor RGBA"),
       width,
       height,
@@ -72,21 +93,21 @@ void DistributedRenderBufferCompositor::_initResources() {
       PixelFormat::RGBA8);
   _id1ATexture = QueryFramebuffer::createFboTexture2d(
       ResourceTrackingString("DistributedRenderBufferCompositor ID1A"),
-      rsrcMgr,
+      rsrc_mgr,
       FboAttachment::ID1A,
       width,
       height,
       1);
   _id1BTexture = QueryFramebuffer::createFboTexture2d(
       ResourceTrackingString("DistributedRenderBufferCompositor ID1B"),
-      rsrcMgr,
+      rsrc_mgr,
       FboAttachment::ID1B,
       width,
       height,
       1);
   _id2Texture = QueryFramebuffer::createFboTexture2d(
       ResourceTrackingString("DistributedRenderBufferCompositor ID2"),
-      rsrcMgr,
+      rsrc_mgr,
       FboAttachment::ID2,
       width,
       height,
@@ -169,10 +190,6 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
         height,
         depth,
         PixelFormat::R32UI);
-
-    _accumulatorShader = rsrcMgr.createShader(
-        _shaderMgr.getTemplate("Rendering/fullScreenTriangle.vert"),
-        _shaderMgr.getTemplate("Rendering/multiGpuCompositeAccumulator.frag"));
   } else {
     if (static_cast<size_t>(width) > _accumulationCpTextureArray->getWidth() ||
         static_cast<size_t>(height) > _accumulationCpTextureArray->getHeight()) {
@@ -331,9 +348,9 @@ void DistributedRenderBufferCompositor::render(
               _framebuffer.setDepthTest(doDepthTest);
               _framebuffer.bind();
               glContext->bindShader(_shader);
-              _shader->setSubroutine("Compositor", "compositeAccumulatorIds");
+              _shader->setUniformAttribute("functionSelector", COMP_FUNC_ID_SELECTOR);
             } else {
-              _shader->setSubroutine("Compositor", "compositeColor");
+              _shader->setUniformAttribute("functionSelector", COMP_FUNC_COLOR_SELECTOR);
             }
           }
 

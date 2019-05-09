@@ -37,10 +37,12 @@ class GLResourceManager {
   // be a shared_ptr for now.
   GLShaderShPtr createShader(ShaderManager::SharedBuilderVector& builders);
 
-  // Non-builder path. Still used by compositors and accum extents
+#if 0
+  // Non-builder path (deprecated)
   GLShaderShPtr createShader(const std::string& vertexShaderSrc,
                              const std::string& fragmentShaderSrc,
                              const std::string& geometryShaderSrc = "");
+#endif
 
   GLShaderShPtr cloneShader(GLShader& src, const DeviceContext& targetDevice);
 

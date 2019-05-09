@@ -1,6 +1,3 @@
-// FRAGMENT SHADER
-
-#version 450 core
 
 #define isFillPass <isFillPass>
 #define isCircle <isCircle>

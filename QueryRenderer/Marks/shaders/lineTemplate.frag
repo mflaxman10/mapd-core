@@ -1,6 +1,3 @@
-// FRAGMENT SHADER
-
-#version 450 core
 #extension GL_ARB_shader_draw_parameters : require
 
 layout(location = 0) out vec4 finalColor;

@@ -288,11 +288,25 @@
       "class": "fragment"
     },
     {
+      "filename": "distributedCompositor.frag",
+      "file_path": "./Rendering/shaders/Spirv",
+      "internal_path": "Spirv/Rendering/",
+      "language": "spirv-glsl",
+      "class": "spirv_fragment"
+    },
+    {
       "filename": "multiGpuComposite.frag",
       "file_path": "./Rendering/shaders",
       "internal_path": "Rendering/",
       "language": "glsl",
       "class": "fragment"
+    },
+    {
+      "filename": "multiGpuComposite.frag",
+      "file_path": "./Rendering/shaders/Spirv",
+      "internal_path": "Spirv/Rendering/",
+      "language": "spirv-glsl",
+      "class": "spirv_fragment"
     },
     {
       "filename": "multiGpuCompositeAccumulator.frag",
@@ -302,11 +316,25 @@
       "class": "fragment"
     },
     {
+      "filename": "multiGpuCompositeAccumulator.frag",
+      "file_path": "./Rendering/shaders/Spirv",
+      "internal_path": "Spirv/Rendering/",
+      "language": "spirv-glsl",
+      "class": "spirv_fragment"
+    },
+    {
       "filename": "SMAABlendingWeightCalculation.frag",
       "file_path": "./Rendering/shaders",
       "internal_path": "Rendering/",
       "language": "glsl",
       "class": "fragment"
+    },
+    {
+      "filename": "SMAABlendingWeightCalculation.frag",
+      "file_path": "./Rendering/shaders/Spirv",
+      "internal_path": "Spirv/Rendering/",
+      "language": "spirv-glsl",
+      "class": "spirv_fragment"
     },
     {
       "filename": "SMAAEdgeDetection.frag",
@@ -316,11 +344,25 @@
       "class": "fragment"
     },
     {
+      "filename": "SMAAEdgeDetection.frag",
+      "file_path": "./Rendering/shaders/Spirv",
+      "internal_path": "Spirv/Rendering/",
+      "language": "spirv-glsl",
+      "class": "spirv_fragment"
+    },
+    {
       "filename": "SMAANeighborhoodBlending.frag",
       "file_path": "./Rendering/shaders",
       "internal_path": "Rendering/",
       "language": "glsl",
       "class": "fragment"
+    },
+    {
+      "filename": "SMAANeighborhoodBlending.frag",
+      "file_path": "./Rendering/shaders/Spirv",
+      "internal_path": "Spirv/Rendering/",
+      "language": "spirv-glsl",
+      "class": "spirv_fragment"
     },
     {
       "filename": "SMAAPassThru.vert",
@@ -330,11 +372,25 @@
       "class": "vertex"
     },
     {
+      "filename": "SMAAPassThru.vert",
+      "file_path": "./Rendering/shaders/Spirv",
+      "internal_path": "Spirv/Rendering/",
+      "language": "spirv-glsl",
+      "class": "spirv_vertex"
+    },
+    {
       "filename": "SMAASeparateMultiSample.frag",
       "file_path": "./Rendering/shaders",
       "internal_path": "Rendering/",
       "language": "glsl",
       "class": "fragment"
+    },
+    {
+      "filename": "SMAASeparateMultiSample.frag",
+      "file_path": "./Rendering/shaders/Spirv",
+      "internal_path": "Spirv/Rendering/",
+      "language": "spirv-glsl",
+      "class": "spirv_fragment"
     },
     {
       "filename": "eglMultiGpuComposite.frag",
@@ -344,11 +400,25 @@
       "class": "fragment"
     },
     {
+      "filename": "eglMultiGpuComposite.frag",
+      "file_path": "./Rendering/egl/shaders/Spirv",
+      "internal_path": "Spirv/Rendering/egl/",
+      "language": "spirv-glsl",
+      "class": "spirv_fragment"
+    },
+    {
       "filename": "accumulatorTx_singleValFunc.glsl",
       "file_path": "./Rendering/shaders",
       "internal_path": "Rendering/",
       "language": "glsl",
       "class": "fragment"
+    },
+    {
+      "filename": "accumulatorTx_singleValFunc.glsl",
+      "file_path": "./Rendering/shaders/Spirv",
+      "internal_path": "Spirv/Rendering/",
+      "language": "spirv-glsl",
+      "class": "spirv_fragment"
     },
     {
       "filename": "accumulatorTx_arrayValFunc.glsl",
@@ -358,6 +428,13 @@
       "class": "fragment"
     },
     {
+      "filename": "accumulatorTx_arrayValFunc.glsl",
+      "file_path": "./Rendering/shaders/Spirv",
+      "internal_path": "Spirv/Rendering/",
+      "language": "spirv-glsl",
+      "class": "spirv_fragment"
+    },
+    {
       "filename": "accumulatorTx_findExtents.frag",
       "file_path": "./Rendering/shaders",
       "internal_path": "Rendering/",
@@ -365,11 +442,25 @@
       "class": "fragment"
     },
     {
+      "filename": "accumulatorTx_findExtents.frag",
+      "file_path": "./Rendering/shaders/Spirv",
+      "internal_path": "Spirv/Rendering/",
+      "language": "spirv-glsl",
+      "class": "spirv_fragment"
+    },
+    {
       "filename": "accumulatorTx_findStdDev.frag",
       "file_path": "./Rendering/shaders",
       "internal_path": "Rendering/",
       "language": "glsl",
       "class": "fragment"
+    },
+    {
+      "filename": "accumulatorTx_findStdDev.frag",
+      "file_path": "./Rendering/shaders/Spirv",
+      "internal_path": "Spirv/Rendering/",
+      "language": "spirv-glsl",
+      "class": "spirv_fragment"
     }
   ]
 }

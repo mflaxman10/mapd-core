@@ -1,7 +1,3 @@
-// VERTEX SHADER
-
-#version 450 core
-
 // Input RenderProperties
 #define useUshape <useUshape>
 #define inTshape <inTshapeType>

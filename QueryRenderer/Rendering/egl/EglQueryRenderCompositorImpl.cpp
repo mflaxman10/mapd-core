@@ -35,8 +35,15 @@ namespace QueryRenderer {
 namespace Impl {
 namespace EGL {
 
+// TODO(scb) Once we can count on glslang, use a header with defines
+// for selection and make it sharable between with the shader and standard
+// compositor which uses the same selection method
+#define COMP_FUNC_COLOR_SELECTOR 0
+#define COMP_FUNC_ID_SELECTOR 1
+
 using ::GfxDriver::DeviceContext;
 using ::GfxDriver::PixelFormat;
+using ::GfxDriver::ShaderManager;
 using ::GfxDriver::GL::GLInterleavedBufferLayout;
 using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
 using ::GfxDriver::GL::GLResourceManager;
@@ -336,17 +343,22 @@ void EglQueryRenderCompositorImpl::_initResources(
   const auto numSamples = getNumSamples();
   bool doMultiSample = (numSamples > 1);
 
-  if (doMultiSample) {
-    fragSrc = shaderMgr.getTemplate("Rendering/egl/eglMultiGpuComposite.frag");
-    boost::replace_first(fragSrc, "<numSamples>", std::to_string(numSamples));
-  } else {
-    fragSrc = shaderMgr.getTemplate("Rendering/multiGpuComposite.frag");
-  }
-  boost::replace_first(fragSrc, "<doMultiSample>", std::to_string(doMultiSample));
-  boost::replace_first(fragSrc, "<maxAccumColors>", std::to_string(maxAccumColors));
+  std::string fragTemplate = doMultiSample ? "Rendering/egl/eglMultiGpuComposite.frag"
+                                           : "Rendering/multiGpuComposite.frag";
 
-  _shader = rsrcMgr.createShader(
-      shaderMgr.getTemplate("Rendering/fullScreenTriangle.vert"), fragSrc);
+  auto builders = shaderMgr.createSharedBuilderVector(
+      {{std::string("Rendering/fullScreenTriangle.vert"),
+        GfxDriver::ShaderStage::kVertex},
+       {fragTemplate, GfxDriver::ShaderStage::kFragment}});
+
+  if (doMultiSample) {
+    builders[1]->replaceFirstTag("numSamples", std::to_string(numSamples));
+  }
+
+  builders[1]->replaceFirstTag("doMultiSample", std::to_string(doMultiSample));
+  builders[1]->replaceFirstTag("maxAccumColors", std::to_string(maxAccumColors));
+
+  _shader = rsrcMgr.createShader(builders);
   glContext->bindShader(_shader);
 
   // TODO(croot): automate the texture image unit binding
@@ -740,9 +752,14 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
         height,
         depth,
         PixelFormat::R32UI);
-    _accumulatorShader = rsrcMgr.createShader(
-        shaderMgr.getTemplate("Rendering/fullScreenTriangle.vert"),
-        shaderMgr.getTemplate("Rendering/multiGpuCompositeAccumulator.frag"));
+
+    auto accum_builders = shaderMgr.createSharedBuilderVector(
+        {{std::string("Rendering/fullScreenTriangle.vert"),
+          GfxDriver::ShaderStage::kVertex},
+         {std::string("Rendering/multiGpuCompositeAccumulator.frag"),
+          GfxDriver::ShaderStage::kFragment}});
+
+    _accumulatorShader = rsrcMgr.createShader(accum_builders);
   } else if (depth > _accumulationCpTextureArray->getDepth()) {
     ctx_guard.activate(&_deviceContext);
     CudaStateGuard cudaStateGuard(_deviceContext, cudaCtxVector[gpuIdx]);
@@ -1270,8 +1287,9 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
 
   _shader->setUniformAttribute("passIdx", passCnt);
 
-  _shader->setSubroutine(
-      "Compositor", (accumulatorScalePtr ? "compositeAccumulatorIds" : "compositeColor"));
+  _shader->setUniformAttribute(
+      "functionSelector",
+      (accumulatorScalePtr ? COMP_FUNC_ID_SELECTOR : COMP_FUNC_COLOR_SELECTOR));
 
   glContext->drawFullscreenQuad();
 

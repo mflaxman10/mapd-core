@@ -15,6 +15,7 @@ using namespace gl;
 namespace QueryRenderer {
 
 using ::GfxDriver::ShaderStage;
+using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 using ::GfxDriver::GL::GLIndexBufferShPtr;
 using ::GfxDriver::GL::GLShaderBlockLayout;
 using ::GfxDriver::GL::OpenGLContext;
@@ -312,7 +313,9 @@ void LineMark::_updateShader() {
   auto& shader_mgr = _ctx.getShaderManager();
   if (do_stroke) {
     auto builders = shader_mgr.createSharedBuilderVector(
-        {{std::string("Marks/lineTemplate.vert"), ShaderStage::kVertex},
+        {{std::string("Marks/lineTemplate.vert"),
+          ShaderStage::kVertex,
+          ShaderBuilder::Requires::kTypeDefinesGLSL},
          {std::string("Marks/lineTemplate.frag"), ShaderStage::kFragment},
          {std::string("Marks/lineTemplate.geom"), ShaderStage::kGeometry}});
 

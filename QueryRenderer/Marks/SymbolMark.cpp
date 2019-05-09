@@ -23,6 +23,7 @@ using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::GLVertexBuffer;
 using ::GfxDriver::GL::OpenGLContext;
 using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
+using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 
 namespace {
 bool isEnumExplicitlyDefined(const EnumRenderProperty& enumProp, int gpuId = -1) {
@@ -639,7 +640,9 @@ void SymbolMark::_updateShader() {
   auto& shader_mgr = _ctx.getShaderManager();
   if (do_fill) {
     circle_fill_builders = shader_mgr.createSharedBuilderVector(
-        {{std::string("Marks/symbolTemplate.vert"), ShaderStage::kVertex},
+        {{std::string("Marks/symbolTemplate.vert"),
+          ShaderStage::kVertex,
+          ShaderBuilder::Requires::kTypeDefinesGLSL},
          {std::string("Marks/symbolTemplate.frag"), ShaderStage::kFragment}});
 
     // vertex shader
@@ -681,7 +684,9 @@ void SymbolMark::_updateShader() {
   const bool do_stroke = _doStroke();
   if (do_stroke) {
     auto stroke_vert_builder =
-        shader_mgr.createBuilder("Marks/symbolTemplate.vert", ShaderStage::kVertex);
+        shader_mgr.createBuilder("Marks/symbolTemplate.vert",
+                                 ShaderStage::kVertex,
+                                 ShaderBuilder::Requires::kTypeDefinesGLSL);
 
     stroke_vert_builder->replaceFirstTag(
         "computeX", std::to_string(static_cast<int>(_posDimTypes.xType)));

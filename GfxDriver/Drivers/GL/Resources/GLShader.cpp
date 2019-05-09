@@ -248,31 +248,33 @@ void GLShader::_initResource(const std::string& vertSrc,
 }
 
 #ifdef HAVE_SPIRV
-void GLShader::_compileShader(const gl::GLuint shaderId, const spirv_t& spirv) {
+void GLShader::_compileShader(const gl::GLuint shaderId,
+                              const spirv_t& spirv,
+                              const std::string& entryPoint) {
   CHECK(spirv.size() > 0);
   MAPD_CHECK_GL_ERROR(glShaderBinary(1,
                                      &shaderId,
                                      GL_SHADER_BINARY_FORMAT_SPIR_V,
                                      (void*)spirv.data(),
                                      static_cast<GLsizei>(spirv.size() * 4)));
-  MAPD_CHECK_GL_ERROR(glSpecializeShaderARB(shaderId, "main", 0, nullptr, nullptr));
+  MAPD_CHECK_GL_ERROR(glSpecializeShaderARB(
+      shaderId, entryPoint.empty() ? "main" : entryPoint.c_str(), 0, nullptr, nullptr));
 }
 
-void GLShader::_initResource(const spirv_t& vertSpv,
-                             const spirv_t& fragSpv,
-                             const spirv_t& geomSpv) {
+void GLShader::_initResource(const std::array<spirv_t, 3>& spirv,
+                             const std::array<std::string, 3>& entryPoints) {
   std::string errStr;
 
   // build and compile the vertex shader
   MAPD_CHECK_GL_ERROR((_vertShaderId = glCreateShader(GL_VERTEX_SHADER)));
-  _compileShader(_vertShaderId, vertSpv);
+  _compileShader(_vertShaderId, spirv[0], entryPoints[0]);
 
   MAPD_CHECK_GL_ERROR((_fragShaderId = glCreateShader(GL_FRAGMENT_SHADER)));
-  _compileShader(_fragShaderId, fragSpv);
+  _compileShader(_fragShaderId, spirv[1], entryPoints[1]);
 
-  if (!geomSpv.empty()) {
+  if (!spirv[2].empty()) {
     MAPD_CHECK_GL_ERROR((_geomShaderId = glCreateShader(GL_GEOMETRY_SHADER)));
-    _compileShader(_geomShaderId, geomSpv);
+    _compileShader(_geomShaderId, spirv[2], entryPoints[2]);
   }
 
   MAPD_CHECK_GL_ERROR((_programId = glCreateProgram()));
@@ -281,7 +283,7 @@ void GLShader::_initResource(const spirv_t& vertSpv,
 
   MAPD_CHECK_GL_ERROR(glAttachShader(_programId, _vertShaderId));
   MAPD_CHECK_GL_ERROR(glAttachShader(_programId, _fragShaderId));
-  if (!geomSpv.empty()) {
+  if (!spirv[2].empty()) {
     MAPD_CHECK_GL_ERROR(glAttachShader(_programId, _geomShaderId));
   }
 
@@ -307,18 +309,20 @@ void GLShader::_initResource(ShaderManager::SharedBuilderVector& builders) {
   auto const& shader_mgr = getResourceManager().getShaderManager();
 
 #ifdef HAVE_SPIRV
-  // TODO(scb): this is an unnecessary copy of the spirv, and can be further cleaned
-  // up once everything goes down the builder path.
+  // TODO(scb): this is an unnecessary copy of the spirv, which is stored in
+  // the builder cache. The safest solution is to simply wrap the Builder's spirv cache
+  // with a shared_ptr and return that instead.
   std::array<spirv_t, 3> spirv;
+  std::array<std::string, 3> entryPoints;
   for (size_t i = 0; i < _builderPtrs.size(); ++i) {
     if (_builderPtrs[i] != nullptr) {
       spirv[i] = shader_mgr.buildSpirv(*_builderPtrs[i]);
+      entryPoints[i] = _builderPtrs[i]->getEntryPoint();
     }
   }
-  _initResource(spirv[0], spirv[1], spirv[2]);
+  _initResource(spirv, entryPoints);
 #else
-  // TODO(scb): this is an unnecessary copy of the GLSL, and can be further cleaned
-  // up once everything goes down the builder path.
+  // TODO(scb): this is an unnecessary copy of the GLSL. See above.
   std::array<std::string, 3> shader_src;
   for (size_t i = 0; i < _builderPtrs.size(); ++i) {
     if (_builderPtrs[i] != nullptr) {

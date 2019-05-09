@@ -1,6 +1,3 @@
-// VERTEX SHADER
-
-#version 450 core
 
 #define useUx <useUx>
 #define inTx <inTxType>

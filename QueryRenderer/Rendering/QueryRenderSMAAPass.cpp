@@ -23,16 +23,33 @@ namespace QueryRenderer {
 using ::GfxDriver::DeviceContext;
 using ::GfxDriver::PixelFormat;
 using ::GfxDriver::ShaderManager;
+using ::GfxDriver::ShaderStage;
 using ::GfxDriver::GL::GLResourceManager;
 using ::GfxDriver::GL::OpenGLContext;
+using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
+
+namespace {
+std::string get_edge_detect_function_name(
+    QueryRenderSMAAPass::SMAAEdgeDetectionType type) {
+  switch (type) {
+    case QueryRenderSMAAPass::SMAAEdgeDetectionType::kLuma:
+      return std::string("SMAALumaEdgeDetection");
+    case QueryRenderSMAAPass::SMAAEdgeDetectionType::kColor:
+      return std::string("SMAAColorEdgeDetection");
+    case QueryRenderSMAAPass::SMAAEdgeDetectionType::kDepth:
+      return std::string("SMAADepthEdgeDetection");
+  }
+  return std::string();
+}
+}  // namespace
 
 QueryRenderSMAAPass::QueryRenderSMAAPass(const DeviceContext& deviceContext,
                                          ShaderManager& shaderMgr,
                                          const size_t width,
                                          const size_t height,
                                          const size_t numSamples,
-                                         SMAA_QUALITY_PRESET qualityPreset,
-                                         SMAA_EDGE_DETECTION_TYPE edgeDetectType)
+                                         SMAAQualityPreset qualityPreset,
+                                         SMAAEdgeDetectionType edgeDetectType)
     : _deviceContext(deviceContext)
     , _shaderMgr(shaderMgr)
     , _edgeDetectionTex(nullptr)
@@ -181,57 +198,60 @@ size_t QueryRenderSMAAPass::getHeight() const {
 }
 
 void QueryRenderSMAAPass::_buildShaders(GLResourceManager& rsrcMgr) {
-  // TODO(scb): with glslang we won't need to skip the version string as it does that for
-  // us when building shader strings. For now just inject the version string manually
-  // instead of using regex to find the insertion point.
-  std::string predefineStr = "#version 450 core\n";
-  predefineStr += "\n#define SMAA_PRESET_";
+  std::string quality_preset_str = "\n#define SMAA_PRESET_";
   switch (_qualityPreset) {
-    case SMAA_QUALITY_PRESET::LOW:
-      predefineStr += "LOW\n";
+    case SMAAQualityPreset::kLow:
+      quality_preset_str += "LOW";
       break;
-    case SMAA_QUALITY_PRESET::MEDIUM:
-      predefineStr += "MEDIUM\n";
+    case SMAAQualityPreset::kMedium:
+      quality_preset_str += "MEDIUM";
       break;
-    case SMAA_QUALITY_PRESET::HIGH:
-      predefineStr += "HIGH\n";
+    case SMAAQualityPreset::kHigh:
+      quality_preset_str += "HIGH";
       break;
-    case SMAA_QUALITY_PRESET::ULTRA:
-      predefineStr += "ULTRA\n";
+    case SMAAQualityPreset::kUltra:
+      quality_preset_str += "ULTRA";
       break;
   }
 
-  auto glContext = _getOpenGLContext();
-  std::string vertSrc = _shaderMgr.getTemplate("Rendering/SMAAPassThru.vert");
-
+  auto gl_context = _getOpenGLContext();
+  auto const& shader_mgr = rsrcMgr.getShaderManager();
   {
+    auto edge_detect_function = get_edge_detect_function_name(_edgeDetectType);
+
     // build the edge detection shader first
-    std::string edgeDetectPredefineStr = predefineStr;
+    auto builders = shader_mgr.createSharedBuilderVector(
+        {{std::string("Rendering/SMAAPassThru.vert"), ShaderStage::kVertex},
+         {std::string("Rendering/SMAAEdgeDetection.frag"),
+          ShaderStage::kFragment,
+          ShaderBuilder::Requires::kNothing,
+          edge_detect_function}});  // custom entry point for spirv path
 
+    builders[1]->addPreambleString(quality_preset_str);
     if (_usePredication) {
-      edgeDetectPredefineStr += "#define SMAA_PREDICATION\n";
+      builders[1]->addPreambleString("#define SMAA_PREDICATION");
     }
-    edgeDetectPredefineStr += "\n";
 
-    std::string fragSrc = _shaderMgr.getTemplate("Rendering/SMAAEdgeDetection.frag");
-    fragSrc.insert(0, edgeDetectPredefineStr);
-    _edgeDetectionShader = rsrcMgr.createShader(vertSrc, fragSrc);
-    glContext->bindShader(_edgeDetectionShader);
+#ifndef HAVE_SPIRV
+    builders[1]->addSubroutineBinding("detectEdges", edge_detect_function, true);
+#endif
+
+    _edgeDetectionShader = rsrcMgr.createShader(builders);
+    gl_context->bindShader(_edgeDetectionShader);
 
     _edgeDetectionShader->setSamplerTextureImageUnit("colorTex", GL_TEXTURE0);
   }
 
   {
     // build the blending weight calculation shader
-    std::string blendPredefineStr = predefineStr;
+    auto builders = shader_mgr.createSharedBuilderVector(
+        {{std::string("Rendering/SMAAPassThru.vert"), ShaderStage::kVertex},
+         {std::string("Rendering/SMAABlendingWeightCalculation.frag"),
+          ShaderStage::kFragment}});
 
-    blendPredefineStr += "\n";
-
-    std::string fragSrc =
-        _shaderMgr.getTemplate("Rendering/SMAABlendingWeightCalculation.frag");
-    fragSrc.insert(0, blendPredefineStr);
-    _blendingWeightShader = rsrcMgr.createShader(vertSrc, fragSrc);
-    glContext->bindShader(_blendingWeightShader);
+    builders[1]->addPreambleString(quality_preset_str);
+    _blendingWeightShader = rsrcMgr.createShader(builders);
+    gl_context->bindShader(_blendingWeightShader);
 
     _blendingWeightShader->setSamplerTextureImageUnit("edgeTex", GL_TEXTURE0);
     _blendingWeightShader->setSamplerTextureImageUnit("areaTex", GL_TEXTURE1);
@@ -240,44 +260,32 @@ void QueryRenderSMAAPass::_buildShaders(GLResourceManager& rsrcMgr) {
 
   {
     // build the neighborhood blending shader
-    std::string neighborPredefineStr = predefineStr;
+    auto builders = shader_mgr.createSharedBuilderVector(
+        {{std::string("Rendering/SMAAPassThru.vert"), ShaderStage::kVertex},
+         {std::string("Rendering/SMAANeighborhoodBlending.frag"),
+          ShaderStage::kFragment}});
 
+    builders[1]->addPreambleString(quality_preset_str);
     if (_useReprojection) {
-      neighborPredefineStr += "#define SMAA_REPROJECTION\n";
+      builders[1]->addPreambleString("#define SMAA_REPROJECTION");
     }
 
-    neighborPredefineStr += "\n";
-
-    std::string fragSrc =
-        _shaderMgr.getTemplate("Rendering/SMAANeighborhoodBlending.frag");
-    fragSrc.insert(0, neighborPredefineStr);
-    _neighborhoodBlendShader = rsrcMgr.createShader(vertSrc, fragSrc);
-    glContext->bindShader(_neighborhoodBlendShader);
+    _neighborhoodBlendShader = rsrcMgr.createShader(builders);
+    gl_context->bindShader(_neighborhoodBlendShader);
 
     _neighborhoodBlendShader->setSamplerTextureImageUnit("colorTex", GL_TEXTURE0);
     _neighborhoodBlendShader->setSamplerTextureImageUnit("blendTex", GL_TEXTURE1);
   }
 
   if (_numSamples > 1) {
-    std::string fragSrc =
-        _shaderMgr.getTemplate("Rendering/SMAASeparateMultiSample.frag");
+    auto builders = shader_mgr.createSharedBuilderVector(
+        {{std::string("Rendering/SMAAPassThru.vert"), ShaderStage::kVertex},
+         {std::string("Rendering/SMAASeparateMultiSample.frag"),
+          ShaderStage::kFragment}});
 
-    _separateMSShader = rsrcMgr.createShader(vertSrc, fragSrc);
-    glContext->bindShader(_separateMSShader);
+    _separateMSShader = rsrcMgr.createShader(builders);
+    gl_context->bindShader(_separateMSShader);
     _separateMSShader->setSamplerTextureImageUnit("colorTex", GL_TEXTURE0);
-  }
-}
-
-void QueryRenderSMAAPass::setQuality(SMAA_QUALITY_PRESET quality) {
-  if (quality != _qualityPreset) {
-    // need to reset the shaders
-
-    // TODO(croot): restore active renderer state?
-    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&_deviceContext, false);
-    auto& rsrcMgr = _getOpenGLContext()->getResourceManager();
-
-    _qualityPreset = quality;
-    _buildShaders(rsrcMgr);
   }
 }
 
@@ -452,22 +460,6 @@ void QueryRenderSMAAPass::runPass(size_t width,
     _edgeDetectionShader->setUniformAttribute<std::array<float, 2>>("VIEWPORT_SCALING",
                                                                     viewportScaling);
     _edgeDetectionShader->setSamplerAttribute("colorTex", inputRsrcTex);
-
-    switch (_edgeDetectType) {
-      case SMAA_EDGE_DETECTION_TYPE::LUMA:
-        _edgeDetectionShader->setSubroutine("detectEdges", "SMAALumaEdgeDetection");
-        break;
-      case SMAA_EDGE_DETECTION_TYPE::COLOR:
-        _edgeDetectionShader->setSubroutine("detectEdges", "SMAAColorEdgeDetection");
-        break;
-      case SMAA_EDGE_DETECTION_TYPE::DEPTH:
-        _edgeDetectionShader->setSubroutine("detectEdges", "SMAADepthEdgeDetection");
-        break;
-      default:
-        THROW_RUNTIME_EX("Edge detection function for edge detect type " +
-                         std::to_string(static_cast<int>(_edgeDetectType)) +
-                         " is not supported yet.");
-    }
 
     glContext->drawFullscreenQuad();
 

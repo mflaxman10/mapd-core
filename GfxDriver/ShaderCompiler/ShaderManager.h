@@ -25,22 +25,55 @@ class ShaderManager {
 
   /**
    * Builder class records all operations internally, to be processed later by
-   * ShaderManager to build a Glsl string or Spirv binary. The builder does not retain
-   * any state beyond the sequence of operations, so it is safe to retain a Builder for
-   * reuse later (or clone one via ShaderManager::cloneBuilder for minor modifications).
+   * ShaderManager to build a Glsl string or Spirv binary. Internally it maintains
+   * a cache of generated results once glsl or spirv have been built. This cache will
+   * be automatically invalidated and regenerated if operations are added.
+   *
+   * The Builder does not retain any external state (it is self contained), so it is safe
+   * to retain a Builder for reuse later, or clone one via ShaderManager::cloneBuilder for
+   * additional operations.
+   *
+   * Operation recording is a forward only process, there is currently no way to reset
+   * a Builder or remove operations. If operation removal is desired, this must be added
+   * as a specific Operator internally so a serialized Builder accurately records the
+   * process.
    * */
   class Builder {
    public:
-    using ConstructionArgs = std::tuple<const std::string&, const ShaderStage>;
+    // classic enum for bit ops
+    // kTypeDefinesGLSL is for the non-spirv path only (handled by #include in spirv)
+    enum Requires { kNothing = 0x00, kSaveArtifacts = 0x02, kTypeDefinesGLSL = 0x01 };
+
+    struct ConstructionArgs {
+      std::string templateName;
+      ShaderStage stage;
+      Requires requires;
+      std::string entryPoint;
+      ConstructionArgs(std::string templateName,
+                       ShaderStage stage,
+                       Requires requires = Requires::kNothing,
+                       std::string entryPoint = std::string())
+          : templateName(templateName)
+          , stage(stage)
+          , requires(requires)
+          , entryPoint(entryPoint) {}
+      ConstructionArgs() = delete;
+    };
 
     virtual ~Builder() {}
 
     // Get the pipeline stage being built
     virtual ShaderStage getShaderStage() const = 0;
 
+    // Get the entry point. An empty string indicates 'main'
+    virtual const std::string& getEntryPoint() const = 0;
+
     // Add tag delimiters to a string (utility function, does not retain string)
     // e.g. "useUniform" would become "<useUniform>"
     virtual std::string makeTag(const std::string& name) const = 0;
+
+    // Preamble string control (included immediately after #version tag)
+    virtual void addPreambleString(std::string str) = 0;
 
     //
     // Exact substitutions
@@ -61,8 +94,6 @@ class ShaderManager {
     virtual void replaceAllTags(const std::string& tagStr, std::string newStr) = 0;
 
     // Add secondary template as standalone string
-    // Used by QueryAccumTxPool when generating the FindExtents and FindStdDev pass
-    // shaders.
     virtual void addTemplate(std::string templateName) = 0;
 
     // Replace the given marker with the template. This is only used by the pure GLSL
@@ -74,7 +105,7 @@ class ShaderManager {
     //
     // Higher level manipulations.
     // These methods perform more complex operations, either building search tags and
-    // substitutions automatically, or performing macro AST changes such as replacing
+    // substitutions automatically, or performing parse tree changes such as replacing
     // function components. In some cases lexical assumptions are made about the
     // the shaders, such as "useU" + property name indicating a uniform value.
     //
@@ -119,21 +150,17 @@ class ShaderManager {
     // all other accesses to the map use ShaderManager::mergeSubroutineMaps
     // TODO(scb) remove when possible
     virtual const SubroutineMap& getSubroutineMap() const = 0;
-
-    // Clear the list of operators while preserving the base template. This is used
-    // during QueryAccumTxPool shader construction.
-    // TODO(scb): This is a deviation from the principle that a builder is a purely
-    // forward process by removing recorded state. It invites abuse and addition of
-    // other convenience functions with nasty side effects. It should probably be
-    // removed during the Spirv update of QueryAccumTxPool.
-    virtual void clearOperators() = 0;
   };
 
   using BuilderShPtr = std::shared_ptr<Builder>;
   using SharedBuilderVector = std::vector<BuilderShPtr>;
 
-  BuilderShPtr createBuilder(const std::string& templateName,
-                             const ShaderStage stage) const;
+  BuilderShPtr createBuilder(
+      const std::string& templateName,
+      const ShaderStage stage,
+      const Builder::Requires requires = Builder::Requires::kNothing,
+      const std::string& entryPoint = std::string()) const;
+
   SharedBuilderVector createSharedBuilderVector(
       const std::vector<Builder::ConstructionArgs>& argsVector) const;
 
@@ -161,6 +188,8 @@ class ShaderManager {
   SubroutineMap mergeSubroutineMaps(const SharedBuilderVector& builders) const;
 
 #ifdef HAVE_SPIRV
+  // Process operators, invoke glslang, and return a spirv binary suitable for final
+  // specialization (OpenGL spirv only, no Vulkan rules yet).
   spirv_t buildSpirv(Builder& builder, bool saveArtifacts = false) const;
 #endif
 
@@ -178,9 +207,10 @@ class ShaderManager {
   GlslangWrapperUqPtr _glslangWrapper;
 #endif
 
-  std::string _processOperators(const Builder& builder,
-                                const std::string& templatePrefix,
-                                SubroutineMap* rebindMap) const;
+  // <source, preamble>
+  std::pair<std::string, std::string> _processOperators(const Builder& builder,
+                                                        const std::string& templatePrefix,
+                                                        SubroutineMap* rebindMap) const;
 
   void _serializeBuilder(const Builder& builder, const std::string& filename) const;
 };

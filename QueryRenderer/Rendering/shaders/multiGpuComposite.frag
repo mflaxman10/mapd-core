@@ -1,5 +1,3 @@
-// FRAGMENT SHADER
-#version 450 core
 
 layout(location = 0) out vec4 color;
 layout(location = 1) out uint idA;

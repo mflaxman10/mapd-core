@@ -1,7 +1,3 @@
-// FRAGMENT SHADER
-
-#version 450 core
-
 #define DO_SMOOTHING 0
 #define MAX_SYMBOL_VERTS 5
 

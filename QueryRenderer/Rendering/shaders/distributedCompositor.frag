@@ -1,5 +1,3 @@
-// FRAGMENT SHADER
-#version 450 core
 
 layout(location = 0) out vec4 color;
 layout(location = 1) out uint idA;
@@ -11,14 +9,15 @@ uniform usampler2D id1ASampler;
 uniform usampler2D id1BSampler;
 uniform isampler2D id2Sampler;
 
+#define COMP_FUNC_COLOR 0
+#define COMP_FUNC_ID 1
+
 layout(std140) uniform DISTRIBUTED_COMPOSITOR_FRAG_UBO_TYPE {
   int useIdBSampler;
+  int functionSelector;
 };
 
-subroutine void compositeFunc();
-subroutine uniform compositeFunc Compositor;
-
-subroutine(compositeFunc) void compositeColor() {
+void compositeColor() {
   ivec2 coord = ivec2(gl_FragCoord.xy);
   vec4 srcColor = texelFetch(rgbaSamplerArray, ivec3(coord, gl_SampleID), 0);
   if (srcColor.a == 0.0) {
@@ -33,7 +32,7 @@ subroutine(compositeFunc) void compositeColor() {
   tableId = texelFetch(id2Sampler, coord, 0).r;
 }
 
-subroutine(compositeFunc) void compositeAccumulatorIds() {
+void compositeAccumulatorIds() {
   ivec2 coord = ivec2(gl_FragCoord.xy);
   uint primitiveIdA = texelFetch(id1ASampler, coord, 0).r;
   uint primitiveIdB = 0;
@@ -50,5 +49,9 @@ subroutine(compositeFunc) void compositeAccumulatorIds() {
 }
 
 void main() {
-  Compositor();
+  if (functionSelector == COMP_FUNC_COLOR) {
+    compositeColor()
+  } else {
+    compositeAccumulatorIds();
+  }
 }

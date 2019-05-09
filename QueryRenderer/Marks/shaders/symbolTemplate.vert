@@ -1,6 +1,3 @@
-// VERTEX SHADER
-
-#version 450 core
 
 #define useUshape <useUshape>
 #define inTshape <inTshapeType>

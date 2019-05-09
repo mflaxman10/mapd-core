@@ -22,6 +22,7 @@ namespace QueryRenderer {
 using ::GfxDriver::ShaderStage;
 using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
+using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 
 PointMark::PointMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
     : BaseMark(GeomType::POINTS, ctx, obj_loc, QueryDataTableBaseType::BASIC_VBO, false)
@@ -183,7 +184,9 @@ void PointMark::_updateShader() {
   auto& shader_mgr = _ctx.getShaderManager();
 
   auto builders = shader_mgr.createSharedBuilderVector(
-      {{std::string("Marks/pointTemplate.vert"), ShaderStage::kVertex},
+      {{std::string("Marks/pointTemplate.vert"),
+        ShaderStage::kVertex,
+        ShaderBuilder::Requires::kTypeDefinesGLSL},
        {std::string("Marks/pointTemplate.frag"), ShaderStage::kFragment}});
 
   BaseMark::_setKeyInShaderBuilder(*builders[0]);

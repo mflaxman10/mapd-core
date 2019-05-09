@@ -22,6 +22,7 @@ using ::GfxDriver::ShaderStage;
 using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::OpenGLContext;
 using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
+using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 
 namespace {
 
@@ -513,7 +514,9 @@ void SymbolMark_Proc::_updateShader() {
 
   auto& shader_mgr = _ctx.getShaderManager();
   auto builders = shader_mgr.createSharedBuilderVector(
-      {{std::string("Marks/fastSymbolTemplate.vert"), ShaderStage::kVertex},
+      {{std::string("Marks/fastSymbolTemplate.vert"),
+        ShaderStage::kVertex,
+        ShaderBuilder::Requires::kTypeDefinesGLSL},
        {std::string("Marks/fastSymbolTemplate.frag"), ShaderStage::kFragment}});
 
   builders[0]->replaceFirstTag("computeX",

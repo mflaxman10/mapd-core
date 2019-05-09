@@ -1,5 +1,3 @@
-#version 450 core
-
 out vec2 fTexCoord;
 
 layout(std140) uniform SMAA_PASS_THRU_VERT_UBO_TYPE {

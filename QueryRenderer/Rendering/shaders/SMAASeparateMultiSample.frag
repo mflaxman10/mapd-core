@@ -25,8 +25,6 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-#version 450 core
-
 layout(location = 0) out vec4 colorSample0;
 layout(location = 1) out vec4 colorSample1;
 layout(location = 2) out vec4 colorSample2;

@@ -57,6 +57,12 @@ void LdapServer::login(const std::string& username, const std::string& password)
 bool LdapServer::authenticate_user(const std::string& userName,
                                    const std::string& passwd,
                                    std::vector<std::string>& ldap_user_roles) {
+  // do not allow bind attenpts with empty string
+  // issue with AD Unauthenticated Authentication
+  if (passwd.empty()) {
+    throw std::runtime_error("Invalid credentials.");
+  }
+
   LDAP* ldp;
   int rc, version;
   berval creds;

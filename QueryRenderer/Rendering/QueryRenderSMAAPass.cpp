@@ -232,9 +232,9 @@ void QueryRenderSMAAPass::_buildShaders(GLResourceManager& rsrcMgr) {
       builders[1]->addPreambleString("#define SMAA_PREDICATION");
     }
 
-#ifndef HAVE_SPIRV
-    builders[1]->addSubroutineBinding("detectEdges", edge_detect_function, true);
-#endif
+    if (!shader_mgr.isSpirvEnabled()) {
+      builders[1]->addSubroutineBinding("detectEdges", edge_detect_function, true);
+    }
 
     _edgeDetectionShader = rsrcMgr.createShader(builders);
     gl_context->bindShader(_edgeDetectionShader);

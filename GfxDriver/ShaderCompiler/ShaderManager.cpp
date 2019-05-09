@@ -1,12 +1,13 @@
 #include "ShaderManager.h"
-#include "Library.h"
-#ifdef HAVE_SPIRV
-#include <SPIRV/GlslangToSpv.h>
-#include <glslang/Public/ShaderLang.h>
-#include "GlslangWrapper.h"
-#endif
-
 #include "../RenderError.h"
+#include "Library.h"
+
+// Spirv tools
+#include <SPIRV/GlslangToSpv.h>
+#include <SPIRV/disassemble.h>
+#include <glslang/Public/ShaderLang.h>
+#include <spirv-tools/libspirv.h>
+#include "GlslangWrapper.h"
 
 #include <boost/algorithm/string/regex.hpp>
 #include <boost/algorithm/string/replace.hpp>
@@ -19,10 +20,6 @@
 #include <pwd.h>
 #include <sys/types.h>
 #include <unistd.h>
-
-// Spirv tools
-#include <SPIRV/disassemble.h>
-#include <spirv-tools/libspirv.h>
 
 // WIP spirv-opt support
 #define USE_SPIRV_OPT 0
@@ -80,8 +77,6 @@ std::string template_name_to_fname(const std::string& templateName, ShaderStage 
   // identical but some have ".glsl" which isn't helpful
   return basename.substr(0, basename.find_first_of(".")) + "." + to_extension(stage);
 }
-
-#ifdef HAVE_SPIRV
 
 #if USE_SPIRV_OPT
 // WIP spirv-opt integration
@@ -169,7 +164,6 @@ void write_spirv_artifacts(const std::string& glslString,
     }
   }
 }
-#endif  // HAVE_SPIRV
 
 }  // namespace
 
@@ -182,13 +176,16 @@ class BuilderImpl : public ShaderManager::Builder {
  public:
   explicit BuilderImpl(const std::string& baseTemplateName,
                        const ShaderStage stage,
-                       Requires req = Requires::kNothing,
-                       const std::string& entryPoint = std::string());
-  explicit BuilderImpl(const ConstructionArgs& args);
+                       Requires req,
+                       const std::string& entryPoint,
+                       const bool enableSpirv);
+  explicit BuilderImpl(const ConstructionArgs& args, const bool enableSpirv);
 
   ~BuilderImpl() override;
 
   // from Builder
+  bool isSpirvEnabled() const final;
+
   ShaderStage getShaderStage() const final;
   const std::string& getEntryPoint() const final;
 
@@ -223,6 +220,9 @@ class BuilderImpl : public ShaderManager::Builder {
   Requires _requires;
   std::string _entryPoint;
 
+  // Added for ProjectionShader updating. DO NOT USE
+  bool _enableSpirv;
+
   enum class OpType {
     kAddPreamble,
     kReplaceFirst,
@@ -243,9 +243,7 @@ class BuilderImpl : public ShaderManager::Builder {
   // as both grow more complex. The cache itself should remain opaque outside
   // the compiler infrastructure. For now keeping it tucked away here works fine
   struct Cache {
-#ifdef HAVE_SPIRV
     spirv_t spirv;
-#endif
     std::string glsl;
     bool isValid;
     Cache() : isValid(false) {}
@@ -272,17 +270,21 @@ constexpr char tag_close = '>';
 BuilderImpl::BuilderImpl(const std::string& baseTemplateName,
                          ShaderStage stage,
                          Requires requires,
-                         const std::string& entryPoint)
+                         const std::string& entryPoint,
+                         const bool enableSpirv)
     : _baseTemplateName(baseTemplateName)
     , _shaderStage(stage)
     , _requires(requires)
-    , _entryPoint(entryPoint) {}
+    , _entryPoint(entryPoint)
+    , _enableSpirv(enableSpirv) {}
 
-BuilderImpl::BuilderImpl(const ConstructionArgs& args)
+BuilderImpl::BuilderImpl(const ConstructionArgs& args, const bool enableSpirv)
     : _baseTemplateName(args.templateName)
     , _shaderStage(args.stage)
     , _requires(args.requires)
-    , _entryPoint(args.entryPoint) {}
+    , _entryPoint(args.entryPoint)
+    , _enableSpirv(enableSpirv) {}
+
 BuilderImpl::~BuilderImpl() {}
 
 void BuilderImpl::_addOperator(OpType type,
@@ -299,10 +301,12 @@ void BuilderImpl::_clearCache() {
   _cache.isValid = false;
   _cache.glsl.clear();
   _cache.glsl.shrink_to_fit();
-#ifdef HAVE_SPIRV
   _cache.spirv.resize(0);
   _cache.spirv.shrink_to_fit();
-#endif
+}
+
+bool BuilderImpl::isSpirvEnabled() const {
+  return _enableSpirv;
 }
 
 ShaderStage BuilderImpl::getShaderStage() const {
@@ -425,14 +429,12 @@ str_itr_range get_function_bounds(std::string& codeStr, const std::string& funcN
   return str_itr_range(signature_range.begin(), last_itr);
 }
 
-#ifdef HAVE_SPIRV
 // TODO: string_view all the things
 constexpr char spirv_shader_header[] = R"(#version 450 core
 #extension GL_EXT_shader_explicit_arithmetic_types : enable
 #extension GL_GOOGLE_include_directive : enable
 #extension GL_ARB_gpu_shader_int64 : require
 )";
-#endif
 
 // TODO: string_view
 static std::string glsl_shader_header("#version 450 core\n");
@@ -442,18 +444,19 @@ static std::string glsl_shader_header("#version 450 core\n");
 // ShaderManager
 //
 
-ShaderManager::ShaderManager(LibraryUqPtr library) : _library(std::move(library)) {
+ShaderManager::ShaderManager(LibraryUqPtr library, bool enableSpirv)
+    : _library(std::move(library)), _enableSpirv(enableSpirv) {
   CHECK(_library);
-#ifdef HAVE_SPIRV
   _glslangWrapper = std::make_unique<GlslangWrapper>(*_library);
-#endif
 }
 
 ShaderManager::~ShaderManager() {
-#ifdef HAVE_SPIRV
   _glslangWrapper = nullptr;
-#endif
   _library = nullptr;
+}
+
+bool ShaderManager::isSpirvEnabled() const {
+  return _enableSpirv;
 }
 
 void ShaderManager::init(const std::string& typeDefinesMacro,
@@ -470,19 +473,15 @@ const std::string& ShaderManager::getTemplate(const std::string& internalPath) c
 
 std::pair<std::string, std::string> ShaderManager::_processOperators(
     const Builder& builder,
-    const std::string& templatePrefix,
     SubroutineMap* rebindMap) const {
   const auto impl = dynamic_cast<const BuilderImpl*>(&builder);
   CHECK(impl);
 
-  // Template prefix is just for the base template, and allow pre-pending 'Spirv/'
-  // when building spirv shaders.
-  // TODO(scb): clean this out when we move fully to spirv
-  std::string output = _library->get(templatePrefix + impl->_baseTemplateName);
-  std::string local_preamble;
-
+  std::string output = _enableSpirv ? _library->get("Spirv/" + impl->_baseTemplateName)
+                                    : _library->get(impl->_baseTemplateName);
   CHECK(!output.empty());
 
+  std::string local_preamble;
   using OpType = BuilderImpl::OpType;
   using Pos = BuilderImpl::OpPos;
 
@@ -552,7 +551,7 @@ std::pair<std::string, std::string> ShaderManager::_processOperators(
 
 std::string ShaderManager::buildGlslSubString(const Builder& builder) const {
   // just return the glsl string (no preamble)
-  return _processOperators(builder, std::string(), nullptr).first;
+  return _processOperators(builder, nullptr).first;
 }
 
 std::string ShaderManager::buildGlsl(Builder& builder, bool saveArtifacts) const {
@@ -565,8 +564,7 @@ std::string ShaderManager::buildGlsl(Builder& builder, bool saveArtifacts) const
   impl->_clearCache();
 
   std::string source_base, local_preamble;
-  std::tie(source_base, local_preamble) =
-      _processOperators(builder, std::string(), nullptr);
+  std::tie(source_base, local_preamble) = _processOperators(builder, nullptr);
 
   // Build final string
   if (impl->_requires & Builder::Requires::kTypeDefinesGLSL) {
@@ -586,7 +584,6 @@ std::string ShaderManager::buildGlsl(Builder& builder, bool saveArtifacts) const
   return impl->_cache.glsl;
 }
 
-#ifdef HAVE_SPIRV
 // For Spirv, we generate a Glsl string and a function call replace map. This
 // encapsulates both the kReplaceFuncCall operator and subroutines. These get passed
 // to glslang which first parses the GLSL into parse trees. We then traverse those
@@ -609,8 +606,7 @@ spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
   // Build GLSL string and function bindings
   // TODO(scb): multi-string support in glslangWrapper
   std::string glsl_string, local_preamble;
-  std::tie(glsl_string, local_preamble) =
-      _processOperators(builder, "Spirv/", &func_rebind_map);
+  std::tie(glsl_string, local_preamble) = _processOperators(builder, &func_rebind_map);
 
   // Generate spirv
   impl->_cache.spirv = _glslangWrapper->glslToSpirv(glsl_string,
@@ -654,21 +650,21 @@ spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
 
   return impl->_cache.spirv;
 }
-#endif
 
 ShaderManager::BuilderShPtr ShaderManager::createBuilder(
     const std::string& templateName,
     ShaderStage stage,
     const Builder::Requires requires,
     const std::string& entryPoint) const {
-  return std::make_shared<BuilderImpl>(templateName, stage, requires, entryPoint);
+  return std::make_shared<BuilderImpl>(
+      templateName, stage, requires, entryPoint, _enableSpirv);
 }
 
 ShaderManager::SharedBuilderVector ShaderManager::createSharedBuilderVector(
     const std::vector<Builder::ConstructionArgs>& builderArgs) const {
   std::vector<BuilderShPtr> rtn;
   for (const auto& args : builderArgs) {
-    rtn.push_back(std::make_shared<BuilderImpl>(args));
+    rtn.push_back(std::make_shared<BuilderImpl>(args, _enableSpirv));
   }
   return rtn;
 }
@@ -676,18 +672,17 @@ ShaderManager::SharedBuilderVector ShaderManager::createSharedBuilderVector(
 ShaderManager::BuilderShPtr ShaderManager::cloneBuilder(const Builder& src) const {
   const auto src_impl = dynamic_cast<const BuilderImpl*>(&src);
   CHECK(src_impl);
-  auto clone =
-      std::make_shared<BuilderImpl>(src_impl->_baseTemplateName, src_impl->_shaderStage);
+  auto clone = std::make_shared<BuilderImpl>(src_impl->_baseTemplateName,
+                                             src_impl->_shaderStage,
+                                             src_impl->_requires,
+                                             src_impl->_entryPoint,
+                                             _enableSpirv);
   clone->_opList = src_impl->_opList;
   clone->_subroutineMap = src_impl->_subroutineMap;
-  clone->_requires = src_impl->_requires;
-  clone->_entryPoint = src_impl->_entryPoint;
 
   clone->_cache.isValid = src_impl->_cache.isValid;
-  clone->_cache.glsl = src_impl->_cache.glsl;
-#ifdef HAVE_SPIRV
   clone->_cache.spirv = src_impl->_cache.spirv;
-#endif
+  clone->_cache.glsl = src_impl->_cache.glsl;
 
   return clone;
 }

@@ -14,8 +14,11 @@ namespace GfxDriver {
 
 class ShaderManager {
  public:
-  explicit ShaderManager(LibraryUqPtr library);
+  explicit ShaderManager(LibraryUqPtr library, bool enableSpirv);
   ~ShaderManager();
+
+  //! Check if Spir-V is enabled
+  bool isSpirvEnabled() const;
 
   //! Initialize the ShaderManager. Generally only called by the GfxDriver instance
   void init(const std::string& typeDefinesMacro, const std::string& extensionStr);
@@ -61,6 +64,9 @@ class ShaderManager {
     };
 
     virtual ~Builder() {}
+
+    // Needed purely for projection shaders
+    virtual bool isSpirvEnabled() const = 0;
 
     // Get the pipeline stage being built
     virtual ShaderStage getShaderStage() const = 0;
@@ -187,11 +193,9 @@ class ShaderManager {
   // TODO(scb) remove these when possible
   SubroutineMap mergeSubroutineMaps(const SharedBuilderVector& builders) const;
 
-#ifdef HAVE_SPIRV
   // Process operators, invoke glslang, and return a spirv binary suitable for final
   // specialization (OpenGL spirv only, no Vulkan rules yet).
   spirv_t buildSpirv(Builder& builder, bool saveArtifacts = false) const;
-#endif
 
   // No default ctor / no copy
   ShaderManager() = delete;
@@ -202,14 +206,12 @@ class ShaderManager {
   LibraryUqPtr _library;
   std::string _typeDefinesMacro;
   std::string _extensionStr;
+  bool _enableSpirv;
 
-#ifdef HAVE_SPIRV
   GlslangWrapperUqPtr _glslangWrapper;
-#endif
 
   // <source, preamble>
   std::pair<std::string, std::string> _processOperators(const Builder& builder,
-                                                        const std::string& templatePrefix,
                                                         SubroutineMap* rebindMap) const;
 
   void _serializeBuilder(const Builder& builder, const std::string& filename) const;

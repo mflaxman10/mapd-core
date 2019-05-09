@@ -631,9 +631,10 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
     // NOTE: the ibo will be bound with the vao object
     glContext->bindVertexArray(itr->second.vaoPtr);
     _bindUniformProperties(itr->second.shaderPtr.get(), _usedFillPropsConst, true);
-#ifndef HAVE_SPIRV
-    itr->second.shaderPtr->bindSubroutines();
-#endif
+
+    if (!_ctx.getShaderManager().isSpirvEnabled()) {
+      itr->second.shaderPtr->bindSubroutines();
+    }
 
     auto indvbo_polys = polyTable->getGLIndirectDrawVertexBuffer_polys(gpuId).lock();
     auto indvbo_bounds = polyTable->getGLIndirectDrawVertexBuffer_bounds(gpuId).lock();
@@ -752,9 +753,9 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
     _bindUniformProperties(
         itr->second.strokeShaderPtr.get(), _usedStrokePropsConst, false);
 
-#ifndef HAVE_SPIRV
-    itr->second.strokeShaderPtr->bindSubroutines();
-#endif
+    if (!_ctx.getShaderManager().isSpirvEnabled()) {
+      itr->second.strokeShaderPtr->bindSubroutines();
+    }
 
     auto indvbo_lines = polyTable->getGLIndirectDrawVertexBuffer_lines(gpuId).lock();
     CHECK(indvbo_lines);

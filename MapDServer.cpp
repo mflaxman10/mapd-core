@@ -265,8 +265,10 @@ class MapDProgramOptions {
   MapDParameters mapd_parameters;
 #ifdef HAVE_RENDERING
   bool enable_rendering = true;
+  bool enable_spirv = true;
 #else
   bool enable_rendering = false;
+  bool enable_spirv = false;
 #endif  // HAVE_RENDERING
   bool enable_watchdog = true;
   bool enable_dynamic_watchdog = false;
@@ -665,6 +667,12 @@ void MapDProgramOptions::fillAdvancedOptions() {
           ->default_value(g_enable_smem_group_by)
           ->implicit_value(true),
       "Enable using GPU shared memory for some GROUP BY queries.");
+#ifdef HAVE_RENDERING
+  developer_desc.add_options()(
+      "enable-spirv",
+      po::value<bool>(&enable_spirv)->default_value(enable_spirv)->implicit_value(true),
+      "Enable using Spir-V for renderer shaders.");
+#endif  // HAVE_RENDERING
   developer_desc.add_options()("enable-window-functions",
                                po::value<bool>(&g_enable_window_functions)
                                    ->default_value(g_enable_window_functions)
@@ -1078,6 +1086,7 @@ int main(int argc, char** argv) {
                                      prog_config_opts.read_only,
                                      prog_config_opts.allow_loop_joins,
                                      prog_config_opts.enable_rendering,
+                                     prog_config_opts.enable_spirv,
                                      prog_config_opts.render_mem_bytes,
                                      prog_config_opts.render_poly_cache_bytes,
                                      prog_config_opts.num_gpus,

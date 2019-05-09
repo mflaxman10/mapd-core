@@ -39,7 +39,7 @@ class TFindFuncsVisitor : public glslang::TIntermTraverser {
       , _funcMap(funcMap) {}
   ~TFindFuncsVisitor() override {}
 
-  bool visitAggregate(glslang::TVisit visit, glslang::TIntermAggregate* node) {
+  bool visitAggregate(glslang::TVisit visit, glslang::TIntermAggregate* node) override {
     if (node->getOp() == glslang::EOpFunction) {
       if (visit == glslang::EvPreVisit) {
         // Node is the calling function definition aggregate

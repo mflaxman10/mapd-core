@@ -41,6 +41,7 @@ class MapDRenderHandler {
                     const size_t render_poly_cache_bytes,
                     const int num_gpus,
                     const int start_gpu,
+                    const bool enable_spirv,
                     const MapDParameters mapd_parameters);
 
   void disconnect(const TSessionId& session);

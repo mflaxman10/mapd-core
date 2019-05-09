@@ -40,7 +40,7 @@ std::string ProjectionShader::getFunctionBody() const {
   return body_;
 }
 
-std::string ProjectionShader::getDecl() const {
+std::string ProjectionShader::getDecl(const bool enableSpirv) const {
   std::string ret;
 
   for (auto& defineStr : defines_) {
@@ -50,11 +50,11 @@ std::string ProjectionShader::getDecl() const {
 
   // TODO(scb): Builder should handle UBO and tag
   if (uniforms_.size()) {
-#ifndef HAVE_SPIRV
-    ret += "layout(std140) uniform PROJECTION_UBO_TYPE_<uniqueUboSuffix> {\n";
-#else
-    ret += "layout(std140) uniform PROJECTION_UBO_TYPE_" + name_ + " {\n";
-#endif
+    if (enableSpirv) {
+      ret += "layout(std140) uniform PROJECTION_UBO_TYPE_" + name_ + " {\n";
+    } else {
+      ret += "layout(std140) uniform PROJECTION_UBO_TYPE_<uniqueUboSuffix> {\n";
+    }
     for (auto& uniformStr : uniforms_) {
       ret += "  " + uniformStr + "\n";
     }

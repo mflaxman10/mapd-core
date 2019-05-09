@@ -864,7 +864,7 @@ void BaseMark::_insertAccumulationShaderCode(ShaderBuilder& fragBuilder) {
     auto accum_render = scale_ptr->getAccumRender();
     CHECK(accum_render);
     fragBuilder.replaceFunctionDefinition(
-        "getFragColor", accum_render->get1stPassFragSrc(), true);
+        "getFragColor", accum_render->get1stPassFragSrc(fragBuilder), true);
   }
 }
 
@@ -1521,12 +1521,12 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
     }
   }
 
-#ifndef HAVE_SPIRV
-  for (auto& builder : builders) {
-    builder->replaceTagWithTemplate("colorConvertSubroutines",
-                                    "Marks/colorConvertSubroutines.glsl");
+  if (!_ctx.getShaderManager().isSpirvEnabled()) {
+    for (auto& builder : builders) {
+      builder->replaceTagWithTemplate("colorConvertSubroutines",
+                                      "Marks/colorConvertSubroutines.glsl");
+    }
   }
-#endif
 
   // Now update id properties
   if (_ctx.doHitTest() && _ids.size()) {

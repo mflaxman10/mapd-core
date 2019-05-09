@@ -19,7 +19,7 @@ class ProjectionShader {
   std::string getFunctionDeclaration(const std::string& funcName,
                                      const std::string& returnType) const;
   std::string getFunctionBody() const;
-  std::string getDecl() const;
+  std::string getDecl(const bool enableSpirv) const;
 
   operator std::string() const;
 

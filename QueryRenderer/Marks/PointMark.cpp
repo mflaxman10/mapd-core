@@ -321,9 +321,9 @@ bool PointMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpu
   }
 
   _bindUniformProperties(itr->second.shaderPtr.get());
-#ifndef HAVE_SPIRV
-  itr->second.shaderPtr->bindSubroutines();
-#endif
+  if (!_ctx.getShaderManager().isSpirvEnabled()) {
+    itr->second.shaderPtr->bindSubroutines();
+  }
 
   // TODO(croot): render state stack -- push/pop
   glContext->enable(GL_PROGRAM_POINT_SIZE);

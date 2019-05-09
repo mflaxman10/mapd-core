@@ -624,6 +624,7 @@ MapDRenderHandler::MapDRenderHandler(MapDHandler* mapd_handler,
                                      const size_t render_poly_cache_bytes,
                                      const int num_gpus,
                                      const int start_gpu,
+                                     const bool enable_spirv,
                                      const MapDParameters mapd_parameters)
     : mapd_handler_(mapd_handler), mapd_parameters_(mapd_parameters) {
 #ifdef HAVE_RENDERING
@@ -637,6 +638,7 @@ MapDRenderHandler::MapDRenderHandler(MapDHandler* mapd_handler,
         mapd_handler->data_mgr_->getCudaMgr(),
         (leaf_aggregator.leafCount() > 0 ? 1 : num_gpus),
         start_gpu,
+        enable_spirv,
         render_mem_bytes,
         render_poly_cache_bytes,
         500,

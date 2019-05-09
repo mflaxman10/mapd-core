@@ -178,6 +178,7 @@ class GLShader : public GLResource {
   ShaderStorageBlockAttrMap _shaderStorageBlockAttrs;
   AttrMap _vertexAttrs;
 
+  // GLSL
   std::string _getShaderSource(const gl::GLuint shaderId) const;
   gl::GLint _compileShader(const gl::GLuint shaderId,
                            const std::string& shaderSrc,
@@ -186,19 +187,21 @@ class GLShader : public GLResource {
   void _initResource(const std::string& vertSrc,
                      const std::string& fragSrc,
                      const std::string& geomSrc = "");
-#ifdef HAVE_SPIRV
+
+  // Spir-V
   void _compileShader(const gl::GLuint shaderId,
                       const spirv_t& spirv,
                       const std::string& entryPoint);
   void _initResource(const std::array<spirv_t, 3>& spirv,
                      const std::array<std::string, 3>& entryPoints);
-#endif
+
+  // Create / destroy GLShader
   void _initResource(ShaderManager::SharedBuilderVector& builders);
   void _clone(GLShader& dest);
-
   void _cleanupResource() final;
   void _makeEmpty() final;
 
+  // Reflection
   void _setupUniformBlocksAndAttrs(GLShaderShPtr& rsrcPtr);
   void _setupShaderStorageBlocksAndAttrs(GLShaderShPtr& rsrcPtr);
   void _setupVertexAttrs();

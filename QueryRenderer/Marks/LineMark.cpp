@@ -462,9 +462,10 @@ void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
       prop->bindUniformScaleToRenderer(activeShader);
     }
   }
-#ifndef HAVE_SPIRV
-  activeShader->bindSubroutines();
-#endif
+
+  if (!_ctx.getShaderManager().isSpirvEnabled()) {
+    activeShader->bindSubroutines();
+  }
 
   BaseMark::_bindIDPropUniformAttributes(activeShader);
   BaseMark::_bindUniformProperties(activeShader);

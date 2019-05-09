@@ -63,7 +63,7 @@ class ScaleAccumRender {
   ScaleShaderUpdateFlags updateScaleShaderBuilder(
       const BaseScaleRef* scaleRef,
       ::GfxDriver::ShaderManager::Builder& builder) const;
-  std::string get1stPassFragSrc();
+  std::string get1stPassFragSrc(::GfxDriver::ShaderManager::Builder& builder);
 
   void bindScaleSubroutines(::GfxDriver::ShaderManager::Builder& builder);
 
@@ -145,11 +145,9 @@ class ScaleAccumRender {
   std::unique_ptr<AnyDataType> _pctMarginValPtr;
   bool _pctAccumChanged;
 
-// Subroutine maps for non-spirv mode
-#ifndef HAVE_SPIRV
+  // Subroutine maps for non-spirv mode
   GfxDriver::SubroutineMap _subroutineMap_Single;
   GfxDriver::SubroutineMap _subroutineMap_Multi;
-#endif
 
   // using this bool to determine whether the gpu resources for an accumulator
   // scale were just built in the current render configuration update.

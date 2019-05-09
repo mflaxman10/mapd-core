@@ -425,12 +425,6 @@ std::string BaseScale::getGLSLCode(const BaseScaleRef* refPtr,
     template_name = get_scale_shader_template_name(scale_shader_type);
   }
 
-#ifdef HAVE_SPIRV
-  // Using spirv, be sure to grab the appropriate template.
-  // TODO(scb): Drop this once we always use the spirv friendly templates
-  template_name = "Spirv/" + template_name;
-#endif
-
   // ShaderStage is irrelevant here, but is a required parameter.
   // TODO(scb): Ultimately we should be able to add this as a child component
   // to the primary builder. There are several approaches to that, but I prefer

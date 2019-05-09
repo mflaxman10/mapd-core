@@ -247,7 +247,6 @@ void GLShader::_initResource(const std::string& vertSrc,
   setUsable();
 }
 
-#ifdef HAVE_SPIRV
 void GLShader::_compileShader(const gl::GLuint shaderId,
                               const spirv_t& spirv,
                               const std::string& entryPoint) {
@@ -302,37 +301,36 @@ void GLShader::_initResource(const std::array<spirv_t, 3>& spirv,
 
   setUsable();
 }
-#endif
 
 void GLShader::_initResource(ShaderManager::SharedBuilderVector& builders) {
   _builderPtrs = builders;
   auto const& shader_mgr = getResourceManager().getShaderManager();
 
-#ifdef HAVE_SPIRV
-  // TODO(scb): this is an unnecessary copy of the spirv, which is stored in
-  // the builder cache. The safest solution is to simply wrap the Builder's spirv cache
-  // with a shared_ptr and return that instead.
-  std::array<spirv_t, 3> spirv;
-  std::array<std::string, 3> entryPoints;
-  for (size_t i = 0; i < _builderPtrs.size(); ++i) {
-    if (_builderPtrs[i] != nullptr) {
-      spirv[i] = shader_mgr.buildSpirv(*_builderPtrs[i]);
-      entryPoints[i] = _builderPtrs[i]->getEntryPoint();
+  if (shader_mgr.isSpirvEnabled()) {
+    // TODO(scb): this is an unnecessary copy of the spirv, which is stored in
+    // the builder cache. The safest solution is to simply wrap the Builder's spirv cache
+    // with a shared_ptr and return that instead.
+    std::array<spirv_t, 3> spirv;
+    std::array<std::string, 3> entryPoints;
+    for (size_t i = 0; i < _builderPtrs.size(); ++i) {
+      if (_builderPtrs[i] != nullptr) {
+        spirv[i] = shader_mgr.buildSpirv(*_builderPtrs[i]);
+        entryPoints[i] = _builderPtrs[i]->getEntryPoint();
+      }
     }
-  }
-  _initResource(spirv, entryPoints);
-#else
-  // TODO(scb): this is an unnecessary copy of the GLSL. See above.
-  std::array<std::string, 3> shader_src;
-  for (size_t i = 0; i < _builderPtrs.size(); ++i) {
-    if (_builderPtrs[i] != nullptr) {
-      shader_src[i] = shader_mgr.buildGlsl(*_builderPtrs[i]);
+    _initResource(spirv, entryPoints);
+  } else {
+    // TODO(scb): this is an unnecessary copy of the GLSL. See above.
+    std::array<std::string, 3> shader_src;
+    for (size_t i = 0; i < _builderPtrs.size(); ++i) {
+      if (_builderPtrs[i] != nullptr) {
+        shader_src[i] = shader_mgr.buildGlsl(*_builderPtrs[i]);
+      }
     }
+    _initResource(shader_src[0], shader_src[1], shader_src[2]);
+    auto subroutineMap = shader_mgr.mergeSubroutineMaps(_builderPtrs);
+    setSubroutines(subroutineMap);
   }
-  _initResource(shader_src[0], shader_src[1], shader_src[2]);
-  auto subroutineMap = shader_mgr.mergeSubroutineMaps(_builderPtrs);
-  setSubroutines(subroutineMap);
-#endif
 }
 
 void GLShader::_clone(GLShader& dest) {
@@ -340,21 +338,21 @@ void GLShader::_clone(GLShader& dest) {
   DeviceContext::ContextGuard ctx_guard(&dest._deviceCtx, true);
   dest._initResource(_builderPtrs);
 
-#ifndef HAVE_SPIRV
-  // Copy subroutine attr map
-  dest._uniformSubroutineAttrs.clear();
-  for (const auto& itr : _uniformSubroutineAttrs) {
-    const auto& attr = *itr.second;
-    dest._uniformSubroutineAttrs.emplace(
-        attr.subroutineName,
-        std::make_unique<UniformSubroutineAttrInfo>(attr.subroutineName,
-                                                    attr.size,
-                                                    attr.location,
-                                                    attr.index,
-                                                    attr.shaderStage,
-                                                    attr.compatibleSubroutines));
+  if (!getResourceManager().getShaderManager().isSpirvEnabled()) {
+    // Copy subroutine attr map
+    dest._uniformSubroutineAttrs.clear();
+    for (const auto& itr : _uniformSubroutineAttrs) {
+      const auto& attr = *itr.second;
+      dest._uniformSubroutineAttrs.emplace(
+          attr.subroutineName,
+          std::make_unique<UniformSubroutineAttrInfo>(attr.subroutineName,
+                                                      attr.size,
+                                                      attr.location,
+                                                      attr.index,
+                                                      attr.shaderStage,
+                                                      attr.compatibleSubroutines));
+    }
   }
-#endif
 }
 
 void GLShader::_setupVertexAttrs() {
@@ -508,23 +506,23 @@ void GLShader::_setupUniformBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
   for (GLuint i = 0; i < static_cast<GLuint>(numAttrs); ++i) {
     MAPD_CHECK_GL_ERROR(glGetActiveUniformName(_programId, i, 512, NULL, attrName));
 
-#if HAVE_SPIRV
-    // OpenGL spirv using NVidia's driver retains the block name while standard OpenGL
-    // does not. If we intend to keep this workaround long term it will need to be
-    // validated against other drivers since the opengl_spirv extensiondoes not mandate
-    // any specific behavior in this regard (spirv doesn't require any decorators)
     std::string attrFullNameStr;
-    std::string tempName(attrName);
-    std::size_t pos = tempName.find(".");
-    if (pos != tempName.npos) {
-      attrFullNameStr = tempName.substr(pos + 1);
+    if (getResourceManager().getShaderManager().isSpirvEnabled()) {
+      // OpenGL spirv using NVidia's driver retains the block name while standard OpenGL
+      // does not. If we intend to keep this workaround long term it will need to be
+      // validated against other drivers since the opengl_spirv extensiondoes not mandate
+      // any specific behavior in this regard (spirv doesn't require any decorators)
+      std::string tempName(attrName);
+      std::size_t pos = tempName.find(".");
+      if (pos != tempName.npos) {
+        attrFullNameStr = tempName.substr(pos + 1);
+      } else {
+        // since all uniforms should be in buffers is this an error?
+        attrFullNameStr = tempName;
+      }
     } else {
-      // since all uniforms should be in buffers is this an error?
-      attrFullNameStr = tempName;
+      attrFullNameStr = attrName;
     }
-#else
-    std::string attrFullNameStr(attrName);
-#endif
 
     if (boost::algorithm::ends_with(attrFullNameStr, "[0]")) {
       attrFullNameStr.erase(attrFullNameStr.size() - 3, 3);
@@ -676,23 +674,23 @@ void GLShader::_setupShaderStorageBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
     MAPD_CHECK_GL_ERROR(glGetProgramResourceName(
         _programId, GL_BUFFER_VARIABLE, bufferVariableIndex, 512, nullptr, attrName));
 
-#if HAVE_SPIRV
-    // OpenGL spirv using NVidia's driver retains the block name while standard OpenGL
-    // does not. If we intend to keep this workaround long term it will need to be
-    // validated against other drivers since the opengl_spirv extensiondoes not mandate
-    // any specific behavior in this regard (spirv doesn't require any decorators)
     std::string attrNameStr;
-    std::string tempName(attrName);
-    std::size_t pos = tempName.find(".");
-    if (pos != tempName.npos) {
-      attrNameStr = tempName.substr(pos + 1);
+    if (getResourceManager().getShaderManager().isSpirvEnabled()) {
+      // OpenGL spirv using NVidia's driver retains the block name while standard OpenGL
+      // does not. If we intend to keep this workaround long term it will need to be
+      // validated against other drivers since the opengl_spirv extensiondoes not mandate
+      // any specific behavior in this regard (spirv doesn't require any decorators)
+      std::string tempName(attrName);
+      std::size_t pos = tempName.find(".");
+      if (pos != tempName.npos) {
+        attrNameStr = tempName.substr(pos + 1);
+      } else {
+        // since all uniforms should be in buffers is this an error?
+        attrNameStr = tempName;
+      }
     } else {
-      // since all uniforms should be in buffers is this an error?
-      attrNameStr = tempName;
+      attrNameStr = attrName;
     }
-#else
-    std::string attrNameStr(attrName);
-#endif
 
     // get type and size
     const GLenum properties3[2] = {GL_TYPE, GL_ARRAY_SIZE};

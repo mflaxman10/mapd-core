@@ -610,17 +610,21 @@ uint32_t ScaleAccumRender::_getNumTextures() {
   return convertNumValsToNumTextures(_numVals, _type);
 }
 
-std::string ScaleAccumRender::get1stPassFragSrc() {
-#ifndef HAVE_SPIRV
-  std::string fragSrc =
-      _ctx.getShaderManager().getTemplate("Scales/accumulatorScale_1stPass.frag");
-#else
-  std::string fragSrc =
-      _ctx.getShaderManager().getTemplate("Spirv/Scales/accumulatorScale_1stPass.frag");
-#endif
+std::string ScaleAccumRender::get1stPassFragSrc(ShaderManager::Builder& builder) {
+  // TODO(scb): make this work through the builder
+  std::string fragSrc;
+  auto const& shader_mgr = _ctx.getShaderManager();
 
-  boost::replace_all(fragSrc, "<name>", _prntScale.getName());
-  boost::replace_all(fragSrc, "<numAccumTextures>", std::to_string(_getNumTextures()));
+  if (shader_mgr.isSpirvEnabled()) {
+    fragSrc = shader_mgr.getTemplate("Spirv/Scales/accumulatorScale_1stPass.frag");
+  } else {
+    fragSrc = shader_mgr.getTemplate("Scales/accumulatorScale_1stPass.frag");
+  }
+
+  builder.makeTag("name");
+  boost::replace_all(fragSrc, builder.makeTag("name"), _prntScale.getName());
+  boost::replace_all(
+      fragSrc, builder.makeTag("numAccumTextures"), std::to_string(_getNumTextures()));
 
   return fragSrc;
 }
@@ -770,11 +774,11 @@ void ScaleAccumRender::render(OpenGLContext* glContext,
   accum_shader->setUniformAttribute<float>("maxStdDev",
                                            static_cast<float>(_numMaxStdDev));
 
-#ifndef HAVE_SPIRV
-  accum_shader->setSubroutines(compTxArrayPtr ? _subroutineMap_Multi
-                                              : _subroutineMap_Single);
-  accum_shader->bindSubroutines();  // Non-spirv only
-#endif
+  if (!_ctx.getShaderManager().isSpirvEnabled()) {
+    accum_shader->setSubroutines(compTxArrayPtr ? _subroutineMap_Multi
+                                                : _subroutineMap_Single);
+    accum_shader->bindSubroutines();  // Non-spirv only
+  }
 
   _prntScale.bindAccumulatorColors(*accum_shader, "inColors");
 
@@ -890,10 +894,10 @@ ScaleAccumRender::ShaderBuilderPair ScaleAccumRender::_get2ndPassShaderBuilders(
   builders_multi[1]->addSubroutineBinding(
       "getAccumulatedCnt", "getTxArrayAccumulatedCnt", true);
 
-#ifndef HAVE_SPIRV
-  _subroutineMap_Single = builders[1]->getSubroutineMap();
-  _subroutineMap_Multi = builders_multi[1]->getSubroutineMap();
-#endif
+  if (!shader_mgr.isSpirvEnabled()) {
+    _subroutineMap_Single = builders[1]->getSubroutineMap();
+    _subroutineMap_Multi = builders_multi[1]->getSubroutineMap();
+  }
 
   return std::make_pair(std::move(builders), std::move(builders_multi));
 }

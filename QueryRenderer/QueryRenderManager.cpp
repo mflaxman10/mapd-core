@@ -236,6 +236,7 @@ void QueryRenderManager::ChangeLastRenderTime::operator()(RenderSessionInfo& sd)
 QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
                                        const int num_gpus,
                                        const int start_gpu,
+                                       const bool enable_spirv,
                                        const size_t render_mem_bytes,
                                        const size_t render_poly_cache_bytes,
                                        const size_t render_cache_limit,
@@ -265,15 +266,16 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
   _gfxDriverPtr = std::make_unique<::GfxDriver::DriverInstance>(
       ::GfxDriver::DriverType::OpenGL, static_cast<uint32_t>(start_gpu));
 
-  _shaderMgrPtr = std::make_unique<GfxDriver::ShaderManager>(std::move(shaderLibraryPtr));
+  if (enable_spirv) {
+    RUNTIME_EX_ASSERT(_gfxDriverPtr->queryCapability(GfxDriver::DriverCapability::SpirV),
+                      "Current GfxDriver, " + _gfxDriverPtr->getName() +
+                          ", does not support required capability: SpirV.");
+  }
+
+  _shaderMgrPtr = std::make_unique<GfxDriver::ShaderManager>(std::move(shaderLibraryPtr),
+                                                             enable_spirv);
 
   _gfxDriverPtr->initShaderManager(*_shaderMgrPtr);
-
-#ifdef HAVE_SPIRV
-  RUNTIME_EX_ASSERT(_gfxDriverPtr->queryCapability(GfxDriver::DriverCapability::SpirV),
-                    "Current GfxDriver, " + _gfxDriverPtr->getName() +
-                        ", does not support required capability: SpirV.");
-#endif
 
 #ifdef HAVE_VULKAN
   // Temporary dual driver for Vulkan development
@@ -288,6 +290,7 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
   LOG(INFO) << "QueryRenderManager initialized for rendering...";
   LOG(INFO) << "  Start GPU          " << start_gpu;
   LOG(INFO) << "  Num GPUs           " << num_gpus;
+  LOG(INFO) << "  Spir-V Enabled     " << enable_spirv;
   LOG(INFO) << "  Render Cache Limit " << render_cache_limit;
   LOG(INFO) << "  Render Mem (bytes) " << render_mem_bytes;
   LOG(INFO) << "  Poly Cache (bytes) " << render_poly_cache_bytes;

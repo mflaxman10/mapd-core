@@ -115,7 +115,7 @@ std::string transform_to_poly_render_query(const std::string& query_str,
   return result;
 }
 
-OptionalStr inject_poly_columns_for_render(
+std::pair<OptionalStr, bool> inject_poly_columns_for_render(
     const Executor& executor,
     const std::string& sql_str,
     const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& target_entries) {
@@ -124,6 +124,33 @@ OptionalStr inject_poly_columns_for_render(
   // it renderable. NOTE: injected columns follow a specific naming syntax:
   //   1) <poly column>_bounds
   //   2) <poly column>_render_group
+  //
+  // NOTE: as of release 4.7, the geo-join group by query generated from immerse is likely
+  // going to look something like the following:
+  //
+  // WITH colors
+  //      AS (SELECT contributions.contributor_zipcode AS key0,
+  //                 Avg(amount)                       AS color_value
+  //          FROM   contributions
+  //          GROUP  BY key0)
+  // SELECT zipcodes_2017.rowid AS rowid,
+  //        colors.key0         AS key0
+  // FROM   zipcodes_2017,
+  //        colors
+  // WHERE  ( zipcodes_2017.zcta5ce10 = colors.key0 )
+  //        AND ( St_xmax(zipcodes_2017.omnisci_geo) >= -91.61283200628863
+  //              AND St_xmin(zipcodes_2017.omnisci_geo) <= -90.65098959724764
+  //              AND St_ymax(zipcodes_2017.omnisci_geo) >= 47.14437950997379
+  //              AND St_ymin(zipcodes_2017.omnisci_geo) <= 47.817651039293935 );
+  //
+  // We now need to handle the WITH clause appropriately.
+  //
+  // This query can ultimately be run in-situ because the last query stage is just a
+  // simple projection. However, hit-testing it will be an issue, so it will need to be
+  // forced to run non-in-situ until we have some better mechanics in place to determine
+  // whether or not this query will be hit-tested against.
+  //
+  bool force_non_insitu = false;
 
   // map used to store unvisited columns. Order shouldn't matter
   std::unordered_set<Analyzer::TargetEntry*> unvisited_polys;
@@ -146,14 +173,20 @@ OptionalStr inject_poly_columns_for_render(
 
   if (unvisited_polys.size()) {
     std::smatch select_match;
-    std::regex_search(sql_str,
-                      select_match,
-                      std::regex(R"regex(^(\s*select\s+)(.*?)(\s+from\s*.*))regex",
-                                 std::regex_constants::icase));
-    RUNTIME_EX_ASSERT(
-        !select_match.empty(),
-        "Invalid sql \"" + sql_str + "\". Only SELECT render queries are supported.");
-    auto proj_str = std::string(select_match[2]);
+
+    std::regex_search(
+        sql_str,
+        select_match,
+        std::regex(
+            R"regex(^\s*(With\s+(\w+\s+AS \((.*?)\)),{0,1}){0,1}(\s*select\s+)(.*?)(\s+from\s*.*))regex",
+            std::regex_constants::icase));
+
+    RUNTIME_EX_ASSERT(!select_match.empty(),
+                      "Invalid sql \"" + sql_str +
+                          "\". Only WITH/SELECT render queries are supported.");
+    auto& proj_sub_match = select_match[5];
+    auto& with_match = select_match[1];
+    auto proj_str = std::string(proj_sub_match);
     bool injected_sql{false};
     for (auto target_entry : unvisited_polys) {
       const auto& col_name = target_entry->get_resname();
@@ -235,6 +268,12 @@ OptionalStr inject_poly_columns_for_render(
           cols_to_check.insert({col_name + "_ymin", "ST_YMin"});
           cols_to_check.insert({col_name + "_ymax", "ST_YMax"});
           do_sample = true;
+        } else if (with_match.matched) {
+          cols_to_check.insert({col_name + "_xmin", "ST_XMin"});
+          cols_to_check.insert({col_name + "_xmax", "ST_XMax"});
+          cols_to_check.insert({col_name + "_ymin", "ST_YMin"});
+          cols_to_check.insert({col_name + "_ymax", "ST_YMax"});
+          force_non_insitu = true;
         } else {
           cols_to_check.insert({col_name + "_bounds", "OmniSci_Geo_PolyBoundsPtr"});
         }
@@ -275,11 +314,13 @@ OptionalStr inject_poly_columns_for_render(
       }
     }
     if (injected_sql) {
-      return select_match.prefix().str() + select_match[1].str() + proj_str +
-             select_match[3].str() + select_match.suffix().str();
+      auto sql_str_copy = sql_str;
+      auto pos = proj_sub_match.first - sql_str.begin();
+      return std::make_pair(sql_str_copy.replace(pos, proj_sub_match.length(), proj_str),
+                            force_non_insitu);
     }
   }
-  return OptionalStr();
+  return std::make_pair(OptionalStr(), force_non_insitu);
 }  // namespace
 }  // namespace
 
@@ -1368,7 +1409,17 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
   }
 
   if (executeQuery) {
+    bool force_non_insitu = false;
     bool use_legacy_render = true;
+    auto execute_poly_query = [&] {
+      if (use_legacy_render && _ctx.isAggregatorRender()) {
+        throw std::runtime_error(
+            "Legacy poly rendering on distributed is not supported. Please use a "
+            "query that uses the multi-polygon geo column.");
+      }
+      _runQueryAndInitResources(
+          _ctx.getRootGpuCache(), true, &json_loc, use_legacy_render || force_non_insitu);
+    };
 
     // TODO(croot): do we only need to build the override sql
     // when executeQuery is true, or do we need to build it when
@@ -1425,7 +1476,7 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
           json_loc.getMember(JSONSchema_v1::Data::kEnableInSituPolysProp);
       use_legacy_render = !enable_insitu_loc.isValid();
       if (use_legacy_render && !_sqlQueryStrOverride) {
-        _sqlQueryStrOverride = inject_poly_columns_for_render(
+        std::tie(_sqlQueryStrOverride, force_non_insitu) = inject_poly_columns_for_render(
             *executor, _sqlQueryStr, renderParseInfo.target_entries);
         if (_sqlQueryStrOverride) {
           use_legacy_render = false;
@@ -1462,12 +1513,10 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
           _queryCachePtr = nullptr;
         }
       } else {
-        _runQueryAndInitResources(
-            _ctx.getRootGpuCache(), true, &json_loc, use_legacy_render);
+        execute_poly_query();
       }
     } else {
-      _runQueryAndInitResources(
-          _ctx.getRootGpuCache(), true, &json_loc, use_legacy_render);
+      execute_poly_query();
     }
   } else {
     LOG_IF(WARNING,
@@ -1493,11 +1542,10 @@ const std::string& SqlQueryPolyDataTableJSON::_getSqlStrToUseRef() const {
   return (_sqlQueryStrOverride ? *_sqlQueryStrOverride : _sqlQueryStr);
 }
 
-bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(
-    const RootCache& qrmGpuCache,
-    bool isInitializing,
-    const JSONLocation* json_loc,
-    const bool force_noninsitu_render) {
+bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(const RootCache& qrmGpuCache,
+                                                          bool isInitializing,
+                                                          const JSONLocation* json_loc,
+                                                          const bool force_non_insitu) {
   bool query_execd = false;
   if (!_justInitialized) {
     // first run the sql query, then initialize resources
@@ -1519,7 +1567,7 @@ bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(
     }
 
     const auto prev_in_situ = _query_was_in_situ;
-    query_execd = _executeQuery(json_loc, _sqlQueryStrOverride, force_noninsitu_render);
+    query_execd = _executeQuery(json_loc, _sqlQueryStrOverride, force_non_insitu);
     _queryTypeChanged = _query_was_in_situ != prev_in_situ;
 
     if (_query_was_in_situ) {

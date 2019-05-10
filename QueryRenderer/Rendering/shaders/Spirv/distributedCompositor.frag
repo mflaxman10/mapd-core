@@ -50,7 +50,7 @@ void compositeAccumulatorIds() {
 
 void main() {
   if (functionSelector == COMP_FUNC_COLOR) {
-    compositeColor()
+    compositeColor();
   } else {
     compositeAccumulatorIds();
   }

@@ -42,7 +42,7 @@ DriverInstance::DriverInstance(DriverType type, uint32_t start_gpu)
 
     case DriverType::Vulkan:
 #ifdef HAVE_VULKAN
-      _driverPtr = std::make_unique<Vulkan::VulkanDriver>();
+      _driverPtr = std::make_unique<Vulkan::VulkanDriver>(start_gpu);
 #else
       THROW_RUNTIME_EX("Vulkan is not supported in this build");
 #endif

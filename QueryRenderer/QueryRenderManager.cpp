@@ -278,11 +278,12 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
   _gfxDriverPtr->initShaderManager(*_shaderMgrPtr);
 
 #ifdef HAVE_VULKAN
+  RUNTIME_EX_ASSERT(enable_spirv, "Vulkan requires spir-v to be enabled");
   // Temporary dual driver for Vulkan development
   _initVulkanDriver(static_cast<uint32_t>(start_gpu));
 
   // uncomment to force test destruction
-  //_destroyVulkanDriver();
+  _destroyVulkanDriver();
 #endif
 
   _gpuCache.init(this, *_gfxDriverPtr);
@@ -318,7 +319,7 @@ void QueryRenderManager::_initVulkanDriver(uint32_t startGpu) {
       });
 #endif
   _vkShaderMgrPtr =
-      std::make_unique<GfxDriver::ShaderManager>(std::move(shaderLibraryPtr));
+      std::make_unique<GfxDriver::ShaderManager>(std::move(shaderLibraryPtr), true);
   _vkDriverPtr = std::make_unique<::GfxDriver::DriverInstance>(
       ::GfxDriver::DriverType::Vulkan, startGpu);
 }

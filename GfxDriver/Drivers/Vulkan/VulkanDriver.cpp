@@ -9,7 +9,7 @@
 namespace GfxDriver {
 namespace Vulkan {
 
-VulkanDriver::VulkanDriver() {
+VulkanDriver::VulkanDriver(uint32_t start_gpu) {
   _platformPtr = std::make_unique<Platform>();
   CHECK(_platformPtr);
 
@@ -69,7 +69,7 @@ class VulkanDeviceContextStub : public DeviceContext {
   void _makeInactiveImpl() final {}
 
  private:
-  void _createResourceManager() final {}
+  void _createResourceManager(const ShaderManager& shaderMgr) final {}
 };
 
 // From BaseDriver

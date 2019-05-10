@@ -12,14 +12,16 @@ namespace Vulkan {
  * */
 class VulkanDriver : public BaseDriver {
  public:
-  VulkanDriver();
-  virtual ~VulkanDriver();
+  explicit VulkanDriver(uint32_t startGpu);
+  ~VulkanDriver() override;
 
   // from BaseDriver
   std::string getName() const final { return "Vulkan"; }
 
   uint32_t getNumGpus() const final;
   bool queryCapability(const DriverCapability cap) const final;
+
+  VulkanDriver() = delete;
 
  private:
   // From BaseDriver

@@ -39,6 +39,13 @@ list(APPEND GFXDRIVER_SOURCES
   ShaderCompiler/ResourceLimits.cpp)
 list(APPEND GFXDRIVER_LIBS ${Glslang_LIBRARIES})
 
+find_package(SpirvCross REQUIRED)
+list(APPEND GFXDRIVER_SOURCES 
+  ShaderCompiler/SpirvCrossUtils.cpp
+  ShaderCompiler/SpirvArtifacts.cpp)
+  
+list(APPEND GFXDRIVER_LIBS ${SpirvCross_LIBRARIES})
+
 if(ENABLE_VULKAN)
   list(APPEND GFXDRIVER_SOURCES
     Drivers/Vulkan/VulkanDriver.cpp

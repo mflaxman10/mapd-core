@@ -1,25 +1,23 @@
 #include "ShaderManager.h"
 #include "../RenderError.h"
-#include "Library.h"
-
-// Spirv tools
-#include <SPIRV/GlslangToSpv.h>
-#include <SPIRV/disassemble.h>
-#include <glslang/Public/ShaderLang.h>
-#include <spirv-tools/libspirv.h>
 #include "GlslangWrapper.h"
+#include "Library.h"
+#include "SpirvArtifacts.h"
 
+// string manipulation
 #include <boost/algorithm/string/regex.hpp>
 #include <boost/algorithm/string/replace.hpp>
 
+#include <functional>
 #include <regex>
 #include <utility>
 
-// path management for artifacts
+// path management for builder serialization
 // TODO(scb) std::filesystem all the things
 #include <pwd.h>
 #include <sys/types.h>
 #include <unistd.h>
+#include <fstream>
 
 // WIP spirv-opt support
 #define USE_SPIRV_OPT 0
@@ -35,145 +33,55 @@ namespace {
 std::string to_extension(ShaderStage stage) {
   switch (stage) {
     case ShaderStage::kVertex:
-      return std::string("vert");
+      return "vert";
     case ShaderStage::kFragment:
-      return std::string("frag");
+      return "frag";
     case ShaderStage::kGeometry:
-      return std::string("geom");
+      return "geom";
     case ShaderStage::kTessControl:
-      return std::string("tesc");
+      return "tesc";
     case ShaderStage::kTessEval:
-      return std::string("tese");
+      return "tese";
     case ShaderStage::kCompute:
-      return std::string("comp");
+      return "comp";
   }
-  return std::string();
+  return "";
 }
 
 std::string stage_to_header_comment(ShaderStage stage) {
   switch (stage) {
     case ShaderStage::kVertex:
-      return std::string("// VERTEX SHADER\n");
+      return "// VERTEX SHADER\n";
     case ShaderStage::kFragment:
-      return std::string("// FRAGMENT SHADER\n");
+      return "// FRAGMENT SHADER\n";
     case ShaderStage::kGeometry:
-      return std::string("// GEOMETRY SHADER\n");
+      return "// GEOMETRY SHADER\n";
     case ShaderStage::kTessControl:
-      return std::string("// TESS CONTROL SHADER\n");
+      return "// TESS CONTROL SHADER\n";
     case ShaderStage::kTessEval:
-      return std::string("// TESS EVALUATION SHADER\n");
+      return "// TESS EVALUATION SHADER\n";
     case ShaderStage::kCompute:
-      return std::string("// COMPUTE SHADER\n");
+      return "// COMPUTE SHADER\n";
   }
-  return std::string();
+  return "";
 }
 
-std::string template_name_to_fname(const std::string& templateName, ShaderStage stage) {
-  // strip internal path from base template name
-  std::size_t pos = templateName.find_last_of("/");
-  std::string basename =
-      pos != std::string::npos ? templateName.substr(pos + 1) : templateName;
-  // pop off any extension and add one based on shader stage. These are likely
-  // identical but some have ".glsl" which isn't helpful
-  return basename.substr(0, basename.find_first_of(".")) + "." + to_extension(stage);
-}
-
-#if USE_SPIRV_OPT
-// WIP spirv-opt integration
-spirv_t optimize_spirv(const spirv_t& spirv_in) {
-  spirv_t opt_spv;
-  LOG(INFO) << "Optimizing Spir-V";
-  spv_target_env env = SPV_ENV_OPENGL_4_5;
-  auto log_spv_msg = [](spv_message_level_t level,
-                        const char* source,
-                        const spv_position_t&,
-                        const char* m) {
-    switch (level) {
-      case SPV_MSG_FATAL:
-      case SPV_MSG_INTERNAL_ERROR:
-      case SPV_MSG_ERROR:
-        LOG(ERROR) << "Spirv-tools error: " << m << " Source: " << source;
-        break;
-      case SPV_MSG_WARNING:
-        LOG(WARNING) << "Spirv-tools warning: " << m << "Source: " << source;
-        break;
-      case SPV_MSG_INFO:
-        // TODO(scb): separate logfile support?
-        VLOG(2) << "Spirv-tools: " << m;
-        break;
-      default:
-        // TODO(scb): separate logfile support?
-        VLOG(2) << "Spirv-tools: " << m;
-    }
-  };
-  ::spvtools::Optimizer opt(env);
-  opt.RegisterPerformancePasses().SetMessageConsumer(log_spv_msg);
-  opt.Run(spirv_in.data(), spirv_in.size(), &opt_spv);
-
-  return opt_spv;
-}
-#endif  // USE_SPIRV_OPT
-
-void write_spirv_artifacts(const std::string& glslString,
-                           const spirv_t& spv,
-                           const spirv_t& opt_spv,
-                           const std::string& baseName,
-                           bool writeGlslString,
-                           bool writeBinary,
-                           bool writeDisassembly) {
-  struct passwd* pw = getpwuid(getuid());
-  std::string home_dir(pw->pw_dir);
-
-  if (writeGlslString) {
-    std::string glsl_filename(home_dir + "/temp/" + baseName + ".glsl");
-    std::fstream file;
-    file.open(glsl_filename, std::fstream::out);
-    if (file.is_open()) {
-      file << glslString;
-      file.close();
-    } else {
-      LOG(WARNING) << "Failed to open builder serialization file \'" + glsl_filename +
-                          "\'.";
-    }
-  }
-
-  if (spv.size() > 0) {
-    if (writeBinary) {
-      // unoptimized spirv
-      std::string binary_filename(home_dir + "/temp/" + baseName + ".spv");
-      glslang::OutputSpvBin(spv, binary_filename.c_str());
-
-      // optimized spirv
-#if USE_SPIRV_OPT
-      std::string opt_filename(home_dir + "/temp/" + baseName + ".opt.spv");
-      glslang::OutputSpvBin(opt_spv, binary_filename.c_str());
-#endif
-    }
-    if (writeDisassembly) {
-      // TODO(scb): write optimized spirv disassembly as well?
-      std::string disassembly_filename(home_dir + "/temp/" + baseName + ".spvdis.txt");
-      std::fstream file;
-      file.open(disassembly_filename, std::fstream::out);
-      if (file.is_open()) {
-        spv::Disassemble(file, spv);
-        file.close();
-      } else {
-        LOG(WARNING) << "Failed to open file \'" << disassembly_filename
-                     << "\' while attempting to write spir-v disassembly.";
-      }
-    }
-  }
-}
-
-}  // namespace
-
-namespace {
 //
 // Builder implementation (internal / private)
 //
-// TODO(scb): make Builder concrete and pimpl this to isolate the inteface
+// TODO(scb): make Builder concrete and pimpl this to isolate the interface
 class BuilderImpl : public ShaderManager::Builder {
  public:
+  // Simple cache
+  // TODO(scb) I forsee needing the cache to be detachable from the Builder
+  // as both grow more complex. The cache itself should remain opaque outside
+  // the compiler infrastructure. For now keeping it tucked away here works fine
+  struct Cache {
+    spirv_t spirv;
+    std::string glsl;
+    bool isValid = false;
+  };
+
   explicit BuilderImpl(const std::string& baseTemplateName,
                        const ShaderStage stage,
                        Requires req,
@@ -237,17 +145,6 @@ class BuilderImpl : public ShaderManager::Builder {
   enum OpPos { kType, kStr1, kStr2, kRequired };
 
   using Operator = std::tuple<OpType, std::string, std::string, bool>;
-
-  // Simple cache
-  // TODO(scb) I forsee needing the cache to be detachable from the Builder
-  // as both grow more complex. The cache itself should remain opaque outside
-  // the compiler infrastructure. For now keeping it tucked away here works fine
-  struct Cache {
-    spirv_t spirv;
-    std::string glsl;
-    bool isValid;
-    Cache() : isValid(false) {}
-  };
 
   void _addOperator(OpType type,
                     std::string str1 = std::string(),
@@ -438,12 +335,58 @@ constexpr char spirv_shader_header[] = R"(#version 450 core
 
 // TODO: string_view
 static std::string glsl_shader_header("#version 450 core\n");
+
+std::string template_name_to_fname(const std::string& templateName, ShaderStage stage) {
+  // strip internal path from base template name
+  std::size_t pos = templateName.find_last_of("/");
+  std::string basename =
+      pos != std::string::npos ? templateName.substr(pos + 1) : templateName;
+  // pop off any extension and add one based on shader stage. These are likely
+  // identical but some have ".glsl" which isn't helpful
+  return basename.substr(0, basename.find_first_of(".")) + "." + to_extension(stage);
+}
+
+#if USE_SPIRV_OPT
+// WIP spirv-opt integration
+spirv_t optimize_spirv(const spirv_t& spirv_in) {
+  spirv_t opt_spv;
+  LOG(INFO) << "Optimizing Spir-V";
+  spv_target_env env = SPV_ENV_OPENGL_4_5;
+  auto log_spv_msg = [](spv_message_level_t level,
+                        const char* source,
+                        const spv_position_t&,
+                        const char* m) {
+    switch (level) {
+      case SPV_MSG_FATAL:
+      case SPV_MSG_INTERNAL_ERROR:
+      case SPV_MSG_ERROR:
+        LOG(ERROR) << "Spirv-tools error: " << m << " Source: " << source;
+        break;
+      case SPV_MSG_WARNING:
+        LOG(WARNING) << "Spirv-tools warning: " << m << "Source: " << source;
+        break;
+      case SPV_MSG_INFO:
+        // TODO(scb): separate logfile support?
+        VLOG(2) << "Spirv-tools: " << m;
+        break;
+      default:
+        // TODO(scb): separate logfile support?
+        VLOG(2) << "Spirv-tools: " << m;
+    }
+  };
+  ::spvtools::Optimizer opt(env);
+  opt.RegisterPerformancePasses().SetMessageConsumer(log_spv_msg);
+  opt.Run(spirv_in.data(), spirv_in.size(), &opt_spv);
+
+  return opt_spv;
+}
+#endif  // USE_SPIRV_OPT
+
 }  // namespace
 
 //
 // ShaderManager
 //
-
 ShaderManager::ShaderManager(LibraryUqPtr library, bool enableSpirv)
     : _library(std::move(library)), _enableSpirv(enableSpirv) {
   CHECK(_library);
@@ -617,7 +560,6 @@ spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
                                                     true);
 
   // TODO(scb): formalize spirv-opt pass / reflection
-  // TODO(scb): integrate spirv-cross libraries
   spirv_t opt_spirv;
 #if USE_SPIRV_OPT
   // TODO(scb): decide if we want to keep both the vanilla and optimized spirv around.
@@ -625,28 +567,31 @@ spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
   // build flag.
   // Will resolve this with formal support for spirv-opt [BE-2779]
   if (!impl->_cache.spirv.empty()) {
-    impl->_cache.spirv = optimize_spirv(spirv);
+    impl->_cache.spirv = optimize_spirv(impl->_cache.spirv);
   }
 #endif
 
-  // TODO(scb): properly integrate file saving for internal usage
-  // We need to be able to construct meaningful filenames, so one option
-  // is to attach metadata to the builders at creation time. This would also
-  // be useful for attaching names to the compiled shader resources which
-  // will make them easier to work with in the graphics debugger. For now
-  // just base it off the template name
+  // TODO(scb): expose env controlled file saving for internal usage [BE-3515]
   if (saveArtifacts || (impl->_requires & Builder::Requires::kSaveArtifacts)) {
     std::string basename =
         template_name_to_fname(impl->_baseTemplateName, impl->_shaderStage);
     _serializeBuilder(builder, basename);
+
     write_spirv_artifacts(
-        glsl_string, impl->_cache.spirv, spirv_t(), basename, true, true, true);
+        glsl_string, impl->_cache.spirv, opt_spirv, basename, ArtifactType::kAll);
   }
 
   // Check if the spirv is empty. We do this last so we can save any useful artifacts
   // for debugging first
   RUNTIME_EX_ASSERT(!impl->_cache.spirv.empty(), "Error generating Spir-V");
   impl->_cache.isValid = true;
+
+#if 0
+  // print cache size
+  std::cout << "Cache size:\n";
+  std::cout << "  spirv:    " << (sizeof(uint32_t) * impl->_cache.spirv.size()) << "\n";
+  std::cout << "  glsl:     " << impl->_cache.glsl.size() << "\n";
+#endif
 
   return impl->_cache.spirv;
 }
@@ -712,23 +657,23 @@ std::string to_string(const BuilderImpl::OpType op) {
   using OpType = BuilderImpl::OpType;
   switch (op) {
     case OpType::kAddPreamble:
-      return std::string("kAddPreamble");
+      return "kAddPreamble";
     case OpType::kReplaceFirst:
-      return std::string("kReplaceFirst");
+      return "kReplaceFirst";
     case OpType::kReplaceAll:
-      return std::string("kReplaceAll");
+      return "kReplaceAll";
     case OpType::kAddTemplate:
-      return std::string("kAddTemplate");
+      return "kAddTemplate";
     case OpType::kReplaceTemplate:
-      return std::string("kReplaceTemplate");
+      return "kReplaceTemplate";
     case OpType::kInsertBeforeFunc:
-      return std::string("kInsertBeforeFunc");
+      return "kInsertBeforeFunc";
     case OpType::kReplaceFuncCall:
-      return std::string("kReplaceFuncCall");
+      return "kReplaceFuncCall";
     case OpType::kReplaceFuncDef:
-      return std::string("kReplaceFuncDef");
+      return "kReplaceFuncDef";
   }
-  return std::string();
+  return "";
 }
 }  // namespace
 

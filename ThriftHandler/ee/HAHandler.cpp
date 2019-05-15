@@ -790,6 +790,17 @@ void HAHandler::get_license_claims(TLicenseInfo& _return,
   mapd_handler_->get_license_claims(_return, session, nonce);
 }
 
+void HAHandler::get_device_parameters(std::map<std::string, std::string>& _return) {
+  mapd_handler_->get_device_parameters(_return);
+}
+
+void HAHandler::register_runtime_udf(
+    const TSessionId& session,
+    const std::string& signatures,
+    const std::map<std::string, std::string>& device_ir_map) {
+  mapd_handler_->register_runtime_udf(session, signatures, device_ir_map);
+}
+
 void HAHandler::sql_execute_df(TDataFrame& _return,
                                const TSessionId& session,
                                const std::string& query,

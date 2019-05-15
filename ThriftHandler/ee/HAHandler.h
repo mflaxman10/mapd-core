@@ -304,6 +304,13 @@ class HAHandler : public MapDIf {
   void get_license_claims(TLicenseInfo& _return,
                           const TSessionId& session,
                           const std::string& nonce) override;
+  // user-defined functions
+  void get_device_parameters(std::map<std::string, std::string>& _return) override;
+  void register_runtime_udf(
+      const TSessionId& session,
+      const std::string& signatures,
+      const std::map<std::string, std::string>& device_ir_map) override;
+
   // end of sync block for MapDHandler and mapd.thrift
 
   void process_message(const rapidjson::Document& document);

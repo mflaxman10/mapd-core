@@ -29,7 +29,7 @@ OpenGLContext::OpenGLContext(const BaseDriver& driver, const RendererSettings& s
 
 OpenGLContext::~OpenGLContext() {}
 
-GLResourceManager& OpenGLContext::getResourceManager() const {
+ResourceManager& OpenGLContext::getResourceManager() const {
   RUNTIME_EX_ASSERT(
       _glRsrcMgrPtr != nullptr,
       "OpenGLContext has not been properly created. Cannot get resource manager.");

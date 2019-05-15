@@ -7,19 +7,22 @@
 #include "GLTexture2d.h"
 #include "Types.h"
 
+#include <GfxDriver/Types.h>
+
+using ::GfxDriver::TextureSamplerState;
+
 namespace GfxDriver {
 namespace GL {
 
 class GLTexture2dArray : public GLResource {
  public:
-  explicit GLTexture2dArray(
-      const DeviceContext& deviceCtx,
-      uint32_t width,
-      uint32_t height,
-      uint32_t depth,
-      PixelFormat pixelFormat,
-      uint32_t numSamples = 1,
-      const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps());
+  explicit GLTexture2dArray(const DeviceContext& deviceCtx,
+                            uint32_t width,
+                            uint32_t height,
+                            uint32_t depth,
+                            PixelFormat pixelFormat,
+                            uint32_t numSamples = 1,
+                            TextureSamplerState samplerState = TextureSamplerState());
   ~GLTexture2dArray() override;
 
   gl::GLuint getId() const final { return _textureArrayId; }
@@ -87,7 +90,7 @@ class GLTexture2dArray : public GLResource {
   uint32_t _height;
   uint32_t _depth;
   PixelFormat _pixelFormat;
-  GLTexture2dSampleProps _sampleProps;
+  TextureSamplerState _samplerState;
   uint32_t _numSamples;
 
   gl::GLuint _textureArrayId;

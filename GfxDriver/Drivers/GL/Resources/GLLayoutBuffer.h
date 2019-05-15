@@ -60,8 +60,8 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
       GLBufferType type,
       gl::GLenum target = gl::GL_ARRAY_BUFFER,
       gl::GLenum binding = gl::GL_ARRAY_BUFFER_BINDING,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC)
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic)
       : GLBaseBuffer(deviceCtx, rsrcType, type, target, binding, accessType, accessFreq) {
   }
 
@@ -193,8 +193,8 @@ class GLLayoutBuffer : public GLLayoutManagerBuffer {
                           GLBufferType type,
                           gl::GLenum target = gl::GL_ARRAY_BUFFER,
                           gl::GLenum binding = gl::GL_ARRAY_BUFFER_BINDING,
-                          BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-                          BufferAccessFreq accessFreq = BufferAccessFreq::STATIC)
+                          BufferAccessType accessType = BufferAccessType::kHostVisible,
+                          BufferAccessFreq accessFreq = BufferAccessFreq::kStatic)
       : GLLayoutManagerBuffer(deviceCtx,
                               rsrcType,
                               type,

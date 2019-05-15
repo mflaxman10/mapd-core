@@ -9,7 +9,6 @@
 #include "../Utils/ShaderUtils.h"
 #include "../Utils/StringUtils.h"
 
-#include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Drivers/GL/Resources/GLTexture2dArray.h>
 

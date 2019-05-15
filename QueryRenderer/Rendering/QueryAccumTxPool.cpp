@@ -3,11 +3,12 @@
 
 #include <QueryRenderer/ResourceTracking.h>
 
-#include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Enums.h>
 #include <GfxDriver/RenderError.h>
+#include <GfxDriver/ResourceManager.h>
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
+#include <GfxDriver/Types.h>
 
 #include <limits>
 
@@ -17,11 +18,13 @@ namespace QueryRenderer {
 
 using ::GfxDriver::DeviceContext;
 using ::GfxDriver::PixelFormat;
+using ::GfxDriver::SamplerFilterMode;
+using ::GfxDriver::SamplerWrapMode;
 using ::GfxDriver::ShaderManager;
 using ::GfxDriver::ShaderStage;
+using ::GfxDriver::TextureSamplerState;
 using ::GfxDriver::GL::GLTexture2d;
 using ::GfxDriver::GL::GLTexture2dArray;
-using ::GfxDriver::GL::GLTexture2dSampleProps;
 using ::GfxDriver::GL::OpenGLContext;
 using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 
@@ -66,15 +69,16 @@ void QueryAccumTxPool::_createTx(uint32_t width,
                                  uint32_t numTextures) {
   RUNTIME_EX_ASSERT(_accumTxMap.size() < maxTextures,
                     "Max number of accumulation textures in pool reached!");
-  auto samplingParams =
-      GLTexture2dSampleProps(GL_NEAREST, GL_NEAREST, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
   auto txPtr =
       _rsrcMgr.createTexture2d(ResourceTrackingString("QueryAccumTxPool Texture"),
                                width,
                                height,
-                               PixelFormat::R32UI,
+                               PixelFormat::kR32UI,
                                1,
-                               samplingParams);
+                               TextureSamplerState(SamplerFilterMode::kNearest,
+                                                   SamplerFilterMode::kNearest,
+                                                   SamplerWrapMode::kClampEdge,
+                                                   SamplerWrapMode::kClampEdge));
   auto txItr = _accumTxMap.emplace(new AccumTxContainer(txPtr, idx)).first;
   _inactiveAccumTxQueue.insert(dynamic_cast<const AccumTxContainer*>(txItr->get()));
 
@@ -158,7 +162,7 @@ GLTexture2d* QueryAccumTxPool::getInactiveAccumTx(uint32_t width, uint32_t heigh
   CHECK_EQ(rtn->getHeight(), _tx_height);
 
   // TODO(croot): clear the texture with the clear pbo before returning
-  rtn->clearRegion(0, 0, width, height, PixelFormat::R32UI);
+  rtn->clearRegion(0, 0, width, height, PixelFormat::kR32UI);
 
   return rtn;
 }
@@ -199,7 +203,7 @@ std::vector<GLTexture2d*> QueryAccumTxPool::getInactiveAccumTx(uint32_t width,
     CHECK_EQ(txPtr->getHeight(), _tx_height);
 
     // TODO(croot): clear the texture before returning
-    txPtr->clearRegion(0, 0, width, height, PixelFormat::R32UI);
+    txPtr->clearRegion(0, 0, width, height, PixelFormat::kR32UI);
 
     rtn[i] = txPtr;
   }
@@ -249,7 +253,7 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(GLTexture2d* extentTx,
                                             0,
                                             0});
 
-  extentTx->uploadPixelsToTexture(5, 1, PixelFormat::R32UI, initExtents.data());
+  extentTx->uploadPixelsToTexture(5, 1, PixelFormat::kR32UI, initExtents.data());
 
   if (tx) {
     RUNTIME_EX_ASSERT(extentsShaderPtr,
@@ -306,7 +310,7 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(GLTexture2d* extentTx,
 
   std::array<unsigned int, 5> extents({0, 0, 0, 0, 0});
   extentTx->getPixels(
-      5, 1, PixelFormat::R32UI, extents.data(), sizeof(unsigned int) * extents.size());
+      5, 1, PixelFormat::kR32UI, extents.data(), sizeof(unsigned int) * extents.size());
   RenderAccumStats stats(extents);
 
 #if 0
@@ -363,14 +367,15 @@ std::pair<GLTexture2d*, RenderAccumStats> QueryAccumTxPool::_getInactiveExtentsT
   }
 
   if (_inactiveExtentTxQueue.size() == 0) {
-    auto samplingParams = GLTexture2dSampleProps(
-        GL_NEAREST, GL_NEAREST, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
     rtn = _rsrcMgr.createTexture2d(ResourceTrackingString("QueryAccumTxPool Extents"),
                                    5,
                                    1,
-                                   PixelFormat::R32UI,
+                                   PixelFormat::kR32UI,
                                    1,
-                                   samplingParams);
+                                   TextureSamplerState(SamplerFilterMode::kNearest,
+                                                       SamplerFilterMode::kNearest,
+                                                       SamplerWrapMode::kClampEdge,
+                                                       SamplerWrapMode::kClampEdge));
     _extentTxMap.emplace(new TxContainer(rtn));
   } else {
     rtn = _inactiveExtentTxQueue.front();

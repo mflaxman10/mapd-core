@@ -84,7 +84,7 @@ class QueryRenderSMAAPass {
 
   void _initializeRsrcs(const size_t width, const size_t height);
   void _destroyRsrcs();
-  void _buildShaders(::GfxDriver::GL::GLResourceManager& rsrcMgr);
+  void _buildShaders(::GfxDriver::ResourceManager& rsrcMgr);
   ::GfxDriver::GL::OpenGLContext* _getOpenGLContext();
 };
 

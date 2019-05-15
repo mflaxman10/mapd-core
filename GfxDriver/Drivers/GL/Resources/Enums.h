@@ -231,26 +231,12 @@ enum class FboBind : int32_t {
   READ_AND_DRAW = static_cast<int32_t>(gl::GL_FRAMEBUFFER)
 };
 
-enum class BufferAccessType : uint8_t {
-  // Buffer can be written to or read from. In OpenGL this means the buffer
-  // can be mapped or written to by a Draw call. In other Vulkan it will need to be
-  // staged.
-  HOST_VISIBLE,
-
-  // Buffer is only accessible from the GPU, and cannot be read from or
-  // written to by the host.
-  DEVICE_LOCAL
-};
-enum class BufferAccessFreq : uint8_t { STATIC, DYNAMIC };
-
 gl::GLbitfield buildBufferStorageMask(BufferAccessType accessType,
                                       BufferAccessFreq accessFreq);
 
 std::string to_string(const GLResourceType value);
 std::string to_string(const GLBufferLayoutType value);
 std::string to_string(const GLBufferAttrType value);
-std::string to_string(const BufferAccessType value);
-std::string to_string(const BufferAccessFreq value);
 std::string to_string(const ShaderBlockLayoutType value);
 std::string to_string(const StorageQualifier value);
 
@@ -260,7 +246,9 @@ struct GLPixelFormat {
   gl::GLenum pixelType;
 };
 
-const GLPixelFormat& pixelFormatToGLEnum(const PixelFormat format);
+const GLPixelFormat& pixelFormatToGLEnum(const PixelFormat value);
+gl::GLenum samplerFilterModeToGLEnum(const SamplerFilterMode value);
+gl::GLenum samplerWrapModeToGLEnum(const SamplerWrapMode value);
 
 }  // namespace GL
 }  // namespace GfxDriver
@@ -268,8 +256,6 @@ const GLPixelFormat& pixelFormatToGLEnum(const PixelFormat format);
 std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::GLResourceType value);
 std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::GLBufferLayoutType value);
 std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::GLBufferAttrType value);
-std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::BufferAccessType value);
-std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::BufferAccessFreq value);
 std::ostream& operator<<(std::ostream& os,
                          const GfxDriver::GL::ShaderBlockLayoutType value);
 std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::StorageQualifier value);

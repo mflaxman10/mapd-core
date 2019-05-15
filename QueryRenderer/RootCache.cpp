@@ -1,6 +1,5 @@
 #include <CudaMgr/CudaMgr.h>
 #include <GfxDriver/DriverInstance.h>
-#include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/RenderError.h>
 #include <GfxDriver/Settings/RendererSettings.h>

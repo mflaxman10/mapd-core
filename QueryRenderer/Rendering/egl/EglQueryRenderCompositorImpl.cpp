@@ -3,12 +3,13 @@
 
 #include "../../Scales/ScaleDomainRangeData.h"
 
-#include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Drivers/GL/egl/EglDisplayManager.h>
 #include <GfxDriver/Enums.h>
 #include <GfxDriver/RenderError.h>
+#include <GfxDriver/ResourceManager.h>
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
+#include <GfxDriver/Types.h>
 
 #include "../../QueryRenderManager.h"
 #include "../../QueryRenderer.h"
@@ -43,18 +44,17 @@ namespace EGL {
 
 using ::GfxDriver::DeviceContext;
 using ::GfxDriver::PixelFormat;
+using ::GfxDriver::ResourceManager;
 using ::GfxDriver::ShaderManager;
+using ::GfxDriver::TextureSamplerState;
 using ::GfxDriver::GL::GLInterleavedBufferLayout;
 using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
-using ::GfxDriver::GL::GLResourceManager;
 using ::GfxDriver::GL::GLShaderShPtr;
 using ::GfxDriver::GL::GLTexture2d;
 using ::GfxDriver::GL::GLVertexArrayShPtr;
 using ::GfxDriver::GL::GLVertexBufferShPtr;
 using ::GfxDriver::GL::OpenGLContext;
 using ::GfxDriver::GL::OpenGLContextShPtr;
-
-using ::GfxDriver::GL::GLTexture2dSampleProps;
 
 #ifdef HAVE_CUDA
 namespace {
@@ -375,7 +375,6 @@ void EglQueryRenderCompositorImpl::_initResources(
     // the texture array needs to be initialized to something
     depth = 1;
   }
-  GLTexture2dSampleProps sampleProps;
 
   _rgbaTextureArrays.resize(numSamples);
   _rgbaRsrcs.resize(numSamples, 0);
@@ -386,9 +385,8 @@ void EglQueryRenderCompositorImpl::_initResources(
         width,
         height,
         depth,
-        PixelFormat::RGBA8,
-        1,
-        sampleProps);
+        PixelFormat::kRGBA8,
+        1);
     _rgbaRsrcs[i] = initCudaGraphicsResource(gpuId,
                                              _rgbaTextureArrays[i]->getId(),
                                              _rgbaTextureArrays[i]->getTarget(),
@@ -401,9 +399,8 @@ void EglQueryRenderCompositorImpl::_initResources(
         width,
         height,
         depth,
-        PixelFormat::R32UI,
-        1,
-        sampleProps);
+        PixelFormat::kR32UI,
+        1);
     _id1ARsrc = initCudaGraphicsResource(gpuId,
                                          _id1ATextureArray->getId(),
                                          _id1ATextureArray->getTarget(),
@@ -414,9 +411,8 @@ void EglQueryRenderCompositorImpl::_initResources(
         width,
         height,
         depth,
-        PixelFormat::R32UI,
-        1,
-        sampleProps);
+        PixelFormat::kR32UI,
+        1);
     _id1BRsrc = initCudaGraphicsResource(gpuId,
                                          _id1BTextureArray->getId(),
                                          _id1BTextureArray->getTarget(),
@@ -427,9 +423,8 @@ void EglQueryRenderCompositorImpl::_initResources(
         width,
         height,
         depth,
-        PixelFormat::R32I,
-        1,
-        sampleProps);
+        PixelFormat::kR32I,
+        1);
     _id2Rsrc = initCudaGraphicsResource(gpuId,
                                         _id2TextureArray->getId(),
                                         _id2TextureArray->getTarget(),
@@ -740,7 +735,7 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
         width,
         height,
         depth,
-        PixelFormat::R32UI);
+        PixelFormat::kR32UI);
     _accumulationCpRsrc =
         initCudaGraphicsResource(gpuId,
                                  _accumulationCpTextureArray->getId(),
@@ -751,7 +746,7 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
         width,
         height,
         depth,
-        PixelFormat::R32UI);
+        PixelFormat::kR32UI);
 
     auto accum_builders = shaderMgr.createSharedBuilderVector(
         {{std::string("Rendering/fullScreenTriangle.vert"),
@@ -1002,7 +997,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
 
     // clear out the accumulation texture the first time
     if (accumulatorCnt == 0 && gpuCnt == 0) {
-      _accumulationTextureArray->clear(PixelFormat::R32UI, nullptr);
+      _accumulationTextureArray->clear(PixelFormat::kR32UI, nullptr);
     }
 
     // deactivate writing to the id/depth buffers - do that by disabling hit/depth

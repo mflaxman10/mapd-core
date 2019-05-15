@@ -45,6 +45,8 @@ class DeviceContext {
 
   virtual DeviceId getGpuId() const = 0;
 
+  virtual ResourceManager& getResourceManager() const = 0;
+
   // Context/thread management
   static DeviceContext* getCurrentThreadDevice();
   bool isActiveOnCurrentThread() const;

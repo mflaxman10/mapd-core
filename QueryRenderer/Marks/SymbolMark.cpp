@@ -5,8 +5,8 @@
 #include "Utils.h"
 
 #include <GfxDriver/Drivers/GL/GLProfiler.h>
-#include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
+#include <GfxDriver/ResourceManager.h>
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
 #include <Shared/scope.h>
 #include <boost/algorithm/string/find.hpp>
@@ -36,7 +36,7 @@ bool isEnumExplicitlyDefined(const EnumRenderProperty& enumProp, int gpuId = -1)
 }
 
 void buildInstancedGeomData(
-    ::GfxDriver::GL::GLResourceManager& rsrcMgr,
+    ::GfxDriver::ResourceManager& rsrcMgr,
     ::GfxDriver::GL::GLVertexBufferShPtr& instancedGeomVboPtr,
     ::GfxDriver::GL::GLIndexBufferShPtr& instancedGeomIboPtr,
     std::vector<::GfxDriver::GL::IndirectDrawIndexData>& geomFillData,
@@ -108,12 +108,17 @@ void buildInstancedGeomData(
                         {9, 57},
                         {9, 66}};
     }
+
     auto rectLayoutPtr = std::make_shared<GLInterleavedBufferLayout>();
     rectLayoutPtr->addAttribute<float>("x");
     rectLayoutPtr->addAttribute<float>("y");
     rectLayoutPtr->addAttribute<float>("u");
     rectLayoutPtr->addAttribute<float>("v");
-    instancedGeomVboPtr = rsrcMgr.createVertexBuffer(rectData, rectLayoutPtr);
+
+    const auto rect_data_num_bytes = rectData.size() * sizeof(float);
+    instancedGeomVboPtr = rsrcMgr.createVertexBuffer(rect_data_num_bytes);
+    instancedGeomVboPtr->create(&rectData[0], rect_data_num_bytes, rectLayoutPtr);
+
     instancedGeomIboPtr = rsrcMgr.createIndexBuffer(rectIbo);
   }
 }

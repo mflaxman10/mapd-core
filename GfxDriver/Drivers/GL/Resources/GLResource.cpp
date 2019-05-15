@@ -33,11 +33,6 @@ const DeviceContext& GLResource::getDeviceContext() const {
   return _deviceCtx;
 }
 
-// TODO(scb) abstract ResourceManager and push getter into DeviceContext
-const GLResourceManager& GLResource::getResourceManager() const {
-  return getOpenGLContext().getResourceManager();
-}
-
 void GLResource::validateUsability(const char* filename, int lineno, bool checkThread) {
   isUsable(filename, lineno);
 }
@@ -70,7 +65,8 @@ void GLResource::cleanupResource() {
 }
 
 const GLResourceShPtr GLResource::getSharedResourceFromPtr(const GLResource* rsrc) {
-  return getResourceManager().getSharedResourcePtr(rsrc);
+  return static_cast<const GLResourceManager&>(getOpenGLContext().getResourceManager())
+      .getSharedResourcePtr(rsrc);
 }
 
 }  // namespace GL

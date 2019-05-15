@@ -3,6 +3,7 @@
 #include <glbinding/gl/functions.h>
 #include "../MapDGL.h"
 #include "../OpenGLContext.h"
+#include "../Utils.h"
 #include "GLPixelBuffer2d.h"
 
 using namespace gl;
@@ -10,15 +11,14 @@ using namespace gl;
 namespace GfxDriver {
 namespace GL {
 
-static void resizeTexture2d(GLenum& target,
+static void resizeTexture2d(GLenum target,
                             GLuint tex,
                             GLint width,
                             GLint height,
                             PixelFormat pixelFormat,
-                            int numSamples = 1,
-                            GLTexture2dSampleProps* sampleProps = nullptr,
-                            const GLvoid* pixelData = nullptr,
-                            bool keepBound = false) {
+                            int numSamples,
+                            TextureSamplerState samplerState,
+                            const void* pixelData) {
   int maxSize = -1;
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxSize));
 
@@ -62,15 +62,13 @@ static void resizeTexture2d(GLenum& target,
     target = GL_TEXTURE_2D;
   }
 
-  GLint currTex = tex;
-  if (!keepBound) {
-    MAPD_CHECK_GL_ERROR(glGetIntegerv(bindingTarget, &currTex));
-  }
+  GLint currTex;
+  MAPD_CHECK_GL_ERROR(glGetIntegerv(bindingTarget, &currTex));
 
   MAPD_CHECK_GL_ERROR(glBindTexture(target, tex));
 
-  if (sampleProps && numSamples == 1) {
-    sampleProps->apply(target);
+  if (numSamples == 1) {
+    applyTextureSamplerState(samplerState, target);
   }
 
   const auto& glPixelFormat = pixelFormatToGLEnum(pixelFormat);
@@ -95,68 +93,18 @@ static void resizeTexture2d(GLenum& target,
   }
 }
 
-GLTexture2dSampleProps::GLTexture2dSampleProps()
-    : minFilter(GL_NEAREST)
-    , magFilter(GL_LINEAR)
-    , wrapS(GL_CLAMP_TO_EDGE)
-    , wrapT(GL_CLAMP_TO_EDGE) {}
-
-GLTexture2dSampleProps::GLTexture2dSampleProps(const GLenum minFilter,
-                                               const GLenum magFilter,
-                                               const GLenum wrapS,
-                                               const GLenum wrapT)
-    : minFilter(minFilter), magFilter(magFilter), wrapS(wrapS), wrapT(wrapT) {}
-
-GLTexture2dSampleProps::GLTexture2dSampleProps(const GLTexture2dSampleProps& props)
-    : minFilter(props.minFilter)
-    , magFilter(props.magFilter)
-    , wrapS(props.wrapS)
-    , wrapT(props.wrapT) {}
-
-GLTexture2dSampleProps::GLTexture2dSampleProps(GLTexture2dSampleProps&& props)
-    : minFilter(std::move(props.minFilter))
-    , magFilter(std::move(props.magFilter))
-    , wrapS(std::move(props.wrapS))
-    , wrapT(std::move(props.wrapT)) {}
-
-bool GLTexture2dSampleProps::operator==(const GLTexture2dSampleProps& rhs) const {
-  return (minFilter == rhs.minFilter && magFilter == rhs.magFilter &&
-          wrapS == rhs.wrapS && wrapT == rhs.wrapT);
-}
-
-bool GLTexture2dSampleProps::operator!=(const GLTexture2dSampleProps& rhs) const {
-  return !(operator==(rhs));
-}
-
-GLTexture2dSampleProps& GLTexture2dSampleProps::operator=(
-    const GLTexture2dSampleProps& rhs) {
-  minFilter = rhs.minFilter;
-  magFilter = rhs.magFilter;
-  wrapS = rhs.wrapS;
-  wrapT = rhs.wrapT;
-
-  return *this;
-}
-
-void GLTexture2dSampleProps::apply(const GLenum target) {
-  MAPD_CHECK_GL_ERROR(glTexParameteri(target, GL_TEXTURE_MIN_FILTER, minFilter));
-  MAPD_CHECK_GL_ERROR(glTexParameteri(target, GL_TEXTURE_MAG_FILTER, magFilter));
-  MAPD_CHECK_GL_ERROR(glTexParameteri(target, GL_TEXTURE_WRAP_S, wrapS));
-  MAPD_CHECK_GL_ERROR(glTexParameteri(target, GL_TEXTURE_WRAP_T, wrapT));
-}
-
 GLTexture2d::GLTexture2d(const DeviceContext& deviceCtx,
                          uint32_t width,
                          uint32_t height,
                          PixelFormat pixelFormat,
                          uint32_t numSamples,
-                         const GLTexture2dSampleProps& sampleProps,
+                         TextureSamplerState samplerState,
                          const GLvoid* pixelData)
     : GLResource(deviceCtx, GLResourceType::TEXTURE_2D)
     , _width(width)
     , _height(height)
     , _pixelFormat(pixelFormat)
-    , _sampleProps(sampleProps)
+    , _samplerState(std::move(samplerState))
     , _numSamples(numSamples)
     , _textureId(0) {
   RUNTIME_EX_ASSERT(width > 0 && height > 0,
@@ -193,7 +141,7 @@ void GLTexture2d::_initResource(const GLvoid* pixelData) {
                   _height,
                   _pixelFormat,
                   _numSamples,
-                  &_sampleProps,
+                  _samplerState,
                   pixelData);
 
   setUsable();
@@ -263,8 +211,14 @@ void GLTexture2d::resize(uint32_t width, uint32_t height) {
 
     // TODO(croot): do we need to supply the sample props down on a resize or will
     // the stay intact?
-    resizeTexture2d(
-        _target, _textureId, _width, _height, _pixelFormat, _numSamples, &_sampleProps);
+    resizeTexture2d(_target,
+                    _textureId,
+                    _width,
+                    _height,
+                    _pixelFormat,
+                    _numSamples,
+                    _samplerState,
+                    nullptr);
   }
 }
 

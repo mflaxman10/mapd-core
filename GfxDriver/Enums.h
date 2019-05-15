@@ -6,8 +6,11 @@
 
 namespace GfxDriver {
 
-/** Driver API in use **/
-enum class DriverType : uint8_t { OpenGL, Vulkan };
+/**
+ * Driver API in use
+ **/
+
+enum class DriverType : uint8_t { kOpenGL, kVulkan };
 
 /**
  * Optional capability flags that can be retrieved via queryCapability. These
@@ -16,49 +19,75 @@ enum class DriverType : uint8_t { OpenGL, Vulkan };
  * features such as Spir-V support. If an optional feature becomes mandatory, the
  * flag will be deprecated and later removed.
  **/
+
 enum class DriverCapability : uint8_t {
-  NoError,
-  SpirV,
-  PipelineStats,
-  ShaderAtomicCounter,
-  ExternalMemoryObject,
-  ExternalSemaphore
+  kNoError,
+  kSpirV,
+  kPipelineStats,
+  kShaderAtomicCounter,
+  kExternalMemoryObject,
+  kExternalSemaphore
 };
 
 /**
- * Abstraction of pixel formats
+ * Pixel formats
+ * Used for all image-related objects (textures, framebuffers, PBOs)
  **/
+
 enum class PixelFormat : uint8_t {
-  R8,
-  RG8,
-  RGB8,
-  RGBA8,
-  R32UI,
-  R32I,
-  Depth24,
-  Depth32F,
-  Depth24Stencil8,
-  Depth32FStencil8
+  kR8,
+  kRG8,
+  kRGB8,
+  kRGBA8,
+  kR32UI,
+  kR32I,
+  kDepth24,
+  kDepth32F,
+  kDepth24Stencil8,
+  kDepth32FStencil8,
+  kCOUNT
 };
 
 /**
- * Abstraction of buffer usage flags
+ * Buffer access controls
  **/
 
-enum class BufferUsageFlags : uint8_t { Static = 1 << 0, Dynamic = 1 << 1 };
+enum class BufferAccessType : uint8_t { kHostVisible, kDeviceLocal };
+
+enum class BufferAccessFreq : uint8_t { kStatic, kDynamic };
+
+/**
+ * Texture Sampler controls
+ **/
+
+enum class SamplerFilterMode { kNearest, kLinear };
+
+enum class SamplerMipmapMode { kNearest, kLinear };
+
+enum class SamplerWrapMode { kRepeat, kMirrorRepeat, kClampEdge, kClampBorder, kCOUNT };
 
 /**
  * conversions to string
  **/
 
 std::string to_string(const PixelFormat value);
+std::string to_string(const BufferAccessType value);
+std::string to_string(const BufferAccessFreq value);
+std::string to_string(const SamplerFilterMode value);
+std::string to_string(const SamplerMipmapMode value);
+std::string to_string(const SamplerWrapMode value);
+
+}  // namespace GfxDriver
 
 /**
  * streaming
  **/
 
-}  // namespace GfxDriver
-
 std::ostream& operator<<(std::ostream& os, const GfxDriver::PixelFormat value);
+std::ostream& operator<<(std::ostream& os, const GfxDriver::BufferAccessType value);
+std::ostream& operator<<(std::ostream& os, const GfxDriver::BufferAccessFreq value);
+std::ostream& operator<<(std::ostream& os, const GfxDriver::SamplerFilterMode value);
+std::ostream& operator<<(std::ostream& os, const GfxDriver::SamplerMipmapMode value);
+std::ostream& operator<<(std::ostream& os, const GfxDriver::SamplerWrapMode value);
 
 #endif  // GFXDRIVER_ENUMS_H

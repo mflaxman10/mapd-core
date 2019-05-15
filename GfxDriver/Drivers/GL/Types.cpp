@@ -1,4 +1,8 @@
 #include "Types.h"
+#include "MapDGL.h"
+#include "Resources/Enums.h"
+
+#include <glbinding/gl/functions.h>
 
 namespace GfxDriver {
 

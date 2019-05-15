@@ -6,8 +6,8 @@
 
 #include <GfxDriver/Drivers/GL/Resources/Types.h>
 #include <GfxDriver/Drivers/GL/Types.h>
-
 #include <GfxDriver/ShaderCompiler/Types.h>
+#include <GfxDriver/Types.h>
 
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/member.hpp>
@@ -144,7 +144,7 @@ class QueryAccumTxPool {
   size_t _tx_height;
 
   const GfxDriver::DeviceContext& _deviceContext;
-  GfxDriver::GL::GLResourceManager& _rsrcMgr;
+  GfxDriver::ResourceManager& _rsrcMgr;
   QueryRenderCompositor* _compositorPtr;
   GfxDriver::ShaderManager& _shaderMgr;
   TxMap _accumTxMap;

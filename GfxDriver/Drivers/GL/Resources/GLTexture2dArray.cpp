@@ -3,6 +3,7 @@
 #include <glbinding/gl/functions.h>
 #include "../MapDGL.h"
 #include "../OpenGLContext.h"
+#include "../Utils.h"
 #include "GLPixelBuffer2d.h"
 
 using namespace gl;
@@ -15,9 +16,7 @@ static GLuint createTexture2dArray(GLenum& target,
                                    GLint height,
                                    GLint depth,
                                    PixelFormat pixelFormat,
-                                   int numSamples = 1,
-                                   GLTexture2dSampleProps* sampleProps = nullptr,
-                                   bool keepBound = false) {
+                                   int numSamples) {
   int maxSize = -1;
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxSize));
 
@@ -62,16 +61,10 @@ static GLuint createTexture2dArray(GLenum& target,
   GLuint textureArrayId;
   MAPD_CHECK_GL_ERROR(glGenTextures(1, &textureArrayId));
 
-  GLint currTex = textureArrayId;
-  if (!keepBound) {
-    MAPD_CHECK_GL_ERROR(glGetIntegerv(bindingTarget, &currTex));
-  }
+  GLint currTex;
+  MAPD_CHECK_GL_ERROR(glGetIntegerv(bindingTarget, &currTex));
 
   MAPD_CHECK_GL_ERROR(glBindTexture(target, textureArrayId));
-
-  if (sampleProps) {
-    sampleProps->apply(target);
-  }
 
   const auto& glPixelFormat = pixelFormatToGLEnum(pixelFormat);
 
@@ -97,13 +90,13 @@ GLTexture2dArray::GLTexture2dArray(const DeviceContext& deviceCtx,
                                    uint32_t depth,
                                    PixelFormat pixelFormat,
                                    uint32_t numSamples,
-                                   const GLTexture2dSampleProps& sampleProps)
+                                   TextureSamplerState samplerState)
     : GLResource(deviceCtx, GLResourceType::TEXTURE_2D_ARRAY)
     , _width(width)
     , _height(height)
     , _depth(depth)
     , _pixelFormat(pixelFormat)
-    , _sampleProps(sampleProps)
+    , _samplerState(std::move(samplerState))
     , _numSamples(numSamples)
     , _textureArrayId(0) {
   RUNTIME_EX_ASSERT(width > 0 && height > 0 && depth > 0,
@@ -153,7 +146,7 @@ void GLTexture2dArray::_validateTexture(GLTexture2d* texture) {
   RUNTIME_EX_ASSERT(
       texture->getWidth() == _width && texture->getHeight() == _height &&
           texture->getPixelFormat() == _pixelFormat &&
-          texture->getSamplingProps() == _sampleProps &&
+          texture->getSamplerState() == _samplerState &&
           texture->getNumSamples() == _numSamples,
       "Cannot add texture to GLTexture2dArray. It does not meet the validation "
       "requirements. It must "

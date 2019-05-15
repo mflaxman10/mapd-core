@@ -16,8 +16,8 @@ class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
                          GLBufferType type,
                          gl::GLenum target,
                          gl::GLenum binding,
-                         BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-                         BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
+                         BufferAccessType accessType = BufferAccessType::kHostVisible,
+                         BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
 
   explicit GLBlockBuffer(const DeviceContext& deviceCtx,
                          GLResourceType rsrcType,
@@ -25,8 +25,8 @@ class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
                          gl::GLenum target,
                          gl::GLenum binding,
                          uint64_t numBytes,
-                         BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-                         BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
+                         BufferAccessType accessType = BufferAccessType::kHostVisible,
+                         BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
   ~GLBlockBuffer() override;
 
   uint64_t getNumBytesInBlock(const GLShaderBlockLayoutShPtr& layoutPtr = nullptr) const;

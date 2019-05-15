@@ -1185,13 +1185,13 @@ std::shared_ptr<uint8_t> getConcatenatedColorSampleBuffers(
   // fetch textures and copy to output
   for (uint32_t i = 0; i < num_samples; i++) {
     // validate texture format
-    CHECK(separateMSTextures[i]->getPixelFormat() == PixelFormat::RGBA8);
+    CHECK(separateMSTextures[i]->getPixelFormat() == PixelFormat::kRGBA8);
 
     // fetch texture to its area in the buffer
     uint8_t* sample_pixels = concatenated_pixels.get() + (width * height * 4 * i);
     size_t buf_size = width * height * 4;
     separateMSTextures[i]->getPixels(
-        width, height, PixelFormat::RGBA8, sample_pixels, buf_size);
+        width, height, PixelFormat::kRGBA8, sample_pixels, buf_size);
   }
 
   // this contains all the sample images, one after the other
@@ -1274,7 +1274,7 @@ RawRenderData QueryRenderer::renderRawData() {
                           textures[i]->getHeight() <= txHeight)
                         << i << ": " << textures[i]->getWidth() << " != " << txWidth
                         << " or " << textures[i]->getHeight() << " != " << txHeight;
-                    textures[i]->getPixels(PixelFormat::R32UI, rawDataPtr);
+                    textures[i]->getPixels(PixelFormat::kR32UI, rawDataPtr);
                   }
 
                   if (doHitTest) {
@@ -1406,7 +1406,7 @@ RawRenderData QueryRenderer::renderRawData() {
                       << width << " > " << txWidth << " or " << height << " > "
                       << txHeight;
                   std::vector<uint32_t> textureArrayData(txWidth * txHeight * txDepth);
-                  textureArray->getPixels(PixelFormat::R32UI, &textureArrayData[0]);
+                  textureArray->getPixels(PixelFormat::kR32UI, &textureArrayData[0]);
 
                   if (doHitTest) {
                     if (compositor_fbo->getNumSamples() > 1) {

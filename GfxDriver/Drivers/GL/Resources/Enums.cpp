@@ -127,38 +127,21 @@ std::string to_string(const GLBufferAttrType value) {
   return "";
 }
 
-std::string to_string(const BufferAccessType value) {
-  switch (value) {
-    case BufferAccessType::HOST_VISIBLE:
-      return "HOST_VISIBLE";
-    case BufferAccessType::DEVICE_LOCAL:
-      return "DEVICE_LOCAL";
-  }
-  return "";
-}
-
-std::string to_string(const BufferAccessFreq value) {
-  switch (value) {
-    case BufferAccessFreq::STATIC:
-      return "STATIC";
-    case BufferAccessFreq::DYNAMIC:
-      return "DYNAMIC";
-  }
-  return "";
-}
-
 GLbitfield buildBufferStorageMask(BufferAccessType accessType,
                                   BufferAccessFreq accessFreq) {
   GLbitfield flags = static_cast<GLbitfield>(BufferStorageMask::GL_NONE_BIT);
-  if (accessFreq == BufferAccessFreq::STATIC) {
-    if (accessType == BufferAccessType::HOST_VISIBLE) {
-      flags |= static_cast<GLbitfield>(BufferStorageMask::GL_MAP_READ_BIT);
-    }
-  } else {
-    flags |= static_cast<GLbitfield>(BufferStorageMask::GL_DYNAMIC_STORAGE_BIT);
-    if (accessType == BufferAccessType::HOST_VISIBLE) {
-      flags |= static_cast<GLbitfield>(BufferStorageMask::GL_MAP_READ_BIT);
-    }
+  switch (accessFreq) {
+    case BufferAccessFreq::kStatic:
+      if (accessType == BufferAccessType::kHostVisible) {
+        flags |= static_cast<GLbitfield>(BufferStorageMask::GL_MAP_READ_BIT);
+      }
+      break;
+    case BufferAccessFreq::kDynamic:
+      flags |= static_cast<GLbitfield>(BufferStorageMask::GL_DYNAMIC_STORAGE_BIT);
+      if (accessType == BufferAccessType::kHostVisible) {
+        flags |= static_cast<GLbitfield>(BufferStorageMask::GL_MAP_READ_BIT);
+      }
+      break;
   }
   return flags;
 }
@@ -192,7 +175,7 @@ std::string to_string(const StorageQualifier value) {
 }
 
 // clang-format off
-static constexpr std::array<GLPixelFormat, 10> glPixelFormats{
+static constexpr std::array<GLPixelFormat, static_cast<size_t>(PixelFormat::kCOUNT)> glPixelFormats{
 //    internalFormat             pixelFormat           pixelType
     {{gl::GL_R8,                 gl::GL_RED,           gl::GL_UNSIGNED_BYTE},                     // 0 kR8
      {gl::GL_RG8,                gl::GL_RG,            gl::GL_UNSIGNED_BYTE},                     // 1 kRG8
@@ -206,8 +189,27 @@ static constexpr std::array<GLPixelFormat, 10> glPixelFormats{
      {gl::GL_DEPTH32F_STENCIL8,  gl::GL_DEPTH_STENCIL, gl::GL_FLOAT_32_UNSIGNED_INT_24_8_REV}}};  // 9 kDepth32FStencil8
 // clang-format on
 
-const GLPixelFormat& pixelFormatToGLEnum(const PixelFormat format) {
-  return glPixelFormats[static_cast<int>(format)];
+static constexpr std::array<gl::GLenum, 2> glSamplerFilterModes{
+    {gl::GL_NEAREST, gl::GL_LINEAR}};
+
+static constexpr std::array<gl::GLenum, static_cast<size_t>(SamplerWrapMode::kCOUNT)>
+    glSamplerWrapModes{{gl::GL_REPEAT,
+                        gl::GL_MIRRORED_REPEAT,
+                        gl::GL_CLAMP_TO_EDGE,
+                        gl::GL_CLAMP_TO_BORDER}};
+
+const GLPixelFormat& pixelFormatToGLEnum(const PixelFormat value) {
+  CHECK(value < PixelFormat::kCOUNT);
+  return glPixelFormats[static_cast<int>(value)];
+}
+
+gl::GLenum samplerFilterModeToGLEnum(const SamplerFilterMode value) {
+  return glSamplerFilterModes[static_cast<int>(value)];
+}
+
+gl::GLenum samplerWrapModeToGLEnum(const SamplerWrapMode value) {
+  CHECK(value < SamplerWrapMode::kCOUNT);
+  return glSamplerWrapModes[static_cast<int>(value)];
 }
 
 }  // namespace GL
@@ -226,16 +228,6 @@ std::ostream& operator<<(std::ostream& os,
 }
 
 std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::GLBufferAttrType value) {
-  os << GfxDriver::GL::to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::BufferAccessType value) {
-  os << GfxDriver::GL::to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::BufferAccessFreq value) {
   os << GfxDriver::GL::to_string(value);
   return os;
 }

@@ -13,7 +13,6 @@ using GLResourceWkPtr = std::weak_ptr<GLResource>;
 using GLResourceShPtr = std::shared_ptr<GLResource>;
 using GLResourceUqPtr = std::unique_ptr<GLResource>;
 
-struct GLTexture2dSampleProps;
 class GLShader;
 using GLShaderWkPtr = std::weak_ptr<GLShader>;
 using GLShaderShPtr = std::shared_ptr<GLShader>;

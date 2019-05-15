@@ -14,8 +14,8 @@ class GLBaseBuffer : public GLResource {
                         GLBufferType bufferType,
                         gl::GLenum target = gl::GL_ARRAY_BUFFER,
                         gl::GLenum binding = gl::GL_ARRAY_BUFFER_BINDING,
-                        BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-                        BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+                        BufferAccessType accessType = BufferAccessType::kHostVisible,
+                        BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
   ~GLBaseBuffer() override;
 
   gl::GLuint getId() const final { return _bufferId; }

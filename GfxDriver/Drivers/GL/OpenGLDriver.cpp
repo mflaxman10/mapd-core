@@ -27,12 +27,12 @@ struct extensionCapability {
 
 // clang-format off
 const std::vector<extensionCapability> extensionCapabilities{
-    {DriverCapability::SpirV, {"GL_ARB_gl_spirv", "GL_ARB_spirv_extensions"}},
-    {DriverCapability::NoError, {"GL_KHR_no_error"}},
-    {DriverCapability::PipelineStats, {"GL_ARB_pipeline_statistics_query"}},
-    {DriverCapability::ShaderAtomicCounter, {"GL_ARB_shader_atomic_counter_ops"}},
-    {DriverCapability::ExternalMemoryObject, {"GL_EXT_memory_object", "GL_EXT_memory_object_fd"}},
-    {DriverCapability::ExternalSemaphore, {"GL_EXT_semaphore", "GL_EXT_semaphore_fd"}}};
+    {DriverCapability::kSpirV, {"GL_ARB_gl_spirv", "GL_ARB_spirv_extensions"}},
+    {DriverCapability::kNoError, {"GL_KHR_no_error"}},
+    {DriverCapability::kPipelineStats, {"GL_ARB_pipeline_statistics_query"}},
+    {DriverCapability::kShaderAtomicCounter, {"GL_ARB_shader_atomic_counter_ops"}},
+    {DriverCapability::kExternalMemoryObject, {"GL_EXT_memory_object", "GL_EXT_memory_object_fd"}},
+    {DriverCapability::kExternalSemaphore, {"GL_EXT_semaphore", "GL_EXT_semaphore_fd"}}};
 // clang-format on
 
 namespace {
@@ -127,7 +127,7 @@ void OpenGLDriver::_initExtensionsAndCapabilities() {
   }
 
   // Gather spir-v extension list if available
-  if (queryCapability(DriverCapability::SpirV)) {
+  if (queryCapability(DriverCapability::kSpirV)) {
     _supportedSpirvExtensions.clear();
     GLint num_spirv_extensions;
     MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_NUM_SPIR_V_EXTENSIONS, &num_spirv_extensions));

@@ -31,9 +31,9 @@ class OpenGLContext : public DeviceContext {
   // where we need to do this conversion, instead of having the casting scattered around
   static OpenGLContext* getGLFromDevice(const DeviceContext& deviceContext);
 
-  // GLDeviceContext
+  // DeviceContext
   //
-  GLResourceManager& getResourceManager() const;
+  ResourceManager& getResourceManager() const;
 
   // Capabilities
 

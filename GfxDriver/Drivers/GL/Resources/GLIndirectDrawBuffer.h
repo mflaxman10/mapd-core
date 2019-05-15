@@ -108,20 +108,20 @@ class GLIndirectDrawVertexBuffer
  private:
   explicit GLIndirectDrawVertexBuffer(
       const DeviceContext& deviceCtx,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   explicit GLIndirectDrawVertexBuffer(
       const DeviceContext& deviceCtx,
       uint64_t numBytes,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   explicit GLIndirectDrawVertexBuffer(
       const DeviceContext& deviceCtx,
       const std::vector<IndirectDrawVertexData>& items,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   friend class ::GfxDriver::GL::GLResourceManager;
 };
@@ -134,20 +134,20 @@ class GLIndirectDrawIndexBuffer
  private:
   explicit GLIndirectDrawIndexBuffer(
       const DeviceContext& deviceCtx,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   explicit GLIndirectDrawIndexBuffer(
       const DeviceContext& deviceCtx,
       uint64_t numBytes,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   explicit GLIndirectDrawIndexBuffer(
       const DeviceContext& deviceCtx,
       const std::vector<IndirectDrawIndexData>& items,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   friend class ::GfxDriver::GL::GLResourceManager;
 };

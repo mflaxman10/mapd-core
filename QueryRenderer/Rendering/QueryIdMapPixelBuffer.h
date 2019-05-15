@@ -11,7 +11,7 @@ namespace QueryRenderer {
 template <typename T>
 class QueryIdMapPixelBuffer {
  public:
-  QueryIdMapPixelBuffer(::GfxDriver::GL::GLResourceManager& rsrcMgr,
+  QueryIdMapPixelBuffer(::GfxDriver::ResourceManager& rsrcMgr,
                         uint32_t width,
                         uint32_t height)
       : _pbo(nullptr) {
@@ -45,15 +45,13 @@ class QueryIdMapPixelBuffer {
   ::GfxDriver::GL::GLPixelBuffer2dShPtr getPixelBuffer2d() const { return _pbo; }
 
  private:
-  void _init(::GfxDriver::GL::GLResourceManager& rsrcMgr,
-             uint32_t width,
-             uint32_t height);
+  void _init(::GfxDriver::ResourceManager& rsrcMgr, uint32_t width, uint32_t height);
 
   ::GfxDriver::GL::GLPixelBuffer2dShPtr _pbo;
 };
 
 template <>
-void QueryIdMapPixelBuffer<uint32_t>::_init(::GfxDriver::GL::GLResourceManager& rsrcMgr,
+void QueryIdMapPixelBuffer<uint32_t>::_init(::GfxDriver::ResourceManager& rsrcMgr,
                                             uint32_t width,
                                             uint32_t height);
 
@@ -63,7 +61,7 @@ void QueryIdMapPixelBuffer<uint32_t>::readIdBuffer(uint32_t width,
                                                    uint32_t* idBuffer);
 
 template <>
-void QueryIdMapPixelBuffer<int32_t>::_init(::GfxDriver::GL::GLResourceManager& rsrcMgr,
+void QueryIdMapPixelBuffer<int32_t>::_init(::GfxDriver::ResourceManager& rsrcMgr,
                                            uint32_t width,
                                            uint32_t height);
 

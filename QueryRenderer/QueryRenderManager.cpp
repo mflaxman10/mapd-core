@@ -264,10 +264,10 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
 #endif
 
   _gfxDriverPtr = std::make_unique<::GfxDriver::DriverInstance>(
-      ::GfxDriver::DriverType::OpenGL, static_cast<uint32_t>(start_gpu));
+      ::GfxDriver::DriverType::kOpenGL, static_cast<uint32_t>(start_gpu));
 
   if (enable_spirv) {
-    RUNTIME_EX_ASSERT(_gfxDriverPtr->queryCapability(GfxDriver::DriverCapability::SpirV),
+    RUNTIME_EX_ASSERT(_gfxDriverPtr->queryCapability(GfxDriver::DriverCapability::kSpirV),
                       "Current GfxDriver, " + _gfxDriverPtr->getName() +
                           ", does not support required capability: SpirV.");
   }

@@ -5,6 +5,7 @@ set(GFXDRIVER_SOURCES
   DriverInstance.cpp 
   DeviceContext.cpp 
   Enums.cpp 
+  Types.cpp 
   Settings/BaseSettings.cpp 
   Settings/IntSettings.cpp 
   Settings/RendererSettings.cpp 
@@ -65,6 +66,7 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
     Drivers/GL/OpenGLContext.cpp 
     Drivers/GL/TypeGL.cpp 
     Drivers/GL/Types.cpp 
+    Drivers/GL/Utils.cpp 
     Drivers/GL/GLProfiler.cpp)
 
   list(APPEND GFXDRIVER_SOURCES 

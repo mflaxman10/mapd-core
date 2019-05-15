@@ -29,24 +29,24 @@ class GLIndexBuffer : public GLVertexArrayResource<>, public GLBaseBuffer {
  private:
   explicit GLIndexBuffer(const DeviceContext& deviceCtx,
                          IndexType indexType = IndexType::UNSIGNED_INT,
-                         BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-                         BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+                         BufferAccessType accessType = BufferAccessType::kHostVisible,
+                         BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   explicit GLIndexBuffer(const DeviceContext& deviceCtx,
                          uint64_t numBytes,
                          IndexType indexType = IndexType::UNSIGNED_INT,
-                         BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-                         BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+                         BufferAccessType accessType = BufferAccessType::kHostVisible,
+                         BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   explicit GLIndexBuffer(const DeviceContext& deviceCtx,
                          const std::vector<uint16_t>& items,
-                         BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-                         BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+                         BufferAccessType accessType = BufferAccessType::kHostVisible,
+                         BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   explicit GLIndexBuffer(const DeviceContext& deviceCtx,
                          const std::vector<uint32_t>& items,
-                         BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-                         BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+                         BufferAccessType accessType = BufferAccessType::kHostVisible,
+                         BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   void _makeEmpty() final;
 

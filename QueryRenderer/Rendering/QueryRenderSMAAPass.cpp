@@ -8,10 +8,10 @@
 #include <QueryRenderer/ResourceTracking.h>
 
 #include <GfxDriver/Drivers/GL/GLProfiler.h>
-#include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Drivers/GL/Resources/GLShader.h>
 #include <GfxDriver/Enums.h>
+#include <GfxDriver/ResourceManager.h>
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
 
 #include <iostream>
@@ -22,9 +22,13 @@ namespace QueryRenderer {
 
 using ::GfxDriver::DeviceContext;
 using ::GfxDriver::PixelFormat;
+using ::GfxDriver::ResourceManager;
+using ::GfxDriver::SamplerFilterMode;
+using ::GfxDriver::SamplerMipmapMode;
+using ::GfxDriver::SamplerWrapMode;
 using ::GfxDriver::ShaderManager;
 using ::GfxDriver::ShaderStage;
-using ::GfxDriver::GL::GLResourceManager;
+using ::GfxDriver::TextureSamplerState;
 using ::GfxDriver::GL::OpenGLContext;
 using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 
@@ -90,16 +94,16 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
   auto glContext = _getOpenGLContext();
   auto& rsrcMgr = glContext->getResourceManager();
 
-  auto samplingParams = ::GfxDriver::GL::GLTexture2dSampleProps(
-      GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
-
   _edgeDetectionTex =
       rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Edge Detection"),
                               width,
                               height,
-                              PixelFormat::RGBA8,
+                              PixelFormat::kRGBA8,
                               1,
-                              samplingParams);
+                              TextureSamplerState(SamplerFilterMode::kLinear,
+                                                  SamplerFilterMode::kLinear,
+                                                  SamplerWrapMode::kClampEdge,
+                                                  SamplerWrapMode::kClampEdge));
   _edgeDetectionFbo =
       rsrcMgr.createFramebuffer({{GL_COLOR_ATTACHMENT0, _edgeDetectionTex}});
 
@@ -107,9 +111,12 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
       rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Blending Weight"),
                               width,
                               height,
-                              PixelFormat::RGBA8,
+                              PixelFormat::kRGBA8,
                               1,
-                              samplingParams);
+                              TextureSamplerState(SamplerFilterMode::kLinear,
+                                                  SamplerFilterMode::kLinear,
+                                                  SamplerWrapMode::kClampEdge,
+                                                  SamplerWrapMode::kClampEdge));
   _blendingWeightFbo =
       rsrcMgr.createFramebuffer({{GL_COLOR_ATTACHMENT0, _blendingWeightTex}});
 
@@ -120,9 +127,12 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
           rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Separate MS", i),
                                   width,
                                   height,
-                                  PixelFormat::RGBA8,
+                                  PixelFormat::kRGBA8,
                                   1,
-                                  samplingParams);
+                                  TextureSamplerState(SamplerFilterMode::kLinear,
+                                                      SamplerFilterMode::kLinear,
+                                                      SamplerWrapMode::kClampEdge,
+                                                      SamplerWrapMode::kClampEdge));
       _separateMSTexs.push_back(texturePtr);
       attachments.insert({GL_COLOR_ATTACHMENT0 + i, texturePtr});
     }
@@ -151,17 +161,23 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
   _areaTex = rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Area"),
                                      AREATEX_WIDTH,
                                      AREATEX_HEIGHT,
-                                     PixelFormat::RG8,
+                                     PixelFormat::kRG8,
                                      1,
-                                     samplingParams,
+                                     TextureSamplerState(SamplerFilterMode::kLinear,
+                                                         SamplerFilterMode::kLinear,
+                                                         SamplerWrapMode::kClampEdge,
+                                                         SamplerWrapMode::kClampEdge),
                                      areaTexBytes);
 
   _searchTex = rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Search"),
                                        SEARCHTEX_WIDTH,
                                        SEARCHTEX_HEIGHT,
-                                       PixelFormat::R8,
+                                       PixelFormat::kR8,
                                        1,
-                                       samplingParams,
+                                       TextureSamplerState(SamplerFilterMode::kLinear,
+                                                           SamplerFilterMode::kLinear,
+                                                           SamplerWrapMode::kClampEdge,
+                                                           SamplerWrapMode::kClampEdge),
                                        searchTexBytes);
 }
 
@@ -197,7 +213,7 @@ size_t QueryRenderSMAAPass::getHeight() const {
   return _edgeDetectionFbo->getHeight();
 }
 
-void QueryRenderSMAAPass::_buildShaders(GLResourceManager& rsrcMgr) {
+void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
   std::string quality_preset_str = "\n#define SMAA_PRESET_";
   switch (_qualityPreset) {
     case SMAAQualityPreset::kLow:

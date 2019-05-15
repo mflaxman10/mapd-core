@@ -3,6 +3,8 @@
 
 #include <memory>
 
+#include "Enums.h"
+
 namespace GfxDriver {
 
 class DriverInstance;
@@ -26,6 +28,27 @@ class DeviceContext;
 using DeviceContextShPtr = std::shared_ptr<DeviceContext>;
 using DeviceContextUqPtr = std::unique_ptr<DeviceContext>;
 using DeviceContextWkPtr = std::weak_ptr<DeviceContext>;
+
+class ResourceManager;
+using ResourceManagerUqPtr = std::unique_ptr<ResourceManager>;
+
+struct TextureSamplerState {
+  SamplerFilterMode minFilterMode;
+  SamplerFilterMode magFilterMode;
+  SamplerWrapMode wrapModeS;
+  SamplerWrapMode wrapModeT;
+  // SamplerMipmapMode
+  // Anisotropy
+
+  TextureSamplerState();
+  TextureSamplerState(const SamplerFilterMode minFilterMode,
+                      const SamplerFilterMode magFilterMode,
+                      const SamplerWrapMode wrapModeS,
+                      const SamplerWrapMode wrapModeT);
+
+  bool operator==(const TextureSamplerState& rhs) const;
+  bool operator!=(const TextureSamplerState& rhs) const;
+};
 
 }  // namespace GfxDriver
 

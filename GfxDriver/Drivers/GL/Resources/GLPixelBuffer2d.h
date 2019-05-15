@@ -36,7 +36,7 @@ class GLPixelBuffer2d : public GLBaseBuffer {
                            uint32_t height,
                            const PixelFormat pixelFormat,
                            gl::GLvoid* data = nullptr,
-                           BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
+                           BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
 
   void _makeEmpty() final;
 

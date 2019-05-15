@@ -14,6 +14,7 @@
 #include <thread>
 
 namespace GfxDriver {
+
 namespace GL {
 
 class GLResource {
@@ -27,7 +28,6 @@ class GLResource {
   bool isUsable() const;
   bool isUsableOnThread() const;
 
-  const GLResourceManager& getResourceManager() const;
   const DeviceContext& getDeviceContext() const;
 
  protected:

@@ -1,7 +1,6 @@
 #ifndef GFXDRIVER_GL_GLRESOURCEMANAGER_H_
 #define GFXDRIVER_GL_GLRESOURCEMANAGER_H_
 
-#include "Resources/Enums.h"
 #include "Resources/GLFramebuffer.h"
 #include "Resources/GLIndexBuffer.h"
 #include "Resources/GLIndirectDrawBuffer.h"
@@ -16,8 +15,7 @@
 #include "Resources/Types.h"
 #include "Types.h"
 
-#include "../../ShaderCompiler/ShaderManager.h"
-#include "../../ShaderCompiler/Types.h"
+#include <GfxDriver/ResourceManager.h>
 
 #include <string>
 #include <vector>
@@ -25,35 +23,24 @@
 namespace GfxDriver {
 namespace GL {
 
-class GLResourceManager {
+class GLResourceManager : public ResourceManager {
  public:
-  explicit GLResourceManager(const DeviceContext& device,
-                             const ShaderManager& shaderManager);
-  ~GLResourceManager();
-
-  const ShaderManager& getShaderManager() const;
+  GLResourceManager(const DeviceContext& device, const ShaderManager& shaderManager);
+  ~GLResourceManager() override;
 
   // TODO(scb): Due to the way SymbolMark manages its shaders, GLShader MUST
   // be a shared_ptr for now.
   GLShaderShPtr createShader(ShaderManager::SharedBuilderVector& builders);
 
-#if 0
-  // Non-builder path (deprecated)
-  GLShaderShPtr createShader(const std::string& vertexShaderSrc,
-                             const std::string& fragmentShaderSrc,
-                             const std::string& geometryShaderSrc = "");
-#endif
-
   GLShaderShPtr cloneShader(GLShader& src, const DeviceContext& targetDevice);
 
-  GLTexture2d* createTexture2d(
-      const std::string& resourceTrackingString,
-      uint32_t width,
-      uint32_t height,
-      PixelFormat pixelFormat,
-      uint32_t numSamples = 1,
-      const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps(),
-      const gl::GLvoid* pixelData = nullptr);
+  GLTexture2d* createTexture2d(const std::string& resourceTrackingString,
+                               uint32_t width,
+                               uint32_t height,
+                               PixelFormat pixelFormat,
+                               uint32_t numSamples = 1,
+                               TextureSamplerState samplerState = TextureSamplerState(),
+                               const void* pixelData = nullptr);
 
   GLTexture2dArray* createTexture2dArray(
       const std::string& resourceTrackingString,
@@ -62,86 +49,66 @@ class GLResourceManager {
       uint32_t depth,
       PixelFormat pixelFormat,
       uint32_t numSamples = 1,
-      const GLTexture2dSampleProps& sampleProps = GLTexture2dSampleProps());
+      TextureSamplerState samplerState = TextureSamplerState());
 
   GLFramebufferShPtr createFramebuffer(const GLFramebufferAttachmentMap& attachments);
 
   GLIndexBufferShPtr createIndexBuffer(
       GLIndexBuffer::IndexType indexType = GLIndexBuffer::IndexType::UNSIGNED_INT,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   GLIndexBufferShPtr createIndexBuffer(
       uint64_t numBytes,
       GLIndexBuffer::IndexType indexType = GLIndexBuffer::IndexType::UNSIGNED_INT,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   GLIndexBufferShPtr createIndexBuffer(
       const std::vector<uint16_t>& items,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   GLIndexBufferShPtr createIndexBuffer(
       const std::vector<uint32_t>& items,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   GLIndirectDrawVertexBufferShPtr createIndirectDrawVertexBuffer(
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   GLIndirectDrawVertexBufferShPtr createIndirectDrawVertexBuffer(
       uint64_t numBytes,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   GLIndirectDrawVertexBufferShPtr createIndirectDrawVertexBuffer(
       const std::vector<IndirectDrawVertexData>& items,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   GLIndirectDrawIndexBufferShPtr createIndirectDrawIndexBuffer(
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   GLIndirectDrawIndexBufferShPtr createIndirectDrawIndexBuffer(
       uint64_t numBytes,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   GLIndirectDrawIndexBufferShPtr createIndirectDrawIndexBuffer(
       const std::vector<IndirectDrawIndexData>& items,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   GLVertexBufferShPtr createVertexBuffer(
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
   GLVertexBufferShPtr createVertexBuffer(
       uint64_t numBytes,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC);
-
-  template <typename T>
-  GLVertexBufferShPtr createVertexBuffer(
-      const std::vector<T>& data,
-      const GLBufferLayoutShPtr& layoutPtr,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::STATIC) {
-    // TODO(croot): make thread safe?
-    GLVertexBufferShPtr rtn(new GLVertexBuffer(_deviceCtx, accessType, accessFreq));
-    _addGLResourceOLD(rtn);
-
-    // NOTE: the create call must be done after the resource has been appropriately
-    // added
-
-    // TODO(croot): what if the below create() call fails?
-    // Should we remove the resource internally?
-    rtn->create((void*)&data[0], data.size() * sizeof(T), layoutPtr);
-
-    return rtn;
-  }
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   // See note in GLPixelBuffer2d.h about future refactoring into a general Staging
   // resource
@@ -149,53 +116,32 @@ class GLResourceManager {
       uint32_t width,
       uint32_t height,
       PixelFormat pixelFormat,
-      BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
+      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
 
   GLPixelBuffer2dShPtr createReadPixelBuffer2d(
       uint32_t width,
       uint32_t height,
       PixelFormat pixelFormat,
-      gl::GLvoid* data,
-      BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
+      void* pixelData,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
 
   GLUniformBufferShPtr createUniformBuffer(
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
 
   GLUniformBufferShPtr createUniformBuffer(
       uint64_t numBytes,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
 
   GLShaderStorageBufferShPtr createShaderStorageBuffer(
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
 
   GLShaderStorageBufferShPtr createShaderStorageBuffer(
       uint64_t numBytes,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC);
-
-  template <typename T>
-  GLUniformBufferShPtr createUniformBuffer(
-      const std::vector<T>& data,
-      const GLShaderBlockLayoutShPtr& shaderBlockLayoutPtr,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC) {
-    // TODO(croot): make thread safe?
-    GLUniformBufferShPtr rtn(new GLUniformBuffer(
-        _deviceCtx, data, shaderBlockLayoutPtr, accessType, accessFreq));
-    _addGLResourceOLD(rtn);
-
-    // NOTE: the create call must be done after the resource has been appropriately
-    // added
-
-    // TODO(croot): what if the below create() call fails?
-    // Should we remove the resource internally?
-    rtn->create((void*)&data[0], data.size() * sizeof(T), shaderBlockLayoutPtr);
-
-    return rtn;
-  }
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
 
   GLVertexArrayShPtr createVertexArray();
   GLVertexArrayShPtr createVertexArray(
@@ -217,19 +163,11 @@ class GLResourceManager {
   const GLResourceShPtr getSharedResourcePtr(const GLResource* rsrc) const;
   GLResourceShPtr getSharedResourcePtr(const GLResource* rsrc);
 
-  template <typename GLResourceType>
-  std::shared_ptr<GLResourceType> getSharedResourceTypePtr(const GLResourceType* rsrc) {
-    return std::dynamic_pointer_cast<GLResourceType>(getSharedResourcePtr(rsrc));
-  }
-
   GLResourceManager() = delete;
   GLResourceManager(const GLResourceManager&) = delete;
   GLResourceManager& operator=(const GLResourceManager&) = delete;
 
  private:
-  const DeviceContext& _deviceCtx;
-  const ShaderManager& _shaderMgr;
-
   /**
    * Cleans up all resources. This will be called during destruction of the renderer
    * or the resource manager

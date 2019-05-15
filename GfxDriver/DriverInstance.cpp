@@ -7,7 +7,6 @@
 #include "ShaderCompiler/ShaderManager.h"
 
 #ifdef MAPDGL
-#include "Drivers/GL/GLResourceManager.h"
 #include "Drivers/GL/OpenGLContext.h"
 #include "Drivers/GL/OpenGLDriver.h"
 #endif
@@ -32,7 +31,7 @@ DriverInstance::DriverInstance(DriverType type, uint32_t start_gpu)
   }
 
   switch (type) {
-    case DriverType::OpenGL:
+    case DriverType::kOpenGL:
 #ifdef MAPDGL
       _driverPtr = std::make_unique<GL::OpenGLDriver>(start_gpu);
 #else
@@ -40,7 +39,7 @@ DriverInstance::DriverInstance(DriverType type, uint32_t start_gpu)
 #endif
       break;
 
-    case DriverType::Vulkan:
+    case DriverType::kVulkan:
 #ifdef HAVE_VULKAN
       _driverPtr = std::make_unique<Vulkan::VulkanDriver>(start_gpu);
 #else

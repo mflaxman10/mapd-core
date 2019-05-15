@@ -7,8 +7,8 @@
 #include "Utils.h"
 
 #include <GfxDriver/Drivers/GL/GLProfiler.h>
-#include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
+#include <GfxDriver/ResourceManager.h>
 
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
 

@@ -304,7 +304,7 @@ void GLShader::_initResource(const std::array<spirv_t, 3>& spirv,
 
 void GLShader::_initResource(ShaderManager::SharedBuilderVector& builders) {
   _builderPtrs = builders;
-  auto const& shader_mgr = getResourceManager().getShaderManager();
+  auto const& shader_mgr = getOpenGLContext().getResourceManager().getShaderManager();
 
   if (shader_mgr.isSpirvEnabled()) {
     // TODO(scb): this is an unnecessary copy of the spirv, which is stored in
@@ -338,7 +338,7 @@ void GLShader::_clone(GLShader& dest) {
   DeviceContext::ContextGuard ctx_guard(&dest._deviceCtx, true);
   dest._initResource(_builderPtrs);
 
-  if (!getResourceManager().getShaderManager().isSpirvEnabled()) {
+  if (!getOpenGLContext().getResourceManager().getShaderManager().isSpirvEnabled()) {
     // Copy subroutine attr map
     dest._uniformSubroutineAttrs.clear();
     for (const auto& itr : _uniformSubroutineAttrs) {
@@ -507,7 +507,7 @@ void GLShader::_setupUniformBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
     MAPD_CHECK_GL_ERROR(glGetActiveUniformName(_programId, i, 512, NULL, attrName));
 
     std::string attrFullNameStr;
-    if (getResourceManager().getShaderManager().isSpirvEnabled()) {
+    if (getOpenGLContext().getResourceManager().getShaderManager().isSpirvEnabled()) {
       // OpenGL spirv using NVidia's driver retains the block name while standard OpenGL
       // does not. If we intend to keep this workaround long term it will need to be
       // validated against other drivers since the opengl_spirv extensiondoes not mandate
@@ -675,7 +675,7 @@ void GLShader::_setupShaderStorageBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
         _programId, GL_BUFFER_VARIABLE, bufferVariableIndex, 512, nullptr, attrName));
 
     std::string attrNameStr;
-    if (getResourceManager().getShaderManager().isSpirvEnabled()) {
+    if (getOpenGLContext().getResourceManager().getShaderManager().isSpirvEnabled()) {
       // OpenGL spirv using NVidia's driver retains the block name while standard OpenGL
       // does not. If we intend to keep this workaround long term it will need to be
       // validated against other drivers since the opengl_spirv extensiondoes not mandate

@@ -65,7 +65,7 @@ class RootPerGpuData : private boost::noncopyable {
 
   GpuId getGpuId() const;
   const ::GfxDriver::DeviceContext& getDeviceContext() const;
-  ::GfxDriver::GL::GLResourceManager& getResourceManager() const;
+  ::GfxDriver::ResourceManager& getResourceManager() const;
 
   void resize(const uint32_t width,
               const uint32_t height,
@@ -196,7 +196,7 @@ class BasePerGpuData {
   const RootPerGpuData& getRootPerGpuData() const { return rootPerGpuData; }
   RootPerGpuData& getRootPerGpuData() { return rootPerGpuData; }
   const ::GfxDriver::DeviceContext& getDeviceContext() const;
-  ::GfxDriver::GL::GLResourceManager& getResourceManager() const;
+  ::GfxDriver::ResourceManager& getResourceManager() const;
 
   virtual void resize(const uint32_t width,
                       const uint32_t height,

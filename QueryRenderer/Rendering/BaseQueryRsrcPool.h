@@ -21,7 +21,7 @@ namespace QueryRenderer {
 template <typename T, size_t maxInactiveTime, class... InitTypes>
 class BaseQueryRsrcPool {
  public:
-  BaseQueryRsrcPool(::GfxDriver::GL::GLResourceManager& rsrcMgr) : _rsrcMgr(rsrcMgr) {}
+  BaseQueryRsrcPool(::GfxDriver::ResourceManager& rsrcMgr) : _rsrcMgr(rsrcMgr) {}
   virtual ~BaseQueryRsrcPool() {}
 
   std::weak_ptr<T> getInactiveRsrc(InitTypes... args) {
@@ -84,7 +84,7 @@ class BaseQueryRsrcPool {
   virtual void _updateRsrc(std::shared_ptr<T>& rsrcPtr, InitTypes... args) = 0;
   virtual void _inactivateRsrc(T* inactivatedRsrcPtr) noexcept {}
   virtual void _deleteRsrc(const T* deletedRsrcPtr) {}
-  ::GfxDriver::GL::GLResourceManager& _rsrcMgr;
+  ::GfxDriver::ResourceManager& _rsrcMgr;
 
  private:
   void _flushInactiveQueue() {

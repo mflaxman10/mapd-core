@@ -96,7 +96,7 @@ class QueryFramebuffer {
 
   static ::GfxDriver::GL::GLTexture2d* createFboTexture2d(
       const std::string& resourceTrackingString,
-      ::GfxDriver::GL::GLResourceManager& rsrcMgr,
+      ::GfxDriver::ResourceManager& rsrcMgr,
       FboAttachment texType,
       uint32_t width,
       uint32_t height,

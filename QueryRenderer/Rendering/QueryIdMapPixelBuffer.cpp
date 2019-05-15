@@ -1,6 +1,6 @@
 #include "QueryIdMapPixelBuffer.h"
-#include <GfxDriver/Drivers/GL/GLResourceManager.h>
 #include <GfxDriver/Enums.h>
+#include <GfxDriver/ResourceManager.h>
 
 using namespace gl;
 using ::GfxDriver::PixelFormat;
@@ -8,11 +8,10 @@ using ::GfxDriver::PixelFormat;
 namespace QueryRenderer {
 
 template <>
-void QueryIdMapPixelBuffer<unsigned int>::_init(
-    ::GfxDriver::GL::GLResourceManager& rsrcMgr,
-    uint32_t width,
-    uint32_t height) {
-  _pbo = rsrcMgr.createReadPixelBuffer2d(width, height, PixelFormat::R32UI);
+void QueryIdMapPixelBuffer<unsigned int>::_init(::GfxDriver::ResourceManager& rsrcMgr,
+                                                uint32_t width,
+                                                uint32_t height) {
+  _pbo = rsrcMgr.createReadPixelBuffer2d(width, height, PixelFormat::kR32UI);
 }
 
 template <>
@@ -21,14 +20,14 @@ void QueryIdMapPixelBuffer<uint32_t>::readIdBuffer(uint32_t width,
                                                    uint32_t* idBuffer) {
   CHECK(_pbo);
 
-  _pbo->readPixels(width, height, PixelFormat::R32UI, idBuffer);
+  _pbo->readPixels(width, height, PixelFormat::kR32UI, idBuffer);
 }
 
 template <>
-void QueryIdMapPixelBuffer<int32_t>::_init(::GfxDriver::GL::GLResourceManager& rsrcMgr,
+void QueryIdMapPixelBuffer<int32_t>::_init(::GfxDriver::ResourceManager& rsrcMgr,
                                            uint32_t width,
                                            uint32_t height) {
-  _pbo = rsrcMgr.createReadPixelBuffer2d(width, height, PixelFormat::R32I);
+  _pbo = rsrcMgr.createReadPixelBuffer2d(width, height, PixelFormat::kR32I);
 }
 
 template <>
@@ -37,7 +36,7 @@ void QueryIdMapPixelBuffer<int32_t>::readIdBuffer(uint32_t width,
                                                   int32_t* idBuffer) {
   CHECK(_pbo);
 
-  _pbo->readPixels(width, height, PixelFormat::R32I, idBuffer);
+  _pbo->readPixels(width, height, PixelFormat::kR32I, idBuffer);
 }
 
 }  // namespace QueryRenderer

@@ -31,7 +31,7 @@ const ::GfxDriver::DeviceContext& RootPerGpuData::getDeviceContext() const {
   return *deviceContextPtr;
 }
 
-::GfxDriver::GL::GLResourceManager& RootPerGpuData::getResourceManager() const {
+::GfxDriver::ResourceManager& RootPerGpuData::getResourceManager() const {
   return ::GfxDriver::GL::OpenGLContext::getGLFromDevice(*deviceContextPtr)
       ->getResourceManager();
 }
@@ -240,7 +240,7 @@ const ::GfxDriver::DeviceContext& BasePerGpuData::getDeviceContext() const {
   return rootPerGpuData.getDeviceContext();
 }
 
-::GfxDriver::GL::GLResourceManager& BasePerGpuData::getResourceManager() const {
+::GfxDriver::ResourceManager& BasePerGpuData::getResourceManager() const {
   return rootPerGpuData.getResourceManager();
 }
 

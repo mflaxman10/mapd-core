@@ -22,7 +22,7 @@ GLPixelBuffer2d::GLPixelBuffer2d(const DeviceContext& deviceCtx,
                    GLBufferType::PIXEL_BUFFER_2D,
                    GL_PIXEL_PACK_BUFFER,
                    GL_PIXEL_PACK_BUFFER_BINDING,
-                   BufferAccessType::HOST_VISIBLE,
+                   BufferAccessType::kHostVisible,
                    accessFreq)
     , _width(width)
     , _height(height)

@@ -15,8 +15,8 @@ class GLShaderStorageBuffer : public GLBlockBuffer {
  private:
   explicit GLShaderStorageBuffer(
       const DeviceContext& deviceCtx,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC)
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic)
       : GLBlockBuffer(deviceCtx,
                       GLResourceType::SHADER_STORAGE_BUFFER,
                       GLBufferType::SHADER_STORAGE_BUFFER,
@@ -28,8 +28,8 @@ class GLShaderStorageBuffer : public GLBlockBuffer {
   explicit GLShaderStorageBuffer(
       const DeviceContext& deviceCtx,
       uint64_t numBytes,
-      BufferAccessType accessType = BufferAccessType::HOST_VISIBLE,
-      BufferAccessFreq accessFreq = BufferAccessFreq::DYNAMIC)
+      BufferAccessType accessType = BufferAccessType::kHostVisible,
+      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic)
       : GLBlockBuffer(deviceCtx,
                       GLResourceType::SHADER_STORAGE_BUFFER,
                       GLBufferType::SHADER_STORAGE_BUFFER,

@@ -1,9 +1,9 @@
 #ifndef GFXDRIVER_GL_TYPES_H_
 #define GFXDRIVER_GL_TYPES_H_
 
-#include "../../Types.h"
-
 #include <memory>
+#include "../../Types.h"
+#include "MapDGL.h"
 
 namespace GfxDriver {
 

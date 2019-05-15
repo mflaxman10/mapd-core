@@ -496,15 +496,15 @@ void ExecutorProcessVector(const std::vector<T>& data,
          i < worker_count && start_entry < entry_count;
          ++i, start_entry += stride) {
       const auto end_entry = std::min(start_entry + stride, entry_count);
-      threads.push_back(
-          std::async(std::launch::async,
-                     [&data, &do_work](const size_t start, const size_t end) {
-                       for (size_t i = start; i < end; ++i) {
-                         do_work(data[i], i);
-                       }
-                     },
-                     start_entry,
-                     end_entry));
+      threads.push_back(std::async(
+          std::launch::async,
+          [&data, &do_work](const size_t start, const size_t end) {
+            for (size_t i = start; i < end; ++i) {
+              do_work(data[i], i);
+            }
+          },
+          start_entry,
+          end_entry));
     }
     for (auto& child : threads) {
       child.get();
@@ -531,18 +531,18 @@ void ExecutorProcessResultRows(
          i < worker_count && start_entry < entry_count;
          ++i, start_entry += stride) {
       const auto end_entry = std::min(start_entry + stride, entry_count);
-      threads.push_back(
-          std::async(std::launch::async,
-                     [&rows, &do_work, &row_idx](const size_t start, const size_t end) {
-                       for (size_t i = start; i < end; ++i) {
-                         auto crt_row = rows.getRowAtNoTranslations(i);
-                         if (!crt_row.empty()) {
-                           do_work(std::move(crt_row), row_idx.fetch_add(1), i);
-                         }
-                       }
-                     },
-                     start_entry,
-                     end_entry));
+      threads.push_back(std::async(
+          std::launch::async,
+          [&rows, &do_work, &row_idx](const size_t start, const size_t end) {
+            for (size_t i = start; i < end; ++i) {
+              auto crt_row = rows.getRowAtNoTranslations(i);
+              if (!crt_row.empty()) {
+                do_work(std::move(crt_row), row_idx.fetch_add(1), i);
+              }
+            }
+          },
+          start_entry,
+          end_entry));
     }
     for (auto& child : threads) {
       child.get();
@@ -573,14 +573,15 @@ void ExecutorProcessAllRows(size_t row_count, std::function<void(const size_t)> 
          i < worker_count && start_entry < row_count;
          ++i, start_entry += stride) {
       const auto end_entry = std::min(start_entry + stride, row_count);
-      threads.push_back(std::async(std::launch::async,
-                                   [&do_work](const size_t start, const size_t end) {
-                                     for (size_t i = start; i < end; ++i) {
-                                       do_work(i);
-                                     }
-                                   },
-                                   start_entry,
-                                   end_entry));
+      threads.push_back(std::async(
+          std::launch::async,
+          [&do_work](const size_t start, const size_t end) {
+            for (size_t i = start; i < end; ++i) {
+              do_work(i);
+            }
+          },
+          start_entry,
+          end_entry));
     }
     for (auto& child : threads) {
       child.get();
@@ -851,23 +852,23 @@ std::shared_ptr<ResultSet> Executor::renderLinesNonInSitu(
     {
       std::vector<std::future<void>> buffer_threads;
       for (size_t i = 0; i < worker_count; i++) {
-        buffer_threads.push_back(
-            std::async(std::launch::async,
-                       [&indvboData, &worker_rowid_assignment, &worker_vertex_counts](
-                           const size_t worker_idx) {
-                         // vertex_ctr_offset is the number of vertices processed by all
-                         // other workers that came before this one
-                         size_t vertex_ctr_offset = 0;
-                         for (size_t i = 0; i < worker_idx; i++) {
-                           vertex_ctr_offset += worker_vertex_counts[i];
-                         }
+        buffer_threads.push_back(std::async(
+            std::launch::async,
+            [&indvboData, &worker_rowid_assignment, &worker_vertex_counts](
+                const size_t worker_idx) {
+              // vertex_ctr_offset is the number of vertices processed by all
+              // other workers that came before this one
+              size_t vertex_ctr_offset = 0;
+              for (size_t i = 0; i < worker_idx; i++) {
+                vertex_ctr_offset += worker_vertex_counts[i];
+              }
 
-                         for (const auto& row_idx : worker_rowid_assignment[worker_idx]) {
-                           indvboData[row_idx].firstIndex = vertex_ctr_offset;
-                           vertex_ctr_offset += indvboData[row_idx].count;
-                         }
-                       },
-                       i));
+              for (const auto& row_idx : worker_rowid_assignment[worker_idx]) {
+                indvboData[row_idx].firstIndex = vertex_ctr_offset;
+                vertex_ctr_offset += indvboData[row_idx].count;
+              }
+            },
+            i));
       }
 
       for (auto& child : buffer_threads) {

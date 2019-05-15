@@ -301,25 +301,26 @@ void SymbolMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     if (preIsStaticShape) {
       preShape = _shape.getUniformValue();
     }
-    initPropFunc(prop_loc,
-                 &_shape,
-                 [](const std::string& prop_name, const JSONLocation& shape_loc) {
-                   RUNTIME_EX_ASSERT(
-                       shape_loc.isObject() || shape_loc.isInt() ||
-                           shape_loc.isUint64() || shape_loc.isString(),
-                       RapidJSONUtils::createJsonParseError(
-                           shape_loc,
-                           "\"" + prop_name +
-                               "\" symbol mark property must be a scale/data reference "
-                               "or an enum value (i.e. an int or a string)"));
-                 },
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) {
-                   // set default shape to "square"
-                   _shape.initializeValue(static_cast<int>(SymbolShapeType::SQUARE));
-                 });
+    initPropFunc(
+        prop_loc,
+        &_shape,
+        [](const std::string& prop_name, const JSONLocation& shape_loc) {
+          RUNTIME_EX_ASSERT(
+              shape_loc.isObject() || shape_loc.isInt() || shape_loc.isUint64() ||
+                  shape_loc.isString(),
+              RapidJSONUtils::createJsonParseError(
+                  shape_loc,
+                  "\"" + prop_name +
+                      "\" symbol mark property must be a scale/data reference "
+                      "or an enum value (i.e. an int or a string)"));
+        },
+        nullptr,
+        nullptr,
+        nullptr,
+        [this](const JSONLocation&) {
+          // set default shape to "square"
+          _shape.initializeValue(static_cast<int>(SymbolShapeType::SQUARE));
+        });
 
     const auto isCurrStaticShape = isEnumExplicitlyDefined(_shape);
     if (preIsStaticShape != isCurrStaticShape) {
@@ -343,15 +344,15 @@ void SymbolMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
         nullptr,
         nullptr,
         [&](const JSONLocation&) {
-          initPropFunc(prop_loc,
-                       &_x2,
-                       objNumCheck,
-                       [&](const JSONLocation&) { _xc.clear(); },
-                       nullptr,
-                       nullptr,
-                       [&](const JSONLocation&) {
-                         initPropFunc(
-                             prop_loc,
+          initPropFunc(
+              prop_loc,
+              &_x2,
+              objNumCheck,
+              [&](const JSONLocation&) { _xc.clear(); },
+              nullptr,
+              nullptr,
+              [&](const JSONLocation&) {
+                initPropFunc(prop_loc,
                              &_xc,
                              objNumCheck,
                              nullptr,
@@ -364,7 +365,7 @@ void SymbolMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                        "\", or \"" + _xc.getName() +
                                        "\" mark property must exist for symbol marks."));
                              });
-                       });
+              });
         });
 
     initPropFunc(
@@ -378,15 +379,15 @@ void SymbolMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
         nullptr,
         nullptr,
         [&](const JSONLocation&) {
-          initPropFunc(prop_loc,
-                       &_y2,
-                       objNumCheck,
-                       [&](const JSONLocation&) { _yc.clear(); },
-                       nullptr,
-                       nullptr,
-                       [&](const JSONLocation&) {
-                         initPropFunc(
-                             prop_loc,
+          initPropFunc(
+              prop_loc,
+              &_y2,
+              objNumCheck,
+              [&](const JSONLocation&) { _yc.clear(); },
+              nullptr,
+              nullptr,
+              [&](const JSONLocation&) {
+                initPropFunc(prop_loc,
                              &_yc,
                              objNumCheck,
                              nullptr,
@@ -399,7 +400,7 @@ void SymbolMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                        "\", or \"" + _yc.getName() +
                                        "\" mark property must exist for symbol marks."));
                              });
-                       });
+              });
         });
 
     if (!RapidJSONUtils::isValidPath(_x.getJsonPath()) ||

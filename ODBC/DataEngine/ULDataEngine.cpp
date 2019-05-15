@@ -185,7 +185,9 @@ DSIMetadataSource* ULDataEngine::MakeNewMetadataTable(
       return new ULTablePrivMetadataSource(
           in_restrictions, tableName, conn->m_client, catalogName, schemaName);
     }
-    default: { return new DSIEmptyMetadataSource(in_restrictions); }
+    default: {
+      return new DSIEmptyMetadataSource(in_restrictions);
+    }
   }
 }
 

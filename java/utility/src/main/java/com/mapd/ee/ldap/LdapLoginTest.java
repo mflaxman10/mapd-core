@@ -2,18 +2,19 @@ package com.mapd.ee.ldap;
 
 import static com.mapd.tests.MapdAsserts.assertEqual;
 import static com.mapd.tests.MapdAsserts.shouldThrowException;
+
 import static java.util.Arrays.asList;
-
-import java.util.HashSet;
-import java.util.List;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import com.mapd.tests.MapdTestClient;
 import com.unboundid.ldap.listener.InMemoryDirectoryServer;
 import com.unboundid.ldap.listener.InMemoryDirectoryServerConfig;
 import com.unboundid.ldap.listener.InMemoryListenerConfig;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.HashSet;
+import java.util.List;
 
 /**
  * LDAP bases login integration test.

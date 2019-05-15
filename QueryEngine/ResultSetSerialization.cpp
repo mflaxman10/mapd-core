@@ -713,14 +713,15 @@ void ResultSet::fixupCountDistinctPointers() {
          ++i, start_entry += stride) {
       const auto end_entry =
           std::min(start_entry + stride, query_mem_desc_.getEntryCount());
-      fixup_threads.push_back(std::async(std::launch::async,
-                                         [this](const size_t start, const size_t end) {
-                                           for (size_t i = start; i < end; ++i) {
-                                             getRowAt(i, false, false, true);
-                                           }
-                                         },
-                                         start_entry,
-                                         end_entry));
+      fixup_threads.push_back(std::async(
+          std::launch::async,
+          [this](const size_t start, const size_t end) {
+            for (size_t i = start; i < end; ++i) {
+              getRowAt(i, false, false, true);
+            }
+          },
+          start_entry,
+          end_entry));
     }
     for (auto& child : fixup_threads) {
       child.get();

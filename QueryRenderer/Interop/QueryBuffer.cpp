@@ -54,10 +54,7 @@ QueryBuffer::~QueryBuffer() {
         CUcontext currCudaCtx;
         CUresult result = cuCtxGetCurrent(&currCudaCtx);
 
-        // NOTE: We're not checking for CUDA_ERROR_NOT_INITIALIZED
-        // since CUDA should have been initialized if there's something in
-        // _cudaResourceMap.
-        if (result != CUDA_ERROR_DEINITIALIZED) {
+        if (result != CUDA_ERROR_DEINITIALIZED && result != CUDA_ERROR_NOT_INITIALIZED) {
           // verify that cuda's not being shut down.
           // This destructor may have been triggered
           // by a program exit, therefore cuda could

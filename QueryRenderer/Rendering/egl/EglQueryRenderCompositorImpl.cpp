@@ -164,7 +164,7 @@ void destroyCudaGraphicsResource(const GpuId gpuId, CUgraphicsResource& cudaRsrc
 
   if (cudaRsrc) {
     auto result = cuCtxGetDevice(&ctxDevice);
-    if (result != CUDA_ERROR_DEINITIALIZED) {
+    if (result != CUDA_ERROR_DEINITIALIZED && result != CUDA_ERROR_NOT_INITIALIZED) {
       CHECK_RENDER_CUDA_ERRORS(result, gpuId);
 
       RUNTIME_EX_ASSERT(ctxDevice == static_cast<int>(gpuId),

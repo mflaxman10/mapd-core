@@ -43,7 +43,7 @@ glslang::TShader::Includer::IncludeResult* GlslangIncluder::includeSystem(
     const char* headerName,
     const char* includerName,
     size_t inclusionDepth) {
-  const auto& source = _library.get(headerName);
+  const auto& source = std::get<Library::ItemPos::kCode>(_library.get(headerName));
 
   if (source.empty()) {
     LOG(ERROR) << "Failed to find shader \'" << headerName << "\' included from \'"

@@ -8,10 +8,21 @@
 #include <fstream>
 #include <iostream>
 #include <set>
+#include <unordered_map>
 
 namespace GfxDriver {
 
-static std::string readFile(const std::string& filename) {
+namespace {
+static std::unordered_map<std::string, Library::TemplateType> class_name_to_type_map = {
+    {"vertex", Library::TemplateType::kVertex},
+    {"fragment", Library::TemplateType::kFragment},
+    {"geometry", Library::TemplateType::kGeometry},
+    {"tess_control", Library::TemplateType::kTessControl},
+    {"tess_eval", Library::TemplateType::kTessEval},
+    {"compute", Library::TemplateType::kCompute},
+    {"glsl", Library::TemplateType::kGlsl}};
+
+static std::string read_file(const std::string& filename) {
   std::ifstream file(filename);
 
   RUNTIME_EX_ASSERT(file.is_open(), "Library failed to open file: " + filename + ".");
@@ -24,6 +35,7 @@ static std::string readFile(const std::string& filename) {
 
   return buffer;
 }
+}  // namespace
 
 void Library::reset() {
   _map.clear();
@@ -33,7 +45,7 @@ void Library::addFromManifestFile(const std::string& filename, const std::string
   using namespace rapidjson;
 
   LOG(INFO) << "Initializing shader library using manifest: \'" << path + filename << ".";
-  std::string jsonStr = readFile(path + filename);
+  std::string jsonStr = read_file(path + filename);
   RUNTIME_EX_ASSERT(!jsonStr.empty(), "Shader manifest json string is empty.");
 
   // TODO(scb): schema for validation
@@ -44,9 +56,19 @@ void Library::addFromManifestFile(const std::string& filename, const std::string
   Value& sources = manifest["sources"];
   if (sources.IsArray()) {
     for (auto& source : sources.GetArray()) {
+      bool is_valid = true;
+      is_valid &= source.HasMember("filename");
+      is_valid &= source.HasMember("file_path");
+      is_valid &= source.HasMember("internal_path");
+      is_valid &= source.HasMember("class");
+      is_valid &= source.HasMember("language");
+      RUNTIME_EX_ASSERT(is_valid, "Invalid entry in shader manifest");
+
       Value& name = source["filename"];
       Value& file_path = source["file_path"];
       Value& internal_path = source["internal_path"];
+      Value& class_name = source["class"];
+      Value& language = source["language"];
 
       std::string internal_name(std::string(internal_path.GetString()) +
                                 name.GetString());
@@ -54,27 +76,31 @@ void Library::addFromManifestFile(const std::string& filename, const std::string
                         "Shader already exists in library: " + internal_name);
 
       std::string external_file(path + file_path.GetString() + "/" + name.GetString());
-      std::string code = readFile(external_file);
+      std::string code = read_file(external_file);
 
       RUNTIME_EX_ASSERT(!code.empty(),
                         "Error reading shader file: \"" + external_file + "\".");
 
-      _map[internal_name] = code;
+      add(internal_name, class_name.GetString(), language.GetString(), code);
     }
   }
 }
 
-void Library::add(const std::string& internal_name, const std::string& code) {
+void Library::add(const std::string& internal_name,
+                  const std::string& class_name,
+                  const std::string& language,
+                  const std::string& code) {
   RUNTIME_EX_ASSERT(!contains(internal_name),
                     "shader already exists in library: " + internal_name);
-  _map[internal_name] = code;
+
+  _map[internal_name] = {class_name_to_type_map[class_name], language, code};
 }
 
 bool Library::contains(const std::string& filename) const {
   return _map.find(filename) != _map.end();
 }
 
-const std::string& Library::get(const std::string& filename) const {
+const Library::Item& Library::get(const std::string& filename) const {
   auto itr = _map.find(filename);
   RUNTIME_EX_ASSERT(itr != _map.cend(),
                     "Failed to find shader " + filename + " in library.");

@@ -140,19 +140,23 @@ list(APPEND QUERY_RENDERER_SOURCES
 
 find_package(BLOSC)
 
+add_library(QueryRenderer ${QUERY_RENDERER_SOURCES} ${QUERY_CUDA_LIBS})
+target_include_directories(QueryRenderer PRIVATE ${QUERY_RENDERER_INCLUDE_DIRS} ${GFXDRIVER_INCLUDE_DIRS})
+target_link_libraries(QueryRenderer ${QUERY_RENDERER_LIBS})
+target_compile_definitions(QueryRenderer PRIVATE ${GFXDRIVER_DEFS})
+
 if(HOTLOAD_SHADER_TEMPLATE_FILES)
   message(STATUS "Hotloading of shader template strings enabled")
   add_definitions(-DHOTLOAD_SHADER_TEMPLATE_FILES)
   add_definitions(-DQUERY_RENDERER_SOURCE_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/\")
 else()
-	include(GenerateShaderTemplates)
-	set (SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR})
-  generateShaderTemplates(${CMAKE_SOURCE_DIR}/scripts ${SHADER_DIR}/ShaderManifest.json ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp ShaderTemplates)
-  list(APPEND QUERY_RENDERER_INCLUDE_DIRS ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp)
-  list(APPEND QUERY_RENDERER_LIBS ShaderTemplates)
+  include(GenerateShaderTemplates)
+	generateShaderTemplates(
+    ${CMAKE_SOURCE_DIR}/scripts 
+    ${CMAKE_CURRENT_SOURCE_DIR}/ShaderManifest.json 
+    ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp 
+    ShaderTemplates)
+  add_dependencies(QueryRenderer generate_shader_templates)
+  target_include_directories(QueryRenderer PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp)
+  target_link_libraries(QueryRenderer ShaderTemplates)
 endif()
-
-add_library(QueryRenderer ${QUERY_RENDERER_SOURCES} ${QUERY_CUDA_LIBS})
-target_include_directories(QueryRenderer PRIVATE ${QUERY_RENDERER_INCLUDE_DIRS} ${GFXDRIVER_INCLUDE_DIRS})
-target_link_libraries(QueryRenderer ${QUERY_RENDERER_LIBS})
-target_compile_definitions(QueryRenderer PRIVATE ${GFXDRIVER_DEFS})

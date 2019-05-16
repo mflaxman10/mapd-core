@@ -406,12 +406,12 @@ void ShaderManager::init(const std::string& typeDefinesMacro,
                          const std::string& extensionStr) {
   _typeDefinesMacro = typeDefinesMacro;
   _extensionStr = extensionStr;
-  _library->add("Marks/typeDefines.glsl", _typeDefinesMacro);
+  _library->add("Marks/typeDefines.glsl", "glsl", "glsl", _typeDefinesMacro);
 }
 
 const std::string& ShaderManager::getTemplate(const std::string& internalPath) const {
   CHECK(_library);
-  return _library->get(internalPath);
+  return std::get<Library::ItemPos::kCode>(_library->get(internalPath));
 }
 
 std::pair<std::string, std::string> ShaderManager::_processOperators(
@@ -420,8 +420,10 @@ std::pair<std::string, std::string> ShaderManager::_processOperators(
   const auto impl = dynamic_cast<const BuilderImpl*>(&builder);
   CHECK(impl);
 
-  std::string output = _enableSpirv ? _library->get("Spirv/" + impl->_baseTemplateName)
-                                    : _library->get(impl->_baseTemplateName);
+  auto const& template_item = _enableSpirv
+                                  ? _library->get("Spirv/" + impl->_baseTemplateName)
+                                  : _library->get(impl->_baseTemplateName);
+  std::string output = std::get<Library::ItemPos::kCode>(template_item);
   CHECK(!output.empty());
 
   std::string local_preamble;

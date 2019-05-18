@@ -454,6 +454,8 @@ class MapDHandler : public MapDIf {
   std::shared_ptr<Calcite> calcite_;
   const bool legacy_syntax_;
   Licensing::License license_claims_;
+
+  // Exactly one immutable SessionInfo copy should be taken by a typical request.
   Catalog_Namespace::SessionInfo get_session_copy(const TSessionId& session,
                                                   bool check_license = true);
   std::shared_ptr<Catalog_Namespace::SessionInfo> get_session_copy_ptr(

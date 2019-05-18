@@ -3,37 +3,37 @@ find_package(PNG REQUIRED)
 set(QUERY_RENDERER_LIBS ${PNG_LIBRARIES} muparserx)
 set(QUERY_RENDERER_INCLUDE_DIRS)
 
-set(QUERY_RENDERER_SOURCES 
-  PngData.cpp 
-  QueryDataLayout.cpp 
-  QueryRenderManager.cpp 
-  QueryRenderer.cpp 
-  QueryRendererContext.cpp 
-  PerGpuData.cpp 
-  RootCache.cpp 
-  PendingRenderClosure.cpp 
-  ThriftUtils.cpp 
-  RenderQueryExecuteTypes.cpp 
+set(QUERY_RENDERER_SOURCES
+  PngData.cpp
+  QueryDataLayout.cpp
+  QueryRenderManager.cpp
+  QueryRenderer.cpp
+  QueryRendererContext.cpp
+  PerGpuData.cpp
+  RootCache.cpp
+  PendingRenderClosure.cpp
+  ThriftUtils.cpp
+  RenderQueryExecuteTypes.cpp
   JSONRefObject.cpp
   RenderCmdQueue.cpp
   RenderSession.cpp
   ResourceTracking.cpp
 
-  Data/BaseQueryDataTable.cpp 
-  Data/QueryDataTable.cpp 
-  Data/QueryPolyDataTable.cpp 
-  Data/QueryLineDataTable.cpp 
-  Data/QuerySourceDataTable.cpp 
-  Data/Utils.cpp 
-  Data/Types.cpp 
-  Data/Transforms/Enums.cpp 
-  Data/Transforms/Utils.cpp 
-  Data/Transforms/BaseXform.cpp 
-  Data/Transforms/AggXform.cpp 
-  Data/Transforms/AggXformOp.cpp 
-  Data/Transforms/FormulaXform.cpp 
-  Data/Transforms/FormulaXformOp.cpp 
-  Data/Transforms/XformOp.cpp 
+  Data/BaseQueryDataTable.cpp
+  Data/QueryDataTable.cpp
+  Data/QueryPolyDataTable.cpp
+  Data/QueryLineDataTable.cpp
+  Data/QuerySourceDataTable.cpp
+  Data/Utils.cpp
+  Data/Types.cpp
+  Data/Transforms/Enums.cpp
+  Data/Transforms/Utils.cpp
+  Data/Transforms/BaseXform.cpp
+  Data/Transforms/AggXform.cpp
+  Data/Transforms/AggXformOp.cpp
+  Data/Transforms/FormulaXform.cpp
+  Data/Transforms/FormulaXformOp.cpp
+  Data/Transforms/XformOp.cpp
   Data/Transforms/Types.cpp)
 
 set(QUERY_CUDA_LIBS "")
@@ -91,51 +91,51 @@ if(ENABLE_CUDA)
   list(APPEND QUERY_CUDA_LIBS ${CMAKE_CURRENT_BINARY_DIR}/QueryDataThrustAggregator.o ${CMAKE_CURRENT_BINARY_DIR}/MercatorImpl.o)
 endif()
 
-list(APPEND QUERY_RENDERER_SOURCES 
-  Marks/BaseMark.cpp 
-  Marks/PointMark.cpp 
-  Marks/PolyMark.cpp 
-  Marks/LineMark.cpp 
-  Marks/SymbolMark.cpp 
-  Marks/SymbolMark_Proc.cpp 
-  Marks/RenderProperty.cpp 
-  Marks/Utils.cpp 
+list(APPEND QUERY_RENDERER_SOURCES
+  Marks/BaseMark.cpp
+  Marks/PointMark.cpp
+  Marks/PolyMark.cpp
+  Marks/LineMark.cpp
+  Marks/SymbolMark.cpp
+  Marks/SymbolMark_Proc.cpp
+  Marks/RenderProperty.cpp
+  Marks/Utils.cpp
   Marks/Enums.cpp
   Marks/MarkProjectionShaderPolicy.cpp)
 
-list(APPEND QUERY_RENDERER_SOURCES 
-  Rendering/QueryAccumTxPool.cpp 
-  Rendering/QueryFramebuffer.cpp 
-  Rendering/QueryIdMapPixelBuffer.cpp 
-  Rendering/QueryRenderCompositor.cpp 
-  Rendering/QueryRenderSMAAPass.cpp 
+list(APPEND QUERY_RENDERER_SOURCES
+  Rendering/QueryAccumTxPool.cpp
+  Rendering/QueryFramebuffer.cpp
+  Rendering/QueryIdMapPixelBuffer.cpp
+  Rendering/QueryRenderCompositor.cpp
+  Rendering/QueryRenderSMAAPass.cpp
   Rendering/DistributedRenderBufferCompositor.cpp
   Rendering/egl/EglQueryRenderCompositorImpl.cpp)
 
-list(APPEND QUERY_RENDERER_SOURCES 
+list(APPEND QUERY_RENDERER_SOURCES
   Scales/ScaleFactory.cpp
   Scales/BaseScale.cpp
   Scales/BaseScaleDomainRangeData.cpp
   Scales/ScaleDomainRangeData.cpp
-  Scales/BaseScaleRef.cpp 
+  Scales/BaseScaleRef.cpp
   Scales/ScaleAccumRender.cpp
-  Scales/Types.cpp 
+  Scales/Types.cpp
   Scales/Utils.cpp)
 
-list(APPEND QUERY_RENDERER_SOURCES 
-  Projections/Projection.cpp 
-  Projections/ProjectionShader.cpp 
+list(APPEND QUERY_RENDERER_SOURCES
+  Projections/Projection.cpp
+  Projections/ProjectionShader.cpp
   Projections/Utils.cpp)
 
-list(APPEND QUERY_RENDERER_SOURCES 
-  Utils/AnyDataType.cpp 
-  Utils/RapidJSONUtils.cpp 
+list(APPEND QUERY_RENDERER_SOURCES
+  Utils/AnyDataType.cpp
+  Utils/RapidJSONUtils.cpp
   Utils/JSONRefErrorLogger.cpp
-  Utils/StringUtils.cpp 
-  Utils/TimeUtils.cpp 
-  Utils/NumericUtils.cpp 
-  Utils/ShaderUtils.cpp 
-  Utils/CudaUtils.cpp 
+  Utils/StringUtils.cpp
+  Utils/TimeUtils.cpp
+  Utils/NumericUtils.cpp
+  Utils/ShaderUtils.cpp
+  Utils/CudaUtils.cpp
   Interop/QueryBuffer.cpp)
 
 find_package(BLOSC)
@@ -151,10 +151,10 @@ if(HOTLOAD_SHADER_TEMPLATE_FILES)
   add_definitions(-DQUERY_RENDERER_SOURCE_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/\")
 else()
   include(GenerateShaderTemplates)
-	generateShaderTemplates(
-    ${CMAKE_SOURCE_DIR}/scripts 
-    ${CMAKE_CURRENT_SOURCE_DIR}/ShaderManifest.json 
-    ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp 
+  generateShaderTemplates(
+    ${CMAKE_SOURCE_DIR}/scripts
+    ${CMAKE_CURRENT_SOURCE_DIR}/ShaderManifest.json
+    ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp
     ShaderTemplates)
   target_include_directories(QueryRenderer PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp)
   target_link_libraries(QueryRenderer ShaderTemplates)

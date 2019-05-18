@@ -1,28 +1,28 @@
 set(GFXDRIVER_TYPE "OpenGL" CACHE STRING "GfxDriver type")
 set_property(CACHE GFXDRIVER_TYPE PROPERTY STRINGS "OpenGL" "Vulkan")
 
-set(GFXDRIVER_SOURCES 
-  DriverInstance.cpp 
-  DeviceContext.cpp 
-  Enums.cpp 
-  Types.cpp 
-  Settings/BaseSettings.cpp 
-  Settings/IntSettings.cpp 
-  Settings/RendererSettings.cpp 
-  Settings/StrSettings.cpp 
+set(GFXDRIVER_SOURCES
+  DriverInstance.cpp
+  DeviceContext.cpp
+  Enums.cpp
+  Types.cpp
+  Settings/BaseSettings.cpp
+  Settings/IntSettings.cpp
+  Settings/RendererSettings.cpp
+  Settings/StrSettings.cpp
   Settings/WindowSettings.cpp)
 
-list(APPEND GFXDRIVER_SOURCES 
-  Colors/BaseColor4f.cpp 
-  Colors/ColorRGBA.cpp 
-  Colors/ColorHSL.cpp 
-  Colors/ColorLAB.cpp 
-  Colors/ColorHCL.cpp 
-  Colors/ColorUnion.cpp 
-  Colors/Utils.cpp 
+list(APPEND GFXDRIVER_SOURCES
+  Colors/BaseColor4f.cpp
+  Colors/ColorRGBA.cpp
+  Colors/ColorHSL.cpp
+  Colors/ColorLAB.cpp
+  Colors/ColorHCL.cpp
+  Colors/ColorUnion.cpp
+  Colors/Utils.cpp
   Colors/Types.cpp)
 
-list(APPEND GFXDRIVER_SOURCES 
+list(APPEND GFXDRIVER_SOURCES
   ShaderCompiler/Library.cpp
   ShaderCompiler/ShaderManager.cpp)
 
@@ -40,10 +40,10 @@ list(APPEND GFXDRIVER_SOURCES
 list(APPEND GFXDRIVER_LIBS ${Glslang_LIBRARIES})
 
 find_package(SpirvCross REQUIRED)
-list(APPEND GFXDRIVER_SOURCES 
+list(APPEND GFXDRIVER_SOURCES
   ShaderCompiler/SpirvCrossUtils.cpp
   ShaderCompiler/SpirvArtifacts.cpp)
-  
+
 list(APPEND GFXDRIVER_LIBS ${SpirvCross_LIBRARIES})
 
 if(ENABLE_VULKAN)
@@ -65,48 +65,48 @@ if(ENABLE_VULKAN)
 endif()
 
 if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
-  list(APPEND GFXDRIVER_SOURCES 
-    Drivers/GL/MapDGL.cpp 
-    Drivers/GL/GLResourceManager.cpp 
+  list(APPEND GFXDRIVER_SOURCES
+    Drivers/GL/MapDGL.cpp
+    Drivers/GL/GLResourceManager.cpp
     Drivers/GL/GLUtility.cpp
     Drivers/GL/OpenGLDriver.cpp
-    Drivers/GL/OpenGLContext.cpp 
-    Drivers/GL/TypeGL.cpp 
-    Drivers/GL/Types.cpp 
-    Drivers/GL/Utils.cpp 
+    Drivers/GL/OpenGLContext.cpp
+    Drivers/GL/TypeGL.cpp
+    Drivers/GL/Types.cpp
+    Drivers/GL/Utils.cpp
     Drivers/GL/GLProfiler.cpp)
 
-  list(APPEND GFXDRIVER_SOURCES 
+  list(APPEND GFXDRIVER_SOURCES
     Drivers/GL/State/GLBindState.cpp)
 
-  list(APPEND GFXDRIVER_SOURCES 
-    Drivers/GL/Resources/Enums.cpp 
-    Drivers/GL/Resources/GLResource.cpp 
-    Drivers/GL/Resources/GLBaseBuffer.cpp 
-    Drivers/GL/Resources/GLBufferLayout.cpp 
-    Drivers/GL/Resources/GLFramebuffer.cpp 
-    Drivers/GL/Resources/GLIndexBuffer.cpp 
-    Drivers/GL/Resources/GLIndirectDrawBuffer.cpp 
-    Drivers/GL/Resources/GLPixelBuffer2d.cpp 
-    Drivers/GL/Resources/GLShader.cpp 
+  list(APPEND GFXDRIVER_SOURCES
+    Drivers/GL/Resources/Enums.cpp
+    Drivers/GL/Resources/GLResource.cpp
+    Drivers/GL/Resources/GLBaseBuffer.cpp
+    Drivers/GL/Resources/GLBufferLayout.cpp
+    Drivers/GL/Resources/GLFramebuffer.cpp
+    Drivers/GL/Resources/GLIndexBuffer.cpp
+    Drivers/GL/Resources/GLIndirectDrawBuffer.cpp
+    Drivers/GL/Resources/GLPixelBuffer2d.cpp
+    Drivers/GL/Resources/GLShader.cpp
     Drivers/GL/Resources/GLShaderAttrInfo.cpp
-    Drivers/GL/Resources/GLShaderBlockLayout.cpp 
-    Drivers/GL/Resources/GLTexture2d.cpp 
-    Drivers/GL/Resources/GLTexture2dArray.cpp 
-    Drivers/GL/Resources/GLBlockBuffer.cpp 
-    Drivers/GL/Resources/GLVertexArray.cpp 
-    Drivers/GL/Resources/GLVertexBuffer.cpp 
+    Drivers/GL/Resources/GLShaderBlockLayout.cpp
+    Drivers/GL/Resources/GLTexture2d.cpp
+    Drivers/GL/Resources/GLTexture2dArray.cpp
+    Drivers/GL/Resources/GLBlockBuffer.cpp
+    Drivers/GL/Resources/GLVertexArray.cpp
+    Drivers/GL/Resources/GLVertexBuffer.cpp
     Drivers/GL/Resources/GLLayoutBuffer.cpp)
 
   find_package(OpenGL REQUIRED COMPONENTS OpenGL EGL)
   list(APPEND GFXDRIVER_LIBS "OpenGL::EGL")
 
-  list(APPEND GFXDRIVER_SOURCES 
-    Drivers/GL/egl/EglError.cpp 
-    Drivers/GL/egl/EglPlatform.cpp 
-    Drivers/GL/egl/EglDisplayManager.cpp 
-    Drivers/GL/egl/EglWindow.cpp 
-    Drivers/GL/egl/EglContext.cpp) 
+  list(APPEND GFXDRIVER_SOURCES
+    Drivers/GL/egl/EglError.cpp
+    Drivers/GL/egl/EglPlatform.cpp
+    Drivers/GL/egl/EglDisplayManager.cpp
+    Drivers/GL/egl/EglWindow.cpp
+    Drivers/GL/egl/EglContext.cpp)
 
   if (TARGET "OpenGL::OpenGL")
     # use GLVND

@@ -27,7 +27,7 @@ def write_cpp_content(file, name, internal_name, class_name, language, raw_src):
 
 def process_source_block(block, base_path, output_path, logger):
     fname = block['filename']
-    
+
     src_file = open(base_path + os.path.sep + block['file_path'] + os.path.sep + fname, 'r')
     raw_src = src_file.read()
     src_file.close()
@@ -96,7 +96,7 @@ def get_valid_json_blocks(json_data, language_filter):
     if not 'sources' in json_data:
         print("Could not find 'source' block in manifest")
         exit(1)
-    
+
     l = []
     for s in json_data['sources']:
         if s['language'] == language_filter:
@@ -143,7 +143,7 @@ if __name__ == "__main__":
     if not 'sources' in json_data:
         print("Could not find 'source' block in manifest")
         exit(1)
-    
+
     manifest_path = os.path.dirname(args.manifest_file)
     if args.output_dir:
         output_path = args.output_dir
@@ -155,7 +155,7 @@ if __name__ == "__main__":
         spv_blocks = get_valid_json_blocks(json_data, 'spirv-glsl')
         for b in spv_blocks:
           valid_json_blocks.append(b)
-        
+
     if len(valid_json_blocks) == 0:
         print("No shader sources match the language filter")
         exit(1)
@@ -180,7 +180,7 @@ if __name__ == "__main__":
             outputs.add(os.path.abspath(output_path + os.path.sep + cpp_name))
         sys.stdout.write(';'.join(outputs))
         exit(0)
-  
+
     # If the output directory exists, remove it to make sure we aren't leaving any cruft behind.
     # TODO: if the output folder contains non-generated files, this will clobber them. Need
     # a better way to track this

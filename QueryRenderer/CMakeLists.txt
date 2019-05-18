@@ -156,7 +156,6 @@ else()
     ${CMAKE_CURRENT_SOURCE_DIR}/ShaderManifest.json 
     ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp 
     ShaderTemplates)
-  add_dependencies(QueryRenderer generate_shader_templates)
   target_include_directories(QueryRenderer PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp)
   target_link_libraries(QueryRenderer ShaderTemplates)
 endif()

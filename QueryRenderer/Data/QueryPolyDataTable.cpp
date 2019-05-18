@@ -202,7 +202,7 @@ std::pair<OptionalStr, bool> inject_poly_columns_for_render(
       // iterating through the Expr hierarchy rather than additional regexes.
       //
       // NOTE: for now we will not include columns in aggregate functions.
-      // TODO(croot): support aggregate functions? i.e. SAMPLE(omnsci_geo)
+      // TODO(croot): support aggregate functions? i.e. SAMPLE(omnisci_geo)
       const auto include_aggs{true};
       std::set<const Analyzer::ColumnVar*,
                bool (*)(const Analyzer::ColumnVar*, const Analyzer::ColumnVar*)>

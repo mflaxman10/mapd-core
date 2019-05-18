@@ -418,7 +418,7 @@ TEST(ODBCTests, Test04_SQLGetInfo) {
                   &return_bytes);
   ASSERT_EQ(rc, SQL_SUCCESS);
   std::wstring dbname_str(const_cast<SQLWCHAR*>(&dbname[0]));
-  ASSERT_EQ(dbname_str, L"mapd");
+  ASSERT_EQ(dbname_str, L"omnisci");
 }
 
 /*

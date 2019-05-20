@@ -258,9 +258,9 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
 
 }  // namespace
 
-void parse_command_line(int argc, char** argv, std::string& base_path, int& port) {
-  port = 6277;
-  base_path = "";
+std::tuple<int, std::string> parse_command_line(int argc, char** argv) {
+  int port = 6277;
+  std::string base_path = "";
   std::string config_file("mapd-sds.conf");
 
   namespace po = boost::program_options;
@@ -298,6 +298,7 @@ void parse_command_line(int argc, char** argv, std::string& base_path, int& port
               << std::endl;
     exit(1);
   }
+  return std::make_tuple(port, base_path);
 }
 
 void init_logging(const std::string& base_path, char* argv0) {
@@ -338,12 +339,14 @@ void start_string_dictionary_server(const std::string& base_path, int port) {
 }
 
 int main(int argc, char** argv) {
-  int port = 10301;
+  int port;
   std::string base_path;
-
-  parse_command_line(argc, argv, base_path, port);
+  // TODO: replace this with C++17 structured bindings
+  std::tie(port, base_path) = parse_command_line(argc, argv);
 
   init_logging(base_path, argv[0]);
+
+  LOG(INFO) << "Starting string dictionary server on port " << port;
 
   start_string_dictionary_server(base_path, port);
 

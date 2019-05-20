@@ -320,9 +320,10 @@ void StringDictionaryClient::setupClient(bool force) {
   try {
     transport->open();
   } catch (const apache::thrift::TException& e) {
-    throw apache::thrift::TException(std::string(e.what()) + ": host " +
-                                     server_host_.getHost() + ", port " +
-                                     std::to_string(server_host_.getPort()));
+    const std::string err_msg =
+        "Failed to connect to StringDictionaryServer: " + std::string(e.what());
+    throw apache::thrift::TException(err_msg + ": host " + server_host_.getHost() +
+                                     ", port " + std::to_string(server_host_.getPort()));
   }
   const auto protocol = mapd::make_shared<TBinaryProtocol>(transport);
 

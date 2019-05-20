@@ -374,6 +374,42 @@ void check_query_tables_consistency(const std::vector<TPendingQuery>& pending_qu
   }
 }
 
+std::shared_ptr<ResultSet> reduce_leaf_results(
+    const std::vector<TargetInfo>& target_infos,
+    const std::vector<std::shared_ptr<ResultSet>>& leaf_results,
+    const TMergeType::type merge_type,
+    std::shared_ptr<ResultSet> empty_result_set) {
+  std::shared_ptr<ResultSet> reduced_rs;
+  if (merge_type == TMergeType::UNION) {
+    if (leaf_results.empty()) {
+      reduced_rs = empty_result_set;
+    } else {
+      reduced_rs = leaf_results.front();
+      for (size_t i = 1; i < leaf_results.size(); ++i) {
+        reduced_rs->append(*leaf_results[i]);
+      }
+    }
+  } else {
+    check_leaf_layout_consistency(leaf_results);
+    std::vector<ResultSet*> leaf_results_ptrs;
+    for (auto& result : leaf_results) {
+      leaf_results_ptrs.push_back(result.get());
+    }
+    ResultSetManager rs_manager;
+    if (leaf_results_ptrs.size() == 1) {
+      reduced_rs = leaf_results.front();
+      rs_manager.rewriteVarlenAggregates(reduced_rs.get());
+    } else if (leaf_results_ptrs.size() > 1) {
+      rs_manager.reduce(leaf_results_ptrs);
+      auto rs_manager_rs = rs_manager.getOwnResultSet();
+      reduced_rs = rs_manager_rs ? rs_manager_rs : leaf_results.front();
+    } else {
+      reduced_rs = empty_result_set;
+    }
+  }
+  return reduced_rs;
+}
+
 }  // namespace
 
 // TODO(alex): split and clean-up this method
@@ -496,34 +532,9 @@ AggregatedResult LeafAggregator::execute(
     QueryMemoryDescriptor empty_query_mem_desc{};
     auto empty_result_set = std::make_shared<ResultSet>(
         target_infos, ExecutorDeviceType::CPU, empty_query_mem_desc, nullptr, nullptr);
-    std::shared_ptr<ResultSet> reduced_rs;
-    if (merge_type == TMergeType::UNION) {
-      if (leaf_results.empty()) {
-        reduced_rs = empty_result_set;
-      } else {
-        reduced_rs = leaf_results.front();
-        for (size_t i = 1; i < leaf_results.size(); ++i) {
-          reduced_rs->append(*leaf_results[i]);
-        }
-      }
-    } else {
-      check_leaf_layout_consistency(leaf_results);
-      std::vector<ResultSet*> leaf_results_ptrs;
-      for (auto& result : leaf_results) {
-        leaf_results_ptrs.push_back(result.get());
-      }
-      ResultSetManager rs_manager;
-      if (leaf_results_ptrs.size() == 1) {
-        reduced_rs = leaf_results.front();
-        rs_manager.rewriteVarlenAggregates(reduced_rs.get());
-      } else if (leaf_results_ptrs.size() > 1) {
-        rs_manager.reduce(leaf_results_ptrs);
-        auto rs_manager_rs = rs_manager.getOwnResultSet();
-        reduced_rs = rs_manager_rs ? rs_manager_rs : leaf_results.front();
-      } else {
-        reduced_rs = empty_result_set;
-      }
-    }
+    auto reduced_rs =
+        reduce_leaf_results(target_infos, leaf_results, merge_type, empty_result_set);
+
     const auto target_meta_infos = target_meta_infos_from_thrift(row_desc);
     AggregatedResult leaves_result{reduced_rs, target_meta_infos};
     CompilationOptions co = {

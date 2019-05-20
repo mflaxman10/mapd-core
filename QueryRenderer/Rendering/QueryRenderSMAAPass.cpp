@@ -236,10 +236,9 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
     auto edge_detect_function = get_edge_detect_function_name(_edgeDetectType);
 
     // build the edge detection shader first
-    auto builders = shader_mgr.createSharedBuilderVector(
-        {{std::string("Rendering/SMAAPassThru.vert"), ShaderStage::kVertex},
-         {std::string("Rendering/SMAAEdgeDetection.frag"),
-          ShaderStage::kFragment,
+    auto builders = shader_mgr.createBuilderVector(
+        {{"Rendering/SMAAPassThru.vert"},
+         {"Rendering/SMAAEdgeDetection.frag",
           ShaderBuilder::Requires::kNothing,
           edge_detect_function}});  // custom entry point for spirv path
 
@@ -260,10 +259,9 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
 
   {
     // build the blending weight calculation shader
-    auto builders = shader_mgr.createSharedBuilderVector(
-        {{std::string("Rendering/SMAAPassThru.vert"), ShaderStage::kVertex},
-         {std::string("Rendering/SMAABlendingWeightCalculation.frag"),
-          ShaderStage::kFragment}});
+    auto builders = shader_mgr.createBuilderVector(
+        {{"Rendering/SMAAPassThru.vert"},
+         {"Rendering/SMAABlendingWeightCalculation.frag"}});
 
     builders[1]->addPreambleString(quality_preset_str);
     _blendingWeightShader = rsrcMgr.createShader(builders);
@@ -276,10 +274,8 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
 
   {
     // build the neighborhood blending shader
-    auto builders = shader_mgr.createSharedBuilderVector(
-        {{std::string("Rendering/SMAAPassThru.vert"), ShaderStage::kVertex},
-         {std::string("Rendering/SMAANeighborhoodBlending.frag"),
-          ShaderStage::kFragment}});
+    auto builders = shader_mgr.createBuilderVector(
+        {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SMAANeighborhoodBlending.frag"}});
 
     builders[1]->addPreambleString(quality_preset_str);
     if (_useReprojection) {
@@ -294,10 +290,8 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
   }
 
   if (_numSamples > 1) {
-    auto builders = shader_mgr.createSharedBuilderVector(
-        {{std::string("Rendering/SMAAPassThru.vert"), ShaderStage::kVertex},
-         {std::string("Rendering/SMAASeparateMultiSample.frag"),
-          ShaderStage::kFragment}});
+    auto builders = shader_mgr.createBuilderVector(
+        {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SMAASeparateMultiSample.frag"}});
 
     _separateMSShader = rsrcMgr.createShader(builders);
     gl_context->bindShader(_separateMSShader);

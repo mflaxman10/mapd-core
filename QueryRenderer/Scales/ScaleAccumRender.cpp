@@ -865,9 +865,8 @@ ScaleAccumRender::ShaderBuilderPair ScaleAccumRender::_get2ndPassShaderBuilders(
   // TODO(scb): full-screen pass builder
   auto& shader_mgr = _ctx.getShaderManager();
 
-  auto builders = shader_mgr.createSharedBuilderVector(
-      {{std::string("Rendering/fullScreenTriangle.vert"), ShaderStage::kVertex},
-       {std::string("Scales/accumulatorScale_2ndPass.frag"), ShaderStage::kFragment}});
+  auto builders = shader_mgr.createBuilderVector(
+      {{"Rendering/fullScreenTriangle.vert"}, {"Scales/accumulatorScale_2ndPass.frag"}});
 
   builders[1]->replaceAllTags("name", _prntScale.getName());
   // TODO(scb): resource bindings can be more dynamic (uniforms etc)
@@ -886,7 +885,7 @@ ScaleAccumRender::ShaderBuilderPair ScaleAccumRender::_get2ndPassShaderBuilders(
   _buildSubroutineBindings(*builders[1]);
 
   // create a multi-gpu builder
-  auto builders_multi = shader_mgr.cloneSharedBuilderVector(builders);
+  auto builders_multi = shader_mgr.cloneBuilderVector(builders);
 
   // set single vs multi gpu specific subroutines
   builders[1]->addSubroutineBinding("getAccumulatedCnt", "getTxAccumulatedCnt", true);
@@ -911,7 +910,7 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initiali
   // Get the number of texture to use per-gpu
   uint32_t texture_array_size = _getNumTextures();
 
-  ShaderManager::SharedBuilderVector builders_single, builders_multi;
+  ShaderManager::BuilderShPtrVector builders_single, builders_multi;
 
   if (!_perGpuData.size()) {
     if (!initializing) {

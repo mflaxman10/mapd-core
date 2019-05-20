@@ -66,6 +66,28 @@ std::string stage_to_header_comment(ShaderStage stage) {
   return "";
 }
 
+ShaderStage template_type_to_shader_stage(Library::TemplateType type) {
+  switch (type) {
+    case Library::TemplateType::kVertex:
+      return ShaderStage::kVertex;
+    case Library::TemplateType::kFragment:
+      return ShaderStage::kFragment;
+    case Library::TemplateType::kGeometry:
+      return ShaderStage::kGeometry;
+    case Library::TemplateType::kTessEval:
+      return ShaderStage::kTessEval;
+    case Library::TemplateType::kTessControl:
+      return ShaderStage::kTessControl;
+    case Library::TemplateType::kCompute:
+      return ShaderStage::kCompute;
+    // TODO(scb) need to handle this better without breaking
+    // the ShaderStage enum
+    case Library::TemplateType::kGlsl:
+      return ShaderStage::kVertex;
+  }
+  return ShaderStage::kVertex;
+}
+
 //
 // Builder implementation (internal / private)
 //
@@ -82,12 +104,10 @@ class BuilderImpl : public ShaderManager::Builder {
     bool isValid = false;
   };
 
-  explicit BuilderImpl(const std::string& baseTemplateName,
-                       const ShaderStage stage,
+  explicit BuilderImpl(const Library::Item& libraryItem,
                        Requires req,
                        const std::string& entryPoint,
                        const bool enableSpirv);
-  explicit BuilderImpl(const ConstructionArgs& args, const bool enableSpirv);
 
   ~BuilderImpl() override;
 
@@ -105,7 +125,7 @@ class BuilderImpl : public ShaderManager::Builder {
 
   void replaceFirstTag(const std::string& tagStr, std::string newStr) final;
   void replaceAllTags(const std::string& tagStr, std::string newStr) final;
-  void addTemplate(std::string templateName) final;
+  void prependTemplate(std::string templateName) final;
   void replaceTagWithTemplate(const std::string& tagStr, std::string templateName) final;
 
   void setAttributeType(const std::string& name, bool isUniform) final;
@@ -123,7 +143,7 @@ class BuilderImpl : public ShaderManager::Builder {
 
  private:
   // Be sure to update ShaderManager::clone() when adding stashes here
-  std::string _baseTemplateName;
+  const Library::Item _libraryItem;
   ShaderStage _shaderStage;
   Requires _requires;
   std::string _entryPoint;
@@ -135,7 +155,7 @@ class BuilderImpl : public ShaderManager::Builder {
     kAddPreamble,
     kReplaceFirst,
     kReplaceAll,
-    kAddTemplate,
+    kPrependTemplate,
     kReplaceTemplate,
     kInsertBeforeFunc,
     kReplaceFuncCall,
@@ -164,22 +184,15 @@ class BuilderImpl : public ShaderManager::Builder {
 constexpr char tag_open = '<';
 constexpr char tag_close = '>';
 
-BuilderImpl::BuilderImpl(const std::string& baseTemplateName,
-                         ShaderStage stage,
+BuilderImpl::BuilderImpl(const Library::Item& libItem,
                          Requires requires,
                          const std::string& entryPoint,
                          const bool enableSpirv)
-    : _baseTemplateName(baseTemplateName)
-    , _shaderStage(stage)
+    : _libraryItem(libItem)
+    , _shaderStage(
+          template_type_to_shader_stage(std::get<Library::ItemPos::kType>(libItem)))
     , _requires(requires)
     , _entryPoint(entryPoint)
-    , _enableSpirv(enableSpirv) {}
-
-BuilderImpl::BuilderImpl(const ConstructionArgs& args, const bool enableSpirv)
-    : _baseTemplateName(args.templateName)
-    , _shaderStage(args.stage)
-    , _requires(args.requires)
-    , _entryPoint(args.entryPoint)
     , _enableSpirv(enableSpirv) {}
 
 BuilderImpl::~BuilderImpl() {}
@@ -234,8 +247,8 @@ void BuilderImpl::replaceAllTags(const std::string& tagStr, std::string newStr) 
   _addOperator(OpType::kReplaceAll, tag_open + tagStr + tag_close, std::move(newStr));
 }
 
-void BuilderImpl::addTemplate(std::string nameStr) {
-  _addOperator(OpType::kAddTemplate, std::move(nameStr));
+void BuilderImpl::prependTemplate(std::string nameStr) {
+  _addOperator(OpType::kPrependTemplate, std::move(nameStr));
 }
 
 void BuilderImpl::replaceTagWithTemplate(const std::string& tagStr,
@@ -336,11 +349,13 @@ constexpr char spirv_shader_header[] = R"(#version 450 core
 // TODO: string_view
 static std::string glsl_shader_header("#version 450 core\n");
 
-std::string template_name_to_fname(const std::string& templateName, ShaderStage stage) {
+std::string library_item_to_filename(const Library::Item& item) {
+  std::string template_name(std::get<Library::ItemPos::kName>(item));
+  auto stage = template_type_to_shader_stage(std::get<Library::ItemPos::kType>(item));
   // strip internal path from base template name
-  std::size_t pos = templateName.find_last_of("/");
+  std::size_t pos = template_name.find_last_of("/");
   std::string basename =
-      pos != std::string::npos ? templateName.substr(pos + 1) : templateName;
+      pos != std::string::npos ? template_name.substr(pos + 1) : template_name;
   // pop off any extension and add one based on shader stage. These are likely
   // identical but some have ".glsl" which isn't helpful
   return basename.substr(0, basename.find_first_of(".")) + "." + to_extension(stage);
@@ -414,16 +429,13 @@ const std::string& ShaderManager::getTemplate(const std::string& internalPath) c
   return std::get<Library::ItemPos::kCode>(_library->get(internalPath));
 }
 
-std::pair<std::string, std::string> ShaderManager::_processOperators(
+ShaderManager::ProcessResult ShaderManager::_processOperators(
     const Builder& builder,
     SubroutineMap* rebindMap) const {
   const auto impl = dynamic_cast<const BuilderImpl*>(&builder);
   CHECK(impl);
 
-  auto const& template_item = _enableSpirv
-                                  ? _library->get("Spirv/" + impl->_baseTemplateName)
-                                  : _library->get(impl->_baseTemplateName);
-  std::string output = std::get<Library::ItemPos::kCode>(template_item);
+  std::string output = std::get<Library::ItemPos::kCode>(impl->_libraryItem);
   CHECK(!output.empty());
 
   std::string local_preamble;
@@ -442,8 +454,8 @@ std::pair<std::string, std::string> ShaderManager::_processOperators(
       case OpType::kReplaceAll:
         boost::replace_all(output, std::get<Pos::kStr1>(op), std::get<Pos::kStr2>(op));
         break;
-      case OpType::kAddTemplate:
-        output.append(getTemplate(std::get<Pos::kStr1>(op)));
+      case OpType::kPrependTemplate:
+        output.insert(0, getTemplate(std::get<Pos::kStr1>(op)));
         break;
       case OpType::kReplaceTemplate:
         boost::replace_first(
@@ -522,9 +534,9 @@ std::string ShaderManager::buildGlsl(Builder& builder, bool saveArtifacts) const
 
   // Save artifacts if required
   if (saveArtifacts || (impl->_requires & Builder::Requires::kSaveArtifacts)) {
-    _serializeBuilder(
-        builder, template_name_to_fname(impl->_baseTemplateName, impl->_shaderStage));
+    _serializeBuilder(builder, library_item_to_filename(impl->_libraryItem));
   }
+
   impl->_cache.isValid = true;
   return impl->_cache.glsl;
 }
@@ -554,7 +566,9 @@ spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
   std::tie(glsl_string, local_preamble) = _processOperators(builder, &func_rebind_map);
 
   // Generate spirv
-  impl->_cache.spirv = _glslangWrapper->glslToSpirv(glsl_string,
+  std::string pretty_name = library_item_to_filename(impl->_libraryItem);
+  impl->_cache.spirv = _glslangWrapper->glslToSpirv(pretty_name,
+                                                    glsl_string,
                                                     spirv_shader_header + local_preamble,
                                                     impl->_entryPoint,
                                                     impl->_shaderStage,
@@ -575,8 +589,7 @@ spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
 
   // TODO(scb): expose env controlled file saving for internal usage [BE-3515]
   if (saveArtifacts || (impl->_requires & Builder::Requires::kSaveArtifacts)) {
-    std::string basename =
-        template_name_to_fname(impl->_baseTemplateName, impl->_shaderStage);
+    auto basename = library_item_to_filename(impl->_libraryItem);
     _serializeBuilder(builder, basename);
 
     write_spirv_artifacts(
@@ -600,18 +613,18 @@ spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
 
 ShaderManager::BuilderShPtr ShaderManager::createBuilder(
     const std::string& templateName,
-    ShaderStage stage,
     const Builder::Requires requires,
     const std::string& entryPoint) const {
-  return std::make_shared<BuilderImpl>(
-      templateName, stage, requires, entryPoint, _enableSpirv);
+  auto const& lib_item =
+      _enableSpirv ? _library->get("Spirv/" + templateName) : _library->get(templateName);
+  return std::make_shared<BuilderImpl>(lib_item, requires, entryPoint, _enableSpirv);
 }
 
-ShaderManager::SharedBuilderVector ShaderManager::createSharedBuilderVector(
+ShaderManager::BuilderShPtrVector ShaderManager::createBuilderVector(
     const std::vector<Builder::ConstructionArgs>& builderArgs) const {
   std::vector<BuilderShPtr> rtn;
   for (const auto& args : builderArgs) {
-    rtn.push_back(std::make_shared<BuilderImpl>(args, _enableSpirv));
+    rtn.push_back(createBuilder(args.templateName, args.requires, args.entryPoint));
   }
   return rtn;
 }
@@ -619,11 +632,8 @@ ShaderManager::SharedBuilderVector ShaderManager::createSharedBuilderVector(
 ShaderManager::BuilderShPtr ShaderManager::cloneBuilder(const Builder& src) const {
   const auto src_impl = dynamic_cast<const BuilderImpl*>(&src);
   CHECK(src_impl);
-  auto clone = std::make_shared<BuilderImpl>(src_impl->_baseTemplateName,
-                                             src_impl->_shaderStage,
-                                             src_impl->_requires,
-                                             src_impl->_entryPoint,
-                                             _enableSpirv);
+  auto clone = std::make_shared<BuilderImpl>(
+      src_impl->_libraryItem, src_impl->_requires, src_impl->_entryPoint, _enableSpirv);
   clone->_opList = src_impl->_opList;
   clone->_subroutineMap = src_impl->_subroutineMap;
 
@@ -634,9 +644,9 @@ ShaderManager::BuilderShPtr ShaderManager::cloneBuilder(const Builder& src) cons
   return clone;
 }
 
-ShaderManager::SharedBuilderVector ShaderManager::cloneSharedBuilderVector(
-    const SharedBuilderVector& srcVector) const {
-  SharedBuilderVector rtn;
+ShaderManager::BuilderShPtrVector ShaderManager::cloneBuilderVector(
+    const BuilderShPtrVector& srcVector) const {
+  BuilderShPtrVector rtn;
   for (const auto& src : srcVector) {
     rtn.push_back(std::move(cloneBuilder(*(src.get()))));
   }
@@ -644,7 +654,7 @@ ShaderManager::SharedBuilderVector ShaderManager::cloneSharedBuilderVector(
 }
 
 SubroutineMap ShaderManager::mergeSubroutineMaps(
-    const SharedBuilderVector& builders) const {
+    const BuilderShPtrVector& builders) const {
   CHECK(builders.size());
   SubroutineMap merged_map;
   for (const auto& b : builders) {
@@ -664,8 +674,8 @@ std::string to_string(const BuilderImpl::OpType op) {
       return "kReplaceFirst";
     case OpType::kReplaceAll:
       return "kReplaceAll";
-    case OpType::kAddTemplate:
-      return "kAddTemplate";
+    case OpType::kPrependTemplate:
+      return "kPrependTemplate";
     case OpType::kReplaceTemplate:
       return "kReplaceTemplate";
     case OpType::kInsertBeforeFunc:
@@ -695,7 +705,8 @@ void ShaderManager::_serializeBuilder(const Builder& builder,
 
   // Simple JSON serialization
   file << "{\n";
-  file << "  \"baseTemplate\": \"" << impl->_baseTemplateName << "\",\n";
+  file << "  \"baseTemplate\": \""
+       << std::get<Library::ItemPos::kName>(impl->_libraryItem) << "\",\n";
   file << "  \"operators\": [\n";
   bool is_first = true;
   for (const auto& op : impl->_opList) {

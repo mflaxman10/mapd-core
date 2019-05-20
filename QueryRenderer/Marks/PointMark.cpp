@@ -183,11 +183,9 @@ void PointMark::_updateShader() {
 
   auto& shader_mgr = _ctx.getShaderManager();
 
-  auto builders = shader_mgr.createSharedBuilderVector(
-      {{std::string("Marks/pointTemplate.vert"),
-        ShaderStage::kVertex,
-        ShaderBuilder::Requires::kTypeDefinesGLSL},
-       {std::string("Marks/pointTemplate.frag"), ShaderStage::kFragment}});
+  auto builders = shader_mgr.createBuilderVector(
+      {{"Marks/pointTemplate.vert", ShaderBuilder::Requires::kTypeDefinesGLSL},
+       {"Marks/pointTemplate.frag"}});
 
   BaseMark::_setKeyInShaderBuilder(*builders[0]);
 

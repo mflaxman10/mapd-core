@@ -59,19 +59,14 @@ void DistributedRenderBufferCompositor::_initResources() {
   auto& rsrc_mgr = glContext->getResourceManager();
   auto& shader_mgr = rsrc_mgr.getShaderManager();
 
-  auto accum_builders = shader_mgr.createSharedBuilderVector(
-      {{std::string("Rendering/fullScreenTriangle.vert"),
-        GfxDriver::ShaderStage::kVertex},
-       {std::string("Rendering/multiGpuCompositeAccumulator.frag"),
-        GfxDriver::ShaderStage::kFragment}});
+  auto accum_builders =
+      shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                      {"Rendering/multiGpuCompositeAccumulator.frag"}});
 
   _accumulatorShader = rsrc_mgr.createShader(accum_builders);
 
-  auto builders = shader_mgr.createSharedBuilderVector(
-      {{std::string("Rendering/fullScreenTriangle.vert"),
-        GfxDriver::ShaderStage::kVertex},
-       {std::string("Rendering/distributedCompositor.frag"),
-        GfxDriver::ShaderStage::kFragment}});
+  auto builders = shader_mgr.createBuilderVector(
+      {{"Rendering/fullScreenTriangle.vert"}, {"Rendering/distributedCompositor.frag"}});
 
   _shader = rsrc_mgr.createShader(builders);
   glContext->bindShader(_shader);

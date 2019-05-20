@@ -189,7 +189,7 @@ class BaseMark {
   using PerGpuDataMap = std::map<GpuId, PerGpuData>;
   using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
   using ShaderBuilderShPtr = ::GfxDriver::ShaderManager::BuilderShPtr;
-  using ShaderBuilderVector = ::GfxDriver::ShaderManager::SharedBuilderVector;
+  using ShaderBuilderVector = ::GfxDriver::ShaderManager::BuilderShPtrVector;
 
   PerGpuDataMap _perGpuData;
   QueryRendererContext& _ctx;

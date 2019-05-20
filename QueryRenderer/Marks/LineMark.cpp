@@ -312,12 +312,10 @@ void LineMark::_updateShader() {
   bool do_stroke = _doStroke();
   auto& shader_mgr = _ctx.getShaderManager();
   if (do_stroke) {
-    auto builders = shader_mgr.createSharedBuilderVector(
-        {{std::string("Marks/lineTemplate.vert"),
-          ShaderStage::kVertex,
-          ShaderBuilder::Requires::kTypeDefinesGLSL},
-         {std::string("Marks/lineTemplate.frag"), ShaderStage::kFragment},
-         {std::string("Marks/lineTemplate.geom"), ShaderStage::kGeometry}});
+    auto builders = shader_mgr.createBuilderVector(
+        {{"Marks/lineTemplate.vert", ShaderBuilder::Requires::kTypeDefinesGLSL},
+         {"Marks/lineTemplate.frag"},
+         {"Marks/lineTemplate.geom"}});
 
     _buildShaders(builders, _usedPropsConst, getLineBlockName(), "lineData");
 

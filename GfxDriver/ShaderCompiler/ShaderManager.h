@@ -49,17 +49,14 @@ class ShaderManager {
 
     struct ConstructionArgs {
       std::string templateName;
-      ShaderStage stage;
       Requires requires;
       std::string entryPoint;
       ConstructionArgs(std::string templateName,
-                       ShaderStage stage,
                        Requires requires = Requires::kNothing,
                        std::string entryPoint = std::string())
-          : templateName(templateName)
-          , stage(stage)
+          : templateName(std::move(templateName))
           , requires(requires)
-          , entryPoint(entryPoint) {}
+          , entryPoint(std::move(entryPoint)) {}
       ConstructionArgs() = delete;
     };
 
@@ -100,7 +97,8 @@ class ShaderManager {
     virtual void replaceAllTags(const std::string& tagStr, std::string newStr) = 0;
 
     // Add secondary template as standalone string
-    virtual void addTemplate(std::string templateName) = 0;
+    // TODO(scb): Only used by AccumTx extents/stddev. Reorganize afer we drop GLSL
+    virtual void prependTemplate(std::string templateName) = 0;
 
     // Replace the given marker with the template. This is only used by the pure GLSL
     // path for color conversion code injection.
@@ -159,19 +157,18 @@ class ShaderManager {
   };
 
   using BuilderShPtr = std::shared_ptr<Builder>;
-  using SharedBuilderVector = std::vector<BuilderShPtr>;
+  using BuilderShPtrVector = std::vector<BuilderShPtr>;
 
   BuilderShPtr createBuilder(
       const std::string& templateName,
-      const ShaderStage stage,
       const Builder::Requires requires = Builder::Requires::kNothing,
       const std::string& entryPoint = std::string()) const;
 
-  SharedBuilderVector createSharedBuilderVector(
+  BuilderShPtrVector createBuilderVector(
       const std::vector<Builder::ConstructionArgs>& argsVector) const;
 
   BuilderShPtr cloneBuilder(const Builder& src) const;
-  SharedBuilderVector cloneSharedBuilderVector(const SharedBuilderVector& src) const;
+  BuilderShPtrVector cloneBuilderVector(const BuilderShPtrVector& src) const;
 
   // Build a raw glsl string with no additional preamble code. This is intended as
   // a stop-gap to allow scales to use builders without fundamentally changing
@@ -191,7 +188,7 @@ class ShaderManager {
   // accept a vector of maps (one per used stage), which aligns better with what OpenGL
   // needs (subroutine bindings are per stage), and Spirv (stages are kept separate).
   // TODO(scb) remove these when possible
-  SubroutineMap mergeSubroutineMaps(const SharedBuilderVector& builders) const;
+  SubroutineMap mergeSubroutineMaps(const BuilderShPtrVector& builders) const;
 
   // Process operators, invoke glslang, and return a spirv binary suitable for final
   // specialization (OpenGL spirv only, no Vulkan rules yet).
@@ -211,8 +208,8 @@ class ShaderManager {
   GlslangWrapperUqPtr _glslangWrapper;
 
   // <source, preamble>
-  std::pair<std::string, std::string> _processOperators(const Builder& builder,
-                                                        SubroutineMap* rebindMap) const;
+  using ProcessResult = std::pair<std::string, std::string>;
+  ProcessResult _processOperators(const Builder& builder, SubroutineMap* rebindMap) const;
 
   void _serializeBuilder(const Builder& builder, const std::string& filename) const;
 };

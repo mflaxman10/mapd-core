@@ -35,8 +35,7 @@ class ResourceManager {
 
   // TODO(scb): Due to the way SymbolMark manages its shaders, GLShader MUST
   // be a shared_ptr for now.
-  virtual GL::GLShaderShPtr createShader(
-      ShaderManager::SharedBuilderVector& builders) = 0;
+  virtual GL::GLShaderShPtr createShader(ShaderManager::BuilderShPtrVector& builders) = 0;
 
   virtual GL::GLShaderShPtr cloneShader(GL::GLShader& src,
                                         const DeviceContext& targetDevice) = 0;

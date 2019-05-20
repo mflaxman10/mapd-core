@@ -302,7 +302,7 @@ void GLShader::_initResource(const std::array<spirv_t, 3>& spirv,
   setUsable();
 }
 
-void GLShader::_initResource(ShaderManager::SharedBuilderVector& builders) {
+void GLShader::_initResource(ShaderManager::BuilderShPtrVector& builders) {
   _builderPtrs = builders;
   auto const& shader_mgr = getOpenGLContext().getResourceManager().getShaderManager();
 

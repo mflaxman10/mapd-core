@@ -80,7 +80,7 @@ void GLResourceManager::_cleanupResources() {
 }
 
 GLShaderShPtr GLResourceManager::createShader(
-    ShaderManager::SharedBuilderVector& builders) {
+    ShaderManager::BuilderShPtrVector& builders) {
   GLShaderShPtr rtn(new GLShader(_deviceCtx));
   _addGLResourceOLD(rtn);
   rtn->_initResource(builders);

@@ -23,10 +23,10 @@ class Library {
     kGlsl
   };
 
-  enum ItemPos { kType, kLang, kCode };
+  enum ItemPos { kName, kType, kLang, kCode };
 
   using LanguageType = std::string;
-  using Item = std::tuple<TemplateType, LanguageType, std::string>;
+  using Item = std::tuple<std::string, TemplateType, LanguageType, std::string>;
 
   Library() = default;
   ~Library() = default;

@@ -346,10 +346,8 @@ void EglQueryRenderCompositorImpl::_initResources(
   std::string fragTemplate = doMultiSample ? "Rendering/egl/eglMultiGpuComposite.frag"
                                            : "Rendering/multiGpuComposite.frag";
 
-  auto builders = shaderMgr.createSharedBuilderVector(
-      {{std::string("Rendering/fullScreenTriangle.vert"),
-        GfxDriver::ShaderStage::kVertex},
-       {fragTemplate, GfxDriver::ShaderStage::kFragment}});
+  auto builders = shaderMgr.createBuilderVector(
+      {{"Rendering/fullScreenTriangle.vert"}, fragTemplate});
 
   if (doMultiSample) {
     builders[1]->replaceFirstTag("numSamples", std::to_string(numSamples));
@@ -748,11 +746,9 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
         depth,
         PixelFormat::kR32UI);
 
-    auto accum_builders = shaderMgr.createSharedBuilderVector(
-        {{std::string("Rendering/fullScreenTriangle.vert"),
-          GfxDriver::ShaderStage::kVertex},
-         {std::string("Rendering/multiGpuCompositeAccumulator.frag"),
-          GfxDriver::ShaderStage::kFragment}});
+    auto accum_builders =
+        shaderMgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                       {"Rendering/multiGpuCompositeAccumulator.frag"}});
 
     _accumulatorShader = rsrcMgr.createShader(accum_builders);
   } else if (depth > _accumulationCpTextureArray->getDepth()) {

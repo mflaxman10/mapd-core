@@ -429,8 +429,7 @@ std::string BaseScale::getGLSLCode(const BaseScaleRef* refPtr,
   // TODO(scb): Ultimately we should be able to add this as a child component
   // to the primary builder. There are several approaches to that, but I prefer
   // to wait until after we shed the non-Spirv code path.
-  auto sub_builder = _ctx.getShaderManager().createBuilder(
-      template_name, GfxDriver::ShaderStage::kVertex);
+  auto sub_builder = _ctx.getShaderManager().createBuilder(template_name);
 
   if (enable_accum) {
     updated_flags |= _accumRender->updateScaleShaderBuilder(refPtr, *sub_builder);

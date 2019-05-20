@@ -169,7 +169,7 @@ class GLShader : public GLResource {
   gl::GLuint _fragShaderId;
   gl::GLuint _programId;
 
-  ShaderManager::SharedBuilderVector _builderPtrs;
+  ShaderManager::BuilderShPtrVector _builderPtrs;
 
   UniformAttrMap _uniformAttrs;
   UniformBlockAttrMap _uniformBlockAttrs;
@@ -196,7 +196,7 @@ class GLShader : public GLResource {
                      const std::array<std::string, 3>& entryPoints);
 
   // Create / destroy GLShader
-  void _initResource(ShaderManager::SharedBuilderVector& builders);
+  void _initResource(ShaderManager::BuilderShPtrVector& builders);
   void _clone(GLShader& dest);
   void _cleanupResource() final;
   void _makeEmpty() final;

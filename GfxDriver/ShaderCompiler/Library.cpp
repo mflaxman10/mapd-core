@@ -14,13 +14,22 @@ namespace GfxDriver {
 
 namespace {
 static std::unordered_map<std::string, Library::TemplateType> class_name_to_type_map = {
+    // Permanent types
     {"vertex", Library::TemplateType::kVertex},
     {"fragment", Library::TemplateType::kFragment},
     {"geometry", Library::TemplateType::kGeometry},
     {"tess_control", Library::TemplateType::kTessControl},
     {"tess_eval", Library::TemplateType::kTessEval},
     {"compute", Library::TemplateType::kCompute},
-    {"glsl", Library::TemplateType::kGlsl}};
+    {"glsl", Library::TemplateType::kGlsl},
+
+    // Temporary types (just needed during glsl/spirv overlap so only defining
+    // ones that we currently use).
+    {"spirv_vertex", Library::TemplateType::kVertex},
+    {"spirv_fragment", Library::TemplateType::kFragment},
+    {"spirv_geometry", Library::TemplateType::kGeometry},
+    {"glsl", Library::TemplateType::kGlsl},
+};
 
 static std::string read_file(const std::string& filename) {
   std::ifstream file(filename);
@@ -93,7 +102,9 @@ void Library::add(const std::string& internal_name,
   RUNTIME_EX_ASSERT(!contains(internal_name),
                     "shader already exists in library: " + internal_name);
 
-  _map[internal_name] = {class_name_to_type_map[class_name], language, code};
+  // embed the internal name in the item (useful for serialization of Builders)
+  _map[internal_name] = {
+      internal_name, class_name_to_type_map[class_name], language, code};
 }
 
 bool Library::contains(const std::string& filename) const {

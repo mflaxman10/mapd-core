@@ -42,7 +42,8 @@ class GlslangWrapper {
   explicit GlslangWrapper(const Library& library);
   ~GlslangWrapper();
 
-  spirv_t glslToSpirv(const std::string& source,
+  spirv_t glslToSpirv(const std::string& prettyName,
+                      const std::string& source,
                       const std::string& preamble,
                       const std::string& entryPoint,
                       const ShaderStage shaderStage,

@@ -91,7 +91,8 @@ GlslangWrapper::~GlslangWrapper() {
   glslang::FinalizeProcess();
 }
 
-spirv_t GlslangWrapper::glslToSpirv(const std::string& shaderSource,
+spirv_t GlslangWrapper::glslToSpirv(const std::string& prettyName,
+                                    const std::string& shaderSource,
                                     const std::string& preamble,
                                     const std::string& entryPoint,
                                     const ShaderStage shaderStage,
@@ -133,7 +134,7 @@ spirv_t GlslangWrapper::glslToSpirv(const std::string& shaderSource,
   if (!shader->parse(&_resources, 100, ECoreProfile, false, false, messages, _includer)) {
     // Just log the error but don't throw yet. This allows ShaderManager to save artifacts
     // and handle the error
-    LOG(ERROR) << "Error parsing shader:\n"
+    LOG(ERROR) << "Error parsing shader \"" << prettyName << "\":\n"
                << shader->getInfoLog() << "\nPreamble:\n"
                << preamble << "End Preamble\n"
                << "\nShader Source:\n"

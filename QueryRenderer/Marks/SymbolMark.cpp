@@ -631,8 +631,8 @@ void SymbolMark::_updateShader() {
     return;
   }
 
-  ShaderManager::SharedBuilderVector circle_fill_builders, geom_fill_builders;
-  ShaderManager::SharedBuilderVector circle_stroke_builders, geom_stroke_builders;
+  ShaderManager::BuilderShPtrVector circle_fill_builders, geom_fill_builders;
+  ShaderManager::BuilderShPtrVector circle_stroke_builders, geom_stroke_builders;
 
   const bool is_static_shape = isEnumExplicitlyDefined(_shape);
   const bool do_fill = _doFill();
@@ -645,11 +645,9 @@ void SymbolMark::_updateShader() {
 
   auto& shader_mgr = _ctx.getShaderManager();
   if (do_fill) {
-    circle_fill_builders = shader_mgr.createSharedBuilderVector(
-        {{std::string("Marks/symbolTemplate.vert"),
-          ShaderStage::kVertex,
-          ShaderBuilder::Requires::kTypeDefinesGLSL},
-         {std::string("Marks/symbolTemplate.frag"), ShaderStage::kFragment}});
+    circle_fill_builders = shader_mgr.createBuilderVector(
+        {{"Marks/symbolTemplate.vert", ShaderBuilder::Requires::kTypeDefinesGLSL},
+         {"Marks/symbolTemplate.frag"}});
 
     // vertex shader
     circle_fill_builders[0]->replaceFirstTag(
@@ -674,7 +672,7 @@ void SymbolMark::_updateShader() {
     if (requires_non_circle_shaders) {
       // TODO(scb) this is inefficient, but this Mark is the only place we try something
       // like this, and in the grand scheme it's not going to be measurable
-      geom_fill_builders = shader_mgr.cloneSharedBuilderVector(circle_fill_builders);
+      geom_fill_builders = shader_mgr.cloneBuilderVector(circle_fill_builders);
       geom_fill_builders[0]->replaceFirstTag("isCircle", "0");
       geom_fill_builders[1]->replaceFirstTag("isCircle", "0");
       _buildShaders(geom_fill_builders, _usedFillPropsConst);
@@ -689,10 +687,8 @@ void SymbolMark::_updateShader() {
 
   const bool do_stroke = _doStroke();
   if (do_stroke) {
-    auto stroke_vert_builder =
-        shader_mgr.createBuilder("Marks/symbolTemplate.vert",
-                                 ShaderStage::kVertex,
-                                 ShaderBuilder::Requires::kTypeDefinesGLSL);
+    auto stroke_vert_builder = shader_mgr.createBuilder(
+        "Marks/symbolTemplate.vert", ShaderBuilder::Requires::kTypeDefinesGLSL);
 
     stroke_vert_builder->replaceFirstTag(
         "computeX", std::to_string(static_cast<int>(_posDimTypes.xType)));
@@ -712,7 +708,7 @@ void SymbolMark::_updateShader() {
     if (requires_circle_shaders) {
       auto circle_stroke_vert_builder = shader_mgr.cloneBuilder(*stroke_vert_builder);
       auto circle_stroke_frag_builder =
-          shader_mgr.createBuilder("Marks/symbolTemplate.frag", ShaderStage::kFragment);
+          shader_mgr.createBuilder("Marks/symbolTemplate.frag");
 
       circle_stroke_vert_builder->replaceFirstTag("isCircle", "1");
       circle_stroke_frag_builder->replaceFirstTag("isCircle", "1");
@@ -727,11 +723,9 @@ void SymbolMark::_updateShader() {
     // requires non-circle shaders (stroke is geometry shader driven)
     if (requires_non_circle_shaders) {
       stroke_vert_builder->replaceFirstTag("isCircle", "0");
-      auto stroke_geom_builder =
-          shader_mgr.createBuilder("Marks/lineTemplate.geom", ShaderStage::kGeometry);
+      auto stroke_geom_builder = shader_mgr.createBuilder("Marks/lineTemplate.geom");
       stroke_geom_builder->replaceFirstTag("doStrokeAccum", "0");
-      auto stroke_frag_builder =
-          shader_mgr.createBuilder("Marks/lineTemplate.frag", ShaderStage::kFragment);
+      auto stroke_frag_builder = shader_mgr.createBuilder("Marks/lineTemplate.frag");
       geom_stroke_builders.push_back(stroke_vert_builder);
       geom_stroke_builders.push_back(stroke_frag_builder);
       geom_stroke_builders.push_back(stroke_geom_builder);

@@ -514,11 +514,9 @@ void SymbolMark_Proc::_updateShader() {
   }
 
   auto& shader_mgr = _ctx.getShaderManager();
-  auto builders = shader_mgr.createSharedBuilderVector(
-      {{std::string("Marks/fastSymbolTemplate.vert"),
-        ShaderStage::kVertex,
-        ShaderBuilder::Requires::kTypeDefinesGLSL},
-       {std::string("Marks/fastSymbolTemplate.frag"), ShaderStage::kFragment}});
+  auto builders = shader_mgr.createBuilderVector(
+      {{"Marks/fastSymbolTemplate.vert", ShaderBuilder::Requires::kTypeDefinesGLSL},
+       {"Marks/fastSymbolTemplate.frag"}});
 
   builders[0]->replaceFirstTag("computeX",
                                std::to_string(static_cast<int>(_posDimTypes.xType)));

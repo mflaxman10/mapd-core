@@ -329,40 +329,35 @@ std::pair<GLTexture2d*, RenderAccumStats> QueryAccumTxPool::_getInactiveExtentsT
   // NOTE: the pool mutex must be locked before calling this function
   GLTexture2d* rtn;
   if (tx && !extentsShaderPtr) {
-    // TODO(scb) Boilerplate! Use entrypoints or spec constants to make this simpler
-    // These can also just be stored as pre-baked spirv.
-    auto extents_builders = _shaderMgr.createSharedBuilderVector(
-        {{std::string("Rendering/fullScreenTriangle.vert"), ShaderStage::kVertex},
-         {std::string("Rendering/accumulatorTx_singleValFunc.glsl"),
-          ShaderStage::kFragment}});
+    // TODO(scb): These can also just be stored as pre-baked spirv.
+    auto extents_builders =
+        _shaderMgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                        {"Rendering/accumulatorTx_findExtents.frag"}});
 
-    extents_builders[1]->addTemplate("Rendering/accumulatorTx_findExtents.frag");
+    extents_builders[1]->prependTemplate("Rendering/accumulatorTx_singleValFunc.glsl");
     extentsShaderPtr = _rsrcMgr.createShader(extents_builders);
 
     CHECK(!stdDevShaderPtr);
-    auto stddev_builders = _shaderMgr.createSharedBuilderVector(
-        {{std::string("Rendering/fullScreenTriangle.vert"), ShaderStage::kVertex},
-         {std::string("Rendering/accumulatorTx_singleValFunc.glsl"),
-          ShaderStage::kFragment}});
+    auto stddev_builders =
+        _shaderMgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                        {"Rendering/accumulatorTx_findStdDev.frag"}});
 
-    stddev_builders[1]->addTemplate("Rendering/accumulatorTx_findStdDev.frag");
+    stddev_builders[1]->prependTemplate("Rendering/accumulatorTx_singleValFunc.glsl");
     stdDevShaderPtr = _rsrcMgr.createShader(stddev_builders);
   } else if (txArray && !extentsArrShaderPtr) {
-    auto extents_builders = _shaderMgr.createSharedBuilderVector(
-        {{std::string("Rendering/fullScreenTriangle.vert"), ShaderStage::kVertex},
-         {std::string("Rendering/accumulatorTx_arrayValFunc.glsl"),
-          ShaderStage::kFragment}});
+    auto extents_builders =
+        _shaderMgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                        {"Rendering/accumulatorTx_findExtents.frag"}});
 
-    extents_builders[1]->addTemplate("Rendering/accumulatorTx_findExtents.frag");
+    extents_builders[1]->prependTemplate("Rendering/accumulatorTx_arrayValFunc.glsl");
     extentsArrShaderPtr = _rsrcMgr.createShader(extents_builders);
 
     CHECK(!stdDevArrShaderPtr);
-    auto stddev_builders = _shaderMgr.createSharedBuilderVector(
-        {{std::string("Rendering/fullScreenTriangle.vert"), ShaderStage::kVertex},
-         {std::string("Rendering/accumulatorTx_arrayValFunc.glsl"),
-          ShaderStage::kFragment}});
+    auto stddev_builders =
+        _shaderMgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                        {"Rendering/accumulatorTx_findStdDev.frag"}});
 
-    stddev_builders[1]->addTemplate("Rendering/accumulatorTx_findStdDev.frag");
+    stddev_builders[1]->prependTemplate("Rendering/accumulatorTx_arrayValFunc.glsl");
     stdDevArrShaderPtr = _rsrcMgr.createShader(stddev_builders);
   }
 

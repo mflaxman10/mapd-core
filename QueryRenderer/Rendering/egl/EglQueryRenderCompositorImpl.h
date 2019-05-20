@@ -57,16 +57,15 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
                                const bool doStencil);
   ~EglQueryRenderCompositorImpl() override;
 
-  ::GfxDriver::GL::GLTexture2d* createFboTexture2d(
-      const std::string& resourceTrackingString,
-      const ::GfxDriver::DeviceContext& deviceCtx,
-      FboAttachment texType) final;
+  ::GfxDriver::Texture2d* createFboTexture2d(const std::string& resourceTrackingString,
+                                             const ::GfxDriver::DeviceContext& deviceCtx,
+                                             FboAttachment texType) final;
 
-  void registerAccumulatorTexture(::GfxDriver::GL::GLTexture2d* tex,
+  void registerAccumulatorTexture(::GfxDriver::Texture2d* tex,
                                   size_t accumIdx,
                                   size_t numTexturesInArray) final;
 
-  void unregisterAccumulatorTexture(const ::GfxDriver::GL::GLTexture2d* tex,
+  void unregisterAccumulatorTexture(const ::GfxDriver::Texture2d* tex,
                                     size_t accumIdx) final;
   void unregisterAllAccumulatorTextures() final;
 
@@ -75,7 +74,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
               PerPassGpuCBFunc perPassGpuOverrideCB,
               PassCompleteCBFunc passCompleteOverrideCB) final;
 
-  ::GfxDriver::GL::GLTexture2dArray* getAccumulationTextureArrayPtr() final {
+  ::GfxDriver::Texture2dArray* getAccumulationTextureArrayPtr() final {
     return _accumulationTextureArray;
   }
 
@@ -113,31 +112,31 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
 
   ::GfxDriver::GL::GLShaderShPtr _shader;
 
-  std::vector<::GfxDriver::GL::GLTexture2dArray*> _rgbaTextureArrays;
+  std::vector<::GfxDriver::Texture2dArray*> _rgbaTextureArrays;
   std::vector<CUgraphicsResource> _rgbaRsrcs;
 
-  ::GfxDriver::GL::GLTexture2dArray* _id1ATextureArray;
+  ::GfxDriver::Texture2dArray* _id1ATextureArray;
   CUgraphicsResource _id1ARsrc;
 
-  ::GfxDriver::GL::GLTexture2dArray* _id1BTextureArray;
+  ::GfxDriver::Texture2dArray* _id1BTextureArray;
   CUgraphicsResource _id1BRsrc;
 
-  ::GfxDriver::GL::GLTexture2dArray* _id2TextureArray;
+  ::GfxDriver::Texture2dArray* _id2TextureArray;
   CUgraphicsResource _id2Rsrc;
 
   ::GfxDriver::GL::GLShaderShPtr _accumulatorShader;
-  ::GfxDriver::GL::GLTexture2dArray* _accumulationTextureArray;
-  ::GfxDriver::GL::GLTexture2dArray* _accumulationCpTextureArray;
+  ::GfxDriver::Texture2dArray* _accumulationTextureArray;
+  ::GfxDriver::Texture2dArray* _accumulationCpTextureArray;
   CUgraphicsResource _accumulationCpRsrc;
 
   struct ConsumedRsrc {
-    ::GfxDriver::GL::GLTexture2d* txPtr;
+    ::GfxDriver::Texture2d* txPtr;
     CUgraphicsResource txCudaRsrc;
 
     ConsumedRsrc() : txPtr(nullptr), txCudaRsrc(0) {}
-    ConsumedRsrc(::GfxDriver::GL::GLTexture2d* txShPtr) : txPtr(txShPtr) {}
+    ConsumedRsrc(::GfxDriver::Texture2d* txShPtr) : txPtr(txShPtr) {}
 
-    void set(::GfxDriver::GL::GLTexture2d* tx) { txPtr = tx; }
+    void set(::GfxDriver::Texture2d* tx) { txPtr = tx; }
 
     void empty() {
       txPtr = nullptr;
@@ -167,9 +166,8 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
       ::boost::multi_index::indexed_by<
           // hashed on resource pointer
           ::boost::multi_index::hashed_unique<
-              ::boost::multi_index::member<ConsumedRsrc,
-                                           ::GfxDriver::GL::GLTexture2d*,
-                                           &ConsumedRsrc::txPtr>>,
+              ::boost::multi_index::
+                  member<ConsumedRsrc, ::GfxDriver::Texture2d*, &ConsumedRsrc::txPtr>>,
           ::boost::multi_index::random_access<::boost::multi_index::tag<inorder>>>>
       ConsumedRsrcMap;
 

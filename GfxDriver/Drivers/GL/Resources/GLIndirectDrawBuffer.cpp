@@ -8,7 +8,7 @@ GLIndirectDrawVertexBuffer::GLIndirectDrawVertexBuffer(const DeviceContext& devi
                                                        BufferAccessFreq accessFreq)
     : GLBaseIndirectDrawTemplateBuffer<IndirectDrawVertexData>(
           deviceCtx,
-          GLResourceType::INDIRECT_DRAW_VERTEX_BUFFER,
+          ResourceType::kIndirectDrawVertexBuffer,
           GLBufferType::INDIRECT_DRAW_VERTEX_BUFFER,
           accessType,
           accessFreq) {}
@@ -19,7 +19,7 @@ GLIndirectDrawVertexBuffer::GLIndirectDrawVertexBuffer(const DeviceContext& devi
                                                        BufferAccessFreq accessFreq)
     : GLBaseIndirectDrawTemplateBuffer<IndirectDrawVertexData>(
           deviceCtx,
-          GLResourceType::INDIRECT_DRAW_VERTEX_BUFFER,
+          ResourceType::kIndirectDrawVertexBuffer,
           GLBufferType::INDIRECT_DRAW_VERTEX_BUFFER,
           numBytes,
           accessType,
@@ -32,7 +32,7 @@ GLIndirectDrawVertexBuffer::GLIndirectDrawVertexBuffer(
     BufferAccessFreq accessFreq)
     : GLBaseIndirectDrawTemplateBuffer<IndirectDrawVertexData>(
           deviceCtx,
-          GLResourceType::INDIRECT_DRAW_VERTEX_BUFFER,
+          ResourceType::kIndirectDrawVertexBuffer,
           GLBufferType::INDIRECT_DRAW_VERTEX_BUFFER,
           items,
           accessType,
@@ -43,7 +43,7 @@ GLIndirectDrawIndexBuffer::GLIndirectDrawIndexBuffer(const DeviceContext& device
                                                      BufferAccessFreq accessFreq)
     : GLBaseIndirectDrawTemplateBuffer<IndirectDrawIndexData>(
           deviceCtx,
-          GLResourceType::INDIRECT_DRAW_INDEX_BUFFER,
+          ResourceType::kIndirectDrawIndexBuffer,
           GLBufferType::INDIRECT_DRAW_INDEX_BUFFER,
           accessType,
           accessFreq) {}
@@ -54,7 +54,7 @@ GLIndirectDrawIndexBuffer::GLIndirectDrawIndexBuffer(const DeviceContext& device
                                                      BufferAccessFreq accessFreq)
     : GLBaseIndirectDrawTemplateBuffer<IndirectDrawIndexData>(
           deviceCtx,
-          GLResourceType::INDIRECT_DRAW_INDEX_BUFFER,
+          ResourceType::kIndirectDrawIndexBuffer,
           GLBufferType::INDIRECT_DRAW_INDEX_BUFFER,
           numBytes,
           accessType,
@@ -67,7 +67,7 @@ GLIndirectDrawIndexBuffer::GLIndirectDrawIndexBuffer(
     BufferAccessFreq accessFreq)
     : GLBaseIndirectDrawTemplateBuffer<IndirectDrawIndexData>(
           deviceCtx,
-          GLResourceType::INDIRECT_DRAW_INDEX_BUFFER,
+          ResourceType::kIndirectDrawIndexBuffer,
           GLBufferType::INDIRECT_DRAW_INDEX_BUFFER,
           items,
           accessType,

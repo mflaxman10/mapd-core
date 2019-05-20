@@ -5,6 +5,8 @@
 #include "GLPixelBuffer2d.h"
 #include "GLTexture2d.h"
 
+#include "Utils.h"
+
 #include <glbinding/gl/bitfield.h>
 #include <glbinding/gl/functions.h>
 
@@ -202,7 +204,7 @@ void AttachmentContainer::clear() {
 
 GLFramebuffer::GLFramebuffer(const DeviceContext& deviceCtx,
                              const GLFramebufferAttachmentMap& attachments)
-    : GLResource(deviceCtx, GLResourceType::FRAMEBUFFER), _fbo(0), _textureBuffers() {
+    : Resource(deviceCtx, ResourceType::kFramebuffer), _fbo(0), _textureBuffers() {
   _initResource(attachments);
 }
 
@@ -222,8 +224,9 @@ void GLFramebuffer::_initResource(const GLFramebufferAttachmentMap& attachments)
 
   for (auto& itr : attachments) {
     GLenum atchmnt = itr.first;
+    auto glSecond = static_cast<GLTexture2d*>(itr.second);
     _attachmentManager.addAttachment(
-        atchmnt, itr.second->getId(), itr.second->getTarget());
+        atchmnt, itr.second->getResourceHandle(), glSecond->getTarget());
     _textureBuffers.emplace(atchmnt, itr.second);
   }
 
@@ -277,7 +280,7 @@ void GLFramebuffer::_initResource(const GLFramebufferAttachmentMap& attachments)
   MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, currReadFbo));
   MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, currDrawFbo));
 
-  setUsable();
+  _setUsable();
 }  // namespace Resources
 
 void GLFramebuffer::_cleanupResource() {
@@ -464,7 +467,7 @@ void GLFramebuffer::blitToFramebuffer(GLFramebuffer& dstFbo,
   GLint currReadBuffer, currReadFbo;
   GLint currDrawBuffer, currDrawFbo;
   GLint srcFboId = static_cast<GLint>(_fbo);
-  GLint dstFboId = static_cast<GLint>(dstFbo.getId());
+  GLint dstFboId = static_cast<GLint>(dstFbo.getResourceHandle());
   bool bindSrc, bindDst;
 
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &currReadFbo));
@@ -528,7 +531,7 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(GLenum attachment,
 
   validateUsability(__FILE__, __LINE__);
 
-  GLPixelBuffer2dShPtr pbo = getOpenGLContext().getBoundWritePixelBuffer();
+  GLPixelBuffer2dShPtr pbo = getOpenGLContext(this).getBoundWritePixelBuffer();
 
   RUNTIME_EX_ASSERT(pbo != nullptr,
                     "No bound write pixel buffer. Cannot copy pixels to pixel buffer.");
@@ -570,12 +573,12 @@ void GLFramebuffer::copyPixelsToPixelBuffer(GLenum attachment,
                                             uint64_t offsetBytes,
                                             const PixelFormat pixelFormat,
                                             GLPixelBuffer2dShPtr& pbo) {
-  GLPixelBuffer2dShPtr currPbo = getOpenGLContext().getBoundReadPixelBuffer();
+  GLPixelBuffer2dShPtr currPbo = getOpenGLContext(this).getBoundReadPixelBuffer();
 
-  getOpenGLContextNonConst().bindWritePixelBuffer(pbo);
+  getOpenGLContextNonConst(this).bindWritePixelBuffer(pbo);
   copyPixelsToBoundPixelBuffer(
       attachment, startx, starty, width, height, offsetBytes, pixelFormat);
-  getOpenGLContextNonConst().bindWritePixelBuffer(currPbo);
+  getOpenGLContextNonConst(this).bindWritePixelBuffer(currPbo);
 }
 
 void GLFramebuffer::resize(uint32_t width, uint32_t height) {
@@ -635,7 +638,7 @@ std::vector<gl::GLenum> GLFramebuffer::getDisabledAttachments() const {
   return _attachmentManager.getDisabledAttachments();
 }
 
-GLTexture2d* GLFramebuffer::getAttachmentTexture(GLenum attachment) {
+Texture2d* GLFramebuffer::getAttachmentTexture(GLenum attachment) {
   auto txItr = _textureBuffers.find(attachment);
   if (txItr != _textureBuffers.end()) {
     return txItr->second;

@@ -143,10 +143,10 @@ class OpenGLContext : public DeviceContext {
   void setLineWidth(const float lineWidth);
   void setMinSampleShading(const float minSampleShading);
 
-  void bindResource(const GLResourceShPtr& rsrc);
+  void bindResource(const ResourceShPtr& rsrc);
   void unbindAllTextureResources();
-  void bindTexture2d(const GLTexture2d* texRsrc);
-  void bindTexture2dArray(const GLTexture2dArray* texArrayRsrc);
+  void bindTexture2d(const Texture2d* texRsrc);
+  void bindTexture2dArray(const Texture2dArray* texArrayRsrc);
   void bindVertexBuffer(const GLVertexBufferShPtr& vboRsrc);
   void bindFramebuffer(const GLFramebufferShPtr& fboRsrc,
                        const FboBind bindType = FboBind::READ_AND_DRAW);
@@ -159,10 +159,10 @@ class OpenGLContext : public DeviceContext {
   void bindIndirectDrawBuffer(const GLIndirectDrawBufferShPtr& indirectRsrc);
   void bindShaderStorageBuffer(const GLShaderStorageBufferShPtr& ssboRsrc);
 
-  const GLTexture2d* getBoundTexture2d() const;
+  const Texture2d* getBoundTexture2d() const;
   bool hasBoundTexture2d() const;
 
-  const GLTexture2dArray* getBoundTexture2dArray() const;
+  const Texture2dArray* getBoundTexture2dArray() const;
   bool hasBoundTexture2dArray() const;
 
   GLVertexBufferShPtr getBoundVertexBuffer() const;

@@ -6,6 +6,8 @@
 #include "../MapDGL.h"
 #include "../OpenGLContext.h"
 
+#include "Utils.h"
+
 #include <boost/algorithm/string/predicate.hpp>
 #include <boost/algorithm/string/replace.hpp>
 
@@ -119,7 +121,7 @@ static std::vector<std::string> strsplit(const std::string& s, const char delim)
 }
 
 GLShader::GLShader(const DeviceContext& deviceCtx)
-    : GLResource(deviceCtx, GLResourceType::SHADER)
+    : Resource(deviceCtx, ResourceType::kShader)
     , _vertShaderId(0)
     , _geomShaderId(0)
     , _fragShaderId(0)
@@ -244,7 +246,7 @@ void GLShader::_initResource(const std::string& vertSrc,
   }
   _setupSubroutines(supportedStages);
 
-  setUsable();
+  _setUsable();
 }
 
 void GLShader::_compileShader(const gl::GLuint shaderId,
@@ -299,12 +301,12 @@ void GLShader::_initResource(const std::array<spirv_t, 3>& spirv,
   _setupShaderStorageBlocksAndAttrs(myRsrc);
   _setupVertexAttrs();
 
-  setUsable();
+  _setUsable();
 }
 
 void GLShader::_initResource(ShaderManager::BuilderShPtrVector& builders) {
   _builderPtrs = builders;
-  auto const& shader_mgr = getOpenGLContext().getResourceManager().getShaderManager();
+  auto const& shader_mgr = getOpenGLContext(this).getResourceManager().getShaderManager();
 
   if (shader_mgr.isSpirvEnabled()) {
     // TODO(scb): this is an unnecessary copy of the spirv, which is stored in
@@ -335,10 +337,10 @@ void GLShader::_initResource(ShaderManager::BuilderShPtrVector& builders) {
 
 void GLShader::_clone(GLShader& dest) {
   CHECK_GT(_builderPtrs.size(), 0);
-  DeviceContext::ContextGuard ctx_guard(&dest._deviceCtx, true);
+  DeviceContext::ContextGuard ctx_guard(&dest.getDeviceContext(), true);
   dest._initResource(_builderPtrs);
 
-  if (!getOpenGLContext().getResourceManager().getShaderManager().isSpirvEnabled()) {
+  if (!getOpenGLContext(this).getResourceManager().getShaderManager().isSpirvEnabled()) {
     // Copy subroutine attr map
     dest._uniformSubroutineAttrs.clear();
     for (const auto& itr : _uniformSubroutineAttrs) {
@@ -507,7 +509,7 @@ void GLShader::_setupUniformBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
     MAPD_CHECK_GL_ERROR(glGetActiveUniformName(_programId, i, 512, NULL, attrName));
 
     std::string attrFullNameStr;
-    if (getOpenGLContext().getResourceManager().getShaderManager().isSpirvEnabled()) {
+    if (getOpenGLContext(this).getResourceManager().getShaderManager().isSpirvEnabled()) {
       // OpenGL spirv using NVidia's driver retains the block name while standard OpenGL
       // does not. If we intend to keep this workaround long term it will need to be
       // validated against other drivers since the opengl_spirv extensiondoes not mandate
@@ -602,9 +604,10 @@ void GLShader::_setupUniformBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
         ((bufferSize + uboAlignment - 1) / uboAlignment) * uboAlignment;
 
     // create the UBO and add its ShPtr and binding index to the map
-    _uniformBlocks[blockIndex] = std::make_pair(
-        bindingIndex,
-        getOpenGLContext().getResourceManager().createUniformBuffer(actualBufferSize));
+    _uniformBlocks[blockIndex] =
+        std::make_pair(bindingIndex,
+                       getOpenGLContext(this).getResourceManager().createUniformBuffer(
+                           actualBufferSize));
   }
 }
 
@@ -675,7 +678,7 @@ void GLShader::_setupShaderStorageBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
         _programId, GL_BUFFER_VARIABLE, bufferVariableIndex, 512, nullptr, attrName));
 
     std::string attrNameStr;
-    if (getOpenGLContext().getResourceManager().getShaderManager().isSpirvEnabled()) {
+    if (getOpenGLContext(this).getResourceManager().getShaderManager().isSpirvEnabled()) {
       // OpenGL spirv using NVidia's driver retains the block name while standard OpenGL
       // does not. If we intend to keep this workaround long term it will need to be
       // validated against other drivers since the opengl_spirv extensiondoes not mandate
@@ -940,10 +943,12 @@ void bindTextureSamplerRsrc(const std::string& attrName,
 }  // namespace
 
 void GLShader::setSamplerAttribute(const std::string& attrName,
-                                   const GLTexture2d* tex2dPtr) {
+                                   const Texture2d* tex2dPtr) {
   UniformSamplerAttr* samplerAttr = _validateSamplerAttr(attrName);
-  OpenGLContext& glContext = getOpenGLContextNonConst();
-  bindTextureSamplerRsrc(attrName, samplerAttr, tex2dPtr->getTarget(), tex2dPtr->getId());
+  OpenGLContext& glContext = getOpenGLContextNonConst(this);
+  auto glTexture2dPtr = static_cast<const GLTexture2d*>(tex2dPtr);
+  bindTextureSamplerRsrc(
+      attrName, samplerAttr, glTexture2dPtr->getTarget(), tex2dPtr->getResourceHandle());
   // need to update the bind state according to the
   // glActiveTexture(...), glBindTextureUnit(...) & glBindTexture(...)
   // done in the above bindTextureSamplerRsrc() call
@@ -956,11 +961,13 @@ void GLShader::setSamplerAttribute(const std::string& attrName,
 }
 
 void GLShader::setSamplerAttribute(const std::string& attrName,
-                                   const GLTexture2dArray* tex2dArrayPtr) {
+                                   const Texture2dArray* tex2dArrayPtr) {
   UniformSamplerAttr* samplerAttr = _validateSamplerAttr(attrName);
-  OpenGLContext& glContext = getOpenGLContextNonConst();
-  bindTextureSamplerRsrc(
-      attrName, samplerAttr, tex2dArrayPtr->getTarget(), tex2dArrayPtr->getId());
+  OpenGLContext& glContext = getOpenGLContextNonConst(this);
+  bindTextureSamplerRsrc(attrName,
+                         samplerAttr,
+                         static_cast<const GLTexture2dArray*>(tex2dArrayPtr)->getTarget(),
+                         tex2dArrayPtr->getResourceHandle());
 
   // need to update the bind state according to the
   // glActiveTexture(...), glBindTextureUnit(...) & glBindTexture(...)
@@ -974,7 +981,7 @@ void GLShader::setSamplerAttribute(const std::string& attrName,
 }
 
 void GLShader::setSamplerArrayAttribute(const std::string& attrName,
-                                        const std::vector<GLTexture2d*>& textures) {
+                                        const std::vector<Texture2d*>& textures) {
   auto samplerAttr = _validateSamplerAttr(attrName);
 
   RUNTIME_EX_ASSERT(
@@ -990,13 +997,13 @@ void GLShader::setSamplerArrayAttribute(const std::string& attrName,
 
   std::vector<GLuint> rsrcIds(textures.size());
   for (size_t i = 0; i < textures.size(); ++i) {
-    RUNTIME_EX_ASSERT(samplerAttr->target == textures[i]->getTarget(),
+    auto glTexture = static_cast<GLTexture2d*>(textures[i]);
+    RUNTIME_EX_ASSERT(samplerAttr->target == glTexture->getTarget(),
                       "Attr mismatch. Sampler expects a " +
                           std::to_string(static_cast<int>(samplerAttr->target)) +
                           " target but at least one texture in the texture array is a " +
-                          std::to_string(static_cast<int>(textures[i]->getTarget())) +
-                          ".");
-    rsrcIds[i] = textures[i]->getId();
+                          std::to_string(static_cast<int>(glTexture->getTarget())) + ".");
+    rsrcIds[i] = textures[i]->getResourceHandle();
   }
   samplerAttr->setAttr((void*)&rsrcIds[0], textures.size());
 
@@ -1007,14 +1014,14 @@ void GLShader::setSamplerArrayAttribute(const std::string& attrName,
   // of the user, which is not ideal. It's better to
   // handle active texture unit state in GLBindState
   // and allow the user to control
-  OpenGLContext& glContext = getOpenGLContextNonConst();
+  OpenGLContext& glContext = getOpenGLContextNonConst(this);
   glContext.unbindAllTextureResources();
   glContext.bindTexture2d(textures.back());
 }
 
 void GLShader::setSamplerArrayAttribute(
     const std::string& attrName,
-    const std::vector<GLTexture2dArray*>& textureArrays) {
+    const std::vector<Texture2dArray*>& textureArrays) {
   auto samplerAttr = _validateSamplerAttr(attrName);
 
   RUNTIME_EX_ASSERT(
@@ -1030,13 +1037,14 @@ void GLShader::setSamplerArrayAttribute(
 
   std::vector<GLuint> rsrcIds(textureArrays.size());
   for (size_t i = 0; i < textureArrays.size(); ++i) {
-    RUNTIME_EX_ASSERT(
-        samplerAttr->target == textureArrays[i]->getTarget(),
-        "Attr mismatch. Sampler expects a " +
-            std::to_string(static_cast<int>(samplerAttr->target)) +
-            " target but at least one texture in the texture array is a " +
-            std::to_string(static_cast<int>(textureArrays[i]->getTarget())) + ".");
-    rsrcIds[i] = textureArrays[i]->getId();
+    auto glTextureArray = static_cast<GLTexture2dArray*>(textureArrays[i]);
+    RUNTIME_EX_ASSERT(samplerAttr->target == glTextureArray->getTarget(),
+                      "Attr mismatch. Sampler expects a " +
+                          std::to_string(static_cast<int>(samplerAttr->target)) +
+                          " target but at least one texture in the texture array is a " +
+                          std::to_string(static_cast<int>(glTextureArray->getTarget())) +
+                          ".");
+    rsrcIds[i] = textureArrays[i]->getResourceHandle();
   }
   samplerAttr->setAttr((void*)&rsrcIds[0], textureArrays.size());
 
@@ -1047,7 +1055,7 @@ void GLShader::setSamplerArrayAttribute(
   // of the user, which is not ideal. It's better to
   // handle active texture unit state in GLBindState
   // and allow the user to control
-  OpenGLContext& glContext = getOpenGLContextNonConst();
+  OpenGLContext& glContext = getOpenGLContextNonConst(this);
   glContext.unbindAllTextureResources();
   glContext.bindTexture2dArray(textureArrays.back());
 }
@@ -1073,7 +1081,7 @@ GLenum GLShader::setSamplerArrayTextureImageUnit(const std::string& attrName,
 }
 
 void GLShader::setImageLoadStoreAttribute(const std::string& attrName,
-                                          const GLTexture2d* texture,
+                                          const Texture2d* texture,
                                           const int layerIdx) {
   UniformImageLoadStoreAttr* imgAttr = _validateImageLoadStoreAttr(attrName);
 
@@ -1084,19 +1092,20 @@ void GLShader::setImageLoadStoreAttribute(const std::string& attrName,
                         "\" is an array of size " + std::to_string(imgAttr->size) +
                         " and must be set using a vector, not a single texture resource");
 
+  auto glTexture = static_cast<const GLTexture2d*>(texture);
   RUNTIME_EX_ASSERT(
-      imgAttr->format == texture->getInternalFormat(),
+      imgAttr->format == glTexture->getInternalFormat(),
       "Attr mismatch. Image load store attr \"" + attrName + "\" expects a " +
           std::to_string(static_cast<int>(imgAttr->format)) +
           " formatted image but the image rsrc has a " +
-          std::to_string(static_cast<int>(texture->getInternalFormat())) + " format.");
+          std::to_string(static_cast<int>(glTexture->getInternalFormat())) + " format.");
 
-  GLuint id = texture->getId();
+  GLuint id = texture->getResourceHandle();
   imgAttr->setAttr((void*)(&id), 1, false, layerIdx);
 }
 
 void GLShader::setImageLoadStoreAttribute(const std::string& attrName,
-                                          const GLTexture2dArray* textureArray,
+                                          const Texture2dArray* textureArray,
                                           const int layerIdx) {
   UniformImageLoadStoreAttr* imgAttr = _validateImageLoadStoreAttr(attrName);
 
@@ -1105,20 +1114,21 @@ void GLShader::setImageLoadStoreAttribute(const std::string& attrName,
                         "\" is an array of size " + std::to_string(imgAttr->size) +
                         " and must be set using a vector, not a single texture resource");
 
+  auto glTextureArray = static_cast<const GLTexture2dArray*>(textureArray);
   RUNTIME_EX_ASSERT(
-      imgAttr->format == textureArray->getInternalFormat(),
+      imgAttr->format == glTextureArray->getInternalFormat(),
       "Attr mismatch. Image load store attr \"" + attrName + "\" expects a " +
           std::to_string(static_cast<int>(imgAttr->format)) +
           " formatted image but the image rsrc has a " +
-          std::to_string(static_cast<int>(textureArray->getInternalFormat())) +
+          std::to_string(static_cast<int>(glTextureArray->getInternalFormat())) +
           " format.");
 
-  GLuint id = textureArray->getId();
+  GLuint id = textureArray->getResourceHandle();
   imgAttr->setAttr((void*)(&id), 1, true, layerIdx);
 }
 
 void GLShader::setImageLoadStoreAttribute(const std::string& attrName,
-                                          const std::vector<GLTexture2d*>& rsrcs) {
+                                          const std::vector<Texture2d*>& rsrcs) {
   UniformImageLoadStoreAttr* imgAttr = _validateImageLoadStoreAttr(attrName);
 
   // TODO(croot): validate compatability between the texture/texture array/texture
@@ -1134,14 +1144,16 @@ void GLShader::setImageLoadStoreAttribute(const std::string& attrName,
 
   std::vector<GLuint> ids;
   for (auto& texPtr : rsrcs) {
+    auto glTexture = static_cast<GLTexture2d*>(texPtr);
     RUNTIME_EX_ASSERT(
-        imgAttr->format == texPtr->getInternalFormat(),
+        imgAttr->format == glTexture->getInternalFormat(),
         "Attr mismatch. Image load store attr \"" + attrName + "\" expects a " +
             std::to_string(static_cast<int>(imgAttr->format)) +
             " formatted image but the image rsrc has a " +
-            std::to_string(static_cast<int>(texPtr->getInternalFormat())) + " format.");
+            std::to_string(static_cast<int>(glTexture->getInternalFormat())) +
+            " format.");
 
-    ids.push_back(texPtr->getId());
+    ids.push_back(texPtr->getResourceHandle());
   }
 
   imgAttr->setAttr((void*)(&ids[0]), rsrcs.size(), false, 0);
@@ -1155,7 +1167,7 @@ void GLShader::setImageLoadStoreImageUnit(const std::string& attrName,
 
 void GLShader::setSubroutine(const std::string& subroutineAttrName,
                              const std::string& compatibleSubroutineName) {
-  auto boundShader = getOpenGLContext().getBoundShader();
+  auto boundShader = getOpenGLContext(this).getBoundShader();
   RUNTIME_EX_ASSERT(boundShader != nullptr && boundShader.get() == this,
                     "Cannot set subroutine uniforms for shader. The shader must be bound "
                     "to the glcontext first.");
@@ -1255,8 +1267,8 @@ void GLShader::setSubroutines(const SubroutineMap& subroutineValsRaw) {
   }
 
 #if DEBUG_SUBROUTINE_BINDING
-  std::cout << "Subroutine tables [gpu:" << _deviceCtx.getGpuId() << " shader:" << getId()
-            << "]:" << std::endl;
+  std::cout << "Subroutine tables [gpu:" << _deviceCtx.getGpuId()
+            << " shader:" << getResourceHandle() << "]:" << std::endl;
   for (auto itr : _activeSubroutines) {
     std::cout << "  [" << shader_stage_names[itr.first] << "]: ";
     for (auto i : itr.second) {
@@ -1268,7 +1280,7 @@ void GLShader::setSubroutines(const SubroutineMap& subroutineValsRaw) {
 }
 
 void GLShader::bindSubroutines() {
-  auto boundShader = getOpenGLContext().getBoundShader();
+  auto boundShader = getOpenGLContext(this).getBoundShader();
   RUNTIME_EX_ASSERT(boundShader != nullptr && boundShader.get() == this,
                     "Cannot set subroutine uniforms for shader. The shader must be bound "
                     "to the glContext first.");
@@ -1308,11 +1320,11 @@ void GLShader::bindUniformBufferToBlock(const std::string& blockName,
                                         const GLShaderBlockLayoutShPtr& layoutPtr) {
   UniformBlockAttrInfo* blockAttr = _validateUniformBlockAttr(blockName, ubo, idx);
   if (idx < 0) {
-    blockAttr->bindBuffer(ubo->getId());
+    blockAttr->bindBuffer(ubo->getResourceHandle());
   } else {
     size_t numBytes = ubo->getNumBytesPerItem(layoutPtr);
     size_t offset = (layoutPtr ? ubo->getBufferLayoutData(layoutPtr).second : 0);
-    blockAttr->bindBuffer(ubo->getId(), offset + idx * numBytes, numBytes);
+    blockAttr->bindBuffer(ubo->getResourceHandle(), offset + idx * numBytes, numBytes);
   }
 }
 
@@ -1348,11 +1360,11 @@ void GLShader::bindShaderStorageBufferToBlock(const std::string& blockName,
   ShaderStorageBlockAttrInfo* blockAttr =
       _validateShaderStorageBlockAttr(blockName, ssbo, idx);
   if (idx < 0) {
-    blockAttr->bindBuffer(ssbo->getId());
+    blockAttr->bindBuffer(ssbo->getResourceHandle());
   } else {
     size_t numBytes = ssbo->getNumBytesPerItem(layoutPtr);
     size_t offset = (layoutPtr ? ssbo->getBufferLayoutData(layoutPtr).second : 0);
-    blockAttr->bindBuffer(ssbo->getId(), offset + idx * numBytes, numBytes);
+    blockAttr->bindBuffer(ssbo->getResourceHandle(), offset + idx * numBytes, numBytes);
   }
 }
 
@@ -1408,7 +1420,7 @@ void GLShader::bindLocalUniformBlocks() {
     const auto& pubo = ub.second.second;
 
     // bind it
-    glBindBufferBase(gl::GL_UNIFORM_BUFFER, bindingIndex, pubo->getId());
+    glBindBufferBase(gl::GL_UNIFORM_BUFFER, bindingIndex, pubo->getResourceHandle());
   }
 }
 

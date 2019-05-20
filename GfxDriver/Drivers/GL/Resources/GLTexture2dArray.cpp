@@ -3,8 +3,8 @@
 #include <glbinding/gl/functions.h>
 #include "../MapDGL.h"
 #include "../OpenGLContext.h"
-#include "../Utils.h"
 #include "GLPixelBuffer2d.h"
+#include "Utils.h"
 
 using namespace gl;
 
@@ -91,13 +91,13 @@ GLTexture2dArray::GLTexture2dArray(const DeviceContext& deviceCtx,
                                    PixelFormat pixelFormat,
                                    uint32_t numSamples,
                                    TextureSamplerState samplerState)
-    : GLResource(deviceCtx, GLResourceType::TEXTURE_2D_ARRAY)
-    , _width(width)
-    , _height(height)
-    , _depth(depth)
-    , _pixelFormat(pixelFormat)
-    , _samplerState(std::move(samplerState))
-    , _numSamples(numSamples)
+    : Texture2dArray(deviceCtx,
+                     width,
+                     height,
+                     depth,
+                     pixelFormat,
+                     numSamples,
+                     std::move(samplerState))
     , _textureArrayId(0) {
   RUNTIME_EX_ASSERT(width > 0 && height > 0 && depth > 0,
                     "Invalid dimensions for the texture array. Dimensions must be > 0");
@@ -128,7 +128,7 @@ void GLTexture2dArray::_initResource() {
   _textureArrayId =
       createTexture2dArray(_target, _width, _height, _depth, _pixelFormat, _numSamples);
 
-  setUsable();
+  _setUsable();
 }
 
 void GLTexture2dArray::_cleanupResource() {
@@ -140,7 +140,7 @@ void GLTexture2dArray::_cleanupResource() {
   _makeEmpty();
 }
 
-void GLTexture2dArray::_validateTexture(GLTexture2d* texture) {
+void GLTexture2dArray::_validateTexture(Texture2d* texture) {
   // TODO(croot): verify that the texture is either created from the same
   // renderer or a sharable renderer
   RUNTIME_EX_ASSERT(
@@ -233,14 +233,14 @@ void GLTexture2dArray::clearRegion(const int32_t arrayIdx,
   }
 }
 
-void GLTexture2dArray::uploadPixels(const uint32_t xoffset,
-                                    const uint32_t yoffset,
-                                    const uint32_t zoffset,
-                                    const uint32_t width,
-                                    const uint32_t height,
-                                    const uint32_t depth,
-                                    const PixelFormat pixelFormat,
-                                    const GLvoid* pixelData) {
+void GLTexture2dArray::setPixels(const uint32_t width,
+                                 const uint32_t height,
+                                 const uint32_t depth,
+                                 const PixelFormat pixelFormat,
+                                 const void* pixelData,
+                                 const uint32_t xoffset,
+                                 const uint32_t yoffset,
+                                 const uint32_t zoffset) {
   // TODO(croot): check that the pixel format/type of the data is compatible with
   // the internal format of the GLTexture2dArray
 
@@ -295,18 +295,18 @@ void GLTexture2dArray::uploadPixels(const uint32_t xoffset,
   }
 }
 
-void GLTexture2dArray::uploadPixelsToBufferIndex(const uint32_t width,
-                                                 const uint32_t height,
-                                                 const PixelFormat pixelFormat,
-                                                 const GLvoid* pixelData,
-                                                 const int32_t arrayIdx,
-                                                 const uint32_t startx,
-                                                 const uint32_t starty) {
+void GLTexture2dArray::setPixelsAtIndex(const int32_t index,
+                                        const uint32_t width,
+                                        const uint32_t height,
+                                        const PixelFormat pixelFormat,
+                                        const void* pixelData,
+                                        const uint32_t startx,
+                                        const uint32_t starty) {
   // TODO(croot): check that the pixel format/type of the pbo is compatible with
   // the internal format of the GLTexture2dArray
 
-  RUNTIME_EX_ASSERT(arrayIdx < static_cast<int32_t>(_depth),
-                    "Invalid index " + std::to_string(arrayIdx) +
+  RUNTIME_EX_ASSERT(index < static_cast<int32_t>(_depth),
+                    "Invalid index " + std::to_string(index) +
                         ". The texture array only has " + std::to_string(_depth) +
                         " textures.");
   RUNTIME_EX_ASSERT(_numSamples == 1,
@@ -335,7 +335,7 @@ void GLTexture2dArray::uploadPixelsToBufferIndex(const uint32_t width,
   MAPD_CHECK_GL_ERROR(glBindTexture(_target, _textureArrayId));
 
   const auto& glPixelFormat = pixelFormatToGLEnum(pixelFormat);
-  if (arrayIdx < 0) {
+  if (index < 0) {
     for (uint32_t i = 0; i < _depth; ++i) {
       MAPD_CHECK_GL_ERROR(glTexSubImage3D(_target,
                                           0,
@@ -354,7 +354,7 @@ void GLTexture2dArray::uploadPixelsToBufferIndex(const uint32_t width,
                                         0,
                                         startx,
                                         starty,
-                                        arrayIdx,
+                                        index,
                                         width,
                                         height,
                                         1,
@@ -369,7 +369,9 @@ void GLTexture2dArray::uploadPixelsToBufferIndex(const uint32_t width,
   }
 }
 
-void GLTexture2dArray::getPixels(const PixelFormat pixelFormat, GLvoid* pixelData) {
+void GLTexture2dArray::getPixels(const PixelFormat pixelFormat,
+                                 void* pixelData,
+                                 const uint64_t bufferSize) {
   // TODO(croot): check that the pixel format/type compatible with
   // the internal format of the GLTexture2dArray
 
@@ -377,6 +379,9 @@ void GLTexture2dArray::getPixels(const PixelFormat pixelFormat, GLvoid* pixelDat
   // implied? Doing so could also indicate size. Otherwise it's up to the user
   // here to make sure pixelData is properly allocated to handle the pixel transfer.
   // If not, a crash will likely ensue.
+  auto expected_buffer_size =
+      _width * _height * _depth * pixelFormatDataSize(pixelFormat);
+  CHECK(bufferSize == expected_buffer_size);
 
   // TODO(croot): Should we take into account GL_PACK_ALIGNMENT parameters?
   RUNTIME_EX_ASSERT(_numSamples == 1,

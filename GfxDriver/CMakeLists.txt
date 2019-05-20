@@ -6,13 +6,18 @@ set(GFXDRIVER_SOURCES
   DeviceContext.cpp
   Enums.cpp
   Types.cpp
+  Resource.cpp
   Settings/BaseSettings.cpp
   Settings/IntSettings.cpp
   Settings/RendererSettings.cpp
   Settings/StrSettings.cpp
   Settings/WindowSettings.cpp)
 
-list(APPEND GFXDRIVER_SOURCES
+list(APPEND GFXDRIVER_SOURCES 
+  Resources/Texture2d.cpp
+  Resources/Texture2dArray.cpp)
+
+list(APPEND GFXDRIVER_SOURCES 
   Colors/BaseColor4f.cpp
   Colors/ColorRGBA.cpp
   Colors/ColorHSL.cpp
@@ -73,7 +78,6 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
     Drivers/GL/OpenGLContext.cpp
     Drivers/GL/TypeGL.cpp
     Drivers/GL/Types.cpp
-    Drivers/GL/Utils.cpp
     Drivers/GL/GLProfiler.cpp)
 
   list(APPEND GFXDRIVER_SOURCES
@@ -81,7 +85,7 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
 
   list(APPEND GFXDRIVER_SOURCES
     Drivers/GL/Resources/Enums.cpp
-    Drivers/GL/Resources/GLResource.cpp
+    Drivers/GL/Resources/Utils.cpp 
     Drivers/GL/Resources/GLBaseBuffer.cpp
     Drivers/GL/Resources/GLBufferLayout.cpp
     Drivers/GL/Resources/GLFramebuffer.cpp

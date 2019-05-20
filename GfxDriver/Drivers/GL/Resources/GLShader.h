@@ -22,14 +22,14 @@
 namespace GfxDriver {
 namespace GL {
 
-class GLShader : public GLResource {
+class GLShader : public Resource {
  public:
   using UniformSubroutineAttrMap =
       std::unordered_map<std::string, std::unique_ptr<UniformSubroutineAttrInfo>>;
 
   ~GLShader() override;
 
-  gl::GLuint getId() const final { return _programId; }
+  ResourceHandle getResourceHandle() const final { return _programId; }
 
   bool hasUniformAttribute(const std::string& attrName);
   gl::GLenum getUniformAttributeGLType(const std::string& attrName);
@@ -85,13 +85,13 @@ class GLShader : public GLResource {
   }
   // note specialization for <float, 6> below
 
-  void setSamplerAttribute(const std::string& attrName, const GLTexture2d* texture);
+  void setSamplerAttribute(const std::string& attrName, const Texture2d* texture);
   void setSamplerAttribute(const std::string& attrName,
-                           const GLTexture2dArray* textureArray);
+                           const Texture2dArray* textureArray);
   void setSamplerArrayAttribute(const std::string& attrName,
-                                const std::vector<GLTexture2d*>& textures);
+                                const std::vector<Texture2d*>& textures);
   void setSamplerArrayAttribute(const std::string& attrName,
-                                const std::vector<GLTexture2dArray*>& textureArrays);
+                                const std::vector<Texture2dArray*>& textureArrays);
   void setSamplerTextureImageUnit(const std::string& attrName,
                                   const gl::GLenum startTexImageUnit);
   gl::GLenum setSamplerArrayTextureImageUnit(const std::string& attrName,
@@ -100,13 +100,13 @@ class GLShader : public GLResource {
 
   // TODO(croot): support mip-maps
   void setImageLoadStoreAttribute(const std::string& attrName,
-                                  const GLTexture2d* texture,
+                                  const Texture2d* texture,
                                   const int layerIdx = 0);
   void setImageLoadStoreAttribute(const std::string& attrName,
-                                  const GLTexture2dArray* textureArray,
+                                  const Texture2dArray* textureArray,
                                   const int layerIdx = 0);
   void setImageLoadStoreAttribute(const std::string& attrName,
-                                  const std::vector<GLTexture2d*>& textures);
+                                  const std::vector<Texture2d*>& textures);
   // TODO(croot): match this api with the setSamplerTextureImageUnit??
   // That function uses a gl::GLenum (i.e. GL_TEXTURE0, etc.) to create the
   // image unit. Should we do the same here?

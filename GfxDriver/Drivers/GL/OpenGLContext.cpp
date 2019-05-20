@@ -258,7 +258,7 @@ void OpenGLContext::setMinSampleShading(const float minSampleShading) {
   MAPD_CHECK_GL_ERROR(glMinSampleShading(minSampleShading));
 }
 
-void OpenGLContext::bindResource(const GLResourceShPtr& rsrc) {
+void OpenGLContext::bindResource(const ResourceShPtr& rsrc) {
   _bindState.bindResource(rsrc);
 }
 
@@ -266,11 +266,11 @@ void OpenGLContext::unbindAllTextureResources() {
   _bindState.unbindAllTextureResources();
 }
 
-void OpenGLContext::bindTexture2d(const GLTexture2d* texRsrc) {
+void OpenGLContext::bindTexture2d(const Texture2d* texRsrc) {
   _bindState.bindTexture2d(texRsrc);
 }
 
-void OpenGLContext::bindTexture2dArray(const GLTexture2dArray* texArrayRsrc) {
+void OpenGLContext::bindTexture2dArray(const Texture2dArray* texArrayRsrc) {
   _bindState.bindTexture2dArray(texArrayRsrc);
 }
 
@@ -316,7 +316,7 @@ void OpenGLContext::bindShaderStorageBuffer(const GLShaderStorageBufferShPtr& ss
   _bindState.bindShaderStorageBuffer(ssboRsrc);
 }
 
-const GLTexture2d* OpenGLContext::getBoundTexture2d() const {
+const Texture2d* OpenGLContext::getBoundTexture2d() const {
   return _bindState.getBoundTexture2d();
 }
 
@@ -324,7 +324,7 @@ bool OpenGLContext::hasBoundTexture2d() const {
   return _bindState.hasBoundTexture2d();
 }
 
-const GLTexture2dArray* OpenGLContext::getBoundTexture2dArray() const {
+const Texture2dArray* OpenGLContext::getBoundTexture2dArray() const {
   return _bindState.getBoundTexture2dArray();
 }
 
@@ -432,7 +432,7 @@ void OpenGLContext::drawVertexBuffers(const GLenum primitiveMode,
                                       const uint32_t startIndex,
                                       int32_t numItemsToDraw,
                                       const GLBufferLayoutShPtr& layoutPtr) {
-  GLResourceShPtr vertRsrc = getBoundVertexArray();
+  ResourceShPtr vertRsrc = getBoundVertexArray();
   if (!vertRsrc) {
     vertRsrc = getBoundVertexBuffer();
   }
@@ -441,7 +441,7 @@ void OpenGLContext::drawVertexBuffers(const GLenum primitiveMode,
                     "be bound to the renderer to draw vertices");
 
   if (numItemsToDraw < 0) {
-    if (vertRsrc->getResourceType() == GLResourceType::VERTEXARRAY) {
+    if (vertRsrc->getResourceType() == ResourceType::kVertexArray) {
       auto vao = std::dynamic_pointer_cast<GLVertexArray>(vertRsrc);
       CHECK(vao);
       numItemsToDraw = vao->numVertices();
@@ -460,8 +460,7 @@ void OpenGLContext::drawIndirectVertexBuffers(const GLenum primitiveMode,
                                               int32_t numItemsToDraw) {
   GLIndirectDrawVertexBufferShPtr indirectBuffer = getBoundIndirectDrawVertexBuffer();
   CHECK(indirectBuffer != nullptr &&
-        indirectBuffer->getResourceType() ==
-            GLResourceType::INDIRECT_DRAW_VERTEX_BUFFER &&
+        indirectBuffer->getResourceType() == ResourceType::kIndirectDrawVertexBuffer &&
         (hasBoundVertexBuffer() || hasBoundVertexArray()));
 
   if (numItemsToDraw < 0) {
@@ -480,7 +479,7 @@ void OpenGLContext::drawInstancedVertexBuffers(GLenum primitiveMode,
                                                int32_t numItemsToDrawInstanced,
                                                const uint32_t startInstancesIndex,
                                                int32_t numInstances) {
-  GLResourceShPtr vertRsrc = getBoundVertexArray();
+  ResourceShPtr vertRsrc = getBoundVertexArray();
   if (!vertRsrc) {
     vertRsrc = getBoundVertexBuffer();
   }
@@ -490,7 +489,7 @@ void OpenGLContext::drawInstancedVertexBuffers(GLenum primitiveMode,
                     "draw instanced vertices");
 
   if (numItemsToDrawInstanced < 0 || numInstances < 0) {
-    RUNTIME_EX_ASSERT(vertRsrc->getResourceType() == GLResourceType::VERTEXARRAY,
+    RUNTIME_EX_ASSERT(vertRsrc->getResourceType() == ResourceType::kVertexArray,
                       "Automatically determining the number of vertices and instances to "
                       "draw is only supported when a "
                       "vertex array object is bound.");
@@ -556,7 +555,7 @@ void OpenGLContext::drawIndirectIndexBuffers(const GLenum primitiveMode,
   }
 
   CHECK(indirectBuffer);
-  CHECK(indirectBuffer->getResourceType() == GLResourceType::INDIRECT_DRAW_INDEX_BUFFER);
+  CHECK(indirectBuffer->getResourceType() == ResourceType::kIndirectDrawIndexBuffer);
   CHECK(ibo) << "has vao: " << (vao ? "true" : "false");
 
   if (numItemsToDraw < 0) {

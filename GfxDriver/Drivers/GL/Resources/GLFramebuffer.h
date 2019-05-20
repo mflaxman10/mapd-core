@@ -92,7 +92,7 @@ class AttachmentContainer {
 
 }  // namespace detail
 
-using GLFramebufferAttachmentMap = std::map<gl::GLenum, GLTexture2d*>;
+using GLFramebufferAttachmentMap = std::map<gl::GLenum, Texture2d*>;
 
 ///////////////////////////////////////////////////////////////////////
 /**
@@ -100,11 +100,11 @@ using GLFramebufferAttachmentMap = std::map<gl::GLenum, GLTexture2d*>;
  *  Class used for managing framebuffers for backend rendering of
  *  database queries.
  */
-class GLFramebuffer : public GLResource {
+class GLFramebuffer : public Resource {
  public:
   ~GLFramebuffer() override;
 
-  gl::GLuint getId() const final { return _fbo; }
+  ResourceHandle getResourceHandle() const final { return _fbo; }
 
   uint32_t getWidth() const;
   uint32_t getHeight() const;
@@ -164,7 +164,7 @@ class GLFramebuffer : public GLResource {
   std::vector<gl::GLenum> getEnabledAttachments() const;
   std::vector<gl::GLenum> getDisabledAttachments() const;
 
-  GLTexture2d* getAttachmentTexture(gl::GLenum attachment);
+  Texture2d* getAttachmentTexture(gl::GLenum attachment);
 
   void activateEnabledAttachmentsForDrawing();
 
@@ -176,7 +176,7 @@ class GLFramebuffer : public GLResource {
   gl::GLuint _fbo;
 
   // texture buffers
-  std::unordered_map<gl::GLenum, GLTexture2d*> _textureBuffers;
+  std::unordered_map<gl::GLenum, Texture2d*> _textureBuffers;
 
   // attachment manager
   detail::AttachmentContainer _attachmentManager;

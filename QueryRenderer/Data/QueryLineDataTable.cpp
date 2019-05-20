@@ -509,8 +509,8 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryLineDataTableJSON::getAttributeDataBuf
       }
 
       CHECK(!rtn.begin()->second.expired() && !insertedItr->second.expired() &&
-            rtn.begin()->second.lock()->getGLResourceType() ==
-                insertedItr->second.lock()->getGLResourceType());
+            rtn.begin()->second.lock()->getResourceType() ==
+                insertedItr->second.lock()->getResourceType());
     }
   }
 
@@ -1163,8 +1163,8 @@ std::map<GpuId, QueryBufferWkPtr> LineDataTable::getAttributeDataBuffers(
     }
 
     CHECK(!rtn.begin()->second.expired() && !insertedItr->second.expired() &&
-          rtn.begin()->second.lock()->getGLResourceType() ==
-              insertedItr->second.lock()->getGLResourceType());
+          rtn.begin()->second.lock()->getResourceType() ==
+              insertedItr->second.lock()->getResourceType());
   }
 
   return rtn;

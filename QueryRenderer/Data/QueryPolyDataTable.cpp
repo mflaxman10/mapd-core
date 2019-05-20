@@ -656,8 +656,8 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableCache::getAttributeDataBu
       }
 
       CHECK(!rtn.begin()->second.expired() && !insertedItr->second.expired() &&
-            rtn.begin()->second.lock()->getGLResourceType() ==
-                insertedItr->second.lock()->getGLResourceType());
+            rtn.begin()->second.lock()->getResourceType() ==
+                insertedItr->second.lock()->getResourceType());
     }
   }
 
@@ -1051,8 +1051,8 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableJSON::getAttributeDataBuf
           continue;
         }
         CHECK(!rtn.begin()->second.expired() && !insertedItr->second.expired() &&
-              rtn.begin()->second.lock()->getGLResourceType() ==
-                  insertedItr->second.lock()->getGLResourceType());
+              rtn.begin()->second.lock()->getResourceType() ==
+                  insertedItr->second.lock()->getResourceType());
       }
     }
     return rtn;
@@ -2123,8 +2123,8 @@ std::map<GpuId, QueryBufferWkPtr> PolyDataTable::getAttributeDataBuffers(
     }
 
     CHECK(!rtn.begin()->second.expired() && !insertedItr->second.expired() &&
-          rtn.begin()->second.lock()->getGLResourceType() ==
-              insertedItr->second.lock()->getGLResourceType());
+          rtn.begin()->second.lock()->getResourceType() ==
+              insertedItr->second.lock()->getResourceType());
   }
 
   return rtn;

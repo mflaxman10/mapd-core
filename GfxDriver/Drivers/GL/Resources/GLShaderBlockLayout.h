@@ -108,7 +108,7 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
     gl::GLint offset = -1;
     if (_bufferType == GLBufferType::SHADER_STORAGE_BUFFER) {
       const gl::GLenum property[1] = {gl::GL_OFFSET};
-      MAPD_CHECK_GL_ERROR(glGetProgramResourceiv(shader->getId(),
+      MAPD_CHECK_GL_ERROR(glGetProgramResourceiv(shader->getResourceHandle(),
                                                  gl::GL_BUFFER_VARIABLE,
                                                  attrIdx,
                                                  1,
@@ -118,7 +118,7 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
                                                  &offset));
     } else if (_bufferType == GLBufferType::UNIFORM_BUFFER) {
       MAPD_CHECK_GL_ERROR(glGetActiveUniformsiv(
-          shader->getId(), 1, &attrIdx, gl::GL_UNIFORM_OFFSET, &offset));
+          shader->getResourceHandle(), 1, &attrIdx, gl::GL_UNIFORM_OFFSET, &offset));
     }
     CHECK(offset >= 0) << "Attribute " << attrName
                        << " not found. Cannot retrieve its offset.";

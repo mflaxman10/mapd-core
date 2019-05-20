@@ -1,6 +1,14 @@
 #ifndef GFXDRIVER_GL_RESOURCES_GLRESOURCE_H_
 #define GFXDRIVER_GL_RESOURCES_GLRESOURCE_H_
 
+//
+// This header currently only exists to centralize/minimize header changes in the other
+// classes while I work out exactly what the hell needs to #include what
+// Simon 5/15/19
+//
+
+#include <GfxDriver/Resource.h>
+
 #include "../../../RenderError.h"
 #include "../Types.h"
 
@@ -15,67 +23,8 @@
 
 namespace GfxDriver {
 
-namespace GL {
+class ResourceManager;
 
-class GLResource {
- public:
-  virtual ~GLResource() {}
-
-  GLResourceType getResourceType() const { return _rsrcType; }
-  UniqueResourceId getRsrcId() const;
-  virtual gl::GLuint getId() const = 0;
-
-  bool isUsable() const;
-  bool isUsableOnThread() const;
-
-  const DeviceContext& getDeviceContext() const;
-
- protected:
-  GLResource(const DeviceContext& deviceCtx, GLResourceType rsrcType);
-
-  const DeviceContext& _deviceCtx;
-  const OpenGLContext& getOpenGLContext() const;
-  OpenGLContext& getOpenGLContextNonConst() const;
-
-  void setUsable() { _usable = true; }
-  void setUnusable() { _usable = false; }
-
-  void validateUsability(const char* filename, int lineno, bool checkThread = true);
-
-  // Does not check renderer or thread
-  void isUsable(const char* filename, int lineno) const;
-
-  void cleanupResource();
-
-  const GLResourceShPtr getSharedResourceFromPtr(const GLResource* rsrc);
-
-  template <typename GLResourceType>
-  const std::shared_ptr<GLResourceType> getSharedResourceFromTypePtr(
-      const GLResourceType* rsrc) {
-    return std::dynamic_pointer_cast<GLResourceType>(getSharedResourceFromPtr(rsrc));
-  }
-
- private:
-  virtual void _cleanupResource() = 0;
-
-  /**
-   * Only called in the case where the owner of this object hangs onto it longer than the
-   * renderer. In other words, the owning renderer was deleted first. So this function
-   * should just invalidate any member variables that need to be emptied as a result.
-   */
-  virtual void _makeEmpty() = 0;
-
-  bool _usable;
-  GLResourceType _rsrcType;
-  ResourceId _rsrcId;
-  std::string _resourceTrackingString;
-  std::string _resourceTrackingStackTrace;
-
-  friend class ::GfxDriver::GL::GLBindState;
-  friend class ::GfxDriver::GL::GLResourceManager;
-};
-
-}  // namespace GL
 }  // namespace GfxDriver
 
 #endif  // GFXDRIVER_GL_RESOURCES_GLRESOURCE_H_

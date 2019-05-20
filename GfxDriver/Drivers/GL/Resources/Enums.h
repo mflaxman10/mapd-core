@@ -10,21 +10,6 @@
 namespace GfxDriver {
 namespace GL {
 
-enum class GLResourceType : uint8_t {
-  SHADER,
-  FRAMEBUFFER,
-  TEXTURE_2D,
-  TEXTURE_2D_ARRAY,
-  VERTEX_BUFFER,
-  INDEX_BUFFER,
-  UNIFORM_BUFFER,
-  PIXEL_BUFFER_2D,
-  INDIRECT_DRAW_VERTEX_BUFFER,
-  INDIRECT_DRAW_INDEX_BUFFER,
-  VERTEXARRAY,
-  SHADER_STORAGE_BUFFER
-};
-
 enum class GLBufferType : uint8_t {
   VERTEX_BUFFER,
   PIXEL_BUFFER_2D,
@@ -234,7 +219,6 @@ enum class FboBind : int32_t {
 gl::GLbitfield buildBufferStorageMask(BufferAccessType accessType,
                                       BufferAccessFreq accessFreq);
 
-std::string to_string(const GLResourceType value);
 std::string to_string(const GLBufferLayoutType value);
 std::string to_string(const GLBufferAttrType value);
 std::string to_string(const ShaderBlockLayoutType value);
@@ -253,7 +237,6 @@ gl::GLenum samplerWrapModeToGLEnum(const SamplerWrapMode value);
 }  // namespace GL
 }  // namespace GfxDriver
 
-std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::GLResourceType value);
 std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::GLBufferLayoutType value);
 std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::GLBufferAttrType value);
 std::ostream& operator<<(std::ostream& os,

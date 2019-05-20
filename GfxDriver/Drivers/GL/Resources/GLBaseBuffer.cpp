@@ -11,13 +11,13 @@ namespace GfxDriver {
 namespace GL {
 
 GLBaseBuffer::GLBaseBuffer(const DeviceContext& deviceCtx,
-                           GLResourceType rsrcType,
+                           ResourceType rsrcType,
                            GLBufferType type,
                            GLenum target,
                            GLenum binding,
                            BufferAccessType accessType,
                            BufferAccessFreq accessFreq)
-    : GLResource(deviceCtx, rsrcType)
+    : Resource(deviceCtx, rsrcType)
     , _type(type)
     , _bufferId(0)
     , _target(target)
@@ -84,7 +84,7 @@ void GLBaseBuffer::create(const void* data, uint64_t numBytes) {
 
   _numBytes = numBytes;
 
-  setUsable();
+  _setUsable();
 }
 
 void GLBaseBuffer::updateSubData(const void* data,

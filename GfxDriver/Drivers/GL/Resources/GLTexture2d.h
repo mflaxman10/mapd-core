@@ -5,6 +5,7 @@
 #include "GLResource.h"
 #include "Types.h"
 
+#include <GfxDriver/Resources/Texture2d.h>
 #include <GfxDriver/Types.h>
 
 #include <glbinding/gl/enum.h>
@@ -15,7 +16,7 @@ using ::GfxDriver::TextureSamplerState;
 namespace GfxDriver {
 namespace GL {
 
-class GLTexture2d : public GLResource {
+class GLTexture2d : public Texture2d {
  public:
   explicit GLTexture2d(const DeviceContext& deviceCtx,
                        uint32_t width,
@@ -23,63 +24,52 @@ class GLTexture2d : public GLResource {
                        PixelFormat pixelFormat,
                        uint32_t numSamples = 1,
                        TextureSamplerState samplerState = TextureSamplerState(),
-                       const gl::GLvoid* pixelData = nullptr);
+                       const void* pixelData = nullptr);
   ~GLTexture2d() override;
 
-  gl::GLuint getId() const final { return _textureId; }
-
-  uint32_t getWidth() const { return _width; }
-  uint32_t getHeight() const { return _height; }
   gl::GLenum getInternalFormat() const {
     return pixelFormatToGLEnum(_pixelFormat).internalFormat;
   }
-  PixelFormat getPixelFormat() const { return _pixelFormat; }
-  uint32_t getNumSamples() const { return _numSamples; }
 
   // TODO (scb) remove getTarget. This is only called by GLShader
   // see note there.
   gl::GLenum getTarget() const;
 
-  TextureSamplerState getSamplerState() const { return _samplerState; }
+  ResourceHandle getResourceHandle() const final { return _textureId; }
 
-  void clear(const PixelFormat pixelFormat, void* pixelData = nullptr);
-
+  void clear(const PixelFormat pixelFormat, const void* pixelData = nullptr) final;
   void clearRegion(const uint32_t startx,
                    const uint32_t starty,
                    const uint32_t width,
                    const uint32_t height,
                    const PixelFormat pixelFormat,
-                   void* pixelData = nullptr);
+                   const void* pixelData = nullptr) final;
 
-  void resize(const uint32_t width, const uint32_t height);
+  void resize(const uint32_t width, const uint32_t height) final;
 
-  void uploadPixelsToTexture(const uint32_t width,
-                             const uint32_t height,
-                             const PixelFormat pixelFormat,
-                             const gl::GLvoid* pixelData,
-                             const uint32_t startx = 0,
-                             const uint32_t starty = 0);
+  void setPixels(const uint32_t width,
+                 const uint32_t height,
+                 const PixelFormat pixelFormat,
+                 const void* pixelData,
+                 const uint32_t startx = 0,
+                 const uint32_t starty = 0) final;
 
-  void getPixels(const PixelFormat pixelFormat, gl::GLvoid* pixelData);
+  void getPixels(const PixelFormat pixelFormat,
+                 void* pixelData,
+                 const uint64_t bufferSize);
 
   void getPixels(const uint32_t width,
                  const uint32_t height,
                  const PixelFormat pixelFormat,
-                 gl::GLvoid* pixelData,
-                 const gl::GLsizei bufSize,
+                 void* pixelData,
+                 const uint64_t bufferSize,
                  const uint32_t startx = 0,
-                 const uint32_t starty = 0);
+                 const uint32_t starty = 0) final;
 
  private:
-  void _initResource(const gl::GLvoid* pixelData);
+  void _initResource(const void* pixelData) final;
   void _cleanupResource() final;
   void _makeEmpty() final;
-
-  uint32_t _width;
-  uint32_t _height;
-  PixelFormat _pixelFormat;
-  TextureSamplerState _samplerState;
-  uint32_t _numSamples;
 
   gl::GLuint _textureId;
   gl::GLenum _target;

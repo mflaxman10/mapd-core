@@ -15,8 +15,8 @@ namespace GL {
 
 class GLBindState {
  public:
-  const GLTexture2d* boundTex2d;
-  const GLTexture2dArray* boundTex2dArray;
+  const Texture2d* boundTex2d;
+  const Texture2dArray* boundTex2dArray;
   GLVertexBufferWkPtr boundVbo;
   GLFramebufferWkPtr boundReadFbo;
   GLFramebufferWkPtr boundDrawFbo;
@@ -31,10 +31,10 @@ class GLBindState {
 
   ~GLBindState() = default;
 
-  void bindResource(const GLResourceShPtr& rsrc);
+  void bindResource(const ResourceShPtr& rsrc);
   void unbindAllTextureResources();
-  void bindTexture2d(const GLTexture2d* texRsrc);
-  void bindTexture2dArray(const GLTexture2dArray* texArrayRsrc);
+  void bindTexture2d(const Texture2d* texRsrc);
+  void bindTexture2dArray(const Texture2dArray* texArrayRsrc);
   void bindVertexBuffer(const GLVertexBufferShPtr& vboRsrc);
   void bindFramebuffer(const GLFramebufferShPtr& fbRsrc, const FboBind bindType);
   void bindShader(const GLShaderShPtr& shaderRsrc);
@@ -46,10 +46,10 @@ class GLBindState {
   void bindIndirectDrawBuffer(const GLIndirectDrawBufferShPtr& indirectRsrc);
   void bindShaderStorageBuffer(const GLShaderStorageBufferShPtr& ssboRsrc);
 
-  const GLTexture2d* getBoundTexture2d() const;
+  const Texture2d* getBoundTexture2d() const;
   bool hasBoundTexture2d() const;
 
-  const GLTexture2dArray* getBoundTexture2dArray() const;
+  const Texture2dArray* getBoundTexture2dArray() const;
   bool hasBoundTexture2dArray() const;
 
   GLVertexBufferShPtr getBoundVertexBuffer() const;

@@ -17,7 +17,7 @@ class GLBaseIndirectDrawBuffer : public GLBaseBuffer {
 
  protected:
   explicit GLBaseIndirectDrawBuffer(const DeviceContext& deviceCtx,
-                                    GLResourceType rsrcType,
+                                    ResourceType rsrcType,
                                     GLBufferType bufferType,
                                     BufferAccessType accessType,
                                     BufferAccessFreq accessFreq)
@@ -55,7 +55,7 @@ class GLBaseIndirectDrawTemplateBuffer : public GLBaseIndirectDrawBuffer {
 
  protected:
   explicit GLBaseIndirectDrawTemplateBuffer(const DeviceContext& deviceCtx,
-                                            GLResourceType rsrcType,
+                                            ResourceType rsrcType,
                                             GLBufferType bufferType,
                                             BufferAccessType accessType,
                                             BufferAccessFreq accessFreq)
@@ -66,7 +66,7 @@ class GLBaseIndirectDrawTemplateBuffer : public GLBaseIndirectDrawBuffer {
                                  accessFreq) {}
 
   explicit GLBaseIndirectDrawTemplateBuffer(const DeviceContext& deviceCtx,
-                                            GLResourceType rsrcType,
+                                            ResourceType rsrcType,
                                             GLBufferType bufferType,
                                             uint64_t numBytes,
                                             BufferAccessType accessType,
@@ -86,7 +86,7 @@ class GLBaseIndirectDrawTemplateBuffer : public GLBaseIndirectDrawBuffer {
   }
 
   explicit GLBaseIndirectDrawTemplateBuffer(const DeviceContext& deviceCtx,
-                                            GLResourceType rsrcType,
+                                            ResourceType rsrcType,
                                             GLBufferType bufferType,
                                             const std::vector<T>& items,
                                             BufferAccessType accessType,

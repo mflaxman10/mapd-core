@@ -11,7 +11,7 @@ GLVertexBuffer::GLVertexBuffer(const DeviceContext& deviceCtx,
                                BufferAccessType accessType,
                                BufferAccessFreq accessFreq)
     : GLLayoutBuffer<GLBaseBufferLayout>(deviceCtx,
-                                         GLResourceType::VERTEX_BUFFER,
+                                         ResourceType::kVertexBuffer,
                                          GLBufferType::VERTEX_BUFFER,
                                          GL_ARRAY_BUFFER,
                                          GL_ARRAY_BUFFER_BINDING,
@@ -47,7 +47,7 @@ void GLVertexBuffer::create(void* data,
   // would all be invalidated by this call. For now, throw an error.
   // TODO(croot): instead of throwing an error, should we invalidate
   // the vao and throw an error at the point it is attempted to be used
-  // again (i.e. vao->setUsable(false))?
+  // again (i.e. vao->_setUsable(false))?
 
   RUNTIME_EX_ASSERT(_validateOneVaoInUse(layoutPtr),
                     "There are existing vertex array objects that are currently making "

@@ -72,12 +72,11 @@ class ScaleAccumRender {
   void postRender(const GpuId& gpuId);
   void render(::GfxDriver::GL::OpenGLContext* glContext,
               const GpuId& gpuId,
-              const ::GfxDriver::GL::GLTexture2dArray* compTxArrayPtr = nullptr);
+              const ::GfxDriver::Texture2dArray* compTxArrayPtr = nullptr);
 
   // textures
   void initGpuResources(QueryRendererContext& ctx, bool initializing);
-  const std::vector<::GfxDriver::GL::GLTexture2d*>& getTextureArrayRef(
-      const GpuId& gpuId);
+  const std::vector<::GfxDriver::Texture2d*>& getTextureArrayRef(const GpuId& gpuId);
 
   //
   // Percent Accumulation

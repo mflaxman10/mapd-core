@@ -182,7 +182,7 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
 }
 
 void QueryRenderSMAAPass::_destroyRsrcs() {
-  auto& rsrcMgr = _getOpenGLContext()->getResourceManager();
+  auto& rsrcMgr = _deviceContext.getResourceManager();
 
   // destroy standalone textures
   rsrcMgr.destroyTexture2d(_edgeDetectionTex);
@@ -334,7 +334,7 @@ void QueryRenderSMAAPass::runSeparateMSPass(
   auto inputRsrcTex = inputFbo->getAttachmentTexture(GL_COLOR_ATTACHMENT0);
   RUNTIME_EX_ASSERT(
       inputRsrcTex &&
-          inputRsrcTex->getResourceType() == ::GfxDriver::GL::GLResourceType::TEXTURE_2D,
+          inputRsrcTex->getResourceType() == ::GfxDriver::ResourceType::kTexture2d,
       "GL Resource at GL_COLOR_ATTACHMENT0 attachment in input framebuffer is not a 2D "
       "texture. It must be a 2D "
       "texture");
@@ -393,7 +393,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
   auto inputRsrcTex = inputFbo->getAttachmentTexture(GL_COLOR_ATTACHMENT0);
   RUNTIME_EX_ASSERT(
       inputRsrcTex &&
-          inputRsrcTex->getResourceType() == ::GfxDriver::GL::GLResourceType::TEXTURE_2D,
+          inputRsrcTex->getResourceType() == ::GfxDriver::ResourceType::kTexture2d,
       "GL Resource at GL_COLOR_ATTACHMENT0 attachment in input framebuffer is not a 2D "
       "texture. It must be a 2D "
       "texture");
@@ -401,7 +401,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
   auto outputRsrcTex = outputFbo->getAttachmentTexture(GL_COLOR_ATTACHMENT0);
   RUNTIME_EX_ASSERT(
       outputRsrcTex &&
-          outputRsrcTex->getResourceType() == ::GfxDriver::GL::GLResourceType::TEXTURE_2D,
+          outputRsrcTex->getResourceType() == ::GfxDriver::ResourceType::kTexture2d,
       "GL Resource at GL_COLOR_ATTACHMENT0 attachment in output framebuffer is not a 2D "
       "texture. It must be a 2D "
       "texture");

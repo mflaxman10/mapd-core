@@ -18,7 +18,7 @@ GLPixelBuffer2d::GLPixelBuffer2d(const DeviceContext& deviceCtx,
                                  GLvoid* data,
                                  BufferAccessFreq accessFreq)
     : GLBaseBuffer(deviceCtx,
-                   GLResourceType::PIXEL_BUFFER_2D,
+                   ResourceType::kPixelBuffer2d,
                    GLBufferType::PIXEL_BUFFER_2D,
                    GL_PIXEL_PACK_BUFFER,
                    GL_PIXEL_PACK_BUFFER_BINDING,

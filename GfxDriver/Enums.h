@@ -30,6 +30,25 @@ enum class DriverCapability : uint8_t {
 };
 
 /**
+ * Resource Types
+ **/
+
+enum class ResourceType : uint8_t {
+  kShader,
+  kFramebuffer,
+  kTexture2d,
+  kTexture2dArray,
+  kVertexBuffer,
+  kIndexBuffer,
+  kUniformBuffer,
+  kPixelBuffer2d,
+  kIndirectDrawVertexBuffer,
+  kIndirectDrawIndexBuffer,
+  kVertexArray,
+  kShaderStorageBuffer
+};
+
+/**
  * Pixel formats
  * Used for all image-related objects (textures, framebuffers, PBOs)
  **/
@@ -70,6 +89,7 @@ enum class SamplerWrapMode { kRepeat, kMirrorRepeat, kClampEdge, kClampBorder, k
  * conversions to string
  **/
 
+std::string to_string(const ResourceType value);
 std::string to_string(const PixelFormat value);
 std::string to_string(const BufferAccessType value);
 std::string to_string(const BufferAccessFreq value);
@@ -77,12 +97,19 @@ std::string to_string(const SamplerFilterMode value);
 std::string to_string(const SamplerMipmapMode value);
 std::string to_string(const SamplerWrapMode value);
 
+/**
+ * other useful helpers for enums
+ **/
+
+uint32_t pixelFormatDataSize(const PixelFormat pixelFormat);
+
 }  // namespace GfxDriver
 
 /**
  * streaming
  **/
 
+std::ostream& operator<<(std::ostream& os, const GfxDriver::ResourceType value);
 std::ostream& operator<<(std::ostream& os, const GfxDriver::PixelFormat value);
 std::ostream& operator<<(std::ostream& os, const GfxDriver::BufferAccessType value);
 std::ostream& operator<<(std::ostream& os, const GfxDriver::BufferAccessFreq value);

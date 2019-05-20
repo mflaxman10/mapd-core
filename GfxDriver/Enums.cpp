@@ -4,6 +4,36 @@
 
 namespace GfxDriver {
 
+std::string to_string(const ResourceType value) {
+  switch (value) {
+    case ResourceType::kShader:
+      return "Shader";
+    case ResourceType::kFramebuffer:
+      return "Framebuffer";
+    case ResourceType::kTexture2d:
+      return "Texture2d";
+    case ResourceType::kTexture2dArray:
+      return "Texture2dArray";
+    case ResourceType::kVertexBuffer:
+      return "VertexBuffer";
+    case ResourceType::kIndexBuffer:
+      return "IndexBuffer";
+    case ResourceType::kUniformBuffer:
+      return "UniformBuffer";
+    case ResourceType::kPixelBuffer2d:
+      return "PixelBuffer2d";
+    case ResourceType::kIndirectDrawVertexBuffer:
+      return "IndirectDrawVertexBuffer";
+    case ResourceType::kIndirectDrawIndexBuffer:
+      return "IndirectDrawIndexBuffer";
+    case ResourceType::kVertexArray:
+      return "VertexArray";
+    case ResourceType::kShaderStorageBuffer:
+      return "ShaderStorageBuffer";
+  }
+  return "";
+}
+
 std::string to_string(const PixelFormat value) {
   switch (value) {
     case PixelFormat::kR8:
@@ -26,7 +56,7 @@ std::string to_string(const PixelFormat value) {
       return "Depth24Stencil8";
     case PixelFormat::kDepth32FStencil8:
       return "Depth32FStencil8";
-    default:
+    case PixelFormat::kCOUNT:
       CHECK(false);
   }
   return "";
@@ -88,7 +118,37 @@ std::string to_string(const SamplerWrapMode value) {
   return "";
 }
 
+uint32_t pixelFormatDataSize(const PixelFormat value) {
+  switch (value) {
+    case PixelFormat::kR8:
+      return 1;
+    case PixelFormat::kRG8:
+      return 2;
+    case PixelFormat::kRGB8:
+      return 3;
+    case PixelFormat::kRGBA8:
+      return 4;
+    case PixelFormat::kR32UI:
+      return 4;
+    case PixelFormat::kR32I:
+      return 4;
+    case PixelFormat::kDepth24:
+    case PixelFormat::kDepth32F:
+    case PixelFormat::kDepth24Stencil8:
+    case PixelFormat::kDepth32FStencil8:
+      CHECK(false);  // we should never ask for the size for these
+    case PixelFormat::kCOUNT:
+      CHECK(false);
+  }
+  return 0;
+}
+
 }  // namespace GfxDriver
+
+std::ostream& operator<<(std::ostream& os, const GfxDriver::ResourceType value) {
+  os << GfxDriver::to_string(value);
+  return os;
+}
 
 std::ostream& operator<<(std::ostream& os, const GfxDriver::PixelFormat value) {
   os << GfxDriver::to_string(value);

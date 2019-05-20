@@ -1,11 +1,20 @@
 #include "Utils.h"
-#include "MapDGL.h"
-#include "Resources/Enums.h"
+#include "../MapDGL.h"
+#include "Enums.h"
 
 #include <glbinding/gl/functions.h>
 
 namespace GfxDriver {
 namespace GL {
+
+const OpenGLContext& getOpenGLContext(const Resource* resource) {
+  return dynamic_cast<const OpenGLContext&>(resource->getDeviceContext());
+}
+
+OpenGLContext& getOpenGLContextNonConst(const Resource* resource) {
+  return const_cast<OpenGLContext&>(
+      dynamic_cast<const OpenGLContext&>(resource->getDeviceContext()));
+}
 
 void applyTextureSamplerState(const TextureSamplerState& samplerState,
                               gl::GLenum target) {

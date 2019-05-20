@@ -34,15 +34,15 @@ class GLResourceManager : public ResourceManager {
 
   GLShaderShPtr cloneShader(GLShader& src, const DeviceContext& targetDevice);
 
-  GLTexture2d* createTexture2d(const std::string& resourceTrackingString,
-                               uint32_t width,
-                               uint32_t height,
-                               PixelFormat pixelFormat,
-                               uint32_t numSamples = 1,
-                               TextureSamplerState samplerState = TextureSamplerState(),
-                               const void* pixelData = nullptr);
+  Texture2d* createTexture2d(const std::string& resourceTrackingString,
+                             uint32_t width,
+                             uint32_t height,
+                             PixelFormat pixelFormat,
+                             uint32_t numSamples = 1,
+                             TextureSamplerState samplerState = TextureSamplerState(),
+                             const void* pixelData = nullptr);
 
-  GLTexture2dArray* createTexture2dArray(
+  Texture2dArray* createTexture2dArray(
       const std::string& resourceTrackingString,
       uint32_t width,
       uint32_t height,
@@ -157,11 +157,11 @@ class GLResourceManager : public ResourceManager {
       const uint32_t numInstancesPerAttr = 1,
       const GLIndexBufferShPtr& instancedIboPtr = nullptr);
 
-  void destroyTexture2d(GLTexture2d* texPtr);
-  void destroyTexture2dArray(GLTexture2dArray* texArrayPtr);
+  void destroyTexture2d(Texture2d* texPtr);
+  void destroyTexture2dArray(Texture2dArray* texArrayPtr);
 
-  const GLResourceShPtr getSharedResourcePtr(const GLResource* rsrc) const;
-  GLResourceShPtr getSharedResourcePtr(const GLResource* rsrc);
+  const ResourceShPtr getSharedResourcePtr(const Resource* rsrc) const;
+  ResourceShPtr getSharedResourcePtr(const Resource* rsrc);
 
   GLResourceManager() = delete;
   GLResourceManager(const GLResourceManager&) = delete;
@@ -183,18 +183,18 @@ class GLResourceManager : public ResourceManager {
   // byte resource types for easier lookups. May want to add a name to resources
   // too for an additional level of categorization.
   // Ideally this data structure should be good about doing a lookup by
-  // GLResource* too.
-  std::vector<GLResourceWkPtr> _glResourcesOLD;
+  // Resource* too.
+  std::vector<ResourceWkPtr> _resourcesOLD;
   ResourceId _currRsrcIdOLD;
 
-  void _addGLResourceOLD(GLResourceShPtr glResource);
+  void _addResourceOLD(ResourceShPtr resource);
 
-  std::vector<GLResourceUqPtr> _glResources;
+  std::vector<ResourceUqPtr> _resources;
   std::vector<ResourceId> _freeRsrcIds;
 
-  GLResource* _addGLResource(GLResourceUqPtr&& glResource,
-                             const std::string& resourceTrackingString);
-  void _removeGLResource(GLResource* glResource, GLResourceType resourceType);
+  Resource* _addResource(ResourceUqPtr&& resource,
+                         const std::string& resourceTrackingString);
+  void _removeResource(Resource* resource, ResourceType resourceType);
 
   friend class OpenGLContext;
 };

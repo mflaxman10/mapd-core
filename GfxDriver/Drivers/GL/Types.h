@@ -25,11 +25,6 @@ using TypeGLShPtr = std::shared_ptr<BaseTypeGL>;
 
 using MajorMinorPair = std::pair<int32_t, int32_t>;
 
-using ResourceId = uint32_t;
-using UniqueResourceId = std::pair<DeviceId, ResourceId>;
-
-std::string to_string(const UniqueResourceId& id);
-
 }  // namespace GL
 
 }  // namespace GfxDriver

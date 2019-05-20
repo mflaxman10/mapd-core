@@ -12,7 +12,7 @@ namespace GL {
 class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
  public:
   explicit GLBlockBuffer(const DeviceContext& deviceCtx,
-                         GLResourceType rsrcType,
+                         ResourceType rsrcType,
                          GLBufferType type,
                          gl::GLenum target,
                          gl::GLenum binding,
@@ -20,7 +20,7 @@ class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
                          BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
 
   explicit GLBlockBuffer(const DeviceContext& deviceCtx,
-                         GLResourceType rsrcType,
+                         ResourceType rsrcType,
                          GLBufferType type,
                          gl::GLenum target,
                          gl::GLenum binding,

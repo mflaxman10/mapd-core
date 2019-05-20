@@ -395,19 +395,19 @@ bool BaseRenderProperty::initGpuResources(const QueryRendererContext& ctx,
         if (_dataPtr->hasAttribute(_vboAttrName)) {
           QueryBufferShPtr bufferPtr =
               _dataPtr->getAttributeDataBuffer(gpuId, _vboAttrName).lock();
-          switch (bufferPtr->getGLResourceType()) {
-            case ::GfxDriver::GL::GLResourceType::VERTEX_BUFFER:
+          switch (bufferPtr->getResourceType()) {
+            case ::GfxDriver::ResourceType::kVertexBuffer:
               gpuData.vbo = std::dynamic_pointer_cast<QueryVertexBuffer>(bufferPtr);
               CHECK(!gpuData.vbo.expired());
               break;
-            case ::GfxDriver::GL::GLResourceType::SHADER_STORAGE_BUFFER:
+            case ::GfxDriver::ResourceType::kShaderStorageBuffer:
               gpuData.ssbo =
                   std::dynamic_pointer_cast<QueryShaderStorageBuffer>(bufferPtr);
               CHECK(!gpuData.ssbo.expired());
               break;
             default:
-              CHECK(false) << "Unsupported resource type "
-                           << bufferPtr->getGLResourceType() << " for render properties.";
+              CHECK(false) << "Unsupported resource type " << bufferPtr->getResourceType()
+                           << " for render properties.";
           }
         } else if (!isUndefined()) {
           // could just be empty data, so only reset if it's not empty data
@@ -494,28 +494,28 @@ bool BaseRenderProperty::_initBuffers(
 
   auto firstItem = bufferMap.begin();
   CHECK(!firstItem->second.expired());
-  auto rsrcType = firstItem->second.lock()->getGLResourceType();
+  auto rsrcType = firstItem->second.lock()->getResourceType();
 
   switch (rsrcType) {
-    case ::GfxDriver::GL::GLResourceType::VERTEX_BUFFER: {
+    case ::GfxDriver::ResourceType::kVertexBuffer: {
       QueryVertexBufferShPtr qvbo;
       for (const auto& itr : bufferMap) {
         auto myItr = _perGpuData.find(itr.first);
         CHECK(myItr != _perGpuData.end() && !itr.second.expired());
         auto rsrc = itr.second.lock();
-        CHECK(rsrcType == rsrc->getGLResourceType());
+        CHECK(rsrcType == rsrc->getResourceType());
         qvbo = std::dynamic_pointer_cast<QueryVertexBuffer>(rsrc);
         CHECK(qvbo);
         myItr->second.vbo = qvbo;
       }
     } break;
-    case ::GfxDriver::GL::GLResourceType::SHADER_STORAGE_BUFFER: {
+    case ::GfxDriver::ResourceType::kShaderStorageBuffer: {
       QueryShaderStorageBufferShPtr qssbo;
       for (const auto& itr : bufferMap) {
         auto myItr = _perGpuData.find(itr.first);
         CHECK(myItr != _perGpuData.end() && !itr.second.expired());
         auto rsrc = itr.second.lock();
-        CHECK(rsrcType == rsrc->getGLResourceType());
+        CHECK(rsrcType == rsrc->getResourceType());
         qssbo = std::dynamic_pointer_cast<QueryShaderStorageBuffer>(rsrc);
         myItr->second.ssbo = qssbo;
       }

@@ -86,8 +86,8 @@ int32_t QueryBuffer::_getGpuId() const {
 
 std::string QueryBuffer::_printInfo() const {
   return "num bytes: " + std::to_string(getNumBytes()) +
-         ", num used bytes: " + std::to_string(getNumUsedBytes()) +
-         ", resource id: " + (_bufRsrc ? std::to_string(_bufRsrc->getId()) : "undefined");
+         ", num used bytes: " + std::to_string(getNumUsedBytes()) + ", resource id: " +
+         (_bufRsrc ? std::to_string(_bufRsrc->getResourceHandle()) : "undefined");
 }
 
 #ifdef HAVE_CUDA
@@ -254,14 +254,14 @@ void QueryBuffer::_initCudaGraphicsResource() {
 
   CHECK(currCudaCtx != nullptr);
   CHECK(_bufRsrc);
-  GLuint rsrcId = _bufRsrc->getId();
-  CHECK(rsrcId);
+  GLuint rsrcHandle = _bufRsrc->getResourceHandle();
+  CHECK(rsrcHandle);
 
   const auto itr = _cudaResourceMap.find(currCudaCtx);
   if (itr == _cudaResourceMap.end()) {
     CUgraphicsResource rsrc;
     CUresult result =
-        cuGraphicsGLRegisterBuffer(&rsrc, rsrcId, CU_GRAPHICS_REGISTER_FLAGS_NONE);
+        cuGraphicsGLRegisterBuffer(&rsrc, rsrcHandle, CU_GRAPHICS_REGISTER_FLAGS_NONE);
 
     if (result == CUDA_ERROR_UNKNOWN || result == CUDA_ERROR_NOT_SUPPORTED) {
       throw gfx::OutOfGpuMemoryError(
@@ -296,8 +296,8 @@ void QueryBuffer::_removeCudaGraphicsResource() {
 
   CHECK(currCudaCtx != nullptr);
   CHECK(_bufRsrc);
-  GLuint rsrcId = _bufRsrc->getId();
-  CHECK(rsrcId);
+  GLuint rsrcHandle = _bufRsrc->getResourceHandle();
+  CHECK(rsrcHandle);
 
   const auto itr = _cudaResourceMap.find(currCudaCtx);
   if (itr != _cudaResourceMap.end()) {
@@ -326,8 +326,8 @@ CUgraphicsResource QueryBuffer::_getCudaGraphicsResource() {
 
   CHECK(currCudaCtx != nullptr);
   CHECK(_bufRsrc);
-  GLuint rsrcId = _bufRsrc->getId();
-  CHECK(rsrcId);
+  GLuint rsrcHandle = _bufRsrc->getResourceHandle();
+  CHECK(rsrcHandle);
 
   auto itr = _cudaResourceMap.find(currCudaCtx);
   if (itr == _cudaResourceMap.end()) {

@@ -56,7 +56,7 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
  protected:
   explicit GLLayoutManagerBuffer(
       const DeviceContext& deviceCtx,
-      GLResourceType rsrcType,
+      ResourceType rsrcType,
       GLBufferType type,
       gl::GLenum target = gl::GL_ARRAY_BUFFER,
       gl::GLenum binding = gl::GL_ARRAY_BUFFER_BINDING,
@@ -189,7 +189,7 @@ class GLLayoutBuffer : public GLLayoutManagerBuffer {
 
  protected:
   explicit GLLayoutBuffer(const DeviceContext& deviceCtx,
-                          GLResourceType rsrcType,
+                          ResourceType rsrcType,
                           GLBufferType type,
                           gl::GLenum target = gl::GL_ARRAY_BUFFER,
                           gl::GLenum binding = gl::GL_ARRAY_BUFFER_BINDING,

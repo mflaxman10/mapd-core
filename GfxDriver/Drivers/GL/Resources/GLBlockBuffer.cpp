@@ -22,7 +22,7 @@ static uint64_t calcNumBytesPerItem(uint64_t bytesInBlock,
 }
 
 GLBlockBuffer::GLBlockBuffer(const DeviceContext& deviceCtx,
-                             GLResourceType rsrcType,
+                             ResourceType rsrcType,
                              GLBufferType type,
                              gl::GLenum target,
                              gl::GLenum binding,
@@ -37,7 +37,7 @@ GLBlockBuffer::GLBlockBuffer(const DeviceContext& deviceCtx,
                                           accessFreq) {}
 
 GLBlockBuffer::GLBlockBuffer(const DeviceContext& deviceCtx,
-                             GLResourceType rsrcType,
+                             ResourceType rsrcType,
                              GLBufferType type,
                              gl::GLenum target,
                              gl::GLenum binding,

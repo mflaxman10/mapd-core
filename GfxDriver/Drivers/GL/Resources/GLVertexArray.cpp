@@ -4,13 +4,15 @@
 #include "GLIndexBuffer.h"
 #include "GLVertexBuffer.h"
 
+#include "Utils.h"
+
 using namespace gl;
 
 namespace GfxDriver {
 namespace GL {
 
 GLVertexArray::GLVertexArray(const DeviceContext& deviceCtx)
-    : GLResource(deviceCtx, GLResourceType::VERTEXARRAY), _vao(0), _dirty(false) {
+    : Resource(deviceCtx, ResourceType::kVertexArray), _vao(0), _dirty(false) {
   _initResource();
 }
 
@@ -87,11 +89,12 @@ void GLVertexArray::validateBuffers() {
     std::vector<std::pair<GLBufferLayoutShPtr, GLBufferLayoutShPtr>> bufferReplacements;
     auto vbo = vboDataItem.second.vboPtr.lock();
     if (!vbo) {
-      THROW_RUNTIME_EX("A vbo used by vertex array " + std::to_string(getId()) +
+      THROW_RUNTIME_EX("A vbo used by vertex array " +
+                       std::to_string(getResourceHandle()) +
                        " has been removed. The vertex array is now unusable. The vertex "
                        "array will need to be re-initialized to be usable.");
 
-      setUnusable();
+      _setUnusable();
       break;
     }
 
@@ -101,12 +104,12 @@ void GLVertexArray::validateBuffers() {
         if (!layoutToUse || *layoutToUse != *boundLayoutData.first) {
           THROW_RUNTIME_EX(
               "A buffer layout that is used by vertex array " +
-              ::GfxDriver::GL::to_string(getRsrcId()) +
+              ::GfxDriver::to_string(getUniqueResourceId()) +
               " is no longer attached to the vertex buffer associated with it. The "
               "vertex array is now "
               "unusable. The vertex array will need to be re-initialized to be usable.");
 
-          setUnusable();
+          _setUnusable();
           break;
         }
         bufferReplacements.emplace_back(
@@ -119,11 +122,11 @@ void GLVertexArray::validateBuffers() {
       if (layoutData.second != boundLayoutData.second.second) {
         THROW_RUNTIME_EX(
             "A buffer layout used by vertex array " +
-            ::GfxDriver::GL::to_string(getRsrcId()) +
+            ::GfxDriver::to_string(getUniqueResourceId()) +
             " has had its offset changed. The vertex array is now "
             "unusable. The vertex array will need to be re-initialized to be usable.");
 
-        setUnusable();
+        _setUnusable();
         break;
       }
 
@@ -168,11 +171,12 @@ void GLVertexArray::validateBuffers() {
   }
 
   if (_boundIboPtr.ibo_real_ptr && _boundIboPtr.ibo_wk_ptr.expired()) {
-    THROW_RUNTIME_EX("The ibo used by vertex array " + std::to_string(getId()) +
+    THROW_RUNTIME_EX("The ibo used by vertex array " +
+                     std::to_string(getResourceHandle()) +
                      " has been removed. The vertex array is now unusable. The vertex "
                      "array will need to be "
                      "re-initialized to be usable.");
-    setUnusable();
+    _setUnusable();
   }
 
   if (sync) {
@@ -315,7 +319,7 @@ void GLVertexArray::_setVboLayoutAttrs(GLShader* shader,
 }
 
 std::tuple<GLShaderShPtr, GLint, GLint, GLint> GLVertexArray::_preInitialize() {
-  auto shaderPtr = getOpenGLContext().getBoundShader();
+  auto shaderPtr = getOpenGLContext(this).getBoundShader();
   RUNTIME_EX_ASSERT(shaderPtr,
                     "Cannot initialize vertex array object. A shader needs to be bound "
                     "to the renderer for vertex "
@@ -338,7 +342,8 @@ void GLVertexArray::_postInitialize(const GLIndexBufferShPtr& iboPtr,
                                     GLint currVbo,
                                     GLint currIbo) {
   if (iboPtr) {
-    MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, iboPtr->getId()));
+    MAPD_CHECK_GL_ERROR(
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, iboPtr->getResourceHandle()));
   }
   _boundIboPtr.set(iboPtr);
 
@@ -349,7 +354,7 @@ void GLVertexArray::_postInitialize(const GLIndexBufferShPtr& iboPtr,
   MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, currVbo));
   MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, currIbo));
 
-  setUsable();
+  _setUsable();
 }
 
 void GLVertexArray::_initialize(const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,

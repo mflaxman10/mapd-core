@@ -1,5 +1,4 @@
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/Drivers/GL/Resources/GLTexture2dArray.h>
 #include <GfxDriver/Enums.h>
 
 #include "Data/QueryDataTable.h"
@@ -1274,7 +1273,9 @@ RawRenderData QueryRenderer::renderRawData() {
                           textures[i]->getHeight() <= txHeight)
                         << i << ": " << textures[i]->getWidth() << " != " << txWidth
                         << " or " << textures[i]->getHeight() << " != " << txHeight;
-                    textures[i]->getPixels(PixelFormat::kR32UI, rawDataPtr);
+                    textures[i]->getPixels(PixelFormat::kR32UI,
+                                           rawDataPtr,
+                                           sizeof(uint32_t) * txWidth * txHeight);
                   }
 
                   if (doHitTest) {
@@ -1406,7 +1407,9 @@ RawRenderData QueryRenderer::renderRawData() {
                       << width << " > " << txWidth << " or " << height << " > "
                       << txHeight;
                   std::vector<uint32_t> textureArrayData(txWidth * txHeight * txDepth);
-                  textureArray->getPixels(PixelFormat::kR32UI, &textureArrayData[0]);
+                  auto bufferSize = txWidth * txHeight * txDepth * sizeof(uint32_t);
+                  textureArray->getPixels(
+                      PixelFormat::kR32UI, &textureArrayData[0], bufferSize);
 
                   if (doHitTest) {
                     if (compositor_fbo->getNumSamples() > 1) {

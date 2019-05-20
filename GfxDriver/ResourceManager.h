@@ -1,18 +1,18 @@
 #ifndef GFXDRIVER_RESOURCEMANAGER_H_
 #define GFXDRIVER_RESOURCEMANAGER_H_
 
+// @TODO(se) remove these as resources get abstracted
 #include "Drivers/GL/Resources/GLFramebuffer.h"
 #include "Drivers/GL/Resources/GLIndexBuffer.h"
 #include "Drivers/GL/Resources/GLIndirectDrawBuffer.h"
 #include "Drivers/GL/Resources/GLPixelBuffer2d.h"
 #include "Drivers/GL/Resources/GLShader.h"
 #include "Drivers/GL/Resources/GLShaderStorageBuffer.h"
-#include "Drivers/GL/Resources/GLTexture2d.h"
-#include "Drivers/GL/Resources/GLTexture2dArray.h"
 #include "Drivers/GL/Resources/GLUniformBuffer.h"
 #include "Drivers/GL/Resources/GLVertexArray.h"
 #include "Drivers/GL/Resources/GLVertexBuffer.h"
 #include "Drivers/GL/Resources/Types.h"
+
 #include "Types.h"
 
 #include "ShaderCompiler/ShaderManager.h"
@@ -40,7 +40,7 @@ class ResourceManager {
   virtual GL::GLShaderShPtr cloneShader(GL::GLShader& src,
                                         const DeviceContext& targetDevice) = 0;
 
-  virtual GL::GLTexture2d* createTexture2d(
+  virtual Texture2d* createTexture2d(
       const std::string& resourceTrackingString,
       uint32_t width,
       uint32_t height,
@@ -49,7 +49,7 @@ class ResourceManager {
       TextureSamplerState samplerState = TextureSamplerState(),
       const void* pixelData = nullptr) = 0;
 
-  virtual GL::GLTexture2dArray* createTexture2dArray(
+  virtual Texture2dArray* createTexture2dArray(
       const std::string& resourceTrackingString,
       uint32_t width,
       uint32_t height,
@@ -166,9 +166,9 @@ class ResourceManager {
       const uint32_t numInstancesPerAttr = 1,
       const GL::GLIndexBufferShPtr& instancedIboPtr = nullptr) = 0;
 
-  virtual void destroyTexture2d(GL::GLTexture2d* texPtr) = 0;
+  virtual void destroyTexture2d(Texture2d* texPtr) = 0;
 
-  virtual void destroyTexture2dArray(GL::GLTexture2dArray* texArrayPtr) = 0;
+  virtual void destroyTexture2dArray(Texture2dArray* texArrayPtr) = 0;
 
  protected:
   const DeviceContext& _deviceCtx;

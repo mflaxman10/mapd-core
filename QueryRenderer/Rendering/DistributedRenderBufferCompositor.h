@@ -33,14 +33,14 @@ class DistributedRenderBufferCompositor {
 
   ::GfxDriver::GL::GLShaderShPtr _shader;
 
-  ::GfxDriver::GL::GLTexture2dArray* _rgbaTextureArray;
-  ::GfxDriver::GL::GLTexture2d* _id1ATexture;
-  ::GfxDriver::GL::GLTexture2d* _id1BTexture;
-  ::GfxDriver::GL::GLTexture2d* _id2Texture;
+  ::GfxDriver::Texture2dArray* _rgbaTextureArray;
+  ::GfxDriver::Texture2d* _id1ATexture;
+  ::GfxDriver::Texture2d* _id1BTexture;
+  ::GfxDriver::Texture2d* _id2Texture;
 
   ::GfxDriver::GL::GLShaderShPtr _accumulatorShader;
-  ::GfxDriver::GL::GLTexture2dArray* _accumulationCpTextureArray;
-  ::GfxDriver::GL::GLTexture2dArray* _accumulationTextureArray;
+  ::GfxDriver::Texture2dArray* _accumulationCpTextureArray;
+  ::GfxDriver::Texture2dArray* _accumulationTextureArray;
 
   uint32_t _numSamples;
 

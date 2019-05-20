@@ -1,20 +1,24 @@
 #ifndef GFXDRIVER_GL_RESOURCES_GLTEXTURE2DARRAY_H_
 #define GFXDRIVER_GL_RESOURCES_GLTEXTURE2DARRAY_H_
 
-#include <vector>
 #include "../Types.h"
 #include "GLResource.h"
-#include "GLTexture2d.h"
 #include "Types.h"
 
+#include <GfxDriver/Resources/Texture2dArray.h>
 #include <GfxDriver/Types.h>
+
+#include <vector>
 
 using ::GfxDriver::TextureSamplerState;
 
 namespace GfxDriver {
+
+class Texture2d;
+
 namespace GL {
 
-class GLTexture2dArray : public GLResource {
+class GLTexture2dArray : public Texture2dArray {
  public:
   explicit GLTexture2dArray(const DeviceContext& deviceCtx,
                             uint32_t width,
@@ -25,7 +29,7 @@ class GLTexture2dArray : public GLResource {
                             TextureSamplerState samplerState = TextureSamplerState());
   ~GLTexture2dArray() override;
 
-  gl::GLuint getId() const final { return _textureArrayId; }
+  ResourceHandle getResourceHandle() const final { return _textureArrayId; }
 
   // TODO (scb) remove getTarget. This is only called by GLShader
   // see note there.
@@ -45,53 +49,48 @@ class GLTexture2dArray : public GLResource {
   // See: https://www.opengl.org/wiki/GLAPI/glTexStorage3D#Description
   // So a resize will result in an entirely new object internally
   // and therefore invalidate anything currently being stored
-  void resize(uint32_t depth);
-  void resize(uint32_t width, uint32_t height);
-  void resize(uint32_t width, uint32_t height, uint32_t depth);
+  void resize(const uint32_t depth) final;
+  void resize(const uint32_t width, const uint32_t height) final;
+  void resize(const uint32_t width, const uint32_t height, const uint32_t depth) final;
 
-  void clear(const PixelFormat pixelFormat, const void* pixelData = nullptr);
+  void clear(const PixelFormat pixelFormat, const void* pixelData = nullptr) final;
 
   // set arrayIdx to -1 to clear the subregion in all array textures
-  void clearRegion(const int32_t arrayIdx,
+  void clearRegion(const int32_t index,
                    const uint32_t startx,
                    const uint32_t starty,
                    const uint32_t width,
                    const uint32_t height,
                    const PixelFormat pixelFormat,
-                   const void* pixelData = nullptr);
+                   const void* pixelData = nullptr) final;
 
-  void uploadPixels(const uint32_t xoffset,
-                    const uint32_t yoffset,
-                    const uint32_t zoffset,
-                    const uint32_t width,
-                    const uint32_t height,
-                    const uint32_t depth,
-                    const PixelFormat pixelFormat,
-                    const gl::GLvoid* pixelData);
+  void setPixels(const uint32_t width,
+                 const uint32_t height,
+                 const uint32_t depth,
+                 const PixelFormat pixelFormat,
+                 const void* pixelData,
+                 const uint32_t startx = 0,
+                 const uint32_t starty = 0,
+                 const uint32_t startz = 0) final;
 
-  void uploadPixelsToBufferIndex(const uint32_t width,
-                                 const uint32_t height,
-                                 const PixelFormat pixelFormat,
-                                 const gl::GLvoid* pixelData,
-                                 const int arrayIdx = -1,
-                                 const uint32_t startx = 0,
-                                 const uint32_t starty = 0);
+  void setPixelsAtIndex(const int32_t index,
+                        const uint32_t width,
+                        const uint32_t height,
+                        const PixelFormat pixelFormat,
+                        const void* pixelData,
+                        const uint32_t startx = 0,
+                        const uint32_t starty = 0);
 
-  void getPixels(const PixelFormat pixelFormat, gl::GLvoid* pixelData);
+  void getPixels(const PixelFormat pixelFormat,
+                 void* pixelData,
+                 const uint64_t bufferSize);
 
  private:
   void _initResource();
   void _cleanupResource() final;
-  void _validateTexture(GLTexture2d* texture);
+  void _validateTexture(Texture2d* texture);
   void _makeEmpty() final;
   void _rebuild(uint32_t width, uint32_t height, uint32_t depth);
-
-  uint32_t _width;
-  uint32_t _height;
-  uint32_t _depth;
-  PixelFormat _pixelFormat;
-  TextureSamplerState _samplerState;
-  uint32_t _numSamples;
 
   gl::GLuint _textureArrayId;
   gl::GLenum _target;

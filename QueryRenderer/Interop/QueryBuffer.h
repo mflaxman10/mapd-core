@@ -111,7 +111,7 @@ class QueryBuffer {
   virtual void reset() { _usedBytes = 0; }
 
   BufType getType() const { return _type; }
-  GfxDriver::GL::GLResourceType getGLResourceType() const {
+  GfxDriver::ResourceType getResourceType() const {
     CHECK(_bufRsrc);
     return _bufRsrc->getResourceType();
   }

@@ -25,36 +25,6 @@ GLBufferAttrType getFltEquivType(const GLBufferAttrType intype) {
   }
 }
 
-std::string to_string(const GLResourceType value) {
-  switch (value) {
-    case GLResourceType::SHADER:
-      return "SHADER";
-    case GLResourceType::FRAMEBUFFER:
-      return "FRAMEBUFFER";
-    case GLResourceType::TEXTURE_2D:
-      return "TEXTURE_2D";
-    case GLResourceType::TEXTURE_2D_ARRAY:
-      return "TEXTURE_2D_ARRAY";
-    case GLResourceType::VERTEX_BUFFER:
-      return "VERTEX_BUFFER";
-    case GLResourceType::INDEX_BUFFER:
-      return "INDEX_BUFFER";
-    case GLResourceType::UNIFORM_BUFFER:
-      return "UNIFORM_BUFFER";
-    case GLResourceType::INDIRECT_DRAW_VERTEX_BUFFER:
-      return "INDIRECT_DRAW_VERTEX_BUFFER";
-    case GLResourceType::INDIRECT_DRAW_INDEX_BUFFER:
-      return "INDIRECT_DRAW_INDEX_BUFFER";
-    case GLResourceType::PIXEL_BUFFER_2D:
-      return "PIXEL_BUFFER_2D";
-    case GLResourceType::VERTEXARRAY:
-      return "VERTEXARRAY";
-    case GLResourceType::SHADER_STORAGE_BUFFER:
-      return "SHADER_STORAGE_BUFFER";
-  }
-  return "";
-}
-
 std::string to_string(const GLBufferLayoutType value) {
   switch (value) {
     case GLBufferLayoutType::INTERLEAVED:
@@ -215,11 +185,6 @@ gl::GLenum samplerWrapModeToGLEnum(const SamplerWrapMode value) {
 }  // namespace GL
 
 }  // namespace GfxDriver
-
-std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::GLResourceType value) {
-  os << GfxDriver::GL::to_string(value);
-  return os;
-}
 
 std::ostream& operator<<(std::ostream& os,
                          const GfxDriver::GL::GLBufferLayoutType value) {

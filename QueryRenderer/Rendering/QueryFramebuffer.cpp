@@ -17,9 +17,9 @@ namespace QueryRenderer {
 using ::GfxDriver::DeviceContext;
 using ::GfxDriver::PixelFormat;
 using ::GfxDriver::ResourceManager;
+using ::GfxDriver::Texture2d;
 using ::GfxDriver::GL::FboBind;
 using ::GfxDriver::GL::GLFramebufferAttachmentMap;
-using ::GfxDriver::GL::GLTexture2d;
 using ::GfxDriver::GL::OpenGLContext;
 
 static bool clampWidthAndHeightToSrc(uint32_t startx,
@@ -60,7 +60,7 @@ static void readIdBuffer(uint32_t startx,
                          int32_t height,
                          T* idBuffer,
                          const GLenum atchmt,
-                         ::GfxDriver::GL::GLTexture2d* txt,
+                         ::GfxDriver::Texture2d* txt,
                          ::GfxDriver::GL::GLFramebufferShPtr& fbo) {}
 
 QueryFramebuffer::QueryFramebuffer(const DeviceContext& deviceContext,
@@ -309,7 +309,7 @@ const DeviceContext& QueryFramebuffer::getDeviceContext() {
   return _fbo->getDeviceContext();
 }
 
-GLTexture2d* QueryFramebuffer::getGLTexture2d(FboAttachment texType) const {
+Texture2d* QueryFramebuffer::getTexture2d(FboAttachment texType) const {
   switch (texType) {
     case FboAttachment::Color:
       return _rgbaTex;
@@ -732,13 +732,12 @@ void QueryFramebuffer::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo
   glContext->bindWritePixelBuffer(nullptr);
 }
 
-GLTexture2d* QueryFramebuffer::createFboTexture2d(
-    const std::string& resourceTrackingString,
-    ResourceManager& rsrcMgr,
-    FboAttachment texType,
-    uint32_t width,
-    uint32_t height,
-    uint32_t numSamples) {
+Texture2d* QueryFramebuffer::createFboTexture2d(const std::string& resourceTrackingString,
+                                                ResourceManager& rsrcMgr,
+                                                FboAttachment texType,
+                                                uint32_t width,
+                                                uint32_t height,
+                                                uint32_t numSamples) {
   switch (texType) {
     case FboAttachment::Color:
       return rsrcMgr.createTexture2d(

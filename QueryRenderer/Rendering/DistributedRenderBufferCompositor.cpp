@@ -199,8 +199,8 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
     }
   }
 
-  _accumulationCpTextureArray->uploadPixels(
-      0, 0, 0, width, height, depth, PixelFormat::kR32UI, &accumData[0]);
+  _accumulationCpTextureArray->setPixels(
+      width, height, depth, PixelFormat::kR32UI, &accumData[0]);
   _accumulationTextureArray->clear(PixelFormat::kR32UI, nullptr);
 
   // deactivate writing to the id/depth buffers - do that by disabling hit/depth
@@ -236,8 +236,8 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
       continue;
     }
     auto passAccumData = passItr->second.getUncompressedAccumData(width, height);
-    _accumulationCpTextureArray->uploadPixels(
-        0, 0, 0, width, height, depth, PixelFormat::kR32UI, &passAccumData[0]);
+    _accumulationCpTextureArray->setPixels(
+        width, height, depth, PixelFormat::kR32UI, &passAccumData[0]);
     glContext->drawFullscreenQuad();
   }
 
@@ -359,8 +359,8 @@ void DistributedRenderBufferCompositor::render(
             for (uint32_t sample_index = 0; sample_index < _numSamples; sample_index++) {
               unsigned char* sample_pixels =
                   pixels.get() + (width * height * 4 * sample_index);
-              _rgbaTextureArray->uploadPixelsToBufferIndex(
-                  width, height, PixelFormat::kRGBA8, sample_pixels, sample_index);
+              _rgbaTextureArray->setPixelsAtIndex(
+                  sample_index, width, height, PixelFormat::kRGBA8, sample_pixels);
             }
             _shader->setSamplerAttribute("rgbaSamplerArray", _rgbaTextureArray);
           }
@@ -368,13 +368,13 @@ void DistributedRenderBufferCompositor::render(
           if (doHitTest) {
             auto rowIds1AData = itr->second.getUncompressedRowIdsA(width, height);
             CHECK(rowIds1AData);
-            _id1ATexture->uploadPixelsToTexture(
+            _id1ATexture->setPixels(
                 width, height, PixelFormat::kR32UI, rowIds1AData.get());
             _shader->setSamplerAttribute("id1ASampler", _id1ATexture);
             if (_id1BTexture) {
               auto rowIds1BData = itr->second.getUncompressedRowIdsB(width, height);
               CHECK(rowIds1BData);
-              _id1BTexture->uploadPixelsToTexture(
+              _id1BTexture->setPixels(
                   width, height, PixelFormat::kR32UI, rowIds1BData.get());
               _shader->setSamplerAttribute("id1BSampler", _id1BTexture);
               _shader->setUniformAttribute("useIdBSampler", (int)1);
@@ -383,8 +383,7 @@ void DistributedRenderBufferCompositor::render(
             }
             auto tableIdData = itr->second.getUncompressedTableIds(width, height);
             CHECK(tableIdData);
-            _id2Texture->uploadPixelsToTexture(
-                width, height, PixelFormat::kR32I, tableIdData.get());
+            _id2Texture->setPixels(width, height, PixelFormat::kR32I, tableIdData.get());
             _shader->setSamplerAttribute("id2Sampler", _id2Texture);
           }
 

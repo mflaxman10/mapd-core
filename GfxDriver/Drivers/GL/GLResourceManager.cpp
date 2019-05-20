@@ -24,13 +24,13 @@ GLResourceManager::~GLResourceManager() {
 
 void GLResourceManager::_cleanupResources() {
   // anything to clean up?
-  if (_glResourcesOLD.size() == 0 && _glResources.size() == 0) {
+  if (_resourcesOLD.size() == 0 && _resources.size() == 0) {
     return;
   }
 
   // TODO(croot): make thread safe?
   // OLD ShPtr resources
-  for (auto& resource : _glResourcesOLD) {
+  for (auto& resource : _resourcesOLD) {
     if (!resource.expired()) {
       resource.lock()->_cleanupResource();
 
@@ -39,20 +39,20 @@ void GLResourceManager::_cleanupResources() {
       // We to cleanup the resource and invalidate those objects from further use
     }
   }
-  _glResourcesOLD.clear();
+  _resourcesOLD.clear();
 
   // NEW UqPtr resources
   uint32_t num_leaked_resources = 0;
   std::exception_ptr first_cleanup_exception;
-  for (auto& resource : _glResources) {
+  for (auto& resource : _resources) {
     if (resource) {
       if (++num_leaked_resources == 1) {
         VLOG(2) << "GLRM " << _deviceCtx.getGpuId()
                 << " The following resources remain undestroyed at shutdown:";
       }
-      VLOG(2) << "  " << to_string(resource->_rsrcType) << " resource at " << std::hex
-              << resource.get() << std::dec << " created for "
-              << resource->_resourceTrackingString;
+      VLOG(2) << "  " << to_string(resource->getResourceType()) << " resource at "
+              << std::hex << resource.get() << std::dec << " created for "
+              << resource->getTrackingData().origin;
       try {
         // try to clean it up, which may throw
         resource->_cleanupResource();
@@ -76,13 +76,13 @@ void GLResourceManager::_cleanupResources() {
     LOG(WARNING) << "GLRM " << _deviceCtx.getGpuId() << " had " << num_leaked_resources
                  << " at shutdown!";
   }
-  _glResources.clear();
+  _resources.clear();
 }
 
 GLShaderShPtr GLResourceManager::createShader(
     ShaderManager::BuilderShPtrVector& builders) {
   GLShaderShPtr rtn(new GLShader(_deviceCtx));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
   rtn->_initResource(builders);
   return rtn;
 }
@@ -92,32 +92,30 @@ GLShaderShPtr GLResourceManager::cloneShader(GLShader& src,
   auto gl_context = OpenGLContext::getGLFromDevice(targetDevice);
   GLShaderShPtr rtn(new GLShader(targetDevice));
   // @TODO(se) ugly
-  static_cast<GLResourceManager&>(gl_context->getResourceManager())
-      ._addGLResourceOLD(rtn);
+  static_cast<GLResourceManager&>(gl_context->getResourceManager())._addResourceOLD(rtn);
   src._clone(*rtn);
   return rtn;
 }
 
-GLTexture2d* GLResourceManager::createTexture2d(const std::string& resourceTrackingString,
-                                                uint32_t width,
-                                                uint32_t height,
-                                                PixelFormat pixelFormat,
-                                                uint32_t numSamples,
-                                                TextureSamplerState samplerState,
-                                                const void* pixelData) {
+Texture2d* GLResourceManager::createTexture2d(const std::string& resourceTrackingString,
+                                              uint32_t width,
+                                              uint32_t height,
+                                              PixelFormat pixelFormat,
+                                              uint32_t numSamples,
+                                              TextureSamplerState samplerState,
+                                              const void* pixelData) {
   // TODO(croot): make thread safe?
-  GLTexture2dUqPtr uq_ptr = std::make_unique<GLTexture2d>(_deviceCtx,
-                                                          width,
-                                                          height,
-                                                          pixelFormat,
-                                                          numSamples,
-                                                          std::move(samplerState),
-                                                          pixelData);
-  return static_cast<GLTexture2d*>(
-      _addGLResource(std::move(uq_ptr), resourceTrackingString));
+  auto uq_ptr = std::make_unique<GLTexture2d>(_deviceCtx,
+                                              width,
+                                              height,
+                                              pixelFormat,
+                                              numSamples,
+                                              std::move(samplerState),
+                                              pixelData);
+  return static_cast<Texture2d*>(_addResource(std::move(uq_ptr), resourceTrackingString));
 }
 
-GLTexture2dArray* GLResourceManager::createTexture2dArray(
+Texture2dArray* GLResourceManager::createTexture2dArray(
     const std::string& resourceTrackingString,
     uint32_t width,
     uint32_t height,
@@ -126,17 +124,17 @@ GLTexture2dArray* GLResourceManager::createTexture2dArray(
     uint32_t numSamples,
     TextureSamplerState samplerState) {
   // TODO(croot): make thread safe?
-  GLTexture2dArrayUqPtr uq_ptr = std::make_unique<GLTexture2dArray>(
+  auto uq_ptr = std::make_unique<GLTexture2dArray>(
       _deviceCtx, width, height, depth, pixelFormat, numSamples, std::move(samplerState));
-  return static_cast<GLTexture2dArray*>(
-      _addGLResource(std::move(uq_ptr), resourceTrackingString));
+  return static_cast<Texture2dArray*>(
+      _addResource(std::move(uq_ptr), resourceTrackingString));
 }
 
 GLFramebufferShPtr GLResourceManager::createFramebuffer(
     const GLFramebufferAttachmentMap& attachments) {
   // TODO(croot): make thread safe?
   GLFramebufferShPtr rtn(new GLFramebuffer(_deviceCtx, attachments));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -148,7 +146,7 @@ GLIndexBufferShPtr GLResourceManager::createIndexBuffer(
   // TODO(croot): make thread safe?
   GLIndexBufferShPtr rtn(
       new GLIndexBuffer(_deviceCtx, indexType, accessType, accessFreq));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -161,7 +159,7 @@ GLIndexBufferShPtr GLResourceManager::createIndexBuffer(
   // TODO(croot): make thread safe?
   GLIndexBufferShPtr rtn(
       new GLIndexBuffer(_deviceCtx, numBytes, indexType, accessType, accessFreq));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -172,7 +170,7 @@ GLIndexBufferShPtr GLResourceManager::createIndexBuffer(
     BufferAccessFreq accessFreq) {
   // TODO(croot): make thread safe?
   GLIndexBufferShPtr rtn(new GLIndexBuffer(_deviceCtx, items, accessType, accessFreq));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -183,7 +181,7 @@ GLIndexBufferShPtr GLResourceManager::createIndexBuffer(
     BufferAccessFreq accessFreq) {
   // TODO(croot): make thread safe?
   GLIndexBufferShPtr rtn(new GLIndexBuffer(_deviceCtx, items, accessType, accessFreq));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -194,7 +192,7 @@ GLIndirectDrawVertexBufferShPtr GLResourceManager::createIndirectDrawVertexBuffe
   // TODO(croot): make thread safe?
   GLIndirectDrawVertexBufferShPtr rtn(
       new GLIndirectDrawVertexBuffer(_deviceCtx, accessType, accessFreq));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -206,7 +204,7 @@ GLIndirectDrawVertexBufferShPtr GLResourceManager::createIndirectDrawVertexBuffe
   // TODO(croot): make thread safe?
   GLIndirectDrawVertexBufferShPtr rtn(
       new GLIndirectDrawVertexBuffer(_deviceCtx, numBytes, accessType, accessFreq));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -218,7 +216,7 @@ GLIndirectDrawVertexBufferShPtr GLResourceManager::createIndirectDrawVertexBuffe
   // TODO(croot): make thread safe?
   GLIndirectDrawVertexBufferShPtr rtn(
       new GLIndirectDrawVertexBuffer(_deviceCtx, items, accessType, accessFreq));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -229,7 +227,7 @@ GLIndirectDrawIndexBufferShPtr GLResourceManager::createIndirectDrawIndexBuffer(
   // TODO(croot): make thread safe?
   GLIndirectDrawIndexBufferShPtr rtn(
       new GLIndirectDrawIndexBuffer(_deviceCtx, accessType, accessFreq));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -241,7 +239,7 @@ GLIndirectDrawIndexBufferShPtr GLResourceManager::createIndirectDrawIndexBuffer(
   // TODO(croot): make thread safe?
   GLIndirectDrawIndexBufferShPtr rtn(
       new GLIndirectDrawIndexBuffer(_deviceCtx, numBytes, accessType, accessFreq));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -253,7 +251,7 @@ GLIndirectDrawIndexBufferShPtr GLResourceManager::createIndirectDrawIndexBuffer(
   // TODO(croot): make thread safe?
   GLIndirectDrawIndexBufferShPtr rtn(
       new GLIndirectDrawIndexBuffer(_deviceCtx, items, accessType, accessFreq));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -262,7 +260,7 @@ GLVertexBufferShPtr GLResourceManager::createVertexBuffer(BufferAccessType acces
                                                           BufferAccessFreq accessFreq) {
   // TODO(croot): make thread safe?
   GLVertexBufferShPtr rtn(new GLVertexBuffer(_deviceCtx, accessType, accessFreq));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -273,7 +271,7 @@ GLVertexBufferShPtr GLResourceManager::createVertexBuffer(uint64_t numBytes,
   // TODO(croot): make thread safe?
   GLVertexBufferShPtr rtn(
       new GLVertexBuffer(_deviceCtx, numBytes, accessType, accessFreq));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -286,7 +284,7 @@ GLPixelBuffer2dShPtr GLResourceManager::createReadPixelBuffer2d(
   // TODO(croot): make thread safe?
   GLPixelBuffer2dShPtr rtn(
       new GLPixelBuffer2d(_deviceCtx, width, height, pixelFormat, nullptr, accessFreq));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -300,7 +298,7 @@ GLPixelBuffer2dShPtr GLResourceManager::createReadPixelBuffer2d(
   // TODO(croot): make thread safe?
   GLPixelBuffer2dShPtr rtn(
       new GLPixelBuffer2d(_deviceCtx, width, height, pixelFormat, pixelData, accessFreq));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -309,7 +307,7 @@ GLUniformBufferShPtr GLResourceManager::createUniformBuffer(BufferAccessType acc
                                                             BufferAccessFreq accessFreq) {
   // TODO(croot): make thread safe?
   GLUniformBufferShPtr rtn(new GLUniformBuffer(_deviceCtx, accessType, accessFreq));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -320,7 +318,7 @@ GLUniformBufferShPtr GLResourceManager::createUniformBuffer(uint64_t numBytes,
   // TODO(croot): make thread safe?
   GLUniformBufferShPtr rtn(
       new GLUniformBuffer(_deviceCtx, numBytes, accessType, accessFreq));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -331,7 +329,7 @@ GLShaderStorageBufferShPtr GLResourceManager::createShaderStorageBuffer(
   // TODO(croot): make thread safe?
   GLShaderStorageBufferShPtr rtn(
       new GLShaderStorageBuffer(_deviceCtx, accessType, accessFreq));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -343,7 +341,7 @@ GLShaderStorageBufferShPtr GLResourceManager::createShaderStorageBuffer(
   // TODO(croot): make thread safe?
   GLShaderStorageBufferShPtr rtn(
       new GLShaderStorageBuffer(_deviceCtx, numBytes, accessType, accessFreq));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -351,7 +349,7 @@ GLShaderStorageBufferShPtr GLResourceManager::createShaderStorageBuffer(
 GLVertexArrayShPtr GLResourceManager::createVertexArray() {
   // TODO(croot): make thread safe?
   GLVertexArrayShPtr rtn(new GLVertexArray(_deviceCtx));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   return rtn;
 }
@@ -361,7 +359,7 @@ GLVertexArrayShPtr GLResourceManager::createVertexArray(
     const GLIndexBufferShPtr& iboPtr) {
   // TODO(croot): make thread safe?
   GLVertexArrayShPtr rtn(new GLVertexArray(_deviceCtx, vboAttrToShaderAttrMap, iboPtr));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   for (auto& item : vboAttrToShaderAttrMap) {
     item.first->_addVertexArray(rtn);
@@ -380,7 +378,7 @@ GLVertexArrayShPtr GLResourceManager::createVertexArray(
   // TODO(croot): make thread safe?
   GLVertexArrayShPtr rtn(
       new GLVertexArray(_deviceCtx, vboLayoutAttrToShaderAttrMap, iboPtr));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   for (auto& item : vboLayoutAttrToShaderAttrMap) {
     item.first.first->_addVertexArray(rtn);
@@ -404,7 +402,7 @@ GLVertexArrayShPtr GLResourceManager::createInstancingVertexArray(
                                            instancesAttrMap,
                                            numInstancesPerAttr,
                                            instancedIboPtr));
-  _addGLResourceOLD(rtn);
+  _addResourceOLD(rtn);
 
   for (auto& item : instancedAttrMap) {
     item.first.first->_addVertexArray(rtn);
@@ -421,26 +419,25 @@ GLVertexArrayShPtr GLResourceManager::createInstancingVertexArray(
   return rtn;
 }
 
-void GLResourceManager::destroyTexture2d(GLTexture2d* texPtr) {
+void GLResourceManager::destroyTexture2d(Texture2d* texPtr) {
   DeviceContext::ContextGuard ctx_guard(&_deviceCtx, true);
   if (OpenGLContext::getGLFromDevice(_deviceCtx)->getBoundTexture2d() == texPtr) {
     OpenGLContext::getGLFromDevice(_deviceCtx)->bindTexture2d(nullptr);
   }
-  _removeGLResource(texPtr, GLResourceType::TEXTURE_2D);
+  _removeResource(texPtr, ResourceType::kTexture2d);
 }
 
-void GLResourceManager::destroyTexture2dArray(GLTexture2dArray* texArrayPtr) {
+void GLResourceManager::destroyTexture2dArray(Texture2dArray* texArrayPtr) {
   DeviceContext::ContextGuard ctx_guard(&_deviceCtx, true);
   if (OpenGLContext::getGLFromDevice(_deviceCtx)->getBoundTexture2dArray() ==
       texArrayPtr) {
     OpenGLContext::getGLFromDevice(_deviceCtx)->bindTexture2dArray(nullptr);
   }
-  _removeGLResource(texArrayPtr, GLResourceType::TEXTURE_2D_ARRAY);
+  _removeResource(texArrayPtr, ResourceType::kTexture2dArray);
 }
 
-const GLResourceShPtr GLResourceManager::getSharedResourcePtr(
-    const GLResource* rsrc) const {
-  for (auto rsrc_wk_ptr : _glResourcesOLD) {
+const ResourceShPtr GLResourceManager::getSharedResourcePtr(const Resource* rsrc) const {
+  for (auto rsrc_wk_ptr : _resourcesOLD) {
     auto rsrc_sh_ptr = rsrc_wk_ptr.lock();
     if (rsrc_sh_ptr && rsrc_sh_ptr.get() == rsrc) {
       return rsrc_sh_ptr;
@@ -449,73 +446,73 @@ const GLResourceShPtr GLResourceManager::getSharedResourcePtr(
   return nullptr;
 }
 
-GLResourceShPtr GLResourceManager::getSharedResourcePtr(const GLResource* rsrc) {
+ResourceShPtr GLResourceManager::getSharedResourcePtr(const Resource* rsrc) {
   auto rtn = static_cast<const GLResourceManager&>(*this).getSharedResourcePtr(
-      static_cast<const GLResource*>(rsrc));
-  return const_cast<GLResourceShPtr&>(rtn);
+      static_cast<const Resource*>(rsrc));
+  return const_cast<ResourceShPtr&>(rtn);
 }
 
-void GLResourceManager::_addGLResourceOLD(GLResourceShPtr glResource) {
+void GLResourceManager::_addResourceOLD(ResourceShPtr resource) {
   // do a purge of any delete resources first
-  _glResourcesOLD.erase(
-      std::remove_if(_glResourcesOLD.begin(),
-                     _glResourcesOLD.end(),
-                     [](auto& glResource) { return glResource.expired(); }),
-      _glResourcesOLD.end());
+  _resourcesOLD.erase(std::remove_if(_resourcesOLD.begin(),
+                                     _resourcesOLD.end(),
+                                     [](auto& resource) { return resource.expired(); }),
+                      _resourcesOLD.end());
 
   RUNTIME_EX_ASSERT(_currRsrcIdOLD < std::numeric_limits<decltype(_currRsrcIdOLD)>::max(),
                     "The maximum resource limit reached.");
 
-  glResource->_rsrcId = _currRsrcIdOLD++;
-  _glResourcesOLD.emplace_back(glResource);
+  resource->_setResourceId(_currRsrcIdOLD);
+  _currRsrcIdOLD++;
+  _resourcesOLD.emplace_back(resource);
 }
 
-GLResource* GLResourceManager::_addGLResource(GLResourceUqPtr&& glResource,
-                                              const std::string& resourceTrackingString) {
+Resource* GLResourceManager::_addResource(ResourceUqPtr&& resource,
+                                          const std::string& resourceTrackingString) {
 #if DEBUG_LOG_RESOURCE_ADD_REMOVE
   LOG(INFO) << "GLRM " << _deviceCtx.getGpuId() << " creating "
-            << to_string(glResource->_rsrcType) << " resource for "
-            << resourceTrackingString << " at " << std::hex << glResource.get();
+            << to_string(resource->getResourceType()) << " resource for "
+            << resourceTrackingString << " at " << std::hex << resource.get();
 #endif
-  GLResource* raw_ptr = glResource.get();
+  Resource* raw_ptr = resource.get();
   ResourceId rsrc_id;
   // do we have any resusable Resource IDs
   if (_freeRsrcIds.size()) {
     // get a free Resource ID and check that it's in range
     rsrc_id = _freeRsrcIds.back();
     _freeRsrcIds.pop_back();
-    CHECK(rsrc_id >= 0 && rsrc_id < _glResources.size());
+    CHECK(rsrc_id >= 0 && rsrc_id < _resources.size());
     // check that this slot in the list is empty, and replace
-    CHECK(_glResources[rsrc_id] == nullptr);
-    _glResources[rsrc_id] = std::move(glResource);
+    CHECK(_resources[rsrc_id] == nullptr);
+    _resources[rsrc_id] = std::move(resource);
   } else {
     // no free Resource IDs available, so allocate a new one
-    rsrc_id = _glResources.size();
+    rsrc_id = _resources.size();
     // add new resource to the end of the list
-    _glResources.emplace_back(std::move(glResource));
+    _resources.emplace_back(std::move(resource));
   }
   // store the Resource ID
-  _glResources[rsrc_id]->_rsrcId = rsrc_id;
+  _resources[rsrc_id]->_setResourceId(rsrc_id);
   // store the creation info
-  _glResources[rsrc_id]->_resourceTrackingString = resourceTrackingString;
 #if STORE_STACK_TRACE
-  _glResources[rsrc_id]->_resourceTrackingStackTrace = getCurrentStackTrace();
+  _resources[rsrc_id]->_setTrackingData({resourceTrackingString, getCurrentStackTrace()});
+#else
+  _resources[rsrc_id]->_setTrackingData({resourceTrackingString, ""});
 #endif
   return raw_ptr;
 }
 
-void GLResourceManager::_removeGLResource(GLResource* glResource,
-                                          GLResourceType resourceType) {
+void GLResourceManager::_removeResource(Resource* resource, ResourceType resourceType) {
   // we must be asked to remove something
-  CHECK(glResource != nullptr) << "GLRM " << _deviceCtx.getGpuId()
-                               << "Asked to remove null " << to_string(resourceType)
-                               << " resource";
-  auto itr = std::find_if(_glResources.begin(),
-                          _glResources.end(),
-                          [this, glResource, resourceType](auto& resource) {
-                            if (resource.get() == glResource) {
+  CHECK(resource != nullptr) << "GLRM " << _deviceCtx.getGpuId()
+                             << "Asked to remove null " << to_string(resourceType)
+                             << " resource";
+  auto itr = std::find_if(_resources.begin(),
+                          _resources.end(),
+                          [this, resource, resourceType](auto& this_resource) {
+                            if (this_resource.get() == resource) {
                               // and it must be of the matching type
-                              CHECK(glResource->getResourceType() == resourceType)
+                              CHECK(resource->getResourceType() == resourceType)
                                   << "GLRM " << _deviceCtx.getGpuId()
                                   << "Asked to remove resource that is not a "
                                   << to_string(resourceType);
@@ -524,24 +521,24 @@ void GLResourceManager::_removeGLResource(GLResource* glResource,
                             return false;
                           });
   // assert if we don't find it, or we do but it's the wrong type
-  RUNTIME_EX_ASSERT(itr != _glResources.end(),
+  RUNTIME_EX_ASSERT(itr != _resources.end(),
                     "Failed to find given " + to_string(resourceType) + " resource");
 #if DEBUG_LOG_RESOURCE_ADD_REMOVE
   LOG(INFO) << "GLRM " << _deviceCtx.getGpuId() << " destroying "
-            << to_string(glResource->_rsrcType) << " resource for "
-            << glResource->_resourceTrackingString << " at " << std::hex << glResource;
+            << to_string(resource->getResourceType()) << " resource for "
+            << resource->getTrackingData().origin << " at " << std::hex << resource;
 #endif
   // capture the Resource ID
-  ResourceId rsrc_id = glResource->getRsrcId().second;
+  ResourceId rsrc_id = resource->getUniqueResourceId().second;
   // validate that the the ID matches where we found it
   // these should never happen unless something is badly wrong
-  CHECK(rsrc_id >= 0 && rsrc_id < _glResources.size())
+  CHECK(rsrc_id >= 0 && rsrc_id < _resources.size())
       << "Resource ID (" << rsrc_id << ") invalid";
-  CHECK(_glResources[rsrc_id].get() == glResource)
+  CHECK(_resources[rsrc_id].get() == resource)
       << "Resource ID (" << rsrc_id << ") is not the right resource";
   // null the UqPtr which will call the resource object destructor
   // which will release any GL resources
-  _glResources[rsrc_id] = nullptr;
+  _resources[rsrc_id] = nullptr;
   // the UqPtr stays in the list as null, which marks it as reusable
   // add the relinquished Resource ID to the free list
   _freeRsrcIds.push_back(rsrc_id);

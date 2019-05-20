@@ -92,9 +92,9 @@ class QueryFramebuffer {
   const ::GfxDriver::DeviceContext& getDeviceContext();
 
   ::GfxDriver::GL::GLFramebufferShPtr getGLFramebuffer() const { return _fbo; }
-  ::GfxDriver::GL::GLTexture2d* getGLTexture2d(FboAttachment texType) const;
+  ::GfxDriver::Texture2d* getTexture2d(FboAttachment texType) const;
 
-  static ::GfxDriver::GL::GLTexture2d* createFboTexture2d(
+  static ::GfxDriver::Texture2d* createFboTexture2d(
       const std::string& resourceTrackingString,
       ::GfxDriver::ResourceManager& rsrcMgr,
       FboAttachment texType,
@@ -106,11 +106,11 @@ class QueryFramebuffer {
   bool _defaultDoHitTest, _defaultDoDepthTest, _defaultDoStencil;
   bool _doHitTest, _doDepthTest, _doStencil;
 
-  ::GfxDriver::GL::GLTexture2d* _rgbaTex;
-  ::GfxDriver::GL::GLTexture2d* _idTex1A;
-  ::GfxDriver::GL::GLTexture2d* _idTex1B;
-  ::GfxDriver::GL::GLTexture2d* _idTex2;
-  ::GfxDriver::GL::GLTexture2d* _depthTex;  // depth or depth+stencil
+  ::GfxDriver::Texture2d* _rgbaTex;
+  ::GfxDriver::Texture2d* _idTex1A;
+  ::GfxDriver::Texture2d* _idTex1B;
+  ::GfxDriver::Texture2d* _idTex2;
+  ::GfxDriver::Texture2d* _depthTex;  // depth or depth+stencil
   ::GfxDriver::GL::GLFramebufferShPtr _fbo;
 
   void _init(const ::GfxDriver::DeviceContext& deviceContext,

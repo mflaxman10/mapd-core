@@ -18,7 +18,7 @@ class GLShaderStorageBuffer : public GLBlockBuffer {
       BufferAccessType accessType = BufferAccessType::kHostVisible,
       BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic)
       : GLBlockBuffer(deviceCtx,
-                      GLResourceType::SHADER_STORAGE_BUFFER,
+                      ResourceType::kShaderStorageBuffer,
                       GLBufferType::SHADER_STORAGE_BUFFER,
                       gl::GL_SHADER_STORAGE_BUFFER,
                       gl::GL_SHADER_STORAGE_BUFFER_BINDING,
@@ -31,7 +31,7 @@ class GLShaderStorageBuffer : public GLBlockBuffer {
       BufferAccessType accessType = BufferAccessType::kHostVisible,
       BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic)
       : GLBlockBuffer(deviceCtx,
-                      GLResourceType::SHADER_STORAGE_BUFFER,
+                      ResourceType::kShaderStorageBuffer,
                       GLBufferType::SHADER_STORAGE_BUFFER,
                       gl::GL_SHADER_STORAGE_BUFFER,
                       gl::GL_SHADER_STORAGE_BUFFER_BINDING,

@@ -7,10 +7,10 @@
 namespace GfxDriver {
 namespace GL {
 
-class GLBaseBuffer : public GLResource {
+class GLBaseBuffer : public Resource {
  public:
   explicit GLBaseBuffer(const DeviceContext& deviceCtx,
-                        GLResourceType rsrcType,
+                        ResourceType rsrcType,
                         GLBufferType bufferType,
                         gl::GLenum target = gl::GL_ARRAY_BUFFER,
                         gl::GLenum binding = gl::GL_ARRAY_BUFFER_BINDING,
@@ -18,7 +18,7 @@ class GLBaseBuffer : public GLResource {
                         BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
   ~GLBaseBuffer() override;
 
-  gl::GLuint getId() const final { return _bufferId; }
+  ResourceHandle getResourceHandle() const final { return _bufferId; }
   GLBufferType getType() const { return _type; }
 
   uint64_t getNumBytes() const { return _numBytes; }

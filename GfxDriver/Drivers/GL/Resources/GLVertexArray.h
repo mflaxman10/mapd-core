@@ -18,7 +18,7 @@ typedef std::pair<GLVertexBufferShPtr, GLBufferLayoutShPtr> VboAndLayoutPair;
 typedef std::pair<GLVertexBufferWkPtr, GLBufferLayoutWkPtr> VboAndLayoutWkPair;
 typedef std::map<VboAndLayoutPair, VboAttrToShaderAttrList> VboLayoutAttrToShaderAttrMap;
 
-class GLVertexArray : public GLResource {
+class GLVertexArray : public Resource {
  public:
   ~GLVertexArray() override;
 
@@ -28,7 +28,7 @@ class GLVertexArray : public GLResource {
 
   bool isInstanced() const { return _numInstancesCache.count > 0; }
 
-  gl::GLuint getId() const final { return _vao; }
+  ResourceHandle getResourceHandle() const final { return _vao; }
 
   void initialize(const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
                   const GLIndexBufferShPtr& iboPtr = nullptr);

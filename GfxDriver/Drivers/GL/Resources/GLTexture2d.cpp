@@ -3,8 +3,8 @@
 #include <glbinding/gl/functions.h>
 #include "../MapDGL.h"
 #include "../OpenGLContext.h"
-#include "../Utils.h"
 #include "GLPixelBuffer2d.h"
+#include "Utils.h"
 
 using namespace gl;
 
@@ -17,7 +17,7 @@ static void resizeTexture2d(GLenum target,
                             GLint height,
                             PixelFormat pixelFormat,
                             int numSamples,
-                            TextureSamplerState samplerState,
+                            const TextureSamplerState& samplerState,
                             const void* pixelData) {
   int maxSize = -1;
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxSize));
@@ -99,13 +99,13 @@ GLTexture2d::GLTexture2d(const DeviceContext& deviceCtx,
                          PixelFormat pixelFormat,
                          uint32_t numSamples,
                          TextureSamplerState samplerState,
-                         const GLvoid* pixelData)
-    : GLResource(deviceCtx, GLResourceType::TEXTURE_2D)
-    , _width(width)
-    , _height(height)
-    , _pixelFormat(pixelFormat)
-    , _samplerState(std::move(samplerState))
-    , _numSamples(numSamples)
+                         const void* pixelData)
+    : Texture2d(deviceCtx,
+                width,
+                height,
+                pixelFormat,
+                numSamples,
+                std::move(samplerState))
     , _textureId(0) {
   RUNTIME_EX_ASSERT(width > 0 && height > 0,
                     "Invalid dimensions for the texture. Dimensions must be > 0");
@@ -144,7 +144,7 @@ void GLTexture2d::_initResource(const GLvoid* pixelData) {
                   _samplerState,
                   pixelData);
 
-  setUsable();
+  _setUsable();
 }
 
 void GLTexture2d::_cleanupResource() {
@@ -161,7 +161,7 @@ void GLTexture2d::_makeEmpty() {
   _textureId = 0;
 }
 
-void GLTexture2d::clear(const PixelFormat pixelFormat, void* pixelData) {
+void GLTexture2d::clear(const PixelFormat pixelFormat, const void* pixelData) {
   CHECK(_pixelFormat == pixelFormat);
   const auto& glPixelFormat = pixelFormatToGLEnum(_pixelFormat);
   MAPD_CHECK_GL_ERROR(glClearTexImage(
@@ -173,7 +173,7 @@ void GLTexture2d::clearRegion(const uint32_t startx,
                               const uint32_t width,
                               const uint32_t height,
                               const PixelFormat pixelFormat,
-                              void* pixelData) {
+                              const void* pixelData) {
   CHECK(_pixelFormat == pixelFormat);
   RUNTIME_EX_ASSERT(
       startx + width <= _width && starty + height <= _height,
@@ -204,7 +204,7 @@ void GLTexture2d::resize(uint32_t width, uint32_t height) {
                           std::to_string(height) +
                           " for the texture. Dimensions must be > 0");
 
-    validateUsability(__FILE__, __LINE__);
+    Resource::validateUsability(__FILE__, __LINE__);
 
     _width = width;
     _height = height;
@@ -222,12 +222,12 @@ void GLTexture2d::resize(uint32_t width, uint32_t height) {
   }
 }
 
-void GLTexture2d::uploadPixelsToTexture(const uint32_t width,
-                                        const uint32_t height,
-                                        const PixelFormat pixelFormat,
-                                        const GLvoid* pixelData,
-                                        const uint32_t startx,
-                                        const uint32_t starty) {
+void GLTexture2d::setPixels(const uint32_t width,
+                            const uint32_t height,
+                            const PixelFormat pixelFormat,
+                            const void* pixelData,
+                            const uint32_t startx,
+                            const uint32_t starty) {
   CHECK(pixelFormat == _pixelFormat);
 
   RUNTIME_EX_ASSERT(_numSamples == 1,
@@ -273,15 +273,16 @@ void GLTexture2d::uploadPixelsToTexture(const uint32_t width,
   }
 }
 
-void GLTexture2d::getPixels(const PixelFormat pixelFormat, GLvoid* pixelData) {
+void GLTexture2d::getPixels(const PixelFormat pixelFormat,
+                            void* pixelData,
+                            const uint64_t bufferSize) {
   // TODO(croot): check that the pixel format/type of the pbo is compatible with
   // the internal format of the GLTexture2dArray
   CHECK(pixelFormat == _pixelFormat);
 
-  // TODO(croot): should we templatize this function so that the pixelFormat/type are
-  // implied? Doing so could also indicate size. Otherwise it's up to the user
-  // here to make sure pixelData is properly allocated to handle the pixel transfer.
-  // If not, a crash will likely ensue.
+  // check buffer size
+  auto expected_buffer_size = getWidth() * getHeight() * pixelFormatDataSize(pixelFormat);
+  CHECK(bufferSize == expected_buffer_size);
 
   // TODO(croot): Should we take into account GL_PACK_ALIGNMENT parameters?
   RUNTIME_EX_ASSERT(_numSamples == 1,
@@ -306,18 +307,17 @@ void GLTexture2d::getPixels(const PixelFormat pixelFormat, GLvoid* pixelData) {
 void GLTexture2d::getPixels(const uint32_t width,
                             const uint32_t height,
                             const PixelFormat pixelFormat,
-                            GLvoid* pixelData,
-                            const GLsizei bufSize,
+                            void* pixelData,
+                            const uint64_t bufferSize,
                             const uint32_t startx,
                             const uint32_t starty) {
   // TODO(croot): check that the pixel format/type of the pbo is compatible with
   // the internal format of the GLTexture2dArray
   CHECK(pixelFormat == _pixelFormat);
 
-  // TODO(croot): should we templatize this function so that the pixelFormat/type are
-  // implied? Doing so could also indicate size. Otherwise it's up to the user
-  // here to make sure pixelData is properly allocated to handle the pixel transfer.
-  // If not, a crash will likely ensue.
+  // check buffer size
+  auto expected_buffer_size = width * height * pixelFormatDataSize(pixelFormat);
+  CHECK(bufferSize == expected_buffer_size);
 
   // TODO(croot): Should we take into account GL_PACK_ALIGNMENT parameters?
   RUNTIME_EX_ASSERT(_numSamples == 1,
@@ -338,7 +338,7 @@ void GLTexture2d::getPixels(const uint32_t width,
                                            1,
                                            glPixelFormat.pixelFormat,
                                            glPixelFormat.pixelType,
-                                           bufSize,
+                                           bufferSize,
                                            pixelData));
 }
 

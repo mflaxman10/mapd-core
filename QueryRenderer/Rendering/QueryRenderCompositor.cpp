@@ -5,7 +5,7 @@
 namespace QueryRenderer {
 
 using ::GfxDriver::DeviceContext;
-using ::GfxDriver::GL::GLTexture2d;
+using ::GfxDriver::Texture2d;
 using ::GfxDriver::GL::OpenGLContext;
 
 QueryRenderCompositor::QueryRenderCompositor(QueryRenderManager* prnt,
@@ -114,14 +114,14 @@ void QueryRenderCompositor::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr
   return _implPtr->copyTableIdBufferToPbo(pbo);
 }
 
-::GfxDriver::GL::GLTexture2d* QueryRenderCompositor::createFboTexture2d(
+::GfxDriver::Texture2d* QueryRenderCompositor::createFboTexture2d(
     const std::string& resourceTrackingString,
     const ::GfxDriver::DeviceContext& deviceCtx,
     FboAttachment texType) {
   return _implPtr->createFboTexture2d(resourceTrackingString, deviceCtx, texType);
 }
 
-void QueryRenderCompositor::registerAccumulatorTexture(::GfxDriver::GL::GLTexture2d* tex,
+void QueryRenderCompositor::registerAccumulatorTexture(::GfxDriver::Texture2d* tex,
                                                        size_t accumIdx,
                                                        size_t numTexturesInArray) {
   CHECK(_implPtr);
@@ -129,7 +129,7 @@ void QueryRenderCompositor::registerAccumulatorTexture(::GfxDriver::GL::GLTextur
 }
 
 void QueryRenderCompositor::unregisterAccumulatorTexture(
-    const ::GfxDriver::GL::GLTexture2d* tex,
+    const ::GfxDriver::Texture2d* tex,
     size_t accumIdx) {
   CHECK(_implPtr);
   return _implPtr->unregisterAccumulatorTexture(tex, accumIdx);
@@ -140,8 +140,7 @@ void QueryRenderCompositor::unregisterAllAccumulatorTextures() {
   return _implPtr->unregisterAllAccumulatorTextures();
 }
 
-::GfxDriver::GL::GLTexture2dArray*
-QueryRenderCompositor::getAccumulationTextureArrayPtr() {
+::GfxDriver::Texture2dArray* QueryRenderCompositor::getAccumulationTextureArrayPtr() {
   CHECK(_implPtr);
   return _implPtr->getAccumulationTextureArrayPtr();
 }

@@ -11,27 +11,7 @@
 #include <boost/algorithm/string/predicate.hpp>
 #include <boost/algorithm/string/replace.hpp>
 
-#define SAVE_SHADER_ON_COMPILE_ERROR 0
-#define SAVE_SHADERS_ON_COMPILE_SUCCEED 0
 #define DEBUG_SUBROUTINE_BINDING 0
-
-// Paths are relative to the current user's home directory
-#if SAVE_SHADER_ON_COMPILE_ERROR
-const std::string kFailShaderDumpPath("/temp/");
-#endif
-
-#if SAVE_SHADERS_ON_COMPILE_SUCCEED
-const std::string kSuccessShaderDumpPath("/temp/builder/");
-#endif
-
-#if SAVE_SHADER_ON_COMPILE_ERROR || SAVE_SHADERS_ON_COMPILE_SUCCEED
-#include <pwd.h>
-#include <sys/types.h>
-#include <unistd.h>
-#include <fstream>
-#endif
-
-#include <iostream>
 
 using namespace gl;
 
@@ -44,25 +24,31 @@ static std::map<GLenum, std::string> shader_stage_names = {{GL_VERTEX_SHADER, "V
                                                            {GL_FRAGMENT_SHADER, "Frag"}};
 #endif
 
-GLint GLShader::_compileShader(const GLuint shaderId,
-                               const std::string& shaderSrc,
-                               std::string& errStr) {
-  GLint compiled;
+//
+// GLSL string based shader compilation
+//
+GLShader::CompileResult GLShader::_compileShader(const GLuint shaderId,
+                                                 const std::string& shaderSrc) {
   const GLchar* shaderSrcCode = shaderSrc.c_str();
 
-  MAPD_CHECK_GL_ERROR(glShaderSource(shaderId, 1, &shaderSrcCode, NULL));
+  MAPD_CHECK_GL_ERROR(glShaderSource(shaderId, 1, &shaderSrcCode, nullptr));
   MAPD_CHECK_GL_ERROR(glCompileShader(shaderId));
+
+  GLint compiled = 0;
+  std::string error_string;
+
   MAPD_CHECK_GL_ERROR(glGetShaderiv(shaderId, GL_COMPILE_STATUS, &compiled));
   if (!compiled) {
     GLint log_length;
     MAPD_CHECK_GL_ERROR(glGetShaderiv(shaderId, GL_INFO_LOG_LENGTH, &log_length));
     if (log_length > 0) {
-      errStr.resize(log_length);
-      MAPD_CHECK_GL_ERROR(glGetShaderInfoLog(shaderId, log_length, NULL, &errStr[0]));
+      error_string.resize(log_length);
+      MAPD_CHECK_GL_ERROR(
+          glGetShaderInfoLog(shaderId, log_length, nullptr, &error_string[0]));
     }
   }
 
-  return compiled;
+  return {compiled, error_string};
 }
 
 std::string GLShader::_getShaderSource(const GLuint shaderId) const {
@@ -76,15 +62,16 @@ std::string GLShader::_getShaderSource(const GLuint shaderId) const {
   if (source_length > 0) {
     std::string source;
     source.resize(source_length);
-    MAPD_CHECK_GL_ERROR(glGetShaderSource(shaderId, source_length, NULL, &source[0]));
+    MAPD_CHECK_GL_ERROR(glGetShaderSource(shaderId, source_length, nullptr, &source[0]));
     return source;
   }
 
   return std::string();
 }
 
-GLint GLShader::_linkProgram(const GLuint programId, std::string& errStr) {
+GLShader::CompileResult GLShader::_linkProgram(const GLuint programId) {
   GLint linked;
+  std::string error_string;
 
   MAPD_CHECK_GL_ERROR(glLinkProgram(programId));
   MAPD_CHECK_GL_ERROR(glGetProgramiv(programId, GL_LINK_STATUS, &linked));
@@ -92,12 +79,13 @@ GLint GLShader::_linkProgram(const GLuint programId, std::string& errStr) {
     GLint log_length;
     MAPD_CHECK_GL_ERROR(glGetProgramiv(programId, GL_INFO_LOG_LENGTH, &log_length));
     if (log_length > 0) {
-      errStr.resize(log_length);
-      MAPD_CHECK_GL_ERROR(glGetProgramInfoLog(programId, log_length, NULL, &errStr[0]));
+      error_string.resize(log_length);
+      MAPD_CHECK_GL_ERROR(
+          glGetProgramInfoLog(programId, log_length, nullptr, &error_string[0]));
     }
   }
 
-  return linked;
+  return {linked, error_string};
 }
 
 // TODO(croot): move strsplit() functions into a string utility somewhere
@@ -131,24 +119,9 @@ GLShader::~GLShader() {
   cleanupResource();
 }
 
-#if SAVE_SHADER_ON_COMPILE_ERROR || SAVE_SHADERS_ON_COMPILE_SUCCEED
-static void write_to_file(std::string filename, const std::string& src) {
-  const char* homedir;
-  if ((homedir = getenv("HOME")) == nullptr) {
-    homedir = getpwuid(getuid())->pw_dir;
-  }
-  std::string path(homedir);
-  std::ofstream out(path + filename);
-  out << src;
-  out.close();
-}
-#endif
-
 void GLShader::_initResource(const std::string& vertSrc,
                              const std::string& fragSrc,
                              const std::string& geomSrc) {
-  std::string errStr;
-
   std::string vert_src = vertSrc;
   std::string frag_src = fragSrc;
   std::string geom_src = geomSrc;
@@ -166,70 +139,86 @@ void GLShader::_initResource(const std::string& vertSrc,
     boost::replace_first(geom_src, "<uniqueUboSuffix>", std::to_string(uboSuffix++));
   }
 
-  // build and compile the vertex shader
-  MAPD_CHECK_GL_ERROR((_vertShaderId = glCreateShader(GL_VERTEX_SHADER)));
+  // Vertex shader
+  {
+    MAPD_CHECK_GL_ERROR((_vertShaderId = glCreateShader(GL_VERTEX_SHADER)));
 
-  if (!_compileShader(_vertShaderId, vert_src, errStr)) {
-#if SAVE_SHADER_ON_COMPILE_ERROR
-    write_to_file(kFailShaderDumpPath + "bad_vertex_shader.vs", vert_src);
-#endif
-    _cleanupResource();
-    THROW_RUNTIME_EX("Error compiling vertex shader: " + errStr +
-                     ".\n\nVertex shader src:\n\n" + vert_src);
-  }
-#if SAVE_SHADERS_ON_COMPILE_SUCCEED
-  write_to_file(kSuccessShaderDumpPath + "gpu" + std::to_string(_deviceCtx.getGpuId()) +
-                    "_vert_shader_" + std::to_string(_vertShaderId) + ".vs",
-                vert_src);
-#endif
+    auto compile_result = _compileShader(_vertShaderId, vert_src);
 
-  if (geomSrc.length()) {
-    MAPD_CHECK_GL_ERROR((_geomShaderId = glCreateShader(GL_GEOMETRY_SHADER)));
-    if (!_compileShader(_geomShaderId, geom_src, errStr)) {
-#if SAVE_SHADER_ON_COMPILE_ERROR
-      write_to_file(kFailShaderDumpPath + "bad_geom_shader.gs", geom_src);
-#endif
+    if (!compile_result.first) {
       _cleanupResource();
-      THROW_RUNTIME_EX("Error compiling geometry shader: " + errStr +
-                       ".\n\nGeometry shader src:\n\n" + geom_src);
+#ifdef NDEBUG
+      THROW_RUNTIME_EX("Error compiling vertex shader: " + compile_result.second + "\n");
+#else
+      THROW_RUNTIME_EX("Error compiling vertex shader: " + compile_result.second +
+                       "\n\nVertex shader src:\n\n" + vert_src);
+#endif
     }
-#if SAVE_SHADERS_ON_COMPILE_SUCCEED
-    write_to_file(kSuccessShaderDumpPath + "gpu" + std::to_string(_deviceCtx.getGpuId()) +
-                      "_geom_shader_" + std::to_string(_geomShaderId) + ".gs",
-                  geom_src);
-#endif
   }
 
-  MAPD_CHECK_GL_ERROR((_fragShaderId = glCreateShader(GL_FRAGMENT_SHADER)));
-  if (!_compileShader(_fragShaderId, frag_src, errStr)) {
-#if SAVE_SHADER_ON_COMPILE_ERROR
-    write_to_file("bad_frag_shader.fs", frag_src);
-#endif
-    _cleanupResource();
-    THROW_RUNTIME_EX("Error compiling fragment shader: " + errStr +
-                     ".\n\nFragment shader src:\n\n" + frag_src);
-  }
-#if SAVE_SHADERS_ON_COMPILE_SUCCEED
-  write_to_file(kSuccessShaderDumpPath + "gpu" + std::to_string(_deviceCtx.getGpuId()) +
-                    "_frag_shader_" + std::to_string(_fragShaderId) + ".fs",
-                frag_src);
-#endif
+  // Geometry shader
+  {
+    if (geomSrc.length()) {
+      MAPD_CHECK_GL_ERROR((_geomShaderId = glCreateShader(GL_GEOMETRY_SHADER)));
 
-  MAPD_CHECK_GL_ERROR((_programId = glCreateProgram()));
-  RUNTIME_EX_ASSERT(_programId != 0,
-                    "An error occurred trying to create a shader program");
+      auto compile_result = _compileShader(_geomShaderId, geom_src);
 
-  MAPD_CHECK_GL_ERROR(glAttachShader(_programId, _vertShaderId));
-  if (_geomShaderId) {
-    MAPD_CHECK_GL_ERROR(glAttachShader(_programId, _geomShaderId));
+      if (!compile_result.first) {
+        _cleanupResource();
+#ifdef NDEBUG
+        THROW_RUNTIME_EX("Error compiling geometry shader: " + compile_result.second +
+                         "\n");
+#else
+        THROW_RUNTIME_EX("Error compiling geometry shader: " + compile_result.second +
+                         "\n\nGeometry shader src:\n\n" + geom_src);
+#endif
+      }
+    }
   }
-  MAPD_CHECK_GL_ERROR(glAttachShader(_programId, _fragShaderId));
-  if (!_linkProgram(_programId, errStr)) {
-    // clean out the shader references
-    _cleanupResource();
-    THROW_RUNTIME_EX("Error linking the shader: " + errStr + "\n\nVertex Shader Src:\n" +
-                     vert_src + "\n\nFragment shader src:\n" + frag_src +
-                     (geom_src.length() ? "\n\nGeometry Shader Src:\n" + geom_src : ""));
+
+  // Fragment shader
+  {
+    MAPD_CHECK_GL_ERROR((_fragShaderId = glCreateShader(GL_FRAGMENT_SHADER)));
+
+    auto compile_result = _compileShader(_fragShaderId, frag_src);
+
+    if (!compile_result.first) {
+      _cleanupResource();
+#ifdef NDEBUG
+      THROW_RUNTIME_EX("Error compiling fragment shader: " + compile_result.second +
+                       "\n");
+#else
+      THROW_RUNTIME_EX("Error compiling fragment shader: " + compile_result.second +
+                       "\n\nFragment shader src:\n\n" + frag_src);
+#endif
+    }
+  }
+
+  // Program
+  {
+    MAPD_CHECK_GL_ERROR((_programId = glCreateProgram()));
+    RUNTIME_EX_ASSERT(_programId != 0,
+                      "An error occurred trying to create a shader program");
+
+    MAPD_CHECK_GL_ERROR(glAttachShader(_programId, _vertShaderId));
+    if (_geomShaderId) {
+      MAPD_CHECK_GL_ERROR(glAttachShader(_programId, _geomShaderId));
+    }
+
+    MAPD_CHECK_GL_ERROR(glAttachShader(_programId, _fragShaderId));
+    auto link_result = _linkProgram(_programId);
+    if (!link_result.first) {
+      // clean out the shader references
+      _cleanupResource();
+#ifdef NDEBUG
+      THROW_RUNTIME_EX("Error linking shader: " + link_result.second + "\n");
+#else
+      THROW_RUNTIME_EX(
+          "Error linking the shader: " + link_result.second + "\n\nVertex Shader Src:\n" +
+          vert_src + "\n\nFragment shader src:\n" + frag_src +
+          (geom_src.length() ? "\n\nGeometry Shader Src:\n" + geom_src : ""));
+#endif
+    }
   }
 
   auto myRsrc = getSharedResourceFromTypePtr(this);
@@ -249,10 +238,18 @@ void GLShader::_initResource(const std::string& vertSrc,
   _setUsable();
 }
 
-void GLShader::_compileShader(const gl::GLuint shaderId,
-                              const spirv_t& spirv,
-                              const std::string& entryPoint) {
+//
+// SPIRV binary based shader compilation
+//
+GLShader::CompileResult GLShader::_compileShader(const gl::GLuint shaderId,
+                                                 const spirv_t& spirv,
+                                                 const std::string& entryPoint) {
   CHECK(spirv.size() > 0);
+
+  GLint compiled;
+  std::string error_string;
+  MAPD_CHECK_GL_ERROR(glCompileShader(shaderId));
+
   MAPD_CHECK_GL_ERROR(glShaderBinary(1,
                                      &shaderId,
                                      GL_SHADER_BINARY_FORMAT_SPIR_V,
@@ -260,38 +257,75 @@ void GLShader::_compileShader(const gl::GLuint shaderId,
                                      static_cast<GLsizei>(spirv.size() * 4)));
   MAPD_CHECK_GL_ERROR(glSpecializeShaderARB(
       shaderId, entryPoint.empty() ? "main" : entryPoint.c_str(), 0, nullptr, nullptr));
+
+  MAPD_CHECK_GL_ERROR(glGetShaderiv(shaderId, GL_COMPILE_STATUS, &compiled));
+  if (!compiled) {
+    GLint log_length;
+    MAPD_CHECK_GL_ERROR(glGetShaderiv(shaderId, GL_INFO_LOG_LENGTH, &log_length));
+    if (log_length > 0) {
+      error_string.resize(log_length);
+      MAPD_CHECK_GL_ERROR(
+          glGetShaderInfoLog(shaderId, log_length, nullptr, &error_string[0]));
+    }
+  }
+
+  return {compiled, error_string};
 }
 
 void GLShader::_initResource(const std::array<spirv_t, 3>& spirv,
                              const std::array<std::string, 3>& entryPoints) {
   std::string errStr;
 
-  // build and compile the vertex shader
-  MAPD_CHECK_GL_ERROR((_vertShaderId = glCreateShader(GL_VERTEX_SHADER)));
-  _compileShader(_vertShaderId, spirv[0], entryPoints[0]);
-
-  MAPD_CHECK_GL_ERROR((_fragShaderId = glCreateShader(GL_FRAGMENT_SHADER)));
-  _compileShader(_fragShaderId, spirv[1], entryPoints[1]);
-
-  if (!spirv[2].empty()) {
-    MAPD_CHECK_GL_ERROR((_geomShaderId = glCreateShader(GL_GEOMETRY_SHADER)));
-    _compileShader(_geomShaderId, spirv[2], entryPoints[2]);
+  // vertex shader (required)
+  {
+    MAPD_CHECK_GL_ERROR((_vertShaderId = glCreateShader(GL_VERTEX_SHADER)));
+    auto compile_result = _compileShader(_vertShaderId, spirv[0], entryPoints[0]);
+    if (!compile_result.first) {
+      _cleanupResource();
+      THROW_RUNTIME_EX("Error specializing vertex shader: " + compile_result.second);
+    }
   }
 
-  MAPD_CHECK_GL_ERROR((_programId = glCreateProgram()));
-  RUNTIME_EX_ASSERT(_programId != 0,
-                    "An error occurred trying to create a shader program");
-
-  MAPD_CHECK_GL_ERROR(glAttachShader(_programId, _vertShaderId));
-  MAPD_CHECK_GL_ERROR(glAttachShader(_programId, _fragShaderId));
-  if (!spirv[2].empty()) {
-    MAPD_CHECK_GL_ERROR(glAttachShader(_programId, _geomShaderId));
+  // fragment shader (required)
+  {
+    MAPD_CHECK_GL_ERROR((_fragShaderId = glCreateShader(GL_FRAGMENT_SHADER)));
+    auto compile_result = _compileShader(_fragShaderId, spirv[1], entryPoints[1]);
+    if (!compile_result.first) {
+      _cleanupResource();
+      THROW_RUNTIME_EX("Error specializing fragment shader: " + compile_result.second);
+    }
   }
 
-  if (!_linkProgram(_programId, errStr)) {
-    // clean out the shader references
-    _cleanupResource();
-    THROW_RUNTIME_EX("Error linking Spirv based shader");
+  // geometry shader (optional)
+  {
+    if (!spirv[2].empty()) {
+      MAPD_CHECK_GL_ERROR((_geomShaderId = glCreateShader(GL_GEOMETRY_SHADER)));
+      auto compile_result = _compileShader(_geomShaderId, spirv[2], entryPoints[2]);
+      if (!compile_result.first) {
+        _cleanupResource();
+        THROW_RUNTIME_EX("Error specializing geometry shader: " + compile_result.second);
+      }
+    }
+  }
+
+  // Program
+  {
+    MAPD_CHECK_GL_ERROR((_programId = glCreateProgram()));
+    RUNTIME_EX_ASSERT(_programId != 0,
+                      "An error occurred trying to create a shader program");
+
+    MAPD_CHECK_GL_ERROR(glAttachShader(_programId, _vertShaderId));
+    MAPD_CHECK_GL_ERROR(glAttachShader(_programId, _fragShaderId));
+    if (!spirv[2].empty()) {
+      MAPD_CHECK_GL_ERROR(glAttachShader(_programId, _geomShaderId));
+    }
+
+    auto link_result = _linkProgram(_programId);
+    if (!link_result.first) {
+      // clean out the shader references
+      _cleanupResource();
+      THROW_RUNTIME_EX("Error linking Spirv based shader: " + link_result.second);
+    }
   }
 
   auto myRsrc = getSharedResourceFromTypePtr(this);
@@ -368,7 +402,7 @@ void GLShader::_setupVertexAttrs() {
   MAPD_CHECK_GL_ERROR(glGetProgramiv(_programId, GL_ACTIVE_ATTRIBUTES, &numAttrs));
   for (int i = 0; i < numAttrs; ++i) {
     MAPD_CHECK_GL_ERROR(glGetActiveAttrib(
-        _programId, i, 512, NULL, &attrSz, (GLenum*)&attrType, attrName));
+        _programId, i, 512, nullptr, &attrSz, (GLenum*)&attrType, attrName));
     MAPD_CHECK_GL_ERROR((attrLoc = glGetAttribLocation(_programId, attrName)));
 
     _vertexAttrs.insert(std::make_pair(
@@ -406,7 +440,7 @@ void GLShader::_setupSubroutines(const std::vector<GLenum>& supportedStages) {
           glGetActiveSubroutineUniformiv(_programId, stage, i, GL_UNIFORM_SIZE, &attrSz));
 
       MAPD_CHECK_GL_ERROR(
-          glGetActiveSubroutineUniformName(_programId, stage, i, 512, NULL, attrName));
+          glGetActiveSubroutineUniformName(_programId, stage, i, 512, nullptr, attrName));
       std::string attrNameStr(attrName);
 
       attrLoc = MAPD_CHECK_GL_ERROR(
@@ -427,7 +461,7 @@ void GLShader::_setupSubroutines(const std::vector<GLenum>& supportedStages) {
 
       for (int j = 0; j < numCompatibleSubroutines; ++j) {
         MAPD_CHECK_GL_ERROR(glGetActiveSubroutineName(
-            _programId, stage, compatibleSubroutinesIdxs[j], 512, NULL, attrName));
+            _programId, stage, compatibleSubroutinesIdxs[j], 512, nullptr, attrName));
         std::string subroutineName(attrName);
         compatibleSubroutines.emplace(subroutineName, compatibleSubroutinesIdxs[j]);
         if (j == 0) {
@@ -456,7 +490,8 @@ void GLShader::_setupUniformBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
   std::set<GLuint> uniformBlockAttrIndices;
 
   for (GLint i = 0; i < numAttrs; ++i) {
-    MAPD_CHECK_GL_ERROR(glGetActiveUniformBlockName(_programId, i, 512, NULL, attrName));
+    MAPD_CHECK_GL_ERROR(
+        glGetActiveUniformBlockName(_programId, i, 512, nullptr, attrName));
     std::string attrBlockName(attrName);
 
     GLint bufSz;
@@ -506,7 +541,7 @@ void GLShader::_setupUniformBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
   MAPD_CHECK_GL_ERROR(glGetProgramiv(_programId, GL_ACTIVE_UNIFORMS, &numAttrs));
 
   for (GLuint i = 0; i < static_cast<GLuint>(numAttrs); ++i) {
-    MAPD_CHECK_GL_ERROR(glGetActiveUniformName(_programId, i, 512, NULL, attrName));
+    MAPD_CHECK_GL_ERROR(glGetActiveUniformName(_programId, i, 512, nullptr, attrName));
 
     std::string attrFullNameStr;
     if (getOpenGLContext(this).getResourceManager().getShaderManager().isSpirvEnabled()) {

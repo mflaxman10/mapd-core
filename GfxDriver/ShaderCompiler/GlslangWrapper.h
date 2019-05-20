@@ -39,18 +39,18 @@ class GlslangIncluder : public glslang::TShader::Includer {
 
 class GlslangWrapper {
  public:
+  using CompileResult = std::pair<spirv_t, std::string>;
+
   explicit GlslangWrapper(const Library& library);
   ~GlslangWrapper();
 
-  spirv_t glslToSpirv(const std::string& prettyName,
-                      const std::string& source,
-                      const std::string& preamble,
-                      const std::string& entryPoint,
-                      const ShaderStage shaderStage,
-                      const SubroutineMap& funcRebindMap,
-                      const bool automapLocations);
-
-  void outputSpvBin(const spirv_t& spirv, const std::string& filename) const;
+  CompileResult glslToSpirv(const std::string& prettyName,
+                            const std::string& source,
+                            const std::string& preamble,
+                            const std::string& entryPoint,
+                            const ShaderStage shaderStage,
+                            const SubroutineMap& funcRebindMap,
+                            const bool automapLocations);
 
   GlslangWrapper() = delete;
   GlslangWrapper(const GlslangWrapper&) = delete;

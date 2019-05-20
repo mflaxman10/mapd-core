@@ -26,6 +26,7 @@ class GLShader : public Resource {
  public:
   using UniformSubroutineAttrMap =
       std::unordered_map<std::string, std::unique_ptr<UniformSubroutineAttrInfo>>;
+  using CompileResult = std::pair<gl::GLint, std::string>;
 
   ~GLShader() override;
 
@@ -178,22 +179,22 @@ class GLShader : public Resource {
   ShaderStorageBlockAttrMap _shaderStorageBlockAttrs;
   AttrMap _vertexAttrs;
 
-  // GLSL
+  // GLSL stage compilation
   std::string _getShaderSource(const gl::GLuint shaderId) const;
-  gl::GLint _compileShader(const gl::GLuint shaderId,
-                           const std::string& shaderSrc,
-                           std::string& errStr);
-  gl::GLint _linkProgram(const gl::GLuint programId, std::string& errStr);
+  CompileResult _compileShader(const gl::GLuint shaderId, const std::string& shaderSrc);
   void _initResource(const std::string& vertSrc,
                      const std::string& fragSrc,
                      const std::string& geomSrc = "");
 
-  // Spir-V
-  void _compileShader(const gl::GLuint shaderId,
-                      const spirv_t& spirv,
-                      const std::string& entryPoint);
+  // Spir-V stage specialization
+  CompileResult _compileShader(const gl::GLuint shaderId,
+                               const spirv_t& spirv,
+                               const std::string& entryPoint);
   void _initResource(const std::array<spirv_t, 3>& spirv,
                      const std::array<std::string, 3>& entryPoints);
+
+  // Program
+  CompileResult _linkProgram(const gl::GLuint programId);
 
   // Create / destroy GLShader
   void _initResource(ShaderManager::BuilderShPtrVector& builders);

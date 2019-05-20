@@ -22,6 +22,8 @@ void write_spirv_artifacts(const std::string& glslString,
                            const std::string& baseName,
                            ArtifactType artifacts);
 
+std::string get_artifact_path();
+
 }  // namespace GfxDriver
 
 #endif  // GFXDRIVER_SHADER_COMPILER_SPIRV_ARTIFACTS_H_

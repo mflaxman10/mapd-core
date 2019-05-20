@@ -194,6 +194,10 @@ class ShaderManager {
   // specialization (OpenGL spirv only, no Vulkan rules yet).
   spirv_t buildSpirv(Builder& builder, bool saveArtifacts = false) const;
 
+  // Saves all available artifacts for a processed Builder. This is called by the Shader
+  // resource in cases when the final compile / specialization fails
+  void saveArtifacts(const Builder& builder) const;
+
   // No default ctor / no copy
   ShaderManager() = delete;
   ShaderManager(const ShaderManager&) = delete;

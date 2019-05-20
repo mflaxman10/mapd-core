@@ -91,13 +91,14 @@ GlslangWrapper::~GlslangWrapper() {
   glslang::FinalizeProcess();
 }
 
-spirv_t GlslangWrapper::glslToSpirv(const std::string& prettyName,
-                                    const std::string& shaderSource,
-                                    const std::string& preamble,
-                                    const std::string& entryPoint,
-                                    const ShaderStage shaderStage,
-                                    const SubroutineMap& funcRebindMap,
-                                    const bool automapLocations) {
+GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
+    const std::string& prettyName,
+    const std::string& shaderSource,
+    const std::string& preamble,
+    const std::string& entryPoint,
+    const ShaderStage shaderStage,
+    const SubroutineMap& funcRebindMap,
+    const bool automapLocations) {
   // These may become function parameters in the future so using constexpr
   // instead of #defines
   constexpr bool use_vulkan_rules = false;
@@ -114,6 +115,7 @@ spirv_t GlslangWrapper::glslToSpirv(const std::string& prettyName,
   std::array<int, 2> lengths{static_cast<int>(preamble.size()),
                              static_cast<int>(shaderSource.size())};
   spirv_t rtn_spirv;
+  std::string error_string;
 
   shader->setStringsWithLengths(strings.data(), lengths.data(), 2);
   if (!entryPoint.empty()) {
@@ -134,12 +136,13 @@ spirv_t GlslangWrapper::glslToSpirv(const std::string& prettyName,
   if (!shader->parse(&_resources, 100, ECoreProfile, false, false, messages, _includer)) {
     // Just log the error but don't throw yet. This allows ShaderManager to save artifacts
     // and handle the error
-    LOG(ERROR) << "Error parsing shader \"" << prettyName << "\":\n"
-               << shader->getInfoLog() << "\nPreamble:\n"
-               << preamble << "End Preamble\n"
-               << "\nShader Source:\n"
-               << shaderSource << "\nEnd Shader Source\n";
-    return rtn_spirv;
+    error_string =
+        "Error parsing shader \"" + prettyName + "\":\n" + shader->getInfoLog() + "\n";
+#ifndef NDEBUG
+    error_string += "Preamble:\n" + preamble + "End Preamble\n" + "\nShader Source:\n" +
+                    shaderSource + "\nEnd Shader Source\n";
+#endif
+    return {rtn_spirv, error_string};
   }
 
   if (!funcRebindMap.empty()) {
@@ -150,20 +153,28 @@ spirv_t GlslangWrapper::glslToSpirv(const std::string& prettyName,
 
   program->addShader(shader.get());
 
+  // From this point on the Program must be destroyed before Shaders so we'll
+  // explicitly null it before returning but just let TShaders go out of scope
+
   if (!program->link(messages)) {
-    LOG(ERROR) << "Error linking shader program:\n" << program->getInfoLog();
-    return rtn_spirv;
+    error_string = "Error merging shader IR for shader \"" + prettyName + "\":\n" +
+                   program->getInfoLog();
+    program = nullptr;
+    return {rtn_spirv, error_string};
   }
 
   if (!program->getIntermediate(shader_stage)) {
-    LOG(ERROR) << "Error generating IR for shader program:\n" << program->getInfoLog();
-    return rtn_spirv;
+    error_string =
+        "Error getting IR for shader \"" + prettyName + "\":\n" + program->getInfoLog();
+    program = nullptr;
+    return {rtn_spirv, error_string};
   }
 
   if (!program->buildReflection()) {
-    LOG(ERROR) << "Error building reflection data for shader program:\n"
-               << program->getInfoLog();
-    return rtn_spirv;
+    error_string = "Error building reflection for shader \"" + prettyName + "\":\n" +
+                   program->getInfoLog();
+    program = nullptr;
+    return {rtn_spirv, error_string};
   }
 
   if (dump_AST) {
@@ -173,6 +184,11 @@ spirv_t GlslangWrapper::glslToSpirv(const std::string& prettyName,
   spv::SpvBuildLogger spv_logger;
   glslang::GlslangToSpv(*program->getIntermediate(shader_stage), rtn_spirv, &spv_logger);
 
+  if (rtn_spirv.empty()) {
+    error_string = "Spirv generation from IR failed for shader \"" + prettyName +
+                   "\":\n" + spv_logger.getAllMessages();
+  }
+
   if (dump_spv_build_log) {
     LOG(INFO) << "Spirv build log:";
     LOG(INFO) << spv_logger.getAllMessages();
@@ -180,17 +196,8 @@ spirv_t GlslangWrapper::glslToSpirv(const std::string& prettyName,
 
   // cleanup and check result before returning
   program = nullptr;
-  shader = nullptr;
 
-  RUNTIME_EX_ASSERT(
-      !rtn_spirv.empty(),
-      "Spirv generation from IR failed. Spirv build log: " + spv_logger.getAllMessages());
-  return rtn_spirv;
-}
-
-void GlslangWrapper::outputSpvBin(const spirv_t& spirv,
-                                  const std::string& filename) const {
-  glslang::OutputSpvBin(spirv, filename.c_str());
+  return {rtn_spirv, error_string};
 }
 
 }  // namespace GfxDriver

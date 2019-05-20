@@ -567,25 +567,34 @@ spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
 
   // Generate spirv
   std::string pretty_name = library_item_to_filename(impl->_libraryItem);
-  impl->_cache.spirv = _glslangWrapper->glslToSpirv(pretty_name,
-                                                    glsl_string,
-                                                    spirv_shader_header + local_preamble,
-                                                    impl->_entryPoint,
-                                                    impl->_shaderStage,
-                                                    func_rebind_map,
-                                                    true);
+  auto compile_result = _glslangWrapper->glslToSpirv(pretty_name,
+                                                     glsl_string,
+                                                     spirv_shader_header + local_preamble,
+                                                     impl->_entryPoint,
+                                                     impl->_shaderStage,
+                                                     func_rebind_map,
+                                                     true);
 
-  // TODO(scb): formalize spirv-opt pass / reflection
   spirv_t opt_spirv;
+
+  // Check if the spirv blob is empty
+  if (!compile_result.first.empty()) {
+    impl->_cache.spirv = std::move(compile_result.first);
+
+    // TODO(scb): formalize spirv-opt pass / reflection
 #if USE_SPIRV_OPT
-  // TODO(scb): decide if we want to keep both the vanilla and optimized spirv around.
-  // For now we only keep one, and just return vanilla vs optimized based on the
-  // build flag.
-  // Will resolve this with formal support for spirv-opt [BE-2779]
-  if (!impl->_cache.spirv.empty()) {
+    // TODO(scb): decide if we want to keep both the vanilla and optimized spirv around.
+    // For now we only keep one, and just return vanilla vs optimized based on the
+    // build flag.
+    // Will resolve this with formal support for spirv-opt [BE-2779]
     impl->_cache.spirv = optimize_spirv(impl->_cache.spirv);
-  }
 #endif
+  } else {
+#ifndef NDEBUG
+    // Write all artifacts on error with debug builds
+    saveArtifacts = true;
+#endif
+  }
 
   // TODO(scb): expose env controlled file saving for internal usage [BE-3515]
   if (saveArtifacts || (impl->_requires & Builder::Requires::kSaveArtifacts)) {
@@ -597,8 +606,12 @@ spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
   }
 
   // Check if the spirv is empty. We do this last so we can save any useful artifacts
-  // for debugging first
-  RUNTIME_EX_ASSERT(!impl->_cache.spirv.empty(), "Error generating Spir-V");
+  // for debugging first. CompileResult should contain useful error log info, but handle
+  // the empty case too.
+  RUNTIME_EX_ASSERT(!impl->_cache.spirv.empty(),
+                    compile_result.second.empty()
+                        ? "Error generating Spir-V for \"" + pretty_name + "\""
+                        : compile_result.second);
   impl->_cache.isValid = true;
 
 #if 0
@@ -609,6 +622,17 @@ spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
 #endif
 
   return impl->_cache.spirv;
+}
+
+void ShaderManager::saveArtifacts(const Builder& builder) const {
+  auto impl = dynamic_cast<const BuilderImpl*>(&builder);
+  CHECK(impl);
+
+  auto basename = library_item_to_filename(impl->_libraryItem);
+  _serializeBuilder(builder, basename);
+
+  write_spirv_artifacts(
+      impl->_cache.glsl, impl->_cache.spirv, spirv_t(), basename, ArtifactType::kAll);
 }
 
 ShaderManager::BuilderShPtr ShaderManager::createBuilder(
@@ -694,8 +718,7 @@ void ShaderManager::_serializeBuilder(const Builder& builder,
   const auto impl = dynamic_cast<const BuilderImpl*>(&builder);
   CHECK(impl);
 
-  struct passwd* pw = getpwuid(getuid());
-  std::string fullpath(std::string(pw->pw_dir) + "/temp/" + filename + ".builder");
+  std::string fullpath(get_artifact_path() + filename + ".builder");
   std::fstream file;
   file.open(fullpath, std::fstream::out);
   if (!file.is_open()) {

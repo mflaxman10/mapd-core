@@ -1,4 +1,5 @@
 #include "PendingExecutionClosure.h"
+#include "DistributedQueryUtils.h"
 
 #include <boost/algorithm/string/join.hpp>
 
@@ -11,6 +12,7 @@ PendingExecutionClosure::PendingExecutionClosure(
     : ra_(ra)
     , id_(id)
     , crt_subquery_idx_(-1)
+    , crt_query_step_idx_(-1)
     , ra_executor_(std::move(ra_executor))
     , rel_alg_eo_(rel_alg_eo)
     , col_range_cache_(ra_executor_->computeColRangesCache(ra.get()))
@@ -132,26 +134,65 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
         col_ranges, string_dictionary_generations, table_generations);
   }
   const auto subqueries = ra_executor_->getSubqueries();
-  if (crt_subquery_idx_ >= static_cast<ssize_t>(subqueries.size())) {
-    CHECK_EQ(static_cast<ssize_t>(subqueries.size()), crt_subquery_idx_);
-    auto result = ra_executor_->executeRelAlgQueryFirstStep(
-        ra_.get(), rel_alg_eo_.co, rel_alg_eo_.eo, rel_alg_eo_.render_info);
-    result.is_outermost_query = true;
-    return result;
+  if (crt_subquery_idx_ < static_cast<ssize_t>(subqueries.size())) {
+    // TODO(adb): extend the multi-step framework to subqueries
+    const auto subquery_ed_list =
+        get_execution_descriptors(subqueries[crt_subquery_idx_]->getRelAlg());
+    return ra_executor_->executeRelAlgQueryFirstStep(subquery_ed_list.front(),
+                                                     rel_alg_eo_.co,
+                                                     rel_alg_eo_.eo,
+                                                     rel_alg_eo_.render_info);
   }
-  return ra_executor_->executeRelAlgQueryFirstStep(
-      subqueries[crt_subquery_idx_]->getRelAlg(),
-      rel_alg_eo_.co,
-      rel_alg_eo_.eo,
-      rel_alg_eo_.render_info);
+  ++crt_query_step_idx_;
+  CHECK_GE(crt_subquery_idx_, static_cast<ssize_t>(subqueries.size()));
+
+  const auto ed_list = get_execution_descriptors(ra_.get());
+  CHECK_LT(crt_query_step_idx_, static_cast<ssize_t>(ed_list.size()));
+
+  auto result = ra_executor_->executeRelAlgQueryFirstStep(ed_list[crt_query_step_idx_],
+                                                          rel_alg_eo_.co,
+                                                          rel_alg_eo_.eo,
+                                                          rel_alg_eo_.render_info);
+  if (crt_query_step_idx_ < static_cast<ssize_t>(ed_list.size()) - 1) {
+    NodeCanRunOnAggregatorVisitor visitor;
+    for (size_t i = crt_query_step_idx_ + 1; i < ed_list.size(); i++) {
+      // Check to see if we can execute subsequent query steps on the aggregator
+      // Note that the aggregator will also perform this check, so no additional
+      // communication to the aggregator is neccessary
+      if (visitor.visit(ed_list[i].getBody())) {
+        crt_query_step_idx_++;
+        continue;
+      } else {
+        break;
+      }
+    }
+  }
+  if (crt_query_step_idx_ == static_cast<ssize_t>(ed_list.size()) - 1) {
+    result.is_outermost_query = true;
+  }
+  return result;
 }
 
 void PendingExecutionClosure::setCurrentSubqueryResult(
     const std::shared_ptr<const ExecutionResult> result) {
   CHECK_GE(crt_subquery_idx_, 0);
   const auto subqueries = ra_executor_->getSubqueries();
-  CHECK_LT(crt_subquery_idx_, static_cast<ssize_t>(subqueries.size()));
-  subqueries[crt_subquery_idx_]->setExecutionResult(result);
+  if (crt_subquery_idx_ < static_cast<ssize_t>(subqueries.size())) {
+    subqueries[crt_subquery_idx_]->setExecutionResult(result);
+  } else {
+    auto ed_list = get_execution_descriptors(ra_.get());
+    CHECK_LT(crt_query_step_idx_, static_cast<ssize_t>(ed_list.size()));
+    auto ra_node = ed_list[crt_query_step_idx_].getBody();
+
+    CHECK(result);
+    step_results_owned_.push_back(result);
+    const auto temp_table_id = -(ra_node->getId());
+    // Remove the existing query result and replace it with the broadcasted, aggregated
+    // query result
+    ra_executor_->eraseFromTemporaryTables(temp_table_id);
+    ra_executor_->addTemporaryTable(-(ra_node->getId()),
+                                    step_results_owned_.back()->getRows());
+  }
 }
 
 PendingExecutionClosure* PendingExecutionClosure::getClosureById(const int64_t query_id) {

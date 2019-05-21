@@ -69,6 +69,7 @@ class PendingExecutionClosure {
   const std::shared_ptr<const RelAlgNode> ra_;
   const int64_t id_;
   ssize_t crt_subquery_idx_;
+  ssize_t crt_query_step_idx_;
   std::unique_ptr<RelAlgExecutor> ra_executor_;
   RelAlgExecutionOptions rel_alg_eo_;
   AggregatedColRange col_range_cache_;
@@ -77,6 +78,8 @@ class PendingExecutionClosure {
   std::unique_ptr<ScopeGuard> leaf_execution_cleanup_;
   std::mutex
       current_step_mutex_;  // a closure cannot be safely destroyed during executeNextStep
+
+  std::vector<std::shared_ptr<const ExecutionResult>> step_results_owned_;
 
   static std::unordered_map<int64_t, std::unique_ptr<PendingExecutionClosure>>
       pending_queries_;

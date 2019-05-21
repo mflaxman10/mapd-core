@@ -56,7 +56,7 @@ class GLTexture2d : public Texture2d {
 
   void getPixels(const PixelFormat pixelFormat,
                  void* pixelData,
-                 const uint64_t bufferSize);
+                 const uint64_t bufferSize) override;
 
   void getPixels(const uint32_t width,
                  const uint32_t height,

@@ -15,7 +15,7 @@ class Texture2d : public Resource {
                      PixelFormat pixelFormat,
                      uint32_t num_samples = 1,
                      TextureSamplerState samplerState = TextureSamplerState());
-  virtual ~Texture2d();
+  ~Texture2d() override;
 
   uint32_t getWidth() const;
   uint32_t getHeight() const;

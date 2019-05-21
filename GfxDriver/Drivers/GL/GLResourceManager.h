@@ -30,9 +30,9 @@ class GLResourceManager : public ResourceManager {
 
   // TODO(scb): Due to the way SymbolMark manages its shaders, GLShader MUST
   // be a shared_ptr for now.
-  GLShaderShPtr createShader(ShaderManager::BuilderShPtrVector& builders);
+  GLShaderShPtr createShader(ShaderManager::BuilderShPtrVector& builders) override;
 
-  GLShaderShPtr cloneShader(GLShader& src, const DeviceContext& targetDevice);
+  GLShaderShPtr cloneShader(GLShader& src, const DeviceContext& targetDevice) override;
 
   Texture2d* createTexture2d(const std::string& resourceTrackingString,
                              uint32_t width,
@@ -40,7 +40,7 @@ class GLResourceManager : public ResourceManager {
                              PixelFormat pixelFormat,
                              uint32_t numSamples = 1,
                              TextureSamplerState samplerState = TextureSamplerState(),
-                             const void* pixelData = nullptr);
+                             const void* pixelData = nullptr) override;
 
   Texture2dArray* createTexture2dArray(
       const std::string& resourceTrackingString,
@@ -49,66 +49,67 @@ class GLResourceManager : public ResourceManager {
       uint32_t depth,
       PixelFormat pixelFormat,
       uint32_t numSamples = 1,
-      TextureSamplerState samplerState = TextureSamplerState());
+      TextureSamplerState samplerState = TextureSamplerState()) override;
 
-  GLFramebufferShPtr createFramebuffer(const GLFramebufferAttachmentMap& attachments);
+  GLFramebufferShPtr createFramebuffer(
+      const GLFramebufferAttachmentMap& attachments) override;
 
   GLIndexBufferShPtr createIndexBuffer(
       GLIndexBuffer::IndexType indexType = GLIndexBuffer::IndexType::UNSIGNED_INT,
       BufferAccessType accessType = BufferAccessType::kHostVisible,
-      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic) override;
 
   GLIndexBufferShPtr createIndexBuffer(
       uint64_t numBytes,
       GLIndexBuffer::IndexType indexType = GLIndexBuffer::IndexType::UNSIGNED_INT,
       BufferAccessType accessType = BufferAccessType::kHostVisible,
-      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic) override;
 
   GLIndexBufferShPtr createIndexBuffer(
       const std::vector<uint16_t>& items,
       BufferAccessType accessType = BufferAccessType::kHostVisible,
-      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic) override;
 
   GLIndexBufferShPtr createIndexBuffer(
       const std::vector<uint32_t>& items,
       BufferAccessType accessType = BufferAccessType::kHostVisible,
-      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic) override;
 
   GLIndirectDrawVertexBufferShPtr createIndirectDrawVertexBuffer(
       BufferAccessType accessType = BufferAccessType::kHostVisible,
-      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic) override;
 
   GLIndirectDrawVertexBufferShPtr createIndirectDrawVertexBuffer(
       uint64_t numBytes,
       BufferAccessType accessType = BufferAccessType::kHostVisible,
-      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic) override;
 
   GLIndirectDrawVertexBufferShPtr createIndirectDrawVertexBuffer(
       const std::vector<IndirectDrawVertexData>& items,
       BufferAccessType accessType = BufferAccessType::kHostVisible,
-      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic) override;
 
   GLIndirectDrawIndexBufferShPtr createIndirectDrawIndexBuffer(
       BufferAccessType accessType = BufferAccessType::kHostVisible,
-      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic) override;
 
   GLIndirectDrawIndexBufferShPtr createIndirectDrawIndexBuffer(
       uint64_t numBytes,
       BufferAccessType accessType = BufferAccessType::kHostVisible,
-      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic) override;
 
   GLIndirectDrawIndexBufferShPtr createIndirectDrawIndexBuffer(
       const std::vector<IndirectDrawIndexData>& items,
       BufferAccessType accessType = BufferAccessType::kHostVisible,
-      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic) override;
 
   GLVertexBufferShPtr createVertexBuffer(
       BufferAccessType accessType = BufferAccessType::kHostVisible,
-      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic) override;
   GLVertexBufferShPtr createVertexBuffer(
       uint64_t numBytes,
       BufferAccessType accessType = BufferAccessType::kHostVisible,
-      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
+      BufferAccessFreq accessFreq = BufferAccessFreq::kStatic) override;
 
   // See note in GLPixelBuffer2d.h about future refactoring into a general Staging
   // resource
@@ -116,49 +117,49 @@ class GLResourceManager : public ResourceManager {
       uint32_t width,
       uint32_t height,
       PixelFormat pixelFormat,
-      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
+      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic) override;
 
   GLPixelBuffer2dShPtr createReadPixelBuffer2d(
       uint32_t width,
       uint32_t height,
       PixelFormat pixelFormat,
       void* pixelData,
-      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
+      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic) override;
 
   GLUniformBufferShPtr createUniformBuffer(
       BufferAccessType accessType = BufferAccessType::kHostVisible,
-      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
+      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic) override;
 
   GLUniformBufferShPtr createUniformBuffer(
       uint64_t numBytes,
       BufferAccessType accessType = BufferAccessType::kHostVisible,
-      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
+      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic) override;
 
   GLShaderStorageBufferShPtr createShaderStorageBuffer(
       BufferAccessType accessType = BufferAccessType::kHostVisible,
-      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
+      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic) override;
 
   GLShaderStorageBufferShPtr createShaderStorageBuffer(
       uint64_t numBytes,
       BufferAccessType accessType = BufferAccessType::kHostVisible,
-      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
+      BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic) override;
 
-  GLVertexArrayShPtr createVertexArray();
+  GLVertexArrayShPtr createVertexArray() override;
   GLVertexArrayShPtr createVertexArray(
       const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
-      const GLIndexBufferShPtr& iboPtr = nullptr);
+      const GLIndexBufferShPtr& iboPtr = nullptr) override;
   GLVertexArrayShPtr createVertexArray(
       const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-      const GLIndexBufferShPtr& iboPtr = nullptr);
+      const GLIndexBufferShPtr& iboPtr = nullptr) override;
 
   GLVertexArrayShPtr createInstancingVertexArray(
       const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
       const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
       const uint32_t numInstancesPerAttr = 1,
-      const GLIndexBufferShPtr& instancedIboPtr = nullptr);
+      const GLIndexBufferShPtr& instancedIboPtr = nullptr) override;
 
-  void destroyTexture2d(Texture2d* texPtr);
-  void destroyTexture2dArray(Texture2dArray* texArrayPtr);
+  void destroyTexture2d(Texture2d* texPtr) override;
+  void destroyTexture2dArray(Texture2dArray* texArrayPtr) override;
 
   const ResourceShPtr getSharedResourcePtr(const Resource* rsrc) const;
   ResourceShPtr getSharedResourcePtr(const Resource* rsrc);

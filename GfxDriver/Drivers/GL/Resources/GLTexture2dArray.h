@@ -79,14 +79,14 @@ class GLTexture2dArray : public Texture2dArray {
                         const PixelFormat pixelFormat,
                         const void* pixelData,
                         const uint32_t startx = 0,
-                        const uint32_t starty = 0);
+                        const uint32_t starty = 0) override;
 
   void getPixels(const PixelFormat pixelFormat,
                  void* pixelData,
-                 const uint64_t bufferSize);
+                 const uint64_t bufferSize) override;
 
  private:
-  void _initResource();
+  void _initResource() override;
   void _cleanupResource() final;
   void _validateTexture(Texture2d* texture);
   void _makeEmpty() final;

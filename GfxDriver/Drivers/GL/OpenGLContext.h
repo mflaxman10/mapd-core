@@ -33,7 +33,7 @@ class OpenGLContext : public DeviceContext {
 
   // DeviceContext
   //
-  ResourceManager& getResourceManager() const;
+  ResourceManager& getResourceManager() const override;
 
   // Capabilities
 

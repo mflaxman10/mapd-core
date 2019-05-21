@@ -27,7 +27,7 @@ using namespace Simba::DSI;
 ULTablePrivMetadataSource::ULTablePrivMetadataSource(
     DSIMetadataRestrictions& in_restrictions,
     std::string table,
-    boost::shared_ptr<MapDPersistentClient> client,
+    mapd::shared_ptr<MapDPersistentClient> client,
     std::string catalog,
     std::string schema)
     : DSIMetadataSource(in_restrictions), m_hasStartedFetch(false) {
@@ -116,7 +116,7 @@ bool ULTablePrivMetadataSource::Move(DSIDirection in_direction,
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULTablePrivMetadataSource::InitializeData(
     std::string table,
-    boost::shared_ptr<MapDPersistentClient> client,
+    mapd::shared_ptr<MapDPersistentClient> client,
     std::string catalog,
     std::string schema) {
   m_columns.reserve(5);

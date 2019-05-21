@@ -45,7 +45,7 @@ class ULQueryExecutor : public Simba::DSI::IQueryExecutor {
                   bool in_isInsert,
                   std::string in_insertTable,
                   bool in_isParameterized,
-                  boost::shared_ptr<MapDPersistentClient> client,
+                  mapd::shared_ptr<MapDPersistentClient> client,
                   std::string query,
                   simba_int32 maxRows);
 
@@ -367,7 +367,7 @@ class ULQueryExecutor : public Simba::DSI::IQueryExecutor {
   } MAPD_PARAM;
 
   typedef struct {
-    boost::shared_ptr<std::string>(value);
+    mapd::shared_ptr<std::string>(value);
     std::string stringValue;
   } MAPD_PUSHED_PARAM;
 
@@ -386,7 +386,7 @@ class ULQueryExecutor : public Simba::DSI::IQueryExecutor {
   simba_string m_insertTable;
 
   // MapD Thrift Client.
-  boost::shared_ptr<MapDPersistentClient> m_client;
+  mapd::shared_ptr<MapDPersistentClient> m_client;
 
   // MapDClient session ID.
 

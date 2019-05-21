@@ -1,6 +1,8 @@
 #include "pch.h"
 
+#include <boost/core/ignore_unused.hpp>
 #include "base_tble.h"
+
 Base_tble::~Base_tble() {}
 
 Table_tt2::Table_tt2(L_connection& conn)
@@ -29,7 +31,7 @@ void Table_tt2::create_table() {
 void Table_tt2::load_data(int num_rows) {
   Local_Handle hstmt(SQL_HANDLE_STMT);
   hstmt.allocate(dr_conn.get_connection());
-  int l_int = 0;
+
   for (int lint = 0; lint < num_rows; ++lint) {
     std::wstringstream ss;
     ss << L"insert into tt_2 values (" << m_small_int << "," << lint << "," << m_big_int
@@ -107,7 +109,7 @@ void Table_tt2::min_bind_data() {
 
 void Table_tt2::bind_param(Local_Handle& hstmt, Param_type param_type) {
   SQLSMALLINT p_type = std::underlying_type<Param_type>::type(param_type);
-  unsigned int i = 1;
+  SQLSMALLINT i = 1;
   RETCODE rc = SQLBindParameter(hstmt,
                                 i++,
                                 p_type,
@@ -146,7 +148,7 @@ void Table_tt2::bind_param(Local_Handle& hstmt, Param_type param_type) {
 }
 
 void Table_tt2::bind_col(Local_Handle& hstmt) {
-  unsigned int i = 1;
+  SQLSMALLINT i = 1;
   RETCODE rc = SQLBindCol(hstmt, i++, SQL_C_SSHORT, &m_small_int, sizeof(m_small_int), 0);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 
@@ -227,7 +229,7 @@ void Table_tt3::min_bind_data() {}
 
 void Table_tt3::bind_param(Local_Handle& hstmt, Param_type param_type) {
   SQLSMALLINT p_type = std::underlying_type<Param_type>::type(param_type);
-  unsigned int i = 1;
+  SQLSMALLINT i = 1;
 
   // RETCODE rc = SQLBindParameter(hstmt, i++, p_type,  SQL_C_SSHORT,  SQL_SMALLINT,  0,
   // 0,   &m_small_int,  sizeof(m_small_int), 0);  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS,
@@ -280,7 +282,7 @@ void Table_tt3::bind_param(Local_Handle& hstmt, Param_type param_type) {
 }
 
 void Table_tt3::bind_col(Local_Handle& hstmt) {
-  unsigned int i = 1;
+  SQLSMALLINT i = 1;
   // RETCODE rc = SQLBindCol(hstmt, i++, SQL_C_SSHORT, &m_small_int, sizeof(m_small_int),
   // 0);  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 
@@ -394,10 +396,13 @@ void Table_tt4::max_bind_data() {}
 
 void Table_tt4::min_bind_data() {}
 
-void Table_tt4::bind_param(Local_Handle& hstmt, Param_type param_type) {}
+void Table_tt4::bind_param(Local_Handle& hstmt, Param_type param_type) {
+  boost::ignore_unused(hstmt);
+  boost::ignore_unused(param_type);
+}
 
 void Table_tt4::bind_col(Local_Handle& hstmt) {
-  int i = 1;
+  SQLSMALLINT i = 1;
   RETCODE rc =
       SQLBindCol(hstmt, i++, SQL_WCHAR, &m_point[0], m_point.size(), &m_point_len);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);

@@ -141,7 +141,7 @@ class ULConnection : public Simba::DSI::DSIConnection {
 
   bool validate_ee_conection();
 
-  boost::shared_ptr<MapDPersistentClient> m_client;
+  mapd::shared_ptr<MapDPersistentClient> m_client;
 
   // MapD session ID.
   // TSessionId m_SessionId;

@@ -27,7 +27,7 @@ using namespace Simba::DSI;
 ULColumnsMetadataSource::ULColumnsMetadataSource(
     DSIMetadataRestrictions& in_restrictions,
     std::string table,
-    boost::shared_ptr<MapDPersistentClient> client,
+    mapd::shared_ptr<MapDPersistentClient> client,
     simba_wstring catalog,
     simba_wstring schema)
     : DSIMetadataSource(in_restrictions), m_hasStartedFetch(false) {
@@ -208,7 +208,7 @@ bool ULColumnsMetadataSource::Move(DSIDirection in_direction,
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULColumnsMetadataSource::InitializeData(
     std::string table,
-    boost::shared_ptr<MapDPersistentClient> client,
+    mapd::shared_ptr<MapDPersistentClient> client,
     simba_wstring catalog,
     simba_wstring schema) {
   m_columns.reserve(3);

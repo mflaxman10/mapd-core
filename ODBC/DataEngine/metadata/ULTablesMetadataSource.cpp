@@ -23,7 +23,7 @@ using namespace Simba::DSI;
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ULTablesMetadataSource::ULTablesMetadataSource(
     DSIMetadataRestrictions& in_restrictions,
-    boost::shared_ptr<MapDPersistentClient> client,
+    mapd::shared_ptr<MapDPersistentClient> client,
     simba_wstring catalog,
     simba_wstring schema)
     : DSIMetadataSource(in_restrictions), m_hasStartedFetch(false) {
@@ -102,10 +102,9 @@ bool ULTablesMetadataSource::Move(DSIDirection in_direction,
 // Private
 // =========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-void ULTablesMetadataSource::InitializeData(
-    boost::shared_ptr<MapDPersistentClient> client,
-    simba_wstring catalog,
-    simba_wstring schema) {
+void ULTablesMetadataSource::InitializeData(mapd::shared_ptr<MapDPersistentClient> client,
+                                            simba_wstring catalog,
+                                            simba_wstring schema) {
   //	m_Tables.reserve(25);
   SQLTablesInfo tableInfo;
 

@@ -32,7 +32,7 @@ class ULTablesMetadataSource : public Simba::DSI::DSIMetadataSource {
   ///
   /// @param in_restrictions      Restrictions that may be applied to the metadata table
   ULTablesMetadataSource(Simba::DSI::DSIMetadataRestrictions& in_restrictions,
-                         boost::shared_ptr<MapDPersistentClient> client,
+                         mapd::shared_ptr<MapDPersistentClient> client,
                          simba_wstring catalog,
                          simba_wstring schema);
 
@@ -71,7 +71,7 @@ class ULTablesMetadataSource : public Simba::DSI::DSIMetadataSource {
   // Private
   // =====================================================================================
  private:
-  void InitializeData(boost::shared_ptr<MapDPersistentClient> client,
+  void InitializeData(mapd::shared_ptr<MapDPersistentClient> client,
                       simba_wstring catalog,
                       simba_wstring schema);
 

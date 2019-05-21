@@ -63,10 +63,10 @@ std::string test_and_throw(std::string file_name,
                            Local_Handle& hndle,
                            RETCODE rc,
                            RETCODE ref_rc1,
-                           RETCODE ref_rc2) throw(std::runtime_error) {
+                           RETCODE ref_rc2) {
   if (rc == ref_rc1 || rc == ref_rc2) {
     if (rc == SQL_SUCCESS_WITH_INFO) {
-      return get_sql_details(hndle, rc);
+      return get_sql_details(hndle);
     }
     return "";
   }
@@ -89,13 +89,13 @@ std::string test_and_throw(std::string file_name,
       break;
   }
 
-  err_msg << get_sql_details(hndle, rc);
+  err_msg << get_sql_details(hndle);
   std::runtime_error ex(err_msg.str());
   std::cout << err_msg.str() << std::endl;
   throw(ex);
 }
 
-std::string get_sql_details(Local_Handle& hdle, SQLRETURN rc) {
+std::string get_sql_details(Local_Handle& hdle) {
   std::array<SQLWCHAR, SQL_SQLSTATE_SIZE + 1> sqlstate;
   std::array<SQLWCHAR, SQL_MAX_MESSAGE_LENGTH + 1> buffer;
   std::stringstream msg;

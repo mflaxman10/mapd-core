@@ -418,7 +418,7 @@ TEST(ODBCTests, Test04_SQLGetInfo) {
                   &return_bytes);
   ASSERT_EQ(rc, SQL_SUCCESS);
   std::wstring dbname_str(const_cast<SQLWCHAR*>(&dbname[0]));
-  ASSERT_EQ(dbname_str, L"omnisci");
+  ASSERT_EQ(dbname_str, L"mapd");
 }
 
 /*
@@ -436,9 +436,9 @@ TEST(ODBCTests, Test05_SQLTablePrivileges) {
 
   sqlTablePrivileges(dr_conn, bt_tble2.tablename());
   sqlTablePrivileges(dr_conn, std::string(""));
-  // Table_tt3 bt_tble3(dr_conn);
-  // bt_tble3.create_table();
-  // sqlTablePrivileges(dr_conn, std::string(""));
+  Table_tt3 bt_tble3(dr_conn);
+  bt_tble3.create_table();
+  sqlTablePrivileges(dr_conn, std::string(""));
 }
 void sqlTablePrivileges(Driver_connection& dr_conn, std::string input_table_name) {
   Local_Handle hstmt(SQL_HANDLE_STMT);
@@ -856,7 +856,7 @@ int fn_p(int target, int sleep_time) {
 
   Local_Handle hstmt(SQL_HANDLE_STMT);
   hstmt.allocate(dr_conn.get_connection());
-  unsigned int i = 1;
+  SQLSMALLINT i = 1;
   if (sleep_time > 0) {
     std::this_thread::sleep_for(std::chrono::seconds(sleep_time));
   }
@@ -880,7 +880,7 @@ int fn_p(int target, int sleep_time) {
   rc = SQLBindCol(hstmt, i++, SQL_C_DOUBLE, &l_double, sizeof(l_double), 0);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
   std::wstring sql_statement =
-      L"select * from tt2 where p_int = " + std::to_wstring(target);
+      L"select * from tt_2 where p_int = " + std::to_wstring(target);
   rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statement.c_str()), SQL_NTS);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
   rc = SQLFetch(hstmt);

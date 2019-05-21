@@ -64,7 +64,7 @@ ULQueryExecutor::ULQueryExecutor(ILogger* in_log,
                                  bool in_isInsert,
                                  std::string in_insertTable,
                                  bool in_isParameterized,
-                                 boost::shared_ptr<MapDPersistentClient> client,
+                                 mapd::shared_ptr<MapDPersistentClient> client,
                                  std::string query,
                                  simba_int32 maxRows)
     : m_log(in_log), m_isParameterized(in_isParameterized), m_results(new DSIResults()) {
@@ -255,7 +255,7 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
   ostringstream convert;
 
   if (sqldata->IsNull()) {
-    pParam.value = boost::shared_ptr<std::string>(new std::string("NULL"));
+    pParam.value = mapd::shared_ptr<std::string>(new std::string("NULL"));
     pParam.stringValue = "'";
     m_pushedParams.push(pParam);
     return;
@@ -270,7 +270,7 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
           reinterpret_cast<const simba_char*>(in_paramSrc->GetInputData(outLen));
       strcpy(buf, cStr);
       buf[outLen] = '\0';
-      pParam.value = boost::shared_ptr<std::string>(new std::string(buf));
+      pParam.value = mapd::shared_ptr<std::string>(new std::string(buf));
       pParam.stringValue = "'";
       m_pushedParams.push(pParam);
       break;
@@ -285,7 +285,7 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
             reinterpret_cast<const simba_int8*>(in_paramSrc->GetInputData(outLen));
         convert << *simbaInt;
       }
-      pParam.value = boost::shared_ptr<std::string>(new std::string(convert.str()));
+      pParam.value = mapd::shared_ptr<std::string>(new std::string(convert.str()));
       pParam.stringValue = "";
       break;
     }
@@ -299,7 +299,7 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
             reinterpret_cast<const simba_uint16*>(in_paramSrc->GetInputData(outLen));
         convert << *simbaInt;
       }
-      pParam.value = boost::shared_ptr<std::string>(new std::string(convert.str()));
+      pParam.value = mapd::shared_ptr<std::string>(new std::string(convert.str()));
       pParam.stringValue = "";
       break;
     }
@@ -313,7 +313,7 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
             reinterpret_cast<const simba_uint32*>(in_paramSrc->GetInputData(outLen));
         convert << *simbaInt;
       }
-      pParam.value = boost::shared_ptr<std::string>(new std::string(convert.str()));
+      pParam.value = mapd::shared_ptr<std::string>(new std::string(convert.str()));
       pParam.stringValue = "";
       break;
     }
@@ -327,7 +327,7 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
             reinterpret_cast<const simba_uint64*>(in_paramSrc->GetInputData(outLen));
         convert << *simbaInt;
       }
-      pParam.value = boost::shared_ptr<std::string>(new std::string(convert.str()));
+      pParam.value = mapd::shared_ptr<std::string>(new std::string(convert.str()));
       pParam.stringValue = "";
       break;
     }
@@ -335,7 +335,7 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
       const simba_double32* sFloat =
           reinterpret_cast<const simba_double32*>(in_paramSrc->GetInputData(outLen));
       convert << *sFloat;
-      pParam.value = boost::shared_ptr<std::string>(new std::string(convert.str()));
+      pParam.value = mapd::shared_ptr<std::string>(new std::string(convert.str()));
       pParam.stringValue = "";
       break;
     }
@@ -344,7 +344,7 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
       const simba_double64* sDouble =
           reinterpret_cast<const simba_double64*>(in_paramSrc->GetInputData(outLen));
       convert << *sDouble;
-      pParam.value = boost::shared_ptr<std::string>(new std::string(convert.str()));
+      pParam.value = mapd::shared_ptr<std::string>(new std::string(convert.str()));
       pParam.stringValue = "";
       break;
     }
@@ -353,28 +353,28 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
       const TDWExactNumericType* tdwNumeric =
           reinterpret_cast<const TDWExactNumericType*>(in_paramSrc->GetInputData(outLen));
       pParam.value =
-          boost::shared_ptr<std::string>(new std::string(tdwNumeric->ToString()));
+          mapd::shared_ptr<std::string>(new std::string(tdwNumeric->ToString()));
       pParam.stringValue = "'";
       break;
     }
     case SQL_DATE: {
       const TDWDate* dt =
           reinterpret_cast<const TDWDate*>(in_paramSrc->GetInputData(outLen));
-      pParam.value = boost::shared_ptr<std::string>(new std::string(dt->ToString()));
+      pParam.value = mapd::shared_ptr<std::string>(new std::string(dt->ToString()));
       pParam.stringValue = "'";
       break;
     }
     case SQL_TIME: {
       const TDWTime* tm =
           reinterpret_cast<const TDWTime*>(in_paramSrc->GetInputData(outLen));
-      pParam.value = boost::shared_ptr<std::string>(new std::string(tm->ToString()));
+      pParam.value = mapd::shared_ptr<std::string>(new std::string(tm->ToString()));
       pParam.stringValue = "'";
       break;
     }
     case SQL_TIMESTAMP: {
       const TDWTimestamp* ts =
           reinterpret_cast<const TDWTimestamp*>(in_paramSrc->GetInputData(outLen));
-      pParam.value = boost::shared_ptr<std::string>(new std::string(ts->ToString()));
+      pParam.value = mapd::shared_ptr<std::string>(new std::string(ts->ToString()));
       pParam.stringValue = "'";
       break;
     }
@@ -575,10 +575,10 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   IParamSourceVector inputParamSources;
   IParameterSource* ips;
   int pIndex = 0;
-  boost::shared_ptr<std::string> str_val;
+  mapd::shared_ptr<std::string> str_val;
   simba_unsigned_native pIterSize = in_inputParamSetIter->GetParameterSetCount();
-  boost::shared_ptr<TColumnData> tcoldata;
-  boost::shared_ptr<TColumn> pTcol;
+  mapd::shared_ptr<TColumnData> tcoldata;
+  mapd::shared_ptr<TColumn> pTcol;
   std::vector<TColumn> tcolVec;
   std::tm tm_struct;
   time_t t;
@@ -609,7 +609,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
 
   // tcolVec.reserve(m_paramCount);
   for (i = 0; i < m_paramCount; i++) {
-    pTcol = boost::shared_ptr<TColumn>(new TColumn());
+    pTcol = mapd::shared_ptr<TColumn>(new TColumn());
     tcolVec.push_back(*pTcol);
   }
 
@@ -637,7 +637,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
               const simba_char* cStr = reinterpret_cast<const simba_char*>(inputData);
               strcpy(buf, cStr);
               buf[inputLength] = '\0';
-              str_val = boost::shared_ptr<std::string>(new std::string(buf));
+              str_val = mapd::shared_ptr<std::string>(new std::string(buf));
               tcolVec[i].data.str_col.push_back(*str_val);
               break;
             }
@@ -761,7 +761,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
           convert.str("");
           ips = inputParamSources[i];
           if (ips->IsPushedValue()) {
-            boost::shared_ptr<std::string> p = m_pushedParams.front().value;
+            mapd::shared_ptr<std::string> p = m_pushedParams.front().value;
             std::string* str = reinterpret_cast<std::string*>(p.get());
             mapd_param.value = *str;
             mapd_param.stringValue = m_pushedParams.front().stringValue;

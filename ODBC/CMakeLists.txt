@@ -2,17 +2,18 @@ cmake_minimum_required(VERSION 3.7)
 
 # Copied from main product CMakeLists.txt
 set(MAPD_VERSION_MAJOR "4")
-set(MAPD_VERSION_MINOR "6")
+set(MAPD_VERSION_MINOR "7")
 set(MAPD_VERSION_PATCH "0")
 set(MAPD_VERSION_EXTRA "prod")
 
 set(MAPD_VERSION_ODBC_MAJOR "3")
-set(MAPD_VERSION_ODBC_MINOR "14")
-set(MAPD_VERSION_ODBC_PATCH "001")
+set(MAPD_VERSION_ODBC_MINOR "15")
+set(MAPD_VERSION_ODBC_PATCH "000")
 set(MAPD_VERSION_ODBC_EXTRA "0000")
 set(MAPD_VERSION_ODBC_RAW "${MAPD_VERSION_ODBC_MAJOR}.${MAPD_VERSION_ODBC_MINOR}.${MAPD_VERSION_ODBC_PATCH}.${MAPD_VERSION_ODBC_EXTRA}")
 if(MSVC)
   add_definitions( -DUNICODE -D_UNICODE -DSIMBA -DNDEBUG -D_LIB -DSIMBA)
+  add_compile_options(/W4)
   if("${MAPD_VERSION_EXTRA}" STREQUAL "dev")
 	  set(CMAKE_BUILD_TYPE "Debug")
     set(RELEASE_TYPE "debug")
@@ -23,6 +24,7 @@ if(MSVC)
   # BITNESS is used in windows Simba find package 
 else()
   add_definitions( -DICU_STATIC=1 -DSQL_ASYNC_DBC_NOT_CAPABLE=0 -DSQL_ASYNC_DBC_CAPABLE=1 -DSIZEOF_LONG_INT=8)
+  add_compile_options(-Wall -Wextra -Wpedantic)
   set(CMAKE_FIND_LIBRARY_SUFFIXES .lib .a ${CMAKE_FIND_LIBRARY_SUFFIXES})
   set(Boost_USE_STATIC_LIBS ON)
   set(OPENSSL_USE_STATIC_LIBS ON)
@@ -137,6 +139,7 @@ include_directories(
     ${Thrift_INCLUDE_DIRS}
 )
 
+add_definitions("-DTHRIFT_PACKAGE_VERSION=\"${Thrift_VERSION}\"")
 if(MSVC)
   set(odbc_source_files
       ${odbc_source_files}
@@ -192,6 +195,7 @@ endif()
 
 enable_testing()
 include_directories(ThirdParty/googletest)
+add_definitions("-D_SILENCE_TR1_NAMESPACE_DEPRECATION_WARNING")
 add_subdirectory(ThirdParty/googletest)
 add_subdirectory(odbc_test)
 add_subdirectory(examples)

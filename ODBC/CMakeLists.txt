@@ -11,11 +11,12 @@ set(MAPD_VERSION_ODBC_MINOR "15")
 set(MAPD_VERSION_ODBC_PATCH "000")
 set(MAPD_VERSION_ODBC_EXTRA "0000")
 set(MAPD_VERSION_ODBC_RAW "${MAPD_VERSION_ODBC_MAJOR}.${MAPD_VERSION_ODBC_MINOR}.${MAPD_VERSION_ODBC_PATCH}.${MAPD_VERSION_ODBC_EXTRA}")
+set(CMAKE_CXX_STANDARD 14)
 if(MSVC)
   add_definitions( -DUNICODE -D_UNICODE -DSIMBA -DNDEBUG -D_LIB -DSIMBA)
   add_compile_options(/W4)
   if("${MAPD_VERSION_EXTRA}" STREQUAL "dev")
-	  set(CMAKE_BUILD_TYPE "Debug")
+    set(CMAKE_BUILD_TYPE "Debug")
     set(RELEASE_TYPE "debug")
   else()
     set(CMAKE_BUILD_TYPE "Release")
@@ -32,7 +33,6 @@ else()
   if(${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -static-libgcc -static-libstdc++")
   endif()
-  set(CMAKE_CXX_STANDARD 14)
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wno-unused-local-typedefs -D__GCC_HAVE_SYNC_COMPARE_AND_SWAP_1=1 -D__GCC_HAVE_SYNC_COMPARE_AND_SWAP_2=1 -D__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4=1 -D__GCC_HAVE_SYNC_COMPARE_AND_SWAP_8=1 -D__STDC_LIMIT_MACROS -D__STDC_CONSTANT_MACROS")
 endif()
 
@@ -48,6 +48,10 @@ if(MSVC)
 else()
   set(ODBC_TARGET "OmniSciODBC")
 endif()
+
+# RapidJSON
+include_directories(../ThirdParty/rapidjson)
+add_definitions(-DRAPIDJSON_HAS_STDSTRING)
 
 find_package(Simba REQUIRED)
 find_package(OpenSSL REQUIRED)
@@ -82,10 +86,10 @@ add_custom_command(
         ${CMAKE_BINARY_DIR}/gen-cpp/mapd_types.cpp
         ${CMAKE_BINARY_DIR}/gen-cpp/completion_hints_constants.cpp
         ${CMAKE_BINARY_DIR}/gen-cpp/completion_hints_types.cpp
-	${CMAKE_BINARY_DIR}/gen-cpp/serialized_result_set_constants.cpp
+        ${CMAKE_BINARY_DIR}/gen-cpp/serialized_result_set_constants.cpp
         ${CMAKE_BINARY_DIR}/gen-cpp/serialized_result_set_types.cpp
         ${CMAKE_BINARY_DIR}/gen-cpp/common_constants.cpp
-${CMAKE_BINARY_DIR}/gen-cpp/common_types.cpp
+        ${CMAKE_BINARY_DIR}/gen-cpp/common_types.cpp
     COMMAND ${Thrift_EXECUTABLE}
     ARGS -gen cpp -r -o ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}/../mapd.thrift)
 list(APPEND ADDITIONAL_MAKE_CLEAN_FILES ${CMAKE_BINARY_DIR}/gen-cpp/)
@@ -123,11 +127,14 @@ set(odbc_source_files
     DataEngine/ULQueryExecutor.cpp
     ${CMAKE_SOURCE_DIR}/../Shared/ThriftClient.cpp
     ${CMAKE_SOURCE_DIR}/../Utils/Regexp.cpp
+    ${CMAKE_SOURCE_DIR}/../Shared/base64.cpp
+    ${CMAKE_SOURCE_DIR}/../ThirdParty/cpp_jwt/ec_processor.cpp
     DataEngine/ULResultSet.cpp)
 
 include_directories(
     ${CMAKE_SOURCE_DIR}
     ${CMAKE_SOURCE_DIR}/..
+    ${CMAKE_SOURCE_DIR}/../ThirdParty
     ${CMAKE_BINARY_DIR}
     Resources
     Core

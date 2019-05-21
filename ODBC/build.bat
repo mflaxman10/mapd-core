@@ -66,8 +66,8 @@ copy OmniSciODBC32.dll c:\PROGRA~1\OmniSci\ODBC\libs
 copy OmniSciODBC64.dll c:\PROGRA~1\OmniSci\ODBC\libs
 cd %1
 
-:: Filter out tests 10a and 10b
 xxx64\odbc_test\odbc_test --host "forge.mapd.com" --port 9091  --gtest_filter="-*10*"
+xxx32\odbc_test\odbc_test --host "forge.mapd.com" --port 9091  --gtest_filter="-*10*"
 goto endend
 
 :err

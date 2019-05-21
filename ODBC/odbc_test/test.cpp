@@ -897,13 +897,15 @@ TEST(ODBCTests, Test12_parallel) {
   Table_tt2 bt_tble(dr_conn);
   bt_tble.create_table();
   // Loads a 1000 records into the table, with p_int values from 0 to 999.
-  bt_tble.load_data(1000);
-  std::cout << "load done\n";
-  std::array<std::future<int>, 10> futures;
-  // Start 10 tasks each with their own connection to the
+  constexpr unsigned int num_rec = 1000;
+  bt_tble.load_data(num_rec);
+  constexpr int num_threads = 10;
+  constexpr unsigned int thread_sleep = 1;
+  std::array<std::future<int>, num_threads> futures;
+  // Start num_threads tasks each with their own connection to the
   // database.
   for (int target = 0; target < futures.size(); target++) {
-    futures[target] = std::async(std::launch::async, fn_p, target, 10);
+    futures[target] = std::async(std::launch::async, fn_p, target, thread_sleep);
   }
   for (int target = 0; target < futures.size(); target++)
     futures[target].get();

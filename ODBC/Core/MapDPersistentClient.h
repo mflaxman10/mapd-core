@@ -45,6 +45,7 @@ class MapDPersistentClient {
   void load_table_binary_columnar(const std::string& table_name,
                                   const std::vector<TColumn>& cols);
 
+  void get_license_claims(TLicenseInfo& license_info, const std::string& nonce);
   mapd::shared_ptr<apache::thrift::transport::TTransport> m_transport;
   mapd::shared_ptr<MapDClient> m_mapd_client;
 

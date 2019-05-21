@@ -9,6 +9,13 @@
 #include "ULConnection.h"
 #include "MapDPersistentClient.h"
 #undef BOOST_HAS_PRAGMA_DETECT_MISMATCH
+#include <openssl/bio.h>
+#include <openssl/ec.h>
+#include <openssl/ecdsa.h>
+#include <openssl/err.h>
+#include <openssl/evp.h>
+#include <openssl/pem.h>
+#include <rapidjson/document.h>
 #include <boost/algorithm/string.hpp>
 #include <boost/numeric/conversion/cast.hpp>
 #include <regex>
@@ -23,6 +30,12 @@
 #if !defined(SERVERTARGET) && (defined(WIN32) || defined(_WIN64))
 #include "ULConnectionDialog.h"
 #endif
+
+#include <array>
+#include <iostream>
+#include <random>
+#include "Shared/base64.h"
+#include "cpp_jwt/ec_processor.h"
 
 using namespace Simba::UltraLight;
 using namespace Simba::DSI;
@@ -220,7 +233,7 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
   simba_string version;
   m_client.reset(new MapDPersistentClient(m_server, m_port, ca, protocol, m_log));
   m_client->connect(m_uid, m_pwd, m_database);
-  if (!validate_ee_conection()) {
+  if (!validate_ee_connection()) {
     Disconnect();
     ULTHROW(DIAG_INVALID_AUTH_SPEC, L"OMInvalidLicense");
   }
@@ -550,11 +563,93 @@ void ULConnection::SetConnectionPropertyValues() {
   ;  // Set at connect time only.
 }
 
-bool ULConnection::validate_ee_conection() {
+bool validate_jwt(const std::vector<std::string>& claims,
+                  std::string nonce,
+                  ILogger* m_log) {
+  static std::string ecPubOmniSci =
+      "-----BEGIN PUBLIC KEY-----\n"
+      "MIGbMBAGByqGSM49AgEGBSuBBAAjA4GGAAQBH2N6dNG3vmZPHzoWYUFX2MkLN3nM\n"
+      "0w1AdT2huvfMlWU+qXNu4TzFcUQPbIp/n4hnlJbMsSn+lApTxI9d8LSE0uAAnGH8\n"
+      "Eimz0Do65pAtunajUjQ1rj7spq6JUXo54yaXRORu7olZX8USLA7gpHnbSy/fMdA0\n"
+      "O3/PbZZNMZZ9RvEhgW0=\n"
+      "-----END PUBLIC KEY-----\n";
+
+  for (auto claim : claims) {
+    std::vector<std::string> jwt;
+    boost::split(jwt, claim, boost::is_any_of("."));
+    std::string signature = jwt[2];
+    std::string payload = jwt[0] + "." + jwt[1];
+    rapidjson::Document body;
+    if (body.Parse(mapd::decode_base64(jwt[1])).HasParseError()) {
+      m_log->LogError("MapDDriver",
+                      "ULConnection",
+                      "Enterprise (EE) validation",
+                      "Invalid JWT body parse error");
+      return false;
+    }
+    if (!body.HasMember("nonce") || !body["nonce"].IsString()) {
+      m_log->LogError("MapDDriver",
+                      "ULConnection",
+                      "Enterprise (EE) validation",
+                      "Invalid JWT content parse error 1");
+      return false;
+    }
+    if (body["nonce"].GetString() != nonce) {
+      m_log->LogError("MapDDriver",
+                      "ULConnection",
+                      "Enterprise (EE) validation",
+                      "Invalid JWT conent parse error 2");
+      return false;
+    }
+
+    rapidjson::Document header;
+    if (header.Parse(mapd::decode_base64(jwt[0])).HasParseError()) {
+      m_log->LogError("MapDDriver",
+                      "ULConnection",
+                      "Enterprise (EE) validation",
+                      "Invalid JWT header parse error");
+      return false;
+    }
+    if (!header.HasMember("alg") || !header["alg"].IsString()) {
+      m_log->LogError("MapDDriver",
+                      "ULConnection",
+                      "Enterprise (EE) validation",
+                      "Invalid JWT algorithm");
+      return false;
+    }
+    if (header["alg"].GetString() != std::string("ES512")) {
+      std::string err = "Invalid JWT encryption supplied [" +
+                        std::string(header["alg"].GetString()) + "]";
+      m_log->LogError(
+          "MapDDriver", "ULConnection", "Enterprise (EE) validation", err.c_str());
+      return false;
+    }
+    bool trim_nulls = false;
+    std::string decoded_signature = mapd::decode_base64_uri(signature, trim_nulls);
+    if (!ec_verify(payload, decoded_signature, ecPubOmniSci)) {
+      m_log->LogError("MapDDriver",
+                      "ULConnection",
+                      "Enterprise (EE) validation",
+                      "Invalid signature");
+      return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+bool ULConnection::validate_ee_connection() {
   TServerStatus status;
   m_client->get_server_status(status);
   if ("ee" != status.edition) {
     return false;
   }
-  return true;
+  TLicenseInfo license_info;
+  std::string nonce = std::to_string(std::random_device()());
+  m_client->get_license_claims(license_info, nonce);
+  try {
+    return validate_jwt(license_info.claims, nonce, m_log);
+  } catch (std::runtime_error rE) {
+    throw rE;
+  }
 }

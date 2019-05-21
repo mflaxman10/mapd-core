@@ -1059,12 +1059,12 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
 
   if (regex_search(query, convertEx)) {
     query = regex_replace(query, convertPrefixEx, "cast ( ");
-    for (i = 0; i < tc_size; i++)
-      query = regex_replace(query, regex(tc[i].odbcEx), tc[i].sql);
+    for (size_t index = 0; index < tc_size; index++)
+      query = regex_replace(query, regex(tc[index].odbcEx), tc[index].sql);
   }
   if (regex_search(query, extractEx)) {
-    for (i = 0; i < ec_size; i++)
-      query = regex_replace(query, regex(ec[i].odbcEx), ec[i].sql);
+    for (size_t index = 0; index < ec_size; index++)
+      query = regex_replace(query, regex(ec[index].odbcEx), ec[index].sql);
   }
 
   //  If the extract query is extract (dow), add 1 to the result to

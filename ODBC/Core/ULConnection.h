@@ -139,7 +139,7 @@ class ULConnection : public Simba::DSI::DSIConnection {
       Simba::DSI::DSIConnSettingResponseMap& out_connectionSettings,
       bool in_allowEmpty = true);
 
-  bool validate_ee_conection();
+  bool validate_ee_connection();
 
   mapd::shared_ptr<MapDPersistentClient> m_client;
 

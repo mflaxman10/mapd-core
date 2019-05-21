@@ -1,16 +1,17 @@
 #include "MapDPersistentClient.h"
-#include <thrift/Thrift.h>
-#include <sstream>
-#include "Communication_method.h"
-#include "UltraLight.h"
-#include "gen-cpp/MapD.h"
 
+#include <sstream>
+
+#include <thrift/Thrift.h>
 #include <thrift/protocol/TBinaryProtocol.h>
 #include <thrift/protocol/TJSONProtocol.h>
 #include <thrift/transport/TBufferTransports.h>
 #include <thrift/transport/TSocket.h>
+
 #include "Communication_method.h"
 #include "Shared/ThriftClient.h"
+#include "UltraLight.h"
+#include "gen-cpp/MapD.h"
 
 using namespace Simba;
 using namespace UltraLight;
@@ -58,10 +59,10 @@ mapd::shared_ptr<TProtocol> get_protocol(
  * up is required.
  *
  * Such a reconnection will also change the TSessionID (session number).
- * The new session id needs to be updated; previously the  calling programs A
+ * The new session id needs to be updated; previously the  calling programs
  * kept a copy of the session id and it was passed in and out via a parameter.
- * This led to unnecessary copies spread through the code base.  With change BE-3136
- * the session id has been encapsulated within this class.
+ * This led to unnecessary copies spread through the code base.  With change
+ * BE-3136 the session id has been encapsulated within this class.
  *
  */
 std::map<std::string, MapDPersistentClient::Protocol_type> MapDPersistentClient::lookup{
@@ -107,9 +108,9 @@ void MapDPersistentClient::connect() {
 }
 
 /*
- * set_connection establishes the underlying thrift requirements for a connection
- * 'stitching' them together into a connection.  It doesn't do the connection at the
- * application level
+ * set_connection establishes the underlying thrift requirements for a
+ * connection 'stitching' them together into a connection.  It doesn't
+ * do the connection at the application level
  *
  */
 void MapDPersistentClient::set_connection() {
@@ -142,10 +143,10 @@ void MapDPersistentClient::disconnect() {
 }
 
 /*
- * Note on design.  Rather than push the doMethodCall function out in the calling
- * code and potential removed the following methods, I opted to keep these 'stubs'
- * which were already present as it makes debugging simpler and limits the scope of the
- * change
+ * Note on design.  Rather than push the doMethodCall function out in the
+ * calling code and potential removed the following methods, I opted to
+ * keep these 'stubs' which were already present as it makes debugging
+ * simpler and limits the scope of the change
  */
 void MapDPersistentClient::load_table_binary_columnar(const std::string& _return,
                                                       const std::vector<TColumn>& cols) {
@@ -203,5 +204,11 @@ void MapDPersistentClient::get_db_objects_for_grantee(std::vector<TDBObject>& _r
 void MapDPersistentClient::get_server_status(TServerStatus& _return) {
   doMethodCall(this, [this, &_return]() {
     m_mapd_client->get_server_status(_return, m_sessionId);
+  });
+}
+void MapDPersistentClient::get_license_claims(TLicenseInfo& _return,
+                                              const std::string& nonce) {
+  doMethodCall(this, [this, &_return, nonce]() {
+    m_mapd_client->get_license_claims(_return, m_sessionId, nonce);
   });
 }

@@ -18,12 +18,10 @@
 #include <xmltooling/util/ParserPool.h>
 #include <xmltooling/validation/Validator.h>
 #include <boost/algorithm/string/trim.hpp>
-#include <boost/archive/iterators/base64_from_binary.hpp>
-#include <boost/archive/iterators/binary_from_base64.hpp>
-#include <boost/archive/iterators/transform_width.hpp>
 #include <fstream>
 #include <sstream>
 #include "Catalog/Catalog.h"
+#include "Shared/base64.h"
 
 using namespace opensaml;
 using namespace opensaml::saml2;
@@ -123,18 +121,6 @@ void SamlServer::login(std::string& username, const std::string& saml_response_b
   }
 }
 
-// code from
-// https://stackoverflow.com/questions/7053538/how-do-i-encode-a-string-to-base64-using-only-boost
-// NOTE (max): most likely opensaml has a way to decode from base64 into saml response or
-// at least into XML, but I couldn't find one.
-static inline std::string decode64(const std::string& val) {
-  using namespace boost::archive::iterators;
-  using It = transform_width<binary_from_base64<std::string::const_iterator>, 8, 6>;
-  return boost::algorithm::trim_right_copy_if(
-      std::string(It(std::begin(val)), It(std::end(val))),
-      [](char c) { return c == '\0'; });
-}
-
 static std::vector<std::string> getGroups(const saml2::Assertion* assertion) {
   std::vector<std::string> groups;
   XMLCh* attribute_name = XMLString::transcode("Groups");
@@ -157,7 +143,7 @@ bool SamlServer::authenticate_user(std::string& user_name,
                                    const std::string& saml_response_base64,
                                    std::vector<std::string>& saml_roles) {
   // parse assertion from string
-  std::string response_str = decode64(saml_response_base64);
+  std::string response_str = mapd::decode_base64(saml_response_base64);
   std::stringstream ss(response_str);
 
   try {

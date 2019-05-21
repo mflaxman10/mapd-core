@@ -12,19 +12,19 @@
 #include <boost/regex.hpp>
 #include "Catalog/Catalog.h"
 
-LdapServer::LdapServer() {
+LdapServer::LdapServer() : authMetadata_(nullptr) {
   LOG(INFO) << "No LDAP server defined, will not attempt to authenticate via ldap";
   ldapInUse = false;
 }
 
-LdapServer::LdapServer(const AuthMetadata& authMetadata) : ldapInUse(false) {
+LdapServer::LdapServer(const AuthMetadata& authMetadata)
+    : authMetadata_(&authMetadata), ldapInUse(false) {
   if (authMetadata.uri.empty()) {
     ldapInUse = false;
   } else {
     LOG(INFO) << "LDAP being used for Authentication, uri: " << authMetadata.uri
               << " DN: " << authMetadata.distinguishedName;
     ldapInUse = true;
-    authMetadata_ = authMetadata;
   }
 }
 
@@ -33,11 +33,11 @@ bool LdapServer::inUse() const {
 }
 
 bool LdapServer::isRoleSyncInUse() const {
-  return inUse() && !authMetadata_.ldapQueryUrl.empty();
+  return inUse() && !authMetadata_->ldapQueryUrl.empty();
 }
 
 const std::string& LdapServer::get_superuser_rolename() const {
-  return authMetadata_.ldapSuperUserRole;
+  return authMetadata_->ldapSuperUserRole;
 }
 
 void LdapServer::login(const std::string& username, const std::string& password) {
@@ -66,18 +66,18 @@ bool LdapServer::authenticate_user(const std::string& userName,
   LDAP* ldp;
   int rc, version;
   berval creds;
-  int maxLength = userName.length() + authMetadata_.distinguishedName.length() + 10;
+  int maxLength = userName.length() + authMetadata_->distinguishedName.length() + 10;
   char bind_dn[maxLength];
 
   boost::regex usernameRE("\\$USERNAME");
   std::string userDN =
-      boost::regex_replace(authMetadata_.distinguishedName, usernameRE, userName);
+      boost::regex_replace(authMetadata_->distinguishedName, usernameRE, userName);
   snprintf(bind_dn, maxLength, userDN.c_str(), userName.c_str());
   LOG(INFO) << "User " << userName << " connecting as " << bind_dn;
 
   /* Open LDAP Connection */
   /* Get a handle to an LDAP connection. */
-  rc = ldap_initialize(&ldp, authMetadata_.uri.c_str());
+  rc = ldap_initialize(&ldp, authMetadata_->uri.c_str());
   if (rc != LDAP_SUCCESS) {
     LOG(ERROR) << "ldap_initialize failed " << ldap_err2string(rc);
     return false;
@@ -145,7 +145,7 @@ bool LdapServer::authenticate_user(const std::string& userName,
 
     // add the search portion to the URI
     std::string fullURI =
-        boost::regex_replace(authMetadata_.ldapQueryUrl, usernameRE, userName);
+        boost::regex_replace(authMetadata_->ldapQueryUrl, usernameRE, userName);
 
     config.ldap_version = LDAP_VERSION3;
     timeoutp = NULL;
@@ -199,7 +199,7 @@ bool LdapServer::authenticate_user(const std::string& userName,
         vals = ldap_get_values_len(ldp, res, attribute);
         for (pos = 0; pos < ldap_count_values_len(vals); pos++) {
           std::string s = vals[pos]->bv_val;
-          boost::regex roleRegex(authMetadata_.ldapRoleRegex);
+          boost::regex roleRegex(authMetadata_->ldapRoleRegex);
           boost::smatch result;
           if (boost::regex_search(s, result, roleRegex) && result.size() > 1) {
             std::string submatch(result[1].first, result[1].second);

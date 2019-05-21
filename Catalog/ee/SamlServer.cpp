@@ -38,7 +38,7 @@ static DOMDocument* get_idp_metadata_provider_xml(const std::string& metadata_pa
   return XMLToolingConfig::getConfig().getParser().parse(ss);
 }
 
-SamlServer::SamlServer() {
+SamlServer::SamlServer() : authMetadata_(nullptr) {
   LOG(INFO) << "No SAML SSO server defined, will not attempt to authenticate via SAML";
   samlInUse_ = false;
 }
@@ -50,10 +50,11 @@ SamlServer::~SamlServer() {
   }
 }
 
-SamlServer::SamlServer(const AuthMetadata& authMetadata) : samlInUse_(false) {
+SamlServer::SamlServer(const AuthMetadata& authMetadata)
+    : authMetadata_(&authMetadata), samlInUse_(false) {
   samlInUse_ = false;
-  if (!authMetadata.samlIdpMetadataFile.empty() &&
-      !authMetadata.samlSpTargetUrl.empty()) {
+  if (!authMetadata_->samlIdpMetadataFile.empty() &&
+      !authMetadata_->samlSpTargetUrl.empty()) {
     // init opensaml globals
     XMLToolingConfig::getConfig().log_config();
     XMLToolingConfig::getConfig().init();
@@ -65,11 +66,11 @@ SamlServer::SamlServer(const AuthMetadata& authMetadata) : samlInUse_(false) {
         BEARER_POLICY_RULE, nullptr, false));
     policy_.reset(new SecurityPolicy());
     policy_->getRules().assign(rules_.begin(), rules_.end());
-    sp_url_ = XMLString::transcode(authMetadata.samlSpTargetUrl.c_str());
+    sp_url_ = XMLString::transcode(authMetadata_->samlSpTargetUrl.c_str());
     policy_->getAudiences().push_back(sp_url_);  // NOLINT
     // read IdP metadata from file system via provider (used for authentication later)
     auto md_provider_xml =
-        get_idp_metadata_provider_xml(authMetadata.samlIdpMetadataFile);
+        get_idp_metadata_provider_xml(authMetadata_->samlIdpMetadataFile);
     XercesJanitor<xercesc::DOMDocument> provider_janitor(md_provider_xml);
     try {
       idp_metadata_.reset(SAMLConfig::getConfig().MetadataProviderManager.newPlugin(
@@ -78,7 +79,7 @@ SamlServer::SamlServer(const AuthMetadata& authMetadata) : samlInUse_(false) {
       idp_metadata_->lock();
       // read IdP metadata into XML to get it's entity ID. For some reason we can't do it
       // via idp_metadata_
-      std::ifstream in(authMetadata.samlIdpMetadataFile);
+      std::ifstream in(authMetadata_->samlIdpMetadataFile);
       auto md_xml = XMLToolingConfig::getConfig().getParser().parse(in);
       XercesJanitor<xercesc::DOMDocument> md_janitor(md_xml);
       XMLCh* entity_id_str = XMLString::transcode("entityID");
@@ -105,7 +106,6 @@ SamlServer::SamlServer(const AuthMetadata& authMetadata) : samlInUse_(false) {
     LOG(INFO) << "SAML being used for authentication. IdP: "
               << descriptor_->getEntityID();
     samlInUse_ = true;
-    authMetadata_ = authMetadata;
   }
 }
 
@@ -239,5 +239,5 @@ bool SamlServer::inUse() const {
 }
 
 bool SamlServer::isRoleSyncInUse() const {
-  return inUse() && authMetadata_.samlSyncRoles;
+  return inUse() && authMetadata_->samlSyncRoles;
 }

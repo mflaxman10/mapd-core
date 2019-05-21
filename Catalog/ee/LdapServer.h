@@ -27,7 +27,7 @@ class LdapServer {
   const std::string& get_superuser_rolename() const;
 
  private:
-  AuthMetadata authMetadata_;
+  const AuthMetadata* authMetadata_;
   bool ldapInUse;
 };
 

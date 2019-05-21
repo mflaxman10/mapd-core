@@ -105,7 +105,7 @@ auto CommonFileOperations::duplicateAndRenameCatalog(std::string const& current_
 
 void SysCatalog::init(const std::string& basePath,
                       std::shared_ptr<Data_Namespace::DataMgr> dataMgr,
-                      AuthMetadata authMetadata,
+                      const AuthMetadata& authMetadata,
                       std::shared_ptr<Calcite> calcite,
                       bool is_new_db,
                       bool aggregator,
@@ -116,10 +116,11 @@ void SysCatalog::init(const std::string& basePath,
 
     basePath_ = basePath;
     dataMgr_ = dataMgr;
-    ldap_server_.reset(new LdapServer(authMetadata));
-    rest_server_.reset(new RestServer(authMetadata));
+    authMetadata_ = &authMetadata;
+    ldap_server_.reset(new LdapServer(*authMetadata_));
+    rest_server_.reset(new RestServer(*authMetadata_));
 #ifdef HAVE_SAML
-    saml_server_.reset(new SamlServer(authMetadata));
+    saml_server_.reset(new SamlServer(*authMetadata_));
 #endif /* HAVE_SAML */
     calciteMgr_ = calcite;
     string_dict_hosts_ = string_dict_hosts;
@@ -722,7 +723,13 @@ void SysCatalog::loginImpl(std::string& username,
       }
     }
     if (!saml_succeeded && !ldap_succeeded) {
-      throw std::runtime_error("Invalid credentials.");
+      if (authMetadata_->allowLocalAuthFallback) {
+        if (!checkPasswordForUserImpl(password, username, user_meta)) {
+          throw std::runtime_error("Invalid credentials.");
+        }
+      } else {
+        throw std::runtime_error("Invalid credentials.");
+      }
     }
     getMetadataForUser(username, user_meta);
   } else {
@@ -1125,36 +1132,60 @@ bool SysCatalog::checkPasswordForUser(const std::string& passwd,
                                       UserMetadata& user) {
 #ifdef HAVE_SAML
   if (saml_server_->inUse()) {
-    std::vector<std::string> saml_roles;
-    sys_write_lock write_lock(this);
-    if (saml_server_->authenticate_user(name, passwd, saml_roles) &&
-        getMetadataForUser(name, user)) {
-      return true;
+    try {
+      std::vector<std::string> saml_roles;
+      sys_write_lock write_lock(this);
+      if (saml_server_->authenticate_user(name, passwd, saml_roles) &&
+          getMetadataForUser(name, user)) {
+        return true;
+      }
+      LOG(WARNING) << "SAML login failed";
+    } catch (const std::exception& e) {
+      LOG(WARNING) << "SAML login failed: " << e.what();
+      return false;
     }
   }
 #endif  // HAVE_SAML
 
   if (ldap_server_->inUse()) {
-    std::vector<std::string> ldap_roles;
-    sys_write_lock write_lock(this);
-    if (ldap_server_->authenticate_user(name, passwd, ldap_roles) &&
-        getMetadataForUser(name, user)) {
-      return true;
+    try {
+      std::vector<std::string> ldap_roles;
+      sys_write_lock write_lock(this);
+      if (ldap_server_->authenticate_user(name, passwd, ldap_roles) &&
+          getMetadataForUser(name, user)) {
+        return true;
+      }
+      LOG(WARNING) << "LDAP login failed";
+    } catch (const std::exception& e) {
+      LOG(WARNING) << "LDAP login failed: " << e.what();
+      return false;
     }
   }
 
   if (rest_server_->inUse()) {
     try {
       sys_write_lock write_lock(this);
-      return rest_server_->authenticate_user(name, passwd) &&
-             getMetadataForUser(name, user);
+      if (rest_server_->authenticate_user(name, passwd) &&
+          getMetadataForUser(name, user)) {
+        return true;
+      }
+      LOG(WARNING) << "REST login failed";
     } catch (const std::exception& e) {
-      LOG(ERROR) << "REST authentication failure: " << e.what();
+      LOG(WARNING) << "REST login failed: " << e.what();
       return false;
     }
-  } else {
+  }
+
+  bool remoteAuthInUse =
+#ifdef HAVE_SAML
+      saml_server_->inUse() || ldap_server_->inUse() || rest_server_->inUse();
+#else
+      ldap_server_->inUse() || rest_server_->inUse();
+#endif  // HAVE_SAML
+  if ((remoteAuthInUse && authMetadata_->allowLocalAuthFallback) || !remoteAuthInUse) {
     return checkPasswordForUserImpl(passwd, name, user);
   }
+
   return false;
 }
 
@@ -1179,12 +1210,14 @@ bool SysCatalog::checkPasswordForUserImpl(const std::string& passwd,
     char fake_hash[BCRYPT_HASHSIZE];
     CHECK(bcrypt_gensalt(-1, fake_hash) == 0);
     bcrypt_checkpw(passwd.c_str(), fake_hash);
+    LOG(WARNING) << "Local login failed";
     return false;
   }
   int pwd_check_result = bcrypt_checkpw(passwd.c_str(), user.passwd_hash.c_str());
   // if the check fails there is a good chance that data on disc is broken
   CHECK(pwd_check_result >= 0);
   if (pwd_check_result != 0) {
+    LOG(WARNING) << "Local login failed";
     return false;
   }
   return true;

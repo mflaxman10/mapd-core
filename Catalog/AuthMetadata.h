@@ -35,6 +35,7 @@ struct AuthMetadata {
   std::string samlSpTargetUrl;
   bool samlSyncRoles;
 #endif /* HAVE_SAML */
+  bool allowLocalAuthFallback;
 };
 
 #endif /* AUTHMETADATA_H */

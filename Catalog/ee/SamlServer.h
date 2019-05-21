@@ -35,7 +35,7 @@ class SamlServer {
   bool isRoleSyncInUse() const;
 
  private:
-  AuthMetadata authMetadata_;
+  const AuthMetadata* authMetadata_;
   bool samlInUse_;
   std::unique_ptr<opensaml::saml2md::MetadataProvider> idp_metadata_;
   const opensaml::saml2md::EntityDescriptor* descriptor_ = nullptr;

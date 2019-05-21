@@ -582,6 +582,12 @@ void MapDProgramOptions::fillOptions() {
       po::value<bool>(&authMetadata.samlSyncRoles)->default_value(false),
       "Enable mapping of SAML groups to OmniSci roles. Enterprise only.");
 #endif  // HAVE_SAML
+  help_desc.add_options()("allow-local-auth-fallback",
+                          po::value<bool>(&authMetadata.allowLocalAuthFallback)
+                              ->default_value(false)
+                              ->implicit_value(true),
+                          "Enables fallback to internally-stored login credentials if "
+                          "SAML logins and/or LDAP logins are enabled, but those fail.");
   help_desc.add_options()("cluster",
                           po::value<std::string>(&cluster_file),
                           "Path to data leaves list JSON file. Enterprise only.");
@@ -1045,6 +1051,9 @@ bool MapDProgramOptions::parse_command_line(int argc, char** argv, int& return_c
   LOG(INFO) << " OmniSci Calcite Port  " << mapd_parameters.calcite_port;
   LOG(INFO) << " Enable Calcite view optimize "
             << mapd_parameters.enable_calcite_view_optimize;
+
+  LOG(INFO) << " Allow Local Auth Fallback: "
+            << (authMetadata.allowLocalAuthFallback ? "enabled" : "disabled");
 
   boost::algorithm::trim_if(authMetadata.distinguishedName, boost::is_any_of("\"'"));
   boost::algorithm::trim_if(authMetadata.uri, boost::is_any_of("\"'"));

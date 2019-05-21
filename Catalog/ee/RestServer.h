@@ -13,7 +13,7 @@ class RestServer {
   bool inUse();
 
  private:
-  AuthMetadata authMetadata_;
+  const AuthMetadata* authMetadata_;
   bool restInUse_;
 };
 

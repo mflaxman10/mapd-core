@@ -512,7 +512,7 @@ void MapDLeafHandler::execute_first_step(TStepResult& _return,
                                          const TPendingQuery& pending_query) {
 #ifdef MAPD_EDITION_EE
   // move the semi-persistent locks to make them become auto scoped so that
-  // they will be released but won't be until first_step_result is destructed.
+  // they will be released after first_step_result is destroyed.
   auto chkptlLock2 = std::move(chkptlLock);
   auto executeReadLock2 = std::move(executeReadLock);
   auto readUpdateDeleteLocks2 = std::move(readUpdateDeleteLocks);

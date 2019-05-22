@@ -489,33 +489,42 @@ AggregatedResult LeafAggregator::execute(
     std::vector<TargetInfo> target_infos;
     std::vector<std::future<std::unique_ptr<ResultSet>>> leaf_futures;
     for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-      leaf_futures.emplace_back(
-          std::async(std::launch::async,
-                     [&execution_finished,
-                      &leaves_mutex,
-                      &merge_type,
-                      &node_id,
-                      &pending_queries,
-                      &ra_executor,
-                      &row_desc,
-                      &target_infos,
-                      leaf_idx,
-                      this] {
-                       TStepResult step_result;
-                       const auto& leaf = leaves_[leaf_idx];
-                       leaf->execute_first_step(step_result, pending_queries[leaf_idx]);
-                       auto unserialized_result_set = ResultSet::unserialize(
-                           step_result.serialized_rows, ra_executor.getExecutor());
-                       std::lock_guard<std::mutex> lock(leaves_mutex);
-                       target_infos = unserialized_result_set->getTargetInfos();
-                       if (leaf_idx == 0) {
-                         execution_finished = step_result.execution_finished;
-                         merge_type = step_result.merge_type;
-                         row_desc = step_result.row_desc;
-                         node_id = step_result.node_id;
-                       }
-                       return unserialized_result_set;
-                     }));
+      leaf_futures.emplace_back(std::async(
+          std::launch::async,
+          [&execution_finished,
+           &leaves_mutex,
+           &merge_type,
+           &node_id,
+           &pending_queries,
+           &ra_executor,
+           &row_desc,
+           &target_infos,
+           leaf_idx,
+           this] {
+            TStepResult step_result;
+            const auto& leaf = leaves_[leaf_idx];
+            const auto time_to_execute = measure<>::execution([&]() {
+              leaf->execute_first_step(step_result, pending_queries[leaf_idx]);
+            });
+            std::unique_ptr<ResultSet> unserialized_result_set;
+            const auto time_to_unserialize = measure<>::execution([&]() {
+              unserialized_result_set = ResultSet::unserialize(
+                  step_result.serialized_rows, ra_executor.getExecutor());
+            });
+            LOG(INFO) << "Leaf " << std::to_string(leaf_idx) << " executed in "
+                      << time_to_execute << " ms, unserialized "
+                      << step_result.serialized_rows.buffers_total_size
+                      << " bytes of results in " << time_to_unserialize << " ms.";
+            std::lock_guard<std::mutex> lock(leaves_mutex);
+            target_infos = unserialized_result_set->getTargetInfos();
+            if (leaf_idx == 0) {
+              execution_finished = step_result.execution_finished;
+              merge_type = step_result.merge_type;
+              row_desc = step_result.row_desc;
+              node_id = step_result.node_id;
+            }
+            return unserialized_result_set;
+          }));
     }
     for (auto& leaf_future : leaf_futures) {
       leaf_future.wait();

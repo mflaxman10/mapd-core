@@ -523,7 +523,7 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
     std::string msg = "In-Situ Poly Data Conversion ran out of GPU memory (query rows " +
                       std::to_string(query_row_count) + ", " + e.what() + ")";
     throw std::runtime_error(msg);
-  } catch (::thrust::system_error& e) {
+  } catch (const std::exception& e) {
     std::string msg = "In-Situ Poly Data Conversion suffered an error (query rows " +
                       std::to_string(query_row_count) + ", " + e.what() + ")";
     throw std::runtime_error(msg);
@@ -597,7 +597,7 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
     std::string msg = "In-Situ Poly Data Conversion ran out of GPU memory (valid rows " +
                       std::to_string(row_count) + ", " + e.what() + ")";
     throw std::runtime_error(msg);
-  } catch (::thrust::system_error& e) {
+  } catch (const std::exception& e) {
     std::string msg = "In-Situ Poly Data Conversion suffered an error (valid rows " +
                       std::to_string(row_count) + ", " + e.what() + ")";
     throw std::runtime_error(msg);

@@ -246,10 +246,6 @@ GLShader::CompileResult GLShader::_compileShader(const gl::GLuint shaderId,
                                                  const std::string& entryPoint) {
   CHECK(spirv.size() > 0);
 
-  GLint compiled;
-  std::string error_string;
-  MAPD_CHECK_GL_ERROR(glCompileShader(shaderId));
-
   MAPD_CHECK_GL_ERROR(glShaderBinary(1,
                                      &shaderId,
                                      GL_SHADER_BINARY_FORMAT_SPIR_V,
@@ -258,6 +254,8 @@ GLShader::CompileResult GLShader::_compileShader(const gl::GLuint shaderId,
   MAPD_CHECK_GL_ERROR(glSpecializeShaderARB(
       shaderId, entryPoint.empty() ? "main" : entryPoint.c_str(), 0, nullptr, nullptr));
 
+  GLint compiled;
+  std::string error_string;
   MAPD_CHECK_GL_ERROR(glGetShaderiv(shaderId, GL_COMPILE_STATUS, &compiled));
   if (!compiled) {
     GLint log_length;

@@ -209,6 +209,10 @@ class ShaderManager {
   std::string _extensionStr;
   bool _enableSpirv;
 
+  bool _canSaveArtifacts;
+  bool _alwaysSaveArtifacts;
+  std::string _artifactPath;
+
   GlslangWrapperUqPtr _glslangWrapper;
 
   // <source, preamble>

@@ -179,24 +179,9 @@ class GLShader : public Resource {
   ShaderStorageBlockAttrMap _shaderStorageBlockAttrs;
   AttrMap _vertexAttrs;
 
-  // GLSL stage compilation
-  std::string _getShaderSource(const gl::GLuint shaderId) const;
-  CompileResult _compileShader(const gl::GLuint shaderId, const std::string& shaderSrc);
-  void _initResource(const std::string& vertSrc,
-                     const std::string& fragSrc,
-                     const std::string& geomSrc = "");
-
-  // Spir-V stage specialization
-  CompileResult _compileShader(const gl::GLuint shaderId,
-                               const spirv_t& spirv,
-                               const std::string& entryPoint);
-  void _initResource(const std::array<spirv_t, 3>& spirv,
-                     const std::array<std::string, 3>& entryPoints);
-
-  // Program
-  CompileResult _linkProgram(const gl::GLuint programId);
-
   // Create / destroy GLShader
+  CompileResult _compileShader(ShaderManager::Builder& builder);
+  CompileResult _linkProgram(const gl::GLuint programId);
   void _initResource(ShaderManager::BuilderShPtrVector& builders);
   void _clone(GLShader& dest);
   void _cleanupResource() final;

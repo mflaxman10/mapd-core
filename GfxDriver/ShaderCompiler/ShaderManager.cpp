@@ -5,6 +5,7 @@
 #include "SpirvArtifacts.h"
 
 // string manipulation
+#include <boost/algorithm/string/predicate.hpp>
 #include <boost/algorithm/string/regex.hpp>
 #include <boost/algorithm/string/replace.hpp>
 
@@ -339,6 +340,7 @@ str_itr_range get_function_bounds(std::string& codeStr, const std::string& funcN
   return str_itr_range(signature_range.begin(), last_itr);
 }
 
+// TODO: GLSL version constant. See also spirv-opt and spirv-cross usages
 // TODO: string_view all the things
 constexpr char spirv_shader_header[] = R"(#version 450 core
 #extension GL_EXT_shader_explicit_arithmetic_types : enable
@@ -403,9 +405,29 @@ spirv_t optimize_spirv(const spirv_t& spirv_in) {
 // ShaderManager
 //
 ShaderManager::ShaderManager(LibraryUqPtr library, bool enableSpirv)
-    : _library(std::move(library)), _enableSpirv(enableSpirv) {
+    : _library(std::move(library))
+    , _enableSpirv(enableSpirv)
+    , _canSaveArtifacts(false)
+    , _alwaysSaveArtifacts(false) {
   CHECK(_library);
   _glslangWrapper = std::make_unique<GlslangWrapper>(*_library);
+#ifdef NDEBUG
+  _canSaveArtifacts = false;
+#else   // NDEBUG
+  _artifactPath = get_artifact_path();
+  _canSaveArtifacts = !_artifactPath.empty();
+  LOG_IF(INFO, _canSaveArtifacts) << "Shader artifact path: \"" << _artifactPath << "\"";
+
+  // sanity check artifact setup
+  if (is_always_save_artifacts_enabled()) {
+    LOG(INFO) << "Always save shader artifacts enabled";
+    if (!_canSaveArtifacts) {
+      LOG(WARNING) << "Artifact path is invalid or empty!!!";
+    } else {
+      _alwaysSaveArtifacts = true;
+    }
+  }
+#endif  // NDEBUG
 }
 
 ShaderManager::~ShaderManager() {
@@ -532,8 +554,16 @@ std::string ShaderManager::buildGlsl(Builder& builder, bool saveArtifacts) const
                         _extensionStr + local_preamble + source_base;
   }
 
+  // uniquify UBO suffices (GLSL only)
+  int ubo_suffix = static_cast<int>(builder.getShaderStage()) * 100;
+  while (boost::find_first(impl->_cache.glsl, "<uniqueUboSuffix>")) {
+    boost::replace_first(
+        impl->_cache.glsl, "<uniqueUboSuffix>", std::to_string(ubo_suffix++));
+  }
+
   // Save artifacts if required
-  if (saveArtifacts || (impl->_requires & Builder::Requires::kSaveArtifacts)) {
+  if (_canSaveArtifacts && (saveArtifacts || _alwaysSaveArtifacts ||
+                            (impl->_requires & Builder::Requires::kSaveArtifacts))) {
     _serializeBuilder(builder, library_item_to_filename(impl->_libraryItem));
   }
 
@@ -590,14 +620,12 @@ spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
     impl->_cache.spirv = optimize_spirv(impl->_cache.spirv);
 #endif
   } else {
-#ifndef NDEBUG
     // Write all artifacts on error with debug builds
     saveArtifacts = true;
-#endif
   }
 
-  // TODO(scb): expose env controlled file saving for internal usage [BE-3515]
-  if (saveArtifacts || (impl->_requires & Builder::Requires::kSaveArtifacts)) {
+  if (_canSaveArtifacts && (saveArtifacts || _alwaysSaveArtifacts ||
+                            (impl->_requires & Builder::Requires::kSaveArtifacts))) {
     auto basename = library_item_to_filename(impl->_libraryItem);
     _serializeBuilder(builder, basename);
 
@@ -625,14 +653,16 @@ spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
 }
 
 void ShaderManager::saveArtifacts(const Builder& builder) const {
-  auto impl = dynamic_cast<const BuilderImpl*>(&builder);
-  CHECK(impl);
+  if (_canSaveArtifacts) {
+    auto impl = dynamic_cast<const BuilderImpl*>(&builder);
+    CHECK(impl);
 
-  auto basename = library_item_to_filename(impl->_libraryItem);
-  _serializeBuilder(builder, basename);
+    auto basename = library_item_to_filename(impl->_libraryItem);
+    _serializeBuilder(builder, basename);
 
-  write_spirv_artifacts(
-      impl->_cache.glsl, impl->_cache.spirv, spirv_t(), basename, ArtifactType::kAll);
+    write_spirv_artifacts(
+        impl->_cache.glsl, impl->_cache.spirv, spirv_t(), basename, ArtifactType::kAll);
+  }
 }
 
 ShaderManager::BuilderShPtr ShaderManager::createBuilder(
@@ -688,6 +718,7 @@ SubroutineMap ShaderManager::mergeSubroutineMaps(
   return merged_map;
 }
 
+#ifndef NDEBUG  // prevent unused function warning in Release
 namespace {
 std::string to_string(const BuilderImpl::OpType op) {
   using OpType = BuilderImpl::OpType;
@@ -712,13 +743,21 @@ std::string to_string(const BuilderImpl::OpType op) {
   return "";
 }
 }  // namespace
+#endif
 
 void ShaderManager::_serializeBuilder(const Builder& builder,
                                       const std::string& filename) const {
+#ifndef NDEBUG
+
   const auto impl = dynamic_cast<const BuilderImpl*>(&builder);
   CHECK(impl);
 
-  std::string fullpath(get_artifact_path() + filename + ".builder");
+  if (_artifactPath.empty()) {
+    LOG(WARNING) << "Unable to serialize shader builder, no path is set";
+    return;
+  }
+
+  std::string fullpath(_artifactPath + filename + ".builder");
   std::fstream file;
   file.open(fullpath, std::fstream::out);
   if (!file.is_open()) {
@@ -762,6 +801,7 @@ void ShaderManager::_serializeBuilder(const Builder& builder,
   file << "}\n";
 
   file.close();
+#endif  // NDEBUG
 }
 
 }  // namespace GfxDriver

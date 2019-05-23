@@ -9,6 +9,7 @@
 #include <glog/logging.h>
 
 #include <pwd.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
 #include <fstream>
@@ -17,21 +18,36 @@
 
 namespace GfxDriver {
 
-std::string get_artifact_path() {
-  // TODO(scb): std::filesystem and new logging framework improvements
+constexpr char artifact_path_env_var[] = "OMNISCI_shader_artifact_path";
+constexpr char always_save_artifacts_env_var[] = "OMNISCI_always_save_shader_artifacts";
 
-  auto env = getenv("OMNISCI_shader_artifact_path");
+// TODO(scb): std::filesystem and new logging framework improvements
+std::string get_artifact_path() {
+  auto env = getenv(artifact_path_env_var);
   if (env != nullptr) {
     std::string path(env);
-    if (path.back() != '/') {
-      path.push_back('/');
+
+    // check existence and make sure it's a directory
+    struct stat sb;
+    if (stat(path.c_str(), &sb) == 0 && S_ISDIR(sb.st_mode)) {
+      if (path.back() != '/') {
+        path.push_back('/');
+      }
+      return path;
+    } else {
+#ifndef NDEBUG
+      LOG(WARNING) << "\"" << artifact_path_env_var << "\""
+                   << " environment variable is set but points to an invalid location.";
+#endif
+      path.clear();  // doesn't exist or it's a file
     }
-    return path;
-  } else {
-    // try to save in ~/temp/
-    struct passwd* pw = getpwuid(getuid());
-    return std::string(pw->pw_dir) + "/temp/";
   }
+  return std::string();
+}
+
+bool is_always_save_artifacts_enabled() {
+  auto env = getenv(always_save_artifacts_env_var);
+  return ((env != nullptr) && (env[0] == '1'));
 }
 
 void write_to_file(const std::string& filename,
@@ -54,7 +70,14 @@ void write_spirv_artifacts(const std::string& glslString,
                            const spirv_t& opt_spv,
                            const std::string& baseName,
                            ArtifactType artifacts) {
-  std::string pathed_name = get_artifact_path() + baseName;
+#ifndef NDEBUG
+  std::string path = get_artifact_path();
+  if (path.empty()) {
+    LOG(WARNING) << "Unable to write spir-v artifacts, path is empty";
+    return;
+  }
+
+  std::string pathed_name = path + baseName;
 
   if ((ArtifactType::kGlsl & artifacts) && !glslString.empty()) {
     std::string filename(pathed_name + ".glsl");
@@ -122,6 +145,7 @@ void write_spirv_artifacts(const std::string& glslString,
       }
     }
   }
+#endif  // NDEBUG
 }
 
 }  // namespace GfxDriver

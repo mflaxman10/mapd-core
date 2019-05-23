@@ -22,6 +22,7 @@ void write_spirv_artifacts(const std::string& glslString,
                            const std::string& baseName,
                            ArtifactType artifacts);
 
+bool is_always_save_artifacts_enabled();
 std::string get_artifact_path();
 
 }  // namespace GfxDriver

@@ -126,6 +126,7 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
     const AggregatedColRange& col_ranges,
     const StringDictionaryGenerations& string_dictionary_generations,
     const TableGenerations& table_generations) {
+  INJECT_TIMER(executeNextStep);
   std::lock_guard<std::mutex> current_step_lock(current_step_mutex_);
   std::lock_guard<std::mutex> executor_lock(ra_executor_->getExecutor()->execute_mutex_);
   ++crt_subquery_idx_;

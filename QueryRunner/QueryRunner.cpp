@@ -512,4 +512,40 @@ void run_ddl_statement(const std::string& create_table_stmt,
   }
 }
 
+namespace {
+
+void clear_cpu_memory_distributed(
+    const std::unique_ptr<Catalog_Namespace::SessionInfo>& session) {
+#ifdef MAPD_EDITION_EE
+  auto leaf_aggregator = get_leaf_aggregator();
+  leaf_aggregator->clear_leaf_cpu_memory(session->get_session_id());
+#endif
+}
+
+void clear_gpu_memory_distributed(
+    const std::unique_ptr<Catalog_Namespace::SessionInfo>& session) {
+#ifdef MAPD_EDITION_EE
+  auto leaf_aggregator = get_leaf_aggregator();
+  leaf_aggregator->clear_leaf_gpu_memory(session->get_session_id());
+#endif
+}
+
+}  // namespace
+
+void clear_gpu_memory(const std::unique_ptr<Catalog_Namespace::SessionInfo>& session) {
+  if (Catalog_Namespace::SysCatalog::instance().isAggregator()) {
+    clear_gpu_memory_distributed(session);
+    return;
+  }
+  Catalog_Namespace::SysCatalog::clearGpuMemory();
+}
+
+void clear_cpu_memory(const std::unique_ptr<Catalog_Namespace::SessionInfo>& session) {
+  if (Catalog_Namespace::SysCatalog::instance().isAggregator()) {
+    clear_cpu_memory_distributed(session);
+    return;
+  }
+  Catalog_Namespace::SysCatalog::clearCpuMemory();
+}
+
 }  // namespace QueryRunner

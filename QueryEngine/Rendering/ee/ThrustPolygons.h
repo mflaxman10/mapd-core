@@ -32,9 +32,6 @@ namespace thrust {
 
 class PolygonDataConverter {
  public:
-  PolygonDataConverter() {}
-  ~PolygonDataConverter() {}
-
   //
   // Stage 1
   //
@@ -54,7 +51,8 @@ class PolygonDataConverter {
                      uint32_t render_group_buffer_col_idx,
                      uint32_t& row_count,
                      uint32_t& vert_count,
-                     uint32_t& poly_count);
+                     uint32_t& poly_count,
+                     int8_t* rings_sizes_buffer_base_ptr = nullptr);
 
   //
   // Stage 2
@@ -79,7 +77,10 @@ class PolygonDataConverter {
       const ::QueryRenderer::PolyCudaHandles& cuda_handles,
       std::vector<uint32_t>& active_render_groups,
       std::vector<uint32_t>& num_rows_per_active_render_group,
-      std::vector<uint32_t>& num_polys_per_active_render_group);
+      std::vector<uint32_t>& num_polys_per_active_render_group,
+      int8_t* bounds_buffer_base_ptr = nullptr,
+      int8_t* coords_buffer_base_ptr = nullptr,
+      int8_t* rings_buffer_base_ptr = nullptr);
 
  private:
   // device persistent between the two stages

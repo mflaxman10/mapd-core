@@ -18,8 +18,7 @@ class GLBindState {
   const Texture2d* boundTex2d;
   const Texture2dArray* boundTex2dArray;
   GLVertexBufferWkPtr boundVbo;
-  GLFramebufferWkPtr boundReadFbo;
-  GLFramebufferWkPtr boundDrawFbo;
+  const Framebuffer* boundFbo;
   GLShaderWkPtr boundShader;
   GLVertexArrayWkPtr boundVao;
   GLPixelBuffer2dWkPtr boundReadPbo;
@@ -36,7 +35,7 @@ class GLBindState {
   void bindTexture2d(const Texture2d* texRsrc);
   void bindTexture2dArray(const Texture2dArray* texArrayRsrc);
   void bindVertexBuffer(const GLVertexBufferShPtr& vboRsrc);
-  void bindFramebuffer(const GLFramebufferShPtr& fbRsrc, const FboBind bindType);
+  void bindFramebuffer(const Framebuffer* fbRsrc);
   void bindShader(const GLShaderShPtr& shaderRsrc);
   void bindVertexArray(const GLVertexArrayShPtr& vaoRsrc);
   void bindReadPixelBuffer(const GLPixelBuffer2dShPtr& pboRsrc);
@@ -55,8 +54,8 @@ class GLBindState {
   GLVertexBufferShPtr getBoundVertexBuffer() const;
   bool hasBoundVertexBuffer() const;
 
-  GLFramebufferShPtr getBoundFramebuffer(const FboBind bindType) const;
-  bool hasBoundFramebuffer(const FboBind bindType) const;
+  const Framebuffer* getBoundFramebuffer() const;
+  bool hasBoundFramebuffer() const;
 
   GLShaderShPtr getBoundShader() const;
   bool hasBoundShader() const;

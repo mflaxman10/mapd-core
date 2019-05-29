@@ -51,8 +51,9 @@ class GLResourceManager : public ResourceManager {
       uint32_t numSamples = 1,
       TextureSamplerState samplerState = TextureSamplerState()) override;
 
-  GLFramebufferShPtr createFramebuffer(
-      const GLFramebufferAttachmentMap& attachments) override;
+  Framebuffer* createFramebuffer(
+      const std::string& resourceTrackingString,
+      Framebuffer::AttachmentTextureMap attachmentTextureMap) override;
 
   GLIndexBufferShPtr createIndexBuffer(
       GLIndexBuffer::IndexType indexType = GLIndexBuffer::IndexType::UNSIGNED_INT,
@@ -146,9 +147,6 @@ class GLResourceManager : public ResourceManager {
 
   GLVertexArrayShPtr createVertexArray() override;
   GLVertexArrayShPtr createVertexArray(
-      const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
-      const GLIndexBufferShPtr& iboPtr = nullptr) override;
-  GLVertexArrayShPtr createVertexArray(
       const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
       const GLIndexBufferShPtr& iboPtr = nullptr) override;
 
@@ -160,6 +158,7 @@ class GLResourceManager : public ResourceManager {
 
   void destroyTexture2d(Texture2d* texPtr) override;
   void destroyTexture2dArray(Texture2dArray* texArrayPtr) override;
+  void destroyFramebuffer(Framebuffer* framebufferPtr) override;
 
   const ResourceShPtr getSharedResourcePtr(const Resource* rsrc) const;
   ResourceShPtr getSharedResourcePtr(const Resource* rsrc);

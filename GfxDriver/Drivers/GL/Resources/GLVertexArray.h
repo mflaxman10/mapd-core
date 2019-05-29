@@ -13,7 +13,6 @@ namespace GL {
 
 typedef std::pair<std::string, std::string> VboAttrToShaderAttrPair;
 using VboAttrToShaderAttrList = std::vector<VboAttrToShaderAttrPair>;
-typedef std::map<GLVertexBufferShPtr, VboAttrToShaderAttrList> VboAttrToShaderAttrMap;
 typedef std::pair<GLVertexBufferShPtr, GLBufferLayoutShPtr> VboAndLayoutPair;
 typedef std::pair<GLVertexBufferWkPtr, GLBufferLayoutWkPtr> VboAndLayoutWkPair;
 typedef std::map<VboAndLayoutPair, VboAttrToShaderAttrList> VboLayoutAttrToShaderAttrMap;
@@ -29,9 +28,6 @@ class GLVertexArray : public Resource {
   bool isInstanced() const { return _numInstancesCache.count > 0; }
 
   ResourceHandle getResourceHandle() const final { return _vao; }
-
-  void initialize(const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
-                  const GLIndexBufferShPtr& iboPtr = nullptr);
 
   void initialize(const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
                   const GLIndexBufferShPtr& iboPtr = nullptr);
@@ -58,10 +54,6 @@ class GLVertexArray : public Resource {
 
  private:
   explicit GLVertexArray(const DeviceContext& DeviceCtx);
-
-  explicit GLVertexArray(const DeviceContext& DeviceCtx,
-                         const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
-                         const GLIndexBufferShPtr& iboPtr = nullptr);
 
   explicit GLVertexArray(const DeviceContext& DeviceCtx,
                          const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
@@ -146,8 +138,6 @@ class GLVertexArray : public Resource {
                        gl::GLint currVao,
                        gl::GLint currVbo,
                        gl::GLint currIbo);
-  void _initialize(const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
-                   const GLIndexBufferShPtr& iboPtr);
 
   void _initialize(const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
                    const GLIndexBufferShPtr& iboPtr);

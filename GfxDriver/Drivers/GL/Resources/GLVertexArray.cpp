@@ -16,13 +16,6 @@ GLVertexArray::GLVertexArray(const DeviceContext& deviceCtx)
   _initResource();
 }
 
-GLVertexArray::GLVertexArray(const DeviceContext& deviceCtx,
-                             const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
-                             const GLIndexBufferShPtr& iboPtr)
-    : GLVertexArray(deviceCtx) {
-  _initialize(vboAttrToShaderAttrMap, iboPtr);
-}
-
 GLVertexArray::GLVertexArray(
     const DeviceContext& deviceCtx,
     const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
@@ -251,22 +244,6 @@ uint32_t GLVertexArray::numIndices() const {
   return (ibo ? ibo->numItems() : 0);
 }
 
-void GLVertexArray::initialize(const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
-                               const GLIndexBufferShPtr& iboPtr) {
-  _initialize(vboAttrToShaderAttrMap, iboPtr);
-
-  auto myRsrc = getSharedResourceFromTypePtr(this);
-  CHECK(myRsrc && myRsrc.get() == this);
-
-  for (auto& item : vboAttrToShaderAttrMap) {
-    item.first->_addVertexArray(myRsrc);
-  }
-
-  if (iboPtr) {
-    iboPtr->_addVertexArray(myRsrc);
-  }
-}
-
 void GLVertexArray::initialize(
     const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
     const GLIndexBufferShPtr& iboPtr) {
@@ -355,25 +332,6 @@ void GLVertexArray::_postInitialize(const GLIndexBufferShPtr& iboPtr,
   MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, currIbo));
 
   _setUsable();
-}
-
-void GLVertexArray::_initialize(const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
-                                const GLIndexBufferShPtr& iboPtr) {
-  auto preInitData = _preInitialize();
-  auto shader = std::get<0>(preInitData);
-
-  for (auto& item : vboAttrToShaderAttrMap) {
-    const GLVertexBufferShPtr& vbo = item.first;
-    const VboAttrToShaderAttrList& attrPairs = item.second;
-
-    _setVboLayoutAttrs(shader.get(), std::make_pair(vbo, nullptr), attrPairs);
-  }
-
-  _postInitialize(iboPtr,
-                  std::get<1>(preInitData),
-                  std::get<2>(preInitData),
-                  std::get<3>(preInitData));
-  _setDirtyFlag(false);
 }
 
 void GLVertexArray::_initialize(

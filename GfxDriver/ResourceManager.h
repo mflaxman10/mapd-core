@@ -1,8 +1,7 @@
 #ifndef GFXDRIVER_RESOURCEMANAGER_H_
 #define GFXDRIVER_RESOURCEMANAGER_H_
 
-// @TODO(se) remove these as resources get abstracted
-#include "Drivers/GL/Resources/GLFramebuffer.h"
+// @TODO(se) remove GL resource includes as each gets abstracted
 #include "Drivers/GL/Resources/GLIndexBuffer.h"
 #include "Drivers/GL/Resources/GLIndirectDrawBuffer.h"
 #include "Drivers/GL/Resources/GLPixelBuffer2d.h"
@@ -12,6 +11,9 @@
 #include "Drivers/GL/Resources/GLVertexArray.h"
 #include "Drivers/GL/Resources/GLVertexBuffer.h"
 #include "Drivers/GL/Resources/Types.h"
+
+// retain these full resource includes for those with child classes
+#include <GfxDriver/Resources/Framebuffer.h>
 
 #include "Types.h"
 
@@ -58,8 +60,9 @@ class ResourceManager {
       uint32_t numSamples = 1,
       TextureSamplerState samplerState = TextureSamplerState()) = 0;
 
-  virtual GL::GLFramebufferShPtr createFramebuffer(
-      const GL::GLFramebufferAttachmentMap& attachments) = 0;
+  virtual Framebuffer* createFramebuffer(
+      const std::string& resourceTrackingString,
+      Framebuffer::AttachmentTextureMap attachmentTextureMap) = 0;
 
   virtual GL::GLIndexBufferShPtr createIndexBuffer(
       GL::GLIndexBuffer::IndexType indexType = GL::GLIndexBuffer::IndexType::UNSIGNED_INT,
@@ -153,10 +156,6 @@ class ResourceManager {
   virtual GL::GLVertexArrayShPtr createVertexArray() = 0;
 
   virtual GL::GLVertexArrayShPtr createVertexArray(
-      const GL::VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
-      const GL::GLIndexBufferShPtr& iboPtr = nullptr) = 0;
-
-  virtual GL::GLVertexArrayShPtr createVertexArray(
       const GL::VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
       const GL::GLIndexBufferShPtr& iboPtr = nullptr) = 0;
 
@@ -167,8 +166,8 @@ class ResourceManager {
       const GL::GLIndexBufferShPtr& instancedIboPtr = nullptr) = 0;
 
   virtual void destroyTexture2d(Texture2d* texPtr) = 0;
-
   virtual void destroyTexture2dArray(Texture2dArray* texArrayPtr) = 0;
+  virtual void destroyFramebuffer(Framebuffer* framebufferPtr) = 0;
 
  protected:
   const DeviceContext& _deviceCtx;

@@ -16,6 +16,7 @@ class Texture2d : public Resource {
                      uint32_t num_samples = 1,
                      TextureSamplerState samplerState = TextureSamplerState());
   ~Texture2d() override;
+  Texture2d() = delete;
 
   uint32_t getWidth() const;
   uint32_t getHeight() const;

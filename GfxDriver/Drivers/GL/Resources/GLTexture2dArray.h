@@ -28,6 +28,7 @@ class GLTexture2dArray : public Texture2dArray {
                             uint32_t numSamples = 1,
                             TextureSamplerState samplerState = TextureSamplerState());
   ~GLTexture2dArray() override;
+  GLTexture2dArray() = delete;
 
   ResourceHandle getResourceHandle() const final { return _textureArrayId; }
 

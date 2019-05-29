@@ -15,204 +15,168 @@ using namespace gl;
 namespace GfxDriver {
 namespace GL {
 
+static constexpr std::array<gl::GLenum,
+                            static_cast<size_t>(Framebuffer::Attachment::kCOUNT)>
+    glFramebufferAttachments{{gl::GL_DEPTH_ATTACHMENT,
+                              gl::GL_STENCIL_ATTACHMENT,
+                              gl::GL_DEPTH_STENCIL_ATTACHMENT,
+                              gl::GL_COLOR_ATTACHMENT0,
+                              gl::GL_COLOR_ATTACHMENT1,
+                              gl::GL_COLOR_ATTACHMENT2,
+                              gl::GL_COLOR_ATTACHMENT3}};
+
+gl::GLenum framebufferAttachmentToGLEnum(const Framebuffer::Attachment value) {
+  return glFramebufferAttachments[static_cast<int>(value)];
+}
+
+bool is_color_attachment(const Framebuffer::Attachment attachment) {
+  return attachment == Framebuffer::Attachment::kColor0 ||
+         attachment == Framebuffer::Attachment::kColor1 ||
+         attachment == Framebuffer::Attachment::kColor2 ||
+         attachment == Framebuffer::Attachment::kColor3;
+}
+
 namespace detail {
 
-AttachmentContainer::AttachmentContainer() {
-  // need to initialize the number of color attachments for the system
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_COLOR_ATTACHMENTS, &_maxColorAttachments));
-}
-
-AttachmentContainer::~AttachmentContainer() {}
-
-inline bool AttachmentContainer::isColorAttachment(GLenum attachment,
-                                                   int maxColorAttachments) {
-  return static_cast<int>(attachment) - static_cast<int>(GL_COLOR_ATTACHMENT0) <
-         maxColorAttachments;
-}
-
-bool AttachmentContainer::hasAttachment(GLenum attachment) {
+bool AttachmentManager::hasAttachment(const Framebuffer::Attachment attachment) const {
   return (_attachmentMap.find(attachment) != _attachmentMap.end());
 }
 
-void AttachmentContainer::addAttachment(GLenum attachment, GLuint tex, GLenum target) {
-  MAPD_CHECK_GL_ERROR(glFramebufferTexture2D(GL_FRAMEBUFFER, attachment, target, tex, 0));
-
-  AttachmentData data = {attachment, tex, true};
+void AttachmentManager::addAttachment(const Framebuffer::Attachment attachment) {
+  AttachmentData data = {attachment, true};
   _attachmentMap.insert(data);
-
-  if (isColorAttachment(attachment, _maxColorAttachments)) {
-    _didColorAttachmentsChange = true;
-  }
 }
 
-void AttachmentContainer::removeAttachment(GLenum attachment) {
+void AttachmentManager::removeAttachment(const Framebuffer::Attachment attachment) {
   _attachmentMap.erase(attachment);
-  if (isColorAttachment(attachment, _maxColorAttachments)) {
-    _didColorAttachmentsChange = true;
-  }
 }
 
-void AttachmentContainer::enableAllAttachments() {
+void AttachmentManager::enableAllAttachments() {
   ChangeActive enabled(true);
   for (auto itr = _attachmentMap.begin(); itr != _attachmentMap.end(); ++itr) {
-    if (!itr->active) {
-      _attachmentMap.modify(itr, enabled);
-      if (isColorAttachment(itr->attachmentType, _maxColorAttachments)) {
-        _didColorAttachmentsChange = true;
-      }
-    }
-  }
-}
-
-void AttachmentContainer::disableAllAttachments() {
-  ChangeActive disabled(false);
-  for (auto itr = _attachmentMap.begin(); itr != _attachmentMap.end(); ++itr) {
-    if (itr->active) {
-      _attachmentMap.modify(itr, disabled);
-      if (isColorAttachment(itr->attachmentType, _maxColorAttachments)) {
-        _didColorAttachmentsChange = true;
-      }
-    }
-  }
-}
-
-void AttachmentContainer::enableAttachments(const std::vector<GLenum>& attachments) {
-  ChangeActive enabled(true);
-  for (auto attachment : attachments) {
-    auto itr = _attachmentMap.find(attachment);
-    if (itr != _attachmentMap.end() && !itr->active) {
-      _attachmentMap.modify(itr, enabled);
-
-      if (isColorAttachment(itr->attachmentType, _maxColorAttachments)) {
-        _didColorAttachmentsChange = true;
-      }
-    }
-  }
-}
-
-void AttachmentContainer::disableAttachments(const std::vector<GLenum>& attachments) {
-  ChangeActive disabled(false);
-  for (auto attachment : attachments) {
-    auto itr = _attachmentMap.find(attachment);
-    if (itr != _attachmentMap.end() && itr->active) {
-      _attachmentMap.modify(itr, disabled);
-
-      if (isColorAttachment(itr->attachmentType, _maxColorAttachments)) {
-        _didColorAttachmentsChange = true;
-      }
-    }
-  }
-}
-
-void AttachmentContainer::enableAttachment(GLenum attachment) {
-  ChangeActive enabled(true);
-  auto itr = _attachmentMap.find(attachment);
-  if (itr != _attachmentMap.end() && !itr->active) {
     _attachmentMap.modify(itr, enabled);
+  }
+}
 
-    if (isColorAttachment(itr->attachmentType, _maxColorAttachments)) {
-      _didColorAttachmentsChange = true;
+void AttachmentManager::disableAllAttachments() {
+  ChangeActive disabled(false);
+  for (auto itr = _attachmentMap.begin(); itr != _attachmentMap.end(); ++itr) {
+    _attachmentMap.modify(itr, disabled);
+  }
+}
+
+void AttachmentManager::enableAttachments(
+    const Framebuffer::AttachmentVector& attachments) {
+  ChangeActive enabled(true);
+  for (auto attachment : attachments) {
+    auto itr = _attachmentMap.find(attachment);
+    if (itr != _attachmentMap.end()) {
+      _attachmentMap.modify(itr, enabled);
     }
   }
 }
 
-void AttachmentContainer::disableAttachment(GLenum attachment) {
+void AttachmentManager::disableAttachments(
+    const Framebuffer::AttachmentVector& attachments) {
+  ChangeActive disabled(false);
+  AttachmentMap _attachmentMap;
+  for (auto attachment : attachments) {
+    auto itr = _attachmentMap.find(attachment);
+    if (itr != _attachmentMap.end()) {
+      _attachmentMap.modify(itr, disabled);
+    }
+  }
+}
+
+void AttachmentManager::enableAttachment(const Framebuffer::Attachment attachment) {
+  ChangeActive enabled(true);
+  auto itr = _attachmentMap.find(attachment);
+  if (itr != _attachmentMap.end()) {
+    _attachmentMap.modify(itr, enabled);
+  }
+}
+
+void AttachmentManager::disableAttachment(const Framebuffer::Attachment attachment) {
   ChangeActive disabled(false);
   auto itr = _attachmentMap.find(attachment);
-  if (itr != _attachmentMap.end() && itr->active) {
+  if (itr != _attachmentMap.end()) {
     _attachmentMap.modify(itr, disabled);
-
-    if (isColorAttachment(itr->attachmentType, _maxColorAttachments)) {
-      _didColorAttachmentsChange = true;
-    }
   }
 }
 
-void AttachmentContainer::setEnabledAttachments(
-    const std::vector<gl::GLenum>& attachments) {
+void AttachmentManager::setEnabledAttachments(
+    const Framebuffer::AttachmentVector& attachments) {
   disableAllAttachments();
   enableAttachments(attachments);
 }
 
-void AttachmentContainer::setDisabledAttachments(
-    const std::vector<gl::GLenum>& attachments) {
+void AttachmentManager::setDisabledAttachments(
+    const Framebuffer::AttachmentVector& attachments) {
   enableAllAttachments();
   disableAttachments(attachments);
 }
 
-std::vector<gl::GLenum> AttachmentContainer::getAllAttachments() const {
-  std::vector<gl::GLenum> rtn;
+Framebuffer::AttachmentVector AttachmentManager::getAllAttachments() const {
+  Framebuffer::AttachmentVector rtn;
   const AttachmentMap_in_order& inOrder = _attachmentMap.get<inorder>();
   std::for_each(inOrder.begin(), inOrder.end(), [&rtn](const AttachmentData& item) {
-    rtn.push_back(item.attachmentType);
+    rtn.push_back(item.attachment);
   });
   return rtn;
 }
 
-std::vector<gl::GLenum> AttachmentContainer::getEnabledAttachments() const {
-  std::vector<gl::GLenum> rtn;
+Framebuffer::AttachmentVector AttachmentManager::getEnabledAttachments() const {
+  Framebuffer::AttachmentVector rtn;
   const AttachmentMap_in_order& inOrder = _attachmentMap.get<inorder>();
   std::for_each(inOrder.begin(), inOrder.end(), [&rtn](const AttachmentData& item) {
     if (item.active) {
-      rtn.push_back(item.attachmentType);
+      rtn.push_back(item.attachment);
     }
   });
   return rtn;
 }
 
-std::vector<gl::GLenum> AttachmentContainer::getDisabledAttachments() const {
-  std::vector<gl::GLenum> rtn;
+Framebuffer::AttachmentVector AttachmentManager::getDisabledAttachments() const {
+  Framebuffer::AttachmentVector rtn;
   const AttachmentMap_in_order& inOrder = _attachmentMap.get<inorder>();
   std::for_each(inOrder.begin(), inOrder.end(), [&rtn](const AttachmentData& item) {
     if (!item.active) {
-      rtn.push_back(item.attachmentType);
+      rtn.push_back(item.attachment);
     }
   });
   return rtn;
 }
 
-void AttachmentContainer::enableGLAttachments() {
-  if (_didColorAttachmentsChange) {
-    _activeColorAttachments.clear();
-
-    AttachmentMap_in_order& inOrder = _attachmentMap.get<inorder>();
-    AttachmentMap_in_order::iterator itr;
-    for (itr = inOrder.begin(); itr != inOrder.end(); ++itr) {
-      if (itr->active && isColorAttachment(itr->attachmentType, _maxColorAttachments)) {
-        _activeColorAttachments.push_back(itr->attachmentType);
-      }
+Framebuffer::AttachmentVector AttachmentManager::getEnabledColorAttachments() const {
+  Framebuffer::AttachmentVector rtn;
+  const AttachmentMap_in_order& inOrder = _attachmentMap.get<inorder>();
+  std::for_each(inOrder.begin(), inOrder.end(), [&rtn](const AttachmentData& item) {
+    if (item.active && is_color_attachment(item.attachment)) {
+      rtn.push_back(item.attachment);
     }
-
-    if (!_activeColorAttachments.size()) {
-      _activeColorAttachments.push_back(GL_NONE);
-    }
-
-    _didColorAttachmentsChange = false;
-  }
-
-  MAPD_CHECK_GL_ERROR(
-      glDrawBuffers(_activeColorAttachments.size(), &_activeColorAttachments[0]));
+  });
+  return rtn;
 }
 
-void AttachmentContainer::clear() {
-  _activeColorAttachments.clear();
+void AttachmentManager::clear() {
   _attachmentMap.clear();
-  _didColorAttachmentsChange = true;
 }
 
 }  // namespace detail
 
 GLFramebuffer::GLFramebuffer(const DeviceContext& deviceCtx,
-                             const GLFramebufferAttachmentMap& attachments)
-    : Resource(deviceCtx, ResourceType::kFramebuffer), _fbo(0), _textureBuffers() {
-  _initResource(attachments);
+                             Framebuffer::AttachmentTextureMap attachmentTextureMap)
+    : Framebuffer(deviceCtx)
+    , _fbo(0)
+    , _attachmentTextureMap(std::move(attachmentTextureMap)) {
+  _initResource();
 }
 
 GLFramebuffer::~GLFramebuffer() {
   cleanupResource();
 }
 
-void GLFramebuffer::_initResource(const GLFramebufferAttachmentMap& attachments) {
+void GLFramebuffer::_initResource() {
   GLint currReadFbo;
   GLint currDrawFbo;
 
@@ -222,15 +186,18 @@ void GLFramebuffer::_initResource(const GLFramebufferAttachmentMap& attachments)
   MAPD_CHECK_GL_ERROR(glGenFramebuffers(1, &_fbo));
   MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_FRAMEBUFFER, _fbo));
 
-  for (auto& itr : attachments) {
-    GLenum atchmnt = itr.first;
-    auto glSecond = static_cast<GLTexture2d*>(itr.second);
-    _attachmentManager.addAttachment(
-        atchmnt, itr.second->getResourceHandle(), glSecond->getTarget());
-    _textureBuffers.emplace(atchmnt, itr.second);
+  for (const auto& itr : _attachmentTextureMap) {
+    auto const& attachment = itr.first;
+    auto glTexturePtr = static_cast<GLTexture2d*>(itr.second);
+    MAPD_CHECK_GL_ERROR(glFramebufferTexture2D(GL_FRAMEBUFFER,
+                                               framebufferAttachmentToGLEnum(attachment),
+                                               glTexturePtr->getTarget(),
+                                               glTexturePtr->getResourceHandle(),
+                                               0));
+    _attachmentManager.addAttachment(attachment);
   }
 
-  _attachmentManager.enableGLAttachments();
+  activateEnabledAttachmentsForDrawing();
 
   GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
 
@@ -292,38 +259,38 @@ void GLFramebuffer::_cleanupResource() {
 
 void GLFramebuffer::_makeEmpty() {
   _fbo = 0;
-  _textureBuffers.clear();
+  _attachmentTextureMap.clear();
   _attachmentManager.clear();
 }
 
 uint32_t GLFramebuffer::getWidth() const {
-  if (_textureBuffers.size()) {
-    return _textureBuffers.begin()->second->getWidth();
+  if (_attachmentTextureMap.size()) {
+    return _attachmentTextureMap.begin()->second->getWidth();
   }
   return 0;
 }
 
 uint32_t GLFramebuffer::getHeight() const {
-  if (_textureBuffers.size()) {
-    return _textureBuffers.begin()->second->getHeight();
+  if (_attachmentTextureMap.size()) {
+    return _attachmentTextureMap.begin()->second->getHeight();
   }
   return 0;
 }
 
 uint32_t GLFramebuffer::getNumSamples() const {
-  if (_textureBuffers.size()) {
-    return _textureBuffers.begin()->second->getNumSamples();
+  if (_attachmentTextureMap.size()) {
+    return _attachmentTextureMap.begin()->second->getNumSamples();
   }
   return 0;
 }
 
-void GLFramebuffer::readPixels(GLenum attachment,
-                               uint32_t startx,
-                               uint32_t starty,
-                               uint32_t width,
-                               uint32_t height,
+void GLFramebuffer::readPixels(const Attachment attachment,
+                               const uint32_t startx,
+                               const uint32_t starty,
+                               const uint32_t width,
+                               const uint32_t height,
                                const PixelFormat pixelFormat,
-                               GLvoid* data) {
+                               void* data) {
   RUNTIME_EX_ASSERT(_attachmentManager.hasAttachment(attachment),
                     "Error trying to read pixels from fbo attachment " +
                         std::to_string(static_cast<int>(attachment)) +
@@ -340,11 +307,10 @@ void GLFramebuffer::readPixels(GLenum attachment,
     MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, _fbo));
   }
 
-  const auto isColor = detail::AttachmentContainer::isColorAttachment(
-      attachment, _attachmentManager._maxColorAttachments);
+  const auto isColor = is_color_attachment(attachment);
   if (isColor) {
     MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &currReadBuffer));
-    MAPD_CHECK_GL_ERROR(glReadBuffer(attachment));
+    MAPD_CHECK_GL_ERROR(glReadBuffer(framebufferAttachmentToGLEnum(attachment)));
   }
   const auto& glPixelFormat = pixelFormatToGLEnum(pixelFormat);
   MAPD_CHECK_GL_ERROR(glReadPixels(startx,
@@ -364,18 +330,18 @@ void GLFramebuffer::readPixels(GLenum attachment,
   }
 }
 
-void GLFramebuffer::blitToFramebuffer(GLFramebuffer& dstFbo,
-                                      GLenum srcAttachment,
-                                      uint32_t srcX,
-                                      uint32_t srcY,
-                                      uint32_t srcWidth,
-                                      uint32_t srcHeight,
-                                      GLenum dstAttachment,
-                                      uint32_t dstX,
-                                      uint32_t dstY,
-                                      uint32_t dstWidth,
-                                      uint32_t dstHeight,
-                                      GLenum filter) {
+void GLFramebuffer::blitToFramebuffer(Framebuffer& dstFbo,
+                                      const Attachment srcAttachment,
+                                      const uint32_t srcX,
+                                      const uint32_t srcY,
+                                      const uint32_t srcWidth,
+                                      const uint32_t srcHeight,
+                                      const Attachment dstAttachment,
+                                      const uint32_t dstX,
+                                      const uint32_t dstY,
+                                      const uint32_t dstWidth,
+                                      const uint32_t dstHeight,
+                                      const SamplerFilterMode filter) {
   RUNTIME_EX_ASSERT(hasAttachment(srcAttachment),
                     "Error trying to blit fbo attachment " +
                         std::to_string(static_cast<int>(srcAttachment)) +
@@ -386,10 +352,8 @@ void GLFramebuffer::blitToFramebuffer(GLFramebuffer& dstFbo,
                         std::to_string(static_cast<int>(dstAttachment)) +
                         ". Attachment doesn't exist in dst fbo.");
 
-  bool isSrcColor = detail::AttachmentContainer::isColorAttachment(
-      srcAttachment, _attachmentManager._maxColorAttachments);
-  bool isDstColor = detail::AttachmentContainer::isColorAttachment(
-      dstAttachment, dstFbo._attachmentManager._maxColorAttachments);
+  bool isSrcColor = is_color_attachment(srcAttachment);
+  bool isDstColor = is_color_attachment(dstAttachment);
 
   RUNTIME_EX_ASSERT(isSrcColor == isDstColor,
                     "Error trying to blit an fbo to another fbo. The attachments " +
@@ -446,13 +410,13 @@ void GLFramebuffer::blitToFramebuffer(GLFramebuffer& dstFbo,
     mask = GL_COLOR_BUFFER_BIT;
   } else {
     switch (srcAttachment) {
-      case GL_DEPTH_ATTACHMENT:
+      case Attachment::kDepth:
         mask = GL_DEPTH_BUFFER_BIT;
         break;
-      case GL_STENCIL_ATTACHMENT:
+      case Attachment::kStencil:
         mask = GL_STENCIL_BUFFER_BIT;
         break;
-      case GL_DEPTH_STENCIL_ATTACHMENT:
+      case Attachment::kDepthStencil:
         mask = GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT;
         break;
       default:
@@ -484,11 +448,19 @@ void GLFramebuffer::blitToFramebuffer(GLFramebuffer& dstFbo,
   }
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_DRAW_BUFFER, &currDrawBuffer));
 
-  MAPD_CHECK_GL_ERROR(glReadBuffer(srcAttachment));
-  MAPD_CHECK_GL_ERROR(glDrawBuffer(dstAttachment));
+  MAPD_CHECK_GL_ERROR(glReadBuffer(framebufferAttachmentToGLEnum(srcAttachment)));
+  MAPD_CHECK_GL_ERROR(glDrawBuffer(framebufferAttachmentToGLEnum(dstAttachment)));
 
-  MAPD_CHECK_GL_ERROR(glBlitFramebuffer(
-      srcX, srcY, srcX0, srcY0, dstX, dstY, dstX0, dstY0, mask, filter));
+  MAPD_CHECK_GL_ERROR(glBlitFramebuffer(srcX,
+                                        srcY,
+                                        srcX0,
+                                        srcY0,
+                                        dstX,
+                                        dstY,
+                                        dstX0,
+                                        dstY0,
+                                        mask,
+                                        samplerFilterModeToGLEnum(filter)));
 
   GLenum err = glGetError();
 
@@ -512,12 +484,12 @@ void GLFramebuffer::blitToFramebuffer(GLFramebuffer& dstFbo,
                     "Error trying to blit framebuffers: " + getGLErrorStr(err));
 }
 
-void GLFramebuffer::copyPixelsToBoundPixelBuffer(GLenum attachment,
-                                                 uint32_t startx,
-                                                 uint32_t starty,
-                                                 uint32_t width,
-                                                 uint32_t height,
-                                                 uint64_t offsetBytes,
+void GLFramebuffer::copyPixelsToBoundPixelBuffer(const Attachment attachment,
+                                                 const uint32_t startx,
+                                                 const uint32_t starty,
+                                                 const uint32_t width,
+                                                 const uint32_t height,
+                                                 const uint64_t offsetBytes,
                                                  const PixelFormat pixelFormat) {
   // TODO(croot): should we worry about which context here? Or is always defaulting to
   // the parent context ok? If it isn't, we either need to pass the context as a default
@@ -545,7 +517,7 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(GLenum attachment,
   }
 
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &currReadBuffer));
-  MAPD_CHECK_GL_ERROR(glReadBuffer(attachment));
+  MAPD_CHECK_GL_ERROR(glReadBuffer(framebufferAttachmentToGLEnum(attachment)));
 
   const auto& glPixelFormat = pixelFormatToGLEnum(pixelFormat);
   MAPD_CHECK_GL_ERROR(glReadPixels(startx,
@@ -565,32 +537,16 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(GLenum attachment,
   }
 }
 
-void GLFramebuffer::copyPixelsToPixelBuffer(GLenum attachment,
-                                            uint32_t startx,
-                                            uint32_t starty,
-                                            uint32_t width,
-                                            uint32_t height,
-                                            uint64_t offsetBytes,
-                                            const PixelFormat pixelFormat,
-                                            GLPixelBuffer2dShPtr& pbo) {
-  GLPixelBuffer2dShPtr currPbo = getOpenGLContext(this).getBoundReadPixelBuffer();
-
-  getOpenGLContextNonConst(this).bindWritePixelBuffer(pbo);
-  copyPixelsToBoundPixelBuffer(
-      attachment, startx, starty, width, height, offsetBytes, pixelFormat);
-  getOpenGLContextNonConst(this).bindWritePixelBuffer(currPbo);
-}
-
 void GLFramebuffer::resize(uint32_t width, uint32_t height) {
   // TODO(croot): should we worry about which device context here? Or is always defaulting
   // to the parent context ok?
 
-  for (auto& itr : _textureBuffers) {
+  for (auto& itr : _attachmentTextureMap) {
     itr.second->resize(width, height);
   }
 }
 
-bool GLFramebuffer::hasAttachment(GLenum attachment) {
+bool GLFramebuffer::hasAttachment(const Attachment attachment) {
   return _attachmentManager.hasAttachment(attachment);
 }
 
@@ -602,45 +558,45 @@ void GLFramebuffer::disableAllAttachments() {
   _attachmentManager.disableAllAttachments();
 }
 
-void GLFramebuffer::enableAttachments(const std::vector<GLenum>& activeAttachments) {
+void GLFramebuffer::enableAttachments(const AttachmentVector& activeAttachments) {
   _attachmentManager.enableAttachments(activeAttachments);
 }
 
-void GLFramebuffer::disableAttachments(const std::vector<GLenum>& attachmentsToDisable) {
+void GLFramebuffer::disableAttachments(const AttachmentVector& attachmentsToDisable) {
   _attachmentManager.disableAttachments(attachmentsToDisable);
 }
 
-void GLFramebuffer::enableAttachment(GLenum attachment) {
+void GLFramebuffer::enableAttachment(const Attachment attachment) {
   _attachmentManager.enableAttachment(attachment);
 }
 
-void GLFramebuffer::disableAttachment(GLenum attachment) {
+void GLFramebuffer::disableAttachment(const Attachment attachment) {
   _attachmentManager.disableAttachment(attachment);
 }
 
-void GLFramebuffer::setEnabledAttachments(const std::vector<gl::GLenum>& attachments) {
+void GLFramebuffer::setEnabledAttachments(const AttachmentVector& attachments) {
   _attachmentManager.setEnabledAttachments(attachments);
 }
 
-void GLFramebuffer::setDisabledAttachments(const std::vector<gl::GLenum>& attachments) {
+void GLFramebuffer::setDisabledAttachments(const AttachmentVector& attachments) {
   _attachmentManager.setDisabledAttachments(attachments);
 }
 
-std::vector<gl::GLenum> GLFramebuffer::getAllAttachments() const {
+Framebuffer::AttachmentVector GLFramebuffer::getAllAttachments() const {
   return _attachmentManager.getAllAttachments();
 }
 
-std::vector<gl::GLenum> GLFramebuffer::getEnabledAttachments() const {
+Framebuffer::AttachmentVector GLFramebuffer::getEnabledAttachments() const {
   return _attachmentManager.getEnabledAttachments();
 }
 
-std::vector<gl::GLenum> GLFramebuffer::getDisabledAttachments() const {
+Framebuffer::AttachmentVector GLFramebuffer::getDisabledAttachments() const {
   return _attachmentManager.getDisabledAttachments();
 }
 
-Texture2d* GLFramebuffer::getAttachmentTexture(GLenum attachment) {
-  auto txItr = _textureBuffers.find(attachment);
-  if (txItr != _textureBuffers.end()) {
+Texture2d* GLFramebuffer::getAttachmentTexture(const Attachment attachment) const {
+  auto txItr = _attachmentTextureMap.find(attachment);
+  if (txItr != _attachmentTextureMap.end()) {
     return txItr->second;
   }
 
@@ -648,7 +604,20 @@ Texture2d* GLFramebuffer::getAttachmentTexture(GLenum attachment) {
 }
 
 void GLFramebuffer::activateEnabledAttachmentsForDrawing() {
-  _attachmentManager.enableGLAttachments();
+  std::vector<gl::GLenum> activeColorAttachments;
+
+  auto enabledColorAttachments = _attachmentManager.getEnabledColorAttachments();
+  for (auto const& enabledColorAttachment : enabledColorAttachments) {
+    activeColorAttachments.push_back(
+        framebufferAttachmentToGLEnum(enabledColorAttachment));
+  }
+
+  if (!activeColorAttachments.size()) {
+    activeColorAttachments.push_back(GL_NONE);
+  }
+
+  MAPD_CHECK_GL_ERROR(
+      glDrawBuffers(activeColorAttachments.size(), &activeColorAttachments[0]));
 }
 
 }  // namespace GL

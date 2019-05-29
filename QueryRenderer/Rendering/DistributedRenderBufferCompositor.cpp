@@ -281,21 +281,6 @@ void DistributedRenderBufferCompositor::render(
     }
   }
 
-  auto& qrmPerGpuData = ctx.getRootGpuCache().getRootPerGpuData();
-  auto qrmItr = qrmPerGpuData.find(deviceContext.getGpuId());
-  CHECK(qrmItr != qrmPerGpuData.end());
-
-  auto aaPassPtr = (*qrmItr)->getSMAAPassPtr();
-  CHECK(aaPassPtr);
-
-  auto aaFbo = (*qrmItr)->getAntiAliasingFramebuffer();
-  auto rndrFbo = aaFbo->getGLFramebuffer();
-  if (aaFbo == &_framebuffer) {
-    // hijack the fbo from the anti-alias's separate muli-sample
-    // framebuffer
-    rndrFbo = aaPassPtr->getSeparateMSFBO();
-  }
-
   _framebuffer.setHitTest(doHitTest);
   _framebuffer.setDepthTest(doDepthTest);
   _framebuffer.bind();
@@ -336,8 +321,10 @@ void DistributedRenderBufferCompositor::render(
               auto accumRender = scalePtr->getAccumRender();
               CHECK(accumRender);
               accumRender->initGpuResources(ctx, true);
-              accumRender->render(
-                  glContext, deviceContext.getGpuId(), _accumulationTextureArray);
+              accumRender->render(glContext,
+                                  deviceContext.getGpuId(),
+                                  _framebuffer,
+                                  _accumulationTextureArray);
 
               // restore state that the accum render changed
               _framebuffer.setHitTest(doHitTest);

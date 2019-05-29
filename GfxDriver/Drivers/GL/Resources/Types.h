@@ -13,9 +13,6 @@ using GLShaderWkPtr = std::weak_ptr<GLShader>;
 using GLShaderShPtr = std::shared_ptr<GLShader>;
 
 class GLFramebuffer;
-using GLFramebufferWkPtr = std::weak_ptr<GLFramebuffer>;
-using GLFramebufferShPtr = std::shared_ptr<GLFramebuffer>;
-
 class GLTexture2d;
 class GLTexture2dArray;
 

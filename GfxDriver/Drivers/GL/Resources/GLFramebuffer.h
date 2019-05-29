@@ -1,8 +1,12 @@
 #ifndef GFXDRIVER_GL_RESOURCES_GLFRAMEBUFFER_H_
 #define GFXDRIVER_GL_RESOURCES_GLFRAMEBUFFER_H_
 
+#include "../Types.h"
 #include "GLResource.h"
 #include "Types.h"
+
+#include <GfxDriver/Resources/Framebuffer.h>
+#include <GfxDriver/Types.h>
 
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/member.hpp>
@@ -18,13 +22,12 @@ namespace GL {
 namespace detail {
 
 /**
- * AttachmentContainer
+ * AttachmentManager
  *  Class used to manage attachments of a framebuffer
  */
 
 struct AttachmentData {
-  gl::GLenum attachmentType;
-  gl::GLuint attachedTextureId;
+  Framebuffer::Attachment attachment;
   bool active;
 };
 
@@ -39,60 +42,49 @@ struct ChangeActive {
   bool active;
 };
 
-class AttachmentContainer {
+class AttachmentManager {
  public:
-  ~AttachmentContainer();
+  // @TODO(se) enforce minimum MAX_COLOR_ATTACHMENTS in DriverInstance
+  AttachmentManager() = default;
+  ~AttachmentManager() = default;
 
-  bool hasAttachment(gl::GLenum attachment);
-  void addAttachment(gl::GLenum attachment, gl::GLuint tex, gl::GLenum target);
-  void removeAttachment(gl::GLenum attachment);
+  bool hasAttachment(const Framebuffer::Attachment attachment) const;
+  void addAttachment(const Framebuffer::Attachment attachment);
+  void removeAttachment(const Framebuffer::Attachment attachment);
 
   void enableAllAttachments();
   void disableAllAttachments();
-  void enableAttachments(const std::vector<gl::GLenum>& attachments);
-  void disableAttachments(const std::vector<gl::GLenum>& attachments);
-  void enableAttachment(gl::GLenum attachment);
-  void disableAttachment(gl::GLenum attachment);
-  void setEnabledAttachments(const std::vector<gl::GLenum>& attachments);
-  void setDisabledAttachments(const std::vector<gl::GLenum>& attachments);
+  void enableAttachments(const Framebuffer::AttachmentVector& attachments);
+  void disableAttachments(const Framebuffer::AttachmentVector& attachments);
+  void enableAttachment(const Framebuffer::Attachment attachment);
+  void disableAttachment(const Framebuffer::Attachment attachment);
+  void setEnabledAttachments(const Framebuffer::AttachmentVector& attachments);
+  void setDisabledAttachments(const Framebuffer::AttachmentVector& attachments);
 
-  std::vector<gl::GLenum> getAllAttachments() const;
-  std::vector<gl::GLenum> getEnabledAttachments() const;
-  std::vector<gl::GLenum> getDisabledAttachments() const;
-
-  void enableGLAttachments();
+  Framebuffer::AttachmentVector getAllAttachments() const;
+  Framebuffer::AttachmentVector getEnabledAttachments() const;
+  Framebuffer::AttachmentVector getDisabledAttachments() const;
+  Framebuffer::AttachmentVector getEnabledColorAttachments() const;
 
   void clear();
 
-  static bool isColorAttachment(gl::GLenum attachment, int maxColorAttachments);
-
  private:
-  AttachmentContainer();
-
-  typedef ::boost::multi_index_container<
+  using AttachmentMap = ::boost::multi_index_container<
       AttachmentData,
       ::boost::multi_index::indexed_by<
           // hashed on name
           ::boost::multi_index::hashed_unique<
-              ::boost::multi_index::
-                  member<AttachmentData, gl::GLenum, &AttachmentData::attachmentType>>,
-
-          ::boost::multi_index::random_access<::boost::multi_index::tag<inorder>>>>
-      AttachmentMap;
+              ::boost::multi_index::member<AttachmentData,
+                                           Framebuffer::Attachment,
+                                           &AttachmentData::attachment>>,
+          ::boost::multi_index::random_access<::boost::multi_index::tag<inorder>>>>;
 
   using AttachmentMap_in_order = AttachmentMap::index<inorder>::type;
 
-  bool _didColorAttachmentsChange;
-  std::vector<gl::GLenum> _activeColorAttachments;
   AttachmentMap _attachmentMap;
-  int _maxColorAttachments;
-
-  friend class ::GfxDriver::GL::GLFramebuffer;
 };
 
 }  // namespace detail
-
-using GLFramebufferAttachmentMap = std::map<gl::GLenum, Texture2d*>;
 
 ///////////////////////////////////////////////////////////////////////
 /**
@@ -100,95 +92,85 @@ using GLFramebufferAttachmentMap = std::map<gl::GLenum, Texture2d*>;
  *  Class used for managing framebuffers for backend rendering of
  *  database queries.
  */
-class GLFramebuffer : public Resource {
+class GLFramebuffer : public Framebuffer {
  public:
+  explicit GLFramebuffer(const DeviceContext& deviceCtx,
+                         AttachmentTextureMap attachmentTextureMap);
   ~GLFramebuffer() override;
+  GLFramebuffer() = delete;
 
   ResourceHandle getResourceHandle() const final { return _fbo; }
 
-  uint32_t getWidth() const;
-  uint32_t getHeight() const;
-  uint32_t getNumSamples() const;
+  uint32_t getWidth() const final;
+  uint32_t getHeight() const final;
+  uint32_t getNumSamples() const final;
 
-  void readPixels(gl::GLenum attachment,
-                  uint32_t startx,
-                  uint32_t starty,
-                  uint32_t width,
-                  uint32_t height,
+  // removed from abstract API
+  void readPixels(const Attachment attachment,
+                  const uint32_t startx,
+                  const uint32_t starty,
+                  const uint32_t width,
+                  const uint32_t height,
                   const PixelFormat pixelFormat,
-                  gl::GLvoid* data);
+                  void* data);
 
-  void blitToFramebuffer(GLFramebuffer& dstFbo,
-                         gl::GLenum srcAttachment,
-                         uint32_t srcX,
-                         uint32_t srcY,
-                         uint32_t srcWidth,
-                         uint32_t srcHeight,
-                         gl::GLenum dstAttachment,
-                         uint32_t dstX,
-                         uint32_t dstY,
-                         uint32_t dstWidth,
-                         uint32_t dstHeight,
-                         gl::GLenum filter);
+  // removed from abstract API
+  void blitToFramebuffer(Framebuffer& dstFbo,
+                         const Attachment srcAttachment,
+                         const uint32_t srcX,
+                         const uint32_t srcY,
+                         const uint32_t srcWidth,
+                         const uint32_t srcHeight,
+                         const Attachment dstAttachment,
+                         const uint32_t dstX,
+                         const uint32_t dstY,
+                         const uint32_t dstWidth,
+                         const uint32_t dstHeight,
+                         const SamplerFilterMode filter);
 
-  void copyPixelsToBoundPixelBuffer(gl::GLenum attachment,
-                                    uint32_t startx,
-                                    uint32_t starty,
-                                    uint32_t width,
-                                    uint32_t height,
-                                    uint64_t offsetBytes,
+  // removed from abstract API
+  void copyPixelsToBoundPixelBuffer(const Attachment attachment,
+                                    const uint32_t startx,
+                                    const uint32_t starty,
+                                    const uint32_t width,
+                                    const uint32_t height,
+                                    const uint64_t offsetBytes,
                                     const PixelFormat pixelFormat);
 
-  void copyPixelsToPixelBuffer(gl::GLenum attachment,
-                               uint32_t startx,
-                               uint32_t starty,
-                               uint32_t width,
-                               uint32_t height,
-                               uint64_t offsetBytes,
-                               const PixelFormat pixelFormat,
-                               GLPixelBuffer2dShPtr& pbo);
+  void resize(const uint32_t width, const uint32_t height) final;
 
-  void resize(uint32_t width, uint32_t height);
+  bool hasAttachment(const Attachment attachment) final;
+  void enableAllAttachments() final;
+  void disableAllAttachments() final;
+  void enableAttachments(const AttachmentVector& activeAttachments) final;
+  void disableAttachments(const AttachmentVector& attachmentsToDisable) final;
+  void enableAttachment(const Attachment attachment) final;
+  void disableAttachment(const Attachment attachment) final;
+  void setEnabledAttachments(const AttachmentVector& attachments) final;
+  void setDisabledAttachments(const AttachmentVector& attachments) final;
 
-  bool hasAttachment(gl::GLenum attachment);
-  void enableAllAttachments();
-  void disableAllAttachments();
-  void enableAttachments(const std::vector<gl::GLenum>& activeAttachments);
-  void disableAttachments(const std::vector<gl::GLenum>& attachmentsToDisable);
-  void enableAttachment(gl::GLenum attachment);
-  void disableAttachment(gl::GLenum attachment);
-  void setEnabledAttachments(const std::vector<gl::GLenum>& attachments);
-  void setDisabledAttachments(const std::vector<gl::GLenum>& attachments);
+  AttachmentVector getAllAttachments() const final;
+  AttachmentVector getEnabledAttachments() const final;
+  AttachmentVector getDisabledAttachments() const final;
 
-  std::vector<gl::GLenum> getAllAttachments() const;
-  std::vector<gl::GLenum> getEnabledAttachments() const;
-  std::vector<gl::GLenum> getDisabledAttachments() const;
+  Texture2d* getAttachmentTexture(const Attachment attachment) const final;
 
-  Texture2d* getAttachmentTexture(gl::GLenum attachment);
-
-  void activateEnabledAttachmentsForDrawing();
+  void activateEnabledAttachmentsForDrawing() final;
 
  private:
-  GLFramebuffer(const DeviceContext& deviceCtx,
-                const GLFramebufferAttachmentMap& attachments);
-
   // framebuffer object id
   gl::GLuint _fbo;
 
-  // texture buffers
-  std::unordered_map<gl::GLenum, Texture2d*> _textureBuffers;
+  // attachment textures
+  // this should probably move into AttachmentManager
+  AttachmentTextureMap _attachmentTextureMap;
 
   // attachment manager
-  detail::AttachmentContainer _attachmentManager;
+  detail::AttachmentManager _attachmentManager;
 
-  void _initResource(const GLFramebufferAttachmentMap& attachments);
+  void _initResource() final;
   void _cleanupResource() final;
   void _makeEmpty() final;
-
-  friend void ::GfxDriver::GL::GLBindState::bindFramebuffer(
-      const ::GfxDriver::GL::GLFramebufferShPtr&,
-      ::GfxDriver::GL::FboBind);
-  friend class ::GfxDriver::GL::GLResourceManager;
 };
 
 }  // namespace GL

@@ -32,7 +32,6 @@ namespace QueryRenderer {
 using ::GfxDriver::DeviceContext;
 using ::GfxDriver::DeviceContextShPtr;
 using ::GfxDriver::PixelFormat;
-using ::GfxDriver::GL::FboBind;
 using ::GfxDriver::GL::OpenGLContext;
 
 static const GpuId EMPTY_GPUID = 1000000000;
@@ -1046,22 +1045,23 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus,
       if (numGpusToRender == 1) {
         auto glContext = OpenGLContext::getGLFromDevice((*qrmItr)->getDeviceContext());
         auto usedFbo = (*qrmItr)->getRenderFramebuffer();
+        CHECK(usedFbo);
         QueryRenderer::renderPasses(
             qrmPerGpuData,
             *_ctx,
             {(*qrmItr)->getGpuId()},
             nullptr,
-            [&glContext](const std::set<GpuId>&,
-                         const std::set<GpuId>&,
-                         size_t,
-                         size_t,
-                         bool,
-                         bool,
-                         int,
-                         ScaleShPtr& accumulatorScalePtr) {
+            [&glContext, usedFbo](const std::set<GpuId>&,
+                                  const std::set<GpuId>&,
+                                  size_t,
+                                  size_t,
+                                  bool,
+                                  bool,
+                                  int,
+                                  ScaleShPtr& accumulatorScalePtr) {
               if (accumulatorScalePtr && accumulatorScalePtr->getAccumRender()) {
-                accumulatorScalePtr->getAccumRender()->render(glContext,
-                                                              glContext->getGpuId());
+                accumulatorScalePtr->getAccumRender()->render(
+                    glContext, glContext->getGpuId(), *usedFbo);
               }
             });
 
@@ -1139,8 +1139,8 @@ QueryFramebuffer* QueryRenderer::_runAntialiasingPass(const RootPerGpuDataUqPtr&
   auto outputFbo = gpuData->getAntiAliasingFramebuffer();
   CHECK(aaPassPtr && glContext->getGpuId() == gpuData->getGpuId() && outputFbo);
 
-  auto inFbo = rndrFbo.getGLFramebuffer();
-  auto outFbo = outputFbo->getGLFramebuffer();
+  auto inFbo = rndrFbo.getFramebuffer();
+  auto outFbo = outputFbo->getFramebuffer();
   const auto width = _ctx->getWidth();
   const auto height = _ctx->getHeight();
   aaPassPtr->runPass(width, height, glContext, inFbo, outFbo);
@@ -1171,7 +1171,7 @@ std::shared_ptr<uint8_t> getConcatenatedColorSampleBuffers(
 
   CHECK_LE(width, (int)rndrFbo.getWidth());
   CHECK_LE(height, (int)rndrFbo.getHeight());
-  auto glFramebuffer = rndrFbo.getGLFramebuffer();
+  auto glFramebuffer = rndrFbo.getFramebuffer();
   aaPassPtr->runSeparateMSPass(width, height, glContext, glFramebuffer);
 
   auto separateMSTextures = aaPassPtr->getSeparateMSTextures();
@@ -1585,7 +1585,7 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
 
         auto framebufferPtr = (*itr)->getAntiAliasingFramebuffer();
         if (framebufferPtr) {
-          framebufferPtr->bind(FboBind::READ);
+          framebufferPtr->bind();
           pixelsPtr = framebufferPtr->readColorBuffer(0, 0, width, height);
         } else {
           pixelsPtr = compositor_ptr->readColorBuffer(0, 0, width, height);
@@ -1599,7 +1599,7 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
 
         ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&deviceContext, true);
 
-        framebufferPtr->bind(FboBind::READ);
+        framebufferPtr->bind();
         pixelsPtr = framebufferPtr->readColorBuffer(0, 0, width, height);
       }
     } else if (width > 0 && height > 0) {

@@ -39,9 +39,7 @@ void GLBindState::bindResource(const ResourceShPtr& rsrc) {
   ResourceType type = rsrc->getResourceType();
   switch (type) {
     case ResourceType::kFramebuffer:
-      bindFramebuffer(std::static_pointer_cast<GLFramebuffer>(rsrc),
-                      FboBind::READ_AND_DRAW);
-      break;
+      CHECK(false);  // Framebuffer is no longer a ResourceShPtr
     case ResourceType::kShader:
       bindShader(std::static_pointer_cast<GLShader>(rsrc));
       break;
@@ -138,43 +136,17 @@ void GLBindState::bindVertexBuffer(const GLVertexBufferShPtr& vboRsrc) {
   CHECK_IN_SYNC_GL_STATE(GL_ARRAY_BUFFER_BINDING, vboId);
 }
 
-void GLBindState::bindFramebuffer(const GLFramebufferShPtr& fbRsrc, FboBind bindType) {
+void GLBindState::bindFramebuffer(const Framebuffer* fbRsrc) {
   GLuint fboId = (fbRsrc ? fbRsrc->getResourceHandle() : 0);
 
-  bool bindRead = false;
-  bool bindDraw = false;
+  if (boundFbo != fbRsrc) {
+    MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_FRAMEBUFFER, fboId));
 
-  switch (bindType) {
-    case FboBind::READ:
-      bindRead = (boundReadFbo.owner_before(fbRsrc) || fbRsrc.owner_before(boundReadFbo));
-      break;
-    case FboBind::DRAW:
-      bindDraw = (boundDrawFbo.owner_before(fbRsrc) || fbRsrc.owner_before(boundDrawFbo));
-      break;
-    case FboBind::READ_AND_DRAW:
-      bindRead = (boundReadFbo.owner_before(fbRsrc) || fbRsrc.owner_before(boundReadFbo));
-      bindDraw = (boundDrawFbo.owner_before(fbRsrc) || fbRsrc.owner_before(boundDrawFbo));
-      break;
+    boundFbo = fbRsrc;
   }
 
-  if (bindRead || bindDraw) {
-    MAPD_CHECK_GL_ERROR(glBindFramebuffer(static_cast<GLenum>(bindType), fboId));
-
-    if (bindRead) {
-      boundReadFbo = fbRsrc;
-    }
-
-    if (bindDraw) {
-      boundDrawFbo = fbRsrc;
-    }
-  }
-
-  CHECK_IN_SYNC_GL_STATE(
-      GL_READ_FRAMEBUFFER_BINDING,
-      (boundReadFbo.expired() ? 0 : boundReadFbo.lock()->getResourceHandle()));
-  CHECK_IN_SYNC_GL_STATE(
-      GL_DRAW_FRAMEBUFFER_BINDING,
-      (boundDrawFbo.expired() ? 0 : boundDrawFbo.lock()->getResourceHandle()));
+  CHECK_IN_SYNC_GL_STATE(GL_FRAMEBUFFER_BINDING,
+                         (boundFbo ? boundFbo->getResourceHandle() : 0));
 }
 
 void GLBindState::bindShader(const GLShaderShPtr& shaderRsrc) {
@@ -331,36 +303,12 @@ bool GLBindState::hasBoundVertexBuffer() const {
   return boundVbo.lock() != nullptr;
 }
 
-GLFramebufferShPtr GLBindState::getBoundFramebuffer(const FboBind bindType) const {
-  switch (bindType) {
-    case FboBind::READ:
-      return boundReadFbo.lock();
-    case FboBind::DRAW:
-      return boundDrawFbo.lock();
-    case FboBind::READ_AND_DRAW:
-      if (!boundReadFbo.owner_before(boundDrawFbo) &&
-          !boundDrawFbo.owner_before(boundReadFbo)) {
-        return boundReadFbo.lock();
-      }
-      THROW_RUNTIME_EX(
-          "The bound read and draw framebuffers are different. Please specify which "
-          "framebuffer (READ or DRAW) you "
-          "wish to accees.");
-  }
-  return nullptr;
+const Framebuffer* GLBindState::getBoundFramebuffer() const {
+  return boundFbo;
 }
 
-bool GLBindState::hasBoundFramebuffer(const FboBind bindType) const {
-  switch (bindType) {
-    case FboBind::READ:
-      return boundReadFbo.lock() != nullptr;
-    case FboBind::DRAW:
-      return boundDrawFbo.lock() != nullptr;
-    case FboBind::READ_AND_DRAW:
-      return (boundReadFbo.lock() != nullptr && boundDrawFbo.lock() != nullptr);
-  }
-
-  return false;
+bool GLBindState::hasBoundFramebuffer() const {
+  return boundFbo != nullptr;
 }
 
 GLShaderShPtr GLBindState::getBoundShader() const {

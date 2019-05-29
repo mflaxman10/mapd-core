@@ -8,6 +8,8 @@
 
 namespace QueryRenderer {
 
+using GfxDriver::Framebuffer;
+
 class QueryRenderSMAAPass {
  public:
   enum class SMAAQualityPreset { kLow, kMedium, kHigh, kUltra };
@@ -36,39 +38,35 @@ class QueryRenderSMAAPass {
   void runPass(size_t width,
                size_t height,
                ::GfxDriver::GL::OpenGLContext* glContext,
-               ::GfxDriver::GL::GLFramebufferShPtr& inputFbo,
-               ::GfxDriver::GL::GLFramebufferShPtr& outputFbo,
+               Framebuffer* inputFbo,
+               Framebuffer* outputFbo,
                const bool clearOutputFbo = true);
 
   void runSeparateMSPass(size_t width,
                          size_t height,
                          ::GfxDriver::GL::OpenGLContext* glContext,
-                         ::GfxDriver::GL::GLFramebufferShPtr& inputFbo);
+                         Framebuffer* inputFbo);
 
-  ::GfxDriver::GL::GLFramebufferShPtr getEdgeDetectionFBO() const {
-    return _edgeDetectionFbo;
-  }
-  ::GfxDriver::GL::GLFramebufferShPtr getBlendingWeightFBO() const {
-    return _blendingWeightFbo;
-  }
-  ::GfxDriver::GL::GLFramebufferShPtr getSeparateMSFBO() const { return _separateMSFbo; }
+  Framebuffer* getEdgeDetectionFBO() const { return _edgeDetectionFbo; }
+  Framebuffer* getBlendingWeightFBO() const { return _blendingWeightFbo; }
+  Framebuffer* getSeparateMSFBO() const { return _separateMSFbo; }
 
  private:
   const ::GfxDriver::DeviceContext& _deviceContext;
   ::GfxDriver::ShaderManager& _shaderMgr;
 
   ::GfxDriver::Texture2d* _edgeDetectionTex;
-  ::GfxDriver::GL::GLFramebufferShPtr _edgeDetectionFbo;
+  Framebuffer* _edgeDetectionFbo;
   ::GfxDriver::GL::GLShaderShPtr _edgeDetectionShader;
 
   ::GfxDriver::Texture2d* _blendingWeightTex;
-  ::GfxDriver::GL::GLFramebufferShPtr _blendingWeightFbo;
+  Framebuffer* _blendingWeightFbo;
   ::GfxDriver::GL::GLShaderShPtr _blendingWeightShader;
 
   ::GfxDriver::GL::GLShaderShPtr _neighborhoodBlendShader;
 
   ::GfxDriver::GL::GLShaderShPtr _separateMSShader;
-  ::GfxDriver::GL::GLFramebufferShPtr _separateMSFbo;
+  Framebuffer* _separateMSFbo;
   std::vector<::GfxDriver::Texture2d*> _separateMSTexs;
   std::vector<std::array<float, 4>> _subsampleIndices;
 

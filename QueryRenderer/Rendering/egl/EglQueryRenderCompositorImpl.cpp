@@ -1076,7 +1076,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
                                 4);
     } else {
       auto smaaPass = (*perGpuItem)->getSMAAPassPtr();
-      auto glFramebuffer = framebuffer.getGLFramebuffer();
+      auto glFramebuffer = framebuffer.getFramebuffer();
       smaaPass->runSeparateMSPass(
           width, height, OpenGLContext::getGLFromDevice(srcDeviceContext), glFramebuffer);
       for (size_t i = 0; i < rsrcItr->second.rgbaSamplesRsrcs.size(); ++i) {
@@ -1233,8 +1233,10 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
     glContext->enable(static_cast<gl::GLenum>(GL_BLEND));
 
     if (!_passCompleteOverrideCB) {
-      accumulatorScalePtr->getAccumRender()->render(
-          glContext, _deviceContext.getGpuId(), _accumulationTextureArray);
+      accumulatorScalePtr->getAccumRender()->render(glContext,
+                                                    _deviceContext.getGpuId(),
+                                                    *_framebufferPtr,
+                                                    _accumulationTextureArray);
     }
 
     if (!doHitTest) {

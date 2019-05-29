@@ -26,6 +26,7 @@ class GLTexture2d : public Texture2d {
                        TextureSamplerState samplerState = TextureSamplerState(),
                        const void* pixelData = nullptr);
   ~GLTexture2d() override;
+  GLTexture2d() = delete;
 
   gl::GLenum getInternalFormat() const {
     return pixelFormatToGLEnum(_pixelFormat).internalFormat;

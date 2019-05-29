@@ -148,8 +148,7 @@ class OpenGLContext : public DeviceContext {
   void bindTexture2d(const Texture2d* texRsrc);
   void bindTexture2dArray(const Texture2dArray* texArrayRsrc);
   void bindVertexBuffer(const GLVertexBufferShPtr& vboRsrc);
-  void bindFramebuffer(const GLFramebufferShPtr& fboRsrc,
-                       const FboBind bindType = FboBind::READ_AND_DRAW);
+  void bindFramebuffer(const Framebuffer* fboRsrc);
   void bindShader(const GLShaderShPtr& shaderRsrc);
   void bindVertexArray(const GLVertexArrayShPtr& vaoRsrc);
   void bindReadPixelBuffer(const GLPixelBuffer2dShPtr& pboRsrc);
@@ -168,8 +167,8 @@ class OpenGLContext : public DeviceContext {
   GLVertexBufferShPtr getBoundVertexBuffer() const;
   bool hasBoundVertexBuffer() const;
 
-  GLFramebufferShPtr getBoundFramebuffer(const FboBind bindType) const;
-  bool hasBoundFramebuffer(const FboBind bindType) const;
+  const Framebuffer* getBoundFramebuffer() const;
+  bool hasBoundFramebuffer() const;
 
   GLShaderShPtr getBoundShader() const;
   bool hasBoundShader() const;

@@ -11,6 +11,7 @@
 namespace QueryRenderer {
 
 struct RenderAccumStats;
+class QueryFramebuffer;
 
 class ScaleAccumRender {
  public:
@@ -72,6 +73,7 @@ class ScaleAccumRender {
   void postRender(const GpuId& gpuId);
   void render(::GfxDriver::GL::OpenGLContext* glContext,
               const GpuId& gpuId,
+              QueryFramebuffer& boundQueryFramebuffer,
               const ::GfxDriver::Texture2dArray* compTxArrayPtr = nullptr);
 
   // textures

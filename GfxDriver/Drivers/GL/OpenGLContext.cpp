@@ -278,9 +278,8 @@ void OpenGLContext::bindVertexBuffer(const GLVertexBufferShPtr& vboRsrc) {
   _bindState.bindVertexBuffer(vboRsrc);
 }
 
-void OpenGLContext::bindFramebuffer(const GLFramebufferShPtr& fboRsrc,
-                                    const FboBind bindType) {
-  _bindState.bindFramebuffer(fboRsrc, bindType);
+void OpenGLContext::bindFramebuffer(const Framebuffer* fboRsrc) {
+  _bindState.bindFramebuffer(fboRsrc);
 }
 
 void OpenGLContext::bindShader(const GLShaderShPtr& shaderRsrc) {
@@ -340,12 +339,12 @@ bool OpenGLContext::hasBoundVertexBuffer() const {
   return _bindState.hasBoundVertexBuffer();
 }
 
-GLFramebufferShPtr OpenGLContext::getBoundFramebuffer(const FboBind bindType) const {
-  return _bindState.getBoundFramebuffer(bindType);
+const Framebuffer* OpenGLContext::getBoundFramebuffer() const {
+  return _bindState.getBoundFramebuffer();
 }
 
-bool OpenGLContext::hasBoundFramebuffer(const FboBind bindType) const {
-  return _bindState.hasBoundFramebuffer(bindType);
+bool OpenGLContext::hasBoundFramebuffer() const {
+  return _bindState.hasBoundFramebuffer();
 }
 
 GLShaderShPtr OpenGLContext::getBoundShader() const {

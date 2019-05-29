@@ -105,14 +105,15 @@ Texture2d* GLResourceManager::createTexture2d(const std::string& resourceTrackin
                                               TextureSamplerState samplerState,
                                               const void* pixelData) {
   // TODO(croot): make thread safe?
-  auto uq_ptr = std::make_unique<GLTexture2d>(_deviceCtx,
-                                              width,
-                                              height,
-                                              pixelFormat,
-                                              numSamples,
-                                              std::move(samplerState),
-                                              pixelData);
-  return static_cast<Texture2d*>(_addResource(std::move(uq_ptr), resourceTrackingString));
+  return static_cast<Texture2d*>(
+      _addResource(std::make_unique<GLTexture2d>(_deviceCtx,
+                                                 width,
+                                                 height,
+                                                 pixelFormat,
+                                                 numSamples,
+                                                 std::move(samplerState),
+                                                 pixelData),
+                   resourceTrackingString));
 }
 
 Texture2dArray* GLResourceManager::createTexture2dArray(
@@ -124,19 +125,24 @@ Texture2dArray* GLResourceManager::createTexture2dArray(
     uint32_t numSamples,
     TextureSamplerState samplerState) {
   // TODO(croot): make thread safe?
-  auto uq_ptr = std::make_unique<GLTexture2dArray>(
-      _deviceCtx, width, height, depth, pixelFormat, numSamples, std::move(samplerState));
   return static_cast<Texture2dArray*>(
-      _addResource(std::move(uq_ptr), resourceTrackingString));
+      _addResource(std::make_unique<GLTexture2dArray>(_deviceCtx,
+                                                      width,
+                                                      height,
+                                                      depth,
+                                                      pixelFormat,
+                                                      numSamples,
+                                                      std::move(samplerState)),
+                   resourceTrackingString));
 }
 
-GLFramebufferShPtr GLResourceManager::createFramebuffer(
-    const GLFramebufferAttachmentMap& attachments) {
+Framebuffer* GLResourceManager::createFramebuffer(
+    const std::string& resourceTrackingString,
+    Framebuffer::AttachmentTextureMap attachmentTextureMap) {
   // TODO(croot): make thread safe?
-  GLFramebufferShPtr rtn(new GLFramebuffer(_deviceCtx, attachments));
-  _addResourceOLD(rtn);
-
-  return rtn;
+  return static_cast<Framebuffer*>(_addResource(
+      std::make_unique<GLFramebuffer>(_deviceCtx, std::move(attachmentTextureMap)),
+      resourceTrackingString));
 }
 
 GLIndexBufferShPtr GLResourceManager::createIndexBuffer(
@@ -355,24 +361,6 @@ GLVertexArrayShPtr GLResourceManager::createVertexArray() {
 }
 
 GLVertexArrayShPtr GLResourceManager::createVertexArray(
-    const VboAttrToShaderAttrMap& vboAttrToShaderAttrMap,
-    const GLIndexBufferShPtr& iboPtr) {
-  // TODO(croot): make thread safe?
-  GLVertexArrayShPtr rtn(new GLVertexArray(_deviceCtx, vboAttrToShaderAttrMap, iboPtr));
-  _addResourceOLD(rtn);
-
-  for (auto& item : vboAttrToShaderAttrMap) {
-    item.first->_addVertexArray(rtn);
-  }
-
-  if (iboPtr) {
-    iboPtr->_addVertexArray(rtn);
-  }
-
-  return rtn;
-}
-
-GLVertexArrayShPtr GLResourceManager::createVertexArray(
     const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
     const GLIndexBufferShPtr& iboPtr) {
   // TODO(croot): make thread safe?
@@ -434,6 +422,15 @@ void GLResourceManager::destroyTexture2dArray(Texture2dArray* texArrayPtr) {
     OpenGLContext::getGLFromDevice(_deviceCtx)->bindTexture2dArray(nullptr);
   }
   _removeResource(texArrayPtr, ResourceType::kTexture2dArray);
+}
+
+void GLResourceManager::destroyFramebuffer(Framebuffer* framebufferPtr) {
+  DeviceContext::ContextGuard ctx_guard(&_deviceCtx, true);
+  if (OpenGLContext::getGLFromDevice(_deviceCtx)->getBoundFramebuffer() ==
+      framebufferPtr) {
+    OpenGLContext::getGLFromDevice(_deviceCtx)->bindFramebuffer(nullptr);
+  }
+  _removeResource(framebufferPtr, ResourceType::kFramebuffer);
 }
 
 const ResourceShPtr GLResourceManager::getSharedResourcePtr(const Resource* rsrc) const {

@@ -38,6 +38,7 @@ using ResourceWkPtr = std::weak_ptr<Resource>;
 // resource interface classes
 class Texture2d;
 class Texture2dArray;
+class Framebuffer;
 
 // API-agnostic resource API handle type (OpenGL 'name' or Vulkan VkHandle)
 using ResourceHandle = uint32_t;  // uint64_t later

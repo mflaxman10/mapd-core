@@ -4,10 +4,14 @@
 #include <GfxDriver/Drivers/GL/Resources/Enums.h>
 #include <GfxDriver/Drivers/GL/Resources/Types.h>
 #include <GfxDriver/Drivers/GL/Types.h>
+#include <GfxDriver/Resources/Framebuffer.h>
 #include <glbinding/gl/types.h>
 #include "Types.h"
 
 namespace QueryRenderer {
+
+using ::GfxDriver::Framebuffer;
+using ::GfxDriver::Texture2d;
 
 class QueryRenderCompositor;
 
@@ -46,7 +50,7 @@ class QueryFramebuffer {
 
   void resize(int32_t width, int32_t height);
 
-  void bind(::GfxDriver::GL::FboBind bindType = ::GfxDriver::GL::FboBind::READ_AND_DRAW);
+  void bind();
 
   std::shared_ptr<uint8_t> readColorBuffer(uint32_t startx = 0,
                                            uint32_t starty = 0,
@@ -91,8 +95,8 @@ class QueryFramebuffer {
 
   const ::GfxDriver::DeviceContext& getDeviceContext();
 
-  ::GfxDriver::GL::GLFramebufferShPtr getGLFramebuffer() const { return _fbo; }
-  ::GfxDriver::Texture2d* getTexture2d(FboAttachment texType) const;
+  Framebuffer* getFramebuffer() const { return _fbo; }
+  Texture2d* getTexture2d(FboAttachment texType) const;
 
   static ::GfxDriver::Texture2d* createFboTexture2d(
       const std::string& resourceTrackingString,
@@ -106,12 +110,12 @@ class QueryFramebuffer {
   bool _defaultDoHitTest, _defaultDoDepthTest, _defaultDoStencil;
   bool _doHitTest, _doDepthTest, _doStencil;
 
-  ::GfxDriver::Texture2d* _rgbaTex;
-  ::GfxDriver::Texture2d* _idTex1A;
-  ::GfxDriver::Texture2d* _idTex1B;
-  ::GfxDriver::Texture2d* _idTex2;
-  ::GfxDriver::Texture2d* _depthTex;  // depth or depth+stencil
-  ::GfxDriver::GL::GLFramebufferShPtr _fbo;
+  Texture2d* _rgbaTex;
+  Texture2d* _idTex1A;
+  Texture2d* _idTex1B;
+  Texture2d* _idTex2;
+  Texture2d* _depthTex;  // depth or depth+stencil
+  Framebuffer* _fbo;
 
   void _init(const ::GfxDriver::DeviceContext& deviceContext,
              int32_t width,
@@ -120,7 +124,7 @@ class QueryFramebuffer {
   void _init(QueryRenderCompositor* compositor,
              const ::GfxDriver::DeviceContext& deviceContext);
   void _destroy();
-  std::pair<std::vector<gl::GLenum>, std::vector<gl::GLenum>>
+  std::pair<Framebuffer::AttachmentVector, Framebuffer::AttachmentVector>
   _getEnabledDisabledAttachments() const;
 };
 

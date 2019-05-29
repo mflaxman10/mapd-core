@@ -104,8 +104,8 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
                                                   SamplerFilterMode::kLinear,
                                                   SamplerWrapMode::kClampEdge,
                                                   SamplerWrapMode::kClampEdge));
-  _edgeDetectionFbo =
-      rsrcMgr.createFramebuffer({{GL_COLOR_ATTACHMENT0, _edgeDetectionTex}});
+  _edgeDetectionFbo = rsrcMgr.createFramebuffer(
+      "SMAA Edge Detection", {{Framebuffer::Attachment::kColor0, _edgeDetectionTex}});
 
   _blendingWeightTex =
       rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Blending Weight"),
@@ -117,11 +117,11 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
                                                   SamplerFilterMode::kLinear,
                                                   SamplerWrapMode::kClampEdge,
                                                   SamplerWrapMode::kClampEdge));
-  _blendingWeightFbo =
-      rsrcMgr.createFramebuffer({{GL_COLOR_ATTACHMENT0, _blendingWeightTex}});
+  _blendingWeightFbo = rsrcMgr.createFramebuffer(
+      "SMAA Blending Weight", {{Framebuffer::Attachment::kColor0, _blendingWeightTex}});
 
   if (_numSamples > 1) {
-    ::GfxDriver::GL::GLFramebufferAttachmentMap attachments;
+    Framebuffer::AttachmentTextureMap attachmentTextureMap;
     for (size_t i = 0; i < _numSamples; ++i) {
       auto texturePtr =
           rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Separate MS", i),
@@ -134,9 +134,11 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
                                                       SamplerWrapMode::kClampEdge,
                                                       SamplerWrapMode::kClampEdge));
       _separateMSTexs.push_back(texturePtr);
-      attachments.insert({GL_COLOR_ATTACHMENT0 + i, texturePtr});
+      auto attachment = static_cast<Framebuffer::Attachment>(
+          static_cast<int>(Framebuffer::Attachment::kColor0) + i);
+      attachmentTextureMap.insert({attachment, texturePtr});
     }
-    _separateMSFbo = rsrcMgr.createFramebuffer(attachments);
+    _separateMSFbo = rsrcMgr.createFramebuffer("SMAA Separate MS", attachmentTextureMap);
 
     _subsampleIndices.resize(_numSamples);
     if (_numSamples == 2) {
@@ -185,17 +187,26 @@ void QueryRenderSMAAPass::_destroyRsrcs() {
   auto& rsrcMgr = _deviceContext.getResourceManager();
 
   // destroy standalone textures
-  rsrcMgr.destroyTexture2d(_edgeDetectionTex);
-  _edgeDetectionTex = nullptr;
-  rsrcMgr.destroyTexture2d(_blendingWeightTex);
-  _blendingWeightTex = nullptr;
   rsrcMgr.destroyTexture2d(_areaTex);
   _areaTex = nullptr;
   rsrcMgr.destroyTexture2d(_searchTex);
   _searchTex = nullptr;
 
+  // destroy FBOs
+  rsrcMgr.destroyFramebuffer(_edgeDetectionFbo);
+  _edgeDetectionFbo = nullptr;
+  rsrcMgr.destroyFramebuffer(_blendingWeightFbo);
+  _blendingWeightFbo = nullptr;
+  if (_separateMSFbo) {
+    rsrcMgr.destroyFramebuffer(_separateMSFbo);
+    _separateMSFbo = nullptr;
+  }
+
   // destroy FBO textures
-  // @TODO(se) should FBO object take ownership of these and do this for us?
+  rsrcMgr.destroyTexture2d(_edgeDetectionTex);
+  _edgeDetectionTex = nullptr;
+  rsrcMgr.destroyTexture2d(_blendingWeightTex);
+  _blendingWeightTex = nullptr;
   for (auto texPtr : _separateMSTexs) {
     rsrcMgr.destroyTexture2d(texPtr);
   }
@@ -311,11 +322,10 @@ void QueryRenderSMAAPass::resize(size_t width, size_t height) {
   glContext->bindShader(_edgeDetectionShader);
 }
 
-void QueryRenderSMAAPass::runSeparateMSPass(
-    size_t width,
-    size_t height,
-    OpenGLContext* glContext,
-    ::GfxDriver::GL::GLFramebufferShPtr& inputFbo) {
+void QueryRenderSMAAPass::runSeparateMSPass(size_t width,
+                                            size_t height,
+                                            OpenGLContext* glContext,
+                                            Framebuffer* inputFbo) {
   RUNTIME_EX_ASSERT(
       inputFbo->getNumSamples() > 1 && inputFbo->getNumSamples() == _numSamples,
       "The input fbo needs to be multisampled and needs to have " +
@@ -331,7 +341,7 @@ void QueryRenderSMAAPass::runSeparateMSPass(
       << inputFbo->getWidth() << ", " << inputFbo->getHeight() << "], SMAA fbos: ["
       << _separateMSFbo->getWidth() << ", " << _separateMSFbo->getHeight() << "]";
 
-  auto inputRsrcTex = inputFbo->getAttachmentTexture(GL_COLOR_ATTACHMENT0);
+  auto inputRsrcTex = inputFbo->getAttachmentTexture(Framebuffer::Attachment::kColor0);
   RUNTIME_EX_ASSERT(
       inputRsrcTex &&
           inputRsrcTex->getResourceType() == ::GfxDriver::ResourceType::kTexture2d,
@@ -345,7 +355,7 @@ void QueryRenderSMAAPass::runSeparateMSPass(
   const auto multisampleEnabled = glContext->getAttr<bool>(GL_MULTISAMPLE);
   glContext->disable(GL_BLEND);
   glContext->disable(GL_MULTISAMPLE);
-  glContext->bindFramebuffer(_separateMSFbo, ::GfxDriver::GL::FboBind::READ_AND_DRAW);
+  glContext->bindFramebuffer(_separateMSFbo);
   glContext->clearAll();
   glContext->bindShader(_separateMSShader);
   _separateMSShader->setUniformAttribute<std::array<float, 2>>("VIEWPORT_SCALING",
@@ -362,8 +372,8 @@ void QueryRenderSMAAPass::runSeparateMSPass(
 void QueryRenderSMAAPass::runPass(size_t width,
                                   size_t height,
                                   OpenGLContext* glContext,
-                                  ::GfxDriver::GL::GLFramebufferShPtr& inputFbo,
-                                  ::GfxDriver::GL::GLFramebufferShPtr& outputFbo,
+                                  Framebuffer* inputFbo,
+                                  Framebuffer* outputFbo,
                                   const bool clearOutputFbo) {
   GLRENDERER_PROFILE_GL(renderer->getProfiler(), "QueryRenderSMAAPass::runPass");
 
@@ -390,7 +400,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
       << outputFbo->getWidth() << ", " << outputFbo->getHeight() << "], SMAA fbos: ["
       << _edgeDetectionFbo->getWidth() << ", " << _edgeDetectionFbo->getHeight() << "]";
 
-  auto inputRsrcTex = inputFbo->getAttachmentTexture(GL_COLOR_ATTACHMENT0);
+  auto inputRsrcTex = inputFbo->getAttachmentTexture(Framebuffer::Attachment::kColor0);
   RUNTIME_EX_ASSERT(
       inputRsrcTex &&
           inputRsrcTex->getResourceType() == ::GfxDriver::ResourceType::kTexture2d,
@@ -398,7 +408,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
       "texture. It must be a 2D "
       "texture");
 
-  auto outputRsrcTex = outputFbo->getAttachmentTexture(GL_COLOR_ATTACHMENT0);
+  auto outputRsrcTex = outputFbo->getAttachmentTexture(Framebuffer::Attachment::kColor0);
   RUNTIME_EX_ASSERT(
       outputRsrcTex &&
           outputRsrcTex->getResourceType() == ::GfxDriver::ResourceType::kTexture2d,
@@ -440,7 +450,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
   glContext->setBlendColor(0, 0, 0, 0);
 
   if (doMultisample) {
-    glContext->bindFramebuffer(_separateMSFbo, ::GfxDriver::GL::FboBind::READ_AND_DRAW);
+    glContext->bindFramebuffer(_separateMSFbo);
     _separateMSFbo->activateEnabledAttachmentsForDrawing();
     glContext->clearAll();
     glContext->bindShader(_separateMSShader);
@@ -457,8 +467,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
     // run the edge detection pass first
     // TODO(croot): use a stencil buffer here to use in
     // the second pass to improve performance a bit
-    glContext->bindFramebuffer(_edgeDetectionFbo,
-                               ::GfxDriver::GL::FboBind::READ_AND_DRAW);
+    glContext->bindFramebuffer(_edgeDetectionFbo);
     glContext->clearAll();
 
     glContext->bindShader(_edgeDetectionShader);
@@ -474,8 +483,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
     glContext->drawFullscreenQuad();
 
     // now run the blending weight calculation pass
-    glContext->bindFramebuffer(_blendingWeightFbo,
-                               ::GfxDriver::GL::FboBind::READ_AND_DRAW);
+    glContext->bindFramebuffer(_blendingWeightFbo);
     glContext->clearAll();
     glContext->bindShader(_blendingWeightShader);
 
@@ -496,10 +504,10 @@ void QueryRenderSMAAPass::runPass(size_t width,
     glContext->drawFullscreenQuad();
 
     // now do the neighborhood blend pass
-    glContext->bindFramebuffer(outputFbo, ::GfxDriver::GL::FboBind::READ_AND_DRAW);
+    glContext->bindFramebuffer(outputFbo);
 
     // TODO(croot): restore attachments?
-    outputFbo->setEnabledAttachments({GL_COLOR_ATTACHMENT0});
+    outputFbo->setEnabledAttachments({Framebuffer::Attachment::kColor0});
     outputFbo->activateEnabledAttachmentsForDrawing();
 
     glContext->bindShader(_neighborhoodBlendShader);

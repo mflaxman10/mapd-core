@@ -21,11 +21,11 @@ namespace QueryRenderer {
 // we could create an alias like 'using gfxgl = ::GfxDriver::GL' which would still
 // improve readability.
 using ::GfxDriver::DeviceContext;
+using ::GfxDriver::Framebuffer;
 using ::GfxDriver::ShaderManager;
 using ::GfxDriver::ShaderStage;
 using ::GfxDriver::Texture2d;
 using ::GfxDriver::Texture2dArray;
-using ::GfxDriver::GL::FboBind;
 using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::GLShaderShPtr;
 using ::GfxDriver::GL::GLVertexArrayShPtr;
@@ -653,13 +653,12 @@ void ScaleAccumRender::postRender(const GpuId& gpuId) {
 
 void ScaleAccumRender::render(OpenGLContext* glContext,
                               const GpuId& gpuId,
+                              QueryFramebuffer& boundQueryFramebuffer,
                               const Texture2dArray* compTxArrayPtr) {
   auto itr = _perGpuData.find(gpuId);
   CHECK(itr != _perGpuData.end()) << "GpuId: " << gpuId;
 
-  // unnecessary checks?
-  // TODO(croot): should I pass the fbo as an argument
-  auto fbo = glContext->getBoundFramebuffer(FboBind::READ_AND_DRAW);
+  auto fbo = boundQueryFramebuffer.getFramebuffer();
   CHECK(fbo != nullptr);
 
   // there will be no multisampling for rendering based on
@@ -679,9 +678,9 @@ void ScaleAccumRender::render(OpenGLContext* glContext,
   // 2) add a separate activate method just for drawing and only temporarily
   //    enables/disables the attachments provided?
   // 3) improve the activateEnabledAttachmentsForDrawing method name?
-  fbo->disableAttachment(GL_COLOR_ATTACHMENT1);
-  fbo->disableAttachment(GL_COLOR_ATTACHMENT2);
-  fbo->disableAttachment(GL_COLOR_ATTACHMENT3);
+  fbo->disableAttachment(Framebuffer::Attachment::kColor1);
+  fbo->disableAttachment(Framebuffer::Attachment::kColor2);
+  fbo->disableAttachment(Framebuffer::Attachment::kColor3);
   fbo->activateEnabledAttachmentsForDrawing();
 
   Texture2d* extentTx = nullptr;

@@ -210,12 +210,6 @@ enum class StorageQualifier : uint8_t {
   BUFFER  // only opengl 4.3 and later
 };
 
-enum class FboBind : int32_t {
-  READ = static_cast<int32_t>(gl::GL_READ_FRAMEBUFFER),
-  DRAW = static_cast<int32_t>(gl::GL_DRAW_FRAMEBUFFER),
-  READ_AND_DRAW = static_cast<int32_t>(gl::GL_FRAMEBUFFER)
-};
-
 gl::GLbitfield buildBufferStorageMask(BufferAccessType accessType,
                                       BufferAccessFreq accessFreq);
 

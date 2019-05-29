@@ -47,6 +47,7 @@ DistributedRenderBufferCompositor::DistributedRenderBufferCompositor(
 }
 
 DistributedRenderBufferCompositor::~DistributedRenderBufferCompositor() {
+  DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
   _destroyResources();
 }
 

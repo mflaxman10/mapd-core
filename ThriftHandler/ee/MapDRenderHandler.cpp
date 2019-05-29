@@ -633,10 +633,9 @@ MapDRenderHandler::MapDRenderHandler(MapDHandler* mapd_handler,
   // when cpu-mode with hardware accelerated rendering
   // or cpu-mode with software rendering is supported.
   if (!mapd_handler->cpu_mode_only_) {
-    auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
     render_manager_ = std::make_unique<::QueryRenderer::QueryRenderManager>(
         mapd_handler->data_mgr_->getCudaMgr(),
-        (leaf_aggregator.leafCount() > 0 ? 1 : num_gpus),
+        num_gpus,
         start_gpu,
         enable_spirv,
         render_mem_bytes,

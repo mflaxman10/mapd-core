@@ -929,7 +929,7 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initiali
                                      std::forward_as_tuple(itr->getGpuId()),
                                      std::forward_as_tuple(*itr));
       auto& gpu_data = rtn.first->second;
-      DeviceContext::ContextGuard ctx_guard(&itr->getDeviceContext(), false);
+      DeviceContext::ContextGuard ctx_guard(&itr->getDeviceContext(), true);
       gpu_data.accum2ndPassShaderPtr_Single =
           itr->getResourceManager().createShader(builders_single);
       gpu_data.accum2ndPassShaderPtr_Array =
@@ -944,7 +944,7 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initiali
         _get2ndPassShaderBuilders(texture_array_size);
 
     for (auto& gpu_itr : _perGpuData) {
-      DeviceContext::ContextGuard ctx_guard(&gpu_itr.second.getDeviceContext(), false);
+      DeviceContext::ContextGuard ctx_guard(&gpu_itr.second.getDeviceContext(), true);
       gpu_itr.second.accum2ndPassShaderPtr_Single =
           gpu_itr.second.getResourceManager().createShader(builders_single);
       gpu_itr.second.accum2ndPassShaderPtr_Array =

@@ -796,6 +796,10 @@ void MapDRenderHandler::render_vega(
           render_timer.query_parse_time_ms += measure<>::execution(
               [&]() { query_ra = parse_to_ra(query_str, *render_info); });
 
+          init_render_allocator(
+              *render_info, render_manager_.get(), mapd_handler_->mapd_parameters_);
+          CHECK(render_info->render_allocator_map_ptr);
+
           if (!is_aggregate_query(query_ra, render_info->getSessionInfo())) {
             ::QueryRenderer::QueryDataLayoutShPtr query_data_layout;
             ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
@@ -811,9 +815,6 @@ void MapDRenderHandler::render_vega(
               std::tie(result, query_data_layout) = getDataLayoutFromQuery(
                   *mapd_handler_, *executor, cat, *render_info, query_ra);
 
-              init_render_allocator(
-                  *render_info, render_manager_.get(), mapd_handler_->mapd_parameters_);
-              CHECK(render_info->render_allocator_map_ptr);
               render_info->render_allocator_map_ptr->setDataLayout(query_data_layout);
             });
             render_timer.query_execution_time_ms += execution_time;
@@ -926,10 +927,9 @@ void MapDRenderHandler::render_vega(
 
           // if we're trying in-situ, init the render allocator, otherwise force
           // non-in-situ
-          if (!force_noninsitu_render) {
-            init_render_allocator(
-                *render_info, render_manager_.get(), mapd_handler_->mapd_parameters_);
-          } else {
+          init_render_allocator(
+              *render_info, render_manager_.get(), mapd_handler_->mapd_parameters_);
+          if (force_noninsitu_render) {
             render_info->setForceNonInSituData();
           }
 

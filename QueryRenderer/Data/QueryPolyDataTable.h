@@ -217,6 +217,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   std::string _factsTableName;
   SqlQueryPolyDataTableCacheShPtr _sqlCache;
   bool _queryTypeChanged;
+  bool _usesTmpBuffers;
 
   const std::string& _getSqlStrToUseRef() const;
 
@@ -227,6 +228,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
                                  const JSONLocation* json_loc,
                                  const bool force_noninsitu_render);
   bool _initGpuResources(const RootCache& qrmGpuCache) final;
+  bool _hasTmpTableBuffers();
 };
 
 // TODO(croot): create a base class for basic data tables (i.e. DataTable/PolyDataTable)

@@ -43,7 +43,7 @@ namespace {
 #define DEBUG_RENDER_POLYGONS 0
 
 static const int DefaultNumBytesPerColumnType = 8;
-static const size_t kMinRowCountWorthMultiThreading = 10000;
+static const size_t kMinRowCountWorthMultiThreading = 5000;
 constexpr char kRowIdColumnName[] = "rowid";
 
 int get_rowid_idx(const std::vector<TargetMetaInfo>& targets) {
@@ -563,7 +563,6 @@ size_t ExecutorProcessResultRows(
   }
 }
 
-#if 0
 template <typename ThreadState, typename... Args>
 size_t ExecutorProcessResultRows(
     const ResultSet& rows,
@@ -590,7 +589,7 @@ size_t ExecutorProcessResultRows(
          i < worker_count && start_entry < entry_count;
          ++i, start_entry += stride) {
       const auto end_entry = std::min(start_entry + stride, entry_count);
-      thread_ranges.push_back({start_entry, end_entry});
+      thread_ranges.emplace_back(start_entry, end_entry);
       thread_states.emplace_back(start_entry, end_entry, Fargs...);
     }
 
@@ -620,6 +619,7 @@ size_t ExecutorProcessResultRows(
   } else {
     thread_states.emplace_back(0, entry_count, Fargs...);
     auto& thread_state = thread_states.back();
+
     rows.moveToBegin();
     while (true) {
       auto crt_row = rows.getNextRow(false, false);
@@ -637,8 +637,6 @@ size_t ExecutorProcessResultRows(
   return row_count;
 }
 #endif  // 0
-
-#endif  // HAVE_RENDERING
 
 #ifdef HAVE_RENDERING
 void ExecutorProcessAllRows(size_t row_count, std::function<void(const size_t)> do_work) {
@@ -2026,433 +2024,126 @@ class PolyDataVisitor : public ::boost::static_visitor<>, public ::boost::noncop
   int64_t render_group_;
 };
 
-void renderResultPolygonsNonInsitu(::QueryRenderer::QueryRenderManager& render_manager,
-                                   const std::string& query_str,
-                                   const std::shared_ptr<ResultSet>& rows,
-                                   const Catalog_Namespace::SessionInfo& session,
-                                   const ::QueryRenderer::JSONLocation& data_loc,
-                                   RenderInfo& render_query_data,
-                                   const std::string& poly_table_name,
-                                   const std::vector<TargetMetaInfo>& result_targets,
-                                   const int polygeo_idx,
-                                   const int rowid_idx) {
-  // which GPU are we rendering on?
-  CHECK_GE(polygeo_idx, 0);
-  CHECK_LE(polygeo_idx, result_targets.size());
+template <class T>
+struct is_poly_target_value_ptr
+    : std::integral_constant<
+          bool,
+          std::is_same<GeoPolyTargetValuePtr, typename std::remove_cv<T>::type>::value ||
+              std::is_same<GeoMultiPolyTargetValuePtr,
+                           typename std::remove_cv<T>::type>::value> {};
 
-  // set the appropriate poly return type from the result set
-  rows->setGeoReturnType(ResultSet::GeoReturnType::GeoTargetValue);
+/**
+ * Handles per-row visitation of geo target values from results sets when the geo return
+ * type is set to GeoTargetValueGpuPtr or GeoTargetValuePtr. In both of these modes, any
+ * geo data is returned as pointers to the original buffer data and not materialized
+ * coordinates. This visitor maintains those pointers to be populated into buffers at a
+ * later point.
+ */
+class PolyPtrVisitor : public ::boost::static_visitor<>, public ::boost::noncopyable {
+ public:
+  /**
+   * @param target_vals Array of target values for all the used columns in a result set.
+   * @param entry_idx The entry index in the result set for the current row.
+   * @param polygeo_idx The index in the target_vals array for the geo column to be
+   *                    rendered.
+   * @param coord_byte_sz The byte size for the geo coordinates in the geo column to be
+   *                      rendered. If compressed - 4 bytes, otherwise 8.
+   * @param poly_deps_idxs An array of indices in the target_vals for the extra dependent
+   *                       poly data. As of 05/28/19 that data consists of bounds and
+   *                       render group data.
+   */
+  explicit PolyPtrVisitor(std::vector<TargetValue>&& target_vals,
+                          const size_t entry_idx,
+                          const int polygeo_idx,
+                          const int coord_byte_sz,
+                          const DependentIdxArray& poly_deps_idxs)
+      : row_target_vals_(std::move(target_vals))
+      , entry_idx_(entry_idx)
+      , coord_byte_sz_(coord_byte_sz)
+      , render_group_(INT_MAX) {
+    auto& tv = row_target_vals_[polygeo_idx];
+    const auto geo_tv = ::boost::get<GeoTargetValuePtr>(&tv);
+    CHECK(geo_tv);
+    ::boost::apply_visitor(*this, *geo_tv);
 
-  const int gpuId = render_manager.getPolyCacheGpuIdx(poly_table_name, query_str);
+    // extract from xmin/max ymin/max
+    bounds_[DependentColumns::XMIN] = extractPolyDataFromTargetValue<double>(
+        row_target_vals_[poly_deps_idxs[DependentColumns::XMIN]]);
+    bounds_[DependentColumns::XMAX] = extractPolyDataFromTargetValue<double>(
+        row_target_vals_[poly_deps_idxs[DependentColumns::XMAX]]);
+    bounds_[DependentColumns::YMIN] = extractPolyDataFromTargetValue<double>(
+        row_target_vals_[poly_deps_idxs[DependentColumns::YMIN]]);
+    bounds_[DependentColumns::YMAX] = extractPolyDataFromTargetValue<double>(
+        row_target_vals_[poly_deps_idxs[DependentColumns::YMAX]]);
 
-  const auto poly_column_prefix = result_targets[polygeo_idx].get_resname();
-
-  // capture target column indices for any physical poly columns we need for rendering.
-  // These will also be used to tell getRenderDataTemplate() to ignore them when
-  // building out the ssbo.
-
-  // TODO(croot): handle the hard coded suffixes better
-  std::unordered_set<unsigned int> physical_column_target_indices_to_ignore{
-      static_cast<unsigned int>(polygeo_idx)};
-  DependentIdxArray dependent_idxs;
-  dependent_idxs.fill(-1);
-  std::map<std::string, int> dependent_render_cols = {
-      {poly_column_prefix + "_render_group", DependentColumns::RENDER_GROUP},
-      {poly_column_prefix + "_xmin", DependentColumns::XMIN},
-      {poly_column_prefix + "_xmax", DependentColumns::XMAX},
-      {poly_column_prefix + "_ymin", DependentColumns::YMIN},
-      {poly_column_prefix + "_ymax", DependentColumns::YMAX}};
-
-  for (unsigned int i = 0; i < result_targets.size(); i++) {
-    const std::string& tn = result_targets[i].get_resname();
-    auto itr = dependent_render_cols.find(tn);
-    if (itr != dependent_render_cols.end()) {
-      physical_column_target_indices_to_ignore.emplace(i);
-      dependent_idxs[itr->second] = i;
-    }
-  }
-  for (size_t i = 0; i < dependent_idxs.size(); ++i) {
-    CHECK_GE(dependent_idxs[i], 0)
-        << "Poly render-dependent column \"" << i << "\" not found";
-  }
-
-  const auto entry_count = rows->entryCount();
-  const bool force_parallel = entry_count > kMinRowCountWorthMultiThreading;
-  const auto row_count = rows->rowCount(force_parallel);
-
-  // stuff that needs to go in the cache
-  // these arrays will stay empty if we are not doing a full build
-  std::vector<std::pair<size_t, size_t>> firstVertPolyData;
-  std::vector<std::unique_ptr<PolyDataVisitor>> poly_row_data;
-
-  START_RENDERER_TIMER(poly_data_gather_timer);
-
-  //
-  // capture vertex info
-  //
-
-  // safely size this
-  try {
-    poly_row_data.resize(row_count);
-    firstVertPolyData.resize(row_count);
-  } catch (const std::exception& e) {
-    throw std::runtime_error(
-        "Insufficient CPU memory to build poly render cache (vertex info) with " +
-        std::to_string(row_count) + " rows.");
+    render_group_ = extractPolyDataFromTargetValue<int64_t>(
+        row_target_vals_[poly_deps_idxs[DependentColumns::RENDER_GROUP]]);
   }
 
-  // worker lambda
-  //
-  // NOTE:
-  //
-  // The ExecutorProcessResultRows function provides unique but NOT deterministic
-  // values for row_idx for a given row when operating in multi-threaded mode
-  //
-  // This means that if you use it for more than one pass (as we need to do) then
-  // you cannot use row_idx in the later pass(es) to index any data you built
-  // against row_idx in the first pass!
-  //
-  // The only deterministic value passed to the worker lambda is the entry index,
-  // which does not skip empty rows. Hence, we capture everything from the result set in
-  // this pass and further process from the built up poly data array in later passes.
-  //
-  const auto do_work_capture_vertex_info = [polygeo_idx, &dependent_idxs, &poly_row_data](
-                                               std::vector<TargetValue>&& crt_row,
-                                               const size_t row_idx,
-                                               const size_t entry_idx) {
-    poly_row_data[row_idx] = std::make_unique<PolyDataVisitor>(
-        std::move(crt_row), entry_idx, polygeo_idx, dependent_idxs);
-  };
+  /**
+   * @brief Operator called when boost::apply_vistor is performed. Extracts the geo
+   * pointers from the target value.
+   */
+  template <typename T,
+            typename std::enable_if<is_poly_target_value_ptr<T>::value>::type* = nullptr>
+  void operator()(T& poly_tv) {
+    // // get ring_sizes
+    CHECK(poly_tv.ring_sizes_data);
+    CHECK(poly_tv.coords_data);
 
-  // run it
-  START_RENDERER_TIMER(capture_vertex_info_timer);
-  ExecutorProcessResultRows(*rows, do_work_capture_vertex_info);
-  STOP_RENDERER_TIMER(
-      capture_vertex_info_timer, nullptr, INFO, "    capture vertex info");
-
-  //
-  // now sort row poly data by render group and entry idx (which will be render order)
-  // this cannot easily be multi-threaded
-  //
-  START_RENDERER_TIMER(sort_row_info_timer);
-  std::sort(poly_row_data.begin(),
-            poly_row_data.end(),
-            PolyDataVisitor::by_render_group_then_by_entryidx);
-  STOP_RENDERER_TIMER(sort_row_info_timer, nullptr, INFO, "    sort row info");
-
-#if DEBUG_RENDER_POLYGONS
-  int DEBUG_vertSum = 0, DEBUG_polySum = 0;
-  for (size_t i = 0; i < row_count; i++) {
-    auto& poly_data = *poly_row_data[i];
-    LOG(INFO) << "Table Row " << std::setfill(' ') << std::setw(2) << i
-              << ", entry idx: " << std::setw(5) << poly_data.getEntryIdx() << ": verts "
-              << std::setw(5) << poly_data.getNumVerts() << " for " << std::setw(5)
-              << DEBUG_vertSum << ", polys " << std::setw(3) << poly_data.getNumPolys()
-              << " for " << std::setw(2) << DEBUG_polySum << ", render group "
-              << std::setw(3) << poly_data.getRenderGroup();
-    DEBUG_vertSum += poly_data.getNumVerts();
-    DEBUG_polySum += poly_data.getNumPolys();
-  }
-#endif
-
-  //
-  // finalize the firstVertPolyData prefix sums and count the total verts & polys
-  // this cannot easily be multi-threaded
-  //
-  START_RENDERER_TIMER(compute_prefix_sums_timer);
-  size_t vert_count = 0;
-  size_t poly_count = 0;
-  for (size_t i = 0; i < row_count; i++) {
-    firstVertPolyData[i].first = vert_count;
-    firstVertPolyData[i].second = poly_count;
-    vert_count += poly_row_data[i]->getNumVerts();
-    poly_count += poly_row_data[i]->getNumPolys();
-  }
-  STOP_RENDERER_TIMER(
-      compute_prefix_sums_timer, nullptr, INFO, "    compute prefix sums");
-
-  // stop vertex build timer
-  STOP_RENDERER_TIMER(poly_data_gather_timer, nullptr, INFO, "  total data gather");
-
-  //
-  // now build the buffers
-  //
-
-  // start timer
-  START_RENDERER_TIMER(rendering_data_build_timer);
-
-  //
-  // capture number of rows and polys per render group
-  // set insertion might not be that fast
-  // @TODO simon.eves multi-thread this
-  // ideally combine it with RowInfo build
-  // also find a place to typedef the map type (ugh)
-  //
-
-  auto rowsAndPolysPerRenderGroup =
-      std::make_unique<::QueryRenderer::RowsAndPolysPerRenderGroup>();
-
-  START_RENDERER_TIMER(count_rows_polys_per_render_group_timer);
-  for (const auto& poly_row : poly_row_data) {
-    const auto rg = poly_row->getRenderGroup();
-    if (rg < 0) {
-      continue;
-    }
-    auto it = rowsAndPolysPerRenderGroup->find(rg);
-    if (it != rowsAndPolysPerRenderGroup->end()) {
-      it->second.first++;
-      it->second.second += poly_row->getNumPolys();
-    } else {
-      (*rowsAndPolysPerRenderGroup)[rg] = {1, poly_row->getNumPolys()};
-    }
-  }
-  STOP_RENDERER_TIMER(count_rows_polys_per_render_group_timer,
-                      nullptr,
-                      INFO,
-                      "    count rows/polys per render group");
-
-  // allocate the buffers
-  std::vector<double> vertexData;
-  std::vector<::GfxDriver::GL::IndirectDrawVertexData> lineDrawData;
-  std::vector<::GfxDriver::GL::IndirectDrawVertexData> polyDrawData;
-  std::vector<::GfxDriver::GL::IndirectDrawVertexData> boundsDrawData;
-  try {
-    vertexData.resize(vert_count * 2);
-    lineDrawData.resize(row_count);
-    polyDrawData.resize(poly_count);
-    boundsDrawData.resize(row_count);
-  } catch (const std::exception& e) {
-    throw std::runtime_error(
-        "Insufficient CPU memory to build poly render cache (vbo with " +
-        std::to_string(vert_count * 2) + " vertices, lineDraw/boundsDraw with " +
-        std::to_string(row_count) + " rows and polyDraw with " +
-        std::to_string(poly_count) + " polys.)");
+    // assumes the target value being accessed won't be touched again. Anything requiring
+    // access to the geo data should use the APIs on this visitor object
+    coords_ = std::move(poly_tv.coords_data);
+    ring_sizes_ = std::move(poly_tv.ring_sizes_data);
   }
 
-  // the target column indices we need
-  std::vector<unsigned int> target_column_indices(result_targets.size());
-  std::iota(target_column_indices.begin(), target_column_indices.end(), 0);
+  template <typename T,
+            typename std::enable_if<!is_poly_target_value_ptr<T>::value>::type* = nullptr>
+  void operator()(T& other_geo_tv) {
+    CHECK(false) << typeid(T).name();
+  }
 
-  // Since all polygon queries will be cached, we'll set is_projection_query to false
-  // so that the row index of the resulting result set will be used as the hit-test
-  // index. So forcing all is_projection_query arguments to false
-  const bool is_projection_query = false;
+  inline const int8_t* getCoordsPtr() const { return coords_->pointer; }
+  inline size_t getNumCoords() const {
+    // checks that there is valid data in both the rings and coords.
+    // If the rings is invalid, we'll force no coords.
+    return ring_sizes_->length ? coords_->length / coord_byte_sz_ : 0;
+  }
+  inline const int8_t* getRingSizesPtr() const { return ring_sizes_->pointer; }
+  inline const int32_t* getRingSizes() const {
+    return reinterpret_cast<int32_t*>(ring_sizes_->pointer);
+  }
+  inline size_t getNumRingSizes() const {
+    // checks that there is valid data in both the rings and coords.
+    // If the coords is invalid, we'll force no rings.
+    return coords_->length ? ring_sizes_->length / sizeof(int32_t) : 0;
+  }
 
-  // get destination for per-row shading data
-  auto data_query_result = getRenderDataTemplate(result_targets,
-                                                 render_query_data.targets,
-                                                 target_column_indices,
-                                                 physical_column_target_indices_to_ignore,
-                                                 row_count,
-                                                 rowid_idx,
-                                                 is_projection_query,
-                                                 true);  // allocate local row data buffer
+  inline size_t getEntryIdx() const { return entry_idx_; }
+  inline const std::array<double, 4>& getBoundsRef() const { return bounds_; }
+  inline int64_t getRenderGroup() const { return render_group_; }
+  inline const std::vector<TargetValue>& getTargetValuesRef() const {
+    return row_target_vals_;
+  }
 
-  // worker lambda
-  const auto do_work_build_render_data_for_row =
-      [&firstVertPolyData,
-       &vertexData,
-       &lineDrawData,
-       &boundsDrawData,
-       &polyDrawData,
-       &data_query_result,
-       &result_targets,
-       &vert_count,
-       &poly_count](const std::unique_ptr<PolyDataVisitor>& crt_row,
-                    const size_t row_idx) {
-        // first vertex for this row?
-        size_t first_vert_idx = firstVertPolyData[row_idx].first;
+ private:
+  template <typename T>
+  static T extractPolyDataFromTargetValue(const TargetValue& tv) {
+    auto scalarv = ::boost::get<ScalarTargetValue>(&tv);
+    CHECK(scalarv) << "Cannot extract bounds from tv - expected a ScalarTargetValue";
+    auto boundsv = ::boost::get<T>(scalarv);
+    CHECK(boundsv);
+    return *boundsv;
+  }
 
-        // first poly slot for this row?
-        size_t first_poly_idx = firstVertPolyData[row_idx].second;
-
-        // get coords
-        const auto& coords = crt_row->getCoords();
-
-        // get ring_sizes
-        const auto& ring_sizes = crt_row->getRingSizes();
-
-        // empty?
-        if (!ring_sizes.size()) {
-          // write empty line draw data
-          lineDrawData[row_idx].set(0, 0, 0);
-
-          // write empty bounds draw data
-          boundsDrawData[row_idx].set(0, 0, 0);
-        } else {
-          // copy coords and bounds to verts
-          size_t start_vert_idx = firstVertPolyData[row_idx].first * 2;
-          size_t vert_data_idx = start_vert_idx;
-          int coords_ring_start = 0;
-          for (auto ring_size : ring_sizes) {
-            // add the verts for the ring
-            for (int j = 0, k = coords_ring_start; j < (int)ring_size; j++) {
-              vertexData[vert_data_idx++] = coords[k++];  // x
-              vertexData[vert_data_idx++] = coords[k++];  // y
-            }
-            // repeat the first 3 vertices (for line drawing)
-            for (int j = 0, k = coords_ring_start; j < 3; j++) {
-              vertexData[vert_data_idx++] = coords[k++];  // x
-              vertexData[vert_data_idx++] = coords[k++];  // y
-            }
-            // separator (between rings only)
-            vertexData[vert_data_idx++] = -DBL_MAX;
-            vertexData[vert_data_idx++] = -DBL_MAX;
-
-            // next ring
-            coords_ring_start += ring_size * 2;
-          }
-
-          // remove the separator from the last ring (will be overwritten by bounds
-          // data)
-          vert_data_idx -= 2;
-
-          // add bounds
-          const auto& bounds = crt_row->getBoundsRef();
-          vertexData[vert_data_idx++] = bounds[DependentColumns::XMIN];  // LL
-          vertexData[vert_data_idx++] = bounds[DependentColumns::YMIN];
-          vertexData[vert_data_idx++] = bounds[DependentColumns::XMIN];  // UL
-          vertexData[vert_data_idx++] = bounds[DependentColumns::YMAX];
-          vertexData[vert_data_idx++] = bounds[DependentColumns::XMAX];  // UR
-          vertexData[vert_data_idx++] = bounds[DependentColumns::YMAX];
-          vertexData[vert_data_idx++] = bounds[DependentColumns::XMAX];  // LR
-          vertexData[vert_data_idx++] = bounds[DependentColumns::YMIN];
-          CHECK_LE(vert_data_idx, vertexData.size());
-          CHECK_LE(vert_data_idx, vert_count * 2);
-
-          const auto num_verts = (vert_data_idx - start_vert_idx) / 2;
-          CHECK_EQ(num_verts, crt_row->getNumVerts());
-
-          // write line draw data (all but the bounds)
-          lineDrawData[row_idx].set(num_verts - 4, first_vert_idx);
-
-          // write bounds draw data (just the bounds)
-          boundsDrawData[row_idx].set(4, first_vert_idx + num_verts - 4);
-        }
-
-#if DEBUG_RENDER_POLYGONS && DISABLE_MULTI_THREADING
-        LOG(INFO) << "ridx " << row_idx << ", eidx " << crt_row->getEntryIdx() << ", fvi "
-                  << first_vert_idx << ", nv " << crt_row->getNumVerts() << ", fpi "
-                  << first_poly_idx << ", np " << ring_sizes.size() << ", rg "
-                  << crt_row->getRenderGroup();
-#endif
-
-        // write poly draw data
-        for (auto ring_size : ring_sizes) {
-          // this poly
-          CHECK_LT(first_poly_idx, poly_count);
-          polyDrawData[first_poly_idx++].set(ring_size, first_vert_idx);
-          // step
-          first_vert_idx += ring_size;
-          // skip repeats and separator
-          first_vert_idx += 4;
-        }
-
-        // get and write shading data
-        setRenderDataEntry(data_query_result,
-                           crt_row->getTargetValuesRef(),
-                           result_targets,
-                           row_idx,
-                           crt_row->getEntryIdx(),
-                           -1,
-                           data_query_result.align_bytes,
-                           is_projection_query);
-      };
-
-  // run it
-  START_RENDERER_TIMER(build_rendering_data_timer);
-  ExecutorProcessVector<decltype(poly_row_data)::value_type>(
-      poly_row_data, do_work_build_render_data_for_row);
-  STOP_RENDERER_TIMER(
-      build_rendering_data_timer, nullptr, INFO, "    build rendering data");
-
-  // stop timer
-  STOP_RENDERER_TIMER(
-      rendering_data_build_timer, nullptr, INFO, "  total rendering data build");
-
-  // start timer
-  START_RENDERER_TIMER(cache_create_or_update_timer);
-
-  // build a struct specifying the number of bytes needed for each buffer used
-  // for poly rendering:
-  // 1) vertex buffer (if we have new data)
-  // 2) line draw struct (for strokes/outlines)
-  // 3) poly draw struct (for filled polys)
-  // 4) bounds draw struct (for filled polys)
-  // 5) extra rendering data / rowids
-  ::QueryRenderer::PolyTableByteData polyByteData(
-      {static_cast<ssize_t>(vertexData.size() * sizeof(double)),
-       static_cast<ssize_t>(lineDrawData.size() *
-                            sizeof(::GfxDriver::GL::IndirectDrawVertexData)),
-       static_cast<ssize_t>(polyDrawData.size() *
-                            sizeof(::GfxDriver::GL::IndirectDrawVertexData)),
-       static_cast<ssize_t>(boundsDrawData.size() *
-                            sizeof(::GfxDriver::GL::IndirectDrawVertexData)),
-       static_cast<ssize_t>(data_query_result.num_data_bytes)});
-
-  START_RENDERER_TIMER(cache_create_timer);
-
-  // vertex data layout
-  std::shared_ptr<::QueryRenderer::QueryDataLayout> vertLayout(
-      new ::QueryRenderer::QueryDataLayout(
-          {::QueryRenderer::QueryDataLayout::AliasInfo("x", SQLTypeInfo(kDOUBLE, true)),
-           ::QueryRenderer::QueryDataLayout::AliasInfo("y",
-                                                       SQLTypeInfo(kDOUBLE, true))}));
-
-  // create the cache
-  render_manager.updatePolyTableCache(poly_table_name,
-                                      query_str,
-                                      rows,
-                                      render_query_data.row_set_mem_owner,
-                                      render_query_data.couldRunInSitu(),
-                                      gpuId,
-                                      polyByteData,
-                                      vertLayout,
-                                      false);
-
-  // attach these also (separate API now to support in-situ mode where all this
-  // happens in a different order)
-  render_manager.setPolyTableCacheRowsAndPolysPerRenderGroup(
-      poly_table_name, query_str, gpuId, std::move(rowsAndPolysPerRenderGroup));
-
-  STOP_RENDERER_TIMER(cache_create_timer, nullptr, INFO, "    cache create");
-
-  START_RENDERER_TIMER(vertex_data_push_timer);
-  render_manager.bufferPolyTableCacheVertexData(
-      poly_table_name, query_str, gpuId, vertexData, polyByteData.numVertBytes);
-  STOP_RENDERER_TIMER(vertex_data_push_timer, nullptr, INFO, "    vertex data push");
-
-  START_RENDERER_TIMER(rendering_data_push_timer);
-  render_manager.bufferPolyTableCacheDrawData(poly_table_name,
-                                              query_str,
-                                              gpuId,
-                                              lineDrawData,
-                                              polyDrawData,
-                                              boundsDrawData,
-                                              polyByteData);
-
-  render_manager.bufferPolyTableCachePerRowData(poly_table_name,
-                                                query_str,
-                                                gpuId,
-                                                data_query_result.data,
-                                                polyByteData.numDataBytes);
-  STOP_RENDERER_TIMER(
-      rendering_data_push_timer, nullptr, INFO, "    rendering data push");
-
-  // unmap any buffers that may have been mapped to CUDA
-  render_manager.releasePolyTableCacheForRendering(
-      poly_table_name, query_str, gpuId, data_query_result.render_data_layout);
-
-  // update the render query data
-  render_query_data.setInSituDataIfUnset(false);
-  render_query_data.setQueryVboLayout(vertLayout);
-  render_query_data.setQuerySsboLayout(data_query_result.render_data_layout);
-
-  STOP_RENDERER_TIMER(
-      cache_create_or_update_timer, nullptr, INFO, "  total cache create/update");
-}
-
-#if 0
+  std::vector<TargetValue> row_target_vals_;
+  const size_t entry_idx_;
+  const int coord_byte_sz_;
+  std::shared_ptr<VarlenDatum> coords_;
+  std::shared_ptr<VarlenDatum> ring_sizes_;
+  std::array<double, 4> bounds_;
+  int64_t render_group_;
+};
 
 /**
  * @brief Maintains the visitation state per thread when iterating through a polygon
@@ -2495,10 +2186,15 @@ struct PolyResultSetThreadState {
    */
   void addRow(const size_t row_idx,
               const size_t entry_idx,
-              const PolyDataVisitor& poly_row) {
-    coords_count += poly_row.getCoords().size();
-    rings_count += poly_row.getRingSizes().size();
-    visited_rows.emplace(std::make_pair(row_idx, entry_idx));
+              const PolyPtrVisitor& poly_row) {
+    auto curr_num_coords = poly_row.getNumCoords();
+    auto curr_num_rings = poly_row.getNumRingSizes();
+    // only add the row if it has renderable data
+    if (curr_num_coords > 0 && curr_num_rings > 0) {
+      coords_count += curr_num_coords;
+      rings_count += curr_num_rings;
+      visited_rows.emplace(std::make_pair(row_idx, entry_idx));
+    }
   }
 
   /**
@@ -2518,7 +2214,7 @@ struct QueryOutputBufferDataVisitor : ::boost::static_visitor<> {
 
   template <typename T,
             typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
-  void operator()(T& scalar) {
+  void operator()(const T& scalar) {
     // TODO(croot): handle this with specializations or additial compile-time const-expr
     // or something
     constexpr auto type_sz =
@@ -2536,6 +2232,7 @@ struct QueryOutputBufferDataVisitor : ::boost::static_visitor<> {
   }
 };
 
+#ifdef HAVE_CUDA
 /**
  * @brief Maintains the per-gpu state of polygonal data used to build render buffers.
  * Maintains the per-gpu state of the data used to build polygon render buffers.
@@ -2611,15 +2308,25 @@ class PolyResultBufferInfo {
    * right buffers at a later time in the render loop.
    * @param in_gpu_idx Gpu index for these buffers.
    * @param in_qob_stride Full byte stride for the query output buffer.
+   * @param is_geo_data_on_device If true, the geo data from the result set is currently
+   *                              on the gpu. In this case we can avoid doing any internal
+   *                              buffer magic and just keep that data on the gpu and
+   *                              access it later.
+   * @param coord_byte_sz Byte size of the coordinate data. If compressed, this is 4,
+   *                      otherwise 8.
    */
   explicit PolyResultBufferInfo(QueryRenderer::QueryRenderManager& in_render_manager,
                                 const std::string& in_vega_data_table_name,
                                 const int in_gpu_idx,
-                                const size_t in_qob_stride)
+                                const size_t in_qob_stride,
+                                const bool is_geo_data_on_device,
+                                const int coord_byte_sz)
       : gpu_idx(in_gpu_idx)
       , render_manager(in_render_manager)
       , vega_data_table_name(in_vega_data_table_name)
-      , qob_stride(in_qob_stride) {}
+      , qob_stride(in_qob_stride)
+      , _is_geo_data_on_device(is_geo_data_on_device)
+      , _coord_byte_sz(coord_byte_sz) {}
 
   ~PolyResultBufferInfo() {
     if (render_allocator) {
@@ -2636,35 +2343,182 @@ class PolyResultBufferInfo {
    * This is not thread safe.
    */
   void initializeBufferAndOffsets() {
-    auto qob_bytes = gpu_row_count * qob_stride;             // QOB
-    auto coords_bytes = gpu_coord_count * sizeof(double);    // coords
-    auto bounds_bytes = gpu_row_count * 4 * sizeof(double);  // bounds
-    auto rings_bytes = gpu_ring_count * sizeof(int32_t);     // rings
+    auto qob_bytes = gpu_row_count * qob_stride;  // QOB
+    uint64_t bounds_bytes{0}, coords_bytes{0}, rings_bytes{0};
+    bounds_bytes = gpu_row_count * 4 * sizeof(double);  // bounds
+    if (!_is_geo_data_on_device) {
+      // if geo data is not on the gpu, then we need to build up the coordinate/rings
+      // buffers to bus to gpu.
+      coords_bytes = gpu_coord_count * _coord_byte_sz;  // coords
+      rings_bytes = gpu_ring_count * sizeof(int32_t);   // rings
+    }
 
     bounds_buffer_ptr_offset = qob_bytes;
     coords_buffer_ptr_offset = bounds_buffer_ptr_offset + bounds_bytes;
     rings_buffer_ptr_offset = coords_buffer_ptr_offset + coords_bytes;
 
     // all together now
-    all_data.resize(qob_bytes + coords_bytes + bounds_bytes + rings_bytes, 0);
+    all_data.resize(qob_bytes + bounds_bytes + coords_bytes + rings_bytes, 0);
+  }
+
+  static inline void applyBoundsPtr(uint8_t* row_data_ptr, const size_t bounds_idx) {
+    // add the bounds buffer offset to the QOB
+    // TODO(croot): can the bounds data be sitting on the device to retrieve? Could we
+    // use the "OmniSci_Geo_PolyBoundsPtr" extension function to force that?
+    auto bounds_offset_ptr =
+        reinterpret_cast<int64_t*>(row_data_ptr + qob_geo_bounds_slot_offset);
+    *bounds_offset_ptr = static_cast<int64_t>(
+        bounds_idx * sizeof(std::remove_pointer_t<decltype(PolyBufferPtrs::bounds)>));
+  }
+
+  static inline void applyCoordsPtrOnDevice(uint8_t* row_data_ptr,
+                                            const PolyPtrVisitor& poly_row) {
+    // adds the device ptr where the coords for a particular row can be accessed.
+
+    // in this case, the geo data is already sitting on the device, so what we
+    // received from the result set is the actual device ptr, so just use that.
+    auto coords_offset_ptr =
+        reinterpret_cast<int64_t*>(row_data_ptr + qob_geo_coords_slot_offset);
+    *coords_offset_ptr = reinterpret_cast<int64_t>(poly_row.getCoordsPtr());
+  }
+
+  static inline void applyCoordsPtr(uint8_t* row_data_ptr,
+                                    const size_t coords_idx,
+                                    const int coord_byte_sz) {
+    // add the coords buffer offset to the QOB
+    auto coords_offset_ptr =
+        reinterpret_cast<int64_t*>(row_data_ptr + qob_geo_coords_slot_offset);
+    *coords_offset_ptr = static_cast<int64_t>(coords_idx * coord_byte_sz);
+  }
+
+  static inline void applyRingSizesPtrOnDevice(uint8_t* row_data_ptr,
+                                               const PolyPtrVisitor& poly_row) {
+    // adds the device ptr where the rings for a particular row can be accessed.
+
+    // in this case, the geo data is already sitting on the device, so what we received
+    // from the result set is the actual device ptr for the rings, so we can just use
+    // that.
+    auto rings_offset_ptr =
+        reinterpret_cast<int64_t*>(row_data_ptr + qob_geo_rings_slot_offset);
+    *rings_offset_ptr = reinterpret_cast<int64_t>(poly_row.getRingSizesPtr());
+  }
+
+  static inline void applyRingSizesPtr(uint8_t* row_data_ptr, const size_t rings_idx) {
+    // add the rings buffer offset to the QOB
+    auto rings_offset_ptr =
+        reinterpret_cast<int64_t*>(row_data_ptr + qob_geo_rings_slot_offset);
+    *rings_offset_ptr = static_cast<int64_t>(
+        rings_idx * sizeof(std::remove_pointer_t<decltype(PolyBufferPtrs::ring_sizes)>));
+  }
+
+  static inline void applyNumRings(uint8_t* row_data_ptr,
+                                   const PolyPtrVisitor& poly_row) {
+    // add the # of rings to the QOB
+    auto num_rings_ptr =
+        reinterpret_cast<int64_t*>(row_data_ptr + qob_geo_num_rings_slot_offset);
+    *num_rings_ptr = static_cast<int64_t>(poly_row.getNumRingSizes());
+  }
+
+  static inline void applyRenderGroup(uint8_t* row_data_ptr,
+                                      const PolyPtrVisitor& poly_row) {
+    // and add the render group to the QOB
+    auto render_grp_ptr =
+        reinterpret_cast<int64_t*>(row_data_ptr + qob_geo_render_grp_slot_offset);
+    *render_grp_ptr = static_cast<int64_t>(poly_row.getRenderGroup());
+  }
+
+  static inline void applyResultSetColumns(
+      uint8_t* row_data_ptr,
+      const PolyPtrVisitor& poly_row,
+      const std::unordered_set<int>& ssbo_col_idxs,
+      const std::vector<TargetMetaInfo>& result_targets,
+      const size_t entry_idx,
+      const bool add_rowid) {
+    // add the additional column data from the row to the QOB
+    auto& target_values = poly_row.getTargetValuesRef();
+    QueryOutputBufferDataVisitor visitor(row_data_ptr + qob_geo_stride);
+    for (auto col_idx : ssbo_col_idxs) {
+      auto col_target = result_targets[col_idx];
+      auto& col_tv = target_values[col_idx];
+      auto scalar_tv = ::boost::get<ScalarTargetValue>(&col_tv);
+      if (!scalar_tv) {
+        throw new std::runtime_error(
+            "Only scalar target values are currently supported in poly rendering. "
+            "Column \"" +
+            col_target.get_resname() + "\" is of type " +
+            col_target.get_type_info().get_type_name());
+      }
+
+      ::boost::apply_visitor(visitor, *scalar_tv);
+    }
+
+    if (add_rowid) {
+      auto rowid_ptr = reinterpret_cast<int64_t*>(visitor.curr_data_ptr);
+      *rowid_ptr = static_cast<int64_t>(entry_idx);
+    }
+  }
+
+  static inline void applyBoundsData(double* bounds,
+                                     const PolyPtrVisitor& poly_row,
+                                     size_t& bounds_idx) {
+    // Adds the bounds data.
+    // NOTE: ThrustPolygons::CopyAndTransformVertexAndBoundsDataFunctor()
+    // expects xmin, ymin, xmax, ymax, as that's the form the bounds are stored by
+    // query engine
+    const auto& row_bounds = poly_row.getBoundsRef();
+    bounds[bounds_idx++] = row_bounds[DependentColumns::XMIN];
+    bounds[bounds_idx++] = row_bounds[DependentColumns::YMIN];
+    bounds[bounds_idx++] = row_bounds[DependentColumns::XMAX];
+    bounds[bounds_idx++] = row_bounds[DependentColumns::YMAX];
+  }
+
+  template <typename T>
+  static inline void applyCoordsData(int8_t* coords,
+                                     const PolyPtrVisitor& poly_row,
+                                     size_t& coords_idx) {
+    // Add the coords, either compressed or uncompressed
+    const auto output_coords = reinterpret_cast<T*>(coords);
+    const auto row_coords = reinterpret_cast<const T*>(poly_row.getCoordsPtr());
+    const auto num_coords = poly_row.getNumCoords();
+    for (size_t i = 0; i < num_coords; ++i) {
+      output_coords[coords_idx++] = row_coords[i];
+    }
+  }
+
+  static inline void applyRingSizesData(int32_t* ring_sizes,
+                                        const PolyPtrVisitor& poly_row,
+                                        size_t& rings_idx) {
+    // Add the rings
+    const auto row_rings = poly_row.getRingSizes();
+    const auto num_rings = poly_row.getNumRingSizes();
+    for (size_t i = 0; i < num_rings; ++i) {
+      ring_sizes[rings_idx++] = row_rings[i];
+    }
   }
 
   /**
-   * For every thread that was used to extract the row and polygonal data from a result
-   * set, add the data from that thread's state to the buffer here. Each thread state will
-   * have it's own offset info.
-   *
-   * Should be called after initializeBufferAndOffsets()
-   *
-   * This is thread-safe.
+   * @brief applys the per-row data for each thread-state to the render buffers to be
+   * bussed to a device for later handling.
+   * @param state Thread state holding results from a poly render query.
+   * @param poly_row_data The full vector of all visited rows from the query.
+   * @param ssbo_col_idxs The indices of all the columns from the query that will go to
+   *                      the ssbo.
+   * @param result_targets A vector of all the meta info for the resuling columns of the
+   *                       query.
+   * @param add_rowid If true, a "rowid" column will be automatically added to the ssbo
+   *                  data at the end. This will be the entry_idx of the result set where
+   *                  this row was extracted.
    */
   void applyThreadStateData(
       const PolyResultSetThreadState& state,
-      const std::vector<std::unique_ptr<PolyDataVisitor>>& poly_row_data,
+      const std::vector<std::unique_ptr<PolyPtrVisitor>>& poly_row_data,
       const std::unordered_set<int>& ssbo_col_idxs,
       const std::vector<TargetMetaInfo>& result_targets,
       const bool add_rowid) {
-    CHECK_NE(all_data.size(), 0);
+    if (!all_data.size()) {
+      // empty data on this gpu, so early out.
+      return;
+    }
 
     // get the buffer ptrs for the qob, bounds, coords, and rings
     auto buffer_ptrs = _getBufferPtrs();
@@ -2677,87 +2531,56 @@ class PolyResultBufferInfo {
     uint8_t* row_data_ptr = buffer_ptrs.qob + state.row_offset * qob_stride;
 
     // Add the row data for every visited row by the thread.
-    for (auto& row_info : state.visited_rows) {
-      size_t row_idx, entry_idx;
-      std::tie(row_idx, entry_idx) = row_info;
-      const auto& poly_row = poly_row_data[row_idx];
+    if (_is_geo_data_on_device) {
+      // If the poly geo data is already on the device, then we only need to add the
+      // coords/rings ptrs and not worry about bussing any of the actual coords/rings data
+      for (auto& row_info : state.visited_rows) {
+        size_t row_idx, entry_idx;
+        std::tie(row_idx, entry_idx) = row_info;
+        const auto& poly_row = *poly_row_data[row_idx];
 
-      // add the bounds buffer offset to the QOB
-      auto bounds_offset_ptr =
-          reinterpret_cast<int64_t*>(row_data_ptr + qob_geo_bounds_slot_offset);
-      *bounds_offset_ptr = static_cast<int64_t>(
-          bounds_idx * sizeof(std::remove_pointer_t<decltype(PolyBufferPtrs::bounds)>));
+        applyBoundsPtr(row_data_ptr, bounds_idx);
+        applyCoordsPtrOnDevice(row_data_ptr, poly_row);
+        applyRingSizesPtrOnDevice(row_data_ptr, poly_row);
+        applyNumRings(row_data_ptr, poly_row);
+        applyRenderGroup(row_data_ptr, poly_row);
+        applyResultSetColumns(
+            row_data_ptr, poly_row, ssbo_col_idxs, result_targets, entry_idx, add_rowid);
 
-      // add the coords buffer offset to the QOB
-      auto coords_offset_ptr =
-          reinterpret_cast<int64_t*>(row_data_ptr + qob_geo_coords_slot_offset);
-      *coords_offset_ptr = static_cast<int64_t>(
-          coords_idx * sizeof(std::remove_pointer_t<decltype(PolyBufferPtrs::coords)>));
+        // Apply bounds only to the buffers. Coords/rings are already on the device.
+        applyBoundsData(buffer_ptrs.bounds, poly_row, bounds_idx);
 
-      // add the rings buffer offset to the QOB
-      auto rings_offset_ptr =
-          reinterpret_cast<int64_t*>(row_data_ptr + qob_geo_rings_slot_offset);
-      *rings_offset_ptr = static_cast<int64_t>(
-          rings_idx *
-          sizeof(std::remove_pointer_t<decltype(PolyBufferPtrs::ring_sizes)>));
-
-      // add the # of rings
-      auto num_rings_ptr =
-          reinterpret_cast<int64_t*>(row_data_ptr + qob_geo_num_rings_slot_offset);
-      *num_rings_ptr = static_cast<int64_t>(poly_row->getNumPolys());
-
-      // and add the render group to the QOB
-      auto render_grp_ptr =
-          reinterpret_cast<int64_t*>(row_data_ptr + qob_geo_render_grp_slot_offset);
-      *render_grp_ptr = static_cast<int64_t>(poly_row->getRenderGroup());
-
-      // add the additional data from the query
-      auto& target_values = poly_row->getTargetValuesRef();
-      QueryOutputBufferDataVisitor visitor(row_data_ptr + qob_geo_stride);
-      for (auto col_idx : ssbo_col_idxs) {
-        auto col_target = result_targets[col_idx];
-        auto& col_tv = target_values[col_idx];
-        auto scalar_tv = ::boost::get<ScalarTargetValue>(&col_tv);
-        if (!scalar_tv) {
-          throw new std::runtime_error(
-              "Only scalar target values are currently supported in poly rendering. "
-              "Column \"" +
-              col_target.get_resname() + "\" is of type " +
-              col_target.get_type_info().get_type_name());
-        }
-
-        ::boost::apply_visitor(visitor, *scalar_tv);
+        row_data_ptr += qob_stride;
       }
+    } else {
+      // poly geo data is on cpu, so we need to build out the coords/poly buffers to be
+      // bussed to gpu for render processing.
 
-      if (add_rowid) {
-        // add the rowid - this should be the entry index into the result set
-        auto rowid_ptr = reinterpret_cast<int64_t*>(visitor.curr_data_ptr);
-        *rowid_ptr = static_cast<int64_t>(entry_idx);
+      // support GEOINT compressed and uncompressed geo data.
+      CHECK(_coord_byte_sz == 8 || _coord_byte_sz == 4) << _coord_byte_sz;
+      auto apply_coords_func =
+          _coord_byte_sz == 8 ? applyCoordsData<double> : applyCoordsData<int32_t>;
+      for (auto& row_info : state.visited_rows) {
+        size_t row_idx, entry_idx;
+        std::tie(row_idx, entry_idx) = row_info;
+        const auto& poly_row = *poly_row_data[row_idx];
+
+        applyBoundsPtr(row_data_ptr, bounds_idx);
+        applyCoordsPtr(row_data_ptr, coords_idx, _coord_byte_sz);
+        applyRingSizesPtr(row_data_ptr, rings_idx);
+        applyNumRings(row_data_ptr, poly_row);
+        applyRenderGroup(row_data_ptr, poly_row);
+
+        applyResultSetColumns(
+            row_data_ptr, poly_row, ssbo_col_idxs, result_targets, entry_idx, add_rowid);
+
+        // apply bounds, coords, and rings to the buffers.
+        applyBoundsData(buffer_ptrs.bounds, poly_row, bounds_idx);
+        apply_coords_func(buffer_ptrs.coords, poly_row, coords_idx);
+        applyRingSizesData(buffer_ptrs.ring_sizes, poly_row, rings_idx);
+
+        row_data_ptr += qob_stride;
       }
-
-      // Adds the bounds data.
-      // NOTE: ThrustPolygons::CopyAndTransformVertexAndBoundsDataFunctor()
-      // expects xmin, ymin, xmax, ymax, as that's the form the bounds are stored by
-      // query engine
-      const auto& row_bounds = poly_row->getBoundsRef();
-      buffer_ptrs.bounds[bounds_idx++] = row_bounds[DependentColumns::XMIN];
-      buffer_ptrs.bounds[bounds_idx++] = row_bounds[DependentColumns::YMIN];
-      buffer_ptrs.bounds[bounds_idx++] = row_bounds[DependentColumns::XMAX];
-      buffer_ptrs.bounds[bounds_idx++] = row_bounds[DependentColumns::YMAX];
-
-      // Add the coords
-      const auto& row_coords = poly_row->getCoords();
-      for (size_t i = 0; i < row_coords.size(); ++i) {
-        buffer_ptrs.coords[coords_idx++] = row_coords[i];
-      }
-
-      // Add the rings
-      const auto& row_rings = poly_row->getRingSizes();
-      for (size_t i = 0; i < row_rings.size(); ++i) {
-        buffer_ptrs.ring_sizes[rings_idx++] = row_rings[i];
-      }
-
-      row_data_ptr += qob_stride;
     }
   }
 
@@ -2791,15 +2614,19 @@ class PolyResultBufferInfo {
    */
   void runThrustStage1() {
     if (qob_base_ptr) {
-      pdc.ConvertStage1(gpu_row_count,
-                        qob_base_ptr,
-                        qob_stride,
-                        qob_geo_rings_slot,
-                        qob_geo_render_grp_slot,
-                        stage1_row_count,
-                        stage1_vert_count,
-                        stage1_poly_count,
-                        qob_base_ptr + rings_buffer_ptr_offset);
+      pdc.ConvertStage1(
+          gpu_row_count,
+          qob_base_ptr,
+          qob_stride,
+          qob_geo_rings_slot,
+          qob_geo_render_grp_slot,
+          stage1_row_count,
+          stage1_vert_count,
+          stage1_poly_count,
+          _is_geo_data_on_device
+              ? nullptr
+              : qob_base_ptr + rings_buffer_ptr_offset);  // only adds rings offset if
+                                                          // data is not already on device
     }
   }
 
@@ -2810,11 +2637,14 @@ class PolyResultBufferInfo {
    * This is not thread safe until a render_manager lock is removed.
    */
   void initializePolyRenderBuffers(const size_t ssbo_align_bytes) {
-    // should be run after stage 1 and before stage 2 and run on the main thread (for now)
+    // should be run after stage 1 and before stage 2 and run on the main thread (for
+    // now)
 
     if (qob_base_ptr && stage1_vert_count && stage1_row_count && stage1_poly_count) {
       // allocate cache buffers now that we know what size they need to be
       ::QueryRenderer::PolyTableByteData polyByteData(
+          // allocate space for uncompressed verts. If verts are compressed, they will be
+          // uncompressed in the 2nd thrust stage
           {static_cast<ssize_t>(stage1_vert_count * sizeof(double) * 2),
            static_cast<ssize_t>(stage1_row_count *
                                 sizeof(::GfxDriver::GL::IndirectDrawVertexData)),
@@ -2845,7 +2675,8 @@ class PolyResultBufferInfo {
       const std::vector<uint32_t>& per_row_data_buffer_col_idxs,
       const std::vector<uint32_t>& per_row_data_ssbo_offsets,
       const std::vector<::GfxDriver::GL::GLBufferAttrType>& per_row_data_buffer_col_types,
-      const size_t ssbo_align_bytes) {
+      const size_t ssbo_align_bytes,
+      const EncodingType geo_enc_type) {
     if (qob_base_ptr && stage1_vert_count && stage1_row_count && stage1_poly_count) {
       // outputs of thrust buffer builder stage 2
       std::vector<uint32_t> active_render_groups;
@@ -2854,27 +2685,47 @@ class PolyResultBufferInfo {
 
       // run stage 2
       // @TODO simplify argument list with structs
-      pdc.ConvertStage2(
-          stage1_row_count,
-          qob_base_ptr,
-          qob_stride,
-          qob_geo_coords_slot,
-          qob_geo_rings_slot,
-          qob_geo_bounds_slot,
-          ::QueryEngine::Rendering::thrust::TransformMode::kPassThrough,
-          EncodingType::kENCODING_NONE,  // no encoding to start -- will want
-                                         // to do this to reduce buffer size
-          per_row_data_buffer_col_idxs,
-          per_row_data_ssbo_offsets,
-          per_row_data_buffer_col_types,
-          ssbo_align_bytes,
-          cuda_handles,
-          active_render_groups,
-          num_rows_per_active_render_group,
-          num_polys_per_active_render_group,
-          qob_base_ptr + bounds_buffer_ptr_offset,
-          qob_base_ptr + coords_buffer_ptr_offset,
-          qob_base_ptr + rings_buffer_ptr_offset);
+      if (_is_geo_data_on_device) {
+        pdc.ConvertStage2(stage1_row_count,
+                          qob_base_ptr,
+                          qob_stride,
+                          qob_geo_coords_slot,
+                          qob_geo_rings_slot,
+                          qob_geo_bounds_slot,
+                          ::QueryEngine::Rendering::thrust::TransformMode::kPassThrough,
+                          geo_enc_type,
+                          per_row_data_buffer_col_idxs,
+                          per_row_data_ssbo_offsets,
+                          per_row_data_buffer_col_types,
+                          ssbo_align_bytes,
+                          cuda_handles,
+                          active_render_groups,
+                          num_rows_per_active_render_group,
+                          num_polys_per_active_render_group,
+                          qob_base_ptr + bounds_buffer_ptr_offset,
+                          nullptr,
+                          nullptr);
+      } else {
+        pdc.ConvertStage2(stage1_row_count,
+                          qob_base_ptr,
+                          qob_stride,
+                          qob_geo_coords_slot,
+                          qob_geo_rings_slot,
+                          qob_geo_bounds_slot,
+                          ::QueryEngine::Rendering::thrust::TransformMode::kPassThrough,
+                          geo_enc_type,
+                          per_row_data_buffer_col_idxs,
+                          per_row_data_ssbo_offsets,
+                          per_row_data_buffer_col_types,
+                          ssbo_align_bytes,
+                          cuda_handles,
+                          active_render_groups,
+                          num_rows_per_active_render_group,
+                          num_polys_per_active_render_group,
+                          qob_base_ptr + bounds_buffer_ptr_offset,
+                          qob_base_ptr + coords_buffer_ptr_offset,
+                          qob_base_ptr + rings_buffer_ptr_offset);
+      }
 
       // build map of rows and polys per render group
       // PolyMark::draw needs this to break up the draw sequence
@@ -2899,10 +2750,12 @@ class PolyResultBufferInfo {
   void releasePolyRenderBuffers(
       std::shared_ptr<::QueryRenderer::QueryDataLayout> vert_layout,
       std::shared_ptr<::QueryRenderer::QueryDataLayout> ssbo_layout) {
-    if (qob_base_ptr && stage1_vert_count && stage1_row_count && stage1_poly_count) {
-      // attach this also
-      render_manager.setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
-          vega_data_table_name, gpu_idx, std::move(rows_polys_per_render_grp));
+    if (qob_base_ptr) {
+      if (rows_polys_per_render_grp) {
+        // attach this also
+        render_manager.setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
+            vega_data_table_name, gpu_idx, std::move(rows_polys_per_render_grp));
+      }
 
       // map buffers back to GL for rendering
       render_manager.releasePolyTableInSituBuffersForRendering(
@@ -2914,7 +2767,7 @@ class PolyResultBufferInfo {
   struct PolyBufferPtrs {
     uint8_t* qob;
     double* bounds;
-    double* coords;
+    int8_t* coords;  // coords, will be casted later on to handle compressed/uncompressed
     int32_t* ring_sizes;
   };
   /**
@@ -2925,13 +2778,15 @@ class PolyResultBufferInfo {
     return PolyBufferPtrs{
         qob,
         reinterpret_cast<double*>(qob + bounds_buffer_ptr_offset),   // bounds
-        reinterpret_cast<double*>(qob + coords_buffer_ptr_offset),   // coords
+        reinterpret_cast<int8_t*>(qob + coords_buffer_ptr_offset),   // uncasted coords
         reinterpret_cast<int32_t*>(qob + rings_buffer_ptr_offset)};  // rings
   }
 
   QueryRenderer::QueryRenderManager& render_manager;
   const std::string& vega_data_table_name;
   const size_t qob_stride;
+  const bool _is_geo_data_on_device;
+  const int _coord_byte_sz;
 
   // Render allocator the data here will be bussed to.
   RenderAllocator* render_allocator{nullptr};
@@ -2971,18 +2826,53 @@ class PolyResultBufferInfo {
 
   std::vector<uint8_t> all_data;  // byte vector containing all data, includes ssbo
                                   // data, coords bytes, bounds bytes, and rings bytes
-};
+};                                // namespace
+#endif                            // HAVE_CUDA
 
+/**
+ * @brief Runs a multi-threaded operation over a container. All the elements of the
+ * container are equally distributed over the total number of threads available.
+ * @param first Container iterator to start multi-threaded iteration from.
+ * @param last Container iterator to end iteration at.
+ * @param f Unary function to apply to every element in the container between first and
+ *          last.
+ */
 template <class InputIt, class UnaryFunction>
 inline void multithread_container(InputIt first, InputIt last, UnaryFunction f) {
-  if (!DISABLE_MULTI_THREADING && std::distance(first, last) > 1) {
+  const size_t num_elems = std::distance(first, last);
+  if (!DISABLE_MULTI_THREADING && num_elems > 1) {
+    const auto worker_count = static_cast<size_t>(cpu_threads());
+    const auto elems_per_thread = num_elems / worker_count;
+    auto remainder = static_cast<int64_t>(num_elems % worker_count);
     std::vector<std::future<void>> threads;
 
     // now launch the threads
-    for (; first != last; ++first) {
+    size_t elem_diff = elems_per_thread + (remainder > 0 ? 1 : 0);
+    while (first != last && elem_diff > 0) {
+      auto last_thread_item = first;
+      for (size_t i = 0; i < elem_diff; ++i) {
+        // need to find the end itr for this thread using this approach in order to
+        // support LegacyForwardIterator containers, which don't support the '+=' operator
+        ++last_thread_item;
+      }
       threads.push_back(std::async(
-          std::launch::async, [&](InputIt item) { f(&(*item)); }, first));
+          std::launch::async,
+          [&](InputIt curr_item, InputIt end_item) {
+            for (; curr_item != end_item; ++curr_item) {
+              f(&(*curr_item));
+            }
+          },
+          first,
+          last_thread_item));
+      if (remainder == 1) {
+        // we've used up all of the remainder, so use the evenly-divided
+        // count the rest of the way
+        --elem_diff;
+      }
+      --remainder;
+      first = last_thread_item;
     }
+
     for (auto& child : threads) {
       child.get();
     }
@@ -3002,36 +2892,39 @@ inline void multithread_container(InputIt first, InputIt last, UnaryFunction f) 
  * @param session Current session.
  * @param data_loc The json location for the data block in the vega that defined the
  * query.
- * @param render_query_data The render info object that was passed thru the query engine.
- * Contains useful metadata about the query execution and result.
- * @param result_targets The target meta info for the resulting columns of the result set.
- * @param polygeo_idx The result_targets index of the location of the polygon data column
- * to be rendered.
+ * @param render_query_data The render info object that was passed thru the query
+ * engine. Contains useful metadata about the query execution and result.
+ * @param result_targets The target meta info for the resulting columns of the result
+ * set.
+ * @param polygeo_idx The result_targets index of the location of the polygon data
+ * column to be rendered.
  * @param rowid_idx The result_targets index of the rowid column, if it exists.
  */
-void renderResultPolygonsNonInsitu_NoCache(
-    ::QueryRenderer::QueryRenderManager& render_manager,
-    const std::string& query_str,
-    const std::shared_ptr<ResultSet>& rows,
-    const Catalog_Namespace::SessionInfo& session,
-    const ::QueryRenderer::JSONLocation& data_loc,
-    RenderInfo& render_query_data,
-    const std::vector<TargetMetaInfo>& result_targets,
-    const int polygeo_idx,
-    const int rowid_idx) {
+void renderResultPolygonsNonInsitu(::QueryRenderer::QueryRenderManager& render_manager,
+                                   const std::string& query_str,
+                                   const std::shared_ptr<ResultSet>& rows,
+                                   const Catalog_Namespace::SessionInfo& session,
+                                   const ::QueryRenderer::JSONLocation& data_loc,
+                                   RenderInfo& render_query_data,
+                                   const std::vector<TargetMetaInfo>& result_targets,
+                                   const int polygeo_idx,
+                                   const int rowid_idx) {
+#ifdef HAVE_CUDA
   CHECK_GE(polygeo_idx, 0);
   CHECK_LE(polygeo_idx, result_targets.size());
 
-  // Get the name of the vega data block. This is used as a key in a map to store the poly
-  // render buffers in the end.
+  // Get the name of the vega data block. This is used as a key in a map to store the
+  // poly render buffers in the end.
   const auto name_loc =
       data_loc.getMember(::QueryRenderer::JSONSchema_v1::Data::kNameProp);
   const std::string vega_data_table_name = name_loc.getString();
 
-  // set the appropriate poly return type from the result set
-  // TODO(croot): This likely needs to be modified if we're going to avert the
-  // boost::variant interface
-  rows->setGeoReturnType(ResultSet::GeoReturnType::GeoTargetValue);
+  // set the appropriate poly return type from the result set. Setting to GpuPtr here to
+  // indicate that if any of the geo data is still sitting on gpu to be fetched, leave it
+  // there on the gpu, and just return the device pts
+  // TODO(croot): Look into direct-memory-access fetching rather than going thru
+  // boost::variant
+  rows->setGeoReturnType(ResultSet::GeoReturnType::GeoTargetValueGpuPtr);
 
   // TODO(croot): dynamically handle hit-testing enabling in the vega rather than always
   // adding rowid
@@ -3093,8 +2986,9 @@ void renderResultPolygonsNonInsitu_NoCache(
            ::QueryRenderer::QueryDataLayout::AliasInfo("y",
                                                        SQLTypeInfo(kDOUBLE, true))}));
 
-  // the simple data we need to pass to Stage 2 of the thrust process to describe the SSBO
-  // We need the output ssbo index slot, the byte offset into the ssbo, and the attr type.
+  // the simple data we need to pass to Stage 2 of the thrust process to describe the
+  // SSBO We need the output ssbo index slot, the byte offset into the ssbo, and the
+  // attr type.
   std::vector<uint32_t> per_row_data_buffer_col_idxs;
   std::vector<uint32_t> per_row_data_ssbo_offsets;
   std::vector<::GfxDriver::GL::GLBufferAttrType> per_row_data_buffer_col_types;
@@ -3137,14 +3031,72 @@ void renderResultPolygonsNonInsitu_NoCache(
 
   // build out the initial vector that stores the per-row data from the result set
   const auto entry_count = rows->entryCount();
-  std::vector<std::unique_ptr<PolyDataVisitor>> poly_row_data(entry_count);
+  std::vector<std::unique_ptr<PolyPtrVisitor>> poly_row_data(entry_count);
+
+  // check whether we may be gathering geo data that is already on the gpu. In this case
+  // we can avoid fetching the data from gpu, and re-bussing, and instead, render
+  // directly from that data already on gpu. NOTE: As of 05/23/2019 the result set only
+  // holds onto this data on a single gpu. If that ever changes, we'll need to adjust
+  // this logic.
+  // TODO(croot): If the geo data sitting on gpu is large, we may want to consider
+  // re-distributing that across all avalable gpus.
+  auto is_geo_data_on_device = rows->isGeoColOnGpu(polygeo_idx);
+  const auto result_device_id = rows->getDeviceId();
+
+  if (is_geo_data_on_device && result_device_id != 0) {
+    // this is a fail safe in the event that the device_id is not 0. If the device_id is >
+    // 0, illegal memory access crashes occur in stage2 of the thrust poly building code.
+    // Initial debugging seems to point to a GL->cuda device pairing issue or initialize
+    // steps that fail if not on the first device. Stage 1 works fine, which means the
+    // data in the QOB on the render allocator and the result-set data on the gpu is fine.
+    // It crashes in stage2 when writing to buffers allocated from GL. If the server is
+    // forced to be only single-gpu, or the device_id = 0, then this all works fine.
+    // Here's an example query using the default render test data that triggers a
+    // device_id > 0 with a multi-gpu-configured server:
+    //
+    // SELECT contributor_state   AS key0,
+    //        Sum(amount)         AS color,
+    //        Sample(omnisci_geo) AS omnisci_geo
+    // FROM   contributions,
+    //        us_states
+    // WHERE  ( contributions.contributor_state = us_states.stusps )
+    //        AND ( us_states.stusps = 'WY' )
+    // GROUP  BY key0;
+    //
+    // It's only when the device_id != 0 that this issue is hit.
+    // Until that is resolved, forcing the data off gpu by setting the geo return type to
+    // GeoTargetValuePtr.
+    //
+    // NOTE: forcing this can be a big bottleneck for large poly tables as the data is
+    // fetched off gpu row-by-row.
+    //
+    // TODO(croot): remove this when resolved.
+    is_geo_data_on_device = false;
+    rows->setGeoReturnType(ResultSet::GeoReturnType::GeoTargetValuePtr);
+  }
 
   // get the CUDA contexts and num gpus. This will be used later in building the buffers
   auto& cuda_device_contexts = render_manager.getCudaMgr()->getDeviceContexts();
-  auto num_gpus = cuda_device_contexts.size();
+
+  // get num gpus to use. If geo data is already on a device, then forcing number of gpus
+  // to 1 as the result set only supports single-device pairing.
+  const auto num_gpus = is_geo_data_on_device ? 1 : cuda_device_contexts.size();
 
   // a gpu idx -> poly data map
   std::unordered_map<int, PolyResultBufferInfo> gpu_idx_to_poly_data_map;
+  // NOTE: in distributed, when geo data is serialized on the leaves to be sent to the
+  // aggregator, compression is lost. To handle this case, we need to grab the geo type
+  // from the result set which knows of this state.
+  const auto& geo_col_sql_type = result_targets[polygeo_idx].get_type_info();
+
+  CHECK(geo_col_sql_type.get_compression() == EncodingType::kENCODING_GEOINT ||
+        geo_col_sql_type.get_compression() == EncodingType::kENCODING_NONE)
+      << "Only supports uncompressed, or geo-int compressed geo data";
+  CHECK_EQ(geo_col_sql_type.get_comp_param() % 8, 0);
+  CHECK(geo_col_sql_type.get_comp_param() == 32 ||
+        geo_col_sql_type.get_comp_param() == 64)
+      << "Expecting geo data of size 4 or 8 bytes";
+  const auto num_coord_bytes = geo_col_sql_type.get_comp_param() / 8;
 
   // per-thread callback for capturing a row from the result set
   const auto do_thread_state_capture_row_data =
@@ -3152,8 +3104,8 @@ void renderResultPolygonsNonInsitu_NoCache(
           std::vector<TargetValue>&& crt_row,
           const size_t row_idx,
           const size_t entry_idx) {
-        poly_row_data[row_idx] = std::make_unique<PolyDataVisitor>(
-            std::move(crt_row), entry_idx, polygeo_idx, dependent_idxs);
+        poly_row_data[row_idx] = std::make_unique<PolyPtrVisitor>(
+            std::move(crt_row), entry_idx, polygeo_idx, num_coord_bytes, dependent_idxs);
         thread_state.addRow(row_idx, entry_idx, *poly_row_data[row_idx]);
       };
 
@@ -3162,7 +3114,10 @@ void renderResultPolygonsNonInsitu_NoCache(
       [&](std::vector<PolyResultSetThreadState>& thread_states) {
         const int states_per_gpu =
             num_gpus > thread_states.size()
+                // all thread states on a single-gpu - TODO(croot): should this be 1
+                // thread-state per gpu yet?
                 ? static_cast<int>(thread_states.size())
+                // divide thread states across all available gpus
                 : static_cast<int>(thread_states.size() / num_gpus);
 
         // set state_gpu_cnt = states_per_gpu + 1 to force an initialization step the
@@ -3178,7 +3133,7 @@ void renderResultPolygonsNonInsitu_NoCache(
         // with building the buffers
         for (auto& thread_state : thread_states) {
           if (state_gpu_cnt > states_per_gpu) {
-            gpu_idx = (gpu_idx + 1) % num_gpus;
+            gpu_idx = is_geo_data_on_device ? result_device_id : (gpu_idx + 1) % num_gpus;
 
             // now curr_stats is defined
             curr_stats = &gpu_idx_to_poly_data_map
@@ -3187,7 +3142,9 @@ void renderResultPolygonsNonInsitu_NoCache(
                                        std::forward_as_tuple(render_manager,
                                                              vega_data_table_name,
                                                              gpu_idx,
-                                                             query_output_buffer_stride))
+                                                             query_output_buffer_stride,
+                                                             is_geo_data_on_device,
+                                                             num_coord_bytes))
                               .first->second;
 
             state_gpu_cnt = 0;  // reset
@@ -3248,10 +3205,10 @@ void renderResultPolygonsNonInsitu_NoCache(
       capture_vertex_info_timer, nullptr, INFO, "    capture vertex info");
 
   // TODO(croot): the following per-gpu code to build out the gpu buffers via thrust is
-  // done multi-threaded. However, the code is broken out into stages because some of the
-  // intermediate steps can not be multi-threaded - namely any render_manager methods.
-  // Until those methods can be made thread-safe, the stages will need to be broken up
-  // awkwardly like this.
+  // done multi-threaded. However, the code is broken out into stages because some of
+  // the intermediate steps can not be multi-threaded - namely any render_manager
+  // methods. Until those methods can be made thread-safe, the stages will need to be
+  // broken up awkwardly like this.
 
   // run thrust stage 1
   multithread_container(gpu_idx_to_poly_data_map.begin(),
@@ -3263,6 +3220,15 @@ void renderResultPolygonsNonInsitu_NoCache(
                           item->second.runThrustStage1();
                         });
 
+  // NOTE: adding the release scope guard first in case the initialize call fails within
+  // that first loop
+  ScopeGuard releaseBuffers = [&] {
+    // release the render buffers.
+    for (auto& item : gpu_idx_to_poly_data_map) {
+      item.second.releasePolyRenderBuffers(vertLayout,
+                                           data_query_result.render_data_layout);
+    }
+  };
   // initialize poly render buffers from results of stage 1
   for (auto& item : gpu_idx_to_poly_data_map) {
     item.second.initializePolyRenderBuffers(data_query_result.align_bytes);
@@ -3275,23 +3241,21 @@ void renderResultPolygonsNonInsitu_NoCache(
                           CHECK_RENDER_CUDA_ERRORS(
                               cuCtxSetCurrent(cuda_device_contexts[item->second.gpu_idx]),
                               item->second.gpu_idx);
-                          item->second.runThrustStage2(per_row_data_buffer_col_idxs,
-                                                       per_row_data_ssbo_offsets,
-                                                       per_row_data_buffer_col_types,
-                                                       data_query_result.align_bytes);
+                          item->second.runThrustStage2(
+                              per_row_data_buffer_col_idxs,
+                              per_row_data_ssbo_offsets,
+                              per_row_data_buffer_col_types,
+                              data_query_result.align_bytes,
+                              geo_col_sql_type.get_compression());
                         });
-
-  // release the render buffers for rendering
-  for (auto& item : gpu_idx_to_poly_data_map) {
-    item.second.releasePolyRenderBuffers(vertLayout /*  */,
-                                         data_query_result.render_data_layout);
-  }
 
   render_query_data.setInSituDataIfUnset(false);
   render_query_data.setQueryVboLayout(vertLayout);
   render_query_data.setQuerySsboLayout(data_query_result.render_data_layout);
+#else
+  throw std::runtime_error("CUDA is currently required for non-insitu polygon rendering");
+#endif  // HAVE_CUDA
 }
-#endif  // 0
 }  // namespace
 #endif  // HAVE_RENDERING
 
@@ -3362,7 +3326,6 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
                                     session,
                                     *data_loc,
                                     *render_query_data,
-                                    poly_table_name,
                                     result_targets,
                                     polygeo_idx,
                                     rowid_idx);

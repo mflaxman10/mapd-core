@@ -942,7 +942,7 @@ SqlQueryPolyDataTableJSON::~SqlQueryPolyDataTableJSON() {
 }
 
 bool SqlQueryPolyDataTableJSON::hasData() const {
-  if (_query_was_in_situ) {
+  if (_usesTmpBuffers) {
     auto vbolayout = getVboQueryDataLayout();
     CHECK(vbolayout);
     for (auto& item : _perGpuData) {
@@ -956,7 +956,7 @@ bool SqlQueryPolyDataTableJSON::hasData() const {
 }
 
 bool SqlQueryPolyDataTableJSON::hasAttribute(const std::string& attrName) const {
-  if (_query_was_in_situ) {
+  if (_usesTmpBuffers) {
     const auto vbolayout = getVboQueryDataLayout();
     if (vbolayout && vbolayout->hasAttribute(attrName)) {
       return true;
@@ -968,7 +968,7 @@ bool SqlQueryPolyDataTableJSON::hasAttribute(const std::string& attrName) const 
 }
 
 std::set<std::string> SqlQueryPolyDataTableJSON::getAllAttrNames() const {
-  if (_query_was_in_situ) {
+  if (_usesTmpBuffers) {
     std::set<std::string> rtn;
     const auto vbolayout = getVboQueryDataLayout();
     if (vbolayout) {
@@ -991,7 +991,7 @@ std::set<std::string> SqlQueryPolyDataTableJSON::getAllAttrNames() const {
 QueryBufferWkPtr SqlQueryPolyDataTableJSON::getAttributeDataBuffer(
     const GpuId& gpuId,
     const std::string& attrName) {
-  if (_query_was_in_situ || _ctx.isLeafRender()) {
+  if (_usesTmpBuffers || _ctx.isLeafRender()) {
     auto itr = _perGpuData.find(gpuId);
     RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
                       createJSONRefError("Cannot get attribute data buffer for gpu " +
@@ -1023,7 +1023,7 @@ QueryBufferWkPtr SqlQueryPolyDataTableJSON::getAttributeDataBuffer(
 
 std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableJSON::getAttributeDataBuffers(
     const std::string& attrName) {
-  if (_query_was_in_situ || _ctx.isLeafRender()) {
+  if (_usesTmpBuffers || _ctx.isLeafRender()) {
     std::map<GpuId, QueryBufferWkPtr> rtn;
     std::map<GpuId, QueryBufferWkPtr>::iterator insertedItr;
     if (hasData()) {
@@ -1069,7 +1069,7 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableJSON::getAttributeDataBuf
 
 SQLTypeInfo SqlQueryPolyDataTableJSON::getAttributeTypeInfo(
     const std::string& attrName) const {
-  if (_query_was_in_situ || _ctx.isLeafRender()) {
+  if (_usesTmpBuffers || _ctx.isLeafRender()) {
     const auto vbolayout = getVboQueryDataLayout();
     if (vbolayout && vbolayout->hasAttribute(attrName)) {
       return vbolayout->getAttrSQLTypeInfoRef(attrName);
@@ -1097,7 +1097,7 @@ SQLTypeInfo SqlQueryPolyDataTableJSON::getAttributeTypeInfo(
 
 QueryDataType SqlQueryPolyDataTableJSON::getAttributeType(
     const std::string& attrName) const {
-  if (_query_was_in_situ || _ctx.isLeafRender()) {
+  if (_usesTmpBuffers || _ctx.isLeafRender()) {
     return convertToQueryDataType(getAttributeGLType(attrName));
   }
   RUNTIME_EX_ASSERT(_sqlCache,
@@ -1111,7 +1111,7 @@ QueryDataType SqlQueryPolyDataTableJSON::getAttributeType(
 
 GLBufferAttrType SqlQueryPolyDataTableJSON::getAttributeGLType(
     const std::string& attrName) const {
-  if (_query_was_in_situ || _ctx.isLeafRender()) {
+  if (_usesTmpBuffers || _ctx.isLeafRender()) {
     const auto vbolayout = getVboQueryDataLayout();
     const auto ssbolayout = getSsboQueryDataLayout();
     const auto gllayout = (vbolayout && vbolayout->hasAttribute(attrName)
@@ -1142,7 +1142,7 @@ GLBufferAttrType SqlQueryPolyDataTableJSON::getAttributeGLType(
 
 GLBufferLayoutShPtr SqlQueryPolyDataTableJSON::getAttributeGLDataLayout(
     const std::string& attrName) {
-  if (_query_was_in_situ || _ctx.isLeafRender()) {
+  if (_usesTmpBuffers || _ctx.isLeafRender()) {
     const auto vbolayout = getVboQueryDataLayout();
     const auto ssbolayout = getSsboQueryDataLayout();
     const auto gllayout = (vbolayout && vbolayout->hasAttribute(attrName)
@@ -1171,7 +1171,7 @@ GLBufferLayoutShPtr SqlQueryPolyDataTableJSON::getAttributeGLDataLayout(
 }
 
 int SqlQueryPolyDataTableJSON::numRows(const GpuId& gpuId) {
-  if (_query_was_in_situ) {
+  if (_usesTmpBuffers) {
     auto itr = _perGpuData.find(gpuId);
     RUNTIME_EX_ASSERT(
         itr != _perGpuData.end(),
@@ -1186,7 +1186,7 @@ int SqlQueryPolyDataTableJSON::numRows(const GpuId& gpuId) {
 }
 
 std::set<GpuId> SqlQueryPolyDataTableJSON::getUsedGpuIds() const {
-  if (_query_was_in_situ || _ctx.isLeafRender()) {
+  if (_usesTmpBuffers || _ctx.isLeafRender()) {
     std::set<GpuId> rtn;
     for (auto& itr : _perGpuData) {
       rtn.insert(itr.first);
@@ -1202,7 +1202,7 @@ std::set<GpuId> SqlQueryPolyDataTableJSON::getUsedGpuIds() const {
 void SqlQueryPolyDataTableJSON::setRowsAndPolysPerRenderGroup(
     const GpuId& gpuId,
     RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup) {
-  if (_query_was_in_situ || _ctx.isLeafRender()) {
+  if (_usesTmpBuffers || _ctx.isLeafRender()) {
     auto itr = _perGpuData.find(gpuId);
     RUNTIME_EX_ASSERT(
         itr != _perGpuData.end(),
@@ -1217,7 +1217,7 @@ void SqlQueryPolyDataTableJSON::setRowsAndPolysPerRenderGroup(
 
 const RowsAndPolysPerRenderGroup&
 SqlQueryPolyDataTableJSON::getRowsAndPolysPerRenderGroup(const GpuId& gpuId) const {
-  if (_query_was_in_situ || _ctx.isLeafRender()) {
+  if (_usesTmpBuffers || _ctx.isLeafRender()) {
     auto itr = _perGpuData.find(gpuId);
     RUNTIME_EX_ASSERT(
         itr != _perGpuData.end(),
@@ -1230,7 +1230,7 @@ SqlQueryPolyDataTableJSON::getRowsAndPolysPerRenderGroup(const GpuId& gpuId) con
 }
 
 bool SqlQueryPolyDataTableJSON::_isInternalCacheUpToDate() {
-  if (_query_was_in_situ) {
+  if (_usesTmpBuffers) {
     return false;
   }
   const auto primaryTableName = getPrimaryTableName();
@@ -1566,17 +1566,22 @@ bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(const RootCache& qrmGp
       resetCache = true;
     }
 
-    const auto prev_in_situ = _query_was_in_situ;
+    const auto prev_used_tmp_buffers = _usesTmpBuffers;
     query_execd = _executeQuery(json_loc, _sqlQueryStrOverride, force_non_insitu);
-    _queryTypeChanged = _query_was_in_situ != prev_in_situ;
 
-    if (_query_was_in_situ) {
+    auto primary_table = getPrimaryTableName();
+    auto& poly_cache_map = _ctx.getRootGpuCache().getPolyCacheMap();
+    _usesTmpBuffers = _hasTmpTableBuffers() || _query_was_in_situ ||
+                      !poly_cache_map.hasCache(primary_table, sqlStrToUse);
+
+    _queryTypeChanged = _usesTmpBuffers != prev_used_tmp_buffers;
+
+    if (_usesTmpBuffers) {
       BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(qrmGpuCache, _name);
       // forget any cache from previous query
       _sqlCache = nullptr;
     } else if (resetCache) {
-      _sqlCache = _ctx.getRootGpuCache().getPolyCacheMap().getPolyTableCache(
-          getPrimaryTableName(), sqlStrToUse);
+      _sqlCache = poly_cache_map.getPolyTableCache(primary_table, sqlStrToUse);
     }
   }
 
@@ -1597,6 +1602,16 @@ bool SqlQueryPolyDataTableJSON::_initGpuResources(const RootCache& qrmGpuCache) 
     _justInitialized = false;
   }
   return data_updated;
+}
+
+bool SqlQueryPolyDataTableJSON::_hasTmpTableBuffers() {
+  for (const auto& item : _ctx.getRootGpuCache().getRootPerGpuData()) {
+    auto tmpDataPtrs = item->getTmpPolyBuffersForDataTable(_name);
+    if (tmpDataPtrs) {
+      return true;
+    }
+  }
+  return false;
 }
 
 static JSONLocation validateCoordinate(const JSONLocation& json_loc,

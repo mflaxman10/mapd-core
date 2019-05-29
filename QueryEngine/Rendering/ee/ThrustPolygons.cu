@@ -179,14 +179,14 @@ struct GetNumVertsAndPolysFunctor {
   }
 };
 
-template <bool IsInSitu>
+template <bool IsInSitu, bool BoundsIsInSitu = IsInSitu>
 struct CopyAndTransformVertexAndBoundsDataFunctor {
   int8_t* _query_output_buffer_base_ptr;
   uint32_t _query_output_buffer_stride;
   PolyBufferAccessor<double, IsInSitu> _coords_accessor;
   PolyBufferAccessor<int32_t, IsInSitu> _rings_accessor;
   uint32_t _ring_sizes_num_idx;
-  PolyBufferAccessor<double, IsInSitu> _bounds_accessor;
+  PolyBufferAccessor<double, BoundsIsInSitu> _bounds_accessor;
   EncodingType _coords_encoding;
 
   double* _pd_vertex_data;
@@ -198,7 +198,7 @@ struct CopyAndTransformVertexAndBoundsDataFunctor {
       uint32_t query_output_buffer_stride,
       PolyBufferAccessor<double, IsInSitu> coords_accessor,
       PolyBufferAccessor<int32_t, IsInSitu> rings_accessor,
-      PolyBufferAccessor<double, IsInSitu> bounds_accessor,
+      PolyBufferAccessor<double, BoundsIsInSitu> bounds_accessor,
       double* pd_vertex_data,
       TransformFunctionPtr transform_function_ptr,
       EncodingType coords_encoding)
@@ -771,6 +771,20 @@ void PolygonDataConverter::ConvertStage2(
                            ::thrust::raw_pointer_cast(pd_vertex_data),
                            h_transform_function_ptr,
                            coords_encoding));
+  } else if (bounds_buffer_base_ptr) {
+    ::thrust::for_each(
+        start_copy_itr,
+        end_copy_itr,
+        CopyAndTransformVertexAndBoundsDataFunctor<true, false>(
+            ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+            query_output_buffer_stride,
+            PolyBufferAccessor<double, true>(coords_ptr_buffer_col_idx),
+            PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
+            PolyBufferAccessor<double, false>(bounds_buffer_base_ptr,
+                                              bounds_ptr_buffer_col_idx),
+            ::thrust::raw_pointer_cast(pd_vertex_data),
+            h_transform_function_ptr,
+            coords_encoding));
   } else {
     ::thrust::for_each(
         start_copy_itr,

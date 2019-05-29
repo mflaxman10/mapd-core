@@ -156,37 +156,32 @@ struct VarlenScalarTargetValueVisitor : public boost::static_visitor<void> {
 };
 
 struct GeoTargetValueVistor : public boost::static_visitor<void> {
-  void operator()(const GeoPointTargetValue& point_tv) {
-    auto coords_ptr = reinterpret_cast<const char*>(point_tv.coords->data());
-    varlen_buf.emplace_back(coords_ptr,
-                            coords_ptr + point_tv.coords->size() * sizeof(double));
+  void operator()(const GeoPointTargetValuePtr& point_tv) {
+    auto coords_ptr = reinterpret_cast<const char*>(point_tv.coords_data->pointer);
+    varlen_buf.emplace_back(coords_ptr, coords_ptr + point_tv.coords_data->length);
   }
-  void operator()(const GeoLineStringTargetValue& linestring_tv) {
-    auto coords_ptr = reinterpret_cast<const char*>(linestring_tv.coords->data());
-    varlen_buf.emplace_back(coords_ptr,
-                            coords_ptr + linestring_tv.coords->size() * sizeof(double));
+  void operator()(const GeoLineStringTargetValuePtr& linestring_tv) {
+    auto coords_ptr = reinterpret_cast<const char*>(linestring_tv.coords_data->pointer);
+    varlen_buf.emplace_back(coords_ptr, coords_ptr + linestring_tv.coords_data->length);
   }
-  void operator()(const GeoPolyTargetValue& poly_tv) {
-    auto coords_ptr = reinterpret_cast<const char*>(poly_tv.coords->data());
-    varlen_buf.emplace_back(coords_ptr,
-                            coords_ptr + poly_tv.coords->size() * sizeof(double));
+  void operator()(const GeoPolyTargetValuePtr& poly_tv) {
+    auto coords_ptr = reinterpret_cast<const char*>(poly_tv.coords_data->pointer);
+    varlen_buf.emplace_back(coords_ptr, coords_ptr + poly_tv.coords_data->length);
 
-    auto ring_sz_ptr = reinterpret_cast<const char*>(poly_tv.ring_sizes->data());
-    varlen_buf.emplace_back(ring_sz_ptr,
-                            ring_sz_ptr + poly_tv.ring_sizes->size() * sizeof(int32_t));
+    auto ring_sz_ptr = reinterpret_cast<const char*>(poly_tv.ring_sizes_data->pointer);
+    varlen_buf.emplace_back(ring_sz_ptr, ring_sz_ptr + poly_tv.ring_sizes_data->length);
   }
-  void operator()(const GeoMultiPolyTargetValue& mpoly_tv) {
-    auto coords_ptr = reinterpret_cast<const char*>(mpoly_tv.coords->data());
-    varlen_buf.emplace_back(coords_ptr,
-                            coords_ptr + mpoly_tv.coords->size() * sizeof(double));
+  void operator()(const GeoMultiPolyTargetValuePtr& mpoly_tv) {
+    auto coords_ptr = reinterpret_cast<const char*>(mpoly_tv.coords_data->pointer);
+    varlen_buf.emplace_back(coords_ptr, coords_ptr + mpoly_tv.coords_data->length);
 
-    auto ring_sz_ptr = reinterpret_cast<const char*>(mpoly_tv.ring_sizes->data());
-    varlen_buf.emplace_back(ring_sz_ptr,
-                            ring_sz_ptr + mpoly_tv.ring_sizes->size() * sizeof(int32_t));
+    auto ring_sz_ptr = reinterpret_cast<const char*>(mpoly_tv.ring_sizes_data->pointer);
+    varlen_buf.emplace_back(ring_sz_ptr, ring_sz_ptr + mpoly_tv.ring_sizes_data->length);
 
-    auto poly_rings_ptr = reinterpret_cast<const char*>(mpoly_tv.poly_rings->data());
-    varlen_buf.emplace_back(
-        poly_rings_ptr, poly_rings_ptr + mpoly_tv.poly_rings->size() * sizeof(int32_t));
+    auto poly_rings_ptr =
+        reinterpret_cast<const char*>(mpoly_tv.poly_rings_data->pointer);
+    varlen_buf.emplace_back(poly_rings_ptr,
+                            poly_rings_ptr + mpoly_tv.poly_rings_data->length);
   }
 
   std::vector<std::string> varlen_buf;
@@ -233,7 +228,7 @@ void serialize_projected_column(int8_t* col_ptr,
     return;
   }
   if (ti.is_geometry()) {
-    const auto geo_target_value = boost::get<GeoTargetValue>(&tv);
+    const auto geo_target_value = boost::get<GeoTargetValuePtr>(&tv);
     CHECK(geo_target_value);
     *reinterpret_cast<int32_t*>(col_ptr) = varlen_buffer.size();
     GeoTargetValueVistor geo_visitor;
@@ -344,7 +339,7 @@ void ResultSet::serializeProjection(TSerializedRows& serialized_rows) const {
   ScopeGuard restore_geo_return_type = [this, &cur_geo_return_type] {
     geo_return_type_ = cur_geo_return_type;
   };
-  geo_return_type_ = GeoReturnType::GeoTargetValue;
+  geo_return_type_ = GeoReturnType::GeoTargetValuePtr;
 
   for (size_t i = 0; i < colCount(); ++i) {
     const auto ti = getColType(i);
@@ -417,7 +412,7 @@ void ResultSet::serializeVarlenAggColumn(int8_t* buf,
   ScopeGuard restore_geo_return_type = [this, &cur_geo_return_type] {
     geo_return_type_ = cur_geo_return_type;
   };
-  geo_return_type_ = GeoReturnType::GeoTargetValue;
+  geo_return_type_ = GeoReturnType::GeoTargetValuePtr;
 
   if (query_mem_desc_.getQueryDescriptionType() ==
       QueryDescriptionType::NonGroupedAggregate) {

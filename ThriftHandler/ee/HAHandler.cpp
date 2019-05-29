@@ -774,6 +774,7 @@ void HAHandler::set_license_key(TLicenseInfo& _return,
       TLicenseInfo license_info;
       mapd_handler_->license_claims_.setNewClaims(key, mapd_handler_->base_data_path_);
     }
+    _return.claims.emplace_back(mapd_handler_->license_claims_.getSignedClaims(nonce));
     return;
   }
   TMapDException ex;

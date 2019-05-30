@@ -3760,6 +3760,13 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
             render_manager_->createPolyTableInSituBuffers(
                 vega_data_table_name, gpuId, polyByteData);
 
+        ScopeGuard releaseBuffers = [&] {
+          // map buffers back to GL for rendering, but also be sure they're released on
+          // errors as well
+          render_manager_->releasePolyTableInSituBuffersForRendering(
+              bufferPtrs, gpuId, vertLayout, data_query_result.render_data_layout);
+        };
+
         // switch the buffers we just created to CUDA mode and get their handles
         ::QueryRenderer::PolyCudaHandles cudaHandles =
             render_manager_->getPolyTableInSituBuffersCudaHandles(bufferPtrs, gpuId);
@@ -3807,10 +3814,6 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
         // attach this also
         render_manager_->setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
             vega_data_table_name, gpuId, std::move(rowsAndPolysPerRenderGroup));
-
-        // map buffers back to GL for rendering
-        render_manager_->releasePolyTableInSituBuffersForRendering(
-            bufferPtrs, gpuId, vertLayout, data_query_result.render_data_layout);
       } break;
       case InSituGeoRenderType::kLINES: {
         // make a LineDataConverter
@@ -3868,6 +3871,13 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
             render_manager_->createLineTableInSituBuffers(
                 vega_data_table_name, gpuId, lineByteData);
 
+        ScopeGuard releaseBuffers = [&] {
+          // map buffers back to GL for rendering, but also be sure they're released on
+          // errors as well
+          render_manager_->releaseLineTableInSituBuffersForRendering(
+              bufferPtrs, gpuId, vertLayout, data_query_result.render_data_layout);
+        };
+
         // switch the buffers we just created to CUDA mode and get their handles
         ::QueryRenderer::LineCudaHandles cudaHandles =
             render_manager_->getLineTableInSituBuffersCudaHandles(bufferPtrs, gpuId);
@@ -3887,10 +3897,6 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
                           cudaHandles);
 
         STOP_RENDERER_TIMER(thrust_stage2_timer, nullptr, INFO, "  Thrust Stage 2");
-
-        // map buffers back to GL for rendering
-        render_manager_->releaseLineTableInSituBuffersForRendering(
-            bufferPtrs, gpuId, vertLayout, data_query_result.render_data_layout);
       } break;
       default:
         break;

@@ -944,11 +944,11 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
 
       framebufferPtr->bind();
 
-      if (i == 0 || usedGpus.size() > 1) {
-        // clear framebuffer on first pass thru or on every pass if
-        // there are more than 1 gpus (the compositor will handle the
-        // composite after every pass, and therefore the render framebuffer
-        // should be cleared every pass)
+      if (i == 0 || usedGpus.size() > 1 || ctx.isLeafRender()) {
+        // clear framebuffer on first pass thru or on every pass if there are more than 1
+        // gpus or doing a leaf render (the compositor/aggregator will handle the
+        // composite after every pass, and therefore the render framebuffer should be
+        // cleared every pass)
         glContext->clearAll();
       }
 

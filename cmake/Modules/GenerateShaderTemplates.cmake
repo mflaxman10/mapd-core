@@ -29,18 +29,11 @@ function(generateShaderTemplates scriptsDir shaderManifest outputDir outputLib)
 
   add_custom_command(
     COMMAND ${GEN_CPP_COMMAND}
-    DEPENDS 
+    DEPENDS
       ${scriptsDir}/generate_shader_templates.py
-      ${SHADER_CPP_DEPENDENCIES} 
+      ${SHADER_CPP_DEPENDENCIES}
     OUTPUT ${SHADER_CPP_OUTPUTS}
     COMMENT "Generating shader cpp files"
-  )
-
-  add_custom_target(
-    generate_shader_templates
-    DEPENDS 
-      ${scriptsDir}/generate_shader_templates.py
-      ${SHADER_CPP_OUTPUTS}
   )
 
   add_library(${outputLib} ${SHADER_CPP_OUTPUTS})

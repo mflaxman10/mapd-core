@@ -73,6 +73,7 @@ class ShaderManager {
 
     // Add tag delimiters to a string (utility function, does not retain string)
     // e.g. "useUniform" would become "<useUniform>"
+    // DEPRECATED - Do not add to anything new!
     virtual std::string makeTag(const std::string& name) const = 0;
 
     // Preamble string control (included immediately after #version tag)
@@ -91,10 +92,10 @@ class ShaderManager {
     // cause a search for "<foo>"
     //
     // replace the first occurance of the given `tagStr` with `newStr`
-    virtual void replaceFirstTag(const std::string& tagStr, std::string newStr) = 0;
+    virtual void replaceFirstTag(std::string tagStr, std::string newStr) = 0;
 
     // replace all occurances of the given `tagStr` with `newStr`
-    virtual void replaceAllTags(const std::string& tagStr, std::string newStr) = 0;
+    virtual void replaceAllTags(std::string tagStr, std::string newStr) = 0;
 
     // Add secondary template as standalone string
     // TODO(scb): Only used by AccumTx extents/stddev. Reorganize afer we drop GLSL
@@ -103,8 +104,7 @@ class ShaderManager {
     // Replace the given marker with the template. This is only used by the pure GLSL
     // path for color conversion code injection.
     // TODO(scb): Remove once we go full Spirv
-    virtual void replaceTagWithTemplate(const std::string& tagStr,
-                                        std::string templateName) = 0;
+    virtual void replaceTagWithTemplate(std::string tagStr, std::string templateName) = 0;
 
     //
     // Higher level manipulations.
@@ -198,6 +198,9 @@ class ShaderManager {
   // resource in cases when the final compile / specialization fails
   void saveArtifacts(const Builder& builder) const;
 
+  // Deserialization (used by test fixtures).
+  BuilderShPtr deserializeBuilder(const std::string& serializedJson);
+
   // No default ctor / no copy
   ShaderManager() = delete;
   ShaderManager(const ShaderManager&) = delete;
@@ -210,7 +213,7 @@ class ShaderManager {
   bool _enableSpirv;
 
   bool _canSaveArtifacts;
-  bool _alwaysSaveArtifacts;
+  ShaderArtifactType _alwaysSaveArtifacts;
   std::string _artifactPath;
 
   GlslangWrapperUqPtr _glslangWrapper;

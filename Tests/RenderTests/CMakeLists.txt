@@ -32,5 +32,19 @@ if(ENABLE_CUDA)
   set(VEGA_RENDER_TEST_LIBS ${CMAKE_CURRENT_BINARY_DIR}/VegaRenderTestCudaSetup.o)
 endif()
 
+add_executable(ShaderCompilerTest ShaderCompilerTest.cpp)
+
+target_compile_definitions(ShaderCompilerTest PRIVATE SHADER_COMPILER_TEST_SOURCE_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/\")
+
 target_include_directories(VegaRenderTest PRIVATE ${GFXDRIVER_INCLUDE_DIRS})
+target_include_directories(ShaderCompilerTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
+
 target_link_libraries(VegaRenderTest ${VEGA_RENDER_TEST_LIBS} QueryEngine QueryRenderer GfxDriver CsvImport QueryRunner DataMgr Chunk ${CMAKE_DL_LIBS} ${CUDA_LIBRARIES} ${LLVM_LINKER_FLAGS} ${CURSES_LIBRARIES})
+target_link_libraries(ShaderCompilerTest GfxDriver QueryRenderer ShaderTemplates gtest ${Glog_LIBRARIES} ${Boost_LIBRARIES})
+
+add_test(ShaderCompilerTest ShaderCompilerTest ${TEST_ARGS})
+
+add_custom_target(shader_compiler_tests
+    COMMAND mkdir -p ${TEST_BASE_PATH}
+    COMMAND ${CMAKE_CTEST_COMMAND} --verbose --tests-regex "\"(ShaderCompilerTest)\""
+    DEPENDS ShaderCompilerTest)

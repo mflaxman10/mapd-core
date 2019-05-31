@@ -21,6 +21,17 @@ enum class ShaderStage : uint8_t {
   kCompute
 };
 
+enum ShaderArtifactType {
+  kNone = 0x00,
+  kBuilder = 0x01,     // builder serialization
+  kGlsl = 0x02,        // input glsl from builder
+  kSpvBin = 0x04,      // spirv binary blob
+  kSpvDis = 0x08,      // spirv disassembly
+  kSpvGlsl = 0x10,     // glsl output from spirv-cross
+  kSpvReflect = 0x20,  // reflection information from spir-cross
+  kAll = 0xFFFF
+};
+
 // <key, <target, is_required>>
 using SubroutineMap = std::unordered_map<std::string, std::pair<std::string, bool>>;
 

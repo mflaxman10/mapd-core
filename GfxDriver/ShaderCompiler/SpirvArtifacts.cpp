@@ -8,6 +8,8 @@
 
 #include <glog/logging.h>
 
+#include <boost/algorithm/string.hpp>
+
 #include <pwd.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -45,9 +47,29 @@ std::string get_artifact_path() {
   return std::string();
 }
 
-bool is_always_save_artifacts_enabled() {
+static std::unordered_map<std::string, ShaderArtifactType> env_var_to_artifact_map = {
+    {"none", ShaderArtifactType::kNone},
+    {"1", ShaderArtifactType::kAll},
+    {"true", ShaderArtifactType::kAll},
+    {"all", ShaderArtifactType::kAll},
+    {"builder", ShaderArtifactType::kBuilder},
+    {"glsl", ShaderArtifactType::kGlsl},
+    {"spirv", ShaderArtifactType::kSpvBin},
+    {"spirv-dis", ShaderArtifactType::kSpvDis},
+    {"spirv-glsl", ShaderArtifactType::kSpvGlsl},
+    {"reflect", ShaderArtifactType::kSpvReflect}};
+
+ShaderArtifactType is_always_save_artifacts_enabled() {
   auto env = getenv(always_save_artifacts_env_var);
-  return ((env != nullptr) && (env[0] == '1'));
+  if (env != nullptr) {
+    std::string env_str(env);
+    boost::algorithm::to_lower(env_str);
+    auto const itr = env_var_to_artifact_map.find(env_str);
+    if (itr != env_var_to_artifact_map.end()) {
+      return itr->second;
+    }
+  }
+  return ShaderArtifactType::kNone;
 }
 
 void write_to_file(const std::string& filename,
@@ -57,9 +79,8 @@ void write_to_file(const std::string& filename,
       std::ios::out |
       (isBinary ? std::ios::binary : static_cast<std::ios_base::openmode>(0));
   std::fstream file(filename, mode);
-  if (file.is_open()) {
+  if (file) {
     write(file);
-    file.close();
   } else {
     LOG(WARNING) << "Failed to open shader artifact file \'" + filename + "\'";
   }
@@ -69,7 +90,7 @@ void write_spirv_artifacts(const std::string& glslString,
                            const spirv_t& spv,
                            const spirv_t& opt_spv,
                            const std::string& baseName,
-                           ArtifactType artifacts) {
+                           ShaderArtifactType artifacts) {
 #ifndef NDEBUG
   std::string path = get_artifact_path();
   if (path.empty()) {
@@ -79,29 +100,33 @@ void write_spirv_artifacts(const std::string& glslString,
 
   std::string pathed_name = path + baseName;
 
-  if ((ArtifactType::kGlsl & artifacts) && !glslString.empty()) {
+  if ((ShaderArtifactType::kGlsl & artifacts) && !glslString.empty()) {
     std::string filename(pathed_name + ".glsl");
     write_to_file(filename, false, [&](auto& file) { file << glslString; });
   }
 
   if (!spv.empty()) {
-    if (ArtifactType::kSpvBin & artifacts) {
+    if (ShaderArtifactType::kSpvBin & artifacts) {
       // unoptimized spirv
       std::string filename = pathed_name + ".spv";
       write_to_file(filename, true, [&](auto& file) {
-        file.write((char*)spv.data(), spv.size() * sizeof(spirv_t));
+        for (const auto word : spv) {
+          file.write((const char*)&word, 4);
+        }
       });
 
       // optimized spirv
       if (!opt_spv.empty()) {
         std::string filename = pathed_name + ".opt.spv";
         write_to_file(filename, true, [&](auto& file) {
-          file.write((char*)spv.data(), spv.size() * sizeof(spirv_t));
+          for (const auto word : spv) {
+            file.write((const char*)&word, 4);
+          }
         });
       }
     }
 
-    if (ArtifactType::kSpvDis & artifacts) {
+    if (ShaderArtifactType::kSpvDis & artifacts) {
       // unoptimized spirv
       std::string filename = pathed_name + ".spvdis";
       write_to_file(filename, false, [&](auto& file) { spv::Disassemble(file, spv); });
@@ -114,7 +139,7 @@ void write_spirv_artifacts(const std::string& glslString,
       }
     }
 
-    if ((ArtifactType::kSpvGlsl | ArtifactType::kSpvReflect) & artifacts) {
+    if ((ShaderArtifactType::kSpvGlsl | ShaderArtifactType::kSpvReflect) & artifacts) {
       std::string filename = pathed_name + ".spv.glsl";
 
       // Use the parser interface (demonstrate separate Parser invocation,
@@ -124,7 +149,7 @@ void write_spirv_artifacts(const std::string& glslString,
       spirv_cross::CompilerGLSL glsl(spirv_parser.get_parsed_ir());
 
       // Cross compile back to GLSL
-      if (ArtifactType::kSpvGlsl & artifacts) {
+      if (ShaderArtifactType::kSpvGlsl & artifacts) {
         write_to_file(filename, false, [&](auto& file) {
           spirv_cross::CompilerGLSL::Options options;
           // These happen to be the default options. Set them anyway in case
@@ -138,7 +163,7 @@ void write_spirv_artifacts(const std::string& glslString,
       }
 
       // reflection
-      if (ArtifactType::kSpvReflect & artifacts) {
+      if (ShaderArtifactType::kSpvReflect & artifacts) {
         filename = pathed_name + ".spv.reflection";
         write_to_file(
             filename, false, [&](auto& file) { write_spirv_reflection(file, glsl); });

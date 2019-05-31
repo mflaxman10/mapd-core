@@ -1,6 +1,7 @@
 #include "ShaderManager.h"
 #include "../RenderError.h"
 #include "GlslangWrapper.h"
+#include "JSONSchemas.h"
 #include "Library.h"
 #include "SpirvArtifacts.h"
 
@@ -23,6 +24,8 @@
 
 #include <rapidjson/document.h>
 #include <rapidjson/error/en.h>
+#include <rapidjson/schema.h>
+#include <rapidjson/stringbuffer.h>
 
 // WIP spirv-opt support
 #define USE_SPIRV_OPT 0
@@ -907,14 +910,33 @@ ShaderManager::BuilderShPtr ShaderManager::deserializeBuilder(
     const std::string& jsonString) {
   using namespace rapidjson;
 
+  // Initial parsing
   Document doc;
-
-  // TODO(scb): Parse error messages aren't particularly helpful without a Schema
-  // since it can only catch malformed JSON, not basic content issues. Need to add this
-  // pronto.
   if (doc.Parse(jsonString.c_str()).HasParseError()) {
+    // Not a valid JSON
     std::string err(GetParseError_En(doc.GetParseError()));
     THROW_RUNTIME_EX("Error parsing builder serialization file: " + err);
+  }
+
+  // Prepare schema validator
+  Document sd;
+  if (!sd.Parse(get_shader_builder_schema().c_str()).HasParseError()) {
+    LOG(ERROR) << "Invalid schema";
+  }
+  SchemaDocument schema(sd);
+  SchemaValidator validator(schema);
+
+  // Validate against schema
+  if (!doc.Accept(validator)) {
+    // Invalid according to schema, build error string.
+    StringBuffer sb;
+    validator.GetInvalidSchemaPointer().StringifyUriFragment(sb);
+    std::string err("Invalid schema: " + std::string(sb.GetString()) +
+                    "\nInvalid keyword: " + validator.GetInvalidSchemaKeyword());
+    sb.Clear();
+    validator.GetInvalidDocumentPointer().StringifyUriFragment(sb);
+    err += std::string("\nInvalid document: ") + sb.GetString();
+    RUNTIME_EX_ASSERT(false, err);
   }
 
   Value& templateName = doc["baseTemplate"];

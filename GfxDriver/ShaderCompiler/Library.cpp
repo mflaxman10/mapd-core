@@ -1,7 +1,12 @@
 #include "Library.h"
+#include "JSONSchemas.h"
+
 #include "../RenderError.h"
 
 #include <rapidjson/document.h>
+#include <rapidjson/error/en.h>
+#include <rapidjson/schema.h>
+#include <rapidjson/stringbuffer.h>
 
 #include <algorithm>
 #include <array>
@@ -28,7 +33,7 @@ static std::unordered_map<std::string, Library::TemplateType> class_name_to_type
     {"spirv_vertex", Library::TemplateType::kVertex},
     {"spirv_fragment", Library::TemplateType::kFragment},
     {"spirv_geometry", Library::TemplateType::kGeometry},
-    {"glsl", Library::TemplateType::kGlsl},
+    {"spirv_glsl", Library::TemplateType::kGlsl},
 };
 
 static std::string read_file(const std::string& filename) {
@@ -54,25 +59,49 @@ void Library::addFromManifestFile(const std::string& filename, const std::string
   using namespace rapidjson;
 
   LOG(INFO) << "Initializing shader library using manifest: \'" << path + filename << ".";
-  std::string jsonStr = read_file(path + filename);
-  RUNTIME_EX_ASSERT(!jsonStr.empty(), "Shader manifest json string is empty.");
+  std::string jsonString = read_file(path + filename);
+  RUNTIME_EX_ASSERT(!jsonString.empty(), "Shader manifest json string is empty.");
 
-  // TODO(scb): schema for validation
+  // Initial parsing
   Document manifest;
-  RUNTIME_EX_ASSERT(!manifest.Parse(jsonStr.c_str()).HasParseError(),
-                    "Error parsing shader manifest.");
+  if (manifest.Parse(jsonString.c_str()).HasParseError()) {
+    // Not a valid JSON
+    std::string err(GetParseError_En(manifest.GetParseError()));
+    THROW_RUNTIME_EX("Error parsing shader manifest: " + err);
+  }
+
+  // Prepare schema validator
+  Document sd;
+  if (sd.Parse(get_shader_manifest_schema().c_str()).HasParseError()) {
+    std::string err(GetParseError_En(sd.GetParseError()));
+    LOG(ERROR) << "Invalid shader manifest schema: " + err;
+  }
+  SchemaDocument schema(sd);
+  SchemaValidator validator(schema);
+
+  Document doc;
+  if (doc.Parse(jsonString.c_str()).HasParseError()) {
+    std::string err(GetParseError_En(doc.GetParseError()));
+    // Not a valid JSON
+    THROW_RUNTIME_EX("Error parsing builder serialization file: " + err);
+  }
+
+  // Validate against schema
+  if (!doc.Accept(validator)) {
+    // Invalid according to schema, build error string.
+    StringBuffer sb;
+    validator.GetInvalidSchemaPointer().StringifyUriFragment(sb);
+    std::string err("Schema validation failed: " + std::string(sb.GetString()) +
+                    "\nInvalid keyword: " + validator.GetInvalidSchemaKeyword());
+    sb.Clear();
+    validator.GetInvalidDocumentPointer().StringifyUriFragment(sb);
+    err += std::string("\nInvalid document: ") + sb.GetString();
+    RUNTIME_EX_ASSERT(false, err);
+  }
 
   Value& sources = manifest["sources"];
   if (sources.IsArray()) {
     for (auto& source : sources.GetArray()) {
-      bool is_valid = true;
-      is_valid &= source.HasMember("filename");
-      is_valid &= source.HasMember("file_path");
-      is_valid &= source.HasMember("internal_path");
-      is_valid &= source.HasMember("class");
-      is_valid &= source.HasMember("language");
-      RUNTIME_EX_ASSERT(is_valid, "Invalid entry in shader manifest");
-
       Value& name = source["filename"];
       Value& file_path = source["file_path"];
       Value& internal_path = source["internal_path"];

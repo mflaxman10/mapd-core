@@ -429,10 +429,14 @@ void ResultSet::serializeVarlenAggColumn(int8_t* buf,
       const auto key_bytes_with_padding = align_to_int64(key_bytes);
       auto target_ptr = row_ptr_rowwise(buf, query_mem_desc_, i) + key_bytes_with_padding;
 
+      const auto& col_slot_context = query_mem_desc_.getColSlotContext();
+
       size_t target_slot_idx = 0;
       for (size_t target_logical_idx = 0; target_logical_idx < targets_.size();
            ++target_logical_idx) {
         const auto& target_info = targets_[target_logical_idx];
+        const auto& slots_for_col = col_slot_context.getSlotsForCol(target_logical_idx);
+
         if (target_info.is_agg && target_info.sql_type.is_varlen()) {
           auto compact_sz1 = query_mem_desc_.getPaddedSlotWidthBytes(target_slot_idx);
 
@@ -459,23 +463,41 @@ void ResultSet::serializeVarlenAggColumn(int8_t* buf,
                                           false,
                                           i),
               target_info.sql_type);
-          // Replace the entire 8-byte slot with the ptr offset
-          switch (compact_sz1) {
-            case 4:
-              *(reinterpret_cast<int32_t*>(target_ptr)) = static_cast<int32_t>(col_ptr);
-              break;
-            case 8:
-              *(reinterpret_cast<int64_t*>(target_ptr)) = static_cast<int64_t>(col_ptr);
-              break;
-            default:
-              UNREACHABLE()
-                  << "Invalid size for varlen pointer in aggregate buffer serialization.";
+
+          auto crt_target_ptr = target_ptr;
+          for (size_t crt_slot_idx = slots_for_col.front();
+               crt_slot_idx < slots_for_col.back() + 1;
+               crt_slot_idx += 2) {
+            // Replace the entire slot with the ptr offset
+            // Note that targets with more than 2 slots (currently, only geo targets) will
+            // store subsequent slot-pair values in the next slot in the serialized varlen
+            // buffer. Simply increment the column ptr by 1 for each slot pair.
+            const size_t serialized_varlen_offset = (crt_slot_idx - target_slot_idx) / 2;
+            auto crt_compact_sz = query_mem_desc_.getPaddedSlotWidthBytes(crt_slot_idx);
+
+            switch (crt_compact_sz) {
+              case 4:
+                *(reinterpret_cast<int32_t*>(crt_target_ptr)) =
+                    static_cast<int32_t>(col_ptr) + serialized_varlen_offset;
+                break;
+              case 8:
+                *(reinterpret_cast<int64_t*>(crt_target_ptr)) =
+                    static_cast<int64_t>(col_ptr) + serialized_varlen_offset;
+                break;
+              default:
+                UNREACHABLE() << "Invalid size for varlen pointer in aggregate buffer "
+                                 "serialization.";
+            }
+
+            crt_target_ptr = crt_target_ptr +
+                             query_mem_desc_.getPaddedSlotWidthBytes(crt_slot_idx) +
+                             query_mem_desc_.getPaddedSlotWidthBytes(crt_slot_idx + 1);
           }
         }
 
         target_ptr = advance_target_ptr_row_wise(
             target_ptr, target_info, target_slot_idx, query_mem_desc_, false);
-        target_slot_idx = advance_slot(target_slot_idx, target_info, false);
+        target_slot_idx = slots_for_col.back() + 1;
       }
     }
   }

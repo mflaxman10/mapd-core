@@ -2343,14 +2343,26 @@ class PolyResultBufferInfo {
    * This is not thread safe.
    */
   void initializeBufferAndOffsets() {
+    // be sure to byte align to 8 bytes. This is necessary in case the render allocator
+    // buffer is used for other layers in a multi-layer render. Keeping it 8-byte aligned
+    // will avoid misaligned address errors. See: https://jira.omnisci.com/browse/BE-3669
     auto qob_bytes = gpu_row_count * qob_stride;  // QOB
+    qob_bytes += qob_bytes % 8;
+
     uint64_t bounds_bytes{0}, coords_bytes{0}, rings_bytes{0};
-    bounds_bytes = gpu_row_count * 4 * sizeof(double);  // bounds
+
+    // bounds. NOTE: this will always be 8-byte aligned as long as it's stored as doubles.
+    // If that were to change, we'll need to adjust the size for 8-byte alignment.
+    bounds_bytes = gpu_row_count * 4 * sizeof(double);
+
     if (!_is_geo_data_on_device) {
       // if geo data is not on the gpu, then we need to build up the coordinate/rings
       // buffers to bus to gpu.
       coords_bytes = gpu_coord_count * _coord_byte_sz;  // coords
-      rings_bytes = gpu_ring_count * sizeof(int32_t);   // rings
+      coords_bytes += coords_bytes % 8;
+
+      rings_bytes = gpu_ring_count * sizeof(int32_t);  // rings
+      rings_bytes += rings_bytes % 8;
     }
 
     bounds_buffer_ptr_offset = qob_bytes;
@@ -2359,6 +2371,8 @@ class PolyResultBufferInfo {
 
     // all together now
     all_data.resize(qob_bytes + bounds_bytes + coords_bytes + rings_bytes, 0);
+
+    CHECK_EQ(all_data.size() % 8, 0);
   }
 
   static inline void applyBoundsPtr(uint8_t* row_data_ptr, const size_t bounds_idx) {

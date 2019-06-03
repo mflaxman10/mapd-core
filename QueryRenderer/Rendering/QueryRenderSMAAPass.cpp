@@ -11,7 +11,7 @@
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Drivers/GL/Resources/GLShader.h>
 #include <GfxDriver/Enums.h>
-#include <GfxDriver/ResourceManager.h>
+#include <GfxDriver/Resources/ResourceManager.h>
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
 
 #include <iostream>
@@ -104,8 +104,11 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
                                                   SamplerFilterMode::kLinear,
                                                   SamplerWrapMode::kClampEdge,
                                                   SamplerWrapMode::kClampEdge));
-  _edgeDetectionFbo = rsrcMgr.createFramebuffer(
-      "SMAA Edge Detection", {{Framebuffer::Attachment::kColor0, _edgeDetectionTex}});
+  _edgeDetectionAttachmentMgr.clear();
+  _edgeDetectionAttachmentMgr.addAttachment(Framebuffer::Attachment::kColor0,
+                                            _edgeDetectionTex);
+  _edgeDetectionFbo =
+      rsrcMgr.createFramebuffer("SMAA Edge Detection", _edgeDetectionAttachmentMgr);
 
   _blendingWeightTex =
       rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Blending Weight"),
@@ -117,11 +120,14 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
                                                   SamplerFilterMode::kLinear,
                                                   SamplerWrapMode::kClampEdge,
                                                   SamplerWrapMode::kClampEdge));
-  _blendingWeightFbo = rsrcMgr.createFramebuffer(
-      "SMAA Blending Weight", {{Framebuffer::Attachment::kColor0, _blendingWeightTex}});
+  _blendingWeightAttachmentMgr.clear();
+  _blendingWeightAttachmentMgr.addAttachment(Framebuffer::Attachment::kColor0,
+                                             _blendingWeightTex);
+  _blendingWeightFbo =
+      rsrcMgr.createFramebuffer("SMAA Blending Weight", _blendingWeightAttachmentMgr);
 
   if (_numSamples > 1) {
-    Framebuffer::AttachmentTextureMap attachmentTextureMap;
+    _separateMSAttachmentMgr.clear();
     for (size_t i = 0; i < _numSamples; ++i) {
       auto texturePtr =
           rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Separate MS", i),
@@ -136,9 +142,10 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
       _separateMSTexs.push_back(texturePtr);
       auto attachment = static_cast<Framebuffer::Attachment>(
           static_cast<int>(Framebuffer::Attachment::kColor0) + i);
-      attachmentTextureMap.insert({attachment, texturePtr});
+      _separateMSAttachmentMgr.addAttachment(attachment, texturePtr);
     }
-    _separateMSFbo = rsrcMgr.createFramebuffer("SMAA Separate MS", attachmentTextureMap);
+    _separateMSFbo =
+        rsrcMgr.createFramebuffer("SMAA Separate MS", _separateMSAttachmentMgr);
 
     _subsampleIndices.resize(_numSamples);
     if (_numSamples == 2) {
@@ -341,7 +348,8 @@ void QueryRenderSMAAPass::runSeparateMSPass(size_t width,
       << inputFbo->getWidth() << ", " << inputFbo->getHeight() << "], SMAA fbos: ["
       << _separateMSFbo->getWidth() << ", " << _separateMSFbo->getHeight() << "]";
 
-  auto inputRsrcTex = inputFbo->getAttachmentTexture(Framebuffer::Attachment::kColor0);
+  auto inputRsrcTex = inputFbo->getAttachmentManager().getAttachmentTexture(
+      Framebuffer::Attachment::kColor0);
   RUNTIME_EX_ASSERT(
       inputRsrcTex &&
           inputRsrcTex->getResourceType() == ::GfxDriver::ResourceType::kTexture2d,
@@ -400,7 +408,8 @@ void QueryRenderSMAAPass::runPass(size_t width,
       << outputFbo->getWidth() << ", " << outputFbo->getHeight() << "], SMAA fbos: ["
       << _edgeDetectionFbo->getWidth() << ", " << _edgeDetectionFbo->getHeight() << "]";
 
-  auto inputRsrcTex = inputFbo->getAttachmentTexture(Framebuffer::Attachment::kColor0);
+  auto inputRsrcTex = inputFbo->getAttachmentManager().getAttachmentTexture(
+      Framebuffer::Attachment::kColor0);
   RUNTIME_EX_ASSERT(
       inputRsrcTex &&
           inputRsrcTex->getResourceType() == ::GfxDriver::ResourceType::kTexture2d,
@@ -408,7 +417,8 @@ void QueryRenderSMAAPass::runPass(size_t width,
       "texture. It must be a 2D "
       "texture");
 
-  auto outputRsrcTex = outputFbo->getAttachmentTexture(Framebuffer::Attachment::kColor0);
+  auto outputRsrcTex = outputFbo->getAttachmentManager().getAttachmentTexture(
+      Framebuffer::Attachment::kColor0);
   RUNTIME_EX_ASSERT(
       outputRsrcTex &&
           outputRsrcTex->getResourceType() == ::GfxDriver::ResourceType::kTexture2d,
@@ -438,7 +448,8 @@ void QueryRenderSMAAPass::runPass(size_t width,
   const auto currSrcBlendAlpha = glContext->getAttr<GLenum>(GL_BLEND_SRC_ALPHA);
   const auto currDstBlendRGB = glContext->getAttr<GLenum>(GL_BLEND_DST_RGB);
   const auto currDstBlendAlpha = glContext->getAttr<GLenum>(GL_BLEND_DST_ALPHA);
-  const auto currOutputAttachments = outputFbo->getEnabledAttachments();
+  const auto currOutputAttachments =
+      outputFbo->getAttachmentManager().getEnabledAttachments();
 
   // TODO(scb) restore state?
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(glContext, false);
@@ -507,7 +518,8 @@ void QueryRenderSMAAPass::runPass(size_t width,
     glContext->bindFramebuffer(outputFbo);
 
     // TODO(croot): restore attachments?
-    outputFbo->setEnabledAttachments({Framebuffer::Attachment::kColor0});
+    outputFbo->getAttachmentManager().setEnabledAttachments(
+        {Framebuffer::Attachment::kColor0});
     outputFbo->activateEnabledAttachmentsForDrawing();
 
     glContext->bindShader(_neighborhoodBlendShader);
@@ -549,7 +561,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
   glContext->setBlendEquationSeparate(currBlendEqRGB, currBlendEqAlpha);
   glContext->setBlendFuncSeparate(
       currSrcBlendRGB, currDstBlendRGB, currSrcBlendAlpha, currDstBlendAlpha);
-  outputFbo->setEnabledAttachments(currOutputAttachments);
+  outputFbo->getAttachmentManager().setEnabledAttachments(currOutputAttachments);
   // NOTE: althought the above call resets the active attachments, the user still needs
   // to call activateEnabledAttachmentsForDrawing() before the fbo's next use in a render
   // pass

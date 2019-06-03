@@ -138,11 +138,11 @@ Texture2dArray* GLResourceManager::createTexture2dArray(
 
 Framebuffer* GLResourceManager::createFramebuffer(
     const std::string& resourceTrackingString,
-    Framebuffer::AttachmentTextureMap attachmentTextureMap) {
+    AttachmentManager& attachmentMgr) {
   // TODO(croot): make thread safe?
-  return static_cast<Framebuffer*>(_addResource(
-      std::make_unique<GLFramebuffer>(_deviceCtx, std::move(attachmentTextureMap)),
-      resourceTrackingString));
+  return static_cast<Framebuffer*>(
+      _addResource(std::make_unique<GLFramebuffer>(_deviceCtx, attachmentMgr),
+                   resourceTrackingString));
 }
 
 GLIndexBufferShPtr GLResourceManager::createIndexBuffer(

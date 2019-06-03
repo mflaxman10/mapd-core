@@ -4,12 +4,14 @@
 #include <GfxDriver/Drivers/GL/Resources/Enums.h>
 #include <GfxDriver/Drivers/GL/Resources/Types.h>
 #include <GfxDriver/Drivers/GL/Types.h>
+#include <GfxDriver/Resources/AttachmentManager.h>
 #include <GfxDriver/Resources/Framebuffer.h>
 #include <glbinding/gl/types.h>
 #include "Types.h"
 
 namespace QueryRenderer {
 
+using ::GfxDriver::AttachmentManager;
 using ::GfxDriver::Framebuffer;
 using ::GfxDriver::Texture2d;
 
@@ -116,6 +118,7 @@ class QueryFramebuffer {
   Texture2d* _idTex2;
   Texture2d* _depthTex;  // depth or depth+stencil
   Framebuffer* _fbo;
+  AttachmentManager _attachmentMgr;
 
   void _init(const ::GfxDriver::DeviceContext& deviceContext,
              int32_t width,

@@ -6,7 +6,6 @@ set(GFXDRIVER_SOURCES
   DeviceContext.cpp
   Enums.cpp
   Types.cpp
-  Resource.cpp
   Settings/BaseSettings.cpp
   Settings/IntSettings.cpp
   Settings/RendererSettings.cpp
@@ -14,6 +13,8 @@ set(GFXDRIVER_SOURCES
   Settings/WindowSettings.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
+  Resources/AttachmentManager.cpp
+  Resources/Resource.cpp
   Resources/Texture2d.cpp
   Resources/Texture2dArray.cpp
   Resources/Framebuffer.cpp)

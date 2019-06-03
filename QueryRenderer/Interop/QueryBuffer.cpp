@@ -1,7 +1,7 @@
 #include "QueryBuffer.h"
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Drivers/GL/Resources/GLBaseBuffer.h>
-#include <GfxDriver/ResourceManager.h>
+#include <GfxDriver/Resources/ResourceManager.h>
 
 #ifdef HAVE_CUDA
 #include "../Utils/CudaUtils.h"

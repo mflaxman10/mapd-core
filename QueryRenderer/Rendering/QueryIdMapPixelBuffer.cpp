@@ -1,6 +1,6 @@
 #include "QueryIdMapPixelBuffer.h"
 #include <GfxDriver/Enums.h>
-#include <GfxDriver/ResourceManager.h>
+#include <GfxDriver/Resources/ResourceManager.h>
 
 using namespace gl;
 using ::GfxDriver::PixelFormat;

@@ -678,9 +678,9 @@ void ScaleAccumRender::render(OpenGLContext* glContext,
   // 2) add a separate activate method just for drawing and only temporarily
   //    enables/disables the attachments provided?
   // 3) improve the activateEnabledAttachmentsForDrawing method name?
-  fbo->disableAttachment(Framebuffer::Attachment::kColor1);
-  fbo->disableAttachment(Framebuffer::Attachment::kColor2);
-  fbo->disableAttachment(Framebuffer::Attachment::kColor3);
+  fbo->getAttachmentManager().disableAttachment(Framebuffer::Attachment::kColor1);
+  fbo->getAttachmentManager().disableAttachment(Framebuffer::Attachment::kColor2);
+  fbo->getAttachmentManager().disableAttachment(Framebuffer::Attachment::kColor3);
   fbo->activateEnabledAttachmentsForDrawing();
 
   Texture2d* extentTx = nullptr;

@@ -2,8 +2,9 @@
 #define GFXDRIVER_TEXTURE2D_H_
 
 #include <GfxDriver/Enums.h>
-#include <GfxDriver/Resource.h>
 #include <GfxDriver/Types.h>
+
+#include <GfxDriver/Resources/Resource.h>
 
 namespace GfxDriver {
 

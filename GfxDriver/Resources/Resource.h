@@ -1,9 +1,9 @@
 #ifndef GFXDRIVER_RESOURCE_H_
 #define GFXDRIVER_RESOURCE_H_
 
-#include "Enums.h"
-#include "RenderError.h"
-#include "Types.h"
+#include <GfxDriver/Enums.h>
+#include <GfxDriver/RenderError.h>
+#include <GfxDriver/Types.h>
 
 #include <glbinding/gl/types.h>
 #include <glog/logging.h>

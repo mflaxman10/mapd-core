@@ -7,7 +7,7 @@
 #include <GfxDriver/Drivers/GL/egl/EglDisplayManager.h>
 #include <GfxDriver/Enums.h>
 #include <GfxDriver/RenderError.h>
-#include <GfxDriver/ResourceManager.h>
+#include <GfxDriver/Resources/ResourceManager.h>
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
 #include <GfxDriver/Types.h>
 

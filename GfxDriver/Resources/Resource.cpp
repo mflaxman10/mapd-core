@@ -1,5 +1,5 @@
-#include "Resource.h"
-#include "DeviceContext.h"
+#include <GfxDriver/DeviceContext.h>
+#include <GfxDriver/Resources/Resource.h>
 
 namespace GfxDriver {
 

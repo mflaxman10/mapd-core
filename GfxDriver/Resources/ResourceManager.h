@@ -2,23 +2,23 @@
 #define GFXDRIVER_RESOURCEMANAGER_H_
 
 // @TODO(se) remove GL resource includes as each gets abstracted
-#include "Drivers/GL/Resources/GLIndexBuffer.h"
-#include "Drivers/GL/Resources/GLIndirectDrawBuffer.h"
-#include "Drivers/GL/Resources/GLPixelBuffer2d.h"
-#include "Drivers/GL/Resources/GLShader.h"
-#include "Drivers/GL/Resources/GLShaderStorageBuffer.h"
-#include "Drivers/GL/Resources/GLUniformBuffer.h"
-#include "Drivers/GL/Resources/GLVertexArray.h"
-#include "Drivers/GL/Resources/GLVertexBuffer.h"
-#include "Drivers/GL/Resources/Types.h"
+#include <GfxDriver/Drivers/GL/Resources/GLIndexBuffer.h>
+#include <GfxDriver/Drivers/GL/Resources/GLIndirectDrawBuffer.h>
+#include <GfxDriver/Drivers/GL/Resources/GLPixelBuffer2d.h>
+#include <GfxDriver/Drivers/GL/Resources/GLShader.h>
+#include <GfxDriver/Drivers/GL/Resources/GLShaderStorageBuffer.h>
+#include <GfxDriver/Drivers/GL/Resources/GLUniformBuffer.h>
+#include <GfxDriver/Drivers/GL/Resources/GLVertexArray.h>
+#include <GfxDriver/Drivers/GL/Resources/GLVertexBuffer.h>
+#include <GfxDriver/Drivers/GL/Resources/Types.h>
 
 // retain these full resource includes for those with child classes
 #include <GfxDriver/Resources/Framebuffer.h>
 
-#include "Types.h"
+#include <GfxDriver/Types.h>
 
-#include "ShaderCompiler/ShaderManager.h"
-#include "ShaderCompiler/Types.h"
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
+#include <GfxDriver/ShaderCompiler/Types.h>
 
 #include <string>
 #include <vector>
@@ -60,9 +60,8 @@ class ResourceManager {
       uint32_t numSamples = 1,
       TextureSamplerState samplerState = TextureSamplerState()) = 0;
 
-  virtual Framebuffer* createFramebuffer(
-      const std::string& resourceTrackingString,
-      Framebuffer::AttachmentTextureMap attachmentTextureMap) = 0;
+  virtual Framebuffer* createFramebuffer(const std::string& resourceTrackingString,
+                                         AttachmentManager& attachmentMgr) = 0;
 
   virtual GL::GLIndexBufferShPtr createIndexBuffer(
       GL::GLIndexBuffer::IndexType indexType = GL::GLIndexBuffer::IndexType::UNSIGNED_INT,

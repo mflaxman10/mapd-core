@@ -7,7 +7,7 @@
 // Simon 5/15/19
 //
 
-#include <GfxDriver/Resource.h>
+#include <GfxDriver/Resources/Resource.h>
 
 #include "../../../RenderError.h"
 #include "../Types.h"

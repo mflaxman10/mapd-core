@@ -40,6 +40,9 @@ class Texture2d;
 class Texture2dArray;
 class Framebuffer;
 
+// other shared classes
+class AttachmentManager;
+
 // API-agnostic resource API handle type (OpenGL 'name' or Vulkan VkHandle)
 using ResourceHandle = uint32_t;  // uint64_t later
 

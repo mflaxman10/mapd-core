@@ -15,7 +15,7 @@
 #include "Resources/Types.h"
 #include "Types.h"
 
-#include <GfxDriver/ResourceManager.h>
+#include <GfxDriver/Resources/ResourceManager.h>
 
 #include <string>
 #include <vector>
@@ -51,9 +51,8 @@ class GLResourceManager : public ResourceManager {
       uint32_t numSamples = 1,
       TextureSamplerState samplerState = TextureSamplerState()) override;
 
-  Framebuffer* createFramebuffer(
-      const std::string& resourceTrackingString,
-      Framebuffer::AttachmentTextureMap attachmentTextureMap) override;
+  Framebuffer* createFramebuffer(const std::string& resourceTrackingString,
+                                 AttachmentManager& attachmentMgr) override;
 
   GLIndexBufferShPtr createIndexBuffer(
       GLIndexBuffer::IndexType indexType = GLIndexBuffer::IndexType::UNSIGNED_INT,

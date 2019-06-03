@@ -3,12 +3,17 @@
 
 #include <GfxDriver/Drivers/GL/Resources/Types.h>
 #include <GfxDriver/Drivers/GL/Types.h>
+#include <GfxDriver/Resources/AttachmentManager.h>
 #include <GfxDriver/ShaderCompiler/Types.h>
 #include <vector>
 
 namespace QueryRenderer {
 
+using GfxDriver::AttachmentManager;
+using GfxDriver::DeviceContext;
 using GfxDriver::Framebuffer;
+using GfxDriver::ShaderManager;
+using GfxDriver::Texture2d;
 
 class QueryRenderSMAAPass {
  public:
@@ -16,8 +21,8 @@ class QueryRenderSMAAPass {
   enum class SMAAEdgeDetectionType { kLuma, kColor, kDepth };
 
   QueryRenderSMAAPass(
-      const ::GfxDriver::DeviceContext& deviceContext,
-      ::GfxDriver::ShaderManager& shaderMgr,
+      const DeviceContext& deviceContext,
+      ShaderManager& shaderMgr,
       const size_t width,
       const size_t height,
       const size_t numSamples = 1,
@@ -27,11 +32,9 @@ class QueryRenderSMAAPass {
   size_t getWidth() const;
   size_t getHeight() const;
   inline size_t getNumSamples() const { return _numSamples; }
-  const std::vector<::GfxDriver::Texture2d*>& getSeparateMSTextures() const {
-    return _separateMSTexs;
-  }
+  const std::vector<Texture2d*>& getSeparateMSTextures() const { return _separateMSTexs; }
 
-  const ::GfxDriver::DeviceContext& getDeviceContext() const;
+  const DeviceContext& getDeviceContext() const;
 
   void resize(size_t width, size_t height);
 
@@ -52,26 +55,29 @@ class QueryRenderSMAAPass {
   Framebuffer* getSeparateMSFBO() const { return _separateMSFbo; }
 
  private:
-  const ::GfxDriver::DeviceContext& _deviceContext;
-  ::GfxDriver::ShaderManager& _shaderMgr;
+  const DeviceContext& _deviceContext;
+  ShaderManager& _shaderMgr;
 
-  ::GfxDriver::Texture2d* _edgeDetectionTex;
+  Texture2d* _edgeDetectionTex;
   Framebuffer* _edgeDetectionFbo;
+  AttachmentManager _edgeDetectionAttachmentMgr;
   ::GfxDriver::GL::GLShaderShPtr _edgeDetectionShader;
 
-  ::GfxDriver::Texture2d* _blendingWeightTex;
+  Texture2d* _blendingWeightTex;
   Framebuffer* _blendingWeightFbo;
+  AttachmentManager _blendingWeightAttachmentMgr;
   ::GfxDriver::GL::GLShaderShPtr _blendingWeightShader;
 
   ::GfxDriver::GL::GLShaderShPtr _neighborhoodBlendShader;
 
   ::GfxDriver::GL::GLShaderShPtr _separateMSShader;
   Framebuffer* _separateMSFbo;
-  std::vector<::GfxDriver::Texture2d*> _separateMSTexs;
+  AttachmentManager _separateMSAttachmentMgr;
+  std::vector<Texture2d*> _separateMSTexs;
   std::vector<std::array<float, 4>> _subsampleIndices;
 
-  ::GfxDriver::Texture2d* _areaTex;
-  ::GfxDriver::Texture2d* _searchTex;
+  Texture2d* _areaTex;
+  Texture2d* _searchTex;
 
   SMAAQualityPreset _qualityPreset;
   SMAAEdgeDetectionType _edgeDetectType;

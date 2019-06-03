@@ -6,7 +6,7 @@
 
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Enums.h>
-#include <GfxDriver/ResourceManager.h>
+#include <GfxDriver/Resources/ResourceManager.h>
 
 // for casting abstract FBO handle back to GL to call image transfer methods
 // that are not in the abstract API, and will be done differently on Vulkan
@@ -124,15 +124,15 @@ void QueryFramebuffer::_init(const DeviceContext& deviceContext,
                              uint32_t numSamples) {
   auto& rsrcMgr = OpenGLContext::getGLFromDevice(deviceContext)->getResourceManager();
 
+  _attachmentMgr.clear();
+
   _rgbaTex = createFboTexture2d(ResourceTrackingString("QueryFramebuffer RGBA"),
                                 rsrcMgr,
                                 FboAttachment::Color,
                                 width,
                                 height,
                                 numSamples);
-
-  Framebuffer::AttachmentTextureMap attachmentTextureMap(
-      {{Framebuffer::Attachment::kColor0, _rgbaTex}});
+  _attachmentMgr.addAttachment(Framebuffer::Attachment::kColor0, _rgbaTex);
 
   if (_defaultDoHitTest) {
     _idTex1A = createFboTexture2d(ResourceTrackingString("QueryFramebuffer ID1A"),
@@ -141,7 +141,7 @@ void QueryFramebuffer::_init(const DeviceContext& deviceContext,
                                   width,
                                   height,
                                   numSamples);
-    attachmentTextureMap.insert({Framebuffer::Attachment::kColor1, _idTex1A});
+    _attachmentMgr.addAttachment(Framebuffer::Attachment::kColor1, _idTex1A);
 
     _idTex1B = createFboTexture2d(ResourceTrackingString("QueryFramebuffer ID1B"),
                                   rsrcMgr,
@@ -149,7 +149,7 @@ void QueryFramebuffer::_init(const DeviceContext& deviceContext,
                                   width,
                                   height,
                                   numSamples);
-    attachmentTextureMap.insert({Framebuffer::Attachment::kColor2, _idTex1B});
+    _attachmentMgr.addAttachment(Framebuffer::Attachment::kColor2, _idTex1B);
 
     _idTex2 = createFboTexture2d(ResourceTrackingString("QueryFramebuffer ID2"),
                                  rsrcMgr,
@@ -157,7 +157,7 @@ void QueryFramebuffer::_init(const DeviceContext& deviceContext,
                                  width,
                                  height,
                                  numSamples);
-    attachmentTextureMap.insert({Framebuffer::Attachment::kColor3, _idTex2});
+    _attachmentMgr.addAttachment(Framebuffer::Attachment::kColor3, _idTex2);
   }
 
   if (_defaultDoDepthTest && _defaultDoStencil) {
@@ -168,8 +168,8 @@ void QueryFramebuffer::_init(const DeviceContext& deviceContext,
                            width,
                            height,
                            numSamples);
-    attachmentTextureMap.insert({Framebuffer::Attachment::kDepth, _depthTex});
-    attachmentTextureMap.insert({Framebuffer::Attachment::kStencil, _depthTex});
+    _attachmentMgr.addAttachment(Framebuffer::Attachment::kDepth, _depthTex);
+    _attachmentMgr.addAttachment(Framebuffer::Attachment::kStencil, _depthTex);
   } else if (_defaultDoDepthTest) {
     _depthTex = createFboTexture2d(ResourceTrackingString("QueryFramebuffer Depth"),
                                    rsrcMgr,
@@ -177,41 +177,42 @@ void QueryFramebuffer::_init(const DeviceContext& deviceContext,
                                    width,
                                    height,
                                    numSamples);
-    attachmentTextureMap.insert({Framebuffer::Attachment::kDepth, _depthTex});
+    _attachmentMgr.addAttachment(Framebuffer::Attachment::kDepth, _depthTex);
   }
 
-  _fbo = rsrcMgr.createFramebuffer("QueryFramebuffer", attachmentTextureMap);
+  _fbo = rsrcMgr.createFramebuffer("QueryFramebuffer", _attachmentMgr);
 }
 
 void QueryFramebuffer::_init(QueryRenderCompositor* compositor,
                              const DeviceContext& deviceContext) {
   auto& rsrcMgr = OpenGLContext::getGLFromDevice(deviceContext)->getResourceManager();
 
+  _attachmentMgr.clear();
+
   _rgbaTex = compositor->createFboTexture2d(
       ResourceTrackingString("QueryFramebuffer Compositor RGBA"),
       deviceContext,
       FboAttachment::Color);
-  Framebuffer::AttachmentTextureMap attachmentTextureMap(
-      {{Framebuffer::Attachment::kColor0, _rgbaTex}});
+  _attachmentMgr.addAttachment(Framebuffer::Attachment::kColor0, _rgbaTex);
 
   if (_defaultDoHitTest) {
     _idTex1A = compositor->createFboTexture2d(
         ResourceTrackingString("QueryFramebuffer Compositor ID1A"),
         deviceContext,
         FboAttachment::ID1A);
-    attachmentTextureMap.insert({Framebuffer::Attachment::kColor1, _idTex1A});
+    _attachmentMgr.addAttachment(Framebuffer::Attachment::kColor1, _idTex1A);
 
     _idTex1B = compositor->createFboTexture2d(
         ResourceTrackingString("QueryFramebuffer Compositor ID1B"),
         deviceContext,
         FboAttachment::ID1B);
-    attachmentTextureMap.insert({Framebuffer::Attachment::kColor2, _idTex1B});
+    _attachmentMgr.addAttachment(Framebuffer::Attachment::kColor2, _idTex1B);
 
     _idTex2 = compositor->createFboTexture2d(
         ResourceTrackingString("QueryFramebuffer Compositor ID2"),
         deviceContext,
         FboAttachment::ID2);
-    attachmentTextureMap.insert({Framebuffer::Attachment::kColor3, _idTex2});
+    _attachmentMgr.addAttachment(Framebuffer::Attachment::kColor3, _idTex2);
   }
 
   // TODO(croot): Temporarily creating a texture buffer here that isn't
@@ -230,8 +231,8 @@ void QueryFramebuffer::_init(QueryRenderCompositor* compositor,
                            compositor->getWidth(),
                            compositor->getHeight(),
                            compositor->getNumSamples());
-    attachmentTextureMap.insert({Framebuffer::Attachment::kDepth, _depthTex});
-    attachmentTextureMap.insert({Framebuffer::Attachment::kStencil, _depthTex});
+    _attachmentMgr.addAttachment(Framebuffer::Attachment::kDepth, _depthTex);
+    _attachmentMgr.addAttachment(Framebuffer::Attachment::kStencil, _depthTex);
   } else if (_defaultDoDepthTest) {
     _depthTex =
         createFboTexture2d(ResourceTrackingString("QueryFramebuffer Temporary Depth"),
@@ -240,10 +241,10 @@ void QueryFramebuffer::_init(QueryRenderCompositor* compositor,
                            compositor->getWidth(),
                            compositor->getHeight(),
                            compositor->getNumSamples());
-    attachmentTextureMap.insert({Framebuffer::Attachment::kDepth, _depthTex});
+    _attachmentMgr.addAttachment(Framebuffer::Attachment::kDepth, _depthTex);
   }
 
-  _fbo = rsrcMgr.createFramebuffer("QueryFramebuffer (Compositor)", attachmentTextureMap);
+  _fbo = rsrcMgr.createFramebuffer("QueryFramebuffer (Compositor)", _attachmentMgr);
 }
 
 void QueryFramebuffer::_destroy() {
@@ -371,8 +372,8 @@ void QueryFramebuffer::bind() {
   glContext->bindFramebuffer(_fbo);
 
   auto attachments = _getEnabledDisabledAttachments();
-  _fbo->enableAttachments(attachments.first);
-  _fbo->disableAttachments(attachments.second);
+  _fbo->getAttachmentManager().enableAttachments(attachments.first);
+  _fbo->getAttachmentManager().disableAttachments(attachments.second);
   _fbo->activateEnabledAttachmentsForDrawing();
 }
 

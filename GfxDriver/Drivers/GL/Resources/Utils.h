@@ -1,7 +1,7 @@
 #ifndef GFXDRIVER_GL_RESOURCES_UTILS_H_
 #define GFXDRIVER_GL_RESOURCES_UTILS_H_
 
-#include <GfxDriver/Resource.h>
+#include <GfxDriver/Resources/Resource.h>
 
 #include <glbinding/gl/types.h>
 

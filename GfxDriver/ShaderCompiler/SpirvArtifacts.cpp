@@ -37,10 +37,10 @@ std::string get_artifact_path() {
       }
       return path;
     } else {
-#ifndef NDEBUG
-      LOG(WARNING) << "\"" << artifact_path_env_var << "\""
-                   << " environment variable is set but points to an invalid location.";
-#endif
+      if (shader_artifacts_enabled_in_build()) {
+        LOG(WARNING) << "\"" << artifact_path_env_var << "\""
+                     << " environment variable is set but points to an invalid location.";
+      }
       path.clear();  // doesn't exist or it's a file
     }
   }
@@ -91,86 +91,86 @@ void write_spirv_artifacts(const std::string& glslString,
                            const spirv_t& opt_spv,
                            const std::string& baseName,
                            ShaderArtifactType artifacts) {
-#ifndef NDEBUG
-  std::string path = get_artifact_path();
-  if (path.empty()) {
-    LOG(WARNING) << "Unable to write spir-v artifacts, path is empty";
-    return;
-  }
+  if (shader_artifacts_enabled_in_build()) {
+    std::string path = get_artifact_path();
+    if (path.empty()) {
+      LOG(WARNING) << "Unable to write spir-v artifacts, path is empty";
+      return;
+    }
 
-  std::string pathed_name = path + baseName;
+    std::string pathed_name = path + baseName;
 
-  if ((ShaderArtifactType::kGlsl & artifacts) && !glslString.empty()) {
-    std::string filename(pathed_name + ".glsl");
-    write_to_file(filename, false, [&](auto& file) { file << glslString; });
-  }
+    if ((ShaderArtifactType::kGlsl & artifacts) && !glslString.empty()) {
+      std::string filename(pathed_name + ".glsl");
+      write_to_file(filename, false, [&](auto& file) { file << glslString; });
+    }
 
-  if (!spv.empty()) {
-    if (ShaderArtifactType::kSpvBin & artifacts) {
-      // unoptimized spirv
-      std::string filename = pathed_name + ".spv";
-      write_to_file(filename, true, [&](auto& file) {
-        for (const auto word : spv) {
-          file.write((const char*)&word, 4);
-        }
-      });
-
-      // optimized spirv
-      if (!opt_spv.empty()) {
-        std::string filename = pathed_name + ".opt.spv";
+    if (!spv.empty()) {
+      if (ShaderArtifactType::kSpvBin & artifacts) {
+        // unoptimized spirv
+        std::string filename = pathed_name + ".spv";
         write_to_file(filename, true, [&](auto& file) {
           for (const auto word : spv) {
             file.write((const char*)&word, 4);
           }
         });
-      }
-    }
 
-    if (ShaderArtifactType::kSpvDis & artifacts) {
-      // unoptimized spirv
-      std::string filename = pathed_name + ".spvdis";
-      write_to_file(filename, false, [&](auto& file) { spv::Disassemble(file, spv); });
-
-      // optimized spirv
-      if (!opt_spv.empty()) {
-        std::string filename = pathed_name + ".opt.spvdis";
-        write_to_file(
-            filename, false, [&](auto& file) { spv::Disassemble(file, opt_spv); });
-      }
-    }
-
-    if ((ShaderArtifactType::kSpvGlsl | ShaderArtifactType::kSpvReflect) & artifacts) {
-      std::string filename = pathed_name + ".spv.glsl";
-
-      // Use the parser interface (demonstrate separate Parser invocation,
-      // CompilerGLSL can take spirv directly as well).
-      spirv_cross::Parser spirv_parser(std::move(spirv_t(spv)));
-      spirv_parser.parse();
-      spirv_cross::CompilerGLSL glsl(spirv_parser.get_parsed_ir());
-
-      // Cross compile back to GLSL
-      if (ShaderArtifactType::kSpvGlsl & artifacts) {
-        write_to_file(filename, false, [&](auto& file) {
-          spirv_cross::CompilerGLSL::Options options;
-          // These happen to be the default options. Set them anyway in case
-          // that changes
-          options.version = 450;
-          options.es = false;
-          options.vulkan_semantics = false;
-          glsl.set_common_options(options);
-          file << glsl.compile() << std::endl;
-        });
+        // optimized spirv
+        if (!opt_spv.empty()) {
+          std::string filename = pathed_name + ".opt.spv";
+          write_to_file(filename, true, [&](auto& file) {
+            for (const auto word : spv) {
+              file.write((const char*)&word, 4);
+            }
+          });
+        }
       }
 
-      // reflection
-      if (ShaderArtifactType::kSpvReflect & artifacts) {
-        filename = pathed_name + ".spv.reflection";
-        write_to_file(
-            filename, false, [&](auto& file) { write_spirv_reflection(file, glsl); });
+      if (ShaderArtifactType::kSpvDis & artifacts) {
+        // unoptimized spirv
+        std::string filename = pathed_name + ".spvdis";
+        write_to_file(filename, false, [&](auto& file) { spv::Disassemble(file, spv); });
+
+        // optimized spirv
+        if (!opt_spv.empty()) {
+          std::string filename = pathed_name + ".opt.spvdis";
+          write_to_file(
+              filename, false, [&](auto& file) { spv::Disassemble(file, opt_spv); });
+        }
+      }
+
+      if ((ShaderArtifactType::kSpvGlsl | ShaderArtifactType::kSpvReflect) & artifacts) {
+        std::string filename = pathed_name + ".spv.glsl";
+
+        // Use the parser interface (demonstrate separate Parser invocation,
+        // CompilerGLSL can take spirv directly as well).
+        spirv_cross::Parser spirv_parser(std::move(spirv_t(spv)));
+        spirv_parser.parse();
+        spirv_cross::CompilerGLSL glsl(spirv_parser.get_parsed_ir());
+
+        // Cross compile back to GLSL
+        if (ShaderArtifactType::kSpvGlsl & artifacts) {
+          write_to_file(filename, false, [&](auto& file) {
+            spirv_cross::CompilerGLSL::Options options;
+            // These happen to be the default options. Set them anyway in case
+            // that changes
+            options.version = 450;
+            options.es = false;
+            options.vulkan_semantics = false;
+            glsl.set_common_options(options);
+            file << glsl.compile() << std::endl;
+          });
+        }
+
+        // reflection
+        if (ShaderArtifactType::kSpvReflect & artifacts) {
+          filename = pathed_name + ".spv.reflection";
+          write_to_file(
+              filename, false, [&](auto& file) { write_spirv_reflection(file, glsl); });
+        }
       }
     }
   }
-#endif  // NDEBUG
 }
 
 }  // namespace GfxDriver

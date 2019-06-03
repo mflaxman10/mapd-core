@@ -417,23 +417,22 @@ ShaderManager::ShaderManager(LibraryUqPtr library, bool enableSpirv)
     , _alwaysSaveArtifacts(ShaderArtifactType::kNone) {
   CHECK(_library);
   _glslangWrapper = std::make_unique<GlslangWrapper>(*_library);
-#ifdef NDEBUG
-  _canSaveArtifacts = false;
-#else   // NDEBUG
-  _artifactPath = get_artifact_path();
-  _canSaveArtifacts = !_artifactPath.empty();
-  LOG_IF(INFO, _canSaveArtifacts) << "Shader artifact path: \"" << _artifactPath << "\"";
+  if ((_canSaveArtifacts = shader_artifacts_enabled_in_build()) == true) {
+    _artifactPath = get_artifact_path();
+    _canSaveArtifacts = !_artifactPath.empty();
+    LOG_IF(INFO, _canSaveArtifacts)
+        << "Shader artifact path: \"" << _artifactPath << "\"";
 
-  // sanity check artifact setup
-  _alwaysSaveArtifacts = is_always_save_artifacts_enabled();
-  if (_alwaysSaveArtifacts != ShaderArtifactType::kNone) {
-    LOG(INFO) << "Always save shader artifacts enabled";  // TODO(scb): log type?
-    if (!_canSaveArtifacts) {
-      LOG(WARNING) << "Artifact path is invalid or empty!!!";
-      _alwaysSaveArtifacts = ShaderArtifactType::kNone;
+    // sanity check artifact setup
+    _alwaysSaveArtifacts = is_always_save_artifacts_enabled();
+    if (_alwaysSaveArtifacts != ShaderArtifactType::kNone) {
+      LOG(INFO) << "Always save shader artifacts enabled";
+      if (!_canSaveArtifacts) {
+        LOG(WARNING) << "Artifact path is invalid or empty!!!";
+        _alwaysSaveArtifacts = ShaderArtifactType::kNone;
+      }
     }
   }
-#endif  // NDEBUG
 }
 
 ShaderManager::~ShaderManager() {
@@ -761,7 +760,6 @@ static std::unordered_map<std::string, OpType> string_to_operator_map = {
     {"kReplaceFuncCall", OpType::kReplaceFuncCall},
     {"kReplaceFuncDef", OpType::kReplaceFuncDef}};
 
-#ifndef NDEBUG  // prevent unused function warning in Release
 std::string to_string(const BuilderImpl::OpType op) {
   using OpType = BuilderImpl::OpType;
   switch (op) {
@@ -823,89 +821,86 @@ std::string escape_json(const std::string& s) {
   }
   return o.str();
 }
-#endif
-
 }  // namespace
 
 void ShaderManager::_serializeBuilder(const Builder& builder,
                                       const std::string& filename) const {
-#ifndef NDEBUG
+  if (shader_artifacts_enabled_in_build()) {
+    const auto impl = dynamic_cast<const BuilderImpl*>(&builder);
+    CHECK(impl);
 
-  const auto impl = dynamic_cast<const BuilderImpl*>(&builder);
-  CHECK(impl);
-
-  if (_artifactPath.empty()) {
-    LOG(WARNING) << "Unable to serialize shader builder, no path is set";
-    return;
-  }
-
-  std::string fullpath(_artifactPath + filename + ".builder");
-  std::fstream file;
-  file.open(fullpath, std::fstream::out);
-  if (!file.is_open()) {
-    LOG(WARNING) << "Failed to open builder serialization file \'" + fullpath + "\'.";
-    return;
-  }
-
-  // Simple JSON serialization
-  file << "{\n";
-
-  // Shader template
-  if (_enableSpirv) {
-    // trim off the temporary `Spirv/` path prefix [BE-3557]
-    std::string name = std::get<Library::ItemPos::kName>(impl->_libraryItem);
-    name = name.erase(0, 6);
-    file << "  \"baseTemplate\": \"" << name << "\",\n";
-  } else {
-    file << "  \"baseTemplate\": \""
-         << std::get<Library::ItemPos::kName>(impl->_libraryItem) << "\",\n";
-  }
-
-  // Entrypoint
-  if (!impl->_entryPoint.empty()) {
-    file << "  \"entryPoint\": \"" << impl->_entryPoint << "\",\n";
-  }
-
-  // Operators
-  file << "  \"operators\": [\n";
-  bool is_first = true;
-  for (const auto& op : impl->_opList) {
-    if (!is_first) {
-      file << ",\n";
+    if (_artifactPath.empty()) {
+      LOG(WARNING) << "Unable to serialize shader builder, no path is set";
+      return;
     }
-    is_first = false;
 
-    file << "    {\n";
-    file << "      \"name\": \"" << to_string(std::get<0>(op)) << "\",\n";
-    file << "      \"string1\": \"" << escape_json(std::get<1>(op)) << "\",\n";
-    file << "      \"string2\": \"" << escape_json(std::get<2>(op)) << "\",\n";
-    file << "      \"required\": " << (std::get<3>(op) ? "true" : "false") << "\n";
-    file << "    }";
-  }
+    std::string fullpath(_artifactPath + filename + ".builder");
+    std::fstream file;
+    file.open(fullpath, std::fstream::out);
+    if (!file.is_open()) {
+      LOG(WARNING) << "Failed to open builder serialization file \'" + fullpath + "\'.";
+      return;
+    }
 
-  // Subroutines
-  if (!impl->_subroutineMap.empty()) {
-    file << "\n  ],\n";
-    file << "  \"subroutines\": [\n";
-    is_first = true;
-    for (const auto& sub : impl->_subroutineMap) {
+    // Simple JSON serialization
+    file << "{\n";
+
+    // Shader template
+    if (_enableSpirv) {
+      // trim off the temporary `Spirv/` path prefix [BE-3557]
+      std::string name = std::get<Library::ItemPos::kName>(impl->_libraryItem);
+      name = name.erase(0, 6);
+      file << "  \"baseTemplate\": \"" << name << "\",\n";
+    } else {
+      file << "  \"baseTemplate\": \""
+           << std::get<Library::ItemPos::kName>(impl->_libraryItem) << "\",\n";
+    }
+
+    // Entrypoint
+    if (!impl->_entryPoint.empty()) {
+      file << "  \"entryPoint\": \"" << impl->_entryPoint << "\",\n";
+    }
+
+    // Operators
+    file << "  \"operators\": [\n";
+    bool is_first = true;
+    for (const auto& op : impl->_opList) {
       if (!is_first) {
         file << ",\n";
       }
       is_first = false;
+
       file << "    {\n";
-      file << "      \"call\": \"" << sub.first << "\",\n";
-      file << "      \"target\": \"" << sub.second.first << "\",\n";
-      file << "      \"required\": " << (sub.second.second ? "true" : "false") << "\n";
+      file << "      \"name\": \"" << to_string(std::get<0>(op)) << "\",\n";
+      file << "      \"string1\": \"" << escape_json(std::get<1>(op)) << "\",\n";
+      file << "      \"string2\": \"" << escape_json(std::get<2>(op)) << "\",\n";
+      file << "      \"required\": " << (std::get<3>(op) ? "true" : "false") << "\n";
       file << "    }";
     }
+
+    // Subroutines
+    if (!impl->_subroutineMap.empty()) {
+      file << "\n  ],\n";
+      file << "  \"subroutines\": [\n";
+      is_first = true;
+      for (const auto& sub : impl->_subroutineMap) {
+        if (!is_first) {
+          file << ",\n";
+        }
+        is_first = false;
+        file << "    {\n";
+        file << "      \"call\": \"" << sub.first << "\",\n";
+        file << "      \"target\": \"" << sub.second.first << "\",\n";
+        file << "      \"required\": " << (sub.second.second ? "true" : "false") << "\n";
+        file << "    }";
+      }
+    }
+
+    file << "\n  ]\n";
+    file << "}\n";
+
+    file.close();
   }
-
-  file << "\n  ]\n";
-  file << "}\n";
-
-  file.close();
-#endif  // NDEBUG
 }
 
 ShaderManager::BuilderShPtr ShaderManager::deserializeBuilder(

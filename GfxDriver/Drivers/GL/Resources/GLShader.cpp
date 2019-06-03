@@ -8,6 +8,8 @@
 
 #include "Utils.h"
 
+#include <GfxDriver/ShaderCompiler/SpirvArtifacts.h>
+
 #include <boost/algorithm/string/predicate.hpp>
 
 #define DEBUG_SUBROUTINE_BINDING 0
@@ -148,9 +150,10 @@ void GLShader::_initResource(ShaderManager::BuilderShPtrVector& builders) {
       auto compile_result = _compileShader(*builder);
       if (!compile_result.first) {
         _cleanupResource();
-#ifndef NDEBUG
-        shader_mgr.saveArtifacts(*builder);
-#endif
+        if (shader_artifacts_enabled_in_build()) {
+          shader_mgr.saveArtifacts(*builder);
+        }
+
         // TODO(scb): add shader stage name back in
         THROW_RUNTIME_EX("Error compiling shader: " + compile_result.second + "\n");
       }

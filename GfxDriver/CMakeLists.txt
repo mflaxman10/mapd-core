@@ -13,12 +13,12 @@ set(GFXDRIVER_SOURCES
   Settings/StrSettings.cpp
   Settings/WindowSettings.cpp)
 
-list(APPEND GFXDRIVER_SOURCES 
+list(APPEND GFXDRIVER_SOURCES
   Resources/Texture2d.cpp
   Resources/Texture2dArray.cpp
   Resources/Framebuffer.cpp)
 
-list(APPEND GFXDRIVER_SOURCES 
+list(APPEND GFXDRIVER_SOURCES
   Colors/BaseColor4f.cpp
   Colors/ColorRGBA.cpp
   Colors/ColorHSL.cpp
@@ -126,6 +126,11 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
   find_package(GLBinding REQUIRED)
   list(APPEND GFXDRIVER_INCLUDE_DIRS "${glbinding_INCLUDE_DIR}")
   list(APPEND GFXDRIVER_LIBS glbinding::glbinding glbinding::glbinding-aux)
+endif()
+
+# only enable shader compiler artifacts during development (pre-release candidate)
+if("${MAPD_VERSION_EXTRA}" STREQUAL "dev")
+  list(APPEND GFXDRIVER_DEFS "-DSHADER_ARTIFACTS_ENABLED")
 endif()
 
 add_library(GfxDriver ${GFXDRIVER_SOURCES})

@@ -42,9 +42,19 @@ target_include_directories(ShaderCompilerTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR
 target_link_libraries(VegaRenderTest ${VEGA_RENDER_TEST_LIBS} QueryEngine QueryRenderer GfxDriver CsvImport QueryRunner DataMgr Chunk ${CMAKE_DL_LIBS} ${CUDA_LIBRARIES} ${LLVM_LINKER_FLAGS} ${CURSES_LIBRARIES})
 target_link_libraries(ShaderCompilerTest GfxDriver QueryRenderer ShaderTemplates gtest ${Glog_LIBRARIES} ${Boost_LIBRARIES})
 
+set(TEST_ARGS "--gtest_output=xml:../../")
 add_test(ShaderCompilerTest ShaderCompilerTest ${TEST_ARGS})
 
+set(RENDER_SANITY_TESTS
+  ShaderCompilerTest
+)
+
+set_tests_properties(${RENDER_SANITY_TESTS} PROPERTIES LABELS "render_sanity")
+
+add_custom_target(render_sanity_tests
+    COMMAND env ${CMAKE_CTEST_COMMAND} --verbose --label-regex render_sanity
+    DEPENDS ${SANITY_TESTS})
+
 add_custom_target(shader_compiler_tests
-    COMMAND mkdir -p ${TEST_BASE_PATH}
     COMMAND ${CMAKE_CTEST_COMMAND} --verbose --tests-regex "\"(ShaderCompilerTest)\""
     DEPENDS ShaderCompilerTest)

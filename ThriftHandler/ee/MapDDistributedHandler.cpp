@@ -174,7 +174,8 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                               const Catalog_Namespace::SessionInfo& session_info,
                               const std::string& query_str,
                               const ParserWrapper& pw) {
-        OptionalTableMap tableNames = TableMap{};
+        TableMap table_map;
+        OptionalTableMap tableNames(table_map);
         auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
         const auto query_ra = mapd_handler_->parse_to_ra(
             query_str, {}, session_info, tableNames, mapd_parameters);
@@ -219,7 +220,6 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       };
 
   ParserWrapper pw{query_str};
-  OptionalTableMap tableNames = TableMap{};
   auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
   if (pw.isCalcitePathPermissable()) {
     if (pw.isCalciteExplain()) {

@@ -71,6 +71,12 @@ class NodeCanRunOnAggregatorVisitor : public RelAlgVisitor<bool> {
       // TODO(adb): sharding?
       return true;
     }
+    const auto modify = dynamic_cast<const RelModify*>(rel_alg);
+    if (modify) {
+      // Modify runs on the leaf automatically, run the same node as a noop on the
+      // aggregator
+      return true;
+    }
     return defaultResult();
   }
 

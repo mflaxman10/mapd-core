@@ -245,18 +245,25 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     const auto td =
         session_info.getCatalog().getMetadataForTable(plan_ptr->get_result_table_id());
     CHECK(td);
-    if (td && td->nShards) {
-      throw std::runtime_error("Cannot execute a cluster insert into a sharded table");
-    }
+
     if (td->partitions == "REPLICATED") {
       // This is just a placeholder, we need real replication.
       auto all_results = leaf_aggregator.forwardQueryToLeaves(session_info, query_str);
       _return = aggregate_execution_times(all_results);
     } else {
-      std::random_device rd;
-      std::mt19937_64 gen(rd());
-      std::uniform_int_distribution<size_t> dis;
-      const auto leaf_idx = dis(gen) % leaf_aggregator.leafCount();
+      SQLParser parser;
+      std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
+      std::string last_parsed;
+      CHECK_EQ(parser.parse(query_str, parse_trees, last_parsed), 0);
+      CHECK_EQ(parse_trees.size(), size_t(1));
+      auto stmt = parse_trees.front().get();
+      Parser::InsertValuesStmt* insertStmt =
+          dynamic_cast<Parser::InsertValuesStmt*>(stmt);
+      CHECK(insertStmt);
+
+      auto leaf_idx = insertStmt->determineLeafIndex(
+          session_info.getCatalog(), mapd_handler_->leaf_aggregator_.leafCount());
+
       _return = leaf_aggregator.forwardQueryToLeaf(session_info, query_str, leaf_idx);
     }
   } else {

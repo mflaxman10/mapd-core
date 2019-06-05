@@ -188,14 +188,16 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                 session_info.getCatalog(), table.first, LockType::CheckpointLock);
           }
         }
-        // COPY_TO/SELECT: get read ExecutorOuterLock >> read UpdateDeleteLock locks
+        // COPY_TO/SELECT: get read ExecutorOuterLock >> TableRead locks
         mapd_shared_lock<mapd_shared_mutex> executeReadLock(
             *LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true));
-        std::vector<std::shared_ptr<VLock>> readUpdateDeleteLocks;
-        getTableLocks<mapd_shared_mutex>(session_info.getCatalog(),
-                                         tableNames.value(),
-                                         readUpdateDeleteLocks,
-                                         LockType::UpdateDeleteLock);
+
+        std::vector<Lock_Namespace::ReadLock> table_read_locks_;
+        std::vector<Lock_Namespace::WriteLock> table_write_locks_;
+        TableLockMgr::getTableLocks(session_info.getCatalog(),
+                                    tableNames.value(),
+                                    table_read_locks_,
+                                    table_write_locks_);
 
         ExecutionOptions eo = {false,
                                mapd_handler_->allow_multifrag_,
@@ -345,11 +347,9 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 
           const TableDescriptor* td =
               parent_session_info.getCatalog().getMetadataForTable(insert_data.tableId);
-          mapd_unique_lock<mapd_shared_mutex> table_lock =
-              getTableLock<mapd_shared_mutex, mapd_unique_lock>(
-                  parent_session_info.getCatalog(),
-                  td->tableName,
-                  LockType::UpdateDeleteLock);
+          WriteLock table_lock = TableLockMgr::getWriteLockForTable(
+              parent_session_info.getCatalog(), td->tableName);
+
           if (table_is_replicated(td)) {
             int leaf_count = mapd_handler_->leaf_aggregator_.leafCount();
             for (int leaf = 0; leaf < leaf_count; leaf++) {
@@ -456,30 +456,6 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
   const auto session_info = mapd_handler_->get_session_copy(session);
   const auto& cat = session_info.getCatalog();
 
-  // UPDATE/DELETE needs to get a checkpoint lock as the first lock
-  std::map<std::string, bool> tableNames;
-  getTableNames(tableNames, query_ra);
-  for (const auto& table : tableNames) {
-    if (table.second) {
-      chkptlLock.reset(new mapd_unique_lock<mapd_shared_mutex>(
-          *LockMgr<mapd_shared_mutex, ChunkKey>::getMutex(LockType::CheckpointLock,
-                                                          ChunkKey())));
-      *chkptlLock = getTableLock<mapd_shared_mutex, mapd_unique_lock>(
-          session_info.getCatalog(), table.first, LockType::CheckpointLock);
-    }
-  }
-  // COPY_TO/SELECT: get read ExecutorOuterLock >> read UpdateDeleteLock locks
-  //! these locks are semi-persistent! A query thru this path seems in 2+ phases using
-  // multiple Thrift requests between aggregator and leaf, so we need these locks
-  // span over multi phases till query result is released in execute_first_step!
-  executeReadLock.reset(new mapd_shared_lock<mapd_shared_mutex>(
-      *LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true)));
-  readUpdateDeleteLocks.reset(new std::vector<std::shared_ptr<VLock>>);
-  getTableLocks<mapd_shared_mutex>(session_info.getCatalog(),
-                                   tableNames,
-                                   *readUpdateDeleteLocks,
-                                   LockType::UpdateDeleteLock);
-
   CompilationOptions co = {session_info.get_executor_device_type(),
                            true,
                            ExecutorOptLevel::Default,
@@ -502,9 +478,9 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
                                         mapd_handler_->jit_debug_ ? "mapdquery" : "",
                                         mapd_handler_->mapd_parameters_,
                                         nullptr);
-  auto ra_executor = boost::make_unique<RelAlgExecutor>(executor.get(), cat);
-  const auto ra = deserialize_ra_dag(query_ra, cat, ra_executor.get());
-  auto closure = PendingExecutionClosure::create(ra, std::move(ra_executor), cat, ra_eo);
+  auto ra_executor = std::make_unique<RelAlgExecutor>(executor.get(), cat);
+  auto closure =
+      PendingExecutionClosure::create(query_ra, std::move(ra_executor), cat, ra_eo);
   _return.id = closure->getId();
   _return.column_ranges = column_ranges_to_thrift(closure->getColRangeCache());
   _return.dictionary_generations =
@@ -518,12 +494,6 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
 void MapDLeafHandler::execute_first_step(TStepResult& _return,
                                          const TPendingQuery& pending_query) {
 #ifdef MAPD_EDITION_EE
-  // move the semi-persistent locks to make them become auto scoped so that
-  // they will be released after first_step_result is destroyed.
-  auto chkptlLock2 = std::move(chkptlLock);
-  auto executeReadLock2 = std::move(executeReadLock);
-  auto readUpdateDeleteLocks2 = std::move(readUpdateDeleteLocks);
-
   const auto first_step_result = PendingExecutionClosure::executeNextStep(
       pending_query.id,
       column_ranges_from_thrift(pending_query.column_ranges),

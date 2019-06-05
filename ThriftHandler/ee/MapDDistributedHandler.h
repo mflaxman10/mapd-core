@@ -78,10 +78,6 @@ class MapDLeafHandler {
 
   void flush_queue();
 
-  std::unique_ptr<mapd_unique_lock<mapd_shared_mutex>> chkptlLock;
-  std::unique_ptr<mapd_shared_lock<mapd_shared_mutex>> executeReadLock;
-  std::unique_ptr<std::vector<std::shared_ptr<VLock>>> readUpdateDeleteLocks;
-
   MapDHandler* mapd_handler_;
   friend class MapDHandler;
 };

@@ -3,22 +3,26 @@
 
 #include <boost/algorithm/string/join.hpp>
 
+using namespace Lock_Namespace;
+
 PendingExecutionClosure::PendingExecutionClosure(
-    std::shared_ptr<const RelAlgNode> ra,
+    const std::string& query_ra,
     const int64_t id,
     std::unique_ptr<RelAlgExecutor> ra_executor,
     const Catalog_Namespace::Catalog& cat,
     const RelAlgExecutionOptions& rel_alg_eo)
-    : ra_(ra)
+    : ra_(deserialize_ra_dag(query_ra, cat, ra_executor.get()))
     , id_(id)
     , crt_subquery_idx_(-1)
     , crt_query_step_idx_(-1)
     , ra_executor_(std::move(ra_executor))
     , rel_alg_eo_(rel_alg_eo)
-    , col_range_cache_(ra_executor_->computeColRangesCache(ra.get()))
+    , col_range_cache_(ra_executor_->computeColRangesCache(ra_.get()))
     , string_dictionary_generations_(
-          ra_executor_->computeStringDictionaryGenerations(ra.get()))
-    , table_generations_(ra_executor_->computeTableGenerations(ra.get())) {
+          ra_executor_->computeStringDictionaryGenerations(ra_.get()))
+    , table_generations_(ra_executor_->computeTableGenerations(ra_.get()))
+    , query_ra_(query_ra)
+    , cat(cat) {
   leaf_execution_cleanup_.reset(new ScopeGuard([this] {
     ra_executor_->getExecutor()->row_set_mem_owner_ = nullptr;
     ra_executor_->getExecutor()->lit_str_dict_proxy_ = nullptr;
@@ -47,7 +51,7 @@ void PendingExecutionClosure::flushWithExternalLock() {
 }
 
 PendingExecutionClosure* PendingExecutionClosure::create(
-    std::shared_ptr<const RelAlgNode> ra,
+    const std::string& query_ra,
     std::unique_ptr<RelAlgExecutor> ra_executor,
     const Catalog_Namespace::Catalog& cat,
     const RelAlgExecutionOptions& rel_alg_eo) {
@@ -56,7 +60,7 @@ PendingExecutionClosure* PendingExecutionClosure::create(
   const auto it_ok = pending_queries_.emplace(
       pending_query_next_id_,
       std::unique_ptr<PendingExecutionClosure>(new PendingExecutionClosure(
-          ra, pending_query_next_id_, std::move(ra_executor), cat, rel_alg_eo)));
+          query_ra, pending_query_next_id_, std::move(ra_executor), cat, rel_alg_eo)));
   ++pending_query_next_id_;
   CHECK(it_ok.second);
   return (*it_ok.first).second.get();
@@ -128,6 +132,10 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
     const TableGenerations& table_generations) {
   INJECT_TIMER(executeNextStep);
   std::lock_guard<std::mutex> current_step_lock(current_step_mutex_);
+
+  // Take table locks before taking the executor lock
+  TableStepLocks table_locks(query_ra_, cat);
+
   std::lock_guard<std::mutex> executor_lock(ra_executor_->getExecutor()->execute_mutex_);
   ++crt_subquery_idx_;
   if (crt_subquery_idx_ == 0) {
@@ -139,10 +147,10 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
     // TODO(adb): extend the multi-step framework to subqueries
     const auto subquery_ed_list =
         get_execution_descriptors(subqueries[crt_subquery_idx_]->getRelAlg());
-    return ra_executor_->executeRelAlgQueryFirstStep(subquery_ed_list.front(),
-                                                     rel_alg_eo_.co,
-                                                     rel_alg_eo_.eo,
-                                                     rel_alg_eo_.render_info);
+    return ra_executor_->executeRelAlgQuerySingleStep(subquery_ed_list.front(),
+                                                      rel_alg_eo_.co,
+                                                      rel_alg_eo_.eo,
+                                                      rel_alg_eo_.render_info);
   }
   ++crt_query_step_idx_;
   CHECK_GE(crt_subquery_idx_, static_cast<ssize_t>(subqueries.size()));
@@ -150,10 +158,10 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
   const auto ed_list = get_execution_descriptors(ra_.get());
   CHECK_LT(crt_query_step_idx_, static_cast<ssize_t>(ed_list.size()));
 
-  auto result = ra_executor_->executeRelAlgQueryFirstStep(ed_list[crt_query_step_idx_],
-                                                          rel_alg_eo_.co,
-                                                          rel_alg_eo_.eo,
-                                                          rel_alg_eo_.render_info);
+  auto result = ra_executor_->executeRelAlgQuerySingleStep(ed_list[crt_query_step_idx_],
+                                                           rel_alg_eo_.co,
+                                                           rel_alg_eo_.eo,
+                                                           rel_alg_eo_.render_info);
   if (crt_query_step_idx_ < static_cast<ssize_t>(ed_list.size()) - 1) {
     NodeCanRunOnAggregatorVisitor visitor;
     for (size_t i = crt_query_step_idx_ + 1; i < ed_list.size(); i++) {

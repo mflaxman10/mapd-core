@@ -242,8 +242,15 @@ class BaseRenderProperty {
   friend class BaseScaleRef;
 };
 
-using BaseRenderPropertyConstSet = std::unordered_set<const BaseRenderProperty*>;
-using BaseRenderPropertySet = std::unordered_set<BaseRenderProperty*>;
+struct RenderPropSetCompare {
+  bool operator()(const BaseRenderProperty* lhs, const BaseRenderProperty* rhs) const {
+    return lhs->getName() < rhs->getName();
+  }
+};
+
+using BaseRenderPropertyConstSet =
+    std::set<const BaseRenderProperty*, RenderPropSetCompare>;
+using BaseRenderPropertySet = std::set<BaseRenderProperty*, RenderPropSetCompare>;
 
 template <typename T, int numComponents = 1>
 class RenderProperty : public BaseRenderProperty {

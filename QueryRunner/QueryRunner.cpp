@@ -363,7 +363,8 @@ std::shared_ptr<ResultSet> run_sql_distributed(
     leaf_aggregator->set_execution_mode(session->get_session_id(),
                                         to_execute_mode(device_type));
 
-    if (!pw.is_ddl && !pw.is_update_dml && !pw.isOtherExplain()) {
+    if (pw.isCalcitePathPermissable(false) ||
+        (!pw.is_ddl && !pw.is_update_dml && !pw.isOtherExplain())) {
       ExecutionOptions eo = {g_enable_columnar_output,
                              true,
                              false,

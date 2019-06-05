@@ -95,8 +95,8 @@ void Library::addFromManifestFile(const std::string& filename, const std::string
                     "\nInvalid keyword: " + validator.GetInvalidSchemaKeyword());
     sb.Clear();
     validator.GetInvalidDocumentPointer().StringifyUriFragment(sb);
-    err += std::string("\nInvalid document: ") + sb.GetString();
-    RUNTIME_EX_ASSERT(false, err);
+    err += std::string("\nDocument pointer: ") + sb.GetString();
+    THROW_RUNTIME_EX(err);
   }
 
   Value& sources = manifest["sources"];

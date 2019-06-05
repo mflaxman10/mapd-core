@@ -24,8 +24,10 @@
 
 #include <rapidjson/document.h>
 #include <rapidjson/error/en.h>
+#include <rapidjson/prettywriter.h>
 #include <rapidjson/schema.h>
 #include <rapidjson/stringbuffer.h>
+#include <rapidjson/writer.h>
 
 // WIP spirv-opt support
 #define USE_SPIRV_OPT 0
@@ -788,42 +790,37 @@ std::string to_string(const BuilderImpl::OpType op) {
   return "";
 }
 
-// Escape any special characters in a string (eg '\n') so they are legal JSON
-std::string escape_json(const std::string& s) {
-  std::ostringstream o;
-  for (auto c = s.cbegin(); c != s.cend(); c++) {
-    switch (*c) {
-      case '"':
-        o << "\\\"";
-        break;
-      case '\\':
-        o << "\\\\";
-        break;
-      case '\b':
-        o << "\\b";
-        break;
-      case '\f':
-        o << "\\f";
-        break;
-      case '\n':
-        o << "\\n";
-        break;
-      case '\r':
-        o << "\\r";
-        break;
-      case '\t':
-        o << "\\t";
-        break;
-      default:
-        if ('\x00' <= *c && *c <= '\x1f') {
-          o << "\\u" << std::hex << std::setw(4) << std::setfill('0') << (int)*c;
-        } else {
-          o << *c;
-        }
+void validate_builder_json_schema(const rapidjson::Document& document) {
+  using namespace rapidjson;
+
+  // Just use statics here to avoid pulling rapidjson into the main header
+  static std::unique_ptr<SchemaDocument> schema_doc;
+  static std::unique_ptr<SchemaValidator> validator;
+  if (!validator) {
+    // Prepare schema validator
+    Document sd;
+    if (sd.Parse(get_shader_builder_schema().c_str()).HasParseError()) {
+      LOG(ERROR) << "Invalid schema";
     }
+    schema_doc = std::make_unique<SchemaDocument>(sd);
+    validator = std::make_unique<SchemaValidator>(*schema_doc);
+  } else {
+    validator->Reset();
   }
-  return o.str();
+
+  if (!document.Accept(*validator)) {
+    // Invalid according to schema, build error string.
+    StringBuffer sb;
+    validator->GetInvalidSchemaPointer().StringifyUriFragment(sb);
+    std::string err("Schema validation failed: " + std::string(sb.GetString()) +
+                    "\nSchema keyword: " + validator->GetInvalidSchemaKeyword());
+    sb.Clear();
+    validator->GetInvalidDocumentPointer().StringifyUriFragment(sb);
+    err += std::string("\nDocument pointer: ") + sb.GetString();
+    THROW_RUNTIME_EX(err);
+  }
 }
+
 }  // namespace
 
 void ShaderManager::_serializeBuilder(const Builder& builder,
@@ -832,77 +829,74 @@ void ShaderManager::_serializeBuilder(const Builder& builder,
     const auto impl = dynamic_cast<const BuilderImpl*>(&builder);
     CHECK(impl);
 
-    if (_artifactPath.empty()) {
-      LOG(WARNING) << "Unable to serialize shader builder, no path is set";
+    if (!_canSaveArtifacts) {
+      LOG(WARNING) << "Unable to serialize shader builder, artifact saving unavailable";
       return;
     }
 
-    std::string fullpath(_artifactPath + filename + ".builder");
-    std::fstream file;
-    file.open(fullpath, std::fstream::out);
-    if (!file.is_open()) {
-      LOG(WARNING) << "Failed to open builder serialization file \'" + fullpath + "\'.";
-      return;
-    }
-
-    // Simple JSON serialization
-    file << "{\n";
+    rapidjson::Document doc;
+    doc.SetObject();
+    auto& allocator = doc.GetAllocator();
 
     // Shader template
+    std::string name = std::get<Library::ItemPos::kName>(impl->_libraryItem);
     if (_enableSpirv) {
       // trim off the temporary `Spirv/` path prefix [BE-3557]
-      std::string name = std::get<Library::ItemPos::kName>(impl->_libraryItem);
       name = name.erase(0, 6);
-      file << "  \"baseTemplate\": \"" << name << "\",\n";
-    } else {
-      file << "  \"baseTemplate\": \""
-           << std::get<Library::ItemPos::kName>(impl->_libraryItem) << "\",\n";
     }
+    doc.AddMember("baseTemplate", name, allocator);
 
     // Entrypoint
     if (!impl->_entryPoint.empty()) {
-      file << "  \"entryPoint\": \"" << impl->_entryPoint << "\",\n";
+      doc.AddMember("entryPoint", impl->_entryPoint, allocator);
     }
 
     // Operators
-    file << "  \"operators\": [\n";
-    bool is_first = true;
-    for (const auto& op : impl->_opList) {
-      if (!is_first) {
-        file << ",\n";
+    if (!impl->_opList.empty()) {
+      using Pos = BuilderImpl::OpPos;
+      rapidjson::Value op_array(rapidjson::kArrayType);
+      for (const auto& op : impl->_opList) {
+        rapidjson::Value op_json(rapidjson::kObjectType);
+        op_json.AddMember("name", to_string(std::get<Pos::kType>(op)), allocator);
+        op_json.AddMember("string1", std::get<Pos::kStr1>(op), allocator);
+        op_json.AddMember("string2", std::get<Pos::kStr2>(op), allocator);
+        op_json.AddMember("required", std::get<Pos::kRequired>(op), allocator);
+        op_array.PushBack(op_json, allocator);
       }
-      is_first = false;
-
-      file << "    {\n";
-      file << "      \"name\": \"" << to_string(std::get<0>(op)) << "\",\n";
-      file << "      \"string1\": \"" << escape_json(std::get<1>(op)) << "\",\n";
-      file << "      \"string2\": \"" << escape_json(std::get<2>(op)) << "\",\n";
-      file << "      \"required\": " << (std::get<3>(op) ? "true" : "false") << "\n";
-      file << "    }";
+      doc.AddMember("operators", op_array, allocator);
     }
 
     // Subroutines
     if (!impl->_subroutineMap.empty()) {
-      file << "\n  ],\n";
-      file << "  \"subroutines\": [\n";
-      is_first = true;
+      rapidjson::Value sub_array(rapidjson::kArrayType);
       for (const auto& sub : impl->_subroutineMap) {
-        if (!is_first) {
-          file << ",\n";
-        }
-        is_first = false;
-        file << "    {\n";
-        file << "      \"call\": \"" << sub.first << "\",\n";
-        file << "      \"target\": \"" << sub.second.first << "\",\n";
-        file << "      \"required\": " << (sub.second.second ? "true" : "false") << "\n";
-        file << "    }";
+        rapidjson::Value sub_json(rapidjson::kObjectType);
+        sub_json.AddMember("call", sub.first, allocator);
+        sub_json.AddMember("target", sub.second.first, allocator);
+        sub_json.AddMember("required", sub.second.second, allocator);
+        sub_array.PushBack(sub_json, allocator);
       }
+      doc.AddMember("subroutines", sub_array, allocator);
     }
 
-    file << "\n  ]\n";
-    file << "}\n";
+    // Sanity check against the schema
+    validate_builder_json_schema(doc);
 
-    file.close();
+    // convert to a pretty json string
+    rapidjson::StringBuffer buffer;
+    rapidjson::PrettyWriter<rapidjson::StringBuffer> writer(buffer);
+    writer.SetIndent(' ', 2);
+    doc.Accept(writer);
+
+    // write to file
+    std::string fullpath(_artifactPath + filename + ".builder");
+    std::fstream file(fullpath, std::fstream::out);
+    if (!file) {
+      LOG(WARNING) << "Failed to open builder serialization file \'" + fullpath + "\'.";
+      return;
+    }
+
+    file << buffer.GetString();
   }
 }
 
@@ -918,26 +912,7 @@ ShaderManager::BuilderShPtr ShaderManager::deserializeBuilder(
     THROW_RUNTIME_EX("Error parsing builder serialization file: " + err);
   }
 
-  // Prepare schema validator
-  Document sd;
-  if (!sd.Parse(get_shader_builder_schema().c_str()).HasParseError()) {
-    LOG(ERROR) << "Invalid schema";
-  }
-  SchemaDocument schema(sd);
-  SchemaValidator validator(schema);
-
-  // Validate against schema
-  if (!doc.Accept(validator)) {
-    // Invalid according to schema, build error string.
-    StringBuffer sb;
-    validator.GetInvalidSchemaPointer().StringifyUriFragment(sb);
-    std::string err("Invalid schema: " + std::string(sb.GetString()) +
-                    "\nInvalid keyword: " + validator.GetInvalidSchemaKeyword());
-    sb.Clear();
-    validator.GetInvalidDocumentPointer().StringifyUriFragment(sb);
-    err += std::string("\nInvalid document: ") + sb.GetString();
-    RUNTIME_EX_ASSERT(false, err);
-  }
+  validate_builder_json_schema(doc);
 
   Value& templateName = doc["baseTemplate"];
   std::string entry_point;

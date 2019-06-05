@@ -33,49 +33,49 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "inTxType",
-      "string2": "double",
+      "string1": "inTlineJoinType",
+      "string2": "int",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "inTxEnum",
-      "string2": "5130",
+      "string1": "inTlineJoinEnum",
+      "string2": "5124",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "outTxType",
+      "string1": "outTlineJoinType",
+      "string2": "int",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "outTlineJoinEnum",
+      "string2": "5124",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "inTmiterLimitType",
       "string2": "float",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "outTxEnum",
+      "string1": "inTmiterLimitEnum",
       "string2": "5126",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "inTyType",
-      "string2": "double",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTyEnum",
-      "string2": "5130",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTyType",
+      "string1": "outTmiterLimitType",
       "string2": "float",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "outTyEnum",
+      "string1": "outTmiterLimitEnum",
       "string2": "5126",
       "required": false
     },
@@ -129,30 +129,6 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "inTstrokeWidthType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTstrokeWidthEnum",
-      "string2": "5126",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTstrokeWidthType",
-      "string2": "float",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTstrokeWidthEnum",
-      "string2": "5126",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
       "string1": "inTstrokeOpacityType",
       "string2": "float",
       "required": false
@@ -177,49 +153,73 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "inTlineJoinType",
-      "string2": "int",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTlineJoinEnum",
-      "string2": "5124",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTlineJoinType",
-      "string2": "int",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTlineJoinEnum",
-      "string2": "5124",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTmiterLimitType",
+      "string1": "inTstrokeWidthType",
       "string2": "float",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "inTmiterLimitEnum",
+      "string1": "inTstrokeWidthEnum",
       "string2": "5126",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "outTmiterLimitType",
+      "string1": "outTstrokeWidthType",
       "string2": "float",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "outTmiterLimitEnum",
+      "string1": "outTstrokeWidthEnum",
+      "string2": "5126",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "inTxType",
+      "string2": "double",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "inTxEnum",
+      "string2": "5130",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "outTxType",
+      "string2": "float",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "outTxEnum",
+      "string2": "5126",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "inTyType",
+      "string2": "double",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "inTyEnum",
+      "string2": "5130",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "outTyType",
+      "string2": "float",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "outTyEnum",
       "string2": "5126",
       "required": false
     },
@@ -237,13 +237,13 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUy",
+      "string1": "useUx",
       "string2": "0",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUx",
+      "string1": "useUy",
       "string2": "0",
       "required": false
     },
@@ -267,7 +267,7 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUstrokeOpacity",
+      "string1": "useUmiterLimit",
       "string2": "1",
       "required": false
     },
@@ -279,7 +279,7 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUmiterLimit",
+      "string1": "useUstrokeOpacity",
       "string2": "1",
       "required": false
     },
@@ -299,6 +299,18 @@
       "name": "kReplaceFirstTag",
       "string1": "numid",
       "string2": "1",
+      "required": false
+    },
+    {
+      "name": "kReplaceFuncDef",
+      "string1": "getstrokeColor",
+      "string2": "\n// BEGIN SCALE ordinalScaleTemplate.vert\n\n#define domainType_lines_strokeColor_strokeColor int64_t\n#define rangeType_lines_strokeColor_strokeColor vec4\n\n#define numDomains_lines_strokeColor_strokeColor 20\n#define numRanges_lines_strokeColor_strokeColor 20\n\nlayout(std140) uniform ORDINAL_SCALE_UBO_TYPE_lines_strokeColor_strokeColor {\n  domainType_lines_strokeColor_strokeColor uDomains_lines_strokeColor_strokeColor[numDomains_lines_strokeColor_strokeColor];\n  domainType_lines_strokeColor_strokeColor nullDomainVal_lines_strokeColor_strokeColor;\n  rangeType_lines_strokeColor_strokeColor uRanges_lines_strokeColor_strokeColor[numRanges_lines_strokeColor_strokeColor];\n  rangeType_lines_strokeColor_strokeColor nullRangeVal_lines_strokeColor_strokeColor;\n  rangeType_lines_strokeColor_strokeColor uDefault_lines_strokeColor_strokeColor;\n};\n\n//\n// Null value handling\n//\n// stub\nbool isNullValFunc_lines_strokeColor_strokeColor(in domainType_lines_strokeColor_strokeColor) { return false; }\n\n// pass-through\n// TODO(scb): Doesn't need to be a 'subroutine'\nbool isNullVal_lines_strokeColor_strokeColor(in domainType_lines_strokeColor_strokeColor val) {\n  if (val == nullDomainVal_lines_strokeColor_strokeColor) {\n    return true;\n  }\n  return false;\n}\n\n#define doAccum_OrdinalScale_lines_strokeColor_strokeColor 0\n\n#if doAccum_OrdinalScale_lines_strokeColor_strokeColor == 1\n#if supportsGeoAccum == 1\nout int gAccumIdx;\n#else\nflat out int accumIdx;   // the ordinal domain index for accumulations\n#endif\n#endif\n\nrangeType_lines_strokeColor_strokeColor evalOrdinalScale_lines_strokeColor_strokeColor(in domainType_lines_strokeColor_strokeColor category) {\n  int idx = -1;\n  rangeType_lines_strokeColor_strokeColor val = uDefault_lines_strokeColor_strokeColor;\n  if (isNullValFunc_lines_strokeColor_strokeColor(category)) {\n    idx = numDomains_lines_strokeColor_strokeColor + 1;\n    val = nullRangeVal_lines_strokeColor_strokeColor;\n  } else {\n    int i = 0;\n    while (i < numDomains_lines_strokeColor_strokeColor) {\n      if (uDomains_lines_strokeColor_strokeColor[i] == category) {\n        idx = i;\n        break;\n      }\n      ++i;\n    }\n\n    if (idx >= 0) {\n      idx = idx % numRanges_lines_strokeColor_strokeColor;\n      val = uRanges_lines_strokeColor_strokeColor[idx];\n    }\n  }\n\n#if doAccum_OrdinalScale_lines_strokeColor_strokeColor == 1\n  if (idx < 0) {\n    idx = numDomains_lines_strokeColor_strokeColor;\n  }\n#if supportsGeoAccum == 1\n  gAccumIdx = idx;\n#else\n  accumIdx = idx;\n#endif\n#endif\n\n  return val;\n}\n\n// END SCALE ordinalScaleTemplate.vert\n",
+      "required": false
+    },
+    {
+      "name": "kReplaceAll",
+      "string1": "getstrokeColor(lineData[iSSBOIndex].<strokeColor>)",
+      "string2": "evalOrdinalScale_lines_strokeColor_strokeColor(domainType_lines_strokeColor_strokeColor(lineData[iSSBOIndex].color))",
       "required": false
     },
     {
@@ -324,18 +336,6 @@
       "string1": "gety(projecty(y))",
       "string2": "evalQuantitativeScale_y_y(y)",
       "required": false
-    },
-    {
-      "name": "kReplaceFuncDef",
-      "string1": "getstrokeColor",
-      "string2": "\n// BEGIN SCALE ordinalScaleTemplate.vert\n\n#define domainType_lines_strokeColor_strokeColor int64_t\n#define rangeType_lines_strokeColor_strokeColor vec4\n\n#define numDomains_lines_strokeColor_strokeColor 20\n#define numRanges_lines_strokeColor_strokeColor 20\n\nlayout(std140) uniform ORDINAL_SCALE_UBO_TYPE_lines_strokeColor_strokeColor {\n  domainType_lines_strokeColor_strokeColor uDomains_lines_strokeColor_strokeColor[numDomains_lines_strokeColor_strokeColor];\n  domainType_lines_strokeColor_strokeColor nullDomainVal_lines_strokeColor_strokeColor;\n  rangeType_lines_strokeColor_strokeColor uRanges_lines_strokeColor_strokeColor[numRanges_lines_strokeColor_strokeColor];\n  rangeType_lines_strokeColor_strokeColor nullRangeVal_lines_strokeColor_strokeColor;\n  rangeType_lines_strokeColor_strokeColor uDefault_lines_strokeColor_strokeColor;\n};\n\n//\n// Null value handling\n//\n// stub\nbool isNullValFunc_lines_strokeColor_strokeColor(in domainType_lines_strokeColor_strokeColor) { return false; }\n\n// pass-through\n// TODO(scb): Doesn't need to be a 'subroutine'\nbool isNullVal_lines_strokeColor_strokeColor(in domainType_lines_strokeColor_strokeColor val) {\n  if (val == nullDomainVal_lines_strokeColor_strokeColor) {\n    return true;\n  }\n  return false;\n}\n\n#define doAccum_OrdinalScale_lines_strokeColor_strokeColor 0\n\n#if doAccum_OrdinalScale_lines_strokeColor_strokeColor == 1\n#if supportsGeoAccum == 1\nout int gAccumIdx;\n#else\nflat out int accumIdx;   // the ordinal domain index for accumulations\n#endif\n#endif\n\nrangeType_lines_strokeColor_strokeColor evalOrdinalScale_lines_strokeColor_strokeColor(in domainType_lines_strokeColor_strokeColor category) {\n  int idx = -1;\n  rangeType_lines_strokeColor_strokeColor val = uDefault_lines_strokeColor_strokeColor;\n  if (isNullValFunc_lines_strokeColor_strokeColor(category)) {\n    idx = numDomains_lines_strokeColor_strokeColor + 1;\n    val = nullRangeVal_lines_strokeColor_strokeColor;\n  } else {\n    int i = 0;\n    while (i < numDomains_lines_strokeColor_strokeColor) {\n      if (uDomains_lines_strokeColor_strokeColor[i] == category) {\n        idx = i;\n        break;\n      }\n      ++i;\n    }\n\n    if (idx >= 0) {\n      idx = idx % numRanges_lines_strokeColor_strokeColor;\n      val = uRanges_lines_strokeColor_strokeColor[idx];\n    }\n  }\n\n#if doAccum_OrdinalScale_lines_strokeColor_strokeColor == 1\n  if (idx < 0) {\n    idx = numDomains_lines_strokeColor_strokeColor;\n  }\n#if supportsGeoAccum == 1\n  gAccumIdx = idx;\n#else\n  accumIdx = idx;\n#endif\n#endif\n\n  return val;\n}\n\n// END SCALE ordinalScaleTemplate.vert\n",
-      "required": false
-    },
-    {
-      "name": "kReplaceAll",
-      "string1": "getstrokeColor(lineData[iSSBOIndex].<strokeColor>)",
-      "string2": "evalOrdinalScale_lines_strokeColor_strokeColor(domainType_lines_strokeColor_strokeColor(lineData[iSSBOIndex].color))",
-      "required": false
     }
   ],
   "subroutines": [
@@ -345,8 +345,13 @@
       "required": true
     },
     {
-      "call": "quantInterp_y_y",
-      "target": "defaultInterp_y_y",
+      "call": "quantInterp_x_x",
+      "target": "defaultInterp_x_x",
+      "required": true
+    },
+    {
+      "call": "quantTransform_x_x",
+      "target": "passThruTransform_x_x",
       "required": true
     },
     {
@@ -360,6 +365,11 @@
       "required": false
     },
     {
+      "call": "quantInterp_y_y",
+      "target": "defaultInterp_y_y",
+      "required": true
+    },
+    {
       "call": "quantTransform_y_y",
       "target": "passThruTransform_y_y",
       "required": true
@@ -368,16 +378,6 @@
       "call": "isNullValFunc_y_y",
       "target": "isNullValPassThru_y_y",
       "required": false
-    },
-    {
-      "call": "quantTransform_x_x",
-      "target": "passThruTransform_x_x",
-      "required": true
-    },
-    {
-      "call": "quantInterp_x_x",
-      "target": "defaultInterp_x_x",
-      "required": true
     }
   ]
 }

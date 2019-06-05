@@ -3,49 +3,49 @@
   "operators": [
     {
       "name": "kReplaceFirstTag",
-      "string1": "inTxType",
-      "string2": "double",
+      "string1": "inTfillColorType",
+      "string2": "vec4",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "inTxEnum",
-      "string2": "5130",
+      "string1": "inTfillColorEnum",
+      "string2": "35666",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "outTxType",
+      "string1": "outTfillColorType",
+      "string2": "vec4",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "outTfillColorEnum",
+      "string2": "35666",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "inTfillOpacityType",
       "string2": "float",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "outTxEnum",
+      "string1": "inTfillOpacityEnum",
       "string2": "5126",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "inTyType",
-      "string2": "double",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTyEnum",
-      "string2": "5130",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTyType",
+      "string1": "outTfillOpacityType",
       "string2": "float",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "outTyEnum",
+      "string1": "outTfillOpacityEnum",
       "string2": "5126",
       "required": false
     },
@@ -99,49 +99,49 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "inTfillColorType",
-      "string2": "vec4",
+      "string1": "inTxType",
+      "string2": "double",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "inTfillColorEnum",
-      "string2": "35666",
+      "string1": "inTxEnum",
+      "string2": "5130",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "outTfillColorType",
-      "string2": "vec4",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "outTfillColorEnum",
-      "string2": "35666",
-      "required": false
-    },
-    {
-      "name": "kReplaceFirstTag",
-      "string1": "inTfillOpacityType",
+      "string1": "outTxType",
       "string2": "float",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "inTfillOpacityEnum",
+      "string1": "outTxEnum",
       "string2": "5126",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "outTfillOpacityType",
+      "string1": "inTyType",
+      "string2": "double",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "inTyEnum",
+      "string2": "5130",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "outTyType",
       "string2": "float",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "outTfillOpacityEnum",
+      "string1": "outTyEnum",
       "string2": "5126",
       "required": false
     },
@@ -153,13 +153,13 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUkey",
+      "string1": "useUid",
       "string2": "0",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUid",
+      "string1": "useUkey",
       "string2": "0",
       "required": false
     },
@@ -177,13 +177,13 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUfillOpacity",
+      "string1": "useUfillColor",
       "string2": "1",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUfillColor",
+      "string1": "useUfillOpacity",
       "string2": "1",
       "required": false
     },

@@ -197,7 +197,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
     return std::dynamic_pointer_cast<BaseQueryPolyDataTable>(_sqlCache);
   }
 
-  bool jsonNeedsUpdating() const final { return _query_was_in_situ; }
+  bool jsonNeedsUpdating() const final { return _usesTmpBuffers; }
 
   void setRowsAndPolysPerRenderGroup(
       const GpuId& gpuId,

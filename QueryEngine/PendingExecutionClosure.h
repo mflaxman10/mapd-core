@@ -12,7 +12,7 @@
 #include "RelAlgExecutor.h"
 
 #include <LockMgr/TableLockMgr.h>
-#include "DataMgr/LockMgr.h"
+#include "LockMgr/LockMgr.h"
 
 #include <mutex>
 #include <unordered_map>

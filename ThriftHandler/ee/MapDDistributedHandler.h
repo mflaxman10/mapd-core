@@ -26,7 +26,7 @@
 
 #include "../MapDHandler.h"
 
-#include "DataMgr/LockMgr.h"
+#include "LockMgr/LockMgr.h"
 using namespace Lock_Namespace;
 
 class MapDAggHandler {

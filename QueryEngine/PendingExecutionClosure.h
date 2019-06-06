@@ -89,7 +89,7 @@ class PendingExecutionClosure {
     std::unique_ptr<mapd_unique_lock<mapd_shared_mutex>> checkpoint_lock_;
     std::unique_ptr<mapd_shared_lock<mapd_shared_mutex>> execute_read_lock_;
 
-    Lock_Namespace::ReadWriteLockContainer table_lock_container;
+    std::vector<Lock_Namespace::TableLock> table_locks;
 
     TableStepLocks(const std::string& query_ra, const Catalog_Namespace::Catalog& cat) {
       using namespace Lock_Namespace;
@@ -113,10 +113,7 @@ class PendingExecutionClosure {
       // span over multi phases till query result is released in execute_first_step!
       execute_read_lock_.reset(new mapd_shared_lock<mapd_shared_mutex>(
           *LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true)));
-      Lock_Namespace::TableLockMgr::getTableLocks(cat,
-                                                  table_names,
-                                                  table_lock_container.read_locks,
-                                                  table_lock_container.write_locks);
+      Lock_Namespace::TableLockMgr::getTableLocks(cat, table_names, table_locks);
     }
   };
 

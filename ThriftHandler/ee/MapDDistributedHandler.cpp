@@ -192,12 +192,9 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         mapd_shared_lock<mapd_shared_mutex> executeReadLock(
             *LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true));
 
-        std::vector<Lock_Namespace::ReadLock> table_read_locks_;
-        std::vector<Lock_Namespace::WriteLock> table_write_locks_;
-        TableLockMgr::getTableLocks(session_info.getCatalog(),
-                                    tableNames.value(),
-                                    table_read_locks_,
-                                    table_write_locks_);
+        std::vector<Lock_Namespace::TableLock> table_locks;
+        TableLockMgr::getTableLocks(
+            session_info.getCatalog(), tableNames.value(), table_locks);
 
         ExecutionOptions eo = {false,
                                mapd_handler_->allow_multifrag_,

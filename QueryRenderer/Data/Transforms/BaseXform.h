@@ -20,8 +20,7 @@ class BaseXform : public BaseQueryDataTable {
 
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::GfxDriver::GL::GLBufferAttrType getAttributeGLType(
-      const std::string& attrName) const final;
+  ::GfxDriver::BufferAttrType getAttributeGLType(const std::string& attrName) const final;
   ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
   std::set<GpuId> getUsedGpuIds() const final;

@@ -1,6 +1,5 @@
 #include "Enums.h"
-
-#include <glog/logging.h>
+#include "RenderError.h"
 
 namespace GfxDriver {
 
@@ -118,6 +117,98 @@ std::string to_string(const SamplerWrapMode value) {
   return "";
 }
 
+std::string to_string(const BufferLayoutType value) {
+  switch (value) {
+    case BufferLayoutType::kInterleaved:
+      return "INTERLEAVED";
+    case BufferLayoutType::kSequential:
+      return "SEQUENTIAL";
+    case BufferLayoutType::kCustom:
+      return "CUSTOM";
+  }
+  return "";
+}
+
+std::string to_string(const BufferAttrType value) {
+  switch (value) {
+    case BufferAttrType::kUint:
+      return "UINT";
+    case BufferAttrType::kVec2ui:
+      return "VEC2UI";
+    case BufferAttrType::kVec3ui:
+      return "VEC3UI";
+    case BufferAttrType::kVec4ui:
+      return "VEC4UI";
+    case BufferAttrType::kInt:
+      return "INT";
+    case BufferAttrType::kVec2i:
+      return "VEC2I";
+    case BufferAttrType::kVec3i:
+      return "VEC3I";
+    case BufferAttrType::kVec4i:
+      return "VEC4I";
+    case BufferAttrType::kFloat:
+      return "FLOAT";
+    case BufferAttrType::kVec2f:
+      return "VEC2F";
+    case BufferAttrType::kVec3f:
+      return "VEC3F";
+    case BufferAttrType::kVec4f:
+      return "VEC4F";
+    case BufferAttrType::kDouble:
+      return "DOUBLE";
+    case BufferAttrType::kVec2d:
+      return "VEC2D";
+    case BufferAttrType::kVec3d:
+      return "VEC3D";
+    case BufferAttrType::kVec4d:
+      return "VEC4D";
+    case BufferAttrType::kUint64:
+      return "UINT64";
+    case BufferAttrType::kVec2ui64:
+      return "VEC2UI64";
+    case BufferAttrType::kVec3ui64:
+      return "VEC3UI64";
+    case BufferAttrType::kVec4ui64:
+      return "VEC4UI64";
+    case BufferAttrType::kInt64:
+      return "INT64";
+    case BufferAttrType::kVec2i64:
+      return "VEC2I64";
+    case BufferAttrType::kVec3i64:
+      return "VEC3I64";
+    case BufferAttrType::kVec4i64:
+      return "VEC4I64";
+    case BufferAttrType::kMat3x2f:
+      return "MAT3x2F";
+    case BufferAttrType::kMat3x2d:
+      return "MAT3x2D";
+    case BufferAttrType::kCOUNT:
+      CHECK(false);
+  }
+  return "";
+}
+
+std::string to_string(const ShaderBlockLayoutType value) {
+  switch (value) {
+    case ShaderBlockLayoutType::kStd140:
+      return "STD140";
+    case ShaderBlockLayoutType::kStd430:
+      return "STD430";
+  }
+  return "";
+}
+
+std::string to_string(const ShaderBlockStorageQualifierType value) {
+  switch (value) {
+    case ShaderBlockStorageQualifierType::kUniform:
+      return "UNIFORM";
+    case ShaderBlockStorageQualifierType::kBuffer:
+      return "BUFFER";
+  }
+  return "";
+}
+
 uint32_t pixelFormatDataSize(const PixelFormat value) {
   switch (value) {
     case PixelFormat::kR8:
@@ -141,6 +232,22 @@ uint32_t pixelFormatDataSize(const PixelFormat value) {
       CHECK(false);
   }
   return 0;
+}
+
+BufferAttrType getFltEquivType(const BufferAttrType intype) {
+  switch (intype) {
+    case BufferAttrType::kInt:
+    case BufferAttrType::kUint:
+    case BufferAttrType::kFloat:
+      return BufferAttrType::kFloat;
+    case BufferAttrType::kInt64:
+    case BufferAttrType::kUint64:
+    case BufferAttrType::kDouble:
+      return BufferAttrType::kDouble;
+    default:
+      THROW_RUNTIME_EX("Converting the GL type " + to_string(intype) +
+                       " to a floating point type is not supported.");
+  }
 }
 
 }  // namespace GfxDriver
@@ -176,6 +283,27 @@ std::ostream& operator<<(std::ostream& os, const GfxDriver::SamplerMipmapMode va
 }
 
 std::ostream& operator<<(std::ostream& os, const GfxDriver::SamplerWrapMode value) {
+  os << GfxDriver::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const GfxDriver::BufferLayoutType value) {
+  os << GfxDriver::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const GfxDriver::BufferAttrType value) {
+  os << GfxDriver::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const GfxDriver::ShaderBlockLayoutType value) {
+  os << GfxDriver::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os,
+                         const GfxDriver::ShaderBlockStorageQualifierType value) {
   os << GfxDriver::to_string(value);
   return os;
 }

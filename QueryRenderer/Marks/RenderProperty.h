@@ -117,7 +117,7 @@ class BaseRenderProperty {
   }
 
   void addToVboAttrMap(const GpuId& gpuId,
-                       ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap& attrMap) const;
+                       ::GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap) const;
 
   virtual void bindUniformToRenderer(::GfxDriver::GL::GLShader* activeShader,
                                      const std::string& uniformAttrName) const = 0;

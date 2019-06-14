@@ -61,7 +61,7 @@ class XformOp {
   virtual std::string getOpTypeAsStr() const { return to_string(getOpType()); }
   bool isVectorOp() const { return _isVector; }
   virtual SQLTypeInfo getOutputType() const = 0;
-  virtual ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const = 0;
+  virtual ::GfxDriver::BufferAttrType getOutputBufferAttrType() const = 0;
   virtual bool isDependentOp() const { return false; }
   virtual DepOpInfoMap getRequiredDependencyInfo() const { return {{}}; }
 

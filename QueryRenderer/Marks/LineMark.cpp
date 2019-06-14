@@ -16,10 +16,10 @@ namespace QueryRenderer {
 
 using ::GfxDriver::ShaderStage;
 using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
+using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
 using ::GfxDriver::GL::GLIndexBufferShPtr;
 using ::GfxDriver::GL::GLShaderBlockLayout;
 using ::GfxDriver::GL::OpenGLContext;
-using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
 
 namespace {
 inline std::string getLineBlockName() {
@@ -350,7 +350,7 @@ void LineMark::_buildVAOData(const GpuId& gpuId,
                              const BaseRenderPropertyConstSet& vboProps,
                              const QueryDataTableShPtr& dataPtr,
                              ::GfxDriver::GL::GLShader* activeShader,
-                             ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap& attrMap,
+                             ::GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap,
                              ::GfxDriver::GL::GLIndexBufferShPtr& ibo) {
   int cnt = 0;
   int vboSize = 0;

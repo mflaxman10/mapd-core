@@ -70,7 +70,7 @@ class LineDataConverter {
       const EncodingType coords_encoding,
       const std::vector<uint32_t> per_row_data_buffer_col_idxs,
       const std::vector<uint32_t> per_row_data_buffer_col_offsets,
-      const std::vector<::GfxDriver::GL::GLBufferAttrType> per_row_data_buffer_col_types,
+      const std::vector<::GfxDriver::BufferAttrType> per_row_data_buffer_col_types,
       uint32_t per_row_data_buffer_stride,
       const ::QueryRenderer::LineCudaHandles& cuda_handles);
 

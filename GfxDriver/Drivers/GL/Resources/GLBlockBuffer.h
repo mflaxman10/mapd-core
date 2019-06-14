@@ -13,7 +13,7 @@ class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
  public:
   explicit GLBlockBuffer(const DeviceContext& deviceCtx,
                          ResourceType rsrcType,
-                         GLBufferType type,
+                         BufferType type,
                          gl::GLenum target,
                          gl::GLenum binding,
                          BufferAccessType accessType = BufferAccessType::kHostVisible,
@@ -21,7 +21,7 @@ class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
 
   explicit GLBlockBuffer(const DeviceContext& deviceCtx,
                          ResourceType rsrcType,
-                         GLBufferType type,
+                         BufferType type,
                          gl::GLenum target,
                          gl::GLenum binding,
                          uint64_t numBytes,

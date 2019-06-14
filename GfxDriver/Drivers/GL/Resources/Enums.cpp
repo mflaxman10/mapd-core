@@ -1,6 +1,5 @@
 #include "Enums.h"
 #include <glbinding/gl/bitfield.h>
-#include "../../../RenderError.h"
 
 #include <glog/logging.h>
 
@@ -8,94 +7,6 @@ using namespace gl;
 
 namespace GfxDriver {
 namespace GL {
-
-GLBufferAttrType getFltEquivType(const GLBufferAttrType intype) {
-  switch (intype) {
-    case GLBufferAttrType::INT:
-    case GLBufferAttrType::UINT:
-    case GLBufferAttrType::FLOAT:
-      return GLBufferAttrType::FLOAT;
-    case GLBufferAttrType::INT64:
-    case GLBufferAttrType::UINT64:
-    case GLBufferAttrType::DOUBLE:
-      return GLBufferAttrType::DOUBLE;
-    default:
-      THROW_RUNTIME_EX("Converting the GL type " + to_string(intype) +
-                       " to a floating point type is not supported.");
-  }
-}
-
-std::string to_string(const GLBufferLayoutType value) {
-  switch (value) {
-    case GLBufferLayoutType::INTERLEAVED:
-      return "INTERLEAVED";
-    case GLBufferLayoutType::SEQUENTIAL:
-      return "SEQUENTIAL";
-    case GLBufferLayoutType::CUSTOM:
-      return "CUSTOM";
-  }
-  return "";
-}
-
-std::string to_string(const GLBufferAttrType value) {
-  switch (value) {
-    case GLBufferAttrType::UINT:
-      return "UINT";
-    case GLBufferAttrType::VEC2UI:
-      return "VEC2UI";
-    case GLBufferAttrType::VEC3UI:
-      return "VEC3UI";
-    case GLBufferAttrType::VEC4UI:
-      return "VEC4UI";
-    case GLBufferAttrType::INT:
-      return "INT";
-    case GLBufferAttrType::VEC2I:
-      return "VEC2I";
-    case GLBufferAttrType::VEC3I:
-      return "VEC3I";
-    case GLBufferAttrType::VEC4I:
-      return "VEC4I";
-    case GLBufferAttrType::FLOAT:
-      return "FLOAT";
-    case GLBufferAttrType::VEC2F:
-      return "VEC2F";
-    case GLBufferAttrType::VEC3F:
-      return "VEC3F";
-    case GLBufferAttrType::VEC4F:
-      return "VEC4F";
-    case GLBufferAttrType::DOUBLE:
-      return "DOUBLE";
-    case GLBufferAttrType::VEC2D:
-      return "VEC2D";
-    case GLBufferAttrType::VEC3D:
-      return "VEC3D";
-    case GLBufferAttrType::VEC4D:
-      return "VEC4D";
-    case GLBufferAttrType::UINT64:
-      return "UINT64";
-    case GLBufferAttrType::VEC2UI64:
-      return "VEC2UI64";
-    case GLBufferAttrType::VEC3UI64:
-      return "VEC3UI64";
-    case GLBufferAttrType::VEC4UI64:
-      return "VEC4UI64";
-    case GLBufferAttrType::INT64:
-      return "INT64";
-    case GLBufferAttrType::VEC2I64:
-      return "VEC2I64";
-    case GLBufferAttrType::VEC3I64:
-      return "VEC3I64";
-    case GLBufferAttrType::VEC4I64:
-      return "VEC4I64";
-    case GLBufferAttrType::MAT3x2F:
-      return "MAT3x2F";
-    case GLBufferAttrType::MAT3x2D:
-      return "MAT3x2D";
-    case GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE:
-      return "MAX_GL_BUFFER_ATTR_TYPE";
-  }
-  return "";
-}
 
 GLbitfield buildBufferStorageMask(BufferAccessType accessType,
                                   BufferAccessFreq accessFreq) {
@@ -114,34 +25,6 @@ GLbitfield buildBufferStorageMask(BufferAccessType accessType,
       break;
   }
   return flags;
-}
-
-std::string to_string(const ShaderBlockLayoutType value) {
-  switch (value) {
-    case ShaderBlockLayoutType::PACKED:
-      return "PACKED";
-    case ShaderBlockLayoutType::SHARED:
-      return "SHARED";
-    case ShaderBlockLayoutType::STD140:
-      return "STD140";
-    case ShaderBlockLayoutType::STD430:
-      return "STD430";
-  }
-  return "";
-}
-
-std::string to_string(const StorageQualifier value) {
-  switch (value) {
-    case StorageQualifier::IN:
-      return "IN";
-    case StorageQualifier::OUT:
-      return "OUT";
-    case StorageQualifier::UNIFORM:
-      return "UNIFORM";
-    case StorageQualifier::BUFFER:
-      return "BUFFER";
-  }
-  return "";
 }
 
 // clang-format off
@@ -183,27 +66,4 @@ gl::GLenum samplerWrapModeToGLEnum(const SamplerWrapMode value) {
 }
 
 }  // namespace GL
-
 }  // namespace GfxDriver
-
-std::ostream& operator<<(std::ostream& os,
-                         const GfxDriver::GL::GLBufferLayoutType value) {
-  os << GfxDriver::GL::to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::GLBufferAttrType value) {
-  os << GfxDriver::GL::to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os,
-                         const GfxDriver::GL::ShaderBlockLayoutType value) {
-  os << GfxDriver::GL::to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const GfxDriver::GL::StorageQualifier value) {
-  os << GfxDriver::GL::to_string(value);
-  return os;
-}

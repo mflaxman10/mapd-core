@@ -12,12 +12,12 @@
 #include <Shared/thread_count.h>
 #include <boost/algorithm/string.hpp>
 
-using ::GfxDriver::GL::GLBufferAttrType;
+using ::GfxDriver::BufferAttrType;
 
 namespace QueryRenderer {
 
+using ::GfxDriver::BufferLayoutType;
 using ::GfxDriver::GL::GLBufferLayoutShPtr;
-using ::GfxDriver::GL::GLBufferLayoutType;
 
 namespace {
 
@@ -27,7 +27,7 @@ void validateDataLayoutForThrust(const AggOp* currOp,
   CHECK(currOp && dataLayout && dataLayout->hasAttribute(attr));
 
   switch (dataLayout->getLayoutType()) {
-    case GLBufferLayoutType::INTERLEAVED: {
+    case BufferLayoutType::kInterleaved: {
       auto& attrinfo = dataLayout->getAttributeInfo(attr);
       auto stride = static_cast<int>(dataLayout->getNumBytesPerItem());
       auto bytesz = attrinfo.typeInfo->numBytes();
@@ -91,8 +91,8 @@ void validateDataLayoutForThrust(const AggOp* currOp,
                      << ::boost::algorithm::join(attrs, ", ");
       }
     } break;
-    case GLBufferLayoutType::SEQUENTIAL:
-    case GLBufferLayoutType::CUSTOM:
+    case BufferLayoutType::kSequential:
+    case BufferLayoutType::kCustom:
       throw std::runtime_error("Data layouts of type " +
                                to_string(dataLayout->getLayoutType()) +
                                " are not currently supported for aggregation operators.");
@@ -348,7 +348,7 @@ SQLTypeInfo AggOp::getOutputType() const {
       inDataPtr->getAttributeGLType(itr->attrName));
 }
 
-GLBufferAttrType AggOp::getOutputGLType() const {
+BufferAttrType AggOp::getOutputBufferAttrType() const {
   const auto prntXform = _prntXform.lock();
   CHECK(prntXform);
   auto inDataPtr = prntXform->getInputDataTable();

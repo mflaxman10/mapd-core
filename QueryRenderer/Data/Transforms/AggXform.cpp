@@ -8,7 +8,7 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::GL::GLBufferAttrType;
+using ::GfxDriver::BufferAttrType;
 using ::GfxDriver::GL::GLInterleavedBufferLayout;
 using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
 

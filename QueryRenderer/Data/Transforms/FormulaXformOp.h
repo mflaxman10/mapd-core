@@ -13,7 +13,7 @@ class FormulaXformOp : public XformDepOp {
   ~FormulaXformOp() override {}
   OpType getOpType() const final { return OpType::FORMULA; }
   SQLTypeInfo getOutputType() const final;
-  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final;
+  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final;
   std::string getOpTypeAsStr() const final {
     return to_string(getOpType()) + " - \"" + _formulaStr + "\"";
   }
@@ -35,7 +35,7 @@ class FormulaXformOp : public XformDepOp {
   const std::string _formulaStr;
   DepOpMap _dependencies;
   DepOpDefsMap _depDefs;
-  mutable ::GfxDriver::GL::GLBufferAttrType _cachedOutputType;
+  mutable ::GfxDriver::BufferAttrType _cachedOutputType;
 
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
                                       CudaMappedBuffers* mappedBuffers,

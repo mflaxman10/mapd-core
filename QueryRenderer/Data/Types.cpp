@@ -3,12 +3,12 @@
 
 namespace QueryRenderer {
 
+using ::GfxDriver::BufferAttrType;
 using ::GfxDriver::ColorHCL;
 using ::GfxDriver::ColorHSL;
 using ::GfxDriver::ColorLAB;
 using ::GfxDriver::ColorRGBA;
 using ::GfxDriver::ColorUnion;
-using ::GfxDriver::GL::GLBufferAttrType;
 
 std::string to_string(QueryDataType dataType) {
   switch (dataType) {
@@ -136,21 +136,21 @@ bool isArithmeticQueryDataType(const QueryDataType type) {
          type == QueryDataType::UINT64 || type == QueryDataType::INT64;
 }
 
-QueryDataType convertToQueryDataType(const ::GfxDriver::GL::GLBufferAttrType attrType) {
+QueryDataType convertToQueryDataType(const ::GfxDriver::BufferAttrType attrType) {
   switch (attrType) {
-    case GLBufferAttrType::UINT:
+    case BufferAttrType::kUint:
       return QueryDataType::UINT;
-    case GLBufferAttrType::INT:
+    case BufferAttrType::kInt:
       return QueryDataType::INT;
-    case GLBufferAttrType::FLOAT:
+    case BufferAttrType::kFloat:
       return QueryDataType::FLOAT;
-    case GLBufferAttrType::DOUBLE:
+    case BufferAttrType::kDouble:
       return QueryDataType::DOUBLE;
-    case GLBufferAttrType::VEC4F:
+    case BufferAttrType::kVec4f:
       return QueryDataType::COLOR;
-    case GLBufferAttrType::UINT64:
+    case BufferAttrType::kUint64:
       return QueryDataType::UINT64;
-    case GLBufferAttrType::INT64:
+    case BufferAttrType::kInt64:
       return QueryDataType::INT64;
     default:
       THROW_RUNTIME_EX(

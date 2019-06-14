@@ -52,7 +52,7 @@ class LineMark : public BaseMark {
                             const BaseRenderPropertyConstSet& vboProps,
                             const QueryDataTableShPtr& dataPtr,
                             ::GfxDriver::GL::GLShader* activeShader,
-                            ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap& attrMap,
+                            ::GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap,
                             ::GfxDriver::GL::GLIndexBufferShPtr& ibo);
 };
 

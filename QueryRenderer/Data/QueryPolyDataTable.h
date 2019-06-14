@@ -110,8 +110,7 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
       const std::string& attrName) final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::GfxDriver::GL::GLBufferAttrType getAttributeGLType(
-      const std::string& attrName) const final;
+  ::GfxDriver::BufferAttrType getAttributeGLType(const std::string& attrName) const final;
   ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
   int numRows(const GpuId& gpuId) final;
@@ -186,8 +185,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
       const std::string& attrName) final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::GfxDriver::GL::GLBufferAttrType getAttributeGLType(
-      const std::string& attrName) const final;
+  ::GfxDriver::BufferAttrType getAttributeGLType(const std::string& attrName) const final;
   ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
   int numRows(const GpuId& gpuId) final;
@@ -255,8 +253,7 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
       const std::string& attrName) final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::GfxDriver::GL::GLBufferAttrType getAttributeGLType(
-      const std::string& attrName) const final;
+  ::GfxDriver::BufferAttrType getAttributeGLType(const std::string& attrName) const final;
   ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
   DataColumnShPtr getColumn(const std::string& columnName);

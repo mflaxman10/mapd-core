@@ -23,7 +23,7 @@ static uint64_t calcNumBytesPerItem(uint64_t bytesInBlock,
 
 GLBlockBuffer::GLBlockBuffer(const DeviceContext& deviceCtx,
                              ResourceType rsrcType,
-                             GLBufferType type,
+                             BufferType type,
                              gl::GLenum target,
                              gl::GLenum binding,
                              BufferAccessType accessType,
@@ -38,14 +38,14 @@ GLBlockBuffer::GLBlockBuffer(const DeviceContext& deviceCtx,
 
 GLBlockBuffer::GLBlockBuffer(const DeviceContext& deviceCtx,
                              ResourceType rsrcType,
-                             GLBufferType type,
+                             BufferType type,
                              gl::GLenum target,
                              gl::GLenum binding,
                              uint64_t numBytes,
                              BufferAccessType accessType,
                              BufferAccessFreq accessFreq)
     : GLBlockBuffer(deviceCtx, rsrcType, type, target, binding, accessType, accessFreq) {
-  if (type == GLBufferType::UNIFORM_BUFFER) {
+  if (type == BufferType::kUniformBuffer) {
     // only do this for UBOs
     uint64_t alignBytes = getNumAlignmentBytes();
     uint64_t mod = numBytes % alignBytes;
@@ -99,13 +99,13 @@ uint64_t GLBlockBuffer::getNumBytesPerItem(
 }
 
 uint64_t GLBlockBuffer::getNumAlignmentBytes() const {
-  GLBufferType type = getType();
-  if (type == GLBufferType::SHADER_STORAGE_BUFFER) {
+  BufferType type = getType();
+  if (type == BufferType::kShaderStorageBuffer) {
     return GLShaderBlockLayout::getShaderStorageBufferAlignmentBytes();
-  } else if (type == GLBufferType::UNIFORM_BUFFER) {
+  } else if (type == BufferType::kUniformBuffer) {
     return GLShaderBlockLayout::getUniformBufferAlignmentBytes();
   }
-  CHECK(false) << "Unsupported GLBufferType!";
+  CHECK(false) << "Unsupported BufferType!";
   return size_t(0);
 }
 

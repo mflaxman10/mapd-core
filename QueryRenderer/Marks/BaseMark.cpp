@@ -15,8 +15,8 @@
 
 namespace QueryRenderer {
 
+using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
 using ::GfxDriver::GL::OpenGLContext;
-using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
 
 OptionalStr BaseMark::CoordAttrInfo2d::constructOptFromPropCoord(
     const RenderProperty<float>& coord_prop) {
@@ -1490,7 +1490,9 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
     auto shaderBlockLayout = glSsbo->getBufferLayoutAtIndex(0);
 
     std::string shaderBlockCode = shaderBlockLayout->buildShaderBlockCode(
-        *ssboName, *ssboInstanceName, ::GfxDriver::GL::StorageQualifier::BUFFER);
+        *ssboName,
+        *ssboInstanceName,
+        GfxDriver::ShaderBlockStorageQualifierType::kBuffer);
 
     for (auto& builder : builders) {
       builder->replaceFirstTag(*ssboInstanceName, shaderBlockCode);

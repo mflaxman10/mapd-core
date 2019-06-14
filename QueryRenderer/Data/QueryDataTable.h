@@ -73,8 +73,7 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO,
       const std::string& attrName) final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::GfxDriver::GL::GLBufferAttrType getAttributeGLType(
-      const std::string& attrName) const final;
+  ::GfxDriver::BufferAttrType getAttributeGLType(const std::string& attrName) const final;
   ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
 
@@ -271,8 +270,7 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
   std::set<std::string> getAllAttrNames() const final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::GfxDriver::GL::GLBufferAttrType getAttributeGLType(
-      const std::string& attrName) const final;
+  ::GfxDriver::BufferAttrType getAttributeGLType(const std::string& attrName) const final;
   ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
   DataColumnShPtr getColumn(const std::string& columnName);

@@ -33,7 +33,7 @@ class BaseQueryDataTable {
       const std::string& attrName) = 0;
   virtual SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const = 0;
   virtual QueryDataType getAttributeType(const std::string& attrName) const = 0;
-  virtual ::GfxDriver::GL::GLBufferAttrType getAttributeGLType(
+  virtual ::GfxDriver::BufferAttrType getAttributeGLType(
       const std::string& attrName) const = 0;
   virtual ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) = 0;

@@ -18,7 +18,7 @@ class GLUniformBuffer : public GLBlockBuffer {
                            BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic)
       : GLBlockBuffer(deviceCtx,
                       ResourceType::kUniformBuffer,
-                      GLBufferType::UNIFORM_BUFFER,
+                      BufferType::kUniformBuffer,
                       gl::GL_UNIFORM_BUFFER,
                       gl::GL_UNIFORM_BUFFER_BINDING,
                       accessType,
@@ -30,7 +30,7 @@ class GLUniformBuffer : public GLBlockBuffer {
                            BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic)
       : GLBlockBuffer(deviceCtx,
                       ResourceType::kUniformBuffer,
-                      GLBufferType::UNIFORM_BUFFER,
+                      BufferType::kUniformBuffer,
                       gl::GL_UNIFORM_BUFFER,
                       gl::GL_UNIFORM_BUFFER_BINDING,
                       numBytes,

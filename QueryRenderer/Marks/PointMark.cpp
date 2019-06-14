@@ -20,8 +20,8 @@ using namespace gl;
 namespace QueryRenderer {
 
 using ::GfxDriver::ShaderStage;
+using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
 using ::GfxDriver::GL::GLShader;
-using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
 using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 
 PointMark::PointMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)

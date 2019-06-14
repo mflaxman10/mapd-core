@@ -15,7 +15,7 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::GL::GLBufferAttrType;
+using ::GfxDriver::BufferAttrType;
 using ::GfxDriver::GL::GLBufferLayoutShPtr;
 using ::GfxDriver::GL::GLLayoutManagerBuffer;
 
@@ -25,11 +25,11 @@ void XformOp::validateNumericGLType(const QueryDataTableShPtr& inDataPtr,
   for (const auto& inputinfo : inputs) {
     const auto attrType = inDataPtr->getAttributeGLType(inputinfo.attrName);
     RUNTIME_EX_ASSERT(
-        attrType == GLBufferAttrType::UINT || attrType == GLBufferAttrType::INT ||
-            attrType == GLBufferAttrType::FLOAT || attrType == GLBufferAttrType::DOUBLE ||
-            attrType == GLBufferAttrType::UINT64 || attrType == GLBufferAttrType::INT64,
+        attrType == BufferAttrType::kUint || attrType == BufferAttrType::kInt ||
+            attrType == BufferAttrType::kFloat || attrType == BufferAttrType::kDouble ||
+            attrType == BufferAttrType::kUint64 || attrType == BufferAttrType::kInt64,
         "Input \"" + inputinfo.attrName + "\" is of type " +
-            ::GfxDriver::GL::to_string(attrType) +
+            ::GfxDriver::to_string(attrType) +
             ". Only numeric types are currently supported as generic gl inputs for "
             "transform operator " +
             to_string(currop->getOpType()) + ".");

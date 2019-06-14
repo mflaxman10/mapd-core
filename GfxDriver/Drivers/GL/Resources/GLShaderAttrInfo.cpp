@@ -582,7 +582,7 @@ void UniformImageLoadStoreAttr::setImgUnit(const GLint imgUnit, const GLint attr
   startImgUnit = imgUnit;
 }
 
-ShaderBlockAttrInfo::ShaderBlockAttrInfo(const GLBufferType bufferType,
+ShaderBlockAttrInfo::ShaderBlockAttrInfo(const BufferType bufferType,
                                          const GLShaderShPtr& shaderPtr,
                                          const std::string& blockName,
                                          const GLint blockIndex,
@@ -602,10 +602,10 @@ void ShaderBlockAttrInfo::setBufferBinding(const GLuint programId,
   // TODO(croot): check that this binding index isn't in use elsewhere?
   // What happens in that case?
   switch (bufferType) {
-    case GLBufferType::UNIFORM_BUFFER:
+    case BufferType::kUniformBuffer:
       MAPD_CHECK_GL_ERROR(glUniformBlockBinding(programId, blockIndex, bindingIndex));
       break;
-    case GLBufferType::SHADER_STORAGE_BUFFER:
+    case BufferType::kShaderStorageBuffer:
       MAPD_CHECK_GL_ERROR(
           glShaderStorageBlockBinding(programId, blockIndex, bindingIndex));
       break;
@@ -619,11 +619,11 @@ void ShaderBlockAttrInfo::bindBuffer(const GLuint bufferId) {
   // TODO(croot): check that the buffer is valid...
   // TODO(croot): what about buffer size?
   switch (bufferType) {
-    case GLBufferType::UNIFORM_BUFFER:
+    case BufferType::kUniformBuffer:
       MAPD_CHECK_GL_ERROR(
           glBindBufferBase(gl::GL_UNIFORM_BUFFER, bufferBindingIndex, bufferId));
       break;
-    case GLBufferType::SHADER_STORAGE_BUFFER:
+    case BufferType::kShaderStorageBuffer:
       MAPD_CHECK_GL_ERROR(
           glBindBufferBase(gl::GL_SHADER_STORAGE_BUFFER, bufferBindingIndex, bufferId));
       break;
@@ -638,11 +638,11 @@ void ShaderBlockAttrInfo::bindBuffer(const GLuint bufferId,
   // TODO(croot): check that the buffer is valid...
   // TODO(croot): what about buffer size?
   switch (bufferType) {
-    case GLBufferType::UNIFORM_BUFFER:
+    case BufferType::kUniformBuffer:
       MAPD_CHECK_GL_ERROR(glBindBufferRange(
           gl::GL_UNIFORM_BUFFER, bufferBindingIndex, bufferId, offsetBytes, sizeBytes));
       break;
-    case GLBufferType::SHADER_STORAGE_BUFFER:
+    case BufferType::kShaderStorageBuffer:
       MAPD_CHECK_GL_ERROR(glBindBufferRange(gl::GL_SHADER_STORAGE_BUFFER,
                                             bufferBindingIndex,
                                             bufferId,

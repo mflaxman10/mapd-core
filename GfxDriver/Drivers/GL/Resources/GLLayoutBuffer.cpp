@@ -58,7 +58,7 @@ TypeGLShPtr GLLayoutManagerBuffer::getAttributeTypeGL(
       ->getAttributeTypeGL(attrName);
 }
 
-GLBufferAttrType GLLayoutManagerBuffer::getAttributeType(
+BufferAttrType GLLayoutManagerBuffer::getAttributeType(
     const std::string& attrName,
     const GLBufferLayoutShPtr& layoutPtr) const {
   return _getBufferLayoutToUse(layoutPtr,
@@ -184,11 +184,11 @@ void GLLayoutManagerBuffer::debugPrintData(void* data,
     auto attrinfo = (*layoutPtr)[i];
     std::cout << "\t[" << i << "] " << attrinfo.name << ": ";
     switch (attrinfo.type) {
-      case ::GfxDriver::GL::GLBufferAttrType::DOUBLE: {
+      case ::GfxDriver::BufferAttrType::kDouble: {
         double* dataval = (double*)(&byteData[bufidx + attrinfo.offset]);
         std::cout << (*dataval) << std::endl;
       } break;
-      case ::GfxDriver::GL::GLBufferAttrType::INT: {
+      case ::GfxDriver::BufferAttrType::kInt: {
         bool doInt64 = false;
         if (i < numAttrs - 1) {
           auto nextattrinfo = (*layoutPtr)[i + 1];
@@ -206,7 +206,7 @@ void GLLayoutManagerBuffer::debugPrintData(void* data,
           std::cout << (*dataval) << std::endl;
         }
       } break;
-      case ::GfxDriver::GL::GLBufferAttrType::INT64: {
+      case ::GfxDriver::BufferAttrType::kInt64: {
         int64_t* dataval = (int64_t*)(&byteData[bufidx + attrinfo.offset]);
         std::cout << (*dataval) << std::endl;
       } break;

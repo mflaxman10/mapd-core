@@ -18,7 +18,7 @@ class GLBaseIndirectDrawBuffer : public GLBaseBuffer {
  protected:
   explicit GLBaseIndirectDrawBuffer(const DeviceContext& deviceCtx,
                                     ResourceType rsrcType,
-                                    GLBufferType bufferType,
+                                    BufferType bufferType,
                                     BufferAccessType accessType,
                                     BufferAccessFreq accessFreq)
       : GLBaseBuffer(deviceCtx,
@@ -56,7 +56,7 @@ class GLBaseIndirectDrawTemplateBuffer : public GLBaseIndirectDrawBuffer {
  protected:
   explicit GLBaseIndirectDrawTemplateBuffer(const DeviceContext& deviceCtx,
                                             ResourceType rsrcType,
-                                            GLBufferType bufferType,
+                                            BufferType bufferType,
                                             BufferAccessType accessType,
                                             BufferAccessFreq accessFreq)
       : GLBaseIndirectDrawBuffer(deviceCtx,
@@ -67,7 +67,7 @@ class GLBaseIndirectDrawTemplateBuffer : public GLBaseIndirectDrawBuffer {
 
   explicit GLBaseIndirectDrawTemplateBuffer(const DeviceContext& deviceCtx,
                                             ResourceType rsrcType,
-                                            GLBufferType bufferType,
+                                            BufferType bufferType,
                                             uint64_t numBytes,
                                             BufferAccessType accessType,
                                             BufferAccessFreq accessFreq)
@@ -87,7 +87,7 @@ class GLBaseIndirectDrawTemplateBuffer : public GLBaseIndirectDrawBuffer {
 
   explicit GLBaseIndirectDrawTemplateBuffer(const DeviceContext& deviceCtx,
                                             ResourceType rsrcType,
-                                            GLBufferType bufferType,
+                                            BufferType bufferType,
                                             const std::vector<T>& items,
                                             BufferAccessType accessType,
                                             BufferAccessFreq accessFreq)

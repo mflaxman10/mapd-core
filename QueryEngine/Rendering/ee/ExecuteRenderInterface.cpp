@@ -2688,7 +2688,7 @@ class PolyResultBufferInfo {
   void runThrustStage2(
       const std::vector<uint32_t>& per_row_data_buffer_col_idxs,
       const std::vector<uint32_t>& per_row_data_ssbo_offsets,
-      const std::vector<::GfxDriver::GL::GLBufferAttrType>& per_row_data_buffer_col_types,
+      const std::vector<::GfxDriver::BufferAttrType>& per_row_data_buffer_col_types,
       const size_t ssbo_align_bytes,
       const EncodingType geo_enc_type) {
     if (qob_base_ptr && stage1_vert_count && stage1_row_count && stage1_poly_count) {
@@ -3005,7 +3005,7 @@ void renderResultPolygonsNonInsitu(::QueryRenderer::QueryRenderManager& render_m
   // attr type.
   std::vector<uint32_t> per_row_data_buffer_col_idxs;
   std::vector<uint32_t> per_row_data_ssbo_offsets;
-  std::vector<::GfxDriver::GL::GLBufferAttrType> per_row_data_buffer_col_types;
+  std::vector<::GfxDriver::BufferAttrType> per_row_data_buffer_col_types;
   uint32_t curr_buf_idx = PolyResultBufferInfo::num_qob_geo_slots;
   const auto addSsboMetaData = [&](const std::string& name) {
     auto offset = pSSBOLayout->getAttributeByteOffset(name);
@@ -3013,12 +3013,12 @@ void renderResultPolygonsNonInsitu(::QueryRenderer::QueryRenderManager& render_m
     per_row_data_buffer_col_idxs.push_back(curr_buf_idx++);
     per_row_data_ssbo_offsets.push_back(offset);
     switch (gl_buffer_attr_type) {
-      case ::GfxDriver::GL::GLBufferAttrType::INT:
-      case ::GfxDriver::GL::GLBufferAttrType::UINT:
-      case ::GfxDriver::GL::GLBufferAttrType::INT64:
-      case ::GfxDriver::GL::GLBufferAttrType::UINT64:
-      case ::GfxDriver::GL::GLBufferAttrType::FLOAT:
-      case ::GfxDriver::GL::GLBufferAttrType::DOUBLE:
+      case ::GfxDriver::BufferAttrType::kInt:
+      case ::GfxDriver::BufferAttrType::kUint:
+      case ::GfxDriver::BufferAttrType::kInt64:
+      case ::GfxDriver::BufferAttrType::kUint64:
+      case ::GfxDriver::BufferAttrType::kFloat:
+      case ::GfxDriver::BufferAttrType::kDouble:
         per_row_data_buffer_col_types.push_back(gl_buffer_attr_type);
         break;
       default:
@@ -3604,7 +3604,7 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
   // the simple data we need to pass to Stage 2 to describe the SSBO
   std::vector<uint32_t> per_row_data_buffer_col_idxs;
   std::vector<uint32_t> per_row_data_ssbo_offsets;
-  std::vector<::GfxDriver::GL::GLBufferAttrType> per_row_data_buffer_col_types;
+  std::vector<::GfxDriver::BufferAttrType> per_row_data_buffer_col_types;
 
   // then the other attrs in buffer_col_idx order (implicit from being a std::set)
   for (const auto& o : other_buffer_col_idx_to_name) {
@@ -3615,12 +3615,12 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
     per_row_data_buffer_col_idxs.push_back(buffer_col_idx);
     per_row_data_ssbo_offsets.push_back(offset);
     switch (gl_buffer_attr_type) {
-      case ::GfxDriver::GL::GLBufferAttrType::INT:
-      case ::GfxDriver::GL::GLBufferAttrType::UINT:
-      case ::GfxDriver::GL::GLBufferAttrType::INT64:
-      case ::GfxDriver::GL::GLBufferAttrType::UINT64:
-      case ::GfxDriver::GL::GLBufferAttrType::FLOAT:
-      case ::GfxDriver::GL::GLBufferAttrType::DOUBLE:
+      case ::GfxDriver::BufferAttrType::kInt:
+      case ::GfxDriver::BufferAttrType::kUint:
+      case ::GfxDriver::BufferAttrType::kInt64:
+      case ::GfxDriver::BufferAttrType::kUint64:
+      case ::GfxDriver::BufferAttrType::kFloat:
+      case ::GfxDriver::BufferAttrType::kDouble:
         per_row_data_buffer_col_types.push_back(gl_buffer_attr_type);
         break;
       default:

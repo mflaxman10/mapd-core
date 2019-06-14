@@ -14,25 +14,25 @@ int32_t GLShaderBlockLayout::maxShaderStorageBlockSize = -1;
 // all shader block layouts must be interleaved, but there are rules for
 // the stride/offset for each layout type, hence the reasoning for
 // a specific shader block layout.
-GLShaderBlockLayout::GLShaderBlockLayout(GLBufferType bufferType,
+GLShaderBlockLayout::GLShaderBlockLayout(BufferType bufferType,
                                          ShaderBlockLayoutType layoutType)
-    : GLBaseBufferLayout(GLBufferLayoutType::INTERLEAVED)
+    : GLBaseBufferLayout(BufferLayoutType::kInterleaved)
     , _bufferType(bufferType)
     , _layoutType(layoutType)
     , _addingAttrs(false) {
-  if (bufferType == GLBufferType::SHADER_STORAGE_BUFFER) {
-    CHECK(layoutType == ShaderBlockLayoutType::STD430);
+  if (bufferType == BufferType::kShaderStorageBuffer) {
+    CHECK(layoutType == ShaderBlockLayoutType::kStd430);
   } else {
-    CHECK(layoutType != ShaderBlockLayoutType::STD430);
+    CHECK(layoutType != ShaderBlockLayoutType::kStd430);
   }
   _itemByteSize = 0;
 }
 
-GLShaderBlockLayout::GLShaderBlockLayout(GLBufferType bufferType,
+GLShaderBlockLayout::GLShaderBlockLayout(BufferType bufferType,
                                          ShaderBlockLayoutType layoutType,
                                          const GLShaderShPtr& shaderPtr,
                                          uint64_t blockByteSize)
-    : GLBaseBufferLayout(GLBufferLayoutType::INTERLEAVED)
+    : GLBaseBufferLayout(BufferLayoutType::kInterleaved)
     , _bufferType(bufferType)
     , _layoutType(layoutType)
     , _shaderPtr(shaderPtr)
@@ -40,10 +40,10 @@ GLShaderBlockLayout::GLShaderBlockLayout(GLBufferType bufferType,
   _initNumAlignmentBytes();
   _initMaxBlockSize();
 
-  if (bufferType == GLBufferType::SHADER_STORAGE_BUFFER) {
-    CHECK(layoutType == ShaderBlockLayoutType::STD430);
+  if (bufferType == BufferType::kShaderStorageBuffer) {
+    CHECK(layoutType == ShaderBlockLayoutType::kStd430);
   } else {
-    CHECK(layoutType != ShaderBlockLayoutType::STD430);
+    CHECK(layoutType != ShaderBlockLayoutType::kStd430);
   }
 
   RUNTIME_EX_ASSERT(
@@ -54,11 +54,6 @@ GLShaderBlockLayout::GLShaderBlockLayout(GLBufferType bufferType,
                     "Block size of " + std::to_string(blockByteSize) +
                         " bytes exceeds the maximum size of " +
                         std::to_string(maxUniformBlockSize) + " bytes.");
-
-  if (layoutType == ShaderBlockLayoutType::PACKED ||
-      layoutType == ShaderBlockLayoutType::SHARED) {
-    _itemByteSize = blockByteSize;
-  }
 }
 
 GLShaderBlockLayout::~GLShaderBlockLayout() {}
@@ -94,8 +89,8 @@ void GLShaderBlockLayout::beginAddingAttrs() {
 }
 
 void GLShaderBlockLayout::endAddingAttrs() {
-  if (_bufferType == GLBufferType::UNIFORM_BUFFER &&
-      _layoutType == ShaderBlockLayoutType::STD140) {
+  if (_bufferType == BufferType::kUniformBuffer &&
+      _layoutType == ShaderBlockLayoutType::kStd140) {
     static const uint64_t byteAlignment = 4 * sizeof(float);
     uint64_t offset;
     if ((offset = _itemByteSize % byteAlignment) != 0) {
@@ -125,11 +120,11 @@ void GLShaderBlockLayout::endAddingAttrs() {
 }
 
 void GLShaderBlockLayout::addAttribute(const std::string& attrName,
-                                       const GLBufferAttrType type) {
+                                       const BufferAttrType type) {
   CHECK(_addingAttrs)
       << "Please call the \"beginAddingAttrs()\" method before adding attributes.";
-  RUNTIME_EX_ASSERT(_layoutType == ShaderBlockLayoutType::STD140 ||
-                        _layoutType == ShaderBlockLayoutType::STD430,
+  RUNTIME_EX_ASSERT(_layoutType == ShaderBlockLayoutType::kStd140 ||
+                        _layoutType == ShaderBlockLayoutType::kStd430,
                     "Cannot add attribute " + attrName +
                         ". Attributes can only be added to a std140 or std430 shader "
                         "block layout via this public interface.");
@@ -147,111 +142,111 @@ void GLShaderBlockLayout::addAttribute(const std::string& attrName,
   uint64_t dataSz = 0;
   int numComponents = 0;
   switch (type) {
-    case GLBufferAttrType::UINT:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::UINT>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::UINT>::numComponents;
+    case BufferAttrType::kUint:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kUint>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kUint>::numComponents;
       break;
-    case GLBufferAttrType::VEC2UI:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::VEC2UI>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::VEC2UI>::numComponents;
+    case BufferAttrType::kVec2ui:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec2ui>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec2ui>::numComponents;
       break;
-    case GLBufferAttrType::VEC3UI:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::VEC3UI>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::VEC3UI>::numComponents;
+    case BufferAttrType::kVec3ui:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec3ui>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec3ui>::numComponents;
       break;
-    case GLBufferAttrType::VEC4UI:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::VEC4UI>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::VEC4UI>::numComponents;
+    case BufferAttrType::kVec4ui:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec4ui>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec4ui>::numComponents;
       break;
-    case GLBufferAttrType::INT:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::INT>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::INT>::numComponents;
+    case BufferAttrType::kInt:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kInt>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kInt>::numComponents;
       break;
-    case GLBufferAttrType::VEC2I:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::VEC2I>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::VEC2I>::numComponents;
+    case BufferAttrType::kVec2i:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec2i>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec2i>::numComponents;
       break;
-    case GLBufferAttrType::VEC3I:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::VEC3I>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::VEC3I>::numComponents;
+    case BufferAttrType::kVec3i:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec3i>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec3i>::numComponents;
       break;
-    case GLBufferAttrType::VEC4I:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::VEC4I>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::VEC4I>::numComponents;
+    case BufferAttrType::kVec4i:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec4i>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec4i>::numComponents;
       break;
-    case GLBufferAttrType::FLOAT:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::FLOAT>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::FLOAT>::numComponents;
+    case BufferAttrType::kFloat:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kFloat>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kFloat>::numComponents;
       break;
-    case GLBufferAttrType::VEC2F:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::VEC2F>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::VEC2F>::numComponents;
+    case BufferAttrType::kVec2f:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec2f>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec2f>::numComponents;
       break;
-    case GLBufferAttrType::VEC3F:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::VEC3F>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::VEC3F>::numComponents;
+    case BufferAttrType::kVec3f:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec3f>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec3f>::numComponents;
       break;
-    case GLBufferAttrType::VEC4F:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::VEC4F>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::VEC4F>::numComponents;
+    case BufferAttrType::kVec4f:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec4f>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec4f>::numComponents;
       break;
-    case GLBufferAttrType::DOUBLE:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::DOUBLE>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::DOUBLE>::numComponents;
+    case BufferAttrType::kDouble:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kDouble>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kDouble>::numComponents;
       break;
-    case GLBufferAttrType::VEC2D:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::VEC2D>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::VEC2D>::numComponents;
+    case BufferAttrType::kVec2d:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec2d>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec2d>::numComponents;
       break;
-    case GLBufferAttrType::VEC3D:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::VEC3D>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::VEC3D>::numComponents;
+    case BufferAttrType::kVec3d:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec3d>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec3d>::numComponents;
       break;
-    case GLBufferAttrType::VEC4D:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::VEC4D>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::VEC4D>::numComponents;
+    case BufferAttrType::kVec4d:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec4d>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec4d>::numComponents;
       break;
-    case GLBufferAttrType::UINT64:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::UINT64>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::UINT64>::numComponents;
+    case BufferAttrType::kUint64:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kUint64>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kUint64>::numComponents;
       break;
-    case GLBufferAttrType::VEC2UI64:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::VEC2UI64>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::VEC2UI64>::numComponents;
+    case BufferAttrType::kVec2ui64:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec2ui64>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec2ui64>::numComponents;
       break;
-    case GLBufferAttrType::VEC3UI64:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::VEC3UI64>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::VEC3UI64>::numComponents;
+    case BufferAttrType::kVec3ui64:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec3ui64>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec3ui64>::numComponents;
       break;
-    case GLBufferAttrType::VEC4UI64:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::VEC4UI64>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::VEC4UI64>::numComponents;
+    case BufferAttrType::kVec4ui64:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec4ui64>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec4ui64>::numComponents;
       break;
-    case GLBufferAttrType::INT64:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::INT64>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::INT64>::numComponents;
+    case BufferAttrType::kInt64:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kInt64>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kInt64>::numComponents;
       break;
-    case GLBufferAttrType::VEC2I64:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::VEC2I64>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::VEC2I64>::numComponents;
+    case BufferAttrType::kVec2i64:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec2i64>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec2i64>::numComponents;
       break;
-    case GLBufferAttrType::VEC3I64:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::VEC3I64>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::VEC3I64>::numComponents;
+    case BufferAttrType::kVec3i64:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec3i64>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec3i64>::numComponents;
       break;
-    case GLBufferAttrType::VEC4I64:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::VEC4I64>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::VEC4I64>::numComponents;
+    case BufferAttrType::kVec4i64:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec4i64>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec4i64>::numComponents;
       break;
-    case GLBufferAttrType::MAT3x2F:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::MAT3x2F>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::MAT3x2F>::numComponents;
+    case BufferAttrType::kMat3x2f:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kMat3x2f>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kMat3x2f>::numComponents;
       break;
-    case GLBufferAttrType::MAT3x2D:
-      dataSz = sizeof(GLBufferAttrTypeSelector<GLBufferAttrType::MAT3x2D>::type);
-      numComponents = GLBufferAttrTypeSelector<GLBufferAttrType::MAT3x2D>::numComponents;
+    case BufferAttrType::kMat3x2d:
+      dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kMat3x2d>::type);
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kMat3x2d>::numComponents;
       break;
-    case GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE:
+    case BufferAttrType::kCOUNT:
       CHECK(false);
   }
 
@@ -261,32 +256,21 @@ void GLShaderBlockLayout::addAttribute(const std::string& attrName,
   _itemByteSize += offset;
 }
 
-std::string GLShaderBlockLayout::buildShaderBlockCode(const std::string& blockName,
-                                                      const std::string& instanceName,
-                                                      StorageQualifier storageQualifier) {
+std::string GLShaderBlockLayout::buildShaderBlockCode(
+    const std::string& blockName,
+    const std::string& instanceName,
+    ShaderBlockStorageQualifierType storageQualifierType) {
   CHECK(!_addingAttrs) << "Please call the endAddingAttrs() method before calling "
                           "methods requiring the all attributes to be added.";
 
   std::string rtn;
 
-  if (storageQualifier == StorageQualifier::UNIFORM) {
-    // TODO(croot) what about other layout/binding/location rules?
-    switch (_layoutType) {
-      case ShaderBlockLayoutType::PACKED:
-        rtn += "layout(packed) ";
-        break;
-      case ShaderBlockLayoutType::SHARED:
-        rtn += "layout(shared) ";
-        break;
-      case ShaderBlockLayoutType::STD140:
-        rtn += "layout(std140) ";
-        break;
-      case ShaderBlockLayoutType::STD430:
-        rtn += "layout(std430) ";
-        break;
-    }
+  if (storageQualifierType == ShaderBlockStorageQualifierType::kUniform) {
+    // only std140 supported for these
+    CHECK(_layoutType == ShaderBlockLayoutType::kStd140)
+        << "UBOs only support std140 layout";
 
-    rtn += "uniform " + blockName + " {\n";
+    rtn += "layout(std140) uniform " + blockName + " {\n";
     for (auto& attrInfo : _attrMap) {
       rtn += "  " + attrInfo.typeInfo->glslType() + " " + attrInfo.name + ";\n";
     }
@@ -297,9 +281,9 @@ std::string GLShaderBlockLayout::buildShaderBlockCode(const std::string& blockNa
     } else {
       rtn += ";\n";
     }
-  } else if (storageQualifier == StorageQualifier::BUFFER) {
+  } else if (storageQualifierType == ShaderBlockStorageQualifierType::kBuffer) {
     // only std430 supported for these
-    CHECK(_layoutType == ShaderBlockLayoutType::STD430)
+    CHECK(_layoutType == ShaderBlockLayoutType::kStd430)
         << "SSBOs only support std430 layout";
 
     // also must have valid instance name
@@ -315,7 +299,8 @@ std::string GLShaderBlockLayout::buildShaderBlockCode(const std::string& blockNa
     rtn += "  " + blockName + "Type " + instanceName + "[];\n";
     rtn += "};";
   } else {
-    CHECK(false) << "Unknown Storage Qualifier (" << to_string(storageQualifier) << ")";
+    CHECK(false) << "Unsupported ShaderBlockStorageQualifierType ("
+                 << to_string(storageQualifierType) << ")";
   }
 
   return rtn;
@@ -325,7 +310,7 @@ uint64_t GLShaderBlockLayout::_addDataFromSizeInternal(const uint64_t datasz,
                                                        const uint32_t numcomponents) {
   uint64_t offset = 0;
   switch (_layoutType) {
-    case ShaderBlockLayoutType::STD140:
+    case ShaderBlockLayoutType::kStd140:
       // the rules for how memory is laid out for these types are defined
       // in section 7.6.2.2. (page 137) of the latest opengl spec:
       // https://www.opengl.org/registry/doc/glspec45.core.pdf#page=159
@@ -336,7 +321,7 @@ uint64_t GLShaderBlockLayout::_addDataFromSizeInternal(const uint64_t datasz,
         offset = datasz * numcomponents;
       }
       break;
-    case ShaderBlockLayoutType::STD430:
+    case ShaderBlockLayoutType::kStd430:
       // allow std430 for now
       // @TODO simon.eves verify packing! see above!
       if (numcomponents == 3) {

@@ -61,7 +61,7 @@ class PolyMark : public BaseMark {
   static void _buildAttrMap(const GpuId& gpuId,
                             const BaseRenderPropertyConstSet& vboProps,
                             ::GfxDriver::GL::GLShader* activeShader,
-                            ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap& attrMap);
+                            ::GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap);
 
   enum StencilThenCoverStage {
     kStencilThenCoverStage_Start,

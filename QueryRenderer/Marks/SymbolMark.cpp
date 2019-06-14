@@ -17,12 +17,12 @@ namespace QueryRenderer {
 
 using ::GfxDriver::ShaderManager;
 using ::GfxDriver::ShaderStage;
+using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
 using ::GfxDriver::GL::GLInterleavedBufferLayout;
 using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
 using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::GLVertexBuffer;
 using ::GfxDriver::GL::OpenGLContext;
-using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
 using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 
 namespace {

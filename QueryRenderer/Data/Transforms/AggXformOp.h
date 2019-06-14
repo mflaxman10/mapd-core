@@ -11,7 +11,7 @@ class AggOp : public XformOp {
   ~AggOp() override {}
 
   SQLTypeInfo getOutputType() const override;
-  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const override;
+  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const override;
 
   // extracts the input attr name for aggregator ops.
   // The should all only have 1 input.
@@ -80,8 +80,8 @@ class AggCountOp : public AggOp {
   static OpType operatorType() { return OpType::COUNT; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final { return SQLTypeInfo(kINT, true); }
-  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final {
-    return ::GfxDriver::GL::GLBufferAttrType::UINT;
+  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
+    return ::GfxDriver::BufferAttrType::kUint;
   }
 
   class Evaluator : public thrust::ThrustCountOpEvaluator {
@@ -131,8 +131,8 @@ class AggValidOp : public AggOp {
   static OpType operatorType() { return OpType::COUNT_VALID; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final { return SQLTypeInfo(kINT, true); }
-  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final {
-    return ::GfxDriver::GL::GLBufferAttrType::UINT;
+  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
+    return ::GfxDriver::BufferAttrType::kUint;
   }
 
   class Evaluator : public thrust::ThrustCountOpEvaluator {
@@ -182,8 +182,8 @@ class AggMissingOp : public AggOp {
   static OpType operatorType() { return OpType::COUNT_MISSING; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final { return SQLTypeInfo(kINT, true); }
-  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final {
-    return ::GfxDriver::GL::GLBufferAttrType::UINT;
+  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
+    return ::GfxDriver::BufferAttrType::kUint;
   }
 
   class Evaluator : public thrust::ThrustCountOpEvaluator {
@@ -379,8 +379,8 @@ class AggAvgOp : public AggDepOp {
   static OpType operatorType() { return OpType::AVG; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final;
-  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final {
-    return ::GfxDriver::GL::getFltEquivType(AggOp::getOutputGLType());
+  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
+    return ::GfxDriver::getFltEquivType(AggOp::getOutputBufferAttrType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
@@ -429,8 +429,8 @@ class AggSqDiffSumOp : public AggDepOp {
   static OpType operatorType() { return OpType::SQDIFFSUM; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final;
-  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final {
-    return ::GfxDriver::GL::getFltEquivType(AggOp::getOutputGLType());
+  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
+    return ::GfxDriver::getFltEquivType(AggOp::getOutputBufferAttrType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
@@ -498,8 +498,8 @@ class AggVarianceOp : public AggDepOp {
   }
   OpType getOpType() const override { return operatorType(is_pop_); }
   SQLTypeInfo getOutputType() const final;
-  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final {
-    return ::GfxDriver::GL::getFltEquivType(AggOp::getOutputGLType());
+  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
+    return ::GfxDriver::getFltEquivType(AggOp::getOutputBufferAttrType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
@@ -570,8 +570,8 @@ class AggStdDevOp : public AggDepOp {
   }
   OpType getOpType() const override { return operatorType(is_pop_); }
   SQLTypeInfo getOutputType() const final;
-  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final {
-    return ::GfxDriver::GL::getFltEquivType(AggOp::getOutputGLType());
+  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
+    return ::GfxDriver::getFltEquivType(AggOp::getOutputBufferAttrType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const override;
   void setDependency(const XformOpShPtr& op) override;
@@ -688,8 +688,8 @@ class AggCountDistinctOp : public AggDepOp {
 
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final { return SQLTypeInfo(kINT, true); }
-  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final {
-    return ::GfxDriver::GL::GLBufferAttrType::UINT;
+  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
+    return ::GfxDriver::BufferAttrType::kUint;
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
@@ -910,8 +910,8 @@ class AggQuantileOp : public AggDepOp {
   // NOTE: quantile is a floating-pt value to properly handle the case
   // where the quantile lands in-between two values.
   SQLTypeInfo getOutputType() const final;
-  ::GfxDriver::GL::GLBufferAttrType getOutputGLType() const final {
-    return ::GfxDriver::GL::getFltEquivType(AggOp::getOutputGLType());
+  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
+    return ::GfxDriver::getFltEquivType(AggOp::getOutputBufferAttrType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;

@@ -10,7 +10,7 @@ namespace GL {
 
 class GLShaderBlockLayout : public GLBaseBufferLayout {
  public:
-  GLShaderBlockLayout(GLBufferType bufferType, ShaderBlockLayoutType layoutType);
+  GLShaderBlockLayout(BufferType bufferType, ShaderBlockLayoutType layoutType);
   ~GLShaderBlockLayout() override;
 
   bool operator==(const GLShaderBlockLayout& layout) const;
@@ -34,8 +34,8 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
   void addAttribute(const std::string& attrName) {
     CHECK(_addingAttrs)
         << "Please call the \"beginAddingAttrs()\" method before adding attributes.";
-    RUNTIME_EX_ASSERT(_layoutType == ShaderBlockLayoutType::STD140 ||
-                          _layoutType == ShaderBlockLayoutType::STD430,
+    RUNTIME_EX_ASSERT(_layoutType == ShaderBlockLayoutType::kStd140 ||
+                          _layoutType == ShaderBlockLayoutType::kStd430,
                       "Cannot add attribute " + attrName +
                           ". Attributes can only be added to a std140 or std430 shader "
                           "block layout via this public interface.");
@@ -44,7 +44,7 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
                       "GLShaderBlockLayout::addAttribute(): attribute " + attrName +
                           " already exists in the layout.");
 
-    GLBufferAttrType type = getBufferAttrType(T(0), numComponents);
+    BufferAttrType type = getBufferAttrType(T(0), numComponents);
     int enumVal = static_cast<int>(type);
     BaseTypeGL* typeGL = attrTypeInfo[enumVal].get();
 
@@ -59,20 +59,19 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
     _itemByteSize += offset;
   }
 
-  void addAttribute(const std::string& attrName, const GLBufferAttrType type);
+  void addAttribute(const std::string& attrName, const BufferAttrType type);
 
   // TODO(croot): what about other shader block options (i.e. bindings/locations, matrix
   // storage order, etc.)
-  std::string buildShaderBlockCode(
-      const std::string& blockName,
-      const std::string& instanceName = "",
-      StorageQualifier storageQualifier = StorageQualifier::IN);
+  std::string buildShaderBlockCode(const std::string& blockName,
+                                   const std::string& instanceName,
+                                   ShaderBlockStorageQualifierType storageQualifierType);
 
   static uint64_t getUniformBufferAlignmentBytes();
   static uint64_t getShaderStorageBufferAlignmentBytes();
 
  private:
-  GLShaderBlockLayout(GLBufferType bufferType,
+  GLShaderBlockLayout(BufferType bufferType,
                       ShaderBlockLayoutType layoutType,
                       const GLShaderShPtr& shaderPtr,
                       uint64_t blockByteSize);
@@ -106,7 +105,7 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
 
     // get offset for this attribute
     gl::GLint offset = -1;
-    if (_bufferType == GLBufferType::SHADER_STORAGE_BUFFER) {
+    if (_bufferType == BufferType::kShaderStorageBuffer) {
       const gl::GLenum property[1] = {gl::GL_OFFSET};
       MAPD_CHECK_GL_ERROR(glGetProgramResourceiv(shader->getResourceHandle(),
                                                  gl::GL_BUFFER_VARIABLE,
@@ -116,14 +115,14 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
                                                  1,
                                                  nullptr,
                                                  &offset));
-    } else if (_bufferType == GLBufferType::UNIFORM_BUFFER) {
+    } else if (_bufferType == BufferType::kUniformBuffer) {
       MAPD_CHECK_GL_ERROR(glGetActiveUniformsiv(
           shader->getResourceHandle(), 1, &attrIdx, gl::GL_UNIFORM_OFFSET, &offset));
     }
     CHECK(offset >= 0) << "Attribute " << attrName
                        << " not found. Cannot retrieve its offset.";
 
-    GLBufferAttrType type = getBufferAttrType(T(0), numComponents);
+    BufferAttrType type = getBufferAttrType(T(0), numComponents);
     int enumVal = static_cast<int>(type);
     _attrMap.emplace_back(attrName, type, attrTypeInfo[enumVal].get(), -1, offset);
 
@@ -146,7 +145,7 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
   static void _initNumAlignmentBytes();
   static void _initMaxBlockSize();
 
-  GLBufferType _bufferType;
+  BufferType _bufferType;
   ShaderBlockLayoutType _layoutType;
   GLShaderWkPtr _shaderPtr;
   bool _addingAttrs;

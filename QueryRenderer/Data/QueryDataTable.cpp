@@ -15,12 +15,12 @@
 
 namespace QueryRenderer {
 
+using ::GfxDriver::BufferAttrType;
 using ::GfxDriver::ColorHCL;
 using ::GfxDriver::ColorHSL;
 using ::GfxDriver::ColorLAB;
 using ::GfxDriver::ColorRGBA;
 using ::GfxDriver::ColorUnion;
-using ::GfxDriver::GL::GLBufferAttrType;
 using ::GfxDriver::GL::GLBufferLayoutShPtr;
 using ::GfxDriver::GL::GLInterleavedBufferLayout;
 using ::GfxDriver::GL::GLSequentialBufferLayout;
@@ -174,7 +174,7 @@ QueryDataType SqlQueryDataTableJSON::getAttributeType(const std::string& attrNam
   return convertToQueryDataType(getAttributeGLType(attrName));
 }
 
-GLBufferAttrType SqlQueryDataTableJSON::getAttributeGLType(
+BufferAttrType SqlQueryDataTableJSON::getAttributeGLType(
     const std::string& attrName) const {
   const auto layout = getVboQueryDataLayout();
   RUNTIME_EX_ASSERT(
@@ -634,7 +634,7 @@ QueryDataType DataTable::getAttributeType(const std::string& attrName) const {
   return (*itr)->getColumnType();
 }
 
-GLBufferAttrType DataTable::getAttributeGLType(const std::string& attrName) const {
+BufferAttrType DataTable::getAttributeGLType(const std::string& attrName) const {
   // all vbos should have the same set of columns, so only need to check the first one.
   auto itr = _perGpuData.begin();
   CHECK(itr != _perGpuData.end());
@@ -700,19 +700,19 @@ DataTable::_createVBOData() const {
       for (itr = _columns.begin(); itr != _columns.end(); ++itr) {
         switch ((*itr)->getColumnType()) {
           case QueryDataType::UINT:
-            vboLayout->addAttribute((*itr)->columnName, GLBufferAttrType::UINT);
+            vboLayout->addAttribute((*itr)->columnName, BufferAttrType::kUint);
             break;
           case QueryDataType::INT:
-            vboLayout->addAttribute((*itr)->columnName, GLBufferAttrType::INT);
+            vboLayout->addAttribute((*itr)->columnName, BufferAttrType::kInt);
             break;
           case QueryDataType::FLOAT:
-            vboLayout->addAttribute((*itr)->columnName, GLBufferAttrType::FLOAT);
+            vboLayout->addAttribute((*itr)->columnName, BufferAttrType::kFloat);
             break;
           case QueryDataType::DOUBLE:
-            vboLayout->addAttribute((*itr)->columnName, GLBufferAttrType::DOUBLE);
+            vboLayout->addAttribute((*itr)->columnName, BufferAttrType::kDouble);
             break;
           case QueryDataType::COLOR:
-            vboLayout->addAttribute((*itr)->columnName, GLBufferAttrType::VEC4F);
+            vboLayout->addAttribute((*itr)->columnName, BufferAttrType::kVec4f);
             break;
           default:
             THROW_RUNTIME_EX(createJSONRefError(
@@ -765,19 +765,19 @@ DataTable::_createVBOData() const {
       for (itr = _columns.begin(); itr != _columns.end(); ++itr) {
         switch ((*itr)->getColumnType()) {
           case QueryDataType::UINT:
-            vboLayout->addAttribute((*itr)->columnName, GLBufferAttrType::UINT);
+            vboLayout->addAttribute((*itr)->columnName, BufferAttrType::kUint);
             break;
           case QueryDataType::INT:
-            vboLayout->addAttribute((*itr)->columnName, GLBufferAttrType::INT);
+            vboLayout->addAttribute((*itr)->columnName, BufferAttrType::kInt);
             break;
           case QueryDataType::FLOAT:
-            vboLayout->addAttribute((*itr)->columnName, GLBufferAttrType::FLOAT);
+            vboLayout->addAttribute((*itr)->columnName, BufferAttrType::kFloat);
             break;
           case QueryDataType::DOUBLE:
-            vboLayout->addAttribute((*itr)->columnName, GLBufferAttrType::DOUBLE);
+            vboLayout->addAttribute((*itr)->columnName, BufferAttrType::kDouble);
             break;
           case QueryDataType::COLOR:
-            vboLayout->addAttribute((*itr)->columnName, GLBufferAttrType::VEC4F);
+            vboLayout->addAttribute((*itr)->columnName, BufferAttrType::kVec4f);
             break;
           default:
             THROW_RUNTIME_EX(createJSONRefError(

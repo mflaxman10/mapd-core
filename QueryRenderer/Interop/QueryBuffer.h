@@ -121,7 +121,7 @@ class QueryBuffer {
     return _bufRsrc;
   }
 
-  virtual GfxDriver::GL::GLBufferAttrType getAttributeType(
+  virtual GfxDriver::BufferAttrType getAttributeType(
       const std::string& attrName,
       const QueryDataLayoutShPtr& layoutPtr = nullptr) const {
     THROW_RUNTIME_EX("QueryBuffer::getAttributeType() is undefined for " +
@@ -198,8 +198,7 @@ class BaseQueryLayoutBuffer : public QueryBuffer {
   QueryDataLayoutShPtr _queryDataLayoutPtr;
 };
 
-template <typename GLBufferType,
-          typename GLLayoutType = GfxDriver::GL::GLBaseBufferLayout>
+template <typename BufferType, typename GLLayoutType = GfxDriver::GL::GLBaseBufferLayout>
 class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
  public:
   explicit QueryLayoutBuffer(
@@ -241,7 +240,7 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
         (layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
   }
 
-  GfxDriver::GL::GLBufferAttrType getAttributeType(
+  GfxDriver::BufferAttrType getAttributeType(
       const std::string& attrName,
       const QueryDataLayoutShPtr& layoutPtr = nullptr) const final {
     CHECK(_bufRsrc && (!layoutPtr || layoutPtr->hasBeenConverted()));
@@ -294,9 +293,9 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
   }
 
  protected:
-  std::shared_ptr<GLBufferType> _getGLResource() const {
+  std::shared_ptr<BufferType> _getGLResource() const {
     CHECK(_bufRsrc);
-    return std::dynamic_pointer_cast<GLBufferType>(_bufRsrc);
+    return std::dynamic_pointer_cast<BufferType>(_bufRsrc);
   }
 };
 

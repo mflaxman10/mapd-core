@@ -6,10 +6,11 @@
 
 namespace QueryRenderer {
 
+using ::GfxDriver::BufferAttrType;
+using ::GfxDriver::BufferType;
 using ::GfxDriver::ColorRGBA;
-using ::GfxDriver::GL::GLBufferAttrType;
+using ::GfxDriver::ShaderBlockLayoutType;
 using ::GfxDriver::GL::GLBufferLayoutShPtr;
-using ::GfxDriver::GL::GLBufferType;
 using ::GfxDriver::GL::GLIndexBufferShPtr;
 using ::GfxDriver::GL::GLIndexBufferWkPtr;
 using ::GfxDriver::GL::GLIndirectDrawIndexBufferShPtr;
@@ -28,7 +29,6 @@ using ::GfxDriver::GL::GLVertexBufferShPtr;
 using ::GfxDriver::GL::GLVertexBufferWkPtr;
 using ::GfxDriver::GL::IndirectDrawIndexData;
 using ::GfxDriver::GL::IndirectDrawVertexData;
-using ::GfxDriver::GL::ShaderBlockLayoutType;
 
 const std::string BaseQueryLineDataTable::xcoordName = "x";
 const std::string BaseQueryLineDataTable::ycoordName = "y";
@@ -542,7 +542,7 @@ QueryDataType SqlQueryLineDataTableJSON::getAttributeType(
   return convertToQueryDataType(getAttributeGLType(attrName));
 }
 
-GLBufferAttrType SqlQueryLineDataTableJSON::getAttributeGLType(
+BufferAttrType SqlQueryLineDataTableJSON::getAttributeGLType(
     const std::string& attrName) const {
   const auto vbolayout = getVboQueryDataLayout();
   const auto ssbolayout = getSsboQueryDataLayout();
@@ -562,7 +562,7 @@ GLBufferAttrType SqlQueryLineDataTableJSON::getAttributeGLType(
   THROW_RUNTIME_EX(
       createJSONRefError("Cannot get type for \"" + attrName +
                          "\". The attributedoes not exist in the line data."));
-  return GLBufferAttrType::INT;
+  return BufferAttrType::kInt;
 }
 
 GLBufferLayoutShPtr SqlQueryLineDataTableJSON::getAttributeGLDataLayout(
@@ -1178,7 +1178,7 @@ QueryDataType LineDataTable::getAttributeType(const std::string& attrName) const
   return convertToQueryDataType(getAttributeGLType(attrName));
 }
 
-GLBufferAttrType LineDataTable::getAttributeGLType(const std::string& attrName) const {
+BufferAttrType LineDataTable::getAttributeGLType(const std::string& attrName) const {
   // all buffers should have the same set of attributes, so only need to check the first
   // one.
   auto itr = _perGpuData.begin();
@@ -1186,7 +1186,7 @@ GLBufferAttrType LineDataTable::getAttributeGLType(const std::string& attrName) 
 
   _initBuffers(itr->second);
 
-  GLBufferAttrType attrType;
+  BufferAttrType attrType;
   if (itr->second.vbo->hasAttribute(attrName)) {
     attrType = itr->second.vbo->getAttributeType(attrName);
   } else if (itr->second.ssbo->hasAttribute(attrName)) {
@@ -1416,8 +1416,8 @@ LineDataTable::_createVBOData() const {
 
       switch (lineDataColumn->getColumnType()) {
         case QueryDataType::LINE_DOUBLE: {
-          vboLayout->addAttribute(xcoordName, GLBufferAttrType::DOUBLE);
-          vboLayout->addAttribute(ycoordName, GLBufferAttrType::DOUBLE);
+          vboLayout->addAttribute(xcoordName, BufferAttrType::kDouble);
+          vboLayout->addAttribute(ycoordName, BufferAttrType::kDouble);
 
           auto tLineDataColumn =
               dynamic_cast<TDataColumn<ArrayData2d<double>>*>(lineDataColumn.get());
@@ -1451,8 +1451,8 @@ LineDataTable::_createVBOData() const {
 
       switch (lineDataColumn->getColumnType()) {
         case QueryDataType::LINE_DOUBLE: {
-          vboLayout->addAttribute(xcoordName, GLBufferAttrType::DOUBLE);
-          vboLayout->addAttribute(ycoordName, GLBufferAttrType::DOUBLE);
+          vboLayout->addAttribute(xcoordName, BufferAttrType::kDouble);
+          vboLayout->addAttribute(ycoordName, BufferAttrType::kDouble);
 
           auto tLineDataColumn =
               dynamic_cast<TDataColumn<ArrayData2d<double>>*>(lineDataColumn.get());
@@ -1482,7 +1482,7 @@ LineDataTable::_createVBOData() const {
 std::tuple<GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
 LineDataTable::_createSSBOData() const {
   GLShaderBlockLayoutShPtr blockLayoutPtr = std::make_shared<GLShaderBlockLayout>(
-      GLBufferType::SHADER_STORAGE_BUFFER, ShaderBlockLayoutType::STD430);
+      BufferType::kShaderStorageBuffer, ShaderBlockLayoutType::kStd430);
 
   ColumnMap::iterator itr;
 

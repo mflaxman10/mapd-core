@@ -12,7 +12,7 @@ namespace GfxDriver {
 namespace GL {
 
 GLVertexArray::GLVertexArray(const DeviceContext& deviceCtx)
-    : Resource(deviceCtx, ResourceType::kVertexArray), _vao(0), _dirty(false) {
+    : VertexArray(deviceCtx), _vao(0), _dirty(false) {
   _initResource();
 }
 

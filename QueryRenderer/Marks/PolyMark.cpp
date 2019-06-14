@@ -16,10 +16,10 @@ using namespace gl;
 namespace QueryRenderer {
 
 using ::GfxDriver::ShaderStage;
+using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
 using ::GfxDriver::GL::GLIndexBufferShPtr;
 using ::GfxDriver::GL::GLShaderBlockLayout;
 using ::GfxDriver::GL::OpenGLContext;
-using ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap;
 using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 
 namespace {
@@ -463,7 +463,7 @@ void PolyMark::_buildSubroutineBindings(ShaderBuilder& builder,
 void PolyMark::_buildAttrMap(const GpuId& gpuId,
                              const BaseRenderPropertyConstSet& vboProps,
                              ::GfxDriver::GL::GLShader* activeShader,
-                             ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap& attrMap) {
+                             ::GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap) {
   int cnt = 0;
   int vboSize = 0;
   int itrSize = 0;

@@ -38,7 +38,7 @@ GLIndexBuffer::GLIndexBuffer(const DeviceContext& deviceCtx,
                              BufferAccessFreq accessFreq)
     : GLBaseBuffer(deviceCtx,
                    ResourceType::kIndexBuffer,
-                   GLBufferType::INDEX_BUFFER,
+                   BufferType::kIndexBuffer,
                    GL_ELEMENT_ARRAY_BUFFER,
                    GL_ELEMENT_ARRAY_BUFFER_BINDING,
                    accessType,

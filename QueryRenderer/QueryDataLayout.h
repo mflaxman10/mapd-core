@@ -51,8 +51,7 @@ struct QueryDataLayout {
     struct AliasInfoByAliasTag {};
   };
   using TypeConversionFunc =
-      std::function<::GfxDriver::GL::GLBufferAttrType(const std::string&,
-                                                      const SQLTypeInfo&)>;
+      std::function<::GfxDriver::BufferAttrType(const std::string&, const SQLTypeInfo&)>;
 
   enum class LayoutType { INTERLEAVED = 0, SEQUENTIAL };
 
@@ -119,24 +118,22 @@ struct QueryDataLayout {
   void setSpatialProjectionForAttr(const std::string& attr, const bool is_projected);
 
   // query_sql_type_to_render_type is a utility function for
-  // converting SQLTypeInfo objects to GLBufferAttrTypes for rendering.
+  // converting SQLTypeInfo objects to BufferAttrTypes for rendering.
   // This function should be specifically used by all data coming from via
   // a query result set. Data in a result set (or data from in-situ data)
   // is currently always placed into 64-bit chunks, so this function handles
   // that conversion.
   // So, bool -> int64, int -> int64, dict-encoded str -> int64, float->double, etc.
-  static ::GfxDriver::GL::GLBufferAttrType query_sql_type_to_render_type(
+  static ::GfxDriver::BufferAttrType query_sql_type_to_render_type(
       const std::string& attr,
       const SQLTypeInfo& ti);
 
   // this utility conversion function does a default 1-to-1 conversion from SQLTypeInfo
-  // to GLBufferAttrType
+  // to BufferAttrType
   // So, bool->bool, int->int, bigint->int64, float->float, etc.
-  static ::GfxDriver::GL::GLBufferAttrType sql_type_to_render_type(
-      const std::string& attr,
-      const SQLTypeInfo& ti);
-  static SQLTypeInfo render_type_to_sql_type(
-      const ::GfxDriver::GL::GLBufferAttrType gltype);
+  static ::GfxDriver::BufferAttrType sql_type_to_render_type(const std::string& attr,
+                                                             const SQLTypeInfo& ti);
+  static SQLTypeInfo render_type_to_sql_type(const ::GfxDriver::BufferAttrType gltype);
 
   // utility function to get the table and column id from an analyzer expr. One way these
   // ids are potentially used is for string id lookups if the column is a dict-encoded str

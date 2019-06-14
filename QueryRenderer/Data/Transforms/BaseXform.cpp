@@ -42,7 +42,7 @@ QueryDataType BaseXform::getAttributeType(const std::string& attrName) const {
   return convertToQueryDataType(_dataLayoutPtr->getAttrSQLTypeInfoRef(attrName));
 }
 
-::GfxDriver::GL::GLBufferAttrType BaseXform::getAttributeGLType(
+::GfxDriver::BufferAttrType BaseXform::getAttributeGLType(
     const std::string& attrName) const {
   CHECK(_dataLayoutPtr);
   return _dataLayoutPtr->getBufferLayout()->getAttributeType(attrName);

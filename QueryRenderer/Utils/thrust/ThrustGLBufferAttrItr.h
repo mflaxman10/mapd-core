@@ -145,14 +145,14 @@ std::shared_ptr<ThrustVboColumn<T, numElems>> getThrustVboColumn(
   const auto& propInfo = dataLayout->getAttributeInfo(attrName);
   int offset(0), stride(0);
   switch (dataLayout->getLayoutType()) {
-    case ::GfxDriver::GL::GLBufferLayoutType::INTERLEAVED:
+    case ::GfxDriver::BufferLayoutType::kInterleaved:
       offset = propInfo.offset;
       stride = dataLayout->getNumBytesPerItem();
       break;
     default:
       throw std::runtime_error(
           "Cannot build a thrust vbo column iterator from layout of type " +
-          ::GfxDriver::GL::to_string(dataLayout->getLayoutType()));
+          ::GfxDriver::to_string(dataLayout->getLayoutType()));
   }
   const auto numverts = numbytes / dataLayout->getNumBytesPerItem();
   return std::make_shared<ThrustVboColumn<T, numElems>>(
@@ -168,14 +168,14 @@ std::shared_ptr<ThrustVboColumn<T, numElems>> getThrustVboColumnNumRows(
   const auto& propInfo = dataLayout->getAttributeInfo(attrName);
   int offset(0), stride(0);
   switch (dataLayout->getLayoutType()) {
-    case ::GfxDriver::GL::GLBufferLayoutType::INTERLEAVED:
+    case ::GfxDriver::BufferLayoutType::kInterleaved:
       offset = propInfo.offset;
       stride = dataLayout->getNumBytesPerItem();
       break;
     default:
       throw std::runtime_error(
           "Cannot build a thrust vbo column iterator from layout of type " +
-          ::GfxDriver::GL::to_string(dataLayout->getLayoutType()));
+          ::GfxDriver::to_string(dataLayout->getLayoutType()));
   }
   return std::make_shared<ThrustVboColumn<T, numElems>>(
       thrustDataPtr, offset, stride, numRows);

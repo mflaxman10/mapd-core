@@ -12,7 +12,7 @@ namespace GL {
 
 GLBaseBuffer::GLBaseBuffer(const DeviceContext& deviceCtx,
                            ResourceType rsrcType,
-                           GLBufferType type,
+                           BufferType type,
                            GLenum target,
                            GLenum binding,
                            BufferAccessType accessType,

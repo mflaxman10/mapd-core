@@ -347,7 +347,7 @@ const ::GfxDriver::GL::TypeGLShPtr& BaseRenderProperty::getOutTypeGL() const {
 
 void BaseRenderProperty::addToVboAttrMap(
     const GpuId& gpuId,
-    ::GfxDriver::GL::VboLayoutAttrToShaderAttrMap& attrMap) const {
+    ::GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap) const {
   auto itr = _perGpuData.find(gpuId);
 
   CHECK(itr != _perGpuData.end()) << std::string(*this);

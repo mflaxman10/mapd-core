@@ -4,7 +4,7 @@
 #include "../Utils.h"
 #include "BaseXform.h"
 
-using ::GfxDriver::GL::GLBufferAttrType;
+using ::GfxDriver::BufferAttrType;
 
 namespace QueryRenderer {
 
@@ -34,72 +34,72 @@ void validateParserWithDeps(FormulaXformOp* op,
   }
 }
 
-GLBufferAttrType getHigherPriorityGLDataType(const GLBufferAttrType baseDataType,
-                                             const GLBufferAttrType checkDataType) {
+BufferAttrType getHigherPriorityGLDataType(const BufferAttrType baseDataType,
+                                           const BufferAttrType checkDataType) {
   if (baseDataType == checkDataType) {
     return baseDataType;
   }
 
-  if (baseDataType == GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE) {
+  if (baseDataType == BufferAttrType::kCOUNT) {
     return checkDataType;
-  } else if (checkDataType == GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE) {
+  } else if (checkDataType == BufferAttrType::kCOUNT) {
     return baseDataType;
   }
 
   switch (baseDataType) {
-    case GLBufferAttrType::FLOAT:
-      if (checkDataType == GLBufferAttrType::INT ||
-          checkDataType == GLBufferAttrType::UINT) {
-        return GLBufferAttrType::FLOAT;
+    case BufferAttrType::kFloat:
+      if (checkDataType == BufferAttrType::kInt ||
+          checkDataType == BufferAttrType::kUint) {
+        return BufferAttrType::kFloat;
       } else {
-        return GLBufferAttrType::DOUBLE;
+        return BufferAttrType::kDouble;
       }
-    case GLBufferAttrType::DOUBLE:
-      return GLBufferAttrType::DOUBLE;
-    case GLBufferAttrType::INT:
-      if (checkDataType == GLBufferAttrType::UINT) {
+    case BufferAttrType::kDouble:
+      return BufferAttrType::kDouble;
+    case BufferAttrType::kInt:
+      if (checkDataType == BufferAttrType::kUint) {
         // if int < 0, so int64 will hold both
-        return GLBufferAttrType::INT64;
-      } else if (checkDataType == GLBufferAttrType::UINT64) {
-        return GLBufferAttrType::DOUBLE;
-      } else if (checkDataType == GLBufferAttrType::FLOAT ||
-                 checkDataType == GLBufferAttrType::INT64 ||
-                 checkDataType == GLBufferAttrType::DOUBLE) {
+        return BufferAttrType::kInt64;
+      } else if (checkDataType == BufferAttrType::kUint64) {
+        return BufferAttrType::kDouble;
+      } else if (checkDataType == BufferAttrType::kFloat ||
+                 checkDataType == BufferAttrType::kInt64 ||
+                 checkDataType == BufferAttrType::kDouble) {
         return checkDataType;
       }
       break;
-    case GLBufferAttrType::UINT:
-      if (checkDataType == GLBufferAttrType::INT) {
+    case BufferAttrType::kUint:
+      if (checkDataType == BufferAttrType::kInt) {
         // if the int < 0, so int64 will hold both
-        return GLBufferAttrType::INT64;
-      } else if (checkDataType == GLBufferAttrType::FLOAT ||
-                 checkDataType == GLBufferAttrType::INT64 ||
-                 checkDataType == GLBufferAttrType::UINT64 ||
-                 checkDataType == GLBufferAttrType::DOUBLE) {
+        return BufferAttrType::kInt64;
+      } else if (checkDataType == BufferAttrType::kFloat ||
+                 checkDataType == BufferAttrType::kInt64 ||
+                 checkDataType == BufferAttrType::kUint64 ||
+                 checkDataType == BufferAttrType::kDouble) {
         return checkDataType;
       }
       break;
-    case GLBufferAttrType::INT64:
-      if (checkDataType == GLBufferAttrType::INT ||
-          checkDataType == GLBufferAttrType::UINT) {
-        return GLBufferAttrType::INT64;
-      } else if (checkDataType == GLBufferAttrType::FLOAT ||
-                 checkDataType == GLBufferAttrType::DOUBLE) {
-        return GLBufferAttrType::DOUBLE;
-      } else if (checkDataType == GLBufferAttrType::UINT64) {
-        return GLBufferAttrType::DOUBLE;
+    case BufferAttrType::kInt64:
+      if (checkDataType == BufferAttrType::kInt ||
+          checkDataType == BufferAttrType::kUint) {
+        return BufferAttrType::kInt64;
+      } else if (checkDataType == BufferAttrType::kFloat ||
+                 checkDataType == BufferAttrType::kDouble) {
+        return BufferAttrType::kDouble;
+      } else if (checkDataType == BufferAttrType::kUint64) {
+        return BufferAttrType::kDouble;
       }
       break;
-    case GLBufferAttrType::UINT64:
-      if (checkDataType == GLBufferAttrType::INT) {
-        return GLBufferAttrType::DOUBLE;
-      } else if (checkDataType == GLBufferAttrType::UINT) {
-        return GLBufferAttrType::UINT64;
-      } else if (checkDataType == GLBufferAttrType::FLOAT ||
-                 checkDataType == GLBufferAttrType::DOUBLE) {
-        return GLBufferAttrType::DOUBLE;
-      } else if (checkDataType == GLBufferAttrType::INT64) {
-        return GLBufferAttrType::DOUBLE;
+    case BufferAttrType::kUint64:
+      if (checkDataType == BufferAttrType::kInt) {
+        return BufferAttrType::kDouble;
+      } else if (checkDataType == BufferAttrType::kUint) {
+        return BufferAttrType::kUint64;
+      } else if (checkDataType == BufferAttrType::kFloat ||
+                 checkDataType == BufferAttrType::kDouble) {
+        return BufferAttrType::kDouble;
+      } else if (checkDataType == BufferAttrType::kInt64) {
+        return BufferAttrType::kDouble;
       }
       break;
 
@@ -113,18 +113,18 @@ GLBufferAttrType getHigherPriorityGLDataType(const GLBufferAttrType baseDataType
   return baseDataType;
 }
 
-GLBufferAttrType getGLTypeFromValueType(const ::mup::Value& val) {
+BufferAttrType getGLTypeFromValueType(const ::mup::Value& val) {
   auto chartype = val.GetType();
   switch (chartype) {
     case 'i':
-      return GLBufferAttrType::INT;
+      return BufferAttrType::kInt;
     case 'f':
-      return GLBufferAttrType::DOUBLE;
+      return BufferAttrType::kDouble;
     default:
       THROW_RUNTIME_EX("Cannot convert muparserx type to gl type. '" +
                        std::string(&chartype, 1) + "' is not supported.");
   }
-  return GLBufferAttrType::INT;
+  return BufferAttrType::kInt;
 }
 
 }  // namespace
@@ -135,7 +135,7 @@ FormulaXformOp::FormulaXformOp(const XformShPtr& prntXform,
     : XformDepOp(prntXform, CudaMappedBuffers::InputMap(), false)
     , _formulaStr(formulaStr)
     , _dependencies(dependencies)
-    , _cachedOutputType(GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE) {
+    , _cachedOutputType(BufferAttrType::kCOUNT) {
   _validateInputs();
   ::mup::ParserX expParser(::mup::pckCOMMON | ::mup::pckUNIT | ::mup::pckNON_COMPLEX);
   validateParserWithDeps(this, _formulaStr, _dependencies, expParser);
@@ -168,11 +168,11 @@ void FormulaXformOp::setDependency(const XformOpShPtr& op) {
 }
 
 SQLTypeInfo FormulaXformOp::getOutputType() const {
-  return QueryDataLayout::render_type_to_sql_type(getOutputGLType());
+  return QueryDataLayout::render_type_to_sql_type(getOutputBufferAttrType());
 }
 
-GLBufferAttrType FormulaXformOp::getOutputGLType() const {
-  if (_cachedOutputType == GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE) {
+BufferAttrType FormulaXformOp::getOutputBufferAttrType() const {
+  if (_cachedOutputType == BufferAttrType::kCOUNT) {
     ::mup::ParserX p(::mup::pckCOMMON | ::mup::pckUNIT | ::mup::pckNON_COMPLEX);
     ::mup::var_maptype vmap, cmap;
     try {
@@ -201,8 +201,8 @@ GLBufferAttrType FormulaXformOp::getOutputGLType() const {
     std::for_each(vmap.begin(), vmap.end(), [this, &prntXform](const auto& item) {
       const auto opPtr = prntXform->getOutputOp(item.first);
       CHECK(opPtr) << "couldn't find op \"" << item.first << "\"";
-      _cachedOutputType =
-          getHigherPriorityGLDataType(_cachedOutputType, opPtr->getOutputGLType());
+      _cachedOutputType = getHigherPriorityGLDataType(_cachedOutputType,
+                                                      opPtr->getOutputBufferAttrType());
     });
 
     std::for_each(cmap.begin(), cmap.end(), [this](const auto& item) {

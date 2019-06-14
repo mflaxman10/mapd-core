@@ -22,10 +22,11 @@
 
 namespace QueryRenderer {
 
+using ::GfxDriver::BufferAttrType;
+using ::GfxDriver::BufferType;
 using ::GfxDriver::ColorRGBA;
-using ::GfxDriver::GL::GLBufferAttrType;
+using ::GfxDriver::ShaderBlockLayoutType;
 using ::GfxDriver::GL::GLBufferLayoutShPtr;
-using ::GfxDriver::GL::GLBufferType;
 using ::GfxDriver::GL::GLIndexBufferShPtr;
 using ::GfxDriver::GL::GLIndexBufferWkPtr;
 using ::GfxDriver::GL::GLIndirectDrawIndexBufferShPtr;
@@ -44,7 +45,6 @@ using ::GfxDriver::GL::GLVertexBufferShPtr;
 using ::GfxDriver::GL::GLVertexBufferWkPtr;
 using ::GfxDriver::GL::IndirectDrawIndexData;
 using ::GfxDriver::GL::IndirectDrawVertexData;
-using ::GfxDriver::GL::ShaderBlockLayoutType;
 
 namespace {
 std::string build_poly_render_query(const std::string& polyTableName,
@@ -697,7 +697,7 @@ QueryDataType SqlQueryPolyDataTableCache::getAttributeType(
   return convertToQueryDataType(getAttributeGLType(attrName));
 }
 
-GLBufferAttrType SqlQueryPolyDataTableCache::getAttributeGLType(
+BufferAttrType SqlQueryPolyDataTableCache::getAttributeGLType(
     const std::string& attrName) const {
   // all buffers should have the same set of attributes, so only need to check the first
   // one.
@@ -727,7 +727,7 @@ GLBufferAttrType SqlQueryPolyDataTableCache::getAttributeGLType(
 
   THROW_RUNTIME_EX("Cannot get attribute type for \"" + attrName +
                    "\". The attribute does not exist in the poly data.");
-  return GLBufferAttrType::INT;
+  return BufferAttrType::kInt;
 }
 
 GLBufferLayoutShPtr SqlQueryPolyDataTableCache::getAttributeGLDataLayout(
@@ -1109,7 +1109,7 @@ QueryDataType SqlQueryPolyDataTableJSON::getAttributeType(
   return _sqlCache->getAttributeType(attrName);
 }
 
-GLBufferAttrType SqlQueryPolyDataTableJSON::getAttributeGLType(
+BufferAttrType SqlQueryPolyDataTableJSON::getAttributeGLType(
     const std::string& attrName) const {
   if (_usesTmpBuffers || _ctx.isLeafRender()) {
     const auto vbolayout = getVboQueryDataLayout();
@@ -2153,7 +2153,7 @@ QueryDataType PolyDataTable::getAttributeType(const std::string& attrName) const
   return convertToQueryDataType(getAttributeGLType(attrName));
 }
 
-GLBufferAttrType PolyDataTable::getAttributeGLType(const std::string& attrName) const {
+BufferAttrType PolyDataTable::getAttributeGLType(const std::string& attrName) const {
   // all buffers should have the same set of attributes, so only need to check the first
   // one.
   auto itr = _perGpuData.begin();
@@ -2161,7 +2161,7 @@ GLBufferAttrType PolyDataTable::getAttributeGLType(const std::string& attrName) 
 
   _initBuffers(itr->second);
 
-  GLBufferAttrType attrType;
+  BufferAttrType attrType;
   if (itr->second.vbo->hasAttribute(attrName)) {
     attrType = itr->second.vbo->getAttributeType(attrName);
   } else if (itr->second.ssbo->hasAttribute(attrName)) {
@@ -2422,8 +2422,8 @@ PolyDataTable::_createVBOData(
 
       switch (polyDataColumn->getColumnType()) {
         case QueryDataType::POLYGON_DOUBLE: {
-          vboLayout->addAttribute(xcoordName, GLBufferAttrType::DOUBLE);
-          vboLayout->addAttribute(ycoordName, GLBufferAttrType::DOUBLE);
+          vboLayout->addAttribute(xcoordName, BufferAttrType::kDouble);
+          vboLayout->addAttribute(ycoordName, BufferAttrType::kDouble);
 
           auto tPolyDataColumn =
               dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumn.get());
@@ -2459,8 +2459,8 @@ PolyDataTable::_createVBOData(
 
       switch (polyDataColumn->getColumnType()) {
         case QueryDataType::POLYGON_DOUBLE: {
-          vboLayout->addAttribute(xcoordName, GLBufferAttrType::DOUBLE);
-          vboLayout->addAttribute(ycoordName, GLBufferAttrType::DOUBLE);
+          vboLayout->addAttribute(xcoordName, BufferAttrType::kDouble);
+          vboLayout->addAttribute(ycoordName, BufferAttrType::kDouble);
 
           auto tPolyDataColumn =
               dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumn.get());
@@ -2493,7 +2493,7 @@ PolyDataTable::_createVBOData(
 std::tuple<GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
 PolyDataTable::_createSSBOData() const {
   GLShaderBlockLayoutShPtr blockLayoutPtr = std::make_shared<GLShaderBlockLayout>(
-      GLBufferType::SHADER_STORAGE_BUFFER, ShaderBlockLayoutType::STD430);
+      BufferType::kShaderStorageBuffer, ShaderBlockLayoutType::kStd430);
 
   ColumnMap::iterator itr;
 

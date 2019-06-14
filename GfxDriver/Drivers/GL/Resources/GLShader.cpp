@@ -363,12 +363,8 @@ void GLShader::_setupUniformBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
     // the block code
     auto blockItr = _uniformBlockAttrs.insert(
         make_pair(attrBlockName,
-                  std::make_unique<UniformBlockAttrInfo>(myRsrcPtr,
-                                                         attrBlockName,
-                                                         i,
-                                                         bufSz,
-                                                         bindingIndex,
-                                                         ShaderBlockLayoutType::STD140)));
+                  std::make_unique<UniformBlockAttrInfo>(
+                      myRsrcPtr, attrBlockName, i, bufSz, bindingIndex)));
 
     blockItr.first->second->blockLayoutPtr->beginAddingAttrs();
 
@@ -526,14 +522,10 @@ void GLShader::_setupShaderStorageBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
                                                &activeVariableIndices[0]));
 
     // store
-    auto blockItr = _shaderStorageBlockAttrs.insert(make_pair(
-        attrBlockName,
-        std::make_unique<ShaderStorageBlockAttrInfo>(myRsrcPtr,
-                                                     attrBlockName,
-                                                     i,
-                                                     bufferSize,
-                                                     bindingIndex,
-                                                     ShaderBlockLayoutType::STD430)));
+    auto blockItr = _shaderStorageBlockAttrs.insert(
+        make_pair(attrBlockName,
+                  std::make_unique<ShaderStorageBlockAttrInfo>(
+                      myRsrcPtr, attrBlockName, i, bufferSize, bindingIndex)));
 
     // start adding block elements
     blockItr.first->second->blockLayoutPtr->beginAddingAttrs();

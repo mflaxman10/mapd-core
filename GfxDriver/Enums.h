@@ -79,11 +79,78 @@ enum class BufferAccessFreq : uint8_t { kStatic, kDynamic };
  * Texture Sampler controls
  **/
 
-enum class SamplerFilterMode { kNearest, kLinear };
+enum class SamplerFilterMode : uint8_t { kNearest, kLinear };
 
-enum class SamplerMipmapMode { kNearest, kLinear };
+enum class SamplerMipmapMode : uint8_t { kNearest, kLinear };
 
-enum class SamplerWrapMode { kRepeat, kMirrorRepeat, kClampEdge, kClampBorder, kCOUNT };
+enum class SamplerWrapMode : uint8_t {
+  kRepeat,
+  kMirrorRepeat,
+  kClampEdge,
+  kClampBorder,
+  kCOUNT
+};
+
+enum class BufferType : uint8_t {
+  kVertexBuffer,
+  kPixelBuffer2d,
+  kUniformBuffer,
+  kIndexBuffer,
+  kIndirectDrawVertexBuffer,
+  kIndirectDrawIndexBuffer,
+  kShaderStorageBuffer
+};
+
+/**
+ * Buffers and Buffer Attributes
+ **/
+
+enum class BufferAttrType : uint8_t {
+  kUint,
+  kVec2ui,
+  kVec3ui,
+  kVec4ui,
+
+  kInt,
+  kVec2i,
+  kVec3i,
+  kVec4i,
+
+  kFloat,
+  kVec2f,
+  kVec3f,
+  kVec4f,
+
+  kDouble,
+  kVec2d,
+  kVec3d,
+  kVec4d,
+
+  kUint64,
+  kVec2ui64,
+  kVec3ui64,
+  kVec4ui64,
+
+  kInt64,
+  kVec2i64,
+  kVec3i64,
+  kVec4i64,
+
+  kMat3x2f,
+  kMat3x2d,
+
+  kCOUNT
+};
+
+enum class BufferLayoutType : uint8_t { kInterleaved, kSequential, kCustom };
+
+// see: https://www.opengl.org/wiki/Interface_Block_(GLSL)#Memory_layout
+// for a description of the different layout types
+enum class ShaderBlockLayoutType : uint8_t { kStd140, kStd430 };
+
+// Storage qualifiers for interface blocks: see
+// https://www.opengl.org/wiki/Interface_Block_(GLSL)#Syntax
+enum class ShaderBlockStorageQualifierType : uint8_t { kUniform, kBuffer };
 
 /**
  * conversions to string
@@ -96,12 +163,17 @@ std::string to_string(const BufferAccessFreq value);
 std::string to_string(const SamplerFilterMode value);
 std::string to_string(const SamplerMipmapMode value);
 std::string to_string(const SamplerWrapMode value);
+std::string to_string(const BufferLayoutType value);
+std::string to_string(const BufferAttrType value);
+std::string to_string(const ShaderBlockLayoutType value);
+std::string to_string(const ShaderBlockStorageQualifierType value);
 
 /**
  * other useful helpers for enums
  **/
 
 uint32_t pixelFormatDataSize(const PixelFormat pixelFormat);
+BufferAttrType getFltEquivType(const BufferAttrType intype);
 
 }  // namespace GfxDriver
 
@@ -116,5 +188,10 @@ std::ostream& operator<<(std::ostream& os, const GfxDriver::BufferAccessFreq val
 std::ostream& operator<<(std::ostream& os, const GfxDriver::SamplerFilterMode value);
 std::ostream& operator<<(std::ostream& os, const GfxDriver::SamplerMipmapMode value);
 std::ostream& operator<<(std::ostream& os, const GfxDriver::SamplerWrapMode value);
+std::ostream& operator<<(std::ostream& os, const GfxDriver::BufferLayoutType value);
+std::ostream& operator<<(std::ostream& os, const GfxDriver::BufferAttrType value);
+std::ostream& operator<<(std::ostream& os, const GfxDriver::ShaderBlockLayoutType value);
+std::ostream& operator<<(std::ostream& os,
+                         const GfxDriver::ShaderBlockStorageQualifierType value);
 
 #endif  // GFXDRIVER_ENUMS_H

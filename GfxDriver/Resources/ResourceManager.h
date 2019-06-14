@@ -155,12 +155,12 @@ class ResourceManager {
   virtual GL::GLVertexArrayShPtr createVertexArray() = 0;
 
   virtual GL::GLVertexArrayShPtr createVertexArray(
-      const GL::VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
+      const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
       const GL::GLIndexBufferShPtr& iboPtr = nullptr) = 0;
 
   virtual GL::GLVertexArrayShPtr createInstancingVertexArray(
-      const GL::VboLayoutAttrToShaderAttrMap& instancedAttrMap,
-      const GL::VboLayoutAttrToShaderAttrMap& instancesAttrMap,
+      const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
+      const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
       const uint32_t numInstancesPerAttr = 1,
       const GL::GLIndexBufferShPtr& instancedIboPtr = nullptr) = 0;
 

@@ -14,10 +14,11 @@ set(GFXDRIVER_SOURCES
 
 list(APPEND GFXDRIVER_SOURCES
   Resources/AttachmentManager.cpp
+  Resources/Framebuffer.cpp
   Resources/Resource.cpp
   Resources/Texture2d.cpp
   Resources/Texture2dArray.cpp
-  Resources/Framebuffer.cpp)
+  Resources/VertexArray.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
   Colors/BaseColor4f.cpp

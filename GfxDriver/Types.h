@@ -78,9 +78,157 @@ struct TextureSamplerState {
   bool operator!=(const TextureSamplerState& rhs) const;
 };
 
+/*
+ * buffer attribute templated type explicit instantiations
+ */
+
+template <BufferAttrType dataType>
+struct BufferAttrTypeSelector {
+  using type = void;
+  static const int numComponents = 1;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kUint> {
+  using type = unsigned int;
+  static const int numComponents = 1;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec2ui> {
+  using type = unsigned int;
+  static const int numComponents = 2;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec3ui> {
+  using type = unsigned int;
+  static const int numComponents = 3;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec4ui> {
+  using type = unsigned int;
+  static const int numComponents = 4;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kInt> {
+  using type = int;
+  static const int numComponents = 1;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec2i> {
+  using type = int;
+  static const int numComponents = 2;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec3i> {
+  using type = int;
+  static const int numComponents = 3;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec4i> {
+  using type = int;
+  static const int numComponents = 4;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kFloat> {
+  using type = float;
+  static const int numComponents = 1;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec2f> {
+  using type = float;
+  static const int numComponents = 2;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec3f> {
+  using type = float;
+  static const int numComponents = 3;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec4f> {
+  using type = float;
+  static const int numComponents = 4;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kDouble> {
+  using type = double;
+  static const int numComponents = 1;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec2d> {
+  using type = double;
+  static const int numComponents = 2;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec3d> {
+  using type = double;
+  static const int numComponents = 3;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec4d> {
+  using type = double;
+  static const int numComponents = 4;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kUint64> {
+  using type = uint64_t;
+  static const int numComponents = 1;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec2ui64> {
+  using type = uint64_t;
+  static const int numComponents = 2;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec3ui64> {
+  using type = uint64_t;
+  static const int numComponents = 3;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec4ui64> {
+  using type = uint64_t;
+  static const int numComponents = 4;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kInt64> {
+  using type = int64_t;
+  static const int numComponents = 1;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec2i64> {
+  using type = int64_t;
+  static const int numComponents = 2;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec3i64> {
+  using type = int64_t;
+  static const int numComponents = 3;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec4i64> {
+  using type = int64_t;
+  static const int numComponents = 4;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kMat3x2f> {
+  using type = float;
+  static const int numComponents = 6;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kMat3x2d> {
+  using type = double;
+  static const int numComponents = 6;
+};
+
+/*
+ * conversions to string
+ */
+
 std::string to_string(const UniqueResourceId& id);
 
 }  // namespace GfxDriver
+
+/*
+ * streaming
+ */
 
 std::ostream& operator<<(std::ostream& os, const GfxDriver::UniqueResourceId& value);
 

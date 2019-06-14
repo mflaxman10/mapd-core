@@ -29,7 +29,7 @@ void thrust::ThrustOpEvaluator::runOp(std::shared_ptr<ThrustOpEvaluator>& op_eva
   std::shared_ptr<thrust::ThrustVboColumn<int64_t>> keycol;
   if (invalidkey && inputinfo.dataLayout->hasAttribute("key") &&
       inputinfo.dataLayout->getAttributeType("key") ==
-          ::GfxDriver::GL::GLBufferAttrType::INT64) {
+          ::GfxDriver::BufferAttrType::kInt64) {
     keycol = thrust::getThrustVboColumn<int64_t>(
         dataPtr, bytestouse, "key", inputinfo.dataLayout);
   }

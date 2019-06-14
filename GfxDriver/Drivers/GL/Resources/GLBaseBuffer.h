@@ -11,7 +11,7 @@ class GLBaseBuffer : public Resource {
  public:
   explicit GLBaseBuffer(const DeviceContext& deviceCtx,
                         ResourceType rsrcType,
-                        GLBufferType bufferType,
+                        BufferType bufferType,
                         gl::GLenum target = gl::GL_ARRAY_BUFFER,
                         gl::GLenum binding = gl::GL_ARRAY_BUFFER_BINDING,
                         BufferAccessType accessType = BufferAccessType::kHostVisible,
@@ -19,7 +19,7 @@ class GLBaseBuffer : public Resource {
   ~GLBaseBuffer() override;
 
   ResourceHandle getResourceHandle() const final { return _bufferId; }
-  GLBufferType getType() const { return _type; }
+  BufferType getType() const { return _type; }
 
   uint64_t getNumBytes() const { return _numBytes; }
 
@@ -35,7 +35,7 @@ class GLBaseBuffer : public Resource {
   void _cleanupResource() override;
   void _makeEmpty() override;
 
-  GLBufferType _type;
+  BufferType _type;
   gl::GLuint _bufferId;
   gl::GLenum _target;
   gl::GLenum _binding;

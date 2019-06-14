@@ -2,28 +2,23 @@
 #define GFXDRIVER_GL_RESOURCES_GLVERTEXARRAY_H_
 
 #include <map>
-#include <set>
 #include <string>
-#include <vector>
+
 #include "GLResource.h"
 #include "Types.h"
+
+#include <GfxDriver/Resources/VertexArray.h>
 
 namespace GfxDriver {
 namespace GL {
 
-typedef std::pair<std::string, std::string> VboAttrToShaderAttrPair;
-using VboAttrToShaderAttrList = std::vector<VboAttrToShaderAttrPair>;
-typedef std::pair<GLVertexBufferShPtr, GLBufferLayoutShPtr> VboAndLayoutPair;
-typedef std::pair<GLVertexBufferWkPtr, GLBufferLayoutWkPtr> VboAndLayoutWkPair;
-typedef std::map<VboAndLayoutPair, VboAttrToShaderAttrList> VboLayoutAttrToShaderAttrMap;
-
-class GLVertexArray : public Resource {
+class GLVertexArray : public VertexArray {
  public:
   ~GLVertexArray() override;
 
-  uint32_t numVertices() const { return _numVerticesCache.count; }
-  uint32_t numIndices() const;
-  uint32_t numInstances() const { return _numInstancesCache.count; }
+  uint32_t numVertices() const final { return _numVerticesCache.count; }
+  uint32_t numIndices() const final;
+  uint32_t numInstances() const final { return _numInstancesCache.count; }
 
   bool isInstanced() const { return _numInstancesCache.count > 0; }
 
@@ -50,7 +45,7 @@ class GLVertexArray : public Resource {
   GLVertexBufferShPtr getLastBoundVbo() const { return _boundVboPtr.first.lock(); }
   GLIndexBufferShPtr getLastBoundIbo() const { return _boundIboPtr.getSharedPtr(); }
 
-  bool isDirty() const { return _dirty; }
+  bool isDirty() const final { return _dirty; }
 
  private:
   explicit GLVertexArray(const DeviceContext& DeviceCtx);

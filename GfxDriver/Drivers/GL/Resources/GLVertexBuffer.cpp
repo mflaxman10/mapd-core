@@ -12,7 +12,7 @@ GLVertexBuffer::GLVertexBuffer(const DeviceContext& deviceCtx,
                                BufferAccessFreq accessFreq)
     : GLLayoutBuffer<GLBaseBufferLayout>(deviceCtx,
                                          ResourceType::kVertexBuffer,
-                                         GLBufferType::VERTEX_BUFFER,
+                                         BufferType::kVertexBuffer,
                                          GL_ARRAY_BUFFER,
                                          GL_ARRAY_BUFFER_BINDING,
                                          accessType,

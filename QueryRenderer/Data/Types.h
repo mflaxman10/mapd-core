@@ -141,7 +141,7 @@ struct TypeToQueryDataTypeSelector<std::string> {
 };
 
 bool isArithmeticQueryDataType(const QueryDataType type);
-QueryDataType convertToQueryDataType(const ::GfxDriver::GL::GLBufferAttrType gltype);
+QueryDataType convertToQueryDataType(const ::GfxDriver::BufferAttrType gltype);
 QueryDataType convertToQueryDataType(const SQLTypeInfo& typeinfo);
 
 template <QueryDataType dataType>

@@ -49,8 +49,7 @@ class ThrustProjectionTransform {
     // TODO(croot): remove the hardcoded "key" and put it in a const somewhere, and remove
     // all references of hardcoded "key" attrname
     if (invalidkey && data_layout_ptr->hasAttribute("key") &&
-        data_layout_ptr->getAttributeType("key") ==
-            ::GfxDriver::GL::GLBufferAttrType::INT64) {
+        data_layout_ptr->getAttributeType("key") == ::GfxDriver::BufferAttrType::kInt64) {
       key_col =
           getThrustVboColumn<int64_t>(cuda_thrust_ptr, num_bytes, "key", data_layout_ptr);
     }

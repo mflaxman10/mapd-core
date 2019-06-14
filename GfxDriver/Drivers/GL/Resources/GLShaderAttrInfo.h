@@ -81,7 +81,7 @@ struct UniformImageLoadStoreAttr : UniformAttrInfo {
 
 // common base class for both UBOs and SSBOs
 struct ShaderBlockAttrInfo {
-  GLBufferType bufferType;
+  BufferType bufferType;
   std::string blockName;
   gl::GLint blockIndex;
   gl::GLint bufferSize;
@@ -89,14 +89,13 @@ struct ShaderBlockAttrInfo {
   std::unordered_map<std::string, std::unique_ptr<UniformAttrInfo>> activeAttrs;
   GLShaderBlockLayoutShPtr blockLayoutPtr;
 
-  ShaderBlockAttrInfo(
-      const GLBufferType bufferType,
-      const GLShaderShPtr& shaderPtr,
-      const std::string& blockName,
-      const gl::GLint blockIndex,
-      const gl::GLint bufferSize,
-      const gl::GLint bufferBindingIndex,
-      const ShaderBlockLayoutType layoutType = ShaderBlockLayoutType::PACKED);
+  ShaderBlockAttrInfo(const BufferType bufferType,
+                      const GLShaderShPtr& shaderPtr,
+                      const std::string& blockName,
+                      const gl::GLint blockIndex,
+                      const gl::GLint bufferSize,
+                      const gl::GLint bufferBindingIndex,
+                      const ShaderBlockLayoutType layoutType);
 
   void setBufferBinding(const gl::GLuint programId, const gl::GLint bindingIndex);
   void bindBuffer(const gl::GLuint bufferId);
@@ -112,38 +111,34 @@ struct ShaderBlockAttrInfo {
 
 // subclass for UBOs
 struct UniformBlockAttrInfo : ShaderBlockAttrInfo {
-  UniformBlockAttrInfo(
-      const GLShaderShPtr& shaderPtr,
-      const std::string& blockName,
-      const gl::GLint blockIndex,
-      const gl::GLint bufferSize,
-      const gl::GLint bufferBindingIndex,
-      const ShaderBlockLayoutType layoutType = ShaderBlockLayoutType::PACKED)
-      : ShaderBlockAttrInfo(GLBufferType::UNIFORM_BUFFER,
+  UniformBlockAttrInfo(const GLShaderShPtr& shaderPtr,
+                       const std::string& blockName,
+                       const gl::GLint blockIndex,
+                       const gl::GLint bufferSize,
+                       const gl::GLint bufferBindingIndex)
+      : ShaderBlockAttrInfo(BufferType::kUniformBuffer,
                             shaderPtr,
                             blockName,
                             blockIndex,
                             bufferSize,
                             bufferBindingIndex,
-                            layoutType) {}
+                            ShaderBlockLayoutType::kStd140) {}
 };
 
 // subclass for SSBOs
 struct ShaderStorageBlockAttrInfo : ShaderBlockAttrInfo {
-  ShaderStorageBlockAttrInfo(
-      const GLShaderShPtr& shaderPtr,
-      const std::string& blockName,
-      const gl::GLint blockIndex,
-      const gl::GLint bufferSize,
-      const gl::GLint bufferBindingIndex,
-      const ShaderBlockLayoutType layoutType = ShaderBlockLayoutType::STD430)
-      : ShaderBlockAttrInfo(GLBufferType::SHADER_STORAGE_BUFFER,
+  ShaderStorageBlockAttrInfo(const GLShaderShPtr& shaderPtr,
+                             const std::string& blockName,
+                             const gl::GLint blockIndex,
+                             const gl::GLint bufferSize,
+                             const gl::GLint bufferBindingIndex)
+      : ShaderBlockAttrInfo(BufferType::kShaderStorageBuffer,
                             shaderPtr,
                             blockName,
                             blockIndex,
                             bufferSize,
                             bufferBindingIndex,
-                            layoutType) {}
+                            ShaderBlockLayoutType::kStd430) {}
 };
 
 struct UniformSubroutineAttrInfo : UniformAttrInfo {

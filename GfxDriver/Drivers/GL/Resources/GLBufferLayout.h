@@ -20,7 +20,7 @@ namespace GL {
 
 struct GLBufferAttrInfo {
   std::string name;
-  GLBufferAttrType type;
+  BufferAttrType type;
   BaseTypeGL* typeInfo;
   uint64_t stride;
   uint64_t offset;
@@ -32,7 +32,7 @@ struct GLBufferAttrInfo {
       , stride(other.stride)
       , offset(other.offset) {}
   GLBufferAttrInfo(const std::string& name,
-                   GLBufferAttrType type,
+                   BufferAttrType type,
                    BaseTypeGL* typeInfo,
                    uint64_t stride,
                    uint64_t offset)
@@ -51,19 +51,19 @@ struct GLBufferAttrInfo {
 class GLBaseBufferLayout {
  public:
   GLBaseBufferLayout(const GLBaseBufferLayout& layout);
-  GLBaseBufferLayout(GLBufferLayoutType layoutType);
+  GLBaseBufferLayout(BufferLayoutType layoutType);
   virtual ~GLBaseBufferLayout() {}
 
   static void initializeAttributeTypes();
 
-  GLBufferLayoutType getLayoutType() const { return _layoutType; }
+  BufferLayoutType getLayoutType() const { return _layoutType; }
   virtual uint64_t getNumBytesPerItem() const { return _itemByteSize; }
 
   bool hasAttribute(const std::string& attrName) const;
 
   TypeGLShPtr getAttributeTypeGL(const std::string& attrName) const;
 
-  GLBufferAttrType getAttributeType(const std::string& attrName) const;
+  BufferAttrType getAttributeType(const std::string& attrName) const;
 
   const GLBufferAttrInfo& getAttributeInfo(const std::string& attrName) const;
   int getAttributeByteOffset(const std::string& attrName) const;
@@ -96,26 +96,25 @@ class GLBaseBufferLayout {
 
   using BufferAttrMap_by_name = BufferAttrMap::index<name>::type;
 
-  GLBufferLayoutType _layoutType;
+  BufferLayoutType _layoutType;
   BufferAttrMap _attrMap;
 
   uint64_t _itemByteSize;
 
-  static std::array<TypeGLUqPtr,
-                    static_cast<uint32_t>(GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE)>
+  static std::array<TypeGLUqPtr, static_cast<uint32_t>(BufferAttrType::kCOUNT)>
       attrTypeInfo;
-  static GLBufferAttrType getBufferAttrType(const uint32_t a,
-                                            const uint32_t numComponents = 1);
-  static GLBufferAttrType getBufferAttrType(const int32_t a,
-                                            const uint32_t numComponents = 1);
-  static GLBufferAttrType getBufferAttrType(const float a,
-                                            const uint32_t numComponents = 1);
-  static GLBufferAttrType getBufferAttrType(const double a,
-                                            const uint32_t numComponents = 1);
-  static GLBufferAttrType getBufferAttrType(const uint64_t a,
-                                            const uint32_t numComponents = 1);
-  static GLBufferAttrType getBufferAttrType(const int64_t a,
-                                            const uint32_t numComponents = 1);
+  static BufferAttrType getBufferAttrType(const uint32_t a,
+                                          const uint32_t numComponents = 1);
+  static BufferAttrType getBufferAttrType(const int32_t a,
+                                          const uint32_t numComponents = 1);
+  static BufferAttrType getBufferAttrType(const float a,
+                                          const uint32_t numComponents = 1);
+  static BufferAttrType getBufferAttrType(const double a,
+                                          const uint32_t numComponents = 1);
+  static BufferAttrType getBufferAttrType(const uint64_t a,
+                                          const uint32_t numComponents = 1);
+  static BufferAttrType getBufferAttrType(const int64_t a,
+                                          const uint32_t numComponents = 1);
 
  private:
   virtual void bindToShader(GLShader* activeShader,
@@ -132,11 +131,11 @@ class GLBaseBufferLayout {
 class GLCustomBufferLayout : public GLBaseBufferLayout {
  public:
   GLCustomBufferLayout(const GLCustomBufferLayout& layout) : GLBaseBufferLayout(layout) {}
-  GLCustomBufferLayout() : GLBaseBufferLayout(GLBufferLayoutType::CUSTOM) {}
+  GLCustomBufferLayout() : GLBaseBufferLayout(BufferLayoutType::kCustom) {}
   ~GLCustomBufferLayout() override {}
 
   void addAttribute(const std::string& attrName,
-                    GLBufferAttrType type,
+                    BufferAttrType type,
                     uint64_t stride,
                     uint64_t offset);
 
@@ -156,9 +155,9 @@ class GLInterleavedBufferLayout : public GLBaseBufferLayout {
  public:
   GLInterleavedBufferLayout(const GLInterleavedBufferLayout& layout)
       : GLBaseBufferLayout(layout) {}
-  GLInterleavedBufferLayout() : GLBaseBufferLayout(GLBufferLayoutType::INTERLEAVED) {}
+  GLInterleavedBufferLayout() : GLBaseBufferLayout(BufferLayoutType::kInterleaved) {}
 
-  void addAttribute(const std::string& attrName, const GLBufferAttrType type);
+  void addAttribute(const std::string& attrName, const BufferAttrType type);
 
   template <typename T, uint32_t numComponents = 1>
   void addAttribute(const std::string& attrName) {
@@ -166,7 +165,7 @@ class GLInterleavedBufferLayout : public GLBaseBufferLayout {
                       "GLInterleavedBufferLayout::addAttribute(): attribute " + attrName +
                           " already exists in the layout.");
 
-    GLBufferAttrType type = getBufferAttrType(T(0), numComponents);
+    BufferAttrType type = getBufferAttrType(T(0), numComponents);
     int enumVal = static_cast<int>(type);
 
     _attrMap.emplace_back(attrName, type, attrTypeInfo[enumVal].get(), -1, _itemByteSize);
@@ -187,9 +186,9 @@ class GLSequentialBufferLayout : public GLBaseBufferLayout {
  public:
   GLSequentialBufferLayout(const GLSequentialBufferLayout& layout)
       : GLBaseBufferLayout(layout) {}
-  GLSequentialBufferLayout() : GLBaseBufferLayout(GLBufferLayoutType::SEQUENTIAL) {}
+  GLSequentialBufferLayout() : GLBaseBufferLayout(BufferLayoutType::kSequential) {}
 
-  void addAttribute(const std::string& attrName, GLBufferAttrType type);
+  void addAttribute(const std::string& attrName, BufferAttrType type);
 
   template <typename T, int numComponents = 1>
   void addAttribute(const std::string& attrName) {
@@ -197,7 +196,7 @@ class GLSequentialBufferLayout : public GLBaseBufferLayout {
                       "GLSequentialBufferLayout::addAttribute(): attribute " + attrName +
                           " already exists in the layout.");
 
-    GLBufferAttrType type = getBufferAttrType(T(0), numComponents);
+    BufferAttrType type = getBufferAttrType(T(0), numComponents);
     int enumVal = static_cast<int>(type);
     _attrMap.emplace_back(attrName,
                           type,

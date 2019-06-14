@@ -8,7 +8,7 @@
 
 namespace QueryRenderer {
 
-using GfxDriver::GL::GLBufferAttrType;
+using GfxDriver::BufferAttrType;
 using GfxDriver::GL::GLBufferLayoutShPtr;
 using GfxDriver::GL::GLInterleavedBufferLayout;
 using GfxDriver::GL::GLSequentialBufferLayout;
@@ -17,25 +17,25 @@ using GfxDriver::GL::GLShaderBlockLayoutShPtr;
 
 const std::string QueryDataLayout::dummyPrefix = "_dummy";
 
-GLBufferAttrType QueryDataLayout::query_sql_type_to_render_type(const std::string& attr,
-                                                                const SQLTypeInfo& ti) {
+BufferAttrType QueryDataLayout::query_sql_type_to_render_type(const std::string& attr,
+                                                              const SQLTypeInfo& ti) {
   if (ti.is_array()) {
     // @TODO simon.eves
     // only those array sub-types necessary for geo tables
     if (ti.get_subtype() == SQLTypes::kINT) {
       // ring sizes array is INT
-      return GLBufferAttrType::INT64;
+      return BufferAttrType::kInt64;
     } else if (ti.get_subtype() == SQLTypes::kTINYINT ||
                ti.get_subtype() == SQLTypes::kDOUBLE) {
       // coords arrays are TINYINT
       // bounds arrays are DOUBLE
-      return GLBufferAttrType::DOUBLE;
+      return BufferAttrType::kDouble;
     }
   }
   if (ti.is_fp()) {
-    return GLBufferAttrType::DOUBLE;
+    return BufferAttrType::kDouble;
   } else if (ti.is_integer() || ti.is_boolean() || ti.is_decimal()) {
-    return GLBufferAttrType::INT64;
+    return BufferAttrType::kInt64;
   } else if (ti.is_string()) {
     if (ti.get_compression() != kENCODING_DICT) {
       throw std::runtime_error("The attr \"" + attr + "\" has a sql type of " +
@@ -43,35 +43,35 @@ GLBufferAttrType QueryDataLayout::query_sql_type_to_render_type(const std::strin
                                " which is not supported in render queries. String "
                                "columns must be dictionary encoded.");
     }
-    return GLBufferAttrType::INT64;
+    return BufferAttrType::kInt64;
   }
   if (!IS_GEO(ti.get_type())) {
     throw std::runtime_error("The attr \"" + attr + "\" has a sql type of " +
                              ti.get_type_name() +
                              " which is not supported in render queries.");
   }
-  return GLBufferAttrType::INT64;
+  return BufferAttrType::kInt64;
 }
 
-GLBufferAttrType QueryDataLayout::sql_type_to_render_type(const std::string& attr,
-                                                          const SQLTypeInfo& ti) {
+BufferAttrType QueryDataLayout::sql_type_to_render_type(const std::string& attr,
+                                                        const SQLTypeInfo& ti) {
   if (ti.is_string()) {
     CHECK_EQ(kENCODING_DICT, ti.get_compression());
-    return GLBufferAttrType::INT64;
+    return BufferAttrType::kInt64;
   }
   CHECK(!ti.is_array());
   switch (ti.get_type()) {
     case kBOOLEAN:
     case kSMALLINT:
     case kINT:
-      return GLBufferAttrType::INT;
+      return BufferAttrType::kInt;
     case kDECIMAL:
     case kBIGINT:
-      return GLBufferAttrType::INT64;
+      return BufferAttrType::kInt64;
     case kFLOAT:
-      return GLBufferAttrType::FLOAT;
+      return BufferAttrType::kFloat;
     case kDOUBLE:
-      return GLBufferAttrType::DOUBLE;
+      return BufferAttrType::kDouble;
     default:
       throw std::runtime_error("The attr \"" + attr + "\" has a sql type of " +
                                ti.get_type_name() +
@@ -79,44 +79,44 @@ GLBufferAttrType QueryDataLayout::sql_type_to_render_type(const std::string& att
   }
 }
 
-SQLTypeInfo QueryDataLayout::render_type_to_sql_type(const GLBufferAttrType gltype) {
+SQLTypeInfo QueryDataLayout::render_type_to_sql_type(const BufferAttrType gltype) {
   switch (gltype) {
-    case GLBufferAttrType::UINT:
-    case GLBufferAttrType::INT:
+    case BufferAttrType::kUint:
+    case BufferAttrType::kInt:
       return SQLTypeInfo(kINT, true);
-    case GLBufferAttrType::VEC2UI:
-    case GLBufferAttrType::VEC3UI:
-    case GLBufferAttrType::VEC4UI:
-    case GLBufferAttrType::VEC2I:
-    case GLBufferAttrType::VEC3I:
-    case GLBufferAttrType::VEC4I:
+    case BufferAttrType::kVec2ui:
+    case BufferAttrType::kVec3ui:
+    case BufferAttrType::kVec4ui:
+    case BufferAttrType::kVec2i:
+    case BufferAttrType::kVec3i:
+    case BufferAttrType::kVec4i:
       return SQLTypeInfo(kARRAY, 0, 0, true, kENCODING_NONE, 0, kINT);
-    case GLBufferAttrType::FLOAT:
+    case BufferAttrType::kFloat:
       return SQLTypeInfo(kFLOAT, true);
-    case GLBufferAttrType::VEC2F:
-    case GLBufferAttrType::VEC3F:
-    case GLBufferAttrType::VEC4F:
+    case BufferAttrType::kVec2f:
+    case BufferAttrType::kVec3f:
+    case BufferAttrType::kVec4f:
       return SQLTypeInfo(kARRAY, 0, 0, true, kENCODING_NONE, 0, kFLOAT);
-    case GLBufferAttrType::DOUBLE:
+    case BufferAttrType::kDouble:
       return SQLTypeInfo(kDOUBLE, true);
-    case GLBufferAttrType::VEC2D:
-    case GLBufferAttrType::VEC3D:
-    case GLBufferAttrType::VEC4D:
+    case BufferAttrType::kVec2d:
+    case BufferAttrType::kVec3d:
+    case BufferAttrType::kVec4d:
       return SQLTypeInfo(kARRAY, 0, 0, true, kENCODING_NONE, 0, kDOUBLE);
-    case GLBufferAttrType::UINT64:
-    case GLBufferAttrType::INT64:
+    case BufferAttrType::kUint64:
+    case BufferAttrType::kInt64:
       return SQLTypeInfo(kBIGINT, true);
-    case GLBufferAttrType::VEC2UI64:
-    case GLBufferAttrType::VEC3UI64:
-    case GLBufferAttrType::VEC4UI64:
-    case GLBufferAttrType::VEC2I64:
-    case GLBufferAttrType::VEC3I64:
-    case GLBufferAttrType::VEC4I64:
+    case BufferAttrType::kVec2ui64:
+    case BufferAttrType::kVec3ui64:
+    case BufferAttrType::kVec4ui64:
+    case BufferAttrType::kVec2i64:
+    case BufferAttrType::kVec3i64:
+    case BufferAttrType::kVec4i64:
       return SQLTypeInfo(kARRAY, 0, 0, true, kENCODING_NONE, 0, kBIGINT);
-    case GLBufferAttrType::MAT3x2F:
-    case GLBufferAttrType::MAT3x2D:
+    case BufferAttrType::kMat3x2f:
+    case BufferAttrType::kMat3x2d:
       CHECK(false) << "MAT3x2F/D not supported as an SQLType";
-    case GLBufferAttrType::MAX_GL_BUFFER_ATTR_TYPE:
+    case BufferAttrType::kCOUNT:
       CHECK(false);
   }
   CHECK(false) << "unsupported gltype: " << gltype;
@@ -256,13 +256,12 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
         for (const auto& attrinfo : _aliasInfoMap) {
           auto gltype = convfunc(attrinfo.attrAlias, attrinfo.typeInfo);
           if (attrinfo.typeInfo.is_array()) {
-            CHECK(gltype == GLBufferAttrType::INT64 ||
-                  gltype == GLBufferAttrType::DOUBLE);
-            layout->addAttribute(attrinfo.attrAlias + "_ptr", GLBufferAttrType::UINT64);
-            layout->addAttribute(attrinfo.attrAlias + "_idx", GLBufferAttrType::UINT64);
-          } else if (gltype == GLBufferAttrType::INT64) {
+            CHECK(gltype == BufferAttrType::kInt64 || gltype == BufferAttrType::kDouble);
+            layout->addAttribute(attrinfo.attrAlias + "_ptr", BufferAttrType::kUint64);
+            layout->addAttribute(attrinfo.attrAlias + "_idx", BufferAttrType::kUint64);
+          } else if (gltype == BufferAttrType::kInt64) {
             layout->addAttribute(attrinfo.attrAlias, gltype);
-          } else if (gltype == GLBufferAttrType::UINT64) {
+          } else if (gltype == BufferAttrType::kUint64) {
             layout->addAttribute(attrinfo.attrAlias, gltype);
           } else {
             layout->addAttribute(attrinfo.attrAlias, gltype);
@@ -276,13 +275,12 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
         for (const auto& attrinfo : _aliasInfoMap) {
           auto gltype = convfunc(attrinfo.attrAlias, attrinfo.typeInfo);
           if (attrinfo.typeInfo.is_array()) {
-            CHECK(gltype == GLBufferAttrType::INT64 ||
-                  gltype == GLBufferAttrType::DOUBLE);
-            layout->addAttribute(attrinfo.attrAlias + "_ptr", GLBufferAttrType::UINT64);
-            layout->addAttribute(attrinfo.attrAlias + "_idx", GLBufferAttrType::UINT64);
-          } else if (gltype == GLBufferAttrType::INT64) {
+            CHECK(gltype == BufferAttrType::kInt64 || gltype == BufferAttrType::kDouble);
+            layout->addAttribute(attrinfo.attrAlias + "_ptr", BufferAttrType::kUint64);
+            layout->addAttribute(attrinfo.attrAlias + "_idx", BufferAttrType::kUint64);
+          } else if (gltype == BufferAttrType::kInt64) {
             layout->addAttribute(attrinfo.attrAlias, gltype);
-          } else if (gltype == GLBufferAttrType::UINT64) {
+          } else if (gltype == BufferAttrType::kUint64) {
             layout->addAttribute(attrinfo.attrAlias, gltype);
           } else {
             layout->addAttribute(attrinfo.attrAlias, gltype);
@@ -300,9 +298,9 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
 
 GLShaderBlockLayoutShPtr QueryDataLayout::convertToSSBOLayout() {
   if (!_convertedLayout) {
-    _convertedLayout = std::make_shared<GLShaderBlockLayout>(
-        GfxDriver::GL::GLBufferType::SHADER_STORAGE_BUFFER,
-        GfxDriver::GL::ShaderBlockLayoutType::STD430);
+    _convertedLayout =
+        std::make_shared<GLShaderBlockLayout>(GfxDriver::BufferType::kShaderStorageBuffer,
+                                              GfxDriver::ShaderBlockLayoutType::kStd430);
     GLShaderBlockLayout* layout =
         dynamic_cast<GLShaderBlockLayout*>(_convertedLayout.get());
 
@@ -310,10 +308,10 @@ GLShaderBlockLayoutShPtr QueryDataLayout::convertToSSBOLayout() {
     for (const auto& attrinfo : _aliasInfoMap) {
       auto gltype = convfunc(attrinfo.attrAlias, attrinfo.typeInfo);
       CHECK(!attrinfo.typeInfo.is_array());
-      if (gltype == GLBufferAttrType::INT64) {
-        layout->addAttribute(attrinfo.attrAlias, GLBufferAttrType::INT64);
-      } else if (gltype == GLBufferAttrType::UINT64) {
-        layout->addAttribute(attrinfo.attrAlias, GLBufferAttrType::UINT64);
+      if (gltype == BufferAttrType::kInt64) {
+        layout->addAttribute(attrinfo.attrAlias, BufferAttrType::kInt64);
+      } else if (gltype == BufferAttrType::kUint64) {
+        layout->addAttribute(attrinfo.attrAlias, BufferAttrType::kUint64);
       } else {
         layout->addAttribute(attrinfo.attrAlias, gltype);
       }

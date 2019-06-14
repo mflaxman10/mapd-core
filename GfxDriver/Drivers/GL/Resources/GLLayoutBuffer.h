@@ -26,8 +26,8 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
                     const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
   TypeGLShPtr getAttributeTypeGL(const std::string& attrName,
                                  const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
-  GLBufferAttrType getAttributeType(const std::string& attrName,
-                                    const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
+  BufferAttrType getAttributeType(const std::string& attrName,
+                                  const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
 
   uint32_t getNumBufferLayouts() const { return _layoutMap.size(); }
   bool hasBufferLayout(const GLBufferLayoutShPtr& layoutPtr) const;
@@ -57,7 +57,7 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
   explicit GLLayoutManagerBuffer(
       const DeviceContext& deviceCtx,
       ResourceType rsrcType,
-      GLBufferType type,
+      BufferType type,
       gl::GLenum target = gl::GL_ARRAY_BUFFER,
       gl::GLenum binding = gl::GL_ARRAY_BUFFER_BINDING,
       BufferAccessType accessType = BufferAccessType::kHostVisible,
@@ -190,7 +190,7 @@ class GLLayoutBuffer : public GLLayoutManagerBuffer {
  protected:
   explicit GLLayoutBuffer(const DeviceContext& deviceCtx,
                           ResourceType rsrcType,
-                          GLBufferType type,
+                          BufferType type,
                           gl::GLenum target = gl::GL_ARRAY_BUFFER,
                           gl::GLenum binding = gl::GL_ARRAY_BUFFER_BINDING,
                           BufferAccessType accessType = BufferAccessType::kHostVisible,

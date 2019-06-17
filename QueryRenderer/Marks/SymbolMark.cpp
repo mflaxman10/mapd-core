@@ -115,9 +115,9 @@ void buildInstancedGeomData(
     rectLayoutPtr->addAttribute<float>("u");
     rectLayoutPtr->addAttribute<float>("v");
 
-    const auto rect_data_num_bytes = rectData.size() * sizeof(float);
-    instancedGeomVboPtr = rsrcMgr.createVertexBuffer(rect_data_num_bytes);
-    instancedGeomVboPtr->create(&rectData[0], rect_data_num_bytes, rectLayoutPtr);
+    instancedGeomVboPtr = rsrcMgr.createVertexBuffer();
+    instancedGeomVboPtr->create(
+        &rectData[0], rectData.size() * sizeof(float), rectLayoutPtr);
 
     instancedGeomIboPtr = rsrcMgr.createIndexBuffer(rectIbo);
   }

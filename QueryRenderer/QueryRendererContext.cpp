@@ -6,6 +6,8 @@
 #include "Rendering/QueryRenderCompositor.h"
 #include "Scales/BaseScale.h"
 
+#include <GfxDriver/Resources/ResourceManager.h>
+
 #include <png.h>
 #include <cstring>
 #include <thread>
@@ -238,6 +240,46 @@ const MarkConfigVector QueryRendererContext::getMarkConfigsForPassIdx(
 
 size_t QueryRendererContext::getNumTotalMarks() const {
   return _markConfigs.size();
+}
+
+void QueryRendererContext::buildMarkShaders(
+    BaseMark& mark,
+    const MarkGpuResourceSlot slot,
+    GfxDriver::ShaderManager::BuilderShPtrVector builders) const {
+  GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, false);
+  for (auto& itr : mark._perGpuData) {
+    auto& qrmGpuData = itr.second.getRootPerGpuData();
+    ctx_guard.activate(&qrmGpuData.getDeviceContext());
+    auto shader = qrmGpuData.getResourceManager().createShader(builders);
+    switch (slot) {
+      case MarkGpuResourceSlot::kFill:
+        itr.second.shaderPtr = std::move(shader);
+        break;
+      case MarkGpuResourceSlot::kStroke:
+        itr.second.strokeShaderPtr = std::move(shader);
+        break;
+      case MarkGpuResourceSlot::kFillExtra:
+        itr.second.extraFillShaders.push_back(std::move(shader));
+        break;
+      case MarkGpuResourceSlot::kStrokeExtra:
+        itr.second.extraStrokeShaders.push_back(std::move(shader));
+        break;
+      default:
+        CHECK(false);
+    }
+  }
+}
+
+void QueryRendererContext::clearMarkShaders(BaseMark& mark) const {
+  GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, false);
+  for (auto& itr : mark._perGpuData) {
+    auto& qrmGpuData = itr.second.getRootPerGpuData();
+    ctx_guard.activate(&qrmGpuData.getDeviceContext());
+    itr.second.shaderPtr = nullptr;
+    itr.second.strokeShaderPtr = nullptr;
+    itr.second.extraFillShaders.clear();
+    itr.second.extraStrokeShaders.clear();
+  }
 }
 
 namespace {

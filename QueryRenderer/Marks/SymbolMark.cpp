@@ -750,51 +750,44 @@ void SymbolMark::_updateShader() {
   //      shader and have a `shapeu` vertex attribute, the second shader will be the
   //      shader that generates geometry for all the other symbol shapes
 
-  GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
-  for (auto& itr : _perGpuData) {
-    auto& qrmGpuData = itr.second.getRootPerGpuData();
-    ctx_guard.activate(&qrmGpuData.getDeviceContext());
-
-    auto& rsrc_mgr = qrmGpuData.getResourceManager();
-    // remove any existing shaders
-    itr.second.shaderPtr.reset();
-    itr.second.strokeShaderPtr.reset();
-
-    itr.second.extraFillShaders.clear();
-    itr.second.extraStrokeShaders.clear();
-
-    if (is_static_shape) {
-      if (do_fill) {
-        itr.second.extraFillShaders.push_back(
-            requires_circle_shaders ? rsrc_mgr.createShader(circle_fill_builders)
-                                    : rsrc_mgr.createShader(geom_fill_builders));
-      }
-      if (do_stroke) {
-        itr.second.extraStrokeShaders.push_back(
-            requires_circle_shaders ? rsrc_mgr.createShader(circle_stroke_builders)
-                                    : rsrc_mgr.createShader(geom_stroke_builders));
-      }
-    } else {
-      if (do_fill) {
-        itr.second.extraFillShaders.push_back(
-            rsrc_mgr.createShader(circle_fill_builders));
-        itr.second.extraFillShaders.push_back(rsrc_mgr.createShader(geom_fill_builders));
-      }
-      if (do_stroke) {
-        itr.second.extraStrokeShaders.push_back(
-            rsrc_mgr.createShader(circle_stroke_builders));
-        itr.second.extraStrokeShaders.push_back(
-            rsrc_mgr.createShader(geom_stroke_builders));
-      }
+  _ctx.clearMarkShaders(*this);
+  if (is_static_shape) {
+    if (do_fill) {
+      _ctx.buildMarkShaders(
+          *this,
+          MarkGpuResourceSlot::kFillExtra,
+          requires_circle_shaders ? circle_fill_builders : geom_fill_builders);
+    }
+    if (do_stroke) {
+      _ctx.buildMarkShaders(
+          *this,
+          MarkGpuResourceSlot::kStrokeExtra,
+          requires_circle_shaders ? circle_stroke_builders : geom_stroke_builders);
+    }
+  } else {
+    if (do_fill) {
+      _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kFillExtra, circle_fill_builders);
+      _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kFillExtra, geom_fill_builders);
+    }
+    if (do_stroke) {
+      _ctx.buildMarkShaders(
+          *this, MarkGpuResourceSlot::kStrokeExtra, circle_stroke_builders);
+      _ctx.buildMarkShaders(
+          *this, MarkGpuResourceSlot::kStrokeExtra, geom_stroke_builders);
     }
 
     // Code elsewhere assumes the following topology. Note that this requires the
     // GLShader pointers to be shared, so it would be good to refactor this out.
-    if (do_fill) {
-      itr.second.shaderPtr = itr.second.extraFillShaders[0];
-    }
-    if (do_stroke) {
-      itr.second.strokeShaderPtr = itr.second.extraStrokeShaders[0];
+    // NOTE(scb): this should go away in my next PR which will switch everything to use
+    // the array of shaders mechanism
+    GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
+    for (auto& itr : _perGpuData) {
+      if (do_fill) {
+        itr.second.shaderPtr = itr.second.extraFillShaders[0];
+      }
+      if (do_stroke) {
+        itr.second.strokeShaderPtr = itr.second.extraStrokeShaders[0];
+      }
     }
   }
 

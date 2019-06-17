@@ -323,12 +323,7 @@ void LineMark::_updateShader() {
     _buildSubroutineBindings(*builders[0]);
     _buildSubroutineBindings(*builders[1]);
 
-    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
-    for (auto& itr : _perGpuData) {
-      auto& qrmGpuData = itr.second.getRootPerGpuData();
-      ctx_guard.activate(&qrmGpuData.getDeviceContext());
-      itr.second.strokeShaderPtr = qrmGpuData.getResourceManager().createShader(builders);
-    }
+    _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kStroke, builders);
   }
 
   // TODO(croot): should check the shader block layout attached

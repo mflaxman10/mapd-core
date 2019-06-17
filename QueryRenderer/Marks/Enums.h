@@ -22,6 +22,8 @@ enum class SymbolShapeType {
   MAX_SHAPE_TYPE  // ALWAYS LEAVE THIS LAST, AND DO NOT USE
 };
 
+enum class MarkGpuResourceSlot { kFill, kStroke, kFillExtra, kStrokeExtra };
+
 std::string to_string(const LineJoinType value);
 int convertStringToLineJoinEnum(const std::string& val);
 

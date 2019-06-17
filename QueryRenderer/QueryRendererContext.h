@@ -105,6 +105,10 @@ class QueryRendererContext {
   // Marks
   const MarkConfigVector getMarkConfigsForPassIdx(const uint16_t passIdx) const;
   size_t getNumTotalMarks() const;
+  void buildMarkShaders(BaseMark& mark,
+                        const MarkGpuResourceSlot slot,
+                        GfxDriver::ShaderManager::BuilderShPtrVector builders) const;
+  void clearMarkShaders(BaseMark& mark) const;
 
   // Entity validation
   bool isReadyForRender(const BaseScale& scale) const;

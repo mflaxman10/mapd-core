@@ -397,31 +397,12 @@ void PolyMark::_updateShader() {
     BaseMark::_setColorConvertSubroutines(*line_builders[0], _strokeColor);
   }
 
-  // Compile shaders
-  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
-  for (auto& itr : _perGpuData) {
-    auto& qrmGpuData = itr.second.getRootPerGpuData();
-    ctx_guard.activate(&qrmGpuData.getDeviceContext());
-
-    auto& rsrc_mgr = qrmGpuData.getResourceManager();
-
-    if (do_fill) {
-      itr.second.shaderPtr = rsrc_mgr.createShader(poly_builders);
-    } else {
-      itr.second.shaderPtr.reset();
-    }
-
-    if (do_stroke) {
-      itr.second.strokeShaderPtr = rsrc_mgr.createShader(line_builders);
-    } else {
-      itr.second.strokeShaderPtr.reset();
-    }
-
-    // TODO(croot): should check the shader block layout attached
-    // to the uniform buffer with that in the shader when the GLShader
-    // is fixed to parse the shader code to add uniform interface block
-    // attrs in the order they're defined in the shader because there
-    // doesn't seem to be an opengl api to get those in order.
+  _ctx.clearMarkShaders(*this);
+  if (do_fill) {
+    _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kFill, poly_builders);
+  }
+  if (do_stroke) {
+    _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kStroke, line_builders);
   }
 
   _shaderDirty = false;

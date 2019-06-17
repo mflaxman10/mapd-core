@@ -213,13 +213,7 @@ void PointMark::_updateShader() {
 
   BaseMark::_setColorConvertSubroutines(*builders[0], _fillColor);
 
-  GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
-  for (auto& itr : _perGpuData) {
-    auto& qrmGpuData = itr.second.getRootPerGpuData();
-    ctx_guard.activate(&qrmGpuData.getDeviceContext());
-    itr.second.shaderPtr = qrmGpuData.getResourceManager().createShader(builders);
-  }
-
+  _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kFill, builders);
   _shaderDirty = false;
 
   // set the props dirty to force a rebind with the new shader

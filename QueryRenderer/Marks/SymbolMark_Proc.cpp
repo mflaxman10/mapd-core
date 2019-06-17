@@ -569,13 +569,7 @@ void SymbolMark_Proc::_updateShader() {
         "mapDistanceToColor", "mapDistanceToColorStroke", true);
   }
 
-  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, false);
-  for (auto& itr : _perGpuData) {
-    auto& qrmGpuData = itr.second.getRootPerGpuData();
-    ctx_guard.activate(&qrmGpuData.getDeviceContext());
-    itr.second.shaderPtr = qrmGpuData.getResourceManager().createShader(builders);
-  }
-
+  _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kFill, builders);
   _shaderDirty = false;
 
   // set the props dirty to force a rebind with the new shader

@@ -661,7 +661,8 @@ class RenderProperty : public BaseRenderProperty {
         if (_scalePtr->isShaderDirty()) {
           _setShaderDirty();
         }
-      } break;
+        break;
+      }
       case RefEventType::REPLACE:
         if (scalePtr != _scalePtr) {
           _updateScalePtr(scalePtr);

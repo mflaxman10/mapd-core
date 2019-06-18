@@ -800,22 +800,26 @@ void PolyMark::_configureRendererForStencilThenCoverStage(
     case kStencilThenCoverStage_Start: {
       glContext->enable(GL_STENCIL_TEST);
       glContext->clearStencilAttachment(0);
-    } break;
+      break;
+    }
     case kStencilThenCoverStage_Stencil: {
       glContext->disable(GL_DEPTH_TEST);
       glContext->setStencilFunc(GL_ALWAYS, 1, 1);
       glContext->setStencilOp(GL_INVERT, GL_INVERT, GL_INVERT);
       glContext->setColorMask(false, false, false, false);
-    } break;
+      break;
+    }
     case kStencilThenCoverStage_Cover: {
       glContext->enable(GL_DEPTH_TEST);
       glContext->setStencilFunc(GL_EQUAL, 1, 1);
       glContext->setStencilOp(GL_ZERO, GL_ZERO, GL_ZERO);
       glContext->setColorMask(true, true, true, true);
-    } break;
+      break;
+    }
     case kStencilThenCoverStage_Finish: {
       glContext->disable(GL_STENCIL_TEST);
-    } break;
+      break;
+    }
   }
 }
 

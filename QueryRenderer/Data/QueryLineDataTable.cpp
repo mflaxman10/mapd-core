@@ -162,7 +162,8 @@ void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(
         unusedGpus.push_back((*itr)->getGpuId());
       }
 
-    } break;
+      break;
+    }
     case QueryDataTableType::SQLQUERY: {
       RUNTIME_EX_ASSERT(vega_data_table_name.size() > 0,
                         "Unable to find name for line data table when attempting to "
@@ -204,7 +205,8 @@ void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(
           unusedGpus.push_back(item->getGpuId());
         }
       }
-    } break;
+      break;
+    }
     default:
       THROW_RUNTIME_EX("Unsupported data table type for multi-gpu configuration: " +
                        std::to_string(static_cast<int>(getType())));
@@ -1428,7 +1430,8 @@ LineDataTable::_createVBOData() const {
               dynamic_cast<TDataColumn<ArrayData2d<double>>*>(lineDataColumn.get());
           numBytesPerItem =
               setSequentialLineData<double>(byteDataPtr, tLineDataColumn, _numVerts);
-        } break;
+          break;
+        }
         default:
           THROW_RUNTIME_EX(createJSONRefError(
               "Column type " + to_string(lineDataColumn->getColumnType()) +
@@ -1438,7 +1441,8 @@ LineDataTable::_createVBOData() const {
 
       return std::make_tuple(vboLayoutPtr, std::move(byteDataPtr), numBytesPerItem);
 
-    } break;
+      break;
+    }
 
     case DataTable::VboType::INTERLEAVED: {
       vboLayoutPtr = std::make_shared<GLInterleavedBufferLayout>();
@@ -1463,7 +1467,8 @@ LineDataTable::_createVBOData() const {
               dynamic_cast<TDataColumn<ArrayData2d<double>>*>(lineDataColumn.get());
           numBytesPerItem =
               setInterleavedLineData<double>(byteDataPtr, tLineDataColumn, _numVerts);
-        } break;
+          break;
+        }
         default:
           THROW_RUNTIME_EX(createJSONRefError(
               "Column type " + to_string(lineDataColumn->getColumnType()) +
@@ -1473,7 +1478,8 @@ LineDataTable::_createVBOData() const {
 
       return std::make_tuple(vboLayoutPtr, std::move(byteDataPtr), numBytesPerItem);
 
-    } break;
+      break;
+    }
     default:
       THROW_RUNTIME_EX(
           createJSONRefError("Layout type " + std::to_string(static_cast<int>(_vboType)) +
@@ -1579,7 +1585,8 @@ std::vector<unsigned int> LineDataTable::_createIBOData() const {
           combined_idxs.push_back(indices[i]);
         }
       }
-    } break;
+      break;
+    }
     default:
       THROW_RUNTIME_EX(
           createJSONRefError("Column type " + to_string(lineDataColumn->getColumnType()) +
@@ -1608,7 +1615,8 @@ std::vector<IndirectDrawVertexData> LineDataTable::_createLineVertexData() const
         vertexData.emplace_back(lineData.numVerts());
         // vertex_count += lineData.numVerts();
       }
-    } break;
+      break;
+    }
     default:
       THROW_RUNTIME_EX(
           createJSONRefError("Column type " + to_string(lineDataColumn->getColumnType()) +
@@ -1638,7 +1646,8 @@ std::vector<IndirectDrawIndexData> LineDataTable::_createLineIndexData() const {
         vertex_count += lineData.numVerts();
         index_count += lineData.numVerts() + 2;
       }
-    } break;
+      break;
+    }
     default:
       THROW_RUNTIME_EX(
           createJSONRefError("Column type " + to_string(lineDataColumn->getColumnType()) +

@@ -96,32 +96,38 @@ TRenderDatum convert_value_anydatatype_to_thrift(
       rtn.type = TDatumType::INT;
       auto val = value->getVal<int>();
       rtn.value = std::string(reinterpret_cast<char*>(&val), sizeof(int));
-    } break;
+      break;
+    }
     case QueryDataType::INT64: {
       rtn.type = TDatumType::BIGINT;
       auto val = value->getVal<int64_t>();
       rtn.value = std::string(reinterpret_cast<char*>(&val), sizeof(int64_t));
-    } break;
+      break;
+    }
     case QueryDataType::UINT: {
       rtn.type = TDatumType::INT;
       auto val = value->getVal<int>();
       rtn.value = std::string(reinterpret_cast<char*>(&val), sizeof(int));
-    } break;
+      break;
+    }
     case QueryDataType::UINT64: {
       rtn.type = TDatumType::BIGINT;
       auto val = value->getVal<int64_t>();
       rtn.value = std::string(reinterpret_cast<char*>(&val), sizeof(int64_t));
-    } break;
+      break;
+    }
     case QueryDataType::FLOAT: {
       rtn.type = TDatumType::FLOAT;
       auto val = value->getVal<float>();
       rtn.value = std::string(reinterpret_cast<char*>(&val), sizeof(float));
-    } break;
+      break;
+    }
     case QueryDataType::DOUBLE: {
       rtn.type = TDatumType::DOUBLE;
       auto val = value->getVal<double>();
       rtn.value = std::string(reinterpret_cast<char*>(&val), sizeof(double));
-    } break;
+      break;
+    }
     default:
       throw std::runtime_error("Converting render type " + to_string(value->getType()) +
                                " to thrift is not supported.");
@@ -162,42 +168,48 @@ TRenderDatum convert_vector_anydatatype_to_thrift(
       auto& vals = value->getVectorRef<QueryDataTypeSelector<QueryDataType::INT>::type>();
       dataptr = &vals[0];
       typesz = sizeof(QueryDataTypeSelector<QueryDataType::INT>::type);
-    } break;
+      break;
+    }
     case QueryDataType::INT64: {
       rtn.type = TDatumType::BIGINT;
       auto& vals =
           value->getVectorRef<QueryDataTypeSelector<QueryDataType::INT64>::type>();
       dataptr = &vals[0];
       typesz = sizeof(QueryDataTypeSelector<QueryDataType::INT64>::type);
-    } break;
+      break;
+    }
     case QueryDataType::UINT: {
       rtn.type = TDatumType::INT;
       auto& vals =
           value->getVectorRef<QueryDataTypeSelector<QueryDataType::UINT>::type>();
       dataptr = &vals[0];
       typesz = sizeof(QueryDataTypeSelector<QueryDataType::UINT>::type);
-    } break;
+      break;
+    }
     case QueryDataType::UINT64: {
       rtn.type = TDatumType::BIGINT;
       auto& vals =
           value->getVectorRef<QueryDataTypeSelector<QueryDataType::UINT64>::type>();
       dataptr = &vals[0];
       typesz = sizeof(QueryDataTypeSelector<QueryDataType::UINT64>::type);
-    } break;
+      break;
+    }
     case QueryDataType::FLOAT: {
       rtn.type = TDatumType::FLOAT;
       auto& vals =
           value->getVectorRef<QueryDataTypeSelector<QueryDataType::FLOAT>::type>();
       dataptr = &vals[0];
       typesz = sizeof(QueryDataTypeSelector<QueryDataType::FLOAT>::type);
-    } break;
+      break;
+    }
     case QueryDataType::DOUBLE: {
       rtn.type = TDatumType::DOUBLE;
       auto& vals =
           value->getVectorRef<QueryDataTypeSelector<QueryDataType::DOUBLE>::type>();
       dataptr = &vals[0];
       typesz = sizeof(QueryDataTypeSelector<QueryDataType::DOUBLE>::type);
-    } break;
+      break;
+    }
     default:
       throw std::runtime_error("Converting vector render type " +
                                to_string(value->getType()) +

@@ -104,22 +104,26 @@ struct ColorInitializer {
             ColorRGBA rgba;
             initColorFromColorStringRecursive(rgba, args, funcMatch, nonFuncMatch);
             convertColor(rgba, colorObj);
-          } break;
+            break;
+          }
           case ColorType::HSL: {
             ColorHSL hsl;
             initColorFromColorStringRecursive(hsl, args, funcMatch, nonFuncMatch);
             convertColor(hsl, colorObj);
-          } break;
+            break;
+          }
           case ColorType::LAB: {
             ColorLAB lab;
             initColorFromColorStringRecursive(lab, args, funcMatch, nonFuncMatch);
             convertColor(lab, colorObj);
-          } break;
+            break;
+          }
           case ColorType::HCL: {
             ColorHCL hcl;
             initColorFromColorStringRecursive(hcl, args, funcMatch, nonFuncMatch);
             convertColor(hcl, colorObj);
-          } break;
+            break;
+          }
           default:
             THROW_RUNTIME_EX("Color type " + std::to_string(static_cast<int>(colorType)) +
                              " is not supported to init from a color string.");

@@ -506,7 +506,8 @@ ShaderManager::ProcessResult ShaderManager::_processOperators(
           const auto pos = range.begin() - output.begin();
           output.insert(pos, std::get<Pos::kStr2>(op));
         }
-      } break;
+        break;
+      }
       case OpType::kReplaceFuncCall: {
         if (rebindMap) {  // spirv path
           // push onto the call rebind map for IR fixup
@@ -515,7 +516,8 @@ ShaderManager::ProcessResult ShaderManager::_processOperators(
         } else {  // pure GLSL path
           boost::replace_all(output, std::get<Pos::kStr1>(op), std::get<Pos::kStr2>(op));
         }
-      } break;
+        break;
+      }
       case OpType::kReplaceFuncDef: {
         // TODO(scb): This replaces a function definition with a whole chunk of new code,
         // usually a Scale. For example, getx() and gety() are typically replaced with
@@ -537,7 +539,8 @@ ShaderManager::ProcessResult ShaderManager::_processOperators(
               false,
               "Cannot find a properly defined \"" + name + "\" function in the shader.");
         }
-      } break;
+        break;
+      }
     }
   }
 

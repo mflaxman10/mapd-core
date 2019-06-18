@@ -444,7 +444,8 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
                                            data_loc,
                                            &render_info,
                                            referenced_tables.phys_tables[0].table_name);
-    } break;
+      break;
+    }
     case QueryRenderer::RenderQuerySpecialtyType::LINES:
       rendered_results = executor.renderLinesNonInSitu(
           query_str, exe_result, session_info, 1, data_loc, &render_info);

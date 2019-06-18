@@ -480,7 +480,8 @@ void BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(
         unusedGpus.push_back((*itr)->getGpuId());
       }
 
-    } break;
+      break;
+    }
     case QueryDataTableType::SQLQUERY: {
       RUNTIME_EX_ASSERT(vega_data_table_name.size() > 0,
                         "Unable to find name for poly data table when attempting to "
@@ -527,7 +528,8 @@ void BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(
           unusedGpus.push_back(item->getGpuId());
         }
       }
-    } break;
+      break;
+    }
     default:
       THROW_RUNTIME_EX("Unsupported data table type for multi-gpu configuration: " +
                        std::to_string(static_cast<int>(getType())));
@@ -2444,7 +2446,8 @@ PolyDataTable::_createVBOData(
           numBytes = populatePolyData<PolyData2dDS, false>(
               byteDataPtr, rowsAndPolysPerRenderGroup, tPolyDataColumn);
 
-        } break;
+          break;
+        }
         default:
           THROW_RUNTIME_EX(
               createJSONRefError("Column type for polygonal data is not supported. "
@@ -2454,7 +2457,8 @@ PolyDataTable::_createVBOData(
 
       return std::make_tuple(vboLayoutPtr, std::move(byteDataPtr), numBytes);
 
-    } break;
+      break;
+    }
 
     case DataTable::VboType::INTERLEAVED: {
       vboLayoutPtr = std::make_shared<GLInterleavedBufferLayout>();
@@ -2480,7 +2484,8 @@ PolyDataTable::_createVBOData(
           numBytes = populatePolyData<PolyData2dDS, true>(
               byteDataPtr, rowsAndPolysPerRenderGroup, tPolyDataColumn);
 
-        } break;
+          break;
+        }
         default:
           THROW_RUNTIME_EX(
               createJSONRefError("Column type for polygonal data is not supported. "
@@ -2490,7 +2495,8 @@ PolyDataTable::_createVBOData(
 
       return std::make_tuple(vboLayoutPtr, std::move(byteDataPtr), numBytes);
 
-    } break;
+      break;
+    }
     case DataTable::VboType::INDIVIDUAL:
       // TODO: What kind of data structure should we do in this case? Should we do
       // one big unordered map, but there's only one item in the SEQUENTIAL &
@@ -2606,7 +2612,8 @@ std::vector<IndirectDrawVertexData> PolyDataTable::_createLineDrawData() const {
         firstIndex += 4;
       }
 
-    } break;
+      break;
+    }
     default:
       THROW_RUNTIME_EX(
           createJSONRefError("Column type for polygonal data is not "
@@ -2647,7 +2654,8 @@ std::vector<IndirectDrawVertexData> PolyDataTable::_createPolyDrawData() const {
         firstIndex += 4;
       }
 
-    } break;
+      break;
+    }
     default:
       THROW_RUNTIME_EX(
           createJSONRefError("Column type for polygonal data is not "
@@ -2686,7 +2694,8 @@ std::vector<IndirectDrawVertexData> PolyDataTable::_createBoundsDrawData() const
         firstIndex += 4;
       }
 
-    } break;
+      break;
+    }
     default:
       THROW_RUNTIME_EX(
           createJSONRefError("Column type for polygonal data is not "

@@ -530,7 +530,8 @@ INT_PTR CALLBACK InstProc(HWND hwndDlg, UINT message, WPARAM wParam, LPARAM lPar
           // Unknown command.
           retValue = FALSE;
           break;
-        } break;
+          break;
+        }
       }
     }
     case WM_DESTROY:

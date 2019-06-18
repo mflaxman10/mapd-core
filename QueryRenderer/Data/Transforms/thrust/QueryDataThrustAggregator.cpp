@@ -663,7 +663,8 @@ OpEvaluatorShPtr AggDistinctHistogramEvaluator::mergeEvaluators(
                                                                         *opresults[1]);
       opresults[0]->set(std::move(result.first));
       opresults[1]->set(std::move(result.second));
-    } break;
+      break;
+    }
     case QueryDataType::UINT: {
       const auto result = DistinctHistogramResultsUnion<
           QueryDataTypeSelector<QueryDataType::UINT>::type>::apply_union(evaluator_data,
@@ -671,7 +672,8 @@ OpEvaluatorShPtr AggDistinctHistogramEvaluator::mergeEvaluators(
                                                                          *opresults[1]);
       opresults[0]->set(std::move(result.first));
       opresults[1]->set(std::move(result.second));
-    } break;
+      break;
+    }
     case QueryDataType::FLOAT: {
       const auto result = DistinctHistogramResultsUnion<
           QueryDataTypeSelector<QueryDataType::FLOAT>::type>::apply_union(evaluator_data,
@@ -679,7 +681,8 @@ OpEvaluatorShPtr AggDistinctHistogramEvaluator::mergeEvaluators(
                                                                           *opresults[1]);
       opresults[0]->set(std::move(result.first));
       opresults[1]->set(std::move(result.second));
-    } break;
+      break;
+    }
     case QueryDataType::DOUBLE: {
       const auto result = DistinctHistogramResultsUnion<
           QueryDataTypeSelector<QueryDataType::DOUBLE>::type>::apply_union(evaluator_data,
@@ -687,7 +690,8 @@ OpEvaluatorShPtr AggDistinctHistogramEvaluator::mergeEvaluators(
                                                                            *opresults[1]);
       opresults[0]->set(std::move(result.first));
       opresults[1]->set(std::move(result.second));
-    } break;
+      break;
+    }
     case QueryDataType::UINT64: {
       const auto result = DistinctHistogramResultsUnion<
           QueryDataTypeSelector<QueryDataType::UINT64>::type>::apply_union(evaluator_data,
@@ -695,7 +699,8 @@ OpEvaluatorShPtr AggDistinctHistogramEvaluator::mergeEvaluators(
                                                                            *opresults[1]);
       opresults[0]->set(std::move(result.first));
       opresults[1]->set(std::move(result.second));
-    } break;
+      break;
+    }
     case QueryDataType::INT64: {
       const auto result = DistinctHistogramResultsUnion<
           QueryDataTypeSelector<QueryDataType::INT64>::type>::apply_union(evaluator_data,
@@ -703,7 +708,8 @@ OpEvaluatorShPtr AggDistinctHistogramEvaluator::mergeEvaluators(
                                                                           *opresults[1]);
       opresults[0]->set(std::move(result.first));
       opresults[1]->set(std::move(result.second));
-    } break;
+      break;
+    }
     default:
       CHECK(false) << opresults[0]->getType();
       break;

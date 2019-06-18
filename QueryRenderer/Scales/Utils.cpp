@@ -196,7 +196,8 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const JSONLocation& json_loc,
         const auto domain_item_loc = domain_loc[0];
         domainAnyType = RapidJSONUtils::getAnyDataFromJSONObj(domain_item_loc, true);
         startIdx = 1;
-      } break;
+        break;
+      }
     }
 
     // If the domain is a single-value array, just take the type from the JSON obj

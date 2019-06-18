@@ -198,7 +198,8 @@ AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const JSONLocation& objLoc,
         THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
             objLoc, "non-color or non-symbol shape strings are not a supported type."));
       }
-    } break;
+      break;
+    }
     case rapidjson::kTrueType:
     case rapidjson::kFalseType:
       rtn.set(QueryDataType::BOOL, obj.GetBool());

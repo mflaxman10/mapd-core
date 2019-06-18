@@ -505,7 +505,8 @@ RefCallbackId QueryRendererContext::subscribeToRefEvent(const RefEventType event
                             ": Cannot subscribe to event for data table \"" +
                             eventObj->getNameRef() +
                             "\". The data table does not exist.");
-    } break;
+      break;
+    }
     case RefType::SCALE:
       RUNTIME_EX_ASSERT(hasScale(event_obj_name),
                         "QueryRendererContext " + std::string(*render_session_) +

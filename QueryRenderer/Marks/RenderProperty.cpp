@@ -509,7 +509,8 @@ bool BaseRenderProperty::_initBuffers(
         CHECK(qvbo);
         myItr->second.vbo = qvbo;
       }
-    } break;
+      break;
+    }
     case ::GfxDriver::ResourceType::kShaderStorageBuffer: {
       QueryShaderStorageBufferShPtr qssbo;
       for (const auto& itr : bufferMap) {
@@ -520,7 +521,8 @@ bool BaseRenderProperty::_initBuffers(
         qssbo = std::dynamic_pointer_cast<QueryShaderStorageBuffer>(rsrc);
         myItr->second.ssbo = qssbo;
       }
-    } break;
+      break;
+    }
 
     default:
       CHECK(false) << "Unsupported resource type " << rsrcType
@@ -565,7 +567,8 @@ void BaseRenderProperty::_dataRefUpdateCB(RefEventType refEventType,
           _setShaderDirty();
         }
       }
-    } break;
+      break;
+    }
     case RefEventType::REMOVE:
       THROW_RUNTIME_EX(
           std::string(*this) + ": Error, data table " + refObjPtr->getName() +

@@ -251,22 +251,28 @@ AnyDataType& AnyDataType::operator+=(const QueryRenderer::AnyDataType& other) {
       switch (_type) {
         case QueryDataType::INT: {
           _val = addAny<int>(_val, other._val);
-        } break;
+          break;
+        }
         case QueryDataType::UINT: {
           _val = addAny<unsigned int>(_val, other._val);
-        } break;
+          break;
+        }
         case QueryDataType::FLOAT: {
           _val = addAny<float>(_val, other._val);
-        } break;
+          break;
+        }
         case QueryDataType::INT64: {
           _val = addAny<int64_t>(_val, other._val);
-        } break;
+          break;
+        }
         case QueryDataType::UINT64: {
           _val = addAny<uint64_t>(_val, other._val);
-        } break;
+          break;
+        }
         case QueryDataType::DOUBLE: {
           _val = addAny<double>(_val, other._val);
-        } break;
+          break;
+        }
         case QueryDataType::STRING:
           _val = getStringVal() + other.getStringVal();
           break;

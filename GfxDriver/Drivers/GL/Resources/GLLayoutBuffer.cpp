@@ -187,7 +187,8 @@ void GLLayoutManagerBuffer::debugPrintData(void* data,
       case ::GfxDriver::BufferAttrType::kDouble: {
         double* dataval = (double*)(&byteData[bufidx + attrinfo.offset]);
         std::cout << (*dataval) << std::endl;
-      } break;
+        break;
+      }
       case ::GfxDriver::BufferAttrType::kInt: {
         bool doInt64 = false;
         if (i < numAttrs - 1) {
@@ -205,11 +206,13 @@ void GLLayoutManagerBuffer::debugPrintData(void* data,
           int32_t* dataval = (int32_t*)(&byteData[bufidx + attrinfo.offset]);
           std::cout << (*dataval) << std::endl;
         }
-      } break;
+        break;
+      }
       case ::GfxDriver::BufferAttrType::kInt64: {
         int64_t* dataval = (int64_t*)(&byteData[bufidx + attrinfo.offset]);
         std::cout << (*dataval) << std::endl;
-      } break;
+        break;
+      }
       default:
         std::cout << "- currently unsupported type: " << static_cast<int>(attrinfo.type)
                   << std::endl;

@@ -3830,7 +3830,8 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
         // attach this also
         render_manager_->setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
             vega_data_table_name, gpuId, std::move(rowsAndPolysPerRenderGroup));
-      } break;
+        break;
+      }
       case InSituGeoRenderType::kLINES: {
         // make a LineDataConverter
         ::QueryEngine::Rendering::thrust::LineDataConverter ldc;
@@ -3913,7 +3914,8 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
                           cudaHandles);
 
         STOP_RENDERER_TIMER(thrust_stage2_timer, nullptr, INFO, "  Thrust Stage 2");
-      } break;
+        break;
+      }
       default:
         break;
     }

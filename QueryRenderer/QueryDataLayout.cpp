@@ -267,7 +267,8 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
             layout->addAttribute(attrinfo.attrAlias, gltype);
           }
         }
-      } break;
+        break;
+      }
       case LayoutType::SEQUENTIAL: {
         _convertedLayout = std::make_shared<GLSequentialBufferLayout>();
         GLSequentialBufferLayout* layout =
@@ -286,7 +287,8 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
             layout->addAttribute(attrinfo.attrAlias, gltype);
           }
         }
-      } break;
+        break;
+      }
       default:
         CHECK(false);
         break;

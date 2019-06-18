@@ -59,7 +59,8 @@ void BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(
         unusedGpus.push_back((*itr)->getGpuId());
       }
 
-    } break;
+      break;
+    }
     case QueryDataTableType::SQLQUERY: {
       // Must have a layout. If not, there's no data from the query.
       if (layoutPtr) {
@@ -78,7 +79,8 @@ void BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(
       } else {
         _perGpuData.clear();
       }
-    } break;
+      break;
+    }
     default:
       THROW_RUNTIME_EX("Unsupported data table type for mult-gpu configuration: " +
                        std::to_string(static_cast<int>(getType())));
@@ -754,7 +756,8 @@ DataTable::_createVBOData() const {
       return std::make_pair(vboLayoutPtr,
                             std::make_pair(std::move(byteDataPtr), numBytesPerItem));
 
-    } break;
+      break;
+    }
 
     case VboType::INTERLEAVED: {
       GLInterleavedBufferLayout* vboLayout = new GLInterleavedBufferLayout();
@@ -818,7 +821,8 @@ DataTable::_createVBOData() const {
           vboLayoutPtr,
           std::make_pair(std::move(byteDataPtr), vboLayout->getNumBytesPerItem()));
 
-    } break;
+      break;
+    }
     case VboType::INDIVIDUAL:
       // TODO: What kind of data structure should we do in this case? Should we do
       // one big unordered map, but there's only one item in the SEQUENTIAL &

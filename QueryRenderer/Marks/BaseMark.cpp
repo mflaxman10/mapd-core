@@ -1221,13 +1221,15 @@ void BaseMark::_projectionRefUpdateCB(RefEventType refEventType,
       // NOTE(adb): Currently, no need to mark shaders dirty when the mercator
       // projection changes. However, if we add attributes to the projection that
       // require rebuilding the shader, we will need to trigger that action here.
-    } break;
+      break;
+    }
     case RefEventType::REPLACE: {
       auto curProjectionPtr = _activeProjection.lock();
       if (curProjectionPtr != projectionPtr) {
         _updateProjectionPtr(projectionPtr);
       }
-    } break;
+      break;
+    }
     case RefEventType::REMOVE:
       THROW_RUNTIME_EX(
           std::string(*this) + ": error, projection: " + refObjPtr->getName() +

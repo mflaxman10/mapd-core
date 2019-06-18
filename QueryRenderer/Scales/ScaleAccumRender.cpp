@@ -436,7 +436,8 @@ void ScaleAccumRender::toJSON(rapidjson::Value& obj,
                       RapidJSONUtils::valToJSON(*_pctMarginValPtr, allocator),
                       allocator);
       }
-    } break;
+      break;
+    }
     case AccumulatorType::kDensity: {
       rapidjson::Value densityv;
       if (!_findMinDensity) {
@@ -470,7 +471,8 @@ void ScaleAccumRender::toJSON(rapidjson::Value& obj,
         }
       }
       obj.AddMember("maxDensityCnt", densityv, allocator);
-    } break;
+      break;
+    }
     case AccumulatorType::kMin:
     case AccumulatorType::kMax:
     case AccumulatorType::kBlend:
@@ -591,7 +593,8 @@ std::string ScaleAccumRender::_getSubroutineName() const {
       break;
     case AccumulatorType::kPct: {
       return std::string("pctAccumulate");
-    } break;
+      break;
+    }
     default:
       THROW_RUNTIME_EX("Accumulator type " + to_string(_type) +
                        " is not currently supported for mark rendering.");

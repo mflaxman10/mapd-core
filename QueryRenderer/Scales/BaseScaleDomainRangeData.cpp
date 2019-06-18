@@ -100,7 +100,8 @@ void BaseScaleDomainRangeData::_dataRefUpdateCB(RefEventType refEventType,
         // in the above _updateDataFromDataRef() call
       }
       _ctx.fireRefEvent(RefEventType::UPDATE, _prntScale);
-    } break;
+      break;
+    }
     case RefEventType::REMOVE:
       THROW_RUNTIME_EX(
           std::string(*this) + ": Error, data table " + refObjPtr->getName() +

@@ -94,7 +94,8 @@ void validateDataLayoutForThrust(const AggOp* currOp,
                      << std::string(*attrinfo.typeInfo) << ", "
                      << ::boost::algorithm::join(attrs, ", ");
       }
-    } break;
+      break;
+    }
     case BufferLayoutType::kSequential:
     case BufferLayoutType::kCustom:
       throw std::runtime_error("Data layouts of type " +
@@ -571,7 +572,8 @@ OpEvaluatorShPtr AggAvgOp::Evaluator::create(
         op->results_ = {std::make_shared<AnyDataType>(
             QueryDataType::FLOAT, sumresult[0]->getVal<float>() / denom)};
       }
-    } break;
+      break;
+    }
     case QueryDataType::INT64:
     case QueryDataType::UINT64:
     case QueryDataType::DOUBLE: {
@@ -584,7 +586,8 @@ OpEvaluatorShPtr AggAvgOp::Evaluator::create(
         op->results_ = {std::make_shared<AnyDataType>(
             QueryDataType::DOUBLE, sumresult[0]->getVal<double>() / denom)};
       }
-    } break;
+      break;
+    }
     default:
       throw std::runtime_error(
           "Data of type " + to_string(sumresult[0]->getType()) +
@@ -688,7 +691,8 @@ OpEvaluatorShPtr AggVarianceOp::Evaluator::create(
         val = numerator / denom;
       }
       op->results_ = {std::make_shared<AnyDataType>(QueryDataType::FLOAT, val)};
-    } break;
+      break;
+    }
     case QueryDataType::INT64:
     case QueryDataType::UINT64:
     case QueryDataType::DOUBLE: {
@@ -708,7 +712,8 @@ OpEvaluatorShPtr AggVarianceOp::Evaluator::create(
         val = numerator / denom;
       }
       op->results_ = {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, val)};
-    } break;
+      break;
+    }
     default:
       throw std::runtime_error(
           "Data of type " + to_string(sumresult[0]->getType()) +
@@ -773,7 +778,8 @@ OpEvaluatorShPtr AggStdDevOp::Evaluator::create(
         val = sqrt(var);
       }
       evalop->results_ = {std::make_shared<AnyDataType>(QueryDataType::FLOAT, val)};
-    } break;
+      break;
+    }
     case QueryDataType::DOUBLE: {
       double var = varresult[0]->getVal<double>();
       if (isNullValue(var)) {
@@ -788,7 +794,8 @@ OpEvaluatorShPtr AggStdDevOp::Evaluator::create(
         val = sqrt(var);
       }
       evalop->results_ = {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, val)};
-    } break;
+      break;
+    }
     default:
       throw std::runtime_error("Data of type " + to_string(varresult[0]->getType()) +
                                ". Only floats & doubles are currently supported for "

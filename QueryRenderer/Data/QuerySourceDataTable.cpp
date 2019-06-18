@@ -170,7 +170,8 @@ void QuerySourceDataTable::_dataRefUpdateCB(RefEventType refEventType,
       }
       _xformPtr = createTransform(_ctx, _dataPtr, data_loc);
       _ctx.fireRefEvent(RefEventType::UPDATE, this);
-    } break;
+      break;
+    }
     case RefEventType::REMOVE:
       THROW_RUNTIME_EX(createJSONRefError(
           "The data table " + refObjPtr->getName() +

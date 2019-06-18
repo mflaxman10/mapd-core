@@ -73,7 +73,8 @@ ProjectionShPtr createProjection(const JSONLocation& json_loc,
     case ProjectionType::MERCATOR: {
       ret = std::make_shared<MercatorProjection>(
           json_loc, ctx, projectionName, projectionType);
-    } break;
+      break;
+    }
     default: {
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
           json_loc, "Projection type for \"" + projectionName + "\" is undefined."));

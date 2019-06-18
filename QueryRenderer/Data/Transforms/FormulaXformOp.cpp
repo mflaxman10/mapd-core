@@ -242,7 +242,8 @@ OpEvaluatorShPtr FormulaXformOp::Evaluator::create(
                                    (std::isinf(val) ? "infinite" : "not a number") + ".");
         }
         expParser.DefineConst(depResult.first, val);
-      } break;
+        break;
+      }
       case QueryDataType::FLOAT: {
         auto val = depDataResults[0]->getVal<float>();
         if (isNullValue(val)) {
@@ -253,7 +254,8 @@ OpEvaluatorShPtr FormulaXformOp::Evaluator::create(
                                    (std::isinf(val) ? "infinite" : "not a number") + ".");
         }
         expParser.DefineConst(depResult.first, val);
-      } break;
+        break;
+      }
       case QueryDataType::DOUBLE: {
         auto val = depDataResults[0]->getVal<double>();
         if (isNullValue(val)) {
@@ -264,7 +266,8 @@ OpEvaluatorShPtr FormulaXformOp::Evaluator::create(
                                    (std::isinf(val) ? "infinite" : "not a number") + ".");
         }
         expParser.DefineConst(depResult.first, val);
-      } break;
+        break;
+      }
       default:
         throw std::runtime_error(
             "Cannot evaluate formula expression. Unsupported data type " +
@@ -287,7 +290,8 @@ OpEvaluatorShPtr FormulaXformOp::Evaluator::create(
         }
         evalop->results_ = {std::make_shared<AnyDataType>(
             QueryDataType::INT64, has_null ? getNullValue<int64_t>() : val)};
-      } break;
+        break;
+      }
       case 'f': {
         auto val = result.GetFloat();
         if (!std::isfinite(val)) {
@@ -297,7 +301,8 @@ OpEvaluatorShPtr FormulaXformOp::Evaluator::create(
         }
         evalop->results_ = {std::make_shared<AnyDataType>(
             QueryDataType::DOUBLE, has_null ? getNullValue<double>() : val)};
-      } break;
+        break;
+      }
       default:
         throw std::runtime_error("Cannot convert muparserx type to valid data type. '" +
                                  std::string(&chartype, 1) + "' is not supported.");

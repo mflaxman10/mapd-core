@@ -333,11 +333,11 @@ void PolyMark::_dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& re
       // NOTE: all shader ptrs should be the same on all gpus, so we only need to grab the
       // shaders from the first one.
       auto itr = _perGpuData.begin();
-      if (itr->second.shaderPtr) {
-        checkForDirtyShader(itr->second.shaderPtr.get(), getFillBlockName());
+      if (!itr->second.fillShaders.empty()) {
+        checkForDirtyShader(itr->second.fillShaders[0].get(), getFillBlockName());
       }
-      if (!_shaderDirty && itr->second.strokeShaderPtr) {
-        checkForDirtyShader(itr->second.strokeShaderPtr.get(), getStrokeBlockName());
+      if (!_shaderDirty && !itr->second.strokeShaders.empty()) {
+        checkForDirtyShader(itr->second.strokeShaders[0].get(), getStrokeBlockName());
       }
 
       if (dataPtr->hasQueryTypeChanged()) {
@@ -470,19 +470,27 @@ void PolyMark::_buildAttrMap(const GpuId& gpuId,
 }
 
 void PolyMark::_buildFillVAO(PerGpuData& gpuData) {
-  VboLayoutAttrToShaderAttrMap attrMap;
-  _buildAttrMap(
-      gpuData.getGpuId(), _propBufLocState.vboProps, gpuData.shaderPtr.get(), attrMap);
-  gpuData.vaoPtr = gpuData.getResourceManager().createVertexArray(attrMap, nullptr);
-}
-
-void PolyMark::_buildStrokeVAO(PerGpuData& gpuData) {
+  CHECK(!gpuData.fillShaders.empty());
   VboLayoutAttrToShaderAttrMap attrMap;
   _buildAttrMap(gpuData.getGpuId(),
                 _propBufLocState.vboProps,
-                gpuData.strokeShaderPtr.get(),
+                gpuData.fillShaders[0].get(),
                 attrMap);
-  gpuData.strokeVaoPtr = gpuData.getResourceManager().createVertexArray(attrMap, nullptr);
+  gpuData.fillVaos.clear();
+  gpuData.fillVaos.push_back(
+      gpuData.getResourceManager().createVertexArray(attrMap, nullptr));
+}
+
+void PolyMark::_buildStrokeVAO(PerGpuData& gpuData) {
+  CHECK(!gpuData.strokeShaders.empty());
+  VboLayoutAttrToShaderAttrMap attrMap;
+  _buildAttrMap(gpuData.getGpuId(),
+                _propBufLocState.vboProps,
+                gpuData.strokeShaders[0].get(),
+                attrMap);
+  gpuData.strokeVaos.clear();
+  gpuData.strokeVaos.push_back(
+      gpuData.getResourceManager().createVertexArray(attrMap, nullptr));
 }
 
 void PolyMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
@@ -553,7 +561,8 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
 
   START_RENDERER_TIMER(draw_timer);
 
-  auto& qrmGpuData = itr->second.getRootPerGpuData();
+  auto& markGpuData = itr->second;
+  auto& qrmGpuData = markGpuData.getRootPerGpuData();
 
   const ::GfxDriver::DeviceContext* dvc = &qrmGpuData.getDeviceContext();
   CHECK(dvc == glContext);
@@ -594,23 +603,24 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
   glContext->setDepthFunc(GL_GEQUAL);
   glContext->clearDepth();
 
-  if (itr->second.shaderPtr) {
-    CHECK(itr->second.vaoPtr);
+  if (!markGpuData.fillShaders.empty()) {
+    CHECK(!markGpuData.fillVaos.empty());
 
     // now bind the shader
-    glContext->bindShader(itr->second.shaderPtr);
+    glContext->bindShader(markGpuData.fillShaders[0]);
 
     if (hasProjection()) {
-      ShaderUtils::bindViewportToShader(
-          glContext, itr->second.shaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
+      ShaderUtils::bindViewportToShader(glContext,
+                                        markGpuData.fillShaders[0],
+                                        ShaderUtils::ViewportBindMode::HeightWidth);
     }
 
     // NOTE: the ibo will be bound with the vao object
-    glContext->bindVertexArray(itr->second.vaoPtr);
-    _bindUniformProperties(itr->second.shaderPtr.get(), _usedFillPropsConst, true);
+    glContext->bindVertexArray(markGpuData.fillVaos[0]);
+    _bindUniformProperties(markGpuData.fillShaders[0].get(), _usedFillPropsConst, true);
 
     if (!_ctx.getShaderManager().isSpirvEnabled()) {
-      itr->second.shaderPtr->bindSubroutines();
+      markGpuData.fillShaders[0]->bindSubroutines();
     }
 
     auto indvbo_polys = polyTable->getGLIndirectDrawVertexBuffer_polys(gpuId).lock();
@@ -630,12 +640,13 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
       CHECK(ssbo->numItems() == indvbo_bounds->numItems());
 
       glContext->bindShaderStorageBuffer(ssbo);
-      itr->second.shaderPtr->bindShaderStorageBufferToBlock(getFillBlockName(), ssbo);
+      markGpuData.fillShaders[0]->bindShaderStorageBufferToBlock(getFillBlockName(),
+                                                                 ssbo);
     }
 
     const auto numPolys = indvbo_bounds->numItems();
-    itr->second.shaderPtr->setUniformAttribute("totalNumPolys",
-                                               static_cast<int>(numPolys));
+    markGpuData.fillShaders[0]->setUniformAttribute("totalNumPolys",
+                                                    static_cast<int>(numPolys));
 
     START_RENDERER_TIMER(polys_timer);
 
@@ -670,7 +681,7 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
                                                    kStencilThenCoverStage_Cover);
 
         // set SSBO index base
-        itr->second.shaderPtr->setUniformAttribute("uSSBOIndexBase", boundsStart);
+        markGpuData.fillShaders[0]->setUniformAttribute("uSSBOIndexBase", boundsStart);
 
         // draw bounds quads of this group
         glContext->bindIndirectDrawBuffer(indvbo_bounds);
@@ -696,7 +707,7 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
       _configureRendererForStencilThenCoverStage(glContext, kStencilThenCoverStage_Cover);
 
       // set SSBO index base
-      itr->second.shaderPtr->setUniformAttribute("uSSBOIndexBase", (int)0);
+      markGpuData.fillShaders[0]->setUniformAttribute("uSSBOIndexBase", (int)0);
 
       // draw bounds quads of this group
       glContext->bindIndirectDrawBuffer(indvbo_bounds);
@@ -711,27 +722,27 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
 
   // now draw outlines
 
-  if (itr->second.strokeShaderPtr) {
+  if (!markGpuData.strokeShaders.empty()) {
     // reset the ubo to null and re-grab if there are stroke-related props in it
     ssbo = nullptr;
 
-    CHECK(itr->second.strokeVaoPtr);
+    CHECK(!markGpuData.strokeVaos.empty());
 
     // now bind the shader
-    glContext->bindShader(itr->second.strokeShaderPtr);
+    glContext->bindShader(markGpuData.strokeShaders[0]);
 
     // set the viewport in the shader, the viewport is needed
     // to do screen-space line widths
     ShaderUtils::bindViewportToShader(
-        glContext, itr->second.strokeShaderPtr, ShaderUtils::ViewportBindMode::All);
+        glContext, markGpuData.strokeShaders[0], ShaderUtils::ViewportBindMode::All);
 
     // NOTE: the ibo will be bound with the vao object
-    glContext->bindVertexArray(itr->second.strokeVaoPtr);
+    glContext->bindVertexArray(markGpuData.strokeVaos[0]);
     _bindUniformProperties(
-        itr->second.strokeShaderPtr.get(), _usedStrokePropsConst, false);
+        markGpuData.strokeShaders[0].get(), _usedStrokePropsConst, false);
 
     if (!_ctx.getShaderManager().isSpirvEnabled()) {
-      itr->second.strokeShaderPtr->bindSubroutines();
+      markGpuData.strokeShaders[0]->bindSubroutines();
     }
 
     auto indvbo_lines = polyTable->getGLIndirectDrawVertexBuffer_lines(gpuId).lock();
@@ -748,14 +759,14 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
       CHECK(ssbo->numItems() == indvbo_lines->numItems());
 
       glContext->bindShaderStorageBuffer(ssbo);
-      itr->second.strokeShaderPtr->bindShaderStorageBufferToBlock(getStrokeBlockName(),
-                                                                  ssbo);
-      itr->second.strokeShaderPtr->setUniformAttribute("uSSBOIndexBase", (int)0);
+      markGpuData.strokeShaders[0]->bindShaderStorageBufferToBlock(getStrokeBlockName(),
+                                                                   ssbo);
+      markGpuData.strokeShaders[0]->setUniformAttribute("uSSBOIndexBase", (int)0);
     }
 
     auto numItems = indvbo_lines->numItems();
-    itr->second.strokeShaderPtr->setUniformAttribute<int>("totalNumItems",
-                                                          static_cast<int>(numItems));
+    markGpuData.strokeShaders[0]->setUniformAttribute<int>("totalNumItems",
+                                                           static_cast<int>(numItems));
 
     START_RENDERER_TIMER(lines_timer);
 

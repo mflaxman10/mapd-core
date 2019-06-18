@@ -808,18 +808,9 @@ void BaseMark::update() {
     if (!dataPtr ||
         !(force = (dataPtr->hasLayoutChanged() || dataPtr->hasLayoutOffsetChanged()))) {
       for (auto& itr : _perGpuData) {
-        if (!forceFill && itr.second.vaoPtr && itr.second.vaoPtr->isDirty()) {
-          forceFill = true;
-        }
-
-        if (!forceStroke && itr.second.strokeVaoPtr &&
-            itr.second.strokeVaoPtr->isDirty()) {
-          forceStroke = true;
-        }
-
         if (!forceFill) {
-          for (auto& vao : itr.second.extraFillVaos) {
-            if (vao != itr.second.vaoPtr && vao->isDirty()) {
+          for (auto& vao : itr.second.fillVaos) {
+            if (vao->isDirty()) {
               forceFill = true;
               break;
             }
@@ -827,8 +818,8 @@ void BaseMark::update() {
         }
 
         if (!forceStroke) {
-          for (auto& vao : itr.second.extraStrokeVaos) {
-            if (vao != itr.second.strokeVaoPtr && vao->isDirty()) {
+          for (auto& vao : itr.second.strokeVaos) {
+            if (vao->isDirty()) {
               forceStroke = true;
               break;
             }
@@ -976,36 +967,37 @@ void BaseMark::_buildVertexArrayObjectFromProperties(
 
   // TODO(croot): make thread safe?
   for (auto& itr : _perGpuData) {
-    auto& qrmGpuData = itr.second.getRootPerGpuData();
+    auto& markGpuData = itr.second;
+    auto const& qrmGpuData = markGpuData.getRootPerGpuData();
 
-    auto glContext = const_cast<OpenGLContext*>(
-        dynamic_cast<const OpenGLContext*>(&qrmGpuData.getDeviceContext()));
+    auto glContext = OpenGLContext::getGLFromDevice(qrmGpuData.getDeviceContext());
     CHECK(glContext != nullptr);
-    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(glContext, false);
+    GfxDriver::DeviceContext::ContextGuard ctx_guard(glContext, false);
 
     bool deleteVao = true;
-    if (itr.second.shaderPtr &&
-        (!itr.second.vaoPtr || _propsDirty || !dataPtr || forceFill ||
+    if (!markGpuData.fillShaders.empty() &&
+        (markGpuData.fillVaos.empty() || _propsDirty || !dataPtr || forceFill ||
          (deleteVao = dataPtr->hasLayoutOffsetChanged(&itr.first)))) {
-      glContext->bindShader(itr.second.shaderPtr);
+      CHECK(markGpuData.fillShaders[0]);
+      glContext->bindShader(markGpuData.fillShaders[0]);
 
       // build vertex array object that binds buffers and maps how vertex buffer
       // attributes will be attached to shader attributes
-      _buildFillVAO(itr.second);
+      _buildFillVAO(markGpuData);
       deleteVao = false;
-    } else if (!itr.second.shaderPtr || deleteVao) {
-      itr.second.vaoPtr = nullptr;
-      itr.second.extraFillVaos.clear();
+    } else if (markGpuData.fillShaders.empty() || deleteVao) {
+      markGpuData.fillVaos.clear();
     }
 
-    if (itr.second.strokeShaderPtr && (!itr.second.strokeVaoPtr || _propsDirty ||
-                                       !dataPtr || forceStroke || !deleteVao)) {
-      glContext->bindShader(itr.second.strokeShaderPtr);
+    if (!markGpuData.strokeShaders.empty() &&
+        (markGpuData.strokeVaos.empty() || _propsDirty || !dataPtr || forceStroke ||
+         !deleteVao)) {
+      CHECK(markGpuData.strokeShaders[0]);
+      glContext->bindShader(markGpuData.strokeShaders[0]);
 
-      _buildStrokeVAO(itr.second);
-    } else if (!itr.second.strokeShaderPtr || deleteVao) {
-      itr.second.strokeVaoPtr = nullptr;
-      itr.second.extraStrokeVaos.clear();
+      _buildStrokeVAO(markGpuData);
+    } else if (markGpuData.strokeShaders.empty() || deleteVao) {
+      markGpuData.strokeVaos.clear();
     }
   }
 
@@ -1024,33 +1016,16 @@ void BaseMark::PerGpuData::cloneShaders(PerGpuData& dest) {
   auto& dest_device = dest.getDeviceContext();
   auto& rsrc_mgr = dest.getResourceManager();
 
-  if (shaderPtr) {
-    dest.shaderPtr = rsrc_mgr.cloneShader(*shaderPtr, dest_device);
+  const auto fill_size = fillShaders.size();
+  dest.fillShaders.resize(fill_size);
+  for (size_t i = 0; i < fill_size; ++i) {
+    dest.fillShaders[i] = rsrc_mgr.cloneShader(*fillShaders[i], dest_device);
   }
 
-  if (strokeShaderPtr) {
-    dest.strokeShaderPtr = rsrc_mgr.cloneShader(*strokeShaderPtr, dest_device);
-  }
-
-  const auto extra_fill_size = extraFillShaders.size();
-  dest.extraFillShaders.resize(extra_fill_size);
-  for (size_t i = 0; i < extra_fill_size; ++i) {
-    if (extraFillShaders[i] == shaderPtr) {
-      dest.extraFillShaders[i] = dest.shaderPtr;
-    } else {
-      dest.extraFillShaders[i] = rsrc_mgr.cloneShader(*extraFillShaders[i], dest_device);
-    }
-  }
-
-  const auto extra_stroke_size = extraStrokeShaders.size();
-  dest.extraStrokeShaders.resize(extra_stroke_size);
-  for (size_t i = 0; i < extra_stroke_size; ++i) {
-    if (extraStrokeShaders[i] == strokeShaderPtr) {
-      dest.extraStrokeShaders[i] = dest.strokeShaderPtr;
-    } else {
-      dest.extraStrokeShaders[i] =
-          rsrc_mgr.cloneShader(*extraStrokeShaders[i], dest_device);
-    }
+  const auto stroke_size = strokeShaders.size();
+  dest.strokeShaders.resize(stroke_size);
+  for (size_t i = 0; i < stroke_size; ++i) {
+    dest.strokeShaders[i] = rsrc_mgr.cloneShader(*strokeShaders[i], dest_device);
   }
 }
 
@@ -1058,8 +1033,8 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
   auto& qrmPerGpuData = ctx.getRootGpuCache().getRootPerGpuData();
 
   int numGpus = _perGpuData.size();
-  bool update = (numGpus > 0 && (_perGpuData.begin()->second.shaderPtr ||
-                                 _perGpuData.begin()->second.strokeShaderPtr));
+  bool update = (numGpus > 0 && (!_perGpuData.begin()->second.fillShaders.empty() ||
+                                 !_perGpuData.begin()->second.strokeShaders.empty()));
   bool createdNewGpuRsrc = false;
 
   std::set<GpuId> usedGpuIds;
@@ -1114,7 +1089,8 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
             beginItr++;
           }
           CHECK(beginItr != _perGpuData.end() &&
-                (beginItr->second.shaderPtr || beginItr->second.strokeShaderPtr));
+                (!beginItr->second.fillShaders.empty() ||
+                 !beginItr->second.strokeShaders.empty()));
 
           // TODO(scb): This clone is wasted in cases where the shader is going to be
           // dirtied by a render property, but we don't have the _shaderDirty flag isn't
@@ -1152,9 +1128,10 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
 
   if (createdNewGpuRsrc) {
     for (auto& itr : _perGpuData) {
-      if (!itr.second.vaoPtr) {
-        const auto& deviceContext = itr.second.getDeviceContext();
-        ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&deviceContext, false);
+      auto& markGpuData = itr.second;
+      if (markGpuData.fillVaos.empty()) {
+        auto const& deviceContext = markGpuData.getDeviceContext();
+        GfxDriver::DeviceContext::ContextGuard ctx_guard(&deviceContext, false);
         auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
 
         // need to ensure the the props are updated before building any new VAOs.
@@ -1170,20 +1147,18 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
           _updateProps(_getUsedProps());
         }
 
-        if (itr.second.shaderPtr) {
-          glContext->bindShader(itr.second.shaderPtr);
-          _buildFillVAO(itr.second);
+        if (!markGpuData.fillShaders.empty()) {
+          glContext->bindShader(markGpuData.fillShaders[0]);
+          _buildFillVAO(markGpuData);
         } else {
-          itr.second.vaoPtr = nullptr;
-          itr.second.extraFillVaos.clear();
+          markGpuData.fillVaos.clear();
         }
 
-        if (itr.second.strokeShaderPtr) {
-          glContext->bindShader(itr.second.strokeShaderPtr);
-          _buildStrokeVAO(itr.second);
+        if (!markGpuData.strokeShaders.empty()) {
+          glContext->bindShader(markGpuData.strokeShaders[0]);
+          _buildStrokeVAO(markGpuData);
         } else {
-          itr.second.strokeVaoPtr = nullptr;
-          itr.second.extraStrokeVaos.clear();
+          markGpuData.strokeVaos.clear();
         }
       }
     }

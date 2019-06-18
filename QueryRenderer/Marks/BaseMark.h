@@ -157,25 +157,16 @@ class BaseMark {
   class PerGpuData : public BasePerGpuData {
    public:
     // Standard Mark components
-    GfxDriver::GL::GLShaderShPtr shaderPtr;
-    GfxDriver::GL::GLShaderShPtr strokeShaderPtr;
-    GfxDriver::GL::GLVertexArrayShPtr vaoPtr;
-    GfxDriver::GL::GLVertexArrayShPtr strokeVaoPtr;
+    std::vector<GfxDriver::GL::GLShaderShPtr> fillShaders;
+    std::vector<GfxDriver::GL::GLShaderShPtr> strokeShaders;
+    std::vector<GfxDriver::GL::GLVertexArrayShPtr> fillVaos;
+    std::vector<GfxDriver::GL::GLVertexArrayShPtr> strokeVaos;
 
     // Legacy Symbols (geometry) only
-    std::vector<GfxDriver::GL::GLShaderShPtr> extraFillShaders;
-    std::vector<GfxDriver::GL::GLShaderShPtr> extraStrokeShaders;
-    std::vector<GfxDriver::GL::GLVertexArrayShPtr> extraFillVaos;
-    std::vector<GfxDriver::GL::GLVertexArrayShPtr> extraStrokeVaos;
     GfxDriver::GL::GLVertexBufferShPtr instancedGeomVboPtr;
     GfxDriver::GL::GLIndexBufferShPtr instancedGeomIboPtr;
 
-    explicit PerGpuData(RootPerGpuData& rootData,
-                        const ::GfxDriver::GL::GLShaderShPtr& shaderPtr = nullptr,
-                        const ::GfxDriver::GL::GLShaderShPtr& strokeShaderPtr = nullptr)
-        : BasePerGpuData(rootData)
-        , shaderPtr(shaderPtr)
-        , strokeShaderPtr(strokeShaderPtr) {}
+    explicit PerGpuData(RootPerGpuData& rootData) : BasePerGpuData(rootData) {}
 
     ~PerGpuData() override {
       // need to make active to properly delete all GL resources

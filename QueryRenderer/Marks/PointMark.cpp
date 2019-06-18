@@ -213,6 +213,7 @@ void PointMark::_updateShader() {
 
   BaseMark::_setColorConvertSubroutines(*builders[0], _fillColor);
 
+  _ctx.clearMarkShaders(*this);
   _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kFill, builders);
   _shaderDirty = false;
 
@@ -221,13 +222,15 @@ void PointMark::_updateShader() {
 }
 
 void PointMark::_buildFillVAO(PerGpuData& gpuData) {
+  CHECK(!gpuData.fillShaders.empty());
+
   int cnt = 0;
   int vboSize = 0;
   int itrSize = 0;
 
   VboLayoutAttrToShaderAttrMap attrMap;
   for (auto& itr : _propBufLocState.vboProps) {
-    if (!gpuData.shaderPtr->hasVertexAttribute(itr->getName())) {
+    if (!gpuData.fillShaders[0]->hasVertexAttribute(itr->getName())) {
       continue;
     }
 
@@ -247,8 +250,8 @@ void PointMark::_buildFillVAO(PerGpuData& gpuData) {
 
     itr->addToVboAttrMap(gpuId, attrMap);
   }
-
-  gpuData.vaoPtr = gpuData.getResourceManager().createVertexArray(attrMap);
+  gpuData.fillVaos.clear();
+  gpuData.fillVaos.push_back(gpuData.getResourceManager().createVertexArray(attrMap));
 }
 
 void PointMark::_bindUniformProperties(GLShader* activeShader) {
@@ -298,23 +301,26 @@ bool PointMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpu
     return false;
   }
 
-  auto& qrmGpuData = itr->second.getRootPerGpuData();
+  auto const& markGpuData = itr->second;
+  auto const& qrmGpuData = markGpuData.getRootPerGpuData();
 
-  const ::GfxDriver::DeviceContext* dvc = &qrmGpuData.getDeviceContext();
-  CHECK(itr->second.shaderPtr && dvc == glContext && itr->second.vaoPtr);
+  auto const dvc = &qrmGpuData.getDeviceContext();
+  CHECK(!markGpuData.fillShaders.empty() && dvc == glContext &&
+        !markGpuData.fillVaos.empty());
 
   // now bind the shader
-  glContext->bindShader(itr->second.shaderPtr);
-  glContext->bindVertexArray(itr->second.vaoPtr);
+  glContext->bindShader(markGpuData.fillShaders[0]);
+  glContext->bindVertexArray(markGpuData.fillVaos[0]);
 
   if (hasProjection()) {
-    ShaderUtils::bindViewportToShader(
-        glContext, itr->second.shaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
+    ShaderUtils::bindViewportToShader(glContext,
+                                      markGpuData.fillShaders[0],
+                                      ShaderUtils::ViewportBindMode::HeightWidth);
   }
 
-  _bindUniformProperties(itr->second.shaderPtr.get());
+  _bindUniformProperties(itr->second.fillShaders[0].get());
   if (!_ctx.getShaderManager().isSpirvEnabled()) {
-    itr->second.shaderPtr->bindSubroutines();
+    markGpuData.fillShaders[0]->bindSubroutines();
   }
 
   // TODO(croot): render state stack -- push/pop
@@ -326,7 +332,7 @@ bool PointMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpu
 
   // now draw points
   // auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(_dataPtr);
-  glContext->drawVertexBuffers(GL_POINTS, 0, itr->second.vaoPtr->numVertices());
+  glContext->drawVertexBuffers(GL_POINTS, 0, markGpuData.fillVaos[0]->numVertices());
 
   // unset state
   glContext->disable(GL_PROGRAM_POINT_SIZE);

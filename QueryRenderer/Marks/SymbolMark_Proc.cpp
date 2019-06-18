@@ -569,6 +569,7 @@ void SymbolMark_Proc::_updateShader() {
         "mapDistanceToColor", "mapDistanceToColorStroke", true);
   }
 
+  _ctx.clearMarkShaders(*this);
   _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kFill, builders);
   _shaderDirty = false;
 
@@ -581,10 +582,11 @@ void SymbolMark_Proc::_buildFillVAO(PerGpuData& gpuData) {
   int vboSize = 0;
   int itrSize = 0;
   auto gpuId = gpuData.getGpuId();
+  CHECK(!gpuData.fillShaders.empty());
 
   VboLayoutAttrToShaderAttrMap attrMap;
   for (auto& itr : _propBufLocState.vboProps) {
-    if (!gpuData.shaderPtr->hasVertexAttribute(itr->getName())) {
+    if (!gpuData.fillShaders[0]->hasVertexAttribute(itr->getName())) {
       continue;
     }
 
@@ -604,7 +606,8 @@ void SymbolMark_Proc::_buildFillVAO(PerGpuData& gpuData) {
     itr->addToVboAttrMap(gpuId, attrMap);
   }
 
-  gpuData.vaoPtr = gpuData.getResourceManager().createVertexArray(attrMap);
+  gpuData.fillVaos.clear();
+  gpuData.fillVaos.push_back(gpuData.getResourceManager().createVertexArray(attrMap));
 }
 
 void SymbolMark_Proc::_bindUniformProperties(GLShader* activeShader) {
@@ -664,7 +667,8 @@ bool SymbolMark_Proc::draw(OpenGLContext* glContext, const GpuId& gpuId) {
     return false;
   }
 
-  auto& qrmGpuData = itr->second.getRootPerGpuData();
+  auto const& markGpuData = itr->second;
+  auto const& qrmGpuData = itr->second.getRootPerGpuData();
   CHECK(&qrmGpuData.getDeviceContext() == glContext);
 
 #if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
@@ -672,15 +676,16 @@ bool SymbolMark_Proc::draw(OpenGLContext* glContext, const GpuId& gpuId) {
   gltimer.start();
 #endif
 
-  glContext->bindShader(itr->second.shaderPtr);
-  glContext->bindVertexArray(itr->second.vaoPtr);
+  glContext->bindShader(markGpuData.fillShaders[0]);
+  glContext->bindVertexArray(markGpuData.fillVaos[0]);
 
   if (hasProjection()) {
-    ShaderUtils::bindViewportToShader(
-        glContext, itr->second.shaderPtr, ShaderUtils::ViewportBindMode::HeightWidth);
+    ShaderUtils::bindViewportToShader(glContext,
+                                      markGpuData.fillShaders[0],
+                                      ShaderUtils::ViewportBindMode::HeightWidth);
   }
 
-  _bindUniformProperties(itr->second.shaderPtr.get());
+  _bindUniformProperties(markGpuData.fillShaders[0].get());
 
   // TODO(scb): this is a fix for visible symbol boundaries when rendering
   // binned queries (for heatmaps). We switch to using GL_MAX for the blend
@@ -717,7 +722,7 @@ bool SymbolMark_Proc::draw(OpenGLContext* glContext, const GpuId& gpuId) {
   glContext->enable(GL_PROGRAM_POINT_SIZE);
 
   MAPD_CHECK_GL_ERROR(glPointParameteri(GL_POINT_SPRITE_COORD_ORIGIN, GL_LOWER_LEFT));
-  glContext->drawVertexBuffers(GL_POINTS, 0, itr->second.vaoPtr->numVertices());
+  glContext->drawVertexBuffers(GL_POINTS, 0, markGpuData.fillVaos[0]->numVertices());
 
 #if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
   gltimer.end();

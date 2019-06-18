@@ -253,16 +253,10 @@ void QueryRendererContext::buildMarkShaders(
     auto shader = qrmGpuData.getResourceManager().createShader(builders);
     switch (slot) {
       case MarkGpuResourceSlot::kFill:
-        itr.second.shaderPtr = std::move(shader);
+        itr.second.fillShaders.push_back(std::move(shader));
         break;
       case MarkGpuResourceSlot::kStroke:
-        itr.second.strokeShaderPtr = std::move(shader);
-        break;
-      case MarkGpuResourceSlot::kFillExtra:
-        itr.second.extraFillShaders.push_back(std::move(shader));
-        break;
-      case MarkGpuResourceSlot::kStrokeExtra:
-        itr.second.extraStrokeShaders.push_back(std::move(shader));
+        itr.second.strokeShaders.push_back(std::move(shader));
         break;
       default:
         CHECK(false);
@@ -275,10 +269,8 @@ void QueryRendererContext::clearMarkShaders(BaseMark& mark) const {
   for (auto& itr : mark._perGpuData) {
     auto& qrmGpuData = itr.second.getRootPerGpuData();
     ctx_guard.activate(&qrmGpuData.getDeviceContext());
-    itr.second.shaderPtr = nullptr;
-    itr.second.strokeShaderPtr = nullptr;
-    itr.second.extraFillShaders.clear();
-    itr.second.extraStrokeShaders.clear();
+    itr.second.fillShaders.clear();
+    itr.second.strokeShaders.clear();
   }
 }
 

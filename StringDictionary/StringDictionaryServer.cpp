@@ -262,6 +262,8 @@ std::tuple<int, std::string> parse_command_line(int argc, char** argv) {
   int port = 6277;
   std::string base_path = "";
   std::string config_file("mapd-sds.conf");
+  std::string ssl_trust_store = "";
+  std::string ssl_trust_password = "";
 
   namespace po = boost::program_options;
 
@@ -276,6 +278,14 @@ std::tuple<int, std::string> parse_command_line(int argc, char** argv) {
                          ->default_value(g_sds_cache_string_hash)
                          ->implicit_value(true),
                      "Enable chache to store hashes in string dictionary server");
+  desc.add_options()(
+      "ssl-trust-store",
+      po::value<std::string>(&ssl_trust_store)->default_value(std::string("")),
+      "SSL Validated public cert as a java trust store.");
+  desc.add_options()(
+      "ssl-trust-password",
+      po::value<std::string>(&ssl_trust_password)->default_value(std::string("")),
+      "SSL java trust store password.");
 
   po::variables_map vm;
 
@@ -298,6 +308,7 @@ std::tuple<int, std::string> parse_command_line(int argc, char** argv) {
               << std::endl;
     exit(1);
   }
+
   return std::make_tuple(port, base_path);
 }
 

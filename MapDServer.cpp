@@ -58,9 +58,10 @@ using namespace ::apache::thrift::protocol;
 using namespace ::apache::thrift::server;
 using namespace ::apache::thrift::transport;
 
-extern unsigned g_connect_timeout;
-extern unsigned g_recv_timeout;
-extern unsigned g_send_timeout;
+unsigned connect_timeout{20000};
+unsigned recv_timeout{300000};
+unsigned send_timeout{300000};
+
 extern bool g_cache_string_hash;
 extern size_t g_leaf_count;
 extern size_t g_compression_limit_bytes;
@@ -595,19 +596,19 @@ void MapDProgramOptions::fillOptions() {
                           po::value<std::string>(&cluster_file),
                           "Path to string servers list JSON file. Enterprise only.");
   help_desc.add_options()("leaf-conn-timeout",
-                          po::value<unsigned>(&g_connect_timeout)
-                              ->default_value(g_connect_timeout)
-                              ->implicit_value(g_connect_timeout),
+                          po::value<unsigned>(&connect_timeout)
+                              ->default_value(connect_timeout)
+                              ->implicit_value(connect_timeout),
                           "Leaf connect timeout, in milliseconds. Enterprise only.");
   help_desc.add_options()("leaf-recv-timeout",
-                          po::value<unsigned>(&g_recv_timeout)
-                              ->default_value(g_recv_timeout)
-                              ->implicit_value(g_recv_timeout),
+                          po::value<unsigned>(&recv_timeout)
+                              ->default_value(recv_timeout)
+                              ->implicit_value(recv_timeout),
                           "Leaf receive timeout, in milliseconds. Enterprise only.");
   help_desc.add_options()("leaf-send-timeout",
-                          po::value<unsigned>(&g_send_timeout)
-                              ->default_value(g_send_timeout)
-                              ->implicit_value(g_send_timeout),
+                          po::value<unsigned>(&send_timeout)
+                              ->default_value(send_timeout)
+                              ->implicit_value(send_timeout),
                           "Leaf send timeout, in milliseconds. Enterprise only.");
   help_desc.add_options()("compression-limit-bytes",
                           po::value<size_t>(&g_compression_limit_bytes)
@@ -754,6 +755,20 @@ std::stringstream sanitize_config_file(std::ifstream& in) {
 
 }  // namespace
 
+bool trim_and_check_file_exists(std::string& filename,
+                                const std::string desc,
+                                int& return_code) {
+  if (!filename.empty()) {
+    boost::algorithm::trim_if(filename, boost::is_any_of("\"'"));
+    if (!boost::filesystem::exists(filename)) {
+      LOG(ERROR) << desc << " " << filename << " does not exist.";
+      return_code = 1;
+      return false;
+    }
+  }
+  return true;
+}
+
 bool MapDProgramOptions::parse_command_line(int argc, char** argv, int& return_code) {
   return_code = 0;
 
@@ -781,10 +796,27 @@ bool MapDProgramOptions::parse_command_line(int argc, char** argv, int& return_c
       settings_file.close();
     }
 
+    if (!trim_and_check_file_exists(
+            mapd_parameters.ssl_cert_file, "ssl cert file", return_code)) {
+      return false;
+    }
+    if (!trim_and_check_file_exists(
+            mapd_parameters.ssl_trust_store, "ssl trust store", return_code)) {
+      return false;
+    }
+    if (!trim_and_check_file_exists(
+            mapd_parameters.ssl_key_file, "ssl key file", return_code)) {
+      return false;
+    }
+
     if (vm.count("cluster") || vm.count("string-servers")) {
       CHECK_NE(!!vm.count("cluster"), !!vm.count("string-servers"));
       boost::algorithm::trim_if(cluster_file, boost::is_any_of("\"'"));
-      const auto all_nodes = LeafHostInfo::parseClusterConfig(cluster_file);
+      auto all_nodes = LeafHostInfo::parseClusterConfig(cluster_file,
+                                                        connect_timeout,
+                                                        recv_timeout,
+                                                        send_timeout,
+                                                        mapd_parameters.ssl_cert_file);
       db_leaves = only_db_leaves(all_nodes);
       g_leaf_count = db_leaves.size();
       if (vm.count("cluster")) {
@@ -1066,9 +1098,6 @@ bool MapDProgramOptions::parse_command_line(int argc, char** argv, int& return_c
   boost::algorithm::trim_if(authMetadata.samlIdpMetadataFile, boost::is_any_of("\"'"));
   boost::algorithm::trim_if(authMetadata.samlSpTargetUrl, boost::is_any_of("\"'"));
 #endif
-  boost::algorithm::trim_if(mapd_parameters.ssl_cert_file, boost::is_any_of("\"'"));
-  boost::algorithm::trim_if(mapd_parameters.ssl_key_file, boost::is_any_of("\"'"));
-  boost::algorithm::trim_if(mapd_parameters.ssl_trust_store, boost::is_any_of("\"'"));
 
   return true;
 }

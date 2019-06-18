@@ -11,6 +11,7 @@
 #include "MapDServer.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryEngine/ResultSet.h"
+#include "Shared/ThriftClient.h"
 #include "Shared/mapd_shared_ptr.h"
 #include "Shared/scope.h"
 #include "gen-cpp/MapD.h"
@@ -24,10 +25,6 @@ using apache::thrift::transport::TBufferedTransport;
 using apache::thrift::transport::TSocket;
 using apache::thrift::transport::TTransport;
 using apache::thrift::transport::TTransportException;
-
-unsigned g_connect_timeout{20000};
-unsigned g_recv_timeout{300000};
-unsigned g_send_timeout{300000};
 
 PersistentLeafClient::PersistentLeafClient(const LeafHostInfo& leaf_host,
                                            const bool with_timeout) noexcept
@@ -175,14 +172,22 @@ void PersistentLeafClient::set_execution_mode(const TSessionId session,
 }
 
 std::unique_ptr<MapDClient> PersistentLeafClient::getClient() {
-  const auto socket =
-      mapd::make_shared<TSocket>(leaf_host_.getHost(), leaf_host_.getPort());
-  if (with_timeout_) {
-    socket->setConnTimeout(g_connect_timeout);
-    socket->setRecvTimeout(g_recv_timeout);
-    socket->setSendTimeout(g_send_timeout);
-  }
-  const auto transport = mapd::make_shared<TBufferedTransport>(socket);
+  // const auto socket =
+  //   mapd::make_shared<TSocket>(leaf_host_.getHost(), leaf_host_.getPort());
+  // if (with_timeout_) {
+  // socket->setConnTimeout(g_connect_timeout);
+  // socket->setRecvTimeout(g_recv_timeout);
+  // socket->setSendTimeout(g_send_timeout);
+  //}
+  // const auto transport = mapd::make_shared<TBufferedTransport>(socket);
+  const auto transport = openBufferedClientTransport(leaf_host_.getHost(),
+                                                     leaf_host_.getPort(),
+                                                     leaf_host_.getSSLCertFile(),
+                                                     with_timeout_,
+                                                     leaf_host_.getConnectTimeout(),
+                                                     leaf_host_.getRecvTimeout(),
+                                                     leaf_host_.getSendTimeout());
+
   try {
     transport->open();
   } catch (const apache::thrift::TException& e) {

@@ -30,7 +30,11 @@ NodeRole parse_role(const std::string& str) {
 
 }  // namespace
 
-std::vector<LeafHostInfo> LeafHostInfo::parseClusterConfig(const std::string& file_path) {
+std::vector<LeafHostInfo> LeafHostInfo::parseClusterConfig(const std::string& file_path,
+                                                           const unsigned connect_timeout,
+                                                           const unsigned recv_timeout,
+                                                           const unsigned send_timeout,
+                                                           const std::string& ca_cert) {
   ReadOnlyFileStream file_stream(file_path);
   char read_buffer[65536];
   rapidjson::FileReadStream json_stream(
@@ -45,7 +49,8 @@ std::vector<LeafHostInfo> LeafHostInfo::parseClusterConfig(const std::string& fi
     const auto host = json_str(field(leaf, "host"));
     const auto port = static_cast<uint16_t>(json_i64(field(leaf, "port")));
     const auto role = parse_role(json_str(field(leaf, "role")));
-    leaves.emplace_back(host, port, role);
+    leaves.emplace_back(
+        host, port, role, connect_timeout, recv_timeout, send_timeout, ca_cert);
   }
   return leaves;
 }

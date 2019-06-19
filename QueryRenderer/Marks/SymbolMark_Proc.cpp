@@ -660,21 +660,14 @@ void SymbolMark_Proc::_updateRenderPropertyGpuResources(
   }
 }
 
-bool SymbolMark_Proc::draw(OpenGLContext* glContext, const GpuId& gpuId) {
+bool SymbolMark_Proc::draw(const GfxDriver::DeviceContext& deviceContext,
+                           const PerGpuData& markGpuData) {
   // NOTE: shader should have been updated before calling this
-  auto itr = _perGpuData.find(gpuId);
-  if (itr == _perGpuData.end() || _isEmpty) {
-    return false;
-  }
-
-  auto const& markGpuData = itr->second;
-  auto const& qrmGpuData = itr->second.getRootPerGpuData();
-  CHECK(&qrmGpuData.getDeviceContext() == glContext);
-
 #if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
   GfxDriver::GL::GLTimerQuery gltimer;
   gltimer.start();
 #endif
+  auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
 
   glContext->bindShader(markGpuData.fillShaders[0]);
   glContext->bindVertexArray(markGpuData.fillVaos[0]);
@@ -727,8 +720,8 @@ bool SymbolMark_Proc::draw(OpenGLContext* glContext, const GpuId& gpuId) {
 #if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
   gltimer.end();
   float elapsed = gltimer.getElapsed();
-  std::cout << "SymbolMark_Proc::draw[gpuId:" << gpuId << "] Time: " << elapsed << " ms"
-            << std::endl;
+  std::cout << "SymbolMark_Proc::draw[gpuId:" << deviceContext.getGpuId()
+            << "] Time: " << elapsed << " ms" << std::endl;
 #endif
 
   return true;

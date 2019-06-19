@@ -6,6 +6,7 @@
 #include "Enums.h"
 #include "RenderProperty.h"
 
+#include <GfxDriver/DeviceContext.h>
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
 
 #include <boost/multi_index_container.hpp>
@@ -15,34 +16,12 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::GL::GLShader;
-
 class MarkProjectionShaderPolicy;
 
-/**
- * Template function to create a moveable initializer list from a non-movable
- * list. Useful for using initializers with unique_ptrs.
- * Example (create vector<MyUqPtr> using 2 calls to a MyUqPtr factory):
- *   using MyUqPtr = std::unique_ptr<MyThing>;
- *   auto things = vector_from_initializer_list<MyUqPtr>({factory.makeThing(1),
- *                                                        factory.makeThing(2)});
- * */
-template <class T>
-struct movable_initializer_list {
-  mutable T t;
-  operator T() const&& { return std::move(t); }
-  movable_initializer_list(T&& in) : t(std::move(in)) {}
-};
-
-template <class T, class Allocator = std::allocator<T>>
-std::vector<T, Allocator> vector_from_initializer_list(
-    std::initializer_list<movable_initializer_list<T>> il) {
-  std::vector<T, Allocator> rtn(std::make_move_iterator(il.begin()),
-                                std::make_move_iterator(il.end()));
-  return rtn;
-}
-
 class BaseMark {
+ protected:
+  class PerGpuData;
+
  public:
   // for multi-index hash-by-property-name tag
   struct PropertyName {};
@@ -90,7 +69,8 @@ class BaseMark {
   void setAccumulatorScale(const ScaleShPtr& scalePtr, const ScaleRefShPtr& scaleRefPtr);
   void clearAccumulatorScale();
 
-  virtual bool draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) = 0;
+  virtual bool draw(const GfxDriver::DeviceContext& deviceContext,
+                    const PerGpuData& markGpuData) = 0;
 
   void setInvalidKey(const int64_t invalidKey) { _invalidKey = invalidKey; }
 
@@ -220,9 +200,9 @@ class BaseMark {
   void _setColorConvertSubroutines(ShaderBuilder& builder,
                                    const ColorRenderProperty& colorProp);
 
-  void _bindUniformProperties(GLShader* activeShader);
-  void _bindIDPropUniformAttributes(GLShader* activeShader);
-  void _bindKeyPropUniformAttributes(GLShader* activeShader);
+  void _bindUniformProperties(GfxDriver::GL::GLShader* activeShader);
+  void _bindIDPropUniformAttributes(GfxDriver::GL::GLShader* activeShader);
+  void _bindKeyPropUniformAttributes(GfxDriver::GL::GLShader* activeShader);
 
   void _insertPropertyCodeInShaderBuilders(
       ShaderBuilderVector& builders,

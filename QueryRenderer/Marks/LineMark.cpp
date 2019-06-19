@@ -479,23 +479,17 @@ void LineMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx
   }
 }
 
-bool LineMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) {
+bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
+                    const PerGpuData& markGpuData) {
   // NOTE: shader should have been updated before calling this
-  auto itr = _perGpuData.find(gpuId);
-  if (itr == _perGpuData.end() || _isEmpty) {
-    return false;
-  }
-
-  auto const& markGpuData = itr->second;
-  auto const& qrmGpuData = markGpuData.getRootPerGpuData();
-  CHECK(&qrmGpuData.getDeviceContext() == glContext);
+  auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
 
   CHECK(_dataPtr);
   QueryLineDataTableShPtr lineTable =
       std::dynamic_pointer_cast<BaseQueryLineDataTable>(_dataPtr);
   CHECK(lineTable);
 
-  ::GfxDriver::GL::GLShaderStorageBufferShPtr ssbo;
+  GfxDriver::GL::GLShaderStorageBufferShPtr ssbo;
 
   // draw lines
   if (!markGpuData.strokeShaders.empty()) {
@@ -515,6 +509,7 @@ bool LineMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
     glContext->bindVertexArray(markGpuData.strokeVaos[0]);
     _bindUniformProperties(markGpuData.strokeShaders[0].get(), _usedPropsConst);
 
+    auto const gpuId = deviceContext.getGpuId();
     if (_propBufLocState.ssboProps.size()) {
       // the same ssbo should be used for all ssbo props, so only need to grab
       // from first one

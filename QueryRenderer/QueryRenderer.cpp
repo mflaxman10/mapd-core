@@ -900,8 +900,8 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
     for (auto gpuId : usedGpus) {
       auto itr = qrmPerGpuData.find(gpuId);
       CHECK(itr != qrmPerGpuData.end());
-      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&(*itr)->getDeviceContext(),
-                                                         false);
+      auto const& deviceContext = (*itr)->getDeviceContext();
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&deviceContext, false);
 
       if (prevAccumScale) {
         prevAccumScale->getAccumRender()->postRender(gpuId);
@@ -911,7 +911,7 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
         activeAccumScale->getAccumRender()->preRender(gpuId);
       }
 
-      auto glContext = OpenGLContext::getGLFromDevice((*itr)->getDeviceContext());
+      auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
       CHECK(glContext != nullptr);
 
       auto framebufferPtr = (*itr)->getRenderFramebuffer();
@@ -954,7 +954,7 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
 
       // TODO(croot): only draw geom on this gpu if the geom is configured to use
       // this gpu
-      if (ctx._markConfigs[i]->draw(glContext, gpuId)) {
+      if (ctx.drawMark(*ctx._markConfigs[i], deviceContext)) {
         passGpus.insert(gpuId);
       }
 

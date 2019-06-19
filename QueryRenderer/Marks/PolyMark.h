@@ -10,7 +10,8 @@ class PolyMark : public BaseMark {
   PolyMark(const JSONLocation& obj_loc, QueryRendererContext& ctx);
   ~PolyMark() override;
 
-  bool draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
+  bool draw(const GfxDriver::DeviceContext& deviceContext,
+            const PerGpuData& markGpuData) final;
 
   operator std::string() const final;
 

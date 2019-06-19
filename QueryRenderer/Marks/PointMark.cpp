@@ -294,19 +294,11 @@ void PointMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ct
   }
 }
 
-bool PointMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) {
+bool PointMark::draw(const GfxDriver::DeviceContext& deviceContext,
+                     const PerGpuData& markGpuData) {
   // NOTE: shader should have been updated before calling this
-  auto itr = _perGpuData.find(gpuId);
-  if (itr == _perGpuData.end() || _isEmpty) {
-    return false;
-  }
-
-  auto const& markGpuData = itr->second;
-  auto const& qrmGpuData = markGpuData.getRootPerGpuData();
-
-  auto const dvc = &qrmGpuData.getDeviceContext();
-  CHECK(!markGpuData.fillShaders.empty() && dvc == glContext &&
-        !markGpuData.fillVaos.empty());
+  CHECK(!markGpuData.fillShaders.empty() && !markGpuData.fillVaos.empty());
+  auto glContext = GfxDriver::GL::OpenGLContext::getGLFromDevice(deviceContext);
 
   // now bind the shader
   glContext->bindShader(markGpuData.fillShaders[0]);
@@ -318,7 +310,7 @@ bool PointMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpu
                                       ShaderUtils::ViewportBindMode::HeightWidth);
   }
 
-  _bindUniformProperties(itr->second.fillShaders[0].get());
+  _bindUniformProperties(markGpuData.fillShaders[0].get());
   if (!_ctx.getShaderManager().isSpirvEnabled()) {
     markGpuData.fillShaders[0]->bindSubroutines();
   }
@@ -331,7 +323,6 @@ bool PointMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpu
   MAPD_CHECK_GL_ERROR(glPointParameteri(GL_POINT_SPRITE_COORD_ORIGIN, GL_LOWER_LEFT));
 
   // now draw points
-  // auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(_dataPtr);
   glContext->drawVertexBuffers(GL_POINTS, 0, markGpuData.fillVaos[0]->numVertices());
 
   // unset state

@@ -1042,21 +1042,14 @@ void SymbolMark::_updateRenderPropertyGpuResources(const QueryRendererContext& c
   }
 }
 
-bool SymbolMark::draw(OpenGLContext* glContext, const GpuId& gpuId) {
+bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
+                      const PerGpuData& markGpuData) {
   // NOTE: shader should have been updated before calling this
-  auto itr = _perGpuData.find(gpuId);
-  if (itr == _perGpuData.end() || _isEmpty) {
-    return false;
-  }
-
-  auto const& markGpuData = itr->second;
-  auto const& qrmGpuData = markGpuData.getRootPerGpuData();
-  CHECK(qrmGpuData.getGpuId() == glContext->getGpuId());
-
 #if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
   GfxDriver::GL::GLTimerQuery gltimer;
   gltimer.start();
 #endif
+  auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
 
   const auto currEnableDepth = glContext->getAttr<bool>(GL_DEPTH_TEST);
   const auto currClearDepth = glContext->getAttr<float>(GL_DEPTH_CLEAR_VALUE);
@@ -1078,7 +1071,7 @@ bool SymbolMark::draw(OpenGLContext* glContext, const GpuId& gpuId) {
   if (markGpuData.fillShaders[0]) {
     CHECK(!markGpuData.fillVaos.empty());
 
-    if (isEnumExplicitlyDefined(_shape, gpuId)) {
+    if (isEnumExplicitlyDefined(_shape, deviceContext.getGpuId())) {
       glContext->bindShader(markGpuData.fillShaders[0]);
       glContext->bindVertexArray(markGpuData.fillVaos[0]);
       _bindUniformProperties(_usedFillPropsConst, markGpuData.fillShaders[0].get());
@@ -1170,7 +1163,7 @@ bool SymbolMark::draw(OpenGLContext* glContext, const GpuId& gpuId) {
   if (!markGpuData.strokeShaders.empty()) {
     CHECK(!markGpuData.strokeVaos.empty());
 
-    if (isEnumExplicitlyDefined(_shape, gpuId)) {
+    if (isEnumExplicitlyDefined(_shape, deviceContext.getGpuId())) {
       glContext->bindShader(markGpuData.strokeShaders[0]);
       glContext->bindVertexArray(markGpuData.strokeVaos[0]);
       _bindUniformProperties(_usedStrokePropsConst, markGpuData.strokeShaders[0].get());

@@ -10,7 +10,8 @@ class LineMark : public BaseMark {
   LineMark(const JSONLocation& obj_loc, QueryRendererContext& ctx);
   ~LineMark() override;
 
-  bool draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
+  bool draw(const GfxDriver::DeviceContext& deviceContext,
+            const PerGpuData& markGpuData) final;
 
   operator std::string() const final;
 

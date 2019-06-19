@@ -18,6 +18,7 @@ namespace QueryRenderer {
 using ::GfxDriver::ShaderStage;
 using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
 using ::GfxDriver::GL::GLIndexBufferShPtr;
+using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::GLShaderBlockLayout;
 using ::GfxDriver::GL::OpenGLContext;
 using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
@@ -332,12 +333,12 @@ void PolyMark::_dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& re
 
       // NOTE: all shader ptrs should be the same on all gpus, so we only need to grab the
       // shaders from the first one.
-      auto itr = _perGpuData.begin();
-      if (!itr->second.fillShaders.empty()) {
-        checkForDirtyShader(itr->second.fillShaders[0].get(), getFillBlockName());
+      auto markGpuData = _perGpuData.begin()->second;
+      if (!markGpuData.fillShaders.empty()) {
+        checkForDirtyShader(markGpuData.fillShaders[0].get(), getFillBlockName());
       }
-      if (!_shaderDirty && !itr->second.strokeShaders.empty()) {
-        checkForDirtyShader(itr->second.strokeShaders[0].get(), getStrokeBlockName());
+      if (!_shaderDirty && !markGpuData.strokeShaders.empty()) {
+        checkForDirtyShader(markGpuData.strokeShaders[0].get(), getStrokeBlockName());
       }
 
       if (dataPtr->hasQueryTypeChanged()) {
@@ -552,28 +553,19 @@ void PolyMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx
   }
 }
 
-bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) {
+bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
+                    const PerGpuData& markGpuData) {
   // NOTE: shader should have been updated before calling this
-  auto itr = _perGpuData.find(gpuId);
-  if (itr == _perGpuData.end() || _isEmpty) {
-    return false;
-  }
-
   START_RENDERER_TIMER(draw_timer);
 
-  auto& markGpuData = itr->second;
-  auto& qrmGpuData = markGpuData.getRootPerGpuData();
-
-  const ::GfxDriver::DeviceContext* dvc = &qrmGpuData.getDeviceContext();
-  CHECK(dvc == glContext);
+  auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
 
   CHECK(_dataPtr);
   QueryPolyDataTableShPtr polyTable;
-  SqlQueryPolyDataTableShPtr sqlTable =
-      std::dynamic_pointer_cast<SqlQueryPolyDataTableJSON>(_dataPtr);
+  auto sqlTable = std::dynamic_pointer_cast<SqlQueryPolyDataTableJSON>(_dataPtr);
   if (sqlTable) {
     // it's an SQLQUERY poly data table, but is it cached or not
-    QueryPolyDataTableShPtr polyCacheTable = sqlTable->getPolyCacheTable();
+    auto polyCacheTable = sqlTable->getPolyCacheTable();
     if (polyCacheTable) {
       // cached, use cache inside table
       polyTable = polyCacheTable;
@@ -587,7 +579,7 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
   }
   CHECK(polyTable);
 
-  ::GfxDriver::GL::GLShaderStorageBufferShPtr ssbo;
+  GfxDriver::GL::GLShaderStorageBufferShPtr ssbo;
 
   const auto currEnableDepth = glContext->getAttr<bool>(GL_DEPTH_TEST);
   const auto currClearDepth = glContext->getAttr<float>(GL_DEPTH_CLEAR_VALUE);
@@ -623,11 +615,12 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
       markGpuData.fillShaders[0]->bindSubroutines();
     }
 
+    auto const gpuId = deviceContext.getGpuId();
     auto indvbo_polys = polyTable->getGLIndirectDrawVertexBuffer_polys(gpuId).lock();
     auto indvbo_bounds = polyTable->getGLIndirectDrawVertexBuffer_bounds(gpuId).lock();
     CHECK(indvbo_polys && indvbo_bounds);
 
-    const RowsAndPolysPerRenderGroup& rowsAndPolysPerRenderGroup =
+    auto const& rowsAndPolysPerRenderGroup =
         polyTable->getRowsAndPolysPerRenderGroup(gpuId);
 
     if (_propBufLocState.ssboProps.size()) {
@@ -644,7 +637,7 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
                                                                  ssbo);
     }
 
-    const auto numPolys = indvbo_bounds->numItems();
+    auto const numPolys = indvbo_bounds->numItems();
     markGpuData.fillShaders[0]->setUniformAttribute("totalNumPolys",
                                                     static_cast<int>(numPolys));
 
@@ -660,7 +653,7 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
       //
 
       int polyFanStart = 0, boundsStart = 0;
-      for (const auto& rp : rowsAndPolysPerRenderGroup) {
+      for (auto const& rp : rowsAndPolysPerRenderGroup) {
         // how many polys and bounds in this group
         int numBounds = rp.second.first;
         int numPolyFans = rp.second.second;
@@ -745,6 +738,7 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
       markGpuData.strokeShaders[0]->bindSubroutines();
     }
 
+    auto const gpuId = deviceContext.getGpuId();
     auto indvbo_lines = polyTable->getGLIndirectDrawVertexBuffer_lines(gpuId).lock();
     CHECK(indvbo_lines);
     glContext->bindIndirectDrawBuffer(indvbo_lines);
@@ -764,7 +758,7 @@ bool PolyMark::draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuI
       markGpuData.strokeShaders[0]->setUniformAttribute("uSSBOIndexBase", (int)0);
     }
 
-    auto numItems = indvbo_lines->numItems();
+    auto const numItems = indvbo_lines->numItems();
     markGpuData.strokeShaders[0]->setUniformAttribute<int>("totalNumItems",
                                                            static_cast<int>(numItems));
 

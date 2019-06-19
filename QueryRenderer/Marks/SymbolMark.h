@@ -10,7 +10,8 @@ class SymbolMark : public BaseMark {
   SymbolMark(const JSONLocation& obj_loc, QueryRendererContext& ctx);
   ~SymbolMark() override;
 
-  bool draw(::GfxDriver::GL::OpenGLContext* glContext, const GpuId& gpuId) final;
+  bool draw(const GfxDriver::DeviceContext& deviceContext,
+            const PerGpuData& markGpuData) final;
   std::vector<CoordAttrInfo2d> getCoordProps() const final;
 
   operator std::string() const final;

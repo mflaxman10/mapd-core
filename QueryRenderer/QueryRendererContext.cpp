@@ -274,6 +274,15 @@ void QueryRendererContext::clearMarkShaders(BaseMark& mark) const {
   }
 }
 
+bool QueryRendererContext::drawMark(BaseMark& mark,
+                                    const GfxDriver::DeviceContext& deviceContext) const {
+  auto itr = mark._perGpuData.find(deviceContext.getGpuId());
+  if (itr == mark._perGpuData.end() || mark._isEmpty) {
+    return false;
+  }
+  return mark.draw(deviceContext, itr->second);
+}
+
 namespace {
 bool isAggRenderableMark(const BaseQueryDataTableSQLJSON* query_data_ptr) {
   if (!query_data_ptr ||

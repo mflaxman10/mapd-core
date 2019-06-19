@@ -16,6 +16,7 @@
 namespace QueryRenderer {
 
 using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
+using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::OpenGLContext;
 
 OptionalStr BaseMark::CoordAttrInfo2d::constructOptFromPropCoord(

@@ -734,11 +734,6 @@ void SymbolMark::_updateShader() {
     }
   }
 
-  // Driving symbol shape with a scale DOES NOT WORK with stroke when using legacy
-  // symbols (this was broken prior to shader builder integration). Fill is fine,
-  // as are explicit (static) shapes.
-  // We aren't using that mode in production anymore but I would like to get it fixed.
-  // My suspicion is the VAO is broken but it could be something else entirely.
   // NOTES: There are 4 possible combinations of stroke shaders:
   //  1 - no stroke, therefore no stroke shaders at all
   //  2 - circle only. strokeShaders will be size 1 and it will be a circle shader
@@ -863,11 +858,6 @@ void SymbolMark::_buildFillVAO(PerGpuData& gpuData) {
   CHECK(!gpuData.fillVaos.empty());
 }
 
-// Driving symbol shape with a scale DOES NOT WORK with stroke when using legacy
-// symbols (this was broken prior to shader builder integration). Fill is fine,
-// as are explicit (static) shapes.
-// We aren't using that mode in production anymore but I would like to get it fixed.
-// My suspicion is the VAO is broken but it could be something else entirely.
 // NOTES: There are 4 possible combinations of stroke shaders:
 //  1 - no stroke, therefore no stroke shaders at all
 //  2 - circle only. strokeShaders will be size 1 and it will be a circle shader
@@ -1243,7 +1233,7 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
         if (i == circleIdx) {
           continue;
         }
-        markGpuData.strokeShaders[0]->setUniformAttribute("currShapeType", i);
+        shaderPtr->setUniformAttribute("currShapeType", i);
         glContext->drawInstancedVertexBuffers(GL_LINE_STRIP_ADJACENCY,
                                               geomStrokeData[i].firstIndex,
                                               geomStrokeData[i].count,

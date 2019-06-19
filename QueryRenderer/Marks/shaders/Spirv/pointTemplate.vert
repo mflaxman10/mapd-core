@@ -5,7 +5,7 @@
 
 // Color conversion declarations
 vec4 transformfillColorToRGB(in vec4 c) { return c; }
-vec4 unpackfillColor(in vec4 c) { return c; }
+vec4 unpackfillColor(in uint c) { return vec4(0); }
 
 // Properties
 #define useUx <useUx>

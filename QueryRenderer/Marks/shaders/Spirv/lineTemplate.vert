@@ -6,7 +6,7 @@
 
 // Color conversion stubs
 vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
-vec4 unpackstrokeColor(in vec4 c) { return c; }
+vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 
 // set to 1 to handle accumulation rendering in a geometry shader
 #define supportsGeoAccum 1

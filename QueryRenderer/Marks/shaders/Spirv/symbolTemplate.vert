@@ -398,10 +398,10 @@ outTopacity getopacity(in inTopacity opacity) {
 // Color conversion stubs
 #if isFillPass == 1
   vec4 transformfillColorToRGB(in vec4 c) { return c; }
-  vec4 unpackfillColor(in vec4 c) { return c; }
+  vec4 unpackfillColor(in uint c) { return vec4(0); }
 #else
   vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
-  vec4 unpackstrokeColor(in vec4 c) { return c; }
+  vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 #endif
 
 #if isFillPass == 1

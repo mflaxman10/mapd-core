@@ -6,7 +6,7 @@
 
 // Color conversion stubs
 vec4 transformfillColorToRGB(in vec4 c) { return c; }
-vec4 unpackfillColor(in vec4 c) { return c; }
+vec4 unpackfillColor(in uint c) { return vec4(0); }
 
 #define useSSBO <useSSBO>
 

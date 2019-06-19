@@ -5,8 +5,8 @@
 // Color conversion stubs
 vec4 transformfillColorToRGB(in vec4 c) { return c; }
 vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
-vec4 unpackfillColor(in vec4 c) { return c; }
-vec4 unpackstrokeColor(in vec4 c) { return c; }
+vec4 unpackfillColor(in uint c) { return vec4(0); }
+vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 
 // Input RenderProperties
 #define useUshape <useUshape>

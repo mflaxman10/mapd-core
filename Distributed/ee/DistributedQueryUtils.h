@@ -68,8 +68,7 @@ class NodeCanRunOnAggregatorVisitor : public RelAlgVisitor<bool> {
     }
     const auto sort = dynamic_cast<const RelSort*>(rel_alg);
     if (sort) {
-      // TODO(adb): sharding?
-      return true;
+      return visitSort(sort);
     }
     const auto modify = dynamic_cast<const RelModify*>(rel_alg);
     if (modify) {
@@ -103,6 +102,11 @@ class NodeCanRunOnAggregatorVisitor : public RelAlgVisitor<bool> {
       }
     }
     return true;
+  }
+
+  bool visitSort(const RelSort* ra_sort) const {
+    const auto source = ra_sort->getInput(0);
+    return visit(source);
   }
 
  protected:

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "Shared/Logger.h"
 #include "ThrustLines.h"
 
 #include <QueryEngine/GpuRtConstants.h>
@@ -30,8 +31,6 @@
 #include <thrust/sort.h>
 #include <thrust/transform.h>
 #include <thrust/tuple.h>
-
-#include <glog/logging.h>
 
 #include <float.h>  // for DBL_MAX
 

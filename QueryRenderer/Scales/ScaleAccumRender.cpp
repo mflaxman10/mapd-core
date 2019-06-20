@@ -635,7 +635,7 @@ void ScaleAccumRender::preRender(const GpuId& gpuId) {
   auto compositorPtr = _ctx.getCompositorPtr();
   auto& txPool = itr->second.getAccumTxPool(compositorPtr);
 
-  CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 0) << "GpuId: " << gpuId;
+  CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 0u) << "GpuId: " << gpuId;
   itr->second.accumulatorTexPtrArray =
       txPool.getInactiveAccumTx(_ctx.getWidth(), _ctx.getHeight(), textureArraySize);
 }
@@ -698,11 +698,11 @@ void ScaleAccumRender::render(OpenGLContext* glContext,
     // and move the TxPools into GfxDriver
     RenderAccumStats accumStats;
     if (compTxArrayPtr) {
-      CHECK_GE(compTxArrayPtr->getDepth(), 1) << "GpuId: " << gpuId;
+      CHECK_GE(compTxArrayPtr->getDepth(), 1u) << "GpuId: " << gpuId;
       std::tie(extentTx, accumStats) =
           accumPool.runExtentsPass(compTxArrayPtr, _findStdDev);
     } else {
-      CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 1) << "GpuId: " << gpuId;
+      CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 1u) << "GpuId: " << gpuId;
       std::tie(extentTx, accumStats) =
           accumPool.runExtentsPass(itr->second.accumulatorTexPtrArray[0], _findStdDev);
     }

@@ -224,7 +224,7 @@ OpEvaluatorShPtr FormulaXformOp::Evaluator::create(
   bool has_null = false;
   for (const auto& depResult : dependencyResults) {
     auto depDataResults = depResult.second->getResults();
-    CHECK_EQ(depDataResults.size(), 1);
+    CHECK_EQ(depDataResults.size(), 1u);
     CHECK(depDataResults[0]);
     const auto datatype = depDataResults[0]->getType();
     switch (datatype) {

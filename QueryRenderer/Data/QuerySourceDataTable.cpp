@@ -124,7 +124,7 @@ bool QuerySourceDataTable::_isInternalCacheUpToDate() {
 
 void QuerySourceDataTable::_subscribeToDataEvent(const QueryDataTableShPtr& dataPtr) {
   CHECK(!_dataPtr);
-  CHECK_EQ(_dataRefSubscriptionId, 0);
+  CHECK_EQ(_dataRefSubscriptionId, RefCallbackId(0));
   _dataPtr = dataPtr;
   // setup callbacks for data updates
   auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataPtr);

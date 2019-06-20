@@ -1,5 +1,6 @@
 #include "Enums.h"
 #include "RenderError.h"
+#include "Shared/Logger.h"
 
 namespace GfxDriver {
 
@@ -250,60 +251,59 @@ BufferAttrType getFltEquivType(const BufferAttrType intype) {
   }
 }
 
+std::ostream& operator<<(std::ostream& os, const ResourceType value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const PixelFormat value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const BufferAccessType value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const BufferAccessFreq value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const SamplerFilterMode value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const SamplerMipmapMode value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const SamplerWrapMode value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const BufferLayoutType value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const BufferAttrType value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const ShaderBlockLayoutType value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const ShaderBlockStorageQualifierType value) {
+  os << to_string(value);
+  return os;
+}
+
 }  // namespace GfxDriver
-
-std::ostream& operator<<(std::ostream& os, const GfxDriver::ResourceType value) {
-  os << GfxDriver::to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const GfxDriver::PixelFormat value) {
-  os << GfxDriver::to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const GfxDriver::BufferAccessType value) {
-  os << GfxDriver::to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const GfxDriver::BufferAccessFreq value) {
-  os << GfxDriver::to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const GfxDriver::SamplerFilterMode value) {
-  os << GfxDriver::to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const GfxDriver::SamplerMipmapMode value) {
-  os << GfxDriver::to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const GfxDriver::SamplerWrapMode value) {
-  os << GfxDriver::to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const GfxDriver::BufferLayoutType value) {
-  os << GfxDriver::to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const GfxDriver::BufferAttrType value) {
-  os << GfxDriver::to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const GfxDriver::ShaderBlockLayoutType value) {
-  os << GfxDriver::to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os,
-                         const GfxDriver::ShaderBlockStorageQualifierType value) {
-  os << GfxDriver::to_string(value);
-  return os;
-}

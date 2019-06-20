@@ -6,7 +6,7 @@
 #include <spirv_cross/spirv_glsl.hpp>
 #include <spirv_cross/spirv_parser.hpp>
 
-#include <glog/logging.h>
+#include "Shared/Logger.h"
 
 #include <boost/algorithm/string.hpp>
 

@@ -51,6 +51,14 @@ if(ENABLE_CUDA)
   # TODO(croot): grab MAPD_DEFINITIONS from root CMakeLists.txt
   set(MAPD_DEFINITIONS "-DHAVE_CUDA")
 
+  if(NOT PREFER_STATIC_LIBS)
+    list(APPEND MAPD_DEFINITIONS "-DBOOST_LOG_DYN_LINK")
+  endif()
+
+  if (SUPPRESS_NULL_LOGGER_DEPRECATION_WARNINGS)
+    list(APPEND MAPD_DEFINITIONS "-DSUPPRESS_NULL_LOGGER_DEPRECATION_WARNINGS")
+  endif()
+
   add_custom_command(
       DEPENDS Data/Transforms/thrust/QueryDataThrustAggregator.cu
       OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/QueryDataThrustAggregator.o

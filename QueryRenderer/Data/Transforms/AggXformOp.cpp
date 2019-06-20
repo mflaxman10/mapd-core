@@ -71,7 +71,7 @@ void validateDataLayoutForThrust(const AggOp* currOp,
                 "size.");
           }
         } else if (bytediff < bytesz) {
-          CHECK_EQ((bytesz < numbytes ? numbytes % bytesz : bytesz % numbytes), 0)
+          CHECK_EQ((bytesz < numbytes ? numbytes % bytesz : bytesz % numbytes), 0u)
               << "Invalid layout: " << attrinfo.name << ": "
               << std::string(*attrinfo.typeInfo) << ", " << info.name << ": "
               << std::string(*info.typeInfo);
@@ -167,7 +167,7 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
     const OpEvaluatorShPtr& dep_op,
     Targs&&... Fargs) {
   CHECK(prnt_xform);
-  CHECK_EQ(inputs.size(), 1);
+  CHECK_EQ(inputs.size(), 1u);
   const auto inputitr = inputs.begin();
   OpEvaluatorShPtr op_eval;
   bool eval_finished = true;
@@ -232,7 +232,7 @@ const XformOp::EvalResult evaluateThrustOperator(
     const bool must_have_data,
     Targs&&... Fargs) {
   CHECK(prnt_xform);
-  CHECK_EQ(inputs.size(), 1);
+  CHECK_EQ(inputs.size(), 1u);
   const auto inputitr = inputs.begin();
   OpEvaluatorShPtr op_eval;
   bool eval_finished = true;
@@ -256,7 +256,7 @@ const XformOp::EvalResult evaluateThrustOperator(
     auto bufferInfo =
         mapped_buffers->getCudaBuffersForInputs(prnt_xform->getInputDataTable(), inputs);
     if (bufferInfo.size()) {
-      CHECK_EQ(bufferInfo.size(), 1);
+      CHECK_EQ(bufferInfo.size(), 1u);
       auto itr = bufferInfo.begin();
       if (itr->bufferDataMap.size()) {
         auto createfunc =
@@ -338,7 +338,7 @@ SQLTypeInfo AggOp::getOutputType() const {
   CHECK(prntXform);
   auto inDataPtr = prntXform->getInputDataTable();
   CHECK(inDataPtr);
-  CHECK_EQ(_inputs.size(), 1);
+  CHECK_EQ(_inputs.size(), 1u);
   const auto itr = _inputs.begin();
   auto layout = getDataLayoutForAttribute(inDataPtr, itr->attrName);
   if (layout) {
@@ -353,7 +353,7 @@ BufferAttrType AggOp::getOutputBufferAttrType() const {
   CHECK(prntXform);
   auto inDataPtr = prntXform->getInputDataTable();
   CHECK(inDataPtr);
-  CHECK_EQ(_inputs.size(), 1);
+  CHECK_EQ(_inputs.size(), 1u);
 
   const auto itr = _inputs.begin();
   if (!inDataPtr->hasAttribute(itr->attrName)) {
@@ -690,7 +690,7 @@ OpEvaluatorShPtr AggAvgOp::Evaluator::create(
   const auto& cntresult = cntitr->second->getResults();
   const auto& sumresult = sumitr->second->getResults();
   CHECK_EQ(cntresult.size(), sumresult.size());
-  CHECK_EQ(cntresult.size(), 1);
+  CHECK_EQ(cntresult.size(), 1u);
   CHECK(cntresult[0]);
   CHECK(sumresult[0]);
 
@@ -772,7 +772,7 @@ AggSqDiffSumOp::Evaluator::Evaluator(const AggSqDiffSumOp* prnt_xform_op,
     : ThrustSumOpEvaluator(prnt_xform_op, invalid_key) {
   CHECK(avgOp);
   const auto& avgResults = avgOp->getResults();
-  CHECK_EQ(avgResults.size(), 1);
+  CHECK_EQ(avgResults.size(), 1u);
   avg_result_ = avgResults[0];
   CHECK(avg_result_);
 }
@@ -838,7 +838,7 @@ OpEvaluatorShPtr AggVarianceOp::Evaluator::create(
   const auto& cntresult = cntitr->second->getResults();
   const auto& sumresult = sumitr->second->getResults();
   CHECK_EQ(cntresult.size(), sumresult.size());
-  CHECK_EQ(cntresult.size(), 1);
+  CHECK_EQ(cntresult.size(), 1u);
   CHECK(cntresult[0]);
   CHECK(sumresult[0]);
 
@@ -930,7 +930,7 @@ OpEvaluatorShPtr AggStdDevOp::Evaluator::create(
   // because the getResult() call does that
   CHECK(varianceitr->second->getOpType() == AggVarianceOp::operatorType(is_pop));
   const auto& varresult = varianceitr->second->getResults();
-  CHECK_EQ(varresult.size(), 1);
+  CHECK_EQ(varresult.size(), 1u);
   CHECK(varresult[0]);
 
   switch (varresult[0]->getType()) {
@@ -1011,7 +1011,7 @@ struct DistinctResultsUnion {
       auto opptr = currelemitr->get();
       CHECK(opptr);
       const auto& results = opptr->getResults();
-      CHECK_EQ(results.size(), 1);
+      CHECK_EQ(results.size(), 1u);
       const auto val = results[0];
       CHECK(val);
       CHECK(val->isVector());
@@ -1030,7 +1030,7 @@ struct DistinctResultsUnion {
         opptr = currelemitr->get();
         CHECK(opptr);
         const auto& results = opptr->getResults();
-        CHECK_EQ(results.size(), 1);
+        CHECK_EQ(results.size(), 1u);
         const auto val = results[0];
         CHECK(val);
         CHECK(val->isVector());
@@ -1099,7 +1099,7 @@ OpEvaluatorShPtr AggDistinctOp::Evaluator::mergeEvaluators(
   CHECK(op_eval);
   // NOTE: a valid result in op will be checked in op.getResult()
   auto opresults = op_eval->getResults();
-  CHECK_EQ(opresults.size(), 1);
+  CHECK_EQ(opresults.size(), 1u);
   CHECK(opresults[0]);
   switch (opresults[0]->getType()) {
     case QueryDataType::INT:
@@ -1192,7 +1192,7 @@ OpEvaluatorShPtr AggCountDistinctOp::Evaluator::create(
   // NOTE: not checking that varresult are defined
   // because the getResult() call does that
   const auto& distinctresult = distinctitr->second->getResults();
-  CHECK_EQ(distinctresult.size(), 1);
+  CHECK_EQ(distinctresult.size(), 1u);
   CHECK(distinctresult[0]);
   CHECK(distinctresult[0]->isVector());
 
@@ -1236,7 +1236,7 @@ struct DistinctHistogramResultsUnion {
       const std::vector<uint32_t>& cnts2,
       std::back_insert_iterator<std::vector<T>> values_first,
       std::back_insert_iterator<std::vector<uint32_t>> cnts_first) {
-    const auto cnt_max = std::numeric_limits<int>::max();
+    const auto cnt_max = static_cast<uint32_t>(std::numeric_limits<int32_t>::max());
     CHECK_EQ(values1.size(), cnts1.size());
     CHECK_EQ(values2.size(), cnts2.size());
     auto first_vals1 = values1.begin();
@@ -1251,9 +1251,9 @@ struct DistinctHistogramResultsUnion {
       if (first_vals2 == last_vals2) {
         std::copy(first_vals1, last_vals1, values_first);
         if (first_cnts1 != last_cnts1) {
-          CHECK_GE(*first_cnts1, 0) << *first_cnts1;
+          CHECK_GE(*first_cnts1, 0u) << *first_cnts1;
           CHECK_LE(*first_cnts1, cnt_max) << *first_cnts1;
-          CHECK_GE(*(last_cnts1 - 1), 0) << *(last_cnts1 - 1);
+          CHECK_GE(*(last_cnts1 - 1), 0u) << *(last_cnts1 - 1);
           CHECK_LE(*(last_cnts1 - 1), cnt_max) << *(last_cnts1 - 1);
         }
         std::copy(first_cnts1, last_cnts1, cnts_first);
@@ -1261,19 +1261,19 @@ struct DistinctHistogramResultsUnion {
       }
       if (*first_vals2 == *first_vals1) {
         *values_first = *first_vals2++;
-        CHECK_GE(*first_cnts1, 0) << *first_cnts1;
+        CHECK_GE(*first_cnts1, 0u) << *first_cnts1;
         CHECK_LE(*first_cnts1, cnt_max) << *first_cnts1;
-        CHECK_GE(*first_cnts2, 0) << *first_cnts2;
+        CHECK_GE(*first_cnts2, 0u) << *first_cnts2;
         CHECK_LE(*first_cnts2, cnt_max) << *first_cnts2;
         *cnts_first = *first_cnts1++ + *first_cnts2++;
         ++first_vals1;
       } else if (*first_vals2 < *first_vals1) {
-        CHECK_GE(*first_cnts2, 0) << *first_cnts2;
+        CHECK_GE(*first_cnts2, 0u) << *first_cnts2;
         CHECK_LE(*first_cnts2, cnt_max) << *first_cnts2;
         *values_first = *first_vals2++;
         *cnts_first = *first_cnts2++;
       } else {
-        CHECK_GE(*first_cnts1, 0) << *first_cnts1;
+        CHECK_GE(*first_cnts1, 0u) << *first_cnts1;
         CHECK_LE(*first_cnts1, cnt_max) << *first_cnts1;
         *values_first = *first_vals1++;
         *cnts_first = *first_cnts1++;
@@ -1281,9 +1281,9 @@ struct DistinctHistogramResultsUnion {
     }
     std::copy(first_vals2, last_vals2, values_first);
     if (first_cnts2 != last_cnts2) {
-      CHECK_GE(*first_cnts2, 0) << *first_cnts2;
+      CHECK_GE(*first_cnts2, 0u) << *first_cnts2;
       CHECK_LE(*first_cnts2, cnt_max) << *first_cnts2;
-      CHECK_GE(*(last_cnts2 - 1), 0) << *(last_cnts2 - 1);
+      CHECK_GE(*(last_cnts2 - 1), 0u) << *(last_cnts2 - 1);
       CHECK_LE(*(last_cnts2 - 1), cnt_max) << *(last_cnts2 - 1);
     }
     std::copy(first_cnts2, last_cnts2, cnts_first);
@@ -1317,7 +1317,7 @@ struct DistinctHistogramResultsUnion {
       auto opptr = *currelemitr;
       CHECK(opptr);
       const auto& results = opptr->getResults();
-      CHECK_EQ(results.size(), 2);
+      CHECK_EQ(results.size(), 2u);
       const auto val = results[0];
       const auto cnt = results[1];
       CHECK(val);
@@ -1348,7 +1348,7 @@ struct DistinctHistogramResultsUnion {
         opptr = *currelemitr;
         CHECK(opptr);
         const auto& results = opptr->getResults();
-        CHECK_EQ(results.size(), 2);
+        CHECK_EQ(results.size(), 2u);
         const auto val = results[0];
         const auto cnt = results[1];
         CHECK(val);
@@ -1401,7 +1401,7 @@ OpEvaluatorShPtr AggDistinctHistogramOp::Evaluator::mergeEvaluators(
   CHECK(op_eval);
   // NOTE: a valid result in op will be checked in op.getResult()
   auto opresults = op_eval->getResults();
-  CHECK_EQ(opresults.size(), 2);
+  CHECK_EQ(opresults.size(), 2u);
   CHECK(opresults[0]);
   CHECK(opresults[1]);
   CHECK(opresults[1]->getType() == QueryDataType::UINT ||
@@ -1463,7 +1463,7 @@ OpEvaluatorShPtr AggDistinctHistogramOp::Evaluator::mergeEvaluators(
 }
 
 void AggDistinctHistogramOp::Evaluator::validateData(const AggDataList& data) {
-  CHECK_EQ(data.size(), 2);
+  CHECK_EQ(data.size(), 2u);
   CHECK(data[0] != nullptr);
   CHECK(data[1] != nullptr);
   CHECK(data[0]->isVector());
@@ -1557,7 +1557,7 @@ AggDistinctHistogramOp::Props::getNumBinsFromJSONObj(const JSONLocation& json_lo
 
 AggDistinctHistogramOp::Props::Props(const std::vector<AnyDataType>& deserializedProps)
     : Props() {
-  CHECK_EQ(deserializedProps.size(), 2);
+  CHECK_EQ(deserializedProps.size(), 2u);
   CHECK(deserializedProps[0].getType() == QueryDataType::BOOL);
   CHECK(deserializedProps[1].getType() == QueryDataType::UINT);
   const_cast<bool&>(approximate) = deserializedProps[0].getVal<bool>();
@@ -1634,9 +1634,9 @@ std::vector<T> getQuantilesFromDistinctHistogram(
   }
   if (props.include_extrema) {
     quantiles.push_back(distinct_vals.getValAtIndex<T>(distinct_cnts.size() - 1));
-    CHECK_EQ(quantiles.size(), props.num_quantiles + 1);
+    CHECK_EQ(quantiles.size(), static_cast<size_t>(props.num_quantiles + 1));
   } else {
-    CHECK_EQ(quantiles.size(), props.num_quantiles - 1);
+    CHECK_EQ(quantiles.size(), static_cast<size_t>(props.num_quantiles - 1));
   }
   return quantiles;
 }
@@ -1657,8 +1657,9 @@ std::vector<std::shared_ptr<AnyDataType>> buildQuantileResultFromDistinctHistogr
   }
   uint64_t sum(0);
   for (const auto& itemcnt : *cntvec) {
-    CHECK_GT(itemcnt, 0) << itemcnt;
-    CHECK_LE(itemcnt, std::numeric_limits<int>::max()) << itemcnt;
+    CHECK_GT(itemcnt, 0u) << itemcnt;
+    CHECK_LE(itemcnt, static_cast<uint32_t>(std::numeric_limits<int32_t>::max()))
+        << itemcnt;
     sum += itemcnt;
   }
 
@@ -1705,7 +1706,7 @@ OpEvaluatorShPtr AggQuantileOp::Evaluator::create(
   // NOTE: not checking that varresult are defined
   // because the getResult() call does that
   const auto& distinctresult = distinctitr->second->getResults();
-  CHECK_EQ(distinctresult.size(), 2);
+  CHECK_EQ(distinctresult.size(), 2u);
   CHECK(distinctresult[0]);
   CHECK(distinctresult[1]);
   CHECK(distinctresult[0]->isVector());
@@ -1765,7 +1766,7 @@ const XformOp::EvalResult AggQuantileOp::_evaluate(
     CudaMappedBuffers* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
   try {
-    CHECK_EQ(depoutputs_.size(), 1);
+    CHECK_EQ(depoutputs_.size(), 1u);
     const auto itr = depoutputs_.begin();
     return {true, Evaluator::create(this, dependencyResults, itr->second, props_)};
   } catch (std::runtime_error& err) {
@@ -2009,7 +2010,7 @@ const XformOp::DepOpMap* AggAvgOp::_getDependencyOps(const std::string* opType) 
   if (opType) {
     std::tie(op, args) = XformOp::deserializeOperatorAndProps(*opType);
   }
-  CHECK_EQ(args.size(), 0);
+  CHECK_EQ(args.size(), 0u);
   if (!opType || op == OpType::COUNT_VALID) {
     auto output = depoutputs.at(XformOp::serializeOpType(OpType::COUNT_VALID));
     if (_dependentOps.find(output) == _dependentOps.end()) {
@@ -2052,7 +2053,7 @@ const XformOp::DepOpMap* AggSqDiffSumOp::_getDependencyOps(
   if (opType) {
     std::tie(op, args) = XformOp::deserializeOperatorAndProps(*opType);
   }
-  CHECK_EQ(args.size(), 0);
+  CHECK_EQ(args.size(), 0u);
   if (!opType || op == OpType::AVG) {
     auto output = depoutputs.at(XformOp::serializeOpType(OpType::AVG));
     if (_dependentOps.find(output) == _dependentOps.end()) {
@@ -2089,7 +2090,7 @@ const XformOp::DepOpMap* AggVarianceOp::_getDependencyOps(
   if (opType) {
     std::tie(op, args) = XformOp::deserializeOperatorAndProps(*opType);
   }
-  CHECK_EQ(args.size(), 0);
+  CHECK_EQ(args.size(), 0u);
   if (!opType || op == OpType::COUNT_VALID) {
     const auto& output = depoutputs.at(XformOp::serializeOpType(OpType::COUNT_VALID));
     if (_dependentOps.find(output) == _dependentOps.end()) {
@@ -2131,7 +2132,7 @@ const XformOp::DepOpMap* AggStdDevOp::_getDependencyOps(const std::string* opTyp
   if (opType) {
     std::tie(op, args) = XformOp::deserializeOperatorAndProps(*opType);
   }
-  CHECK_EQ(args.size(), 0);
+  CHECK_EQ(args.size(), 0u);
   if (!opType || op == OpType::VARIANCE) {
     const auto& output = depoutputs.at(XformOp::serializeOpType(OpType::VARIANCE));
     if (_dependentOps.find(output) == _dependentOps.end()) {
@@ -2164,7 +2165,7 @@ const XformOp::DepOpMap* AggCountDistinctOp::_getDependencyOps(
   if (opType) {
     std::tie(op, args) = XformOp::deserializeOperatorAndProps(*opType);
   }
-  CHECK_EQ(args.size(), 0);
+  CHECK_EQ(args.size(), 0u);
   if (!opType || op == OpType::DISTINCT) {
     const auto& output = depoutputs.at(XformOp::serializeOpType(OpType::DISTINCT));
     if (_dependentOps.find(output) == _dependentOps.end()) {
@@ -2248,7 +2249,7 @@ const XformOp::DepOpMap* AggQuantileOp::_getDependencyOps(
     std::tie(op, args) = XformOp::deserializeOperatorAndProps(*opType);
     const auto depoutputs = depoutputs_;
     CHECK(depoutputs.find(*opType) != depoutputs.end());
-    CHECK_EQ(args.size(), 2);
+    CHECK_EQ(args.size(), 2u);
     CHECK_EQ(props_.approximate, args[0].getVal<bool>());
     CHECK_EQ(props_.num_bins, args[1].getVal<size_t>());
   }
@@ -2287,7 +2288,7 @@ const XformOp::DepOpMap* AggTopBottomKOp::_getDependencyOps(
   if (opType) {
     std::tie(op, args) = XformOp::deserializeOperatorAndProps(*opType);
   }
-  CHECK_EQ(args.size(), 0);
+  CHECK_EQ(args.size(), 0u);
   if (!opType || op == OpType::DISTINCT_HISTOGRAM) {
     const auto& output =
         depoutputs.at(XformOp::serializeOpType(OpType::DISTINCT_HISTOGRAM));

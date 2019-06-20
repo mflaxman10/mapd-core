@@ -287,7 +287,7 @@ std::string GLShaderBlockLayout::buildShaderBlockCode(
         << "SSBOs only support std430 layout";
 
     // also must have valid instance name
-    CHECK_GT(instanceName.length(), 0) << "SSBOs must have a valid instance name";
+    CHECK_GT(instanceName.length(), 0u) << "SSBOs must have a valid instance name";
 
     rtn = "struct " + blockName + "Type {\n";
     for (auto& attrInfo : _attrMap) {

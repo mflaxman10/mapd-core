@@ -1,5 +1,4 @@
 #include "LeafAggregator.h"
-#include <glog/logging.h>
 #include <boost/make_shared.hpp>
 #include <boost/make_unique.hpp>
 #include <boost/range/adaptor/reversed.hpp>
@@ -11,6 +10,7 @@
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryEngine/ResultSet.h"
 #include "Shared/Compressor.h"
+#include "Shared/Logger.h"
 #include "Shared/scope.h"
 #include "ThriftHandler/MapDHandler.h"
 #ifdef HAVE_RENDERING
@@ -139,7 +139,7 @@ TColumnRanges aggregate_two_leaf_ranges(
     const size_t leaf_idx,
     const Catalog_Namespace::Catalog& cat,
     const std::vector<TPendingQuery>& pending_queries) {
-  CHECK_GT(leaf_idx, 0);
+  CHECK_GT(leaf_idx, 0u);
   CHECK_LT(leaf_idx, pending_queries.size());
   const auto& leaf_ranges = pending_queries[leaf_idx].column_ranges;
   CHECK_EQ(acc_ranges.size(), leaf_ranges.size());

@@ -175,23 +175,22 @@ std::string to_string(const ShaderBlockStorageQualifierType value);
 uint32_t pixelFormatDataSize(const PixelFormat pixelFormat);
 BufferAttrType getFltEquivType(const BufferAttrType intype);
 
-}  // namespace GfxDriver
-
 /**
  * streaming
  **/
 
-std::ostream& operator<<(std::ostream& os, const GfxDriver::ResourceType value);
-std::ostream& operator<<(std::ostream& os, const GfxDriver::PixelFormat value);
-std::ostream& operator<<(std::ostream& os, const GfxDriver::BufferAccessType value);
-std::ostream& operator<<(std::ostream& os, const GfxDriver::BufferAccessFreq value);
-std::ostream& operator<<(std::ostream& os, const GfxDriver::SamplerFilterMode value);
-std::ostream& operator<<(std::ostream& os, const GfxDriver::SamplerMipmapMode value);
-std::ostream& operator<<(std::ostream& os, const GfxDriver::SamplerWrapMode value);
-std::ostream& operator<<(std::ostream& os, const GfxDriver::BufferLayoutType value);
-std::ostream& operator<<(std::ostream& os, const GfxDriver::BufferAttrType value);
-std::ostream& operator<<(std::ostream& os, const GfxDriver::ShaderBlockLayoutType value);
-std::ostream& operator<<(std::ostream& os,
-                         const GfxDriver::ShaderBlockStorageQualifierType value);
+std::ostream& operator<<(std::ostream& os, const ResourceType value);
+std::ostream& operator<<(std::ostream& os, const PixelFormat value);
+std::ostream& operator<<(std::ostream& os, const BufferAccessType value);
+std::ostream& operator<<(std::ostream& os, const BufferAccessFreq value);
+std::ostream& operator<<(std::ostream& os, const SamplerFilterMode value);
+std::ostream& operator<<(std::ostream& os, const SamplerMipmapMode value);
+std::ostream& operator<<(std::ostream& os, const SamplerWrapMode value);
+std::ostream& operator<<(std::ostream& os, const BufferLayoutType value);
+std::ostream& operator<<(std::ostream& os, const BufferAttrType value);
+std::ostream& operator<<(std::ostream& os, const ShaderBlockLayoutType value);
+std::ostream& operator<<(std::ostream& os, const ShaderBlockStorageQualifierType value);
+
+}  // namespace GfxDriver
 
 #endif  // GFXDRIVER_ENUMS_H

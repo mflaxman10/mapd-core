@@ -208,7 +208,7 @@ bool BaseRenderProperty::_internalInitFromData(const std::string& attrName,
 
   if (dataPtrChanged) {
     // setup callbacks for data updates
-    CHECK_EQ(_dataRefSubscriptionId, 0);
+    CHECK_EQ(_dataRefSubscriptionId, RefCallbackId(0));
     auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataPtr);
     CHECK(dataJSONPtr);
     auto cb = std::bind(&BaseRenderProperty::_dataRefUpdateCB,

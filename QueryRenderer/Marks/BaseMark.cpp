@@ -1186,7 +1186,7 @@ void BaseMark::_unsubscribeFromProjectionEvent() {
 }
 
 void BaseMark::_subscribeToProjectionEvent(const ProjectionShPtr& projectionPtr) {
-  CHECK_EQ(_projectionRefSubscriptionId, 0);
+  CHECK_EQ(_projectionRefSubscriptionId, RefCallbackId(0));
   auto cb = std::bind(&BaseMark::_projectionRefUpdateCB,
                       this,
                       std::placeholders::_1,
@@ -1462,7 +1462,7 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
     CHECK(ssbo);
 
     auto glSsbo = ssbo->getGLShaderStorageBufferPtr();
-    CHECK_EQ(glSsbo->getNumBufferLayouts(), 1);
+    CHECK_EQ(glSsbo->getNumBufferLayouts(), 1u);
     auto shaderBlockLayout = glSsbo->getBufferLayoutAtIndex(0);
 
     std::string shaderBlockCode = shaderBlockLayout->buildShaderBlockCode(
@@ -1675,7 +1675,7 @@ void BaseMark::_unsubscribeFromDataEvent() {
 
 void BaseMark::_subscribeToDataEvent() {
   // setup callbacks for data updates
-  CHECK_EQ(_dataRefSubscriptionId, 0);
+  CHECK_EQ(_dataRefSubscriptionId, RefCallbackId(0));
   auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
   CHECK(dataJSONPtr);
   auto cb = std::bind(

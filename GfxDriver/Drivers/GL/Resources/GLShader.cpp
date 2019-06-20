@@ -211,7 +211,7 @@ void GLShader::_initResource(ShaderManager::BuilderShPtrVector& builders) {
 }
 
 void GLShader::_clone(GLShader& dest) {
-  CHECK_GT(_builderPtrs.size(), 0);
+  CHECK_GT(_builderPtrs.size(), 0u);
   DeviceContext::ContextGuard ctx_guard(&dest.getDeviceContext(), true);
   dest._initResource(_builderPtrs);
 

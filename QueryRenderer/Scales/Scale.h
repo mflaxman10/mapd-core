@@ -255,7 +255,7 @@ class Scale : public ScaleImplBase {
     if (!sql_type_info_ptr) {
       using OutputBufferType =
           typename TypeToQueryDataTypeSelector<DomainType>::BufferType;
-      CHECK_EQ(uniform_data.second.size(), 0);
+      CHECK_EQ(uniform_data.second.size(), 0u);
       uniform_data.first =
           TypeToQueryDataTypeSelector<OutputBufferType>::getQueryDataType();
       if (_hasNullVal) {

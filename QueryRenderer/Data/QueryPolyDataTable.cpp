@@ -1737,7 +1737,7 @@ int populatePolyData(std::unique_ptr<char[]>& byteDataPtr,
     numTotalVerts += (numRawVerts + numRepeatVerts + numSeparatorVerts + numBoundsVerts);
 
     // now populate the render group data
-    CHECK_GE(pd.renderGroup, 0);
+    CHECK_GE(pd.renderGroup, 0u);
     auto it = rowsAndPolysPerRenderGroup->find(pd.renderGroup);
     if (it != rowsAndPolysPerRenderGroup->end()) {
       it->second.first++;
@@ -1763,7 +1763,7 @@ int populatePolyData(std::unique_ptr<char[]>& byteDataPtr,
     int startBytes = 0;
     for (const auto& pd : *polyDataVec) {
       size_t numRings = pd.ring_sizes.size();
-      CHECK_GE(numRings, 0);
+      CHECK_GE(numRings, 0u);
       size_t lastRing = numRings - 1;
       int startVert = 0;
       for (size_t ring = 0; ring < numRings; ring++) {

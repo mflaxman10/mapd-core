@@ -1596,7 +1596,7 @@ HitTestCacheResults QueryResultCache::getQueryCacheResults(
     for (const auto& table : sel_tables) {
       auto itr = hittest_table_by_name.find(table);
       if (itr != hittest_table_by_name.end()) {
-        CHECK_EQ(itr->col_rowid_map.size(), 1);
+        CHECK_EQ(itr->col_rowid_map.size(), 1u);
         auto rowid_item = itr->col_rowid_map.begin();
         const auto& rowid_col_name = rowid_item->first;
         auto cd = cat.getMetadataForColumn(itr->getTableId(), rowid_col_name);

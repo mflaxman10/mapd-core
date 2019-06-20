@@ -915,7 +915,7 @@ void SymbolMark::_buildStrokeVAO(PerGpuData& gpuData) {
   gpuData.strokeVaos.clear();
   gpuData.strokeVaos.resize(gpuData.strokeShaders.size());
 
-  CHECK_LE(gpuData.strokeShaders.size(), 2);
+  CHECK_LE(gpuData.strokeShaders.size(), 2u);
 
   if (gpuData.strokeShaders.size() == 1) {
     // is this a circle (this is fragile)

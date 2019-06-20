@@ -569,9 +569,8 @@ class QueryResultIndirectIbo : public QueryIndirectIbo {
 
 std::string to_string(const QueryBuffer::BufType value);
 
-}  // namespace QueryRenderer
+std::ostream& operator<<(std::ostream&, const QueryBuffer::BufType value);
 
-std::ostream& operator<<(std::ostream& os,
-                         const QueryRenderer::QueryBuffer::BufType value);
+}  // namespace QueryRenderer
 
 #endif  // QUERYRENDERER_INTEROP_QUERYBUFFER_H_

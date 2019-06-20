@@ -4,9 +4,9 @@
 #include <GfxDriver/Enums.h>
 #include <GfxDriver/RenderError.h>
 #include <GfxDriver/Types.h>
+#include "Shared/Logger.h"
 
 #include <glbinding/gl/types.h>
-#include <glog/logging.h>
 
 namespace GfxDriver {
 

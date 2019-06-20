@@ -1,7 +1,8 @@
 #ifndef GFXDRIVER_VULKAN_RESULT_H_
 #define GFXDRIVER_VULKAN_RESULT_H_
 
-#include <glog/logging.h>
+#include "Shared/Logger.h"
+
 #include <vulkan/vulkan.h>
 
 #include <exception>

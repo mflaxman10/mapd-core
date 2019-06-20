@@ -39,8 +39,8 @@ target_compile_definitions(ShaderCompilerTest PRIVATE SHADER_COMPILER_TEST_SOURC
 target_include_directories(VegaRenderTest PRIVATE ${GFXDRIVER_INCLUDE_DIRS})
 target_include_directories(ShaderCompilerTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
 
-target_link_libraries(VegaRenderTest ${VEGA_RENDER_TEST_LIBS} QueryEngine QueryRenderer GfxDriver CsvImport QueryRunner DataMgr Chunk ${CMAKE_DL_LIBS} ${CUDA_LIBRARIES} ${LLVM_LINKER_FLAGS} ${CURSES_LIBRARIES})
-target_link_libraries(ShaderCompilerTest GfxDriver QueryRenderer ShaderTemplates gtest ${Glog_LIBRARIES} ${Boost_LIBRARIES})
+target_link_libraries(VegaRenderTest ${VEGA_RENDER_TEST_LIBS} ${EXECUTE_TEST_LIBS})
+target_link_libraries(ShaderCompilerTest ${EXECUTE_TEST_LIBS})
 
 set(TEST_ARGS "--gtest_output=xml:../../")
 add_test(ShaderCompilerTest ShaderCompilerTest ${TEST_ARGS})

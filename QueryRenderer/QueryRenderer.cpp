@@ -1147,7 +1147,7 @@ QueryFramebuffer* QueryRenderer::_runAntialiasingPass(const RootPerGpuDataUqPtr&
 
   // TODO(croot): should this be in QueryRenderSMAAPass::runPass?
   if (rndrFbo.getNumSamples() > 1) {
-    CHECK_EQ(outputFbo->getNumSamples(), 1);
+    CHECK_EQ(outputFbo->getNumSamples(), 1u);
     // only need to blit the id buffers
     rndrFbo.blitToFramebuffer(*outputFbo, 0, 0, width, height, false, true, false);
   }
@@ -1162,7 +1162,7 @@ std::shared_ptr<uint8_t> getConcatenatedColorSampleBuffers(
     int width,
     int height) {
   auto num_samples = rndrFbo.getNumSamples();
-  CHECK_GT(num_samples, 1);
+  CHECK_GT(num_samples, 1u);
 
   auto aaPassPtr = gpuData->getSMAAPassPtr();
   CHECK(aaPassPtr);

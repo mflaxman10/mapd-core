@@ -1736,7 +1736,7 @@ void renderLegacyPolygonsNonInsitu(::QueryRenderer::QueryRenderManager& render_m
         CHECK_LT(output_row_idx, row_count);
 
         // first vertex for this row?
-        CHECK_LT(rowid, firstVertPerRowPtr->size());
+        CHECK_LT(static_cast<size_t>(rowid), firstVertPerRowPtr->size());
         size_t first_vert_idx = firstVertPerRowPtr->at(rowid);
 
         // first poly slot for this row?
@@ -2372,7 +2372,7 @@ class PolyResultBufferInfo {
     // all together now
     all_data.resize(qob_bytes + bounds_bytes + coords_bytes + rings_bytes, 0);
 
-    CHECK_EQ(all_data.size() % 8, 0);
+    CHECK_EQ(all_data.size() % 8, 0u);
   }
 
   static inline void applyBoundsPtr(uint8_t* row_data_ptr, const size_t bounds_idx) {
@@ -2925,7 +2925,7 @@ void renderResultPolygonsNonInsitu(::QueryRenderer::QueryRenderManager& render_m
                                    const int rowid_idx) {
 #ifdef HAVE_CUDA
   CHECK_GE(polygeo_idx, 0);
-  CHECK_LE(polygeo_idx, result_targets.size());
+  CHECK_LE(static_cast<size_t>(polygeo_idx), result_targets.size());
 
   // Get the name of the vega data block. This is used as a key in a map to store the
   // poly render buffers in the end.
@@ -3676,7 +3676,7 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
     // @TODO make this work for all query types
     // currently only works for simple whole-table projections
     // also breaks with multi-fragment tables
-    CHECK_EQ(num_query_output_buffer_bytes % query_output_buffer_stride, 0)
+    CHECK_EQ(num_query_output_buffer_bytes % query_output_buffer_stride, 0u)
         << "NQOBB=" << num_query_output_buffer_bytes
         << ", QOBS=" << query_output_buffer_stride;
     uint32_t query_output_buffer_row_count =

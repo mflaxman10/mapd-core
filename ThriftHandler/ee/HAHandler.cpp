@@ -8,6 +8,7 @@
 
 #include "HAHandler.h"
 #include "KafkaMgr.h"
+#include "Shared/Logger.h"
 #include "Shared/mapd_shared_ptr.h"
 #include "rapidjson/document.h"
 #include "rapidjson/stringbuffer.h"

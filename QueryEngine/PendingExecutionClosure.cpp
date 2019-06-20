@@ -147,6 +147,8 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
     // TODO(adb): extend the multi-step framework to subqueries
     const auto subquery_ed_list =
         get_execution_descriptors(subqueries[crt_subquery_idx_]->getRelAlg());
+    VLOG(1) << "Executing subquery " << crt_subquery_idx_ << " : "
+            << subquery_ed_list.front().getBody()->toString();
     return ra_executor_->executeRelAlgQuerySingleStep(subquery_ed_list.front(),
                                                       rel_alg_eo_.co,
                                                       rel_alg_eo_.eo,
@@ -158,6 +160,8 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
   const auto ed_list = get_execution_descriptors(ra_.get());
   CHECK_LT(crt_query_step_idx_, static_cast<ssize_t>(ed_list.size()));
 
+  VLOG(1) << "Executing query step " << crt_query_step_idx_ << " : "
+          << ed_list[crt_query_step_idx_].getBody()->toString();
   auto result = ra_executor_->executeRelAlgQuerySingleStep(ed_list[crt_query_step_idx_],
                                                            rel_alg_eo_.co,
                                                            rel_alg_eo_.eo,
@@ -177,7 +181,10 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
     }
   }
   if (crt_query_step_idx_ == static_cast<ssize_t>(ed_list.size()) - 1) {
+    VLOG(1) << "Finished executing query on leaf node.";
     result.is_outermost_query = true;
+  } else {
+    VLOG(1) << "Next query step to execute: " << crt_query_step_idx_;
   }
   return result;
 }

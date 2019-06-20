@@ -589,6 +589,8 @@ AggregatedResult LeafAggregator::execute(
       }
       CHECK_LT(crt_query_step_idx + additional_steps_to_execute,
                static_cast<ssize_t>(ed_list.size()));
+      VLOG(1) << "Executing " << additional_steps_to_execute + 1
+              << " query step(s) on the aggregator";
       const auto aggregated_result = ra_executor.executeRelAlgSubSeq(
           ed_list.begin() + crt_query_step_idx,
           ed_list.begin() + crt_query_step_idx + additional_steps_to_execute + 1,

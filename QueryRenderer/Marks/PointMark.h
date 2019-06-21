@@ -29,7 +29,7 @@ class PointMark : public BaseMark {
                                   const bool init) final;
   void _updateShader() final;
 
-  void _buildFillVAO(PerGpuData& gpuData) final;
+  void _buildFillPrimitiveAssemblies(PerGpuData& gpuData) final;
 
   void _bindUniformProperties(::GfxDriver::GL::GLShader* activeShader);
 

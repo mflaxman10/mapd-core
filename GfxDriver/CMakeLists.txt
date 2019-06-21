@@ -17,8 +17,7 @@ list(APPEND GFXDRIVER_SOURCES
   Resources/Framebuffer.cpp
   Resources/Resource.cpp
   Resources/Texture2d.cpp
-  Resources/Texture2dArray.cpp
-  Resources/VertexArray.cpp)
+  Resources/Texture2dArray.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
   Colors/BaseColor4f.cpp
@@ -67,6 +66,9 @@ if(ENABLE_VULKAN)
     Drivers/Vulkan/DeviceMemoryMgr.cpp
     )
 
+  list(APPEND GFXDRIVER_SOURCES
+    Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.cpp)
+
   # Vulkan required packages
   find_package(Vulkan REQUIRED)
   list(APPEND GFXDRIVER_INCLUDE_DIRS ${VULKAN_INCLUDE_DIR})
@@ -86,6 +88,9 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
 
   list(APPEND GFXDRIVER_SOURCES
     Drivers/GL/State/GLBindState.cpp)
+
+  list(APPEND GFXDRIVER_SOURCES
+    Drivers/GL/Pipeline/GLPrimitiveAssembly.cpp)
 
   list(APPEND GFXDRIVER_SOURCES
     Drivers/GL/Resources/Enums.cpp

@@ -74,8 +74,8 @@ class SymbolMark : public BaseMark {
 
   void _updateShader() final;
 
-  void _buildFillVAO(PerGpuData& gpuData) final;
-  void _buildStrokeVAO(PerGpuData& gpuData) final;
+  void _buildFillPrimitiveAssemblies(PerGpuData& gpuData) final;
+  void _buildStrokePrimitiveAssemblies(PerGpuData& gpuData) final;
 
   void _bindUniformProperties(const BaseRenderPropertyConstSet& props,
                               ::GfxDriver::GL::GLShader* activeShader);

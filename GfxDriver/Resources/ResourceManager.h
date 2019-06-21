@@ -8,7 +8,6 @@
 #include <GfxDriver/Drivers/GL/Resources/GLShader.h>
 #include <GfxDriver/Drivers/GL/Resources/GLShaderStorageBuffer.h>
 #include <GfxDriver/Drivers/GL/Resources/GLUniformBuffer.h>
-#include <GfxDriver/Drivers/GL/Resources/GLVertexArray.h>
 #include <GfxDriver/Drivers/GL/Resources/GLVertexBuffer.h>
 #include <GfxDriver/Drivers/GL/Resources/Types.h>
 
@@ -151,18 +150,6 @@ class ResourceManager {
       uint64_t numBytes,
       BufferAccessType accessType = BufferAccessType::kHostVisible,
       BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic) = 0;
-
-  virtual GL::GLVertexArrayShPtr createVertexArray() = 0;
-
-  virtual GL::GLVertexArrayShPtr createVertexArray(
-      const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-      const GL::GLIndexBufferShPtr& iboPtr = nullptr) = 0;
-
-  virtual GL::GLVertexArrayShPtr createInstancingVertexArray(
-      const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
-      const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
-      const uint32_t numInstancesPerAttr = 1,
-      const GL::GLIndexBufferShPtr& instancedIboPtr = nullptr) = 0;
 
   virtual void destroyTexture2d(Texture2d* texPtr) = 0;
   virtual void destroyTexture2dArray(Texture2dArray* texArrayPtr) = 0;

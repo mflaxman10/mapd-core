@@ -333,7 +333,7 @@ void PolyMark::_dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& re
 
       // NOTE: all shader ptrs should be the same on all gpus, so we only need to grab the
       // shaders from the first one.
-      auto markGpuData = _perGpuData.begin()->second;
+      auto& markGpuData = _perGpuData.begin()->second;
       if (!markGpuData.fillShaders.empty()) {
         checkForDirtyShader(markGpuData.fillShaders[0].get(), getFillBlockName());
       }
@@ -470,28 +470,31 @@ void PolyMark::_buildAttrMap(const GpuId& gpuId,
   }
 }
 
-void PolyMark::_buildFillVAO(PerGpuData& gpuData) {
+void PolyMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
   CHECK(!gpuData.fillShaders.empty());
   VboLayoutAttrToShaderAttrMap attrMap;
   _buildAttrMap(gpuData.getGpuId(),
                 _propBufLocState.vboProps,
                 gpuData.fillShaders[0].get(),
                 attrMap);
-  gpuData.fillVaos.clear();
-  gpuData.fillVaos.push_back(
-      gpuData.getResourceManager().createVertexArray(attrMap, nullptr));
+  gpuData.fillPrimitiveAssemblies.clear();
+  gpuData.fillPrimitiveAssemblies.push_back(
+      gpuData.getDeviceContext().createPrimitiveAssembly());
+  gpuData.fillPrimitiveAssemblies.back()->initialize("PolyMark (Fill)", attrMap, nullptr);
 }
 
-void PolyMark::_buildStrokeVAO(PerGpuData& gpuData) {
+void PolyMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
   CHECK(!gpuData.strokeShaders.empty());
   VboLayoutAttrToShaderAttrMap attrMap;
   _buildAttrMap(gpuData.getGpuId(),
                 _propBufLocState.vboProps,
                 gpuData.strokeShaders[0].get(),
                 attrMap);
-  gpuData.strokeVaos.clear();
-  gpuData.strokeVaos.push_back(
-      gpuData.getResourceManager().createVertexArray(attrMap, nullptr));
+  gpuData.strokePrimitiveAssemblies.clear();
+  gpuData.strokePrimitiveAssemblies.push_back(
+      gpuData.getDeviceContext().createPrimitiveAssembly());
+  gpuData.strokePrimitiveAssemblies.back()->initialize(
+      "PolyMark (Stroke)", attrMap, nullptr);
 }
 
 void PolyMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
@@ -596,7 +599,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
   glContext->clearDepth();
 
   if (!markGpuData.fillShaders.empty()) {
-    CHECK(!markGpuData.fillVaos.empty());
+    CHECK(!markGpuData.fillPrimitiveAssemblies.empty());
 
     // now bind the shader
     glContext->bindShader(markGpuData.fillShaders[0]);
@@ -608,7 +611,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
     }
 
     // NOTE: the ibo will be bound with the vao object
-    glContext->bindVertexArray(markGpuData.fillVaos[0]);
+    markGpuData.fillPrimitiveAssemblies[0]->bindGLVertexArray();
     _bindUniformProperties(markGpuData.fillShaders[0].get(), _usedFillPropsConst, true);
 
     if (!_ctx.getShaderManager().isSpirvEnabled()) {
@@ -719,7 +722,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
     // reset the ubo to null and re-grab if there are stroke-related props in it
     ssbo = nullptr;
 
-    CHECK(!markGpuData.strokeVaos.empty());
+    CHECK(!markGpuData.strokePrimitiveAssemblies.empty());
 
     // now bind the shader
     glContext->bindShader(markGpuData.strokeShaders[0]);
@@ -730,7 +733,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
         glContext, markGpuData.strokeShaders[0], ShaderUtils::ViewportBindMode::All);
 
     // NOTE: the ibo will be bound with the vao object
-    glContext->bindVertexArray(markGpuData.strokeVaos[0]);
+    markGpuData.strokePrimitiveAssemblies[0]->bindGLVertexArray();
     _bindUniformProperties(
         markGpuData.strokeShaders[0].get(), _usedStrokePropsConst, false);
 

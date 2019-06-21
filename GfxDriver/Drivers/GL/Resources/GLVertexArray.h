@@ -7,18 +7,31 @@
 #include "GLResource.h"
 #include "Types.h"
 
-#include <GfxDriver/Resources/VertexArray.h>
+// for constructor parameter types
+// those should be moved into GfxDriver/Types.h
+// but not yet because they still depend on GL
+// @TODO(se) tidy this up
+#include <GfxDriver/Pipeline/PrimitiveAssembly.h>
 
 namespace GfxDriver {
 namespace GL {
 
-class GLVertexArray : public VertexArray {
+class GLVertexArray : public Resource {
  public:
+  explicit GLVertexArray(const DeviceContext& DeviceCtx);
+  explicit GLVertexArray(const DeviceContext& DeviceCtx,
+                         const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
+                         const GLIndexBufferShPtr& iboPtr = nullptr);
+  explicit GLVertexArray(const DeviceContext& DeviceCtx,
+                         const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
+                         const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
+                         const uint32_t numInstancesPerAttr = 1,
+                         const GLIndexBufferShPtr& instancedIboPtr = nullptr);
   ~GLVertexArray() override;
 
-  uint32_t numVertices() const final { return _numVerticesCache.count; }
-  uint32_t numIndices() const final;
-  uint32_t numInstances() const final { return _numInstancesCache.count; }
+  uint32_t numVertices() const { return _numVerticesCache.count; }
+  uint32_t numIndices() const;
+  uint32_t numInstances() const { return _numInstancesCache.count; }
 
   bool isInstanced() const { return _numInstancesCache.count > 0; }
 
@@ -34,32 +47,16 @@ class GLVertexArray : public VertexArray {
 
   void validateBuffers();
 
-  bool usesVbo(const GLVertexBufferShPtr& vbo, const GLBufferLayoutShPtr& layout) const;
   bool usesVbo(const GLVertexBuffer* vbo, const GLBufferLayoutShPtr& layout) const;
-  bool hasVboReference(const GLVertexBufferShPtr& vbo) const;
-  bool hasVboReference(const GLVertexBuffer* vbo) const;
-  bool usesIbo(const GLIndexBufferShPtr& ibo) const;
   bool usesIbo(const GLIndexBuffer* ibo) const;
-  bool hasIboReference(const GLIndexBufferShPtr& ibo) const;
-  bool hasIboReference(const GLIndexBuffer* ibo) const;
   GLVertexBufferShPtr getLastBoundVbo() const { return _boundVboPtr.first.lock(); }
   GLIndexBufferShPtr getLastBoundIbo() const { return _boundIboPtr.getSharedPtr(); }
 
-  bool isDirty() const final { return _dirty; }
+  bool isDirty() const { return _dirty; }
+  void setDirtyFlag() { _dirty = true; }
+  void clearDirtyFlag() { _dirty = false; }
 
  private:
-  explicit GLVertexArray(const DeviceContext& DeviceCtx);
-
-  explicit GLVertexArray(const DeviceContext& DeviceCtx,
-                         const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-                         const GLIndexBufferShPtr& iboPtr = nullptr);
-
-  explicit GLVertexArray(const DeviceContext& DeviceCtx,
-                         const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
-                         const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
-                         const uint32_t numInstancesPerAttr = 1,
-                         const GLIndexBufferShPtr& instancedIboPtr = nullptr);
-
   gl::GLuint _vao;
 
   bool _dirty;
@@ -142,11 +139,10 @@ class GLVertexArray : public VertexArray {
                    const uint32_t numInstancesPerAttr,
                    const GLIndexBufferShPtr& instancedIboPtr);
 
-  void _setDirtyFlag(const bool dirtyFlag) { _dirty = dirtyFlag; }
   void _addVertexBuffer(const GLVertexBufferShPtr& vbo,
                         const GLBufferLayoutShPtr& layout,
                         const bool isInstancesBuffer);
-  void _deleteAllBufferRsrcs();
+  void _removeAllBufferRsrcs();
   void _syncWithVBOs();
 
   struct VboPtrs {

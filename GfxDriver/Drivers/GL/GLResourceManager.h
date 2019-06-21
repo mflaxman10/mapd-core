@@ -144,20 +144,21 @@ class GLResourceManager : public ResourceManager {
       BufferAccessType accessType = BufferAccessType::kHostVisible,
       BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic) override;
 
-  GLVertexArrayShPtr createVertexArray() override;
-  GLVertexArrayShPtr createVertexArray(
+  GLVertexArray* createVertexArray(
+      const std::string& resourceTrackingString,
       const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-      const GLIndexBufferShPtr& iboPtr = nullptr) override;
-
-  GLVertexArrayShPtr createInstancingVertexArray(
+      const GLIndexBufferShPtr& iboPtr = nullptr);  // GL ONLY!
+  GLVertexArray* createInstancingVertexArray(
+      const std::string& resourceTrackingString,
       const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
       const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
       const uint32_t numInstancesPerAttr = 1,
-      const GLIndexBufferShPtr& instancedIboPtr = nullptr) override;
+      const GLIndexBufferShPtr& instancedIboPtr = nullptr);  // GL ONLY!
 
   void destroyTexture2d(Texture2d* texPtr) override;
   void destroyTexture2dArray(Texture2dArray* texArrayPtr) override;
   void destroyFramebuffer(Framebuffer* framebufferPtr) override;
+  void destroyVertexArray(GLVertexArray* vaoPtr);  // GL ONLY!
 
   const ResourceShPtr getSharedResourcePtr(const Resource* rsrc) const;
   ResourceShPtr getSharedResourcePtr(const Resource* rsrc);

@@ -393,8 +393,6 @@ void GLLayoutManagerBuffer::_updateBufferLayouts(const GLBufferLayoutShPtr& layo
 
     if (replLayout) {
       _layoutReplacedCB(oldData, *offsetItr);
-    } else {
-      _layoutAddedCB(*offsetItr);
     }
   }
 

@@ -12,6 +12,8 @@
 
 #include "../../DriverInstance.h"
 
+#include "Pipeline/GLPrimitiveAssembly.h"
+
 #include <array>
 #include <thread>
 
@@ -286,7 +288,7 @@ void OpenGLContext::bindShader(const GLShaderShPtr& shaderRsrc) {
   _bindState.bindShader(shaderRsrc);
 }
 
-void OpenGLContext::bindVertexArray(const GLVertexArrayShPtr& vaoRsrc) {
+void OpenGLContext::bindVertexArray(const GLVertexArray* vaoRsrc) {
   _bindState.bindVertexArray(vaoRsrc);
 }
 
@@ -355,7 +357,7 @@ bool OpenGLContext::hasBoundShader() const {
   return _bindState.hasBoundShader();
 }
 
-GLVertexArrayShPtr OpenGLContext::getBoundVertexArray() const {
+const GLVertexArray* OpenGLContext::getBoundVertexArray() const {
   return _bindState.getBoundVertexArray();
 }
 
@@ -431,28 +433,25 @@ void OpenGLContext::drawVertexBuffers(const GLenum primitiveMode,
                                       const uint32_t startIndex,
                                       int32_t numItemsToDraw,
                                       const GLBufferLayoutShPtr& layoutPtr) {
-  ResourceShPtr vertRsrc = getBoundVertexArray();
-  if (!vertRsrc) {
-    vertRsrc = getBoundVertexBuffer();
-  }
-  RUNTIME_EX_ASSERT(vertRsrc && vertRsrc->isUsable(),
-                    "An active and usable vertex buffer or vertex array object needs to "
-                    "be bound to the renderer to draw vertices");
-
-  if (numItemsToDraw < 0) {
-    if (vertRsrc->getResourceType() == ResourceType::kVertexArray) {
-      auto vao = std::dynamic_pointer_cast<GLVertexArray>(vertRsrc);
-      CHECK(vao);
-      numItemsToDraw = vao->numVertices();
-    } else {
-      auto vbo = std::dynamic_pointer_cast<GLVertexBuffer>(vertRsrc);
-      CHECK(vbo);
-      numItemsToDraw = vbo->numVertices(layoutPtr);
+  auto boundVao = getBoundVertexArray();
+  auto boundVbo = getBoundVertexBuffer();
+  if (boundVao && boundVao->isUsable()) {
+    if (numItemsToDraw < 0) {
+      numItemsToDraw = boundVao->numVertices();
     }
+  } else if (boundVbo && boundVbo->isUsable()) {
+    if (numItemsToDraw < 0) {
+      numItemsToDraw = boundVbo->numVertices(layoutPtr);
+    }
+  } else {
+    RUNTIME_EX_ASSERT(
+        false,
+        "An active and usable vertex buffer or vertex array object needs to "
+        "be bound to the renderer to draw vertices");
   }
 
   MAPD_CHECK_GL_ERROR(glDrawArrays(primitiveMode, startIndex, numItemsToDraw));
-}
+}  // namespace GL
 
 void OpenGLContext::drawIndirectVertexBuffers(const GLenum primitiveMode,
                                               const uint32_t startIndex,
@@ -478,28 +477,24 @@ void OpenGLContext::drawInstancedVertexBuffers(GLenum primitiveMode,
                                                int32_t numItemsToDrawInstanced,
                                                const uint32_t startInstancesIndex,
                                                int32_t numInstances) {
-  ResourceShPtr vertRsrc = getBoundVertexArray();
-  if (!vertRsrc) {
-    vertRsrc = getBoundVertexBuffer();
-  }
-  RUNTIME_EX_ASSERT(vertRsrc && vertRsrc->isUsable(),
-                    "An active and usable vertex buffer or vertex array object needs to "
-                    "be bound to the renderer to "
-                    "draw instanced vertices");
-
-  if (numItemsToDrawInstanced < 0 || numInstances < 0) {
-    RUNTIME_EX_ASSERT(vertRsrc->getResourceType() == ResourceType::kVertexArray,
+  auto boundVao = getBoundVertexArray();
+  auto boundVbo = getBoundVertexBuffer();
+  if (boundVao && boundVao->isUsable()) {
+    RUNTIME_EX_ASSERT(numItemsToDrawInstanced >= 0 || numInstances >= 0,
                       "Automatically determining the number of vertices and instances to "
                       "draw is only supported when a "
                       "vertex array object is bound.");
-    auto vao = std::dynamic_pointer_cast<GLVertexArray>(vertRsrc);
-    CHECK(vao);
     if (numItemsToDrawInstanced < 0) {
-      numItemsToDrawInstanced = vao->numVertices();
+      numItemsToDrawInstanced = boundVao->numVertices();
     }
     if (numInstances < 0) {
-      numInstances = vao->numInstances();
+      numInstances = boundVao->numInstances();
     }
+  } else {
+    RUNTIME_EX_ASSERT(
+        boundVbo && boundVbo->isUsable(),
+        "An active and usable vertex buffer or vertex array object needs to "
+        "be bound to the renderer to draw vertices");
   }
 
   // TODO(croot): This assumes a glVertexAttribDivisor of 1
@@ -723,6 +718,10 @@ void OpenGLContext::enableProfiling() {
 
 GLProfilerShPtr OpenGLContext::getProfiler() {
   return _glProfilerPtr;
+}
+
+PrimitiveAssemblyUqPtr OpenGLContext::createPrimitiveAssembly() const {
+  return std::make_unique<GLPrimitiveAssembly>(*this);
 }
 
 /**

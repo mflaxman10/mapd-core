@@ -28,7 +28,6 @@ using ::GfxDriver::Texture2d;
 using ::GfxDriver::Texture2dArray;
 using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::GLShaderShPtr;
-using ::GfxDriver::GL::GLVertexArrayShPtr;
 using ::GfxDriver::GL::GLVertexBufferShPtr;
 using ::GfxDriver::GL::OpenGLContext;
 using ::GfxDriver::GL::TypeGLShPtr;

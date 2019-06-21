@@ -810,8 +810,8 @@ void BaseMark::update() {
         !(force = (dataPtr->hasLayoutChanged() || dataPtr->hasLayoutOffsetChanged()))) {
       for (auto& itr : _perGpuData) {
         if (!forceFill) {
-          for (auto& vao : itr.second.fillVaos) {
-            if (vao->isDirty()) {
+          for (auto& pab : itr.second.fillPrimitiveAssemblies) {
+            if (pab->isDirty()) {
               forceFill = true;
               break;
             }
@@ -819,8 +819,8 @@ void BaseMark::update() {
         }
 
         if (!forceStroke) {
-          for (auto& vao : itr.second.strokeVaos) {
-            if (vao->isDirty()) {
+          for (auto& pab : itr.second.strokePrimitiveAssemblies) {
+            if (pab->isDirty()) {
               forceStroke = true;
               break;
             }
@@ -843,7 +843,7 @@ void BaseMark::update() {
   _initIds(false);
   _updateProps(_getUsedProps());
   _updateShader();
-  _buildVertexArrayObjectFromProperties(dataPtr, forceFill, forceStroke);
+  _updatePrimitiveAssemblys(dataPtr, forceFill, forceStroke);
 }
 
 std::vector<BaseMark::CoordAttrInfo2d> BaseMark::getCoordProps() const {
@@ -958,7 +958,7 @@ void BaseMark::_setColorConvertSubroutines(ShaderBuilder& builder,
   }
 }
 
-void BaseMark::_buildVertexArrayObjectFromProperties(
+void BaseMark::_updatePrimitiveAssemblys(
     const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
     const bool forceFill,
     const bool forceStroke) {
@@ -975,30 +975,31 @@ void BaseMark::_buildVertexArrayObjectFromProperties(
     CHECK(glContext != nullptr);
     GfxDriver::DeviceContext::ContextGuard ctx_guard(glContext, false);
 
-    bool deleteVao = true;
+    bool deletePrimitiveAssemblies = true;
     if (!markGpuData.fillShaders.empty() &&
-        (markGpuData.fillVaos.empty() || _propsDirty || !dataPtr || forceFill ||
-         (deleteVao = dataPtr->hasLayoutOffsetChanged(&itr.first)))) {
+        (markGpuData.fillPrimitiveAssemblies.empty() || _propsDirty || !dataPtr ||
+         forceFill ||
+         (deletePrimitiveAssemblies = dataPtr->hasLayoutOffsetChanged(&itr.first)))) {
       CHECK(markGpuData.fillShaders[0]);
       glContext->bindShader(markGpuData.fillShaders[0]);
 
       // build vertex array object that binds buffers and maps how vertex buffer
       // attributes will be attached to shader attributes
-      _buildFillVAO(markGpuData);
-      deleteVao = false;
-    } else if (markGpuData.fillShaders.empty() || deleteVao) {
-      markGpuData.fillVaos.clear();
+      _buildFillPrimitiveAssemblies(markGpuData);
+      deletePrimitiveAssemblies = false;
+    } else if (markGpuData.fillShaders.empty() || deletePrimitiveAssemblies) {
+      markGpuData.fillPrimitiveAssemblies.clear();
     }
 
     if (!markGpuData.strokeShaders.empty() &&
-        (markGpuData.strokeVaos.empty() || _propsDirty || !dataPtr || forceStroke ||
-         !deleteVao)) {
+        (markGpuData.strokePrimitiveAssemblies.empty() || _propsDirty || !dataPtr ||
+         forceStroke || !deletePrimitiveAssemblies)) {
       CHECK(markGpuData.strokeShaders[0]);
       glContext->bindShader(markGpuData.strokeShaders[0]);
 
-      _buildStrokeVAO(markGpuData);
-    } else if (markGpuData.strokeShaders.empty() || deleteVao) {
-      markGpuData.strokeVaos.clear();
+      _buildStrokePrimitiveAssemblies(markGpuData);
+    } else if (markGpuData.strokeShaders.empty() || deletePrimitiveAssemblies) {
+      markGpuData.strokePrimitiveAssemblies.clear();
     }
   }
 
@@ -1064,7 +1065,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
         // updated until later when update is called.
         beginItr->second.cloneShaders(gpuData);
 
-        // NOTE: we need to create the VAO after the properties have
+        // NOTE: we need to create the PrimitiveAssembly after the properties have
         // been updated.
         createdNewGpuRsrc = true;
       }
@@ -1098,7 +1099,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
           // updated until later when update is called.
           beginItr->second.cloneShaders(gpuData);
 
-          // NOTE: we need to create the VAO after the properties have
+          // NOTE: we need to create the PrimitiveAssembly after the properties have
           // been updated.
           createdNewGpuRsrc = true;
         }
@@ -1130,7 +1131,7 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
   if (createdNewGpuRsrc) {
     for (auto& itr : _perGpuData) {
       auto& markGpuData = itr.second;
-      if (markGpuData.fillVaos.empty()) {
+      if (markGpuData.fillPrimitiveAssemblies.empty()) {
         auto const& deviceContext = markGpuData.getDeviceContext();
         GfxDriver::DeviceContext::ContextGuard ctx_guard(&deviceContext, false);
         auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
@@ -1150,28 +1151,28 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
 
         if (!markGpuData.fillShaders.empty()) {
           glContext->bindShader(markGpuData.fillShaders[0]);
-          _buildFillVAO(markGpuData);
+          _buildFillPrimitiveAssemblies(markGpuData);
         } else {
-          markGpuData.fillVaos.clear();
+          markGpuData.fillPrimitiveAssemblies.clear();
         }
 
         if (!markGpuData.strokeShaders.empty()) {
           glContext->bindShader(markGpuData.strokeShaders[0]);
-          _buildStrokeVAO(markGpuData);
+          _buildStrokePrimitiveAssemblies(markGpuData);
         } else {
-          markGpuData.strokeVaos.clear();
+          markGpuData.strokePrimitiveAssemblies.clear();
         }
       }
     }
   }
 }
 
-void BaseMark::_buildFillVAO(PerGpuData& gpuData) {
+void BaseMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
   CHECK(false) << "Unsupported";
   return;
 }
 
-void BaseMark::_buildStrokeVAO(PerGpuData& gpuData) {
+void BaseMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
   CHECK(false) << "Unsupported";
   return;
 }

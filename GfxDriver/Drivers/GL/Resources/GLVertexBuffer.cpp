@@ -43,19 +43,6 @@ uint32_t GLVertexBuffer::numVertices(const GLBufferLayoutShPtr& layoutPtr) const
 void GLVertexBuffer::create(void* data,
                             const uint64_t numBytes,
                             const GLBufferLayoutShPtr& layoutPtr) {
-  // if there are any vertex array objects using this vbo, they
-  // would all be invalidated by this call. For now, throw an error.
-  // TODO(croot): instead of throwing an error, should we invalidate
-  // the vao and throw an error at the point it is attempted to be used
-  // again (i.e. vao->_setUsable(false))?
-
-  RUNTIME_EX_ASSERT(_validateOneVaoInUse(layoutPtr),
-                    "There are existing vertex array objects that are currently making "
-                    "use of the vertex buffer. "
-                    "Cannot buffer a full set of new data as it would invalidate those "
-                    "vaos. Delete/clear those vaos "
-                    "first.");
-
   GLLayoutBuffer<GLBaseBufferLayout>::create(data, numBytes, layoutPtr);
 }
 
@@ -89,20 +76,10 @@ void GLVertexBuffer::_bindToShaderInternal(GLShader* activeShader,
                                      numInstancesPerAttr);
 }
 
-bool GLVertexBuffer::_doesVaoUseThisResource(const GLVertexArrayShPtr& vao,
+bool GLVertexBuffer::_doesVaoUseThisResource(const GLVertexArray* vaoPtr,
                                              const GLBufferLayoutShPtr& layout) {
-  CHECK(vao);
-  return vao->usesVbo(this, layout);
-}
-
-bool GLVertexBuffer::_doesVaoReferenceThisResource(const GLVertexArrayShPtr& vao) {
-  CHECK(vao);
-  return vao->hasVboReference(this);
-}
-
-void GLVertexBuffer::_setVaoDirtyFlag(GLVertexArrayShPtr& vao, const bool dirtyFlag) {
-  CHECK(vao);
-  vao->_setDirtyFlag(dirtyFlag);
+  CHECK(vaoPtr);
+  return vaoPtr->usesVbo(this, layout);
 }
 
 }  // namespace GL

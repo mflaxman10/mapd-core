@@ -13,7 +13,9 @@ using GLShaderWkPtr = std::weak_ptr<GLShader>;
 using GLShaderShPtr = std::shared_ptr<GLShader>;
 
 class GLFramebuffer;
+
 class GLTexture2d;
+
 class GLTexture2dArray;
 
 class GLBaseBuffer;
@@ -73,8 +75,6 @@ class GLShaderBlockLayout;
 using GLShaderBlockLayoutShPtr = std::shared_ptr<GLShaderBlockLayout>;
 
 class GLVertexArray;
-using GLVertexArrayWkPtr = std::weak_ptr<GLVertexArray>;
-using GLVertexArrayShPtr = std::shared_ptr<GLVertexArray>;
 
 }  // namespace GL
 }  // namespace GfxDriver

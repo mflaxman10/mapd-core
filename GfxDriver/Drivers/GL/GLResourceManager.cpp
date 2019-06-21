@@ -47,12 +47,12 @@ void GLResourceManager::_cleanupResources() {
   for (auto& resource : _resources) {
     if (resource) {
       if (++num_leaked_resources == 1) {
-        VLOG(2) << "GLRM " << _deviceCtx.getGpuId()
-                << " The following resources remain undestroyed at shutdown:";
+        LOG(WARNING) << "GLRM " << _deviceCtx.getGpuId()
+                     << " The following resources remain undestroyed at shutdown:";
       }
-      VLOG(2) << "  " << to_string(resource->getResourceType()) << " resource at "
-              << std::hex << resource.get() << std::dec << " created for "
-              << resource->getTrackingData().origin;
+      LOG(WARNING) << "  " << to_string(resource->getResourceType()) << " resource at "
+                   << std::hex << resource.get() << std::dec << " created for "
+                   << resource->getTrackingData().origin;
       try {
         // try to clean it up, which may throw
         resource->_cleanupResource();
@@ -352,21 +352,13 @@ GLShaderStorageBufferShPtr GLResourceManager::createShaderStorageBuffer(
   return rtn;
 }
 
-GLVertexArrayShPtr GLResourceManager::createVertexArray() {
-  // TODO(croot): make thread safe?
-  GLVertexArrayShPtr rtn(new GLVertexArray(_deviceCtx));
-  _addResourceOLD(rtn);
-
-  return rtn;
-}
-
-GLVertexArrayShPtr GLResourceManager::createVertexArray(
+GLVertexArray* GLResourceManager::createVertexArray(
+    const std::string& resourceTrackingString,
     const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
     const GLIndexBufferShPtr& iboPtr) {
-  // TODO(croot): make thread safe?
-  GLVertexArrayShPtr rtn(
-      new GLVertexArray(_deviceCtx, vboLayoutAttrToShaderAttrMap, iboPtr));
-  _addResourceOLD(rtn);
+  auto rtn = static_cast<GLVertexArray*>(_addResource(
+      std::make_unique<GLVertexArray>(_deviceCtx, vboLayoutAttrToShaderAttrMap, iboPtr),
+      resourceTrackingString));
 
   for (auto& item : vboLayoutAttrToShaderAttrMap) {
     item.first.first->_addVertexArray(rtn);
@@ -379,18 +371,19 @@ GLVertexArrayShPtr GLResourceManager::createVertexArray(
   return rtn;
 }
 
-GLVertexArrayShPtr GLResourceManager::createInstancingVertexArray(
+GLVertexArray* GLResourceManager::createInstancingVertexArray(
+    const std::string& resourceTrackingString,
     const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
     const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
     const uint32_t numInstancesPerAttr,
     const GLIndexBufferShPtr& instancedIboPtr) {
-  // TODO(croot): make thread safe?
-  GLVertexArrayShPtr rtn(new GLVertexArray(_deviceCtx,
-                                           instancedAttrMap,
-                                           instancesAttrMap,
-                                           numInstancesPerAttr,
-                                           instancedIboPtr));
-  _addResourceOLD(rtn);
+  auto rtn = static_cast<GLVertexArray*>(
+      _addResource(std::make_unique<GLVertexArray>(_deviceCtx,
+                                                   instancedAttrMap,
+                                                   instancesAttrMap,
+                                                   numInstancesPerAttr,
+                                                   instancedIboPtr),
+                   resourceTrackingString));
 
   for (auto& item : instancedAttrMap) {
     item.first.first->_addVertexArray(rtn);
@@ -431,6 +424,14 @@ void GLResourceManager::destroyFramebuffer(Framebuffer* framebufferPtr) {
     OpenGLContext::getGLFromDevice(_deviceCtx)->bindFramebuffer(nullptr);
   }
   _removeResource(framebufferPtr, ResourceType::kFramebuffer);
+}
+
+void GLResourceManager::destroyVertexArray(GLVertexArray* vaoPtr) {
+  DeviceContext::ContextGuard ctx_guard(&_deviceCtx, true);
+  if (OpenGLContext::getGLFromDevice(_deviceCtx)->getBoundVertexArray() == vaoPtr) {
+    OpenGLContext::getGLFromDevice(_deviceCtx)->bindVertexArray(nullptr);
+  }
+  _removeResource(vaoPtr, ResourceType::kVertexArray);
 }
 
 const ResourceShPtr GLResourceManager::getSharedResourcePtr(const Resource* rsrc) const {

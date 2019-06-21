@@ -342,12 +342,13 @@ void LineMark::_updateShader() {
   setPropsDirty();
 }
 
-void LineMark::_buildVAOData(const GpuId& gpuId,
-                             const BaseRenderPropertyConstSet& vboProps,
-                             const QueryDataTableShPtr& dataPtr,
-                             ::GfxDriver::GL::GLShader* activeShader,
-                             ::GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap,
-                             ::GfxDriver::GL::GLIndexBufferShPtr& ibo) {
+void LineMark::_buildPrimitiveAssemblyData(
+    const GpuId& gpuId,
+    const BaseRenderPropertyConstSet& vboProps,
+    const QueryDataTableShPtr& dataPtr,
+    ::GfxDriver::GL::GLShader* activeShader,
+    ::GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap,
+    ::GfxDriver::GL::GLIndexBufferShPtr& ibo) {
   int cnt = 0;
   int vboSize = 0;
   int itrSize = 0;
@@ -378,19 +379,20 @@ void LineMark::_buildVAOData(const GpuId& gpuId,
   ibo = lineTable->getGLIndexBuffer(gpuId).lock();
 }
 
-void LineMark::_buildStrokeVAO(PerGpuData& gpuData) {
+void LineMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
   CHECK(!gpuData.strokeShaders.empty());
   VboLayoutAttrToShaderAttrMap attrMap;
   GLIndexBufferShPtr ibo;
-  _buildVAOData(gpuData.getGpuId(),
-                _propBufLocState.vboProps,
-                _dataPtr,
-                gpuData.strokeShaders[0].get(),
-                attrMap,
-                ibo);
-  gpuData.strokeVaos.clear();
-  gpuData.strokeVaos.push_back(
-      gpuData.getResourceManager().createVertexArray(attrMap, ibo));
+  _buildPrimitiveAssemblyData(gpuData.getGpuId(),
+                              _propBufLocState.vboProps,
+                              _dataPtr,
+                              gpuData.strokeShaders[0].get(),
+                              attrMap,
+                              ibo);
+  gpuData.strokePrimitiveAssemblies.clear();
+  gpuData.strokePrimitiveAssemblies.push_back(
+      gpuData.getDeviceContext().createPrimitiveAssembly());
+  gpuData.strokePrimitiveAssemblies.back()->initialize("LineMark", attrMap, ibo);
 }
 
 void LineMark::_buildSubroutineBindings(ShaderBuilder& builder) {
@@ -495,7 +497,7 @@ bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
   if (!markGpuData.strokeShaders.empty()) {
     ssbo = nullptr;
 
-    CHECK(!markGpuData.strokeVaos.empty());
+    CHECK(!markGpuData.strokePrimitiveAssemblies.empty());
 
     // now bind the shader
     glContext->bindShader(markGpuData.strokeShaders[0]);
@@ -506,7 +508,7 @@ bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
         glContext, markGpuData.strokeShaders[0], ShaderUtils::ViewportBindMode::All);
 
     // NOTE: the ibo will be bound with the vao object
-    glContext->bindVertexArray(markGpuData.strokeVaos[0]);
+    markGpuData.strokePrimitiveAssemblies[0]->bindGLVertexArray();
     _bindUniformProperties(markGpuData.strokeShaders[0].get(), _usedPropsConst);
 
     auto const gpuId = deviceContext.getGpuId();

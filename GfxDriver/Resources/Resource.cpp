@@ -37,7 +37,9 @@ bool Resource::isUsableOnThread() const {
   return (isUsable() && _deviceCtx.isActiveOnCurrentThread());
 }
 
-void Resource::validateUsability(const char* filename, int lineno, bool checkThread) {
+void Resource::validateUsability(const char* filename,
+                                 int lineno,
+                                 bool checkThread) const {
   isUsable(filename, lineno);
 }
 

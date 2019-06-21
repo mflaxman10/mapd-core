@@ -38,7 +38,7 @@ class LineMark : public BaseMark {
 
   void _updateShader() final;
 
-  void _buildStrokeVAO(PerGpuData& gpuData) final;
+  void _buildStrokePrimitiveAssemblies(PerGpuData& gpuData) final;
 
   void _buildSubroutineBindings(ShaderBuilder& builder);
 
@@ -49,12 +49,13 @@ class LineMark : public BaseMark {
                                          const std::set<GpuId>& usedGpus,
                                          const std::set<GpuId>& unusedGpus) final;
 
-  static void _buildVAOData(const GpuId& gpuId,
-                            const BaseRenderPropertyConstSet& vboProps,
-                            const QueryDataTableShPtr& dataPtr,
-                            ::GfxDriver::GL::GLShader* activeShader,
-                            ::GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap,
-                            ::GfxDriver::GL::GLIndexBufferShPtr& ibo);
+  static void _buildPrimitiveAssemblyData(
+      const GpuId& gpuId,
+      const BaseRenderPropertyConstSet& vboProps,
+      const QueryDataTableShPtr& dataPtr,
+      ::GfxDriver::GL::GLShader* activeShader,
+      ::GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap,
+      ::GfxDriver::GL::GLIndexBufferShPtr& ibo);
 };
 
 };  // namespace QueryRenderer

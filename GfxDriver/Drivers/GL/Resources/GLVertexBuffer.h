@@ -42,7 +42,6 @@ class GLVertexBuffer : public GLVertexArrayResource<const GLBufferLayoutShPtr&>,
                              const std::string& shaderAttr = "",
                              const uint32_t numInstancesPerAttr = 0);
 
-  void _layoutAddedCB(const BoundLayoutData& layoutData) final {}
   void _layoutUpdatedCB(const BoundLayoutData& preUpdateLayoutData,
                         const BoundLayoutData& postUpdateLayoutData) final {
     _markVertexArraysDirty(preUpdateLayoutData.layoutPtr);
@@ -56,10 +55,8 @@ class GLVertexBuffer : public GLVertexArrayResource<const GLBufferLayoutShPtr&>,
   }
   void _allLayoutsDeletedCB() final { _markVertexArraysDirty(nullptr); }
 
-  bool _doesVaoUseThisResource(const GLVertexArrayShPtr& vao,
+  bool _doesVaoUseThisResource(const GLVertexArray* vaoPtr,
                                const GLBufferLayoutShPtr& layout) final;
-  bool _doesVaoReferenceThisResource(const GLVertexArrayShPtr& vao) final;
-  void _setVaoDirtyFlag(GLVertexArrayShPtr& vao, const bool dirtyFlag) final;
 
   friend class ::GfxDriver::GL::GLResourceManager;
   friend class ::GfxDriver::GL::GLVertexArray;

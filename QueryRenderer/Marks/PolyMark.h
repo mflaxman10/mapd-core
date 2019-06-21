@@ -44,8 +44,8 @@ class PolyMark : public BaseMark {
 
   void _updateShader() final;
 
-  void _buildFillVAO(PerGpuData& gpuData) final;
-  void _buildStrokeVAO(PerGpuData& gpuData) final;
+  void _buildFillPrimitiveAssemblies(PerGpuData& gpuData) final;
+  void _buildStrokePrimitiveAssemblies(PerGpuData& gpuData) final;
 
   // Only the vertex shader uses subroutines
   void _buildSubroutineBindings(ShaderBuilder& builder,

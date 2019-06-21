@@ -29,7 +29,7 @@ class Resource {
   bool isUsable() const;
   void isUsable(const char* filename, int lineno) const;
   bool isUsableOnThread() const;
-  void validateUsability(const char* filename, int lineno, bool checkThread = true);
+  void validateUsability(const char* filename, int lineno, bool checkThread = true) const;
 
   const ResourceTrackingData& getTrackingData() const;
 

@@ -8,6 +8,7 @@
 
 #include <GfxDriver/DeviceContext.h>
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
+#include <GfxDriver/Types.h>
 
 #include <boost/multi_index_container.hpp>
 
@@ -139,8 +140,8 @@ class BaseMark {
     // Standard Mark components
     std::vector<GfxDriver::GL::GLShaderShPtr> fillShaders;
     std::vector<GfxDriver::GL::GLShaderShPtr> strokeShaders;
-    std::vector<GfxDriver::GL::GLVertexArrayShPtr> fillVaos;
-    std::vector<GfxDriver::GL::GLVertexArrayShPtr> strokeVaos;
+    std::vector<GfxDriver::PrimitiveAssemblyUqPtr> fillPrimitiveAssemblies;
+    std::vector<GfxDriver::PrimitiveAssemblyUqPtr> strokePrimitiveAssemblies;
 
     // Legacy Symbols (geometry) only
     GfxDriver::GL::GLVertexBufferShPtr instancedGeomVboPtr;
@@ -214,18 +215,17 @@ class BaseMark {
   virtual void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
 
  private:
-  void _buildVertexArrayObjectFromProperties(
-      const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
-      const bool forceFill,
-      const bool forceStroke);
+  void _updatePrimitiveAssemblys(const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
+                                 const bool forceFill,
+                                 const bool forceStroke);
 
   virtual void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                           const bool dataChanged,
                                           const bool init) = 0;
   virtual void _updateShader() = 0;
 
-  virtual void _buildFillVAO(PerGpuData& gpuData);
-  virtual void _buildStrokeVAO(PerGpuData& gpuData);
+  virtual void _buildFillPrimitiveAssemblies(PerGpuData& gpuData);
+  virtual void _buildStrokePrimitiveAssemblies(PerGpuData& gpuData);
 
   std::set<GpuId> _initUnusedGpus() const;
 

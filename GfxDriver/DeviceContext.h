@@ -68,6 +68,9 @@ class DeviceContext {
   virtual void clearDepth() const = 0;
   virtual void clearAll() const = 0;
 
+  // API-specific factories
+  virtual PrimitiveAssemblyUqPtr createPrimitiveAssembly() const = 0;
+
   DeviceContext() = delete;
   DeviceContext(const DeviceContext&) = delete;
   DeviceContext& operator=(const DeviceContext&) = delete;

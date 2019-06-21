@@ -150,7 +150,7 @@ class OpenGLContext : public DeviceContext {
   void bindVertexBuffer(const GLVertexBufferShPtr& vboRsrc);
   void bindFramebuffer(const Framebuffer* fboRsrc);
   void bindShader(const GLShaderShPtr& shaderRsrc);
-  void bindVertexArray(const GLVertexArrayShPtr& vaoRsrc);
+  void bindVertexArray(const GLVertexArray* vaoRsrc);
   void bindReadPixelBuffer(const GLPixelBuffer2dShPtr& pboRsrc);
   void bindWritePixelBuffer(const GLPixelBuffer2dShPtr& pboRsrc);
   void bindUniformBuffer(const GLUniformBufferShPtr& uboRsrc);
@@ -173,7 +173,7 @@ class OpenGLContext : public DeviceContext {
   GLShaderShPtr getBoundShader() const;
   bool hasBoundShader() const;
 
-  GLVertexArrayShPtr getBoundVertexArray() const;
+  const GLVertexArray* getBoundVertexArray() const;
   bool hasBoundVertexArray() const;
 
   GLPixelBuffer2dShPtr getBoundReadPixelBuffer() const;
@@ -252,6 +252,9 @@ class OpenGLContext : public DeviceContext {
   void enableProfiling();
   GLProfilerShPtr getProfiler();
 
+  // API-specific factories
+  PrimitiveAssemblyUqPtr createPrimitiveAssembly() const;
+
  protected:
   void _cleanupResources();
 
@@ -267,8 +270,6 @@ class OpenGLContext : public DeviceContext {
   GLBindState _bindState;
 
   // empty VAO to use for full-screen quads
-  // manage as a raw GL object because we are
-  // going to remove the GLVertexArray class
   gl::GLuint _emptyVAO = 0;
 };
 

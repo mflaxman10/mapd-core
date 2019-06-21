@@ -122,19 +122,9 @@ void GLIndexBuffer::create(const std::vector<uint32_t>& indices) {
   _numItems = indices.size();
 }
 
-bool GLIndexBuffer::_doesVaoUseThisResource(const GLVertexArrayShPtr& vao) {
-  CHECK(vao);
-  return vao->usesIbo(this);
-}
-
-bool GLIndexBuffer::_doesVaoReferenceThisResource(const GLVertexArrayShPtr& vao) {
-  CHECK(vao);
-  return vao->hasIboReference(this);
-}
-
-void GLIndexBuffer::_setVaoDirtyFlag(GLVertexArrayShPtr& vao, const bool dirtyFlag) {
-  CHECK(vao);
-  vao->_setDirtyFlag(dirtyFlag);
+bool GLIndexBuffer::_doesVaoUseThisResource(const GLVertexArray* vaoPtr) {
+  CHECK(vaoPtr);
+  return vaoPtr->usesIbo(this);
 }
 
 }  // namespace GL

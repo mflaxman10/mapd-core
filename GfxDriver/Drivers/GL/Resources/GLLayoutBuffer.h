@@ -105,7 +105,6 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
   void _deleteBufferLayout(const GLBufferLayoutShPtr& layout);
 
  private:
-  virtual void _layoutAddedCB(const BoundLayoutData& layoutData) {}
   virtual void _layoutUpdatedCB(const BoundLayoutData& preUpdateLayoutData,
                                 const BoundLayoutData& postUpdateLayoutData) {}
   virtual void _layoutReplacedCB(const BoundLayoutData& replacedLayoutData,

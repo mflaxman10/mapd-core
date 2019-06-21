@@ -29,6 +29,12 @@ using DeviceContextShPtr = std::shared_ptr<DeviceContext>;
 using DeviceContextUqPtr = std::unique_ptr<DeviceContext>;
 using DeviceContextWkPtr = std::weak_ptr<DeviceContext>;
 
+// Abstract primitive assemblies
+// VAO on GL
+// VertexInputState and InputAssemblyState on Vulkan
+class PrimitiveAssembly;
+using PrimitiveAssemblyUqPtr = std::unique_ptr<PrimitiveAssembly>;
+
 // API-agnostic base class for graphics resources (buffers, shaders, textures etc.)
 class Resource;
 using ResourceShPtr = std::shared_ptr<Resource>;

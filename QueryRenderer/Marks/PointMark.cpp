@@ -221,7 +221,7 @@ void PointMark::_updateShader() {
   setPropsDirty();
 }
 
-void PointMark::_buildFillVAO(PerGpuData& gpuData) {
+void PointMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
   CHECK(!gpuData.fillShaders.empty());
 
   int cnt = 0;
@@ -250,8 +250,10 @@ void PointMark::_buildFillVAO(PerGpuData& gpuData) {
 
     itr->addToVboAttrMap(gpuId, attrMap);
   }
-  gpuData.fillVaos.clear();
-  gpuData.fillVaos.push_back(gpuData.getResourceManager().createVertexArray(attrMap));
+  gpuData.fillPrimitiveAssemblies.clear();
+  gpuData.fillPrimitiveAssemblies.push_back(
+      gpuData.getDeviceContext().createPrimitiveAssembly());
+  gpuData.fillPrimitiveAssemblies.back()->initialize("PointMark", attrMap);
 }
 
 void PointMark::_bindUniformProperties(GLShader* activeShader) {
@@ -297,12 +299,12 @@ void PointMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ct
 bool PointMark::draw(const GfxDriver::DeviceContext& deviceContext,
                      const PerGpuData& markGpuData) {
   // NOTE: shader should have been updated before calling this
-  CHECK(!markGpuData.fillShaders.empty() && !markGpuData.fillVaos.empty());
+  CHECK(!markGpuData.fillShaders.empty() && !markGpuData.fillPrimitiveAssemblies.empty());
   auto glContext = GfxDriver::GL::OpenGLContext::getGLFromDevice(deviceContext);
 
   // now bind the shader
   glContext->bindShader(markGpuData.fillShaders[0]);
-  glContext->bindVertexArray(markGpuData.fillVaos[0]);
+  markGpuData.fillPrimitiveAssemblies[0]->bindGLVertexArray();
 
   if (hasProjection()) {
     ShaderUtils::bindViewportToShader(glContext,
@@ -323,7 +325,8 @@ bool PointMark::draw(const GfxDriver::DeviceContext& deviceContext,
   MAPD_CHECK_GL_ERROR(glPointParameteri(GL_POINT_SPRITE_COORD_ORIGIN, GL_LOWER_LEFT));
 
   // now draw points
-  glContext->drawVertexBuffers(GL_POINTS, 0, markGpuData.fillVaos[0]->numVertices());
+  glContext->drawVertexBuffers(
+      GL_POINTS, 0, markGpuData.fillPrimitiveAssemblies[0]->numVertices());
 
   // unset state
   glContext->disable(GL_PROGRAM_POINT_SIZE);

@@ -577,7 +577,7 @@ void SymbolMark_Proc::_updateShader() {
   setPropsDirty();
 }
 
-void SymbolMark_Proc::_buildFillVAO(PerGpuData& gpuData) {
+void SymbolMark_Proc::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
   int cnt = 0;
   int vboSize = 0;
   int itrSize = 0;
@@ -606,8 +606,10 @@ void SymbolMark_Proc::_buildFillVAO(PerGpuData& gpuData) {
     itr->addToVboAttrMap(gpuId, attrMap);
   }
 
-  gpuData.fillVaos.clear();
-  gpuData.fillVaos.push_back(gpuData.getResourceManager().createVertexArray(attrMap));
+  gpuData.fillPrimitiveAssemblies.clear();
+  gpuData.fillPrimitiveAssemblies.push_back(
+      gpuData.getDeviceContext().createPrimitiveAssembly());
+  gpuData.fillPrimitiveAssemblies.back()->initialize("SymbolMark_Proc", attrMap);
 }
 
 void SymbolMark_Proc::_bindUniformProperties(GLShader* activeShader) {
@@ -670,7 +672,7 @@ bool SymbolMark_Proc::draw(const GfxDriver::DeviceContext& deviceContext,
   auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
 
   glContext->bindShader(markGpuData.fillShaders[0]);
-  glContext->bindVertexArray(markGpuData.fillVaos[0]);
+  markGpuData.fillPrimitiveAssemblies[0]->bindGLVertexArray();
 
   if (hasProjection()) {
     ShaderUtils::bindViewportToShader(glContext,
@@ -715,7 +717,8 @@ bool SymbolMark_Proc::draw(const GfxDriver::DeviceContext& deviceContext,
   glContext->enable(GL_PROGRAM_POINT_SIZE);
 
   MAPD_CHECK_GL_ERROR(glPointParameteri(GL_POINT_SPRITE_COORD_ORIGIN, GL_LOWER_LEFT));
-  glContext->drawVertexBuffers(GL_POINTS, 0, markGpuData.fillVaos[0]->numVertices());
+  glContext->drawVertexBuffers(
+      GL_POINTS, 0, markGpuData.fillPrimitiveAssemblies[0]->numVertices());
 
 #if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
   gltimer.end();

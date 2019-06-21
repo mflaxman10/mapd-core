@@ -168,19 +168,21 @@ void GLBindState::bindShader(const GLShaderShPtr& shaderRsrc) {
   CHECK_IN_SYNC_GL_STATE(GL_CURRENT_PROGRAM, programId);
 }
 
-void GLBindState::bindVertexArray(const GLVertexArrayShPtr& vaoRsrc) {
+void GLBindState::bindVertexArray(const GLVertexArray* vaoRsrc) {
   GLuint vao = 0;
 
   if (vaoRsrc) {
     vao = vaoRsrc->getResourceHandle();
 
     // verify that the attached vbos are still valid.
-    vaoRsrc->validateBuffers();
+    // @TODO(se) FIX THIS!
+    // validateBuffers() cannot be const, as it either modifies the state or throws
+    // can hopefully remove it along with most if not all of the VertexArrayResource
+    // mechanism
+    const_cast<GLVertexArray*>(vaoRsrc)->validateBuffers();
   }
 
-  bool bind = (boundVao.owner_before(vaoRsrc) || vaoRsrc.owner_before(boundVao));
-
-  if (bind) {
+  if (boundVao != vaoRsrc) {
     if (vaoRsrc) {
       vaoRsrc->validateUsability(__FILE__, __LINE__);
     }
@@ -319,12 +321,12 @@ bool GLBindState::hasBoundShader() const {
   return boundShader.lock() != nullptr;
 }
 
-GLVertexArrayShPtr GLBindState::getBoundVertexArray() const {
-  return boundVao.lock();
+const GLVertexArray* GLBindState::getBoundVertexArray() const {
+  return boundVao;
 }
 
 bool GLBindState::hasBoundVertexArray() const {
-  return boundVao.lock() != nullptr;
+  return boundVao != nullptr;
 }
 
 GLPixelBuffer2dShPtr GLBindState::getBoundReadPixelBuffer() const {

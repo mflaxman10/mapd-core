@@ -52,7 +52,6 @@ using ::GfxDriver::TextureSamplerState;
 using ::GfxDriver::GL::GLInterleavedBufferLayout;
 using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
 using ::GfxDriver::GL::GLShaderShPtr;
-using ::GfxDriver::GL::GLVertexArrayShPtr;
 using ::GfxDriver::GL::GLVertexBufferShPtr;
 using ::GfxDriver::GL::OpenGLContext;
 using ::GfxDriver::GL::OpenGLContextShPtr;

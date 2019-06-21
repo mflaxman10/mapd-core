@@ -12,7 +12,7 @@ namespace GfxDriver {
 namespace GL {
 
 GLVertexArray::GLVertexArray(const DeviceContext& deviceCtx)
-    : VertexArray(deviceCtx), _vao(0), _dirty(false) {
+    : Resource(deviceCtx, ResourceType::kVertexArray), _vao(0), _dirty(false) {
   _initResource();
 }
 
@@ -59,7 +59,7 @@ void GLVertexArray::_makeEmpty() {
 }
 
 void GLVertexArray::_clearCaches() {
-  _deleteAllBufferRsrcs();
+  _removeAllBufferRsrcs();
 
   _numVerticesCache.clear();
   _numInstancesCache.clear();
@@ -176,16 +176,7 @@ void GLVertexArray::validateBuffers() {
     _syncWithVBOs();
   }
 
-  _setDirtyFlag(false);
-}
-
-bool GLVertexArray::usesVbo(const GLVertexBufferShPtr& vbo,
-                            const GLBufferLayoutShPtr& layout) const {
-  if (!vbo) {
-    return false;
-  }
-
-  return usesVbo(vbo.get(), layout);
+  clearDirtyFlag();
 }
 
 bool GLVertexArray::usesVbo(const GLVertexBuffer* vbo,
@@ -201,42 +192,11 @@ bool GLVertexArray::usesVbo(const GLVertexBuffer* vbo,
   return false;
 }
 
-bool GLVertexArray::hasVboReference(const GLVertexBufferShPtr& vbo) const {
-  if (!vbo) {
-    return false;
-  }
-
-  return hasVboReference(vbo.get());
-}
-
-bool GLVertexArray::hasVboReference(const GLVertexBuffer* vbo) const {
-  return _usedVbos.find(vbo) != _usedVbos.end();
-}
-
-bool GLVertexArray::usesIbo(const GLIndexBufferShPtr& ibo) const {
-  if (!ibo) {
-    return false;
-  }
-
-  return usesIbo(ibo.get());
-}
-
 bool GLVertexArray::usesIbo(const GLIndexBuffer* ibo) const {
   if (_boundIboPtr.ibo_wk_ptr.expired()) {
     return false;
   }
   return _boundIboPtr.ibo_real_ptr == ibo;
-}
-
-bool GLVertexArray::hasIboReference(const GLIndexBufferShPtr& ibo) const {
-  return hasIboReference(ibo.get());
-}
-
-bool GLVertexArray::hasIboReference(const GLIndexBuffer* ibo) const {
-  if (!ibo) {
-    return false;
-  }
-  return ibo == _boundIboPtr.ibo_real_ptr;
 }
 
 uint32_t GLVertexArray::numIndices() const {
@@ -249,15 +209,12 @@ void GLVertexArray::initialize(
     const GLIndexBufferShPtr& iboPtr) {
   _initialize(vboLayoutAttrToShaderAttrMap, iboPtr);
 
-  auto myRsrc = getSharedResourceFromTypePtr(this);
-  CHECK(myRsrc && myRsrc.get() == this);
-
   for (auto& item : vboLayoutAttrToShaderAttrMap) {
-    item.first.first->_addVertexArray(myRsrc);
+    item.first.first->_addVertexArray(this);
   }
 
   if (iboPtr) {
-    iboPtr->_addVertexArray(myRsrc);
+    iboPtr->_addVertexArray(this);
   }
 }
 
@@ -348,7 +305,7 @@ void GLVertexArray::_initialize(
                   std::get<1>(preInitData),
                   std::get<2>(preInitData),
                   std::get<3>(preInitData));
-  _setDirtyFlag(false);
+  clearDirtyFlag();
 }
 
 void GLVertexArray::_initialize(const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
@@ -370,7 +327,7 @@ void GLVertexArray::_initialize(const VboLayoutAttrToShaderAttrMap& instancedAtt
                   std::get<1>(preInitData),
                   std::get<2>(preInitData),
                   std::get<3>(preInitData));
-  _setDirtyFlag(false);
+  clearDirtyFlag();
 }
 
 void GLVertexArray::_addVertexBuffer(const GLVertexBufferShPtr& vbo,
@@ -405,21 +362,20 @@ void GLVertexArray::_addVertexBuffer(const GLVertexBufferShPtr& vbo,
   }
 }
 
-void GLVertexArray::_deleteAllBufferRsrcs() {
-  GLVertexBufferShPtr vboPtr;
+void GLVertexArray::_removeAllBufferRsrcs() {
   for (auto& vboInfo : _usedVbos) {
-    vboPtr = vboInfo.second.vboPtr.lock();
+    auto vboPtr = vboInfo.second.vboPtr.lock();
     if (vboPtr) {
-      vboPtr->_deleteVertexArray(this);
-      _setDirtyFlag(true);
+      vboPtr->_removeVertexArray(this);
+      setDirtyFlag();
     }
   }
   _usedVbos.clear();
 
   auto iboPtr = _boundIboPtr.getSharedPtr();
   if (iboPtr) {
-    iboPtr->_deleteVertexArray(this);
-    _setDirtyFlag(true);
+    iboPtr->_removeVertexArray(this);
+    setDirtyFlag();
   }
   _boundIboPtr.reset();
 }

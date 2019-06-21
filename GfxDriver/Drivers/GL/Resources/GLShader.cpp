@@ -766,7 +766,7 @@ bool GLShader::hasUniformAttribute(const std::string& attrName) {
   return (iter != _uniformAttrs.end());
 }
 
-bool GLShader::hasSubroutine(const std::string& attrName) {
+bool GLShader::_hasSubroutine(const std::string& attrName) {
   return (_uniformSubroutineAttrs.find(attrName) != _uniformSubroutineAttrs.end());
 }
 
@@ -1073,7 +1073,7 @@ void GLShader::setSubroutines(const SubroutineMap& subroutineValsRaw) {
   // First resolve required vs optional subroutines.
   std::unordered_map<std::string, std::string> subroutineVals;
   for (const auto& s : subroutineValsRaw) {
-    if (hasSubroutine(s.first)) {  // check if we have the subroutine uniform
+    if (_hasSubroutine(s.first)) {  // check if we have the subroutine uniform
       subroutineVals[s.first] = s.second.first;  // copy to the final map
     } else {
       // couldn't find subroutine uniform, error if it was required

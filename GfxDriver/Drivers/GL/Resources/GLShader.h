@@ -24,22 +24,12 @@ namespace GL {
 
 class GLShader : public Resource {
  public:
-  using UniformSubroutineAttrMap =
-      std::unordered_map<std::string, std::unique_ptr<UniformSubroutineAttrInfo>>;
-  using CompileResult = std::pair<gl::GLint, std::string>;
-
   ~GLShader() override;
 
   ResourceHandle getResourceHandle() const final { return _programId; }
 
   bool hasUniformAttribute(const std::string& attrName);
   gl::GLenum getUniformAttributeGLType(const std::string& attrName);
-
-  bool hasSubroutine(const std::string& attrName);
-
-  const UniformSubroutineAttrMap& getUniformSubroutineAttrMap() const {
-    return _uniformSubroutineAttrs;
-  }
 
   // TODO(croot): this doesn't work if called like so:
   // shader.setUniformAttribute("attrName", 1+2);
@@ -151,6 +141,9 @@ class GLShader : public Resource {
       std::unordered_map<std::string, std::unique_ptr<UniformBlockAttrInfo>>;
   using ShaderStorageBlockAttrMap =
       std::unordered_map<std::string, std::unique_ptr<ShaderStorageBlockAttrInfo>>;
+  using UniformSubroutineAttrMap =
+      std::unordered_map<std::string, std::unique_ptr<UniformSubroutineAttrInfo>>;
+  using CompileResult = std::pair<gl::GLint, std::string>;
 
   // map of UBO block index to binding index and UBO object
   // the latter should be unique_ptr but Resource Manager creates as shared_ptr
@@ -205,6 +198,8 @@ class GLShader : public Resource {
       const int idx);
   UniformSubroutineAttrInfo* _validateSubroutineAttr(const std::string& attrName);
   std::unordered_map<gl::GLenum, std::vector<gl::GLuint>> _activeSubroutines;
+
+  bool _hasSubroutine(const std::string& attrName);
 
   friend class ::GfxDriver::GL::GLResourceManager;
 };

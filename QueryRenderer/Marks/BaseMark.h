@@ -215,9 +215,9 @@ class BaseMark {
   virtual void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
 
  private:
-  void _updatePrimitiveAssemblys(const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
-                                 const bool forceFill,
-                                 const bool forceStroke);
+  void _updatePrimitiveAssemblies(const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
+                                  const bool forceFill,
+                                  const bool forceStroke);
 
   virtual void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                           const bool dataChanged,

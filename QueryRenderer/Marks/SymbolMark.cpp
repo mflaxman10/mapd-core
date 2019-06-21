@@ -1124,9 +1124,9 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
       // uses a different shader. Circle shader will be the first one in
       // the extra list
       auto& shader0Ptr = markGpuData.fillShaders[0];
-      auto& pab0Ptr = markGpuData.fillPrimitiveAssemblies[0];
+      auto& pa0Ptr = markGpuData.fillPrimitiveAssemblies[0];
       glContext->bindShader(shader0Ptr);
-      pab0Ptr->bindGLVertexArray();
+      pa0Ptr->bindGLVertexArray();
 
       if (hasProjection()) {
         ShaderUtils::bindViewportToShader(
@@ -1134,7 +1134,7 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
       }
 
       _bindUniformProperties(_usedFillPropsConst, shader0Ptr.get());
-      auto numInstances = pab0Ptr->numInstances();
+      auto numInstances = pa0Ptr->numInstances();
       shader0Ptr->setUniformAttribute("totalNumInstances",
                                       std::max(static_cast<int>(numInstances) - 1, 1));
 
@@ -1147,9 +1147,9 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
                                            numInstances);
 
       auto& shader1Ptr = markGpuData.fillShaders[1];
-      auto& pab1Ptr = markGpuData.fillPrimitiveAssemblies[1];
+      auto& pa1Ptr = markGpuData.fillPrimitiveAssemblies[1];
       glContext->bindShader(shader1Ptr);
-      pab1Ptr->bindGLVertexArray();
+      pa1Ptr->bindGLVertexArray();
 
       if (hasProjection()) {
         ShaderUtils::bindViewportToShader(
@@ -1157,7 +1157,7 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
       }
 
       _bindUniformProperties(_usedFillPropsConst, shader1Ptr.get());
-      numInstances = pab1Ptr->numInstances();
+      numInstances = pa1Ptr->numInstances();
       shader1Ptr->setUniformAttribute("totalNumInstances",
                                       std::max(static_cast<int>(numInstances) - 1, 1));
       for (int i = 0; i < static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE); ++i) {
@@ -1220,9 +1220,9 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
       // uses a different shader. Circle shader will be the first one in
       // the extra list
       auto& shader0Ptr = markGpuData.strokeShaders[0];
-      auto& pab0Ptr = markGpuData.strokePrimitiveAssemblies[0];
+      auto& pa0Ptr = markGpuData.strokePrimitiveAssemblies[0];
       glContext->bindShader(shader0Ptr);
-      pab0Ptr->bindGLVertexArray();
+      pa0Ptr->bindGLVertexArray();
 
       if (hasProjection()) {
         ShaderUtils::bindViewportToShader(
@@ -1230,7 +1230,7 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
       }
 
       _bindUniformProperties(_usedStrokePropsConst, shader0Ptr.get());
-      auto numInstances = pab0Ptr->numInstances();
+      auto numInstances = pa0Ptr->numInstances();
       shader0Ptr->setUniformAttribute("totalNumInstances",
                                       std::max(static_cast<int>(numInstances) - 1, 1));
 
@@ -1243,11 +1243,11 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
                                            numInstances);
 
       auto& shader1Ptr = markGpuData.strokeShaders[1];
-      auto& pab1Ptr = markGpuData.strokePrimitiveAssemblies[1];
+      auto& pa1Ptr = markGpuData.strokePrimitiveAssemblies[1];
       glContext->bindShader(shader1Ptr);
-      pab1Ptr->bindGLVertexArray();
+      pa1Ptr->bindGLVertexArray();
       _bindUniformProperties(_usedStrokePropsConst, shader1Ptr.get());
-      numInstances = pab1Ptr->numInstances();
+      numInstances = pa1Ptr->numInstances();
       shader1Ptr->setUniformAttribute("totalNumInstances",
                                       std::max(static_cast<int>(numInstances) - 1, 1));
 

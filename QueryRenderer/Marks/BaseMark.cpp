@@ -810,8 +810,8 @@ void BaseMark::update() {
         !(force = (dataPtr->hasLayoutChanged() || dataPtr->hasLayoutOffsetChanged()))) {
       for (auto& itr : _perGpuData) {
         if (!forceFill) {
-          for (auto& pab : itr.second.fillPrimitiveAssemblies) {
-            if (pab->isDirty()) {
+          for (auto& pa : itr.second.fillPrimitiveAssemblies) {
+            if (pa->isDirty()) {
               forceFill = true;
               break;
             }
@@ -819,8 +819,8 @@ void BaseMark::update() {
         }
 
         if (!forceStroke) {
-          for (auto& pab : itr.second.strokePrimitiveAssemblies) {
-            if (pab->isDirty()) {
+          for (auto& pa : itr.second.strokePrimitiveAssemblies) {
+            if (pa->isDirty()) {
               forceStroke = true;
               break;
             }
@@ -843,7 +843,7 @@ void BaseMark::update() {
   _initIds(false);
   _updateProps(_getUsedProps());
   _updateShader();
-  _updatePrimitiveAssemblys(dataPtr, forceFill, forceStroke);
+  _updatePrimitiveAssemblies(dataPtr, forceFill, forceStroke);
 }
 
 std::vector<BaseMark::CoordAttrInfo2d> BaseMark::getCoordProps() const {
@@ -958,7 +958,7 @@ void BaseMark::_setColorConvertSubroutines(ShaderBuilder& builder,
   }
 }
 
-void BaseMark::_updatePrimitiveAssemblys(
+void BaseMark::_updatePrimitiveAssemblies(
     const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
     const bool forceFill,
     const bool forceStroke) {

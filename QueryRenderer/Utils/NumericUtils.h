@@ -37,7 +37,7 @@ T getNullValueFromTypeInfo(const SQLTypeInfo& type_info) {
       THROW_RUNTIME_EX("Converting integral null values from SQL type " +
                        type_info.get_type_name() + " is not currently supported.");
 #else
-      CHECK(false) << type_info.get_type();
+      CHECK(false);
 #endif  // not __CUDACC__
   }
   return T();

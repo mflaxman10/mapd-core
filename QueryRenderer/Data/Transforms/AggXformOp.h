@@ -8,7 +8,7 @@ namespace QueryRenderer {
 
 class AggOp : public XformOp {
  public:
-  ~AggOp() override {}
+  ~AggOp() override = default;
 
   SQLTypeInfo getOutputType() const override;
   ::GfxDriver::BufferAttrType getOutputBufferAttrType() const override;
@@ -51,7 +51,7 @@ class AggOp : public XformOp {
 
 class AggDepOp : public AggOp {
  public:
-  ~AggDepOp() override {}
+  ~AggDepOp() override = default;
   bool isDependentOp() const final { return true; }
 
  protected:
@@ -67,6 +67,7 @@ class AggDepOp : public AggOp {
 /*********************** COUNT operator ***********************/
 class AggCountOp : public AggOp {
  public:
+  using Evaluator = thrust::AggCountOpEvaluator<AggCountOp>;
   AggCountOp(const XformShPtr& prntXform,
              const CudaMappedBuffers::InputInfo& inputInfo,
              std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
@@ -75,7 +76,7 @@ class AggCountOp : public AggOp {
     _validateInputBuffers();
   }
 
-  ~AggCountOp() override {}
+  ~AggCountOp() override = default;
 
   static OpType operatorType() { return OpType::COUNT; }
   OpType getOpType() const final { return operatorType(); }
@@ -83,27 +84,6 @@ class AggCountOp : public AggOp {
   ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
     return ::GfxDriver::BufferAttrType::kUint;
   }
-
-  class Evaluator : public thrust::ThrustCountOpEvaluator {
-   public:
-    OpType getOpType() const final { return operatorType(); }
-
-   private:
-    Evaluator(const AggCountOp* prnt_xform_op)
-        : ThrustCountOpEvaluator(prnt_xform_op, 0) {}
-    Evaluator(const AggCountOp* prnt_xform_op, const int64_t invalid_key)
-        : ThrustCountOpEvaluator(prnt_xform_op, invalid_key) {}
-
-    void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-               const size_t numbytes,
-               const CudaMappedBuffers::InputInfo& inputinfo,
-               const QueryDataType columnDataType,
-               const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
-               const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
-
-    friend class OpEvaluator;
-    friend class ThrustOpEvaluator;
-  };
 
  private:
   void _validateInputs() const final;
@@ -120,6 +100,7 @@ struct OpSelector<OpType::COUNT> {
 /*********************** VALID operator ***********************/
 class AggValidOp : public AggOp {
  public:
+  using Evaluator = thrust::AggCountOpEvaluator<AggValidOp>;
   AggValidOp(const XformShPtr& prntXform,
              const CudaMappedBuffers::InputInfo& inputInfo,
              std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
@@ -127,34 +108,13 @@ class AggValidOp : public AggOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggValidOp() override {}
+  ~AggValidOp() override = default;
   static OpType operatorType() { return OpType::COUNT_VALID; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final { return SQLTypeInfo(kINT, true); }
   ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
     return ::GfxDriver::BufferAttrType::kUint;
   }
-
-  class Evaluator : public thrust::ThrustCountOpEvaluator {
-   public:
-    OpType getOpType() const final { return operatorType(); }
-
-   private:
-    Evaluator(const AggValidOp* prnt_xform_op)
-        : ThrustCountOpEvaluator(prnt_xform_op, 0) {}
-    Evaluator(const AggValidOp* prnt_xform_op, const int64_t invalid_key)
-        : ThrustCountOpEvaluator(prnt_xform_op, invalid_key) {}
-
-    void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-               const size_t numbytes,
-               const CudaMappedBuffers::InputInfo& inputinfo,
-               const QueryDataType columnDataType,
-               const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
-               const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
-
-    friend class OpEvaluator;
-    friend class ThrustOpEvaluator;
-  };
 
  private:
   void _validateInputs() const final;
@@ -171,6 +131,7 @@ struct OpSelector<OpType::COUNT_VALID> {
 /********************** MISSING operator **********************/
 class AggMissingOp : public AggOp {
  public:
+  using Evaluator = thrust::AggCountOpEvaluator<AggMissingOp>;
   AggMissingOp(const XformShPtr& prntXform,
                const CudaMappedBuffers::InputInfo& inputInfo,
                std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
@@ -178,34 +139,13 @@ class AggMissingOp : public AggOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggMissingOp() override {}
+  ~AggMissingOp() override = default;
   static OpType operatorType() { return OpType::COUNT_MISSING; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final { return SQLTypeInfo(kINT, true); }
   ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
     return ::GfxDriver::BufferAttrType::kUint;
   }
-
-  class Evaluator : public thrust::ThrustCountOpEvaluator {
-   public:
-    OpType getOpType() const final { return operatorType(); }
-
-   private:
-    Evaluator(const AggMissingOp* prnt_xform_op)
-        : ThrustCountOpEvaluator(prnt_xform_op, 0) {}
-    Evaluator(const AggMissingOp* prnt_xform_op, const int64_t invalid_key)
-        : ThrustCountOpEvaluator(prnt_xform_op, invalid_key) {}
-
-    void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-               const size_t numbytes,
-               const CudaMappedBuffers::InputInfo& inputinfo,
-               const QueryDataType columnDataType,
-               const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
-               const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
-
-    friend class OpEvaluator;
-    friend class ThrustOpEvaluator;
-  };
 
  private:
   void _validateInputs() const final;
@@ -222,6 +162,7 @@ struct OpSelector<OpType::COUNT_MISSING> {
 /************************ MIN operator ************************/
 class AggMinOp : public AggOp {
  public:
+  using Evaluator = thrust::AggMinMaxOpEvaluator<AggMinOp>;
   AggMinOp(const XformShPtr& prntXform,
            const CudaMappedBuffers::InputInfo& inputInfo,
            std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
@@ -229,34 +170,9 @@ class AggMinOp : public AggOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggMinOp() override {}
+  ~AggMinOp() override = default;
   static OpType operatorType() { return OpType::MIN; }
   OpType getOpType() const final { return operatorType(); }
-
-  class Evaluator : public thrust::ThrustOpEvaluator {
-   public:
-    OpType getOpType() const final { return operatorType(); }
-    void merge(const OpEvaluator& op) final;
-    static void validateData(const AggDataList& data);
-
-   private:
-    Evaluator(const AggMinOp* prnt_xform_op) : ThrustOpEvaluator(prnt_xform_op, 0) {}
-    Evaluator(const AggMinOp* prnt_xform_op, const int64_t invalid_key)
-        : ThrustOpEvaluator(prnt_xform_op, invalid_key) {}
-
-    void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-               const size_t numbytes,
-               const CudaMappedBuffers::InputInfo& inputinfo,
-               const QueryDataType columnDataType,
-               const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
-               const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
-
-    void initWithNullData(const QueryDataType dataType) final;
-    void initWithEmptyData(const QueryDataType dataType) final;
-
-    friend class OpEvaluator;
-    friend class ThrustOpEvaluator;
-  };
 
  private:
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
@@ -272,6 +188,7 @@ struct OpSelector<OpType::MIN> {
 /************************ MAX operator ************************/
 class AggMaxOp : public AggOp {
  public:
+  using Evaluator = thrust::AggMinMaxOpEvaluator<AggMaxOp>;
   AggMaxOp(const XformShPtr& prntXform,
            const CudaMappedBuffers::InputInfo& inputInfo,
            std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
@@ -279,34 +196,9 @@ class AggMaxOp : public AggOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggMaxOp() override {}
+  ~AggMaxOp() override = default;
   static OpType operatorType() { return OpType::MAX; }
   OpType getOpType() const final { return operatorType(); }
-
-  class Evaluator : public thrust::ThrustOpEvaluator {
-   public:
-    OpType getOpType() const final { return operatorType(); }
-    void merge(const OpEvaluator& op) final;
-    static void validateData(const AggDataList& data);
-
-   private:
-    Evaluator(const AggMaxOp* prnt_xform_op) : ThrustOpEvaluator(prnt_xform_op, 0) {}
-    Evaluator(const AggMaxOp* prnt_xform_op, const int64_t invalid_key)
-        : ThrustOpEvaluator(prnt_xform_op, invalid_key) {}
-
-    void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-               const size_t numbytes,
-               const CudaMappedBuffers::InputInfo& inputinfo,
-               const QueryDataType columnDataType,
-               const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
-               const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
-
-    void initWithNullData(const QueryDataType dataType) final;
-    void initWithEmptyData(const QueryDataType dataType) final;
-
-    friend class OpEvaluator;
-    friend class ThrustOpEvaluator;
-  };
 
  private:
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
@@ -322,6 +214,7 @@ struct OpSelector<OpType::MAX> {
 /************************ SUM operator ************************/
 class AggSumOp : public AggOp {
  public:
+  using Evaluator = thrust::AggSumEvaluator;
   AggSumOp(const XformShPtr& prntXform,
            const CudaMappedBuffers::InputInfo& inputInfo,
            std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
@@ -329,29 +222,9 @@ class AggSumOp : public AggOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggSumOp() override {}
+  ~AggSumOp() override = default;
   static OpType operatorType() { return OpType::SUM; }
   OpType getOpType() const final { return operatorType(); }
-
-  class Evaluator : public thrust::ThrustSumOpEvaluator {
-   public:
-    OpType getOpType() const final { return operatorType(); }
-
-   private:
-    Evaluator(const AggSumOp* prnt_xform_op) : ThrustSumOpEvaluator(prnt_xform_op, 0) {}
-    Evaluator(const AggSumOp* prnt_xform_op, const int64_t invalid_key)
-        : ThrustSumOpEvaluator(prnt_xform_op, invalid_key) {}
-
-    void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-               const size_t numbytes,
-               const CudaMappedBuffers::InputInfo& inputinfo,
-               const QueryDataType columnDataType,
-               const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
-               const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
-
-    friend class OpEvaluator;
-    friend class ThrustOpEvaluator;
-  };
 
  private:
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
@@ -375,7 +248,7 @@ class AggAvgOp : public AggDepOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggAvgOp() override {}
+  ~AggAvgOp() override = default;
   static OpType operatorType() { return OpType::AVG; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final;
@@ -418,6 +291,7 @@ struct OpSelector<OpType::AVG> {
 /********************* SQDIFFSUM operator *********************/
 class AggSqDiffSumOp : public AggDepOp {
  public:
+  using Evaluator = thrust::AggSqDiffSumEvaluator;
   AggSqDiffSumOp(const XformShPtr& prntXform,
                  const CudaMappedBuffers::InputInfo& inputInfo,
                  std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
@@ -425,7 +299,7 @@ class AggSqDiffSumOp : public AggDepOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggSqDiffSumOp() override {}
+  ~AggSqDiffSumOp() override = default;
   static OpType operatorType() { return OpType::SQDIFFSUM; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final;
@@ -434,35 +308,6 @@ class AggSqDiffSumOp : public AggDepOp {
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
-
-  class Evaluator : public thrust::ThrustSumOpEvaluator {
-   public:
-    OpType getOpType() const final { return operatorType(); }
-
-   private:
-    Evaluator(const AggSqDiffSumOp* prnt_xform_op)
-        : ThrustSumOpEvaluator(prnt_xform_op, 0) {}
-    Evaluator(const AggSqDiffSumOp* prnt_xform_op, const int64_t invalid_key)
-        : ThrustSumOpEvaluator(prnt_xform_op, invalid_key) {}
-    Evaluator(const AggSqDiffSumOp* prnt_xform_op,
-              const int64_t invalid_key,
-              const OpEvaluatorShPtr& avgOp);
-
-    void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-               const size_t numbytes,
-               const CudaMappedBuffers::InputInfo& inputinfo,
-               const QueryDataType columnDataType,
-               const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
-               const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
-
-    void initWithNullData(const QueryDataType dataType) final;
-    void initWithEmptyData(const QueryDataType dataType) final;
-
-    std::shared_ptr<AnyDataType> avg_result_;
-
-    friend class OpEvaluator;
-    friend class ThrustOpEvaluator;
-  };
 
  private:
   static const DepOpDefsMap depoutputs;
@@ -492,7 +337,7 @@ class AggVarianceOp : public AggDepOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggVarianceOp() override {}
+  ~AggVarianceOp() override = default;
   static OpType operatorType(const bool is_pop) {
     return (is_pop ? OpType::VARIANCEP : OpType::VARIANCE);
   }
@@ -564,7 +409,7 @@ class AggStdDevOp : public AggDepOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggStdDevOp() override {}
+  ~AggStdDevOp() override = default;
   static OpType operatorType(const bool is_pop) {
     return (is_pop ? OpType::STDDEVP : OpType::STDDEV);
   }
@@ -621,6 +466,7 @@ struct OpSelector<OpType::STDDEVP> {
 /********************* DISTINCT operator **********************/
 class AggDistinctOp : public AggOp {
  public:
+  using Evaluator = thrust::AggDistinctEvaluator;
   AggDistinctOp(const XformShPtr& prntXform,
                 const CudaMappedBuffers::InputInfo& inputInfo,
                 std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
@@ -628,38 +474,9 @@ class AggDistinctOp : public AggOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggDistinctOp() override {}
+  ~AggDistinctOp() override = default;
   static OpType operatorType() { return OpType::DISTINCT; }
   OpType getOpType() const final { return operatorType(); }
-
-  class Evaluator : public thrust::ThrustOpEvaluator {
-   public:
-    OpType getOpType() const final { return operatorType(); }
-    static OpEvaluatorShPtr mergeEvaluators(
-        std::vector<OpEvaluatorShPtr>& evaluator_data);
-    static void validateData(const AggDataList& data);
-
-   private:
-    Evaluator(const AggDistinctOp* prnt_xform_op) : ThrustOpEvaluator(prnt_xform_op, 0) {}
-    Evaluator(const AggDistinctOp* prnt_xform_op, const int64_t invalid_key)
-        : ThrustOpEvaluator(prnt_xform_op, invalid_key) {}
-
-    void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-               const size_t numbytes,
-               const CudaMappedBuffers::InputInfo& inputinfo,
-               const QueryDataType columnDataType,
-               const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
-               const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
-
-    void initWithEmptyData(const QueryDataType dataType) final;
-
-    void initWithNullData(const QueryDataType dataType) final {
-      initWithEmptyData(dataType);
-    }
-
-    friend class OpEvaluator;
-    friend class ThrustOpEvaluator;
-  };
 
  private:
   void _validateInputs() const final;
@@ -683,7 +500,7 @@ class AggCountDistinctOp : public AggDepOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggCountDistinctOp() override {}
+  ~AggCountDistinctOp() override = default;
   static OpType operatorType() { return OpType::COUNTDISTINCT; }
 
   OpType getOpType() const final { return operatorType(); }
@@ -725,35 +542,8 @@ struct OpSelector<OpType::COUNTDISTINCT> {
 /***************** DISTINCT_HISTOGRAM operator ****************/
 class AggDistinctHistogramOp : public AggOp {
  public:
-  struct Props {
-    const bool approximate;
-    const size_t num_bins;
-
-    Props(const bool in_approximate = defaultApproximate(),
-          const size_t in_num_bins = defaultNumBins())
-        : approximate(in_approximate), num_bins(in_num_bins) {
-      _validate();
-    }
-    Props(const JSONLocation& json_loc)
-        : Props(getApproximateFromJSONObj(json_loc), getNumBinsFromJSONObj(json_loc)) {}
-    Props(const std::vector<AnyDataType>& deserializedProps);
-
-    void serialize(std::stringstream& ss) const;
-    static std::vector<AnyDataType> deserialize(std::istringstream& ss);
-
-    static decltype(approximate) getApproximateFromJSONObj(const JSONLocation& json_loc);
-    static decltype(num_bins) getNumBinsFromJSONObj(const JSONLocation& json_loc);
-
-    static inline decltype(approximate) defaultApproximate() { return true; }
-    static inline decltype(num_bins) defaultNumBins() { return 1000; }
-
-   private:
-    void _validate() {
-      if (num_bins == 0 || num_bins > 10000) {
-        throw std::runtime_error("num quantiles must be in the range 1-10000");
-      }
-    }
-  };
+  using Props = thrust::AggDistinctHistogramProps;
+  using Evaluator = thrust::AggDistinctHistogramEvaluator;
 
   AggDistinctHistogramOp(const XformShPtr& prntXform,
                          const CudaMappedBuffers::InputInfo& inputInfo,
@@ -764,7 +554,7 @@ class AggDistinctHistogramOp : public AggOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggDistinctHistogramOp() override {}
+  ~AggDistinctHistogramOp() override = default;
   static OpType operatorType() { return OpType::DISTINCT_HISTOGRAM; }
   OpType getOpType() const final { return operatorType(); }
 
@@ -772,47 +562,6 @@ class AggDistinctHistogramOp : public AggOp {
     ss << serializeOpType(operatorType());
     props.serialize(ss);
   }
-
-  class Evaluator : public thrust::ThrustOpEvaluator {
-   public:
-    OpType getOpType() const final { return operatorType(); }
-    static OpEvaluatorShPtr mergeEvaluators(
-        std::vector<OpEvaluatorShPtr>& evaluator_data);
-    static void validateData(const AggDataList& data);
-
-   private:
-    Evaluator(const AggDistinctHistogramOp* prnt_xform_op)
-        : ThrustOpEvaluator(prnt_xform_op, 0), props_() {}
-    Evaluator(const AggDistinctHistogramOp* prnt_xform_op, const int64_t invalid_key)
-        : ThrustOpEvaluator(prnt_xform_op, invalid_key), props_() {}
-
-    Evaluator(const AggDistinctHistogramOp* prnt_xform_op,
-              const int64_t invalid_key,
-              const Props& props)
-        : ThrustOpEvaluator(prnt_xform_op, invalid_key), props_(props) {}
-
-    Evaluator(const AggDistinctHistogramOp* prnt_xform_op,
-              const std::vector<AnyDataType>& deserializedProps)
-        : ThrustOpEvaluator(prnt_xform_op, 0), props_(deserializedProps) {}
-
-    void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-               const size_t numbytes,
-               const CudaMappedBuffers::InputInfo& inputinfo,
-               const QueryDataType columnDataType,
-               const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
-               const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
-
-    void initWithEmptyData(const QueryDataType dataType) final;
-
-    void initWithNullData(const QueryDataType dataType) final {
-      initWithEmptyData(dataType);
-    }
-
-    const Props props_;
-
-    friend class OpEvaluator;
-    friend class ThrustOpEvaluator;
-  };
 
  private:
   void _validateInputs() const final;
@@ -840,44 +589,8 @@ struct OpSelector<OpType::DISTINCT_HISTOGRAM> {
 /******************* MEDIAN/QUANTILE operator *****************/
 class AggQuantileOp : public AggDepOp {
  public:
-  struct Props : public AggDistinctHistogramOp::Props {
-    uint16_t num_quantiles;
-    bool include_extrema;
-
-    Props(const uint16_t in_num_quantiles = defaultNumQuantiles(),
-          const bool in_include_extrema = defaultIncludeExtrema(),
-          const bool in_approximate = AggDistinctHistogramOp::Props::defaultApproximate(),
-          const size_t in_num_bins = AggDistinctHistogramOp::Props::defaultNumBins())
-        : AggDistinctHistogramOp::Props(in_approximate, in_num_bins)
-        , num_quantiles(in_num_quantiles)
-        , include_extrema(in_include_extrema) {
-      _validate();
-    }
-    Props(const JSONLocation& json_loc)
-        : AggDistinctHistogramOp::Props(json_loc)
-        , num_quantiles(getNumQuantilesFromJSONObj(json_loc))
-        , include_extrema(getIncludeExtremaFromJSONObj(json_loc)) {
-      _validate();
-    }
-
-    void serialize(std::stringstream& ss) const;
-    static std::vector<AnyDataType> deserialize(std::istringstream& ss);
-
-    static decltype(num_quantiles) getNumQuantilesFromJSONObj(
-        const JSONLocation& json_loc);
-    static decltype(include_extrema) getIncludeExtremaFromJSONObj(
-        const JSONLocation& json_loc);
-
-    static inline decltype(num_quantiles) defaultNumQuantiles() { return 2; }
-    static inline decltype(include_extrema) defaultIncludeExtrema() { return false; }
-
-   private:
-    void _validate() {
-      if (num_quantiles == 0 || num_quantiles > 1000) {
-        throw std::runtime_error("num quantiles must be in the range 1-1000");
-      }
-    }
-  };
+  using Props = thrust::AggQuantileProps;
+  using Evaluator = thrust::AggQuantileEvaluator;
 
   AggQuantileOp(
       const XformShPtr& prntXform,
@@ -900,7 +613,7 @@ class AggQuantileOp : public AggDepOp {
                 std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
                 const JSONLocation& json_loc);
 
-  ~AggQuantileOp() override {}
+  ~AggQuantileOp() override = default;
 
   static OpType operatorType(const bool is_median) {
     return (is_median ? OpType::MEDIAN : OpType::QUANTILE);
@@ -917,37 +630,6 @@ class AggQuantileOp : public AggDepOp {
   void setDependency(const XformOpShPtr& op) final;
 
   const Props& getProps() const { return props_; }
-
-  class Evaluator : public thrust::ThrustDepResultOpEvaluator {
-   public:
-    OpType getOpType() const final {
-      return operatorType(props_.num_quantiles == 2 && !props_.include_extrema);
-    }
-    static OpEvaluatorShPtr create(const AggQuantileOp* prnt_xform_op,
-                                   const XformOp::EvaluatedDepOpMap& dependencyResults,
-                                   const std::string& distincthistogramattr,
-                                   const Props& props);
-
-   protected:
-    Evaluator(const AggQuantileOp* prnt_xform_op)
-        : ThrustDepResultOpEvaluator(prnt_xform_op), props_() {}
-    Evaluator(const AggQuantileOp* prnt_xform_op, const Props& props)
-        : ThrustDepResultOpEvaluator(prnt_xform_op), props_(props) {}
-
-   private:
-    const Props props_;
-
-    void runOpFromHistogramResults(
-        const std::vector<std::shared_ptr<AnyDataType>>& distinct_histogram_results);
-    void initWithEmptyData(const QueryDataType dataType) final {
-      // this should not be called
-      CHECK(false);
-    }
-
-    void initWithNullData(const QueryDataType dataType) final {
-      initWithEmptyData(dataType);
-    }
-  };
 
  private:
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
@@ -985,6 +667,7 @@ struct OpSelector<OpType::QUANTILE> {
 /******************** TOPK/BOTTOMK operator *******************/
 class AggTopBottomKOp : public AggDepOp {
  public:
+  using Evaluator = thrust::AggTopBottomKEvaluator;
   AggTopBottomKOp(const bool ascending,
                   const uint16_t k,
                   const XformShPtr& prntXform,
@@ -994,7 +677,7 @@ class AggTopBottomKOp : public AggDepOp {
     _validateInputs();
     _validateInputBuffers();
   }
-  ~AggTopBottomKOp() override {}
+  ~AggTopBottomKOp() override = default;
 
   static OpType operatorType(const bool asc) {
     return (asc ? OpType::BOTTOMK : OpType::TOPK);
@@ -1003,35 +686,6 @@ class AggTopBottomKOp : public AggDepOp {
 
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
-
-  class Evaluator : public thrust::ThrustDepResultOpEvaluator {
-   public:
-    OpType getOpType() const final { return operatorType(asc_); }
-    static OpEvaluatorShPtr mergeEvaluators(
-        std::vector<OpEvaluatorShPtr>& evaluator_data);
-    static void validateData(const AggDataList& data);
-
-   private:
-    Evaluator(const AggTopBottomKOp* prnt_xform_op)
-        : ThrustDepResultOpEvaluator(prnt_xform_op), asc_(false), k_(0) {}
-    Evaluator(const AggTopBottomKOp* prnt_xform_op,
-              const bool ascending,
-              const uint16_t k)
-        : ThrustDepResultOpEvaluator(prnt_xform_op), asc_(ascending), k_(k) {}
-
-    void runOpFromDepResults(const OpEvaluatorShPtr& distinct_histogram_op) final;
-    void initWithEmptyData(const QueryDataType dataType) final;
-
-    void initWithNullData(const QueryDataType dataType) final {
-      initWithEmptyData(dataType);
-    }
-
-    const bool asc_;
-    const uint16_t k_;
-
-    friend class OpEvaluator;
-    friend class ThrustDepResultOpEvaluator;
-  };
 
  private:
   static const DepOpDefsMap depoutputs;

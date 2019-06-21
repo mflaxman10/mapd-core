@@ -21,7 +21,7 @@
 #include <thrust/host_vector.h>
 
 #include <GfxDriver/Drivers/GL/Resources/Enums.h>
-#include <QueryRenderer/Interop/QueryBuffer.h>
+#include <QueryRenderer/Interop/CudaHandle.h>
 #include <Shared/sqltypes.h>
 
 #include "ThrustTransform.h"

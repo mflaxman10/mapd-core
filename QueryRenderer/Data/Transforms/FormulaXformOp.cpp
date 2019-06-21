@@ -1,5 +1,6 @@
 #include "FormulaXformOp.h"
 #include <muparserx/mpParser.h>
+#include "../../QueryDataLayout.h"
 #include "../../Utils/NumericUtils.h"
 #include "../Utils.h"
 #include "BaseXform.h"

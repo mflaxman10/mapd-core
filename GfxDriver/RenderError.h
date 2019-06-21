@@ -59,7 +59,9 @@ struct RenderErrorLogger {
 inline RenderError buildAndLogRenderError(const std::string& file,
                                           const std::string& lineno,
                                           const std::string& errstr) {
+#ifndef __CUDACC__
   LOG(ERROR) << errstr << " " << RenderError::formatFileLineString(file, lineno);
+#endif
   return RenderError(errstr);
 }
 
@@ -67,8 +69,10 @@ inline RenderError buildAndLogRenderError(const std::string& file,
                                           const std::string& lineno,
                                           const RenderErrorLogger& logger) {
   if (logger.logging_enabled) {
+#ifndef __CUDACC__
     LOG(ERROR) << logger.getLogMsg() << " "
                << RenderError::formatFileLineString(file, lineno);
+#endif
     return RenderError(logger.getExceptionMsg());
   }
   return RenderError(file, lineno, logger.getExceptionMsg());

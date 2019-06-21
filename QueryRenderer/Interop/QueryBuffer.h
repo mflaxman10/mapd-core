@@ -7,6 +7,7 @@
 #include <GfxDriver/Drivers/GL/Resources/GLVertexBuffer.h>
 #include "../QueryDataLayout.h"
 #include "../Types.h"
+#include "CudaHandle.h"
 
 #ifdef HAVE_CUDA
 #include <cuda.h>
@@ -16,16 +17,6 @@
 #include <unordered_set>
 
 namespace QueryRenderer {
-
-struct CudaHandle {
-  void* handle;
-  uint64_t numBytes;
-  bool mapped;
-
-  CudaHandle() : handle(nullptr), numBytes(0), mapped(false) {}
-  explicit CudaHandle(void* handle, const uint64_t numBytes, const bool mapped)
-      : handle(handle), numBytes(numBytes), mapped(mapped) {}
-};
 
 struct PolyTableByteData {
   ssize_t numVertBytes;
@@ -51,16 +42,6 @@ struct PolyTableLayoutInfo {
   QueryDataLayoutShPtr ssboLayout;
 };
 
-struct PolyCudaHandles {
-  CudaHandle verts;
-  CudaHandle lineDrawStruct;
-  CudaHandle polyDrawStruct;
-  CudaHandle boundsDrawStruct;
-  CudaHandle perRowData;
-
-  PolyCudaHandles() {}
-};
-
 struct LineTableByteData {
   size_t numVertexBytes;
   size_t numIndexBytes;
@@ -76,14 +57,6 @@ struct LineTableDataInfo {
   size_t numDataBytes;
 
   LineTableDataInfo() : numVerts(0), numIndices(0), numLineSegments(0), numDataBytes(0) {}
-};
-
-struct LineCudaHandles {
-  CudaHandle verts;
-  CudaHandle lineDrawStruct;
-  CudaHandle perRowData;
-
-  LineCudaHandles() {}
 };
 
 // extra data passed to poly cache

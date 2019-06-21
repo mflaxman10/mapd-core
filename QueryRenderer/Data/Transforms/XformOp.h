@@ -19,7 +19,7 @@ namespace QueryRenderer {
 
 class XformOp {
  public:
-  virtual ~XformOp() {}
+  virtual ~XformOp() = default;
 
   using OpTypeContainer = std::unordered_set<std::string>;
   using DepOpInfoMap = std::unordered_map<std::string, OpTypeContainer>;

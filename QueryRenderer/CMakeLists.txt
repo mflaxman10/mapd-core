@@ -34,7 +34,8 @@ set(QUERY_RENDERER_SOURCES
   Data/Transforms/FormulaXform.cpp
   Data/Transforms/FormulaXformOp.cpp
   Data/Transforms/XformOp.cpp
-  Data/Transforms/Types.cpp)
+  Data/Transforms/Types.cpp
+  Data/Transforms/thrust/QueryDataThrustAggregator.cpp)
 
 set(QUERY_CUDA_LIBS "")
 if(ENABLE_CUDA)
@@ -141,6 +142,7 @@ list(APPEND QUERY_RENDERER_SOURCES
   Utils/JSONRefErrorLogger.cpp
   Utils/StringUtils.cpp
   Utils/TimeUtils.cpp
+  Utils/TypeUtils.cpp
   Utils/NumericUtils.cpp
   Utils/ShaderUtils.cpp
   Utils/CudaUtils.cpp

@@ -1,7 +1,6 @@
-#include "../AggXformOp.h"
-
 #include "../../../Utils/NumericUtils.h"
 #include "../../../Utils/thrust/ThrustGLBufferAttrItr.h"
+#include "QueryDataThrustAggregator.h"
 
 #include <thrust/binary_search.h>
 #include <thrust/device_vector.h>
@@ -13,13 +12,14 @@
 #include <thrust/unique.h>
 
 namespace QueryRenderer {
+namespace thrust {
 
-void thrust::ThrustOpEvaluator::runOp(std::shared_ptr<ThrustOpEvaluator>& op_evaluator,
-                                      const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-                                      const size_t numbytes,
-                                      const CudaMappedBuffers::InputInfo& inputinfo,
-                                      const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
-                                      const std::shared_ptr<int64_t>& invalidkey) {
+void ThrustOpEvaluator::runOp(std::shared_ptr<ThrustOpEvaluator>& op_evaluator,
+                              const ::thrust::device_ptr<int8_t>& thrustDataPtr,
+                              const size_t numbytes,
+                              const CudaMappedBuffers::InputInfo& inputinfo,
+                              const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
+                              const std::shared_ptr<int64_t>& invalidkey) {
   CHECK(op_evaluator);
   const auto dataType = CudaMappedBuffers::InputInfo::getTypeFromInputInfo(inputinfo);
   auto offset = buf->getOffsetBytes(inputinfo.dataLayout);
@@ -52,7 +52,8 @@ struct is_valid {
 }  // namespace
 
 /*********************** COUNT evaluator ***********************/
-void AggCountOp::Evaluator::runOp(
+template <>
+void AggCountOpEvaluator<AggCountOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
@@ -121,7 +122,8 @@ struct ValidEval {
 
 }  // namespace
 
-void AggValidOp::Evaluator::runOp(
+template <>
+void AggCountOpEvaluator<AggValidOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
@@ -185,7 +187,8 @@ struct MissingEval {
 
 }  // namespace
 
-void AggMissingOp::Evaluator::runOp(
+template <>
+void AggCountOpEvaluator<AggMissingOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
@@ -308,7 +311,8 @@ AggDataList MinimumEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
 
 }  // namespace
 
-void AggMinOp::Evaluator::runOp(
+template <>
+void AggMinMaxOpEvaluator<AggMinOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
@@ -409,7 +413,8 @@ AggDataList MaximumEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
 }
 }  // namespace
 
-void AggMaxOp::Evaluator::runOp(
+template <>
+void AggMinMaxOpEvaluator<AggMaxOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
@@ -501,7 +506,7 @@ AggDataList SumEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
 }
 }  // namespace
 
-void AggSumOp::Evaluator::runOp(
+void AggSumEvaluator::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
@@ -690,7 +695,7 @@ struct SqDiffSumEval<int64_t> {
 
 }  // namespace
 
-void AggSqDiffSumOp::Evaluator::runOp(
+void AggSqDiffSumEvaluator::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
@@ -798,7 +803,7 @@ AggDataList DistinctEval<int64_t>::getReturnVal(
 }
 }  // namespace
 
-void AggDistinctOp::Evaluator::runOp(
+void AggDistinctEvaluator::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
@@ -860,7 +865,7 @@ struct DistinctHistogramEval {
                           const CudaMappedBuffers::InputInfo& inputinfo,
                           const ::GfxDriver::GL::GLLayoutManagerBuffer* buf,
                           const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol,
-                          const AggDistinctHistogramOp::Props& props) {
+                          const AggDistinctHistogramProps& props) {
     // NOTE; not using count as a dependency here because we need the individual counts
     // per gpu. If we grabbed the count as a dependency we'd get the total of all
     // the entire distributed set.
@@ -1157,7 +1162,7 @@ AggDataList DistinctHistogramEval<int64_t>::getReturnVal(const SQLTypeInfo& type
 }
 }  // namespace
 
-void AggDistinctHistogramOp::Evaluator::runOp(
+void AggDistinctHistogramEvaluator::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
@@ -1173,7 +1178,7 @@ namespace {
 
 template <typename T, typename TT>
 void findQuantiles(std::vector<T>& quantiles,
-                   const AggQuantileOp::Props& props,
+                   const AggQuantileProps& props,
                    const std::vector<T>& vals,
                    const ::thrust::device_vector<T>& thrust_vals,
                    const AnyDataType& distinct_cnts) {
@@ -1213,7 +1218,7 @@ void findQuantiles(std::vector<T>& quantiles,
 
 template <typename T, int numElems = 1>
 struct QuantileEval {
-  static AggDataList eval(const AggQuantileOp::Props& props,
+  static AggDataList eval(const AggQuantileProps& props,
                           const AnyDataType& distinct_vals,
                           const AnyDataType& distinct_cnts) {
     const auto& vals = distinct_vals.getVectorRef<T>();
@@ -1251,7 +1256,7 @@ struct QuantileEval {
   }
 };
 }  // namespace
-void AggQuantileOp::Evaluator::runOpFromHistogramResults(
+void AggQuantileEvaluator::runOpFromHistogramResults(
     const std::vector<std::shared_ptr<AnyDataType>>& distinct_histogram_results) {
   ThrustDepResultOpEvaluator::runMultiTypeOp<QuantileEval>(
       distinct_histogram_results[0]->getType(),
@@ -1326,14 +1331,15 @@ struct TopBottomKEval {
 };
 }  // namespace
 
-void AggTopBottomKOp::Evaluator::runOpFromDepResults(const OpEvaluatorShPtr& dep_op) {
+void AggTopBottomKEvaluator::runOpFromDepResults(const OpEvaluatorShPtr& dep_op) {
   // Note: dep_op should have already been properly validated by the time we get here
   CHECK(dep_op);
   CHECK(dep_op->getOpType() == OpType::DISTINCT_HISTOGRAM);
   const auto& results = dep_op->getResults();
-  AggDistinctHistogramOp::Evaluator::validateData(results);
+  AggDistinctHistogramEvaluator::validateData(results);
   ThrustDepResultOpEvaluator::runMultiTypeOp<TopBottomKEval>(
       results[0]->getType(), asc_, k_, *results[0], *results[1]);
 }
 
+}  // namespace thrust
 }  // namespace QueryRenderer

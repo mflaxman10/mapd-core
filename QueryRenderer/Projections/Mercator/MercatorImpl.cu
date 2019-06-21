@@ -5,7 +5,6 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::GL::GLLayoutManagerBuffer;
 using ::GfxDriver::Math::DEGTORAD_d;
 
 struct x_functor : thrust::ThrustProjectionFunctor {

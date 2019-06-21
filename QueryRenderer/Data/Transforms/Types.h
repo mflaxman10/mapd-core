@@ -44,12 +44,9 @@ struct OpSelector {
 
 class OpEvaluator {
  public:
-  virtual ~OpEvaluator() {}
+  virtual ~OpEvaluator() = default;
 
-  const AggDataList& getResults() const {
-    CHECK(results_.size());
-    return results_;
-  }
+  const AggDataList& getResults() const;
 
   static OpEvaluatorShPtr mergeEvaluators(std::vector<OpEvaluatorShPtr>& evaluator_data);
 
@@ -96,13 +93,11 @@ class OpEvaluator {
     return rtn;
   }
 
-  virtual void merge(const OpEvaluator& op) {
-    CHECK(false) << "distributed merging for operator is unsupported.";
-  }
+  virtual void merge(const OpEvaluator& op);
   virtual OpType getOpType() const = 0;
 
  protected:
-  OpEvaluator(const XformOp* prnt_xform_op) : prnt_xform_op_(prnt_xform_op) {}
+  OpEvaluator(const XformOp* prnt_xform_op);
   AggDataList results_;
   const XformOp*
       prnt_xform_op_;  // currently unused, but could be useful at some point, so it's

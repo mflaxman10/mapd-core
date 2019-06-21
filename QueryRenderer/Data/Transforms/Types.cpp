@@ -4,6 +4,17 @@
 
 namespace QueryRenderer {
 
+OpEvaluator::OpEvaluator(const XformOp* prnt_xform_op) : prnt_xform_op_(prnt_xform_op) {}
+
+const AggDataList& OpEvaluator::getResults() const {
+  CHECK(results_.size());
+  return results_;
+}
+
+void OpEvaluator::merge(const OpEvaluator& op) {
+  CHECK(false) << "distributed merging for operator is unsupported.";
+}
+
 OpEvaluatorShPtr OpEvaluator::mergeEvaluators(
     std::vector<OpEvaluatorShPtr>& evaluator_data) {
   CHECK(!evaluator_data.empty());

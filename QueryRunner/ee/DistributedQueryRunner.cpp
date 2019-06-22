@@ -1,0 +1,232 @@
+#include "../QueryRunner.h"
+
+#include "DistributedLoader.h"
+
+#include "Calcite/Calcite.h"
+#include "Catalog/Catalog.h"
+#include "LeafAggregator.h"
+#include "Parser/ParserWrapper.h"
+#include "Parser/parser.h"
+#include "QueryEngine/CalciteAdapter.h"
+#include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
+#include "gen-cpp/CalciteServer.h"
+
+#include "QueryEngine/Execute.h"
+
+extern bool g_enable_columnar_output;
+extern double g_gpu_mem_limit_percent;
+extern size_t g_leaf_count;
+
+namespace {
+
+TExecuteMode::type to_execute_mode(ExecutorDeviceType device_type) {
+  switch (device_type) {
+    case ExecutorDeviceType::GPU:
+      return TExecuteMode::type::GPU;
+    case ExecutorDeviceType::CPU:
+      return TExecuteMode::type::CPU;
+  }
+
+  CHECK(false);
+  return TExecuteMode::type::GPU;
+}
+
+}  // namespace
+
+namespace QueryRunner {
+
+DistributedQueryRunner::DistributedQueryRunner(
+    const char* db_path,
+    const std::string& user_name,
+    const std::string& passwd,
+    const std::string& db_name,
+    const std::vector<LeafHostInfo>& string_servers,
+    const std::vector<LeafHostInfo>& leaf_servers,
+    bool uses_gpus,
+    const size_t reserved_gpu_mem,
+    const bool create_user,
+    const bool create_db)
+    : QueryRunner(db_path,
+                  user_name,
+                  passwd,
+                  db_name,
+                  string_servers,
+                  leaf_servers,
+                  "",  // TODO: support UDF tests in distributed mode
+                  uses_gpus,
+                  reserved_gpu_mem,
+                  create_user,
+                  create_db) {
+  CHECK(!leaf_servers.empty());
+
+  g_leaf_count = leaf_servers.size();
+
+  leaf_aggregator_ = std::make_unique<LeafAggregator>(leaf_servers);
+  leaf_aggregator_->connect(*session_info_, user_name, passwd, db_name);
+}
+
+void DistributedQueryRunner::clearGpuMemory() const {
+  CHECK(leaf_aggregator_);
+  CHECK(session_info_);
+
+  leaf_aggregator_->clear_leaf_gpu_memory(session_info_->get_session_id());
+}
+
+void DistributedQueryRunner::clearCpuMemory() const {
+  CHECK(leaf_aggregator_);
+  CHECK(session_info_);
+
+  leaf_aggregator_->clear_leaf_cpu_memory(session_info_->get_session_id());
+}
+
+void DistributedQueryRunner::runDDLStatement(const std::string& stmt) {
+  // Note that hoist literals currently has no effect in the distributed configuration
+  runSQL(stmt, ExecutorDeviceType::CPU, true, true);
+}
+
+std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
+    const std::string& query_str_in,
+    const ExecutorDeviceType device_type,
+    const bool hoist_literals,
+    const bool allow_loop_joins) {
+  CHECK(session_info_);
+  CHECK(leaf_aggregator_);
+  CHECK(Catalog_Namespace::SysCatalog::instance().isAggregator());
+
+  auto query_str = query_str_in;
+  // First remove special chars
+  boost::algorithm::trim_left_if(query_str, boost::algorithm::is_any_of("\n"));
+  // Then remove spaces
+  boost::algorithm::trim_left(query_str);
+
+  try {
+    ParserWrapper pw{query_str};
+
+    leaf_aggregator_->set_execution_mode(session_info_->get_session_id(),
+                                         to_execute_mode(device_type));
+
+    if (pw.isCalcitePathPermissable(false) ||
+        (!pw.is_ddl && !pw.is_update_dml && !pw.isOtherExplain())) {
+      ExecutionOptions eo = {g_enable_columnar_output,
+                             true,
+                             false,
+                             allow_loop_joins,
+                             false,
+                             false,
+                             false,
+                             false,
+                             10000,
+                             false,
+                             false,
+                             g_gpu_mem_limit_percent};
+      const auto& cat = session_info_->getCatalog();
+      auto calcite_mgr = cat.getCalciteMgr();
+      const auto query_ra = calcite_mgr->process(
+          *session_info_, pg_shim(query_str), {}, true, false, false);
+      auto executor = Executor::getExecutor(cat.getCurrentDB().dbId);
+      const auto result = leaf_aggregator_->execute(
+          executor.get(), *session_info_, query_ra.plan_result, eo);
+      return result.rs;
+    } else if (pw.is_update_dml) {
+      std::unique_ptr<Planner::RootPlan> plan_ptr(parsePlanLegacy(query_str));
+
+      const auto stmt_type = plan_ptr->get_stmt_type();
+      CHECK_EQ(kINSERT, stmt_type);
+      const auto td = session_info_->getCatalog().getMetadataForTable(
+          plan_ptr->get_result_table_id());
+      CHECK(td);
+
+      if (td->partitions == "REPLICATED") {
+        // This is just a placeholder, we need real replication.
+        auto all_results =
+            leaf_aggregator_->forwardQueryToLeaves(*session_info_, query_str);
+      } else {
+        SQLParser parser;
+        std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
+        std::string last_parsed;
+        CHECK_EQ(parser.parse(query_str, parse_trees, last_parsed), 0);
+        CHECK_EQ(parse_trees.size(), size_t(1));
+        auto stmt = parse_trees.front().get();
+
+        Parser::InsertValuesStmt* insertStmt =
+            dynamic_cast<Parser::InsertValuesStmt*>(stmt);
+        CHECK(insertStmt);
+
+        auto leaf_idx = insertStmt->determineLeafIndex(session_info_->getCatalog(),
+                                                       leaf_aggregator_->leafCount());
+
+        leaf_aggregator_->forwardQueryToLeaf(*session_info_, query_str, leaf_idx);
+      }
+
+      return nullptr;
+    } else if (pw.is_ddl) {
+      SQLParser parser;
+      std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
+      std::string last_parsed;
+      CHECK_EQ(parser.parse(query_str, parse_trees, last_parsed), 0);
+      CHECK_EQ(parse_trees.size(), size_t(1));
+      auto stmt = parse_trees.front().get();
+      Parser::DDLStmt* ddl = dynamic_cast<Parser::DDLStmt*>(stmt);
+      CHECK(ddl);
+      const auto import_stmt = dynamic_cast<Parser::CopyTableStmt*>(ddl);
+      if (import_stmt) {
+        runImport(import_stmt);
+        return nullptr;
+      }
+      ddl->execute(*session_info_);
+      leaf_aggregator_->forwardQueryToLeaves(*session_info_, query_str);
+
+      return nullptr;
+
+    } else {
+      CHECK(false);  // not supported
+    }
+    return nullptr;
+  } catch (apache::thrift::TException& e) {
+    throw std::runtime_error(e.what());
+  }
+}
+
+ExecutionResult DistributedQueryRunner::runSelectQuery(
+    const std::string& query_str,
+    const ExecutorDeviceType device_type,
+    const bool hoist_literals,
+    const bool allow_loop_joins,
+    const bool just_explain) {
+  throw std::runtime_error(
+      "QueryRunner::runSelectQuery is not currently supported in distributed mode. Use "
+      "::runSQL instead.");
+}
+
+std::vector<std::shared_ptr<ResultSet>> DistributedQueryRunner::runMultipleStatements(
+    const std::string&,
+    const ExecutorDeviceType) {
+  throw std::runtime_error(
+      "Running multiple SQL statements is not currently supported in distributed mode.");
+  return {};
+}
+
+void DistributedQueryRunner::runImport(Parser::CopyTableStmt* import_stmt) {
+  CHECK(session_info_);
+  CHECK(leaf_aggregator_);
+  auto importer = [this](const Catalog_Namespace::Catalog& cat,
+                         const TableDescriptor* td,
+                         const std::string& file_path,
+                         const Importer_NS::CopyParams& copy_params) {
+    return std::make_unique<Importer_NS::Importer>(
+        new DistributedLoader(*session_info_, td, leaf_aggregator_.get()),
+        file_path,
+        copy_params);
+  };
+  import_stmt->execute(*session_info_, importer);
+  return;
+}
+
+std::unique_ptr<Importer_NS::Loader> DistributedQueryRunner::getLoader(
+    const TableDescriptor* td) const {
+  CHECK(session_info_);
+  CHECK(leaf_aggregator_);
+  return std::make_unique<DistributedLoader>(*session_info_, td, leaf_aggregator_.get());
+}
+
+}  // namespace QueryRunner

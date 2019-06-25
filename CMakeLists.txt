@@ -452,7 +452,7 @@ add_subdirectory(SqliteConnector)
 
 if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
   # piggybacking on this to pick up curl, ssl, crypto libs
-  find_package(LibAwsS3)
+  find_package(LibAwsS3 QUIET)
   set(BUILD_CPR_TESTS OFF CACHE BOOL "Don't build cpr tests")
   find_package(CURL REQUIRED QUIET)
   if(CURL_FOUND)

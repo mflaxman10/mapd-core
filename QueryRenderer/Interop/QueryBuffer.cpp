@@ -63,6 +63,10 @@ QueryBuffer::~QueryBuffer() {
           CHECK_RENDER_CUDA_ERRORS(result, gpuId);
           for (const auto& item : _cudaResourceMap) {
             CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(item.first), gpuId);
+
+            // make sure the resource is unmapped before unregistering
+            _unmapCudaGraphicsResource(item.second);
+
             CHECK_RENDER_CUDA_ERRORS(cuGraphicsUnregisterResource(item.second), gpuId);
           }
           CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(currCudaCtx), gpuId);
@@ -347,12 +351,13 @@ void QueryBuffer::_mapCudaGraphicsResource(CUgraphicsResource& rsrc) {
   }  // already mapped otherwise
 }
 
-void QueryBuffer::_unmapCudaGraphicsResource(CUgraphicsResource& rsrc) {
+void QueryBuffer::_unmapCudaGraphicsResource(const CUgraphicsResource& rsrc) {
   const auto itr = _mappedCudaResources.find(rsrc);
   if (itr != _mappedCudaResources.end()) {
-    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuGraphicsUnmapResources(1, &rsrc, 0),
-                                      _getGpuId(),
-                                      "unmapping query buffer " + std::string(*this));
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
+        cuGraphicsUnmapResources(1, (CUgraphicsResource*)&rsrc, 0),
+        _getGpuId(),
+        "unmapping query buffer " + std::string(*this));
     _mappedCudaResources.erase(itr);
   }
   // TODO(croot): throw an error if nothing to unmap?

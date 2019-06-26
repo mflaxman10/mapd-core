@@ -860,9 +860,9 @@ void QueryRenderManager::createPolyTableCache(
                                                   vertLayoutPtr,
                                                   nullptr,
                                                   useLegacyCache);
-    } catch (const ::GfxDriver::RenderError& e) {
+    } catch (...) {
       _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
-      throw e;
+      std::rethrow_exception(std::current_exception());
     }
   });
 }
@@ -905,9 +905,9 @@ void QueryRenderManager::updatePolyTableCache(
                                                   vertLayoutPtr,
                                                   nullptr,
                                                   useLegacyCache);
-    } catch (const ::GfxDriver::RenderError& e) {
+    } catch (...) {
       _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
-      throw e;
+      std::rethrow_exception(std::current_exception());
     }
   });
 }
@@ -938,9 +938,9 @@ void QueryRenderManager::setPolyTableCacheRowsAndPolysPerRenderGroup(
           polyTableName,
           queryStr,
           std::move(rowsAndPolysPerRenderGroup));
-    } catch (const ::GfxDriver::RenderError& e) {
+    } catch (...) {
       _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
-      throw e;
+      std::rethrow_exception(std::current_exception());
     }
   });
 }
@@ -1020,9 +1020,9 @@ void QueryRenderManager::releasePolyTableCacheForRendering(
     try {
       _gpuCache.getPolyCacheMapPtr()->updateCachePostQuery(
           inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr, ssboLayoutPtr);
-    } catch (const ::GfxDriver::RenderError& e) {
+    } catch (...) {
       _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
-      throw e;
+      std::rethrow_exception(std::current_exception());
     }
   });
 }
@@ -1051,9 +1051,9 @@ void QueryRenderManager::bufferPolyTableCacheVertexData(
     try {
       polyCudaHandles = _gpuCache.getPolyCacheMapPtr()->getCudaHandlesPreQuery(
           inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
-    } catch (const ::GfxDriver::RenderError& e) {
+    } catch (...) {
       _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
-      throw e;
+      std::rethrow_exception(std::current_exception());
     }
 
     if (numVertexDataBytes > 0) {
@@ -1070,9 +1070,9 @@ void QueryRenderManager::bufferPolyTableCacheVertexData(
     try {
       polyBufferPtrs = _gpuCache.getPolyCacheMapPtr()->getBufferPtrsPreQuery(
           inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
-    } catch (const ::GfxDriver::RenderError& e) {
+    } catch (...) {
       _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
-      throw e;
+      std::rethrow_exception(std::current_exception());
     }
 
     if (numVertexDataBytes) {
@@ -1111,9 +1111,9 @@ void QueryRenderManager::bufferPolyTableCacheDrawData(
     try {
       polyCudaHandles = _gpuCache.getPolyCacheMapPtr()->getCudaHandlesPreQuery(
           inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
-    } catch (const ::GfxDriver::RenderError& e) {
+    } catch (...) {
       _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
-      throw e;
+      std::rethrow_exception(std::current_exception());
     }
 
     if (polyByteData.numLineLoopBytes > 0) {
@@ -1136,9 +1136,9 @@ void QueryRenderManager::bufferPolyTableCacheDrawData(
     try {
       polyBufferPtrs = _gpuCache.getPolyCacheMapPtr()->getBufferPtrsPreQuery(
           inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
-    } catch (const ::GfxDriver::RenderError& e) {
+    } catch (...) {
       _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
-      throw e;
+      std::rethrow_exception(std::current_exception());
     }
 
     if (polyByteData.numLineLoopBytes > 0) {
@@ -1184,9 +1184,9 @@ void QueryRenderManager::bufferPolyTableCachePerRowData(
     try {
       polyCudaHandles = _gpuCache.getPolyCacheMapPtr()->getCudaHandlesPreQuery(
           inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
-    } catch (const ::GfxDriver::RenderError& e) {
+    } catch (...) {
       _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
-      throw e;
+      std::rethrow_exception(std::current_exception());
     }
 
     if (numPerRowDataBytes > 0) {
@@ -1199,9 +1199,9 @@ void QueryRenderManager::bufferPolyTableCachePerRowData(
     try {
       polyBufferPtrs = _gpuCache.getPolyCacheMapPtr()->getBufferPtrsPreQuery(
           inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
-    } catch (const ::GfxDriver::RenderError& e) {
+    } catch (...) {
       _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
-      throw e;
+      std::rethrow_exception(std::current_exception());
     }
 
     if (numPerRowDataBytes > 0) {

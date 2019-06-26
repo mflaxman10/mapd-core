@@ -1,5 +1,6 @@
 #include "../../../Utils/NumericUtils.h"
 #include "../../../Utils/thrust/ThrustGLBufferAttrItr.h"
+#include "GfxDriver/RenderError.h"
 #include "QueryDataThrustAggregator.h"
 
 #include <thrust/binary_search.h>
@@ -36,6 +37,8 @@ void ThrustOpEvaluator::runOp(std::shared_ptr<ThrustOpEvaluator>& op_evaluator,
 
   try {
     op_evaluator->runOp(dataPtr, bytestouse, inputinfo, dataType, buf, keycol);
+  } catch (std::bad_alloc& err) {
+    throw GfxDriver::OutOfGpuMemoryError(err.what());
   } catch (::thrust::system_error& err) {
     throw std::runtime_error(err.what());
   }

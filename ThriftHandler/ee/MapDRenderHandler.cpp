@@ -9,6 +9,7 @@
 #include <QueryRenderer/PendingRenderClosure.h>
 #include <QueryRenderer/QueryRenderManager.h>
 #include <QueryRenderer/ThriftUtils.h>
+#include <QueryRenderer/Utils/StringUtils.h>
 #include "Rendering/ProjHitTestColSqlBuilder.h"
 #include "Rendering/SQLSelectedTablesBuilder.h"
 #endif  // HAVE_RENDERING
@@ -625,8 +626,11 @@ MapDRenderHandler::MapDRenderHandler(MapDHandler* mapd_handler,
                                      const int num_gpus,
                                      const int start_gpu,
                                      const bool enable_spirv,
+                                     const bool enable_auto_clear_render_mem,
                                      const MapDParameters mapd_parameters)
-    : mapd_handler_(mapd_handler), mapd_parameters_(mapd_parameters) {
+    : mapd_handler_(mapd_handler)
+    , enable_auto_clear_render_mem_(enable_auto_clear_render_mem)
+    , mapd_parameters_(mapd_parameters) {
 #ifdef HAVE_RENDERING
   CHECK(mapd_handler_);
   // TODO(croot): remove the cpu_mode_only_ rendering restriction
@@ -698,6 +702,8 @@ void MapDRenderHandler::render_vega(
               << " (ms), Total Render: " << _return.render_time_ms << " (ms)";
   };
 
+  QueryRenderer::RenderRequestInfo render_request_info;
+
   CHECK(session_info);
   const auto& cat = session_info->getCatalog();
   auto executor = Executor::getExecutor(cat.getCurrentDB().dbId,
@@ -710,8 +716,6 @@ void MapDRenderHandler::render_vega(
   auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
   auto render_session = std::make_shared<const ::QueryRenderer::RenderSession>(
       session_info, static_cast<::QueryRenderer::WidgetId>(widget_id));
-  auto render_info = std::make_unique<RenderInfo>(render_session);
-  QueryRenderer::RenderRequestInfo render_request_info;
 
   auto query_parse_cb =
       [this, &cat, &render_session](
@@ -767,65 +771,90 @@ void MapDRenderHandler::render_vega(
             (is_notpolyline_render ? nullptr : query_data_layout));
       };
 
-  if (leaf_aggregator.leafCount() > 0) {
+  try {
+    // NOTE: need to put the render_info in this try block so that it is properly
+    // destroyed before exception handling. This is to ensure that the render_allocator
+    // unmaps its buffers beforehand as cleanly as possible.
+    auto render_info = std::make_unique<RenderInfo>(render_session);
+
+    if (leaf_aggregator.leafCount() > 0) {
 #ifdef MAPD_EDITION_EE
-    render_request_info = leaf_aggregator.render(
-        vega_json,
-        nonce,
-        executor.get(),
-        render_manager_.get(),
-        render_info.get(),
-        query_parse_cb,
-        [this, &cat, &render_info](
-            QueryRenderer::RenderQueryExecuteTimer& render_timer,
-            Executor* executor,
-            const std::string& query_str,
-            const ::QueryRenderer::JSONLocation* data_loc,
-            const QueryRenderer::RenderQuerySpecialtyType render_query_type =
-                QueryRenderer::RenderQuerySpecialtyType::NONE,
-            bool force_noninsitu_render = false) {
-          // reset any layouts from prior executions
-          // use more relaxed logic to disallow in-situ for polys
-          // should be possible for points only, but not yet (breaks hit-testing)
-          const bool disallow_in_situ_only_if_final_ED_is_aggregate =
-              render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
-          render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
+      render_request_info = leaf_aggregator.render(
+          vega_json,
+          nonce,
+          executor.get(),
+          render_manager_.get(),
+          render_info.get(),
+          query_parse_cb,
+          [this, &cat, &render_info](
+              QueryRenderer::RenderQueryExecuteTimer& render_timer,
+              Executor* executor,
+              const std::string& query_str,
+              const ::QueryRenderer::JSONLocation* data_loc,
+              const QueryRenderer::RenderQuerySpecialtyType render_query_type =
+                  QueryRenderer::RenderQuerySpecialtyType::NONE,
+              bool force_noninsitu_render = false) {
+            // reset any layouts from prior executions
+            // use more relaxed logic to disallow in-situ for polys
+            // should be possible for points only, but not yet (breaks hit-testing)
+            const bool disallow_in_situ_only_if_final_ED_is_aggregate =
+                render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
+            render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
 
-          std::string query_ra;
-          render_timer.query_parse_time_ms += measure<>::execution(
-              [&]() { query_ra = parse_to_ra(query_str, *render_info); });
+            std::string query_ra;
+            render_timer.query_parse_time_ms += measure<>::execution(
+                [&]() { query_ra = parse_to_ra(query_str, *render_info); });
 
-          init_render_allocator(
-              *render_info, render_manager_.get(), mapd_handler_->mapd_parameters_);
-          CHECK(render_info->render_allocator_map_ptr);
+            init_render_allocator(
+                *render_info, render_manager_.get(), mapd_handler_->mapd_parameters_);
+            CHECK(render_info->render_allocator_map_ptr);
 
-          if (!is_aggregate_query(query_ra, render_info->getSessionInfo())) {
-            ::QueryRenderer::QueryDataLayoutShPtr query_data_layout;
-            ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
-                                                               ExecutorDeviceType::CPU,
-                                                               QueryMemoryDescriptor(),
-                                                               nullptr,
-                                                               nullptr),
-                                   {}};
+            if (!is_aggregate_query(query_ra, render_info->getSessionInfo())) {
+              ::QueryRenderer::QueryDataLayoutShPtr query_data_layout;
+              ExecutionResult result{
+                  std::make_shared<ResultSet>(std::vector<TargetInfo>{},
+                                              ExecutorDeviceType::CPU,
+                                              QueryMemoryDescriptor(),
+                                              nullptr,
+                                              nullptr),
+                  {}};
 
-            // be sure to force non-in-situ data in this case
-            render_info->setForceNonInSituData();
-            auto execution_time = measure<>::execution([&]() {
-              std::tie(result, query_data_layout) = getDataLayoutFromQuery(
-                  *mapd_handler_, *executor, cat, *render_info, query_ra);
+              // be sure to force non-in-situ data in this case
+              render_info->setForceNonInSituData();
+              auto execution_time = measure<>::execution([&]() {
+                std::tie(result, query_data_layout) = getDataLayoutFromQuery(
+                    *mapd_handler_, *executor, cat, *render_info, query_ra);
 
-              render_info->render_allocator_map_ptr->setDataLayout(query_data_layout);
-            });
-            render_timer.query_execution_time_ms += execution_time;
+                render_info->render_allocator_map_ptr->setDataLayout(query_data_layout);
+              });
+              render_timer.query_execution_time_ms += execution_time;
 
-            if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
-              // For lines, we force all queries to be non-in-situ, but in distributed,
-              // we still render non-agg queries directly on the leaves. So, in order
-              // for hit-testing to work appropriately, we need to tell the caller that
-              // there were results, and that it didn't run in-situ but it could run
-              // in-situ. This will store the empty results in the query cache for
-              // hit-testing which can then be appropriately handled in
-              // get_result_row_for_pixel.
+              if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
+                // For lines, we force all queries to be non-in-situ, but in distributed,
+                // we still render non-agg queries directly on the leaves. So, in order
+                // for hit-testing to work appropriately, we need to tell the caller that
+                // there were results, and that it didn't run in-situ but it could run
+                // in-situ. This will store the empty results in the query cache for
+                // hit-testing which can then be appropriately handled in
+                // get_result_row_for_pixel.
+                return QueryRenderer::RenderQueryExecuteData(
+                    render_info->targets,
+                    getReferencedTablesFromRenderInfo(*mapd_handler_,
+                                                      *this,
+                                                      cat,
+                                                      query_str,
+                                                      *render_info,
+                                                      render_query_type),
+                    query_data_layout,
+                    nullptr,
+                    result.getRows(),
+                    false,  // set in-situ flag to false
+                    true,
+                    render_info->row_set_mem_owner);
+              }
+
+              // TODO(croot): Improve the logic here to determine what's determined an agg
+              // query and what's not.
               return QueryRenderer::RenderQueryExecuteData(
                   render_info->targets,
                   getReferencedTablesFromRenderInfo(*mapd_handler_,
@@ -837,117 +866,107 @@ void MapDRenderHandler::render_vega(
                   query_data_layout,
                   nullptr,
                   result.getRows(),
-                  false,  // set in-situ flag to false
+                  true,
                   true,
                   render_info->row_set_mem_owner);
             }
 
-            // TODO(croot): Improve the logic here to determine what's determined an agg
-            // query and what's not.
-            return QueryRenderer::RenderQueryExecuteData(
-                render_info->targets,
-                getReferencedTablesFromRenderInfo(*mapd_handler_,
-                                                  *this,
-                                                  cat,
-                                                  query_str,
-                                                  *render_info,
-                                                  render_query_type),
-                query_data_layout,
-                nullptr,
-                result.getRows(),
-                true,
-                true,
-                render_info->row_set_mem_owner);
-          }
+            render_info->setInSituDataIfUnset(false);
+            if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::NONE) {
+              init_render_allocator(
+                  *render_info, render_manager_.get(), mapd_handler_->mapd_parameters_);
+            }
 
-          render_info->setInSituDataIfUnset(false);
-          if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::NONE) {
-            init_render_allocator(
-                *render_info, render_manager_.get(), mapd_handler_->mapd_parameters_);
-          }
+            auto rtnData = execute_agg_render_query(*mapd_handler_,
+                                                    *this,
+                                                    render_timer,
+                                                    query_ra,
+                                                    query_str,
+                                                    *executor,
+                                                    data_loc,
+                                                    *render_info,
+                                                    render_query_type);
 
-          auto rtnData = execute_agg_render_query(*mapd_handler_,
-                                                  *this,
-                                                  render_timer,
-                                                  query_ra,
-                                                  query_str,
-                                                  *executor,
-                                                  data_loc,
-                                                  *render_info,
-                                                  render_query_type);
-
-          CHECK_GT(rtnData.query_parse_data.referenced_tables.phys_tables.size(), 0u);
-          return rtnData;
-        },
-        compression_level,
-        true);
+            CHECK_GT(rtnData.query_parse_data.referenced_tables.phys_tables.size(), 0u);
+            return rtnData;
+          },
+          compression_level,
+          true);
 #else
-    throw_distributed_render_disabled();
+      throw_distributed_render_disabled();
 #endif  // MAPD_EDITION_EE
-  } else {
-    render_request_info = render_manager_->runRenderRequest(
-        vega_json,
-        executor.get(),
-        render_info.get(),
-        query_parse_cb,
-        [this, &render_info](
-            QueryRenderer::RenderQueryExecuteTimer& render_timer,
-            Executor* executor,
-            const std::string& query_str,
-            const QueryRenderer::JSONLocation* data_loc,
-            const QueryRenderer::RenderQuerySpecialtyType render_query_type =
-                QueryRenderer::RenderQuerySpecialtyType::NONE,
-            bool force_noninsitu_render = false) {
-          // reset any layouts from prior executions
-          // use more relaxed logic to disallow in-situ for polys
-          // should be possible for points only, but not yet (breaks hit-testing)
-          const bool disallow_in_situ_only_if_final_ED_is_aggregate =
-              render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
-          render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
+    } else {
+      render_request_info = render_manager_->runRenderRequest(
+          vega_json,
+          executor.get(),
+          render_info.get(),
+          query_parse_cb,
+          [this, &render_info](
+              QueryRenderer::RenderQueryExecuteTimer& render_timer,
+              Executor* executor,
+              const std::string& query_str,
+              const QueryRenderer::JSONLocation* data_loc,
+              const QueryRenderer::RenderQuerySpecialtyType render_query_type =
+                  QueryRenderer::RenderQuerySpecialtyType::NONE,
+              bool force_noninsitu_render = false) {
+            // reset any layouts from prior executions
+            // use more relaxed logic to disallow in-situ for polys
+            // should be possible for points only, but not yet (breaks hit-testing)
+            const bool disallow_in_situ_only_if_final_ED_is_aggregate =
+                render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
+            render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
 
-          // TODO(croot): if we parse and execute, we're duplicating the parse_to_ra(...)
-          // right now. This could be averted by moving query_ra outside and capture it in
-          // the lambda be we need to be careful about the mult-layer case, so the
-          // query_ra needs to be cleared out after every execution to clear it out before
-          // the parse/execution of the next layer's query
-          std::string query_ra;
-          render_timer.query_parse_time_ms += measure<>::execution(
-              [&]() { query_ra = parse_to_ra(query_str, *render_info); });
+            // TODO(croot): if we parse and execute, we're duplicating the
+            // parse_to_ra(...) right now. This could be averted by moving query_ra
+            // outside and capture it in the lambda be we need to be careful about the
+            // mult-layer case, so the query_ra needs to be cleared out after every
+            // execution to clear it out before the parse/execution of the next layer's
+            // query
+            std::string query_ra;
+            render_timer.query_parse_time_ms += measure<>::execution(
+                [&]() { query_ra = parse_to_ra(query_str, *render_info); });
 
 #ifndef HAVE_CUDA
-          // in-situ possible only for points
-          if (render_query_type != QueryRenderer::RenderQuerySpecialtyType::NONE) {
-            force_noninsitu_render = true;
-          }
+            // in-situ possible only for points
+            if (render_query_type != QueryRenderer::RenderQuerySpecialtyType::NONE) {
+              force_noninsitu_render = true;
+            }
 
-          // no CUDA at all
-          render_info->disableCudaBuffers();
+            // no CUDA at all
+            render_info->disableCudaBuffers();
 #endif
 
-          // if we're trying in-situ, init the render allocator, otherwise force
-          // non-in-situ
-          init_render_allocator(
-              *render_info, render_manager_.get(), mapd_handler_->mapd_parameters_);
-          if (force_noninsitu_render) {
-            render_info->setForceNonInSituData();
-          }
+            // if we're trying in-situ, init the render allocator, otherwise force
+            // non-in-situ
+            init_render_allocator(
+                *render_info, render_manager_.get(), mapd_handler_->mapd_parameters_);
+            if (force_noninsitu_render) {
+              render_info->setForceNonInSituData();
+            }
 
-          // now run the query
-          auto rtnData = execute_render_query(*mapd_handler_,
-                                              *this,
-                                              render_timer,
-                                              query_ra,
-                                              query_str,
-                                              *executor,
-                                              data_loc,
-                                              *render_info,
-                                              render_query_type);
+            // now run the query
+            auto rtnData = execute_render_query(*mapd_handler_,
+                                                *this,
+                                                render_timer,
+                                                query_ra,
+                                                query_str,
+                                                *executor,
+                                                data_loc,
+                                                *render_info,
+                                                render_query_type);
 
-          CHECK_GT(rtnData.query_parse_data.referenced_tables.phys_tables.size(), 0u);
-          return rtnData;
-        },
-        compression_level,
-        true);
+            CHECK_GT(rtnData.query_parse_data.referenced_tables.phys_tables.size(), 0u);
+            return rtnData;
+          },
+          compression_level,
+          true);
+    }
+  } catch (GfxDriver::OutOfGpuMemoryError& e) {
+    if (enable_auto_clear_render_mem_) {
+      // auto clear gpu memory
+      clear_gpu_memory_impl();
+    }
+    throw e;
   }
 
   _return.execution_time_ms = render_request_info.total_execution_time_ms;
@@ -1119,32 +1138,44 @@ void MapDRenderHandler::execute_next_render_step(
   }
 
   auto merged_agg_data = ::QueryRenderer::convertThriftAggDataMap(merged_data);
-  const auto step_result = ::QueryRenderer::PendingRenderClosure::executeNextStep(
-      pending_render.id, merged_agg_data);
 
-  if (!step_result.finished()) {
-    CHECK_EQ(boost::get<std::string>(step_result.render_request_info.renderData), "");
-    const auto map_byte_sz =
-        convertAggDataMapForThrift(_return.merge_data, step_result.merge_data);
-    if (map_byte_sz) {
-      if (map_byte_sz > MapDHandler::max_bytes_for_thrift()) {
-        throw std::runtime_error(
-            "Render aggregator data map is too big to transfer to aggregator. Data "
-            "size: " +
-            std::to_string(map_byte_sz) + " bytes. Max size: " +
-            std::to_string(MapDHandler::max_bytes_for_thrift()) + " bytes.");
+  try {
+    const auto step_result = ::QueryRenderer::PendingRenderClosure::executeNextStep(
+        pending_render.id, merged_agg_data);
+
+    if (!step_result.finished()) {
+      CHECK_EQ(boost::get<std::string>(step_result.render_request_info.renderData), "");
+      const auto map_byte_sz =
+          convertAggDataMapForThrift(_return.merge_data, step_result.merge_data);
+      if (map_byte_sz) {
+        if (map_byte_sz > MapDHandler::max_bytes_for_thrift()) {
+          throw std::runtime_error(
+              "Render aggregator data map is too big to transfer to aggregator. Data "
+              "size: " +
+              std::to_string(map_byte_sz) + " bytes. Max size: " +
+              std::to_string(MapDHandler::max_bytes_for_thrift()) + " bytes.");
+        }
+        LOG(INFO) << "Render aggregated data serialized to " << map_byte_sz
+                  << " bytes for id: " << pending_render.id;
       }
-      LOG(INFO) << "Render aggregated data serialized to " << map_byte_sz
-                << " bytes for id: " << pending_render.id;
+    } else {
+      convert_raw_pixel_data(_return.raw_pixel_data,
+                             boost::get<::QueryRenderer::RawRenderData>(
+                                 step_result.render_request_info.renderData));
     }
-  } else {
-    convert_raw_pixel_data(_return.raw_pixel_data,
-                           boost::get<::QueryRenderer::RawRenderData>(
-                               step_result.render_request_info.renderData));
-  }
 
-  _return.execution_time_ms = step_result.render_request_info.total_execution_time_ms;
-  _return.render_time_ms = step_result.render_request_info.total_render_time_ms;
+    _return.execution_time_ms = step_result.render_request_info.total_execution_time_ms;
+    _return.render_time_ms = step_result.render_request_info.total_render_time_ms;
+  } catch (GfxDriver::OutOfGpuMemoryError& e) {
+    if (enable_auto_clear_render_mem_) {
+      // clear gpu memory on the leaf on an OOM error.
+      // NOTE: there is no locking here. That is because the 'start_render_query' and
+      // 'execute_next_render_step' methods are only called by the aggregator, and the
+      // aggregator acquires a lock before calling them. See: LeafAggregator::render auto
+      clear_gpu_memory_impl();
+    }
+    throw e;
+  }
 #else
   throw_distributed_render_disabled();
 #endif  // MAPD_EDITION_EE
@@ -1738,7 +1769,15 @@ void MapDRenderHandler::get_result_row_for_pixel(
 void MapDRenderHandler::clear_gpu_memory() {
 #ifdef HAVE_RENDERING
   std::lock_guard<std::mutex> render_lock(render_mutex_);
+  clear_gpu_memory_impl();
+#endif  // HAVE_RENDERING
+}
+
+void MapDRenderHandler::clear_gpu_memory_impl() {
+#ifdef HAVE_RENDERING
   CHECK(render_manager_);
+  LOG(INFO) << "clearing render context/memory on gpus "
+            << QueryRenderer::to_string(render_manager_->getAllGpuIds());
   render_manager_->clearGpuMemory();
 #endif  // HAVE_RENDERING
 }

@@ -17,6 +17,7 @@
 #include "Shared/Logger.h"
 #include "ThrustLines.h"
 
+#include <GfxDriver/RenderError.h>
 #include <QueryEngine/GpuRtConstants.h>
 
 #include <thrust/binary_search.h>
@@ -393,7 +394,7 @@ void LineDataConverter::ConvertStage1(uint32_t query_row_count,
   } catch (std::bad_alloc& e) {
     std::string msg = "In-Situ Line Data Conversion ran out of GPU memory (query rows " +
                       std::to_string(query_row_count) + ", " + e.what() + ")";
-    throw std::runtime_error(msg);
+    throw GfxDriver::OutOfGpuMemoryError(msg);
   } catch (::thrust::system_error& e) {
     std::string msg = "In-Situ Line Data Conversion suffered an error (query rows " +
                       std::to_string(query_row_count) + ", " + e.what() + ")";
@@ -451,7 +452,7 @@ void LineDataConverter::ConvertStage1(uint32_t query_row_count,
   } catch (std::bad_alloc& e) {
     std::string msg = "In-Situ Line Data Conversion ran out of GPU memory (valid rows " +
                       std::to_string(row_count) + ", " + e.what() + ")";
-    throw std::runtime_error(msg);
+    throw GfxDriver::OutOfGpuMemoryError(msg);
   } catch (::thrust::system_error& e) {
     std::string msg = "In-Situ Line Data Conversion suffered an error (valid rows " +
                       std::to_string(row_count) + ", " + e.what() + ")";

@@ -143,8 +143,14 @@ RenderAllocatorMap::RenderAllocatorMap(
 RenderAllocatorMap::~RenderAllocatorMap() {
 #ifdef HAVE_RENDERING
 #ifdef HAVE_CUDA
-  for (size_t i = 0; i < render_allocator_map_.size(); ++i) {
-    render_manager_->setCudaHandleUsedBytes(i, 0, nullptr);
+  // the render_manager could've been destroyed via a clear_gpu of some kind, so verify
+  // we're not in that state before proceeding to unmap the cuda handles.
+  const auto num_gpus = render_manager_->getNumGpus();
+  if (num_gpus > 0 && render_allocator_map_.size()) {
+    CHECK_EQ(num_gpus, render_allocator_map_.size());
+    for (size_t i = 0; i < render_allocator_map_.size(); ++i) {
+      render_manager_->setCudaHandleUsedBytes(i, 0, nullptr);
+    }
   }
 #endif  // HAVE_CUDA
 #endif  // HAVE_RENDERING

@@ -17,6 +17,7 @@
 #include "Shared/Logger.h"
 #include "ThrustPolygons.h"
 
+#include <GfxDriver/RenderError.h>
 #include <QueryEngine/GpuRtConstants.h>
 
 #include <thrust/binary_search.h>
@@ -556,7 +557,7 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
   } catch (std::bad_alloc& e) {
     std::string msg = "In-Situ Poly Data Conversion ran out of GPU memory (query rows " +
                       std::to_string(query_row_count) + ", " + e.what() + ")";
-    throw std::runtime_error(msg);
+    throw GfxDriver::OutOfGpuMemoryError(msg);
   } catch (const std::exception& e) {
     std::string msg = "In-Situ Poly Data Conversion suffered an error (query rows " +
                       std::to_string(query_row_count) + ", " + e.what() + ")";
@@ -630,7 +631,7 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
   } catch (std::bad_alloc& e) {
     std::string msg = "In-Situ Poly Data Conversion ran out of GPU memory (valid rows " +
                       std::to_string(row_count) + ", " + e.what() + ")";
-    throw std::runtime_error(msg);
+    throw GfxDriver::OutOfGpuMemoryError(msg);
   } catch (const std::exception& e) {
     std::string msg = "In-Situ Poly Data Conversion suffered an error (valid rows " +
                       std::to_string(row_count) + ", " + e.what() + ")";
@@ -831,7 +832,7 @@ void PolygonDataConverter::ConvertStage2(
     std::string msg =
         "In-Situ Poly Data Conversion ran out of GPU memory (render groups " +
         std::to_string(num_render_groups) + ", " + e.what() + ")";
-    throw std::runtime_error(msg);
+    throw GfxDriver::OutOfGpuMemoryError(msg);
   } catch (::thrust::system_error& e) {
     std::string msg = "In-Situ Poly Data Conversion suffered an error (render groups " +
                       std::to_string(num_render_groups) + ", " + e.what() + ")";

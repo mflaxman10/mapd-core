@@ -21,6 +21,7 @@
 #include <png.h>
 #include <boost/algorithm/string/join.hpp>
 #include <cstring>
+#include <exception>
 #include <thread>
 #include <vector>
 #include "rapidjson/error/en.h"
@@ -676,15 +677,9 @@ void QueryRenderer::setWidthHeight(size_t width, size_t height) {
 void QueryRenderer::setJSONConfig(const std::string& configJSON, bool forceUpdate) {
   try {
     _initFromJSON(configJSON, forceUpdate);
-  } catch (const ::GfxDriver::OutOfGpuMemoryError& e) {
+  } catch (...) {
     _clearAll();
-    throw e;
-  } catch (const ::GfxDriver::RenderError& e) {
-    _clearAll(true);
-    throw e;
-  } catch (const std::exception& e) {
-    _clearAll(true);
-    throw std::runtime_error(e.what());
+    std::rethrow_exception(std::current_exception());
   }
 }
 
@@ -692,15 +687,9 @@ void QueryRenderer::updateResultsPostQuery(Executor* executor) {
   try {
     // now update the query result buffers
     _ctx->executor_ = executor;
-  } catch (const ::GfxDriver::OutOfGpuMemoryError& e) {
+  } catch (...) {
     _clearAll();
-    throw e;
-  } catch (const ::GfxDriver::RenderError& e) {
-    _clearAll(true);
-    throw e;
-  } catch (const std::exception& e) {
-    _clearAll(true);
-    throw std::runtime_error(e.what());
+    std::rethrow_exception(std::current_exception());
   }
 }
 
@@ -1120,15 +1109,9 @@ void QueryRenderer::_render(const std::set<GpuId>& usedGpus,
       }
     }
 
-  } catch (const ::GfxDriver::OutOfGpuMemoryError& e) {
+  } catch (...) {
     _clearAll();
-    throw e;
-  } catch (const ::GfxDriver::RenderError& e) {
-    _clearAll(true);
-    throw e;
-  } catch (const std::exception& e) {
-    _clearAll(true);
-    throw std::runtime_error(e.what());
+    std::rethrow_exception(std::current_exception());
   }
 }
 
@@ -1528,15 +1511,9 @@ RawRenderData QueryRenderer::renderRawData() {
       _idPixelsDirty = true;
     }
     return rtn;
-  } catch (const ::GfxDriver::OutOfGpuMemoryError& e) {
+  } catch (...) {
     _clearAll();
-    throw e;
-  } catch (const ::GfxDriver::RenderError& e) {
-    _clearAll(true);
-    throw e;
-  } catch (const std::exception& e) {
-    _clearAll(true);
-    throw std::runtime_error(e.what());
+    std::rethrow_exception(std::current_exception());
   }
 }
 
@@ -1622,15 +1599,9 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
     STOP_RENDERER_TIMER(png_timer, nullptr, INFO, "makepng");
 
     return r;
-  } catch (const ::GfxDriver::OutOfGpuMemoryError& e) {
+  } catch (...) {
     _clearAll();
-    throw e;
-  } catch (const ::GfxDriver::RenderError& e) {
-    _clearAll(true);
-    throw e;
-  } catch (const std::exception& e) {
-    _clearAll(true);
-    throw std::runtime_error(e.what());
+    std::rethrow_exception(std::current_exception());
   }
 }
 
@@ -1741,15 +1712,9 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
     }
 
     return PngData(width, height, pixelsPtr, compressionLevel);
-  } catch (const ::GfxDriver::OutOfGpuMemoryError& e) {
+  } catch (...) {
     _clearAll();
-    throw e;
-  } catch (const ::GfxDriver::RenderError& e) {
-    _clearAll(true);
-    throw e;
-  } catch (const std::exception& e) {
-    _clearAll(true);
-    throw std::runtime_error(e.what());
+    std::rethrow_exception(std::current_exception());
   }
 }
 
@@ -1926,15 +1891,9 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
     auto dataId = static_cast<uint8_t>((std::abs(tableId) >> 12) & 31);
     auto nodeIdx = static_cast<int16_t>(std::abs(tableId) & 4095);
     return HitInfo(rtnTableId, id, dataId, nodeIdx);
-  } catch (const ::GfxDriver::OutOfGpuMemoryError& e) {
+  } catch (...) {
     _clearAll();
-    throw e;
-  } catch (const ::GfxDriver::RenderError& e) {
-    _clearAll(true);
-    throw e;
-  } catch (const std::exception& e) {
-    _clearAll(true);
-    throw std::runtime_error(e.what());
+    std::rethrow_exception(std::current_exception());
   }
 }
 

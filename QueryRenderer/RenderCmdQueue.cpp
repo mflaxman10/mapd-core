@@ -81,7 +81,7 @@ void RenderCmdQueue::_submitToQueue(RenderFunc renderFunc, CleanupFunc cleanFunc
   _end_cmd_condv.wait(lock,
                       [this, &cmd_id] { return _finished_cmd.id == cmd_id || !_alive; });
   if (_alive && _finished_cmd.err) {
-    throw *_finished_cmd.err;
+    std::rethrow_exception(_finished_cmd.err);
   }
 }
 
@@ -137,8 +137,8 @@ void RenderCmdQueue::_start() {
         }
       };
       cmd.renderFunc();
-    } catch (const std::exception& e) {
-      cmd.err.reset(new std::runtime_error(e.what()));
+    } catch (...) {
+      cmd.err = std::current_exception();
     }
     _addFinishedCommand(cmd);
   }

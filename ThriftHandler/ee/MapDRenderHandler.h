@@ -42,6 +42,7 @@ class MapDRenderHandler {
                     const int num_gpus,
                     const int start_gpu,
                     const bool enable_spirv,
+                    const bool enable_auto_clear_render_mem,
                     const MapDParameters mapd_parameters);
 
   void disconnect(const TSessionId& session);
@@ -76,6 +77,7 @@ class MapDRenderHandler {
       const std::string& nonce);
 
   void clear_gpu_memory();
+  void clear_gpu_memory_impl();
   void clear_cpu_memory();
 
   ::QueryRenderer::QueryRenderManager* get_render_manager();
@@ -87,6 +89,7 @@ class MapDRenderHandler {
 
   std::mutex render_mutex_;
   MapDHandler* mapd_handler_;
+  const bool enable_auto_clear_render_mem_;
   MapDParameters mapd_parameters_;
 #ifdef HAVE_RENDERING
   std::unique_ptr<::QueryRenderer::QueryRenderManager> render_manager_;

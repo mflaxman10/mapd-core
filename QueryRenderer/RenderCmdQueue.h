@@ -42,7 +42,7 @@ class RenderCmdQueue {
     RenderFunc renderFunc;
     CleanupFunc cleanFunc;
     ssize_t id;
-    std::shared_ptr<std::runtime_error> err;
+    std::exception_ptr err;
 
     RenderCommand() : id(-1) {}
     RenderCommand(RenderFunc rf, CleanupFunc cf, const ssize_t i)

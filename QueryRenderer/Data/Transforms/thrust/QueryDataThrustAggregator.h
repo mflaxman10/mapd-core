@@ -176,6 +176,8 @@ class ThrustDepResultOpEvaluator : public BaseThrustOpEvaluator {
         new typename XformOpClass::Evaluator(prnt_xform_op, Fargs...));
     try {
       op->runOpFromDepResults(dep_op);
+    } catch (std::bad_alloc& err) {
+      throw GfxDriver::OutOfGpuMemoryError(err.what());
     } catch (::thrust::system_error& err) {
       throw std::runtime_error(err.what());
     }

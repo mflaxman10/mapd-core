@@ -1,4 +1,5 @@
 #include "PendingRenderClosure.h"
+#include <exception>
 #include "QueryRenderManager.h"
 
 namespace QueryRenderer {
@@ -129,10 +130,10 @@ ExecuteStepResult PendingRenderClosure::executeNextStep(const int64_t render_id,
       pending_renders_.erase(closure->id_);
     }
     return result;
-  } catch (std::exception& err) {
+  } catch (...) {
     std::lock_guard<std::mutex> pending_renders_lock(pending_renders_mutex_);
     pending_renders_.erase(closure->id_);
-    throw std::runtime_error(err.what());
+    std::rethrow_exception(std::current_exception());
   }
   return {};
 }

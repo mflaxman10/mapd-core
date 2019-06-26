@@ -148,7 +148,7 @@ class QueryBuffer {
   CUgraphicsResource _getCudaGraphicsResource();
 
   void _mapCudaGraphicsResource(CUgraphicsResource& rsrc);
-  void _unmapCudaGraphicsResource(CUgraphicsResource& rsrc);
+  void _unmapCudaGraphicsResource(const CUgraphicsResource& rsrc);
 #endif  // HAVE_CUDA
 };
 

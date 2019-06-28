@@ -9,6 +9,7 @@ set(QUERY_RENDERER_SOURCES
   QueryRenderManager.cpp
   QueryRenderer.cpp
   QueryRendererContext.cpp
+  VegaParser.cpp
   PerGpuData.cpp
   RootCache.cpp
   PendingRenderClosure.cpp

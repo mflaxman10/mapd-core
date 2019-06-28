@@ -53,6 +53,7 @@ class BaseQueryDataTable {
 
   friend class QueryRendererContext;
   friend class QueryRenderer;
+  friend class VegaParser;
 };
 
 class BaseQueryDataTableJSON : public JSONRefObject {

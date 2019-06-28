@@ -15,6 +15,8 @@ using GpuId = uint32_t;
 
 struct PngData;
 
+struct RenderSession;
+
 class RootPerGpuData;
 using RootPerGpuDataUqPtr = std::unique_ptr<RootPerGpuData>;
 

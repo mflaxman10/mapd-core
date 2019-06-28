@@ -56,39 +56,57 @@ struct RenderErrorLogger {
   virtual std::string getExceptionMsg() const = 0;
 };
 
-inline RenderError buildAndLogRenderError(const std::string& file,
-                                          const std::string& lineno,
-                                          const std::string& errstr) {
+inline std::exception_ptr buildAndLogRenderError(const std::string& file,
+                                                 const std::string& lineno,
+                                                 const std::string& errstr) {
 #ifndef __CUDACC__
   LOG(ERROR) << errstr << " " << RenderError::formatFileLineString(file, lineno);
 #endif
-  return RenderError(errstr);
+  return std::make_exception_ptr(RenderError(errstr));
 }
 
-inline RenderError buildAndLogRenderError(const std::string& file,
-                                          const std::string& lineno,
-                                          const RenderErrorLogger& logger) {
+inline std::exception_ptr buildAndLogRenderError(const std::string& file,
+                                                 const std::string& lineno,
+                                                 const RenderErrorLogger& logger) {
   if (logger.logging_enabled) {
 #ifndef __CUDACC__
     LOG(ERROR) << logger.getLogMsg() << " "
                << RenderError::formatFileLineString(file, lineno);
 #endif
-    return RenderError(logger.getExceptionMsg());
+    return std::make_exception_ptr(RenderError(logger.getExceptionMsg()));
   }
-  return RenderError(file, lineno, logger.getExceptionMsg());
+  return std::make_exception_ptr(RenderError(file, lineno, logger.getExceptionMsg()));
+}
+
+inline std::exception_ptr buildAndLogRenderError(const std::string& file,
+                                                 const std::string& lineno,
+                                                 std::exception_ptr eptr) {
+#ifndef __CUDACC__
+  CHECK(eptr) << RenderError::formatFileLineString(file, lineno);
+  try {
+    std::rethrow_exception(eptr);
+  } catch (std::exception& e) {
+    LOG(ERROR) << e.what() << " " << RenderError::formatFileLineString(file, lineno);
+  } catch (...) {
+    // pass-thru
+  }
+  return eptr;
+#else
+  return eptr;
+#endif  // __CUDACC__
 }
 
 }  // namespace GfxDriver
 
-#define RUNTIME_EX_ASSERT(condition, errobj)                   \
-  if (!(condition)) {                                          \
-    throw GfxDriver::buildAndLogRenderError(                   \
-        __FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errobj); \
+#define RUNTIME_EX_ASSERT(condition, errobj)                    \
+  if (!(condition)) {                                           \
+    std::rethrow_exception(GfxDriver::buildAndLogRenderError(   \
+        __FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errobj)); \
   }
 
-#define THROW_RUNTIME_EX(errobj)             \
-  throw ::GfxDriver::buildAndLogRenderError( \
-      __FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errobj);
+#define THROW_RUNTIME_EX(errobj)                              \
+  std::rethrow_exception(::GfxDriver::buildAndLogRenderError( \
+      __FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errobj));
 
 #define THROW_RUNTIME_EX_NO_LOG(errstr) \
   throw ::GfxDriver::RenderError(__FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errstr);

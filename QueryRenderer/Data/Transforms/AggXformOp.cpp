@@ -124,6 +124,39 @@ void validateNumOrDictEncodedStrInput(const QueryDataTableShPtr& inDataPtr,
   }
 }
 
+/**
+ * Prepends additional tracking information to an existing exception's error message for
+ * logging. It manages this by rethrowing the existing exception (passed as an
+ * std::exception_ptr) to capture std::exception objects and grabs the error strings via
+ * the std::exception::what() method.
+ */
+inline void log_agg_info_and_throw(const XformOp& op,
+                                   const std::string& file,
+                                   const int lineno,
+                                   std::exception_ptr eptr) {
+  // Attempting to grab the error msg via the std::exception::what() method.
+  // The only way to retrive this via a std::exception_ptr is to rethrow. Casting
+  // std::exception_ptr to the exception type you're expecting doesn't seem to work.
+  //
+  // std::exception_ptr is used because we want to maintain the original exception type to
+  // rethrow.
+  try {
+    std::rethrow_exception(eptr);
+  } catch (OpEmptyDataError& err) {
+    // noop, we'll ignore this and allow exception handlers further up the chain to handle
+    // this exception
+  } catch (std::exception& err) {
+    LOG(ERROR) << std::string(op)
+               << ": Got an error during operator evaluation: " << err.what() << " "
+               << GfxDriver::RenderError::formatFileLineString(file,
+                                                               std::to_string(lineno));
+  }
+  std::rethrow_exception(eptr);
+}
+
+#define LOG_AGG_INFO_AND_THROW(op) \
+  log_agg_info_and_throw(op, __FILE__, __LINE__, std::current_exception());
+
 #ifdef HAVE_CUDA
 template <typename AggOpClass, typename... Targs>
 const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
@@ -142,50 +175,54 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
   OpEvaluatorShPtr op_eval;
   bool eval_finished = true;
 
-  std::string serialized_op_str;
-  const auto is_distrib_render = ctx.isLeafRender() || ctx.isAggregatorRender();
-  if (is_distrib_render &&
-      ctx.hasAggData(evaluator_name,
-                     prnt_xform->getSourceDataTableName(),
-                     inputitr->attrName,
-                     (serialized_op_str = XformOp::serializeOperatorProps(agg_op)),
-                     QueryRendererContext::DistribDataAggMode::POST_AGGREGATION)) {
-    const auto& data =
-        ctx.getAggData(evaluator_name,
+  try {
+    std::string serialized_op_str;
+    const auto is_distrib_render = ctx.isLeafRender() || ctx.isAggregatorRender();
+    if (is_distrib_render &&
+        ctx.hasAggData(evaluator_name,
                        prnt_xform->getSourceDataTableName(),
                        inputitr->attrName,
-                       serialized_op_str,
-                       QueryRendererContext::DistribDataAggMode::POST_AGGREGATION);
-    op_eval = thrust::ThrustOpEvaluator::createEvaluatorFromData(agg_op, data);
-  } else {
-    CHECK(dep_op);
-    const auto& results = dep_op->getResults();
-    if (results.size()) {
-      auto& cudaCtxVector = cuda_mgr->getDeviceContexts();
-      // TODO(croot): have a better metric for which gpu to use here
-      // Use the one with less gpu memory?
-      // Defaulting to the first for now.
-      CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[0]), 0);
-      op_eval =
-          thrust::ThrustDepResultOpEvaluator::createEvaluator(agg_op, dep_op, Fargs...);
-
-      if (is_distrib_render) {
-        ctx.setAggData(evaluator_name,
-                       prnt_xform->getSourceDataTableName(),
-                       inputitr->attrName,
-                       serialized_op_str,
-                       op_eval->getResults(),
-                       ctx.isAggregatorRender()
-                           ? QueryRendererContext::DistribDataAggMode::POST_AGGREGATION
-                           : QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION);
-        eval_finished = ctx.isAggregatorRender();
-      }
-    } else if (!must_have_data) {
-      op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op, *inputitr);
+                       (serialized_op_str = XformOp::serializeOperatorProps(agg_op)),
+                       QueryRendererContext::DistribDataAggMode::POST_AGGREGATION)) {
+      const auto& data =
+          ctx.getAggData(evaluator_name,
+                         prnt_xform->getSourceDataTableName(),
+                         inputitr->attrName,
+                         serialized_op_str,
+                         QueryRendererContext::DistribDataAggMode::POST_AGGREGATION);
+      op_eval = thrust::ThrustOpEvaluator::createEvaluatorFromData(agg_op, data);
     } else {
-      throw OpEmptyDataError("There is no data for operator " +
-                             to_string(agg_op->getOpType()) + ".");
+      CHECK(dep_op);
+      const auto& results = dep_op->getResults();
+      if (results.size()) {
+        auto& cudaCtxVector = cuda_mgr->getDeviceContexts();
+        // TODO(croot): have a better metric for which gpu to use here
+        // Use the one with less gpu memory?
+        // Defaulting to the first for now.
+        CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[0]), 0);
+        op_eval =
+            thrust::ThrustDepResultOpEvaluator::createEvaluator(agg_op, dep_op, Fargs...);
+
+        if (is_distrib_render) {
+          ctx.setAggData(evaluator_name,
+                         prnt_xform->getSourceDataTableName(),
+                         inputitr->attrName,
+                         serialized_op_str,
+                         op_eval->getResults(),
+                         ctx.isAggregatorRender()
+                             ? QueryRendererContext::DistribDataAggMode::POST_AGGREGATION
+                             : QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION);
+          eval_finished = ctx.isAggregatorRender();
+        }
+      } else if (!must_have_data) {
+        op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op, *inputitr);
+      } else {
+        throw OpEmptyDataError("There is no data for operator " +
+                               to_string(agg_op->getOpType()) + ".");
+      }
     }
+  } catch (...) {
+    LOG_AGG_INFO_AND_THROW(*agg_op);
   }
   return {eval_finished, op_eval};
 }
@@ -208,94 +245,98 @@ const XformOp::EvalResult evaluateThrustOperator(
   bool eval_finished = true;
   const auto is_distrib_render = ctx.isLeafRender() || ctx.isAggregatorRender();
 
-  std::string serialized_op_str;
-  if (is_distrib_render &&
-      ctx.hasAggData(evaluator_name,
-                     prnt_xform->getSourceDataTableName(),
-                     inputitr->attrName,
-                     (serialized_op_str = XformOp::serializeOperatorProps(agg_op)),
-                     QueryRendererContext::DistribDataAggMode::POST_AGGREGATION)) {
-    const auto& data =
-        ctx.getAggData(evaluator_name,
+  try {
+    std::string serialized_op_str;
+    if (is_distrib_render &&
+        ctx.hasAggData(evaluator_name,
                        prnt_xform->getSourceDataTableName(),
                        inputitr->attrName,
-                       serialized_op_str,
-                       QueryRendererContext::DistribDataAggMode::POST_AGGREGATION);
-    op_eval = thrust::ThrustOpEvaluator::createEvaluatorFromData(agg_op, data);
-  } else {
-    auto bufferInfo =
-        mapped_buffers->getCudaBuffersForInputs(prnt_xform->getInputDataTable(), inputs);
-    if (bufferInfo.size()) {
-      CHECK_EQ(bufferInfo.size(), 1u);
-      auto itr = bufferInfo.begin();
-      if (itr->bufferDataMap.size()) {
-        auto createfunc =
-            std::bind(thrust::ThrustOpEvaluator::createEvaluator<AggOpClass, Targs...>,
-                      agg_op,
-                      std::placeholders::_1,
-                      std::placeholders::_2,
-                      *itr,
-                      std::placeholders::_3,
-                      std::placeholders::_4,
-                      std::forward<Targs>(Fargs)...);
-        auto& cudaCtxVector = cudamgr->getDeviceContexts();
-        auto dowork = [&cudaCtxVector, &createfunc](const auto& gpuitem) {
-          CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[gpuitem.first]),
-                                   gpuitem.first);
-          return createfunc(gpuitem.second.thrustDataPtr,
-                            gpuitem.second.numbytes,
-                            gpuitem.second.buf,
-                            gpuitem.second.invalidKey);
-        };
-        if (itr->bufferDataMap.size() > 1) {
-          std::vector<std::future<OpEvaluatorShPtr>> perGpuThreads;
-          for (auto& item : itr->bufferDataMap) {
-            perGpuThreads.push_back(std::async(std::launch::async, dowork, item));
-          }
-
-          std::vector<OpEvaluatorShPtr> threadEvaluators;
-          for (auto& perGpuThread : perGpuThreads) {
-            threadEvaluators.push_back(perGpuThread.get());
-          }
-          op_eval = AggOpClass::Evaluator::mergeEvaluators(threadEvaluators);
-        } else {
-          op_eval = dowork(*(itr->bufferDataMap.begin()));
-        }
-      } else if (!must_have_data) {
-        op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op, *itr);
-      } else {
-        throw OpEmptyDataError("There is no data for operator " +
-                               to_string(agg_op->getOpType()) + ".");
-      }
-
-      if (is_distrib_render) {
-        ctx.setAggData(evaluator_name,
-                       prnt_xform->getSourceDataTableName(),
-                       itr->attrName,
-                       serialized_op_str,
-                       op_eval->getResults(),
-                       ctx.isAggregatorRender()
-                           ? QueryRendererContext::DistribDataAggMode::POST_AGGREGATION
-                           : QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION);
-        eval_finished = ctx.isAggregatorRender();
-      }
+                       (serialized_op_str = XformOp::serializeOperatorProps(agg_op)),
+                       QueryRendererContext::DistribDataAggMode::POST_AGGREGATION)) {
+      const auto& data =
+          ctx.getAggData(evaluator_name,
+                         prnt_xform->getSourceDataTableName(),
+                         inputitr->attrName,
+                         serialized_op_str,
+                         QueryRendererContext::DistribDataAggMode::POST_AGGREGATION);
+      op_eval = thrust::ThrustOpEvaluator::createEvaluatorFromData(agg_op, data);
     } else {
-      if (is_distrib_render) {
-        eval_finished = false;
-        ctx.setAggData(evaluator_name,
-                       prnt_xform->getSourceDataTableName(),
-                       inputitr->attrName,
-                       serialized_op_str,
-                       thrust::ThrustOpEvaluator::createNullEvaluator(agg_op, *inputitr)
-                           ->getResults(),
-                       QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION);
-      } else if (!must_have_data) {
-        op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op, *inputitr);
+      auto bufferInfo = mapped_buffers->getCudaBuffersForInputs(
+          prnt_xform->getInputDataTable(), inputs);
+      if (bufferInfo.size()) {
+        CHECK_EQ(bufferInfo.size(), 1u);
+        auto itr = bufferInfo.begin();
+        if (itr->bufferDataMap.size()) {
+          auto createfunc =
+              std::bind(thrust::ThrustOpEvaluator::createEvaluator<AggOpClass, Targs...>,
+                        agg_op,
+                        std::placeholders::_1,
+                        std::placeholders::_2,
+                        *itr,
+                        std::placeholders::_3,
+                        std::placeholders::_4,
+                        std::forward<Targs>(Fargs)...);
+          auto& cudaCtxVector = cudamgr->getDeviceContexts();
+          auto dowork = [&cudaCtxVector, &createfunc](const auto& gpuitem) {
+            CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[gpuitem.first]),
+                                     gpuitem.first);
+            return createfunc(gpuitem.second.thrustDataPtr,
+                              gpuitem.second.numbytes,
+                              gpuitem.second.buf,
+                              gpuitem.second.invalidKey);
+          };
+          if (itr->bufferDataMap.size() > 1) {
+            std::vector<std::future<OpEvaluatorShPtr>> perGpuThreads;
+            for (auto& item : itr->bufferDataMap) {
+              perGpuThreads.push_back(std::async(std::launch::async, dowork, item));
+            }
+
+            std::vector<OpEvaluatorShPtr> threadEvaluators;
+            for (auto& perGpuThread : perGpuThreads) {
+              threadEvaluators.push_back(perGpuThread.get());
+            }
+            op_eval = AggOpClass::Evaluator::mergeEvaluators(threadEvaluators);
+          } else {
+            op_eval = dowork(*(itr->bufferDataMap.begin()));
+          }
+        } else if (!must_have_data) {
+          op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op, *itr);
+        } else {
+          throw OpEmptyDataError("There is no data for operator " +
+                                 to_string(agg_op->getOpType()) + ".");
+        }
+
+        if (is_distrib_render) {
+          ctx.setAggData(evaluator_name,
+                         prnt_xform->getSourceDataTableName(),
+                         itr->attrName,
+                         serialized_op_str,
+                         op_eval->getResults(),
+                         ctx.isAggregatorRender()
+                             ? QueryRendererContext::DistribDataAggMode::POST_AGGREGATION
+                             : QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION);
+          eval_finished = ctx.isAggregatorRender();
+        }
       } else {
-        throw OpEmptyDataError("There is no data for operator " +
-                               to_string(agg_op->getOpType()) + ".");
+        if (is_distrib_render) {
+          eval_finished = false;
+          ctx.setAggData(evaluator_name,
+                         prnt_xform->getSourceDataTableName(),
+                         inputitr->attrName,
+                         serialized_op_str,
+                         thrust::ThrustOpEvaluator::createNullEvaluator(agg_op, *inputitr)
+                             ->getResults(),
+                         QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION);
+        } else if (!must_have_data) {
+          op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op, *inputitr);
+        } else {
+          throw OpEmptyDataError("There is no data for operator " +
+                                 to_string(agg_op->getOpType()) + ".");
+        }
       }
     }
+  } catch (...) {
+    LOG_AGG_INFO_AND_THROW(*agg_op);
   }
   return {eval_finished, op_eval};
 }
@@ -362,19 +403,14 @@ const XformOp::EvalResult AggCountOp::_evaluate(
     CudaMappedBuffers* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
-  try {
-    return evaluateThrustOperator(this,
-                                  _prntXform.lock(),
-                                  _inputs,
-                                  getCudaMgr(),
-                                  getRenderContextNonConst(),
-                                  evaluatorName,
-                                  mappedBuffers,
-                                  false);
-  } catch (std::runtime_error& err) {
-    THROW_RUNTIME_EX(std::string(*this) +
-                     ": Got an error during operator evaluation: " + err.what());
-  }
+  return evaluateThrustOperator(this,
+                                _prntXform.lock(),
+                                _inputs,
+                                getCudaMgr(),
+                                getRenderContextNonConst(),
+                                evaluatorName,
+                                mappedBuffers,
+                                false);
 #else
   CHECK(false) << "Not implemented yet";
 #endif  // HAVE_CUDA
@@ -395,19 +431,14 @@ const XformOp::EvalResult AggValidOp::_evaluate(
     CudaMappedBuffers* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
-  try {
-    return evaluateThrustOperator(this,
-                                  _prntXform.lock(),
-                                  _inputs,
-                                  getCudaMgr(),
-                                  getRenderContextNonConst(),
-                                  evaluatorName,
-                                  mappedBuffers,
-                                  false);
-  } catch (std::runtime_error& err) {
-    THROW_RUNTIME_EX(std::string(*this) +
-                     ": Got an error during operator evaluation: " + err.what());
-  }
+  return evaluateThrustOperator(this,
+                                _prntXform.lock(),
+                                _inputs,
+                                getCudaMgr(),
+                                getRenderContextNonConst(),
+                                evaluatorName,
+                                mappedBuffers,
+                                false);
 #else
   CHECK(false) << "Not implemented yet";
 #endif  // HAVE_CUDA
@@ -428,19 +459,14 @@ const XformOp::EvalResult AggMissingOp::_evaluate(
     CudaMappedBuffers* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
-  try {
-    return evaluateThrustOperator(this,
-                                  _prntXform.lock(),
-                                  _inputs,
-                                  getCudaMgr(),
-                                  getRenderContextNonConst(),
-                                  evaluatorName,
-                                  mappedBuffers,
-                                  false);
-  } catch (std::runtime_error& err) {
-    THROW_RUNTIME_EX(std::string(*this) +
-                     ": Got an error during operator evaluation: " + err.what());
-  }
+  return evaluateThrustOperator(this,
+                                _prntXform.lock(),
+                                _inputs,
+                                getCudaMgr(),
+                                getRenderContextNonConst(),
+                                evaluatorName,
+                                mappedBuffers,
+                                false);
 #else
   CHECK(false) << "Not implemented yet";
 #endif  // HAVE_CUDA
@@ -453,21 +479,14 @@ const XformOp::EvalResult AggMinOp::_evaluate(
     CudaMappedBuffers* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
-  try {
-    return evaluateThrustOperator(this,
-                                  _prntXform.lock(),
-                                  _inputs,
-                                  getCudaMgr(),
-                                  getRenderContextNonConst(),
-                                  evaluatorName,
-                                  mappedBuffers,
-                                  true);
-  } catch (OpEmptyDataError& err) {
-    throw err;
-  } catch (std::runtime_error& err) {
-    THROW_RUNTIME_EX(std::string(*this) +
-                     ": Got an error during operator evaluation: " + err.what());
-  }
+  return evaluateThrustOperator(this,
+                                _prntXform.lock(),
+                                _inputs,
+                                getCudaMgr(),
+                                getRenderContextNonConst(),
+                                evaluatorName,
+                                mappedBuffers,
+                                true);
 #else
   CHECK(false) << "Not implemented yet";
 #endif  // HAVE_CUDA
@@ -480,21 +499,14 @@ const XformOp::EvalResult AggMaxOp::_evaluate(
     CudaMappedBuffers* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
-  try {
-    return evaluateThrustOperator(this,
-                                  _prntXform.lock(),
-                                  _inputs,
-                                  getCudaMgr(),
-                                  getRenderContextNonConst(),
-                                  evaluatorName,
-                                  mappedBuffers,
-                                  true);
-  } catch (OpEmptyDataError& err) {
-    throw err;
-  } catch (std::runtime_error& err) {
-    THROW_RUNTIME_EX(std::string(*this) +
-                     ": Got an error during operator evaluation: " + err.what());
-  }
+  return evaluateThrustOperator(this,
+                                _prntXform.lock(),
+                                _inputs,
+                                getCudaMgr(),
+                                getRenderContextNonConst(),
+                                evaluatorName,
+                                mappedBuffers,
+                                true);
 #else
   CHECK(false) << "Not implemented yet";
 #endif  // HAVE_CUDA
@@ -507,19 +519,14 @@ const XformOp::EvalResult AggSumOp::_evaluate(
     CudaMappedBuffers* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
-  try {
-    return evaluateThrustOperator(this,
-                                  _prntXform.lock(),
-                                  _inputs,
-                                  getCudaMgr(),
-                                  getRenderContextNonConst(),
-                                  evaluatorName,
-                                  mappedBuffers,
-                                  false);
-  } catch (std::runtime_error& err) {
-    THROW_RUNTIME_EX(std::string(*this) +
-                     ": Got an error during operator evaluation: " + err.what());
-  }
+  return evaluateThrustOperator(this,
+                                _prntXform.lock(),
+                                _inputs,
+                                getCudaMgr(),
+                                getRenderContextNonConst(),
+                                evaluatorName,
+                                mappedBuffers,
+                                false);
 #else
   CHECK(false) << "Not implemented yet";
 #endif  // HAVE_CUDA
@@ -599,9 +606,8 @@ const XformOp::EvalResult AggAvgOp::_evaluate(
                           dependencyResults,
                           depoutputs.at(XformOp::serializeOpType(OpType::COUNT_VALID)),
                           depoutputs.at(XformOp::serializeOpType(OpType::SUM)))};
-  } catch (std::runtime_error& err) {
-    THROW_RUNTIME_EX(std::string(*this) +
-                     ": Got an error during operator evaluation: " + err.what());
+  } catch (...) {
+    LOG_AGG_INFO_AND_THROW(*this);
   }
   return {true, nullptr};
 }
@@ -616,24 +622,19 @@ const XformOp::EvalResult AggSqDiffSumOp::_evaluate(
     CudaMappedBuffers* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
-  try {
-    auto avgitr =
-        dependencyResults.find(depoutputs.at(XformOp::serializeOpType(OpType::AVG)));
-    CHECK(avgitr != dependencyResults.end());
-    CHECK(avgitr->second);
-    return evaluateThrustOperator(this,
-                                  _prntXform.lock(),
-                                  _inputs,
-                                  getCudaMgr(),
-                                  getRenderContextNonConst(),
-                                  evaluatorName,
-                                  mappedBuffers,
-                                  false,
-                                  avgitr->second);
-  } catch (std::runtime_error& err) {
-    THROW_RUNTIME_EX(std::string(*this) +
-                     ": Got an error during operator evaluation: " + err.what());
-  }
+  auto avgitr =
+      dependencyResults.find(depoutputs.at(XformOp::serializeOpType(OpType::AVG)));
+  CHECK(avgitr != dependencyResults.end());
+  CHECK(avgitr->second);
+  return evaluateThrustOperator(this,
+                                _prntXform.lock(),
+                                _inputs,
+                                getCudaMgr(),
+                                getRenderContextNonConst(),
+                                evaluatorName,
+                                mappedBuffers,
+                                false,
+                                avgitr->second);
 #else
   CHECK(false) << "Not implemented yet";
 #endif  // HAVE_CUDA
@@ -730,9 +731,8 @@ const XformOp::EvalResult AggVarianceOp::_evaluate(
                           depoutputs.at(XformOp::serializeOpType(OpType::COUNT_VALID)),
                           depoutputs.at(XformOp::serializeOpType(OpType::SQDIFFSUM)),
                           is_pop_)};
-  } catch (std::runtime_error& err) {
-    THROW_RUNTIME_EX(std::string(*this) +
-                     ": Got an error during operator evaluation: " + err.what());
+  } catch (...) {
+    LOG_AGG_INFO_AND_THROW(*this);
   }
   return {true, nullptr};
 }
@@ -809,9 +809,8 @@ const XformOp::EvalResult AggStdDevOp::_evaluate(
                               dependencyResults,
                               depoutputs.at(XformOp::serializeOpType(OpType::VARIANCE)),
                               is_pop_)};
-  } catch (std::runtime_error& err) {
-    THROW_RUNTIME_EX(std::string(*this) +
-                     ": Got an error during operator evaluation: " + err.what());
+  } catch (...) {
+    LOG_AGG_INFO_AND_THROW(*this);
   }
   return {true, nullptr};
 }
@@ -830,19 +829,14 @@ const XformOp::EvalResult AggDistinctOp::_evaluate(
     CudaMappedBuffers* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
-  try {
-    return evaluateThrustOperator(this,
-                                  _prntXform.lock(),
-                                  _inputs,
-                                  getCudaMgr(),
-                                  getRenderContextNonConst(),
-                                  evaluatorName,
-                                  mappedBuffers,
-                                  false);
-  } catch (std::runtime_error& err) {
-    THROW_RUNTIME_EX(std::string(*this) +
-                     ": Got an error during operator evaluation: " + err.what());
-  }
+  return evaluateThrustOperator(this,
+                                _prntXform.lock(),
+                                _inputs,
+                                getCudaMgr(),
+                                getRenderContextNonConst(),
+                                evaluatorName,
+                                mappedBuffers,
+                                false);
 #else
   CHECK(false) << "Not implemented yet";
 #endif  // HAVE_CUDA
@@ -888,9 +882,8 @@ const XformOp::EvalResult AggCountDistinctOp::_evaluate(
             Evaluator::create(this,
                               dependencyResults,
                               depoutputs.at(XformOp::serializeOpType(OpType::DISTINCT)))};
-  } catch (std::runtime_error& err) {
-    THROW_RUNTIME_EX(std::string(*this) +
-                     ": Got an error during operator evaluation: " + err.what());
+  } catch (...) {
+    LOG_AGG_INFO_AND_THROW(*this);
   }
   return {true, nullptr};
 }
@@ -909,20 +902,15 @@ const XformOp::EvalResult AggDistinctHistogramOp::_evaluate(
     CudaMappedBuffers* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
-  try {
-    return evaluateThrustOperator(this,
-                                  _prntXform.lock(),
-                                  _inputs,
-                                  getCudaMgr(),
-                                  getRenderContextNonConst(),
-                                  evaluatorName,
-                                  mappedBuffers,
-                                  false,
-                                  props_);
-  } catch (std::runtime_error& err) {
-    THROW_RUNTIME_EX(std::string(*this) +
-                     ": Got an error during operator evaluation: " + err.what());
-  }
+  return evaluateThrustOperator(this,
+                                _prntXform.lock(),
+                                _inputs,
+                                getCudaMgr(),
+                                getRenderContextNonConst(),
+                                evaluatorName,
+                                mappedBuffers,
+                                false,
+                                props_);
 #else
   CHECK(false) << "Not implemented yet";
 #endif  // HAVE_CUDA
@@ -953,9 +941,8 @@ const XformOp::EvalResult AggQuantileOp::_evaluate(
     CHECK(cuda_mgr);
     return {true,
             Evaluator::create(this, *cuda_mgr, dependencyResults, itr->second, props_)};
-  } catch (std::runtime_error& err) {
-    THROW_RUNTIME_EX(std::string(*this) +
-                     ": Got an error during operator evaluation: " + err.what());
+  } catch (...) {
+    LOG_AGG_INFO_AND_THROW(*this);
   }
   return {true, nullptr};
 }
@@ -980,29 +967,24 @@ const XformOp::EvalResult AggTopBottomKOp::_evaluate(
     CudaMappedBuffers* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
-  try {
-    auto distinct_hist_itr = dependencyResults.find(
-        depoutputs.at(XformOp::serializeOpType(OpType::DISTINCT_HISTOGRAM)));
-    CHECK(distinct_hist_itr != dependencyResults.end());
+  auto distinct_hist_itr = dependencyResults.find(
+      depoutputs.at(XformOp::serializeOpType(OpType::DISTINCT_HISTOGRAM)));
+  CHECK(distinct_hist_itr != dependencyResults.end());
 
-    CHECK(distinct_hist_itr->second);
-    const auto& distinct_results = distinct_hist_itr->second->getResults();
-    AggDistinctHistogramOp::Evaluator::validateData(distinct_results);
+  CHECK(distinct_hist_itr->second);
+  const auto& distinct_results = distinct_hist_itr->second->getResults();
+  AggDistinctHistogramOp::Evaluator::validateData(distinct_results);
 
-    return evaluateThrustOperatorFromDepResults(this,
-                                                _prntXform.lock(),
-                                                _inputs,
-                                                getCudaMgr(),
-                                                getRenderContextNonConst(),
-                                                evaluatorName,
-                                                false,
-                                                distinct_hist_itr->second,
-                                                asc_,
-                                                k_);
-  } catch (std::runtime_error& err) {
-    THROW_RUNTIME_EX(std::string(*this) +
-                     ": Got an error during operator evaluation: " + err.what());
-  }
+  return evaluateThrustOperatorFromDepResults(this,
+                                              _prntXform.lock(),
+                                              _inputs,
+                                              getCudaMgr(),
+                                              getRenderContextNonConst(),
+                                              evaluatorName,
+                                              false,
+                                              distinct_hist_itr->second,
+                                              asc_,
+                                              k_);
 #else
   CHECK(false) << "Not implemented yet";
 #endif  // HAVE_CUDA

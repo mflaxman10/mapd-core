@@ -279,6 +279,9 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     } else {
       try {
         _dataVector = _getDataFromSourcedDataRef(columnNames, dataRefPtr.get());
+      } catch (GfxDriver::OutOfGpuMemoryError& e) {
+        // propogate OOM errors
+        THROW_RUNTIME_EX(std::make_exception_ptr(e));
       } catch (std::exception& e) {
         THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(data_loc, e.what()));
       }

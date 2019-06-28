@@ -1,31 +1,19 @@
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/Enums.h>
-#include <GfxDriver/ShaderCompiler/SpirvArtifacts.h>
+
+#include "Interop/Types.h"
 
 #include "Data/QueryDataTable.h"
-#include "Data/Utils.h"
 #include "Marks/BaseMark.h"
-#include "Marks/Utils.h"
 #include "Projections/Projection.h"
-#include "Projections/Utils.h"
 #include "QueryRenderer.h"
 #include "QueryRendererContext.h"
 #include "Rendering/DistributedRenderBufferCompositor.h"
 #include "Rendering/QueryFramebuffer.h"
 #include "Rendering/QueryRenderCompositor.h"
-#include "Rendering/QueryRenderSMAAPass.h"
+#include "RootCache.h"
 #include "Scales/BaseScale.h"
-#include "Scales/ScaleFactory.h"
-#include "Shared/measure.h"
 #include "Utils/ProfUtils.h"
 #include "VegaParser.h"
-
-#include <png.h>
-#include <boost/algorithm/string/join.hpp>
-#include <cstring>
-#include <exception>
-#include <thread>
-#include <vector>
 
 using namespace gl;
 

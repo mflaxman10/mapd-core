@@ -9,10 +9,13 @@
 #include "Marks/Types.h"
 #include "Projections/Types.h"
 #include "QueryRenderer.h"
-#include "RenderSession.h"
 #include "Scales/Types.h"
 #include "Types.h"
+
+#include "JSONRefObject.h"
 #include "Utils/RapidJSONUtils.h"
+
+#include <unordered_map>
 
 namespace QueryRenderer {
 
@@ -60,19 +63,17 @@ class QueryRendererContext {
   size_t getWidth() const { return _width; }
   size_t getHeight() const { return _height; }
 
-  const ::GfxDriver::Math::Matrix2d<float>& getViewProjMatrix() const {
-    return _viewProjMatrix.getDataRef();
-  }
+  const GfxDriver::Math::Matrix2d<float>& getViewProjMatrix() const;
 
   // User Session
-  SessionId getUserId() const { return _renderSession->getSessionId(); }
-  WidgetId getWidgetId() const { return _renderSession->getWidgetId(); }
-  const RenderSession& getRenderSession() const { return *_renderSession; }
+  SessionId getUserId() const;
+  WidgetId getWidgetId() const;
+  const RenderSession& getRenderSession() const;
 
   // Hit testing
   bool doHitTest() const { return _doHitTest; }
   bool doDepthTest() const { return _doDepthTest; }
-  size_t numSamples() const { return _qrmGpuCache.getNumSamples(); }
+  size_t numSamples() const;
 
   // QueryEngine / Executor
   Executor* getExecutor() const { return executor_; }
@@ -82,7 +83,7 @@ class QueryRendererContext {
   int16_t getNodeIdx() const { return nodeIdx_; }
 
   // JSON parser
-  const rapidjson::Value* getJsonCachePtr() const { return _jsonCache.get(); }
+  const rapidjson::Value* getJsonCachePtr() const;
 
   bool isJSONCacheUpToDate(const rapidjson::Pointer& prev_path,
                            const JSONLocation& obj_loc) const;
@@ -94,9 +95,7 @@ class QueryRendererContext {
   inline const RootCache& getRootGpuCache() const { return _qrmGpuCache; }
 
   // Compositor
-  QueryRenderCompositor* getCompositorPtr() {
-    return getRootGpuCache().getCompositorPtr();
-  }
+  QueryRenderCompositor* getCompositorPtr();
 
   //
   // Renderable entities

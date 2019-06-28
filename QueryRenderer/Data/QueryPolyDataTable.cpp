@@ -1,6 +1,7 @@
 #include "QueryPolyDataTable.h"
 #include "../QueryDataLayout.h"
 #include "../QueryRendererContext.h"
+#include "../RootCache.h"
 #include "../Utils/StringUtils.h"
 #include "Utils.h"
 

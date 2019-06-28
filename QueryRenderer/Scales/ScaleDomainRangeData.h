@@ -6,6 +6,7 @@
 #include "Utils.h"
 
 #include "../Data/QueryDataTable.h"
+#include "../Data/QueryPolyDataTable.h"
 #include "../Data/QuerySourceDataTable.h"
 #include "../Data/Types.h"
 #include "../Marks/Enums.h"

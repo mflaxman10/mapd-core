@@ -4,7 +4,6 @@
 #include "../../Scales/ScaleDomainRangeData.h"
 
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/Drivers/GL/egl/EglDisplayManager.h>
 #include <GfxDriver/Enums.h>
 #include <GfxDriver/RenderError.h>
 #include <GfxDriver/Resources/ResourceManager.h>

@@ -2,6 +2,7 @@
 #include "Marks/BaseMark.h"
 #include "Projections/Projection.h"
 #include "QueryRenderer.h"
+#include "RenderSession.h"
 #include "Rendering/QueryFramebuffer.h"
 #include "Rendering/QueryRenderCompositor.h"
 #include "Scales/BaseScale.h"
@@ -113,6 +114,32 @@ void QueryRendererContext::_setWidthHeight(const size_t width, const size_t heig
   auto projb = 2.0f / fheight;
   ::GfxDriver::Math::Matrix2d<float> tmp = {{{proja, 0, 0, projb, -1, -1}}};
   _viewProjMatrix = tmp;
+}
+
+SessionId QueryRendererContext::getUserId() const {
+  return _renderSession->getSessionId();
+}
+WidgetId QueryRendererContext::getWidgetId() const {
+  return _renderSession->getWidgetId();
+}
+const RenderSession& QueryRendererContext::getRenderSession() const {
+  return *_renderSession;
+}
+
+const GfxDriver::Math::Matrix2d<float>& QueryRendererContext::getViewProjMatrix() const {
+  return _viewProjMatrix.getDataRef();
+}
+
+size_t QueryRendererContext::numSamples() const {
+  return _qrmGpuCache.getNumSamples();
+}
+
+const rapidjson::Value* QueryRendererContext::getJsonCachePtr() const {
+  return _jsonCache.get();
+}
+
+QueryRenderCompositor* QueryRendererContext::getCompositorPtr() {
+  return getRootGpuCache().getCompositorPtr();
 }
 
 bool QueryRendererContext::hasDataTable(const std::string& tableName) const {

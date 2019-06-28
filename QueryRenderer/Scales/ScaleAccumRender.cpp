@@ -6,6 +6,8 @@
 #include "../Data/Types.h"
 #include "../PerGpuData.h"
 #include "../QueryRendererContext.h"
+#include "../Rendering/QueryFramebuffer.h"
+#include "../RootCache.h"
 #include "../Utils/ShaderUtils.h"
 #include "../Utils/StringUtils.h"
 

@@ -1,31 +1,24 @@
 #ifndef QUERYRENDERER_QUERYRENDERER_H_
 #define QUERYRENDERER_QUERYRENDERER_H_
 
-#include "Data/Types.h"
-#include "GfxDriver/Types.h"
-#include "Interop/Types.h"
-#include "Marks/Types.h"
-#include "Projections/Types.h"
-#include "RenderSession.h"
-#include "RootCache.h"
-#include "Scales/Types.h"
+#include "PerGpuData.h"
+#include "RenderQueryExecuteTypes.h"
 #include "Types.h"
 
 #include "Rendering/QueryIdMapPixelBuffer.h"
-#include "Rendering/QueryRenderCompositor.h"
-#include "Utils/RapidJSONUtils.h"
 
-#include <GfxDriver/Drivers/GL/Resources/Types.h>
 #include <GfxDriver/Objects/Array2d.h>
 #include <GfxDriver/ShaderCompiler/Types.h>
 
-#include <map>
 #include <set>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 class Executor;
+
+namespace CudaMgr_Namespace {
+class CudaMgr;
+}
 
 namespace QueryRenderer {
 

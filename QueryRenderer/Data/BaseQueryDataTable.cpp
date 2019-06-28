@@ -1,5 +1,6 @@
 #include "BaseQueryDataTable.h"
 #include "../QueryRendererContext.h"
+#include "../RootCache.h"
 #include "Utils.h"
 
 namespace QueryRenderer {

@@ -1,6 +1,7 @@
 #ifndef GFXDRIVER_TYPES_H
 #define GFXDRIVER_TYPES_H
 
+#include <limits>
 #include <memory>
 
 #include "Enums.h"
@@ -17,6 +18,7 @@ using BaseDriverUqPtr = std::unique_ptr<BaseDriver>;
  *  and treated as an opaque type. Currently it is enforced that this
  *  matches the Cuda ID for the device when using Cuda for queries **/
 using DeviceId = uint32_t;
+constexpr DeviceId NullDeviceId = std::numeric_limits<DeviceId>::max();
 
 /** Logical device and associated data structures configured for rendering.
  *  Usually a single physical device but may be multiple devices depending

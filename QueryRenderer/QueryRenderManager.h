@@ -275,7 +275,7 @@ class QueryRenderManager {
       const std::string& jsonStr,
       const std::vector<RawRenderData>& buffers,
       const int compressionLevel = -1);
-  std::string getVegaMetaData(const RenderSession& render_session) const;
+  std::string serializeToVega(const RenderSession& render_session) const;
 
   // get the id at a specific pixel
   std::tuple<int32_t, int64_t, std::string, int16_t> getIdAt(size_t x,
@@ -425,7 +425,7 @@ class QueryRenderManager {
       const std::string& jsonStr,
       const std::vector<RawRenderData>& buffers,
       const int compressionLevel = -1);
-  std::string _getDistributedVegaMetaData(const RenderSession& render_session) const;
+  std::string _getDistributedVegaSerialization(const RenderSession& render_session) const;
 
   friend class PendingRenderClosure;
   friend class ::LeafAggregator;

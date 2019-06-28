@@ -194,9 +194,14 @@ class ShaderManager {
   // specialization (OpenGL spirv only, no Vulkan rules yet).
   spirv_t buildSpirv(Builder& builder, bool saveArtifacts = false) const;
 
-  // Saves all available artifacts for a processed Builder. This is called by the Shader
-  // resource in cases when the final compile / specialization fails
-  void saveArtifacts(const Builder& builder) const;
+  // Saves all available artifacts for a processed Builder.
+  // If shader compilation fails, this will be called to save all available artifacts
+  // This can also be called by QueryRendererContext if the Vega usermeta property
+  // specifies saving artifact data (usually for tests).
+  // sub_directory will be created within the global artifact path location (if it exists)
+  void saveArtifacts(const Builder& builder,
+                     const std::string& sub_directory = std::string(),
+                     ShaderArtifactTypeBits type = ShaderArtifactTypeBits::kAll) const;
 
   // Deserialization (used by test fixtures).
   BuilderShPtr deserializeBuilder(const std::string& serializedJson);
@@ -213,7 +218,7 @@ class ShaderManager {
   bool _enableSpirv;
 
   bool _canSaveArtifacts;
-  ShaderArtifactType _alwaysSaveArtifacts;
+  ShaderArtifactTypeBits _alwaysSaveArtifacts;
   std::string _artifactPath;
 
   GlslangWrapperUqPtr _glslangWrapper;

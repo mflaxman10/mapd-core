@@ -21,7 +21,7 @@ enum class ShaderStage : uint8_t {
   kCompute
 };
 
-enum ShaderArtifactType {
+enum ShaderArtifactTypeBits {
   kNone = 0x00,
   kBuilder = 0x01,     // builder serialization
   kGlsl = 0x02,        // input glsl from builder

@@ -972,7 +972,7 @@ void MapDRenderHandler::render_vega(
   _return.execution_time_ms = render_request_info.total_execution_time_ms;
   _return.render_time_ms = render_request_info.total_render_time_ms;
   _return.image = boost::get<std::string>(render_request_info.renderData);
-  _return.vega_metadata = render_manager_->getVegaMetaData(*render_session);
+  _return.vega_metadata = render_manager_->serializeToVega(*render_session);
 #else
   throw_render_disabled();
 #endif  // HAVE_RENDERING

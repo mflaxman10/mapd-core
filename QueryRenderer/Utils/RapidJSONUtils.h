@@ -18,6 +18,19 @@
 
 namespace QueryRenderer {
 
+enum class JSONValueType {
+  kBool,
+  kNumber,
+  kUInt,
+  kInt,
+  kUInt64,
+  kInt64,
+  kDouble,
+  kString,
+  kObject,
+  kArray
+};
+
 class JSONLocation {
  public:
   static inline std::string getPointerPath(const rapidjson::Pointer& ptr) {
@@ -64,6 +77,33 @@ class JSONLocation {
   inline bool isObject() const { return value ? value->IsObject() : false; }
   inline bool isArray() const { return value ? value->IsArray() : false; }
 
+  inline bool isType(const JSONValueType type) const {
+    using vt = JSONValueType;
+    switch (type) {
+      case vt::kBool:
+        return value ? value->IsBool() : false;
+      case vt::kNumber:
+        return value ? value->IsNumber() : false;
+      case vt::kUInt:
+        return value ? value->IsUint() : false;
+      case vt::kInt:
+        return value ? value->IsInt() : false;
+      case vt::kUInt64:
+        return value ? value->IsUint64() : false;
+      case vt::kInt64:
+        return value ? value->IsInt64() : false;
+      case vt::kDouble:
+        return value ? value->IsDouble() : false;
+      case vt::kString:
+        return value ? value->IsString() : false;
+      case vt::kObject:
+        return value ? value->IsObject() : false;
+      case vt::kArray:
+        return value ? value->IsArray() : false;
+    }
+    return false;
+  }
+
   inline bool getBool() const {
     CHECK(value) << getPointerPath(path);
     return value->GetBool();
@@ -99,6 +139,11 @@ class JSONLocation {
 
   bool hasMember(const std::string& key) const;
   JSONLocation getMember(const std::string& key) const;
+  JSONLocation getMember(const std::string& key,
+                         const JSONValueType expectsType,
+                         const bool isRequired) const;
+  JSONLocation getArrayMember(const size_t i, const JSONValueType expectsType) const;
+
   std::vector<std::string> getMemberNames() const;
 
   size_t size() const { return (value ? value->Size() : 0); }
@@ -133,10 +178,10 @@ struct RapidJSONUtils {
 
   static std::string getObjAsString(const rapidjson::Value& obj);
 
-  static JSONRefErrorLogger createJsonParseError(const JSONLocation& obj_loc,
+  static JSONRefErrorLogger createJsonParseError(const JSONLocation& objLoc,
                                                  std::string&& errStr);
-  static JSONRefErrorLogger createJsonParseError(const QueryRendererContext& ctx,
-                                                 const rapidjson::Pointer& obj_path,
+  static JSONRefErrorLogger createJsonParseError(const RenderSession& renderSession,
+                                                 const rapidjson::Pointer& objPath,
                                                  std::string&& errStr);
 
   static QueryDataType getDataTypeFromJSONObj(const JSONLocation& obj_loc,

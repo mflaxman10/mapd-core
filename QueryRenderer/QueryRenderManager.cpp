@@ -1811,13 +1811,13 @@ PngData QueryRenderManager::_executeDistributedCompositeRenderInternal(
   return rtn;
 }
 
-std::string QueryRenderManager::_getDistributedVegaMetaData(
+std::string QueryRenderManager::_getDistributedVegaSerialization(
     const RenderSession& render_session) const {
   CHECK(_activeItr != _rendererMap.end());
   CHECK(_activeItr->render_session);
   CHECK(*_activeItr->render_session == render_session)
       << *_activeItr->render_session << " != " << render_session;
-  return _activeItr->renderer->getVegaMetaData();
+  return _activeItr->renderer->serializeToVega();
 }
 
 RenderRequestInfo QueryRenderManager::runCustomRenderRequest(
@@ -1944,7 +1944,7 @@ PngData QueryRenderManager::compositeRenderDataToPng(
   return rtn;
 }
 
-std::string QueryRenderManager::getVegaMetaData(
+std::string QueryRenderManager::serializeToVega(
     const RenderSession& render_session) const {
   std::lock_guard<std::mutex> render_lock(_renderMtx);
   if (_activeItr == _rendererMap.end() || *_activeItr->render_session != render_session) {
@@ -1954,7 +1954,7 @@ std::string QueryRenderManager::getVegaMetaData(
     _rndrCmdQueue->submit([&] { _setActiveRenderSessionInternal(render_session); });
   }
 
-  return _activeItr->renderer->getVegaMetaData();
+  return _activeItr->renderer->serializeToVega();
 }
 
 std::tuple<int32_t, int64_t, std::string, int16_t>

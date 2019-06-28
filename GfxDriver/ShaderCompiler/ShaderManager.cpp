@@ -419,22 +419,22 @@ ShaderManager::ShaderManager(LibraryUqPtr library, bool enableSpirv)
     : _library(std::move(library))
     , _enableSpirv(enableSpirv)
     , _canSaveArtifacts(false)
-    , _alwaysSaveArtifacts(ShaderArtifactType::kNone) {
+    , _alwaysSaveArtifacts(ShaderArtifactTypeBits::kNone) {
   CHECK(_library);
   _glslangWrapper = std::make_unique<GlslangWrapper>(*_library);
   if ((_canSaveArtifacts = shader_artifacts_enabled_in_build()) == true) {
-    _artifactPath = get_artifact_path();
+    _artifactPath = get_artifact_pathname();
     _canSaveArtifacts = !_artifactPath.empty();
     LOG_IF(INFO, _canSaveArtifacts)
         << "Shader artifact path: \"" << _artifactPath << "\"";
 
     // sanity check artifact setup
     _alwaysSaveArtifacts = is_always_save_artifacts_enabled();
-    if (_alwaysSaveArtifacts != ShaderArtifactType::kNone) {
+    if (_alwaysSaveArtifacts != ShaderArtifactTypeBits::kNone) {
       LOG(INFO) << "Always save shader artifacts enabled";
       if (!_canSaveArtifacts) {
         LOG(WARNING) << "Artifact path is invalid or empty!!!";
-        _alwaysSaveArtifacts = ShaderArtifactType::kNone;
+        _alwaysSaveArtifacts = ShaderArtifactTypeBits::kNone;
       }
     }
   }
@@ -579,7 +579,7 @@ std::string ShaderManager::buildGlsl(Builder& builder, bool saveArtifacts) const
 
   // Save artifacts if required
   if (_canSaveArtifacts &&
-      (saveArtifacts || (_alwaysSaveArtifacts & ShaderArtifactType::kBuilder) ||
+      (saveArtifacts || (_alwaysSaveArtifacts & ShaderArtifactTypeBits::kBuilder) ||
        (Builder::Requires::kSaveArtifacts & impl->_requires))) {
     _serializeBuilder(builder, library_item_to_filename(impl->_libraryItem));
   }
@@ -643,16 +643,16 @@ spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
 
   // Save artifacts
   if (_canSaveArtifacts) {
-    ShaderArtifactType artifacts_to_save;
+    ShaderArtifactTypeBits artifacts_to_save;
     if (saveArtifacts || (Builder::Requires::kSaveArtifacts & impl->_requires)) {
-      artifacts_to_save = ShaderArtifactType::kAll;
+      artifacts_to_save = ShaderArtifactTypeBits::kAll;
     } else {
       artifacts_to_save = _alwaysSaveArtifacts;
     }
 
     if (artifacts_to_save) {
       auto basename = library_item_to_filename(impl->_libraryItem);
-      if (ShaderArtifactType::kBuilder & artifacts_to_save) {
+      if (ShaderArtifactTypeBits::kBuilder & artifacts_to_save) {
         _serializeBuilder(builder, basename);
       }
 
@@ -680,19 +680,27 @@ spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
   return impl->_cache.spirv;
 }
 
-void ShaderManager::saveArtifacts(const Builder& builder) const {
+void ShaderManager::saveArtifacts(const Builder& builder,
+                                  const std::string& sub_directory,
+                                  ShaderArtifactTypeBits type) const {
   if (_canSaveArtifacts) {
     auto impl = dynamic_cast<const BuilderImpl*>(&builder);
     CHECK(impl);
 
     auto basename = library_item_to_filename(impl->_libraryItem);
+
+    // Handle sub_directory
+    if (!sub_directory.empty()) {
+      if (create_artifact_subdir(sub_directory).empty()) {
+        return;
+      }
+      basename = sub_directory + '/' + basename;
+    }
+
     _serializeBuilder(builder, basename);
 
-    write_spirv_artifacts(impl->_cache.glsl,
-                          impl->_cache.spirv,
-                          spirv_t(),
-                          basename,
-                          ShaderArtifactType::kAll);
+    write_spirv_artifacts(
+        impl->_cache.glsl, impl->_cache.spirv, spirv_t(), basename, type);
   }
 }
 
@@ -707,7 +715,7 @@ ShaderManager::BuilderShPtr ShaderManager::createBuilder(
 
 ShaderManager::BuilderShPtrVector ShaderManager::createBuilderVector(
     const std::vector<Builder::ConstructionArgs>& builderArgs) const {
-  std::vector<BuilderShPtr> rtn;
+  BuilderShPtrVector rtn;
   for (const auto& args : builderArgs) {
     rtn.push_back(createBuilder(args.templateName, args.requires, args.entryPoint));
   }
@@ -914,14 +922,14 @@ ShaderManager::BuilderShPtr ShaderManager::deserializeBuilder(
 
   validate_builder_json_schema(doc);
 
-  Value& templateName = doc["baseTemplate"];
+  Value& template_name = doc["baseTemplate"];
   std::string entry_point;
   if (doc.HasMember("entryPoint")) {
     entry_point = doc["entryPoint"].GetString();
   }
 
   auto builder =
-      createBuilder(templateName.GetString(), Builder::Requires::kNothing, entry_point);
+      createBuilder(template_name.GetString(), Builder::Requires::kNothing, entry_point);
   CHECK(builder);
 
   Value& operators = doc["operators"];

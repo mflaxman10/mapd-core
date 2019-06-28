@@ -18,6 +18,16 @@ namespace QueryRenderer {
 
 using MarkConfigVector = std::vector<BaseMark*>;
 
+struct VegaMetaData {
+  // Unique short name use for naming test artifacts
+  // Distinct from standard "Title" vega property which has no constraints
+  std::string shortName;
+
+  // Debug / Test data
+  GfxDriver::ShaderArtifactTypeBits shaderArtifactsToSave =
+      GfxDriver::ShaderArtifactTypeBits::kNone;
+};
+
 //
 // QueryRendererContext
 //
@@ -43,7 +53,10 @@ class QueryRendererContext {
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const { return _cudaMgr; }
   GfxDriver::ShaderManager& getShaderManager() const { return _shaderMgr; }
 
-  // Rendering context
+  // Metadata (may be null)
+  const VegaMetaData* getMetaData() const;
+
+  // View definition
   size_t getWidth() const { return _width; }
   size_t getHeight() const { return _height; }
 
@@ -159,7 +172,7 @@ class QueryRendererContext {
   //
   // Vega serialization
   //
-  std::string getVegaMetaData() const;
+  std::string serializeToVega() const;
 
   //
   // Event callbacks
@@ -191,6 +204,11 @@ class QueryRendererContext {
   friend class QueryRenderer;
 
  private:
+  //
+  // Vega embedded metadata (usermeta)
+  //
+  using VegaMetaDataUqPtr = std::unique_ptr<VegaMetaData>;
+
   //
   // Renderable entities
   //
@@ -249,6 +267,7 @@ class QueryRendererContext {
   using DataTableMap_by_name = DataTableMap::index<DataTableName>::type;
   using DataTableMap_by_type = DataTableMap::index<DataTableType>::type;
 
+  VegaMetaDataUqPtr _vegaMetaData;
   DataTableMap _dataTableMap;
   ProjectionConfigMap _projectionConfigMap;
   ScaleConfigMap _scaleConfigMap;

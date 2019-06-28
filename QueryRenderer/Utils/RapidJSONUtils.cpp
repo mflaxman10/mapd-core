@@ -1,5 +1,4 @@
 #include "RapidJSONUtils.h"
-#include "../QueryRendererContext.h"
 #include "NumericUtils.h"
 #include "StringUtils.h"
 #include "rapidjson/stringbuffer.h"
@@ -25,6 +24,34 @@ bool isLosslessFloatingPtConversion(const AnyDataType& dataType) {
   auto convval = static_cast<FromType>(static_cast<ToType>(val)) == val;
   return convval <= val && convval >= val;
 }
+
+std::string to_string(const JSONValueType type) {
+  using vt = JSONValueType;
+  switch (type) {
+    case vt::kBool:
+      return "bool";
+    case vt::kNumber:
+      return "number";
+    case vt::kUInt:
+      return "unsigned integer";
+    case vt::kInt:
+      return "integer";
+    case vt::kUInt64:
+      return "unsigned 64-bit integer";
+    case vt::kInt64:
+      return "64-bit integer";
+    case vt::kDouble:
+      return "double";
+    case vt::kString:
+      return "string";
+    case vt::kObject:
+      return "object";
+    case vt::kArray:
+      return "array";
+  }
+  return std::string();
+}
+
 }  // namespace
 
 JSONLocation JSONLocation::operator[](const size_t i) const {
@@ -56,6 +83,37 @@ JSONLocation JSONLocation::getMember(const std::string& key) const {
   return rtn;
 }
 
+JSONLocation JSONLocation::getMember(const std::string& key,
+                                     const JSONValueType expectsType,
+                                     const bool isRequired) const {
+  if (hasMember(key)) {
+    auto loc = getMember(key);
+    RUNTIME_EX_ASSERT(loc.isType(expectsType),
+                      RapidJSONUtils::createJsonParseError(
+                          loc,
+                          "the \"" + key + "\" member must be of type " +
+                              to_string(expectsType) + "."));
+    return loc;
+  } else {
+    RUNTIME_EX_ASSERT(!isRequired,
+                      RapidJSONUtils::createJsonParseError(
+                          *this, "\"" + key + "\" property is required."));
+    return JSONLocation();
+  }
+}
+
+JSONLocation JSONLocation::getArrayMember(const size_t i,
+                                          const JSONValueType expectsType) const {
+  CHECK(isArray());
+  CHECK_LT(i, size());
+  auto rtn = (*this)[i];
+  RUNTIME_EX_ASSERT(
+      rtn.isType(expectsType),
+      RapidJSONUtils::createJsonParseError(
+          *this, "array member must be of type " + to_string(expectsType) + "."));
+  return rtn;
+}
+
 std::vector<std::string> JSONLocation::getMemberNames() const {
   std::vector<std::string> rtn(value ? value->MemberCount() : 0);
   if (value) {
@@ -74,28 +132,28 @@ std::string RapidJSONUtils::getObjAsString(const rapidjson::Value& obj) {
   return std::string(sb.GetString());
 }
 
-JSONRefErrorLogger RapidJSONUtils::createJsonParseError(const JSONLocation& obj_loc,
+JSONRefErrorLogger RapidJSONUtils::createJsonParseError(const JSONLocation& objLoc,
                                                         std::string&& errStr) {
   return JSONRefErrorLogger(
-      obj_loc.getRenderSessionRef(), obj_loc.getPathRef(), std::move(errStr));
+      objLoc.getRenderSessionRef(), objLoc.getPathRef(), std::move(errStr));
 }
 
 JSONRefErrorLogger RapidJSONUtils::createJsonParseError(
-    const QueryRendererContext& ctx,
-    const rapidjson::Pointer& obj_path,
+    const RenderSession& renderSession,
+    const rapidjson::Pointer& objPath,
     std::string&& errStr) {
-  return JSONRefErrorLogger(ctx.getRenderSession(), obj_path, std::move(errStr));
+  return JSONRefErrorLogger(renderSession, objPath, std::move(errStr));
 }
 
-QueryDataType RapidJSONUtils::getDataTypeFromJSONObj(const JSONLocation& obj_loc,
+QueryDataType RapidJSONUtils::getDataTypeFromJSONObj(const JSONLocation& objLoc,
                                                      bool supportString) {
-  return getAnyDataFromJSONObj(obj_loc, supportString).getType();
+  return getAnyDataFromJSONObj(objLoc, supportString).getType();
 }
 
-AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const JSONLocation& obj_loc,
+AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const JSONLocation& objLoc,
                                                   bool supportString) {
   AnyDataType rtn;
-  const auto& obj = obj_loc.getValueRef();
+  const auto& obj = objLoc.getValueRef();
   rapidjson::Type type = obj.GetType();
   int enumVal;
 
@@ -123,7 +181,7 @@ AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const JSONLocation& obj_loc,
         }
       } else {
         THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-            obj_loc, "RapidJSON number type is not supported."));
+            objLoc, "RapidJSON number type is not supported."));
       }
       break;
     case rapidjson::kStringType: {
@@ -138,7 +196,7 @@ AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const JSONLocation& obj_loc,
         rtn.set(QueryDataType::SYMBOL_SHAPE_ENUM, enumVal);
       } else {
         THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-            obj_loc, "non-color or non-symbol shape strings are not a supported type."));
+            objLoc, "non-color or non-symbol shape strings are not a supported type."));
       }
     } break;
     case rapidjson::kTrueType:
@@ -146,8 +204,8 @@ AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const JSONLocation& obj_loc,
       rtn.set(QueryDataType::BOOL, obj.GetBool());
       break;
     default:
-      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-          obj_loc, "type from JSON is unsupported."));
+      THROW_RUNTIME_EX(
+          RapidJSONUtils::createJsonParseError(objLoc, "type from JSON is unsupported."));
   }
 
   return rtn;

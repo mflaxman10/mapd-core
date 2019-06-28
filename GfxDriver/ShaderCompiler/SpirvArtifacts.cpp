@@ -9,6 +9,7 @@
 #include "Shared/Logger.h"
 
 #include <boost/algorithm/string.hpp>
+#include <boost/filesystem.hpp>
 
 #include <pwd.h>
 #include <sys/stat.h>
@@ -18,58 +19,78 @@
 #include <functional>
 #include <iomanip>
 
+namespace filesys = boost::filesystem;
+
 namespace GfxDriver {
 
 constexpr char artifact_path_env_var[] = "OMNISCI_shader_artifact_path";
 constexpr char always_save_artifacts_env_var[] = "OMNISCI_always_save_shader_artifacts";
 
-// TODO(scb): std::filesystem and new logging framework improvements
-std::string get_artifact_path() {
+std::string get_artifact_pathname() {
   auto env = getenv(artifact_path_env_var);
   if (env != nullptr) {
-    std::string path(env);
+    filesys::path p(env);
 
     // check existence and make sure it's a directory
-    struct stat sb;
-    if (stat(path.c_str(), &sb) == 0 && S_ISDIR(sb.st_mode)) {
-      if (path.back() != '/') {
-        path.push_back('/');
-      }
-      return path;
-    } else {
-      if (shader_artifacts_enabled_in_build()) {
-        LOG(WARNING) << "\"" << artifact_path_env_var << "\""
-                     << " environment variable is set but points to an invalid location.";
-      }
-      path.clear();  // doesn't exist or it's a file
+    if (filesys::exists(p) && filesys::is_directory(p)) {
+      return p.string() + filesys::path::preferred_separator;
+    } else if (shader_artifacts_enabled_in_build()) {
+      LOG(WARNING) << "\"" << artifact_path_env_var << "\""
+                   << " environment variable is set but points to an invalid location.";
     }
   }
   return std::string();
 }
 
-static std::unordered_map<std::string, ShaderArtifactType> env_var_to_artifact_map = {
-    {"none", ShaderArtifactType::kNone},
-    {"1", ShaderArtifactType::kAll},
-    {"true", ShaderArtifactType::kAll},
-    {"all", ShaderArtifactType::kAll},
-    {"builder", ShaderArtifactType::kBuilder},
-    {"glsl", ShaderArtifactType::kGlsl},
-    {"spirv", ShaderArtifactType::kSpvBin},
-    {"spirv-dis", ShaderArtifactType::kSpvDis},
-    {"spirv-glsl", ShaderArtifactType::kSpvGlsl},
-    {"reflect", ShaderArtifactType::kSpvReflect}};
+std::string create_artifact_subdir(const std::string& subdir) {
+  std::string pname = get_artifact_pathname();
+  if (pname.empty()) {
+    LOG(WARNING)
+        << "Unable to create shader artifact subdirectory, artifact path is invalid";
+  } else {
+    filesys::path p(pname);
+    p /= subdir;
 
-ShaderArtifactType is_always_save_artifacts_enabled() {
-  auto env = getenv(always_save_artifacts_env_var);
-  if (env != nullptr) {
-    std::string env_str(env);
-    boost::algorithm::to_lower(env_str);
-    auto const itr = env_var_to_artifact_map.find(env_str);
-    if (itr != env_var_to_artifact_map.end()) {
-      return itr->second;
+    if (!filesys::exists(p)) {
+      // only allow single directory level creation
+      filesys::create_directory(p);
+    }
+
+    // final sanity check
+    if (filesys::exists(p) && filesys::is_directory(p)) {
+      return p.string() + filesys::path::preferred_separator;
     }
   }
-  return ShaderArtifactType::kNone;
+  return std::string();
+}
+
+static std::unordered_map<std::string, ShaderArtifactTypeBits> string_to_artifact_map = {
+    {"none", ShaderArtifactTypeBits::kNone},
+    {"1", ShaderArtifactTypeBits::kAll},
+    {"true", ShaderArtifactTypeBits::kAll},
+    {"all", ShaderArtifactTypeBits::kAll},
+    {"builder", ShaderArtifactTypeBits::kBuilder},
+    {"glsl", ShaderArtifactTypeBits::kGlsl},
+    {"spirv", ShaderArtifactTypeBits::kSpvBin},
+    {"spirv-dis", ShaderArtifactTypeBits::kSpvDis},
+    {"spirv-glsl", ShaderArtifactTypeBits::kSpvGlsl},
+    {"reflect", ShaderArtifactTypeBits::kSpvReflect}};
+
+ShaderArtifactTypeBits string_to_shader_artifact_type(std::string s) {
+  boost::algorithm::to_lower(s);
+  auto const itr = string_to_artifact_map.find(s);
+  if (itr != string_to_artifact_map.end()) {
+    return itr->second;
+  }
+  return ShaderArtifactTypeBits::kNone;
+}
+
+ShaderArtifactTypeBits is_always_save_artifacts_enabled() {
+  auto env = getenv(always_save_artifacts_env_var);
+  if (env != nullptr) {
+    return string_to_shader_artifact_type(env);
+  }
+  return ShaderArtifactTypeBits::kNone;
 }
 
 void write_to_file(const std::string& filename,
@@ -90,9 +111,9 @@ void write_spirv_artifacts(const std::string& glslString,
                            const spirv_t& spv,
                            const spirv_t& opt_spv,
                            const std::string& baseName,
-                           ShaderArtifactType artifacts) {
+                           ShaderArtifactTypeBits artifacts) {
   if (shader_artifacts_enabled_in_build()) {
-    std::string path = get_artifact_path();
+    std::string path = get_artifact_pathname();
     if (path.empty()) {
       LOG(WARNING) << "Unable to write spir-v artifacts, path is empty";
       return;
@@ -100,13 +121,13 @@ void write_spirv_artifacts(const std::string& glslString,
 
     std::string pathed_name = path + baseName;
 
-    if ((ShaderArtifactType::kGlsl & artifacts) && !glslString.empty()) {
+    if ((ShaderArtifactTypeBits::kGlsl & artifacts) && !glslString.empty()) {
       std::string filename(pathed_name + ".glsl");
       write_to_file(filename, false, [&](auto& file) { file << glslString; });
     }
 
     if (!spv.empty()) {
-      if (ShaderArtifactType::kSpvBin & artifacts) {
+      if (ShaderArtifactTypeBits::kSpvBin & artifacts) {
         // unoptimized spirv
         std::string filename = pathed_name + ".spv";
         write_to_file(filename, true, [&](auto& file) {
@@ -126,7 +147,7 @@ void write_spirv_artifacts(const std::string& glslString,
         }
       }
 
-      if (ShaderArtifactType::kSpvDis & artifacts) {
+      if (ShaderArtifactTypeBits::kSpvDis & artifacts) {
         // unoptimized spirv
         std::string filename = pathed_name + ".spvdis";
         write_to_file(filename, false, [&](auto& file) { spv::Disassemble(file, spv); });
@@ -139,7 +160,8 @@ void write_spirv_artifacts(const std::string& glslString,
         }
       }
 
-      if ((ShaderArtifactType::kSpvGlsl | ShaderArtifactType::kSpvReflect) & artifacts) {
+      if ((ShaderArtifactTypeBits::kSpvGlsl | ShaderArtifactTypeBits::kSpvReflect) &
+          artifacts) {
         std::string filename = pathed_name + ".spv.glsl";
 
         // Use the parser interface (demonstrate separate Parser invocation,
@@ -149,7 +171,7 @@ void write_spirv_artifacts(const std::string& glslString,
         spirv_cross::CompilerGLSL glsl(spirv_parser.get_parsed_ir());
 
         // Cross compile back to GLSL
-        if (ShaderArtifactType::kSpvGlsl & artifacts) {
+        if (ShaderArtifactTypeBits::kSpvGlsl & artifacts) {
           write_to_file(filename, false, [&](auto& file) {
             spirv_cross::CompilerGLSL::Options options;
             // These happen to be the default options. Set them anyway in case
@@ -163,7 +185,7 @@ void write_spirv_artifacts(const std::string& glslString,
         }
 
         // reflection
-        if (ShaderArtifactType::kSpvReflect & artifacts) {
+        if (ShaderArtifactTypeBits::kSpvReflect & artifacts) {
           filename = pathed_name + ".spv.reflection";
           write_to_file(
               filename, false, [&](auto& file) { write_spirv_reflection(file, glsl); });

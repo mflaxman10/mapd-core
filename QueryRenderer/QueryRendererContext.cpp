@@ -262,6 +262,13 @@ void QueryRendererContext::buildMarkShaders(
         CHECK(false);
     }
   }
+  if (_vegaMetaData && (_vegaMetaData->shaderArtifactsToSave !=
+                        GfxDriver::ShaderArtifactTypeBits::kNone)) {
+    for (auto const builder : builders) {
+      _shaderMgr.saveArtifacts(
+          *builder, _vegaMetaData->shortName, _vegaMetaData->shaderArtifactsToSave);
+    }
+  }
 }
 
 void QueryRendererContext::clearMarkShaders(BaseMark& mark) const {
@@ -691,7 +698,7 @@ void QueryRendererContext::clearAggDataForEvaluator(const std::string& evaluator
   aggMap->erase(evaluatorName);
 }
 
-std::string QueryRendererContext::getVegaMetaData() const {
+std::string QueryRendererContext::serializeToVega() const {
   rapidjson::StringBuffer s;
   rapidjson::Writer<rapidjson::StringBuffer> writer(s);
 

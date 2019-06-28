@@ -1,8 +1,9 @@
 #ifndef GFXDRIVER_SHADER_COMPILER_SPIRV_ARTIFACTS_H_
 #define GFXDRIVER_SHADER_COMPILER_SPIRV_ARTIFACTS_H_
 
-#include <string>
 #include "Types.h"
+
+#include <string>
 
 namespace GfxDriver {
 inline constexpr bool shader_artifacts_enabled_in_build() {
@@ -17,10 +18,14 @@ void write_spirv_artifacts(const std::string& glslString,
                            const spirv_t& spv,
                            const spirv_t& opt_spv,
                            const std::string& baseName,
-                           ShaderArtifactType artifacts);
+                           ShaderArtifactTypeBits artifacts);
 
-ShaderArtifactType is_always_save_artifacts_enabled();
-std::string get_artifact_path();
+ShaderArtifactTypeBits is_always_save_artifacts_enabled();
+ShaderArtifactTypeBits string_to_shader_artifact_type(std::string s);
+std::string get_artifact_pathname();
+
+// returns new path string on success or empty string on failure
+std::string create_artifact_subdir(const std::string& subdir);
 
 }  // namespace GfxDriver
 

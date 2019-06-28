@@ -154,7 +154,7 @@ void MercatorProjection::applyProjectionTransformToData(
       }
     } else {
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-          _ctx,
+          _ctx.getRenderSession(),
           coord_prop.x_prop->getJsonPath(),
           "Applying projections to mark coordinate properties \"" +
               coord_prop.x_prop->getName() + "\" (" +

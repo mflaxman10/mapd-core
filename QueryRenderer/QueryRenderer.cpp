@@ -1,5 +1,6 @@
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Enums.h>
+#include <GfxDriver/ShaderCompiler/SpirvArtifacts.h>
 
 #include "Data/QueryDataTable.h"
 #include "Data/Utils.h"
@@ -34,8 +35,6 @@ using ::GfxDriver::DeviceContext;
 using ::GfxDriver::DeviceContextShPtr;
 using ::GfxDriver::PixelFormat;
 using ::GfxDriver::GL::OpenGLContext;
-
-static const GpuId EMPTY_GPUID = 1000000000;
 
 using Array2df = ::GfxDriver::Objects::Array2d<float>;
 
@@ -90,7 +89,7 @@ QueryRenderer::QueryRenderer(CudaMgr_Namespace::CudaMgr* cudaMgr,
                                                   shaderMgr,
                                                   doHitTest,
                                                   doDepthTest))
-    , _pboGpu(EMPTY_GPUID)
+    , _pboGpu(GfxDriver::NullDeviceId)
     , _idPixelsDirty(false) {}
 
 QueryRenderer::~QueryRenderer() {
@@ -155,6 +154,9 @@ void QueryRenderer::_resizeFramebuffers(int width, int height) {
 }
 
 namespace JSONSchema_v1 {
+constexpr char kMetaProp[] = "usermeta";
+constexpr char kShortNameProp[] = "shortName";
+constexpr char kShaderArtifactsProp[] = "shaderArtifacts";
 constexpr char kDataProp[] = "data";
 constexpr char kProjProp[] = "projections";
 constexpr char kScaleProp[] = "scales";
@@ -193,33 +195,44 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
                       RapidJSONUtils::createJsonParseError(
                           root_loc, "Root object is not a JSON object."));
 
-    const auto width_loc = root_loc.getMember(JSONSchema_v1::kWidthProp);
-    RUNTIME_EX_ASSERT(
-        width_loc.isValid(),
-        RapidJSONUtils::createJsonParseError(
-            root_loc,
-            "\"" + std::string(JSONSchema_v1::kWidthProp) + "\" property is required."));
-    RUNTIME_EX_ASSERT(width_loc.isUint(),
-                      RapidJSONUtils::createJsonParseError(
-                          width_loc,
-                          "\"" + std::string(JSONSchema_v1::kWidthProp) +
-                              "\" property needs to be an unsigned integer."));
+    const auto width_loc =
+        root_loc.getMember(JSONSchema_v1::kWidthProp, JSONValueType::kUInt, true);
     size_t width = width_loc.getUint();
 
-    const auto height_loc = root_loc.getMember(JSONSchema_v1::kHeightProp);
-    RUNTIME_EX_ASSERT(
-        height_loc.isValid(),
-        RapidJSONUtils::createJsonParseError(
-            root_loc,
-            "\"" + std::string(JSONSchema_v1::kHeightProp) + "\" property is required."));
-    RUNTIME_EX_ASSERT(height_loc.isUint(),
-                      RapidJSONUtils::createJsonParseError(
-                          height_loc,
-                          "\"" + std::string(JSONSchema_v1::kHeightProp) +
-                              "\" property needs to be an unsigned integer."));
+    const auto height_loc =
+        root_loc.getMember(JSONSchema_v1::kHeightProp, JSONValueType::kUInt, true);
     size_t height = height_loc.getUint();
 
     setWidthHeight(width, height);
+
+    //
+    // Metadata
+    //
+    const auto meta_loc =
+        root_loc.getMember(JSONSchema_v1::kMetaProp, JSONValueType::kObject, false);
+
+    if (meta_loc.isValid()) {
+      auto metadata = std::make_unique<VegaMetaData>();
+
+      const auto shortname_loc = meta_loc.getMember(
+          JSONSchema_v1::kShortNameProp, JSONValueType::kString, false);
+      if (shortname_loc.isValid()) {
+        metadata->shortName = meta_loc[JSONSchema_v1::kShortNameProp].getString();
+      }
+      const auto artifacts = meta_loc.getMember(
+          JSONSchema_v1::kShaderArtifactsProp, JSONValueType::kArray, false);
+      if (artifacts.isValid()) {
+        int bits = GfxDriver::ShaderArtifactTypeBits::kNone;
+        for (size_t i = 0; i < artifacts.size(); ++i) {
+          bits |= GfxDriver::string_to_shader_artifact_type(
+              artifacts.getArrayMember(i, JSONValueType::kString).getString());
+        }
+        metadata->shaderArtifactsToSave =
+            static_cast<GfxDriver::ShaderArtifactTypeBits>(bits);
+      }
+
+      _ctx->_vegaMetaData = std::move(metadata);
+    }
 
     //
     // Data table (DataRef in context)
@@ -228,14 +241,9 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
                static_cast<size_t>(RefEventType::ALL)>
         dataEvents;
     {
-      auto data_loc = root_loc.getMember(JSONSchema_v1::kDataProp);
+      auto data_loc =
+          root_loc.getMember(JSONSchema_v1::kDataProp, JSONValueType::kArray, false);
       if (data_loc.isValid()) {
-        RUNTIME_EX_ASSERT(data_loc.isArray(),
-                          RapidJSONUtils::createJsonParseError(
-                              data_loc,
-                              "the \"" + std::string(JSONSchema_v1::kDataProp) +
-                                  "\" member must be an array."));
-
         std::unordered_set<std::string> visitedNames;
         std::unordered_set<std::string> unvisitedNames;
         std::unordered_set<std::string> sourcedNames;
@@ -367,14 +375,9 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
     std::array<std::vector<ProjectionShPtr>, static_cast<size_t>(RefEventType::ALL)>
         projectionEvents;
     {
-      auto proj_loc = root_loc.getMember(JSONSchema_v1::kProjProp);
+      auto proj_loc =
+          root_loc.getMember(JSONSchema_v1::kProjProp, JSONValueType::kArray, false);
       if (proj_loc.isValid()) {
-        RUNTIME_EX_ASSERT(proj_loc.isArray(),
-                          RapidJSONUtils::createJsonParseError(
-                              proj_loc,
-                              "the \"" + std::string(JSONSchema_v1::kProjProp) +
-                                  "\" member must be an array."));
-
         ProjectionShPtr projPtr;
         std::unordered_set<std::string> visitedNames;
         std::unordered_set<std::string> unvisitedNames;
@@ -433,14 +436,9 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
     std::array<std::vector<ScaleShPtr>, static_cast<size_t>(RefEventType::ALL)>
         scaleEvents;
     {
-      auto scale_loc = root_loc.getMember(JSONSchema_v1::kScaleProp);
+      auto scale_loc =
+          root_loc.getMember(JSONSchema_v1::kScaleProp, JSONValueType::kArray, false);
       if (scale_loc.isValid()) {
-        RUNTIME_EX_ASSERT(scale_loc.isArray(),
-                          RapidJSONUtils::createJsonParseError(
-                              scale_loc,
-                              "the \"" + std::string(JSONSchema_v1::kScaleProp) +
-                                  "\" member must be an array."));
-
         ScaleShPtr scalePtr;
         std::unordered_set<std::string> visitedNames;
         std::unordered_set<std::string> unvisitedNames;
@@ -538,14 +536,9 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
     // Marks
     //
     {
-      auto mark_loc = root_loc.getMember(JSONSchema_v1::kMarkProp);
+      auto mark_loc =
+          root_loc.getMember(JSONSchema_v1::kMarkProp, JSONValueType::kArray, false);
       if (mark_loc.isValid()) {
-        RUNTIME_EX_ASSERT(mark_loc.isArray(),
-                          RapidJSONUtils::createJsonParseError(
-                              mark_loc,
-                              "the \"" + std::string(JSONSchema_v1::kMarkProp) +
-                                  "\" member must be an array"));
-
         size_t i;
         for (i = 0; i < mark_loc.size(); ++i) {
           const auto mark_item_loc = mark_loc[i];
@@ -788,7 +781,7 @@ void QueryRenderer::_releasePbo(bool makeContextInactive) {
       (*itr)->setTableIdMapPboInactive(_pbo2wk);
     }
 
-    _pboGpu = EMPTY_GPUID;
+    _pboGpu = GfxDriver::NullDeviceId;
   }
 }
 
@@ -1992,8 +1985,8 @@ void QueryRenderer::setAggDataMap(const AggDataMap& mergedData) {
                       QueryRendererContext::DistribDataAggMode::POST_AGGREGATION);
 }
 
-std::string QueryRenderer::getVegaMetaData() const {
-  return _ctx->getVegaMetaData();
+std::string QueryRenderer::serializeToVega() const {
+  return _ctx->serializeToVega();
 }
 
 }  // namespace QueryRenderer

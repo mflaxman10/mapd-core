@@ -93,7 +93,7 @@ class QueryRenderer {
   void setAggDataMap(const AggDataMap& mergedData);
 
   // Vega serialization
-  std::string getVegaMetaData() const;
+  std::string serializeToVega() const;
 
  private:
   QueryRendererContextUqPtr _ctx;

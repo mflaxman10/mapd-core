@@ -93,7 +93,7 @@ void QueryRenderer::_clearAll(bool preserveDimensions /*=false*/) {
   _releasePbo();
   _releaseLineOrPolyBuffers();
 
-  _ctx->_clear(preserveDimensions);
+  _ctx->clear_(preserveDimensions);
 }
 
 void QueryRenderer::_resizeFramebuffers(int width, int height) {
@@ -148,14 +148,14 @@ void QueryRenderer::_initFromJSON(const std::string& configJSON, bool forceUpdat
   setWidthHeight(_ctx->getWidth(), _ctx->getHeight());
 
   // now update the data
-  _ctx->_updateConfigGpuResources();
+  _ctx->updateConfigGpuResources_();
 
   // now update the pbo, if it is active, to ensure it is in alignment
   // with the used gpus after configuration.. this must be donw
   // after the gpu resources update above.
   _updatePbo();
 
-  _ctx->_postJSONUpdate();
+  _ctx->postJSONUpdate_();
 }
 
 void QueryRenderer::setWidthHeight(size_t width, size_t height) {
@@ -163,7 +163,7 @@ void QueryRenderer::setWidthHeight(size_t width, size_t height) {
       width >= 0 && height >= 0,
       std::string(_ctx->getRenderSession()) + ": Cannot set a negative width/height.");
 
-  _ctx->_setWidthHeight(width, height);
+  _ctx->setWidthHeight_(width, height);
   _resizeFramebuffers(width, height);
 
   if (_ctx->doHitTest()) {
@@ -254,7 +254,7 @@ void QueryRenderer::unsetQueryExecutionParams() {
 }
 
 void QueryRenderer::_update() {
-  _ctx->_update();
+  _ctx->update_();
 }
 
 void QueryRenderer::_createPbo(const std::set<GpuId>& usedGpus,
@@ -346,7 +346,7 @@ void QueryRenderer::_updatePbo() {
 void QueryRenderer::_releaseLineOrPolyBuffers() {
   // first tell all the data tables to release their shared ptrs to any
   // line/poly buffers, so that they are then ONLY owned by their pools
-  for (auto dataPtr : _ctx->_dataTableMap) {
+  for (auto dataPtr : _ctx->dataTableMap_) {
     auto ldtPtr = std::dynamic_pointer_cast<SqlQueryLineDataTableJSON>(dataPtr);
     if (ldtPtr) {
       ldtPtr->_cleanupGpuResources();
@@ -384,8 +384,8 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
   std::set<GpuId> passGpus;
 
   // FIXME(scb): Replace all Scale with ScaleAccumRender throughout
-  for (size_t i = 0; i < ctx._markConfigs.size(); ++i) {
-    currAccumScale = ctx._markConfigs[i]->getAccumulatorScale();
+  for (size_t i = 0; i < ctx.markConfigs_.size(); ++i) {
+    currAccumScale = ctx.markConfigs_[i]->getAccumulatorScale();
     if (activeAccumScale) {
       if (activeAccumScale != currAccumScale) {
         // finish the accumulation by running the blending pass
@@ -472,7 +472,7 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
 
       // TODO(croot): only draw geom on this gpu if the geom is configured to use
       // this gpu
-      if (ctx.drawMark(*ctx._markConfigs[i], deviceContext)) {
+      if (ctx.drawMark(*ctx.markConfigs_[i], deviceContext)) {
         passGpus.insert(gpuId);
       }
 
@@ -1427,11 +1427,11 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
 }
 
 std::string QueryRenderer::getVegaTableNameFromIndex(const int8_t dataId) const {
-  if (dataId < 0 || static_cast<size_t>(dataId) >= _ctx->_dataTableMap.size()) {
+  if (dataId < 0 || static_cast<size_t>(dataId) >= _ctx->dataTableMap_.size()) {
     return "";
   }
 
-  return _ctx->_dataTableMap[dataId]->getName();
+  return _ctx->dataTableMap_[dataId]->getName();
 }
 
 QueryDataTableBaseType QueryRenderer::getVegaTableTypeWithTableId(
@@ -1445,8 +1445,8 @@ QueryDataTableBaseType QueryRenderer::getVegaTableTypeWithTableId(
   // over them all shouldn't be a big deal for now.
   QueryDataTableBaseType baseType = QueryDataTableBaseType::UNSUPPORTED;
   std::for_each(
-      _ctx->_dataTableMap.begin(),
-      _ctx->_dataTableMap.end(),
+      _ctx->dataTableMap_.begin(),
+      _ctx->dataTableMap_.end(),
       [&](const auto& dataTablePtr) {
         auto sqlTablePtr = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(dataTablePtr);
         if (sqlTablePtr && sqlTablePtr->getPrimaryTableId() == tableId) {
@@ -1493,7 +1493,7 @@ void QueryRenderer::applyProjectionTransforms() const {
   // case where two marks with different projections reference the same data (not allowed,
   // for now)
 
-  for (auto const& mark : _ctx->_markConfigs) {
+  for (auto const& mark : _ctx->markConfigs_) {
     if (mark->hasProjection()) {
       const auto data_ptr = mark->getDataPtr();
       CHECK(data_ptr);

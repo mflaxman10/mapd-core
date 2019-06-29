@@ -33,8 +33,8 @@ class QueryRenderer {
   ~QueryRenderer();
 
   // Context
-  const QueryRendererContext& getContext() const { return *_ctx; }
-  QueryRendererContext& getContextNonConst() { return *_ctx; }
+  const QueryRendererContext& getContext() const { return *ctx_; }
+  QueryRendererContext& getContextNonConst() { return *ctx_; }
 
   // Resizes framebuffers and hit test buffers.
   // TODO(scb): argument to be made for QRC owning the public API
@@ -89,51 +89,51 @@ class QueryRenderer {
   std::string serializeToVega() const;
 
  private:
-  QueryRendererContextUqPtr _ctx;
+  QueryRendererContextUqPtr ctx_;
 
   // Id buffers for hit-testing
-  GpuId _pboGpu;
-  QueryIdMapPixelBufferUIntShPtr _pbo1A;  // need a pbo for each of the id buffers
-  QueryIdMapPixelBufferUIntWkPtr _pbo1Awk;
+  GpuId pboGpu_;
+  QueryIdMapPixelBufferUIntShPtr pbo1A_;  // need a pbo for each of the id buffers
+  QueryIdMapPixelBufferUIntWkPtr pbo1Awk_;
   QueryIdMapPixelBufferUIntShPtr
-      _pbo1B;  // The row id is a 64-bit int, so its packed into 2 32-bit textures
-  QueryIdMapPixelBufferUIntWkPtr _pbo1Bwk;
-  QueryIdMapPixelBufferIntShPtr _pbo2;  // id buffers - this is for the table id
-  QueryIdMapPixelBufferIntWkPtr _pbo2wk;
+      pbo1B_;  // The row id is a 64-bit int, so its packed into 2 32-bit textures
+  QueryIdMapPixelBufferUIntWkPtr pbo1Bwk_;
+  QueryIdMapPixelBufferIntShPtr pbo2_;  // id buffers - this is for the table id
+  QueryIdMapPixelBufferIntWkPtr pbo2wk_;
 
   using Array2dui = ::GfxDriver::Objects::Array2d<uint32_t>;
   using Array2di = ::GfxDriver::Objects::Array2d<int32_t>;
 
-  bool _idPixelsDirty;
-  std::shared_ptr<Array2dui> _id1APixels;
-  std::shared_ptr<Array2dui> _id1BPixels;
-  std::shared_ptr<Array2di> _id2Pixels;
+  bool idPixelsDirty_;
+  std::shared_ptr<Array2dui> id1APixels_;
+  std::shared_ptr<Array2dui> id1BPixels_;
+  std::shared_ptr<Array2di> id2Pixels_;
 
-  void _clearAll(bool preserveDimensions = false);
+  void clearAll_(bool preserveDimensions = false);
 
-  void _initFromJSON(const std::string& configJSON, bool forceUpdate = false);
-  void _resizeFramebuffers(int width, int height);
+  void initFromJSON_(const std::string& configJSON, bool forceUpdate = false);
+  void resizeFramebuffers_(int width, int height);
 
-  void _update();
-  void _createPbo(const std::set<GpuId>& usedGpus,
+  void update_();
+  void createPbo_(const std::set<GpuId>& usedGpus,
                   int width = -1,
                   int height = -1,
                   bool makeContextInactive = false);
-  void _releasePbo(bool makeContextInactive = false);
-  void _updatePbo();
+  void releasePbo_(bool makeContextInactive = false);
+  void updatePbo_();
 
-  void _releaseLineOrPolyBuffers();
+  void releaseLineOrPolyBuffers_();
 
-  void _render(const std::set<GpuId>& usedGpus,
+  void render_(const std::set<GpuId>& usedGpus,
                const bool inactivateDeviceOnThread = true);
 
-  bool _updateIdBuffers();
+  bool updateIdBuffers_();
   std::tuple<std::shared_ptr<Array2dui>,
              std::shared_ptr<Array2dui>,
              std::shared_ptr<Array2di>>
-  _getIdBuffers();
+  getIdBuffers_();
 
-  QueryFramebuffer* _runAntialiasingPass(const RootPerGpuDataUqPtr& gpuData,
+  QueryFramebuffer* runAntialiasingPass_(const RootPerGpuDataUqPtr& gpuData,
                                          QueryFramebuffer& rndrFbo);
 
   friend class QueryRendererContext;

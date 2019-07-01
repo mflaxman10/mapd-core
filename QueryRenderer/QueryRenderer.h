@@ -89,9 +89,12 @@ class QueryRenderer {
   std::string serializeToVega() const;
 
  private:
+  // Rendered 'scene' for this render session. This should be safely removable.
   QueryRendererContextUqPtr ctx_;
 
-  // Id buffers for hit-testing
+  // Id buffers for hit-testing for this render session
+  // TODO(scb): Factor this out into a wrapper class and move it to RenderSession.
+  // This should allow
   GpuId pboGpu_;
   QueryIdMapPixelBufferUIntShPtr pbo1A_;  // need a pbo for each of the id buffers
   QueryIdMapPixelBufferUIntWkPtr pbo1Awk_;
@@ -128,13 +131,11 @@ class QueryRenderer {
                const bool inactivateDeviceOnThread = true);
 
   bool updateIdBuffers_();
-  std::tuple<std::shared_ptr<Array2dui>,
-             std::shared_ptr<Array2dui>,
-             std::shared_ptr<Array2di>>
-  getIdBuffers_();
 
-  QueryFramebuffer* runAntialiasingPass_(const RootPerGpuDataUqPtr& gpuData,
+  QueryFramebuffer* runAntialiasingPass_(RootPerGpuData* gpuData,
                                          QueryFramebuffer& rndrFbo);
+
+  RootPerGpuData* getPerGpuData_(const ::QueryRenderer::GpuId);
 
   friend class QueryRendererContext;
   friend class QueryRenderCompositor;

@@ -258,38 +258,39 @@ void QueryRenderer::update_() {
   ctx_->update_();
 }
 
+RootPerGpuData* QueryRenderer::getPerGpuData_(const ::QueryRenderer::GpuId gpuId) {
+  auto& qrm_root_per_gpu_data = ctx_->getRootGpuCache().getRootPerGpuData();
+  auto per_gpu_data_itr = qrm_root_per_gpu_data.find(gpuId);
+  if (per_gpu_data_itr != qrm_root_per_gpu_data.end()) {
+    return (*per_gpu_data_itr).get();
+  }
+  return nullptr;
+}
+
 void QueryRenderer::createPbo_(const std::set<GpuId>& usedGpus,
                                int width,
                                int height,
                                bool makeContextInactive) {
   CHECK(!pbo1A_ && !pbo1B_ && !pbo2_);
+  if (!usedGpus.empty()) {
+    auto gpu_id = usedGpus.size() == 1 ? *usedGpus.begin()
+                                       : ctx_->getRootGpuCache().getCompositorGpuId();
+    auto per_gpu_data = getPerGpuData_(gpu_id);
+    if (per_gpu_data) {
+      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
+          &per_gpu_data->getDeviceContext(), makeContextInactive);
 
-  auto gpu_itr = usedGpus.begin();
-  if (gpu_itr != usedGpus.end()) {
-    auto& qrm_root_cache = ctx_->getRootGpuCache();
-    auto& qrm_root_per_gpu_data = qrm_root_cache.getRootPerGpuData();
-    auto per_gpu_data_itr = qrm_root_per_gpu_data.find(*gpu_itr);
-    CHECK(per_gpu_data_itr != qrm_root_per_gpu_data.end());
+      auto width_to_use = (width < 0 ? ctx_->getWidth() : width);
+      auto height_to_use = (height < 0 ? ctx_->getHeight() : height);
+      pbo1Awk_ = per_gpu_data->getInactiveRowIdMapPbo(width_to_use, height_to_use);
+      pbo1A_ = pbo1Awk_.lock();
+      pbo1Bwk_ = per_gpu_data->getInactiveRowIdMapPbo(width_to_use, height_to_use);
+      pbo1B_ = pbo1Bwk_.lock();
+      pbo2wk_ = per_gpu_data->getInactiveTableIdMapPbo(width_to_use, height_to_use);
+      pbo2_ = pbo2wk_.lock();
 
-    if (usedGpus.size() > 1) {
-      per_gpu_data_itr = qrm_root_per_gpu_data.find(qrm_root_cache.getCompositorGpuId());
-      CHECK(per_gpu_data_itr != qrm_root_per_gpu_data.end());
+      pboGpu_ = per_gpu_data->getGpuId();
     }
-    auto& per_gpu_data = *per_gpu_data_itr;
-
-    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&per_gpu_data->getDeviceContext(),
-                                                       makeContextInactive);
-
-    auto width_to_use = (width < 0 ? ctx_->getWidth() : width);
-    auto height_to_use = (height < 0 ? ctx_->getHeight() : height);
-    pbo1Awk_ = per_gpu_data->getInactiveRowIdMapPbo(width_to_use, height_to_use);
-    pbo1A_ = pbo1Awk_.lock();
-    pbo1Bwk_ = per_gpu_data->getInactiveRowIdMapPbo(width_to_use, height_to_use);
-    pbo1B_ = pbo1Bwk_.lock();
-    pbo2wk_ = per_gpu_data->getInactiveTableIdMapPbo(width_to_use, height_to_use);
-    pbo2_ = pbo2wk_.lock();
-
-    pboGpu_ = per_gpu_data->getGpuId();
   }
 }
 
@@ -330,11 +331,9 @@ void QueryRenderer::updatePbo_() {
     bool should_delete_pbo =
         (!gpu_ids.size() || (gpu_ids.size() == 1 && pboGpu_ != *gpu_ids.begin()));
     if (!should_delete_pbo && gpu_ids.size() > 1) {
-      auto& qrm_root_cache = ctx_->getRootGpuCache();
-      auto& qrm_root_per_gpu_data = qrm_root_cache.getRootPerGpuData();
-      auto per_gpu_data = qrm_root_per_gpu_data.find(pboGpu_);
-      CHECK(per_gpu_data != qrm_root_per_gpu_data.end());
-      if (qrm_root_cache.getCompositorGpuId() != pboGpu_) {
+      auto per_gpu_data = getPerGpuData_(pboGpu_);
+      CHECK(per_gpu_data);
+      if (ctx_->getRootGpuCache().getCompositorGpuId() != pboGpu_) {
         should_delete_pbo = true;
       }
     }
@@ -417,6 +416,9 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmRootPerGpuData,
 
     gpu_cnt = 0;
     for (auto gpu_id : usedGpus) {
+      // TODO(scb): is qrmRootPerGpuData always ==
+      // ctx_->getRootGpuCache().getRootPerGpuData()?
+
       auto per_gpu_data_itr = qrmRootPerGpuData.find(gpu_id);
       CHECK(per_gpu_data_itr != qrmRootPerGpuData.end());
       auto& per_gpu_data = *per_gpu_data_itr;
@@ -559,18 +561,15 @@ void QueryRenderer::render_(const std::set<GpuId>& usedGpus,
 
     int num_gpus_to_render = usedGpus.size();
     if (num_gpus_to_render) {
-      auto& qrm_root_cache = ctx_->getRootGpuCache();
-      auto& qrm_root_per_gpu_data = qrm_root_cache.getRootPerGpuData();
-      auto per_gpu_data_itr = qrm_root_per_gpu_data.find((*usedGpus.begin()));
-      CHECK(per_gpu_data_itr != qrm_root_per_gpu_data.end());
-      auto& per_gpu_data = *per_gpu_data_itr;
+      auto per_gpu_data = getPerGpuData_(*usedGpus.begin());
+      CHECK(per_gpu_data != nullptr);
       if (num_gpus_to_render == 1) {
         auto gl_context =
             OpenGLContext::getGLFromDevice(per_gpu_data->getDeviceContext());
         auto used_fbo = per_gpu_data->getRenderFramebuffer();
         CHECK(used_fbo);
         QueryRenderer::renderPasses(
-            qrm_root_per_gpu_data,
+            ctx_->getRootGpuCache().getRootPerGpuData(),
             *ctx_,
             {per_gpu_data->getGpuId()},
             nullptr,
@@ -603,17 +602,14 @@ void QueryRenderer::render_(const std::set<GpuId>& usedGpus,
           used_fbo->copyTableIdBufferToPbo(pbo2_);
         }
       } else {
-        auto comp_gpu_id = qrm_root_cache.getCompositorGpuId();
-        if (comp_gpu_id != per_gpu_data->getGpuId()) {
-          per_gpu_data_itr = qrm_root_per_gpu_data.find(comp_gpu_id);
-          CHECK(per_gpu_data_itr != qrm_root_per_gpu_data.end());
-        }
-
-        auto compositor = qrm_root_cache.getCompositorPtr();
+        auto comp_per_gpu_data =
+            getPerGpuData_(ctx_->getRootGpuCache().getCompositorGpuId());
+        CHECK(comp_per_gpu_data);
+        auto compositor = ctx_->getRootGpuCache().getCompositorPtr();
         CHECK(compositor);
 
         auto used_fbo = compositor->render(this, usedGpus);
-        auto aa_fbo = runAntialiasingPass_(*per_gpu_data_itr, *used_fbo);
+        auto aa_fbo = runAntialiasingPass_(comp_per_gpu_data, *used_fbo);
         if (used_fbo->getNumSamples() > 1) {
           used_fbo = aa_fbo;
         }
@@ -649,7 +645,7 @@ void QueryRenderer::render_(const std::set<GpuId>& usedGpus,
   }
 }
 
-QueryFramebuffer* QueryRenderer::runAntialiasingPass_(const RootPerGpuDataUqPtr& gpuData,
+QueryFramebuffer* QueryRenderer::runAntialiasingPass_(RootPerGpuData* gpuData,
                                                       QueryFramebuffer& rndrFbo) {
   auto aa_pass = gpuData->getSMAAPassPtr();
   auto gl_context = OpenGLContext::getGLFromDevice(gpuData->getDeviceContext());
@@ -673,11 +669,10 @@ QueryFramebuffer* QueryRenderer::runAntialiasingPass_(const RootPerGpuDataUqPtr&
 
 namespace {
 
-std::shared_ptr<uint8_t> getConcatenatedColorSampleBuffers(
-    const RootPerGpuDataUqPtr& gpuData,
-    QueryFramebuffer& rndrFbo,
-    int width,
-    int height) {
+std::shared_ptr<uint8_t> getConcatenatedColorSampleBuffers(const RootPerGpuData* gpuData,
+                                                           QueryFramebuffer& rndrFbo,
+                                                           int width,
+                                                           int height) {
   auto num_samples = rndrFbo.getNumSamples();
   CHECK_GT(num_samples, 1u);
 
@@ -736,9 +731,7 @@ RawRenderData QueryRenderer::renderRawData() {
       QueryFramebuffer* final_id_fbo = nullptr;
 
       if (num_gpus_to_render == 1) {
-        auto per_gpu_data_itr = qrm_root_per_gpu_data.find((*used_gpus.begin()));
-        CHECK(per_gpu_data_itr != qrm_root_per_gpu_data.end());
-        auto& per_gpu_data = *per_gpu_data_itr;
+        auto per_gpu_data = getPerGpuData_(*used_gpus.begin());
         const auto& device_context = per_gpu_data->getDeviceContext();
 
         auto render_fbo = per_gpu_data->getRenderFramebuffer();
@@ -888,11 +881,7 @@ RawRenderData QueryRenderer::renderRawData() {
               }
             });
       } else {
-        auto comp_gpu_id = qrm_root_cache.getCompositorGpuId();
-        auto comp_gpu_data_itr = qrm_root_per_gpu_data.find(comp_gpu_id);
-        CHECK(comp_gpu_data_itr != qrm_root_per_gpu_data.end());
-        auto& comp_gpu_data = *comp_gpu_data_itr;
-
+        auto comp_gpu_data = getPerGpuData_(qrm_root_cache.getCompositorGpuId());
         auto compositor = qrm_root_cache.getCompositorPtr();
         CHECK(compositor);
 
@@ -1089,14 +1078,10 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
     // TODO(scb): should we ever be able to even get here if numGpus < 1?
     int num_gpus = used_gpus.size();
     if (num_gpus) {
-      auto& qrm_root_cache = ctx_->getRootGpuCache();
-      auto& qrm_root_per_gpu_data = qrm_root_cache.getRootPerGpuData();
       if (num_gpus > 1) {
-        auto comp_gpu_id = qrm_root_cache.getCompositorGpuId();
-        auto comp_gpu_data_itr = qrm_root_per_gpu_data.find(comp_gpu_id);
-        CHECK(comp_gpu_data_itr != qrm_root_per_gpu_data.end());
-        auto& comp_gpu_data = *comp_gpu_data_itr;
-
+        auto& qrm_root_cache = ctx_->getRootGpuCache();
+        auto comp_gpu_data = getPerGpuData_(qrm_root_cache.getCompositorGpuId());
+        CHECK(comp_gpu_data);
         auto compositor = qrm_root_cache.getCompositorPtr();
         CHECK(compositor);
 
@@ -1111,9 +1096,8 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
           pixels = compositor->readColorBuffer(0, 0, width, height);
         }
       } else {
-        auto per_gpu_data_itr = qrm_root_per_gpu_data.find(*used_gpus.begin());
-        CHECK(per_gpu_data_itr != qrm_root_per_gpu_data.end());
-        auto& per_gpu_data = *per_gpu_data_itr;
+        auto per_gpu_data = getPerGpuData_(*used_gpus.begin());
+        CHECK(per_gpu_data);
         const auto& deviceContext = per_gpu_data->getDeviceContext();
         auto aa_fbo = per_gpu_data->getAntiAliasingFramebuffer();
         if (!aa_fbo) {
@@ -1204,10 +1188,8 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
 
     if (width > 0 && height > 0) {
       if (buffers.size()) {
-        auto& qrm_root_per_gpu_data = qrm_root_cache.getRootPerGpuData();
-        auto per_gpu_data_itr = qrm_root_per_gpu_data.find(device_context.getGpuId());
-        CHECK(per_gpu_data_itr != qrm_root_per_gpu_data.end());
-        auto& per_gpu_data = *per_gpu_data_itr;
+        auto per_gpu_data = getPerGpuData_(device_context.getGpuId());
+        CHECK(per_gpu_data);
 
         ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
             &device_context,

@@ -8,6 +8,7 @@
 #ifndef KAFKA_H
 #define KAFKA_H
 
+#include <librdkafka/rdkafkacpp.h>
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -17,7 +18,6 @@
 #include <vector>
 #include "../MapDHandler.h"
 #include "Shared/mapd_shared_ptr.h"
-#include "rdkafkacpp.h"
 
 static const int32_t MSG_EXECUTE_SQL{1};
 static const int32_t MSG_CREATE_FRONTEND_VIEW{2};

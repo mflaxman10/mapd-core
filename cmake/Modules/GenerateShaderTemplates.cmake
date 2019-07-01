@@ -7,7 +7,7 @@ function(generateShaderTemplates scriptsDir shaderManifest outputDir outputLib)
 
   list(APPEND GEN_CPP_COMMAND --spirv-experimental)
 
-  message(STATUS "Configuring shader template generator")
+  message(VERBOSE "Configuring shader template generator")
 
   execute_process(
     COMMAND ${GEN_CPP_COMMAND} --print-dependencies

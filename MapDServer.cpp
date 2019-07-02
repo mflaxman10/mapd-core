@@ -299,18 +299,18 @@ class MapDProgramOptions {
 #ifdef HAVE_RENDERING
   bool enable_rendering = true;
   bool enable_spirv = true;
-  bool enable_auto_clear_render_mem = false;
 #else
   bool enable_rendering = false;
   bool enable_spirv = false;
-  bool enable_auto_clear_render_mem = false;
 #endif  // HAVE_RENDERING
+  bool enable_auto_clear_render_mem = false;
+  int render_oom_retry_threshold = 0;  // in milliseconds
+  size_t render_mem_bytes = 500000000;
+  size_t render_poly_cache_bytes = 300000000;
+
   bool enable_watchdog = true;
   bool enable_dynamic_watchdog = false;
   unsigned dynamic_watchdog_time_limit = 10000;
-
-  size_t render_mem_bytes = 500000000;
-  size_t render_poly_cache_bytes = 300000000;
 
   /**
    * Can be used to override the number of gpus detected on the system
@@ -574,6 +574,20 @@ void MapDProgramOptions::fillOptions() {
       "render-poly-cache-bytes",
       po::value<size_t>(&render_poly_cache_bytes)->default_value(render_poly_cache_bytes),
       "Size of memory reserved for polygon rendering, in bytes.");
+  help_desc.add_options()(
+      "enable-auto-clear-render-mem",
+      po::value<bool>(&enable_auto_clear_render_mem)
+          ->default_value(enable_auto_clear_render_mem)
+          ->implicit_value(true),
+      "Enable auto clearing of render memory on OutOfGpuMemory errors.");
+  help_desc.add_options()(
+      "render-oom-retry-threshold",
+      po::value<int>(&render_oom_retry_threshold)
+          ->default_value(render_oom_retry_threshold),
+      "If enable-auto-clear-render-mem is true, a retry of the render command can be "
+      "performed after an OutOfGpuMemoryError exception. A retry will only occur if the "
+      "first run took less than the threshold set here (in milliseconds). A value of 0 "
+      "will disable retries on render OOM.");
 #endif  // HAVE_RENDERING
 #ifdef MAPD_EDITION_EE
   help_desc.add_options()("license",
@@ -727,12 +741,6 @@ void MapDProgramOptions::fillAdvancedOptions() {
       "enable-spirv",
       po::value<bool>(&enable_spirv)->default_value(enable_spirv)->implicit_value(true),
       "Enable using Spir-V for renderer shaders.");
-  developer_desc.add_options()(
-      "enable-auto-clear-render-mem",
-      po::value<bool>(&enable_auto_clear_render_mem)
-          ->default_value(enable_auto_clear_render_mem)
-          ->implicit_value(true),
-      "Enable auto clearing of render memory on OutOfGpuMemory errors.");
 #endif  // HAVE_RENDERING
   developer_desc.add_options()("enable-window-functions",
                                po::value<bool>(&g_enable_window_functions)
@@ -1208,6 +1216,7 @@ int main(int argc, char** argv) {
                                      prog_config_opts.enable_rendering,
                                      prog_config_opts.enable_spirv,
                                      prog_config_opts.enable_auto_clear_render_mem,
+                                     prog_config_opts.render_oom_retry_threshold,
                                      prog_config_opts.render_mem_bytes,
                                      prog_config_opts.render_poly_cache_bytes,
                                      prog_config_opts.num_gpus,

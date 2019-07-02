@@ -1,7 +1,6 @@
 #include "RenderQueryExecuteTypes.h"
 #include <QueryEngine/RelAlgExecutor.h>
 #include <Shared/Compressor.h>
-#include <ThriftHandler/ee/MapDRenderHandler.h>
 
 #define LOG_COMPRESSOR_TIMES_AND_RATIO 0
 

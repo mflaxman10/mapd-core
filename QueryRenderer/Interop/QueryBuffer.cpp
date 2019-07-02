@@ -344,9 +344,20 @@ CUgraphicsResource QueryBuffer::_getCudaGraphicsResource() {
 
 void QueryBuffer::_mapCudaGraphicsResource(CUgraphicsResource& rsrc) {
   if (_mappedCudaResources.find(rsrc) == _mappedCudaResources.end()) {
-    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuGraphicsMapResources(1, &rsrc, 0),
-                                      _getGpuId(),
-                                      "mapping query buffer " + std::string(*this));
+    CUresult result = cuGraphicsMapResources(1, &rsrc, 0);
+
+    if (result == CUDA_ERROR_UNKNOWN || result == CUDA_ERROR_NOT_SUPPORTED) {
+      throw gfx::OutOfGpuMemoryError(
+          "Cuda error code=" + std::to_string(result) +
+          ", CUDA_ERROR_UNKNOWN/CUDA_ERROR_NOT_SUPPORTED mapping buffer to cuda, "
+          "possibly not enough gpu "
+          "memory available for the requested buffer size of " +
+          std::to_string(_bufRsrc->getNumBytes()) + " bytes.");
+    }
+
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
+        result, _getGpuId(), "mapping query buffer " + std::string(*this));
+
     _mappedCudaResources.insert(rsrc);
   }  // already mapped otherwise
 }

@@ -24,6 +24,7 @@
 #ifndef MAPDRENDERHANDLER_H_
 #define MAPDRENDERHANDLER_H_
 
+#include <exception>
 #include "../MapDHandler.h"
 #include "Shared/MapDParameters.h"
 
@@ -35,6 +36,48 @@ class MapDRenderHandler {
  public:
   ~MapDRenderHandler();
 
+#ifdef HAVE_RENDERING
+  template <class UnaryFunction>
+  static decltype(auto) check_oom(MapDRenderHandler& render_handler, UnaryFunction f) {
+    try {
+      return f();
+    } catch (GfxDriver::OutOfGpuMemoryError& e) {
+      if (render_handler.enable_auto_clear_render_mem_) {
+        // auto clear gpu memory - assumes lock is acquired on the
+        // QueryRenderManager::_renderMtx mutex
+        LOG(INFO) << "Caught an out-of-gpu-memory error in the renderer. The gpu memory "
+                     "consumed by the renderer will be purged.";
+        render_handler.clear_gpu_memory_impl();
+      }
+      std::rethrow_exception(std::current_exception());
+    }
+  }
+
+  template <class UnaryFunction>
+  static decltype(auto) check_oom_w_retry(MapDRenderHandler& render_handler,
+                                          UnaryFunction f) {
+    auto timer = timer_start();
+    try {
+      return check_oom(render_handler, std::move(f));
+    } catch (GfxDriver::OutOfGpuMemoryError& e) {
+      if (render_handler.enable_auto_clear_render_mem_) {
+        // do a single retry if the query took less than configured threshold (in ms)
+        auto time_ms = timer_stop(timer);
+        if (time_ms < render_handler.render_oom_retry_threshold_) {
+          LOG(INFO) << "Caught an out-of-gpu-memory error \"" << e.what()
+                    << "\" while trying to render the vega. Attempting a single retry.";
+          return check_oom(render_handler, std::move(f));
+        }
+        LOG(INFO) << "Caught an out-of-gpu-memory error while trying to render the "
+                     "vega but didn't retry because it took "
+                  << time_ms << "ms on the first attempt. Retry threshold is "
+                  << render_handler.render_oom_retry_threshold_ << "ms.";
+      }
+      std::rethrow_exception(std::current_exception());
+    }
+  }
+#endif
+
  private:
   MapDRenderHandler(MapDHandler* mapd_handler,
                     const size_t render_mem_bytes,
@@ -43,6 +86,7 @@ class MapDRenderHandler {
                     const int start_gpu,
                     const bool enable_spirv,
                     const bool enable_auto_clear_render_mem,
+                    const int render_oom_retry_threshold,
                     const MapDParameters mapd_parameters);
 
   void disconnect(const TSessionId& session);
@@ -90,6 +134,7 @@ class MapDRenderHandler {
   std::mutex render_mutex_;
   MapDHandler* mapd_handler_;
   const bool enable_auto_clear_render_mem_;
+  const int render_oom_retry_threshold_;
   MapDParameters mapd_parameters_;
 #ifdef HAVE_RENDERING
   std::unique_ptr<::QueryRenderer::QueryRenderManager> render_manager_;

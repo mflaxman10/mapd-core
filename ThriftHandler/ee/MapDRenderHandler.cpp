@@ -627,9 +627,11 @@ MapDRenderHandler::MapDRenderHandler(MapDHandler* mapd_handler,
                                      const int start_gpu,
                                      const bool enable_spirv,
                                      const bool enable_auto_clear_render_mem,
+                                     const int render_oom_retry_threshold,
                                      const MapDParameters mapd_parameters)
     : mapd_handler_(mapd_handler)
     , enable_auto_clear_render_mem_(enable_auto_clear_render_mem)
+    , render_oom_retry_threshold_(render_oom_retry_threshold)
     , mapd_parameters_(mapd_parameters) {
 #ifdef HAVE_RENDERING
   CHECK(mapd_handler_);
@@ -702,8 +704,6 @@ void MapDRenderHandler::render_vega(
               << " (ms), Total Render: " << _return.render_time_ms << " (ms)";
   };
 
-  QueryRenderer::RenderRequestInfo render_request_info;
-
   CHECK(session_info);
   const auto& cat = session_info->getCatalog();
   auto executor = Executor::getExecutor(cat.getCurrentDB().dbId,
@@ -771,7 +771,7 @@ void MapDRenderHandler::render_vega(
             (is_notpolyline_render ? nullptr : query_data_layout));
       };
 
-  try {
+  auto render_request_info = check_oom_w_retry(*this, [&] {
     // NOTE: need to put the render_info in this try block so that it is properly
     // destroyed before exception handling. This is to ensure that the render_allocator
     // unmaps its buffers beforehand as cleanly as possible.
@@ -779,7 +779,7 @@ void MapDRenderHandler::render_vega(
 
     if (leaf_aggregator.leafCount() > 0) {
 #ifdef MAPD_EDITION_EE
-      render_request_info = leaf_aggregator.render(
+      return leaf_aggregator.render(
           vega_json,
           nonce,
           executor.get(),
@@ -830,13 +830,13 @@ void MapDRenderHandler::render_vega(
               render_timer.query_execution_time_ms += execution_time;
 
               if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::LINES) {
-                // For lines, we force all queries to be non-in-situ, but in distributed,
-                // we still render non-agg queries directly on the leaves. So, in order
-                // for hit-testing to work appropriately, we need to tell the caller that
-                // there were results, and that it didn't run in-situ but it could run
-                // in-situ. This will store the empty results in the query cache for
-                // hit-testing which can then be appropriately handled in
-                // get_result_row_for_pixel.
+                // For lines, we force all queries to be non-in-situ, but in
+                // distributed, we still render non-agg queries directly on the leaves.
+                // So, in order for hit-testing to work appropriately, we need to tell
+                // the caller that there were results, and that it didn't run in-situ
+                // but it could run in-situ. This will store the empty results in the
+                // query cache for hit-testing which can then be appropriately handled
+                // in get_result_row_for_pixel.
                 return QueryRenderer::RenderQueryExecuteData(
                     render_info->targets,
                     getReferencedTablesFromRenderInfo(*mapd_handler_,
@@ -853,8 +853,8 @@ void MapDRenderHandler::render_vega(
                     render_info->row_set_mem_owner);
               }
 
-              // TODO(croot): Improve the logic here to determine what's determined an agg
-              // query and what's not.
+              // TODO(croot): Improve the logic here to determine what's determined an
+              // agg query and what's not.
               return QueryRenderer::RenderQueryExecuteData(
                   render_info->targets,
                   getReferencedTablesFromRenderInfo(*mapd_handler_,
@@ -893,10 +893,10 @@ void MapDRenderHandler::render_vega(
           compression_level,
           true);
 #else
-      throw_distributed_render_disabled();
+        throw_distributed_render_disabled();
 #endif  // MAPD_EDITION_EE
     } else {
-      render_request_info = render_manager_->runRenderRequest(
+      return render_manager_->runRenderRequest(
           vega_json,
           executor.get(),
           render_info.get(),
@@ -961,13 +961,7 @@ void MapDRenderHandler::render_vega(
           compression_level,
           true);
     }
-  } catch (GfxDriver::OutOfGpuMemoryError& e) {
-    if (enable_auto_clear_render_mem_) {
-      // auto clear gpu memory
-      clear_gpu_memory_impl();
-    }
-    throw e;
-  }
+  });
 
   _return.execution_time_ms = render_request_info.total_execution_time_ms;
   _return.render_time_ms = render_request_info.total_render_time_ms;
@@ -1139,43 +1133,34 @@ void MapDRenderHandler::execute_next_render_step(
 
   auto merged_agg_data = ::QueryRenderer::convertThriftAggDataMap(merged_data);
 
-  try {
-    const auto step_result = ::QueryRenderer::PendingRenderClosure::executeNextStep(
-        pending_render.id, merged_agg_data);
+  auto step_result = check_oom(*this, [&] {
+    return ::QueryRenderer::PendingRenderClosure::executeNextStep(pending_render.id,
+                                                                  merged_agg_data);
+  });
 
-    if (!step_result.finished()) {
-      CHECK_EQ(boost::get<std::string>(step_result.render_request_info.renderData), "");
-      const auto map_byte_sz =
-          convertAggDataMapForThrift(_return.merge_data, step_result.merge_data);
-      if (map_byte_sz) {
-        if (map_byte_sz > MapDHandler::max_bytes_for_thrift()) {
-          throw std::runtime_error(
-              "Render aggregator data map is too big to transfer to aggregator. Data "
-              "size: " +
-              std::to_string(map_byte_sz) + " bytes. Max size: " +
-              std::to_string(MapDHandler::max_bytes_for_thrift()) + " bytes.");
-        }
-        LOG(INFO) << "Render aggregated data serialized to " << map_byte_sz
-                  << " bytes for id: " << pending_render.id;
+  if (!step_result.finished()) {
+    CHECK_EQ(boost::get<std::string>(step_result.render_request_info.renderData), "");
+    const auto map_byte_sz =
+        convertAggDataMapForThrift(_return.merge_data, step_result.merge_data);
+    if (map_byte_sz) {
+      if (map_byte_sz > MapDHandler::max_bytes_for_thrift()) {
+        throw std::runtime_error(
+            "Render aggregator data map is too big to transfer to aggregator. Data "
+            "size: " +
+            std::to_string(map_byte_sz) + " bytes. Max size: " +
+            std::to_string(MapDHandler::max_bytes_for_thrift()) + " bytes.");
       }
-    } else {
-      convert_raw_pixel_data(_return.raw_pixel_data,
-                             boost::get<::QueryRenderer::RawRenderData>(
-                                 step_result.render_request_info.renderData));
+      LOG(INFO) << "Render aggregated data serialized to " << map_byte_sz
+                << " bytes for id: " << pending_render.id;
     }
-
-    _return.execution_time_ms = step_result.render_request_info.total_execution_time_ms;
-    _return.render_time_ms = step_result.render_request_info.total_render_time_ms;
-  } catch (GfxDriver::OutOfGpuMemoryError& e) {
-    if (enable_auto_clear_render_mem_) {
-      // clear gpu memory on the leaf on an OOM error.
-      // NOTE: there is no locking here. That is because the 'start_render_query' and
-      // 'execute_next_render_step' methods are only called by the aggregator, and the
-      // aggregator acquires a lock before calling them. See: LeafAggregator::render auto
-      clear_gpu_memory_impl();
-    }
-    throw e;
+  } else {
+    convert_raw_pixel_data(_return.raw_pixel_data,
+                           boost::get<::QueryRenderer::RawRenderData>(
+                               step_result.render_request_info.renderData));
   }
+
+  _return.execution_time_ms = step_result.render_request_info.total_execution_time_ms;
+  _return.render_time_ms = step_result.render_request_info.total_render_time_ms;
 #else
   throw_distributed_render_disabled();
 #endif  // MAPD_EDITION_EE

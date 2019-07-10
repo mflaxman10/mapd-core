@@ -72,7 +72,6 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
           root_loc.getMember(JSONSchema_v1::kHeightProp, JSONValueType::kUInt, true);
       size_t height = height_loc.getUint();
 
-      // setWidthHeight(width, height);
       ctx_.setWidthHeight(width, height);
     }
 
@@ -124,11 +123,11 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
           unvisited_names.insert(kv->getNameRef());
         }
 
-        auto buildDataTable = [this, &data_events, &unvisited_names, &visited_names](
-                                  const JSONLocation& jsonLoc,
-                                  const std::string& tableName,
-                                  const QueryDataTableBaseType baseDataType,
-                                  const QueryDataTableType dataType) {
+        auto build_data_table = [this, &data_events, &unvisited_names, &visited_names](
+                                    const JSONLocation& jsonLoc,
+                                    const std::string& tableName,
+                                    const QueryDataTableBaseType baseDataType,
+                                    const QueryDataTableType dataType) {
           auto data_table = ctx_.getDataTable(tableName);
           if (!data_table) {
             data_table = createDataTable(jsonLoc, ctx_, tableName);
@@ -207,15 +206,15 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
 
               auto source_table_types =
                   getDataTableTypesFromJSONObj(source_data_item_loc);
-              buildDataTable(source_data_item_loc,
-                             sourced_table_name,
-                             source_table_types.first,
-                             source_table_types.second);
+              build_data_table(source_data_item_loc,
+                               sourced_table_name,
+                               source_table_types.first,
+                               source_table_types.second);
               sourced_names.insert(sourced_table_name);
             }
           }
 
-          buildDataTable(
+          build_data_table(
               data_item_loc, table_name, table_types.first, table_types.second);
         }
 
@@ -473,9 +472,9 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
         curr_accumulator = ctx_.mark_configs_[i]->getAccumulatorScaleName();
         if (active_accumulator != curr_accumulator) {
           active_accumulator = curr_accumulator;
-          auto rtnPair = visited_accumulators.insert(curr_accumulator);
+          auto rtn_pair = visited_accumulators.insert(curr_accumulator);
           RUNTIME_EX_ASSERT(
-              rtnPair.second,
+              rtn_pair.second,
               "Invalid render order. All geometry layers that use accumulator scales "
               "must be rendered "
               "one after the other. There are at least 2 layers using the accumulator "

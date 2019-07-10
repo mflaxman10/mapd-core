@@ -49,12 +49,12 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
       ctx_.getRenderSession(), json_document.get(), rapidjson::Pointer());
 
   if (forceUpdate) {
-    ctx_.clear_(false);
+    ctx_.clear(false);
   }
 
   // Check if the json cache is either empty or not equivalent to json_document
   // Also check if a data table member invalidates the json (jsonNeedsUpdating)
-  if (!ctx_.jsonCache_ || *ctx_.jsonCache_ != *json_document ||
+  if (!ctx_.json_cache_ || *ctx_.json_cache_ != *json_document ||
       ctx_.jsonNeedsUpdating()) {
     RUNTIME_EX_ASSERT(root_loc.isObject(),
                       RapidJSONUtils::createJsonParseError(
@@ -73,7 +73,7 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
       size_t height = height_loc.getUint();
 
       // setWidthHeight(width, height);
-      ctx_.setWidthHeight_(width, height);
+      ctx_.setWidthHeight(width, height);
     }
 
     //
@@ -89,7 +89,7 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
         const auto shortname_loc = meta_loc.getMember(
             JSONSchema_v1::kShortNameProp, JSONValueType::kString, false);
         if (shortname_loc.isValid()) {
-          metadata->shortName = meta_loc[JSONSchema_v1::kShortNameProp].getString();
+          metadata->short_name = meta_loc[JSONSchema_v1::kShortNameProp].getString();
         }
         const auto artifacts = meta_loc.getMember(
             JSONSchema_v1::kShaderArtifactsProp, JSONValueType::kArray, false);
@@ -99,11 +99,11 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
             bits |= GfxDriver::string_to_shader_artifact_type(
                 artifacts.getArrayMember(i, JSONValueType::kString).getString());
           }
-          metadata->shaderArtifactsToSave =
+          metadata->shader_artifacts_to_save =
               static_cast<GfxDriver::ShaderArtifactTypeBits>(bits);
         }
 
-        ctx_.vegaMetaData_ = std::move(metadata);
+        ctx_.vega_meta_data_ = std::move(metadata);
       }
     }
     //
@@ -119,8 +119,8 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
         std::unordered_set<std::string> visited_names;
         std::unordered_set<std::string> unvisited_names;
         std::unordered_set<std::string> sourced_names;
-        unvisited_names.reserve(ctx_.dataTableMap_.size());
-        for (auto kv : ctx_.dataTableMap_) {
+        unvisited_names.reserve(ctx_.data_table_map_.size());
+        for (auto kv : ctx_.data_table_map_) {
           unvisited_names.insert(kv->getNameRef());
         }
 
@@ -135,7 +135,7 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
             auto data_table_json =
                 std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_table);
             CHECK(data_table_json);
-            ctx_.dataTableMap_.push_back(data_table_json);
+            ctx_.data_table_map_.push_back(data_table_json);
           } else {
             // TODO(croot): data table is changing. Need to validate any previously
             // existing references. One way to do this is store a map of all objects
@@ -145,7 +145,7 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
               // completely new data table type, so destroy previous one and
               // build a new one from scratch.
               auto& name_lookup =
-                  ctx_.dataTableMap_.get<QueryRendererContext::DataTableName>();
+                  ctx_.data_table_map_.get<QueryRendererContext::DataTableName>();
               auto itr = name_lookup.find(tableName);
               CHECK(itr != name_lookup.end());
               data_table = createDataTable(jsonLoc, ctx_, tableName);
@@ -220,7 +220,8 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
         }
 
         // now remove any unused tables that may be lingering around
-        auto& name_lookup = ctx_.dataTableMap_.get<QueryRendererContext::DataTableName>();
+        auto& name_lookup =
+            ctx_.data_table_map_.get<QueryRendererContext::DataTableName>();
         for (const auto& itr : unvisited_names) {
           auto data_table = ctx_.getDataTable(itr);
           data_table->_markForDeletion();
@@ -232,7 +233,7 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
           name_lookup.erase(itr);
         }
       } else {
-        for (auto kv : ctx_.dataTableMap_) {
+        for (auto kv : ctx_.data_table_map_) {
           auto data_table = ctx_.getDataTable(kv->getNameRef());
           data_table->_markForDeletion();
           auto data_table_json =
@@ -241,7 +242,7 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
           data_events[static_cast<size_t>(RefEventType::REMOVE)].push_back(
               data_table_json);
         }
-        ctx_.dataTableMap_.clear();
+        ctx_.data_table_map_.clear();
       }
     }
 
@@ -257,8 +258,8 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
         ProjectionShPtr projection;
         std::unordered_set<std::string> visited_names;
         std::unordered_set<std::string> unvisited_names;
-        unvisited_names.reserve(ctx_.projectionConfigMap_.size());
-        for (const auto& kv : ctx_.projectionConfigMap_) {
+        unvisited_names.reserve(ctx_.projection_config_map_.size());
+        for (const auto& kv : ctx_.projection_config_map_) {
           unvisited_names.insert(kv->getNameRef());
         }
 
@@ -274,7 +275,7 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
           projection = ctx_.getProjection(projection_name);
           if (!projection) {
             projection = createProjection(proj_item_loc, ctx_, projection_name);
-            ctx_.projectionConfigMap_.push_back(projection);
+            ctx_.projection_config_map_.push_back(projection);
           } else {
             // update from JSON obj
             // TODO(adb): if we template the projection based on data type, we may need to
@@ -290,7 +291,7 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
         }
         // remove any unused projections that may be lingering around
         auto& proj_name_lookup =
-            ctx_.projectionConfigMap_.get<QueryRendererContext::ProjectionName>();
+            ctx_.projection_config_map_.get<QueryRendererContext::ProjectionName>();
         for (const auto& unvisitedName : unvisited_names) {
           projection = ctx_.getProjection(unvisitedName);
           proj_name_lookup.erase(unvisitedName);
@@ -299,12 +300,12 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
         }
 
       } else {
-        for (const auto& kv : ctx_.projectionConfigMap_) {
+        for (const auto& kv : ctx_.projection_config_map_) {
           const auto projection = ctx_.getProjection(kv->getNameRef());
           projection_events[static_cast<size_t>(RefEventType::REMOVE)].push_back(
               projection);
         }
-        ctx_.projectionConfigMap_.clear();
+        ctx_.projection_config_map_.clear();
       }
     }
 
@@ -320,8 +321,8 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
         ScaleShPtr scale;
         std::unordered_set<std::string> visited_names;
         std::unordered_set<std::string> unvisited_names;
-        unvisited_names.reserve(ctx_.scaleConfigMap_.size());
-        for (auto& kv : ctx_.scaleConfigMap_) {
+        unvisited_names.reserve(ctx_.scale_config_map_.size());
+        for (auto& kv : ctx_.scale_config_map_) {
           unvisited_names.insert(kv->getNameRef());
         }
 
@@ -340,7 +341,7 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
           if (!scale) {
             scale = createScale(scale_item_loc, ctx_, scale_name);
             CHECK(scale);
-            ctx_.scaleConfigMap_.push_back(scale);
+            ctx_.scale_config_map_.push_back(scale);
 
             // TODO(croot): add an Add event type?
           } else {
@@ -367,7 +368,7 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
               // build a new one from scratch.
 
               auto& name_lookup =
-                  ctx_.scaleConfigMap_.get<QueryRendererContext::ScaleName>();
+                  ctx_.scale_config_map_.get<QueryRendererContext::ScaleName>();
               auto itr = name_lookup.find(scale_name);
               CHECK(itr != name_lookup.end());
               auto prev_scale = *itr;
@@ -389,23 +390,23 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
 
         // now remove any unused scales that may be lingering around
         auto& scale_name_lookup =
-            ctx_.scaleConfigMap_.get<QueryRendererContext::ScaleName>();
+            ctx_.scale_config_map_.get<QueryRendererContext::ScaleName>();
         for (const auto& unvisitedName : unvisited_names) {
           scale = ctx_.getScale(unvisitedName);
           scale->markForDeletion();
           scale_name_lookup.erase(unvisitedName);
-          ctx_.accumulatorScales_.erase(unvisitedName);
+          ctx_.accumulator_scales_.erase(unvisitedName);
           scale_events[static_cast<size_t>(RefEventType::REMOVE)].push_back(scale);
         }
 
       } else {
-        for (auto& kv : ctx_.scaleConfigMap_) {
+        for (auto& kv : ctx_.scale_config_map_) {
           const auto scale = ctx_.getScale(kv->getNameRef());
           scale->markForDeletion();
-          ctx_.accumulatorScales_.erase(kv->getNameRef());
+          ctx_.accumulator_scales_.erase(kv->getNameRef());
           scale_events[static_cast<size_t>(RefEventType::REMOVE)].push_back(scale);
         }
-        ctx_.scaleConfigMap_.clear();
+        ctx_.scale_config_map_.clear();
       }
     }
 
@@ -419,30 +420,30 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
         size_t i;
         for (i = 0; i < mark_loc.size(); ++i) {
           const auto mark_item_loc = mark_loc[i];
-          if (i == ctx_.markConfigs_.size()) {
-            ctx_.markConfigs_.emplace_back(createMark(mark_item_loc, ctx_));
+          if (i == ctx_.mark_configs_.size()) {
+            ctx_.mark_configs_.emplace_back(createMark(mark_item_loc, ctx_));
           } else {
             // do an update
-            if (ctx_.markConfigs_[i]->getType() !=
+            if (ctx_.mark_configs_[i]->getType() !=
                 getMarkTypeFromJSONObj(mark_item_loc)) {
-              ctx_.markConfigs_[i] = createMark(mark_item_loc, ctx_);
+              ctx_.mark_configs_[i] = createMark(mark_item_loc, ctx_);
             } else {
-              ctx_.markConfigs_[i]->updateFromJSONObj(mark_item_loc);
+              ctx_.mark_configs_[i]->updateFromJSONObj(mark_item_loc);
             }
           }
         }
 
-        if (i < ctx_.markConfigs_.size()) {
-          ctx_.markConfigs_.resize(i);
+        if (i < ctx_.mark_configs_.size()) {
+          ctx_.mark_configs_.resize(i);
         }
       } else {
-        ctx_.markConfigs_.clear();
+        ctx_.mark_configs_.clear();
       }
     }
 
     // setting ownership of the json document to the ctx.
     // NOTE: json_document should not be used after this point
-    ctx_.jsonCache_ = std::move(json_document);
+    ctx_.json_cache_ = std::move(json_document);
 
     // now fire events so dependencies are cleaned and validated
     for (size_t i = 0; i < data_events.size(); ++i) {
@@ -467,9 +468,9 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
     std::unordered_set<std::string> visited_accumulators;
     std::string active_accumulator, curr_accumulator;
 
-    for (size_t i = 0; i < ctx_.markConfigs_.size(); ++i) {
-      if (ctx_.markConfigs_[i]->hasAccumulator()) {
-        curr_accumulator = ctx_.markConfigs_[i]->getAccumulatorScaleName();
+    for (size_t i = 0; i < ctx_.mark_configs_.size(); ++i) {
+      if (ctx_.mark_configs_[i]->hasAccumulator()) {
+        curr_accumulator = ctx_.mark_configs_[i]->getAccumulatorScaleName();
         if (active_accumulator != curr_accumulator) {
           active_accumulator = curr_accumulator;
           auto rtnPair = visited_accumulators.insert(curr_accumulator);

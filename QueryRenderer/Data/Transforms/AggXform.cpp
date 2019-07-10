@@ -329,7 +329,7 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
 
 void AggXform::_markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluatorName) {
   const auto& aggMap =
-      _ctx.getAggDataMapRef(QueryRendererContext::DistribDataAggMode::POST_AGGREGATION);
+      _ctx.getAggDataMapRef(QueryRendererContext::DistribDataAggMode::kPostAggregation);
 
   auto& opNameTypeMap = _ops.get<OpByNameAndType>();
   auto& tmpOpNameTypeMap = _tmpops.get<OpByNameAndType>();

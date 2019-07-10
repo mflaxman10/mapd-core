@@ -183,13 +183,13 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
                        prnt_xform->getSourceDataTableName(),
                        inputitr->attrName,
                        (serialized_op_str = XformOp::serializeOperatorProps(agg_op)),
-                       QueryRendererContext::DistribDataAggMode::POST_AGGREGATION)) {
+                       QueryRendererContext::DistribDataAggMode::kPostAggregation)) {
       const auto& data =
           ctx.getAggData(evaluator_name,
                          prnt_xform->getSourceDataTableName(),
                          inputitr->attrName,
                          serialized_op_str,
-                         QueryRendererContext::DistribDataAggMode::POST_AGGREGATION);
+                         QueryRendererContext::DistribDataAggMode::kPostAggregation);
       op_eval = thrust::ThrustOpEvaluator::createEvaluatorFromData(agg_op, data);
     } else {
       CHECK(dep_op);
@@ -210,8 +210,8 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
                          serialized_op_str,
                          op_eval->getResults(),
                          ctx.isAggregatorRender()
-                             ? QueryRendererContext::DistribDataAggMode::POST_AGGREGATION
-                             : QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION);
+                             ? QueryRendererContext::DistribDataAggMode::kPostAggregation
+                             : QueryRendererContext::DistribDataAggMode::kPreAggregation);
           eval_finished = ctx.isAggregatorRender();
         }
       } else if (!must_have_data) {
@@ -252,13 +252,13 @@ const XformOp::EvalResult evaluateThrustOperator(
                        prnt_xform->getSourceDataTableName(),
                        inputitr->attrName,
                        (serialized_op_str = XformOp::serializeOperatorProps(agg_op)),
-                       QueryRendererContext::DistribDataAggMode::POST_AGGREGATION)) {
+                       QueryRendererContext::DistribDataAggMode::kPostAggregation)) {
       const auto& data =
           ctx.getAggData(evaluator_name,
                          prnt_xform->getSourceDataTableName(),
                          inputitr->attrName,
                          serialized_op_str,
-                         QueryRendererContext::DistribDataAggMode::POST_AGGREGATION);
+                         QueryRendererContext::DistribDataAggMode::kPostAggregation);
       op_eval = thrust::ThrustOpEvaluator::createEvaluatorFromData(agg_op, data);
     } else {
       auto bufferInfo = mapped_buffers->getCudaBuffersForInputs(
@@ -313,8 +313,8 @@ const XformOp::EvalResult evaluateThrustOperator(
                          serialized_op_str,
                          op_eval->getResults(),
                          ctx.isAggregatorRender()
-                             ? QueryRendererContext::DistribDataAggMode::POST_AGGREGATION
-                             : QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION);
+                             ? QueryRendererContext::DistribDataAggMode::kPostAggregation
+                             : QueryRendererContext::DistribDataAggMode::kPreAggregation);
           eval_finished = ctx.isAggregatorRender();
         }
       } else {
@@ -326,7 +326,7 @@ const XformOp::EvalResult evaluateThrustOperator(
                          serialized_op_str,
                          thrust::ThrustOpEvaluator::createNullEvaluator(agg_op, *inputitr)
                              ->getResults(),
-                         QueryRendererContext::DistribDataAggMode::PRE_AGGREGATION);
+                         QueryRendererContext::DistribDataAggMode::kPreAggregation);
         } else if (!must_have_data) {
           op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op, *inputitr);
         } else {

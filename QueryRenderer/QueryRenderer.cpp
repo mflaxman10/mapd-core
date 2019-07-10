@@ -93,7 +93,7 @@ void QueryRenderer::clearAll_(bool preserveDimensions /*=false*/) {
   releasePbo_();
   releaseLineOrPolyBuffers_();
 
-  ctx_->clear_(preserveDimensions);
+  ctx_->clear(preserveDimensions);
 }
 
 void QueryRenderer::resizeFramebuffers_(int width, int height) {
@@ -149,14 +149,14 @@ void QueryRenderer::initFromJSON_(const std::string& configJSON, bool forceUpdat
   setWidthHeight(ctx_->getWidth(), ctx_->getHeight());
 
   // now update the data
-  ctx_->updateConfigGpuResources_();
+  ctx_->updateConfigGpuResources();
 
   // now update the pbo, if it is active, to ensure it is in alignment
   // with the used gpus after configuration.. this must be donw
   // after the gpu resources update above.
   updatePbo_();
 
-  ctx_->postJSONUpdate_();
+  ctx_->postJSONUpdate();
 }
 
 void QueryRenderer::setWidthHeight(size_t width, size_t height) {
@@ -164,7 +164,7 @@ void QueryRenderer::setWidthHeight(size_t width, size_t height) {
       width >= 0 && height >= 0,
       std::string(ctx_->getRenderSession()) + ": Cannot set a negative width/height.");
 
-  ctx_->setWidthHeight_(width, height);
+  ctx_->setWidthHeight(width, height);
   resizeFramebuffers_(width, height);
 
   if (ctx_->doHitTest()) {
@@ -230,20 +230,20 @@ void QueryRenderer::setQueryExecutionParams(
     std::shared_ptr<RenderQueryExecuteTimer>& renderTimer,
     const int16_t nodeIdx) {
   ctx_->executor_ = executor;
-  ctx_->parseFunc_ = parseFunc;
-  ctx_->execFunc_ = execFunc;
-  ctx_->renderTimer_ = renderTimer;
+  ctx_->parse_func_ = parseFunc;
+  ctx_->exec_func_ = execFunc;
+  ctx_->render_timer_ = renderTimer;
 
   CHECK(nodeIdx >= QueryRenderManager::NON_DISTRIBUTED_NODE_IDX &&
         nodeIdx <= QueryRenderManager::AGGREGATOR_NODE_IDX);
-  ctx_->nodeIdx_ = nodeIdx;
+  ctx_->node_index_ = nodeIdx;
 }
 
 void QueryRenderer::unsetQueryExecutionParams() {
   ctx_->executor_ = nullptr;
-  ctx_->execFunc_ = nullptr;
-  ctx_->renderTimer_ = nullptr;
-  ctx_->nodeIdx_ = -1;
+  ctx_->exec_func_ = nullptr;
+  ctx_->render_timer_ = nullptr;
+  ctx_->node_index_ = -1;
 
   releaseLineOrPolyBuffers_();
 
@@ -255,7 +255,7 @@ void QueryRenderer::unsetQueryExecutionParams() {
 }
 
 void QueryRenderer::update_() {
-  ctx_->update_();
+  ctx_->update();
 }
 
 RootPerGpuData* QueryRenderer::getPerGpuData_(const ::QueryRenderer::GpuId gpuId) {
@@ -347,7 +347,7 @@ void QueryRenderer::updatePbo_() {
 void QueryRenderer::releaseLineOrPolyBuffers_() {
   // first tell all the data tables to release their shared ptrs to any
   // line/poly buffers, so that they are then ONLY owned by their pools
-  for (auto data : ctx_->dataTableMap_) {
+  for (auto data : ctx_->data_table_map_) {
     auto line_data = std::dynamic_pointer_cast<SqlQueryLineDataTableJSON>(data);
     if (line_data) {
       line_data->_cleanupGpuResources();
@@ -384,8 +384,8 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmRootPerGpuData,
   std::set<GpuId> pass_gpus;
 
   // FIXME(scb): Replace all Scale with ScaleAccumRender throughout
-  for (size_t i = 0; i < ctx.markConfigs_.size(); ++i) {
-    curr_accum_scale = ctx.markConfigs_[i]->getAccumulatorScale();
+  for (size_t i = 0; i < ctx.mark_configs_.size(); ++i) {
+    curr_accum_scale = ctx.mark_configs_[i]->getAccumulatorScale();
     if (active_accum_scale) {
       if (active_accum_scale != curr_accum_scale) {
         // finish the accumulation by running the blending pass
@@ -476,7 +476,7 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmRootPerGpuData,
 
       // TODO(croot): only draw geom on this gpu if the geom is configured to use
       // this gpu
-      if (ctx.drawMark(*ctx.markConfigs_[i], device_context)) {
+      if (ctx.drawMark(*ctx.mark_configs_[i], device_context)) {
         pass_gpus.insert(gpu_id);
       }
 
@@ -1434,11 +1434,11 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
 }
 
 std::string QueryRenderer::getVegaTableNameFromIndex(const int8_t dataId) const {
-  if (dataId < 0 || static_cast<size_t>(dataId) >= ctx_->dataTableMap_.size()) {
+  if (dataId < 0 || static_cast<size_t>(dataId) >= ctx_->data_table_map_.size()) {
     return "";
   }
 
-  return ctx_->dataTableMap_[dataId]->getName();
+  return ctx_->data_table_map_[dataId]->getName();
 }
 
 QueryDataTableBaseType QueryRenderer::getVegaTableTypeWithTableId(
@@ -1452,8 +1452,8 @@ QueryDataTableBaseType QueryRenderer::getVegaTableTypeWithTableId(
   // over them all shouldn't be a big deal for now.
   QueryDataTableBaseType base_type = QueryDataTableBaseType::UNSUPPORTED;
   std::for_each(
-      ctx_->dataTableMap_.begin(),
-      ctx_->dataTableMap_.end(),
+      ctx_->data_table_map_.begin(),
+      ctx_->data_table_map_.end(),
       [&](const auto& dataTablePtr) {
         auto sql_table = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(dataTablePtr);
         if (sql_table && sql_table->getPrimaryTableId() == tableId) {
@@ -1500,7 +1500,7 @@ void QueryRenderer::applyProjectionTransforms() const {
   // case where two marks with different projections reference the same data (not allowed,
   // for now)
 
-  for (auto const& mark : ctx_->markConfigs_) {
+  for (auto const& mark : ctx_->mark_configs_) {
     if (mark->hasProjection()) {
       const auto data_ptr = mark->getDataPtr();
       CHECK(data_ptr);
@@ -1525,7 +1525,7 @@ AggDataMap QueryRenderer::getAggDataMapAndClearOpp() const {
 
 void QueryRenderer::setAggDataMap(const AggDataMap& mergedData) {
   ctx_->setAggDataMap(mergedData,
-                      QueryRendererContext::DistribDataAggMode::POST_AGGREGATION);
+                      QueryRendererContext::DistribDataAggMode::kPostAggregation);
 }
 
 std::string QueryRenderer::serializeToVega() const {

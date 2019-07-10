@@ -24,10 +24,10 @@ using MarkConfigVector = std::vector<BaseMark*>;
 struct VegaMetaData {
   // Unique short name use for naming test artifacts
   // Distinct from standard "Title" vega property which has no constraints
-  std::string shortName;
+  std::string short_name;
 
   // Debug / Test data
-  GfxDriver::ShaderArtifactTypeBits shaderArtifactsToSave =
+  GfxDriver::ShaderArtifactTypeBits shader_artifacts_to_save =
       GfxDriver::ShaderArtifactTypeBits::kNone;
 };
 
@@ -37,12 +37,12 @@ struct VegaMetaData {
 class QueryRendererContext {
  public:
   // different write-modes for storing distributed aggregation data
-  // PRE_AGGREGATION refers to the mode where the leaves are generating
+  // kPreAggregation refers to the mode where the leaves are generating
   // aggregated data per-leaf, but hasn't been fully merged with the
   // other leaves' data.
-  // POST_AGGREGATION refers to leaf-merging has been performed, and
+  // kPostAggregation refers to leaf-merging has been performed, and
   // the aggregated data has been set by the aggregator.
-  enum class DistribDataAggMode { PRE_AGGREGATION = 0, POST_AGGREGATION };
+  enum class DistribDataAggMode { kPreAggregation, kPostAggregation };
   explicit QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
                                 const RenderSession* render_session,
                                 RootCache& qrmGpuCache,
@@ -53,8 +53,8 @@ class QueryRendererContext {
   ~QueryRendererContext();
 
   // system components
-  const CudaMgr_Namespace::CudaMgr* getCudaMgr() const { return cudaMgr_; }
-  GfxDriver::ShaderManager& getShaderManager() const { return shaderMgr_; }
+  const CudaMgr_Namespace::CudaMgr* getCudaMgr() const { return cuda_mgr_; }
+  GfxDriver::ShaderManager& getShaderManager() const { return shader_mgr_; }
 
   // Metadata (may be null)
   const VegaMetaData* getMetaData() const;
@@ -71,16 +71,18 @@ class QueryRendererContext {
   const RenderSession& getRenderSession() const;
 
   // Hit testing
-  bool doHitTest() const { return doHitTest_; }
-  bool doDepthTest() const { return doDepthTest_; }
+  bool doHitTest() const { return do_hit_test_; }
+  bool doDepthTest() const { return do_depth_test_; }
   size_t numSamples() const;
 
   // QueryEngine / Executor
   Executor* getExecutor() const { return executor_; }
-  QueryParseCB getQueryParseFunc() const { return parseFunc_; }
-  QueryExecCB getQueryExecutionFunc() const { return execFunc_; }
-  std::shared_ptr<RenderQueryExecuteTimer> getRenderTimer() const { return renderTimer_; }
-  int16_t getNodeIdx() const { return nodeIdx_; }
+  QueryParseCB getQueryParseFunc() const { return parse_func_; }
+  QueryExecCB getQueryExecutionFunc() const { return exec_func_; }
+  std::shared_ptr<RenderQueryExecuteTimer> getRenderTimer() const {
+    return render_timer_;
+  }
+  int16_t getNodeIdx() const { return node_index_; }
 
   // JSON parser
   const rapidjson::Value* getJsonCachePtr() const;
@@ -91,8 +93,8 @@ class QueryRendererContext {
   bool jsonNeedsUpdating() const;
 
   // Global context
-  inline RootCache& getRootGpuCache() { return qrmGpuCache_; }
-  inline const RootCache& getRootGpuCache() const { return qrmGpuCache_; }
+  inline RootCache& getRootGpuCache() { return qrm_gpu_cache_; }
+  inline const RootCache& getRootGpuCache() const { return qrm_gpu_cache_; }
 
   // Compositor
   QueryRenderCompositor* getCompositorPtr();
@@ -140,7 +142,7 @@ class QueryRendererContext {
 
   bool isLeafRender() const;
   bool isAggregatorRender() const;
-  void setAggWriteMode(const DistribDataAggMode aggMode) { currWriteMode_ = aggMode; }
+  void setAggWriteMode(const DistribDataAggMode aggMode) { curr_write_mode_ = aggMode; }
 
   const AggDataMap& getAggDataMapRef(const DistribDataAggMode aggMode) const;
   AggDataMap getAggDataMapAndClearOpp();
@@ -267,76 +269,74 @@ class QueryRendererContext {
   using DataTableMap_by_name = DataTableMap::index<DataTableName>::type;
   using DataTableMap_by_type = DataTableMap::index<DataTableType>::type;
 
-  VegaMetaDataUqPtr vegaMetaData_;
-  DataTableMap dataTableMap_;
-  ProjectionConfigMap projectionConfigMap_;
-  ScaleConfigMap scaleConfigMap_;
-  MarkUqPtrVector markConfigs_;
+  VegaMetaDataUqPtr vega_meta_data_;
+  DataTableMap data_table_map_;
+  ProjectionConfigMap projection_config_map_;
+  ScaleConfigMap scale_config_map_;
+  MarkUqPtrVector mark_configs_;
 
-  std::unordered_set<std::string> accumulatorScales_;
+  std::unordered_set<std::string> accumulator_scales_;
 
   //
   // System
   //
-  CudaMgr_Namespace::CudaMgr* cudaMgr_;
-  RootCache& qrmGpuCache_;
-  GfxDriver::ShaderManager& shaderMgr_;
+  CudaMgr_Namespace::CudaMgr* cuda_mgr_;
+  RootCache& qrm_gpu_cache_;
+  GfxDriver::ShaderManager& shader_mgr_;
 
   //
   // QueryEngine / Executor
   //
   Executor* executor_;
-  QueryParseCB parseFunc_;
-  QueryExecCB execFunc_;
-  std::shared_ptr<RenderQueryExecuteTimer> renderTimer_;
-  int16_t nodeIdx_;
+  QueryParseCB parse_func_;
+  QueryExecCB exec_func_;
+  std::shared_ptr<RenderQueryExecuteTimer> render_timer_;
+  int16_t node_index_;
 
-  const RenderSession* renderSession_;
+  const RenderSession* render_session_;
 
   // Hit testing
-  bool doHitTest_;
-  bool doDepthTest_;
+  bool do_hit_test_;
+  bool do_depth_test_;
 
-  RapidJSONUtils::JsonCacheUqPtr jsonCache_;
+  RapidJSONUtils::JsonCacheUqPtr json_cache_;
 
-  QueryDataLayoutShPtr queryDataLayoutPtr_;
+  DistribDataAggMode curr_write_mode_;
+  AggDataMap pre_agg_data_;
+  AggDataMap post_agg_data_;
 
-  DistribDataAggMode currWriteMode_;
-  AggDataMap preAggData_;
-  AggDataMap postAggData_;
-
-  inline const AggDataMap* const getAggMapFromMode_(
+  inline const AggDataMap* const getAggMapFromMode(
       const DistribDataAggMode aggMode) const {
     switch (aggMode) {
-      case DistribDataAggMode::PRE_AGGREGATION:
-        return &preAggData_;
-      case DistribDataAggMode::POST_AGGREGATION:
-        return &postAggData_;
+      case DistribDataAggMode::kPreAggregation:
+        return &pre_agg_data_;
+      case DistribDataAggMode::kPostAggregation:
+        return &post_agg_data_;
     }
     CHECK(false);
-    return &preAggData_;
+    return &pre_agg_data_;
   }
 
-  inline std::pair<AggDataMap*, AggDataMap*> getAggMapAndOppositeFromMode_(
+  inline std::pair<AggDataMap*, AggDataMap*> getAggMapAndOppositeFromMode(
       const DistribDataAggMode aggMode) {
     switch (aggMode) {
-      case DistribDataAggMode::PRE_AGGREGATION:
-        return std::make_pair(&preAggData_, &postAggData_);
-      case DistribDataAggMode::POST_AGGREGATION:
-        return std::make_pair(&postAggData_, &preAggData_);
+      case DistribDataAggMode::kPreAggregation:
+        return std::make_pair(&pre_agg_data_, &post_agg_data_);
+      case DistribDataAggMode::kPostAggregation:
+        return std::make_pair(&post_agg_data_, &pre_agg_data_);
     }
     CHECK(false);
-    return std::make_pair(&preAggData_, &postAggData_);
+    return std::make_pair(&pre_agg_data_, &post_agg_data_);
   }
 
-  void setWidthHeight_(const size_t width, const size_t height);
+  void setWidthHeight(const size_t width, const size_t height);
 
-  void clear_(bool preserveDimensions = false);
-  void updateConfigGpuResources_();
-  void postJSONUpdate_();
+  void clear(bool preserveDimensions = false);
+  void updateConfigGpuResources();
+  void postJSONUpdate();
 
-  void update_();
-  bool isReadyForRenderInternal_(const BaseScale& scale) const;
+  void update();
+  bool isReadyForRenderInternal(const BaseScale& scale) const;
 
   //
   // Events
@@ -348,9 +348,9 @@ class QueryRendererContext {
   using EventCallbacksByNameMap = std::unordered_map<std::string, EventCallbacksArray>;
   using EventCallbacksMap = std::unordered_map<int, EventCallbacksByNameMap>;
 
-  RefCallbackId currCbId_;
-  EventCallbacksMap eventCallbacksMap_;
-  PropUpdateCallbackId currPropCbId_;
+  RefCallbackId curr_callback_id_;
+  EventCallbacksMap event_callbacks_map_;
+  PropUpdateCallbackId curr_prop_callback_id_;
 
   template <typename T>
   class EventedProperty {
@@ -358,23 +358,23 @@ class QueryRendererContext {
     using CallbackFunc = std::function<void(const TParam, const TParam)>;
 
    public:
-    EventedProperty() : currval_() {}
-    EventedProperty(const TParam propDefault) : currval_(propDefault) {}
+    EventedProperty() : curr_value_() {}
+    EventedProperty(const TParam propDefault) : curr_value_(propDefault) {}
 
-    EventedProperty& operator=(const TParam newval) {
-      if (newval != currval_) {
-        auto oldval = currval_;
-        currval_ = newval;
+    EventedProperty& operator=(const TParam newValue) {
+      if (newValue != curr_value_) {
+        auto old_value = curr_value_;
+        curr_value_ = newValue;
         for (auto& itr : callbacks_) {
-          itr.second(currval_, oldval);
+          itr.second(curr_value_, old_value);
         }
       }
       return *this;
     }
 
-    const T& getDataRef() const { return currval_; }
+    const T& getDataRef() const { return curr_value_; }
 
-    operator T() const { return currval_; }
+    operator T() const { return curr_value_; }
 
     void addCallback(const PropUpdateCallbackId cbId, CallbackFunc callback) {
       CHECK(callbacks_.find(cbId) == callbacks_.end());
@@ -386,13 +386,13 @@ class QueryRendererContext {
     }
 
    private:
-    T currval_;
+    T curr_value_;
     std::unordered_map<PropUpdateCallbackId, CallbackFunc> callbacks_;
   };
 
   EventedProperty<size_t> width_;
   EventedProperty<size_t> height_;
-  EventedProperty<::GfxDriver::Math::Matrix2d<float>> viewProjMatrix_;
+  EventedProperty<::GfxDriver::Math::Matrix2d<float>> view_proj_matrix_;
 };
 
 }  // namespace QueryRenderer

@@ -65,8 +65,7 @@ class QueryRenderer {
   PngData compositeRenderDataToPng(const std::vector<RawRenderData>& buffers,
                                    int compressionLevel);
 
-  static void renderPasses(const RootPerGpuDataMap& qrmPerGpuData,
-                           const QueryRendererContext& ctx,
+  static void renderPasses(const QueryRendererContext& ctx,
                            const std::set<GpuId>& usedGpus,
                            PerPassGpuCBFunc perPassGpuCB,
                            PassCompleteCBFunc passCompleteCB);
@@ -93,49 +92,48 @@ class QueryRenderer {
   QueryRendererContextUqPtr ctx_;
 
   // Id buffers for hit-testing for this render session
-  // TODO(scb): Factor this out into a wrapper class and move it to RenderSession.
-  // This should allow
-  GpuId pboGpu_;
-  QueryIdMapPixelBufferUIntShPtr pbo1A_;  // need a pbo for each of the id buffers
-  QueryIdMapPixelBufferUIntWkPtr pbo1Awk_;
+  // TODO(scb): Factor this out into a wrapper in QueryRendererContext
+  GpuId pbo_gpu_;
+  QueryIdMapPixelBufferUIntShPtr pbo_1a_;  // need a pbo for each of the id buffers
+  QueryIdMapPixelBufferUIntWkPtr pbo_1a_wk_;
   QueryIdMapPixelBufferUIntShPtr
-      pbo1B_;  // The row id is a 64-bit int, so its packed into 2 32-bit textures
-  QueryIdMapPixelBufferUIntWkPtr pbo1Bwk_;
-  QueryIdMapPixelBufferIntShPtr pbo2_;  // id buffers - this is for the table id
-  QueryIdMapPixelBufferIntWkPtr pbo2wk_;
+      pbo_1b_;  // The row id is a 64-bit int, so its packed into 2 32-bit textures
+  QueryIdMapPixelBufferUIntWkPtr pbo_1b_wk_;
+  QueryIdMapPixelBufferIntShPtr pbo_2_;  // id buffers - this is for the table id
+  QueryIdMapPixelBufferIntWkPtr pbo_2_wk_;
 
   using Array2dui = ::GfxDriver::Objects::Array2d<uint32_t>;
   using Array2di = ::GfxDriver::Objects::Array2d<int32_t>;
 
-  bool idPixelsDirty_;
-  std::shared_ptr<Array2dui> id1APixels_;
-  std::shared_ptr<Array2dui> id1BPixels_;
-  std::shared_ptr<Array2di> id2Pixels_;
+  bool id_pixels_dirty_;
+  std::shared_ptr<Array2dui> id_1a_pixels_;
+  std::shared_ptr<Array2dui> id_1b_pixels_;
+  std::shared_ptr<Array2di> id_2_pixels_;
 
-  void clearAll_(bool preserveDimensions = false);
+  void clearAll(bool preserveDimensions = false);
 
-  void initFromJSON_(const std::string& configJSON, bool forceUpdate = false);
-  void resizeFramebuffers_(int width, int height);
+  void initFromJSON(const std::string& configJSON, bool forceUpdate = false);
+  void resizeFramebuffers(int width, int height);
 
-  void update_();
-  void createPbo_(const std::set<GpuId>& usedGpus,
-                  int width = -1,
-                  int height = -1,
-                  bool makeContextInactive = false);
-  void releasePbo_(bool makeContextInactive = false);
-  void updatePbo_();
+  void update();
+  void createPbo(const std::set<GpuId>& usedGpus,
+                 int width = -1,
+                 int height = -1,
+                 bool makeContextInactive = false);
+  void releasePbo(bool makeContextInactive = false);
+  void updatePbo();
 
-  void releaseLineOrPolyBuffers_();
+  void releaseLineOrPolyBuffers();
 
-  void render_(const std::set<GpuId>& usedGpus,
-               const bool inactivateDeviceOnThread = true);
+  void render(const std::set<GpuId>& usedGpus,
+              const bool inactivateDeviceOnThread = true);
 
-  bool updateIdBuffers_();
+  bool updateIdBuffers();
 
-  QueryFramebuffer* runAntialiasingPass_(RootPerGpuData* gpuData,
-                                         QueryFramebuffer& rndrFbo);
+  QueryFramebuffer* runAntialiasingPass(RootPerGpuData* gpuData,
+                                        QueryFramebuffer& rndrFbo);
 
-  RootPerGpuData* getPerGpuData_(const ::QueryRenderer::GpuId);
+  RootPerGpuData* getPerGpuData(const ::QueryRenderer::GpuId);
 
   friend class QueryRendererContext;
   friend class QueryRenderCompositor;

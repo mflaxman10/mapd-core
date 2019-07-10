@@ -26,7 +26,7 @@ using ::GfxDriver::GL::OpenGLContext;
 
 using Array2df = ::GfxDriver::Objects::Array2d<float>;
 
-static Array2df createGaussianKernel(int kernelSize, float stddev = 1.0) {
+static Array2df create_gaussian_kernel(int kernelSize, float stddev = 1.0) {
   // NOTE: it is reasonable to create the gaussian kernel as a 2D
   // array for getIdAt() since we are only using the gaussian values
   // for sums and not as coefficients. If the latter, like in performing
@@ -60,8 +60,8 @@ static Array2df createGaussianKernel(int kernelSize, float stddev = 1.0) {
   return kernel;
 }
 
-static bool idCounterCompare(const std::pair<unsigned int, float>& a,
-                             const std::pair<unsigned int, float>& b) {
+static bool id_counter_compare(const std::pair<unsigned int, float>& a,
+                               const std::pair<unsigned int, float>& b) {
   return (a.second < b.second);
 }
 
@@ -77,26 +77,26 @@ QueryRenderer::QueryRenderer(CudaMgr_Namespace::CudaMgr* cudaMgr,
                                                   shaderMgr,
                                                   doHitTest,
                                                   doDepthTest))
-    , pboGpu_(GfxDriver::NullDeviceId)
-    , idPixelsDirty_(false) {}
+    , pbo_gpu_(GfxDriver::NullDeviceId)
+    , id_pixels_dirty_(false) {}
 
 QueryRenderer::~QueryRenderer() {
-  clearAll_();
+  clearAll();
 }
 
-void QueryRenderer::clearAll_(bool preserveDimensions /*=false*/) {
+void QueryRenderer::clearAll(bool preserveDimensions /*=false*/) {
   // Some GPU Resources (e.g. line buffer pools) require QueryRendererContext objects that
   // are cleared in `ctx_->_clear()`. Therefore, we clear our GPU resources first before
   // clearing the QRC related information.
 
   // clear our gpu resources
-  releasePbo_();
-  releaseLineOrPolyBuffers_();
+  releasePbo();
+  releaseLineOrPolyBuffers();
 
   ctx_->clear(preserveDimensions);
 }
 
-void QueryRenderer::resizeFramebuffers_(int width, int height) {
+void QueryRenderer::resizeFramebuffers(int width, int height) {
   auto& qrm_root_cache = ctx_->getRootGpuCache();
   auto& qrm_root_per_gpu_data = qrm_root_cache.getRootPerGpuData();
 
@@ -142,7 +142,7 @@ void QueryRenderer::resizeFramebuffers_(int width, int height) {
   }
 }
 
-void QueryRenderer::initFromJSON_(const std::string& configJSON, bool forceUpdate) {
+void QueryRenderer::initFromJSON(const std::string& configJSON, bool forceUpdate) {
   VegaParser parser(*ctx_);
   parser.parse(configJSON, forceUpdate);
 
@@ -154,7 +154,7 @@ void QueryRenderer::initFromJSON_(const std::string& configJSON, bool forceUpdat
   // now update the pbo, if it is active, to ensure it is in alignment
   // with the used gpus after configuration.. this must be donw
   // after the gpu resources update above.
-  updatePbo_();
+  updatePbo();
 
   ctx_->postJSONUpdate();
 }
@@ -165,50 +165,50 @@ void QueryRenderer::setWidthHeight(size_t width, size_t height) {
       std::string(ctx_->getRenderSession()) + ": Cannot set a negative width/height.");
 
   ctx_->setWidthHeight(width, height);
-  resizeFramebuffers_(width, height);
+  resizeFramebuffers(width, height);
 
   if (ctx_->doHitTest()) {
     // resize the cpu-bound pixels that store the ids per-pixel
-    if (!id1APixels_) {
-      id1APixels_.reset(new Array2dui(width, height));
+    if (!id_1a_pixels_) {
+      id_1a_pixels_.reset(new Array2dui(width, height));
     } else {
-      id1APixels_->resize(width, height);
+      id_1a_pixels_->resize(width, height);
     }
 
-    if (!id1BPixels_) {
-      id1BPixels_.reset(new Array2dui(width, height));
+    if (!id_1b_pixels_) {
+      id_1b_pixels_.reset(new Array2dui(width, height));
     } else {
-      id1BPixels_->resize(width, height);
+      id_1b_pixels_->resize(width, height);
     }
 
-    if (!id2Pixels_) {
-      id2Pixels_.reset(new Array2di(width, height));
+    if (!id_2_pixels_) {
+      id_2_pixels_.reset(new Array2di(width, height));
     } else {
-      id2Pixels_->resize(width, height);
+      id_2_pixels_->resize(width, height);
     }
 
-    if (pbo1A_) {
-      CHECK(pbo2_);
+    if (pbo_1a_) {
+      CHECK(pbo_2_);
       auto& qrm_per_gpu_data = ctx_->getRootGpuCache().getRootPerGpuData();
-      auto itr = qrm_per_gpu_data.find(pboGpu_);
+      auto itr = qrm_per_gpu_data.find(pbo_gpu_);
       CHECK(itr != qrm_per_gpu_data.end());
 
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&(*itr)->getDeviceContext(),
                                                          false);
-      pbo1A_->resize(width, height);
-      if (pbo1B_) {
-        pbo1B_->resize(width, height);
+      pbo_1a_->resize(width, height);
+      if (pbo_1b_) {
+        pbo_1b_->resize(width, height);
       }
-      pbo2_->resize(width, height);
+      pbo_2_->resize(width, height);
     }
   }
 }
 
 void QueryRenderer::setJSONConfig(const std::string& configJSON, bool forceUpdate) {
   try {
-    initFromJSON_(configJSON, forceUpdate);
+    initFromJSON(configJSON, forceUpdate);
   } catch (...) {
-    clearAll_();
+    clearAll();
     std::rethrow_exception(std::current_exception());
   }
 }
@@ -218,7 +218,7 @@ void QueryRenderer::updateResultsPostQuery(Executor* executor) {
     // now update the query result buffers
     ctx_->executor_ = executor;
   } catch (...) {
-    clearAll_();
+    clearAll();
     std::rethrow_exception(std::current_exception());
   }
 }
@@ -245,7 +245,7 @@ void QueryRenderer::unsetQueryExecutionParams() {
   ctx_->render_timer_ = nullptr;
   ctx_->node_index_ = -1;
 
-  releaseLineOrPolyBuffers_();
+  releaseLineOrPolyBuffers();
 
   // TODO(croot): We could add a method to RowSetMemoryOwner to clear out everything
   // but the data needed for string dictionary proxies and clear out that data
@@ -254,11 +254,11 @@ void QueryRenderer::unsetQueryExecutionParams() {
   // for the other data anymore
 }
 
-void QueryRenderer::update_() {
+void QueryRenderer::update() {
   ctx_->update();
 }
 
-RootPerGpuData* QueryRenderer::getPerGpuData_(const ::QueryRenderer::GpuId gpuId) {
+RootPerGpuData* QueryRenderer::getPerGpuData(const ::QueryRenderer::GpuId gpuId) {
   auto& qrm_root_per_gpu_data = ctx_->getRootGpuCache().getRootPerGpuData();
   auto per_gpu_data_itr = qrm_root_per_gpu_data.find(gpuId);
   if (per_gpu_data_itr != qrm_root_per_gpu_data.end()) {
@@ -267,84 +267,84 @@ RootPerGpuData* QueryRenderer::getPerGpuData_(const ::QueryRenderer::GpuId gpuId
   return nullptr;
 }
 
-void QueryRenderer::createPbo_(const std::set<GpuId>& usedGpus,
-                               int width,
-                               int height,
-                               bool makeContextInactive) {
-  CHECK(!pbo1A_ && !pbo1B_ && !pbo2_);
+void QueryRenderer::createPbo(const std::set<GpuId>& usedGpus,
+                              int width,
+                              int height,
+                              bool makeContextInactive) {
+  CHECK(!pbo_1a_ && !pbo_1b_ && !pbo_2_);
   if (!usedGpus.empty()) {
     auto gpu_id = usedGpus.size() == 1 ? *usedGpus.begin()
                                        : ctx_->getRootGpuCache().getCompositorGpuId();
-    auto per_gpu_data = getPerGpuData_(gpu_id);
+    auto per_gpu_data = getPerGpuData(gpu_id);
     if (per_gpu_data) {
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
           &per_gpu_data->getDeviceContext(), makeContextInactive);
 
       auto width_to_use = (width < 0 ? ctx_->getWidth() : width);
       auto height_to_use = (height < 0 ? ctx_->getHeight() : height);
-      pbo1Awk_ = per_gpu_data->getInactiveRowIdMapPbo(width_to_use, height_to_use);
-      pbo1A_ = pbo1Awk_.lock();
-      pbo1Bwk_ = per_gpu_data->getInactiveRowIdMapPbo(width_to_use, height_to_use);
-      pbo1B_ = pbo1Bwk_.lock();
-      pbo2wk_ = per_gpu_data->getInactiveTableIdMapPbo(width_to_use, height_to_use);
-      pbo2_ = pbo2wk_.lock();
+      pbo_1a_wk_ = per_gpu_data->getInactiveRowIdMapPbo(width_to_use, height_to_use);
+      pbo_1a_ = pbo_1a_wk_.lock();
+      pbo_1b_wk_ = per_gpu_data->getInactiveRowIdMapPbo(width_to_use, height_to_use);
+      pbo_1b_ = pbo_1b_wk_.lock();
+      pbo_2_wk_ = per_gpu_data->getInactiveTableIdMapPbo(width_to_use, height_to_use);
+      pbo_2_ = pbo_2_wk_.lock();
 
-      pboGpu_ = per_gpu_data->getGpuId();
+      pbo_gpu_ = per_gpu_data->getGpuId();
     }
   }
 }
 
-void QueryRenderer::releasePbo_(bool makeContextInactive) {
-  if (pbo1A_ || pbo1B_ || pbo2_) {
+void QueryRenderer::releasePbo(bool makeContextInactive) {
+  if (pbo_1a_ || pbo_1b_ || pbo_2_) {
     auto& qrm_per_gpu_data = ctx_->getRootGpuCache().getRootPerGpuData();
 
-    auto itr = qrm_per_gpu_data.find(pboGpu_);
+    auto itr = qrm_per_gpu_data.find(pbo_gpu_);
     CHECK(itr != qrm_per_gpu_data.end())
-        << "Couldn't find gpu data for gpuid: " << pboGpu_ << ". Can't release pb";
+        << "Couldn't find gpu data for gpuid: " << pbo_gpu_ << ". Can't release pb";
 
     ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&(*itr)->getDeviceContext(),
                                                        makeContextInactive);
 
-    if (pbo1A_) {
-      pbo1A_ = nullptr;
-      (*itr)->setRowIdMapPboInactive(pbo1Awk_);
+    if (pbo_1a_) {
+      pbo_1a_ = nullptr;
+      (*itr)->setRowIdMapPboInactive(pbo_1a_wk_);
     }
 
-    if (pbo1B_) {
-      pbo1B_ = nullptr;
-      (*itr)->setRowIdMapPboInactive(pbo1Bwk_);
+    if (pbo_1b_) {
+      pbo_1b_ = nullptr;
+      (*itr)->setRowIdMapPboInactive(pbo_1b_wk_);
     }
 
-    if (pbo2_) {
-      pbo2_ = nullptr;
-      (*itr)->setTableIdMapPboInactive(pbo2wk_);
+    if (pbo_2_) {
+      pbo_2_ = nullptr;
+      (*itr)->setTableIdMapPboInactive(pbo_2_wk_);
     }
 
-    pboGpu_ = GfxDriver::NullDeviceId;
+    pbo_gpu_ = GfxDriver::NullDeviceId;
   }
 }
 
-void QueryRenderer::updatePbo_() {
-  if (pbo1A_ || pbo1B_ || pbo2_) {
+void QueryRenderer::updatePbo() {
+  if (pbo_1a_ || pbo_1b_ || pbo_2_) {
     auto gpu_ids = ctx_->getUsedGpus();
 
     bool should_delete_pbo =
-        (!gpu_ids.size() || (gpu_ids.size() == 1 && pboGpu_ != *gpu_ids.begin()));
+        (!gpu_ids.size() || (gpu_ids.size() == 1 && pbo_gpu_ != *gpu_ids.begin()));
     if (!should_delete_pbo && gpu_ids.size() > 1) {
-      auto per_gpu_data = getPerGpuData_(pboGpu_);
+      auto per_gpu_data = getPerGpuData(pbo_gpu_);
       CHECK(per_gpu_data);
-      if (ctx_->getRootGpuCache().getCompositorGpuId() != pboGpu_) {
+      if (ctx_->getRootGpuCache().getCompositorGpuId() != pbo_gpu_) {
         should_delete_pbo = true;
       }
     }
 
     if (should_delete_pbo) {
-      releasePbo_();
+      releasePbo();
     }
   }
 }
 
-void QueryRenderer::releaseLineOrPolyBuffers_() {
+void QueryRenderer::releaseLineOrPolyBuffers() {
   // first tell all the data tables to release their shared ptrs to any
   // line/poly buffers, so that they are then ONLY owned by their pools
   for (auto data : ctx_->data_table_map_) {
@@ -368,8 +368,7 @@ void QueryRenderer::releaseLineOrPolyBuffers_() {
   }
 }
 
-void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmRootPerGpuData,
-                                 const QueryRendererContext& ctx,
+void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
                                  const std::set<GpuId>& usedGpus,
                                  PerPassGpuCBFunc perPassGpuCB,
                                  PassCompleteCBFunc passCompleteCB) {
@@ -381,6 +380,7 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmRootPerGpuData,
   auto height = ctx.getHeight();
   auto do_hit_test = ctx.doHitTest();
   auto do_depth_test = ctx.doDepthTest();
+  auto& root_per_gpu_data = ctx.getRootGpuCache().getRootPerGpuData();
   std::set<GpuId> pass_gpus;
 
   // FIXME(scb): Replace all Scale with ScaleAccumRender throughout
@@ -416,11 +416,8 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmRootPerGpuData,
 
     gpu_cnt = 0;
     for (auto gpu_id : usedGpus) {
-      // TODO(scb): is qrmRootPerGpuData always ==
-      // ctx_->getRootGpuCache().getRootPerGpuData()?
-
-      auto per_gpu_data_itr = qrmRootPerGpuData.find(gpu_id);
-      CHECK(per_gpu_data_itr != qrmRootPerGpuData.end());
+      auto per_gpu_data_itr = root_per_gpu_data.find(gpu_id);
+      CHECK(per_gpu_data_itr != root_per_gpu_data.end());
       auto& per_gpu_data = *per_gpu_data_itr;
       auto const& device_context = per_gpu_data->getDeviceContext();
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&device_context, false);
@@ -536,8 +533,8 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmRootPerGpuData,
     pass_gpus.clear();
 
     for (auto gpu_id : usedGpus) {
-      auto per_gpu_data_itr = qrmRootPerGpuData.find(gpu_id);
-      CHECK(per_gpu_data_itr != qrmRootPerGpuData.end());
+      auto per_gpu_data_itr = root_per_gpu_data.find(gpu_id);
+      CHECK(per_gpu_data_itr != root_per_gpu_data.end());
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
           &(*per_gpu_data_itr)->getDeviceContext(), false);
       active_accum_scale->getAccumRender()->postRender(gpu_id);
@@ -546,22 +543,22 @@ void QueryRenderer::renderPasses(const RootPerGpuDataMap& qrmRootPerGpuData,
 }
 
 void QueryRenderer::render(bool inactivateDeviceOnThread) {
-  render_(ctx_->getUsedGpus(), inactivateDeviceOnThread);
+  render(ctx_->getUsedGpus(), inactivateDeviceOnThread);
 }
 
-void QueryRenderer::render_(const std::set<GpuId>& usedGpus,
-                            const bool inactivateDeviceOnThread) {
+void QueryRenderer::render(const std::set<GpuId>& usedGpus,
+                           const bool inactivateDeviceOnThread) {
   try {
     // update everything marked dirty before rendering
-    update_();
+    update();
 
-    if (ctx_->doHitTest() && (!pbo1A_ || !pbo1B_ || !pbo2_)) {
-      createPbo_(usedGpus);
+    if (ctx_->doHitTest() && (!pbo_1a_ || !pbo_1b_ || !pbo_2_)) {
+      createPbo(usedGpus);
     }
 
     int num_gpus_to_render = usedGpus.size();
     if (num_gpus_to_render) {
-      auto per_gpu_data = getPerGpuData_(*usedGpus.begin());
+      auto per_gpu_data = getPerGpuData(*usedGpus.begin());
       CHECK(per_gpu_data != nullptr);
       if (num_gpus_to_render == 1) {
         auto gl_context =
@@ -569,7 +566,6 @@ void QueryRenderer::render_(const std::set<GpuId>& usedGpus,
         auto used_fbo = per_gpu_data->getRenderFramebuffer();
         CHECK(used_fbo);
         QueryRenderer::renderPasses(
-            ctx_->getRootGpuCache().getRootPerGpuData(),
             *ctx_,
             {per_gpu_data->getGpuId()},
             nullptr,
@@ -587,48 +583,48 @@ void QueryRenderer::render_(const std::set<GpuId>& usedGpus,
               }
             });
 
-        auto aa_fbo = runAntialiasingPass_(per_gpu_data, *used_fbo);
+        auto aa_fbo = runAntialiasingPass(per_gpu_data, *used_fbo);
         if (used_fbo->getNumSamples() > 1) {
           used_fbo = aa_fbo;
         }
 
         if (ctx_->doHitTest()) {
-          CHECK(id1APixels_ && id2Pixels_ && pbo1A_ && pbo2_ &&
-                used_fbo->getDeviceContext().getGpuId() == pboGpu_);
-          used_fbo->copyRowIdBufferToPbo(pbo1A_, true);
-          if (id1BPixels_ && pbo1B_) {
-            used_fbo->copyRowIdBufferToPbo(pbo1B_, false);
+          CHECK(id_1a_pixels_ && id_2_pixels_ && pbo_1a_ && pbo_2_ &&
+                used_fbo->getDeviceContext().getGpuId() == pbo_gpu_);
+          used_fbo->copyRowIdBufferToPbo(pbo_1a_, true);
+          if (id_1b_pixels_ && pbo_1b_) {
+            used_fbo->copyRowIdBufferToPbo(pbo_1b_, false);
           }
-          used_fbo->copyTableIdBufferToPbo(pbo2_);
+          used_fbo->copyTableIdBufferToPbo(pbo_2_);
         }
       } else {
         auto comp_per_gpu_data =
-            getPerGpuData_(ctx_->getRootGpuCache().getCompositorGpuId());
+            getPerGpuData(ctx_->getRootGpuCache().getCompositorGpuId());
         CHECK(comp_per_gpu_data);
         auto compositor = ctx_->getRootGpuCache().getCompositorPtr();
         CHECK(compositor);
 
         auto used_fbo = compositor->render(this, usedGpus);
-        auto aa_fbo = runAntialiasingPass_(comp_per_gpu_data, *used_fbo);
+        auto aa_fbo = runAntialiasingPass(comp_per_gpu_data, *used_fbo);
         if (used_fbo->getNumSamples() > 1) {
           used_fbo = aa_fbo;
         }
 
         if (ctx_->doHitTest()) {
-          CHECK(id1APixels_ && id2Pixels_ && pbo1A_ && pbo2_ &&
-                used_fbo->getDeviceContext().getGpuId() == pboGpu_);
+          CHECK(id_1a_pixels_ && id_2_pixels_ && pbo_1a_ && pbo_2_ &&
+                used_fbo->getDeviceContext().getGpuId() == pbo_gpu_);
           ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
               &used_fbo->getDeviceContext(), false);
 
-          used_fbo->copyRowIdBufferToPbo(pbo1A_, true);
-          if (id1BPixels_ && pbo1B_) {
-            used_fbo->copyRowIdBufferToPbo(pbo1B_, false);
+          used_fbo->copyRowIdBufferToPbo(pbo_1a_, true);
+          if (id_1b_pixels_ && pbo_1b_) {
+            used_fbo->copyRowIdBufferToPbo(pbo_1b_, false);
           }
-          used_fbo->copyTableIdBufferToPbo(pbo2_);
+          used_fbo->copyTableIdBufferToPbo(pbo_2_);
         }
       }
 
-      idPixelsDirty_ = true;
+      id_pixels_dirty_ = true;
     }
 
     // TODO(scb) ContextGuard
@@ -640,13 +636,13 @@ void QueryRenderer::render_(const std::set<GpuId>& usedGpus,
     }
 
   } catch (...) {
-    clearAll_();
+    clearAll();
     std::rethrow_exception(std::current_exception());
   }
 }
 
-QueryFramebuffer* QueryRenderer::runAntialiasingPass_(RootPerGpuData* gpuData,
-                                                      QueryFramebuffer& rndrFbo) {
+QueryFramebuffer* QueryRenderer::runAntialiasingPass(RootPerGpuData* gpuData,
+                                                     QueryFramebuffer& rndrFbo) {
   auto aa_pass = gpuData->getSMAAPassPtr();
   auto gl_context = OpenGLContext::getGLFromDevice(gpuData->getDeviceContext());
   auto output_fbo = gpuData->getAntiAliasingFramebuffer();
@@ -669,10 +665,11 @@ QueryFramebuffer* QueryRenderer::runAntialiasingPass_(RootPerGpuData* gpuData,
 
 namespace {
 
-std::shared_ptr<uint8_t> getConcatenatedColorSampleBuffers(const RootPerGpuData* gpuData,
-                                                           QueryFramebuffer& rndrFbo,
-                                                           int width,
-                                                           int height) {
+std::shared_ptr<uint8_t> get_concatenated_color_sample_buffers(
+    const RootPerGpuData* gpuData,
+    QueryFramebuffer& rndrFbo,
+    int width,
+    int height) {
   auto num_samples = rndrFbo.getNumSamples();
   CHECK_GT(num_samples, 1u);
 
@@ -714,24 +711,21 @@ std::shared_ptr<uint8_t> getConcatenatedColorSampleBuffers(const RootPerGpuData*
 RawRenderData QueryRenderer::renderRawData() {
   try {
     // update everything marked dirty before rendering
-    update_();
+    update();
 
     auto used_gpus = ctx_->getUsedGpus();
-    if (ctx_->doHitTest() && (!pbo1A_ || !pbo1B_ || !pbo2_)) {
-      createPbo_(used_gpus);
+    if (ctx_->doHitTest() && (!pbo_1a_ || !pbo_1b_ || !pbo_2_)) {
+      createPbo(used_gpus);
     }
 
     RawRenderData rtn(ctx_->getWidth(), ctx_->getHeight());
 
     int num_gpus_to_render = used_gpus.size();
     if (num_gpus_to_render) {
-      auto& qrm_root_cache = ctx_->getRootGpuCache();
-      auto& qrm_root_per_gpu_data = qrm_root_cache.getRootPerGpuData();
-
       QueryFramebuffer* final_id_fbo = nullptr;
 
       if (num_gpus_to_render == 1) {
-        auto per_gpu_data = getPerGpuData_(*used_gpus.begin());
+        auto per_gpu_data = getPerGpuData(*used_gpus.begin());
         const auto& device_context = per_gpu_data->getDeviceContext();
 
         auto render_fbo = per_gpu_data->getRenderFramebuffer();
@@ -741,7 +735,6 @@ RawRenderData QueryRenderer::renderRawData() {
         final_id_fbo = render_fbo;
 
         QueryRenderer::renderPasses(
-            qrm_root_per_gpu_data,
             *ctx_,
             {per_gpu_data->getGpuId()},
             nullptr,
@@ -834,7 +827,7 @@ RawRenderData QueryRenderer::renderRawData() {
                     }
 
                     // get color
-                    auto pixels = getConcatenatedColorSampleBuffers(
+                    auto pixels = get_concatenated_color_sample_buffers(
                         per_gpu_data, *render_fbo, width, height);
 
                     // add pass
@@ -881,7 +874,8 @@ RawRenderData QueryRenderer::renderRawData() {
               }
             });
       } else {
-        auto comp_gpu_data = getPerGpuData_(qrm_root_cache.getCompositorGpuId());
+        auto& qrm_root_cache = ctx_->getRootGpuCache();
+        auto comp_gpu_data = getPerGpuData(qrm_root_cache.getCompositorGpuId());
         auto compositor = qrm_root_cache.getCompositorPtr();
         CHECK(compositor);
 
@@ -972,7 +966,7 @@ RawRenderData QueryRenderer::renderRawData() {
                     }
 
                     // get color
-                    auto pixels = getConcatenatedColorSampleBuffers(
+                    auto pixels = get_concatenated_color_sample_buffers(
                         comp_gpu_data, *comp_fbo, width, height);
 
                     // add pass
@@ -1033,22 +1027,22 @@ RawRenderData QueryRenderer::renderRawData() {
 
       if (final_id_fbo && ctx_->doHitTest()) {
         const auto& device_context = final_id_fbo->getDeviceContext();
-        CHECK(id1APixels_ && id2Pixels_ && pbo1A_ && pbo2_ &&
-              device_context.getGpuId() == pboGpu_);
+        CHECK(id_1a_pixels_ && id_2_pixels_ && pbo_1a_ && pbo_2_ &&
+              device_context.getGpuId() == pbo_gpu_);
         ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&device_context, false);
 
-        final_id_fbo->copyRowIdBufferToPbo(pbo1A_, true);
-        if (id1BPixels_ && pbo1B_) {
-          final_id_fbo->copyRowIdBufferToPbo(pbo1B_, false);
+        final_id_fbo->copyRowIdBufferToPbo(pbo_1a_, true);
+        if (id_1b_pixels_ && pbo_1b_) {
+          final_id_fbo->copyRowIdBufferToPbo(pbo_1b_, false);
         }
-        final_id_fbo->copyTableIdBufferToPbo(pbo2_);
+        final_id_fbo->copyTableIdBufferToPbo(pbo_2_);
       }
 
-      idPixelsDirty_ = true;
+      id_pixels_dirty_ = true;
     }
     return rtn;
   } catch (...) {
-    clearAll_();
+    clearAll();
     std::rethrow_exception(std::current_exception());
   }
 }
@@ -1064,7 +1058,7 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
   auto used_gpus = ctx_->getUsedGpus();
   {
     START_RENDERER_TIMER(render_timer);
-    render_(used_gpus, false);
+    render(used_gpus, false);
     STOP_RENDERER_TIMER(render_timer, nullptr, INFO, "render");
   }
 
@@ -1080,7 +1074,7 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
     if (num_gpus) {
       if (num_gpus > 1) {
         auto& qrm_root_cache = ctx_->getRootGpuCache();
-        auto comp_gpu_data = getPerGpuData_(qrm_root_cache.getCompositorGpuId());
+        auto comp_gpu_data = getPerGpuData(qrm_root_cache.getCompositorGpuId());
         CHECK(comp_gpu_data);
         auto compositor = qrm_root_cache.getCompositorPtr();
         CHECK(compositor);
@@ -1096,7 +1090,7 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
           pixels = compositor->readColorBuffer(0, 0, width, height);
         }
       } else {
-        auto per_gpu_data = getPerGpuData_(*used_gpus.begin());
+        auto per_gpu_data = getPerGpuData(*used_gpus.begin());
         CHECK(per_gpu_data);
         const auto& deviceContext = per_gpu_data->getDeviceContext();
         auto aa_fbo = per_gpu_data->getAntiAliasingFramebuffer();
@@ -1116,11 +1110,11 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
 
       if (ctx_->doHitTest()) {
         // clear out the id buffer
-        id1APixels_->resetToDefault();
-        if (id1BPixels_) {
-          id1BPixels_->resetToDefault();
+        id_1a_pixels_->resetToDefault();
+        if (id_1b_pixels_) {
+          id_1b_pixels_->resetToDefault();
         }
-        id2Pixels_->resetToDefault();
+        id_2_pixels_->resetToDefault();
       }
     }
 
@@ -1130,7 +1124,7 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
 
     return r;
   } catch (...) {
-    clearAll_();
+    clearAll();
     std::rethrow_exception(std::current_exception());
   }
 }
@@ -1146,7 +1140,7 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
 
   try {
     // update everything marked dirty before rendering
-    update_();
+    update();
 
     std::shared_ptr<unsigned char> pixels = nullptr;
     auto& qrm_root_cache = ctx_->getRootGpuCache();
@@ -1182,13 +1176,13 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
     }
 
     setWidthHeight(width, height);
-    if (ctx_->doHitTest() && (!pbo1A_ || !pbo1B_ || !pbo2_)) {
-      createPbo_({device_context.getGpuId()}, width, height);
+    if (ctx_->doHitTest() && (!pbo_1a_ || !pbo_1b_ || !pbo_2_)) {
+      createPbo({device_context.getGpuId()}, width, height);
     }
 
     if (width > 0 && height > 0) {
       if (buffers.size()) {
-        auto per_gpu_data = getPerGpuData_(device_context.getGpuId());
+        auto per_gpu_data = getPerGpuData(device_context.getGpuId());
         CHECK(per_gpu_data);
 
         ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
@@ -1204,7 +1198,7 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
         dist_compositor.render(*ctx_, buffers);
 
         // do final SMAA and BLIT to single-sample target
-        auto aa_fbo = runAntialiasingPass_(per_gpu_data, *fbo);
+        auto aa_fbo = runAntialiasingPass(per_gpu_data, *fbo);
         if (fbo->getNumSamples() > 1) {
           fbo = aa_fbo;
         }
@@ -1212,70 +1206,70 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
         // fetch IDs
         if (ctx_->doHitTest()) {
           // copy row/table id data over to the pbos for lazy device->host transfer
-          CHECK(id1APixels_ && id2Pixels_ && pbo1A_ && pbo2_ &&
-                device_context.getGpuId() == pboGpu_);
-          fbo->copyRowIdBufferToPbo(pbo1A_, true);
-          if (id1BPixels_ && pbo1B_) {
-            fbo->copyRowIdBufferToPbo(pbo1B_, false);
+          CHECK(id_1a_pixels_ && id_2_pixels_ && pbo_1a_ && pbo_2_ &&
+                device_context.getGpuId() == pbo_gpu_);
+          fbo->copyRowIdBufferToPbo(pbo_1a_, true);
+          if (id_1b_pixels_ && pbo_1b_) {
+            fbo->copyRowIdBufferToPbo(pbo_1b_, false);
           }
-          fbo->copyTableIdBufferToPbo(pbo2_);
+          fbo->copyTableIdBufferToPbo(pbo_2_);
         }
 
         // now fetch the color buffer
         pixels = fbo->readColorBuffer(0, 0, width, height);
 
         // mark the host row id/table id caches as dirty
-        idPixelsDirty_ = true;
+        id_pixels_dirty_ = true;
       } else {
         pixels.reset(new unsigned char[width * height * 4],
                      std::default_delete<unsigned char[]>());
         std::memset(pixels.get(), 0, width * height * 4 * sizeof(unsigned char));
         if (ctx_->doHitTest()) {
           // clear out the id buffer
-          id1APixels_->resetToDefault();
-          if (id1BPixels_) {
-            id1BPixels_->resetToDefault();
+          id_1a_pixels_->resetToDefault();
+          if (id_1b_pixels_) {
+            id_1b_pixels_->resetToDefault();
           }
-          id2Pixels_->resetToDefault();
+          id_2_pixels_->resetToDefault();
         }
       }
     }
 
     return PngData(width, height, pixels, compressionLevel);
   } catch (...) {
-    clearAll_();
+    clearAll();
     std::rethrow_exception(std::current_exception());
   }
 }
 
-bool QueryRenderer::updateIdBuffers_() {
-  if (id1APixels_ && id2Pixels_) {
-    if (idPixelsDirty_) {
+bool QueryRenderer::updateIdBuffers() {
+  if (id_1a_pixels_ && id_2_pixels_) {
+    if (id_pixels_dirty_) {
       size_t width = ctx_->getWidth();
       size_t height = ctx_->getHeight();
-      CHECK(id1APixels_->getWidth() == width && id1APixels_->getHeight() == height &&
-            id2Pixels_->getWidth() == width && id2Pixels_->getHeight() == height);
+      CHECK(id_1a_pixels_->getWidth() == width && id_1a_pixels_->getHeight() == height &&
+            id_2_pixels_->getWidth() == width && id_2_pixels_->getHeight() == height);
 
-      unsigned int* raw_ids_1a = id1APixels_->getDataPtr();
-      int* raw_ids_2 = id2Pixels_->getDataPtr();
+      unsigned int* raw_ids_1a = id_1a_pixels_->getDataPtr();
+      int* raw_ids_2 = id_2_pixels_->getDataPtr();
 
       auto& qrm_root_per_gpu_data = ctx_->getRootGpuCache().getRootPerGpuData();
-      auto per_gpu_data_itr = qrm_root_per_gpu_data.find(pboGpu_);
+      auto per_gpu_data_itr = qrm_root_per_gpu_data.find(pbo_gpu_);
 
       if (per_gpu_data_itr != qrm_root_per_gpu_data.end()) {
         auto& per_gpu_data = *per_gpu_data_itr;
         ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
             &per_gpu_data->getDeviceContext(), true);
-        pbo1A_->readIdBuffer(width, height, raw_ids_1a);
-        if (id1BPixels_ && pbo1B_) {
-          auto raw_ids_1b = id1BPixels_->getDataPtr();
-          pbo1B_->readIdBuffer(width, height, raw_ids_1b);
+        pbo_1a_->readIdBuffer(width, height, raw_ids_1a);
+        if (id_1b_pixels_ && pbo_1b_) {
+          auto raw_ids_1b = id_1b_pixels_->getDataPtr();
+          pbo_1b_->readIdBuffer(width, height, raw_ids_1b);
         }
-        pbo2_->readIdBuffer(width, height, raw_ids_2);
-        releasePbo_();
+        pbo_2_->readIdBuffer(width, height, raw_ids_2);
+        releasePbo();
       }
 
-      idPixelsDirty_ = false;
+      id_pixels_dirty_ = false;
     }
     return true;
   }
@@ -1291,19 +1285,19 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
     uint64_t id = 0;
     int table_id = 0;
 
-    if (id1APixels_ && id2Pixels_) {
+    if (id_1a_pixels_ && id_2_pixels_) {
       size_t width = ctx_->getWidth();
       size_t height = ctx_->getHeight();
       if (x < width && y < height) {
         // make sure we have fully updated our cached ids first before accessing
-        updateIdBuffers_();
+        updateIdBuffers();
 
         if (pixelRadius == 0) {
-          id = static_cast<uint64_t>(id1APixels_->get(x, y));
-          if (id1BPixels_) {
-            id |= (static_cast<uint64_t>(id1BPixels_->get(x, y)) << 32);
+          id = static_cast<uint64_t>(id_1a_pixels_->get(x, y));
+          if (id_1b_pixels_) {
+            id |= (static_cast<uint64_t>(id_1b_pixels_->get(x, y)) << 32);
           }
-          table_id = id2Pixels_->get(x, y);
+          table_id = id_2_pixels_->get(x, y);
         } else {
           using KernelMap = std::unordered_map<size_t, Array2df>;
           static KernelMap gaussKernels;
@@ -1314,7 +1308,7 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
             itr = gaussKernels.insert(
                 itr,
                 std::make_pair(pixelRadius,
-                               createGaussianKernel(pixel_radius_2x_plus_1, 0.75)));
+                               create_gaussian_kernel(pixel_radius_2x_plus_1, 0.75)));
           }
 
           const Array2df& kernel = itr->second;
@@ -1322,7 +1316,7 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
           Array2dui ids_1b(pixel_radius_2x_plus_1, pixel_radius_2x_plus_1);
           Array2di ids_2(pixel_radius_2x_plus_1, pixel_radius_2x_plus_1);
 
-          ids_1a.copyFromPixelCenter(*id1APixels_,
+          ids_1a.copyFromPixelCenter(*id_1a_pixels_,
                                      x,
                                      y,
                                      pixelRadius,
@@ -1331,8 +1325,8 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
                                      pixelRadius,
                                      ::GfxDriver::Objects::WrapType::USE_DEFAULT);
 
-          if (id1BPixels_) {
-            ids_1b.copyFromPixelCenter(*id1BPixels_,
+          if (id_1b_pixels_) {
+            ids_1b.copyFromPixelCenter(*id_1b_pixels_,
                                        x,
                                        y,
                                        pixelRadius,
@@ -1342,7 +1336,7 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
                                        ::GfxDriver::Objects::WrapType::USE_DEFAULT);
           }
 
-          ids_2.copyFromPixelCenter(*id2Pixels_,
+          ids_2.copyFromPixelCenter(*id_2_pixels_,
                                     x,
                                     y,
                                     pixelRadius,
@@ -1393,7 +1387,7 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
             } else {
               id_itr = std::max_element(table_id_itr->second.begin(),
                                         table_id_itr->second.end(),
-                                        idCounterCompare);
+                                        id_counter_compare);
               id = id_itr->first;
             }
             table_id = table_id_itr->first;
@@ -1402,14 +1396,14 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
                 id_counter_map.size());
 
             size_t idx = 0;
-            std::for_each(id_counter_map.begin(),
-                          id_counter_map.end(),
-                          [&flattened, &idx](auto& item) {
-                            auto itr = std::max_element(
-                                item.second.begin(), item.second.end(), idCounterCompare);
-                            flattened[idx++] =
-                                std::make_tuple(item.first, itr->first, itr->second);
-                          });
+            std::for_each(
+                id_counter_map.begin(),
+                id_counter_map.end(),
+                [&flattened, &idx](auto& item) {
+                  auto itr = std::max_element(
+                      item.second.begin(), item.second.end(), id_counter_compare);
+                  flattened[idx++] = std::make_tuple(item.first, itr->first, itr->second);
+                });
 
             auto itr = std::max_element(
                 flattened.begin(), flattened.end(), [](auto& item, auto& item2) {
@@ -1428,7 +1422,7 @@ HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
     auto nodeIdx = static_cast<int16_t>(std::abs(table_id) & 4095);
     return HitInfo(rtnTableId, id, dataId, nodeIdx);
   } catch (...) {
-    clearAll_();
+    clearAll();
     std::rethrow_exception(std::current_exception());
   }
 }

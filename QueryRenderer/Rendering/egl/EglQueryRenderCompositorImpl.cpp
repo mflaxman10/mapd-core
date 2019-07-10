@@ -1519,8 +1519,7 @@ void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
   _perPassGpuOverrideCB = perPassGpuOverrideCB;
   _passCompleteOverrideCB = passCompleteOverrideCB;
 
-  QueryRenderer::renderPasses(*_qrmPerGpuDataPtr,
-                              ctx,
+  QueryRenderer::renderPasses(ctx,
                               usedGpus,
                               std::bind(&EglQueryRenderCompositorImpl::_postPassPerGpuCB,
                                         this,

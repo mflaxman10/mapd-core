@@ -5556,7 +5556,7 @@ void MapDHandler::set_license_key(TLicenseInfo& _return,
   check_read_only("set_license_key");
   // Only validate session if time period is valid and not in reminder or grace period
 
-  if (license_claims_.inStandardPeriod()) {
+  if (license_claims_.inValidPeriod()) {
     if (g_cluster && !leaf_aggregator_.leafCount()) {
       // if you are a leaf don't validate the session, the aggregator already took care of
       // that

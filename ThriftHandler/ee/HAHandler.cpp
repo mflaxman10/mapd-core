@@ -738,7 +738,7 @@ void HAHandler::set_license_key(TLicenseInfo& _return,
   d.SetObject();
 
   // Check for license claims locally before setting the license locally first
-  const auto current_license_is_valid = mapd_handler_->license_claims_.inStandardPeriod();
+  const auto current_license_is_valid = mapd_handler_->license_claims_.inValidPeriod();
   if (current_license_is_valid) {
     Catalog_Namespace::SessionInfo session_info =
         mapd_handler_->get_session_copy(session);

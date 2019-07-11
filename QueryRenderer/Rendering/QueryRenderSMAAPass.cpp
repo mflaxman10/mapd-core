@@ -76,22 +76,10 @@ QueryRenderSMAAPass::~QueryRenderSMAAPass() {
   _destroyRsrcs();
 }
 
-const DeviceContext& QueryRenderSMAAPass::getDeviceContext() const {
-  return _deviceContext;
-}
-
-OpenGLContext* QueryRenderSMAAPass::_getOpenGLContext() {
-  // Pulling this out is a substantial refactor. A vulkan version of the SMAA pass
-  // will be so different from the GL version they probably can't really share any code
-  // (scb).
-  auto& dvcCtx = const_cast<DeviceContext&>(_deviceContext);
-  return dynamic_cast<OpenGLContext*>(&dvcCtx);
-}
-
 void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t height) {
   // TODO(croot): restore active renderer state?
   DeviceContext::ContextGuard ctx_guard(&_deviceContext, false);
-  auto glContext = _getOpenGLContext();
+  auto glContext = OpenGLContext::getGLFromDevice(_deviceContext);
   auto& rsrcMgr = glContext->getResourceManager();
 
   _edgeDetectionTex =
@@ -248,7 +236,7 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
       break;
   }
 
-  auto gl_context = _getOpenGLContext();
+  auto gl_context = OpenGLContext::getGLFromDevice(_deviceContext);
   auto const& shader_mgr = rsrcMgr.getShaderManager();
   {
     auto edge_detect_function = get_edge_detect_function_name(_edgeDetectType);
@@ -318,15 +306,12 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
 }
 
 void QueryRenderSMAAPass::resize(size_t width, size_t height) {
+  DeviceContext::ContextGuard ctx_guard(&_deviceContext, true);
   _edgeDetectionFbo->resize(width, height);
   _blendingWeightFbo->resize(width, height);
   if (_separateMSFbo) {
     _separateMSFbo->resize(width, height);
   }
-
-  // why is this done here?
-  auto glContext = _getOpenGLContext();
-  glContext->bindShader(_edgeDetectionShader);
 }
 
 void QueryRenderSMAAPass::runSeparateMSPass(size_t width,
@@ -379,7 +364,7 @@ void QueryRenderSMAAPass::runSeparateMSPass(size_t width,
 
 void QueryRenderSMAAPass::runPass(size_t width,
                                   size_t height,
-                                  OpenGLContext* glContext,
+                                  const DeviceContext& deviceContext,
                                   Framebuffer* inputFbo,
                                   Framebuffer* outputFbo,
                                   const bool clearOutputFbo) {
@@ -398,7 +383,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
                     "SMAA Anti-aliasing. The output fbo has " +
                         std::to_string(outputFbo->getNumSamples()) + " samples.");
 
-  CHECK(glContext->getGpuId() == _deviceContext.getGpuId() && inputFbo && outputFbo);
+  CHECK(deviceContext.getGpuId() == _deviceContext.getGpuId() && inputFbo && outputFbo);
 
   CHECK(width <= inputFbo->getWidth() && width <= outputFbo->getWidth() &&
         width <= _edgeDetectionFbo->getWidth() && height <= inputFbo->getHeight() &&
@@ -438,6 +423,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
 
   std::array<float, 2> viewportScaling({fullwidth / width, fullheight / height});
 
+  auto glContext = OpenGLContext::getGLFromDevice(_deviceContext);
   const auto currEnableBlend = glContext->getAttr<bool>(GL_BLEND);
   const auto currEnableDepth = glContext->getAttr<bool>(GL_DEPTH_TEST);
   const auto currClearColor = glContext->getAttrv<float, 4>(GL_COLOR_CLEAR_VALUE);

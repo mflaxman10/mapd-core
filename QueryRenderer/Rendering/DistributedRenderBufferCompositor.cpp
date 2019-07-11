@@ -113,8 +113,8 @@ void DistributedRenderBufferCompositor::_initResources() {
 
 void DistributedRenderBufferCompositor::_destroyResources() {
   const auto& deviceContext = _framebuffer.getDeviceContext();
-  auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
-  auto& rsrcMgr = glContext->getResourceManager();
+  DeviceContext::ContextGuard ctx_guard(&deviceContext, true);
+  auto& rsrcMgr = deviceContext.getResourceManager();
 
   rsrcMgr.destroyTexture2dArray(_rgbaTextureArray);
   _rgbaTextureArray = nullptr;
@@ -322,10 +322,7 @@ void DistributedRenderBufferCompositor::render(
               auto accumRender = scalePtr->getAccumRender();
               CHECK(accumRender);
               accumRender->initGpuResources(ctx, true);
-              accumRender->render(glContext,
-                                  deviceContext.getGpuId(),
-                                  _framebuffer,
-                                  _accumulationTextureArray);
+              accumRender->render(deviceContext, _framebuffer, _accumulationTextureArray);
 
               // restore state that the accum render changed
               _framebuffer.setHitTest(doHitTest);

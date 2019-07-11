@@ -69,7 +69,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
                                     size_t accumIdx) final;
   void unregisterAllAccumulatorTextures() final;
 
-  void render(QueryRenderer* queryRenderer,
+  void render(const QueryRendererContext& ctx,
               const std::set<GpuId>& usedGpus,
               PerPassGpuCBFunc perPassGpuOverrideCB,
               PassCompleteCBFunc passCompleteOverrideCB) final;
@@ -93,7 +93,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
                          const bool doHitTest,
                          const bool doDepthTest,
                          const int passCnt,
-                         ScaleAccumRender* accumRender,
+                         ScaleAccumRender* accumRenderer,
                          const int accumulatorCnt);
 
   void _compositePass(const std::set<GpuId>& renderUsedGpus,
@@ -103,7 +103,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
                       const bool doHitTest,
                       const bool doDepthTest,
                       const int passCnt,
-                      ScaleShPtr& accumulatorScalePtr);
+                      ScaleAccumRender* accumRenderer);
 
   GpuId _startGpuId;
   const CudaMgr_Namespace::CudaMgr* _cudaMgr;

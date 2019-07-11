@@ -1,7 +1,4 @@
-#include "../../Scales/BaseScale.h"
 #include "../../Scales/ScaleAccumRender.h"
-
-#include "../../Scales/ScaleDomainRangeData.h"
 
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Enums.h>
@@ -11,7 +8,6 @@
 #include <GfxDriver/Types.h>
 
 #include "../../QueryRenderManager.h"
-#include "../../QueryRenderer.h"
 #include "../../QueryRendererContext.h"
 #include "../QueryFramebuffer.h"
 #include "../QueryRenderSMAAPass.h"
@@ -1208,12 +1204,13 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
                                                   const bool doHitTest,
                                                   const bool doDepthTest,
                                                   const int passCnt,
-                                                  ScaleShPtr& accumulatorScalePtr) {
+                                                  ScaleAccumRender* accumRenderer) {
 #ifdef HAVE_CUDA
   DeviceContext::ContextGuard ctx_guard(&_deviceContext);
   _rndrCudaStateGuard->unmapAllCudaRsrcs();
 
-  _framebufferPtr->setHitTest(accumulatorScalePtr ? false : doHitTest);
+  // no hit testing with accumulation
+  _framebufferPtr->setHitTest(accumRenderer ? false : doHitTest);
 
   // TODO(croot): when full depth testing is supported, make sure to
   // do setDepthTest(doDepthTest)
@@ -1226,15 +1223,11 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
     _deviceContext.clearAll();
   }
 
-  if (accumulatorScalePtr && accumulatorScalePtr->getAccumRender()) {
+  if (accumRenderer) {
     // NOTE: the blend equations should have been set in QueryRenderer
     glContext->enable(static_cast<gl::GLenum>(GL_BLEND));
-
     if (!_passCompleteOverrideCB) {
-      accumulatorScalePtr->getAccumRender()->render(glContext,
-                                                    _deviceContext.getGpuId(),
-                                                    *_framebufferPtr,
-                                                    _accumulationTextureArray);
+      accumRenderer->render(_deviceContext, *_framebufferPtr, _accumulationTextureArray);
     }
 
     if (!doHitTest) {
@@ -1250,7 +1243,7 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
                                 doHitTest,
                                 doDepthTest,
                                 passCnt,
-                                accumulatorScalePtr);
+                                accumRenderer);
       }
       return;
     }
@@ -1294,7 +1287,7 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
 
   _shader->setUniformAttribute(
       "functionSelector",
-      (accumulatorScalePtr ? COMP_FUNC_ID_SELECTOR : COMP_FUNC_COLOR_SELECTOR));
+      (accumRenderer ? COMP_FUNC_ID_SELECTOR : COMP_FUNC_COLOR_SELECTOR));
 
   glContext->drawFullscreenQuad();
 
@@ -1306,18 +1299,16 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
                             doHitTest,
                             doDepthTest,
                             passCnt,
-                            accumulatorScalePtr);
+                            accumRenderer);
   }
 #endif
 }
 
-void EglQueryRenderCompositorImpl::render(QueryRenderer* queryRenderer,
+void EglQueryRenderCompositorImpl::render(const QueryRendererContext& ctx,
                                           const std::set<GpuId>& usedGpus,
                                           PerPassGpuCBFunc perPassGpuOverrideCB,
                                           PassCompleteCBFunc passCompleteOverrideCB) {
 #ifdef HAVE_CUDA
-  const auto& ctx = queryRenderer->getContext();
-
   ScopeGuard compositeStateHolder = [this] {
     _perPassGpuOverrideCB = nullptr;
     _passCompleteOverrideCB = nullptr;

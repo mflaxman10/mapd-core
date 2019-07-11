@@ -60,7 +60,7 @@ using PassCompleteCBFunc = std::function<void(const std::set<GpuId>&,
                                               const bool,
                                               const bool,
                                               const int,
-                                              ScaleShPtr&)>;
+                                              ScaleAccumRender*)>;
 
 }  // namespace QueryRenderer
 

@@ -122,7 +122,7 @@ void QueryFramebuffer::_init(const DeviceContext& deviceContext,
                              int32_t width,
                              int32_t height,
                              uint32_t numSamples) {
-  auto& rsrcMgr = OpenGLContext::getGLFromDevice(deviceContext)->getResourceManager();
+  auto& rsrcMgr = deviceContext.getResourceManager();
 
   _attachmentMgr.clear();
 
@@ -185,7 +185,7 @@ void QueryFramebuffer::_init(const DeviceContext& deviceContext,
 
 void QueryFramebuffer::_init(QueryRenderCompositor* compositor,
                              const DeviceContext& deviceContext) {
-  auto& rsrcMgr = OpenGLContext::getGLFromDevice(deviceContext)->getResourceManager();
+  auto& rsrcMgr = deviceContext.getResourceManager();
 
   _attachmentMgr.clear();
 
@@ -249,9 +249,7 @@ void QueryFramebuffer::_init(QueryRenderCompositor* compositor,
 
 void QueryFramebuffer::_destroy() {
   CHECK(_fbo);
-  const auto& deviceContext = _fbo->getDeviceContext();
-  auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
-  auto& rsrcMgr = glContext->getResourceManager();
+  auto& rsrcMgr = _fbo->getDeviceContext().getResourceManager();
 
   // destroy FBO
   rsrcMgr.destroyFramebuffer(_fbo);

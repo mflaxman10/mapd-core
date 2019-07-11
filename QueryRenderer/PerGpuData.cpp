@@ -42,20 +42,18 @@ void RootPerGpuData::resize(const uint32_t width,
                             DistributedRenderBufferCompositor* distCompPtr) {
   CHECK(msFramebufferPtr);
 
-  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
-
   const auto widthToUse = std::max(width, msFramebufferPtr->getWidth());
   const auto heightToUse = std::max(height, msFramebufferPtr->getHeight());
+
+  // activate msFramebuffer's context to minimize context thrashing
+  DeviceContext::ContextGuard ctx_guard(deviceContextPtr.get(), true);
+  msFramebufferPtr->resize(widthToUse, heightToUse);
 
   // need to resize the compositor first
   if (compositorPtr && (compositorPtr->getWidth() < widthToUse ||
                         compositorPtr->getHeight() < heightToUse)) {
-    const auto& deviceContext = compositorPtr->getDeviceContext();
-    ctx_guard.activate(&deviceContext);
     compositorPtr->resize(widthToUse, heightToUse);
   }
-
-  msFramebufferPtr->resize(widthToUse, heightToUse);
 
   if (accumTxPoolPtr) {
     accumTxPoolPtr->resize(widthToUse, heightToUse);
@@ -63,19 +61,16 @@ void RootPerGpuData::resize(const uint32_t width,
 
   if (aaFramebufferPtr && (aaFramebufferPtr->getWidth() < widthToUse ||
                            aaFramebufferPtr->getHeight() < heightToUse)) {
-    ctx_guard.activate(&aaFramebufferPtr->getDeviceContext());
     aaFramebufferPtr->resize(widthToUse, heightToUse);
   }
 
   if (smaaPassPtr &&
       (smaaPassPtr->getWidth() < widthToUse || smaaPassPtr->getHeight() < heightToUse)) {
-    ctx_guard.activate(&smaaPassPtr->getDeviceContext());
     smaaPassPtr->resize(widthToUse, heightToUse);
   }
 
   if (distCompPtr &&
       (distCompPtr->getWidth() < widthToUse || distCompPtr->getHeight() < heightToUse)) {
-    ctx_guard.activate(&distCompPtr->getDeviceContext());
     distCompPtr->resize(widthToUse, heightToUse);
   }
 }

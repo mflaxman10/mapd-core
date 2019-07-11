@@ -652,20 +652,22 @@ void ScaleAccumRender::postRender(const GpuId& gpuId) {
   itr->second.accumulatorTexPtrArray.clear();
 }
 
-void ScaleAccumRender::render(OpenGLContext* glContext,
-                              const GpuId& gpuId,
+void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
                               QueryFramebuffer& boundQueryFramebuffer,
                               const Texture2dArray* compTxArrayPtr) {
-  auto itr = _perGpuData.find(gpuId);
-  CHECK(itr != _perGpuData.end()) << "GpuId: " << gpuId;
+  auto gpu_id = deviceContext.getGpuId();
+  auto itr = _perGpuData.find(gpu_id);
+  CHECK(itr != _perGpuData.end()) << "GpuId: " << gpu_id;
 
   auto fbo = boundQueryFramebuffer.getFramebuffer();
   CHECK(fbo != nullptr);
 
+  auto gl_context = OpenGLContext::getGLFromDevice(deviceContext);
+
   // there will be no multisampling for rendering based on
   // accumulation textures
-  const auto multisampleEnabled = glContext->getAttr<bool>(GL_MULTISAMPLE);
-  glContext->disable(GL_MULTISAMPLE);
+  const auto multisampleEnabled = gl_context->getAttr<bool>(GL_MULTISAMPLE);
+  gl_context->disable(GL_MULTISAMPLE);
 
   // the 2nd pass of the accumulation, when using 1 gpu, does not
   // do anything with the ids, or in other words GL_COLOR_ATTACHMENT1 of
@@ -699,11 +701,11 @@ void ScaleAccumRender::render(OpenGLContext* glContext,
     // and move the TxPools into GfxDriver
     RenderAccumStats accumStats;
     if (compTxArrayPtr) {
-      CHECK_GE(compTxArrayPtr->getDepth(), 1u) << "GpuId: " << gpuId;
+      CHECK_GE(compTxArrayPtr->getDepth(), 1u) << "GpuId: " << gpu_id;
       std::tie(extentTx, accumStats) =
           accumPool.runExtentsPass(compTxArrayPtr, _findStdDev);
     } else {
-      CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 1u) << "GpuId: " << gpuId;
+      CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 1u) << "GpuId: " << gpu_id;
       std::tie(extentTx, accumStats) =
           accumPool.runExtentsPass(itr->second.accumulatorTexPtrArray[0], _findStdDev);
     }
@@ -713,7 +715,7 @@ void ScaleAccumRender::render(OpenGLContext* glContext,
   // make sure the command buffer is flushed to ensure all previous commands are
   // buffered first
 
-  glContext->flush();
+  gl_context->flush();
 
   GLShaderShPtr accum_shader;
   if (compTxArrayPtr) {
@@ -722,7 +724,7 @@ void ScaleAccumRender::render(OpenGLContext* glContext,
     accum_shader = itr->second.accum2ndPassShaderPtr_Single;
   }
 
-  glContext->bindShader(accum_shader);
+  gl_context->bindShader(accum_shader);
 
   if (compTxArrayPtr) {
     // match the binding unit from the shader
@@ -780,10 +782,10 @@ void ScaleAccumRender::render(OpenGLContext* glContext,
 
   _prntScale.bindAccumulatorColors(*accum_shader, "inColors");
 
-  glContext->drawFullscreenQuad();
+  gl_context->drawFullscreenQuad();
 
   // restore state/multi-sampling
-  glContext->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
+  gl_context->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
 
   if (extentTx) {
     auto compositorPtr = _ctx.getCompositorPtr();

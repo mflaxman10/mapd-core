@@ -68,12 +68,12 @@ void QueryRenderCompositor::resize(size_t width, size_t height) {
 }
 
 QueryFramebuffer* QueryRenderCompositor::render(
-    QueryRenderer* queryRenderer,
+    const QueryRendererContext& ctx,
     const std::set<GpuId>& usedGpus,
     PerPassGpuCBFunc perPassGpuOverrideCB,
     PassCompleteCBFunc passCompleteOverrideCB) {
   CHECK(_implPtr);
-  _implPtr->render(queryRenderer, usedGpus, perPassGpuOverrideCB, passCompleteOverrideCB);
+  _implPtr->render(ctx, usedGpus, perPassGpuOverrideCB, passCompleteOverrideCB);
   return _implPtr->getFramebuffer();
 }
 

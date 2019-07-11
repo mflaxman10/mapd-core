@@ -116,7 +116,7 @@ class QueryRenderCompositorImpl {
     _framebufferPtr->resize(width, height);
   }
 
-  virtual void render(QueryRenderer* queryRenderer,
+  virtual void render(const QueryRendererContext& ctx,
                       const std::set<GpuId>& usedGpus,
                       PerPassGpuCBFunc perPassGpuOverrideCB,
                       PassCompleteCBFunc passCompleteOverrideCB) = 0;
@@ -170,7 +170,7 @@ class QueryRenderCompositor {
 
   void resize(size_t width, size_t height);
 
-  QueryFramebuffer* render(QueryRenderer* queryRenderer,
+  QueryFramebuffer* render(const QueryRendererContext& ctx,
                            const std::set<GpuId>& usedGpus,
                            PerPassGpuCBFunc perPassGpuOverrideCB = nullptr,
                            PassCompleteCBFunc passCompleteOverrideCB = nullptr);

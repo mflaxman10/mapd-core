@@ -429,6 +429,9 @@ void QueryAccumTxPool::setExtentsTxInactive(Texture2d* tx) {
 void QueryAccumTxPool::resize(uint32_t width, uint32_t height) {
   uint32_t myWidth, myHeight;
 
+  std::lock_guard<std::mutex> pool_lock(_poolMtx);
+  DeviceContext::ContextGuard ctx_guard(&_deviceContext, true);
+
   for (auto& item : _accumTxMap) {
     myWidth = std::max(width, item->tx->getWidth());
     myHeight = std::max(height, item->tx->getHeight());

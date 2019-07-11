@@ -1584,63 +1584,6 @@ std::vector<GpuId> QueryRenderManager::getAllGpuIds() const {
   return rtn;
 }
 
-void QueryRenderManager::_renderInternal() {
-  _activeItr->renderer->render();
-  _updateActiveLastRenderTime();
-}
-
-void QueryRenderManager::render() {
-  std::lock_guard<std::mutex> render_lock(_renderMtx);
-
-  RUNTIME_EX_ASSERT(_activeItr != _rendererMap.end(),
-                    "render(): There is no active render session. Must set a render "
-                    "session active before rendering.");
-
-  _rndrCmdQueue->submit([this] { _renderInternal(); },
-                        [this] { _resetQueryResultBuffers(); });
-}
-
-PngData QueryRenderManager::_renderToPngInternal(int compressionLevel) {
-  PngData rtn = _activeItr->renderer->renderToPng(compressionLevel);
-
-  _updateActiveLastRenderTime();
-
-  return rtn;
-}
-
-RawRenderData QueryRenderManager::renderAndGetPixelData() {
-  // DEPRECATED
-  std::lock_guard<std::mutex> render_lock(_renderMtx);
-
-  RUNTIME_EX_ASSERT(_activeItr != _rendererMap.end(),
-                    "There is no active render_session. Must set a render_session active "
-                    "before rendering.");
-
-  RawRenderData rtn;
-  _rndrCmdQueue->submit(
-      [this, &rtn] {
-        rtn = _activeItr->renderer->renderRawData();
-        _updateActiveLastRenderTime();
-      },
-      [this] { _resetQueryResultBuffers(); });
-
-  return rtn;
-}
-
-PngData QueryRenderManager::renderToPng(const int compressionLevel) {
-  // DEPRECATED
-  std::lock_guard<std::mutex> render_lock(_renderMtx);
-
-  RUNTIME_EX_ASSERT(_activeItr != _rendererMap.end(),
-                    "There is no active render_session. Must set a render_session active "
-                    "before rendering.");
-
-  PngData rtn;
-  _rndrCmdQueue->submit([&] { rtn = _renderToPngInternal(compressionLevel); },
-                        [this] { _resetQueryResultBuffers(); });
-  return rtn;
-}
-
 void QueryRenderManager::_executeVegaParse(
     const std::string& jsonStr,
     RenderInfo* renderInfo,
@@ -1660,15 +1603,11 @@ void QueryRenderManager::_executeVegaParse(
   // Apply projections after calling prepForRendering. For now, we will assume all
   // buffers have been unmapped back to GL. The projection code will map the buffers to
   // CUDA and then unset cuda handles for Rendering use once it's done.
-  _applyProjectionTransform();
+  _activeItr->renderer->applyProjectionTransforms();
 
   // Note: this time includes query queue time
   renderTimerPtr->vega_parse_time_ms =
       timer_stop(clock_begin) - renderTimerPtr->getFullExecutionTime();
-}
-
-void QueryRenderManager::_applyProjectionTransform() {
-  _activeItr->renderer->applyProjectionTransforms();
 }
 
 RenderRequestInfo QueryRenderManager::_executeRender(

@@ -32,10 +32,6 @@ class QueryRenderer {
                          const bool doDepthTest = false) noexcept;
   ~QueryRenderer();
 
-  // Context
-  const QueryRendererContext& getContext() const { return *ctx_; }
-  QueryRendererContext& getContextNonConst() { return *ctx_; }
-
   // Resizes framebuffers and hit test buffers.
   // TODO(scb): argument to be made for QRC owning the public API
   // for this function.
@@ -46,7 +42,6 @@ class QueryRenderer {
   //
   // Executor interaction
   //
-  void updateResultsPostQuery(Executor* executor);
   void setQueryExecutionParams(Executor* executor,
                                QueryParseCB parseFunc,
                                QueryExecCB execFunc,
@@ -59,16 +54,18 @@ class QueryRenderer {
   //
   // Rendering
   //
-  void render(bool inactivateRendererOnThread = true);
   RawRenderData renderRawData();
   PngData renderToPng(int compressionLevel = -1);
-  PngData compositeRenderDataToPng(const std::vector<RawRenderData>& buffers,
-                                   int compressionLevel);
 
   static void renderPasses(const QueryRendererContext& ctx,
                            const std::set<GpuId>& usedGpus,
                            PerPassGpuCBFunc perPassGpuCB,
                            PassCompleteCBFunc passCompleteCB);
+
+  // Composite images from a distributed renderer. Expects a valid distributed compositor
+  PngData compositeRenderDataToPng(const std::vector<RawRenderData>& buffers,
+                                   int compressionLevel);
+
   //
   // Hit testing
   //
@@ -115,7 +112,6 @@ class QueryRenderer {
   void initFromJSON(const std::string& configJSON, bool forceUpdate = false);
   void resizeFramebuffers(int width, int height);
 
-  void update();
   void createPbo(const std::set<GpuId>& usedGpus,
                  int width = -1,
                  int height = -1,
@@ -125,8 +121,7 @@ class QueryRenderer {
 
   void releaseLineOrPolyBuffers();
 
-  void render(const std::set<GpuId>& usedGpus,
-              const bool inactivateDeviceOnThread = true);
+  void render(const std::set<GpuId>& usedGpus);
 
   bool updateIdBuffers();
 
@@ -134,9 +129,6 @@ class QueryRenderer {
                                         QueryFramebuffer& rndrFbo);
 
   RootPerGpuData* getPerGpuData(const ::QueryRenderer::GpuId);
-
-  friend class QueryRendererContext;
-  friend class QueryRenderCompositor;
 };
 
 };  // namespace QueryRenderer

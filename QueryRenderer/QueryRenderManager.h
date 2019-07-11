@@ -235,12 +235,7 @@ class QueryRenderManager {
       const QueryDataLayoutShPtr& vertLayoutPtr,
       const QueryDataLayoutShPtr& ssboLayoutPtr);
 
-  /* Deprecated render API */
-  void render();
-  RawRenderData renderAndGetPixelData();
-  PngData renderToPng(const int compressionLevel = -1);
-
-  /* Updated render API */
+  /* Render API */
   RenderRequestInfo runCustomRenderRequest(
       const std::string& jsonStr,
       Executor* executor,
@@ -385,14 +380,9 @@ class QueryRenderManager {
   void _removeSessionIdInternal(const SessionId& session_id);
   void _setActiveRenderSessionInternal(const RenderSession& render_session) const;
   void _configureRenderInternal(const std::string& jsonDocumentStr);
-  void _renderInternal();
-  PngData _renderToPngInternal(int compressionLevel = -1);
-
   void _executeVegaParse(const std::string& jsonStr,
                          RenderInfo* renderInfo,
                          std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr);
-
-  void _applyProjectionTransform();
 
   RenderRequestInfo _executeRender(
       const RenderSession& render_session,

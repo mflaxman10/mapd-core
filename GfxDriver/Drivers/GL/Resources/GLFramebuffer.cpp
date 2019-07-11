@@ -404,9 +404,7 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(const Attachment attachment,
 }
 
 void GLFramebuffer::resize(uint32_t width, uint32_t height) {
-  // TODO(croot): should we worry about which device context here? Or is always defaulting
-  // to the parent context ok?
-
+  DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), true);
   auto const& allAttachments = _attachmentMgr.getAllAttachments();
   for (auto const& attachment : allAttachments) {
     _attachmentMgr.getAttachmentTexture(attachment)->resize(width, height);

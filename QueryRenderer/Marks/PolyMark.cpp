@@ -137,8 +137,8 @@ void PolyMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
               "\"" + _y.getName() + "\" mark property must exist for poly marks."));
         });
 
-    const bool preDoFill = _doFill();
-    const bool preDoStroke = _doStroke();
+    const bool prevIsFillEnabled = _doFill();
+    const bool prevIsStrokeEnabled = _doStroke();
 
     initPropFunc(prop_loc,
                  &_opacity,
@@ -148,6 +148,7 @@ void PolyMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                  nullptr,
                  [this](const JSONLocation&) { _opacity.initializeValue(1.0f); });
 
+    const auto prevFillColorType = _fillColor.getColorType();
     initPropFunc(
         prop_loc,
         &_fillColor,
@@ -190,7 +191,9 @@ void PolyMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                 "from the vega. Opacities < 1 are currently unsupported with "
                 "accumulation rendering."));
 
-    if (_doFill() != preDoFill) {
+    const auto isFillEnabled = _doFill();
+    if (isFillEnabled != prevIsFillEnabled ||
+        (isFillEnabled && _fillColor.getColorType() != prevFillColorType)) {
       setShaderDirty();
     }
 
@@ -223,6 +226,7 @@ void PolyMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                    _miterLimit.initializeValue(10.0);
                  });
 
+    const auto prevStrokeColorType = _strokeColor.getColorType();
     initPropFunc(
         prop_loc,
         &_strokeColor,
@@ -242,7 +246,9 @@ void PolyMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                  nullptr,
                  [this](const JSONLocation&) { _strokeOpacity.initializeValue(1.0f); });
 
-    if (_doStroke() != preDoStroke) {
+    const auto isStrokeEnabled = _doStroke();
+    if (isStrokeEnabled != prevIsStrokeEnabled ||
+        (isStrokeEnabled && _strokeColor.getColorType() != prevStrokeColorType)) {
       setShaderDirty();
     }
 

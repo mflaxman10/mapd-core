@@ -339,9 +339,10 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
       setShaderDirty();
     }
 
-    const bool preDoFill = _doFill();
-    const bool preDoStroke = _doStroke();
+    const bool prevIsFillEnabled = _doFill();
+    const bool prevIsStrokeEnabled = _doStroke();
 
+    const auto prevFillColorType = _fillColor.getColorType();
     initPropFunc(
         prop_loc,
         &_fillColor,
@@ -390,10 +391,13 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                 "from the vega. Opacities < 1 are currently unsupported with "
                 "accumulation rendering."));
 
-    if (_doFill() != preDoFill) {
+    const auto isFillEnabled = _doFill();
+    if (isFillEnabled != prevIsFillEnabled ||
+        (isFillEnabled && _fillColor.getColorType() != prevFillColorType)) {
       setShaderDirty();
     }
 
+    const auto prevStrokeColorType = _strokeColor.getColorType();
     initPropFunc(
         prop_loc,
         &_strokeColor,
@@ -421,7 +425,9 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                  nullptr,
                  [this](const JSONLocation&) { _strokeOpacity.initializeValue(1.0f); });
 
-    if (_doStroke() != preDoStroke) {
+    const auto isStrokeEnabled = _doStroke();
+    if (isStrokeEnabled != prevIsStrokeEnabled ||
+        (isStrokeEnabled && _strokeColor.getColorType() != prevStrokeColorType)) {
       setShaderDirty();
     }
 

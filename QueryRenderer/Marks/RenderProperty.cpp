@@ -5,6 +5,7 @@
 #include "../Data/QueryPolyDataTable.h"
 #include "../Scales/BaseScale.h"
 #include "BaseMark.h"
+#include "Shared/sqltypes.h"
 #include "Utils.h"
 
 #include <GfxDriver/Drivers/GL/Resources/GLShader.h>
@@ -744,6 +745,10 @@ void RenderProperty<ColorUnion, 1>::bindUniformToRenderer(
   }
 }
 
+bool ColorRenderProperty::isPackedColorType(const SQLTypeInfo& attr_type) {
+  return IS_INTEGER(attr_type.get_type());
+}
+
 void ColorRenderProperty::_initFromJSONObj(const JSONLocation& obj_loc) {
   // TODO: what about offsets / mults for colors?
 
@@ -795,9 +800,16 @@ void ColorRenderProperty::_initFromJSONObj(const JSONLocation& obj_loc) {
                     " color space defined by value"));
       }
     } else if (_vboInitType == VboInitType::FROM_DATAREF) {
-      CHECK(_inType);
-
-      if (ColorUnion::isPackedTypeGL(_inType)) {
+      bool isPackedType = false;
+      if (_inType) {
+        isPackedType = ColorUnion::isPackedTypeGL(_inType);
+      } else {
+        auto layout = getDataLayoutForAttribute(_dataPtr, _vboAttrName);
+        if (layout) {
+          isPackedType = isPackedColorType(layout->getAttrSQLTypeInfoRef(_vboAttrName));
+        }
+      }
+      if (isPackedType) {
         // verify that the color type is valid
         RUNTIME_EX_ASSERT(
             ColorUnion::isValidPackedType(colorType),

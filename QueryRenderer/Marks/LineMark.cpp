@@ -193,6 +193,7 @@ void LineMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                    _miterLimit.initializeValue(10.0);
                  });
 
+    const auto prevStrokeColorType = _strokeColor.getColorType();
     initPropFunc(
         prop_loc,
         &_strokeColor,
@@ -203,6 +204,10 @@ void LineMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
         [this](const JSONLocation&) {
           _strokeColor.initializeValue(::GfxDriver::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
         });
+
+    if (_strokeColor.getColorType() != prevStrokeColorType) {
+      setShaderDirty();
+    }
 
     _initIds(dataChanged);
 

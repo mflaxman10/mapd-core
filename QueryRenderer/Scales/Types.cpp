@@ -76,7 +76,7 @@ std::vector<std::string> getScaleInterpTypes(
   int numInterpTypes = interps.size();
   bool useArg = numInterpTypes > 0;
   if (!useArg) {
-    numInterpTypes = static_cast<int>(ScaleInterpType::kUndefined) - 1;
+    numInterpTypes = static_cast<int>(ScaleInterpType::kUndefined);
   }
 
   std::vector<std::string> rtn(numInterpTypes);

@@ -185,6 +185,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
       , _interpType(interpType)
       , _domainValidateFunc(nullptr)
       , _domainConvertFunc(nullptr)
+      , _arePropsDirty(false)
       , _powExponent(1.0f) {
     // Map external scale type to internal quantitative type
     auto scale_type = prntBaseScale.getType();
@@ -241,7 +242,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   }
 
   bool _havePropertiesChanged() const final {
-    return this->_hasNullChanged || _hasClampChanged;
+    return this->_hasNullChanged || _arePropsDirty;
   }
 
   ValidateFuncT<DomainType> _getDomainValidateFunction() override {
@@ -259,7 +260,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   ScaleInterpType _interpType;
   ValidateFuncT<DomainType> _domainValidateFunc;
   ConvertFuncT<DomainType> _domainConvertFunc;
-  bool _hasClampChanged;
+  bool _arePropsDirty;
 
   void _updateFromJSONObj(const JSONLocation& json_loc) final {
     // Pull special properties
@@ -303,28 +304,31 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
                  : false);
       }
 
-      _hasClampChanged = prevClamp != _useClamp;
+      _arePropsDirty = prevClamp != _useClamp;
+    }
+
+    {
+      auto interpType = getScaleInterpTypeFromJSONObj(json_loc);
+      if (interpType != ScaleInterpType::kUndefined) {
+        RUNTIME_EX_ASSERT(
+            _validateInterpolator(interpType),
+            RapidJSONUtils::createJsonParseError(
+                json_loc,
+                "Invalid type " + to_string(interpType) + ". " +
+                    to_string(this->_prntBaseScale.getType()) +
+                    " scales with a range of type " +
+                    to_string(this->_prntBaseScale.getRangeDataType()) +
+                    " only support the following interpolators: [" +
+                    boost::algorithm::join(
+                        getScaleInterpTypes(_getSupportedInterpolators()), ", ") +
+                    "]"));
+      }
+      _arePropsDirty = _arePropsDirty || interpType != _interpType;
+      _interpType = interpType;
     }
   }
 
-  void _postDRDataJSONUpdate(const JSONLocation& json_loc) final {
-    auto interpType = getScaleInterpTypeFromJSONObj(json_loc);
-    if (interpType != ScaleInterpType::kUndefined) {
-      RUNTIME_EX_ASSERT(
-          _validateInterpolator(interpType),
-          RapidJSONUtils::createJsonParseError(
-              json_loc,
-              "Invalid type " + to_string(interpType) + ". " +
-                  to_string(this->_prntBaseScale.getType()) +
-                  " scales with a range of type " +
-                  to_string(this->_prntBaseScale.getRangeDataType()) +
-                  " only support the following interpolators: [" +
-                  boost::algorithm::join(
-                      getScaleInterpTypes(_getSupportedInterpolators()), ", ") +
-                  "]"));
-    }
-    _interpType = interpType;
-  }
+  void _postDRDataJSONUpdate(const JSONLocation& json_loc) final {}
 
   uint32_t _getNumValuesForAccumulation() const override {
     // null values will be accumulated separately, where appropriate

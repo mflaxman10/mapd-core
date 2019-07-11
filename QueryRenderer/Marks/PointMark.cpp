@@ -113,6 +113,7 @@ void PointMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
               "\"" + _size.getName() + "\" mark property must exist for point marks."));
         });
 
+    const auto prevFillColorType = _fillColor.getColorType();
     initPropFunc(prop_loc,
                  &_fillColor,
                  objColorCheck,
@@ -168,6 +169,10 @@ void PointMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                 "accumulation rendering."));
 
     _initIds(dataChanged);
+
+    if (_fillColor.getColorType() != prevFillColorType) {
+      setShaderDirty();
+    }
 
     if (init || dataChanged) {
       _updateProps(_getUsedProps());

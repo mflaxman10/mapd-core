@@ -748,6 +748,8 @@ class ColorRenderProperty : public RenderProperty<::GfxDriver::ColorUnion> {
   enum class ColorInitType { FROM_STRING = 0, FROM_PACKED_UINT };
   ColorInitType _colorInitType;
 
+  static bool isPackedColorType(const SQLTypeInfo& attr_type);
+
   void _initFromJSONObj(const JSONLocation& obj_loc) final;
   void _validateValue(const bool hasScale, const rapidjson::Pointer& value_path) final;
 };

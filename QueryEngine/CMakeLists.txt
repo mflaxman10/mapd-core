@@ -9,6 +9,7 @@ set(query_engine_source_files
     ArithmeticIR.cpp
     ArrayIR.cpp
     ArrayOps.cpp
+    ArrowResultSetConverter.cpp
     ArrowResultSet.cpp
     ArrowUtil.cpp
     BaselineJoinHashTable.cpp
@@ -79,7 +80,6 @@ set(query_engine_source_files
     ResultSetIteration.cpp
     ResultSetReduction.cpp
     ResultSetSerialization.cpp
-    ResultSetConversion.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/serialized_result_set_constants.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/serialized_result_set_types.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/LoopControlFlow/JoinLoop.cpp

@@ -302,34 +302,32 @@ size_t convertAggDataMapForThrift(TRenderAggDataMap& thrift_merge_data,
   return data_sz;
 }
 
-std::unique_ptr<TRenderAggDataMap> mergeDistributedRenderStepResults(
+TRenderAggDataMap mergeDistributedRenderStepResults(
     const std::vector<TRenderStepResult>& leaf_render_steps_data) {
   CHECK(!leaf_render_steps_data.empty());
 
-  std::unique_ptr<TRenderAggDataMap> merged_data;
+  TRenderAggDataMap merged_data;
 
   if (leaf_render_steps_data.size() > 1) {
-    merged_data.reset(new TRenderAggDataMap());
-
     // TODO(croot): multi-thread this?
     for (auto& eval_item : leaf_render_steps_data[0].merge_data) {
       for (auto& table_item : eval_item.second) {
         for (auto& attr_item : table_item.second) {
           for (auto& op_item : attr_item.second) {
-            (*merged_data)[eval_item.first][table_item.first][attr_item.first]
-                          [op_item.first] = OpEvaluator::mergeDistributedRenderStepOp(
-                              eval_item.first,
-                              table_item.first,
-                              attr_item.first,
-                              op_item.first,
-                              leaf_render_steps_data);
+            merged_data[eval_item.first][table_item.first][attr_item.first]
+                       [op_item.first] = OpEvaluator::mergeDistributedRenderStepOp(
+                           eval_item.first,
+                           table_item.first,
+                           attr_item.first,
+                           op_item.first,
+                           leaf_render_steps_data);
           }
         }
       }
     }
   } else {
     // make a copy of the first item of stepped results to start merging into
-    merged_data.reset(new TRenderAggDataMap(leaf_render_steps_data[0].merge_data));
+    merged_data = leaf_render_steps_data[0].merge_data;
   }
 
   return merged_data;

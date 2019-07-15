@@ -92,6 +92,25 @@ void PendingRenderClosure::flushWithExternalLock() {
   }
 }
 
+bool PendingRenderClosure::hasClosureById(const int64_t render_id) {
+  std::lock_guard<std::mutex> pending_renders_lock(pending_renders_mutex_);
+  return pending_renders_.find(render_id) != pending_renders_.end();
+}
+
+std::tuple<int64_t, std::shared_ptr<const RenderSession>, std::string>
+PendingRenderClosure::getClosureDetailsById(const int64_t render_id) {
+  std::lock_guard<std::mutex> pending_renders_lock(pending_renders_mutex_);
+  auto itr = pending_renders_.find(render_id);
+  RUNTIME_EX_ASSERT(
+      itr != pending_renders_.end(),
+      "Cannot find pending render closure with id " + std::to_string(render_id));
+
+  CHECK(itr->second->render_info_);
+  return std::make_tuple(itr->second->node_idx_,
+                         itr->second->render_info_->render_session,
+                         itr->second->vega_json_);
+}
+
 PendingRenderClosure* PendingRenderClosure::create(
     const int64_t node_idx,
     std::unique_ptr<RelAlgExecutor>& ra_executor,
@@ -99,23 +118,33 @@ PendingRenderClosure* PendingRenderClosure::create(
     const std::string& vega_json,
     std::unique_ptr<RenderInfo>& render_info,
     PendingQueryParseCB query_parse_cb,
-    PendingQueryExecCB query_exec_cb) {
+    PendingQueryExecCB query_exec_cb,
+    const int64_t requested_render_id) {
   CHECK(render_manager && render_info);
 
   std::lock_guard<std::mutex> pending_renders_lock(pending_renders_mutex_);
   PendingRenderClosure::flushWithExternalLock();
-  const auto it_ok =
-      pending_renders_.emplace(pending_render_next_id_,
-                               std::unique_ptr<PendingRenderClosure>(
-                                   new PendingRenderClosure(pending_render_next_id_,
-                                                            node_idx,
-                                                            ra_executor,
-                                                            render_manager,
-                                                            vega_json,
-                                                            render_info,
-                                                            query_parse_cb,
-                                                            query_exec_cb)));
-  ++pending_render_next_id_;
+
+  int64_t render_id_to_use = pending_render_next_id_;
+  if (requested_render_id >= 0) {
+    RUNTIME_EX_ASSERT(
+        pending_renders_.find(requested_render_id) == pending_renders_.end(),
+        "Cannot use requested render id " + std::to_string(requested_render_id) +
+            " for a new pending render closure. It is already in use.");
+    render_id_to_use = requested_render_id;
+  } else {
+    pending_render_next_id_++;
+  }
+  const auto it_ok = pending_renders_.emplace(
+      render_id_to_use,
+      std::unique_ptr<PendingRenderClosure>(new PendingRenderClosure(render_id_to_use,
+                                                                     node_idx,
+                                                                     ra_executor,
+                                                                     render_manager,
+                                                                     vega_json,
+                                                                     render_info,
+                                                                     query_parse_cb,
+                                                                     query_exec_cb)));
   CHECK(it_ok.second);
   return (*it_ok.first).second.get();
 }

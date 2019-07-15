@@ -783,16 +783,13 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
   std::lock_guard<std::mutex> execution_lock(execution_mutex_);
   const auto queue_time_ms = timer_stop(clock_begin);
 
-  auto pending_renders = startRenderOnLeaves(*render_info->render_session, vega_json);
-
   std::mutex leaves_mutex;
-  bool render_finished = false;
   std::vector<int64_t> leaf_execute_times(leaves_.size());
   std::vector<int64_t> leaf_render_times(leaves_.size());
   std::vector<QueryRenderer::RawRenderData> leaf_pixel_buffers;
-  auto merged_data = std::unique_ptr<TRenderAggDataMap>(new TRenderAggDataMap());
+  TRenderAggDataMap merged_data;
   const auto map_byte_sz = convertAggDataMapForThrift(
-      *merged_data,
+      merged_data,
       render_manager->_getDistributedMergeData(*render_info->render_session));
   if (map_byte_sz) {
     if (map_byte_sz > MapDHandler::max_bytes_for_thrift()) {
@@ -804,59 +801,68 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
     LOG(INFO) << "Render aggregated data serialized to " << map_byte_sz
               << " on aggregator.";
   }
-  while (!render_finished) {
-    std::vector<std::future<TRenderStepResult>> leaf_parse_futures;
-    for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-      leaf_parse_futures.emplace_back(
-          std::async(std::launch::async,
-                     [&render_finished,
-                      &leaves_mutex,
-                      &pending_renders,
-                      &merged_data,
-                      leaf_idx,
-                      this] {
-                       TRenderStepResult step_result;
-                       const auto& leaf = leaves_[leaf_idx];
-                       leaf->execute_next_render_step(
-                           step_result, pending_renders[leaf_idx], *merged_data);
-                       std::lock_guard<std::mutex> lock(leaves_mutex);
-                       if (leaf_idx == 0) {
-                         if (!step_result.merge_data.size()) {
-                           render_finished = true;
-                         }
-                       }
-                       return step_result;
-                     }));
-    }
-    for (auto& leaf_future : leaf_parse_futures) {
-      leaf_future.wait();
-    }
 
-    CHECK(leaf_parse_futures.size());
-    if (render_finished) {
+  size_t leaf_idx = 0;
+  bool render_finished = false;
+  auto pending_renders = startRenderOnLeaves(*render_info->render_session, vega_json);
+  try {
+    while (!render_finished) {
+      std::vector<std::future<TRenderStepResult>> leaf_parse_futures;
       for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-        auto& leaf_future = leaf_parse_futures[leaf_idx];
-        const auto& leaf_render_step_data = leaf_future.get();
-        leaf_execute_times[leaf_idx] += leaf_render_step_data.execution_time_ms;
-        leaf_render_times[leaf_idx] += leaf_render_step_data.render_time_ms;
-
-        leaf_pixel_buffers.push_back(
-            unserialize_raw_render_data(leaf_render_step_data.raw_pixel_data));
+        leaf_parse_futures.emplace_back(
+            std::async(std::launch::async,
+                       [&render_finished,
+                        &leaves_mutex,
+                        &pending_renders,
+                        &merged_data,
+                        leaf_idx,
+                        this] {
+                         TRenderStepResult step_result;
+                         const auto& leaf = leaves_[leaf_idx];
+                         leaf->execute_next_render_step(
+                             step_result, pending_renders[leaf_idx], merged_data);
+                         std::lock_guard<std::mutex> lock(leaves_mutex);
+                         if (leaf_idx == 0) {
+                           if (!step_result.merge_data.size()) {
+                             render_finished = true;
+                           }
+                         }
+                         return step_result;
+                       }));
       }
-    } else {
-      std::vector<TRenderStepResult> leaf_render_steps_data;
-      for (size_t leaf_idx = 0; leaf_idx < leaf_parse_futures.size(); ++leaf_idx) {
-        leaf_render_steps_data.push_back(leaf_parse_futures[leaf_idx].get());
-        leaf_execute_times[leaf_idx] += leaf_render_steps_data.back().execution_time_ms;
-        leaf_render_times[leaf_idx] += leaf_render_steps_data.back().render_time_ms;
+      for (auto& leaf_future : leaf_parse_futures) {
+        leaf_future.wait();
       }
-      merged_data =
-          ::QueryRenderer::mergeDistributedRenderStepResults(leaf_render_steps_data);
 
-      render_manager->_setDistributedMergeData(
-          *render_info->render_session,
-          ::QueryRenderer::convertThriftAggDataMap(*merged_data));
+      CHECK(leaf_parse_futures.size());
+      if (render_finished) {
+        for (leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+          auto& leaf_future = leaf_parse_futures[leaf_idx];
+          const auto& leaf_render_step_data = leaf_future.get();
+          leaf_execute_times[leaf_idx] += leaf_render_step_data.execution_time_ms;
+          leaf_render_times[leaf_idx] += leaf_render_step_data.render_time_ms;
+
+          leaf_pixel_buffers.push_back(
+              unserialize_raw_render_data(leaf_render_step_data.raw_pixel_data));
+        }
+      } else {
+        std::vector<TRenderStepResult> leaf_render_steps_data;
+        for (leaf_idx = 0; leaf_idx < leaf_parse_futures.size(); ++leaf_idx) {
+          leaf_render_steps_data.push_back(leaf_parse_futures[leaf_idx].get());
+          leaf_execute_times[leaf_idx] += leaf_render_steps_data.back().execution_time_ms;
+          leaf_render_times[leaf_idx] += leaf_render_steps_data.back().render_time_ms;
+        }
+        merged_data =
+            ::QueryRenderer::mergeDistributedRenderStepResults(leaf_render_steps_data);
+
+        render_manager->_setDistributedMergeData(
+            *render_info->render_session,
+            ::QueryRenderer::convertThriftAggDataMap(merged_data));
+      }
     }
+  } catch (std::exception& e) {
+    throw std::runtime_error("Got an error on leaf idx " + std::to_string(leaf_idx) +
+                             ". Leaf error: " + e.what());
   }
 
   auto max_render_time_itr =

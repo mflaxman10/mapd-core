@@ -56,17 +56,21 @@ class MapDRenderHandler {
   template <class UnaryFunction>
   static decltype(auto) check_oom_w_retry(MapDRenderHandler& render_handler,
                                           UnaryFunction f) {
+    size_t retry_cnt{0};
+    auto call_f_w_retry_cnt = [&]() -> decltype(auto) { return f(retry_cnt++); };
+
     auto timer = timer_start();
     try {
-      return check_oom(render_handler, std::move(f));
+      return check_oom(render_handler, call_f_w_retry_cnt);
     } catch (GfxDriver::OutOfGpuMemoryError& e) {
       if (render_handler.enable_auto_clear_render_mem_) {
         // do a single retry if the query took less than configured threshold (in ms)
         auto time_ms = timer_stop(timer);
         if (time_ms < render_handler.render_oom_retry_threshold_) {
           LOG(INFO) << "Caught an out-of-gpu-memory error \"" << e.what()
-                    << "\" while trying to render the vega. Attempting a single retry.";
-          return check_oom(render_handler, std::move(f));
+                    << "\" while trying to render the vega. Attempting retry #"
+                    << retry_cnt << ".";
+          return check_oom(render_handler, call_f_w_retry_cnt);
         }
         LOG(INFO) << "Caught an out-of-gpu-memory error while trying to render the "
                      "vega but didn't retry because it took "
@@ -136,8 +140,16 @@ class MapDRenderHandler {
   const bool enable_auto_clear_render_mem_;
   const int render_oom_retry_threshold_;
   MapDParameters mapd_parameters_;
+
 #ifdef HAVE_RENDERING
   std::unique_ptr<::QueryRenderer::QueryRenderManager> render_manager_;
+
+  void start_render_query_impl_(
+      TPendingRenderQuery& _return,
+      std::shared_ptr<const ::QueryRenderer::RenderSession> render_session,
+      const int16_t node_idx,
+      const std::string& vega_json,
+      const int64_t requested_render_id = -1);
 #endif  // HAVE_RENDERING
 
   friend class MapDHandler;

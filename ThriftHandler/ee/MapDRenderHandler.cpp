@@ -771,7 +771,7 @@ void MapDRenderHandler::render_vega(
             (is_notpolyline_render ? nullptr : query_data_layout));
       };
 
-  auto render_request_info = check_oom_w_retry(*this, [&] {
+  auto render_request_info = check_oom_w_retry(*this, [&](const size_t retry_cnt) {
     // NOTE: need to put the render_info in this try block so that it is properly
     // destroyed before exception handling. This is to ensure that the render_allocator
     // unmaps its buffers beforehand as cleanly as possible.
@@ -987,10 +987,31 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
   throw std::runtime_error(
       "Backend rendering in Distributed CPU-only mode is currently unsupported.");
 #endif
-
   // TODO(croot): do we need to lock the render_mutex_ here?
   const auto session_ptr = mapd_handler_->get_session_copy_ptr(session);
-  const auto& cat = session_ptr->getCatalog();
+  start_render_query_impl_(
+      _return,
+      std::make_shared<const ::QueryRenderer::RenderSession>(session_ptr, widget_id),
+      node_idx,
+      vega_json);
+#else
+  throw_distributed_render_disabled();
+#endif  // MAPD_EDITION_EE
+#else
+  throw_render_disabled();
+#endif  // HAVE_RENDERING
+}
+
+#ifdef HAVE_RENDERING
+void MapDRenderHandler::start_render_query_impl_(
+    TPendingRenderQuery& _return,
+    std::shared_ptr<const ::QueryRenderer::RenderSession> render_session,
+    const int16_t node_idx,
+    const std::string& vega_json,
+    const int64_t requested_render_id) {
+  CHECK(render_session);
+  CHECK(render_session->session_info);
+  const auto& cat = render_session->session_info->getCatalog();
 
   auto executor = Executor::getExecutor(cat.getCurrentDB().dbId,
                                         mapd_handler_->jit_debug_ ? "/tmp" : "",
@@ -999,10 +1020,7 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
                                         render_manager_.get());
   CHECK(executor);
 
-  auto ra_executor = boost::make_unique<RelAlgExecutor>(executor.get(), cat);
-
-  auto render_session =
-      std::make_shared<const ::QueryRenderer::RenderSession>(session_ptr, widget_id);
+  auto ra_executor = std::make_unique<RelAlgExecutor>(executor.get(), cat);
   auto render_info = std::make_unique<RenderInfo>(render_session);
 
   auto closure = ::QueryRenderer::PendingRenderClosure::create(
@@ -1110,15 +1128,12 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
                                          data_loc,
                                          render_timer,
                                          render_query_type);
-      });
+      },
+      requested_render_id);
   _return.id = closure->getId();
-#else
-  throw_distributed_render_disabled();
-#endif  // MAPD_EDITION_EE
-#else
-  throw_render_disabled();
-#endif  // HAVE_RENDERING
 }
+
+#endif  // HAVE_RENDERING
 
 void MapDRenderHandler::execute_next_render_step(
     TRenderStepResult& _return,
@@ -1133,10 +1148,30 @@ void MapDRenderHandler::execute_next_render_step(
 
   auto merged_agg_data = ::QueryRenderer::convertThriftAggDataMap(merged_data);
 
-  auto step_result = check_oom(*this, [&] {
-    return ::QueryRenderer::PendingRenderClosure::executeNextStep(pending_render.id,
-                                                                  merged_agg_data);
-  });
+  int64_t node_idx;
+  std::shared_ptr<const ::QueryRenderer::RenderSession> render_session;
+  std::string vega_json;
+  std::tie(node_idx, render_session, vega_json) =
+      ::QueryRenderer::PendingRenderClosure::getClosureDetailsById(pending_render.id);
+  auto step_result =
+      check_oom_w_retry(*this, [&](const size_t retry_cnt) -> decltype(auto) {
+        if (retry_cnt > 0) {
+          // Doing a retry, which means the previous render closure should've been
+          // removed. We'll need to start the render from scratch, so re-start the pending
+          // render closure here, reusing the old id.
+          CHECK(!::QueryRenderer::PendingRenderClosure::hasClosureById(pending_render.id))
+              << pending_render.id;
+          TPendingRenderQuery pending_render_restart;
+          start_render_query_impl_(pending_render_restart,
+                                   render_session,
+                                   node_idx,
+                                   vega_json,
+                                   pending_render.id);
+          CHECK_EQ(pending_render_restart.id, pending_render.id);
+        }
+        return ::QueryRenderer::PendingRenderClosure::executeNextStep(pending_render.id,
+                                                                      merged_agg_data);
+      });
 
   if (!step_result.finished()) {
     CHECK_EQ(boost::get<std::string>(step_result.render_request_info.renderData), "");

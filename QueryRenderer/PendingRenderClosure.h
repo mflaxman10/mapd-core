@@ -12,6 +12,7 @@
 
 #include <QueryEngine/PendingExecutionClosure.h>
 #include <QueryEngine/RelAlgExecutor.h>
+#include "QueryRenderer/RenderSession.h"
 #include "RenderQueryExecuteTypes.h"
 #include "Utils/AnyDataType.h"
 
@@ -45,16 +46,23 @@ class PendingRenderClosure {
                                            const RenderQuerySpecialtyType,
                                            const bool force_noninsitu_render)>;
 
+  static bool hasClosureById(const int64_t render_id);
+
+  static std::tuple<int64_t, std::shared_ptr<const RenderSession>, std::string>
+  getClosureDetailsById(const int64_t render_id);
+
   static PendingRenderClosure* create(const int64_t node_idx,
                                       std::unique_ptr<RelAlgExecutor>& ra_executor,
                                       QueryRenderManager* render_manager,
                                       const std::string& vega_json,
                                       std::unique_ptr<RenderInfo>& render_info,
                                       PendingQueryParseCB query_parse_cb,
-                                      PendingQueryExecCB query_exec_cb);
+                                      PendingQueryExecCB query_exec_cb,
+                                      const int64_t requested_render_id = -1);
 
   static ExecuteStepResult executeNextStep(const int64_t render_id,
                                            const AggDataMap& merged_data);
+
   int64_t getId() const;
 
  private:

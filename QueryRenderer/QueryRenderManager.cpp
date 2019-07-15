@@ -1693,12 +1693,16 @@ RenderRequestInfo QueryRenderManager::_executeRender(
 }
 
 void QueryRenderManager::_cleanupDistributedRender(const RenderSession& render_session) {
-  CHECK(_activeItr != _rendererMap.end());
-  CHECK(_activeItr->render_session);
-  CHECK(*_activeItr->render_session == render_session)
-      << *_activeItr->render_session << " != " << render_session;
+  const bool unset_params = _activeItr != _rendererMap.end() &&
+                            _activeItr->render_session &&
+                            *_activeItr->render_session == render_session;
+  if (!unset_params) {
+    CHECK(_rendererMap.find(render_session) == _rendererMap.end()) << render_session;
+  }
   _rndrCmdQueue->submit([&] {
-    _activeItr->renderer->unsetQueryExecutionParams();
+    if (unset_params) {
+      _activeItr->renderer->unsetQueryExecutionParams();
+    }
     _resetQueryResultBuffers();
   });
 }

@@ -15,7 +15,7 @@ AggDataMap convertThriftAggDataMap(const TRenderAggDataMap& merged_data);
 size_t convertAggDataMapForThrift(TRenderAggDataMap& thrift_merge_data,
                                   const AggDataMap& merge_data);
 
-std::unique_ptr<TRenderAggDataMap> mergeDistributedRenderStepResults(
+TRenderAggDataMap mergeDistributedRenderStepResults(
     const std::vector<TRenderStepResult>& leaf_render_steps_data);
 
 }  // namespace QueryRenderer

@@ -1386,12 +1386,34 @@ void MapDRenderHandler::get_result_row_for_pixel(
           const bool has_rows =
               !result_row_ptr->isExplain() && !result_row_ptr->definitelyHasNoRows();
 
-          std::regex projectAsRegex(
-              "\\s*(\\w+)\\s+as\\s+(\\w+)\\s*",
+          // (comment moved here from further down)
+          // support the different ways columns can be projected, such as
+          // AS and Functions/Expressions
+          // For example, "conv_4326_900913_x(lon) AS x" is a legal
+          // column projection, and we need to support it here.
+          // TODO(croot): may need to properly support expressions
+          // TODO(se) 7/16/19
+          // 99% convinced you always want the "x" in all cases
+          // see later comment
+          // why are there three separate matches here
+          // why capture the thing before the "AS" at all?
+          // also, changed regex strings to literals to allow
+          // removal of the double-backslashes, for easier
+          // cut-and-pasting into regexr.com (!)
+
+          // match "column AS x"
+          static std::regex projectAsRegex(
+              R"(\s*(\w+)\s+as\s+(\w+)\s*)",
               std::regex_constants::ECMAScript | std::regex_constants::icase);
-          std::regex funcProjectAsRegex(
-              "\\s*(\\w+\\s*\\(.*\\))\\s+as\\s+(\\w+)\\s*",
+          // match "table.column AS x"
+          static std::regex projectAsWithDotRegex(
+              R"(\s*([\w.]+)\s+as\s+(\w+)\s*)",
               std::regex_constants::ECMAScript | std::regex_constants::icase);
+          // match "function(column) AS x"
+          static std::regex funcProjectAsRegex(
+              R"(\s*(\w+\s*\(.*\))\s+as\s+(\w+)\s*)",
+              std::regex_constants::ECMAScript | std::regex_constants::icase);
+
           std::smatch projectAsMatch;
 
           size_t i;
@@ -1421,14 +1443,20 @@ void MapDRenderHandler::get_result_row_for_pixel(
           // run a final query to get those columns for a specific rowid of
           // the original table
           for (size_t idx = 0; idx < itr->second.size(); ++idx) {
-            // support the different ways columns can be projected, such as
-            // AS and Functions/Expressions
-            // For example, "conv_4326_900913_x(lon) as x" is a legal
-            // column projection, and we need to support it here.
-            // TODO(croot): may need to properly support expressions
             std::string colName = itr->second[idx];
+
+            // check for colName being a projection "something AS x"
+            // and replace with just the "x"
             if (std::regex_match(colName, projectAsMatch, projectAsRegex)) {
+              // @TODO(se)
+              // 99% convinced that this should also be [2] but not gonna
+              // change it as don't know how to invoke this variant, and
+              // there could be some other witchcraft going on
+              // Immerse will always send "table.column" so we should be
+              // good for normal usage
               colName = projectAsMatch[1];
+            } else if (std::regex_match(colName, projectAsMatch, projectAsWithDotRegex)) {
+              colName = projectAsMatch[2];
             } else if (std::regex_match(colName, projectAsMatch, funcProjectAsRegex)) {
               colName = projectAsMatch[2];
             }

@@ -21,11 +21,12 @@
  * Created on Feb 6, 2019, 10:30 AM
  */
 
+#include "Shared/Rendering/RenderQueryOptions.h"
 #ifdef HAVE_RENDERING
 
-#include "SQLSelectedTablesBuilder.h"
 #include <QueryEngine/RelAlgExecutor.h>
 #include <QueryRenderer/RenderQueryExecuteTypes.h>
+#include "SQLSelectedTablesBuilder.h"
 
 namespace QueryRenderer {
 
@@ -49,11 +50,12 @@ static void handle_multi_index_push_front(T& container,
 }
 }  // namespace
 
-void SQLSelectedTablesBuilder::push_back(const TableDescriptor& td) {
+void SQLSelectedTablesBuilder::push_back(const TableDescriptor& td,
+                                         const RenderQueryOptions& query_opts) {
   if (td.isView) {
     ViewUsedTables view_tables;
     ViewColumnTargets view_cols;
-    std::tie(view_tables, view_cols) = resolveView(td);
+    std::tie(view_tables, view_cols) = resolveView(td, query_opts);
     referenced_tables.views.emplace_back(
         td, std::move(view_tables), std::move(view_cols));
   } else {
@@ -61,11 +63,12 @@ void SQLSelectedTablesBuilder::push_back(const TableDescriptor& td) {
   }
 }
 
-void SQLSelectedTablesBuilder::push_front(const TableDescriptor& td) {
+void SQLSelectedTablesBuilder::push_front(const TableDescriptor& td,
+                                          const RenderQueryOptions& query_opts) {
   if (td.isView) {
     ViewUsedTables view_tables;
     ViewColumnTargets view_cols;
-    std::tie(view_tables, view_cols) = resolveView(td);
+    std::tie(view_tables, view_cols) = resolveView(td, query_opts);
     handle_multi_index_push_front(
         referenced_tables.views, td, std::move(view_tables), std::move(view_cols));
   } else {
@@ -75,9 +78,11 @@ void SQLSelectedTablesBuilder::push_front(const TableDescriptor& td) {
 
 std::pair<SQLSelectedTablesBuilder::ViewUsedTables,
           SQLSelectedTablesBuilder::ViewColumnTargets>
-SQLSelectedTablesBuilder::resolveView(const TableDescriptor& td) {
+SQLSelectedTablesBuilder::resolveView(const TableDescriptor& td,
+                                      const RenderQueryOptions& query_opts) {
   RenderInfo my_render_info(
       render_info.render_session,
+      query_opts,
       true);  // true = forces non insitu - needs to be true to validate sql
 
   // Resolves the view via a sql_validate

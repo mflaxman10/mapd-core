@@ -9,6 +9,7 @@
 #include "Types.h"
 
 #include <GfxDriver/Drivers/GL/Resources/Types.h>
+#include <Shared/Rendering/RenderQueryOptions.h>
 #include "rapidjson/document.h"
 #include "rapidjson/pointer.h"
 
@@ -87,6 +88,7 @@ class BaseQueryDataTableSQL {
  public:
   BaseQueryDataTableSQL()
       : _allTableInfo(std::make_shared<SQLSelectedTableContainer>()) {}
+
   virtual ~BaseQueryDataTableSQL() {}
 
   int32_t getPrimaryTableId() const;
@@ -107,6 +109,7 @@ class BaseQueryDataTableSQL {
   QueryResultCacheItemShPtr _queryCachePtr;
   std::shared_ptr<SQLSelectedTableContainer> _allTableInfo;
   std::string _sqlQueryStr;
+  RenderQueryOptions _queryOpts;
 };
 
 class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,

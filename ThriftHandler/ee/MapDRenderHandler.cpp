@@ -2,6 +2,7 @@
 #include <Shared/measure.h>
 #include <Shared/scope.h>
 #include "MapDServer.h"
+#include "QueryEngine/Rendering/RenderInfo.h"
 #include "gen-cpp/CalciteServer.h"
 
 #ifdef HAVE_RENDERING
@@ -10,6 +11,7 @@
 #include <QueryRenderer/QueryRenderManager.h>
 #include <QueryRenderer/ThriftUtils.h>
 #include <QueryRenderer/Utils/StringUtils.h>
+#include <Shared/Rendering/HitTestTypes.h>
 #include "Rendering/ProjHitTestColSqlBuilder.h"
 #include "Rendering/SQLSelectedTablesBuilder.h"
 #endif  // HAVE_RENDERING
@@ -112,7 +114,7 @@ void init_render_allocator(RenderInfo& render_info,
         continue;
       }
 
-      table_builder.push_back(*tablemeta);
+      table_builder.push_back(*tablemeta, render_info.getRenderQueryOpts());
     }
 
     if (!poly_td) {
@@ -124,12 +126,12 @@ void init_render_allocator(RenderInfo& render_info,
     // legacy poly cache rendering
     //
     // TODO(croot): remove this requirement if/when legacy poly cache is removed.
-    table_builder.push_front(*poly_td);
+    table_builder.push_front(*poly_td, render_info.getRenderQueryOpts());
   } else {
     for (const auto& table_name : render_info.table_names) {
       const auto tablemeta = cat.getMetadataForTable(table_name);
       CHECK(tablemeta) << "Cant get metadata for table \"" << table_name << "\"";
-      table_builder.push_back(*tablemeta);
+      table_builder.push_back(*tablemeta, render_info.getRenderQueryOpts());
     }
   }
 
@@ -723,6 +725,7 @@ void MapDRenderHandler::render_vega(
           Executor* executor,
           const std::string& query_str,
           const ::QueryRenderer::JSONLocation* data_loc,
+          const RenderQueryOptions& query_opts,
           const QueryRenderer::RenderQuerySpecialtyType render_query_type =
               QueryRenderer::RenderQuerySpecialtyType::NONE) {
         CHECK(render_query_type == ::QueryRenderer::RenderQuerySpecialtyType::POLYS)
@@ -734,6 +737,7 @@ void MapDRenderHandler::render_vega(
         // that these parse-steps can be ignored during execution (and re-use the
         // RenderQueryParseData generated here during the execution)
         RenderInfo render_info(render_session,
+                               query_opts,
                                true);  // true = force non-in-situ. This needs to be set
 
         // TODO(croot): if we parse and execute, we're duplicating the parse_to_ra(...)
@@ -775,7 +779,8 @@ void MapDRenderHandler::render_vega(
     // NOTE: need to put the render_info in this try block so that it is properly
     // destroyed before exception handling. This is to ensure that the render_allocator
     // unmaps its buffers beforehand as cleanly as possible.
-    auto render_info = std::make_unique<RenderInfo>(render_session);
+    RenderQueryOptions render_opts = {true};
+    auto render_info = std::make_unique<RenderInfo>(render_session, render_opts);
 
     if (leaf_aggregator.leafCount() > 0) {
 #ifdef MAPD_EDITION_EE
@@ -791,6 +796,7 @@ void MapDRenderHandler::render_vega(
               Executor* executor,
               const std::string& query_str,
               const ::QueryRenderer::JSONLocation* data_loc,
+              const RenderQueryOptions& query_opts,
               const QueryRenderer::RenderQuerySpecialtyType render_query_type =
                   QueryRenderer::RenderQuerySpecialtyType::NONE,
               bool force_noninsitu_render = false) {
@@ -799,7 +805,8 @@ void MapDRenderHandler::render_vega(
             // should be possible for points only, but not yet (breaks hit-testing)
             const bool disallow_in_situ_only_if_final_ED_is_aggregate =
                 render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
-            render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
+            render_info->reset(query_opts,
+                               disallow_in_situ_only_if_final_ED_is_aggregate);
 
             std::string query_ra;
             render_timer.query_parse_time_ms += measure<>::execution(
@@ -906,6 +913,7 @@ void MapDRenderHandler::render_vega(
               Executor* executor,
               const std::string& query_str,
               const QueryRenderer::JSONLocation* data_loc,
+              const RenderQueryOptions& query_opts,
               const QueryRenderer::RenderQuerySpecialtyType render_query_type =
                   QueryRenderer::RenderQuerySpecialtyType::NONE,
               bool force_noninsitu_render = false) {
@@ -914,7 +922,8 @@ void MapDRenderHandler::render_vega(
             // should be possible for points only, but not yet (breaks hit-testing)
             const bool disallow_in_situ_only_if_final_ED_is_aggregate =
                 render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
-            render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
+            render_info->reset(query_opts,
+                               disallow_in_situ_only_if_final_ED_is_aggregate);
 
             // TODO(croot): if we parse and execute, we're duplicating the
             // parse_to_ra(...) right now. This could be averted by moving query_ra
@@ -1021,7 +1030,8 @@ void MapDRenderHandler::start_render_query_impl_(
   CHECK(executor);
 
   auto ra_executor = std::make_unique<RelAlgExecutor>(executor.get(), cat);
-  auto render_info = std::make_unique<RenderInfo>(render_session);
+  RenderQueryOptions render_opts = {false};
+  auto render_info = std::make_unique<RenderInfo>(render_session, render_opts);
 
   auto closure = ::QueryRenderer::PendingRenderClosure::create(
       node_idx,
@@ -1035,6 +1045,7 @@ void MapDRenderHandler::start_render_query_impl_(
              Executor* executor,
              const std::string& query_str,
              const ::QueryRenderer::JSONLocation* data_loc,
+             const RenderQueryOptions& query_opts,
              QueryRenderer::RenderQuerySpecialtyType render_query_type =
                  QueryRenderer::RenderQuerySpecialtyType::NONE) {
         CHECK(render_query_type == ::QueryRenderer::RenderQuerySpecialtyType::POLYS)
@@ -1047,6 +1058,7 @@ void MapDRenderHandler::start_render_query_impl_(
         // RenderQueryParseData generated here during the execution)
         RenderInfo custom_render_info(
             render_info->render_session,
+            query_opts,
             true);  // true = force non-in-situ. This needs to be set. This is why we're
                     // creating a new render_info obj
 
@@ -1098,6 +1110,7 @@ void MapDRenderHandler::start_render_query_impl_(
              Executor* executor,
              const std::string& query_str,
              const ::QueryRenderer::JSONLocation* data_loc,
+             const RenderQueryOptions& query_opts,
              QueryRenderer::RenderQuerySpecialtyType render_query_type =
                  QueryRenderer::RenderQuerySpecialtyType::NONE,
              bool force_noninsitu_render = false) {
@@ -1106,7 +1119,7 @@ void MapDRenderHandler::start_render_query_impl_(
         // should be possible for points only, but not yet (breaks hit-testing)
         const bool disallow_in_situ_only_if_final_ED_is_aggregate =
             render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS;
-        render_info->reset(disallow_in_situ_only_if_final_ED_is_aggregate);
+        render_info->reset(query_opts, disallow_in_situ_only_if_final_ED_is_aggregate);
 
         // if we're trying in-situ, init the render allocator, otherwise force
         // non-in-situ
@@ -1580,8 +1593,7 @@ void MapDRenderHandler::get_result_row_for_pixel(
           // in the original render query.
           // Requires a rowid column of a reference-able table for backreferencing.
           if (is_projection_query || isPolyCache) {
-            // TODO(croot): this is duplicated from QueryResultCache, combine somehow
-            std::regex rowidRegex("^rowid[0-3]?$");
+            auto rowidRegex = HitTestTypes::get_rowid_regex();
             std::smatch rowidMatch;
 
             // if the hit-test cache has results, build up all the rowid columns for

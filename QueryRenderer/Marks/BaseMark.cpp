@@ -643,14 +643,24 @@ class PropBufferStateHandler {
     // building out the render buffers.
     if (_propBufState.vboProps.size()) {
       auto keyName = key.getName();
-      auto vboPtr = (*_propBufState.vboProps.begin())->getVboPtr();
-      if (vboPtr && vboPtr->getType() == QueryBuffer::BufType::QUERY_RESULT_BUFFER &&
-          vboPtr->hasAttribute(keyName, _vboLayout)) {
-        key.initializeFromData(keyName, dataPtr);
-        if (_propBufState.vboProps.insert(&key).second) {
-          _isDirty = true;
+      auto& vboProps = _propBufState.vboProps;
+
+      // only look at the first vbo prop that has been visited. Unvisited props are to be
+      // removed from the vbo list at a later step.
+      auto itr = std::find_if(vboProps.begin(), vboProps.end(), [&](const auto prop) {
+        return _unvisitedProps.find(prop) == _unvisitedProps.end();
+      });
+
+      if (itr != vboProps.end()) {
+        auto vboPtr = (*itr)->getVboPtr();
+        if (vboPtr && vboPtr->getType() == QueryBuffer::BufType::QUERY_RESULT_BUFFER &&
+            vboPtr->hasAttribute(keyName, _vboLayout)) {
+          key.initializeFromData(keyName, dataPtr);
+          if (vboProps.insert(&key).second) {
+            _isDirty = true;
+          }
+          keyAdded = true;
         }
-        keyAdded = true;
       }
     }
 

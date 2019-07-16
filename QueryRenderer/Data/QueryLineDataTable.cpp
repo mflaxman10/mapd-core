@@ -652,6 +652,7 @@ bool SqlQueryLineDataTableJSON::_isInternalCacheUpToDate() {
 void SqlQueryLineDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
                                                    const bool force) {
   auto currSql = _sqlQueryStr;
+  auto currQueryOpts = _queryOpts;
   BaseQueryDataTableSQLJSON::_updateFromJSONObj(json_loc, force);
 
   const auto format_loc = json_loc.getMember(JSONSchema_v1::Data::kFormatProp);
@@ -715,7 +716,8 @@ void SqlQueryLineDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
     }
   }
 
-  bool executeQuery = (currSql != _sqlQueryStr || force || !_isInternalCacheUpToDate());
+  bool executeQuery = (currSql != _sqlQueryStr || currQueryOpts != _queryOpts || force ||
+                       !_isInternalCacheUpToDate());
 
   if (executeQuery) {
     _runQueryAndInitResources(_ctx.getRootGpuCache(), true, json_loc);

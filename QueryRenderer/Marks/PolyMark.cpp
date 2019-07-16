@@ -683,7 +683,9 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
                                                    kStencilThenCoverStage_Cover);
 
         // set SSBO index base
-        markGpuData.fillShaders[0]->setUniformAttribute("uSSBOIndexBase", boundsStart);
+        if (_propBufLocState.ssboProps.size()) {
+          markGpuData.fillShaders[0]->setUniformAttribute("uSSBOIndexBase", boundsStart);
+        }
 
         // draw bounds quads of this group
         glContext->bindIndirectDrawBuffer(indvbo_bounds);
@@ -709,7 +711,9 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
       _configureRendererForStencilThenCoverStage(glContext, kStencilThenCoverStage_Cover);
 
       // set SSBO index base
-      markGpuData.fillShaders[0]->setUniformAttribute("uSSBOIndexBase", (int)0);
+      if (_propBufLocState.ssboProps.size()) {
+        markGpuData.fillShaders[0]->setUniformAttribute("uSSBOIndexBase", (int)0);
+      }
 
       // draw bounds quads of this group
       glContext->bindIndirectDrawBuffer(indvbo_bounds);

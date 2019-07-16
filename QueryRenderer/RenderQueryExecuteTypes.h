@@ -9,6 +9,8 @@
 #include "Utils/AnyDataType.h"
 #include "Utils/RapidJSONUtils.h"
 
+#include <Shared/Rendering/RenderQueryOptions.h>
+
 #include <boost/multi_index/mem_fun.hpp>
 #include <unordered_set>
 
@@ -194,6 +196,7 @@ using QueryParseCB = std::function<RenderQueryParseData(RenderQueryExecuteTimer&
                                                         Executor*,
                                                         const std::string&,
                                                         const JSONLocation*,
+                                                        const RenderQueryOptions&,
                                                         const RenderQuerySpecialtyType)>;
 
 struct RenderQueryExecuteData {
@@ -258,6 +261,7 @@ using QueryExecCB = std::function<RenderQueryExecuteData(RenderQueryExecuteTimer
                                                          Executor*,
                                                          const std::string&,
                                                          const JSONLocation*,
+                                                         const RenderQueryOptions&,
                                                          const RenderQuerySpecialtyType,
                                                          bool)>;
 

@@ -1,6 +1,7 @@
 #include "BaseQueryDataTable.h"
 #include "../QueryRendererContext.h"
 #include "../RootCache.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
 #include "Utils.h"
 
 namespace QueryRenderer {
@@ -80,6 +81,14 @@ void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const JSONLocation& json_loc,
   _sqlQueryStr = sql_loc.getString();
 
   // TODO(croot) -- should we validate the sql?
+
+  const auto hittest_loc = json_loc.getMember(
+      JSONSchema_v1::Data::kEnableHitTestingProp, JSONValueType::kBool, false);
+  if (hittest_loc.isValid()) {
+    _queryOpts.inject_rowid = hittest_loc.getBool();
+  } else {
+    _queryOpts.inject_rowid = false;
+  }
 
   // TODO(croot) - for backwards compatibility, the dbTableName doesn't have to be present
   // but should it be required? Or can we somehow extract it from the sql?
@@ -170,6 +179,7 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
                                            executor,
                                            sqlQueryToUse,
                                            &loc,
+                                           _queryOpts,
                                            _renderQueryType,
                                            force_noninsitu_render);
 

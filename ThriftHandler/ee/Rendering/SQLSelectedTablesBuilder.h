@@ -24,6 +24,7 @@
 #ifndef SQLSELECTEDTABLESBUILDER_H_
 #define SQLSELECTEDTABLESBUILDER_H_
 
+#include "Shared/Rendering/RenderQueryOptions.h"
 #ifdef HAVE_RENDERING
 #include "../MapDRenderHandler.h"
 
@@ -58,17 +59,19 @@ struct SQLSelectedTablesBuilder {
   SQLSelectedTablesBuilder& operator=(const SQLSelectedTablesBuilder&) = delete;
 
   // pushes a new selected-from table onto the back of the list
-  void push_back(const TableDescriptor& td);
+  void push_back(const TableDescriptor& td, const RenderQueryOptions& query_opts);
 
   // pushes a new selected-from table onto the front of the list
-  void push_front(const TableDescriptor& td);
+  void push_front(const TableDescriptor& td, const RenderQueryOptions& query_opts);
 
  private:
   /**
    * Evaluates the view sql via a validate sql execution and returns the selected-from
    * table names and result-set targets from the query.
    */
-  std::pair<ViewUsedTables, ViewColumnTargets> resolveView(const TableDescriptor& td);
+  std::pair<ViewUsedTables, ViewColumnTargets> resolveView(
+      const TableDescriptor& td,
+      const RenderQueryOptions& query_opts);
 };
 
 }  // namespace QueryRenderer

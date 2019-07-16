@@ -1274,6 +1274,7 @@ bool SqlQueryPolyDataTableJSON::_isInternalCacheUpToDate() {
 void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
                                                    const bool force) {
   auto currSql = _sqlQueryStr;
+  auto currQueryOpts = _queryOpts;
   auto currTableInfo =
       _allTableInfo;  // copies the table info before they are changed in the following
                       // BaseQueryDataTableSQLJSON::_updateFromJSONObj()
@@ -1288,7 +1289,7 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
   BaseQueryDataTableSQLJSON::_updateFromJSONObj(json_loc, force);
   CHECK(_allTableInfo);
 
-  bool executeQuery = (currSql != _sqlQueryStr);
+  bool executeQuery = (currSql != _sqlQueryStr || currQueryOpts != _queryOpts);
 
   const auto key_loc = json_loc.getMember(JSONSchema_v1::Data::kPolysKeyProp);
   if (key_loc.isValid()) {
@@ -1454,8 +1455,12 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
     if (executor && parseCB) {
       auto renderTimerPtr = _ctx.getRenderTimer();
       const auto& sqlStrToUse = _getSqlStrToUseRef();
-      auto renderParseInfo =
-          parseCB(*renderTimerPtr, executor, sqlStrToUse, &json_loc, _renderQueryType);
+      auto renderParseInfo = parseCB(*renderTimerPtr,
+                                     executor,
+                                     sqlStrToUse,
+                                     &json_loc,
+                                     _queryOpts,
+                                     _renderQueryType);
 
       auto& tableInfo = renderParseInfo.referenced_tables;
       CHECK(tableInfo.phys_tables.size() > 0);

@@ -266,9 +266,11 @@ bool SqlQueryDataTableJSON::_isInternalCacheUpToDate() {
 void SqlQueryDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
                                                const bool force) {
   auto currSql = _sqlQueryStr;
+  auto currRenderOpts = _queryOpts;
   BaseQueryDataTableSQLJSON::_updateFromJSONObj(json_loc, force);
 
-  if (currSql != _sqlQueryStr || force || !_isInternalCacheUpToDate()) {
+  if (currSql != _sqlQueryStr || currRenderOpts != _queryOpts || force ||
+      !_isInternalCacheUpToDate()) {
     // sql changed, re-run the query
     _runQueryAndInitResources(_ctx.getRootGpuCache(), true, &json_loc);
   } else {

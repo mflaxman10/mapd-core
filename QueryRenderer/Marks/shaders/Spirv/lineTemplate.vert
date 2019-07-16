@@ -25,7 +25,7 @@ vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 #define numid <numid>
 #define usePerVertId <usePerVertId>
 
-#if usePerVertId == 1 || useSSBO == 0
+#if usePerVertId == 1
 #if numid >= 1
 in uint64_t id;
 #endif
@@ -46,7 +46,7 @@ in inTy y;
 #define inTstrokeColorEnum <inTstrokeColorEnum>
 #define outTstrokeColor <outTstrokeColorType>
 #define outTstrokeColorEnum <outTstrokeColorEnum>
-#if usePerVertColor == 1 || useSSBO == 0
+#if usePerVertColor == 1
 in inTstrokeColor strokeColor;
 #endif
 
@@ -56,7 +56,7 @@ in inTstrokeColor strokeColor;
 #define inTopacityEnum <inTopacityEnum>
 #define outTopacity <outTopacityType>
 #define outTopacityEnum <outTopacityEnum>
-#if usePerVertOpacity == 1 || useSSBO == 0
+#if usePerVertOpacity == 1
 in inTopacity opacity;
 #endif
 
@@ -66,7 +66,7 @@ in inTopacity opacity;
 #define inTstrokeWidthEnum <inTstrokeWidthEnum>
 #define outTstrokeWidth <outTstrokeWidthType>
 #define outTstrokeWidthEnum <outTstrokeWidthEnum>
-#if usePerVertWidth == 1 || useSSBO == 0
+#if usePerVertWidth == 1
 in inTstrokeWidth strokeWidth;
 #endif
 
@@ -76,21 +76,15 @@ in inTstrokeWidth strokeWidth;
 #define inTstrokeOpacityEnum <inTstrokeOpacityEnum>
 #define outTstrokeOpacity <outTstrokeOpacityType>
 #define outTstrokeOpacityEnum <outTstrokeOpacityEnum>
-#if usePerVertStrokeOpacity == 1 || useSSBO == 0
+#if usePerVertStrokeOpacity == 1
 in inTstrokeOpacity strokeOpacity;
 #endif
 
 #define useUlineJoin <useUlineJoin>
-#if useSSBO == 0
-in int lineJoin;
-#endif
 
 #define inTmiterLimit <inTmiterLimitType>
 #define outTmiterLimit <outTmiterLimitType>
 #define useUmiterLimit <useUmiterLimit>
-#if useSSBO == 0
-in inTmiterLimit miterLimit;
-#endif
 
 #if useSSBO == 1
 <lineData>

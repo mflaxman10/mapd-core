@@ -559,13 +559,14 @@ int main(int argc, char* argv[]) {
                         std::istreambuf_iterator<char>());
       inFile.close();
 
-      RenderInfo render_info(render_session);
+      RenderInfo render_info(render_session, {false});
 
 #ifdef HAVE_CUDA
       auto queryExecFunc = [&cudaMgr, &renderManager](auto& render_timer,
                                                       auto* executor,
                                                       const auto& query_str,
                                                       const auto* dataObj,
+                                                      const auto& query_opts,
                                                       const auto render_query_type =
                                                           RenderQuerySpecialtyType::NONE,
                                                       auto force_noninsitu = false) {
@@ -574,6 +575,7 @@ int main(int argc, char* argv[]) {
                                             auto* executor,
                                             const auto& query_str,
                                             const auto* dataObj,
+                                            const auto& query_opts,
                                             const auto render_query_type =
                                                 RenderQuerySpecialtyType::NONE,
                                             auto force_noninsitu = false) {

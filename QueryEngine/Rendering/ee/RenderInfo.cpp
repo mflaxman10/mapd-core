@@ -15,18 +15,21 @@
  */
 
 #include "../RenderInfo.h"
+#include "Shared/Rendering/RenderQueryOptions.h"
 #ifdef HAVE_RENDERING
 #include <QueryRenderer/RenderSession.h>
 #endif  // HAVE_RENDERING
 
 RenderInfo::RenderInfo(
     const std::shared_ptr<const QueryRenderer::RenderSession> in_render_session,
+    RenderQueryOptions in_render_query_opts,
     const bool force_non_in_situ_data)
     : render_session(in_render_session)
     , disallow_in_situ_only_if_final_ED_is_aggregate(false)
     , in_situ_data(InSituState::UNSET)
     , force_non_in_situ_data(force_non_in_situ_data)
-    , buffer_mode_(RendererBufferMode::CUDA) {}
+    , buffer_mode_(RendererBufferMode::CUDA)
+    , render_query_opts_(std::move(in_render_query_opts)) {}
 
 const Catalog_Namespace::SessionInfo& RenderInfo::getSessionInfo() const {
 #ifdef HAVE_RENDERING
@@ -92,6 +95,14 @@ void RenderInfo::setQuerySsboLayout(
   query_ssbo_layout = ssbo_layout;
 }
 
+const RenderQueryOptions* RenderInfo::getRenderQueryOptsPtr() const {
+  return &render_query_opts_;
+}
+
+const RenderQueryOptions& RenderInfo::getRenderQueryOpts() const {
+  return render_query_opts_;
+}
+
 bool RenderInfo::setInSituDataIfUnset(const bool is_in_situ_data) {
   if (in_situ_data == InSituState::UNSET || !is_in_situ_data) {
     if (is_in_situ_data) {
@@ -104,7 +115,9 @@ bool RenderInfo::setInSituDataIfUnset(const bool is_in_situ_data) {
   return false;
 }
 
-void RenderInfo::reset(const bool disallow_in_situ_only_if_final_ED_is_aggregate_in) {
+void RenderInfo::reset(RenderQueryOptions in_query_opts,
+                       const bool disallow_in_situ_only_if_final_ED_is_aggregate_in) {
+  render_query_opts_ = std::move(in_query_opts);
   force_non_in_situ_data = false;
   in_situ_data = InSituState::UNSET;
   buffer_mode_ = RendererBufferMode::CUDA;

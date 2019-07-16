@@ -41,7 +41,7 @@ in inTfillColor fillColor;
 #define inTopacityEnum <inTopacityEnum>
 #define outTopacity <outTopacityType>
 #define outTopacityEnum <outTopacityEnum>
-#if usePerVertOpacity == 1 || useSSBO == 0
+#if usePerVertOpacity == 1
 in inTopacity opacity;
 #endif
 
@@ -51,7 +51,7 @@ in inTopacity opacity;
 #define inTfillOpacityEnum <inTfillOpacityEnum>
 #define outTfillOpacity <outTfillOpacityType>
 #define outTfillOpacityEnum <outTfillOpacityEnum>
-#if usePerVertOpacity == 1 || useSSBO == 0
+#if usePerVertFillOpacity == 1
 in inTfillOpacity fillOpacity;
 #endif
 

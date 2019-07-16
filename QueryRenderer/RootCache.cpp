@@ -5,6 +5,7 @@
 #include <GfxDriver/Settings/RendererSettings.h>
 #include <GfxDriver/Settings/WindowSettings.h>
 #include <GfxDriver/ShaderCompiler/Library.h>
+#include <Shared/Rendering/HitTestTypes.h>
 
 #include "QueryRenderManager.h"
 #include "Rendering/DistributedRenderBufferCompositor.h"
@@ -1250,8 +1251,7 @@ RowIdHitTestOffsetData::RowIdHitTestOffsetData(
 
   // rowid_regex captures "rowid", "rowid0", "rowid1" right now, as our shaders only
   // handle 3 separate rowids.
-  // TODO(croot): should this be exposed in a higher-level place?
-  std::regex rowid_regex("^" + DataTable::defaultIdColumnName + "[0-1]?$");
+  auto rowid_regex = HitTestTypes::get_rowid_regex();
   std::smatch rowid_match;
   uint32_t total_bits = 0;
 

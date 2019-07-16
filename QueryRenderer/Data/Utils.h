@@ -13,6 +13,7 @@ constexpr char kNameProp[] = "name";
 constexpr char kFormatProp[] = "format";
 constexpr char kTypeProp[] = "type";
 constexpr char kSqlProp[] = "sql";
+constexpr char kEnableHitTestingProp[] = "enableHitTesting";
 constexpr char kValuesProp[] = "values";
 constexpr char kUrlProp[] = "url";
 constexpr char kSourceProp[] = "source";

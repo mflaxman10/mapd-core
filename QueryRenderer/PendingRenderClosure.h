@@ -34,6 +34,7 @@ class PendingRenderClosure {
                                          Executor*,
                                          const std::string&,
                                          const ::QueryRenderer::JSONLocation*,
+                                         const RenderQueryOptions&,
                                          const RenderQuerySpecialtyType)>;
 
   using PendingQueryExecCB =
@@ -43,6 +44,7 @@ class PendingRenderClosure {
                                            Executor*,
                                            const std::string&,
                                            const ::QueryRenderer::JSONLocation*,
+                                           const RenderQueryOptions&,
                                            const RenderQuerySpecialtyType,
                                            const bool force_noninsitu_render)>;
 

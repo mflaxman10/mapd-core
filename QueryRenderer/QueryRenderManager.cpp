@@ -233,6 +233,17 @@ void QueryRenderManager::ChangeLastRenderTime::operator()(RenderSessionInfo& sd)
   sd.lastRenderTime = new_time;
 }
 
+namespace {
+// Global pointer and C function for atexit registration.
+// Do NOT use this pointer for anything else.
+QueryRenderManager* g_render_manager = nullptr;
+void qrm_exit_handler() {
+  if (g_render_manager) {
+    g_render_manager->clearGpuMemory();
+  }
+}
+}  // namespace
+
 QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
                                        const int num_gpus,
                                        const int start_gpu,
@@ -286,7 +297,10 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
   _destroyVulkanDriver();
 #endif
 
-  _gpuCache.init(this, *_gfxDriverPtr);
+  // Register our atexit handler. This is necessary to ensure that we clear resources
+  // and destroy contexts before EGL's atexit handlers are called.
+  g_render_manager = this;
+  std::atexit(qrm_exit_handler);
 
   LOG(INFO) << "QueryRenderManager initialized for rendering...";
   LOG(INFO) << "  Start GPU          " << start_gpu;
@@ -298,6 +312,10 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
 }
 
 QueryRenderManager::~QueryRenderManager() {
+  g_render_manager = nullptr;
+  _clearGpuMemoryInternal();
+  _rndrCmdQueue->stop();
+
 #if HAVE_VULKAN
   _destroyVulkanDriver();
 #endif
@@ -329,16 +347,6 @@ void QueryRenderManager::_destroyVulkanDriver() {
   _vkShaderMgrPtr = nullptr;
 }
 #endif  // HAVE_VULKAN
-
-void QueryRenderManager::_initGpuRsrcMgr() {
-  // NOTE: this constructor needs to be used on the main thread as that is a requirement
-  // for a window manager instance.
-  if (!_gpuCache.getRootPerGpuData().size()) {
-    _gpuCache.init(this, *_gfxDriverPtr);
-  } else {
-    _gpuCache.initCachesAndRsrcs(this);
-  }
-}
 
 void QueryRenderManager::_resetQueryResultBuffers() noexcept {
   auto poly_cache_map = _gpuCache.getPolyCacheMapPtr();
@@ -385,9 +393,9 @@ void QueryRenderManager::_addRenderSessionInternal(
     std::shared_ptr<const RenderSession> render_session,
     bool doHitTest,
     bool doDepthTest) {
-  if (!_gpuCache.isInitialized()) {
-    _initGpuRsrcMgr();
-  }
+  // Lazy init of RootCache
+  _gpuCache.init(this, *_gfxDriverPtr);
+
   CHECK(render_session);
   if (_rendererMap.find(*render_session) != _rendererMap.end()) {
     return;  // render session already exists.
@@ -1667,17 +1675,14 @@ RenderRequestInfo QueryRenderManager::_executeRender(
     const RenderSession& render_session,
     const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr,
     QueryRenderCB queryRenderFunc) {
-  CHECK(_activeItr != _rendererMap.end());
-  CHECK(_activeItr->render_session);
-  CHECK(*_activeItr->render_session == render_session)
-      << *_activeItr->render_session << " != " << render_session;
+  _validateRenderSessionIterator(render_session);
   CHECK(renderTimerPtr);
 
   // NOTE: we are not capturing a lock here as the PendingRenderClosure should've
   // attained that lock. And the PendingRenderClosure should be making this call. Also
   // note that we are not unsetting any query execution params or resetting query result
   // buffers as that should also be handled in the destructor of the
-  // PendingRenderClosuere.
+  // PendingRenderClosure.
 
   auto clock_begin = timer_start();
 
@@ -1693,16 +1698,9 @@ RenderRequestInfo QueryRenderManager::_executeRender(
 }
 
 void QueryRenderManager::_cleanupDistributedRender(const RenderSession& render_session) {
-  const bool unset_params = _activeItr != _rendererMap.end() &&
-                            _activeItr->render_session &&
-                            *_activeItr->render_session == render_session;
-  if (!unset_params) {
-    CHECK(_rendererMap.find(render_session) == _rendererMap.end()) << render_session;
-  }
+  _validateRenderSessionIterator(render_session);
   _rndrCmdQueue->submit([&] {
-    if (unset_params) {
-      _activeItr->renderer->unsetQueryExecutionParams();
-    }
+    _activeItr->renderer->unsetQueryExecutionParams();
     _resetQueryResultBuffers();
   });
 }
@@ -1736,31 +1734,22 @@ void QueryRenderManager::_executeDistributedParseInternal(
   // attained that lock. And the PendingRenderClosure should be making this call. Also
   // note that we are not unsetting any query execution params or resetting query result
   // buffers as that should also be handled in the destructor of the
-  // PendingRenderClosuere.
-  CHECK(_activeItr != _rendererMap.end());
-  CHECK(_activeItr->render_session);
-  CHECK(*_activeItr->render_session == render_session)
-      << *_activeItr->render_session << " != " << render_session;
+  // PendingRenderClosure.
+  _validateRenderSessionIterator(render_session);
   _rndrCmdQueue->submit([&] { _executeVegaParse(jsonStr, renderInfo, renderTimerPtr); });
 }
 
 AggDataMap QueryRenderManager::_getDistributedMergeData(
     const RenderSession& render_session) const {
   // SEE NOTE in _executeDistributedParseInternal about locking
-  CHECK(_activeItr != _rendererMap.end());
-  CHECK(_activeItr->render_session);
-  CHECK(*_activeItr->render_session == render_session)
-      << _activeItr->render_session << " != " << render_session;
+  _validateRenderSessionIterator(render_session);
   return _activeItr->renderer->getAggDataMapAndClearOpp();
 }
 
 void QueryRenderManager::_setDistributedMergeData(const RenderSession& render_session,
                                                   const AggDataMap& mergedData) {
   // SEE NOTE in _executeDistributedParseInternal about locking
-  CHECK(_activeItr != _rendererMap.end());
-  CHECK(_activeItr->render_session);
-  CHECK(*_activeItr->render_session == render_session)
-      << *_activeItr->render_session << " != " << render_session;
+  _validateRenderSessionIterator(render_session);
   _rndrCmdQueue->submit([&] { _activeItr->renderer->setAggDataMap(mergedData); });
 }
 
@@ -1768,10 +1757,7 @@ RenderRequestInfo QueryRenderManager::_executeDistributedRenderInternal(
     const RenderSession& render_session,
     const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr) {
   // SEE NOTE in _executeDistributedParseInternal about locking
-  CHECK(_activeItr != _rendererMap.end());
-  CHECK(_activeItr->render_session);
-  CHECK(*_activeItr->render_session == render_session)
-      << _activeItr->render_session << " != " << render_session;
+  _validateRenderSessionIterator(render_session);
   RenderRequestInfo rtn;
   _rndrCmdQueue->submit([&] {
     rtn = _executeRender(
@@ -1788,10 +1774,7 @@ RenderRequestInfo QueryRenderManager::_executeCustomDistributedRenderInternal(
     QueryRenderCB queryRenderFunc,
     const std::shared_ptr<RenderQueryExecuteTimer>& renderTimerPtr) {
   // SEE NOTE in _executeDistributedParseInternal about locking
-  CHECK(_activeItr != _rendererMap.end());
-  CHECK(_activeItr->render_session);
-  CHECK(*_activeItr->render_session == render_session)
-      << *_activeItr->render_session << " != " << render_session;
+  _validateRenderSessionIterator(render_session);
   RenderRequestInfo rtn;
   _rndrCmdQueue->submit(
       [&] { rtn = _executeRender(render_session, renderTimerPtr, queryRenderFunc); });
@@ -1805,10 +1788,7 @@ PngData QueryRenderManager::_executeDistributedCompositeRenderInternal(
     const int compressionLevel) {
   // SEE NOTE in _executeDistributedParseInternal about locking
   PngData rtn;
-  CHECK(_activeItr != _rendererMap.end());
-  CHECK(_activeItr->render_session);
-  CHECK(*_activeItr->render_session == render_session)
-      << *_activeItr->render_session << " != " << render_session;
+  _validateRenderSessionIterator(render_session);
   _rndrCmdQueue->submit([&] {
     rtn = _activeItr->renderer->compositeRenderDataToPng(buffers, compressionLevel);
   });
@@ -1817,10 +1797,7 @@ PngData QueryRenderManager::_executeDistributedCompositeRenderInternal(
 
 std::string QueryRenderManager::_getDistributedVegaSerialization(
     const RenderSession& render_session) const {
-  CHECK(_activeItr != _rendererMap.end());
-  CHECK(_activeItr->render_session);
-  CHECK(*_activeItr->render_session == render_session)
-      << *_activeItr->render_session << " != " << render_session;
+  _validateRenderSessionIterator(render_session);
   return _activeItr->renderer->serializeToVega();
 }
 
@@ -2032,12 +2009,17 @@ HitTestCacheResults QueryRenderManager::getQueryCacheResults(
  */
 void QueryRenderManager::clearGpuMemory() {
   std::lock_guard<std::mutex> render_lock(_renderMtx);
+  _clearGpuMemoryInternal();
+}
+
+void QueryRenderManager::_clearGpuMemoryInternal() {
   _rndrCmdQueue->submit([&] {
     _rendererMap.clear();
     _clearActiveRenderSession();
     _gpuCache.clearGpuMemory();
   });
 }
+
 void QueryRenderManager::clearCpuMemory() {
   std::lock_guard<std::mutex> render_lock(_renderMtx);
   _rndrCmdQueue->submit([&] {

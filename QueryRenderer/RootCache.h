@@ -424,9 +424,10 @@ class RootCache : private boost::noncopyable {
             const size_t numSamples);
   ~RootCache();
 
-  bool isInitialized() const;
+  // Handle lazy initialization
   void init(QueryRenderManager* qrm, GfxDriver::DriverInstance& gfxDriver);
-  void initCachesAndRsrcs(QueryRenderManager* qrm);
+
+  // Clear memory resources
   void clearGpuMemory();
   void clearCpuMemory();
 
@@ -498,6 +499,9 @@ class RootCache : private boost::noncopyable {
   const size_t renderPolyCacheBytes;
   const size_t numSamples;
   QueryResultCache renderQueryCacheMap;
+
+  bool _isInitialized() const;
+  void _initCachesAndResources(QueryRenderManager* qrm);
 };
 
 }  // namespace QueryRenderer

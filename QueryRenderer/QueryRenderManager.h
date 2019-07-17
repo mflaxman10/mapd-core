@@ -362,7 +362,6 @@ class QueryRenderManager {
   void _destroyVulkanDriver();
 #endif
 
-  void _initGpuRsrcMgr();
   void _resetQueryResultBuffers() noexcept;
 
   void _setCudaContext(const size_t gpuIdx) const;
@@ -371,6 +370,11 @@ class QueryRenderManager {
   void _clearActiveRenderSession();
   void _purgeUnusedRenderSessionsInternal() const;
   void _updateActiveLastRenderTime() const;
+  inline void _validateRenderSessionIterator(const RenderSession& render_session) const {
+    CHECK(_activeItr != _rendererMap.end());
+    CHECK(_activeItr->render_session);
+    CHECK_EQ(*_activeItr->render_session, render_session);
+  }
 
   bool _hasSessionIdInternal(const SessionId& session_id) const;
   bool _hasRenderSessionInternal(const RenderSession& render_session) const;
@@ -426,6 +430,8 @@ class QueryRenderManager {
       const std::vector<RawRenderData>& buffers,
       const int compressionLevel = -1);
   std::string _getDistributedVegaSerialization(const RenderSession& render_session) const;
+
+  void _clearGpuMemoryInternal();
 
   friend class PendingRenderClosure;
   friend class ::LeafAggregator;

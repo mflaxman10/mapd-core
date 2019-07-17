@@ -1660,6 +1660,10 @@ RootCache::~RootCache() {
 }
 
 void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstance& gfxDriver) {
+  if (_isInitialized()) {
+    return;
+  }
+
   using WindowSettings = ::GfxDriver::Settings::WindowSettings;
   using RendererSettings = ::GfxDriver::Settings::RendererSettings;
   using IntSetting = ::GfxDriver::Settings::IntSetting;
@@ -1748,10 +1752,12 @@ void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstance& gfxDriv
 #endif
   }
 
-  initCachesAndRsrcs(qrm);
+  // TODO(scb): This can be folded into this function body now, but I'm keeping it
+  // separate pending a proper cleanup pass on QRM and RootCache
+  _initCachesAndResources(qrm);
 }
 
-void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
+void RootCache::_initCachesAndResources(QueryRenderManager* qrm) {
   auto cudaMgr = qrm->getCudaMgr();
   uint32_t endDevice = startGpu + numGpus;
   uint32_t startDevice = startGpu;
@@ -1857,23 +1863,25 @@ void RootCache::initCachesAndRsrcs(QueryRenderManager* qrm) {
   polyCacheMap = std::make_unique<SqlPolyQueryCacheMap>(*this, renderPolyCacheBytes);
 }
 
-bool RootCache::isInitialized() const {
-  if (!perGpuData.size()) {
-    return false;
-  }
-  auto itr = perGpuData.begin();
-  if ((*itr)->msFramebufferPtr) {
-    CHECK(!renderMemBytes || (*itr)->queryResultBufferPtr) << renderMemBytes;
-    CHECK((*itr)->aaFramebufferPtr);
-    CHECK((*itr)->smaaPassPtr);
-    CHECK((*itr)->pboPoolUIntPtr);
-    CHECK((*itr)->pboPoolIntPtr);
-    CHECK((*itr)->vboBufferPoolPtr);
-    CHECK((*itr)->iboBufferPoolPtr);
-    CHECK((*itr)->ssboBufferPoolPtr);
-    CHECK((*itr)->indiboBufferPoolPtr);
-    CHECK((*itr)->indvboBufferPoolPtr);
-    return true;
+bool RootCache::_isInitialized() const {
+  if (!perGpuData.empty()) {
+    auto itr = perGpuData.begin();
+    // TODO(scb): With the changes to go fully lazy on initialization these subsequent
+    // tests are irrelevant, but I'm leaving them for now until QRM and RootCache go
+    // through dedicated cleanup passes.
+    if ((*itr)->msFramebufferPtr) {
+      CHECK(!renderMemBytes || (*itr)->queryResultBufferPtr) << renderMemBytes;
+      CHECK((*itr)->aaFramebufferPtr);
+      CHECK((*itr)->smaaPassPtr);
+      CHECK((*itr)->pboPoolUIntPtr);
+      CHECK((*itr)->pboPoolIntPtr);
+      CHECK((*itr)->vboBufferPoolPtr);
+      CHECK((*itr)->iboBufferPoolPtr);
+      CHECK((*itr)->ssboBufferPoolPtr);
+      CHECK((*itr)->indiboBufferPoolPtr);
+      CHECK((*itr)->indvboBufferPoolPtr);
+      return true;
+    }
   }
   return false;
 }

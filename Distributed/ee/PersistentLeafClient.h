@@ -24,7 +24,9 @@
 #include "QueryRenderer/QueryRenderManager.h"
 #endif  // HAVE_RENDERING
 #include "DataMgr/MemoryLevel.h"
+#include "Shared/ThriftClient.h"
 #include "Shared/mapd_shared_mutex.h"
+#include "Shared/mapd_shared_ptr.h"
 #include "gen-cpp/MapD.h"
 
 #include <cstdint>
@@ -113,6 +115,8 @@ class PersistentLeafClient {
 
  private:
   std::unique_ptr<MapDClient> getClient();
+
+  mapd::shared_ptr<ThriftClientConnection> connMgr_;
 
   const LeafHostInfo leaf_host_;
   const bool with_timeout_;

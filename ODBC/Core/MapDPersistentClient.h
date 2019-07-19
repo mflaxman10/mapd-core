@@ -1,5 +1,6 @@
 #ifndef _MAPD_PERSISTENT_CLIENT_H_
 #define _MAPD_PERSISTENT_CLIENT_H_
+#include "Shared/ThriftClient.h"
 #include "Shared/mapd_shared_ptr.h"
 #include "UltraLight.h"
 #include "gen-cpp/MapD.h"
@@ -62,6 +63,7 @@ class MapDPersistentClient {
   ILogger* m_log;
   void connect();
   void set_connection();
+  mapd::shared_ptr<ThriftClientConnection> connMgr_;
 };
 
 #endif

@@ -28,12 +28,15 @@ mapd::shared_ptr<TTransport> get_transport(
     MapDPersistentClient::Protocol_type protocol_type,
     std::string& host,
     int port,
-    std::string& server_certificate_file) {
+    std::string& server_certificate_file,
+    mapd::shared_ptr<ThriftClientConnection> connMgr) {
   mapd::shared_ptr<TTransport> transport;
   if (protocol_type == MapDPersistentClient::Protocol_type::binary) {
-    transport = openBufferedClientTransport(host, port, server_certificate_file);
+    transport =
+        connMgr->open_buffered_client_transport(host, port, server_certificate_file);
   } else {
-    transport = openHttpClientTransport(host, port, server_certificate_file, true, true);
+    transport = connMgr->open_http_client_transport(
+        host, port, server_certificate_file, true, true);
   }
   transport->open();
   return transport;
@@ -79,6 +82,7 @@ MapDPersistentClient::MapDPersistentClient(const std::string& server,
     , m_server_certificate_file(server_certificate_file)
     , m_protocol_type(protocol_type)
     , m_log(logger) {
+  connMgr_ = mapd::make_shared<ThriftClientConnection>();
   set_connection();
 }
 
@@ -116,8 +120,8 @@ void MapDPersistentClient::connect() {
 void MapDPersistentClient::set_connection() {
   std::stringstream e_stream;
   try {
-    mapd::shared_ptr<TTransport> transport =
-        get_transport(m_protocol_type, m_server, m_port, m_server_certificate_file);
+    mapd::shared_ptr<TTransport> transport = get_transport(
+        m_protocol_type, m_server, m_port, m_server_certificate_file, connMgr_);
     mapd::shared_ptr<TProtocol> protocol = get_protocol(m_protocol_type, transport);
     m_mapd_client = mapd::shared_ptr<MapDClient>(new MapDClient(protocol));
   } catch (TMapDException& e) {

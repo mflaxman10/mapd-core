@@ -28,7 +28,9 @@ using apache::thrift::transport::TTransportException;
 
 PersistentLeafClient::PersistentLeafClient(const LeafHostInfo& leaf_host,
                                            const bool with_timeout) noexcept
-    : leaf_host_(leaf_host), with_timeout_(with_timeout) {}
+    : leaf_host_(leaf_host), with_timeout_(with_timeout) {
+  connMgr_ = std::make_shared<ThriftClientConnection>();
+}
 
 std::string PersistentLeafClient::get_leaf_host_name() {
   return leaf_host_.getHost();
@@ -172,21 +174,14 @@ void PersistentLeafClient::set_execution_mode(const TSessionId session,
 }
 
 std::unique_ptr<MapDClient> PersistentLeafClient::getClient() {
-  // const auto socket =
-  //   mapd::make_shared<TSocket>(leaf_host_.getHost(), leaf_host_.getPort());
-  // if (with_timeout_) {
-  // socket->setConnTimeout(g_connect_timeout);
-  // socket->setRecvTimeout(g_recv_timeout);
-  // socket->setSendTimeout(g_send_timeout);
-  //}
-  // const auto transport = mapd::make_shared<TBufferedTransport>(socket);
-  const auto transport = openBufferedClientTransport(leaf_host_.getHost(),
-                                                     leaf_host_.getPort(),
-                                                     leaf_host_.getSSLCertFile(),
-                                                     with_timeout_,
-                                                     leaf_host_.getConnectTimeout(),
-                                                     leaf_host_.getRecvTimeout(),
-                                                     leaf_host_.getSendTimeout());
+  const auto transport =
+      connMgr_->open_buffered_client_transport(leaf_host_.getHost(),
+                                               leaf_host_.getPort(),
+                                               leaf_host_.getSSLCertFile(),
+                                               with_timeout_,
+                                               leaf_host_.getConnectTimeout(),
+                                               leaf_host_.getRecvTimeout(),
+                                               leaf_host_.getSendTimeout());
 
   try {
     transport->open();

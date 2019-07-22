@@ -132,6 +132,7 @@ QueryRunner* QueryRunner::init(const char* db_path,
                                      leaf_servers,
                                      udf_filename,
                                      uses_gpus,
+                                     max_gpu_mem,
                                      reserved_gpu_mem,
                                      create_user,
                                      create_db));

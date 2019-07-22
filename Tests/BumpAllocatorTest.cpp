@@ -153,7 +153,7 @@ TEST_F(LowGpuBufferMemory, OutOfMemory) {
   }
 }
 
-constexpr size_t fuck_off = 64;  // 16385
+constexpr size_t row_count_per_gpu = 64;
 
 class LowGpuBufferMemoryCpuRetry : public ::testing::Test {
  public:
@@ -166,7 +166,7 @@ class LowGpuBufferMemoryCpuRetry : public ::testing::Test {
 
     // Insert enough data to exceed the max buffer entry guess and force a pre-flight CPU
     // count
-    for (size_t i = 0; i < fuck_off * g_num_gpus; i++) {
+    for (size_t i = 0; i < row_count_per_gpu * g_num_gpus; i++) {
       const std::string insert_stmt{"INSERT INTO test VALUES (" + std::to_string(i) +
                                     ", " + std::to_string(i) + ");"};
       run_multiple_agg(insert_stmt, ExecutorDeviceType::CPU);
@@ -202,7 +202,7 @@ TEST_F(LowGpuBufferMemoryCpuRetry, OOMRetryOnCPU) {
   try {
     auto result_rows =
         run_multiple_agg("SELECT x FROM test WHERE x < 500;", ExecutorDeviceType::GPU);
-    ASSERT_EQ(result_rows->rowCount(), size_t(fuck_off * g_num_gpus));
+    ASSERT_EQ(result_rows->rowCount(), size_t(row_count_per_gpu * g_num_gpus));
   } catch (const std::exception& e) {
     ASSERT_TRUE(false) << "Expected query to not throw exception. Query threw: "
                        << e.what();

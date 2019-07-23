@@ -4,6 +4,8 @@
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
 #include "QueryRenderer/RootCache.h"
 
+#include <string>
+
 namespace QueryRenderer {
 
 namespace {
@@ -61,7 +63,6 @@ HitInfo HitTestBuffers::getIdAt(uint32_t x, uint32_t y, uint32_t pixelRadius) {
                     "QueryRenderer " + std::string(ctx_.getRenderSession()) +
                         " was not initialized for hit-testing.");
 
-  // try {
   uint64_t id = 0;
   int table_id = 0;
 
@@ -96,34 +97,19 @@ HitInfo HitTestBuffers::getIdAt(uint32_t x, uint32_t y, uint32_t pixelRadius) {
         Array2dui ids_1b(pixel_radius_2x_plus_1, pixel_radius_2x_plus_1);
         Array2di ids_2(pixel_radius_2x_plus_1, pixel_radius_2x_plus_1);
 
-        ids_1a.copyFromPixelCenter(*id_1a_pixels_,
-                                   x,
-                                   y,
-                                   pixelRadius,
-                                   pixelRadius,
-                                   pixelRadius,
-                                   pixelRadius,
-                                   ::GfxDriver::Objects::WrapType::USE_DEFAULT);
+        // TODO(scb): Rewrite all this. We currently incur the cost of allocating
+        // local arrays, copying the data for the filter to the local 2d array,
+        // then do gaussian weighted gathers on those 3 small buffers.
+        // What we should do (at minimum), is pass the kernal to the id buffer
+        // and do the lookup directly. The buffers should also be interleaved.
+        // This is not the place for generic containers like this.
+        ids_1a.copyFromPixelCenter(*id_1a_pixels_, x, y, pixelRadius);
 
         if (id_1b_pixels_) {
-          ids_1b.copyFromPixelCenter(*id_1b_pixels_,
-                                     x,
-                                     y,
-                                     pixelRadius,
-                                     pixelRadius,
-                                     pixelRadius,
-                                     pixelRadius,
-                                     ::GfxDriver::Objects::WrapType::USE_DEFAULT);
+          ids_1b.copyFromPixelCenter(*id_1b_pixels_, x, y, pixelRadius);
         }
 
-        ids_2.copyFromPixelCenter(*id_2_pixels_,
-                                  x,
-                                  y,
-                                  pixelRadius,
-                                  pixelRadius,
-                                  pixelRadius,
-                                  pixelRadius,
-                                  ::GfxDriver::Objects::WrapType::USE_DEFAULT);
+        ids_2.copyFromPixelCenter(*id_2_pixels_, x, y, pixelRadius);
 
         // build up the counter
         std::unordered_map<unsigned int, std::unordered_map<uint64_t, float>>
@@ -201,11 +187,6 @@ HitInfo HitTestBuffers::getIdAt(uint32_t x, uint32_t y, uint32_t pixelRadius) {
   auto dataId = static_cast<uint8_t>((std::abs(table_id) >> 12) & 31);
   auto nodeIdx = static_cast<int16_t>(std::abs(table_id) & 4095);
   return HitInfo(rtnTableId, id, dataId, nodeIdx);
-  // } catch (...) {
-  //   clear();
-
-  //   std::rethrow_exception(std::current_exception());
-  // }
 }
 
 void HitTestBuffers::updateFromFramebuffer(QueryFramebuffer& fbo) {

@@ -769,8 +769,7 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
                 active_renderer->renderRawData());
           } else {
             auto pngdata = active_renderer->renderToPng(compress_level);
-            return QueryRenderer::RenderRequestInfo::RenderOutput(
-                std::string(pngdata.pngDataPtr.get(), pngdata.pngSize));
+            return QueryRenderer::RenderRequestInfo::RenderOutput(pngdata.toString());
           }
         } else {
           run_leaf_renders = true;
@@ -887,16 +886,13 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
     clock_begin = timer_start();
     const auto png_data = render_manager->_executeDistributedCompositeRenderInternal(
         *render_info->render_session, vega_json, leaf_pixel_buffers, compress_level);
-    CHECK(png_data.pngDataPtr);
-    CHECK(png_data.pngSize);
+    CHECK(png_data.isValid());
     auto total_render_time = timer_stop(clock_begin) +
                              render_result.total_render_time_ms + max_leaf_render_time;
     auto total_execute_time =
         render_result.total_execution_time_ms - queue_time_ms + max_leaf_execute_time;
     render_result = QueryRenderer::RenderRequestInfo(
-        std::string(png_data.pngDataPtr.get(), png_data.pngSize),
-        total_execute_time,
-        total_render_time);
+        png_data.toString(), total_execute_time, total_render_time);
   } else {
     auto total_render_time = render_result.total_render_time_ms + max_leaf_render_time;
     auto total_execute_time =

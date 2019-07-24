@@ -29,8 +29,8 @@ class QueryRenderer {
                          const RenderSession* render_session,
                          RootCache& qrmGpuCache,
                          GfxDriver::ShaderManager& shaderMgr,
-                         const bool doHitTest = false,
-                         const bool doDepthTest = false) noexcept;
+                         const bool doHitTest,
+                         const bool doDepthTest) noexcept;
   ~QueryRenderer() = default;
 
   // TEMPORARY ACCESSOR (scb)
@@ -44,14 +44,6 @@ class QueryRenderer {
   //
   // Rendering
   //
-
-  // Distributed rendering entry point (single or multi-gpu)
-  RawRenderData renderRawData();
-
-  // Local rendering entry point (single or multi-gpu)
-  // TODO: std::optional<int> compressionLevel
-  PngData renderToPng(int compressionLevel = -1);
-
   // Primary rendering loop
   // TODO(scb): This is static so that eglCompositor can call it without a pointer
   // to a specific renderer instance. Once we have renderer singleton(s) then it
@@ -60,6 +52,13 @@ class QueryRenderer {
                            const std::set<GpuId>& usedGpus,
                            PerPassGpuCBFunc perPassGpuCB,
                            PassCompleteCBFunc passCompleteCB);
+
+  // Local rendering entry point (single or multi-gpu)
+  // TODO: std::optional<int> compressionLevel
+  PngData renderToPng(int compressionLevel = -1);
+
+  // Distributed rendering entry point (single or multi-gpu)
+  RawRenderData renderRawData();
 
   // Composite images from a distributed renderer. Expects a valid distributed compositor
   PngData compositeRenderDataToPng(const std::vector<RawRenderData>& buffers,

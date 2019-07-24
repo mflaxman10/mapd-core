@@ -1796,8 +1796,9 @@ RenderRequestInfo QueryRenderManager::runRenderRequest(const std::string& jsonSt
       queryParseFunc,
       queryExecFunc,
       [&compressionLevel](const QueryRendererUqPtr& activeRenderer) {
-        auto pngdata = activeRenderer->renderToPng(compressionLevel);
-        return std::string(std::string(pngdata.pngDataPtr.get(), pngdata.pngSize));
+        PngData::validateCompressionLevel(compressionLevel);
+        auto png_data = activeRenderer->renderToPng(compressionLevel);
+        return png_data.toString();
       },
       doHitTest,
       doDepthTest);
@@ -1808,6 +1809,7 @@ PngData QueryRenderManager::compositeRenderDataToPng(
     const std::string& jsonStr,
     const std::vector<RawRenderData>& buffers,
     const int compressionLevel) {
+  PngData::validateCompressionLevel(compressionLevel);
   std::lock_guard<std::mutex> render_lock(_renderMtx);
   PngData rtn;
   _rndrCmdQueue->submit(

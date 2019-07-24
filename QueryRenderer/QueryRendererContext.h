@@ -60,8 +60,8 @@ class QueryRendererContext {
   const VegaMetaData* getMetaData() const;
 
   // View definition
-  size_t getWidth() const { return width_; }
-  size_t getHeight() const { return height_; }
+  uint32_t getWidth() const { return static_cast<uint32_t>(width_); }
+  uint32_t getHeight() const { return static_cast<uint32_t>(height_); }
 
   const GfxDriver::Math::Matrix2d<float>& getViewProjMatrix() const;
 

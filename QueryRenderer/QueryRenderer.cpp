@@ -46,9 +46,6 @@ void QueryRenderer::resizeFramebuffers(int width, int height) {
 
   // for EGL compositing to work, the compositor needs to be
   // resized first
-
-  // get the iterator to the compositor gpu first
-
   auto compositor = global_context_.getCompositorPtr();
   auto dist_compositor =
       (ctx_->isAggregatorRender()
@@ -84,9 +81,6 @@ void QueryRenderer::setJSONConfig(const std::string& configJSON) {
   try {
     VegaParser parser(*ctx_);
     parser.parse(configJSON);
-
-    // TODO(scb): defer until we render?
-    resizeFramebuffers(ctx_->width_, ctx_->height_);
 
     // now update the data
     ctx_->updateConfigGpuResources();
@@ -283,6 +277,8 @@ void QueryRenderer::render(const std::set<GpuId>& usedGpus) {
     // update everything marked dirty before rendering
     ctx_->update();
 
+    // TODO(scb): Clean up framebuffer size management
+    resizeFramebuffers(ctx_->getWidth(), ctx_->getHeight());
     if (ctx_->doHitTest()) {
       ctx_->hit_test_buffers_->createPbo(usedGpus);
     }
@@ -610,12 +606,18 @@ RawRenderData QueryRenderer::renderRawData() {
     // update everything marked dirty before rendering
     ctx_->update();
 
+    auto width = ctx_->getWidth();
+    auto height = ctx_->getHeight();
+
+    // TODO(scb): Clean up framebuffer size management
+    resizeFramebuffers(width, height);
+
     auto used_gpus = ctx_->getUsedGpus();
     if (ctx_->doHitTest()) {
       ctx_->hit_test_buffers_->createPbo(used_gpus);
     }
 
-    RawRenderData raw_data_rtn(ctx_->getWidth(), ctx_->getHeight());
+    RawRenderData raw_data_rtn(width, height);
 
     int num_gpus_to_render = used_gpus.size();
     if (num_gpus_to_render) {
@@ -691,19 +693,16 @@ RawRenderData QueryRenderer::renderRawData() {
 }
 
 PngData QueryRenderer::renderToPng(int compressionLevel) {
-  RUNTIME_EX_ASSERT(compressionLevel >= -1 && compressionLevel <= 9,
-                    "QueryRenderer " + std::string(ctx_->getRenderSession()) +
-                        ": Invalid compression level " +
-                        std::to_string(compressionLevel) + ". It must be a " +
-                        "value between 0 (no zlib compression) to 9 (most zlib "
-                        "compression), or -1 (use default).");
-
   auto used_gpus = ctx_->getUsedGpus();
   render(used_gpus);
 
   try {
-    int width = ctx_->getWidth();
-    int height = ctx_->getHeight();
+    auto width = ctx_->getWidth();
+    auto height = ctx_->getHeight();
+
+    // TODO(scb): Clean up framebuffer size management
+    resizeFramebuffers(width, height);
+
     std::shared_ptr<unsigned char> pixels = nullptr;
 
     // TODO(scb): should we ever be able to even get here if numGpus < 1?
@@ -759,13 +758,6 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
 
 PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>& buffers,
                                                 int compressionLevel) {
-  RUNTIME_EX_ASSERT(compressionLevel >= -1 && compressionLevel <= 9,
-                    "QueryRenderer " + std::string(ctx_->getRenderSession()) +
-                        ": Invalid compression level " +
-                        std::to_string(compressionLevel) + ". It must be a " +
-                        "value between 0 (no zlib compression) to 9 (most zlib "
-                        "compression), or -1 (use default).");
-
   try {
     // update everything marked dirty before rendering
     ctx_->update();
@@ -775,9 +767,11 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
         global_context_.getDistributedCompositor(ctx_->getShaderManager());
     const auto& device_context = dist_compositor.getDeviceContext();
 
-    size_t width = ctx_->getWidth();
-    size_t height = ctx_->getHeight();
-    if (buffers.size()) {
+    auto width = ctx_->getWidth();
+    auto height = ctx_->getHeight();
+    // TODO(scb): why are we here if buffers is empty()?
+    if (!buffers.empty()) {
+      // TODO(scb): shouldn't width and height match what's in QRC?
       width = buffers[0].width;
       height = buffers[0].height;
     }
@@ -802,15 +796,15 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
       }
     }
 
-    // TODO(scb): We REALLY need to clean up framebuffer size management
-    resizeFramebuffers(width, height);
-    // setWidthHeight(width, height);
-    if (ctx_->doHitTest()) {
-      ctx_->hit_test_buffers_->createPbo({device_context.getGpuId()}, width, height);
-    }
-
+    // TODO(scb): we should not be here if this is not true
     if (width > 0 && height > 0) {
-      if (buffers.size()) {
+      // TODO(scb): Clean up framebuffer size management
+      resizeFramebuffers(width, height);
+      if (ctx_->doHitTest()) {
+        ctx_->hit_test_buffers_->createPbo({device_context.getGpuId()}, width, height);
+      }
+
+      if (!buffers.empty()) {  // TODO(scb): again... why check this?
         auto const gpu_data = global_context_.getGpuData(device_context.getGpuId());
         CHECK(gpu_data);
 

@@ -8,9 +8,6 @@
 
 namespace QueryRenderer {
 
-std::shared_ptr<char> pngDataPtr;
-int pngSize;
-
 static void writePngData(png_structp png_ptr, png_bytep data, png_size_t length) {
   std::vector<char>* pngData =
       reinterpret_cast<std::vector<char>*>(png_get_io_ptr(png_ptr));
@@ -21,22 +18,24 @@ static void writePngData(png_structp png_ptr, png_bytep data, png_size_t length)
 
 static void flushPngData(png_structp) {}
 
-PngData::PngData() : pngDataPtr(nullptr), pngSize(0) {}
+void PngData::validateCompressionLevel(int compressionLevel) {
+  RUNTIME_EX_ASSERT(compressionLevel >= -1 && compressionLevel <= 9,
+                    "Invalid png compression level " + std::to_string(compressionLevel) +
+                        ". It must be a value between 0 (no zlib compression) to 9 (most "
+                        "zlib compression), or -1 (use default).");
+}
+
+PngData::PngData() : png_size_(0) {}
 
 PngData::PngData(int width,
                  int height,
                  const std::shared_ptr<unsigned char>& pixelsPtr,
                  int compressionLevel)
-    : pngDataPtr(nullptr), pngSize(0) {
-  if (!pixelsPtr || width == 0 || height == 0) {
-    throw ::GfxDriver::RenderError("Cannot create PngData(). The pixels are empty.");
-  }
+    : png_size_(0) {
+  RUNTIME_EX_ASSERT(pixelsPtr && (width > 0) && (height > 0),
+                    "Cannot create PngData(). The pixels are empty.");
 
-  if (compressionLevel < -1 || compressionLevel > 9) {
-    throw ::GfxDriver::RenderError(
-        "Invalid compression level argument " + std::to_string(compressionLevel) +
-        ". Must be a value between 0 and 9 and -1 would mean use default.");
-  }
+  validateCompressionLevel(compressionLevel);
 
   png_structp png_ptr =
       png_create_write_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
@@ -64,9 +63,9 @@ PngData::PngData(int width,
   // the vector if I did this to deallocate any unused memory. This might be just
   // as costly as a full memcpy --- or maybe not since the vector's memory itself is
   // also fully deallocated -- this might be a better approach.
-  std::vector<char> pngData;
+  std::vector<char> png_data;
 
-  png_set_write_fn(png_ptr, &pngData, writePngData, flushPngData);
+  png_set_write_fn(png_ptr, &png_data, writePngData, flushPngData);
 
   // set filtering?
   png_set_filter(png_ptr, PNG_FILTER_TYPE_BASE, PNG_FILTER_NONE);
@@ -137,22 +136,28 @@ PngData::PngData(int width,
 
   png_write_end(png_ptr, info_ptr);
 
-  pngSize = pngData.size();
-  pngDataPtr.reset(new char[pngSize], std::default_delete<char[]>());
-  char* pngRawData = pngDataPtr.get();
-  std::memcpy(pngRawData, &pngData[0], pngSize);
+  png_size_ = png_data.size();
+  png_data_ptr_.reset(new char[png_size_], std::default_delete<char[]>());
+  char* pngRawData = png_data_ptr_.get();
+  std::memcpy(pngRawData, &png_data[0], png_size_);
 
   png_destroy_write_struct(&png_ptr, &info_ptr);
 }
 
 void PngData::writeToFile(const std::string& filename) {
-  if (!pngDataPtr) {
-    throw ::GfxDriver::RenderError("Cannot write file " + filename +
-                                   ". The pixels are empty.");
-  }
+  RUNTIME_EX_ASSERT(png_data_ptr_,
+                    "Cannot write file " + filename + ". The pixels are empty.");
   std::ofstream pngFile(filename, std::ios::binary);
-  pngFile.write(pngDataPtr.get(), pngSize);
+  pngFile.write(png_data_ptr_.get(), png_size_);
   pngFile.close();
+}
+
+bool PngData::isValid() const {
+  return (png_data_ptr_ != nullptr) && (png_size_ > 0);
+}
+
+std::string PngData::toString() const {
+  return std::string(png_data_ptr_.get(), png_size_);
 }
 
 }  // namespace QueryRenderer

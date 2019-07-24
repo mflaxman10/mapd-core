@@ -1625,10 +1625,10 @@ HitTestCacheResults QueryResultCache::getQueryCacheResults(
 
 namespace {
 inline size_t getDefaultWidth() {
-  return 1024;
+  return 1;
 }
 inline size_t getDefaultHeight() {
-  return 1024;
+  return 1;
 }
 }  // namespace
 

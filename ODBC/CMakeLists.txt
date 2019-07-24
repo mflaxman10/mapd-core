@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.7)
 
 # Copied from main product CMakeLists.txt
 set(MAPD_VERSION_MAJOR "4")
-set(MAPD_VERSION_MINOR "7")
+set(MAPD_VERSION_MINOR "8")
 set(MAPD_VERSION_PATCH "0")
 set(MAPD_VERSION_EXTRA "prod")
 

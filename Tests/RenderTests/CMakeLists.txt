@@ -40,7 +40,7 @@ target_include_directories(VegaRenderTest PRIVATE ${GFXDRIVER_INCLUDE_DIRS})
 target_include_directories(ShaderCompilerTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
 
 target_link_libraries(VegaRenderTest ${VEGA_RENDER_TEST_LIBS} ${EXECUTE_TEST_LIBS})
-target_link_libraries(ShaderCompilerTest ${EXECUTE_TEST_LIBS})
+target_link_libraries(ShaderCompilerTest gtest GfxDriver QueryRenderer Shared)
 
 set(TEST_ARGS "--gtest_output=xml:../../")
 add_test(ShaderCompilerTest ShaderCompilerTest ${TEST_ARGS})

@@ -1,17 +1,16 @@
 #include "StringDictionaryClient.h"
 #include "Shared/Logger.h"
+#include "Shared/ThriftClient.h"
 #include "Shared/mapd_shared_ptr.h"
 
 #include <thrift/protocol/TBinaryProtocol.h>
 #include <thrift/transport/TBufferTransports.h>
+#include <thrift/transport/TSSLSocket.h>
 #include <thrift/transport/TSocket.h>
 
 using apache::thrift::TException;
+using namespace ::apache::thrift::transport;
 using apache::thrift::protocol::TBinaryProtocol;
-using apache::thrift::transport::TBufferedTransport;
-using apache::thrift::transport::TSocket;
-using apache::thrift::transport::TTransport;
-using apache::thrift::transport::TTransportException;
 
 StringDictionaryClient::StringDictionaryClient(const LeafHostInfo& server_host,
                                                const DictRef dict_ref,
@@ -20,6 +19,12 @@ StringDictionaryClient::StringDictionaryClient(const LeafHostInfo& server_host,
     , id_to_string_cache_(1000000)
     , dict_ref_(dict_ref)
     , with_timeout_(with_timeout) {
+  connMgr_ = mapd::make_shared<ThriftClientConnection>(server_host_.getHost(),
+                                                       server_host_.getPort(),
+                                                       ThriftConnectionType::BINARY_SSL,
+                                                       false,
+                                                       server_host_.getSSLCertFile(),
+                                                       "");
   setupClient(false);
 }
 
@@ -309,14 +314,14 @@ void StringDictionaryClient::setupClient(bool force) {
     }
   }
 
-  const auto socket =
-      mapd::make_shared<TSocket>(server_host_.getHost(), server_host_.getPort());
-  if (with_timeout_) {
-    socket->setConnTimeout(5000);
-    socket->setRecvTimeout(10000);
-    socket->setSendTimeout(10000);
-  }
-  const auto transport = mapd::make_shared<TBufferedTransport>(socket);
+  auto transport = connMgr_->open_buffered_client_transport(server_host_.getHost(),
+                                                            server_host_.getPort(),
+                                                            server_host_.getSSLCertFile(),
+                                                            with_timeout_,
+                                                            sds_conn_timeout,
+                                                            sds_recv_timeout,
+                                                            sds_send_timeout);
+
   try {
     transport->open();
   } catch (const apache::thrift::TException& e) {

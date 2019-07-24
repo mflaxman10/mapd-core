@@ -8,16 +8,19 @@
 #include <thrift/protocol/TBinaryProtocol.h>
 #include <thrift/server/TThreadedServer.h>
 #include <thrift/transport/TBufferTransports.h>
+#include <thrift/transport/TSSLServerSocket.h>
+#include <thrift/transport/TSSLSocket.h>
 #include <thrift/transport/TServerSocket.h>
 #include <boost/algorithm/string.hpp>
 #include <boost/algorithm/string/trim.hpp>
 #include <boost/filesystem.hpp>
 #include <boost/make_unique.hpp>
-#include <boost/program_options.hpp>
+
 #include <boost/range/iterator_range.hpp>
 #include <regex>
 
 #include "MapDRelease.h"
+#include "SDSProgramOptions.hpp"
 #include "Shared/Logger.h"
 #include "Shared/file_delete.h"
 #include "Shared/measure.h"
@@ -28,6 +31,7 @@
 #include <unordered_map>
 
 bool g_sds_cache_string_hash{false};
+bool g_enable_thrift_logs{false};
 namespace {
 
 void throw_sds_exception(const std::string& errstr) {
@@ -258,67 +262,8 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
 
 }  // namespace
 
-std::tuple<int, std::string> parse_command_line(int argc, char** argv) {
-  int port = 6277;
-  std::string base_path = "";
-  std::string config_file("mapd-sds.conf");
-  std::string ssl_trust_store = "";
-  std::string ssl_trust_password = "";
-
-  namespace po = boost::program_options;
-
-  po::options_description desc("Options");
-  desc.add_options()(
-      "config", po::value<std::string>(&config_file), "Path to mapd-sds.conf");
-  desc.add_options()(
-      "path", po::value<std::string>(&base_path), "Base path for dictionary storage");
-  desc.add_options()("port", po::value<int>(&port)->default_value(port), "Port number");
-  desc.add_options()("cache-string-hash",
-                     po::value<bool>(&g_sds_cache_string_hash)
-                         ->default_value(g_sds_cache_string_hash)
-                         ->implicit_value(true),
-                     "Enable chache to store hashes in string dictionary server");
-  desc.add_options()(
-      "ssl-trust-store",
-      po::value<std::string>(&ssl_trust_store)->default_value(std::string("")),
-      "SSL Validated public cert as a java trust store.");
-  desc.add_options()(
-      "ssl-trust-password",
-      po::value<std::string>(&ssl_trust_password)->default_value(std::string("")),
-      "SSL java trust store password.");
-
-  logger::LogOptions log_options(argv[0]);
-  desc.add(log_options.get_options());
-
-  po::variables_map vm;
-
-  po::store(po::command_line_parser(argc, argv).options(desc).run(), vm);
-  po::notify(vm);
-  if (vm.count("config")) {
-    std::ifstream settings_file(config_file);
-    po::store(po::parse_config_file(settings_file, desc, true), vm);
-    po::notify(vm);
-    settings_file.close();
-  }
-
-  if (!vm.count("path")) {
-    std::cerr << "Base path for dictionary storage required, option --path" << std::endl;
-    exit(1);
-  }
-  boost::algorithm::trim_if(base_path, boost::is_any_of("\"'"));
-  if (!boost::filesystem::exists(base_path)) {
-    std::cerr << "Base path for dictionary storage does not exist: " << base_path
-              << std::endl;
-    exit(1);
-  }
-
-  log_options.set_base_path(base_path);
-  logger::init(log_options);
-  return std::make_tuple(port, base_path);
-}
-
-void start_string_dictionary_server(const std::string& base_path, int port) {
-  auto handler = mapd::make_shared<RemoteStringDictionary>(base_path);
+void start_string_dictionary_server(const SDSProgramOptions& options) {
+  auto handler = mapd::make_shared<RemoteStringDictionary>(options.base_path);
 
   auto processor = mapd::make_shared<RemoteStringDictionaryProcessor>(handler);
 
@@ -327,7 +272,7 @@ void start_string_dictionary_server(const std::string& base_path, int port) {
   const unsigned int wait_interval =
       300;  // wait time in secs after looking for deleted file before looking again
   std::thread file_delete_thread(
-      file_delete, std::ref(running), wait_interval, base_path);
+      file_delete, std::ref(running), wait_interval, options.base_path);
 
   using namespace ::apache::thrift;
   using namespace ::apache::thrift::concurrency;
@@ -335,9 +280,26 @@ void start_string_dictionary_server(const std::string& base_path, int port) {
   using namespace ::apache::thrift::server;
   using namespace ::apache::thrift::transport;
 
-  auto server_socket = mapd::make_shared<TServerSocket>(port);
+  auto server_socket = mapd::make_shared<TServerSocket>(options.port);
   auto transport_factory = mapd::make_shared<TBufferedTransportFactory>();
   auto protocol_factory = mapd::make_shared<TBinaryProtocolFactory>();
+
+  mapd::shared_ptr<TSSLSocketFactory> sslSocketFactory =
+      mapd::shared_ptr<TSSLSocketFactory>(
+          new TSSLSocketFactory(apache::thrift::transport::SSLProtocol::SSLTLS));
+
+  if (!options.ssl_cert_file.empty() && !options.ssl_cert_file.empty()) {
+    sslSocketFactory->loadCertificate(options.ssl_cert_file.c_str());
+    sslSocketFactory->loadPrivateKey(options.ssl_key_file.c_str());
+    sslSocketFactory->authenticate(false);
+    sslSocketFactory->ciphers("ALL:!ADH:!LOW:!EXP:!MD5:@STRENGTH");
+
+    server_socket = mapd::shared_ptr<TServerSocket>(
+        new TSSLServerSocket(options.port, sslSocketFactory));
+    LOG(INFO)
+        << " OmniSci string dictionary server is using encrypted connection. Cert file ["
+        << options.ssl_cert_file << "], key file [" << options.ssl_key_file << "]";
+  }
   TThreadedServer server(processor, server_socket, transport_factory, protocol_factory);
 
   server.serve();
@@ -347,14 +309,15 @@ void start_string_dictionary_server(const std::string& base_path, int port) {
 }
 
 int main(int argc, char** argv) {
-  int port;
-  std::string base_path;
-  // TODO: replace this with C++17 structured bindings
-  std::tie(port, base_path) = parse_command_line(argc, argv);
+  const SDSProgramOptions options(argc, argv);
 
-  LOG(INFO) << "Starting string dictionary server on port " << port;
+  LOG(INFO) << "Starting string dictionary server on port " << options.port;
 
-  start_string_dictionary_server(base_path, port);
+  if (!g_enable_thrift_logs) {
+    apache::thrift::GlobalOutput.setOutputFunction([](const char* msg) {});
+  }
+
+  start_string_dictionary_server(options);
 
   return 0;
 }

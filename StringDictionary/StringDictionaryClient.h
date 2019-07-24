@@ -17,15 +17,24 @@
 #ifndef STRINGDICTIONARY_STRINGDICTIONARYCLIENT_H
 #define STRINGDICTIONARY_STRINGDICTIONARYCLIENT_H
 
+#include <thrift/transport/TSSLSocket.h>
 #include "DictRef.h"
 #include "LeafHostInfo.h"
 #include "LruCache.hpp"
+#include "Shared/ThriftClient.h"
+#include "Shared/mapd_shared_ptr.h"
 #include "StringDictionary.h"
 #include "StringDictionary/gen-cpp/RemoteStringDictionary.h"
 #include "StringDictionary/gen-cpp/string_dictionary_types.h"
 
 #include <memory>
 #include <mutex>
+
+using namespace ::apache::thrift::transport;
+
+constexpr size_t sds_conn_timeout = 5000;
+constexpr size_t sds_recv_timeout = 10000;
+constexpr size_t sds_send_timeout = 10000;
 
 class StringDictionaryClient {
  public:
@@ -91,6 +100,7 @@ class StringDictionaryClient {
   LruCache<int32_t, std::string> id_to_string_cache_;
   const DictRef dict_ref_;
   const bool with_timeout_;
+  mapd::shared_ptr<ThriftClientConnection> connMgr_;
   static thread_local std::unique_ptr<RemoteStringDictionaryClient> client_with_timeout_;
   static thread_local std::unique_ptr<RemoteStringDictionaryClient>
       client_without_timeout_;

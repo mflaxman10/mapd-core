@@ -64,6 +64,7 @@ unsigned connect_timeout{20000};
 unsigned recv_timeout{300000};
 unsigned send_timeout{300000};
 
+extern int64_t g_omni_kafka_seek;
 extern bool g_cache_string_hash;
 extern size_t g_leaf_count;
 extern size_t g_compression_limit_bytes;
@@ -706,6 +707,14 @@ void MapDProgramOptions::fillOptions() {
       po::value<bool>(&flush_log)->default_value(flush_log)->implicit_value(true),
       R"(DEPRECATED - Immediately flush logs to disk. Set to false if this is a performance bottleneck.)"
       " Replaced by log-auto-flush.");
+
+  help_desc.add_options()("seek-kafka-commit",
+                          po::value<int64_t>(&g_omni_kafka_seek)
+                              ->default_value(g_omni_kafka_seek)
+                              ->implicit_value(g_omni_kafka_seek),
+                          "Seek to kafka commit offset for the omnisci server replica. "
+                          "Used to skip messages which user don't wish to be replayed");
+
   help_desc.add(log_options_.get_options());
 }
 

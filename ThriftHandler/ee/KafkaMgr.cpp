@@ -24,6 +24,15 @@
 #include "rapidjson/stringbuffer.h"
 #include "rapidjson/writer.h"
 
+int64_t g_omni_kafka_seek = 0;
+
+static bool run = true;
+static bool exit_eof = false;
+static int eof_cnt = 0;
+static int partition_cnt = 0;
+static long msg_cnt = 0;
+static int64_t msg_bytes = 0;
+
 template <typename K>
 inline K deserializeThrift(const char* cstr, size_t len, K obj) {
   auto buffer =
@@ -163,15 +172,9 @@ bool KafkaMgr::send_message_confirm_local_receipt(const std::string uuid,
 
 void KafkaMgr::start_consumer() {
   kafka_threads_.emplace_back(&KafkaMgr::work, this);
+
   LOG(INFO) << "kafka consumer started, running as a part of HA group";
 };
-
-static bool run = true;
-static bool exit_eof = false;
-static int eof_cnt = 0;
-static int partition_cnt = 0;
-static long msg_cnt = 0;
-static int64_t msg_bytes = 0;
 
 class EventCb : public RdKafka::EventCb {
  public:
@@ -456,6 +459,24 @@ void KafkaMgr::work() {
   if (err) {
     LOG(FATAL) << "Failed to subscribe to " << topics.size()
                << " topics: " << RdKafka::err2str(err);
+  }
+
+  // seek to proper commit
+  if (g_omni_kafka_seek > 0) {
+    std::vector<RdKafka::TopicPartition*> partition_offset_to_commit;
+    partition_offset_to_commit.emplace_back(
+        RdKafka::TopicPartition::create(topic_, partition_, g_omni_kafka_seek));
+
+    // rebalance the kafka cluster
+    ex_rebalance_cb.rebalance_cb(
+        consumer, RdKafka::ERR__ASSIGN_PARTITIONS, partition_offset_to_commit);
+
+    // get the state of commits from kafka server to the application
+    std::vector<RdKafka::TopicPartition*> partition_state;
+    consumer->position(partition_state);
+
+    // commit the messages
+    consumer->commitSync(partition_offset_to_commit);
   }
 
   /*

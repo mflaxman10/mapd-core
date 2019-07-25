@@ -3,6 +3,7 @@
 #include "Projections/Projection.h"
 #include "QueryRenderer.h"
 #include "RenderSession.h"
+#include "Rendering/HitTestBuffers.h"
 #include "Rendering/QueryFramebuffer.h"
 #include "Rendering/QueryRenderCompositor.h"
 #include "Scales/BaseScale.h"
@@ -43,6 +44,7 @@ QueryRendererContext::QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
     , render_session_(render_session)
     , do_hit_test_(doHitTest)
     , do_depth_test_(doDepthTest)
+    , hit_test_buffers_(std::make_unique<HitTestBuffers>(*this))
     , json_cache_(nullptr)
     , curr_write_mode_(DistribDataAggMode::kPostAggregation)
     , curr_callback_id_(0)

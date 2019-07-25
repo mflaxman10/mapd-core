@@ -298,6 +298,7 @@ class QueryRendererContext {
   // Hit testing
   bool do_hit_test_;
   bool do_depth_test_;
+  HitTestBuffersUqPtr hit_test_buffers_;
 
   RapidJSONUtils::JsonCacheUqPtr json_cache_;
 

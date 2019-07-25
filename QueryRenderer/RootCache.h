@@ -433,6 +433,10 @@ class RootCache : private boost::noncopyable {
 
   inline RootPerGpuDataMap& getRootPerGpuData() { return perGpuData; }
   inline const RootPerGpuDataMap& getRootPerGpuData() const { return perGpuData; }
+  inline RootPerGpuData* getGpuData(GpuId gpuId) const {
+    auto itr = perGpuData.find(gpuId);
+    return itr != perGpuData.end() ? (*itr).get() : nullptr;
+  }
 
   bool hasPolyTableGpuCache(const std::string& tableName) const {
     if (!polyCacheMap) {

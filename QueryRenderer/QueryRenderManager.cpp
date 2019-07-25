@@ -1777,29 +1777,6 @@ RenderRequestInfo QueryRenderManager::runCustomRenderRequest(
   return rtn;
 }
 
-RenderRequestInfo QueryRenderManager::runPixelDataRenderRequest(
-    const int16_t nodeIdx,
-    const std::string& jsonStr,
-    Executor* executor,
-    RenderInfo* renderInfo,
-    QueryParseCB queryParseFunc,
-    QueryExecCB queryExecFunc,
-    const bool doHitTest,
-    const bool doDepthTest) {
-  return runCustomRenderRequest(
-      jsonStr,
-      executor,
-      renderInfo,
-      queryParseFunc,
-      queryExecFunc,
-      [](const QueryRendererUqPtr& activeRenderer) {
-        return activeRenderer->renderRawData();
-      },
-      doHitTest,
-      doDepthTest,
-      nodeIdx);
-}
-
 RenderRequestInfo QueryRenderManager::runRenderRequest(const std::string& jsonStr,
                                                        Executor* executor,
                                                        RenderInfo* renderInfo,

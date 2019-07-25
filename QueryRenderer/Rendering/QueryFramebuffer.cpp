@@ -420,7 +420,7 @@ std::shared_ptr<uint8_t> QueryFramebuffer::readColorBuffer(uint32_t startx,
   return pixels;
 }
 
-std::shared_ptr<uint32_t> QueryFramebuffer::readRowIdBuffer(
+QueryFramebuffer::RowIdPtr QueryFramebuffer::readRowIdBuffer(
     const bool leastSignificantBits,
     uint32_t startx,
     uint32_t starty,
@@ -444,7 +444,7 @@ std::shared_ptr<uint32_t> QueryFramebuffer::readRowIdBuffer(
     height = static_cast<int32_t>(myHeight);
   }
 
-  std::shared_ptr<uint32_t> pixels;
+  RowIdPtr pixels;
   if ((leastSignificantBits || _idTex1B)) {
     uint32_t widthToUse, heightToUse;
     if (clampWidthAndHeightToSrc(
@@ -477,10 +477,10 @@ std::shared_ptr<uint32_t> QueryFramebuffer::readRowIdBuffer(
   return pixels;
 }
 
-std::shared_ptr<int32_t> QueryFramebuffer::readTableIdBuffer(uint32_t startx,
-                                                             uint32_t starty,
-                                                             int32_t width,
-                                                             int32_t height) {
+QueryFramebuffer::TableIdPtr QueryFramebuffer::readTableIdBuffer(uint32_t startx,
+                                                                 uint32_t starty,
+                                                                 int32_t width,
+                                                                 int32_t height) {
   RUNTIME_EX_ASSERT(_defaultDoHitTest,
                     "QueryFramebuffer: The framebuffer was not setup for hit-testing. "
                     "Cannot read table IDs.");
@@ -511,8 +511,7 @@ std::shared_ptr<int32_t> QueryFramebuffer::readTableIdBuffer(uint32_t startx,
                     "initialized to 0.";
   }
 
-  std::shared_ptr<int32_t> pixels(new int32_t[width * height],
-                                  std::default_delete<int32_t[]>());
+  TableIdPtr pixels(new int32_t[width * height], std::default_delete<int32_t[]>());
   auto rawPixels = pixels.get();
   std::memset(rawPixels, 0, width * height * 4);
   if (widthToUse > 0 && heightToUse > 0) {
@@ -527,6 +526,16 @@ std::shared_ptr<int32_t> QueryFramebuffer::readTableIdBuffer(uint32_t startx,
   }
 
   return pixels;
+}
+
+QueryFramebuffer::IdBufferTuple QueryFramebuffer::readIdBuffers(int32_t width,
+                                                                int32_t height) {
+  // TODO(scb): lots of redundant checks going through these 3 functions, but that's
+  // cleanup for later. This at least pulls the 3 calls into this class instead of having
+  // them scattered in several places in QueryRenderer.cpp
+  return {readRowIdBuffer(true, 0, 0, width, height),
+          readRowIdBuffer(false, 0, 0, width, height),
+          readTableIdBuffer(0, 0, width, height)};
 }
 
 std::shared_ptr<float> QueryFramebuffer::readDepthBuffer(uint32_t startx,

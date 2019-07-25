@@ -5,14 +5,7 @@
 #include "RenderQueryExecuteTypes.h"
 #include "Types.h"
 
-#include "Rendering/QueryIdMapPixelBuffer.h"
-
-#include <GfxDriver/Objects/Array2d.h>
-#include <GfxDriver/ShaderCompiler/Types.h>
-
-#include <set>
 #include <string>
-#include <vector>
 
 class Executor;
 
@@ -54,9 +47,14 @@ class QueryRenderer {
   //
   // Rendering
   //
+
+  // Distributed rendering entry point (single or multi-gpu)
   RawRenderData renderRawData();
+
+  // Local rendering entry point (single or multi-gpu)
   PngData renderToPng(int compressionLevel = -1);
 
+  // Primary rendering loop
   static void renderPasses(const QueryRendererContext& ctx,
                            const std::set<GpuId>& usedGpus,
                            PerPassGpuCBFunc perPassGpuCB,
@@ -88,47 +86,17 @@ class QueryRenderer {
   // Rendered 'scene' for this render session. This should be safely removable.
   QueryRendererContextUqPtr ctx_;
 
-  // Id buffers for hit-testing for this render session
-  // TODO(scb): Factor this out into a wrapper in QueryRendererContext
-  GpuId pbo_gpu_;
-  QueryIdMapPixelBufferUIntShPtr pbo_1a_;  // need a pbo for each of the id buffers
-  QueryIdMapPixelBufferUIntWkPtr pbo_1a_wk_;
-  QueryIdMapPixelBufferUIntShPtr
-      pbo_1b_;  // The row id is a 64-bit int, so its packed into 2 32-bit textures
-  QueryIdMapPixelBufferUIntWkPtr pbo_1b_wk_;
-  QueryIdMapPixelBufferIntShPtr pbo_2_;  // id buffers - this is for the table id
-  QueryIdMapPixelBufferIntWkPtr pbo_2_wk_;
-
-  using Array2dui = ::GfxDriver::Objects::Array2d<uint32_t>;
-  using Array2di = ::GfxDriver::Objects::Array2d<int32_t>;
-
-  bool id_pixels_dirty_;
-  std::shared_ptr<Array2dui> id_1a_pixels_;
-  std::shared_ptr<Array2dui> id_1b_pixels_;
-  std::shared_ptr<Array2di> id_2_pixels_;
-
   void clearAll(bool preserveDimensions = false);
 
   void initFromJSON(const std::string& configJSON, bool forceUpdate = false);
   void resizeFramebuffers(int width, int height);
 
-  void createPbo(const std::set<GpuId>& usedGpus,
-                 int width = -1,
-                 int height = -1,
-                 bool makeContextInactive = false);
-  void releasePbo(bool makeContextInactive = false);
-  void updatePbo();
-
   void releaseLineOrPolyBuffers();
 
   void render(const std::set<GpuId>& usedGpus);
 
-  bool updateIdBuffers();
-
   QueryFramebuffer* runAntialiasingPass(RootPerGpuData* gpuData,
                                         QueryFramebuffer& rndrFbo);
-
-  RootPerGpuData* getPerGpuData(const ::QueryRenderer::GpuId);
 };
 
 };  // namespace QueryRenderer

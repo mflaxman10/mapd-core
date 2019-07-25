@@ -36,6 +36,10 @@ enum class FboAttachment : uint8_t {
 
 class QueryFramebuffer {
  public:
+  using RowIdPtr = std::shared_ptr<uint32_t>;
+  using TableIdPtr = std::shared_ptr<int32_t>;
+  using IdBufferTuple = std::tuple<RowIdPtr, RowIdPtr, TableIdPtr>;
+
   QueryFramebuffer(const ::GfxDriver::DeviceContext& deviceCtx,
                    int32_t width,
                    int32_t height,
@@ -58,15 +62,17 @@ class QueryFramebuffer {
                                            uint32_t starty = 0,
                                            int32_t width = -1,
                                            int32_t height = -1);
-  std::shared_ptr<uint32_t> readRowIdBuffer(const bool leastSignificantBits = true,
-                                            uint32_t startx = 0,
-                                            uint32_t starty = 0,
-                                            int32_t width = -1,
-                                            int32_t height = -1);
-  std::shared_ptr<int32_t> readTableIdBuffer(uint32_t startx = 0,
-                                             uint32_t starty = 0,
-                                             int32_t width = -1,
-                                             int32_t height = -1);
+  RowIdPtr readRowIdBuffer(const bool leastSignificantBits = true,
+                           uint32_t startx = 0,
+                           uint32_t starty = 0,
+                           int32_t width = -1,
+                           int32_t height = -1);
+  TableIdPtr readTableIdBuffer(uint32_t startx = 0,
+                               uint32_t starty = 0,
+                               int32_t width = -1,
+                               int32_t height = -1);
+  IdBufferTuple readIdBuffers(int32_t width, int32_t height);
+
   std::shared_ptr<float> readDepthBuffer(uint32_t startx = 0,
                                          uint32_t starty = 0,
                                          int32_t width = -1,

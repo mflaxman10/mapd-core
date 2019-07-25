@@ -37,6 +37,9 @@ struct RowIdHitTestOffsetData;
 struct QueryResultCacheItem;
 using QueryResultCacheItemShPtr = std::shared_ptr<QueryResultCacheItem>;
 
+class HitTestBuffers;
+using HitTestBuffersUqPtr = std::unique_ptr<HitTestBuffers>;
+
 }  // namespace QueryRenderer
 
 #endif  // QUERYRENDERER_TYPES_H_

@@ -117,6 +117,7 @@ list(APPEND QUERY_RENDERER_SOURCES
   Rendering/QueryAccumTxPool.cpp
   Rendering/QueryFramebuffer.cpp
   Rendering/QueryIdMapPixelBuffer.cpp
+  Rendering/HitTestBuffers.cpp
   Rendering/QueryRenderCompositor.cpp
   Rendering/QueryRenderSMAAPass.cpp
   Rendering/DistributedRenderBufferCompositor.cpp

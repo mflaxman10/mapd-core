@@ -247,15 +247,6 @@ class QueryRenderManager {
       const bool doDepthTest = false,
       const int16_t nodeIdx = NON_DISTRIBUTED_NODE_IDX);
 
-  RenderRequestInfo runPixelDataRenderRequest(const int16_t node_idx,
-                                              const std::string& jsonStr,
-                                              Executor* executor,
-                                              RenderInfo* renderInfo,
-                                              QueryParseCB queryParseFunc,
-                                              QueryExecCB queryExecFunc,
-                                              const bool doHitTest = false,
-                                              const bool doDepthTest = false);
-
   RenderRequestInfo runRenderRequest(const std::string& jsonStr,
                                      Executor* executor,
                                      RenderInfo* renderInfo,

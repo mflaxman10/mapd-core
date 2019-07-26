@@ -234,9 +234,28 @@ void inject_rowid_into_RA(std::vector<std::shared_ptr<RelAlgNode>>& nodes) {
     // names from unused output slots
     int rowid_slot_idx = 0;
     for (auto table_scan : no_rowid_tables) {
-      CHECK_EQ(table_scan->getFieldName(table_scan->size() - 1), "rowid")
-          << "Expected last column " << table_scan->size() << " for table "
-          << table_scan->getTableDescriptor()->tableName << " to be \"rowid\"";
+      // search this table's columns for 'rowid'
+      // search from the end, because 99% of the time it will be the
+      // last column, and if it's not, it's only because other columns
+      // have been appended
+      int rowid_column = -1;
+      for (int i = table_scan->size() - 1; i >= 0; i--) {
+        if (table_scan->getFieldName(i) == "rowid") {
+          rowid_column = i;
+          break;
+        }
+      }
+
+      // if there isn't one, just throw
+      if (rowid_column < 0) {
+        throw std::runtime_error("Failed to find a 'rowid' column in table '" +
+                                 table_scan->getTableDescriptor()->tableName + "'");
+      }
+
+      // report what we find, to assist repro
+      VLOG(1) << "inject_rowid_into_RA: Found 'rowid' at column " << rowid_column
+              << " of table '" << table_scan->getTableDescriptor()->tableName << "' with "
+              << table_scan->size() << " columns";
 
       // find an unused output slot
       CHECK_LE(rowid_slot_idx, max_rowids - 1);
@@ -247,9 +266,9 @@ void inject_rowid_into_RA(std::vector<std::shared_ptr<RelAlgNode>>& nodes) {
       // re-adjust the index for the output name
       std::string injected_rowid =
           "rowid" + (rowid_slot_idx == 0 ? "" : std::to_string(rowid_slot_idx - 1));
-      proj_node->appendInput(
-          injected_rowid, std::make_unique<RexInput>(table_scan, table_scan->size() - 1));
-      VLOG(1) << "Injected rowid column \"" << injected_rowid
+      proj_node->appendInput(injected_rowid,
+                             std::make_unique<RexInput>(table_scan, rowid_column));
+      VLOG(1) << "inject_rowid_into_RA: Injected rowid column \"" << injected_rowid
               << "\" into render query for table "
               << table_scan->getTableDescriptor()->tableName;
       rowid_slot_idx++;

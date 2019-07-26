@@ -253,7 +253,7 @@ class OpenGLContext : public DeviceContext {
   GLProfilerShPtr getProfiler();
 
   // API-specific factories
-  PrimitiveAssemblyUqPtr createPrimitiveAssembly() const;
+  PrimitiveAssemblyUqPtr createPrimitiveAssembly() const override;
 
  protected:
   void _cleanupResources();

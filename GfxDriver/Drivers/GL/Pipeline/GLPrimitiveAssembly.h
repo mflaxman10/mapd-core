@@ -10,7 +10,7 @@ class GLPrimitiveAssembly : public PrimitiveAssembly {
  public:
   GLPrimitiveAssembly() = delete;
   GLPrimitiveAssembly(const DeviceContext& deviceCtx);
-  ~GLPrimitiveAssembly();
+  ~GLPrimitiveAssembly() override;
 
   void initialize(const std::string& resourceTrackingString,
                   const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,

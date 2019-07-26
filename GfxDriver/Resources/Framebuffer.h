@@ -27,7 +27,7 @@ class Framebuffer : public Resource {
   using AttachmentVector = std::vector<Attachment>;
 
   explicit Framebuffer(const DeviceContext& deviceCtx);
-  virtual ~Framebuffer();
+  ~Framebuffer() override;
   Framebuffer() = delete;
 
   virtual uint32_t getWidth() const = 0;

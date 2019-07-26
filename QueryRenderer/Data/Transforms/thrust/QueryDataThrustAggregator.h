@@ -297,11 +297,13 @@ class AggMinMaxOpEvaluator : public ThrustOpEvaluator {
   }
 #endif  // HAVE_CUDA
 
-  void initWithNullData(const QueryDataType dataType) {
+  void initWithNullData(const QueryDataType dataType) override {
     results_ = createSingularNullFromType(dataType);
   }
 
-  void initWithEmptyData(const QueryDataType dataType) { initWithNullData(dataType); }
+  void initWithEmptyData(const QueryDataType dataType) override {
+    initWithNullData(dataType);
+  }
 
   friend class OpEvaluator;
   friend class ThrustOpEvaluator;

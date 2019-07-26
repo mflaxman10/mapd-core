@@ -79,7 +79,7 @@ class NodeCanRunOnAggregatorVisitor : public RelAlgVisitor<bool> {
     return defaultResult();
   }
 
-  bool visitProject(const RelProject* ra_project) const {
+  bool visitProject(const RelProject* ra_project) const override {
     InputScanVisitor visitor;
     for (size_t i = 0; i < ra_project->size(); i++) {
       if (visitor.visit(ra_project->getProjectAt(i))) {
@@ -91,7 +91,7 @@ class NodeCanRunOnAggregatorVisitor : public RelAlgVisitor<bool> {
     return true;
   }
 
-  bool visitCompound(const RelCompound* ra_compound) const {
+  bool visitCompound(const RelCompound* ra_compound) const override {
     InputScanVisitor visitor;
 
     for (size_t i = 0; i < ra_compound->getScalarSourcesSize(); i++) {
@@ -104,7 +104,7 @@ class NodeCanRunOnAggregatorVisitor : public RelAlgVisitor<bool> {
     return true;
   }
 
-  bool visitSort(const RelSort* ra_sort) const {
+  bool visitSort(const RelSort* ra_sort) const override {
     const auto source = ra_sort->getInput(0);
     return visit(source);
   }
@@ -114,5 +114,5 @@ class NodeCanRunOnAggregatorVisitor : public RelAlgVisitor<bool> {
     return aggregate && next_result;
   }
 
-  bool defaultResult() const { return false; }
+  bool defaultResult() const override { return false; }
 };

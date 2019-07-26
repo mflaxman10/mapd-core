@@ -2972,8 +2972,10 @@ void renderResultPolygonsNonInsitu(::QueryRenderer::QueryRenderManager& render_m
     }
   }
   for (size_t i = 0; i < dependent_idxs.size(); ++i) {
-    CHECK_GE(dependent_idxs[i], 0)
-        << "Poly render-dependent column \"" << i << "\" not found";
+    if (dependent_idxs[i] < 0) {
+      throw std::runtime_error("Poly render-dependent column \"" + std::to_string(i) +
+                               "\" not found");
+    }
   }
 
   // the target column indices we need

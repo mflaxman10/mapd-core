@@ -85,10 +85,11 @@ void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const JSONLocation& json_loc,
   // TODO(croot) -- should we validate the sql?
 
   // remove newlines, linefeeds, and tabs not inside quotes (BE-3857)
-  RUNTIME_EX_ASSERT(
-      remove_unquoted_newlines_linefeeds_and_tabs_from_sql_string(_sqlQueryStr),
-      RapidJSONUtils::createJsonParseError(sql_loc,
-                                           "Invalid SQL string in Render Query"));
+  bool sql_string_has_consistent_quoting =
+      remove_unquoted_newlines_linefeeds_and_tabs_from_sql_string(_sqlQueryStr);
+  if (!sql_string_has_consistent_quoting) {
+    LOG(WARNING) << "Render Query SQL string has inconsistent quoting!";
+  }
 
   const auto hittest_loc = json_loc.getMember(
       JSONSchema_v1::Data::kEnableHitTestingProp, JSONValueType::kBool, false);

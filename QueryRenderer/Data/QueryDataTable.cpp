@@ -1,5 +1,4 @@
 #include "QueryDataTable.h"
-#include "../QueryRenderer.h"
 #include "../QueryRendererContext.h"
 #include "../RootCache.h"
 #include "../Utils/StringUtils.h"

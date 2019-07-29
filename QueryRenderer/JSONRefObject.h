@@ -1,9 +1,10 @@
 #ifndef QUERYRENDERER_JSONREFOBJECT_H_
 #define QUERYRENDERER_JSONREFOBJECT_H_
 
-#include "QueryRenderer/Utils/RapidJSONUtils.h"
 #include "Types.h"
-#include "Utils/JSONRefErrorLogger.h"
+
+#include "QueryRenderer/Utils/JSONRefErrorLogger.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 #include <rapidjson/pointer.h>
 #include <rapidjson/writer.h>

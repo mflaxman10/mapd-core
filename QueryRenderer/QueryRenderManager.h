@@ -36,9 +36,9 @@ class QueryRenderManager {
 
   ~QueryRenderManager();
 
-  GpuId getStartGpuId() const;
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const { return _cudaMgr; }
   GfxDriver::ShaderManager& getShaderManager() const { return *_shaderMgrPtr; }
+  const QueryRenderer& getRenderer() const { return *renderer_; }
 
   bool hasSessionId(const SessionId& session_id) const;
   bool hasRenderSession(const RenderSession& render_session) const;
@@ -56,6 +56,7 @@ class QueryRenderManager {
 
   size_t getNumGpus() const;
   std::vector<GpuId> getAllGpuIds() const;
+  GpuId getStartGpuId() const;
   RootPerGpuDataMap& getPerGpuData() { return _gpuCache.getRootPerGpuData(); }
 
   size_t getRenderMemorySizeInBytes() const { return _gpuCache.getRenderMemBytes(); }
@@ -289,15 +290,15 @@ class QueryRenderManager {
 
   struct RenderSessionInfo {
     const std::shared_ptr<const RenderSession> render_session;
-    QueryRendererUqPtr renderer;
-    std::chrono::milliseconds lastRenderTime;
+    QueryRendererContextUqPtr render_context;
+    std::chrono::milliseconds last_render_time;
 
     const RenderSession& getRenderSession() const { return *render_session; }
     SessionId getSessionId() const { return render_session->getSessionId(); }
     WidgetId getWidgetId() const { return render_session->getWidgetId(); }
 
-    RenderSessionInfo(std::shared_ptr<const RenderSession> in_render_session,
-                      QueryRenderer* newRenderer);
+    RenderSessionInfo(std::shared_ptr<const RenderSession> renderSession,
+                      QueryRendererContext* newContext);
   };
 
   struct ChangeLastRenderTime {
@@ -335,6 +336,8 @@ class QueryRenderManager {
   GfxDriver::ShaderManagerUqPtr _shaderMgrPtr;
 
   RootCache _gpuCache;
+  QueryRendererUqPtr renderer_;
+
   mutable RendererMap _rendererMap;
   mutable RendererMap::iterator _activeItr;
   mutable std::mutex _renderMtx, _bufferMtx, _polyMtx, _lineMtx;

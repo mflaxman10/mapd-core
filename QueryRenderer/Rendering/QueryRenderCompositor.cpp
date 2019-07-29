@@ -8,7 +8,8 @@ using ::GfxDriver::DeviceContext;
 using ::GfxDriver::Texture2d;
 using ::GfxDriver::GL::OpenGLContext;
 
-QueryRenderCompositor::QueryRenderCompositor(QueryRenderManager* prnt,
+QueryRenderCompositor::QueryRenderCompositor(const RootCache& rootCache,
+                                             const CudaMgr_Namespace::CudaMgr* cudaMgr,
                                              const DeviceContext& deviceContext,
                                              const size_t width,
                                              const size_t height,
@@ -16,8 +17,15 @@ QueryRenderCompositor::QueryRenderCompositor(QueryRenderManager* prnt,
                                              const bool doHitTest,
                                              const bool doDepthTest,
                                              const bool doStencil) {
-  _implPtr = std::make_unique<Impl::EGL::EglQueryRenderCompositorImpl>(
-      prnt, deviceContext, width, height, numSamples, doHitTest, doDepthTest, doStencil);
+  _implPtr = std::make_unique<Impl::EGL::EglQueryRenderCompositorImpl>(rootCache,
+                                                                       cudaMgr,
+                                                                       deviceContext,
+                                                                       width,
+                                                                       height,
+                                                                       numSamples,
+                                                                       doHitTest,
+                                                                       doDepthTest,
+                                                                       doStencil);
 }
 
 QueryRenderCompositor::~QueryRenderCompositor() {}

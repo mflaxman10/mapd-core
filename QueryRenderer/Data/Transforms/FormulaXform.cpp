@@ -1,8 +1,11 @@
 #include "FormulaXform.h"
-#include <muparserx/mpParser.h>
-#include "../../Utils/StringUtils.h"
 #include "FormulaXformOp.h"
 #include "Utils.h"
+
+#include <muparserx/mpParser.h>
+
+#include "QueryRenderer/QueryDataLayout.h"
+#include "QueryRenderer/Utils/StringUtils.h"
 
 namespace QueryRenderer {
 

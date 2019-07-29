@@ -1,10 +1,13 @@
 #include "AggXform.h"
-#include <GfxDriver/Drivers/GL/Resources/GLBufferLayout.h>
-#include "../../QueryRendererContext.h"
-#include "../../Utils/RapidJSONUtils.h"
-#include "../../Utils/StringUtils.h"
-#include "../Utils.h"
 #include "Utils.h"
+
+#include <GfxDriver/Drivers/GL/Resources/GLBufferLayout.h>
+
+#include "QueryRenderer/Data/Utils.h"
+#include "QueryRenderer/QueryDataLayout.h"
+#include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
+#include "QueryRenderer/Utils/StringUtils.h"
 
 namespace QueryRenderer {
 

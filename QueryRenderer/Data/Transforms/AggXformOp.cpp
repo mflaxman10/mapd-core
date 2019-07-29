@@ -1,17 +1,20 @@
 #include "AggXformOp.h"
-#include "../../QueryRendererContext.h"
-#include "../../Utils/TypeUtils.h"
-#include "../Utils.h"
 #include "BaseXform.h"
 #include "Utils.h"
 
-#ifdef HAVE_CUDA
-#include "../../Utils/CudaUtils.h"
-#endif  // HAVE_CUDA
-
-#include <CudaMgr/CudaMgr.h>
 #include <Shared/thread_count.h>
 #include <boost/algorithm/string.hpp>
+
+#include <CudaMgr/CudaMgr.h>
+
+#include "QueryRenderer/Data/Utils.h"
+#include "QueryRenderer/QueryDataLayout.h"
+#include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Utils/TypeUtils.h"
+
+#ifdef HAVE_CUDA
+#include "QueryRenderer/Utils/CudaUtils.h"
+#endif  // HAVE_CUDA
 
 using ::GfxDriver::BufferAttrType;
 

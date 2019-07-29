@@ -1,4 +1,9 @@
-#include "../../Scales/ScaleAccumRender.h"
+// TODO(scb): WELCOME TO INCLUDE DEPENDENCY HELL!
+// These 2 rapidjson includes MUST be here or we get weird compile failures.
+#include <rapidjson/document.h>
+#include <rapidjson/writer.h>
+
+#include "EglQueryRenderCompositorImpl.h"
 
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Enums.h>
@@ -7,17 +12,17 @@
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
 #include <GfxDriver/Types.h>
 
-#include "../../QueryRenderManager.h"
-#include "../../QueryRendererContext.h"
-#include "../QueryFramebuffer.h"
-#include "../QueryRenderSMAAPass.h"
-#include "EglQueryRenderCompositorImpl.h"
-
-#include <QueryRenderer/ResourceTracking.h>
-
 #include <Shared/scope.h>
-
 #include <boost/algorithm/string/replace.hpp>
+
+#include "QueryRenderer/QueryRenderer.h"
+#include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Rendering/QueryFramebuffer.h"
+#include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
+#include "QueryRenderer/ResourceTracking.h"
+#include "QueryRenderer/RootCache.h"
+#include "QueryRenderer/Scales/ScaleAccumRender.h"
+#include "QueryRenderer/Types.h"
 
 #ifdef HAVE_CUDA
 #include "../../Utils/CudaUtils.h"
@@ -290,7 +295,8 @@ const int EglQueryRenderCompositorImpl::maxAccumColors = static_cast<int>(
                                                   AccumulatorType::kBlend));
 
 EglQueryRenderCompositorImpl::EglQueryRenderCompositorImpl(
-    QueryRenderManager* prnt,
+    const RootCache& rootCache,
+    const CudaMgr_Namespace::CudaMgr* cudaMgr,
     const DeviceContext& deviceContext,
     const size_t width,
     const size_t height,
@@ -298,7 +304,8 @@ EglQueryRenderCompositorImpl::EglQueryRenderCompositorImpl(
     const bool doHitTest,
     const bool doDepthTest,
     const bool doStencil)
-    : QueryRenderCompositorImpl(prnt,
+    : QueryRenderCompositorImpl(rootCache,
+                                cudaMgr,
                                 deviceContext,
                                 width,
                                 height,
@@ -306,7 +313,7 @@ EglQueryRenderCompositorImpl::EglQueryRenderCompositorImpl(
                                 doHitTest,
                                 doDepthTest,
                                 doStencil)
-    , _startGpuId(prnt->getStartGpuId())
+    , _startGpuId(rootCache.getStartGpuId())
     , _deviceContext(deviceContext)
     , _id1ATextureArray(nullptr)
     , _id1ARsrc(0)
@@ -319,19 +326,18 @@ EglQueryRenderCompositorImpl::EglQueryRenderCompositorImpl(
     , _accumulationCpRsrc(0)
     , _rebuildCudaConsumedRsrcs(false) {
 #ifdef HAVE_CUDA
-  _cudaMgr = prnt->getCudaMgr();
-  _initResources(prnt);
+  _cudaMgr = cudaMgr;
+  _initResources();
 #endif
 }
 
-void EglQueryRenderCompositorImpl::_initResources(
-    QueryRenderManager* queryRenderManager) {
+void EglQueryRenderCompositorImpl::_initResources() {
 #ifdef HAVE_CUDA
   auto gpuId = _deviceContext.getGpuId();
   DeviceContext::ContextGuard ctx_guard(&_deviceContext, false);
   auto glContext = OpenGLContext::getGLFromDevice(_deviceContext);
   auto& rsrcMgr = glContext->getResourceManager();
-  auto& shaderMgr = queryRenderManager->getShaderManager();
+  auto& shaderMgr = _rootCache.getShaderManager();
 
   std::string fragSrc;
 
@@ -363,7 +369,7 @@ void EglQueryRenderCompositorImpl::_initResources(
 
   size_t width = getWidth();
   size_t height = getHeight();
-  size_t depth = queryRenderManager->getPerGpuData().size();
+  size_t depth = _rootCache.getRootPerGpuData().size();
   if (depth == 0) {
     // the texture array needs to be initialized to something
     depth = 1;
@@ -436,7 +442,7 @@ EglQueryRenderCompositorImpl::~EglQueryRenderCompositorImpl() {
 
 #ifdef HAVE_CUDA
   const auto doMultiSample = (getNumSamples() > 1);
-  auto& qrmPerGpuData = _renderManager->getPerGpuData();
+  auto& qrmPerGpuData = _rootCache.getRootPerGpuData();
   auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
   for (auto& itr : _consumedRsrcs) {
     auto perGpuItem = qrmPerGpuData.find(itr.first);
@@ -617,7 +623,7 @@ void EglQueryRenderCompositorImpl::_resizeImpl(size_t width, size_t height) {
 
   if (!_rebuildCudaConsumedRsrcs) {
     const auto doMultiSample = (getNumSamples() > 1);
-    auto& qrmPerGpuData = _renderManager->getPerGpuData();
+    auto& qrmPerGpuData = _rootCache.getRootPerGpuData();
     auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
     for (auto& itr : _consumedRsrcs) {
       auto perGpuItem = qrmPerGpuData.find(itr.first);
@@ -731,7 +737,6 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
     CHECK(!_accumulationTextureArray && !_accumulatorShader);
 
     auto& rsrcMgr = OpenGLContext::getGLFromDevice(_deviceContext)->getResourceManager();
-    auto& shaderMgr = _renderManager->getShaderManager();
 
     _accumulationCpTextureArray = rsrcMgr.createTexture2dArray(
         ResourceTrackingString("EglQueryRenderCompositor AccumCp"),
@@ -752,9 +757,9 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
         depth,
         PixelFormat::kR32UI);
 
-    auto accum_builders =
-        shaderMgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
-                                       {"Rendering/multiGpuCompositeAccumulator.frag"}});
+    auto accum_builders = _rootCache.getShaderManager().createBuilderVector(
+        {{"Rendering/fullScreenTriangle.vert"},
+         {"Rendering/multiGpuCompositeAccumulator.frag"}});
 
     _accumulatorShader = rsrcMgr.createShader(accum_builders);
   } else if (depth > _accumulationCpTextureArray->getDepth()) {
@@ -1315,7 +1320,7 @@ void EglQueryRenderCompositorImpl::render(const QueryRendererContext& ctx,
     _qrmPerGpuDataPtr = nullptr;
   };
 
-  _qrmPerGpuDataPtr = &(ctx.getRootGpuCache().getRootPerGpuData());
+  _qrmPerGpuDataPtr = &_rootCache.getRootPerGpuData();
 
   const auto doHitTest = ctx.doHitTest();
   // const auto doDepthTest = ctx.doDepthTest();
@@ -1510,29 +1515,30 @@ void EglQueryRenderCompositorImpl::render(const QueryRendererContext& ctx,
   _perPassGpuOverrideCB = perPassGpuOverrideCB;
   _passCompleteOverrideCB = passCompleteOverrideCB;
 
-  QueryRenderer::renderPasses(ctx,
-                              usedGpus,
-                              std::bind(&EglQueryRenderCompositorImpl::_postPassPerGpuCB,
-                                        this,
-                                        std::placeholders::_1,
-                                        std::placeholders::_2,
-                                        std::placeholders::_3,
-                                        std::placeholders::_4,
-                                        std::placeholders::_5,
-                                        std::placeholders::_6,
-                                        std::placeholders::_7,
-                                        std::placeholders::_8,
-                                        std::placeholders::_9),
-                              std::bind(&EglQueryRenderCompositorImpl::_compositePass,
-                                        this,
-                                        std::placeholders::_1,
-                                        std::placeholders::_2,
-                                        std::placeholders::_3,
-                                        std::placeholders::_4,
-                                        std::placeholders::_5,
-                                        std::placeholders::_6,
-                                        std::placeholders::_7,
-                                        std::placeholders::_8));
+  _rootCache.getRenderer().renderPasses(
+      ctx,
+      usedGpus,
+      std::bind(&EglQueryRenderCompositorImpl::_postPassPerGpuCB,
+                this,
+                std::placeholders::_1,
+                std::placeholders::_2,
+                std::placeholders::_3,
+                std::placeholders::_4,
+                std::placeholders::_5,
+                std::placeholders::_6,
+                std::placeholders::_7,
+                std::placeholders::_8,
+                std::placeholders::_9),
+      std::bind(&EglQueryRenderCompositorImpl::_compositePass,
+                this,
+                std::placeholders::_1,
+                std::placeholders::_2,
+                std::placeholders::_3,
+                std::placeholders::_4,
+                std::placeholders::_5,
+                std::placeholders::_6,
+                std::placeholders::_7,
+                std::placeholders::_8));
 #endif
 }
 

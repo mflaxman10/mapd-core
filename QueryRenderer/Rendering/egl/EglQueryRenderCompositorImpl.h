@@ -3,16 +3,6 @@
 
 #define EGL_EGLEXT_PROTOTYPES  // for EGL extensions
 
-#include <EGL/egl.h>
-#include <EGL/eglext.h>
-
-#include <CudaMgr/CudaMgr.h>
-#include <GfxDriver/Drivers/GL/egl/Types.h>
-
-#include "../../PerGpuData.h"
-#include "../../Scales/Types.h"
-#include "../QueryRenderCompositor.h"
-
 #include <map>
 #include <memory>
 
@@ -21,6 +11,16 @@
 #include <boost/multi_index/random_access_index.hpp>
 #include <boost/multi_index/tag.hpp>
 #include <boost/multi_index_container.hpp>
+
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
+
+#include <CudaMgr/CudaMgr.h>
+#include <GfxDriver/Drivers/GL/egl/Types.h>
+
+#include "QueryRenderer/PerGpuData.h"
+#include "QueryRenderer/Rendering/QueryRenderCompositor.h"
+#include "QueryRenderer/Scales/Types.h"
 
 #ifndef HAVE_CUDA
 typedef int CUgraphicsResource;
@@ -47,7 +47,8 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
     void unmapAllCudaRsrcs();
   };
 
-  EglQueryRenderCompositorImpl(QueryRenderManager* prnt,
+  EglQueryRenderCompositorImpl(const RootCache& rootCache,
+                               const CudaMgr_Namespace::CudaMgr* cudaMgr,
                                const ::GfxDriver::DeviceContext& deviceContext,
                                const size_t width,
                                const size_t height,
@@ -84,7 +85,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
   void _resizeImpl(size_t width, size_t height) final;
   void _initAccumResources(size_t width, size_t height, size_t depth);
   void _cleanupAccumResources();
-  void _initResources(QueryRenderManager* queryRenderer);
+  void _initResources();
 
   void _postPassPerGpuCB(const ::GfxDriver::DeviceContext& srcDeviceCtx,
                          QueryFramebuffer& framebuffer,

@@ -11,6 +11,10 @@
 #include <memory>
 #include <unordered_set>
 
+namespace CudaMgr_Namespace {
+class CudaMgr;
+}
+
 namespace QueryRenderer {
 
 class QueryRenderCompositor;
@@ -124,19 +128,20 @@ class QueryRenderCompositorImpl {
   virtual ::GfxDriver::Texture2dArray* getAccumulationTextureArrayPtr() = 0;
 
  protected:
-  QueryRenderCompositorImpl(QueryRenderManager* prnt,
-                            const ::GfxDriver::DeviceContext& deviceContext,
+  QueryRenderCompositorImpl(const RootCache& rootCache,
+                            const CudaMgr_Namespace::CudaMgr* cudaMgr,
+                            const GfxDriver::DeviceContext& deviceContext,
                             const size_t width,
                             const size_t height,
                             const size_t numSamples,
                             const bool doHitTest,
                             const bool doDepthTest,
                             const bool doStencil)
-      : _renderManager(prnt), _framebufferPtr(nullptr) {
+      : _rootCache(rootCache), _framebufferPtr(nullptr) {
     _framebufferPtr = std::make_shared<QueryFramebuffer>(
         deviceContext, width, height, doHitTest, doDepthTest, doStencil, numSamples);
   }
-  QueryRenderManager* _renderManager;
+  const RootCache& _rootCache;
   QueryFramebufferShPtr _framebufferPtr;
 
   virtual void _resizeImpl(size_t width, size_t height) = 0;
@@ -148,7 +153,8 @@ class QueryRenderCompositorImpl {
 
 class QueryRenderCompositor {
  public:
-  QueryRenderCompositor(QueryRenderManager* prnt,
+  QueryRenderCompositor(const RootCache& rootCache,
+                        const CudaMgr_Namespace::CudaMgr* cudaMgr,
                         const ::GfxDriver::DeviceContext& deviceContext,
                         const size_t width,
                         const size_t height,

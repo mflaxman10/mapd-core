@@ -505,8 +505,9 @@ struct RenderRequestInfo {
   }
 };
 
+// TODO(scb): Don't pass around unique_ptr references!
 using QueryRenderCB =
-    std::function<RenderRequestInfo::RenderOutput(const QueryRendererUqPtr&)>;
+    std::function<RenderRequestInfo::RenderOutput(const QueryRendererContextUqPtr&)>;
 
 using AggDataMap = std::unordered_map<
     std::string,

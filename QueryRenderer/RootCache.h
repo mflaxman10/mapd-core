@@ -1,18 +1,20 @@
 #ifndef QUERYRENDERER_ROOTCACHE_H_
 #define QUERYRENDERER_ROOTCACHE_H_
 
-#include "Data/QueryLineDataTable.h"
-#include "Data/QueryPolyDataTable.h"
-#include "GfxDriver/ShaderCompiler/Types.h"
 #include "PerGpuData.h"
-#include "QueryEngine/ResultSet.h"
-#include "Rendering/QueryBufferPool.h"
+
+#include <GfxDriver/ShaderCompiler/Types.h>
 
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/member.hpp>
 #include <boost/multi_index/ordered_index.hpp>
 #include <boost/multi_index/sequenced_index.hpp>
 #include <boost/multi_index_container.hpp>
+
+#include "QueryEngine/ResultSet.h"
+#include "QueryRenderer/Data/QueryLineDataTable.h"
+#include "QueryRenderer/Data/QueryPolyDataTable.h"
+#include "QueryRenderer/Rendering/QueryBufferPool.h"
 
 namespace QueryRenderer {
 
@@ -417,7 +419,8 @@ class QueryResultCache {
 
 class RootCache : private boost::noncopyable {
  public:
-  RootCache(const int32_t numGpus,
+  RootCache(const QueryRenderManager& qrm,
+            const int32_t numGpus,
             const int32_t startGpu,
             const size_t renderMemBytes,
             const size_t renderPolyCacheBytes,
@@ -425,7 +428,7 @@ class RootCache : private boost::noncopyable {
   ~RootCache();
 
   // Handle lazy initialization
-  void init(QueryRenderManager* qrm, GfxDriver::DriverInstance& gfxDriver);
+  void init(GfxDriver::DriverInstance& gfxDriver);
 
   // Clear memory resources
   void clearGpuMemory();
@@ -470,10 +473,13 @@ class RootCache : private boost::noncopyable {
 
   GpuId getStartGpuId() const;
 
-  QueryRenderCompositor* getCompositorPtr() { return compositorPtr.get(); }
+  const GfxDriver::ShaderManager& getShaderManager() const;
+  const QueryRenderer& getRenderer() const;
 
-  DistributedRenderBufferCompositor& getDistributedCompositor(
-      ::GfxDriver::ShaderManager& shaderMgr);
+  QueryRenderCompositor* getCompositorPtr() { return compositorPtr.get(); }
+  DistributedRenderBufferCompositor* getDistributedCompositor(
+      const QueryRendererContext& ctx);
+
   GpuId getCompositorGpuId() const;
   inline int32_t getRenderMemBytes() const { return renderMemBytes; }
   inline size_t getNumSamples() const { return numSamples; }
@@ -491,6 +497,7 @@ class RootCache : private boost::noncopyable {
   }
 
  private:
+  const QueryRenderManager& render_mgr_;
   RootPerGpuDataMap perGpuData;
   QueryRenderCompositorUqPtr compositorPtr;
   DistributedRenderBufferCompositorUqPtr distCompPtr;
@@ -505,7 +512,7 @@ class RootCache : private boost::noncopyable {
   QueryResultCache renderQueryCacheMap;
 
   bool _isInitialized() const;
-  void _initCachesAndResources(QueryRenderManager* qrm);
+  void _initCachesAndResources();
 };
 
 }  // namespace QueryRenderer

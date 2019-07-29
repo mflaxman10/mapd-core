@@ -749,9 +749,9 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
 
   auto render_result = render_manager->_executeCustomDistributedRenderInternal(
       *render_info->render_session,
-      [&compress_level, &run_leaf_renders, &rerun_agg_render](
-          const QueryRenderer::QueryRendererUqPtr& active_renderer) {
-        auto const& active_ctx = active_renderer->getQueryRendererContext();
+      [&render_manager, &compress_level, &run_leaf_renders, &rerun_agg_render](
+          const QueryRenderer::QueryRendererContextUqPtr& ctx) {
+        auto& active_ctx = *(ctx.get());
         auto num_agg_layers = active_ctx.getNumAggRenderableMarks();
 
         // retrieves the number of aggregator marks that only reference agg data. A mark
@@ -766,9 +766,10 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
           if (num_agg_layers < num_total_layers) {
             run_leaf_renders = true;
             return QueryRenderer::RenderRequestInfo::RenderOutput(
-                active_renderer->renderRawData());
+                render_manager->getRenderer().renderRawData(active_ctx));
           } else {
-            auto pngdata = active_renderer->renderToPng(compress_level);
+            auto pngdata =
+                render_manager->getRenderer().renderToPng(active_ctx, compress_level);
             return QueryRenderer::RenderRequestInfo::RenderOutput(pngdata.toString());
           }
         } else {

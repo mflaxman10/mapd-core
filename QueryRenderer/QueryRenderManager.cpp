@@ -3,6 +3,7 @@
 #include "QueryRendererContext.h"
 #include "RenderCmdQueue.h"
 #include "Utils/TimeUtils.h"
+#include "VegaParser.h"
 
 #include <GfxDriver/DriverInstance.h>
 #include <GfxDriver/Enums.h>
@@ -220,10 +221,10 @@ const std::chrono::milliseconds QueryRenderManager::maxWidgetIdleTime =
     std::chrono::milliseconds(300000);  // 5 minutes, in ms
 
 QueryRenderManager::RenderSessionInfo::RenderSessionInfo(
-    std::shared_ptr<const RenderSession> in_render_session,
-    QueryRenderer* newRenderer)
-    : render_session(in_render_session), renderer(newRenderer) {
-  lastRenderTime = getCurrentTimeMS();
+    std::shared_ptr<const RenderSession> renderSession,
+    QueryRendererContext* newContext)
+    : render_session(renderSession), render_context(newContext) {
+  last_render_time = getCurrentTimeMS();
 }
 
 QueryRenderManager::ChangeLastRenderTime::ChangeLastRenderTime() {
@@ -231,7 +232,7 @@ QueryRenderManager::ChangeLastRenderTime::ChangeLastRenderTime() {
 }
 
 void QueryRenderManager::ChangeLastRenderTime::operator()(RenderSessionInfo& sd) {
-  sd.lastRenderTime = new_time;
+  sd.last_render_time = new_time;
 }
 
 namespace {
@@ -255,7 +256,8 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
                                        const size_t num_samples)
     : _cudaMgr(cuda_mgr)
     , _rndrCmdQueue(std::make_unique<RenderCmdQueue>())
-    , _gpuCache(num_gpus,
+    , _gpuCache(*this,
+                num_gpus,
                 start_gpu,
                 render_mem_bytes,
                 render_poly_cache_bytes,
@@ -289,6 +291,8 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
 
   _gfxDriverPtr->initShaderManager(*_shaderMgrPtr);
 
+  renderer_ = std::make_unique<QueryRenderer>(_gpuCache);
+
 #ifdef HAVE_VULKAN
   RUNTIME_EX_ASSERT(enable_spirv, "Vulkan requires spir-v to be enabled");
   // Temporary dual driver for Vulkan development
@@ -316,6 +320,8 @@ QueryRenderManager::~QueryRenderManager() {
   g_render_manager = nullptr;
   _clearGpuMemoryInternal();
   _rndrCmdQueue->stop();
+
+  renderer_ = nullptr;
 
 #if HAVE_VULKAN
   _destroyVulkanDriver();
@@ -395,7 +401,7 @@ void QueryRenderManager::_addRenderSessionInternal(
     bool doHitTest,
     bool doDepthTest) {
   // Lazy init of RootCache
-  _gpuCache.init(this, *_gfxDriverPtr);
+  _gpuCache.init(*_gfxDriverPtr);
 
   CHECK(render_session);
   if (_rendererMap.find(*render_session) != _rendererMap.end()) {
@@ -431,14 +437,13 @@ void QueryRenderManager::_addRenderSessionInternal(
   }
 
   _rendererMap.emplace(render_session,
-                       new QueryRenderer(_cudaMgr,
-                                         render_session.get(),
-                                         _gpuCache,
-                                         *_shaderMgrPtr,
-                                         doHitTest,
-                                         doDepthTest));
+                       new QueryRendererContext(_cudaMgr,
+                                                render_session.get(),
+                                                _gpuCache,
+                                                *_shaderMgrPtr,
+                                                doHitTest,
+                                                doDepthTest));
 }
-
 void QueryRenderManager::_removeRenderSessionInternal(
     const RenderSession& render_session) {
   auto itr = _rendererMap.find(render_session);
@@ -520,13 +525,13 @@ void QueryRenderManager::_purgeUnusedRenderSessionsInternal() const {
   std::chrono::milliseconds cutoffTime = getCurrentTimeMS() - maxWidgetIdleTime;
 
   // the currently active itr should not be a purgable
-  CHECK(_activeItr == _rendererMap.end() || _activeItr->lastRenderTime >= cutoffTime);
+  CHECK(_activeItr == _rendererMap.end() || _activeItr->last_render_time >= cutoffTime);
 
   auto& lastRenderTimeList = _rendererMap.get<LastRenderTimeTag>();
 
   int cnt = 0;
   auto itr = lastRenderTimeList.begin();
-  while (itr != lastRenderTimeList.end() && itr->lastRenderTime < cutoffTime) {
+  while (itr != lastRenderTimeList.end() && itr->last_render_time < cutoffTime) {
     cnt++;
     itr++;
   }
@@ -1569,7 +1574,8 @@ void QueryRenderManager::releaseLineTableInSituBuffersForRendering(
 //
 
 void QueryRenderManager::_configureRenderInternal(const std::string& jsonDocumentStr) {
-  _activeItr->renderer->setJSONConfig(jsonDocumentStr);
+  VegaParser parser(*_activeItr->render_context);
+  parser.parse(jsonDocumentStr);
 }
 
 size_t QueryRenderManager::getNumGpus() const {
@@ -1604,7 +1610,7 @@ void QueryRenderManager::_executeVegaParse(
   // Apply projections after calling prepForRendering. For now, we will assume all
   // buffers have been unmapped back to GL. The projection code will map the buffers to
   // CUDA and then unset cuda handles for Rendering use once it's done.
-  _activeItr->renderer->applyProjectionTransforms();
+  renderer_->applyProjectionTransforms(*_activeItr->render_context);
 
   // Note: this time includes query queue time
   renderTimerPtr->vega_parse_time_ms =
@@ -1626,7 +1632,7 @@ RenderRequestInfo QueryRenderManager::_executeRender(
 
   auto clock_begin = timer_start();
 
-  auto renderdata = queryRenderFunc(_activeItr->renderer);
+  auto renderdata = queryRenderFunc(_activeItr->render_context);
   _updateActiveLastRenderTime();
 
   // Note: this time includes query queue time
@@ -1640,7 +1646,7 @@ RenderRequestInfo QueryRenderManager::_executeRender(
 void QueryRenderManager::_cleanupDistributedRender(const RenderSession& render_session) {
   _validateRenderSessionIterator(render_session);
   _rndrCmdQueue->submit([&] {
-    _activeItr->renderer->getQueryRendererContext().unsetQueryExecutionParams();
+    _activeItr->render_context->unsetQueryExecutionParams();
     _resetQueryResultBuffers();
   });
 }
@@ -1660,7 +1666,7 @@ void QueryRenderManager::_setDistributedExecutionParamsInternal(
       _addRenderSessionInternal(render_session, doHitTest, doDepthTest);
     }
     _setActiveRenderSessionInternal(*render_session);
-    _activeItr->renderer->getQueryRendererContext().setQueryExecutionParams(
+    _activeItr->render_context->setQueryExecutionParams(
         executor, queryParseFunc, queryExecFunc, renderTimerPtr, nodeIdx);
   });
 }
@@ -1683,7 +1689,7 @@ AggDataMap QueryRenderManager::_getDistributedMergeData(
     const RenderSession& render_session) const {
   // SEE NOTE in _executeDistributedParseInternal about locking
   _validateRenderSessionIterator(render_session);
-  return _activeItr->renderer->getQueryRendererContext().getAggDataMapAndClearOpp();
+  return _activeItr->render_context->getAggDataMapAndClearOpp();
 }
 
 void QueryRenderManager::_setDistributedMergeData(const RenderSession& render_session,
@@ -1691,7 +1697,7 @@ void QueryRenderManager::_setDistributedMergeData(const RenderSession& render_se
   // SEE NOTE in _executeDistributedParseInternal about locking
   _validateRenderSessionIterator(render_session);
   _rndrCmdQueue->submit([&] {
-    _activeItr->renderer->getQueryRendererContext().setAggDataMap(
+    _activeItr->render_context->setAggDataMap(
         mergedData, QueryRendererContext::DistribDataAggMode::kPostAggregation);
   });
 }
@@ -1704,8 +1710,8 @@ RenderRequestInfo QueryRenderManager::_executeDistributedRenderInternal(
   RenderRequestInfo rtn;
   _rndrCmdQueue->submit([&] {
     rtn = _executeRender(
-        render_session, renderTimerPtr, [](const QueryRendererUqPtr& activeRenderer) {
-          return activeRenderer->renderRawData();
+        render_session, renderTimerPtr, [&](const QueryRendererContextUqPtr& ctx) {
+          return renderer_->renderRawData(*ctx);
         });
   });
   return rtn;
@@ -1733,7 +1739,8 @@ PngData QueryRenderManager::_executeDistributedCompositeRenderInternal(
   PngData rtn;
   _validateRenderSessionIterator(render_session);
   _rndrCmdQueue->submit([&] {
-    rtn = _activeItr->renderer->compositeRenderDataToPng(buffers, compressionLevel);
+    rtn = renderer_->compositeRenderDataToPng(
+        *_activeItr->render_context, buffers, compressionLevel);
   });
   return rtn;
 }
@@ -1741,7 +1748,7 @@ PngData QueryRenderManager::_executeDistributedCompositeRenderInternal(
 std::string QueryRenderManager::_getDistributedVegaSerialization(
     const RenderSession& render_session) const {
   _validateRenderSessionIterator(render_session);
-  return _activeItr->renderer->getQueryRendererContext().serializeToVega();
+  return _activeItr->render_context->serializeToVega();
 }
 
 RenderRequestInfo QueryRenderManager::runCustomRenderRequest(
@@ -1766,7 +1773,7 @@ RenderRequestInfo QueryRenderManager::runCustomRenderRequest(
         }
         _setActiveRenderSessionInternal(*renderInfo->render_session);
 
-        _activeItr->renderer->getQueryRendererContext().setQueryExecutionParams(
+        _activeItr->render_context->setQueryExecutionParams(
             executor, queryParseFunc, queryExecFunc, renderTimerPtr, nodeIdx);
         _executeVegaParse(jsonStr, renderInfo, renderTimerPtr);
         rtn =
@@ -1774,7 +1781,7 @@ RenderRequestInfo QueryRenderManager::runCustomRenderRequest(
       },
       [this] {
         if (_activeItr != _rendererMap.end()) {
-          _activeItr->renderer->getQueryRendererContext().unsetQueryExecutionParams();
+          _activeItr->render_context->unsetQueryExecutionParams();
         }
         _resetQueryResultBuffers();
       });
@@ -1795,9 +1802,9 @@ RenderRequestInfo QueryRenderManager::runRenderRequest(const std::string& jsonSt
       renderInfo,
       queryParseFunc,
       queryExecFunc,
-      [&compressionLevel](const QueryRendererUqPtr& activeRenderer) {
+      [&](const QueryRendererContextUqPtr& ctx) {
         PngData::validateCompressionLevel(compressionLevel);
-        auto png_data = activeRenderer->renderToPng(compressionLevel);
+        auto png_data = renderer_->renderToPng(*ctx, compressionLevel);
         return png_data.toString();
       },
       doHitTest,
@@ -1841,7 +1848,8 @@ PngData QueryRenderManager::compositeRenderDataToPng(
         // for hit-testing and accumulation rendering
         _configureRenderInternal(jsonStr);
 
-        rtn = _activeItr->renderer->compositeRenderDataToPng(buffers, compressionLevel);
+        rtn = renderer_->compositeRenderDataToPng(
+            *_activeItr->render_context, buffers, compressionLevel);
       },
       [this] { _resetQueryResultBuffers(); });
   return rtn;
@@ -1857,7 +1865,7 @@ std::string QueryRenderManager::serializeToVega(
     _rndrCmdQueue->submit([&] { _setActiveRenderSessionInternal(render_session); });
   }
 
-  return _activeItr->renderer->getQueryRendererContext().serializeToVega();
+  return _activeItr->render_context->serializeToVega();
 }
 
 std::tuple<int32_t, int64_t, std::string, int16_t>
@@ -1870,7 +1878,7 @@ QueryRenderManager::getIdAt(size_t x, size_t y, size_t pixelRadius) {
                     "requesting pixel data.");
 
   HitInfo hitInfo;
-  auto& render_context = _activeItr->renderer->getQueryRendererContext();
+  auto& render_context = *(_activeItr->render_context.get());
   _rndrCmdQueue->submit([&] { hitInfo = render_context.getIdAt(x, y, pixelRadius); });
 
   // since ids go from 0 to numitems-1 and we're storing the ids as uints, we set a 0 in
@@ -1892,8 +1900,8 @@ bool QueryRenderManager::isPolyQueryCache(const TableId tableId) const {
                     "getIdAt(): There is no active render_session. Must set an active "
                     "render_session before "
                     "requesting table info.");
-  return _activeItr->renderer->getQueryRendererContext().getVegaTableTypeWithTableId(
-             tableId) == QueryDataTableBaseType::POLY;
+  return _activeItr->render_context->getVegaTableTypeWithTableId(tableId) ==
+         QueryDataTableBaseType::POLY;
 }
 
 HitTestCacheResults QueryRenderManager::getQueryCacheResults(

@@ -32,10 +32,26 @@ constexpr char kHeightProp[] = "height";
 
 VegaParser::VegaParser(QueryRendererContext& ctx) : ctx_(ctx) {}
 
-void VegaParser::parse(const std::string& configJSON) {
+void VegaParser::parse(const std::string& jsonStr) {
+  try {
+    parseInternal(jsonStr);
+
+    // now update the data
+    ctx_.updateConfigGpuResources();
+
+    // clean up any update/changed state flags
+    ctx_.postJSONUpdate();
+  } catch (...) {
+    // Context will be partially initialized, so just clear its state completely
+    ctx_.clear();
+    std::rethrow_exception(std::current_exception());
+  }
+}
+
+void VegaParser::parseInternal(const std::string& jsonStr) {
   auto json_document = std::make_unique<rapidjson::Document>();
 
-  json_document->Parse(configJSON.c_str());
+  json_document->Parse(jsonStr.c_str());
 
   // TODO(croot): this can be removed if the executor will handle the initial parse.
   RUNTIME_EX_ASSERT(

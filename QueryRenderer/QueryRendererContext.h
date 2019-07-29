@@ -1,19 +1,21 @@
 #ifndef QUERYRENDERER_QUERYRENDERERCONTEXT_H_
 #define QUERYRENDERER_QUERYRENDERERCONTEXT_H_
 
-#include <CudaMgr/CudaMgr.h>
-#include <GfxDriver/Math/Matrix2d.h>
-#include <GfxDriver/ShaderCompiler/Types.h>
-#include "Data/Transforms/Enums.h"
-#include "Data/Types.h"
-#include "Marks/Types.h"
-#include "Projections/Types.h"
-#include "QueryRenderer.h"
-#include "Scales/Types.h"
+#include "JSONRefObject.h"
 #include "Types.h"
 
-#include "JSONRefObject.h"
-#include "Utils/RapidJSONUtils.h"
+#include <CudaMgr/CudaMgr.h>
+#include <GfxDriver/Math/Matrix2d.h>
+#include <GfxDriver/ShaderCompiler/ShaderManager.h>
+
+#include "QueryRenderer/Data/Transforms/Enums.h"
+#include "QueryRenderer/Data/Types.h"
+
+#include "QueryRenderer/Marks/Types.h"
+#include "QueryRenderer/Projections/Types.h"
+#include "QueryRenderer/Scales/Types.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
+#include "RenderQueryExecuteTypes.h"
 
 #include <unordered_map>
 

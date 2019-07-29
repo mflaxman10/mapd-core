@@ -2,6 +2,7 @@
 #define QUERYRENDERER_JSONREFERRORLOGGER_H_
 
 #include <GfxDriver/RenderError.h>
+#include <rapidjson/document.h>
 #include <rapidjson/pointer.h>
 
 namespace QueryRenderer {

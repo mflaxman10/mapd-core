@@ -15,9 +15,6 @@
 #include "Shared/mapd_shared_ptr.h"
 #include "Shared/scope.h"
 #include "gen-cpp/MapD.h"
-#ifdef HAVE_RENDERING
-#include <QueryRenderer/QueryRenderer.h>
-#endif
 
 using apache::thrift::TException;
 using apache::thrift::protocol::TBinaryProtocol;

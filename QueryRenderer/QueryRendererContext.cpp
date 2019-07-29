@@ -1,7 +1,6 @@
 #include "Data/BaseQueryDataTable.h"
 #include "Marks/BaseMark.h"
 #include "Projections/Projection.h"
-#include "QueryRenderer.h"
 #include "RenderSession.h"
 #include "Rendering/HitTestBuffers.h"
 #include "Rendering/QueryFramebuffer.h"
@@ -92,6 +91,11 @@ void QueryRendererContext::updateConfigGpuResources() {
   for (auto& mark : mark_configs_) {
     mark->_initGpuResources(*this, false);
   }
+
+  // Ensure we have PBOs for the current GPU
+  // TODO(scb): change this to take the set as a parameter as part of cleaning
+  // up [BE-3833]
+  hit_test_buffers_->validatePbo();
 }
 
 void QueryRendererContext::postJSONUpdate() {
@@ -101,10 +105,6 @@ void QueryRendererContext::postJSONUpdate() {
 
   for (auto& scale : scale_config_map_) {
     scale->postJSONUpdate();
-  }
-
-  for (auto& mark : mark_configs_) {
-    mark->_postJSONUpdate();
   }
 }
 

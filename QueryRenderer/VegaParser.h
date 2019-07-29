@@ -12,14 +12,12 @@ class VegaParser {
   VegaParser(QueryRendererContext& ctx);
   ~VegaParser() = default;
 
-  void parse(const std::string& configJSON);
-
-  VegaParser() = delete;
-  VegaParser(const VegaParser&) = delete;
-  VegaParser& operator=(const VegaParser&) = delete;
+  void parse(const std::string& jsonStr);
 
  private:
   QueryRendererContext& ctx_;
+
+  void parseInternal(const std::string& jsonStr);
 };
 
 }  // namespace QueryRenderer

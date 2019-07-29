@@ -8,6 +8,7 @@
 #include <Shared/Rendering/HitTestTypes.h>
 
 #include "QueryRenderManager.h"
+#include "QueryRendererContext.h"
 #include "Rendering/DistributedRenderBufferCompositor.h"
 #include "Rendering/QueryFramebuffer.h"
 #include "Rendering/QueryIdMapPboPool.h"
@@ -1632,12 +1633,14 @@ inline size_t getDefaultHeight() {
 }
 }  // namespace
 
-RootCache::RootCache(const int32_t numGpus,
+RootCache::RootCache(const QueryRenderManager& qrm,
+                     const int32_t numGpus,
                      const int32_t startGpu,
                      const size_t renderMemBytes,
                      const size_t renderPolyCacheBytes,
                      const size_t numSamples)
-    : numGpus(numGpus)
+    : render_mgr_(qrm)
+    , numGpus(numGpus)
     , startGpu(startGpu)
     , renderMemBytes(renderMemBytes)
     , renderPolyCacheBytes(renderPolyCacheBytes)
@@ -1659,7 +1662,7 @@ RootCache::~RootCache() {
   }
 }
 
-void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstance& gfxDriver) {
+void RootCache::init(GfxDriver::DriverInstance& gfxDriver) {
   if (_isInitialized()) {
     return;
   }
@@ -1670,7 +1673,7 @@ void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstance& gfxDriv
   using StrSetting = ::GfxDriver::Settings::StrSetting;
   using IntConstant = ::GfxDriver::Settings::IntConstant;
 
-  auto cudaMgr = qrm->getCudaMgr();
+  auto cudaMgr = render_mgr_.getCudaMgr();
 
 #ifdef HAVE_CUDA
   CHECK(cudaMgr);
@@ -1733,8 +1736,8 @@ void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstance& gfxDriv
 
     auto itr = perGpuData.insert(std::make_unique<RootPerGpuData>(
         gfxDriver.createDeviceContext(
-            windowSettings, rendererSettings, qrm->getShaderManager()),
-        qrm->getShaderManager()));
+            windowSettings, rendererSettings, render_mgr_.getShaderManager()),
+        render_mgr_.getShaderManager()));
 
     auto& deviceContextPtr = itr.first->get()->getDeviceContext();
     ctx_guard.activate(&deviceContextPtr);
@@ -1754,11 +1757,11 @@ void RootCache::init(QueryRenderManager* qrm, GfxDriver::DriverInstance& gfxDriv
 
   // TODO(scb): This can be folded into this function body now, but I'm keeping it
   // separate pending a proper cleanup pass on QRM and RootCache
-  _initCachesAndResources(qrm);
+  _initCachesAndResources();
 }
 
-void RootCache::_initCachesAndResources(QueryRenderManager* qrm) {
-  auto cudaMgr = qrm->getCudaMgr();
+void RootCache::_initCachesAndResources() {
+  auto cudaMgr = render_mgr_.getCudaMgr();
   uint32_t endDevice = startGpu + numGpus;
   uint32_t startDevice = startGpu;
   RootPerGpuData* gpuDataPtr;
@@ -1789,7 +1792,8 @@ void RootCache::_initCachesAndResources(QueryRenderManager* qrm) {
 
     if (i == startDevice && numGpus > 1) {
       compositorPtr = std::make_unique<QueryRenderCompositor>(
-          qrm,
+          *this,
+          cudaMgr,
           deviceContext,
           defaultWidth,
           defaultHeight,
@@ -1823,7 +1827,7 @@ void RootCache::_initCachesAndResources(QueryRenderManager* qrm) {
 
     gpuDataPtr->smaaPassPtr = std::make_unique<QueryRenderSMAAPass>(
         deviceContext,
-        qrm->getShaderManager(),
+        render_mgr_.getShaderManager(),
         defaultWidth,
         defaultHeight,
         numSamples,
@@ -1910,18 +1914,24 @@ GpuId RootCache::getStartGpuId() const {
   return inOrder[0]->getGpuId();
 }
 
-DistributedRenderBufferCompositor& RootCache::getDistributedCompositor(
-    ::GfxDriver::ShaderManager& shaderMgr) {
+// TODO(scb): A node is either the aggregator or a leaf, but we treat this state as
+// if it was configurable per render session. We need to move the aggregator flag
+// checks out of QueryRendererContext and into global configuration state.
+DistributedRenderBufferCompositor* RootCache::getDistributedCompositor(
+    const QueryRendererContext& ctx) {
   RUNTIME_EX_ASSERT(perGpuData.size(),
                     "Cannot get a distributed render compositor. There are no render "
                     "contexts initialized.");
-  if (!distCompPtr) {
+
+  if (!distCompPtr && ctx.isAggregatorRender()) {
     auto itr = perGpuData.begin();
     auto fbo = (*itr)->getRenderFramebuffer();
     CHECK(fbo->getNumSamples() == 4);  // until [BE-3318] is done
-    distCompPtr = std::make_unique<DistributedRenderBufferCompositor>(*fbo, shaderMgr);
+    distCompPtr = std::make_unique<DistributedRenderBufferCompositor>(
+        *fbo, render_mgr_.getShaderManager());
+    CHECK(distCompPtr);
   }
-  return *distCompPtr;
+  return distCompPtr.get();
 }
 
 GpuId RootCache::getCompositorGpuId() const {
@@ -1929,6 +1939,14 @@ GpuId RootCache::getCompositorGpuId() const {
                     "Cannot get the compositor gpu id. The compositor is uninitialized.");
 
   return compositorPtr->getDeviceContext().getGpuId();
+}
+
+const GfxDriver::ShaderManager& RootCache::getShaderManager() const {
+  return render_mgr_.getShaderManager();
+}
+
+const QueryRenderer& RootCache::getRenderer() const {
+  return render_mgr_.getRenderer();
 }
 
 }  // namespace QueryRenderer

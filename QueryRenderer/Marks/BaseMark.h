@@ -191,7 +191,6 @@ class BaseMark {
                                   const std::vector<CoordAttrInfo2d>& coord_props);
 
   void _initGpuResources(const QueryRendererContext& ctx, bool initializing = true);
-  void _postJSONUpdate() {}
 
   virtual BaseRenderPropertyConstSet _getUsedProps() const = 0;
 

@@ -1,20 +1,16 @@
-#include <GfxDriver/Drivers/GL/OpenGLContext.h>
-
-#include "Interop/Types.h"
-
-#include "Data/QueryDataTable.h"
-#include "Marks/BaseMark.h"
-#include "Projections/Projection.h"
 #include "QueryRenderer.h"
 #include "QueryRendererContext.h"
-#include "Rendering/DistributedRenderBufferCompositor.h"
-#include "Rendering/HitTestBuffers.h"
-#include "Rendering/QueryFramebuffer.h"
-#include "Rendering/QueryRenderCompositor.h"
+#include "RenderQueryExecuteTypes.h"
 #include "RootCache.h"
-#include "Scales/BaseScale.h"
-#include "Utils/ProfUtils.h"
 #include "VegaParser.h"
+
+#include <GfxDriver/Drivers/GL/OpenGLContext.h>
+
+#include "QueryRenderer/Marks/BaseMark.h"
+#include "QueryRenderer/Projections/Projection.h"
+#include "QueryRenderer/Rendering/DistributedRenderBufferCompositor.h"
+#include "QueryRenderer/Rendering/HitTestBuffers.h"
+#include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 
 using namespace gl;
 
@@ -25,38 +21,23 @@ using ::GfxDriver::DeviceContextShPtr;
 using ::GfxDriver::PixelFormat;
 using ::GfxDriver::GL::OpenGLContext;
 
-QueryRenderer::QueryRenderer(CudaMgr_Namespace::CudaMgr* cudaMgr,
-                             const RenderSession* renderSession,
-                             RootCache& qrmGpuCache,
-                             GfxDriver::ShaderManager& shaderMgr,
-                             const bool doHitTest,
-                             const bool doDepthTest) noexcept
-    : global_context_(qrmGpuCache)
-    , ctx_(std::make_unique<QueryRendererContext>(cudaMgr,
-                                                  renderSession,
-                                                  qrmGpuCache,
-                                                  shaderMgr,
-                                                  doHitTest,
-                                                  doDepthTest)) {
-  CHECK(ctx_);
-}
+QueryRenderer::QueryRenderer(RootCache& qrmGpuCache) noexcept
+    : global_context_(qrmGpuCache) {}
 
 // TODO(scb): move to RootCache?
-void QueryRenderer::resizeFramebuffers(int width, int height) {
+void QueryRenderer::resizeFramebuffers(const QueryRendererContext& ctx) const {
   // Fix for [BE-3904] Right column of pixels incorrect with tight fitting framebuffers
   // This guarantees we have a 1 pixel pad on the right edge. Bottom edges don't seem
   // to be impacted.
-  width++;
+  auto width = ctx.getWidth() + 1;
+  auto height = ctx.getHeight();
 
   auto& qrm_root_per_gpu_data = global_context_.getRootPerGpuData();
 
   // for EGL compositing to work, the compositor needs to be
   // resized first
   auto compositor = global_context_.getCompositorPtr();
-  auto dist_compositor =
-      (ctx_->isAggregatorRender()
-           ? &global_context_.getDistributedCompositor(ctx_->getShaderManager())
-           : nullptr);
+  auto dist_compositor = global_context_.getDistributedCompositor(ctx);
 
   if (qrm_root_per_gpu_data.size() > 1) {
     auto const gpu_data =
@@ -83,27 +64,6 @@ void QueryRenderer::resizeFramebuffers(int width, int height) {
   }
 }
 
-void QueryRenderer::setJSONConfig(const std::string& configJSON) {
-  try {
-    VegaParser parser(*ctx_);
-    parser.parse(configJSON);
-
-    // now update the data
-    ctx_->updateConfigGpuResources();
-
-    // now update the pbo, if it is active, to ensure it is in alignment
-    // with the used gpus after configuration.. this must be done
-    // after the gpu resources update above. (SCB-why?)
-    ctx_->hit_test_buffers_->validatePbo();
-
-    ctx_->postJSONUpdate();
-  } catch (...) {
-    // Context will be partially initialized, so just clear its state completely
-    ctx_->clear();
-    std::rethrow_exception(std::current_exception());
-  }
-}
-
 void write_debug_png_file(size_t width,
                           size_t height,
                           QueryFramebuffer* srcFbo,
@@ -122,10 +82,7 @@ void write_debug_png_file(size_t width,
 void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
                                  const std::set<GpuId>& usedGpus,
                                  PerPassGpuCBFunc perPassGpuCB,
-                                 PassCompleteCBFunc passCompleteCB) {
-  // TODO(scb): remove this local once this function is no longer static
-  auto& global_context = ctx.getRootGpuCache();
-
+                                 PassCompleteCBFunc passCompleteCB) const {
   ScaleShPtr active_accum_scale, prev_accum_scale, curr_accum_scale;
   int accumulator_cnt = 0;
   int pass_cnt = 0;
@@ -167,7 +124,7 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
 
     gpu_cnt = 0;
     for (auto gpu_id : usedGpus) {
-      auto const gpu_data = global_context.getGpuData(gpu_id);
+      auto const gpu_data = global_context_.getGpuData(gpu_id);
       CHECK(gpu_data);
       auto const& device_context = gpu_data->getDeviceContext();
       DeviceContext::ContextGuard ctx_guard(&device_context, false);
@@ -269,7 +226,7 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
     pass_gpus.clear();
 
     for (auto gpu_id : usedGpus) {
-      auto const gpu_data = global_context.getGpuData(gpu_id);
+      auto const gpu_data = global_context_.getGpuData(gpu_id);
       CHECK(gpu_data);
       DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), false);
       active_accum_scale->getAccumRender()->postRender(gpu_id);
@@ -278,15 +235,16 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
 }
 
 // private method called by renderToPng()
-void QueryRenderer::render(const std::set<GpuId>& usedGpus) {
+void QueryRenderer::render(QueryRendererContext& ctx,
+                           const std::set<GpuId>& usedGpus) const {
   try {
     // update everything marked dirty before rendering
-    ctx_->update();
+    ctx.update();
 
     // TODO(scb): Clean up framebuffer size management
-    resizeFramebuffers(ctx_->getWidth(), ctx_->getHeight());
-    if (ctx_->doHitTest()) {
-      ctx_->hit_test_buffers_->createPbo(usedGpus);
+    resizeFramebuffers(ctx);
+    if (ctx.doHitTest()) {
+      ctx.hit_test_buffers_->createPbo(usedGpus);
     }
 
     int num_gpus_to_render = usedGpus.size();
@@ -299,7 +257,7 @@ void QueryRenderer::render(const std::set<GpuId>& usedGpus) {
         auto used_fbo = gpu_data->getRenderFramebuffer();
         CHECK(used_fbo);
         QueryRenderer::renderPasses(
-            *ctx_,
+            ctx,
             {gpu_data->getGpuId()},
             nullptr,
             [&device_context, used_fbo](const std::set<GpuId>&,
@@ -315,13 +273,13 @@ void QueryRenderer::render(const std::set<GpuId>& usedGpus) {
               }
             });
 
-        auto aa_fbo = runAntialiasingPass(gpu_data, *used_fbo);
+        auto aa_fbo = runAntialiasingPass(ctx, gpu_data, *used_fbo);
         if (used_fbo->getNumSamples() > 1) {
           used_fbo = aa_fbo;
         }
 
-        if (ctx_->doHitTest()) {
-          ctx_->hit_test_buffers_->updateFromFramebuffer(*used_fbo);
+        if (ctx.doHitTest()) {
+          ctx.hit_test_buffers_->updateFromFramebuffer(*used_fbo);
         }
       } else {
         auto const comp_gpu_data =
@@ -330,35 +288,37 @@ void QueryRenderer::render(const std::set<GpuId>& usedGpus) {
         auto compositor = global_context_.getCompositorPtr();
         CHECK(compositor);
 
-        auto used_fbo = compositor->render(*ctx_, usedGpus);
-        auto aa_fbo = runAntialiasingPass(comp_gpu_data, *used_fbo);
+        auto used_fbo = compositor->render(ctx, usedGpus);
+        auto aa_fbo = runAntialiasingPass(ctx, comp_gpu_data, *used_fbo);
         if (used_fbo->getNumSamples() > 1) {
           used_fbo = aa_fbo;
         }
 
-        if (ctx_->doHitTest()) {
-          ctx_->hit_test_buffers_->updateFromFramebuffer(*used_fbo);
+        if (ctx.doHitTest()) {
+          ctx.hit_test_buffers_->updateFromFramebuffer(*used_fbo);
         }
       }
 
-      ctx_->hit_test_buffers_->setCpuCacheDirty();
+      ctx.hit_test_buffers_->setCpuCacheDirty();
     }
   } catch (...) {
     // TODO(scb): Clearing the context seems heavy handed but this is how it was
     // previously handled. Is this required?
-    ctx_->clear();
+    ctx.clear();
     std::rethrow_exception(std::current_exception());
   }
 }
 
-QueryFramebuffer* QueryRenderer::runAntialiasingPass(RootPerGpuData* gpuData,
-                                                     QueryFramebuffer& sourceFBO) {
+QueryFramebuffer* QueryRenderer::runAntialiasingPass(const QueryRendererContext& ctx,
+                                                     RootPerGpuData* gpuData,
+                                                     QueryFramebuffer& sourceFBO) const {
   auto aa_pass = gpuData->getSMAAPassPtr();
   auto output_fbo = gpuData->getAntiAliasingFramebuffer();
   CHECK(aa_pass && output_fbo);
 
-  const auto width = ctx_->getWidth();
-  const auto height = ctx_->getHeight();
+  // TODO(scb): just pass width/height into here?
+  const auto width = ctx.getWidth();
+  const auto height = ctx.getHeight();
   aa_pass->runPass(width,
                    height,
                    gpuData->getDeviceContext(),
@@ -532,7 +492,7 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
              ScaleAccumRender* accumRenderer) {
     if (passUsedGpus.size()) {
       const auto& device_context = compositor->getDeviceContext();
-      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&device_context, false);
+      DeviceContext::ContextGuard ctx_guard(&device_context, false);
 
       auto comp_fbo = compositor->getFramebuffer();
       comp_fbo->bind();
@@ -607,20 +567,20 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
 
 }  // namespace
 
-RawRenderData QueryRenderer::renderRawData() {
+RawRenderData QueryRenderer::renderRawData(QueryRendererContext& ctx) const {
   try {
     // update everything marked dirty before rendering
-    ctx_->update();
+    ctx.update();
 
-    auto width = ctx_->getWidth();
-    auto height = ctx_->getHeight();
+    auto width = ctx.getWidth();
+    auto height = ctx.getHeight();
 
     // TODO(scb): Clean up framebuffer size management
-    resizeFramebuffers(width, height);
+    resizeFramebuffers(ctx);
 
-    auto used_gpus = ctx_->getUsedGpus();
-    if (ctx_->doHitTest()) {
-      ctx_->hit_test_buffers_->createPbo(used_gpus);
+    auto used_gpus = ctx.getUsedGpus();
+    if (ctx.doHitTest()) {
+      ctx.hit_test_buffers_->createPbo(used_gpus);
     }
 
     RawRenderData raw_data_rtn(width, height);
@@ -642,7 +602,7 @@ RawRenderData QueryRenderer::renderRawData() {
         // default to this unless changed
         final_id_fbo = render_fbo;
 
-        QueryRenderer::renderPasses(*ctx_,
+        QueryRenderer::renderPasses(ctx,
                                     {gpu_id},
                                     nullptr,  // no gpu callback
                                     render_raw_pass_complete_single(gpu_data,
@@ -663,19 +623,19 @@ RawRenderData QueryRenderer::renderRawData() {
         auto aa_fbo = comp_gpu_data->getAntiAliasingFramebuffer();
 
         final_id_fbo =
-            compositor->render(*ctx_,
+            compositor->render(ctx,
                                used_gpus,
                                nullptr,
                                render_raw_pass_complete_multi(
                                    comp_gpu_data, &raw_data_rtn, aa_fbo, compositor));
 
         if (final_id_fbo->getNumSamples() > 1) {
-          if (ctx_->doHitTest()) {
+          if (ctx.doHitTest()) {
             // only need to blit the id buffers
             DeviceContext::ContextGuard ctx_guard(&final_id_fbo->getDeviceContext(),
                                                   false);
             final_id_fbo->blitToFramebuffer(
-                *aa_fbo, 0, 0, ctx_->getWidth(), ctx_->getHeight(), false, true, false);
+                *aa_fbo, 0, 0, ctx.getWidth(), ctx.getHeight(), false, true, false);
           }
           final_id_fbo = aa_fbo;
         }
@@ -683,31 +643,32 @@ RawRenderData QueryRenderer::renderRawData() {
         CHECK(final_id_fbo->getNumSamples() == 1);
       }
 
-      if (final_id_fbo && ctx_->doHitTest()) {
-        ctx_->hit_test_buffers_->updateFromFramebuffer(*final_id_fbo);
+      if (final_id_fbo && ctx.doHitTest()) {
+        ctx.hit_test_buffers_->updateFromFramebuffer(*final_id_fbo);
       }
 
-      ctx_->hit_test_buffers_->setCpuCacheDirty();
+      ctx.hit_test_buffers_->setCpuCacheDirty();
     }
     return raw_data_rtn;
   } catch (...) {
     // TODO(scb): Clearing the context seems heavy handed but this is how it was
     // previously handled. Is this required?
-    ctx_->clear();
+    ctx.clear();
     std::rethrow_exception(std::current_exception());
   }
 }
 
-PngData QueryRenderer::renderToPng(int compressionLevel) {
-  auto used_gpus = ctx_->getUsedGpus();
-  render(used_gpus);
+PngData QueryRenderer::renderToPng(QueryRendererContext& ctx,
+                                   int compressionLevel) const {
+  auto used_gpus = ctx.getUsedGpus();
+  render(ctx, used_gpus);
 
   try {
-    auto width = ctx_->getWidth();
-    auto height = ctx_->getHeight();
+    auto width = ctx.getWidth();
+    auto height = ctx.getHeight();
 
     // TODO(scb): Clean up framebuffer size management
-    resizeFramebuffers(width, height);
+    resizeFramebuffers(ctx);
 
     std::shared_ptr<unsigned char> pixels = nullptr;
 
@@ -749,32 +710,36 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
                    std::default_delete<unsigned char[]>());
       std::memset(pixels.get(), 0, width * height * 4 * sizeof(unsigned char));
 
-      if (ctx_->doHitTest()) {
-        ctx_->hit_test_buffers_->resetCpuCache();
+      if (ctx.doHitTest()) {
+        ctx.hit_test_buffers_->resetCpuCache();
       }
     }
     return PngData(width, height, pixels, compressionLevel);
   } catch (...) {
     // TODO(scb): Clearing the context seems heavy handed but this is how it was
     // previously handled. Is this required?
-    ctx_->clear();
+    ctx.clear();
     std::rethrow_exception(std::current_exception());
   }
 }
 
-PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>& buffers,
-                                                int compressionLevel) {
+PngData QueryRenderer::compositeRenderDataToPng(QueryRendererContext& ctx,
+                                                const std::vector<RawRenderData>& buffers,
+                                                int compressionLevel) const {
+  // TODO(scb): Add a PngData constructor for creating an empty Png, then replace
+  // all the buffers / width / height empty voidness control flow with a single
+  // combined test that either composites, or returns the empty png
   try {
     // update everything marked dirty before rendering
-    ctx_->update();
+    // TODO(scb): Why are we calling update during a composite pass???
+    ctx.update();
 
     std::shared_ptr<unsigned char> pixels = nullptr;
-    auto& dist_compositor =
-        global_context_.getDistributedCompositor(ctx_->getShaderManager());
-    const auto& device_context = dist_compositor.getDeviceContext();
+    auto dist_compositor = global_context_.getDistributedCompositor(ctx);
+    const auto& device_context = dist_compositor->getDeviceContext();
 
-    auto width = ctx_->getWidth();
-    auto height = ctx_->getHeight();
+    auto width = ctx.getWidth();
+    auto height = ctx.getHeight();
     // TODO(scb): why are we here if buffers is empty()?
     if (!buffers.empty()) {
       // TODO(scb): shouldn't width and height match what's in QRC?
@@ -805,9 +770,9 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
     // TODO(scb): we should not be here if this is not true
     if (width > 0 && height > 0) {
       // TODO(scb): Clean up framebuffer size management
-      resizeFramebuffers(width, height);
-      if (ctx_->doHitTest()) {
-        ctx_->hit_test_buffers_->createPbo({device_context.getGpuId()}, width, height);
+      resizeFramebuffers(ctx);
+      if (ctx.doHitTest()) {
+        ctx.hit_test_buffers_->createPbo({device_context.getGpuId()}, width, height);
       }
 
       if (!buffers.empty()) {  // TODO(scb): again... why check this?
@@ -818,35 +783,35 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
                                               false);  // TODO(scb): deactivate?
 
         // get the FBO the compositor is rendering into
-        auto fbo = dist_compositor.getFramebufferPtr();
+        auto fbo = dist_compositor->getFramebufferPtr();
         CHECK(fbo);
         CHECK(fbo->getNumSamples() == 1 || fbo->getNumSamples() == 4);
 
         // render the image
-        dist_compositor.render(*ctx_, buffers);
+        dist_compositor->render(ctx, buffers);
 
         // do final SMAA and BLIT to single-sample target
-        auto aa_fbo = runAntialiasingPass(gpu_data, *fbo);
+        auto aa_fbo = runAntialiasingPass(ctx, gpu_data, *fbo);
         if (fbo->getNumSamples() > 1) {
           fbo = aa_fbo;
         }
 
         // fetch IDs
-        if (ctx_->doHitTest()) {
-          ctx_->hit_test_buffers_->updateFromFramebuffer(*fbo);
+        if (ctx.doHitTest()) {
+          ctx.hit_test_buffers_->updateFromFramebuffer(*fbo);
         }
 
         // now fetch the color buffer
         pixels = fbo->readColorBuffer(0, 0, width, height);
 
         // mark the host row id/table id caches as dirty
-        ctx_->hit_test_buffers_->setCpuCacheDirty();
+        ctx.hit_test_buffers_->setCpuCacheDirty();
       } else {
         pixels.reset(new unsigned char[width * height * 4],
                      std::default_delete<unsigned char[]>());
         std::memset(pixels.get(), 0, width * height * 4 * sizeof(unsigned char));
-        if (ctx_->doHitTest()) {
-          ctx_->hit_test_buffers_->resetCpuCache();
+        if (ctx.doHitTest()) {
+          ctx.hit_test_buffers_->resetCpuCache();
         }
       }
     }
@@ -855,19 +820,18 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
   } catch (...) {
     // TODO(scb): Clearing the context seems heavy handed but this is how it was
     // previously handled. Is this required?
-    ctx_->clear();
+    ctx.clear();
     std::rethrow_exception(std::current_exception());
   }
 }
 
-void QueryRenderer::applyProjectionTransforms() const {
+void QueryRenderer::applyProjectionTransforms(QueryRendererContext& ctx) const {
   // TODO(adb): for now, we will just apply a transform to each data table for each mark.
   // In the future, we will need to be smarter about not applying the same transform
   // twice. In the distant future, we will also need to be smarter about dealing with the
   // case where two marks with different projections reference the same data (not allowed,
   // for now)
-
-  for (auto const& mark : ctx_->mark_configs_) {
+  for (auto const& mark : ctx.mark_configs_) {
     if (mark->hasProjection()) {
       const auto data_ptr = mark->getDataPtr();
       CHECK(data_ptr);
@@ -877,7 +841,7 @@ void QueryRenderer::applyProjectionTransforms() const {
 // catch the exception and gracefully stop the Render request.
 #ifdef HAVE_CUDA
       proj_ptr->applyProjectionTransformToData(
-          data_ptr, ctx_->getCudaMgr(), global_context_, mark->getCoordProps());
+          data_ptr, ctx.getCudaMgr(), global_context_, mark->getCoordProps());
 #else
       THROW_RUNTIME_EX(
           "Spatial projection currently not supported in CUDA-disabled builds.");

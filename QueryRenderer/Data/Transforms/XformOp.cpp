@@ -1,10 +1,12 @@
 #include "XformOp.h"
-#include "../../QueryRendererContext.h"
-#include "../Utils.h"
 #include "AggXformOp.h"
 #include "BaseXform.h"
 #include "FormulaXformOp.h"
 #include "Utils.h"
+
+#include "QueryRenderer/Data/Utils.h"
+#include "QueryRenderer/QueryDataLayout.h"
+#include "QueryRenderer/QueryRendererContext.h"
 
 #ifdef HAVE_CUDA
 #include "../../Utils/CudaUtils.h"

@@ -53,7 +53,6 @@ class BaseQueryDataTable {
   virtual void _markForDeletion() {}
 
   friend class QueryRendererContext;
-  friend class QueryRenderer;
   friend class VegaParser;
 };
 

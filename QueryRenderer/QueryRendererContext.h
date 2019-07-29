@@ -65,17 +65,27 @@ class QueryRendererContext {
 
   const GfxDriver::Math::Matrix2d<float>& getViewProjMatrix() const;
 
+  //
   // User Session
+  //
   SessionId getUserId() const;
   WidgetId getWidgetId() const;
   const RenderSession& getRenderSession() const;
 
+  //
   // Hit testing
+  //
   bool doHitTest() const { return do_hit_test_; }
   bool doDepthTest() const { return do_depth_test_; }
   size_t numSamples() const;
 
+  HitInfo getIdAt(size_t x, size_t y, size_t pixelRadius);
+  std::string getVegaTableNameFromIndex(const int8_t dataId) const;
+  QueryDataTableBaseType getVegaTableTypeWithTableId(const TableId tableId) const;
+
+  //
   // QueryEngine / Executor
+  //
   Executor* getExecutor() const { return executor_; }
   QueryParseCB getQueryParseFunc() const { return parse_func_; }
   QueryExecCB getQueryExecutionFunc() const { return exec_func_; }
@@ -84,7 +94,16 @@ class QueryRendererContext {
   }
   int16_t getNodeIdx() const { return node_index_; }
 
+  void setQueryExecutionParams(Executor* executor,
+                               QueryParseCB parseFunc,
+                               QueryExecCB execFunc,
+                               std::shared_ptr<RenderQueryExecuteTimer>& renderTimer,
+                               const int16_t node_idx = -1);
+  void unsetQueryExecutionParams();
+
+  //
   // JSON parser
+  //
   const rapidjson::Value* getJsonCachePtr() const;
 
   bool isJSONCacheUpToDate(const rapidjson::Pointer& prev_path,
@@ -92,12 +111,11 @@ class QueryRendererContext {
   JSONLocation getJSONObj(const rapidjson::Pointer& objPath);
   bool jsonNeedsUpdating() const;
 
+  //
   // Global context
+  //
   inline RootCache& getRootGpuCache() { return qrm_gpu_cache_; }
   inline const RootCache& getRootGpuCache() const { return qrm_gpu_cache_; }
-
-  // Compositor
-  QueryRenderCompositor* getCompositorPtr();
 
   //
   // Renderable entities
@@ -332,12 +350,14 @@ class QueryRendererContext {
 
   void setWidthHeight(const size_t width, const size_t height);
 
-  void clear(bool preserveDimensions = false);
+  void clear();
   void updateConfigGpuResources();
   void postJSONUpdate();
 
   void update();
   bool isReadyForRenderInternal(const BaseScale& scale) const;
+
+  void releaseLineOrPolyBuffers();
 
   //
   // Events

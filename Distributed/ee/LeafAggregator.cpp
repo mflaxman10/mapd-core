@@ -17,6 +17,7 @@
 #include <QueryRenderer/Data/Transforms/Enums.h>
 #include <QueryRenderer/QueryRenderManager.h>
 #include <QueryRenderer/QueryRenderer.h>
+#include <QueryRenderer/QueryRendererContext.h>
 #include <QueryRenderer/ThriftUtils.h>
 #endif  // HAVE_RENDERING
 
@@ -749,26 +750,25 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
   auto render_result = render_manager->_executeCustomDistributedRenderInternal(
       *render_info->render_session,
       [&compress_level, &run_leaf_renders, &rerun_agg_render](
-          const QueryRenderer::QueryRendererUqPtr& active_scene) {
-        auto num_agg_layers = active_scene->getNumAggRenderableMarks();
-        auto num_agg_solo_layers =
-            active_scene
-                ->getNumSoloAggRenderableMarks();  // retrieves the number of aggregator
-                                                   // marks that only reference agg data.
-                                                   // A mark that uses aggregated query
-                                                   // data could also reference non-agg
-                                                   // query data via a data reference in a
-                                                   // scale.
-        auto num_total_layers = active_scene->getNumTotalMarks();
+          const QueryRenderer::QueryRendererUqPtr& active_renderer) {
+        auto const& active_ctx = active_renderer->getQueryRendererContext();
+        auto num_agg_layers = active_ctx.getNumAggRenderableMarks();
+
+        // retrieves the number of aggregator marks that only reference agg data. A mark
+        // that uses aggregated query data could also reference non-agg query data via a
+        // data reference in a scale.
+        auto num_agg_solo_layers = active_ctx.getNumSoloAggRenderableMarks();
+
+        auto num_total_layers = active_ctx.getNumTotalMarks();
         CHECK_LE(num_agg_solo_layers, num_agg_layers);
         rerun_agg_render = num_agg_solo_layers < num_agg_layers;
         if (num_agg_layers && !rerun_agg_render) {
           if (num_agg_layers < num_total_layers) {
             run_leaf_renders = true;
             return QueryRenderer::RenderRequestInfo::RenderOutput(
-                active_scene->renderRawData());
+                active_renderer->renderRawData());
           } else {
-            auto pngdata = active_scene->renderToPng(compress_level);
+            auto pngdata = active_renderer->renderToPng(compress_level);
             return QueryRenderer::RenderRequestInfo::RenderOutput(
                 std::string(pngdata.pngDataPtr.get(), pngdata.pngSize));
           }

@@ -32,7 +32,7 @@ constexpr char kHeightProp[] = "height";
 
 VegaParser::VegaParser(QueryRendererContext& ctx) : ctx_(ctx) {}
 
-void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
+void VegaParser::parse(const std::string& configJSON) {
   auto json_document = std::make_unique<rapidjson::Document>();
 
   json_document->Parse(configJSON.c_str());
@@ -47,10 +47,6 @@ void VegaParser::parse(const std::string& configJSON, bool forceUpdate) {
 
   JSONLocation root_loc(
       ctx_.getRenderSession(), json_document.get(), rapidjson::Pointer());
-
-  if (forceUpdate) {
-    ctx_.clear(false);
-  }
 
   // Check if the json cache is either empty or not equivalent to json_document
   // Also check if a data table member invalidates the json (jsonNeedsUpdating)

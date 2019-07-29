@@ -31,46 +31,33 @@ QueryRenderer::QueryRenderer(CudaMgr_Namespace::CudaMgr* cudaMgr,
                              GfxDriver::ShaderManager& shaderMgr,
                              const bool doHitTest,
                              const bool doDepthTest) noexcept
-    : ctx_(std::make_unique<QueryRendererContext>(cudaMgr,
+    : global_context_(qrmGpuCache)
+    , ctx_(std::make_unique<QueryRendererContext>(cudaMgr,
                                                   renderSession,
                                                   qrmGpuCache,
                                                   shaderMgr,
                                                   doHitTest,
-                                                  doDepthTest)) {}
-
-QueryRenderer::~QueryRenderer() {
-  clearAll();
-}
-
-void QueryRenderer::clearAll(bool preserveDimensions /*=false*/) {
-  // Some GPU Resources (e.g. line buffer pools) require QueryRendererContext objects that
-  // are cleared in `ctx_->_clear()`. Therefore, we clear our GPU resources first before
-  // clearing the QRC related information.
-
-  // clear our gpu resources
-  ctx_->hit_test_buffers_->releasePbo();
-  releaseLineOrPolyBuffers();
-
-  ctx_->clear(preserveDimensions);
+                                                  doDepthTest)) {
+  CHECK(ctx_);
 }
 
 void QueryRenderer::resizeFramebuffers(int width, int height) {
-  auto& qrm_root_cache = ctx_->getRootGpuCache();
-  auto& qrm_root_per_gpu_data = qrm_root_cache.getRootPerGpuData();
+  auto& qrm_root_per_gpu_data = global_context_.getRootPerGpuData();
 
   // for EGL compositing to work, the compositor needs to be
   // resized first
 
   // get the iterator to the compositor gpu first
 
-  auto compositor = qrm_root_cache.getCompositorPtr();
+  auto compositor = global_context_.getCompositorPtr();
   auto dist_compositor =
       (ctx_->isAggregatorRender()
-           ? &qrm_root_cache.getDistributedCompositor(ctx_->getShaderManager())
+           ? &global_context_.getDistributedCompositor(ctx_->getShaderManager())
            : nullptr);
-  // TODO(scb) explicit api for gpu count / multi-gpu bool?
+
   if (qrm_root_per_gpu_data.size() > 1) {
-    auto const gpu_data = qrm_root_cache.getGpuData(qrm_root_cache.getCompositorGpuId());
+    auto const gpu_data =
+        global_context_.getGpuData(global_context_.getCompositorGpuId());
     CHECK(gpu_data);
 
     DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), false);
@@ -93,97 +80,27 @@ void QueryRenderer::resizeFramebuffers(int width, int height) {
   }
 }
 
-void QueryRenderer::initFromJSON(const std::string& configJSON, bool forceUpdate) {
-  VegaParser parser(*ctx_);
-  parser.parse(configJSON, forceUpdate);
-
-  setWidthHeight(ctx_->getWidth(), ctx_->getHeight());
-
-  // now update the data
-  ctx_->updateConfigGpuResources();
-
-  // now update the pbo, if it is active, to ensure it is in alignment
-  // with the used gpus after configuration.. this must be done
-  // after the gpu resources update above.
-  ctx_->hit_test_buffers_->validatePbo();
-
-  ctx_->postJSONUpdate();
-}
-
-void QueryRenderer::setWidthHeight(size_t width, size_t height) {
-  RUNTIME_EX_ASSERT(
-      width >= 0 && height >= 0,
-      std::string(ctx_->getRenderSession()) + ": Cannot set a negative width/height.");
-
-  ctx_->setWidthHeight(width, height);
-  resizeFramebuffers(width, height);
-
-  if (ctx_->doHitTest()) {
-    ctx_->hit_test_buffers_->resize(width, height);
-  }
-}
-
-void QueryRenderer::setJSONConfig(const std::string& configJSON, bool forceUpdate) {
+void QueryRenderer::setJSONConfig(const std::string& configJSON) {
   try {
-    initFromJSON(configJSON, forceUpdate);
+    VegaParser parser(*ctx_);
+    parser.parse(configJSON);
+
+    // TODO(scb): defer until we render?
+    resizeFramebuffers(ctx_->width_, ctx_->height_);
+
+    // now update the data
+    ctx_->updateConfigGpuResources();
+
+    // now update the pbo, if it is active, to ensure it is in alignment
+    // with the used gpus after configuration.. this must be done
+    // after the gpu resources update above. (SCB-why?)
+    ctx_->hit_test_buffers_->validatePbo();
+
+    ctx_->postJSONUpdate();
   } catch (...) {
-    clearAll();
+    // Context will be partially initialized, so just clear its state completely
+    ctx_->clear();
     std::rethrow_exception(std::current_exception());
-  }
-}
-
-void QueryRenderer::setQueryExecutionParams(
-    Executor* executor,
-    QueryParseCB parseFunc,
-    QueryExecCB execFunc,
-    std::shared_ptr<RenderQueryExecuteTimer>& renderTimer,
-    const int16_t nodeIdx) {
-  ctx_->executor_ = executor;
-  ctx_->parse_func_ = parseFunc;
-  ctx_->exec_func_ = execFunc;
-  ctx_->render_timer_ = renderTimer;
-
-  CHECK(nodeIdx >= QueryRenderManager::NON_DISTRIBUTED_NODE_IDX &&
-        nodeIdx <= QueryRenderManager::AGGREGATOR_NODE_IDX);
-  ctx_->node_index_ = nodeIdx;
-}
-
-void QueryRenderer::unsetQueryExecutionParams() {
-  ctx_->executor_ = nullptr;
-  ctx_->exec_func_ = nullptr;
-  ctx_->render_timer_ = nullptr;
-  ctx_->node_index_ = -1;
-
-  releaseLineOrPolyBuffers();
-
-  // TODO(croot): We could add a method to RowSetMemoryOwner to clear out everything
-  // but the data needed for string dictionary proxies and clear out that data
-  // here. RowSetMemoryOwner objects are being held onto by BaseQueryDataTableSQLJSON
-  // objects to handle dictionary string id lookups later on, so there's no need
-  // for the other data anymore
-}
-
-void QueryRenderer::releaseLineOrPolyBuffers() {
-  // first tell all the data tables to release their shared ptrs to any
-  // line/poly buffers, so that they are then ONLY owned by their pools
-  for (auto data : ctx_->data_table_map_) {
-    auto line_data = std::dynamic_pointer_cast<SqlQueryLineDataTableJSON>(data);
-    if (line_data) {
-      line_data->_cleanupGpuResources();
-    } else {
-      auto poly_data = std::dynamic_pointer_cast<SqlQueryPolyDataTableJSON>(data);
-      if (poly_data) {
-        poly_data->_cleanupGpuResources();
-      }
-    }
-  }
-
-  // then actually inactivate the buffer resources via their pools
-  // and forget the buffer pointers completely
-  auto& qrm_per_gpu_data = ctx_->getRootGpuCache().getRootPerGpuData();
-  for (auto& gpu_data : qrm_per_gpu_data) {
-    DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), false);
-    gpu_data->releaseLineAndPolyBuffers();
   }
 }
 
@@ -206,6 +123,9 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
                                  const std::set<GpuId>& usedGpus,
                                  PerPassGpuCBFunc perPassGpuCB,
                                  PassCompleteCBFunc passCompleteCB) {
+  // TODO(scb): remove this local once this function is no longer static
+  auto& global_context = ctx.getRootGpuCache();
+
   ScaleShPtr active_accum_scale, prev_accum_scale, curr_accum_scale;
   int accumulator_cnt = 0;
   int pass_cnt = 0;
@@ -214,7 +134,6 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
   auto height = ctx.getHeight();
   auto do_hit_test = ctx.doHitTest();
   auto do_depth_test = ctx.doDepthTest();
-  auto const& root_cache = ctx.getRootGpuCache();
   std::set<GpuId> pass_gpus;
 
   // FIXME(scb): Replace all Scale with ScaleAccumRender throughout
@@ -248,7 +167,7 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
 
     gpu_cnt = 0;
     for (auto gpu_id : usedGpus) {
-      auto const gpu_data = root_cache.getGpuData(gpu_id);
+      auto const gpu_data = global_context.getGpuData(gpu_id);
       CHECK(gpu_data);
       auto const& device_context = gpu_data->getDeviceContext();
       DeviceContext::ContextGuard ctx_guard(&device_context, false);
@@ -350,7 +269,7 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
     pass_gpus.clear();
 
     for (auto gpu_id : usedGpus) {
-      auto const gpu_data = root_cache.getGpuData(gpu_id);
+      auto const gpu_data = global_context.getGpuData(gpu_id);
       CHECK(gpu_data);
       DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), false);
       active_accum_scale->getAccumRender()->postRender(gpu_id);
@@ -372,7 +291,7 @@ void QueryRenderer::render(const std::set<GpuId>& usedGpus) {
     if (num_gpus_to_render) {
       if (num_gpus_to_render == 1) {
         // Single gpu, no compositor
-        auto const gpu_data = ctx_->getRootGpuCache().getGpuData(*usedGpus.begin());
+        auto const gpu_data = global_context_.getGpuData(*usedGpus.begin());
         CHECK(gpu_data);
         auto const& device_context = gpu_data->getDeviceContext();
         auto used_fbo = gpu_data->getRenderFramebuffer();
@@ -403,11 +322,10 @@ void QueryRenderer::render(const std::set<GpuId>& usedGpus) {
           ctx_->hit_test_buffers_->updateFromFramebuffer(*used_fbo);
         }
       } else {
-        auto& qrm_root_cache = ctx_->getRootGpuCache();
         auto const comp_gpu_data =
-            qrm_root_cache.getGpuData(qrm_root_cache.getCompositorGpuId());
+            global_context_.getGpuData(global_context_.getCompositorGpuId());
         CHECK(comp_gpu_data);
-        auto compositor = qrm_root_cache.getCompositorPtr();
+        auto compositor = global_context_.getCompositorPtr();
         CHECK(compositor);
 
         auto used_fbo = compositor->render(*ctx_, usedGpus);
@@ -424,28 +342,31 @@ void QueryRenderer::render(const std::set<GpuId>& usedGpus) {
       ctx_->hit_test_buffers_->setCpuCacheDirty();
     }
   } catch (...) {
-    clearAll();
+    // TODO(scb): Clearing the context seems heavy handed but this is how it was
+    // previously handled. Is this required?
+    ctx_->clear();
     std::rethrow_exception(std::current_exception());
   }
 }
 
 QueryFramebuffer* QueryRenderer::runAntialiasingPass(RootPerGpuData* gpuData,
-                                                     QueryFramebuffer& rndrFbo) {
+                                                     QueryFramebuffer& sourceFBO) {
   auto aa_pass = gpuData->getSMAAPassPtr();
   auto output_fbo = gpuData->getAntiAliasingFramebuffer();
   CHECK(aa_pass && output_fbo);
 
-  auto in_fbo = rndrFbo.getFramebuffer();
-  auto out_fbo = output_fbo->getFramebuffer();
   const auto width = ctx_->getWidth();
   const auto height = ctx_->getHeight();
-  aa_pass->runPass(width, height, gpuData->getDeviceContext(), in_fbo, out_fbo);
+  aa_pass->runPass(width,
+                   height,
+                   gpuData->getDeviceContext(),
+                   sourceFBO.getFramebuffer(),
+                   output_fbo->getFramebuffer());
 
-  // TODO(croot): should this be in QueryRenderSMAAPass::runPass?
-  if (rndrFbo.getNumSamples() > 1) {
+  // If multi-sampling (color), blit the single sample ID buffers into the target
+  if (sourceFBO.getNumSamples() > 1) {
     CHECK_EQ(output_fbo->getNumSamples(), 1u);
-    // only need to blit the id buffers
-    rndrFbo.blitToFramebuffer(*output_fbo, 0, 0, width, height, false, true, false);
+    sourceFBO.blitToFramebuffer(*output_fbo, 0, 0, width, height, false, true, false);
   }
   return output_fbo;
 }
@@ -463,7 +384,7 @@ std::shared_ptr<uint8_t> get_concatenated_color_sample_buffers(
   auto aa_pass = gpuData->getSMAAPassPtr();
   CHECK(aa_pass);
   auto gl_context = OpenGLContext::getGLFromDevice(gpuData->getDeviceContext());
-  CHECK(gl_context->getGpuId() == gpuData->getGpuId());
+  CHECK_EQ(gl_context->getGpuId(), gpuData->getGpuId());
 
   CHECK_LE(width, (int)rndrFbo.getWidth());
   CHECK_LE(height, (int)rndrFbo.getHeight());
@@ -527,17 +448,15 @@ auto render_raw_pass_complete_single(RootPerGpuData* perGpuData,
         CHECK(textures.size());
         auto tx_width = textures[0]->getWidth();
         auto tx_height = textures[0]->getHeight();
-        CHECK(width <= tx_width && height <= tx_height)
-            << width << " > " << tx_width << " or " << height << " > " << tx_height;
+        CHECK_LE(width, tx_width);
+        CHECK_LE(height, tx_height);
         auto tx_area = tx_width * tx_height;
 
         std::vector<uint32_t> accumTextureData(tx_area * textures.size());
         uint32_t* raw_data_ptr = &accumTextureData[0];
         for (size_t i = 0; i < textures.size(); ++i, raw_data_ptr += tx_area) {
-          CHECK(textures[i]->getWidth() == tx_width &&
-                textures[i]->getHeight() <= tx_height)
-              << i << ": " << textures[i]->getWidth() << " != " << tx_width << " or "
-              << textures[i]->getHeight() << " != " << tx_height;
+          CHECK_EQ(textures[i]->getWidth(), tx_width);
+          CHECK_LE(textures[i]->getHeight(), tx_height);
           textures[i]->getPixels(
               PixelFormat::kR32UI, raw_data_ptr, sizeof(uint32_t) * tx_width * tx_height);
         }
@@ -552,7 +471,6 @@ auto render_raw_pass_complete_single(RootPerGpuData* perGpuData,
           }
         }
 
-        // TODO(scb): replace individual id buffers with IdBufferTuple
         rawDataRtn->addAccumulationRenderPass(passCnt,
                                               width,
                                               height,
@@ -560,61 +478,33 @@ auto render_raw_pass_complete_single(RootPerGpuData* perGpuData,
                                               tx_height,
                                               textures.size(),
                                               accumTextureData,
-                                              std::get<0>(id_buffers),
-                                              std::get<1>(id_buffers),
-                                              std::get<2>(id_buffers));
+                                              id_buffers);
       } else {
         if (renderFbo->getNumSamples() > 1) {
-          //
-          // AA on
-          //
+          // Multi-sampling on
 
-          // get IDs
           if (doHitTest) {
             renderFbo->blitToFramebuffer(*aaFbo, 0, 0, width, height, false, true, false);
             id_buffers = aaFbo->readIdBuffers(width, height);
             *finalIdFbo = aaFbo;
           }
 
-          // get color
           auto pixels = get_concatenated_color_sample_buffers(
               perGpuData, *renderFbo, width, height);
 
-          // add pass
-          // TODO(scb): replace individual id buffers with IdBufferTuple
-          rawDataRtn->addColorRenderPass(passCnt,
-                                         width,
-                                         height,
-                                         4,
-                                         renderFbo->getNumSamples(),
-                                         pixels,
-                                         std::get<0>(id_buffers),
-                                         std::get<1>(id_buffers),
-                                         std::get<2>(id_buffers));
+          rawDataRtn->addColorRenderPass(
+              passCnt, width, height, 4, renderFbo->getNumSamples(), pixels, id_buffers);
         } else {
-          //
-          // AA off
-          //
+          // Multi-sampling off
 
-          // get IDs
           if (doHitTest) {
             id_buffers = renderFbo->readIdBuffers(width, height);
           }
 
-          // get color
           auto pixels = renderFbo->readColorBuffer(0, 0, width, height);
 
-          // add pass
-          // TODO(scb): replace individual id buffers with IdBufferTuple
-          rawDataRtn->addColorRenderPass(passCnt,
-                                         width,
-                                         height,
-                                         4,
-                                         1,
-                                         pixels,
-                                         std::get<0>(id_buffers),
-                                         std::get<1>(id_buffers),
-                                         std::get<2>(id_buffers));
+          rawDataRtn->addColorRenderPass(
+              passCnt, width, height, 4, 1, pixels, id_buffers);
         }
       }
       deviceContext->setClearColor(0, 0, 0, 0);
@@ -652,8 +542,8 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
         auto tx_width = tex_array->getWidth();
         auto tx_height = tex_array->getHeight();
         auto tx_depth = tex_array->getDepth();
-        CHECK(width <= tx_width && height <= tx_height)
-            << width << " > " << tx_width << " or " << height << " > " << tx_height;
+        CHECK_LE(width, tx_width);
+        CHECK_LE(height, tx_height);
         std::vector<uint32_t> tex_array_data(tx_width * tx_height * tx_depth);
         auto buffer_size = tx_width * tx_height * tx_depth * sizeof(uint32_t);
         tex_array->getPixels(PixelFormat::kR32UI, &tex_array_data[0], buffer_size);
@@ -670,7 +560,6 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
           }
         }
 
-        // TODO(scb): replace individual id buffers with IdBufferTuple
         rawDataRtn->addAccumulationRenderPass(pass_cnt,
                                               width,
                                               height,
@@ -678,12 +567,11 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
                                               tx_height,
                                               tx_depth,
                                               tex_array_data,
-                                              std::get<0>(id_buffers),
-                                              std::get<1>(id_buffers),
-                                              std::get<2>(id_buffers));
+                                              id_buffers);
       } else {
-        if (comp_fbo->getNumSamples() > 1) {  // AA on
-          // get IDs
+        if (comp_fbo->getNumSamples() > 1) {
+          // Multi-sampling on
+
           if (doHitTest) {
             // BLIT the single-sample IDs to the AA FBO
             comp_fbo->blitToFramebuffer(*aaFbo, 0, 0, width, height, false, true, false);
@@ -691,41 +579,22 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
             id_buffers = aaFbo->readIdBuffers(width, height);
           }
 
-          // get color
           auto pixels = get_concatenated_color_sample_buffers(
               compGpuData, *comp_fbo, width, height);
 
-          // add pass
-          // TODO(scb): replace individual id buffers with IdBufferTuple
-          rawDataRtn->addColorRenderPass(pass_cnt,
-                                         width,
-                                         height,
-                                         4,
-                                         comp_fbo->getNumSamples(),
-                                         pixels,
-                                         std::get<0>(id_buffers),
-                                         std::get<1>(id_buffers),
-                                         std::get<2>(id_buffers));
-        } else {  // AA off
-          // get IDs
+          rawDataRtn->addColorRenderPass(
+              pass_cnt, width, height, 4, comp_fbo->getNumSamples(), pixels, id_buffers);
+        } else {
+          // Multi-sampling off
+
           if (doHitTest) {
             id_buffers = comp_fbo->readIdBuffers(width, height);
           }
 
-          // get color
           auto pixels = comp_fbo->readColorBuffer(0, 0, width, height);
 
-          // add pass
-          // TODO(scb): replace individual id buffers in the with IdBufferTuple
-          rawDataRtn->addColorRenderPass(pass_cnt,
-                                         width,
-                                         height,
-                                         4,
-                                         1,
-                                         pixels,
-                                         std::get<0>(id_buffers),
-                                         std::get<1>(id_buffers),
-                                         std::get<2>(id_buffers));
+          rawDataRtn->addColorRenderPass(
+              pass_cnt, width, height, 4, 1, pixels, id_buffers);
         }
       }
       device_context.setClearColor(0, 0, 0, 0);
@@ -756,7 +625,7 @@ RawRenderData QueryRenderer::renderRawData() {
         // Single Gpu - no compositor
         // Setup everything and call renderPasses directly
         auto gpu_id = *used_gpus.begin();
-        auto const gpu_data = ctx_->getRootGpuCache().getGpuData(gpu_id);
+        auto const gpu_data = global_context_.getGpuData(gpu_id);
         const auto& device_context = gpu_data->getDeviceContext();
 
         auto render_fbo = gpu_data->getRenderFramebuffer();
@@ -778,10 +647,9 @@ RawRenderData QueryRenderer::renderRawData() {
         // multi-gpu, need to composite
         // Pass everything to the compositor, which will handle the call
         // to renderPasses
-        auto& qrm_root_cache = ctx_->getRootGpuCache();
         auto comp_gpu_data =
-            qrm_root_cache.getGpuData(qrm_root_cache.getCompositorGpuId());
-        auto compositor = qrm_root_cache.getCompositorPtr();
+            global_context_.getGpuData(global_context_.getCompositorGpuId());
+        auto compositor = global_context_.getCompositorPtr();
         CHECK(compositor);
 
         auto aa_fbo = comp_gpu_data->getAntiAliasingFramebuffer();
@@ -815,7 +683,9 @@ RawRenderData QueryRenderer::renderRawData() {
     }
     return raw_data_rtn;
   } catch (...) {
-    clearAll();
+    // TODO(scb): Clearing the context seems heavy handed but this is how it was
+    // previously handled. Is this required?
+    ctx_->clear();
     std::rethrow_exception(std::current_exception());
   }
 }
@@ -840,11 +710,10 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
     int num_gpus = used_gpus.size();
     if (num_gpus) {
       if (num_gpus > 1) {
-        auto& qrm_root_cache = ctx_->getRootGpuCache();
-        auto compositor = qrm_root_cache.getCompositorPtr();
+        auto compositor = global_context_.getCompositorPtr();
         CHECK(compositor);
         const auto& device_context = compositor->getDeviceContext();
-        auto comp_gpu_data = qrm_root_cache.getGpuData(device_context.getGpuId());
+        auto comp_gpu_data = global_context_.getGpuData(device_context.getGpuId());
         CHECK(comp_gpu_data);
 
         DeviceContext::ContextGuard ctx_guard(&device_context, true);
@@ -857,7 +726,7 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
           pixels = compositor->readColorBuffer(0, 0, width, height);
         }
       } else {
-        auto per_gpu_data = ctx_->getRootGpuCache().getGpuData(*used_gpus.begin());
+        auto per_gpu_data = global_context_.getGpuData(*used_gpus.begin());
         CHECK(per_gpu_data);
         const auto& deviceContext = per_gpu_data->getDeviceContext();
         auto aa_fbo = per_gpu_data->getAntiAliasingFramebuffer();
@@ -881,7 +750,9 @@ PngData QueryRenderer::renderToPng(int compressionLevel) {
     }
     return PngData(width, height, pixels, compressionLevel);
   } catch (...) {
-    clearAll();
+    // TODO(scb): Clearing the context seems heavy handed but this is how it was
+    // previously handled. Is this required?
+    ctx_->clear();
     std::rethrow_exception(std::current_exception());
   }
 }
@@ -900,9 +771,8 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
     ctx_->update();
 
     std::shared_ptr<unsigned char> pixels = nullptr;
-    auto& qrm_root_cache = ctx_->getRootGpuCache();
     auto& dist_compositor =
-        qrm_root_cache.getDistributedCompositor(ctx_->getShaderManager());
+        global_context_.getDistributedCompositor(ctx_->getShaderManager());
     const auto& device_context = dist_compositor.getDeviceContext();
 
     size_t width = ctx_->getWidth();
@@ -932,15 +802,16 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
       }
     }
 
-    setWidthHeight(width, height);
+    // TODO(scb): We REALLY need to clean up framebuffer size management
+    resizeFramebuffers(width, height);
+    // setWidthHeight(width, height);
     if (ctx_->doHitTest()) {
       ctx_->hit_test_buffers_->createPbo({device_context.getGpuId()}, width, height);
     }
 
     if (width > 0 && height > 0) {
       if (buffers.size()) {
-        auto const gpu_data =
-            ctx_->getRootGpuCache().getGpuData(device_context.getGpuId());
+        auto const gpu_data = global_context_.getGpuData(device_context.getGpuId());
         CHECK(gpu_data);
 
         DeviceContext::ContextGuard ctx_guard(&device_context,
@@ -982,66 +853,11 @@ PngData QueryRenderer::compositeRenderDataToPng(const std::vector<RawRenderData>
 
     return PngData(width, height, pixels, compressionLevel);
   } catch (...) {
-    clearAll();
+    // TODO(scb): Clearing the context seems heavy handed but this is how it was
+    // previously handled. Is this required?
+    ctx_->clear();
     std::rethrow_exception(std::current_exception());
   }
-}
-
-HitInfo QueryRenderer::getIdAt(size_t x, size_t y, size_t pixelRadius) {
-  try {
-    return ctx_->hit_test_buffers_->getIdAt(x, y, pixelRadius);
-  } catch (...) {
-    clearAll();
-    std::rethrow_exception(std::current_exception());
-  }
-}
-
-std::string QueryRenderer::getVegaTableNameFromIndex(const int8_t dataId) const {
-  if (dataId < 0 || static_cast<size_t>(dataId) >= ctx_->data_table_map_.size()) {
-    return "";
-  }
-
-  return ctx_->data_table_map_[dataId]->getName();
-}
-
-QueryDataTableBaseType QueryRenderer::getVegaTableTypeWithTableId(
-    const TableId tableId) const {
-  RUNTIME_EX_ASSERT(tableId != QueryResultCache::emptyTableId,
-                    "TableId " + std::to_string(tableId) + " is not a valid table id.");
-
-  // TODO(croot): improve the performance here with a different data structure
-  // for the data objects that is query-able by table id?
-  // I don't expect the number of tables in a vega to be very many, so just iterating
-  // over them all shouldn't be a big deal for now.
-  QueryDataTableBaseType base_type = QueryDataTableBaseType::UNSUPPORTED;
-  std::for_each(
-      ctx_->data_table_map_.begin(),
-      ctx_->data_table_map_.end(),
-      [&](const auto& dataTablePtr) {
-        auto sql_table = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(dataTablePtr);
-        if (sql_table && sql_table->getPrimaryTableId() == tableId) {
-          auto base_table = std::dynamic_pointer_cast<BaseQueryDataTable>(dataTablePtr);
-          CHECK(base_table);
-          if (base_type == QueryDataTableBaseType::UNSUPPORTED) {
-            base_type = base_table->getBaseType();
-          } else {
-            RUNTIME_EX_ASSERT(base_table->getBaseType() == base_type,
-                              std::string(ctx_->getRenderSession()) +
-                                  ": There is more than 1 table in the vega with the "
-                                  "same table id, but the tables have "
-                                  "differing table types. Cannot distinguish the table "
-                                  "type for table id " +
-                                  std::to_string(tableId));
-          }
-        }
-      });
-
-  RUNTIME_EX_ASSERT(base_type != QueryDataTableBaseType::UNSUPPORTED,
-                    std::string(ctx_->getRenderSession()) + ": The table id " +
-                        std::to_string(tableId) +
-                        " is not used by any of the vega tables.");
-
-  return base_type;
 }
 
 void QueryRenderer::applyProjectionTransforms() const {
@@ -1061,38 +877,13 @@ void QueryRenderer::applyProjectionTransforms() const {
 // catch the exception and gracefully stop the Render request.
 #ifdef HAVE_CUDA
       proj_ptr->applyProjectionTransformToData(
-          data_ptr, ctx_->getCudaMgr(), ctx_->getRootGpuCache(), mark->getCoordProps());
+          data_ptr, ctx_->getCudaMgr(), global_context_, mark->getCoordProps());
 #else
       THROW_RUNTIME_EX(
           "Spatial projection currently not supported in CUDA-disabled builds.");
 #endif  // HAVE_CUDA
     }
   }
-}
-
-size_t QueryRenderer::getNumTotalMarks() const {
-  return ctx_->getNumTotalMarks();
-}
-
-size_t QueryRenderer::getNumAggRenderableMarks() const {
-  return ctx_->getNumAggRenderableMarks();
-}
-
-size_t QueryRenderer::getNumSoloAggRenderableMarks() const {
-  return ctx_->getNumSoloAggRenderableMarks();
-}
-
-AggDataMap QueryRenderer::getAggDataMapAndClearOpp() const {
-  return ctx_->getAggDataMapAndClearOpp();
-}
-
-void QueryRenderer::setAggDataMap(const AggDataMap& mergedData) {
-  ctx_->setAggDataMap(mergedData,
-                      QueryRendererContext::DistribDataAggMode::kPostAggregation);
-}
-
-std::string QueryRenderer::serializeToVega() const {
-  return ctx_->serializeToVega();
 }
 
 }  // namespace QueryRenderer

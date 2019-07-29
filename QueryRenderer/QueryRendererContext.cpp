@@ -56,11 +56,13 @@ QueryRendererContext::~QueryRendererContext() {
   clear();
 }
 
-void QueryRendererContext::clear(bool preserveDimensions) {
-  if (!preserveDimensions) {
-    width_ = 0;
-    height_ = 0;
-  }
+void QueryRendererContext::clear() {
+  // clear dependent resources
+  hit_test_buffers_->releasePbo();
+  releaseLineOrPolyBuffers();
+  // clear internals
+  width_ = 0;
+  height_ = 0;
   data_table_map_.clear();
   projection_config_map_.clear();
   scale_config_map_.clear();
@@ -116,6 +118,10 @@ void QueryRendererContext::setWidthHeight(const size_t width, const size_t heigh
   auto projb = 2.0f / fheight;
   ::GfxDriver::Math::Matrix2d<float> tmp = {{{proja, 0, 0, projb, -1, -1}}};
   view_proj_matrix_ = tmp;
+
+  if (do_hit_test_) {
+    hit_test_buffers_->resize(width, height);
+  }
 }
 
 SessionId QueryRendererContext::getUserId() const {
@@ -138,10 +144,6 @@ size_t QueryRendererContext::numSamples() const {
 
 const rapidjson::Value* QueryRendererContext::getJsonCachePtr() const {
   return json_cache_.get();
-}
-
-QueryRenderCompositor* QueryRendererContext::getCompositorPtr() {
-  return getRootGpuCache().getCompositorPtr();
 }
 
 bool QueryRendererContext::hasDataTable(const std::string& tableName) const {
@@ -220,7 +222,7 @@ bool QueryRendererContext::isJSONCacheUpToDate(const rapidjson::Pointer& prevPat
 }
 
 JSONLocation QueryRendererContext::getJSONObj(const rapidjson::Pointer& objPath) {
-  return JSONLocation(getRenderSession(),
+  return JSONLocation(*render_session_,
                       json_cache_ ? GetValueByPointer(*json_cache_, objPath) : nullptr,
                       objPath);
 }
@@ -320,6 +322,118 @@ bool QueryRendererContext::drawMark(BaseMark& mark,
     return false;
   }
   return mark.draw(deviceContext, itr->second);
+}
+
+HitInfo QueryRendererContext::getIdAt(size_t x, size_t y, size_t pixelRadius) {
+  try {
+    return hit_test_buffers_->getIdAt(x, y, pixelRadius);
+  } catch (...) {
+    hit_test_buffers_->releasePbo();
+    releaseLineOrPolyBuffers();
+    clear();
+    std::rethrow_exception(std::current_exception());
+  }
+}
+
+std::string QueryRendererContext::getVegaTableNameFromIndex(const int8_t dataId) const {
+  if (dataId < 0 || static_cast<size_t>(dataId) >= data_table_map_.size()) {
+    return "";
+  }
+
+  return data_table_map_[dataId]->getName();
+}
+
+QueryDataTableBaseType QueryRendererContext::getVegaTableTypeWithTableId(
+    const TableId tableId) const {
+  RUNTIME_EX_ASSERT(tableId != QueryResultCache::emptyTableId,
+                    "TableId " + std::to_string(tableId) + " is not a valid table id.");
+
+  // TODO(croot): improve the performance here with a different data structure
+  // for the data objects that is query-able by table id?
+  // I don't expect the number of tables in a vega to be very many, so just iterating
+  // over them all shouldn't be a big deal for now.
+  QueryDataTableBaseType base_type = QueryDataTableBaseType::UNSUPPORTED;
+  std::for_each(
+      data_table_map_.begin(), data_table_map_.end(), [&](const auto& dataTablePtr) {
+        auto sql_table = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(dataTablePtr);
+        if (sql_table && sql_table->getPrimaryTableId() == tableId) {
+          auto base_table = std::dynamic_pointer_cast<BaseQueryDataTable>(dataTablePtr);
+          CHECK(base_table);
+          if (base_type == QueryDataTableBaseType::UNSUPPORTED) {
+            base_type = base_table->getBaseType();
+          } else {
+            RUNTIME_EX_ASSERT(base_table->getBaseType() == base_type,
+                              std::string(*render_session_) +
+                                  ": There is more than 1 table in the vega with the "
+                                  "same table id, but the tables have "
+                                  "differing table types. Cannot distinguish the table "
+                                  "type for table id " +
+                                  std::to_string(tableId));
+          }
+        }
+      });
+
+  RUNTIME_EX_ASSERT(base_type != QueryDataTableBaseType::UNSUPPORTED,
+                    std::string(*render_session_) + ": The table id " +
+                        std::to_string(tableId) +
+                        " is not used by any of the vega tables.");
+
+  return base_type;
+}
+
+void QueryRendererContext::setQueryExecutionParams(
+    Executor* executor,
+    QueryParseCB parseFunc,
+    QueryExecCB execFunc,
+    std::shared_ptr<RenderQueryExecuteTimer>& renderTimer,
+    const int16_t nodeIdx) {
+  executor_ = executor;
+  parse_func_ = parseFunc;
+  exec_func_ = execFunc;
+  render_timer_ = renderTimer;
+
+  CHECK(nodeIdx >= QueryRenderManager::NON_DISTRIBUTED_NODE_IDX &&
+        nodeIdx <= QueryRenderManager::AGGREGATOR_NODE_IDX);
+  node_index_ = nodeIdx;
+}
+
+void QueryRendererContext::unsetQueryExecutionParams() {
+  executor_ = nullptr;
+  exec_func_ = nullptr;
+  render_timer_ = nullptr;
+  node_index_ = -1;
+
+  releaseLineOrPolyBuffers();
+
+  // TODO(croot): We could add a method to RowSetMemoryOwner to clear out everything
+  // but the data needed for string dictionary proxies and clear out that data
+  // here. RowSetMemoryOwner objects are being held onto by BaseQueryDataTableSQLJSON
+  // objects to handle dictionary string id lookups later on, so there's no need
+  // for the other data anymore
+}
+
+void QueryRendererContext::releaseLineOrPolyBuffers() {
+  // first tell all the data tables to release their shared ptrs to any
+  // line/poly buffers, so that they are then ONLY owned by their pools
+  for (auto data : data_table_map_) {
+    auto line_data = std::dynamic_pointer_cast<SqlQueryLineDataTableJSON>(data);
+    if (line_data) {
+      line_data->_cleanupGpuResources();
+    } else {
+      auto poly_data = std::dynamic_pointer_cast<SqlQueryPolyDataTableJSON>(data);
+      if (poly_data) {
+        poly_data->_cleanupGpuResources();
+      }
+    }
+  }
+
+  // then actually inactivate the buffer resources via their pools
+  // and forget the buffer pointers completely
+  auto& qrm_per_gpu_data = qrm_gpu_cache_.getRootPerGpuData();
+  for (auto& gpu_data : qrm_per_gpu_data) {
+    DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), false);
+    gpu_data->releaseLineAndPolyBuffers();
+  }
 }
 
 namespace {

@@ -104,9 +104,7 @@ RawPassData::RawPassData(const int width,
                          const int numPixelChannels,
                          const int numPixelSamples,
                          const std::shared_ptr<unsigned char>& inPixels,
-                         const std::shared_ptr<uint32_t>& inRowIdsA,
-                         const std::shared_ptr<uint32_t>& inRowIdsB,
-                         const std::shared_ptr<int32_t>& inTableIds)
+                         const QueryFramebuffer::IdBufferTuple& inIdBuffers)
     : numPixelChannels(numPixelChannels), numPixelSamples(numPixelSamples) {
   const auto numPixels = width * height * numPixelChannels * numPixelSamples;
 
@@ -125,7 +123,7 @@ RawPassData::RawPassData(const int width,
   });
   LOG(INFO) << "Compress Pixels: " << time_to_compress << "ms, Ratio " << ratio;
 #endif
-  _initIdData(width, height, inRowIdsA, inRowIdsB, inTableIds);
+  _initIdData(width, height, inIdBuffers);
 }
 
 RawPassData::RawPassData(const int width,
@@ -134,9 +132,7 @@ RawPassData::RawPassData(const int width,
                          const int dataHeight,
                          const int dataDepth,
                          const std::vector<uint32_t>& inAccumData,
-                         const std::shared_ptr<uint32_t>& inRowIdsA,
-                         const std::shared_ptr<uint32_t>& inRowIdsB,
-                         const std::shared_ptr<int32_t>& inTableIds)
+                         const QueryFramebuffer::IdBufferTuple& inIdBuffers)
     : numPixelChannels(0), numPixelSamples(0) {
   const auto numIds = width * height * dataDepth;
   const auto fullBytes = numIds * sizeof(uint32_t);
@@ -163,32 +159,33 @@ RawPassData::RawPassData(const int width,
 
   accumData.resize(updated_len);
 
-  _initIdData(width, height, inRowIdsA, inRowIdsB, inTableIds);
+  _initIdData(width, height, inIdBuffers);
 }
 
 void RawPassData::_initIdData(const int width,
                               const int height,
-                              const std::shared_ptr<uint32_t>& inRowIdsA,
-                              const std::shared_ptr<uint32_t>& inRowIdsB,
-                              const std::shared_ptr<int32_t>& inTableIds) {
+                              const QueryFramebuffer::IdBufferTuple& inIdBuffers) {
   const auto numId = width * height;
   const auto idBytes = numId * sizeof(uint32_t);
   const auto compressor = BloscCompressor::getCompressor();
-  if (inRowIdsA) {
+  auto in_row_ids_a = std::get<0>(inIdBuffers).get();
+  auto in_row_ids_b = std::get<1>(inIdBuffers).get();
+  auto in_table_ids = std::get<2>(inIdBuffers).get();
+  if (in_row_ids_a) {
     rowIdsA.resize(idBytes);
     const auto compressedRowIdA_len =
-        compressor->compressOrMemcpy((uint8_t*)inRowIdsA.get(), &rowIdsA[0], idBytes, 0);
+        compressor->compressOrMemcpy((uint8_t*)in_row_ids_a, &rowIdsA[0], idBytes, 0);
     rowIdsA.resize(compressedRowIdA_len);
 
     tableIds.resize(idBytes);
-    const auto compressedTableId_len = compressor->compressOrMemcpy(
-        (uint8_t*)inTableIds.get(), &tableIds[0], idBytes, 0);
+    const auto compressedTableId_len =
+        compressor->compressOrMemcpy((uint8_t*)in_table_ids, &tableIds[0], idBytes, 0);
     tableIds.resize(compressedTableId_len);
 
-    if (inRowIdsB) {
+    if (in_row_ids_b) {
       rowIdsB.resize(idBytes);
-      const auto compressedRowIdsB_len = compressor->compressOrMemcpy(
-          (uint8_t*)inRowIdsB.get(), &rowIdsB[0], idBytes, 0);
+      const auto compressedRowIdsB_len =
+          compressor->compressOrMemcpy((uint8_t*)in_row_ids_b, &rowIdsB[0], idBytes, 0);
       rowIdsB.resize(compressedRowIdsB_len);
     } else {
       rowIdsB.clear();
@@ -331,22 +328,15 @@ void RawRenderData::addColorRenderPass(const int passIdx,
                                        const int numPixelChannels,
                                        const int numPixelSamples,
                                        const std::shared_ptr<unsigned char>& inPixels,
-                                       const std::shared_ptr<uint32_t>& inRowIdsA,
-                                       const std::shared_ptr<uint32_t>& inRowIdsB,
-                                       const std::shared_ptr<int32_t>& inTableIds) {
+                                       const QueryFramebuffer::IdBufferTuple& idBuffers) {
   CHECK(passData.find(passIdx) == passData.end())
       << "Pass index " << passIdx << " already exists.";
   CHECK(passWidth == width && passHeight == height);
-  passData.emplace(std::piecewise_construct,
-                   std::forward_as_tuple(passIdx),
-                   std::forward_as_tuple(width,
-                                         height,
-                                         numPixelChannels,
-                                         numPixelSamples,
-                                         inPixels,
-                                         inRowIdsA,
-                                         inRowIdsB,
-                                         inTableIds));
+  passData.emplace(
+      std::piecewise_construct,
+      std::forward_as_tuple(passIdx),
+      std::forward_as_tuple(
+          width, height, numPixelChannels, numPixelSamples, inPixels, idBuffers));
 }
 
 void RawRenderData::addCompressedColorRenderPass(const int passIdx,
@@ -384,23 +374,15 @@ void RawRenderData::addAccumulationRenderPass(
     const int dataHeight,
     const int dataDepth,
     const std::vector<uint32_t>& inAccumData,
-    const std::shared_ptr<uint32_t>& inRowIdsA,
-    const std::shared_ptr<uint32_t>& inRowIdsB,
-    const std::shared_ptr<int32_t>& inTableIds) {
+    const QueryFramebuffer::IdBufferTuple& idBuffers) {
   CHECK(passData.find(passIdx) == passData.end())
       << "Pass index " << passIdx << " already exists.";
   CHECK(passWidth == width && passHeight == height);
-  passData.emplace(std::piecewise_construct,
-                   std::forward_as_tuple(passIdx),
-                   std::forward_as_tuple(width,
-                                         height,
-                                         dataWidth,
-                                         dataHeight,
-                                         dataDepth,
-                                         inAccumData,
-                                         inRowIdsA,
-                                         inRowIdsB,
-                                         inTableIds));
+  passData.emplace(
+      std::piecewise_construct,
+      std::forward_as_tuple(passIdx),
+      std::forward_as_tuple(
+          width, height, dataWidth, dataHeight, dataDepth, inAccumData, idBuffers));
 }
 
 void RawRenderData::addCompressedAccumulationRenderPass(const int passIdx,

@@ -15,6 +15,14 @@ class CudaMgr;
 
 namespace QueryRenderer {
 
+// TODO(scb): Consider other approaches to the single vs multi-gpu branching,
+// using interface classes or templates. This class is likely to have
+// a Vulkan implementation too, so we'd end up with something like:
+// IRenderer > GLRendererBase > GLRendererSingle / GLRendererMulti
+// IRenderer > VKRendererBase > VKRendererSingle / VKRendererMulti
+// which seems a bit excessive?
+// TODO(scb): Regardless of the above, this MUST be renamed, since
+// a class with the same name as the namespace it resides in is incorrect.
 class QueryRenderer {
  public:
   explicit QueryRenderer(CudaMgr_Namespace::CudaMgr* cudaMgr,
@@ -23,26 +31,15 @@ class QueryRenderer {
                          GfxDriver::ShaderManager& shaderMgr,
                          const bool doHitTest = false,
                          const bool doDepthTest = false) noexcept;
-  ~QueryRenderer();
+  ~QueryRenderer() = default;
 
-  // Resizes framebuffers and hit test buffers.
-  // TODO(scb): argument to be made for QRC owning the public API
-  // for this function.
-  void setWidthHeight(size_t width, size_t height);
+  // TEMPORARY ACCESSOR (scb)
+  // This only exists to help bridge to detaching QRC from this class and
+  // changing RenderSession to store a QueryRendererContext instead of
+  // a QueryRenderer
+  QueryRendererContext& getQueryRendererContext() const { return *ctx_; }
 
-  void setJSONConfig(const std::string& configJSON, bool forceUpdate = false);
-
-  //
-  // Executor interaction
-  //
-  void setQueryExecutionParams(Executor* executor,
-                               QueryParseCB parseFunc,
-                               QueryExecCB execFunc,
-                               std::shared_ptr<RenderQueryExecuteTimer>& renderTimer,
-                               const int16_t node_idx = -1);
-  void unsetQueryExecutionParams();
-
-  void applyProjectionTransforms() const;
+  void setJSONConfig(const std::string& configJSON);
 
   //
   // Rendering
@@ -52,9 +49,13 @@ class QueryRenderer {
   RawRenderData renderRawData();
 
   // Local rendering entry point (single or multi-gpu)
+  // TODO: std::optional<int> compressionLevel
   PngData renderToPng(int compressionLevel = -1);
 
   // Primary rendering loop
+  // TODO(scb): This is static so that eglCompositor can call it without a pointer
+  // to a specific renderer instance. Once we have renderer singleton(s) then it
+  // can be changed
   static void renderPasses(const QueryRendererContext& ctx,
                            const std::set<GpuId>& usedGpus,
                            PerPassGpuCBFunc perPassGpuCB,
@@ -64,37 +65,17 @@ class QueryRenderer {
   PngData compositeRenderDataToPng(const std::vector<RawRenderData>& buffers,
                                    int compressionLevel);
 
-  //
-  // Hit testing
-  //
-  HitInfo getIdAt(size_t x, size_t y, size_t pixelRadius = 0);
-  std::string getVegaTableNameFromIndex(const int8_t dataId) const;
-  QueryDataTableBaseType getVegaTableTypeWithTableId(const TableId tableId) const;
-
-  // called by LeafAggregator.cpp - should be using QRC?
-  size_t getNumTotalMarks() const;
-  size_t getNumAggRenderableMarks() const;
-  size_t getNumSoloAggRenderableMarks() const;
-
-  AggDataMap getAggDataMapAndClearOpp() const;
-  void setAggDataMap(const AggDataMap& mergedData);
-
-  // Vega serialization
-  std::string serializeToVega() const;
+  void applyProjectionTransforms() const;
 
  private:
-  // Rendered 'scene' for this render session. This should be safely removable.
+  RootCache& global_context_;
+
+  // Rendered 'scene' for this render session.
+  // TODO(scb) move to RenderSession (replacing this class)
   QueryRendererContextUqPtr ctx_;
 
-  void clearAll(bool preserveDimensions = false);
-
-  void initFromJSON(const std::string& configJSON, bool forceUpdate = false);
   void resizeFramebuffers(int width, int height);
-
-  void releaseLineOrPolyBuffers();
-
   void render(const std::set<GpuId>& usedGpus);
-
   QueryFramebuffer* runAntialiasingPass(RootPerGpuData* gpuData,
                                         QueryFramebuffer& rndrFbo);
 };

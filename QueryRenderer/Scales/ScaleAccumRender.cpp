@@ -633,7 +633,7 @@ void ScaleAccumRender::preRender(const GpuId& gpuId) {
   CHECK(itr != _perGpuData.end()) << "GpuId: " << gpuId;
 
   uint32_t textureArraySize = _getNumTextures();
-  auto compositorPtr = _ctx.getCompositorPtr();
+  auto compositorPtr = _ctx.getRootGpuCache().getCompositorPtr();
   auto& txPool = itr->second.getAccumTxPool(compositorPtr);
 
   CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 0u) << "GpuId: " << gpuId;
@@ -645,7 +645,7 @@ void ScaleAccumRender::postRender(const GpuId& gpuId) {
   auto itr = _perGpuData.find(gpuId);
   CHECK(itr != _perGpuData.end()) << "GpuId: " << gpuId;
 
-  auto compositorPtr = _ctx.getCompositorPtr();
+  auto compositorPtr = _ctx.getRootGpuCache().getCompositorPtr();
   auto& txPool = itr->second.getAccumTxPool(compositorPtr);
   txPool.setAccumTxInactive(itr->second.accumulatorTexPtrArray);
 
@@ -689,7 +689,7 @@ void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
   Texture2d* extentTx = nullptr;
   if (_type == AccumulatorType::kDensity &&
       (_findMinDensity || _findMaxDensity || _findStdDev)) {
-    auto compositorPtr = _ctx.getCompositorPtr();
+    auto compositorPtr = _ctx.getRootGpuCache().getCompositorPtr();
     auto& accumPool = itr->second.getAccumTxPool(compositorPtr);
 
     // there should only be 1 accumulation texture when the accumulation
@@ -788,7 +788,7 @@ void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
   gl_context->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
 
   if (extentTx) {
-    auto compositorPtr = _ctx.getCompositorPtr();
+    auto compositorPtr = _ctx.getRootGpuCache().getCompositorPtr();
     auto& accumTxPool = itr->second.getAccumTxPool(compositorPtr);
     accumTxPool.setExtentsTxInactive(extentTx);
   }
@@ -965,7 +965,7 @@ void ScaleAccumRender::_clearResources() {
   for (auto& gpuData : _perGpuData) {
     if (gpuData.second.accumulatorTexPtrArray.size() && gpuData.second.hasAccumTxPool()) {
       ctx_guard.activate(&gpuData.second.getDeviceContext());
-      auto compositorPtr = _ctx.getCompositorPtr();
+      auto compositorPtr = _ctx.getRootGpuCache().getCompositorPtr();
       auto& accumTxPool = gpuData.second.getAccumTxPool(compositorPtr);
       accumTxPool.setAccumTxInactive(gpuData.second.accumulatorTexPtrArray);
     }

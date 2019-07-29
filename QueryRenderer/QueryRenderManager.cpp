@@ -1,5 +1,6 @@
 #include "QueryRenderManager.h"
 #include "QueryRenderer.h"
+#include "QueryRendererContext.h"
 #include "RenderCmdQueue.h"
 #include "Utils/TimeUtils.h"
 
@@ -1568,7 +1569,7 @@ void QueryRenderManager::releaseLineTableInSituBuffersForRendering(
 //
 
 void QueryRenderManager::_configureRenderInternal(const std::string& jsonDocumentStr) {
-  _activeItr->renderer->setJSONConfig(jsonDocumentStr, false);
+  _activeItr->renderer->setJSONConfig(jsonDocumentStr);
 }
 
 size_t QueryRenderManager::getNumGpus() const {
@@ -1639,7 +1640,7 @@ RenderRequestInfo QueryRenderManager::_executeRender(
 void QueryRenderManager::_cleanupDistributedRender(const RenderSession& render_session) {
   _validateRenderSessionIterator(render_session);
   _rndrCmdQueue->submit([&] {
-    _activeItr->renderer->unsetQueryExecutionParams();
+    _activeItr->renderer->getQueryRendererContext().unsetQueryExecutionParams();
     _resetQueryResultBuffers();
   });
 }
@@ -1659,7 +1660,7 @@ void QueryRenderManager::_setDistributedExecutionParamsInternal(
       _addRenderSessionInternal(render_session, doHitTest, doDepthTest);
     }
     _setActiveRenderSessionInternal(*render_session);
-    _activeItr->renderer->setQueryExecutionParams(
+    _activeItr->renderer->getQueryRendererContext().setQueryExecutionParams(
         executor, queryParseFunc, queryExecFunc, renderTimerPtr, nodeIdx);
   });
 }
@@ -1682,14 +1683,17 @@ AggDataMap QueryRenderManager::_getDistributedMergeData(
     const RenderSession& render_session) const {
   // SEE NOTE in _executeDistributedParseInternal about locking
   _validateRenderSessionIterator(render_session);
-  return _activeItr->renderer->getAggDataMapAndClearOpp();
+  return _activeItr->renderer->getQueryRendererContext().getAggDataMapAndClearOpp();
 }
 
 void QueryRenderManager::_setDistributedMergeData(const RenderSession& render_session,
                                                   const AggDataMap& mergedData) {
   // SEE NOTE in _executeDistributedParseInternal about locking
   _validateRenderSessionIterator(render_session);
-  _rndrCmdQueue->submit([&] { _activeItr->renderer->setAggDataMap(mergedData); });
+  _rndrCmdQueue->submit([&] {
+    _activeItr->renderer->getQueryRendererContext().setAggDataMap(
+        mergedData, QueryRendererContext::DistribDataAggMode::kPostAggregation);
+  });
 }
 
 RenderRequestInfo QueryRenderManager::_executeDistributedRenderInternal(
@@ -1737,7 +1741,7 @@ PngData QueryRenderManager::_executeDistributedCompositeRenderInternal(
 std::string QueryRenderManager::_getDistributedVegaSerialization(
     const RenderSession& render_session) const {
   _validateRenderSessionIterator(render_session);
-  return _activeItr->renderer->serializeToVega();
+  return _activeItr->renderer->getQueryRendererContext().serializeToVega();
 }
 
 RenderRequestInfo QueryRenderManager::runCustomRenderRequest(
@@ -1762,7 +1766,7 @@ RenderRequestInfo QueryRenderManager::runCustomRenderRequest(
         }
         _setActiveRenderSessionInternal(*renderInfo->render_session);
 
-        _activeItr->renderer->setQueryExecutionParams(
+        _activeItr->renderer->getQueryRendererContext().setQueryExecutionParams(
             executor, queryParseFunc, queryExecFunc, renderTimerPtr, nodeIdx);
         _executeVegaParse(jsonStr, renderInfo, renderTimerPtr);
         rtn =
@@ -1770,7 +1774,7 @@ RenderRequestInfo QueryRenderManager::runCustomRenderRequest(
       },
       [this] {
         if (_activeItr != _rendererMap.end()) {
-          _activeItr->renderer->unsetQueryExecutionParams();
+          _activeItr->renderer->getQueryRendererContext().unsetQueryExecutionParams();
         }
         _resetQueryResultBuffers();
       });
@@ -1851,7 +1855,7 @@ std::string QueryRenderManager::serializeToVega(
     _rndrCmdQueue->submit([&] { _setActiveRenderSessionInternal(render_session); });
   }
 
-  return _activeItr->renderer->serializeToVega();
+  return _activeItr->renderer->getQueryRendererContext().serializeToVega();
 }
 
 std::tuple<int32_t, int64_t, std::string, int16_t>
@@ -1864,8 +1868,8 @@ QueryRenderManager::getIdAt(size_t x, size_t y, size_t pixelRadius) {
                     "requesting pixel data.");
 
   HitInfo hitInfo;
-  _rndrCmdQueue->submit(
-      [&] { hitInfo = _activeItr->renderer->getIdAt(x, y, pixelRadius); });
+  auto& render_context = _activeItr->renderer->getQueryRendererContext();
+  _rndrCmdQueue->submit([&] { hitInfo = render_context.getIdAt(x, y, pixelRadius); });
 
   // since ids go from 0 to numitems-1 and we're storing the ids as uints, we set a 0 in
   // the id buffers for pixels without hit-test data, and all other rowids are offset by 1
@@ -1874,7 +1878,7 @@ QueryRenderManager::getIdAt(size_t x, size_t y, size_t pixelRadius) {
   auto rtnRowId = static_cast<int64_t>(hitInfo.rowId) - 1;
   auto idx = static_cast<int8_t>(hitInfo.vegaDataId) - 1;
   auto nodeIdx = hitInfo.nodeIdx - 1;
-  std::string vega_table_name = _activeItr->renderer->getVegaTableNameFromIndex(idx);
+  std::string vega_table_name = render_context.getVegaTableNameFromIndex(idx);
   _updateActiveLastRenderTime();
 
   return std::make_tuple(rtnTableId, rtnRowId, vega_table_name, nodeIdx);
@@ -1886,8 +1890,8 @@ bool QueryRenderManager::isPolyQueryCache(const TableId tableId) const {
                     "getIdAt(): There is no active render_session. Must set an active "
                     "render_session before "
                     "requesting table info.");
-  return _activeItr->renderer->getVegaTableTypeWithTableId(tableId) ==
-         QueryDataTableBaseType::POLY;
+  return _activeItr->renderer->getQueryRendererContext().getVegaTableTypeWithTableId(
+             tableId) == QueryDataTableBaseType::POLY;
 }
 
 HitTestCacheResults QueryRenderManager::getQueryCacheResults(

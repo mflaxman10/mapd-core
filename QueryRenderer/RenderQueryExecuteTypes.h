@@ -5,6 +5,7 @@
 #include <Catalog/TableDescriptor.h>
 #include <QueryEngine/Descriptors/RowSetMemoryOwner.h>
 #include <QueryEngine/TargetMetaInfo.h>
+#include "Rendering/QueryFramebuffer.h"
 #include "Types.h"
 #include "Utils/AnyDataType.h"
 #include "Utils/RapidJSONUtils.h"
@@ -265,6 +266,7 @@ using QueryExecCB = std::function<RenderQueryExecuteData(RenderQueryExecuteTimer
                                                          const RenderQuerySpecialtyType,
                                                          bool)>;
 
+// Compressed data
 struct RawPassData {
   int numPixelChannels;
   int numPixelSamples;
@@ -282,9 +284,7 @@ struct RawPassData {
               const int numPixelChannels,
               const int numPixelSamples,
               const std::shared_ptr<unsigned char>& inPixels,
-              const std::shared_ptr<uint32_t>& inRowIdsA,
-              const std::shared_ptr<uint32_t>& inRowIdsB,
-              const std::shared_ptr<int32_t>& inTableIds);
+              const QueryFramebuffer::IdBufferTuple& idBuffers);
 
   RawPassData(const int width,
               const int height,
@@ -307,9 +307,7 @@ struct RawPassData {
               const int dataHeight,
               const int dataDepth,
               const std::vector<uint32_t>& inAccumData,
-              const std::shared_ptr<uint32_t>& inRowIdsA,
-              const std::shared_ptr<uint32_t>& inRowIdsB,
-              const std::shared_ptr<int32_t>& inTableIds);
+              const QueryFramebuffer::IdBufferTuple& idBuffers);
 
   RawPassData(const int width,
               const int height,
@@ -346,9 +344,7 @@ struct RawPassData {
  private:
   void _initIdData(const int width,
                    const int height,
-                   const std::shared_ptr<uint32_t>& inRowIdsA,
-                   const std::shared_ptr<uint32_t>& inRowIdsB,
-                   const std::shared_ptr<int32_t>& inTableIds);
+                   const QueryFramebuffer::IdBufferTuple& idBuffers);
 };
 
 struct RawRenderData {
@@ -369,9 +365,7 @@ struct RawRenderData {
                           const int numPixelChannels,
                           const int numPixelSamples,
                           const std::shared_ptr<unsigned char>& inPixels,
-                          const std::shared_ptr<uint32_t>& inRowIdsA = nullptr,
-                          const std::shared_ptr<uint32_t>& inRowIdsB = nullptr,
-                          const std::shared_ptr<int32_t>& inTableIds = nullptr);
+                          const QueryFramebuffer::IdBufferTuple& idBuffers);
 
   void addCompressedColorRenderPass(const int passIdx,
                                     const int passWidth,
@@ -390,9 +384,7 @@ struct RawRenderData {
                                  const int dataHeight,
                                  const int dataDepth,
                                  const std::vector<uint32_t>& inAccumData,
-                                 const std::shared_ptr<uint32_t>& inRowIdsA = nullptr,
-                                 const std::shared_ptr<uint32_t>& inRowIdsB = nullptr,
-                                 const std::shared_ptr<int32_t>& inTableIds = nullptr);
+                                 const QueryFramebuffer::IdBufferTuple& idBuffers);
 
   void addCompressedAccumulationRenderPass(const int passIdx,
                                            const int passWidth,

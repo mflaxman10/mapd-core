@@ -12,7 +12,7 @@ class VegaParser {
   VegaParser(QueryRendererContext& ctx);
   ~VegaParser() = default;
 
-  void parse(const std::string& configJSON, bool forceUpdate);
+  void parse(const std::string& configJSON);
 
   VegaParser() = delete;
   VegaParser(const VegaParser&) = delete;

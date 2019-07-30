@@ -41,7 +41,13 @@ QueryRenderer::QueryRenderer(CudaMgr_Namespace::CudaMgr* cudaMgr,
   CHECK(ctx_);
 }
 
+// TODO(scb): move to RootCache?
 void QueryRenderer::resizeFramebuffers(int width, int height) {
+  // Fix for [BE-3904] Right column of pixels incorrect with tight fitting framebuffers
+  // This guarantees we have a 1 pixel pad on the right edge. Bottom edges don't seem
+  // to be impacted.
+  width++;
+
   auto& qrm_root_per_gpu_data = global_context_.getRootPerGpuData();
 
   // for EGL compositing to work, the compositor needs to be

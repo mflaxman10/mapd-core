@@ -1365,8 +1365,13 @@ void MapDRenderHandler::get_result_row_for_pixel(
           // NOTE: we're grabbing the result set with the
           // appropriate geo return type (if results have geo)
           // TODO(croot): handle other geo return types here, such as geojson
+
+          // NOTE(scb): removed GeoReturnType since we are always passed WktString and it
+          // was forcing inclusion of the massive ResultSet.h in QueryRenderManager.h just
+          // to get the enum declaration! In the future if we need this enum it needs to
+          // be handled differently.
           auto hittest_cache_results = render_manager_->getQueryCacheResults(
-              cat, table_id, row_id, ResultSet::GeoReturnType::WktString);
+              cat, table_id, row_id /*, ResultSet::GeoReturnType::WktString*/);
 
           // TODO(croot): use c++17 structured bindings to flatten this
           auto& query_str = hittest_cache_results.query_str;

@@ -1,3 +1,4 @@
+#include "Cache/ResultCache.h"
 #include "Data/BaseQueryDataTable.h"
 #include "Marks/BaseMark.h"
 #include "Projections/Projection.h"
@@ -345,7 +346,7 @@ std::string QueryRendererContext::getVegaTableNameFromIndex(const int8_t dataId)
 
 QueryDataTableBaseType QueryRendererContext::getVegaTableTypeWithTableId(
     const TableId tableId) const {
-  RUNTIME_EX_ASSERT(tableId != QueryResultCache::emptyTableId,
+  RUNTIME_EX_ASSERT(tableId != QueryResultCache::empty_table_id,
                     "TableId " + std::to_string(tableId) + " is not a valid table id.");
 
   // TODO(croot): improve the performance here with a different data structure

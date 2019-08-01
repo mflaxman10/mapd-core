@@ -10,11 +10,14 @@
 #include "RootCache.h"
 #include "Types.h"
 
+#include "QueryRenderer/Data/QueryLineDataTable.h"
+
 #include <boost/multi_index/composite_key.hpp>
 
 class Executor;
 class RenderInfo;
 class LeafAggregator;
+class RowSetMemoryOwner;
 
 namespace QueryRenderer {
 
@@ -201,12 +204,12 @@ class QueryRenderManager {
 
   void bufferLineData(
       const std::string& vega_data_table_name,
-      const std::vector<::QueryRenderer::SqlQueryLineJSONParser::LineDrawBufferData>&
+      const std::vector<SqlQueryLineJSONParser::LineDrawBufferData>&
           lineDrawBufferDataVec,
-      const ::QueryRenderer::QueryDataLayout::LayoutType& vertex_layout,
+      const QueryDataLayout::LayoutType& vertex_layout,
       const std::unique_ptr<char[]>& renderQueryResultData,
       const size_t numRenderDataBytes,
-      const ::QueryRenderer::LineTableByteData& lineByteData,
+      const LineTableByteData& lineByteData,
       const std::vector<::GfxDriver::GL::IndirectDrawVertexData>& indvboData,
       const std::vector<::GfxDriver::GL::IndirectDrawIndexData>& indiboData,
       const QueryDataLayoutShPtr& ssboLayoutPtr,
@@ -271,11 +274,14 @@ class QueryRenderManager {
 
   bool isPolyQueryCache(const TableId tableId) const;
 
+  // NOTE(scb): removed GeoReturnType since we are always passed WktString and it was
+  // forcing inclusion of the massive ResultSet.h just to get the enum declaration! In the
+  // future if we need this enum it needs to be handled differently.
   HitTestCacheResults getQueryCacheResults(
       const Catalog_Namespace::Catalog& cat,
       const TableId table_id,
-      const int64_t rowid_to_unpack,
-      const ResultSet::GeoReturnType geo_return_type) const;
+      const int64_t rowid_to_unpack/*,
+      const ResultSet::GeoReturnType geo_return_type*/) const;
 
   /**
    * Utility functions to clear gpu/cpu memory as much as possible

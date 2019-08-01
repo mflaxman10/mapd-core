@@ -1,8 +1,11 @@
 #include "BaseQueryDataTable.h"
-#include "../QueryRendererContext.h"
-#include "../RootCache.h"
-#include "QueryRenderer/Utils/RapidJSONUtils.h"
 #include "Utils.h"
+
+#include "QueryRenderer/Cache/ResultCache.h"
+#include "QueryRenderer/QueryDataLayout.h"
+#include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/RootCache.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 #include <Shared/StringTransform.h>
 
@@ -28,14 +31,14 @@ bool BaseQueryDataTableJSON::updateFromJSONObj(const JSONLocation& json_loc) {
 
 int32_t BaseQueryDataTableSQL::getPrimaryTableId() const {
   CHECK(_allTableInfo);
-  return (_queryCachePtr ? _queryCachePtr->tableId
+  return (_queryCachePtr ? _queryCachePtr->table_id
                          : (_allTableInfo->phys_tables.size()
                                 ? _allTableInfo->phys_tables[0].table_id
-                                : QueryResultCache::emptyTableId));
+                                : QueryResultCache::empty_table_id));
 }
 
 const RowIdHitTestOffsetData* BaseQueryDataTableSQL::getRowIdOffsetData() const {
-  return _queryCachePtr ? _queryCachePtr->rowidOffsetData.get() : nullptr;
+  return _queryCachePtr ? _queryCachePtr->row_id_offset_data.get() : nullptr;
 }
 
 BaseQueryDataTableSQLJSON::BaseQueryDataTableSQLJSON(
@@ -113,7 +116,7 @@ void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const JSONLocation& json_loc,
     // TODO(croot): should we throw a deprecation warning? Also, remove support for this
     // very old poly structure
     _allTableInfo->phys_tables.emplace_back(
-        QueryResultCache::emptyTableId, db_table_loc.getString(), 0);
+        QueryResultCache::empty_table_id, db_table_loc.getString(), 0);
   }
   // TODO(croot): call the query parse cb to get at all the tables used in the query here?
 

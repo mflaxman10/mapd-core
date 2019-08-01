@@ -20,6 +20,10 @@ set(QUERY_RENDERER_SOURCES
   RenderSession.cpp
   ResourceTracking.cpp
 
+  Cache/PolyCache.cpp
+  Cache/ResultCache.cpp
+  Cache/RowIdHitTestOffsetData.cpp
+
   Data/BaseQueryDataTable.cpp
   Data/QueryDataTable.cpp
   Data/QueryPolyDataTable.cpp

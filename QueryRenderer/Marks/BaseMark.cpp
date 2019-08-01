@@ -1,15 +1,15 @@
 #include "BaseMark.h"
+#include "MarkProjectionShaderPolicy.h"
 #include "Utils.h"
 
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
 #include <GfxDriver/Resources/ResourceManager.h>
-
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
 
-#include "../Projections/Projection.h"
-#include "../Scales/Utils.h"
-#include "../Utils/ShaderUtils.h"
-#include "MarkProjectionShaderPolicy.h"
+#include "QueryRenderer/Cache/RowIdHitTestOffsetData.h"
+#include "QueryRenderer/Projections/Projection.h"
+#include "QueryRenderer/Scales/Utils.h"
+#include "QueryRenderer/Utils/ShaderUtils.h"
 
 #include <regex>
 

@@ -1,4 +1,6 @@
 #include "QueryRenderManager.h"
+#include "Cache/PolyCache.h"
+#include "Cache/ResultCache.h"
 #include "QueryRenderer.h"
 #include "QueryRendererContext.h"
 #include "RenderCmdQueue.h"
@@ -1907,8 +1909,8 @@ bool QueryRenderManager::isPolyQueryCache(const TableId tableId) const {
 HitTestCacheResults QueryRenderManager::getQueryCacheResults(
     const Catalog_Namespace::Catalog& cat,
     const TableId table_id,
-    const int64_t rowid_to_unpack,
-    const ResultSet::GeoReturnType geo_return_type) const {
+    const int64_t rowid_to_unpack/*,
+    const ResultSet::GeoReturnType geo_return_type*/) const {
   // Since ids go from 0 to numitems-1 and we store the ids as uints, we set a 0 in
   // the id buffers for pixels without hit-test data, and all other rowids are offset by
   // 1 in the shaders. That +1 offset should've been accounted for in
@@ -1922,7 +1924,7 @@ HitTestCacheResults QueryRenderManager::getQueryCacheResults(
   // manages the current per-user rendered id state. This offsetting logic can all be
   // handled there. See: https://jira.omnisci.com/browse/BE-3260
   auto rtn = _gpuCache.getRenderQueryCacheMap().getQueryCacheResults(
-      cat, table_id, rowid_to_unpack + 1, geo_return_type);
+      cat, table_id, rowid_to_unpack + 1 /*, geo_return_type*/);
 
   // Reapply the -1 offset now.
   auto rowid_offsetter = OffsetAllRowIds(-1);

@@ -85,25 +85,21 @@ std::string ProjHitTestColSqlBuilder::handleCast(const Analyzer::UOper& uoper,
                                                  const Analyzer::Expr& operand,
                                                  const std::string& operand_str) const {
   const auto& cast_type = uoper.get_type_info();
-  switch (cast_type.get_type()) {
-    case kVARCHAR:
-      switch (cast_type.get_compression()) {
-        case kENCODING_DICT:
-          // no explicit cast needed since this isn't exposed externally. It's
-          // just an internal cast, so pass the operand along. Any errors should
-          // be caught by calcite.
-          return operand_str;
-        default:
-          THROW_VISITOR_ERROR(
-              &uoper,
-              "Unsupported CAST of type: " + print_sql_type_info(cast_type) +
-                  " on operand " + operand.toString());
-      }
-      break;
-    default:
-      THROW_VISITOR_ERROR(&uoper,
-                          "Unsupported CAST of type: " + print_sql_type_info(cast_type) +
-                              " on operand " + operand.toString());
+  if (cast_type.is_string() && cast_type.get_compression() == kENCODING_DICT) {
+    // no explicit cast needed since this isn't exposed externally. It's
+    // just an internal cast, so pass the operand along. Any errors should
+    // be caught by calcite.
+    return operand_str;
+  } else if (cast_type.is_number()) {
+    return "CAST(" + operand_str + " AS " + cast_type.get_type_name() + ")";
+  } else {
+    // Note that other scalar types, like time, are not supported in vega scales
+    // currently. When those types are supported, this function will need to be updated to
+    // handle timestamp casts. Because `get_type_name()` includes timestamp precision, we
+    // should be able to use the branch above.
+    THROW_VISITOR_ERROR(&uoper,
+                        "Unsupported CAST of type: " + print_sql_type_info(cast_type) +
+                            " on operand " + operand.toString());
   }
 }
 

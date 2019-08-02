@@ -2,7 +2,7 @@
 
 set -e
 
-OPTS=`getopt -o ihacz: --long init-db,help,aggregator,columnar,zummy: -n 'parse-options' -- "$@"`
+OPTS=`getopt -o ihaczgGA: --long init-db,help,aggregator,columnar,zummy,leaf1-gpus,leaf2-gpus,agg-gpus: -n 'parse-options' -- "$@"`
 
 if [ $? != 0 ] ; then echo "Failed parsing options." >&2 ; exit 1 ; fi
 
@@ -19,6 +19,9 @@ while true; do
     -h | --help )    HELP=true; shift ;;
     -a | --aggregator ) AGGREGATOR=true; shift ;;
     -c | --columnar ) COLUMNAR=true; shift ;;
+    -g | --leaf1-gpus ) LEAF1_GPUS=""; shift ;;
+    -G | --leaf2-gpus ) LEAF2_GPUS=""; shift ;;
+    -A | --agg-gpus ) AGG_GPUS=""; shift ;;
     -- ) shift; break ;;
     * ) break ;;
   esac
@@ -32,6 +35,9 @@ if $HELP ; then
   echo "  -i/--init-db     - initialise DBs"
   echo "  -a/--aggregator  - also start an aggregator node (on port 6274)"
   echo "  -c/--columnar    - enables columnar memory layout"
+  echo "  -g/--leaf1-gpus    - number of GPUs for leaf1"
+  echo "  -G/--leaf2-gpus    - number of GPUs for leaf2"
+  echo "  -A/--agg-gpus    - number of GPUs for aggregator"
   exit 0
 fi;
 
@@ -80,17 +86,33 @@ fi
 echo
 echo
 
+if [ "$LEAF1_GPUS" != "" ] ; then
+  LEAF1_GPU_ARG="--num-gpus $LEAF1_GPUS"
+else
+  LEAF1_GPU_ARG=""
+fi
+if [ "$LEAF2_GPUS" != "" ] ; then
+  LEAF2_GPU_ARG="--num-gpus $LEAF2_GPUS"
+else
+  LEAF2_GPU_ARG=""
+fi
+if [ "$AGG_GPUS" != "" ] ; then
+  AGG_GPU_ARG="--num-gpus $AGG_GPUS"
+else
+  AGG_GPU_ARG=""
+fi
+
 ./bin/omnisci_sd_server --port 9041 --path unittest_cluster_data/sds 2> >(sed 's/^/ sds1> /' | tee unittest_cluster_data/sds.log) &
 MAPD_SDS1_PID=$!
 
-./bin/omnisci_server unittest_cluster_data/leaf1 --enable-columnar-output=$COLUMNAR --port 9191 --http-port 9190 --calcite-port 9193 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf1> /' | tee unittest_cluster_data/leaf1.log) &
+./bin/omnisci_server unittest_cluster_data/leaf1 $LEAF1_GPU_ARG --enable-columnar-output=$COLUMNAR --port 9191 --http-port 9190 --calcite-port 9193 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf1> /' | tee unittest_cluster_data/leaf1.log) &
 MAPD_LEAD1_PID=$!
 
-./bin/omnisci_server unittest_cluster_data/leaf2 --enable-columnar-output=$COLUMNAR --port 9291 --http-port 9290 --calcite-port 9293 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf2> /' | tee unittest_cluster_data/leaf2.log) &
+./bin/omnisci_server unittest_cluster_data/leaf2 $LEAF1_GPU_ARG --enable-columnar-output=$COLUMNAR --port 9291 --http-port 9290 --calcite-port 9293 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf2> /' | tee unittest_cluster_data/leaf2.log) &
 MAPD_LEAD2_PID=$!
 
 if $AGGREGATOR ; then
-  ./bin/omnisci_server Tests/tmp --enable-columnar-output=$COLUMNAR --port 6274 --http-port 6278 --calcite-port 6279 --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /' | tee unittest_cluster_data/agg.log) &
+  ./bin/omnisci_server Tests/tmp $AGG_GPU_ARG --enable-columnar-output=$COLUMNAR --port 6274 --http-port 6278 --calcite-port 6279 --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /' | tee unittest_cluster_data/agg.log) &
   MAPD_AGG_PID=$!
   ./bin/omnisci_web_server --port 6273 --backend-url "http://localhost:6278"
 else

@@ -44,9 +44,9 @@ class Array2d {
     src_start_x = std::max(src_start_x, 0);
     src_start_y = std::max(src_start_y, 0);
 
-    for (int sy = src_start_y, dy = dest_start_y; sy < src_end_y; ++sy, ++dy) {
+    for (int sy = src_start_y, dy = dest_start_y; sy <= src_end_y; ++sy, ++dy) {
       std::copy(&src.rows_[sy][src_start_x],
-                &src.rows_[sy][src_end_x],
+                &src.rows_[sy][src_end_x + 1],
                 &rows_[dy][dest_start_x]);
     }
   }

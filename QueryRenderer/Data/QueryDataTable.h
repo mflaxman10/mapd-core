@@ -49,7 +49,7 @@ class BaseQueryDataTableVBO : public BaseQueryDataTable {
 
   mutable PerGpuDataMap _perGpuData;
 
-  void _initGpuResourcesFromBuffers(const RootCache& qrmGpuCache,
+  void _initGpuResourcesFromBuffers(const GlobalRenderContext& globalContext,
                                     const QueryDataLayoutShPtr& layoutPtr = nullptr);
 
  private:
@@ -90,10 +90,10 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO,
 
   bool _isInternalCacheUpToDate() final;
   void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;
-  bool _runQueryAndInitResources(const RootCache& qrmGpuCache,
+  bool _runQueryAndInitResources(const GlobalRenderContext& globalContext,
                                  const bool isInitializing,
                                  const JSONLocation* json_loc = nullptr);
-  bool _initGpuResources(const RootCache& qrmGpuCache) final;
+  bool _initGpuResources(const GlobalRenderContext& globalContext) final;
 };
 
 struct TypelessColumnData {
@@ -313,7 +313,7 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
             std::pair<std::unique_ptr<char[]>, size_t>>
   _createVBOData() const;
 
-  bool _initGpuResources(const RootCache& qrmGpuCache) final;
+  bool _initGpuResources(const GlobalRenderContext& globalContext) final;
 };
 
 using DataTableUqPtr = std::unique_ptr<DataTable>;

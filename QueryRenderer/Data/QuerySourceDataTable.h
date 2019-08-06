@@ -45,7 +45,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
                                         value>::type* = nullptr>
   std::vector<T> getTypedVectorData(const std::string& attr) const {
     CHECK(_xformPtr);
-    CudaMappedBuffers mappedBuffers(_ctx.getCudaMgr(), _ctx.getRootGpuCache());
+    CudaMappedBuffers mappedBuffers(_ctx.getCudaMgr(), _ctx.getGlobalContext());
 
     RUNTIME_EX_ASSERT(_xformPtr->hasOutput(attr),
                       createJSONRefError("Cannot evaluate operator for \"" + attr +
@@ -75,7 +75,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
     CHECK(_xformPtr);
     std::vector<T> rtnvals;
 
-    CudaMappedBuffers mappedBuffers(_ctx.getCudaMgr(), _ctx.getRootGpuCache());
+    CudaMappedBuffers mappedBuffers(_ctx.getCudaMgr(), _ctx.getGlobalContext());
     for (const auto& attr : attrs) {
       RUNTIME_EX_ASSERT(_xformPtr->hasOutput(attr),
                         createJSONRefError("Cannot evaluate operator for \"" + attr +
@@ -110,7 +110,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
 
   bool _isInternalCacheUpToDate() final;
   void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;
-  bool _initGpuResources(const RootCache& qrmGpuCache) final;
+  bool _initGpuResources(const GlobalRenderContext& globalContext) final;
 
   void _unsubscribeFromDataEvent();
   void _subscribeToDataEvent(const QueryDataTableShPtr& dataPtr);

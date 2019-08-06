@@ -5,9 +5,9 @@
 #include <GfxDriver/ShaderCompiler/Types.h>
 #include <GfxDriver/Types.h>
 
+#include "GlobalRenderContext.h"
 #include "PngData.h"
 #include "RenderSession.h"
-#include "RootCache.h"
 #include "Types.h"
 
 #include "QueryRenderer/Data/QueryLineDataTable.h"
@@ -60,9 +60,11 @@ class QueryRenderManager {
   size_t getNumGpus() const;
   std::vector<GpuId> getAllGpuIds() const;
   GpuId getStartGpuId() const;
-  RootPerGpuDataMap& getPerGpuData() { return _gpuCache.getRootPerGpuData(); }
+  RootPerGpuDataMap& getPerGpuData() { return global_context_.getRootPerGpuData(); }
 
-  size_t getRenderMemorySizeInBytes() const { return _gpuCache.getRenderMemBytes(); }
+  size_t getRenderMemorySizeInBytes() const {
+    return global_context_.getRenderMemBytes();
+  }
 
   CudaHandle getCudaHandle(size_t gpuIdx);
   void setCudaHandleUsedBytes(size_t gpuIdx,
@@ -341,7 +343,7 @@ class QueryRenderManager {
   ::GfxDriver::DriverInstanceUqPtr _gfxDriverPtr;
   GfxDriver::ShaderManagerUqPtr _shaderMgrPtr;
 
-  RootCache _gpuCache;
+  GlobalRenderContext global_context_;
   QueryRendererUqPtr renderer_;
 
   mutable RendererMap _rendererMap;

@@ -49,7 +49,7 @@ class BaseQueryDataTable {
   QueryDataTableBaseType _baseType;
 
  private:
-  virtual bool _initGpuResources(const RootCache& qrmPerGpuData) = 0;
+  virtual bool _initGpuResources(const GlobalRenderContext& globalContext) = 0;
   virtual void _markForDeletion() {}
 
   friend class QueryRendererContext;

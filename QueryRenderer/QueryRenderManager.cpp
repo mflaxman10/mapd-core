@@ -258,12 +258,12 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
                                        const size_t num_samples)
     : _cudaMgr(cuda_mgr)
     , _rndrCmdQueue(std::make_unique<RenderCmdQueue>())
-    , _gpuCache(*this,
-                num_gpus,
-                start_gpu,
-                render_mem_bytes,
-                render_poly_cache_bytes,
-                num_samples)
+    , global_context_(*this,
+                      num_gpus,
+                      start_gpu,
+                      render_mem_bytes,
+                      render_poly_cache_bytes,
+                      num_samples)
     , _rendererMap()
     , _activeItr(_rendererMap.end())
     , _renderCacheLimit(render_cache_limit) {
@@ -293,7 +293,7 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
 
   _gfxDriverPtr->initShaderManager(*_shaderMgrPtr);
 
-  renderer_ = std::make_unique<QueryRenderer>(_gpuCache);
+  renderer_ = std::make_unique<QueryRenderer>(global_context_);
 
 #ifdef HAVE_VULKAN
   RUNTIME_EX_ASSERT(enable_spirv, "Vulkan requires spir-v to be enabled");
@@ -358,7 +358,7 @@ void QueryRenderManager::_destroyVulkanDriver() {
 #endif  // HAVE_VULKAN
 
 void QueryRenderManager::_resetQueryResultBuffers() noexcept {
-  auto poly_cache_map = _gpuCache.getPolyCacheMapPtr();
+  auto poly_cache_map = global_context_.getPolyCacheMapPtr();
   if (poly_cache_map) {
     poly_cache_map->clearOverflowBuffers();
   }
@@ -402,8 +402,8 @@ void QueryRenderManager::_addRenderSessionInternal(
     std::shared_ptr<const RenderSession> render_session,
     bool doHitTest,
     bool doDepthTest) {
-  // Lazy init of RootCache
-  _gpuCache.init(*_gfxDriverPtr);
+  // Lazy init of GlobalRenderContext
+  global_context_.init(*_gfxDriverPtr);
 
   CHECK(render_session);
   if (_rendererMap.find(*render_session) != _rendererMap.end()) {
@@ -441,7 +441,7 @@ void QueryRenderManager::_addRenderSessionInternal(
   _rendererMap.emplace(render_session,
                        new QueryRendererContext(_cudaMgr,
                                                 render_session.get(),
-                                                _gpuCache,
+                                                global_context_,
                                                 *_shaderMgrPtr,
                                                 doHitTest,
                                                 doDepthTest));
@@ -476,7 +476,7 @@ void QueryRenderManager::_removeSessionIdInternal(const SessionId& session_id) {
 }
 
 GpuId QueryRenderManager::getStartGpuId() const {
-  return _gpuCache.getStartGpuId();
+  return global_context_.getStartGpuId();
 }
 
 void QueryRenderManager::setActiveRenderSession(const RenderSession& render_session) {
@@ -559,7 +559,7 @@ void QueryRenderManager::_updateActiveLastRenderTime() const {
 
 CudaHandle QueryRenderManager::getCudaHandle(size_t gpuIdx) {
 #ifdef HAVE_CUDA
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "Cannot get cuda handle for gpu index " + std::to_string(gpuIdx) +
                         ". There are only " + std::to_string(inOrder.size()) +
@@ -592,7 +592,7 @@ void QueryRenderManager::setCudaHandleUsedBytes(
     const QueryDataLayoutShPtr& vertLayoutPtr) {
 #ifdef HAVE_CUDA
   // TODO(croot): deprecate the vertLayoutPtr argument
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "Cannot set cuda handle results for gpu index " +
                         std::to_string(gpuIdx) + ". There are only " +
@@ -621,7 +621,7 @@ void QueryRenderManager::setCudaHandleUsedBytes(
 }
 
 void QueryRenderManager::resetQueryResultVertexBuffer(const size_t gpuIdx) {
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "Cannot reset query result vertex buffer for gpu index " +
                         std::to_string(gpuIdx) + ". There are only " +
@@ -644,7 +644,7 @@ void QueryRenderManager::bufferVboData(int8_t* data,
                                        const size_t numDataBytes,
                                        const size_t vboBufferOffset,
                                        const size_t gpuIdx) {
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "Cannot get cuda handle for gpu index " + std::to_string(gpuIdx) +
                         ". There are only " + std::to_string(inOrder.size()) +
@@ -669,7 +669,7 @@ void QueryRenderManager::setRenderBufferDataLayout(
     const size_t offsetBytes,
     const size_t numUsedBytes,
     const QueryDataLayoutShPtr& vertLayoutPtr) {
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "Cannot set render buffer data layout for gpu index " +
                         std::to_string(gpuIdx) + ". There are only " +
@@ -703,7 +703,7 @@ void QueryRenderManager::setRenderBufferDataLayout(
 int QueryRenderManager::getUniformBufferAlignmentBytes(const size_t gpuIdx) const {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(
       gpuIdx < inOrder.size(),
       "QueryRenderManager::getUniformBufferAlignmentBytes(): Invalid gpu index " +
@@ -721,7 +721,7 @@ int QueryRenderManager::getUniformBufferAlignmentBytes(const size_t gpuIdx) cons
 int QueryRenderManager::getShaderStorageBufferAlignmentBytes(const size_t gpuIdx) const {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(
       gpuIdx < inOrder.size(),
       "QueryRenderManager::getShaderStorageBufferAlignmentBytes(): Invalid gpu index " +
@@ -741,44 +741,44 @@ bool QueryRenderManager::hasPolyTableGpuCache(const std::string& polyTableName,
                                               const size_t gpuIdx) const {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "QueryRenderManager::hasPolyTableGpuCache(): Invalid gpu index " +
                         std::to_string(gpuIdx) + ". There are only " +
                         std::to_string(inOrder.size()) + " gpus available.");
 
-  return _gpuCache.hasPolyTableGpuCache(polyTableName, inOrder[gpuIdx]->getGpuId());
+  return global_context_.hasPolyTableGpuCache(polyTableName, inOrder[gpuIdx]->getGpuId());
 }
 
 bool QueryRenderManager::hasPolyTableGpuCache(const std::string& polyTableName,
                                               const std::string& sqlStr) const {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
-  return _gpuCache.hasPolyTableGpuCache(polyTableName, sqlStr);
+  return global_context_.hasPolyTableGpuCache(polyTableName, sqlStr);
 }
 
 bool QueryRenderManager::hasPolyTableGpuCache(const std::string& polyTableName,
                                               const std::string& sqlStr,
                                               const size_t gpuIdx) const {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "QueryRenderManager::hasPolyTableGpuCache(): Invalid gpu index " +
                         std::to_string(gpuIdx) + ". There are only " +
                         std::to_string(inOrder.size()) + " gpus available.");
-  return _gpuCache.hasPolyTableGpuCache(
+  return global_context_.hasPolyTableGpuCache(
       polyTableName, sqlStr, inOrder[gpuIdx]->getGpuId());
 }
 
 int QueryRenderManager::getPolyCacheGpuIdx(const std::string& polyTableName,
                                            const OptionalStr& queryStr) {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
-  RUNTIME_EX_ASSERT(_gpuCache.getPolyCacheMapPtr(),
+  RUNTIME_EX_ASSERT(global_context_.getPolyCacheMapPtr(),
                     "Cannot retrieve gpu idx for poly table \"" + polyTableName +
                         "\". The poly table cache has been cleared");
   auto gpuId =
-      _gpuCache.getPolyCacheMapPtr()->getGpuIdForPolyCache(polyTableName, queryStr);
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+      global_context_.getPolyCacheMapPtr()->getGpuIdForPolyCache(polyTableName, queryStr);
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   return gpuId - inOrder[0]->getGpuId();
 }
 
@@ -787,18 +787,18 @@ PolyTableByteData QueryRenderManager::getPolyTableCacheByteInfo(
     const std::string& queryStr,
     const size_t gpuIdx) const {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
-  RUNTIME_EX_ASSERT(_gpuCache.getPolyCacheMapPtr(),
+  RUNTIME_EX_ASSERT(global_context_.getPolyCacheMapPtr(),
                     "Cannot retrieve poly table cache byte info for poly table \"" +
                         polyTableName + "\" with query: \"" + queryStr +
                         "\". The poly table cache has been cleared.");
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(
       gpuIdx < inOrder.size(),
       "QueryRenderManager::getPolyTableCacheByteInfo(): Invalid gpu index " +
           std::to_string(gpuIdx) + ". There are only " + std::to_string(inOrder.size()) +
           " gpus available.");
 
-  return _gpuCache.getPolyCacheMapPtr()->getPolyBufferByteData(
+  return global_context_.getPolyCacheMapPtr()->getPolyBufferByteData(
       inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
 }
 
@@ -807,18 +807,18 @@ PolyTableDataInfo QueryRenderManager::getPolyTableCacheDataInfo(
     const std::string& queryStr,
     const size_t gpuIdx) const {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
-  RUNTIME_EX_ASSERT(_gpuCache.getPolyCacheMapPtr(),
+  RUNTIME_EX_ASSERT(global_context_.getPolyCacheMapPtr(),
                     "Cannot retrieve poly table cache info for poly table \"" +
                         polyTableName + "\" with query: \"" + queryStr +
                         "\". The poly table cache has been cleared.");
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(
       gpuIdx < inOrder.size(),
       "QueryRenderManager::getPolyTableCacheDataInfo(): Invalid gpu index " +
           std::to_string(gpuIdx) + ". There are only " + std::to_string(inOrder.size()) +
           " gpus available.");
 
-  return _gpuCache.getPolyCacheMapPtr()->getPolyBufferData(
+  return global_context_.getPolyCacheMapPtr()->getPolyBufferData(
       inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
 }
 
@@ -826,11 +826,12 @@ PolyTableLayoutInfo QueryRenderManager::getPolyTableCacheLayoutInfo(
     const std::string& polyTableName,
     const std::string& queryStr) const {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
-  RUNTIME_EX_ASSERT(_gpuCache.getPolyCacheMapPtr(),
+  RUNTIME_EX_ASSERT(global_context_.getPolyCacheMapPtr(),
                     "Cannot retrieve poly table cache layout info for poly table \"" +
                         polyTableName + "\" with query: \"" + queryStr +
                         "\". The poly table cache has been cleared.");
-  return _gpuCache.getPolyCacheMapPtr()->getPolyBufferLayoutData(polyTableName, queryStr);
+  return global_context_.getPolyCacheMapPtr()->getPolyBufferLayoutData(polyTableName,
+                                                                       queryStr);
 }
 
 void QueryRenderManager::createPolyTableCache(
@@ -847,7 +848,7 @@ void QueryRenderManager::createPolyTableCache(
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
   RUNTIME_EX_ASSERT(
-      _gpuCache.getPolyCacheMapPtr(),
+      global_context_.getPolyCacheMapPtr(),
       "Cannot create new poly cache for poly table: \"" + polyTableName +
           "\" with query: \"" + queryStr +
           "\". The poly table cache has been cleared.");  // TODO(croot): create the poly
@@ -855,7 +856,7 @@ void QueryRenderManager::createPolyTableCache(
                                                           // should never reach this
                                                           // error.
 
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "QueryRenderManager::createPolyTableCache(): Invalid gpu index " +
                         std::to_string(gpuIdx) + ". There are only " +
@@ -866,18 +867,18 @@ void QueryRenderManager::createPolyTableCache(
     DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
 
     try {
-      _gpuCache.getPolyCacheMapPtr()->updateCache(inOrder[gpuIdx]->getGpuId(),
-                                                  polyTableName,
-                                                  queryStr,
-                                                  queryResults,
-                                                  rowSetMemOwner,
-                                                  couldRunInSitu,
-                                                  initTableData,
-                                                  vertLayoutPtr,
-                                                  nullptr,
-                                                  useLegacyCache);
+      global_context_.getPolyCacheMapPtr()->updateCache(inOrder[gpuIdx]->getGpuId(),
+                                                        polyTableName,
+                                                        queryStr,
+                                                        queryResults,
+                                                        rowSetMemOwner,
+                                                        couldRunInSitu,
+                                                        initTableData,
+                                                        vertLayoutPtr,
+                                                        nullptr,
+                                                        useLegacyCache);
     } catch (...) {
-      _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
+      global_context_.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
       std::rethrow_exception(std::current_exception());
     }
   });
@@ -896,11 +897,11 @@ void QueryRenderManager::updatePolyTableCache(
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
-  RUNTIME_EX_ASSERT(_gpuCache.getPolyCacheMapPtr(),
+  RUNTIME_EX_ASSERT(global_context_.getPolyCacheMapPtr(),
                     "Cannot update new poly cache for poly table: \"" + polyTableName +
                         "\" with query: \"" + queryStr +
                         "\". The poly table cache has been cleared.");
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "QueryRenderManager::updatePolyTableCache(): Invalid gpu index " +
                         std::to_string(gpuIdx) + ". There are only " +
@@ -911,18 +912,18 @@ void QueryRenderManager::updatePolyTableCache(
     DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
 
     try {
-      _gpuCache.getPolyCacheMapPtr()->updateCache(inOrder[gpuIdx]->getGpuId(),
-                                                  polyTableName,
-                                                  queryStr,
-                                                  queryResults,
-                                                  rowSetMemOwner,
-                                                  couldRunInSitu,
-                                                  initTableData,
-                                                  vertLayoutPtr,
-                                                  nullptr,
-                                                  useLegacyCache);
+      global_context_.getPolyCacheMapPtr()->updateCache(inOrder[gpuIdx]->getGpuId(),
+                                                        polyTableName,
+                                                        queryStr,
+                                                        queryResults,
+                                                        rowSetMemOwner,
+                                                        couldRunInSitu,
+                                                        initTableData,
+                                                        vertLayoutPtr,
+                                                        nullptr,
+                                                        useLegacyCache);
     } catch (...) {
-      _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
+      global_context_.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
       std::rethrow_exception(std::current_exception());
     }
   });
@@ -936,26 +937,26 @@ void QueryRenderManager::setPolyTableCacheRowsAndPolysPerRenderGroup(
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "QueryRenderManager::setPolyTableCacheRowsAndPolysPerRenderGroup(): "
                     "Invalid gpu index " +
                         std::to_string(gpuIdx) + ". There are only " +
                         std::to_string(inOrder.size()) + " gpus available.");
 
-  CHECK(_gpuCache.getPolyCacheMapPtr());
+  CHECK(global_context_.getPolyCacheMapPtr());
   _rndrCmdQueue->submit([&] {
     _setCudaContext(gpuIdx);
     DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
 
     try {
-      _gpuCache.getPolyCacheMapPtr()->setRowsAndPolysPerRenderGroup(
+      global_context_.getPolyCacheMapPtr()->setRowsAndPolysPerRenderGroup(
           inOrder[gpuIdx]->getGpuId(),
           polyTableName,
           queryStr,
           std::move(rowsAndPolysPerRenderGroup));
     } catch (...) {
-      _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
+      global_context_.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
       std::rethrow_exception(std::current_exception());
     }
   });
@@ -966,14 +967,14 @@ void QueryRenderManager::setPolyTableCacheFirstVertPerRow(
     const size_t gpuIdx,
     FirstVertPerRow&& firstVertPerRowMoved) {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "QueryRenderManager::setFirstVertPerRow(): Invalid gpu index " +
                         std::to_string(gpuIdx) + ". There are only " +
                         std::to_string(inOrder.size()) + " gpus available.");
 
-  CHECK(_gpuCache.getPolyCacheMapPtr());
-  _gpuCache.getPolyCacheMapPtr()->setFirstVertPerRow(
+  CHECK(global_context_.getPolyCacheMapPtr());
+  global_context_.getPolyCacheMapPtr()->setFirstVertPerRow(
       inOrder[gpuIdx]->getGpuId(), polyTableName, std::move(firstVertPerRowMoved));
 }
 
@@ -981,23 +982,24 @@ const FirstVertPerRow& QueryRenderManager::getPolyTableCacheFirstVertPerRow(
     const std::string& polyTableName,
     const size_t gpuIdx) const {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "QueryRenderManager::getFirstVertPerRow(): Invalid gpu index " +
                         std::to_string(gpuIdx) + ". There are only " +
                         std::to_string(inOrder.size()) + " gpus available.");
 
-  CHECK(_gpuCache.getPolyCacheMapPtr());
-  return _gpuCache.getPolyCacheMapPtr()->getFirstVertPerRow(inOrder[gpuIdx]->getGpuId(),
-                                                            polyTableName);
+  CHECK(global_context_.getPolyCacheMapPtr());
+  return global_context_.getPolyCacheMapPtr()->getFirstVertPerRow(
+      inOrder[gpuIdx]->getGpuId(), polyTableName);
 }
 
 void QueryRenderManager::deletePolyTableCache(const std::string& polyTableName,
                                               const std::string& queryStr) {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
-  if (_gpuCache.getPolyCacheMapPtr()) {
-    _rndrCmdQueue->submit(
-        [&] { _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr); });
+  if (global_context_.getPolyCacheMapPtr()) {
+    _rndrCmdQueue->submit([&] {
+      global_context_.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
+    });
   }
 
   // TODO(croot): what do we do about any query renderer data tables that might be
@@ -1007,8 +1009,8 @@ void QueryRenderManager::deletePolyTableCache(const std::string& polyTableName,
 
 void QueryRenderManager::deleteAllPolyTableCaches() {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
-  if (_gpuCache.getPolyCacheMapPtr()) {
-    _rndrCmdQueue->submit([this] { _gpuCache.getPolyCacheMapPtr()->clear(); });
+  if (global_context_.getPolyCacheMapPtr()) {
+    _rndrCmdQueue->submit([this] { global_context_.getPolyCacheMapPtr()->clear(); });
   }
 
   // TODO(croot): see TODO in deletePolyTableCache()
@@ -1022,22 +1024,22 @@ void QueryRenderManager::releasePolyTableCacheForRendering(
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(
       gpuIdx < inOrder.size(),
       "QueryRenderManager::releasePolyTableCacheForRendering(): Invalid gpu index " +
           std::to_string(gpuIdx) + ". There are only " + std::to_string(inOrder.size()) +
           " gpus available.");
 
-  CHECK(_gpuCache.getPolyCacheMapPtr());
+  CHECK(global_context_.getPolyCacheMapPtr());
   _rndrCmdQueue->submit([&] {
     _cudaMgr->setContext(gpuIdx);
     DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
     try {
-      _gpuCache.getPolyCacheMapPtr()->updateCachePostQuery(
+      global_context_.getPolyCacheMapPtr()->updateCachePostQuery(
           inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr, ssboLayoutPtr);
     } catch (...) {
-      _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
+      global_context_.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
       std::rethrow_exception(std::current_exception());
     }
   });
@@ -1051,13 +1053,13 @@ void QueryRenderManager::bufferPolyTableCacheVertexData(
     const ssize_t numVertexDataBytes) {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "QueryRenderManager::bufferPolyTableCacheData(): Invalid gpu index " +
                         std::to_string(gpuIdx) + ". There are only " +
                         std::to_string(inOrder.size()) + " gpus available.");
 
-  CHECK(_gpuCache.getPolyCacheMapPtr());
+  CHECK(global_context_.getPolyCacheMapPtr());
 #ifdef HAVE_CUDA
   _rndrCmdQueue->submit([&] {
     _setCudaContext(gpuIdx);
@@ -1065,10 +1067,10 @@ void QueryRenderManager::bufferPolyTableCacheVertexData(
 
     PolyCudaHandles polyCudaHandles;
     try {
-      polyCudaHandles = _gpuCache.getPolyCacheMapPtr()->getCudaHandlesPreQuery(
+      polyCudaHandles = global_context_.getPolyCacheMapPtr()->getCudaHandlesPreQuery(
           inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
     } catch (...) {
-      _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
+      global_context_.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
       std::rethrow_exception(std::current_exception());
     }
 
@@ -1084,10 +1086,10 @@ void QueryRenderManager::bufferPolyTableCacheVertexData(
 
     PolyBufferPtrs polyBufferPtrs;
     try {
-      polyBufferPtrs = _gpuCache.getPolyCacheMapPtr()->getBufferPtrsPreQuery(
+      polyBufferPtrs = global_context_.getPolyCacheMapPtr()->getBufferPtrsPreQuery(
           inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
     } catch (...) {
-      _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
+      global_context_.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
       std::rethrow_exception(std::current_exception());
     }
 
@@ -1110,14 +1112,14 @@ void QueryRenderManager::bufferPolyTableCacheDrawData(
     const PolyTableByteData& polyByteData) {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(
       gpuIdx < inOrder.size(),
       "QueryRenderManager::bufferPolyTableCacheDrawData(): Invalid gpu index " +
           std::to_string(gpuIdx) + ". There are only " + std::to_string(inOrder.size()) +
           " gpus available.");
 
-  CHECK(_gpuCache.getPolyCacheMapPtr());
+  CHECK(global_context_.getPolyCacheMapPtr());
   _rndrCmdQueue->submit([&] {
     _setCudaContext(gpuIdx);
     DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
@@ -1125,10 +1127,10 @@ void QueryRenderManager::bufferPolyTableCacheDrawData(
 #ifdef HAVE_CUDA
     PolyCudaHandles polyCudaHandles;
     try {
-      polyCudaHandles = _gpuCache.getPolyCacheMapPtr()->getCudaHandlesPreQuery(
+      polyCudaHandles = global_context_.getPolyCacheMapPtr()->getCudaHandlesPreQuery(
           inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
     } catch (...) {
-      _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
+      global_context_.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
       std::rethrow_exception(std::current_exception());
     }
 
@@ -1150,10 +1152,10 @@ void QueryRenderManager::bufferPolyTableCacheDrawData(
 #else   // !HAVE_CUDA
     PolyBufferPtrs polyBufferPtrs;
     try {
-      polyBufferPtrs = _gpuCache.getPolyCacheMapPtr()->getBufferPtrsPreQuery(
+      polyBufferPtrs = global_context_.getPolyCacheMapPtr()->getBufferPtrsPreQuery(
           inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
     } catch (...) {
-      _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
+      global_context_.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
       std::rethrow_exception(std::current_exception());
     }
 
@@ -1184,13 +1186,13 @@ void QueryRenderManager::bufferPolyTableCachePerRowData(
     const ssize_t numPerRowDataBytes) {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "QueryRenderManager::bufferPerRowData(): Invalid gpu index " +
                         std::to_string(gpuIdx) + ". There are only " +
                         std::to_string(inOrder.size()) + " gpus available.");
 
-  CHECK(_gpuCache.getPolyCacheMapPtr());
+  CHECK(global_context_.getPolyCacheMapPtr());
   _rndrCmdQueue->submit([&] {
     _setCudaContext(gpuIdx);
     DeviceContext::ContextGuard ctx_guard(&inOrder[gpuIdx]->getDeviceContext(), false);
@@ -1198,10 +1200,10 @@ void QueryRenderManager::bufferPolyTableCachePerRowData(
 #ifdef HAVE_CUDA
     PolyCudaHandles polyCudaHandles;
     try {
-      polyCudaHandles = _gpuCache.getPolyCacheMapPtr()->getCudaHandlesPreQuery(
+      polyCudaHandles = global_context_.getPolyCacheMapPtr()->getCudaHandlesPreQuery(
           inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
     } catch (...) {
-      _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
+      global_context_.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
       std::rethrow_exception(std::current_exception());
     }
 
@@ -1213,10 +1215,10 @@ void QueryRenderManager::bufferPolyTableCachePerRowData(
 #else   // !HAVE_CUDA
     PolyBufferPtrs polyBufferPtrs;
     try {
-      polyBufferPtrs = _gpuCache.getPolyCacheMapPtr()->getBufferPtrsPreQuery(
+      polyBufferPtrs = global_context_.getPolyCacheMapPtr()->getBufferPtrsPreQuery(
           inOrder[gpuIdx]->getGpuId(), polyTableName, queryStr);
     } catch (...) {
-      _gpuCache.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
+      global_context_.getPolyCacheMapPtr()->deleteCache(polyTableName, queryStr);
       std::rethrow_exception(std::current_exception());
     }
 
@@ -1238,7 +1240,7 @@ PolyBufferPtrs QueryRenderManager::createPolyTableInSituBuffers(
     const PolyTableByteData& initTableData) {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "QueryRenderManager::createPolyTableBuffers(): Invalid gpu index " +
                         std::to_string(gpuIdx) + ". There are only " +
@@ -1259,7 +1261,7 @@ PolyCudaHandles QueryRenderManager::getPolyTableInSituBuffersCudaHandles(
     const size_t gpuIdx) {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "QueryRenderManager::createPolyTableBuffers(): Invalid gpu index " +
                         std::to_string(gpuIdx) + ". There are only " +
@@ -1297,7 +1299,7 @@ void QueryRenderManager::setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
     RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup) {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "QueryRenderManager::setPolyTableBuffersRowsAndPolysPerRenderGroup():"
                     " Invalid gpu index " +
@@ -1316,7 +1318,7 @@ void QueryRenderManager::releasePolyTableInSituBuffersForRendering(
     const QueryDataLayoutShPtr& ssboLayoutPtr) {
   std::lock_guard<std::mutex> render_lock(_polyMtx);
 
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(
       gpuIdx < inOrder.size(),
       "QueryRenderManager::releasePolyTableBuffersForRendering(): Invalid gpu index " +
@@ -1350,7 +1352,7 @@ void QueryRenderManager::bufferLineData(
     const bool use_index_buffer,
     const size_t bytesPerColumnType,
     const size_t gpuIdx) {
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "Cannot buffer line data for gpu index " + std::to_string(gpuIdx) +
                         ". There are only " + std::to_string(inOrder.size()) +
@@ -1502,7 +1504,7 @@ LineBufferPtrs QueryRenderManager::createLineTableInSituBuffers(
     const LineTableByteData& initTableData) {
   std::lock_guard<std::mutex> render_lock(_lineMtx);
 
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "QueryRenderManager::createLineTableBuffers(): Invalid gpu index " +
                         std::to_string(gpuIdx) + ". There are only " +
@@ -1523,7 +1525,7 @@ LineCudaHandles QueryRenderManager::getLineTableInSituBuffersCudaHandles(
     const size_t gpuIdx) {
   std::lock_guard<std::mutex> render_lock(_lineMtx);
 
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(gpuIdx < inOrder.size(),
                     "QueryRenderManager::createLineTableBuffers(): Invalid gpu index " +
                         std::to_string(gpuIdx) + ". There are only " +
@@ -1556,7 +1558,7 @@ void QueryRenderManager::releaseLineTableInSituBuffersForRendering(
     const QueryDataLayoutShPtr& ssboLayoutPtr) {
   std::lock_guard<std::mutex> render_lock(_lineMtx);
 
-  const auto& inOrder = _gpuCache.getRootPerGpuData().get<inorder>();
+  const auto& inOrder = global_context_.getRootPerGpuData().get<inorder>();
   RUNTIME_EX_ASSERT(
       gpuIdx < inOrder.size(),
       "QueryRenderManager::releaseLineTableBuffersForRendering(): Invalid gpu index " +
@@ -1581,12 +1583,12 @@ void QueryRenderManager::_configureRenderInternal(const std::string& jsonDocumen
 }
 
 size_t QueryRenderManager::getNumGpus() const {
-  return _gpuCache.getRootPerGpuData().size();
+  return global_context_.getRootPerGpuData().size();
 }
 
 std::vector<GpuId> QueryRenderManager::getAllGpuIds() const {
   std::vector<GpuId> rtn;
-  for (auto& per_gpu_data : _gpuCache.getRootPerGpuData()) {
+  for (auto& per_gpu_data : global_context_.getRootPerGpuData()) {
     rtn.push_back(per_gpu_data->getGpuId());
   }
 
@@ -1923,7 +1925,7 @@ HitTestCacheResults QueryRenderManager::getQueryCacheResults(
   // TODO(croot): a better API would be to have a dedicated hit-test manager class that
   // manages the current per-user rendered id state. This offsetting logic can all be
   // handled there. See: https://jira.omnisci.com/browse/BE-3260
-  auto rtn = _gpuCache.getRenderQueryCacheMap().getQueryCacheResults(
+  auto rtn = global_context_.getRenderQueryCacheMap().getQueryCacheResults(
       cat, table_id, rowid_to_unpack + 1 /*, geo_return_type*/);
 
   // Reapply the -1 offset now.
@@ -1948,7 +1950,7 @@ void QueryRenderManager::_clearGpuMemoryInternal() {
   _rndrCmdQueue->submit([&] {
     _rendererMap.clear();
     _clearActiveRenderSession();
-    _gpuCache.clearGpuMemory();
+    global_context_.clearGpuMemory();
   });
 }
 
@@ -1957,7 +1959,7 @@ void QueryRenderManager::clearCpuMemory() {
   _rndrCmdQueue->submit([&] {
     _rendererMap.clear();
     _clearActiveRenderSession();
-    _gpuCache.clearCpuMemory();
+    global_context_.clearCpuMemory();
   });
 }
 

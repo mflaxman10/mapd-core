@@ -128,7 +128,7 @@ class QueryRenderCompositorImpl {
   virtual ::GfxDriver::Texture2dArray* getAccumulationTextureArrayPtr() = 0;
 
  protected:
-  QueryRenderCompositorImpl(const RootCache& rootCache,
+  QueryRenderCompositorImpl(const GlobalRenderContext& globalContext,
                             const CudaMgr_Namespace::CudaMgr* cudaMgr,
                             const GfxDriver::DeviceContext& deviceContext,
                             const size_t width,
@@ -137,11 +137,11 @@ class QueryRenderCompositorImpl {
                             const bool doHitTest,
                             const bool doDepthTest,
                             const bool doStencil)
-      : _rootCache(rootCache), _framebufferPtr(nullptr) {
+      : global_context_(globalContext), _framebufferPtr(nullptr) {
     _framebufferPtr = std::make_shared<QueryFramebuffer>(
         deviceContext, width, height, doHitTest, doDepthTest, doStencil, numSamples);
   }
-  const RootCache& _rootCache;
+  const GlobalRenderContext& global_context_;
   QueryFramebufferShPtr _framebufferPtr;
 
   virtual void _resizeImpl(size_t width, size_t height) = 0;
@@ -153,7 +153,7 @@ class QueryRenderCompositorImpl {
 
 class QueryRenderCompositor {
  public:
-  QueryRenderCompositor(const RootCache& rootCache,
+  QueryRenderCompositor(const GlobalRenderContext& globalContext,
                         const CudaMgr_Namespace::CudaMgr* cudaMgr,
                         const ::GfxDriver::DeviceContext& deviceContext,
                         const size_t width,

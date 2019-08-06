@@ -1,6 +1,6 @@
 #include "QueryDataTable.h"
+#include "../GlobalRenderContext.h"
 #include "../QueryRendererContext.h"
-#include "../RootCache.h"
 #include "../Utils/StringUtils.h"
 #include "Utils.h"
 
@@ -37,7 +37,7 @@ std::set<GpuId> BaseQueryDataTableVBO::getUsedGpuIds() const {
 }
 
 void BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(
-    const RootCache& qrmGpuCache,
+    const GlobalRenderContext& globalContext,
     const QueryDataLayoutShPtr& layoutPtr) {
   // TODO(croot): collapse this function into a parent class as it is nearly identical
   // to BaseQueryPolyDataTable::_initGpuResourcesFromBuffers()
@@ -47,7 +47,7 @@ void BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(
     case QueryDataTableType::EMBEDDED:
     case QueryDataTableType::URL: {
       // forcing these tables to always be on the first gpu
-      auto& qrm_per_gpu_data = qrmGpuCache.getRootPerGpuData();
+      auto& qrm_per_gpu_data = globalContext.getRootPerGpuData();
       auto itr = qrm_per_gpu_data.begin();
       if (_perGpuData.find((*itr)->getGpuId()) == _perGpuData.end()) {
         _perGpuData.emplace(std::piecewise_construct,
@@ -63,7 +63,7 @@ void BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(
     case QueryDataTableType::SQLQUERY: {
       // Must have a layout. If not, there's no data from the query.
       if (layoutPtr) {
-        for (const auto& item : qrmGpuCache.getRootPerGpuData()) {
+        for (const auto& item : globalContext.getRootPerGpuData()) {
           if (item->getQueryResultBuffer()->getNumUsedBytes(layoutPtr) > 0) {
             if (_perGpuData.find(item->getGpuId()) == _perGpuData.end()) {
               auto rtn = _perGpuData.emplace(std::piecewise_construct,
@@ -271,15 +271,16 @@ void SqlQueryDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
   if (currSql != _sqlQueryStr || currRenderOpts != _queryOpts || force ||
       !_isInternalCacheUpToDate()) {
     // sql changed, re-run the query
-    _runQueryAndInitResources(_ctx.getRootGpuCache(), true, &json_loc);
+    _runQueryAndInitResources(_ctx.getGlobalContext(), true, &json_loc);
   } else {
     _layoutChanged = false;
   }
 }
 
-bool SqlQueryDataTableJSON::_runQueryAndInitResources(const RootCache& qrmGpuCache,
-                                                      const bool isInitializing,
-                                                      const JSONLocation* json_loc) {
+bool SqlQueryDataTableJSON::_runQueryAndInitResources(
+    const GlobalRenderContext& globalContext,
+    const bool isInitializing,
+    const JSONLocation* json_loc) {
   bool query_execd = false;
   if (!_justInitialized) {
     // first run the sql query, then initialize resources
@@ -298,7 +299,7 @@ bool SqlQueryDataTableJSON::_runQueryAndInitResources(const RootCache& qrmGpuCac
     }
 
     // now initialize resources
-    BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(qrmGpuCache, currLayout);
+    BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(globalContext, currLayout);
 
     if (!currLayout && _perGpuData.size()) {
       currLayout = getVboQueryDataLayout();
@@ -333,11 +334,11 @@ bool SqlQueryDataTableJSON::_runQueryAndInitResources(const RootCache& qrmGpuCac
   return query_execd;
 }
 
-bool SqlQueryDataTableJSON::_initGpuResources(const RootCache& qrmGpuCache) {
+bool SqlQueryDataTableJSON::_initGpuResources(const GlobalRenderContext& globalContext) {
   bool data_updated = false;
   if (!_justInitialized) {
     if (!_isInternalCacheUpToDate()) {
-      data_updated = _runQueryAndInitResources(qrmGpuCache, false);
+      data_updated = _runQueryAndInitResources(globalContext, false);
     } else {
       _layoutChanged = false;
       _layoutOffsetChanged = false;
@@ -423,7 +424,7 @@ DataTable::DataTable(QueryRendererContext& ctx,
     , BaseQueryDataTableJSON(ctx, name, json_loc)
     , _vboType(vboType)
     , _numRows(0) {
-  _initGpuResources(ctx.getRootGpuCache());
+  _initGpuResources(ctx.getGlobalContext());
   _buildColumnsFromJSONObj(json_loc, buildIdColumn);
 }
 
@@ -828,8 +829,8 @@ DataTable::_createVBOData() const {
   return std::make_pair(nullptr, std::make_pair(nullptr, 0));
 }
 
-bool DataTable::_initGpuResources(const RootCache& qrmGpuCache) {
-  BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(qrmGpuCache);
+bool DataTable::_initGpuResources(const GlobalRenderContext& globalContext) {
+  BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(globalContext);
   return false;  // the data has not been updated at this point, so returning false
 }
 

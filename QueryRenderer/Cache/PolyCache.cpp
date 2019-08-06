@@ -1,8 +1,8 @@
 #include "PolyCache.h"
 
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
+#include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/PerGpuData.h"
-#include "QueryRenderer/RootCache.h"
 
 namespace QueryRenderer {
 
@@ -232,10 +232,10 @@ void SqlPolyQueryCacheMap::clearOverflowBuffers(SqlPolyQueryCacheMap::PerGpuData
   gpuData.total_used_bytes -= num_bytes;
 }
 
-SqlPolyQueryCacheMap::SqlPolyQueryCacheMap(RootCache& rootCache,
+SqlPolyQueryCacheMap::SqlPolyQueryCacheMap(GlobalRenderContext& globalContext,
                                            const size_t maxCacheBytes)
-    : root_cache_(rootCache), max_cache_bytes_(maxCacheBytes) {
-  for (auto& item : rootCache.getRootPerGpuData()) {
+    : global_context_(globalContext), max_cache_bytes_(maxCacheBytes) {
+  for (auto& item : globalContext.getRootPerGpuData()) {
     poly_caches_.emplace(std::piecewise_construct,
                          std::forward_as_tuple(item->getGpuId()),
                          std::forward_as_tuple(*item));
@@ -429,7 +429,7 @@ void SqlPolyQueryCacheMap::updateCache(
     CHECK(insert_rtn.second);
     poly_cache = (*(poly_emplace_itr.first)).get();
     auto sql_emplace_itr = poly_cache->sql_cache_map.emplace(
-        std::make_shared<SqlQueryPolyDataTableCache>(root_cache_,
+        std::make_shared<SqlQueryPolyDataTableCache>(global_context_,
                                                      polyTableName,
                                                      queryStr,
                                                      resultPtr,
@@ -491,7 +491,7 @@ void SqlPolyQueryCacheMap::updateCache(
       }
 
       auto sql_emplace_itr =
-          sqlmap->emplace(std::make_shared<SqlQueryPolyDataTableCache>(root_cache_,
+          sqlmap->emplace(std::make_shared<SqlQueryPolyDataTableCache>(global_context_,
                                                                        polyTableName,
                                                                        queryStr,
                                                                        resultPtr,

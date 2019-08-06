@@ -53,7 +53,7 @@ class BaseXform : public BaseQueryDataTable {
  private:
   void initialize(const XformShPtr& ptr, const JSONLocation& obj_loc);
   virtual void _initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) = 0;
-  bool _initGpuResources(const RootCache& qrmGpuCache) final;
+  bool _initGpuResources(const GlobalRenderContext& globalContext) final;
   void _markAggOpsDirtyAfterRenderStep(const std::string& evaluatorName);
   virtual void _markAggOpsDirtyAfterRenderStepInternal(
       const std::string& evaluatorName) = 0;

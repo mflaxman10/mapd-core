@@ -373,7 +373,7 @@ const XformOp::EvalResult XformOp::evaluate(const std::string& evaluatorName,
   CudaMappedBuffers* myMappedBuffersPtr = mappedBuffers;
   if (!myMappedBuffersPtr) {
     myMappedBuffers = std::make_unique<CudaMappedBuffers>(
-        prntXform->_ctx.getCudaMgr(), prntXform->_ctx.getRootGpuCache());
+        prntXform->_ctx.getCudaMgr(), prntXform->_ctx.getGlobalContext());
     myMappedBuffersPtr = myMappedBuffers.get();
   }
 

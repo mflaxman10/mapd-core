@@ -11,7 +11,7 @@ set(QUERY_RENDERER_SOURCES
   QueryRendererContext.cpp
   VegaParser.cpp
   PerGpuData.cpp
-  RootCache.cpp
+  GlobalRenderContext.cpp
   PendingRenderClosure.cpp
   ThriftUtils.cpp
   RenderQueryExecuteTypes.cpp

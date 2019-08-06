@@ -228,7 +228,7 @@ void QuerySourceDataTable::_updateFromJSONObj(const JSONLocation& json_loc,
   _xformPtr = createTransform(_ctx, _dataPtr, xform_loc);
 }
 
-bool QuerySourceDataTable::_initGpuResources(const RootCache& qrmGpuCache) {
+bool QuerySourceDataTable::_initGpuResources(const GlobalRenderContext& globalContext) {
   return false;  // noop. No additional gpu resources needed here
 }
 
@@ -237,7 +237,7 @@ template <>
 std::vector<std::string> QuerySourceDataTable::getTypedVectorData<std::string>(
     const std::string& attr) const {
   CHECK(_xformPtr);
-  CudaMappedBuffers mappedBuffers(_ctx.getCudaMgr(), _ctx.getRootGpuCache());
+  CudaMappedBuffers mappedBuffers(_ctx.getCudaMgr(), _ctx.getGlobalContext());
 
   RUNTIME_EX_ASSERT(_xformPtr->hasOutput(attr),
                     createJSONRefError("Cannot evaluate operator for \"" + attr +

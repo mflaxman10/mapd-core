@@ -1,4 +1,4 @@
-#include "RootCache.h"
+#include "GlobalRenderContext.h"
 
 #include <CudaMgr/CudaMgr.h>
 #include <GfxDriver/DeviceContext.h>
@@ -36,12 +36,12 @@ inline size_t getDefaultHeight() {
 }
 }  // namespace
 
-RootCache::RootCache(const QueryRenderManager& qrm,
-                     const int32_t numGpus,
-                     const int32_t startGpu,
-                     const size_t renderMemBytes,
-                     const size_t renderPolyCacheBytes,
-                     const uint32_t numSamples)
+GlobalRenderContext::GlobalRenderContext(const QueryRenderManager& qrm,
+                                         const int32_t numGpus,
+                                         const int32_t startGpu,
+                                         const size_t renderMemBytes,
+                                         const size_t renderPolyCacheBytes,
+                                         const uint32_t numSamples)
     : render_mgr_(qrm)
     , query_result_cache_(std::make_unique<QueryResultCache>())
     , num_gpus_(numGpus)
@@ -52,7 +52,7 @@ RootCache::RootCache(const QueryRenderManager& qrm,
   CHECK(query_result_cache_);
 }
 
-RootCache::~RootCache() {
+GlobalRenderContext::~GlobalRenderContext() {
   // clear out the compositors first
   if (compositor_) {
     DeviceContext::ContextGuard ctx_guard(&compositor_->getDeviceContext(), false);
@@ -66,7 +66,7 @@ RootCache::~RootCache() {
   }
 }
 
-void RootCache::init(GfxDriver::DriverInstance& gfxDriver) {
+void GlobalRenderContext::init(GfxDriver::DriverInstance& gfxDriver) {
   if (isInitialized()) {
     return;
   }
@@ -159,11 +159,11 @@ void RootCache::init(GfxDriver::DriverInstance& gfxDriver) {
   }
 
   // TODO(scb): This can be folded into this function body now, but I'm keeping it
-  // separate pending a proper cleanup pass on QRM and RootCache
+  // separate pending a proper cleanup pass on QRM and GlobalRenderContext
   initCachesAndResources();
 }
 
-void RootCache::initCachesAndResources() {
+void GlobalRenderContext::initCachesAndResources() {
   auto cuda_mgr = render_mgr_.getCudaMgr();
   uint32_t end_device = start_gpu_ + num_gpus_;
   uint32_t start_device = start_gpu_;
@@ -272,12 +272,12 @@ void RootCache::initCachesAndResources() {
       std::make_unique<SqlPolyQueryCacheMap>(*this, render_poly_cache_bytes_);
 }
 
-bool RootCache::isInitialized() const {
+bool GlobalRenderContext::isInitialized() const {
   if (!gpu_data_map_.empty()) {
     auto itr = gpu_data_map_.begin();
     // TODO(scb): With the changes to go fully lazy on initialization these subsequent
-    // tests are irrelevant, but I'm leaving them for now until QRM and RootCache go
-    // through dedicated cleanup passes.
+    // tests are irrelevant, but I'm leaving them for now until QRM and
+    // GlobalRenderContext go through dedicated cleanup passes.
     if ((*itr)->msFramebufferPtr) {
       CHECK(!render_mem_bytes_ || (*itr)->queryResultBufferPtr) << render_mem_bytes_;
       CHECK((*itr)->aaFramebufferPtr);
@@ -295,7 +295,7 @@ bool RootCache::isInitialized() const {
   return false;
 }
 
-void RootCache::clearGpuMemory() {
+void GlobalRenderContext::clearGpuMemory() {
   // to force proper teardown, we need to clear out the distributed compositor first
   distributed_compositor_.reset();
   for (auto& gpu_data : gpu_data_map_) {
@@ -309,11 +309,11 @@ void RootCache::clearGpuMemory() {
   // cache after all the above is cleared
   query_result_cache_->clear();
 }
-void RootCache::clearCpuMemory() {
+void GlobalRenderContext::clearCpuMemory() {
   query_result_cache_->clear();
 }
 
-GpuId RootCache::getStartGpuId() const {
+GpuId GlobalRenderContext::getStartGpuId() const {
   const RootPerGpuDataMap_in_order& in_order = gpu_data_map_.get<inorder>();
   CHECK(in_order.size());
   return in_order[0]->getGpuId();
@@ -322,7 +322,7 @@ GpuId RootCache::getStartGpuId() const {
 // TODO(scb): A node is either the aggregator or a leaf, but we treat this state as
 // if it was configurable per render session. We need to move the aggregator flag
 // checks out of QueryRendererContext and into global configuration state.
-DistributedRenderBufferCompositor* RootCache::getDistributedCompositor(
+DistributedRenderBufferCompositor* GlobalRenderContext::getDistributedCompositor(
     const QueryRendererContext& ctx) {
   RUNTIME_EX_ASSERT(
       gpu_data_map_.size(),
@@ -340,46 +340,46 @@ DistributedRenderBufferCompositor* RootCache::getDistributedCompositor(
   return distributed_compositor_.get();
 }
 
-GpuId RootCache::getCompositorGpuId() const {
+GpuId GlobalRenderContext::getCompositorGpuId() const {
   RUNTIME_EX_ASSERT(compositor_ != nullptr,
                     "Cannot get the compositor gpu id. The compositor is uninitialized.");
 
   return compositor_->getDeviceContext().getGpuId();
 }
 
-const GfxDriver::ShaderManager& RootCache::getShaderManager() const {
+const GfxDriver::ShaderManager& GlobalRenderContext::getShaderManager() const {
   return render_mgr_.getShaderManager();
 }
 
-const QueryRenderer& RootCache::getRenderer() const {
+const QueryRenderer& GlobalRenderContext::getRenderer() const {
   return render_mgr_.getRenderer();
 }
 
-bool RootCache::hasPolyTableGpuCache(const std::string& tableName) const {
+bool GlobalRenderContext::hasPolyTableGpuCache(const std::string& tableName) const {
   if (!poly_cache_map_) {
     return false;
   }
   return poly_cache_map_->hasCache(tableName);
 }
-bool RootCache::hasPolyTableGpuCache(const std::string& tableName,
-                                     const GpuId gpuId) const {
+bool GlobalRenderContext::hasPolyTableGpuCache(const std::string& tableName,
+                                               const GpuId gpuId) const {
   if (!poly_cache_map_) {
     return false;
   }
   return poly_cache_map_->hasCache(tableName, gpuId);
 }
 
-bool RootCache::hasPolyTableGpuCache(const std::string& tableName,
-                                     const std::string& sqlStr) const {
+bool GlobalRenderContext::hasPolyTableGpuCache(const std::string& tableName,
+                                               const std::string& sqlStr) const {
   if (!poly_cache_map_) {
     return false;
   }
   return poly_cache_map_->hasCache(tableName, sqlStr);
 }
 
-bool RootCache::hasPolyTableGpuCache(const std::string& tableName,
-                                     const std::string& sqlStr,
-                                     const GpuId gpuId) const {
+bool GlobalRenderContext::hasPolyTableGpuCache(const std::string& tableName,
+                                               const std::string& sqlStr,
+                                               const GpuId gpuId) const {
   if (!poly_cache_map_) {
     return false;
   }

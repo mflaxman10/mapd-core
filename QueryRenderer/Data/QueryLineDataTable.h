@@ -68,7 +68,7 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
 
   mutable PerGpuDataMap _perGpuData;
 
-  void _initGpuResourcesFromBuffers(const RootCache& qrmGpuCache,
+  void _initGpuResourcesFromBuffers(const GlobalRenderContext& globalContext,
                                     bool use_index_buffer = false,
                                     const std::string& vega_data_table_name = "");
 
@@ -150,10 +150,10 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,
 
   bool _isInternalCacheUpToDate() final;
   void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;
-  bool _runQueryAndInitResources(const RootCache& qrmGpuCache,
+  bool _runQueryAndInitResources(const GlobalRenderContext& globalContext,
                                  bool isInitializing,
                                  const JSONLocation& json_loc);
-  bool _initGpuResources(const RootCache& qrmGpuCache) final;
+  bool _initGpuResources(const GlobalRenderContext& globalContext) final;
 };
 
 class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJSON {
@@ -221,7 +221,7 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJS
   std::vector<::GfxDriver::GL::IndirectDrawVertexData> _createLineVertexData() const;
   std::vector<::GfxDriver::GL::IndirectDrawIndexData> _createLineIndexData() const;
 
-  bool _initGpuResources(const RootCache& qrmGpuCache) final;
+  bool _initGpuResources(const GlobalRenderContext& globalContext) final;
 };
 
 };  // namespace QueryRenderer

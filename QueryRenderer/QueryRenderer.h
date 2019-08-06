@@ -21,7 +21,7 @@ class PngData;
 // a class with the same name as the namespace it resides in is incorrect.
 class QueryRenderer {
  public:
-  explicit QueryRenderer(RootCache& qrmGpuCache) noexcept;
+  explicit QueryRenderer(GlobalRenderContext& globalContext) noexcept;
   ~QueryRenderer() = default;
 
   //  void setJSONConfig(QueryRendererContext& ctx, const std::string& configJSON) const;
@@ -49,7 +49,7 @@ class QueryRenderer {
   void applyProjectionTransforms(QueryRendererContext& ctx) const;
 
  private:
-  RootCache& global_context_;
+  GlobalRenderContext& global_context_;
 
   void resizeFramebuffers(const QueryRendererContext& ctx) const;
   void render(QueryRendererContext& ctx, const std::set<GpuId>& usedGpus) const;

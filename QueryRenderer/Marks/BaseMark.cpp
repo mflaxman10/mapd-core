@@ -1048,7 +1048,7 @@ void BaseMark::PerGpuData::cloneShaders(PerGpuData& dest) {
 }
 
 void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializing) {
-  auto& qrmPerGpuData = ctx.getRootGpuCache().getRootPerGpuData();
+  auto& qrmPerGpuData = ctx.getGlobalContext().getRootPerGpuData();
 
   int numGpus = _perGpuData.size();
   bool update = (numGpus > 0 && (!_perGpuData.begin()->second.fillShaders.empty() ||

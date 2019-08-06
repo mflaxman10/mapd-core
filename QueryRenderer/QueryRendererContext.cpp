@@ -32,16 +32,16 @@ QueryRendererContext::DataTableTypeKey::operator()(
 }
 
 QueryRendererContext::QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
-                                           const RenderSession* render_session,
-                                           RootCache& qrmGpuCache,
+                                           const RenderSession* renderSession,
+                                           GlobalRenderContext& globalContext,
                                            GfxDriver::ShaderManager& shaderMgr,
                                            bool doHitTest,
                                            bool doDepthTest)
     : cuda_mgr_(cudaMgr)
-    , qrm_gpu_cache_(qrmGpuCache)
+    , global_context_(globalContext)
     , shader_mgr_(shaderMgr)
     , executor_(nullptr)
-    , render_session_(render_session)
+    , render_session_(renderSession)
     , do_hit_test_(doHitTest)
     , do_depth_test_(doDepthTest)
     , hit_test_buffers_(std::make_unique<HitTestBuffers>(*this))
@@ -75,7 +75,7 @@ void QueryRendererContext::updateConfigGpuResources() {
   for (auto data_table : data_table_map_) {
     auto base_data_table = std::dynamic_pointer_cast<BaseQueryDataTable>(data_table);
     CHECK(base_data_table);
-    if (base_data_table->_initGpuResources(getRootGpuCache())) {
+    if (base_data_table->_initGpuResources(getGlobalContext())) {
       auto json_ref_obj = std::dynamic_pointer_cast<JSONRefObject>(base_data_table);
       if (json_ref_obj) {
         fireRefEvent(RefEventType::UPDATE, json_ref_obj);
@@ -140,7 +140,7 @@ const GfxDriver::Math::Matrix2d<float>& QueryRendererContext::getViewProjMatrix(
 }
 
 size_t QueryRendererContext::numSamples() const {
-  return qrm_gpu_cache_.getNumSamples();
+  return global_context_.getNumSamples();
 }
 
 const rapidjson::Value* QueryRendererContext::getJsonCachePtr() const {
@@ -430,7 +430,7 @@ void QueryRendererContext::releaseLineOrPolyBuffers() {
 
   // then actually inactivate the buffer resources via their pools
   // and forget the buffer pointers completely
-  auto& qrm_per_gpu_data = qrm_gpu_cache_.getRootPerGpuData();
+  auto& qrm_per_gpu_data = global_context_.getRootPerGpuData();
   for (auto& gpu_data : qrm_per_gpu_data) {
     DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), false);
     gpu_data->releaseLineAndPolyBuffers();

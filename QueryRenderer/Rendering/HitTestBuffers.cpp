@@ -1,8 +1,8 @@
 #include "HitTestBuffers.h"
 #include "GfxDriver/DeviceContext.h"
+#include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
-#include "QueryRenderer/RootCache.h"
 
 #include <string>
 
@@ -209,8 +209,8 @@ void HitTestBuffers::updateFromFramebuffer(QueryFramebuffer& fbo) {
 void HitTestBuffers::createPbo(const std::set<GpuId>& usedGpus, int width, int height) {
   if (!usedGpus.empty() && (!pbo_1a_ || !pbo_1b_ || !pbo_2_)) {
     auto gpu_id = usedGpus.size() == 1 ? *usedGpus.begin()
-                                       : ctx_.getRootGpuCache().getCompositorGpuId();
-    auto const gpu_data = ctx_.getRootGpuCache().getGpuData(gpu_id);
+                                       : ctx_.getGlobalContext().getCompositorGpuId();
+    auto const gpu_data = ctx_.getGlobalContext().getGpuData(gpu_id);
     if (gpu_data) {
       DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), false);
 
@@ -230,7 +230,7 @@ void HitTestBuffers::createPbo(const std::set<GpuId>& usedGpus, int width, int h
 
 void HitTestBuffers::releasePbo() {
   if (pbo_1a_ || pbo_1b_ || pbo_2_) {
-    auto const gpu_data = ctx_.getRootGpuCache().getGpuData(pbo_gpu_);
+    auto const gpu_data = ctx_.getGlobalContext().getGpuData(pbo_gpu_);
     CHECK(gpu_data) << "Couldn't find gpu data for gpuid: " << pbo_gpu_
                     << ". Can't release pb";
 
@@ -261,7 +261,7 @@ void HitTestBuffers::validatePbo() {
 
     bool is_valid = (gpu_ids.size() && (pbo_gpu_ == *gpu_ids.begin()));
     if (is_valid && gpu_ids.size() > 1) {
-      auto const& global_context = ctx_.getRootGpuCache();
+      auto const& global_context = ctx_.getGlobalContext();
       auto const gpu_data = global_context.getGpuData(pbo_gpu_);
       CHECK(gpu_data);
       if (global_context.getCompositorGpuId() != pbo_gpu_) {
@@ -286,7 +286,7 @@ bool HitTestBuffers::updateCpuCache() {
       unsigned int* raw_ids_1a = id_1a_pixels_->getDataPtr();
       int* raw_ids_2 = id_2_pixels_->getDataPtr();
 
-      auto const gpu_data = ctx_.getRootGpuCache().getGpuData(pbo_gpu_);
+      auto const gpu_data = ctx_.getGlobalContext().getGpuData(pbo_gpu_);
       if (gpu_data) {
         DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), true);
         pbo_1a_->readIdBuffer(width, height, raw_ids_1a);
@@ -327,7 +327,7 @@ void HitTestBuffers::resize(uint32_t width, uint32_t height) {
 
   if (pbo_1a_) {
     CHECK(pbo_2_);
-    auto gpu_data = ctx_.getRootGpuCache().getGpuData(pbo_gpu_);
+    auto gpu_data = ctx_.getGlobalContext().getGpuData(pbo_gpu_);
     CHECK(gpu_data);
 
     DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), false);

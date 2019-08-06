@@ -159,7 +159,7 @@ class RootPerGpuData : private boost::noncopyable {
   QueryRenderSMAAPassUqPtr smaaPassPtr;
 
   void _clearResources();
-  friend class RootCache;
+  friend class GlobalRenderContext;
 };
 
 struct inorder {};

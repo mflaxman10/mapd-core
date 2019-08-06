@@ -16,11 +16,11 @@
 
 namespace QueryRenderer {
 
-class RootCache;
+class GlobalRenderContext;
 
 class SqlPolyQueryCacheMap {
  public:
-  SqlPolyQueryCacheMap(RootCache& prntGpuCache, const size_t maxCacheBytes);
+  SqlPolyQueryCacheMap(GlobalRenderContext& globalContext, const size_t maxCacheBytes);
   ~SqlPolyQueryCacheMap() {}
 
   GpuId getGpuIdForPolyCache(const std::string& polyTableName,
@@ -231,7 +231,7 @@ class SqlPolyQueryCacheMap {
   PerGpuDataMap poly_caches_;
   PolyCacheMap poly_table_map_;
 
-  RootCache& root_cache_;
+  GlobalRenderContext& global_context_;
   const size_t max_cache_bytes_;
 
   static const std::chrono::milliseconds max_resource_idle_time_;

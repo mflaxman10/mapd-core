@@ -46,8 +46,8 @@ class QueryRendererContext {
   // the aggregated data has been set by the aggregator.
   enum class DistribDataAggMode { kPreAggregation, kPostAggregation };
   explicit QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
-                                const RenderSession* render_session,
-                                RootCache& qrmGpuCache,
+                                const RenderSession* renderSession,
+                                GlobalRenderContext& globalContext,
                                 GfxDriver::ShaderManager& shaderMgr,
                                 bool doHitTest = false,
                                 bool doDepthTest = false);
@@ -116,8 +116,8 @@ class QueryRendererContext {
   //
   // Global context
   //
-  inline RootCache& getRootGpuCache() { return qrm_gpu_cache_; }
-  inline const RootCache& getRootGpuCache() const { return qrm_gpu_cache_; }
+  inline GlobalRenderContext& getGlobalContext() { return global_context_; }
+  inline const GlobalRenderContext& getGlobalContext() const { return global_context_; }
 
   //
   // Renderable entities
@@ -301,7 +301,7 @@ class QueryRendererContext {
   // System
   //
   CudaMgr_Namespace::CudaMgr* cuda_mgr_;
-  RootCache& qrm_gpu_cache_;
+  GlobalRenderContext& global_context_;
   GfxDriver::ShaderManager& shader_mgr_;
 
   //

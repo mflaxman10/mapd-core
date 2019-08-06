@@ -47,7 +47,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
     void unmapAllCudaRsrcs();
   };
 
-  EglQueryRenderCompositorImpl(const RootCache& rootCache,
+  EglQueryRenderCompositorImpl(const GlobalRenderContext& globalContext,
                                const CudaMgr_Namespace::CudaMgr* cudaMgr,
                                const ::GfxDriver::DeviceContext& deviceContext,
                                const size_t width,

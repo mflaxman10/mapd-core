@@ -1,5 +1,5 @@
-#ifndef QUERYRENDERER_ROOTCACHE_H_
-#define QUERYRENDERER_ROOTCACHE_H_
+#ifndef QUERYRENDERER_GLOBALRENDERCONTEXT_H_
+#define QUERYRENDERER_GLOBALRENDERCONTEXT_H_
 
 #include "PerGpuData.h"
 
@@ -8,15 +8,15 @@ namespace QueryRenderer {
 class SqlPolyQueryCacheMap;
 class QueryResultCache;
 
-class RootCache : private boost::noncopyable {
+class GlobalRenderContext : private boost::noncopyable {
  public:
-  RootCache(const QueryRenderManager& qrm,
-            const int32_t numGpus,
-            const int32_t startGpu,
-            const size_t renderMemBytes,
-            const size_t renderPolyCacheBytes,
-            const uint32_t numSamples);
-  ~RootCache();
+  GlobalRenderContext(const QueryRenderManager& qrm,
+                      const int32_t numGpus,
+                      const int32_t startGpu,
+                      const size_t renderMemBytes,
+                      const size_t renderPolyCacheBytes,
+                      const uint32_t numSamples);
+  ~GlobalRenderContext();
 
   // Handle lazy initialization
   void init(GfxDriver::DriverInstance& gfxDriver);
@@ -89,4 +89,4 @@ class RootCache : private boost::noncopyable {
 
 }  // namespace QueryRenderer
 
-#endif  // QUERYRENDERER_ROOTCACHE_H_
+#endif  // QUERYRENDERER_GLOBALRENDERCONTEXT_H_

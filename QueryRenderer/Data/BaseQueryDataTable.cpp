@@ -2,9 +2,9 @@
 #include "Utils.h"
 
 #include "QueryRenderer/Cache/ResultCache.h"
+#include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/QueryRendererContext.h"
-#include "QueryRenderer/RootCache.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 #include <Shared/StringTransform.h>
@@ -129,7 +129,7 @@ bool BaseQueryDataTableSQLJSON::_hasExecutableSql() const {
 
 void BaseQueryDataTableSQLJSON::_clearQueryCache() {
   if (_queryCachePtr) {
-    _ctx.getRootGpuCache().getRenderQueryCacheMap().removeQueryResultsFromCache(
+    _ctx.getGlobalContext().getRenderQueryCacheMap().removeQueryResultsFromCache(
         _queryCachePtr);
   }
   _queryCachePtr = nullptr;
@@ -152,7 +152,7 @@ void BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
     TargetEntries&& target_entries,
     const std::shared_ptr<SQLSelectedTableContainer>& all_table_info,
     const bool could_run_insitu) {
-  auto& queryCacheMap = _ctx.getRootGpuCache().getRenderQueryCacheMap();
+  auto& queryCacheMap = _ctx.getGlobalContext().getRenderQueryCacheMap();
 
   // caches non-insitu results for later hit-testing
   if (!queryCacheMap.hasQueryCache(sql_query)) {

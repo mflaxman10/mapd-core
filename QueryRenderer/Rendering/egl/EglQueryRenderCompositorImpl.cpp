@@ -15,12 +15,12 @@
 #include <Shared/scope.h>
 #include <boost/algorithm/string/replace.hpp>
 
+#include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRenderer.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 #include "QueryRenderer/ResourceTracking.h"
-#include "QueryRenderer/RootCache.h"
 #include "QueryRenderer/Scales/ScaleAccumRender.h"
 #include "QueryRenderer/Types.h"
 
@@ -295,7 +295,7 @@ const int EglQueryRenderCompositorImpl::maxAccumColors = static_cast<int>(
                                                   AccumulatorType::kBlend));
 
 EglQueryRenderCompositorImpl::EglQueryRenderCompositorImpl(
-    const RootCache& rootCache,
+    const GlobalRenderContext& globalContext,
     const CudaMgr_Namespace::CudaMgr* cudaMgr,
     const DeviceContext& deviceContext,
     const size_t width,
@@ -304,7 +304,7 @@ EglQueryRenderCompositorImpl::EglQueryRenderCompositorImpl(
     const bool doHitTest,
     const bool doDepthTest,
     const bool doStencil)
-    : QueryRenderCompositorImpl(rootCache,
+    : QueryRenderCompositorImpl(globalContext,
                                 cudaMgr,
                                 deviceContext,
                                 width,
@@ -313,7 +313,7 @@ EglQueryRenderCompositorImpl::EglQueryRenderCompositorImpl(
                                 doHitTest,
                                 doDepthTest,
                                 doStencil)
-    , _startGpuId(rootCache.getStartGpuId())
+    , _startGpuId(globalContext.getStartGpuId())
     , _deviceContext(deviceContext)
     , _id1ATextureArray(nullptr)
     , _id1ARsrc(0)
@@ -337,7 +337,7 @@ void EglQueryRenderCompositorImpl::_initResources() {
   DeviceContext::ContextGuard ctx_guard(&_deviceContext, false);
   auto glContext = OpenGLContext::getGLFromDevice(_deviceContext);
   auto& rsrcMgr = glContext->getResourceManager();
-  auto& shaderMgr = _rootCache.getShaderManager();
+  auto& shaderMgr = global_context_.getShaderManager();
 
   std::string fragSrc;
 
@@ -369,7 +369,7 @@ void EglQueryRenderCompositorImpl::_initResources() {
 
   size_t width = getWidth();
   size_t height = getHeight();
-  size_t depth = _rootCache.getRootPerGpuData().size();
+  size_t depth = global_context_.getRootPerGpuData().size();
   if (depth == 0) {
     // the texture array needs to be initialized to something
     depth = 1;
@@ -442,7 +442,7 @@ EglQueryRenderCompositorImpl::~EglQueryRenderCompositorImpl() {
 
 #ifdef HAVE_CUDA
   const auto doMultiSample = (getNumSamples() > 1);
-  auto& qrmPerGpuData = _rootCache.getRootPerGpuData();
+  auto& qrmPerGpuData = global_context_.getRootPerGpuData();
   auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
   for (auto& itr : _consumedRsrcs) {
     auto perGpuItem = qrmPerGpuData.find(itr.first);
@@ -623,7 +623,7 @@ void EglQueryRenderCompositorImpl::_resizeImpl(size_t width, size_t height) {
 
   if (!_rebuildCudaConsumedRsrcs) {
     const auto doMultiSample = (getNumSamples() > 1);
-    auto& qrmPerGpuData = _rootCache.getRootPerGpuData();
+    auto& qrmPerGpuData = global_context_.getRootPerGpuData();
     auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
     for (auto& itr : _consumedRsrcs) {
       auto perGpuItem = qrmPerGpuData.find(itr.first);
@@ -757,7 +757,7 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
         depth,
         PixelFormat::kR32UI);
 
-    auto accum_builders = _rootCache.getShaderManager().createBuilderVector(
+    auto accum_builders = global_context_.getShaderManager().createBuilderVector(
         {{"Rendering/fullScreenTriangle.vert"},
          {"Rendering/multiGpuCompositeAccumulator.frag"}});
 
@@ -1320,7 +1320,7 @@ void EglQueryRenderCompositorImpl::render(const QueryRendererContext& ctx,
     _qrmPerGpuDataPtr = nullptr;
   };
 
-  _qrmPerGpuDataPtr = &_rootCache.getRootPerGpuData();
+  _qrmPerGpuDataPtr = &global_context_.getRootPerGpuData();
 
   const auto doHitTest = ctx.doHitTest();
   // const auto doDepthTest = ctx.doDepthTest();
@@ -1515,7 +1515,7 @@ void EglQueryRenderCompositorImpl::render(const QueryRendererContext& ctx,
   _perPassGpuOverrideCB = perPassGpuOverrideCB;
   _passCompleteOverrideCB = passCompleteOverrideCB;
 
-  _rootCache.getRenderer().renderPasses(
+  global_context_.getRenderer().renderPasses(
       ctx,
       usedGpus,
       std::bind(&EglQueryRenderCompositorImpl::_postPassPerGpuCB,

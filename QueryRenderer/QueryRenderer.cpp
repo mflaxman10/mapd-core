@@ -1,7 +1,7 @@
 #include "QueryRenderer.h"
+#include "GlobalRenderContext.h"
 #include "QueryRendererContext.h"
 #include "RenderQueryExecuteTypes.h"
-#include "RootCache.h"
 #include "VegaParser.h"
 
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
@@ -21,10 +21,10 @@ using ::GfxDriver::DeviceContextShPtr;
 using ::GfxDriver::PixelFormat;
 using ::GfxDriver::GL::OpenGLContext;
 
-QueryRenderer::QueryRenderer(RootCache& qrmGpuCache) noexcept
-    : global_context_(qrmGpuCache) {}
+QueryRenderer::QueryRenderer(GlobalRenderContext& globalContext) noexcept
+    : global_context_(globalContext) {}
 
-// TODO(scb): move to RootCache?
+// TODO(scb): move to GlobalRenderContext?
 void QueryRenderer::resizeFramebuffers(const QueryRendererContext& ctx) const {
   // Fix for [BE-3904] Right column of pixels incorrect with tight fitting framebuffers
   // This guarantees we have a 1 pixel pad on the right edge. Bottom edges don't seem

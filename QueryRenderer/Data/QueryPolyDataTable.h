@@ -72,7 +72,7 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
 
   mutable PerGpuDataMap _perGpuData;
 
-  void _initGpuResourcesFromBuffers(const RootCache& qrmGpuCache,
+  void _initGpuResourcesFromBuffers(const GlobalRenderContext& globalContext,
                                     const std::string& vega_data_table_name = "");
 
  private:
@@ -84,14 +84,14 @@ class SqlQueryPolyDataTableJSON;
 
 class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
  public:
-  SqlQueryPolyDataTableCache(const RootCache& qrmGpuCache,
+  SqlQueryPolyDataTableCache(const GlobalRenderContext& globalContext,
                              const std::string& polyTableName,
                              const std::string& sqlQueryStr,
                              const std::shared_ptr<ResultSet>& resultPtr,
                              const std::shared_ptr<RowSetMemoryOwner>& rowSetMemOwnerPtr,
                              const bool couldRunInSitu)
       : BaseQueryPolyDataTable(QueryDataTableType::SQLQUERY)
-      , _qrmGpuCache(qrmGpuCache)
+      , global_context_(globalContext)
       , _polyTableName(polyTableName)
       , _sqlQueryStr(sqlQueryStr)
       , _resultRows(resultPtr)
@@ -130,20 +130,20 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
   void unsetVboLayout() { _cachedVboQueryDataLayoutPtr = nullptr; }
   void unsetSsboLayout() { _cachedSsboQueryDataLayoutPtr = nullptr; }
 
-  void _initGpuResourcesFromBuffers(const RootCache& qrmGpuCache,
+  void _initGpuResourcesFromBuffers(const GlobalRenderContext& globalContext,
                                     const std::string& lineTableName = "");
 
   bool isCleared() const;
 
  private:
-  const RootCache& _qrmGpuCache;
+  const GlobalRenderContext& global_context_;
   std::string _polyTableName;
   std::string _sqlQueryStr;
   std::shared_ptr<ResultSet> _resultRows;
   std::shared_ptr<RowSetMemoryOwner> _rowSetMemOwner;
   const bool _couldRunInSitu;
 
-  bool _initGpuResources(const RootCache& qrmGpuCache) final;
+  bool _initGpuResources(const GlobalRenderContext& globalContext) final;
 
   BaseQueryPolyDataTable::PerGpuData& getQueryBuffers(const GpuId& gpuId);
   void clear();
@@ -221,11 +221,11 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
 
   bool _isInternalCacheUpToDate() final;
   void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;
-  bool _runQueryAndInitResources(const RootCache& qrmGpuCache,
+  bool _runQueryAndInitResources(const GlobalRenderContext& globalContext,
                                  bool isInitializing,
                                  const JSONLocation* json_loc,
                                  const bool force_noninsitu_render);
-  bool _initGpuResources(const RootCache& qrmGpuCache) final;
+  bool _initGpuResources(const GlobalRenderContext& globalContext) final;
   bool _hasTmpTableBuffers();
 };
 
@@ -296,7 +296,7 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
   std::vector<::GfxDriver::GL::IndirectDrawVertexData> _createPolyDrawData() const;
   std::vector<::GfxDriver::GL::IndirectDrawVertexData> _createBoundsDrawData() const;
 
-  bool _initGpuResources(const RootCache& qrmGpuCache) final;
+  bool _initGpuResources(const GlobalRenderContext& globalContext) final;
 };
 
 }  // namespace QueryRenderer

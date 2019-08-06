@@ -1,7 +1,7 @@
 #include "QueryLineDataTable.h"
+#include "../GlobalRenderContext.h"
 #include "../QueryDataLayout.h"
 #include "../QueryRendererContext.h"
-#include "../RootCache.h"
 #include "../Utils/StringUtils.h"
 #include "Utils.h"
 
@@ -139,7 +139,7 @@ BaseQueryLineDataTable& BaseQueryLineDataTable::operator=(
 }
 
 void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(
-    const RootCache& qrmGpuCache,
+    const GlobalRenderContext& globalContext,
     bool use_index_buffer,
     const std::string& vega_data_table_name) {
   // TODO(croot): collapse this function into a parent class as it is nearly identical
@@ -150,7 +150,7 @@ void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(
     case QueryDataTableType::EMBEDDED:
     case QueryDataTableType::URL: {
       // forcing these tables to always be on the first gpu
-      auto& qrm_per_gpu_data = qrmGpuCache.getRootPerGpuData();
+      auto& qrm_per_gpu_data = globalContext.getRootPerGpuData();
       auto itr = qrm_per_gpu_data.begin();
       if (_perGpuData.find((*itr)->getGpuId()) == _perGpuData.end()) {
         _perGpuData.emplace(std::piecewise_construct,
@@ -167,7 +167,7 @@ void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(
       RUNTIME_EX_ASSERT(vega_data_table_name.size() > 0,
                         "Unable to find name for line data table when attempting to "
                         "initialize from buffers.");
-      for (const auto& item : qrmGpuCache.getRootPerGpuData()) {
+      for (const auto& item : globalContext.getRootPerGpuData()) {
         auto tmpDataPtrs = item->getTmpLineBuffersForDataTable(vega_data_table_name);
         if (tmpDataPtrs) {
           auto rtn = _perGpuData.emplace(std::piecewise_construct,
@@ -720,13 +720,14 @@ void SqlQueryLineDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
                        !_isInternalCacheUpToDate());
 
   if (executeQuery) {
-    _runQueryAndInitResources(_ctx.getRootGpuCache(), true, json_loc);
+    _runQueryAndInitResources(_ctx.getGlobalContext(), true, json_loc);
   }
 }
 
-bool SqlQueryLineDataTableJSON::_runQueryAndInitResources(const RootCache& qrmGpuCache,
-                                                          bool isInitializing,
-                                                          const JSONLocation& json_loc) {
+bool SqlQueryLineDataTableJSON::_runQueryAndInitResources(
+    const GlobalRenderContext& globalContext,
+    bool isInitializing,
+    const JSONLocation& json_loc) {
   auto query_execd = false;
   if (!_justInitialized) {
     // first run the sql query, then initialize the resources
@@ -739,16 +740,17 @@ bool SqlQueryLineDataTableJSON::_runQueryAndInitResources(const RootCache& qrmGp
 
     // now initialize resources
     BaseQueryLineDataTable::_initGpuResourcesFromBuffers(
-        qrmGpuCache, use_index_buffer, _name);
+        globalContext, use_index_buffer, _name);
   }
   _justInitialized = isInitializing;
   return query_execd;
 }
 
-bool SqlQueryLineDataTableJSON::_initGpuResources(const RootCache& qrmGpuCache) {
+bool SqlQueryLineDataTableJSON::_initGpuResources(
+    const GlobalRenderContext& globalContext) {
   auto json_obj = _ctx.getJSONObj(_jsonPath);
   CHECK(json_obj.isValid());
-  return _runQueryAndInitResources(qrmGpuCache, false, json_obj);
+  return _runQueryAndInitResources(globalContext, false, json_obj);
 }
 
 template <typename T>
@@ -1091,7 +1093,7 @@ LineDataTable::LineDataTable(QueryRendererContext& ctx,
     , _numVerts(0)
     , _numLineSegments(0) {
   _buildLineDataFromJSONObj(json_loc, buildIdColumn);
-  _initGpuResources(ctx.getRootGpuCache());
+  _initGpuResources(ctx.getGlobalContext());
 }
 
 LineDataTable::~LineDataTable() {}
@@ -1647,8 +1649,8 @@ std::vector<IndirectDrawIndexData> LineDataTable::_createLineIndexData() const {
   return indexData;
 }
 
-bool LineDataTable::_initGpuResources(const RootCache& qrmGpuCache) {
-  BaseQueryLineDataTable::_initGpuResourcesFromBuffers(qrmGpuCache,
+bool LineDataTable::_initGpuResources(const GlobalRenderContext& globalContext) {
+  BaseQueryLineDataTable::_initGpuResourcesFromBuffers(globalContext,
                                                        /*use_index_buffer=*/true);
   return false;  // data was not updated here, so returning false
 }

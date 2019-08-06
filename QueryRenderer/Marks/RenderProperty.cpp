@@ -381,7 +381,7 @@ void BaseRenderProperty::bindUniformScaleToRenderer(
 bool BaseRenderProperty::initGpuResources(const QueryRendererContext& ctx,
                                           const std::set<GpuId>& usedGpus,
                                           const std::set<GpuId>& unusedGpus) {
-  auto& qrmPerGpuData = ctx.getRootGpuCache().getRootPerGpuData();
+  auto& qrmPerGpuData = ctx.getGlobalContext().getRootPerGpuData();
 
   bool reset = false;
   for (auto gpuId : usedGpus) {

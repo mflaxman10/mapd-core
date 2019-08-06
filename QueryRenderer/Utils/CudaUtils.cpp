@@ -6,7 +6,7 @@
 #include <GfxDriver/RenderError.h>
 
 #include "../Data/BaseQueryDataTable.h"
-#include "../RootCache.h"
+#include "../GlobalRenderContext.h"
 
 #include <Shared/scope.h>
 
@@ -50,8 +50,8 @@ void checkRenderCudaErrors(const CUresult result,
 #endif  // HAVE_CUDA
 
 CudaMappedBuffers::CudaMappedBuffers(const CudaMgr_Namespace::CudaMgr* cudaMgr,
-                                     const RootCache& rootCache)
-    : _cudaMgr(cudaMgr), _rootCache(rootCache) {
+                                     const GlobalRenderContext& globalContext)
+    : _cudaMgr(cudaMgr), global_context_(globalContext) {
 #ifndef HAVE_CUDA
   RUNTIME_EX_ASSERT(false, "Vega Transforms currently not supported without CUDA.");
 #endif  // !HAVE_CUDA
@@ -120,7 +120,7 @@ CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(
 #ifdef HAVE_CUDA
             auto gpuId = item.first;
             auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
-            const auto startGpuId = _rootCache.getStartGpuId();
+            const auto startGpuId = global_context_.getStartGpuId();
             auto gpuIdx = gpuId - startGpuId;
             CudaMappedBuffers::CudaBufMap::iterator itr;
             auto cudaCtx = cudaCtxVector[gpuIdx];
@@ -133,7 +133,7 @@ CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(
 
             typename decltype(itr->second)::iterator bitr;
             if ((bitr = itr->second.find(buffer)) == itr->second.end()) {
-              auto& qrm_per_gpu_data = _rootCache.getRootPerGpuData();
+              auto& qrm_per_gpu_data = global_context_.getRootPerGpuData();
               auto perGpuItr = qrm_per_gpu_data.find(gpuId);
               CHECK(perGpuItr != qrm_per_gpu_data.end());
               // TODO(scb) pull this out and capture in the lambda instead?

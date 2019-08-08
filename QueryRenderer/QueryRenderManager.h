@@ -13,6 +13,7 @@
 #include "QueryRenderer/Data/QueryLineDataTable.h"
 
 #include <boost/multi_index/composite_key.hpp>
+#include <boost/multi_index/sequenced_index.hpp>
 
 class Executor;
 class RenderInfo;

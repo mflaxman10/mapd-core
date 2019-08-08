@@ -160,6 +160,11 @@ find_package(BLOSC REQUIRED)
 list(APPEND GDAL_LIBRARIES ${PNG_LIBRARIES} ${GDALExtra_LIBRARIES})
 include_directories(${GDAL_INCLUDE_DIRS})
 
+option(ENABLE_DISTRIBUTED_5_0 "Enable the new distributed functionality" OFF)
+if(ENABLE_DISTRIBUTED_5_0)
+  add_definitions("-DHAVE_DISTRIBUTED_5_0")
+endif()
+
 option(ENABLE_FOLLY "Use Folly" ON)
 if(ENABLE_FOLLY)
   find_package(Folly)

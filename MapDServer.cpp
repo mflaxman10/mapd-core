@@ -21,6 +21,10 @@
 #include "ThriftHandler/ee/HAHandler.h"
 #endif  //  MAPD_EDITION_EE
 
+#if defined(HAVE_DISTRIBUTED_5_0)
+#include "Distributed/ee/Cluster.h"
+#endif
+
 #include <thrift/concurrency/PlatformThreadFactory.h>
 #include <thrift/concurrency/ThreadManager.h>
 #include <thrift/protocol/TBinaryProtocol.h>
@@ -1400,6 +1404,12 @@ int main(int argc, char** argv) {
     // run warm up queries if any exists
     run_warmup_queries(
         g_mapd_handler, prog_config_opts.base_path, prog_config_opts.db_query_file);
+
+#if defined(HAVE_DISTRIBUTED_5_0)
+    if (Distributed::Cluster::instance().started()) {
+      Distributed::Cluster::instance().notifyMemberStarted();
+    }
+#endif
 
     bufThread.join();
     httpThread.join();

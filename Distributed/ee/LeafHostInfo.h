@@ -28,32 +28,40 @@
 
 #include <string>
 #include <vector>
+#include "rapidjson/schema.h"
 
-enum class NodeRole { DbLeaf, String };
+enum class NodeRole { DbLeaf, String, Aggregator };
 
 class LeafHostInfo {
  public:
-  LeafHostInfo(const std::string& host,
-               const uint16_t port,
-               const NodeRole role,
-               const unsigned connect_timeout,
-               const unsigned recv_timeout,
-               const unsigned send_timeout,
-               const std::string& ca_cert)
+  static constexpr unsigned default_connect_timeout = 20000;
+  static constexpr unsigned default_recv_timeout = 300000;
+  static constexpr unsigned default_send_timeout = 300000;
+
+  explicit LeafHostInfo(const std::string& host,
+                        const uint16_t port,
+                        const NodeRole role,
+                        const unsigned connect_timeout = default_connect_timeout,
+                        const unsigned recv_timeout = default_recv_timeout,
+                        const unsigned send_timeout = default_send_timeout,
+                        const std::string& ca_cert = "",
+                        const std::string& nodeId = "")
       : host_(host)
       , port_(port)
       , role_(role)
       , connect_timeout_(connect_timeout)
       , recv_timeout_(recv_timeout)
       , send_timeout_(send_timeout)
-      , ca_cert_(ca_cert) {}
-
-  LeafHostInfo(const std::string& host, const uint16_t port, const NodeRole role)
-      : host_(host), port_(port), role_(role) {}
+      , ca_cert_(ca_cert)
+      , nodeId_(nodeId) {}
 
   const std::string& getHost() const { return host_; }
+  void setHost(const std::string& new_host) { host_ = new_host; }
+
+  const std::string& getNodeId() const { return nodeId_; }
 
   uint16_t getPort() const { return port_; }
+  void setPort(uint16_t port) { port_ = port; }
 
   NodeRole getRole() const { return role_; }
 
@@ -67,6 +75,12 @@ class LeafHostInfo {
                                                       const unsigned recv_timeout,
                                                       const unsigned send_timeout,
                                                       const std::string& ca_cert);
+  static std::vector<LeafHostInfo> parseClusterConfig(
+      const std::string& file_path,
+      rapidjson::Document& json,
+      bool& parsed,
+      bool& dynamic,
+      std::vector<std::string>& host_names);
 
  private:
   std::string host_;
@@ -76,6 +90,9 @@ class LeafHostInfo {
   unsigned recv_timeout_;
   unsigned send_timeout_;
   std::string ca_cert_;
+  std::string nodeId_;
+
+  static bool parseClusterConfig(const std::string& file_path, rapidjson::Document& json);
 };
 
 #endif  // LEAFHOSTINFO_H

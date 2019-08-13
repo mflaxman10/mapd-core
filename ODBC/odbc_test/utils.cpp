@@ -1,15 +1,20 @@
 #include "pch.h"
 
 #include <array>
+#include <mutex>
 #include "utils.h"
+
+std::once_flag flag;
 
 SQLINTEGER
 sql_tm_2_c_tm(const SQL_TIMESTAMP_STRUCT& s_tm, struct tm& structtm) {
 #if win32
-  static int rc = _putenv("TZ=UTC");
-#else
-  static int rc = putenv("TZ=UTC");
+#define putenv putenv_
 #endif
+  std::call_once(flag, []() {
+    const std::string tz{"TZ=UTC"};
+    putenv(const_cast<char*>(tz.c_str()));
+  });
 
   structtm.tm_year = s_tm.year - 1900;
   structtm.tm_mon = s_tm.month - 1;
@@ -95,14 +100,13 @@ std::string test_and_throw(std::string file_name,
   throw(ex);
 }
 
-std::string get_sql_details(Local_Handle& hdle) {
+std::string get_sql_details(void* hdle, SQLSMALLINT htype) {
   std::array<SQLWCHAR, SQL_SQLSTATE_SIZE + 1> sqlstate;
   std::array<SQLWCHAR, SQL_MAX_MESSAGE_LENGTH + 1> buffer;
   std::stringstream msg;
   SQLSMALLINT i = 1;
   SQLSMALLINT length;
   SQLINTEGER sqlcode;
-  SQLSMALLINT htype = hdle.get_ref();
   while (SQLGetDiagRec(htype,
                        hdle,
                        i,
@@ -113,10 +117,13 @@ std::string get_sql_details(Local_Handle& hdle) {
                        &length) == SQL_SUCCESS) {
     std::string state(&sqlstate[0], &sqlstate[SQL_SQLSTATE_SIZE]);
     std::string details(&buffer[0], &buffer[length]);
-    msg << "SQLSTATE: " << state << "\nNative Error Code:" << sqlcode
-        << "\ndetails:" << details << "\n";
+    msg << "SQLSTATE[" << state << "].Native Error Code[" << sqlcode
+        << "]. Details:" << details;
     i++;
   }
-  std::cout << msg.str() << std::endl;
   return msg.str();
+}
+
+std::string get_sql_details(Local_Handle& hdle) {
+  return get_sql_details(hdle, hdle.get_ref());
 }

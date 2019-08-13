@@ -16,6 +16,8 @@
 
 SQLINTEGER sql_tm_2_c_tm(const SQL_TIMESTAMP_STRUCT& s_tm, struct tm& structtm);
 
+std::string get_sql_details(void* hdle, SQLSMALLINT htype);
+
 std::wstring construct_gmt_tm_str_w(const SQL_TIMESTAMP_STRUCT& s_tm,
                                     unsigned int precision);
 class Local_Handle;

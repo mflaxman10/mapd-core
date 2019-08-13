@@ -39,7 +39,7 @@ std::string test_and_throw(std::string file_name,
                            RETCODE rc,
                            RETCODE ref_rc1,
                            RETCODE ref_rc2) throw(std::runtime_error);
-std::string get_sql_details(Local_Handle& hdle, SQLRETURN rc);
+std::string get_sql_details(Local_Handle& hdle);
 #define TEST_AND_THROW(rc, hndle, ref_rc1, ref_rc2) \
   test_and_throw(__FILE__, __LINE__, hndle, rc, ref_rc1, ref_rc2)
 

@@ -35,8 +35,10 @@ mapd::shared_ptr<TTransport> get_transport(
     transport =
         connMgr->open_buffered_client_transport(host, port, server_certificate_file);
   } else {
+    // The last two params are bools - use_https and  skip_verify
+    // note skip_verify is to verify the server cert in the TLS handshake
     transport = connMgr->open_http_client_transport(
-        host, port, server_certificate_file, true, true);
+        host, port, server_certificate_file, !server_certificate_file.empty(), true);
   }
   transport->open();
   return transport;

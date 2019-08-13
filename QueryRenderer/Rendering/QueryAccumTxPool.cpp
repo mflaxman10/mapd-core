@@ -335,7 +335,7 @@ std::pair<Texture2d*, RenderAccumStats> QueryAccumTxPool::_getInactiveExtentsTxI
                                         {"Rendering/accumulatorTx_findExtents.frag"}});
 
     extents_builders[1]->prependTemplate("Rendering/accumulatorTx_singleValFunc.glsl");
-    extentsShaderPtr = _rsrcMgr.createShader(extents_builders);
+    extentsShaderPtr = _rsrcMgr.createShader("Accum Extents", extents_builders);
 
     CHECK(!stdDevShaderPtr);
     auto stddev_builders =
@@ -343,14 +343,14 @@ std::pair<Texture2d*, RenderAccumStats> QueryAccumTxPool::_getInactiveExtentsTxI
                                         {"Rendering/accumulatorTx_findStdDev.frag"}});
 
     stddev_builders[1]->prependTemplate("Rendering/accumulatorTx_singleValFunc.glsl");
-    stdDevShaderPtr = _rsrcMgr.createShader(stddev_builders);
+    stdDevShaderPtr = _rsrcMgr.createShader("Accum StdDev", stddev_builders);
   } else if (txArray && !extentsArrShaderPtr) {
     auto extents_builders =
         _shaderMgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
                                         {"Rendering/accumulatorTx_findExtents.frag"}});
 
     extents_builders[1]->prependTemplate("Rendering/accumulatorTx_arrayValFunc.glsl");
-    extentsArrShaderPtr = _rsrcMgr.createShader(extents_builders);
+    extentsArrShaderPtr = _rsrcMgr.createShader("Accum Extents Array", extents_builders);
 
     CHECK(!stdDevArrShaderPtr);
     auto stddev_builders =
@@ -358,7 +358,7 @@ std::pair<Texture2d*, RenderAccumStats> QueryAccumTxPool::_getInactiveExtentsTxI
                                         {"Rendering/accumulatorTx_findStdDev.frag"}});
 
     stddev_builders[1]->prependTemplate("Rendering/accumulatorTx_arrayValFunc.glsl");
-    stdDevArrShaderPtr = _rsrcMgr.createShader(stddev_builders);
+    stdDevArrShaderPtr = _rsrcMgr.createShader("Accum StdDev Array", stddev_builders);
   }
 
   if (_inactiveExtentTxQueue.size() == 0) {

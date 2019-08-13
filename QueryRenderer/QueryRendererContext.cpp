@@ -277,13 +277,15 @@ size_t QueryRendererContext::getNumTotalMarks() const {
 void QueryRendererContext::buildMarkShaders(
     BaseMark& mark,
     const MarkGpuResourceSlot slot,
+    const std::string& resourceTrackingString,
     GfxDriver::ShaderManager::BuilderShPtrVector builders) const {
   GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, false);
   for (auto& itr : mark._perGpuData) {
     auto& mark_per_gpu_data = itr.second;
     auto& root_per_gpu_data = mark_per_gpu_data.getRootPerGpuData();
     ctx_guard.activate(&root_per_gpu_data.getDeviceContext());
-    auto shader = root_per_gpu_data.getResourceManager().createShader(builders);
+    auto shader = root_per_gpu_data.getResourceManager().createShader(
+        resourceTrackingString, builders);
     switch (slot) {
       case MarkGpuResourceSlot::kFill:
         mark_per_gpu_data.fillShaders.push_back(std::move(shader));

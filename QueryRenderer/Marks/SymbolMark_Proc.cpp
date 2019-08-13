@@ -576,7 +576,7 @@ void SymbolMark_Proc::_updateShader() {
   }
 
   _ctx.clearMarkShaders(*this);
-  _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kFill, builders);
+  _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kFill, "SymbolMark Fill", builders);
   _shaderDirty = false;
 
   // set the props dirty to force a rebind with the new shader

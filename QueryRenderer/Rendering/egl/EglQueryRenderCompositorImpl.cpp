@@ -357,7 +357,7 @@ void EglQueryRenderCompositorImpl::_initResources() {
   builders[1]->replaceFirstTag("doMultiSample", std::to_string(doMultiSample));
   builders[1]->replaceFirstTag("maxAccumColors", std::to_string(maxAccumColors));
 
-  _shader = rsrcMgr.createShader(builders);
+  _shader = rsrcMgr.createShader("EGL Comp", builders);
   glContext->bindShader(_shader);
 
   // TODO(croot): automate the texture image unit binding
@@ -761,7 +761,7 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
         {{"Rendering/fullScreenTriangle.vert"},
          {"Rendering/multiGpuCompositeAccumulator.frag"}});
 
-    _accumulatorShader = rsrcMgr.createShader(accum_builders);
+    _accumulatorShader = rsrcMgr.createShader("EGL Comp Accum", accum_builders);
   } else if (depth > _accumulationCpTextureArray->getDepth()) {
     ctx_guard.activate(&_deviceContext);
     CudaStateGuard cudaStateGuard(_deviceContext, cudaCtxVector[gpuIdx]);

@@ -30,7 +30,8 @@ class GLResourceManager : public ResourceManager {
 
   // TODO(scb): Due to the way SymbolMark manages its shaders, GLShader MUST
   // be a shared_ptr for now.
-  GLShaderShPtr createShader(ShaderManager::BuilderShPtrVector& builders) override;
+  GLShaderShPtr createShader(const std::string& resourceTrackingString,
+                             ShaderManager::BuilderShPtrVector& builders) override;
 
   GLShaderShPtr cloneShader(GLShader& src, const DeviceContext& targetDevice) override;
 

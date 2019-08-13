@@ -80,10 +80,19 @@ void GLResourceManager::_cleanupResources() {
 }
 
 GLShaderShPtr GLResourceManager::createShader(
+    const std::string& resourceTrackingString,
     ShaderManager::BuilderShPtrVector& builders) {
   GLShaderShPtr rtn(new GLShader(_deviceCtx));
   _addResourceOLD(rtn);
-  rtn->_initResource(builders);
+  // @TODO(se) move resourceTrackingString to creation
+  // and remove explicit _setTrackingData call once we
+  // are handling Shader as a "new" resource
+  rtn->_initResource(resourceTrackingString, builders);
+#if STORE_STACK_TRACE
+  rtn->_setTrackingData({resourceTrackingString, getCurrentStackTrace()});
+#else
+  rtn->_setTrackingData({resourceTrackingString, ""});
+#endif
   return rtn;
 }
 

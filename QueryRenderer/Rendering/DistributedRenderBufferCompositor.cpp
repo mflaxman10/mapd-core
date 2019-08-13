@@ -64,12 +64,12 @@ void DistributedRenderBufferCompositor::_initResources() {
       shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
                                       {"Rendering/multiGpuCompositeAccumulator.frag"}});
 
-  _accumulatorShader = rsrc_mgr.createShader(accum_builders);
+  _accumulatorShader = rsrc_mgr.createShader("Dist Comp Accum", accum_builders);
 
   auto builders = shader_mgr.createBuilderVector(
       {{"Rendering/fullScreenTriangle.vert"}, {"Rendering/distributedCompositor.frag"}});
 
-  _shader = rsrc_mgr.createShader(builders);
+  _shader = rsrc_mgr.createShader("Dist Comp", builders);
   glContext->bindShader(_shader);
 
   // TODO(croot): automate the texture image unit binding

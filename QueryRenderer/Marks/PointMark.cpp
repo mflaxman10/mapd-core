@@ -219,7 +219,7 @@ void PointMark::_updateShader() {
   BaseMark::_setColorConvertSubroutines(*builders[0], _fillColor);
 
   _ctx.clearMarkShaders(*this);
-  _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kFill, builders);
+  _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kFill, "PointMark Fill", builders);
   _shaderDirty = false;
 
   // set the props dirty to force a rebind with the new shader

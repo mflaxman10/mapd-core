@@ -757,22 +757,38 @@ void SymbolMark::_updateShader() {
       _ctx.buildMarkShaders(
           *this,
           MarkGpuResourceSlot::kFill,
+          requires_circle_shaders ? "SymbolMark (old) Circle Fill"
+                                  : "SymbolMark (old) Geom Fill",
           requires_circle_shaders ? circle_fill_builders : geom_fill_builders);
     }
     if (do_stroke) {
       _ctx.buildMarkShaders(
           *this,
           MarkGpuResourceSlot::kStroke,
+          requires_circle_shaders ? "SymbolMark (old) Circle Stroke"
+                                  : "SymbolMark (old) Geom Stroke",
           requires_circle_shaders ? circle_stroke_builders : geom_stroke_builders);
     }
   } else {
     if (do_fill) {
-      _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kFill, circle_fill_builders);
-      _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kFill, geom_fill_builders);
+      _ctx.buildMarkShaders(*this,
+                            MarkGpuResourceSlot::kFill,
+                            "SymbolMark (old) Circle Fill",
+                            circle_fill_builders);
+      _ctx.buildMarkShaders(*this,
+                            MarkGpuResourceSlot::kFill,
+                            "SymbolMark (old) Geom Fill",
+                            geom_fill_builders);
     }
     if (do_stroke) {
-      _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kStroke, circle_stroke_builders);
-      _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kStroke, geom_stroke_builders);
+      _ctx.buildMarkShaders(*this,
+                            MarkGpuResourceSlot::kStroke,
+                            "SymbolMark (old) Circle Stroke",
+                            circle_stroke_builders);
+      _ctx.buildMarkShaders(*this,
+                            MarkGpuResourceSlot::kStroke,
+                            "SymbolMark (old) Geom Stroke",
+                            geom_stroke_builders);
     }
   }
 

@@ -406,10 +406,12 @@ void PolyMark::_updateShader() {
 
   _ctx.clearMarkShaders(*this);
   if (do_fill) {
-    _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kFill, poly_builders);
+    _ctx.buildMarkShaders(
+        *this, MarkGpuResourceSlot::kFill, "PolyMark Fill", poly_builders);
   }
   if (do_stroke) {
-    _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kStroke, line_builders);
+    _ctx.buildMarkShaders(
+        *this, MarkGpuResourceSlot::kStroke, "PolyMark Stroke", line_builders);
   }
 
   _shaderDirty = false;

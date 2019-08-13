@@ -142,7 +142,8 @@ GLShader::CompileResult GLShader::_compileShader(ShaderManager::Builder& builder
   return {compiled, error_string};
 }
 
-void GLShader::_initResource(ShaderManager::BuilderShPtrVector& builders) {
+void GLShader::_initResource(const std::string& resourceTrackingString,
+                             ShaderManager::BuilderShPtrVector& builders) {
   _builderPtrs = builders;
   auto const& shader_mgr = getDeviceContext().getResourceManager().getShaderManager();
   for (auto builder : builders) {
@@ -213,7 +214,7 @@ void GLShader::_initResource(ShaderManager::BuilderShPtrVector& builders) {
 void GLShader::_clone(GLShader& dest) {
   CHECK_GT(_builderPtrs.size(), 0u);
   DeviceContext::ContextGuard ctx_guard(&dest.getDeviceContext(), true);
-  dest._initResource(_builderPtrs);
+  dest._initResource(dest.getTrackingData().origin, _builderPtrs);
 
   if (!getOpenGLContext(this).getResourceManager().getShaderManager().isSpirvEnabled()) {
     // Copy subroutine attr map

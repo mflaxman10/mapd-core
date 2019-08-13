@@ -329,7 +329,8 @@ void LineMark::_updateShader() {
     _buildSubroutineBindings(*builders[1]);
 
     _ctx.clearMarkShaders(*this);
-    _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kStroke, builders);
+    _ctx.buildMarkShaders(
+        *this, MarkGpuResourceSlot::kStroke, "LineMark Stroke", builders);
   }
 
   // TODO(croot): should check the shader block layout attached

@@ -257,7 +257,7 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
       builders[1]->addSubroutineBinding("detectEdges", edge_detect_function, true);
     }
 
-    _edgeDetectionShader = rsrcMgr.createShader(builders);
+    _edgeDetectionShader = rsrcMgr.createShader("SMAA Edge Detection", builders);
     gl_context->bindShader(_edgeDetectionShader);
 
     _edgeDetectionShader->setSamplerTextureImageUnit("colorTex", GL_TEXTURE0);
@@ -270,7 +270,7 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
          {"Rendering/SMAABlendingWeightCalculation.frag"}});
 
     builders[1]->addPreambleString(quality_preset_str);
-    _blendingWeightShader = rsrcMgr.createShader(builders);
+    _blendingWeightShader = rsrcMgr.createShader("SMAA Blending Weight", builders);
     gl_context->bindShader(_blendingWeightShader);
 
     _blendingWeightShader->setSamplerTextureImageUnit("edgeTex", GL_TEXTURE0);
@@ -288,7 +288,7 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
       builders[1]->addPreambleString("#define SMAA_REPROJECTION");
     }
 
-    _neighborhoodBlendShader = rsrcMgr.createShader(builders);
+    _neighborhoodBlendShader = rsrcMgr.createShader("SMAA Neighborhood Blend", builders);
     gl_context->bindShader(_neighborhoodBlendShader);
 
     _neighborhoodBlendShader->setSamplerTextureImageUnit("colorTex", GL_TEXTURE0);
@@ -299,7 +299,7 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
     auto builders = shader_mgr.createBuilderVector(
         {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SMAASeparateMultiSample.frag"}});
 
-    _separateMSShader = rsrcMgr.createShader(builders);
+    _separateMSShader = rsrcMgr.createShader("SMAA Separate MS", builders);
     gl_context->bindShader(_separateMSShader);
     _separateMSShader->setSamplerTextureImageUnit("colorTex", GL_TEXTURE0);
   }

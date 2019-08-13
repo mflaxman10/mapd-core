@@ -141,6 +141,7 @@ class QueryRendererContext {
   size_t getNumTotalMarks() const;
   void buildMarkShaders(BaseMark& mark,
                         const MarkGpuResourceSlot slot,
+                        const std::string& resourceTrackingString,
                         GfxDriver::ShaderManager::BuilderShPtrVector builders) const;
   void clearMarkShaders(BaseMark& mark) const;
   bool drawMark(BaseMark& mark, const GfxDriver::DeviceContext& deviceContext) const;

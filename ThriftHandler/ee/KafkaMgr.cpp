@@ -524,18 +524,6 @@ void KafkaMgr::load_table(const rapidjson::Document& document) {
   }
 };
 
-void KafkaMgr::create_frontend_view(const rapidjson::Document& document) {
-  TSessionId session;
-  mapd_handler_->internal_connect(
-      session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
-  mapd_handler_->create_frontend_view(session,
-                                      document[K_VIEW_NAME].GetString(),
-                                      document[K_VIEW_STATE].GetString(),
-                                      document[K_IMAGE_HASH].GetString(),
-                                      document[K_VIEW_METADATA].GetString());
-  mapd_handler_->disconnect(session);
-}
-
 void KafkaMgr::create_table(const rapidjson::Document& document) {
   TSessionId session;
   try {
@@ -624,20 +612,6 @@ void KafkaMgr::import_geo_table(const rapidjson::Document& document) {
   throw std::string("HA: ") + __func__ + std::string(" not supported in HA mode");
 }
 
-void KafkaMgr::delete_frontend_view(const rapidjson::Document& document) {
-  TSessionId session;
-  try {
-    mapd_handler_->internal_connect(
-        session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
-
-    mapd_handler_->delete_frontend_view(session, document[K_VIEW_NAME].GetString());
-
-    mapd_handler_->disconnect(session);
-  } catch (TMapDException& e) {
-    LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
-  }
-}
-
 void KafkaMgr::sql_execute(const rapidjson::Document& document) {
   TSessionId session;
   try {
@@ -660,12 +634,6 @@ void KafkaMgr::process_message(const rapidjson::Document& document) {
   switch (msg_type) {
     case MSG_EXECUTE_SQL:
       sql_execute(document);
-      return;
-    case MSG_CREATE_FRONTEND_VIEW:
-      create_frontend_view(document);
-      return;
-    case MSG_DELETE_FRONTEND_VIEW:
-      delete_frontend_view(document);
       return;
     case MSG_CREATE_LINK:
       create_link(document);

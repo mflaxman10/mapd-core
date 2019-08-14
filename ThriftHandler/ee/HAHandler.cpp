@@ -249,42 +249,6 @@ void HAHandler::get_completion_hints(std::vector<TCompletionHint>& hints,
   mapd_handler_->get_completion_hints(hints, session, sql, cursor);
 }
 
-void HAHandler::get_table_descriptor(TTableDescriptor& _return,
-                                     const TSessionId& session,
-                                     const std::string& table_name) {
-  mapd_handler_->get_table_descriptor(_return, session, table_name);
-};
-
-void HAHandler::get_row_descriptor(TRowDescriptor& _return,
-                                   const TSessionId& session,
-                                   const std::string& table_name) {
-  mapd_handler_->get_row_descriptor(_return, session, table_name);
-};
-
-void HAHandler::get_frontend_view(TFrontendView& _return,
-                                  const TSessionId& session,
-                                  const std::string& view_name) {
-  mapd_handler_->get_frontend_view(_return, session, view_name);
-};
-
-void HAHandler::delete_frontend_view(const TSessionId& session,
-                                     const std::string& view_name) {
-  std::string uuid_str = getUUID();
-  rapidjson::Document d = getDocument(MSG_DELETE_FRONTEND_VIEW, uuid_str, session);
-
-  addString(d, K_VIEW_NAME, view_name);
-
-  std::string t = serializeJson(d);
-  if (kafka_->send_message_confirm_local_receipt(uuid_str, t)) {
-    mapd_handler_->delete_frontend_view(session, view_name);
-  } else {
-    TMapDException ex;
-    ex.error_msg = "HA mode: message failed to be processed by the replica";
-    LOG(ERROR) << ex.error_msg;
-    throw ex;
-  }
-};
-
 void HAHandler::get_tables(std::vector<std::string>& _return, const TSessionId& session) {
   mapd_handler_->get_tables(_return, session);
 };
@@ -309,11 +273,6 @@ void HAHandler::get_users(std::vector<std::string>& _return, const TSessionId& s
 
 void HAHandler::get_databases(std::vector<TDBInfo>& _return, const TSessionId& session) {
   mapd_handler_->get_databases(_return, session);
-};
-
-void HAHandler::get_frontend_views(std::vector<TFrontendView>& _return,
-                                   const TSessionId& session) {
-  mapd_handler_->get_frontend_views(_return, session);
 };
 
 void HAHandler::set_execution_mode(const TSessionId& session,
@@ -394,31 +353,6 @@ void HAHandler::render_vega(TRenderResult& _return,
                             const std::string& nonce) {
   mapd_handler_->render_vega(
       _return, session, widget_id, vega_json, compression_level, nonce);
-};
-
-void HAHandler::create_frontend_view(const TSessionId& session,
-                                     const std::string& view_name,
-                                     const std::string& view_state,
-                                     const std::string& image_hash,
-                                     const std::string& view_metadata) {
-  std::string uuid_str = getUUID();
-  rapidjson::Document d = getDocument(MSG_CREATE_FRONTEND_VIEW, uuid_str, session);
-
-  addString(d, K_VIEW_NAME, view_name);
-  addString(d, K_VIEW_STATE, view_state);
-  addString(d, K_IMAGE_HASH, image_hash);
-  addString(d, K_VIEW_METADATA, view_metadata);
-
-  std::string t = serializeJson(d);
-  if (kafka_->send_message_confirm_local_receipt(uuid_str, t)) {
-    mapd_handler_->create_frontend_view(
-        session, view_name, view_state, image_hash, view_metadata);
-  } else {
-    TMapDException ex;
-    ex.error_msg = "HA mode: message failed to be processed by the replica";
-    LOG(ERROR) << ex.error_msg;
-    throw ex;
-  }
 };
 
 void HAHandler::detect_column_types(TDetectResult& _return,

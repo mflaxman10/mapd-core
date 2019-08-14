@@ -19,21 +19,19 @@
 #include "../MapDHandler.h"
 #include "Shared/mapd_shared_ptr.h"
 
-static const int32_t MSG_EXECUTE_SQL{1};
-static const int32_t MSG_CREATE_FRONTEND_VIEW{2};
-static const int32_t MSG_DELETE_FRONTEND_VIEW{3};
-static const int32_t MSG_CREATE_LINK{4};
-static const int32_t MSG_LOAD_TABLE_BINARY{5};
-static const int32_t MSG_CREATE_TABLE{6};
-static const int32_t MSG_LOAD_TABLE{7};
-static const int32_t MSG_IMPORT_GEO_TABLE{8};
-static const int32_t MSG_IMPORT_TABLE{9};
-static const int32_t MSG_CREATE_DASHBOARD{10};
-static const int32_t MSG_REPLACE_DASHBOARD{11};
-static const int32_t MSG_DELETE_DASHBOARD{12};
-static const int32_t MSG_SHARE_DASHBOARD{13};
-static const int32_t MSG_UNSHARE_DASHBOARD{14};
-static const int32_t MSG_SET_LICENSE_KEY{15};
+static constexpr int32_t MSG_EXECUTE_SQL{1};
+static constexpr int32_t MSG_CREATE_LINK{2};
+static constexpr int32_t MSG_LOAD_TABLE_BINARY{3};
+static constexpr int32_t MSG_CREATE_TABLE{4};
+static constexpr int32_t MSG_LOAD_TABLE{5};
+static constexpr int32_t MSG_IMPORT_GEO_TABLE{6};
+static constexpr int32_t MSG_IMPORT_TABLE{7};
+static constexpr int32_t MSG_CREATE_DASHBOARD{8};
+static constexpr int32_t MSG_REPLACE_DASHBOARD{9};
+static constexpr int32_t MSG_DELETE_DASHBOARD{10};
+static constexpr int32_t MSG_SHARE_DASHBOARD{11};
+static constexpr int32_t MSG_UNSHARE_DASHBOARD{12};
+static constexpr int32_t MSG_SET_LICENSE_KEY{13};
 
 #define K_UUID "UUID"
 #define K_MSG_TYPE "MSG_TYPE"
@@ -81,8 +79,6 @@ class KafkaMgr {
 
   void process_message(const rapidjson::Document&);
   void sql_execute(const rapidjson::Document& document);
-  void create_frontend_view(const rapidjson::Document& document);
-  void delete_frontend_view(const rapidjson::Document& document);
   void create_link(const rapidjson::Document& document);
   void load_table_binary(const rapidjson::Document& document);
   void create_table(const rapidjson::Document& document);

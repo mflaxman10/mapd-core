@@ -33,6 +33,12 @@ struct VegaMetaData {
       GfxDriver::ShaderArtifactTypeBits::kNone;
 };
 
+// @TODO(se) here for now
+// default to premultiplied so that existing Vega does not change behavior
+struct ViewRenderOptions {
+  bool premultiplied_alpha = true;
+};
+
 //
 // QueryRendererContext
 //
@@ -66,6 +72,9 @@ class QueryRendererContext {
   uint32_t getHeight() const { return static_cast<uint32_t>(height_); }
 
   const GfxDriver::Math::Matrix2d<float>& getViewProjMatrix() const;
+
+  // View Render Options
+  const ViewRenderOptions& getViewRenderOptions() const { return view_render_options_; }
 
   //
   // User Session
@@ -352,6 +361,7 @@ class QueryRendererContext {
   }
 
   void setWidthHeight(const size_t width, const size_t height);
+  void setViewRenderOptions(const ViewRenderOptions& viewRenderOptions);
 
   void clear();
   void updateConfigGpuResources();
@@ -417,6 +427,9 @@ class QueryRendererContext {
   EventedProperty<size_t> width_;
   EventedProperty<size_t> height_;
   EventedProperty<::GfxDriver::Math::Matrix2d<float>> view_proj_matrix_;
+
+  // @TODO(se) should this be an EventedProperty?
+  ViewRenderOptions view_render_options_;
 };
 
 }  // namespace QueryRenderer

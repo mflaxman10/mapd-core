@@ -13,7 +13,7 @@ using OptionalStr = OptionalT<std::string>;
 
 using GpuId = uint32_t;
 
-struct PngData;
+class PngData;
 
 struct RenderSession;
 

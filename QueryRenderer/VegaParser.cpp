@@ -28,6 +28,7 @@ constexpr char kScaleProp[] = "scales";
 constexpr char kMarkProp[] = "marks";
 constexpr char kWidthProp[] = "width";
 constexpr char kHeightProp[] = "height";
+constexpr char kPremultipliedAlphaProp[] = "premultipliedAlpha";
 }  // namespace JSONSchema_v1
 
 VegaParser::VegaParser(QueryRendererContext& ctx) : ctx_(ctx) {}
@@ -85,6 +86,23 @@ void VegaParser::parseInternal(const std::string& jsonStr) {
       size_t height = height_loc.getUint();
 
       ctx_.setWidthHeight(width, height);
+    }
+
+    //
+    // View Render options
+    //
+    {
+      // bool tag in the root for now
+      const auto premultiplied_alpha_loc = root_loc.getMember(
+          JSONSchema_v1::kPremultipliedAlphaProp, JSONValueType::kBool, false);
+
+      ViewRenderOptions vro;
+
+      if (premultiplied_alpha_loc.isValid()) {
+        vro.premultiplied_alpha = premultiplied_alpha_loc.getBool();
+      }
+
+      ctx_.setViewRenderOptions(vro);
     }
 
     //

@@ -125,6 +125,11 @@ void QueryRendererContext::setWidthHeight(const size_t width, const size_t heigh
   }
 }
 
+void QueryRendererContext::setViewRenderOptions(
+    const ViewRenderOptions& viewRenderOptions) {
+  view_render_options_ = viewRenderOptions;
+}
+
 SessionId QueryRendererContext::getUserId() const {
   return render_session_->getSessionId();
 }

@@ -658,6 +658,26 @@ RawRenderData QueryRenderer::renderRawData(QueryRendererContext& ctx) const {
   }
 }
 
+namespace {
+// @TODO(se) yes, this is terrible but it'll do as an initial test
+void unpremultiplyPixels(const uint32_t width,
+                         const uint32_t height,
+                         const std::shared_ptr<unsigned char>& pixels) {
+  const uint32_t num_pixels = width * height;
+  unsigned char* p_pixel = pixels.get();
+  for (uint32_t i = 0; i < num_pixels; i++) {
+    unsigned char a = p_pixel[3];
+    if (a) {
+      unsigned char half_a = a / 2;
+      p_pixel[0] = (p_pixel[0] * 255 + half_a) / a;
+      p_pixel[1] = (p_pixel[1] * 255 + half_a) / a;
+      p_pixel[2] = (p_pixel[2] * 255 + half_a) / a;
+    }
+    p_pixel += 4;
+  }
+}
+}  // namespace
+
 PngData QueryRenderer::renderToPng(QueryRendererContext& ctx,
                                    int compressionLevel) const {
   auto used_gpus = ctx.getUsedGpus();
@@ -713,6 +733,9 @@ PngData QueryRenderer::renderToPng(QueryRendererContext& ctx,
       if (ctx.doHitTest()) {
         ctx.hit_test_buffers_->resetCpuCache();
       }
+    }
+    if (!ctx.getViewRenderOptions().premultiplied_alpha) {
+      unpremultiplyPixels(width, height, pixels);
     }
     return PngData(width, height, pixels, compressionLevel);
   } catch (...) {
@@ -815,7 +838,9 @@ PngData QueryRenderer::compositeRenderDataToPng(QueryRendererContext& ctx,
         }
       }
     }
-
+    if (!ctx.getViewRenderOptions().premultiplied_alpha) {
+      unpremultiplyPixels(width, height, pixels);
+    }
     return PngData(width, height, pixels, compressionLevel);
   } catch (...) {
     // TODO(scb): Clearing the context seems heavy handed but this is how it was

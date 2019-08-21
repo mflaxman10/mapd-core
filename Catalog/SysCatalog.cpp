@@ -2003,6 +2003,15 @@ bool SysCatalog::isDashboardSystemRole(const std::string& roleName) {
   return boost::algorithm::ends_with(roleName, SYSTEM_ROLE_TAG);
 }
 
+void SysCatalog::updateLeaf(const LeafHostInfo& host_info) {
+  auto match = [&](auto const& h) { return h.getNodeId() == host_info.getNodeId(); };
+  auto itr = std::find_if(string_dict_hosts_.begin(), string_dict_hosts_.end(), match);
+  if (itr == string_dict_hosts_.end()) {
+    throw std::runtime_error("Update leaf failed in syscatalog " + host_info.getNodeId());
+  }
+  *itr = host_info;
+}
+
 std::vector<std::string> SysCatalog::getRoles(const std::string& userName,
                                               const int32_t dbId) {
   sys_sqlite_lock sqlite_lock(this);

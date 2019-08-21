@@ -29,8 +29,12 @@ PersistentLeafClient::PersistentLeafClient(const LeafHostInfo& leaf_host,
   connMgr_ = std::make_shared<ThriftClientConnection>();
 }
 
-std::string PersistentLeafClient::get_leaf_host_name() {
-  return leaf_host_.getHost();
+void PersistentLeafClient::update_leaf_host(const LeafHostInfo& new_leaf_host) {
+  leaf_host_ = new_leaf_host;
+}
+
+const LeafHostInfo& PersistentLeafClient::get_leaf_host() const {
+  return leaf_host_;
 }
 
 TSessionId PersistentLeafClient::connect(const std::string& user,
@@ -226,7 +230,7 @@ std::vector<TNodeMemoryInfo> PersistentLeafClient::get_Leaf_memory(
 
   client->get_memory(result, session, mem_level);
   for (size_t idx = 0; idx < result.size(); ++idx) {
-    result[idx].host_name = get_leaf_host_name();
+    result[idx].host_name = get_leaf_host().getHost();
   }
   return result;
 }
@@ -235,7 +239,7 @@ TClusterHardwareInfo PersistentLeafClient::get_hardware_info(const TSessionId se
   auto client = getClient();
   TClusterHardwareInfo result;
   client->get_hardware_info(result, session);
-  result.hardware_info[0].host_name = get_leaf_host_name();
+  result.hardware_info[0].host_name = get_leaf_host().getHost();
   return result;
 }
 

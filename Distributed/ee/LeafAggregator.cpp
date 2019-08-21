@@ -1152,6 +1152,74 @@ std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
   return pending_queries;
 }
 
+namespace {
+
+LeafSessionMap::iterator get_leaf_session_from_map(const TSessionId& session,
+                                                   LeafSessionMap& session_map) {
+  // Caller is required to acquire leaf_sessions_mutex
+  auto session_it = session_map.find(session);
+  if (session_it == session_map.end()) {
+    TMapDException ex;
+    ex.error_msg = "Session not valid.";
+    LOG(ERROR) << ex.error_msg;
+    throw ex;
+  }
+  return session_it;
+}
+
+}  // namespace
+
+void LeafAggregator::updateLeaf(
+    const LeafHostInfo& new_leaf,
+    const Catalog_Namespace::SessionInfo& parent_session_info) {
+  mapd_lock_guard<mapd_shared_mutex> write_lock(leaf_sessions_mutex_);
+  auto session_id = parent_session_info.get_session_id();
+
+  auto session_it = get_leaf_session_from_map(session_id, leaf_sessions_);
+
+  const auto& leaf_session_ids = session_it->second;
+
+  CHECK_EQ(leaves_.size(), leaf_session_ids.size());
+
+  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+    const auto& leaf = leaves_[leaf_idx];
+    if (leaf->get_leaf_host().getNodeId() != new_leaf.getNodeId()) {
+      try {
+        leaf->interrupt(leaf_session_ids[leaf_idx]);
+      } catch (...) {
+        // Ignore any exceptions for resilient update
+        LOG(WARNING) << "Query interrupt got exception during updateLeaf "
+                     << leaf->get_leaf_host().getNodeId();
+      }
+    }
+  }
+
+  auto node_id_eq = [&](auto const& client) {
+    return client->get_leaf_host().getNodeId() == new_leaf.getNodeId();
+  };
+  auto leaf_itr = std::find_if(leaves_.begin(), leaves_.end(), node_id_eq);
+
+  if (leaves_.end() != leaf_itr) {
+    leaf_itr->get()->update_leaf_host(new_leaf);
+    const auto cred = session_credentials_.at(session_id);
+    leaf_sessions_.at(session_id)[std::distance(leaves_.begin(), leaf_itr)] =
+        leaf_itr->get()->connect(cred.user, cred.passwd, cred.dbname);
+  } else {
+    throw std::runtime_error("LeafAggregator Update leaf failed for regular leaf " +
+                             new_leaf.getNodeId());
+  }
+
+  auto leaf_no_timeout_itr =
+      std::find_if(leaves_no_timeout_.begin(), leaves_no_timeout_.end(), node_id_eq);
+
+  if (leaves_no_timeout_.end() != leaf_no_timeout_itr) {
+    leaf_no_timeout_itr->get()->update_leaf_host(new_leaf);
+  } else {
+    throw std::runtime_error("LeafAggregator Update leaf failed for no timmeout leaf " +
+                             new_leaf.getNodeId());
+  }
+}
+
 void LeafAggregator::connect(const Catalog_Namespace::SessionInfo& parent_session_info,
                              const std::string& user,
                              const std::string& passwd,
@@ -1172,22 +1240,6 @@ void LeafAggregator::connect(const Catalog_Namespace::SessionInfo& parent_sessio
     CHECK(it_ok.second);
   }
 }
-
-namespace {
-
-LeafSessionMap::iterator get_leaf_session_from_map(const TSessionId& session,
-                                                   LeafSessionMap& session_map) {
-  auto session_it = session_map.find(session);
-  if (session_it == session_map.end()) {
-    TMapDException ex;
-    ex.error_msg = "Session not valid.";
-    LOG(ERROR) << ex.error_msg;
-    throw ex;
-  }
-  return session_it;
-}
-
-}  // namespace
 
 void LeafAggregator::disconnect(const TSessionId session) {
   mapd_lock_guard<mapd_shared_mutex> write_lock(leaf_sessions_mutex_);

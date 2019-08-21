@@ -117,6 +117,9 @@ class LeafAggregator {
                const std::string& passwd,
                const std::string& dbname);
 
+  void updateLeaf(const LeafHostInfo& host_info,
+                  const Catalog_Namespace::SessionInfo& parent_session_info);
+
   void disconnect(const TSessionId session);
 
   void interrupt(const TSessionId session);

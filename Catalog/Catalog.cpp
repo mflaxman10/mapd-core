@@ -2993,6 +2993,27 @@ std::shared_ptr<Catalog> Catalog::get(const std::string& dbName) {
   return nullptr;
 }
 
+void Catalog::updateLeaves(const LeafHostInfo& string_dict_host) {
+  for (auto& cat_it : mapd_cat_map_) {
+    auto& cat = cat_it.second;
+    cat->updateLeaf(string_dict_host);
+  }
+}
+
+void Catalog::updateLeaf(const LeafHostInfo& string_dict_host) {
+  for (auto& sd_host : string_dict_hosts_) {
+    if (sd_host.getNodeId() == string_dict_host.getNodeId()) {
+      sd_host = string_dict_host;
+      break;
+    }
+  }
+  for (auto& dd : dictDescriptorMapByRef_) {
+    if (nullptr != dd.second->stringDict) {
+      dd.second->stringDict->update_leaf(string_dict_host);
+    }
+  }
+}
+
 std::shared_ptr<Catalog> Catalog::get(const string& basePath,
                                       const DBMetadata& curDB,
                                       std::shared_ptr<Data_Namespace::DataMgr> dataMgr,

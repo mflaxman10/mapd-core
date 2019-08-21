@@ -240,6 +240,8 @@ class SysCatalog : private CommonFileOperations {
   void revokeDashboardSystemRole(const std::string roleName,
                                  const std::vector<std::string> grantees);
   bool isAggregator() const { return aggregator_; }
+  void updateLeaf(const LeafHostInfo& host_info);
+
   static SysCatalog& instance() {
     static SysCatalog sys_cat{};
     return sys_cat;

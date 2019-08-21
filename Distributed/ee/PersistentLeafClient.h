@@ -44,7 +44,9 @@ class PersistentLeafClient {
  public:
   PersistentLeafClient(const LeafHostInfo& leaf_host, const bool with_timeout) noexcept;
 
-  std::string get_leaf_host_name();
+  const LeafHostInfo& get_leaf_host() const;
+  void update_leaf_host(const LeafHostInfo& leaf_host);
+
   TSessionId connect(const std::string& user,
                      const std::string& passwd,
                      const std::string& dbname);
@@ -118,7 +120,7 @@ class PersistentLeafClient {
 
   mapd::shared_ptr<ThriftClientConnection> connMgr_;
 
-  const LeafHostInfo leaf_host_;
+  LeafHostInfo leaf_host_;
   const bool with_timeout_;
 };
 

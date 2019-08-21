@@ -303,6 +303,13 @@ StringDictionaryClient::getClient() {
   }
 }
 
+void StringDictionaryClient::update_leaf(const LeafHostInfo& new_host) {
+  if (new_host.getNodeId() == server_host_.getNodeId()) {
+    server_host_ = new_host;
+    setupClient();
+  }
+}
+
 void StringDictionaryClient::setupClient(bool force) {
   if (!force) {
     if (with_timeout_) {

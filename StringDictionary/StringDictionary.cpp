@@ -246,6 +246,15 @@ StringDictionary::~StringDictionary() noexcept {
   }
 }
 
+void StringDictionary::update_leaf(const LeafHostInfo& new_host) {
+  if (nullptr != client_) {
+    client_->update_leaf(new_host);
+  }
+  if (nullptr != client_no_timeout_) {
+    client_no_timeout_->update_leaf(new_host);
+  }
+}
+
 int32_t StringDictionary::getOrAdd(const std::string& str) noexcept {
   if (client_) {
     std::vector<int32_t> string_ids;

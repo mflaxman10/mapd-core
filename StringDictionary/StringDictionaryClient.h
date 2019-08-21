@@ -89,6 +89,7 @@ class StringDictionaryClient {
 
   bool checkpoint();
   LeafHostInfo getHostInfo() { return server_host_; }
+  void update_leaf(const LeafHostInfo& new_host);
 
   DictRef getDictRef() { return dict_ref_; }
   TDictStatus get_status();
@@ -96,7 +97,7 @@ class StringDictionaryClient {
  private:
   void setupClient(bool force = true);
   std::unique_ptr<RemoteStringDictionaryClient>::pointer getClient();
-  const LeafHostInfo server_host_;
+  LeafHostInfo server_host_;
   LruCache<int32_t, std::string> id_to_string_cache_;
   const DictRef dict_ref_;
   const bool with_timeout_;

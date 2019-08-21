@@ -96,6 +96,8 @@ class StringDictionary {
   static constexpr size_t MAX_STRLEN = (1 << 15) - 1;
   static constexpr size_t MAX_STRCOUNT = (1U << 31) - 1;
 
+  void update_leaf(const LeafHostInfo& host_info);
+
  private:
   struct StringIdxEntry {
     uint64_t off : 48;

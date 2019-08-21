@@ -356,6 +356,8 @@ class MapDHandler : public MapDIf {
                               const std::string& file_name,
                               const TCopyParams& copy_params) override;
   // distributed
+  void update_leaf(const LeafHostInfo& host_info);
+
   void check_table_consistency(TTableMeta& _return,
                                const TSessionId& session,
                                const int32_t table_id) override;

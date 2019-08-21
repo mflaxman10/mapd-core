@@ -5275,6 +5275,32 @@ std::string MapDHandler::parse_to_ra(
   return "";
 }
 
+void MapDHandler::update_leaf(const LeafHostInfo& host_info) {
+  auto& sys_cat = SysCatalog::instance();
+
+  switch (host_info.getRole()) {
+    case NodeRole::DbLeaf:
+      if (sys_cat.isAggregator()) {
+        mapd_lock_guard<mapd_shared_mutex> write_lock(sessions_mutex_);
+
+        for (auto sessions = sessions_.begin(); sessions_.end() != sessions; sessions++) {
+          const auto id = sessions->first;
+          const auto parent_session_info_ptr = sessions->second;
+
+          CHECK(parent_session_info_ptr);
+          leaf_aggregator_.updateLeaf(host_info, *parent_session_info_ptr);
+        }
+      };
+      break;
+    case NodeRole::String: {
+      sys_cat.updateLeaf(host_info);
+      Catalog::updateLeaves(host_info);
+    }; break;
+    case NodeRole::Aggregator:
+      break;  // No action needed, for now at least
+  };
+}
+
 void MapDHandler::check_table_consistency(TTableMeta& _return,
                                           const TSessionId& session,
                                           const int32_t table_id) {

@@ -206,6 +206,8 @@ class Catalog {
                                       const std::vector<LeafHostInfo>& string_dict_hosts,
                                       std::shared_ptr<Calcite> calcite,
                                       bool is_new_db);
+  static void updateLeaves(const LeafHostInfo& string_dict_host);
+
   static void remove(const std::string& dbName);
 
   const bool checkMetadataForDeletedRecs(int dbId, int tableId, int columnId) const;
@@ -310,7 +312,7 @@ class Catalog {
   DBMetadata currentDB_;
   std::shared_ptr<Data_Namespace::DataMgr> dataMgr_;
 
-  const std::vector<LeafHostInfo> string_dict_hosts_;
+  std::vector<LeafHostInfo> string_dict_hosts_;
   std::shared_ptr<Calcite> calciteMgr_;
 
   LogicalToPhysicalTableMapById logicalToPhysicalTableMapById_;
@@ -326,6 +328,7 @@ class Catalog {
   using ColumnDescriptorsForRoll =
       std::vector<std::pair<ColumnDescriptor*, ColumnDescriptor*>>;
   ColumnDescriptorsForRoll columnDescriptorsForRoll;
+  void updateLeaf(const LeafHostInfo& string_dict_host);
 
  private:
   static std::map<std::string, std::shared_ptr<Catalog>> mapd_cat_map_;

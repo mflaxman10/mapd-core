@@ -565,9 +565,7 @@ AggregatedResult LeafAggregator::execute(
           subquery_executor.executeRelAlgSubQuery(current_subquery.get(), co, eo));
       current_subquery->setExecutionResult(aggregated_result);
       auto aggregated_result_rows = aggregated_result->getRows();
-      if (aggregated_result_rows->definitelyHasNoRows()) {
-        aggregated_result_rows = empty_result_set;
-      }
+      CHECK_EQ(aggregated_result_rows->colCount(), size_t(1));
       broadcastResultSet(aggregated_result_rows.get(), row_desc, pending_queries);
     } else {
       CHECK_GE(crt_query_step_idx, 0);
@@ -600,9 +598,7 @@ AggregatedResult LeafAggregator::execute(
           render_info,
           0);
       auto aggregated_result_rows = aggregated_result.getRows();
-      if (aggregated_result_rows->definitelyHasNoRows()) {
-        aggregated_result_rows = empty_result_set;
-      }
+      CHECK(aggregated_result_rows);
       if (execution_finished) {
         aggregated_result_rows->setQueueTime(queue_time_ms);
         return {aggregated_result_rows, aggregated_result.getTargetsMeta()};

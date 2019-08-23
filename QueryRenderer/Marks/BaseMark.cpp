@@ -1509,13 +1509,6 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
     }
   }
 
-  if (!_ctx.getShaderManager().isSpirvEnabled()) {
-    for (auto& builder : builders) {
-      builder->replaceTagWithTemplate("colorConvertSubroutines",
-                                      "Marks/colorConvertSubroutines.glsl");
-    }
-  }
-
   // Now update id properties
   if (_ctx.doHitTest() && _ids.size()) {
     const bool has_vbo = _ids[0].hasVboPtr();

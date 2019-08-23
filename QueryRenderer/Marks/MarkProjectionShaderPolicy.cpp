@@ -13,10 +13,8 @@ void MarkProjectionShaderPolicy::updateShader(
   // be empty (or just newline).
   // TODO(scb) Builder should handle UBO constructions
   // const auto insert_pos = declFuncRange.begin() - markShaderSrc.begin();
-  builder.insertBeforeFunction(
-      DeclFuncNameStr, xProjectionShaderSrcPtr->getDecl(builder.isSpirvEnabled()));
-  builder.insertBeforeFunction(
-      DeclFuncNameStr, yProjectionShaderSrcPtr->getDecl(builder.isSpirvEnabled()));
+  builder.insertBeforeFunction(DeclFuncNameStr, xProjectionShaderSrcPtr->getDecl());
+  builder.insertBeforeFunction(DeclFuncNameStr, yProjectionShaderSrcPtr->getDecl());
 
   // TODO(scb): Fragile. Properties should have explicit flags for whether or not they
   // should be transformed by projections, and which axis to use

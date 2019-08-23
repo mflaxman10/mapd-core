@@ -56,11 +56,10 @@ class VulkanResourceManagerStub : public ResourceManager {
   ~VulkanResourceManagerStub() = default;
   VulkanResourceManagerStub() = delete;
 
-  const ShaderManager& getShaderManager() const final { return _shaderMgr; }
-
   // TODO(scb): Due to the way SymbolMark manages its shaders, GLShader MUST
   // be a shared_ptr for now.
-  GL::GLShaderShPtr createShader(ShaderManager::BuilderShPtrVector& builders) final {
+  GL::GLShaderShPtr createShader(const std::string& resourceTrackingString,
+                                 ShaderManager::BuilderShPtrVector& builders) final {
     return nullptr;
   }
 
@@ -229,8 +228,9 @@ class VulkanResourceManagerStub : public ResourceManager {
 // for _createDeviceContext() (unique_ptr needs a complete type).
 class VulkanDeviceContextStub : public DeviceContext {
  public:
-  explicit VulkanDeviceContextStub(const RendererSettings& settings)
-      : DeviceContext(settings) {}
+  explicit VulkanDeviceContextStub(const BaseDriver& driver,
+                                   const RendererSettings& settings)
+      : DeviceContext(driver, settings) {}
   ~VulkanDeviceContextStub() override {}
 
   DeviceId getGpuId() const final { return 0; }
@@ -267,7 +267,7 @@ DeviceContextUqPtr VulkanDriver::_createDeviceContext(
     const BaseDriver& driver,
     const Settings::WindowSettings& windowSettings,
     const Settings::RendererSettings& rendererSettings) {
-  return std::make_unique<VulkanDeviceContextStub>(rendererSettings);
+  return std::make_unique<VulkanDeviceContextStub>(driver, rendererSettings);
 }
 
 std::string VulkanDriver::_getShaderTypeDefinesMacro() const {

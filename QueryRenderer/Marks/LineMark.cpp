@@ -468,10 +468,6 @@ void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
     }
   }
 
-  if (!_ctx.getShaderManager().isSpirvEnabled()) {
-    activeShader->bindSubroutines();
-  }
-
   BaseMark::_bindIDPropUniformAttributes(activeShader);
   BaseMark::_bindUniformProperties(activeShader);
 

@@ -24,6 +24,7 @@ namespace GL {
 
 class GLShader : public Resource {
  public:
+  explicit GLShader(const DeviceContext& deviceCtx);
   ~GLShader() override;
 
   ResourceHandle getResourceHandle() const final { return _programId; }
@@ -105,8 +106,6 @@ class GLShader : public Resource {
   void bindLocalUniformBlocks();
 
  private:
-  GLShader(const DeviceContext& deviceCtx);
-
   using UniformAttrMap =
       std::unordered_map<std::string, std::unique_ptr<UniformAttrInfo>>;
   using UniformBlockAttrMap =

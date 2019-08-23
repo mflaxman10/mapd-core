@@ -1,4 +1,6 @@
-#include "DeviceContext.h"
+#include "GfxDriver/DeviceContext.h"
+
+#include "GfxDriver/DriverInstance.h"
 
 namespace GfxDriver {
 
@@ -41,7 +43,8 @@ void DeviceContext::ContextGuard::activate(const DeviceContext* deviceCtx) {
   const_cast<DeviceContext*>(deviceCtx)->_makeActiveOnCurrentThread();
 }
 
-DeviceContext::DeviceContext(const RendererSettings& settings) : _settings(settings) {}
+DeviceContext::DeviceContext(const BaseDriver& driver, const RendererSettings& settings)
+    : driver_(driver), _settings(settings) {}
 
 DeviceContext::~DeviceContext() {}
 
@@ -83,6 +86,10 @@ bool DeviceContext::isActiveOnCurrentThread() const {
     return false;
   }
   return true;
+}
+
+const bool DeviceContext::queryDriverCapability(const DriverCapability flag) const {
+  return driver_.queryCapability(flag);
 }
 
 }  // namespace GfxDriver

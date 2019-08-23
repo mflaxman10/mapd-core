@@ -121,7 +121,7 @@ class ShaderCompilerTest : public GTestBase {
           library->add(item.internal_name, item.class_name, item.language, item.source))
           << "Library::add() threw an exception";
     });
-    shaderMgr = std::make_unique<ShaderManager>(std::move(library), true);
+    shaderMgr = std::make_unique<ShaderManager>(std::move(library));
     ASSERT_NE(nullptr, shaderMgr) << "Failed to create ShaderMgr";
 
     ASSERT_NO_THROW(shaderMgr->init(g_typeDefinesString, g_extensionString))

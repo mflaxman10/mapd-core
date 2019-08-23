@@ -82,28 +82,29 @@ void GLResourceManager::_cleanupResources() {
 GLShaderShPtr GLResourceManager::createShader(
     const std::string& resourceTrackingString,
     ShaderManager::BuilderShPtrVector& builders) {
-  GLShaderShPtr rtn(new GLShader(_deviceCtx));
-  _addResourceOLD(rtn);
+  GLShaderShPtr shader = std::make_shared<GLShader>(_deviceCtx);
+  _addResourceOLD(shader);
   // @TODO(se) move resourceTrackingString to creation
   // and remove explicit _setTrackingData call once we
   // are handling Shader as a "new" resource
-  rtn->_initResource(resourceTrackingString, builders);
+  shader->_initResource(resourceTrackingString, builders);
 #if STORE_STACK_TRACE
-  rtn->_setTrackingData({resourceTrackingString, getCurrentStackTrace()});
+  shader->_setTrackingData({resourceTrackingString, getCurrentStackTrace()});
 #else
-  rtn->_setTrackingData({resourceTrackingString, ""});
+  shader->_setTrackingData({resourceTrackingString, ""});
 #endif
-  return rtn;
+  return shader;
 }
 
 GLShaderShPtr GLResourceManager::cloneShader(GLShader& src,
                                              const DeviceContext& targetDevice) {
   auto gl_context = OpenGLContext::getGLFromDevice(targetDevice);
-  GLShaderShPtr rtn(new GLShader(targetDevice));
+  GLShaderShPtr clone = std::make_shared<GLShader>(targetDevice);
   // @TODO(se) ugly
-  static_cast<GLResourceManager&>(gl_context->getResourceManager())._addResourceOLD(rtn);
-  src._clone(*rtn);
-  return rtn;
+  static_cast<GLResourceManager&>(gl_context->getResourceManager())
+      ._addResourceOLD(clone);
+  src._clone(*clone);
+  return clone;
 }
 
 Texture2d* GLResourceManager::createTexture2d(const std::string& resourceTrackingString,

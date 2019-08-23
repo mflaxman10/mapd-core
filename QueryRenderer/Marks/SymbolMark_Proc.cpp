@@ -653,10 +653,6 @@ void SymbolMark_Proc::_bindUniformProperties(GLShader* activeShader) {
                                     _ctx.getViewProjMatrix().getDataArrayRef());
   activeShader->setUniformAttribute("uPivotx", pivotx);
   activeShader->setUniformAttribute("uPivoty", pivoty);
-
-  if (!_ctx.getShaderManager().isSpirvEnabled()) {
-    activeShader->bindSubroutines();
-  }
 }
 
 void SymbolMark_Proc::_updateRenderPropertyGpuResources(

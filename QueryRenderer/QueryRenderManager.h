@@ -32,7 +32,6 @@ class QueryRenderManager {
   QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
                      const int num_gpus = -1,
                      const int start_gpu = 0,
-                     const bool use_spirv = true,
                      const size_t render_mem_bytes = 500000,
                      const size_t render_poly_cache_bytes = 300000,
                      const size_t render_cache_limit = 500,

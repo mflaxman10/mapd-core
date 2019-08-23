@@ -27,7 +27,7 @@ OpenGLContext* OpenGLContext::getGLFromDevice(const DeviceContext& deviceContext
 }
 
 OpenGLContext::OpenGLContext(const BaseDriver& driver, const RendererSettings& settings)
-    : DeviceContext(settings), _bindState() {}
+    : DeviceContext(driver, settings), _bindState() {}
 
 OpenGLContext::~OpenGLContext() {}
 

@@ -25,7 +25,8 @@ namespace GL {
 
 class GLResourceManager : public ResourceManager {
  public:
-  GLResourceManager(const DeviceContext& device, const ShaderManager& shaderManager);
+  explicit GLResourceManager(const DeviceContext& device,
+                             const ShaderManager& shaderManager);
   ~GLResourceManager() override;
 
   // TODO(scb): Due to the way SymbolMark manages its shaders, GLShader MUST

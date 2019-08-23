@@ -70,7 +70,6 @@ GLShader::~GLShader() {
   cleanupResource();
 }
 
-#define TEST_GLSL_FALLBACK 0
 GLShader::CompileResult GLShader::_compileShader(ShaderManager::Builder& builder) {
   gl::GLuint id;
   switch (builder.getShaderStage()) {
@@ -94,17 +93,16 @@ GLShader::CompileResult GLShader::_compileShader(ShaderManager::Builder& builder
 
   auto const& shader_mgr = getDeviceContext().getResourceManager().getShaderManager();
 
-  if (shader_mgr.isSpirvEnabled()) {
-    // compile and cache spirv binary (undecorated)
-    auto spirv = shader_mgr.buildSpirv(builder);
-    auto entry_point = builder.getEntryPoint();
-    CHECK(!spirv.empty());
+  // compile and cache spirv binary (undecorated)
+  auto spirv = shader_mgr.buildSpirv(builder);
+  auto entry_point = builder.getEntryPoint();
+  CHECK(!spirv.empty());
 
-    // decorate for this Shader
-    shader_redecorator_.redecorate(spirv, shader_mgr.getReflection(builder));
+  // decorate for this Shader
+  shader_redecorator_.redecorate(spirv, shader_mgr.getReflection(builder));
 
-    // pass to GL
-#if TEST_GLSL_FALLBACK == 0
+  // pass to GL
+  if (getDeviceContext().queryDriverCapability(DriverCapability::kSpirV)) {
     MAPD_CHECK_GL_ERROR(glShaderBinary(1,
                                        &id,
                                        GL_SHADER_BINARY_FORMAT_SPIR_V,
@@ -112,13 +110,10 @@ GLShader::CompileResult GLShader::_compileShader(ShaderManager::Builder& builder
                                        static_cast<GLsizei>(spirv.size() * 4)));
     MAPD_CHECK_GL_ERROR(glSpecializeShaderARB(
         id, entry_point.empty() ? "main" : entry_point.c_str(), 0, nullptr, nullptr));
-  } else {  // comment out this line and enable #if below to test fallback
-    // Compile GLSL string
-    auto glsl_source = shader_mgr.buildGlsl(builder);
-#else  // TEST_GLSL_FALLBACK
+  } else {
     // Fallback for using OpenGL without spir-v support. Use spirv-cross to take
     // the layout decorated spirv back to GLSL and feed that to OpenGL.
-    spirv_cross::CompilerGLSL glsl(std::move(spirv_t(spirv)));
+    spirv_cross::CompilerGLSL glsl(spirv);
     spirv_cross::CompilerGLSL::Options options;
     // These happen to be the default options. Set them anyway in case that changes
     options.version = 450;
@@ -126,7 +121,7 @@ GLShader::CompileResult GLShader::_compileShader(ShaderManager::Builder& builder
     options.vulkan_semantics = false;
     glsl.set_common_options(options);
     std::string glsl_source(glsl.compile());
-#endif
+
     CHECK(!glsl_source.empty());
     const GLchar* src = glsl_source.c_str();
 
@@ -287,21 +282,18 @@ void GLShader::_setupUniformBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
     MAPD_CHECK_GL_ERROR(glGetActiveUniformName(_programId, i, 512, nullptr, attrName));
 
     std::string attrFullNameStr;
-    if (getOpenGLContext(this).getResourceManager().getShaderManager().isSpirvEnabled()) {
-      // OpenGL spirv using NVidia's driver retains the block name while standard OpenGL
-      // does not. If we intend to keep this workaround long term it will need to be
-      // validated against other drivers since the opengl_spirv extensiondoes not mandate
-      // any specific behavior in this regard (spirv doesn't require any decorators)
-      std::string tempName(attrName);
-      std::size_t pos = tempName.find(".");
-      if (pos != tempName.npos) {
-        attrFullNameStr = tempName.substr(pos + 1);
-      } else {
-        // since all uniforms should be in buffers is this an error?
-        attrFullNameStr = tempName;
-      }
+    // OpenGL spirv using NVidia's driver retains the block name while standard OpenGL
+    // does not. If we intend to keep this workaround long term it will need to be
+    // validated against other drivers since the opengl_spirv extensiondoes not mandate
+    // any specific behavior in this regard (spirv doesn't require any decorators)
+    // TODO(scb): is the above comment still relevant?
+    std::string tempName(attrName);
+    std::size_t pos = tempName.find(".");
+    if (pos != tempName.npos) {
+      attrFullNameStr = tempName.substr(pos + 1);
     } else {
-      attrFullNameStr = attrName;
+      // since all uniforms should be in buffers is this an error?
+      attrFullNameStr = tempName;
     }
 
     if (boost::algorithm::ends_with(attrFullNameStr, "[0]")) {
@@ -457,21 +449,18 @@ void GLShader::_setupShaderStorageBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
         _programId, GL_BUFFER_VARIABLE, bufferVariableIndex, 512, nullptr, attrName));
 
     std::string attrNameStr;
-    if (getOpenGLContext(this).getResourceManager().getShaderManager().isSpirvEnabled()) {
-      // OpenGL spirv using NVidia's driver retains the block name while standard OpenGL
-      // does not. If we intend to keep this workaround long term it will need to be
-      // validated against other drivers since the opengl_spirv extensiondoes not mandate
-      // any specific behavior in this regard (spirv doesn't require any decorators)
-      std::string tempName(attrName);
-      std::size_t pos = tempName.find(".");
-      if (pos != tempName.npos) {
-        attrNameStr = tempName.substr(pos + 1);
-      } else {
-        // since all uniforms should be in buffers is this an error?
-        attrNameStr = tempName;
-      }
+    // OpenGL spirv using NVidia's driver retains the block name while standard OpenGL
+    // does not. If we intend to keep this workaround long term it will need to be
+    // validated against other drivers since the opengl_spirv extensiondoes not mandate
+    // any specific behavior in this regard (spirv doesn't require any decorators)
+    // TODO (scb): is the above comment still relevant?
+    std::string tempName(attrName);
+    std::size_t pos = tempName.find(".");
+    if (pos != tempName.npos) {
+      attrNameStr = tempName.substr(pos + 1);
     } else {
-      attrNameStr = attrName;
+      // since all uniforms should be in buffers is this an error?
+      attrNameStr = tempName;
     }
 
     // get type and size

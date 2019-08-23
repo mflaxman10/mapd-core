@@ -318,9 +318,6 @@ bool PointMark::draw(const GfxDriver::DeviceContext& deviceContext,
   }
 
   _bindUniformProperties(markGpuData.fillShaders[0].get());
-  if (!_ctx.getShaderManager().isSpirvEnabled()) {
-    markGpuData.fillShaders[0]->bindSubroutines();
-  }
 
   // TODO(croot): render state stack -- push/pop
   glContext->enable(GL_PROGRAM_POINT_SIZE);

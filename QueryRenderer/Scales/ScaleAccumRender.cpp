@@ -617,11 +617,7 @@ std::string ScaleAccumRender::get1stPassFragSrc(ShaderManager::Builder& builder)
   std::string fragSrc;
   auto const& shader_mgr = _ctx.getShaderManager();
 
-  if (shader_mgr.isSpirvEnabled()) {
-    fragSrc = shader_mgr.getTemplate("Spirv/Scales/accumulatorScale_1stPass.frag");
-  } else {
-    fragSrc = shader_mgr.getTemplate("Scales/accumulatorScale_1stPass.frag");
-  }
+  fragSrc = shader_mgr.getTemplate("Spirv/Scales/accumulatorScale_1stPass.frag");
 
   builder.makeTag("name");
   boost::replace_all(fragSrc, builder.makeTag("name"), _prntScale.getName());
@@ -777,12 +773,6 @@ void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
   accum_shader->setUniformAttribute<float>("maxStdDev",
                                            static_cast<float>(_numMaxStdDev));
 
-  if (!_ctx.getShaderManager().isSpirvEnabled()) {
-    accum_shader->setSubroutines(compTxArrayPtr ? _subroutineMap_Multi
-                                                : _subroutineMap_Single);
-    accum_shader->bindSubroutines();  // Non-spirv only
-  }
-
   _prntScale.bindAccumulatorColors(*accum_shader, "inColors");
 
   gl_context->drawFullscreenQuad();
@@ -894,11 +884,6 @@ ScaleAccumRender::ShaderBuilderPair ScaleAccumRender::_get2ndPassShaderBuilders(
   builders[1]->addSubroutineBinding("getAccumulatedCnt", "getTxAccumulatedCnt", true);
   builders_multi[1]->addSubroutineBinding(
       "getAccumulatedCnt", "getTxArrayAccumulatedCnt", true);
-
-  if (!shader_mgr.isSpirvEnabled()) {
-    _subroutineMap_Single = builders[1]->getSubroutineMap();
-    _subroutineMap_Multi = builders_multi[1]->getSubroutineMap();
-  }
 
   return std::make_pair(std::move(builders), std::move(builders_multi));
 }

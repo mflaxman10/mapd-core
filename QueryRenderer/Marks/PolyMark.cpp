@@ -622,10 +622,6 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
     markGpuData.fillPrimitiveAssemblies[0]->bindGLVertexArray();
     _bindUniformProperties(markGpuData.fillShaders[0].get(), _usedFillPropsConst, true);
 
-    if (!_ctx.getShaderManager().isSpirvEnabled()) {
-      markGpuData.fillShaders[0]->bindSubroutines();
-    }
-
     auto const gpuId = deviceContext.getGpuId();
     auto indvbo_polys = polyTable->getGLIndirectDrawVertexBuffer_polys(gpuId).lock();
     auto indvbo_bounds = polyTable->getGLIndirectDrawVertexBuffer_bounds(gpuId).lock();
@@ -748,10 +744,6 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
     markGpuData.strokePrimitiveAssemblies[0]->bindGLVertexArray();
     _bindUniformProperties(
         markGpuData.strokeShaders[0].get(), _usedStrokePropsConst, false);
-
-    if (!_ctx.getShaderManager().isSpirvEnabled()) {
-      markGpuData.strokeShaders[0]->bindSubroutines();
-    }
 
     auto const gpuId = deviceContext.getGpuId();
     auto indvbo_lines = polyTable->getGLIndirectDrawVertexBuffer_lines(gpuId).lock();

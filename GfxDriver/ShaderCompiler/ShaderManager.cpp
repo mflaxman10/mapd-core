@@ -130,13 +130,9 @@ class BuilderImpl : public ShaderManager::Builder {
 
   explicit BuilderImpl(const Library::Item& libraryItem,
                        Requires req,
-                       const std::string& entryPoint,
-                       const bool enableSpirv);
+                       const std::string& entryPoint);
 
   ~BuilderImpl() override;
-
-  // from Builder
-  bool isSpirvEnabled() const final;
 
   ShaderStage getShaderStage() const final;
   const std::string& getEntryPoint() const final;
@@ -173,9 +169,6 @@ class BuilderImpl : public ShaderManager::Builder {
   Requires _requires;
   std::string _entryPoint;
 
-  // Added for ProjectionShader updating. DO NOT USE
-  bool _enableSpirv;
-
   enum OpPos { kType, kStr1, kStr2, kRequired };
 
   using Operator = std::tuple<OpType, std::string, std::string, bool>;
@@ -201,14 +194,12 @@ std::string make_tag_string(const std::string& tag_base) {
 
 BuilderImpl::BuilderImpl(const Library::Item& libItem,
                          Requires requires,
-                         const std::string& entryPoint,
-                         const bool enableSpirv)
+                         const std::string& entryPoint)
     : _libraryItem(libItem)
     , _shaderStage(
           template_type_to_shader_stage(std::get<Library::ItemPos::kType>(libItem)))
     , _requires(requires)
-    , _entryPoint(entryPoint)
-    , _enableSpirv(enableSpirv) {}
+    , _entryPoint(entryPoint) {}
 
 BuilderImpl::~BuilderImpl() {}
 
@@ -228,10 +219,6 @@ void BuilderImpl::_clearCache() {
   _cache.glsl.shrink_to_fit();
   _cache.spirv.resize(0);
   _cache.spirv.shrink_to_fit();
-}
-
-bool BuilderImpl::isSpirvEnabled() const {
-  return _enableSpirv;
 }
 
 ShaderStage BuilderImpl::getShaderStage() const {
@@ -417,9 +404,8 @@ spirv_t optimize_spirv(const spirv_t& spirv_in) {
 //
 // ShaderManager
 //
-ShaderManager::ShaderManager(LibraryUqPtr library, bool enableSpirv)
+ShaderManager::ShaderManager(LibraryUqPtr library)
     : _library(std::move(library))
-    , _enableSpirv(enableSpirv)
     , _canSaveArtifacts(false)
     , _alwaysSaveArtifacts(ShaderArtifactTypeBits::kNone) {
   CHECK(_library);
@@ -445,10 +431,6 @@ ShaderManager::ShaderManager(LibraryUqPtr library, bool enableSpirv)
 ShaderManager::~ShaderManager() {
   _glslangWrapper = nullptr;
   _library = nullptr;
-}
-
-bool ShaderManager::isSpirvEnabled() const {
-  return _enableSpirv;
 }
 
 void ShaderManager::init(const std::string& typeDefinesMacro,
@@ -724,9 +706,13 @@ ShaderManager::BuilderShPtr ShaderManager::createBuilder(
     const std::string& templateName,
     const Builder::Requires requires,
     const std::string& entryPoint) const {
-  auto const& lib_item =
-      _enableSpirv ? _library->get("Spirv/" + templateName) : _library->get(templateName);
-  return std::make_shared<BuilderImpl>(lib_item, requires, entryPoint, _enableSpirv);
+  // FIXME(scb): swap the following once the old templates are removed and the
+  // spir-v variants are moved into place
+  auto const& lib_item = _library->get("Spirv/" + templateName);
+#if 0
+  auto const& lib_item = _library->get(templateName);
+#endif
+  return std::make_shared<BuilderImpl>(lib_item, requires, entryPoint);
 }
 
 ShaderManager::BuilderShPtrVector ShaderManager::createBuilderVector(
@@ -742,7 +728,7 @@ ShaderManager::BuilderShPtr ShaderManager::cloneBuilder(const Builder& src) cons
   const auto src_impl = dynamic_cast<const BuilderImpl*>(&src);
   CHECK(src_impl);
   auto clone = std::make_shared<BuilderImpl>(
-      src_impl->_libraryItem, src_impl->_requires, src_impl->_entryPoint, _enableSpirv);
+      src_impl->_libraryItem, src_impl->_requires, src_impl->_entryPoint);
   clone->_opList = src_impl->_opList;
   clone->_subroutineMap = src_impl->_subroutineMap;
 
@@ -864,10 +850,8 @@ void ShaderManager::_serializeBuilder(const Builder& builder,
 
     // Shader template
     std::string name = std::get<Library::ItemPos::kName>(impl->_libraryItem);
-    if (_enableSpirv) {
-      // trim off the temporary `Spirv/` path prefix [BE-3557]
-      name = name.erase(0, 6);
-    }
+    // FIXME(scb): trim off the temporary `Spirv/` path prefix [BE-3557]
+    name = name.erase(0, 6);
     doc.AddMember("baseTemplate", name, allocator);
 
     // Entrypoint

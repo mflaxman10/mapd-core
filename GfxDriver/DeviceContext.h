@@ -40,7 +40,7 @@ class DeviceContext {
     bool _doRestoreOnDelete = false;
   };
 
-  explicit DeviceContext(const RendererSettings& settings);
+  explicit DeviceContext(const BaseDriver& driver, const RendererSettings& settings);
   virtual ~DeviceContext();
 
   virtual DeviceId getGpuId() const = 0;
@@ -76,6 +76,7 @@ class DeviceContext {
   DeviceContext& operator=(const DeviceContext&) = delete;
 
  protected:
+  const BaseDriver& driver_;
   RendererSettings _settings;
 
   void _makeActiveOnCurrentThread();

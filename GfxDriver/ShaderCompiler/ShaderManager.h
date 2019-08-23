@@ -14,11 +14,8 @@ namespace GfxDriver {
 
 class ShaderManager {
  public:
-  explicit ShaderManager(LibraryUqPtr library, bool enableSpirv);
+  explicit ShaderManager(LibraryUqPtr library);
   ~ShaderManager();
-
-  //! Check if Spir-V is enabled
-  bool isSpirvEnabled() const;
 
   //! Initialize the ShaderManager. Generally only called by the GfxDriver instance
   void init(const std::string& typeDefinesMacro, const std::string& extensionStr);
@@ -61,9 +58,6 @@ class ShaderManager {
     };
 
     virtual ~Builder() {}
-
-    // Needed purely for projection shaders
-    virtual bool isSpirvEnabled() const = 0;
 
     // Get the pipeline stage being built
     virtual ShaderStage getShaderStage() const = 0;
@@ -219,7 +213,6 @@ class ShaderManager {
   LibraryUqPtr _library;
   std::string _typeDefinesMacro;
   std::string _extensionStr;
-  bool _enableSpirv;
 
   bool _canSaveArtifacts;
   ShaderArtifactTypeBits _alwaysSaveArtifacts;

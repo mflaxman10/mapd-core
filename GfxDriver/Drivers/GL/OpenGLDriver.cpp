@@ -135,6 +135,11 @@ void OpenGLDriver::_initExtensionsAndCapabilities() {
       _supportedSpirvExtensions.emplace(
           (const char*)MAPD_CHECK_GL_ERROR(glGetStringi(GL_SPIR_V_EXTENSIONS, i)));
     }
+  } else {
+    LOG(WARNING)
+        << "The current OpenGL driver does not support the required OpenGL-Spirv "
+           "extension, using fallback option. Please contact OmniSci support for further "
+           "troubleshooting.";
   }
 
   // Build the extension string to prepend to the GLSL shaders

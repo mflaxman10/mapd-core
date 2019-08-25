@@ -422,7 +422,96 @@ std::shared_ptr<ResultSet> reduce_leaf_results(
 
 }  // namespace
 
-// TODO(alex): split and clean-up this method
+struct QueryStepMeta {
+  TRowDescriptor row_desc;
+  TMergeType::type merge_type{TMergeType::REDUCE};
+  unsigned node_id{0};
+};
+
+/**
+ * @brief Manages state for executing multi-step queries on the leaf nodes.
+ * Dispatches the first query step to all leaf nodes and waits for the result. On return
+ * from each leaf, aggregates results and returns a single result set.
+ */
+struct QueryStepExecutor {
+  QueryStepExecutor(std::vector<std::unique_ptr<PersistentLeafClient>>& leaves)
+      : leaves(leaves) {}
+
+  std::tuple<QueryStepMeta, std::shared_ptr<ResultSet>> execute(
+      RelAlgExecutor& ra_executor,
+      std::vector<TPendingQuery>& pending_queries,
+      const bool replicated,
+      const bool just_explain) {
+    QueryStepMeta ret;
+    std::vector<std::shared_ptr<ResultSet>> leaf_results;
+
+    std::vector<TargetInfo> target_infos;
+
+    std::vector<std::future<std::unique_ptr<ResultSet>>> leaf_futures;
+    for (size_t leaf_idx = 0; leaf_idx < leaves.size(); ++leaf_idx) {
+      leaf_futures.emplace_back(std::async(
+          std::launch::async,
+          [this, &ret, &pending_queries, &ra_executor, &target_infos, leaf_idx] {
+            TStepResult step_result;
+            const auto& leaf = leaves[leaf_idx];
+            const auto time_to_execute = measure<>::execution([&]() {
+              leaf->execute_first_step(step_result, pending_queries[leaf_idx]);
+            });
+            std::unique_ptr<ResultSet> unserialized_result_set;
+            const auto time_to_unserialize = measure<>::execution([&]() {
+              unserialized_result_set = ResultSet::unserialize(
+                  step_result.serialized_rows, ra_executor.getExecutor());
+            });
+            LOG(INFO) << "Leaf " << std::to_string(leaf_idx) << " executed in "
+                      << time_to_execute << " ms, unserialized "
+                      << step_result.serialized_rows.buffers_total_size
+                      << " bytes of results in " << time_to_unserialize << " ms.";
+            std::lock_guard<std::mutex> lock(leaves_mutex);
+            if (leaf_idx == 0) {
+              execution_finished = step_result.execution_finished;
+              ret.merge_type = step_result.merge_type;
+              ret.row_desc = step_result.row_desc;
+              ret.node_id = step_result.node_id;
+              target_infos = unserialized_result_set->getTargetInfos();
+            }
+            return unserialized_result_set;
+          }));
+    }
+    for (auto& leaf_future : leaf_futures) {
+      leaf_future.wait();
+    }
+    for (size_t leaf_idx = 0; leaf_idx < leaf_futures.size(); ++leaf_idx) {
+      auto& leaf_future = leaf_futures[leaf_idx];
+      auto result_set = leaf_future.get();
+      if (!result_set->definitelyHasNoRows()) {
+        if (just_explain) {
+          const auto explanation_rs = std::shared_ptr<ResultSet>(result_set.release());
+          return {ret, explanation_rs};
+        }
+        leaf_results.emplace_back(result_set.release());
+      }
+      if (replicated) {
+        break;
+      }
+    }
+
+    QueryMemoryDescriptor empty_query_mem_desc{};
+    auto empty_result_set = std::make_shared<ResultSet>(
+        target_infos, ExecutorDeviceType::CPU, empty_query_mem_desc, nullptr, nullptr);
+    auto reduced_rs =
+        reduce_leaf_results(target_infos, leaf_results, ret.merge_type, empty_result_set);
+
+    return {ret, reduced_rs};
+  }
+
+  TMergeType::type merge_type = TMergeType::REDUCE;
+
+  std::vector<std::unique_ptr<PersistentLeafClient>>& leaves;
+  std::mutex leaves_mutex;
+
+  bool execution_finished{false};
+};
+
 AggregatedResult LeafAggregator::execute(
     Executor* executor,
     const Catalog_Namespace::SessionInfo& parent_session_info,
@@ -447,9 +536,7 @@ AggregatedResult LeafAggregator::execute(
     pending_query.column_ranges = column_ranges;
     pending_query.dictionary_generations = string_dictionary_generations;
   }
-  bool execution_finished = false;
-  unsigned node_id{0};
-  TMergeType::type merge_type = TMergeType::REDUCE;
+
   const auto& cat = parent_session_info.getCatalog();
   std::lock_guard<std::mutex> lock(executor->execute_mutex_);
   RelAlgExecutor ra_executor(executor, cat);
@@ -470,7 +557,6 @@ AggregatedResult LeafAggregator::execute(
   executor->catalog_ = &cat;
   executor->table_generations_ = ra_executor.computeTableGenerations(ra.get());
 
-  std::mutex leaves_mutex;
   ssize_t crt_subquery_idx = -1;
   ssize_t crt_query_step_idx = -1;
   const auto subqueries = ra_executor.getSubqueries();
@@ -478,105 +564,54 @@ AggregatedResult LeafAggregator::execute(
   if (eo.just_explain && !subqueries.empty()) {
     throw std::runtime_error("EXPLAIN is not supported with sub-queries");
   }
-  while (!execution_finished) {
+
+  QueryStepExecutor step_executor(leaves_);
+  while (!step_executor.execution_finished) {
     ++crt_subquery_idx;
     // new execution step
     bool replicated = false;
+    const RelAlgNode* step_ra{nullptr};
     if (crt_subquery_idx < static_cast<ssize_t>(subqueries.size())) {
       CHECK_GE(crt_subquery_idx, 0);
-      const auto subquery_ra = subqueries[crt_subquery_idx]->getRelAlg();
-      replicated = input_is_replicated(subquery_ra);
+      step_ra = subqueries[crt_subquery_idx]->getRelAlg();
     } else {
       ++crt_query_step_idx;
       CHECK_LT(crt_query_step_idx, static_cast<ssize_t>(ed_list.size()));
-      const auto query_step_ra = ed_list[crt_query_step_idx].getBody();
-      replicated = input_is_replicated(query_step_ra);
+      step_ra = ed_list[crt_query_step_idx].getBody();
     }
-    std::vector<std::shared_ptr<ResultSet>> leaf_results;
-    TRowDescriptor row_desc;
-    std::vector<TargetInfo> target_infos;
-    std::vector<std::future<std::unique_ptr<ResultSet>>> leaf_futures;
-    for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-      leaf_futures.emplace_back(std::async(
-          std::launch::async,
-          [&execution_finished,
-           &leaves_mutex,
-           &merge_type,
-           &node_id,
-           &pending_queries,
-           &ra_executor,
-           &row_desc,
-           &target_infos,
-           leaf_idx,
-           this] {
-            TStepResult step_result;
-            const auto& leaf = leaves_[leaf_idx];
-            const auto time_to_execute = measure<>::execution([&]() {
-              leaf->execute_first_step(step_result, pending_queries[leaf_idx]);
-            });
-            std::unique_ptr<ResultSet> unserialized_result_set;
-            const auto time_to_unserialize = measure<>::execution([&]() {
-              unserialized_result_set = ResultSet::unserialize(
-                  step_result.serialized_rows, ra_executor.getExecutor());
-            });
-            LOG(INFO) << "Leaf " << std::to_string(leaf_idx) << " executed in "
-                      << time_to_execute << " ms, unserialized "
-                      << step_result.serialized_rows.buffers_total_size
-                      << " bytes of results in " << time_to_unserialize << " ms.";
-            std::lock_guard<std::mutex> lock(leaves_mutex);
-            target_infos = unserialized_result_set->getTargetInfos();
-            if (leaf_idx == 0) {
-              execution_finished = step_result.execution_finished;
-              merge_type = step_result.merge_type;
-              row_desc = step_result.row_desc;
-              node_id = step_result.node_id;
-            }
-            return unserialized_result_set;
-          }));
+    CHECK(step_ra);
+    if (!dynamic_cast<const RelLogicalValues*>(step_ra)) {
+      replicated = input_is_replicated(step_ra);
     }
-    for (auto& leaf_future : leaf_futures) {
-      leaf_future.wait();
-    }
-    for (size_t leaf_idx = 0; leaf_idx < leaf_futures.size(); ++leaf_idx) {
-      auto& leaf_future = leaf_futures[leaf_idx];
-      auto result_set = leaf_future.get();
-      if (!result_set->definitelyHasNoRows()) {
-        if (eo.just_explain) {
-          const auto explanation_rs = std::shared_ptr<ResultSet>(result_set.release());
-          TargetMetaInfo explanation_meta_info("Explanation", SQLTypeInfo(kTEXT, true));
-          return {explanation_rs, {explanation_meta_info}};
-        }
-        leaf_results.emplace_back(result_set.release());
-      }
-      if (replicated) {
-        break;
-      }
-    }
-    QueryMemoryDescriptor empty_query_mem_desc{};
-    auto empty_result_set = std::make_shared<ResultSet>(
-        target_infos, ExecutorDeviceType::CPU, empty_query_mem_desc, nullptr, nullptr);
-    auto reduced_rs =
-        reduce_leaf_results(target_infos, leaf_results, merge_type, empty_result_set);
 
-    const auto target_meta_infos = target_meta_infos_from_thrift(row_desc);
+    auto [step_result_meta, reduced_rs] =
+        step_executor.execute(ra_executor, pending_queries, replicated, eo.just_explain);
+    if (eo.just_explain) {
+      TargetMetaInfo explanation_meta_info("Explanation", SQLTypeInfo(kTEXT, true));
+      return {reduced_rs, {explanation_meta_info}};
+    }
+
+    const auto target_meta_infos =
+        target_meta_infos_from_thrift(step_result_meta.row_desc);
     AggregatedResult leaves_result{reduced_rs, target_meta_infos};
     CompilationOptions co = {
         ExecutorDeviceType::CPU, true, ExecutorOptLevel::Default, false};
     if (crt_subquery_idx < static_cast<ssize_t>(subqueries.size())) {
       CHECK_GE(crt_subquery_idx, 0);
-      CHECK(!execution_finished);
+      CHECK(!step_executor.execution_finished);
       RelAlgExecutor subquery_executor(executor, cat);
-      subquery_executor.addLeafResult(node_id, leaves_result);
+      subquery_executor.addLeafResult(step_result_meta.node_id, leaves_result);
       auto current_subquery = subqueries[crt_subquery_idx];
       auto aggregated_result = std::make_shared<ExecutionResult>(
           subquery_executor.executeRelAlgSubQuery(current_subquery.get(), co, eo));
       current_subquery->setExecutionResult(aggregated_result);
       auto aggregated_result_rows = aggregated_result->getRows();
       CHECK_EQ(aggregated_result_rows->colCount(), size_t(1));
-      broadcastResultSet(aggregated_result_rows.get(), row_desc, pending_queries);
+      broadcastResultSet(
+          aggregated_result_rows.get(), step_result_meta.row_desc, pending_queries);
     } else {
       CHECK_GE(crt_query_step_idx, 0);
-      ra_executor.addLeafResult(node_id, leaves_result);
+      ra_executor.addLeafResult(step_result_meta.node_id, leaves_result);
 
       ssize_t additional_steps_to_execute = 0;
       if (crt_query_step_idx < static_cast<ssize_t>(ed_list.size()) - 1) {
@@ -606,15 +641,16 @@ AggregatedResult LeafAggregator::execute(
           0);
       auto aggregated_result_rows = aggregated_result.getRows();
       CHECK(aggregated_result_rows);
-      if (execution_finished) {
+      if (step_executor.execution_finished) {
         aggregated_result_rows->setQueueTime(queue_time_ms);
         return {aggregated_result_rows, aggregated_result.getTargetsMeta()};
       } else {
-        broadcastResultSet(aggregated_result_rows.get(), row_desc, pending_queries);
+        broadcastResultSet(
+            aggregated_result_rows.get(), step_result_meta.row_desc, pending_queries);
       }
     }
   }
-  CHECK(false);
+  UNREACHABLE();
   return {nullptr, {}};
 }
 

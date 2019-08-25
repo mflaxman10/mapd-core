@@ -70,7 +70,7 @@ class MapDLeafHandler {
                    const std::string& query_ra,
                    const bool just_explain);
 
-  void execute_first_step(TStepResult& _return, const TPendingQuery& pending_query);
+  void execute_query_step(TStepResult& _return, const TPendingQuery& pending_query);
 
   void broadcast_serialized_rows(const TSerializedRows& serialized_rows,
                                  const TRowDescriptor& row_desc,

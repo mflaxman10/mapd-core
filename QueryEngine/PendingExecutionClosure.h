@@ -110,7 +110,7 @@ class PendingExecutionClosure {
       // COPY_TO/SELECT: get read ExecutorOuterLock >> TableReadLock locks
       //! these locks are semi-persistent! A query thru this path seems in 2+ phases using
       // multiple Thrift requests between aggregator and leaf, so we need these locks
-      // span over multi phases till query result is released in execute_first_step!
+      // span over multi phases till query result is released in execute_query_step!
       execute_read_lock_.reset(new mapd_shared_lock<mapd_shared_mutex>(
           *LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true)));
       Lock_Namespace::TableLockMgr::getTableLocks(cat, table_names, table_locks);

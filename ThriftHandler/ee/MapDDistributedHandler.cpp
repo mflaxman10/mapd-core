@@ -491,7 +491,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
 #endif  // MAPD_EDITION_EE
 }
 
-void MapDLeafHandler::execute_first_step(TStepResult& _return,
+void MapDLeafHandler::execute_query_step(TStepResult& _return,
                                          const TPendingQuery& pending_query) {
 #ifdef MAPD_EDITION_EE
   const auto first_step_result = PendingExecutionClosure::executeNextStep(

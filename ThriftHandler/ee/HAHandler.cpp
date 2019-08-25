@@ -583,9 +583,9 @@ void HAHandler::start_query(TPendingQuery& _return,
   mapd_handler_->start_query(_return, session, query_ra, just_explain);
 };
 
-void HAHandler::execute_first_step(TStepResult& _return,
+void HAHandler::execute_query_step(TStepResult& _return,
                                    const TPendingQuery& pending_query) {
-  mapd_handler_->execute_first_step(_return, pending_query);
+  mapd_handler_->execute_query_step(_return, pending_query);
 };
 
 void HAHandler::broadcast_serialized_rows(const TSerializedRows& serialized_rows,

@@ -455,7 +455,7 @@ struct QueryStepExecutor {
             TStepResult step_result;
             const auto& leaf = leaves[leaf_idx];
             const auto time_to_execute = measure<>::execution([&]() {
-              leaf->execute_first_step(step_result, pending_queries[leaf_idx]);
+              leaf->execute_query_step(step_result, pending_queries[leaf_idx]);
             });
             std::unique_ptr<ResultSet> unserialized_result_set;
             const auto time_to_unserialize = measure<>::execution([&]() {

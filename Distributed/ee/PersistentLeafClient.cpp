@@ -69,10 +69,10 @@ void PersistentLeafClient::start_query(TPendingQuery& _return,
   client->start_query(_return, session, query_ra, just_explain);
 }
 
-void PersistentLeafClient::execute_first_step(TStepResult& _return,
+void PersistentLeafClient::execute_query_step(TStepResult& _return,
                                               const TPendingQuery& pending_query) {
   auto client = getClient();
-  client->execute_first_step(_return, pending_query);
+  client->execute_query_step(_return, pending_query);
 }
 
 void PersistentLeafClient::broadcast_serialized_rows(

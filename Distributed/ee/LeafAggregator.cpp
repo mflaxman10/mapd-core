@@ -1,10 +1,16 @@
+/*
+ * Copyright 2019 OmniSci, Inc.
+ *
+ */
+
 #include "LeafAggregator.h"
-#include <boost/make_shared.hpp>
-#include <boost/make_unique.hpp>
+
+#include "DistributedQueryUtils.h"
+
 #include <boost/range/adaptor/reversed.hpp>
 #include <future>
+
 #include "Catalog/Catalog.h"
-#include "DistributedQueryUtils.h"
 #include "MapDServer.h"
 #include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
 #include "QueryEngine/RelAlgExecutor.h"
@@ -13,6 +19,7 @@
 #include "Shared/Logger.h"
 #include "Shared/scope.h"
 #include "ThriftHandler/MapDHandler.h"
+
 #ifdef HAVE_RENDERING
 #include <QueryRenderer/Data/Transforms/Enums.h>
 #include <QueryRenderer/QueryRenderManager.h>

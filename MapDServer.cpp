@@ -308,7 +308,6 @@ class MapDProgramOptions {
   std::string cluster_file = {"cluster.conf"};
   std::string license_path = {""};
   bool cpu_only = false;
-  bool flush_log = true;
   bool verbose_logging = false;
   bool jit_debug = false;
   bool intel_jit_profile = false;
@@ -365,9 +364,6 @@ class MapDProgramOptions {
  private:
   void fillOptions();
   void fillAdvancedOptions();
-  [[deprecated(
-      "Glog was replaced by boost.log. See source comments for more info.")]] void
-  temporarily_support_deprecated_log_options_201904();
 
   std::string compressor = std::string(BLOSC_LZ4HC_COMPNAME);
 
@@ -718,12 +714,6 @@ void MapDProgramOptions::fillOptions() {
                           "Directory path to shared OmniSci directory for High "
                           "Availability mode. Enterprise only.");
 #endif  //  MAPD_EDITION_EE
-  help_desc.add_options()(
-      "flush-log",
-      po::value<bool>(&flush_log)->default_value(flush_log)->implicit_value(true),
-      R"(DEPRECATED - Immediately flush logs to disk. Set to false if this is a performance bottleneck.)"
-      " Replaced by log-auto-flush.");
-
   help_desc.add_options()("seek-kafka-commit",
                           po::value<int64_t>(&g_omni_kafka_seek)
                               ->default_value(g_omni_kafka_seek)
@@ -1032,7 +1022,6 @@ boost::optional<int> MapDProgramOptions::parse_command_line(int argc,
     return 1;
   }
 
-  temporarily_support_deprecated_log_options_201904();
   if (verbose_logging && logger::Severity::DEBUG1 < log_options_.severity_) {
     log_options_.severity_ = logger::Severity::DEBUG1;
   }
@@ -1211,17 +1200,6 @@ boost::optional<int> MapDProgramOptions::parse_command_line(int argc,
 #endif
 
   return boost::none;
-}
-
-// Deprecation plan.
-// Once users have updated their options to not use flush_log:
-//  - Delete this function.
-//  - Delete MapDProgramOptions::flush_log and all references to it.
-//    (Replaced by LogOptions::auto_flush_.)
-void MapDProgramOptions::temporarily_support_deprecated_log_options_201904() {
-  if (!flush_log) {
-    log_options_.auto_flush_ = false;
-  }
 }
 
 void heartbeat() {

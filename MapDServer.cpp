@@ -96,6 +96,7 @@ extern size_t g_min_memory_allocation_size;
 extern bool g_enable_experimental_string_functions;
 extern bool g_enable_table_functions;
 extern bool g_enable_fsi;
+extern bool g_enable_interop;
 
 bool g_enable_thrift_logs{false};
 
@@ -717,6 +718,12 @@ void MapDProgramOptions::fillOptions() {
       "enable-fsi",
       po::value<bool>(&g_enable_fsi)->default_value(g_enable_fsi)->implicit_value(true),
       "Enable foreign storage interface.");
+  help_desc.add_options()(
+      "enable-interoperability",
+      po::value<bool>(&g_enable_interop)
+          ->default_value(g_enable_interop)
+          ->implicit_value(true),
+      "Enable offloading of query portions to an external execution engine.");
 
 #ifdef HAVE_RENDERING
   help_desc.add_options()("rendering",

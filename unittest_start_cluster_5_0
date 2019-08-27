@@ -1,0 +1,54 @@
+#!/bin/bash
+
+set -e
+
+OPTS=`getopt -o ihcdz: --long init-db,help,columnar,dynamic,zummy: -n 'parse-options' -- "$@"`
+
+if [ $? != 0 ] ; then echo "Failed parsing options." >&2 ; exit 1 ; fi
+
+eval set -- "$OPTS"
+
+INITDB=false
+HELP=false
+COLUMNAR=false
+DYNAMIC=false
+
+while true; do
+  case "$1" in
+    -i | --init-db ) INITDB=true; shift ;;
+    -h | --help )    HELP=true; shift ;;
+    -d | --dynamic ) DYNAMIC=true; shift ;;
+    -c | --columnar ) COLUMNAR=true; shift ;;
+    -- ) shift; break ;;
+    * ) break ;;
+  esac
+done
+
+if $HELP ; then
+  echo "Usage $0 "
+  echo "  "
+  echo "  -i/--init-db     - initialise DBs"
+  echo "  -c/--columnar    - enables columnar memory layout"
+  echo "  -d/--dynamic     - Start dynamic cluster and test failover"
+  exit 0
+fi;
+
+if $INITDB ; then
+  echo "Initialising DBs...."
+  rm -rf Tests/tmp
+  rm -rf data.unittest.dist.5_0
+  mkdir data.unittest.dist.5_0 data.unittest.dist.5_0/host0.sd0 data.unittest.dist.5_0/host0.leaf0 data.unittest.dist.5_0/host0.leaf1 data.unittest.dist.5_0/host0.agg0
+  bin/initdb --skip-geo -f data.unittest.dist.5_0/host0.sd0
+  bin/initdb --skip-geo -f data.unittest.dist.5_0/host0.leaf0
+  bin/initdb --skip-geo -f data.unittest.dist.5_0/host0.leaf1
+  bin/initdb --skip-geo -f data.unittest.dist.5_0/host0.agg0
+  ln -s ../data.unittest.dist.5_0/host0.agg0 ./Tests/tmp
+fi
+
+if $DYNAMIC ; then
+  DYNAMIC_STR="dynamic"
+else
+  DYNAMIC_STR="static"
+fi
+
+#./ExecuteTest --gtest_output=xml:../ --cluster $DYNAMIC_STR --enable-columnar-output=$COLUMNAR

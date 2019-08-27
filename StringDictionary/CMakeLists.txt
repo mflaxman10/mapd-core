@@ -1,7 +1,9 @@
 set(string_dictionary_service_thrift_files
     ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/RemoteStringDictionary.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/string_dictionary_constants.cpp
-    ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/string_dictionary_types.cpp)
+    ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/string_dictionary_types.cpp
+    ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/RemoteStringDictionary.h
+    )
 
 add_custom_command(
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/string_dictionary.thrift
@@ -19,7 +21,12 @@ else()
 endif()
 
 if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
-  add_executable(omnisci_sd_server StringDictionaryServer.cpp)
-  target_link_libraries(omnisci_sd_server StringDictionary Shared ${CMAKE_DL_LIBS})
-  install(TARGETS omnisci_sd_server DESTINATION bin)
+  if (ENABLE_DISTRIBUTED_5_0)
+    add_library(StringDictionaryThread StringDictionaryServer.cpp)
+    target_link_libraries(StringDictionaryThread StringDictionary ${CMAKE_BINARY_DIR}/libjwt.h)
+  else()
+    add_executable(omnisci_sd_server StringDictionaryServer.cpp)
+    target_link_libraries(omnisci_sd_server StringDictionary Shared ${CMAKE_DL_LIBS})
+    install(TARGETS omnisci_sd_server DESTINATION bin)
+  endif()
 endif()

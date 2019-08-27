@@ -189,4 +189,11 @@ void translate_string_ids(std::vector<int32_t>& dest_ids,
                           const DictRef source_dict_ref,
                           const int32_t dest_generation);
 
+#if defined(HAVE_DISTRIBUTED_5_0)
+
+int startStringDictionaryThread(std::string base_path, int port);
+// In order to support strictly downward compatible bahvior
+int startStringDictionaryServer(int argc, char** argv);
+#endif
+
 #endif  // STRINGDICTIONARY_STRINGDICTIONARY_H

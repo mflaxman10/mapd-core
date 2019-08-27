@@ -30,8 +30,19 @@
 #include <string>
 #include <unordered_map>
 
+#if defined(HAVE_DISTRIBUTED_5_0)
+#include "Distributed/ee/Cluster.h"
+#endif
+
 bool g_sds_cache_string_hash{false};
+
+#if !defined(HAVE_DISTRIBUTED_5_0)
+// DUplicated in MapDServer
 bool g_enable_thrift_logs{false};
+#else
+extern bool g_enable_thrift_logs;
+#endif
+
 namespace {
 
 void throw_sds_exception(const std::string& errstr) {
@@ -262,8 +273,11 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
 
 }  // namespace
 
-void start_string_dictionary_server(const SDSProgramOptions& options) {
-  auto handler = mapd::make_shared<RemoteStringDictionary>(options.base_path);
+void start_string_dictionary_server(const std::string& base_path,
+                                    int port,
+                                    const std::string& ssl_cert_file = "",
+                                    const std::string& ssl_key_file = "") {
+  auto handler = mapd::make_shared<RemoteStringDictionary>(base_path);
 
   auto processor = mapd::make_shared<RemoteStringDictionaryProcessor>(handler);
 
@@ -272,7 +286,7 @@ void start_string_dictionary_server(const SDSProgramOptions& options) {
   const unsigned int wait_interval =
       300;  // wait time in secs after looking for deleted file before looking again
   std::thread file_delete_thread(
-      file_delete, std::ref(running), wait_interval, options.base_path);
+      file_delete, std::ref(running), wait_interval, base_path);
 
   using namespace ::apache::thrift;
   using namespace ::apache::thrift::concurrency;
@@ -280,7 +294,7 @@ void start_string_dictionary_server(const SDSProgramOptions& options) {
   using namespace ::apache::thrift::server;
   using namespace ::apache::thrift::transport;
 
-  auto server_socket = mapd::make_shared<TServerSocket>(options.port);
+  auto server_socket = mapd::make_shared<TServerSocket>(port);
   auto transport_factory = mapd::make_shared<TBufferedTransportFactory>();
   auto protocol_factory = mapd::make_shared<TBinaryProtocolFactory>();
 
@@ -288,19 +302,25 @@ void start_string_dictionary_server(const SDSProgramOptions& options) {
       mapd::shared_ptr<TSSLSocketFactory>(
           new TSSLSocketFactory(apache::thrift::transport::SSLProtocol::SSLTLS));
 
-  if (!options.ssl_cert_file.empty() && !options.ssl_cert_file.empty()) {
-    sslSocketFactory->loadCertificate(options.ssl_cert_file.c_str());
-    sslSocketFactory->loadPrivateKey(options.ssl_key_file.c_str());
+  if (!ssl_cert_file.empty() && !ssl_key_file.empty()) {
+    sslSocketFactory->loadCertificate(ssl_cert_file.c_str());
+    sslSocketFactory->loadPrivateKey(ssl_key_file.c_str());
     sslSocketFactory->authenticate(false);
     sslSocketFactory->ciphers("ALL:!ADH:!LOW:!EXP:!MD5:@STRENGTH");
 
-    server_socket = mapd::shared_ptr<TServerSocket>(
-        new TSSLServerSocket(options.port, sslSocketFactory));
+    server_socket =
+        mapd::shared_ptr<TServerSocket>(new TSSLServerSocket(port, sslSocketFactory));
     LOG(INFO)
         << " OmniSci string dictionary server is using encrypted connection. Cert file ["
-        << options.ssl_cert_file << "], key file [" << options.ssl_key_file << "]";
+        << ssl_cert_file << "], key file [" << ssl_key_file << "]";
   }
   TThreadedServer server(processor, server_socket, transport_factory, protocol_factory);
+
+#if defined(HAVE_DISTRIBUTED_5_0)
+  if (Distributed::Cluster::instance().started()) {
+    Distributed::Cluster::instance().memberStarted();
+  }
+#endif
 
   server.serve();
 
@@ -308,7 +328,14 @@ void start_string_dictionary_server(const SDSProgramOptions& options) {
   file_delete_thread.join();
 }
 
-int main(int argc, char** argv) {
+int
+#if !defined(HAVE_DISTRIBUTED_5_0)
+  main
+#else
+  startStringDictionaryServer
+#endif
+(int argc, char** argv)
+{
   const SDSProgramOptions options(argc, argv);
 
   LOG(INFO) << "Starting string dictionary server on port " << options.port;
@@ -317,7 +344,12 @@ int main(int argc, char** argv) {
     apache::thrift::GlobalOutput.setOutputFunction([](const char* msg) {});
   }
 
-  start_string_dictionary_server(options);
+  start_string_dictionary_server(
+      options.base_path, options.port, options.ssl_cert_file, options.ssl_key_file);
+  return 0;
+}
 
+int startStringDictionaryThread(std::string base_path, int port) {
+  start_string_dictionary_server(base_path, port);
   return 0;
 }

@@ -67,10 +67,6 @@ type MapDClaims struct {
 	jwt.StandardClaims
 }
 
-func main() {
-
-}
-
 //export ValidateToken
 func ValidateToken(Token string) (*C.char, *C.char) {
 	ecdsaKey, err := jwt.ParseRSAPublicKeyFromPEM([]byte(PublicKey))
@@ -144,4 +140,7 @@ func SignToken(Token, Nonce string) (*C.char, *C.char) {
 	}
 
 	return C.CString(lic), nil
+}
+
+func main() {
 }

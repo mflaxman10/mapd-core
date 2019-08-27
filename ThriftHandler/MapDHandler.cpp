@@ -5248,29 +5248,34 @@ std::string MapDHandler::parse_to_ra(
 }
 
 void MapDHandler::update_leaf(const LeafHostInfo& host_info) {
-  auto& sys_cat = SysCatalog::instance();
+  try {
+    auto& sys_cat = SysCatalog::instance();
 
-  switch (host_info.getRole()) {
-    case NodeRole::DbLeaf:
-      if (sys_cat.isAggregator()) {
-        mapd_lock_guard<mapd_shared_mutex> write_lock(sessions_mutex_);
+    switch (host_info.getRole()) {
+      case NodeRole::DbLeaf:
+        if (sys_cat.isAggregator()) {
+          mapd_lock_guard<mapd_shared_mutex> write_lock(sessions_mutex_);
 
-        for (auto sessions = sessions_.begin(); sessions_.end() != sessions; sessions++) {
-          const auto id = sessions->first;
-          const auto parent_session_info_ptr = sessions->second;
+          for (auto sessions = sessions_.begin(); sessions_.end() != sessions;
+               sessions++) {
+            const auto id = sessions->first;
+            const auto parent_session_info_ptr = sessions->second;
 
-          CHECK(parent_session_info_ptr);
-          leaf_aggregator_.updateLeaf(host_info, *parent_session_info_ptr);
-        }
-      };
-      break;
-    case NodeRole::String: {
-      sys_cat.updateLeaf(host_info);
-      Catalog::updateLeaves(host_info);
-    }; break;
-    case NodeRole::Aggregator:
-      break;  // No action needed, for now at least
-  };
+            CHECK(parent_session_info_ptr);
+            leaf_aggregator_.updateLeaf(host_info, *parent_session_info_ptr);
+          }
+        };
+        break;
+      case NodeRole::String: {
+        sys_cat.updateLeaf(host_info);
+        Catalog::updateLeaves(host_info);
+      }; break;
+      case NodeRole::Aggregator:
+        break;  // No action needed, for now at least
+    };
+  } catch (std::exception& e) {
+    LOG(ERROR) << "Update leaf generated exception: " << e.what();
+  }
 }
 
 void MapDHandler::check_table_consistency(TTableMeta& _return,
@@ -5681,8 +5686,8 @@ void MapDHandler::register_runtime_udf(
   }
 
   // TODO: add UDF registration permission scheme. Currently, UDFs are
-  // registered globally, that means that all users can use as well as overwrite UDFs that
-  // was created possibly by anoher user.
+  // registered globally, that means that all users can use as well as overwrite UDFs
+  // that was created possibly by anoher user.
 
   VLOG(1) << "Registering runtime UDF with signatures:\n" << signatures;
   /* Changing a UDF implementation (but not the signature) requires

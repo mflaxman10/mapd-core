@@ -20,7 +20,6 @@
 #ifdef MAPD_EDITION_EE
 #include "ThriftHandler/ee/HAHandler.h"
 #endif  //  MAPD_EDITION_EE
-
 #if defined(HAVE_DISTRIBUTED_5_0)
 #include "Distributed/ee/Cluster.h"
 #endif
@@ -58,6 +57,14 @@
 #include <sstream>
 #include <thread>
 #include <vector>
+#include "Licensing/AWSMarketplace.h"
+#include "Licensing/Licensing.h"
+#include "MapDRelease.h"
+#include "Shared/Compressor.h"
+#include "Shared/MapDParameters.h"
+#include "Shared/file_delete.h"
+#include "Shared/mapd_shared_ptr.h"
+#include "Shared/scope.h"
 
 using namespace ::apache::thrift;
 using namespace ::apache::thrift::concurrency;
@@ -272,6 +279,54 @@ void run_warmup_queries(mapd::shared_ptr<MapDHandler> handler,
   }
 }
 
+#if defined(HAVE_DISTRIBUTED_5_0)
+
+extern bool g_enable_thrift_logs;
+
+class MapDProgramOptions;
+
+class ServerCluster : public Distributed::Cluster {
+ public:
+  bool validate(MapDProgramOptions& opts, const LeafHostInfo& host);
+
+  static const std::string command_line_arg;
+
+  // In order tos upport strictly downward compatible behaviour
+  // differentiate string dict using it old name  , now it is a single ecutable
+  // Should be temporary, not to be released, to avoid qa/system upgrade issues
+  static bool isStringSictionaryServer(int argc, char** argv) {
+    if (argc > 0) {
+      std::string argv0(argv[0]);
+      if (boost::algorithm::ends_with(argv0, "StringDictionaryServer") ||
+          boost::algorithm::ends_with(argv0, "omnisci_sd_server")) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  // Safer, simpler check for the existance of cluster_topology arg
+  // boost program options parsing can not always do that because of positional args
+  // Should be temporary, not to be released, to avoid qa/system upgrade issues
+  static bool hasClusterTopology(int argc, char** argv) {
+    std::string clust_topo("--" + command_line_arg);
+    for (int n = 0; n < argc; n++) {
+      if (argv[n] == clust_topo) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+ protected:
+  void onMemberUpdated(const LeafHostInfo& host_info) override;
+};
+
+const std::string ServerCluster::command_line_arg("cluster_topology");
+
+#endif
+
 #ifdef MAPD_EDITION_EE
 namespace {
 void initialize_blosc(std::string& compressor_name) {
@@ -297,7 +352,8 @@ namespace po = boost::program_options;
 
 class MapDProgramOptions {
  public:
-  MapDProgramOptions(char const* argv0) : log_options_(argv0) {
+  MapDProgramOptions(char const* argv0, bool dist_v5_ = false)
+      : log_options_(argv0), dist_v5_(dist_v5_) {
     fillOptions();
     fillAdvancedOptions();
   }
@@ -306,6 +362,7 @@ class MapDProgramOptions {
   std::string base_path;
   std::string config_file = {"mapd.conf"};
   std::string cluster_file = {"cluster.conf"};
+  std::string cluster_topology_file = {"cluster_topology.conf"};
   std::string license_path = {""};
   bool cpu_only = false;
   bool verbose_logging = false;
@@ -361,7 +418,6 @@ class MapDProgramOptions {
   int max_session_duration = kMinsPerMonth;
   std::string udf_file_name = {""};
 
- private:
   void fillOptions();
   void fillAdvancedOptions();
 
@@ -370,15 +426,33 @@ class MapDProgramOptions {
   po::options_description help_desc;
   po::options_description developer_desc;
   logger::LogOptions log_options_;
-  po::variables_map vm;
+  po::positional_options_description positional_options;
 
  public:
   std::vector<LeafHostInfo> db_leaves;
   std::vector<LeafHostInfo> string_leaves;
   Licensing::License license_claims;
+  po::variables_map vm;
+  std::string clusterIds_arg;
+
+  std::string getNodeIds();
+  std::vector<std::string> getNodeIdsArray();
+  static const std::string nodeIds_token;
+  void overrideFrom(LeafHostInfo& host,
+                    const std::vector<LeafHostInfo>& hosts,
+                    rapidjson::Document& cluster_json);
 
   boost::optional<int> parse_command_line(int argc, char const* const* argv);
+  void validate();
+  void validate_base_path();
+  void init_logging();
+  const bool dist_v5_;
 };
+
+void MapDProgramOptions::init_logging() {
+  log_options_.set_base_path(base_path);
+  logger::init(log_options_);
+}
 
 void MapDProgramOptions::fillOptions() {
   help_desc.add_options()("help,h", "Show available options.");
@@ -402,10 +476,12 @@ void MapDProgramOptions::fillOptions() {
                           po::value<size_t>(&mapd_parameters.calcite_max_mem)
                               ->default_value(mapd_parameters.calcite_max_mem),
                           "Max memory available to calcite JVM.");
-  help_desc.add_options()("calcite-port",
-                          po::value<int>(&mapd_parameters.calcite_port)
-                              ->default_value(mapd_parameters.calcite_port),
-                          "Calcite port number.");
+  if (!dist_v5_) {
+    help_desc.add_options()("calcite-port",
+                            po::value<int>(&mapd_parameters.calcite_port)
+                                ->default_value(mapd_parameters.calcite_port),
+                            "Calcite port number.");
+  }
   help_desc.add_options()("config",
                           po::value<std::string>(&config_file),
                           "Path to server configuration file.");
@@ -425,10 +501,13 @@ void MapDProgramOptions::fillOptions() {
                           po::value<size_t>(&mapd_parameters.cuda_grid_size)
                               ->default_value(mapd_parameters.cuda_grid_size),
                           "Size of grid to use on GPU.");
-  help_desc.add_options()(
-      "data",
-      po::value<std::string>(&base_path)->required()->default_value("data"),
-      "Directory path to OmniSci data storage (catalogs, raw data, log files, etc).");
+  if (!dist_v5_) {
+    help_desc.add_options()(
+        "data",
+        po::value<std::string>(&base_path)->required()->default_value("data"),
+        "Directory path to OmniSci data storage (catalogs, raw data, log files, etc).");
+    positional_options.add("data", 1);
+  }
   help_desc.add_options()("db-query-list",
                           po::value<std::string>(&db_query_file),
                           "Path to file containing OmniSci warmup queries.");
@@ -458,12 +537,14 @@ void MapDProgramOptions::fillOptions() {
                               ->implicit_value(true),
                           "Enable the overlaps hash join framework allowing for range "
                           "join (e.g. spatial overlaps) computation using a hash table.");
-  help_desc.add_options()(
-      "enable-string-dict-hash-cache",
-      po::value<bool>(&g_cache_string_hash)
-          ->default_value(g_cache_string_hash)
-          ->implicit_value(true),
-      "Cache string hash values in the string dictionary server during import.");
+  if (!dist_v5_) {
+    help_desc.add_options()(
+        "enable-string-dict-hash-cache",
+        po::value<bool>(&g_cache_string_hash)
+            ->default_value(g_cache_string_hash)
+            ->implicit_value(true),
+        "Cache string hash values in the string dictionary server during import.");
+  }
   help_desc.add_options()(
       "enable-thrift-logs",
       po::value<bool>(&g_enable_thrift_logs)
@@ -514,9 +595,11 @@ void MapDProgramOptions::fillOptions() {
           ->default_value(g_hll_precision_bits)
           ->implicit_value(g_hll_precision_bits),
       "Number of bits used from the hash value used to specify the bucket number.");
-  help_desc.add_options()("http-port",
-                          po::value<int>(&http_port)->default_value(http_port),
-                          "HTTP port number.");
+  if (!dist_v5_) {
+    help_desc.add_options()("http-port",
+                            po::value<int>(&http_port)->default_value(http_port),
+                            "HTTP port number.");
+  }
   help_desc.add_options()(
       "idle-session-duration",
       po::value<int>(&idle_session_duration)->default_value(idle_session_duration),
@@ -547,10 +630,12 @@ void MapDProgramOptions::fillOptions() {
       po::value<size_t>(&g_overlaps_max_table_size_bytes)
           ->default_value(g_overlaps_max_table_size_bytes),
       "The maximum size in bytes of the hash table for an overlaps hash join.");
-  help_desc.add_options()("port,p",
-                          po::value<int>(&mapd_parameters.omnisci_server_port)
-                              ->default_value(mapd_parameters.omnisci_server_port),
-                          "TCP Port number.");
+  if (!dist_v5_) {
+    help_desc.add_options()("port,p",
+                            po::value<int>(&mapd_parameters.omnisci_server_port)
+                                ->default_value(mapd_parameters.omnisci_server_port),
+                            "TCP Port number.");
+  }
   help_desc.add_options()("num-gpus",
                           po::value<int>(&num_gpus)->default_value(num_gpus),
                           "Number of gpus to use.");
@@ -664,27 +749,38 @@ void MapDProgramOptions::fillOptions() {
                               ->implicit_value(true),
                           "Enables fallback to internally-stored login credentials if "
                           "SAML logins and/or LDAP logins are enabled, but those fail.");
-  help_desc.add_options()("cluster",
-                          po::value<std::string>(&cluster_file),
-                          "Path to data leaves list JSON file. Enterprise only.");
-  help_desc.add_options()("string-servers",
-                          po::value<std::string>(&cluster_file),
-                          "Path to string servers list JSON file. Enterprise only.");
-  help_desc.add_options()("leaf-conn-timeout",
-                          po::value<unsigned>(&connect_timeout)
-                              ->default_value(connect_timeout)
-                              ->implicit_value(connect_timeout),
-                          "Leaf connect timeout, in milliseconds. Enterprise only.");
-  help_desc.add_options()("leaf-recv-timeout",
-                          po::value<unsigned>(&recv_timeout)
-                              ->default_value(recv_timeout)
-                              ->implicit_value(recv_timeout),
-                          "Leaf receive timeout, in milliseconds. Enterprise only.");
-  help_desc.add_options()("leaf-send-timeout",
-                          po::value<unsigned>(&send_timeout)
-                              ->default_value(send_timeout)
-                              ->implicit_value(send_timeout),
-                          "Leaf send timeout, in milliseconds. Enterprise only.");
+  if (!dist_v5_) {
+    help_desc.add_options()("cluster",
+                            po::value<std::string>(&cluster_file),
+                            "Path to data leaves list JSON file. Enterprise only.");
+    help_desc.add_options()("string-servers",
+                            po::value<std::string>(&cluster_file),
+                            "Path to string servers list JSON file. Enterprise only.");
+  }
+#if defined(HAVE_DISTRIBUTED_5_0)
+  if (dist_v5_) {  // Need to add for boost, even though it is checked earlier
+    help_desc.add_options()(ServerCluster::command_line_arg.c_str(),
+                            po::value<std::string>(&cluster_topology_file),
+                            "Path to cluster topology JSON file. Enterprise only.");
+  }
+#endif
+  if (!dist_v5_) {
+    help_desc.add_options()("leaf-conn-timeout",
+                            po::value<unsigned>(&connect_timeout)
+                                ->default_value(connect_timeout)
+                                ->implicit_value(connect_timeout),
+                            "Leaf connect timeout, in milliseconds. Enterprise only.");
+    help_desc.add_options()("leaf-recv-timeout",
+                            po::value<unsigned>(&recv_timeout)
+                                ->default_value(recv_timeout)
+                                ->implicit_value(recv_timeout),
+                            "Leaf receive timeout, in milliseconds. Enterprise only.");
+    help_desc.add_options()("leaf-send-timeout",
+                            po::value<unsigned>(&send_timeout)
+                                ->default_value(send_timeout)
+                                ->implicit_value(send_timeout),
+                            "Leaf send timeout, in milliseconds. Enterprise only.");
+  }
   help_desc.add_options()("compression-limit-bytes",
                           po::value<size_t>(&g_compression_limit_bytes)
                               ->default_value(g_compression_limit_bytes)
@@ -713,6 +809,11 @@ void MapDProgramOptions::fillOptions() {
                           po::value<std::string>(&mapd_parameters.ha_shared_data),
                           "Directory path to shared OmniSci directory for High "
                           "Availability mode. Enterprise only.");
+  if (dist_v5_) {  // Need to add for boost, even though it is checked earlier
+    help_desc.add_options()(nodeIds_token.c_str(),
+                            po::value<std::string>(&clusterIds_arg)->default_value(""),
+                            "Node Id to start");
+  }
 #endif  //  MAPD_EDITION_EE
   help_desc.add_options()("seek-kafka-commit",
                           po::value<int64_t>(&g_omni_kafka_seek)
@@ -780,7 +881,8 @@ void MapDProgramOptions::fillAdvancedOptions() {
   developer_desc.add_options()(
       "jit-debug-ir",
       po::value<bool>(&jit_debug)->default_value(jit_debug)->implicit_value(true),
-      "Enable runtime debugger support for the JIT. Note that this flag is incompatible "
+      "Enable runtime debugger support for the JIT. Note that this flag is "
+      "incompatible "
       "with the `ENABLE_JIT_DEBUG` build flag. The generated code can be found at "
       "`/tmp/mapdquery`.");
   developer_desc.add_options()(
@@ -807,7 +909,8 @@ void MapDProgramOptions::fillAdvancedOptions() {
       po::value<size_t>(&g_max_memory_allocation_size)
           ->default_value(g_max_memory_allocation_size),
       "Maximum allocation size for a fixed output buffer allocation for projection "
-      "queries with no pre-flight count. Default is the maximum slab size (sizes greater "
+      "queries with no pre-flight count. Default is the maximum slab size (sizes "
+      "greater "
       "than the maximum slab size have no affect). Requires bump allocator.");
   developer_desc.add_options()(
       "min-output-projection-allocation-bytes",
@@ -815,18 +918,22 @@ void MapDProgramOptions::fillAdvancedOptions() {
           ->default_value(g_min_memory_allocation_size),
       "Minimum allocation size for a fixed output buffer allocation for projection "
       "queries with no pre-flight count. If an allocation of this size cannot be "
-      "obtained, the query will be retried with different execution parameters and/or on "
+      "obtained, the query will be retried with different execution parameters and/or "
+      "on "
       "CPU (if allow-cpu-retry is enabled). Requires bump allocator.");
-  developer_desc.add_options()(
-      "enable-bump-allocator",
-      po::value<bool>(&g_enable_bump_allocator)
-          ->default_value(g_enable_bump_allocator)
-          ->implicit_value(true),
-      "Enable the bump allocator for projection queries on GPU. The bump allocator will "
-      "allocate a fixed size buffer for each query, track the number of rows passing the "
-      "kernel during query execution, and copy back only the rows that passed the kernel "
-      "to CPU after execution. When disabled, pre-flight count queries are used to size "
-      "the output buffer for projection queries.");
+  developer_desc.add_options()("enable-bump-allocator",
+                               po::value<bool>(&g_enable_bump_allocator)
+                                   ->default_value(g_enable_bump_allocator)
+                                   ->implicit_value(true),
+                               "Enable the bump allocator for projection queries on "
+                               "GPU. The bump allocator will "
+                               "allocate a fixed size buffer for each query, track the "
+                               "number of rows passing the "
+                               "kernel during query execution, and copy back only the "
+                               "rows that passed the kernel "
+                               "to CPU after execution. When disabled, pre-flight "
+                               "count queries are used to size "
+                               "the output buffer for projection queries.");
   developer_desc.add_options()("ssl-cert",
                                po::value<std::string>(&mapd_parameters.ssl_cert_file)
                                    ->default_value(std::string("")),
@@ -860,7 +967,7 @@ void MapDProgramOptions::fillAdvancedOptions() {
       po::value<std::string>(&udf_file_name),
       "Load user defined extension functions from this file at startup. The file is "
       "expected to be a C/C++ file with extension .cpp.");
-};
+}
 
 namespace {
 
@@ -890,11 +997,111 @@ bool trim_and_check_file_exists(std::string& filename, const std::string desc) {
 
 }  // namespace
 
+void MapDProgramOptions::validate_base_path() {
+  boost::algorithm::trim_if(base_path, boost::is_any_of("\"'"));
+  if (!boost::filesystem::exists(base_path)) {
+    throw std::runtime_error("OmniSci base directory does not exist at " + base_path);
+  }
+}
+
+void MapDProgramOptions::validate() {
+  boost::algorithm::trim_if(base_path, boost::is_any_of("\"'"));
+  const auto data_path = boost::filesystem::path(base_path) / "mapd_data";
+  if (!boost::filesystem::exists(data_path)) {
+    throw std::runtime_error("OmniSci data directory does not exist at '" + base_path +
+                             "'");
+  }
+
+  {
+    const auto lock_file = boost::filesystem::path(base_path) / "omnisci_server_pid.lck";
+    auto pid = std::to_string(getpid());
+
+    int pid_fd = open(lock_file.c_str(), O_RDWR | O_CREAT, 0644);
+    if (pid_fd == -1) {
+      auto err = std::string("Failed to open PID file ") + lock_file.c_str() + ". " +
+                 strerror(errno) + ".";
+      throw std::runtime_error(err);
+    }
+    if (lockf(pid_fd, F_TLOCK, 0) == -1) {
+      close(pid_fd);
+      auto err = std::string("Another OmniSci Server is using data directory ") +
+                 base_path + ".";
+      throw std::runtime_error(err);
+    }
+    if (ftruncate(pid_fd, 0) == -1) {
+      close(pid_fd);
+      auto err = std::string("Failed to truncate PID file ") + lock_file.c_str() + ". " +
+                 strerror(errno) + ".";
+      throw std::runtime_error(err);
+    }
+    if (write(pid_fd, pid.c_str(), pid.length()) == -1) {
+      close(pid_fd);
+      auto err = std::string("Failed to write PID file ") + lock_file.c_str() + ". " +
+                 strerror(errno) + ".";
+      throw std::runtime_error(err);
+    }
+  }
+  boost::algorithm::trim_if(db_query_file, boost::is_any_of("\"'"));
+  if (db_query_file.length() > 0 && !boost::filesystem::exists(db_query_file)) {
+    throw std::runtime_error("File containing DB queries " + db_query_file +
+                             " does not exist.");
+  }
+  const auto db_file =
+      boost::filesystem::path(base_path) / "mapd_catalogs" / OMNISCI_SYSTEM_CATALOG;
+  if (!boost::filesystem::exists(db_file)) {
+    {  // check old system catalog existsense
+      const auto db_file = boost::filesystem::path(base_path) / "mapd_catalogs/mapd";
+      if (!boost::filesystem::exists(db_file)) {
+        throw std::runtime_error("OmniSci system catalog " + OMNISCI_SYSTEM_CATALOG +
+                                 " does not exist.");
+      }
+    }
+  }
+  if (license_path.length() == 0) {
+    license_path = base_path + "/omnisci.license";
+  }
+
+#ifdef HAVE_LICENSING
+  boost::algorithm::trim_if(license_path, boost::is_any_of("\"'"));
+  if (boost::filesystem::exists(license_path)) {
+    try {
+      license_claims.updateClaimsFromPath(license_path, true);
+      auto soft_expiration = std::time_t(license_claims.getClaims().soft_exp);
+      throw std::runtime_error("License will expire at: " +
+                               std::put_time(std::gmtime(&soft_expiration), "%F %T%z"));
+    } catch (const std::exception& e) {
+      throw std::runtime_error(std::string("License failure: ") + e.what();
+    }
+  } else {
+    LOG(INFO) << "License file not found: " << license_path;
+  }
+#endif  // HAVE_LICENSING
+
+  // add all parameters to be displayed on startup
+  LOG(INFO) << "OmniSci started with data directory at '" << base_path << "'";
+  if (vm.count("license-path")) {
+    LOG(INFO) << "License key path set to '" << license_path << "'";
+  }
+#if defined(HAVE_DISTRIBUTED_5_0)
+  if (vm.count(ServerCluster::command_line_arg)) {
+    LOG(INFO) << "Cluster file specified at '" << cluster_topology_file << "'";
+  }
+#endif
+  LOG(INFO) << " Watchdog is set to " << enable_watchdog;
+  LOG(INFO) << " Dynamic Watchdog is set to " << enable_dynamic_watchdog;
+  if (enable_dynamic_watchdog) {
+    LOG(INFO) << " Dynamic Watchdog timeout is set to " << dynamic_watchdog_time_limit;
+  }
+
+  LOG(INFO) << " Debug Timer is set to " << g_enable_debug_timer;
+
+  LOG(INFO) << " Maximum Idle session duration " << idle_session_duration;
+
+  LOG(INFO) << " Maximum active session duration " << max_session_duration;
+}
+
 boost::optional<int> MapDProgramOptions::parse_command_line(int argc,
                                                             char const* const* argv) {
-  po::positional_options_description positional_options;
-  positional_options.add("data", 1);
-
   po::options_description all_desc("All options");
   all_desc.add(help_desc).add(developer_desc);
 
@@ -982,89 +1189,6 @@ boost::optional<int> MapDProgramOptions::parse_command_line(int argc,
     return 1;
   }
 
-  boost::algorithm::trim_if(base_path, boost::is_any_of("\"'"));
-  const auto data_path = boost::filesystem::path(base_path) / "mapd_data";
-  if (!boost::filesystem::exists(data_path)) {
-    std::cerr << "OmniSci data directory does not exist at '" << base_path
-              << "'. Run initdb " << base_path << std::endl;
-    return 1;
-  }
-
-  const auto lock_file = boost::filesystem::path(base_path) / "omnisci_server_pid.lck";
-  auto pid = std::to_string(getpid());
-  int pid_fd = open(lock_file.c_str(), O_RDWR | O_CREAT, 0644);
-  if (pid_fd == -1) {
-    auto err = std::string("Failed to open PID file ") + std::string(lock_file.c_str()) +
-               std::string(". ") + strerror(errno) + ".";
-    std::cerr << err << std::endl;
-    return 1;
-  }
-  if (lockf(pid_fd, F_TLOCK, 0) == -1) {
-    auto err = std::string("Another OmniSci Server is using data directory ") +
-               base_path + std::string(".");
-    std::cerr << err << std::endl;
-    close(pid_fd);
-    return 1;
-  }
-  if (ftruncate(pid_fd, 0) == -1) {
-    auto err = std::string("Failed to truncate PID file ") +
-               std::string(lock_file.c_str()) + std::string(". ") + strerror(errno) +
-               std::string(".");
-    std::cerr << err << std::endl;
-    close(pid_fd);
-    return 1;
-  }
-  if (write(pid_fd, pid.c_str(), pid.length()) == -1) {
-    auto err = std::string("Failed to write PID file ") + std::string(lock_file.c_str()) +
-               ". " + strerror(errno) + ".";
-    std::cerr << err << std::endl;
-    close(pid_fd);
-    return 1;
-  }
-
-  if (verbose_logging && logger::Severity::DEBUG1 < log_options_.severity_) {
-    log_options_.severity_ = logger::Severity::DEBUG1;
-  }
-  log_options_.set_base_path(base_path);
-  logger::init(log_options_);
-
-  boost::algorithm::trim_if(db_query_file, boost::is_any_of("\"'"));
-  if (db_query_file.length() > 0 && !boost::filesystem::exists(db_query_file)) {
-    LOG(ERROR) << "File containing DB queries " << db_query_file << " does not exist.";
-    return 1;
-  }
-  const auto db_file =
-      boost::filesystem::path(base_path) / "mapd_catalogs" / OMNISCI_SYSTEM_CATALOG;
-  if (!boost::filesystem::exists(db_file)) {
-    {  // check old system catalog existsense
-      const auto db_file = boost::filesystem::path(base_path) / "mapd_catalogs/mapd";
-      if (!boost::filesystem::exists(db_file)) {
-        LOG(ERROR) << "OmniSci system catalog " << OMNISCI_SYSTEM_CATALOG
-                   << " does not exist.";
-        return 1;
-      }
-    }
-  }
-  if (license_path.length() == 0) {
-    license_path = base_path + "/omnisci.license";
-  }
-
-#ifdef HAVE_LICENSING
-  boost::algorithm::trim_if(license_path, boost::is_any_of("\"'"));
-  if (boost::filesystem::exists(license_path)) {
-    try {
-      license_claims.updateClaimsFromPath(license_path, true);
-      auto soft_expiration = std::time_t(license_claims.getClaims().soft_exp);
-      LOG(ERROR) << "License will expire at: "
-                 << std::put_time(std::gmtime(&soft_expiration), "%F %T%z");
-    } catch (const std::exception& e) {
-      LOG(ERROR) << std::string("License failure: ") + e.what();
-    }
-  } else {
-    LOG(INFO) << "License file not found: " << license_path;
-  }
-#endif  // HAVE_LICENSING
-
 #ifdef TIME_LIMITED_BUILD
   // capture build date
   std::string build_date(__DATE__);
@@ -1101,31 +1225,6 @@ boost::optional<int> MapDProgramOptions::parse_command_line(int argc,
               << e.what() << std::endl;
     return 2;
   }
-
-  // add all parameters to be displayed on startup
-  LOG(INFO) << "OmniSci started with data directory at '" << base_path << "'";
-  if (vm.count("license-path")) {
-    LOG(INFO) << "License key path set to " << license_path << "'";
-  }
-  if (vm.count("cluster")) {
-    LOG(INFO) << "Cluster file specified running as aggregator with config at '"
-              << cluster_file << "'";
-  }
-  if (vm.count("string-servers")) {
-    LOG(INFO) << "String servers file specified running as dbleaf with config at '"
-              << cluster_file << "'";
-  }
-  LOG(INFO) << " Watchdog is set to " << enable_watchdog;
-  LOG(INFO) << " Dynamic Watchdog is set to " << enable_dynamic_watchdog;
-  if (enable_dynamic_watchdog) {
-    LOG(INFO) << " Dynamic Watchdog timeout is set to " << dynamic_watchdog_time_limit;
-  }
-
-  LOG(INFO) << " Debug Timer is set to " << g_enable_debug_timer;
-
-  LOG(INFO) << " Maximum Idle session duration " << idle_session_duration;
-
-  LOG(INFO) << " Maximum active session duration " << max_session_duration;
 
   if (!g_from_table_reordering) {
     LOG(INFO) << " From clause table reordering is disabled";
@@ -1251,13 +1350,7 @@ void heartbeat() {
   }
 }
 
-int main(int argc, char** argv) {
-  MapDProgramOptions prog_config_opts(argv[0]);
-
-  if (auto return_code = prog_config_opts.parse_command_line(argc, argv)) {
-    return *return_code;
-  }
-
+int startMapdServer(MapDProgramOptions& prog_config_opts) {
   // try to enforce an orderly shutdown even after a signal
   register_signal_handlers();
 
@@ -1456,4 +1549,205 @@ int main(int argc, char** argv) {
   } else {
     return signum;
   }
-};
+}
+
+const std::string MapDProgramOptions::nodeIds_token = {"nodeIds"};
+
+#if defined(HAVE_DISTRIBUTED_5_0)
+
+bool ServerCluster::validate(MapDProgramOptions& opts, const LeafHostInfo& host) {
+  switch (host.getRole()) {
+    case NodeRole::String:
+      opts.validate_base_path();
+      return true;
+    case NodeRole::Aggregator:
+    case NodeRole::DbLeaf:
+      opts.validate_base_path();
+      opts.validate();
+      return true;
+  }
+
+  return false;
+}
+
+static const std::string cluster_command_line_arg;
+
+void ServerCluster::onMemberUpdated(const LeafHostInfo& host_info) {
+  std::cerr << "Cluster::Member_updated " << host_info.getNodeId() << " "
+            << host_info.getHost() << ":" << host_info.getPort() << std::endl;
+  Etcd::onMemberUpdated(host_info);
+  if (nullptr != g_mapd_handler) {
+    g_mapd_handler->update_leaf(host_info);
+  }
+}
+
+namespace po = boost::program_options;
+
+std::string MapDProgramOptions::getNodeIds() {
+  std::string returns;
+  if (vm.count(nodeIds_token) > 0) {
+    returns = vm[nodeIds_token].as<std::string>();
+  }
+  return returns;
+}
+
+std::vector<std::string> MapDProgramOptions::getNodeIdsArray() {
+  using namespace boost;
+  using namespace std;
+
+  std::string nodeIds(getNodeIds());
+  std::vector<std::string> returns;
+  split(returns, nodeIds, is_any_of(",*"), token_compress_on);
+
+  return returns;
+}
+
+// TODO Refactor MapDProgramOtions and dependents to the extend possible
+// Added to workaround the mess in the MapDProgramOptions
+// so that the old code still works and keeps working
+// while peopele are adding to it
+void MapDProgramOptions::overrideFrom(LeafHostInfo& host,
+                                      const std::vector<LeafHostInfo>& hosts,
+                                      rapidjson::Document& cluster_json) {
+  using namespace rapidjson;
+
+  if (host.getRole() == NodeRole::String) {
+    CHECK(cluster_json.HasMember("stringDictionary"));
+    auto& sd = cluster_json["stringDictionary"];
+    base_path = sd["data"].GetString();
+  }
+
+  mapd_parameters.omnisci_server_port = host.getPort();
+
+  mapd_parameters.calcite_port = mapd_parameters.omnisci_server_port + 1;
+  http_port = mapd_parameters.calcite_port + 2;  // TODO +1 did not work for somereason
+
+  if (host.getRole() == NodeRole::DbLeaf) {
+    db_leaves.clear();  // Old code has if statements for it
+  } else {
+    db_leaves = only_db_leaves(hosts);
+  }
+
+  g_leaf_count = db_leaves.size();
+
+  if (host.getRole() == NodeRole::DbLeaf) {
+    CHECK(cluster_json.HasMember("leaves"));
+    bool found = false;
+    const rapidjson::Value& leaves = cluster_json["leaves"];
+    for (Value::ConstValueIterator itr_leaves = leaves.Begin();
+         itr_leaves != leaves.End();
+         ++itr_leaves) {
+      if (itr_leaves->GetObject()["nodeId"].GetString() == host.getNodeId()) {
+        base_path = itr_leaves->GetObject()["data"].GetString();
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      throw std::runtime_error("The data path not found '" + host.getNodeId() + "'");
+    }
+  }
+
+  if (host.getRole() == NodeRole::Aggregator) {
+    CHECK(cluster_json.HasMember("aggregator"));
+    base_path = cluster_json["aggregator"].GetObject()["data"].GetString();
+  }
+
+  g_cluster = true;  // Old code has if statements for it
+  string_leaves = only_string_leaves(hosts);
+}
+
+int start_nodes(MapDProgramOptions& opts, int argc, char** argv) {
+  std::string cluster_conf;
+  if (opts.vm.count(ServerCluster::command_line_arg)) {
+    cluster_conf = opts.vm[ServerCluster::command_line_arg].as<std::string>();
+  }
+
+  rapidjson::Document cluster_json;
+  bool dynamic = false;
+  std::vector<std::string> host_names;
+  ServerCluster cluster;
+
+  auto hosts =
+      LeafHostInfo::parseClusterConfig(cluster_conf, cluster_json, dynamic, host_names);
+
+  Distributed::Cluster::validateConfig(hosts, dynamic, host_names);
+  std::string node_list;
+  if (opts.vm.count(MapDProgramOptions::nodeIds_token)) {
+    node_list = opts.vm[MapDProgramOptions::nodeIds_token].as<std::string>();
+  }
+
+  auto node_ids = opts.getNodeIds();
+  int host_idx = Distributed::Cluster::getHostinfoIndex(node_list, hosts);
+
+  if (host_idx < 0) {
+    throw std::runtime_error("No such node " + node_list);
+  }
+
+  LeafHostInfo& host = hosts[host_idx];
+
+  opts.overrideFrom(host, hosts, cluster_json);
+  opts.validate_base_path();
+  opts.init_logging();
+
+  if (dynamic) {
+    cluster.init(node_list, hosts, host_names);
+    cluster.start(opts.base_path, hosts);
+    // Update with the most up to date host info from cluster
+    opts.overrideFrom(host, hosts, cluster_json);
+  }
+
+  if (cluster.validate(opts, host)) {
+    switch (host.getRole()) {
+      case NodeRole::Aggregator:
+      case NodeRole::DbLeaf:
+        startMapdServer(opts);
+        break;
+      case NodeRole::String: {
+        startStringDictionaryThread(opts.base_path, host.getPort());
+        break;
+      }
+    }
+    return 0;
+  }
+
+  return 1;
+}
+#endif
+
+int main(int argc, char** argv) {
+  bool has_clust_topo = false;
+#if defined(HAVE_DISTRIBUTED_5_0)
+  if (ServerCluster::isStringSictionaryServer(argc, argv)) {
+    return ::startStringDictionaryServer(argc, argv);
+  }
+
+  has_clust_topo = ServerCluster::hasClusterTopology(argc, argv);
+#endif
+
+  MapDProgramOptions prog_config_opts(argv[0], has_clust_topo);
+
+  try {
+    if (auto return_code = prog_config_opts.parse_command_line(argc, argv)) {
+      return *return_code;
+    }
+
+    if (!has_clust_topo) {
+      prog_config_opts.validate_base_path();
+      prog_config_opts.validate();
+      prog_config_opts.init_logging();
+      return (startMapdServer(prog_config_opts));
+    }
+#if defined(HAVE_DISTRIBUTED_5_0)
+    else {
+      return (start_nodes(prog_config_opts, argc, argv));
+    }
+#endif
+  } catch (std::runtime_error& e) {
+    std::cerr << "Can't start: " << e.what() << std::endl;
+    return 1;
+  } catch (boost::program_options::error& e) {
+    std::cerr << "Usage Error: " << e.what() << std::endl;
+    return 1;
+  }
+}

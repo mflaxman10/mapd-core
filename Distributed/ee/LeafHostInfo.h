@@ -30,6 +30,8 @@
 #include <vector>
 #include "rapidjson/schema.h"
 
+class Cluster;
+
 enum class NodeRole { DbLeaf, String, Aggregator };
 
 class LeafHostInfo {
@@ -78,11 +80,9 @@ class LeafHostInfo {
   static std::vector<LeafHostInfo> parseClusterConfig(
       const std::string& file_path,
       rapidjson::Document& json,
-      bool& parsed,
       bool& dynamic,
       std::vector<std::string>& host_names);
 
- private:
   std::string host_;
   uint16_t port_;
   NodeRole role_;
@@ -92,7 +92,7 @@ class LeafHostInfo {
   std::string ca_cert_;
   std::string nodeId_;
 
-  static bool parseClusterConfig(const std::string& file_path, rapidjson::Document& json);
+  static void parseClusterConfig(const std::string& file_path, rapidjson::Document& json);
 };
 
 #endif  // LEAFHOSTINFO_H

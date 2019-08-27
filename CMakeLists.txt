@@ -522,6 +522,9 @@ set(MAPD_LIBRARIES Shared Catalog SqliteConnector Parser Analyzer Planner CsvImp
 
 if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
   list(APPEND MAPD_LIBRARIES Distributed)
+  if(ENABLE_DISTRIBUTED_5_0)
+    list(APPEND MAPD_LIBRARIES StringDictionaryThread)
+  endif()
 endif()
 
 list(APPEND MAPD_LIBRARIES Calcite)
@@ -640,6 +643,8 @@ find_program(JQ_EXECUTABLE NAMES jq)
 if (NOT ${JQ_EXECUTABLE} STREQUAL "JQ_EXECUTABLE-NOTFOUND")
   file(WRITE ${CMAKE_BINARY_DIR}/jq.filter "map(select(.file | test(\".*/(build|ThirdParty)/.*\") | not))")
   add_custom_target(clang-tidy
+# For now add these as a dependency, do it better later
+    DEPENDS ${CMAKE_BINARY_DIR}/gen-cpp/MapD.h  ${CMAKE_BINARY_DIR}/StringDictionary/gen-cpp/RemoteStringDictionary.h ${CMAKE_BINARY_DIR}/libjwt.h ${CMAKE_BINARY_DIR}/Parser/parser.h
     COMMAND mkdir -p clang-tidy
     COMMAND ${JQ_EXECUTABLE} -f jq.filter ${CMAKE_BINARY_DIR}/compile_commands.json > clang-tidy/compile_commands.json
     COMMAND cd clang-tidy && ${CMAKE_SOURCE_DIR}/ThirdParty/clang/run-clang-tidy.py -quiet -format -fix -header-filter="${CMAKE_SOURCE_DIR}/.*" 2> /dev/null

@@ -1,0 +1,38 @@
+{
+  "dynamic": true,
+  "hostnames": [
+    "localhost"
+  ],
+  "stringDictionary": {
+    "nodeId": "host0.sd0",
+    "port": 10010,
+    "data": "./data.dist.new/host0.sd0",
+    "hostname": "localhost",
+    "cache-string-hash": true,
+    "ssl_cert_file": "",
+    "ssl_key_file": ""
+  },
+  "leaves": [
+    {
+      "nodeId": "host0.leaf0",
+      "port": 10110,
+      "hostname": "localhost",
+      "data": "./data.dist.new/host0.leaf0"
+    },
+    {
+      "nodeId": "host0.leaf1",
+      "port": 10210,
+      "hostname": "localhost",
+      "data": "./data.dist.new/host0.leaf1"
+    }
+  ],
+  "aggregator": {
+    "nodeId": "host0.agg0",
+    "port": 10100,
+    "hostname": "localhost",
+    "data": "./data.dist.new/host0.agg0",
+    "leaf_conn_timeout": 20000,
+    "leaf_recv_timeout": 30000,
+    "leaf_send_timeout": 30000
+  }
+}

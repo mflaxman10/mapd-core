@@ -741,7 +741,7 @@ void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
 
   if (_findMinDensity || _findMaxDensity || _findStdDev) {
     CHECK(extentTx);
-    accum_shader->setSamplerTextureImageUnit("densityExtents", GL_TEXTURE0);
+    accum_shader->setSamplerTextureImageUnit("densityExtents", 0);
     accum_shader->setSamplerAttribute("densityExtents", extentTx);
   }
 

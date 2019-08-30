@@ -1,9 +1,10 @@
-#include "GlslangWrapper.h"
-#include "Library.h"
-#include "ResourceLimits.h"
-#include "TShaderImpl.h"
+#include "GfxDriver/ShaderCompiler/GlslangWrapper.h"
+#include "GfxDriver/ShaderCompiler/Library.h"
+#include "GfxDriver/ShaderCompiler/ResourceLimits.h"
+#include "GfxDriver/ShaderCompiler/ShaderRedecorator.h"
+#include "GfxDriver/ShaderCompiler/TShaderImpl.h"
 
-#include "../RenderError.h"
+#include "GfxDriver/RenderError.h"
 
 #include <SPIRV/GLSL.std.450.h>
 #include <SPIRV/GlslangToSpv.h>
@@ -32,6 +33,10 @@ static EShLanguage shader_stage_to_glslang_enum(ShaderStage eStage) {
 }
 
 }  // namespace
+
+//
+// GlslangIncluder
+//
 
 GlslangIncluder::GlslangIncluder(const Library& library) : _library(library) {}
 
@@ -78,6 +83,114 @@ void GlslangIncluder::releaseInclude(glslang::TShader::Includer::IncludeResult* 
   }
 }
 
+//
+// DefaultIoMapResolver
+//
+
+class DefaultIoMapResolver : public glslang::TIoMapResolver {
+ public:
+  explicit DefaultIoMapResolver(bool use_vulkan_rules)
+      : use_vulkan_rules_(use_vulkan_rules) {}
+  DefaultIoMapResolver() = delete;
+  ~DefaultIoMapResolver() override = default;
+
+  bool validateBinding(EShLanguage stage,
+                       const char* name,
+                       const glslang::TType& type,
+                       bool is_live) override {
+    return true;
+  }
+
+  int resolveBinding(EShLanguage stage,
+                     const char* name,
+                     const glslang::TType& type,
+                     bool is_live) override {
+    if (!type.getQualifier().hasBinding()) {
+      return ShaderRedecorator::kUninitializedDecoration;
+    }
+    return -1;
+  }
+
+  int resolveSet(EShLanguage stage,
+                 const char* name,
+                 const glslang::TType& type,
+                 bool is_live) override {
+    if (use_vulkan_rules_) {
+      if (!type.getQualifier().hasSet()) {
+        return ShaderRedecorator::kUninitializedDecoration;
+      }
+    }
+    return -1;
+  }
+
+  int resolveUniformLocation(EShLanguage stage,
+                             const char* name,
+                             const glslang::TType& type,
+                             bool is_live) override {
+    // we have no regular (non-opaque) uniforms
+    // opaque uniforms (samplers, images) have binding, not location
+    return -1;
+  }
+
+  bool validateInOut(EShLanguage stage,
+                     const char* name,
+                     const glslang::TType& type,
+                     bool is_live) override {
+    return true;
+  }
+
+  int resolveInOutLocation(EShLanguage stage,
+                           const char* name,
+                           const glslang::TType& type,
+                           bool is_live) override {
+    // assign only non-built-in vertex shader pipeline inputs
+    if (!type.getQualifier().hasLocation()) {
+      if (stage == EShLangVertex && type.getQualifier().isPipeInput() && name &&
+          std::string(name).substr(0, 3) != "gl_") {
+        return ShaderRedecorator::kUninitializedDecoration;
+      }
+    }
+    return -1;
+  }
+
+  int resolveInOutComponent(EShLanguage stage,
+                            const char* name,
+                            const glslang::TType& type,
+                            bool is_live) override {
+    // do not assign
+    return -1;
+  }
+
+  int resolveInOutIndex(EShLanguage stage,
+                        const char* name,
+                        const glslang::TType& type,
+                        bool is_live) override {
+    // do not assign
+    return -1;
+  }
+
+  // all the rest, do nothing
+  void notifyBinding(EShLanguage stage,
+                     const char* name,
+                     const glslang::TType& type,
+                     bool is_live) override {}
+  void notifyInOut(EShLanguage stage,
+                   const char* name,
+                   const glslang::TType& type,
+                   bool is_live) override {}
+  void endNotifications(EShLanguage stage) override {}
+  void beginNotifications(EShLanguage stage) override {}
+  void beginResolve(EShLanguage stage) override {}
+  void endResolve(EShLanguage stage) override {}
+
+ private:
+  bool use_vulkan_rules_;
+};
+
+//
+// GlslangWrapper
+//
+
 GlslangWrapper::GlslangWrapper(const Library& library)
     : _library(library)
     , _includer(library)
@@ -97,8 +210,7 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
     const std::string& preamble,
     const std::string& entryPoint,
     const ShaderStage shaderStage,
-    const SubroutineMap& funcRebindMap,
-    const bool automapLocations) {
+    const SubroutineMap& funcRebindMap) {
   // These may become function parameters in the future so using constexpr
   // instead of #defines
   constexpr bool use_vulkan_rules = false;
@@ -132,10 +244,12 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
     messages = (EShMessages)(messages | EShMsgAST);
   }
 
-  shader->setAutoMapLocations(automapLocations);
+  shader->setAutoMapBindings(true);
+  shader->setAutoMapLocations(true);
+
   if (!shader->parse(&_resources, 100, ECoreProfile, false, false, messages, _includer)) {
-    // Just log the error but don't throw yet. This allows ShaderManager to save artifacts
-    // and handle the error
+    // Just log the error but don't throw yet. This allows ShaderManager to save
+    // artifacts and handle the error
     error_string =
         "Error parsing shader \"" + prettyName + "\":\n" + shader->getInfoLog() + "\n";
 #ifndef NDEBUG
@@ -159,6 +273,14 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
   if (!program->link(messages)) {
     error_string = "Error merging shader IR for shader \"" + prettyName + "\":\n" +
                    program->getInfoLog();
+    program = nullptr;
+    return {rtn_spirv, error_string};
+  }
+
+  auto default_io_map_resolver = std::make_unique<DefaultIoMapResolver>(use_vulkan_rules);
+  if (!program->mapIO(default_io_map_resolver.get())) {
+    error_string =
+        "Error mapping IO for shader \"" + prettyName + "\":\n" + program->getInfoLog();
     program = nullptr;
     return {rtn_spirv, error_string};
   }

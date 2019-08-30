@@ -16,8 +16,8 @@ layout(std140) uniform ACCUMULATOR_SCALE_2ND_PASS_UBO_TYPE_<name> {
 uniform usampler2D densityExtents;
 
 #define numAccumTextures_<name> <numAccumTextures>
-layout(r32ui, binding=0) uniform readonly uimage2D inTxPixelCounter[numAccumTextures_<name>];
-layout(r32ui, binding=1) uniform readonly uimage2DArray inTxArrayPixelCounter;
+layout(r32ui) uniform readonly uimage2D inTxPixelCounter[numAccumTextures_<name>];
+layout(r32ui) uniform readonly uimage2DArray inTxArrayPixelCounter;
 
 //
 // Accumulated count handling. Selects between single or array textures
@@ -93,7 +93,7 @@ vec4 getDensityColor(in domainType_<name>_ACCUMULATION pct) {
 
 //
 // Accumulated color handling. These are the primary entry points
-// 
+//
 // stub
 vec4 getAccumulatedColor() { return vec4(0); }
 

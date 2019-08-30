@@ -44,6 +44,9 @@ using ShaderManagerUqPtr = std::unique_ptr<ShaderManager>;
 class GlslangWrapper;
 using GlslangWrapperUqPtr = std::unique_ptr<GlslangWrapper>;
 
+class ShaderReflection;
+using ShaderReflectionUqPtr = std::unique_ptr<ShaderReflection>;
+
 }  // namespace GfxDriver
 
 #endif  // SHADER_COMPILER_TYPES_H

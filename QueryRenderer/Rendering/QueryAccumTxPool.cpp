@@ -263,7 +263,7 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(Texture2d* extentTx,
     glContext->bindShader(extentsShaderPtr);
     extentsShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
 
-    extentsShaderPtr->setSamplerTextureImageUnit("inTxPixelCounter", GL_TEXTURE0);
+    extentsShaderPtr->setSamplerTextureImageUnit("inTxPixelCounter", 0);
     extentsShaderPtr->setSamplerAttribute("inTxPixelCounter", tx);
   } else if (txArray) {
     RUNTIME_EX_ASSERT(extentsArrShaderPtr,
@@ -273,7 +273,7 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(Texture2d* extentTx,
     glContext->bindShader(extentsArrShaderPtr);
     extentsArrShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
 
-    extentsArrShaderPtr->setSamplerTextureImageUnit("inTxArrayPixelCounter", GL_TEXTURE1);
+    extentsArrShaderPtr->setSamplerTextureImageUnit("inTxArrayPixelCounter", 1);
     extentsArrShaderPtr->setSamplerAttribute("inTxArrayPixelCounter", txArray);
   }
 
@@ -291,7 +291,7 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(Texture2d* extentTx,
                         "of a non-composited buffer.");
       glContext->bindShader(stdDevShaderPtr);
       stdDevShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
-      stdDevShaderPtr->setSamplerTextureImageUnit("inTxPixelCounter", GL_TEXTURE0);
+      stdDevShaderPtr->setSamplerTextureImageUnit("inTxPixelCounter", 0);
       stdDevShaderPtr->setSamplerAttribute("inTxPixelCounter", tx);
     } else if (txArray) {
       CHECK(stdDevArrShaderPtr);
@@ -300,8 +300,7 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(Texture2d* extentTx,
                         "deviation of a non-composited buffer.");
       glContext->bindShader(stdDevArrShaderPtr);
       stdDevArrShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
-      stdDevArrShaderPtr->setSamplerTextureImageUnit("inTxArrayPixelCounter",
-                                                     GL_TEXTURE1);
+      stdDevArrShaderPtr->setSamplerTextureImageUnit("inTxArrayPixelCounter", 1);
       stdDevArrShaderPtr->setSamplerAttribute("inTxArrayPixelCounter", txArray);
     }
 

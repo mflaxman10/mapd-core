@@ -8,39 +8,22 @@
 #include "Types.h"
 
 #include <memory>
+#include <set>
 #include <string>
 #include <unordered_map>
 
 namespace GfxDriver {
 namespace GL {
 
-struct AttrInfo {
+struct UniformAttrInfo {
   gl::GLenum type;
   gl::GLint size;
   gl::GLuint location;
 
-  AttrInfo(const gl::GLenum t, const gl::GLint s, const gl::GLuint l)
-      : type(t), size(s), location(l) {}
-  ~AttrInfo() {}
-};
-
-struct UniformAttrInfo : AttrInfo {
   UniformAttrInfo(const gl::GLenum t, const gl::GLint s, const gl::GLuint l)
-      : AttrInfo(t, s, l) {}
+      : type(t), size(s), location(l) {}
   virtual ~UniformAttrInfo() {}
   virtual void setAttr(const void* data, const gl::GLint dataSize) = 0;
-};
-
-struct UniformMatrixAttr : UniformAttrInfo {
-  uint8_t numElems;
-  bool transpose;
-
-  UniformMatrixAttr(const gl::GLenum t,
-                    const gl::GLint s,
-                    const gl::GLuint l,
-                    const gl::GLuint numCols,
-                    const gl::GLuint numRows)
-      : UniformAttrInfo(t, s, l), numElems(numCols * numRows), transpose(false) {}
 };
 
 struct UniformSamplerAttr : UniformAttrInfo {
@@ -83,21 +66,17 @@ struct UniformImageLoadStoreAttr : UniformAttrInfo {
 struct ShaderBlockAttrInfo {
   BufferType bufferType;
   std::string blockName;
-  gl::GLint blockIndex;
   gl::GLint bufferSize;
-  gl::GLint bufferBindingIndex;
-  std::unordered_map<std::string, std::unique_ptr<UniformAttrInfo>> activeAttrs;
+  gl::GLint bufferBinding;
   GLShaderBlockLayoutShPtr blockLayoutPtr;
 
   ShaderBlockAttrInfo(const BufferType bufferType,
                       const GLShaderShPtr& shaderPtr,
                       const std::string& blockName,
-                      const gl::GLint blockIndex,
                       const gl::GLint bufferSize,
-                      const gl::GLint bufferBindingIndex,
+                      const gl::GLint bufferBinding,
                       const ShaderBlockLayoutType layoutType);
 
-  void setBufferBinding(const gl::GLuint programId, const gl::GLint bindingIndex);
   void bindBuffer(const gl::GLuint bufferId);
   void bindBuffer(const gl::GLuint bufferId,
                   const uint64_t offsetBytes,
@@ -113,15 +92,13 @@ struct ShaderBlockAttrInfo {
 struct UniformBlockAttrInfo : ShaderBlockAttrInfo {
   UniformBlockAttrInfo(const GLShaderShPtr& shaderPtr,
                        const std::string& blockName,
-                       const gl::GLint blockIndex,
                        const gl::GLint bufferSize,
-                       const gl::GLint bufferBindingIndex)
+                       const gl::GLint bufferBinding)
       : ShaderBlockAttrInfo(BufferType::kUniformBuffer,
                             shaderPtr,
                             blockName,
-                            blockIndex,
                             bufferSize,
-                            bufferBindingIndex,
+                            bufferBinding,
                             ShaderBlockLayoutType::kStd140) {}
 };
 
@@ -129,35 +106,14 @@ struct UniformBlockAttrInfo : ShaderBlockAttrInfo {
 struct ShaderStorageBlockAttrInfo : ShaderBlockAttrInfo {
   ShaderStorageBlockAttrInfo(const GLShaderShPtr& shaderPtr,
                              const std::string& blockName,
-                             const gl::GLint blockIndex,
                              const gl::GLint bufferSize,
-                             const gl::GLint bufferBindingIndex)
+                             const gl::GLint bufferBinding)
       : ShaderBlockAttrInfo(BufferType::kShaderStorageBuffer,
                             shaderPtr,
                             blockName,
-                            blockIndex,
                             bufferSize,
-                            bufferBindingIndex,
+                            bufferBinding,
                             ShaderBlockLayoutType::kStd430) {}
-};
-
-struct UniformSubroutineAttrInfo : UniformAttrInfo {
-  UniformSubroutineAttrInfo(
-      const std::string& subroutineName,
-      const gl::GLint sz,
-      const gl::GLuint loc,
-      const gl::GLint index,
-      const gl::GLenum shaderStage,
-      const std::unordered_map<std::string, gl::GLuint>& compatibleSubroutines);
-
-  void setAttr(const void* data, const gl::GLint attrSize) final;
-  gl::GLuint getCompatibleSubroutineIndex(const std::string& compatibleSubroutine);
-
-  std::string subroutineName;
-  gl::GLuint index;
-  gl::GLenum shaderStage;
-
-  std::unordered_map<std::string, gl::GLuint> compatibleSubroutines;
 };
 
 std::unique_ptr<UniformAttrInfo> createUniformAttrInfoPtr(const gl::GLenum type,

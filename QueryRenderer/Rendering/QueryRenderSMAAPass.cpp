@@ -260,7 +260,7 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
     _edgeDetectionShader = rsrcMgr.createShader("SMAA Edge Detection", builders);
     gl_context->bindShader(_edgeDetectionShader);
 
-    _edgeDetectionShader->setSamplerTextureImageUnit("colorTex", GL_TEXTURE0);
+    _edgeDetectionShader->setSamplerTextureImageUnit("colorTex", 0);
   }
 
   {
@@ -273,9 +273,9 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
     _blendingWeightShader = rsrcMgr.createShader("SMAA Blending Weight", builders);
     gl_context->bindShader(_blendingWeightShader);
 
-    _blendingWeightShader->setSamplerTextureImageUnit("edgeTex", GL_TEXTURE0);
-    _blendingWeightShader->setSamplerTextureImageUnit("areaTex", GL_TEXTURE1);
-    _blendingWeightShader->setSamplerTextureImageUnit("searchTex", GL_TEXTURE2);
+    _blendingWeightShader->setSamplerTextureImageUnit("edgeTex", 0);
+    _blendingWeightShader->setSamplerTextureImageUnit("areaTex", 1);
+    _blendingWeightShader->setSamplerTextureImageUnit("searchTex", 2);
   }
 
   {
@@ -291,8 +291,8 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
     _neighborhoodBlendShader = rsrcMgr.createShader("SMAA Neighborhood Blend", builders);
     gl_context->bindShader(_neighborhoodBlendShader);
 
-    _neighborhoodBlendShader->setSamplerTextureImageUnit("colorTex", GL_TEXTURE0);
-    _neighborhoodBlendShader->setSamplerTextureImageUnit("blendTex", GL_TEXTURE1);
+    _neighborhoodBlendShader->setSamplerTextureImageUnit("colorTex", 0);
+    _neighborhoodBlendShader->setSamplerTextureImageUnit("blendTex", 1);
   }
 
   if (_numSamples > 1) {
@@ -301,7 +301,7 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
 
     _separateMSShader = rsrcMgr.createShader("SMAA Separate MS", builders);
     gl_context->bindShader(_separateMSShader);
-    _separateMSShader->setSamplerTextureImageUnit("colorTex", GL_TEXTURE0);
+    _separateMSShader->setSamplerTextureImageUnit("colorTex", 0);
   }
 }
 

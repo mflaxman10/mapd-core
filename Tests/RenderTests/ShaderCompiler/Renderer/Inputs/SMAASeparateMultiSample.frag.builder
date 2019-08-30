@@ -1,6 +1,3 @@
 {
-  "baseTemplate": "Rendering/SMAASeparateMultiSample.frag",
-  "operators": [
-
-  ]
+  "baseTemplate": "Rendering/SMAASeparateMultiSample.frag"
 }

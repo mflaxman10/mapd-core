@@ -1,6 +1,3 @@
 {
-  "baseTemplate": "Rendering/fullScreenTriangle.vert",
-  "operators": [
-
-  ]
+  "baseTemplate": "Rendering/fullScreenTriangle.vert"
 }

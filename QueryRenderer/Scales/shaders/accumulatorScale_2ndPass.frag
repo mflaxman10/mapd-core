@@ -15,8 +15,8 @@ layout(std140) uniform ACCUMULATOR_SCALE_2ND_PASS_UBO_TYPE_<uniqueUboSuffix> {
 uniform usampler2D densityExtents;
 
 #define numAccumTextures_<name> <numAccumTextures>
-layout(r32ui, binding=0) uniform readonly uimage2D inTxPixelCounter[numAccumTextures_<name>];
-layout(r32ui, binding=1) uniform readonly uimage2DArray inTxArrayPixelCounter;
+layout(r32ui) uniform readonly uimage2D inTxPixelCounter[numAccumTextures_<name>];
+layout(r32ui) uniform readonly uimage2DArray inTxArrayPixelCounter;
 
 subroutine uint GetAccumulatedCnt(uint);
 subroutine uniform GetAccumulatedCnt getAccumulatedCnt;

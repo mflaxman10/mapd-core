@@ -3,7 +3,8 @@
 
 #include <glslang/Public/ShaderLang.h>
 
-#include "Types.h"
+#include "GfxDriver/ShaderCompiler/Types.h"
+#include "GfxDriver/Types.h"
 
 #include <set>
 #include <string>
@@ -49,8 +50,7 @@ class GlslangWrapper {
                             const std::string& preamble,
                             const std::string& entryPoint,
                             const ShaderStage shaderStage,
-                            const SubroutineMap& funcRebindMap,
-                            const bool automapLocations);
+                            const SubroutineMap& funcRebindMap);
 
   GlslangWrapper() = delete;
   GlslangWrapper(const GlslangWrapper&) = delete;

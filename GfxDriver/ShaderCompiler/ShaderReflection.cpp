@@ -1,0 +1,152 @@
+#include "GfxDriver/ShaderCompiler/ShaderReflection.h"
+#include "Shared/Logger.h"
+
+namespace GfxDriver {
+
+ShaderReflection::ShaderReflection() : use_vulkan_rules_(false) {}
+
+void ShaderReflection::initialize(bool use_vulkan_rules) {
+  clear();
+  use_vulkan_rules_ = use_vulkan_rules;
+}
+
+void ShaderReflection::clear() {
+  vertex_attr_locations_.clear();
+  samplers_.clear();
+  storage_images_.clear();
+  uniform_buffers_.clear();
+  shader_storage_buffers_.clear();
+  uniform_buffer_attrs_.clear();
+  shader_storage_buffer_attrs_.clear();
+}
+
+void ShaderReflection::validateSet(int set) {
+  CHECK((use_vulkan_rules_ && set != -1) || (!use_vulkan_rules_ && set == -1));
+}
+
+void ShaderReflection::addVertexAttr(const std::string& name, int location) {
+  vertex_attr_locations_.insert_unless_different(name, location, "Vertex Attr");
+}
+
+void ShaderReflection::addSampler(const std::string& name, int set, int binding) {
+  validateSet(set);
+  samplers_.insert_unless_different(name, {set, binding}, "Sampler");
+}
+
+void ShaderReflection::addStorageImage(const std::string& name, int set, int binding) {
+  validateSet(set);
+  storage_images_.insert_unless_different(name, {set, binding}, "Storage Image");
+}
+
+void ShaderReflection::addUniformBuffer(const std::string& name, int set, int binding) {
+  validateSet(set);
+  uniform_buffers_.insert_unless_different(name, {set, binding}, "Uniform Buffer");
+}
+
+void ShaderReflection::addShaderStorageBuffer(const std::string& name,
+                                              int set,
+                                              int binding) {
+  validateSet(set);
+  shader_storage_buffers_.insert_unless_different(
+      name, {set, binding}, "Shader Storage Buffer");
+}
+
+void ShaderReflection::addUniformBufferAttr(const std::string& name,
+                                            int set,
+                                            int binding,
+                                            int offset,
+                                            int size) {
+  validateSet(set);
+  uniform_buffer_attrs_.insert_unless_different(
+      name, {set, binding, offset, size}, "Uniform Buffer Attr");
+}
+
+void ShaderReflection::addShaderStorageBufferAttr(const std::string& name,
+                                                  int set,
+                                                  int binding,
+                                                  int offset,
+                                                  int size) {
+  validateSet(set);
+  shader_storage_buffer_attrs_.insert_unless_different(
+      name, {set, binding, offset, size}, "Shader Storage Buffer Attr");
+}
+
+bool ShaderReflection::hasVertexAttr(const std::string& name) const {
+  return vertex_attr_locations_.contains(name);
+}
+
+bool ShaderReflection::hasSampler(const std::string& name) const {
+  return samplers_.contains(name);
+}
+
+bool ShaderReflection::hasStorageImage(const std::string& name) const {
+  return storage_images_.contains(name);
+}
+
+bool ShaderReflection::hasUniformBuffer(const std::string& name) const {
+  return uniform_buffers_.contains(name);
+}
+
+bool ShaderReflection::hasShaderStorageBuffer(const std::string& name) const {
+  return shader_storage_buffers_.contains(name);
+}
+
+bool ShaderReflection::hasUniformBufferAttr(const std::string& name) const {
+  return uniform_buffer_attrs_.contains(name);
+}
+
+bool ShaderReflection::hasShaderStorageBufferAttr(const std::string& name) const {
+  return shader_storage_buffer_attrs_.contains(name);
+}
+
+int ShaderReflection::getVertexAttrLocation(const std::string& name) const {
+  return vertex_attr_locations_.find_or_default(name);
+}
+
+int ShaderReflection::getSamplerSet(const std::string& name) const {
+  CHECK(use_vulkan_rules_);
+  return samplers_.find_or_default(name).set;
+}
+
+int ShaderReflection::getSamplerBinding(const std::string& name) const {
+  return samplers_.find_or_default(name).binding;
+}
+
+int ShaderReflection::getStorageImageSet(const std::string& name) const {
+  CHECK(use_vulkan_rules_);
+  return storage_images_.find_or_default(name).set;
+}
+
+int ShaderReflection::getStorageImageBinding(const std::string& name) const {
+  return storage_images_.find_or_default(name).binding;
+}
+
+int ShaderReflection::getUniformBufferSet(const std::string& name) const {
+  CHECK(use_vulkan_rules_);
+  return uniform_buffers_.find_or_default(name).set;
+}
+
+int ShaderReflection::getUniformBufferBinding(const std::string& name) const {
+  return uniform_buffers_.find_or_default(name).binding;
+}
+
+int ShaderReflection::getShaderStorageBufferSet(const std::string& name) const {
+  CHECK(use_vulkan_rules_);
+  return shader_storage_buffers_.find_or_default(name).set;
+}
+
+int ShaderReflection::getShaderStorageBufferBinding(const std::string& name) const {
+  return shader_storage_buffers_.find_or_default(name).binding;
+}
+
+const ShaderReflection::BufferAttrInfo& ShaderReflection::getUniformBufferAttr(
+    const std::string& name) const {
+  return uniform_buffer_attrs_.find_or_default(name);
+}
+
+const ShaderReflection::BufferAttrInfo& ShaderReflection::getShaderStorageBufferAttr(
+    const std::string& name) const {
+  return shader_storage_buffer_attrs_.find_or_default(name);
+}
+
+}  // namespace GfxDriver

@@ -1,6 +1,3 @@
 {
-  "baseTemplate": "Rendering/SMAAPassThru.vert",
-  "operators": [
-
-  ]
+  "baseTemplate": "Rendering/SMAAPassThru.vert"
 }

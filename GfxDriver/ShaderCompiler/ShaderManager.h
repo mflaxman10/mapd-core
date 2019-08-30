@@ -194,6 +194,10 @@ class ShaderManager {
   // specialization (OpenGL spirv only, no Vulkan rules yet).
   spirv_t buildSpirv(Builder& builder, bool saveArtifacts = false) const;
 
+  // Fetch a reference to the ShaderReflection object in the cache for this builder
+  ShaderReflection& getReflection(Builder& builder) const;
+  const ShaderReflection& getReflection(const Builder& builder) const;
+
   // Saves all available artifacts for a processed Builder.
   // If shader compilation fails, this will be called to save all available artifacts
   // This can also be called by QueryRendererContext if the Vega usermeta property

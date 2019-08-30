@@ -361,8 +361,8 @@ void EglQueryRenderCompositorImpl::_initResources() {
   glContext->bindShader(_shader);
 
   // TODO(croot): automate the texture image unit binding
-  auto lastUsedImgUnit = _shader->setSamplerArrayTextureImageUnit(
-      "rgbaArraySampler", static_cast<gl::GLenum>(GL_TEXTURE0), numSamples);
+  auto lastUsedImgUnit =
+      _shader->setSamplerArrayTextureImageUnit("rgbaArraySampler", 0, numSamples);
   _shader->setSamplerTextureImageUnit("id1AArraySampler", lastUsedImgUnit + 1);
   _shader->setSamplerTextureImageUnit("id1BArraySampler", lastUsedImgUnit + 2);
   _shader->setSamplerTextureImageUnit("id2ArraySampler", lastUsedImgUnit + 3);
@@ -1018,8 +1018,7 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
     _framebufferPtr->bind();
     auto glContext = OpenGLContext::getGLFromDevice(_deviceContext);
     glContext->bindShader(_accumulatorShader);
-    _accumulatorShader->setSamplerTextureImageUnit("accumulatorSampler",
-                                                   static_cast<gl::GLenum>(GL_TEXTURE0));
+    _accumulatorShader->setSamplerTextureImageUnit("accumulatorSampler", 0);
     _accumulatorShader->setSamplerAttribute("accumulatorSampler",
                                             _accumulationCpTextureArray);
     _accumulatorShader->setImageLoadStoreAttribute("inTxPixelCounter",

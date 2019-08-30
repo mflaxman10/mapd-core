@@ -7,429 +7,10 @@
 
 #include <iostream>
 
-#define DEBUG_SUBROUTINE_ATTRS 0
-
 using namespace gl;
 
 namespace GfxDriver {
 namespace GL {
-
-struct Uniform1uiAttr : UniformAttrInfo {
-  Uniform1uiAttr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform1uiv(location, attrSize, static_cast<const GLuint*>(data)));
-  }
-};
-
-struct Uniform2uiAttr : UniformAttrInfo {
-  Uniform2uiAttr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform2uiv(location, attrSize, static_cast<const GLuint*>(data)));
-  }
-};
-
-struct Uniform3uiAttr : UniformAttrInfo {
-  Uniform3uiAttr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform3uiv(location, attrSize, static_cast<const GLuint*>(data)));
-  }
-};
-
-struct Uniform4uiAttr : UniformAttrInfo {
-  Uniform4uiAttr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform4uiv(location, attrSize, static_cast<const GLuint*>(data)));
-  }
-};
-
-struct Uniform1iAttr : UniformAttrInfo {
-  Uniform1iAttr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform1iv(location, attrSize, static_cast<const GLint*>(data)));
-  }
-};
-
-struct Uniform2iAttr : UniformAttrInfo {
-  Uniform2iAttr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform2iv(location, attrSize, static_cast<const GLint*>(data)));
-  }
-};
-
-struct Uniform3iAttr : UniformAttrInfo {
-  Uniform3iAttr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform3iv(location, attrSize, static_cast<const GLint*>(data)));
-  }
-};
-
-struct Uniform4iAttr : UniformAttrInfo {
-  Uniform4iAttr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform4iv(location, attrSize, static_cast<const GLint*>(data)));
-  }
-};
-
-struct Uniform1ui64Attr : UniformAttrInfo {
-  Uniform1ui64Attr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform1ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
-  }
-};
-
-struct Uniform2ui64Attr : UniformAttrInfo {
-  Uniform2ui64Attr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform2ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
-  }
-};
-
-struct Uniform3ui64Attr : UniformAttrInfo {
-  Uniform3ui64Attr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform3ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
-  }
-};
-
-struct Uniform4ui64Attr : UniformAttrInfo {
-  Uniform4ui64Attr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform4ui64vNV(location, attrSize, static_cast<const GLuint64EXT*>(data)));
-  }
-};
-
-struct Uniform1i64Attr : UniformAttrInfo {
-  Uniform1i64Attr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform1i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
-  }
-};
-
-struct Uniform2i64Attr : UniformAttrInfo {
-  Uniform2i64Attr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform2i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
-  }
-};
-
-struct Uniform3i64Attr : UniformAttrInfo {
-  Uniform3i64Attr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform3i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
-  }
-};
-
-struct Uniform4i64Attr : UniformAttrInfo {
-  Uniform4i64Attr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform4i64vNV(location, attrSize, static_cast<const GLint64EXT*>(data)));
-  }
-};
-
-struct Uniform1fAttr : UniformAttrInfo {
-  Uniform1fAttr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform1fv(location, attrSize, static_cast<const GLfloat*>(data)));
-  }
-};
-
-struct Uniform2fAttr : UniformAttrInfo {
-  Uniform2fAttr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform2fv(location, attrSize, static_cast<const GLfloat*>(data)));
-  }
-};
-
-struct Uniform3fAttr : UniformAttrInfo {
-  Uniform3fAttr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform3fv(location, attrSize, static_cast<const GLfloat*>(data)));
-  }
-};
-
-struct Uniform4fAttr : UniformAttrInfo {
-  Uniform4fAttr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform4fv(location, attrSize, static_cast<const GLfloat*>(data)));
-  }
-};
-
-struct Uniform1dAttr : UniformAttrInfo {
-  Uniform1dAttr(const GLenum t, const GLint s, const GLuint l)
-      : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform1dv(location, attrSize, static_cast<const GLdouble*>(data)));
-  }
-};
-
-struct Uniform2dAttr : UniformAttrInfo {
-  Uniform2dAttr(const GLenum t, const GLint s, GLuint l) : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform2dv(location, attrSize, static_cast<const GLdouble*>(data)));
-  }
-};
-
-struct Uniform3dAttr : UniformAttrInfo {
-  Uniform3dAttr(const GLenum t, const GLint s, GLuint l) : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform3dv(location, attrSize, static_cast<const GLdouble*>(data)));
-  }
-};
-
-struct Uniform4dAttr : UniformAttrInfo {
-  Uniform4dAttr(const GLenum t, const GLint s, GLuint l) : UniformAttrInfo(t, s, l) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize <= size);
-    MAPD_CHECK_GL_ERROR(
-        glUniform4dv(location, attrSize, static_cast<const GLdouble*>(data)));
-  }
-};
-
-struct UniformMatrix2x2fAttr : UniformMatrixAttr {
-  UniformMatrix2x2fAttr(const GLenum t, const GLint s, const GLuint l)
-      : UniformMatrixAttr(t, s, l, 2, 2) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize == 4);
-    MAPD_CHECK_GL_ERROR(
-        glUniformMatrix2fv(location, size, transpose, static_cast<const GLfloat*>(data)));
-  }
-};
-
-struct UniformMatrix3x3fAttr : UniformMatrixAttr {
-  UniformMatrix3x3fAttr(const GLenum t, const GLint s, GLuint l)
-      : UniformMatrixAttr(t, s, l, 3, 3) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize == 9);
-    MAPD_CHECK_GL_ERROR(
-        glUniformMatrix3fv(location, size, transpose, static_cast<const GLfloat*>(data)));
-  }
-};
-
-struct UniformMatrix4x4fAttr : UniformMatrixAttr {
-  UniformMatrix4x4fAttr(const GLenum t, const GLint s, GLuint l)
-      : UniformMatrixAttr(t, s, l, 4, 4) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize == 16);
-    MAPD_CHECK_GL_ERROR(
-        glUniformMatrix4fv(location, size, transpose, static_cast<const GLfloat*>(data)));
-  }
-};
-
-struct UniformMatrix2x3fAttr : UniformMatrixAttr {
-  UniformMatrix2x3fAttr(const GLenum t, const GLint s, GLuint l)
-      : UniformMatrixAttr(t, s, l, 2, 3) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize == 6);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix2x3fv(
-        location, size, transpose, static_cast<const GLfloat*>(data)));
-  }
-};
-
-struct UniformMatrix3x2fAttr : UniformMatrixAttr {
-  UniformMatrix3x2fAttr(const GLenum t, const GLint s, GLuint l)
-      : UniformMatrixAttr(t, s, l, 3, 2) {}
-  void setAttr(const void* data, GLint const attrSize) override {
-    CHECK(attrSize == 6);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix3x2fv(
-        location, size, transpose, static_cast<const GLfloat*>(data)));
-  }
-};
-
-struct UniformMatrix2x4fAttr : UniformMatrixAttr {
-  UniformMatrix2x4fAttr(const GLenum t, const GLint s, GLuint l)
-      : UniformMatrixAttr(t, s, l, 2, 4) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize == 8);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix2x4fv(
-        location, size, transpose, static_cast<const GLfloat*>(data)));
-  }
-};
-
-struct UniformMatrix4x2fAttr : UniformMatrixAttr {
-  UniformMatrix4x2fAttr(const GLenum t, const GLint s, GLuint l)
-      : UniformMatrixAttr(t, s, l, 4, 2) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize == 8);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix4x2fv(
-        location, size, transpose, static_cast<const GLfloat*>(data)));
-  }
-};
-
-struct UniformMatrix3x4fAttr : UniformMatrixAttr {
-  UniformMatrix3x4fAttr(const GLenum t, const GLint s, GLuint l)
-      : UniformMatrixAttr(t, s, l, 3, 4) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize == 12);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix3x4fv(
-        location, size, transpose, static_cast<const GLfloat*>(data)));
-  }
-};
-
-struct UniformMatrix4x3fAttr : UniformMatrixAttr {
-  UniformMatrix4x3fAttr(const GLenum t, const GLint s, GLuint l)
-      : UniformMatrixAttr(t, s, l, 4, 3) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize == 12);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix4x3fv(
-        location, size, transpose, static_cast<const GLfloat*>(data)));
-  }
-};
-
-struct UniformMatrix2x2dAttr : UniformMatrixAttr {
-  UniformMatrix2x2dAttr(const GLenum t, const GLint s, const GLuint l)
-      : UniformMatrixAttr(t, s, l, 2, 2) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize == 4);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix2dv(
-        location, size, transpose, static_cast<const GLdouble*>(data)));
-  }
-};
-
-struct UniformMatrix3x3dAttr : UniformMatrixAttr {
-  UniformMatrix3x3dAttr(const GLenum t, const GLint s, GLuint l)
-      : UniformMatrixAttr(t, s, l, 3, 3) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize == 9);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix3dv(
-        location, size, transpose, static_cast<const GLdouble*>(data)));
-  }
-};
-
-struct UniformMatrix4x4dAttr : UniformMatrixAttr {
-  UniformMatrix4x4dAttr(const GLenum t, const GLint s, GLuint l)
-      : UniformMatrixAttr(t, s, l, 4, 4) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize == 16);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix4dv(
-        location, size, transpose, static_cast<const GLdouble*>(data)));
-  }
-};
-
-struct UniformMatrix2x3dAttr : UniformMatrixAttr {
-  UniformMatrix2x3dAttr(const GLenum t, const GLint s, GLuint l)
-      : UniformMatrixAttr(t, s, l, 2, 3) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize == 6);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix2x3dv(
-        location, size, transpose, static_cast<const GLdouble*>(data)));
-  }
-};
-
-struct UniformMatrix3x2dAttr : UniformMatrixAttr {
-  UniformMatrix3x2dAttr(const GLenum t, const GLint s, GLuint l)
-      : UniformMatrixAttr(t, s, l, 3, 2) {}
-  void setAttr(const void* data, GLint const attrSize) override {
-    CHECK(attrSize == 6);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix3x2dv(
-        location, size, transpose, static_cast<const GLdouble*>(data)));
-  }
-};
-
-struct UniformMatrix2x4dAttr : UniformMatrixAttr {
-  UniformMatrix2x4dAttr(const GLenum t, const GLint s, GLuint l)
-      : UniformMatrixAttr(t, s, l, 2, 4) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize == 8);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix2x4dv(
-        location, size, transpose, static_cast<const GLdouble*>(data)));
-  }
-};
-
-struct UniformMatrix4x2dAttr : UniformMatrixAttr {
-  UniformMatrix4x2dAttr(const GLenum t, const GLint s, GLuint l)
-      : UniformMatrixAttr(t, s, l, 4, 2) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize == 8);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix4x2dv(
-        location, size, transpose, static_cast<const GLdouble*>(data)));
-  }
-};
-
-struct UniformMatrix3x4dAttr : UniformMatrixAttr {
-  UniformMatrix3x4dAttr(const GLenum t, const GLint s, GLuint l)
-      : UniformMatrixAttr(t, s, l, 3, 4) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize == 12);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix3x4dv(
-        location, size, transpose, static_cast<const GLdouble*>(data)));
-  }
-};
-
-struct UniformMatrix4x3dAttr : UniformMatrixAttr {
-  UniformMatrix4x3dAttr(const GLenum t, const GLint s, GLuint l)
-      : UniformMatrixAttr(t, s, l, 4, 3) {}
-  void setAttr(const void* data, const GLint attrSize) override {
-    CHECK(attrSize == 12);
-    MAPD_CHECK_GL_ERROR(glUniformMatrix4x3dv(
-        location, size, transpose, static_cast<const GLdouble*>(data)));
-  }
-};
 
 UniformSamplerAttr::UniformSamplerAttr(const GLenum t,
                                        const GLint s,
@@ -585,35 +166,15 @@ void UniformImageLoadStoreAttr::setImgUnit(const GLint imgUnit, const GLint attr
 ShaderBlockAttrInfo::ShaderBlockAttrInfo(const BufferType bufferType,
                                          const GLShaderShPtr& shaderPtr,
                                          const std::string& blockName,
-                                         const GLint blockIndex,
                                          const GLint bufferSize,
-                                         const GLint bufferBindingIndex,
+                                         const GLint bufferBinding,
                                          const ShaderBlockLayoutType layoutType)
     : bufferType(bufferType)
     , blockName(blockName)
-    , blockIndex(blockIndex)
     , bufferSize(bufferSize)
-    , bufferBindingIndex(bufferBindingIndex)
+    , bufferBinding(bufferBinding)
     , blockLayoutPtr(
           new GLShaderBlockLayout(bufferType, layoutType, shaderPtr, bufferSize)) {}
-
-void ShaderBlockAttrInfo::setBufferBinding(const GLuint programId,
-                                           const GLint bindingIndex) {
-  // TODO(croot): check that this binding index isn't in use elsewhere?
-  // What happens in that case?
-  switch (bufferType) {
-    case BufferType::kUniformBuffer:
-      MAPD_CHECK_GL_ERROR(glUniformBlockBinding(programId, blockIndex, bindingIndex));
-      break;
-    case BufferType::kShaderStorageBuffer:
-      MAPD_CHECK_GL_ERROR(
-          glShaderStorageBlockBinding(programId, blockIndex, bindingIndex));
-      break;
-    default:
-      CHECK(false);
-  }
-  bufferBindingIndex = bindingIndex;
-}
 
 void ShaderBlockAttrInfo::bindBuffer(const GLuint bufferId) {
   // TODO(croot): check that the buffer is valid...
@@ -621,11 +182,11 @@ void ShaderBlockAttrInfo::bindBuffer(const GLuint bufferId) {
   switch (bufferType) {
     case BufferType::kUniformBuffer:
       MAPD_CHECK_GL_ERROR(
-          glBindBufferBase(gl::GL_UNIFORM_BUFFER, bufferBindingIndex, bufferId));
+          glBindBufferBase(gl::GL_UNIFORM_BUFFER, bufferBinding, bufferId));
       break;
     case BufferType::kShaderStorageBuffer:
       MAPD_CHECK_GL_ERROR(
-          glBindBufferBase(gl::GL_SHADER_STORAGE_BUFFER, bufferBindingIndex, bufferId));
+          glBindBufferBase(gl::GL_SHADER_STORAGE_BUFFER, bufferBinding, bufferId));
       break;
     default:
       CHECK(false);
@@ -640,14 +201,11 @@ void ShaderBlockAttrInfo::bindBuffer(const GLuint bufferId,
   switch (bufferType) {
     case BufferType::kUniformBuffer:
       MAPD_CHECK_GL_ERROR(glBindBufferRange(
-          gl::GL_UNIFORM_BUFFER, bufferBindingIndex, bufferId, offsetBytes, sizeBytes));
+          gl::GL_UNIFORM_BUFFER, bufferBinding, bufferId, offsetBytes, sizeBytes));
       break;
     case BufferType::kShaderStorageBuffer:
-      MAPD_CHECK_GL_ERROR(glBindBufferRange(gl::GL_SHADER_STORAGE_BUFFER,
-                                            bufferBindingIndex,
-                                            bufferId,
-                                            offsetBytes,
-                                            sizeBytes));
+      MAPD_CHECK_GL_ERROR(glBindBufferRange(
+          gl::GL_SHADER_STORAGE_BUFFER, bufferBinding, bufferId, offsetBytes, sizeBytes));
       break;
     default:
       CHECK(false);
@@ -658,8 +216,6 @@ void ShaderBlockAttrInfo::addActiveAttr(const std::string& attrName,
                                         const GLenum type,
                                         const GLint size,
                                         const GLuint idx) {
-  activeAttrs.insert(make_pair(attrName, createUniformAttrInfoPtr(type, size, -1)));
-
   switch (type) {
     case GL_INT64_NV:
       blockLayoutPtr->addUniformAttrWithOffset<int64_t>(attrName, idx);
@@ -807,135 +363,10 @@ void ShaderBlockAttrInfo::addActiveAttr(const std::string& attrName,
   }
 }
 
-static GLenum getSubroutineType(const GLenum stage) {
-  switch (stage) {
-    case GL_VERTEX_SHADER:
-      return GL_VERTEX_SUBROUTINE;
-    case GL_FRAGMENT_SHADER:
-      return GL_FRAGMENT_SUBROUTINE;
-    case GL_GEOMETRY_SHADER:
-      return GL_GEOMETRY_SUBROUTINE;
-    default:
-      THROW_RUNTIME_EX("Subroutines are not currently supported in shader stage " +
-                       std::to_string(static_cast<int>(stage)));
-  }
-}
-
-UniformSubroutineAttrInfo::UniformSubroutineAttrInfo(
-    const std::string& subroutineName,
-    const GLint sz,
-    const GLuint loc,
-    const GLint index,
-    const GLenum shaderStage,
-    const std::unordered_map<std::string, GLuint>& compatibleSubroutines)
-    : UniformAttrInfo(getSubroutineType(shaderStage), sz, loc)
-    , subroutineName(subroutineName)
-    , index(index)
-    , shaderStage(shaderStage)
-    , compatibleSubroutines(compatibleSubroutines) {
-#if DEBUG_SUBROUTINE_ATTRS
-  std::cout << "SubroutineAttr: " << subroutineName << std::endl;
-  for (const auto& cs : compatibleSubroutines) {
-    std::cout << "  [\"" << cs.first << "\"]=" << cs.second << std::endl;
-  }
-#endif
-}
-
-void UniformSubroutineAttrInfo::setAttr(const void* data, const GLint attrSize) {
-  THROW_RUNTIME_EX("UniformSubroutineAttrInfo::setAttr() is not implemented yet.");
-}
-
-GLuint UniformSubroutineAttrInfo::getCompatibleSubroutineIndex(
-    const std::string& compatibleSubroutine) {
-  auto itr = compatibleSubroutines.find(compatibleSubroutine);
-  RUNTIME_EX_ASSERT(itr != compatibleSubroutines.end(),
-                    "The GLSL function/subroutine \"" + compatibleSubroutine +
-                        "\" either does not exist or is not compatible with the uniform "
-                        "subroutine attr \"" +
-                        subroutineName + "\".");
-
-  // TODO(croot): As indicated here:
-  // https://www.opengl.org/wiki/Shader_Subroutine#Runtime_selection
-  // The subroutine selection is not actually part of the program but a
-  // context state attribute -- given that, should we move this to
-  // GLBindState somewhere? That's not as logical given the
-  // "shader" object here, but it would ensure things are in
-  // sync in that way, particularly if there's ever a case where
-  // the state is saved/restored.
-  // MAPD_CHECK_GL_ERROR(glUniformSubroutinesuiv(shaderStage, size, &(itr->second)));
-  return itr->second;
-}
-
 std::unique_ptr<UniformAttrInfo> createUniformAttrInfoPtr(const GLenum type,
                                                           const GLint size,
                                                           const GLuint location) {
   switch (type) {
-    case GL_INT64_NV:
-      return std::make_unique<Uniform1i64Attr>(type, size, location);
-    case GL_INT64_VEC2_NV:
-      return std::make_unique<Uniform2i64Attr>(type, size, location);
-    case GL_INT64_VEC3_NV:
-      return std::make_unique<Uniform3i64Attr>(type, size, location);
-    case GL_INT64_VEC4_NV:
-      return std::make_unique<Uniform4i64Attr>(type, size, location);
-
-    case GL_UNSIGNED_INT64_NV:
-      return std::make_unique<Uniform1ui64Attr>(type, size, location);
-    case GL_UNSIGNED_INT64_VEC2_NV:
-      return std::make_unique<Uniform2ui64Attr>(type, size, location);
-    case GL_UNSIGNED_INT64_VEC3_NV:
-      return std::make_unique<Uniform3ui64Attr>(type, size, location);
-    case GL_UNSIGNED_INT64_VEC4_NV:
-      return std::make_unique<Uniform4ui64Attr>(type, size, location);
-
-    // NOTE: uniform booleans can be set using
-    // any of the ui/i/f constructs. It does
-    // not have one of its own.
-    case GL_BOOL:
-      return std::make_unique<Uniform1iAttr>(type, size, location);
-    case GL_BOOL_VEC2:
-      return std::make_unique<Uniform2iAttr>(type, size, location);
-    case GL_BOOL_VEC3:
-      return std::make_unique<Uniform3iAttr>(type, size, location);
-    case GL_BOOL_VEC4:
-      return std::make_unique<Uniform4iAttr>(type, size, location);
-
-    case GL_UNSIGNED_INT:
-      return std::make_unique<Uniform1uiAttr>(type, size, location);
-    case GL_UNSIGNED_INT_VEC2:
-      return std::make_unique<Uniform2uiAttr>(type, size, location);
-    case GL_UNSIGNED_INT_VEC3:
-      return std::make_unique<Uniform3uiAttr>(type, size, location);
-    case GL_UNSIGNED_INT_VEC4:
-      return std::make_unique<Uniform4uiAttr>(type, size, location);
-
-    case GL_INT:
-      return std::make_unique<Uniform1iAttr>(type, size, location);
-    case GL_INT_VEC2:
-      return std::make_unique<Uniform2iAttr>(type, size, location);
-    case GL_INT_VEC3:
-      return std::make_unique<Uniform3iAttr>(type, size, location);
-    case GL_INT_VEC4:
-      return std::make_unique<Uniform4iAttr>(type, size, location);
-
-    case GL_FLOAT:
-      return std::make_unique<Uniform1fAttr>(type, size, location);
-    case GL_FLOAT_VEC2:
-      return std::make_unique<Uniform2fAttr>(type, size, location);
-    case GL_FLOAT_VEC3:
-      return std::make_unique<Uniform3fAttr>(type, size, location);
-    case GL_FLOAT_VEC4:
-      return std::make_unique<Uniform4fAttr>(type, size, location);
-
-    case GL_DOUBLE:
-      return std::make_unique<Uniform1dAttr>(type, size, location);
-    case GL_DOUBLE_VEC2:
-      return std::make_unique<Uniform2dAttr>(type, size, location);
-    case GL_DOUBLE_VEC3:
-      return std::make_unique<Uniform3dAttr>(type, size, location);
-    case GL_DOUBLE_VEC4:
-      return std::make_unique<Uniform4dAttr>(type, size, location);
-
       // case GL_SAMPLER_1D:
       // case GL_IMAGE_1D:
       // case GL_SAMPLER_1D_ARRAY:
@@ -1081,44 +512,6 @@ std::unique_ptr<UniformAttrInfo> createUniformAttrInfoPtr(const GLenum type,
       // case GL_IMAGE_CUBE_MAP_ARRAY:
       // case GL_INT_IMAGE_CUBE_MAP_ARRAY:
       // case GL_UNSIGNED_INT_IMAGE_CUBE_MAP_ARRAY:
-
-    case GL_FLOAT_MAT2x3:
-      return std::make_unique<UniformMatrix2x3fAttr>(type, size, location);
-    case GL_FLOAT_MAT2x4:
-      return std::make_unique<UniformMatrix2x4fAttr>(type, size, location);
-    case GL_FLOAT_MAT3x2:
-      return std::make_unique<UniformMatrix3x2fAttr>(type, size, location);
-    case GL_FLOAT_MAT3x4:
-      return std::make_unique<UniformMatrix3x4fAttr>(type, size, location);
-    case GL_FLOAT_MAT4x2:
-      return std::make_unique<UniformMatrix4x2fAttr>(type, size, location);
-    case GL_FLOAT_MAT4x3:
-      return std::make_unique<UniformMatrix4x3fAttr>(type, size, location);
-    case GL_FLOAT_MAT2:
-      return std::make_unique<UniformMatrix2x2fAttr>(type, size, location);
-    case GL_FLOAT_MAT3:
-      return std::make_unique<UniformMatrix3x3fAttr>(type, size, location);
-    case GL_FLOAT_MAT4:
-      return std::make_unique<UniformMatrix4x4fAttr>(type, size, location);
-
-    case GL_DOUBLE_MAT2x3:
-      return std::make_unique<UniformMatrix2x3dAttr>(type, size, location);
-    case GL_DOUBLE_MAT2x4:
-      return std::make_unique<UniformMatrix2x4dAttr>(type, size, location);
-    case GL_DOUBLE_MAT3x2:
-      return std::make_unique<UniformMatrix3x2dAttr>(type, size, location);
-    case GL_DOUBLE_MAT3x4:
-      return std::make_unique<UniformMatrix3x4dAttr>(type, size, location);
-    case GL_DOUBLE_MAT4x2:
-      return std::make_unique<UniformMatrix4x2dAttr>(type, size, location);
-    case GL_DOUBLE_MAT4x3:
-      return std::make_unique<UniformMatrix4x3dAttr>(type, size, location);
-    case GL_DOUBLE_MAT2:
-      return std::make_unique<UniformMatrix2x2dAttr>(type, size, location);
-    case GL_DOUBLE_MAT3:
-      return std::make_unique<UniformMatrix3x3dAttr>(type, size, location);
-    case GL_DOUBLE_MAT4:
-      return std::make_unique<UniformMatrix4x4dAttr>(type, size, location);
 
     default:
       THROW_RUNTIME_EX("createUniformAttrPtr(): GL type " +

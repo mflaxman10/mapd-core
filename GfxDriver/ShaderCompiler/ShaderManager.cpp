@@ -3,6 +3,7 @@
 #include "GlslangWrapper.h"
 #include "JSONSchemas.h"
 #include "Library.h"
+#include "ShaderReflection.h"
 #include "SpirvArtifacts.h"
 
 // string manipulation
@@ -111,6 +112,7 @@ class BuilderImpl : public ShaderManager::Builder {
   struct Cache {
     spirv_t spirv;
     std::string glsl;
+    ShaderReflection reflection;
     bool isValid = false;
   };
 
@@ -622,8 +624,7 @@ spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
                                                      spirv_shader_header + local_preamble,
                                                      impl->_entryPoint,
                                                      impl->_shaderStage,
-                                                     func_rebind_map,
-                                                     true);
+                                                     func_rebind_map);
 
   spirv_t opt_spirv;
 
@@ -681,6 +682,18 @@ spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
 #endif
 
   return impl->_cache.spirv;
+}
+
+ShaderReflection& ShaderManager::getReflection(Builder& builder) const {
+  auto impl = dynamic_cast<BuilderImpl*>(&builder);
+  CHECK(impl);
+  return impl->_cache.reflection;
+}
+
+const ShaderReflection& ShaderManager::getReflection(const Builder& builder) const {
+  auto impl = dynamic_cast<const BuilderImpl*>(&builder);
+  CHECK(impl);
+  return impl->_cache.reflection;
 }
 
 void ShaderManager::saveArtifacts(const Builder& builder,
@@ -935,49 +948,51 @@ ShaderManager::BuilderShPtr ShaderManager::deserializeBuilder(
       createBuilder(template_name.GetString(), Builder::Requires::kNothing, entry_point);
   CHECK(builder);
 
-  Value& operators = doc["operators"];
-  if (operators.IsArray()) {
-    for (auto& op : operators.GetArray()) {
-      Value& val_name = op["name"];
-      Value& val_str1 = op["string1"];
-      Value& val_str2 = op["string2"];
-      Value& val_req = op["required"];
+  if (doc.HasMember("operators")) {
+    Value& operators = doc["operators"];
+    if (operators.IsArray()) {
+      for (auto& op : operators.GetArray()) {
+        Value& val_name = op["name"];
+        Value& val_str1 = op["string1"];
+        Value& val_str2 = op["string2"];
+        Value& val_req = op["required"];
 
-      auto op_itr = string_to_operator_map.find(val_name.GetString());
-      CHECK(op_itr != string_to_operator_map.end());
+        auto op_itr = string_to_operator_map.find(val_name.GetString());
+        CHECK(op_itr != string_to_operator_map.end());
 
-      std::string str1 = val_str1.GetString();
-      std::string str2 = val_str2.GetString();
-      bool req = val_req.GetBool();
+        std::string str1 = val_str1.GetString();
+        std::string str2 = val_str2.GetString();
+        bool req = val_req.GetBool();
 
-      switch (op_itr->second) {
-        case OpType::kAddPreamble:
-          builder->addPreambleString(str1);
-          break;
-        case OpType::kReplaceFirstTag:
-          builder->replaceFirstTag(str1, str2);
-          break;
-        case OpType::kReplaceAllTags:
-          builder->replaceAllTags(str1, str2);
-          break;
-        case OpType::kReplaceAll:
-          builder->replaceAll(str1, str2);
-          break;
-        case OpType::kPrependTemplate:
-          builder->prependTemplate(str1);
-          break;
-        case OpType::kReplaceTemplate:
-          builder->replaceTagWithTemplate(str1, str2);
-          break;
-        case OpType::kInsertBeforeFunc:
-          builder->insertBeforeFunction(str1, str2);
-          break;
-        case OpType::kReplaceFuncCall:
-          builder->replaceFunctionCall(str1, str2);
-          break;
-        case OpType::kReplaceFuncDef:
-          builder->replaceFunctionDefinition(str1, str2, req);
-          break;
+        switch (op_itr->second) {
+          case OpType::kAddPreamble:
+            builder->addPreambleString(str1);
+            break;
+          case OpType::kReplaceFirstTag:
+            builder->replaceFirstTag(str1, str2);
+            break;
+          case OpType::kReplaceAllTags:
+            builder->replaceAllTags(str1, str2);
+            break;
+          case OpType::kReplaceAll:
+            builder->replaceAll(str1, str2);
+            break;
+          case OpType::kPrependTemplate:
+            builder->prependTemplate(str1);
+            break;
+          case OpType::kReplaceTemplate:
+            builder->replaceTagWithTemplate(str1, str2);
+            break;
+          case OpType::kInsertBeforeFunc:
+            builder->insertBeforeFunction(str1, str2);
+            break;
+          case OpType::kReplaceFuncCall:
+            builder->replaceFunctionCall(str1, str2);
+            break;
+          case OpType::kReplaceFuncDef:
+            builder->replaceFunctionDefinition(str1, str2, req);
+            break;
+        }
       }
     }
   }

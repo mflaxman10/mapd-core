@@ -918,23 +918,14 @@ void BaseMark::_bindKeyPropUniformAttributes(GLShader* activeShader) {
   static const std::string invalidKeyAttrName = "invalidKey";
   if (_key.hasVboPtr()) {
     if (activeShader->hasUniformAttribute(invalidKeyAttrName)) {
-      auto type = activeShader->getUniformAttributeGLType(invalidKeyAttrName);
       auto vboPtr = _key.getVboPtr();
       CHECK(vboPtr);
       auto queryResultBuffer = dynamic_cast<QueryResultVertexBuffer*>(vboPtr.get());
       if (queryResultBuffer) {
         auto queryDataLayoutPtr = queryResultBuffer->getQueryDataLayout();
         CHECK(queryDataLayoutPtr);
-        if (type == gl::GL_INT) {
-          activeShader->setUniformAttribute<int>(
-              invalidKeyAttrName, static_cast<int>(queryDataLayoutPtr->invalidKey));
-        } else if (type == gl::GL_INT64_NV) {
-          activeShader->setUniformAttribute<int64_t>(invalidKeyAttrName,
-                                                     queryDataLayoutPtr->invalidKey);
-        } else {
-          THROW_RUNTIME_EX("Unsupported invalid key gl type " +
-                           ::GfxDriver::GL::gl_type_to_string(type));
-        }
+        activeShader->setUniformAttribute<int64_t>(invalidKeyAttrName,
+                                                   queryDataLayoutPtr->invalidKey);
       }
     }
   }

@@ -243,23 +243,13 @@
       "required": true
     },
     {
-      "call": "quantInterp_x_x",
-      "target": "defaultInterp_x_x",
-      "required": true
+      "call": "isNullValFunc_y_y",
+      "target": "isNullValPassThru_y_y",
+      "required": false
     },
     {
       "call": "quantTransform_x_x",
       "target": "passThruTransform_x_x",
-      "required": true
-    },
-    {
-      "call": "isNullValFunc_x_x",
-      "target": "isNullValPassThru_x_x",
-      "required": false
-    },
-    {
-      "call": "quantInterp_y_y",
-      "target": "defaultInterp_y_y",
       "required": true
     },
     {
@@ -268,9 +258,19 @@
       "required": true
     },
     {
-      "call": "isNullValFunc_y_y",
-      "target": "isNullValPassThru_y_y",
+      "call": "isNullValFunc_x_x",
+      "target": "isNullValPassThru_x_x",
       "required": false
+    },
+    {
+      "call": "quantInterp_x_x",
+      "target": "defaultInterp_x_x",
+      "required": true
+    },
+    {
+      "call": "quantInterp_y_y",
+      "target": "defaultInterp_y_y",
+      "required": true
     }
   ]
 }

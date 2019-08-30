@@ -32,7 +32,9 @@ list(APPEND GFXDRIVER_SOURCES
 list(APPEND GFXDRIVER_SOURCES
   ShaderCompiler/JSONSchemas.cpp
   ShaderCompiler/Library.cpp
-  ShaderCompiler/ShaderManager.cpp)
+  ShaderCompiler/ShaderManager.cpp
+  ShaderCompiler/ShaderRedecorator.cpp
+  ShaderCompiler/ShaderReflection.cpp)
 
 set(GFXDRIVER_DEFS "" PARENT_SCOPE)
 set(GFXDRIVER_INCLUDE_DIRS "")

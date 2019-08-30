@@ -37,11 +37,6 @@ in int gAccumIdx[];
 #endif
 // end input data
 
-#define useSSBO <useSSBO>
-#if useSSBO == 1
-<lineData>
-#endif
-
 // start output data
 flat out int fLineJoin;
 out vec2 fNormDistCoords;
@@ -157,11 +152,11 @@ void emitBevelVertexData(
 #if usePerVertColor == 1
   fColor = color2;
 #endif
-    
+
 #if usePerVertOpacity == 1
   fOpacity = opacity2;
 #endif
-  
+
 #if usePerVertStrokeOpacity == 1
   fStrokeOpacity = strokeOpacity2;
 #endif
@@ -269,15 +264,15 @@ void emitRoundVertexData(
 #if usePerVertColor == 1
   fColor = color2;
 #endif
-    
+
 #if usePerVertOpacity == 1
   fOpacity = opacity2;
 #endif
-    
+
 #if usePerVertStrokeOpacity == 1
   fStrokeOpacity = strokeOpacity2;
 #endif
-    
+
   fIsCorner = 1;
   emitVertex(pos2, zw2);
 
@@ -387,11 +382,11 @@ void emitMiterVertexData(
 #if usePerVertColor == 1
   fColor = color2;
 #endif
-    
+
 #if usePerVertOpacity == 1
   fOpacity == opacity2;
 #endif
-    
+
 #if usePerVertStrokeOpacity == 1
   fStrokeOpacity == strokeOpacity2;
 #endif

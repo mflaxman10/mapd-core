@@ -1,7 +1,7 @@
 // BEGIN SCALE accumulatorScale_1stPass.frag
 
 #define numAccumTextures_<name> <numAccumTextures>
-layout(r32ui, binding=0) uniform coherent uimage2D inTxPixelCounter[numAccumTextures_<name>];
+layout(r32ui) uniform coherent uimage2D inTxPixelCounter[numAccumTextures_<name>];
 flat in int accumIdx;
 
 // stub

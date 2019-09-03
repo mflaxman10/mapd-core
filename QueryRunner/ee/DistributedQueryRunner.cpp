@@ -101,6 +101,9 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
   // Then remove spaces
   boost::algorithm::trim_left(query_str);
 
+  auto query_state = create_query_state(session_info_, query_str);
+  auto stdlog = STDLOG(query_state);
+
   try {
     ParserWrapper pw{query_str};
 
@@ -123,8 +126,12 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
                              g_gpu_mem_limit_percent};
       const auto& cat = session_info_->getCatalog();
       auto calcite_mgr = cat.getCalciteMgr();
-      const auto query_ra = calcite_mgr->process(
-          *session_info_, pg_shim(query_str), {}, true, false, false);
+      const auto query_ra = calcite_mgr->process(query_state->createQueryStateProxy(),
+                                                 pg_shim(query_str),
+                                                 {},
+                                                 true,
+                                                 false,
+                                                 false);
       auto executor = Executor::getExecutor(cat.getCurrentDB().dbId);
       const auto result = leaf_aggregator_->execute(
           executor.get(), *session_info_, query_ra.plan_result, eo);

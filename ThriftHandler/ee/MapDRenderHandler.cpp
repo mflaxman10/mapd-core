@@ -1238,6 +1238,7 @@ void MapDRenderHandler::get_result_row_for_pixel(
     const int32_t pixelRadius,
     const std::string& nonce) {
 #ifdef HAVE_RENDERING
+  auto stdlog = STDLOG(session_info, "pixelRadius", pixelRadius, "nonce", nonce);
   _return.nonce = nonce;
   std::lock_guard<std::mutex> render_lock(render_mutex_);
   CHECK(session_info);
@@ -1754,9 +1755,11 @@ void MapDRenderHandler::get_result_row_for_pixel(
                             : "false");
                 tmpResult = execute_query_on_leaf(hittest_query_str, node_idx);
               } else {
+                auto query_state = mapd_handler_->create_query_state(
+                    session_info, std::move(hittest_query_str));
+                stdlog.setQueryState(query_state);
                 mapd_handler_->sql_execute_impl(tmpResult,
-                                                *session_info,
-                                                hittest_query_str,
+                                                query_state->createQueryStateProxy(),
                                                 column_format,
                                                 nonce,
                                                 ExecutorDeviceType::CPU,
@@ -1806,15 +1809,17 @@ void MapDRenderHandler::get_result_row_for_pixel(
         if (itr == table_col_names.end()) {
           return;
         }
-        const auto query_str = build_hittest_projection_query(
+        auto query_str = build_hittest_projection_query(
             cat, table_id, {{"rowid", row_id}}, itr->second);
 
         if (leaf_aggregator.leafCount() > 0) {
           ret = execute_query_on_leaf(query_str, node_idx);
         } else {
+          auto query_state =
+              mapd_handler_->create_query_state(session_info, std::move(query_str));
+          stdlog.setQueryState(query_state);
           mapd_handler_->sql_execute_impl(ret,
-                                          *session_info,
-                                          query_str,
+                                          query_state->createQueryStateProxy(),
                                           column_format,
                                           nonce,
                                           ExecutorDeviceType::CPU,
@@ -1914,9 +1919,11 @@ void MapDRenderHandler::shutdown() {
 
 std::string MapDRenderHandler::parse_to_ra(const std::string& query_str,
                                            RenderInfo& render_info) {
-  return mapd_handler_->parse_to_ra(query_str,
+  auto query_state =
+      mapd_handler_->create_query_state(render_info.getSessionInfoPtr(), query_str);
+  return mapd_handler_->parse_to_ra(query_state->createQueryStateProxy(),
+                                    query_str,
                                     {},
-                                    render_info.getSessionInfo(),
                                     boost::none,
                                     mapd_parameters_,
                                     &render_info);

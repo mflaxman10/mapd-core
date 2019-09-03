@@ -39,7 +39,7 @@ class MapDAggHandler {
   }
 
   void cluster_execute(TQueryResult& _return,
-                       const Catalog_Namespace::SessionInfo& session_info,
+                       QueryStateProxy,
                        const std::string& query_str,
                        const bool column_format,
                        const std::string& nonce,

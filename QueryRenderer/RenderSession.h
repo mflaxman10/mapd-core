@@ -13,15 +13,16 @@ using SessionId = std::string;
 using WidgetId = int;
 
 struct RenderSession {
-  const std::shared_ptr<Catalog_Namespace::SessionInfo> session_info;
+  const std::shared_ptr<Catalog_Namespace::SessionInfo const> session_info;
   const WidgetId widget_id;
 
   explicit RenderSession(
-      const std::shared_ptr<Catalog_Namespace::SessionInfo> in_session_info,
+      const std::shared_ptr<Catalog_Namespace::SessionInfo const> in_session_info,
       const WidgetId in_widget_id)
       : session_info(in_session_info), widget_id(in_widget_id) {}
 
   const Catalog_Namespace::SessionInfo& getSessionInfo() const;
+  std::shared_ptr<Catalog_Namespace::SessionInfo const> getSessionInfoPtr() const;
   SessionId getSessionId() const;
   WidgetId getWidgetId() const;
   bool operator==(const RenderSession& other) const;

@@ -43,6 +43,17 @@ const Catalog_Namespace::SessionInfo& RenderInfo::getSessionInfo() const {
 #endif  // HAVE_RENDERING
 }
 
+std::shared_ptr<Catalog_Namespace::SessionInfo const> RenderInfo::getSessionInfoPtr()
+    const {
+#ifdef HAVE_RENDERING
+  CHECK(render_session);
+  return render_session->getSessionInfoPtr();
+#else
+  UNREACHABLE();
+  return {};
+#endif  // HAVE_RENDERING
+}
+
 void RenderInfo::setForceNonInSituData() {
   force_non_in_situ_data = true;
 }

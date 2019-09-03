@@ -10,6 +10,11 @@ const Catalog_Namespace::SessionInfo& RenderSession::getSessionInfo() const {
   return *session_info;
 }
 
+std::shared_ptr<Catalog_Namespace::SessionInfo const> RenderSession::getSessionInfoPtr()
+    const {
+  return session_info;
+}
+
 SessionId RenderSession::getSessionId() const {
   return (session_info ? session_info->get_session_id() : "");
 }

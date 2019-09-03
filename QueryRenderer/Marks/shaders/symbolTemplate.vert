@@ -1,3 +1,7 @@
+// VERTEX SHADER
+
+#include <Marks/typeDefines.glsl>
+#include <Marks/colorConvertSubroutines.glsl>
 
 #define useUshape <useUshape>
 #define inTshape <inTshapeType>
@@ -194,7 +198,7 @@ struct Viewport {
   int height;
 };
 
-layout(std140) uniform SYMBOL_VERT_UBO_TYPE_<uniqueUboSuffix> {
+layout(std140) uniform SYMBOL_VERT_UBO_TYPE {
   uint currShapeType;
   uint totalNumInstances;
   mat3x2 uViewProjMatrix;
@@ -391,13 +395,13 @@ outTopacity getopacity(in inTopacity opacity) {
 #endif
 }
 
-<colorConvertSubroutines>
+// Color conversion stubs
 #if isFillPass == 1
-    subroutine uniform TransformColorToRGBSubroutine transformfillColorToRGB;
-subroutine uniform UnpackColorSubroutine unpackfillColor;
+  vec4 transformfillColorToRGB(in vec4 c) { return c; }
+  vec4 unpackfillColor(in uint c) { return vec4(0); }
 #else
-    subroutine uniform TransformColorToRGBSubroutine transformstrokeColorToRGB;
-subroutine uniform UnpackColorSubroutine unpackstrokeColor;
+  vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
+  vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 #endif
 
 #if isFillPass == 1

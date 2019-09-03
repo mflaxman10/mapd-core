@@ -652,8 +652,7 @@ void SymbolMark::_updateShader() {
   auto& shader_mgr = _ctx.getShaderManager();
   if (do_fill) {
     circle_fill_builders = shader_mgr.createBuilderVector(
-        {{"Marks/symbolTemplate.vert", ShaderBuilder::Requires::kTypeDefinesGLSL},
-         {"Marks/symbolTemplate.frag"}});
+        {{"Marks/symbolTemplate.vert"}, {"Marks/symbolTemplate.frag"}});
 
     // vertex shader
     circle_fill_builders[0]->replaceFirstTag(
@@ -693,8 +692,7 @@ void SymbolMark::_updateShader() {
 
   const bool do_stroke = _doStroke();
   if (do_stroke) {
-    auto stroke_vert_builder = shader_mgr.createBuilder(
-        "Marks/symbolTemplate.vert", ShaderBuilder::Requires::kTypeDefinesGLSL);
+    auto stroke_vert_builder = shader_mgr.createBuilder("Marks/symbolTemplate.vert");
 
     stroke_vert_builder->replaceFirstTag(
         "computeX", std::to_string(static_cast<int>(_posDimTypes.xType)));

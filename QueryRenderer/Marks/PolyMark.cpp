@@ -379,8 +379,7 @@ void PolyMark::_updateShader() {
   auto& shader_mgr = _ctx.getShaderManager();
   if (do_fill) {
     poly_builders = shader_mgr.createBuilderVector(
-        {{"Marks/polyTemplate.vert", ShaderBuilder::Requires::kTypeDefinesGLSL},
-         {"Marks/polyTemplate.frag"}});
+        {{"Marks/polyTemplate.vert"}, {"Marks/polyTemplate.frag"}});
 
     _buildShaders(poly_builders, _usedFillPropsConst, getFillBlockName(), "polyData");
 
@@ -391,10 +390,9 @@ void PolyMark::_updateShader() {
 
   bool do_stroke = _doStroke();
   if (do_stroke) {
-    line_builders = shader_mgr.createBuilderVector(
-        {{"Marks/lineTemplate.vert", ShaderBuilder::Requires::kTypeDefinesGLSL},
-         {"Marks/lineTemplate.frag"},
-         {"Marks/lineTemplate.geom"}});
+    line_builders = shader_mgr.createBuilderVector({{"Marks/lineTemplate.vert"},
+                                                    {"Marks/lineTemplate.frag"},
+                                                    {"Marks/lineTemplate.geom"}});
 
     _buildShaders(line_builders, _usedStrokePropsConst, getStrokeBlockName(), "lineData");
     line_builders[2]->replaceFirstTag("doStrokeAccum", std::to_string(false));

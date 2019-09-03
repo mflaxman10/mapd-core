@@ -1,4 +1,12 @@
+// VERTEX SHADER
 #extension GL_ARB_shader_draw_parameters : require
+
+#include <Marks/typeDefines.glsl>
+#include <Marks/colorConvertSubroutines.glsl>
+
+// Color conversion stubs
+vec4 transformfillColorToRGB(in vec4 c) { return c; }
+vec4 unpackfillColor(in uint c) { return vec4(0); }
 
 #define useSSBO <useSSBO>
 
@@ -70,7 +78,7 @@ struct Viewport {
   int height;
 };
 
-layout(std140) uniform POLY_VERT_UBO_TYPE_<uniqueUboSuffix> {
+layout(std140) uniform POLY_VERT_UBO_TYPE {
   uint totalNumPolys;
   mat3x2 uViewProjMatrix;
 
@@ -126,11 +134,6 @@ outTy gety(in inTy y) {
   return outTy(y);
 #endif
 }
-
-<colorConvertSubroutines>
-subroutine uniform TransformColorToRGBSubroutine
-    transformfillColorToRGB;
-subroutine uniform UnpackColorSubroutine unpackfillColor;
 
 outTfillColor getfillColor(in inTfillColor fillColor) {
 #if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && \

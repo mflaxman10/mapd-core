@@ -5,8 +5,6 @@ function(generateShaderTemplates scriptsDir shaderManifest outputDir outputLib)
     ${PYTHON_EXECUTABLE} ${scriptsDir}/generate_shader_templates.py ${shaderManifest} -o ${outputDir}
     )
 
-  list(APPEND GEN_CPP_COMMAND --spirv-experimental)
-
   # VERBOSE flag is only available in cmake 3.15, so just comment this out for now
   # until I have a better solution for the rerun cmake noise
   # message(VERBOSE "Configuring shader template generator")

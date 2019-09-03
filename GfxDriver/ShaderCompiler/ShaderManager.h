@@ -1,10 +1,11 @@
-#ifndef GFXDRIVER_SHADER_COMPILER_SHADERMANAGER_H_
-#define GFXDRIVER_SHADER_COMPILER_SHADERMANAGER_H_
-
-#include "../Drivers/GL/TypeGL.h"
-#include "Types.h"
+#pragma once
 
 #include <string>
+
+#include <boost/noncopyable.hpp>
+
+#include "GfxDriver/Drivers/GL/TypeGL.h"
+#include "Types.h"
 
 namespace GfxDriver {
 
@@ -12,9 +13,10 @@ namespace GfxDriver {
 // shader and possibly even higher level inputs storing the hash with the compiled shader
 // blob.
 
-class ShaderManager {
+class ShaderManager : boost::noncopyable {
  public:
   explicit ShaderManager(LibraryUqPtr library);
+  ShaderManager() = delete;
   ~ShaderManager();
 
   //! Initialize the ShaderManager. Generally only called by the GfxDriver instance
@@ -25,9 +27,9 @@ class ShaderManager {
 
   /**
    * Builder class records all operations internally, to be processed later by
-   * ShaderManager to build a Glsl string or Spirv binary. Internally it maintains
-   * a cache of generated results once glsl or spirv have been built. This cache will
-   * be automatically invalidated and regenerated if operations are added.
+   * ShaderManager to build a Spirv binary. Internally it maintains a cache of generated
+   * results once the spirv has been built. This cache will be automatically invalidated
+   * and regenerated if operations are added.
    *
    * The Builder does not retain any external state (it is self contained), so it is safe
    * to retain a Builder for reuse later, or clone one via ShaderManager::cloneBuilder for
@@ -41,8 +43,7 @@ class ShaderManager {
   class Builder {
    public:
     // classic enum for bit ops
-    // kTypeDefinesGLSL is for the non-spirv path only (handled by #include in spirv)
-    enum Requires { kNothing = 0x00, kSaveArtifacts = 0x02, kTypeDefinesGLSL = 0x01 };
+    enum Requires { kNothing = 0x00, kSaveArtifacts = 0x02 };
 
     struct ConstructionArgs {
       std::string templateName;
@@ -136,18 +137,12 @@ class ShaderManager {
     // Add a subroutine binding.
     // Required bindings will trigger an error if the subroutine is not found in the
     // shader. Subroutine bindings are resolved after the operator list is processed and
-    // all substitutions and injections have been performed. When NOT using Spirv
-    // this occurs after shader compilation (necessary to use OpenGL reflection).
-    // When using Spirv, substitution happens after parsing of the glsl but before
-    // creation of the Spirv binary (by manipulating the callgraph in the parse tree).
+    // all substitutions and injections have been performed. Substitution happens after
+    // parsing of the glsl but before creation of the Spirv binary (by manipulating the
+    // callgraph in the parse tree).
     virtual void addSubroutineBinding(std::string call,
                                       std::string target,
                                       bool isRequired) = 0;
-
-    // Get the subroutine map from this builder. Only used by ScaleAccumRender,
-    // all other accesses to the map use ShaderManager::mergeSubroutineMaps
-    // TODO(scb) remove when possible
-    virtual const SubroutineMap& getSubroutineMap() const = 0;
   };
 
   using BuilderShPtr = std::shared_ptr<Builder>;
@@ -169,21 +164,6 @@ class ShaderManager {
   // processes which requires replacing a function body with a generated string.
   std::string buildGlslSubString(const Builder& builder) const;
 
-  // Process operators and return a string suitable for final compilation, including
-  // version tag and type defines.
-  std::string buildGlsl(Builder& builder, bool saveArtifacts = false) const;
-
-  // Returns a concatenated SubroutineMap that spans an array of builders.
-  // The vector of Builders should contain the 2 or 3 Builders required for the
-  // complete shader program: vertex, fragment, geometry(optional).
-  // NOTE: This aligns with the current implementation where the GfxDriver's GLShader
-  // expects a single map for the shader program, which it then has to sift via GL
-  // reflection back into shader stages. This can be improved by reworking GLShader to
-  // accept a vector of maps (one per used stage), which aligns better with what OpenGL
-  // needs (subroutine bindings are per stage), and Spirv (stages are kept separate).
-  // TODO(scb) remove these when possible
-  SubroutineMap mergeSubroutineMaps(const BuilderShPtrVector& builders) const;
-
   // Process operators, invoke glslang, and return a spirv binary suitable for final
   // specialization (OpenGL spirv only, no Vulkan rules yet).
   spirv_t buildSpirv(Builder& builder, bool saveArtifacts = false) const;
@@ -204,11 +184,6 @@ class ShaderManager {
   // Deserialization (used by test fixtures).
   BuilderShPtr deserializeBuilder(const std::string& serializedJson);
 
-  // No default ctor / no copy
-  ShaderManager() = delete;
-  ShaderManager(const ShaderManager&) = delete;
-  ShaderManager& operator=(const ShaderManager&) = delete;
-
  private:
   LibraryUqPtr _library;
   std::string _typeDefinesMacro;
@@ -228,4 +203,3 @@ class ShaderManager {
 };
 
 }  // namespace GfxDriver
-#endif  // GFXDRIVER_SHADER_COMPILER_SHADERMANAGER_H_

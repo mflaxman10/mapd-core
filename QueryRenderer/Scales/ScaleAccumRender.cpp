@@ -617,7 +617,7 @@ std::string ScaleAccumRender::get1stPassFragSrc(ShaderManager::Builder& builder)
   std::string fragSrc;
   auto const& shader_mgr = _ctx.getShaderManager();
 
-  fragSrc = shader_mgr.getTemplate("Spirv/Scales/accumulatorScale_1stPass.frag");
+  fragSrc = shader_mgr.getTemplate("Scales/accumulatorScale_1stPass.frag");
 
   builder.makeTag("name");
   boost::replace_all(fragSrc, builder.makeTag("name"), _prntScale.getName());

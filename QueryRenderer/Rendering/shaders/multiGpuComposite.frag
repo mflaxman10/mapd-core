@@ -4,9 +4,6 @@ layout(location = 1) out uint idA;
 layout(location = 2) out uint idB;
 layout(location = 3) out int tableId;
 
-subroutine void compositeFunc();
-subroutine uniform compositeFunc Compositor;
-
 #define doMultiSample <doMultiSample>
 
 #if doMultiSample==1
@@ -26,9 +23,10 @@ layout(std140) uniform MULTI_CPU_COMPOSITE_FRAG_UBO_TYPE {
   int idArraySize;
   int idBArraySize;
   int passIdx;
+  int functionSelector;
 };
 
-subroutine(compositeFunc) void compositeColor() {
+void compositeColor() {
   vec4 dstColor = vec4(0,0,0,0);
   vec4 srcColor = vec4(0,0,0,0);
   float dstFactor = 1.0;
@@ -98,7 +96,7 @@ subroutine(compositeFunc) void compositeColor() {
   color = dstColor;
 }
 
-subroutine(compositeFunc) void compositeAccumulatorIds() {
+void compositeAccumulatorIds() {
   uint primitiveIdA = 0;
   uint primitiveIdB = 0;
   int primitiveTableId = 0;
@@ -135,5 +133,9 @@ subroutine(compositeFunc) void compositeAccumulatorIds() {
 }
 
 void main() {
-  Compositor();
+  if (functionSelector == COMP_FUNC_COLOR) {
+    compositeColor();
+  } else {
+    compositeAccumulatorIds();
+  }
 }

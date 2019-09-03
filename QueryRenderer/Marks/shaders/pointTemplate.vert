@@ -1,4 +1,13 @@
+// VERTEX SHADER
 
+#include <Marks/typeDefines.glsl>
+#include <Marks/colorConvertSubroutines.glsl>
+
+// Color conversion declarations
+vec4 transformfillColorToRGB(in vec4 c) { return c; }
+vec4 unpackfillColor(in uint c) { return vec4(0); }
+
+// Properties
 #define useUx <useUx>
 #define inTx <inTxType>
 #define inTxEnum <inTxEnum>
@@ -88,7 +97,7 @@ struct Viewport {
   int height;
 };
 
-layout(std140) uniform POINT_VERT_UBO_TYPE_<uniqueUboSuffix> {
+layout(std140) uniform POINT_VERT_UBO_TYPE {
   mat3x2 uViewProjMatrix;
 
 #if useUx == 1
@@ -193,10 +202,6 @@ outTfillOpacity getfillOpacity(in inTfillOpacity fillOpacity) {
   return outTfillOpacity(fillOpacity);
 #endif
 }
-
-<colorConvertSubroutines> subroutine uniform TransformColorToRGBSubroutine
-    transformfillColorToRGB;
-subroutine uniform UnpackColorSubroutine unpackfillColor;
 
 outTfillColor getfillColor(in inTfillColor fillColor) {
 #if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && \

@@ -9,7 +9,7 @@
 #define numRanges_<name> <numRanges>
 #define useClamp_<name> <useClamp>
 
-layout(std140) uniform QUANTITATIVE_SCALE_UBO_TYPE_<uniqueUboSuffix> {
+layout(std140) uniform QUANTITATIVE_SCALE_UBO_TYPE_<name> {
   domainType_<name> uDomains_<name>[numDomains_<name>];
   domainType_<name> nullDomainVal_<name>;
   rangeType_<name> uRanges_<name>[numRanges_<name>];
@@ -17,13 +17,19 @@ layout(std140) uniform QUANTITATIVE_SCALE_UBO_TYPE_<uniqueUboSuffix> {
   float uExponent_<name>;
 };
 
-subroutine bool IsNullValSubroutine_<name>(in domainType_<name>);
-subroutine uniform IsNullValSubroutine_<name> isNullValFunc_<name>;
-subroutine(IsNullValSubroutine_<name>) bool isNullValPassThru_<name>(in domainType_<name> val) {
+//
+// Null value handling
+//
+// stub
+bool isNullValFunc_<name>(in domainType_<name> val) { return false; }
+
+// Pass-through
+bool isNullValPassThru_<name>(in domainType_<name> val) {
   return false;
 }
 
-subroutine(IsNullValSubroutine_<name>) bool isNullVal_<name>(in domainType_<name> val) {
+// Check
+bool isNullVal_<name>(in domainType_<name> val) {
   if (val == nullDomainVal_<name>) {
     return true;
   }
@@ -40,22 +46,29 @@ flat out int accumIdx;   // the ordinal domain index for accumulations
 #endif
 #else
 
-subroutine domainType_<name> QuantTransformFunc_<name>(in domainType_<name>);
-subroutine uniform QuantTransformFunc_<name> quantTransform_<name>;
+//
+// Quantitative transform prototype
+//
+// Stub
+domainType_<name> quantTransform_<name>(in domainType_<name> val) { return val; }
 
-subroutine(QuantTransformFunc_<name>) domainType_<name> passThruTransform_<name>(in domainType_<name> val) {
+// pass-through
+domainType_<name> passThruTransform_<name>(in domainType_<name> val) {
   return val;
 }
 
-subroutine(QuantTransformFunc_<name>) domainType_<name> logTransform_<name>(in domainType_<name> val) {
+// log
+domainType_<name> logTransform_<name>(in domainType_<name> val) {
   return domainType_<name>(log(float(val)));
 }
 
-subroutine(QuantTransformFunc_<name>) domainType_<name> powTransform_<name>(in domainType_<name> val) {
+// pow
+domainType_<name> powTransform_<name>(in domainType_<name> val) {
   return domainType_<name>(pow(float(val), uExponent_<name>));
 }
 
-subroutine(QuantTransformFunc_<name>) domainType_<name> sqrtTransform_<name>(in domainType_<name> val) {
+// sqrt
+domainType_<name> sqrtTransform_<name>(in domainType_<name> val) {
 #if domainTypeEnum_<name> == DOUBLE
   return sqrt(val);
 #elif domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
@@ -65,17 +78,22 @@ subroutine(QuantTransformFunc_<name>) domainType_<name> sqrtTransform_<name>(in 
 #endif
 }
 
-subroutine rangeType_<name> QuantInterpFunc_<name>(
-  in rangeType_<name>,
+//
+// Quantitative interpolation (Range)
+//
+// declaration
+rangeType_<name> quantInterp_<name>(
+  in rangeType_<name> v1,
   in rangeType_<name>,
 #if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
-  in double);
+  in double)
 #else
-  in float);
+  in float)
 #endif
+{ return v1; }
 
-subroutine uniform QuantInterpFunc_<name> quantInterp_<name>;
-subroutine(QuantInterpFunc_<name>) rangeType_<name> defaultInterp_<name>(
+// default
+rangeType_<name> defaultInterp_<name>(
   in rangeType_<name> v1,
   in rangeType_<name> v2,
 #if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
@@ -95,7 +113,8 @@ subroutine(QuantInterpFunc_<name>) rangeType_<name> defaultInterp_<name>(
 #endif // if domainTypeEnum_<name> == DOUBLE
 }
 
-subroutine(QuantInterpFunc_<name>) rangeType_<name> colorInterpHslHcl_<name>(
+// Hsl / Hcl
+rangeType_<name> colorInterpHslHcl_<name>(
   in rangeType_<name> v1,
   in rangeType_<name> v2,
 #if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
@@ -115,7 +134,8 @@ subroutine(QuantInterpFunc_<name>) rangeType_<name> colorInterpHslHcl_<name>(
   return defaultInterp_<name>(v1, v2, t);
 }
 
-subroutine(QuantInterpFunc_<name>) rangeType_<name> colorInterpHslHclLong_<name>(
+// Hsl / Hcl long
+rangeType_<name> colorInterpHslHclLong_<name>(
   in rangeType_<name> v1,
   in rangeType_<name> v2,
 #if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV

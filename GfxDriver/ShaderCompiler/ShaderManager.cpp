@@ -59,24 +59,6 @@ std::string stage_to_extension(ShaderStage stage) {
   return "";
 }
 
-std::string stage_to_header_comment(ShaderStage stage) {
-  switch (stage) {
-    case ShaderStage::kVertex:
-      return "// VERTEX SHADER\n";
-    case ShaderStage::kFragment:
-      return "// FRAGMENT SHADER\n";
-    case ShaderStage::kGeometry:
-      return "// GEOMETRY SHADER\n";
-    case ShaderStage::kTessControl:
-      return "// TESS CONTROL SHADER\n";
-    case ShaderStage::kTessEval:
-      return "// TESS EVALUATION SHADER\n";
-    case ShaderStage::kCompute:
-      return "// COMPUTE SHADER\n";
-  }
-  return "";
-}
-
 ShaderStage template_type_to_shader_stage(Library::TemplateType type) {
   switch (type) {
     case Library::TemplateType::kVertex:
@@ -160,7 +142,6 @@ class BuilderImpl : public ShaderManager::Builder {
                                  std::string newBody,
                                  bool isRequired) final;
   void addSubroutineBinding(std::string call, std::string target, bool isRequired) final;
-  const SubroutineMap& getSubroutineMap() const final;
 
  private:
   // Be sure to update ShaderManager::clone() when adding stashes here
@@ -294,10 +275,6 @@ void BuilderImpl::addSubroutineBinding(std::string call,
                                        bool isRequired) {
   _cache.isValid = false;
   _subroutineMap[call] = {target, isRequired};
-}
-
-const SubroutineMap& BuilderImpl::getSubroutineMap() const {
-  return _subroutineMap;
 }
 
 using str_itr = std::string::iterator;
@@ -493,11 +470,11 @@ ShaderManager::ProcessResult ShaderManager::_processOperators(
         break;
       }
       case OpType::kReplaceFuncCall: {
-        if (rebindMap) {  // spirv path
+        if (rebindMap) {  // generating spir-v
           // push onto the call rebind map for IR fixup
           rebindMap->insert({std::get<Pos::kStr1>(op),
                              {std::get<Pos::kStr2>(op), std::get<Pos::kRequired>(op)}});
-        } else {  // pure GLSL path
+        } else {  // building substring
           boost::replace_all(output, std::get<Pos::kStr1>(op), std::get<Pos::kStr2>(op));
         }
         break;
@@ -535,46 +512,6 @@ std::string ShaderManager::buildGlslSubString(const Builder& builder) const {
   // just return the glsl string (no preamble)
   return _processOperators(builder, nullptr).first;
 }
-
-std::string ShaderManager::buildGlsl(Builder& builder, bool saveArtifacts) const {
-  auto impl = dynamic_cast<BuilderImpl*>(&builder);
-  CHECK(impl);
-  if (impl->_cache.isValid) {
-    return impl->_cache.glsl;
-  }
-
-  impl->_clearCache();
-
-  std::string source_base, local_preamble;
-  std::tie(source_base, local_preamble) = _processOperators(builder, nullptr);
-
-  // Build final string
-  if (impl->_requires & Builder::Requires::kTypeDefinesGLSL) {
-    impl->_cache.glsl = stage_to_header_comment(impl->_shaderStage) + glsl_shader_header +
-                        _extensionStr + _typeDefinesMacro + local_preamble + source_base;
-  } else {
-    impl->_cache.glsl = stage_to_header_comment(impl->_shaderStage) + glsl_shader_header +
-                        _extensionStr + local_preamble + source_base;
-  }
-
-  // uniquify UBO suffices (GLSL only)
-  int ubo_suffix = static_cast<int>(builder.getShaderStage()) * 100;
-  while (boost::find_first(impl->_cache.glsl, "<uniqueUboSuffix>")) {
-    boost::replace_first(
-        impl->_cache.glsl, "<uniqueUboSuffix>", std::to_string(ubo_suffix++));
-  }
-
-  // Save artifacts if required
-  if (_canSaveArtifacts &&
-      (saveArtifacts || (_alwaysSaveArtifacts & ShaderArtifactTypeBits::kBuilder) ||
-       (Builder::Requires::kSaveArtifacts & impl->_requires))) {
-    _serializeBuilder(builder, library_item_to_filename(impl->_libraryItem));
-  }
-
-  impl->_cache.isValid = true;
-  return impl->_cache.glsl;
-}
-
 // For Spirv, we generate a Glsl string and a function call replace map. This
 // encapsulates both the kReplaceFuncCall operator and subroutines. These get passed
 // to glslang which first parses the GLSL into parse trees. We then traverse those
@@ -596,13 +533,14 @@ spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
 
   // Build GLSL string and function bindings
   // TODO(scb): multi-string support in glslangWrapper
-  std::string glsl_string, local_preamble;
-  std::tie(glsl_string, local_preamble) = _processOperators(builder, &func_rebind_map);
+  std::string local_preamble;
+  std::tie(impl->_cache.glsl, local_preamble) =
+      _processOperators(builder, &func_rebind_map);
 
   // Generate spirv
   std::string pretty_name = library_item_to_filename(impl->_libraryItem);
   auto compile_result = _glslangWrapper->glslToSpirv(pretty_name,
-                                                     glsl_string,
+                                                     impl->_cache.glsl,
                                                      spirv_shader_header + local_preamble,
                                                      impl->_entryPoint,
                                                      impl->_shaderStage,
@@ -643,7 +581,7 @@ spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
       }
 
       write_spirv_artifacts(
-          glsl_string, impl->_cache.spirv, opt_spirv, basename, artifacts_to_save);
+          impl->_cache.glsl, impl->_cache.spirv, opt_spirv, basename, artifacts_to_save);
     }
   }
 
@@ -706,13 +644,7 @@ ShaderManager::BuilderShPtr ShaderManager::createBuilder(
     const std::string& templateName,
     const Builder::Requires requires,
     const std::string& entryPoint) const {
-  // FIXME(scb): swap the following once the old templates are removed and the
-  // spir-v variants are moved into place
-  auto const& lib_item = _library->get("Spirv/" + templateName);
-#if 0
-  auto const& lib_item = _library->get(templateName);
-#endif
-  return std::make_shared<BuilderImpl>(lib_item, requires, entryPoint);
+  return std::make_shared<BuilderImpl>(_library->get(templateName), requires, entryPoint);
 }
 
 ShaderManager::BuilderShPtrVector ShaderManager::createBuilderVector(
@@ -746,17 +678,6 @@ ShaderManager::BuilderShPtrVector ShaderManager::cloneBuilderVector(
     rtn.push_back(std::move(cloneBuilder(*(src.get()))));
   }
   return rtn;
-}
-
-SubroutineMap ShaderManager::mergeSubroutineMaps(
-    const BuilderShPtrVector& builders) const {
-  CHECK(builders.size());
-  SubroutineMap merged_map;
-  for (const auto& b : builders) {
-    const auto& src = b->getSubroutineMap();
-    merged_map.insert(src.begin(), src.end());
-  }
-  return merged_map;
 }
 
 //
@@ -850,8 +771,6 @@ void ShaderManager::_serializeBuilder(const Builder& builder,
 
     // Shader template
     std::string name = std::get<Library::ItemPos::kName>(impl->_libraryItem);
-    // FIXME(scb): trim off the temporary `Spirv/` path prefix [BE-3557]
-    name = name.erase(0, 6);
     doc.AddMember("baseTemplate", name, allocator);
 
     // Entrypoint

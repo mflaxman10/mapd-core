@@ -6,7 +6,7 @@
 #define numDomains_<name> <numDomains>
 #define numRanges_<name> <numRanges>
 
-layout(std140) uniform ORDINAL_SCALE_UBO_TYPE_<uniqueUboSuffix> {
+layout(std140) uniform ORDINAL_SCALE_UBO_TYPE_<name> {
   domainType_<name> uDomains_<name>[numDomains_<name>];
   domainType_<name> nullDomainVal_<name>;
   rangeType_<name> uRanges_<name>[numRanges_<name>];
@@ -14,13 +14,15 @@ layout(std140) uniform ORDINAL_SCALE_UBO_TYPE_<uniqueUboSuffix> {
   rangeType_<name> uDefault_<name>;
 };
 
-subroutine bool IsNullValSubroutine_<name>(in domainType_<name>);
-subroutine uniform IsNullValSubroutine_<name> isNullValFunc_<name>;
-subroutine(IsNullValSubroutine_<name>) bool isNullValPassThru_<name>(in domainType_<name> val) {
-  return false;
-}
+//
+// Null value handling
+//
+// stub
+bool isNullValFunc_<name>(in domainType_<name>) { return false; }
 
-subroutine(IsNullValSubroutine_<name>) bool isNullVal_<name>(in domainType_<name> val) {
+// pass-through
+// TODO(scb): Doesn't need to be a 'subroutine'
+bool isNullVal_<name>(in domainType_<name> val) {
   if (val == nullDomainVal_<name>) {
     return true;
   }

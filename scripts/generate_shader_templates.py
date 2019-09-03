@@ -129,7 +129,6 @@ if __name__ == "__main__":
     p.add_argument('-v', '--verbose', action="store_true", help="Output generated file list and other information")
     p.add_argument("--print-dependencies", action="store_true", help="Output the list of file dependencies for cmake")
     p.add_argument("--print-outputs", action="store_true", help="Output the list of file outputs for cmake")
-    p.add_argument("--spirv-experimental", action="store_true", help="Process Spirv directories")
     args = p.parse_args()
 
     logger = Log(args.verbose)
@@ -151,11 +150,6 @@ if __name__ == "__main__":
         output_path = manifest_path + os.path.sep + "generated"
 
     valid_json_blocks = get_valid_json_blocks(json_data, 'glsl')
-    if args.spirv_experimental:
-        spv_blocks = get_valid_json_blocks(json_data, 'spirv-glsl')
-        for b in spv_blocks:
-          valid_json_blocks.append(b)
-
     if len(valid_json_blocks) == 0:
         print("No shader sources match the language filter")
         exit(1)
@@ -191,4 +185,3 @@ if __name__ == "__main__":
     # Create the output folder and generate the .cpp files
     os.makedirs(output_path)
     generate_files(valid_json_blocks, manifest_path, output_path, logger)
-

@@ -36,12 +36,12 @@ static const std::string g_manifest_schema = R"manifest(
         "class": {
           "type": "string",
           "description": "Type of shader, typically a shader stage.",
-          "enum": [ "vertex", "fragment", "geometry", "tess_control", "tess_eval", "compute", "glsl", "spirv_vertex", "spirv_fragment", "spirv_geometry", "spirv_glsl" ]
+          "enum": [ "vertex", "fragment", "geometry", "tess_control", "tess_eval", "compute", "glsl" ]
         },
         "language": {
           "type": "string",
           "description": "Shader language.",
-          "enum": [ "glsl", "spirv-glsl" ]
+          "enum": [ "glsl" ]
         }
       }
     }

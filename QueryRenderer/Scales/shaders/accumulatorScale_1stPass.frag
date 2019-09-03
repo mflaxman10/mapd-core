@@ -4,10 +4,10 @@
 layout(r32ui) uniform coherent uimage2D inTxPixelCounter[numAccumTextures_<name>];
 flat in int accumIdx;
 
-subroutine void AccumulatorFunc();
-subroutine uniform AccumulatorFunc accumulate;
+// stub
+void accumulate() {}
 
-subroutine(AccumulatorFunc) void minMaxBlendAccumulate() {
+void minMaxBlendAccumulate() {
     uint currIdx = accumIdx / 2;
     uint shiftIdx = accumIdx % uint(2);
     uint shift = shiftIdx * 16;
@@ -16,7 +16,7 @@ subroutine(AccumulatorFunc) void minMaxBlendAccumulate() {
     imageAtomicAdd(inTxPixelCounter[currIdx], ivec2(gl_FragCoord.xy), incr);
 }
 
-subroutine(AccumulatorFunc) void pctAccumulate() {
+void pctAccumulate() {
     ivec2 loc = ivec2(gl_FragCoord.xy);
     imageAtomicAdd(inTxPixelCounter[0], loc, 1);
 #if numAccumTextures_<name> > 1
@@ -26,7 +26,7 @@ subroutine(AccumulatorFunc) void pctAccumulate() {
 #endif
 }
 
-subroutine(AccumulatorFunc) void densityAccumulate() {
+void densityAccumulate() {
     // NOTE: accumIdx should always be 0 in the density case
     imageAtomicAdd(inTxPixelCounter[0], ivec2(gl_FragCoord.xy), 1);
 }

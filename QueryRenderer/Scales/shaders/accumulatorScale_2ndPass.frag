@@ -1,9 +1,10 @@
+// FRAGMENT SHADER
 
 layout(location = 0) out vec4 color;
 
 #define numAccumColors_<name> <numAccumColors>
 
-layout(std140) uniform ACCUMULATOR_SCALE_2ND_PASS_UBO_TYPE_<uniqueUboSuffix> {
+layout(std140) uniform ACCUMULATOR_SCALE_2ND_PASS_UBO_TYPE_<name> {
   vec4 inColors[numAccumColors_<name>];
   uint minDensity;
   uint maxDensity;
@@ -18,20 +19,85 @@ uniform usampler2D densityExtents;
 layout(r32ui) uniform readonly uimage2D inTxPixelCounter[numAccumTextures_<name>];
 layout(r32ui) uniform readonly uimage2DArray inTxArrayPixelCounter;
 
-subroutine uint GetAccumulatedCnt(uint);
-subroutine uniform GetAccumulatedCnt getAccumulatedCnt;
-subroutine(GetAccumulatedCnt) uint getTxAccumulatedCnt(uint idx) {
+//
+// Accumulated count handling. Selects between single or array textures
+//
+// stub
+uint getAccumulatedCnt(uint) { return 0; }
+
+uint getTxAccumulatedCnt(uint idx) {
   return imageLoad(inTxPixelCounter[idx], ivec2(gl_FragCoord.xy)).r;
 }
 
-subroutine(GetAccumulatedCnt) uint getTxArrayAccumulatedCnt(uint idx) {
+uint getTxArrayAccumulatedCnt(uint idx) {
   return imageLoad(inTxArrayPixelCounter, ivec3(gl_FragCoord.xy, idx)).r;
 }
 
-subroutine vec4 AccumulatedColorFunc();
-subroutine uniform AccumulatedColorFunc getAccumulatedColor;
+//
+// StdDev handling
+//
+// stub
+void calcMeanStdDev(out float mean, out float stddev) {
+  mean = 0.0;
+  stddev = 0.0;
+}
 
-subroutine(AccumulatedColorFunc) vec4 getMinAccumulatedColor() {
+void getEmptyMeanStdDev(out float mean, out float stddev) {
+  mean = 0.0;
+  stddev = 0.0;
+}
+
+void getTextureMeanStdDev(out float mean, out float stddev) {
+  float numPixels = float(texelFetch(densityExtents, ivec2(3, 0), 0).r);
+  mean = float(texelFetch(densityExtents, ivec2(2, 0), 0).r) / numPixels;
+  float variance = float(texelFetch(densityExtents, ivec2(4, 0), 0).r) / numPixels;
+  stddev = sqrt(variance);
+}
+
+//
+// Min/Max density handling
+//
+// stubs
+uint getMinDensity(in float, in float) { return 0; }
+uint getMaxDensity(in float, in float) { return 0; }
+
+uint getUniformMinDensity(in float mean, in float stddev) {
+  return minDensity;
+}
+
+uint getTextureMinDensity(in float mean, in float stddev) {
+  return texelFetch(densityExtents, ivec2(0, 0), 0).r;
+}
+
+uint getStdDevMinDensity(in float mean, in float stddev) {
+  uint min = texelFetch(densityExtents, ivec2(0, 0), 0).r;
+  return uint(max(floor(mean - minStdDev*stddev), float(min)));
+}
+
+uint getUniformMaxDensity(in float mean, in float stddev) {
+  return maxDensity;
+}
+
+uint getTextureMaxDensity(in float mean, in float stddev) {
+  return texelFetch(densityExtents, ivec2(1, 0), 0).r;
+}
+
+uint getStdDevMaxDensity(in float mean, in float stddev) {
+  uint max = texelFetch(densityExtents, ivec2(1, 0), 0).r;
+  return uint(min(ceil(mean + maxStdDev*stddev), float(max)));
+}
+
+vec4 getDensityColor(in domainType_<name>_ACCUMULATION pct) {
+  return float(pct)*inColors[0];
+}
+
+//
+// Accumulated color handling. These are the primary entry points
+//
+// stub
+vec4 getAccumulatedColor() { return vec4(0); }
+
+vec4 getMinAccumulatedColor() {
   uint idx = 0;
   uint cnt;
   vec4 finalColor = vec4(0,0,0,0);
@@ -62,7 +128,7 @@ subroutine(AccumulatedColorFunc) vec4 getMinAccumulatedColor() {
   return finalColor;
 }
 
-subroutine(AccumulatedColorFunc) vec4 getMaxAccumulatedColor() {
+vec4 getMaxAccumulatedColor() {
   uint idx = 0;
   uint cnt;
   vec4 finalColor = vec4(0,0,0,0);
@@ -93,7 +159,7 @@ subroutine(AccumulatedColorFunc) vec4 getMaxAccumulatedColor() {
   return finalColor;
 }
 
-subroutine(AccumulatedColorFunc) vec4 getBlendAccumulatedColor() {
+vec4 getBlendAccumulatedColor() {
   uint idx = 0;
   uint cnt;
   vec4 finalColor = vec4(0,0,0,0);
@@ -118,56 +184,7 @@ subroutine(AccumulatedColorFunc) vec4 getBlendAccumulatedColor() {
   return finalColor;
 }
 
-subroutine void GetStdDevFunc(out float, out float);
-subroutine uniform GetStdDevFunc calcMeanStdDev;
-
-subroutine(GetStdDevFunc) void getEmptyMeanStdDev(out float mean, out float stddev) {
-  mean = 0.0;
-  stddev = 0.0;
-}
-
-subroutine(GetStdDevFunc) void getTextureMeanStdDev(out float mean, out float stddev) {
-  float numPixels = float(texelFetch(densityExtents, ivec2(3, 0), 0).r);
-  mean = float(texelFetch(densityExtents, ivec2(2, 0), 0).r) / numPixels;
-  float variance = float(texelFetch(densityExtents, ivec2(4, 0), 0).r) / numPixels;
-  stddev = sqrt(variance);
-}
-
-subroutine uint GetExtentFunc(in float, in float);
-subroutine uniform GetExtentFunc getMinDensity;
-subroutine uniform GetExtentFunc getMaxDensity;
-
-subroutine(GetExtentFunc) uint getUniformMinDensity(in float mean, in float stddev) {
-  return minDensity;
-}
-
-subroutine(GetExtentFunc) uint getTextureMinDensity(in float mean, in float stddev) {
-  return texelFetch(densityExtents, ivec2(0, 0), 0).r;
-}
-
-subroutine(GetExtentFunc) uint getStdDevMinDensity(in float mean, in float stddev) {
-  uint min = texelFetch(densityExtents, ivec2(0, 0), 0).r;
-  return uint(max(floor(mean - minStdDev*stddev), float(min)));
-}
-
-subroutine(GetExtentFunc) uint getUniformMaxDensity(in float mean, in float stddev) {
-  return maxDensity;
-}
-
-subroutine(GetExtentFunc) uint getTextureMaxDensity(in float mean, in float stddev) {
-  return texelFetch(densityExtents, ivec2(1, 0), 0).r;
-}
-
-subroutine(GetExtentFunc) uint getStdDevMaxDensity(in float mean, in float stddev) {
-  uint max = texelFetch(densityExtents, ivec2(1, 0), 0).r;
-  return uint(min(ceil(mean + maxStdDev*stddev), float(max)));
-}
-
-vec4 getDensityColor(in domainType_<name>_ACCUMULATION pct) {
-  return float(pct)*inColors[0];
-}
-
-subroutine(AccumulatedColorFunc) vec4 getDensityAccumulatedColor() {
+vec4 getDensityAccumulatedColor() {
   uint totalCnt = 0;
 
   // there should only be 1 counter texture for density accumulation
@@ -196,7 +213,7 @@ vec4 getPctColor(in domainType_<name>_ACCUMULATION pct) {
   return float(pct)*inColors[0];
 }
 
-subroutine(AccumulatedColorFunc) vec4 getPctAccumulatedColor() {
+vec4 getPctAccumulatedColor() {
   uint totalCnt = getAccumulatedCnt(0);
   uint itemCnt = 0;
   domainType_<name>_ACCUMULATION pct = domainType_<name>_ACCUMULATION(0);

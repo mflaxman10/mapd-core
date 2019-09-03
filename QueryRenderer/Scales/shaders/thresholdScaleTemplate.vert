@@ -6,20 +6,26 @@
 #define numRanges_<name> <numRanges>
 #define numDomains_<name> <numDomains>
 
-layout(std140) uniform THRESHOLD_SCALE_UBO_TYPE_<uniqueUboSuffix> {
+layout(std140) uniform THRESHOLD_SCALE_UBO_TYPE_<name> {
   domainType_<name> uDomains_<name>[numDomains_<name>];
   domainType_<name> nullDomainVal_<name>;
   rangeType_<name> uRanges_<name>[numRanges_<name>];
   rangeType_<name> nullRangeVal_<name>;
 };
 
-subroutine bool IsNullValSubroutine_<name>(in domainType_<name>);
-subroutine uniform IsNullValSubroutine_<name> isNullValFunc_<name>;
-subroutine(IsNullValSubroutine_<name>) bool isNullValPassThru_<name>(in domainType_<name> val) {
+//
+// Null value handling
+//
+// stub
+bool isNullValFunc_<name>(in domainType_<name>) { return false; }
+
+// pass-through
+bool isNullValPassThru_<name>(in domainType_<name> val) {
     return false;
 }
 
-subroutine(IsNullValSubroutine_<name>) bool isNullVal_<name>(in domainType_<name> val) {
+// check
+bool isNullVal_<name>(in domainType_<name> val) {
     if (val == nullDomainVal_<name>) {
         return true;
     }

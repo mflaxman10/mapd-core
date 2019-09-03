@@ -1,3 +1,5 @@
+// GEOMETRY SHADER
+
 #extension GL_ARB_shader_draw_parameters : require
 
 layout(lines_adjacency) in;
@@ -11,7 +13,7 @@ struct Viewport
   int height;
 };
 
-layout(std140) uniform LINE_GEOM_UBO_TYPE_<uniqueUboSuffix> {
+layout(std140) uniform LINE_GEOM_UBO_TYPE {
   Viewport viewport_geom;
 };
 

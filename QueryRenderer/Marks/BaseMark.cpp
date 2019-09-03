@@ -903,7 +903,7 @@ void BaseMark::_bindIDPropUniformAttributes(GLShader* activeShader) {
         CHECK(rowidOffsets);
         CHECK_EQ(_ids.size(), rowidOffsets->rowid_offsets.size());
         // don't include the last bit-shift info. Only N-1 offset bits are required. See:
-        // https://github.com/omnisci/omniscidb-internal/blob/master/QueryRenderer/Marks/shaders/Spirv/polyTemplate.vert#L89
+        // https://github.com/omnisci/omniscidb-internal/blob/master/QueryRenderer/Marks/shaders/polyTemplate.vert#L89
         // So going to copy the offsets and pop the last one off.
         auto rowid_offset_copy = rowidOffsets->rowid_offsets;
         rowid_offset_copy.pop_back();

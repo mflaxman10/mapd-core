@@ -189,8 +189,7 @@ void PointMark::_updateShader() {
   auto& shader_mgr = _ctx.getShaderManager();
 
   auto builders = shader_mgr.createBuilderVector(
-      {{"Marks/pointTemplate.vert", ShaderBuilder::Requires::kTypeDefinesGLSL},
-       {"Marks/pointTemplate.frag"}});
+      {{"Marks/pointTemplate.vert"}, {"Marks/pointTemplate.frag"}});
 
   BaseMark::_setKeyInShaderBuilder(*builders[0]);
 

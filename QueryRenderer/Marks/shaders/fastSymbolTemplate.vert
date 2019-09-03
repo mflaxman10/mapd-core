@@ -1,3 +1,13 @@
+// VERTEX SHADER
+#include <Marks/typeDefines.glsl>
+#include <Marks/colorConvertSubroutines.glsl>
+
+// Color conversion stubs
+vec4 transformfillColorToRGB(in vec4 c) { return c; }
+vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
+vec4 unpackfillColor(in uint c) { return vec4(0); }
+vec4 unpackstrokeColor(in uint c) { return vec4(0); }
+
 // Input RenderProperties
 #define useUshape <useUshape>
 #define inTshape <inTshapeType>
@@ -174,7 +184,7 @@ struct Viewport {
   int height;
 };
 
-layout(std140) uniform FAST_SYMBOL_VERT_UBO_TYPE_<uniqueUboSuffix> {
+layout(std140) uniform FAST_SYMBOL_VERT_UBO_TYPE {
   mat3x2 uViewProjMatrix;
   float uPivotx;
   float uPivoty;
@@ -358,12 +368,6 @@ outTopacity getopacity(in inTopacity opacity) {
   return outTopacity(opacity);
 #endif
 }
-
-<colorConvertSubroutines> subroutine uniform TransformColorToRGBSubroutine
-    transformfillColorToRGB;
-subroutine uniform TransformColorToRGBSubroutine transformstrokeColorToRGB;
-subroutine uniform UnpackColorSubroutine unpackfillColor;
-subroutine uniform UnpackColorSubroutine unpackstrokeColor;
 
 outTfillColor getfillColor(in inTfillColor fillColor) {
 #if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && \

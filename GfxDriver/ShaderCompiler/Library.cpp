@@ -19,7 +19,6 @@ namespace GfxDriver {
 
 namespace {
 static std::unordered_map<std::string, Library::TemplateType> class_name_to_type_map = {
-    // Permanent types
     {"vertex", Library::TemplateType::kVertex},
     {"fragment", Library::TemplateType::kFragment},
     {"geometry", Library::TemplateType::kGeometry},
@@ -27,13 +26,6 @@ static std::unordered_map<std::string, Library::TemplateType> class_name_to_type
     {"tess_eval", Library::TemplateType::kTessEval},
     {"compute", Library::TemplateType::kCompute},
     {"glsl", Library::TemplateType::kGlsl},
-
-    // Temporary types (just needed during glsl/spirv overlap so only defining
-    // ones that we currently use).
-    {"spirv_vertex", Library::TemplateType::kVertex},
-    {"spirv_fragment", Library::TemplateType::kFragment},
-    {"spirv_geometry", Library::TemplateType::kGeometry},
-    {"spirv_glsl", Library::TemplateType::kGlsl},
 };
 
 static std::string read_file(const std::string& filename) {

@@ -65,6 +65,24 @@ layout(std140) uniform SMAA_EDGE_DETECTION_FRAG_UBO_TYPE {
   vec4 FULL_SMAA_RT_METRICS;
 };
 
+layout(location = 0) out vec4 color;
+
+uniform sampler2D colorTex;
+in vec2 fTexCoord;
+
+void SMAAEdgeDetectionCalcOffsets(vec2 texcoord,
+                                  out vec4 offset[3]) {
+    offset[0] = gl_FragCoord.xyxy + vec4(-1.0, 0.0, 0.0, 1.0);
+    offset[0].x = max(offset[0].x, 0.0);
+    offset[0].w = min(offset[0].w, SMAA_RT_METRICS.w - 1);
+    offset[1] = gl_FragCoord.xyxy + vec4(1.0, 0.0, 0.0, -1.0);
+    offset[1].x = min(offset[1].x, SMAA_RT_METRICS.z - 1);
+    offset[1].w = max(offset[1].w, 0.0);
+    offset[2] = gl_FragCoord.xyxy + vec4(-2.0, 0.0, 0.0, 2.0);
+    offset[2].x = max(offset[2].x, 0.0);
+    offset[2].w = min(offset[2].w, SMAA_RT_METRICS.w - 1);
+}
+
 /**
  * Gathers current pixel, and the top-left neighbors.
  */
@@ -120,31 +138,19 @@ vec2 SMAACalculatePredicatedThreshold(vec2 texcoord,
 }
 #endif // SMAA_PREDICATION
 
-
-subroutine vec2 EdgeDetectionFunc(vec2 texcoord,
-                                  vec4 offset[3],
-                                  sampler2D colorTex
-                                  #ifdef SMAA_PREDICATION
-                                  , sampler2D predicationTex
-                                  #endif
-                                 );
-subroutine uniform EdgeDetectionFunc detectEdges;
  /**
- * Luma Edge Detection
+ * Entry point: Luma Edge Detection
  *
  * IMPORTANT NOTICE: luma edge detection requires gamma-corrected colors, and
  * thus 'colorTex' should be a non-sRGB texture.
  */
-subroutine(EdgeDetectionFunc) vec2 SMAALumaEdgeDetection(vec2 texcoord,
-                                                         vec4 offset[3],
-                                                         sampler2D colorTex
-                                                         #ifdef SMAA_PREDICATION
-                                                         , sampler2D predicationTex
-                                                         #endif
-                                                        ) {
+void SMAALumaEdgeDetection() {
+    vec4 offset[3];
+    SMAAEdgeDetectionCalcOffsets(fTexCoord, offset);
+
     // Calculate the threshold:
     #ifdef SMAA_PREDICATION
-    vec2 threshold = SMAACalculatePredicatedThreshold(texcoord, offset, predicationTex);
+    vec2 threshold = SMAACalculatePredicatedThreshold(fTexCoord, offset, predicationTex);
     #else
     vec2 threshold = vec2(SMAA_THRESHOLD, SMAA_THRESHOLD);
     #endif
@@ -202,25 +208,22 @@ subroutine(EdgeDetectionFunc) vec2 SMAALumaEdgeDetection(vec2 texcoord,
     // Local contrast adaptation:
     edges.xy *= step(finalDelta, SMAA_LOCAL_CONTRAST_ADAPTATION_FACTOR * delta.xy);
 
-    return edges;
+    color = vec4(edges, 0.0, 0.0);
 }
 
 /**
- * Color Edge Detection
+ * Entry point: Color Edge Detection
  *
  * IMPORTANT NOTICE: color edge detection requires gamma-corrected colors, and
  * thus 'colorTex' should be a non-sRGB texture.
  */
-subroutine(EdgeDetectionFunc) vec2 SMAAColorEdgeDetection(vec2 texcoord,
-                                                          vec4 offset[3],
-                                                          sampler2D colorTex
-                                                          #ifdef SMAA_PREDICATION
-                                                          , sampler2D predicationTex
-                                                          #endif
-                                                         ) {
+void SMAAColorEdgeDetection() {
+    vec4 offset[3];
+    SMAAEdgeDetectionCalcOffsets(fTexCoord, offset);
+
     // Calculate the threshold:
     #ifdef SMAA_PREDICATION
-    vec2 threshold = SMAACalculatePredicatedThreshold(texcoord, offset, predicationTex);
+    vec2 threshold = SMAACalculatePredicatedThreshold(fTexCoord, offset, predicationTex);
     #else
     vec2 threshold = vec2(SMAA_THRESHOLD, SMAA_THRESHOLD);
     #endif
@@ -281,7 +284,7 @@ subroutine(EdgeDetectionFunc) vec2 SMAAColorEdgeDetection(vec2 texcoord,
     // Local contrast adaptation:
     edges.xy *= step(finalDelta, SMAA_LOCAL_CONTRAST_ADAPTATION_FACTOR * delta.xy);
 
-    return edges;
+    color = vec4(edges, 0.0, 0.0);
 }
 
 /**
@@ -294,56 +297,18 @@ subroutine(EdgeDetectionFunc) vec2 SMAAColorEdgeDetection(vec2 texcoord,
 #endif
 
 /**
- * Depth Edge Detection
+ * Entry point: Depth Edge Detection
  */
-subroutine(EdgeDetectionFunc) vec2 SMAADepthEdgeDetection(vec2 texcoord,
-                                                          vec4 offset[3],
-                                                          sampler2D depthTex
-                                                          #ifdef SMAA_PREDICATION
-                                                          , sampler2D predicationTex
-                                                          #endif
-                                                         ) {
-    vec3 neighbours = SMAAGatherNeighbours(texcoord, offset, depthTex);
+void SMAADepthEdgeDetection() {
+    vec4 offset[3];
+    SMAAEdgeDetectionCalcOffsets(fTexCoord, offset);
+
+    vec3 neighbours = SMAAGatherNeighbours(fTexCoord, offset, colorTex);
     vec2 delta = abs(neighbours.xx - vec2(neighbours.y, neighbours.z));
     vec2 edges = step(SMAA_DEPTH_THRESHOLD, delta);
 
     if (dot(edges, vec2(1.0, 1.0)) == 0.0)
         discard;
 
-    return edges;
-}
-
-void SMAAEdgeDetectionCalcOffsets(vec2 texcoord,
-                                  out vec4 offset[3]) {
-    offset[0] = gl_FragCoord.xyxy + vec4(-1.0, 0.0, 0.0, 1.0);
-    offset[0].x = max(offset[0].x, 0.0);
-    offset[0].w = min(offset[0].w, SMAA_RT_METRICS.w - 1);
-    offset[1] = gl_FragCoord.xyxy + vec4(1.0, 0.0, 0.0, -1.0);
-    offset[1].x = min(offset[1].x, SMAA_RT_METRICS.z - 1);
-    offset[1].w = max(offset[1].w, 0.0);
-    offset[2] = gl_FragCoord.xyxy + vec4(-2.0, 0.0, 0.0, 2.0);
-    offset[2].x = max(offset[2].x, 0.0);
-    offset[2].w = min(offset[2].w, SMAA_RT_METRICS.w - 1);
-}
-
-layout(location = 0) out vec4 color;
-
-uniform sampler2D colorTex;
-in vec2 fTexCoord;
-
-void main(void)
-{
-    vec4 offsets[3];
-    offsets[0] = vec4(0.0, 0.0, 0.0, 0.0);
-    offsets[1] = vec4(0.0, 0.0, 0.0, 0.0);
-    offsets[2] = vec4(0.0, 0.0, 0.0, 0.0);
-    SMAAEdgeDetectionCalcOffsets(fTexCoord, offsets);
-
-    color = vec4(detectEdges(fTexCoord,
-                             offsets,
-                             colorTex
-                             #ifdef SMAA_PREDICATION
-                             , predicationTex
-                             #endif
-                            ), 0.0, 0.0);
+    color = vec4(edges, 0.0, 0.0);
 }

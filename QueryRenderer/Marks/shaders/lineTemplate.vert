@@ -1,4 +1,12 @@
+// VERTEX SHADER
 #extension GL_ARB_shader_draw_parameters : require
+
+#include <Marks/typeDefines.glsl>
+#include <Marks/colorConvertSubroutines.glsl>
+
+// Color conversion stubs
+vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
+vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 
 // set to 1 to handle accumulation rendering in a geometry shader
 #define supportsGeoAccum 1
@@ -91,7 +99,7 @@ struct Viewport
   int height;
 };
 
-layout(std140) uniform LINE_VERT_UBO_TYPE_<uniqueUboSuffix> {
+layout(std140) uniform LINE_VERT_UBO_TYPE {
   mat3x2 uViewProjMatrix;
   uint totalNumItems;
 
@@ -164,11 +172,6 @@ outTy gety(in inTy y) {
   return outTy(y);
 #endif
 }
-
-<colorConvertSubroutines>
-subroutine uniform TransformColorToRGBSubroutine
-    transformstrokeColorToRGB;
-subroutine uniform UnpackColorSubroutine unpackstrokeColor;
 
 outTstrokeColor getstrokeColor(in inTstrokeColor strokeColor) {
 #if (inTstrokeColorEnum == INT || inTstrokeColorEnum == UNSIGNED_INT) && \

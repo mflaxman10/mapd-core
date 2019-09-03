@@ -317,10 +317,9 @@ void LineMark::_updateShader() {
   bool do_stroke = _doStroke();
   auto& shader_mgr = _ctx.getShaderManager();
   if (do_stroke) {
-    auto builders = shader_mgr.createBuilderVector(
-        {{"Marks/lineTemplate.vert", ShaderBuilder::Requires::kTypeDefinesGLSL},
-         {"Marks/lineTemplate.frag"},
-         {"Marks/lineTemplate.geom"}});
+    auto builders = shader_mgr.createBuilderVector({{"Marks/lineTemplate.vert"},
+                                                    {"Marks/lineTemplate.frag"},
+                                                    {"Marks/lineTemplate.geom"}});
 
     _buildShaders(builders, _usedPropsConst, getLineBlockName(), "lineData");
 

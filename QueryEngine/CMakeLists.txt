@@ -80,6 +80,8 @@ set(query_engine_source_files
     ResultSetIteration.cpp
     ResultSetReduction.cpp
     ResultSetReductionCodegen.cpp
+    ResultSetReductionInterpreter.cpp
+    ResultSetReductionInterpreterStubs.cpp
     ResultSetReductionJIT.cpp
     ResultSetSerialization.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/serialized_result_set_constants.cpp

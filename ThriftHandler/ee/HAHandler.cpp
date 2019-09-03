@@ -146,6 +146,11 @@ rapidjson::Document HAHandler::getDocument(const int32_t msg_type,
   addString(d, K_USER_NAME, session_info.get_currentUser().userName);
   return d;
 }
+void HAHandler::krb5_connect(TKrb5Session& session,
+                             const std::string& token,
+                             const std::string& dbname) {
+  mapd_handler_->krb5_connect(session, token, dbname);
+}
 
 void HAHandler::connect(TSessionId& session,
                         const std::string& user,

@@ -56,6 +56,9 @@
 
 #include "../Calcite/Calcite.h"
 #include "../Shared/mapd_shared_mutex.h"
+#if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
+#include "gssapi_authentication.h"
+#endif
 
 const std::string OMNISCI_SYSTEM_CATALOG = "omnisci_system_catalog";
 const std::string OMNISCI_DEFAULT_DB = "omnisci";
@@ -137,6 +140,12 @@ class SysCatalog : private CommonFileOperations {
             bool aggregator,
             const std::vector<LeafHostInfo>& string_dict_hosts);
 
+#if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
+  std::shared_ptr<Catalog> login_krb5(std::string& dbname,
+                                      const std::string& krb5InToken,
+                                      std::string& krb5OutToken,
+                                      UserMetadata& user_meta);
+#endif
   /**
    * logins (connects) a user against a database.
    *
@@ -349,7 +358,9 @@ class SysCatalog : private CommonFileOperations {
   std::shared_ptr<Calcite> calciteMgr_;
   std::vector<LeafHostInfo> string_dict_hosts_;
   bool aggregator_;
-
+#if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
+  std::unique_ptr<GSS_Server> gssServer_;
+#endif
   auto yieldTransactionStreamer();
 
  public:

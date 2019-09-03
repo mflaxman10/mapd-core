@@ -14,3 +14,8 @@ if(ENABLE_SAML)
 else()
   set(AUTH_LIBRARIES LdapServer RestServer PARENT_SCOPE)
 endif()
+
+if(ENABLE_KRB5)
+  add_library(krb5_gss gssapi_authentication.cpp)
+  target_link_libraries(krb5_gss ${Boost_LIBRARIES} gssapi_krb5)
+endif()

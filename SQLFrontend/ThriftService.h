@@ -2,6 +2,9 @@
 #define THRIFTSERVICE_H
 
 enum ThriftService {
+#if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
+  kCONNECT_KRB5,
+#endif
   kCONNECT,
   kDISCONNECT,
   kSWITCH_DATABASE,

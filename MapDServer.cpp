@@ -741,6 +741,16 @@ void MapDProgramOptions::fillOptions() {
       po::value<bool>(&authMetadata.samlSyncRoles)->default_value(false),
       "Enable mapping of SAML groups to OmniSci roles. Enterprise only.");
 #endif  // HAVE_SAML
+#if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
+  help_desc.add_options()("krb5-service-name",
+                          po::value<std::string>(&authMetadata.krb5ServiceName)
+                              ->default_value(std::string("")),
+                          "Name of service stored in kerberos key store");
+  help_desc.add_options()(
+      "krb5-service-keytab",
+      po::value<std::string>(&authMetadata.krb5Keytable)->default_value(std::string("")),
+      "path to krb5 service key table.");
+#endif
   help_desc.add_options()("allow-local-auth-fallback",
                           po::value<bool>(&authMetadata.allowLocalAuthFallback)
                               ->default_value(false)

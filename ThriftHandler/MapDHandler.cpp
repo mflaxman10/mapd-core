@@ -322,6 +322,46 @@ void MapDHandler::internal_connect(TSessionId& session,
   }
   connect_impl(session, std::string(""), dbname2, user_meta, cat, log_session);
 }
+#if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
+void MapDHandler::krb5_connect(TKrb5Session& session,
+                               const std::string& inputToken,
+                               const std::string& dbname) {
+  LOG_SESSION(session.sessionId);  // session not assumed valid here
+  if (!license_claims_.inValidPeriod()) {
+    THROW_MAPD_EXCEPTION("License invalid");
+  }
+  mapd_lock_guard<mapd_shared_mutex> write_lock(sessions_mutex_);
+  std::shared_ptr<Catalog> cat = nullptr;
+  std::string outputToken;
+  Catalog_Namespace::UserMetadata user_meta;
+  std::string dbname2 = dbname;  // login() may reset dbname given as argument
+  std::string inputToken2 = inputToken;
+  try {
+    LOG(INFO) << "dbname2 " << dbname2;
+    cat = SysCatalog::instance().login_krb5(
+        dbname2, inputToken2, session.krbToken, user_meta);
+  } catch (std::exception& e) {
+    THROW_MAPD_EXCEPTION(e.what());
+  }
+
+  DBObject dbObject(dbname2, DatabaseDBObjectType);
+  dbObject.loadKey(*cat);
+  dbObject.setPrivileges(AccessPrivileges::ACCESS);
+  std::vector<DBObject> dbObjects;
+  dbObjects.push_back(dbObject);
+  if (!SysCatalog::instance().checkPrivileges(user_meta, dbObjects)) {
+    THROW_MAPD_EXCEPTION("Unauthorized Access: user " + user_meta.userName +
+                         " is not allowed to access database " + dbname2 + ".");
+  }
+  connect_impl(session.sessionId, std::string(""), dbname2, user_meta, cat, log_session);
+}
+#else
+void MapDHandler::krb5_connect(TKrb5Session& session,
+                               const std::string& inputToken,
+                               const std::string& dbname) {
+  THROW_MAPD_EXCEPTION("Unauthrorized Access. Kerberos login not supported");
+}
+#endif  // MAPD_EDITION_EE && OMNISCI_KRB5
 
 void MapDHandler::connect(TSessionId& session,
                           const std::string& username,

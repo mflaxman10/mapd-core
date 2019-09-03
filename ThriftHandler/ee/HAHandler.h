@@ -43,7 +43,9 @@ class HAHandler : public MapDIf {
   //         This block must be keep in sync with mapd.thrift and MapDHandler.h
   //         Please keep in same order for easy check and cut and paste
   // Important ****
-
+  void krb5_connect(TKrb5Session& session,
+                    const std::string& token,
+                    const std::string& dbname) override;
   // connection, admin
   void connect(TSessionId& session,
                const std::string& user,

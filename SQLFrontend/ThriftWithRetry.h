@@ -3,6 +3,9 @@
 
 #include <cmath>
 #include <iostream>
+#if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
+#include "gssapi_authentication.h"
+#endif
 #include "gen-cpp/mapd_types.h"
 
 template <typename SERVICE_ENUM, typename CLIENT_CONTEXT>
@@ -20,6 +23,27 @@ bool thrift_with_retry(SERVICE_ENUM which_service,
   }
   try {
     switch (which_service) {
+#if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
+      case kCONNECT_KRB5: {
+        TKrb5Session ksession;
+        std::string krb5_token;
+        GSS_Client gss_client(context.user_name, context.db_name);
+        std::string in_token, out_token;
+        if (gss_client.init_context(in_token, out_token) !=
+            GSS_Client::Gss_state::CONTIUNE_HANDSHAKE) {
+          std::cerr << "Error in krb initial processing." << std::endl;
+          return false;
+        }
+        context.client.krb5_connect(ksession, out_token, context.db_name);
+        if (gss_client.init_context(ksession.krbToken, out_token) !=
+            GSS_Client::Gss_state::HANDSHAKE_COMPLETE) {
+          std::cerr << "Error in krb completion processing." << std::endl;
+          return false;
+        }
+        context.session = ksession.sessionId;
+        context.client.get_session_info(context.session_info, context.session);
+      } break;
+#endif
       case kCONNECT:
         context.client.connect(
             context.session, context.user_name, context.passwd, context.db_name);

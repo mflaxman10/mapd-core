@@ -123,6 +123,9 @@ void SysCatalog::init(const std::string& basePath,
 #ifdef HAVE_SAML
     saml_server_.reset(new SamlServer(*authMetadata_));
 #endif /* HAVE_SAML */
+#if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
+    gssServer_.reset(new GSS_Server(*authMetadata_));
+#endif
     calciteMgr_ = calcite;
     string_dict_hosts_ = string_dict_hosts;
     aggregator_ = aggregator;
@@ -668,6 +671,29 @@ void SysCatalog::migratePrivileged_old() {
   }
   sqliteConnector_->query("END TRANSACTION");
 }
+
+#if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
+std::shared_ptr<Catalog> SysCatalog::login_krb5(std::string& dbname,
+                                                const std::string& krb5InToken,
+                                                std::string& krb5OutToken,
+                                                UserMetadata& user_meta) {
+  sys_write_lock write_lock(this);
+  std::string username;
+  gssServer_->init_context(krb5InToken, krb5OutToken, username);
+
+  LOG(INFO) << "username " << username;
+  if (!getMetadataForUser(username, user_meta)) {
+    throw std::runtime_error("Invalid credentials.");
+  }
+
+  Catalog_Namespace::DBMetadata db_meta;
+
+  getMetadataWithDefault(dbname, username, db_meta, user_meta);
+
+  return Catalog::get(
+      basePath_, db_meta, dataMgr_, string_dict_hosts_, calciteMgr_, false);
+}
+#endif
 
 std::shared_ptr<Catalog> SysCatalog::login(std::string& dbname,
                                            std::string& username,
@@ -1272,6 +1298,7 @@ bool SysCatalog::checkPasswordForUserImpl(const std::string& passwd,
 }
 
 bool SysCatalog::getMetadataForUser(const string& name, UserMetadata& user) {
+  LOG(INFO) << "getMetadataForUser " << name;
   sys_sqlite_lock sqlite_lock(this);
   sqliteConnector_->query_with_text_param(
       "SELECT userid, name, passwd_hash, issuper, default_db FROM mapd_users WHERE name "

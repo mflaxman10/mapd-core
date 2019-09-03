@@ -1073,6 +1073,9 @@ int main(int argc, char** argv) {
   TQueryResult _return;
   std::string db_name;
   std::string user_name{"admin"};
+#if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
+  bool use_krb{false};
+#endif
   std::string ca_cert_name{""};
   std::string passwd;
   CommandHistoryFile cmd_file;
@@ -1096,6 +1099,12 @@ int main(int argc, char** argv) {
   desc.add_options()("user,u",
                      po::value<std::string>(&user_name)->default_value(user_name),
                      "User name");
+#if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
+  desc.add_options()(
+      "krb,k",
+      po::bool_switch(&use_krb)->default_value(use_krb)->implicit_value(true),
+      "Use krb5 authentication");
+#endif
   desc.add_options()(
       "ca-cert",
       po::value<std::string>(&ca_cert_name)->default_value(ca_cert_name),
@@ -1159,10 +1168,16 @@ int main(int argc, char** argv) {
     std::cerr << "Usage Error: " << e.what() << std::endl;
     return 1;
   }
-
+#if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
+  if (!vm.count("passwd") && !use_krb) {
+    passwd = mapd_getpass();
+  }
+#else
   if (!vm.count("passwd")) {
     passwd = mapd_getpass();
   }
+#endif
+
   mapd::shared_ptr<ThriftClientConnection> connMgr;
   connMgr = std::make_shared<ThriftClientConnection>();
   mapd::shared_ptr<TTransport> transport;
@@ -1196,7 +1211,19 @@ int main(int argc, char** argv) {
     std::cout << "Failed to open transport. Is omnisci_server running?" << std::endl;
     return 1;
   }
-
+#if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
+  if (use_krb) {
+    thrift_with_retry(kCONNECT_KRB5, context, nullptr);
+  } else {
+    thrift_with_retry(kCONNECT, context, nullptr);
+  }
+  if (context.session.empty()) {
+    std::cout << "Not connected to any database. See \\h for help." << std::endl;
+  } else if (print_connection) {
+    std::cout << "User " << context.user_name << " connected to database "
+              << context.db_name << std::endl;
+  }
+#else
   if (thrift_with_retry(kCONNECT, context, nullptr)) {
     if (print_connection) {
       std::cout << "User " << context.user_name << " connected to database "
@@ -1206,6 +1233,7 @@ int main(int argc, char** argv) {
   if (context.db_name.empty()) {
     std::cout << "Not connected to any database. See \\h for help." << std::endl;
   }
+#endif
 
   register_signal_handler();
   (void)backchannel(INITIALIZE, &context, ca_cert_name);

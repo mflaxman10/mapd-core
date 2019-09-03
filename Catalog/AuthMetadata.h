@@ -35,6 +35,10 @@ struct AuthMetadata {
   std::string samlSpTargetUrl;
   bool samlSyncRoles;
 #endif /* HAVE_SAML */
+#if defined(OMNISCI_KRB5) && defined(MAPD_EDITION_EE)
+  std::string krb5ServiceName;
+  std::string krb5Keytable;
+#endif
   bool allowLocalAuthFallback;
 };
 

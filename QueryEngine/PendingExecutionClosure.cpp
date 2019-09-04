@@ -1,5 +1,4 @@
 #include "PendingExecutionClosure.h"
-#include "DistributedQueryUtils.h"
 
 #include <boost/algorithm/string/join.hpp>
 
@@ -22,7 +21,8 @@ PendingExecutionClosure::PendingExecutionClosure(
           ra_executor_->computeStringDictionaryGenerations(ra_.get()))
     , table_generations_(ra_executor_->computeTableGenerations(ra_.get()))
     , query_ra_(query_ra)
-    , cat(cat) {
+    , cat(cat)
+    , ed_seq_(RaExecutionSequence(ra_.get(), /*build_sequence=*/false)) {
   leaf_execution_cleanup_.reset(new ScopeGuard([this] {
     ra_executor_->getExecutor()->row_set_mem_owner_ = nullptr;
     ra_executor_->getExecutor()->lit_str_dict_proxy_ = nullptr;
@@ -145,46 +145,40 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
   const auto subqueries = ra_executor_->getSubqueries();
   if (crt_subquery_idx_ < static_cast<ssize_t>(subqueries.size())) {
     // TODO(adb): extend the multi-step framework to subqueries
-    const auto subquery_ed_list =
-        get_execution_descriptors(subqueries[crt_subquery_idx_]->getRelAlg());
+    const auto subquery_seq =
+        RaExecutionSequence(subqueries[crt_subquery_idx_]->getRelAlg());
+    CHECK(!subquery_seq.empty());
     VLOG(1) << "Executing subquery " << crt_subquery_idx_ << " : "
-            << subquery_ed_list.front().getBody()->toString();
-    return ra_executor_->executeRelAlgQuerySingleStep(subquery_ed_list.front(),
-                                                      rel_alg_eo_.co,
-                                                      rel_alg_eo_.eo,
-                                                      rel_alg_eo_.render_info);
+            << subquery_seq.getDescriptor(0)->getBody()->toString();
+    return ra_executor_->executeRelAlgQuerySingleStep(
+        subquery_seq, 0, rel_alg_eo_.co, rel_alg_eo_.eo, rel_alg_eo_.render_info);
   }
   ++crt_query_step_idx_;
   CHECK_GE(crt_subquery_idx_, static_cast<ssize_t>(subqueries.size()));
 
-  const auto ed_list = get_execution_descriptors(ra_.get());
-  CHECK_LT(crt_query_step_idx_, static_cast<ssize_t>(ed_list.size()));
+  auto crt_desc = ed_seq_.next();
+  CHECK(crt_desc);
+  CHECK_LT(crt_query_step_idx_, static_cast<ssize_t>(ed_seq_.size()));
 
   VLOG(1) << "Executing query step " << crt_query_step_idx_ << " : "
-          << ed_list[crt_query_step_idx_].getBody()->toString();
-  auto result = ra_executor_->executeRelAlgQuerySingleStep(ed_list[crt_query_step_idx_],
-                                                           rel_alg_eo_.co,
-                                                           rel_alg_eo_.eo,
-                                                           rel_alg_eo_.render_info);
-  if (crt_query_step_idx_ < static_cast<ssize_t>(ed_list.size()) - 1) {
-    NodeCanRunOnAggregatorVisitor visitor;
-    for (size_t i = crt_query_step_idx_ + 1; i < ed_list.size(); i++) {
-      // Check to see if we can execute subsequent query steps on the aggregator
-      // Note that the aggregator will also perform this check, so no additional
-      // communication to the aggregator is neccessary
-      if (visitor.visit(ed_list[i].getBody())) {
-        crt_query_step_idx_++;
-        continue;
-      } else {
-        break;
-      }
-    }
-  }
-  if (crt_query_step_idx_ == static_cast<ssize_t>(ed_list.size()) - 1) {
+          << crt_desc->getBody()->toString();
+  auto result =
+      ra_executor_->executeRelAlgQuerySingleStep(ed_seq_,
+                                                 static_cast<size_t>(crt_query_step_idx_),
+                                                 rel_alg_eo_.co,
+                                                 rel_alg_eo_.eo,
+                                                 rel_alg_eo_.render_info);
+  if (ed_seq_.executionFinished()) {
     VLOG(1) << "Finished executing query on leaf node.";
     result.is_outermost_query = true;
   } else {
-    VLOG(1) << "Next query step to execute: " << crt_query_step_idx_;
+    const auto next_step_id = ed_seq_.nextStepId(/*after_reduction=*/true);
+    CHECK_GT(next_step_id, 0);
+    for (ssize_t i = crt_query_step_idx_; i < next_step_id - 1; ++i) {
+      ed_seq_.next();
+      ++crt_query_step_idx_;
+    }
+    VLOG(1) << "Next query step to execute: " << crt_query_step_idx_ + 1;
   }
   return result;
 }
@@ -196,18 +190,19 @@ void PendingExecutionClosure::setCurrentSubqueryResult(
   if (crt_subquery_idx_ < static_cast<ssize_t>(subqueries.size())) {
     subqueries[crt_subquery_idx_]->setExecutionResult(result);
   } else {
-    auto ed_list = get_execution_descriptors(ra_.get());
-    CHECK_LT(crt_query_step_idx_, static_cast<ssize_t>(ed_list.size()));
-    auto ra_node = ed_list[crt_query_step_idx_].getBody();
+    auto crt_desc = ed_seq_.getDescriptor(crt_query_step_idx_);
+    CHECK(crt_desc);
+    auto ra_node = crt_desc->getBody();
 
     CHECK(result);
+    // TODO(adb): can likely remove the owned vector since EdSequence sticks around
     step_results_owned_.push_back(result);
-    const auto temp_table_id = -(ra_node->getId());
+    const int temp_table_id = -(static_cast<int>(ra_node->getId()));
+    VLOG(1) << "Received broadcast query result, adding for temp table " << temp_table_id;
     // Remove the existing query result and replace it with the broadcasted, aggregated
     // query result
     ra_executor_->eraseFromTemporaryTables(temp_table_id);
-    ra_executor_->addTemporaryTable(-(ra_node->getId()),
-                                    step_results_owned_.back()->getRows());
+    ra_executor_->addTemporaryTable(temp_table_id, step_results_owned_.back()->getRows());
   }
 }
 

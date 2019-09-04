@@ -5,8 +5,6 @@
 
 #include "LeafAggregator.h"
 
-#include "DistributedQueryUtils.h"
-
 #include <boost/range/adaptor/reversed.hpp>
 #include <future>
 
@@ -560,7 +558,7 @@ AggregatedResult LeafAggregator::execute(
   ssize_t crt_subquery_idx = -1;
   ssize_t crt_query_step_idx = -1;
   const auto subqueries = ra_executor.getSubqueries();
-  auto ed_list = get_execution_descriptors(ra.get());
+  auto ed_seq = RaExecutionSequence(ra.get(), /*build_sequence=*/false);
   if (eo.just_explain && !subqueries.empty()) {
     throw std::runtime_error("EXPLAIN is not supported with sub-queries");
   }
@@ -576,8 +574,10 @@ AggregatedResult LeafAggregator::execute(
       step_ra = subqueries[crt_subquery_idx]->getRelAlg();
     } else {
       ++crt_query_step_idx;
-      CHECK_LT(crt_query_step_idx, static_cast<ssize_t>(ed_list.size()));
-      step_ra = ed_list[crt_query_step_idx].getBody();
+      auto next_desc = ed_seq.next();
+      CHECK(next_desc);
+      CHECK_LT(crt_query_step_idx, static_cast<ssize_t>(ed_seq.size()));
+      step_ra = next_desc->getBody();
     }
     CHECK(step_ra);
     if (!dynamic_cast<const RelLogicalValues*>(step_ra)) {
@@ -602,8 +602,9 @@ AggregatedResult LeafAggregator::execute(
       RelAlgExecutor subquery_executor(executor, cat);
       subquery_executor.addLeafResult(step_result_meta.node_id, leaves_result);
       auto current_subquery = subqueries[crt_subquery_idx];
+      RaExecutionSequence subquery_seq(current_subquery->getRelAlg());
       auto aggregated_result = std::make_shared<ExecutionResult>(
-          subquery_executor.executeRelAlgSubQuery(current_subquery.get(), co, eo));
+          subquery_executor.executeRelAlgSeq(subquery_seq, co, eo, nullptr, 0));
       current_subquery->setExecutionResult(aggregated_result);
       auto aggregated_result_rows = aggregated_result->getRows();
       CHECK_EQ(aggregated_result_rows->colCount(), size_t(1));
@@ -613,38 +614,42 @@ AggregatedResult LeafAggregator::execute(
       CHECK_GE(crt_query_step_idx, 0);
       ra_executor.addLeafResult(step_result_meta.node_id, leaves_result);
 
-      ssize_t additional_steps_to_execute = 0;
-      if (crt_query_step_idx < static_cast<ssize_t>(ed_list.size()) - 1) {
-        NodeCanRunOnAggregatorVisitor visitor;
-        for (size_t i = crt_query_step_idx + 1; i < ed_list.size(); i++) {
-          // Check to see if we can execute subsequent query steps on the aggregator
-          // Note that the leaves will also perform this check, so no additional
-          // communication to the leaf servers is neccessary
-          if (visitor.visit(ed_list[i].getBody())) {
-            additional_steps_to_execute++;
-            continue;
-          } else {
-            break;
-          }
-        }
+      const auto next_leaf_step_id = ed_seq.nextStepId(/*after_reduction=*/true);
+      size_t additional_steps_to_execute = 0;
+      if (next_leaf_step_id > 0) {
+        CHECK_GT(next_leaf_step_id, crt_query_step_idx);
+        additional_steps_to_execute = next_leaf_step_id - crt_query_step_idx - 1;
       }
-      CHECK_LT(crt_query_step_idx + additional_steps_to_execute,
-               static_cast<ssize_t>(ed_list.size()));
+
+      for (size_t i = 0; i < additional_steps_to_execute; i++) {
+        ed_seq.next();
+      }
+
+      CHECK_LE(crt_query_step_idx + additional_steps_to_execute,
+               static_cast<ssize_t>(ed_seq.size()));
       VLOG(1) << "Executing " << additional_steps_to_execute + 1
-              << " query step(s) on the aggregator";
+              << " query step(s) on the aggregator for query step " << crt_query_step_idx
+              << " of " << ed_seq.totalDescriptorsCount() - 1;
+
       const auto aggregated_result = ra_executor.executeRelAlgSubSeq(
-          ed_list.begin() + crt_query_step_idx,
-          ed_list.begin() + crt_query_step_idx + additional_steps_to_execute + 1,
+          ed_seq,
+          std::make_pair(crt_query_step_idx,
+                         crt_query_step_idx + additional_steps_to_execute + 1),
           co,
           eo,
           render_info,
           0);
+
+      crt_query_step_idx += additional_steps_to_execute;
+
       auto aggregated_result_rows = aggregated_result.getRows();
       CHECK(aggregated_result_rows);
       if (step_executor.execution_finished) {
+        CHECK(ed_seq.executionFinished());
         aggregated_result_rows->setQueueTime(queue_time_ms);
         return {aggregated_result_rows, aggregated_result.getTargetsMeta()};
       } else {
+        VLOG(1) << "Broadcasting result for step " << crt_query_step_idx;
         broadcastResultSet(
             aggregated_result_rows.get(), step_result_meta.row_desc, pending_queries);
       }

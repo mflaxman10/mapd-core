@@ -120,6 +120,7 @@ class PendingExecutionClosure {
   const std::string query_ra_;
   const Catalog_Namespace::Catalog& cat;
 
+  RaExecutionSequence ed_seq_;
   std::vector<std::shared_ptr<const ExecutionResult>> step_results_owned_;
 
   static std::unordered_map<int64_t, std::unique_ptr<PendingExecutionClosure>>

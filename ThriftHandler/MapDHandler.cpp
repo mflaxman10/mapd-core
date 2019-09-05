@@ -326,7 +326,7 @@ void MapDHandler::internal_connect(TSessionId& session,
 void MapDHandler::krb5_connect(TKrb5Session& session,
                                const std::string& inputToken,
                                const std::string& dbname) {
-  LOG_SESSION(session.sessionId);  // session not assumed valid here
+  auto stdlog = STDLOG();  // session_info set by connect_impl()
   if (!license_claims_.inValidPeriod()) {
     THROW_MAPD_EXCEPTION("License invalid");
   }
@@ -353,7 +353,7 @@ void MapDHandler::krb5_connect(TKrb5Session& session,
     THROW_MAPD_EXCEPTION("Unauthorized Access: user " + user_meta.userName +
                          " is not allowed to access database " + dbname2 + ".");
   }
-  connect_impl(session.sessionId, std::string(""), dbname2, user_meta, cat, log_session);
+  connect_impl(session.sessionId, std::string(""), dbname2, user_meta, cat, stdlog);
 }
 #else
 void MapDHandler::krb5_connect(TKrb5Session& session,

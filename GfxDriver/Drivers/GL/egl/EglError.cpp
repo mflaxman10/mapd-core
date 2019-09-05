@@ -1,7 +1,8 @@
+#include "GfxDriver/Drivers/GL/egl/EglError.h"
+
 #include <EGL/egl.h>
 
-#include "../../../RenderError.h"
-#include "EglError.h"
+#include "GfxDriver/RenderError.h"
 
 namespace GfxDriver {
 namespace GL {

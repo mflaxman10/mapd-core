@@ -119,8 +119,6 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
   list(APPEND GFXDRIVER_SOURCES
     Drivers/GL/egl/EglError.cpp
     Drivers/GL/egl/EglPlatform.cpp
-    Drivers/GL/egl/EglDisplayManager.cpp
-    Drivers/GL/egl/EglWindow.cpp
     Drivers/GL/egl/EglContext.cpp)
 
   if (TARGET "OpenGL::OpenGL")

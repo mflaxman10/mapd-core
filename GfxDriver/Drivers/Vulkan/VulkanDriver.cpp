@@ -251,8 +251,8 @@ class VulkanDeviceContextStub : public DeviceContext {
   PrimitiveAssemblyUqPtr createPrimitiveAssembly() const final { return nullptr; }
 
  protected:
-  void _makeActiveOnCurrentThreadImpl() final {}
-  void _makeInactiveImpl() final {}
+  void makeActiveOnCurrentThreadImpl() final {}
+  void makeInactiveImpl() final {}
 
  private:
   void _createResourceManager(const ShaderManager& shaderMgr) final {

@@ -1,10 +1,7 @@
-#ifndef GFXDRIVER_GL_EGL_EGLCONTEXT_H_
-#define GFXDRIVER_GL_EGL_EGLCONTEXT_H_
+#pragma once
 
-#include <EGL/egl.h>
-
-#include "../OpenGLContext.h"
-#include "Types.h"
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Drivers/GL/egl/EglPlatform.h"
 
 namespace GfxDriver {
 namespace GL {
@@ -12,29 +9,23 @@ namespace GL {
 class EglContext : public OpenGLContext {
  public:
   explicit EglContext(const BaseDriver& driver,
-                      const RendererSettings& settings,
-                      const DeviceId gpuId);
+                      const RendererSettings& settings,  // required for OpenGLContext
+                      EglPlatform& platform,
+                      EglDeviceInfo& device_info);
   ~EglContext() override;
 
   // from DeviceContext
-  DeviceId getGpuId() const override { return _gpuId; }
+  DeviceId getGpuId() const override { return device_info_.cuda_handle; }
 
  private:
-  void _createContext(EglWindowShPtr window,
-                      const MajorMinorPair& eglVersion,
-                      const MajorMinorPair& glVersion);
+  void makeActiveOnCurrentThreadImpl() final;
+  void makeInactiveImpl() final;
 
-  void _makeActiveOnCurrentThreadImpl() final;
-  void _makeInactiveImpl() final;
-
-  EglWindowShPtr _eglWindowPtr;
-  EGLContext _eglContext;
-  uint32_t _gpuId;
+  EglPlatform& platform_;
+  EglDeviceInfo& device_info_;
 
   friend class EglPlatform;
 };
 
 }  // namespace GL
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_GL_EGL_EGLCONTEXT_H_

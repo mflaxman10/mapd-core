@@ -27,7 +27,7 @@ DeviceContext::ContextGuard::~ContextGuard() {
       // It's possible for makeInactive to be called within the lifetime of
       // the guard object, so we need to sanity check the global pointer.
       if (g_currentDeviceCtx != nullptr) {
-        g_currentDeviceCtx->_makeInactiveImpl();
+        g_currentDeviceCtx->makeInactiveImpl();
         g_currentDeviceCtx = nullptr;
       }
     } else if (g_currentDeviceCtx != _prevDeviceCtx) {
@@ -66,7 +66,7 @@ void DeviceContext::_makeActiveOnCurrentThread() {
     return;
   }
 
-  _makeActiveOnCurrentThreadImpl();
+  makeActiveOnCurrentThreadImpl();
 
   g_currentDeviceCtx = this;
 }
@@ -74,7 +74,7 @@ void DeviceContext::_makeActiveOnCurrentThread() {
 void DeviceContext::makeInactive() {
   std::lock_guard<std::mutex> thread_lock(_currDeviceCtxMutex);
   if (g_currentDeviceCtx == this) {
-    _makeInactiveImpl();
+    makeInactiveImpl();
 
     g_currentDeviceCtx = nullptr;
   }

@@ -16,7 +16,6 @@
 #include <EGL/eglext.h>
 
 #include <CudaMgr/CudaMgr.h>
-#include <GfxDriver/Drivers/GL/egl/Types.h>
 
 #include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"

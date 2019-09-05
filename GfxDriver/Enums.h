@@ -20,9 +20,10 @@ enum class DriverType : uint8_t { kOpenGL, kVulkan };
  * flag will be deprecated and later removed.
  **/
 
-enum class DriverCapability : uint8_t {
+enum class DriverCapability {
   kNoError,
   kSpirV,
+  kDeviceUUID,
   kPipelineStats,
   kShaderAtomicCounter,
   kExternalMemoryObject,

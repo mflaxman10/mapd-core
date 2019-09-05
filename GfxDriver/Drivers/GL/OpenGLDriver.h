@@ -1,11 +1,12 @@
 #ifndef GFXDRIVER_GL_OPENGLDRIVER_H_
 #define GFXDRIVER_GL_OPENGLDRIVER_H_
 
-#include "../../DriverInstance.h"
-#include "egl/Types.h"
+#include "GfxDriver/DriverInstance.h"
 
 namespace GfxDriver {
 namespace GL {
+
+class EglPlatform;
 
 /**
  * Base class for OpenGL driver implementations. Handles some of the common required
@@ -47,7 +48,7 @@ class OpenGLDriver : public BaseDriver {
   std::string _shaderExtensionStr;
 
   // Keep Egl specifics in a separate platform class
-  EglPlatformUqPtr _platformPtr;
+  std::unique_ptr<EglPlatform> _platformPtr;
 };
 }  // namespace GL
 }  // namespace GfxDriver

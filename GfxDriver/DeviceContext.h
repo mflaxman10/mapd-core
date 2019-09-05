@@ -81,8 +81,8 @@ class DeviceContext {
 
   void _makeActiveOnCurrentThread();
 
-  virtual void _makeActiveOnCurrentThreadImpl() = 0;
-  virtual void _makeInactiveImpl() = 0;
+  virtual void makeActiveOnCurrentThreadImpl() = 0;
+  virtual void makeInactiveImpl() = 0;
 
  private:
   static std::mutex _currDeviceCtxMutex;

@@ -1,237 +1,292 @@
+#include "GfxDriver/Drivers/GL/egl/EglPlatform.h"
+
 #include <glbinding/Binding.h>
 #include <glbinding/gl/gl.h>
 
-#include "../MapDGL.h"
-
-#include "../../../Settings/RendererSettings.h"
-#include "../../../Settings/Types.h"
-
-#include "EglContext.h"
-#include "EglDisplayManager.h"
-#include "EglError.h"
-#include "EglPlatform.h"
-#include "EglWindow.h"
-
-#ifdef HAVE_CUDA
-#include <cuda.h>
-#else
-#include <Shared/nocuda.h>
-#endif  // HAVE_CUDA
+#include "GfxDriver/Drivers/GL/MapDGL.h"
+#include "GfxDriver/Drivers/GL/egl/EglContext.h"
+#include "GfxDriver/Drivers/GL/egl/EglError.h"
+#include "GfxDriver/Settings/RendererSettings.h"
+#include "GfxDriver/Settings/Types.h"
+#include "Shared/scope.h"
 
 namespace GfxDriver {
 namespace GL {
 
-/*
-  EglDeviceInfo
-*/
-EglDeviceInfo::EglDeviceInfo() : supportsDeviceEnumeration(false) {
-  static const PFNEGLQUERYDEVICESEXTPROC eglQueryDevicesEXT =
+//
+// EglPlatform
+//
+EglPlatform::EglPlatform() {
+  extension_funcs_.eglQueryDevicesEXT =
       (PFNEGLQUERYDEVICESEXTPROC)eglGetProcAddress("eglQueryDevicesEXT");
-#if HAVE_CUDA
-  static const PFNEGLQUERYDEVICEATTRIBEXTPROC eglQueryDeviceAttribEXT =
+  extension_funcs_.eglGetPlatformDisplayEXT =
+      (PFNEGLGETPLATFORMDISPLAYEXTPROC)eglGetProcAddress("eglGetPlatformDisplayEXT");
+  extension_funcs_.eglQueryDeviceAttribEXT =
       (PFNEGLQUERYDEVICEATTRIBEXTPROC)eglGetProcAddress("eglQueryDeviceAttribEXT");
-#endif
 
-  EGLint numDevices = 0;
-  if (eglQueryDevicesEXT != nullptr) {
-    MAPD_CHECK_EGL_ERROR(eglQueryDevicesEXT(0, nullptr, &numDevices));
-    if (numDevices > 0) {
-      eglDevices.resize(numDevices);
-      MAPD_CHECK_EGL_ERROR(
-          eglQueryDevicesEXT(numDevices, eglDevices.data(), &numDevices));
-    }
-  }
-
-#ifndef HAVE_CUDA
-  if (eglQueryDevicesEXT == nullptr) {
-    LOG(INFO) << "EGL_EXT_device_enumeration extension is not supported. Using default "
-                 "display for EGL context.";
-    return;
-  }
-  if (numDevices == 0) {
-    // On non-cuda builds, we can still support devices that don't support
-    // eqlQueryDevicesEXT
-    supportsDeviceEnumeration = false;
-    return;
-  }
-#else   // !HAVE_CUDA
-  RUNTIME_EX_ASSERT(eglQueryDevicesEXT != nullptr,
-                    "EGL_EXT_device_enumeration extension is not supported.");
-  RUNTIME_EX_ASSERT(eglQueryDeviceAttribEXT != nullptr,
-                    "EGL_EXT_device_query extension is not supported.");
-  RUNTIME_EX_ASSERT(numDevices > 0, "EGL device enumeration found 0 queryable devices.");
-  supportsDeviceEnumeration = true;
-
-  std::set<EGLAttrib> visitedCudaDevices;
-
-  eglDevices.erase(std::remove_if(eglDevices.begin(),
-                                  eglDevices.end(),
-                                  [&](EGLDeviceEXT eglDevice) {
-                                    EGLAttrib cudaDevice;
-                                    eglQueryDeviceAttribEXT(
-                                        eglDevice, EGL_CUDA_DEVICE_NV, &cudaDevice);
-
-                                    CUdevice dev;
-                                    auto result = cuDeviceGet(&dev, cudaDevice);
-
-                                    // NOTE: on 04/28/2017 it was noticed that on a
-                                    // mult-gpu machine with 375.39 drivers and using the
-                                    // CUDA_VISIBLE_DEVICES env var = 0, the above
-                                    // eglQueryDeviceAttribEXT call was returning the same
-                                    // cuda device for several gpus. visitedCudaDevices
-                                    // was added to avert this, but perhaps there's a
-                                    // better way to check for this.
-                                    return result != CUDA_SUCCESS ||
-                                           !visitedCudaDevices.insert(cudaDevice).second;
-                                  }),
-                   eglDevices.end());
-
-  std::sort(eglDevices.begin(), eglDevices.end(), [&](EGLDeviceEXT a, EGLDeviceEXT b) {
-    EGLAttrib aval, bval;
-
-    eglQueryDeviceAttribEXT(a, EGL_CUDA_DEVICE_NV, &aval);
-    eglQueryDeviceAttribEXT(b, EGL_CUDA_DEVICE_NV, &bval);
-
-    return aval < bval;
-  });
-#endif  // HAVE_CUDA
-}
-
-uint32_t EglDeviceInfo::numDevices() const {
-  return supportsDeviceEnumeration ? eglDevices.size() : 1;
-}
-
-/*
-EglPlatform
-*/
-EglPlatform::EglPlatform()
-    : _deviceCreateCount(0), _initContext(EGL_NO_CONTEXT), _initDisplay(EGL_NO_DISPLAY) {
-  _deviceInfoPtr = std::make_shared<EglDeviceInfo>();
-  _displayMgrPtr = std::make_unique<EglDisplayManager>(_deviceInfoPtr);
+  RUNTIME_EX_ASSERT(extension_funcs_.eglQueryDevicesEXT,
+                    "Required Egl extension function \'eglQueryDevicesEXT\' not found.");
+  RUNTIME_EX_ASSERT(
+      extension_funcs_.eglGetPlatformDisplayEXT,
+      "Required Egl extension function \'eglGetPlatformDisplayEXT\' not found.");
+  RUNTIME_EX_ASSERT(
+      extension_funcs_.eglQueryDeviceAttribEXT,
+      "Required Egl extension function \'eglQueryDeviceAttribEXT\' not found.");
 }
 
 EglPlatform::~EglPlatform() {
-  _displayMgrPtr = nullptr;
-  _deviceInfoPtr = nullptr;
-}
-
-// Attribute setup for creating simple headless glcontext for version querying
-static const EGLint configAttribs[] = {EGL_SURFACE_TYPE,
-                                       EGL_PBUFFER_BIT,
-                                       EGL_BLUE_SIZE,
-                                       8,
-                                       EGL_GREEN_SIZE,
-                                       8,
-                                       EGL_RED_SIZE,
-                                       8,
-                                       EGL_DEPTH_SIZE,
-                                       8,
-                                       EGL_RENDERABLE_TYPE,
-                                       EGL_OPENGL_BIT,
-                                       EGL_NONE};
-
-static const int pbufferWidth = 1;
-static const int pbufferHeight = 1;
-
-static const EGLint pbufferAttribs[] = {
-    EGL_WIDTH,
-    pbufferWidth,
-    EGL_HEIGHT,
-    pbufferHeight,
-    EGL_NONE,
-};
-
-void EglPlatform::_createInitContext(uint32_t startGpu) {
-  // Grab the EGLDisplay for the first device in the list in order to query API versions
-  // and extensions. In cases where we support Cuda and enumeration, then this will be
-  // the first cuda device in the list and give us the nvidia API versions. In cases where
-  // device enumeration is not available (and no cuda), this will return the
-  // default display, which is the only other possible option here.
-  // We don't bother adding this to the active Display map as it is a temporary context
-  // only for API version queries.
-  _initDisplay = _displayMgrPtr->_getEGLDisplayFromDevice(startGpu);
-  EGLint major, minor;
-  MAPD_CHECK_EGL_ERROR(eglInitialize(_initDisplay, &major, &minor));
-
-  // Check Egl version >= 1.4
-  RUNTIME_EX_ASSERT(
-      major == 1,
-      "EGL version 1.x required. Current major version: " + std::to_string(major));
-  RUNTIME_EX_ASSERT(
-      minor > 3,
-      "EGL version earlier than 1.4 are not supported. Current EGL version: " +
-          std::to_string(major) + "." + std::to_string(minor));
-
-  _eglApiVersion.first = major;
-  _eglApiVersion.second = minor;
-
-  EGLint numConfigs;
-  EGLConfig eglCfg;
-  MAPD_CHECK_EGL_ERROR(
-      eglChooseConfig(_initDisplay, configAttribs, &eglCfg, 1, &numConfigs));
-  EGLSurface eglSurf =
-      MAPD_CHECK_EGL_ERROR(eglCreatePbufferSurface(_initDisplay, eglCfg, pbufferAttribs));
-  eglBindAPI(EGL_OPENGL_API);
-
-  _initContext =
-      MAPD_CHECK_EGL_ERROR(eglCreateContext(_initDisplay, eglCfg, EGL_NO_CONTEXT, NULL));
-  MAPD_CHECK_EGL_ERROR(eglMakeCurrent(_initDisplay, eglSurf, eglSurf, _initContext));
-
-  glbinding::Binding::initialize(eglGetProcAddress, false);
-  glbinding::Binding::useCurrentContext();
-
-  const char* glVersion =
-      (const char*)MAPD_CHECK_GL_ERROR(gl::glGetString(gl::GL_VERSION));
-  if (glVersion) {
-    sscanf(glVersion, "%d.%d", &_openglApiVersion.first, &_openglApiVersion.second);
+  for (auto& info : device_infos_) {
+    destroyEglContext(info);
   }
-
-  LOG(INFO) << "EGL Version: " << _eglApiVersion.first << "." << _eglApiVersion.second
-            << ".";
-  LOG(INFO) << "OpenGL Version: " << _openglApiVersion.first << "."
-            << _openglApiVersion.second << ".";
 }
+namespace {
+std::vector<EGLint> get_egl_config_attributes(EGLDisplay dpy) {
+  // NOTE(scb): These attributes could just be stuffed into a constexpr array. Since we
+  // may want change color bitdepth soon, I'm leaving this as a callable function for now
+  // (runtime cost is irrelevant)
+  std::vector<EGLint> attributes;
 
-void EglPlatform::_destroyInitContext() {
-  if (_initContext != EGL_NO_CONTEXT) {
-    MAPD_CHECK_EGL_ERROR(
-        eglMakeCurrent(_initDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
-    glbinding::Binding::releaseCurrentContext();
-    MAPD_CHECK_EGL_ERROR(eglDestroyContext(_initDisplay, _initContext));
-    _initContext = EGL_NO_CONTEXT;
+  // only supporting opengl
+  attributes.push_back(EGL_RENDERABLE_TYPE);
+  attributes.push_back(EGL_OPENGL_BIT);
+
+  // Pbuffer surfaces only
+  attributes.push_back(EGL_SURFACE_TYPE);
+  attributes.push_back(EGL_PBUFFER_BIT);
+
+  // handles set up attributes for the color and ancillary buffers
+  attributes.push_back(EGL_COLOR_BUFFER_TYPE);
+  attributes.push_back(EGL_RGB_BUFFER);
+
+  int32_t color_size = 8;
+  attributes.push_back(EGL_RED_SIZE);
+  attributes.push_back(color_size);
+  attributes.push_back(EGL_GREEN_SIZE);
+  attributes.push_back(color_size);
+  attributes.push_back(EGL_BLUE_SIZE);
+  attributes.push_back(color_size);
+
+  // the attribute list needs to always end with None
+  attributes.push_back(EGL_NONE);
+  return attributes;
+}
+}  // namespace
+
+bool EglPlatform::createEglContext(EglDeviceInfo& info,
+                                   const EGLint config_attribs[]) const {
+  if (info.display == EGL_NO_DISPLAY) {
+    info.display = extension_funcs_.eglGetPlatformDisplayEXT(
+        EGL_PLATFORM_DEVICE_EXT, info.device, 0);
   }
-  if (_initDisplay != EGL_NO_DISPLAY) {
-    eglTerminate(_initDisplay);
-    _initDisplay = EGL_NO_DISPLAY;
+  if (info.display != EGL_NO_DISPLAY) {
+    EGLint major, minor;
+    CHECK_EGL_ERROR(eglInitialize(info.display, &major, &minor));
+
+    // EGLConfig
+    EGLint num_configs;
+    EGLBoolean rtn = CHECK_EGL_ERROR(
+        eglChooseConfig(info.display, config_attribs, &info.config, 1, &num_configs));
+    RUNTIME_EX_ASSERT(rtn == EGL_TRUE && num_configs > 0,
+                      "Error trying to choose an EGL config.");
+
+    // EGLSurface
+    if (info.surface == EGL_NO_SURFACE) {
+      // Surface defaults to 0x0 buffer. We lazily size the framebuffer in the renderer
+      // as render requests are processed.
+      info.surface =
+          CHECK_EGL_ERROR(eglCreatePbufferSurface(info.display, info.config, nullptr));
+    }
+    std::vector<EGLint> ctx_attributes;
+    // Request an OpenGL 4.6 context (we may not get one)
+    ctx_attributes.push_back(EGL_CONTEXT_MAJOR_VERSION);
+    ctx_attributes.push_back(4);
+    ctx_attributes.push_back(EGL_CONTEXT_MINOR_VERSION);
+    ctx_attributes.push_back(6);
+
+    // close the attribute list
+    ctx_attributes.push_back(EGL_NONE);
+
+    // EGLContext
+    eglBindAPI(EGL_OPENGL_API);
+    info.context = CHECK_EGL_ERROR(eglCreateContext(
+        info.display, info.config, EGL_NO_CONTEXT, ctx_attributes.data()));
+
+    glbinding::Binding::initialize(eglGetProcAddress, false);
+    return true;
+  } else {
+    // No EGLDisplay for EGLDevice - not a GPU
+    return false;
   }
 }
 
-uint32_t EglPlatform::_getNumGpus() const {
-  return _deviceInfoPtr->numDevices();
+void EglPlatform::destroyEglContext(EglDeviceInfo& info) const {
+  // Initialize flags for end of function result reporting. We don't want to throw in this
+  // function since we may be unwinding from another throw elsewhere or in the destructor
+  // loop and need to continue shutting down as much as possible. Initialize these to true
+  // for cases where a device was only partially initialized (This occurs naturally during
+  // device enumeration when we encounter non-gpu EGLDevices)
+  EGLBoolean context_result = EGL_TRUE;
+  EGLBoolean surface_result = EGL_TRUE;
+  EGLBoolean display_result = EGL_TRUE;
+  if (info.display) {
+    eglMakeCurrent(info.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+  }
+  if (info.context != EGL_NO_CONTEXT) {
+    if (info.context == eglGetCurrentContext()) {
+      glbinding::Binding::releaseCurrentContext();
+      eglMakeCurrent(info.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    }
+    context_result = eglDestroyContext(info.display, info.context);
+    info.context = EGL_NO_CONTEXT;
+  }
+  if (info.surface != EGL_NO_SURFACE) {
+    surface_result = eglDestroySurface(info.display, info.surface);
+    info.surface = EGL_NO_SURFACE;
+  }
+  if (info.display != EGL_NO_DISPLAY) {
+    display_result = eglTerminate(info.display);
+    info.display = EGL_NO_DISPLAY;
+  }
+
+  LOG_IF(WARNING, context_result != EGL_TRUE) << "Failed to destroy EGLContext.";
+  LOG_IF(WARNING, surface_result != EGL_TRUE) << "Failed to destroy EGLSurface.";
+  LOG_IF(WARNING, display_result != EGL_TRUE) << "Failed to terminate EGLDisplay.";
 }
 
-MajorMinorPair EglPlatform::_getOpenGLVersion() const {
-  return _openglApiVersion;
+void EglPlatform::enumerateDevices(EglOnFirstDeviceCB on_first_device_cb) {
+  std::vector<EGLDeviceEXT> egl_devices;
+  EGLint num_devices;
+
+  extension_funcs_.eglQueryDevicesEXT(0, nullptr, &num_devices);
+  egl_devices.resize(num_devices);
+  extension_funcs_.eglQueryDevicesEXT(num_devices, egl_devices.data(), &num_devices);
+
+  bool have_api_versions = false;
+  for (auto egl_device : egl_devices) {
+    EglDeviceInfo info{.device = egl_device};
+    // Just use a scope guard to handle cleanup, since we're guaranteed to end up with
+    // partial info objects. This keeps control flow cleaner and ensures nothing is left
+    // dangling.
+    ScopeGuard const context_guard = [this, &info] { destroyEglContext(info); };
+
+    if (createEglContext(info, get_egl_config_attributes(info.display).data())) {
+      CHECK_EGL_ERROR(
+          eglMakeCurrent(info.display, info.surface, info.surface, info.context));
+
+      glbinding::Binding::useCurrentContext();
+
+      // NOTE: We need to do these version checks before attempting to query for
+      // additional information about the device, but we also only want to use information
+      // for devices we support. On Linux it isn't possible to have more than one graphics
+      // ICD active at a time (all hail PrimeSelect or something), so we're only ever
+      // going to see one driver in this code. Even with the new per application prime
+      // offloading that's in beta, the server will still only ever see one ICD, so we
+      // should be good. IF the time comes when it's possible to "see" both the nvidia
+      // driver and the iGpu driver this code will technically be incorrect. Of course any
+      // driver released in the past 2 years from any vendor reports Egl 1.5 and
+      // OpenGL 4.6 so it's all kind of moot.
+      if (!have_api_versions) {
+        // Call eglInitialize again so we can validate the api version. This call simply
+        // returns the version if the EGLDisplay is already initialized.
+        EGLint major, minor;
+        CHECK_EGL_ERROR(eglInitialize(info.display, &major, &minor));
+        // Check Egl version >= 1.5
+        RUNTIME_EX_ASSERT(
+            major >= 1 && minor >= 5,
+            "EGL version earlier than 1.5 are not supported. Current EGL version: " +
+                std::to_string(major) + "." + std::to_string(minor));
+
+        LOG(INFO) << "EGL Version: " << major << "." << minor;
+
+        if (on_first_device_cb) {
+          // let OpenGLDriver query for version and extension information
+          on_first_device_cb();
+        }
+        have_api_versions = true;
+      }
+
+      gl::GLint num_uuids = 0;
+      MAPD_CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_NUM_DEVICE_UUIDS_EXT, &num_uuids));
+      LOG_IF(WARNING, num_uuids > 1)
+          << "Linked GPUs are not currently supported for rendering";
+      LOG_IF(DEBUG1, num_uuids == 0) << "Unable to get UUID for EglDevice, skipping.";
+
+      if (num_uuids == 1) {
+        MAPD_CHECK_GL_ERROR(
+            gl::glGetUnsignedBytevEXT(gl::GL_DEVICE_UUID_EXT, info.uuid.data()));
+        // Cuda Id checks.
+#ifdef HAVE_CUDA
+        // Check if the device is cuda enabled. In cases where the the
+        // CUDA_VISIBLE_DEVICES environment variable has excluded a GPU:
+        // - the EGL_BAD_ATTRIBUTE error state will be set
+        // - eglQueryDeviceAttribEXT will return EGL_FALSE
+        // We can safely ignore that specific error and just check the returned
+        // EGLBoolean. If the function returns EGL_FALSE and EGL_BAD_ATTRIBUTE is not set
+        // check for any other errors to be safe
+        if (extension_funcs_.eglQueryDeviceAttribEXT(
+                egl_device, EGL_CUDA_DEVICE_NV, &info.cuda_handle) == EGL_TRUE) {
+          device_infos_.push_back({.device = info.device,
+                                   .uuid = info.uuid,
+                                   .cuda_handle = info.cuda_handle});
+        } else {
+          if (auto const err = eglGetError(); err == EGL_BAD_ATTRIBUTE) {
+            LOG(INFO) << "EglDevice " << info.uuid
+                      << " is not Cuda capable, likely due to use of the "
+                         "CUDA_VISIBLE_DEVICES environment variable.";
+          } else {
+            // Ensure no actual EGL error occured
+            checkEGLError("eglQueryDeviceAttribEXT", __FILE__, __LINE__);
+          }
+        }
+#else   // NO_CUDA
+        device_infos_.push_back({.device = info.device, .uuid = info.uuid});
+#endif  // HAVE_CUDA
+      }
+    }
+  }
+
+  LOG(INFO) << "Found " << device_infos_.size() << " valid Egl devices";
+  for (auto const& device : device_infos_) {
+    LOG(INFO) << "Cuda ID: " << device.cuda_handle << "  UUID: " << device.uuid;
+  }
 }
 
-DeviceContextUqPtr EglPlatform::_createDeviceContext(
+uint32_t EglPlatform::getNumGpus() const {
+  return static_cast<uint32_t>(device_infos_.size());
+}
+
+namespace {
+inline std::string to_string(const EglDeviceInfo& info) {
+  std::stringstream ss;
+  ss << "Cuda ID: " << info.cuda_handle << " UUID: " << info.uuid;
+  return ss.str();
+}
+}  // namespace
+
+DeviceContextUqPtr EglPlatform::createDeviceContext(
     const BaseDriver& driver,
-    const Settings::WindowSettings& windowSettings,
-    const Settings::RendererSettings& rendererSettings) {
+    const Settings::WindowSettings& window_settings,
+    const Settings::RendererSettings& renderer_settings) {
   // Get the deviceId from settings for now
-  // TODO(scb): device UUID
-  DeviceId gpuId = rendererSettings.getIntSetting(Settings::IntSetting::GPU_ID);
-  // create a "window" for the device
-  auto windowPtr =
-      std::make_shared<EglWindow>(windowSettings, _displayMgrPtr.get(), gpuId);
-  RUNTIME_EX_ASSERT(windowPtr != nullptr, "Failed to create EglWindow");
+  DeviceId gpu_id = renderer_settings.getIntSetting(Settings::IntSetting::GPU_ID);
+  auto device_itr = std::find_if(
+      device_infos_.begin(), device_infos_.end(), [&gpu_id](const EglDeviceInfo& info) {
+        return info.cuda_handle == gpu_id;
+      });
+  RUNTIME_EX_ASSERT(device_itr != device_infos_.end(), "Failed to find EglDeviceInfo");
+  RUNTIME_EX_ASSERT(device_itr->context == EGL_NO_CONTEXT,
+                    "Attempted to create EglContext when one already exists for device " +
+                        to_string(*device_itr));
 
-  // create the devicecontext
-  auto contextPtr = std::make_unique<EglContext>(driver, rendererSettings, gpuId);
-  RUNTIME_EX_ASSERT(contextPtr != nullptr, "Failed to create EglGLDeviceContext");
-  contextPtr->_createContext(windowPtr, _eglApiVersion, _openglApiVersion);
+  auto config_attributes = get_egl_config_attributes(device_itr->display);
+  createEglContext(*device_itr, config_attributes.data());
 
-  return contextPtr;
+  auto egl_context =
+      std::make_unique<EglContext>(driver, renderer_settings, *this, *device_itr);
+
+  RUNTIME_EX_ASSERT(egl_context,
+                    "Failed to create EglContext for device " + to_string(*device_itr));
+  return egl_context;
 }
 
 }  // namespace GL

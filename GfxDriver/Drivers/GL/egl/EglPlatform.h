@@ -1,62 +1,68 @@
-#ifndef GFXDRIVER_GL_EGL_EGLPLATFORM_H_
-#define GFXDRIVER_GL_EGL_EGLPLATFORM_H_
+#pragma once
+
+#include <functional>
+#include <memory>
+#include <vector>
+
+// glbinding MUST be included before egl
+#include <glbinding/Binding.h>
 
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
+#include <boost/noncopyable.hpp>
 
-#include "../../../Settings/WindowSettings.h"
-#include "../OpenGLDriver.h"
-#include "EglDisplayManager.h"
-#include "Types.h"
+#include "GfxDriver/Drivers/GL/OpenGLDriver.h"
+#include "GfxDriver/Settings/WindowSettings.h"
+#include "GfxDriver/uuid.h"
 
 namespace GfxDriver {
 namespace GL {
 
-struct EglDeviceInfo {
-  bool supportsDeviceEnumeration;
+class EglContext;
 
-  EglDeviceInfo();
-  uint32_t numDevices() const;
-  std::vector<EGLDeviceEXT> eglDevices;
+struct EglDeviceInfo {
+  EGLDeviceEXT device = nullptr;
+  UUID uuid;
+  EGLAttrib cuda_handle = INTPTR_MIN;
+  EGLDisplay display = EGL_NO_DISPLAY;
+  EGLConfig config = (EGLConfig)0;
+  EGLSurface surface = EGL_NO_SURFACE;
+  EGLContext context = EGL_NO_CONTEXT;
 };
 
-class EglPlatform {
+using EglOnFirstDeviceCB = std::function<void()>;
+
+class EglPlatform : boost::noncopyable {
  public:
   EglPlatform();
   ~EglPlatform();
 
-  EglPlatform(const EglPlatform&) = delete;
-  EglPlatform& operator=(const EglPlatform&) = delete;
-
  private:
-  EglDisplayManagerUqPtr _displayMgrPtr;
-  EglDeviceInfoShPtr _deviceInfoPtr;
+  std::vector<EglDeviceInfo> device_infos_;
 
-  MajorMinorPair _eglApiVersion;
-  MajorMinorPair _openglApiVersion;
-  uint32_t _deviceCreateCount;
+  struct {
+    PFNEGLQUERYDEVICESEXTPROC eglQueryDevicesEXT = nullptr;
+    PFNEGLGETPLATFORMDISPLAYEXTPROC eglGetPlatformDisplayEXT = nullptr;
+    PFNEGLQUERYDEVICEATTRIBEXTPROC eglQueryDeviceAttribEXT = nullptr;
+  } extension_funcs_;
 
-  EGLContext _initContext;
-  EGLDisplay _initDisplay;
+  uint32_t getNumGpus() const;
 
-  uint32_t _getNumGpus() const;
-  MajorMinorPair _getOpenGLVersion() const;
-
-  DeviceContextUqPtr _createDeviceContext(
+  DeviceContextUqPtr createDeviceContext(
       const BaseDriver& driver,
-      const Settings::WindowSettings& windowSettings,
-      const Settings::RendererSettings& rendererSettings);
+      const Settings::WindowSettings& window_settings,
+      const Settings::RendererSettings& renderer_settings);
 
-  // Create and activate a temporary EglContext for use in querying OpenGL
-  void _createInitContext(uint32_t startGpu);
-
-  // Destroy the temporary context
-  void _destroyInitContext();
+  // Loop over all the egl devices and create temp contexts for UUID retrieval
+  // and cuda device id pairing. The callback function will be called when
+  // the first context is active to enable the driver to query extensions
+  void enumerateDevices(EglOnFirstDeviceCB on_first_device_cb);
+  bool createEglContext(EglDeviceInfo& device_info, const EGLint config_attribs[]) const;
+  void destroyEglContext(EglDeviceInfo& device_info) const;
 
   friend class ::GfxDriver::GL::OpenGLDriver;
+  friend class ::GfxDriver::GL::EglContext;
 };
 
 }  // namespace GL
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_GL_EGL_EGLPLATFORM_H_

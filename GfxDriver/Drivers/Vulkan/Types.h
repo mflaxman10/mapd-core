@@ -10,7 +10,6 @@ namespace GfxDriver {
 namespace Vulkan {
 
 using NameVector = std::vector<const char*>;
-using UUID_t = uint8_t[VK_UUID_SIZE];
 
 class VulkanDriver;
 using VulkanDriverShPtr = std::shared_ptr<VulkanDriver>;

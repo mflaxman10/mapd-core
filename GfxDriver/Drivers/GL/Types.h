@@ -1,17 +1,15 @@
-#ifndef GFXDRIVER_GL_TYPES_H_
-#define GFXDRIVER_GL_TYPES_H_
+#pragma once
 
 #include <memory>
-#include "../../Types.h"
-#include "MapDGL.h"
+
+#include "GfxDriver/Drivers/GL/MapDGL.h"
+#include "GfxDriver/Types.h"
 
 namespace GfxDriver {
-
 namespace GL {
 
 class OpenGLContext;
 using OpenGLContextShPtr = std::shared_ptr<OpenGLContext>;
-using OpenGLContextWkPtr = std::weak_ptr<OpenGLContext>;
 
 class GLResourceManager;
 using GLResourceManagerUqPtr = std::unique_ptr<GLResourceManager>;
@@ -23,10 +21,5 @@ struct BaseTypeGL;
 using TypeGLUqPtr = std::unique_ptr<BaseTypeGL>;
 using TypeGLShPtr = std::shared_ptr<BaseTypeGL>;
 
-using MajorMinorPair = std::pair<int32_t, int32_t>;
-
 }  // namespace GL
-
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_GL_TYPES_H_

@@ -1,19 +1,20 @@
+#include <array>
+#include <string>
+
 #include <glbinding/Binding.h>
 #include <glbinding/gl/extension.h>
 #include <glbinding/gl/gl.h>
 
-#include <Shared/scope.h>
+#include "Shared/scope.h"
 
-#include "../../DeviceContext.h"
+#include "GfxDriver/DeviceContext.h"
+
 #include "MapDGL.h"
 #include "OpenGLDriver.h"
 #include "Resources/GLBufferLayout.h"
 #include "TypeGL.h"
 #include "Types.h"
 #include "egl/EglPlatform.h"
-
-#include <array>
-#include <string>
 
 using namespace gl;
 
@@ -25,9 +26,14 @@ struct extensionCapability {
   std::vector<std::string> extList;
 };
 
+// TODO: Decide if we are going to exclusively use UUID pairing with Cuda (dropping
+// support for Cuda Id). If so then we can drop the kDeviceUUID capability and move the
+// EXT_memory_object extension to the required extensions vector
+
 // clang-format off
 const std::vector<extensionCapability> extensionCapabilities{
     {DriverCapability::kSpirV, {"GL_ARB_gl_spirv", "GL_ARB_spirv_extensions"}},
+    {DriverCapability::kDeviceUUID, {"GL_EXT_memory_object"}},
     {DriverCapability::kNoError, {"GL_KHR_no_error"}},
     {DriverCapability::kPipelineStats, {"GL_ARB_pipeline_statistics_query"}},
     {DriverCapability::kShaderAtomicCounter, {"GL_ARB_shader_atomic_counter_ops"}},
@@ -44,32 +50,28 @@ std::vector<std::string> getRequiredExtensions() {
 OpenGLDriver::OpenGLDriver(uint32_t startGpu) {
   _platformPtr = std::make_unique<EglPlatform>();
   CHECK(_platformPtr);
-
   _initializePlatform(startGpu);
-
   GLBaseBufferLayout::initializeAttributeTypes();
-
-  // Check OpenGL version >= 4.5
-  MajorMinorPair gl_vers = _platformPtr->_getOpenGLVersion();
-  RUNTIME_EX_ASSERT(gl_vers.first == 4,
-                    "OpenGL version 4.x required. Current major version: " +
-                        std::to_string(gl_vers.first));
-  RUNTIME_EX_ASSERT(
-      gl_vers.second >= 5,
-      "OpenGL versions earlier than 4.5 are not supported. Current OpenGL version: " +
-          std::to_string(gl_vers.first) + "." + std::to_string(gl_vers.second));
-
-  // TODO(scb): driver profiling API. This should include the Vulkan / GL 4.6
-  // pipeline stats and the GLProfiler class (updated to support vulkan).
-  // enableProfiling();
 }
 
 OpenGLDriver::~OpenGLDriver() {}
 
 void OpenGLDriver::_initializePlatform(uint32_t startGpu) {
-  _platformPtr->_createInitContext(startGpu);
-  ScopeGuard const initContextGuard = [&] { _platformPtr->_destroyInitContext(); };
-  _initExtensionsAndCapabilities();
+  _platformPtr->enumerateDevices([this] {
+    const char* opengl_version =
+        (const char*)MAPD_CHECK_GL_ERROR(glGetString(GL_VERSION));
+    if (opengl_version) {
+      int32_t major, minor;
+      sscanf(opengl_version, "%d.%d", &major, &minor);
+      RUNTIME_EX_ASSERT(major >= 4 && minor >= 6,
+                        "OpenGL version 4.6 required. Current OpenGL version: " +
+                            std::to_string(major) + "." + std::to_string(minor));
+
+      LOG(INFO) << "OpenGL Version: " << major << "." << minor;
+
+      _initExtensionsAndCapabilities();
+    }
+  });
 }
 
 bool OpenGLDriver::queryCapability(const DriverCapability cap) const {
@@ -77,7 +79,7 @@ bool OpenGLDriver::queryCapability(const DriverCapability cap) const {
 }
 
 uint32_t OpenGLDriver::getNumGpus() const {
-  return _platformPtr->_getNumGpus();
+  return _platformPtr->getNumGpus();
 }
 
 bool OpenGLDriver::_supportsGLExtension(const std::string& extStr) const {
@@ -92,7 +94,7 @@ DeviceContextUqPtr OpenGLDriver::_createDeviceContext(
     const BaseDriver& driver,
     const Settings::WindowSettings& windowSettings,
     const Settings::RendererSettings& rendererSettings) {
-  return _platformPtr->_createDeviceContext(driver, windowSettings, rendererSettings);
+  return _platformPtr->createDeviceContext(driver, windowSettings, rendererSettings);
 }
 
 void OpenGLDriver::_initExtensionsAndCapabilities() {
@@ -138,8 +140,8 @@ void OpenGLDriver::_initExtensionsAndCapabilities() {
   } else {
     LOG(WARNING)
         << "The current OpenGL driver does not support the required OpenGL-Spirv "
-           "extension, using fallback option. Please contact OmniSci support for further "
-           "troubleshooting.";
+           "extension, using fallback option. Please contact OmniSci support for "
+           "further troubleshooting.";
   }
 
   // Build the extension string to prepend to the GLSL shaders
@@ -150,8 +152,7 @@ void OpenGLDriver::_initExtensionsAndCapabilities() {
              _supportsGLExtension("GL_ARB_gpu_shader_int64")) {
     _shaderExtensionStr =
         "#extension GL_ARB_gpu_shader5 : enable\n#extension GL_ARB_gpu_shader_int64 : "
-        "enable\n#define "
-        "EXT_GL_ARB_gpu_shader5 1\n";
+        "enable\n#define EXT_GL_ARB_gpu_shader5 1\n";
   } else if (_supportsGLExtension("GL_AMD_gpu_shader_int64")) {
     _shaderExtensionStr =
         "#extension GL_AMD_gpu_shader_int64 : enable\n#define "

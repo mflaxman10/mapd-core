@@ -142,7 +142,6 @@ void RenderCmdQueue::_start() {
     }
     _addFinishedCommand(cmd);
   }
-  LOG(INFO) << "Render thread exited normally";
   _alive = false;
 }
 

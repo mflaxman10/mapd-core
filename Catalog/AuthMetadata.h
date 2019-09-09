@@ -34,6 +34,8 @@ struct AuthMetadata {
   std::string samlIdpMetadataFile;
   std::string samlSpTargetUrl;
   bool samlSyncRoles;
+  bool samlSignedResponse;
+  bool samlSignedAssertion;
 #endif /* HAVE_SAML */
 #if defined(OMNISCI_KRB5) && defined(MAPD_EDITION_EE)
   std::string krb5ServiceName;

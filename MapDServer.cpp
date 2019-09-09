@@ -747,6 +747,14 @@ void MapDProgramOptions::fillOptions() {
       "saml-sync-roles",
       po::value<bool>(&authMetadata.samlSyncRoles)->default_value(false),
       "Enable mapping of SAML groups to OmniSci roles. Enterprise only.");
+  help_desc.add_options()(
+      "saml-signed-response",
+      po::value<bool>(&authMetadata.samlSignedResponse)->default_value(true),
+      "Are SAML responses signed by IdP? Enterprise only.");
+  help_desc.add_options()(
+      "saml-signed-assertion",
+      po::value<bool>(&authMetadata.samlSignedAssertion)->default_value(true),
+      "Are SAML assertions signed by IdP? Enterprise only.");
 #endif  // HAVE_SAML
 #if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
   help_desc.add_options()("krb5-service-name",

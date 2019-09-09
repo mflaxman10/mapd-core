@@ -171,20 +171,32 @@ bool SamlServer::authenticate_user(std::string& user_name,
                  << "\nGot: " << response->getIssuer();
       return false;
     }
-
-    // validate signatures
-    if (!assertion->getSignature() || !response->getSignature()) {
-      LOG(ERROR) << "Error validationg SAML response. Either the response or the "
-                    "assertion is not signed";
-      return false;
-    }
     try {
+      // check signatures for Response and/or Assertion, if configured
       SignatureProfileValidator spv;
-      spv.validateSignature(*assertion->getSignature());
-      spv.validateSignature(*response->getSignature());
       xmlsignature::SignatureValidator sv(credential_);
-      sv.validate(assertion->getSignature());
-      sv.validate(response->getSignature());
+      if (authMetadata_->samlSignedAssertion) {
+        if (auto* signature = assertion->getSignature()) {
+          spv.validateSignature(*signature);
+          sv.validate(signature);
+        } else {
+          LOG(ERROR) << "Error validationg SAML response: assertions should be signed";
+          return false;
+        }
+      }
+      if (authMetadata_->samlSignedResponse) {
+        if (auto* signature = response->getSignature()) {
+          spv.validateSignature(*signature);
+          sv.validate(signature);
+        } else {
+          LOG(ERROR) << "Error validationg SAML response: it should be signed";
+          return false;
+        }
+      }
+      if (auto* signature = response->getSignature()) {
+        spv.validateSignature(*signature);
+        sv.validate(signature);
+      }
     } catch (const XMLToolingException& e) {
       LOG(ERROR) << "Error validationg SAML response. " << e.what();
       return false;
@@ -198,13 +210,13 @@ bool SamlServer::authenticate_user(std::string& user_name,
                                                    ->getSubjectConfirmations()
                                                    .front()
                                                    ->getSubjectConfirmationData());
-    if (data && time(0) > data->getNotOnOrAfterEpoch()) {
+    if (data && time(nullptr) > data->getNotOnOrAfterEpoch()) {
       LOG(ERROR) << "Error validationg SAML response. It is no longer valid";
       return false;
     }
 
     policy_->reset();
-    policy_->setTime(time(0));
+    policy_->setTime(time(nullptr));
     policy_->evaluate(*assertion);
 
     char* name = XMLString::transcode(assertion->getSubject()->getNameID()->getName());

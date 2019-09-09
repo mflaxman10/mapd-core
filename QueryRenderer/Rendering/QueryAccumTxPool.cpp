@@ -39,7 +39,7 @@ QueryAccumTxPool::QueryAccumTxPool(const size_t start_tx_width,
                                    const size_t start_tx_height,
                                    const DeviceContext& deviceContext,
                                    QueryRenderCompositor* compositorPtr,
-                                   ShaderManager& shaderMgr)
+                                   const ShaderManager& shaderMgr)
     : _tx_width(start_tx_width)
     , _tx_height(start_tx_height)
     , _deviceContext(deviceContext)

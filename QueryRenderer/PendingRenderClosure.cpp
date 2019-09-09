@@ -22,11 +22,11 @@ PendingRenderClosure::PendingRenderClosure(const int64_t id,
     , render_info_(std::move(render_info))
     , query_parse_cb_(query_parse_cb)
     , query_exec_cb_(query_exec_cb)
-    , render_lock_(new std::lock_guard<std::mutex>(render_manager->_renderMtx)) {
+    , render_lock_(new std::lock_guard<std::mutex>(render_manager->render_mutex_)) {
   CHECK(render_manager_ && render_info_);
   CHECK(render_info_->render_session);
   leaf_render_cleanup_.reset(new ScopeGuard([this] {
-    render_manager_->_cleanupDistributedRender(*render_info_->render_session);
+    render_manager_->cleanupDistributedRender(*render_info_->render_session);
   }));
 
   auto my_parse_cb = [&](auto&&... args) {
@@ -41,14 +41,14 @@ PendingRenderClosure::PendingRenderClosure(const int64_t id,
                           std::forward<decltype(args)>(args)...);
   };
 
-  render_manager_->_setDistributedExecutionParamsInternal(render_info_->render_session,
-                                                          ra_executor_->getExecutor(),
-                                                          my_parse_cb,
-                                                          my_exec_cb,
-                                                          render_timer_,
-                                                          node_idx_,
-                                                          true,
-                                                          false);
+  render_manager_->setDistributedExecutionParamsInternal(render_info_->render_session,
+                                                         ra_executor_->getExecutor(),
+                                                         my_parse_cb,
+                                                         my_exec_cb,
+                                                         render_timer_,
+                                                         node_idx_,
+                                                         true,
+                                                         false);
 }
 
 int64_t PendingRenderClosure::getId() const {
@@ -58,20 +58,20 @@ int64_t PendingRenderClosure::getId() const {
 ExecuteStepResult PendingRenderClosure::executeNextStep(const AggDataMap& merged_data) {
   std::lock_guard<std::mutex> current_step_lock(current_step_mutex_);
 
-  render_manager_->_setDistributedMergeData(*render_info_->render_session, merged_data);
+  render_manager_->setDistributedMergeData(*render_info_->render_session, merged_data);
   if (!parsed_) {
-    render_manager_->_executeDistributedParseInternal(
+    render_manager_->executeDistributedParseInternal(
         *render_info_->render_session, vega_json_, render_info_.get(), render_timer_);
     parsed_ = true;
   }
 
   CHECK(parsed_);
   auto merge_data =
-      render_manager_->_getDistributedMergeData(*render_info_->render_session);
+      render_manager_->getDistributedMergeData(*render_info_->render_session);
   if (merge_data.size()) {
     return {std::move(merge_data), RenderRequestInfo()};
   }
-  auto render_data = render_manager_->_executeDistributedRenderInternal(
+  auto render_data = render_manager_->executeDistributedRenderInternal(
       *render_info_->render_session, render_timer_);
 
   return {AggDataMap(), std::move(render_data)};

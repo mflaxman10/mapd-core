@@ -8,6 +8,7 @@
 #ifdef HAVE_RENDERING
 #include <QueryRenderer/Data/Utils.h>
 #include <QueryRenderer/PendingRenderClosure.h>
+#include <QueryRenderer/QueryDataLayout.h>
 #include <QueryRenderer/QueryRenderManager.h>
 #include <QueryRenderer/ThriftUtils.h>
 #include <QueryRenderer/Utils/StringUtils.h>
@@ -1324,7 +1325,7 @@ void MapDRenderHandler::get_result_row_for_pixel(
 
       if (isCache) {
         if (leaf_aggregator.leafCount() > 0 &&
-            node_idx != ::QueryRenderer::QueryRenderManager::AGGREGATOR_NODE_IDX) {
+            node_idx != ::QueryRenderer::QueryRenderManager::kAggregatorNodeIndex) {
 #ifdef MAPD_EDITION_EE
           // We've hit a pixel that was rendered by a leaf, so redistribute the hit-test
           // to that leaf
@@ -1750,7 +1751,8 @@ void MapDRenderHandler::get_result_row_for_pixel(
                        "index: "
                     << node_idx << ", number of leaves: " << leaf_aggregator.leafCount()
                     << ", cached sql: \"" << query_str << "\". Is aggregator node? "
-                    << (node_idx == QueryRenderer::QueryRenderManager::AGGREGATOR_NODE_IDX
+                    << (node_idx ==
+                                QueryRenderer::QueryRenderManager::kAggregatorNodeIndex
                             ? "true"
                             : "false");
                 tmpResult = execute_query_on_leaf(hittest_query_str, node_idx);

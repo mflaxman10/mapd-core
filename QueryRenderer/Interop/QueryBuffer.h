@@ -59,11 +59,6 @@ struct LineTableDataInfo {
   LineTableDataInfo() : numVerts(0), numIndices(0), numLineSegments(0), numDataBytes(0) {}
 };
 
-// extra data passed to poly cache
-using RowsAndPolysPerRenderGroup = std::map<int, std::pair<int, int>>;
-using RowsAndPolysPerRenderGroupUqPtr = std::unique_ptr<RowsAndPolysPerRenderGroup>;
-using FirstVertPerRow = std::vector<size_t>;
-
 class QueryBuffer {
  public:
   enum class BufType { QUERY_BUFFER = 0, QUERY_RESULT_BUFFER };

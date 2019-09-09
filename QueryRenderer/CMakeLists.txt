@@ -18,8 +18,11 @@ set(QUERY_RENDERER_SOURCES
   JSONRefObject.cpp
   RenderCmdQueue.cpp
   RenderSession.cpp
+  RenderSessionMgr.cpp
   ResourceTracking.cpp
 
+  Cache/LineMgr.cpp
+  Cache/PolyMgr.cpp
   Cache/PolyCache.cpp
   Cache/ResultCache.cpp
   Cache/RowIdHitTestOffsetData.cpp

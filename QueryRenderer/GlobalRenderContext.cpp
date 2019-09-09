@@ -37,12 +37,14 @@ inline size_t getDefaultHeight() {
 }  // namespace
 
 GlobalRenderContext::GlobalRenderContext(const QueryRenderManager& qrm,
+                                         const GfxDriver::ShaderManager& shader_mgr,
                                          const int32_t numGpus,
                                          const int32_t startGpu,
                                          const size_t renderMemBytes,
                                          const size_t renderPolyCacheBytes,
                                          const uint32_t numSamples)
     : render_mgr_(qrm)
+    , shader_mgr_(shader_mgr)
     , query_result_cache_(std::make_unique<QueryResultCache>())
     , num_gpus_(numGpus)
     , start_gpu_(startGpu)
@@ -137,10 +139,9 @@ void GlobalRenderContext::init(GfxDriver::DriverInstance& gfxDriver) {
 
     window_settings.setStrSetting(StrSetting::NAME, window_name + std::to_string(i));
     renderer_settings.setIntSetting(IntSetting::GPU_ID, i);
-    auto& shader_mgr = render_mgr_.getShaderManager();
     auto itr = gpu_data_map_.insert(std::make_unique<RootPerGpuData>(
-        gfxDriver.createDeviceContext(window_settings, renderer_settings, shader_mgr),
-        shader_mgr));
+        gfxDriver.createDeviceContext(window_settings, renderer_settings, shader_mgr_),
+        shader_mgr_));
 
     auto& device_context = itr.first->get()->getDeviceContext();
     ctx_guard.activate(&device_context);
@@ -230,7 +231,7 @@ void GlobalRenderContext::initCachesAndResources() {
 
     gpu_data->smaaPassPtr = std::make_unique<QueryRenderSMAAPass>(
         device_context,
-        render_mgr_.getShaderManager(),
+        shader_mgr_,
         default_width,
         default_height,
         num_samples_,
@@ -319,6 +320,34 @@ GpuId GlobalRenderContext::getStartGpuId() const {
   return in_order[0]->getGpuId();
 }
 
+bool GlobalRenderContext::isGpuIdValid(GpuId gpu_id) const {
+  return gpu_data_map_.find(gpu_id) != gpu_data_map_.end();
+}
+
+RootPerGpuData& GlobalRenderContext::getGpuData(GpuId gpu_id) const {
+  auto itr = gpu_data_map_.find(gpu_id);
+  CHECK(itr != gpu_data_map_.end());
+  return *(itr->get());
+}
+
+GpuId GlobalRenderContext::getGpuId(size_t gpu_index) const {
+  const auto& in_order = gpu_data_map_.get<inorder>();
+  RUNTIME_EX_ASSERT(gpu_index < in_order.size(),
+                    "GlobalRenderContext::getGpuId(): Invalid gpu index " +
+                        std::to_string(gpu_index) + ". There are only " +
+                        std::to_string(in_order.size()) + " gpus available.");
+  return in_order[gpu_index]->getGpuId();
+}
+
+RootPerGpuData& GlobalRenderContext::getGpuDataFromIndex(size_t gpu_index) const {
+  const auto& in_order = gpu_data_map_.get<inorder>();
+  RUNTIME_EX_ASSERT(gpu_index < in_order.size(),
+                    "GlobalRenderContext::getGpuId(): Invalid gpu index " +
+                        std::to_string(gpu_index) + ". There are only " +
+                        std::to_string(in_order.size()) + " gpus available.");
+  return *in_order[gpu_index];
+}
+
 // TODO(scb): A node is either the aggregator or a leaf, but we treat this state as
 // if it was configurable per render session. We need to move the aggregator flag
 // checks out of QueryRendererContext and into global configuration state.
@@ -333,8 +362,8 @@ DistributedRenderBufferCompositor* GlobalRenderContext::getDistributedCompositor
     auto gpu_data_itr = gpu_data_map_.begin();
     auto fbo = (*gpu_data_itr)->getRenderFramebuffer();
     CHECK(fbo->getNumSamples() == 4);  // until [BE-3318] is done
-    distributed_compositor_ = std::make_unique<DistributedRenderBufferCompositor>(
-        *fbo, render_mgr_.getShaderManager());
+    distributed_compositor_ =
+        std::make_unique<DistributedRenderBufferCompositor>(*fbo, shader_mgr_);
     CHECK(distributed_compositor_);
   }
   return distributed_compositor_.get();
@@ -348,7 +377,7 @@ GpuId GlobalRenderContext::getCompositorGpuId() const {
 }
 
 const GfxDriver::ShaderManager& GlobalRenderContext::getShaderManager() const {
-  return render_mgr_.getShaderManager();
+  return shader_mgr_;
 }
 
 const QueryRenderer& GlobalRenderContext::getRenderer() const {

@@ -20,8 +20,9 @@
 #include "Shared/Logger.h"
 
 #ifdef HAVE_RENDERING
-#include <QueryRenderer/QueryDataLayout.h>
-#include <QueryRenderer/QueryRenderManager.h>
+#include "QueryRenderer/Interop/CudaHandle.h"
+#include "QueryRenderer/QueryDataLayout.h"
+#include "QueryRenderer/QueryRenderManager.h"
 #endif  // HAVE_RENDERING
 
 OutOfRenderMemory::OutOfRenderMemory(const size_t device_id,

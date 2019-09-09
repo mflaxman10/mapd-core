@@ -1,5 +1,4 @@
-#ifndef QUERYRENDERER_RENDERSESSION_H_
-#define QUERYRENDERER_RENDERSESSION_H_
+#pragma once
 
 #include <memory>
 
@@ -35,5 +34,3 @@ size_t hash_value(const RenderSession& render_session);
 std::ostream& operator<<(std::ostream& os, const RenderSession& render_session);
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_RENDERSESSION_H_

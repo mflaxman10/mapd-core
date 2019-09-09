@@ -5,6 +5,7 @@
 #include "../Data/QueryPolyDataTable.h"
 #include "../Scales/BaseScale.h"
 #include "BaseMark.h"
+#include "QueryRenderer/GlobalRenderContext.h"
 #include "Shared/sqltypes.h"
 #include "Utils.h"
 

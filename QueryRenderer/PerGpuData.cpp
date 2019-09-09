@@ -1,5 +1,6 @@
 #include "PerGpuData.h"
-#include <GfxDriver/Drivers/GL/OpenGLContext.h>
+
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "Rendering/DistributedRenderBufferCompositor.h"
 #include "Rendering/QueryAccumTxPool.h"
 #include "Rendering/QueryFramebuffer.h"
@@ -9,8 +10,8 @@
 
 namespace QueryRenderer {
 
-RootPerGpuData::RootPerGpuData(::GfxDriver::DeviceContextUqPtr&& deviceContext,
-                               ::GfxDriver::ShaderManager& shaderMgr)
+RootPerGpuData::RootPerGpuData(GfxDriver::DeviceContextUqPtr&& deviceContext,
+                               const GfxDriver::ShaderManager& shaderMgr)
     : deviceContextPtr(std::move(deviceContext)), _shaderMgr(shaderMgr) {}
 
 RootPerGpuData::~RootPerGpuData() {
@@ -244,14 +245,6 @@ void BasePerGpuData::resize(const uint32_t width,
                             QueryRenderCompositor* compositorPtr,
                             DistributedRenderBufferCompositor* distCompPtr) {
   rootPerGpuData.resize(width, height, compositorPtr, distCompPtr);
-}
-
-QueryFramebuffer* BasePerGpuData::getRenderFramebuffer() const {
-  return rootPerGpuData.getRenderFramebuffer();
-}
-
-QueryFramebuffer* BasePerGpuData::getAntiAliasingFramebuffer() const {
-  return rootPerGpuData.getAntiAliasingFramebuffer();
 }
 
 QueryIdMapPixelBufferUIntWkPtr BasePerGpuData::getInactiveRowIdMapPbo(uint32_t width,

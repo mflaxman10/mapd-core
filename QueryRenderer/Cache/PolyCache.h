@@ -1,5 +1,4 @@
-#ifndef QUERYRENDERER_CACHE_POLYCACHE_H_
-#define QUERYRENDERER_CACHE_POLYCACHE_H_
+#pragma once
 
 #include <memory>
 #include <string>
@@ -272,5 +271,3 @@ class SqlPolyQueryCacheMap {
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_CACHE_POLYCACHE_H_

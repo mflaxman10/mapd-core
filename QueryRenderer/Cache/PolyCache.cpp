@@ -8,9 +8,9 @@ namespace QueryRenderer {
 
 namespace {
 template <typename T1, typename T2>
-void inactivateBuffer(QueryBufferPool<T1>& bufferPool,
-                      std::shared_ptr<T2>& buffer,
-                      const bool deleteRsrc) {
+void inactivate_buffer(QueryBufferPool<T1>& bufferPool,
+                       std::shared_ptr<T2>& buffer,
+                       const bool deleteRsrc) {
   std::weak_ptr<T1> wkptr = std::dynamic_pointer_cast<T1>(buffer);
   buffer = nullptr;
   if (deleteRsrc) {
@@ -39,32 +39,32 @@ size_t SqlPolyQueryCacheMap::inactivatePolyDataTableCaches(
     // the per-sql vbo, then we know this particular set of cached buffers is the per-sql
     // way, so delete the vbo here.
     num_bytes += cacheBuffers.vbo->getNumUsedBytes();
-    inactivateBuffer(
+    inactivate_buffer(
         root_per_gpu_data.getVboBufferPool(), cacheBuffers.vbo, deleteResource);
   }
   if (cacheBuffers.ssbo) {
     num_bytes += cacheBuffers.ssbo->getNumUsedBytes();
-    inactivateBuffer(
+    inactivate_buffer(
         root_per_gpu_data.getSsboBufferPool(), cacheBuffers.ssbo, deleteResource);
   }
 
   if (cacheBuffers.ivbo_lines) {
     num_bytes += cacheBuffers.ivbo_lines->getNumUsedBytes();
-    inactivateBuffer(
+    inactivate_buffer(
         root_per_gpu_data.getIndVboBufferPool(), cacheBuffers.ivbo_lines, deleteResource);
   }
 
   if (cacheBuffers.ivbo_polys) {
     num_bytes += cacheBuffers.ivbo_polys->getNumUsedBytes();
-    inactivateBuffer(
+    inactivate_buffer(
         root_per_gpu_data.getIndVboBufferPool(), cacheBuffers.ivbo_polys, deleteResource);
   }
 
   if (cacheBuffers.ivbo_bounds) {
     num_bytes += cacheBuffers.ivbo_bounds->getNumUsedBytes();
-    inactivateBuffer(root_per_gpu_data.getIndVboBufferPool(),
-                     cacheBuffers.ivbo_bounds,
-                     deleteResource);
+    inactivate_buffer(root_per_gpu_data.getIndVboBufferPool(),
+                      cacheBuffers.ivbo_bounds,
+                      deleteResource);
   }
 
   return num_bytes;
@@ -100,9 +100,9 @@ size_t SqlPolyQueryCacheMap::inactivatePolyVertCache(
 
   if (polyVertCache.vbo && polyVertCache.vbo.use_count() == 2) {
     num_bytes += polyVertCache.vbo->getNumUsedBytes();
-    inactivateBuffer(gpuData.getRootPerGpuData().getVboBufferPool(),
-                     polyVertCache.vbo,
-                     deleteResource);
+    inactivate_buffer(gpuData.getRootPerGpuData().getVboBufferPool(),
+                      polyVertCache.vbo,
+                      deleteResource);
   }
 
   return num_bytes;
@@ -331,7 +331,7 @@ struct UpdateBufferCache : public AbstractBufferCache {
   void rebuild() final { buffer->rebuild(num_bytes); }
   void release() final {
     if (buffer) {
-      inactivateBuffer(buffer_pool, buffer, true);
+      inactivate_buffer(buffer_pool, buffer, true);
       buffer.reset();
     }
   }
@@ -343,7 +343,7 @@ struct UpdateBufferCache : public AbstractBufferCache {
 template <>
 void UpdateBufferCache<QueryResultShaderStorageBuffer>::release() {
   if (buffer) {
-    inactivateBuffer(buffer_pool, buffer, true);
+    inactivate_buffer(buffer_pool, buffer, true);
     buffer.reset();
     sql_poly_cache->unsetSsboLayout();
   }

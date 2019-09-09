@@ -33,7 +33,7 @@ using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 
 DistributedRenderBufferCompositor::DistributedRenderBufferCompositor(
     QueryFramebuffer& framebuffer,
-    ShaderManager& shaderMgr)
+    const ShaderManager& shaderMgr)
     : _framebuffer(framebuffer)
     , _shaderMgr(shaderMgr)
     , _rgbaTextureArray(nullptr)

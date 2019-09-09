@@ -19,6 +19,8 @@
 #include "../../JsonAccessors.h"
 
 #ifdef HAVE_RENDERING
+#include <QueryRenderer/Cache/LineMgr.h>
+#include <QueryRenderer/Cache/PolyMgr.h>
 #include <QueryRenderer/Data/Utils.h>
 #include <QueryRenderer/QueryDataLayout.h>
 #include <QueryRenderer/QueryRenderManager.h>
@@ -1003,19 +1005,20 @@ std::shared_ptr<ResultSet> Executor::renderLinesNonInSitu(
            ::QueryRenderer::QueryDataLayout::AliasInfo("y", SQLTypeInfo(kDOUBLE, true))},
           vertex_layout));
 
-  render_manager_->bufferLineData(vega_data_table_name,
-                                  lineDrawBufferDataVec,
-                                  vertex_layout,
-                                  data_query_result.data,
-                                  data_query_result.num_data_bytes,
-                                  lineByteData,
-                                  indvboData,
-                                  indiboData,
-                                  data_query_result.render_data_layout,
-                                  vertLayout,
-                                  use_index_buffer,
-                                  DefaultNumBytesPerColumnType,
-                                  gpu_idx);
+  auto& line_mgr = render_manager_->getLineMgr();
+  line_mgr.bufferLineData(vega_data_table_name,
+                          lineDrawBufferDataVec,
+                          vertex_layout,
+                          data_query_result.data,
+                          data_query_result.num_data_bytes,
+                          lineByteData,
+                          indvboData,
+                          indiboData,
+                          data_query_result.render_data_layout,
+                          vertLayout,
+                          use_index_buffer,
+                          DefaultNumBytesPerColumnType,
+                          gpu_idx);
 
   render_query_data->setQueryVboLayout(vertLayout);
   render_query_data->setQuerySsboLayout(data_query_result.render_data_layout);
@@ -1030,7 +1033,7 @@ std::shared_ptr<ResultSet> Executor::renderLinesNonInSitu(
 
 #ifdef HAVE_RENDERING
 namespace {
-void renderLegacyPolygonsNonInsitu(::QueryRenderer::QueryRenderManager& render_manager,
+void renderLegacyPolygonsNonInsitu(QueryRenderer::PolyMgr& poly_mgr,
                                    const std::string& queryStr,
                                    const std::shared_ptr<ResultSet>& rows,
                                    const Catalog_Namespace::SessionInfo& session,
@@ -1044,7 +1047,7 @@ void renderLegacyPolygonsNonInsitu(::QueryRenderer::QueryRenderManager& render_m
   }
 
   // which GPU are we rendering on?
-  const int gpuId = render_manager.getPolyCacheGpuIdx(poly_table_name);
+  const int gpuId = poly_mgr.getPolyCacheGpuIdx(poly_table_name);
 
   // the poly column prefix
   // default, but override from Vega
@@ -1149,7 +1152,7 @@ void renderLegacyPolygonsNonInsitu(::QueryRenderer::QueryRenderManager& render_m
 
   bool bHaveNewVertexData = false;
 
-  if (!render_manager.hasPolyTableGpuCache(poly_table_name, gpuId)) {
+  if (!poly_mgr.hasPolyTableGpuCache(poly_table_name, gpuId)) {
     //
     // nothing for this table and GPU in the cache
     // do full build
@@ -1671,7 +1674,7 @@ void renderLegacyPolygonsNonInsitu(::QueryRenderer::QueryRenderManager& render_m
     // use the one already cached for this table & GPU
     // @TODO this should be only per table, not per table/query
     firstVertPerRowPtr =
-        &(render_manager.getPolyTableCacheFirstVertPerRow(poly_table_name, gpuId));
+        &(poly_mgr.getPolyTableCacheFirstVertPerRow(poly_table_name, gpuId));
   }
   CHECK(firstVertPerRowPtr);
   CHECK(firstVertPerRowPtr->size() == table_count);
@@ -1831,21 +1834,21 @@ void renderLegacyPolygonsNonInsitu(::QueryRenderer::QueryRenderManager& render_m
                                                          SQLTypeInfo(kDOUBLE, true))}));
 
     // create the cache
-    render_manager.createPolyTableCache(poly_table_name,
-                                        queryStr,
-                                        rows,
-                                        render_query_data.row_set_mem_owner,
-                                        render_query_data.couldRunInSitu(),
-                                        gpuId,
-                                        polyByteData,
-                                        vertLayout,
-                                        true);
+    poly_mgr.createPolyTableCache(poly_table_name,
+                                  queryStr,
+                                  rows,
+                                  render_query_data.row_set_mem_owner,
+                                  render_query_data.couldRunInSitu(),
+                                  gpuId,
+                                  polyByteData,
+                                  vertLayout,
+                                  true);
 
     // attach these also (separate API now to support in-situ mode where all this
     // happens in a different order)
-    render_manager.setPolyTableCacheRowsAndPolysPerRenderGroup(
+    poly_mgr.setPolyTableCacheRowsAndPolysPerRenderGroup(
         poly_table_name, queryStr, gpuId, std::move(rowsAndPolysPerRenderGroup));
-    render_manager.setPolyTableCacheFirstVertPerRow(
+    poly_mgr.setPolyTableCacheFirstVertPerRow(
         poly_table_name,
         gpuId,
         std::move(firstVertPerRow));  // firstVertPerRow emptied by this
@@ -1856,49 +1859,49 @@ void renderLegacyPolygonsNonInsitu(::QueryRenderer::QueryRenderManager& render_m
     STOP_RENDERER_TIMER(cache_create_timer, nullptr, INFO, "    cache create");
 
     START_RENDERER_TIMER(vertex_data_push_timer);
-    render_manager.bufferPolyTableCacheVertexData(
+    poly_mgr.bufferPolyTableCacheVertexData(
         poly_table_name, queryStr, gpuId, vertexData, polyByteData.numVertBytes);
     STOP_RENDERER_TIMER(vertex_data_push_timer, nullptr, INFO, "    vertex data push");
 
   } else {
     START_RENDERER_TIMER(cache_update_timer);
-    render_manager.updatePolyTableCache(poly_table_name,
-                                        queryStr,
-                                        rows,
-                                        render_query_data.row_set_mem_owner,
-                                        render_query_data.couldRunInSitu(),
-                                        gpuId,
-                                        polyByteData,
-                                        nullptr,
-                                        true);
-    render_manager.setPolyTableCacheRowsAndPolysPerRenderGroup(
+    poly_mgr.updatePolyTableCache(poly_table_name,
+                                  queryStr,
+                                  rows,
+                                  render_query_data.row_set_mem_owner,
+                                  render_query_data.couldRunInSitu(),
+                                  gpuId,
+                                  polyByteData,
+                                  nullptr,
+                                  true);
+    poly_mgr.setPolyTableCacheRowsAndPolysPerRenderGroup(
         poly_table_name, queryStr, gpuId, std::move(rowsAndPolysPerRenderGroup));
     STOP_RENDERER_TIMER(cache_update_timer, nullptr, INFO, "    cache update");
 
     auto cachedLayoutInfo =
-        render_manager.getPolyTableCacheLayoutInfo(poly_table_name, queryStr);
+        poly_mgr.getPolyTableCacheLayoutInfo(poly_table_name, queryStr);
     CHECK(cachedLayoutInfo.vboLayout);
     render_query_data.setQueryVboLayout(cachedLayoutInfo.vboLayout);
   }
 
   START_RENDERER_TIMER(rendering_data_push_timer);
-  render_manager.bufferPolyTableCacheDrawData(poly_table_name,
-                                              queryStr,
-                                              gpuId,
-                                              lineDrawData,
-                                              polyDrawData,
-                                              boundsDrawData,
-                                              polyByteData);
-  render_manager.bufferPolyTableCachePerRowData(poly_table_name,
-                                                queryStr,
-                                                gpuId,
-                                                data_query_result.data,
-                                                polyByteData.numDataBytes);
+  poly_mgr.bufferPolyTableCacheDrawData(poly_table_name,
+                                        queryStr,
+                                        gpuId,
+                                        lineDrawData,
+                                        polyDrawData,
+                                        boundsDrawData,
+                                        polyByteData);
+  poly_mgr.bufferPolyTableCachePerRowData(poly_table_name,
+                                          queryStr,
+                                          gpuId,
+                                          data_query_result.data,
+                                          polyByteData.numDataBytes);
   STOP_RENDERER_TIMER(
       rendering_data_push_timer, nullptr, INFO, "    rendering data push");
 
   // unmap any buffers that may have been mapped to CUDA
-  render_manager.releasePolyTableCacheForRendering(
+  poly_mgr.releasePolyTableCacheForRendering(
       poly_table_name, queryStr, gpuId, data_query_result.render_data_layout);
 
   // update the render query data
@@ -2669,12 +2672,12 @@ class PolyResultBufferInfo {
            static_cast<ssize_t>(ssbo_align_bytes * stage1_row_count)});
 
       // create the in-situ buffers
-      buffer_ptrs = render_manager.createPolyTableInSituBuffers(
+      auto& poly_mgr = render_manager.getPolyMgr();
+      buffer_ptrs = poly_mgr.createPolyTableInSituBuffers(
           vega_data_table_name, gpu_idx, polyByteData);
 
       // switch the buffers we just created to CUDA mode and get their handles
-      cuda_handles =
-          render_manager.getPolyTableInSituBuffersCudaHandles(buffer_ptrs, gpu_idx);
+      cuda_handles = poly_mgr.getPolyTableInSituBuffersCudaHandles(buffer_ptrs, gpu_idx);
     }
   }
 
@@ -2765,19 +2768,21 @@ class PolyResultBufferInfo {
       std::shared_ptr<::QueryRenderer::QueryDataLayout> vert_layout,
       std::shared_ptr<::QueryRenderer::QueryDataLayout> ssbo_layout) {
     if (qob_base_ptr) {
+      auto& poly_mgr = render_manager.getPolyMgr();
       if (rows_polys_per_render_grp) {
         // attach this also
-        render_manager.setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
+        poly_mgr.setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
             vega_data_table_name, gpu_idx, std::move(rows_polys_per_render_grp));
       }
 
       // map buffers back to GL for rendering
-      render_manager.releasePolyTableInSituBuffersForRendering(
+      poly_mgr.releasePolyTableInSituBuffersForRendering(
           buffer_ptrs, gpu_idx, vert_layout, ssbo_layout);
     }
   }
 
  private:
+  // FIXME(scb): This aliases the PolyBufferPtrs declared in PerGpuData.h
   struct PolyBufferPtrs {
     uint8_t* qob;
     double* bounds;
@@ -3308,7 +3313,8 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
   // which keeps this code safe, but if either of those locks are to be removed, it
   // could leave this code vulnerable without the above lock
   bool changed = false;
-  bool update = !render_manager_->hasPolyTableGpuCache(poly_table_name, query_str);
+  auto& poly_mgr = render_manager_->getPolyMgr();
+  bool update = !poly_mgr.hasPolyTableGpuCache(poly_table_name, query_str);
   if (update || changed) {
     // get the column index for "rowid"
     const auto& result_targets = results.getTargetsMeta();
@@ -3326,7 +3332,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
     const bool useLegacyCache = polygeo_idx < 0;
 
     if (useLegacyCache) {
-      renderLegacyPolygonsNonInsitu(*render_manager_,
+      renderLegacyPolygonsNonInsitu(poly_mgr,
                                     query_str,
                                     rows,
                                     session,
@@ -3348,7 +3354,7 @@ std::shared_ptr<ResultSet> Executor::renderPolygonsNonInSitu(
     }
   } else {
     auto cachedLayoutInfo =
-        render_manager_->getPolyTableCacheLayoutInfo(poly_table_name, query_str);
+        poly_mgr.getPolyTableCacheLayoutInfo(poly_table_name, query_str);
     CHECK(cachedLayoutInfo.vboLayout);
     CHECK(cachedLayoutInfo.ssboLayout);
     // TODO(croot): could there be a case where the ssboLayout is unset when we get
@@ -3772,20 +3778,21 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
              static_cast<ssize_t>(data_query_result.align_bytes * row_count)});
 
         // create the in-situ buffers
+        auto& poly_mgr = render_manager_->getPolyMgr();
         ::QueryRenderer::PolyBufferPtrs bufferPtrs =
-            render_manager_->createPolyTableInSituBuffers(
+            poly_mgr.createPolyTableInSituBuffers(
                 vega_data_table_name, gpuId, polyByteData);
 
         ScopeGuard releaseBuffers = [&] {
           // map buffers back to GL for rendering, but also be sure they're released on
           // errors as well
-          render_manager_->releasePolyTableInSituBuffersForRendering(
+          poly_mgr.releasePolyTableInSituBuffersForRendering(
               bufferPtrs, gpuId, vertLayout, data_query_result.render_data_layout);
         };
 
         // switch the buffers we just created to CUDA mode and get their handles
         ::QueryRenderer::PolyCudaHandles cudaHandles =
-            render_manager_->getPolyTableInSituBuffersCudaHandles(bufferPtrs, gpuId);
+            poly_mgr.getPolyTableInSituBuffersCudaHandles(bufferPtrs, gpuId);
 
         // outputs of stage 2
         std::vector<uint32_t> active_render_groups;
@@ -3828,7 +3835,7 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
         }
 
         // attach this also
-        render_manager_->setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
+        poly_mgr.setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
             vega_data_table_name, gpuId, std::move(rowsAndPolysPerRenderGroup));
         break;
       }
@@ -3883,21 +3890,22 @@ std::shared_ptr<ResultSet> Executor::renderGeoInSitu(
              row_count * sizeof(::GfxDriver::GL::IndirectDrawVertexData),
              0});
 
+        auto& line_mgr = render_manager_->getLineMgr();
         // create the in-situ buffers
         ::QueryRenderer::LineBufferPtrs bufferPtrs =
-            render_manager_->createLineTableInSituBuffers(
+            line_mgr.createLineTableInSituBuffers(
                 vega_data_table_name, gpuId, lineByteData);
 
         ScopeGuard releaseBuffers = [&] {
           // map buffers back to GL for rendering, but also be sure they're released on
           // errors as well
-          render_manager_->releaseLineTableInSituBuffersForRendering(
+          line_mgr.releaseLineTableInSituBuffersForRendering(
               bufferPtrs, gpuId, vertLayout, data_query_result.render_data_layout);
         };
 
         // switch the buffers we just created to CUDA mode and get their handles
         ::QueryRenderer::LineCudaHandles cudaHandles =
-            render_manager_->getLineTableInSituBuffersCudaHandles(bufferPtrs, gpuId);
+            line_mgr.getLineTableInSituBuffersCudaHandles(bufferPtrs, gpuId);
 
         START_RENDERER_TIMER(thrust_stage2_timer);
 

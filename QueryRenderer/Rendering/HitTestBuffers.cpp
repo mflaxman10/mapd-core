@@ -210,45 +210,41 @@ void HitTestBuffers::createPbo(const std::set<GpuId>& usedGpus, int width, int h
   if (!usedGpus.empty() && (!pbo_1a_ || !pbo_1b_ || !pbo_2_)) {
     auto gpu_id = usedGpus.size() == 1 ? *usedGpus.begin()
                                        : ctx_.getGlobalContext().getCompositorGpuId();
-    auto const gpu_data = ctx_.getGlobalContext().getGpuData(gpu_id);
-    if (gpu_data) {
-      DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), false);
+    auto& gpu_data = ctx_.getGlobalContext().getGpuData(gpu_id);
 
-      auto width_to_use = (width < 0 ? ctx_.getWidth() : width);
-      auto height_to_use = (height < 0 ? ctx_.getHeight() : height);
-      pbo_1a_wk_ = gpu_data->getInactiveRowIdMapPbo(width_to_use, height_to_use);
-      pbo_1a_ = pbo_1a_wk_.lock();
-      pbo_1b_wk_ = gpu_data->getInactiveRowIdMapPbo(width_to_use, height_to_use);
-      pbo_1b_ = pbo_1b_wk_.lock();
-      pbo_2_wk_ = gpu_data->getInactiveTableIdMapPbo(width_to_use, height_to_use);
-      pbo_2_ = pbo_2_wk_.lock();
+    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
 
-      pbo_gpu_ = gpu_data->getGpuId();
-    }
+    auto width_to_use = (width < 0 ? ctx_.getWidth() : width);
+    auto height_to_use = (height < 0 ? ctx_.getHeight() : height);
+    pbo_1a_wk_ = gpu_data.getInactiveRowIdMapPbo(width_to_use, height_to_use);
+    pbo_1a_ = pbo_1a_wk_.lock();
+    pbo_1b_wk_ = gpu_data.getInactiveRowIdMapPbo(width_to_use, height_to_use);
+    pbo_1b_ = pbo_1b_wk_.lock();
+    pbo_2_wk_ = gpu_data.getInactiveTableIdMapPbo(width_to_use, height_to_use);
+    pbo_2_ = pbo_2_wk_.lock();
+
+    pbo_gpu_ = gpu_data.getGpuId();
   }
 }
 
 void HitTestBuffers::releasePbo() {
   if (pbo_1a_ || pbo_1b_ || pbo_2_) {
-    auto const gpu_data = ctx_.getGlobalContext().getGpuData(pbo_gpu_);
-    CHECK(gpu_data) << "Couldn't find gpu data for gpuid: " << pbo_gpu_
-                    << ". Can't release pb";
-
-    DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), false);
+    auto& gpu_data = ctx_.getGlobalContext().getGpuData(pbo_gpu_);
+    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
 
     if (pbo_1a_) {
       pbo_1a_ = nullptr;
-      gpu_data->setRowIdMapPboInactive(pbo_1a_wk_);
+      gpu_data.setRowIdMapPboInactive(pbo_1a_wk_);
     }
 
     if (pbo_1b_) {
       pbo_1b_ = nullptr;
-      gpu_data->setRowIdMapPboInactive(pbo_1b_wk_);
+      gpu_data.setRowIdMapPboInactive(pbo_1b_wk_);
     }
 
     if (pbo_2_) {
       pbo_2_ = nullptr;
-      gpu_data->setTableIdMapPboInactive(pbo_2_wk_);
+      gpu_data.setTableIdMapPboInactive(pbo_2_wk_);
     }
 
     pbo_gpu_ = GfxDriver::NullDeviceId;
@@ -262,9 +258,9 @@ void HitTestBuffers::validatePbo() {
     bool is_valid = (gpu_ids.size() && (pbo_gpu_ == *gpu_ids.begin()));
     if (is_valid && gpu_ids.size() > 1) {
       auto const& global_context = ctx_.getGlobalContext();
-      auto const gpu_data = global_context.getGpuData(pbo_gpu_);
-      CHECK(gpu_data);
-      if (global_context.getCompositorGpuId() != pbo_gpu_) {
+      // TODO(scb): isGpuIdValid shouldn't be necessary
+      if (!global_context.isGpuIdValid(pbo_gpu_) ||
+          (global_context.getCompositorGpuId() != pbo_gpu_)) {
         is_valid = false;
       }
     }
@@ -286,17 +282,15 @@ bool HitTestBuffers::updateCpuCache() {
       unsigned int* raw_ids_1a = id_1a_pixels_->getDataPtr();
       int* raw_ids_2 = id_2_pixels_->getDataPtr();
 
-      auto const gpu_data = ctx_.getGlobalContext().getGpuData(pbo_gpu_);
-      if (gpu_data) {
-        DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), true);
-        pbo_1a_->readIdBuffer(width, height, raw_ids_1a);
-        if (id_1b_pixels_ && pbo_1b_) {
-          auto raw_ids_1b = id_1b_pixels_->getDataPtr();
-          pbo_1b_->readIdBuffer(width, height, raw_ids_1b);
-        }
-        pbo_2_->readIdBuffer(width, height, raw_ids_2);
-        releasePbo();
+      auto& gpu_data = ctx_.getGlobalContext().getGpuData(pbo_gpu_);
+      DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
+      pbo_1a_->readIdBuffer(width, height, raw_ids_1a);
+      if (id_1b_pixels_ && pbo_1b_) {
+        auto raw_ids_1b = id_1b_pixels_->getDataPtr();
+        pbo_1b_->readIdBuffer(width, height, raw_ids_1b);
       }
+      pbo_2_->readIdBuffer(width, height, raw_ids_2);
+      releasePbo();
 
       id_pixels_dirty_ = false;
     }
@@ -327,10 +321,9 @@ void HitTestBuffers::resize(uint32_t width, uint32_t height) {
 
   if (pbo_1a_) {
     CHECK(pbo_2_);
-    auto gpu_data = ctx_.getGlobalContext().getGpuData(pbo_gpu_);
-    CHECK(gpu_data);
+    auto& gpu_data = ctx_.getGlobalContext().getGpuData(pbo_gpu_);
 
-    DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), false);
+    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
     pbo_1a_->resize(width, height);
     if (pbo_1b_) {
       pbo_1b_->resize(width, height);

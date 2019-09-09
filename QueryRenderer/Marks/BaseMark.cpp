@@ -7,6 +7,7 @@
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
 
 #include "QueryRenderer/Cache/RowIdHitTestOffsetData.h"
+#include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Projections/Projection.h"
 #include "QueryRenderer/Scales/Utils.h"
 #include "QueryRenderer/Utils/ShaderUtils.h"

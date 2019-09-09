@@ -1,22 +1,27 @@
-#include "Cache/ResultCache.h"
-#include "Data/BaseQueryDataTable.h"
-#include "Marks/BaseMark.h"
-#include "Projections/Projection.h"
-#include "RenderSession.h"
-#include "Rendering/HitTestBuffers.h"
-#include "Rendering/QueryFramebuffer.h"
-#include "Rendering/QueryRenderCompositor.h"
-#include "Scales/BaseScale.h"
 
-#include <GfxDriver/Resources/ResourceManager.h>
+#include "QueryRenderer/QueryRendererContext.h"
 
 #include <png.h>
 #include <cstring>
 #include <thread>
 #include <vector>
-#include "rapidjson/error/en.h"
-#include "rapidjson/stringbuffer.h"
-#include "rapidjson/writer.h"
+
+#include <rapidjson/error/en.h>
+#include <rapidjson/stringbuffer.h>
+#include <rapidjson/writer.h>
+
+#include "GfxDriver/Resources/ResourceManager.h"
+#include "QueryRenderer/Cache/ResultCache.h"
+#include "QueryRenderer/Data/BaseQueryDataTable.h"
+#include "QueryRenderer/Data/QueryLineDataTable.h"
+#include "QueryRenderer/GlobalRenderContext.h"
+#include "QueryRenderer/Marks/BaseMark.h"
+#include "QueryRenderer/Projections/Projection.h"
+#include "QueryRenderer/RenderSession.h"
+#include "QueryRenderer/Rendering/HitTestBuffers.h"
+#include "QueryRenderer/Rendering/QueryFramebuffer.h"
+#include "QueryRenderer/Rendering/QueryRenderCompositor.h"
+#include "QueryRenderer/Scales/BaseScale.h"
 
 namespace QueryRenderer {
 
@@ -400,8 +405,8 @@ void QueryRendererContext::setQueryExecutionParams(
   exec_func_ = execFunc;
   render_timer_ = renderTimer;
 
-  CHECK(nodeIdx >= QueryRenderManager::NON_DISTRIBUTED_NODE_IDX &&
-        nodeIdx <= QueryRenderManager::AGGREGATOR_NODE_IDX);
+  CHECK(nodeIdx >= QueryRenderManager::kNonDistributedNodeIndex &&
+        nodeIdx <= QueryRenderManager::kAggregatorNodeIndex);
   node_index_ = nodeIdx;
 }
 
@@ -662,11 +667,11 @@ void QueryRendererContext::removeAccumulatorScale(const std::string& scaleName) 
 }
 
 bool QueryRendererContext::isLeafRender() const {
-  return node_index_ >= 0 && node_index_ < QueryRenderManager::AGGREGATOR_NODE_IDX;
+  return node_index_ >= 0 && node_index_ < QueryRenderManager::kAggregatorNodeIndex;
 }
 
 bool QueryRendererContext::isAggregatorRender() const {
-  return node_index_ == QueryRenderManager::AGGREGATOR_NODE_IDX;
+  return node_index_ == QueryRenderManager::kAggregatorNodeIndex;
 }
 
 bool QueryRendererContext::isReadyForRenderInternal(const BaseScale& scale) const {

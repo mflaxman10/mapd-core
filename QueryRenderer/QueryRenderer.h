@@ -24,11 +24,6 @@ class QueryRenderer {
   explicit QueryRenderer(GlobalRenderContext& globalContext) noexcept;
   ~QueryRenderer() = default;
 
-  //  void setJSONConfig(QueryRendererContext& ctx, const std::string& configJSON) const;
-
-  //
-  // Rendering
-  //
   // Primary rendering loop
   void renderPasses(const QueryRendererContext& ctx,
                     const std::set<GpuId>& usedGpus,
@@ -46,6 +41,7 @@ class QueryRenderer {
                                    const std::vector<RawRenderData>& buffers,
                                    int compressionLevel) const;
 
+  // Spatially transform data for any marks with projections
   void applyProjectionTransforms(QueryRendererContext& ctx) const;
 
  private:
@@ -54,7 +50,7 @@ class QueryRenderer {
   void resizeFramebuffers(const QueryRendererContext& ctx) const;
   void render(QueryRendererContext& ctx, const std::set<GpuId>& usedGpus) const;
   QueryFramebuffer* runAntialiasingPass(const QueryRendererContext& ctx,
-                                        RootPerGpuData* gpuData,
+                                        RootPerGpuData& gpuData,
                                         QueryFramebuffer& rndrFbo) const;
 };
 

@@ -58,7 +58,7 @@ class QueryAccumTxPool {
                    const size_t start_tx_height,
                    const GfxDriver::DeviceContext& deviceContext,
                    QueryRenderCompositor* compositorPtr,
-                   GfxDriver::ShaderManager& shaderMgr);
+                   const GfxDriver::ShaderManager& shaderMgr);
   ~QueryAccumTxPool();
 
   GfxDriver::Texture2d* getInactiveAccumTx(uint32_t width, uint32_t height);
@@ -144,7 +144,7 @@ class QueryAccumTxPool {
   const GfxDriver::DeviceContext& _deviceContext;
   GfxDriver::ResourceManager& _rsrcMgr;
   QueryRenderCompositor* _compositorPtr;
-  GfxDriver::ShaderManager& _shaderMgr;
+  const GfxDriver::ShaderManager& _shaderMgr;
   TxMap _accumTxMap;
   std::multiset<const AccumTxContainer*,
                 std::function<bool(const AccumTxContainer*, const AccumTxContainer*)>>

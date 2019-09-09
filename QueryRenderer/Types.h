@@ -26,7 +26,6 @@ struct QueryDataLayout;
 using QueryDataLayoutShPtr = std::shared_ptr<QueryDataLayout>;
 
 class QueryRenderer;
-using QueryRendererUqPtr = std::unique_ptr<QueryRenderer>;
 
 class QueryRendererContext;
 using QueryRendererContextUqPtr = std::unique_ptr<QueryRendererContext>;

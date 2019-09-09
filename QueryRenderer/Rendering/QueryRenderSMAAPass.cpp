@@ -48,7 +48,7 @@ std::string get_edge_detect_function_name(
 }  // namespace
 
 QueryRenderSMAAPass::QueryRenderSMAAPass(const DeviceContext& deviceContext,
-                                         ShaderManager& shaderMgr,
+                                         const ShaderManager& shaderMgr,
                                          const size_t width,
                                          const size_t height,
                                          const size_t numSamples,

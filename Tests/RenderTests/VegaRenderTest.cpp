@@ -1,6 +1,7 @@
 #include <Catalog/Catalog.h>
 #include <QueryEngine/Rendering/RenderInfo.h>
 #include <QueryEngine/ResultSet.h>
+#include <QueryRenderer/Interop/CudaHandle.h>
 #include <QueryRenderer/QueryRenderManager.h>
 #include <QueryRenderer/Utils/RapidJSONUtils.h>
 #include <QueryRenderer/Utils/StringUtils.h>

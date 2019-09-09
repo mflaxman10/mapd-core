@@ -22,7 +22,7 @@ class QueryRenderSMAAPass {
 
   QueryRenderSMAAPass(
       const DeviceContext& deviceContext,
-      ShaderManager& shaderMgr,
+      const ShaderManager& shaderMgr,
       const size_t width,
       const size_t height,
       const size_t numSamples = 1,
@@ -54,7 +54,7 @@ class QueryRenderSMAAPass {
 
  private:
   const DeviceContext& _deviceContext;
-  ShaderManager& _shaderMgr;
+  const ShaderManager& _shaderMgr;
 
   Texture2d* _edgeDetectionTex;
   Framebuffer* _edgeDetectionFbo;

@@ -1,22 +1,21 @@
 #ifndef QUERYRENDERER_PERGPUDATA_H_
 #define QUERYRENDERER_PERGPUDATA_H_
 
-#include "Interop/QueryBuffer.h"
-#include "Interop/Types.h"
-#include "Rendering/QueryAccumTxPool.h"
-#include "Rendering/QueryBufferPool.h"
-#include "Rendering/QueryIdMapPboPool.h"
-#include "Rendering/QueryRenderSMAAPass.h"
-#include "Rendering/Types.h"
-#include "Types.h"
-
-#include <GfxDriver/Types.h>
-
 #include <boost/core/noncopyable.hpp>
 #include <boost/multi_index/ordered_index.hpp>
 #include <boost/multi_index/random_access_index.hpp>
 #include <boost/multi_index/tag.hpp>
 #include <boost/multi_index_container.hpp>
+
+#include "GfxDriver/Types.h"
+#include "QueryRenderer/Interop/QueryBuffer.h"
+#include "QueryRenderer/Interop/Types.h"
+#include "QueryRenderer/Rendering/QueryAccumTxPool.h"
+#include "QueryRenderer/Rendering/QueryBufferPool.h"
+#include "QueryRenderer/Rendering/QueryIdMapPboPool.h"
+#include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
+#include "QueryRenderer/Rendering/Types.h"
+#include "QueryRenderer/Types.h"
 
 namespace QueryRenderer {
 
@@ -59,8 +58,8 @@ typedef std::unordered_map<std::string, RowsAndPolysPerRenderGroupUqPtr>
 
 class RootPerGpuData : private boost::noncopyable {
  public:
-  RootPerGpuData(::GfxDriver::DeviceContextUqPtr&& deviceContext,
-                 ::GfxDriver::ShaderManager& shaderMgr);
+  RootPerGpuData(GfxDriver::DeviceContextUqPtr&& deviceContext,
+                 const GfxDriver::ShaderManager& shaderMgr);
   ~RootPerGpuData();
 
   GpuId getGpuId() const;
@@ -130,8 +129,8 @@ class RootPerGpuData : private boost::noncopyable {
   void releaseLineAndPolyBuffers();
 
  private:
-  ::GfxDriver::DeviceContextUqPtr deviceContextPtr;
-  ::GfxDriver::ShaderManager& _shaderMgr;
+  GfxDriver::DeviceContextUqPtr deviceContextPtr;
+  const GfxDriver::ShaderManager& _shaderMgr;
   QueryResultVertexBufferShPtr queryResultBufferPtr;
 
   // TODO(croot): make a pool of framebuffers?
@@ -202,9 +201,6 @@ class BasePerGpuData {
                       const uint32_t height,
                       QueryRenderCompositor* compositor_ptr,
                       DistributedRenderBufferCompositor* dist_comp_ptr);
-
-  QueryFramebuffer* getRenderFramebuffer() const;
-  QueryFramebuffer* getAntiAliasingFramebuffer() const;
 
   QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(uint32_t width, uint32_t height);
   void setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo);

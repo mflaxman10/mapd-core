@@ -501,6 +501,12 @@ void HAHandler::get_roles(std::vector<std::string>& roles, const TSessionId& ses
   return mapd_handler_->get_roles(roles, session);
 }
 
+bool HAHandler::has_role(const TSessionId& sessionId,
+                         const std::string& granteeName,
+                         const std::string& roleName) {
+  return mapd_handler_->has_role(sessionId, granteeName, roleName);
+}
+
 bool HAHandler::has_object_privilege(const TSessionId& sessionId,
                                      const std::string& granteeName,
                                      const std::string& objectName,

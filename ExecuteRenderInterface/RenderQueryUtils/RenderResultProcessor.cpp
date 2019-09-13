@@ -197,7 +197,8 @@ void setLineVertexBufferDataEntry(
     return boost::apply_visitor(LineVertexBufferVisitor(), *scalar_tv);
   };
   auto GeoDataFromTargetValue = [](const GeoTargetValue* geo_tv) {
-    return boost::apply_visitor(GeoLineVertexBufferVisitor(), *geo_tv);
+    const auto& checked_geo_tv = geo_tv->get();
+    return boost::apply_visitor(GeoLineVertexBufferVisitor{}, checked_geo_tv);
   };
 
   int ctr = num_duplicate_entries - 1;
@@ -218,6 +219,7 @@ void setLineVertexBufferDataEntry(
     }
     const auto geo_tv = boost::get<GeoTargetValue>(&tv);
     if (geo_tv) {
+      CHECK(geo_tv->is_initialized());
       const auto geo_coords_arr_ptr = GeoDataFromTargetValue(geo_tv);
       CHECK(geo_coords_arr_ptr);
       for (size_t i = 0; i < geo_coords_arr_ptr->size(); i++) {
@@ -1861,7 +1863,9 @@ class PolyDataVisitor : public ::boost::static_visitor<>, public ::boost::noncop
     auto& tv = row_target_vals_[polygeo_idx];
     const auto geo_tv = ::boost::get<GeoTargetValue>(&tv);
     CHECK(geo_tv);
-    ::boost::apply_visitor(*this, *geo_tv);
+    CHECK(geo_tv->is_initialized());
+    const auto& checked_geo_tv = geo_tv->get();
+    ::boost::apply_visitor(*this, checked_geo_tv);
     const auto& ring_sizes = getRingSizes();
 
     // compute total number of verts

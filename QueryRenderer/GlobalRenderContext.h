@@ -43,7 +43,6 @@ class GlobalRenderContext : private boost::noncopyable {
   inline const RootPerGpuDataMap& getRootPerGpuData() const { return gpu_data_map_; }
 
   // GpuData lookup using physical id
-  bool isGpuIdValid(GpuId gpu_id) const;
   RootPerGpuData& getGpuData(GpuId gpu_id) const;
 
   // GpuData lookup based on logical index

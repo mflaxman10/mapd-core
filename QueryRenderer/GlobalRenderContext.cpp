@@ -320,10 +320,6 @@ GpuId GlobalRenderContext::getStartGpuId() const {
   return in_order[0]->getGpuId();
 }
 
-bool GlobalRenderContext::isGpuIdValid(GpuId gpu_id) const {
-  return gpu_data_map_.find(gpu_id) != gpu_data_map_.end();
-}
-
 RootPerGpuData& GlobalRenderContext::getGpuData(GpuId gpu_id) const {
   auto itr = gpu_data_map_.find(gpu_id);
   CHECK(itr != gpu_data_map_.end());

@@ -253,14 +253,13 @@ void HitTestBuffers::releasePbo() {
 
 void HitTestBuffers::validatePbo() {
   if (pbo_1a_ || pbo_1b_ || pbo_2_) {
+    CHECK_NE(pbo_gpu_, GfxDriver::NullDeviceId);
     auto gpu_ids = ctx_.getUsedGpus();
 
     bool is_valid = (gpu_ids.size() && (pbo_gpu_ == *gpu_ids.begin()));
     if (is_valid && gpu_ids.size() > 1) {
       auto const& global_context = ctx_.getGlobalContext();
-      // TODO(scb): isGpuIdValid shouldn't be necessary
-      if (!global_context.isGpuIdValid(pbo_gpu_) ||
-          (global_context.getCompositorGpuId() != pbo_gpu_)) {
+      if (global_context.getCompositorGpuId() != pbo_gpu_) {
         is_valid = false;
       }
     }
@@ -279,18 +278,19 @@ bool HitTestBuffers::updateCpuCache() {
       CHECK(id_1a_pixels_->getWidth() == width && id_1a_pixels_->getHeight() == height &&
             id_2_pixels_->getWidth() == width && id_2_pixels_->getHeight() == height);
 
-      unsigned int* raw_ids_1a = id_1a_pixels_->getDataPtr();
-      int* raw_ids_2 = id_2_pixels_->getDataPtr();
-
-      auto& gpu_data = ctx_.getGlobalContext().getGpuData(pbo_gpu_);
-      DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
-      pbo_1a_->readIdBuffer(width, height, raw_ids_1a);
-      if (id_1b_pixels_ && pbo_1b_) {
-        auto raw_ids_1b = id_1b_pixels_->getDataPtr();
-        pbo_1b_->readIdBuffer(width, height, raw_ids_1b);
+      if (pbo_gpu_ != GfxDriver::NullDeviceId) {
+        unsigned int* raw_ids_1a = id_1a_pixels_->getDataPtr();
+        int* raw_ids_2 = id_2_pixels_->getDataPtr();
+        auto& gpu_data = ctx_.getGlobalContext().getGpuData(pbo_gpu_);
+        DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
+        pbo_1a_->readIdBuffer(width, height, raw_ids_1a);
+        if (id_1b_pixels_ && pbo_1b_) {
+          auto raw_ids_1b = id_1b_pixels_->getDataPtr();
+          pbo_1b_->readIdBuffer(width, height, raw_ids_1b);
+        }
+        pbo_2_->readIdBuffer(width, height, raw_ids_2);
+        releasePbo();
       }
-      pbo_2_->readIdBuffer(width, height, raw_ids_2);
-      releasePbo();
 
       id_pixels_dirty_ = false;
     }

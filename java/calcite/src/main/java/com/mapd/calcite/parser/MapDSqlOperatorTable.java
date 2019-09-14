@@ -799,8 +799,8 @@ public class MapDSqlOperatorTable extends ChainedSqlOperatorTable {
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
       return typeFactory.createTypeWithNullability(
               typeFactory.createSqlType(SqlTypeName.BOOLEAN),
-              opBinding.getOperandType(0).isNullable() ||
-              opBinding.getOperandType(1).isNullable());
+              opBinding.getOperandType(0).isNullable()
+                      || opBinding.getOperandType(1).isNullable());
     }
 
     private static java.util.List<SqlTypeFamily> signature() {
@@ -828,8 +828,8 @@ public class MapDSqlOperatorTable extends ChainedSqlOperatorTable {
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
       return typeFactory.createTypeWithNullability(
               typeFactory.createSqlType(SqlTypeName.BOOLEAN),
-              opBinding.getOperandType(0).isNullable() ||
-              opBinding.getOperandType(1).isNullable());
+              opBinding.getOperandType(0).isNullable()
+                      || opBinding.getOperandType(1).isNullable());
     }
 
     private static java.util.List<SqlTypeFamily> signature() {
@@ -857,8 +857,8 @@ public class MapDSqlOperatorTable extends ChainedSqlOperatorTable {
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
       return typeFactory.createTypeWithNullability(
               typeFactory.createSqlType(SqlTypeName.BOOLEAN),
-              opBinding.getOperandType(0).isNullable() ||
-              opBinding.getOperandType(1).isNullable());
+              opBinding.getOperandType(0).isNullable()
+                      || opBinding.getOperandType(1).isNullable());
     }
 
     private static java.util.List<SqlTypeFamily> signature() {
@@ -886,8 +886,8 @@ public class MapDSqlOperatorTable extends ChainedSqlOperatorTable {
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
       return typeFactory.createTypeWithNullability(
               typeFactory.createSqlType(SqlTypeName.BOOLEAN),
-              opBinding.getOperandType(0).isNullable() ||
-              opBinding.getOperandType(1).isNullable());
+              opBinding.getOperandType(0).isNullable()
+                      || opBinding.getOperandType(1).isNullable());
     }
 
     private static java.util.List<SqlTypeFamily> signature() {
@@ -915,9 +915,9 @@ public class MapDSqlOperatorTable extends ChainedSqlOperatorTable {
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
       return typeFactory.createTypeWithNullability(
               typeFactory.createSqlType(SqlTypeName.BOOLEAN),
-              opBinding.getOperandType(0).isNullable() ||
-              opBinding.getOperandType(1).isNullable() ||
-              opBinding.getOperandType(2).isNullable());
+              opBinding.getOperandType(0).isNullable()
+                      || opBinding.getOperandType(1).isNullable()
+                      || opBinding.getOperandType(2).isNullable());
     }
 
     private static java.util.List<SqlTypeFamily> signature() {
@@ -946,9 +946,9 @@ public class MapDSqlOperatorTable extends ChainedSqlOperatorTable {
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
       return typeFactory.createTypeWithNullability(
               typeFactory.createSqlType(SqlTypeName.BOOLEAN),
-              opBinding.getOperandType(0).isNullable() ||
-              opBinding.getOperandType(1).isNullable() ||
-              opBinding.getOperandType(2).isNullable());
+              opBinding.getOperandType(0).isNullable()
+                      || opBinding.getOperandType(1).isNullable()
+                      || opBinding.getOperandType(2).isNullable());
     }
 
     private static java.util.List<SqlTypeFamily> signature() {
@@ -977,8 +977,8 @@ public class MapDSqlOperatorTable extends ChainedSqlOperatorTable {
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
       return typeFactory.createTypeWithNullability(
               typeFactory.createSqlType(SqlTypeName.DOUBLE),
-              opBinding.getOperandType(0).isNullable() ||
-              opBinding.getOperandType(1).isNullable());
+              opBinding.getOperandType(0).isNullable()
+                      || opBinding.getOperandType(1).isNullable());
     }
 
     private static java.util.List<SqlTypeFamily> signature() {
@@ -1006,8 +1006,8 @@ public class MapDSqlOperatorTable extends ChainedSqlOperatorTable {
       final RelDataTypeFactory typeFactory = opBinding.getTypeFactory();
       return typeFactory.createTypeWithNullability(
               typeFactory.createSqlType(SqlTypeName.DOUBLE),
-              opBinding.getOperandType(0).isNullable() ||
-              opBinding.getOperandType(1).isNullable());
+              opBinding.getOperandType(0).isNullable()
+                      || opBinding.getOperandType(1).isNullable());
     }
 
     private static java.util.List<SqlTypeFamily> signature() {

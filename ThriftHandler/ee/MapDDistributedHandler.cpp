@@ -497,6 +497,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
                                         mapd_handler_->jit_debug_ ? "mapdquery" : "",
                                         mapd_handler_->mapd_parameters_,
                                         nullptr);
+  executor->setCatalog(&cat);
   auto ra_executor = std::make_unique<RelAlgExecutor>(executor.get(), cat);
   auto closure =
       PendingExecutionClosure::create(query_ra, std::move(ra_executor), cat, ra_eo);

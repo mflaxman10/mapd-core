@@ -16,6 +16,13 @@ namespace GL {
 */
 class GLPixelBuffer2d : public GLBaseBuffer {
  public:
+  explicit GLPixelBuffer2d(const DeviceContext& deviceCtx,
+                           uint32_t width,
+                           uint32_t height,
+                           const PixelFormat pixelFormat,
+                           gl::GLvoid* data = nullptr,
+                           BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
+
   ~GLPixelBuffer2d() override;
 
   uint32_t getWidth() const { return _width; }
@@ -31,20 +38,11 @@ class GLPixelBuffer2d : public GLBaseBuffer {
                   gl::GLvoid* data);
 
  private:
-  explicit GLPixelBuffer2d(const DeviceContext& deviceCtx,
-                           uint32_t width,
-                           uint32_t height,
-                           const PixelFormat pixelFormat,
-                           gl::GLvoid* data = nullptr,
-                           BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
-
   void _makeEmpty() final;
 
   uint32_t _width;
   uint32_t _height;
   PixelFormat _pixelFormat;
-
-  friend class ::GfxDriver::GL::GLResourceManager;
 };
 
 }  // namespace GL

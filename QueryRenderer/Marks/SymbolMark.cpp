@@ -1,15 +1,16 @@
-#include "SymbolMark.h"
-#include "../Projections/Projection.h"
-#include "../Utils/ShaderUtils.h"
-#include "MarkProjectionShaderPolicy.h"
-#include "Utils.h"
+#include "QueryRenderer/Marks/SymbolMark.h"
 
-#include <GfxDriver/Drivers/GL/GLProfiler.h>
-#include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/Resources/ResourceManager.h>
-#include <GfxDriver/ShaderCompiler/ShaderManager.h>
-#include <Shared/scope.h>
 #include <boost/algorithm/string/find.hpp>
+
+#include "GfxDriver/Drivers/GL/GLProfiler.h"
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
+#include "QueryRenderer/Marks/Utils.h"
+#include "QueryRenderer/Projections/Projection.h"
+#include "QueryRenderer/Utils/ShaderUtils.h"
+#include "Shared/scope.h"
 
 using namespace gl;
 
@@ -36,9 +37,9 @@ bool isEnumExplicitlyDefined(const EnumRenderProperty& enumProp, int gpuId = -1)
 }
 
 void buildInstancedGeomData(
-    ::GfxDriver::ResourceManager& rsrcMgr,
-    ::GfxDriver::GL::GLVertexBufferShPtr& instancedGeomVboPtr,
-    ::GfxDriver::GL::GLIndexBufferShPtr& instancedGeomIboPtr,
+    GfxDriver::ResourceManager& rsrcMgr,
+    GfxDriver::GL::GLVertexBuffer*& instancedGeomVboPtr,
+    GfxDriver::GL::GLIndexBuffer*& instancedGeomIboPtr,
     std::vector<::GfxDriver::GL::IndirectDrawIndexData>& geomFillData,
     std::vector<::GfxDriver::GL::IndirectDrawVertexData>& geomStrokeData) {
   // clang-format off
@@ -115,11 +116,23 @@ void buildInstancedGeomData(
     rectLayoutPtr->addAttribute<float>("u");
     rectLayoutPtr->addAttribute<float>("v");
 
-    instancedGeomVboPtr = rsrcMgr.createVertexBuffer();
+    // destroy any existing buffers
+    if (instancedGeomVboPtr) {
+      rsrcMgr.destroyVertexBuffer(instancedGeomVboPtr);
+      instancedGeomVboPtr = nullptr;
+    }
+    if (instancedGeomIboPtr) {
+      rsrcMgr.destroyIndexBuffer(instancedGeomIboPtr);
+      instancedGeomIboPtr = nullptr;
+    }
+
+    // create new buffers
+    instancedGeomVboPtr = static_cast<GfxDriver::GL::GLVertexBuffer*>(
+        rsrcMgr.createVertexBuffer("SymbolMark (old) VBO"));
     instancedGeomVboPtr->create(
         &rectData[0], rectData.size() * sizeof(float), rectLayoutPtr);
-
-    instancedGeomIboPtr = rsrcMgr.createIndexBuffer(rectIbo);
+    instancedGeomIboPtr = static_cast<GfxDriver::GL::GLIndexBuffer*>(
+        rsrcMgr.createIndexBuffer("SymbolMark (old) IBO", rectIbo));
   }
 }
 
@@ -740,12 +753,12 @@ void SymbolMark::_updateShader() {
 
   // NOTES: There are 4 possible combinations of stroke shaders:
   //  1 - no stroke, therefore no stroke shaders at all
-  //  2 - circle only. strokeShaders will be size 1 and it will be a circle shader
+  //  2 - circle only. strokeMaterials will be size 1 and it will be a circle shader
   //      with `shapeu` vertex attribute.
-  //  3 - only shapes other than circle. strokeShaders will be size 1 and it will be
+  //  3 - only shapes other than circle. strokeMaterials will be size 1 and it will be
   //      the geometry shader based stroke shader and will not have a `shapeu` attribute
   //  4 - both circle and non-circle shapes supported (shape is scale driven). In this
-  //      case strokeShaders will be size 2, the first shader will be the circle
+  //      case strokeMaterials will be size 2, the first shader will be the circle
   //      shader and have a `shapeu` vertex attribute, the second shader will be the
   //      shader that generates geometry for all the other symbol shapes
 
@@ -797,7 +810,7 @@ void SymbolMark::_updateShader() {
 }
 
 void SymbolMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
-  CHECK(!gpuData.fillShaders.empty());
+  CHECK(!gpuData.fillMaterials.empty());
   VboLayoutAttrToShaderAttrMap attrMap, instancedAttrMap;
   auto& rsrcMgr = gpuData.getResourceManager();
   auto gpuId = gpuData.getGpuId();
@@ -816,7 +829,7 @@ void SymbolMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
   int itrSize = 0;
 
   for (auto& itr : _propBufLocState.vboProps) {
-    if (!gpuData.fillShaders[0]->hasVertexAttribute(itr->getName())) {
+    if (!gpuData.fillMaterials[0]->hasVertexAttribute(itr->getName())) {
       continue;
     }
 
@@ -837,11 +850,11 @@ void SymbolMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
   }
 
   gpuData.fillPrimitiveAssemblies.clear();
-  gpuData.fillPrimitiveAssemblies.resize(gpuData.fillShaders.size());
+  gpuData.fillPrimitiveAssemblies.resize(gpuData.fillMaterials.size());
 
-  if (gpuData.fillShaders.size() == 1) {
+  if (gpuData.fillMaterials.size() == 1) {
     // using the vertex attribute to identify the circle shader
-    if (gpuData.fillShaders[0]->hasVertexAttribute("shapeu")) {
+    if (gpuData.fillMaterials[0]->hasVertexAttribute("shapeu")) {
       instancedAttrMap = {
           {{gpuData.instancedGeomVboPtr,
             gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
@@ -853,35 +866,38 @@ void SymbolMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
     }
 
     gpuData.fillPrimitiveAssemblies[0] =
-        gpuData.getDeviceContext().createPrimitiveAssembly();
-    gpuData.fillPrimitiveAssemblies[0]->initialize(
-        "SymbolMark (Fill 0)", instancedAttrMap, attrMap, 1, gpuData.instancedGeomIboPtr);
-  } else if (gpuData.fillShaders.size() > 1) {
-    CHECK(gpuData.fillShaders.size() == 2);
+        gpuData.getResourceManager().createPrimitiveAssembly("SymbolMark (Fill 0)",
+                                                             instancedAttrMap,
+                                                             attrMap,
+                                                             1,
+                                                             gpuData.instancedGeomIboPtr);
+  } else if (gpuData.fillMaterials.size() > 1) {
+    CHECK(gpuData.fillMaterials.size() == 2);
     // The circle will be the first shader
     instancedAttrMap = {
         {{gpuData.instancedGeomVboPtr,
           gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
          {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
-    glContext->bindShader(gpuData.fillShaders[0]);
+    glContext->bindMaterial(gpuData.fillMaterials[0]);
     gpuData.fillPrimitiveAssemblies[0] =
-        gpuData.getDeviceContext().createPrimitiveAssembly();
-    gpuData.fillPrimitiveAssemblies[0]->initialize(
-        "SymbolMark (Fill 0)", instancedAttrMap, attrMap, 1, gpuData.instancedGeomIboPtr);
+        gpuData.getResourceManager().createPrimitiveAssembly("SymbolMark (Fill 0)",
+                                                             instancedAttrMap,
+                                                             attrMap,
+                                                             1,
+                                                             gpuData.instancedGeomIboPtr);
 
     instancedAttrMap = {{{gpuData.instancedGeomVboPtr,
                           gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
                          {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
-    for (size_t i = 1; i < gpuData.fillShaders.size(); ++i) {
-      glContext->bindShader(gpuData.fillShaders[i]);
+    for (size_t i = 1; i < gpuData.fillMaterials.size(); ++i) {
+      glContext->bindMaterial(gpuData.fillMaterials[i]);
       gpuData.fillPrimitiveAssemblies[i] =
-          gpuData.getDeviceContext().createPrimitiveAssembly();
-      gpuData.fillPrimitiveAssemblies[i]->initialize(
-          "SymbolMark (Fill " + std::to_string(i) + ")",
-          instancedAttrMap,
-          attrMap,
-          1,
-          gpuData.instancedGeomIboPtr);
+          gpuData.getResourceManager().createPrimitiveAssembly(
+              "SymbolMark (Fill " + std::to_string(i) + ")",
+              instancedAttrMap,
+              attrMap,
+              1,
+              gpuData.instancedGeomIboPtr);
     }
   }
 
@@ -890,17 +906,17 @@ void SymbolMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
 
 // NOTES: There are 4 possible combinations of stroke shaders:
 //  1 - no stroke, therefore no stroke shaders at all
-//  2 - circle only. strokeShaders will be size 1 and it will be a circle shader
+//  2 - circle only. strokeMaterials will be size 1 and it will be a circle shader
 //      with `shapeu` vertex attribute.
-//  3 - only shapes other than circle. strokeShaders will be size 1 and it will be
+//  3 - only shapes other than circle. strokeMaterials will be size 1 and it will be
 //      the geometry shader based stroke shader and will not have a `shapeu` attribute
 //  4 - both circle and non-circle shapes supported (shape is scale driven). In this
-//      case strokeShaders will be size 2, the first shader will be the circle
+//      case strokeMaterials will be size 2, the first shader will be the circle
 //      shader and have a `shapeu` vertex attribute, the second shader will be the
 //      shader that generates geometry for all the other symbol shapes
 
 void SymbolMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
-  CHECK(!gpuData.strokeShaders.empty());
+  CHECK(!gpuData.strokeMaterials.empty());
   VboLayoutAttrToShaderAttrMap attrMap, instancedAttrMap;
   auto& rsrcMgr = gpuData.getResourceManager();
   auto gpuId = gpuData.getGpuId();
@@ -922,7 +938,7 @@ void SymbolMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
   int itrSize = 0;
 
   for (auto& itr : _propBufLocState.vboProps) {
-    if (!gpuData.strokeShaders[0]->hasVertexAttribute(itr->getName())) {
+    if (!gpuData.strokeMaterials[0]->hasVertexAttribute(itr->getName())) {
       continue;
     }
 
@@ -943,56 +959,53 @@ void SymbolMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
   }
 
   gpuData.strokePrimitiveAssemblies.clear();
-  gpuData.strokePrimitiveAssemblies.resize(gpuData.strokeShaders.size());
+  gpuData.strokePrimitiveAssemblies.resize(gpuData.strokeMaterials.size());
 
-  CHECK_LE(gpuData.strokeShaders.size(), 2u);
+  CHECK_LE(gpuData.strokeMaterials.size(), 2u);
 
-  if (gpuData.strokeShaders.size() == 1) {
+  if (gpuData.strokeMaterials.size() == 1) {
     // is this a circle (this is fragile)
-    if (gpuData.strokeShaders[0]->hasVertexAttribute("shapeu")) {
+    if (gpuData.strokeMaterials[0]->hasVertexAttribute("shapeu")) {
       instancedAttrMap = {
           {{gpuData.instancedGeomVboPtr,
             gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
            {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
       gpuData.strokePrimitiveAssemblies[0] =
-          gpuData.getDeviceContext().createPrimitiveAssembly();
-      gpuData.strokePrimitiveAssemblies[0]->initialize("SymbolMark (Stroke 0)",
-                                                       instancedAttrMap,
-                                                       attrMap,
-                                                       1,
-                                                       gpuData.instancedGeomIboPtr);
+          gpuData.getResourceManager().createPrimitiveAssembly(
+              "SymbolMark (Stroke 0)",
+              instancedAttrMap,
+              attrMap,
+              1,
+              gpuData.instancedGeomIboPtr);
     } else {
       instancedAttrMap = {{{gpuData.instancedGeomVboPtr,
                             gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
                            {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
       gpuData.strokePrimitiveAssemblies[0] =
-          gpuData.getDeviceContext().createPrimitiveAssembly();
-      gpuData.strokePrimitiveAssemblies[0]->initialize(
-          "SymbolMark (Stroke 0)", instancedAttrMap, attrMap, 1);
+          gpuData.getResourceManager().createPrimitiveAssembly(
+              "SymbolMark (Stroke 0)", instancedAttrMap, attrMap, 1);
     }
-  } else if (gpuData.strokeShaders.size() == 2) {
+  } else if (gpuData.strokeMaterials.size() == 2) {
     // The circle will be the first shader
     instancedAttrMap = {
         {{gpuData.instancedGeomVboPtr,
           gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
          {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
-    glContext->bindShader(gpuData.strokeShaders[0]);
+    glContext->bindMaterial(gpuData.strokeMaterials[0]);
     gpuData.strokePrimitiveAssemblies[0] =
-        gpuData.getDeviceContext().createPrimitiveAssembly();
-    gpuData.strokePrimitiveAssemblies[0]->initialize("SymbolMark (Stroke 0)",
-                                                     instancedAttrMap,
-                                                     attrMap,
-                                                     1,
-                                                     gpuData.instancedGeomIboPtr);
+        gpuData.getResourceManager().createPrimitiveAssembly("SymbolMark (Stroke 0)",
+                                                             instancedAttrMap,
+                                                             attrMap,
+                                                             1,
+                                                             gpuData.instancedGeomIboPtr);
 
     instancedAttrMap = {{{gpuData.instancedGeomVboPtr,
                           gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
                          {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
-    glContext->bindShader(gpuData.strokeShaders[1]);
+    glContext->bindMaterial(gpuData.strokeMaterials[1]);
     gpuData.strokePrimitiveAssemblies[1] =
-        gpuData.getDeviceContext().createPrimitiveAssembly();
-    gpuData.strokePrimitiveAssemblies[1]->initialize(
-        "SymbolMark (Stroke 1)", instancedAttrMap, attrMap, 1);
+        gpuData.getResourceManager().createPrimitiveAssembly(
+            "SymbolMark (Stroke 1)", instancedAttrMap, attrMap, 1);
   }
   CHECK(!gpuData.strokePrimitiveAssemblies.empty());
 }
@@ -1019,51 +1032,51 @@ void SymbolMark::_buildSubroutineBindings(ShaderBuilder& builder,
 }
 
 void SymbolMark::_bindUniformProperties(const BaseRenderPropertyConstSet& props,
-                                        ::GfxDriver::GL::GLShader* activeShader) {
-  BaseMark::_bindKeyPropUniformAttributes(activeShader);
+                                        GfxDriver::Material& activeMaterial) {
+  BaseMark::_bindKeyPropUniformAttributes(activeMaterial);
   for (auto prop : _propBufLocState.vboProps) {
     if ((props.find(prop) != props.end() &&
-         activeShader->hasVertexAttribute(prop->getName())) ||
+         activeMaterial.hasVertexAttribute(prop->getName())) ||
         prop->hasAccumulatorScale()) {
       const auto& scaleRefPtr = prop->getScaleReference();
       if (scaleRefPtr != nullptr) {
-        scaleRefPtr->bindUniforms(*activeShader, "_" + prop->getName());
+        scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
       }
     }
   }
 
   for (auto prop : _propBufLocState.uniformProps) {
     if ((props.find(prop) != props.end() &&
-         activeShader->hasUniformAttribute(prop->getName())) ||
+         activeMaterial.hasUniformAttribute(prop->getName())) ||
         prop->hasAccumulatorScale()) {
       const auto& scaleRefPtr = prop->getScaleReference();
 
       if (scaleRefPtr != nullptr) {
-        scaleRefPtr->bindUniforms(*activeShader, "_" + prop->getName());
+        scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
       }
 
-      if (activeShader->hasUniformAttribute(prop->getName())) {
-        prop->bindUniformToRenderer(activeShader, prop->getName());
+      if (activeMaterial.hasUniformAttribute(prop->getName())) {
+        prop->bindUniformToRenderer(activeMaterial, prop->getName());
       }
     }
   }
 
   for (auto prop : _propBufLocState.decimalProps) {
     if (props.find(prop) != props.end()) {
-      prop->bindUniformScaleToRenderer(activeShader);
+      prop->bindUniformScaleToRenderer(activeMaterial);
     }
   }
 
-  BaseMark::_bindIDPropUniformAttributes(activeShader);
-  BaseMark::_bindUniformProperties(activeShader);
+  BaseMark::_bindIDPropUniformAttributes(activeMaterial);
+  BaseMark::_bindUniformProperties(activeMaterial);
 
   float pivotx = (_posDimTypes.xType == CoordinateType::CENTER ? 0.0f : 0.5f);
   float pivoty = (_posDimTypes.yType == CoordinateType::CENTER ? 0.0f : 0.5f);
 
-  activeShader->setUniformAttribute("uViewProjMatrix",
-                                    _ctx.getViewProjMatrix().getDataArrayRef());
-  activeShader->setUniformAttribute("uPivotx", pivotx);
-  activeShader->setUniformAttribute("uPivoty", pivoty);
+  activeMaterial.setUniformAttribute("uViewProjMatrix",
+                                     _ctx.getViewProjMatrix().getDataArrayRef());
+  activeMaterial.setUniformAttribute("uPivotx", pivotx);
+  activeMaterial.setUniformAttribute("uPivoty", pivoty);
 }
 
 void SymbolMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
@@ -1102,25 +1115,25 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
   glContext->clearDepth();
 
   // now draw symbols, starting with fill
-  if (markGpuData.fillShaders[0]) {
+  if (markGpuData.fillMaterials[0]) {
     CHECK(!markGpuData.fillPrimitiveAssemblies.empty());
 
     if (isEnumExplicitlyDefined(_shape, deviceContext.getGpuId())) {
-      glContext->bindShader(markGpuData.fillShaders[0]);
+      glContext->bindMaterial(markGpuData.fillMaterials[0]);
       markGpuData.fillPrimitiveAssemblies[0]->bindGLVertexArray();
-      _bindUniformProperties(_usedFillPropsConst, markGpuData.fillShaders[0].get());
+      _bindUniformProperties(_usedFillPropsConst, *markGpuData.fillMaterials[0]);
 
       const auto numInstances = markGpuData.fillPrimitiveAssemblies[0]->numInstances();
-      markGpuData.fillShaders[0]->setUniformAttribute(
+      markGpuData.fillMaterials[0]->setUniformAttribute(
           "totalNumInstances", std::max(static_cast<int>(numInstances) - 1, 1));
 
       auto idx = _shape.getUniformValue();
-      markGpuData.fillShaders[0]->setUniformAttribute("currShapeType", idx);
+      markGpuData.fillMaterials[0]->setUniformAttribute("currShapeType", idx);
 
       if (hasProjection()) {
-        ShaderUtils::bindViewportToShader(glContext,
-                                          markGpuData.fillShaders[0],
-                                          ShaderUtils::ViewportBindMode::HeightWidth);
+        ShaderUtils::bindViewportToMaterial(glContext,
+                                            *markGpuData.fillMaterials[0],
+                                            ShaderUtils::ViewportBindMode::HeightWidth);
       }
 
       glContext->drawInstancedIndexBuffers(GL_TRIANGLES,
@@ -1137,54 +1150,54 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
       // associated instance count). The latter sort and possibly shape counts could be
       // done in sql if we had a structured API
 
-      CHECK(markGpuData.fillShaders.size() == 2 &&
+      CHECK(markGpuData.fillMaterials.size() == 2 &&
             markGpuData.fillPrimitiveAssemblies.size() == 2);
 
       // do circle first, it's rendered differently than the rest, so it
       // uses a different shader. Circle shader will be the first one in
       // the extra list
-      auto& shader0Ptr = markGpuData.fillShaders[0];
+      auto& material0 = markGpuData.fillMaterials[0];
       auto& pa0Ptr = markGpuData.fillPrimitiveAssemblies[0];
-      glContext->bindShader(shader0Ptr);
+      glContext->bindMaterial(material0);
       pa0Ptr->bindGLVertexArray();
 
       if (hasProjection()) {
-        ShaderUtils::bindViewportToShader(
-            glContext, shader0Ptr, ShaderUtils::ViewportBindMode::HeightWidth);
+        ShaderUtils::bindViewportToMaterial(
+            glContext, *material0, ShaderUtils::ViewportBindMode::HeightWidth);
       }
 
-      _bindUniformProperties(_usedFillPropsConst, shader0Ptr.get());
+      _bindUniformProperties(_usedFillPropsConst, *material0);
       auto numInstances = pa0Ptr->numInstances();
-      shader0Ptr->setUniformAttribute("totalNumInstances",
-                                      std::max(static_cast<int>(numInstances) - 1, 1));
+      material0->setUniformAttribute("totalNumInstances",
+                                     std::max(static_cast<int>(numInstances) - 1, 1));
 
       const auto circleIdx = static_cast<int>(SymbolShapeType::CIRCLE);
-      shader0Ptr->setUniformAttribute("currShapeType", circleIdx);
+      material0->setUniformAttribute("currShapeType", circleIdx);
       glContext->drawInstancedIndexBuffers(GL_TRIANGLES,
                                            geomFillData[circleIdx].firstIndex,
                                            geomFillData[circleIdx].count,
                                            0,
                                            numInstances);
 
-      auto& shader1Ptr = markGpuData.fillShaders[1];
+      auto& material1 = markGpuData.fillMaterials[1];
       auto& pa1Ptr = markGpuData.fillPrimitiveAssemblies[1];
-      glContext->bindShader(shader1Ptr);
+      glContext->bindMaterial(material1);
       pa1Ptr->bindGLVertexArray();
 
       if (hasProjection()) {
-        ShaderUtils::bindViewportToShader(
-            glContext, shader1Ptr, ShaderUtils::ViewportBindMode::HeightWidth);
+        ShaderUtils::bindViewportToMaterial(
+            glContext, *material1, ShaderUtils::ViewportBindMode::HeightWidth);
       }
 
-      _bindUniformProperties(_usedFillPropsConst, shader1Ptr.get());
+      _bindUniformProperties(_usedFillPropsConst, *material1);
       numInstances = pa1Ptr->numInstances();
-      shader1Ptr->setUniformAttribute("totalNumInstances",
-                                      std::max(static_cast<int>(numInstances) - 1, 1));
+      material1->setUniformAttribute("totalNumInstances",
+                                     std::max(static_cast<int>(numInstances) - 1, 1));
       for (int i = 0; i < static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE); ++i) {
         if (i == circleIdx) {
           continue;
         }
-        shader1Ptr->setUniformAttribute("currShapeType", i);
+        material1->setUniformAttribute("currShapeType", i);
         glContext->drawInstancedIndexBuffers(GL_TRIANGLES,
                                              geomFillData[i].firstIndex,
                                              geomFillData[i].count,
@@ -1195,23 +1208,23 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
   }
 
   // now draw outlines
-  if (!markGpuData.strokeShaders.empty()) {
+  if (!markGpuData.strokeMaterials.empty()) {
     CHECK(!markGpuData.strokePrimitiveAssemblies.empty());
 
     if (isEnumExplicitlyDefined(_shape, deviceContext.getGpuId())) {
-      glContext->bindShader(markGpuData.strokeShaders[0]);
+      glContext->bindMaterial(markGpuData.strokeMaterials[0]);
       markGpuData.strokePrimitiveAssemblies[0]->bindGLVertexArray();
-      _bindUniformProperties(_usedStrokePropsConst, markGpuData.strokeShaders[0].get());
+      _bindUniformProperties(_usedStrokePropsConst, *markGpuData.strokeMaterials[0]);
       const auto numInstances = markGpuData.strokePrimitiveAssemblies[0]->numInstances();
-      markGpuData.strokeShaders[0]->setUniformAttribute(
+      markGpuData.strokeMaterials[0]->setUniformAttribute(
           "totalNumInstances", std::max(static_cast<int>(numInstances) - 1, 1));
       auto idx = _shape.getUniformValue();
-      markGpuData.strokeShaders[0]->setUniformAttribute("currShapeType", idx);
+      markGpuData.strokeMaterials[0]->setUniformAttribute("currShapeType", idx);
       if (idx == static_cast<int>(SymbolShapeType::CIRCLE)) {
         if (hasProjection()) {
-          ShaderUtils::bindViewportToShader(glContext,
-                                            markGpuData.strokeShaders[0],
-                                            ShaderUtils::ViewportBindMode::HeightWidth);
+          ShaderUtils::bindViewportToMaterial(glContext,
+                                              *markGpuData.strokeMaterials[0],
+                                              ShaderUtils::ViewportBindMode::HeightWidth);
         }
         glContext->drawInstancedIndexBuffers(GL_TRIANGLES,
                                              geomFillData[idx].firstIndex,
@@ -1219,8 +1232,9 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
                                              0,
                                              numInstances);
       } else {
-        ShaderUtils::bindViewportToShader(
-            glContext, markGpuData.strokeShaders[0], ShaderUtils::ViewportBindMode::All);
+        ShaderUtils::bindViewportToMaterial(glContext,
+                                            *markGpuData.strokeMaterials[0],
+                                            ShaderUtils::ViewportBindMode::All);
         glContext->drawInstancedVertexBuffers(GL_LINE_STRIP_ADJACENCY,
                                               geomStrokeData[idx].firstIndex,
                                               geomStrokeData[idx].count,
@@ -1239,46 +1253,46 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
       // do circle first, it's rendered differently than the rest, so it
       // uses a different shader. Circle shader will be the first one in
       // the extra list
-      auto& shader0Ptr = markGpuData.strokeShaders[0];
+      auto& material0 = markGpuData.strokeMaterials[0];
       auto& pa0Ptr = markGpuData.strokePrimitiveAssemblies[0];
-      glContext->bindShader(shader0Ptr);
+      glContext->bindMaterial(material0);
       pa0Ptr->bindGLVertexArray();
 
       if (hasProjection()) {
-        ShaderUtils::bindViewportToShader(
-            glContext, shader0Ptr, ShaderUtils::ViewportBindMode::HeightWidth);
+        ShaderUtils::bindViewportToMaterial(
+            glContext, *material0, ShaderUtils::ViewportBindMode::HeightWidth);
       }
 
-      _bindUniformProperties(_usedStrokePropsConst, shader0Ptr.get());
+      _bindUniformProperties(_usedStrokePropsConst, *material0);
       auto numInstances = pa0Ptr->numInstances();
-      shader0Ptr->setUniformAttribute("totalNumInstances",
-                                      std::max(static_cast<int>(numInstances) - 1, 1));
+      material0->setUniformAttribute("totalNumInstances",
+                                     std::max(static_cast<int>(numInstances) - 1, 1));
 
       const auto circleIdx = static_cast<int>(SymbolShapeType::CIRCLE);
-      shader0Ptr->setUniformAttribute("currShapeType", circleIdx);
+      material0->setUniformAttribute("currShapeType", circleIdx);
       glContext->drawInstancedIndexBuffers(GL_TRIANGLES,
                                            geomFillData[circleIdx].firstIndex,
                                            geomFillData[circleIdx].count,
                                            0,
                                            numInstances);
 
-      auto& shader1Ptr = markGpuData.strokeShaders[1];
+      auto& material1 = markGpuData.strokeMaterials[1];
       auto& pa1Ptr = markGpuData.strokePrimitiveAssemblies[1];
-      glContext->bindShader(shader1Ptr);
+      glContext->bindMaterial(material1);
       pa1Ptr->bindGLVertexArray();
-      _bindUniformProperties(_usedStrokePropsConst, shader1Ptr.get());
+      _bindUniformProperties(_usedStrokePropsConst, *material1);
       numInstances = pa1Ptr->numInstances();
-      shader1Ptr->setUniformAttribute("totalNumInstances",
-                                      std::max(static_cast<int>(numInstances) - 1, 1));
+      material1->setUniformAttribute("totalNumInstances",
+                                     std::max(static_cast<int>(numInstances) - 1, 1));
 
-      ShaderUtils::bindViewportToShader(
-          glContext, shader1Ptr, ShaderUtils::ViewportBindMode::All);
+      ShaderUtils::bindViewportToMaterial(
+          glContext, *material1, ShaderUtils::ViewportBindMode::All);
 
       for (int i = 0; i < static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE); ++i) {
         if (i == circleIdx) {
           continue;
         }
-        shader1Ptr->setUniformAttribute("currShapeType", i);
+        material1->setUniformAttribute("currShapeType", i);
         glContext->drawInstancedVertexBuffers(GL_LINE_STRIP_ADJACENCY,
                                               geomStrokeData[i].firstIndex,
                                               geomStrokeData[i].count,

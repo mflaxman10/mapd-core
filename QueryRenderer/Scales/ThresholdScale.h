@@ -49,7 +49,7 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
   }
 
   // FIXME(scb): Boilerplate + coupling. Should be containable to BaseScale + AccumRender.
-  void _bindAccumulatorColors(::GfxDriver::GL::GLShader& shader,
+  void _bindAccumulatorColors(GfxDriver::Material& material,
                               const std::string& attrName) final {
     RUNTIME_EX_ASSERT(this->_prntBaseScale.getRangeDataType() == QueryDataType::COLOR,
                       "Colors are currently the only supported accumulation types.");
@@ -59,7 +59,7 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
       data.push_back(this->_nullVal);
     }
     CHECK(static_cast<uint32_t>(data.size()) == _getNumValuesForAccumulation());
-    shader.setUniformAttribute(attrName, data, true);
+    material.setUniformAttribute(attrName, data, true);
   }
 
   void _validateDomainRangeSizes(const JSONLocation& json_loc) final {

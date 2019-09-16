@@ -1,16 +1,14 @@
-#ifndef QUERYRENDERER_DISTRIBUTEDRENDERBUFFERCOMPOSITOR_H_
-#define QUERYRENDERER_DISTRIBUTEDRENDERBUFFERCOMPOSITOR_H_
-
-#include "QueryFramebuffer.h"
-
-#include <GfxDriver/Drivers/GL/Resources/Types.h>
-#include <GfxDriver/ShaderCompiler/Types.h>
-
-#include "../RenderQueryExecuteTypes.h"
+#pragma once
 
 #include <array>
 
+#include "GfxDriver/Drivers/GL/Resources/Types.h"
+#include "GfxDriver/ShaderCompiler/Types.h"
+#include "QueryRenderer/RenderQueryExecuteTypes.h"
+#include "QueryRenderer/Rendering/QueryFramebuffer.h"
+
 namespace QueryRenderer {
+
 class DistributedRenderBufferCompositor {
  public:
   DistributedRenderBufferCompositor(QueryFramebuffer& framebuffer,
@@ -31,16 +29,16 @@ class DistributedRenderBufferCompositor {
 
   const GfxDriver::ShaderManager& _shaderMgr;
 
-  ::GfxDriver::GL::GLShaderShPtr _shader;
+  GfxDriver::MaterialUqPtr _compositorMaterial;
 
-  ::GfxDriver::Texture2dArray* _rgbaTextureArray;
-  ::GfxDriver::Texture2d* _id1ATexture;
-  ::GfxDriver::Texture2d* _id1BTexture;
-  ::GfxDriver::Texture2d* _id2Texture;
+  GfxDriver::Texture2dArray* _rgbaTextureArray;
+  GfxDriver::Texture2d* _id1ATexture;
+  GfxDriver::Texture2d* _id1BTexture;
+  GfxDriver::Texture2d* _id2Texture;
 
-  ::GfxDriver::GL::GLShaderShPtr _accumulatorShader;
-  ::GfxDriver::Texture2dArray* _accumulationCpTextureArray;
-  ::GfxDriver::Texture2dArray* _accumulationTextureArray;
+  GfxDriver::MaterialUqPtr _accumulatorMaterial;
+  GfxDriver::Texture2dArray* _accumulationCpTextureArray;
+  GfxDriver::Texture2dArray* _accumulationTextureArray;
 
   uint32_t _numSamples;
 
@@ -55,6 +53,5 @@ class DistributedRenderBufferCompositor {
       const RawPassData& startAccumPassData,
       const int layerIdx);
 };
-}  // namespace QueryRenderer
 
-#endif  // QUERYRENDERER_DISTRIBUTEDRENDERBUFFERCOMPOSITOR_H_
+}  // namespace QueryRenderer

@@ -119,10 +119,10 @@ class BaseRenderProperty {
   void addToVboAttrMap(const GpuId& gpuId,
                        ::GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap) const;
 
-  virtual void bindUniformToRenderer(::GfxDriver::GL::GLShader* activeShader,
+  virtual void bindUniformToRenderer(GfxDriver::Material& activeMaterial,
                                      const std::string& uniformAttrName) const = 0;
 
-  void bindUniformScaleToRenderer(::GfxDriver::GL::GLShader* activeShader) const;
+  void bindUniformScaleToRenderer(GfxDriver::Material& activeMaterial) const;
 
   std::string getDataColumnName() const { return _vboAttrName; }
   const std::string& getDataColumnNameRef() const { return _vboAttrName; }
@@ -303,29 +303,29 @@ class RenderProperty : public BaseRenderProperty {
 
   T getUniformValue() const { return _uniformVal.getVal<T>(); };
 
-  void bindUniformToRenderer(::GfxDriver::GL::GLShader* activeShader,
+  void bindUniformToRenderer(GfxDriver::Material& activeMaterial,
                              const std::string& uniformAttrName) const override {
     if (_inType) {
       if (_vboInitType == VboInitType::FROM_SCALEREF) {
         if (dynamic_cast<::GfxDriver::GL::TypeGL<int, 1>*>(_inType.get())) {
-          activeShader->setUniformAttribute<int>(uniformAttrName,
-                                                 _uniformVal.getVal<int>());
+          activeMaterial.setUniformAttribute<int>(uniformAttrName,
+                                                  _uniformVal.getVal<int>());
         } else if (dynamic_cast<::GfxDriver::GL::TypeGL<unsigned int, 1>*>(
                        _inType.get())) {
-          activeShader->setUniformAttribute<unsigned int>(
+          activeMaterial.setUniformAttribute<unsigned int>(
               uniformAttrName, _uniformVal.getVal<unsigned int>());
         } else if (dynamic_cast<::GfxDriver::GL::TypeGL<float, 1>*>(_inType.get())) {
-          activeShader->setUniformAttribute<float>(uniformAttrName,
-                                                   _uniformVal.getVal<float>());
+          activeMaterial.setUniformAttribute<float>(uniformAttrName,
+                                                    _uniformVal.getVal<float>());
         } else if (dynamic_cast<::GfxDriver::GL::TypeGL<double, 1>*>(_inType.get())) {
-          activeShader->setUniformAttribute<double>(uniformAttrName,
-                                                    _uniformVal.getVal<double>());
+          activeMaterial.setUniformAttribute<double>(uniformAttrName,
+                                                     _uniformVal.getVal<double>());
         } else if (dynamic_cast<::GfxDriver::GL::TypeGL<int64_t, 1>*>(_inType.get())) {
-          activeShader->setUniformAttribute<int64_t>(uniformAttrName,
-                                                     _uniformVal.getVal<int64_t>());
+          activeMaterial.setUniformAttribute<int64_t>(uniformAttrName,
+                                                      _uniformVal.getVal<int64_t>());
         } else if (dynamic_cast<::GfxDriver::GL::TypeGL<uint64_t, 1>*>(_inType.get())) {
-          activeShader->setUniformAttribute<uint64_t>(uniformAttrName,
-                                                      _uniformVal.getVal<uint64_t>());
+          activeMaterial.setUniformAttribute<uint64_t>(uniformAttrName,
+                                                       _uniformVal.getVal<uint64_t>());
         } else {
           CHECK(false) << "Unsupported type: " << _uniformVal.getType() << " "
                        << std::string(*_inType);
@@ -333,7 +333,7 @@ class RenderProperty : public BaseRenderProperty {
       } else {
         auto checkptr = dynamic_cast<::GfxDriver::GL::TypeGL<T, 1>*>(_inType.get());
         CHECK(checkptr);
-        activeShader->setUniformAttribute<T>(uniformAttrName, _uniformVal.getVal<T>());
+        activeMaterial.setUniformAttribute<T>(uniformAttrName, _uniformVal.getVal<T>());
       }
     }
   }
@@ -702,7 +702,7 @@ template <>
 
 template <>
 void RenderProperty<::GfxDriver::ColorUnion, 1>::bindUniformToRenderer(
-    ::GfxDriver::GL::GLShader* activeShader,
+    GfxDriver::Material& activeMaterial,
     const std::string& uniformAttrName) const;
 
 template <>

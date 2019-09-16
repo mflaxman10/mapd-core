@@ -667,6 +667,7 @@ ShaderManager::BuilderShPtr ShaderManager::cloneBuilder(const Builder& src) cons
   clone->_cache.isValid = src_impl->_cache.isValid;
   clone->_cache.spirv = src_impl->_cache.spirv;
   clone->_cache.glsl = src_impl->_cache.glsl;
+  clone->_cache.reflection = src_impl->_cache.reflection;  // @TODO(se) need this?
 
   return clone;
 }

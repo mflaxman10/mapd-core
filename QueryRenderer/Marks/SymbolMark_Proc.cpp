@@ -1,17 +1,20 @@
-#include "SymbolMark_Proc.h"
-#include <GfxDriver/Drivers/GL/GLProfiler.h>
-#include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/Resources/ResourceManager.h>
-#include <GfxDriver/ShaderCompiler/ShaderManager.h>
-#include <Shared/scope.h>
-#include <boost/algorithm/string/find.hpp>
-#include "../Projections/Projection.h"
-#include "../Utils/ShaderUtils.h"
-#include "MarkProjectionShaderPolicy.h"
-#include "Utils.h"
+#include "QueryRenderer/Marks/SymbolMark_Proc.h"
 
 #include <iterator>
 #include <regex>
+
+#include <boost/algorithm/string/find.hpp>
+
+#include "GfxDriver/Drivers/GL/GLProfiler.h"
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
+#include "QueryRenderer/Marks/Utils.h"
+#include "QueryRenderer/Projections/Projection.h"
+#include "QueryRenderer/Utils/ShaderUtils.h"
+#include "Shared/scope.h"
 
 using namespace gl;
 
@@ -587,11 +590,11 @@ void SymbolMark_Proc::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
   int vboSize = 0;
   int itrSize = 0;
   auto gpuId = gpuData.getGpuId();
-  CHECK(!gpuData.fillShaders.empty());
+  CHECK(!gpuData.fillMaterials.empty());
 
   VboLayoutAttrToShaderAttrMap attrMap;
   for (auto& itr : _propBufLocState.vboProps) {
-    if (!gpuData.fillShaders[0]->hasVertexAttribute(itr->getName())) {
+    if (!gpuData.fillMaterials[0]->hasVertexAttribute(itr->getName())) {
       continue;
     }
 
@@ -613,45 +616,44 @@ void SymbolMark_Proc::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
 
   gpuData.fillPrimitiveAssemblies.clear();
   gpuData.fillPrimitiveAssemblies.push_back(
-      gpuData.getDeviceContext().createPrimitiveAssembly());
-  gpuData.fillPrimitiveAssemblies.back()->initialize("SymbolMark_Proc", attrMap);
+      gpuData.getResourceManager().createPrimitiveAssembly("SymbolMark_Proc", attrMap));
 }
 
-void SymbolMark_Proc::_bindUniformProperties(GLShader* activeShader) {
-  BaseMark::_bindKeyPropUniformAttributes(activeShader);
+void SymbolMark_Proc::_bindUniformProperties(GfxDriver::Material& activeMaterial) {
+  BaseMark::_bindKeyPropUniformAttributes(activeMaterial);
 
   for (auto prop : _propBufLocState.vboProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
-      scaleRefPtr->bindUniforms(*activeShader, "_" + prop->getName());
+      scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
     }
   }
 
   for (auto prop : _propBufLocState.uniformProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
-      scaleRefPtr->bindUniforms(*activeShader, "_" + prop->getName());
+      scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
     }
 
-    if (activeShader->hasUniformAttribute(prop->getName())) {
-      prop->bindUniformToRenderer(activeShader, prop->getName());
+    if (activeMaterial.hasUniformAttribute(prop->getName())) {
+      prop->bindUniformToRenderer(activeMaterial, prop->getName());
     }
   }
 
   for (auto prop : _propBufLocState.decimalProps) {
-    prop->bindUniformScaleToRenderer(activeShader);
+    prop->bindUniformScaleToRenderer(activeMaterial);
   }
 
-  BaseMark::_bindIDPropUniformAttributes(activeShader);
-  BaseMark::_bindUniformProperties(activeShader);
+  BaseMark::_bindIDPropUniformAttributes(activeMaterial);
+  BaseMark::_bindUniformProperties(activeMaterial);
 
   float pivotx = (_posDimTypes.xType == CoordinateType::CENTER ? 0.0f : 0.5f);
   float pivoty = (_posDimTypes.yType == CoordinateType::CENTER ? 0.0f : 0.5f);
 
-  activeShader->setUniformAttribute("uViewProjMatrix",
-                                    _ctx.getViewProjMatrix().getDataArrayRef());
-  activeShader->setUniformAttribute("uPivotx", pivotx);
-  activeShader->setUniformAttribute("uPivoty", pivoty);
+  activeMaterial.setUniformAttribute("uViewProjMatrix",
+                                     _ctx.getViewProjMatrix().getDataArrayRef());
+  activeMaterial.setUniformAttribute("uPivotx", pivotx);
+  activeMaterial.setUniformAttribute("uPivoty", pivoty);
 }
 
 void SymbolMark_Proc::_updateRenderPropertyGpuResources(
@@ -672,16 +674,16 @@ bool SymbolMark_Proc::draw(const GfxDriver::DeviceContext& deviceContext,
 #endif
   auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
 
-  glContext->bindShader(markGpuData.fillShaders[0]);
+  glContext->bindMaterial(markGpuData.fillMaterials[0]);
   markGpuData.fillPrimitiveAssemblies[0]->bindGLVertexArray();
 
   if (hasProjection()) {
-    ShaderUtils::bindViewportToShader(glContext,
-                                      markGpuData.fillShaders[0],
-                                      ShaderUtils::ViewportBindMode::HeightWidth);
+    ShaderUtils::bindViewportToMaterial(glContext,
+                                        *markGpuData.fillMaterials[0],
+                                        ShaderUtils::ViewportBindMode::HeightWidth);
   }
 
-  _bindUniformProperties(markGpuData.fillShaders[0].get());
+  _bindUniformProperties(*markGpuData.fillMaterials[0]);
 
   // TODO(scb): this is a fix for visible symbol boundaries when rendering
   // binned queries (for heatmaps). We switch to using GL_MAX for the blend

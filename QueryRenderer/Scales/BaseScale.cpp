@@ -326,12 +326,12 @@ bool BaseScale::_updateAccumulatorFromJSONObj(const JSONLocation& json_loc) {
   return _accumulatorChanged;
 }
 
-void BaseScale::bindAccumulatorColors(::GfxDriver::GL::GLShader& shader,
+void BaseScale::bindAccumulatorColors(GfxDriver::Material& material,
                                       const std::string& attrName) {
-  _implPtr->_bindAccumulatorColors(shader, attrName);
+  _implPtr->_bindAccumulatorColors(material, attrName);
 }
 
-void BaseScale::bindUniforms(::GfxDriver::GL::GLShader& shader,
+void BaseScale::bindUniforms(GfxDriver::Material& material,
                              const std::string& extraSuffix,
                              bool useDomain,
                              bool useRange,
@@ -341,7 +341,7 @@ void BaseScale::bindUniforms(::GfxDriver::GL::GLShader& shader,
   BindOptions bind_options{
       useDomain, useRange, useAccum && (_accumRender != nullptr), true};
   _implPtr->_modifyBindOptions(bind_options);
-  _implPtr->_bindUniforms(shader, extraSuffix, bind_options, sqlTypeInfoPtr);
+  _implPtr->_bindUniforms(material, extraSuffix, bind_options, sqlTypeInfoPtr);
 }
 
 void BaseScale::buildSubroutineBindings(::GfxDriver::ShaderManager::Builder& builder,

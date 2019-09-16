@@ -1,15 +1,18 @@
-#include "PolyMark.h"
-#include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/Resources/ResourceManager.h>
-#include <GfxDriver/ShaderCompiler/ShaderManager.h>
-#include <Shared/scope.h>
+#include "QueryRenderer/Marks/PolyMark.h"
+
 #include <regex>
-#include "../Data/QueryPolyDataTable.h"
-#include "../Projections/Projection.h"
-#include "../Utils/ProfUtils.h"
-#include "../Utils/ShaderUtils.h"
-#include "MarkProjectionShaderPolicy.h"
-#include "Utils.h"
+
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/Data/QueryPolyDataTable.h"
+#include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
+#include "QueryRenderer/Marks/Utils.h"
+#include "QueryRenderer/Projections/Projection.h"
+#include "QueryRenderer/Utils/ProfUtils.h"
+#include "QueryRenderer/Utils/ShaderUtils.h"
+#include "Shared/scope.h"
 
 using namespace gl;
 
@@ -17,7 +20,6 @@ namespace QueryRenderer {
 
 using ::GfxDriver::ShaderStage;
 using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
-using ::GfxDriver::GL::GLIndexBufferShPtr;
 using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::GLShaderBlockLayout;
 using ::GfxDriver::GL::OpenGLContext;
@@ -316,13 +318,13 @@ void PolyMark::_dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& re
     if (dataPtr) {
       auto ssboLayout = dataPtr->getSsboQueryDataLayout();
 
-      auto checkForDirtyShader = [this, &ssboLayout](const GLShader* shader,
-                                                     const std::string& blockName) {
-        if (shader->hasShaderStorageBlock(blockName)) {
+      auto checkForDirtyMaterial = [this, &ssboLayout](GfxDriver::Material& material,
+                                                       const std::string& blockName) {
+        if (material.hasShaderStorageBlock(blockName)) {
           if (!ssboLayout) {
             setShaderDirty();
           } else {
-            auto shaderBlock = shader->getShaderStorageBlockLayout(blockName);
+            auto shaderBlock = material.getShaderStorageBlockLayout(blockName);
             CHECK(shaderBlock);
             CHECK(ssboLayout->hasBeenConverted());
             auto glbufferlayout = std::dynamic_pointer_cast<GLShaderBlockLayout>(
@@ -340,11 +342,11 @@ void PolyMark::_dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& re
       // NOTE: all shader ptrs should be the same on all gpus, so we only need to grab the
       // shaders from the first one.
       auto& markGpuData = _perGpuData.begin()->second;
-      if (!markGpuData.fillShaders.empty()) {
-        checkForDirtyShader(markGpuData.fillShaders[0].get(), getFillBlockName());
+      if (!markGpuData.fillMaterials.empty()) {
+        checkForDirtyMaterial(*markGpuData.fillMaterials[0], getFillBlockName());
       }
-      if (!_shaderDirty && !markGpuData.strokeShaders.empty()) {
-        checkForDirtyShader(markGpuData.strokeShaders[0].get(), getStrokeBlockName());
+      if (!_shaderDirty && !markGpuData.strokeMaterials.empty()) {
+        checkForDirtyMaterial(*markGpuData.strokeMaterials[0], getStrokeBlockName());
       }
 
       if (dataPtr->hasQueryTypeChanged()) {
@@ -450,13 +452,13 @@ void PolyMark::_buildSubroutineBindings(ShaderBuilder& builder,
 
 void PolyMark::_buildAttrMap(const GpuId& gpuId,
                              const BaseRenderPropertyConstSet& vboProps,
-                             ::GfxDriver::GL::GLShader* activeShader,
-                             ::GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap) {
+                             GfxDriver::Material& activeMaterial,
+                             GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap) {
   int cnt = 0;
   int vboSize = 0;
   int itrSize = 0;
   for (auto& itr : vboProps) {
-    if (!activeShader->hasVertexAttribute(itr->getName())) {
+    if (!activeMaterial.hasVertexAttribute(itr->getName())) {
       continue;
     }
 
@@ -477,41 +479,38 @@ void PolyMark::_buildAttrMap(const GpuId& gpuId,
 }
 
 void PolyMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
-  CHECK(!gpuData.fillShaders.empty());
+  CHECK(!gpuData.fillMaterials.empty());
   VboLayoutAttrToShaderAttrMap attrMap;
-  _buildAttrMap(gpuData.getGpuId(),
-                _propBufLocState.vboProps,
-                gpuData.fillShaders[0].get(),
-                attrMap);
+  _buildAttrMap(
+      gpuData.getGpuId(), _propBufLocState.vboProps, *gpuData.fillMaterials[0], attrMap);
   gpuData.fillPrimitiveAssemblies.clear();
   gpuData.fillPrimitiveAssemblies.push_back(
-      gpuData.getDeviceContext().createPrimitiveAssembly());
-  gpuData.fillPrimitiveAssemblies.back()->initialize("PolyMark (Fill)", attrMap, nullptr);
+      gpuData.getResourceManager().createPrimitiveAssembly(
+          "PolyMark (Fill)", attrMap, nullptr));
 }
 
 void PolyMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
-  CHECK(!gpuData.strokeShaders.empty());
+  CHECK(!gpuData.strokeMaterials.empty());
   VboLayoutAttrToShaderAttrMap attrMap;
   _buildAttrMap(gpuData.getGpuId(),
                 _propBufLocState.vboProps,
-                gpuData.strokeShaders[0].get(),
+                *gpuData.strokeMaterials[0],
                 attrMap);
   gpuData.strokePrimitiveAssemblies.clear();
   gpuData.strokePrimitiveAssemblies.push_back(
-      gpuData.getDeviceContext().createPrimitiveAssembly());
-  gpuData.strokePrimitiveAssemblies.back()->initialize(
-      "PolyMark (Stroke)", attrMap, nullptr);
+      gpuData.getResourceManager().createPrimitiveAssembly(
+          "PolyMark (Stroke)", attrMap, nullptr));
 }
 
-void PolyMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
+void PolyMark::_bindUniformProperties(GfxDriver::Material& activeMaterial,
                                       const BaseRenderPropertyConstSet& props,
                                       const bool isFillPass) {
   for (auto prop : _propBufLocState.vboProps) {
     if (props.find(prop) != props.end() &&
-        activeShader->hasVertexAttribute(prop->getName())) {
+        activeMaterial.hasVertexAttribute(prop->getName())) {
       const auto& scaleRefPtr = prop->getScaleReference();
       if (scaleRefPtr != nullptr) {
-        scaleRefPtr->bindUniforms(*activeShader, "_" + prop->getName());
+        scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
       }
     }
   }
@@ -520,8 +519,8 @@ void PolyMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
     if (props.find(prop) != props.end()) {
       const auto& scaleRefPtr = prop->getScaleReference();
       if (scaleRefPtr != nullptr &&
-          activeShader->hasShaderStorageBlockAttribute(prop->getDataColumnName())) {
-        scaleRefPtr->bindUniforms(*activeShader, "_" + prop->getName());
+          activeMaterial.hasShaderStorageBlockAttribute(prop->getDataColumnName())) {
+        scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
       }
     }
   }
@@ -530,26 +529,26 @@ void PolyMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
     if (props.find(prop) != props.end()) {
       const auto& scaleRefPtr = prop->getScaleReference();
       if (scaleRefPtr != nullptr) {
-        scaleRefPtr->bindUniforms(*activeShader, "_" + prop->getName());
+        scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
       }
 
-      if (activeShader->hasUniformAttribute(prop->getName())) {
-        prop->bindUniformToRenderer(activeShader, prop->getName());
+      if (activeMaterial.hasUniformAttribute(prop->getName())) {
+        prop->bindUniformToRenderer(activeMaterial, prop->getName());
       }
     }
   }
 
   for (auto prop : _propBufLocState.decimalProps) {
     if (props.find(prop) != props.end()) {
-      prop->bindUniformScaleToRenderer(activeShader);
+      prop->bindUniformScaleToRenderer(activeMaterial);
     }
   }
 
-  BaseMark::_bindIDPropUniformAttributes(activeShader);
-  BaseMark::_bindUniformProperties(activeShader);
+  BaseMark::_bindIDPropUniformAttributes(activeMaterial);
+  BaseMark::_bindUniformProperties(activeMaterial);
 
-  activeShader->setUniformAttribute("uViewProjMatrix",
-                                    _ctx.getViewProjMatrix().getDataArrayRef());
+  activeMaterial.setUniformAttribute("uViewProjMatrix",
+                                     _ctx.getViewProjMatrix().getDataArrayRef());
 }
 
 void PolyMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
@@ -588,7 +587,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
   }
   CHECK(polyTable);
 
-  GfxDriver::GL::GLShaderStorageBufferShPtr ssbo;
+  const GfxDriver::GL::GLShaderStorageBuffer* ssbo = nullptr;
 
   const auto currEnableDepth = glContext->getAttr<bool>(GL_DEPTH_TEST);
   const auto currClearDepth = glContext->getAttr<float>(GL_DEPTH_CLEAR_VALUE);
@@ -604,25 +603,25 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
   glContext->setDepthFunc(GL_GEQUAL);
   glContext->clearDepth();
 
-  if (!markGpuData.fillShaders.empty()) {
+  if (!markGpuData.fillMaterials.empty()) {
     CHECK(!markGpuData.fillPrimitiveAssemblies.empty());
 
     // now bind the shader
-    glContext->bindShader(markGpuData.fillShaders[0]);
+    glContext->bindMaterial(markGpuData.fillMaterials[0]);
 
     if (hasProjection()) {
-      ShaderUtils::bindViewportToShader(glContext,
-                                        markGpuData.fillShaders[0],
-                                        ShaderUtils::ViewportBindMode::HeightWidth);
+      ShaderUtils::bindViewportToMaterial(glContext,
+                                          *markGpuData.fillMaterials[0],
+                                          ShaderUtils::ViewportBindMode::HeightWidth);
     }
 
     // NOTE: the ibo will be bound with the vao object
     markGpuData.fillPrimitiveAssemblies[0]->bindGLVertexArray();
-    _bindUniformProperties(markGpuData.fillShaders[0].get(), _usedFillPropsConst, true);
+    _bindUniformProperties(*markGpuData.fillMaterials[0], _usedFillPropsConst, true);
 
     auto const gpuId = deviceContext.getGpuId();
-    auto indvbo_polys = polyTable->getGLIndirectDrawVertexBuffer_polys(gpuId).lock();
-    auto indvbo_bounds = polyTable->getGLIndirectDrawVertexBuffer_bounds(gpuId).lock();
+    auto indvbo_polys = polyTable->getGLIndirectDrawVertexBuffer_polys(gpuId);
+    auto indvbo_bounds = polyTable->getGLIndirectDrawVertexBuffer_bounds(gpuId);
     CHECK(indvbo_polys && indvbo_bounds);
 
     auto const& rowsAndPolysPerRenderGroup =
@@ -638,13 +637,13 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
       CHECK(ssbo->numItems() == indvbo_bounds->numItems());
 
       glContext->bindShaderStorageBuffer(ssbo);
-      markGpuData.fillShaders[0]->bindShaderStorageBufferToBlock(getFillBlockName(),
-                                                                 ssbo);
+      markGpuData.fillMaterials[0]->bindShaderStorageBufferToBlock(getFillBlockName(),
+                                                                   ssbo);
     }
 
     auto const numPolys = indvbo_bounds->numItems();
-    markGpuData.fillShaders[0]->setUniformAttribute("totalNumPolys",
-                                                    static_cast<int>(numPolys));
+    markGpuData.fillMaterials[0]->setUniformAttribute("totalNumPolys",
+                                                      static_cast<int>(numPolys));
 
     START_RENDERER_TIMER(polys_timer);
 
@@ -680,7 +679,8 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
         // set SSBO index base
         if (_propBufLocState.ssboProps.size()) {
-          markGpuData.fillShaders[0]->setUniformAttribute("uSSBOIndexBase", boundsStart);
+          markGpuData.fillMaterials[0]->setUniformAttribute("uSSBOIndexBase",
+                                                            boundsStart);
         }
 
         // draw bounds quads of this group
@@ -708,7 +708,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
       // set SSBO index base
       if (_propBufLocState.ssboProps.size()) {
-        markGpuData.fillShaders[0]->setUniformAttribute("uSSBOIndexBase", (int)0);
+        markGpuData.fillMaterials[0]->setUniformAttribute("uSSBOIndexBase", (int)0);
       }
 
       // draw bounds quads of this group
@@ -724,27 +724,26 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
   // now draw outlines
 
-  if (!markGpuData.strokeShaders.empty()) {
+  if (!markGpuData.strokeMaterials.empty()) {
     // reset the ubo to null and re-grab if there are stroke-related props in it
     ssbo = nullptr;
 
     CHECK(!markGpuData.strokePrimitiveAssemblies.empty());
 
     // now bind the shader
-    glContext->bindShader(markGpuData.strokeShaders[0]);
+    glContext->bindMaterial(markGpuData.strokeMaterials[0]);
 
     // set the viewport in the shader, the viewport is needed
     // to do screen-space line widths
-    ShaderUtils::bindViewportToShader(
-        glContext, markGpuData.strokeShaders[0], ShaderUtils::ViewportBindMode::All);
+    ShaderUtils::bindViewportToMaterial(
+        glContext, *markGpuData.strokeMaterials[0], ShaderUtils::ViewportBindMode::All);
 
     // NOTE: the ibo will be bound with the vao object
     markGpuData.strokePrimitiveAssemblies[0]->bindGLVertexArray();
-    _bindUniformProperties(
-        markGpuData.strokeShaders[0].get(), _usedStrokePropsConst, false);
+    _bindUniformProperties(*markGpuData.strokeMaterials[0], _usedStrokePropsConst, false);
 
     auto const gpuId = deviceContext.getGpuId();
-    auto indvbo_lines = polyTable->getGLIndirectDrawVertexBuffer_lines(gpuId).lock();
+    auto indvbo_lines = polyTable->getGLIndirectDrawVertexBuffer_lines(gpuId);
     CHECK(indvbo_lines);
     glContext->bindIndirectDrawBuffer(indvbo_lines);
 
@@ -758,14 +757,14 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
       CHECK(ssbo->numItems() == indvbo_lines->numItems());
 
       glContext->bindShaderStorageBuffer(ssbo);
-      markGpuData.strokeShaders[0]->bindShaderStorageBufferToBlock(getStrokeBlockName(),
-                                                                   ssbo);
-      markGpuData.strokeShaders[0]->setUniformAttribute("uSSBOIndexBase", (int)0);
+      markGpuData.strokeMaterials[0]->bindShaderStorageBufferToBlock(getStrokeBlockName(),
+                                                                     ssbo);
+      markGpuData.strokeMaterials[0]->setUniformAttribute("uSSBOIndexBase", (int)0);
     }
 
     auto const numItems = indvbo_lines->numItems();
-    markGpuData.strokeShaders[0]->setUniformAttribute<int>("totalNumItems",
-                                                           static_cast<int>(numItems));
+    markGpuData.strokeMaterials[0]->setUniformAttribute<int>("totalNumItems",
+                                                             static_cast<int>(numItems));
 
     START_RENDERER_TIMER(lines_timer);
 

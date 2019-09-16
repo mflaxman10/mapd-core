@@ -10,9 +10,6 @@ namespace GL {
 
 class GLShaderStorageBuffer : public GLBlockBuffer {
  public:
-  ~GLShaderStorageBuffer() override {}
-
- private:
   explicit GLShaderStorageBuffer(
       const DeviceContext& deviceCtx,
       BufferAccessType accessType = BufferAccessType::kHostVisible,
@@ -39,7 +36,7 @@ class GLShaderStorageBuffer : public GLBlockBuffer {
                       accessType,
                       accessFreq){};
 
-  friend class ::GfxDriver::GL::GLResourceManager;
+  ~GLShaderStorageBuffer() override {}
 };
 
 }  // namespace GL

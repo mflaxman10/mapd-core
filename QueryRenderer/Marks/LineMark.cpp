@@ -1,14 +1,13 @@
-#include "LineMark.h"
-#include "Utils.h"
+#include "QueryRenderer/Marks/LineMark.h"
 
-#include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/Resources/ResourceManager.h>
-#include <GfxDriver/ShaderCompiler/ShaderManager.h>
-
-#include "../Data/QueryLineDataTable.h"
-#include "../Projections/Projection.h"
-#include "../Utils/ShaderUtils.h"
-#include "MarkProjectionShaderPolicy.h"
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/Data/QueryLineDataTable.h"
+#include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
+#include "QueryRenderer/Marks/Utils.h"
+#include "QueryRenderer/Projections/Projection.h"
+#include "QueryRenderer/Utils/ShaderUtils.h"
 
 using namespace gl;
 
@@ -17,7 +16,6 @@ namespace QueryRenderer {
 using ::GfxDriver::ShaderStage;
 using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
-using ::GfxDriver::GL::GLIndexBufferShPtr;
 using ::GfxDriver::GL::GLShaderBlockLayout;
 using ::GfxDriver::GL::OpenGLContext;
 
@@ -273,13 +271,14 @@ void LineMark::_dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& re
       // NOTE: all shader ptrs should be the same on all gpus, so we only need to grab the
       // shaders from the first one.
       auto itr = _perGpuData.begin();
-      if (!itr->second.strokeShaders.empty()) {
-        if (itr->second.strokeShaders[0]->hasShaderStorageBlock(getLineBlockName())) {
+      if (!itr->second.strokeMaterials.empty()) {
+        if (itr->second.strokeMaterials[0]->hasShaderStorageBlock(getLineBlockName())) {
           if (!ssboLayout) {
             setShaderDirty();
           } else {
-            auto shaderBlock = itr->second.strokeShaders[0]->getShaderStorageBlockLayout(
-                getLineBlockName());
+            auto shaderBlock =
+                itr->second.strokeMaterials[0]->getShaderStorageBlockLayout(
+                    getLineBlockName());
             CHECK(shaderBlock);
             CHECK(ssboLayout->hasBeenConverted());
             auto glbufferlayout = std::dynamic_pointer_cast<GLShaderBlockLayout>(
@@ -351,14 +350,14 @@ void LineMark::_buildPrimitiveAssemblyData(
     const GpuId& gpuId,
     const BaseRenderPropertyConstSet& vboProps,
     const QueryDataTableShPtr& dataPtr,
-    ::GfxDriver::GL::GLShader* activeShader,
-    ::GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap,
-    ::GfxDriver::GL::GLIndexBufferShPtr& ibo) {
+    GfxDriver::Material& activeMaterial,
+    GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap,
+    GfxDriver::GL::GLIndexBuffer*& ibo) {
   int cnt = 0;
   int vboSize = 0;
   int itrSize = 0;
   for (auto& itr : vboProps) {
-    if (!activeShader->hasVertexAttribute(itr->getName())) {
+    if (!activeMaterial.hasVertexAttribute(itr->getName())) {
       continue;
     }
 
@@ -381,23 +380,22 @@ void LineMark::_buildPrimitiveAssemblyData(
   QueryLineDataTableShPtr lineTable =
       std::dynamic_pointer_cast<BaseQueryLineDataTable>(dataPtr);
   CHECK(lineTable);
-  ibo = lineTable->getGLIndexBuffer(gpuId).lock();
+  ibo = lineTable->getGLIndexBuffer(gpuId);
 }
 
 void LineMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
-  CHECK(!gpuData.strokeShaders.empty());
+  CHECK(!gpuData.strokeMaterials.empty());
   VboLayoutAttrToShaderAttrMap attrMap;
-  GLIndexBufferShPtr ibo;
+  GfxDriver::GL::GLIndexBuffer* ibo = nullptr;
   _buildPrimitiveAssemblyData(gpuData.getGpuId(),
                               _propBufLocState.vboProps,
                               _dataPtr,
-                              gpuData.strokeShaders[0].get(),
+                              *gpuData.strokeMaterials[0],
                               attrMap,
                               ibo);
   gpuData.strokePrimitiveAssemblies.clear();
   gpuData.strokePrimitiveAssemblies.push_back(
-      gpuData.getDeviceContext().createPrimitiveAssembly());
-  gpuData.strokePrimitiveAssemblies.back()->initialize("LineMark", attrMap, ibo);
+      gpuData.getResourceManager().createPrimitiveAssembly("LineMark", attrMap, ibo));
 }
 
 void LineMark::_buildSubroutineBindings(ShaderBuilder& builder) {
@@ -428,14 +426,14 @@ void LineMark::_buildSubroutineBindings(ShaderBuilder& builder) {
   BaseMark::_setColorConvertSubroutines(builder, _strokeColor);
 }
 
-void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
+void LineMark::_bindUniformProperties(GfxDriver::Material& activeMaterial,
                                       const BaseRenderPropertyConstSet& props) {
   for (const auto prop : _propBufLocState.vboProps) {
     if (props.find(prop) != props.end() &&
-        activeShader->hasVertexAttribute(prop->getName())) {
+        activeMaterial.hasVertexAttribute(prop->getName())) {
       const auto& scaleRefPtr = prop->getScaleReference();
       if (scaleRefPtr != nullptr) {
-        scaleRefPtr->bindUniforms(*activeShader, "_" + prop->getName());
+        scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
       }
     }
   }
@@ -444,8 +442,8 @@ void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
     if (props.find(prop) != props.end()) {
       const auto& scaleRefPtr = prop->getScaleReference();
       if (scaleRefPtr != nullptr &&
-          activeShader->hasShaderStorageBlockAttribute(prop->getDataColumnName())) {
-        scaleRefPtr->bindUniforms(*activeShader, "_" + prop->getName());
+          activeMaterial.hasShaderStorageBlockAttribute(prop->getDataColumnName())) {
+        scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
       }
     }
   }
@@ -453,25 +451,25 @@ void LineMark::_bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
   for (auto prop : _propBufLocState.uniformProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
-      scaleRefPtr->bindUniforms(*activeShader, "_" + prop->getName());
+      scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
     }
 
-    if (activeShader->hasUniformAttribute(prop->getName())) {
-      prop->bindUniformToRenderer(activeShader, prop->getName());
+    if (activeMaterial.hasUniformAttribute(prop->getName())) {
+      prop->bindUniformToRenderer(activeMaterial, prop->getName());
     }
   }
 
   for (auto prop : _propBufLocState.decimalProps) {
     if (props.find(prop) != props.end()) {
-      prop->bindUniformScaleToRenderer(activeShader);
+      prop->bindUniformScaleToRenderer(activeMaterial);
     }
   }
 
-  BaseMark::_bindIDPropUniformAttributes(activeShader);
-  BaseMark::_bindUniformProperties(activeShader);
+  BaseMark::_bindIDPropUniformAttributes(activeMaterial);
+  BaseMark::_bindUniformProperties(activeMaterial);
 
-  activeShader->setUniformAttribute("uViewProjMatrix",
-                                    _ctx.getViewProjMatrix().getDataArrayRef());
+  activeMaterial.setUniformAttribute("uViewProjMatrix",
+                                     _ctx.getViewProjMatrix().getDataArrayRef());
 }
 
 void LineMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
@@ -492,25 +490,23 @@ bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
       std::dynamic_pointer_cast<BaseQueryLineDataTable>(_dataPtr);
   CHECK(lineTable);
 
-  GfxDriver::GL::GLShaderStorageBufferShPtr ssbo;
+  const GfxDriver::GL::GLShaderStorageBuffer* ssbo = nullptr;
 
   // draw lines
-  if (!markGpuData.strokeShaders.empty()) {
-    ssbo = nullptr;
-
+  if (!markGpuData.strokeMaterials.empty()) {
     CHECK(!markGpuData.strokePrimitiveAssemblies.empty());
 
     // now bind the shader
-    glContext->bindShader(markGpuData.strokeShaders[0]);
+    glContext->bindMaterial(markGpuData.strokeMaterials[0]);
 
     // set the viewport in the shader, the viewport is needed
     // to do screen-space line widths
-    ShaderUtils::bindViewportToShader(
-        glContext, markGpuData.strokeShaders[0], ShaderUtils::ViewportBindMode::All);
+    ShaderUtils::bindViewportToMaterial(
+        glContext, *markGpuData.strokeMaterials[0], ShaderUtils::ViewportBindMode::All);
 
     // NOTE: the ibo will be bound with the vao object
     markGpuData.strokePrimitiveAssemblies[0]->bindGLVertexArray();
-    _bindUniformProperties(markGpuData.strokeShaders[0].get(), _usedPropsConst);
+    _bindUniformProperties(*markGpuData.strokeMaterials[0], _usedPropsConst);
 
     auto const gpuId = deviceContext.getGpuId();
     if (_propBufLocState.ssboProps.size()) {
@@ -521,27 +517,27 @@ bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
                  ->getGLShaderStorageBufferPtr();
 
       glContext->bindShaderStorageBuffer(ssbo);
-      markGpuData.strokeShaders[0]->setUniformAttribute("uSSBOIndexBase", (int)0);
+      markGpuData.strokeMaterials[0]->setUniformAttribute("uSSBOIndexBase", (int)0);
     }
 
-    auto indvbo = lineTable->getGLIndirectDrawVertexBuffer(gpuId).lock();
+    auto indvbo = lineTable->getGLIndirectDrawVertexBuffer(gpuId);
 
     CHECK(indvbo);
     glContext->bindIndirectDrawBuffer(indvbo);
 
-    auto indibo = lineTable->getGLIndirectDrawIndexBuffer(gpuId).lock();
+    auto indibo = lineTable->getGLIndirectDrawIndexBuffer(gpuId);
 
     if (indibo) {
       glContext->bindIndirectDrawBuffer(indibo);
       if (ssbo) {
-        markGpuData.strokeShaders[0]->bindShaderStorageBufferToBlock(getLineBlockName(),
-                                                                     ssbo);
+        markGpuData.strokeMaterials[0]->bindShaderStorageBufferToBlock(getLineBlockName(),
+                                                                       ssbo);
       }
       glContext->drawIndirectIndexBuffers(GL_LINE_STRIP_ADJACENCY);
     } else {
       if (ssbo) {
-        markGpuData.strokeShaders[0]->bindShaderStorageBufferToBlock(getLineBlockName(),
-                                                                     ssbo);
+        markGpuData.strokeMaterials[0]->bindShaderStorageBufferToBlock(getLineBlockName(),
+                                                                       ssbo);
       }
       glContext->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
     }

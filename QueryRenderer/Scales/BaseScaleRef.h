@@ -50,7 +50,7 @@ class BaseScaleRef {
 
   virtual std::string getGLSLCode(const std::string& extraSuffix) const = 0;
 
-  virtual void bindUniforms(::GfxDriver::GL::GLShader& shader,
+  virtual void bindUniforms(GfxDriver::Material& material,
                             const std::string& extraSuffix) = 0;
 
   void buildSubroutineBindings(::GfxDriver::ShaderManager::Builder& builder,

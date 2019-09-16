@@ -110,7 +110,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
 
   const ::GfxDriver::DeviceContext& _deviceContext;
 
-  ::GfxDriver::GL::GLShaderShPtr _shader;
+  GfxDriver::MaterialUqPtr _compositorMaterial;
 
   std::vector<::GfxDriver::Texture2dArray*> _rgbaTextureArrays;
   std::vector<CUgraphicsResource> _rgbaRsrcs;
@@ -124,7 +124,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
   ::GfxDriver::Texture2dArray* _id2TextureArray;
   CUgraphicsResource _id2Rsrc;
 
-  ::GfxDriver::GL::GLShaderShPtr _accumulatorShader;
+  GfxDriver::MaterialUqPtr _accumulatorMaterial;
   ::GfxDriver::Texture2dArray* _accumulationTextureArray;
   ::GfxDriver::Texture2dArray* _accumulationCpTextureArray;
   CUgraphicsResource _accumulationCpRsrc;

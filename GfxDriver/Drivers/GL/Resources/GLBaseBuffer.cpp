@@ -17,9 +17,7 @@ GLBaseBuffer::GLBaseBuffer(const DeviceContext& deviceCtx,
                            GLenum binding,
                            BufferAccessType accessType,
                            BufferAccessFreq accessFreq)
-    : Resource(deviceCtx, rsrcType)
-    , _type(type)
-    , _bufferId(0)
+    : Buffer(deviceCtx, rsrcType, type)
     , _target(target)
     , _binding(binding)
     , _usage(buildBufferStorageMask(accessType, accessFreq))
@@ -32,34 +30,34 @@ GLBaseBuffer::~GLBaseBuffer() {
 }
 
 void GLBaseBuffer::_initResource() {
-  if (!_bufferId) {
-    MAPD_CHECK_GL_ERROR(glCreateBuffers(1, &_bufferId));
+  if (!resource_handle_) {
+    MAPD_CHECK_GL_ERROR(glCreateBuffers(1, &resource_handle_));
   }
 }
 
 void GLBaseBuffer::_cleanupResource() {
-  if (_bufferId) {
-    MAPD_CHECK_GL_ERROR(glDeleteBuffers(1, &_bufferId));
-    _bufferId = 0;
+  if (resource_handle_) {
+    MAPD_CHECK_GL_ERROR(glDeleteBuffers(1, &resource_handle_));
+    resource_handle_ = 0;
   }
 
   _makeEmpty();
 }
 
 void GLBaseBuffer::_makeEmpty() {
-  _bufferId = 0;
+  resource_handle_ = 0;
   _numBytes = 0;
 }
 
 void GLBaseBuffer::rebuild(const void* data, uint64_t numBytes) {
   GLint bound_buffer;
   MAPD_CHECK_GL_ERROR(glGetIntegerv(_binding, &bound_buffer));
-  const bool bind = (static_cast<GLuint>(bound_buffer) == _bufferId);
+  const bool bind = (static_cast<GLuint>(bound_buffer) == resource_handle_);
   _cleanupResource();
   _initResource();
   create(data, numBytes);
   if (bind) {
-    MAPD_CHECK_GL_ERROR(glBindBuffer(_target, _bufferId));
+    MAPD_CHECK_GL_ERROR(glBindBuffer(_target, resource_handle_));
   }
 }
 
@@ -79,7 +77,7 @@ void GLBaseBuffer::create(const void* data, uint64_t numBytes) {
   // semantic preserves the current use delineation (we can spot device only buffers
   // still).
   MAPD_CHECK_GL_ERROR(glNamedBufferStorage(
-      _bufferId, numBytes, data, static_cast<BufferStorageMask>(_usage)));
+      resource_handle_, numBytes, data, static_cast<BufferStorageMask>(_usage)));
   MAPD_CHECK_GL_MEMORY_ERROR();
 
   _numBytes = numBytes;
@@ -98,7 +96,7 @@ void GLBaseBuffer::updateSubData(const void* data,
   RUNTIME_EX_ASSERT(
       _usage & static_cast<GLbitfield>(BufferStorageMask::GL_DYNAMIC_STORAGE_BIT),
       "Cannot update a non-dynamic GL buffer.");
-  MAPD_CHECK_GL_ERROR(glNamedBufferSubData(_bufferId, byteOffset, numBytes, data));
+  MAPD_CHECK_GL_ERROR(glNamedBufferSubData(resource_handle_, byteOffset, numBytes, data));
 }
 
 }  // namespace GL

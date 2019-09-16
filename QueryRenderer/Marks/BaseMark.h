@@ -138,14 +138,14 @@ class BaseMark {
   class PerGpuData : public BasePerGpuData {
    public:
     // Standard Mark components
-    std::vector<GfxDriver::GL::GLShaderShPtr> fillShaders;
-    std::vector<GfxDriver::GL::GLShaderShPtr> strokeShaders;
+    std::vector<GfxDriver::MaterialUqPtr> fillMaterials;
+    std::vector<GfxDriver::MaterialUqPtr> strokeMaterials;
     std::vector<GfxDriver::PrimitiveAssemblyUqPtr> fillPrimitiveAssemblies;
     std::vector<GfxDriver::PrimitiveAssemblyUqPtr> strokePrimitiveAssemblies;
 
     // Legacy Symbols (geometry) only
-    GfxDriver::GL::GLVertexBufferShPtr instancedGeomVboPtr;
-    GfxDriver::GL::GLIndexBufferShPtr instancedGeomIboPtr;
+    GfxDriver::GL::GLVertexBuffer* instancedGeomVboPtr = nullptr;
+    GfxDriver::GL::GLIndexBuffer* instancedGeomIboPtr = nullptr;
 
     explicit PerGpuData(RootPerGpuData& rootData) : BasePerGpuData(rootData) {}
 
@@ -153,6 +153,12 @@ class BaseMark {
       // need to make active to properly delete all GL resources
       // TODO(croot): reset to previously active device?
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
+      if (instancedGeomVboPtr) {
+        getDeviceContext().getResourceManager().destroyVertexBuffer(instancedGeomVboPtr);
+      }
+      if (instancedGeomIboPtr) {
+        getDeviceContext().getResourceManager().destroyIndexBuffer(instancedGeomIboPtr);
+      }
     }
 
     void cloneShaders(PerGpuData& dest);
@@ -200,9 +206,9 @@ class BaseMark {
   void _setColorConvertSubroutines(ShaderBuilder& builder,
                                    const ColorRenderProperty& colorProp);
 
-  void _bindUniformProperties(GfxDriver::GL::GLShader* activeShader);
-  void _bindIDPropUniformAttributes(GfxDriver::GL::GLShader* activeShader);
-  void _bindKeyPropUniformAttributes(GfxDriver::GL::GLShader* activeShader);
+  void _bindUniformProperties(GfxDriver::Material& activeMaterial);
+  void _bindIDPropUniformAttributes(GfxDriver::Material& activeMaterial);
+  void _bindKeyPropUniformAttributes(GfxDriver::Material& activeMaterial);
 
   void _insertPropertyCodeInShaderBuilders(
       ShaderBuilderVector& builders,

@@ -1,20 +1,18 @@
-#include "QueryRenderSMAAPass.h"
-
-#include "textures/AreaTex.h"
-#include "textures/SearchTex.h"
-
-#include "../PngData.h"
-
-#include <QueryRenderer/ResourceTracking.h>
-
-#include <GfxDriver/Drivers/GL/GLProfiler.h>
-#include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/Drivers/GL/Resources/GLShader.h>
-#include <GfxDriver/Enums.h>
-#include <GfxDriver/Resources/ResourceManager.h>
-#include <GfxDriver/ShaderCompiler/ShaderManager.h>
+#include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 
 #include <iostream>
+
+#include "GfxDriver/Drivers/GL/GLProfiler.h"
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Drivers/GL/Resources/GLShader.h"
+#include "GfxDriver/Enums.h"
+#include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/PngData.h"
+#include "QueryRenderer/Rendering/textures/AreaTex.h"
+#include "QueryRenderer/Rendering/textures/SearchTex.h"
+#include "QueryRenderer/ResourceTracking.h"
 
 using namespace gl;
 
@@ -57,7 +55,10 @@ QueryRenderSMAAPass::QueryRenderSMAAPass(const DeviceContext& deviceContext,
     : _deviceContext(deviceContext)
     , _shaderMgr(shaderMgr)
     , _edgeDetectionTex(nullptr)
+    , _edgeDetectionFbo(nullptr)
     , _blendingWeightTex(nullptr)
+    , _blendingWeightFbo(nullptr)
+    , _separateMSFbo(nullptr)
     , _areaTex(nullptr)
     , _searchTex(nullptr)
     , _qualityPreset(qualityPreset)
@@ -153,7 +154,7 @@ void QueryRenderSMAAPass::_initializeRsrcs(const size_t width, const size_t heig
 
   _buildShaders(rsrcMgr);
 
-  glContext->bindShader(_edgeDetectionShader);
+  glContext->bindMaterial(_edgeDetectionMaterial);
 
   _areaTex = rsrcMgr.createTexture2d(ResourceTrackingString("SMAA Area"),
                                      AREATEX_WIDTH,
@@ -207,6 +208,12 @@ void QueryRenderSMAAPass::_destroyRsrcs() {
   }
   _separateMSTexs.clear();
 
+  // destroy shaders
+  _edgeDetectionMaterial = nullptr;
+  _blendingWeightMaterial = nullptr;
+  _neighborhoodBlendMaterial = nullptr;
+  _separateMSMaterial = nullptr;
+
   // other stuff
   _subsampleIndices.clear();
 }
@@ -253,10 +260,11 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
       builders[1]->addPreambleString("#define SMAA_PREDICATION");
     }
 
-    _edgeDetectionShader = rsrcMgr.createShader("SMAA Edge Detection", builders);
-    gl_context->bindShader(_edgeDetectionShader);
+    _edgeDetectionMaterial = rsrcMgr.createMaterial("SMAA Edge Detection", builders);
 
-    _edgeDetectionShader->setSamplerTextureImageUnit("colorTex", 0);
+    gl_context->bindMaterial(_edgeDetectionMaterial);
+
+    _edgeDetectionMaterial->setSamplerTextureImageUnit("colorTex", 0);
   }
 
   {
@@ -266,12 +274,14 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
          {"Rendering/SMAABlendingWeightCalculation.frag"}});
 
     builders[1]->addPreambleString(quality_preset_str);
-    _blendingWeightShader = rsrcMgr.createShader("SMAA Blending Weight", builders);
-    gl_context->bindShader(_blendingWeightShader);
 
-    _blendingWeightShader->setSamplerTextureImageUnit("edgeTex", 0);
-    _blendingWeightShader->setSamplerTextureImageUnit("areaTex", 1);
-    _blendingWeightShader->setSamplerTextureImageUnit("searchTex", 2);
+    _blendingWeightMaterial = rsrcMgr.createMaterial("SMAA Blending Weight", builders);
+
+    gl_context->bindMaterial(_blendingWeightMaterial);
+
+    _blendingWeightMaterial->setSamplerTextureImageUnit("edgeTex", 0);
+    _blendingWeightMaterial->setSamplerTextureImageUnit("areaTex", 1);
+    _blendingWeightMaterial->setSamplerTextureImageUnit("searchTex", 2);
   }
 
   {
@@ -284,20 +294,24 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
       builders[1]->addPreambleString("#define SMAA_REPROJECTION");
     }
 
-    _neighborhoodBlendShader = rsrcMgr.createShader("SMAA Neighborhood Blend", builders);
-    gl_context->bindShader(_neighborhoodBlendShader);
+    _neighborhoodBlendMaterial =
+        rsrcMgr.createMaterial("SMAA Neighborhood Blend", builders);
 
-    _neighborhoodBlendShader->setSamplerTextureImageUnit("colorTex", 0);
-    _neighborhoodBlendShader->setSamplerTextureImageUnit("blendTex", 1);
+    gl_context->bindMaterial(_neighborhoodBlendMaterial);
+
+    _neighborhoodBlendMaterial->setSamplerTextureImageUnit("colorTex", 0);
+    _neighborhoodBlendMaterial->setSamplerTextureImageUnit("blendTex", 1);
   }
 
   if (_numSamples > 1) {
     auto builders = shader_mgr.createBuilderVector(
         {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SMAASeparateMultiSample.frag"}});
 
-    _separateMSShader = rsrcMgr.createShader("SMAA Separate MS", builders);
-    gl_context->bindShader(_separateMSShader);
-    _separateMSShader->setSamplerTextureImageUnit("colorTex", 0);
+    _separateMSMaterial = rsrcMgr.createMaterial("SMAA Separate MS", builders);
+
+    gl_context->bindMaterial(_separateMSMaterial);
+
+    _separateMSMaterial->setSamplerTextureImageUnit("colorTex", 0);
   }
 }
 
@@ -346,10 +360,10 @@ void QueryRenderSMAAPass::runSeparateMSPass(size_t width,
   glContext->disable(GL_MULTISAMPLE);
   glContext->bindFramebuffer(_separateMSFbo);
   glContext->clearAll();
-  glContext->bindShader(_separateMSShader);
-  _separateMSShader->setUniformAttribute<std::array<float, 2>>("VIEWPORT_SCALING",
-                                                               viewportScaling);
-  _separateMSShader->setSamplerAttribute("colorTex", inputRsrcTex);
+  glContext->bindMaterial(_separateMSMaterial);
+  _separateMSMaterial->setUniformAttribute<std::array<float, 2>>("VIEWPORT_SCALING",
+                                                                 viewportScaling);
+  _separateMSMaterial->setSamplerAttribute("colorTex", inputRsrcTex);
 
   glContext->drawFullscreenQuad();
 
@@ -446,10 +460,10 @@ void QueryRenderSMAAPass::runPass(size_t width,
     glContext->bindFramebuffer(_separateMSFbo);
     _separateMSFbo->activateEnabledAttachmentsForDrawing();
     glContext->clearAll();
-    glContext->bindShader(_separateMSShader);
-    _separateMSShader->setUniformAttribute<std::array<float, 2>>("VIEWPORT_SCALING",
-                                                                 viewportScaling);
-    _separateMSShader->setSamplerAttribute("colorTex", inputRsrcTex);
+    glContext->bindMaterial(_separateMSMaterial);
+    _separateMSMaterial->setUniformAttribute<std::array<float, 2>>("VIEWPORT_SCALING",
+                                                                   viewportScaling);
+    _separateMSMaterial->setSamplerAttribute("colorTex", inputRsrcTex);
     glContext->drawFullscreenQuad();
   }
 
@@ -463,36 +477,36 @@ void QueryRenderSMAAPass::runPass(size_t width,
     glContext->bindFramebuffer(_edgeDetectionFbo);
     glContext->clearAll();
 
-    glContext->bindShader(_edgeDetectionShader);
+    glContext->bindMaterial(_edgeDetectionMaterial);
 
-    _edgeDetectionShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS",
-                                                                    viewportMetrics);
-    _edgeDetectionShader->setUniformAttribute<std::array<float, 4>>(
+    _edgeDetectionMaterial->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS",
+                                                                      viewportMetrics);
+    _edgeDetectionMaterial->setUniformAttribute<std::array<float, 4>>(
         "FULL_SMAA_RT_METRICS", fullviewportMetrics);
-    _edgeDetectionShader->setUniformAttribute<std::array<float, 2>>("VIEWPORT_SCALING",
-                                                                    viewportScaling);
-    _edgeDetectionShader->setSamplerAttribute("colorTex", inputRsrcTex);
+    _edgeDetectionMaterial->setUniformAttribute<std::array<float, 2>>("VIEWPORT_SCALING",
+                                                                      viewportScaling);
+    _edgeDetectionMaterial->setSamplerAttribute("colorTex", inputRsrcTex);
 
     glContext->drawFullscreenQuad();
 
     // now run the blending weight calculation pass
     glContext->bindFramebuffer(_blendingWeightFbo);
     glContext->clearAll();
-    glContext->bindShader(_blendingWeightShader);
+    glContext->bindMaterial(_blendingWeightMaterial);
 
-    _blendingWeightShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS",
-                                                                     viewportMetrics);
-    _blendingWeightShader->setUniformAttribute<std::array<float, 4>>(
+    _blendingWeightMaterial->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS",
+                                                                       viewportMetrics);
+    _blendingWeightMaterial->setUniformAttribute<std::array<float, 4>>(
         "FULL_SMAA_RT_METRICS", fullviewportMetrics);
-    _blendingWeightShader->setUniformAttribute<std::array<float, 2>>("VIEWPORT_SCALING",
-                                                                     viewportScaling);
+    _blendingWeightMaterial->setUniformAttribute<std::array<float, 2>>("VIEWPORT_SCALING",
+                                                                       viewportScaling);
     if (doMultisample) {
-      _blendingWeightShader->setUniformAttribute<std::array<float, 4>>(
+      _blendingWeightMaterial->setUniformAttribute<std::array<float, 4>>(
           "subsampleIndices", _subsampleIndices[i]);
     }
-    _blendingWeightShader->setSamplerAttribute("edgeTex", _edgeDetectionTex);
-    _blendingWeightShader->setSamplerAttribute("areaTex", _areaTex);
-    _blendingWeightShader->setSamplerAttribute("searchTex", _searchTex);
+    _blendingWeightMaterial->setSamplerAttribute("edgeTex", _edgeDetectionTex);
+    _blendingWeightMaterial->setSamplerAttribute("areaTex", _areaTex);
+    _blendingWeightMaterial->setSamplerAttribute("searchTex", _searchTex);
 
     glContext->drawFullscreenQuad();
 
@@ -504,7 +518,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
         {Framebuffer::Attachment::kColor0});
     outputFbo->activateEnabledAttachmentsForDrawing();
 
-    glContext->bindShader(_neighborhoodBlendShader);
+    glContext->bindMaterial(_neighborhoodBlendMaterial);
 
     if (i > 0) {
       glContext->enable(GL_BLEND);
@@ -523,14 +537,14 @@ void QueryRenderSMAAPass::runPass(size_t width,
       }
     }
 
-    _neighborhoodBlendShader->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS",
-                                                                        viewportMetrics);
-    _neighborhoodBlendShader->setUniformAttribute<std::array<float, 4>>(
+    _neighborhoodBlendMaterial->setUniformAttribute<std::array<float, 4>>(
+        "SMAA_RT_METRICS", viewportMetrics);
+    _neighborhoodBlendMaterial->setUniformAttribute<std::array<float, 4>>(
         "FULL_SMAA_RT_METRICS", fullviewportMetrics);
-    _neighborhoodBlendShader->setUniformAttribute<std::array<float, 2>>(
+    _neighborhoodBlendMaterial->setUniformAttribute<std::array<float, 2>>(
         "VIEWPORT_SCALING", viewportScaling);
-    _neighborhoodBlendShader->setSamplerAttribute("colorTex", inputRsrcTex);
-    _neighborhoodBlendShader->setSamplerAttribute("blendTex", _blendingWeightTex);
+    _neighborhoodBlendMaterial->setSamplerAttribute("colorTex", inputRsrcTex);
+    _neighborhoodBlendMaterial->setSamplerAttribute("blendTex", _blendingWeightTex);
 
     glContext->drawFullscreenQuad();
   }

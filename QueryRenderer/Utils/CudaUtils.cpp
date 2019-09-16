@@ -150,7 +150,7 @@ CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(
                 ::thrust::device_pointer_cast(devptr);
             auto glbuffer = bitr->first->getGLBufferPtr();
             CHECK(glbuffer);
-            auto gllayoutbuffer = dynamic_cast<GLLayoutManagerBuffer*>(glbuffer.get());
+            auto gllayoutbuffer = dynamic_cast<const GLLayoutManagerBuffer*>(glbuffer);
             CHECK(gllayoutbuffer);
 
             typename BufferInfoMap::iterator bufinItr;

@@ -14,14 +14,14 @@ VulkanPrimitiveAssembly::~VulkanPrimitiveAssembly() {
 void VulkanPrimitiveAssembly::initialize(
     const std::string& resourceTrackingString,
     const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-    const GL::GLIndexBufferShPtr& iboPtr) {}
+    Buffer* iboPtr) {}
 
 void VulkanPrimitiveAssembly::initialize(
     const std::string& resourceTrackingString,
     const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
     const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
     const uint32_t numInstancesPerAttr,
-    const GL::GLIndexBufferShPtr& instancedIboPtr) {}
+    Buffer* instancedIboPtr) {}
 
 void VulkanPrimitiveAssembly::shutdown() {}
 

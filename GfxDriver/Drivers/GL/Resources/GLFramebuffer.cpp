@@ -369,7 +369,8 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(const Attachment attachment,
 
   validateUsability(__FILE__, __LINE__);
 
-  GLPixelBuffer2dShPtr pbo = getOpenGLContext(this).getBoundWritePixelBuffer();
+  auto pbo = static_cast<const GLPixelBuffer2d*>(
+      getOpenGLContext(this).getBoundWritePixelBuffer());
 
   RUNTIME_EX_ASSERT(pbo != nullptr,
                     "No bound write pixel buffer. Cannot copy pixels to pixel buffer.");

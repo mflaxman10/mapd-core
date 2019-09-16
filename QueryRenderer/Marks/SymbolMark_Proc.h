@@ -63,7 +63,7 @@ class SymbolMark_Proc : public BaseMark {
 
   void _updateShader() final;
   void _buildFillPrimitiveAssemblies(PerGpuData& gpuData) final;
-  void _bindUniformProperties(::GfxDriver::GL::GLShader* activeShader);
+  void _bindUniformProperties(GfxDriver::Material& activeMaterial);
   void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
                                          const std::set<GpuId>& usedGpus,
                                          const std::set<GpuId>& unusedGpus) final;

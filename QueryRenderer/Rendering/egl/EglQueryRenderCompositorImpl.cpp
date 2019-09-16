@@ -3,18 +3,17 @@
 #include <rapidjson/document.h>
 #include <rapidjson/writer.h>
 
-#include "EglQueryRenderCompositorImpl.h"
+#include "QueryRenderer/Rendering/egl/EglQueryRenderCompositorImpl.h"
 
-#include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/Enums.h>
-#include <GfxDriver/RenderError.h>
-#include <GfxDriver/Resources/ResourceManager.h>
-#include <GfxDriver/ShaderCompiler/ShaderManager.h>
-#include <GfxDriver/Types.h>
-
-#include <Shared/scope.h>
 #include <boost/algorithm/string/replace.hpp>
 
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Enums.h"
+#include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/RenderError.h"
+#include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "GfxDriver/Types.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRenderer.h"
 #include "QueryRenderer/QueryRendererContext.h"
@@ -23,6 +22,7 @@
 #include "QueryRenderer/ResourceTracking.h"
 #include "QueryRenderer/Scales/ScaleAccumRender.h"
 #include "QueryRenderer/Types.h"
+#include "Shared/scope.h"
 
 #ifdef HAVE_CUDA
 #include "../../Utils/CudaUtils.h"
@@ -51,8 +51,6 @@ using ::GfxDriver::Texture2dArray;
 using ::GfxDriver::TextureSamplerState;
 using ::GfxDriver::GL::GLInterleavedBufferLayout;
 using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
-using ::GfxDriver::GL::GLShaderShPtr;
-using ::GfxDriver::GL::GLVertexBufferShPtr;
 using ::GfxDriver::GL::OpenGLContext;
 using ::GfxDriver::GL::OpenGLContextShPtr;
 
@@ -357,15 +355,18 @@ void EglQueryRenderCompositorImpl::_initResources() {
   builders[1]->replaceFirstTag("doMultiSample", std::to_string(doMultiSample));
   builders[1]->replaceFirstTag("maxAccumColors", std::to_string(maxAccumColors));
 
-  _shader = rsrcMgr.createShader("EGL Comp", builders);
-  glContext->bindShader(_shader);
+  _compositorMaterial = rsrcMgr.createMaterial("EGL Comp", builders);
+
+  glContext->bindMaterial(_compositorMaterial);
 
   // TODO(croot): automate the texture image unit binding
-  auto lastUsedImgUnit =
-      _shader->setSamplerArrayTextureImageUnit("rgbaArraySampler", 0, numSamples);
-  _shader->setSamplerTextureImageUnit("id1AArraySampler", lastUsedImgUnit + 1);
-  _shader->setSamplerTextureImageUnit("id1BArraySampler", lastUsedImgUnit + 2);
-  _shader->setSamplerTextureImageUnit("id2ArraySampler", lastUsedImgUnit + 3);
+  auto lastUsedImgUnit = _compositorMaterial->setSamplerArrayTextureImageUnit(
+      "rgbaArraySampler", 0, numSamples);
+  _compositorMaterial->setSamplerTextureImageUnit("id1AArraySampler",
+                                                  lastUsedImgUnit + 1);
+  _compositorMaterial->setSamplerTextureImageUnit("id1BArraySampler",
+                                                  lastUsedImgUnit + 2);
+  _compositorMaterial->setSamplerTextureImageUnit("id2ArraySampler", lastUsedImgUnit + 3);
 
   size_t width = getWidth();
   size_t height = getHeight();
@@ -734,7 +735,7 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
     ctx_guard.activate(&_deviceContext);
     CudaStateGuard cudaStateGuard(_deviceContext, cudaCtxVector[gpuIdx]);
 
-    CHECK(!_accumulationTextureArray && !_accumulatorShader);
+    CHECK(!_accumulationTextureArray && !_accumulatorMaterial);
 
     auto& rsrcMgr = OpenGLContext::getGLFromDevice(_deviceContext)->getResourceManager();
 
@@ -761,7 +762,7 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
         {{"Rendering/fullScreenTriangle.vert"},
          {"Rendering/multiGpuCompositeAccumulator.frag"}});
 
-    _accumulatorShader = rsrcMgr.createShader("EGL Comp Accum", accum_builders);
+    _accumulatorMaterial = rsrcMgr.createMaterial("EGL Comp Accum", accum_builders);
   } else if (depth > _accumulationCpTextureArray->getDepth()) {
     ctx_guard.activate(&_deviceContext);
     CudaStateGuard cudaStateGuard(_deviceContext, cudaCtxVector[gpuIdx]);
@@ -778,12 +779,12 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
     _accumulationTextureArray->resize(depth);
   }
 
-  CHECK(_accumulationCpTextureArray && _accumulationTextureArray && _accumulatorShader &&
-        _accumulationCpTextureArray->getWidth() ==
-            _accumulationTextureArray->getWidth() &&
-        _accumulationCpTextureArray->getHeight() ==
-            _accumulationTextureArray->getHeight() &&
-        _accumulationCpTextureArray->getDepth() == _accumulationTextureArray->getDepth());
+  CHECK(
+      _accumulationCpTextureArray && _accumulationTextureArray && _accumulatorMaterial &&
+      _accumulationCpTextureArray->getWidth() == _accumulationTextureArray->getWidth() &&
+      _accumulationCpTextureArray->getHeight() ==
+          _accumulationTextureArray->getHeight() &&
+      _accumulationCpTextureArray->getDepth() == _accumulationTextureArray->getDepth());
 
 #endif
 }
@@ -816,7 +817,7 @@ void EglQueryRenderCompositorImpl::_cleanupAccumResources() {
     _accumulationCpTextureArray = nullptr;
 
     _accumulationTextureArray = nullptr;
-    _accumulatorShader = nullptr;
+    _accumulatorMaterial = nullptr;
   } else {
     CHECK(_accumulationCpTextureArray && _accumulationTextureArray &&
           _accumulationCpTextureArray->getDepth() ==
@@ -1017,13 +1018,13 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
     _framebufferPtr->setDepthTest(false);
     _framebufferPtr->bind();
     auto glContext = OpenGLContext::getGLFromDevice(_deviceContext);
-    glContext->bindShader(_accumulatorShader);
-    _accumulatorShader->setSamplerTextureImageUnit("accumulatorSampler", 0);
-    _accumulatorShader->setSamplerAttribute("accumulatorSampler",
-                                            _accumulationCpTextureArray);
-    _accumulatorShader->setImageLoadStoreAttribute("inTxPixelCounter",
-                                                   _accumulationTextureArray);
-    _accumulatorShader->setUniformAttribute("numAccumTextures", textures.size());
+    glContext->bindMaterial(_accumulatorMaterial);
+    _accumulatorMaterial->setSamplerTextureImageUnit("accumulatorSampler", 0);
+    _accumulatorMaterial->setSamplerAttribute("accumulatorSampler",
+                                              _accumulationCpTextureArray);
+    _accumulatorMaterial->setImageLoadStoreAttribute("inTxPixelCounter",
+                                                     _accumulationTextureArray);
+    _accumulatorMaterial->setUniformAttribute("numAccumTextures", textures.size());
 
     // NOTE: the blend equations should have been set in QueryRenderer
     glContext->enable(static_cast<gl::GLenum>(GL_BLEND));
@@ -1259,7 +1260,7 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
     _framebufferPtr->bind();
   }
 
-  glContext->bindShader(_shader);
+  glContext->bindMaterial(_compositorMaterial);
 
   // we're doing the blending manually in the shader, so disable any blending here
   // TODO(croot): but what about multiple passes? Is this going to work then?
@@ -1269,27 +1270,27 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
   // When multi-sampling, we want to read from all the samples too,
   // so enable sample shading to enforce that.
   glContext->enable(static_cast<gl::GLenum>(GL_MULTISAMPLE));
-  _shader->setSamplerArrayAttribute("rgbaArraySampler", _rgbaTextureArrays);
-  _shader->setUniformAttribute("rgbaArraySize", renderUsedGpus.size());
+  _compositorMaterial->setSamplerArrayAttribute("rgbaArraySampler", _rgbaTextureArrays);
+  _compositorMaterial->setUniformAttribute("rgbaArraySize", renderUsedGpus.size());
 
   if (doHitTest) {
     CHECK(_id1ATextureArray->getDepth() == _id2TextureArray->getDepth());
-    _shader->setSamplerAttribute("id1AArraySampler", _id1ATextureArray);
+    _compositorMaterial->setSamplerAttribute("id1AArraySampler", _id1ATextureArray);
     if (_id1BTextureArray) {
       CHECK(_id1ATextureArray->getDepth() == _id1BTextureArray->getDepth());
-      _shader->setSamplerAttribute("id1BArraySampler", _id1BTextureArray);
+      _compositorMaterial->setSamplerAttribute("id1BArraySampler", _id1BTextureArray);
     }
-    _shader->setSamplerAttribute("id2ArraySampler", _id2TextureArray);
-    _shader->setUniformAttribute("idArraySize", renderUsedGpus.size());
-    _shader->setUniformAttribute("idBArraySize",
-                                 (_id1BTextureArray ? renderUsedGpus.size() : 0));
+    _compositorMaterial->setSamplerAttribute("id2ArraySampler", _id2TextureArray);
+    _compositorMaterial->setUniformAttribute("idArraySize", renderUsedGpus.size());
+    _compositorMaterial->setUniformAttribute(
+        "idBArraySize", (_id1BTextureArray ? renderUsedGpus.size() : 0));
   } else {
-    _shader->setUniformAttribute("idArraySize", 0);
+    _compositorMaterial->setUniformAttribute("idArraySize", 0);
   }
 
-  _shader->setUniformAttribute("passIdx", passCnt);
+  _compositorMaterial->setUniformAttribute("passIdx", passCnt);
 
-  _shader->setUniformAttribute(
+  _compositorMaterial->setUniformAttribute(
       "functionSelector",
       (accumRenderer ? COMP_FUNC_ID_SELECTOR : COMP_FUNC_COLOR_SELECTOR));
 

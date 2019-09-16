@@ -91,20 +91,20 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
     return BaseScale::ScaleShaderType::kOrdinal;
   }
 
-  void _bindUniforms(::GfxDriver::GL::GLShader& shader,
+  void _bindUniforms(GfxDriver::Material& material,
                      const std::string& extraSuffix,
                      const BaseScale::BindOptions& bindOpt,
                      const SQLTypeInfo* sqlTypeInfoPtr) final {
     Scale<DomainType, RangeType>::_bindUniforms(
-        shader, extraSuffix, bindOpt, sqlTypeInfoPtr);
+        material, extraSuffix, bindOpt, sqlTypeInfoPtr);
     if (bindOpt.useRange) {
-      shader.setUniformAttribute(_getRangeDefaultGLSLUniformName() + extraSuffix,
-                                 _defaultRangeVal);
+      material.setUniformAttribute(_getRangeDefaultGLSLUniformName() + extraSuffix,
+                                   _defaultRangeVal);
     }
   }
 
   // FIXME(scb): Boilerplate + coupling. Should be containable to BaseScale + AccumRender.
-  void _bindAccumulatorColors(::GfxDriver::GL::GLShader& shader,
+  void _bindAccumulatorColors(GfxDriver::Material& material,
                               const std::string& attrName) final {
     RUNTIME_EX_ASSERT(this->_prntBaseScale.getRangeDataType() == QueryDataType::COLOR,
                       "Colors are currently the only supported accumulation types.");
@@ -119,7 +119,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
     }
 
     CHECK(static_cast<uint32_t>(data.size()) == this->_getNumValuesForAccumulation());
-    shader.setUniformAttribute(attrName, data, true);
+    material.setUniformAttribute(attrName, data, true);
   }
 
   //

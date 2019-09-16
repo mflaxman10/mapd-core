@@ -59,16 +59,16 @@ class QueryRenderSMAAPass {
   Texture2d* _edgeDetectionTex;
   Framebuffer* _edgeDetectionFbo;
   AttachmentManager _edgeDetectionAttachmentMgr;
-  ::GfxDriver::GL::GLShaderShPtr _edgeDetectionShader;
+  GfxDriver::MaterialUqPtr _edgeDetectionMaterial;
 
   Texture2d* _blendingWeightTex;
   Framebuffer* _blendingWeightFbo;
   AttachmentManager _blendingWeightAttachmentMgr;
-  ::GfxDriver::GL::GLShaderShPtr _blendingWeightShader;
+  GfxDriver::MaterialUqPtr _blendingWeightMaterial;
 
-  ::GfxDriver::GL::GLShaderShPtr _neighborhoodBlendShader;
+  GfxDriver::MaterialUqPtr _neighborhoodBlendMaterial;
 
-  ::GfxDriver::GL::GLShaderShPtr _separateMSShader;
+  GfxDriver::MaterialUqPtr _separateMSMaterial;
   Framebuffer* _separateMSFbo;
   AttachmentManager _separateMSAttachmentMgr;
   std::vector<Texture2d*> _separateMSTexs;

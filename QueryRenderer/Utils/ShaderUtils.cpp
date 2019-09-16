@@ -7,7 +7,6 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::GL::GLShaderShPtr;
 using ::GfxDriver::GL::OpenGLContext;
 
 ShaderUtils::str_itr_range ShaderUtils::getGLSLFunctionBounds(
@@ -101,29 +100,29 @@ void ShaderUtils::setRenderPropertyAttrTypeInShaderSrc(const BaseRenderProperty&
   boost::replace_first(shaderSrc, ss.str(), (isUniform ? "1" : "0"));
 }
 
-void ShaderUtils::bindViewportToShader(const OpenGLContext* glContext,
-                                       const GLShaderShPtr& shaderPtr,
-                                       const ViewportBindMode bindPosition) {
+void ShaderUtils::bindViewportToMaterial(const OpenGLContext* glContext,
+                                         GfxDriver::Material& material,
+                                         const ViewportBindMode bindPosition) {
   const auto viewport = glContext->getViewport();
 
   if (bindPosition == ViewportBindMode::Position ||
       bindPosition == ViewportBindMode::All) {
-    shaderPtr->setUniformAttribute<int>("viewport.x", viewport.getXPos());
-    shaderPtr->setUniformAttribute<int>("viewport.y", viewport.getYPos());
-    // @TODO REMOVE THIS AS SOON AS HUMANLY POSSIBLE!
-    if (shaderPtr->hasUniformAttribute("viewport_geom.x")) {
-      shaderPtr->setUniformAttribute<int>("viewport_geom.x", viewport.getXPos());
-      shaderPtr->setUniformAttribute<int>("viewport_geom.y", viewport.getYPos());
+    material.setUniformAttribute<int>("viewport.x", viewport.getXPos());
+    material.setUniformAttribute<int>("viewport.y", viewport.getYPos());
+    // @TODO(se) REMOVE THIS AS SOON AS HUMANLY POSSIBLE!
+    if (material.hasUniformAttribute("viewport_geom.x")) {
+      material.setUniformAttribute<int>("viewport_geom.x", viewport.getXPos());
+      material.setUniformAttribute<int>("viewport_geom.y", viewport.getYPos());
     }
   }
   if (bindPosition == ViewportBindMode::HeightWidth ||
       bindPosition == ViewportBindMode::All) {
-    shaderPtr->setUniformAttribute<int>("viewport.width", viewport.getWidth());
-    shaderPtr->setUniformAttribute<int>("viewport.height", viewport.getHeight());
-    // @TODO DITTO
-    if (shaderPtr->hasUniformAttribute("viewport_geom.width")) {
-      shaderPtr->setUniformAttribute<int>("viewport_geom.width", viewport.getWidth());
-      shaderPtr->setUniformAttribute<int>("viewport_geom.height", viewport.getHeight());
+    material.setUniformAttribute<int>("viewport.width", viewport.getWidth());
+    material.setUniformAttribute<int>("viewport.height", viewport.getHeight());
+    // @TODO(se) DITTO!
+    if (material.hasUniformAttribute("viewport_geom.width")) {
+      material.setUniformAttribute<int>("viewport_geom.width", viewport.getWidth());
+      material.setUniformAttribute<int>("viewport_geom.height", viewport.getHeight());
     }
   }
 }

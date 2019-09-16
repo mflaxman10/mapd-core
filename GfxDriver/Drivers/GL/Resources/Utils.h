@@ -16,16 +16,6 @@ OpenGLContext& getOpenGLContextNonConst(const Resource* resource);
 
 void applyTextureSamplerState(const TextureSamplerState& samplerState, gl::GLenum target);
 
-template <typename RESOURCE_TYPE>
-const std::shared_ptr<RESOURCE_TYPE> getSharedResourceFromTypePtr(
-    const RESOURCE_TYPE* resource) {
-  const auto& dc = resource->getDeviceContext();
-  const auto& rm = dc.getResourceManager();
-  const auto& glrm = static_cast<const GLResourceManager&>(rm);
-  auto ptr = glrm.getSharedResourcePtr(resource);
-  return std::dynamic_pointer_cast<RESOURCE_TYPE>(ptr);
-}
-
 }  // namespace GL
 }  // namespace GfxDriver
 

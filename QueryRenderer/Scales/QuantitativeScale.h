@@ -356,14 +356,14 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
     }
   }
 
-  void _bindUniforms(::GfxDriver::GL::GLShader& shader,
+  void _bindUniforms(GfxDriver::Material& material,
                      const std::string& extraSuffix,
                      const BaseScale::BindOptions& bindOpt,
                      const SQLTypeInfo* sqlTypeInfoPtr) final {
     Scale<DomainType, RangeType>::_bindUniforms(
-        shader, extraSuffix, bindOpt, sqlTypeInfoPtr);
+        material, extraSuffix, bindOpt, sqlTypeInfoPtr);
     if (_quantitativeType == QuantitativeType::kPow) {
-      shader.setUniformAttribute(
+      material.setUniformAttribute(
           "uExponent_" + this->_prntBaseScale.getName() + extraSuffix, _powExponent);
     }
   }
@@ -560,7 +560,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
     return {ScaleInterpType::kHcl, ScaleInterpType::kHclLong};
   }
 
-  void _bindAccumulatorColors(::GfxDriver::GL::GLShader& shader,
+  void _bindAccumulatorColors(GfxDriver::Material& material,
                               const std::string& attrName) final {
     RUNTIME_EX_ASSERT(this->_prntBaseScale.getRangeDataType() == QueryDataType::COLOR,
                       "Colors are currently the only supported accumulation types.");
@@ -571,7 +571,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
     }
 
     CHECK(static_cast<uint32_t>(data.size()) == _getNumValuesForAccumulation());
-    shader.setUniformAttribute(attrName, data, true);
+    material.setUniformAttribute(attrName, data, true);
   }
 };
 

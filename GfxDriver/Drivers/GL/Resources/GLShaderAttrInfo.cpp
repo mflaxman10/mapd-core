@@ -163,59 +163,38 @@ void UniformImageLoadStoreAttr::setImgUnit(const GLint imgUnit, const GLint attr
   startImgUnit = imgUnit;
 }
 
-ShaderBlockAttrInfo::ShaderBlockAttrInfo(const BufferType bufferType,
-                                         const GLShaderShPtr& shaderPtr,
-                                         const std::string& blockName,
-                                         const GLint bufferSize,
-                                         const GLint bufferBinding,
-                                         const ShaderBlockLayoutType layoutType)
-    : bufferType(bufferType)
-    , blockName(blockName)
+ShaderStorageBlockAttrInfo::ShaderStorageBlockAttrInfo(GLShader* shaderPtr,
+                                                       const std::string& blockName,
+                                                       const GLint bufferSize,
+                                                       const GLint bufferBinding)
+    : blockName(blockName)
     , bufferSize(bufferSize)
     , bufferBinding(bufferBinding)
-    , blockLayoutPtr(
-          new GLShaderBlockLayout(bufferType, layoutType, shaderPtr, bufferSize)) {}
+    , blockLayoutPtr(new GLShaderBlockLayout(BufferType::kShaderStorageBuffer,
+                                             ShaderBlockLayoutType::kStd430,
+                                             shaderPtr,
+                                             bufferSize)) {}
 
-void ShaderBlockAttrInfo::bindBuffer(const GLuint bufferId) {
+void ShaderStorageBlockAttrInfo::bindBuffer(const GLuint bufferId) {
   // TODO(croot): check that the buffer is valid...
   // TODO(croot): what about buffer size?
-  switch (bufferType) {
-    case BufferType::kUniformBuffer:
-      MAPD_CHECK_GL_ERROR(
-          glBindBufferBase(gl::GL_UNIFORM_BUFFER, bufferBinding, bufferId));
-      break;
-    case BufferType::kShaderStorageBuffer:
-      MAPD_CHECK_GL_ERROR(
-          glBindBufferBase(gl::GL_SHADER_STORAGE_BUFFER, bufferBinding, bufferId));
-      break;
-    default:
-      CHECK(false);
-  }
+  MAPD_CHECK_GL_ERROR(
+      glBindBufferBase(gl::GL_SHADER_STORAGE_BUFFER, bufferBinding, bufferId));
 }
 
-void ShaderBlockAttrInfo::bindBuffer(const GLuint bufferId,
-                                     const size_t offsetBytes,
-                                     const size_t sizeBytes) {
+void ShaderStorageBlockAttrInfo::bindBuffer(const GLuint bufferId,
+                                            const size_t offsetBytes,
+                                            const size_t sizeBytes) {
   // TODO(croot): check that the buffer is valid...
   // TODO(croot): what about buffer size?
-  switch (bufferType) {
-    case BufferType::kUniformBuffer:
-      MAPD_CHECK_GL_ERROR(glBindBufferRange(
-          gl::GL_UNIFORM_BUFFER, bufferBinding, bufferId, offsetBytes, sizeBytes));
-      break;
-    case BufferType::kShaderStorageBuffer:
-      MAPD_CHECK_GL_ERROR(glBindBufferRange(
-          gl::GL_SHADER_STORAGE_BUFFER, bufferBinding, bufferId, offsetBytes, sizeBytes));
-      break;
-    default:
-      CHECK(false);
-  }
+  MAPD_CHECK_GL_ERROR(glBindBufferRange(
+      gl::GL_SHADER_STORAGE_BUFFER, bufferBinding, bufferId, offsetBytes, sizeBytes));
 }
 
-void ShaderBlockAttrInfo::addActiveAttr(const std::string& attrName,
-                                        const GLenum type,
-                                        const GLint size,
-                                        const GLuint idx) {
+void ShaderStorageBlockAttrInfo::addActiveAttr(const std::string& attrName,
+                                               const GLenum type,
+                                               const GLint size,
+                                               const GLuint idx) {
   switch (type) {
     case GL_INT64_NV:
       blockLayoutPtr->addUniformAttrWithOffset<int64_t>(attrName, idx);

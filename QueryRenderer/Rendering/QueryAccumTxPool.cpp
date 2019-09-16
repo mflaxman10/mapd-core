@@ -1,16 +1,16 @@
-#include "QueryAccumTxPool.h"
-#include "QueryRenderCompositor.h"
-
-#include <QueryRenderer/ResourceTracking.h>
-
-#include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/Enums.h>
-#include <GfxDriver/RenderError.h>
-#include <GfxDriver/Resources/ResourceManager.h>
-#include <GfxDriver/ShaderCompiler/ShaderManager.h>
-#include <GfxDriver/Types.h>
+#include "QueryRenderer/Rendering/QueryAccumTxPool.h"
 
 #include <limits>
+
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Enums.h"
+#include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/RenderError.h"
+#include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "GfxDriver/Types.h"
+#include "QueryRenderer/Rendering/QueryRenderCompositor.h"
+#include "QueryRenderer/ResourceTracking.h"
 
 using namespace gl;
 
@@ -61,6 +61,11 @@ QueryAccumTxPool::~QueryAccumTxPool() {
   for (auto& tx : _inactiveExtentTxQueue) {
     _rsrcMgr.destroyTexture2d(tx);
   }
+
+  extentsMaterial = nullptr;
+  stdDevMaterial = nullptr;
+  extentsArrMaterial = nullptr;
+  stdDevArrMaterial = nullptr;
 }
 
 void QueryAccumTxPool::_createTx(uint32_t width,
@@ -256,25 +261,25 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(Texture2d* extentTx,
   extentTx->setPixels(5, 1, PixelFormat::kR32UI, initExtents.data());
 
   if (tx) {
-    RUNTIME_EX_ASSERT(extentsShaderPtr,
+    RUNTIME_EX_ASSERT(extentsMaterial,
                       "Extents shader must be defined for computing the extents of a "
                       "non-composited buffer.");
 
-    glContext->bindShader(extentsShaderPtr);
-    extentsShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
+    glContext->bindMaterial(extentsMaterial);
+    extentsMaterial->setImageLoadStoreAttribute("inExtents", extentTx);
 
-    extentsShaderPtr->setSamplerTextureImageUnit("inTxPixelCounter", 0);
-    extentsShaderPtr->setSamplerAttribute("inTxPixelCounter", tx);
+    extentsMaterial->setSamplerTextureImageUnit("inTxPixelCounter", 0);
+    extentsMaterial->setSamplerAttribute("inTxPixelCounter", tx);
   } else if (txArray) {
-    RUNTIME_EX_ASSERT(extentsArrShaderPtr,
+    RUNTIME_EX_ASSERT(extentsArrMaterial,
                       "Extents Array shader must be defined for computing the extents of "
                       "a composited buffer.");
 
-    glContext->bindShader(extentsArrShaderPtr);
-    extentsArrShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
+    glContext->bindMaterial(extentsArrMaterial);
+    extentsArrMaterial->setImageLoadStoreAttribute("inExtents", extentTx);
 
-    extentsArrShaderPtr->setSamplerTextureImageUnit("inTxArrayPixelCounter", 1);
-    extentsArrShaderPtr->setSamplerAttribute("inTxArrayPixelCounter", txArray);
+    extentsArrMaterial->setSamplerTextureImageUnit("inTxArrayPixelCounter", 1);
+    extentsArrMaterial->setSamplerAttribute("inTxArrayPixelCounter", txArray);
   }
 
   glContext->drawFullscreenQuad();
@@ -285,23 +290,23 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(Texture2d* extentTx,
     glContext->flush();
 
     if (tx) {
-      CHECK(stdDevShaderPtr);
-      RUNTIME_EX_ASSERT(stdDevShaderPtr,
+      CHECK(stdDevMaterial);
+      RUNTIME_EX_ASSERT(stdDevMaterial,
                         "StdDev shader must be defined for computing standard deviation "
                         "of a non-composited buffer.");
-      glContext->bindShader(stdDevShaderPtr);
-      stdDevShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
-      stdDevShaderPtr->setSamplerTextureImageUnit("inTxPixelCounter", 0);
-      stdDevShaderPtr->setSamplerAttribute("inTxPixelCounter", tx);
+      glContext->bindMaterial(stdDevMaterial);
+      stdDevMaterial->setImageLoadStoreAttribute("inExtents", extentTx);
+      stdDevMaterial->setSamplerTextureImageUnit("inTxPixelCounter", 0);
+      stdDevMaterial->setSamplerAttribute("inTxPixelCounter", tx);
     } else if (txArray) {
-      CHECK(stdDevArrShaderPtr);
-      RUNTIME_EX_ASSERT(stdDevArrShaderPtr,
+      CHECK(stdDevArrMaterial);
+      RUNTIME_EX_ASSERT(stdDevArrMaterial,
                         "StdDev Array shader must be defined for computing standard "
                         "deviation of a non-composited buffer.");
-      glContext->bindShader(stdDevArrShaderPtr);
-      stdDevArrShaderPtr->setImageLoadStoreAttribute("inExtents", extentTx);
-      stdDevArrShaderPtr->setSamplerTextureImageUnit("inTxArrayPixelCounter", 1);
-      stdDevArrShaderPtr->setSamplerAttribute("inTxArrayPixelCounter", txArray);
+      glContext->bindMaterial(stdDevArrMaterial);
+      stdDevArrMaterial->setImageLoadStoreAttribute("inExtents", extentTx);
+      stdDevArrMaterial->setSamplerTextureImageUnit("inTxArrayPixelCounter", 1);
+      stdDevArrMaterial->setSamplerAttribute("inTxArrayPixelCounter", txArray);
     }
 
     glContext->drawFullscreenQuad();
@@ -327,37 +332,37 @@ std::pair<Texture2d*, RenderAccumStats> QueryAccumTxPool::_getInactiveExtentsTxI
     const bool calcStdDev) {
   // NOTE: the pool mutex must be locked before calling this function
   Texture2d* rtn = nullptr;
-  if (tx && !extentsShaderPtr) {
+  if (tx && !extentsMaterial) {
     // TODO(scb): These can also just be stored as pre-baked spirv.
     auto extents_builders =
         _shaderMgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
                                         {"Rendering/accumulatorTx_findExtents.frag"}});
 
     extents_builders[1]->prependTemplate("Rendering/accumulatorTx_singleValFunc.glsl");
-    extentsShaderPtr = _rsrcMgr.createShader("Accum Extents", extents_builders);
+    extentsMaterial = _rsrcMgr.createMaterial("Accum Extents", extents_builders);
 
-    CHECK(!stdDevShaderPtr);
+    CHECK(!stdDevMaterial);
     auto stddev_builders =
         _shaderMgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
                                         {"Rendering/accumulatorTx_findStdDev.frag"}});
 
     stddev_builders[1]->prependTemplate("Rendering/accumulatorTx_singleValFunc.glsl");
-    stdDevShaderPtr = _rsrcMgr.createShader("Accum StdDev", stddev_builders);
-  } else if (txArray && !extentsArrShaderPtr) {
+    stdDevMaterial = _rsrcMgr.createMaterial("Accum StdDev", stddev_builders);
+  } else if (txArray && !extentsArrMaterial) {
     auto extents_builders =
         _shaderMgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
                                         {"Rendering/accumulatorTx_findExtents.frag"}});
 
     extents_builders[1]->prependTemplate("Rendering/accumulatorTx_arrayValFunc.glsl");
-    extentsArrShaderPtr = _rsrcMgr.createShader("Accum Extents Array", extents_builders);
+    extentsArrMaterial = _rsrcMgr.createMaterial("Accum Extents Array", extents_builders);
 
-    CHECK(!stdDevArrShaderPtr);
+    CHECK(!stdDevArrMaterial);
     auto stddev_builders =
         _shaderMgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
                                         {"Rendering/accumulatorTx_findStdDev.frag"}});
 
     stddev_builders[1]->prependTemplate("Rendering/accumulatorTx_arrayValFunc.glsl");
-    stdDevArrShaderPtr = _rsrcMgr.createShader("Accum StdDev Array", stddev_builders);
+    stdDevArrMaterial = _rsrcMgr.createMaterial("Accum StdDev Array", stddev_builders);
   }
 
   if (_inactiveExtentTxQueue.size() == 0) {

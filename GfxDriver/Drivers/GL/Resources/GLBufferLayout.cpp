@@ -240,20 +240,6 @@ const GLBufferAttrInfo& GLBaseBufferLayout::operator[](const uint32_t i) const {
   return _attrMap[i];
 }
 
-void GLCustomBufferLayout::addAttribute(const std::string& attrName,
-                                        BufferAttrType type,
-                                        uint64_t stride,
-                                        uint64_t offset) {
-  RUNTIME_EX_ASSERT(!hasAttribute(attrName) && attrName.length(),
-                    "GLCustomBufferLayout::addAttribute(): attribute " + attrName +
-                        " already exists in the layout.");
-  _attrMap.emplace_back(
-      attrName, type, attrTypeInfo[static_cast<uint32_t>(type)].get(), stride, offset);
-
-  int32_t enumVal = static_cast<int32_t>(type);
-  _itemByteSize += attrTypeInfo[enumVal]->numBytes();
-}
-
 void GLInterleavedBufferLayout::addAttribute(const std::string& attrName,
                                              const BufferAttrType type) {
   RUNTIME_EX_ASSERT(!hasAttribute(attrName) && attrName.length(),
@@ -269,7 +255,7 @@ void GLInterleavedBufferLayout::addAttribute(const std::string& attrName,
   _itemByteSize += attrTypeInfo[enumVal]->numBytes();
 }
 
-void GLInterleavedBufferLayout::bindToShader(GLShader* activeShader,
+void GLInterleavedBufferLayout::bindToShader(const Shader& activeShader,
                                              const uint64_t usedBytes,
                                              const uint64_t offsetBytes,
                                              const std::string& attr,
@@ -281,7 +267,7 @@ void GLInterleavedBufferLayout::bindToShader(GLShader* activeShader,
   if (!attr.length()) {
     BufferAttrMap::iterator itr;
     for (itr = _attrMap.begin(); itr != _attrMap.end(); ++itr) {
-      attrLoc = activeShader->getVertexAttributeLocation(itr->name);
+      attrLoc = activeShader.getVertexAttributeLocation(itr->name);
       attrPtr = itr->typeInfo;
       attrPtr->bind(attrLoc, _itemByteSize, offsetBytes + itr->offset);
       if (numInstancesForAttr) {
@@ -295,8 +281,8 @@ void GLInterleavedBufferLayout::bindToShader(GLShader* activeShader,
     RUNTIME_EX_ASSERT((itr = nameLookup.find(attr)) != nameLookup.end(),
                       "GLInterleavedBufferLayout::bindToShader(): attribute " + attr +
                           " does not exist in layout.");
-    attrLoc = activeShader->getVertexAttributeLocation(shaderAttr.length() ? shaderAttr
-                                                                           : itr->name);
+    attrLoc = activeShader.getVertexAttributeLocation(shaderAttr.length() ? shaderAttr
+                                                                          : itr->name);
     attrPtr = itr->typeInfo;
     attrPtr->bind(attrLoc, _itemByteSize, offsetBytes + itr->offset);
 
@@ -319,7 +305,7 @@ void GLSequentialBufferLayout::addAttribute(const std::string& attrName,
   _itemByteSize += attrTypeInfo[enumVal]->numBytes();
 }
 
-void GLSequentialBufferLayout::bindToShader(GLShader* activeShader,
+void GLSequentialBufferLayout::bindToShader(const Shader& activeShader,
                                             const uint64_t usedBytes,
                                             const uint64_t offsetBytes,
                                             const std::string& attr,
@@ -334,7 +320,7 @@ void GLSequentialBufferLayout::bindToShader(GLShader* activeShader,
 
   if (!attr.length()) {
     for (itr = _attrMap.begin(); itr != _attrMap.end(); ++itr) {
-      attrLoc = activeShader->getVertexAttributeLocation(itr->name);
+      attrLoc = activeShader.getVertexAttributeLocation(itr->name);
       attrPtr = itr->typeInfo;
       attrPtr->bind(attrLoc, itr->stride, offset);
       MAPD_CHECK_GL_ERROR(glEnableVertexAttribArray(attrLoc));
@@ -354,7 +340,7 @@ void GLSequentialBufferLayout::bindToShader(GLShader* activeShader,
       attrPtr = itr->typeInfo;
 
       if (itr->name == attr) {
-        attrLoc = activeShader->getVertexAttributeLocation(
+        attrLoc = activeShader.getVertexAttributeLocation(
             shaderAttr.length() ? shaderAttr : itr->name);
         attrPtr->bind(attrLoc, itr->stride, offset);
         MAPD_CHECK_GL_ERROR(glEnableVertexAttribArray(attrLoc));

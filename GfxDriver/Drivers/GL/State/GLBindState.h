@@ -17,33 +17,32 @@ class GLBindState {
  public:
   const Texture2d* boundTex2d;
   const Texture2dArray* boundTex2dArray;
-  GLVertexBufferWkPtr boundVbo;
+  const Buffer* boundVbo;
   const Framebuffer* boundFbo;
-  GLShaderWkPtr boundShader;
+  const Shader* boundShader;
   const GLVertexArray* boundVao;
-  GLPixelBuffer2dWkPtr boundReadPbo;
-  GLPixelBuffer2dWkPtr boundWritePbo;
-  GLUniformBufferWkPtr boundUbo;
-  GLIndexBufferWkPtr boundIbo;
-  GLIndirectDrawBufferWkPtr boundIndirectBuffer;
-  GLShaderStorageBufferWkPtr boundSsbo;
+  const Buffer* boundReadPbo;
+  const Buffer* boundWritePbo;
+  const Buffer* boundUbo;
+  const Buffer* boundIbo;
+  const Buffer* boundIndirectBuffer;
+  const Buffer* boundSsbo;
 
   ~GLBindState() = default;
 
-  void bindResource(const ResourceShPtr& rsrc);
   void unbindAllTextureResources();
   void bindTexture2d(const Texture2d* texRsrc);
   void bindTexture2dArray(const Texture2dArray* texArrayRsrc);
-  void bindVertexBuffer(const GLVertexBufferShPtr& vboRsrc);
+  void bindVertexBuffer(const Buffer* vboRsrc);
   void bindFramebuffer(const Framebuffer* fbRsrc);
-  void bindShader(const GLShaderShPtr& shaderRsrc);
+  void bindShader(const Shader* shaderRsrc);
   void bindVertexArray(const GLVertexArray* vaoRsrc);
-  void bindReadPixelBuffer(const GLPixelBuffer2dShPtr& pboRsrc);
-  void bindWritePixelBuffer(const GLPixelBuffer2dShPtr& pboRsrc);
-  void bindUniformBuffer(const GLUniformBufferShPtr& uboRsrc);
-  void bindIndexBuffer(const GLIndexBufferShPtr& iboRsrc);
-  void bindIndirectDrawBuffer(const GLIndirectDrawBufferShPtr& indirectRsrc);
-  void bindShaderStorageBuffer(const GLShaderStorageBufferShPtr& ssboRsrc);
+  void bindReadPixelBuffer(const Buffer* pboRsrc);
+  void bindWritePixelBuffer(const Buffer* pboRsrc);
+  void bindUniformBuffer(const Buffer* uboRsrc);
+  void bindIndexBuffer(const Buffer* iboRsrc);
+  void bindIndirectDrawBuffer(const Buffer* indirectRsrc);
+  void bindShaderStorageBuffer(const Buffer* ssboRsrc);
 
   const Texture2d* getBoundTexture2d() const;
   bool hasBoundTexture2d() const;
@@ -51,40 +50,40 @@ class GLBindState {
   const Texture2dArray* getBoundTexture2dArray() const;
   bool hasBoundTexture2dArray() const;
 
-  GLVertexBufferShPtr getBoundVertexBuffer() const;
+  const Buffer* getBoundVertexBuffer() const;
   bool hasBoundVertexBuffer() const;
 
   const Framebuffer* getBoundFramebuffer() const;
   bool hasBoundFramebuffer() const;
 
-  GLShaderShPtr getBoundShader() const;
+  const Shader* getBoundShader() const;
   bool hasBoundShader() const;
 
   const GLVertexArray* getBoundVertexArray() const;
   bool hasBoundVertexArray() const;
 
-  GLPixelBuffer2dShPtr getBoundReadPixelBuffer() const;
+  const Buffer* getBoundReadPixelBuffer() const;
   bool hasBoundReadPixelBuffer() const;
 
-  GLPixelBuffer2dShPtr getBoundWritePixelBuffer() const;
+  const Buffer* getBoundWritePixelBuffer() const;
   bool hasBoundWritePixelBuffer() const;
 
-  GLUniformBufferShPtr getBoundUniformBuffer() const;
+  const Buffer* getBoundUniformBuffer() const;
   bool hasBoundUniformBuffer() const;
 
-  GLIndexBufferShPtr getBoundIndexBuffer() const;
+  const Buffer* getBoundIndexBuffer() const;
   bool hasBoundIndexBuffer() const;
 
-  GLIndirectDrawBufferShPtr getBoundIndirectDrawBuffer() const;
+  const Buffer* getBoundIndirectDrawBuffer() const;
   bool hasBoundIndirectDrawBuffer() const;
 
-  GLIndirectDrawVertexBufferShPtr getBoundIndirectDrawVertexBuffer() const;
+  const Buffer* getBoundIndirectDrawVertexBuffer() const;
   bool hasBoundIndirectDrawVertexBuffer() const;
 
-  GLIndirectDrawIndexBufferShPtr getBoundIndirectDrawIndexBuffer() const;
+  const Buffer* getBoundIndirectDrawIndexBuffer() const;
   bool hasBoundIndirectDrawIndexBuffer() const;
 
-  GLShaderStorageBufferShPtr getBoundShaderStorageBuffer() const;
+  const Buffer* getBoundShaderStorageBuffer() const;
   bool hasBoundShaderStorageBuffer() const;
 
  private:

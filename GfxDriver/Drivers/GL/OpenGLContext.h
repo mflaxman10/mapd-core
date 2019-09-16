@@ -1,19 +1,17 @@
-#ifndef GFXDRIVER_GL_OPENGL_CONTEXT_H_
-#define GFXDRIVER_GL_OPENGL_CONTEXT_H_
+#pragma once
+
+#include <mutex>
+#include <vector>
 
 #include <glbinding/gl/enum.h>
 #include <glbinding/gl/types.h>
 
-#include "../../DeviceContext.h"
-#include "../../Objects/Viewport.h"
-
-#include "GLResourceManager.h"
-#include "Resources/Types.h"
-#include "State/GLBindState.h"
-#include "Types.h"
-
-#include <mutex>
-#include <vector>
+#include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Drivers/GL/GLResourceManager.h"
+#include "GfxDriver/Drivers/GL/Resources/Types.h"
+#include "GfxDriver/Drivers/GL/State/GLBindState.h"
+#include "GfxDriver/Drivers/GL/Types.h"
+#include "GfxDriver/Objects/Viewport.h"
 
 namespace GfxDriver {
 
@@ -143,20 +141,21 @@ class OpenGLContext : public DeviceContext {
   void setLineWidth(const float lineWidth);
   void setMinSampleShading(const float minSampleShading);
 
-  void bindResource(const ResourceShPtr& rsrc);
   void unbindAllTextureResources();
   void bindTexture2d(const Texture2d* texRsrc);
   void bindTexture2dArray(const Texture2dArray* texArrayRsrc);
-  void bindVertexBuffer(const GLVertexBufferShPtr& vboRsrc);
+  void bindVertexBuffer(const Buffer* vboRsrc);
   void bindFramebuffer(const Framebuffer* fboRsrc);
-  void bindShader(const GLShaderShPtr& shaderRsrc);
+  void bindShader(const Shader* shaderRsrc);  // DEPRECATE!
   void bindVertexArray(const GLVertexArray* vaoRsrc);
-  void bindReadPixelBuffer(const GLPixelBuffer2dShPtr& pboRsrc);
-  void bindWritePixelBuffer(const GLPixelBuffer2dShPtr& pboRsrc);
-  void bindUniformBuffer(const GLUniformBufferShPtr& uboRsrc);
-  void bindIndexBuffer(const GLIndexBufferShPtr& uboRsrc);
-  void bindIndirectDrawBuffer(const GLIndirectDrawBufferShPtr& indirectRsrc);
-  void bindShaderStorageBuffer(const GLShaderStorageBufferShPtr& ssboRsrc);
+  void bindReadPixelBuffer(const Buffer* pboRsrc);
+  void bindWritePixelBuffer(const Buffer* pboRsrc);
+  void bindUniformBuffer(const Buffer* uboRsrc);
+  void bindIndexBuffer(const Buffer* uboRsrc);
+  void bindIndirectDrawBuffer(const Buffer* indirectRsrc);
+  void bindShaderStorageBuffer(const Buffer* ssboRsrc);
+
+  void bindMaterial(const MaterialUqPtr& shaderRsrc);
 
   const Texture2d* getBoundTexture2d() const;
   bool hasBoundTexture2d() const;
@@ -164,40 +163,40 @@ class OpenGLContext : public DeviceContext {
   const Texture2dArray* getBoundTexture2dArray() const;
   bool hasBoundTexture2dArray() const;
 
-  GLVertexBufferShPtr getBoundVertexBuffer() const;
+  const Buffer* getBoundVertexBuffer() const;
   bool hasBoundVertexBuffer() const;
 
   const Framebuffer* getBoundFramebuffer() const;
   bool hasBoundFramebuffer() const;
 
-  GLShaderShPtr getBoundShader() const;
+  const Shader* getBoundShader() const;
   bool hasBoundShader() const;
 
   const GLVertexArray* getBoundVertexArray() const;
   bool hasBoundVertexArray() const;
 
-  GLPixelBuffer2dShPtr getBoundReadPixelBuffer() const;
+  const Buffer* getBoundReadPixelBuffer() const;
   bool hasBoundReadPixelBuffer() const;
 
-  GLPixelBuffer2dShPtr getBoundWritePixelBuffer() const;
+  const Buffer* getBoundWritePixelBuffer() const;
   bool hasBoundWritePixelBuffer() const;
 
-  GLUniformBufferShPtr getBoundUniformBuffer() const;
+  const Buffer* getBoundUniformBuffer() const;
   bool hasBoundUniformBuffer() const;
 
-  GLIndexBufferShPtr getBoundIndexBuffer() const;
+  const Buffer* getBoundIndexBuffer() const;
   bool hasBoundIndexBuffer() const;
 
-  GLIndirectDrawBufferShPtr getBoundIndirectDrawBuffer() const;
+  const Buffer* getBoundIndirectDrawBuffer() const;
   bool hasBoundIndirectDrawBuffer() const;
 
-  GLIndirectDrawVertexBufferShPtr getBoundIndirectDrawVertexBuffer() const;
+  const Buffer* getBoundIndirectDrawVertexBuffer() const;
   bool hasBoundIndirectDrawVertexBuffer() const;
 
-  GLIndirectDrawIndexBufferShPtr getBoundIndirectDrawIndexBuffer() const;
+  const Buffer* getBoundIndirectDrawIndexBuffer() const;
   bool hasBoundIndirectDrawIndexBuffer() const;
 
-  GLShaderStorageBufferShPtr getBoundShaderStorageBuffer() const;
+  const Buffer* getBoundShaderStorageBuffer() const;
   bool hasBoundShaderStorageBuffer() const;
 
   void drawVertexBuffers(const gl::GLenum primitiveMode,
@@ -251,9 +250,6 @@ class OpenGLContext : public DeviceContext {
   // profiling
   void enableProfiling();
   GLProfilerShPtr getProfiler();
-
-  // API-specific factories
-  PrimitiveAssemblyUqPtr createPrimitiveAssembly() const override;
 
  protected:
   void _cleanupResources();
@@ -319,5 +315,3 @@ struct OpenGLContext::TypeToGLGetSelector<gl::GLenum> {
 }  // namespace GL
 
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_GL_GLDEVICE_CONTEXT_H_

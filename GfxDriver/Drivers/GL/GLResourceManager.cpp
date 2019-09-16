@@ -1,8 +1,9 @@
-#include "GLResourceManager.h"
-#include "OpenGLContext.h"
-#include "Types.h"
+#include "GfxDriver/Drivers/GL/GLResourceManager.h"
 
 #include <exception>
+
+#include "GfxDriver/Drivers/GL/Pipeline/GLMaterial.h"
+#include "GfxDriver/Drivers/GL/Pipeline/GLPrimitiveAssembly.h"
 
 #define DEBUG_LOG_RESOURCE_ADD_REMOVE 0
 #define STORE_STACK_TRACE 0
@@ -14,9 +15,9 @@
 namespace GfxDriver {
 namespace GL {
 
-GLResourceManager::GLResourceManager(const DeviceContext& deviceCtx,
-                                     const ShaderManager& shaderMgr)
-    : ResourceManager(deviceCtx, shaderMgr), _currRsrcIdOLD(0) {}
+GLResourceManager::GLResourceManager(const DeviceContext& device_ctx,
+                                     const ShaderManager& shader_mgr)
+    : ResourceManager(device_ctx, shader_mgr) {}
 
 GLResourceManager::~GLResourceManager() {
   _cleanupResources();
@@ -24,30 +25,17 @@ GLResourceManager::~GLResourceManager() {
 
 void GLResourceManager::_cleanupResources() {
   // anything to clean up?
-  if (_resourcesOLD.size() == 0 && _resources.size() == 0) {
+  if (resources_.size() == 0) {
     return;
   }
 
-  // TODO(croot): make thread safe?
-  // OLD ShPtr resources
-  for (auto& resource : _resourcesOLD) {
-    if (!resource.expired()) {
-      resource.lock()->_cleanupResource();
-
-      // we're deleting the resource manager before the resources
-      // themselves have been cleaned up.
-      // We to cleanup the resource and invalidate those objects from further use
-    }
-  }
-  _resourcesOLD.clear();
-
-  // NEW UqPtr resources
+  // clean up
   uint32_t num_leaked_resources = 0;
   std::exception_ptr first_cleanup_exception;
-  for (auto& resource : _resources) {
+  for (auto& resource : resources_) {
     if (resource) {
       if (++num_leaked_resources == 1) {
-        LOG(WARNING) << "GLRM " << _deviceCtx.getGpuId()
+        LOG(WARNING) << "GLRM " << device_ctx_.getGpuId()
                      << " The following resources remain undestroyed at shutdown:";
       }
       LOG(WARNING) << "  " << to_string(resource->getResourceType()) << " resource at "
@@ -73,455 +61,416 @@ void GLResourceManager::_cleanupResources() {
   }
   // report any leaked resources
   if (num_leaked_resources) {
-    LOG(WARNING) << "GLRM " << _deviceCtx.getGpuId() << " had " << num_leaked_resources
+    LOG(WARNING) << "GLRM " << device_ctx_.getGpuId() << " had " << num_leaked_resources
                  << " at shutdown!";
   }
-  _resources.clear();
+  resources_.clear();
 }
 
-GLShaderShPtr GLResourceManager::createShader(
-    const std::string& resourceTrackingString,
-    ShaderManager::BuilderShPtrVector& builders) {
-  GLShaderShPtr shader = std::make_shared<GLShader>(_deviceCtx);
-  _addResourceOLD(shader);
-  // @TODO(se) move resourceTrackingString to creation
-  // and remove explicit _setTrackingData call once we
-  // are handling Shader as a "new" resource
-  shader->_initResource(resourceTrackingString, builders);
-#if STORE_STACK_TRACE
-  shader->_setTrackingData({resourceTrackingString, getCurrentStackTrace()});
-#else
-  shader->_setTrackingData({resourceTrackingString, ""});
-#endif
-  return shader;
+Shader* GLResourceManager::createShader(const std::string& resource_tracking_string,
+                                        ShaderManager::BuilderShPtrVector& builders) {
+  auto r(std::make_unique<GLShader>(device_ctx_));
+  r->_initResource(resource_tracking_string, builders);
+  return static_cast<Shader*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-GLShaderShPtr GLResourceManager::cloneShader(GLShader& src,
-                                             const DeviceContext& targetDevice) {
-  auto gl_context = OpenGLContext::getGLFromDevice(targetDevice);
-  GLShaderShPtr clone = std::make_shared<GLShader>(targetDevice);
-  // @TODO(se) ugly
-  static_cast<GLResourceManager&>(gl_context->getResourceManager())
-      ._addResourceOLD(clone);
-  src._clone(*clone);
-  return clone;
+Shader* GLResourceManager::cloneShaderFrom(const Shader* src_shader) {
+  auto r(std::make_unique<GLShader>(device_ctx_));
+  auto src_gl_shader = static_cast<const GLShader*>(src_shader);
+  src_gl_shader->_cloneTo(*r);
+  auto resource_tracking_string = r->getTrackingData().origin;
+  return static_cast<Shader*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-Texture2d* GLResourceManager::createTexture2d(const std::string& resourceTrackingString,
+Texture2d* GLResourceManager::createTexture2d(const std::string& resource_tracking_string,
                                               uint32_t width,
                                               uint32_t height,
-                                              PixelFormat pixelFormat,
-                                              uint32_t numSamples,
-                                              TextureSamplerState samplerState,
-                                              const void* pixelData) {
-  // TODO(croot): make thread safe?
-  return static_cast<Texture2d*>(
-      _addResource(std::make_unique<GLTexture2d>(_deviceCtx,
-                                                 width,
-                                                 height,
-                                                 pixelFormat,
-                                                 numSamples,
-                                                 std::move(samplerState),
-                                                 pixelData),
-                   resourceTrackingString));
+                                              PixelFormat pixel_format,
+                                              uint32_t num_samples,
+                                              TextureSamplerState sampler_state,
+                                              const void* pixel_data) {
+  auto r(std::make_unique<GLTexture2d>(device_ctx_,
+                                       width,
+                                       height,
+                                       pixel_format,
+                                       num_samples,
+                                       std::move(sampler_state),
+                                       pixel_data));
+  return static_cast<Texture2d*>(_addResource(std::move(r), resource_tracking_string));
 }
 
 Texture2dArray* GLResourceManager::createTexture2dArray(
-    const std::string& resourceTrackingString,
+    const std::string& resource_tracking_string,
     uint32_t width,
     uint32_t height,
     uint32_t depth,
-    PixelFormat pixelFormat,
-    uint32_t numSamples,
-    TextureSamplerState samplerState) {
-  // TODO(croot): make thread safe?
+    PixelFormat pixel_format,
+    uint32_t num_samples,
+    TextureSamplerState sampler_state) {
+  auto r(std::make_unique<GLTexture2dArray>(device_ctx_,
+                                            width,
+                                            height,
+                                            depth,
+                                            pixel_format,
+                                            num_samples,
+                                            std::move(sampler_state)));
   return static_cast<Texture2dArray*>(
-      _addResource(std::make_unique<GLTexture2dArray>(_deviceCtx,
-                                                      width,
-                                                      height,
-                                                      depth,
-                                                      pixelFormat,
-                                                      numSamples,
-                                                      std::move(samplerState)),
-                   resourceTrackingString));
+      _addResource(std::move(r), resource_tracking_string));
 }
 
 Framebuffer* GLResourceManager::createFramebuffer(
-    const std::string& resourceTrackingString,
-    AttachmentManager& attachmentMgr) {
-  // TODO(croot): make thread safe?
-  return static_cast<Framebuffer*>(
-      _addResource(std::make_unique<GLFramebuffer>(_deviceCtx, attachmentMgr),
-                   resourceTrackingString));
+    const std::string& resource_tracking_string,
+    AttachmentManager& attachment_mgr) {
+  auto r(std::make_unique<GLFramebuffer>(device_ctx_, attachment_mgr));
+  return static_cast<Framebuffer*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-GLIndexBufferShPtr GLResourceManager::createIndexBuffer(
-    GLIndexBuffer::IndexType indexType,
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
-  // TODO(croot): make thread safe?
-  GLIndexBufferShPtr rtn(
-      new GLIndexBuffer(_deviceCtx, indexType, accessType, accessFreq));
-  _addResourceOLD(rtn);
-
-  return rtn;
+Buffer* GLResourceManager::createIndexBuffer(const std::string& resource_tracking_string,
+                                             GLIndexBuffer::IndexType index_type,
+                                             BufferAccessType access_type,
+                                             BufferAccessFreq access_freq) {
+  auto r(
+      std::make_unique<GLIndexBuffer>(device_ctx_, index_type, access_type, access_freq));
+  return static_cast<Buffer*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-GLIndexBufferShPtr GLResourceManager::createIndexBuffer(
-    uint64_t numBytes,
-    GLIndexBuffer::IndexType indexType,
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
-  // TODO(croot): make thread safe?
-  GLIndexBufferShPtr rtn(
-      new GLIndexBuffer(_deviceCtx, numBytes, indexType, accessType, accessFreq));
-  _addResourceOLD(rtn);
-
-  return rtn;
+Buffer* GLResourceManager::createIndexBuffer(const std::string& resource_tracking_string,
+                                             uint64_t num_bytes,
+                                             GLIndexBuffer::IndexType index_type,
+                                             BufferAccessType access_type,
+                                             BufferAccessFreq access_freq) {
+  auto r(std::make_unique<GLIndexBuffer>(
+      device_ctx_, num_bytes, index_type, access_type, access_freq));
+  return static_cast<Buffer*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-GLIndexBufferShPtr GLResourceManager::createIndexBuffer(
-    const std::vector<uint16_t>& items,
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
-  // TODO(croot): make thread safe?
-  GLIndexBufferShPtr rtn(new GLIndexBuffer(_deviceCtx, items, accessType, accessFreq));
-  _addResourceOLD(rtn);
-
-  return rtn;
+Buffer* GLResourceManager::createIndexBuffer(const std::string& resource_tracking_string,
+                                             const std::vector<uint16_t>& items,
+                                             BufferAccessType access_type,
+                                             BufferAccessFreq access_freq) {
+  auto r(std::make_unique<GLIndexBuffer>(device_ctx_, items, access_type, access_freq));
+  return static_cast<Buffer*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-GLIndexBufferShPtr GLResourceManager::createIndexBuffer(
-    const std::vector<uint32_t>& items,
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
-  // TODO(croot): make thread safe?
-  GLIndexBufferShPtr rtn(new GLIndexBuffer(_deviceCtx, items, accessType, accessFreq));
-  _addResourceOLD(rtn);
-
-  return rtn;
+Buffer* GLResourceManager::createIndexBuffer(const std::string& resource_tracking_string,
+                                             const std::vector<uint32_t>& items,
+                                             BufferAccessType access_type,
+                                             BufferAccessFreq access_freq) {
+  auto r(std::make_unique<GLIndexBuffer>(device_ctx_, items, access_type, access_freq));
+  return static_cast<Buffer*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-GLIndirectDrawVertexBufferShPtr GLResourceManager::createIndirectDrawVertexBuffer(
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
-  // TODO(croot): make thread safe?
-  GLIndirectDrawVertexBufferShPtr rtn(
-      new GLIndirectDrawVertexBuffer(_deviceCtx, accessType, accessFreq));
-  _addResourceOLD(rtn);
-
-  return rtn;
+Buffer* GLResourceManager::createIndirectDrawVertexBuffer(
+    const std::string& resource_tracking_string,
+    BufferAccessType access_type,
+    BufferAccessFreq access_freq) {
+  auto r(std::make_unique<GLIndirectDrawVertexBuffer>(
+      device_ctx_, access_type, access_freq));
+  return static_cast<Buffer*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-GLIndirectDrawVertexBufferShPtr GLResourceManager::createIndirectDrawVertexBuffer(
-    uint64_t numBytes,
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
-  // TODO(croot): make thread safe?
-  GLIndirectDrawVertexBufferShPtr rtn(
-      new GLIndirectDrawVertexBuffer(_deviceCtx, numBytes, accessType, accessFreq));
-  _addResourceOLD(rtn);
-
-  return rtn;
+Buffer* GLResourceManager::createIndirectDrawVertexBuffer(
+    const std::string& resource_tracking_string,
+    uint64_t num_bytes,
+    BufferAccessType access_type,
+    BufferAccessFreq access_freq) {
+  auto r(std::make_unique<GLIndirectDrawVertexBuffer>(
+      device_ctx_, num_bytes, access_type, access_freq));
+  return static_cast<Buffer*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-GLIndirectDrawVertexBufferShPtr GLResourceManager::createIndirectDrawVertexBuffer(
+Buffer* GLResourceManager::createIndirectDrawVertexBuffer(
+    const std::string& resource_tracking_string,
     const std::vector<IndirectDrawVertexData>& items,
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
-  // TODO(croot): make thread safe?
-  GLIndirectDrawVertexBufferShPtr rtn(
-      new GLIndirectDrawVertexBuffer(_deviceCtx, items, accessType, accessFreq));
-  _addResourceOLD(rtn);
-
-  return rtn;
+    BufferAccessType access_type,
+    BufferAccessFreq access_freq) {
+  auto r(std::make_unique<GLIndirectDrawVertexBuffer>(
+      device_ctx_, items, access_type, access_freq));
+  return static_cast<Buffer*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-GLIndirectDrawIndexBufferShPtr GLResourceManager::createIndirectDrawIndexBuffer(
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
-  // TODO(croot): make thread safe?
-  GLIndirectDrawIndexBufferShPtr rtn(
-      new GLIndirectDrawIndexBuffer(_deviceCtx, accessType, accessFreq));
-  _addResourceOLD(rtn);
-
-  return rtn;
+Buffer* GLResourceManager::createIndirectDrawIndexBuffer(
+    const std::string& resource_tracking_string,
+    BufferAccessType access_type,
+    BufferAccessFreq access_freq) {
+  auto r(
+      std::make_unique<GLIndirectDrawIndexBuffer>(device_ctx_, access_type, access_freq));
+  return static_cast<Buffer*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-GLIndirectDrawIndexBufferShPtr GLResourceManager::createIndirectDrawIndexBuffer(
-    size_t numBytes,
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
-  // TODO(croot): make thread safe?
-  GLIndirectDrawIndexBufferShPtr rtn(
-      new GLIndirectDrawIndexBuffer(_deviceCtx, numBytes, accessType, accessFreq));
-  _addResourceOLD(rtn);
-
-  return rtn;
+Buffer* GLResourceManager::createIndirectDrawIndexBuffer(
+    const std::string& resource_tracking_string,
+    size_t num_bytes,
+    BufferAccessType access_type,
+    BufferAccessFreq access_freq) {
+  auto r(std::make_unique<GLIndirectDrawIndexBuffer>(
+      device_ctx_, num_bytes, access_type, access_freq));
+  return static_cast<Buffer*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-GLIndirectDrawIndexBufferShPtr GLResourceManager::createIndirectDrawIndexBuffer(
+Buffer* GLResourceManager::createIndirectDrawIndexBuffer(
+    const std::string& resource_tracking_string,
     const std::vector<IndirectDrawIndexData>& items,
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
-  // TODO(croot): make thread safe?
-  GLIndirectDrawIndexBufferShPtr rtn(
-      new GLIndirectDrawIndexBuffer(_deviceCtx, items, accessType, accessFreq));
-  _addResourceOLD(rtn);
-
-  return rtn;
+    BufferAccessType access_type,
+    BufferAccessFreq access_freq) {
+  auto r(std::make_unique<GLIndirectDrawIndexBuffer>(
+      device_ctx_, items, access_type, access_freq));
+  return static_cast<Buffer*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-GLVertexBufferShPtr GLResourceManager::createVertexBuffer(BufferAccessType accessType,
-                                                          BufferAccessFreq accessFreq) {
-  // TODO(croot): make thread safe?
-  GLVertexBufferShPtr rtn(new GLVertexBuffer(_deviceCtx, accessType, accessFreq));
-  _addResourceOLD(rtn);
-
-  return rtn;
+Buffer* GLResourceManager::createVertexBuffer(const std::string& resource_tracking_string,
+                                              BufferAccessType access_type,
+                                              BufferAccessFreq access_freq) {
+  auto r(std::make_unique<GLVertexBuffer>(device_ctx_, access_type, access_freq));
+  return static_cast<Buffer*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-GLVertexBufferShPtr GLResourceManager::createVertexBuffer(uint64_t numBytes,
-                                                          BufferAccessType accessType,
-                                                          BufferAccessFreq accessFreq) {
-  // TODO(croot): make thread safe?
-  GLVertexBufferShPtr rtn(
-      new GLVertexBuffer(_deviceCtx, numBytes, accessType, accessFreq));
-  _addResourceOLD(rtn);
-
-  return rtn;
+Buffer* GLResourceManager::createVertexBuffer(const std::string& resource_tracking_string,
+                                              uint64_t num_bytes,
+                                              BufferAccessType access_type,
+                                              BufferAccessFreq access_freq) {
+  auto r(
+      std::make_unique<GLVertexBuffer>(device_ctx_, num_bytes, access_type, access_freq));
+  return static_cast<Buffer*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-GLPixelBuffer2dShPtr GLResourceManager::createReadPixelBuffer2d(
-    uint32_t width,
-    uint32_t height,
-    PixelFormat pixelFormat,
-    BufferAccessFreq accessFreq) {
-  // TODO(croot): make thread safe?
-  GLPixelBuffer2dShPtr rtn(
-      new GLPixelBuffer2d(_deviceCtx, width, height, pixelFormat, nullptr, accessFreq));
-  _addResourceOLD(rtn);
-
-  return rtn;
+Buffer* GLResourceManager::createPixelBuffer(const std::string& resource_tracking_string,
+                                             uint32_t width,
+                                             uint32_t height,
+                                             PixelFormat pixel_format,
+                                             BufferAccessFreq access_freq) {
+  auto r(std::make_unique<GLPixelBuffer2d>(
+      device_ctx_, width, height, pixel_format, nullptr, access_freq));
+  return static_cast<Buffer*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-GLPixelBuffer2dShPtr GLResourceManager::createReadPixelBuffer2d(
-    uint32_t width,
-    uint32_t height,
-    PixelFormat pixelFormat,
-    void* pixelData,
-    BufferAccessFreq accessFreq) {
-  // TODO(croot): make thread safe?
-  GLPixelBuffer2dShPtr rtn(
-      new GLPixelBuffer2d(_deviceCtx, width, height, pixelFormat, pixelData, accessFreq));
-  _addResourceOLD(rtn);
-
-  return rtn;
+Buffer* GLResourceManager::createPixelBuffer(const std::string& resource_tracking_string,
+                                             uint32_t width,
+                                             uint32_t height,
+                                             PixelFormat pixel_format,
+                                             void* pixel_data,
+                                             BufferAccessFreq access_freq) {
+  auto r(std::make_unique<GLPixelBuffer2d>(
+      device_ctx_, width, height, pixel_format, pixel_data, access_freq));
+  return static_cast<Buffer*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-GLUniformBufferShPtr GLResourceManager::createUniformBuffer(BufferAccessType accessType,
-                                                            BufferAccessFreq accessFreq) {
-  // TODO(croot): make thread safe?
-  GLUniformBufferShPtr rtn(new GLUniformBuffer(_deviceCtx, accessType, accessFreq));
-  _addResourceOLD(rtn);
-
-  return rtn;
+Buffer* GLResourceManager::createUniformBuffer(
+    const std::string& resource_tracking_string,
+    BufferAccessType access_type,
+    BufferAccessFreq access_freq) {
+  auto r(std::make_unique<GLUniformBuffer>(device_ctx_, access_type, access_freq));
+  return static_cast<Buffer*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-GLUniformBufferShPtr GLResourceManager::createUniformBuffer(uint64_t numBytes,
-                                                            BufferAccessType accessType,
-                                                            BufferAccessFreq accessFreq) {
-  // TODO(croot): make thread safe?
-  GLUniformBufferShPtr rtn(
-      new GLUniformBuffer(_deviceCtx, numBytes, accessType, accessFreq));
-  _addResourceOLD(rtn);
-
-  return rtn;
+Buffer* GLResourceManager::createUniformBuffer(
+    const std::string& resource_tracking_string,
+    uint64_t num_bytes,
+    BufferAccessType access_type,
+    BufferAccessFreq access_freq) {
+  auto r(std::make_unique<GLUniformBuffer>(
+      device_ctx_, num_bytes, access_type, access_freq));
+  return static_cast<Buffer*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-GLShaderStorageBufferShPtr GLResourceManager::createShaderStorageBuffer(
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
-  // TODO(croot): make thread safe?
-  GLShaderStorageBufferShPtr rtn(
-      new GLShaderStorageBuffer(_deviceCtx, accessType, accessFreq));
-  _addResourceOLD(rtn);
-
-  return rtn;
+Buffer* GLResourceManager::createShaderStorageBuffer(
+    const std::string& resource_tracking_string,
+    BufferAccessType access_type,
+    BufferAccessFreq access_freq) {
+  auto r(std::make_unique<GLShaderStorageBuffer>(device_ctx_, access_type, access_freq));
+  return static_cast<Buffer*>(_addResource(std::move(r), resource_tracking_string));
 }
 
-GLShaderStorageBufferShPtr GLResourceManager::createShaderStorageBuffer(
-    uint64_t numBytes,
-    BufferAccessType accessType,
-    BufferAccessFreq accessFreq) {
-  // TODO(croot): make thread safe?
-  GLShaderStorageBufferShPtr rtn(
-      new GLShaderStorageBuffer(_deviceCtx, numBytes, accessType, accessFreq));
-  _addResourceOLD(rtn);
-
-  return rtn;
+Buffer* GLResourceManager::createShaderStorageBuffer(
+    const std::string& resource_tracking_string,
+    uint64_t num_bytes,
+    BufferAccessType access_type,
+    BufferAccessFreq access_freq) {
+  auto r(std::make_unique<GLShaderStorageBuffer>(
+      device_ctx_, num_bytes, access_type, access_freq));
+  return static_cast<Buffer*>(_addResource(std::move(r), resource_tracking_string));
 }
 
 GLVertexArray* GLResourceManager::createVertexArray(
-    const std::string& resourceTrackingString,
-    const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-    const GLIndexBufferShPtr& iboPtr) {
-  auto rtn = static_cast<GLVertexArray*>(_addResource(
-      std::make_unique<GLVertexArray>(_deviceCtx, vboLayoutAttrToShaderAttrMap, iboPtr),
-      resourceTrackingString));
-
-  for (auto& item : vboLayoutAttrToShaderAttrMap) {
-    item.first.first->_addVertexArray(rtn);
-  }
-
-  if (iboPtr) {
-    iboPtr->_addVertexArray(rtn);
-  }
-
-  return rtn;
+    const std::string& resource_tracking_string,
+    const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
+    GLIndexBuffer* iboPtr) {
+  auto r(std::make_unique<GLVertexArray>(
+      device_ctx_, vbo_layout_attr_to_shader_attr_map, iboPtr));
+  return static_cast<GLVertexArray*>(
+      _addResource(std::move(r), resource_tracking_string));
 }
 
 GLVertexArray* GLResourceManager::createInstancingVertexArray(
-    const std::string& resourceTrackingString,
-    const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
-    const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
-    const uint32_t numInstancesPerAttr,
-    const GLIndexBufferShPtr& instancedIboPtr) {
-  auto rtn = static_cast<GLVertexArray*>(
-      _addResource(std::make_unique<GLVertexArray>(_deviceCtx,
-                                                   instancedAttrMap,
-                                                   instancesAttrMap,
-                                                   numInstancesPerAttr,
-                                                   instancedIboPtr),
-                   resourceTrackingString));
-
-  for (auto& item : instancedAttrMap) {
-    item.first.first->_addVertexArray(rtn);
-  }
-
-  for (auto& item : instancesAttrMap) {
-    item.first.first->_addVertexArray(rtn);
-  }
-
-  if (instancedIboPtr) {
-    instancedIboPtr->_addVertexArray(rtn);
-  }
-
-  return rtn;
+    const std::string& resource_tracking_string,
+    const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
+    const VboLayoutAttrToShaderAttrMap& instances_attr_map,
+    const uint32_t num_instances_per_attr,
+    GLIndexBuffer* instanced_ibo_ptr) {
+  auto r(std::make_unique<GLVertexArray>(device_ctx_,
+                                         instanced_attr_map,
+                                         instances_attr_map,
+                                         num_instances_per_attr,
+                                         instanced_ibo_ptr));
+  return static_cast<GLVertexArray*>(
+      _addResource(std::move(r), resource_tracking_string));
 }
 
-void GLResourceManager::destroyTexture2d(Texture2d* texPtr) {
-  DeviceContext::ContextGuard ctx_guard(&_deviceCtx, true);
-  if (OpenGLContext::getGLFromDevice(_deviceCtx)->getBoundTexture2d() == texPtr) {
-    OpenGLContext::getGLFromDevice(_deviceCtx)->bindTexture2d(nullptr);
+void GLResourceManager::destroyShader(Shader* shader_ptr) {
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
+  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundShader() == shader_ptr) {
+    OpenGLContext::getGLFromDevice(device_ctx_)->bindShader(nullptr);
   }
-  _removeResource(texPtr, ResourceType::kTexture2d);
+  _removeResource(shader_ptr, ResourceType::kShader);
 }
 
-void GLResourceManager::destroyTexture2dArray(Texture2dArray* texArrayPtr) {
-  DeviceContext::ContextGuard ctx_guard(&_deviceCtx, true);
-  if (OpenGLContext::getGLFromDevice(_deviceCtx)->getBoundTexture2dArray() ==
-      texArrayPtr) {
-    OpenGLContext::getGLFromDevice(_deviceCtx)->bindTexture2dArray(nullptr);
+void GLResourceManager::destroyTexture2d(Texture2d* tex_ptr) {
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
+  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundTexture2d() == tex_ptr) {
+    OpenGLContext::getGLFromDevice(device_ctx_)->bindTexture2d(nullptr);
   }
-  _removeResource(texArrayPtr, ResourceType::kTexture2dArray);
+  _removeResource(tex_ptr, ResourceType::kTexture2d);
 }
 
-void GLResourceManager::destroyFramebuffer(Framebuffer* framebufferPtr) {
-  DeviceContext::ContextGuard ctx_guard(&_deviceCtx, true);
-  if (OpenGLContext::getGLFromDevice(_deviceCtx)->getBoundFramebuffer() ==
-      framebufferPtr) {
-    OpenGLContext::getGLFromDevice(_deviceCtx)->bindFramebuffer(nullptr);
+void GLResourceManager::destroyTexture2dArray(Texture2dArray* tex_array_ptr) {
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
+  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundTexture2dArray() ==
+      tex_array_ptr) {
+    OpenGLContext::getGLFromDevice(device_ctx_)->bindTexture2dArray(nullptr);
   }
-  _removeResource(framebufferPtr, ResourceType::kFramebuffer);
+  _removeResource(tex_array_ptr, ResourceType::kTexture2dArray);
 }
 
-void GLResourceManager::destroyVertexArray(GLVertexArray* vaoPtr) {
-  DeviceContext::ContextGuard ctx_guard(&_deviceCtx, true);
-  if (OpenGLContext::getGLFromDevice(_deviceCtx)->getBoundVertexArray() == vaoPtr) {
-    OpenGLContext::getGLFromDevice(_deviceCtx)->bindVertexArray(nullptr);
+void GLResourceManager::destroyFramebuffer(Framebuffer* framebuffer_ptr) {
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
+  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundFramebuffer() ==
+      framebuffer_ptr) {
+    OpenGLContext::getGLFromDevice(device_ctx_)->bindFramebuffer(nullptr);
   }
-  _removeResource(vaoPtr, ResourceType::kVertexArray);
+  _removeResource(framebuffer_ptr, ResourceType::kFramebuffer);
 }
 
-const ResourceShPtr GLResourceManager::getSharedResourcePtr(const Resource* rsrc) const {
-  for (auto rsrc_wk_ptr : _resourcesOLD) {
-    auto rsrc_sh_ptr = rsrc_wk_ptr.lock();
-    if (rsrc_sh_ptr && rsrc_sh_ptr.get() == rsrc) {
-      return rsrc_sh_ptr;
-    }
+void GLResourceManager::destroyUniformBuffer(Buffer* buffer_ptr) {
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
+  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundUniformBuffer() ==
+      buffer_ptr) {
+    OpenGLContext::getGLFromDevice(device_ctx_)->bindUniformBuffer(nullptr);
   }
-  return nullptr;
+  _removeResource(buffer_ptr, ResourceType::kUniformBuffer);
 }
 
-ResourceShPtr GLResourceManager::getSharedResourcePtr(const Resource* rsrc) {
-  auto rtn = static_cast<const GLResourceManager&>(*this).getSharedResourcePtr(
-      static_cast<const Resource*>(rsrc));
-  return const_cast<ResourceShPtr&>(rtn);
+void GLResourceManager::destroyShaderStorageBuffer(Buffer* buffer_ptr) {
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
+  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundShaderStorageBuffer() ==
+      buffer_ptr) {
+    OpenGLContext::getGLFromDevice(device_ctx_)->bindShaderStorageBuffer(nullptr);
+  }
+  _removeResource(buffer_ptr, ResourceType::kShaderStorageBuffer);
 }
 
-void GLResourceManager::_addResourceOLD(ResourceShPtr resource) {
-  // do a purge of any delete resources first
-  _resourcesOLD.erase(std::remove_if(_resourcesOLD.begin(),
-                                     _resourcesOLD.end(),
-                                     [](auto& resource) { return resource.expired(); }),
-                      _resourcesOLD.end());
+void GLResourceManager::destroyVertexBuffer(Buffer* buffer_ptr) {
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
+  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundVertexBuffer() == buffer_ptr) {
+    OpenGLContext::getGLFromDevice(device_ctx_)->bindVertexBuffer(nullptr);
+  }
+  _removeResource(buffer_ptr, ResourceType::kVertexBuffer);
+}
 
-  RUNTIME_EX_ASSERT(_currRsrcIdOLD < std::numeric_limits<decltype(_currRsrcIdOLD)>::max(),
-                    "The maximum resource limit reached.");
+void GLResourceManager::destroyIndexBuffer(Buffer* buffer_ptr) {
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
+  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundIndexBuffer() == buffer_ptr) {
+    OpenGLContext::getGLFromDevice(device_ctx_)->bindIndexBuffer(nullptr);
+  }
+  _removeResource(buffer_ptr, ResourceType::kIndexBuffer);
+}
 
-  resource->_setResourceId(_currRsrcIdOLD);
-  _currRsrcIdOLD++;
-  _resourcesOLD.emplace_back(resource);
+void GLResourceManager::destroyIndirectDrawVertexBuffer(Buffer* buffer_ptr) {
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
+  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundIndirectDrawVertexBuffer() ==
+      buffer_ptr) {
+    OpenGLContext::getGLFromDevice(device_ctx_)->bindIndirectDrawBuffer(nullptr);
+  }
+  _removeResource(buffer_ptr, ResourceType::kIndirectDrawVertexBuffer);
+}
+
+void GLResourceManager::destroyIndirectDrawIndexBuffer(Buffer* buffer_ptr) {
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
+  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundIndirectDrawIndexBuffer() ==
+      buffer_ptr) {
+    OpenGLContext::getGLFromDevice(device_ctx_)->bindIndirectDrawBuffer(nullptr);
+  }
+  _removeResource(buffer_ptr, ResourceType::kIndirectDrawIndexBuffer);
+}
+
+void GLResourceManager::destroyPixelBuffer(Buffer* pixel_buffer_ptr) {
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
+  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundReadPixelBuffer() ==
+      pixel_buffer_ptr) {
+    OpenGLContext::getGLFromDevice(device_ctx_)->bindReadPixelBuffer(nullptr);
+  }
+  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundWritePixelBuffer() ==
+      pixel_buffer_ptr) {
+    OpenGLContext::getGLFromDevice(device_ctx_)->bindWritePixelBuffer(nullptr);
+  }
+  _removeResource(pixel_buffer_ptr, ResourceType::kPixelBuffer);
+}
+
+void GLResourceManager::destroyVertexArray(GLVertexArray* vao_ptr) {
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
+  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundVertexArray() == vao_ptr) {
+    OpenGLContext::getGLFromDevice(device_ctx_)->bindVertexArray(nullptr);
+  }
+  _removeResource(vao_ptr, ResourceType::kVertexArray);
 }
 
 Resource* GLResourceManager::_addResource(ResourceUqPtr&& resource,
-                                          const std::string& resourceTrackingString) {
+                                          const std::string& resource_tracking_string) {
 #if DEBUG_LOG_RESOURCE_ADD_REMOVE
-  LOG(INFO) << "GLRM " << _deviceCtx.getGpuId() << " creating "
+  LOG(INFO) << "GLRM " << device_ctx_.getGpuId() << " creating "
             << to_string(resource->getResourceType()) << " resource for "
-            << resourceTrackingString << " at " << std::hex << resource.get();
+            << resource_tracking_string << " at " << std::hex << resource.get();
 #endif
   Resource* raw_ptr = resource.get();
   ResourceId rsrc_id;
   // do we have any resusable Resource IDs
-  if (_freeRsrcIds.size()) {
+  if (free_rsrc_ids_.size()) {
     // get a free Resource ID and check that it's in range
-    rsrc_id = _freeRsrcIds.back();
-    _freeRsrcIds.pop_back();
-    CHECK(rsrc_id >= 0 && rsrc_id < _resources.size());
+    rsrc_id = free_rsrc_ids_.back();
+    free_rsrc_ids_.pop_back();
+    CHECK(rsrc_id >= 0 && rsrc_id < resources_.size());
     // check that this slot in the list is empty, and replace
-    CHECK(_resources[rsrc_id] == nullptr);
-    _resources[rsrc_id] = std::move(resource);
+    CHECK(resources_[rsrc_id] == nullptr);
+    resources_[rsrc_id] = std::move(resource);
   } else {
     // no free Resource IDs available, so allocate a new one
-    rsrc_id = _resources.size();
+    rsrc_id = resources_.size();
     // add new resource to the end of the list
-    _resources.emplace_back(std::move(resource));
+    resources_.emplace_back(std::move(resource));
   }
   // store the Resource ID
-  _resources[rsrc_id]->_setResourceId(rsrc_id);
+  resources_[rsrc_id]->_setResourceId(rsrc_id);
   // store the creation info
 #if STORE_STACK_TRACE
-  _resources[rsrc_id]->_setTrackingData({resourceTrackingString, getCurrentStackTrace()});
+  resources_[rsrc_id]->_setTrackingData(
+      {resource_tracking_string, getCurrentStackTrace()});
 #else
-  _resources[rsrc_id]->_setTrackingData({resourceTrackingString, ""});
+  resources_[rsrc_id]->_setTrackingData({resource_tracking_string, ""});
 #endif
   return raw_ptr;
 }
 
 void GLResourceManager::_removeResource(Resource* resource, ResourceType resourceType) {
   // we must be asked to remove something
-  CHECK(resource != nullptr) << "GLRM " << _deviceCtx.getGpuId()
+  CHECK(resource != nullptr) << "GLRM " << device_ctx_.getGpuId()
                              << "Asked to remove null " << to_string(resourceType)
                              << " resource";
-  auto itr = std::find_if(_resources.begin(),
-                          _resources.end(),
+  auto itr = std::find_if(resources_.begin(),
+                          resources_.end(),
                           [this, resource, resourceType](auto& this_resource) {
                             if (this_resource.get() == resource) {
                               // and it must be of the matching type
                               CHECK(resource->getResourceType() == resourceType)
-                                  << "GLRM " << _deviceCtx.getGpuId()
+                                  << "GLRM " << device_ctx_.getGpuId()
                                   << "Asked to remove resource that is not a "
                                   << to_string(resourceType);
                               return true;
@@ -529,10 +478,10 @@ void GLResourceManager::_removeResource(Resource* resource, ResourceType resourc
                             return false;
                           });
   // assert if we don't find it, or we do but it's the wrong type
-  RUNTIME_EX_ASSERT(itr != _resources.end(),
+  RUNTIME_EX_ASSERT(itr != resources_.end(),
                     "Failed to find given " + to_string(resourceType) + " resource");
 #if DEBUG_LOG_RESOURCE_ADD_REMOVE
-  LOG(INFO) << "GLRM " << _deviceCtx.getGpuId() << " destroying "
+  LOG(INFO) << "GLRM " << device_ctx_.getGpuId() << " destroying "
             << to_string(resource->getResourceType()) << " resource for "
             << resource->getTrackingData().origin << " at " << std::hex << resource;
 #endif
@@ -540,16 +489,48 @@ void GLResourceManager::_removeResource(Resource* resource, ResourceType resourc
   ResourceId rsrc_id = resource->getUniqueResourceId().second;
   // validate that the the ID matches where we found it
   // these should never happen unless something is badly wrong
-  CHECK(rsrc_id >= 0 && rsrc_id < _resources.size())
+  CHECK(rsrc_id >= 0 && rsrc_id < resources_.size())
       << "Resource ID (" << rsrc_id << ") invalid";
-  CHECK(_resources[rsrc_id].get() == resource)
+  CHECK(resources_[rsrc_id].get() == resource)
       << "Resource ID (" << rsrc_id << ") is not the right resource";
   // null the UqPtr which will call the resource object destructor
   // which will release any GL resources
-  _resources[rsrc_id] = nullptr;
+  resources_[rsrc_id] = nullptr;
   // the UqPtr stays in the list as null, which marks it as reusable
   // add the relinquished Resource ID to the free list
-  _freeRsrcIds.push_back(rsrc_id);
+  free_rsrc_ids_.push_back(rsrc_id);
+}
+
+PrimitiveAssemblyUqPtr GLResourceManager::createPrimitiveAssembly(
+    const std::string& resource_tracking_string,
+    const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
+    Buffer* ibo_ptr) const {
+  return std::make_unique<GLPrimitiveAssembly>(
+      device_ctx_, resource_tracking_string, vbo_layout_attr_to_shader_attr_map, ibo_ptr);
+}
+
+PrimitiveAssemblyUqPtr GLResourceManager::createPrimitiveAssembly(
+    const std::string& resource_tracking_string,
+    const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
+    const VboLayoutAttrToShaderAttrMap& instances_attr_map,
+    const uint32_t num_instances_per_attr,
+    Buffer* instanced_ibo_ptr) const {
+  return std::make_unique<GLPrimitiveAssembly>(device_ctx_,
+                                               resource_tracking_string,
+                                               instanced_attr_map,
+                                               instances_attr_map,
+                                               num_instances_per_attr,
+                                               instanced_ibo_ptr);
+}
+
+MaterialUqPtr GLResourceManager::createMaterial(
+    const std::string& resource_tracking_string,
+    ShaderManager::BuilderShPtrVector& builders) const {
+  return std::make_unique<GLMaterial>(device_ctx_, resource_tracking_string, builders);
+}
+
+MaterialUqPtr GLResourceManager::cloneMaterial(const Material& material_to_clone) const {
+  return std::make_unique<GLMaterial>(device_ctx_, material_to_clone);
 }
 
 }  // namespace GL

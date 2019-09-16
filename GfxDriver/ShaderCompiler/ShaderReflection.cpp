@@ -20,6 +20,18 @@ void ShaderReflection::clear() {
   shader_storage_buffer_attrs_.clear();
 }
 
+ShaderReflection& ShaderReflection::operator=(const ShaderReflection& rhs) {
+  vertex_attr_locations_ = rhs.vertex_attr_locations_;
+  samplers_ = rhs.samplers_;
+  storage_images_ = rhs.storage_images_;
+  uniform_buffers_ = rhs.uniform_buffers_;
+  shader_storage_buffers_ = rhs.shader_storage_buffers_;
+  uniform_buffer_attrs_ = rhs.uniform_buffer_attrs_;
+  shader_storage_buffer_attrs_ = rhs.shader_storage_buffer_attrs_;
+  use_vulkan_rules_ = rhs.use_vulkan_rules_;
+  return *this;
+}
+
 void ShaderReflection::validateSet(int set) {
   CHECK((use_vulkan_rules_ && set != -1) || (!use_vulkan_rules_ && set == -1));
 }

@@ -59,8 +59,7 @@ class BaseScale : public JSONRefObject {
   bool hasAccumulator() const;
 
   uint32_t getNumValuesForAccumulation() const;
-  void bindAccumulatorColors(::GfxDriver::GL::GLShader& shader,
-                             const std::string& attrName);
+  void bindAccumulatorColors(GfxDriver::Material& material, const std::string& attrName);
 
   ScaleAccumRender* getAccumRender() const;  // may be null
 
@@ -121,7 +120,7 @@ class BaseScale : public JSONRefObject {
   std::string getDomainGLSLUniformName() { return "uDomains_" + _name; }
   std::string getRangeGLSLUniformName() { return "uRanges_" + _name; }
 
-  void bindUniforms(::GfxDriver::GL::GLShader& shader,
+  void bindUniforms(GfxDriver::Material& material,
                     const std::string& extraSuffix,
                     bool useDomain,
                     bool useRange,
@@ -241,7 +240,7 @@ class ScaleImplBase {
   virtual bool _supportsAccumNulls() const = 0;
 
   virtual uint32_t _getNumValuesForAccumulation() const = 0;
-  virtual void _bindAccumulatorColors(::GfxDriver::GL::GLShader& shader,
+  virtual void _bindAccumulatorColors(GfxDriver::Material& material,
                                       const std::string& attrName) = 0;
   // Properties and nulls
   virtual void _initNullValueFromJSONObj(const JSONLocation& json_loc) = 0;
@@ -280,7 +279,7 @@ class ScaleImplBase {
   virtual BaseScale::ScaleShaderType _getShaderType() = 0;
   virtual void _modifyShaderTemplate(GfxDriver::ShaderManager::Builder& builder) const {}
 
-  virtual void _bindUniforms(::GfxDriver::GL::GLShader& shader,
+  virtual void _bindUniforms(GfxDriver::Material& material,
                              const std::string& extraSuffix,
                              const BaseScale::BindOptions& bindOpt,
                              const SQLTypeInfo* sqlTypeInfoPtr) = 0;

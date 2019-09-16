@@ -1,19 +1,19 @@
-#include "ScaleAccumRender.h"
-#include "BaseScale.h"
-#include "BaseScaleRef.h"
-#include "Utils.h"
-
-#include "../Data/Types.h"
-#include "../GlobalRenderContext.h"
-#include "../PerGpuData.h"
-#include "../QueryRendererContext.h"
-#include "../Rendering/QueryFramebuffer.h"
-#include "../Utils/ShaderUtils.h"
-#include "../Utils/StringUtils.h"
-
-#include <GfxDriver/Drivers/GL/OpenGLContext.h>
+#include "QueryRenderer/Scales/ScaleAccumRender.h"
 
 #include <boost/algorithm/string/join.hpp>
+
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Pipeline/Material.h"
+#include "QueryRenderer/Data/Types.h"
+#include "QueryRenderer/GlobalRenderContext.h"
+#include "QueryRenderer/PerGpuData.h"
+#include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Rendering/QueryFramebuffer.h"
+#include "QueryRenderer/Scales/BaseScale.h"
+#include "QueryRenderer/Scales/BaseScaleRef.h"
+#include "QueryRenderer/Scales/Utils.h"
+#include "QueryRenderer/Utils/ShaderUtils.h"
+#include "QueryRenderer/Utils/StringUtils.h"
 
 using namespace gl;
 
@@ -28,9 +28,6 @@ using ::GfxDriver::ShaderManager;
 using ::GfxDriver::ShaderStage;
 using ::GfxDriver::Texture2d;
 using ::GfxDriver::Texture2dArray;
-using ::GfxDriver::GL::GLShader;
-using ::GfxDriver::GL::GLShaderShPtr;
-using ::GfxDriver::GL::GLVertexBufferShPtr;
 using ::GfxDriver::GL::OpenGLContext;
 using ::GfxDriver::GL::TypeGLShPtr;
 
@@ -116,17 +113,17 @@ ScaleShaderUpdateFlags ScaleAccumRender::updateScaleShaderBuilder(
 }
 
 template <typename T>
-static void _bindPercentUniforms(GLShader& shader,
+static void _bindPercentUniforms(GfxDriver::Material& material,
                                  const std::string& catUniformName,
                                  const std::string& marginUniformName,
                                  const AnyDataType* pctCatValPtr,
                                  const AnyDataType* pctMarginValPtr) {
-  shader.setUniformAttribute<T>(catUniformName, pctCatValPtr->getVal<T>());
-  shader.setUniformAttribute<T>(marginUniformName,
-                                pctMarginValPtr ? pctMarginValPtr->getVal<T>() : (T)0);
+  material.setUniformAttribute<T>(catUniformName, pctCatValPtr->getVal<T>());
+  material.setUniformAttribute<T>(marginUniformName,
+                                  pctMarginValPtr ? pctMarginValPtr->getVal<T>() : (T)0);
 }
 
-void ScaleAccumRender::bindPercentUniforms(GLShader& shader,
+void ScaleAccumRender::bindPercentUniforms(GfxDriver::Material& material,
                                            const std::string& extraSuffix,
                                            const AnyDataType* pctCatValPtr,
                                            const AnyDataType* pctMarginValPtr) {
@@ -138,27 +135,27 @@ void ScaleAccumRender::bindPercentUniforms(GLShader& shader,
   switch (pctCatValPtr->getType()) {
     case QueryDataType::UINT:
       _bindPercentUniforms<QueryDataTypeSelector<QueryDataType::UINT>::type>(
-          shader, catName, marginName, pctCatValPtr, pctMarginValPtr);
+          material, catName, marginName, pctCatValPtr, pctMarginValPtr);
       break;
     case QueryDataType::INT:
       _bindPercentUniforms<QueryDataTypeSelector<QueryDataType::INT>::type>(
-          shader, catName, marginName, pctCatValPtr, pctMarginValPtr);
+          material, catName, marginName, pctCatValPtr, pctMarginValPtr);
       break;
     case QueryDataType::FLOAT:
       _bindPercentUniforms<QueryDataTypeSelector<QueryDataType::FLOAT>::type>(
-          shader, catName, marginName, pctCatValPtr, pctMarginValPtr);
+          material, catName, marginName, pctCatValPtr, pctMarginValPtr);
       break;
     case QueryDataType::DOUBLE:
       _bindPercentUniforms<QueryDataTypeSelector<QueryDataType::DOUBLE>::type>(
-          shader, catName, marginName, pctCatValPtr, pctMarginValPtr);
+          material, catName, marginName, pctCatValPtr, pctMarginValPtr);
       break;
     case QueryDataType::UINT64:
       _bindPercentUniforms<QueryDataTypeSelector<QueryDataType::UINT64>::type>(
-          shader, catName, marginName, pctCatValPtr, pctMarginValPtr);
+          material, catName, marginName, pctCatValPtr, pctMarginValPtr);
       break;
     case QueryDataType::INT64:
       _bindPercentUniforms<QueryDataTypeSelector<QueryDataType::INT64>::type>(
-          shader, catName, marginName, pctCatValPtr, pctMarginValPtr);
+          material, catName, marginName, pctCatValPtr, pctMarginValPtr);
       break;
     default:
       THROW_RUNTIME_EX("A percent accumulation scale with a category value of type " +
@@ -170,20 +167,10 @@ void ScaleAccumRender::bindPercentUniforms(GLShader& shader,
 class ScaleAccumRender::PerGpuData : public BasePerGpuData {
  public:
   std::vector<Texture2d*> accumulatorTexPtrArray;
-  GLShaderShPtr accum2ndPassShaderPtr_Single;
-  GLShaderShPtr accum2ndPassShaderPtr_Array;
+  GfxDriver::MaterialUqPtr accum2ndPassMaterialSingle;
+  GfxDriver::MaterialUqPtr accum2ndPassMaterialArray;
 
-  explicit PerGpuData(RootPerGpuData& rootData,
-                      const GLShaderShPtr& accum2ndPassShaderPtr_Single = nullptr,
-                      const GLShaderShPtr& accum2ndPassShaderPtr_Array = nullptr)
-      : BasePerGpuData(rootData)
-      , accum2ndPassShaderPtr_Single(accum2ndPassShaderPtr_Single)
-      , accum2ndPassShaderPtr_Array(accum2ndPassShaderPtr_Array) {}
-
-  ~PerGpuData() override {
-    // need to make active to properly delete gpu resources
-    DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
-  }
+  explicit PerGpuData(RootPerGpuData& rootData) : BasePerGpuData(rootData) {}
 };
 
 ScaleAccumRender::ScaleAccumRender(BaseScale& prnt, QueryRendererContext& ctx)
@@ -548,16 +535,16 @@ void ScaleAccumRender::_setNumVals(const uint32_t numVals) {
 //
 // Uniforms
 //
-void ScaleAccumRender::bindUniforms(GLShader& shader,
+void ScaleAccumRender::bindUniforms(GfxDriver::Material& material,
                                     const std::string& extraSuffix,
                                     const AnyDataType* pctCatValPtr,
                                     const AnyDataType* pctMarginValPtr) {
-  auto gpuId = shader.getDeviceContext().getGpuId();
+  auto gpuId = material.getDeviceContext().getGpuId();
 
   auto itr = this->_perGpuData.find(gpuId);
   CHECK(itr != this->_perGpuData.end());
-  shader.setImageLoadStoreAttribute("inTxPixelCounter",
-                                    itr->second.accumulatorTexPtrArray);
+  material.setImageLoadStoreAttribute("inTxPixelCounter",
+                                      itr->second.accumulatorTexPtrArray);
 
   // TODO(croot): Do we need to be concerned about the possibility of
   // the pct data being overridden?
@@ -567,7 +554,7 @@ void ScaleAccumRender::bindUniforms(GLShader& shader,
   // don't think that captures all the dependencies across the renderer.
   if (_type == AccumulatorType::kPct) {
     bindPercentUniforms(
-        shader,
+        material,
         extraSuffix,
         pctCatValPtr != nullptr ? pctCatValPtr : _pctCatValPtr.get(),
         pctMarginValPtr != nullptr ? pctMarginValPtr : _pctMarginValPtr.get());
@@ -716,29 +703,30 @@ void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
 
   gl_context->flush();
 
-  GLShaderShPtr accum_shader;
+  GfxDriver::Material* accum_material_ptr = nullptr;
   if (compTxArrayPtr) {
-    accum_shader = itr->second.accum2ndPassShaderPtr_Array;
+    accum_material_ptr = itr->second.accum2ndPassMaterialArray.get();
+    gl_context->bindMaterial(itr->second.accum2ndPassMaterialArray);
   } else {
-    accum_shader = itr->second.accum2ndPassShaderPtr_Single;
+    accum_material_ptr = itr->second.accum2ndPassMaterialSingle.get();
+    gl_context->bindMaterial(itr->second.accum2ndPassMaterialSingle);
   }
-
-  gl_context->bindShader(accum_shader);
 
   if (compTxArrayPtr) {
     // match the binding unit from the shader
-    accum_shader->setImageLoadStoreImageUnit("inTxArrayPixelCounter",
-                                             compTxArrayPtr->getDepth());
-    accum_shader->setImageLoadStoreAttribute("inTxArrayPixelCounter", compTxArrayPtr);
+    accum_material_ptr->setImageLoadStoreImageUnit("inTxArrayPixelCounter",
+                                                   compTxArrayPtr->getDepth());
+    accum_material_ptr->setImageLoadStoreAttribute("inTxArrayPixelCounter",
+                                                   compTxArrayPtr);
   } else {
-    accum_shader->setImageLoadStoreAttribute("inTxPixelCounter",
-                                             itr->second.accumulatorTexPtrArray);
+    accum_material_ptr->setImageLoadStoreAttribute("inTxPixelCounter",
+                                                   itr->second.accumulatorTexPtrArray);
   }
 
   if (_findMinDensity || _findMaxDensity || _findStdDev) {
     CHECK(extentTx);
-    accum_shader->setSamplerTextureImageUnit("densityExtents", 0);
-    accum_shader->setSamplerAttribute("densityExtents", extentTx);
+    accum_material_ptr->setSamplerTextureImageUnit("densityExtents", 0);
+    accum_material_ptr->setSamplerAttribute("densityExtents", extentTx);
   }
 
   bool useDomain, useRange;
@@ -759,21 +747,21 @@ void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
                        " is currently unsupported for rendering");
   }
 
-  _prntScale.bindUniforms(*accum_shader,
+  _prntScale.bindUniforms(*accum_material_ptr,
                           "_ACCUMULATION",  // TODO(croot): expose as a global
                           useDomain,
                           useRange,
                           false,
                           nullptr);
 
-  accum_shader->setUniformAttribute<uint32_t>("minDensity", _minDensity);
-  accum_shader->setUniformAttribute<uint32_t>("maxDensity", _maxDensity);
-  accum_shader->setUniformAttribute<float>("minStdDev",
-                                           static_cast<float>(_numMinStdDev));
-  accum_shader->setUniformAttribute<float>("maxStdDev",
-                                           static_cast<float>(_numMaxStdDev));
+  accum_material_ptr->setUniformAttribute<uint32_t>("minDensity", _minDensity);
+  accum_material_ptr->setUniformAttribute<uint32_t>("maxDensity", _maxDensity);
+  accum_material_ptr->setUniformAttribute<float>("minStdDev",
+                                                 static_cast<float>(_numMinStdDev));
+  accum_material_ptr->setUniformAttribute<float>("maxStdDev",
+                                                 static_cast<float>(_numMaxStdDev));
 
-  _prntScale.bindAccumulatorColors(*accum_shader, "inColors");
+  _prntScale.bindAccumulatorColors(*accum_material_ptr, "inColors");
 
   gl_context->drawFullscreenQuad();
 
@@ -921,10 +909,10 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initiali
                                      std::forward_as_tuple(*itr));
       auto& gpu_data = rtn.first->second;
       DeviceContext::ContextGuard ctx_guard(&itr->getDeviceContext(), true);
-      gpu_data.accum2ndPassShaderPtr_Single = itr->getResourceManager().createShader(
+      gpu_data.accum2ndPassMaterialSingle = itr->getResourceManager().createMaterial(
           "Accum 2nd Pass Single", builders_single);
-      gpu_data.accum2ndPassShaderPtr_Array =
-          itr->getResourceManager().createShader("Accum 2nd Pass Multi", builders_multi);
+      gpu_data.accum2ndPassMaterialArray = itr->getResourceManager().createMaterial(
+          "Accum 2nd Pass Multi", builders_multi);
     }
 
     ctx.addAccumulatorScale(_prntScale.getName());
@@ -936,12 +924,12 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initiali
 
     for (auto& gpu_itr : _perGpuData) {
       DeviceContext::ContextGuard ctx_guard(&gpu_itr.second.getDeviceContext(), true);
-      gpu_itr.second.accum2ndPassShaderPtr_Single =
-          gpu_itr.second.getResourceManager().createShader("Accum 2nd Pass Single",
-                                                           builders_single);
-      gpu_itr.second.accum2ndPassShaderPtr_Array =
-          gpu_itr.second.getResourceManager().createShader("Accum 2nd Pass Multi",
-                                                           builders_multi);
+      gpu_itr.second.accum2ndPassMaterialSingle =
+          gpu_itr.second.getResourceManager().createMaterial("Accum 2nd Pass Single",
+                                                             builders_single);
+      gpu_itr.second.accum2ndPassMaterialArray =
+          gpu_itr.second.getResourceManager().createMaterial("Accum 2nd Pass Multi",
+                                                             builders_multi);
     }
     _shaderDirty = false;
   } else {
@@ -959,6 +947,8 @@ void ScaleAccumRender::_clearResources() {
       auto& accumTxPool = gpuData.second.getAccumTxPool(compositorPtr);
       accumTxPool.setAccumTxInactive(gpuData.second.accumulatorTexPtrArray);
     }
+    gpuData.second.accum2ndPassMaterialSingle = nullptr;
+    gpuData.second.accum2ndPassMaterialArray = nullptr;
   }
 }
 

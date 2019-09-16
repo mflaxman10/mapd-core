@@ -12,29 +12,18 @@ using ::GfxDriver::BufferType;
 using ::GfxDriver::ColorRGBA;
 using ::GfxDriver::ShaderBlockLayoutType;
 using ::GfxDriver::GL::GLBufferLayoutShPtr;
-using ::GfxDriver::GL::GLIndexBufferShPtr;
-using ::GfxDriver::GL::GLIndexBufferWkPtr;
-using ::GfxDriver::GL::GLIndirectDrawIndexBufferShPtr;
-using ::GfxDriver::GL::GLIndirectDrawIndexBufferWkPtr;
-using ::GfxDriver::GL::GLIndirectDrawVertexBufferShPtr;
-using ::GfxDriver::GL::GLIndirectDrawVertexBufferWkPtr;
 using ::GfxDriver::GL::GLInterleavedBufferLayout;
 using ::GfxDriver::GL::GLSequentialBufferLayout;
 using ::GfxDriver::GL::GLShaderBlockLayout;
 using ::GfxDriver::GL::GLShaderBlockLayoutShPtr;
-using ::GfxDriver::GL::GLShaderStorageBufferShPtr;
-using ::GfxDriver::GL::GLShaderStorageBufferWkPtr;
-using ::GfxDriver::GL::GLUniformBufferShPtr;
-using ::GfxDriver::GL::GLUniformBufferWkPtr;
-using ::GfxDriver::GL::GLVertexBufferShPtr;
-using ::GfxDriver::GL::GLVertexBufferWkPtr;
 using ::GfxDriver::GL::IndirectDrawIndexData;
 using ::GfxDriver::GL::IndirectDrawVertexData;
 
 const std::string BaseQueryLineDataTable::xcoordName = "x";
 const std::string BaseQueryLineDataTable::ycoordName = "y";
 
-GLVertexBufferWkPtr BaseQueryLineDataTable::getGLVertexBuffer(const GpuId& gpuId) const {
+GfxDriver::GL::GLVertexBuffer* BaseQueryLineDataTable::getGLVertexBuffer(
+    const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(
       itr != _perGpuData.end(),
@@ -44,7 +33,8 @@ GLVertexBufferWkPtr BaseQueryLineDataTable::getGLVertexBuffer(const GpuId& gpuId
   return (itr->second.vbo ? itr->second.vbo->getGLVertexBufferPtr() : nullptr);
 }
 
-GLIndexBufferWkPtr BaseQueryLineDataTable::getGLIndexBuffer(const GpuId& gpuId) const {
+GfxDriver::GL::GLIndexBuffer* BaseQueryLineDataTable::getGLIndexBuffer(
+    const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(
       itr != _perGpuData.end(),
@@ -54,7 +44,7 @@ GLIndexBufferWkPtr BaseQueryLineDataTable::getGLIndexBuffer(const GpuId& gpuId) 
   return (itr->second.ibo ? itr->second.ibo->getGLIndexBufferPtr() : nullptr);
 }
 
-GLShaderStorageBufferWkPtr BaseQueryLineDataTable::getGLShaderStorageBuffer(
+GfxDriver::GL::GLShaderStorageBuffer* BaseQueryLineDataTable::getGLShaderStorageBuffer(
     const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(
@@ -65,8 +55,8 @@ GLShaderStorageBufferWkPtr BaseQueryLineDataTable::getGLShaderStorageBuffer(
   return (itr->second.ssbo ? itr->second.ssbo->getGLShaderStorageBufferPtr() : nullptr);
 }
 
-GLIndirectDrawVertexBufferWkPtr BaseQueryLineDataTable::getGLIndirectDrawVertexBuffer(
-    const GpuId& gpuId) const {
+GfxDriver::GL::GLIndirectDrawVertexBuffer*
+BaseQueryLineDataTable::getGLIndirectDrawVertexBuffer(const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(
       itr != _perGpuData.end(),
@@ -76,8 +66,8 @@ GLIndirectDrawVertexBufferWkPtr BaseQueryLineDataTable::getGLIndirectDrawVertexB
   return (itr->second.indvbo ? itr->second.indvbo->getGLIndirectVboPtr() : nullptr);
 }
 
-GLIndirectDrawIndexBufferWkPtr BaseQueryLineDataTable::getGLIndirectDrawIndexBuffer(
-    const GpuId& gpuId) const {
+GfxDriver::GL::GLIndirectDrawIndexBuffer*
+BaseQueryLineDataTable::getGLIndirectDrawIndexBuffer(const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(
       itr != _perGpuData.end(),

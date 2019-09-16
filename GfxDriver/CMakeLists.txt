@@ -17,7 +17,12 @@ list(APPEND GFXDRIVER_SOURCES
   Resources/Framebuffer.cpp
   Resources/Resource.cpp
   Resources/Texture2d.cpp
-  Resources/Texture2dArray.cpp)
+  Resources/Texture2dArray.cpp
+  Resources/Buffer.cpp)
+
+list(APPEND GFXDRIVER_SOURCES
+  Pipeline/Material.cpp
+  Pipeline/PrimitiveAssembly.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
   Colors/BaseColor4f.cpp
@@ -92,7 +97,8 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
     Drivers/GL/State/GLBindState.cpp)
 
   list(APPEND GFXDRIVER_SOURCES
-    Drivers/GL/Pipeline/GLPrimitiveAssembly.cpp)
+    Drivers/GL/Pipeline/GLPrimitiveAssembly.cpp
+    Drivers/GL/Pipeline/GLMaterial.cpp)
 
   list(APPEND GFXDRIVER_SOURCES
     Drivers/GL/Resources/Enums.cpp

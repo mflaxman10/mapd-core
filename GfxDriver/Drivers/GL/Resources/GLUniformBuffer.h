@@ -10,9 +10,6 @@ namespace GL {
 
 class GLUniformBuffer : public GLBlockBuffer {
  public:
-  ~GLUniformBuffer() override {}
-
- private:
   explicit GLUniformBuffer(const DeviceContext& deviceCtx,
                            BufferAccessType accessType = BufferAccessType::kHostVisible,
                            BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic)
@@ -37,7 +34,7 @@ class GLUniformBuffer : public GLBlockBuffer {
                       accessType,
                       accessFreq){};
 
-  friend class ::GfxDriver::GL::GLResourceManager;
+  ~GLUniformBuffer() override {}
 };
 
 }  // namespace GL

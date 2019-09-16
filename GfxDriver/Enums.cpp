@@ -20,8 +20,8 @@ std::string to_string(const ResourceType value) {
       return "IndexBuffer";
     case ResourceType::kUniformBuffer:
       return "UniformBuffer";
-    case ResourceType::kPixelBuffer2d:
-      return "PixelBuffer2d";
+    case ResourceType::kPixelBuffer:
+      return "PixelBuffer";
     case ResourceType::kIndirectDrawVertexBuffer:
       return "IndirectDrawVertexBuffer";
     case ResourceType::kIndirectDrawIndexBuffer:

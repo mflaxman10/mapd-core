@@ -1,16 +1,14 @@
-#ifndef GFXDRIVER_DEVICE_CONTEXT_H_
-#define GFXDRIVER_DEVICE_CONTEXT_H_
-
-#include "Enums.h"
-#include "Types.h"
-
-#include "Colors/Types.h"
-#include "Settings/RendererSettings.h"
-#include "Settings/WindowSettings.h"
-#include "ShaderCompiler/Types.h"
+#pragma once
 
 #include <mutex>
 #include <vector>
+
+#include "GfxDriver/Colors/Types.h"
+#include "GfxDriver/Enums.h"
+#include "GfxDriver/Settings/RendererSettings.h"
+#include "GfxDriver/Settings/WindowSettings.h"
+#include "GfxDriver/ShaderCompiler/Types.h"
+#include "GfxDriver/Types.h"
 
 namespace GfxDriver {
 
@@ -68,9 +66,6 @@ class DeviceContext {
   virtual void clearDepth() const = 0;
   virtual void clearAll() const = 0;
 
-  // API-specific factories
-  virtual PrimitiveAssemblyUqPtr createPrimitiveAssembly() const = 0;
-
   DeviceContext() = delete;
   DeviceContext(const DeviceContext&) = delete;
   DeviceContext& operator=(const DeviceContext&) = delete;
@@ -94,5 +89,3 @@ class DeviceContext {
 };
 
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_DEVICE_CONTEXT_H_

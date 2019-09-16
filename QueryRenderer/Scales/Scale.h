@@ -6,6 +6,8 @@
 
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
 
+#include "GfxDriver/Pipeline/Material.h"
+
 namespace QueryRenderer {
 
 // WIP(scb): experimental builder code, do not use yet
@@ -136,7 +138,7 @@ class Scale : public ScaleImplBase {
   bool _hasNullValue() const override { return _hasNullVal; }
 
   // Derived classes must call Scale::_bindUniforms() if they override this method
-  void _bindUniforms(::GfxDriver::GL::GLShader& shader,
+  void _bindUniforms(GfxDriver::Material& material,
                      const std::string& extraSuffix,
                      const BaseScale::BindOptions& bindOpt,
                      const SQLTypeInfo* sqlTypeInfoPtr) override {
@@ -156,25 +158,25 @@ class Scale : public ScaleImplBase {
         if (auto uintDomain =
                 dynamic_cast<ScaleDomainRangeData<unsigned int>*>(overridePtr)) {
           _bindDomainUniforms(
-              shader, extraSuffix, uintDomain->getVectorDataRef(), sqlTypeInfoPtr);
+              material, extraSuffix, uintDomain->getVectorDataRef(), sqlTypeInfoPtr);
         } else if (auto intDomain =
                        dynamic_cast<ScaleDomainRangeData<int>*>(overridePtr)) {
           _bindDomainUniforms(
-              shader, extraSuffix, intDomain->getVectorDataRef(), sqlTypeInfoPtr);
+              material, extraSuffix, intDomain->getVectorDataRef(), sqlTypeInfoPtr);
         } else if (auto floatDomain =
                        dynamic_cast<ScaleDomainRangeData<float>*>(overridePtr)) {
           _bindDomainUniforms(
-              shader, extraSuffix, floatDomain->getVectorDataRef(), sqlTypeInfoPtr);
+              material, extraSuffix, floatDomain->getVectorDataRef(), sqlTypeInfoPtr);
         } else if (auto doubleDomain =
                        dynamic_cast<ScaleDomainRangeData<double>*>(overridePtr)) {
           _bindDomainUniforms(
-              shader, extraSuffix, doubleDomain->getVectorDataRef(), sqlTypeInfoPtr);
+              material, extraSuffix, doubleDomain->getVectorDataRef(), sqlTypeInfoPtr);
         } else {
           THROW_RUNTIME_EX("Override domain type " + to_string(overridePtr->getType()) +
                            " not supported.");
         }
       } else {
-        _bindDomainUniforms(shader,
+        _bindDomainUniforms(material,
                             extraSuffix,
                             domainValConvert
                                 ? _getTypedDomainData()->getVectorData(domainValConvert)
@@ -189,15 +191,17 @@ class Scale : public ScaleImplBase {
         auto overrideData = std::dynamic_pointer_cast<ScaleDomainRangeData<RangeType>>(
             _prntBaseScale._rangeOverrideData);
         CHECK(overrideData);
-        shader.setUniformAttribute(_prntBaseScale.getRangeGLSLUniformName() + extraSuffix,
-                                   overrideData->getVectorDataRef());
+        material.setUniformAttribute(
+            _prntBaseScale.getRangeGLSLUniformName() + extraSuffix,
+            overrideData->getVectorDataRef());
       } else {
-        shader.setUniformAttribute(_prntBaseScale.getRangeGLSLUniformName() + extraSuffix,
-                                   _getTypedRangeData()->getVectorDataRef());
+        material.setUniformAttribute(
+            _prntBaseScale.getRangeGLSLUniformName() + extraSuffix,
+            _getTypedRangeData()->getVectorDataRef());
       }
 
       if (_hasNullVal) {
-        shader.setUniformAttribute(
+        material.setUniformAttribute(
             "nullRangeVal_" + _prntBaseScale.getName() + extraSuffix, _nullVal);
       }
     }
@@ -282,15 +286,15 @@ class Scale : public ScaleImplBase {
   template <typename T = DomainType,
             typename std::enable_if_t<std::is_arithmetic<T>::value ||
                                       std::is_same<T, std::string>::value>* = nullptr>
-  void _bindDomainUniforms(::GfxDriver::GL::GLShader& shader,
+  void _bindDomainUniforms(GfxDriver::Material& material,
                            const std::string& extraSuffix,
                            const std::vector<T>& domain,
                            const SQLTypeInfo* sql_type_info_ptr) {
-    shader.setUniformAttribute(_prntBaseScale.getDomainGLSLUniformName() + extraSuffix,
-                               domain);
+    material.setUniformAttribute(_prntBaseScale.getDomainGLSLUniformName() + extraSuffix,
+                                 domain);
     if (_hasNullVal) {
       using OutputBufferType = typename TypeToQueryDataTypeSelector<T>::BufferType;
-      shader.setUniformAttribute(
+      material.setUniformAttribute(
           _prntBaseScale._getNullGLSLAttrName(extraSuffix),
           sql_type_info_ptr
               ? getNullValueFromTypeInfo<OutputBufferType>(*sql_type_info_ptr)
@@ -299,13 +303,13 @@ class Scale : public ScaleImplBase {
   }
 
   template <typename T = DomainType, ::GfxDriver::EnableIfColorType<T>* = nullptr>
-  void _bindDomainUniforms(::GfxDriver::GL::GLShader& shader,
+  void _bindDomainUniforms(GfxDriver::Material& material,
                            const std::string& extraSuffix,
                            const std::vector<T>& domain,
                            const SQLTypeInfo* sql_type_info_ptr) {
     RUNTIME_EX_ASSERT(_hasNullVal, "NULL values not yet supported for colors.");
-    shader.setUniformAttribute(_prntBaseScale.getDomainGLSLUniformName() + extraSuffix,
-                               domain);
+    material.setUniformAttribute(_prntBaseScale.getDomainGLSLUniformName() + extraSuffix,
+                                 domain);
   }
 
   virtual operator std::string() const = 0;

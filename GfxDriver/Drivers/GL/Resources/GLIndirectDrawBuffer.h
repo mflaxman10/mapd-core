@@ -10,12 +10,6 @@ namespace GL {
 
 class GLBaseIndirectDrawBuffer : public GLBaseBuffer {
  public:
-  ~GLBaseIndirectDrawBuffer() override {}
-
-  uint32_t numItems() const { return getNumBytes() / getStructByteSize(); }
-  virtual uint32_t getStructByteSize() const = 0;
-
- protected:
   explicit GLBaseIndirectDrawBuffer(const DeviceContext& deviceCtx,
                                     ResourceType rsrcType,
                                     BufferType bufferType,
@@ -28,32 +22,16 @@ class GLBaseIndirectDrawBuffer : public GLBaseBuffer {
                      gl::GL_DRAW_INDIRECT_BUFFER_BINDING,
                      accessType,
                      accessFreq) {}
+
+  ~GLBaseIndirectDrawBuffer() override {}
+
+  uint32_t numItems() const { return getNumBytes() / getStructByteSize(); }
+  virtual uint32_t getStructByteSize() const = 0;
 };
 
 template <typename T>
 class GLBaseIndirectDrawTemplateBuffer : public GLBaseIndirectDrawBuffer {
  public:
-  ~GLBaseIndirectDrawTemplateBuffer() override {}
-
-  uint32_t getStructByteSize() const final { return static_cast<uint32_t>(sizeof(T)); }
-
-  void create(const std::vector<T>& indirectDrawData) {
-    GLBaseBuffer::create(&indirectDrawData[0],
-                         static_cast<uint64_t>(indirectDrawData.size() * sizeof(T)));
-  }
-
-  void create(const void* data, uint64_t numBytes) override {
-    RUNTIME_EX_ASSERT(numBytes % sizeof(T) == 0,
-                      "Cannot allocate an indirect draw buffer of type " +
-                          to_string(getResourceType()) + " with " +
-                          std::to_string(numBytes) +
-                          " bytes. The size of the buffer must be a multiple of " +
-                          std::to_string(sizeof(T)));
-
-    GLBaseBuffer::create(data, numBytes);
-  }
-
- protected:
   explicit GLBaseIndirectDrawTemplateBuffer(const DeviceContext& deviceCtx,
                                             ResourceType rsrcType,
                                             BufferType bufferType,
@@ -98,14 +76,31 @@ class GLBaseIndirectDrawTemplateBuffer : public GLBaseIndirectDrawBuffer {
                                          accessFreq) {
     create(items);
   }
+
+  ~GLBaseIndirectDrawTemplateBuffer() override {}
+
+  uint32_t getStructByteSize() const final { return static_cast<uint32_t>(sizeof(T)); }
+
+  void create(const std::vector<T>& indirectDrawData) {
+    GLBaseBuffer::create(&indirectDrawData[0],
+                         static_cast<uint64_t>(indirectDrawData.size() * sizeof(T)));
+  }
+
+  void create(const void* data, uint64_t numBytes) override {
+    RUNTIME_EX_ASSERT(numBytes % sizeof(T) == 0,
+                      "Cannot allocate an indirect draw buffer of type " +
+                          to_string(getResourceType()) + " with " +
+                          std::to_string(numBytes) +
+                          " bytes. The size of the buffer must be a multiple of " +
+                          std::to_string(sizeof(T)));
+
+    GLBaseBuffer::create(data, numBytes);
+  }
 };
 
 class GLIndirectDrawVertexBuffer
     : public GLBaseIndirectDrawTemplateBuffer<IndirectDrawVertexData> {
  public:
-  ~GLIndirectDrawVertexBuffer() override {}
-
- private:
   explicit GLIndirectDrawVertexBuffer(
       const DeviceContext& deviceCtx,
       BufferAccessType accessType = BufferAccessType::kHostVisible,
@@ -123,15 +118,12 @@ class GLIndirectDrawVertexBuffer
       BufferAccessType accessType = BufferAccessType::kHostVisible,
       BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
-  friend class ::GfxDriver::GL::GLResourceManager;
+  ~GLIndirectDrawVertexBuffer() override {}
 };
 
 class GLIndirectDrawIndexBuffer
     : public GLBaseIndirectDrawTemplateBuffer<IndirectDrawIndexData> {
  public:
-  ~GLIndirectDrawIndexBuffer() override {}
-
- private:
   explicit GLIndirectDrawIndexBuffer(
       const DeviceContext& deviceCtx,
       BufferAccessType accessType = BufferAccessType::kHostVisible,
@@ -149,7 +141,7 @@ class GLIndirectDrawIndexBuffer
       BufferAccessType accessType = BufferAccessType::kHostVisible,
       BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
-  friend class ::GfxDriver::GL::GLResourceManager;
+  ~GLIndirectDrawIndexBuffer() override {}
 };
 
 }  // namespace GL

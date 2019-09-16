@@ -31,8 +31,7 @@ GLVertexBuffer::~GLVertexBuffer() {
 }
 
 void GLVertexBuffer::_makeEmpty() {
-  // NOTE: be sure to clean the GLVertexArrayResource first
-  GLVertexArrayResource::_cleanupResource();
+  PrimitiveAssemblyDependency::removeAllDependents();
   GLLayoutManagerBuffer::_makeEmpty();
 }
 
@@ -50,36 +49,28 @@ void GLVertexBuffer::updateSubData(void* data,
                                    const uint64_t numBytes,
                                    const uint64_t offsetBytes,
                                    const GLBufferLayoutShPtr& layoutPtr) {
-  // invalidate any previously used vaos attached to this buffer
-  _markVertexArraysDirty(nullptr);
-
   GLLayoutBuffer<GLBaseBufferLayout>::updateSubData(
       data, numBytes, offsetBytes, layoutPtr);
+  markPrimitiveAssembliesDirty();
 }
 
-void GLVertexBuffer::_bindToShaderInternal(GLShader* activeShader,
+void GLVertexBuffer::_bindToShaderInternal(const Shader& activeShader,
                                            const GLBufferLayoutShPtr& layoutPtr,
                                            const std::string& attr,
                                            const std::string& shaderAttr,
                                            const uint32_t numInstancesPerAttr) {
-  RUNTIME_EX_ASSERT(_bufferId != 0,
+  RUNTIME_EX_ASSERT(resource_handle_ != 0,
                     "Cannot bind vertex buffer. It has not been initialized with data.");
   auto layoutData =
       _getBufferLayoutDataToUse(layoutPtr, "Cannot bind vertex buffer to shader. ");
 
-  MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, _bufferId));
+  MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, resource_handle_));
   layoutData.layoutPtr->bindToShader(activeShader,
                                      layoutData.usedBytes,
                                      layoutData.offsetBytes,
                                      attr,
                                      shaderAttr,
                                      numInstancesPerAttr);
-}
-
-bool GLVertexBuffer::_doesVaoUseThisResource(const GLVertexArray* vaoPtr,
-                                             const GLBufferLayoutShPtr& layout) {
-  CHECK(vaoPtr);
-  return vaoPtr->usesVbo(this, layout);
 }
 
 }  // namespace GL

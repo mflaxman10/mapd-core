@@ -24,7 +24,6 @@ using ::GfxDriver::ColorUnion;
 using ::GfxDriver::GL::GLBufferLayoutShPtr;
 using ::GfxDriver::GL::GLInterleavedBufferLayout;
 using ::GfxDriver::GL::GLSequentialBufferLayout;
-using ::GfxDriver::GL::GLVertexBufferShPtr;
 
 std::set<GpuId> BaseQueryDataTableVBO::getUsedGpuIds() const {
   std::set<GpuId> rtn;

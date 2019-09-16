@@ -42,7 +42,7 @@ enum class ResourceType : uint8_t {
   kVertexBuffer,
   kIndexBuffer,
   kUniformBuffer,
-  kPixelBuffer2d,
+  kPixelBuffer,
   kIndirectDrawVertexBuffer,
   kIndirectDrawIndexBuffer,
   kVertexArray,
@@ -94,7 +94,7 @@ enum class SamplerWrapMode : uint8_t {
 
 enum class BufferType : uint8_t {
   kVertexBuffer,
-  kPixelBuffer2d,
+  kPixelBuffer,
   kUniformBuffer,
   kIndexBuffer,
   kIndirectDrawVertexBuffer,

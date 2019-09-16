@@ -117,10 +117,10 @@ class QueryAccumTxPool {
 
   static bool containerCmp(const AccumTxContainer* a, const AccumTxContainer* b);
 
-  GfxDriver::GL::GLShaderShPtr extentsShaderPtr;
-  GfxDriver::GL::GLShaderShPtr extentsArrShaderPtr;
-  GfxDriver::GL::GLShaderShPtr stdDevShaderPtr;
-  GfxDriver::GL::GLShaderShPtr stdDevArrShaderPtr;
+  GfxDriver::MaterialUqPtr extentsMaterial;
+  GfxDriver::MaterialUqPtr extentsArrMaterial;
+  GfxDriver::MaterialUqPtr stdDevMaterial;
+  GfxDriver::MaterialUqPtr stdDevArrMaterial;
 
   struct ChangeLastUsedTime {
     ChangeLastUsedTime() : new_time(getCurrentTimeMS()) {}

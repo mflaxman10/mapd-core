@@ -10,6 +10,8 @@
 
 #include <boost/algorithm/string/replace.hpp>
 
+#include "GfxDriver/Pipeline/Material.h"
+
 namespace QueryRenderer {
 
 template <class T, class TT, class Enable = void>
@@ -163,7 +165,7 @@ class ScaleRef : public BaseScaleRef {
     _initScalePtr(_coercedDomainData, _coercedRangeData);
   }
 
-  void bindUniforms(::GfxDriver::GL::GLShader& shader,
+  void bindUniforms(GfxDriver::Material& material,
                     const std::string& extraSuffix) override {
     _verifyScalePointer();
 
@@ -183,8 +185,8 @@ class ScaleRef : public BaseScaleRef {
     }
 
     if (coerceDomain) {
-      shader.setUniformAttribute(_scalePtr->getDomainGLSLUniformName() + extraSuffix,
-                                 _coercedDomainData->getVectorDataRef());
+      material.setUniformAttribute(_scalePtr->getDomainGLSLUniformName() + extraSuffix,
+                                   _coercedDomainData->getVectorDataRef());
 
       auto domainUniformData =
           _scalePtr->getDomainTypeUniforms(extraSuffix, sql_type_info);
@@ -193,37 +195,37 @@ class ScaleRef : public BaseScaleRef {
       const auto ignore_null_conversion = true;
 
       for (auto& itr : uniformMap) {
-        shader.setUniformAttribute(
+        material.setUniformAttribute(
             itr.first,
             convertType<DomainType>(domainType, itr.second, ignore_null_conversion));
       }
     }
 
     if (coerceRange) {
-      shader.setUniformAttribute(_scalePtr->getRangeGLSLUniformName() + extraSuffix,
-                                 _coercedRangeData->getVectorDataRef());
+      material.setUniformAttribute(_scalePtr->getRangeGLSLUniformName() + extraSuffix,
+                                   _coercedRangeData->getVectorDataRef());
 
       auto rangeUniformData = _scalePtr->getRangeTypeUniforms(extraSuffix);
       auto& rangeType = rangeUniformData.first;
       auto& uniformMap = rangeUniformData.second;
 
       for (auto& itr : uniformMap) {
-        shader.setUniformAttribute(itr.first,
-                                   convertType<RangeType>(rangeType, itr.second));
+        material.setUniformAttribute(itr.first,
+                                     convertType<RangeType>(rangeType, itr.second));
       }
     }
 
     // extraSuffix comes from the renderProperty allowing the shader to hold more
     // than one instance of the scale (e.g. "_x" and "_y" for quantitative scales)
     _scalePtr->bindUniforms(
-        shader, extraSuffix, !coerceDomain, !coerceRange, true, sql_type_info);
+        material, extraSuffix, !coerceDomain, !coerceRange, true, sql_type_info);
 
     if (accumRender) {
       if (accumRender->getType() == AccumulatorType::kPct && _pctCatValPtr) {
         accumRender->bindUniforms(
-            shader, extraSuffix, _pctCatValPtr.get(), _pctMarginValPtr.get());
+            material, extraSuffix, _pctCatValPtr.get(), _pctMarginValPtr.get());
       } else {
-        accumRender->bindUniforms(shader, extraSuffix, nullptr, nullptr);
+        accumRender->bindUniforms(material, extraSuffix, nullptr, nullptr);
       }
     }
   }

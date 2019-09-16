@@ -1,40 +1,28 @@
-#ifndef GFXDRIVER_GL_RESOURCES_GLINDEXBUFFER_H_
-#define GFXDRIVER_GL_RESOURCES_GLINDEXBUFFER_H_
+#pragma once
 
-#include "../TypeGL.h"
-#include "GLBaseBuffer.h"
-#include "GLVertexArrayResource.h"
-#include "Types.h"
+#include "GfxDriver/Drivers/GL/Resources/GLBaseBuffer.h"
+#include "GfxDriver/Drivers/GL/Resources/Types.h"
+#include "GfxDriver/Drivers/GL/TypeGL.h"
+#include "GfxDriver/Pipeline/PrimitiveAssemblyDependency.h"
 
 namespace GfxDriver {
 namespace GL {
 
-class GLIndexBuffer : public GLVertexArrayResource<>, public GLBaseBuffer {
+class GLIndexBuffer : public PrimitiveAssemblyDependency, public GLBaseBuffer {
  public:
   enum class IndexType {
-    UNSIGNED_SHORT = static_cast<int32_t>(gl::GL_UNSIGNED_SHORT),
-    UNSIGNED_INT = static_cast<int32_t>(gl::GL_UNSIGNED_INT)
+    kUnsignedShort = static_cast<int32_t>(gl::GL_UNSIGNED_SHORT),
+    kUnsignedInt = static_cast<int32_t>(gl::GL_UNSIGNED_INT)
   };
 
-  ~GLIndexBuffer() override;
-
-  IndexType getIndexType() const { return _indexType; }
-  uint32_t numItems() const { return _numItems; }
-  uint32_t getIndexTypeByteSize() const;
-
-  void create(const void* data, uint64_t numBytes) final;
-  void create(const std::vector<uint16_t>& indices);
-  void create(const std::vector<uint32_t>& indices);
-
- private:
   explicit GLIndexBuffer(const DeviceContext& deviceCtx,
-                         IndexType indexType = IndexType::UNSIGNED_INT,
+                         IndexType indexType = IndexType::kUnsignedInt,
                          BufferAccessType accessType = BufferAccessType::kHostVisible,
                          BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
   explicit GLIndexBuffer(const DeviceContext& deviceCtx,
                          uint64_t numBytes,
-                         IndexType indexType = IndexType::UNSIGNED_INT,
+                         IndexType indexType = IndexType::kUnsignedInt,
                          BufferAccessType accessType = BufferAccessType::kHostVisible,
                          BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
@@ -48,14 +36,21 @@ class GLIndexBuffer : public GLVertexArrayResource<>, public GLBaseBuffer {
                          BufferAccessType accessType = BufferAccessType::kHostVisible,
                          BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
 
+  ~GLIndexBuffer() override;
+
+  IndexType getIndexType() const { return _indexType; }
+  uint32_t numItems() const { return _numItems; }
+  uint32_t getIndexTypeByteSize() const;
+
+  void create(const void* data, uint64_t numBytes) final;
+  void create(const std::vector<uint16_t>& indices);
+  void create(const std::vector<uint32_t>& indices);
+
+ private:
   void _makeEmpty() final;
 
   IndexType _indexType;
   uint32_t _numItems;
-
-  bool _doesVaoUseThisResource(const GLVertexArray* vaoPtr) final;
-
-  friend class ::GfxDriver::GL::GLResourceManager;
 };
 
 std::string to_string(const GLIndexBuffer::IndexType value);
@@ -65,5 +60,3 @@ std::string to_string(const GLIndexBuffer::IndexType value);
 
 std::ostream& operator<<(std::ostream& os,
                          const GfxDriver::GL::GLIndexBuffer::IndexType value);
-
-#endif  // GFXDRIVER_GL_RESOURCES_GLINDEXBUFFER_H_

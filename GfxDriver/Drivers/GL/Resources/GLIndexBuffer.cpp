@@ -7,9 +7,9 @@ namespace GL {
 
 std::string to_string(const GLIndexBuffer::IndexType value) {
   switch (value) {
-    case GLIndexBuffer::IndexType::UNSIGNED_SHORT:
+    case GLIndexBuffer::IndexType::kUnsignedShort:
       return "UNSIGNED_SHORT";
-    case GLIndexBuffer::IndexType::UNSIGNED_INT:
+    case GLIndexBuffer::IndexType::kUnsignedInt:
       return "UNSIGNED_INT";
     default:
       CHECK(false) << "Unsupported index type " << static_cast<int>(value)
@@ -21,9 +21,9 @@ std::string to_string(const GLIndexBuffer::IndexType value) {
 
 static uint32_t getIndexTypeSize(GLIndexBuffer::IndexType indexType) {
   switch (indexType) {
-    case GLIndexBuffer::IndexType::UNSIGNED_SHORT:
+    case GLIndexBuffer::IndexType::kUnsignedShort:
       return 2;
-    case GLIndexBuffer::IndexType::UNSIGNED_INT:
+    case GLIndexBuffer::IndexType::kUnsignedInt:
       return 4;
     default:
       CHECK(false) << "Unsupported index type " << static_cast<int>(indexType)
@@ -59,7 +59,7 @@ GLIndexBuffer::GLIndexBuffer(const DeviceContext& deviceCtx,
                              const std::vector<uint16_t>& items,
                              BufferAccessType accessType,
                              BufferAccessFreq accessFreq)
-    : GLIndexBuffer(deviceCtx, IndexType::UNSIGNED_SHORT, accessType, accessFreq) {
+    : GLIndexBuffer(deviceCtx, IndexType::kUnsignedShort, accessType, accessFreq) {
   create(items);
 }
 
@@ -67,7 +67,7 @@ GLIndexBuffer::GLIndexBuffer(const DeviceContext& deviceCtx,
                              const std::vector<uint32_t>& items,
                              BufferAccessType accessType,
                              BufferAccessFreq accessFreq)
-    : GLIndexBuffer(deviceCtx, IndexType::UNSIGNED_INT, accessType, accessFreq) {
+    : GLIndexBuffer(deviceCtx, IndexType::kUnsignedInt, accessType, accessFreq) {
   create(items);
 }
 
@@ -78,7 +78,7 @@ GLIndexBuffer::~GLIndexBuffer() {
 void GLIndexBuffer::_makeEmpty() {
   _numItems = 0;
   GLBaseBuffer::_makeEmpty();
-  GLVertexArrayResource::_cleanupResource();
+  PrimitiveAssemblyDependency::removeAllDependents();
 }
 
 uint32_t GLIndexBuffer::getIndexTypeByteSize() const {
@@ -93,38 +93,27 @@ void GLIndexBuffer::create(const void* data, uint64_t numBytes) {
                         " bytes. The size of the buffer must be a multiple of " +
                         std::to_string(typesz));
 
-  _markVertexArraysDirty();
-
+  markPrimitiveAssembliesDirty();
   GLBaseBuffer::create(data, numBytes);
-
   _numItems = numBytes / typesz;
 }
 
 void GLIndexBuffer::create(const std::vector<uint16_t>& indices) {
-  RUNTIME_EX_ASSERT(_indexType == IndexType::UNSIGNED_SHORT,
-                    "Cannot set data of type " + to_string(IndexType::UNSIGNED_SHORT) +
+  RUNTIME_EX_ASSERT(_indexType == IndexType::kUnsignedShort,
+                    "Cannot set data of type " + to_string(IndexType::kUnsignedShort) +
                         " for an index buffer of type: " + to_string(_indexType) + ".");
-
-  _markVertexArraysDirty();
-
+  markPrimitiveAssembliesDirty();
   GLBaseBuffer::create(&indices[0], indices.size() * 2);
   _numItems = indices.size();
 }
 
 void GLIndexBuffer::create(const std::vector<uint32_t>& indices) {
-  RUNTIME_EX_ASSERT(_indexType == IndexType::UNSIGNED_INT,
-                    "Cannot set data of type " + to_string(IndexType::UNSIGNED_INT) +
+  RUNTIME_EX_ASSERT(_indexType == IndexType::kUnsignedInt,
+                    "Cannot set data of type " + to_string(IndexType::kUnsignedInt) +
                         " for an index buffer of type: " + to_string(_indexType) + ".");
-
-  _markVertexArraysDirty();
-
+  markPrimitiveAssembliesDirty();
   GLBaseBuffer::create(&indices[0], indices.size() * 4);
   _numItems = indices.size();
-}
-
-bool GLIndexBuffer::_doesVaoUseThisResource(const GLVertexArray* vaoPtr) {
-  CHECK(vaoPtr);
-  return vaoPtr->usesIbo(this);
 }
 
 }  // namespace GL

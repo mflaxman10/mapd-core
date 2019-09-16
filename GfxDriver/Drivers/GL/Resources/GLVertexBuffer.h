@@ -1,17 +1,25 @@
-#ifndef GFXDRIVER_GL_RESOURCES_GLVERTEXBUFFER_H_
-#define GFXDRIVER_GL_RESOURCES_GLVERTEXBUFFER_H_
+#pragma once
 
-#include "GLBufferLayout.h"
-#include "GLLayoutBuffer.h"
-#include "GLVertexArrayResource.h"
-#include "Types.h"
+#include "GfxDriver/Drivers/GL/Resources/GLBufferLayout.h"
+#include "GfxDriver/Drivers/GL/Resources/GLLayoutBuffer.h"
+#include "GfxDriver/Drivers/GL/Resources/Types.h"
+#include "GfxDriver/Pipeline/PrimitiveAssemblyDependency.h"
 
 namespace GfxDriver {
 namespace GL {
 
-class GLVertexBuffer : public GLVertexArrayResource<const GLBufferLayoutShPtr&>,
+class GLVertexBuffer : public PrimitiveAssemblyDependency,
                        public GLLayoutBuffer<GLBaseBufferLayout> {
  public:
+  explicit GLVertexBuffer(const DeviceContext& deviceCtx,
+                          BufferAccessType accessType = BufferAccessType::kHostVisible,
+                          BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
+
+  explicit GLVertexBuffer(const DeviceContext& deviceCtx,
+                          uint64_t numBytes,
+                          BufferAccessType accessType = BufferAccessType::kHostVisible,
+                          BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
+
   ~GLVertexBuffer() override;
 
   uint32_t numVertices(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
@@ -25,18 +33,9 @@ class GLVertexBuffer : public GLVertexArrayResource<const GLBufferLayoutShPtr&>,
                      const GLBufferLayoutShPtr& layoutPtr = nullptr) final;
 
  private:
-  explicit GLVertexBuffer(const DeviceContext& deviceCtx,
-                          BufferAccessType accessType = BufferAccessType::kHostVisible,
-                          BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
-
-  explicit GLVertexBuffer(const DeviceContext& deviceCtx,
-                          uint64_t numBytes,
-                          BufferAccessType accessType = BufferAccessType::kHostVisible,
-                          BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
-
   void _makeEmpty() final;
 
-  void _bindToShaderInternal(GLShader* activeShader,
+  void _bindToShaderInternal(const Shader& activeShader,
                              const GLBufferLayoutShPtr& layoutPtr = nullptr,
                              const std::string& attr = "",
                              const std::string& shaderAttr = "",
@@ -44,25 +43,19 @@ class GLVertexBuffer : public GLVertexArrayResource<const GLBufferLayoutShPtr&>,
 
   void _layoutUpdatedCB(const BoundLayoutData& preUpdateLayoutData,
                         const BoundLayoutData& postUpdateLayoutData) final {
-    _markVertexArraysDirty(preUpdateLayoutData.layoutPtr);
+    markPrimitiveAssembliesDirty();
   }
   void _layoutReplacedCB(const BoundLayoutData& replacedLayoutData,
                          const BoundLayoutData& replacementLayoutData) final {
-    _markVertexArraysDirty(replacedLayoutData.layoutPtr);
+    markPrimitiveAssembliesDirty();
   }
   void _layoutDeletedCB(const BoundLayoutData& layoutData) final {
-    _markVertexArraysDirty(layoutData.layoutPtr);
+    markPrimitiveAssembliesDirty();
   }
-  void _allLayoutsDeletedCB() final { _markVertexArraysDirty(nullptr); }
+  void _allLayoutsDeletedCB() final { markPrimitiveAssembliesDirty(); }
 
-  bool _doesVaoUseThisResource(const GLVertexArray* vaoPtr,
-                               const GLBufferLayoutShPtr& layout) final;
-
-  friend class ::GfxDriver::GL::GLResourceManager;
   friend class ::GfxDriver::GL::GLVertexArray;
 };
 
 }  // namespace GL
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_GL_RESOURCES_GLVERTEXBUFFER_H_

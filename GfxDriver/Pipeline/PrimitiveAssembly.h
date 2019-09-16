@@ -1,51 +1,44 @@
-#ifndef GFXDRIVER_PIPELINE_PRIMITIVEASSEMBLY_H_
-#define GFXDRIVER_PIPELINE_PRIMITIVEASSEMBLY_H_
-
-#include <GfxDriver/Resources/Resource.h>
-#include <GfxDriver/Types.h>
-
-// for GL types while this class still uses them
-// see comment in GLVertexArray.h
-// @TODO(se) tidy this up
-#include <GfxDriver/Drivers/GL/Resources/Types.h>
+#pragma once
 
 #include <map>
 #include <string>
+#include <unordered_set>
 #include <vector>
+
+#include "GfxDriver/Resources/Resource.h"
+#include "GfxDriver/Types.h"
+
+// for GLBufferLayoutShPtr
+#include "GfxDriver/Drivers/GL/Resources/Types.h"
 
 namespace GfxDriver {
 
 using VboAttrToShaderAttrPair = std::pair<std::string, std::string>;
 using VboAttrToShaderAttrList = std::vector<VboAttrToShaderAttrPair>;
-using VboAndLayoutPair = std::pair<GL::GLVertexBufferShPtr, GL::GLBufferLayoutShPtr>;
-using VboAndLayoutWkPair = std::pair<GL::GLVertexBufferWkPtr, GL::GLBufferLayoutWkPtr>;
+using VboAndLayoutPair = std::pair<Buffer*, GL::GLBufferLayoutShPtr>;
 using VboLayoutAttrToShaderAttrMap = std::map<VboAndLayoutPair, VboAttrToShaderAttrList>;
+
+class PrimitiveAssemblyDependency;
 
 class PrimitiveAssembly {
  public:
-  virtual ~PrimitiveAssembly() {}
-
-  virtual void initialize(
-      const std::string& resourceTrackingString,
-      const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-      const GL::GLIndexBufferShPtr& iboPtr = nullptr) = 0;
-
-  virtual void initialize(const std::string& resourceTrackingString,
-                          const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
-                          const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
-                          const uint32_t numInstancesPerAttr = 1,
-                          const GL::GLIndexBufferShPtr& instancedIboPtr = nullptr) = 0;
+  virtual ~PrimitiveAssembly();
 
   virtual uint32_t numVertices() const = 0;
   virtual uint32_t numIndices() const = 0;
   virtual uint32_t numInstances() const = 0;
   virtual bool isDirty() const = 0;
+  virtual void markDirty() const = 0;
 
   // in GL this is called directly
   // for Vulkan, this object is passed to the PipelineBuilder
   virtual void bindGLVertexArray() = 0;
+
+  void addDependency(PrimitiveAssemblyDependency* dep_ptr);
+  void removeDependency(PrimitiveAssemblyDependency* dep_ptr);
+
+ private:
+  std::unordered_set<PrimitiveAssemblyDependency*> dependency_ptrs_;
 };
 
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_PIPELINE_PRIMITIVEASSEMBLY_H_

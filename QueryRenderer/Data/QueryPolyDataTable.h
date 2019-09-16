@@ -15,14 +15,14 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
       : BaseQueryDataTable(type, QueryDataTableBaseType::POLY) {}
   ~BaseQueryPolyDataTable() override {}
 
-  ::GfxDriver::GL::GLVertexBufferWkPtr getGLVertexBuffer(const GpuId& gpuId) const;
-  ::GfxDriver::GL::GLShaderStorageBufferWkPtr getGLShaderStorageBuffer(
+  GfxDriver::GL::GLVertexBuffer* getGLVertexBuffer(const GpuId& gpuId) const;
+  GfxDriver::GL::GLShaderStorageBuffer* getGLShaderStorageBuffer(
       const GpuId& gpuId) const;
-  ::GfxDriver::GL::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer_lines(
+  GfxDriver::GL::GLIndirectDrawVertexBuffer* getGLIndirectDrawVertexBuffer_lines(
       const GpuId& gpuId) const;
-  ::GfxDriver::GL::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer_polys(
+  GfxDriver::GL::GLIndirectDrawVertexBuffer* getGLIndirectDrawVertexBuffer_polys(
       const GpuId& gpuId) const;
-  ::GfxDriver::GL::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer_bounds(
+  GfxDriver::GL::GLIndirectDrawVertexBuffer* getGLIndirectDrawVertexBuffer_bounds(
       const GpuId& gpuId) const;
 
   virtual void setRowsAndPolysPerRenderGroup(

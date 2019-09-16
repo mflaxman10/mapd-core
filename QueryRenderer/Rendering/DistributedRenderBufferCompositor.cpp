@@ -1,16 +1,17 @@
-#include "DistributedRenderBufferCompositor.h"
-#include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/Drivers/GL/Resources/GLBufferLayout.h>
-#include <GfxDriver/Enums.h>
-#include <GfxDriver/Resources/ResourceManager.h>
-#include <GfxDriver/ShaderCompiler/ShaderManager.h>
-#include <GfxDriver/Types.h>
-#include <QueryRenderer/ResourceTracking.h>
-#include "../Marks/BaseMark.h"
-#include "../QueryRendererContext.h"
-#include "QueryRenderSMAAPass.h"
+#include "QueryRenderer/Rendering/DistributedRenderBufferCompositor.h"
 
-#include <Shared/measure.h>
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Drivers/GL/Resources/GLBufferLayout.h"
+#include "GfxDriver/Enums.h"
+#include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "GfxDriver/Types.h"
+#include "QueryRenderer/Marks/BaseMark.h"
+#include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
+#include "QueryRenderer/ResourceTracking.h"
+#include "Shared/measure.h"
 
 using namespace gl;
 using ::GfxDriver::DeviceContext;
@@ -64,20 +65,21 @@ void DistributedRenderBufferCompositor::_initResources() {
       shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
                                       {"Rendering/multiGpuCompositeAccumulator.frag"}});
 
-  _accumulatorShader = rsrc_mgr.createShader("Dist Comp Accum", accum_builders);
+  _accumulatorMaterial = rsrc_mgr.createMaterial("Dist Comp Accum", accum_builders);
 
   auto builders = shader_mgr.createBuilderVector(
       {{"Rendering/fullScreenTriangle.vert"}, {"Rendering/distributedCompositor.frag"}});
 
-  _shader = rsrc_mgr.createShader("Dist Comp", builders);
-  glContext->bindShader(_shader);
+  _compositorMaterial = rsrc_mgr.createMaterial("Dist Comp", builders);
+
+  glContext->bindMaterial(_compositorMaterial);
 
   // TODO(croot): automate the texture image unit binding
   auto last_texture_unit =
-      _shader->setSamplerArrayTextureImageUnit("rgbaSamplerArray", 0);
-  _shader->setSamplerTextureImageUnit("id1ASampler", last_texture_unit + 1);
-  _shader->setSamplerTextureImageUnit("id1BSampler", last_texture_unit + 2);
-  _shader->setSamplerTextureImageUnit("id2Sampler", last_texture_unit + 3);
+      _compositorMaterial->setSamplerArrayTextureImageUnit("rgbaSamplerArray", 0);
+  _compositorMaterial->setSamplerTextureImageUnit("id1ASampler", last_texture_unit + 1);
+  _compositorMaterial->setSamplerTextureImageUnit("id1BSampler", last_texture_unit + 2);
+  _compositorMaterial->setSamplerTextureImageUnit("id2Sampler", last_texture_unit + 3);
 
   auto width = _framebuffer.getWidth();
   auto height = _framebuffer.getHeight();
@@ -133,6 +135,9 @@ void DistributedRenderBufferCompositor::_destroyResources() {
     rsrcMgr.destroyTexture2dArray(_accumulationTextureArray);
     _accumulationTextureArray = nullptr;
   }
+
+  _compositorMaterial = nullptr;
+  _accumulatorMaterial = nullptr;
 }
 
 const DeviceContext& DistributedRenderBufferCompositor::getDeviceContext() const {
@@ -212,14 +217,14 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   _framebuffer.setDepthTest(false);
 
   _framebuffer.bind();
-  glContext->bindShader(_accumulatorShader);
+  glContext->bindMaterial(_accumulatorMaterial);
 
-  _accumulatorShader->setSamplerTextureImageUnit("accumulatorSampler", 0);
-  _accumulatorShader->setSamplerAttribute("accumulatorSampler",
-                                          _accumulationCpTextureArray);
-  _accumulatorShader->setImageLoadStoreAttribute("inTxPixelCounter",
-                                                 _accumulationTextureArray);
-  _accumulatorShader->setUniformAttribute("numAccumTextures", depth);
+  _accumulatorMaterial->setSamplerTextureImageUnit("accumulatorSampler", 0);
+  _accumulatorMaterial->setSamplerAttribute("accumulatorSampler",
+                                            _accumulationCpTextureArray);
+  _accumulatorMaterial->setImageLoadStoreAttribute("inTxPixelCounter",
+                                                   _accumulationTextureArray);
+  _accumulatorMaterial->setUniformAttribute("numAccumTextures", depth);
 
   // NOTE: the blend equations should have been set in QueryRenderer
   glContext->enable(GL_BLEND);
@@ -293,7 +298,7 @@ void DistributedRenderBufferCompositor::render(
   glContext->clearAll();
   glContext->disable(GL_DEPTH_TEST);
 
-  glContext->bindShader(_shader);
+  glContext->bindMaterial(_compositorMaterial);
 
   for (int i = passIdxRange[0]; i <= passIdxRange[1]; i++) {
     bool passFound = false;
@@ -328,10 +333,12 @@ void DistributedRenderBufferCompositor::render(
               _framebuffer.setHitTest(doHitTest);
               _framebuffer.setDepthTest(doDepthTest);
               _framebuffer.bind();
-              glContext->bindShader(_shader);
-              _shader->setUniformAttribute("functionSelector", COMP_FUNC_ID_SELECTOR);
+              glContext->bindMaterial(_compositorMaterial);
+              _compositorMaterial->setUniformAttribute("functionSelector",
+                                                       COMP_FUNC_ID_SELECTOR);
             } else {
-              _shader->setUniformAttribute("functionSelector", COMP_FUNC_COLOR_SELECTOR);
+              _compositorMaterial->setUniformAttribute("functionSelector",
+                                                       COMP_FUNC_COLOR_SELECTOR);
             }
           }
 
@@ -347,7 +354,8 @@ void DistributedRenderBufferCompositor::render(
               _rgbaTextureArray->setPixelsAtIndex(
                   sample_index, width, height, PixelFormat::kRGBA8, sample_pixels);
             }
-            _shader->setSamplerAttribute("rgbaSamplerArray", _rgbaTextureArray);
+            _compositorMaterial->setSamplerAttribute("rgbaSamplerArray",
+                                                     _rgbaTextureArray);
           }
 
           if (doHitTest) {
@@ -355,21 +363,21 @@ void DistributedRenderBufferCompositor::render(
             CHECK(rowIds1AData);
             _id1ATexture->setPixels(
                 width, height, PixelFormat::kR32UI, rowIds1AData.get());
-            _shader->setSamplerAttribute("id1ASampler", _id1ATexture);
+            _compositorMaterial->setSamplerAttribute("id1ASampler", _id1ATexture);
             if (_id1BTexture) {
               auto rowIds1BData = itr->second.getUncompressedRowIdsB(width, height);
               CHECK(rowIds1BData);
               _id1BTexture->setPixels(
                   width, height, PixelFormat::kR32UI, rowIds1BData.get());
-              _shader->setSamplerAttribute("id1BSampler", _id1BTexture);
-              _shader->setUniformAttribute("useIdBSampler", (int)1);
+              _compositorMaterial->setSamplerAttribute("id1BSampler", _id1BTexture);
+              _compositorMaterial->setUniformAttribute("useIdBSampler", (int)1);
             } else {
-              _shader->setUniformAttribute("useIdBSampler", (int)0);
+              _compositorMaterial->setUniformAttribute("useIdBSampler", (int)0);
             }
             auto tableIdData = itr->second.getUncompressedTableIds(width, height);
             CHECK(tableIdData);
             _id2Texture->setPixels(width, height, PixelFormat::kR32I, tableIdData.get());
-            _shader->setSamplerAttribute("id2Sampler", _id2Texture);
+            _compositorMaterial->setSamplerAttribute("id2Sampler", _id2Texture);
           }
 
           if (doHitTest || !isAccumPass) {

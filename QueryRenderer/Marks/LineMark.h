@@ -42,7 +42,7 @@ class LineMark : public BaseMark {
 
   void _buildSubroutineBindings(ShaderBuilder& builder);
 
-  void _bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
+  void _bindUniformProperties(GfxDriver::Material& activeMaterial,
                               const BaseRenderPropertyConstSet& props);
 
   void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
@@ -53,9 +53,9 @@ class LineMark : public BaseMark {
       const GpuId& gpuId,
       const BaseRenderPropertyConstSet& vboProps,
       const QueryDataTableShPtr& dataPtr,
-      ::GfxDriver::GL::GLShader* activeShader,
-      ::GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap,
-      ::GfxDriver::GL::GLIndexBufferShPtr& ibo);
+      GfxDriver::Material& activeMaterial,
+      GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap,
+      GfxDriver::GL::GLIndexBuffer*& ibo);
 };
 
 };  // namespace QueryRenderer

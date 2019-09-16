@@ -1,13 +1,13 @@
-#include "BaseMark.h"
-#include "MarkProjectionShaderPolicy.h"
-#include "Utils.h"
+#include "QueryRenderer/Marks/BaseMark.h"
 
-#include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/Resources/ResourceManager.h>
-#include <GfxDriver/ShaderCompiler/ShaderManager.h>
-
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Cache/RowIdHitTestOffsetData.h"
 #include "QueryRenderer/GlobalRenderContext.h"
+#include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
+#include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
 #include "QueryRenderer/Scales/Utils.h"
 #include "QueryRenderer/Utils/ShaderUtils.h"
@@ -148,6 +148,7 @@ BaseMark::BaseMark(GeomType geomType,
 }
 
 BaseMark::~BaseMark() {
+  _ctx.clearMarkShaders(*this);
   _unsubscribeFromProjectionEvent();
   _unsubscribeFromDataEvent();
 }
@@ -876,18 +877,18 @@ void BaseMark::_setKeyInShaderBuilder(ShaderBuilder& builder) {
   builder.replaceFirstTag("useKey", std::to_string(useKey));
 }
 
-void BaseMark::_bindUniformProperties(GLShader* activeShader) {
+void BaseMark::_bindUniformProperties(GfxDriver::Material& activeMaterial) {
   if (hasProjection()) {
     // bind projection properties separately from viewport, since we need renderer
     // context to bind viewport uniform
     const auto projectionPtr = getProjection();
     RUNTIME_EX_ASSERT(projectionPtr,
                       "Mark references a projection but no projection object was found.");
-    projectionPtr->bindUniformsToRenderer(activeShader);
+    projectionPtr->bindUniformsToRenderer(activeMaterial);
   }
 }
 
-void BaseMark::_bindIDPropUniformAttributes(GLShader* activeShader) {
+void BaseMark::_bindIDPropUniformAttributes(GfxDriver::Material& activeMaterial) {
   if (_ctx.doHitTest() && _dataPtr) {
     auto sqlDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(_dataPtr);
     auto jsonDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
@@ -895,9 +896,9 @@ void BaseMark::_bindIDPropUniformAttributes(GLShader* activeShader) {
       auto tableId = sqlDataPtr->getPrimaryTableId();
       auto idx = _ctx.getDataIndex(jsonDataPtr->getNameRef());
       CHECK(idx >= 0 && idx < 31);
-      activeShader->setUniformAttribute("uTableId", tableId);
-      activeShader->setUniformAttribute("uDataId", idx);
-      activeShader->setUniformAttribute("uNodeIdx", static_cast<int>(_ctx.getNodeIdx()));
+      activeMaterial.setUniformAttribute("uTableId", tableId);
+      activeMaterial.setUniformAttribute("uDataId", idx);
+      activeMaterial.setUniformAttribute("uNodeIdx", static_cast<int>(_ctx.getNodeIdx()));
 
       if (_ids.size() > 1) {
         auto rowidOffsets = sqlDataPtr->getRowIdOffsetData();
@@ -908,25 +909,25 @@ void BaseMark::_bindIDPropUniformAttributes(GLShader* activeShader) {
         // So going to copy the offsets and pop the last one off.
         auto rowid_offset_copy = rowidOffsets->rowid_offsets;
         rowid_offset_copy.pop_back();
-        activeShader->setUniformAttribute("id_offsets", rowid_offset_copy);
+        activeMaterial.setUniformAttribute("id_offsets", rowid_offset_copy);
       }
     }
   }
 }
 
-void BaseMark::_bindKeyPropUniformAttributes(GLShader* activeShader) {
+void BaseMark::_bindKeyPropUniformAttributes(GfxDriver::Material& activeMaterial) {
   // TODO(croot): create a static invalidKeyAttrName string on the class
   static const std::string invalidKeyAttrName = "invalidKey";
   if (_key.hasVboPtr()) {
-    if (activeShader->hasUniformAttribute(invalidKeyAttrName)) {
+    if (activeMaterial.hasUniformAttribute(invalidKeyAttrName)) {
       auto vboPtr = _key.getVboPtr();
       CHECK(vboPtr);
       auto queryResultBuffer = dynamic_cast<QueryResultVertexBuffer*>(vboPtr.get());
       if (queryResultBuffer) {
         auto queryDataLayoutPtr = queryResultBuffer->getQueryDataLayout();
         CHECK(queryDataLayoutPtr);
-        activeShader->setUniformAttribute<int64_t>(invalidKeyAttrName,
-                                                   queryDataLayoutPtr->invalidKey);
+        activeMaterial.setUniformAttribute<int64_t>(invalidKeyAttrName,
+                                                    queryDataLayoutPtr->invalidKey);
       }
     }
   }
@@ -984,29 +985,29 @@ void BaseMark::_updatePrimitiveAssemblies(
     GfxDriver::DeviceContext::ContextGuard ctx_guard(glContext, false);
 
     bool deletePrimitiveAssemblies = true;
-    if (!markGpuData.fillShaders.empty() &&
+    if (!markGpuData.fillMaterials.empty() &&
         (markGpuData.fillPrimitiveAssemblies.empty() || _propsDirty || !dataPtr ||
          forceFill ||
          (deletePrimitiveAssemblies = dataPtr->hasLayoutOffsetChanged(&itr.first)))) {
-      CHECK(markGpuData.fillShaders[0]);
-      glContext->bindShader(markGpuData.fillShaders[0]);
+      CHECK(markGpuData.fillMaterials[0]);
+      glContext->bindMaterial(markGpuData.fillMaterials[0]);
 
       // build vertex array object that binds buffers and maps how vertex buffer
       // attributes will be attached to shader attributes
       _buildFillPrimitiveAssemblies(markGpuData);
       deletePrimitiveAssemblies = false;
-    } else if (markGpuData.fillShaders.empty() || deletePrimitiveAssemblies) {
+    } else if (markGpuData.fillMaterials.empty() || deletePrimitiveAssemblies) {
       markGpuData.fillPrimitiveAssemblies.clear();
     }
 
-    if (!markGpuData.strokeShaders.empty() &&
+    if (!markGpuData.strokeMaterials.empty() &&
         (markGpuData.strokePrimitiveAssemblies.empty() || _propsDirty || !dataPtr ||
          forceStroke || !deletePrimitiveAssemblies)) {
-      CHECK(markGpuData.strokeShaders[0]);
-      glContext->bindShader(markGpuData.strokeShaders[0]);
+      CHECK(markGpuData.strokeMaterials[0]);
+      glContext->bindMaterial(markGpuData.strokeMaterials[0]);
 
       _buildStrokePrimitiveAssemblies(markGpuData);
-    } else if (markGpuData.strokeShaders.empty() || deletePrimitiveAssemblies) {
+    } else if (markGpuData.strokeMaterials.empty() || deletePrimitiveAssemblies) {
       markGpuData.strokePrimitiveAssemblies.clear();
     }
   }
@@ -1023,19 +1024,21 @@ std::set<GpuId> BaseMark::_initUnusedGpus() const {
 }
 
 void BaseMark::PerGpuData::cloneShaders(PerGpuData& dest) {
-  auto& dest_device = dest.getDeviceContext();
-  auto& rsrc_mgr = dest.getResourceManager();
+  auto& dest_device_ctx = dest.getDeviceContext();
+  GfxDriver::DeviceContext::ContextGuard ctx_guard(&dest_device_ctx, false);
 
-  const auto fill_size = fillShaders.size();
-  dest.fillShaders.resize(fill_size);
+  const auto fill_size = fillMaterials.size();
+  dest.fillMaterials.resize(fill_size);
   for (size_t i = 0; i < fill_size; ++i) {
-    dest.fillShaders[i] = rsrc_mgr.cloneShader(*fillShaders[i], dest_device);
+    dest.fillMaterials[i] =
+        dest_device_ctx.getResourceManager().cloneMaterial(*fillMaterials[i]);
   }
 
-  const auto stroke_size = strokeShaders.size();
-  dest.strokeShaders.resize(stroke_size);
+  const auto stroke_size = strokeMaterials.size();
+  dest.strokeMaterials.resize(stroke_size);
   for (size_t i = 0; i < stroke_size; ++i) {
-    dest.strokeShaders[i] = rsrc_mgr.cloneShader(*strokeShaders[i], dest_device);
+    dest.strokeMaterials[i] =
+        dest_device_ctx.getResourceManager().cloneMaterial(*strokeMaterials[i]);
   }
 }
 
@@ -1043,8 +1046,8 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
   auto& qrmPerGpuData = ctx.getGlobalContext().getRootPerGpuData();
 
   int numGpus = _perGpuData.size();
-  bool update = (numGpus > 0 && (!_perGpuData.begin()->second.fillShaders.empty() ||
-                                 !_perGpuData.begin()->second.strokeShaders.empty()));
+  bool update = (numGpus > 0 && (!_perGpuData.begin()->second.fillMaterials.empty() ||
+                                 !_perGpuData.begin()->second.strokeMaterials.empty()));
   bool createdNewGpuRsrc = false;
 
   std::set<GpuId> usedGpuIds;
@@ -1099,8 +1102,8 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
             beginItr++;
           }
           CHECK(beginItr != _perGpuData.end() &&
-                (!beginItr->second.fillShaders.empty() ||
-                 !beginItr->second.strokeShaders.empty()));
+                (!beginItr->second.fillMaterials.empty() ||
+                 !beginItr->second.strokeMaterials.empty()));
 
           // TODO(scb): This clone is wasted in cases where the shader is going to be
           // dirtied by a render property, but we don't have the _shaderDirty flag isn't
@@ -1157,15 +1160,15 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
           _updateProps(_getUsedProps());
         }
 
-        if (!markGpuData.fillShaders.empty()) {
-          glContext->bindShader(markGpuData.fillShaders[0]);
+        if (!markGpuData.fillMaterials.empty()) {
+          glContext->bindMaterial(markGpuData.fillMaterials[0]);
           _buildFillPrimitiveAssemblies(markGpuData);
         } else {
           markGpuData.fillPrimitiveAssemblies.clear();
         }
 
-        if (!markGpuData.strokeShaders.empty()) {
-          glContext->bindShader(markGpuData.strokeShaders[0]);
+        if (!markGpuData.strokeMaterials.empty()) {
+          glContext->bindMaterial(markGpuData.strokeMaterials[0]);
           _buildStrokePrimitiveAssemblies(markGpuData);
         } else {
           markGpuData.strokePrimitiveAssemblies.clear();

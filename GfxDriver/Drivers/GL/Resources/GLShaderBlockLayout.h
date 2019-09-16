@@ -73,7 +73,7 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
  private:
   GLShaderBlockLayout(BufferType bufferType,
                       ShaderBlockLayoutType layoutType,
-                      const GLShaderShPtr& shaderPtr,
+                      GLShader* shaderPtr,
                       uint64_t blockByteSize);
 
   // TODO(croot): if these values can vary per-gpu, then we probably
@@ -100,14 +100,13 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
                           attrName + " already exists in the layout.");
 
     // TODO(croot): does the appropriate context need to be active?
-    GLShaderShPtr shader = _shaderPtr.lock();
-    CHECK(shader);
+    CHECK(_shaderPtr);
 
     // get offset for this attribute
     gl::GLint offset = -1;
     if (_bufferType == BufferType::kShaderStorageBuffer) {
       const gl::GLenum property[1] = {gl::GL_OFFSET};
-      MAPD_CHECK_GL_ERROR(glGetProgramResourceiv(shader->getResourceHandle(),
+      MAPD_CHECK_GL_ERROR(glGetProgramResourceiv(_shaderPtr->getResourceHandle(),
                                                  gl::GL_BUFFER_VARIABLE,
                                                  attrIdx,
                                                  1,
@@ -117,7 +116,7 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
                                                  &offset));
     } else if (_bufferType == BufferType::kUniformBuffer) {
       MAPD_CHECK_GL_ERROR(glGetActiveUniformsiv(
-          shader->getResourceHandle(), 1, &attrIdx, gl::GL_UNIFORM_OFFSET, &offset));
+          _shaderPtr->getResourceHandle(), 1, &attrIdx, gl::GL_UNIFORM_OFFSET, &offset));
     }
     CHECK(offset >= 0) << "Attribute " << attrName
                        << " not found. Cannot retrieve its offset.";
@@ -135,7 +134,7 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
                              offset + _addDataFromSizeInternal(sizeof(T), numComponents));
   }
 
-  void bindToShader(GLShader* activeShader,
+  void bindToShader(const Shader& activeShader,
                     const uint64_t usedBytes,
                     const uint64_t offsetBytes,
                     const std::string& attr = "",
@@ -147,11 +146,11 @@ class GLShaderBlockLayout : public GLBaseBufferLayout {
 
   BufferType _bufferType;
   ShaderBlockLayoutType _layoutType;
-  GLShaderWkPtr _shaderPtr;
+  GLShader* _shaderPtr;
   bool _addingAttrs;
 
   friend class ::GfxDriver::GL::GLShader;
-  friend struct ::GfxDriver::GL::ShaderBlockAttrInfo;
+  friend struct ::GfxDriver::GL::ShaderStorageBlockAttrInfo;
 };
 
 }  // namespace GL

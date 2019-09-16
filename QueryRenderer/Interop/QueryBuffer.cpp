@@ -20,7 +20,8 @@ namespace gfx = ::GfxDriver;
 }
 
 QueryBuffer::QueryBuffer(BufType type)
-    : _type(type)
+    : _bufRsrc(nullptr)
+    , _type(type)
     , _isActive(false)
     ,
 #ifdef HAVE_CUDA
@@ -34,53 +35,12 @@ QueryBuffer::QueryBuffer(BufType type)
 }
 
 QueryBuffer::~QueryBuffer() {
-#ifdef HAVE_CUDA
-  // NOTE:   there can only be one registered graphics resource per context
-  // see: https://docs.nvidia.com/cuda/cuda-c-programming-guide/#graphics-interoperability
-  // as it states in that document:
-  // "Each CUDA context which intends to use the resource is required to register it
-  // separately." So, we are maintaining registered resources via an unordered_map by
-  // context.
-  // TODO(croot): should we let the caller be responsible for registering the resource
-  // instead and pass it as an argument?
-
-  // return to the previous cuda context after
-  // unregistering all remaining resources
-  // for each context
-  if (_cudaResourceMap.size()) {
-    auto gpuId = _getGpuId();
-    if (_bufRsrc) {
-      if (_bufRsrc->isUsable()) {
-        CUcontext currCudaCtx;
-        CUresult result = cuCtxGetCurrent(&currCudaCtx);
-
-        if (result != CUDA_ERROR_DEINITIALIZED && result != CUDA_ERROR_NOT_INITIALIZED) {
-          // verify that cuda's not being shut down.
-          // This destructor may have been triggered
-          // by a program exit, therefore cuda could
-          // be in shutdown mode before we get here.
-
-          CHECK_RENDER_CUDA_ERRORS(result, gpuId);
-          for (const auto& item : _cudaResourceMap) {
-            CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(item.first), gpuId);
-
-            // make sure the resource is unmapped before unregistering
-            _unmapCudaGraphicsResource(item.second);
-
-            CHECK_RENDER_CUDA_ERRORS(cuGraphicsUnregisterResource(item.second), gpuId);
-          }
-          CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(currCudaCtx), gpuId);
-        }
-      } else {
-        LOG(WARNING) << "QueryBuffer of type: " << _type
-                     << " has a gl resource of type: " << _bufRsrc->getResourceType()
-                     << " that is partially destroyed (unusable). There are "
-                     << _cudaResourceMap.size()
-                     << " cuda resources possibly left dangling on gpu " << gpuId << ".";
-      }
-    }
-  }
-#endif  // HAVE_CUDA
+#if HAVE_CUDA
+  // all leaf classes should call _removeAllCudaResourceResources()
+  // in their destructors prior to destroying the buffer resource
+  CHECK(_cudaResourceMap.size() == 0);
+  CHECK(_bufRsrc == nullptr);
+#endif
 }
 
 int32_t QueryBuffer::_getGpuId() const {
@@ -313,6 +273,55 @@ void QueryBuffer::_removeCudaGraphicsResource() {
   }
 }
 
+void QueryBuffer::_removeAllCudaGraphicsResources() {
+  // NOTE:   there can only be one registered graphics resource per context
+  // see: https://docs.nvidia.com/cuda/cuda-c-programming-guide/#graphics-interoperability
+  // as it states in that document:
+  // "Each CUDA context which intends to use the resource is required to register it
+  // separately." So, we are maintaining registered resources via an unordered_map by
+  // context.
+  // TODO(croot): should we let the caller be responsible for registering the resource
+  // instead and pass it as an argument?
+
+  // return to the previous cuda context after
+  // unregistering all remaining resources
+  // for each context
+  if (_cudaResourceMap.size()) {
+    auto gpuId = _getGpuId();
+    if (_bufRsrc) {
+      if (_bufRsrc->isUsable()) {
+        CUcontext currCudaCtx;
+        CUresult result = cuCtxGetCurrent(&currCudaCtx);
+
+        if (result != CUDA_ERROR_DEINITIALIZED && result != CUDA_ERROR_NOT_INITIALIZED) {
+          // verify that cuda's not being shut down.
+          // This destructor may have been triggered
+          // by a program exit, therefore cuda could
+          // be in shutdown mode before we get here.
+
+          CHECK_RENDER_CUDA_ERRORS(result, gpuId);
+          for (const auto& item : _cudaResourceMap) {
+            CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(item.first), gpuId);
+
+            // make sure the resource is unmapped before unregistering
+            _unmapCudaGraphicsResource(item.second);
+
+            CHECK_RENDER_CUDA_ERRORS(cuGraphicsUnregisterResource(item.second), gpuId);
+          }
+          CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(currCudaCtx), gpuId);
+        }
+      } else {
+        LOG(WARNING) << "QueryBuffer of type: " << _type
+                     << " has a gl resource of type: " << _bufRsrc->getResourceType()
+                     << " that is partially destroyed (unusable). There are "
+                     << _cudaResourceMap.size()
+                     << " cuda resources possibly left dangling on gpu " << gpuId << ".";
+      }
+    }
+  }
+  _cudaResourceMap.clear();
+}
+
 CUgraphicsResource QueryBuffer::_getCudaGraphicsResource() {
   CUcontext currCudaCtx;
   CUdevice ctxDevice;
@@ -389,15 +398,12 @@ void QueryLayoutBuffer<gfx::GL::GLShaderStorageBuffer, gfx::GL::GLShaderBlockLay
   setBufferLayout(queryDataLayoutPtr->convertToSSBOLayout(), usedBytes, offsetBytes);
 }
 
-QueryVertexBuffer::QueryVertexBuffer(QueryBuffer::BufType type)
-    : QueryLayoutBuffer<gfx::GL::GLVertexBuffer>(type) {}
-
 QueryVertexBuffer::QueryVertexBuffer(gfx::ResourceManager& rsrcMgr,
                                      gfx::BufferAccessType accessType,
                                      gfx::BufferAccessFreq accessFreq,
                                      QueryBuffer::BufType type)
-    : QueryVertexBuffer(type) {
-  _initBuffer(rsrcMgr, accessType, accessFreq);
+    : QueryLayoutBuffer<gfx::GL::GLVertexBuffer>(type), resource_mgr_(rsrcMgr) {
+  _initBuffer(accessType, accessFreq);
 }
 
 QueryVertexBuffer::QueryVertexBuffer(gfx::ResourceManager& rsrcMgr,
@@ -405,22 +411,35 @@ QueryVertexBuffer::QueryVertexBuffer(gfx::ResourceManager& rsrcMgr,
                                      gfx::BufferAccessType accessType,
                                      gfx::BufferAccessFreq accessFreq,
                                      QueryBuffer::BufType type)
-    : QueryLayoutBuffer<gfx::GL::GLVertexBuffer>(type) {
-  _initBuffer(rsrcMgr, accessType, accessFreq, numBytes);
+    : QueryLayoutBuffer<gfx::GL::GLVertexBuffer>(type), resource_mgr_(rsrcMgr) {
+  _initBuffer(accessType, accessFreq, numBytes);
 }
 
-QueryVertexBuffer::~QueryVertexBuffer() {}
+QueryVertexBuffer::~QueryVertexBuffer() {
+  _destroyBuffer();
+}
 
-void QueryVertexBuffer::_initBuffer(gfx::ResourceManager& rsrcMgr,
-                                    gfx::BufferAccessType accessType,
+void QueryVertexBuffer::_initBuffer(gfx::BufferAccessType accessType,
                                     gfx::BufferAccessFreq accessFreq,
                                     uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
-      _bufRsrc = rsrcMgr.createVertexBuffer(numBytes, accessType, accessFreq);
+      _bufRsrc = resource_mgr_.createVertexBuffer(
+          "QueryVertexBuffer", numBytes, accessType, accessFreq);
     } else {
-      _bufRsrc = rsrcMgr.createVertexBuffer(accessType, accessFreq);
+      _bufRsrc =
+          resource_mgr_.createVertexBuffer("QueryVertexBuffer", accessType, accessFreq);
     }
+  }
+}
+
+void QueryVertexBuffer::_destroyBuffer() {
+#ifdef HAVE_CUDA
+  _removeAllCudaGraphicsResources();
+#endif
+  if (_bufRsrc) {
+    resource_mgr_.destroyVertexBuffer(_bufRsrc);
+    _bufRsrc = nullptr;
   }
 }
 
@@ -440,16 +459,14 @@ QueryResultVertexBuffer::QueryResultVertexBuffer(gfx::ResourceManager& rsrcMgr,
 
 QueryResultVertexBuffer::~QueryResultVertexBuffer() {}
 
-QueryIndexBuffer::QueryIndexBuffer(QueryBuffer::BufType type) : QueryBuffer(type) {}
-
 QueryIndexBuffer::QueryIndexBuffer(gfx::ResourceManager& rsrcMgr,
                                    uint64_t numBytes,
                                    gfx::GL::GLIndexBuffer::IndexType indexType,
                                    gfx::BufferAccessType accessType,
                                    gfx::BufferAccessFreq accessFreq,
                                    QueryBuffer::BufType type)
-    : QueryBuffer(type) {
-  _initBuffer(rsrcMgr, indexType, accessType, accessFreq, numBytes);
+    : QueryBuffer(type), resource_mgr_(rsrcMgr) {
+  _initBuffer(indexType, accessType, accessFreq, numBytes);
 }
 
 QueryIndexBuffer::QueryIndexBuffer(gfx::ResourceManager& rsrcMgr,
@@ -457,8 +474,9 @@ QueryIndexBuffer::QueryIndexBuffer(gfx::ResourceManager& rsrcMgr,
                                    gfx::BufferAccessType accessType,
                                    gfx::BufferAccessFreq accessFreq,
                                    QueryBuffer::BufType type)
-    : QueryBuffer(type) {
-  _bufRsrc = rsrcMgr.createIndexBuffer(items, accessType, accessFreq);
+    : QueryBuffer(type), resource_mgr_(rsrcMgr) {
+  _bufRsrc = resource_mgr_.createIndexBuffer(
+      "QueryIndexBuffer (uint16_t)", items, accessType, accessFreq);
 }
 
 QueryIndexBuffer::QueryIndexBuffer(gfx::ResourceManager& rsrcMgr,
@@ -466,23 +484,37 @@ QueryIndexBuffer::QueryIndexBuffer(gfx::ResourceManager& rsrcMgr,
                                    gfx::BufferAccessType accessType,
                                    gfx::BufferAccessFreq accessFreq,
                                    QueryBuffer::BufType type)
-    : QueryBuffer(type) {
-  _bufRsrc = rsrcMgr.createIndexBuffer(items, accessType, accessFreq);
+    : QueryBuffer(type), resource_mgr_(rsrcMgr) {
+  _bufRsrc = resource_mgr_.createIndexBuffer(
+      "QueryIndexBuffer (uint32_t)", items, accessType, accessFreq);
 }
 
-QueryIndexBuffer::~QueryIndexBuffer() {}
+QueryIndexBuffer::~QueryIndexBuffer() {
+  _destroyBuffer();
+}
 
-void QueryIndexBuffer::_initBuffer(gfx::ResourceManager& rsrcMgr,
-                                   gfx::GL::GLIndexBuffer::IndexType indexType,
+void QueryIndexBuffer::_initBuffer(gfx::GL::GLIndexBuffer::IndexType indexType,
                                    gfx::BufferAccessType accessType,
                                    gfx::BufferAccessFreq accessFreq,
                                    uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
-      _bufRsrc = rsrcMgr.createIndexBuffer(numBytes, indexType, accessType, accessFreq);
+      _bufRsrc = resource_mgr_.createIndexBuffer(
+          "QueryIndexBuffer (typed)", numBytes, indexType, accessType, accessFreq);
     } else {
-      _bufRsrc = rsrcMgr.createIndexBuffer(indexType, accessType, accessFreq);
+      _bufRsrc = resource_mgr_.createIndexBuffer(
+          "QueryIndexBuffer (typed)", indexType, accessType, accessFreq);
     }
+  }
+}
+
+void QueryIndexBuffer::_destroyBuffer() {
+#ifdef HAVE_CUDA
+  _removeAllCudaGraphicsResources();
+#endif
+  if (_bufRsrc) {
+    resource_mgr_.destroyIndexBuffer(_bufRsrc);
+    _bufRsrc = nullptr;
   }
 }
 
@@ -505,16 +537,14 @@ QueryResultIndexBuffer::QueryResultIndexBuffer(
 
 QueryResultIndexBuffer::~QueryResultIndexBuffer() {}
 
-QueryShaderStorageBuffer::QueryShaderStorageBuffer(QueryBuffer::BufType type)
-    : QueryLayoutBuffer<gfx::GL::GLShaderStorageBuffer, gfx::GL::GLShaderBlockLayout>(
-          type) {}
-
 QueryShaderStorageBuffer::QueryShaderStorageBuffer(gfx::ResourceManager& rsrcMgr,
                                                    gfx::BufferAccessType accessType,
                                                    gfx::BufferAccessFreq accessFreq,
                                                    QueryBuffer::BufType type)
-    : QueryShaderStorageBuffer(type) {
-  _initBuffer(rsrcMgr, accessType, accessFreq);
+    : QueryLayoutBuffer<gfx::GL::GLShaderStorageBuffer, gfx::GL::GLShaderBlockLayout>(
+          type)
+    , resource_mgr_(rsrcMgr) {
+  _initBuffer(accessType, accessFreq);
 }
 
 QueryShaderStorageBuffer::QueryShaderStorageBuffer(gfx::ResourceManager& rsrcMgr,
@@ -523,22 +553,36 @@ QueryShaderStorageBuffer::QueryShaderStorageBuffer(gfx::ResourceManager& rsrcMgr
                                                    gfx::BufferAccessFreq accessFreq,
                                                    QueryBuffer::BufType type)
     : QueryLayoutBuffer<gfx::GL::GLShaderStorageBuffer, gfx::GL::GLShaderBlockLayout>(
-          type) {
-  _initBuffer(rsrcMgr, accessType, accessFreq, numBytes);
+          type)
+    , resource_mgr_(rsrcMgr) {
+  _initBuffer(accessType, accessFreq, numBytes);
 }
 
-QueryShaderStorageBuffer::~QueryShaderStorageBuffer() {}
+QueryShaderStorageBuffer::~QueryShaderStorageBuffer() {
+  _destroyBuffer();
+}
 
-void QueryShaderStorageBuffer::_initBuffer(gfx::ResourceManager& rsrcMgr,
-                                           gfx::BufferAccessType accessType,
+void QueryShaderStorageBuffer::_initBuffer(gfx::BufferAccessType accessType,
                                            gfx::BufferAccessFreq accessFreq,
                                            uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
-      _bufRsrc = rsrcMgr.createShaderStorageBuffer(numBytes, accessType, accessFreq);
+      _bufRsrc = resource_mgr_.createShaderStorageBuffer(
+          "Query SSBO", numBytes, accessType, accessFreq);
     } else {
-      _bufRsrc = rsrcMgr.createShaderStorageBuffer(accessType, accessFreq);
+      _bufRsrc =
+          resource_mgr_.createShaderStorageBuffer("Query SSBO", accessType, accessFreq);
     }
+  }
+}
+
+void QueryShaderStorageBuffer::_destroyBuffer() {
+#ifdef HAVE_CUDA
+  _removeAllCudaGraphicsResources();
+#endif
+  if (_bufRsrc) {
+    resource_mgr_.destroyShaderStorageBuffer(_bufRsrc);
+    _bufRsrc = nullptr;
   }
 }
 
@@ -559,15 +603,13 @@ QueryResultShaderStorageBuffer::QueryResultShaderStorageBuffer(
 
 QueryResultShaderStorageBuffer::~QueryResultShaderStorageBuffer() {}
 
-QueryIndirectVbo::QueryIndirectVbo(QueryBuffer::BufType type) : QueryBuffer(type) {}
-
 QueryIndirectVbo::QueryIndirectVbo(gfx::ResourceManager& rsrcMgr,
                                    uint64_t numBytes,
                                    gfx::BufferAccessType accessType,
                                    gfx::BufferAccessFreq accessFreq,
                                    QueryBuffer::BufType type)
-    : QueryBuffer(type) {
-  _initBuffer(rsrcMgr, accessType, accessFreq, numBytes);
+    : QueryBuffer(type), resource_mgr_(rsrcMgr) {
+  _initBuffer(accessType, accessFreq, numBytes);
 }
 
 QueryIndirectVbo::QueryIndirectVbo(
@@ -576,22 +618,36 @@ QueryIndirectVbo::QueryIndirectVbo(
     gfx::BufferAccessType accessType,
     gfx::BufferAccessFreq accessFreq,
     QueryBuffer::BufType type)
-    : QueryBuffer(type) {
-  _bufRsrc = rsrcMgr.createIndirectDrawVertexBuffer(items, accessType, accessFreq);
+    : QueryBuffer(type), resource_mgr_(rsrcMgr) {
+  _bufRsrc = resource_mgr_.createIndirectDrawVertexBuffer(
+      "QueryIndirectVbo (items)", items, accessType, accessFreq);
 }
 
-QueryIndirectVbo::~QueryIndirectVbo() {}
+QueryIndirectVbo::~QueryIndirectVbo() {
+  _destroyBuffer();
+}
 
-void QueryIndirectVbo::_initBuffer(gfx::ResourceManager& rsrcMgr,
-                                   gfx::BufferAccessType accessType,
+void QueryIndirectVbo::_initBuffer(gfx::BufferAccessType accessType,
                                    gfx::BufferAccessFreq accessFreq,
                                    uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
-      _bufRsrc = rsrcMgr.createIndirectDrawVertexBuffer(numBytes, accessType, accessFreq);
+      _bufRsrc = resource_mgr_.createIndirectDrawVertexBuffer(
+          "QueryIndirectVbo", numBytes, accessType, accessFreq);
     } else {
-      _bufRsrc = rsrcMgr.createIndirectDrawVertexBuffer(accessType, accessFreq);
+      _bufRsrc = resource_mgr_.createIndirectDrawVertexBuffer(
+          "QueryIndirectVbo", accessType, accessFreq);
     }
+  }
+}
+
+void QueryIndirectVbo::_destroyBuffer() {
+#ifdef HAVE_CUDA
+  _removeAllCudaGraphicsResources();
+#endif
+  if (_bufRsrc) {
+    resource_mgr_.destroyIndirectDrawVertexBuffer(_bufRsrc);
+    _bufRsrc = nullptr;
   }
 }
 
@@ -611,15 +667,13 @@ QueryResultIndirectVbo::QueryResultIndirectVbo(gfx::ResourceManager& rsrcMgr,
 
 QueryResultIndirectVbo::~QueryResultIndirectVbo() {}
 
-QueryIndirectIbo::QueryIndirectIbo(QueryBuffer::BufType type) : QueryBuffer(type) {}
-
 QueryIndirectIbo::QueryIndirectIbo(gfx::ResourceManager& rsrcMgr,
                                    uint64_t numBytes,
                                    gfx::BufferAccessType accessType,
                                    gfx::BufferAccessFreq accessFreq,
                                    QueryBuffer::BufType type)
-    : QueryBuffer(type) {
-  _initBuffer(rsrcMgr, accessType, accessFreq, numBytes);
+    : QueryBuffer(type), resource_mgr_(rsrcMgr) {
+  _initBuffer(accessType, accessFreq, numBytes);
 }
 
 QueryIndirectIbo::QueryIndirectIbo(
@@ -628,22 +682,36 @@ QueryIndirectIbo::QueryIndirectIbo(
     gfx::BufferAccessType accessType,
     gfx::BufferAccessFreq accessFreq,
     QueryBuffer::BufType type)
-    : QueryBuffer(type) {
-  _bufRsrc = rsrcMgr.createIndirectDrawIndexBuffer(items, accessType, accessFreq);
+    : QueryBuffer(type), resource_mgr_(rsrcMgr) {
+  _bufRsrc = resource_mgr_.createIndirectDrawIndexBuffer(
+      "QueryIndirectIbo (items)", items, accessType, accessFreq);
 }
 
-QueryIndirectIbo::~QueryIndirectIbo() {}
+QueryIndirectIbo::~QueryIndirectIbo() {
+  _destroyBuffer();
+}
 
-void QueryIndirectIbo::_initBuffer(gfx::ResourceManager& rsrcMgr,
-                                   gfx::BufferAccessType accessType,
+void QueryIndirectIbo::_initBuffer(gfx::BufferAccessType accessType,
                                    gfx::BufferAccessFreq accessFreq,
                                    uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
-      _bufRsrc = rsrcMgr.createIndirectDrawIndexBuffer(numBytes, accessType, accessFreq);
+      _bufRsrc = resource_mgr_.createIndirectDrawIndexBuffer(
+          "QueryIndirectIbo", numBytes, accessType, accessFreq);
     } else {
-      _bufRsrc = rsrcMgr.createIndirectDrawIndexBuffer(accessType, accessFreq);
+      _bufRsrc = resource_mgr_.createIndirectDrawIndexBuffer(
+          "QueryIndirectIbo", accessType, accessFreq);
     }
+  }
+}
+
+void QueryIndirectIbo::_destroyBuffer() {
+#ifdef HAVE_CUDA
+  _removeAllCudaGraphicsResources();
+#endif
+  if (_bufRsrc) {
+    resource_mgr_.destroyIndirectDrawIndexBuffer(_bufRsrc);
+    _bufRsrc = nullptr;
   }
 }
 

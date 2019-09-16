@@ -14,13 +14,13 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
       : BaseQueryDataTable(type, QueryDataTableBaseType::LINE) {}
   ~BaseQueryLineDataTable() override {}
 
-  ::GfxDriver::GL::GLVertexBufferWkPtr getGLVertexBuffer(const GpuId& gpuId) const;
-  ::GfxDriver::GL::GLIndexBufferWkPtr getGLIndexBuffer(const GpuId& gpuId) const;
-  ::GfxDriver::GL::GLShaderStorageBufferWkPtr getGLShaderStorageBuffer(
+  GfxDriver::GL::GLVertexBuffer* getGLVertexBuffer(const GpuId& gpuId) const;
+  GfxDriver::GL::GLIndexBuffer* getGLIndexBuffer(const GpuId& gpuId) const;
+  GfxDriver::GL::GLShaderStorageBuffer* getGLShaderStorageBuffer(
       const GpuId& gpuId) const;
-  ::GfxDriver::GL::GLIndirectDrawVertexBufferWkPtr getGLIndirectDrawVertexBuffer(
+  GfxDriver::GL::GLIndirectDrawVertexBuffer* getGLIndirectDrawVertexBuffer(
       const GpuId& gpuId) const;
-  ::GfxDriver::GL::GLIndirectDrawIndexBufferWkPtr getGLIndirectDrawIndexBuffer(
+  GfxDriver::GL::GLIndirectDrawIndexBuffer* getGLIndirectDrawIndexBuffer(
       const GpuId& gpuId) const;
 
   bool isEmpty() const { return _perGpuData.empty(); }

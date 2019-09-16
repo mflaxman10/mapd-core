@@ -18,8 +18,8 @@ GLPixelBuffer2d::GLPixelBuffer2d(const DeviceContext& deviceCtx,
                                  GLvoid* data,
                                  BufferAccessFreq accessFreq)
     : GLBaseBuffer(deviceCtx,
-                   ResourceType::kPixelBuffer2d,
-                   BufferType::kPixelBuffer2d,
+                   ResourceType::kPixelBuffer,
+                   BufferType::kPixelBuffer,
                    GL_PIXEL_PACK_BUFFER,
                    GL_PIXEL_PACK_BUFFER_BINDING,
                    BufferAccessType::kHostVisible,
@@ -75,7 +75,7 @@ void GLPixelBuffer2d::readPixels(uint32_t width,
           ", but the pixel buffer is " + std::to_string(_width) +
           std::to_string(_height));
 
-  void* ptr = MAPD_CHECK_GL_ERROR(glMapNamedBuffer(_bufferId, GL_READ_ONLY));
+  void* ptr = MAPD_CHECK_GL_ERROR(glMapNamedBuffer(resource_handle_, GL_READ_ONLY));
 
   RUNTIME_EX_ASSERT(ptr != nullptr,
                     "Cannot map pixel buffer due to error: " + getGLErrorStr());
@@ -84,7 +84,7 @@ void GLPixelBuffer2d::readPixels(uint32_t width,
               ptr,
               width * height * pixelTypeSize(pixelFormatToGLEnum(pixelFormat).pixelType));
 
-  MAPD_CHECK_GL_ERROR(glUnmapNamedBuffer(_bufferId));
+  MAPD_CHECK_GL_ERROR(glUnmapNamedBuffer(resource_handle_));
 }
 
 }  // namespace GL

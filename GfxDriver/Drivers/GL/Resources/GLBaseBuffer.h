@@ -4,10 +4,12 @@
 #include "GLResource.h"
 #include "Types.h"
 
+#include <GfxDriver/Resources/Buffer.h>
+
 namespace GfxDriver {
 namespace GL {
 
-class GLBaseBuffer : public Resource {
+class GLBaseBuffer : public Buffer {
  public:
   explicit GLBaseBuffer(const DeviceContext& deviceCtx,
                         ResourceType rsrcType,
@@ -18,10 +20,7 @@ class GLBaseBuffer : public Resource {
                         BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
   ~GLBaseBuffer() override;
 
-  ResourceHandle getResourceHandle() const final { return _bufferId; }
-  BufferType getType() const { return _type; }
-
-  uint64_t getNumBytes() const { return _numBytes; }
+  virtual uint64_t getNumBytes() const { return _numBytes; }
 
   virtual void create(const void* data, uint64_t numBytes);
   virtual void rebuild(const void* data, uint64_t numBytes);
@@ -35,8 +34,6 @@ class GLBaseBuffer : public Resource {
   void _cleanupResource() override;
   void _makeEmpty() override;
 
-  BufferType _type;
-  gl::GLuint _bufferId;
   gl::GLenum _target;
   gl::GLenum _binding;
   gl::GLbitfield _usage;

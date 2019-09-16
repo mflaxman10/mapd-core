@@ -23,9 +23,9 @@ struct ShaderUtils {
                                                    bool isUniform);
 
   enum class ViewportBindMode { All, HeightWidth, Position };
-  static void bindViewportToShader(const GfxDriver::GL::OpenGLContext* glContext,
-                                   const GfxDriver::GL::GLShaderShPtr& shaderPtr,
-                                   const ViewportBindMode bindPosition);
+  static void bindViewportToMaterial(const GfxDriver::GL::OpenGLContext* glContext,
+                                     GfxDriver::Material& material,
+                                     const ViewportBindMode bindPosition);
 };
 
 }  // namespace QueryRenderer

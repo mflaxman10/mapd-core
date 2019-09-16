@@ -1,19 +1,18 @@
-#include "PointMark.h"
-#include "../Data/QueryDataTable.h"
-#include "../Projections/Projection.h"
-#include "../Scales/BaseScaleRef.h"
-#include "../Utils/ShaderUtils.h"
-#include "MarkProjectionShaderPolicy.h"
-#include "Utils.h"
-
-#include <GfxDriver/Drivers/GL/GLProfiler.h>
-#include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/Resources/ResourceManager.h>
-
-#include <GfxDriver/ShaderCompiler/ShaderManager.h>
+#include "QueryRenderer/Marks/PointMark.h"
 
 #include <boost/algorithm/string/regex.hpp>
 #include <boost/algorithm/string/replace.hpp>
+
+#include "GfxDriver/Drivers/GL/GLProfiler.h"
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/Data/QueryDataTable.h"
+#include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
+#include "QueryRenderer/Marks/Utils.h"
+#include "QueryRenderer/Projections/Projection.h"
+#include "QueryRenderer/Scales/BaseScaleRef.h"
+#include "QueryRenderer/Utils/ShaderUtils.h"
 
 using namespace gl;
 
@@ -226,7 +225,7 @@ void PointMark::_updateShader() {
 }
 
 void PointMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
-  CHECK(!gpuData.fillShaders.empty());
+  CHECK(!gpuData.fillMaterials.empty());
 
   int cnt = 0;
   int vboSize = 0;
@@ -234,7 +233,7 @@ void PointMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
 
   VboLayoutAttrToShaderAttrMap attrMap;
   for (auto& itr : _propBufLocState.vboProps) {
-    if (!gpuData.fillShaders[0]->hasVertexAttribute(itr->getName())) {
+    if (!gpuData.fillMaterials[0]->hasVertexAttribute(itr->getName())) {
       continue;
     }
 
@@ -256,40 +255,39 @@ void PointMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
   }
   gpuData.fillPrimitiveAssemblies.clear();
   gpuData.fillPrimitiveAssemblies.push_back(
-      gpuData.getDeviceContext().createPrimitiveAssembly());
-  gpuData.fillPrimitiveAssemblies.back()->initialize("PointMark", attrMap);
+      gpuData.getResourceManager().createPrimitiveAssembly("PointMark", attrMap));
 }
 
-void PointMark::_bindUniformProperties(GLShader* activeShader) {
-  BaseMark::_bindKeyPropUniformAttributes(activeShader);
+void PointMark::_bindUniformProperties(GfxDriver::Material& activeMaterial) {
+  BaseMark::_bindKeyPropUniformAttributes(activeMaterial);
 
   for (auto prop : _propBufLocState.vboProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
-      scaleRefPtr->bindUniforms(*activeShader, "_" + prop->getName());
+      scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
     }
   }
 
   for (auto prop : _propBufLocState.uniformProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
-      scaleRefPtr->bindUniforms(*activeShader, "_" + prop->getName());
+      scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
     }
 
-    if (activeShader->hasUniformAttribute(prop->getName())) {
-      prop->bindUniformToRenderer(activeShader, prop->getName());
+    if (activeMaterial.hasUniformAttribute(prop->getName())) {
+      prop->bindUniformToRenderer(activeMaterial, prop->getName());
     }
   }
 
   for (auto prop : _propBufLocState.decimalProps) {
-    prop->bindUniformScaleToRenderer(activeShader);
+    prop->bindUniformScaleToRenderer(activeMaterial);
   }
 
-  BaseMark::_bindIDPropUniformAttributes(activeShader);
-  BaseMark::_bindUniformProperties(activeShader);
+  BaseMark::_bindIDPropUniformAttributes(activeMaterial);
+  BaseMark::_bindUniformProperties(activeMaterial);
 
-  activeShader->setUniformAttribute("uViewProjMatrix",
-                                    _ctx.getViewProjMatrix().getDataArrayRef());
+  activeMaterial.setUniformAttribute("uViewProjMatrix",
+                                     _ctx.getViewProjMatrix().getDataArrayRef());
 }
 
 void PointMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
@@ -303,20 +301,21 @@ void PointMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ct
 bool PointMark::draw(const GfxDriver::DeviceContext& deviceContext,
                      const PerGpuData& markGpuData) {
   // NOTE: shader should have been updated before calling this
-  CHECK(!markGpuData.fillShaders.empty() && !markGpuData.fillPrimitiveAssemblies.empty());
+  CHECK(!markGpuData.fillMaterials.empty() &&
+        !markGpuData.fillPrimitiveAssemblies.empty());
   auto glContext = GfxDriver::GL::OpenGLContext::getGLFromDevice(deviceContext);
 
   // now bind the shader
-  glContext->bindShader(markGpuData.fillShaders[0]);
+  glContext->bindMaterial(markGpuData.fillMaterials[0]);
   markGpuData.fillPrimitiveAssemblies[0]->bindGLVertexArray();
 
   if (hasProjection()) {
-    ShaderUtils::bindViewportToShader(glContext,
-                                      markGpuData.fillShaders[0],
-                                      ShaderUtils::ViewportBindMode::HeightWidth);
+    ShaderUtils::bindViewportToMaterial(glContext,
+                                        *markGpuData.fillMaterials[0],
+                                        ShaderUtils::ViewportBindMode::HeightWidth);
   }
 
-  _bindUniformProperties(markGpuData.fillShaders[0].get());
+  _bindUniformProperties(*markGpuData.fillMaterials[0]);
 
   // TODO(croot): render state stack -- push/pop
   glContext->enable(GL_PROGRAM_POINT_SIZE);

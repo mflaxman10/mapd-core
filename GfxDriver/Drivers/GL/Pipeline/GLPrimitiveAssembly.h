@@ -1,31 +1,31 @@
-#ifndef GFXDRIVER_DRIVERS_GL_PIPELINE_GLPRIMITIVEASSEMBLY_H_
-#define GFXDRIVER_DRIVERS_GL_PIPELINE_GLPRIMITIVEASSEMBLY_H_
+#pragma once
 
-#include <GfxDriver/Pipeline/PrimitiveAssembly.h>
+#include "GfxDriver/Drivers/GL/Resources/Types.h"
+#include "GfxDriver/Pipeline/PrimitiveAssembly.h"
 
 namespace GfxDriver {
 namespace GL {
 
 class GLPrimitiveAssembly : public PrimitiveAssembly {
  public:
-  GLPrimitiveAssembly() = delete;
-  GLPrimitiveAssembly(const DeviceContext& deviceCtx);
-  ~GLPrimitiveAssembly() override;
-
-  void initialize(const std::string& resourceTrackingString,
-                  const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-                  const GLIndexBufferShPtr& iboPtr = nullptr) final;
-
-  void initialize(const std::string& resourceTrackingString,
-                  const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
-                  const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
-                  const uint32_t numInstancesPerAttr = 1,
-                  const GLIndexBufferShPtr& instancedIboPtr = nullptr) final;
+  explicit GLPrimitiveAssembly(
+      const DeviceContext& device_ctx,
+      const std::string& resource_tracking_string,
+      const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
+      Buffer* ibo_ptr);
+  explicit GLPrimitiveAssembly(const DeviceContext& device_ctx,
+                               const std::string& resource_tracking_string,
+                               const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
+                               const VboLayoutAttrToShaderAttrMap& instances_attr_map,
+                               const uint32_t num_instances_per_attr,
+                               Buffer* instanced_ibo_ptr);
+  ~GLPrimitiveAssembly() final;
 
   uint32_t numVertices() const final;
   uint32_t numIndices() const final;
   uint32_t numInstances() const final;
   bool isDirty() const final;
+  void markDirty() const final;
 
   void bindGLVertexArray() final;
 
@@ -33,11 +33,9 @@ class GLPrimitiveAssembly : public PrimitiveAssembly {
   void shutdown();
 
  private:
-  const DeviceContext& _deviceCtx;
-  GLVertexArray* _vertexArray;
+  const DeviceContext& device_ctx_;
+  GLVertexArray* vertex_array_ptr_;
 };
 
 }  // namespace GL
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_DRIVERS_GL_PIPELINE_GLPRIMITIVEASSEMBLY_H_

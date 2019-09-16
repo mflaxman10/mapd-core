@@ -16,13 +16,13 @@ class VulkanPrimitiveAssembly : public PrimitiveAssembly {
 
   void initialize(const std::string& resourceTrackingString,
                   const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-                  const GL::GLIndexBufferShPtr& iboPtr = nullptr) final;
+                  Buffer* iboPtr = nullptr) final;
 
   void initialize(const std::string& resourceTrackingString,
                   const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
                   const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
                   const uint32_t numInstancesPerAttr = 1,
-                  const GL::GLIndexBufferShPtr& instancedIboPtr = nullptr) final;
+                  Buffer* instancedIboPtr = nullptr) final;
 
   uint32_t numVertices() const final;
   uint32_t numIndices() const final;

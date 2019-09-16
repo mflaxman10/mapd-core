@@ -19,6 +19,7 @@ GLShaderBlockLayout::GLShaderBlockLayout(BufferType bufferType,
     : GLBaseBufferLayout(BufferLayoutType::kInterleaved)
     , _bufferType(bufferType)
     , _layoutType(layoutType)
+    , _shaderPtr(nullptr)
     , _addingAttrs(false) {
   if (bufferType == BufferType::kShaderStorageBuffer) {
     CHECK(layoutType == ShaderBlockLayoutType::kStd430);
@@ -30,7 +31,7 @@ GLShaderBlockLayout::GLShaderBlockLayout(BufferType bufferType,
 
 GLShaderBlockLayout::GLShaderBlockLayout(BufferType bufferType,
                                          ShaderBlockLayoutType layoutType,
-                                         const GLShaderShPtr& shaderPtr,
+                                         GLShader* shaderPtr,
                                          uint64_t blockByteSize)
     : GLBaseBufferLayout(BufferLayoutType::kInterleaved)
     , _bufferType(bufferType)
@@ -336,7 +337,7 @@ uint64_t GLShaderBlockLayout::_addDataFromSizeInternal(const uint64_t datasz,
   return offset;
 }
 
-void GLShaderBlockLayout::bindToShader(GLShader* activeShader,
+void GLShaderBlockLayout::bindToShader(const Shader& activeShader,
                                        const uint64_t usedBytes,
                                        const uint64_t offsetBytes,
                                        const std::string& attr,

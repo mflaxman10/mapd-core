@@ -60,11 +60,7 @@ static std::vector<std::string> strsplit(const std::string& s, const char delim)
 }
 
 GLShader::GLShader(const DeviceContext& deviceCtx)
-    : Resource(deviceCtx, ResourceType::kShader)
-    , _vertShaderId(0)
-    , _geomShaderId(0)
-    , _fragShaderId(0)
-    , _programId(0) {}
+    : Shader(deviceCtx), _vertShaderId(0), _geomShaderId(0), _fragShaderId(0) {}
 
 GLShader::~GLShader() {
   cleanupResource();
@@ -148,7 +144,7 @@ GLShader::CompileResult GLShader::_compileShader(ShaderManager::Builder& builder
 }
 
 void GLShader::_initResource(const std::string& resourceTrackingString,
-                             ShaderManager::BuilderShPtrVector& builders) {
+                             const ShaderManager::BuilderShPtrVector& builders) {
   shader_redecorator_.initialize(false /* OpenGL */, resourceTrackingString);
 
   _builderPtrs = builders;
@@ -195,37 +191,33 @@ void GLShader::_initResource(const std::string& resourceTrackingString,
     }
   }
 
-  auto myRsrc = getSharedResourceFromTypePtr(this);
-  CHECK(myRsrc && myRsrc.get() == this);
-
-  _setupUniformBlocksAndAttrs(myRsrc);
-  _setupShaderStorageBlocksAndAttrs(myRsrc);
+  _setupUniformBlocksAndAttrs();
+  _setupShaderStorageBlocksAndAttrs();
 
   _setUsable();
 }
 
-void GLShader::_clone(GLShader& dest) {
+void GLShader::_cloneTo(GLShader& dest) const {
   CHECK_GT(_builderPtrs.size(), 0u);
   DeviceContext::ContextGuard ctx_guard(&dest.getDeviceContext(), true);
-  dest._initResource(dest.getTrackingData().origin, _builderPtrs);
+  dest._initResource(getTrackingData().origin + " (clone)", _builderPtrs);
 }
 
-void GLShader::_setupUniformBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
-  GLint numAttrs;
-  GLchar attrName[512];
-  GLint attrType;
-  GLint attrSz;
-  GLuint attrLoc;
+void GLShader::_setupUniformBlocksAndAttrs() {
+  // this process could probably be simplified further
+  // but it works, and this entire class is not long for this world, so...
 
-  UniformBlockAttrMap uniform_block_attrs;
+  // stage 1
+  // fetch info on all uniform blocks
+  // capture their size and binding for later introspection
+  // capture uniform indices to exclude block attributes from next stage
 
-  // setup the uniform blocks
-  uniform_block_attrs.clear();
-  MAPD_CHECK_GL_ERROR(glGetProgramiv(_programId, GL_ACTIVE_UNIFORM_BLOCKS, &numAttrs));
   std::set<GLuint> uniformBlockAttrIndices;
 
-  // capture bindings as we initially index the blocks
-  std::vector<GLint> block_index_to_binding(numAttrs);
+  GLchar attrName[512];
+
+  GLint numAttrs = -1;
+  MAPD_CHECK_GL_ERROR(glGetProgramiv(_programId, GL_ACTIVE_UNIFORM_BLOCKS, &numAttrs));
 
   for (GLint i = 0; i < numAttrs; ++i) {
     MAPD_CHECK_GL_ERROR(
@@ -245,42 +237,44 @@ void GLShader::_setupUniformBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
                                                   i,
                                                   GL_UNIFORM_BLOCK_ACTIVE_UNIFORM_INDICES,
                                                   &activeBlockUniformIndices[0]));
-
     // fetch the binding
     GLint bufferBinding = -1;
     MAPD_CHECK_GL_ERROR(glGetActiveUniformBlockiv(
         _programId, i, GL_UNIFORM_BLOCK_BINDING, &bufferBinding));
     CHECK(bufferBinding >= 0);
 
-    // insert in local index-to-binding map which we'll need later
-    block_index_to_binding[i] = bufferBinding;
+    // round up the required size to the UBO alignment for the device
+    // otherwise the UBO creation will throw a warning
+    uint64_t uboAlignment = GLShaderBlockLayout::getUniformBufferAlignmentBytes();
+    uint64_t actualBufferSize =
+        ((bufferSize + uboAlignment - 1) / uboAlignment) * uboAlignment;
 
-    // TODO(croot): support different layouts for shader blocks. I don't think there's
-    // a way to query this using the program introspection API, so we'll need to parse
-    // the shader's source code. Right now, hard-coding STD140 for QueryRenderer
+    // store the binding and rounded-up size for later introspection by Material
+    local_uniform_buffer_creation_info_.emplace_back(bufferBinding, actualBufferSize);
 
-    // TODO(croot): I think we'll need to add the order the attributes are added to
-    // the shader block layout by parsing the block as well, so we'll need to manually
-    // parse the block code
-    auto blockItr = uniform_block_attrs.insert(
-        make_pair(attrBlockName,
-                  std::make_unique<UniformBlockAttrInfo>(
-                      myRsrcPtr, attrBlockName, bufferSize, bufferBinding)));
-
-    blockItr.first->second->blockLayoutPtr->beginAddingAttrs();
-
+    // store these for next stage
     for (GLint j = 0; j < activeBlockUniforms; ++j) {
       uniformBlockAttrIndices.insert(activeBlockUniformIndices[j]);
     }
   }
 
-  // set up the uniform block attrs
+  // now scan all the uniforms and capture info on those that are NOT in a block
+  // this will be the samplers and storage images
+
   _uniformAttrs.clear();
   MAPD_CHECK_GL_ERROR(glGetProgramiv(_programId, GL_ACTIVE_UNIFORMS, &numAttrs));
 
   for (GLuint i = 0; i < static_cast<GLuint>(numAttrs); ++i) {
+    // only consider attributes that are NOT in a block
+    // i.e. those who's block index was not captured earlier
+    if (uniformBlockAttrIndices.erase(i) != 0) {
+      continue;
+    }
+
+    // get name
     MAPD_CHECK_GL_ERROR(glGetActiveUniformName(_programId, i, 512, nullptr, attrName));
 
+    // derive full name
     std::string attrFullNameStr;
     // OpenGL spirv using NVidia's driver retains the block name while standard OpenGL
     // does not. If we intend to keep this workaround long term it will need to be
@@ -296,97 +290,38 @@ void GLShader::_setupUniformBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
       attrFullNameStr = tempName;
     }
 
+    // ignore at least one built-in which nVidia seems to present here
+    if (attrFullNameStr.substr(0, 3) == "gl_") {
+      LOG_IF(WARNING, attrFullNameStr != "gl_SamplePositions[0]")
+          << "Found unexpected GL built-in uniform '" << attrFullNameStr << "'";
+      continue;
+    }
+
+    // remove array suffix
     if (boost::algorithm::ends_with(attrFullNameStr, "[0]")) {
       attrFullNameStr.erase(attrFullNameStr.size() - 3, 3);
     }
 
+    // get type and size
+    GLint attrType = -1;
+    GLint attrSz = -1;
     MAPD_CHECK_GL_ERROR(
         glGetActiveUniformsiv(_programId, 1, &i, GL_UNIFORM_TYPE, &attrType));
     MAPD_CHECK_GL_ERROR(
         glGetActiveUniformsiv(_programId, 1, &i, GL_UNIFORM_SIZE, &attrSz));
 
-    if (uniformBlockAttrIndices.erase(i) > 0) {
-      std::vector<std::string> dotSepNames = strsplit(attrFullNameStr, '.');
-      RUNTIME_EX_ASSERT(
-          dotSepNames.size() <= 2,
-          "Only one level of structs supported in UBOs (" + attrFullNameStr + ")");
+    // get location
+    GLuint attrLoc =
+        MAPD_CHECK_GL_ERROR(glGetUniformLocation(_programId, attrFullNameStr.c_str()));
 
-      // get the block index for this element
-      GLint blockIndex = -1;
-      MAPD_CHECK_GL_ERROR(
-          glGetActiveUniformsiv(_programId, 1, &i, GL_UNIFORM_BLOCK_INDEX, &blockIndex));
-
-      // and hence the binding for the block it's in
-      CHECK(blockIndex >= 0 && blockIndex < (int)block_index_to_binding.size());
-      GLint bufferBinding = block_index_to_binding[blockIndex];
-
-      // simon.eves 12/14/18
-      // this is ugly AF, but I refuse to add any more data structures
-      // and *absolutely* refuse to add a boost::multi_index, so instead
-      // of the previous find() in uniform_block_attrs by name, we loop
-      // to find which uniform block has this binding value
-      auto blockItr = uniform_block_attrs.begin();
-      while (blockItr != uniform_block_attrs.end() &&
-             blockItr->second->bufferBinding != bufferBinding) {
-        blockItr++;
-      }
-      RUNTIME_EX_ASSERT(blockItr != uniform_block_attrs.end(),
-                        "Could not find uniform block with binding " +
-                            std::to_string(bufferBinding) + " (" + attrFullNameStr + ")");
-
-      // handle one level of structs
-      auto attrMemberNameStr = dotSepNames[0];
-      if (dotSepNames.size() == 2) {
-        attrMemberNameStr += "." + dotSepNames[1];
-      }
-
-      // TODO(croot): it turns out adding attrs to the block in their location order is
-      // not the right order the attrs are defined in the block
-      // we may need to parse the block in the src line-by-line to get the right order
-      blockItr->second->addActiveAttr(
-          attrMemberNameStr, static_cast<GLenum>(attrType), attrSz, i);
-    } else if (attrFullNameStr.substr(0, 3) == "gl_") {
-      // nVidia seems to present gl_SamplePositions as a uniform
-      // ignore
-    } else {
-      attrLoc =
-          MAPD_CHECK_GL_ERROR(glGetUniformLocation(_programId, attrFullNameStr.c_str()));
-
-      _uniformAttrs.insert(make_pair(
-          attrFullNameStr,
-          createUniformAttrInfoPtr(static_cast<GLenum>(attrType), attrSz, attrLoc)));
-    }
-  }
-
-  // verify that the uniform block was build properly
-  for (const auto& uniformBlockItr : uniform_block_attrs) {
-    uniformBlockItr.second->blockLayoutPtr->endAddingAttrs();
-    CHECK(static_cast<size_t>(uniformBlockItr.second->bufferSize) ==
-          uniformBlockItr.second->blockLayoutPtr->getNumBytesInBlock())
-        << uniformBlockItr.second->blockName << ": " << uniformBlockItr.second->bufferSize
-        << " != " << uniformBlockItr.second->blockLayoutPtr->getNumBytesInBlock();
-  }
-
-  // create the uniform blocks for the shader's own parameters
-  for (const auto& uba : uniform_block_attrs) {
-    // get the info
-    const auto& info = uba.second;
-    uint64_t bufferSize = static_cast<uint64_t>(info->bufferSize);
-    GLint bufferBinding = info->bufferBinding;
-
-    // round up the required size to the UBO alignment for the device
-    // otherwise the UBO creation will throw a warning
-    uint64_t uboAlignment = GLShaderBlockLayout::getUniformBufferAlignmentBytes();
-    uint64_t actualBufferSize =
-        ((bufferSize + uboAlignment - 1) / uboAlignment) * uboAlignment;
-
-    // create the UBO and add its ShPtr and binding index to the map
-    _uniformBlocks[bufferBinding] =
-        getOpenGLContext(this).getResourceManager().createUniformBuffer(actualBufferSize);
+    // store
+    _uniformAttrs.insert(make_pair(
+        attrFullNameStr,
+        createUniformAttrInfoPtr(static_cast<GLenum>(attrType), attrSz, attrLoc)));
   }
 }
 
-void GLShader::_setupShaderStorageBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
+void GLShader::_setupShaderStorageBlocksAndAttrs() {
   GLint numAttrs;
   GLchar attrName[512];
 
@@ -428,7 +363,7 @@ void GLShader::_setupShaderStorageBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
     auto blockItr = _shaderStorageBlockAttrs.insert(
         make_pair(attrBlockName,
                   std::make_unique<ShaderStorageBlockAttrInfo>(
-                      myRsrcPtr, attrBlockName, bufferSize, bufferBinding)));
+                      this, attrBlockName, bufferSize, bufferBinding)));
 
     // start adding block elements
     blockItr.first->second->blockLayoutPtr->beginAddingAttrs();
@@ -511,22 +446,21 @@ void GLShader::_setupShaderStorageBlocksAndAttrs(GLShaderShPtr& myRsrcPtr) {
 }
 
 void GLShader::_cleanupResource() {
+  // delete shaders
   if (_vertShaderId) {
     MAPD_CHECK_GL_ERROR(glDeleteShader(_vertShaderId));
   }
-
   if (_geomShaderId) {
     MAPD_CHECK_GL_ERROR(glDeleteShader(_geomShaderId));
   }
-
   if (_fragShaderId) {
     MAPD_CHECK_GL_ERROR(glDeleteShader(_fragShaderId));
   }
-
   if (_programId) {
     MAPD_CHECK_GL_ERROR(glDeleteProgram(_programId));
   }
 
+  // everything else
   _makeEmpty();
 }
 
@@ -577,7 +511,7 @@ UniformImageLoadStoreAttr* GLShader::_validateImageLoadStoreAttr(
 
 ShaderStorageBlockAttrInfo* GLShader::_validateShaderStorageBlockAttr(
     const std::string& blockName,
-    const GLShaderStorageBufferShPtr& ssbo) {
+    const Buffer* ssbo) {
   validateUsability(__FILE__, __LINE__);
 
   auto itr = _shaderStorageBlockAttrs.find(blockName);
@@ -603,7 +537,7 @@ ShaderStorageBlockAttrInfo* GLShader::_validateShaderStorageBlockAttr(
   return itr->second.get();
 }
 
-bool GLShader::hasUniformAttribute(const std::string& attrName) {
+bool GLShader::hasUniformAttribute(const std::string& attrName) const {
   auto const& shader_mgr = getDeviceContext().getResourceManager().getShaderManager();
   for (auto const& builder : _builderPtrs) {
     auto const& reflection = shader_mgr.getReflection(*builder);
@@ -897,7 +831,7 @@ GLShaderBlockLayoutShPtr GLShader::getShaderStorageBlockLayout(
 }
 
 void GLShader::bindShaderStorageBufferToBlock(const std::string& blockName,
-                                              const GLShaderStorageBufferShPtr& ssbo) {
+                                              const Buffer* ssbo) {
   ShaderStorageBlockAttrInfo* blockAttr =
       _validateShaderStorageBlockAttr(blockName, ssbo);
   blockAttr->bindBuffer(ssbo->getResourceHandle());
@@ -942,80 +876,6 @@ const ShaderReflection::BufferAttrInfo& GLShader::_getUniformBlockAttrInfo(
   CHECK(false) << "Failed to find Uniform Block AttrInfo for '" << attrName << "'";
   static ShaderReflection::BufferAttrInfo avoid_warning;
   return avoid_warning;
-}
-
-void GLShader::_setUniformBlockAttribute(const ShaderReflection::BufferAttrInfo& ai,
-                                         void* attrValueBytes,
-                                         uint32_t attrSize,
-                                         uint32_t vectorIndex) {
-  // look up the UBO by binding
-  const auto& it = _uniformBlocks.find(ai.binding);
-  CHECK(it != _uniformBlocks.end());
-  const auto& pubo = it->second;
-
-  // validate the size
-  // @TODO(se) Find out why the size sometimes doesn't match and then put this back!
-  // CHECK(attrSize == (uint32_t)ai.size);
-
-  // get offset for this parameter in this block
-  uint32_t byte_offset = ai.offset;
-
-  // adjust offset for array elements
-  // stride has to be a multiple of 16
-  // std140 can suck my balls
-  uint32_t minimum_stride = (attrSize + 15) & ~0xF;
-  byte_offset += (vectorIndex * minimum_stride);
-
-  // validate offset
-  CHECK(byte_offset + attrSize <= static_cast<uint32_t>(pubo->getNumBytes()));
-
-  // write in the data
-  pubo->updateSubData(attrValueBytes, attrSize, byte_offset, nullptr);
-}
-
-void GLShader::bindLocalUniformBlocks() {
-  for (const auto& ub : _uniformBlocks) {
-    // get the binding
-    GLuint bufferBinding = ub.first;
-
-    // get the UBO
-    const auto& pubo = ub.second;
-
-    // bind it
-    glBindBufferBase(gl::GL_UNIFORM_BUFFER, bufferBinding, pubo->getResourceHandle());
-  }
-}
-
-//
-// specialization implementation of setUniformAttribute<float, 6>
-//
-
-template <>
-void GLShader::setUniformAttribute<float, 6>(const std::string& attrName,
-                                             const std::array<float, 6>& attrValue) {
-  auto const& shader_mgr = getDeviceContext().getResourceManager().getShaderManager();
-  for (auto const& builder : _builderPtrs) {
-    auto const& reflection = shader_mgr.getReflection(*builder);
-    auto const& ai = reflection.getUniformBufferAttr(attrName);
-    if (ai.binding >= 0) {
-      // unpack mat3x2 provided as float[6] to std140 layout
-      std::array<float, 12> unpackedAttrValue = {attrValue[0],
-                                                 attrValue[1],
-                                                 0.0f,
-                                                 0.0f,
-                                                 attrValue[2],
-                                                 attrValue[3],
-                                                 0.0f,
-                                                 0.0f,
-                                                 attrValue[4],
-                                                 attrValue[5],
-                                                 0.0f,
-                                                 0.0f};
-      _setUniformBlockAttribute(ai, (void*)&unpackedAttrValue[0], sizeof(float) * 12);
-      return;
-    }
-  }
-  CHECK(false) << "Setting standalone uniform array '" << attrName << "'";
 }
 
 }  // namespace GL

@@ -62,20 +62,18 @@ struct UniformImageLoadStoreAttr : UniformAttrInfo {
   gl::GLint startImgUnit;
 };
 
-// common base class for both UBOs and SSBOs
-struct ShaderBlockAttrInfo {
-  BufferType bufferType;
+// simplified attr info object for SSBOs only
+// @TODO(se) convert to new reflection
+struct ShaderStorageBlockAttrInfo {
   std::string blockName;
   gl::GLint bufferSize;
   gl::GLint bufferBinding;
   GLShaderBlockLayoutShPtr blockLayoutPtr;
 
-  ShaderBlockAttrInfo(const BufferType bufferType,
-                      const GLShaderShPtr& shaderPtr,
-                      const std::string& blockName,
-                      const gl::GLint bufferSize,
-                      const gl::GLint bufferBinding,
-                      const ShaderBlockLayoutType layoutType);
+  ShaderStorageBlockAttrInfo(GLShader* shaderPtr,
+                             const std::string& blockName,
+                             const gl::GLint bufferSize,
+                             const gl::GLint bufferBinding);
 
   void bindBuffer(const gl::GLuint bufferId);
   void bindBuffer(const gl::GLuint bufferId,
@@ -86,34 +84,6 @@ struct ShaderBlockAttrInfo {
                      const gl::GLenum type,
                      const gl::GLint size,
                      const gl::GLuint idx);
-};
-
-// subclass for UBOs
-struct UniformBlockAttrInfo : ShaderBlockAttrInfo {
-  UniformBlockAttrInfo(const GLShaderShPtr& shaderPtr,
-                       const std::string& blockName,
-                       const gl::GLint bufferSize,
-                       const gl::GLint bufferBinding)
-      : ShaderBlockAttrInfo(BufferType::kUniformBuffer,
-                            shaderPtr,
-                            blockName,
-                            bufferSize,
-                            bufferBinding,
-                            ShaderBlockLayoutType::kStd140) {}
-};
-
-// subclass for SSBOs
-struct ShaderStorageBlockAttrInfo : ShaderBlockAttrInfo {
-  ShaderStorageBlockAttrInfo(const GLShaderShPtr& shaderPtr,
-                             const std::string& blockName,
-                             const gl::GLint bufferSize,
-                             const gl::GLint bufferBinding)
-      : ShaderBlockAttrInfo(BufferType::kShaderStorageBuffer,
-                            shaderPtr,
-                            blockName,
-                            bufferSize,
-                            bufferBinding,
-                            ShaderBlockLayoutType::kStd430) {}
 };
 
 std::unique_ptr<UniformAttrInfo> createUniformAttrInfoPtr(const gl::GLenum type,

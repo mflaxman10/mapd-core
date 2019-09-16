@@ -51,7 +51,7 @@ class PolyMark : public BaseMark {
   void _buildSubroutineBindings(ShaderBuilder& builder,
                                 const BaseRenderPropertyConstSet& props);
 
-  void _bindUniformProperties(::GfxDriver::GL::GLShader* activeShader,
+  void _bindUniformProperties(GfxDriver::Material& activeMaterial,
                               const BaseRenderPropertyConstSet& props,
                               const bool isFillPass);
 
@@ -61,8 +61,8 @@ class PolyMark : public BaseMark {
 
   static void _buildAttrMap(const GpuId& gpuId,
                             const BaseRenderPropertyConstSet& vboProps,
-                            ::GfxDriver::GL::GLShader* activeShader,
-                            ::GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap);
+                            GfxDriver::Material& activeMaterial,
+                            GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap);
 
   enum StencilThenCoverStage {
     kStencilThenCoverStage_Start,

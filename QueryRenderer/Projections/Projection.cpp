@@ -226,7 +226,7 @@ ProjectionShaderShPtrPair MercatorProjection::getShaderSrc() {
   return {xProjectionShaderPtr, yProjectionShaderPtr};
 }
 
-void MercatorProjection::bindUniformsToRenderer(::GfxDriver::GL::GLShader* activeShader) {
+void MercatorProjection::bindUniformsToRenderer(GfxDriver::Material& activeMaterial) {
 #ifdef HAVE_CUDA
   auto xmin_bounds = MercatorTransformationPolicy::transformX(_xbounds[0]);
   auto xmax_bounds = MercatorTransformationPolicy::transformX(_xbounds[1]);
@@ -244,8 +244,8 @@ void MercatorProjection::bindUniformsToRenderer(::GfxDriver::GL::GLShader* activ
   // up the shaders.
   ::GfxDriver::Math::Matrix2d<double> viewProjMatrix({0, 0, 0, 0, 0, 0});
 #endif  // HAVE_CUDA
-  activeShader->setUniformAttribute("uProjectionViewProjMatrix",
-                                    viewProjMatrix.getDataArrayRef());
+  activeMaterial.setUniformAttribute("uProjectionViewProjMatrix",
+                                     viewProjMatrix.getDataArrayRef());
 }
 
 void MercatorProjection::initShaderSource() {

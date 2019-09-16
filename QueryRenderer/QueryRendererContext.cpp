@@ -1,4 +1,3 @@
-
 #include "QueryRenderer/QueryRendererContext.h"
 
 #include <png.h>
@@ -10,6 +9,7 @@
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
 
+#include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "QueryRenderer/Cache/ResultCache.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
@@ -294,14 +294,14 @@ void QueryRendererContext::buildMarkShaders(
     auto& mark_per_gpu_data = itr.second;
     auto& root_per_gpu_data = mark_per_gpu_data.getRootPerGpuData();
     ctx_guard.activate(&root_per_gpu_data.getDeviceContext());
-    auto shader = root_per_gpu_data.getResourceManager().createShader(
+    auto material = root_per_gpu_data.getResourceManager().createMaterial(
         resourceTrackingString, builders);
     switch (slot) {
       case MarkGpuResourceSlot::kFill:
-        mark_per_gpu_data.fillShaders.push_back(std::move(shader));
+        mark_per_gpu_data.fillMaterials.push_back(std::move(material));
         break;
       case MarkGpuResourceSlot::kStroke:
-        mark_per_gpu_data.strokeShaders.push_back(std::move(shader));
+        mark_per_gpu_data.strokeMaterials.push_back(std::move(material));
         break;
       default:
         CHECK(false);
@@ -323,8 +323,8 @@ void QueryRendererContext::clearMarkShaders(BaseMark& mark) const {
     auto& mark_per_gpu_data = itr.second;
     auto& root_per_gpu_data = mark_per_gpu_data.getRootPerGpuData();
     ctx_guard.activate(&root_per_gpu_data.getDeviceContext());
-    mark_per_gpu_data.fillShaders.clear();
-    mark_per_gpu_data.strokeShaders.clear();
+    mark_per_gpu_data.fillMaterials.clear();
+    mark_per_gpu_data.strokeMaterials.clear();
   }
 }
 

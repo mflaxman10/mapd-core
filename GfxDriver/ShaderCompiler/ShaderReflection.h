@@ -43,6 +43,7 @@ class ShaderReflection {
 
   void initialize(bool use_vulkan_rules);
   void clear();
+  ShaderReflection& operator=(const ShaderReflection& rhs);
 
   void addVertexAttr(const std::string& name, int location);
   void addSampler(const std::string& name, int set, int binding);
@@ -97,13 +98,11 @@ class ShaderReflection {
     void insert_unless_different(const std::string& name,
                                  T value,
                                  const std::string& type_name) {
-      auto const& itr = map_.find(name);
-      if (itr != map_.end()) {
-        RUNTIME_EX_ASSERT(itr->second == value,
-                          type_name + " repeated with different values");
-        return;
-      }
-      map_[name] = value;
+      RUNTIME_EX_ASSERT(map_.try_emplace(name, value).second, type_name + " repeated");
+    }
+    NameToStructMap<T>& operator=(const NameToStructMap<T>& rhs) {
+      map_ = rhs.map_;
+      return *this;
     }
 
    private:

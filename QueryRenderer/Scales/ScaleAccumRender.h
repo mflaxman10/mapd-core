@@ -28,7 +28,7 @@ class ScaleAccumRender {
                                               const AccumulatorType accumType);
 
   // Percent accumulation
-  void bindPercentUniforms(::GfxDriver::GL::GLShader& shader,
+  void bindPercentUniforms(GfxDriver::Material& material,
                            const std::string& extraSuffix,
                            const AnyDataType* pctCatValPtr,
                            const AnyDataType* pctMarginValPtr);
@@ -50,7 +50,7 @@ class ScaleAccumRender {
   void toJSON(rapidjson::Value& obj, rapidjson::Document::AllocatorType& allocator) const;
 
   // uniforms
-  void bindUniforms(::GfxDriver::GL::GLShader& shader,
+  void bindUniforms(GfxDriver::Material& material,
                     const std::string& extraSuffix,
                     const AnyDataType* pctCatValPtr,
                     const AnyDataType* pctMarginValPtr);

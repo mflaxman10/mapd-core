@@ -37,16 +37,20 @@ using DeviceContextWkPtr = std::weak_ptr<DeviceContext>;
 class PrimitiveAssembly;
 using PrimitiveAssemblyUqPtr = std::unique_ptr<PrimitiveAssembly>;
 
+// Abstract material
+class Material;
+using MaterialUqPtr = std::unique_ptr<Material>;
+
 // API-agnostic base class for graphics resources (buffers, shaders, textures etc.)
 class Resource;
-using ResourceShPtr = std::shared_ptr<Resource>;
 using ResourceUqPtr = std::unique_ptr<Resource>;
-using ResourceWkPtr = std::weak_ptr<Resource>;
 
 // resource interface classes
 class Texture2d;
 class Texture2dArray;
 class Framebuffer;
+class Buffer;
+class Shader;
 
 // other shared classes
 class AttachmentManager;

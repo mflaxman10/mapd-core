@@ -359,8 +359,7 @@ void BaseRenderProperty::addToVboAttrMap(
           " addToVboAttrMap(): A vertex buffer is not defined. Cannot add vbo attrs to "
           "vbo->shader attr map.");
 
-  ::GfxDriver::GL::GLVertexBufferShPtr glVbo =
-      itr->second.vbo.lock()->getGLVertexBufferPtr();
+  GfxDriver::GL::GLVertexBuffer* glVbo = itr->second.vbo.lock()->getGLVertexBufferPtr();
   auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(_dataPtr);
   auto pair =
       std::make_pair(glVbo, (dataPtr ? dataPtr->getVboGLBufferLayout() : nullptr));
@@ -373,9 +372,9 @@ void BaseRenderProperty::addToVboAttrMap(
 }
 
 void BaseRenderProperty::bindUniformScaleToRenderer(
-    ::GfxDriver::GL::GLShader* activeShader) const {
+    GfxDriver::Material& activeMaterial) const {
   if (_decimalExpScale > 0 && _outType) {
-    activeShader->setUniformAttribute<uint64_t>(_name + "_ExpScale", _decimalExpScale);
+    activeMaterial.setUniformAttribute<uint64_t>(_name + "_ExpScale", _decimalExpScale);
   }
 }
 
@@ -716,34 +715,34 @@ ColorUnion RenderProperty<ColorUnion, 1>::getUniformValue() const {
 
 template <>
 void RenderProperty<ColorUnion, 1>::bindUniformToRenderer(
-    GLShader* activeShader,
+    GfxDriver::Material& activeMaterial,
     const std::string& uniformAttrName) const {
   if (_inType) {
     if (_vboInitType == VboInitType::FROM_SCALEREF) {
       if (dynamic_cast<::GfxDriver::GL::TypeGL<int, 1>*>(_inType.get())) {
-        activeShader->setUniformAttribute<int>(uniformAttrName,
-                                               _uniformVal.getVal<int>());
+        activeMaterial.setUniformAttribute<int>(uniformAttrName,
+                                                _uniformVal.getVal<int>());
       } else if (dynamic_cast<::GfxDriver::GL::TypeGL<unsigned int, 1>*>(_inType.get())) {
-        activeShader->setUniformAttribute<unsigned int>(
+        activeMaterial.setUniformAttribute<unsigned int>(
             uniformAttrName, _uniformVal.getVal<unsigned int>());
       } else if (dynamic_cast<::GfxDriver::GL::TypeGL<float, 1>*>(_inType.get())) {
-        activeShader->setUniformAttribute<float>(uniformAttrName,
-                                                 _uniformVal.getVal<float>());
+        activeMaterial.setUniformAttribute<float>(uniformAttrName,
+                                                  _uniformVal.getVal<float>());
       } else if (dynamic_cast<::GfxDriver::GL::TypeGL<double, 1>*>(_inType.get())) {
-        activeShader->setUniformAttribute<double>(uniformAttrName,
-                                                  _uniformVal.getVal<double>());
+        activeMaterial.setUniformAttribute<double>(uniformAttrName,
+                                                   _uniformVal.getVal<double>());
       } else if (dynamic_cast<::GfxDriver::GL::TypeGL<int64_t, 1>*>(_inType.get())) {
-        activeShader->setUniformAttribute<int64_t>(uniformAttrName,
-                                                   _uniformVal.getVal<int64_t>());
+        activeMaterial.setUniformAttribute<int64_t>(uniformAttrName,
+                                                    _uniformVal.getVal<int64_t>());
       } else if (dynamic_cast<::GfxDriver::GL::TypeGL<uint64_t, 1>*>(_inType.get())) {
-        activeShader->setUniformAttribute<uint64_t>(uniformAttrName,
-                                                    _uniformVal.getVal<uint64_t>());
+        activeMaterial.setUniformAttribute<uint64_t>(uniformAttrName,
+                                                     _uniformVal.getVal<uint64_t>());
       } else {
         CHECK(false) << "Unsupported type: " << _uniformVal.getType() << " "
                      << std::string(*_inType);
       }
     } else {
-      activeShader->setUniformAttribute<std::array<float, 4>>(
+      activeMaterial.setUniformAttribute<std::array<float, 4>>(
           uniformAttrName, _uniformVal.getColorRef<ColorUnion>().getColorArrayRef());
     }
   }

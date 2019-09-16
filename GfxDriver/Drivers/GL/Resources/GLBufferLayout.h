@@ -117,7 +117,7 @@ class GLBaseBufferLayout {
                                           const uint32_t numComponents = 1);
 
  private:
-  virtual void bindToShader(GLShader* activeShader,
+  virtual void bindToShader(const Shader& activeShader,
                             const uint64_t usedBytes,
                             const uint64_t offsetBytes,
                             const std::string& attr = "",
@@ -126,29 +126,6 @@ class GLBaseBufferLayout {
 
   friend class ::GfxDriver::GL::GLLayoutManagerBuffer;
   friend class ::GfxDriver::GL::GLVertexBuffer;
-};
-
-class GLCustomBufferLayout : public GLBaseBufferLayout {
- public:
-  GLCustomBufferLayout(const GLCustomBufferLayout& layout) : GLBaseBufferLayout(layout) {}
-  GLCustomBufferLayout() : GLBaseBufferLayout(BufferLayoutType::kCustom) {}
-  ~GLCustomBufferLayout() override {}
-
-  void addAttribute(const std::string& attrName,
-                    BufferAttrType type,
-                    uint64_t stride,
-                    uint64_t offset);
-
- private:
-  void bindToShader(GLShader* activeShader,
-                    const uint64_t usedBytes,
-                    const uint64_t offsetBytes,
-                    const std::string& attr = "",
-                    const std::string& shaderAttr = "",
-                    const uint32_t numInstancesForAttr = 0) const final {
-    // TODO(croot): implement
-    THROW_RUNTIME_EX("CustomBufferLayout::bindToShader() has yet to be implemented.");
-  }
 };
 
 class GLInterleavedBufferLayout : public GLBaseBufferLayout {
@@ -174,7 +151,7 @@ class GLInterleavedBufferLayout : public GLBaseBufferLayout {
   }
 
  private:
-  void bindToShader(GLShader* activeShader,
+  void bindToShader(const Shader& activeShader,
                     const uint64_t usedBytes,
                     const uint64_t offsetBytes,
                     const std::string& attr = "",
@@ -208,7 +185,7 @@ class GLSequentialBufferLayout : public GLBaseBufferLayout {
   }
 
  private:
-  void bindToShader(GLShader* activeShader,
+  void bindToShader(const Shader& activeShader,
                     const uint64_t usedBytes,
                     const uint64_t offsetBytes,
                     const std::string& attr = "",

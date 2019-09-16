@@ -14,10 +14,11 @@
  * limitations under the License.
  */
 
-#include "RenderCmdQueue.h"
+#include "QueryRenderer/RenderCmdQueue.h"
 
-#include <GfxDriver/DeviceContext.h>
-#include <Shared/scope.h>
+#include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/RenderError.h"
+#include "Shared/scope.h"
 
 namespace QueryRenderer {
 

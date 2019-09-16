@@ -60,8 +60,8 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
   });
 #endif
 
-  gfx_driver_ = std::make_unique<GfxDriver::DriverInstance>(
-      GfxDriver::DriverType::kOpenGL, static_cast<uint32_t>(start_gpu));
+  gfx_driver_ =
+      std::make_unique<GfxDriver::DriverInstance>(GfxDriver::DriverType::kOpenGL);
 
   shader_mgr_ = std::make_unique<GfxDriver::ShaderManager>(std::move(shader_library));
   gfx_driver_->initShaderManager(*shader_mgr_);
@@ -81,7 +81,7 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
 
 #ifdef HAVE_VULKAN
   // Temporary dual driver for Vulkan development
-  initVulkanDriver(static_cast<uint32_t>(start_gpu));
+  initVulkanDriver();
 
   // uncomment to force test destruction
   destroyVulkanDriver();
@@ -108,14 +108,14 @@ QueryRenderManager::~QueryRenderManager() {
   renderer_ = nullptr;
 
 #if HAVE_VULKAN
-  _destroyVulkanDriver();
+  destroyVulkanDriver();
 #endif
   shader_mgr_ = nullptr;
 }
 
 #ifdef HAVE_VULKAN
 // Temporary dual driver for Vulkan development
-void QueryRenderManager::initVulkanDriver(uint32_t startGpu) {
+void QueryRenderManager::initVulkanDriver() {
   auto shader_library = std::make_unique<GfxDriver::Library>();
 
 #ifdef HOTLOAD_SHADER_TEMPLATE_FILES
@@ -127,8 +127,8 @@ void QueryRenderManager::initVulkanDriver(uint32_t startGpu) {
   });
 #endif
   vk_shader_mgr_ = std::make_unique<GfxDriver::ShaderManager>(std::move(shader_library));
-  vk_driver_ = std::make_unique<GfxDriver::DriverInstance>(GfxDriver::DriverType::kVulkan,
-                                                           startGpu);
+  vk_driver_ =
+      std::make_unique<GfxDriver::DriverInstance>(GfxDriver::DriverType::kVulkan);
 }
 
 void QueryRenderManager::destroyVulkanDriver() {

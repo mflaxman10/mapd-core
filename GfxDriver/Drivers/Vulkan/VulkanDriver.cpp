@@ -3,6 +3,7 @@
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/Instance.h"
 #include "GfxDriver/Drivers/Vulkan/Platform.h"
+#include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/RenderError.h"
 
 // @TODO(se) @TODO(scb) remove once concrete VulkanResourceManager exists
@@ -11,29 +12,30 @@
 namespace GfxDriver {
 namespace Vulkan {
 
-VulkanDriver::VulkanDriver(uint32_t start_gpu) {
-  _platformPtr = std::make_unique<Platform>();
-  CHECK(_platformPtr);
+VulkanDriver::VulkanDriver() {
+  platform_ = std::make_unique<Platform>();
+  CHECK(platform_);
 
-  _instancePtr = _platformPtr->createInstance();
+  instance_ = platform_->createInstance();
 
-  _shaderPreambleStr =
+  shader_preamble_str_ =
       "#version 450\n#extension GL_ARB_separate_shader_objects : enable\n";
 }
 
 VulkanDriver::~VulkanDriver() {
-  _platformPtr->destroyInstance(std::move(_instancePtr));
-  _platformPtr = nullptr;
+  platform_->destroyInstance(std::move(instance_));
+  platform_ = nullptr;
 }
 
 uint32_t VulkanDriver::getNumGpus() const {
-  return _instancePtr->getNumGpus();
+  return instance_->getNumGpus();
 }
 
-bool VulkanDriver::queryCapability(const DriverCapability cap) const {
-  switch (cap) {
+bool VulkanDriver::queryCapability(const DriverCapability capability) const {
+  switch (capability) {
     case DriverCapability::kNoError:
     case DriverCapability::kSpirV:
+    case DriverCapability::kDeviceUUID:
     case DriverCapability::kPipelineStats:
     case DriverCapability::kExternalMemoryObject:
     case DriverCapability::kExternalSemaphore:
@@ -54,8 +56,6 @@ class VulkanResourceManagerStub : public ResourceManager {
       : ResourceManager(device_ctx, shader_mgr) {}
   ~VulkanResourceManagerStub() = default;
   VulkanResourceManagerStub() = delete;
-
-  const ShaderManager& getShaderManager() const final { return shader_mgr_; }
 
   Shader* createShader(const std::string& resource_tracking_string,
                        ShaderManager::BuilderShPtrVector& builders) final {
@@ -186,7 +186,7 @@ class VulkanResourceManagerStub : public ResourceManager {
     return nullptr;
   }
 
-  Buffer* createReadPixelBuffer2d(
+  Buffer* createPixelBuffer(
       const std::string& resource_tracking_string,
       uint32_t width,
       uint32_t height,
@@ -195,7 +195,7 @@ class VulkanResourceManagerStub : public ResourceManager {
     return nullptr;
   }
 
-  Buffer* createReadPixelBuffer2d(
+  Buffer* createPixelBuffer(
       const std::string& resource_tracking_string,
       uint32_t width,
       uint32_t height,
@@ -261,23 +261,25 @@ class VulkanResourceManagerStub : public ResourceManager {
       Buffer* instanced_ibo_ptr = nullptr) const final {
     return nullptr;
   }
-  MaterialUqPtr createMaterial() const final { return nullptr; }
+
+  MaterialUqPtr createMaterial(const std::string& resource_tracking_string,
+                               ShaderManager::BuilderShPtrVector& builders) const {
+    return nullptr;
+  }
   MaterialUqPtr cloneMaterial(const Material& material_to_clone) const final {
     return nullptr;
   };
 };
 
 // TODO(scb): temporary stub implementation of DeviceContext, required
-// for _createDeviceContext() (unique_ptr needs a complete type).
+// for createDeviceContext() (unique_ptr needs a complete type).
 class VulkanDeviceContextStub : public DeviceContext {
  public:
-  explicit VulkanDeviceContextStub(const BaseDriver& driver,
-                                   const RendererSettings& settings)
-      : DeviceContext(driver, settings) {}
+  explicit VulkanDeviceContextStub(const BaseDriver& driver, const DeviceId gpu_id)
+      : DeviceContext(driver, gpu_id) {}
   ~VulkanDeviceContextStub() override {}
 
   DeviceId getGpuId() const final { return 0; }
-  void setClearColor(const ColorRGBA& color) const final {}
   void setClearColor(const std::array<float, 4>& color) const final {}
   void setClearColor(const float r,
                      const float g,
@@ -289,38 +291,36 @@ class VulkanDeviceContextStub : public DeviceContext {
   void clearDepth() const final {}
   void clearAll() const final {}
 
-  ResourceManager& getResourceManager() const final { return *_resourceMgr; }
+  ResourceManager& getResourceManager() const final { return *resource_manager_; }
 
  protected:
   void makeActiveOnCurrentThreadImpl() final {}
   void makeInactiveImpl() final {}
 
  private:
-  void _createResourceManager(const ShaderManager& shaderMgr) final {
-    _resourceMgr = std::make_unique<VulkanResourceManagerStub>(*this, shaderMgr);
+  void createResourceManager(const ShaderManager& shader_mgr) final {
+    resource_manager_ = std::make_unique<VulkanResourceManagerStub>(*this, shader_mgr);
   }
 
-  ResourceManagerUqPtr _resourceMgr;
+  ResourceManagerUqPtr resource_manager_;
 };
 
 // From BaseDriver
-DeviceContextUqPtr VulkanDriver::_createDeviceContext(
-    const BaseDriver& driver,
-    const Settings::WindowSettings& windowSettings,
-    const Settings::RendererSettings& rendererSettings) {
-  return std::make_unique<VulkanDeviceContextStub>(driver, rendererSettings);
+DeviceContextUqPtr VulkanDriver::createDeviceContext(const BaseDriver& driver,
+                                                     DeviceId gpu_id) {
+  return std::make_unique<VulkanDeviceContextStub>(driver, gpu_id);
 }
 
-std::string VulkanDriver::_getShaderTypeDefinesMacro() const {
+std::string VulkanDriver::getShaderTypeDefinesMacro() const {
   return std::string();
 }
 
-std::string VulkanDriver::_getShaderExtensionStr() const {
-  return _shaderPreambleStr;
+std::string VulkanDriver::getShaderExtensionStr() const {
+  return shader_preamble_str_;
 }
 
 // VulkanDriver
-void VulkanDriver::_initializePlatform() {}
+void VulkanDriver::initializePlatform() {}
 
 }  // namespace Vulkan
 }  // namespace GfxDriver

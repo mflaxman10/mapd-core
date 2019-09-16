@@ -6,8 +6,6 @@
 #include "GfxDriver/Drivers/GL/MapDGL.h"
 #include "GfxDriver/Drivers/GL/egl/EglContext.h"
 #include "GfxDriver/Drivers/GL/egl/EglError.h"
-#include "GfxDriver/Settings/RendererSettings.h"
-#include "GfxDriver/Settings/Types.h"
 #include "Shared/scope.h"
 
 namespace GfxDriver {
@@ -263,12 +261,8 @@ inline std::string to_string(const EglDeviceInfo& info) {
 }
 }  // namespace
 
-DeviceContextUqPtr EglPlatform::createDeviceContext(
-    const BaseDriver& driver,
-    const Settings::WindowSettings& window_settings,
-    const Settings::RendererSettings& renderer_settings) {
-  // Get the deviceId from settings for now
-  DeviceId gpu_id = renderer_settings.getIntSetting(Settings::IntSetting::GPU_ID);
+DeviceContextUqPtr EglPlatform::createDeviceContext(const BaseDriver& driver,
+                                                    const DeviceId gpu_id) {
   auto device_itr = std::find_if(
       device_infos_.begin(), device_infos_.end(), [&gpu_id](const EglDeviceInfo& info) {
         return info.cuda_handle == gpu_id;
@@ -281,8 +275,7 @@ DeviceContextUqPtr EglPlatform::createDeviceContext(
   auto config_attributes = get_egl_config_attributes(device_itr->display);
   createEglContext(*device_itr, config_attributes.data());
 
-  auto egl_context =
-      std::make_unique<EglContext>(driver, renderer_settings, *this, *device_itr);
+  auto egl_context = std::make_unique<EglContext>(driver, gpu_id, *this, *device_itr);
 
   RUNTIME_EX_ASSERT(egl_context,
                     "Failed to create EglContext for device " + to_string(*device_itr));

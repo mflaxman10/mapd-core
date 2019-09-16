@@ -4,85 +4,84 @@
 
 namespace GfxDriver {
 
-using Settings::RendererSettings;
+thread_local DeviceContext* g_current_device_context;
+std::mutex DeviceContext::device_context_mutex_;
 
-thread_local DeviceContext* g_currentDeviceCtx;
-std::mutex DeviceContext::_currDeviceCtxMutex;
-
-DeviceContext::ContextGuard::ContextGuard(const DeviceContext* deviceCtx, bool doRestore)
-    : _doRestoreOnDelete(doRestore) {
-  std::lock_guard<std::mutex> lock(_currDeviceCtxMutex);
-  _prevDeviceCtx = g_currentDeviceCtx;
-  if (deviceCtx) {
+DeviceContext::ContextGuard::ContextGuard(const DeviceContext* device_context,
+                                          bool do_restore)
+    : do_restore_on_delete_(do_restore) {
+  std::lock_guard<std::mutex> lock(device_context_mutex_);
+  prev_device_context_ = g_current_device_context;
+  if (device_context) {
     // scb - using const cast here while working on moving as much upstream code as
     // possible to storing const device pointers and references
-    const_cast<DeviceContext*>(deviceCtx)->_makeActiveOnCurrentThread();
+    const_cast<DeviceContext*>(device_context)->makeActiveOnCurrentThread();
   }
 }
 
 DeviceContext::ContextGuard::~ContextGuard() {
-  if (_doRestoreOnDelete) {
-    std::lock_guard<std::mutex> lock(_currDeviceCtxMutex);
-    if (_prevDeviceCtx == nullptr) {
+  if (do_restore_on_delete_) {
+    std::lock_guard<std::mutex> lock(device_context_mutex_);
+    if (prev_device_context_ == nullptr) {
       // It's possible for makeInactive to be called within the lifetime of
       // the guard object, so we need to sanity check the global pointer.
-      if (g_currentDeviceCtx != nullptr) {
-        g_currentDeviceCtx->makeInactiveImpl();
-        g_currentDeviceCtx = nullptr;
+      if (g_current_device_context != nullptr) {
+        g_current_device_context->makeInactiveImpl();
+        g_current_device_context = nullptr;
       }
-    } else if (g_currentDeviceCtx != _prevDeviceCtx) {
+    } else if (g_current_device_context != prev_device_context_) {
       // scb - using const cast here while working on moving as much upstream code as
       // possible to storing const device pointers and references
-      const_cast<DeviceContext*>(_prevDeviceCtx)->_makeActiveOnCurrentThread();
+      const_cast<DeviceContext*>(prev_device_context_)->makeActiveOnCurrentThread();
     }
   }
 }
 
 void DeviceContext::ContextGuard::activate(const DeviceContext* deviceCtx) {
-  std::lock_guard<std::mutex> lock(_currDeviceCtxMutex);
-  const_cast<DeviceContext*>(deviceCtx)->_makeActiveOnCurrentThread();
+  std::lock_guard<std::mutex> lock(device_context_mutex_);
+  const_cast<DeviceContext*>(deviceCtx)->makeActiveOnCurrentThread();
 }
 
-DeviceContext::DeviceContext(const BaseDriver& driver, const RendererSettings& settings)
-    : driver_(driver), _settings(settings) {}
+DeviceContext::DeviceContext(const BaseDriver& driver, DeviceId gpu_id)
+    : driver_(driver) {}
 
 DeviceContext::~DeviceContext() {}
 
 DeviceContext* DeviceContext::getCurrentThreadDevice() {
-  std::lock_guard<std::mutex> thread_lock(_currDeviceCtxMutex);
-  return g_currentDeviceCtx;
+  std::lock_guard<std::mutex> thread_lock(device_context_mutex_);
+  return g_current_device_context;
 }
 
-void DeviceContext::_makeActiveOnCurrentThread() {
+void DeviceContext::makeActiveOnCurrentThread() {
   // lock access to the current renderer / current window
 
   // TODO(scb) Since this function checks the active context globals
   // it must not be called outside the mutex lock. Egl calls it during
   // startup and shutdown without locking, which is technically safe, but
   // not a good idea. This whole thing needs to be made safer.
-  // std::lock_guard<std::mutex> thread_lock(_currDeviceCtxMutex);
-  if (g_currentDeviceCtx == this) {
+  // std::lock_guard<std::mutex> thread_lock(device_context_mutex_);
+  if (g_current_device_context == this) {
     // already active
     return;
   }
 
   makeActiveOnCurrentThreadImpl();
 
-  g_currentDeviceCtx = this;
+  g_current_device_context = this;
 }
 
 void DeviceContext::makeInactive() {
-  std::lock_guard<std::mutex> thread_lock(_currDeviceCtxMutex);
-  if (g_currentDeviceCtx == this) {
+  std::lock_guard<std::mutex> thread_lock(device_context_mutex_);
+  if (g_current_device_context == this) {
     makeInactiveImpl();
 
-    g_currentDeviceCtx = nullptr;
+    g_current_device_context = nullptr;
   }
 }
 
 bool DeviceContext::isActiveOnCurrentThread() const {
-  std::lock_guard<std::mutex> thread_lock(_currDeviceCtxMutex);
-  if (g_currentDeviceCtx != this) {
+  std::lock_guard<std::mutex> thread_lock(device_context_mutex_);
+  if (g_current_device_context != this) {
     return false;
   }
   return true;

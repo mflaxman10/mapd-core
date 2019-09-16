@@ -1,5 +1,7 @@
-#ifndef GFXDRIVER_GL_OPENGLDRIVER_H_
-#define GFXDRIVER_GL_OPENGLDRIVER_H_
+#pragma once
+#include <memory>
+#include <set>
+#include <string>
 
 #include "GfxDriver/DriverInstance.h"
 
@@ -14,7 +16,7 @@ class EglPlatform;
  * */
 class OpenGLDriver : public BaseDriver {
  public:
-  explicit OpenGLDriver(uint32_t startGpu);
+  OpenGLDriver();
   ~OpenGLDriver() override;
 
   // from BaseDriver
@@ -23,34 +25,27 @@ class OpenGLDriver : public BaseDriver {
   uint32_t getNumGpus() const final;
   bool queryCapability(const DriverCapability cap) const final;
 
-  OpenGLDriver() = delete;
-
  private:
   // From BaseDriver
-  DeviceContextUqPtr _createDeviceContext(
-      const BaseDriver& driver,
-      const Settings::WindowSettings& windowSettings,
-      const Settings::RendererSettings& rendererSettings) final;
+  DeviceContextUqPtr createDeviceContext(const BaseDriver& driver,
+                                         const DeviceId gpu_id) final;
 
-  std::string _getShaderTypeDefinesMacro() const override;
-  std::string _getShaderExtensionStr() const override;
+  std::string getShaderTypeDefinesMacro() const override;
+  std::string getShaderExtensionStr() const override;
 
   // OpenGLDriver
-  void _initializePlatform(uint32_t startGpu);
-  void _createResourceManager(DeviceContextShPtr deviceCtxPtr);
-  void _initExtensionsAndCapabilities();
-  bool _supportsGLExtension(const std::string& extension) const;
-  bool _supportsSpirvExtension(const std::string& extension) const;
+  void initializePlatform();
+  void createResourceManager(DeviceContextShPtr device_context);
+  void initExtensionsAndCapabilities();
+  bool supportsGLExtension(const std::string& extension) const;
+  bool supportsSpirvExtension(const std::string& extension) const;
 
-  std::set<std::string> _supportedGLExtensions;
-  std::set<std::string> _supportedSpirvExtensions;
-  std::set<DriverCapability> _driverCapabilities;
-  std::string _shaderExtensionStr;
+  std::set<std::string> supported_gl_extensions_;
+  std::set<std::string> supported_spirv_extensions_;
+  std::set<DriverCapability> driver_capabilities_;
+  std::string shader_extension_str_;
 
-  // Keep Egl specifics in a separate platform class
-  std::unique_ptr<EglPlatform> _platformPtr;
+  std::unique_ptr<EglPlatform> platform_;
 };
 }  // namespace GL
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_GL_BASEGLDRIVER_H_

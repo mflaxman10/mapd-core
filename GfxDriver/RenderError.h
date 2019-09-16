@@ -1,11 +1,11 @@
-#ifndef RENDERER_ERROR_H_
-#define RENDERER_ERROR_H_
+#pragma once
 
-#include "Shared/Logger.h"
-
-#include <boost/filesystem.hpp>
 #include <stdexcept>
 #include <string>
+
+#include <boost/filesystem.hpp>
+
+#include "Shared/Logger.h"
 
 namespace filesys =
     boost::filesystem;  // TODO(croot): change this to std::filesystem when we go C++17
@@ -110,5 +110,3 @@ inline std::exception_ptr buildAndLogRenderError(const std::string& file,
 
 #define THROW_RUNTIME_EX_NO_LOG(errstr) \
   throw ::GfxDriver::RenderError(__FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errstr);
-
-#endif  // RENDERER_ERROR_H_

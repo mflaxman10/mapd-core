@@ -3,8 +3,6 @@
 #include <CudaMgr/CudaMgr.h>
 #include <GfxDriver/DeviceContext.h>
 #include <GfxDriver/DriverInstance.h>
-#include <GfxDriver/Settings/RendererSettings.h>
-#include <GfxDriver/Settings/WindowSettings.h>
 
 #include "QueryRenderManager.h"
 #include "QueryRendererContext.h"
@@ -73,18 +71,12 @@ void GlobalRenderContext::init(GfxDriver::DriverInstance& gfxDriver) {
     return;
   }
 
-  using WindowSettings = ::GfxDriver::Settings::WindowSettings;
-  using RendererSettings = ::GfxDriver::Settings::RendererSettings;
-  using IntSetting = ::GfxDriver::Settings::IntSetting;
-  using StrSetting = ::GfxDriver::Settings::StrSetting;
-  using IntConstant = ::GfxDriver::Settings::IntConstant;
-
   auto cuda_mgr = render_mgr_.getCudaMgr();
 
 #ifdef HAVE_CUDA
   CHECK(cuda_mgr);
   uint32_t cuda_device_count;
-  std::vector<CUdevice> cuda_devices(GfxDriver::maxRenderDevices);
+  std::vector<CUdevice> cuda_devices(GfxDriver::g_max_num_render_devices);
 #endif
 
   int32_t max_num_gpus = static_cast<int32_t>(gfxDriver.getNumGpus());
@@ -116,32 +108,14 @@ void GlobalRenderContext::init(GfxDriver::DriverInstance& gfxDriver) {
             ", num GL devices: " + std::to_string(num_gpus_));
   }
 
-  const auto default_width = getDefaultWidth();
-  const auto default_height = getDefaultHeight();
-
-  // setup the window settings
-  WindowSettings window_settings;
-  window_settings.setViewport(0, 0, default_width, default_height);
-
-  // use a pbuffer as the draw type. This will essentiall create an offline window
-  // that isn't dependent on a window server.
-  window_settings.setIntSetting(IntSetting::DRAWABLE_TYPE, IntConstant::PBUFFER);
-  std::string window_name = "QueryRenderer on GPU ";
-
-  // create renderer settings that will be compatible with the window's settings.
-  RendererSettings renderer_settings(window_settings);
-
   uint32_t end_device = start_gpu_ + num_gpus_;
   uint32_t start_device = start_gpu_;
 
   for (uint32_t i = start_device; i < end_device; ++i) {
     DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
-    window_settings.setStrSetting(StrSetting::NAME, window_name + std::to_string(i));
-    renderer_settings.setIntSetting(IntSetting::GPU_ID, i);
     auto itr = gpu_data_map_.insert(std::make_unique<RootPerGpuData>(
-        gfxDriver.createDeviceContext(window_settings, renderer_settings, shader_mgr_),
-        shader_mgr_));
+        gfxDriver.createDeviceContext(i, shader_mgr_), shader_mgr_));
 
     auto& device_context = itr.first->get()->getDeviceContext();
     ctx_guard.activate(&device_context);
@@ -149,7 +123,7 @@ void GlobalRenderContext::init(GfxDriver::DriverInstance& gfxDriver) {
 #if defined(HAVE_CUDA) && defined(MAPDGL)
     cuGLGetDevices(&cuda_device_count,
                    &cuda_devices[0],
-                   ::GfxDriver::maxRenderDevices,
+                   ::GfxDriver::g_max_num_render_devices,
                    CU_GL_DEVICE_LIST_ALL);
     CHECK(cuda_device_count == 1) << "Expected 1 compatible cuda device for gl context "
                                   << i << " but got " << cuda_device_count;

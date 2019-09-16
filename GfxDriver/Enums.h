@@ -1,5 +1,4 @@
-#ifndef GFXDRIVER_ENUMS_H
-#define GFXDRIVER_ENUMS_H
+#pragma once
 
 #include <cstdint>
 #include <string>
@@ -193,5 +192,3 @@ std::ostream& operator<<(std::ostream& os, const ShaderBlockLayoutType value);
 std::ostream& operator<<(std::ostream& os, const ShaderBlockStorageQualifierType value);
 
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_ENUMS_H

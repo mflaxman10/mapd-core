@@ -3,42 +3,39 @@
 #include <mutex>
 #include <vector>
 
+#include <boost/noncopyable.hpp>
+
 #include "GfxDriver/Colors/Types.h"
 #include "GfxDriver/Enums.h"
-#include "GfxDriver/Settings/RendererSettings.h"
-#include "GfxDriver/Settings/WindowSettings.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
 #include "GfxDriver/Types.h"
 
 namespace GfxDriver {
-
-using Settings::RendererSettings;
 
 class DeviceContext {
  public:
   // TODO(scb): Since Vulkan doesn't have any persistent state, it doesn't require the
   // same sort of activation / guard behavior. Ultimately this will need to be pushed
   // down into the GL layer, but that's not feasible yet.
-  class ContextGuard {
+  class ContextGuard : boost::noncopyable {
    public:
-    explicit ContextGuard(const DeviceContext* deviceCtx, bool doRestoreOnDelete = false);
+    explicit ContextGuard(const DeviceContext* devic_context,
+                          bool do_restore_on_delete = false);
+    ContextGuard() = delete;
     ~ContextGuard();
 
     // activate a different context but don't change any other state. Allows
     // sequential activation of multiple contexts while returning to the initial
     // construction state.
-    void activate(const DeviceContext* deviceCtx);
-
-    ContextGuard() = delete;
-    ContextGuard(const ContextGuard&) = delete;
-    ContextGuard& operator=(const ContextGuard&) = delete;
+    void activate(const DeviceContext* device_context);
 
    private:
-    const DeviceContext* _prevDeviceCtx = nullptr;
-    bool _doRestoreOnDelete = false;
+    const DeviceContext* prev_device_context_ = nullptr;
+    bool do_restore_on_delete_ = false;
   };
 
-  explicit DeviceContext(const BaseDriver& driver, const RendererSettings& settings);
+  explicit DeviceContext(const BaseDriver& driver, const DeviceId gpu_id);
+  DeviceContext() = delete;
   virtual ~DeviceContext();
 
   virtual DeviceId getGpuId() const = 0;
@@ -54,7 +51,6 @@ class DeviceContext {
   const bool queryDriverCapability(const DriverCapability flag) const;
 
   // TODO(scb): Move these to a rasterizer state controlling class
-  virtual void setClearColor(const ColorRGBA& color) const = 0;
   virtual void setClearColor(const std::array<float, 4>& color) const = 0;
   virtual void setClearColor(const float r,
                              const float g,
@@ -66,23 +62,18 @@ class DeviceContext {
   virtual void clearDepth() const = 0;
   virtual void clearAll() const = 0;
 
-  DeviceContext() = delete;
-  DeviceContext(const DeviceContext&) = delete;
-  DeviceContext& operator=(const DeviceContext&) = delete;
-
  protected:
   const BaseDriver& driver_;
-  RendererSettings _settings;
 
-  void _makeActiveOnCurrentThread();
+  void makeActiveOnCurrentThread();
 
   virtual void makeActiveOnCurrentThreadImpl() = 0;
   virtual void makeInactiveImpl() = 0;
 
  private:
-  static std::mutex _currDeviceCtxMutex;
+  static std::mutex device_context_mutex_;
 
-  virtual void _createResourceManager(const ShaderManager& shaderMgr) = 0;
+  virtual void createResourceManager(const ShaderManager& shader_mgr) = 0;
 
   friend class BaseDriver;
   friend class DriverInstance;

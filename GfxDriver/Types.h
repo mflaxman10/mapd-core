@@ -1,10 +1,9 @@
-#ifndef GFXDRIVER_TYPES_H
-#define GFXDRIVER_TYPES_H
+#pragma once
 
 #include <limits>
 #include <memory>
 
-#include "Enums.h"
+#include "GfxDriver/Enums.h"
 
 namespace GfxDriver {
 
@@ -243,5 +242,3 @@ std::string to_string(const UniqueResourceId& id);
  */
 
 std::ostream& operator<<(std::ostream& os, const GfxDriver::UniqueResourceId& value);
-
-#endif  // GFXDRIVER_TYPES_H

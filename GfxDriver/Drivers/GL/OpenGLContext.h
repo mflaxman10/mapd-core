@@ -19,7 +19,7 @@ namespace GL {
 
 class OpenGLContext : public DeviceContext {
  public:
-  OpenGLContext(const BaseDriver& driver, const RendererSettings& settings);
+  OpenGLContext(const BaseDriver& driver, DeviceId gpu_id);
   ~OpenGLContext() override;
 
   // TODO(scb) - this function will strip away the constness and perform the
@@ -27,7 +27,7 @@ class OpenGLContext : public DeviceContext {
   // This is TEMPORARY while work on finishing up the abstraction of the GfxDriver
   // layer. It serves as an easy function to search for to locate all the places
   // where we need to do this conversion, instead of having the casting scattered around
-  static OpenGLContext* getGLFromDevice(const DeviceContext& deviceContext);
+  static OpenGLContext* getGLFromDevice(const DeviceContext& device_context);
 
   // DeviceContext
   //
@@ -63,8 +63,6 @@ class OpenGLContext : public DeviceContext {
   // or leading to functions that should be in a command list. Break this up into
   // a rasterizer state class for the fixed function raster bits (viewport, blending),
   // and command submission (draw calls, binding, etc).
-
-  void setClearColor(const ColorRGBA& color) const final;
   void setClearColor(const std::array<float, 4>& color) const final;
   void setClearColor(const float r,
                      const float g,
@@ -72,26 +70,18 @@ class OpenGLContext : public DeviceContext {
                      const float a) const final;
   void setClearDepth(const float depth) const final;
 
-  void clearColorAttachment(const ColorRGBA& color, int32_t drawBufferId = 0);
-  void clearColorAttachment(const std::array<int32_t, 4>& values,
-                            int32_t drawBufferId = 0);
-  void clearColorAttachment(const std::array<uint32_t, 4>& values,
-                            int32_t drawBufferId = 0);
-  void clearColorAttachment(const std::array<float, 4>& values, int32_t drawBufferId = 0);
-  void clearDepthAttachment(const float depth);
   void clearStencilAttachment(const int32_t stencil);
-  void clearDepthAndStencil(const float depth, const int32_t stencil);
 
   void clearColor() const final;
   void clearDepth() const final;
   void clearAll() const final;
 
-  void setColorMask(const bool writeRed,
-                    const bool writeGreen,
-                    const bool writeBlue,
-                    const bool writeAlpha,
-                    const int32_t drawBufferId = -1);
-  void setDepthMask(const bool writeDepth);
+  void setColorMask(const bool write_red,
+                    const bool write_green,
+                    const bool write_blue,
+                    const bool write_alpha,
+                    const int32_t draw_buffer_id = -1);
+  void setDepthMask(const bool write_depth);
 
   void setDepthFunc(const gl::GLenum func);
 
@@ -109,19 +99,19 @@ class OpenGLContext : public DeviceContext {
   void setBlendColor(const ColorRGBA& color);
   void setBlendColor(const std::array<float, 4>& color);
   void setBlendColor(const float r, const float g, const float b, const float a);
-  void setBlendFunc(const gl::GLenum srcFactor,
-                    const gl::GLenum dstFactor,
-                    const int32_t drawBufferId = -1);
-  void setBlendFuncSeparate(const gl::GLenum srcRGB,
-                            const gl::GLenum dstRGB,
-                            const gl::GLenum srcAlpha,
-                            const gl::GLenum dstAlpha,
-                            const int32_t drawBufferId = -1);
+  void setBlendFunc(const gl::GLenum src_factor,
+                    const gl::GLenum dst_factor,
+                    const int32_t draw_buffer_id = -1);
+  void setBlendFuncSeparate(const gl::GLenum src_rgb,
+                            const gl::GLenum dst_rgb,
+                            const gl::GLenum src_alpha,
+                            const gl::GLenum dst_alpha,
+                            const int32_t draw_buffer_id = -1);
 
-  void setBlendEquation(const gl::GLenum mode, const int32_t drawBufferId = -1);
-  void setBlendEquationSeparate(const gl::GLenum modeRGB,
-                                const gl::GLenum modeAlpha,
-                                const int32_t drawBufferId = -1);
+  void setBlendEquation(const gl::GLenum mode, const int32_t draw_buffer_id = -1);
+  void setBlendEquationSeparate(const gl::GLenum mode_rgb,
+                                const gl::GLenum mode_alpha,
+                                const int32_t draw_buffer_id = -1);
 
   void setStencilOp(const gl::GLenum sfail,
                     const gl::GLenum dpfail,
@@ -138,24 +128,21 @@ class OpenGLContext : public DeviceContext {
   void setStencilMask(const gl::GLuint mask);
   void setStencilMaskSeparate(const gl::GLenum face, const gl::GLuint mask);
 
-  void setLineWidth(const float lineWidth);
-  void setMinSampleShading(const float minSampleShading);
-
   void unbindAllTextureResources();
-  void bindTexture2d(const Texture2d* texRsrc);
-  void bindTexture2dArray(const Texture2dArray* texArrayRsrc);
-  void bindVertexBuffer(const Buffer* vboRsrc);
-  void bindFramebuffer(const Framebuffer* fboRsrc);
-  void bindShader(const Shader* shaderRsrc);  // DEPRECATE!
-  void bindVertexArray(const GLVertexArray* vaoRsrc);
-  void bindReadPixelBuffer(const Buffer* pboRsrc);
-  void bindWritePixelBuffer(const Buffer* pboRsrc);
-  void bindUniformBuffer(const Buffer* uboRsrc);
-  void bindIndexBuffer(const Buffer* uboRsrc);
-  void bindIndirectDrawBuffer(const Buffer* indirectRsrc);
-  void bindShaderStorageBuffer(const Buffer* ssboRsrc);
+  void bindTexture2d(const Texture2d* texture);
+  void bindTexture2dArray(const Texture2dArray* texture_array);
+  void bindVertexBuffer(const Buffer* vbo);
+  void bindFramebuffer(const Framebuffer* fbo);
+  void bindShader(const Shader* shader);  // DEPRECATE!
+  void bindVertexArray(const GLVertexArray* vao);
+  void bindReadPixelBuffer(const Buffer* pbo);
+  void bindWritePixelBuffer(const Buffer* pbo);
+  void bindUniformBuffer(const Buffer* ubo);
+  void bindIndexBuffer(const Buffer* ubo);
+  void bindIndirectDrawBuffer(const Buffer* indirect);
+  void bindShaderStorageBuffer(const Buffer* ssbo);
 
-  void bindMaterial(const MaterialUqPtr& shaderRsrc);
+  void bindMaterial(const MaterialUqPtr& shader);
 
   const Texture2d* getBoundTexture2d() const;
   bool hasBoundTexture2d() const;
@@ -199,44 +186,32 @@ class OpenGLContext : public DeviceContext {
   const Buffer* getBoundShaderStorageBuffer() const;
   bool hasBoundShaderStorageBuffer() const;
 
-  void drawVertexBuffers(const gl::GLenum primitiveMode,
-                         const uint32_t startIndex = 0,
-                         int32_t numItemsToDraw = -1,
-                         const GLBufferLayoutShPtr& layoutPtr = nullptr);
+  void drawVertexBuffers(const gl::GLenum primitive_mode,
+                         const uint32_t start_index = 0,
+                         int32_t num_items_to_draw = -1,
+                         const GLBufferLayoutShPtr& layout = nullptr);
 
-  void drawIndirectVertexBuffers(const gl::GLenum primitiveMode,
-                                 const uint32_t startIndex = 0,
-                                 int32_t numItemsToDraw = -1);
+  void drawIndirectVertexBuffers(const gl::GLenum primitive_mode,
+                                 const uint32_t start_index = 0,
+                                 int32_t num_items_to_draw = -1);
 
-  void drawInstancedVertexBuffers(const gl::GLenum primitiveMode,
-                                  const uint32_t startInstancedIndex = 0,
-                                  int32_t numItemsToDrawInstanced = -1,
-                                  const uint32_t startInstancesIndex = 0,
-                                  int32_t numInstances = -1);
+  void drawInstancedVertexBuffers(const gl::GLenum primitive_mode,
+                                  const uint32_t start_instanced_index = 0,
+                                  int32_t num_items_to_draw_instanced = -1,
+                                  const uint32_t start_instances_index = 0,
+                                  int32_t num_instances = -1);
 
-  void drawIndexBuffers(const gl::GLenum primitiveMode,
-                        const uint32_t startIndex = 0,
-                        int32_t numItemsToDraw = -1);
-  void drawIndirectIndexBuffers(const gl::GLenum primitiveMode,
-                                const uint32_t startIndex = 0,
-                                int32_t numItemsToDraw = -1);
+  void drawIndirectIndexBuffers(const gl::GLenum primitive_mode,
+                                const uint32_t start_index = 0,
+                                int32_t num_items_to_draw = -1);
 
-  void drawInstancedIndexBuffers(const gl::GLenum primitiveMode,
-                                 const uint32_t startInstancedIndex = 0,
-                                 int32_t numItemsToDrawInstanced = -1,
-                                 const uint32_t startInstancesIndex = 0,
-                                 int32_t numInstances = -1);
+  void drawInstancedIndexBuffers(const gl::GLenum primitive_mode,
+                                 const uint32_t start_instanced_index = 0,
+                                 int32_t num_items_to_draw_instanced = -1,
+                                 const uint32_t start_instances_index = 0,
+                                 int32_t num_instances = -1);
 
   void drawFullscreenQuad();
-
-  void getReadFramebufferPixels(const gl::GLenum attachment,
-                                const uint32_t startx,
-                                const uint32_t starty,
-                                const uint32_t width,
-                                const uint32_t height,
-                                const gl::GLenum format,
-                                const gl::GLenum type,
-                                gl::GLvoid* data);
 
   // flush pending command buffers to make sure they're on the gpu
   void flush();
@@ -244,29 +219,26 @@ class OpenGLContext : public DeviceContext {
   // force completion on current thread, for timing purposes
   void finish();
 
-  // debugging
-  void enableDebugging(gl::GLDEBUGPROC callback, void* userParam, bool synchronous);
-
   // profiling
   void enableProfiling();
   GLProfilerShPtr getProfiler();
 
  protected:
-  void _cleanupResources();
+  void cleanupResources();
 
-  GLResourceManagerUqPtr _glRsrcMgrPtr;
-  GLProfilerShPtr _glProfilerPtr;
+  GLResourceManagerUqPtr gl_resource_mgr_;
+  GLProfilerShPtr gl_profiler_;
 
  private:
   template <typename T>
   struct TypeToGLGetSelector {};
 
-  void _createResourceManager(const ShaderManager& shaderMgr) final;
+  void createResourceManager(const ShaderManager& shader_mgr) final;
 
-  GLBindState _bindState;
+  GLBindState bind_state_;
 
   // empty VAO to use for full-screen quads
-  gl::GLuint _emptyVAO = 0;
+  gl::GLuint empty_vao_ = 0;
 };
 
 // specializations

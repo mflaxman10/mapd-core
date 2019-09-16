@@ -1,3 +1,5 @@
+#include "GfxDriver/Drivers/GL/OpenGLDriver.h"
+
 #include <array>
 #include <string>
 
@@ -5,25 +7,22 @@
 #include <glbinding/gl/extension.h>
 #include <glbinding/gl/gl.h>
 
-#include "Shared/scope.h"
-
 #include "GfxDriver/DeviceContext.h"
-
-#include "MapDGL.h"
-#include "OpenGLDriver.h"
-#include "Resources/GLBufferLayout.h"
-#include "TypeGL.h"
-#include "Types.h"
-#include "egl/EglPlatform.h"
+#include "GfxDriver/Drivers/GL/MapDGL.h"
+#include "GfxDriver/Drivers/GL/Resources/GLBufferLayout.h"
+#include "GfxDriver/Drivers/GL/TypeGL.h"
+#include "GfxDriver/Drivers/GL/Types.h"
+#include "GfxDriver/Drivers/GL/egl/EglPlatform.h"
+#include "Shared/scope.h"
 
 using namespace gl;
 
 namespace GfxDriver {
 namespace GL {
 
-struct extensionCapability {
+struct ExtensionCapability {
   DriverCapability capability;
-  std::vector<std::string> extList;
+  std::vector<std::string> extensions;
 };
 
 // TODO: Decide if we are going to exclusively use UUID pairing with Cuda (dropping
@@ -31,7 +30,7 @@ struct extensionCapability {
 // EXT_memory_object extension to the required extensions vector
 
 // clang-format off
-const std::vector<extensionCapability> extensionCapabilities{
+static const std::vector<ExtensionCapability> g_extension_capabilities{
     {DriverCapability::kSpirV, {"GL_ARB_gl_spirv", "GL_ARB_spirv_extensions"}},
     {DriverCapability::kDeviceUUID, {"GL_EXT_memory_object"}},
     {DriverCapability::kNoError, {"GL_KHR_no_error"}},
@@ -47,17 +46,17 @@ std::vector<std::string> getRequiredExtensions() {
 }
 }  // namespace
 
-OpenGLDriver::OpenGLDriver(uint32_t startGpu) {
-  _platformPtr = std::make_unique<EglPlatform>();
-  CHECK(_platformPtr);
-  _initializePlatform(startGpu);
+OpenGLDriver::OpenGLDriver() {
+  platform_ = std::make_unique<EglPlatform>();
+  CHECK(platform_);
+  initializePlatform();
   GLBaseBufferLayout::initializeAttributeTypes();
 }
 
 OpenGLDriver::~OpenGLDriver() {}
 
-void OpenGLDriver::_initializePlatform(uint32_t startGpu) {
-  _platformPtr->enumerateDevices([this] {
+void OpenGLDriver::initializePlatform() {
+  platform_->enumerateDevices([this] {
     const char* opengl_version =
         (const char*)MAPD_CHECK_GL_ERROR(glGetString(GL_VERSION));
     if (opengl_version) {
@@ -69,72 +68,70 @@ void OpenGLDriver::_initializePlatform(uint32_t startGpu) {
 
       LOG(INFO) << "OpenGL Version: " << major << "." << minor;
 
-      _initExtensionsAndCapabilities();
+      initExtensionsAndCapabilities();
     }
   });
 }
 
 bool OpenGLDriver::queryCapability(const DriverCapability cap) const {
-  return _driverCapabilities.find(cap) != _driverCapabilities.end();
+  return driver_capabilities_.find(cap) != driver_capabilities_.end();
 }
 
 uint32_t OpenGLDriver::getNumGpus() const {
-  return _platformPtr->getNumGpus();
+  return platform_->getNumGpus();
 }
 
-bool OpenGLDriver::_supportsGLExtension(const std::string& extStr) const {
-  return _supportedGLExtensions.find(extStr) != _supportedGLExtensions.end();
+bool OpenGLDriver::supportsGLExtension(const std::string& extension) const {
+  return supported_gl_extensions_.find(extension) != supported_gl_extensions_.end();
 }
 
-bool OpenGLDriver::_supportsSpirvExtension(const std::string& extStr) const {
-  return _supportedSpirvExtensions.find(extStr) != _supportedSpirvExtensions.end();
+bool OpenGLDriver::supportsSpirvExtension(const std::string& extension) const {
+  return supported_spirv_extensions_.find(extension) != supported_spirv_extensions_.end();
 }
 
-DeviceContextUqPtr OpenGLDriver::_createDeviceContext(
-    const BaseDriver& driver,
-    const Settings::WindowSettings& windowSettings,
-    const Settings::RendererSettings& rendererSettings) {
-  return _platformPtr->createDeviceContext(driver, windowSettings, rendererSettings);
+DeviceContextUqPtr OpenGLDriver::createDeviceContext(const BaseDriver& driver,
+                                                     const DeviceId gpu_id) {
+  return platform_->createDeviceContext(driver, gpu_id);
 }
 
-void OpenGLDriver::_initExtensionsAndCapabilities() {
+void OpenGLDriver::initExtensionsAndCapabilities() {
   // An openGL context must be active before calling this function.
   // We perform this checking while enumerating devices with the default 'init'
   // eglcontext.
-  _supportedGLExtensions.clear();
+  supported_gl_extensions_.clear();
   GLint num_extensions = 0;
   MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_NUM_EXTENSIONS, &num_extensions));
   for (GLint i = 0; i < num_extensions; ++i) {
-    _supportedGLExtensions.emplace(
+    supported_gl_extensions_.emplace(
         (const char*)MAPD_CHECK_GL_ERROR(glGetStringi(GL_EXTENSIONS, i)));
   }
 
   for (const auto& extension : getRequiredExtensions()) {
     RUNTIME_EX_ASSERT(
-        _supportsGLExtension(extension),
+        supportsGLExtension(extension),
         "Cannot initialize OpenGL. Extension \"" + extension + "\" is required.");
   }
 
-  for (const auto ext_cap : extensionCapabilities) {
+  for (const auto ext_cap : g_extension_capabilities) {
     bool is_supported = true;
-    for (const auto extension : ext_cap.extList) {
-      if (!_supportsGLExtension(extension)) {
+    for (const auto extension : ext_cap.extensions) {
+      if (!supportsGLExtension(extension)) {
         is_supported = false;
         break;
       }
     }
     if (is_supported) {
-      _driverCapabilities.insert(ext_cap.capability);
+      driver_capabilities_.insert(ext_cap.capability);
     }
   }
 
   // Gather spir-v extension list if available
   if (queryCapability(DriverCapability::kSpirV)) {
-    _supportedSpirvExtensions.clear();
+    supported_spirv_extensions_.clear();
     GLint num_spirv_extensions;
     MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_NUM_SPIR_V_EXTENSIONS, &num_spirv_extensions));
     for (GLint i = 0; i < num_spirv_extensions; ++i) {
-      _supportedSpirvExtensions.emplace(
+      supported_spirv_extensions_.emplace(
           (const char*)MAPD_CHECK_GL_ERROR(glGetStringi(GL_SPIR_V_EXTENSIONS, i)));
     }
   } else {
@@ -145,27 +142,27 @@ void OpenGLDriver::_initExtensionsAndCapabilities() {
   }
 
   // Build the extension string to prepend to the GLSL shaders
-  if (_supportsGLExtension("GL_NV_gpu_shader5")) {
-    _shaderExtensionStr =
+  if (supportsGLExtension("GL_NV_gpu_shader5")) {
+    shader_extension_str_ =
         "#extension GL_NV_gpu_shader5 : enable\n#define EXT_GL_NV_gpu_shader5 1\n";
-  } else if (_supportsGLExtension("GL_ARB_gpu_shader5") &&
-             _supportsGLExtension("GL_ARB_gpu_shader_int64")) {
-    _shaderExtensionStr =
+  } else if (supportsGLExtension("GL_ARB_gpu_shader5") &&
+             supportsGLExtension("GL_ARB_gpu_shader_int64")) {
+    shader_extension_str_ =
         "#extension GL_ARB_gpu_shader5 : enable\n#extension GL_ARB_gpu_shader_int64 : "
         "enable\n#define EXT_GL_ARB_gpu_shader5 1\n";
-  } else if (_supportsGLExtension("GL_AMD_gpu_shader_int64")) {
-    _shaderExtensionStr =
+  } else if (supportsGLExtension("GL_AMD_gpu_shader_int64")) {
+    shader_extension_str_ =
         "#extension GL_AMD_gpu_shader_int64 : enable\n#define "
         "EXT_GL_AMD_gpu_shader_int64 1\n";
   }
 }
 
-std::string OpenGLDriver::_getShaderTypeDefinesMacro() const {
+std::string OpenGLDriver::getShaderTypeDefinesMacro() const {
   // creates all the macros for the GL types to be used
   // in shaders that need pre-processing of types in #if/#elif
   // This must be called with a gl context active
   // NOTE: can't use GL_ as the prefix as those are considered
-  // reserved words, so using _GL_ as the prefix
+  // reserved words
 
   std::string rtn =
       ""
@@ -255,8 +252,8 @@ std::string OpenGLDriver::_getShaderTypeDefinesMacro() const {
   return rtn + "\n";
 }
 
-std::string OpenGLDriver::_getShaderExtensionStr() const {
-  return _shaderExtensionStr;
+std::string OpenGLDriver::getShaderExtensionStr() const {
+  return shader_extension_str_;
 }
 
 }  // namespace GL

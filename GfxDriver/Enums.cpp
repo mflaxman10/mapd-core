@@ -1,5 +1,6 @@
-#include "Enums.h"
-#include "RenderError.h"
+#include "GfxDriver/Enums.h"
+
+#include "GfxDriver/RenderError.h"
 #include "Shared/Logger.h"
 
 namespace GfxDriver {

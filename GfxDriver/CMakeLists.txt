@@ -5,12 +5,7 @@ set(GFXDRIVER_SOURCES
   DriverInstance.cpp
   DeviceContext.cpp
   Enums.cpp
-  Types.cpp
-  Settings/BaseSettings.cpp
-  Settings/IntSettings.cpp
-  Settings/RendererSettings.cpp
-  Settings/StrSettings.cpp
-  Settings/WindowSettings.cpp)
+  Types.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
   Resources/AttachmentManager.cpp

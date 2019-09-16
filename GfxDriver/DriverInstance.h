@@ -1,22 +1,21 @@
-#ifndef GFXDRIVER_DRIVERINSTANCE_H_
-#define GFXDRIVER_DRIVERINSTANCE_H_
-
-#include "Enums.h"
-#include "Types.h"
-
-#include "Settings/Types.h"
-#include "ShaderCompiler/Types.h"
+#pragma once
 
 #include <cstdint>
 #include <string>
 #include <thread>
+
+#include <boost/noncopyable.hpp>
+
+#include "GfxDriver/Enums.h"
+#include "GfxDriver/ShaderCompiler/Types.h"
+#include "GfxDriver/Types.h"
 
 namespace GfxDriver {
 
 /**
  * Maximum number of render devices currently supported by the GfxDriver api.
  * */
-const uint32_t maxRenderDevices = 32;
+constexpr uint32_t g_max_num_render_devices = 32;
 
 /**
  * Public interface for selecting and configuring the graphics driver,
@@ -26,45 +25,37 @@ const uint32_t maxRenderDevices = 32;
  *
  * The concrete DriverInstance acts as a public fascade on private implementation classes.
  */
-class DriverInstance {
+class DriverInstance : boost::noncopyable {
  public:
-  explicit DriverInstance(DriverType type, uint32_t startGpu);
+  explicit DriverInstance(DriverType type);
+  DriverInstance() = delete;
   ~DriverInstance();
 
   uint32_t getNumGpus() const;
-  bool queryCapability(DriverCapability cap) const;
+  bool queryCapability(DriverCapability capability) const;
   std::string getName() const;
 
   //! Initialize driver specific builtins in the ShaderManager
-  void initShaderManager(ShaderManager& shaderMgr) const;
+  void initShaderManager(ShaderManager& shader_mgr) const;
 
   //! Configure device for rendering.
-  DeviceContextUqPtr createDeviceContext(
-      const Settings::WindowSettings& windowSettings,
-      const Settings::RendererSettings& rendererSettings,
-      const ShaderManager& shaderMgr);
-
-  DriverInstance() = delete;
-  DriverInstance(const DriverInstance&) = delete;
-  DriverInstance& operator=(const DriverInstance&) = delete;
+  DeviceContextUqPtr createDeviceContext(const DeviceId gpu_id,
+                                         const ShaderManager& shader_mgr);
 
  private:
-  static const std::thread::id _mainThread;
+  static const std::thread::id main_thread_id_;
 
-  BaseDriverUqPtr _driverPtr;
+  BaseDriverUqPtr driver_;
 };
 
 /**
  * Base class for Driver implementations. Implementations are private to
  * the GfxDriver library and instantiated by the DriverInstance public class.
  * */
-class BaseDriver {
+class BaseDriver : boost::noncopyable {
  public:
   BaseDriver() = default;
   virtual ~BaseDriver() = default;
-
-  BaseDriver(const BaseDriver&) = delete;
-  BaseDriver& operator=(const BaseDriver&) = delete;
 
   /**
    * Methods in the public scope are primarily for access by created DeviceContexts
@@ -73,21 +64,17 @@ class BaseDriver {
    * */
   virtual std::string getName() const = 0;
 
-  virtual bool queryCapability(const DriverCapability cap) const = 0;
+  virtual bool queryCapability(const DriverCapability capability) const = 0;
   virtual uint32_t getNumGpus() const = 0;
 
  private:
-  virtual DeviceContextUqPtr _createDeviceContext(
-      const BaseDriver& driver,
-      const Settings::WindowSettings& windowSettings,
-      const Settings::RendererSettings& rendererSettings) = 0;
+  virtual DeviceContextUqPtr createDeviceContext(const BaseDriver& driver,
+                                                 const DeviceId gpu_id) = 0;
 
-  virtual std::string _getShaderTypeDefinesMacro() const = 0;
-  virtual std::string _getShaderExtensionStr() const = 0;
+  virtual std::string getShaderTypeDefinesMacro() const = 0;
+  virtual std::string getShaderExtensionStr() const = 0;
 
   friend class DriverInstance;
 };
 
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_DRIVERINSTANCE_H_

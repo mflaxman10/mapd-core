@@ -11,18 +11,6 @@ VulkanPrimitiveAssembly::~VulkanPrimitiveAssembly() {
   shutdown();
 }
 
-void VulkanPrimitiveAssembly::initialize(
-    const std::string& resourceTrackingString,
-    const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-    Buffer* iboPtr) {}
-
-void VulkanPrimitiveAssembly::initialize(
-    const std::string& resourceTrackingString,
-    const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
-    const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
-    const uint32_t numInstancesPerAttr,
-    Buffer* instancedIboPtr) {}
-
 void VulkanPrimitiveAssembly::shutdown() {}
 
 uint32_t VulkanPrimitiveAssembly::numVertices() const {

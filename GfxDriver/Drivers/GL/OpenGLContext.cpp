@@ -23,24 +23,20 @@ using namespace gl;
 namespace GfxDriver {
 namespace GL {
 
-OpenGLContext* OpenGLContext::getGLFromDevice(const DeviceContext& deviceContext) {
-  return const_cast<OpenGLContext*>(dynamic_cast<const OpenGLContext*>(&deviceContext));
+OpenGLContext* OpenGLContext::getGLFromDevice(const DeviceContext& device_context) {
+  return const_cast<OpenGLContext*>(dynamic_cast<const OpenGLContext*>(&device_context));
 }
 
-OpenGLContext::OpenGLContext(const BaseDriver& driver, const RendererSettings& settings)
-    : DeviceContext(driver, settings), _bindState() {}
+OpenGLContext::OpenGLContext(const BaseDriver& driver, DeviceId gpu_id)
+    : DeviceContext(driver, gpu_id), bind_state_() {}
 
 OpenGLContext::~OpenGLContext() {}
 
 ResourceManager& OpenGLContext::getResourceManager() const {
   RUNTIME_EX_ASSERT(
-      _glRsrcMgrPtr != nullptr,
+      gl_resource_mgr_ != nullptr,
       "OpenGLContext has not been properly created. Cannot get resource manager.");
-  return *_glRsrcMgrPtr;
-}
-
-void OpenGLContext::setClearColor(const ColorRGBA& color) const {
-  setClearColor(color.r(), color.g(), color.b(), color.a());
+  return *gl_resource_mgr_;
 }
 
 void OpenGLContext::setClearColor(const std::array<float, 4>& color) const {
@@ -58,36 +54,8 @@ void OpenGLContext::setClearDepth(const float depth) const {
   MAPD_CHECK_GL_ERROR(glClearDepthf(depth));
 }
 
-void OpenGLContext::clearColorAttachment(const ColorRGBA& color,
-                                         const int32_t drawBufferId) {
-  clearColorAttachment(color.getColorArray(), drawBufferId);
-}
-
-void OpenGLContext::clearColorAttachment(const std::array<int, 4>& values,
-                                         const int32_t drawBufferId) {
-  MAPD_CHECK_GL_ERROR(glClearBufferiv(GL_COLOR, drawBufferId, &values[0]));
-}
-
-void OpenGLContext::clearColorAttachment(const std::array<unsigned, 4>& values,
-                                         const int32_t drawBufferId) {
-  MAPD_CHECK_GL_ERROR(glClearBufferuiv(GL_COLOR, drawBufferId, &values[0]));
-}
-
-void OpenGLContext::clearColorAttachment(const std::array<float, 4>& values,
-                                         const int32_t drawBufferId) {
-  MAPD_CHECK_GL_ERROR(glClearBufferfv(GL_COLOR, drawBufferId, &values[0]));
-}
-
-void OpenGLContext::clearDepthAttachment(const float depth) {
-  MAPD_CHECK_GL_ERROR(glClearBufferfv(GL_DEPTH, 0, &depth));
-}
-
 void OpenGLContext::clearStencilAttachment(const int32_t stencil) {
   MAPD_CHECK_GL_ERROR(glClearBufferiv(GL_STENCIL, 0, &stencil));
-}
-
-void OpenGLContext::clearDepthAndStencil(const float depth, const int32_t stencil) {
-  MAPD_CHECK_GL_ERROR(glClearBufferfi(GL_DEPTH_STENCIL, 0, depth, stencil));
 }
 
 void OpenGLContext::clearColor() const {
@@ -103,21 +71,21 @@ void OpenGLContext::clearAll() const {
       glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT));
 }
 
-void OpenGLContext::setColorMask(const bool writeRed,
-                                 const bool writeGreen,
-                                 const bool writeBlue,
-                                 const bool writeAlpha,
-                                 const int32_t drawBufferId) {
-  if (drawBufferId >= 0) {
+void OpenGLContext::setColorMask(const bool write_red,
+                                 const bool write_green,
+                                 const bool write_blue,
+                                 const bool write_alpha,
+                                 const int32_t draw_buffer_id) {
+  if (draw_buffer_id >= 0) {
     MAPD_CHECK_GL_ERROR(
-        glColorMaski(drawBufferId, writeRed, writeGreen, writeBlue, writeAlpha));
+        glColorMaski(draw_buffer_id, write_red, write_green, write_blue, write_alpha));
   } else {
-    MAPD_CHECK_GL_ERROR(glColorMask(writeRed, writeGreen, writeBlue, writeAlpha));
+    MAPD_CHECK_GL_ERROR(glColorMask(write_red, write_green, write_blue, write_alpha));
   }
 }
 
-void OpenGLContext::setDepthMask(const bool writeDepth) {
-  MAPD_CHECK_GL_ERROR(glDepthMask(writeDepth));
+void OpenGLContext::setDepthMask(const bool write_depth) {
+  MAPD_CHECK_GL_ERROR(glDepthMask(write_depth));
 }
 
 void OpenGLContext::setDepthFunc(const GLenum func) {
@@ -178,44 +146,44 @@ void OpenGLContext::setBlendColor(const float r,
   MAPD_CHECK_GL_ERROR(glBlendColor(r, g, b, a));
 }
 
-void OpenGLContext::setBlendFunc(const GLenum srcFactor,
-                                 const GLenum dstFactor,
-                                 const int32_t drawBufferId) {
-  if (drawBufferId >= 0) {
-    MAPD_CHECK_GL_ERROR(glBlendFunci(drawBufferId, srcFactor, dstFactor));
+void OpenGLContext::setBlendFunc(const GLenum src_factor,
+                                 const GLenum dst_factor,
+                                 const int32_t draw_buffer_id) {
+  if (draw_buffer_id >= 0) {
+    MAPD_CHECK_GL_ERROR(glBlendFunci(draw_buffer_id, src_factor, dst_factor));
   } else {
-    MAPD_CHECK_GL_ERROR(glBlendFunc(srcFactor, dstFactor));
+    MAPD_CHECK_GL_ERROR(glBlendFunc(src_factor, dst_factor));
   }
 }
 
-void OpenGLContext::setBlendFuncSeparate(const GLenum srcRGB,
-                                         const GLenum dstRGB,
-                                         const GLenum srcAlpha,
-                                         const GLenum dstAlpha,
-                                         const int32_t drawBufferId) {
-  if (drawBufferId >= 0) {
+void OpenGLContext::setBlendFuncSeparate(const GLenum src_rgb,
+                                         const GLenum dst_rgb,
+                                         const GLenum src_alpha,
+                                         const GLenum dst_alpha,
+                                         const int32_t draw_buffer_id) {
+  if (draw_buffer_id >= 0) {
     MAPD_CHECK_GL_ERROR(
-        glBlendFuncSeparatei(drawBufferId, srcRGB, dstRGB, srcAlpha, dstAlpha));
+        glBlendFuncSeparatei(draw_buffer_id, src_rgb, dst_rgb, src_alpha, dst_alpha));
   } else {
-    MAPD_CHECK_GL_ERROR(glBlendFuncSeparate(srcRGB, dstRGB, srcAlpha, dstAlpha));
+    MAPD_CHECK_GL_ERROR(glBlendFuncSeparate(src_rgb, dst_rgb, src_alpha, dst_alpha));
   }
 }
 
-void OpenGLContext::setBlendEquation(const GLenum mode, const int32_t drawBufferId) {
-  if (drawBufferId >= 0) {
-    MAPD_CHECK_GL_ERROR(glBlendEquationi(drawBufferId, mode));
+void OpenGLContext::setBlendEquation(const GLenum mode, const int32_t draw_buffer_id) {
+  if (draw_buffer_id >= 0) {
+    MAPD_CHECK_GL_ERROR(glBlendEquationi(draw_buffer_id, mode));
   } else {
     MAPD_CHECK_GL_ERROR(glBlendEquation(mode));
   }
 }
 
-void OpenGLContext::setBlendEquationSeparate(const GLenum modeRGB,
-                                             const GLenum modeAlpha,
-                                             const int32_t drawBufferId) {
-  if (drawBufferId >= 0) {
-    MAPD_CHECK_GL_ERROR(glBlendEquationSeparatei(drawBufferId, modeRGB, modeAlpha));
+void OpenGLContext::setBlendEquationSeparate(const GLenum mode_rgb,
+                                             const GLenum mode_alpha,
+                                             const int32_t draw_buffer_id) {
+  if (draw_buffer_id >= 0) {
+    MAPD_CHECK_GL_ERROR(glBlendEquationSeparatei(draw_buffer_id, mode_rgb, mode_alpha));
   } else {
-    MAPD_CHECK_GL_ERROR(glBlendEquationSeparate(modeRGB, modeAlpha));
+    MAPD_CHECK_GL_ERROR(glBlendEquationSeparate(mode_rgb, mode_alpha));
   }
 }
 
@@ -253,195 +221,187 @@ void OpenGLContext::setStencilMaskSeparate(const gl::GLenum face, const gl::GLui
   MAPD_CHECK_GL_ERROR(glStencilMaskSeparate(face, mask));
 }
 
-void OpenGLContext::setLineWidth(const float lineWidth) {
-  MAPD_CHECK_GL_ERROR(glLineWidth(lineWidth));
-}
-
-void OpenGLContext::setMinSampleShading(const float minSampleShading) {
-  MAPD_CHECK_GL_ERROR(glMinSampleShading(minSampleShading));
-}
-
 void OpenGLContext::unbindAllTextureResources() {
-  _bindState.unbindAllTextureResources();
+  bind_state_.unbindAllTextureResources();
 }
 
-void OpenGLContext::bindTexture2d(const Texture2d* texRsrc) {
-  _bindState.bindTexture2d(texRsrc);
+void OpenGLContext::bindTexture2d(const Texture2d* texture) {
+  bind_state_.bindTexture2d(texture);
 }
 
-void OpenGLContext::bindTexture2dArray(const Texture2dArray* texArrayRsrc) {
-  _bindState.bindTexture2dArray(texArrayRsrc);
+void OpenGLContext::bindTexture2dArray(const Texture2dArray* texture_array) {
+  bind_state_.bindTexture2dArray(texture_array);
 }
 
-void OpenGLContext::bindVertexBuffer(const Buffer* vboRsrc) {
-  _bindState.bindVertexBuffer(vboRsrc);
+void OpenGLContext::bindVertexBuffer(const Buffer* vbo) {
+  bind_state_.bindVertexBuffer(vbo);
 }
 
-void OpenGLContext::bindFramebuffer(const Framebuffer* fboRsrc) {
-  _bindState.bindFramebuffer(fboRsrc);
+void OpenGLContext::bindFramebuffer(const Framebuffer* fbo) {
+  bind_state_.bindFramebuffer(fbo);
 }
 
 // DEPRECATE!
 // should now only be called from GLRM::destroyShader with nullptr
-void OpenGLContext::bindShader(const Shader* shaderRsrc) {
-  CHECK(shaderRsrc == nullptr);
-  _bindState.bindShader(shaderRsrc);
+void OpenGLContext::bindShader(const Shader* shader) {
+  CHECK(shader == nullptr);
+  bind_state_.bindShader(shader);
 }
 
-void OpenGLContext::bindVertexArray(const GLVertexArray* vaoRsrc) {
-  _bindState.bindVertexArray(vaoRsrc);
+void OpenGLContext::bindVertexArray(const GLVertexArray* vao) {
+  bind_state_.bindVertexArray(vao);
 }
 
-void OpenGLContext::bindReadPixelBuffer(const Buffer* pboRsrc) {
-  _bindState.bindReadPixelBuffer(pboRsrc);
+void OpenGLContext::bindReadPixelBuffer(const Buffer* pbo) {
+  bind_state_.bindReadPixelBuffer(pbo);
 }
 
-void OpenGLContext::bindWritePixelBuffer(const Buffer* pboRsrc) {
-  _bindState.bindWritePixelBuffer(pboRsrc);
+void OpenGLContext::bindWritePixelBuffer(const Buffer* pbo) {
+  bind_state_.bindWritePixelBuffer(pbo);
 }
 
-void OpenGLContext::bindUniformBuffer(const Buffer* uboRsrc) {
-  _bindState.bindUniformBuffer(uboRsrc);
+void OpenGLContext::bindUniformBuffer(const Buffer* ubo) {
+  bind_state_.bindUniformBuffer(ubo);
 }
 
-void OpenGLContext::bindIndexBuffer(const Buffer* uboRsrc) {
-  _bindState.bindIndexBuffer(uboRsrc);
+void OpenGLContext::bindIndexBuffer(const Buffer* ubo) {
+  bind_state_.bindIndexBuffer(ubo);
 }
 
-void OpenGLContext::bindIndirectDrawBuffer(const Buffer* indirectRsrc) {
-  _bindState.bindIndirectDrawBuffer(indirectRsrc);
+void OpenGLContext::bindIndirectDrawBuffer(const Buffer* indirect) {
+  bind_state_.bindIndirectDrawBuffer(indirect);
 }
 
-void OpenGLContext::bindShaderStorageBuffer(const Buffer* ssboRsrc) {
-  _bindState.bindShaderStorageBuffer(ssboRsrc);
+void OpenGLContext::bindShaderStorageBuffer(const Buffer* ssbo) {
+  bind_state_.bindShaderStorageBuffer(ssbo);
 }
 
 const Texture2d* OpenGLContext::getBoundTexture2d() const {
-  return _bindState.getBoundTexture2d();
+  return bind_state_.getBoundTexture2d();
 }
 
 bool OpenGLContext::hasBoundTexture2d() const {
-  return _bindState.hasBoundTexture2d();
+  return bind_state_.hasBoundTexture2d();
 }
 
 const Texture2dArray* OpenGLContext::getBoundTexture2dArray() const {
-  return _bindState.getBoundTexture2dArray();
+  return bind_state_.getBoundTexture2dArray();
 }
 
 bool OpenGLContext::hasBoundTexture2dArray() const {
-  return _bindState.hasBoundTexture2dArray();
+  return bind_state_.hasBoundTexture2dArray();
 }
 
 const Buffer* OpenGLContext::getBoundVertexBuffer() const {
-  return _bindState.getBoundVertexBuffer();
+  return bind_state_.getBoundVertexBuffer();
 }
 
 bool OpenGLContext::hasBoundVertexBuffer() const {
-  return _bindState.hasBoundVertexBuffer();
+  return bind_state_.hasBoundVertexBuffer();
 }
 
 const Framebuffer* OpenGLContext::getBoundFramebuffer() const {
-  return _bindState.getBoundFramebuffer();
+  return bind_state_.getBoundFramebuffer();
 }
 
 bool OpenGLContext::hasBoundFramebuffer() const {
-  return _bindState.hasBoundFramebuffer();
+  return bind_state_.hasBoundFramebuffer();
 }
 
 const Shader* OpenGLContext::getBoundShader() const {
-  return _bindState.getBoundShader();
+  return bind_state_.getBoundShader();
 }
 
 bool OpenGLContext::hasBoundShader() const {
-  return _bindState.hasBoundShader();
+  return bind_state_.hasBoundShader();
 }
 
 const GLVertexArray* OpenGLContext::getBoundVertexArray() const {
-  return _bindState.getBoundVertexArray();
+  return bind_state_.getBoundVertexArray();
 }
 
 bool OpenGLContext::hasBoundVertexArray() const {
-  return _bindState.hasBoundVertexArray();
+  return bind_state_.hasBoundVertexArray();
 }
 
 const Buffer* OpenGLContext::getBoundReadPixelBuffer() const {
-  return _bindState.getBoundReadPixelBuffer();
+  return bind_state_.getBoundReadPixelBuffer();
 }
 
 bool OpenGLContext::hasBoundReadPixelBuffer() const {
-  return _bindState.hasBoundReadPixelBuffer();
+  return bind_state_.hasBoundReadPixelBuffer();
 }
 
 const Buffer* OpenGLContext::getBoundWritePixelBuffer() const {
-  return _bindState.getBoundWritePixelBuffer();
+  return bind_state_.getBoundWritePixelBuffer();
 }
 
 bool OpenGLContext::hasBoundWritePixelBuffer() const {
-  return _bindState.hasBoundWritePixelBuffer();
+  return bind_state_.hasBoundWritePixelBuffer();
 }
 
 const Buffer* OpenGLContext::getBoundUniformBuffer() const {
-  return _bindState.getBoundUniformBuffer();
+  return bind_state_.getBoundUniformBuffer();
 }
 
 bool OpenGLContext::hasBoundUniformBuffer() const {
-  return _bindState.hasBoundUniformBuffer();
+  return bind_state_.hasBoundUniformBuffer();
 }
 
 const Buffer* OpenGLContext::getBoundIndexBuffer() const {
-  return _bindState.getBoundIndexBuffer();
+  return bind_state_.getBoundIndexBuffer();
 }
 
 bool OpenGLContext::hasBoundIndexBuffer() const {
-  return _bindState.hasBoundIndexBuffer();
+  return bind_state_.hasBoundIndexBuffer();
 }
 
 const Buffer* OpenGLContext::getBoundIndirectDrawBuffer() const {
-  return _bindState.getBoundIndirectDrawBuffer();
+  return bind_state_.getBoundIndirectDrawBuffer();
 }
 
 bool OpenGLContext::hasBoundIndirectDrawBuffer() const {
-  return _bindState.hasBoundIndirectDrawBuffer();
+  return bind_state_.hasBoundIndirectDrawBuffer();
 }
 
 const Buffer* OpenGLContext::getBoundIndirectDrawVertexBuffer() const {
-  return _bindState.getBoundIndirectDrawVertexBuffer();
+  return bind_state_.getBoundIndirectDrawVertexBuffer();
 }
 
 bool OpenGLContext::hasBoundIndirectDrawVertexBuffer() const {
-  return _bindState.hasBoundIndirectDrawVertexBuffer();
+  return bind_state_.hasBoundIndirectDrawVertexBuffer();
 }
 
 const Buffer* OpenGLContext::getBoundIndirectDrawIndexBuffer() const {
-  return _bindState.getBoundIndirectDrawIndexBuffer();
+  return bind_state_.getBoundIndirectDrawIndexBuffer();
 }
 
 bool OpenGLContext::hasBoundIndirectDrawIndexBuffer() const {
-  return _bindState.hasBoundIndirectDrawIndexBuffer();
+  return bind_state_.hasBoundIndirectDrawIndexBuffer();
 }
 
 const Buffer* OpenGLContext::getBoundShaderStorageBuffer() const {
-  return _bindState.getBoundShaderStorageBuffer();
+  return bind_state_.getBoundShaderStorageBuffer();
 }
 
 bool OpenGLContext::hasBoundShaderStorageBuffer() const {
-  return _bindState.hasBoundShaderStorageBuffer();
+  return bind_state_.hasBoundShaderStorageBuffer();
 }
 
-void OpenGLContext::drawVertexBuffers(const GLenum primitiveMode,
-                                      const uint32_t startIndex,
-                                      int32_t numItemsToDraw,
-                                      const GLBufferLayoutShPtr& layoutPtr) {
-  auto boundVao = getBoundVertexArray();
-  auto boundVbo = getBoundVertexBuffer();
-  if (boundVao && boundVao->isUsable()) {
-    if (numItemsToDraw < 0) {
-      numItemsToDraw = boundVao->numVertices();
+void OpenGLContext::drawVertexBuffers(const GLenum primitive_mode,
+                                      const uint32_t start_index,
+                                      int32_t num_items_to_draw,
+                                      const GLBufferLayoutShPtr& layout) {
+  auto bound_vao = getBoundVertexArray();
+  auto bound_vbo = getBoundVertexBuffer();
+  if (bound_vao && bound_vao->isUsable()) {
+    if (num_items_to_draw < 0) {
+      num_items_to_draw = bound_vao->numVertices();
     }
-  } else if (boundVbo && boundVbo->isUsable()) {
-    if (numItemsToDraw < 0) {
-      numItemsToDraw =
-          static_cast<const GLVertexBuffer*>(boundVbo)->numVertices(layoutPtr);
+  } else if (bound_vbo && bound_vbo->isUsable()) {
+    if (num_items_to_draw < 0) {
+      num_items_to_draw =
+          static_cast<const GLVertexBuffer*>(bound_vbo)->numVertices(layout);
     }
   } else {
     RUNTIME_EX_ASSERT(
@@ -450,94 +410,65 @@ void OpenGLContext::drawVertexBuffers(const GLenum primitiveMode,
         "be bound to the renderer to draw vertices");
   }
 
-  MAPD_CHECK_GL_ERROR(glDrawArrays(primitiveMode, startIndex, numItemsToDraw));
+  MAPD_CHECK_GL_ERROR(glDrawArrays(primitive_mode, start_index, num_items_to_draw));
 }  // namespace GL
 
-void OpenGLContext::drawIndirectVertexBuffers(const GLenum primitiveMode,
-                                              const uint32_t startIndex,
-                                              int32_t numItemsToDraw) {
-  auto indirectBuffer =
+void OpenGLContext::drawIndirectVertexBuffers(const GLenum primitive_mode,
+                                              const uint32_t start_index,
+                                              int32_t num_items_to_draw) {
+  auto indirect_buffer =
       static_cast<const GLIndirectDrawVertexBuffer*>(getBoundIndirectDrawVertexBuffer());
-  CHECK(indirectBuffer != nullptr && (hasBoundVertexBuffer() || hasBoundVertexArray()));
+  CHECK(indirect_buffer != nullptr && (hasBoundVertexBuffer() || hasBoundVertexArray()));
 
-  if (numItemsToDraw < 0) {
-    numItemsToDraw = indirectBuffer->numItems();
+  if (num_items_to_draw < 0) {
+    num_items_to_draw = indirect_buffer->numItems();
   }
 
   MAPD_CHECK_GL_ERROR(glMultiDrawArraysIndirect(
-      primitiveMode,
-      BUFFER_OFFSET(startIndex * indirectBuffer->getStructByteSize()),
-      numItemsToDraw,
+      primitive_mode,
+      BUFFER_OFFSET(start_index * indirect_buffer->getStructByteSize()),
+      num_items_to_draw,
       0));
 }
 
-void OpenGLContext::drawInstancedVertexBuffers(GLenum primitiveMode,
-                                               const uint32_t startInstancedIndex,
-                                               int32_t numItemsToDrawInstanced,
-                                               const uint32_t startInstancesIndex,
-                                               int32_t numInstances) {
-  auto boundVao = getBoundVertexArray();
-  auto boundVbo = getBoundVertexBuffer();
-  if (boundVao && boundVao->isUsable()) {
-    RUNTIME_EX_ASSERT(numItemsToDrawInstanced >= 0 || numInstances >= 0,
+void OpenGLContext::drawInstancedVertexBuffers(GLenum primitive_mode,
+                                               const uint32_t start_instanced_index,
+                                               int32_t num_items_to_draw_instanced,
+                                               const uint32_t start_instances_index,
+                                               int32_t num_instances) {
+  auto bound_vao = getBoundVertexArray();
+  auto bound_vbo = getBoundVertexBuffer();
+  if (bound_vao && bound_vao->isUsable()) {
+    RUNTIME_EX_ASSERT(num_items_to_draw_instanced >= 0 || num_instances >= 0,
                       "Automatically determining the number of vertices and instances to "
                       "draw is only supported when a "
                       "vertex array object is bound.");
-    if (numItemsToDrawInstanced < 0) {
-      numItemsToDrawInstanced = boundVao->numVertices();
+    if (num_items_to_draw_instanced < 0) {
+      num_items_to_draw_instanced = bound_vao->numVertices();
     }
-    if (numInstances < 0) {
-      numInstances = boundVao->numInstances();
+    if (num_instances < 0) {
+      num_instances = bound_vao->numInstances();
     }
   } else {
     RUNTIME_EX_ASSERT(
-        boundVbo && boundVbo->isUsable(),
+        bound_vbo && bound_vbo->isUsable(),
         "An active and usable vertex buffer or vertex array object needs to "
         "be bound to the renderer to draw vertices");
   }
 
   // TODO(croot): This assumes a glVertexAttribDivisor of 1
   // Should we generalize this somehow for other vertex attrib divisors?
-  MAPD_CHECK_GL_ERROR(glDrawArraysInstancedBaseInstance(primitiveMode,
-                                                        startInstancedIndex,
-                                                        numItemsToDrawInstanced,
-                                                        numInstances,
-                                                        startInstancesIndex));
+  MAPD_CHECK_GL_ERROR(glDrawArraysInstancedBaseInstance(primitive_mode,
+                                                        start_instanced_index,
+                                                        num_items_to_draw_instanced,
+                                                        num_instances,
+                                                        start_instances_index));
 }
 
-void OpenGLContext::drawIndexBuffers(const GLenum primitiveMode,
-                                     const uint32_t startIndex,
-                                     int32_t numItemsToDraw) {
-  const GLIndexBuffer* ibo = nullptr;
-  auto vao = getBoundVertexArray();
-  if (vao) {
-    ibo = vao->getLastBoundIbo();
-  }
-  if (!ibo) {
-    ibo = static_cast<const GLIndexBuffer*>(getBoundIndexBuffer());
-  }
-  RUNTIME_EX_ASSERT(ibo && ibo->isUsable(),
-                    "An active and usable index buffer or vertex array object with an "
-                    "index buffer needs to be bound "
-                    "to the renderer to draw index buffers");
-
-  // TODO(croot): check for a bound vbo as well?
-
-  if (numItemsToDraw < 0) {
-    numItemsToDraw = ibo->numItems();
-  }
-
-  MAPD_CHECK_GL_ERROR(
-      glDrawElements(primitiveMode,
-                     numItemsToDraw,
-                     static_cast<GLenum>(ibo->getIndexType()),
-                     BUFFER_OFFSET(startIndex * ibo->getIndexTypeByteSize())));
-}
-
-void OpenGLContext::drawIndirectIndexBuffers(const GLenum primitiveMode,
-                                             const uint32_t startIndex,
-                                             int32_t numItemsToDraw) {
-  auto indirectBuffer =
+void OpenGLContext::drawIndirectIndexBuffers(const GLenum primitive_mode,
+                                             const uint32_t start_index,
+                                             int32_t num_items_to_draw) {
+  auto indirect_buffer =
       static_cast<const GLIndirectDrawIndexBuffer*>(getBoundIndirectDrawIndexBuffer());
   const GLIndexBuffer* ibo = nullptr;
   auto vao = getBoundVertexArray();
@@ -548,27 +479,27 @@ void OpenGLContext::drawIndirectIndexBuffers(const GLenum primitiveMode,
     ibo = static_cast<const GLIndexBuffer*>(getBoundIndexBuffer());
   }
 
-  CHECK(indirectBuffer);
-  CHECK(indirectBuffer->getResourceType() == ResourceType::kIndirectDrawIndexBuffer);
+  CHECK(indirect_buffer);
+  CHECK(indirect_buffer->getResourceType() == ResourceType::kIndirectDrawIndexBuffer);
   CHECK(ibo) << "has vao: " << (vao ? "true" : "false");
 
-  if (numItemsToDraw < 0) {
-    numItemsToDraw = indirectBuffer->numItems();
+  if (num_items_to_draw < 0) {
+    num_items_to_draw = indirect_buffer->numItems();
   }
 
   MAPD_CHECK_GL_ERROR(glMultiDrawElementsIndirect(
-      primitiveMode,
+      primitive_mode,
       static_cast<GLenum>(ibo->getIndexType()),
-      BUFFER_OFFSET(startIndex * indirectBuffer->getStructByteSize()),
-      numItemsToDraw,
+      BUFFER_OFFSET(start_index * indirect_buffer->getStructByteSize()),
+      num_items_to_draw,
       0));
 }
 
-void OpenGLContext::drawInstancedIndexBuffers(const GLenum primitiveMode,
-                                              const uint32_t startInstancedIndex,
-                                              int32_t numItemsToDrawInstanced,
-                                              const uint32_t startInstancesIndex,
-                                              int32_t numInstances) {
+void OpenGLContext::drawInstancedIndexBuffers(const GLenum primitive_mode,
+                                              const uint32_t start_instanced_index,
+                                              int32_t num_items_to_draw_instanced,
+                                              const uint32_t start_instances_index,
+                                              int32_t num_instances) {
   const GLIndexBuffer* ibo = nullptr;
   auto vao = getBoundVertexArray();
   if (vao) {
@@ -579,27 +510,27 @@ void OpenGLContext::drawInstancedIndexBuffers(const GLenum primitiveMode,
   }
   CHECK(ibo != nullptr);
 
-  if (numItemsToDrawInstanced < 0) {
-    numItemsToDrawInstanced = ibo->numItems();
+  if (num_items_to_draw_instanced < 0) {
+    num_items_to_draw_instanced = ibo->numItems();
   }
 
-  if (numInstances < 0) {
+  if (num_instances < 0) {
     RUNTIME_EX_ASSERT(vao,
                       "Automatically determining the number of instances to draw is only "
                       "supported when a vertex array "
                       "object is bound");
-    numInstances = vao->numInstances();
+    num_instances = vao->numInstances();
   }
 
   // TODO(croot): This assumes a glVertexAttribDivisor of 1
   // Should we generalize this somehow for other vertex attrib divisors?
   MAPD_CHECK_GL_ERROR(glDrawElementsInstancedBaseInstance(
-      primitiveMode,
-      numItemsToDrawInstanced,
+      primitive_mode,
+      num_items_to_draw_instanced,
       static_cast<GLenum>(ibo->getIndexType()),
-      BUFFER_OFFSET(startInstancedIndex * ibo->getIndexTypeByteSize()),
-      numInstances,
-      startInstancesIndex));
+      BUFFER_OFFSET(start_instanced_index * ibo->getIndexTypeByteSize()),
+      num_instances,
+      start_instances_index));
 }
 
 void OpenGLContext::drawFullscreenQuad() {
@@ -620,9 +551,9 @@ void OpenGLContext::drawFullscreenQuad() {
   };
 
   // lazy-create the local empty VAO to use
-  if (_emptyVAO == gl::GL_NONE) {
-    MAPD_CHECK_GL_ERROR(glGenVertexArrays(1, &_emptyVAO));
-    CHECK(_emptyVAO != GL_NONE);
+  if (empty_vao_ == gl::GL_NONE) {
+    MAPD_CHECK_GL_ERROR(glGenVertexArrays(1, &empty_vao_));
+    CHECK(empty_vao_ != GL_NONE);
   }
 
   // clear the raw vertex and index bindings
@@ -630,41 +561,17 @@ void OpenGLContext::drawFullscreenQuad() {
   MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0));
 
   // draw the triangle with the local empty VAO bound manually
-  MAPD_CHECK_GL_ERROR(glBindVertexArray(_emptyVAO));
+  MAPD_CHECK_GL_ERROR(glBindVertexArray(empty_vao_));
   MAPD_CHECK_GL_ERROR(glDrawArrays(GL_TRIANGLES, 0, 3));
 
   // original state will be restored by the ScopeGuard
 }
 
-void OpenGLContext::getReadFramebufferPixels(const GLenum readBuffer,
-                                             const uint32_t startx,
-                                             const uint32_t starty,
-                                             const uint32_t width,
-                                             const uint32_t height,
-                                             const GLenum format,
-                                             const GLenum type,
-                                             GLvoid* data) {
-  // TODO(croot): validate that this renderer is active on the current thread
-  // Such a test could be made into a macro and is only activated in debug
-  // mode which might be a reasonable option to keep such checks from
-  // bogging the pipe down.
-  // validateActiveRenderer();
-
-  GLint currReadBuffer;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &currReadBuffer));
-  MAPD_CHECK_GL_ERROR(glReadBuffer(readBuffer));
-  MAPD_CHECK_GL_ERROR(glReadPixels(startx, starty, width, height, format, type, data));
-
-  if (currReadBuffer != static_cast<GLint>(readBuffer)) {
-    MAPD_CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(currReadBuffer)));
-  }
+void OpenGLContext::createResourceManager(const ShaderManager& shader_mgr) {
+  gl_resource_mgr_ = std::make_unique<GLResourceManager>(*this, shader_mgr);
 }
 
-void OpenGLContext::_createResourceManager(const ShaderManager& shaderMgr) {
-  _glRsrcMgrPtr = std::make_unique<GLResourceManager>(*this, shaderMgr);
-}
-
-void OpenGLContext::_cleanupResources() {
+void OpenGLContext::cleanupResources() {
   ScopeGuard enforce_ctx_deactivate = [this] {
     // since this method should only be called during destruction,
     // we need to make sure that this context is deactivated on the
@@ -677,11 +584,11 @@ void OpenGLContext::_cleanupResources() {
   DeviceContext::ContextGuard ctx_guard(this, true);
 
   // destroy empty VAO (with this context active)
-  if (_emptyVAO) {
-    MAPD_CHECK_GL_ERROR(glDeleteVertexArrays(1, &_emptyVAO));
+  if (empty_vao_) {
+    MAPD_CHECK_GL_ERROR(glDeleteVertexArrays(1, &empty_vao_));
   }
 
-  _glRsrcMgrPtr->_cleanupResources();
+  gl_resource_mgr_->_cleanupResources();
   ::glbinding::Binding::releaseCurrentContext();
 
   // TODO(scb) at this point we are in limbo state. We should just delete
@@ -696,28 +603,16 @@ void OpenGLContext::finish() {
   MAPD_CHECK_GL_ERROR(glFinish());
 }
 
-void OpenGLContext::enableDebugging(GLDEBUGPROC callback,
-                                    void* userParam,
-                                    bool synchronous) {
-  MAPD_CHECK_GL_ERROR(glDebugMessageCallback(callback, userParam));
-  MAPD_CHECK_GL_ERROR(glEnable(GL_DEBUG_OUTPUT));
-  if (synchronous) {
-    MAPD_CHECK_GL_ERROR(glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS));
-  } else {
-    MAPD_CHECK_GL_ERROR(glDisable(GL_DEBUG_OUTPUT_SYNCHRONOUS));
-  }
-}
-
 void OpenGLContext::enableProfiling() {
 #if GLRENDERER_PROFILE_MODE != GLRENDERER_PROFILE_NONE
-  if (!_glProfilerPtr) {
-    _glProfilerPtr = std::make_shared<GfxDriver::GL::GLProfiler>("OpenGLContext::");
+  if (!gl_profiler_) {
+    gl_profiler_ = std::make_shared<GfxDriver::GL::GLProfiler>("OpenGLContext::");
   }
 #endif
 }
 
 GLProfilerShPtr OpenGLContext::getProfiler() {
-  return _glProfilerPtr;
+  return gl_profiler_;
 }
 
 /**
@@ -793,10 +688,10 @@ void OpenGLContext::TypeToGLGetSelector<GLenum>::getIndexedFunc(const GLenum pna
 void OpenGLContext::bindMaterial(const MaterialUqPtr& material) {
   // @TODO(se) will Material ever be null here?
   if (material) {
-    _bindState.bindShader(material->getMaterialShader());
+    bind_state_.bindShader(material->getMaterialShader());
     material->prepareForRendering();
   } else {
-    _bindState.bindShader(nullptr);
+    bind_state_.bindShader(nullptr);
   }
 }
 

@@ -1,7 +1,6 @@
-#ifndef GFXDRIVER_DRIVERS_VULKAN_PIPELINE_VULKANPRIMITIVEASSEMBLY_H_
-#define GFXDRIVER_DRIVERS_VULKAN_PIPELINE_VULKANPRIMITIVEASSEMBLY_H_
+#pragma once
 
-#include <GfxDriver/Pipeline/PrimitiveAssembly.h>
+#include "GfxDriver/Pipeline/PrimitiveAssembly.h"
 
 #include <vulkan/vulkan.h>
 
@@ -13,16 +12,6 @@ class VulkanPrimitiveAssembly : public PrimitiveAssembly {
   VulkanPrimitiveAssembly() = delete;
   VulkanPrimitiveAssembly(const DeviceContext& deviceCtx);
   ~VulkanPrimitiveAssembly();
-
-  void initialize(const std::string& resourceTrackingString,
-                  const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-                  Buffer* iboPtr = nullptr) final;
-
-  void initialize(const std::string& resourceTrackingString,
-                  const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
-                  const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
-                  const uint32_t numInstancesPerAttr = 1,
-                  Buffer* instancedIboPtr = nullptr) final;
 
   uint32_t numVertices() const final;
   uint32_t numIndices() const final;
@@ -42,5 +31,3 @@ class VulkanPrimitiveAssembly : public PrimitiveAssembly {
 
 }  // namespace Vulkan
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_DRIVERS_VULKAN_PIPELINE_VULKANPRIMITIVEASSEMBLY_H_

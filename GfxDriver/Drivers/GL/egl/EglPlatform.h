@@ -12,7 +12,6 @@
 #include <boost/noncopyable.hpp>
 
 #include "GfxDriver/Drivers/GL/OpenGLDriver.h"
-#include "GfxDriver/Settings/WindowSettings.h"
 #include "GfxDriver/uuid.h"
 
 namespace GfxDriver {
@@ -48,10 +47,7 @@ class EglPlatform : boost::noncopyable {
 
   uint32_t getNumGpus() const;
 
-  DeviceContextUqPtr createDeviceContext(
-      const BaseDriver& driver,
-      const Settings::WindowSettings& window_settings,
-      const Settings::RendererSettings& renderer_settings);
+  DeviceContextUqPtr createDeviceContext(const BaseDriver& driver, const DeviceId gpu_id);
 
   // Loop over all the egl devices and create temp contexts for UUID retrieval
   // and cuda device id pairing. The callback function will be called when

@@ -1,5 +1,5 @@
-#include <GfxDriver/Enums.h>
-#include <GfxDriver/Types.h>
+#include "GfxDriver/Types.h"
+#include "GfxDriver/Enums.h"
 
 using ::GfxDriver::SamplerFilterMode;
 using ::GfxDriver::SamplerWrapMode;

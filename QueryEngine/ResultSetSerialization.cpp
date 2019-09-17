@@ -157,31 +157,40 @@ struct VarlenScalarTargetValueVisitor : public boost::static_visitor<void> {
 
 struct GeoTargetValueVistor : public boost::static_visitor<void> {
   void operator()(const GeoPointTargetValuePtr& point_tv) {
-    auto coords_ptr = reinterpret_cast<const char*>(point_tv.coords_data->pointer);
-    varlen_buf.emplace_back(coords_ptr, coords_ptr + point_tv.coords_data->length);
+    if (point_tv.coords_data) {
+      auto coords_ptr = reinterpret_cast<const char*>(point_tv.coords_data->pointer);
+      varlen_buf.emplace_back(coords_ptr, coords_ptr + point_tv.coords_data->length);
+    }
   }
   void operator()(const GeoLineStringTargetValuePtr& linestring_tv) {
-    auto coords_ptr = reinterpret_cast<const char*>(linestring_tv.coords_data->pointer);
-    varlen_buf.emplace_back(coords_ptr, coords_ptr + linestring_tv.coords_data->length);
+    if (linestring_tv.coords_data) {
+      auto coords_ptr = reinterpret_cast<const char*>(linestring_tv.coords_data->pointer);
+      varlen_buf.emplace_back(coords_ptr, coords_ptr + linestring_tv.coords_data->length);
+    }
   }
   void operator()(const GeoPolyTargetValuePtr& poly_tv) {
-    auto coords_ptr = reinterpret_cast<const char*>(poly_tv.coords_data->pointer);
-    varlen_buf.emplace_back(coords_ptr, coords_ptr + poly_tv.coords_data->length);
+    if (poly_tv.coords_data && poly_tv.ring_sizes_data) {
+      auto coords_ptr = reinterpret_cast<const char*>(poly_tv.coords_data->pointer);
+      varlen_buf.emplace_back(coords_ptr, coords_ptr + poly_tv.coords_data->length);
 
-    auto ring_sz_ptr = reinterpret_cast<const char*>(poly_tv.ring_sizes_data->pointer);
-    varlen_buf.emplace_back(ring_sz_ptr, ring_sz_ptr + poly_tv.ring_sizes_data->length);
+      auto ring_sz_ptr = reinterpret_cast<const char*>(poly_tv.ring_sizes_data->pointer);
+      varlen_buf.emplace_back(ring_sz_ptr, ring_sz_ptr + poly_tv.ring_sizes_data->length);
+    }
   }
   void operator()(const GeoMultiPolyTargetValuePtr& mpoly_tv) {
-    auto coords_ptr = reinterpret_cast<const char*>(mpoly_tv.coords_data->pointer);
-    varlen_buf.emplace_back(coords_ptr, coords_ptr + mpoly_tv.coords_data->length);
+    if (mpoly_tv.coords_data && mpoly_tv.ring_sizes_data && mpoly_tv.ring_sizes_data) {
+      auto coords_ptr = reinterpret_cast<const char*>(mpoly_tv.coords_data->pointer);
+      varlen_buf.emplace_back(coords_ptr, coords_ptr + mpoly_tv.coords_data->length);
 
-    auto ring_sz_ptr = reinterpret_cast<const char*>(mpoly_tv.ring_sizes_data->pointer);
-    varlen_buf.emplace_back(ring_sz_ptr, ring_sz_ptr + mpoly_tv.ring_sizes_data->length);
+      auto ring_sz_ptr = reinterpret_cast<const char*>(mpoly_tv.ring_sizes_data->pointer);
+      varlen_buf.emplace_back(ring_sz_ptr,
+                              ring_sz_ptr + mpoly_tv.ring_sizes_data->length);
 
-    auto poly_rings_ptr =
-        reinterpret_cast<const char*>(mpoly_tv.poly_rings_data->pointer);
-    varlen_buf.emplace_back(poly_rings_ptr,
-                            poly_rings_ptr + mpoly_tv.poly_rings_data->length);
+      auto poly_rings_ptr =
+          reinterpret_cast<const char*>(mpoly_tv.poly_rings_data->pointer);
+      varlen_buf.emplace_back(poly_rings_ptr,
+                              poly_rings_ptr + mpoly_tv.poly_rings_data->length);
+    }
   }
 
   std::vector<std::string> varlen_buf;

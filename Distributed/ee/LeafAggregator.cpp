@@ -625,7 +625,7 @@ AggregatedResult LeafAggregator::execute(
         ed_seq.next();
       }
 
-      CHECK_LE(crt_query_step_idx + additional_steps_to_execute,
+      CHECK_LE(crt_query_step_idx + static_cast<ssize_t>(additional_steps_to_execute),
                static_cast<ssize_t>(ed_seq.size()));
       VLOG(1) << "Executing " << additional_steps_to_execute + 1
               << " query step(s) on the aggregator for query step " << crt_query_step_idx

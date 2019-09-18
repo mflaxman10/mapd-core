@@ -290,6 +290,8 @@ bool HitTestBuffers::updateCpuCache() {
         }
         pbo_2_->readIdBuffer(width, height, raw_ids_2);
         releasePbo();
+      } else {
+        resetCpuCache();
       }
 
       id_pixels_dirty_ = false;

@@ -35,8 +35,8 @@ class Array2d {
     CHECK_EQ(width_, radius * 2 + 1);
     int src_start_x = static_cast<int>(srcCenterX) - static_cast<int>(radius);
     int src_start_y = static_cast<int>(srcCenterY) - static_cast<int>(radius);
-    int src_end_x = std::min(srcCenterX + radius, src.getWidth());
-    int src_end_y = std::min(srcCenterY + radius, src.getHeight());
+    int src_end_x = std::min(srcCenterX + radius, src.getWidth() - 1);
+    int src_end_y = std::min(srcCenterY + radius, src.getHeight() - 1);
 
     int dest_start_x = (src_start_x < 0) ? -src_start_x : 0;
     int dest_start_y = (src_start_y < 0) ? -src_start_y : 0;
@@ -44,6 +44,11 @@ class Array2d {
     src_start_x = std::max(src_start_x, 0);
     src_start_y = std::max(src_start_y, 0);
 
+    // TODO(croot): should we worry about resetting to 0 to handle the case of any
+    // equivalent off-screen pixels needing to be set to 0? Currently this works ok
+    // because this method is always called on newly initialized data, but this could
+    // introduce a bug if there were any set operations applied to the data before calling
+    // this method.
     for (int sy = src_start_y, dy = dest_start_y; sy <= src_end_y; ++sy, ++dy) {
       std::copy(&src.rows_[sy][src_start_x],
                 &src.rows_[sy][src_end_x + 1],
@@ -103,7 +108,7 @@ class Array2d {
     return rtn;
   }
 
-  void resetToDefault() { std::memset(data_.get(), T{}, width_ * height_); }
+  void resetToDefault() { std::memset(data_.get(), 0, width_ * height_ * sizeof(T)); }
 
  private:
   uint32_t width_;
@@ -124,7 +129,7 @@ class Array2d {
         auto raw_data = data_.get();
         rows_.resize(newHeight);
 
-        std::memset(data_.get(), T{}, num_elems);
+        std::memset(data_.get(), 0, num_elems * sizeof(T));
 
         for (size_t i = 0; i < newHeight; ++i) {
           rows_[i] = &raw_data[i * newWidth];

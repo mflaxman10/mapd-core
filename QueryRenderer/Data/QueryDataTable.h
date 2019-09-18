@@ -78,15 +78,12 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO,
       const std::string& attrName) final;
 
   int numRows(const GpuId& gpuId) final;
-  bool hasLayoutChanged(const GpuId* gpuId = nullptr) const { return _layoutChanged; }
-  bool hasLayoutOffsetChanged(const GpuId* gpuId = nullptr) const;
 
   QueryDataLayoutShPtr getVboQueryDataLayout() const final;
 
  private:
   bool _justInitialized;
-  std::map<GpuId, std::pair<size_t, bool>> _currBufOffsetBytes;
-  bool _layoutOffsetChanged, _layoutChanged;
+  std::map<GpuId, size_t> _currBufOffsetBytes;
 
   bool _isInternalCacheUpToDate() final;
   void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;

@@ -1618,6 +1618,11 @@ bool SqlQueryPolyDataTableJSON::_hasTmpTableBuffers() {
   return false;
 }
 
+void SqlQueryPolyDataTableJSON::_postSceneGraphUpdate() {
+  BaseQueryDataTableSQLJSON::_postSceneGraphUpdate();
+  _queryTypeChanged = false;
+}
+
 static JSONLocation validateCoordinate(const JSONLocation& json_loc,
                                        const std::string& coordName) {
   const auto coord_loc = json_loc.getMember(coordName);

@@ -235,7 +235,7 @@ void QueryRenderer::render(QueryRendererContext& ctx,
                            const std::set<GpuId>& usedGpus) const {
   try {
     // update everything marked dirty before rendering
-    ctx.update();
+    ctx.updateSceneGraph();
 
     // TODO(scb): Clean up framebuffer size management
     resizeFramebuffers(ctx);
@@ -564,7 +564,7 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
 RawRenderData QueryRenderer::renderRawData(QueryRendererContext& ctx) const {
   try {
     // update everything marked dirty before rendering
-    ctx.update();
+    ctx.updateSceneGraph();
 
     auto width = ctx.getWidth();
     auto height = ctx.getHeight();
@@ -747,7 +747,7 @@ PngData QueryRenderer::compositeRenderDataToPng(QueryRendererContext& ctx,
   try {
     // update everything marked dirty before rendering
     // TODO(scb): Why are we calling update during a composite pass???
-    ctx.update();
+    ctx.updateSceneGraph();
 
     std::shared_ptr<unsigned char> pixels = nullptr;
     auto dist_compositor = global_context_.getDistributedCompositor(ctx);

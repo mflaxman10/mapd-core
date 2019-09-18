@@ -316,39 +316,9 @@ void PolyMark::_dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& re
       (refEventType == RefEventType::UPDATE || refEventType == RefEventType::REPLACE)) {
     auto dataPtr = std::dynamic_pointer_cast<SqlQueryPolyDataTableJSON>(refObjPtr);
     if (dataPtr) {
-      auto ssboLayout = dataPtr->getSsboQueryDataLayout();
-
-      auto checkForDirtyMaterial = [this, &ssboLayout](GfxDriver::Material& material,
-                                                       const std::string& blockName) {
-        if (material.hasShaderStorageBlock(blockName)) {
-          if (!ssboLayout) {
-            setShaderDirty();
-          } else {
-            auto shaderBlock = material.getShaderStorageBlockLayout(blockName);
-            CHECK(shaderBlock);
-            CHECK(ssboLayout->hasBeenConverted());
-            auto glbufferlayout = std::dynamic_pointer_cast<GLShaderBlockLayout>(
-                ssboLayout->getBufferLayout());
-            CHECK(glbufferlayout);
-            if (*shaderBlock != *(glbufferlayout)) {
-              setShaderDirty();
-            }
-          }
-        } else if (ssboLayout && ssboLayout->numAttributes() > 0) {
-          setShaderDirty();
-        }
-      };
-
-      // NOTE: all shader ptrs should be the same on all gpus, so we only need to grab the
-      // shaders from the first one.
-      auto& markGpuData = _perGpuData.begin()->second;
-      if (!markGpuData.fillMaterials.empty()) {
-        checkForDirtyMaterial(*markGpuData.fillMaterials[0], getFillBlockName());
+      if (dataPtr->hasLayoutChanged(QDTLayoutChangedFlags::kSsboContents)) {
+        setShaderDirty();
       }
-      if (!_shaderDirty && !markGpuData.strokeMaterials.empty()) {
-        checkForDirtyMaterial(*markGpuData.strokeMaterials[0], getStrokeBlockName());
-      }
-
       if (dataPtr->hasQueryTypeChanged()) {
         setPropsDirty();
       }

@@ -812,14 +812,13 @@ bool BaseMark::updateFromJSONObj(const JSONLocation& obj_loc) {
 
 void BaseMark::update() {
   std::shared_ptr<SqlQueryDataTableJSON> dataPtr;
-  bool force = false, forceFill = false, forceStroke = false;
+  bool forceFill = false, forceStroke = false;
   if (!_perGpuData.size()) {
     return;
   } else if (!_propsDirty) {
     dataPtr = std::dynamic_pointer_cast<SqlQueryDataTableJSON>(_dataPtr);
-
     if (!dataPtr ||
-        !(force = (dataPtr->hasLayoutChanged() || dataPtr->hasLayoutOffsetChanged()))) {
+        !dataPtr->hasLayoutChanged(QDTLayoutChangedFlags::kVboContentsOrOffset)) {
       for (auto& itr : _perGpuData) {
         if (!forceFill) {
           for (auto& pa : itr.second.fillPrimitiveAssemblies) {
@@ -848,7 +847,7 @@ void BaseMark::update() {
         return;
       }
     } else {
-      forceFill = forceStroke = force;
+      forceFill = forceStroke = true;
     }
   }
 
@@ -984,31 +983,26 @@ void BaseMark::_updatePrimitiveAssemblies(
     CHECK(glContext != nullptr);
     GfxDriver::DeviceContext::ContextGuard ctx_guard(glContext, false);
 
-    bool deletePrimitiveAssemblies = true;
-    if (!markGpuData.fillMaterials.empty() &&
-        (markGpuData.fillPrimitiveAssemblies.empty() || _propsDirty || !dataPtr ||
-         forceFill ||
-         (deletePrimitiveAssemblies = dataPtr->hasLayoutOffsetChanged(&itr.first)))) {
+    if (markGpuData.fillMaterials.empty()) {
+      markGpuData.fillPrimitiveAssemblies.clear();
+    } else if (markGpuData.fillPrimitiveAssemblies.empty() || _propsDirty || !dataPtr ||
+               forceFill) {
       CHECK(markGpuData.fillMaterials[0]);
       glContext->bindMaterial(markGpuData.fillMaterials[0]);
 
       // build vertex array object that binds buffers and maps how vertex buffer
       // attributes will be attached to shader attributes
       _buildFillPrimitiveAssemblies(markGpuData);
-      deletePrimitiveAssemblies = false;
-    } else if (markGpuData.fillMaterials.empty() || deletePrimitiveAssemblies) {
-      markGpuData.fillPrimitiveAssemblies.clear();
     }
 
-    if (!markGpuData.strokeMaterials.empty() &&
-        (markGpuData.strokePrimitiveAssemblies.empty() || _propsDirty || !dataPtr ||
-         forceStroke || !deletePrimitiveAssemblies)) {
+    if (markGpuData.strokeMaterials.empty()) {
+      markGpuData.strokePrimitiveAssemblies.clear();
+    } else if (markGpuData.strokePrimitiveAssemblies.empty() || _propsDirty || !dataPtr ||
+               forceStroke) {
       CHECK(markGpuData.strokeMaterials[0]);
       glContext->bindMaterial(markGpuData.strokeMaterials[0]);
 
       _buildStrokePrimitiveAssemblies(markGpuData);
-    } else if (markGpuData.strokeMaterials.empty() || deletePrimitiveAssemblies) {
-      markGpuData.strokePrimitiveAssemblies.clear();
     }
   }
 

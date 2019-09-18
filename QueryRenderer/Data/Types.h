@@ -6,6 +6,7 @@
 #include <GfxDriver/Colors/ColorLAB.h>
 #include <GfxDriver/Colors/ColorRGBA.h>
 #include <GfxDriver/Drivers/GL/Resources/GLBufferLayout.h>
+#include <QueryRenderer/Utils/EnumBitmaskOps.h>
 #include <Shared/sqltypes.h>
 
 #include <memory>
@@ -43,6 +44,17 @@ enum class QueryDataTableBaseType {
   LINE,
   UNSUPPORTED  // leave as last enum
 };
+
+// Layout changed flags for query data table.
+enum class QDTLayoutChangedFlags : uint8_t {
+  kNone = 0x00,
+  kVboContents = 0x01,          // vbo contents
+  kVboOffset = 0x02,            // vbo layout offset
+  kVboContentsOrOffset = 0x03,  // vbo contents or offset
+  kSsboContents = 0x04          // ssbo contents
+};
+
+ENABLE_BITMASK_OPS(QDTLayoutChangedFlags);
 
 bool isBaseDataTableType(const QueryDataTableType);
 std::string getBaseDataTableTypesAsStr();

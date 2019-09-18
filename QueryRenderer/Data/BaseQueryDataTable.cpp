@@ -1,4 +1,5 @@
 #include "BaseQueryDataTable.h"
+#include "QueryRenderer/Data/Types.h"
 #include "Utils.h"
 
 #include "QueryRenderer/Cache/ResultCache.h"
@@ -49,7 +50,8 @@ BaseQueryDataTableSQLJSON::BaseQueryDataTableSQLJSON(
     : BaseQueryDataTableJSON(ctx, name, json_loc)
     , BaseQueryDataTableSQL()
     , _renderQueryType(renderQueryType)
-    , _query_was_in_situ(false) {}
+    , _query_was_in_situ(false)
+    , _layoutChangedFlags(QDTLayoutChangedFlags::kNone) {}
 
 BaseQueryDataTableSQLJSON::~BaseQueryDataTableSQLJSON() {
   _clearQueryCache();
@@ -123,6 +125,11 @@ void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const JSONLocation& json_loc,
   _jsonPath = json_loc.getPathRef();
 }
 
+void BaseQueryDataTableSQLJSON::_postSceneGraphUpdate() {
+  BaseQueryDataTableJSON::_postSceneGraphUpdate();
+  _layoutChangedFlags = QDTLayoutChangedFlags::kNone;
+}
+
 bool BaseQueryDataTableSQLJSON::_hasExecutableSql() const {
   return (_sqlQueryStr.length() && _sqlQueryStr != "select x, y from tweets;");
 }
@@ -167,6 +174,18 @@ void BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
   }
 }
 
+void BaseQueryDataTableSQLJSON::_compareLayoutsAndUpdateChangedFlags(
+    QDTLayoutChangedFlags layout_change_type,
+    const QueryDataLayout* orig_layout,
+    const QueryDataLayout* curr_layout) {
+  if (orig_layout != curr_layout &&
+      (!orig_layout || !curr_layout || *orig_layout != *curr_layout)) {
+    _layoutChangedFlags |= layout_change_type;
+  } else {
+    _layoutChangedFlags &= layout_change_type;
+  }
+}
+
 bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
                                               const OptionalStr& sqlQueryOverride,
                                               const bool force_noninsitu_render) {
@@ -199,8 +218,19 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
       _query_was_in_situ = render_execute_info.in_situ_data;
       _query_could_run_in_situ = render_execute_info.could_run_insitu;
 
+      auto origVboLayout = _vboQueryDataLayoutPtr;
+      auto origSsboLayout = _ssboQueryDataLayoutPtr;
+
       _vboQueryDataLayoutPtr = render_execute_info.getVboDataLayout();
       _ssboQueryDataLayoutPtr = render_execute_info.getSsboDataLayout();
+
+      _compareLayoutsAndUpdateChangedFlags(QDTLayoutChangedFlags::kVboContents,
+                                           origVboLayout.get(),
+                                           _vboQueryDataLayoutPtr.get());
+      _compareLayoutsAndUpdateChangedFlags(QDTLayoutChangedFlags::kSsboContents,
+                                           origSsboLayout.get(),
+                                           _ssboQueryDataLayoutPtr.get());
+
       _rowSetMemOwner = render_execute_info.row_set_mem_owner;
       if (render_execute_info.result_rows) {
         auto& table_info = render_execute_info.getReferencedTables();

@@ -95,9 +95,7 @@ SqlQueryDataTableJSON::SqlQueryDataTableJSON(QueryRendererContext& ctx,
                                              const JSONLocation& json_loc)
     : BaseQueryDataTableVBO(QueryDataTableType::SQLQUERY)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::NONE)
-    , _justInitialized(false)
-    , _layoutOffsetChanged(false)
-    , _layoutChanged(false) {
+    , _justInitialized(false) {
   _updateFromJSONObj(json_loc);
 }
 
@@ -211,20 +209,6 @@ int SqlQueryDataTableJSON::numRows(const GpuId& gpuId) {
   return itr->second.vbo->numVertices(_vboQueryDataLayoutPtr);
 }
 
-bool SqlQueryDataTableJSON::hasLayoutOffsetChanged(const GpuId* gpuId) const {
-  if (!gpuId) {
-    return _layoutOffsetChanged;
-  }
-
-  auto itr = _currBufOffsetBytes.find(*gpuId);
-  if (itr == _currBufOffsetBytes.end()) {
-    // TODO(croot): throw a error?
-    return false;
-  }
-
-  return itr->second.second;
-}
-
 QueryDataLayoutShPtr SqlQueryDataTableJSON::getVboQueryDataLayout() const {
   auto rtn = BaseQueryDataTableSQLJSON::getVboQueryDataLayout();
   if (rtn) {
@@ -273,8 +257,6 @@ void SqlQueryDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
       !_isInternalCacheUpToDate()) {
     // sql changed, re-run the query
     _runQueryAndInitResources(_ctx.getGlobalContext(), true, &json_loc);
-  } else {
-    _layoutChanged = false;
   }
 }
 
@@ -285,19 +267,13 @@ bool SqlQueryDataTableJSON::_runQueryAndInitResources(
   bool query_execd = false;
   if (!_justInitialized) {
     // first run the sql query, then initialize resources
-    auto origLayout = _vboQueryDataLayoutPtr;
-    if ((query_execd = !_executeQuery(json_loc))) {
+    query_execd = _executeQuery(json_loc);
+    if (!query_execd) {
+      // the query/results didn't change, so we can clear the byte offset state
       _currBufOffsetBytes.clear();
     }
 
     auto currLayout = _vboQueryDataLayoutPtr;
-
-    if (origLayout || currLayout) {
-      _layoutChanged = (!origLayout && currLayout) || (origLayout && !currLayout) ||
-                       *origLayout != *currLayout;
-    } else {
-      _layoutChanged = false;
-    }
 
     // now initialize resources
     BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(globalContext, currLayout);
@@ -306,7 +282,6 @@ bool SqlQueryDataTableJSON::_runQueryAndInitResources(
       currLayout = getVboQueryDataLayout();
     }
 
-    size_t offset;
     for (auto itr = _currBufOffsetBytes.begin(); itr != _currBufOffsetBytes.end();) {
       if (_perGpuData.find(itr->first) == _perGpuData.end()) {
         itr = _currBufOffsetBytes.erase(itr);
@@ -315,18 +290,14 @@ bool SqlQueryDataTableJSON::_runQueryAndInitResources(
       }
     }
 
-    _layoutOffsetChanged = false;
     std::for_each(_perGpuData.begin(), _perGpuData.end(), [&](const auto& pitr) {
-      offset = pitr.second.vbo->getLayoutOffsetBytes(currLayout);
+      auto offset = pitr.second.vbo->getLayoutOffsetBytes(currLayout);
       auto itr = _currBufOffsetBytes.find(pitr.first);
       if (itr == _currBufOffsetBytes.end()) {
-        _currBufOffsetBytes.emplace(pitr.first, std::make_pair(offset, false));
-      } else {
-        if (itr->second.first != offset) {
-          _layoutOffsetChanged = true;
-          itr->second.first = offset;
-          itr->second.second = true;
-        }
+        _currBufOffsetBytes.emplace(pitr.first, offset);
+      } else if (itr->second != offset) {
+        itr->second = offset;
+        _layoutChangedFlags |= QDTLayoutChangedFlags::kVboOffset;
       }
     });
   }
@@ -340,9 +311,6 @@ bool SqlQueryDataTableJSON::_initGpuResources(const GlobalRenderContext& globalC
   if (!_justInitialized) {
     if (!_isInternalCacheUpToDate()) {
       data_updated = _runQueryAndInitResources(globalContext, false);
-    } else {
-      _layoutChanged = false;
-      _layoutOffsetChanged = false;
     }
   } else {
     _justInitialized = false;

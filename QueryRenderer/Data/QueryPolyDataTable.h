@@ -227,6 +227,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
                                  const bool force_noninsitu_render);
   bool _initGpuResources(const GlobalRenderContext& globalContext) final;
   bool _hasTmpTableBuffers();
+  void _postSceneGraphUpdate() final;
 };
 
 // TODO(croot): create a base class for basic data tables (i.e. DataTable/PolyDataTable)

@@ -949,9 +949,17 @@ void QueryRendererContext::fireRefEvent(const RefEventType eventType,
   }
 }
 
-void QueryRendererContext::update() {
+void QueryRendererContext::updateSceneGraph() {
   for (auto& mark : mark_configs_) {
     mark->update();
+  }
+
+  // now notify that resource update is complete - essentially means the entire scene
+  // graph is green-lit to render, so any per-frame state can be cleared.
+  // TODO(croot): use a proper signal/slot for this - use boost::signals2
+  // TODO(croot): handle scales/projections/marks?
+  for (auto data_table : data_table_map_) {
+    data_table->_postSceneGraphUpdate();
   }
 }
 

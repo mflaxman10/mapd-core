@@ -266,31 +266,8 @@ void LineMark::_dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& re
       (refEventType == RefEventType::UPDATE || refEventType == RefEventType::REPLACE)) {
     auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(refObjPtr);
     if (dataPtr) {
-      auto ssboLayout = dataPtr->getSsboQueryDataLayout();
-
-      // NOTE: all shader ptrs should be the same on all gpus, so we only need to grab the
-      // shaders from the first one.
-      auto itr = _perGpuData.begin();
-      if (!itr->second.strokeMaterials.empty()) {
-        if (itr->second.strokeMaterials[0]->hasShaderStorageBlock(getLineBlockName())) {
-          if (!ssboLayout) {
-            setShaderDirty();
-          } else {
-            auto shaderBlock =
-                itr->second.strokeMaterials[0]->getShaderStorageBlockLayout(
-                    getLineBlockName());
-            CHECK(shaderBlock);
-            CHECK(ssboLayout->hasBeenConverted());
-            auto glbufferlayout = std::dynamic_pointer_cast<GLShaderBlockLayout>(
-                ssboLayout->getBufferLayout());
-            CHECK(glbufferlayout);
-            if (*shaderBlock != *(glbufferlayout)) {
-              setShaderDirty();
-            }
-          }
-        } else if (ssboLayout && ssboLayout->numAttributes() > 0) {
-          setShaderDirty();
-        }
+      if (dataPtr->hasLayoutChanged(QDTLayoutChangedFlags::kSsboContents)) {
+        setShaderDirty();
       }
     }
   }

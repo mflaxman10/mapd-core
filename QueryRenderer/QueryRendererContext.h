@@ -367,7 +367,7 @@ class QueryRendererContext {
   void updateConfigGpuResources();
   void postJSONUpdate();
 
-  void update();
+  void updateSceneGraph();
   bool isReadyForRenderInternal(const BaseScale& scale) const;
 
   void releaseLineOrPolyBuffers();

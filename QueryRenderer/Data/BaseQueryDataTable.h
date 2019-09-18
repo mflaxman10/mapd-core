@@ -74,11 +74,13 @@ class BaseQueryDataTableJSON : public JSONRefObject {
         createJSONRefError("Evaluating data table to JSON is not currently supported."));
   }
 
+  virtual void _postJSONUpdate() {}
+  virtual void _postSceneGraphUpdate() {}
+
  private:
   virtual bool _isInternalCacheUpToDate() { return true; }
   virtual void _updateFromJSONObj(const JSONLocation& json_loc,
                                   const bool force = false) = 0;
-  virtual void _postJSONUpdate() {}
 
   friend class QueryRendererContext;
 };
@@ -136,6 +138,10 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
 
   inline bool couldRunInSitu() const { return _query_could_run_in_situ; }
 
+  inline bool hasLayoutChanged(const QDTLayoutChangedFlags layout_change_type) const {
+    return (_layoutChangedFlags & layout_change_type) != QDTLayoutChangedFlags::kNone;
+  }
+
  protected:
   bool _hasExecutableSql() const;
   void _addNonInSituResultsToHitTestCache(
@@ -149,6 +155,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
                      const bool force_noninsitu_render = false);
   void _updateFromJSONObj(const JSONLocation& json_loc,
                           const bool force = false) override;
+  virtual void _postSceneGraphUpdate() override;
 
   QueryDataLayoutShPtr _vboQueryDataLayoutPtr;
   QueryDataLayoutShPtr _ssboQueryDataLayoutPtr;
@@ -159,10 +166,15 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
 
   bool _query_was_in_situ;
   bool _query_could_run_in_situ;
+  QDTLayoutChangedFlags _layoutChangedFlags;
 
  private:
   void _clear(const bool clear_row_set_mem_owner);
   void _clearQueryCache();
+  void _compareLayoutsAndUpdateChangedFlags(
+      const QDTLayoutChangedFlags layout_change_type,
+      const QueryDataLayout* orig_layout,
+      const QueryDataLayout* curr_layout);
 };
 
 }  // namespace QueryRenderer

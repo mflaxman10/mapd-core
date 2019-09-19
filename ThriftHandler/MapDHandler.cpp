@@ -259,8 +259,6 @@ MapDHandler::MapDHandler(const std::vector<LeafHostInfo>& db_leaves,
       render_handler_.reset(new MapDRenderHandler(this,
                                                   render_mem_bytes,
                                                   render_poly_cache_bytes,
-                                                  num_gpus,
-                                                  start_gpu,
                                                   enable_auto_clear_render_mem,
                                                   render_oom_retry_threshold,
                                                   mapd_parameters_));

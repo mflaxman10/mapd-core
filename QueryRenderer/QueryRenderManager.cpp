@@ -26,7 +26,7 @@
 
 namespace QueryRenderer {
 
-using GfxDriver::DeviceContext;
+using ::GfxDriver::DeviceContext;
 
 namespace {
 // Global pointer and C function for atexit registration.
@@ -40,8 +40,6 @@ void qrm_exit_handler() {
 }  // namespace
 
 QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
-                                       const int num_gpus,
-                                       const int start_gpu,
                                        const size_t render_mem_bytes,
                                        const size_t render_poly_cache_bytes,
                                        const size_t render_cache_limit,
@@ -65,13 +63,8 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
 
   shader_mgr_ = std::make_unique<GfxDriver::ShaderManager>(std::move(shader_library));
   gfx_driver_->initShaderManager(*shader_mgr_);
-  global_context_ = std::make_unique<GlobalRenderContext>(*this,
-                                                          *shader_mgr_,
-                                                          num_gpus,
-                                                          start_gpu,
-                                                          render_mem_bytes,
-                                                          render_poly_cache_bytes,
-                                                          num_samples);
+  global_context_ = std::make_unique<GlobalRenderContext>(
+      *this, *shader_mgr_, render_mem_bytes, render_poly_cache_bytes, num_samples);
   renderer_ = std::make_unique<QueryRenderer>(*global_context_);
 
   poly_cache_mgr_ =
@@ -93,8 +86,7 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
   std::atexit(qrm_exit_handler);
 
   LOG(INFO) << "QueryRenderManager initialized for rendering...";
-  LOG(INFO) << "  Start GPU          " << start_gpu;
-  LOG(INFO) << "  Num GPUs           " << num_gpus;
+  LOG(INFO) << "  Num GPUs to use    " << gfx_driver_->getNumGpus();
   LOG(INFO) << "  Render Cache Limit " << render_cache_limit;
   LOG(INFO) << "  Render Mem (bytes) " << render_mem_bytes;
   LOG(INFO) << "  Poly Cache (bytes) " << render_poly_cache_bytes;

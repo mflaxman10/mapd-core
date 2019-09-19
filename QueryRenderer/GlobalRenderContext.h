@@ -17,8 +17,6 @@ class GlobalRenderContext : private boost::noncopyable {
  public:
   GlobalRenderContext(const QueryRenderManager& qrm,
                       const GfxDriver::ShaderManager& shader_mgr,
-                      const int32_t numGpus,
-                      const int32_t startGpu,
                       const size_t renderMemBytes,
                       const size_t renderPolyCacheBytes,
                       const uint32_t numSamples);
@@ -38,7 +36,8 @@ class GlobalRenderContext : private boost::noncopyable {
   // gpu_index is monotonically increasing index of just devices IN USE. So if num-gpus is
   // set to 1, gpu_index will always = 0 no matter how many devices are available.
 
-  GpuId getStartGpuId() const;
+  GpuId getStartGpuId() const;  // TODO(scb): deprecate
+
   inline RootPerGpuDataMap& getRootPerGpuData() { return gpu_data_map_; }
   inline const RootPerGpuDataMap& getRootPerGpuData() const { return gpu_data_map_; }
 
@@ -94,8 +93,6 @@ class GlobalRenderContext : private boost::noncopyable {
   std::unique_ptr<QueryResultCache> query_result_cache_;
   std::unique_ptr<SqlPolyQueryCacheMap> poly_cache_map_;
 
-  const int32_t num_gpus_;
-  const int32_t start_gpu_;
   const size_t render_mem_bytes_;
   const size_t render_poly_cache_bytes_;
   const uint32_t num_samples_;

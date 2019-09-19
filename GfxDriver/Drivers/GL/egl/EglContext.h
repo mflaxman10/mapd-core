@@ -9,13 +9,13 @@ namespace GL {
 class EglContext : public OpenGLContext {
  public:
   explicit EglContext(const BaseDriver& driver,
-                      const DeviceId gpu_id,
                       EglPlatform& platform,
                       EglDeviceInfo& device_info);
   ~EglContext() override;
 
   // from DeviceContext
-  DeviceId getGpuId() const override { return device_info_.cuda_handle; }
+  const omnisci::UUID& getGpuUUID() const final { return device_info_.uuid; }
+  const DeviceId getGpuId() const final { return device_info_.cuda_handle; }
 
  private:
   void makeActiveOnCurrentThreadImpl() final;

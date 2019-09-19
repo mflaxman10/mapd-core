@@ -27,8 +27,8 @@ OpenGLContext* OpenGLContext::getGLFromDevice(const DeviceContext& device_contex
   return const_cast<OpenGLContext*>(dynamic_cast<const OpenGLContext*>(&device_context));
 }
 
-OpenGLContext::OpenGLContext(const BaseDriver& driver, DeviceId gpu_id)
-    : DeviceContext(driver, gpu_id), bind_state_() {}
+OpenGLContext::OpenGLContext(const BaseDriver& driver)
+    : DeviceContext(driver), bind_state_() {}
 
 OpenGLContext::~OpenGLContext() {}
 

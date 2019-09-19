@@ -627,8 +627,6 @@ void throw_render_disabled() {
 MapDRenderHandler::MapDRenderHandler(MapDHandler* mapd_handler,
                                      const size_t render_mem_bytes,
                                      const size_t render_poly_cache_bytes,
-                                     const int num_gpus,
-                                     const int start_gpu,
                                      const bool enable_auto_clear_render_mem,
                                      const int render_oom_retry_threshold,
                                      const MapDParameters mapd_parameters)
@@ -644,8 +642,6 @@ MapDRenderHandler::MapDRenderHandler(MapDHandler* mapd_handler,
   if (!mapd_handler->cpu_mode_only_) {
     render_manager_ = std::make_unique<::QueryRenderer::QueryRenderManager>(
         mapd_handler->data_mgr_->getCudaMgr(),
-        num_gpus,
-        start_gpu,
         render_mem_bytes,
         render_poly_cache_bytes,
         500,
@@ -660,11 +656,8 @@ MapDRenderHandler::MapDRenderHandler(MapDHandler* mapd_handler,
     throw std::runtime_error(
         "Backend rendering in CPU-only mode is currently unsupported.");
 #else
-    // NOTE(adb): Currently forcing numgpus to be 1 if cuda is disabled. We won't know if
-    // EGL supports device enumeration until after this point, and if device enumeration
-    // is not supported this value needs to be 1.
     render_manager_.reset(new ::QueryRenderer::QueryRenderManager(
-        nullptr, 1, 0, render_mem_bytes, render_poly_cache_bytes, 500, 4));
+        nullptr, render_mem_bytes, render_poly_cache_bytes, 500, 4));
 #endif  // HAVE_CUDA
   }
 #else

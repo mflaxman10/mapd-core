@@ -27,8 +27,10 @@ class OpenGLDriver : public BaseDriver {
 
  private:
   // From BaseDriver
-  DeviceContextUqPtr createDeviceContext(const BaseDriver& driver,
-                                         const DeviceId gpu_id) final;
+  DeviceContextUqPtr createDeviceContextInternal(const omnisci::UUID& uuid,
+                                                 const DeviceId gpu_id,
+                                                 const BaseDriver& driver,
+                                                 const ShaderManager& shader_mgr) final;
 
   std::string getShaderTypeDefinesMacro() const override;
   std::string getShaderExtensionStr() const override;

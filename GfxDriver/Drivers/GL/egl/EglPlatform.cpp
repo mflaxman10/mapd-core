@@ -1,11 +1,14 @@
 #include "GfxDriver/Drivers/GL/egl/EglPlatform.h"
 
+#include <functional>
+
 #include <glbinding/Binding.h>
 #include <glbinding/gl/gl.h>
 
 #include "GfxDriver/Drivers/GL/MapDGL.h"
 #include "GfxDriver/Drivers/GL/egl/EglContext.h"
 #include "GfxDriver/Drivers/GL/egl/EglError.h"
+#include "GfxDriver/RenderError.h"
 #include "Shared/scope.h"
 
 namespace GfxDriver {
@@ -14,7 +17,7 @@ namespace GL {
 //
 // EglPlatform
 //
-EglPlatform::EglPlatform() {
+EglPlatform::EglPlatform() : is_uuid_supported_(false) {
   extension_funcs_.eglQueryDevicesEXT =
       (PFNEGLQUERYDEVICESEXTPROC)eglGetProcAddress("eglQueryDevicesEXT");
   extension_funcs_.eglGetPlatformDisplayEXT =
@@ -198,48 +201,49 @@ void EglPlatform::enumerateDevices(EglOnFirstDeviceCB on_first_device_cb) {
 
         if (on_first_device_cb) {
           // let OpenGLDriver query for version and extension information
-          on_first_device_cb();
+          is_uuid_supported_ = on_first_device_cb();
         }
         have_api_versions = true;
       }
 
-      gl::GLint num_uuids = 0;
-      MAPD_CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_NUM_DEVICE_UUIDS_EXT, &num_uuids));
-      LOG_IF(WARNING, num_uuids > 1)
-          << "Linked GPUs are not currently supported for rendering";
-      LOG_IF(DEBUG1, num_uuids == 0) << "Unable to get UUID for EglDevice, skipping.";
+      if (is_uuid_supported_) {
+        gl::GLint num_uuids = 0;
+        MAPD_CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_NUM_DEVICE_UUIDS_EXT, &num_uuids));
+        LOG_IF(WARNING, num_uuids > 1)
+            << "Linked GPUs are not currently supported for rendering";
+        LOG_IF(DEBUG1, num_uuids == 0) << "Unable to get UUID for EglDevice, skipping.";
 
-      if (num_uuids == 1) {
-        MAPD_CHECK_GL_ERROR(
-            gl::glGetUnsignedBytevEXT(gl::GL_DEVICE_UUID_EXT, info.uuid.data()));
-        // Cuda Id checks.
-#ifdef HAVE_CUDA
-        // Check if the device is cuda enabled. In cases where the the
-        // CUDA_VISIBLE_DEVICES environment variable has excluded a GPU:
-        // - the EGL_BAD_ATTRIBUTE error state will be set
-        // - eglQueryDeviceAttribEXT will return EGL_FALSE
-        // We can safely ignore that specific error and just check the returned
-        // EGLBoolean. If the function returns EGL_FALSE and EGL_BAD_ATTRIBUTE is not set
-        // check for any other errors to be safe
-        if (extension_funcs_.eglQueryDeviceAttribEXT(
-                egl_device, EGL_CUDA_DEVICE_NV, &info.cuda_handle) == EGL_TRUE) {
-          device_infos_.push_back({.device = info.device,
-                                   .uuid = info.uuid,
-                                   .cuda_handle = info.cuda_handle});
-        } else {
-          if (auto const err = eglGetError(); err == EGL_BAD_ATTRIBUTE) {
-            LOG(INFO) << "EglDevice " << info.uuid
-                      << " is not Cuda capable, likely due to use of the "
-                         "CUDA_VISIBLE_DEVICES environment variable.";
-          } else {
-            // Ensure no actual EGL error occured
-            checkEGLError("eglQueryDeviceAttribEXT", __FILE__, __LINE__);
-          }
+        if (num_uuids == 1) {
+          MAPD_CHECK_GL_ERROR(
+              gl::glGetUnsignedBytevEXT(gl::GL_DEVICE_UUID_EXT, info.uuid.data()));
+          // Cuda Id checks.
         }
-#else   // NO_CUDA
-        device_infos_.push_back({.device = info.device, .uuid = info.uuid});
-#endif  // HAVE_CUDA
       }
+#ifdef HAVE_CUDA
+      // Check if the device is cuda enabled. In cases where the the
+      // CUDA_VISIBLE_DEVICES environment variable has excluded a GPU:
+      // - the EGL_BAD_ATTRIBUTE error state will be set
+      // - eglQueryDeviceAttribEXT will return EGL_FALSE
+      // We can safely ignore that specific error and just check the returned
+      // EGLBoolean. If the function returns EGL_FALSE and EGL_BAD_ATTRIBUTE is not set
+      // check for any other errors to be safe
+      if (extension_funcs_.eglQueryDeviceAttribEXT(
+              egl_device, EGL_CUDA_DEVICE_NV, &info.cuda_handle) == EGL_TRUE) {
+        device_infos_.push_back(
+            {.device = info.device, .uuid = info.uuid, .cuda_handle = info.cuda_handle});
+      } else {
+        if (auto const err = eglGetError(); err == EGL_BAD_ATTRIBUTE) {
+          LOG(INFO) << "EglDevice " << info.uuid
+                    << " is not Cuda capable, likely due to use of the "
+                       "CUDA_VISIBLE_DEVICES environment variable.";
+        } else {
+          // Ensure no actual EGL error occured
+          checkEGLError("eglQueryDeviceAttribEXT", __FILE__, __LINE__);
+        }
+      }
+#else   // NO_CUDA
+      device_infos_.push_back({.device = info.device, .uuid = info.uuid});
+#endif  // HAVE_CUDA
     }
   }
 
@@ -262,11 +266,17 @@ inline std::string to_string(const EglDeviceInfo& info) {
 }  // namespace
 
 DeviceContextUqPtr EglPlatform::createDeviceContext(const BaseDriver& driver,
+                                                    const omnisci::UUID& uuid,
                                                     const DeviceId gpu_id) {
-  auto device_itr = std::find_if(
-      device_infos_.begin(), device_infos_.end(), [&gpu_id](const EglDeviceInfo& info) {
-        return info.cuda_handle == gpu_id;
-      });
+  std::function<bool(const EglDeviceInfo&)> predicate;
+  if (is_uuid_supported_) {
+    predicate = [&](const EglDeviceInfo& info) { return info.uuid == uuid; };
+  } else {
+    predicate = [&](const EglDeviceInfo& info) { return info.cuda_handle == gpu_id; };
+  }
+
+  auto device_itr = std::find_if(device_infos_.begin(), device_infos_.end(), predicate);
+
   RUNTIME_EX_ASSERT(device_itr != device_infos_.end(), "Failed to find EglDeviceInfo");
   RUNTIME_EX_ASSERT(device_itr->context == EGL_NO_CONTEXT,
                     "Attempted to create EglContext when one already exists for device " +
@@ -275,7 +285,7 @@ DeviceContextUqPtr EglPlatform::createDeviceContext(const BaseDriver& driver,
   auto config_attributes = get_egl_config_attributes(device_itr->display);
   createEglContext(*device_itr, config_attributes.data());
 
-  auto egl_context = std::make_unique<EglContext>(driver, gpu_id, *this, *device_itr);
+  auto egl_context = std::make_unique<EglContext>(driver, *this, *device_itr);
 
   RUNTIME_EX_ASSERT(egl_context,
                     "Failed to create EglContext for device " + to_string(*device_itr));

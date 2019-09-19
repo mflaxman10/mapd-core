@@ -20,6 +20,10 @@
 #include "QueryEngine/TargetMetaInfo.h"
 #include "Shared/mapd_shared_mutex.h"
 
+#ifdef HAVE_RENDERING
+#include "QueryRenderer/RenderQueryExecuteTypes.h"
+#endif
+
 class MapDClient;
 class ResultSet;
 class Executor;

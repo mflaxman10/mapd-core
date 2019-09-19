@@ -30,7 +30,7 @@
 #include <iterator>
 #include <sstream>
 
-namespace GfxDriver {
+namespace omnisci {
 
 class UUID {
   using value_type = uint8_t;
@@ -114,4 +114,6 @@ inline std::string to_string(const UUID& uuid) {
   return ss.str();
 }
 
-}  // namespace GfxDriver
+constexpr UUID empty_uuid{};
+
+}  // namespace omnisci

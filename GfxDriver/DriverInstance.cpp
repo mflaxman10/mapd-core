@@ -1,6 +1,7 @@
 #include "GfxDriver/DriverInstance.h"
 
 #include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/RenderError.h"
 #include "ShaderCompiler/ShaderManager.h"
 
 #ifdef MAPDGL
@@ -43,7 +44,7 @@ DriverInstance::DriverInstance(DriverType type) : driver_(nullptr) {
       THROW_RUNTIME_EX("Unknown GfxDriver type " +
                        std::to_string(static_cast<int>(type)));
   }
-  LOG(INFO) << "Using GfxDriver: " << driver_->getName() << ".";
+  LOG(INFO) << "Using GfxDriver: " << driver_->getName();
 }
 
 DriverInstance::~DriverInstance() {}
@@ -67,16 +68,17 @@ void DriverInstance::initShaderManager(ShaderManager& shader_mgr) const {
   shader_mgr.init(driver_->getShaderTypeDefinesMacro(), driver_->getShaderExtensionStr());
 }
 
-DeviceContextUqPtr DriverInstance::createDeviceContext(const DeviceId gpu_id,
+DeviceContextUqPtr DriverInstance::createDeviceContext(const omnisci::UUID& uuid,
+                                                       const DeviceId gpu_id,
                                                        const ShaderManager& shader_mgr) {
   CHECK(driver_ != nullptr);
 
-  auto device_context = driver_->createDeviceContext(*driver_, gpu_id);
+  auto device_context =
+      driver_->createDeviceContextInternal(uuid, gpu_id, *driver_, shader_mgr);
 
-  // TODO(scb): more info
-  RUNTIME_EX_ASSERT(
-      device_context != nullptr,
-      "Failed to create DeviceContext for gpu id " + std::to_string(gpu_id));
+  RUNTIME_EX_ASSERT(device_context != nullptr,
+                    "Failed to create DeviceContext for gpu " + std::to_string(gpu_id) +
+                        ": " + to_string(uuid));
 
   device_context->createResourceManager(shader_mgr);
 

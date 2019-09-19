@@ -19,7 +19,7 @@ namespace GL {
 
 class OpenGLContext : public DeviceContext {
  public:
-  OpenGLContext(const BaseDriver& driver, DeviceId gpu_id);
+  OpenGLContext(const BaseDriver& driver);
   ~OpenGLContext() override;
 
   // TODO(scb) - this function will strip away the constness and perform the

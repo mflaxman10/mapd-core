@@ -22,7 +22,10 @@ class VulkanDriver : public BaseDriver {
 
  private:
   // From BaseDriver
-  DeviceContextUqPtr createDeviceContext(const BaseDriver& driver, uint32_t gpu_id) final;
+  DeviceContextUqPtr createDeviceContextInternal(const omnisci::UUID& uuid,
+                                                 const DeviceId gpu_id,
+                                                 const BaseDriver& driver,
+                                                 const ShaderManager& shader_mgr) final;
 
   std::string getShaderTypeDefinesMacro() const final;
   std::string getShaderExtensionStr() const final;

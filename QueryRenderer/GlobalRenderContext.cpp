@@ -1,8 +1,8 @@
 #include "GlobalRenderContext.h"
 
-#include <CudaMgr/CudaMgr.h>
-#include <GfxDriver/DeviceContext.h>
-#include <GfxDriver/DriverInstance.h>
+#include "CudaMgr/CudaMgr.h"
+#include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/DriverInstance.h"
 
 #include "QueryRenderManager.h"
 #include "QueryRendererContext.h"
@@ -36,16 +36,12 @@ inline size_t getDefaultHeight() {
 
 GlobalRenderContext::GlobalRenderContext(const QueryRenderManager& qrm,
                                          const GfxDriver::ShaderManager& shader_mgr,
-                                         const int32_t numGpus,
-                                         const int32_t startGpu,
                                          const size_t renderMemBytes,
                                          const size_t renderPolyCacheBytes,
                                          const uint32_t numSamples)
     : render_mgr_(qrm)
     , shader_mgr_(shader_mgr)
     , query_result_cache_(std::make_unique<QueryResultCache>())
-    , num_gpus_(numGpus)
-    , start_gpu_(startGpu)
     , render_mem_bytes_(renderMemBytes)
     , render_poly_cache_bytes_(renderPolyCacheBytes)
     , num_samples_(numSamples) {
@@ -71,67 +67,40 @@ void GlobalRenderContext::init(GfxDriver::DriverInstance& gfxDriver) {
     return;
   }
 
-  auto cuda_mgr = render_mgr_.getCudaMgr();
-
 #ifdef HAVE_CUDA
+  auto cuda_mgr = render_mgr_.getCudaMgr();
   CHECK(cuda_mgr);
-  uint32_t cuda_device_count;
+  auto const& device_group = cuda_mgr->getDeviceGroup();
+  unsigned int cuda_device_count;
   std::vector<CUdevice> cuda_devices(GfxDriver::g_max_num_render_devices);
-#endif
-
-  int32_t max_num_gpus = static_cast<int32_t>(gfxDriver.getNumGpus());
-
-  // TODO(scb): explicit pairing between cuda and rendering using a list of devices
-  // to allow non-contiguous device selection
-  if (num_gpus_ <= 0) {
-    const_cast<int32_t&>(num_gpus_) = max_num_gpus - start_gpu_;
-    // if using all available gpus, we must start on gpu 0
-    const_cast<int32_t&>(start_gpu_) = 0;
-  } else {
-    RUNTIME_EX_ASSERT(start_gpu_ < max_num_gpus,
-                      "QueryRenderManager initialization - Invalid start GPU: " +
-                          std::to_string(start_gpu_) + ". There is only " +
-                          std::to_string(max_num_gpus) + " GPU" +
-                          (max_num_gpus > 1 ? "s" : "") + " available.");
-    RUNTIME_EX_ASSERT(num_gpus_ <= max_num_gpus,
-                      "QueryRenderManager initialization is requesting the use of " +
-                          std::to_string(num_gpus_) + "GPU" +
-                          (max_num_gpus > 1 ? "s" : "") + " but only " +
-                          std::to_string(max_num_gpus) + " are available for rendering.");
-  }
-
-  if (cuda_mgr) {
-    RUNTIME_EX_ASSERT(
-        num_gpus_ <= static_cast<int32_t>(cuda_mgr->getAllDeviceProperties().size()),
-        "There's a synchronization issue between CUDA/GL devices. CudaMgr num devices: " +
-            std::to_string(cuda_mgr->getAllDeviceProperties().size()) +
-            ", num GL devices: " + std::to_string(num_gpus_));
-  }
-
-  uint32_t end_device = start_gpu_ + num_gpus_;
-  uint32_t start_device = start_gpu_;
-
-  for (uint32_t i = start_device; i < end_device; ++i) {
+  for (auto const& device_info : device_group) {
     DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
     auto itr = gpu_data_map_.insert(std::make_unique<RootPerGpuData>(
-        gfxDriver.createDeviceContext(i, shader_mgr_), shader_mgr_));
+        gfxDriver.createDeviceContext(device_info.uuid, device_info.cuda_id, shader_mgr_),
+        shader_mgr_));
 
     auto& device_context = itr.first->get()->getDeviceContext();
+    // Activate the GL context so we can verify only 1 cuda device is associated
     ctx_guard.activate(&device_context);
 
-#if defined(HAVE_CUDA) && defined(MAPDGL)
-    cuGLGetDevices(&cuda_device_count,
-                   &cuda_devices[0],
-                   ::GfxDriver::g_max_num_render_devices,
-                   CU_GL_DEVICE_LIST_ALL);
-    CHECK(cuda_device_count == 1) << "Expected 1 compatible cuda device for gl context "
-                                  << i << " but got " << cuda_device_count;
-    RUNTIME_EX_ASSERT(
-        cuda_devices[0] == cuda_mgr->getAllDeviceProperties()[i - start_device].device,
-        "There's a synchronization issue between CUDA/OpenGL devices");
-#endif
+    // TODO(scb): Has this ever happened and how do we trigger it?
+    auto cu_result = cuGLGetDevices(&cuda_device_count,
+                                    cuda_devices.data(),
+                                    GfxDriver::g_max_num_render_devices,
+                                    CU_GL_DEVICE_LIST_ALL);
+    CHECK(cuda_device_count == 1)
+        << "Expected 1 compatible cuda device for each OpenGL context but found "
+        << cuda_device_count;
+    CHECK(cu_result != CUDA_ERROR_NO_DEVICE)
+        << "Failed to get cuda device count for current OpenGL context on device "
+        << device_info.uuid;
+    CHECK_EQ(cuda_devices[0], device_info.cuda_id)
+        << "Cuda ID mismatch for OpenGL context on device " << device_info.uuid;
   }
+#else
+  THROW_RUNTIME_EX("Rendering is currently not supported in Cuda disabled builds");
+#endif
 
   // TODO(scb): This can be folded into this function body now, but I'm keeping it
   // separate pending a proper cleanup pass on QRM and GlobalRenderContext
@@ -139,9 +108,11 @@ void GlobalRenderContext::init(GfxDriver::DriverInstance& gfxDriver) {
 }
 
 void GlobalRenderContext::initCachesAndResources() {
+#ifdef HAVE_CUDA
   auto cuda_mgr = render_mgr_.getCudaMgr();
-  uint32_t end_device = start_gpu_ + num_gpus_;
-  uint32_t start_device = start_gpu_;
+  // TODO: no cuda mode
+  auto const& device_group = cuda_mgr->getDeviceGroup();
+
   RootPerGpuData* gpu_data;
 
   const auto default_width = getDefaultWidth();
@@ -152,13 +123,13 @@ void GlobalRenderContext::initCachesAndResources() {
 
   // now build the global gpu resources. This is done after all contexts have been built
   // so we know what extensions are supported on all.
-  for (auto i = start_device; i < end_device; ++i) {
+  for (auto const& device_info : device_group) {
     if (cuda_mgr) {
       // need to set a cuda context before creating gl/cuda interop buffers
-      cuda_mgr->setContext(i - start_device);
+      cuda_mgr->setContext(device_info.cuda_id);
     }
 
-    auto itr = gpu_data_map_.find(i);
+    auto itr = gpu_data_map_.find(device_info.cuda_id);
     CHECK(itr != gpu_data_map_.end());
     gpu_data = itr->get();
 
@@ -168,7 +139,7 @@ void GlobalRenderContext::initCachesAndResources() {
     auto& rsrc_mgr = gpu_data->getResourceManager();
     DeviceContext::ContextGuard ctx_guard(&device_context, true);
 
-    if (i == start_device && num_gpus_ > 1) {
+    if (!compositor_ && device_group.size() > 1) {
       compositor_ = std::make_unique<QueryRenderCompositor>(
           *this,
           cuda_mgr,
@@ -245,6 +216,7 @@ void GlobalRenderContext::initCachesAndResources() {
   // now initialize the query caches now that everything's been initialized
   poly_cache_map_ =
       std::make_unique<SqlPolyQueryCacheMap>(*this, render_poly_cache_bytes_);
+#endif  // HAVE_CUDA
 }
 
 bool GlobalRenderContext::isInitialized() const {

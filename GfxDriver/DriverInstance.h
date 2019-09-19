@@ -9,6 +9,7 @@
 #include "GfxDriver/Enums.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
 #include "GfxDriver/Types.h"
+#include "Shared/uuid.h"
 
 namespace GfxDriver {
 
@@ -39,8 +40,10 @@ class DriverInstance : boost::noncopyable {
   void initShaderManager(ShaderManager& shader_mgr) const;
 
   //! Configure device for rendering.
-  DeviceContextUqPtr createDeviceContext(const DeviceId gpu_id,
-                                         const ShaderManager& shader_mgr);
+  DeviceContextUqPtr createDeviceContext(
+      const omnisci::UUID& uuid,  //!< Hardware UUID for API pairing
+      const DeviceId gpu_id,      //!< Currently the Cuda ID for fallback pairing
+      const ShaderManager& shader_mgr);
 
  private:
   static const std::thread::id main_thread_id_;
@@ -68,8 +71,11 @@ class BaseDriver : boost::noncopyable {
   virtual uint32_t getNumGpus() const = 0;
 
  private:
-  virtual DeviceContextUqPtr createDeviceContext(const BaseDriver& driver,
-                                                 const DeviceId gpu_id) = 0;
+  virtual DeviceContextUqPtr createDeviceContextInternal(
+      const omnisci::UUID& uuid,
+      const DeviceId gpu_id,
+      const BaseDriver& driver,
+      const ShaderManager& shader_mgr) = 0;
 
   virtual std::string getShaderTypeDefinesMacro() const = 0;
   virtual std::string getShaderExtensionStr() const = 0;

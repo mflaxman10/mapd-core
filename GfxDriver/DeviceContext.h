@@ -10,6 +10,7 @@
 #include "GfxDriver/Objects/Viewport.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
 #include "GfxDriver/Types.h"
+#include "Shared/uuid.h"
 
 namespace GfxDriver {
 
@@ -35,11 +36,15 @@ class DeviceContext {
     bool do_restore_on_delete_ = false;
   };
 
-  explicit DeviceContext(const BaseDriver& driver, const DeviceId gpu_id);
+  explicit DeviceContext(const BaseDriver& driver);
   DeviceContext() = delete;
   virtual ~DeviceContext();
 
-  virtual DeviceId getGpuId() const = 0;
+  // Cuda ID (ignores start_gpu, respects CUDA_VISIBLE_DEVICES)
+  virtual const DeviceId getGpuId() const = 0;
+
+  // Physcial device UUID
+  virtual const omnisci::UUID& getGpuUUID() const = 0;
 
   virtual ResourceManager& getResourceManager() const = 0;
 

@@ -276,10 +276,12 @@ class VulkanResourceManagerStub : public ResourceManager {
 class VulkanDeviceContextStub : public DeviceContext {
  public:
   explicit VulkanDeviceContextStub(const BaseDriver& driver, const DeviceId gpu_id)
-      : DeviceContext(driver, gpu_id) {}
+      : DeviceContext(driver) {}
   ~VulkanDeviceContextStub() override {}
 
-  DeviceId getGpuId() const final { return 0; }
+  const DeviceId getGpuId() const final { return 0; }
+  const omnisci::UUID& getGpuUUID() const final { return omnisci::empty_uuid; }
+
   void setClearColor(const std::array<float, 4>& color) const final {}
   void setClearColor(const float r,
                      const float g,
@@ -308,8 +310,11 @@ class VulkanDeviceContextStub : public DeviceContext {
 };
 
 // From BaseDriver
-DeviceContextUqPtr VulkanDriver::createDeviceContext(const BaseDriver& driver,
-                                                     DeviceId gpu_id) {
+DeviceContextUqPtr VulkanDriver::createDeviceContextInternal(
+    const omnisci::UUID& uuid,
+    const DeviceId gpu_id,
+    const BaseDriver& driver,
+    const ShaderManager& shader_mgr) {
   return std::make_unique<VulkanDeviceContextStub>(driver, gpu_id);
 }
 

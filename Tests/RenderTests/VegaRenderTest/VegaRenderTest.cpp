@@ -536,10 +536,10 @@ int main(int argc, char* argv[]) {
 #ifdef HAVE_CUDA
   CudaMgr_Namespace::CudaMgr cudaMgr(-1, 0);
   std::unique_ptr<QueryRenderManager> renderManager(
-      new QueryRenderManager(&cudaMgr, -1, 0, 500000, 300000, 1500, 4));
+      new QueryRenderManager(&cudaMgr, 500000, 300000, 1500, 4));
 #else
   std::unique_ptr<QueryRenderManager> renderManager(
-      new QueryRenderManager(nullptr, -1, 0, 500000, 300000, 1500, 4));
+      new QueryRenderManager(nullptr, 500000, 300000, 1500, 4));
 #endif
 
   std::string configJSON;

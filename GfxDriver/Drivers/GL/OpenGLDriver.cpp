@@ -56,19 +56,27 @@ OpenGLDriver::OpenGLDriver() {
 OpenGLDriver::~OpenGLDriver() {}
 
 void OpenGLDriver::initializePlatform() {
-  platform_->enumerateDevices([this] {
+  platform_->enumerateDevices([this]() -> bool {
     const char* opengl_version =
         (const char*)MAPD_CHECK_GL_ERROR(glGetString(GL_VERSION));
-    if (opengl_version) {
-      int32_t major, minor;
-      sscanf(opengl_version, "%d.%d", &major, &minor);
-      RUNTIME_EX_ASSERT(major >= 4 && minor >= 6,
-                        "OpenGL version 4.6 required. Current OpenGL version: " +
-                            std::to_string(major) + "." + std::to_string(minor));
+    CHECK(opengl_version) << "Unable to retrieve OpenGL version information";
+    int32_t major, minor;
+    sscanf(opengl_version, "%d.%d", &major, &minor);
+    RUNTIME_EX_ASSERT(major >= 4 && minor >= 6,
+                      "OpenGL version 4.6 required. Current OpenGL version: " +
+                          std::to_string(major) + "." + std::to_string(minor));
 
-      LOG(INFO) << "OpenGL Version: " << major << "." << minor;
+    LOG(INFO) << "OpenGL Version: " << major << "." << minor;
 
-      initExtensionsAndCapabilities();
+    initExtensionsAndCapabilities();
+    if (!queryCapability(DriverCapability::kDeviceUUID)) {
+      LOG(WARNING)
+          << "OpenGL Driver does not support external memory extensions, using "
+             "fallback option. Please contact support@omnisci.com for additional "
+             "troubleshooting.";
+      return false;
+    } else {
+      return true;
     }
   });
 }
@@ -89,9 +97,12 @@ bool OpenGLDriver::supportsSpirvExtension(const std::string& extension) const {
   return supported_spirv_extensions_.find(extension) != supported_spirv_extensions_.end();
 }
 
-DeviceContextUqPtr OpenGLDriver::createDeviceContext(const BaseDriver& driver,
-                                                     const DeviceId gpu_id) {
-  return platform_->createDeviceContext(driver, gpu_id);
+DeviceContextUqPtr OpenGLDriver::createDeviceContextInternal(
+    const omnisci::UUID& uuid,
+    const DeviceId gpu_id,
+    const BaseDriver& driver,
+    const ShaderManager& shader_mgr) {
+  return platform_->createDeviceContext(driver, uuid, gpu_id);
 }
 
 void OpenGLDriver::initExtensionsAndCapabilities() {
@@ -137,7 +148,7 @@ void OpenGLDriver::initExtensionsAndCapabilities() {
   } else {
     LOG(WARNING)
         << "The current OpenGL driver does not support the required OpenGL-Spirv "
-           "extension, using fallback option. Please contact OmniSci support for "
+           "extension, using fallback option. Please contact support@omnisci.com for "
            "further troubleshooting.";
   }
 

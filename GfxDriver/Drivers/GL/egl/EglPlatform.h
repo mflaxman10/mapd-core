@@ -12,7 +12,7 @@
 #include <boost/noncopyable.hpp>
 
 #include "GfxDriver/Drivers/GL/OpenGLDriver.h"
-#include "GfxDriver/uuid.h"
+#include "Shared/uuid.h"
 
 namespace GfxDriver {
 namespace GL {
@@ -21,7 +21,7 @@ class EglContext;
 
 struct EglDeviceInfo {
   EGLDeviceEXT device = nullptr;
-  UUID uuid;
+  omnisci::UUID uuid;
   EGLAttrib cuda_handle = INTPTR_MIN;
   EGLDisplay display = EGL_NO_DISPLAY;
   EGLConfig config = (EGLConfig)0;
@@ -29,7 +29,8 @@ struct EglDeviceInfo {
   EGLContext context = EGL_NO_CONTEXT;
 };
 
-using EglOnFirstDeviceCB = std::function<void()>;
+// Return true if external memory extension is available allowing UUID support
+using EglOnFirstDeviceCB = std::function<bool()>;
 
 class EglPlatform : boost::noncopyable {
  public:
@@ -38,6 +39,7 @@ class EglPlatform : boost::noncopyable {
 
  private:
   std::vector<EglDeviceInfo> device_infos_;
+  bool is_uuid_supported_;
 
   struct {
     PFNEGLQUERYDEVICESEXTPROC eglQueryDevicesEXT = nullptr;
@@ -47,7 +49,9 @@ class EglPlatform : boost::noncopyable {
 
   uint32_t getNumGpus() const;
 
-  DeviceContextUqPtr createDeviceContext(const BaseDriver& driver, const DeviceId gpu_id);
+  DeviceContextUqPtr createDeviceContext(const BaseDriver& driver,
+                                         const omnisci::UUID& uuid,
+                                         const DeviceId gpu_id);
 
   // Loop over all the egl devices and create temp contexts for UUID retrieval
   // and cuda device id pairing. The callback function will be called when

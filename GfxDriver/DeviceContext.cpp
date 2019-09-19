@@ -42,8 +42,7 @@ void DeviceContext::ContextGuard::activate(const DeviceContext* deviceCtx) {
   const_cast<DeviceContext*>(deviceCtx)->makeActiveOnCurrentThread();
 }
 
-DeviceContext::DeviceContext(const BaseDriver& driver, DeviceId gpu_id)
-    : driver_(driver) {}
+DeviceContext::DeviceContext(const BaseDriver& driver) : driver_(driver) {}
 
 DeviceContext::~DeviceContext() {}
 

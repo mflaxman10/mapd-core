@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 
-#include "../RenderAllocator.h"
-#include "../../../Shared/checked_alloc.h"
-#include "../../GpuInitGroups.h"
+#include "QueryEngine/Rendering/RenderAllocator.h"
+#include "QueryEngine/GpuInitGroups.h"
 #include "Shared/Logger.h"
+#include "Shared/checked_alloc.h"
 
 #ifdef HAVE_RENDERING
+#include "CudaMgr/CudaMgr.h"
 #include "QueryRenderer/Interop/CudaHandle.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/QueryRenderManager.h"

@@ -18,12 +18,9 @@
 #define PERSISTENTLEAFCLIENT_H
 
 #include "../AggregatedResult.h"
+#include "DataMgr/MemoryLevel.h"
 #include "LeafHostInfo.h"
 #include "QueryEngine/TargetMetaInfo.h"
-#ifdef HAVE_RENDERING
-#include "QueryRenderer/QueryRenderManager.h"
-#endif  // HAVE_RENDERING
-#include "DataMgr/MemoryLevel.h"
 #include "Shared/ThriftClient.h"
 #include "Shared/mapd_shared_mutex.h"
 #include "Shared/mapd_shared_ptr.h"

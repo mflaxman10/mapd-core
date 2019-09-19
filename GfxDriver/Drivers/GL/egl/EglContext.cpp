@@ -13,10 +13,9 @@ namespace GfxDriver {
 namespace GL {
 
 EglContext::EglContext(const BaseDriver& driver,
-                       const DeviceId gpu_id,
                        EglPlatform& platform,
                        EglDeviceInfo& device_info)
-    : OpenGLContext(driver, gpu_id), platform_(platform), device_info_(device_info) {}
+    : OpenGLContext(driver), platform_(platform), device_info_(device_info) {}
 
 EglContext::~EglContext() {
   if (device_info_.context != EGL_NO_CONTEXT) {

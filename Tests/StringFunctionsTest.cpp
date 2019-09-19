@@ -24,6 +24,8 @@
 #include <boost/format.hpp>
 #include <boost/locale/generator.hpp>
 
+#include "Catalog/Catalog.h"
+
 #include "../QueryRunner/QueryRunner.h"
 #include "TestHelpers.h"
 

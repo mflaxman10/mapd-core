@@ -4,7 +4,6 @@
 #include "../Marks/BaseMark.h"
 #include "../QueryRendererContext.h"
 #include "../Types.h"
-#include "../Utils/ShaderUtils.h"
 #include "ProjectionShader.h"
 #include "Types.h"
 

@@ -224,7 +224,8 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
                                             _accumulationCpTextureArray);
   _accumulatorMaterial->setImageLoadStoreAttribute("inTxPixelCounter",
                                                    _accumulationTextureArray);
-  _accumulatorMaterial->setUniformAttribute("numAccumTextures", depth);
+  _accumulatorMaterial->setUniformAttribute("numAccumTextures",
+                                            static_cast<int32_t>(depth));
 
   // NOTE: the blend equations should have been set in QueryRenderer
   glContext->enable(GL_BLEND);
@@ -370,9 +371,11 @@ void DistributedRenderBufferCompositor::render(
               _id1BTexture->setPixels(
                   width, height, PixelFormat::kR32UI, rowIds1BData.get());
               _compositorMaterial->setSamplerAttribute("id1BSampler", _id1BTexture);
-              _compositorMaterial->setUniformAttribute("useIdBSampler", (int)1);
+              _compositorMaterial->setUniformAttribute("useIdBSampler",
+                                                       static_cast<int32_t>(1));
             } else {
-              _compositorMaterial->setUniformAttribute("useIdBSampler", (int)0);
+              _compositorMaterial->setUniformAttribute("useIdBSampler",
+                                                       static_cast<int32_t>(0));
             }
             auto tableIdData = itr->second.getUncompressedTableIds(width, height);
             CHECK(tableIdData);

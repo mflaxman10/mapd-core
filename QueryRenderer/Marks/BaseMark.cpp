@@ -1,5 +1,7 @@
 #include "QueryRenderer/Marks/BaseMark.h"
 
+#include <regex>
+
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Resources/ResourceManager.h"
@@ -10,9 +12,6 @@
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
 #include "QueryRenderer/Scales/Utils.h"
-#include "QueryRenderer/Utils/ShaderUtils.h"
-
-#include <regex>
 
 namespace QueryRenderer {
 
@@ -895,9 +894,10 @@ void BaseMark::_bindIDPropUniformAttributes(GfxDriver::Material& activeMaterial)
       auto tableId = sqlDataPtr->getPrimaryTableId();
       auto idx = _ctx.getDataIndex(jsonDataPtr->getNameRef());
       CHECK(idx >= 0 && idx < 31);
-      activeMaterial.setUniformAttribute("uTableId", tableId);
-      activeMaterial.setUniformAttribute("uDataId", idx);
-      activeMaterial.setUniformAttribute("uNodeIdx", static_cast<int>(_ctx.getNodeIdx()));
+      activeMaterial.setUniformAttribute("uTableId", static_cast<int32_t>(tableId));
+      activeMaterial.setUniformAttribute("uDataId", static_cast<int32_t>(idx));
+      activeMaterial.setUniformAttribute("uNodeIdx",
+                                         static_cast<int32_t>(_ctx.getNodeIdx()));
 
       if (_ids.size() > 1) {
         auto rowidOffsets = sqlDataPtr->getRowIdOffsetData();
@@ -1427,7 +1427,6 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
     const std::string* ssboName,
     const std::string* ssboInstanceName) {
   std::string propName, projPropRegexName;
-  ShaderUtils::str_itr_range funcRange;
 
   // update all the property types first
   // This updates this macro property block:

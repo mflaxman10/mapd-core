@@ -75,9 +75,9 @@ GLIndexBuffer::~GLIndexBuffer() {
   cleanupResource();
 }
 
-void GLIndexBuffer::_makeEmpty() {
+void GLIndexBuffer::makeEmpty() {
   _numItems = 0;
-  GLBaseBuffer::_makeEmpty();
+  GLBaseBuffer::makeEmpty();
   PrimitiveAssemblyDependency::removeAllDependents();
 }
 

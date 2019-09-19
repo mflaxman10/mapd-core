@@ -5,18 +5,18 @@
 namespace GfxDriver {
 
 PrimitiveAssembly::~PrimitiveAssembly() {
-  for (auto const& dep_ptr : dependency_ptrs_) {
-    dep_ptr->removeDependent(this);
+  for (auto const& dependency : dependencies_) {
+    dependency->removeDependent(this);
   }
 }
 
-void PrimitiveAssembly::addDependency(PrimitiveAssemblyDependency* dep_ptr) {
-  dep_ptr->addDependent(this);
-  dependency_ptrs_.insert(dep_ptr);
+void PrimitiveAssembly::addDependency(PrimitiveAssemblyDependency* dependency) {
+  dependency->addDependent(this);
+  dependencies_.insert(dependency);
 }
 
-void PrimitiveAssembly::removeDependency(PrimitiveAssemblyDependency* dep_ptr) {
-  dependency_ptrs_.erase(dep_ptr);
+void PrimitiveAssembly::removeDependency(PrimitiveAssemblyDependency* dependency) {
+  dependencies_.erase(dependency);
 }
 
 }  // namespace GfxDriver

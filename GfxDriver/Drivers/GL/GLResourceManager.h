@@ -166,39 +166,39 @@ class GLResourceManager : public ResourceManager {
   GLVertexArray* createVertexArray(
       const std::string& resource_tracking_string,
       const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-      GLIndexBuffer* ibo_ptr = nullptr);  // GL ONLY!
+      GLIndexBuffer* ibo = nullptr);  // GL ONLY!
   GLVertexArray* createInstancingVertexArray(
       const std::string& resource_tracking_string,
       const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
       const VboLayoutAttrToShaderAttrMap& instances_attr_map,
       const uint32_t num_instances_per_attr = 1,
-      GLIndexBuffer* instanced_ibo_ptr = nullptr);  // GL ONLY!
+      GLIndexBuffer* instanced_ibo = nullptr);  // GL ONLY!
 
-  void destroyShader(Shader* shader_ptr) final;
-  void destroyTexture2d(Texture2d* tex_ptr) final;
-  void destroyTexture2dArray(Texture2dArray* tex_array_ptr) final;
-  void destroyFramebuffer(Framebuffer* framebuffer_ptr) final;
-  void destroyUniformBuffer(Buffer* buffer_ptr) final;
-  void destroyShaderStorageBuffer(Buffer* buffer_ptr) final;
-  void destroyVertexBuffer(Buffer* buffer_ptr) final;
-  void destroyIndexBuffer(Buffer* buffer_ptr) final;
-  void destroyIndirectDrawVertexBuffer(Buffer* buffer_ptr) final;
-  void destroyIndirectDrawIndexBuffer(Buffer* buffer_ptr) final;
-  void destroyPixelBuffer(Buffer* buffer_ptr) final;
+  void destroyShader(Shader* shader) final;
+  void destroyTexture2d(Texture2d* tex) final;
+  void destroyTexture2dArray(Texture2dArray* tex_array) final;
+  void destroyFramebuffer(Framebuffer* framebuffer) final;
+  void destroyUniformBuffer(Buffer* buffer) final;
+  void destroyShaderStorageBuffer(Buffer* buffer) final;
+  void destroyVertexBuffer(Buffer* buffer) final;
+  void destroyIndexBuffer(Buffer* buffer) final;
+  void destroyIndirectDrawVertexBuffer(Buffer* buffer) final;
+  void destroyIndirectDrawIndexBuffer(Buffer* buffer) final;
+  void destroyPixelBuffer(Buffer* buffer) final;
 
-  void destroyVertexArray(GLVertexArray* vao_ptr);  // GL ONLY!
+  void destroyVertexArray(GLVertexArray* vao);  // GL ONLY!
 
   // resource owner factories
   PrimitiveAssemblyUqPtr createPrimitiveAssembly(
       const std::string& resource_tracking_string,
       const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-      Buffer* ibo_ptr = nullptr) const final;
+      Buffer* ibo = nullptr) const final;
   PrimitiveAssemblyUqPtr createPrimitiveAssembly(
       const std::string& resource_tracking_string,
       const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
       const VboLayoutAttrToShaderAttrMap& instances_attr_map,
       const uint32_t num_instances_per_attr = 1,
-      Buffer* instanced_ibo_ptr = nullptr) const final;
+      Buffer* instanced_ibo = nullptr) const final;
   MaterialUqPtr createMaterial(const std::string& resource_tracking_string,
                                ShaderManager::BuilderShPtrVector& builders) const final;
   MaterialUqPtr cloneMaterial(const Material& material_to_clone) const final;
@@ -227,9 +227,9 @@ class GLResourceManager : public ResourceManager {
   std::vector<ResourceUqPtr> resources_;
   std::vector<ResourceId> free_rsrc_ids_;
 
-  Resource* _addResource(ResourceUqPtr&& resource,
-                         const std::string& resource_tracking_string);
-  void _removeResource(Resource* resource, ResourceType resourceType);
+  Resource* addResource(ResourceUqPtr&& resource,
+                        const std::string& resource_tracking_string);
+  void removeResource(Resource* resource, ResourceType resourceType);
 
   friend class OpenGLContext;
 };

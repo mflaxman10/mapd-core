@@ -65,8 +65,8 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
       : GLBaseBuffer(deviceCtx, rsrcType, type, target, binding, accessType, accessFreq) {
   }
 
-  void _makeEmpty() override {
-    GLBaseBuffer::_makeEmpty();
+  void makeEmpty() override {
+    GLBaseBuffer::makeEmpty();
     deleteAllBufferLayouts();
   }
 

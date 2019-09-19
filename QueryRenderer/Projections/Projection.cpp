@@ -2,7 +2,6 @@
 #include <GfxDriver/Math/Matrix2d.h>
 #include "../Data/Utils.h"
 #include "../Utils/CudaUtils.h"
-#include "../Utils/ShaderUtils.h"
 #include "Utils.h"
 
 #include "Mercator/MercatorPolicy.h"

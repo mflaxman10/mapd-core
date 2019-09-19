@@ -235,22 +235,22 @@ class VulkanResourceManagerStub : public ResourceManager {
     return nullptr;
   }
 
-  void destroyShader(Shader* shader_ptr) final {}
-  void destroyTexture2d(Texture2d* tex_ptr) final {}
-  void destroyTexture2dArray(Texture2dArray* tex_array_ptr) final {}
-  void destroyFramebuffer(Framebuffer* framebuffer_tr) final {}
-  void destroyUniformBuffer(Buffer* buffer_ptr) final {}
-  void destroyShaderStorageBuffer(Buffer* buffer_ptr) final {}
-  void destroyVertexBuffer(Buffer* buffer_ptr) final {}
-  void destroyIndexBuffer(Buffer* buffer_ptr) final {}
-  void destroyIndirectDrawVertexBuffer(Buffer* buffer_ptr) final {}
-  void destroyIndirectDrawIndexBuffer(Buffer* buffer_ptr) final {}
-  void destroyPixelBuffer(Buffer* buffer_ptr) final {}
+  void destroyShader(Shader* shader) final {}
+  void destroyTexture2d(Texture2d* tex) final {}
+  void destroyTexture2dArray(Texture2dArray* tex_array) final {}
+  void destroyFramebuffer(Framebuffer* framebuffer) final {}
+  void destroyUniformBuffer(Buffer* buffer) final {}
+  void destroyShaderStorageBuffer(Buffer* buffer) final {}
+  void destroyVertexBuffer(Buffer* buffer) final {}
+  void destroyIndexBuffer(Buffer* buffer) final {}
+  void destroyIndirectDrawVertexBuffer(Buffer* buffer) final {}
+  void destroyIndirectDrawIndexBuffer(Buffer* buffer) final {}
+  void destroyPixelBuffer(Buffer* buffer) final {}
 
   PrimitiveAssemblyUqPtr createPrimitiveAssembly(
       const std::string& resource_tracking_string,
       const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-      Buffer* ibo_ptr = nullptr) const final {
+      Buffer* ibo = nullptr) const final {
     return nullptr;
   }
   PrimitiveAssemblyUqPtr createPrimitiveAssembly(
@@ -258,7 +258,7 @@ class VulkanResourceManagerStub : public ResourceManager {
       const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
       const VboLayoutAttrToShaderAttrMap& instances_attr_map,
       const uint32_t num_instances_per_attr = 1,
-      Buffer* instanced_ibo_ptr = nullptr) const final {
+      Buffer* instanced_ibo = nullptr) const final {
     return nullptr;
   }
 
@@ -292,6 +292,8 @@ class VulkanDeviceContextStub : public DeviceContext {
   void clearAll() const final {}
 
   ResourceManager& getResourceManager() const final { return *resource_manager_; }
+
+  Objects::Viewport getViewport() const final { return Objects::Viewport(); }
 
  protected:
   void makeActiveOnCurrentThreadImpl() final {}

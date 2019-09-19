@@ -11,24 +11,24 @@ class PrimitiveAssemblyDependency {
   ~PrimitiveAssemblyDependency() { removeAllDependents(); }
 
   void removeAllDependents() {
-    for (auto const& pa_ptr : dependent_ptrs_) {
-      pa_ptr->removeDependency(this);
+    for (auto const& dependent : dependents_) {
+      dependent->removeDependency(this);
     }
-    dependent_ptrs_.clear();
+    dependents_.clear();
   }
 
   void markPrimitiveAssembliesDirty() {
-    for (auto const& pa_ptr : dependent_ptrs_) {
-      pa_ptr->markDirty();
+    for (auto const& dependent : dependents_) {
+      dependent->markDirty();
     }
   }
 
-  void addDependent(PrimitiveAssembly* pa_ptr) { dependent_ptrs_.insert(pa_ptr); }
+  void addDependent(PrimitiveAssembly* dependent) { dependents_.insert(dependent); }
 
-  void removeDependent(PrimitiveAssembly* pa_ptr) { dependent_ptrs_.erase(pa_ptr); }
+  void removeDependent(PrimitiveAssembly* dependent) { dependents_.erase(dependent); }
 
  private:
-  std::unordered_set<PrimitiveAssembly*> dependent_ptrs_;
+  std::unordered_set<PrimitiveAssembly*> dependents_;
 };
 
 }  // namespace GfxDriver

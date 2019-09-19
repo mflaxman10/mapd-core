@@ -17,126 +17,116 @@ namespace GL {
 
 class GLVertexArray : public Resource {
  public:
-  explicit GLVertexArray(const DeviceContext& DeviceCtx);
-  explicit GLVertexArray(const DeviceContext& DeviceCtx,
-                         const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-                         GLIndexBuffer* iboPtr = nullptr);
-  explicit GLVertexArray(const DeviceContext& DeviceCtx,
-                         const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
-                         const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
-                         const uint32_t numInstancesPerAttr = 1,
-                         GLIndexBuffer* instancedIboPtr = nullptr);
+  explicit GLVertexArray(const DeviceContext& device_ctx);
+  explicit GLVertexArray(
+      const DeviceContext& device_ctx,
+      const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
+      GLIndexBuffer* ibo = nullptr);
+  explicit GLVertexArray(const DeviceContext& device_ctx,
+                         const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
+                         const VboLayoutAttrToShaderAttrMap& instances_attr_map,
+                         const uint32_t num_instances_per_attr = 1,
+                         GLIndexBuffer* instanced_ibo = nullptr);
   ~GLVertexArray() override;
 
-  uint32_t numVertices() const { return _numVerticesCache.count; }
+  uint32_t numVertices() const { return num_vertices_cache_.count; }
   uint32_t numIndices() const;
-  uint32_t numInstances() const { return _numInstancesCache.count; }
+  uint32_t numInstances() const { return num_instances_cache_.count; }
 
-  bool isInstanced() const { return _numInstancesCache.count > 0; }
+  bool isInstanced() const { return num_instances_cache_.count > 0; }
 
-  ResourceHandle getResourceHandle() const final { return _vao; }
-
-  void initialize(const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-                  GLIndexBuffer* iboPtr = nullptr);
-
-  void initialize(const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
-                  const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
-                  const uint32_t numInstancesPerAttr = 1,
-                  GLIndexBuffer* instancedIboPtr = nullptr);
+  ResourceHandle getResourceHandle() const final { return vao_; }
 
   void validateBuffers();
 
   bool usesVbo(const GLVertexBuffer* vbo, const GLBufferLayoutShPtr& layout) const;
   bool usesIbo(const GLIndexBuffer* ibo) const;
   GLVertexBuffer* getLastBoundVbo() const {
-    return reinterpret_cast<GLVertexBuffer*>(_boundVboPtr.first);
+    return reinterpret_cast<GLVertexBuffer*>(bound_vbo_.first);
   }
-  GLIndexBuffer* getLastBoundIbo() const { return _boundIboPtr; }
+  GLIndexBuffer* getLastBoundIbo() const { return bound_ibo_; }
 
-  bool isDirty() const { return _dirty; }
-  void setDirtyFlag() { _dirty = true; }
-  void clearDirtyFlag() { _dirty = false; }
+  bool isDirty() const { return dirty_; }
+  void setDirtyFlag() { dirty_ = true; }
+  void clearDirtyFlag() { dirty_ = false; }
 
  private:
-  gl::GLuint _vao;
+  gl::GLuint vao_;
 
-  bool _dirty;
+  bool dirty_;
 
   struct VboLayoutExtremaCache {
     uint32_t count;
-    VboAndLayoutPair vboAndLayout;
+    VboAndLayoutPair vbo_and_layout;
 
     VboLayoutExtremaCache() : count(0) {}
 
     void clear() {
       count = 0;
-      vboAndLayout.first = nullptr;
-      vboAndLayout.second.reset();
+      vbo_and_layout.first = nullptr;
+      vbo_and_layout.second.reset();
     }
 
-    void set(const uint32_t newCount,
+    void set(const uint32_t new_count,
              GLVertexBuffer* vbo,
              const GLBufferLayoutShPtr& layout) {
-      count = newCount;
-      vboAndLayout.first = reinterpret_cast<Buffer*>(vbo);
-      vboAndLayout.second = layout;
+      count = new_count;
+      vbo_and_layout.first = reinterpret_cast<Buffer*>(vbo);
+      vbo_and_layout.second = layout;
     }
 
-    void setLayout(const GLBufferLayoutShPtr& layout) { vboAndLayout.second = layout; }
+    void setLayout(const GLBufferLayoutShPtr& layout) { vbo_and_layout.second = layout; }
 
     bool isEmpty() const { return count == 0; }
 
     bool equals(GLVertexBuffer* vbo, const GLBufferLayoutShPtr& layout) {
-      return (reinterpret_cast<GLVertexBuffer*>(vboAndLayout.first) == vbo &&
-              vboAndLayout.second == layout);
+      return (reinterpret_cast<GLVertexBuffer*>(vbo_and_layout.first) == vbo &&
+              vbo_and_layout.second == layout);
     }
   };
 
-  VboLayoutExtremaCache _numVerticesCache;
-  VboLayoutExtremaCache _numInstancesCache;
+  VboLayoutExtremaCache num_vertices_cache_;
+  VboLayoutExtremaCache num_instances_cache_;
 
-  VboAndLayoutPair _boundVboPtr;
+  VboAndLayoutPair bound_vbo_;
+  GLIndexBuffer* bound_ibo_;
 
-  GLIndexBuffer* _boundIboPtr;
+  void initResource();
+  void cleanupResourceBase() final;
+  void makeEmpty() final;
+  void clearCaches();
 
-  void _initResource();
-  void _cleanupResource() final;
-  void _makeEmpty() final;
-  void _clearCaches();
+  void setVboLayoutAttrs(const Shader& shader,
+                         const VboAndLayoutPair& vbo_layout,
+                         const VboAttrToShaderAttrList& attr_pairs,
+                         const uint32_t num_instances_per_attr = 0);
 
-  void _setVboLayoutAttrs(const Shader& shader,
-                          const VboAndLayoutPair& vboLayout,
-                          const VboAttrToShaderAttrList& attrPairs,
-                          const uint32_t numInstancesPerAttr = 0);
+  std::tuple<const Shader*, gl::GLint, gl::GLint, gl::GLint> preInitialize();
+  void postInitialize(GLIndexBuffer* ibo,
+                      gl::GLint curr_vao,
+                      gl::GLint curr_vbo,
+                      gl::GLint curr_ibo);
 
-  // returns shader, currVao, currVbo, currIbo
-  std::tuple<const Shader*, gl::GLint, gl::GLint, gl::GLint> _preInitialize();
-  void _postInitialize(GLIndexBuffer* iboPtr,
-                       gl::GLint currVao,
-                       gl::GLint currVbo,
-                       gl::GLint currIbo);
+  void initialize(const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
+                  GLIndexBuffer* ibo);
+  void initialize(const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
+                  const VboLayoutAttrToShaderAttrMap& instances_attr_map,
+                  const uint32_t num_instances_per_attr,
+                  GLIndexBuffer* instanced_ibo);
 
-  void _initialize(const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-                   GLIndexBuffer* iboPtr);
-
-  void _initialize(const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
-                   const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
-                   const uint32_t numInstancesPerAttr,
-                   GLIndexBuffer* instancedIboPtr);
-
-  void _addVertexBuffer(GLVertexBuffer* vbo,
-                        const GLBufferLayoutShPtr& layout,
-                        const bool isInstancesBuffer);
-  void _removeAllBufferRsrcs();
-  void _syncWithVBOs();
+  void addVertexBuffer(GLVertexBuffer* vbo,
+                       const GLBufferLayoutShPtr& layout,
+                       const bool is_instances_buffer);
+  void removeAllBufferRsrcs();
+  void syncWithVBOs();
 
   struct VboPtrs {
-    GLVertexBuffer* vboPtr = nullptr;
+    GLVertexBuffer* vbo = nullptr;
     std::map<GLBufferLayoutShPtr, std::pair<uint32_t, uint32_t>> layouts;
-    bool isInstancesVbo;
+    bool is_instances_vbo;
   };
 
-  std::map<const GLVertexBuffer*, VboPtrs> _usedVbos;
+  std::map<const GLVertexBuffer*, VboPtrs> used_vbos_;
 
   friend class ::GfxDriver::GL::GLVertexBuffer;
   friend class ::GfxDriver::GL::GLIndexBuffer;

@@ -34,11 +34,11 @@ class PrimitiveAssembly {
   // for Vulkan, this object is passed to the PipelineBuilder
   virtual void bindGLVertexArray() = 0;
 
-  void addDependency(PrimitiveAssemblyDependency* dep_ptr);
-  void removeDependency(PrimitiveAssemblyDependency* dep_ptr);
+  void addDependency(PrimitiveAssemblyDependency* dependency);
+  void removeDependency(PrimitiveAssemblyDependency* dependency);
 
  private:
-  std::unordered_set<PrimitiveAssemblyDependency*> dependency_ptrs_;
+  std::unordered_set<PrimitiveAssemblyDependency*> dependencies_;
 };
 
 }  // namespace GfxDriver

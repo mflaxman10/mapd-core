@@ -2,8 +2,6 @@
 #include "ScaleRef.h"
 #include "Utils.h"
 
-#include "../Utils/ShaderUtils.h"
-
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
 
 namespace QueryRenderer {

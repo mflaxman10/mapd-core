@@ -7,7 +7,6 @@
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
-#include "QueryRenderer/Utils/ShaderUtils.h"
 
 using namespace gl;
 
@@ -418,8 +417,7 @@ void LineMark::_bindUniformProperties(GfxDriver::Material& activeMaterial,
   for (auto prop : _propBufLocState.ssboProps) {
     if (props.find(prop) != props.end()) {
       const auto& scaleRefPtr = prop->getScaleReference();
-      if (scaleRefPtr != nullptr &&
-          activeMaterial.hasShaderStorageBlockAttribute(prop->getDataColumnName())) {
+      if (scaleRefPtr != nullptr) {
         scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
       }
     }
@@ -431,9 +429,7 @@ void LineMark::_bindUniformProperties(GfxDriver::Material& activeMaterial,
       scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
     }
 
-    if (activeMaterial.hasUniformAttribute(prop->getName())) {
-      prop->bindUniformToRenderer(activeMaterial, prop->getName());
-    }
+    prop->bindUniformToRenderer(activeMaterial, prop->getName());
   }
 
   for (auto prop : _propBufLocState.decimalProps) {
@@ -478,8 +474,8 @@ bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
     // set the viewport in the shader, the viewport is needed
     // to do screen-space line widths
-    ShaderUtils::bindViewportToMaterial(
-        glContext, *markGpuData.strokeMaterials[0], ShaderUtils::ViewportBindMode::All);
+    markGpuData.strokeMaterials[0]->bindViewport(
+        GfxDriver::Material::ViewportBindMode::kAll);
 
     // NOTE: the ibo will be bound with the vao object
     markGpuData.strokePrimitiveAssemblies[0]->bindGLVertexArray();
@@ -494,7 +490,8 @@ bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
                  ->getGLShaderStorageBufferPtr();
 
       glContext->bindShaderStorageBuffer(ssbo);
-      markGpuData.strokeMaterials[0]->setUniformAttribute("uSSBOIndexBase", (int)0);
+      markGpuData.strokeMaterials[0]->setUniformAttribute("uSSBOIndexBase",
+                                                          static_cast<int32_t>(0));
     }
 
     auto indvbo = lineTable->getGLIndirectDrawVertexBuffer(gpuId);

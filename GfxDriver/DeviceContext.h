@@ -7,6 +7,7 @@
 
 #include "GfxDriver/Colors/Types.h"
 #include "GfxDriver/Enums.h"
+#include "GfxDriver/Objects/Viewport.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
 #include "GfxDriver/Types.h"
 
@@ -61,6 +62,8 @@ class DeviceContext {
   virtual void clearColor() const = 0;
   virtual void clearDepth() const = 0;
   virtual void clearAll() const = 0;
+
+  virtual Objects::Viewport getViewport() const = 0;
 
  protected:
   const BaseDriver& driver_;

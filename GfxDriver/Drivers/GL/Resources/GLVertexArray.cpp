@@ -11,93 +11,94 @@ using namespace gl;
 namespace GfxDriver {
 namespace GL {
 
-GLVertexArray::GLVertexArray(const DeviceContext& deviceCtx)
-    : Resource(deviceCtx, ResourceType::kVertexArray)
-    , _vao(0)
-    , _dirty(false)
-    , _boundIboPtr(nullptr) {
-  _initResource();
+GLVertexArray::GLVertexArray(const DeviceContext& device_ctx)
+    : Resource(device_ctx, ResourceType::kVertexArray)
+    , vao_(0)
+    , dirty_(false)
+    , bound_ibo_(nullptr) {
+  initResource();
 }
 
 GLVertexArray::GLVertexArray(
-    const DeviceContext& deviceCtx,
-    const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-    GLIndexBuffer* iboPtr)
-    : GLVertexArray(deviceCtx) {
-  _initialize(vboLayoutAttrToShaderAttrMap, iboPtr);
+    const DeviceContext& device_ctx,
+    const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
+    GLIndexBuffer* ibo)
+    : GLVertexArray(device_ctx) {
+  initialize(vbo_layout_attr_to_shader_attr_map, ibo);
 }
 
-GLVertexArray::GLVertexArray(const DeviceContext& deviceCtx,
-                             const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
-                             const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
-                             const uint32_t numInstancesPerAttr,
-                             GLIndexBuffer* instancedIboPtr)
-    : GLVertexArray(deviceCtx) {
-  _initialize(instancedAttrMap, instancesAttrMap, numInstancesPerAttr, instancedIboPtr);
+GLVertexArray::GLVertexArray(const DeviceContext& device_ctx,
+                             const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
+                             const VboLayoutAttrToShaderAttrMap& instances_attr_map,
+                             const uint32_t num_instances_per_attr,
+                             GLIndexBuffer* instanced_ibo)
+    : GLVertexArray(device_ctx) {
+  initialize(
+      instanced_attr_map, instances_attr_map, num_instances_per_attr, instanced_ibo);
 }
 
 GLVertexArray::~GLVertexArray() {
   cleanupResource();
 }
 
-void GLVertexArray::_initResource() {
-  if (!_vao) {
-    MAPD_CHECK_GL_ERROR(glGenVertexArrays(1, &_vao));
+void GLVertexArray::initResource() {
+  if (!vao_) {
+    MAPD_CHECK_GL_ERROR(glGenVertexArrays(1, &vao_));
   }
 
   // NOTE: not setting usable yet. It should be set as usable
   // when vertex attributes are added/enabled.
 }
 
-void GLVertexArray::_cleanupResource() {
-  if (_vao) {
-    MAPD_CHECK_GL_ERROR(glDeleteVertexArrays(1, &_vao));
+void GLVertexArray::cleanupResourceBase() {
+  if (vao_) {
+    MAPD_CHECK_GL_ERROR(glDeleteVertexArrays(1, &vao_));
   }
-  _makeEmpty();
+  makeEmpty();
 }
 
-void GLVertexArray::_makeEmpty() {
-  _vao = 0;
-  _clearCaches();
+void GLVertexArray::makeEmpty() {
+  vao_ = 0;
+  clearCaches();
 }
 
-void GLVertexArray::_clearCaches() {
-  _removeAllBufferRsrcs();
+void GLVertexArray::clearCaches() {
+  removeAllBufferRsrcs();
 
-  _numVerticesCache.clear();
-  _numInstancesCache.clear();
+  num_vertices_cache_.clear();
+  num_instances_cache_.clear();
 
-  _boundVboPtr.first = nullptr;
-  _boundVboPtr.second.reset();
+  bound_vbo_.first = nullptr;
+  bound_vbo_.second.reset();
 
-  _boundIboPtr = nullptr;
+  bound_ibo_ = nullptr;
 }
 
 void GLVertexArray::validateBuffers() {
-  if (!_dirty) {
+  if (!dirty_) {
     return;
   }
 
   bool sync = false;
-  std::pair<size_t, size_t> layoutData;
-  GLBufferLayoutShPtr layoutToUse;
-  for (auto& vboDataItem : _usedVbos) {
-    std::vector<std::pair<GLBufferLayoutShPtr, GLBufferLayoutShPtr>> bufferReplacements;
-    auto vbo = vboDataItem.second.vboPtr;
+  std::pair<size_t, size_t> layout_data;
+  GLBufferLayoutShPtr layout_to_use;
+  for (auto& used_vbo : used_vbos_) {
+    std::vector<std::pair<GLBufferLayoutShPtr, GLBufferLayoutShPtr>> buffer_replacements;
+    auto vbo = used_vbo.second.vbo;
     if (!vbo) {
       THROW_RUNTIME_EX("A vbo used by vertex array " +
                        std::to_string(getResourceHandle()) +
                        " has been removed. The vertex array is now unusable. The vertex "
                        "array will need to be re-initialized to be usable.");
 
-      _setUnusable();
+      setUnusable();
       break;
     }
 
-    for (auto& boundLayoutData : vboDataItem.second.layouts) {
-      if (!vbo->hasBufferLayout(boundLayoutData.first)) {
-        layoutToUse = vbo->getBufferLayoutAtOffset(boundLayoutData.second.second);
-        if (!layoutToUse || *layoutToUse != *boundLayoutData.first) {
+    for (auto& bound_layout_data : used_vbo.second.layouts) {
+      if (!vbo->hasBufferLayout(bound_layout_data.first)) {
+        layout_to_use = vbo->getBufferLayoutAtOffset(bound_layout_data.second.second);
+        if (!layout_to_use || *layout_to_use != *bound_layout_data.first) {
           THROW_RUNTIME_EX(
               "A buffer layout that is used by vertex array " +
               ::GfxDriver::to_string(getUniqueResourceId()) +
@@ -105,69 +106,69 @@ void GLVertexArray::validateBuffers() {
               "vertex array is now "
               "unusable. The vertex array will need to be re-initialized to be usable.");
 
-          _setUnusable();
+          setUnusable();
           break;
         }
-        bufferReplacements.emplace_back(
-            std::make_pair(boundLayoutData.first, layoutToUse));
+        buffer_replacements.emplace_back(
+            std::make_pair(bound_layout_data.first, layout_to_use));
       } else {
-        layoutToUse = boundLayoutData.first;
+        layout_to_use = bound_layout_data.first;
       }
 
-      layoutData = vbo->getBufferLayoutData(layoutToUse);
-      if (layoutData.second != boundLayoutData.second.second) {
+      layout_data = vbo->getBufferLayoutData(layout_to_use);
+      if (layout_data.second != bound_layout_data.second.second) {
         THROW_RUNTIME_EX(
             "A buffer layout used by vertex array " +
             ::GfxDriver::to_string(getUniqueResourceId()) +
             " has had its offset changed. The vertex array is now "
             "unusable. The vertex array will need to be re-initialized to be usable.");
 
-        _setUnusable();
+        setUnusable();
         break;
       }
 
-      if (layoutData.first != boundLayoutData.second.first) {
-        auto numVerts = vbo->numVertices(layoutToUse);
+      if (layout_data.first != bound_layout_data.second.first) {
+        auto num_verts = vbo->numVertices(layout_to_use);
 
         // TODO(croot): these lock() calls can probably be improved by instead
         // doing owner_less calls as the lock call constructs a new object
-        if (vboDataItem.second.isInstancesVbo) {
-          if (_numInstancesCache.equals(vbo, boundLayoutData.first)) {
-            if (numVerts < _numInstancesCache.count) {
-              _numInstancesCache.count = numVerts;
+        if (used_vbo.second.is_instances_vbo) {
+          if (num_instances_cache_.equals(vbo, bound_layout_data.first)) {
+            if (num_verts < num_instances_cache_.count) {
+              num_instances_cache_.count = num_verts;
             } else {
               sync = true;
             }
-            _numInstancesCache.setLayout(layoutToUse);
-          } else if (numVerts < _numInstancesCache.count) {
-            _numInstancesCache.set(numVerts, vbo, layoutToUse);
+            num_instances_cache_.setLayout(layout_to_use);
+          } else if (num_verts < num_instances_cache_.count) {
+            num_instances_cache_.set(num_verts, vbo, layout_to_use);
           }
         } else {
-          if (_numVerticesCache.equals(vbo, boundLayoutData.first)) {
-            if (numVerts < _numVerticesCache.count) {
-              _numVerticesCache.count = numVerts;
+          if (num_vertices_cache_.equals(vbo, bound_layout_data.first)) {
+            if (num_verts < num_vertices_cache_.count) {
+              num_vertices_cache_.count = num_verts;
             } else {
               sync = true;
             }
-            _numVerticesCache.setLayout(layoutToUse);
-          } else if (numVerts < _numVerticesCache.count) {
-            _numVerticesCache.set(numVerts, vbo, layoutToUse);
+            num_vertices_cache_.setLayout(layout_to_use);
+          } else if (num_verts < num_vertices_cache_.count) {
+            num_vertices_cache_.set(num_verts, vbo, layout_to_use);
           }
         }
 
-        boundLayoutData.second.first = layoutData.first;
+        bound_layout_data.second.first = layout_data.first;
       }
     }
 
-    for (auto replacePair : bufferReplacements) {
-      auto itr = vboDataItem.second.layouts.find(replacePair.first);
-      vboDataItem.second.layouts.emplace(replacePair.second, itr->second);
-      vboDataItem.second.layouts.erase(itr);
+    for (auto replace_pair : buffer_replacements) {
+      auto itr = used_vbo.second.layouts.find(replace_pair.first);
+      used_vbo.second.layouts.emplace(replace_pair.second, itr->second);
+      used_vbo.second.layouts.erase(itr);
     }
   }
 
   if (sync) {
-    _syncWithVBOs();
+    syncWithVBOs();
   }
 
   clearDirtyFlag();
@@ -175,8 +176,8 @@ void GLVertexArray::validateBuffers() {
 
 bool GLVertexArray::usesVbo(const GLVertexBuffer* vbo,
                             const GLBufferLayoutShPtr& layout) const {
-  auto itr = _usedVbos.find(vbo);
-  if (itr != _usedVbos.end() && itr->second.vboPtr != nullptr) {
+  auto itr = used_vbos_.find(vbo);
+  if (itr != used_vbos_.end() && itr->second.vbo != nullptr) {
     if (!layout) {
       return true;
     }
@@ -187,31 +188,25 @@ bool GLVertexArray::usesVbo(const GLVertexBuffer* vbo,
 }
 
 bool GLVertexArray::usesIbo(const GLIndexBuffer* ibo) const {
-  if (_boundIboPtr == nullptr) {
+  if (bound_ibo_ == nullptr) {
     return false;
   }
-  return _boundIboPtr == ibo;
+  return bound_ibo_ == ibo;
 }
 
 uint32_t GLVertexArray::numIndices() const {
-  return (_boundIboPtr ? _boundIboPtr->numItems() : 0);
+  return (bound_ibo_ ? bound_ibo_->numItems() : 0);
 }
 
-void GLVertexArray::initialize(
-    const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-    GLIndexBuffer* iboPtr) {
-  _initialize(vboLayoutAttrToShaderAttrMap, iboPtr);
-}
-
-void GLVertexArray::_setVboLayoutAttrs(const Shader& shader,
-                                       const VboAndLayoutPair& vboLayout,
-                                       const VboAttrToShaderAttrList& attrPairs,
-                                       const uint32_t numInstancesPerAttr) {
-  CHECK(vboLayout.first->getType() == BufferType::kVertexBuffer);
-  auto vbo = static_cast<GLVertexBuffer*>(vboLayout.first);
-  auto layout = vboLayout.second;
+void GLVertexArray::setVboLayoutAttrs(const Shader& shader,
+                                      const VboAndLayoutPair& vbo_layout,
+                                      const VboAttrToShaderAttrList& attr_pairs,
+                                      const uint32_t num_instances_per_attr) {
+  CHECK(vbo_layout.first->getType() == BufferType::kVertexBuffer);
+  auto vbo = static_cast<GLVertexBuffer*>(vbo_layout.first);
+  auto layout = vbo_layout.second;
   RUNTIME_EX_ASSERT(
-      vboLayout.second != nullptr || vbo->getNumBufferLayouts() == 1,
+      vbo_layout.second != nullptr || vbo->getNumBufferLayouts() == 1,
       "Cannot initialize vertex array - the vbo must have exactly 1 layout attached, but "
       "it has " +
           std::to_string(vbo->getNumBufferLayouts()) + " buffer layouts");
@@ -220,149 +215,148 @@ void GLVertexArray::_setVboLayoutAttrs(const Shader& shader,
     layout = vbo->getBufferLayoutAtIndex(0);
   }
 
-  if (!attrPairs.size()) {
+  if (!attr_pairs.size()) {
     // going to attempt to add all attributes in the vbo's layout and
     // assuming that the name of the vbo attribute is the same name/type
     // as the vertex attr in the shader.
-    vbo->_bindToShaderInternal(shader, layout, "", "", numInstancesPerAttr);
+    vbo->_bindToShaderInternal(shader, layout, "", "", num_instances_per_attr);
   } else {
-    for (auto& attrPair : attrPairs) {
+    for (auto& attr_pair : attr_pairs) {
       vbo->_bindToShaderInternal(
-          shader, layout, attrPair.first, attrPair.second, numInstancesPerAttr);
+          shader, layout, attr_pair.first, attr_pair.second, num_instances_per_attr);
     }
   }
 
-  _addVertexBuffer(vbo, layout, numInstancesPerAttr > 0);
+  addVertexBuffer(vbo, layout, num_instances_per_attr > 0);
 
-  _boundVboPtr.first = vboLayout.first;
-  _boundVboPtr.second = layout;
+  bound_vbo_.first = vbo_layout.first;
+  bound_vbo_.second = layout;
 }
 
-std::tuple<const Shader*, GLint, GLint, GLint> GLVertexArray::_preInitialize() {
-  auto shaderPtr = getOpenGLContext(this).getBoundShader();
-  RUNTIME_EX_ASSERT(shaderPtr,
+std::tuple<const Shader*, GLint, GLint, GLint> GLVertexArray::preInitialize() {
+  auto shader = getOpenGLContext(this).getBoundShader();
+  RUNTIME_EX_ASSERT(shader,
                     "Cannot initialize vertex array object. A shader needs to be bound "
                     "to the renderer for vertex "
                     "array initialization.");
 
-  _clearCaches();
+  clearCaches();
 
-  GLint currVao, currVbo, currIbo;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &currVao));
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &currVbo));
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_ELEMENT_ARRAY_BUFFER_BINDING, &currIbo));
+  GLint curr_vao, curr_vbo, curr_ibo;
+  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &curr_vao));
+  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &curr_vbo));
+  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_ELEMENT_ARRAY_BUFFER_BINDING, &curr_ibo));
 
-  MAPD_CHECK_GL_ERROR(glBindVertexArray(_vao));
+  MAPD_CHECK_GL_ERROR(glBindVertexArray(vao_));
 
-  return std::make_tuple(shaderPtr, currVao, currVbo, currIbo);
+  return std::make_tuple(shader, curr_vao, curr_vbo, curr_ibo);
 }
 
-void GLVertexArray::_postInitialize(GLIndexBuffer* iboPtr,
-                                    GLint currVao,
-                                    GLint currVbo,
-                                    GLint currIbo) {
-  if (iboPtr) {
-    MAPD_CHECK_GL_ERROR(
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, iboPtr->getResourceHandle()));
+void GLVertexArray::postInitialize(GLIndexBuffer* ibo,
+                                   GLint curr_vao,
+                                   GLint curr_vbo,
+                                   GLint curr_ibo) {
+  if (ibo) {
+    MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo->getResourceHandle()));
   }
-  _boundIboPtr = iboPtr;
+  bound_ibo_ = ibo;
 
-  if (currVao != static_cast<GLint>(_vao)) {
-    MAPD_CHECK_GL_ERROR(glBindVertexArray(currVao));
+  if (curr_vao != static_cast<GLint>(vao_)) {
+    MAPD_CHECK_GL_ERROR(glBindVertexArray(curr_vao));
   }
 
-  MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, currVbo));
-  MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, currIbo));
+  MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, curr_vbo));
+  MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, curr_ibo));
 
-  _setUsable();
+  setUsable();
 }
 
-void GLVertexArray::_initialize(
-    const VboLayoutAttrToShaderAttrMap& vboLayoutAttrToShaderAttrMap,
-    GLIndexBuffer* iboPtr) {
-  auto preInitData = _preInitialize();
-  auto shader = std::get<0>(preInitData);
+void GLVertexArray::initialize(
+    const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
+    GLIndexBuffer* ibo) {
+  auto pre_init_data = preInitialize();
+  auto shader = std::get<0>(pre_init_data);
 
-  for (auto& item : vboLayoutAttrToShaderAttrMap) {
-    _setVboLayoutAttrs(*shader, item.first, item.second);
+  for (auto& item : vbo_layout_attr_to_shader_attr_map) {
+    setVboLayoutAttrs(*shader, item.first, item.second);
   }
 
-  _postInitialize(iboPtr,
-                  std::get<1>(preInitData),
-                  std::get<2>(preInitData),
-                  std::get<3>(preInitData));
+  postInitialize(ibo,
+                 std::get<1>(pre_init_data),
+                 std::get<2>(pre_init_data),
+                 std::get<3>(pre_init_data));
   clearDirtyFlag();
 }
 
-void GLVertexArray::_initialize(const VboLayoutAttrToShaderAttrMap& instancedAttrMap,
-                                const VboLayoutAttrToShaderAttrMap& instancesAttrMap,
-                                const uint32_t numInstancesPerAttr,
-                                GLIndexBuffer* instancedIboPtr) {
-  auto preInitData = _preInitialize();
-  auto shader = std::get<0>(preInitData);
+void GLVertexArray::initialize(const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
+                               const VboLayoutAttrToShaderAttrMap& instances_attr_map,
+                               const uint32_t num_instances_per_attr,
+                               GLIndexBuffer* instanced_ibo) {
+  auto pre_init_data = preInitialize();
+  auto shader = std::get<0>(pre_init_data);
 
-  for (auto& item : instancedAttrMap) {
-    _setVboLayoutAttrs(*shader, item.first, item.second);
+  for (auto& item : instanced_attr_map) {
+    setVboLayoutAttrs(*shader, item.first, item.second);
   }
 
-  for (auto& item : instancesAttrMap) {
-    _setVboLayoutAttrs(*shader, item.first, item.second, numInstancesPerAttr);
+  for (auto& item : instances_attr_map) {
+    setVboLayoutAttrs(*shader, item.first, item.second, num_instances_per_attr);
   }
 
-  _postInitialize(instancedIboPtr,
-                  std::get<1>(preInitData),
-                  std::get<2>(preInitData),
-                  std::get<3>(preInitData));
+  postInitialize(instanced_ibo,
+                 std::get<1>(pre_init_data),
+                 std::get<2>(pre_init_data),
+                 std::get<3>(pre_init_data));
   clearDirtyFlag();
 }
 
-void GLVertexArray::_addVertexBuffer(GLVertexBuffer* vbo,
-                                     const GLBufferLayoutShPtr& layout,
-                                     const bool isInstancesBuffer) {
-  auto itr = _usedVbos.find(vbo);
+void GLVertexArray::addVertexBuffer(GLVertexBuffer* vbo,
+                                    const GLBufferLayoutShPtr& layout,
+                                    const bool is_instances_buffer) {
+  auto itr = used_vbos_.find(vbo);
   auto data = vbo->getBufferLayoutData(layout);
-  if (itr != _usedVbos.end()) {
-    CHECK(itr->second.vboPtr != nullptr);
-    CHECK(isInstancesBuffer == itr->second.isInstancesVbo);
+  if (itr != used_vbos_.end()) {
+    CHECK(itr->second.vbo != nullptr);
+    CHECK(is_instances_buffer == itr->second.is_instances_vbo);
     itr->second.layouts.insert({layout, std::move(data)});
   } else {
-    auto emplacertn = _usedVbos.emplace(
+    auto emplacertn = used_vbos_.emplace(
         std::piecewise_construct, std::forward_as_tuple(vbo), std::forward_as_tuple());
     CHECK(emplacertn.second);
-    emplacertn.first->second.vboPtr = vbo;
+    emplacertn.first->second.vbo = vbo;
     emplacertn.first->second.layouts.insert({layout, std::move(data)});
-    emplacertn.first->second.isInstancesVbo = isInstancesBuffer;
+    emplacertn.first->second.is_instances_vbo = is_instances_buffer;
   }
 
-  auto numVboVertices = vbo->numVertices(layout);
+  auto num_vbo_vertices = vbo->numVertices(layout);
 
-  if (isInstancesBuffer) {
-    if (_numInstancesCache.isEmpty() || numVboVertices < _numInstancesCache.count) {
-      _numInstancesCache.set(numVboVertices, vbo, layout);
+  if (is_instances_buffer) {
+    if (num_instances_cache_.isEmpty() || num_vbo_vertices < num_instances_cache_.count) {
+      num_instances_cache_.set(num_vbo_vertices, vbo, layout);
     }
   } else {
-    if (_numVerticesCache.isEmpty() || numVboVertices < _numVerticesCache.count) {
-      _numVerticesCache.set(numVboVertices, vbo, layout);
+    if (num_vertices_cache_.isEmpty() || num_vbo_vertices < num_vertices_cache_.count) {
+      num_vertices_cache_.set(num_vbo_vertices, vbo, layout);
     }
   }
 }
 
-void GLVertexArray::_removeAllBufferRsrcs() {
-  for (auto& vboInfo : _usedVbos) {
-    auto vboPtr = vboInfo.second.vboPtr;
+void GLVertexArray::removeAllBufferRsrcs() {
+  for (auto& vboInfo : used_vbos_) {
+    auto vboPtr = vboInfo.second.vbo;
     if (vboPtr) {
       setDirtyFlag();
     }
   }
-  _usedVbos.clear();
+  used_vbos_.clear();
 
-  if (_boundIboPtr) {
+  if (bound_ibo_) {
     setDirtyFlag();
   }
-  _boundIboPtr = nullptr;
+  bound_ibo_ = nullptr;
 }
 
-void GLVertexArray::_syncWithVBOs() {
+void GLVertexArray::syncWithVBOs() {
   // TODO(croot): We currently don't maintain any synchronization
   // when VBOs change under the hood. This function needs to be
   // called to make sure the VAO stays up-to-date with the vbos
@@ -370,37 +364,39 @@ void GLVertexArray::_syncWithVBOs() {
   // in the vbo to update any attached VAOs on the fly. That or
   // remove the # of items/vertices in the vao.
   // size_t numVboItems, numVboVertices;
-  size_t numVboVertices;
+  size_t num_vbo_vertices = 0;
 
-  _numVerticesCache.clear();
-  _numInstancesCache.clear();
+  num_vertices_cache_.clear();
+  num_instances_cache_.clear();
 
-  GLVertexBuffer* vboPtr = nullptr;
+  GLVertexBuffer* vbo = nullptr;
 
-  std::vector<const GLVertexBuffer*> vbosToDelete;
-  for (auto& vboData : _usedVbos) {
-    vboPtr = vboData.second.vboPtr;
-    if (vboPtr) {
-      for (auto& layoutData : vboData.second.layouts) {
-        numVboVertices = vboPtr->numVertices(layoutData.first);
+  std::vector<const GLVertexBuffer*> vbos_to_delete;
+  for (auto& used_vbo : used_vbos_) {
+    vbo = used_vbo.second.vbo;
+    if (vbo) {
+      for (auto& layoutData : used_vbo.second.layouts) {
+        num_vbo_vertices = vbo->numVertices(layoutData.first);
 
-        if (vboData.second.isInstancesVbo) {
-          if (_numInstancesCache.isEmpty() || numVboVertices < _numInstancesCache.count) {
-            _numInstancesCache.set(numVboVertices, vboPtr, layoutData.first);
+        if (used_vbo.second.is_instances_vbo) {
+          if (num_instances_cache_.isEmpty() ||
+              num_vbo_vertices < num_instances_cache_.count) {
+            num_instances_cache_.set(num_vbo_vertices, vbo, layoutData.first);
           }
         } else {
-          if (_numVerticesCache.isEmpty() || numVboVertices < _numVerticesCache.count) {
-            _numVerticesCache.set(numVboVertices, vboPtr, layoutData.first);
+          if (num_vertices_cache_.isEmpty() ||
+              num_vbo_vertices < num_vertices_cache_.count) {
+            num_vertices_cache_.set(num_vbo_vertices, vbo, layoutData.first);
           }
         }
       }
     } else {
-      vbosToDelete.push_back(vboData.first);
+      vbos_to_delete.push_back(used_vbo.first);
     }
   }
 
-  for (auto vboData : vbosToDelete) {
-    _usedVbos.erase(vboData);
+  for (auto vbo_to_delete : vbos_to_delete) {
+    used_vbos_.erase(vbo_to_delete);
   }
 }
 

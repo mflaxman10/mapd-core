@@ -30,9 +30,9 @@ GLVertexBuffer::~GLVertexBuffer() {
   cleanupResource();
 }
 
-void GLVertexBuffer::_makeEmpty() {
+void GLVertexBuffer::makeEmpty() {
   PrimitiveAssemblyDependency::removeAllDependents();
-  GLLayoutManagerBuffer::_makeEmpty();
+  GLLayoutManagerBuffer::makeEmpty();
 }
 
 uint32_t GLVertexBuffer::numVertices(const GLBufferLayoutShPtr& layoutPtr) const {

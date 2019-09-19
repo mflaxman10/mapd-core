@@ -1,82 +1,76 @@
-#ifndef GFXDRIVER_GL_RESOURCES_GLTEXTURE2D_H_
-#define GFXDRIVER_GL_RESOURCES_GLTEXTURE2D_H_
-
-#include "../Types.h"
-#include "GLResource.h"
-#include "Types.h"
-
-#include <GfxDriver/Resources/Texture2d.h>
-#include <GfxDriver/Types.h>
+#pragma once
 
 #include <glbinding/gl/enum.h>
 #include <glbinding/gl/types.h>
 
-using ::GfxDriver::TextureSamplerState;
+#include "GfxDriver/Drivers/GL/Resources/GLResource.h"
+#include "GfxDriver/Drivers/GL/Resources/Types.h"
+#include "GfxDriver/Drivers/GL/Types.h"
+#include "GfxDriver/Resources/Texture2d.h"
+#include "GfxDriver/Types.h"
 
 namespace GfxDriver {
 namespace GL {
 
 class GLTexture2d : public Texture2d {
  public:
-  explicit GLTexture2d(const DeviceContext& deviceCtx,
+  explicit GLTexture2d(const DeviceContext& device_ctx,
                        uint32_t width,
                        uint32_t height,
-                       PixelFormat pixelFormat,
-                       uint32_t numSamples = 1,
-                       TextureSamplerState samplerState = TextureSamplerState(),
-                       const void* pixelData = nullptr);
+                       PixelFormat pixel_format,
+                       uint32_t num_samples = 1,
+                       TextureSamplerState sampler_state = TextureSamplerState(),
+                       const void* pixel_data = nullptr);
   ~GLTexture2d() override;
   GLTexture2d() = delete;
 
   gl::GLenum getInternalFormat() const {
-    return pixelFormatToGLEnum(_pixelFormat).internalFormat;
+    return pixelFormatToGLEnum(pixel_format_).internal_format;
   }
 
   // TODO (scb) remove getTarget. This is only called by GLShader
   // see note there.
   gl::GLenum getTarget() const;
 
-  ResourceHandle getResourceHandle() const final { return _textureId; }
+  ResourceHandle getResourceHandle() const final { return texture_id_; }
 
-  void clear(const PixelFormat pixelFormat, const void* pixelData = nullptr) final;
-  void clearRegion(const uint32_t startx,
-                   const uint32_t starty,
+  void clear(const PixelFormat pixelFormat, const void* pixel_data = nullptr) final;
+  void clearRegion(const uint32_t start_x,
+                   const uint32_t start_y,
                    const uint32_t width,
                    const uint32_t height,
-                   const PixelFormat pixelFormat,
-                   const void* pixelData = nullptr) final;
+                   const PixelFormat pixel_format,
+                   const void* pixel_data = nullptr) final;
 
   void resize(const uint32_t width, const uint32_t height) final;
 
   void setPixels(const uint32_t width,
                  const uint32_t height,
-                 const PixelFormat pixelFormat,
-                 const void* pixelData,
-                 const uint32_t startx = 0,
-                 const uint32_t starty = 0) final;
+                 const PixelFormat pixel_format,
+                 const void* pixel_data,
+                 const uint32_t start_x = 0,
+                 const uint32_t start_y = 0) final;
 
-  void getPixels(const PixelFormat pixelFormat,
-                 void* pixelData,
-                 const uint64_t bufferSize) override;
+  void getPixels(const PixelFormat pixel_format,
+                 void* pixel_data,
+                 const uint64_t buffer_size) override;
 
   void getPixels(const uint32_t width,
                  const uint32_t height,
-                 const PixelFormat pixelFormat,
-                 void* pixelData,
-                 const uint64_t bufferSize,
-                 const uint32_t startx = 0,
-                 const uint32_t starty = 0) final;
+                 const PixelFormat pixel_format,
+                 void* pixel_data,
+                 const uint64_t buffer_size,
+                 const uint32_t start_x = 0,
+                 const uint32_t start_y = 0) final;
 
  private:
-  void _initResource(const void* pixelData) final;
-  void _cleanupResource() final;
-  void _makeEmpty() final;
+  void initResource(const void* pixel_data) final;
+  void cleanupResourceBase() final;
+  void makeEmpty() final;
 
-  gl::GLuint _textureId;
-  gl::GLenum _target;
+  gl::GLuint texture_id_;
+  gl::GLenum target_;
 };
 
 }  // namespace GL
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_GL_RESOURCES_GLTEXTURE2D_H_

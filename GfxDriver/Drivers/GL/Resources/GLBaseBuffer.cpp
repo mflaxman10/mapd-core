@@ -22,29 +22,29 @@ GLBaseBuffer::GLBaseBuffer(const DeviceContext& deviceCtx,
     , _binding(binding)
     , _usage(buildBufferStorageMask(accessType, accessFreq))
     , _numBytes(0) {
-  _initResource();
+  initResource();
 }
 
 GLBaseBuffer::~GLBaseBuffer() {
   cleanupResource();
 }
 
-void GLBaseBuffer::_initResource() {
+void GLBaseBuffer::initResource() {
   if (!resource_handle_) {
     MAPD_CHECK_GL_ERROR(glCreateBuffers(1, &resource_handle_));
   }
 }
 
-void GLBaseBuffer::_cleanupResource() {
+void GLBaseBuffer::cleanupResourceBase() {
   if (resource_handle_) {
     MAPD_CHECK_GL_ERROR(glDeleteBuffers(1, &resource_handle_));
     resource_handle_ = 0;
   }
 
-  _makeEmpty();
+  makeEmpty();
 }
 
-void GLBaseBuffer::_makeEmpty() {
+void GLBaseBuffer::makeEmpty() {
   resource_handle_ = 0;
   _numBytes = 0;
 }
@@ -53,8 +53,8 @@ void GLBaseBuffer::rebuild(const void* data, uint64_t numBytes) {
   GLint bound_buffer;
   MAPD_CHECK_GL_ERROR(glGetIntegerv(_binding, &bound_buffer));
   const bool bind = (static_cast<GLuint>(bound_buffer) == resource_handle_);
-  _cleanupResource();
-  _initResource();
+  cleanupResourceBase();
+  initResource();
   create(data, numBytes);
   if (bind) {
     MAPD_CHECK_GL_ERROR(glBindBuffer(_target, resource_handle_));
@@ -82,7 +82,7 @@ void GLBaseBuffer::create(const void* data, uint64_t numBytes) {
 
   _numBytes = numBytes;
 
-  _setUsable();
+  setUsable();
 }
 
 void GLBaseBuffer::updateSubData(const void* data,

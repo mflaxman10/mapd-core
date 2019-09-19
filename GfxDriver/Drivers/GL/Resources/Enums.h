@@ -1,10 +1,9 @@
-#ifndef GFXDRIVER_GL_RESOURCES_ENUMS_H_
-#define GFXDRIVER_GL_RESOURCES_ENUMS_H_
-
-#include <GfxDriver/Enums.h>
+#pragma once
 
 #include <glbinding/gl/enum.h>
 #include <glbinding/gl/types.h>
+
+#include "GfxDriver/Enums.h"
 
 namespace GfxDriver {
 namespace GL {
@@ -12,18 +11,16 @@ namespace GL {
 gl::GLenum samplerFilterModeToGLEnum(const SamplerFilterMode value);
 gl::GLenum samplerWrapModeToGLEnum(const SamplerWrapMode value);
 
-gl::GLbitfield buildBufferStorageMask(BufferAccessType accessType,
-                                      BufferAccessFreq accessFreq);
+gl::GLbitfield buildBufferStorageMask(BufferAccessType access_type,
+                                      BufferAccessFreq access_freq);
 
 struct GLPixelFormat {
-  gl::GLenum internalFormat;
-  gl::GLenum pixelFormat;
-  gl::GLenum pixelType;
+  gl::GLenum internal_format;
+  gl::GLenum pixel_format;
+  gl::GLenum pixel_type;
 };
 
 const GLPixelFormat& pixelFormatToGLEnum(const PixelFormat value);
 
 }  // namespace GL
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_GL_RESOURCES_ENUMS_H_

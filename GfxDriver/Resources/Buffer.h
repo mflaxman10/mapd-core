@@ -8,9 +8,9 @@ namespace GfxDriver {
 
 class Buffer : public Resource {
  public:
-  explicit Buffer(const DeviceContext& deviceCtx,
-                  ResourceType rsrcType,
-                  BufferType bufferType);
+  explicit Buffer(const DeviceContext& device_ctx,
+                  ResourceType rsrc_type,
+                  BufferType buffer_type);
   Buffer() = delete;
   ~Buffer() override;
 
@@ -19,12 +19,12 @@ class Buffer : public Resource {
 
   virtual uint64_t getNumBytes() const = 0;
 
-  virtual void create(const void* data, uint64_t numBytes) = 0;
-  virtual void rebuild(const void* data, uint64_t numBytes) = 0;
+  virtual void create(const void* data, uint64_t num_bytes) = 0;
+  virtual void rebuild(const void* data, uint64_t num_bytes) = 0;
 
   virtual void updateSubData(const void* data,
-                             uint64_t numBytes,
-                             uint64_t byteOffset) = 0;
+                             uint64_t num_bytes,
+                             uint64_t byte_offset) = 0;
 
  protected:
   BufferType buffer_type_;

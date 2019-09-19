@@ -160,29 +160,29 @@ class ResourceManager {
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kDynamic) = 0;
 
-  virtual void destroyShader(Shader* shader_ptr) = 0;
-  virtual void destroyTexture2d(Texture2d* tex_ptr) = 0;
-  virtual void destroyTexture2dArray(Texture2dArray* tex_array_ptr) = 0;
-  virtual void destroyFramebuffer(Framebuffer* framebuffer_ptr) = 0;
-  virtual void destroyUniformBuffer(Buffer* buffer_ptr) = 0;
-  virtual void destroyShaderStorageBuffer(Buffer* buffer_ptr) = 0;
-  virtual void destroyVertexBuffer(Buffer* buffer_ptr) = 0;
-  virtual void destroyIndexBuffer(Buffer* buffer_ptr) = 0;
-  virtual void destroyIndirectDrawVertexBuffer(Buffer* buffer_ptr) = 0;
-  virtual void destroyIndirectDrawIndexBuffer(Buffer* buffer_ptr) = 0;
-  virtual void destroyPixelBuffer(Buffer* buffer_ptr) = 0;
+  virtual void destroyShader(Shader* shader) = 0;
+  virtual void destroyTexture2d(Texture2d* tex) = 0;
+  virtual void destroyTexture2dArray(Texture2dArray* tex_array) = 0;
+  virtual void destroyFramebuffer(Framebuffer* framebuffer) = 0;
+  virtual void destroyUniformBuffer(Buffer* buffer) = 0;
+  virtual void destroyShaderStorageBuffer(Buffer* buffer) = 0;
+  virtual void destroyVertexBuffer(Buffer* buffer) = 0;
+  virtual void destroyIndexBuffer(Buffer* buffer) = 0;
+  virtual void destroyIndirectDrawVertexBuffer(Buffer* buffer) = 0;
+  virtual void destroyIndirectDrawIndexBuffer(Buffer* buffer) = 0;
+  virtual void destroyPixelBuffer(Buffer* buffer) = 0;
 
   // resource owner factories
   virtual PrimitiveAssemblyUqPtr createPrimitiveAssembly(
       const std::string& resource_tracking_string,
       const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-      Buffer* ibo_ptr = nullptr) const = 0;
+      Buffer* ibo = nullptr) const = 0;
   virtual PrimitiveAssemblyUqPtr createPrimitiveAssembly(
       const std::string& resource_tracking_string,
       const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
       const VboLayoutAttrToShaderAttrMap& instances_attr_map,
       const uint32_t num_instances_per_attr = 1,
-      Buffer* instanced_ibo_ptr = nullptr) const = 0;
+      Buffer* instanced_ibo = nullptr) const = 0;
   virtual MaterialUqPtr createMaterial(
       const std::string& resource_tracking_string,
       ShaderManager::BuilderShPtrVector& builders) const = 0;

@@ -12,7 +12,6 @@
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
 #include "QueryRenderer/Scales/BaseScaleRef.h"
-#include "QueryRenderer/Utils/ShaderUtils.h"
 
 using namespace gl;
 
@@ -274,9 +273,7 @@ void PointMark::_bindUniformProperties(GfxDriver::Material& activeMaterial) {
       scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
     }
 
-    if (activeMaterial.hasUniformAttribute(prop->getName())) {
-      prop->bindUniformToRenderer(activeMaterial, prop->getName());
-    }
+    prop->bindUniformToRenderer(activeMaterial, prop->getName());
   }
 
   for (auto prop : _propBufLocState.decimalProps) {
@@ -310,9 +307,8 @@ bool PointMark::draw(const GfxDriver::DeviceContext& deviceContext,
   markGpuData.fillPrimitiveAssemblies[0]->bindGLVertexArray();
 
   if (hasProjection()) {
-    ShaderUtils::bindViewportToMaterial(glContext,
-                                        *markGpuData.fillMaterials[0],
-                                        ShaderUtils::ViewportBindMode::HeightWidth);
+    markGpuData.fillMaterials[0]->bindViewport(
+        GfxDriver::Material::ViewportBindMode::kHeightWidth);
   }
 
   _bindUniformProperties(*markGpuData.fillMaterials[0]);

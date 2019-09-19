@@ -1,30 +1,34 @@
-#include <GfxDriver/DeviceContext.h>
-#include <GfxDriver/Resources/Resource.h>
+#include "GfxDriver/Resources/Resource.h"
+
+#include "GfxDriver/DeviceContext.h"
 
 namespace GfxDriver {
 
-Resource::Resource(const DeviceContext& deviceCtx, ResourceType rsrcType)
-    : _deviceCtx(deviceCtx), _resourceType(rsrcType), _resourceId(0), _usable(false) {}
+Resource::Resource(const DeviceContext& device_ctx, ResourceType resource_type)
+    : device_ctx_(device_ctx)
+    , resource_type_(resource_type)
+    , resource_id_(0)
+    , usable_(false) {}
 
 const DeviceContext& Resource::getDeviceContext() const {
-  return _deviceCtx;
+  return device_ctx_;
 }
 
 ResourceType Resource::getResourceType() const {
-  return _resourceType;
+  return resource_type_;
 }
 
 UniqueResourceId Resource::getUniqueResourceId() const {
-  return {_deviceCtx.getGpuId(), _resourceId};
+  return {device_ctx_.getGpuId(), resource_id_};
 }
 
 bool Resource::isUsable() const {
-  return _usable;
+  return usable_;
 }
 
 void Resource::isUsable(const char* filename, int lineno) const {
   RUNTIME_EX_ASSERT(
-      _usable == true,
+      usable_ == true,
       std::string(filename) + ":" + std::to_string(lineno) + " The resource of type " +
           to_string(getResourceType()) +
           " is not usable. Cannot use resource. This could be a result of the "
@@ -34,22 +38,22 @@ void Resource::isUsable(const char* filename, int lineno) const {
 }
 
 bool Resource::isUsableOnThread() const {
-  return (isUsable() && _deviceCtx.isActiveOnCurrentThread());
+  return (isUsable() && device_ctx_.isActiveOnCurrentThread());
 }
 
 void Resource::validateUsability(const char* filename,
                                  int lineno,
-                                 bool checkThread) const {
+                                 bool check_thread) const {
   isUsable(filename, lineno);
 }
 
 const ResourceTrackingData& Resource::getTrackingData() const {
-  return _trackingData;
+  return tracking_data_;
 }
 
 void Resource::cleanupResource() {
   if (isUsableOnThread()) {
-    _cleanupResource();
+    cleanupResourceBase();
   } else if (isUsable()) {
     // TODO(croot): do we automatically put the context on the current thread
     // to do a proper cleanup?
@@ -57,25 +61,25 @@ void Resource::cleanupResource() {
         "Trying to clean up resource, but DeviceContext isn't activated on the current "
         "thread.");
   } else {
-    _makeEmpty();
+    makeEmpty();
   }
-  _setUnusable();
+  setUnusable();
 }
 
-void Resource::_setUsable() {
-  _usable = true;
+void Resource::setUsable() {
+  usable_ = true;
 }
 
-void Resource::_setUnusable() {
-  _usable = false;
+void Resource::setUnusable() {
+  usable_ = false;
 }
 
-void Resource::_setResourceId(const ResourceId resourceId) {
-  _resourceId = resourceId;
+void Resource::setResourceId(const ResourceId resource_id) {
+  resource_id_ = resource_id;
 }
 
-void Resource::_setTrackingData(ResourceTrackingData trackingData) {
-  _trackingData = std::move(trackingData);
+void Resource::setTrackingData(ResourceTrackingData tracking_data) {
+  tracking_data_ = std::move(tracking_data);
 }
 
 }  // namespace GfxDriver

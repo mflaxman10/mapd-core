@@ -153,7 +153,6 @@ list(APPEND QUERY_RENDERER_SOURCES
   Utils/TimeUtils.cpp
   Utils/TypeUtils.cpp
   Utils/NumericUtils.cpp
-  Utils/ShaderUtils.cpp
   Utils/CudaUtils.cpp
   Interop/QueryBuffer.cpp)
 

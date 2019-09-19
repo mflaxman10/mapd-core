@@ -1,6 +1,7 @@
 #include "QueryRenderer/Scales/ScaleAccumRender.h"
 
 #include <boost/algorithm/string/join.hpp>
+#include <boost/algorithm/string/replace.hpp>
 
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/Material.h"
@@ -12,7 +13,6 @@
 #include "QueryRenderer/Scales/BaseScale.h"
 #include "QueryRenderer/Scales/BaseScaleRef.h"
 #include "QueryRenderer/Scales/Utils.h"
-#include "QueryRenderer/Utils/ShaderUtils.h"
 #include "QueryRenderer/Utils/StringUtils.h"
 
 using namespace gl;

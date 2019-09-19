@@ -69,8 +69,8 @@ GLBlockBuffer::~GLBlockBuffer() {
   cleanupResource();
 }
 
-void GLBlockBuffer::_makeEmpty() {
-  GLLayoutBuffer<GLShaderBlockLayout>::_makeEmpty();
+void GLBlockBuffer::makeEmpty() {
+  GLLayoutBuffer<GLShaderBlockLayout>::makeEmpty();
 }
 
 void GLBlockBuffer::_validateBufferLayout(uint64_t numBytes,

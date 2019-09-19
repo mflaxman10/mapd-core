@@ -12,13 +12,13 @@ class GLPrimitiveAssembly : public PrimitiveAssembly {
       const DeviceContext& device_ctx,
       const std::string& resource_tracking_string,
       const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-      Buffer* ibo_ptr);
+      Buffer* ibo);
   explicit GLPrimitiveAssembly(const DeviceContext& device_ctx,
                                const std::string& resource_tracking_string,
                                const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
                                const VboLayoutAttrToShaderAttrMap& instances_attr_map,
                                const uint32_t num_instances_per_attr,
-                               Buffer* instanced_ibo_ptr);
+                               Buffer* instanced_ibo);
   ~GLPrimitiveAssembly() final;
 
   uint32_t numVertices() const final;
@@ -34,7 +34,7 @@ class GLPrimitiveAssembly : public PrimitiveAssembly {
 
  private:
   const DeviceContext& device_ctx_;
-  GLVertexArray* vertex_array_ptr_;
+  GLVertexArray* vertex_array_;
 };
 
 }  // namespace GL

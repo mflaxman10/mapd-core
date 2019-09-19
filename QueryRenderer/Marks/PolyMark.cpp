@@ -11,7 +11,6 @@
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
 #include "QueryRenderer/Utils/ProfUtils.h"
-#include "QueryRenderer/Utils/ShaderUtils.h"
 #include "Shared/scope.h"
 
 using namespace gl;
@@ -488,8 +487,7 @@ void PolyMark::_bindUniformProperties(GfxDriver::Material& activeMaterial,
   for (auto prop : _propBufLocState.ssboProps) {
     if (props.find(prop) != props.end()) {
       const auto& scaleRefPtr = prop->getScaleReference();
-      if (scaleRefPtr != nullptr &&
-          activeMaterial.hasShaderStorageBlockAttribute(prop->getDataColumnName())) {
+      if (scaleRefPtr != nullptr) {
         scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
       }
     }
@@ -502,9 +500,7 @@ void PolyMark::_bindUniformProperties(GfxDriver::Material& activeMaterial,
         scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
       }
 
-      if (activeMaterial.hasUniformAttribute(prop->getName())) {
-        prop->bindUniformToRenderer(activeMaterial, prop->getName());
-      }
+      prop->bindUniformToRenderer(activeMaterial, prop->getName());
     }
   }
 
@@ -580,9 +576,8 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
     glContext->bindMaterial(markGpuData.fillMaterials[0]);
 
     if (hasProjection()) {
-      ShaderUtils::bindViewportToMaterial(glContext,
-                                          *markGpuData.fillMaterials[0],
-                                          ShaderUtils::ViewportBindMode::HeightWidth);
+      markGpuData.fillMaterials[0]->bindViewport(
+          GfxDriver::Material::ViewportBindMode::kHeightWidth);
     }
 
     // NOTE: the ibo will be bound with the vao object
@@ -613,7 +608,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
     auto const numPolys = indvbo_bounds->numItems();
     markGpuData.fillMaterials[0]->setUniformAttribute("totalNumPolys",
-                                                      static_cast<int>(numPolys));
+                                                      static_cast<uint32_t>(numPolys));
 
     START_RENDERER_TIMER(polys_timer);
 
@@ -649,8 +644,8 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
         // set SSBO index base
         if (_propBufLocState.ssboProps.size()) {
-          markGpuData.fillMaterials[0]->setUniformAttribute("uSSBOIndexBase",
-                                                            boundsStart);
+          markGpuData.fillMaterials[0]->setUniformAttribute(
+              "uSSBOIndexBase", static_cast<int32_t>(boundsStart));
         }
 
         // draw bounds quads of this group
@@ -678,7 +673,8 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
       // set SSBO index base
       if (_propBufLocState.ssboProps.size()) {
-        markGpuData.fillMaterials[0]->setUniformAttribute("uSSBOIndexBase", (int)0);
+        markGpuData.fillMaterials[0]->setUniformAttribute("uSSBOIndexBase",
+                                                          static_cast<int32_t>(0));
       }
 
       // draw bounds quads of this group
@@ -705,8 +701,8 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
     // set the viewport in the shader, the viewport is needed
     // to do screen-space line widths
-    ShaderUtils::bindViewportToMaterial(
-        glContext, *markGpuData.strokeMaterials[0], ShaderUtils::ViewportBindMode::All);
+    markGpuData.strokeMaterials[0]->bindViewport(
+        GfxDriver::Material::ViewportBindMode::kAll);
 
     // NOTE: the ibo will be bound with the vao object
     markGpuData.strokePrimitiveAssemblies[0]->bindGLVertexArray();
@@ -729,7 +725,8 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
       glContext->bindShaderStorageBuffer(ssbo);
       markGpuData.strokeMaterials[0]->bindShaderStorageBufferToBlock(getStrokeBlockName(),
                                                                      ssbo);
-      markGpuData.strokeMaterials[0]->setUniformAttribute("uSSBOIndexBase", (int)0);
+      markGpuData.strokeMaterials[0]->setUniformAttribute("uSSBOIndexBase",
+                                                          static_cast<int32_t>(0));
     }
 
     auto const numItems = indvbo_lines->numItems();

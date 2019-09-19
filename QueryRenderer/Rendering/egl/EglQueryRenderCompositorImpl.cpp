@@ -1024,7 +1024,8 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
                                               _accumulationCpTextureArray);
     _accumulatorMaterial->setImageLoadStoreAttribute("inTxPixelCounter",
                                                      _accumulationTextureArray);
-    _accumulatorMaterial->setUniformAttribute("numAccumTextures", textures.size());
+    _accumulatorMaterial->setUniformAttribute("numAccumTextures",
+                                              static_cast<int32_t>(textures.size()));
 
     // NOTE: the blend equations should have been set in QueryRenderer
     glContext->enable(static_cast<gl::GLenum>(GL_BLEND));
@@ -1271,7 +1272,8 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
   // so enable sample shading to enforce that.
   glContext->enable(static_cast<gl::GLenum>(GL_MULTISAMPLE));
   _compositorMaterial->setSamplerArrayAttribute("rgbaArraySampler", _rgbaTextureArrays);
-  _compositorMaterial->setUniformAttribute("rgbaArraySize", renderUsedGpus.size());
+  _compositorMaterial->setUniformAttribute("rgbaArraySize",
+                                           static_cast<int32_t>(renderUsedGpus.size()));
 
   if (doHitTest) {
     CHECK(_id1ATextureArray->getDepth() == _id2TextureArray->getDepth());
@@ -1281,14 +1283,17 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
       _compositorMaterial->setSamplerAttribute("id1BArraySampler", _id1BTextureArray);
     }
     _compositorMaterial->setSamplerAttribute("id2ArraySampler", _id2TextureArray);
-    _compositorMaterial->setUniformAttribute("idArraySize", renderUsedGpus.size());
+    _compositorMaterial->setUniformAttribute("idArraySize",
+                                             static_cast<int32_t>(renderUsedGpus.size()));
     _compositorMaterial->setUniformAttribute(
-        "idBArraySize", (_id1BTextureArray ? renderUsedGpus.size() : 0));
+        "idBArraySize",
+        (_id1BTextureArray ? static_cast<int32_t>(renderUsedGpus.size())
+                           : static_cast<int32_t>(0)));
   } else {
-    _compositorMaterial->setUniformAttribute("idArraySize", 0);
+    _compositorMaterial->setUniformAttribute("idArraySize", static_cast<int32_t>(0));
   }
 
-  _compositorMaterial->setUniformAttribute("passIdx", passCnt);
+  _compositorMaterial->setUniformAttribute("passIdx", static_cast<int32_t>(passCnt));
 
   _compositorMaterial->setUniformAttribute(
       "functionSelector",

@@ -6,9 +6,9 @@ namespace GfxDriver {
 
 void GLMaterial::prepareForRendering() {
   // bind local uniform buffers
-  for (auto const& [buffer_binding, ubo_ptr] : local_uniform_buffers_) {
+  for (auto const& [buffer_binding, ubo] : local_uniform_buffers_) {
     MAPD_CHECK_GL_ERROR(glBindBufferBase(
-        gl::GL_UNIFORM_BUFFER, buffer_binding, ubo_ptr->getResourceHandle()));
+        gl::GL_UNIFORM_BUFFER, buffer_binding, ubo->getResourceHandle()));
   }
 }
 

@@ -33,7 +33,7 @@ class GLVertexBuffer : public PrimitiveAssemblyDependency,
                      const GLBufferLayoutShPtr& layoutPtr = nullptr) final;
 
  private:
-  void _makeEmpty() final;
+  void makeEmpty() final;
 
   void _bindToShaderInternal(const Shader& activeShader,
                              const GLBufferLayoutShPtr& layoutPtr = nullptr,

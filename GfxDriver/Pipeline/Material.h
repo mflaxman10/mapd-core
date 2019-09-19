@@ -1,11 +1,10 @@
 #pragma once
 
-#include "GfxDriver/Drivers/GL/Resources/Types.h"  // for GLShaderBlockLayoutShPtr
+#include <vector>
+
 #include "GfxDriver/Resources/Shader.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderReflection.h"
-
-#include <vector>
 
 namespace GfxDriver {
 
@@ -33,15 +32,14 @@ class Material {
   // Need to find a way to deal with this
   template <typename T>
   void setUniformAttribute(const std::string& attr_name, const T attr_value) {
-    auto const& ai = shader_->_getUniformBlockAttrInfo(attr_name);
+    auto const& ai = shader_->getUniformBlockAttrInfo(attr_name);
     setUniformBlockAttribute(ai, (void*)&attr_value, sizeof(T));
   }
 
   template <typename T>
   void setUniformAttribute(const std::string& attr_name,
-                           const std::vector<T>& attr_value,
-                           const bool check_full_size = true) {
-    auto const& ai = shader_->_getUniformBlockAttrInfo(attr_name);
+                           const std::vector<T>& attr_value) {
+    auto const& ai = shader_->getUniformBlockAttrInfo(attr_name);
     // arrays must be expanded to minimum stride of 16
     for (uint32_t i = 0; i < attr_value.size(); i++) {
       setUniformBlockAttribute(ai, (void*)&attr_value[i], sizeof(T), i);
@@ -51,7 +49,7 @@ class Material {
   template <typename T, size_t N>
   void setUniformAttribute(const std::string& attr_name,
                            const std::array<T, N>& attr_value) {
-    auto const& ai = shader_->_getUniformBlockAttrInfo(attr_name);
+    auto const& ai = shader_->getUniformBlockAttrInfo(attr_name);
     setUniformBlockAttribute(ai, (void*)&attr_value[0], sizeof(T) * N);
   }
   // note specialization for <float, 6> below
@@ -81,10 +79,6 @@ class Material {
                                   const std::vector<Texture2d*>& textures);
   void setImageLoadStoreImageUnit(const std::string& attr_name,
                                   const uint32_t start_img_unit);
-  bool hasShaderStorageBlock(const std::string& block_name) const;
-  bool hasShaderStorageBlockAttribute(const std::string& attr_name) const;
-  GL::GLShaderBlockLayoutShPtr getShaderStorageBlockLayout(
-      const std::string& block_name) const;
   void bindShaderStorageBufferToBlock(const std::string& block_name, const Buffer* ssbo);
   bool hasVertexAttribute(const std::string& attr_name) const;
   uint32_t getVertexAttributeLocation(const std::string& attr_name) const;
@@ -93,15 +87,18 @@ class Material {
   // pipeline
   virtual void prepareForRendering() = 0;
 
+  enum class ViewportBindMode { kAll, kHeightWidth, kPosition };
+  void bindViewport(const ViewportBindMode bind_mode);
+
  protected:
   const DeviceContext& device_ctx_;
   Shader* shader_;
   std::unordered_map<int, Buffer*> local_uniform_buffers_;
 
   void setUniformBlockAttribute(const ShaderReflection::BufferAttrInfo& ai,
-                                void* attrValueBytes,
-                                uint32_t attrSize,
-                                uint32_t vectorIndex = 0);
+                                void* attr_value_bytes,
+                                uint32_t attr_size,
+                                uint32_t vector_index = 0);
 
   void createLocalUniformBuffersForShader(const std::string& resource_tracking_string);
 };

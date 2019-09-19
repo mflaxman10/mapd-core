@@ -9,7 +9,6 @@
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
-#include "QueryRenderer/Utils/ShaderUtils.h"
 #include "Shared/scope.h"
 
 using namespace gl;
@@ -1055,9 +1054,7 @@ void SymbolMark::_bindUniformProperties(const BaseRenderPropertyConstSet& props,
         scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
       }
 
-      if (activeMaterial.hasUniformAttribute(prop->getName())) {
-        prop->bindUniformToRenderer(activeMaterial, prop->getName());
-      }
+      prop->bindUniformToRenderer(activeMaterial, prop->getName());
     }
   }
 
@@ -1131,9 +1128,8 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
       markGpuData.fillMaterials[0]->setUniformAttribute("currShapeType", idx);
 
       if (hasProjection()) {
-        ShaderUtils::bindViewportToMaterial(glContext,
-                                            *markGpuData.fillMaterials[0],
-                                            ShaderUtils::ViewportBindMode::HeightWidth);
+        markGpuData.fillMaterials[0]->bindViewport(
+            GfxDriver::Material::ViewportBindMode::kHeightWidth);
       }
 
       glContext->drawInstancedIndexBuffers(GL_TRIANGLES,
@@ -1162,8 +1158,7 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
       pa0Ptr->bindGLVertexArray();
 
       if (hasProjection()) {
-        ShaderUtils::bindViewportToMaterial(
-            glContext, *material0, ShaderUtils::ViewportBindMode::HeightWidth);
+        material0->bindViewport(GfxDriver::Material::ViewportBindMode::kHeightWidth);
       }
 
       _bindUniformProperties(_usedFillPropsConst, *material0);
@@ -1185,8 +1180,7 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
       pa1Ptr->bindGLVertexArray();
 
       if (hasProjection()) {
-        ShaderUtils::bindViewportToMaterial(
-            glContext, *material1, ShaderUtils::ViewportBindMode::HeightWidth);
+        material1->bindViewport(GfxDriver::Material::ViewportBindMode::kHeightWidth);
       }
 
       _bindUniformProperties(_usedFillPropsConst, *material1);
@@ -1222,9 +1216,8 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
       markGpuData.strokeMaterials[0]->setUniformAttribute("currShapeType", idx);
       if (idx == static_cast<int>(SymbolShapeType::CIRCLE)) {
         if (hasProjection()) {
-          ShaderUtils::bindViewportToMaterial(glContext,
-                                              *markGpuData.strokeMaterials[0],
-                                              ShaderUtils::ViewportBindMode::HeightWidth);
+          markGpuData.strokeMaterials[0]->bindViewport(
+              GfxDriver::Material::ViewportBindMode::kHeightWidth);
         }
         glContext->drawInstancedIndexBuffers(GL_TRIANGLES,
                                              geomFillData[idx].firstIndex,
@@ -1232,9 +1225,8 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
                                              0,
                                              numInstances);
       } else {
-        ShaderUtils::bindViewportToMaterial(glContext,
-                                            *markGpuData.strokeMaterials[0],
-                                            ShaderUtils::ViewportBindMode::All);
+        markGpuData.strokeMaterials[0]->bindViewport(
+            GfxDriver::Material::ViewportBindMode::kAll);
         glContext->drawInstancedVertexBuffers(GL_LINE_STRIP_ADJACENCY,
                                               geomStrokeData[idx].firstIndex,
                                               geomStrokeData[idx].count,
@@ -1259,8 +1251,7 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
       pa0Ptr->bindGLVertexArray();
 
       if (hasProjection()) {
-        ShaderUtils::bindViewportToMaterial(
-            glContext, *material0, ShaderUtils::ViewportBindMode::HeightWidth);
+        material0->bindViewport(GfxDriver::Material::ViewportBindMode::kHeightWidth);
       }
 
       _bindUniformProperties(_usedStrokePropsConst, *material0);
@@ -1285,8 +1276,7 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
       material1->setUniformAttribute("totalNumInstances",
                                      std::max(static_cast<int>(numInstances) - 1, 1));
 
-      ShaderUtils::bindViewportToMaterial(
-          glContext, *material1, ShaderUtils::ViewportBindMode::All);
+      material1->bindViewport(GfxDriver::Material::ViewportBindMode::kAll);
 
       for (int i = 0; i < static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE); ++i) {
         if (i == circleIdx) {

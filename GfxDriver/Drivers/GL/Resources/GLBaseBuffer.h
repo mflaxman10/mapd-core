@@ -29,10 +29,10 @@ class GLBaseBuffer : public Buffer {
   virtual void updateSubData(const void* data, uint64_t numBytes, uint64_t byteOffset);
 
  protected:
-  void _initResource();
+  void initResource();
 
-  void _cleanupResource() override;
-  void _makeEmpty() override;
+  void cleanupResourceBase() override;
+  void makeEmpty() override;
 
   gl::GLenum _target;
   gl::GLenum _binding;

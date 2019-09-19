@@ -1,12 +1,11 @@
-#ifndef GFXDRIVER_RESOURCE_H_
-#define GFXDRIVER_RESOURCE_H_
-
-#include <GfxDriver/Enums.h>
-#include <GfxDriver/RenderError.h>
-#include <GfxDriver/Types.h>
-#include "Shared/Logger.h"
+#pragma once
 
 #include <glbinding/gl/types.h>
+
+#include "GfxDriver/Enums.h"
+#include "GfxDriver/RenderError.h"
+#include "GfxDriver/Types.h"
+#include "Shared/Logger.h"
 
 namespace GfxDriver {
 
@@ -17,7 +16,7 @@ class GLResourceManager;
 class Resource {
  public:
   Resource() = delete;
-  explicit Resource(const DeviceContext& deviceCtx, ResourceType type);
+  explicit Resource(const DeviceContext& device_ctx, ResourceType type);
   virtual ~Resource() = default;
 
   const DeviceContext& getDeviceContext() const;
@@ -29,31 +28,31 @@ class Resource {
   bool isUsable() const;
   void isUsable(const char* filename, int lineno) const;
   bool isUsableOnThread() const;
-  void validateUsability(const char* filename, int lineno, bool checkThread = true) const;
+  void validateUsability(const char* filename,
+                         int lineno,
+                         bool check_thread = true) const;
 
   const ResourceTrackingData& getTrackingData() const;
 
   void cleanupResource();
 
  protected:
-  void _setUsable();
-  void _setUnusable();
-  void _setResourceId(const ResourceId resourceId);
-  void _setTrackingData(ResourceTrackingData trackingData);
+  void setUsable();
+  void setUnusable();
+  void setResourceId(const ResourceId resource_id);
+  void setTrackingData(ResourceTrackingData tracking_data);
 
  private:
-  virtual void _cleanupResource() = 0;
-  virtual void _makeEmpty() = 0;
+  virtual void cleanupResourceBase() = 0;
+  virtual void makeEmpty() = 0;
 
-  const DeviceContext& _deviceCtx;
-  ResourceType _resourceType;
-  ResourceId _resourceId;
-  bool _usable;
-  ResourceTrackingData _trackingData;
+  const DeviceContext& device_ctx_;
+  ResourceType resource_type_;
+  ResourceId resource_id_;
+  bool usable_;
+  ResourceTrackingData tracking_data_;
 
   friend class GfxDriver::GL::GLResourceManager;
 };
 
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_RESOURCES_H_

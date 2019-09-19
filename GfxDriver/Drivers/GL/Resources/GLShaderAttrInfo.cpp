@@ -1,11 +1,11 @@
-#include <glbinding-aux/types_to_string.h>
-
-#include "GLShaderAttrInfo.h"
-
-#include "../GLResourceManager.h"
-#include "../MapDGL.h"
+#include "GfxDriver/Drivers/GL/Resources/GLShaderAttrInfo.h"
 
 #include <iostream>
+
+#include <glbinding-aux/types_to_string.h>
+
+#include "GfxDriver/Drivers/GL/GLResourceManager.h"
+#include "GfxDriver/Drivers/GL/MapDGL.h"
 
 using namespace gl;
 
@@ -15,29 +15,27 @@ namespace GL {
 UniformSamplerAttr::UniformSamplerAttr(const GLenum t,
                                        const GLint s,
                                        const GLuint l,
-                                       const GLenum target,
-                                       const GLenum startTxImgUnit)
-    : UniformAttrInfo(t, s, l), target(target), startTexImgUnit(startTxImgUnit) {}
+                                       const GLenum target)
+    : UniformAttrInfo(t, s, l), target(target), start_img_unit(GL_ZERO) {}
 
-void UniformSamplerAttr::setAttr(const void* data, const GLint attrSize) {
-  CHECK(attrSize <= size);
+void UniformSamplerAttr::setAttr(const void* data, const GLint attr_size) {
+  CHECK(attr_size <= size);
 
   // TODO(croot): throw an warning for 2 samplers bound to the same texture unit?
   RUNTIME_EX_ASSERT(
-      static_cast<unsigned int>(startTexImgUnit) >=
-          static_cast<unsigned int>(GL_TEXTURE0),
+      static_cast<unsigned int>(start_img_unit) >= static_cast<unsigned int>(GL_TEXTURE0),
       "Uniform sampler2d has not been properly initialized with a texture image unit.");
 
   // NOTE: callers of this function will need to update the state to match the
   // texture bind that is done here.
-  const GLuint* textureIds = static_cast<const GLuint*>(data);
+  const GLuint* texture_ids = static_cast<const GLuint*>(data);
 
-  for (int i = 0; i < attrSize; ++i) {
+  for (int i = 0; i < attr_size; ++i) {
     // TODO(croot): should I always set the binding point?
     // i.e. glUniform1i(location, startTexImgUnit + i);
     // or will doing that once always keep it set for the shader?
-    auto texunit = static_cast<GLenum>(static_cast<int>(startTexImgUnit) + i);
-    MAPD_CHECK_GL_ERROR(glActiveTexture(texunit));
+    auto tex_unit = static_cast<GLenum>(static_cast<int>(start_img_unit) + i);
+    MAPD_CHECK_GL_ERROR(glActiveTexture(tex_unit));
 
     // TODO(croot): it appears that there's an underlying state with the active texture
     // unit. For example, if the active texture unit is GL_TEXTURE0 and then a texture
@@ -56,290 +54,95 @@ void UniformSamplerAttr::setAttr(const void* data, const GLint attrSize) {
     // texture unit alive? If so, we need to build a more appropriate API to handle
     // texture image units-to-texture bindings
     MAPD_CHECK_GL_ERROR(
-        glBindTextureUnit(static_cast<int>(texunit) - static_cast<int>(GL_TEXTURE0), 0));
+        glBindTextureUnit(static_cast<int>(tex_unit) - static_cast<int>(GL_TEXTURE0), 0));
 
     // now bind the texture to the active texture unit
-    MAPD_CHECK_GL_ERROR(glBindTexture(target, textureIds[i]));
+    MAPD_CHECK_GL_ERROR(glBindTexture(target, texture_ids[i]));
   }
 }
 
-GLenum UniformSamplerAttr::setTexImgUnit(const GLenum texImgUnit, const int numElems) {
-  GLint maxTexImgUnits;
+GLenum UniformSamplerAttr::setTexImgUnit(const GLenum img_unit, const int num_elems) {
+  GLint max_tex_img_units;
   MAPD_CHECK_GL_ERROR(
-      glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &maxTexImgUnits));
+      glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &max_tex_img_units));
 
-  const int sizeToUse = (numElems >= 0 ? std::min(numElems, size) : size);
-  CHECK_GT(sizeToUse, 0);
+  const int size_to_use = (num_elems >= 0 ? std::min(num_elems, size) : size);
+  CHECK_GT(size_to_use, 0);
 
   RUNTIME_EX_ASSERT(
-      texImgUnit >= GL_TEXTURE0 && texImgUnit + size <= GL_TEXTURE0 + maxTexImgUnits,
+      img_unit >= GL_TEXTURE0 && img_unit + size <= GL_TEXTURE0 + max_tex_img_units,
       "Invalid start texture image unit set for uniform sampler attr. Start texture "
       "image unit: " +
-          std::to_string(static_cast<int>(texImgUnit)) + " + number of samplers: " +
+          std::to_string(static_cast<int>(img_unit)) + " + number of samplers: " +
           std::to_string(size) + " is not in the texture image unit range: [" +
           std::to_string(static_cast<int>(GL_TEXTURE0)) + ", " +
-          std::to_string(static_cast<int>(GL_TEXTURE0) + maxTexImgUnits) + "]");
+          std::to_string(static_cast<int>(GL_TEXTURE0) + max_tex_img_units) + "]");
 
-  GLint lastUsedUnit = static_cast<int>(texImgUnit);
-  std::vector<GLint> usedImgUnits(sizeToUse);
-  std::generate(usedImgUnits.begin(), usedImgUnits.end(), [&lastUsedUnit] {
-    return lastUsedUnit++ - static_cast<int>(GL_TEXTURE0);
+  GLint last_used_unit = static_cast<int>(img_unit);
+  std::vector<GLint> used_img_units(size_to_use);
+  std::generate(used_img_units.begin(), used_img_units.end(), [&last_used_unit] {
+    return last_used_unit++ - static_cast<int>(GL_TEXTURE0);
   });
 
   // TODO(croot): use glBindTextures​(GLuint first​, GLsizei count​, const GLuint
   // *textures​) instead as described here:
   // https://www.opengl.org/wiki/Sampler_(GLSL)#Multibind_and_textures
-  MAPD_CHECK_GL_ERROR(glUniform1iv(location, sizeToUse, &usedImgUnits[0]));
+  MAPD_CHECK_GL_ERROR(glUniform1iv(location, size_to_use, &used_img_units[0]));
 
-  startTexImgUnit = texImgUnit;
-  return static_cast<GLenum>(usedImgUnits.back() + static_cast<int>(GL_TEXTURE0));
+  start_img_unit = img_unit;
+  return static_cast<GLenum>(used_img_units.back() + static_cast<int>(GL_TEXTURE0));
 }
 
 UniformImageLoadStoreAttr::UniformImageLoadStoreAttr(const GLenum t,
                                                      const GLint s,
                                                      const GLuint l,
-                                                     const GLenum format,
-                                                     const GLenum access,
-                                                     const bool isMultisampled,
-                                                     const GLint startImgUnit)
-    : UniformAttrInfo(t, s, l)
-    , format(format)
-    , access(access)
-    , isMultisampled(isMultisampled)
-    , startImgUnit(startImgUnit) {}
-
-void UniformImageLoadStoreAttr::setAttr(const void* data, const GLint attrSize) {
-  setAttr(data, attrSize, false, 0);
-}
+                                                     const GLenum format)
+    : UniformAttrInfo(t, s, l), format(format), start_img_unit(0) {}
 
 void UniformImageLoadStoreAttr::setAttr(const void* data,
-                                        const GLint attrSize,
+                                        const GLint attr_size,
                                         const bool layered,
                                         const int layerIdx) {
-  CHECK(attrSize <= size);
-
-  // TODO(croot): throw an warning for 2 samplers bound to the same texture unit?
-  RUNTIME_EX_ASSERT(
-      startImgUnit >= 0,
-      "Uniform image load store has not been properly initialized with an image unit.");
+  CHECK(attr_size <= size);
 
   const GLuint* textureIds = static_cast<const GLuint*>(data);
-  for (int i = 0; i < attrSize; ++i) {
+  for (int i = 0; i < attr_size; ++i) {
     // TODO(croot): should I always set the binding point?
     // i.e. glUniform1i(location, startImgUnit + i);
     // or will doing that once always keep it set for the shader?
 
     // TODO(croot): support mipmaps
     MAPD_CHECK_GL_ERROR(glBindImageTexture(
-        startImgUnit + i, textureIds[i], 0, layered, layerIdx, access, format));
+        start_img_unit + i, textureIds[i], 0, layered, layerIdx, GL_READ_WRITE, format));
   }
 }
 
-void UniformImageLoadStoreAttr::setImgUnit(const GLint imgUnit, const GLint attrSize) {
-  GLint maxImgUnits;
+void UniformImageLoadStoreAttr::setImgUnit(const GLint img_unit, const GLint attr_size) {
   // TODO(croot): check the max number of image units in the shader stage?
   // i.e. glGetIntegerv(GL_MAX_VERTEX_IMAGE_UNIFORMS, ...)
   // See: https://www.opengl.org/wiki/Image_Load_Store#Images_in_the_context
 
-  CHECK(attrSize <= size);
+  CHECK(attr_size <= size);
 
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_IMAGE_UNITS, &maxImgUnits));
+  GLint max_img_units;
+  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_IMAGE_UNITS, &max_img_units));
 
   RUNTIME_EX_ASSERT(
-      imgUnit >= 0 && imgUnit + size <= maxImgUnits,
+      img_unit >= 0 && img_unit + size <= max_img_units,
       "Invalid start image unit set for uniform image load store attr. Start image "
       "unit: " +
-          std::to_string(imgUnit) +
+          std::to_string(img_unit) +
           " + number of image load stores in attr: " + std::to_string(size) +
-          " is not in the image unit range: [0, " + std::to_string(maxImgUnits) + "]");
+          " is not in the image unit range: [0, " + std::to_string(max_img_units) + "]");
 
-  for (int i = 0; i < attrSize; ++i) {
+  for (int i = 0; i < attr_size; ++i) {
     // TODO(croot): use glBindTextures​(GLuint first​, GLsizei count​, const GLuint
     // *textures​) instead as described here:
     // https://www.opengl.org/wiki/Sampler_(GLSL)#Multibind_and_textures
-    MAPD_CHECK_GL_ERROR(glUniform1i(location, imgUnit + i));
+    MAPD_CHECK_GL_ERROR(glUniform1i(location, img_unit + i));
   }
 
-  startImgUnit = imgUnit;
-}
-
-ShaderStorageBlockAttrInfo::ShaderStorageBlockAttrInfo(GLShader* shaderPtr,
-                                                       const std::string& blockName,
-                                                       const GLint bufferSize,
-                                                       const GLint bufferBinding)
-    : blockName(blockName)
-    , bufferSize(bufferSize)
-    , bufferBinding(bufferBinding)
-    , blockLayoutPtr(new GLShaderBlockLayout(BufferType::kShaderStorageBuffer,
-                                             ShaderBlockLayoutType::kStd430,
-                                             shaderPtr,
-                                             bufferSize)) {}
-
-void ShaderStorageBlockAttrInfo::bindBuffer(const GLuint bufferId) {
-  // TODO(croot): check that the buffer is valid...
-  // TODO(croot): what about buffer size?
-  MAPD_CHECK_GL_ERROR(
-      glBindBufferBase(gl::GL_SHADER_STORAGE_BUFFER, bufferBinding, bufferId));
-}
-
-void ShaderStorageBlockAttrInfo::bindBuffer(const GLuint bufferId,
-                                            const size_t offsetBytes,
-                                            const size_t sizeBytes) {
-  // TODO(croot): check that the buffer is valid...
-  // TODO(croot): what about buffer size?
-  MAPD_CHECK_GL_ERROR(glBindBufferRange(
-      gl::GL_SHADER_STORAGE_BUFFER, bufferBinding, bufferId, offsetBytes, sizeBytes));
-}
-
-void ShaderStorageBlockAttrInfo::addActiveAttr(const std::string& attrName,
-                                               const GLenum type,
-                                               const GLint size,
-                                               const GLuint idx) {
-  switch (type) {
-    case GL_INT64_NV:
-      blockLayoutPtr->addUniformAttrWithOffset<int64_t>(attrName, idx);
-      return;
-    case GL_INT64_VEC2_NV:
-      blockLayoutPtr->addUniformAttrWithOffset<int64_t, 2>(attrName, idx);
-      return;
-    case GL_INT64_VEC3_NV:
-      blockLayoutPtr->addUniformAttrWithOffset<int64_t, 3>(attrName, idx);
-      return;
-    case GL_INT64_VEC4_NV:
-      blockLayoutPtr->addUniformAttrWithOffset<int64_t, 4>(attrName, idx);
-      return;
-
-    case GL_UNSIGNED_INT64_NV:
-      blockLayoutPtr->addUniformAttrWithOffset<uint64_t>(attrName, idx);
-      return;
-    case GL_UNSIGNED_INT64_VEC2_NV:
-      blockLayoutPtr->addUniformAttrWithOffset<uint64_t, 2>(attrName, idx);
-      return;
-    case GL_UNSIGNED_INT64_VEC3_NV:
-      blockLayoutPtr->addUniformAttrWithOffset<uint64_t, 3>(attrName, idx);
-      return;
-    case GL_UNSIGNED_INT64_VEC4_NV:
-      blockLayoutPtr->addUniformAttrWithOffset<uint64_t, 4>(attrName, idx);
-      return;
-
-    case GL_UNSIGNED_INT:
-      blockLayoutPtr->addUniformAttrWithOffset<unsigned int>(attrName, idx);
-      return;
-    case GL_UNSIGNED_INT_VEC2:
-      blockLayoutPtr->addUniformAttrWithOffset<unsigned int, 2>(attrName, idx);
-      return;
-    case GL_UNSIGNED_INT_VEC3:
-      blockLayoutPtr->addUniformAttrWithOffset<unsigned int, 3>(attrName, idx);
-      return;
-    case GL_UNSIGNED_INT_VEC4:
-      blockLayoutPtr->addUniformAttrWithOffset<unsigned int, 4>(attrName, idx);
-      return;
-
-    case GL_INT:
-      blockLayoutPtr->addUniformAttrWithOffset<int>(attrName, idx);
-      return;
-    case GL_INT_VEC2:
-      blockLayoutPtr->addUniformAttrWithOffset<int, 2>(attrName, idx);
-      return;
-    case GL_INT_VEC3:
-      blockLayoutPtr->addUniformAttrWithOffset<int, 3>(attrName, idx);
-      return;
-    case GL_INT_VEC4:
-      blockLayoutPtr->addUniformAttrWithOffset<int, 4>(attrName, idx);
-      return;
-
-    case GL_FLOAT:
-      blockLayoutPtr->addUniformAttrWithOffset<float>(attrName, idx);
-      return;
-    case GL_FLOAT_VEC2:
-      blockLayoutPtr->addUniformAttrWithOffset<float, 2>(attrName, idx);
-      return;
-    case GL_FLOAT_VEC3:
-      blockLayoutPtr->addUniformAttrWithOffset<float, 3>(attrName, idx);
-      return;
-    case GL_FLOAT_VEC4:
-      blockLayoutPtr->addUniformAttrWithOffset<float, 4>(attrName, idx);
-      return;
-    case GL_FLOAT_MAT3x2:
-      blockLayoutPtr->addUniformAttrWithOffset<float, 6>(attrName, idx);
-      return;
-
-    case GL_DOUBLE:
-      blockLayoutPtr->addUniformAttrWithOffset<double>(attrName, idx);
-      return;
-    case GL_DOUBLE_VEC2:
-      blockLayoutPtr->addUniformAttrWithOffset<double, 2>(attrName, idx);
-      return;
-    case GL_DOUBLE_VEC3:
-      blockLayoutPtr->addUniformAttrWithOffset<double, 3>(attrName, idx);
-      return;
-    case GL_DOUBLE_VEC4:
-      blockLayoutPtr->addUniformAttrWithOffset<double, 4>(attrName, idx);
-      return;
-    case GL_DOUBLE_MAT3x2:
-      blockLayoutPtr->addUniformAttrWithOffset<double, 6>(attrName, idx);
-      return;
-
-      // case GL_SAMPLER_1D:
-      // case GL_SAMPLER_1D_ARRAY:
-
-      // case GL_SAMPLER_1D_SHADOW:
-      // case GL_SAMPLER_1D_ARRAY_SHADOW:
-
-      // case GL_INT_SAMPLER_1D:
-      // case GL_INT_SAMPLER_1D_ARRAY:
-
-      // case GL_UNSIGNED_INT_SAMPLER_1D:
-      // case GL_UNSIGNED_INT_SAMPLER_1D_ARRAY:
-
-      // TODO(croot): for samplers, the texture image unit can be set according to
-      // https://www.opengl.org/wiki/Sampler_(GLSL)#Version_4.20_binding
-      // i.e. layout(binding=0) uniform sampler2D diffuseTex;
-      // but I can't determine how to find out what that binding is with any
-      // of the opengl program introspection methods. So, I may need to do
-      // a scan of the shader source myself to determine that.
-      // case GL_SAMPLER_2D:
-      // case GL_SAMPLER_2D_ARRAY:
-      // case GL_SAMPLER_2D_MULTISAMPLE:
-      // case GL_SAMPLER_2D_MULTISAMPLE_ARRAY:
-
-      // case GL_SAMPLER_2D_SHADOW:
-      // case GL_SAMPLER_2D_ARRAY_SHADOW:
-
-      // case GL_INT_SAMPLER_2D:
-      // case GL_INT_SAMPLER_2D_ARRAY:
-      // case GL_INT_SAMPLER_2D_MULTISAMPLE:
-      // case GL_INT_SAMPLER_2D_MULTISAMPLE_ARRAY:
-
-      // case GL_UNSIGNED_INT_SAMPLER_2D:
-      // case GL_UNSIGNED_INT_SAMPLER_2D_ARRAY:
-      // case GL_UNSIGNED_INT_SAMPLER_2D_MULTISAMPLE:
-      // case GL_UNSIGNED_INT_SAMPLER_2D_MULTISAMPLE_ARRAY:
-
-      // case GL_SAMPLER_3D:
-      // case GL_INT_SAMPLER_3D:
-      // case GL_UNSIGNED_INT_SAMPLER_3D:
-
-      // case GL_SAMPLER_CUBE:
-      // case GL_SAMPLER_CUBE_SHADOW:
-      // case GL_INT_SAMPLER_CUBE:
-      // case GL_UNSIGNED_INT_SAMPLER_CUBE:
-
-      // case GL_SAMPLER_BUFFER:
-      // case GL_INT_SAMPLER_BUFFER:
-      // case GL_UNSIGNED_INT_SAMPLER_BUFFER:
-
-      // case GL_SAMPLER_2D_RECT:
-      // case GL_SAMPLER_2D_RECT_SHADOW:
-      // case GL_INT_SAMPLER_2D_RECT:
-      // case GL_UNSIGNED_INT_SAMPLER_2D_RECT:
-
-    default:
-      // TODO(croot): throw an error instead?
-      LOG(WARNING)
-          << "GL type: " << type
-          << " is not a currently supported type for buffer-backed uniform block.";
-  }
+  start_img_unit = img_unit;
 }
 
 std::unique_ptr<UniformAttrInfo> createUniformAttrInfoPtr(const GLenum type,
@@ -411,16 +214,14 @@ std::unique_ptr<UniformAttrInfo> createUniformAttrInfoPtr(const GLenum type,
     case GL_INT_IMAGE_2D:
       // TODO(croot): need to un-hardcode the GL_RG32I/GL_READ_WRITE/multisample/binding
       // attrs
-      return std::make_unique<UniformImageLoadStoreAttr>(
-          type, size, location, GL_R32I, GL_READ_WRITE, false, 0);
+      return std::make_unique<UniformImageLoadStoreAttr>(type, size, location, GL_R32I);
     case GL_INT_SAMPLER_2D_ARRAY:
       return std::make_unique<UniformSamplerAttr>(
           type, size, location, GL_TEXTURE_2D_ARRAY);
     case GL_INT_IMAGE_2D_ARRAY:
       // TODO(croot): need to un-hardcode the GL_RG32I/GL_READ_WRITE/multisample/binding
       // attrs
-      return std::make_unique<UniformImageLoadStoreAttr>(
-          type, size, location, GL_R32I, GL_READ_WRITE, false, 0);
+      return std::make_unique<UniformImageLoadStoreAttr>(type, size, location, GL_R32I);
     case GL_INT_SAMPLER_2D_MULTISAMPLE:
       return std::make_unique<UniformSamplerAttr>(
           type, size, location, GL_TEXTURE_2D_MULTISAMPLE);
@@ -437,16 +238,14 @@ std::unique_ptr<UniformAttrInfo> createUniformAttrInfoPtr(const GLenum type,
     case GL_UNSIGNED_INT_IMAGE_2D:
       // TODO(croot): need to un-hardcode the GL_RG32UI/GL_READ_WRITE/multisample/binding
       // attrs
-      return std::make_unique<UniformImageLoadStoreAttr>(
-          type, size, location, GL_R32UI, GL_READ_WRITE, false, 0);
+      return std::make_unique<UniformImageLoadStoreAttr>(type, size, location, GL_R32UI);
     case GL_UNSIGNED_INT_SAMPLER_2D_ARRAY:
       return std::make_unique<UniformSamplerAttr>(
           type, size, location, GL_TEXTURE_2D_ARRAY);
     case GL_UNSIGNED_INT_IMAGE_2D_ARRAY:
       // TODO(croot): need to un-hardcode the GL_RG32UI/GL_READ_WRITE/multisample/binding
       // attrs
-      return std::make_unique<UniformImageLoadStoreAttr>(
-          type, size, location, GL_R32UI, GL_READ_WRITE, false, 0);
+      return std::make_unique<UniformImageLoadStoreAttr>(type, size, location, GL_R32UI);
     case GL_UNSIGNED_INT_SAMPLER_2D_MULTISAMPLE:
       return std::make_unique<UniformSamplerAttr>(
           type, size, location, GL_TEXTURE_2D_MULTISAMPLE);

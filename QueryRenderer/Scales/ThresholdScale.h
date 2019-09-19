@@ -59,7 +59,7 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
       data.push_back(this->_nullVal);
     }
     CHECK(static_cast<uint32_t>(data.size()) == _getNumValuesForAccumulation());
-    material.setUniformAttribute(attrName, data, true);
+    material.setUniformAttribute(attrName, data);
   }
 
   void _validateDomainRangeSizes(const JSONLocation& json_loc) final {

@@ -47,7 +47,7 @@ class GLIndexBuffer : public PrimitiveAssemblyDependency, public GLBaseBuffer {
   void create(const std::vector<uint32_t>& indices);
 
  private:
-  void _makeEmpty() final;
+  void makeEmpty() final;
 
   IndexType _indexType;
   uint32_t _numItems;

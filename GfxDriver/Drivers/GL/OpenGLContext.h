@@ -90,7 +90,7 @@ class OpenGLContext : public DeviceContext {
                    const uint32_t width,
                    const uint32_t height);
   void setViewport(const Objects::Viewport& viewport);
-  Objects::Viewport getViewport() const;
+  Objects::Viewport getViewport() const final;
 
   void enable(const gl::GLenum attr);
   void disable(const gl::GLenum attr);

@@ -1,48 +1,48 @@
-#include <GfxDriver/RenderError.h>
+#include "GfxDriver/Resources/Texture2dArray.h"
 
-#include "Texture2dArray.h"
+#include "GfxDriver/RenderError.h"
 
 namespace GfxDriver {
 
-Texture2dArray::Texture2dArray(const DeviceContext& deviceCtx,
+Texture2dArray::Texture2dArray(const DeviceContext& device_ctx,
                                uint32_t width,
                                uint32_t height,
                                uint32_t depth,
-                               PixelFormat pixelFormat,
-                               uint32_t numSamples,
-                               TextureSamplerState samplerState)
-    : Resource(deviceCtx, ResourceType::kTexture2dArray)
-    , _width(width)
-    , _height(height)
-    , _depth(depth)
-    , _pixelFormat(pixelFormat)
-    , _numSamples(numSamples)
-    , _samplerState(std::move(samplerState)) {}
+                               PixelFormat pixel_format,
+                               uint32_t num_samples,
+                               TextureSamplerState sampler_state)
+    : Resource(device_ctx, ResourceType::kTexture2dArray)
+    , width_(width)
+    , height_(height)
+    , depth_(depth)
+    , pixel_format_(pixel_format)
+    , num_samples_(num_samples)
+    , sampler_state_(std::move(sampler_state)) {}
 
 Texture2dArray::~Texture2dArray() {}
 
 uint32_t Texture2dArray::getWidth() const {
-  return _width;
+  return width_;
 }
 
 uint32_t Texture2dArray::getHeight() const {
-  return _height;
+  return height_;
 }
 
 uint32_t Texture2dArray::getDepth() const {
-  return _depth;
+  return depth_;
 }
 
 PixelFormat Texture2dArray::getPixelFormat() const {
-  return _pixelFormat;
+  return pixel_format_;
 }
 
 uint32_t Texture2dArray::getNumSamples() const {
-  return _numSamples;
+  return num_samples_;
 }
 
 const TextureSamplerState& Texture2dArray::getSamplerState() const {
-  return _samplerState;
+  return sampler_state_;
 }
 
 }  // namespace GfxDriver

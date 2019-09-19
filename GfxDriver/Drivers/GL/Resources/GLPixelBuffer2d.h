@@ -1,9 +1,7 @@
-#ifndef GFXDRIVER_GL_RESOURCES_GLPIXELBUFFER2D_H_
-#define GFXDRIVER_GL_RESOURCES_GLPIXELBUFFER2D_H_
+#pragma once
 
-#include "GLBaseBuffer.h"
-
-#include <GfxDriver/Enums.h>
+#include "GfxDriver/Drivers/GL/Resources/GLBaseBuffer.h"
+#include "GfxDriver/Enums.h"
 
 namespace GfxDriver {
 namespace GL {
@@ -16,36 +14,34 @@ namespace GL {
 */
 class GLPixelBuffer2d : public GLBaseBuffer {
  public:
-  explicit GLPixelBuffer2d(const DeviceContext& deviceCtx,
+  explicit GLPixelBuffer2d(const DeviceContext& device_ctx,
                            uint32_t width,
                            uint32_t height,
-                           const PixelFormat pixelFormat,
+                           const PixelFormat pixel_format,
                            gl::GLvoid* data = nullptr,
-                           BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
+                           BufferAccessFreq access_freq = BufferAccessFreq::kDynamic);
 
   ~GLPixelBuffer2d() override;
 
-  uint32_t getWidth() const { return _width; }
-  uint32_t getHeight() const { return _height; }
+  uint32_t getWidth() const { return width_; }
+  uint32_t getHeight() const { return height_; }
   gl::GLenum getPixelBufferType() const { return gl::GL_PIXEL_PACK_BUFFER; }
-  PixelFormat getPixelFormat() const { return _pixelFormat; }
+  PixelFormat getPixelFormat() const { return pixel_format_; }
 
   void resize(uint32_t width, uint32_t height, gl::GLvoid* data = nullptr);
 
   void readPixels(uint32_t width,
                   uint32_t height,
-                  const PixelFormat pixelFormat,
+                  const PixelFormat pixel_format,
                   gl::GLvoid* data);
 
  private:
-  void _makeEmpty() final;
+  void makeEmpty() final;
 
-  uint32_t _width;
-  uint32_t _height;
-  PixelFormat _pixelFormat;
+  uint32_t width_;
+  uint32_t height_;
+  PixelFormat pixel_format_;
 };
 
 }  // namespace GL
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_GL_RESOURCES_GLPIXELBUFFER2D_H_

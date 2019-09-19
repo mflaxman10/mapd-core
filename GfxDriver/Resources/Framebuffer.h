@@ -1,13 +1,11 @@
-#ifndef GFXDRIVER_FRAMEBUFFER_H_
-#define GFXDRIVER_FRAMEBUFFER_H_
-
-#include <GfxDriver/Enums.h>
-#include <GfxDriver/Types.h>
-
-#include <GfxDriver/Resources/Resource.h>
+#pragma once
 
 #include <map>
 #include <vector>
+
+#include "GfxDriver/Enums.h"
+#include "GfxDriver/Resources/Resource.h"
+#include "GfxDriver/Types.h"
 
 namespace GfxDriver {
 
@@ -26,7 +24,7 @@ class Framebuffer : public Resource {
 
   using AttachmentVector = std::vector<Attachment>;
 
-  explicit Framebuffer(const DeviceContext& deviceCtx);
+  explicit Framebuffer(const DeviceContext& device_ctx);
   ~Framebuffer() override;
   Framebuffer() = delete;
 
@@ -41,11 +39,11 @@ class Framebuffer : public Resource {
   virtual void activateEnabledAttachmentsForDrawing() = 0;
 
  protected:
-  uint32_t _width;
-  uint32_t _height;
-  uint32_t _numSamples;
+  uint32_t width_;
+  uint32_t height_;
+  uint32_t num_samples_;
 
-  virtual void _initResource() = 0;
+  virtual void initResource() = 0;
 };
 
 std::string to_string(const Framebuffer::Attachment value);
@@ -54,5 +52,3 @@ std::string to_string(const Framebuffer::Attachment value);
 
 std::ostream& operator<<(std::ostream& os,
                          const GfxDriver::Framebuffer::Attachment value);
-
-#endif  // GFXDRIVER_TEXTURE2D_H_

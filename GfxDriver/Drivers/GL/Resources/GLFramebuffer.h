@@ -1,13 +1,11 @@
-#ifndef GFXDRIVER_GL_RESOURCES_GLFRAMEBUFFER_H_
-#define GFXDRIVER_GL_RESOURCES_GLFRAMEBUFFER_H_
+#pragma once
 
-#include "../Types.h"
-#include "GLResource.h"
-#include "Types.h"
-
-#include <GfxDriver/Resources/AttachmentManager.h>
-#include <GfxDriver/Resources/Framebuffer.h>
-#include <GfxDriver/Types.h>
+#include "GfxDriver/Drivers/GL/Resources/GLResource.h"
+#include "GfxDriver/Drivers/GL/Resources/Types.h"
+#include "GfxDriver/Drivers/GL/Types.h"
+#include "GfxDriver/Resources/AttachmentManager.h"
+#include "GfxDriver/Resources/Framebuffer.h"
+#include "GfxDriver/Types.h"
 
 namespace GfxDriver {
 namespace GL {
@@ -20,12 +18,12 @@ namespace GL {
  */
 class GLFramebuffer : public Framebuffer {
  public:
-  explicit GLFramebuffer(const DeviceContext& deviceCtx,
-                         AttachmentManager& attachmentMgr);
+  explicit GLFramebuffer(const DeviceContext& device_ctx,
+                         AttachmentManager& attachment_mgr);
   ~GLFramebuffer() override;
   GLFramebuffer() = delete;
 
-  ResourceHandle getResourceHandle() const final { return _fbo; }
+  ResourceHandle getResourceHandle() const final { return fbo_; }
 
   uint32_t getWidth() const final;
   uint32_t getHeight() const final;
@@ -33,35 +31,35 @@ class GLFramebuffer : public Framebuffer {
 
   // removed from abstract API
   void readPixels(const Attachment attachment,
-                  const uint32_t startx,
-                  const uint32_t starty,
+                  const uint32_t start_x,
+                  const uint32_t start_y,
                   const uint32_t width,
                   const uint32_t height,
-                  const PixelFormat pixelFormat,
+                  const PixelFormat pixel_format,
                   void* data);
 
   // removed from abstract API
-  void blitToFramebuffer(Framebuffer& dstFbo,
-                         const Attachment srcAttachment,
-                         const uint32_t srcX,
-                         const uint32_t srcY,
-                         const uint32_t srcWidth,
-                         const uint32_t srcHeight,
-                         const Attachment dstAttachment,
-                         const uint32_t dstX,
-                         const uint32_t dstY,
-                         const uint32_t dstWidth,
-                         const uint32_t dstHeight,
+  void blitToFramebuffer(Framebuffer& dst_fbo,
+                         const Attachment src_attachment,
+                         const uint32_t src_x,
+                         const uint32_t src_y,
+                         const uint32_t src_width,
+                         const uint32_t src_height,
+                         const Attachment dst_attachment,
+                         const uint32_t dst_x,
+                         const uint32_t dst_y,
+                         const uint32_t dst_width,
+                         const uint32_t dst_height,
                          const SamplerFilterMode filter);
 
   // removed from abstract API
   void copyPixelsToBoundPixelBuffer(const Attachment attachment,
-                                    const uint32_t startx,
-                                    const uint32_t starty,
+                                    const uint32_t start_x,
+                                    const uint32_t start_y,
                                     const uint32_t width,
                                     const uint32_t height,
-                                    const uint64_t offsetBytes,
-                                    const PixelFormat pixelFormat);
+                                    const uint64_t offset_bytes,
+                                    const PixelFormat pixel_format);
 
   void resize(const uint32_t width, const uint32_t height) final;
 
@@ -71,17 +69,15 @@ class GLFramebuffer : public Framebuffer {
 
  private:
   // framebuffer object id
-  gl::GLuint _fbo;
+  gl::GLuint fbo_;
 
   // attachment manager
-  AttachmentManager& _attachmentMgr;
+  AttachmentManager& attachment_mgr_;
 
-  void _initResource() final;
-  void _cleanupResource() final;
-  void _makeEmpty() final;
+  void initResource() final;
+  void cleanupResourceBase() final;
+  void makeEmpty() final;
 };
 
 }  // namespace GL
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_GL_RESOURCES_GLFRAMEBUFFER_H_

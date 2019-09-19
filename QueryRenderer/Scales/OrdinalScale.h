@@ -119,7 +119,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
     }
 
     CHECK(static_cast<uint32_t>(data.size()) == this->_getNumValuesForAccumulation());
-    material.setUniformAttribute(attrName, data, true);
+    material.setUniformAttribute(attrName, data);
   }
 
   //

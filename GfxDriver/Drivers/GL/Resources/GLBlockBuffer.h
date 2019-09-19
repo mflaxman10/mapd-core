@@ -38,7 +38,7 @@ class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
               const GLShaderBlockLayoutShPtr& layoutPtr = nullptr) final;
 
  protected:
-  void _makeEmpty() final;
+  void makeEmpty() final;
 
   void _validateBufferLayout(uint64_t numBytes,
                              uint64_t offsetBytes,

@@ -263,8 +263,6 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
     _edgeDetectionMaterial = rsrcMgr.createMaterial("SMAA Edge Detection", builders);
 
     gl_context->bindMaterial(_edgeDetectionMaterial);
-
-    _edgeDetectionMaterial->setSamplerTextureImageUnit("colorTex", 0);
   }
 
   {
@@ -278,10 +276,6 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
     _blendingWeightMaterial = rsrcMgr.createMaterial("SMAA Blending Weight", builders);
 
     gl_context->bindMaterial(_blendingWeightMaterial);
-
-    _blendingWeightMaterial->setSamplerTextureImageUnit("edgeTex", 0);
-    _blendingWeightMaterial->setSamplerTextureImageUnit("areaTex", 1);
-    _blendingWeightMaterial->setSamplerTextureImageUnit("searchTex", 2);
   }
 
   {
@@ -298,9 +292,6 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
         rsrcMgr.createMaterial("SMAA Neighborhood Blend", builders);
 
     gl_context->bindMaterial(_neighborhoodBlendMaterial);
-
-    _neighborhoodBlendMaterial->setSamplerTextureImageUnit("colorTex", 0);
-    _neighborhoodBlendMaterial->setSamplerTextureImageUnit("blendTex", 1);
   }
 
   if (_numSamples > 1) {
@@ -310,8 +301,6 @@ void QueryRenderSMAAPass::_buildShaders(ResourceManager& rsrcMgr) {
     _separateMSMaterial = rsrcMgr.createMaterial("SMAA Separate MS", builders);
 
     gl_context->bindMaterial(_separateMSMaterial);
-
-    _separateMSMaterial->setSamplerTextureImageUnit("colorTex", 0);
   }
 }
 

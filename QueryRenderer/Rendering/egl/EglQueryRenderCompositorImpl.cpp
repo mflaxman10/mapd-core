@@ -359,15 +359,6 @@ void EglQueryRenderCompositorImpl::_initResources() {
 
   glContext->bindMaterial(_compositorMaterial);
 
-  // TODO(croot): automate the texture image unit binding
-  auto lastUsedImgUnit = _compositorMaterial->setSamplerArrayTextureImageUnit(
-      "rgbaArraySampler", 0, numSamples);
-  _compositorMaterial->setSamplerTextureImageUnit("id1AArraySampler",
-                                                  lastUsedImgUnit + 1);
-  _compositorMaterial->setSamplerTextureImageUnit("id1BArraySampler",
-                                                  lastUsedImgUnit + 2);
-  _compositorMaterial->setSamplerTextureImageUnit("id2ArraySampler", lastUsedImgUnit + 3);
-
   size_t width = getWidth();
   size_t height = getHeight();
   size_t depth = global_context_.getRootPerGpuData().size();
@@ -1019,7 +1010,6 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
     _framebufferPtr->bind();
     auto glContext = OpenGLContext::getGLFromDevice(_deviceContext);
     glContext->bindMaterial(_accumulatorMaterial);
-    _accumulatorMaterial->setSamplerTextureImageUnit("accumulatorSampler", 0);
     _accumulatorMaterial->setSamplerAttribute("accumulatorSampler",
                                               _accumulationCpTextureArray);
     _accumulatorMaterial->setImageLoadStoreAttribute("inTxPixelCounter",

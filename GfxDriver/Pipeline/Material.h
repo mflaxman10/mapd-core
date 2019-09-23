@@ -64,21 +64,11 @@ class Material {
                                 const std::vector<Texture2d*>& textures);
   void setSamplerArrayAttribute(const std::string& attr_name,
                                 const std::vector<Texture2dArray*>& texture_arrays);
-  void setSamplerTextureImageUnit(const std::string& attr_name,
-                                  const uint32_t start_tex_image_unit);
-  uint32_t setSamplerArrayTextureImageUnit(const std::string& attr_name,
-                                           const uint32_t start_tex_image_unit,
-                                           const int num_elems_to_set = -1);
+  void setImageLoadStoreAttribute(const std::string& attr_name, const Texture2d* texture);
   void setImageLoadStoreAttribute(const std::string& attr_name,
-                                  const Texture2d* texture,
-                                  const int layer_idx = 0);
-  void setImageLoadStoreAttribute(const std::string& attr_name,
-                                  const Texture2dArray* texture_array,
-                                  const int layer_idx = 0);
+                                  const Texture2dArray* texture_array);
   void setImageLoadStoreAttribute(const std::string& attr_name,
                                   const std::vector<Texture2d*>& textures);
-  void setImageLoadStoreImageUnit(const std::string& attr_name,
-                                  const uint32_t start_img_unit);
   void bindShaderStorageBufferToBlock(const std::string& block_name, const Buffer* ssbo);
   bool hasVertexAttribute(const std::string& attr_name) const;
   uint32_t getVertexAttributeLocation(const std::string& attr_name) const;
@@ -95,7 +85,7 @@ class Material {
   Shader* shader_;
   std::unordered_map<int, Buffer*> local_uniform_buffers_;
 
-  void setUniformBlockAttribute(const ShaderReflection::BufferAttrInfo& ai,
+  void setUniformBlockAttribute(const ShaderReflection::ItemInfo& ai,
                                 void* attr_value_bytes,
                                 uint32_t attr_size,
                                 uint32_t vector_index = 0);

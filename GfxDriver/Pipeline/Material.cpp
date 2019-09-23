@@ -78,12 +78,12 @@ void Material::setUniformAttribute<float, 6>(const std::string& attr_name,
   setUniformBlockAttribute(ai, (void*)&unpacked_attr_value[0], sizeof(float) * 12);
 }
 
-void Material::setUniformBlockAttribute(const ShaderReflection::BufferAttrInfo& ai,
+void Material::setUniformBlockAttribute(const ShaderReflection::ItemInfo& ai,
                                         void* attr_value_bytes,
                                         uint32_t attr_size,
                                         uint32_t vector_index) {
   // look up the UBO by binding
-  auto const& it = local_uniform_buffers_.find(ai.binding);
+  auto const& it = local_uniform_buffers_.find(ai.binding_or_location);
   CHECK(it != local_uniform_buffers_.end());
   auto const& pubo = it->second;
 
@@ -93,7 +93,8 @@ void Material::setUniformBlockAttribute(const ShaderReflection::BufferAttrInfo& 
   uint32_t vector_element_offset = (vector_index * minimum_stride);
 
   // validate offset and size within attr
-  CHECK_LE(vector_element_offset + attr_size, static_cast<uint32_t>(ai.size));
+  CHECK_LE(vector_element_offset + attr_size,
+           static_cast<uint32_t>(ai.block_or_array_size));
 
   // compute overall offset
   uint32_t overall_offset = ai.offset + vector_element_offset;
@@ -134,39 +135,19 @@ void Material::setSamplerArrayAttribute(
   shader_->setSamplerArrayAttribute(attr_name, texture_arrays);
 }
 
-void Material::setSamplerTextureImageUnit(const std::string& attr_name,
-                                          const uint32_t start_tex_image_unit) {
-  shader_->setSamplerTextureImageUnit(attr_name, start_tex_image_unit);
-}
-// TODO(croot): support mip-maps
-
-uint32_t Material::setSamplerArrayTextureImageUnit(const std::string& attr_name,
-                                                   const uint32_t start_tex_image_unit,
-                                                   const int num_elems_to_set) {
-  return shader_->setSamplerArrayTextureImageUnit(
-      attr_name, start_tex_image_unit, num_elems_to_set);
+void Material::setImageLoadStoreAttribute(const std::string& attr_name,
+                                          const Texture2d* texture) {
+  shader_->setImageLoadStoreAttribute(attr_name, texture);
 }
 
 void Material::setImageLoadStoreAttribute(const std::string& attr_name,
-                                          const Texture2d* texture,
-                                          const int layer_idx) {
-  shader_->setImageLoadStoreAttribute(attr_name, texture, layer_idx);
-}
-
-void Material::setImageLoadStoreAttribute(const std::string& attr_name,
-                                          const Texture2dArray* texture_array,
-                                          const int layer_idx) {
-  shader_->setImageLoadStoreAttribute(attr_name, texture_array, layer_idx);
+                                          const Texture2dArray* texture_array) {
+  shader_->setImageLoadStoreAttribute(attr_name, texture_array);
 }
 
 void Material::setImageLoadStoreAttribute(const std::string& attr_name,
                                           const std::vector<Texture2d*>& textures) {
   shader_->setImageLoadStoreAttribute(attr_name, textures);
-}
-
-void Material::setImageLoadStoreImageUnit(const std::string& attr_name,
-                                          const uint32_t start_img_unit) {
-  shader_->setImageLoadStoreImageUnit(attr_name, start_img_unit);
 }
 
 void Material::bindShaderStorageBufferToBlock(const std::string& block_name,

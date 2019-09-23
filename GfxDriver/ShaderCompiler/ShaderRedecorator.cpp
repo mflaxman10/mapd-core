@@ -214,7 +214,7 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
                           vertex_attr_location);
 
         // and store in reflection
-        reflection.addVertexAttr(input.name, vertex_attr_location);
+        reflection.addVertexAttr(input.name, vertex_attr_location, num_locations);
 
         // log
         LOG_IF(INFO, DEBUG_LOG_REFLECTION)
@@ -226,138 +226,134 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
     }
   }
 
-  auto decorate_buffers =
-      [&](const spirv_cross::SmallVector<spirv_cross::Resource>& buffers,
-          LocalResourceType local_resource_type) {
-        for (auto& buffer : buffers) {
-          // validate set (Vulkan only) and binding
-          if (use_vulkan_rules_) {
-            validate_decoration_placeholder(buffer.id,
-                                            local_resource_type,
-                                            buffer.name,
-                                            spv::DecorationDescriptorSet);
-          }
-          validate_decoration_placeholder(
-              buffer.id, local_resource_type, buffer.name, spv::DecorationBinding);
+  auto decorate_buffers = [&](const spirv_cross::SmallVector<spirv_cross::Resource>&
+                                  buffers,
+                              LocalResourceType local_resource_type) {
+    for (auto& buffer : buffers) {
+      // validate set (Vulkan only) and binding
+      if (use_vulkan_rules_) {
+        validate_decoration_placeholder(
+            buffer.id, local_resource_type, buffer.name, spv::DecorationDescriptorSet);
+      }
+      validate_decoration_placeholder(
+          buffer.id, local_resource_type, buffer.name, spv::DecorationBinding);
 
-          // how many bindings?
-          uint32_t num_bindings = get_resource_count(buffer.type_id);
+      // how many bindings?
+      uint32_t num_bindings = get_resource_count(buffer.type_id);
 
-          // assign binding(s)
-          const auto buffer_binding = num_bindings_for_set_[set];
-          num_bindings_for_set_[set] += num_bindings;
+      // assign binding(s)
+      const auto buffer_binding = num_bindings_for_set_[set];
+      num_bindings_for_set_[set] += num_bindings;
 
-          // write the new set (Vulkan only) and binding back to the SPIRV blob
-          if (use_vulkan_rules_) {
-            update_decoration(buffer.id,
-                              local_resource_type,
-                              buffer.name,
-                              spv::DecorationDescriptorSet,
-                              set);
-          }
-          update_decoration(buffer.id,
-                            local_resource_type,
-                            buffer.name,
-                            spv::DecorationBinding,
-                            buffer_binding);
+      // write the new set (Vulkan only) and binding back to the SPIRV blob
+      if (use_vulkan_rules_) {
+        update_decoration(buffer.id,
+                          local_resource_type,
+                          buffer.name,
+                          spv::DecorationDescriptorSet,
+                          set);
+      }
+      update_decoration(buffer.id,
+                        local_resource_type,
+                        buffer.name,
+                        spv::DecorationBinding,
+                        buffer_binding);
 
-          // and store in reflection
-          if (local_resource_type == LocalResourceType::kShaderStorageBuffer) {
-            reflection.addShaderStorageBuffer(buffer.name, set, buffer_binding);
-          } else {
-            reflection.addUniformBuffer(buffer.name, set, buffer_binding);
-          }
+      // capture buffer attributes
+      auto& buffer_type = compiler.get_type(buffer.base_type_id);
+      size_t buffer_size = compiler.get_declared_struct_size(buffer_type);
+      uint32_t buffer_member_count = buffer_type.member_types.size();
 
-          // capture buffer contents
-          auto& buffer_type = compiler.get_type(buffer.base_type_id);
-          size_t buffer_size = compiler.get_declared_struct_size(buffer_type);
-          uint32_t buffer_member_count = buffer_type.member_types.size();
+      // and store in reflection
+      if (local_resource_type == LocalResourceType::kShaderStorageBuffer) {
+        reflection.addShaderStorageBuffer(buffer.name, set, buffer_binding, buffer_size);
+      } else {
+        reflection.addUniformBuffer(buffer.name, set, buffer_binding, buffer_size);
+      }
 
-          // log
+      // log
+      LOG_IF(INFO, DEBUG_LOG_REFLECTION)
+          << "    " << local_resource_type_to_string(local_resource_type) << " '"
+          << buffer.name << array_suffix(num_bindings) << "' assigned binding "
+          << buffer_binding << ", requires " << buffer_size << " bytes and has "
+          << buffer_member_count << " members";
+
+      // iterate members
+      for (uint32_t i = 0; i < buffer_member_count; i++) {
+        auto const& member_type = compiler.get_type(buffer_type.member_types[i]);
+        auto const& member_name = compiler.get_member_name(buffer_type.self, i);
+        auto const member_offset = compiler.type_struct_member_offset(buffer_type, i);
+        auto const member_size = compiler.get_declared_struct_member_size(buffer_type, i);
+
+        if (member_type.basetype == spirv_cross::SPIRType::Struct) {
           LOG_IF(INFO, DEBUG_LOG_REFLECTION)
-              << "    " << local_resource_type_to_string(local_resource_type) << " '"
-              << buffer.name << array_suffix(num_bindings) << "' assigned binding "
-              << buffer_binding << ", requires " << buffer_size << " bytes and has "
-              << buffer_member_count << " members";
+              << "      Struct '" << member_name << "' has total size " << member_size;
 
-          // iterate members
-          for (uint32_t i = 0; i < buffer_member_count; i++) {
-            auto const& member_type = compiler.get_type(buffer_type.member_types[i]);
-            auto const& member_name = compiler.get_member_name(buffer_type.self, i);
-            auto const member_offset = compiler.type_struct_member_offset(buffer_type, i);
-            auto const member_size =
-                compiler.get_declared_struct_member_size(buffer_type, i);
+          // iterate children and flatten
+          uint32_t struct_member_count = member_type.member_types.size();
+          for (uint32_t j = 0; j < struct_member_count; j++) {
+            // get child
+            auto const& child_member_type =
+                compiler.get_type(member_type.member_types[j]);
+            auto const& child_member_name = compiler.get_member_name(member_type.self, j);
+            auto const child_member_offset =
+                compiler.type_struct_member_offset(member_type, j);
+            auto const child_member_size =
+                compiler.get_declared_struct_member_size(member_type, j);
 
-            if (member_type.basetype == spirv_cross::SPIRType::Struct) {
-              LOG_IF(INFO, DEBUG_LOG_REFLECTION) << "      Struct '" << member_name
-                                                 << "' has total size " << member_size;
+            // validate type
+            CHECK(child_member_type.basetype != spirv_cross::SPIRType::Struct)
+                << "Nested structs not supported in UBO/SSBO";
+            validate_buffer_attr_type(child_member_type.basetype);
 
-              // iterate children and flatten
-              uint32_t struct_member_count = member_type.member_types.size();
-              for (uint32_t j = 0; j < struct_member_count; j++) {
-                // get child
-                auto const& child_member_type =
-                    compiler.get_type(member_type.member_types[j]);
-                auto const& child_member_name =
-                    compiler.get_member_name(member_type.self, j);
-                auto const child_member_offset =
-                    compiler.type_struct_member_offset(member_type, j);
-                auto const child_member_size =
-                    compiler.get_declared_struct_member_size(member_type, j);
-
-                // validate type
-                CHECK(child_member_type.basetype != spirv_cross::SPIRType::Struct)
-                    << "Nested structs not supported in UBO/SSBO";
-                validate_buffer_attr_type(child_member_type.basetype);
-
-                // full name and offset
-                // add prefix only for UBO elements
-                // SSBO elements are referred to only by child name
-                std::string child_full_name = child_member_name;
-                if (local_resource_type == LocalResourceType::kUniformBuffer) {
-                  child_full_name = member_name + "." + child_full_name;
-                }
-                uint32_t child_full_offset = member_offset + child_member_offset;
-
-                // store in reflection
-                if (local_resource_type == LocalResourceType::kShaderStorageBuffer) {
-                  reflection.addShaderStorageBufferAttr(child_full_name,
-                                                        set,
-                                                        buffer_binding,
-                                                        child_full_offset,
-                                                        child_member_size);
-                } else {
-                  reflection.addUniformBufferAttr(child_full_name,
-                                                  set,
-                                                  buffer_binding,
-                                                  child_full_offset,
-                                                  child_member_size);
-                }
-
-                LOG_IF(INFO, DEBUG_LOG_REFLECTION)
-                    << "        '" << child_full_name << "' has offset "
-                    << child_member_offset << ", size " << child_member_size;
-              }
-            } else {
-              // validate type
-              validate_buffer_attr_type(member_type.basetype);
-
-              // store in reflection
-              if (local_resource_type == LocalResourceType::kShaderStorageBuffer) {
-                reflection.addShaderStorageBufferAttr(
-                    member_name, set, buffer_binding, member_offset, member_size);
-              } else {
-                reflection.addUniformBufferAttr(
-                    member_name, set, buffer_binding, member_offset, member_size);
-              }
-
-              LOG_IF(INFO, DEBUG_LOG_REFLECTION)
-                  << "      '" << member_name << "' has offset " << member_offset
-                  << ", size " << member_size;
+            // full name and offset
+            // add prefix only for UBO elements
+            // SSBO elements are referred to only by child name
+            std::string child_full_name = child_member_name;
+            if (local_resource_type == LocalResourceType::kUniformBuffer) {
+              child_full_name = member_name + "." + child_full_name;
             }
+            uint32_t child_full_offset = member_offset + child_member_offset;
+
+            // store in reflection
+            if (local_resource_type == LocalResourceType::kShaderStorageBuffer) {
+              reflection.addShaderStorageBufferAttr(child_full_name,
+                                                    set,
+                                                    buffer_binding,
+                                                    child_full_offset,
+                                                    child_member_size);
+            } else {
+              reflection.addUniformBufferAttr(child_full_name,
+                                              set,
+                                              buffer_binding,
+                                              child_full_offset,
+                                              child_member_size);
+            }
+
+            LOG_IF(INFO, DEBUG_LOG_REFLECTION)
+                << "        '" << child_full_name << "' has offset "
+                << child_member_offset << ", size " << child_member_size;
           }
+        } else {
+          // validate type
+          validate_buffer_attr_type(member_type.basetype);
+
+          // store in reflection
+          if (local_resource_type == LocalResourceType::kShaderStorageBuffer) {
+            reflection.addShaderStorageBufferAttr(
+                member_name, set, buffer_binding, member_offset, member_size);
+          } else {
+            reflection.addUniformBufferAttr(
+                member_name, set, buffer_binding, member_offset, member_size);
+          }
+
+          LOG_IF(INFO, DEBUG_LOG_REFLECTION)
+              << "      '" << member_name << "' has offset " << member_offset << ", size "
+              << member_size;
         }
-      };
+      }
+    }
+  };
 
   auto decorate_opaque_uniforms =
       [&](const spirv_cross::SmallVector<spirv_cross::Resource>& resources,
@@ -413,9 +409,9 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
 
           // and store in reflection
           if (local_resource_type == LocalResourceType::kSampledImage) {
-            reflection.addSampler(resource.name, set, uniform_binding);
+            reflection.addSampler(resource.name, set, uniform_binding, num_bindings);
           } else {
-            reflection.addStorageImage(resource.name, set, uniform_binding);
+            reflection.addStorageImage(resource.name, set, uniform_binding, num_bindings);
           }
         }
       };

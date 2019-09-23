@@ -267,8 +267,6 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(Texture2d* extentTx,
 
     glContext->bindMaterial(extentsMaterial);
     extentsMaterial->setImageLoadStoreAttribute("inExtents", extentTx);
-
-    extentsMaterial->setSamplerTextureImageUnit("inTxPixelCounter", 0);
     extentsMaterial->setSamplerAttribute("inTxPixelCounter", tx);
   } else if (txArray) {
     RUNTIME_EX_ASSERT(extentsArrMaterial,
@@ -277,8 +275,6 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(Texture2d* extentTx,
 
     glContext->bindMaterial(extentsArrMaterial);
     extentsArrMaterial->setImageLoadStoreAttribute("inExtents", extentTx);
-
-    extentsArrMaterial->setSamplerTextureImageUnit("inTxArrayPixelCounter", 1);
     extentsArrMaterial->setSamplerAttribute("inTxArrayPixelCounter", txArray);
   }
 
@@ -296,7 +292,6 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(Texture2d* extentTx,
                         "of a non-composited buffer.");
       glContext->bindMaterial(stdDevMaterial);
       stdDevMaterial->setImageLoadStoreAttribute("inExtents", extentTx);
-      stdDevMaterial->setSamplerTextureImageUnit("inTxPixelCounter", 0);
       stdDevMaterial->setSamplerAttribute("inTxPixelCounter", tx);
     } else if (txArray) {
       CHECK(stdDevArrMaterial);
@@ -305,7 +300,6 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(Texture2d* extentTx,
                         "deviation of a non-composited buffer.");
       glContext->bindMaterial(stdDevArrMaterial);
       stdDevArrMaterial->setImageLoadStoreAttribute("inExtents", extentTx);
-      stdDevArrMaterial->setSamplerTextureImageUnit("inTxArrayPixelCounter", 1);
       stdDevArrMaterial->setSamplerAttribute("inTxArrayPixelCounter", txArray);
     }
 

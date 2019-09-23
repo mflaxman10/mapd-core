@@ -713,9 +713,6 @@ void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
   }
 
   if (compTxArrayPtr) {
-    // match the binding unit from the shader
-    accum_material_ptr->setImageLoadStoreImageUnit("inTxArrayPixelCounter",
-                                                   compTxArrayPtr->getDepth());
     accum_material_ptr->setImageLoadStoreAttribute("inTxArrayPixelCounter",
                                                    compTxArrayPtr);
   } else {
@@ -725,7 +722,6 @@ void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
 
   if (_findMinDensity || _findMaxDensity || _findStdDev) {
     CHECK(extentTx);
-    accum_material_ptr->setSamplerTextureImageUnit("densityExtents", 0);
     accum_material_ptr->setSamplerAttribute("densityExtents", extentTx);
   }
 

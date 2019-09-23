@@ -27,23 +27,14 @@ class Shader : public Resource {
   virtual void setSamplerArrayAttribute(
       const std::string& attr_name,
       const std::vector<Texture2dArray*>& texture_arrays) = 0;
-  virtual void setSamplerTextureImageUnit(const std::string& attr_name,
-                                          const uint32_t start_tex_img_unit) = 0;
-  virtual uint32_t setSamplerArrayTextureImageUnit(const std::string& attr_name,
-                                                   const uint32_t start_tex_img_unit,
-                                                   const int num_elems_to_set = -1) = 0;
 
   // TODO(croot): support mip-maps
   virtual void setImageLoadStoreAttribute(const std::string& attr_name,
-                                          const Texture2d* texture,
-                                          const int layer_idx = 0) = 0;
+                                          const Texture2d* texture) = 0;
   virtual void setImageLoadStoreAttribute(const std::string& attr_name,
-                                          const Texture2dArray* texture_array,
-                                          const int layer_idx = 0) = 0;
+                                          const Texture2dArray* texture_array) = 0;
   virtual void setImageLoadStoreAttribute(const std::string& attr_name,
                                           const std::vector<Texture2d*>& textures) = 0;
-  virtual void setImageLoadStoreImageUnit(const std::string& attr_name,
-                                          const uint32_t start_img_unit) = 0;
 
   virtual void bindShaderStorageBufferToBlock(const std::string& block_name,
                                               const Buffer* ssbo) = 0;
@@ -54,7 +45,7 @@ class Shader : public Resource {
  protected:
   ResourceHandle program_id_;
 
-  virtual const ShaderReflection::BufferAttrInfo& getUniformBlockAttrInfo(
+  virtual const ShaderReflection::ItemInfo& getUniformBlockAttrInfo(
       const std::string& attr_name) const = 0;
 
   using LocalUniformBufferCreationInfo = std::vector<std::pair<uint32_t, uint64_t>>;

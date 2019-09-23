@@ -36,31 +36,46 @@ void ShaderReflection::validateSet(int set) {
   CHECK((use_vulkan_rules_ && set != -1) || (!use_vulkan_rules_ && set == -1));
 }
 
-void ShaderReflection::addVertexAttr(const std::string& name, int location) {
-  vertex_attr_locations_.insert_unless_different(name, location, "Vertex Attr");
+void ShaderReflection::addVertexAttr(const std::string& name,
+                                     int location,
+                                     int array_size) {
+  vertex_attr_locations_.insert_unless_different(
+      name, {-1, location, -1, array_size}, "Vertex Attr");
 }
 
-void ShaderReflection::addSampler(const std::string& name, int set, int binding) {
+void ShaderReflection::addSampler(const std::string& name,
+                                  int set,
+                                  int binding,
+                                  int array_size) {
   validateSet(set);
-  samplers_.insert_unless_different(name, {set, binding}, "Sampler");
+  samplers_.insert_unless_different(name, {set, binding, -1, array_size}, "Sampler");
 }
 
-void ShaderReflection::addStorageImage(const std::string& name, int set, int binding) {
+void ShaderReflection::addStorageImage(const std::string& name,
+                                       int set,
+                                       int binding,
+                                       int array_size) {
   validateSet(set);
-  storage_images_.insert_unless_different(name, {set, binding}, "Storage Image");
+  storage_images_.insert_unless_different(
+      name, {set, binding, -1, array_size}, "Storage Image");
 }
 
-void ShaderReflection::addUniformBuffer(const std::string& name, int set, int binding) {
+void ShaderReflection::addUniformBuffer(const std::string& name,
+                                        int set,
+                                        int binding,
+                                        int block_size) {
   validateSet(set);
-  uniform_buffers_.insert_unless_different(name, {set, binding}, "Uniform Buffer");
+  uniform_buffers_.insert_unless_different(
+      name, {set, binding, -1, block_size}, "Uniform Buffer");
 }
 
 void ShaderReflection::addShaderStorageBuffer(const std::string& name,
                                               int set,
-                                              int binding) {
+                                              int binding,
+                                              int block_size) {
   validateSet(set);
   shader_storage_buffers_.insert_unless_different(
-      name, {set, binding}, "Shader Storage Buffer");
+      name, {set, binding, -1, block_size}, "Shader Storage Buffer");
 }
 
 void ShaderReflection::addUniformBufferAttr(const std::string& name,
@@ -112,7 +127,11 @@ bool ShaderReflection::hasShaderStorageBufferAttr(const std::string& name) const
 }
 
 int ShaderReflection::getVertexAttrLocation(const std::string& name) const {
-  return vertex_attr_locations_.find_or_default(name);
+  return vertex_attr_locations_.find_or_default(name).binding_or_location;
+}
+
+int ShaderReflection::getVertexAttrArraySize(const std::string& name) const {
+  return vertex_attr_locations_.find_or_default(name).block_or_array_size;
 }
 
 int ShaderReflection::getSamplerSet(const std::string& name) const {
@@ -121,7 +140,11 @@ int ShaderReflection::getSamplerSet(const std::string& name) const {
 }
 
 int ShaderReflection::getSamplerBinding(const std::string& name) const {
-  return samplers_.find_or_default(name).binding;
+  return samplers_.find_or_default(name).binding_or_location;
+}
+
+int ShaderReflection::getSamplerArraySize(const std::string& name) const {
+  return samplers_.find_or_default(name).block_or_array_size;
 }
 
 int ShaderReflection::getStorageImageSet(const std::string& name) const {
@@ -130,7 +153,11 @@ int ShaderReflection::getStorageImageSet(const std::string& name) const {
 }
 
 int ShaderReflection::getStorageImageBinding(const std::string& name) const {
-  return storage_images_.find_or_default(name).binding;
+  return storage_images_.find_or_default(name).binding_or_location;
+}
+
+int ShaderReflection::getStorageImageArraySize(const std::string& name) const {
+  return storage_images_.find_or_default(name).block_or_array_size;
 }
 
 int ShaderReflection::getUniformBufferSet(const std::string& name) const {
@@ -139,7 +166,11 @@ int ShaderReflection::getUniformBufferSet(const std::string& name) const {
 }
 
 int ShaderReflection::getUniformBufferBinding(const std::string& name) const {
-  return uniform_buffers_.find_or_default(name).binding;
+  return uniform_buffers_.find_or_default(name).binding_or_location;
+}
+
+int ShaderReflection::getUniformBufferBlockSize(const std::string& name) const {
+  return uniform_buffers_.find_or_default(name).block_or_array_size;
 }
 
 int ShaderReflection::getShaderStorageBufferSet(const std::string& name) const {
@@ -148,17 +179,29 @@ int ShaderReflection::getShaderStorageBufferSet(const std::string& name) const {
 }
 
 int ShaderReflection::getShaderStorageBufferBinding(const std::string& name) const {
-  return shader_storage_buffers_.find_or_default(name).binding;
+  return shader_storage_buffers_.find_or_default(name).binding_or_location;
 }
 
-const ShaderReflection::BufferAttrInfo& ShaderReflection::getUniformBufferAttr(
+int ShaderReflection::getShaderStorageBufferBlockSize(const std::string& name) const {
+  return shader_storage_buffers_.find_or_default(name).block_or_array_size;
+}
+
+const ShaderReflection::ItemInfo& ShaderReflection::getUniformBufferAttrItemInfo(
     const std::string& name) const {
   return uniform_buffer_attrs_.find_or_default(name);
 }
 
-const ShaderReflection::BufferAttrInfo& ShaderReflection::getShaderStorageBufferAttr(
+const ShaderReflection::ItemInfo& ShaderReflection::getShaderStorageBufferAttrItemInfo(
     const std::string& name) const {
   return shader_storage_buffer_attrs_.find_or_default(name);
+}
+
+const ShaderReflection::NameVector ShaderReflection::getAllUniformBufferNames() const {
+  NameVector names;
+  for (auto const& ub : uniform_buffers_.the_map()) {
+    names.emplace_back(ub.first);
+  }
+  return names;
 }
 
 }  // namespace GfxDriver

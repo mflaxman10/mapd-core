@@ -74,13 +74,6 @@ void DistributedRenderBufferCompositor::_initResources() {
 
   glContext->bindMaterial(_compositorMaterial);
 
-  // TODO(croot): automate the texture image unit binding
-  auto last_texture_unit =
-      _compositorMaterial->setSamplerArrayTextureImageUnit("rgbaSamplerArray", 0);
-  _compositorMaterial->setSamplerTextureImageUnit("id1ASampler", last_texture_unit + 1);
-  _compositorMaterial->setSamplerTextureImageUnit("id1BSampler", last_texture_unit + 2);
-  _compositorMaterial->setSamplerTextureImageUnit("id2Sampler", last_texture_unit + 3);
-
   auto width = _framebuffer.getWidth();
   auto height = _framebuffer.getHeight();
 
@@ -219,7 +212,6 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   _framebuffer.bind();
   glContext->bindMaterial(_accumulatorMaterial);
 
-  _accumulatorMaterial->setSamplerTextureImageUnit("accumulatorSampler", 0);
   _accumulatorMaterial->setSamplerAttribute("accumulatorSampler",
                                             _accumulationCpTextureArray);
   _accumulatorMaterial->setImageLoadStoreAttribute("inTxPixelCounter",

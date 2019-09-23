@@ -1,6 +1,7 @@
 #pragma once
 
 #include <unordered_map>
+#include <vector>
 
 #include "GfxDriver/Enums.h"
 #include "GfxDriver/RenderError.h"
@@ -15,29 +16,20 @@ class ShaderReflection {
   ShaderReflection();
   ~ShaderReflection() = default;
 
-  struct SetBinding {
+  struct ItemInfo {
     int set;
-    int binding;
-    SetBinding(int set, int binding) : set(set), binding(binding) {}
-    SetBinding(int d) : SetBinding(d, d) {}
-    SetBinding() : SetBinding(-1) {}
-    bool operator==(const SetBinding& rhs) {
-      return set == rhs.set && binding == rhs.binding;
-    }
-  };
-
-  struct BufferAttrInfo {
-    int set;
-    int binding;
+    int binding_or_location;
     int offset;
-    int size;
-    BufferAttrInfo(int set, int binding, int offset, int size)
-        : set(set), binding(binding), offset(offset), size(size) {}
-    BufferAttrInfo(int d) : BufferAttrInfo(d, d, d, d) {}
-    BufferAttrInfo() : BufferAttrInfo(-1) {}
-    bool operator==(const BufferAttrInfo& rhs) {
-      return set == rhs.set && binding == rhs.binding && offset == rhs.offset &&
-             size == rhs.size;
+    int block_or_array_size;
+    ItemInfo(int set, int binding_or_location, int offset, int block_or_array_size)
+        : set(set)
+        , binding_or_location(binding_or_location)
+        , offset(offset)
+        , block_or_array_size(block_or_array_size) {}
+    ItemInfo() : ItemInfo(-1, -1, -1, -1) {}
+    bool operator==(const ItemInfo& rhs) {
+      return set == rhs.set && binding_or_location == rhs.binding_or_location &&
+             offset == rhs.offset && block_or_array_size == rhs.block_or_array_size;
     }
   };
 
@@ -45,11 +37,14 @@ class ShaderReflection {
   void clear();
   ShaderReflection& operator=(const ShaderReflection& rhs);
 
-  void addVertexAttr(const std::string& name, int location);
-  void addSampler(const std::string& name, int set, int binding);
-  void addStorageImage(const std::string& name, int set, int binding);
-  void addUniformBuffer(const std::string& name, int set, int binding);
-  void addShaderStorageBuffer(const std::string& name, int set, int binding);
+  void addVertexAttr(const std::string& name, int location, int array_size);
+  void addSampler(const std::string& name, int set, int binding, int array_size);
+  void addStorageImage(const std::string& name, int set, int binding, int array_size);
+  void addUniformBuffer(const std::string& name, int set, int binding, int block_size);
+  void addShaderStorageBuffer(const std::string& name,
+                              int set,
+                              int binding,
+                              int block_size);
   void addUniformBufferAttr(const std::string& name,
                             int set,
                             int binding,
@@ -70,57 +65,62 @@ class ShaderReflection {
   bool hasShaderStorageBufferAttr(const std::string& name) const;
 
   int getVertexAttrLocation(const std::string& name) const;
+  int getVertexAttrArraySize(const std::string& name) const;
   int getSamplerSet(const std::string& name) const;
   int getSamplerBinding(const std::string& name) const;
+  int getSamplerArraySize(const std::string& name) const;
   int getStorageImageSet(const std::string& name) const;
   int getStorageImageBinding(const std::string& name) const;
+  int getStorageImageArraySize(const std::string& name) const;
   int getUniformBufferSet(const std::string& name) const;
   int getUniformBufferBinding(const std::string& name) const;
+  int getUniformBufferBlockSize(const std::string& name) const;
   int getShaderStorageBufferSet(const std::string& name) const;
   int getShaderStorageBufferBinding(const std::string& name) const;
-  const BufferAttrInfo& getUniformBufferAttr(const std::string& name) const;
-  const BufferAttrInfo& getShaderStorageBufferAttr(const std::string& name) const;
+  int getShaderStorageBufferBlockSize(const std::string& name) const;
+  const ItemInfo& getUniformBufferAttrItemInfo(const std::string& name) const;
+  const ItemInfo& getShaderStorageBufferAttrItemInfo(const std::string& name) const;
+
+  using NameVector = std::vector<std::string_view>;
+  const NameVector getAllUniformBufferNames() const;
+  // add other getAll*Names() as required
 
  private:
-  template <typename T>
-  class NameToStructMap {
+  class NameToItemInfoMap {
    public:
-    using MapType = std::unordered_map<std::string, T>;
+    using MapType = std::unordered_map<std::string, ItemInfo>;
     bool contains(const std::string& key) const { return map_.find(key) != map_.end(); }
-    const T& find_or_default(const std::string& key) const {
+    const ItemInfo& find_or_default(const std::string& key) const {
       auto const& itr = map_.find(key);
       if (itr != map_.end()) {
         return itr->second;
       }
-      return default_value;
+      return default_item_info;
     }
     void clear() { map_.clear(); }
+    const MapType& the_map() const { return map_; }
     void insert_unless_different(const std::string& name,
-                                 T value,
+                                 ItemInfo value,
                                  const std::string& type_name) {
       RUNTIME_EX_ASSERT(map_.try_emplace(name, value).second, type_name + " repeated");
     }
-    NameToStructMap<T>& operator=(const NameToStructMap<T>& rhs) {
+    NameToItemInfoMap& operator=(const NameToItemInfoMap& rhs) {
       map_ = rhs.map_;
       return *this;
     }
 
    private:
-    const T default_value = T(-1);
+    const ItemInfo default_item_info;
     MapType map_;
   };
 
-  using NameToLocationMap = NameToStructMap<int>;
-  using NameToSetBindingMap = NameToStructMap<SetBinding>;
-  using NameToBufferAttrInfoMap = NameToStructMap<BufferAttrInfo>;
-
-  NameToSetBindingMap samplers_;
-  NameToSetBindingMap storage_images_;
-  NameToSetBindingMap uniform_buffers_;
-  NameToSetBindingMap shader_storage_buffers_;
-  NameToLocationMap vertex_attr_locations_;
-  NameToBufferAttrInfoMap uniform_buffer_attrs_;
-  NameToBufferAttrInfoMap shader_storage_buffer_attrs_;
+  NameToItemInfoMap samplers_;
+  NameToItemInfoMap storage_images_;
+  NameToItemInfoMap uniform_buffers_;
+  NameToItemInfoMap shader_storage_buffers_;
+  NameToItemInfoMap vertex_attr_locations_;
+  NameToItemInfoMap uniform_buffer_attrs_;
+  NameToItemInfoMap shader_storage_buffer_attrs_;
 
   bool use_vulkan_rules_;
 

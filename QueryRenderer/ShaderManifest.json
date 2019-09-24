@@ -1,6 +1,20 @@
 {
   "sources": [
     {
+      "filename": "fastSymbolDefines.glsl",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "fastSymbolUtils.glsl",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
       "filename": "fastSymbolTemplate.vert",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",
@@ -13,6 +27,20 @@
       "internal_path": "Marks/",
       "language": "glsl",
       "class": "fragment"
+    },
+    {
+      "filename": "fastSymbolTemplate_passthru.vert",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "fastSymbolTemplate.geom",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "geometry"
     },
     {
       "filename": "lineTemplate.vert",

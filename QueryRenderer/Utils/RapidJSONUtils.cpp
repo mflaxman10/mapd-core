@@ -194,6 +194,8 @@ AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const JSONLocation& objLoc,
         rtn.set(QueryDataType::COLOR, ::GfxDriver::ColorUnion(val));
       } else if ((enumVal = convertStringToSymbolShapeEnum(val)) >= 0) {
         rtn.set(QueryDataType::SYMBOL_SHAPE_ENUM, enumVal);
+      } else if ((enumVal = convertStringToSymbolAngleUnitEnum(val)) >= 0) {
+        rtn.set(QueryDataType::ANGLE_UNIT_ENUM, enumVal);
       } else {
         THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
             objLoc, "non-color or non-symbol shape strings are not a supported type."));
@@ -480,6 +482,9 @@ rapidjson::Value RapidJSONUtils::valToJSON(
       return valToJSON(
           makeLowerCase(to_string(static_cast<SymbolShapeType>(val.getVal<int>()))),
           allocator);
+    case QueryDataType::ANGLE_UNIT_ENUM:
+      return valToJSON(
+          makeLowerCase(to_string(static_cast<AngleUnit>(val.getVal<int>()))), allocator);
     case QueryDataType::COLOR:
       return valToJSON(val.getColorRef<::GfxDriver::ColorUnion>(), allocator);
     case QueryDataType::STRING:

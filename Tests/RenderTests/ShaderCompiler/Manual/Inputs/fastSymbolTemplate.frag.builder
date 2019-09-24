@@ -3,6 +3,12 @@
   "operators": [
     {
       "name": "kReplaceFirstTag",
+      "string1": "usingGeomShader",
+      "string2": "0",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
       "string1": "inTfillColorType",
       "string2": "int64_t",
       "required": false

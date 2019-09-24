@@ -102,6 +102,12 @@ class BaseMark {
     BaseRenderPropertyConstSet decimalProps;
 
     BaseRenderPropertyConstSet getAllUsedProps() const;
+    void clear() {
+      vboProps.clear();
+      ssboProps.clear();
+      uniformProps.clear();
+      decimalProps.clear();
+    }
   };
 
  protected:
@@ -122,9 +128,6 @@ class BaseMark {
   static ValidateFunc validateNumPropFunc(BaseMark& mark);
   static ValidateFunc validateColorPropFunc(BaseMark& mark);
   static ValidateFunc validateEnumPropFunc(BaseMark& mark);
-
-  static std::string addProjectionFuncRegexToProp(const std::string& propName,
-                                                  const std::string& propFuncName);
 
   GeomType _type;
 

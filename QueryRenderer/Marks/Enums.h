@@ -1,5 +1,4 @@
-#ifndef QUERYRENDERER_MARKS_ENUMS_H_
-#define QUERYRENDERER_MARKS_ENUMS_H_
+#pragma once
 
 #include <string>
 
@@ -22,6 +21,8 @@ enum class SymbolShapeType {
   MAX_SHAPE_TYPE  // ALWAYS LEAVE THIS LAST, AND DO NOT USE
 };
 
+enum class AngleUnit { kRadians, kDegrees };
+
 enum class MarkGpuResourceSlot { kFill, kStroke };
 
 std::string to_string(const LineJoinType value);
@@ -30,6 +31,9 @@ int convertStringToLineJoinEnum(const std::string& val);
 std::string to_string(const SymbolShapeType value);
 int convertStringToSymbolShapeEnum(const std::string& val);
 
+std::string to_string(const AngleUnit value);
+int convertStringToSymbolAngleUnitEnum(const std::string& val);
+
 std::string to_string(const GeomType value);
 
 }  // namespace QueryRenderer
@@ -37,5 +41,4 @@ std::string to_string(const GeomType value);
 std::ostream& operator<<(std::ostream& os, const QueryRenderer::LineJoinType value);
 std::ostream& operator<<(std::ostream& os, const QueryRenderer::GeomType value);
 std::ostream& operator<<(std::ostream& os, const QueryRenderer::SymbolShapeType value);
-
-#endif  // QUERYRENDERER_MARKS_ENUMS_H_
+std::ostream& operator<<(std::ostream& os, const QueryRenderer::AngleUnit value);

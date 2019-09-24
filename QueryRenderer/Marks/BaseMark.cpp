@@ -359,16 +359,6 @@ void BaseMark::setProjection(const std::string& projectionName,
   setShaderDirty();
 }
 
-std::string BaseMark::addProjectionFuncRegexToProp(const std::string& propName,
-                                                   const std::string& propFuncName) {
-  std::regex projectionFuncRegex("get(?:x|y)(?:[\\w]+)?");
-  auto projPropStr = propName;
-  if (std::regex_match(propFuncName, projectionFuncRegex)) {
-    projPropStr = "project" + propName + "\\(" + propName + "\\)";
-  }
-  return projPropStr;
-}
-
 bool BaseMark::_initFromJSONObj(const JSONLocation& obj_loc, bool mustUseDataRef) {
   bool dataRefChanged = false;
   CHECK(obj_loc.isValid()) << RapidJSONUtils::getPointerPath(obj_loc.getPathRef());

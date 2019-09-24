@@ -131,7 +131,8 @@ bool AnyDataType::operator==(const AnyDataType& other) const {
         }
       }
       case QueryDataType::LINE_JOIN_ENUM:
-      case QueryDataType::SYMBOL_SHAPE_ENUM: {
+      case QueryDataType::SYMBOL_SHAPE_ENUM:
+      case QueryDataType::ANGLE_UNIT_ENUM: {
         if (_sz == -1) {
           return boost::any_cast<int>(_val) == boost::any_cast<int>(other._val);
         } else {
@@ -278,6 +279,7 @@ AnyDataType& AnyDataType::operator+=(const QueryRenderer::AnyDataType& other) {
           break;
         case QueryDataType::LINE_JOIN_ENUM:
         case QueryDataType::SYMBOL_SHAPE_ENUM:
+        case QueryDataType::ANGLE_UNIT_ENUM:
         case QueryDataType::COLOR:
         case QueryDataType::BOOL:
         case QueryDataType::POLYGON_DOUBLE:
@@ -342,6 +344,9 @@ AnyDataType::operator std::string() const {
         case QueryDataType::SYMBOL_SHAPE_ENUM:
           rtn += to_string(static_cast<SymbolShapeType>(boost::any_cast<int>(_val)));
           return rtn;
+        case QueryDataType::ANGLE_UNIT_ENUM:
+          rtn += to_string(static_cast<AngleUnit>(boost::any_cast<int>(_val)));
+          return rtn;
         case QueryDataType::POLYGON_DOUBLE:
           break;
         case QueryDataType::LINE_DOUBLE:
@@ -400,6 +405,7 @@ bool AnyDataType::minCompare(const AnyDataType& lhs, const AnyDataType& rhs) {
         return lhs.getStringVal() < rhs.getStringVal();
       case QueryDataType::LINE_JOIN_ENUM:
       case QueryDataType::SYMBOL_SHAPE_ENUM:
+      case QueryDataType::ANGLE_UNIT_ENUM:
       case QueryDataType::COLOR:
       case QueryDataType::BOOL:
       case QueryDataType::POLYGON_DOUBLE:
@@ -454,6 +460,7 @@ bool AnyDataType::maxCompare(const AnyDataType& lhs, const AnyDataType& rhs) {
         return lhs.getStringVal() > rhs.getStringVal();
       case QueryDataType::LINE_JOIN_ENUM:
       case QueryDataType::SYMBOL_SHAPE_ENUM:
+      case QueryDataType::ANGLE_UNIT_ENUM:
       case QueryDataType::COLOR:
       case QueryDataType::BOOL:
       case QueryDataType::POLYGON_DOUBLE:

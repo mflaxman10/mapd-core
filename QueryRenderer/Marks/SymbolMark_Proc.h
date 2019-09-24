@@ -1,5 +1,4 @@
-#ifndef QUERYRENDERER_MARKS_SYMBOLMARK_PROC_H_
-#define QUERYRENDERER_MARKS_SYMBOLMARK_PROC_H_
+#pragma once
 
 #include "BaseMark.h"
 
@@ -41,6 +40,8 @@ class SymbolMark_Proc : public BaseMark {
   RenderProperty<float> _yc;
   RenderProperty<float> _width;
   RenderProperty<float> _height;
+  RenderProperty<float> _angle;
+  EnumRenderProperty _angleUnit;
   ColorRenderProperty _fillColor;
   RenderProperty<float> _fillOpacity;
   ColorRenderProperty _strokeColor;
@@ -59,16 +60,16 @@ class SymbolMark_Proc : public BaseMark {
 
   bool _doFill();
   bool _doStroke();
+  bool _doAngle();
   bool _doStandardBlend();
 
   void _updateShader() final;
   void _buildFillPrimitiveAssemblies(PerGpuData& gpuData) final;
-  void _bindUniformProperties(GfxDriver::Material& activeMaterial);
+  void _bindUniformProperties(const GfxDriver::DeviceContext& device_ctx,
+                              GfxDriver::Material& activeMaterial);
   void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
                                          const std::set<GpuId>& usedGpus,
                                          const std::set<GpuId>& unusedGpus) final;
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_MARKS_SYMBOLMARK_PROC_H_

@@ -41,7 +41,8 @@ T convertType(const QueryDataType type,
       return static_cast<T>(val);
     }
     case QueryDataType::LINE_JOIN_ENUM:
-    case QueryDataType::SYMBOL_SHAPE_ENUM: {
+    case QueryDataType::SYMBOL_SHAPE_ENUM:
+    case QueryDataType::ANGLE_UNIT_ENUM: {
       int val;
       try {
         val = boost::any_cast<unsigned int>(value);
@@ -131,7 +132,8 @@ std::vector<T> convertVectorType(const QueryDataType type,
       break;
     }
     case QueryDataType::LINE_JOIN_ENUM:
-    case QueryDataType::SYMBOL_SHAPE_ENUM: {
+    case QueryDataType::SYMBOL_SHAPE_ENUM:
+    case QueryDataType::ANGLE_UNIT_ENUM: {
       auto val = boost::any_cast<std::vector<unsigned int>>(value);
       rtn.resize(val.size());
       for (size_t i = 0; i < val.size(); ++i) {
@@ -204,7 +206,8 @@ T convertTypeAtIndex(const QueryDataType type,
       break;
     }
     case QueryDataType::LINE_JOIN_ENUM:
-    case QueryDataType::SYMBOL_SHAPE_ENUM: {
+    case QueryDataType::SYMBOL_SHAPE_ENUM:
+    case QueryDataType::ANGLE_UNIT_ENUM: {
       auto val = boost::any_cast<std::vector<unsigned int>>(value);
       CHECK_LE(idx, val.size());
       return static_cast<T>(val[idx]);

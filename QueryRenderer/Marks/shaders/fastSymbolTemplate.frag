@@ -1,10 +1,9 @@
 // FRAGMENT SHADER
-#define DO_SMOOTHING 0
-#define MAX_SYMBOL_VERTS 5
+#include <Marks/fastSymbolDefines.glsl>
 
-#define FLAG_SYMMETRY (1 << 0)
-#define FLAG_CIRCLE (1 << 1)
-#define FLAG_TRIANGLE (1 << 2)
+#define USING_GEOM_SHADER <usingGeomShader>
+
+#define DO_SMOOTHING 0
 
 layout(location = 0) out vec4 color;
 layout(location = 1) out uint idA;
@@ -22,6 +21,9 @@ layout(std140) uniform FAST_SYMBOL_FRAG_UBO_TYPE {
 flat in uint64_t fId;
 
 // symbol inputs
+#if USING_GEOM_SHADER
+in vec2 fUV;
+#endif
 flat in vec2 fSymbolVerts[MAX_SYMBOL_VERTS];
 flat in int fSegmentCount;
 flat in int fSymbolFlags;
@@ -84,14 +86,12 @@ vec4 getFragColor(in vec4 tempColor) {
 }
 
 void main(void) {
-
-#if 0 // ignore sample position
-  vec2 p = gl_PointCoord * 2.0 - vec2(1.0); 
-#else
   float pixsize = 1.0 / fPointSize;
+#if USING_GEOM_SHADER
+  vec2 p = (fUV * 2.0 - vec2(1.0)) + ((gl_SamplePosition - vec2(0.5)) * pixsize);
+#else
   vec2 p = (gl_PointCoord * 2.0 - vec2(1.0)) + ((gl_SamplePosition - vec2(0.5)) * pixsize);
 #endif
-
   bool isOutside = true;
   int closestSegment = 0;
 
@@ -143,7 +143,7 @@ void main(void) {
   // idA = vals[0];
   // idB = vals[1];
   idA = uint32_t(fId);
-  idB = uint32_t(uint64_t(fId) >> uint64_t(32));  
+  idB = uint32_t(uint64_t(fId) >> uint64_t(32));
   tableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));
 }
 

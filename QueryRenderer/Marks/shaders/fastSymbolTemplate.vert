@@ -2,6 +2,10 @@
 #include <Marks/typeDefines.glsl>
 #include <Marks/colorConvertSubroutines.glsl>
 
+#include <Marks/fastSymbolDefines.glsl>
+// do not reorder includes
+#include <Marks/fastSymbolUtils.glsl>
+
 // Color conversion stubs
 vec4 transformfillColorToRGB(in vec4 c) { return c; }
 vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
@@ -185,7 +189,7 @@ struct Viewport {
 };
 
 layout(std140) uniform FAST_SYMBOL_VERT_UBO_TYPE {
-  mat3x2 uViewProjMatrix;
+  mat3x2 uVPmatrix;
   float uPivotx;
   float uPivoty;
 
@@ -263,6 +267,8 @@ layout(std140) uniform FAST_SYMBOL_VERT_UBO_TYPE {
   inTstrokeOpacity strokeOpacity;
 #endif
   uint64_t strokeOpacity_ExpScale;
+
+float angle;
 
 #if numid > 1
   int id_offsets[numid - 1];
@@ -420,11 +426,6 @@ outTstrokeOpacity getstrokeOpacity(in inTstrokeOpacity strokeOpacity) {
 #define computeWidth <computeWidth>
 #define computeHeight <computeHeight>
 
-vec2 NDCtoScreen(in float x, in float y) {
-  return vec2((x + 1) * (float(viewport.width) / 2.0) + viewport.x,
-              (y + 1) * (float(viewport.height) / 2.0) + viewport.y);
-}
-
 inTx projectx(in inTx x) {
   return x;
 }
@@ -449,27 +450,6 @@ inTyc projectyc(in inTyc y) {
   return y;
 }
 
-////////////////////////////////
-// Shader defines
-#define MAX_SYMBOL_VERTS 5
-
-#define FLAG_SYMMETRY (1 << 0)
-#define FLAG_CIRCLE (1 << 1)
-#define FLAG_TRIANGLE (1 << 2)
-
-#define CIRCLE 0
-#define SQUARE 1
-#define CROSS 2
-#define DIAMOND 3
-#define TRI_UP 4
-#define TRI_DOWN 5
-#define TRI_RIGHT 6
-#define TRI_LEFT 7
-#define HEX_HORIZ 8
-#define HEX_VERT 9
-
-#define NUM_SYMBOL_TYPES 10
-
 flat out uint64_t fId;
 flat out vec4 fFillColor;
 flat out vec4 fStrokeColor;
@@ -489,6 +469,7 @@ void processEmptyVertex() {
 
 void processVertex() {
   uint shapeType = uint(getshape(shape));
+
 #if computeX == 0
   float finalxPos = float(getx(projectx(x)));
 #elif computeX == 1
@@ -503,136 +484,50 @@ void processVertex() {
 #else
   float finalyPos = float(getyc(projectyc(yc)));
 #endif  // computeY
+
+  vec2 size;
 #if computeWidth == 0
-  float size_x = float(getwidth(width));
+  size.x = float(getwidth(width));
 #else
-  float size_x = float(getx2(projectx2(x2))) - finalxPos;
+  size.x = float(getx2(projectx2(x2))) - finalxPos;
 #endif  // computeWidth
 #if computeHeight == 0
-  float size_y = float(getheight(height));
+  size.y = float(getheight(height));
 #else
-  float size_y = float(gety2(projecty2(y2))) - finalyPos;
+  size.y = float(gety2(projecty2(y2))) - finalyPos;
 #endif  // computeHeight
-
-  vec2 screenPt = vec2(finalxPos, finalyPos);
 
   // Grow the point slightly in order to guarantee there are no subpixel gaps between the
   // points when rendering binned heatmaps
-  size_x += 0.1;
-  size_y += 0.1;
+  size += 0.1;
 
-  float maxSize = max(size_x, size_y);
+  float maxSize = max(size.x, size.y);
   float useStrokeWidth = float(getstrokeWidth(strokeWidth));
 
   // determine the approximate maximum pixel coverage for the symbol. This is needed
   // for sizes < 1.0
   // TODO: incorporate stroke width?
-  fApproxMaxCoverage = min(1.0, size_x) * min(1.0, size_y);
+  fApproxMaxCoverage = min(1.0, size.x) * min(1.0, size.y);
 
   // always round up otherwise we'll lose strokes that are < 0.5 pixels
   // on shapes that abut the edge of the quad
   fPointSize = maxSize + ceil(useStrokeWidth);
 
-  mat3x2 mvp = mat3x2(uViewProjMatrix[0][0] * size_x,
-                      0,
-                      0,
-                      uViewProjMatrix[1][1] * size_y,
-                      uViewProjMatrix[0][0] * screenPt.x + uViewProjMatrix[2][0],
-                      uViewProjMatrix[1][1] * screenPt.y + uViewProjMatrix[2][1]);
-
-  gl_Position =
-      vec4(uPivotx * mvp[0][0] + mvp[2][0], uPivoty * mvp[1][1] + mvp[2][1], 0.0, 1.0);
+  // TODO: uPivotx/y can be premultiplied
+  gl_Position = vec4(uPivotx * uVPmatrix[0][0] * size.x + uVPmatrix[0][0] * finalxPos + uVPmatrix[2][0],
+                     uPivoty * uVPmatrix[1][1] * size.y + uVPmatrix[1][1] * finalyPos + uVPmatrix[2][1],
+                     0.0, 1.0);
 
   float d = 1.0 / fPointSize;
-  vec2 scale = vec2(size_x * d, size_y * d);
+  vec2 scale = size * d;
 
-  switch (shapeType) {
-    case CIRCLE:
-      fSymbolFlags = FLAG_CIRCLE;
-      fSegmentCount = 0;
-      fSymbolVerts[0].x = fPointSize / size_x;
-      fSymbolVerts[0].y = fPointSize / size_y;
-      fSymbolVerts[1].x = size_x / fPointSize;
-      fSymbolVerts[1].y = size_y / fPointSize;
-      break;
-
-    case SQUARE:
-      fSymbolFlags = FLAG_SYMMETRY;
-      fSegmentCount = 2;
-      fSymbolVerts[0] = vec2(0.0, scale.y);
-      fSymbolVerts[1] = vec2(scale.x, scale.y);
-      fSymbolVerts[2] = vec2(scale.x, 0.0);
-      break;
-
-    case CROSS:
-      fSymbolFlags = FLAG_SYMMETRY;
-      fSegmentCount = 4;
-      fSymbolVerts[0] = vec2(0.0, scale.y);
-      fSymbolVerts[1] = vec2(0.3333 * scale.x, scale.y);
-      fSymbolVerts[2] = vec2(0.3333 * scale.x, 0.3333 * scale.y);
-      fSymbolVerts[3] = vec2(scale.x, 0.3333 * scale.y);
-      fSymbolVerts[4] = vec2(scale.x, 0.0);
-      break;
-
-    case DIAMOND:
-      fSymbolFlags = FLAG_SYMMETRY;
-      fSegmentCount = 1;
-      fSymbolVerts[0] = vec2(0.0, scale.y);
-      fSymbolVerts[1] = vec2(scale.x, 0.0);
-      break;
-
-    case TRI_UP:
-      fSymbolFlags = FLAG_TRIANGLE;
-      fSegmentCount = 3;
-      fSymbolVerts[0] = vec2(0.0, scale.y);
-      fSymbolVerts[2] = vec2(scale.x, -scale.y);
-      fSymbolVerts[1] = vec2(-scale.x, -scale.y);
-      fSymbolVerts[3] = vec2(0.0, scale.y);
-      break;
-
-    case TRI_DOWN:
-      fSymbolFlags = FLAG_TRIANGLE;
-      fSegmentCount = 3;
-      fSymbolVerts[0] = vec2(0.0, -scale.y);
-      fSymbolVerts[1] = vec2(-scale.x, scale.y);
-      fSymbolVerts[2] = vec2(scale.x, scale.y);
-      fSymbolVerts[3] = vec2(0.0, -scale.y);
-      break;
-
-    case TRI_LEFT:
-      fSymbolFlags = FLAG_TRIANGLE;
-      fSegmentCount = 3;
-      fSymbolVerts[0] = vec2(-scale.x, 0.0);
-      fSymbolVerts[1] = vec2(scale.x, -scale.y);
-      fSymbolVerts[2] = vec2(scale.x, scale.y);
-      fSymbolVerts[3] = vec2(-scale.x, 0.0);
-      break;
-
-    case TRI_RIGHT:
-      fSymbolFlags = FLAG_TRIANGLE;
-      fSegmentCount = 3;
-      fSymbolVerts[0] = vec2(scale.x, 0.0);
-      fSymbolVerts[1] = vec2(-scale.x, scale.y);
-      fSymbolVerts[2] = vec2(-scale.x, -scale.y);
-      fSymbolVerts[3] = vec2(scale.x, 0.0);
-      break;
-
-    case HEX_HORIZ:
-      fSymbolFlags = FLAG_SYMMETRY;
-      fSegmentCount = 2;
-      fSymbolVerts[0] = vec2(0.0, scale.y);
-      fSymbolVerts[1] = vec2(scale.x, 0.5 * scale.y);
-      fSymbolVerts[2] = vec2(scale.x, 0.0);
-      break;
-
-    case HEX_VERT:
-      fSymbolFlags = FLAG_SYMMETRY;
-      fSegmentCount = 2;
-      fSymbolVerts[0] = vec2(0.0, scale.y);
-      fSymbolVerts[1] = vec2(0.5 * scale.x, scale.y);
-      fSymbolVerts[2] = vec2(scale.x, 0.0);
-      break;
-  }
+  getShapeData(shapeType,
+               scale,
+               fPointSize,
+               size,
+               fSymbolVerts,
+               fSegmentCount,
+               fSymbolFlags);
 
   gl_PointSize = fPointSize;
 

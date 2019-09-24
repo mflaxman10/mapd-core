@@ -1,6 +1,9 @@
-#include "Enums.h"
-#include <GfxDriver/RenderError.h>
-#include "../Utils/StringUtils.h"
+#include "QueryRenderer/Marks/Enums.h"
+
+#include <unordered_map>
+
+#include "GfxDriver/RenderError.h"
+#include "QueryRenderer/Utils/StringUtils.h"
 
 namespace QueryRenderer {
 
@@ -90,6 +93,31 @@ int convertStringToSymbolShapeEnum(const std::string& val) {
   return -1;
 }
 
+static std::unordered_map<std::string, QueryRenderer::AngleUnit>
+    string_to_symbol_angle_enum = {{"RADIANS", QueryRenderer::AngleUnit::kRadians},
+                                   {"DEGREES", QueryRenderer::AngleUnit::kDegrees}};
+
+int convertStringToSymbolAngleUnitEnum(const std::string& val) {
+  std::string uppercase = makeUpperCase(val);
+  auto rtn = string_to_symbol_angle_enum.find(uppercase);
+  if (rtn == string_to_symbol_angle_enum.end()) {
+    return -1;
+  } else {
+    return static_cast<int>(rtn->second);
+  }
+}
+
+std::string to_string(const AngleUnit value) {
+  switch (value) {
+    case AngleUnit::kRadians:
+      return "RADIANS";
+    case AngleUnit::kDegrees:
+      return "DEGREES";
+  }
+
+  return "";
+}
+
 std::string to_string(const GeomType value) {
   switch (value) {
     case GeomType::POINTS:
@@ -120,6 +148,11 @@ std::ostream& operator<<(std::ostream& os, const QueryRenderer::GeomType value) 
 }
 
 std::ostream& operator<<(std::ostream& os, const QueryRenderer::SymbolShapeType value) {
+  os << QueryRenderer::to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const QueryRenderer::AngleUnit value) {
   os << QueryRenderer::to_string(value);
   return os;
 }

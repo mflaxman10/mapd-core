@@ -101,13 +101,21 @@ SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererConte
              true,
              false,
              convertStringToSymbolShapeEnum)
-    ,  // lineJoin, do not support scales at first
-    _x2(this, "x2", ctx)
+    , _x2(this, "x2", ctx)
     , _xc(this, "xc", ctx)
     , _y2(this, "y2", ctx)
     , _yc(this, "yc", ctx)
     , _width(this, "width", ctx)
     , _height(this, "height", ctx)
+    , _angle(this, "angle", ctx)
+    , _angleUnit(this,
+                 "angleUnit",
+                 QueryDataType::ANGLE_UNIT_ENUM,
+                 ctx,
+                 false,
+                 true,
+                 false,
+                 convertStringToSymbolAngleUnitEnum)
     , _fillColor(this, "fillColor", ctx)
     , _fillOpacity(this, "fillOpacity", ctx)
     , _strokeColor(this, "strokeColor", ctx, true, false)
@@ -119,24 +127,6 @@ SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererConte
                   CoordinateType::PRIMARY,
                   DimensionType::VALUE,
                   DimensionType::VALUE}) {
-  _usedProps = {&_shape,
-                &_x,
-                &_x2,
-                &_xc,
-                &_y,
-                &_y2,
-                &_yc,
-                &_width,
-                &_height,
-                &_opacity,
-                &_fillColor,
-                &_fillOpacity,
-                &_strokeColor,
-                &_strokeWidth,
-                &_strokeOpacity};
-
-  _usedPropsConst.insert(_usedProps.cbegin(), _usedProps.cend());
-
   _initPropertiesFromJSONObj(obj_loc, true, true);
   _initTransformsFromJSONObj(obj_loc, getCoordProps());
   _initGpuResources(_ctx, true);
@@ -168,18 +158,26 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     const auto objNumCheck = BaseMark::validateNumPropFunc(*this);
     const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
     const auto objEnumCheck = BaseMark::validateEnumPropFunc(*this);
-    const auto initPropFunc = std::bind(BaseMark::initPropFromJSONObj,
-                                        &_ctx,
-                                        _dataPtr,
-                                        dataChanged,
-                                        std::placeholders::_1,
-                                        std::placeholders::_2,
-                                        _propertiesJsonPath,
-                                        std::placeholders::_3,
-                                        std::placeholders::_4,
-                                        std::placeholders::_5,
-                                        std::placeholders::_6,
-                                        std::placeholders::_7);
+    const auto initPropFunc = [&](const JSONLocation& prop_loc,
+                                  BaseRenderProperty* prop,
+                                  ValidateFunc validateTypeFunc = nullptr,
+                                  JSONParseCBFunc postUpdateFunc = nullptr,
+                                  JSONParseCBFunc postDataUpdateFunc = nullptr,
+                                  JSONParseCBFunc postUpToDateFunc = nullptr,
+                                  JSONParseCBFunc postEmptyFunc =
+                                      nullptr) -> JSONLocation {
+      return BaseMark::initPropFromJSONObj(&_ctx,
+                                           _dataPtr,
+                                           dataChanged,
+                                           prop_loc,
+                                           prop,
+                                           _propertiesJsonPath,
+                                           validateTypeFunc,
+                                           postUpdateFunc,
+                                           postDataUpdateFunc,
+                                           postUpToDateFunc,
+                                           postEmptyFunc);
+    };
 
     const auto preIsStaticShape = isEnumExplicitlyDefined(_shape);
     auto preShape = static_cast<int>(SymbolShapeType::CIRCLE);
@@ -329,6 +327,31 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
       _height.clear();
     }
 
+    bool prevIsAngleEnabled = _doAngle();
+    initPropFunc(prop_loc,
+                 &_angle,
+                 objNumCheck,
+                 nullptr,
+                 nullptr,
+                 nullptr,
+                 [this](const JSONLocation&) { _angle.initializeValue(0.0f); });
+
+    bool doAngle = _doAngle();
+    if (doAngle != prevIsAngleEnabled) {
+      setShaderDirty();
+    }
+
+    if (doAngle) {
+      initPropFunc(prop_loc,
+                   &_angleUnit,
+                   objEnumCheck,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) {
+                     _angleUnit.initializeValue(static_cast<int>(AngleUnit::kDegrees));
+                   });
+    }
     auto posDimTypes = getPosAndDimensionTypes(_x.getJsonPath(),
                                                _x2.getJsonPath(),
                                                _xc.getJsonPath(),
@@ -435,7 +458,35 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
     _initIds(dataChanged);
 
-    if (init || dataChanged) {
+    BaseRenderPropertySet used_props = {&_shape,
+                                        &_x,
+                                        &_x2,
+                                        &_xc,
+                                        &_y,
+                                        &_y2,
+                                        &_yc,
+                                        &_width,
+                                        &_height,
+                                        &_opacity,
+                                        &_fillColor,
+                                        &_fillOpacity,
+                                        &_strokeColor,
+                                        &_strokeWidth,
+                                        &_strokeOpacity};
+    if (doAngle) {
+      used_props.insert(&_angle);
+      used_props.insert(&_angleUnit);
+    }
+
+    bool used_props_changed = _usedProps != used_props;
+    if (used_props_changed) {
+      _usedProps = std::move(used_props);
+      _usedPropsConst.clear();
+      _usedPropsConst.insert(_usedProps.cbegin(), _usedProps.cend());
+    }
+
+    if (init || dataChanged || used_props_changed) {
+      _propBufLocState.clear();
       _updateProps(_getUsedProps());
     }
   }
@@ -452,6 +503,10 @@ bool SymbolMark_Proc::_doStroke() {
          (_strokeColor.isDataDriven() || _strokeColor.getUniformValue().opacity() > 0) &&
          (_strokeOpacity.isDataDriven() || _strokeOpacity.getUniformValue() > 0) &&
          (_opacity.isDataDriven() || _opacity.getUniformValue() > 0);
+}
+
+bool SymbolMark_Proc::_doAngle() {
+  return (_angle.isDataDriven() || _angle.getUniformValue() != 0);
 }
 
 bool SymbolMark_Proc::_doStandardBlend() {
@@ -522,8 +577,16 @@ void SymbolMark_Proc::_updateShader() {
   }
 
   auto& shader_mgr = _ctx.getShaderManager();
-  auto builders = shader_mgr.createBuilderVector(
-      {{"Marks/fastSymbolTemplate.vert"}, {"Marks/fastSymbolTemplate.frag"}});
+  auto do_angle = _doAngle();
+  ShaderManager::BuilderShPtrVector builders;
+  if (do_angle) {
+    builders = shader_mgr.createBuilderVector({{"Marks/fastSymbolTemplate_passthru.vert"},
+                                               {"Marks/fastSymbolTemplate.frag"},
+                                               {"Marks/fastSymbolTemplate.geom"}});
+  } else {
+    builders = shader_mgr.createBuilderVector(
+        {{"Marks/fastSymbolTemplate.vert"}, {"Marks/fastSymbolTemplate.frag"}});
+  }
 
   builders[0]->replaceFirstTag("computeX",
                                std::to_string(static_cast<int>(_posDimTypes.xType)));
@@ -536,11 +599,24 @@ void SymbolMark_Proc::_updateShader() {
 
   BaseMark::_setKeyInShaderBuilder(*builders[0]);
 
+  // Fragment shader needs to switch out fUV for gl_PointCoord when using geometry
+  // shader billboards
+  builders[1]->replaceFirstTag("usingGeomShader", std::to_string(do_angle));
+
+  // Insert accumIdx passthrough in the geometry shader for accumulation support
+  if (do_angle) {
+    builders[2]->replaceFirstTag("doAccumIndex",
+                                 std::to_string(_fillColor.hasAccumulator()));
+  }
+
   for (auto prop : _propBufLocState.vboProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
       scaleRefPtr->buildSubroutineBindings(*builders[0], "_" + prop->getName());
       scaleRefPtr->buildSubroutineBindings(*builders[1], "_" + prop->getName());
+      if (do_angle) {
+        scaleRefPtr->buildSubroutineBindings(*builders[2], "_" + prop->getName());
+      }
     }
   }
 
@@ -549,6 +625,9 @@ void SymbolMark_Proc::_updateShader() {
     if (scaleRefPtr != nullptr) {
       scaleRefPtr->buildSubroutineBindings(*builders[0], "_" + prop->getName());
       scaleRefPtr->buildSubroutineBindings(*builders[1], "_" + prop->getName());
+      if (do_angle) {
+        scaleRefPtr->buildSubroutineBindings(*builders[2], "_" + prop->getName());
+      }
     }
   }
 
@@ -557,6 +636,7 @@ void SymbolMark_Proc::_updateShader() {
       _usedPropsConst,
       MarkProjectionShaderPolicy({&_x, &_x2, &_xc, &_y, &_y2, &_yc}));
 
+  // color props in either vertex or geometry shader
   BaseMark::_setColorConvertSubroutines(*builders[0], _fillColor);
   BaseMark::_setColorConvertSubroutines(*builders[0], _strokeColor);
 
@@ -618,8 +698,13 @@ void SymbolMark_Proc::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
       gpuData.getResourceManager().createPrimitiveAssembly("SymbolMark_Proc", attrMap));
 }
 
-void SymbolMark_Proc::_bindUniformProperties(GfxDriver::Material& activeMaterial) {
+void SymbolMark_Proc::_bindUniformProperties(const GfxDriver::DeviceContext& device_ctx,
+                                             GfxDriver::Material& activeMaterial) {
   BaseMark::_bindKeyPropUniformAttributes(activeMaterial);
+
+  if (hasProjection()) {
+    activeMaterial.bindViewport(GfxDriver::Material::ViewportBindMode::kHeightWidth);
+  }
 
   for (auto prop : _propBufLocState.vboProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
@@ -647,10 +732,24 @@ void SymbolMark_Proc::_bindUniformProperties(GfxDriver::Material& activeMaterial
   float pivotx = (_posDimTypes.xType == CoordinateType::CENTER ? 0.0f : 0.5f);
   float pivoty = (_posDimTypes.yType == CoordinateType::CENTER ? 0.0f : 0.5f);
 
-  activeMaterial.setUniformAttribute("uViewProjMatrix",
+  activeMaterial.setUniformAttribute("uVPmatrix",
                                      _ctx.getViewProjMatrix().getDataArrayRef());
   activeMaterial.setUniformAttribute("uPivotx", pivotx);
   activeMaterial.setUniformAttribute("uPivoty", pivoty);
+
+  if (_doAngle()) {
+    const auto& viewport = device_ctx.getViewport();
+    activeMaterial.setUniformAttribute("uInvWidth", 1.0f / (float)viewport.getWidth());
+    activeMaterial.setUniformAttribute("uInvHeight", 1.0f / (float)viewport.getHeight());
+    if (!_angle.isDataDriven()) {
+      float angle = -_angle.getUniformValue();
+      if (_angleUnit.getUniformValue() == static_cast<int>(AngleUnit::kDegrees)) {
+        angle = angle * 3.14159265359f / 180.0f;
+      }
+      activeMaterial.setUniformAttribute("uSinAngle", std::sin(angle));
+      activeMaterial.setUniformAttribute("uCosAngle", std::cos(angle));
+    }
+  }
 }
 
 void SymbolMark_Proc::_updateRenderPropertyGpuResources(
@@ -674,12 +773,7 @@ bool SymbolMark_Proc::draw(const GfxDriver::DeviceContext& deviceContext,
   glContext->bindMaterial(markGpuData.fillMaterials[0]);
   markGpuData.fillPrimitiveAssemblies[0]->bindGLVertexArray();
 
-  if (hasProjection()) {
-    markGpuData.fillMaterials[0]->bindViewport(
-        GfxDriver::Material::ViewportBindMode::kHeightWidth);
-  }
-
-  _bindUniformProperties(*markGpuData.fillMaterials[0]);
+  _bindUniformProperties(deviceContext, *markGpuData.fillMaterials[0]);
 
   // TODO(scb): this is a fix for visible symbol boundaries when rendering
   // binned queries (for heatmaps). We switch to using GL_MAX for the blend
@@ -713,7 +807,11 @@ bool SymbolMark_Proc::draw(const GfxDriver::DeviceContext& deviceContext,
   if (!do_std_blend) {
     glContext->setBlendEquation(GL_MAX);
   }
-  glContext->enable(GL_PROGRAM_POINT_SIZE);
+  // FIXME(scb) is this check useful (eg does it help perf when using geometry shader
+  // variant)?
+  if (!_doAngle()) {
+    glContext->enable(GL_PROGRAM_POINT_SIZE);
+  }
 
   MAPD_CHECK_GL_ERROR(glPointParameteri(GL_POINT_SPRITE_COORD_ORIGIN, GL_LOWER_LEFT));
   glContext->drawVertexBuffers(

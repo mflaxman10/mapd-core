@@ -609,58 +609,18 @@
       "required": true
     },
     {
-      "call": "transformfillColorToRGB",
-      "target": "transformRGBtoRGB",
-      "required": true
-    },
-    {
       "call": "isNullValFunc_y_y",
       "target": "isNullValPassThru_y_y",
       "required": false
     },
     {
-      "call": "isNullValFunc_symbol_shape",
-      "target": "isNullValPassThru_symbol_shape",
-      "required": false
-    },
-    {
-      "call": "isNullValFunc_color_fillColor",
-      "target": "isNullValPassThru_color_fillColor",
-      "required": false
-    },
-    {
-      "call": "isNullValFunc_symbol_size_height",
-      "target": "isNullValPassThru_symbol_size_height",
-      "required": false
-    },
-    {
-      "call": "isNullValFunc_symbol_size_width",
-      "target": "isNullValPassThru_symbol_size_width",
-      "required": false
-    },
-    {
-      "call": "quantInterp_color_fillColor",
-      "target": "defaultInterp_color_fillColor",
-      "required": true
-    },
-    {
-      "call": "quantTransform_x_x",
-      "target": "passThruTransform_x_x",
-      "required": true
-    },
-    {
-      "call": "quantInterp_x_x",
-      "target": "defaultInterp_x_x",
-      "required": true
-    },
-    {
-      "call": "quantTransform_color_fillColor",
-      "target": "passThruTransform_color_fillColor",
-      "required": true
-    },
-    {
       "call": "quantInterp_y_y",
       "target": "defaultInterp_y_y",
+      "required": true
+    },
+    {
+      "call": "quantTransform_y_y",
+      "target": "passThruTransform_y_y",
       "required": true
     },
     {
@@ -669,9 +629,49 @@
       "required": false
     },
     {
-      "call": "quantTransform_y_y",
-      "target": "passThruTransform_y_y",
+      "call": "quantTransform_x_x",
+      "target": "passThruTransform_x_x",
       "required": true
+    },
+    {
+      "call": "quantInterp_color_fillColor",
+      "target": "defaultInterp_color_fillColor",
+      "required": true
+    },
+    {
+      "call": "quantTransform_color_fillColor",
+      "target": "passThruTransform_color_fillColor",
+      "required": true
+    },
+    {
+      "call": "isNullValFunc_symbol_shape",
+      "target": "isNullValPassThru_symbol_shape",
+      "required": false
+    },
+    {
+      "call": "transformfillColorToRGB",
+      "target": "transformRGBtoRGB",
+      "required": true
+    },
+    {
+      "call": "isNullValFunc_symbol_size_height",
+      "target": "isNullValPassThru_symbol_size_height",
+      "required": false
+    },
+    {
+      "call": "quantInterp_x_x",
+      "target": "defaultInterp_x_x",
+      "required": true
+    },
+    {
+      "call": "isNullValFunc_color_fillColor",
+      "target": "isNullValPassThru_color_fillColor",
+      "required": false
+    },
+    {
+      "call": "isNullValFunc_symbol_size_width",
+      "target": "isNullValPassThru_symbol_size_width",
+      "required": false
     }
   ]
 }

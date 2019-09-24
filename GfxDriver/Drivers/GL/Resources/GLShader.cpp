@@ -379,7 +379,7 @@ const ShaderReflection::ItemInfo& GLShader::getUniformBlockAttrInfo(
       return ai;
     }
   }
-  CHECK(false) << "Failed to find Uniform Block AttrInfo for '" << attr_name << "'";
+  THROW_RUNTIME_EX("Failed to find Uniform Block AttrInfo for '" + attr_name + "'");
   static ShaderReflection::ItemInfo avoid_warning;
   return avoid_warning;
 }

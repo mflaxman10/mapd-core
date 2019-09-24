@@ -25,6 +25,7 @@ enum class QueryDataType {
   BOOL,
   LINE_JOIN_ENUM,
   SYMBOL_SHAPE_ENUM,
+  ANGLE_UNIT_ENUM,
   POLYGON_DOUBLE,
   LINE_DOUBLE
 };
@@ -202,6 +203,10 @@ struct QueryDataTypeSelector<QueryDataType::LINE_JOIN_ENUM> {
 };
 template <>
 struct QueryDataTypeSelector<QueryDataType::SYMBOL_SHAPE_ENUM> {
+  using type = unsigned int;
+};
+template <>
+struct QueryDataTypeSelector<QueryDataType::ANGLE_UNIT_ENUM> {
   using type = unsigned int;
 };
 template <>

@@ -3,7 +3,7 @@
  *
  */
 
-#include "Licensing/etcd.h"
+#include "Licensing/etcd.hpp"
 
 // goc tool requires the imported c code to be available
 // as an object file, otherwise it won't link.

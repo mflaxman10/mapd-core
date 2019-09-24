@@ -21,7 +21,7 @@
 #include <iostream>
 #include <sstream>
 #include "ThriftHandler/MapDHandler.h"
-#include "libjwt.h"
+#include "libjwt.hpp"
 
 namespace Distributed {
 
@@ -225,8 +225,8 @@ std::string Etcd::createInitialUrlmap(std::vector<LeafHostInfo>& nodes,
   return buffer.str();
 };
 
-Cluster& Cluster::instance() {
-  return *Cluster::instance_;
+Cluster* Cluster::instance() {
+  return Cluster::instance_;
 }
 
 void Cluster::init(const std::string& name,

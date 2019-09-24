@@ -3,7 +3,6 @@ package main
 
 // extern void etcd_onLeader_thunk(void* self);
 // extern void etcd_onMemberUpdate_thunk(void* self, char *name, char *hostip_cstr, int port);
-// #cgo LDFLAGS: ${SRCDIR}/../build/Licensing/CMakeFiles/EtcdCpp.dir/etcd.cpp.o -lasan -ltsan -lstdc++
 import "C"
 
 import (

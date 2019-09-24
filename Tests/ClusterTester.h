@@ -15,6 +15,7 @@
 
 #if defined(HAVE_DISTRIBUTED_5_0)
 
+#include <sys/types.h>
 #include <boost/any.hpp>
 #include <boost/program_options.hpp>
 #include <fstream>
@@ -53,7 +54,7 @@ class ClusterTester {
 
   bool should_fail();
 
-  bool dynamic_;
+  bool dynamic_ = false;
   std::string base_path_;
   std::string generate_cluster_config(unsigned cluster_index);
   static unsigned get_node_port(unsigned cluster_index, unsigned node_index);
@@ -73,7 +74,7 @@ class ClusterTester {
       pid = -1;
       active = false;
     }
-    __pid_t pid;
+    pid_t pid;
     bool active;
   };
 

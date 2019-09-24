@@ -81,7 +81,7 @@ class Etcd {
 
 class Cluster : protected Etcd {
  public:
-  static Cluster& instance();
+  static Cluster* instance();
   void init(const std::string& name,
             std::vector<LeafHostInfo>& nodes,
             const std::vector<std::string>& host_names);

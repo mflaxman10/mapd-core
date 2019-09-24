@@ -317,8 +317,9 @@ void start_string_dictionary_server(const std::string& base_path,
   TThreadedServer server(processor, server_socket, transport_factory, protocol_factory);
 
 #if defined(HAVE_DISTRIBUTED_5_0)
-  if (Distributed::Cluster::instance().started()) {
-    Distributed::Cluster::instance().memberStarted();
+  if (nullptr != Distributed::Cluster::instance() &&
+      Distributed::Cluster::instance()->started()) {
+    Distributed::Cluster::instance()->memberStarted();
   }
 #endif
 

@@ -138,7 +138,7 @@ void ClusterTester::fail_randomly(const std::string& query) {
   static unsigned next_node_to_fail = 0;
   static unsigned failed_count = 0;
 
-  if (dynamic_ && Cluster::instance().memberStarted()) {
+  if (dynamic_ && Cluster::instance()->memberStarted()) {
     int cluster_to_fail_i = -1, node_to_fail = -1;
     if (should_fail()) {
       unsigned active_count = 0;

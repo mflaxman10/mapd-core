@@ -450,6 +450,9 @@ class MapDProgramOptions {
 };
 
 void MapDProgramOptions::init_logging() {
+  if (verbose_logging && logger::Severity::DEBUG1 < log_options_.severity_) {
+    log_options_.severity_ = logger::Severity::DEBUG1;
+  }
   log_options_.set_base_path(base_path);
   logger::init(log_options_);
 }
@@ -1506,8 +1509,9 @@ int startMapdServer(MapDProgramOptions& prog_config_opts) {
         g_mapd_handler, prog_config_opts.base_path, prog_config_opts.db_query_file);
 
 #if defined(HAVE_DISTRIBUTED_5_0)
-    if (Distributed::Cluster::instance().started()) {
-      Distributed::Cluster::instance().notifyMemberStarted();
+    if (nullptr != Distributed::Cluster::instance() &&
+        Distributed::Cluster::instance()->started()) {
+      Distributed::Cluster::instance()->notifyMemberStarted();
     }
 #endif
 

@@ -16846,8 +16846,8 @@ void setup_session_50(boost::program_options::variables_map& vm,
     if (dynamic) {
       cluster_tester->start_cluster(ClusterTester::run_type::backup);
       auto agg_id = hosts[agg_idx].getNodeId();
-      Cluster::instance().init(agg_id, hosts, host_names);
-      Cluster::instance().start(base_path, hosts);
+      Cluster::instance()->init(agg_id, hosts, host_names);
+      Cluster::instance()->start(base_path, hosts);
     };
 
     std::vector<LeafHostInfo> string_servers;

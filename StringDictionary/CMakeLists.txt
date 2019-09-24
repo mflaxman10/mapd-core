@@ -23,7 +23,11 @@ endif()
 if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
   if (ENABLE_DISTRIBUTED_5_0)
     add_library(StringDictionaryThread StringDictionaryServer.cpp)
-    target_link_libraries(StringDictionaryThread StringDictionary ${CMAKE_BINARY_DIR}/libjwt.h)
+    target_link_libraries(StringDictionaryThread StringDictionary)
+    execute_process(
+      COMMAND ln -sf omnisci_server omnisci_sd_server
+      WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
   else()
     add_executable(omnisci_sd_server StringDictionaryServer.cpp)
     target_link_libraries(omnisci_sd_server StringDictionary Shared ${CMAKE_DL_LIBS})

@@ -9,7 +9,7 @@
 #include <string>
 #include "Shared/Logger.h"
 #include "Shared/mapd_shared_mutex.h"
-#include "libjwt.h"
+#include "libjwt.hpp"
 #include "rapidjson/document.h"
 #include "rapidjson/prettywriter.h"
 

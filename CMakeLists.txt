@@ -166,9 +166,13 @@ find_package(BLOSC REQUIRED)
 list(APPEND GDAL_LIBRARIES ${PNG_LIBRARIES} ${GDALExtra_LIBRARIES})
 include_directories(${GDAL_INCLUDE_DIRS})
 
-option(ENABLE_DISTRIBUTED_5_0 "Enable the new distributed functionality" OFF)
+option(ENABLE_DISTRIBUTED_5_0 "Enable the new distributed functionality" ON)
+
 if(ENABLE_DISTRIBUTED_5_0)
   add_definitions("-DHAVE_DISTRIBUTED_5_0")
+  if(APPLE)
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -framework CoreFoundation -framework Security")
+  endif()
 endif()
 
 option(ENABLE_FOLLY "Use Folly" ON)
@@ -661,7 +665,7 @@ if (NOT ${JQ_EXECUTABLE} STREQUAL "JQ_EXECUTABLE-NOTFOUND")
   file(WRITE ${CMAKE_BINARY_DIR}/jq.filter "map(select(.file | test(\".*/(build|ThirdParty)/.*\") | not))")
   add_custom_target(clang-tidy
 # For now add these as a dependency, do it better later
-    DEPENDS ${CMAKE_BINARY_DIR}/gen-cpp/MapD.h  ${CMAKE_BINARY_DIR}/StringDictionary/gen-cpp/RemoteStringDictionary.h ${CMAKE_BINARY_DIR}/libjwt.h ${CMAKE_BINARY_DIR}/Parser/parser.h
+    DEPENDS ${CMAKE_BINARY_DIR}/gen-cpp/MapD.h  ${CMAKE_BINARY_DIR}/StringDictionary/gen-cpp/RemoteStringDictionary.h ${CMAKE_BINARY_DIR}/libjwt.hpp ${CMAKE_BINARY_DIR}/Parser/parser.h
     COMMAND mkdir -p clang-tidy
     COMMAND ${JQ_EXECUTABLE} -f jq.filter ${CMAKE_BINARY_DIR}/compile_commands.json > clang-tidy/compile_commands.json
     COMMAND cd clang-tidy && ${CMAKE_SOURCE_DIR}/ThirdParty/clang/run-clang-tidy.py -quiet -format -fix -header-filter="${CMAKE_SOURCE_DIR}/.*" 2> /dev/null
@@ -875,6 +879,8 @@ if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
 endif()
 install(FILES docker/Dockerfile docker/Dockerfile.mapd docker/README.md DESTINATION "docker")
 
+
+
 execute_process(
   COMMAND ln -sf omnisql mapdql
   COMMAND ln -sf omnisci_server mapd_server
@@ -882,6 +888,15 @@ execute_process(
   COMMAND ln -sf omnisci_sd_server StringDictionaryServer
   WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
   )
+
+if(ENABLE_DISTRIBUTED_5_0)
+execute_process(
+  COMMAND ln -sf omnisci_server omnisci_sd_server
+  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+endif()
+
+
 install(FILES
   ${CMAKE_BINARY_DIR}/bin/mapdql
   ${CMAKE_BINARY_DIR}/bin/mapd_server
@@ -889,6 +904,14 @@ install(FILES
   ${CMAKE_BINARY_DIR}/bin/StringDictionaryServer
   DESTINATION "bin"
   )
+
+if(ENABLE_DISTRIBUTED_5_0)
+install(FILES
+  ${CMAKE_BINARY_DIR}/bin/omnisci_sd_server
+  DESTINATION "bin"
+  )
+endif()
+
 execute_process(
   COMMAND ln -sf startomnisci startmapd
   WORKING_DIRECTORY ${CMAKE_BINARY_DIR}

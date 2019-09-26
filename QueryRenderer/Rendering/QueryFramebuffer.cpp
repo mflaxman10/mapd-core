@@ -1,18 +1,14 @@
-#include "QueryFramebuffer.h"
-#include "QueryIdMapPixelBuffer.h"
-#include "QueryRenderCompositor.h"
-
-#include <QueryRenderer/ResourceTracking.h>
-
-#include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/Enums.h>
-#include <GfxDriver/Resources/ResourceManager.h>
-
-// for casting abstract FBO handle back to GL to call image transfer methods
-// that are not in the abstract API, and will be done differently on Vulkan
-#include <GfxDriver/Drivers/GL/Resources/GLFramebuffer.h>
+#include "QueryRenderer/Rendering/QueryFramebuffer.h"
 
 #include <cstring>
+
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Drivers/GL/Resources/GLFramebuffer.h"
+#include "GfxDriver/Enums.h"
+#include "GfxDriver/Resources/ResourceManager.h"
+#include "QueryRenderer/Rendering/QueryIdMapPixelBuffer.h"
+#include "QueryRenderer/Rendering/QueryRenderCompositor.h"
+#include "QueryRenderer/ResourceTracking.h"
 
 using namespace gl;
 
@@ -26,31 +22,31 @@ using ::GfxDriver::SamplerFilterMode;
 using ::GfxDriver::Texture2d;
 using ::GfxDriver::GL::OpenGLContext;
 
-static bool clampWidthAndHeightToSrc(uint32_t startx,
-                                     uint32_t starty,
+static bool clampWidthAndHeightToSrc(uint32_t start_x,
+                                     uint32_t start_y,
                                      int32_t width,
                                      int32_t height,
-                                     uint32_t srcWidth,
-                                     uint32_t srcHeight,
-                                     uint32_t& clampedWidth,
-                                     uint32_t& clampedHeight) {
+                                     uint32_t src_width,
+                                     uint32_t src_height,
+                                     uint32_t& clamped_width,
+                                     uint32_t& clamped_height) {
   bool rtn = false;
 
-  clampedWidth = (width < 0 ? srcWidth - startx : width);
-  clampedHeight = (height < 0 ? srcHeight - starty : height);
+  clamped_width = (width < 0 ? src_width - start_x : width);
+  clamped_height = (height < 0 ? src_height - start_y : height);
 
-  bool widthOverflow = (startx + clampedWidth > srcWidth);
-  bool heightOverflow = (starty + clampedHeight > srcHeight);
+  bool width_overflow = (start_x + clamped_width > src_width);
+  bool height_overflow = (start_y + clamped_height > src_height);
 
-  if (widthOverflow || heightOverflow) {
+  if (width_overflow || height_overflow) {
     rtn = true;
 
-    if (widthOverflow) {
-      clampedWidth = srcWidth - startx;
+    if (width_overflow) {
+      clamped_width = src_width - start_x;
     }
 
-    if (heightOverflow) {
-      clampedHeight = srcHeight - starty;
+    if (height_overflow) {
+      clamped_height = src_height - start_y;
     }
   }
 
@@ -58,40 +54,40 @@ static bool clampWidthAndHeightToSrc(uint32_t startx,
 }
 
 template <typename T, typename GLType>
-static void readIdBuffer(uint32_t startx,
-                         uint32_t starty,
+static void readIdBuffer(uint32_t start_x,
+                         uint32_t start_y,
                          int32_t width,
                          int32_t height,
-                         T* idBuffer,
-                         const GLenum atchmt,
-                         Texture2d* txt,
+                         T* id_buffer,
+                         const GLenum attachment,
+                         Texture2d* tex,
                          Framebuffer* fbo) {}
 
-QueryFramebuffer::QueryFramebuffer(const DeviceContext& deviceContext,
-                                   int32_t width,
-                                   int32_t height,
-                                   bool doHitTest,
-                                   bool doDepthTest,
-                                   bool doStencil,
-                                   uint32_t numSamples)
-    : _defaultDoHitTest(doHitTest)
-    , _defaultDoDepthTest(doDepthTest)
-    , _defaultDoStencil(doStencil)
-    , _doHitTest(doHitTest)
-    , _doDepthTest(doDepthTest)
-    , _doStencil(doStencil)
-    , _rgbaTex(nullptr)
-    , _idTex1A(nullptr)
-    , _idTex1B(nullptr)
-    , _idTex2(nullptr)
-    , _depthTex(nullptr) {
-  _init(deviceContext, width, height, numSamples);
-}
+QueryFramebuffer::QueryFramebuffer(const DeviceContext& device_ctx,
+                                   bool do_hit_test,
+                                   bool do_depth_test,
+                                   bool do_stencil,
+                                   uint32_t num_samples)
+    : device_ctx_(device_ctx)
+    , default_do_hit_test_(do_hit_test)
+    , default_do_depth_test_(do_depth_test)
+    , default_do_stencil_(do_stencil)
+    , do_hit_test_(do_hit_test)
+    , do_depth_test_(do_depth_test)
+    , do_stencil_(do_stencil)
+    , num_samples_(num_samples)
+    , initialized_(false)
+    , rgba_tex_(nullptr)
+    , id1A_tex_(nullptr)
+    , id1B_tex_(nullptr)
+    , id2_tex_(nullptr)
+    , depth_tex_(nullptr)
+    , fbo_(nullptr) {}
 
 QueryFramebuffer::QueryFramebuffer(QueryRenderCompositor* compositor,
-                                   const DeviceContext& deviceContext,
-                                   const bool* overrideDepth,
-                                   const bool* overrideStencil)
+                                   const DeviceContext& device_ctx,
+                                   const bool* override_depth,
+                                   const bool* override_stencil)
     // TODO(croot): Temporarily creating a way to override whether depth
     // testing can be activated for the framebuffer. We're doing this
     // because we're currently only using depth testing for symbols/polys in
@@ -100,119 +96,125 @@ QueryFramebuffer::QueryFramebuffer(QueryRenderCompositor* compositor,
     // When we get to a point that we need to composite using depth
     // too, then we can remove the overrideDepth argument.
 
-    : _defaultDoHitTest(compositor->doHitTest())
-    , _defaultDoDepthTest(overrideDepth ? *overrideDepth : compositor->doDepthTest())
-    , _defaultDoStencil(overrideStencil ? *overrideStencil : compositor->doStencil())
-    , _doHitTest(compositor->doHitTest())
-    , _doDepthTest(overrideDepth ? *overrideDepth : compositor->doDepthTest())
-    , _doStencil(overrideStencil ? *overrideStencil : compositor->doStencil())
-    , _rgbaTex(nullptr)
-    , _idTex1A(nullptr)
-    , _idTex1B(nullptr)
-    , _idTex2(nullptr)
-    , _depthTex(nullptr) {
-  _init(compositor, deviceContext);
+    : device_ctx_(device_ctx)
+    , default_do_hit_test_(compositor->doHitTest())
+    , default_do_depth_test_(override_depth ? *override_depth : compositor->doDepthTest())
+    , default_do_stencil_(override_stencil ? *override_stencil : compositor->doStencil())
+    , do_hit_test_(compositor->doHitTest())
+    , do_depth_test_(override_depth ? *override_depth : compositor->doDepthTest())
+    , do_stencil_(override_stencil ? *override_stencil : compositor->doStencil())
+    , num_samples_(compositor->getNumSamples())
+    , initialized_(false)
+    , rgba_tex_(nullptr)
+    , id1A_tex_(nullptr)
+    , id1B_tex_(nullptr)
+    , id2_tex_(nullptr)
+    , depth_tex_(nullptr)
+    , fbo_(nullptr) {
+  init(compositor);
 }
 
 QueryFramebuffer::~QueryFramebuffer() {
-  _destroy();
+  destroy();
 }
 
-void QueryFramebuffer::_init(const DeviceContext& deviceContext,
-                             int32_t width,
-                             int32_t height,
-                             uint32_t numSamples) {
-  auto& rsrcMgr = deviceContext.getResourceManager();
+void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
+  CHECK(!initialized_);
 
-  _attachmentMgr.clear();
+  auto& rsrc_mgr = device_ctx_.getResourceManager();
 
-  _rgbaTex = createFboTexture2d(ResourceTrackingString("QueryFramebuffer RGBA"),
-                                rsrcMgr,
-                                FboAttachment::Color,
-                                width,
-                                height,
-                                numSamples);
-  _attachmentMgr.addAttachment(Framebuffer::Attachment::kColor0, _rgbaTex);
+  attachment_mgr_.clear();
 
-  if (_defaultDoHitTest) {
-    _idTex1A = createFboTexture2d(ResourceTrackingString("QueryFramebuffer ID1A"),
-                                  rsrcMgr,
-                                  FboAttachment::ID1A,
-                                  width,
-                                  height,
-                                  numSamples);
-    _attachmentMgr.addAttachment(Framebuffer::Attachment::kColor1, _idTex1A);
-
-    _idTex1B = createFboTexture2d(ResourceTrackingString("QueryFramebuffer ID1B"),
-                                  rsrcMgr,
-                                  FboAttachment::ID1B,
-                                  width,
-                                  height,
-                                  numSamples);
-    _attachmentMgr.addAttachment(Framebuffer::Attachment::kColor2, _idTex1B);
-
-    _idTex2 = createFboTexture2d(ResourceTrackingString("QueryFramebuffer ID2"),
-                                 rsrcMgr,
-                                 FboAttachment::ID2,
+  rgba_tex_ = createFboTexture2d(ResourceTrackingString("QueryFramebuffer RGBA"),
+                                 rsrc_mgr,
+                                 FboAttachment::Color,
                                  width,
                                  height,
-                                 numSamples);
-    _attachmentMgr.addAttachment(Framebuffer::Attachment::kColor3, _idTex2);
+                                 num_samples_);
+  attachment_mgr_.addAttachment(Framebuffer::Attachment::kColor0, rgba_tex_);
+
+  if (default_do_hit_test_) {
+    id1A_tex_ = createFboTexture2d(ResourceTrackingString("QueryFramebuffer ID1A"),
+                                   rsrc_mgr,
+                                   FboAttachment::ID1A,
+                                   width,
+                                   height,
+                                   num_samples_);
+    attachment_mgr_.addAttachment(Framebuffer::Attachment::kColor1, id1A_tex_);
+
+    id1B_tex_ = createFboTexture2d(ResourceTrackingString("QueryFramebuffer ID1B"),
+                                   rsrc_mgr,
+                                   FboAttachment::ID1B,
+                                   width,
+                                   height,
+                                   num_samples_);
+    attachment_mgr_.addAttachment(Framebuffer::Attachment::kColor2, id1B_tex_);
+
+    id2_tex_ = createFboTexture2d(ResourceTrackingString("QueryFramebuffer ID2"),
+                                  rsrc_mgr,
+                                  FboAttachment::ID2,
+                                  width,
+                                  height,
+                                  num_samples_);
+    attachment_mgr_.addAttachment(Framebuffer::Attachment::kColor3, id2_tex_);
   }
 
-  if (_defaultDoDepthTest && _defaultDoStencil) {
-    _depthTex =
+  if (default_do_depth_test_ && default_do_stencil_) {
+    depth_tex_ =
         createFboTexture2d(ResourceTrackingString("QueryFramebuffer Depth/Stencil"),
-                           rsrcMgr,
+                           rsrc_mgr,
                            FboAttachment::Depth_And_Stencil,
                            width,
                            height,
-                           numSamples);
-    _attachmentMgr.addAttachment(Framebuffer::Attachment::kDepth, _depthTex);
-    _attachmentMgr.addAttachment(Framebuffer::Attachment::kStencil, _depthTex);
-  } else if (_defaultDoDepthTest) {
-    _depthTex = createFboTexture2d(ResourceTrackingString("QueryFramebuffer Depth"),
-                                   rsrcMgr,
-                                   FboAttachment::Depth,
-                                   width,
-                                   height,
-                                   numSamples);
-    _attachmentMgr.addAttachment(Framebuffer::Attachment::kDepth, _depthTex);
+                           num_samples_);
+    attachment_mgr_.addAttachment(Framebuffer::Attachment::kDepth, depth_tex_);
+    attachment_mgr_.addAttachment(Framebuffer::Attachment::kStencil, depth_tex_);
+  } else if (default_do_depth_test_) {
+    depth_tex_ = createFboTexture2d(ResourceTrackingString("QueryFramebuffer Depth"),
+                                    rsrc_mgr,
+                                    FboAttachment::Depth,
+                                    width,
+                                    height,
+                                    num_samples_);
+    attachment_mgr_.addAttachment(Framebuffer::Attachment::kDepth, depth_tex_);
   }
 
-  _fbo = rsrcMgr.createFramebuffer("QueryFramebuffer", _attachmentMgr);
+  fbo_ = rsrc_mgr.createFramebuffer("QueryFramebuffer", attachment_mgr_);
+
+  initialized_ = true;
 }
 
-void QueryFramebuffer::_init(QueryRenderCompositor* compositor,
-                             const DeviceContext& deviceContext) {
-  auto& rsrcMgr = deviceContext.getResourceManager();
+void QueryFramebuffer::init(QueryRenderCompositor* compositor) {
+  CHECK(!initialized_);
 
-  _attachmentMgr.clear();
+  auto& rsrc_mgr = device_ctx_.getResourceManager();
 
-  _rgbaTex = compositor->createFboTexture2d(
+  attachment_mgr_.clear();
+
+  rgba_tex_ = compositor->createFboTexture2d(
       ResourceTrackingString("QueryFramebuffer Compositor RGBA"),
-      deviceContext,
+      device_ctx_,
       FboAttachment::Color);
-  _attachmentMgr.addAttachment(Framebuffer::Attachment::kColor0, _rgbaTex);
+  attachment_mgr_.addAttachment(Framebuffer::Attachment::kColor0, rgba_tex_);
 
-  if (_defaultDoHitTest) {
-    _idTex1A = compositor->createFboTexture2d(
+  if (default_do_hit_test_) {
+    id1A_tex_ = compositor->createFboTexture2d(
         ResourceTrackingString("QueryFramebuffer Compositor ID1A"),
-        deviceContext,
+        device_ctx_,
         FboAttachment::ID1A);
-    _attachmentMgr.addAttachment(Framebuffer::Attachment::kColor1, _idTex1A);
+    attachment_mgr_.addAttachment(Framebuffer::Attachment::kColor1, id1A_tex_);
 
-    _idTex1B = compositor->createFboTexture2d(
+    id1B_tex_ = compositor->createFboTexture2d(
         ResourceTrackingString("QueryFramebuffer Compositor ID1B"),
-        deviceContext,
+        device_ctx_,
         FboAttachment::ID1B);
-    _attachmentMgr.addAttachment(Framebuffer::Attachment::kColor2, _idTex1B);
+    attachment_mgr_.addAttachment(Framebuffer::Attachment::kColor2, id1B_tex_);
 
-    _idTex2 = compositor->createFboTexture2d(
+    id2_tex_ = compositor->createFboTexture2d(
         ResourceTrackingString("QueryFramebuffer Compositor ID2"),
-        deviceContext,
+        device_ctx_,
         FboAttachment::ID2);
-    _attachmentMgr.addAttachment(Framebuffer::Attachment::kColor3, _idTex2);
+    attachment_mgr_.addAttachment(Framebuffer::Attachment::kColor3, id2_tex_);
   }
 
   // TODO(croot): Temporarily creating a texture buffer here that isn't
@@ -223,114 +225,132 @@ void QueryFramebuffer::_init(QueryRenderCompositor* compositor,
   // too, replace the following createFboTexture2d(...) call with:
   //
   // _depthTex = compositor->createFboTexture2d(renderer, FboAttachment::Depth);
-  if (_defaultDoDepthTest && _defaultDoStencil) {
-    _depthTex =
+  if (default_do_depth_test_ && default_do_stencil_) {
+    depth_tex_ =
         createFboTexture2d(ResourceTrackingString("QueryFramebuffer Temporary RGBA"),
-                           rsrcMgr,
+                           rsrc_mgr,
                            FboAttachment::Depth_And_Stencil,
                            compositor->getWidth(),
                            compositor->getHeight(),
                            compositor->getNumSamples());
-    _attachmentMgr.addAttachment(Framebuffer::Attachment::kDepth, _depthTex);
-    _attachmentMgr.addAttachment(Framebuffer::Attachment::kStencil, _depthTex);
-  } else if (_defaultDoDepthTest) {
-    _depthTex =
+    attachment_mgr_.addAttachment(Framebuffer::Attachment::kDepth, depth_tex_);
+    attachment_mgr_.addAttachment(Framebuffer::Attachment::kStencil, depth_tex_);
+  } else if (default_do_depth_test_) {
+    depth_tex_ =
         createFboTexture2d(ResourceTrackingString("QueryFramebuffer Temporary Depth"),
-                           rsrcMgr,
+                           rsrc_mgr,
                            FboAttachment::Depth,
                            compositor->getWidth(),
                            compositor->getHeight(),
                            compositor->getNumSamples());
-    _attachmentMgr.addAttachment(Framebuffer::Attachment::kDepth, _depthTex);
+    attachment_mgr_.addAttachment(Framebuffer::Attachment::kDepth, depth_tex_);
   }
 
-  _fbo = rsrcMgr.createFramebuffer("QueryFramebuffer (Compositor)", _attachmentMgr);
+  fbo_ = rsrc_mgr.createFramebuffer("QueryFramebuffer (Compositor)", attachment_mgr_);
+
+  initialized_ = true;
 }
 
-void QueryFramebuffer::_destroy() {
-  CHECK(_fbo);
-  auto& rsrcMgr = _fbo->getDeviceContext().getResourceManager();
+void QueryFramebuffer::destroy() {
+  auto& rsrcMgr = device_ctx_.getResourceManager();
 
   // destroy FBO
-  rsrcMgr.destroyFramebuffer(_fbo);
-  _fbo = nullptr;
+  if (fbo_) {
+    rsrcMgr.destroyFramebuffer(fbo_);
+    fbo_ = nullptr;
+  }
 
   // destroy mandatory FBO textures
-  CHECK(_rgbaTex);
-  rsrcMgr.destroyTexture2d(_rgbaTex);
-  _rgbaTex = nullptr;
+  if (rgba_tex_) {
+    rsrcMgr.destroyTexture2d(rgba_tex_);
+    rgba_tex_ = nullptr;
+  }
 
   // destroy optional FBO textures
-  if (_idTex1A) {
-    rsrcMgr.destroyTexture2d(_idTex1A);
-    _idTex1A = nullptr;
+  if (id1A_tex_) {
+    rsrcMgr.destroyTexture2d(id1A_tex_);
+    id1A_tex_ = nullptr;
   }
-  if (_idTex1B) {
-    rsrcMgr.destroyTexture2d(_idTex1B);
-    _idTex1B = nullptr;
+  if (id1B_tex_) {
+    rsrcMgr.destroyTexture2d(id1B_tex_);
+    id1B_tex_ = nullptr;
   }
-  if (_idTex2) {
-    rsrcMgr.destroyTexture2d(_idTex2);
-    _idTex2 = nullptr;
+  if (id2_tex_) {
+    rsrcMgr.destroyTexture2d(id2_tex_);
+    id2_tex_ = nullptr;
   }
-  if (_depthTex) {
-    rsrcMgr.destroyTexture2d(_depthTex);
-    _depthTex = nullptr;
+  if (depth_tex_) {
+    rsrcMgr.destroyTexture2d(depth_tex_);
+    depth_tex_ = nullptr;
   }
+
+  initialized_ = false;
 }
 
 void QueryFramebuffer::resize(int32_t width, int32_t height) {
-  CHECK(_fbo);
-  _fbo->resize(width, height);
+  if (!initialized_) {
+    init(width, height);
+    CHECK(initialized_);
+  } else {
+    CHECK(fbo_);
+    fbo_->resize(width, height);
+  }
 }
 
 uint32_t QueryFramebuffer::getWidth() const {
-  return _fbo->getWidth();
+  if (!initialized_) {
+    return 1;
+  }
+  return fbo_->getWidth();
 }
 
 uint32_t QueryFramebuffer::getHeight() const {
-  return _fbo->getHeight();
+  if (!initialized_) {
+    return 1;
+  }
+  return fbo_->getHeight();
 }
 
 uint32_t QueryFramebuffer::getNumSamples() const {
-  return _fbo->getNumSamples();
+  return num_samples_;
 }
 
-void QueryFramebuffer::setHitTest(bool doHitTest) {
-  if (doHitTest) {
-    RUNTIME_EX_ASSERT(_defaultDoHitTest,
+void QueryFramebuffer::setHitTest(bool do_hit_test) {
+  if (do_hit_test) {
+    RUNTIME_EX_ASSERT(default_do_hit_test_,
                       "Cannot activate hit testing for query framebuffer that wasn't "
                       "initialized for hit-testing.");
   }
-  _doHitTest = doHitTest;
+  do_hit_test_ = do_hit_test;
 }
 
-void QueryFramebuffer::setDepthTest(bool doDepthTest) {
-  if (doDepthTest) {
-    RUNTIME_EX_ASSERT(_defaultDoDepthTest,
+void QueryFramebuffer::setDepthTest(bool do_depth_test) {
+  if (do_depth_test) {
+    RUNTIME_EX_ASSERT(default_do_depth_test_,
                       "Cannot activate depth testing for query framebuffer that wasn't "
                       "initialized for depth-testing.");
   }
-  _doDepthTest = doDepthTest;
+  do_depth_test_ = do_depth_test;
 }
 
-const DeviceContext& QueryFramebuffer::getDeviceContext() {
-  return _fbo->getDeviceContext();
+const DeviceContext& QueryFramebuffer::getDeviceContext() const {
+  return device_ctx_;
 }
 
 Texture2d* QueryFramebuffer::getTexture2d(FboAttachment texType) const {
+  CHECK(initialized_);
   switch (texType) {
     case FboAttachment::Color:
-      return _rgbaTex;
+      return rgba_tex_;
     case FboAttachment::ID1A:
-      return _idTex1A;
+      return id1A_tex_;
     case FboAttachment::ID1B:
-      return _idTex1B;
+      return id1B_tex_;
     case FboAttachment::ID2:
-      return _idTex2;
+      return id2_tex_;
     case FboAttachment::Depth:
     case FboAttachment::Depth_And_Stencil:
-      return _depthTex;
+      return depth_tex_;
     default:
       CHECK(false);
   }
@@ -342,23 +362,23 @@ QueryFramebuffer::_getEnabledDisabledAttachments() const {
   Framebuffer::AttachmentVector enableAttachments = {};
   Framebuffer::AttachmentVector disableAttachments = {};
 
-  if (_doHitTest) {
+  if (do_hit_test_) {
     enableAttachments.push_back(Framebuffer::Attachment::kColor1);
-    if (_idTex1B) {
+    if (id1B_tex_) {
       enableAttachments.push_back(Framebuffer::Attachment::kColor2);
     } else {
       disableAttachments.push_back(Framebuffer::Attachment::kColor2);
     }
     enableAttachments.push_back(Framebuffer::Attachment::kColor3);
-  } else if (_defaultDoHitTest) {
+  } else if (default_do_hit_test_) {
     disableAttachments.push_back(Framebuffer::Attachment::kColor1);
     disableAttachments.push_back(Framebuffer::Attachment::kColor2);
     disableAttachments.push_back(Framebuffer::Attachment::kColor3);
   }
 
-  if (_doDepthTest) {
+  if (do_depth_test_) {
     enableAttachments.push_back(Framebuffer::Attachment::kDepth);
-  } else if (_defaultDoDepthTest) {
+  } else if (default_do_depth_test_) {
     disableAttachments.push_back(Framebuffer::Attachment::kDepth);
   }
 
@@ -366,163 +386,186 @@ QueryFramebuffer::_getEnabledDisabledAttachments() const {
 }
 
 void QueryFramebuffer::bind() {
-  auto glContext = OpenGLContext::getGLFromDevice(getDeviceContext());
-  glContext->bindFramebuffer(_fbo);
+  CHECK(initialized_);
+  auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
+  gl_context->bindFramebuffer(fbo_);
 
   auto attachments = _getEnabledDisabledAttachments();
-  _fbo->getAttachmentManager().enableAttachments(attachments.first);
-  _fbo->getAttachmentManager().disableAttachments(attachments.second);
-  _fbo->activateEnabledAttachmentsForDrawing();
+  fbo_->getAttachmentManager().enableAttachments(attachments.first);
+  fbo_->getAttachmentManager().disableAttachments(attachments.second);
+  fbo_->activateEnabledAttachmentsForDrawing();
 }
 
-std::shared_ptr<uint8_t> QueryFramebuffer::readColorBuffer(uint32_t startx,
-                                                           uint32_t starty,
+std::shared_ptr<uint8_t> QueryFramebuffer::readColorBuffer(uint32_t start_x,
+                                                           uint32_t start_y,
                                                            int32_t width,
                                                            int32_t height) {
-  uint32_t myWidth = getWidth();
-  uint32_t myHeight = getHeight();
+  CHECK(initialized_);
+  uint32_t my_width = getWidth();
+  uint32_t my_height = getHeight();
 
   if (width < 0) {
-    width = static_cast<int32_t>(myWidth);
+    width = static_cast<int32_t>(my_width);
   }
 
   if (height < 0) {
-    height = static_cast<int32_t>(myHeight);
+    height = static_cast<int32_t>(my_height);
   }
 
-  uint32_t widthToUse, heightToUse;
-  if (clampWidthAndHeightToSrc(
-          startx, starty, width, height, myWidth, myHeight, widthToUse, heightToUse)) {
-    LOG(WARNING) << "QueryFramebuffer: bounds of the pixels to read ((x, y) = (" << startx
-                 << ", " << starty << "), width = " << width << ", height = " << height
-                 << ") extend beyond the bounds of the framebuffer (width = " << myWidth
-                 << ", height = " << myHeight
+  uint32_t width_to_use, height_to_use;
+  if (clampWidthAndHeightToSrc(start_x,
+                               start_y,
+                               width,
+                               height,
+                               my_width,
+                               my_height,
+                               width_to_use,
+                               height_to_use)) {
+    LOG(WARNING) << "QueryFramebuffer: bounds of the pixels to read ((x, y) = ("
+                 << start_x << ", " << start_y << "), width = " << width
+                 << ", height = " << height
+                 << ") extend beyond the bounds of the framebuffer (width = " << my_width
+                 << ", height = " << my_height
                  << "). Only pixels within the bounds will be read. The rest will be "
                     "initialized to (0,0,0,0).";
   }
 
   std::shared_ptr<uint8_t> pixels(new uint8_t[width * height * 4],
                                   std::default_delete<uint8_t[]>());
-  uint8_t* rawPixels = pixels.get();
-  std::memset(rawPixels, 0, width * height * 4);
+  uint8_t* raw_pixels = pixels.get();
+  std::memset(raw_pixels, 0, width * height * 4);
 
-  if (widthToUse > 0 && heightToUse > 0) {
-    auto glFbo = static_cast<GfxDriver::GL::GLFramebuffer*>(_fbo);
-    glFbo->readPixels(Framebuffer::Attachment::kColor0,
-                      startx,
-                      starty,
-                      widthToUse,
-                      heightToUse,
-                      PixelFormat::kRGBA8,
-                      rawPixels);
+  if (width_to_use > 0 && height_to_use > 0) {
+    auto gl_fbo = static_cast<GfxDriver::GL::GLFramebuffer*>(fbo_);
+    gl_fbo->readPixels(Framebuffer::Attachment::kColor0,
+                       start_x,
+                       start_y,
+                       width_to_use,
+                       height_to_use,
+                       PixelFormat::kRGBA8,
+                       raw_pixels);
   }
 
   return pixels;
 }
 
 QueryFramebuffer::RowIdPtr QueryFramebuffer::readRowIdBuffer(
-    const bool leastSignificantBits,
-    uint32_t startx,
-    uint32_t starty,
+    const bool least_significant_bits,
+    uint32_t start_x,
+    uint32_t start_y,
     int32_t width,
     int32_t height) {
-  RUNTIME_EX_ASSERT(_defaultDoHitTest,
+  CHECK(initialized_);
+  RUNTIME_EX_ASSERT(default_do_hit_test_,
                     "QueryFramebuffer: The framebuffer was not setup for hit-testing. "
                     "Cannot read row IDs.");
 
-  LOG_IF(WARNING, !_doHitTest)
+  LOG_IF(WARNING, !do_hit_test_)
       << "Requesting to read row ids from a framebuffer with hit-testing disabled";
 
-  uint32_t myWidth = getWidth();
-  uint32_t myHeight = getHeight();
+  uint32_t my_width = getWidth();
+  uint32_t my_height = getHeight();
 
   if (width < 0) {
-    width = static_cast<int32_t>(myWidth);
+    width = static_cast<int32_t>(my_width);
   }
 
   if (height < 0) {
-    height = static_cast<int32_t>(myHeight);
+    height = static_cast<int32_t>(my_height);
   }
 
   RowIdPtr pixels;
-  if ((leastSignificantBits || _idTex1B)) {
-    uint32_t widthToUse, heightToUse;
-    if (clampWidthAndHeightToSrc(
-            startx, starty, width, height, myWidth, myHeight, widthToUse, heightToUse)) {
+  if ((least_significant_bits || id1B_tex_)) {
+    uint32_t width_to_use, height_to_use;
+    if (clampWidthAndHeightToSrc(start_x,
+                                 start_y,
+                                 width,
+                                 height,
+                                 my_width,
+                                 my_height,
+                                 width_to_use,
+                                 height_to_use)) {
       LOG(WARNING) << "QueryFramebuffer: bounds of the row ids to read ((x, y) = ("
-                   << startx << ", " << starty << "), width = " << width
+                   << start_x << ", " << start_y << "), width = " << width
                    << ", height = " << height
-                   << ") extend beyond the bounds of the framebuffer (width = " << myWidth
-                   << ", height = " << myHeight
+                   << ") extend beyond the bounds of the framebuffer (width = "
+                   << my_width << ", height = " << my_height
                    << "). Only pixels within the bounds will be read. The rest will be "
                       "initialized to 0.";
     }
 
     pixels.reset(new uint32_t[width * height], std::default_delete<uint32_t[]>());
-    auto rawPixels = pixels.get();
-    std::memset(rawPixels, 0, width * height * 4);
-    if (widthToUse > 0 && heightToUse > 0) {
-      auto glFbo = static_cast<GfxDriver::GL::GLFramebuffer*>(_fbo);
-      glFbo->readPixels((leastSignificantBits ? Framebuffer::Attachment::kColor1
-                                              : Framebuffer::Attachment::kColor2),
-                        startx,
-                        starty,
-                        widthToUse,
-                        heightToUse,
-                        PixelFormat::kR32UI,
-                        rawPixels);
+    auto raw_pixels = pixels.get();
+    std::memset(raw_pixels, 0, width * height * 4);
+    if (width_to_use > 0 && height_to_use > 0) {
+      auto gl_fbo = static_cast<GfxDriver::GL::GLFramebuffer*>(fbo_);
+      gl_fbo->readPixels((least_significant_bits ? Framebuffer::Attachment::kColor1
+                                                 : Framebuffer::Attachment::kColor2),
+                         start_x,
+                         start_y,
+                         width_to_use,
+                         height_to_use,
+                         PixelFormat::kR32UI,
+                         raw_pixels);
     }
   }
 
   return pixels;
 }
 
-QueryFramebuffer::TableIdPtr QueryFramebuffer::readTableIdBuffer(uint32_t startx,
-                                                                 uint32_t starty,
+QueryFramebuffer::TableIdPtr QueryFramebuffer::readTableIdBuffer(uint32_t start_x,
+                                                                 uint32_t start_y,
                                                                  int32_t width,
                                                                  int32_t height) {
-  RUNTIME_EX_ASSERT(_defaultDoHitTest,
+  CHECK(initialized_);
+  RUNTIME_EX_ASSERT(default_do_hit_test_,
                     "QueryFramebuffer: The framebuffer was not setup for hit-testing. "
                     "Cannot read table IDs.");
 
-  LOG_IF(WARNING, !_doHitTest)
+  LOG_IF(WARNING, !do_hit_test_)
       << "Requesting to read table ids from a framebuffer with hit-testing disabled";
 
-  uint32_t myWidth = getWidth();
-  uint32_t myHeight = getHeight();
+  uint32_t my_width = getWidth();
+  uint32_t my_height = getHeight();
 
   if (width < 0) {
-    width = static_cast<int32_t>(myWidth);
+    width = static_cast<int32_t>(my_width);
   }
 
   if (height < 0) {
-    height = static_cast<int32_t>(myHeight);
+    height = static_cast<int32_t>(my_height);
   }
 
-  uint32_t widthToUse, heightToUse;
-  if (clampWidthAndHeightToSrc(
-          startx, starty, width, height, myWidth, myHeight, widthToUse, heightToUse)) {
+  uint32_t width_to_use, height_to_use;
+  if (clampWidthAndHeightToSrc(start_x,
+                               start_y,
+                               width,
+                               height,
+                               my_width,
+                               my_height,
+                               width_to_use,
+                               height_to_use)) {
     LOG(WARNING) << "QueryFramebuffer: bounds of the table ids to read ((x, y) = ("
-                 << startx << ", " << starty << "), width = " << width
+                 << start_x << ", " << start_y << "), width = " << width
                  << ", height = " << height
-                 << ") extend beyond the bounds of the framebuffer (width = " << myWidth
-                 << ", height = " << myHeight
+                 << ") extend beyond the bounds of the framebuffer (width = " << my_width
+                 << ", height = " << my_height
                  << "). Only pixels within the bounds will be read. The rest will be "
                     "initialized to 0.";
   }
 
   TableIdPtr pixels(new int32_t[width * height], std::default_delete<int32_t[]>());
-  auto rawPixels = pixels.get();
-  std::memset(rawPixels, 0, width * height * 4);
-  if (widthToUse > 0 && heightToUse > 0) {
-    auto glFbo = static_cast<GfxDriver::GL::GLFramebuffer*>(_fbo);
-    glFbo->readPixels(Framebuffer::Attachment::kColor3,
-                      startx,
-                      starty,
-                      widthToUse,
-                      heightToUse,
-                      PixelFormat::kR32I,
-                      rawPixels);
+  auto raw_pixels = pixels.get();
+  std::memset(raw_pixels, 0, width * height * 4);
+  if (width_to_use > 0 && height_to_use > 0) {
+    auto gl_fbo = static_cast<GfxDriver::GL::GLFramebuffer*>(fbo_);
+    gl_fbo->readPixels(Framebuffer::Attachment::kColor3,
+                       start_x,
+                       start_y,
+                       width_to_use,
+                       height_to_use,
+                       PixelFormat::kR32I,
+                       raw_pixels);
   }
 
   return pixels;
@@ -533,256 +576,273 @@ QueryFramebuffer::IdBufferTuple QueryFramebuffer::readIdBuffers(int32_t width,
   // TODO(scb): lots of redundant checks going through these 3 functions, but that's
   // cleanup for later. This at least pulls the 3 calls into this class instead of having
   // them scattered in several places in QueryRenderer.cpp
+  CHECK(initialized_);
   return {readRowIdBuffer(true, 0, 0, width, height),
           readRowIdBuffer(false, 0, 0, width, height),
           readTableIdBuffer(0, 0, width, height)};
 }
 
-std::shared_ptr<float> QueryFramebuffer::readDepthBuffer(uint32_t startx,
-                                                         uint32_t starty,
+std::shared_ptr<float> QueryFramebuffer::readDepthBuffer(uint32_t start_x,
+                                                         uint32_t start_y,
                                                          int32_t width,
                                                          int32_t height) {
-  RUNTIME_EX_ASSERT(_defaultDoDepthTest,
+  CHECK(initialized_);
+  RUNTIME_EX_ASSERT(default_do_depth_test_,
                     "QueryFramebuffer: The framebuffer was not setup for depth testing. "
                     "Cannot read the depth buffer.");
 
-  LOG_IF(WARNING, !_doDepthTest)
+  LOG_IF(WARNING, !do_depth_test_)
       << "Requesting to read depth values from a framebuffer with depth-testing disabled";
 
-  uint32_t myWidth = getWidth();
-  uint32_t myHeight = getHeight();
+  uint32_t my_width = getWidth();
+  uint32_t my_height = getHeight();
 
   if (width < 0) {
-    width = static_cast<int32_t>(myWidth);
+    width = static_cast<int32_t>(my_width);
   }
 
   if (height < 0) {
-    height = static_cast<int32_t>(myHeight);
+    height = static_cast<int32_t>(my_height);
   }
 
-  uint32_t widthToUse, heightToUse;
-  if (clampWidthAndHeightToSrc(
-          startx, starty, width, height, myWidth, myHeight, widthToUse, heightToUse)) {
+  uint32_t width_to_use, height_to_use;
+  if (clampWidthAndHeightToSrc(start_x,
+                               start_y,
+                               width,
+                               height,
+                               my_width,
+                               my_height,
+                               width_to_use,
+                               height_to_use)) {
     LOG(WARNING) << "QueryFramebuffer: bounds of the depth buffer to read ((x, y) = ("
-                 << startx << ", " << starty << "), width = " << width
+                 << start_x << ", " << start_y << "), width = " << width
                  << ", height = " << height
-                 << ") extend beyond the bounds of the framebuffer (width = " << myWidth
-                 << ", height = " << myHeight
+                 << ") extend beyond the bounds of the framebuffer (width = " << my_width
+                 << ", height = " << my_height
                  << "). Only pixels within the bounds will be read. The rest will be "
                     "initialized to 0.";
   }
 
   std::shared_ptr<float> pixels(new float[width * height],
                                 std::default_delete<float[]>());
-  auto rawPixels = pixels.get();
-  std::memset(rawPixels, 0, width * height * sizeof(float));
-  if (widthToUse > 0 && heightToUse > 0) {
-    auto glFbo = static_cast<GfxDriver::GL::GLFramebuffer*>(_fbo);
+  auto raw_pixels = pixels.get();
+  std::memset(raw_pixels, 0, width * height * sizeof(float));
+  if (width_to_use > 0 && height_to_use > 0) {
+    auto glFbo = static_cast<GfxDriver::GL::GLFramebuffer*>(fbo_);
     glFbo->readPixels(Framebuffer::Attachment::kDepth,
-                      startx,
-                      starty,
-                      widthToUse,
-                      heightToUse,
+                      start_x,
+                      start_y,
+                      width_to_use,
+                      height_to_use,
                       PixelFormat::kDepth32F,
-                      rawPixels);
+                      raw_pixels);
   }
 
   return pixels;
 }
 
-void QueryFramebuffer::blitToFramebuffer(QueryFramebuffer& dstFbo,
-                                         const uint32_t startx,
-                                         const uint32_t starty,
+void QueryFramebuffer::blitToFramebuffer(QueryFramebuffer& dst_fbo,
+                                         const uint32_t start_x,
+                                         const uint32_t start_y,
                                          const uint32_t width,
                                          const uint32_t height,
-                                         const bool doColor,
-                                         const bool doHit,
-                                         const bool doDepth) {
-  CHECK(dstFbo.getDeviceContext().getGpuId() == getDeviceContext().getGpuId());
-  uint32_t myWidth = getWidth();
-  uint32_t myHeight = getHeight();
+                                         const bool do_color,
+                                         const bool do_hit,
+                                         const bool do_depth) {
+  CHECK(initialized_);
+  CHECK(dst_fbo.getDeviceContext().getGpuId() == device_ctx_.getGpuId());
+  uint32_t my_width = getWidth();
+  uint32_t my_height = getHeight();
 
-  CHECK(myWidth == dstFbo.getWidth() && myHeight == dstFbo.getHeight());
+  CHECK(my_width == dst_fbo.getWidth() && my_height == dst_fbo.getHeight());
 
-  auto glFbo = static_cast<GfxDriver::GL::GLFramebuffer*>(_fbo);
+  auto gl_fbo = static_cast<GfxDriver::GL::GLFramebuffer*>(fbo_);
 
-  if (doColor) {
-    glFbo->blitToFramebuffer(*(dstFbo.getFramebuffer()),
-                             Framebuffer::Attachment::kColor0,
-                             startx,
-                             starty,
-                             width,
-                             height,
-                             Framebuffer::Attachment::kColor0,
-                             startx,
-                             starty,
-                             width,
-                             height,
-                             SamplerFilterMode::kNearest);
+  if (do_color) {
+    gl_fbo->blitToFramebuffer(*(dst_fbo.getFramebuffer()),
+                              Framebuffer::Attachment::kColor0,
+                              start_x,
+                              start_y,
+                              width,
+                              height,
+                              Framebuffer::Attachment::kColor0,
+                              start_x,
+                              start_y,
+                              width,
+                              height,
+                              SamplerFilterMode::kNearest);
   }
 
-  if (_doHitTest && doHit && dstFbo.doHitTest()) {
-    glFbo->blitToFramebuffer(*(dstFbo.getFramebuffer()),
-                             Framebuffer::Attachment::kColor1,
-                             startx,
-                             starty,
-                             width,
-                             height,
-                             Framebuffer::Attachment::kColor1,
-                             startx,
-                             starty,
-                             width,
-                             height,
-                             SamplerFilterMode::kNearest);
+  if (do_hit_test_ && do_hit && dst_fbo.doHitTest()) {
+    gl_fbo->blitToFramebuffer(*(dst_fbo.getFramebuffer()),
+                              Framebuffer::Attachment::kColor1,
+                              start_x,
+                              start_y,
+                              width,
+                              height,
+                              Framebuffer::Attachment::kColor1,
+                              start_x,
+                              start_y,
+                              width,
+                              height,
+                              SamplerFilterMode::kNearest);
 
-    if (_idTex1B) {
-      glFbo->blitToFramebuffer(*(dstFbo.getFramebuffer()),
-                               Framebuffer::Attachment::kColor2,
-                               startx,
-                               starty,
-                               width,
-                               height,
-                               Framebuffer::Attachment::kColor2,
-                               startx,
-                               starty,
-                               width,
-                               height,
-                               SamplerFilterMode::kNearest);
+    if (id1B_tex_) {
+      gl_fbo->blitToFramebuffer(*(dst_fbo.getFramebuffer()),
+                                Framebuffer::Attachment::kColor2,
+                                start_x,
+                                start_y,
+                                width,
+                                height,
+                                Framebuffer::Attachment::kColor2,
+                                start_x,
+                                start_y,
+                                width,
+                                height,
+                                SamplerFilterMode::kNearest);
     }
 
-    glFbo->blitToFramebuffer(*(dstFbo.getFramebuffer()),
-                             Framebuffer::Attachment::kColor3,
-                             startx,
-                             starty,
-                             width,
-                             height,
-                             Framebuffer::Attachment::kColor3,
-                             startx,
-                             starty,
-                             width,
-                             height,
-                             SamplerFilterMode::kNearest);
+    gl_fbo->blitToFramebuffer(*(dst_fbo.getFramebuffer()),
+                              Framebuffer::Attachment::kColor3,
+                              start_x,
+                              start_y,
+                              width,
+                              height,
+                              Framebuffer::Attachment::kColor3,
+                              start_x,
+                              start_y,
+                              width,
+                              height,
+                              SamplerFilterMode::kNearest);
   }
 
-  if (_doDepthTest && doDepth && dstFbo.doDepthTest()) {
-    glFbo->blitToFramebuffer(*(dstFbo.getFramebuffer()),
-                             Framebuffer::Attachment::kDepth,
-                             startx,
-                             starty,
-                             width,
-                             height,
-                             Framebuffer::Attachment::kDepth,
-                             startx,
-                             starty,
-                             width,
-                             height,
-                             SamplerFilterMode::kNearest);
+  if (do_depth_test_ && do_depth && dst_fbo.doDepthTest()) {
+    gl_fbo->blitToFramebuffer(*(dst_fbo.getFramebuffer()),
+                              Framebuffer::Attachment::kDepth,
+                              start_x,
+                              start_y,
+                              width,
+                              height,
+                              Framebuffer::Attachment::kDepth,
+                              start_x,
+                              start_y,
+                              width,
+                              height,
+                              SamplerFilterMode::kNearest);
   }
 }
 
 void QueryFramebuffer::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
-                                            const bool leastSignificantBits) {
+                                            const bool least_significant_bits) {
+  CHECK(initialized_);
   RUNTIME_EX_ASSERT(pbo != nullptr,
                     "Pbo is empty. Cannot copy pixels to an undefined pbo.");
 
-  RUNTIME_EX_ASSERT((leastSignificantBits && _idTex1A != nullptr) ||
-                        (!leastSignificantBits && _idTex1B),
+  RUNTIME_EX_ASSERT((least_significant_bits && id1A_tex_ != nullptr) ||
+                        (!least_significant_bits && id1B_tex_),
                     "QueryFramebuffer: The framebuffer was not setup for an ID map. "
                     "Cannot copy ID map to pixel buffer object.");
 
-  uint32_t myWidth = getWidth();
-  uint32_t myHeight = getHeight();
+  uint32_t my_width = getWidth();
+  uint32_t my_height = getHeight();
 
-  uint32_t pboWidth = pbo->getWidth();
-  uint32_t pboHeight = pbo->getHeight();
+  uint32_t pbo_width = pbo->getWidth();
+  uint32_t pbo_height = pbo->getHeight();
 
-  RUNTIME_EX_ASSERT(pboWidth <= myWidth && pboHeight <= myHeight,
+  RUNTIME_EX_ASSERT(pbo_width <= my_width && pbo_height <= my_height,
                     "The pbo for the idmap is too big for the framebuffer. It is " +
-                        std::to_string(pboWidth) + "x" + std::to_string(pboHeight) +
-                        " and the fbo is " + std::to_string(myWidth) + "x" +
-                        std::to_string(myHeight) +
+                        std::to_string(pbo_width) + "x" + std::to_string(pbo_height) +
+                        " and the fbo is " + std::to_string(my_width) + "x" +
+                        std::to_string(my_height) +
                         ". The pbo size needs to be <= the fbo size.");
 
   // TODO(croot): should we initialize the buffer to something? Like all 0s beforehand?
   // If so, see glClearBufferData()/glClearBufferSubData()
-  CHECK(myWidth > 0 && myHeight > 0);
+  CHECK(my_width > 0 && my_height > 0);
 
-  auto glContext = OpenGLContext::getGLFromDevice(getDeviceContext());
-  glContext->bindWritePixelBuffer(pbo->getPixelBuffer2d());
-  auto glFbo = static_cast<GfxDriver::GL::GLFramebuffer*>(_fbo);
-  glFbo->copyPixelsToBoundPixelBuffer(
-      (leastSignificantBits ? Framebuffer::Attachment::kColor1
-                            : Framebuffer::Attachment::kColor2),
+  auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
+  gl_context->bindWritePixelBuffer(pbo->getPixelBuffer2d());
+  auto gl_fbo = static_cast<GfxDriver::GL::GLFramebuffer*>(fbo_);
+  gl_fbo->copyPixelsToBoundPixelBuffer(
+      (least_significant_bits ? Framebuffer::Attachment::kColor1
+                              : Framebuffer::Attachment::kColor2),
       0,
       0,
-      pboWidth,
-      pboHeight,
+      pbo_width,
+      pbo_height,
       0,
       PixelFormat::kR32UI);
-  glContext->bindWritePixelBuffer(nullptr);
+  gl_context->bindWritePixelBuffer(nullptr);
 }
 
 void QueryFramebuffer::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo) {
+  CHECK(initialized_);
   RUNTIME_EX_ASSERT(pbo != nullptr,
                     "Pbo is empty. Cannot copy pixels to an undefined pbo.");
 
-  RUNTIME_EX_ASSERT(_idTex2 != nullptr,
+  RUNTIME_EX_ASSERT(id2_tex_ != nullptr,
                     "QueryFramebuffer: The framebuffer was not setup for an ID map. "
                     "Cannot copy ID map to pixel buffer object.");
 
-  uint32_t myWidth = getWidth();
-  uint32_t myHeight = getHeight();
+  uint32_t my_width = getWidth();
+  uint32_t my_height = getHeight();
 
-  uint32_t pboWidth = pbo->getWidth();
-  uint32_t pboHeight = pbo->getHeight();
+  uint32_t pbo_width = pbo->getWidth();
+  uint32_t pbo_height = pbo->getHeight();
 
-  RUNTIME_EX_ASSERT(pboWidth <= myWidth && pboHeight <= myHeight,
+  RUNTIME_EX_ASSERT(pbo_width <= my_width && pbo_height <= my_height,
                     "The pbo for the idmap is too big for the framebuffer. It is " +
-                        std::to_string(pboWidth) + "x" + std::to_string(pboHeight) +
-                        " and the fbo is " + std::to_string(myWidth) + "x" +
-                        std::to_string(myHeight) +
+                        std::to_string(pbo_width) + "x" + std::to_string(pbo_height) +
+                        " and the fbo is " + std::to_string(my_width) + "x" +
+                        std::to_string(my_height) +
                         ". The pbo size needs to be <= the fbo size.");
 
   // TODO(croot): should we initialize the buffer to something? Like all 0s beforehand?
   // If so, see glClearBufferData()/glClearBufferSubData()
-  CHECK(myWidth > 0 && myHeight > 0);
+  CHECK(my_width > 0 && my_height > 0);
 
-  auto glContext = OpenGLContext::getGLFromDevice(getDeviceContext());
-  glContext->bindWritePixelBuffer(pbo->getPixelBuffer2d());
-  auto glFbo = static_cast<GfxDriver::GL::GLFramebuffer*>(_fbo);
-  glFbo->copyPixelsToBoundPixelBuffer(
-      Framebuffer::Attachment::kColor3, 0, 0, pboWidth, pboHeight, 0, PixelFormat::kR32I);
-  glContext->bindWritePixelBuffer(nullptr);
+  auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
+  gl_context->bindWritePixelBuffer(pbo->getPixelBuffer2d());
+  auto gl_fbo = static_cast<GfxDriver::GL::GLFramebuffer*>(fbo_);
+  gl_fbo->copyPixelsToBoundPixelBuffer(Framebuffer::Attachment::kColor3,
+                                       0,
+                                       0,
+                                       pbo_width,
+                                       pbo_height,
+                                       0,
+                                       PixelFormat::kR32I);
+  gl_context->bindWritePixelBuffer(nullptr);
 }
 
-Texture2d* QueryFramebuffer::createFboTexture2d(const std::string& resourceTrackingString,
-                                                ResourceManager& rsrcMgr,
-                                                FboAttachment texType,
-                                                uint32_t width,
-                                                uint32_t height,
-                                                uint32_t numSamples) {
-  switch (texType) {
+Texture2d* QueryFramebuffer::createFboTexture2d(
+    const std::string& resource_tracking_string,
+    ResourceManager& rsrc_mgr,
+    FboAttachment tex_type,
+    uint32_t width,
+    uint32_t height,
+    uint32_t num_samples) {
+  switch (tex_type) {
     case FboAttachment::Color:
-      return rsrcMgr.createTexture2d(
-          resourceTrackingString, width, height, PixelFormat::kRGBA8, numSamples);
+      return rsrc_mgr.createTexture2d(
+          resource_tracking_string, width, height, PixelFormat::kRGBA8, num_samples);
     case FboAttachment::ID1A:
     case FboAttachment::ID1B:
-      return rsrcMgr.createTexture2d(
-          resourceTrackingString, width, height, PixelFormat::kR32UI, numSamples);
+      return rsrc_mgr.createTexture2d(
+          resource_tracking_string, width, height, PixelFormat::kR32UI, num_samples);
     case FboAttachment::ID2:
       // The ID2_BUFFER is used to store the table-id of the id stored in ID_BUFFER.
       // We need the table id hit-testing in multi-layer rendering.
-      return rsrcMgr.createTexture2d(
-          resourceTrackingString, width, height, PixelFormat::kR32I, numSamples);
+      return rsrc_mgr.createTexture2d(
+          resource_tracking_string, width, height, PixelFormat::kR32I, num_samples);
     case FboAttachment::Depth:
-      return rsrcMgr.createTexture2d(
-          resourceTrackingString, width, height, PixelFormat::kDepth32F, numSamples);
+      return rsrc_mgr.createTexture2d(
+          resource_tracking_string, width, height, PixelFormat::kDepth32F, num_samples);
     case FboAttachment::Depth_And_Stencil:
-      return rsrcMgr.createTexture2d(resourceTrackingString,
-                                     width,
-                                     height,
-                                     PixelFormat::kDepth32FStencil8,
-                                     numSamples);
+      return rsrc_mgr.createTexture2d(resource_tracking_string,
+                                      width,
+                                      height,
+                                      PixelFormat::kDepth32FStencil8,
+                                      num_samples);
     default:
       CHECK(false);
   }

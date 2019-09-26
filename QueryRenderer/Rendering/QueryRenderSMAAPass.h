@@ -1,19 +1,13 @@
-#ifndef QUERYRENDERER_QUERYRENDERSMAA_H_
-#define QUERYRENDERER_QUERYRENDERSMAA_H_
+#pragma once
 
-#include <GfxDriver/Drivers/GL/Resources/Types.h>
-#include <GfxDriver/Drivers/GL/Types.h>
-#include <GfxDriver/Resources/AttachmentManager.h>
-#include <GfxDriver/ShaderCompiler/Types.h>
 #include <vector>
 
-namespace QueryRenderer {
+#include "GfxDriver/Drivers/GL/Resources/Types.h"
+#include "GfxDriver/Drivers/GL/Types.h"
+#include "GfxDriver/Resources/AttachmentManager.h"
+#include "GfxDriver/ShaderCompiler/Types.h"
 
-using GfxDriver::AttachmentManager;
-using GfxDriver::DeviceContext;
-using GfxDriver::Framebuffer;
-using GfxDriver::ShaderManager;
-using GfxDriver::Texture2d;
+namespace QueryRenderer {
 
 class QueryRenderSMAAPass {
  public:
@@ -21,74 +15,74 @@ class QueryRenderSMAAPass {
   enum class SMAAEdgeDetectionType { kLuma, kColor, kDepth };
 
   QueryRenderSMAAPass(
-      const DeviceContext& deviceContext,
-      const ShaderManager& shaderMgr,
-      const size_t width,
-      const size_t height,
-      const size_t numSamples = 1,
-      SMAAQualityPreset qualityPreset = SMAAQualityPreset::kHigh,
-      SMAAEdgeDetectionType edgeDetectType = SMAAEdgeDetectionType::kColor);
+      const GfxDriver::DeviceContext& device_ctx,
+      const GfxDriver::ShaderManager& shader_mgr,
+      const size_t num_samples = 1,
+      SMAAQualityPreset quality_preset = SMAAQualityPreset::kHigh,
+      SMAAEdgeDetectionType edge_detect_yype = SMAAEdgeDetectionType::kColor);
   ~QueryRenderSMAAPass();
   size_t getWidth() const;
   size_t getHeight() const;
-  inline size_t getNumSamples() const { return _numSamples; }
-  const std::vector<Texture2d*>& getSeparateMSTextures() const { return _separateMSTexs; }
+  inline size_t getNumSamples() const { return num_samples_; }
+  const std::vector<GfxDriver::Texture2d*>& getSeparateMSTextures() const {
+    return separate_ms_texs_;
+  }
 
   void resize(size_t width, size_t height);
 
   void runPass(size_t width,
                size_t height,
                const GfxDriver::DeviceContext& deviceContext,
-               Framebuffer* inputFbo,
-               Framebuffer* outputFbo,
+               GfxDriver::Framebuffer* inputFbo,
+               GfxDriver::Framebuffer* outputFbo,
                const bool clearOutputFbo = true);
 
   void runSeparateMSPass(size_t width,
                          size_t height,
-                         ::GfxDriver::GL::OpenGLContext* glContext,
-                         Framebuffer* inputFbo);
+                         const GfxDriver::DeviceContext& device_ctx,
+                         GfxDriver::Framebuffer* inputFbo);
 
-  Framebuffer* getEdgeDetectionFBO() const { return _edgeDetectionFbo; }
-  Framebuffer* getBlendingWeightFBO() const { return _blendingWeightFbo; }
-  Framebuffer* getSeparateMSFBO() const { return _separateMSFbo; }
+  GfxDriver::Framebuffer* getEdgeDetectionFBO() const { return edge_detection_fbo_; }
+  GfxDriver::Framebuffer* getBlendingWeightFBO() const { return blending_weight_fbo_; }
+  GfxDriver::Framebuffer* getSeparateMSFBO() const { return separate_ms_fbo_; }
 
  private:
-  const DeviceContext& _deviceContext;
-  const ShaderManager& _shaderMgr;
+  const GfxDriver::DeviceContext& device_ctx_;
+  const GfxDriver::ShaderManager& shader_mgr_;
 
-  Texture2d* _edgeDetectionTex;
-  Framebuffer* _edgeDetectionFbo;
-  AttachmentManager _edgeDetectionAttachmentMgr;
-  GfxDriver::MaterialUqPtr _edgeDetectionMaterial;
+  GfxDriver::Texture2d* edge_detection_tex_;
+  GfxDriver::Framebuffer* edge_detection_fbo_;
+  GfxDriver::AttachmentManager edge_detection_attachment_mgr_;
+  GfxDriver::MaterialUqPtr edge_detection_material_;
 
-  Texture2d* _blendingWeightTex;
-  Framebuffer* _blendingWeightFbo;
-  AttachmentManager _blendingWeightAttachmentMgr;
-  GfxDriver::MaterialUqPtr _blendingWeightMaterial;
+  GfxDriver::Texture2d* blending_weight_tex_;
+  GfxDriver::Framebuffer* blending_weight_fbo_;
+  GfxDriver::AttachmentManager blending_weight_attachment_mgr_;
+  GfxDriver::MaterialUqPtr blending_weight_material_;
 
-  GfxDriver::MaterialUqPtr _neighborhoodBlendMaterial;
+  GfxDriver::MaterialUqPtr neighborhood_blend_material_;
 
-  GfxDriver::MaterialUqPtr _separateMSMaterial;
-  Framebuffer* _separateMSFbo;
-  AttachmentManager _separateMSAttachmentMgr;
-  std::vector<Texture2d*> _separateMSTexs;
-  std::vector<std::array<float, 4>> _subsampleIndices;
+  GfxDriver::MaterialUqPtr separate_ms_material_;
+  GfxDriver::Framebuffer* separate_ms_fbo_;
+  GfxDriver::AttachmentManager separate_ms_attachment_mgr_;
+  std::vector<GfxDriver::Texture2d*> separate_ms_texs_;
+  std::vector<std::array<float, 4>> subsample_indices_;
 
-  Texture2d* _areaTex;
-  Texture2d* _searchTex;
+  GfxDriver::Texture2d* area_tex_;
+  GfxDriver::Texture2d* search_tex_;
 
-  SMAAQualityPreset _qualityPreset;
-  SMAAEdgeDetectionType _edgeDetectType;
+  SMAAQualityPreset quality_preset_;
+  SMAAEdgeDetectionType edge_detect_type_;
 
-  bool _usePredication;   // TODO(croot)
-  bool _useReprojection;  // TODO(croot)
-  size_t _numSamples;
+  bool use_predication_;   // TODO(croot)
+  bool use_reprojection_;  // TODO(croot)
+  size_t num_samples_;
 
-  void _initializeRsrcs(const size_t width, const size_t height);
-  void _destroyRsrcs();
-  void _buildShaders(::GfxDriver::ResourceManager& rsrcMgr);
+  bool initialized_;
+
+  void initializeRsrcs(const size_t width, const size_t height);
+  void destroyRsrcs();
+  void buildShaders(GfxDriver::ResourceManager& rsrc_mgr);
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_QUERYRENDERSMAA_H_

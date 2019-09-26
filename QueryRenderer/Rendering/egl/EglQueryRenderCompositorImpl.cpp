@@ -56,200 +56,201 @@ using ::GfxDriver::GL::OpenGLContextShPtr;
 
 #ifdef HAVE_CUDA
 namespace {
-static const std::string errAppendStr = "EGL compositing";
+static const std::string kErrAppendStr = "EGL compositing";
 
 void copyTextureToTextureArray(
-    EglQueryRenderCompositorImpl::CudaStateGuard& cudaStateGuard,
-    const CUcontext& srcCtx,
-    const GpuId srcGpuId,
-    CUgraphicsResource& srcTexRsrc,
-    const CUcontext& dstCtx,
-    const GpuId dstGpuId,
-    CUgraphicsResource& dstTexArrayRsrc,
-    const size_t dstTexArrayIdx,
+    EglQueryRenderCompositorImpl::CudaStateGuard& cuda_state_guard,
+    const CUcontext& src_cuda_ctx,
+    const GpuId src_gpu_id,
+    CUgraphicsResource& src_tex_rsrc,
+    const CUcontext& dst_cuda_ctx,
+    const GpuId dst_gpu_id,
+    CUgraphicsResource& dst_tex_array_rsrc,
+    const size_t dst_tex_array_idx,
     const size_t width,
     const size_t height,
-    const size_t numElemBytes,
-    const bool doAsync = true) {
-  CUarray dstTexPtr;
+    const size_t num_elem_bytes,
+    const bool do_async = true) {
+  CUarray dst_tex_ptr;
   CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-      cuGraphicsSubResourceGetMappedArray(&dstTexPtr, dstTexArrayRsrc, dstTexArrayIdx, 0),
-      dstGpuId,
-      errAppendStr);
+      cuGraphicsSubResourceGetMappedArray(
+          &dst_tex_ptr, dst_tex_array_rsrc, dst_tex_array_idx, 0),
+      dst_gpu_id,
+      kErrAppendStr);
 
-  CUarray srcTexPtr;
-  cudaStateGuard.mapCudaRsrc(srcTexRsrc);
+  CUarray src_tex_ptr;
+  cuda_state_guard.mapCudaRsrc(src_tex_rsrc);
   CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-      cuGraphicsSubResourceGetMappedArray(&srcTexPtr, srcTexRsrc, 0, 0),
-      srcGpuId,
-      errAppendStr);
+      cuGraphicsSubResourceGetMappedArray(&src_tex_ptr, src_tex_rsrc, 0, 0),
+      src_gpu_id,
+      kErrAppendStr);
 
   // TODO(croot):
   // Using cuArrayGetDescriptor(), should I verify that the width/height
   // and element/pixel type are correct?
 
-  CUDA_MEMCPY3D_PEER copyParams;
-  copyParams.Depth = 1;
-  copyParams.Height = height;
-  copyParams.WidthInBytes = width * numElemBytes;
-  copyParams.dstArray = dstTexPtr;
-  copyParams.dstContext = dstCtx;
-  copyParams.dstDevice = 0;
-  copyParams.dstHeight = height;
-  copyParams.dstHost = 0;
-  copyParams.dstLOD = 0;
-  copyParams.dstMemoryType = CU_MEMORYTYPE_ARRAY;
-  copyParams.dstPitch = 0;
-  copyParams.dstXInBytes = 0;
-  copyParams.dstY = 0;
-  copyParams.dstZ = 0;
-  copyParams.srcArray = srcTexPtr;
-  copyParams.srcContext = srcCtx;
-  copyParams.srcDevice = 0;
-  copyParams.srcHeight = height;
-  copyParams.srcHost = 0;
-  copyParams.srcLOD = 0;
-  copyParams.srcMemoryType = CU_MEMORYTYPE_ARRAY;
-  copyParams.srcPitch = 0;
-  copyParams.srcXInBytes = 0;
-  copyParams.srcY = 0;
-  copyParams.srcZ = 0;
+  CUDA_MEMCPY3D_PEER copy_params;
+  copy_params.Depth = 1;
+  copy_params.Height = height;
+  copy_params.WidthInBytes = width * num_elem_bytes;
+  copy_params.dstArray = dst_tex_ptr;
+  copy_params.dstContext = dst_cuda_ctx;
+  copy_params.dstDevice = 0;
+  copy_params.dstHeight = height;
+  copy_params.dstHost = 0;
+  copy_params.dstLOD = 0;
+  copy_params.dstMemoryType = CU_MEMORYTYPE_ARRAY;
+  copy_params.dstPitch = 0;
+  copy_params.dstXInBytes = 0;
+  copy_params.dstY = 0;
+  copy_params.dstZ = 0;
+  copy_params.srcArray = src_tex_ptr;
+  copy_params.srcContext = src_cuda_ctx;
+  copy_params.srcDevice = 0;
+  copy_params.srcHeight = height;
+  copy_params.srcHost = 0;
+  copy_params.srcLOD = 0;
+  copy_params.srcMemoryType = CU_MEMORYTYPE_ARRAY;
+  copy_params.srcPitch = 0;
+  copy_params.srcXInBytes = 0;
+  copy_params.srcY = 0;
+  copy_params.srcZ = 0;
 
-  if (doAsync) {
+  if (do_async) {
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-        cuMemcpy3DPeerAsync(&copyParams, 0), srcGpuId, errAppendStr);
+        cuMemcpy3DPeerAsync(&copy_params, 0), src_gpu_id, kErrAppendStr);
   } else {
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-        cuMemcpy3DPeer(&copyParams), srcGpuId, errAppendStr);
+        cuMemcpy3DPeer(&copy_params), src_gpu_id, kErrAppendStr);
   }
 }
 
 CUgraphicsResource initCudaGraphicsResource(
-    const GpuId gpuId,
-    const GLuint glTexId,
-    const gl::GLenum glTarget,
-    unsigned int usageFlags = CU_GRAPHICS_REGISTER_FLAGS_NONE) {
-  CUdevice ctxDevice;
+    const GpuId gpu_id,
+    const GLuint gl_tex_id,
+    const gl::GLenum gl_target,
+    unsigned int usage_flags = CU_GRAPHICS_REGISTER_FLAGS_NONE) {
+  CUdevice cuda_device;
 
-  CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&ctxDevice), gpuId);
+  CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&cuda_device), gpu_id);
 
-  RUNTIME_EX_ASSERT(ctxDevice == static_cast<int>(gpuId),
+  RUNTIME_EX_ASSERT(cuda_device == static_cast<int>(gpu_id),
                     "Invalid cuda context when registering a texture for egl "
                     "compositing. GL resource gpu id: " +
-                        std::to_string(gpuId) + " does not match cuda device id: " +
-                        std::to_string(ctxDevice) + ".");
+                        std::to_string(gpu_id) + " does not match cuda device id: " +
+                        std::to_string(cuda_device) + ".");
 
   CUgraphicsResource rsrc;
   auto result = cuGraphicsGLRegisterImage(
-      &rsrc, glTexId, static_cast<GLenum>(glTarget), usageFlags);
+      &rsrc, gl_tex_id, static_cast<GLenum>(gl_target), usage_flags);
 
   if (result == CUDA_ERROR_UNKNOWN || result == CUDA_ERROR_NOT_SUPPORTED) {
     throw ::GfxDriver::OutOfGpuMemoryError(
         "Cuda error code=" + std::to_string(result) +
         ", CUDA_ERROR_UNKNOWN/CUDA_ERROR_NOT_SUPPORTED, possibly not enough gpu memory "
         "available on gpu " +
-        std::to_string(gpuId) + " for the requested texture id " +
-        std::to_string(glTexId) + ".");
+        std::to_string(gpu_id) + " for the requested texture id " +
+        std::to_string(gl_tex_id) + ".");
   }
 
-  CHECK_RENDER_CUDA_ERRORS_MEMCHECK(result, gpuId, errAppendStr);
+  CHECK_RENDER_CUDA_ERRORS_MEMCHECK(result, gpu_id, kErrAppendStr);
 
   return rsrc;
 }
 
-void destroyCudaGraphicsResource(const GpuId gpuId, CUgraphicsResource& cudaRsrc) {
-  CUdevice ctxDevice;
+void destroyCudaGraphicsResource(const GpuId gpu_id, CUgraphicsResource& cuda_rsrc) {
+  CUdevice cuda_device;
 
-  if (cudaRsrc) {
-    auto result = cuCtxGetDevice(&ctxDevice);
+  if (cuda_rsrc) {
+    auto result = cuCtxGetDevice(&cuda_device);
     if (result != CUDA_ERROR_DEINITIALIZED && result != CUDA_ERROR_NOT_INITIALIZED) {
-      CHECK_RENDER_CUDA_ERRORS(result, gpuId);
+      CHECK_RENDER_CUDA_ERRORS(result, gpu_id);
 
-      RUNTIME_EX_ASSERT(ctxDevice == static_cast<int>(gpuId),
+      RUNTIME_EX_ASSERT(cuda_device == static_cast<int>(gpu_id),
                         "Invalid cuda context when unregistering a texture used for egl "
                         "compositing. GL resource gpu id: " +
-                            std::to_string(gpuId) + " does not match cuda device id: " +
-                            std::to_string(ctxDevice) + ".");
+                            std::to_string(gpu_id) + " does not match cuda device id: " +
+                            std::to_string(cuda_device) + ".");
 
       CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-          cuGraphicsUnregisterResource(cudaRsrc), gpuId, errAppendStr);
+          cuGraphicsUnregisterResource(cuda_rsrc), gpu_id, kErrAppendStr);
     }
-    cudaRsrc = 0;
+    cuda_rsrc = 0;
   }
 }
 }  // namespace
 #endif
 
 EglQueryRenderCompositorImpl::CudaStateGuard::CudaStateGuard(
-    EglQueryRenderCompositorImpl* currCompositor)
-    : deviceContext(currCompositor->getDeviceContext()) {
+    EglQueryRenderCompositorImpl* curr_compositor)
+    : device_ctx(curr_compositor->getDeviceContext()) {
 #ifdef HAVE_CUDA
-  const auto gpuId = deviceContext.getGpuId();
-  auto gpuIdx = gpuId - currCompositor->_startGpuId;
-  auto& cudaCtxVector = currCompositor->_cudaMgr->getDeviceContexts();
-  ctx = cudaCtxVector[gpuIdx];
-  CHECK_RENDER_CUDA_ERRORS(cuCtxPushCurrent(ctx), gpuId);
+  const auto gpu_id = device_ctx.getGpuId();
+  auto gpu_idx = gpu_id - curr_compositor->start_gpu_id_;
+  auto& cuda_ctx_vector = curr_compositor->cuda_mgr_->getDeviceContexts();
+  cuda_ctx = cuda_ctx_vector[gpu_idx];
+  CHECK_RENDER_CUDA_ERRORS(cuCtxPushCurrent(cuda_ctx), gpu_id);
 #endif
 }
 
 EglQueryRenderCompositorImpl::CudaStateGuard::CudaStateGuard(
-    const DeviceContext& deviceContext_,
-    const CUcontext& ctx)
-    : deviceContext(deviceContext_), ctx(ctx) {
+    const DeviceContext& device_ctx,
+    const CUcontext& cuda_ctx)
+    : device_ctx(device_ctx), cuda_ctx(cuda_ctx) {
 #ifdef HAVE_CUDA
-  CHECK_RENDER_CUDA_ERRORS(cuCtxPushCurrent(ctx), deviceContext.getGpuId());
+  CHECK_RENDER_CUDA_ERRORS(cuCtxPushCurrent(cuda_ctx), device_ctx.getGpuId());
 #endif
 }
 
 EglQueryRenderCompositorImpl::CudaStateGuard::~CudaStateGuard() {
 #ifdef HAVE_CUDA
-  if (mappedCudaRsrcs.size()) {
-    DeviceContext::ContextGuard ctx_guard(&deviceContext, true);
+  if (mapped_cuda_rsrcs.size()) {
+    DeviceContext::ContextGuard ctx_guard(&device_ctx, true);
 
     unmapAllCudaRsrcs();
   }
-  CHECK_RENDER_CUDA_ERRORS(cuCtxPopCurrent(0), deviceContext.getGpuId());
+  CHECK_RENDER_CUDA_ERRORS(cuCtxPopCurrent(0), device_ctx.getGpuId());
 #endif
 }
 
 void EglQueryRenderCompositorImpl::CudaStateGuard::mapCudaRsrc(
-    CUgraphicsResource& cudaRsrc) {
+    CUgraphicsResource& cuda_rsrc) {
 #ifdef HAVE_CUDA
-  if (mappedCudaRsrcs.find(cudaRsrc) == mappedCudaRsrcs.end()) {
+  if (mapped_cuda_rsrcs.find(cuda_rsrc) == mapped_cuda_rsrcs.end()) {
     std::unique_ptr<CudaStateGuard>
-        newGuard;  // used if we need to reset the cuda context
-    CUdevice currDev;
-    const auto gpuId = deviceContext.getGpuId();
-    CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&currDev), gpuId);
-    if (currDev != static_cast<int>(gpuId)) {
-      newGuard = std::make_unique<CudaStateGuard>(deviceContext, ctx);
+        new_guard;  // used if we need to reset the cuda context
+    CUdevice curr_dev;
+    const auto gpu_id = device_ctx.getGpuId();
+    CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&curr_dev), gpu_id);
+    if (curr_dev != static_cast<int>(gpu_id)) {
+      new_guard = std::make_unique<CudaStateGuard>(device_ctx, cuda_ctx);
     }
 
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-        cuGraphicsMapResources(1, &cudaRsrc, 0), gpuId, errAppendStr);
-    mappedCudaRsrcs.insert(cudaRsrc);
+        cuGraphicsMapResources(1, &cuda_rsrc, 0), gpu_id, kErrAppendStr);
+    mapped_cuda_rsrcs.insert(cuda_rsrc);
   }
 #endif
 }
 
 void EglQueryRenderCompositorImpl::CudaStateGuard::mapCudaRsrcs(
-    std::vector<CUgraphicsResource>& cudaRsrcs) {
+    std::vector<CUgraphicsResource>& cuda_rsrcs) {
 #ifdef HAVE_CUDA
-  if (cudaRsrcs.size()) {
+  if (cuda_rsrcs.size()) {
     std::unique_ptr<CudaStateGuard>
-        newGuard;  // used if we need to reset the cuda context
-    CUdevice currDev;
-    const auto gpuId = deviceContext.getGpuId();
-    CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&currDev), gpuId);
-    if (currDev != static_cast<int>(gpuId)) {
-      newGuard = std::make_unique<CudaStateGuard>(deviceContext, ctx);
+        new_guard;  // used if we need to reset the cuda context
+    CUdevice curr_dev;
+    const auto gpu_id = device_ctx.getGpuId();
+    CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&curr_dev), gpu_id);
+    if (curr_dev != static_cast<int>(gpu_id)) {
+      new_guard = std::make_unique<CudaStateGuard>(device_ctx, cuda_ctx);
     }
 
-    for (auto& cudaRsrc : cudaRsrcs) {
-      if (mappedCudaRsrcs.find(cudaRsrc) == mappedCudaRsrcs.end()) {
+    for (auto& cuda_rsrc : cuda_rsrcs) {
+      if (mapped_cuda_rsrcs.find(cuda_rsrc) == mapped_cuda_rsrcs.end()) {
         CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-            cuGraphicsMapResources(1, &cudaRsrc, 0), gpuId, errAppendStr);
-        mappedCudaRsrcs.insert(cudaRsrc);
+            cuGraphicsMapResources(1, &cuda_rsrc, 0), gpu_id, kErrAppendStr);
+        mapped_cuda_rsrcs.insert(cuda_rsrc);
       }
     }
   }
@@ -257,107 +258,103 @@ void EglQueryRenderCompositorImpl::CudaStateGuard::mapCudaRsrcs(
 }
 
 void EglQueryRenderCompositorImpl::CudaStateGuard::unmapCudaRsrc(
-    CUgraphicsResource& cudaRsrc) {
+    CUgraphicsResource& cuda_rsrc) {
 #ifdef HAVE_CUDA
-  auto itr = mappedCudaRsrcs.find(cudaRsrc);
-  if (itr != mappedCudaRsrcs.end()) {
+  auto itr = mapped_cuda_rsrcs.find(cuda_rsrc);
+  if (itr != mapped_cuda_rsrcs.end()) {
     std::unique_ptr<CudaStateGuard>
-        newGuard;  // used if we need to reset the cuda context
-    CUdevice currDev;
-    const auto gpuId = deviceContext.getGpuId();
-    CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&currDev), gpuId);
-    if (currDev != static_cast<int>(gpuId)) {
-      newGuard = std::make_unique<CudaStateGuard>(deviceContext, ctx);
+        new_guard;  // used if we need to reset the cuda context
+    CUdevice curr_dev;
+    const auto gpu_id = device_ctx.getGpuId();
+    CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&curr_dev), gpu_id);
+    if (curr_dev != static_cast<int>(gpu_id)) {
+      new_guard = std::make_unique<CudaStateGuard>(device_ctx, cuda_ctx);
     }
 
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-        cuGraphicsUnmapResources(1, &cudaRsrc, 0), gpuId, errAppendStr);
-    mappedCudaRsrcs.erase(itr);
+        cuGraphicsUnmapResources(1, &cuda_rsrc, 0), gpu_id, kErrAppendStr);
+    mapped_cuda_rsrcs.erase(itr);
   }
 #endif
 }
 
 void EglQueryRenderCompositorImpl::CudaStateGuard::unmapAllCudaRsrcs() {
 #ifdef HAVE_CUDA
-  const auto gpuId = deviceContext.getGpuId();
-  for (auto rsrc : mappedCudaRsrcs) {
+  const auto gpu_id = device_ctx.getGpuId();
+  for (auto rsrc : mapped_cuda_rsrcs) {
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-        cuGraphicsUnmapResources(1, &rsrc, 0), gpuId, errAppendStr);
+        cuGraphicsUnmapResources(1, &rsrc, 0), gpu_id, kErrAppendStr);
   }
-  mappedCudaRsrcs.clear();
+  mapped_cuda_rsrcs.clear();
 #endif
 }
 
-const int EglQueryRenderCompositorImpl::maxAccumColors = static_cast<int>(
+const int EglQueryRenderCompositorImpl::max_accum_colors = static_cast<int>(
     ScaleAccumRender::convertNumTexturesToNumVals(ScaleAccumRender::maxTextures,
                                                   AccumulatorType::kBlend));
 
 EglQueryRenderCompositorImpl::EglQueryRenderCompositorImpl(
-    const GlobalRenderContext& globalContext,
-    const CudaMgr_Namespace::CudaMgr* cudaMgr,
-    const DeviceContext& deviceContext,
-    const size_t width,
-    const size_t height,
-    const size_t numSamples,
-    const bool doHitTest,
-    const bool doDepthTest,
-    const bool doStencil)
-    : QueryRenderCompositorImpl(globalContext,
-                                cudaMgr,
-                                deviceContext,
-                                width,
-                                height,
-                                numSamples,
-                                doHitTest,
-                                doDepthTest,
-                                doStencil)
-    , _startGpuId(globalContext.getStartGpuId())
-    , _deviceContext(deviceContext)
-    , _id1ATextureArray(nullptr)
-    , _id1ARsrc(0)
-    , _id1BTextureArray(nullptr)
-    , _id1BRsrc(0)
-    , _id2TextureArray(nullptr)
-    , _id2Rsrc(0)
-    , _accumulationTextureArray(nullptr)
-    , _accumulationCpTextureArray(nullptr)
-    , _accumulationCpRsrc(0)
-    , _rebuildCudaConsumedRsrcs(false) {
+    const GlobalRenderContext& global_context,
+    const CudaMgr_Namespace::CudaMgr* cuda_mgr,
+    const DeviceContext& device_ctx,
+    const size_t num_samples,
+    const bool do_hit_test,
+    const bool do_depth_test,
+    const bool do_stencil)
+    : QueryRenderCompositorImpl(global_context,
+                                cuda_mgr,
+                                device_ctx,
+                                num_samples,
+                                do_hit_test,
+                                do_depth_test,
+                                do_stencil)
+    , start_gpu_id_(global_context.getStartGpuId())
+    , device_ctx_(device_ctx)
+    , id1A_texture_array_(nullptr)
+    , id1A_rsrc_(0)
+    , id1B_texture_array_(nullptr)
+    , id1B_rsrc_(0)
+    , id2_texture_array_(nullptr)
+    , id2_rsrc_(0)
+    , accumulation_texture_array_(nullptr)
+    , accumulation_cp_texture_array_(nullptr)
+    , accumulation_cp_rsrc_(0)
+    , rebuild_cuda_consumed_rsrcs_(false) {
 #ifdef HAVE_CUDA
-  _cudaMgr = cudaMgr;
+  cuda_mgr_ = cuda_mgr;
   _initResources();
 #endif
 }
 
 void EglQueryRenderCompositorImpl::_initResources() {
 #ifdef HAVE_CUDA
-  auto gpuId = _deviceContext.getGpuId();
-  DeviceContext::ContextGuard ctx_guard(&_deviceContext, false);
-  auto glContext = OpenGLContext::getGLFromDevice(_deviceContext);
-  auto& rsrcMgr = glContext->getResourceManager();
-  auto& shaderMgr = global_context_.getShaderManager();
+  auto gpu_id = device_ctx_.getGpuId();
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, false);
+  auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
+  auto& rsrc_mgr = gl_context->getResourceManager();
+  auto& shader_mgr = global_context_.getShaderManager();
 
-  std::string fragSrc;
+  std::string frag_src;
 
-  const auto numSamples = getNumSamples();
-  bool doMultiSample = (numSamples > 1);
+  const auto num_samples = getNumSamples();
+  bool do_multisample = (num_samples > 1);
 
-  std::string fragTemplate = doMultiSample ? "Rendering/egl/eglMultiGpuComposite.frag"
-                                           : "Rendering/multiGpuComposite.frag";
+  std::string frag_template = do_multisample ? "Rendering/egl/eglMultiGpuComposite.frag"
+                                             : "Rendering/multiGpuComposite.frag";
 
-  auto builders = shaderMgr.createBuilderVector(
-      {{"Rendering/fullScreenTriangle.vert"}, fragTemplate});
+  auto builders = shader_mgr.createBuilderVector(
+      {{"Rendering/fullScreenTriangle.vert"}, frag_template});
 
-  if (doMultiSample) {
-    builders[1]->replaceFirstTag("numSamples", std::to_string(numSamples));
+  if (do_multisample) {
+    builders[1]->replaceFirstTag("numSamples", std::to_string(num_samples));
   }
 
-  builders[1]->replaceFirstTag("doMultiSample", std::to_string(doMultiSample));
-  builders[1]->replaceFirstTag("maxAccumColors", std::to_string(maxAccumColors));
+  builders[1]->replaceFirstTag("doMultiSample", std::to_string(do_multisample));
+  builders[1]->replaceFirstTag("maxAccumColors", std::to_string(max_accum_colors));
 
-  _compositorMaterial = rsrcMgr.createMaterial("EGL Comp", builders);
+  compositor_material_ = rsrc_mgr.createMaterial("EGL Comp", builders);
 
-  glContext->bindMaterial(_compositorMaterial);
+  gl_context->bindMaterial(compositor_material_);
 
   size_t width = getWidth();
   size_t height = getHeight();
@@ -367,62 +364,63 @@ void EglQueryRenderCompositorImpl::_initResources() {
     depth = 1;
   }
 
-  _rgbaTextureArrays.resize(numSamples);
-  _rgbaRsrcs.resize(numSamples, 0);
+  rgba_texture_arrays_.resize(num_samples);
+  rgba_rsrcs_.resize(num_samples, 0);
 
-  for (size_t i = 0; i < numSamples; ++i) {
-    _rgbaTextureArrays[i] = rsrcMgr.createTexture2dArray(
+  for (size_t i = 0; i < num_samples; ++i) {
+    rgba_texture_arrays_[i] = rsrc_mgr.createTexture2dArray(
         ResourceTrackingString("EglQueryRenderCompositor RGBA", i),
         width,
         height,
         depth,
         PixelFormat::kRGBA8,
         1);
-    _rgbaRsrcs[i] = initCudaGraphicsResource(
-        gpuId,
-        _rgbaTextureArrays[i]->getResourceHandle(),
-        static_cast<GfxDriver::GL::GLTexture2dArray*>(_rgbaTextureArrays[i])->getTarget(),
+    rgba_rsrcs_[i] = initCudaGraphicsResource(
+        gpu_id,
+        rgba_texture_arrays_[i]->getResourceHandle(),
+        static_cast<GfxDriver::GL::GLTexture2dArray*>(rgba_texture_arrays_[i])
+            ->getTarget(),
         CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
   }
 
   if (doHitTest()) {
-    _id1ATextureArray = rsrcMgr.createTexture2dArray(
+    id1A_texture_array_ = rsrc_mgr.createTexture2dArray(
         ResourceTrackingString("EglQueryRenderCompositor ID1A"),
         width,
         height,
         depth,
         PixelFormat::kR32UI,
         1);
-    _id1ARsrc = initCudaGraphicsResource(
-        gpuId,
-        _id1ATextureArray->getResourceHandle(),
-        static_cast<GfxDriver::GL::GLTexture2dArray*>(_id1ATextureArray)->getTarget(),
+    id1A_rsrc_ = initCudaGraphicsResource(
+        gpu_id,
+        id1A_texture_array_->getResourceHandle(),
+        static_cast<GfxDriver::GL::GLTexture2dArray*>(id1A_texture_array_)->getTarget(),
         CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
 
-    _id1BTextureArray = rsrcMgr.createTexture2dArray(
+    id1B_texture_array_ = rsrc_mgr.createTexture2dArray(
         ResourceTrackingString("EglQueryRenderCompositor ID1B"),
         width,
         height,
         depth,
         PixelFormat::kR32UI,
         1);
-    _id1BRsrc = initCudaGraphicsResource(
-        gpuId,
-        _id1BTextureArray->getResourceHandle(),
-        static_cast<GfxDriver::GL::GLTexture2dArray*>(_id1BTextureArray)->getTarget(),
+    id1B_rsrc_ = initCudaGraphicsResource(
+        gpu_id,
+        id1B_texture_array_->getResourceHandle(),
+        static_cast<GfxDriver::GL::GLTexture2dArray*>(id1B_texture_array_)->getTarget(),
         CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
 
-    _id2TextureArray = rsrcMgr.createTexture2dArray(
+    id2_texture_array_ = rsrc_mgr.createTexture2dArray(
         ResourceTrackingString("EglQueryRenderCompositor ID2"),
         width,
         height,
         depth,
         PixelFormat::kR32I,
         1);
-    _id2Rsrc = initCudaGraphicsResource(
-        gpuId,
-        _id2TextureArray->getResourceHandle(),
-        static_cast<GfxDriver::GL::GLTexture2dArray*>(_id2TextureArray)->getTarget(),
+    id2_rsrc_ = initCudaGraphicsResource(
+        gpu_id,
+        id2_texture_array_->getResourceHandle(),
+        static_cast<GfxDriver::GL::GLTexture2dArray*>(id2_texture_array_)->getTarget(),
         CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
   }
 #endif
@@ -433,58 +431,58 @@ EglQueryRenderCompositorImpl::~EglQueryRenderCompositorImpl() {
   // TODO(croot): reset to previously active renderer?
 
 #ifdef HAVE_CUDA
-  const auto doMultiSample = (getNumSamples() > 1);
-  auto& qrmPerGpuData = global_context_.getRootPerGpuData();
-  auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
-  for (auto& itr : _consumedRsrcs) {
-    auto perGpuItem = qrmPerGpuData.find(itr.first);
-    if (perGpuItem == qrmPerGpuData.end()) {
+  const auto do_multisample = (getNumSamples() > 1);
+  auto& qrm_per_gpu_data = global_context_.getRootPerGpuData();
+  auto& cuda_ctx_vector = cuda_mgr_->getDeviceContexts();
+  for (auto& itr : consumed_rsrcs_) {
+    auto perGpuItem = qrm_per_gpu_data.find(itr.first);
+    if (perGpuItem == qrm_per_gpu_data.end()) {
       // TODO(scb): Is this actually possible? If so we need to correct the
       // design so it isn't. As part of tearing down a device (or all devices)
       // any attached components need to be destroyed / disconnected first.
       CHECK(false) << "Could not shutdown compositor on gpu id: " << itr.first
                    << ". Device context was likely destroyed";
     }
-    CHECK(perGpuItem != qrmPerGpuData.end())
-        << itr.first << " " << qrmPerGpuData.size() << " "
-        << (*qrmPerGpuData.begin())->getGpuId();
+    CHECK(perGpuItem != qrm_per_gpu_data.end())
+        << itr.first << " " << qrm_per_gpu_data.size() << " "
+        << (*qrm_per_gpu_data.begin())->getGpuId();
     DeviceContext::ContextGuard ctx_guard(&(*perGpuItem)->getDeviceContext(), false);
-    auto gpuIdx = itr.first - _startGpuId;
+    auto gpu_idx = itr.first - start_gpu_id_;
     CudaStateGuard cudaStateGuard((*perGpuItem)->getDeviceContext(),
-                                  cudaCtxVector[gpuIdx]);
+                                  cuda_ctx_vector[gpu_idx]);
 
-    if (doMultiSample) {
-      for (auto& rsrc : itr.second.rgbaSamplesRsrcs) {
+    if (do_multisample) {
+      for (auto& rsrc : itr.second.rgba_samples_rsrcs) {
         destroyCudaGraphicsResource(itr.first, rsrc);
       }
-      if (itr.second.id1ABlitRsrc) {
-        destroyCudaGraphicsResource(itr.first, itr.second.id1ABlitRsrc);
+      if (itr.second.id1A_blit_rsrc) {
+        destroyCudaGraphicsResource(itr.first, itr.second.id1A_blit_rsrc);
       }
-      if (itr.second.id1BBlitRsrc) {
-        destroyCudaGraphicsResource(itr.first, itr.second.id1BBlitRsrc);
+      if (itr.second.id1B_blit_rsrc) {
+        destroyCudaGraphicsResource(itr.first, itr.second.id1B_blit_rsrc);
       }
-      if (itr.second.id2BlitRsrc) {
-        destroyCudaGraphicsResource(itr.first, itr.second.id2BlitRsrc);
+      if (itr.second.id2_blit_rsrc) {
+        destroyCudaGraphicsResource(itr.first, itr.second.id2_blit_rsrc);
       }
     } else {
       CUgraphicsResource tmp;
-      for (auto& rsrc : itr.second.rgbaTextures) {
-        tmp = rsrc.txCudaRsrc;
+      for (auto& rsrc : itr.second.rgba_textures) {
+        tmp = rsrc.tex_cuda_rsrc;
         destroyCudaGraphicsResource(itr.first, tmp);
       }
 
-      for (auto& rsrc : itr.second.id1ATextures) {
-        tmp = rsrc.txCudaRsrc;
+      for (auto& rsrc : itr.second.id1A_textures) {
+        tmp = rsrc.tex_cuda_rsrc;
         destroyCudaGraphicsResource(itr.first, tmp);
       }
 
-      for (auto& rsrc : itr.second.id1BTextures) {
-        tmp = rsrc.txCudaRsrc;
+      for (auto& rsrc : itr.second.id1B_textures) {
+        tmp = rsrc.tex_cuda_rsrc;
         destroyCudaGraphicsResource(itr.first, tmp);
       }
 
-      for (auto& rsrc : itr.second.id2Textures) {
-        tmp = rsrc.txCudaRsrc;
+      for (auto& rsrc : itr.second.id2_textures) {
+        tmp = rsrc.tex_cuda_rsrc;
         destroyCudaGraphicsResource(itr.first, tmp);
       }
 
@@ -492,222 +490,216 @@ EglQueryRenderCompositorImpl::~EglQueryRenderCompositorImpl() {
     }
   }
 
-  DeviceContext::ContextGuard ctx_guard(&_deviceContext, false);
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, false);
 
-  auto& rsrcMgr = OpenGLContext::getGLFromDevice(_deviceContext)->getResourceManager();
+  auto& rsrc_mgr = OpenGLContext::getGLFromDevice(device_ctx_)->getResourceManager();
 
-  auto gpuId = _deviceContext.getGpuId();
+  auto gpu_id = device_ctx_.getGpuId();
   CudaStateGuard cudaStateGuard(this);
-  if (_rgbaTextureArrays.size()) {
-    CHECK_EQ(_rgbaTextureArrays.size(), _rgbaRsrcs.size());
-    for (size_t i = 0; i < _rgbaTextureArrays.size(); ++i) {
-      destroyCudaGraphicsResource(gpuId, _rgbaRsrcs[i]);
-      rsrcMgr.destroyTexture2dArray(_rgbaTextureArrays[i]);
-      _rgbaTextureArrays[i] = nullptr;
+  if (rgba_texture_arrays_.size()) {
+    CHECK_EQ(rgba_texture_arrays_.size(), rgba_rsrcs_.size());
+    for (size_t i = 0; i < rgba_texture_arrays_.size(); ++i) {
+      destroyCudaGraphicsResource(gpu_id, rgba_rsrcs_[i]);
+      rsrc_mgr.destroyTexture2dArray(rgba_texture_arrays_[i]);
+      rgba_texture_arrays_[i] = nullptr;
     }
   }
 
-  if (_id1ATextureArray) {
-    destroyCudaGraphicsResource(gpuId, _id1ARsrc);
-    rsrcMgr.destroyTexture2dArray(_id1ATextureArray);
-    _id1ATextureArray = nullptr;
+  if (id1A_texture_array_) {
+    destroyCudaGraphicsResource(gpu_id, id1A_rsrc_);
+    rsrc_mgr.destroyTexture2dArray(id1A_texture_array_);
+    id1A_texture_array_ = nullptr;
   }
 
-  if (_id1BTextureArray) {
-    destroyCudaGraphicsResource(gpuId, _id1BRsrc);
-    rsrcMgr.destroyTexture2dArray(_id1BTextureArray);
-    _id1BTextureArray = nullptr;
+  if (id1B_texture_array_) {
+    destroyCudaGraphicsResource(gpu_id, id1B_rsrc_);
+    rsrc_mgr.destroyTexture2dArray(id1B_texture_array_);
+    id1B_texture_array_ = nullptr;
   }
 
-  if (_id2TextureArray) {
-    destroyCudaGraphicsResource(gpuId, _id2Rsrc);
-    rsrcMgr.destroyTexture2dArray(_id2TextureArray);
-    _id2TextureArray = nullptr;
+  if (id2_texture_array_) {
+    destroyCudaGraphicsResource(gpu_id, id2_rsrc_);
+    rsrc_mgr.destroyTexture2dArray(id2_texture_array_);
+    id2_texture_array_ = nullptr;
   }
 
   // TODO(croot): do depth
 
-  if (_accumulationCpTextureArray) {
-    destroyCudaGraphicsResource(gpuId, _accumulationCpRsrc);
-    rsrcMgr.destroyTexture2dArray(_accumulationCpTextureArray);
-    _accumulationCpTextureArray = nullptr;
+  if (accumulation_cp_texture_array_) {
+    destroyCudaGraphicsResource(gpu_id, accumulation_cp_rsrc_);
+    rsrc_mgr.destroyTexture2dArray(accumulation_cp_texture_array_);
+    accumulation_cp_texture_array_ = nullptr;
   }
 
-  if (_accumulationTextureArray) {
-    rsrcMgr.destroyTexture2dArray(_accumulationTextureArray);
-    _accumulationTextureArray = nullptr;
+  if (accumulation_texture_array_) {
+    rsrc_mgr.destroyTexture2dArray(accumulation_texture_array_);
+    accumulation_texture_array_ = nullptr;
   }
 #else
-  DeviceContext::ContextGuard ctx_guard(&_deviceContext, false);
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, false);
 #endif
 }
 
-void EglQueryRenderCompositorImpl::_resizeImpl(size_t width, size_t height) {
+void EglQueryRenderCompositorImpl::resizeImpl(size_t width, size_t height) {
 #ifdef HAVE_CUDA
-  auto gpuId = _deviceContext.getGpuId();
+  auto gpu_id = device_ctx_.getGpuId();
 
-  DeviceContext::ContextGuard ctx_guard(&_deviceContext, true);
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
 
   CudaStateGuard cudaStateGuard(this);
-  if (_rgbaTextureArrays.size()) {
-    CHECK_EQ(_rgbaTextureArrays.size(), _rgbaRsrcs.size());
-    for (size_t i = 0; i < _rgbaTextureArrays.size(); ++i) {
-      destroyCudaGraphicsResource(gpuId, _rgbaRsrcs[i]);
-      _rgbaTextureArrays[i]->resize(width, height);
-      _rgbaRsrcs[i] = initCudaGraphicsResource(
-          gpuId,
-          _rgbaTextureArrays[i]->getResourceHandle(),
-          static_cast<GfxDriver::GL::GLTexture2dArray*>(_rgbaTextureArrays[i])
+  if (rgba_texture_arrays_.size()) {
+    CHECK_EQ(rgba_texture_arrays_.size(), rgba_rsrcs_.size());
+    for (size_t i = 0; i < rgba_texture_arrays_.size(); ++i) {
+      destroyCudaGraphicsResource(gpu_id, rgba_rsrcs_[i]);
+      rgba_texture_arrays_[i]->resize(width, height);
+      rgba_rsrcs_[i] = initCudaGraphicsResource(
+          gpu_id,
+          rgba_texture_arrays_[i]->getResourceHandle(),
+          static_cast<GfxDriver::GL::GLTexture2dArray*>(rgba_texture_arrays_[i])
               ->getTarget(),
           CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
     }
   }
 
-  if (_id1ATextureArray) {
+  if (id1A_texture_array_) {
     CHECK(doHitTest());
-    destroyCudaGraphicsResource(gpuId, _id1ARsrc);
-    _id1ATextureArray->resize(width, height);
-    _id1ARsrc = initCudaGraphicsResource(
-        gpuId,
-        _id1ATextureArray->getResourceHandle(),
-        static_cast<GfxDriver::GL::GLTexture2dArray*>(_id1ATextureArray)->getTarget(),
+    destroyCudaGraphicsResource(gpu_id, id1A_rsrc_);
+    id1A_texture_array_->resize(width, height);
+    id1A_rsrc_ = initCudaGraphicsResource(
+        gpu_id,
+        id1A_texture_array_->getResourceHandle(),
+        static_cast<GfxDriver::GL::GLTexture2dArray*>(id1A_texture_array_)->getTarget(),
         CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
   }
 
-  if (_id1BTextureArray) {
+  if (id1B_texture_array_) {
     CHECK(doHitTest());
-    destroyCudaGraphicsResource(gpuId, _id1BRsrc);
-    _id1BTextureArray->resize(width, height);
-    _id1BRsrc = initCudaGraphicsResource(
-        gpuId,
-        _id1BTextureArray->getResourceHandle(),
-        static_cast<GfxDriver::GL::GLTexture2dArray*>(_id1BTextureArray)->getTarget(),
+    destroyCudaGraphicsResource(gpu_id, id1B_rsrc_);
+    id1B_texture_array_->resize(width, height);
+    id1B_rsrc_ = initCudaGraphicsResource(
+        gpu_id,
+        id1B_texture_array_->getResourceHandle(),
+        static_cast<GfxDriver::GL::GLTexture2dArray*>(id1B_texture_array_)->getTarget(),
         CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
   }
 
-  if (_id2TextureArray) {
+  if (id2_texture_array_) {
     CHECK(doHitTest());
-    destroyCudaGraphicsResource(gpuId, _id2Rsrc);
-    _id2TextureArray->resize(width, height);
-    _id2Rsrc = initCudaGraphicsResource(
-        gpuId,
-        _id2TextureArray->getResourceHandle(),
-        static_cast<GfxDriver::GL::GLTexture2dArray*>(_id2TextureArray)->getTarget(),
+    destroyCudaGraphicsResource(gpu_id, id2_rsrc_);
+    id2_texture_array_->resize(width, height);
+    id2_rsrc_ = initCudaGraphicsResource(
+        gpu_id,
+        id2_texture_array_->getResourceHandle(),
+        static_cast<GfxDriver::GL::GLTexture2dArray*>(id2_texture_array_)->getTarget(),
         CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
   }
 
   // TODO(croot): do depth
 
-  if (_accumulationCpTextureArray) {
-    destroyCudaGraphicsResource(gpuId, _accumulationCpRsrc);
-    _accumulationCpTextureArray->resize(width, height);
-    _accumulationCpRsrc = initCudaGraphicsResource(
-        gpuId,
-        _accumulationCpTextureArray->getResourceHandle(),
-        static_cast<GfxDriver::GL::GLTexture2dArray*>(_accumulationCpTextureArray)
+  if (accumulation_cp_texture_array_) {
+    destroyCudaGraphicsResource(gpu_id, accumulation_cp_rsrc_);
+    accumulation_cp_texture_array_->resize(width, height);
+    accumulation_cp_rsrc_ = initCudaGraphicsResource(
+        gpu_id,
+        accumulation_cp_texture_array_->getResourceHandle(),
+        static_cast<GfxDriver::GL::GLTexture2dArray*>(accumulation_cp_texture_array_)
             ->getTarget(),
         CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
   }
 
-  if (_accumulationTextureArray) {
-    _accumulationTextureArray->resize(width, height);
+  if (accumulation_texture_array_) {
+    accumulation_texture_array_->resize(width, height);
   }
 
-  if (!_rebuildCudaConsumedRsrcs) {
-    const auto doMultiSample = (getNumSamples() > 1);
-    auto& qrmPerGpuData = global_context_.getRootPerGpuData();
-    auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
-    for (auto& itr : _consumedRsrcs) {
-      auto perGpuItem = qrmPerGpuData.find(itr.first);
-      CHECK(perGpuItem != qrmPerGpuData.end());
-      ctx_guard.activate(&(*perGpuItem)->getDeviceContext());
+  if (!rebuild_cuda_consumed_rsrcs_) {
+    const auto do_multisample = (getNumSamples() > 1);
+    auto& qrm_per_gpu_data = global_context_.getRootPerGpuData();
+    auto& cuda_ctx_vector = cuda_mgr_->getDeviceContexts();
+    for (auto& itr : consumed_rsrcs_) {
+      auto per_gpu_item = qrm_per_gpu_data.find(itr.first);
+      CHECK(per_gpu_item != qrm_per_gpu_data.end());
+      ctx_guard.activate(&(*per_gpu_item)->getDeviceContext());
 
-      auto gpuIdx = itr.first - _startGpuId;
-      CudaStateGuard cudaStateGuard((*perGpuItem)->getDeviceContext(),
-                                    cudaCtxVector[gpuIdx]);
+      auto gpu_idx = itr.first - start_gpu_id_;
+      CudaStateGuard cudaStateGuard((*per_gpu_item)->getDeviceContext(),
+                                    cuda_ctx_vector[gpu_idx]);
 
-      if (doMultiSample) {
-        for (auto& rsrc : itr.second.rgbaSamplesRsrcs) {
+      if (do_multisample) {
+        for (auto& rsrc : itr.second.rgba_samples_rsrcs) {
           destroyCudaGraphicsResource(itr.first, rsrc);
         }
-        if (itr.second.id1ABlitRsrc) {
-          destroyCudaGraphicsResource(itr.first, itr.second.id1ABlitRsrc);
+        if (itr.second.id1A_blit_rsrc) {
+          destroyCudaGraphicsResource(itr.first, itr.second.id1A_blit_rsrc);
         }
-        if (itr.second.id1BBlitRsrc) {
-          destroyCudaGraphicsResource(itr.first, itr.second.id1BBlitRsrc);
+        if (itr.second.id1B_blit_rsrc) {
+          destroyCudaGraphicsResource(itr.first, itr.second.id1B_blit_rsrc);
         }
-        if (itr.second.id2BlitRsrc) {
-          destroyCudaGraphicsResource(itr.first, itr.second.id2BlitRsrc);
+        if (itr.second.id2_blit_rsrc) {
+          destroyCudaGraphicsResource(itr.first, itr.second.id2_blit_rsrc);
         }
       } else {
         CUgraphicsResource tmp;
-        for (auto& rsrc : itr.second.rgbaTextures) {
-          tmp = rsrc.txCudaRsrc;
+        for (auto& rsrc : itr.second.rgba_textures) {
+          tmp = rsrc.tex_cuda_rsrc;
           destroyCudaGraphicsResource(itr.first, tmp);
         }
 
-        for (auto& rsrc : itr.second.id1ATextures) {
-          tmp = rsrc.txCudaRsrc;
+        for (auto& rsrc : itr.second.id1A_textures) {
+          tmp = rsrc.tex_cuda_rsrc;
           destroyCudaGraphicsResource(itr.first, tmp);
         }
 
-        for (auto& rsrc : itr.second.id1BTextures) {
-          tmp = rsrc.txCudaRsrc;
+        for (auto& rsrc : itr.second.id1B_textures) {
+          tmp = rsrc.tex_cuda_rsrc;
           destroyCudaGraphicsResource(itr.first, tmp);
         }
 
-        for (auto& rsrc : itr.second.id2Textures) {
-          tmp = rsrc.txCudaRsrc;
+        for (auto& rsrc : itr.second.id2_textures) {
+          tmp = rsrc.tex_cuda_rsrc;
           destroyCudaGraphicsResource(itr.first, tmp);
         }
 
         // TODO(croot): handle depth
       }
     }
-    _rebuildCudaConsumedRsrcs = true;
+    rebuild_cuda_consumed_rsrcs_ = true;
   }
 #endif
 }
 
 Texture2d* EglQueryRenderCompositorImpl::createFboTexture2d(
-    const std::string& resourceTrackingString,
-    const DeviceContext& deviceContext,
-    FboAttachment texType) {
+    const std::string& resource_tracking_string,
+    const DeviceContext& device_ctx,
+    FboAttachment tex_type) {
   size_t width = getWidth();
   size_t height = getHeight();
   size_t numSamples = getNumSamples();
 
-  auto gpuId = deviceContext.getGpuId();
-  auto& rsrcMgr = OpenGLContext::getGLFromDevice(deviceContext)->getResourceManager();
+  auto gpu_id = device_ctx.getGpuId();
+  auto& rsrc_mgr = OpenGLContext::getGLFromDevice(device_ctx)->getResourceManager();
   Texture2d* tex = QueryFramebuffer::createFboTexture2d(
-      resourceTrackingString, rsrcMgr, texType, width, height, numSamples);
+      resource_tracking_string, rsrc_mgr, tex_type, width, height, numSamples);
 
-  auto itr = _consumedRsrcs.find(gpuId);
-  if (itr == _consumedRsrcs.end()) {
-    auto rtn = _consumedRsrcs.emplace(
-        std::piecewise_construct, std::forward_as_tuple(gpuId), std::forward_as_tuple());
-    CHECK(rtn.second);
-    itr = rtn.first;
-  }
+  auto itr = consumed_rsrcs_.try_emplace(gpu_id).first;
 
-  switch (texType) {
+  switch (tex_type) {
     case FboAttachment::Color:
-      itr->second.rgbaTextures.emplace(tex);
+      itr->second.rgba_textures.emplace(tex);
       break;
     case FboAttachment::ID1A:
-      itr->second.id1ATextures.emplace(tex);
+      itr->second.id1A_textures.emplace(tex);
       break;
     case FboAttachment::ID1B:
-      itr->second.id1BTextures.emplace(tex);
+      itr->second.id1B_textures.emplace(tex);
       break;
     case FboAttachment::ID2:
-      itr->second.id2Textures.emplace(tex);
+      itr->second.id2_textures.emplace(tex);
       break;
     default:
       CHECK(false);
   }
 
-  _rebuildCudaConsumedRsrcs = true;
+  rebuild_cuda_consumed_rsrcs_ = true;
 
   return tex;
 }
@@ -718,31 +710,31 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
 #ifdef HAVE_CUDA
   DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
-  auto gpuId = _deviceContext.getGpuId();
-  auto gpuIdx = gpuId - _startGpuId;
-  auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
+  auto gpu_id = device_ctx_.getGpuId();
+  auto gpu_idx = gpu_id - start_gpu_id_;
+  auto& cuda_ctx_vector = cuda_mgr_->getDeviceContexts();
 
-  if (!_accumulationCpTextureArray) {
-    ctx_guard.activate(&_deviceContext);
-    CudaStateGuard cudaStateGuard(_deviceContext, cudaCtxVector[gpuIdx]);
+  if (!accumulation_cp_texture_array_) {
+    ctx_guard.activate(&device_ctx_);
+    CudaStateGuard cuda_state_guard(device_ctx_, cuda_ctx_vector[gpu_idx]);
 
-    CHECK(!_accumulationTextureArray && !_accumulatorMaterial);
+    CHECK(!accumulation_texture_array_ && !accumulator_material_);
 
-    auto& rsrcMgr = OpenGLContext::getGLFromDevice(_deviceContext)->getResourceManager();
+    auto& rsrc_mgr = OpenGLContext::getGLFromDevice(device_ctx_)->getResourceManager();
 
-    _accumulationCpTextureArray = rsrcMgr.createTexture2dArray(
+    accumulation_cp_texture_array_ = rsrc_mgr.createTexture2dArray(
         ResourceTrackingString("EglQueryRenderCompositor AccumCp"),
         width,
         height,
         depth,
         PixelFormat::kR32UI);
-    _accumulationCpRsrc = initCudaGraphicsResource(
-        gpuId,
-        _accumulationCpTextureArray->getResourceHandle(),
-        static_cast<GfxDriver::GL::GLTexture2dArray*>(_accumulationCpTextureArray)
+    accumulation_cp_rsrc_ = initCudaGraphicsResource(
+        gpu_id,
+        accumulation_cp_texture_array_->getResourceHandle(),
+        static_cast<GfxDriver::GL::GLTexture2dArray*>(accumulation_cp_texture_array_)
             ->getTarget(),
         CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
-    _accumulationTextureArray = rsrcMgr.createTexture2dArray(
+    accumulation_texture_array_ = rsrc_mgr.createTexture2dArray(
         ResourceTrackingString("EglQueryRenderCompositor Accum"),
         width,
         height,
@@ -753,30 +745,31 @@ void EglQueryRenderCompositorImpl::_initAccumResources(size_t width,
         {{"Rendering/fullScreenTriangle.vert"},
          {"Rendering/multiGpuCompositeAccumulator.frag"}});
 
-    _accumulatorMaterial = rsrcMgr.createMaterial("EGL Comp Accum", accum_builders);
-  } else if (depth > _accumulationCpTextureArray->getDepth()) {
-    ctx_guard.activate(&_deviceContext);
-    CudaStateGuard cudaStateGuard(_deviceContext, cudaCtxVector[gpuIdx]);
+    accumulator_material_ = rsrc_mgr.createMaterial("EGL Comp Accum", accum_builders);
+  } else if (depth > accumulation_cp_texture_array_->getDepth()) {
+    ctx_guard.activate(&device_ctx_);
+    CudaStateGuard cudaStateGuard(device_ctx_, cuda_ctx_vector[gpu_idx]);
 
-    destroyCudaGraphicsResource(gpuId, _accumulationCpRsrc);
-    _accumulationCpTextureArray->resize(depth);
-    _accumulationCpRsrc = initCudaGraphicsResource(
-        gpuId,
-        _accumulationCpTextureArray->getResourceHandle(),
-        static_cast<GfxDriver::GL::GLTexture2dArray*>(_accumulationCpTextureArray)
+    destroyCudaGraphicsResource(gpu_id, accumulation_cp_rsrc_);
+    accumulation_cp_texture_array_->resize(depth);
+    accumulation_cp_rsrc_ = initCudaGraphicsResource(
+        gpu_id,
+        accumulation_cp_texture_array_->getResourceHandle(),
+        static_cast<GfxDriver::GL::GLTexture2dArray*>(accumulation_cp_texture_array_)
             ->getTarget(),
         CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
 
-    _accumulationTextureArray->resize(depth);
+    accumulation_texture_array_->resize(depth);
   }
 
-  CHECK(
-      _accumulationCpTextureArray && _accumulationTextureArray && _accumulatorMaterial &&
-      _accumulationCpTextureArray->getWidth() == _accumulationTextureArray->getWidth() &&
-      _accumulationCpTextureArray->getHeight() ==
-          _accumulationTextureArray->getHeight() &&
-      _accumulationCpTextureArray->getDepth() == _accumulationTextureArray->getDepth());
-
+  CHECK(accumulation_cp_texture_array_ && accumulation_texture_array_ &&
+        accumulator_material_ &&
+        accumulation_cp_texture_array_->getWidth() ==
+            accumulation_texture_array_->getWidth() &&
+        accumulation_cp_texture_array_->getHeight() ==
+            accumulation_texture_array_->getHeight() &&
+        accumulation_cp_texture_array_->getDepth() ==
+            accumulation_texture_array_->getDepth());
 #endif
 }
 
@@ -784,105 +777,101 @@ void EglQueryRenderCompositorImpl::_cleanupAccumResources() {
 #ifdef HAVE_CUDA
   DeviceContext::ContextGuard ctx_guard(nullptr, true);
   // TODO(croot): should we cleanup any expired weak ptrs?
-  size_t maxSize = 0;
-  for (auto& itr : _consumedRsrcs) {
-    for (int i = static_cast<int>(itr.second.accumTextures.size()) - 1;
-         i >= static_cast<int>(maxSize);
+  size_t max_size = 0;
+  for (auto& itr : consumed_rsrcs_) {
+    for (int i = static_cast<int>(itr.second.accum_textures.size()) - 1;
+         i >= static_cast<int>(max_size);
          --i) {
-      if (!itr.second.accumTextures[i].isEmpty() && i >= static_cast<int>(maxSize)) {
-        maxSize = i + 1;
+      if (!itr.second.accum_textures[i].isEmpty() && i >= static_cast<int>(max_size)) {
+        max_size = i + 1;
         break;
       }
     }
   }
 
-  if (maxSize == 0) {
-    ctx_guard.activate(&_deviceContext);
+  if (max_size == 0) {
+    ctx_guard.activate(&device_ctx_);
 
-    auto gpuId = _deviceContext.getGpuId();
-    auto gpuIdx = gpuId - _startGpuId;
-    auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
-    CudaStateGuard cudaStateGuard(_deviceContext, cudaCtxVector[gpuIdx]);
+    auto gpu_id = device_ctx_.getGpuId();
+    auto gpu_idx = gpu_id - start_gpu_id_;
+    auto& cuda_ctx_vector = cuda_mgr_->getDeviceContexts();
+    CudaStateGuard cudaStateGuard(device_ctx_, cuda_ctx_vector[gpu_idx]);
 
-    destroyCudaGraphicsResource(gpuId, _accumulationCpRsrc);
-    _accumulationCpTextureArray = nullptr;
+    destroyCudaGraphicsResource(gpu_id, accumulation_cp_rsrc_);
+    accumulation_cp_texture_array_ = nullptr;
 
-    _accumulationTextureArray = nullptr;
-    _accumulatorMaterial = nullptr;
+    accumulation_texture_array_ = nullptr;
+    accumulator_material_ = nullptr;
   } else {
-    CHECK(_accumulationCpTextureArray && _accumulationTextureArray &&
-          _accumulationCpTextureArray->getDepth() ==
-              _accumulationTextureArray->getDepth())
+    CHECK(accumulation_cp_texture_array_ && accumulation_texture_array_ &&
+          accumulation_cp_texture_array_->getDepth() ==
+              accumulation_texture_array_->getDepth())
         << "accumulation cp texture array size: "
-        << (_accumulationCpTextureArray ? _accumulationTextureArray->getDepth() : 0)
+        << (accumulation_cp_texture_array_ ? accumulation_cp_texture_array_->getDepth()
+                                           : 0)
         << ", final accumulation texture array size: "
-        << (_accumulationTextureArray ? _accumulationTextureArray->getDepth() : 0);
+        << (accumulation_texture_array_ ? accumulation_texture_array_->getDepth() : 0);
 
-    auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
-    if (maxSize != _accumulationCpTextureArray->getDepth()) {
-      ctx_guard.activate(&_deviceContext);
+    auto& cuda_ctx_vector = cuda_mgr_->getDeviceContexts();
+    if (max_size != accumulation_cp_texture_array_->getDepth()) {
+      ctx_guard.activate(&device_ctx_);
 
-      auto gpuId = _deviceContext.getGpuId();
-      auto gpuIdx = gpuId - _startGpuId;
-      CudaStateGuard cudaStateGuard(_deviceContext, cudaCtxVector[gpuIdx]);
-      destroyCudaGraphicsResource(gpuId, _accumulationCpRsrc);
-      _accumulationCpTextureArray->resize(maxSize);
-      _accumulationCpRsrc = initCudaGraphicsResource(
+      auto gpuId = device_ctx_.getGpuId();
+      auto gpuIdx = gpuId - start_gpu_id_;
+      CudaStateGuard cudaStateGuard(device_ctx_, cuda_ctx_vector[gpuIdx]);
+      destroyCudaGraphicsResource(gpuId, accumulation_cp_rsrc_);
+      accumulation_cp_texture_array_->resize(max_size);
+      accumulation_cp_rsrc_ = initCudaGraphicsResource(
           gpuId,
-          _accumulationCpTextureArray->getResourceHandle(),
-          static_cast<GfxDriver::GL::GLTexture2dArray*>(_accumulationCpTextureArray)
+          accumulation_cp_texture_array_->getResourceHandle(),
+          static_cast<GfxDriver::GL::GLTexture2dArray*>(accumulation_cp_texture_array_)
               ->getTarget(),
           CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
 
-      _accumulationTextureArray->resize(maxSize);
+      accumulation_texture_array_->resize(max_size);
     }
   }
 #endif
 }
 
-void EglQueryRenderCompositorImpl::registerAccumulatorTexture(Texture2d* tex,
-                                                              size_t accumIdx,
-                                                              size_t numTexturesInArray) {
+void EglQueryRenderCompositorImpl::registerAccumulatorTexture(
+    Texture2d* tex,
+    size_t accum_idx,
+    size_t num_textures_in_array) {
   // TODO(croot): make thread safe?
 
-  CHECK(accumIdx < numTexturesInArray);
+  CHECK(accum_idx < num_textures_in_array);
 
-  _initAccumResources(getWidth(), getHeight(), numTexturesInArray);
+  _initAccumResources(getWidth(), getHeight(), num_textures_in_array);
 
   auto gpuId = tex->getDeviceContext().getGpuId();
 
-  auto itr = _consumedRsrcs.find(gpuId);
-  if (itr == _consumedRsrcs.end()) {
-    auto rtn = _consumedRsrcs.emplace(
-        std::piecewise_construct, std::forward_as_tuple(gpuId), std::forward_as_tuple());
-    CHECK(rtn.second);
-    itr = rtn.first;
-  }
+  auto itr = consumed_rsrcs_.try_emplace(gpuId).first;
 
-  for (auto& curritr : _consumedRsrcs) {
-    if (numTexturesInArray > curritr.second.accumTextures.size()) {
-      curritr.second.accumTextures.resize(numTexturesInArray);
+  for (auto& curritr : consumed_rsrcs_) {
+    if (num_textures_in_array > curritr.second.accum_textures.size()) {
+      curritr.second.accum_textures.resize(num_textures_in_array);
     }
   }
 
   // TODO(croot): should we be careful and check to see if the tex has already been added?
-  itr->second.accumTextures[accumIdx].set(tex);
+  itr->second.accum_textures[accum_idx].set(tex);
 }
 
 void EglQueryRenderCompositorImpl::unregisterAccumulatorTexture(
     const ::GfxDriver::Texture2d* tex,
-    size_t accumIdx) {
+    size_t accum_idx) {
   // TODO(croot): if the tex is not found at the accumIdx, should we indicate where it
   // can be found?
 
   // TODO(croot): make thread safe?
 
-  auto gpuId = tex->getDeviceContext().getGpuId();
-  auto itr = _consumedRsrcs.find(gpuId);
-  CHECK(itr != _consumedRsrcs.end() && accumIdx < itr->second.accumTextures.size() &&
-        itr->second.accumTextures[accumIdx].txPtr == tex);
+  auto gpu_id = tex->getDeviceContext().getGpuId();
+  auto itr = consumed_rsrcs_.find(gpu_id);
+  CHECK(itr != consumed_rsrcs_.end() && accum_idx < itr->second.accum_textures.size() &&
+        itr->second.accum_textures[accum_idx].tex == tex);
 
-  itr->second.accumTextures[accumIdx].empty();
+  itr->second.accum_textures[accum_idx].empty();
   _cleanupAccumResources();
 }
 
@@ -897,63 +886,62 @@ void EglQueryRenderCompositorImpl::unregisterAllAccumulatorTextures() {
   // So this is a noop because this object's destructor will take care of cleanup.
 }
 
-void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
-    const DeviceContext& srcDeviceContext,
-    QueryFramebuffer& framebuffer,
-    const size_t width,
-    const size_t height,
-    const bool doHitTest,
-    const bool doDepthTest,
-    const int gpuCnt,
-    ScaleAccumRender* accumRender,
-    const int accumulatorCnt) {
+void EglQueryRenderCompositorImpl::postPassPerGpuCB(const DeviceContext& src_device_ctx,
+                                                    QueryFramebuffer& framebuffer,
+                                                    const size_t width,
+                                                    const size_t height,
+                                                    const bool do_hit_test,
+                                                    const bool do_depth_test,
+                                                    const int gpu_cnt,
+                                                    ScaleAccumRender* accum_render,
+                                                    const int accumulator_cnt) {
 #ifdef HAVE_CUDA
   // TODO(croot): do we need to do a flush/finish before copying?
   // or will the copy take care of that for us?
 
   // NOTE: the cuda context for the gpu this composite is going to run on
   // should've been made current already
-  auto srcGpuId = srcDeviceContext.getGpuId();
-  auto dstGpuId = _deviceContext.getGpuId();
-  auto srcGpuIdx = srcGpuId - _startGpuId;
-  auto dstGpuIdx = dstGpuId - _startGpuId;
+  auto src_gpu_id = src_device_ctx.getGpuId();
+  auto dst_gpu_id = device_ctx_.getGpuId();
+  auto src_gpu_idx = src_gpu_id - start_gpu_id_;
+  auto dst_gpu_idx = dst_gpu_id - start_gpu_id_;
 
-  auto rsrcItr = _consumedRsrcs.find(srcGpuId);
-  CHECK(rsrcItr != _consumedRsrcs.end());
+  auto rsrc_itr = consumed_rsrcs_.find(src_gpu_id);
+  CHECK(rsrc_itr != consumed_rsrcs_.end());
 
-  const auto numSamples = getNumSamples();
+  const auto num_samples = getNumSamples();
 
-  CHECK(_qrmPerGpuDataPtr);
-  auto perGpuItem = _qrmPerGpuDataPtr->find(srcGpuId);
-  CHECK(perGpuItem != _qrmPerGpuDataPtr->end());
+  CHECK(qrm_per_gpu_data_);
+  auto per_gpu_item = qrm_per_gpu_data_->find(src_gpu_id);
+  CHECK(per_gpu_item != qrm_per_gpu_data_->end());
 
-  auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
-  std::unique_ptr<CudaStateGuard> localCudaStateGuard;
+  auto& cuda_ctx_vector = cuda_mgr_->getDeviceContexts();
+  std::unique_ptr<CudaStateGuard> local_cuda_state_guard;
 
   DeviceContext::ContextGuard ctx_guard(nullptr, false);
-  if (accumRender) {
-    CHECK(_accumulationCpTextureArray && _accumulationTextureArray);
-    CHECK_EQ(_accumulationCpTextureArray->getDepth(),
-             _accumulationTextureArray->getDepth());
-    ctx_guard.activate(&_deviceContext);
-    _rndrCudaStateGuard->mapCudaRsrc(_accumulationCpRsrc);
+  if (accum_render) {
+    CHECK(accumulation_cp_texture_array_ && accumulation_texture_array_);
+    CHECK_EQ(accumulation_cp_texture_array_->getDepth(),
+             accumulation_texture_array_->getDepth());
+    ctx_guard.activate(&device_ctx_);
+    rndr_cuda_state_guard_->mapCudaRsrc(accumulation_cp_rsrc_);
 
-    ctx_guard.activate(&srcDeviceContext);
-    auto& textures = accumRender->getTextureArrayRef(srcGpuId);
-    CHECK(textures.size() <= _accumulationCpTextureArray->getDepth() &&
-          textures.size() <= rsrcItr->second.accumTextures.size());
+    ctx_guard.activate(&src_device_ctx);
+    auto& textures = accum_render->getTextureArrayRef(src_gpu_id);
+    CHECK(textures.size() <= accumulation_cp_texture_array_->getDepth() &&
+          textures.size() <= rsrc_itr->second.accum_textures.size());
 
-    localCudaStateGuard = std::make_unique<CudaStateGuard>(
-        (*perGpuItem)->getDeviceContext(), cudaCtxVector[srcGpuIdx]);
+    local_cuda_state_guard = std::make_unique<CudaStateGuard>(
+        (*per_gpu_item)->getDeviceContext(), cuda_ctx_vector[src_gpu_idx]);
     for (size_t i = 0; i < textures.size(); ++i) {
-      auto txWidth = textures[i]->getWidth();
-      auto txHeight = textures[i]->getHeight();
-      CHECK(txWidth <= _accumulationCpTextureArray->getWidth() &&
-            txHeight <= _accumulationCpTextureArray->getHeight() &&
-            txWidth <= _accumulationTextureArray->getWidth() &&
-            txHeight <= _accumulationTextureArray->getHeight() && width <= txWidth &&
-            height <= txHeight);
-      CHECK(rsrcItr->second.accumTextures[i].txPtr == textures[i]);
+      auto tx_width = textures[i]->getWidth();
+      auto tx_height = textures[i]->getHeight();
+      CHECK(tx_width <= accumulation_cp_texture_array_->getWidth() &&
+            tx_height <= accumulation_cp_texture_array_->getHeight() &&
+            tx_width <= accumulation_texture_array_->getWidth() &&
+            tx_height <= accumulation_texture_array_->getHeight() && width <= tx_width &&
+            height <= tx_height);
+      CHECK(rsrc_itr->second.accum_textures[i].tex == textures[i]);
 
       // NOTE: we're initializing and destroying the cuda graphics resource
       // for the accumulation count textures as they can be routinely resized,
@@ -963,121 +951,122 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
       // TODO(croot): to avert this init/destroy loop here, we could create a
       // QueryTexture object, much like QueryBuffer, that handles the CUDA mapping
       // and remove that resource management from here.
-      CHECK(!rsrcItr->second.accumTextures[i].txCudaRsrc) << i;
-      rsrcItr->second.accumTextures[i].txCudaRsrc = initCudaGraphicsResource(
-          srcGpuId,
+      CHECK(!rsrc_itr->second.accum_textures[i].tex_cuda_rsrc) << i;
+      rsrc_itr->second.accum_textures[i].tex_cuda_rsrc = initCudaGraphicsResource(
+          src_gpu_id,
           textures[i]->getResourceHandle(),
           static_cast<GfxDriver::GL::GLTexture2d*>(textures[i])->getTarget(),
           CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY);
 
-      copyTextureToTextureArray(*localCudaStateGuard,
-                                cudaCtxVector[srcGpuIdx],
-                                srcGpuId,
-                                rsrcItr->second.accumTextures[i].txCudaRsrc,
-                                cudaCtxVector[dstGpuIdx],
-                                dstGpuId,
-                                _accumulationCpRsrc,
+      copyTextureToTextureArray(*local_cuda_state_guard,
+                                cuda_ctx_vector[src_gpu_idx],
+                                src_gpu_id,
+                                rsrc_itr->second.accum_textures[i].tex_cuda_rsrc,
+                                cuda_ctx_vector[dst_gpu_idx],
+                                dst_gpu_id,
+                                accumulation_cp_rsrc_,
                                 i,
                                 width,
                                 height,
                                 sizeof(unsigned int),
                                 false);
 
-      localCudaStateGuard->unmapCudaRsrc(rsrcItr->second.accumTextures[i].txCudaRsrc);
-      destroyCudaGraphicsResource(srcGpuId, rsrcItr->second.accumTextures[i].txCudaRsrc);
+      local_cuda_state_guard->unmapCudaRsrc(
+          rsrc_itr->second.accum_textures[i].tex_cuda_rsrc);
+      destroyCudaGraphicsResource(src_gpu_id,
+                                  rsrc_itr->second.accum_textures[i].tex_cuda_rsrc);
     }
-    localCudaStateGuard = nullptr;
+    local_cuda_state_guard = nullptr;
 
     // TODO(croot): this extra pass here could be a bottleneck.
     // Decided to do it this way because otherwise we'd have to create
     // a texture array for each accumulator texture per gpu, which
     // could be a memory hog depending on how many gpus and how
-    // many accumulator textures.
-    ctx_guard.activate(&_deviceContext);
-    _rndrCudaStateGuard->unmapCudaRsrc(_accumulationCpRsrc);
+    // many accumulator textures.rsrcItr
+    ctx_guard.activate(&device_ctx_);
+    rndr_cuda_state_guard_->unmapCudaRsrc(accumulation_cp_rsrc_);
 
     // clear out the accumulation texture the first time
-    if (accumulatorCnt == 0 && gpuCnt == 0) {
-      _accumulationTextureArray->clear(PixelFormat::kR32UI, nullptr);
+    if (accumulator_cnt == 0 && gpu_cnt == 0) {
+      accumulation_texture_array_->clear(PixelFormat::kR32UI, nullptr);
     }
 
     // deactivate writing to the id/depth buffers - do that by disabling hit/depth
     // on the fbo before binding
-    const auto currHitTest = _framebufferPtr->doHitTest();
-    const auto currDepthTest = _framebufferPtr->doDepthTest();
-    _framebufferPtr->setHitTest(false);
-    _framebufferPtr->setDepthTest(false);
-    _framebufferPtr->bind();
-    auto glContext = OpenGLContext::getGLFromDevice(_deviceContext);
-    glContext->bindMaterial(_accumulatorMaterial);
-    _accumulatorMaterial->setSamplerAttribute("accumulatorSampler",
-                                              _accumulationCpTextureArray);
-    _accumulatorMaterial->setImageLoadStoreAttribute("inTxPixelCounter",
-                                                     _accumulationTextureArray);
-    _accumulatorMaterial->setUniformAttribute("numAccumTextures",
-                                              static_cast<int32_t>(textures.size()));
+    const auto curr_hit_test = framebuffer_->doHitTest();
+    const auto curr_depth_test = framebuffer_->doDepthTest();
+    framebuffer_->setHitTest(false);
+    framebuffer_->setDepthTest(false);
+    framebuffer_->bind();
+    auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
+    gl_context->bindMaterial(accumulator_material_);
+    accumulator_material_->setSamplerAttribute("accumulatorSampler",
+                                               accumulation_cp_texture_array_);
+    accumulator_material_->setImageLoadStoreAttribute("inTxPixelCounter",
+                                                      accumulation_texture_array_);
+    accumulator_material_->setUniformAttribute("numAccumTextures",
+                                               static_cast<int32_t>(textures.size()));
 
     // NOTE: the blend equations should have been set in QueryRenderer
-    glContext->enable(static_cast<gl::GLenum>(GL_BLEND));
+    gl_context->enable(static_cast<gl::GLenum>(GL_BLEND));
 
     // no multisampling, so force-disable any sample shading
-    const auto multisampleEnabled =
-        glContext->getAttr<bool>(static_cast<gl::GLenum>(GL_MULTISAMPLE));
-    glContext->disable(static_cast<gl::GLenum>(GL_MULTISAMPLE));
+    const auto multisample_enabled =
+        gl_context->getAttr<bool>(static_cast<gl::GLenum>(GL_MULTISAMPLE));
+    gl_context->disable(static_cast<gl::GLenum>(GL_MULTISAMPLE));
 
-    glContext->setViewport(0, 0, width, height);
+    gl_context->setViewport(0, 0, width, height);
 
-    glContext->drawFullscreenQuad();
+    gl_context->drawFullscreenQuad();
 
     // TODO(croot): push/pop state
-    glContext->setEnabled(static_cast<gl::GLenum>(GL_MULTISAMPLE), multisampleEnabled);
+    gl_context->setEnabled(static_cast<gl::GLenum>(GL_MULTISAMPLE), multisample_enabled);
 
     // reset framebuffer hit/depth settings
-    _framebufferPtr->setHitTest(currHitTest);
-    _framebufferPtr->setDepthTest(currDepthTest);
+    framebuffer_->setHitTest(curr_hit_test);
+    framebuffer_->setDepthTest(curr_depth_test);
   } else {
-    ctx_guard.activate(&_deviceContext);
-    for (size_t i = 0; i < numSamples; ++i) {
-      _rndrCudaStateGuard->mapCudaRsrc(_rgbaRsrcs[i]);
+    ctx_guard.activate(&device_ctx_);
+    for (size_t i = 0; i < num_samples; ++i) {
+      rndr_cuda_state_guard_->mapCudaRsrc(rgba_rsrcs_[i]);
     }
 
-    ctx_guard.activate(&srcDeviceContext);
-    localCudaStateGuard = std::make_unique<CudaStateGuard>(
-        (*perGpuItem)->getDeviceContext(), cudaCtxVector[srcGpuIdx]);
-    auto rgbaTex = framebuffer.getTexture2d(FboAttachment::Color);
-    CHECK(rgbaTex);
-    CHECK_EQ(rgbaTex->getNumSamples(), numSamples);
+    ctx_guard.activate(&src_device_ctx);
+    local_cuda_state_guard = std::make_unique<CudaStateGuard>(
+        (*per_gpu_item)->getDeviceContext(), cuda_ctx_vector[src_gpu_idx]);
+    auto rgba_tex = framebuffer.getTexture2d(FboAttachment::Color);
+    CHECK(rgba_tex);
+    CHECK_EQ(rgba_tex->getNumSamples(), num_samples);
 
-    if (numSamples == 1) {
-      auto rgbaRsrc = rsrcItr->second.rgbaTextures.find(rgbaTex);
-      CHECK(rgbaRsrc != rsrcItr->second.rgbaTextures.end());
-      auto rgbaCudaRsrc = rgbaRsrc->txCudaRsrc;
+    if (num_samples == 1) {
+      auto rgba_rsrc = rsrc_itr->second.rgba_textures.find(rgba_tex);
+      CHECK(rgba_rsrc != rsrc_itr->second.rgba_textures.end());
+      auto rgba_cuda_rsrc = rgba_rsrc->tex_cuda_rsrc;
 
-      copyTextureToTextureArray(*localCudaStateGuard,
-                                cudaCtxVector[srcGpuIdx],
-                                srcGpuId,
-                                rgbaCudaRsrc,
-                                cudaCtxVector[dstGpuIdx],
-                                dstGpuId,
-                                _rgbaRsrcs[0],
-                                gpuCnt,
+      copyTextureToTextureArray(*local_cuda_state_guard,
+                                cuda_ctx_vector[src_gpu_idx],
+                                src_gpu_id,
+                                rgba_cuda_rsrc,
+                                cuda_ctx_vector[dst_gpu_idx],
+                                dst_gpu_id,
+                                rgba_rsrcs_[0],
+                                gpu_cnt,
                                 width,
                                 height,
                                 4);
     } else {
-      auto smaaPass = (*perGpuItem)->getSMAAPassPtr();
-      auto glFramebuffer = framebuffer.getFramebuffer();
-      smaaPass->runSeparateMSPass(
-          width, height, OpenGLContext::getGLFromDevice(srcDeviceContext), glFramebuffer);
-      for (size_t i = 0; i < rsrcItr->second.rgbaSamplesRsrcs.size(); ++i) {
-        copyTextureToTextureArray(*localCudaStateGuard,
-                                  cudaCtxVector[srcGpuIdx],
-                                  srcGpuId,
-                                  rsrcItr->second.rgbaSamplesRsrcs[i],
-                                  cudaCtxVector[dstGpuIdx],
-                                  dstGpuId,
-                                  _rgbaRsrcs[i],
-                                  gpuCnt,
+      auto smaa_pass = (*per_gpu_item)->getSMAAPassPtr();
+      auto gl_framebuffer = framebuffer.getFramebuffer();
+      smaa_pass->runSeparateMSPass(width, height, src_device_ctx, gl_framebuffer);
+      for (size_t i = 0; i < rsrc_itr->second.rgba_samples_rsrcs.size(); ++i) {
+        copyTextureToTextureArray(*local_cuda_state_guard,
+                                  cuda_ctx_vector[src_gpu_idx],
+                                  src_gpu_id,
+                                  rsrc_itr->second.rgba_samples_rsrcs[i],
+                                  cuda_ctx_vector[dst_gpu_idx],
+                                  dst_gpu_id,
+                                  rgba_rsrcs_[i],
+                                  gpu_cnt,
                                   width,
                                   height,
                                   4);
@@ -1085,105 +1074,105 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
     }
   }
 
-  if (doHitTest) {
-    std::vector<CUgraphicsResource> rsrcs = {_id1ARsrc, _id2Rsrc};
-    if (_id1BRsrc) {
-      rsrcs.push_back(_id1BRsrc);
+  if (do_hit_test) {
+    std::vector<CUgraphicsResource> rsrcs = {id1A_rsrc_, id2_rsrc_};
+    if (id1B_rsrc_) {
+      rsrcs.push_back(id1B_rsrc_);
     }
-    ctx_guard.activate(&_deviceContext);
-    _rndrCudaStateGuard->mapCudaRsrcs(rsrcs);
+    ctx_guard.activate(&device_ctx_);
+    rndr_cuda_state_guard_->mapCudaRsrcs(rsrcs);
 
-    ctx_guard.activate(&srcDeviceContext);
-    if (!localCudaStateGuard) {
-      localCudaStateGuard = std::make_unique<CudaStateGuard>(
-          (*perGpuItem)->getDeviceContext(), cudaCtxVector[srcGpuIdx]);
+    ctx_guard.activate(&src_device_ctx);
+    if (!local_cuda_state_guard) {
+      local_cuda_state_guard = std::make_unique<CudaStateGuard>(
+          (*per_gpu_item)->getDeviceContext(), cuda_ctx_vector[src_gpu_idx]);
     }
 
-    Texture2d* id1ATex = nullptr;
-    Texture2d* id1BTex = nullptr;
-    Texture2d* id2Tex = nullptr;
-    CUgraphicsResource id1ACudaRsrc, id1BCudaRsrc, id2CudaRsrc;
-    if (numSamples > 1) {
-      auto aaFbo = (*perGpuItem)->getAntiAliasingFramebuffer();
+    Texture2d* id1A_tex = nullptr;
+    Texture2d* id1B_tex = nullptr;
+    Texture2d* id2_tex = nullptr;
+    CUgraphicsResource id1A_cuda_rsrc, id1B_cuda_rsrc, id2_cuda_rsrc;
+    if (num_samples > 1) {
+      auto aaFbo = (*per_gpu_item)->getAntiAliasingFramebuffer();
       framebuffer.blitToFramebuffer(*(aaFbo), 0, 0, width, height, false, true, false);
-      id1ATex = aaFbo->getTexture2d(FboAttachment::ID1A);
-      id1BTex = aaFbo->getTexture2d(FboAttachment::ID1B);
-      id2Tex = aaFbo->getTexture2d(FboAttachment::ID2);
-      CHECK(id1ATex && id2Tex);
-      id1ACudaRsrc = rsrcItr->second.id1ABlitRsrc;
-      if (id1BTex) {
-        id1BCudaRsrc = rsrcItr->second.id1BBlitRsrc;
+      id1A_tex = aaFbo->getTexture2d(FboAttachment::ID1A);
+      id1B_tex = aaFbo->getTexture2d(FboAttachment::ID1B);
+      id2_tex = aaFbo->getTexture2d(FboAttachment::ID2);
+      CHECK(id1A_tex && id2_tex);
+      id1A_cuda_rsrc = rsrc_itr->second.id1A_blit_rsrc;
+      if (id1B_tex) {
+        id1B_cuda_rsrc = rsrc_itr->second.id1B_blit_rsrc;
       }
-      id2CudaRsrc = rsrcItr->second.id2BlitRsrc;
+      id2_cuda_rsrc = rsrc_itr->second.id2_blit_rsrc;
     } else {
-      id1ATex = framebuffer.getTexture2d(FboAttachment::ID1A);
-      id1BTex = framebuffer.getTexture2d(FboAttachment::ID1B);
-      id2Tex = framebuffer.getTexture2d(FboAttachment::ID2);
-      CHECK(id1ATex && id2Tex);
+      id1A_tex = framebuffer.getTexture2d(FboAttachment::ID1A);
+      id1B_tex = framebuffer.getTexture2d(FboAttachment::ID1B);
+      id2_tex = framebuffer.getTexture2d(FboAttachment::ID2);
+      CHECK(id1A_tex && id2_tex);
 
-      auto id1ARsrc = rsrcItr->second.id1ATextures.find(id1ATex);
-      CHECK(id1ARsrc != rsrcItr->second.id1ATextures.end());
-      id1ACudaRsrc = id1ARsrc->txCudaRsrc;
+      auto id1A_rsrc = rsrc_itr->second.id1A_textures.find(id1A_tex);
+      CHECK(id1A_rsrc != rsrc_itr->second.id1A_textures.end());
+      id1A_cuda_rsrc = id1A_rsrc->tex_cuda_rsrc;
 
-      if (id1BTex) {
-        auto id1BRsrc = rsrcItr->second.id1BTextures.find(id1BTex);
-        CHECK(id1BRsrc != rsrcItr->second.id1BTextures.end());
-        id1BCudaRsrc = id1BRsrc->txCudaRsrc;
+      if (id1B_tex) {
+        auto id1B_rsrc = rsrc_itr->second.id1B_textures.find(id1B_tex);
+        CHECK(id1B_rsrc != rsrc_itr->second.id1B_textures.end());
+        id1B_cuda_rsrc = id1B_rsrc->tex_cuda_rsrc;
       }
-      auto id2Rsrc = rsrcItr->second.id2Textures.find(id2Tex);
-      CHECK(id2Rsrc != rsrcItr->second.id2Textures.end());
-      id2CudaRsrc = id2Rsrc->txCudaRsrc;
+      auto id2_rsrc = rsrc_itr->second.id2_textures.find(id2_tex);
+      CHECK(id2_rsrc != rsrc_itr->second.id2_textures.end());
+      id2_cuda_rsrc = id2_rsrc->tex_cuda_rsrc;
     }
 
-    copyTextureToTextureArray(*localCudaStateGuard,
-                              cudaCtxVector[srcGpuIdx],
-                              srcGpuId,
-                              id1ACudaRsrc,
-                              cudaCtxVector[dstGpuIdx],
-                              dstGpuId,
-                              _id1ARsrc,
-                              gpuCnt,
+    copyTextureToTextureArray(*local_cuda_state_guard,
+                              cuda_ctx_vector[src_gpu_idx],
+                              src_gpu_id,
+                              id1A_cuda_rsrc,
+                              cuda_ctx_vector[dst_gpu_idx],
+                              dst_gpu_id,
+                              id1A_rsrc_,
+                              gpu_cnt,
                               width,
                               height,
                               sizeof(unsigned int));
 
-    if (id1BTex) {
-      copyTextureToTextureArray(*localCudaStateGuard,
-                                cudaCtxVector[srcGpuIdx],
-                                srcGpuId,
-                                id1BCudaRsrc,
-                                cudaCtxVector[dstGpuIdx],
-                                dstGpuId,
-                                _id1BRsrc,
-                                gpuCnt,
+    if (id1B_tex) {
+      copyTextureToTextureArray(*local_cuda_state_guard,
+                                cuda_ctx_vector[src_gpu_idx],
+                                src_gpu_id,
+                                id1B_cuda_rsrc,
+                                cuda_ctx_vector[dst_gpu_idx],
+                                dst_gpu_id,
+                                id1B_rsrc_,
+                                gpu_cnt,
                                 width,
                                 height,
                                 sizeof(unsigned int));
     }
 
-    copyTextureToTextureArray(*localCudaStateGuard,
-                              cudaCtxVector[srcGpuIdx],
-                              srcGpuId,
-                              id2CudaRsrc,
-                              cudaCtxVector[dstGpuIdx],
-                              dstGpuId,
-                              _id2Rsrc,
-                              gpuCnt,
+    copyTextureToTextureArray(*local_cuda_state_guard,
+                              cuda_ctx_vector[src_gpu_idx],
+                              src_gpu_id,
+                              id2_cuda_rsrc,
+                              cuda_ctx_vector[dst_gpu_idx],
+                              dst_gpu_id,
+                              id2_rsrc_,
+                              gpu_cnt,
                               width,
                               height,
                               sizeof(int));
   }
 
-  if (_perPassGpuOverrideCB) {
-    _perPassGpuOverrideCB(srcDeviceContext,
-                          framebuffer,
-                          width,
-                          height,
-                          doHitTest,
-                          doDepthTest,
-                          gpuCnt,
-                          accumRender,
-                          accumulatorCnt);
+  if (per_pass_gpu_override_cb_) {
+    per_pass_gpu_override_cb_(src_device_ctx,
+                              framebuffer,
+                              width,
+                              height,
+                              do_hit_test,
+                              do_depth_test,
+                              gpu_cnt,
+                              accum_render,
+                              accumulator_cnt);
   }
 
 #else
@@ -1193,65 +1182,65 @@ void EglQueryRenderCompositorImpl::_postPassPerGpuCB(
 #endif
 }
 
-void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderUsedGpus,
-                                                  const std::set<GpuId>& passUsedGpus,
-                                                  const size_t width,
-                                                  const size_t height,
-                                                  const bool doHitTest,
-                                                  const bool doDepthTest,
-                                                  const int passCnt,
-                                                  ScaleAccumRender* accumRenderer) {
+void EglQueryRenderCompositorImpl::compositePass(const std::set<GpuId>& render_used_gpus,
+                                                 const std::set<GpuId>& pass_used_gpus,
+                                                 const size_t width,
+                                                 const size_t height,
+                                                 const bool do_hit_test,
+                                                 const bool do_depth_test,
+                                                 const int pass_cnt,
+                                                 ScaleAccumRender* accum_renderer) {
 #ifdef HAVE_CUDA
-  DeviceContext::ContextGuard ctx_guard(&_deviceContext);
-  _rndrCudaStateGuard->unmapAllCudaRsrcs();
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_);
+  rndr_cuda_state_guard_->unmapAllCudaRsrcs();
 
   // no hit testing with accumulation
-  _framebufferPtr->setHitTest(accumRenderer ? false : doHitTest);
+  framebuffer_->setHitTest(accum_renderer ? false : do_hit_test);
 
   // TODO(croot): when full depth testing is supported, make sure to
   // do setDepthTest(doDepthTest)
-  _framebufferPtr->setDepthTest(false);
-  _framebufferPtr->bind();
-  auto glContext = OpenGLContext::getGLFromDevice(_deviceContext);
-  glContext->setViewport(0, 0, width, height);
-  if (passCnt == 0) {
-    _deviceContext.setClearColor(0, 0, 0, 0);
-    _deviceContext.clearAll();
+  framebuffer_->setDepthTest(false);
+  framebuffer_->bind();
+  auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
+  gl_context->setViewport(0, 0, width, height);
+  if (pass_cnt == 0) {
+    device_ctx_.setClearColor(0, 0, 0, 0);
+    device_ctx_.clearAll();
   }
 
-  if (accumRenderer) {
+  if (accum_renderer) {
     // NOTE: the blend equations should have been set in QueryRenderer
-    glContext->enable(static_cast<gl::GLenum>(GL_BLEND));
-    if (!_passCompleteOverrideCB) {
-      accumRenderer->render(_deviceContext, *_framebufferPtr, _accumulationTextureArray);
+    gl_context->enable(static_cast<gl::GLenum>(GL_BLEND));
+    if (!pass_complete_override_cb_) {
+      accum_renderer->render(device_ctx_, *framebuffer_, accumulation_texture_array_);
     }
 
-    if (!doHitTest) {
+    if (!do_hit_test) {
       // can just return at this point
       // TODO(croot): this may need to change at some point if
       // other things need to be rendered with an accumulation
       // Depth? Alternate rendering styles (i.e. stroking?)
-      if (_passCompleteOverrideCB) {
-        _passCompleteOverrideCB(renderUsedGpus,
-                                passUsedGpus,
-                                width,
-                                height,
-                                doHitTest,
-                                doDepthTest,
-                                passCnt,
-                                accumRenderer);
+      if (pass_complete_override_cb_) {
+        pass_complete_override_cb_(render_used_gpus,
+                                   pass_used_gpus,
+                                   width,
+                                   height,
+                                   do_hit_test,
+                                   do_depth_test,
+                                   pass_cnt,
+                                   accum_renderer);
       }
       return;
     }
 
-    _framebufferPtr->setHitTest(doHitTest);
+    framebuffer_->setHitTest(do_hit_test);
     // TODO(croot): when full depth testing is supported, make sure to
     // do setDepthTest(doDepthTest)
-    _framebufferPtr->setDepthTest(false);
-    _framebufferPtr->bind();
+    framebuffer_->setDepthTest(false);
+    framebuffer_->bind();
   }
 
-  glContext->bindMaterial(_compositorMaterial);
+  gl_context->bindMaterial(compositor_material_);
 
   // we're doing the blending manually in the shader, so disable any blending here
   // TODO(croot): but what about multiple passes? Is this going to work then?
@@ -1260,280 +1249,267 @@ void EglQueryRenderCompositorImpl::_compositePass(const std::set<GpuId>& renderU
 
   // When multi-sampling, we want to read from all the samples too,
   // so enable sample shading to enforce that.
-  glContext->enable(static_cast<gl::GLenum>(GL_MULTISAMPLE));
-  _compositorMaterial->setSamplerArrayAttribute("rgbaArraySampler", _rgbaTextureArrays);
-  _compositorMaterial->setUniformAttribute("rgbaArraySize",
-                                           static_cast<int32_t>(renderUsedGpus.size()));
+  gl_context->enable(static_cast<gl::GLenum>(GL_MULTISAMPLE));
+  compositor_material_->setSamplerArrayAttribute("rgbaArraySampler",
+                                                 rgba_texture_arrays_);
+  compositor_material_->setUniformAttribute(
+      "rgbaArraySize", static_cast<int32_t>(render_used_gpus.size()));
 
-  if (doHitTest) {
-    CHECK(_id1ATextureArray->getDepth() == _id2TextureArray->getDepth());
-    _compositorMaterial->setSamplerAttribute("id1AArraySampler", _id1ATextureArray);
-    if (_id1BTextureArray) {
-      CHECK(_id1ATextureArray->getDepth() == _id1BTextureArray->getDepth());
-      _compositorMaterial->setSamplerAttribute("id1BArraySampler", _id1BTextureArray);
+  if (do_hit_test) {
+    CHECK(id1A_texture_array_->getDepth() == id2_texture_array_->getDepth());
+    compositor_material_->setSamplerAttribute("id1AArraySampler", id1A_texture_array_);
+    if (id1B_texture_array_) {
+      CHECK(id1A_texture_array_->getDepth() == id1B_texture_array_->getDepth());
+      compositor_material_->setSamplerAttribute("id1BArraySampler", id1B_texture_array_);
     }
-    _compositorMaterial->setSamplerAttribute("id2ArraySampler", _id2TextureArray);
-    _compositorMaterial->setUniformAttribute("idArraySize",
-                                             static_cast<int32_t>(renderUsedGpus.size()));
-    _compositorMaterial->setUniformAttribute(
+    compositor_material_->setSamplerAttribute("id2ArraySampler", id2_texture_array_);
+    compositor_material_->setUniformAttribute(
+        "idArraySize", static_cast<int32_t>(render_used_gpus.size()));
+    compositor_material_->setUniformAttribute(
         "idBArraySize",
-        (_id1BTextureArray ? static_cast<int32_t>(renderUsedGpus.size())
-                           : static_cast<int32_t>(0)));
+        (id1B_texture_array_ ? static_cast<int32_t>(render_used_gpus.size())
+                             : static_cast<int32_t>(0)));
   } else {
-    _compositorMaterial->setUniformAttribute("idArraySize", static_cast<int32_t>(0));
+    compositor_material_->setUniformAttribute("idArraySize", static_cast<int32_t>(0));
   }
 
-  _compositorMaterial->setUniformAttribute("passIdx", static_cast<int32_t>(passCnt));
+  compositor_material_->setUniformAttribute("passIdx", static_cast<int32_t>(pass_cnt));
 
-  _compositorMaterial->setUniformAttribute(
+  compositor_material_->setUniformAttribute(
       "functionSelector",
-      (accumRenderer ? COMP_FUNC_ID_SELECTOR : COMP_FUNC_COLOR_SELECTOR));
+      (accum_renderer ? COMP_FUNC_ID_SELECTOR : COMP_FUNC_COLOR_SELECTOR));
 
-  glContext->drawFullscreenQuad();
+  gl_context->drawFullscreenQuad();
 
-  if (_passCompleteOverrideCB) {
-    _passCompleteOverrideCB(renderUsedGpus,
-                            passUsedGpus,
-                            width,
-                            height,
-                            doHitTest,
-                            doDepthTest,
-                            passCnt,
-                            accumRenderer);
+  if (pass_complete_override_cb_) {
+    pass_complete_override_cb_(render_used_gpus,
+                               pass_used_gpus,
+                               width,
+                               height,
+                               do_hit_test,
+                               do_depth_test,
+                               pass_cnt,
+                               accum_renderer);
   }
 #endif
 }
 
 void EglQueryRenderCompositorImpl::render(const QueryRendererContext& ctx,
-                                          const std::set<GpuId>& usedGpus,
-                                          PerPassGpuCBFunc perPassGpuOverrideCB,
-                                          PassCompleteCBFunc passCompleteOverrideCB) {
+                                          const std::set<GpuId>& used_gpus,
+                                          PerPassGpuCBFunc per_pass_gpu_override_cb,
+                                          PassCompleteCBFunc pass_complete_override_cb) {
 #ifdef HAVE_CUDA
   ScopeGuard compositeStateHolder = [this] {
-    _perPassGpuOverrideCB = nullptr;
-    _passCompleteOverrideCB = nullptr;
-    _qrmPerGpuDataPtr = nullptr;
+    per_pass_gpu_override_cb_ = nullptr;
+    pass_complete_override_cb_ = nullptr;
+    qrm_per_gpu_data_ = nullptr;
   };
 
-  _qrmPerGpuDataPtr = &global_context_.getRootPerGpuData();
+  qrm_per_gpu_data_ = &global_context_.getRootPerGpuData();
 
-  const auto doHitTest = ctx.doHitTest();
+  const auto do_hit_test = ctx.doHitTest();
   // const auto doDepthTest = ctx.doDepthTest();
-  const auto doMultiSample = getNumSamples() > 1;
+  const auto do_multisample = getNumSamples() > 1;
 
-  if (_rebuildCudaConsumedRsrcs) {
-    auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
-    for (auto& itr : _consumedRsrcs) {
-      auto perGpuItem = _qrmPerGpuDataPtr->find(itr.first);
-      CHECK(perGpuItem != _qrmPerGpuDataPtr->end());
-      DeviceContext::ContextGuard ctx_guard(&(*perGpuItem)->getDeviceContext());
-      auto gpuIdx = itr.first - _startGpuId;
-      CudaStateGuard cudaStateGuard((*perGpuItem)->getDeviceContext(),
-                                    cudaCtxVector[gpuIdx]);
+  if (rebuild_cuda_consumed_rsrcs_) {
+    auto& cuda_ctx_vector = cuda_mgr_->getDeviceContexts();
+    for (auto& itr : consumed_rsrcs_) {
+      auto per_gpu_item = qrm_per_gpu_data_->find(itr.first);
+      CHECK(per_gpu_item != qrm_per_gpu_data_->end());
+      DeviceContext::ContextGuard ctx_guard(&(*per_gpu_item)->getDeviceContext());
+      auto gpuIdx = itr.first - start_gpu_id_;
+      CudaStateGuard cudaStateGuard((*per_gpu_item)->getDeviceContext(),
+                                    cuda_ctx_vector[gpuIdx]);
 
-      if (doMultiSample) {
-        auto smaaPass = (*perGpuItem)->getSMAAPassPtr();
-        CHECK_EQ(smaaPass->getNumSamples(), getNumSamples());
-        auto& msTextures = smaaPass->getSeparateMSTextures();
-        CHECK_EQ(msTextures.size(), getNumSamples());
-        itr.second.rgbaSamplesRsrcs.resize(msTextures.size(), 0);
-        for (size_t i = 0; i < msTextures.size(); ++i) {
-          CHECK(!itr.second.rgbaSamplesRsrcs[i]) << i;
-          itr.second.rgbaSamplesRsrcs[i] = initCudaGraphicsResource(
+      if (do_multisample) {
+        auto smaa_pass = (*per_gpu_item)->getSMAAPassPtr();
+        CHECK_EQ(smaa_pass->getNumSamples(), getNumSamples());
+        auto& ms_textures = smaa_pass->getSeparateMSTextures();
+        CHECK_EQ(ms_textures.size(), getNumSamples());
+        itr.second.rgba_samples_rsrcs.resize(ms_textures.size(), 0);
+        for (size_t i = 0; i < ms_textures.size(); ++i) {
+          CHECK(!itr.second.rgba_samples_rsrcs[i]) << i;
+          itr.second.rgba_samples_rsrcs[i] = initCudaGraphicsResource(
               itr.first,
-              msTextures[i]->getResourceHandle(),
-              static_cast<GfxDriver::GL::GLTexture2d*>(msTextures[i])->getTarget(),
+              ms_textures[i]->getResourceHandle(),
+              static_cast<GfxDriver::GL::GLTexture2d*>(ms_textures[i])->getTarget(),
               CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY);
         }
-        if (doHitTest) {
-          auto aaFbo = (*perGpuItem)->getAntiAliasingFramebuffer();
-          auto id1ATex = aaFbo->getTexture2d(FboAttachment::ID1A);
-          if (id1ATex) {
-            CHECK(!itr.second.id1ABlitRsrc);
-            itr.second.id1ABlitRsrc = initCudaGraphicsResource(
+        if (do_hit_test) {
+          auto aa_fbo = (*per_gpu_item)->getAntiAliasingFramebuffer();
+          auto id1A_tex = aa_fbo->getTexture2d(FboAttachment::ID1A);
+          if (id1A_tex) {
+            CHECK(!itr.second.id1A_blit_rsrc);
+            itr.second.id1A_blit_rsrc = initCudaGraphicsResource(
                 itr.first,
-                id1ATex->getResourceHandle(),
-                static_cast<GfxDriver::GL::GLTexture2d*>(id1ATex)->getTarget(),
+                id1A_tex->getResourceHandle(),
+                static_cast<GfxDriver::GL::GLTexture2d*>(id1A_tex)->getTarget(),
                 CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY);
           }
-          auto id1BTex = aaFbo->getTexture2d(FboAttachment::ID1B);
-          if (id1BTex) {
-            CHECK(!itr.second.id1BBlitRsrc);
-            itr.second.id1BBlitRsrc = initCudaGraphicsResource(
+          auto id1B_tex = aa_fbo->getTexture2d(FboAttachment::ID1B);
+          if (id1B_tex) {
+            CHECK(!itr.second.id1B_blit_rsrc);
+            itr.second.id1B_blit_rsrc = initCudaGraphicsResource(
                 itr.first,
-                id1BTex->getResourceHandle(),
-                static_cast<GfxDriver::GL::GLTexture2d*>(id1BTex)->getTarget(),
+                id1B_tex->getResourceHandle(),
+                static_cast<GfxDriver::GL::GLTexture2d*>(id1B_tex)->getTarget(),
                 CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY);
           }
-          auto id2Tex = aaFbo->getTexture2d(FboAttachment::ID2);
-          if (id2Tex) {
-            CHECK(!itr.second.id2BlitRsrc);
-            itr.second.id2BlitRsrc = initCudaGraphicsResource(
+          auto id2_tex = aa_fbo->getTexture2d(FboAttachment::ID2);
+          if (id2_tex) {
+            CHECK(!itr.second.id2_blit_rsrc);
+            itr.second.id2_blit_rsrc = initCudaGraphicsResource(
                 itr.first,
-                id2Tex->getResourceHandle(),
-                static_cast<GfxDriver::GL::GLTexture2d*>(id2Tex)->getTarget(),
+                id2_tex->getResourceHandle(),
+                static_cast<GfxDriver::GL::GLTexture2d*>(id2_tex)->getTarget(),
                 CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY);
           }
         }
       } else {
-        for (auto rsrcItr = itr.second.rgbaTextures.begin();
-             rsrcItr != itr.second.rgbaTextures.end();
-             rsrcItr++) {
-          CHECK(rsrcItr->txPtr);
-          itr.second.rgbaTextures.modify(
-              rsrcItr,
+        for (auto rsrc_itr = itr.second.rgba_textures.begin();
+             rsrc_itr != itr.second.rgba_textures.end();
+             rsrc_itr++) {
+          CHECK(rsrc_itr->tex);
+          itr.second.rgba_textures.modify(
+              rsrc_itr,
               UpdateCudaRsrc(initCudaGraphicsResource(
                   itr.first,
-                  rsrcItr->txPtr->getResourceHandle(),
-                  static_cast<GfxDriver::GL::GLTexture2d*>(rsrcItr->txPtr)->getTarget(),
+                  rsrc_itr->tex->getResourceHandle(),
+                  static_cast<GfxDriver::GL::GLTexture2d*>(rsrc_itr->tex)->getTarget(),
                   CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY)));
         }
 
-        for (auto rsrcItr = itr.second.id1ATextures.begin();
-             rsrcItr != itr.second.id1ATextures.end();
-             rsrcItr++) {
-          CHECK(rsrcItr->txPtr);
-          itr.second.id1ATextures.modify(
-              rsrcItr,
+        for (auto rsrc_itr = itr.second.id1A_textures.begin();
+             rsrc_itr != itr.second.id1A_textures.end();
+             rsrc_itr++) {
+          CHECK(rsrc_itr->tex);
+          itr.second.id1A_textures.modify(
+              rsrc_itr,
               UpdateCudaRsrc(initCudaGraphicsResource(
                   itr.first,
-                  rsrcItr->txPtr->getResourceHandle(),
-                  static_cast<GfxDriver::GL::GLTexture2d*>(rsrcItr->txPtr)->getTarget(),
+                  rsrc_itr->tex->getResourceHandle(),
+                  static_cast<GfxDriver::GL::GLTexture2d*>(rsrc_itr->tex)->getTarget(),
                   CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY)));
         }
 
-        for (auto rsrcItr = itr.second.id1BTextures.begin();
-             rsrcItr != itr.second.id1BTextures.end();
-             rsrcItr++) {
-          CHECK(rsrcItr->txPtr);
-          itr.second.id1BTextures.modify(
-              rsrcItr,
+        for (auto rsrc_itr = itr.second.id1B_textures.begin();
+             rsrc_itr != itr.second.id1B_textures.end();
+             rsrc_itr++) {
+          CHECK(rsrc_itr->tex);
+          itr.second.id1B_textures.modify(
+              rsrc_itr,
               UpdateCudaRsrc(initCudaGraphicsResource(
                   itr.first,
-                  rsrcItr->txPtr->getResourceHandle(),
-                  static_cast<GfxDriver::GL::GLTexture2d*>(rsrcItr->txPtr)->getTarget(),
+                  rsrc_itr->tex->getResourceHandle(),
+                  static_cast<GfxDriver::GL::GLTexture2d*>(rsrc_itr->tex)->getTarget(),
                   CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY)));
         }
 
-        for (auto rsrcItr = itr.second.id2Textures.begin();
-             rsrcItr != itr.second.id2Textures.end();
-             rsrcItr++) {
-          CHECK(rsrcItr->txPtr);
-          itr.second.id2Textures.modify(
-              rsrcItr,
+        for (auto rsrc_itr = itr.second.id2_textures.begin();
+             rsrc_itr != itr.second.id2_textures.end();
+             rsrc_itr++) {
+          CHECK(rsrc_itr->tex);
+          itr.second.id2_textures.modify(
+              rsrc_itr,
               UpdateCudaRsrc(initCudaGraphicsResource(
                   itr.first,
-                  rsrcItr->txPtr->getResourceHandle(),
-                  static_cast<GfxDriver::GL::GLTexture2d*>(rsrcItr->txPtr)->getTarget(),
+                  rsrc_itr->tex->getResourceHandle(),
+                  static_cast<GfxDriver::GL::GLTexture2d*>(rsrc_itr->tex)->getTarget(),
                   CU_GRAPHICS_REGISTER_FLAGS_READ_ONLY)));
         }
       }
       // TODO(croot): handle depth
     }
-    _rebuildCudaConsumedRsrcs = false;
+    rebuild_cuda_consumed_rsrcs_ = false;
   }
 
-  CudaStateGuard cudaCtxGuard(this);
-  _rndrCudaStateGuard = &cudaCtxGuard;
+  CudaStateGuard cuda_ctx_guard(this);
+  rndr_cuda_state_guard_ = &cuda_ctx_guard;
 
   DeviceContext::ContextGuard ctx_guard(nullptr, false);
 
-  size_t numFbos = 0;
-  for (auto& itr : _consumedRsrcs) {
-    auto rgbaSz = itr.second.rgbaTextures.size();
-    numFbos += rgbaSz;
-    if (doHitTest) {
-      CHECK(itr.second.id1ATextures.size() == rgbaSz);
-      if (_id1BTextureArray) {
-        CHECK(itr.second.id1BTextures.size() == rgbaSz);
+  size_t num_fbos = 0;
+  for (auto& itr : consumed_rsrcs_) {
+    auto rgba_sz = itr.second.rgba_textures.size();
+    num_fbos += rgba_sz;
+    if (do_hit_test) {
+      CHECK(itr.second.id1A_textures.size() == rgba_sz);
+      if (id1B_texture_array_) {
+        CHECK(itr.second.id1B_textures.size() == rgba_sz);
       }
-      CHECK(itr.second.id2Textures.size() == rgbaSz);
+      CHECK(itr.second.id2_textures.size() == rgba_sz);
     }
   }
-  auto gpuId = _deviceContext.getGpuId();
-  CHECK(_rgbaTextureArrays.size() && numFbos);
-  for (size_t i = 0; i < _rgbaTextureArrays.size(); ++i) {
-    if (_rgbaTextureArrays[i]->getDepth() != numFbos) {
-      ctx_guard.activate(&_deviceContext);
-      destroyCudaGraphicsResource(gpuId, _rgbaRsrcs[i]);
-      _rgbaTextureArrays[i]->resize(numFbos);
-      _rgbaRsrcs[i] = initCudaGraphicsResource(
-          gpuId,
-          _rgbaTextureArrays[i]->getResourceHandle(),
-          static_cast<GfxDriver::GL::GLTexture2dArray*>(_rgbaTextureArrays[i])
+  auto gpu_id = device_ctx_.getGpuId();
+  CHECK(rgba_texture_arrays_.size() && num_fbos);
+  for (size_t i = 0; i < rgba_texture_arrays_.size(); ++i) {
+    if (rgba_texture_arrays_[i]->getDepth() != num_fbos) {
+      ctx_guard.activate(&device_ctx_);
+      destroyCudaGraphicsResource(gpu_id, rgba_rsrcs_[i]);
+      rgba_texture_arrays_[i]->resize(num_fbos);
+      rgba_rsrcs_[i] = initCudaGraphicsResource(
+          gpu_id,
+          rgba_texture_arrays_[i]->getResourceHandle(),
+          static_cast<GfxDriver::GL::GLTexture2dArray*>(rgba_texture_arrays_[i])
               ->getTarget(),
           CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
-      CHECK(numFbos == _rgbaTextureArrays[i]->getDepth());
+      CHECK(num_fbos == rgba_texture_arrays_[i]->getDepth());
     }
   }
 
-  if (doHitTest) {
-    CHECK(_id1ATextureArray && _id2TextureArray);
-    if (_id1ATextureArray->getDepth() != numFbos) {
-      ctx_guard.activate(&_deviceContext);
-      destroyCudaGraphicsResource(gpuId, _id1ARsrc);
-      _id1ATextureArray->resize(numFbos);
-      _id1ARsrc = initCudaGraphicsResource(
-          gpuId,
-          _id1ATextureArray->getResourceHandle(),
-          static_cast<GfxDriver::GL::GLTexture2dArray*>(_id1ATextureArray)->getTarget(),
+  if (do_hit_test) {
+    CHECK(id1A_texture_array_ && id2_texture_array_);
+    if (id1A_texture_array_->getDepth() != num_fbos) {
+      ctx_guard.activate(&device_ctx_);
+      destroyCudaGraphicsResource(gpu_id, id1A_rsrc_);
+      id1A_texture_array_->resize(num_fbos);
+      id1A_rsrc_ = initCudaGraphicsResource(
+          gpu_id,
+          id1A_texture_array_->getResourceHandle(),
+          static_cast<GfxDriver::GL::GLTexture2dArray*>(id1A_texture_array_)->getTarget(),
           CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
-      CHECK(numFbos == _id1ATextureArray->getDepth());
+      CHECK(num_fbos == id1A_texture_array_->getDepth());
     }
 
-    if (_id1BTextureArray && _id1BTextureArray->getDepth() != numFbos) {
-      ctx_guard.activate(&_deviceContext);
-      destroyCudaGraphicsResource(gpuId, _id1BRsrc);
-      _id1BTextureArray->resize(numFbos);
-      _id1BRsrc = initCudaGraphicsResource(
-          gpuId,
-          _id1BTextureArray->getResourceHandle(),
-          static_cast<GfxDriver::GL::GLTexture2dArray*>(_id1BTextureArray)->getTarget(),
+    if (id1B_texture_array_ && id1B_texture_array_->getDepth() != num_fbos) {
+      ctx_guard.activate(&device_ctx_);
+      destroyCudaGraphicsResource(gpu_id, id1B_rsrc_);
+      id1B_texture_array_->resize(num_fbos);
+      id1B_rsrc_ = initCudaGraphicsResource(
+          gpu_id,
+          id1B_texture_array_->getResourceHandle(),
+          static_cast<GfxDriver::GL::GLTexture2dArray*>(id1B_texture_array_)->getTarget(),
           CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
-      CHECK(numFbos == _id1BTextureArray->getDepth());
+      CHECK(num_fbos == id1B_texture_array_->getDepth());
     }
 
-    if (_id2TextureArray->getDepth() != numFbos) {
-      ctx_guard.activate(&_deviceContext);
-      destroyCudaGraphicsResource(gpuId, _id2Rsrc);
-      _id2TextureArray->resize(numFbos);
-      _id2Rsrc = initCudaGraphicsResource(
-          gpuId,
-          _id2TextureArray->getResourceHandle(),
-          static_cast<GfxDriver::GL::GLTexture2dArray*>(_id2TextureArray)->getTarget(),
+    if (id2_texture_array_->getDepth() != num_fbos) {
+      ctx_guard.activate(&device_ctx_);
+      destroyCudaGraphicsResource(gpu_id, id2_rsrc_);
+      id2_texture_array_->resize(num_fbos);
+      id2_rsrc_ = initCudaGraphicsResource(
+          gpu_id,
+          id2_texture_array_->getResourceHandle(),
+          static_cast<GfxDriver::GL::GLTexture2dArray*>(id2_texture_array_)->getTarget(),
           CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
-      CHECK(numFbos == _id2TextureArray->getDepth());
+      CHECK(num_fbos == id2_texture_array_->getDepth());
     }
   }
 
   // store the overide callbacks
-  _perPassGpuOverrideCB = perPassGpuOverrideCB;
-  _passCompleteOverrideCB = passCompleteOverrideCB;
+  per_pass_gpu_override_cb_ = per_pass_gpu_override_cb;
+  pass_complete_override_cb_ = pass_complete_override_cb;
+
+  auto per_pass_gpu_cb = [this](auto&&... args) {
+    postPassPerGpuCB(std::forward<decltype(args)>(args)...);
+  };
+
+  auto pass_complete_cb = [this](auto&&... args) {
+    compositePass(std::forward<decltype(args)>(args)...);
+  };
 
   global_context_.getRenderer().renderPasses(
-      ctx,
-      usedGpus,
-      std::bind(&EglQueryRenderCompositorImpl::_postPassPerGpuCB,
-                this,
-                std::placeholders::_1,
-                std::placeholders::_2,
-                std::placeholders::_3,
-                std::placeholders::_4,
-                std::placeholders::_5,
-                std::placeholders::_6,
-                std::placeholders::_7,
-                std::placeholders::_8,
-                std::placeholders::_9),
-      std::bind(&EglQueryRenderCompositorImpl::_compositePass,
-                this,
-                std::placeholders::_1,
-                std::placeholders::_2,
-                std::placeholders::_3,
-                std::placeholders::_4,
-                std::placeholders::_5,
-                std::placeholders::_6,
-                std::placeholders::_7,
-                std::placeholders::_8));
+      ctx, used_gpus, per_pass_gpu_cb, pass_complete_cb);
 #endif
 }
 

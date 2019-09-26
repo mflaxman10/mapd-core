@@ -1052,7 +1052,8 @@ void SqlPolyQueryCacheMap::notifyCacheRelease(
       // cache for the poly table, then we can remove the full cache for the poly table.
       size_t num_bytes;
 
-      DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), true);
+      GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(),
+                                                       true);
 
       auto ptr = sql_itr->sql_poly_data_table_ptr;
       CHECK(ptr);

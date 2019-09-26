@@ -444,8 +444,7 @@ void QueryRendererContext::releaseLineOrPolyBuffers() {
   // and forget the buffer pointers completely
   auto& qrm_per_gpu_data = global_context_.getRootPerGpuData();
   for (auto& gpu_data : qrm_per_gpu_data) {
-    GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(),
-                                                     false);
+    DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), false);
     gpu_data->releaseLineAndPolyBuffers();
   }
 }

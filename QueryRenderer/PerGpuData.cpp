@@ -47,7 +47,7 @@ void RootPerGpuData::resize(const uint32_t width,
   const auto heightToUse = std::max(height, msFramebufferPtr->getHeight());
 
   // activate msFramebuffer's context to minimize context thrashing
-  GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContextPtr.get(), true);
+  DeviceContext::ContextGuard ctx_guard(deviceContextPtr.get(), true);
   msFramebufferPtr->resize(widthToUse, heightToUse);
 
   // need to resize the compositor first

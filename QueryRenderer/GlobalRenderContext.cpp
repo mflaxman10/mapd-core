@@ -25,6 +25,15 @@ namespace QueryRenderer {
 
 using ::GfxDriver::DeviceContext;
 
+namespace {
+inline size_t getDefaultWidth() {
+  return 1;
+}
+inline size_t getDefaultHeight() {
+  return 1;
+}
+}  // namespace
+
 GlobalRenderContext::GlobalRenderContext(const QueryRenderManager& qrm,
                                          const GfxDriver::ShaderManager& shader_mgr,
                                          const int32_t numGpus,
@@ -135,6 +144,9 @@ void GlobalRenderContext::initCachesAndResources() {
   uint32_t start_device = start_gpu_;
   RootPerGpuData* gpu_data;
 
+  const auto default_width = getDefaultWidth();
+  const auto default_height = getDefaultHeight();
+
   // deactivate renderer after initialization
   DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
@@ -161,6 +173,8 @@ void GlobalRenderContext::initCachesAndResources() {
           *this,
           cuda_mgr,
           device_context,
+          default_width,
+          default_height,
           num_samples_,
           true,
           // TODO(croot): do depth testing/stenciling in the compositor.
@@ -186,12 +200,14 @@ void GlobalRenderContext::initCachesAndResources() {
     // by the EGL compositor when multi-sampling is enabled. This is because
     // the EGL compositor uses these resources to blit/sample multi-sampled textures
     // because the EGL compositor does not support multi-sampled textures
-    gpu_data->aaFramebufferPtr =
-        std::make_unique<QueryFramebuffer>(device_context, true, false, false, 1);
+    gpu_data->aaFramebufferPtr = std::make_unique<QueryFramebuffer>(
+        device_context, default_width, default_height, true, false, false, 1);
 
     gpu_data->smaaPassPtr = std::make_unique<QueryRenderSMAAPass>(
         device_context,
         shader_mgr_,
+        default_width,
+        default_height,
         num_samples_,
         QueryRenderSMAAPass::SMAAQualityPreset::kHigh,
         QueryRenderSMAAPass::SMAAEdgeDetectionType::kLuma);
@@ -207,7 +223,7 @@ void GlobalRenderContext::initCachesAndResources() {
                                              &override_compositor_stencil);
     } else {
       gpu_data->msFramebufferPtr = std::make_unique<QueryFramebuffer>(
-          device_context, true, true, true, num_samples_);
+          device_context, default_width, default_height, true, true, true, num_samples_);
     }
 
     gpu_data->pboPoolUIntPtr =

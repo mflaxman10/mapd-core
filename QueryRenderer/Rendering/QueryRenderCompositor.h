@@ -1,13 +1,15 @@
-#pragma once
+#ifndef QUERYRENDERER_QUERYRENDERCOMPOSITOR_H_
+#define QUERYRENDERER_QUERYRENDERCOMPOSITOR_H_
+
+#include "../Scales/Types.h"
+#include "../Types.h"
+#include "QueryFramebuffer.h"
+#include "Types.h"
+
+#include <GfxDriver/RenderError.h>
 
 #include <memory>
 #include <unordered_set>
-
-#include "GfxDriver/RenderError.h"
-#include "QueryRenderer/Rendering/QueryFramebuffer.h"
-#include "QueryRenderer/Rendering/Types.h"
-#include "QueryRenderer/Scales/Types.h"
-#include "QueryRenderer/Types.h"
 
 namespace CudaMgr_Namespace {
 class CudaMgr;
@@ -25,122 +27,124 @@ class QueryRenderCompositorImpl {
   virtual ~QueryRenderCompositorImpl() {}
 
   size_t getWidth() const {
-    CHECK(framebuffer_);
-    return framebuffer_->getWidth();
+    CHECK(_framebufferPtr);
+    return _framebufferPtr->getWidth();
   }
 
   size_t getHeight() const {
-    CHECK(framebuffer_);
-    return framebuffer_->getHeight();
+    CHECK(_framebufferPtr);
+    return _framebufferPtr->getHeight();
   }
 
   size_t getNumSamples() const {
-    CHECK(framebuffer_);
-    return framebuffer_->getNumSamples();
+    CHECK(_framebufferPtr);
+    return _framebufferPtr->getNumSamples();
   }
 
   bool doHitTest() const {
-    CHECK(framebuffer_);
-    return framebuffer_->doHitTest();
+    CHECK(_framebufferPtr);
+    return _framebufferPtr->doHitTest();
   }
 
   bool doDepthTest() const {
-    CHECK(framebuffer_);
-    return framebuffer_->doDepthTest();
+    CHECK(_framebufferPtr);
+    return _framebufferPtr->doDepthTest();
   }
 
   bool doStencil() const {
-    CHECK(framebuffer_);
-    return framebuffer_->doStencil();
+    CHECK(_framebufferPtr);
+    return _framebufferPtr->doStencil();
   }
 
   const ::GfxDriver::DeviceContext& getDeviceContext() const {
-    CHECK(framebuffer_);
-    return framebuffer_->getDeviceContext();
+    CHECK(_framebufferPtr);
+    return _framebufferPtr->getDeviceContext();
   }
 
-  QueryFramebuffer* getFramebuffer() const { return framebuffer_.get(); }
+  QueryFramebuffer* getFramebuffer() const { return _framebufferPtr.get(); }
 
-  std::shared_ptr<unsigned char> readColorBuffer(size_t start_x = 0,
-                                                 size_t start_y = 0,
+  std::shared_ptr<unsigned char> readColorBuffer(size_t startx = 0,
+                                                 size_t starty = 0,
                                                  int width = -1,
                                                  int height = -1) {
-    CHECK(framebuffer_);
-    return framebuffer_->readColorBuffer(start_x, start_y, width, height);
+    CHECK(_framebufferPtr);
+    return _framebufferPtr->readColorBuffer(startx, starty, width, height);
   }
 
-  std::shared_ptr<unsigned int> readRowIdBuffer(const bool least_significant_bits = true,
-                                                size_t start_x = 0,
-                                                size_t start_y = 0,
+  std::shared_ptr<unsigned int> readRowIdBuffer(const bool leastSignificantBits = true,
+                                                size_t startx = 0,
+                                                size_t starty = 0,
                                                 int width = -1,
                                                 int height = -1) {
-    CHECK(framebuffer_);
-    return framebuffer_->readRowIdBuffer(
-        least_significant_bits, start_x, start_y, width, height);
+    CHECK(_framebufferPtr);
+    return _framebufferPtr->readRowIdBuffer(
+        leastSignificantBits, startx, starty, width, height);
   }
 
-  std::shared_ptr<int> readTableIdBuffer(size_t start_x = 0,
-                                         size_t start_y = 0,
+  std::shared_ptr<int> readTableIdBuffer(size_t startx = 0,
+                                         size_t starty = 0,
                                          int width = -1,
                                          int height = -1) {
-    CHECK(framebuffer_);
-    return framebuffer_->readTableIdBuffer(start_x, start_y, width, height);
+    CHECK(_framebufferPtr);
+    return _framebufferPtr->readTableIdBuffer(startx, starty, width, height);
   }
 
   void copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
-                            const bool least_significant_bits) {
-    CHECK(framebuffer_);
-    framebuffer_->copyRowIdBufferToPbo(pbo, least_significant_bits);
+                            const bool leastSignificantBits) {
+    CHECK(_framebufferPtr);
+    _framebufferPtr->copyRowIdBufferToPbo(pbo, leastSignificantBits);
   }
 
   void copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo) {
-    CHECK(framebuffer_);
-    framebuffer_->copyTableIdBufferToPbo(pbo);
+    CHECK(_framebufferPtr);
+    _framebufferPtr->copyTableIdBufferToPbo(pbo);
   }
 
   virtual ::GfxDriver::Texture2d* createFboTexture2d(
-      const std::string& resource_tracking_string,
-      const ::GfxDriver::DeviceContext& device_ctx,
-      FboAttachment tex_type) = 0;
+      const std::string& resourceTrackingString,
+      const ::GfxDriver::DeviceContext& deviceContext,
+      FboAttachment texType) = 0;
 
   virtual void registerAccumulatorTexture(::GfxDriver::Texture2d* tex,
-                                          size_t accum_idx,
-                                          size_t num_textures_in_array) = 0;
+                                          size_t accumIdx,
+                                          size_t numTexturesInArray) = 0;
 
   virtual void unregisterAccumulatorTexture(const ::GfxDriver::Texture2d* tex,
-                                            size_t accum_idx) = 0;
+                                            size_t accumIdx) = 0;
 
   virtual void unregisterAllAccumulatorTextures() = 0;
 
   void resize(size_t width, size_t height) {
-    CHECK(framebuffer_);
-    resizeImpl(width, height);
-    framebuffer_->resize(width, height);
+    CHECK(_framebufferPtr);
+    _resizeImpl(width, height);
+    _framebufferPtr->resize(width, height);
   }
 
   virtual void render(const QueryRendererContext& ctx,
-                      const std::set<GpuId>& used_gpus,
-                      PerPassGpuCBFunc per_pass_gpu_override_cb,
-                      PassCompleteCBFunc pass_complete_override_cb) = 0;
+                      const std::set<GpuId>& usedGpus,
+                      PerPassGpuCBFunc perPassGpuOverrideCB,
+                      PassCompleteCBFunc passCompleteOverrideCB) = 0;
 
   virtual ::GfxDriver::Texture2dArray* getAccumulationTextureArrayPtr() = 0;
 
  protected:
-  QueryRenderCompositorImpl(const GlobalRenderContext& global_context,
-                            const CudaMgr_Namespace::CudaMgr* cuda_mgr,
-                            const GfxDriver::DeviceContext& device_ctx,
-                            const size_t num_samples,
-                            const bool do_hit_test,
-                            const bool do_depth_test,
-                            const bool do_stencil)
-      : global_context_(global_context), framebuffer_(nullptr) {
-    framebuffer_ = std::make_shared<QueryFramebuffer>(
-        device_ctx, do_hit_test, do_depth_test, do_stencil, num_samples);
+  QueryRenderCompositorImpl(const GlobalRenderContext& globalContext,
+                            const CudaMgr_Namespace::CudaMgr* cudaMgr,
+                            const GfxDriver::DeviceContext& deviceContext,
+                            const size_t width,
+                            const size_t height,
+                            const size_t numSamples,
+                            const bool doHitTest,
+                            const bool doDepthTest,
+                            const bool doStencil)
+      : global_context_(globalContext), _framebufferPtr(nullptr) {
+    _framebufferPtr = std::make_shared<QueryFramebuffer>(
+        deviceContext, width, height, doHitTest, doDepthTest, doStencil, numSamples);
   }
   const GlobalRenderContext& global_context_;
-  QueryFramebufferShPtr framebuffer_;
+  QueryFramebufferShPtr _framebufferPtr;
 
-  virtual void resizeImpl(size_t width, size_t height) = 0;
+  virtual void _resizeImpl(size_t width, size_t height) = 0;
 
   friend class QueryRenderCompositor;
 };
@@ -149,13 +153,15 @@ class QueryRenderCompositorImpl {
 
 class QueryRenderCompositor {
  public:
-  QueryRenderCompositor(const GlobalRenderContext& global_context,
-                        const CudaMgr_Namespace::CudaMgr* cuda_mgr,
-                        const ::GfxDriver::DeviceContext& device_ctx,
-                        const size_t num_samples,
-                        const bool do_hit_test,
-                        const bool do_depth_test,
-                        const bool do_stencil);
+  QueryRenderCompositor(const GlobalRenderContext& globalContext,
+                        const CudaMgr_Namespace::CudaMgr* cudaMgr,
+                        const ::GfxDriver::DeviceContext& deviceContext,
+                        const size_t width,
+                        const size_t height,
+                        const size_t numSamples,
+                        const bool doHitTest,
+                        const bool doDepthTest,
+                        const bool doStencil);
 
   ~QueryRenderCompositor();
 
@@ -171,45 +177,47 @@ class QueryRenderCompositor {
   void resize(size_t width, size_t height);
 
   QueryFramebuffer* render(const QueryRendererContext& ctx,
-                           const std::set<GpuId>& used_gpus,
-                           PerPassGpuCBFunc per_pass_gpu_override_cb = nullptr,
-                           PassCompleteCBFunc pass_complete_override_cb = nullptr);
+                           const std::set<GpuId>& usedGpus,
+                           PerPassGpuCBFunc perPassGpuOverrideCB = nullptr,
+                           PassCompleteCBFunc passCompleteOverrideCB = nullptr);
 
-  std::shared_ptr<unsigned char> readColorBuffer(size_t start_x = 0,
-                                                 size_t start_y = 0,
+  std::shared_ptr<unsigned char> readColorBuffer(size_t startx = 0,
+                                                 size_t starty = 0,
                                                  int width = -1,
                                                  int height = -1);
 
-  std::shared_ptr<unsigned int> readRowIdBuffer(const bool least_significant_bits = true,
-                                                size_t start_x = 0,
-                                                size_t start_y = 0,
+  std::shared_ptr<unsigned int> readRowIdBuffer(const bool leastSignificantBits = true,
+                                                size_t startx = 0,
+                                                size_t starty = 0,
                                                 int width = -1,
                                                 int height = -1);
 
-  std::shared_ptr<int> readTableIdBuffer(size_t start_x = 0,
-                                         size_t start_y = 0,
+  std::shared_ptr<int> readTableIdBuffer(size_t startx = 0,
+                                         size_t starty = 0,
                                          int width = -1,
                                          int height = -1);
 
   void copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
-                            const bool least_significant_bits = true);
+                            const bool leastSignificantBits = true);
   void copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo);
 
-  ::GfxDriver::Texture2d* createFboTexture2d(const std::string& resource_tracking_string,
-                                             const ::GfxDriver::DeviceContext& device_ctx,
-                                             FboAttachment tex_type);
+  ::GfxDriver::Texture2d* createFboTexture2d(const std::string& resourceTrackingString,
+                                             const ::GfxDriver::DeviceContext& deviceCtx,
+                                             FboAttachment texType);
 
   void registerAccumulatorTexture(::GfxDriver::Texture2d* tex,
-                                  size_t accum_idx,
-                                  size_t num_texturesIn_array);
+                                  size_t accumIdx,
+                                  size_t numTexturesInArray);
 
-  void unregisterAccumulatorTexture(const ::GfxDriver::Texture2d* tex, size_t accum_idx);
+  void unregisterAccumulatorTexture(const ::GfxDriver::Texture2d* tex, size_t accumIdx);
   void unregisterAllAccumulatorTextures();
 
-  GfxDriver::Texture2dArray* getAccumulationTextureArrayPtr();
+  ::GfxDriver::Texture2dArray* getAccumulationTextureArrayPtr();
 
  private:
-  std::unique_ptr<Impl::QueryRenderCompositorImpl> impl_;
+  std::unique_ptr<Impl::QueryRenderCompositorImpl> _implPtr;
 };
 
 }  // namespace QueryRenderer
+
+#endif  // QUERYRENDERER_QUERYRENDERCOMPOSITOR_H_

@@ -339,11 +339,13 @@ std::shared_ptr<uint8_t> get_concatenated_color_sample_buffers(
 
   auto aa_pass = gpuData->getSMAAPassPtr();
   CHECK(aa_pass);
+  auto gl_context = OpenGLContext::getGLFromDevice(gpuData->getDeviceContext());
+  CHECK_EQ(gl_context->getGpuId(), gpuData->getGpuId());
 
   CHECK_LE(width, (int)rndrFbo.getWidth());
   CHECK_LE(height, (int)rndrFbo.getHeight());
   auto gfx_framebuffer = rndrFbo.getFramebuffer();
-  aa_pass->runSeparateMSPass(width, height, gpuData->getDeviceContext(), gfx_framebuffer);
+  aa_pass->runSeparateMSPass(width, height, gl_context, gfx_framebuffer);
 
   auto separate_ms_textures = aa_pass->getSeparateMSTextures();
   CHECK_EQ(separate_ms_textures.size(), num_samples);

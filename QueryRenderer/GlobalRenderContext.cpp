@@ -126,7 +126,7 @@ void GlobalRenderContext::initCachesAndResources() {
   for (auto const& device_info : device_group) {
     if (cuda_mgr) {
       // need to set a cuda context before creating gl/cuda interop buffers
-      cuda_mgr->setContext(device_info.cuda_id);
+      cuda_mgr->setContext(device_info.index);
     }
 
     auto itr = gpu_data_map_.find(device_info.cuda_id);

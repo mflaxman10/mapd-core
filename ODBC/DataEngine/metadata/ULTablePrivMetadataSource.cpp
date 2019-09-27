@@ -145,7 +145,7 @@ void ULTablePrivMetadataSource::InitializeData(
     client->get_db_object_privs(db_objects, table_name);
 
     for (auto& db_object : db_objects) {
-      if (db_object.objectType != TDBObjectType::TableDBObjectType)
+      if (db_object.privilegeObjectType != TDBObjectType::TableDBObjectType)
         continue;
 
       info.Reset();

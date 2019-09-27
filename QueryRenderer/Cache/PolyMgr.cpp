@@ -206,7 +206,7 @@ void PolyMgr::createPolyTableCache(
   auto const& gpu_data = global_context_.getGpuDataFromIndex(gpu_index);
   command_queue_.submit([&] {
     setCudaContext(gpu_index);
-    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
+    GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
     try {
       global_context_.getPolyCacheMapPtr()->updateCache(gpu_data.getGpuId(),
                                                         poly_table_name,
@@ -247,7 +247,7 @@ void PolyMgr::updatePolyTableCache(
 
   command_queue_.submit([&] {
     setCudaContext(gpu_index);
-    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
+    GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
 
     try {
       global_context_.getPolyCacheMapPtr()->updateCache(gpu_data.getGpuId(),
@@ -280,7 +280,7 @@ void PolyMgr::setPolyTableCacheRowsAndPolysPerRenderGroup(
   CHECK(global_context_.getPolyCacheMapPtr());
   command_queue_.submit([&] {
     setCudaContext(gpu_index);
-    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
+    GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
 
     try {
       global_context_.getPolyCacheMapPtr()->setRowsAndPolysPerRenderGroup(
@@ -351,7 +351,7 @@ void PolyMgr::releasePolyTableCacheForRendering(const std::string& poly_table_na
   CHECK(global_context_.getPolyCacheMapPtr());
   command_queue_.submit([&] {
     setCudaContext(gpu_index);
-    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
+    GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
     try {
       global_context_.getPolyCacheMapPtr()->updateCachePostQuery(
           gpu_data.getGpuId(), poly_table_name, query_str, ssbo_layout);
@@ -375,7 +375,7 @@ void PolyMgr::bufferPolyTableCacheVertexData(const std::string& poly_table_name,
 #ifdef HAVE_CUDA
   command_queue_.submit([&] {
     setCudaContext(gpu_index);
-    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
+    GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
 
     PolyCudaHandles poly_cuda_handles;
     try {
@@ -394,7 +394,7 @@ void PolyMgr::bufferPolyTableCacheVertexData(const std::string& poly_table_name,
   });
 #else   // !HAVE_CUDA
   command_queue_.submit([&] {
-    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
+    GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
 
     PolyBufferPtrs poly_buffer_ptrs;
     try {
@@ -429,7 +429,7 @@ void PolyMgr::bufferPolyTableCacheDrawData(
   CHECK(global_context_.getPolyCacheMapPtr());
   command_queue_.submit([&] {
     setCudaContext(gpu_index);
-    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
+    GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
 
 #ifdef HAVE_CUDA
     PolyCudaHandles poly_cuda_handles;
@@ -498,7 +498,7 @@ void PolyMgr::bufferPolyTableCachePerRowData(const std::string& poly_table_name,
   CHECK(global_context_.getPolyCacheMapPtr());
   command_queue_.submit([&] {
     setCudaContext(gpu_index);
-    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
+    GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
 
 #ifdef HAVE_CUDA
     PolyCudaHandles poly_cuda_handles;
@@ -555,7 +555,7 @@ PolyBufferPtrs PolyMgr::createPolyTableInSituBuffers(
   // creating GPU resources, so must run on the render thread
   command_queue_.submit([&] {
     cuda_mgr_->setContext(gpu_index);
-    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
+    GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
     rtn = create_the_poly_table_buffers(poly_table_name, init_table_data, gpu_data);
   });
   return rtn;
@@ -571,7 +571,7 @@ PolyCudaHandles PolyMgr::getPolyTableInSituBuffersCudaHandles(
   // accessing GPU resources, so must run on the render thread
   command_queue_.submit([&] {
     cuda_mgr_->setContext(gpu_index);
-    DeviceContext::ContextGuard ctx_guard(
+    GfxDriver::DeviceContext::ContextGuard ctx_guard(
         &global_context_.getGpuDataFromIndex(gpu_index).getDeviceContext(), false);
     if (buffers.verts) {
       rtn.verts = buffers.verts->getCudaHandlePreQuery();
@@ -615,7 +615,7 @@ void PolyMgr::releasePolyTableInSituBuffersForRendering(
   // accessing GPU resources, so must run on the render thread
   command_queue_.submit([&] {
     cuda_mgr_->setContext(gpu_index);
-    DeviceContext::ContextGuard ctx_guard(
+    GfxDriver::DeviceContext::ContextGuard ctx_guard(
         &global_context_.getGpuDataFromIndex(gpu_index).getDeviceContext(), false);
     set_the_poly_table_buffer_ready_for_render(buffers, vert_layout, ssbo_layout);
   });

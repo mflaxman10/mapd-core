@@ -1,156 +1,148 @@
-#include "QueryRenderCompositor.h"
-#include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/RenderError.h>
-#include "egl/EglQueryRenderCompositorImpl.h"
+#include "QueryRenderer/Rendering/QueryRenderCompositor.h"
+
+#include "GfxDriver/RenderError.h"
+#include "QueryRenderer/Rendering/egl/EglQueryRenderCompositorImpl.h"
+
 namespace QueryRenderer {
 
-using ::GfxDriver::DeviceContext;
-using ::GfxDriver::Texture2d;
-using ::GfxDriver::GL::OpenGLContext;
-
-QueryRenderCompositor::QueryRenderCompositor(const GlobalRenderContext& globalContext,
-                                             const CudaMgr_Namespace::CudaMgr* cudaMgr,
-                                             const DeviceContext& deviceContext,
-                                             const size_t width,
-                                             const size_t height,
-                                             const size_t numSamples,
-                                             const bool doHitTest,
-                                             const bool doDepthTest,
-                                             const bool doStencil) {
-  _implPtr = std::make_unique<Impl::EGL::EglQueryRenderCompositorImpl>(globalContext,
-                                                                       cudaMgr,
-                                                                       deviceContext,
-                                                                       width,
-                                                                       height,
-                                                                       numSamples,
-                                                                       doHitTest,
-                                                                       doDepthTest,
-                                                                       doStencil);
+QueryRenderCompositor::QueryRenderCompositor(const GlobalRenderContext& global_context,
+                                             const CudaMgr_Namespace::CudaMgr* cuda_mgr,
+                                             const GfxDriver::DeviceContext& device_ctx,
+                                             const size_t num_samples,
+                                             const bool do_hit_test,
+                                             const bool do_depth_test,
+                                             const bool do_stencil) {
+  impl_ = std::make_unique<Impl::EGL::EglQueryRenderCompositorImpl>(global_context,
+                                                                    cuda_mgr,
+                                                                    device_ctx,
+                                                                    num_samples,
+                                                                    do_hit_test,
+                                                                    do_depth_test,
+                                                                    do_stencil);
 }
 
 QueryRenderCompositor::~QueryRenderCompositor() {}
 
 size_t QueryRenderCompositor::getWidth() const {
-  CHECK(_implPtr);
-  return _implPtr->getWidth();
+  CHECK(impl_);
+  return impl_->getWidth();
 }
 
 size_t QueryRenderCompositor::getHeight() const {
-  CHECK(_implPtr);
-  return _implPtr->getHeight();
+  CHECK(impl_);
+  return impl_->getHeight();
 }
 
 size_t QueryRenderCompositor::getNumSamples() const {
-  CHECK(_implPtr);
-  return _implPtr->getNumSamples();
+  CHECK(impl_);
+  return impl_->getNumSamples();
 }
 
 bool QueryRenderCompositor::doHitTest() const {
-  CHECK(_implPtr);
-  return _implPtr->doHitTest();
+  CHECK(impl_);
+  return impl_->doHitTest();
 }
 
 bool QueryRenderCompositor::doDepthTest() const {
-  CHECK(_implPtr);
-  return _implPtr->doDepthTest();
+  CHECK(impl_);
+  return impl_->doDepthTest();
 }
 
 bool QueryRenderCompositor::doStencil() const {
-  CHECK(_implPtr);
-  return _implPtr->doStencil();
+  CHECK(impl_);
+  return impl_->doStencil();
 }
 
-const DeviceContext& QueryRenderCompositor::getDeviceContext() const {
-  CHECK(_implPtr);
-  return _implPtr->getDeviceContext();
+const GfxDriver::DeviceContext& QueryRenderCompositor::getDeviceContext() const {
+  CHECK(impl_);
+  return impl_->getDeviceContext();
 }
 
 QueryFramebuffer* QueryRenderCompositor::getFramebuffer() const {
-  CHECK(_implPtr);
-  return _implPtr->getFramebuffer();
+  CHECK(impl_);
+  return impl_->getFramebuffer();
 }
 
 void QueryRenderCompositor::resize(size_t width, size_t height) {
-  CHECK(_implPtr);
-  _implPtr->resize(width, height);
+  CHECK(impl_);
+  impl_->resize(width, height);
 }
 
 QueryFramebuffer* QueryRenderCompositor::render(
     const QueryRendererContext& ctx,
-    const std::set<GpuId>& usedGpus,
-    PerPassGpuCBFunc perPassGpuOverrideCB,
-    PassCompleteCBFunc passCompleteOverrideCB) {
-  CHECK(_implPtr);
-  _implPtr->render(ctx, usedGpus, perPassGpuOverrideCB, passCompleteOverrideCB);
-  return _implPtr->getFramebuffer();
+    const std::set<GpuId>& used_gpus,
+    PerPassGpuCBFunc per_pass_gpu_override_cb,
+    PassCompleteCBFunc pass_complete_override_cb) {
+  CHECK(impl_);
+  impl_->render(ctx, used_gpus, per_pass_gpu_override_cb, pass_complete_override_cb);
+  return impl_->getFramebuffer();
 }
 
-std::shared_ptr<unsigned char> QueryRenderCompositor::readColorBuffer(size_t startx,
-                                                                      size_t starty,
+std::shared_ptr<unsigned char> QueryRenderCompositor::readColorBuffer(size_t start_x,
+                                                                      size_t start_y,
                                                                       int width,
                                                                       int height) {
-  CHECK(_implPtr);
-  return _implPtr->readColorBuffer(startx, starty, width, height);
+  CHECK(impl_);
+  return impl_->readColorBuffer(start_x, start_y, width, height);
 }
 
 std::shared_ptr<unsigned int> QueryRenderCompositor::readRowIdBuffer(
-    const bool leastSignificantBits,
-    size_t startx,
-    size_t starty,
+    const bool least_significant_bits,
+    size_t start_x,
+    size_t start_y,
     int width,
     int height) {
-  CHECK(_implPtr);
-  return _implPtr->readRowIdBuffer(leastSignificantBits, startx, starty, width, height);
+  CHECK(impl_);
+  return impl_->readRowIdBuffer(least_significant_bits, start_x, start_y, width, height);
 }
 
-std::shared_ptr<int> QueryRenderCompositor::readTableIdBuffer(size_t startx,
-                                                              size_t starty,
+std::shared_ptr<int> QueryRenderCompositor::readTableIdBuffer(size_t start_x,
+                                                              size_t start_y,
                                                               int width,
                                                               int height) {
-  CHECK(_implPtr);
-  return _implPtr->readTableIdBuffer(startx, starty, width, height);
+  CHECK(impl_);
+  return impl_->readTableIdBuffer(start_x, start_y, width, height);
 }
 
 void QueryRenderCompositor::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
-                                                 const bool leastSignificantBits) {
-  CHECK(_implPtr);
-  return _implPtr->copyRowIdBufferToPbo(pbo, leastSignificantBits);
+                                                 const bool least_significant_bits) {
+  CHECK(impl_);
+  return impl_->copyRowIdBufferToPbo(pbo, least_significant_bits);
 }
 
 void QueryRenderCompositor::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo) {
-  CHECK(_implPtr);
-  return _implPtr->copyTableIdBufferToPbo(pbo);
+  CHECK(impl_);
+  return impl_->copyTableIdBufferToPbo(pbo);
 }
 
-::GfxDriver::Texture2d* QueryRenderCompositor::createFboTexture2d(
-    const std::string& resourceTrackingString,
-    const ::GfxDriver::DeviceContext& deviceCtx,
-    FboAttachment texType) {
-  return _implPtr->createFboTexture2d(resourceTrackingString, deviceCtx, texType);
+GfxDriver::Texture2d* QueryRenderCompositor::createFboTexture2d(
+    const std::string& resource_tracking_string,
+    const GfxDriver::DeviceContext& device_ctx,
+    FboAttachment texture_type) {
+  return impl_->createFboTexture2d(resource_tracking_string, device_ctx, texture_type);
 }
 
-void QueryRenderCompositor::registerAccumulatorTexture(::GfxDriver::Texture2d* tex,
-                                                       size_t accumIdx,
-                                                       size_t numTexturesInArray) {
-  CHECK(_implPtr);
-  return _implPtr->registerAccumulatorTexture(tex, accumIdx, numTexturesInArray);
+void QueryRenderCompositor::registerAccumulatorTexture(GfxDriver::Texture2d* tex,
+                                                       size_t accumulator_index,
+                                                       size_t num_textures_in_array) {
+  CHECK(impl_);
+  return impl_->registerAccumulatorTexture(tex, accumulator_index, num_textures_in_array);
 }
 
-void QueryRenderCompositor::unregisterAccumulatorTexture(
-    const ::GfxDriver::Texture2d* tex,
-    size_t accumIdx) {
-  CHECK(_implPtr);
-  return _implPtr->unregisterAccumulatorTexture(tex, accumIdx);
+void QueryRenderCompositor::unregisterAccumulatorTexture(const GfxDriver::Texture2d* tex,
+                                                         size_t accumulator_index) {
+  CHECK(impl_);
+  return impl_->unregisterAccumulatorTexture(tex, accumulator_index);
 }
 
 void QueryRenderCompositor::unregisterAllAccumulatorTextures() {
-  CHECK(_implPtr);
-  return _implPtr->unregisterAllAccumulatorTextures();
+  CHECK(impl_);
+  return impl_->unregisterAllAccumulatorTextures();
 }
 
-::GfxDriver::Texture2dArray* QueryRenderCompositor::getAccumulationTextureArrayPtr() {
-  CHECK(_implPtr);
-  return _implPtr->getAccumulationTextureArrayPtr();
+GfxDriver::Texture2dArray* QueryRenderCompositor::getAccumulationTextureArrayPtr() {
+  CHECK(impl_);
+  return impl_->getAccumulationTextureArrayPtr();
 }
 
 }  // namespace QueryRenderer

@@ -1,7 +1,4 @@
-#ifndef QUERYRENDERER_IMPL_EGL_EGLQUERYRENDERCOMPOSITORIMPL_H_
-#define QUERYRENDERER_IMPL_EGL_EGLQUERYRENDERCOMPOSITORIMPL_H_
-
-#define EGL_EGLEXT_PROTOTYPES  // for EGL extensions
+#pragma once
 
 #include <map>
 #include <memory>
@@ -12,11 +9,11 @@
 #include <boost/multi_index/tag.hpp>
 #include <boost/multi_index_container.hpp>
 
+#define EGL_EGLEXT_PROTOTYPES  // for EGL extensions
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 
-#include <CudaMgr/CudaMgr.h>
-
+#include "CudaMgr/CudaMgr.h"
 #include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 #include "QueryRenderer/Scales/Types.h"
@@ -32,169 +29,169 @@ namespace EGL {
 class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
  public:
   struct CudaStateGuard {
-    const ::GfxDriver::DeviceContext& deviceContext;
-    CUcontext ctx;
-    std::unordered_set<CUgraphicsResource> mappedCudaRsrcs;
+    const GfxDriver::DeviceContext& device_ctx;
+    CUcontext cuda_ctx;
+    std::unordered_set<CUgraphicsResource> mapped_cuda_resources;
 
-    CudaStateGuard(EglQueryRenderCompositorImpl* currCompositor);
-    CudaStateGuard(const ::GfxDriver::DeviceContext& deviceContext, const CUcontext& ctx);
+    CudaStateGuard(EglQueryRenderCompositorImpl* curr_compositor);
+    CudaStateGuard(const GfxDriver::DeviceContext& device_ctx, const CUcontext& cuda_ctx);
     ~CudaStateGuard();
 
-    void mapCudaRsrc(CUgraphicsResource& cudaRsrc);
-    void mapCudaRsrcs(std::vector<CUgraphicsResource>& cudaRsrcs);
-    void unmapCudaRsrc(CUgraphicsResource& cudaRsrc);
-    void unmapAllCudaRsrcs();
+    void mapCudaResource(CUgraphicsResource& cuda_resource);
+    void mapCudaResources(std::vector<CUgraphicsResource>& cuda_resources);
+    void unmapCudaResource(CUgraphicsResource& cuda_resource);
+    void unmapAllCudaResources();
   };
 
-  EglQueryRenderCompositorImpl(const GlobalRenderContext& globalContext,
-                               const CudaMgr_Namespace::CudaMgr* cudaMgr,
-                               const ::GfxDriver::DeviceContext& deviceContext,
-                               const size_t width,
-                               const size_t height,
-                               const size_t numSamples,
-                               const bool doHitTest,
-                               const bool doDepthTest,
-                               const bool doStencil);
+  EglQueryRenderCompositorImpl(const GlobalRenderContext& global_context,
+                               const CudaMgr_Namespace::CudaMgr* cuda_mgr,
+                               const GfxDriver::DeviceContext& device_ctx,
+                               const size_t num_samples,
+                               const bool do_hit_test,
+                               const bool do_depth_test,
+                               const bool do_stencil);
   ~EglQueryRenderCompositorImpl() override;
 
-  ::GfxDriver::Texture2d* createFboTexture2d(const std::string& resourceTrackingString,
-                                             const ::GfxDriver::DeviceContext& deviceCtx,
-                                             FboAttachment texType) final;
+  GfxDriver::Texture2d* createFboTexture2d(const std::string& resource_tracking_string,
+                                           const GfxDriver::DeviceContext& device_ctx,
+                                           FboAttachment texture_type) final;
 
-  void registerAccumulatorTexture(::GfxDriver::Texture2d* tex,
-                                  size_t accumIdx,
-                                  size_t numTexturesInArray) final;
+  void registerAccumulatorTexture(GfxDriver::Texture2d* tex,
+                                  size_t accumulator_index,
+                                  size_t num_textures_in_array) final;
 
-  void unregisterAccumulatorTexture(const ::GfxDriver::Texture2d* tex,
-                                    size_t accumIdx) final;
+  void unregisterAccumulatorTexture(const GfxDriver::Texture2d* tex,
+                                    size_t accumulator_index) final;
   void unregisterAllAccumulatorTextures() final;
 
   void render(const QueryRendererContext& ctx,
-              const std::set<GpuId>& usedGpus,
-              PerPassGpuCBFunc perPassGpuOverrideCB,
-              PassCompleteCBFunc passCompleteOverrideCB) final;
+              const std::set<GpuId>& used_gpus,
+              PerPassGpuCBFunc per_pass_gpu_override_cb,
+              PassCompleteCBFunc pass_complete_override_cb) final;
 
-  ::GfxDriver::Texture2dArray* getAccumulationTextureArrayPtr() final {
-    return _accumulationTextureArray;
+  GfxDriver::Texture2dArray* getAccumulationTextureArrayPtr() final {
+    return accumulation_texture_array_;
   }
 
  private:
-  static const int maxAccumColors;
+  static const int max_accum_colors;
 
-  void _resizeImpl(size_t width, size_t height) final;
-  void _initAccumResources(size_t width, size_t height, size_t depth);
-  void _cleanupAccumResources();
-  void _initResources();
+  void resizeImpl(size_t width, size_t height) final;
+  void initAccumResources(size_t width, size_t height, size_t depth);
+  void cleanupAccumResources();
+  void initResources();
 
-  void _postPassPerGpuCB(const ::GfxDriver::DeviceContext& srcDeviceCtx,
-                         QueryFramebuffer& framebuffer,
-                         const size_t width,
-                         const size_t height,
-                         const bool doHitTest,
-                         const bool doDepthTest,
-                         const int passCnt,
-                         ScaleAccumRender* accumRenderer,
-                         const int accumulatorCnt);
+  void postPassPerGpuCB(const GfxDriver::DeviceContext& src_device_ctx,
+                        QueryFramebuffer& framebuffer,
+                        const size_t width,
+                        const size_t height,
+                        const bool do_hit_test,
+                        const bool do_depth_test,
+                        const int pass_count,
+                        ScaleAccumRender* accum_renderer,
+                        const int accumulator_count);
 
-  void _compositePass(const std::set<GpuId>& renderUsedGpus,
-                      const std::set<GpuId>& passUsedGpus,
-                      const size_t width,
-                      const size_t height,
-                      const bool doHitTest,
-                      const bool doDepthTest,
-                      const int passCnt,
-                      ScaleAccumRender* accumRenderer);
+  void compositePass(const std::set<GpuId>& render_used_gpus,
+                     const std::set<GpuId>& pass_used_gpus,
+                     const size_t width,
+                     const size_t height,
+                     const bool do_hit_test,
+                     const bool do_depth_test,
+                     const int pass_count,
+                     ScaleAccumRender* accum_renderer);
 
-  GpuId _startGpuId;
-  const CudaMgr_Namespace::CudaMgr* _cudaMgr;
+  GpuId start_gpu_id_;
+  const CudaMgr_Namespace::CudaMgr* cuda_mgr_;
 
-  const ::GfxDriver::DeviceContext& _deviceContext;
+  const GfxDriver::DeviceContext& device_ctx_;
 
-  GfxDriver::MaterialUqPtr _compositorMaterial;
+  GfxDriver::MaterialUqPtr compositor_material_;
 
-  std::vector<::GfxDriver::Texture2dArray*> _rgbaTextureArrays;
-  std::vector<CUgraphicsResource> _rgbaRsrcs;
+  std::vector<GfxDriver::Texture2dArray*> rgba_texture_arrays_;
+  std::vector<CUgraphicsResource> rgba_resources_;
 
-  ::GfxDriver::Texture2dArray* _id1ATextureArray;
-  CUgraphicsResource _id1ARsrc;
+  GfxDriver::Texture2dArray* id1A_texture_array_;
+  CUgraphicsResource id1A_resource_;
 
-  ::GfxDriver::Texture2dArray* _id1BTextureArray;
-  CUgraphicsResource _id1BRsrc;
+  GfxDriver::Texture2dArray* id1B_texture_array_;
+  CUgraphicsResource id1B_resource_;
 
-  ::GfxDriver::Texture2dArray* _id2TextureArray;
-  CUgraphicsResource _id2Rsrc;
+  GfxDriver::Texture2dArray* id2_texture_array_;
+  CUgraphicsResource id2_resource_;
 
-  GfxDriver::MaterialUqPtr _accumulatorMaterial;
-  ::GfxDriver::Texture2dArray* _accumulationTextureArray;
-  ::GfxDriver::Texture2dArray* _accumulationCpTextureArray;
-  CUgraphicsResource _accumulationCpRsrc;
+  GfxDriver::MaterialUqPtr accumulator_material_;
+  GfxDriver::Texture2dArray* accumulation_texture_array_;
+  GfxDriver::Texture2dArray* accumulation_copy_texture_array_;
+  CUgraphicsResource accumulation_copy_resource_;
 
-  struct ConsumedRsrc {
-    ::GfxDriver::Texture2d* txPtr;
-    CUgraphicsResource txCudaRsrc;
+  struct ConsumedResource {
+    GfxDriver::Texture2d* texture;
+    CUgraphicsResource texture_cuda_resource;
 
-    ConsumedRsrc() : txPtr(nullptr), txCudaRsrc(0) {}
-    ConsumedRsrc(::GfxDriver::Texture2d* txShPtr) : txPtr(txShPtr) {}
+    ConsumedResource() : texture(nullptr), texture_cuda_resource(0) {}
+    ConsumedResource(GfxDriver::Texture2d* tex) : texture(tex) {}
 
-    void set(::GfxDriver::Texture2d* tx) { txPtr = tx; }
+    void set(GfxDriver::Texture2d* tex) { texture = tex; }
 
     void empty() {
-      txPtr = nullptr;
-      CHECK(txCudaRsrc == 0)
-          << "Texture rsrc emptied but hasn't had it's cuda resource cleared.";
-      txCudaRsrc = 0;
+      texture = nullptr;
+      CHECK(texture_cuda_resource == 0)
+          << "Texture resource emptied but hasn't had it's cuda resource cleared.";
+      texture_cuda_resource = 0;
     }
 
-    bool isEmpty() { return (txPtr == nullptr); }
+    bool isEmpty() { return (texture == nullptr); }
   };
 
-  struct UpdateCudaRsrc {
-    UpdateCudaRsrc(CUgraphicsResource& rsrc) : newCudaRsrc(rsrc) {}
-    UpdateCudaRsrc(CUgraphicsResource&& rsrc) : newCudaRsrc(rsrc) {}
-    void operator()(ConsumedRsrc& rsrc) {
-      CHECK(!rsrc.txCudaRsrc);
-      rsrc.txCudaRsrc = newCudaRsrc;
+  struct UpdateCudaResource {
+    UpdateCudaResource(CUgraphicsResource& resource) : new_cuda_resource(resource) {}
+    UpdateCudaResource(CUgraphicsResource&& resource) : new_cuda_resource(resource) {}
+    void operator()(ConsumedResource& resource) {
+      CHECK(!resource.texture_cuda_resource);
+      resource.texture_cuda_resource = new_cuda_resource;
     }
 
    private:
-    CUgraphicsResource newCudaRsrc;
+    CUgraphicsResource new_cuda_resource;
   };
 
   struct inorder {};
   typedef ::boost::multi_index_container<
-      ConsumedRsrc,
+      ConsumedResource,
       ::boost::multi_index::indexed_by<
           // hashed on resource pointer
           ::boost::multi_index::hashed_unique<
-              ::boost::multi_index::
-                  member<ConsumedRsrc, ::GfxDriver::Texture2d*, &ConsumedRsrc::txPtr>>,
+              ::boost::multi_index::member<ConsumedResource,
+                                           GfxDriver::Texture2d*,
+                                           &ConsumedResource::texture>>,
           ::boost::multi_index::random_access<::boost::multi_index::tag<inorder>>>>
-      ConsumedRsrcMap;
+      ConsumedResourceMap;
 
   struct ConsumedResources {
-    ConsumedResources() : id1ABlitRsrc(0), id1BBlitRsrc(0), id2BlitRsrc(0) {}
-    ConsumedRsrcMap rgbaTextures;
-    ConsumedRsrcMap id1ATextures;
-    ConsumedRsrcMap id1BTextures;
-    ConsumedRsrcMap id2Textures;
+    ConsumedResources()
+        : id1A_blit_resource(0), id1B_blit_resource(0), id2_blit_resource(0) {}
+    ConsumedResourceMap rgba_textures;
+    ConsumedResourceMap id1A_textures;
+    ConsumedResourceMap id1B_textures;
+    ConsumedResourceMap id2_textures;
     // TODO(croot): support depth
 
-    std::vector<ConsumedRsrc> accumTextures;
+    std::vector<ConsumedResource> accum_textures;
 
-    std::vector<CUgraphicsResource> rgbaSamplesRsrcs;
-    CUgraphicsResource id1ABlitRsrc;
-    CUgraphicsResource id1BBlitRsrc;
-    CUgraphicsResource id2BlitRsrc;
+    std::vector<CUgraphicsResource> rgba_samples_resources;
+    CUgraphicsResource id1A_blit_resource;
+    CUgraphicsResource id1B_blit_resource;
+    CUgraphicsResource id2_blit_resource;
   };
-  bool _rebuildCudaConsumedRsrcs;
+  bool rebuild_cuda_consumed_resources_;
 
-  std::map<GpuId, ConsumedResources> _consumedRsrcs;
+  std::map<GpuId, ConsumedResources> consumed_resources_;
 
-  CudaStateGuard* _rndrCudaStateGuard;
+  CudaStateGuard* rndr_cuda_state_guard_;
 
-  PerPassGpuCBFunc _perPassGpuOverrideCB;
-  PassCompleteCBFunc _passCompleteOverrideCB;
-  const RootPerGpuDataMap* _qrmPerGpuDataPtr;
+  PerPassGpuCBFunc per_pass_gpu_override_cb_;
+  PassCompleteCBFunc pass_complete_override_cb_;
+  const RootPerGpuDataMap* qrm_per_gpu_data_;
 
   friend class ::QueryRenderer::QueryRenderCompositor;
   friend struct ActiveRendererGuard;
@@ -203,5 +200,3 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
 }  // namespace EGL
 }  // namespace Impl
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_IMPL_EGL_EGLQUERYRENDERCOMPOSITORIMPL_H_

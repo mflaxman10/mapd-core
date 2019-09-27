@@ -1,19 +1,15 @@
-#ifndef QUERYRENDERER_QUERYFRAMEBUFFER_H_
-#define QUERYRENDERER_QUERYFRAMEBUFFER_H_
+#pragma once
 
-#include <GfxDriver/Drivers/GL/Resources/Enums.h>
-#include <GfxDriver/Drivers/GL/Resources/Types.h>
-#include <GfxDriver/Drivers/GL/Types.h>
-#include <GfxDriver/Resources/AttachmentManager.h>
-#include <GfxDriver/Resources/Framebuffer.h>
 #include <glbinding/gl/types.h>
-#include "Types.h"
+
+#include "GfxDriver/Drivers/GL/Resources/Enums.h"
+#include "GfxDriver/Drivers/GL/Resources/Types.h"
+#include "GfxDriver/Drivers/GL/Types.h"
+#include "GfxDriver/Resources/AttachmentManager.h"
+#include "GfxDriver/Resources/Framebuffer.h"
+#include "QueryRenderer/Rendering/Types.h"
 
 namespace QueryRenderer {
-
-using ::GfxDriver::AttachmentManager;
-using ::GfxDriver::Framebuffer;
-using ::GfxDriver::Texture2d;
 
 class QueryRenderCompositor;
 
@@ -40,105 +36,101 @@ class QueryFramebuffer {
   using TableIdPtr = std::shared_ptr<int32_t>;
   using IdBufferTuple = std::tuple<RowIdPtr, RowIdPtr, TableIdPtr>;
 
-  QueryFramebuffer(const ::GfxDriver::DeviceContext& deviceCtx,
-                   int32_t width,
-                   int32_t height,
-                   bool doHitTest = false,
-                   bool doDepthTest = false,
-                   bool doStencil = false,
-                   uint32_t numSamples = 1);
+  QueryFramebuffer(const GfxDriver::DeviceContext& device_ctx,
+                   bool do_hit_test = false,
+                   bool do_depth_test = false,
+                   bool do_stencil = false,
+                   uint32_t num_samples = 1);
 
   QueryFramebuffer(QueryRenderCompositor* compositor,
-                   const GfxDriver::DeviceContext& deviceCtx,
-                   const bool* overrideDepth = nullptr,
-                   const bool* overrideStencil = nullptr);
+                   const GfxDriver::DeviceContext& device_ctx,
+                   const bool* override_depth = nullptr,
+                   const bool* override_stencil = nullptr);
   ~QueryFramebuffer();
 
   void resize(int32_t width, int32_t height);
 
   void bind();
 
-  std::shared_ptr<uint8_t> readColorBuffer(uint32_t startx = 0,
-                                           uint32_t starty = 0,
+  std::shared_ptr<uint8_t> readColorBuffer(uint32_t start_x = 0,
+                                           uint32_t start_y = 0,
                                            int32_t width = -1,
                                            int32_t height = -1);
-  RowIdPtr readRowIdBuffer(const bool leastSignificantBits = true,
-                           uint32_t startx = 0,
-                           uint32_t starty = 0,
+  RowIdPtr readRowIdBuffer(const bool least_significant_bits = true,
+                           uint32_t start_x = 0,
+                           uint32_t start_y = 0,
                            int32_t width = -1,
                            int32_t height = -1);
-  TableIdPtr readTableIdBuffer(uint32_t startx = 0,
-                               uint32_t starty = 0,
+  TableIdPtr readTableIdBuffer(uint32_t start_x = 0,
+                               uint32_t start_y = 0,
                                int32_t width = -1,
                                int32_t height = -1);
   IdBufferTuple readIdBuffers(int32_t width, int32_t height);
 
-  std::shared_ptr<float> readDepthBuffer(uint32_t startx = 0,
-                                         uint32_t starty = 0,
+  std::shared_ptr<float> readDepthBuffer(uint32_t start_x = 0,
+                                         uint32_t start_y = 0,
                                          int32_t width = -1,
                                          int32_t height = -1);
 
-  void blitToFramebuffer(QueryFramebuffer& dstFboPtr,
-                         const uint32_t startx,
-                         const uint32_t starty,
+  void blitToFramebuffer(QueryFramebuffer& dst_fbo,
+                         const uint32_t start_x,
+                         const uint32_t start_y,
                          const uint32_t width,
                          const uint32_t height,
-                         const bool doColor = true,
-                         const bool doHit = true,
-                         const bool doDepth = true);
+                         const bool do_color = true,
+                         const bool do_hit = true,
+                         const bool do_depth = true);
 
   void copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
-                            const bool leastSignificantBits = true);
+                            const bool least_significant_bits = true);
   void copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo);
 
   uint32_t getWidth() const;
   uint32_t getHeight() const;
   uint32_t getNumSamples() const;
-  bool doHitTest() const { return _doHitTest; }
-  bool doDepthTest() const { return _doDepthTest; }
-  bool doStencil() const { return _doStencil; }
+  bool doHitTest() const { return do_hit_test_; }
+  bool doDepthTest() const { return do_depth_test_; }
+  bool doStencil() const { return do_stencil_; }
 
   void setHitTest(bool doHitTest);
   void setDepthTest(bool doDepthTest);
 
-  const ::GfxDriver::DeviceContext& getDeviceContext();
+  const GfxDriver::DeviceContext& getDeviceContext() const;
 
-  Framebuffer* getFramebuffer() const { return _fbo; }
-  Texture2d* getTexture2d(FboAttachment texType) const;
+  GfxDriver::Framebuffer* getFramebuffer() const { return fbo_; }
+  GfxDriver::Texture2d* getTexture2d(FboAttachment texture_type) const;
 
-  static ::GfxDriver::Texture2d* createFboTexture2d(
-      const std::string& resourceTrackingString,
-      ::GfxDriver::ResourceManager& rsrcMgr,
-      FboAttachment texType,
+  static GfxDriver::Texture2d* createFboTexture2d(
+      const std::string& resource_tracking_string,
+      GfxDriver::ResourceManager& resource_mgr,
+      FboAttachment texture_type,
       uint32_t width,
       uint32_t height,
-      uint32_t numSamples);
+      uint32_t num_samples);
 
  private:
-  bool _defaultDoHitTest, _defaultDoDepthTest, _defaultDoStencil;
-  bool _doHitTest, _doDepthTest, _doStencil;
+  const GfxDriver::DeviceContext& device_ctx_;
+  bool default_do_hit_test_, default_do_depth_test_, default_do_stencil_;
+  bool do_hit_test_, do_depth_test_, do_stencil_;
+  uint32_t num_samples_;
+  bool initialized_;
 
-  Texture2d* _rgbaTex;
-  Texture2d* _idTex1A;
-  Texture2d* _idTex1B;
-  Texture2d* _idTex2;
-  Texture2d* _depthTex;  // depth or depth+stencil
-  Framebuffer* _fbo;
-  AttachmentManager _attachmentMgr;
+  GfxDriver::Texture2d* rgba_texture_;
+  GfxDriver::Texture2d* id1A_texture_;
+  GfxDriver::Texture2d* id1B_texture_;
+  GfxDriver::Texture2d* id2_texture_;
+  GfxDriver::Texture2d* depth_texture_;  // depth or depth+stencil
+  GfxDriver::Framebuffer* fbo_;
+  GfxDriver::AttachmentManager attachment_mgr_;
 
-  void _init(const ::GfxDriver::DeviceContext& deviceContext,
-             int32_t width,
-             int32_t height,
-             uint32_t numSamples);
-  void _init(QueryRenderCompositor* compositor,
-             const ::GfxDriver::DeviceContext& deviceContext);
-  void _destroy();
-  std::pair<Framebuffer::AttachmentVector, Framebuffer::AttachmentVector>
+  void init(uint32_t width, uint32_t height);
+  void init(QueryRenderCompositor* compositor);
+  void destroy();
+  std::pair<GfxDriver::Framebuffer::AttachmentVector,
+            GfxDriver::Framebuffer::AttachmentVector>
   _getEnabledDisabledAttachments() const;
 };
 
 using QueryFramebufferUqPtr = std::unique_ptr<QueryFramebuffer>;
 using QueryFramebufferShPtr = std::shared_ptr<QueryFramebuffer>;
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_QUERYFRAMEBUFFER_H_

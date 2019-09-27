@@ -289,7 +289,8 @@ class HAHandler : public MapDIf {
                           const TSessionId& session,
                           const std::string& nonce) override;
   // user-defined functions
-  void get_device_parameters(std::map<std::string, std::string>& _return) override;
+  void get_device_parameters(std::map<std::string, std::string>& _return,
+                             const TSessionId& session) override;
   void register_runtime_udf(
       const TSessionId& session,
       const std::string& signatures,

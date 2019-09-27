@@ -735,8 +735,9 @@ void HAHandler::get_license_claims(TLicenseInfo& _return,
   mapd_handler_->get_license_claims(_return, session, nonce);
 }
 
-void HAHandler::get_device_parameters(std::map<std::string, std::string>& _return) {
-  mapd_handler_->get_device_parameters(_return);
+void HAHandler::get_device_parameters(std::map<std::string, std::string>& _return,
+                                      const TSessionId& session) {
+  mapd_handler_->get_device_parameters(_return, session);
 }
 
 void HAHandler::register_runtime_udf(

@@ -3,12 +3,12 @@
 #include "CudaMgr/CudaMgr.h"
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/DriverInstance.h"
-
-#include "QueryRenderManager.h"
-#include "QueryRendererContext.h"
+#include "Shared/scope.h"
 
 #include "QueryRenderer/Cache/PolyCache.h"
 #include "QueryRenderer/Cache/ResultCache.h"
+#include "QueryRenderer/QueryRenderManager.h"
+#include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/DistributedRenderBufferCompositor.h"
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 
@@ -54,7 +54,7 @@ GlobalRenderContext::~GlobalRenderContext() {
 }
 
 void GlobalRenderContext::init(GfxDriver::DriverInstance& gfxDriver) {
-  if (isInitialized()) {
+  if (areCachesAndResourcesComplete()) {
     return;
   }
 
@@ -93,8 +93,15 @@ void GlobalRenderContext::init(GfxDriver::DriverInstance& gfxDriver) {
   THROW_RUNTIME_EX("Rendering is currently not supported in Cuda disabled builds");
 #endif
 
-  // TODO(scb): This can be folded into this function body now, but I'm keeping it
-  // separate pending a proper cleanup pass on QRM and GlobalRenderContext
+  ScopeGuard completeness_check = [this] {
+    if (!areCachesAndResourcesComplete()) {
+      // Log error and clean up partial initialization. Repeated requests will still fail
+      // if memory is already exhausted.
+      // TODO(scb) - many things, this is a stop gap
+      LOG(ERROR) << "Render resources and caches incomplete, unable to render";
+      clearGpuMemory();
+    }
+  };
   initCachesAndResources();
 }
 
@@ -139,14 +146,6 @@ void GlobalRenderContext::initCachesAndResources() {
           false);
     }
 
-    // TODO(croot): can make the query result buffer a unique ptr when the embedded data
-    // is decoupled from the BaseQueryDataTableVBO class in QueryDataLayout.cpp and the
-    // PerGpuData.vbo in that class is made into a pointer or reference.
-    gpu_data->queryResultBufferPtr =
-        (render_mem_bytes_
-             ? std::make_shared<QueryResultVertexBuffer>(rsrc_mgr, render_mem_bytes_)
-             : nullptr);
-
     // create a framebuffer for anti-aliasing.
     // If multi-sampling is enabled, this is used to blit the multi-sampled framebuffers
     // into Otherwise it's used to store the output of an anti-aliasing post-processing
@@ -181,6 +180,14 @@ void GlobalRenderContext::initCachesAndResources() {
           device_context, true, true, true, num_samples_);
     }
 
+    // TODO(croot): can make the query result buffer a unique ptr when the embedded data
+    // is decoupled from the BaseQueryDataTableVBO class in QueryDataLayout.cpp and the
+    // PerGpuData.vbo in that class is made into a pointer or reference.
+    gpu_data->queryResultBufferPtr =
+        (render_mem_bytes_
+             ? std::make_shared<QueryResultVertexBuffer>(rsrc_mgr, render_mem_bytes_)
+             : nullptr);
+
     gpu_data->pboPoolUIntPtr =
         std::make_unique<QueryIdMapPboPool<unsigned int>>(rsrc_mgr);
     gpu_data->pboPoolIntPtr = std::make_unique<QueryIdMapPboPool<int>>(rsrc_mgr);
@@ -203,27 +210,31 @@ void GlobalRenderContext::initCachesAndResources() {
 #endif  // HAVE_CUDA
 }
 
-bool GlobalRenderContext::isInitialized() const {
-  if (!gpu_data_map_.empty()) {
-    auto itr = gpu_data_map_.begin();
-    // TODO(scb): With the changes to go fully lazy on initialization these subsequent
-    // tests are irrelevant, but I'm leaving them for now until QRM and
-    // GlobalRenderContext go through dedicated cleanup passes.
-    if ((*itr)->msFramebufferPtr) {
-      CHECK(!render_mem_bytes_ || (*itr)->queryResultBufferPtr) << render_mem_bytes_;
-      CHECK((*itr)->aaFramebufferPtr);
-      CHECK((*itr)->smaaPassPtr);
-      CHECK((*itr)->pboPoolUIntPtr);
-      CHECK((*itr)->pboPoolIntPtr);
-      CHECK((*itr)->vboBufferPoolPtr);
-      CHECK((*itr)->iboBufferPoolPtr);
-      CHECK((*itr)->ssboBufferPoolPtr);
-      CHECK((*itr)->indiboBufferPoolPtr);
-      CHECK((*itr)->indvboBufferPoolPtr);
-      return true;
+bool GlobalRenderContext::areCachesAndResourcesComplete() const {
+  // TODO(scb): Consider pushing this down into RootPerGpuData as an isComplete()
+  // function. Leaving here for now since the GlobalRenderContext is doing the creation
+  // of required bits (it has the knowledge of what completeness means)
+
+  if (gpu_data_map_.empty()) {
+    return false;
+  } else {
+    for (auto const& data : gpu_data_map_) {
+      bool result = true;
+      result = result && data->msFramebufferPtr;
+      result = result && data->smaaPassPtr;
+      result = result && data->pboPoolUIntPtr;
+      result = result && data->pboPoolIntPtr;
+      result = result && data->vboBufferPoolPtr;
+      result = result && data->iboBufferPoolPtr;
+      result = result && data->ssboBufferPoolPtr;
+      result = result && data->indiboBufferPoolPtr;
+      result = result && data->indvboBufferPoolPtr;
+      if (!result) {
+        return false;
+      }
     }
   }
-  return false;
+  return true;
 }
 
 void GlobalRenderContext::clearGpuMemory() {

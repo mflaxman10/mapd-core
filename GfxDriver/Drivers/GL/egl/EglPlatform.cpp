@@ -129,6 +129,17 @@ void EglPlatform::destroyEglContext(EglDeviceInfo& info) const {
   EGLBoolean context_result = EGL_TRUE;
   EGLBoolean surface_result = EGL_TRUE;
   EGLBoolean display_result = EGL_TRUE;
+  ScopeGuard check_result = [&] {
+    // TODO(scb): error?
+    LOG_IF(WARNING, context_result != EGL_TRUE) << "Failed to destroy EGLContext.";
+    LOG_IF(WARNING, surface_result != EGL_TRUE) << "Failed to destroy EGLSurface.";
+    LOG_IF(WARNING, display_result != EGL_TRUE) << "Failed to terminate EGLDisplay.";
+
+    info.context = EGL_NO_CONTEXT;
+    info.surface = EGL_NO_SURFACE;
+    info.display = EGL_NO_DISPLAY;
+  };
+
   if (info.display) {
     eglMakeCurrent(info.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
   }
@@ -138,20 +149,13 @@ void EglPlatform::destroyEglContext(EglDeviceInfo& info) const {
       eglMakeCurrent(info.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     }
     context_result = eglDestroyContext(info.display, info.context);
-    info.context = EGL_NO_CONTEXT;
   }
   if (info.surface != EGL_NO_SURFACE) {
     surface_result = eglDestroySurface(info.display, info.surface);
-    info.surface = EGL_NO_SURFACE;
   }
   if (info.display != EGL_NO_DISPLAY) {
     display_result = eglTerminate(info.display);
-    info.display = EGL_NO_DISPLAY;
   }
-
-  LOG_IF(WARNING, context_result != EGL_TRUE) << "Failed to destroy EGLContext.";
-  LOG_IF(WARNING, surface_result != EGL_TRUE) << "Failed to destroy EGLSurface.";
-  LOG_IF(WARNING, display_result != EGL_TRUE) << "Failed to terminate EGLDisplay.";
 }
 
 void EglPlatform::enumerateDevices(EglOnFirstDeviceCB on_first_device_cb) {

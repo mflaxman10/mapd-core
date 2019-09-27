@@ -6,6 +6,7 @@
 #include <EGL/egl.h>
 
 #include "GfxDriver/Drivers/GL/egl/EglError.h"
+#include "Shared/scope.h"
 
 using namespace gl;
 
@@ -19,9 +20,9 @@ EglContext::EglContext(const BaseDriver& driver,
 
 EglContext::~EglContext() {
   if (device_info_.context != EGL_NO_CONTEXT) {
-    // clean up resources
+    ScopeGuard context_cleanup = [this] { platform_.destroyEglContext(device_info_); };
+    // clean up resource
     cleanupResources();
-    platform_.destroyEglContext(device_info_);
   }
 }
 

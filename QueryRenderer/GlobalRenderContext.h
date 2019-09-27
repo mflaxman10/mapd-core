@@ -97,8 +97,8 @@ class GlobalRenderContext : private boost::noncopyable {
   const size_t render_poly_cache_bytes_;
   const uint32_t num_samples_;
 
-  bool isInitialized() const;
   void initCachesAndResources();
+  bool areCachesAndResourcesComplete() const;
 };
 
 }  // namespace QueryRenderer

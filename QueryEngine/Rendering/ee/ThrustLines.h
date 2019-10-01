@@ -14,17 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef _QUERYENGINE_RENDERING_EE_THRUSTLINES_H_
-#define _QUERYENGINE_RENDERING_EE_THRUSTLINES_H_
+#pragma once
 
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 
-#include <GfxDriver/Drivers/GL/Resources/Enums.h>
-#include <QueryRenderer/Interop/CudaHandle.h>
-#include <Shared/sqltypes.h>
-
-#include "ThrustTransform.h"
+#include "GfxDriver/Drivers/GL/Resources/Enums.h"
+#include "QueryEngine/Rendering/ee/ThrustTransform.h"
+#include "QueryRenderer/Interop/CudaHandle.h"
+#include "Shared/sqltypes.h"
 
 namespace QueryEngine {
 namespace Rendering {
@@ -86,5 +84,3 @@ class LineDataConverter {
 }  // namespace thrust
 }  // namespace Rendering
 }  // namespace QueryEngine
-
-#endif  // _QUERYENGINE_RENDERING_EE_THRUSTLINES_H_

@@ -25,7 +25,7 @@
     <!-- Error thrown when an unknown error occurs while trying to connect. -->
     <Error Key="MDConnectionErrorGen" NativeErrorCode="1000" Params="0">Unknown error occurred while trying to connect.</Error>
     <!-- Error thrown when an error occurs while trying to connect. -->
-    <Error Key="OMConnectionError" Params="3" NativeErrorCode="1010">[%1%:%2]Error occurred while trying to connect: %3%</Error>
+    <Error Key="OMConnectionError" Params="3" NativeErrorCode="1010">[%1%:%2%]Error occurred while trying to connect: %3%</Error>
     <!-- Error thrown when an error occurs while trying to load a cursor resource.. -->
     <Error Key="OMCursorResourceError" Params="1" NativeErrorCode="1030">An error occurred while attempting to load a cursor: %1%</Error>
     <Error Key="OMEmptyConnectAttr" Params="3" NativeErrorCode="1040">[%1%:%2%]Empty string for required connect attribute: %3%</Error>
@@ -44,5 +44,6 @@
     <Error Key="OMOmniSciException" Params="3" NativeErrorCode="1150">[%1%:%2%]General OmniSci Error: %3%</Error>
     <Error Key="OMValueTooLargerForConversion" Params="3" NativeErrorCode="1160">[%1%:%2]Configuration value too large to be stored: %3%</Error>
     <Error Key="OMInvalidLicense" Params="0" NativeErrorCode="1170">Invalid license.  Server must be EE edition </Error>
+    <Error Key="OMInvalidRootCert" Params="3" NativeErrorCode="1180">[%1:%2]Invalid Windows root certificate read. %3%</Error>
   </Package>
 </Messages>

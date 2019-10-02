@@ -15,6 +15,7 @@
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <openssl/pem.h>
+
 #include <rapidjson/document.h>
 #include <boost/algorithm/string.hpp>
 #include <boost/numeric/conversion/cast.hpp>
@@ -26,7 +27,9 @@
 #include "IEnvironment.h"
 #include "ILogger.h"
 #include "ULStatement.h"
-
+#ifdef WIN32
+#include "encryption_mgr/mgr_x509_store.h"
+#endif
 #if !defined(SERVERTARGET) && (defined(WIN32) || defined(_WIN64))
 #include "ULConnectionDialog.h"
 #endif
@@ -39,6 +42,8 @@
 
 using namespace Simba::UltraLight;
 using namespace Simba::DSI;
+
+#include <algorithm>
 
 int string_to_numeric(const std::string& port, ILogger* log) {
   try {
@@ -78,7 +83,7 @@ ULConnection::~ULConnection() {
   ;
 }
 
-MapDPersistentClient::Protocol_type ULConnection::set_protocol(
+ThriftConnectionType ULConnection::set_protocol(
     const DSIConnSettingRequestMap& in_connectionSettings) {
   // Default to binary
   std::string proto =
@@ -190,6 +195,13 @@ unsigned int ULConnection::arbitrate_port_numbers(unsigned int source_port,
   return host_port;
 }
 
+bool ULConnection::getAllowAnonynousInd() {
+  std::string value =
+      GetOptionalSettingOrDefault(UL_ALLOW_ANONYMOUS_SERVER, m_connectionSettingsMap, L"")
+          .GetStringValue();
+  boost::algorithm::to_lower(value);
+  return value == "true";
+}
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings) {
   ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULConnection", "Connect");
@@ -224,19 +236,27 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
   m_pwd = GetRequiredSetting(UL_PWD_KEY, m_connectionSettingsMap).GetStringValue();
   m_uid = GetRequiredSetting(UL_UID_KEY, m_connectionSettingsMap).GetStringValue();
   m_maxRows = set_max_rows(in_connectionSettings);
+
+  auto protocol = set_protocol(in_connectionSettings);
+  bool allow_anonymous_server = getAllowAnonynousInd();
+#ifdef WIN32
+  X509_STORE_ptr x509_store = windows_cert_reader();
+  m_client.reset(new MapDPersistentClient(
+      m_server, m_port, x509_store.get(), allow_anonymous_server, protocol, m_log));
+#else
   std::string ca =
       GetOptionalSettingOrDefault(UL_SERVER_CA_CERT_KEY, m_connectionSettingsMap, L"")
           .GetStringValue();
+  m_client.reset(new MapDPersistentClient(
+      m_server, m_port, ca, allow_anonymous_server, protocol, m_log));
+#endif
 
-  auto protocol = set_protocol(in_connectionSettings);
-
-  simba_string version;
-  m_client.reset(new MapDPersistentClient(m_server, m_port, ca, protocol, m_log));
   m_client->connect(m_uid, m_pwd, m_database);
   if (!validate_ee_connection()) {
     Disconnect();
     ULTHROW(DIAG_INVALID_AUTH_SPEC, L"OMInvalidLicense");
   }
+  simba_string version;
   m_client->get_version(version);
   set_properties(version);
   m_isConnected = true;

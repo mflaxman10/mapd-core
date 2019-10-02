@@ -325,11 +325,27 @@ void ULMainDialog::Initialize(HWND in_dialogHandle, LPARAM in_lParam) {
   SetEditText(in_dialogHandle, IDC_PATH_TO_CA, settings->GetCACertPath());
   simba_wstring protocol = settings->GetProtocol();
 
+  if (settings->GetAllowAnonymousServer() == L"true") {
+    CheckDlgButton(in_dialogHandle, IDC_CHECK_ANONYMOUS_SERVER, BST_CHECKED);
+  } else {
+    CheckDlgButton(in_dialogHandle, IDC_CHECK_ANONYMOUS_SERVER, BST_UNCHECKED);
+  }
+  HWND hndl = GetDlgItem(in_dialogHandle, IDC_CHECK_ANONYMOUS_SERVER);
+  EnableWindow(hndl, FALSE);
   if (protocol.ToLower() == L"http") {
     CheckRadioButton(in_dialogHandle, IDC_RADIO_BINARY, IDC_RADIO_HTTP, IDC_RADIO_HTTP);
+  } else if (protocol.ToLower() == L"https") {
+    CheckRadioButton(in_dialogHandle, IDC_RADIO_BINARY, IDC_RADIO_HTTPS, IDC_RADIO_HTTPS);
+    EnableWindow(hndl, TRUE);
+  } else if (protocol.ToLower() == L"binary_ssl") {
+    CheckRadioButton(
+        in_dialogHandle, IDC_RADIO_BINARY, IDC_RADIO_BINARY_ENC, IDC_RADIO_BINARY_ENC);
+    EnableWindow(hndl, TRUE);
   } else {
-    CheckRadioButton(in_dialogHandle, IDC_RADIO_BINARY, IDC_RADIO_HTTP, IDC_RADIO_BINARY);
+    CheckRadioButton(
+        in_dialogHandle, IDC_RADIO_BINARY, IDC_RADIO_BINARY, IDC_RADIO_BINARY);
   }
+
   SetEditText(in_dialogHandle, IDC_PATH_TO_CA, settings->GetCACertPath());
   if (CT_EXISTING_DSN == settings->GetConfigType()) {
     settings->GetLog()->LogTrace(
@@ -464,11 +480,19 @@ void ULMainDialog::SaveSettings(HWND in_dialogHandle, bool in_savePassword) {
   if (in_savePassword) {
     // Ensure the password is passed back to the connection.
     config->SetPassword(GetEditText(in_dialogHandle, IDC_EDIT_PWD));
-
+    if (IsDlgButtonChecked(in_dialogHandle, IDC_CHECK_ANONYMOUS_SERVER)) {
+      config->SetAllowAnonymousServer("true");
+    } else {
+      config->SetAllowAnonymousServer("false");
+    }
     if (BST_CHECKED == IsDlgButtonChecked(in_dialogHandle, IDC_RADIO_BINARY)) {
       config->SetProtocol(L"BINARY");
+    } else if (BST_CHECKED == IsDlgButtonChecked(in_dialogHandle, IDC_RADIO_BINARY_ENC)) {
+      config->SetProtocol(L"BINARY_SSL");
     } else if (BST_CHECKED == IsDlgButtonChecked(in_dialogHandle, IDC_RADIO_HTTP)) {
       config->SetProtocol(L"HTTP");
+    } else if (BST_CHECKED == IsDlgButtonChecked(in_dialogHandle, IDC_RADIO_HTTPS)) {
+      config->SetProtocol(L"HTTPS");
     }
   }
 }

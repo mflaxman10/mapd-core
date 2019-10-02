@@ -14,13 +14,22 @@ class MapDPersistentClient {
 
  public:
   enum class Protocol_type { binary, http };
-  static std::map<std::string, Protocol_type> lookup;
-
+  static std::map<std::string, ThriftConnectionType> lookup;
+#ifdef WIN32
   MapDPersistentClient(const std::string& host,
                        const int port,
-                       const std::string& server_certificate_file,
-                       const Protocol_type protocolType,
+                       X509_STORE* x509_store,
+                       bool allow_anonymous_server,
+                       const ThriftConnectionType protocolType,
                        ILogger* logger);
+#else
+  MapDPersistentClient(const std::string& host,
+                       const int port,
+                       const std::string& ca_name,
+                       bool allow_anonymous_server,
+                       const ThriftConnectionType protocolType,
+                       ILogger* logger);
+#endif
 
   void connect(const std::string& user,
                const std::string& passwd,
@@ -58,8 +67,13 @@ class MapDPersistentClient {
   std::string m_dbname;
   std::string m_server;
   int m_port;
-  std::string m_server_certificate_file;
-  Protocol_type m_protocol_type;
+#ifdef WIN32
+  const X509_STORE* m_x509_store = nullptr;
+#else
+  const std::string m_ca_name;
+#endif
+  ThriftConnectionType m_protocol_type;
+  bool m_allow_anonymous_server = false;
   ILogger* m_log;
   void connect();
   void set_connection();

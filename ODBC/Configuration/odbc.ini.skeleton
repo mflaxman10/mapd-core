@@ -11,11 +11,25 @@ UID=<USER_ID>
 HOST=<SERVER_HOSTNAME>
 PORT=<SERVER_PORT>
 DATABASE=<DATABASE_NAME>
-# Protocol can be either BINARY or HTTP
+# Protocol can be either BINARY, BINARY_SSL, HTTP or HTTPS
 # if not supplied the protocol defaults to BINARY
 PROTOCOL=<PROTOCOL>
-# if CA_CERT point to a valid PKI certificate the driver
-# will attempt to eastablish an SSL connection. If not supplied
-# or empty, then the driver defaults to a non-encrypted connection.
-# Note the server port must be expecting an SSL connection
+# if CA_CERT point to a valid PKI certificate and the protocol
+# is HTTPS or BINARY_SSL the driver will attempt to load the cert.
+# If a cert isn't supplied (on a linux host)
+# when an encrypted protocol is selected the client will try and
+# load CA certs in the following order:
+#        "/etc/ssl/certs/ca-certificates.crt",
+#        "/etc/pki/tls/certs/ca-bundle.crt",
+#        "/usr/share/ssl/certs/ca-bundle.crt",
+#        "/usr/local/share/certs/ca-root.crt",
+#        "/etc/ssl/cert.pem",
+#        "/etc/ssl/ca-bundle.pem"
 SERVER_CA_CERT=<PATH_TO_SERVER_CA_CERT>
+#
+# For an encrypted connection, if ALLOW_ANONYMOUS_SERVER is true
+# the name in the  certificate provided by the server
+# doesn't need to match the server actual name.  This
+# option defaults to false and is not recommended.
+# Possible values; true or false
+ALLOW_ANONYMOUS_SERVER=false

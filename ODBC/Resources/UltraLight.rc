@@ -37,7 +37,7 @@ BEGIN
     EDITTEXT        IDC_EDIT_MAX_ROWS,91,118,176,14,ES_AUTOHSCROLL
     DEFPUSHBUTTON   "OK",IDOK,161,286,50,14
     PUSHBUTTON      "Test...",IDC_BUTTON_TEST,107,286,50,14
-    PUSHBUTTON      "Logging Options...",IDC_BUTTON_LOGGING,172,259,94,14
+    PUSHBUTTON      "Logging Options...",IDC_BUTTON_LOGGING,172,265,94,14
     PUSHBUTTON      "Cancel",IDCANCEL,216,286,50,14
     LTEXT           "Data Source Name:",IDC_STATIC_DSN,10,10,71,8
     LTEXT           "Description:",IDC_STATIC_DESC,10,29,71,8
@@ -46,14 +46,15 @@ BEGIN
     LTEXT           "Host[:Port]:",IDC_STATIC_HOST,10,83,71,8
     LTEXT           "Database:",IDC_STATIC_DATABASE,10,103,71,8
     LTEXT           "v.xxxx (xx-bit)",IDC_STATIC_VERSION,7,292,91,8
-    EDITTEXT        IDC_PATH_TO_CA,50,202,204,14,0,WS_EX_ACCEPTFILES
     LTEXT           "Max Rows returned (-1 for no limit)",IDC_STATIC_MAX_ROWS2,10,119,71,20
-    GROUPBOX        "Protocol Type",IDC_STATIC,15,141,244,40
-    CONTROL         "Binary",IDC_RADIO_BINARY,"Button",BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP,69,160,36,10
-    CONTROL         "JSON/HTTP",IDC_RADIO_HTTP,"Button",BS_AUTORADIOBUTTON | WS_TABSTOP,180,160,53,10
-    LTEXT           "CA File",IDC_STATIC,18,205,26,13
-    GROUPBOX        "Encrypt Connection",IDC_STATIC,15,186,244,54
-    PUSHBUTTON      "Browse",IDC_BUTTON_BROWSE,203,221,50,14
+    GROUPBOX        "Protocol Type",IDC_STATIC,15,141,244,55
+    CONTROL         "Binary",IDC_RADIO_BINARY,"Button",BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP,50,156,36,10
+    CONTROL         "Binary Encrypted",IDC_RADIO_BINARY_ENC,"Button",BS_AUTORADIOBUTTON | WS_TABSTOP,50,174,71,10
+    CONTROL         "HTTP",IDC_RADIO_HTTP,"Button",BS_AUTORADIOBUTTON | WS_TABSTOP,168,156,33,10
+    CONTROL         "HTTPS",IDC_RADIO_HTTPS,"Button",BS_AUTORADIOBUTTON | WS_TABSTOP,168,173,37,10
+    GROUPBOX        "Server Certificates",IDC_STATIC,15,205,244,40
+    CONTROL         "Ignore Invalid Certificates (not recommended)",IDC_CHECK_ANONYMOUS_SERVER,
+                    "Button",BS_AUTOCHECKBOX | WS_TABSTOP,50,220,164,10
 END
 
 
@@ -83,33 +84,7 @@ END
 
 IDD_DIALOG_DSN_CONFIG AFX_DIALOG_LAYOUT
 BEGIN
-    0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-    100, 0, 0, 0
+    0
 END
 
 #endif    // English (United States) resources
@@ -238,7 +213,7 @@ BEGIN
     IDS_STATIC_LANGUAGE     "Language:"
     IDS_STATIC_USER         "User:"
     IDS_STATIC_PWD          "Password:"
-    IDS_CONN_MAIN_TITLE     "MapD ODBC Driver Connection Dialog"
+    IDS_CONN_MAIN_TITLE     "OmniSci ODBC Driver Connection Dialog"
     IDS_STATIC_LOGNUM       "Max Number Files:"
     IDS_STATIC_LOGSIZE      "Max File Size (MB):"
     IDS_STATIC_ROTATION     "Log Rotation"
@@ -270,7 +245,7 @@ BEGIN
     IDS_BUTTON_LOGGING      "Logging Options..."
     IDS_STATIC_VERSION_32   " (32 bit)"
     IDS_STATIC_VERSION_64   " (64 bit)"
-    IDS_MAIN_TITLE          "MapD ODBC Driver DSN Setup"
+    IDS_MAIN_TITLE          "OmniSci ODBC Driver DSN Setup"
     IDS_STATIC_DSN          "Data Source Name:"
     IDS_STATIC_DESC         "Description:"
     IDS_LOGGING_TITLE       "Logging Options"

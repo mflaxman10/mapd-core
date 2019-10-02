@@ -1,13 +1,13 @@
 cmake_minimum_required(VERSION 3.7)
 
 # Copied from main product CMakeLists.txt
-set(MAPD_VERSION_MAJOR "4")
-set(MAPD_VERSION_MINOR "8")
+set(MAPD_VERSION_MAJOR "5")
+set(MAPD_VERSION_MINOR "0")
 set(MAPD_VERSION_PATCH "0")
 set(MAPD_VERSION_EXTRA "prod")
 
 set(MAPD_VERSION_ODBC_MAJOR "3")
-set(MAPD_VERSION_ODBC_MINOR "15")
+set(MAPD_VERSION_ODBC_MINOR "16")
 set(MAPD_VERSION_ODBC_PATCH "000")
 set(MAPD_VERSION_ODBC_EXTRA "0000")
 set(MAPD_VERSION_ODBC_RAW "${MAPD_VERSION_ODBC_MAJOR}.${MAPD_VERSION_ODBC_MINOR}.${MAPD_VERSION_ODBC_PATCH}.${MAPD_VERSION_ODBC_EXTRA}")
@@ -150,6 +150,7 @@ add_definitions("-DTHRIFT_PACKAGE_VERSION=\"${Thrift_VERSION}\"")
 if(MSVC)
   set(odbc_source_files
       ${odbc_source_files}
+      encryption_mgr/mgr_x509_store.cpp
       exports.def
       Resources/UltraLight.rc
       Resources/UltraLightVersion.rc
@@ -166,6 +167,7 @@ if(MSVC)
   include_directories(Setup Resources)
   set(SIMBA_WHOLE ${Simba_LIBRARIES})
   set(CMAKE_RC_FLAGS "/D _UNICODE /D UNICODE /l 0x0409")
+  set(WINDOW_CRYPTO_LIB crypt32.lib cryptui.lib)
 else()
   list(APPEND odbc_source_files "Main_Unix.cpp")
   set(SIMBA_WHOLE -Wl,--no-undefined -Wl,--whole-archive ${Simba_LIBRARIES} -Wl,--no-whole-archive)
@@ -192,7 +194,7 @@ link_directories(${Boost_LIBRARY_DIRS})
 add_library(${ODBC_TARGET} SHARED ${odbc_source_files})
 
 set_property(TARGET ${ODBC_TARGET} PROPERTY POSITION_INDEPENDENT_CODE ON)
-target_link_libraries(${ODBC_TARGET} mapd_thrift ${SIMBA_WHOLE} ${Boost_LIBRARIES})
+target_link_libraries(${ODBC_TARGET} mapd_thrift ${SIMBA_WHOLE} ${Boost_LIBRARIES} ${WINDOW_CRYPTO_LIB})
 if (MSVC)
   target_link_libraries(${ODBC_TARGET} ${OPENSSL_CRYPTO_LIBRARY} ${OPENSSL_SSL_LIBRARY} ${Thrift_LIBRARIES})
 else()

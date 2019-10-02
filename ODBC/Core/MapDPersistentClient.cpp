@@ -19,19 +19,37 @@ using namespace ::apache::thrift;
 using namespace ::apache::thrift::protocol;
 using namespace ::apache::thrift::transport;
 
+#ifdef WIN32
+class PseudoTSSLSocketFactory : public TSSLSocketFactory {
+  /*
+   * TSSLSocketFactory allows loading of certs via files.  To load
+   * from an X509_STORE requires access to the its protect member
+   * ctx_ (std::shared_ptr<SSLContext>).  Make ctx_ protect seem to
+   * indicate that this is a valid thing to do.  Note TSSLSocketFactory's
+   * destructor is virtual
+   */
+ public:
+  PseudoTSSLSocketFactory(SSLProtocol protocol) : TSSLSocketFactory(protocol) {}
+  void setX509_store(X509_STORE* x509_store) {
+    SSL_CTX* ss = ctx_->get();
+    SSL_CTX_set1_verify_cert_store(ss, x509_store);
+  }
+};
+#endif
+
 /*
  * get_transport and get_protocol are simple utilies to initialize
  * the underlying Thrift objects used in the connection.
  */
 
 mapd::shared_ptr<TTransport> get_transport(
-    MapDPersistentClient::Protocol_type protocol_type,
+    ThriftConnectionType protocol_type,
     std::string& host,
     int port,
     std::string& server_certificate_file,
     mapd::shared_ptr<ThriftClientConnection> connMgr) {
   mapd::shared_ptr<TTransport> transport;
-  if (protocol_type == MapDPersistentClient::Protocol_type::binary) {
+  if (protocol_type == ThriftConnectionType::BINARY) {
     transport =
         connMgr->open_buffered_client_transport(host, port, server_certificate_file);
   } else {
@@ -44,11 +62,10 @@ mapd::shared_ptr<TTransport> get_transport(
   return transport;
 }
 
-mapd::shared_ptr<TProtocol> get_protocol(
-    MapDPersistentClient::Protocol_type protocol_type,
-    mapd::shared_ptr<TTransport> transport) {
+mapd::shared_ptr<TProtocol> get_protocol(ThriftConnectionType protocol_type,
+                                         mapd::shared_ptr<TTransport> transport) {
   mapd::shared_ptr<TProtocol> protocol;
-  if (protocol_type == MapDPersistentClient::Protocol_type::binary) {
+  if (protocol_type == ThriftConnectionType::BINARY) {
     protocol.reset(new TBinaryProtocol(transport));
   } else {
     protocol.reset(new TJSONProtocol(transport));
@@ -70,24 +87,47 @@ mapd::shared_ptr<TProtocol> get_protocol(
  * BE-3136 the session id has been encapsulated within this class.
  *
  */
-std::map<std::string, MapDPersistentClient::Protocol_type> MapDPersistentClient::lookup{
-    {std::string("binary"), Protocol_type::binary},
-    {std::string("http"), Protocol_type::http}};
-
+std::map<std::string, ThriftConnectionType> MapDPersistentClient::lookup{
+    {std::string("binary"), ThriftConnectionType::BINARY},
+    {std::string("binary_ssl"), ThriftConnectionType::BINARY_SSL},
+    {std::string("http"), ThriftConnectionType::HTTP},
+    {std::string("https"), ThriftConnectionType::HTTPS}};
+#ifdef WIN32
 MapDPersistentClient::MapDPersistentClient(const std::string& server,
                                            const int port,
-                                           const std::string& server_certificate_file,
-                                           const Protocol_type protocol_type,
+                                           X509_STORE* x509_store,
+                                           bool allow_anonymous_server,
+                                           const ThriftConnectionType protocol_type,
                                            ILogger* logger)
     : m_server(server)
     , m_port(port)
-    , m_server_certificate_file(server_certificate_file)
+    , m_x509_store(x509_store)
     , m_protocol_type(protocol_type)
     , m_log(logger) {
-  connMgr_ = mapd::make_shared<ThriftClientConnection>();
+  mapd::shared_ptr<PseudoTSSLSocketFactory> pfactory =
+      mapd::make_shared<PseudoTSSLSocketFactory>(SSLProtocol::SSLTLS);
+  pfactory->setX509_store(x509_store);
+  connMgr_ = mapd::make_shared<ThriftClientConnection>(
+      server, port, protocol_type, allow_anonymous_server, pfactory);
   set_connection();
 }
-
+#else
+MapDPersistentClient::MapDPersistentClient(const std::string& server,
+                                           const int port,
+                                           const std::string& ca_name,
+                                           bool allow_anonymous_server,
+                                           const ThriftConnectionType protocol_type,
+                                           ILogger* logger)
+    : m_server(server)
+    , m_port(port)
+    , m_ca_name(ca_name)
+    , m_protocol_type(protocol_type)
+    , m_log(logger) {
+  connMgr_ = mapd::make_shared<ThriftClientConnection>(
+      server, port, protocol_type, allow_anonymous_server, ca_name, ca_name);
+  set_connection();
+}
+#endif
 /*
  * Public connect method called from ULConnection
  */
@@ -109,6 +149,24 @@ void MapDPersistentClient::connect() {
   } catch (TMapDException& e) {
     ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"OMConnectionError", w_converter(e.error_msg));
   } catch (TException& te) {
+    // For these two TLS cert errors the underlying Thrift error messages
+    // don't provide much detail
+    std::string err = te.what();
+    if (std::string::npos != err.find("SSL_get_verify_result")) {
+      std::wstring err_message =
+          L"The server's certificate may not be installed. Thrift error = [" +
+          w_converter(te.what()) + L"]";
+      ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"OMConnectionError", err_message);
+    }
+    if (std::string::npos != err.find("authorize: cannot authorize peer")) {
+      std::wstring err_message =
+          L"The name in the server's certificate may "
+          L"not match the servers connection name. "
+          L"Thrift error = [" +
+          w_converter(te.what()) + L"]";
+      ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"OMConnectionError", err_message);
+    }
+
     ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"OMThriftException", w_converter(te.what()));
   }
 }
@@ -122,9 +180,7 @@ void MapDPersistentClient::connect() {
 void MapDPersistentClient::set_connection() {
   std::stringstream e_stream;
   try {
-    mapd::shared_ptr<TTransport> transport = get_transport(
-        m_protocol_type, m_server, m_port, m_server_certificate_file, connMgr_);
-    mapd::shared_ptr<TProtocol> protocol = get_protocol(m_protocol_type, transport);
+    mapd::shared_ptr<TProtocol> protocol = connMgr_->get_protocol();
     m_mapd_client = mapd::shared_ptr<MapDClient>(new MapDClient(protocol));
   } catch (TMapDException& e) {
     e_stream << "host[" << m_server << "] port [" << m_port << "]"

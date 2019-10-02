@@ -197,6 +197,9 @@ const simba_wstring& ULDSNConfiguration::GetDatabase() const {
 const simba_wstring& ULDSNConfiguration::GetMaxRows() const {
   GET_VALUE(UL_MAX_ROWS_KEY);
 }
+const simba_wstring ULDSNConfiguration::GetAllowAnonymousServer() const {
+  GET_VALUE(UL_ALLOW_ANONYMOUS_SERVER);
+}
 const simba_wstring& ULDSNConfiguration::GetCACertPath() const {
   GET_VALUE(UL_SERVER_CA_CERT_KEY);
 }
@@ -480,6 +483,9 @@ void ULDSNConfiguration::SetDatabase(const simba_wstring& in_database) {
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULDSNConfiguration::SetMaxRows(const simba_wstring& in_maxRows) {
   m_configuration[UL_MAX_ROWS_KEY] = in_maxRows;
+}
+void ULDSNConfiguration::SetAllowAnonymousServer(const simba_wstring& allowAnonymous) {
+  m_configuration[UL_ALLOW_ANONYMOUS_SERVER] = allowAnonymous;
 }
 void ULDSNConfiguration::SetCACertPath(const simba_wstring& ca_cert_path) {
   m_configuration[UL_SERVER_CA_CERT_KEY] = ca_cert_path;

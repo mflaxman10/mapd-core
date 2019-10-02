@@ -178,7 +178,7 @@ class ULConnection : public Simba::DSI::DSIConnection {
   /// This function overrides some of the default connection properties specified in
   /// DSIConnProperties.h.
   void SetConnectionPropertyValues();
-  MapDPersistentClient::Protocol_type set_protocol(
+  ThriftConnectionType set_protocol(
       const DSI::DSIConnSettingRequestMap& in_connectionSettings);
   unsigned int set_port(const DSI::DSIConnSettingRequestMap& in_connectionSettings);
   int set_max_rows(const DSI::DSIConnSettingRequestMap& in_connectionSettings);
@@ -186,6 +186,8 @@ class ULConnection : public Simba::DSI::DSIConnection {
   unsigned int validate_port(std::string port);
   unsigned int arbitrate_port_numbers(unsigned int source_port, unsigned int host_port);
   void set_properties(const simba_string& version);
+  bool getAllowAnonynousInd();
+
   // The driver log. (NOT OWN)
   ILogger* m_log;
 

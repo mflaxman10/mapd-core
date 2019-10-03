@@ -152,9 +152,6 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
 
         // TODO(croot): enable a push/pop state stack for the DeviceContext state...
         gl_context->enable(GL_BLEND);
-        gl_context->setEnabled(
-            GL_MULTISAMPLE,
-            !active_accum_scale);  // multi-sample only when not accumulating
         gl_context->setBlendEquation(GL_FUNC_ADD);
         gl_context->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -163,6 +160,10 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
         gl_context->setViewport(0, 0, ctx.getWidth(), ctx.getHeight());
         gl_context->setClearColor(0, 0, 0, 0);
       }
+
+      // multi-sample only when not accumulating, but since accumulation can be activated
+      // layer-by-layer this needs to be done per-layer
+      gl_context->setEnabled(GL_MULTISAMPLE, !active_accum_scale);
 
       framebuffer->bind();
 
@@ -178,18 +179,19 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
       // this gpu
       if (ctx.drawMark(*ctx.mark_configs_[i], device_context)) {
         pass_gpus.insert(gpu_id);
-      }
 
-      if (perPassGpuCB) {
-        perPassGpuCB(gpu_data.getDeviceContext(),
-                     *framebuffer,
-                     width,
-                     height,
-                     do_hit_test,
-                     do_depth_test,
-                     gpu_cnt++,
-                     active_accum_scale ? active_accum_scale->getAccumRender() : nullptr,
-                     accumulator_cnt);
+        if (perPassGpuCB) {
+          perPassGpuCB(
+              gpu_data.getDeviceContext(),
+              *framebuffer,
+              width,
+              height,
+              do_hit_test,
+              do_depth_test,
+              gpu_cnt++,
+              active_accum_scale ? active_accum_scale->getAccumRender() : nullptr,
+              accumulator_cnt);
+        }
       }
     }
 

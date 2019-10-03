@@ -1265,8 +1265,8 @@ void EglQueryRenderCompositorImpl::compositePass(const std::set<GpuId>& render_u
   gl_context->enable(static_cast<gl::GLenum>(GL_MULTISAMPLE));
   compositor_material_->setSamplerArrayAttribute("rgbaArraySampler",
                                                  rgba_texture_arrays_);
-  compositor_material_->setUniformAttribute(
-      "rgbaArraySize", static_cast<int32_t>(render_used_gpus.size()));
+  compositor_material_->setUniformAttribute("rgbaArraySize",
+                                            static_cast<int32_t>(pass_used_gpus.size()));
 
   if (do_hit_test) {
     CHECK(id1A_texture_array_->getDepth() == id2_texture_array_->getDepth());
@@ -1277,10 +1277,10 @@ void EglQueryRenderCompositorImpl::compositePass(const std::set<GpuId>& render_u
     }
     compositor_material_->setSamplerAttribute("id2ArraySampler", id2_texture_array_);
     compositor_material_->setUniformAttribute(
-        "idArraySize", static_cast<int32_t>(render_used_gpus.size()));
+        "idArraySize", static_cast<int32_t>(pass_used_gpus.size()));
     compositor_material_->setUniformAttribute(
         "idBArraySize",
-        (id1B_texture_array_ ? static_cast<int32_t>(render_used_gpus.size())
+        (id1B_texture_array_ ? static_cast<int32_t>(pass_used_gpus.size())
                              : static_cast<int32_t>(0)));
   } else {
     compositor_material_->setUniformAttribute("idArraySize", static_cast<int32_t>(0));

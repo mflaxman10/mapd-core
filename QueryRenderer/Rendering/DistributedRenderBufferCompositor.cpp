@@ -326,10 +326,12 @@ void DistributedRenderBufferCompositor::render(
               _framebuffer.setHitTest(doHitTest);
               _framebuffer.setDepthTest(doDepthTest);
               _framebuffer.bind();
+              glContext->disable(GL_MULTISAMPLE);
               glContext->bindMaterial(_compositorMaterial);
               _compositorMaterial->setUniformAttribute("functionSelector",
                                                        COMP_FUNC_ID_SELECTOR);
             } else {
+              glContext->enable(GL_MULTISAMPLE);
               _compositorMaterial->setUniformAttribute("functionSelector",
                                                        COMP_FUNC_COLOR_SELECTOR);
             }

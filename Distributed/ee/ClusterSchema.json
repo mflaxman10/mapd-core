@@ -1,0 +1,157 @@
+R"(
+
+{
+    "$id": "https://example.com/arrays.schema.json",
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "description": "The json schema for the new cluster file",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+        "hostnames": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            }
+        },
+        "dynamic": {
+            "type": "boolean",
+            "default": "false"
+        },
+        "aggregator": {
+            "type": "object",
+            "$ref": "#/definitions/aggregator"
+        },
+        "stringDictionary": {
+            "type": "object",
+            "$ref": "#/definitions/stringDictionary"
+        },
+        "leaves": {
+            "type": "array",
+            "items": {
+                "$ref": "#/definitions/leaf"
+            },
+            "description": "The leaves on this host"
+        }
+    },
+    "required": [
+        "aggregator"
+    ],
+    "definitions": {
+        "stringDictionary": {
+            "type": "object",
+            "required": [
+                "data",
+                "port"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "nodeId": {
+                    "type": "string",
+                    "description": "The nodeId on the cluster"
+                },
+                "data": {
+                    "type": "string",
+                    "description": "Base path for storage"
+                },
+                "port": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Port number to bind to"
+                },
+                "hostname": {
+                    "type": "string",
+                    "description": "The host name where this node will run"
+                },
+                "ssl_cert_file": {
+                    "type": "string",
+                    "description": "The ssl certificate file location"
+                },
+                "ssl_key_file": {
+                    "type": "string",
+                    "description": "The ssl key file location"
+                },
+                "cache-string-hash": {
+                    "type": "boolean",
+                    "description": "Enable chache to store hashes in string dictionary server"
+                }
+            }
+        },
+        "leaf": {
+            "type": "object",
+            "required": [
+                "data",
+                "port"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "nodeId": {
+                    "type": "string",
+                    "description": "The nodeId on the cluster"
+                },
+                "data": {
+                    "type": "string",
+                    "description": "Base path for storage"
+                },
+                "port": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Port number to bind to"
+                },
+                "hostname": {
+                    "type": "string",
+                    "description": "The host name where this node will run"
+                }
+            }
+        },
+        "aggregator": {
+            "type": "object",
+            "required": [
+                "data",
+                "port"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "nodeId": {
+                    "type": "string",
+                    "description": "The nodeId on the cluster"
+                },
+                "port": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Port number to bind to"
+                },
+                "http-port": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 6278,
+                    "description": "Http/s port number to bind to"
+                },
+                "data": {
+                    "type": "string",
+                    "description": "Base path for storage"
+                },
+                "hostname": {
+                    "type": "string",
+                    "description": "The host name where this node will run"
+                },
+                "leaf-conn-timeout": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Leaf connect timeout, in milliseconds."
+                },
+                "leaf-recv-timeout": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Leaf receive timeout, in milliseconds."
+                },
+                "leaf-send-timeout": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Leaf send timeout, in milliseconds."
+                }
+            }
+        }
+    }
+}
+
+)"

@@ -16831,9 +16831,8 @@ void setup_session_50(boost::program_options::variables_map& vm,
     cluster_tester->start_cluster(ClusterTester::run_type::main);
 
     auto cluster_file = cluster_tester->get_conf_file_name(ClusterTester::run_type::main);
-    bool dynamic;
-    auto hosts =
-        LeafHostInfo::parseClusterConfig(cluster_file, cluster_json, dynamic, host_names);
+    Distributed::ClusterOptions options;
+    auto hosts = options.parseClusterConfig(cluster_file, cluster_json, host_names);
 
     uint agg_idx = -1;
     for (uint n = 0; n < hosts.size(); n++) {
@@ -16843,7 +16842,7 @@ void setup_session_50(boost::program_options::variables_map& vm,
       }
     }
 
-    if (dynamic) {
+    if (options.dynamic()) {
       cluster_tester->start_cluster(ClusterTester::run_type::backup);
       auto agg_id = hosts[agg_idx].getNodeId();
       Cluster::instance()->init(agg_id, hosts, host_names);

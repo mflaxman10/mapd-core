@@ -96,15 +96,9 @@ class Cluster : protected Etcd {
 
   static size_t getHostinfoIndex(const std::string& name,
                                  const std::vector<LeafHostInfo>& hosts);
-  static void validateConfig(const std::vector<LeafHostInfo>& hosts,
-                             const bool dynamic,
-                             const std::vector<std::string>& host_names);
-  static void validateNode(const std::string& node_id,
-                           const std::vector<LeafHostInfo>& hosts,
-                           const bool dynamic,
-                           const std::vector<std::string>& host_names);
 
   void waitAllLeaves();
+  static std::string getHostip(const std::string& host_name);
 
  protected:
   Cluster() {
@@ -115,21 +109,11 @@ class Cluster : protected Etcd {
   }
   virtual ~Cluster() { Cluster::instance_ = nullptr; }
 
-  static void validateDynamicConfig(const std::vector<LeafHostInfo>& hosts,
-                                    const bool dynamic,
-                                    const std::vector<std::string>& host_names);
-
-  static void validateStaticConfig(const std::vector<LeafHostInfo>& hosts,
-                                   const bool dynamic,
-                                   const std::vector<std::string>& host_names);
-
   bool waitForFailure(const std::string& base_path,
                       const std::string& aggregator_name,
                       const LeafHostInfo& host);
 
   void updateNodes(std::vector<LeafHostInfo>& nodes);
-
-  static std::string getHostip(const std::string& host_name);
 
   bool started_ = false;
   bool member_started_ = false;

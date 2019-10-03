@@ -31,8 +31,8 @@
     "port": 10100,
     "hostname": "localhost",
     "data": "./data.dist.new/host0.agg0",
-    "leaf_conn_timeout": 20000,
-    "leaf_recv_timeout": 30000,
-    "leaf_send_timeout": 30000
+    "leaf-conn-timeout": 20000,
+    "leaf-recv-timeout": 30000,
+    "leaf-send-timeout": 30000
   }
 }

@@ -410,7 +410,7 @@ func newEtcd(stateDir string, etcdCpp unsafe.Pointer,
 	//	cfg.LogPkgLevels = "*=E" // TODO Deprecated , remove at some point
 	cfg.WalDir = walDir
 	// TO Remove before the release
-	cfg.Debug = true
+	cfg.Debug = false
 
 	if "" != name {
 		cfg.Name = name

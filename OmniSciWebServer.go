@@ -20,8 +20,8 @@ import (
 	"net/url"
 	"os"
 	"os/user"
-	"path/filepath"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -136,160 +136,178 @@ type aggregator struct {
 	StringDictionary string   `json:"stringDictionary"`
 	Leaves           []string `json:"leaves"`
 	HostName         string   `json:"hostname"`
-	LeafConnTimeout  int      `json:"leaf_conn_timeout"`
-	LeafRecvTimeout  int      `json:"leaf_recv_timeout"`
-	LeafSendTimeout  int      `json:"leaf_send_timeout"`
+	LeafConnTimeout  int      `json:"leaf-conn-timeout"`
+	LeafRecvTimeout  int      `json:"leaf-recv-timeout"`
+	LeafSendTimeout  int      `json:"leaf-send-timeout"`
+	HTTPPort         *int     `json:"http-port"`
 }
 
 type cluster struct {
+	Dynamic          *bool             `json:"dynamic"`
 	HostNames        []string          `json:"hostnames"`
 	StringDictionary *stringDictionary `json:"stringDictionary"`
 	Leaves           []leaf            `json:"leaves"`
 	Aggregator       *aggregator       `json:"aggregator"`
 }
 
-// Keep this in synch with the duplicate in
-// LeafHostInfo.cpp
+// Keep this in synch with the master in
+// Distributed/ee/ClusterSchema.json
 const (
-	clusterSchema = "{" +
-		"    \"$id\": \"https://example.com/arrays.schema.json\"," +
-		"    \"$schema\": \"http://json-schema.org/draft-07/schema#\"," +
-		"    \"description\": \"The json schema for the cluster file\"," +
-		"    \"type\": \"object\"," +
-		"    \"additionalProperties\": false," +
-		"    \"properties\": {" +
-		"        \"hostnames\": {" +
-		"            \"type\": \"array\"," +
-		"            \"items\": {" +
-		"                \"type\": \"string\"" +
-		"            }" +
-		"        }," +
-		"        \"dynamic\": {" +
-		"            \"type\": \"boolean\"" +
-		"        }," +
-		"        \"aggregator\": {" +
-		"            \"type\": \"object\"," +
-		"            \"$ref\": \"#/definitions/aggregator\"" +
-		"        }," +
-		"        \"stringDictionary\": {" +
-		"            \"type\": \"object\"," +
-		"            \"$ref\": \"#/definitions/stringDictionary\"" +
-		"        }," +
-		"        \"leaves\": {" +
-		"            \"type\": \"array\"," +
-		"            \"items\": {" +
-		"                \"$ref\": \"#/definitions/leaf\"" +
-		"            }," +
-		"            \"description\": \"The leaves on this host\"" +
-		"        }" +
-		"    }," +
-		"    \"definitions\": {" +
-		"        \"stringDictionary\": {" +
-		"            \"type\": \"object\"," +
-		"            \"required\": [" +
-		"                \"data\"," +
-		"                \"port\"" +
-		"            ]," +
-		"            \"additionalProperties\": false," +
-		"            \"properties\": {" +
-		"                \"nodeId\": {" +
-		"                    \"type\": \"string\"," +
-		"                    \"description\": \"The nodeId on the cluster\"" +
-		"                }," +
-		"                \"data\": {" +
-		"                    \"type\": \"string\"," +
-		"                    \"description\": \"Base path for storage\"" +
-		"                }," +
-		"                \"port\": {" +
-		"                    \"type\": \"integer\"," +
-		"                    \"description\": \"Port number to bind to\"" +
-		"                }," +
-		"                \"hostname\": {" +
-		"                    \"type\": \"string\"," +
-		"                    \"description\": \"The host name where this node will run\"" +
-		"                }," +
-
-		"                \"ssl_cert_file\": {" +
-		"                    \"type\": \"string\"," +
-		"                    \"description\": \"The ssl certificate file location\"" +
-		"                }," +
-		"                \"ssl_key_file\": {" +
-		"                    \"type\": \"string\"," +
-		"                    \"description\": \"The ssl key file location\"" +
-		"                }," +
-		"                \"cache-string-hash\": {" +
-		"                    \"type\": \"boolean\"," +
-		"                    \"description\": \"Enable cache to store hashes in string dictionary server\"" +
-		"                }" +
-		"            }" +
-		"        }," +
-		"        \"leaf\": {" +
-		"            \"type\": \"object\"," +
-		"            \"required\": [" +
-		"                \"data\"," +
-		"                \"port\"" +
-		"            ]," +
-		"            \"additionalProperties\": false," +
-		"            \"properties\": {" +
-		"                \"nodeId\": {" +
-		"                    \"type\": \"string\"," +
-		"                    \"description\": \"The nodeId on the cluster\"" +
-		"                }," +
-		"                \"data\": {" +
-		"                    \"type\": \"string\"," +
-		"                    \"description\": \"Base path for storage\"" +
-		"                }," +
-		"                \"port\": {" +
-		"                    \"type\": \"integer\"," +
-		"                    \"description\": \"Port number to bind to\"" +
-		"                }," +
-		"                \"hostname\": {" +
-		"                    \"type\": \"string\"," +
-		"                    \"description\": \"The host name where this node will run\"" +
-		"                }" +
-		"            }" +
-		"        }," +
-		"        \"aggregator\": {" +
-		"            \"type\": \"object\"," +
-		"            \"required\": [" +
-		"                \"data\"," +
-		"                \"port\"" +
-		"            ]," +
-		"            \"additionalProperties\": false," +
-		"            \"properties\": {" +
-		"                \"nodeId\": {" +
-		"                    \"type\": \"string\"," +
-		"                    \"description\": \"The nodeId on the cluster\"" +
-		"                }," +
-		"                \"port\": {" +
-		"                    \"type\": \"integer\"," +
-		"                    \"description\": \"Port number to bind to\"" +
-		"                }," +
-		"                \"data\": {" +
-		"                    \"type\": \"string\"," +
-		"                    \"description\": \"Base path for storage\"" +
-		"                }," +
-		"                \"hostname\": {" +
-		"                    \"type\": \"string\"," +
-		"                    \"description\": \"The host name where this node will run\"" +
-		"                }," +
-		"                \"leaf_conn_timeout\": {" +
-		"                    \"type\": \"integer\"," +
-		"                    \"description\": \"Leaf connect timeout, in milliseconds.\"" +
-		"                }," +
-		"                \"leaf_recv_timeout\": {" +
-		"                    \"type\": \"integer\"," +
-		"                    \"description\": \"Leaf receive timeout, in milliseconds.\"" +
-		"                }," +
-		"                \"leaf_send_timeout\": {" +
-		"                    \"type\": \"integer\"," +
-		"                    \"description\": \"Leaf send timeout, in milliseconds.\"" +
-		"                }" +
-		"            }" +
-		"        }" +
-		"    }" +
-		"}" +
-		""
+	clusterSchema = `
+	{
+		"$id": "https://example.com/arrays.schema.json",
+		"$schema": "http://json-schema.org/draft-07/schema#",
+		"description": "The json schema for the new cluster file",
+		"type": "object",
+		"additionalProperties": false,
+		"properties": {
+			"hostnames": {
+				"type": "array",
+				"items": {
+					"type": "string"
+				}
+			},
+			"dynamic": {
+				"type": "boolean",
+				"default": "false"
+			},
+			"aggregator": {
+				"type": "object",
+				"$ref": "#/definitions/aggregator"
+			},
+			"stringDictionary": {
+				"type": "object",
+				"$ref": "#/definitions/stringDictionary"
+			},
+			"leaves": {
+				"type": "array",
+				"items": {
+					"$ref": "#/definitions/leaf"
+				},
+				"description": "The leaves on this host"
+			}
+		},
+		"required": [
+			"aggregator"
+		],
+		"definitions": {
+			"stringDictionary": {
+				"type": "object",
+				"required": [
+					"data",
+					"port"
+				],
+				"additionalProperties": false,
+				"properties": {
+					"nodeId": {
+						"type": "string",
+						"description": "The nodeId on the cluster"
+					},
+					"data": {
+						"type": "string",
+						"description": "Base path for storage"
+					},
+					"port": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "Port number to bind to"
+					},
+					"hostname": {
+						"type": "string",
+						"description": "The host name where this node will run"
+					},
+					"ssl_cert_file": {
+						"type": "string",
+						"description": "The ssl certificate file location"
+					},
+					"ssl_key_file": {
+						"type": "string",
+						"description": "The ssl key file location"
+					},
+					"cache-string-hash": {
+						"type": "boolean",
+						"description": "Enable chache to store hashes in string dictionary server"
+					}
+				}
+			},
+			"leaf": {
+				"type": "object",
+				"required": [
+					"data",
+					"port"
+				],
+				"additionalProperties": false,
+				"properties": {
+					"nodeId": {
+						"type": "string",
+						"description": "The nodeId on the cluster"
+					},
+					"data": {
+						"type": "string",
+						"description": "Base path for storage"
+					},
+					"port": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "Port number to bind to"
+					},
+					"hostname": {
+						"type": "string",
+						"description": "The host name where this node will run"
+					}
+				}
+			},
+			"aggregator": {
+				"type": "object",
+				"required": [
+					"data",
+					"port"
+				],
+				"additionalProperties": false,
+				"properties": {
+					"nodeId": {
+						"type": "string",
+						"description": "The nodeId on the cluster"
+					},
+					"port": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "Port number to bind to"
+					},
+					"http-port": {
+						"type": "integer",
+						"minimum": 0,
+						"default": 6278,
+						"description": "Http/s port number to bind to"
+					},
+					"data": {
+						"type": "string",
+						"description": "Base path for storage"
+					},
+					"hostname": {
+						"type": "string",
+						"description": "The host name where this node will run"
+					},
+					"leaf-conn-timeout": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "Leaf connect timeout, in milliseconds."
+					},
+					"leaf-recv-timeout": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "Leaf receive timeout, in milliseconds."
+					},
+					"leaf-send-timeout": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "Leaf send timeout, in milliseconds."
+					}
+				}
+			}
+		}
+	}
+`
 )
 
 // TODO etcd.go ends up using -2 from the base port
@@ -327,7 +345,20 @@ func (that *cluster) getEndpoints() []string {
 	return returns
 }
 
-// TODO Pull the schema into the sources by hardcoding it before the release
+// TODO Try to honor the defaults defined in the schema.
+// Neither c++ nor golang does that, so custom handling is required
+func handleDefaults(cluster *cluster) {
+	if nil == cluster.Dynamic {
+		dynamic := false
+		cluster.Dynamic = &dynamic
+	}
+	if nil == cluster.Aggregator.HTTPPort {
+		httpPort := 6278
+		cluster.Aggregator.HTTPPort = &httpPort
+	}
+
+}
+
 func getCluster(clusterFile string) *cluster {
 	// schemaLoader := gojsonschema.NewReferenceLoader("file://./cluster.conf.schema.json")
 	schemaLoader := gojsonschema.NewStringLoader(clusterSchema)
@@ -353,6 +384,8 @@ func getCluster(clusterFile string) *cluster {
 			log.Printf("- %s\n", desc)
 		}
 	}
+
+	handleDefaults(&clusterConf)
 	return &clusterConf
 }
 
@@ -383,6 +416,14 @@ func getClient(endPoints []string) (*client.Client, error) {
 
 func handleCluster(clusterFile string) {
 	var cluster = getCluster(clusterFile)
+	if *cluster.Dynamic {
+		handleDynamicCluster(cluster)
+	} else {
+		handleStaticCluster(cluster)
+	}
+}
+
+func handleDynamicCluster(cluster *cluster) {
 	var endPoints = cluster.getEndpoints()
 
 	c, err := getClient(endPoints)
@@ -391,6 +432,10 @@ func handleCluster(clusterFile string) {
 	}
 
 	go notifyOnLeader(c, cluster)
+}
+
+func handleStaticCluster(cluster *cluster) {
+	backendURL, _ = getBackendURL(cluster.Aggregator.HostName, *cluster.Aggregator.HTTPPort)
 }
 
 func isAggregator(leader *client.Member, clust *cluster) bool {
@@ -409,9 +454,22 @@ func setPort(in *url.URL, portNum int) {
 	in.Host = host + ":" + port
 }
 
-func getBackendURL(leader *client.Member) (*url.URL, error) {
-	// TODO MapDServer.cpp ends up using +1 from the base port
-	// Make this really independent of that code
+func getBackendURL(host string, port int) (*url.URL, error) {
+	var returns = &url.URL{}
+
+	scheme := "http"
+	if viper.IsSet("ssl-cert") && viper.IsSet("ssl-private-key") {
+		scheme = "https"
+		http.DefaultTransport.(*http.Transport).TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+	}
+
+	returns.Scheme = scheme
+	returns.Host = host + ":" + strconv.Itoa(port)
+
+	return returns, nil
+}
+
+func getDynamicBackendURL(leader *client.Member, cluster *cluster) (*url.URL, error) {
 	var returns *url.URL
 	var err error
 
@@ -420,21 +478,12 @@ func getBackendURL(leader *client.Member) (*url.URL, error) {
 		backendURLStr := leader.PeerURLs[0]
 		var backendURL *url.URL
 		backendURL, err = url.Parse(backendURLStr)
-		host, port, err := net.SplitHostPort(backendURL.Host)
-		var sPort = ""
-		if "" != port && nil == err {
-			var iport, _ = strconv.Atoi(port)
-			iport = iport + 4
-			sPort = ":" + strconv.Itoa(iport)
+		host, _, err := net.SplitHostPort(backendURL.Host)
+		if nil != err {
+			return nil, err
 		}
-		scheme := "http"
-		if viper.IsSet("ssl-cert") && viper.IsSet("ssl-private-key") {
-			scheme = "https"
-			http.DefaultTransport.(*http.Transport).TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
-		}
-		backendURL.Scheme = scheme
-		backendURL.Host = host + sPort
-		returns = backendURL
+
+		returns, _ = getBackendURL(host, *cluster.Aggregator.HTTPPort)
 	}
 
 	return returns, err
@@ -451,8 +500,8 @@ func notifyOnLeader(cl *client.Client, clust *cluster) {
 		if nil != leader {
 			if isAggregator(leader, clust) {
 				var err error
-				leaderBackendURL, err := getBackendURL(leader)
-				if nil == err && leaderBackendURL.String() != backendURL.String() {
+				leaderBackendURL, err := getDynamicBackendURL(leader, clust)
+				if nil == err && (nil == backendURL || leaderBackendURL.String() != backendURL.String()) {
 					var msg = "Aggregator is changed to " + leader.Name + " at " + leaderBackendURL.String()
 					fmt.Println(msg)
 					log.Info(msg)
@@ -608,11 +657,12 @@ func init() {
 	var cluster = viper.GetString("cluster_topology")
 	if cluster != "" {
 		handleCluster(cluster)
-	}
+	} else {
 
-	backendURL, err = url.Parse(backendURLStr)
-	if err != nil {
-		log.Fatal(err)
+		backendURL, err = url.Parse(backendURLStr)
+		if err != nil {
+			log.Fatal(err)
+		}
 	}
 
 	jupyterURLStr := viper.GetString("web.jupyter-url")

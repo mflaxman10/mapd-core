@@ -438,9 +438,13 @@ class MapDProgramOptions {
   std::string getNodeIds();
   std::vector<std::string> getNodeIdsArray();
   static const std::string nodeIds_token;
-  void overrideFrom(LeafHostInfo& host,
+
+#if defined(HAVE_DISTRIBUTED_5_0)
+  void overrideFrom(const Distributed::ClusterOptions& options,
+                    LeafHostInfo& host,
                     const std::vector<LeafHostInfo>& hosts,
                     rapidjson::Document& cluster_json);
+#endif
 
   boost::optional<int> parse_command_line(int argc, char const* const* argv);
   void validate();
@@ -1376,7 +1380,7 @@ void heartbeat() {
   }
 }
 
-int startMapdServer(MapDProgramOptions& prog_config_opts) {
+int startMapdServer(MapDProgramOptions& prog_config_opts, bool start_http_server = true) {
   // try to enforce an orderly shutdown even after a signal
   register_signal_handlers();
 
@@ -1487,26 +1491,29 @@ int startMapdServer(MapDProgramOptions& prog_config_opts) {
       g_thrift_buf_server = &bufServer;
     }
 
-    mapd::shared_ptr<TServerTransport> httpServerTransport(httpServerSocket);
-    mapd::shared_ptr<TTransportFactory> httpTransportFactory(
-        new THttpServerTransportFactory());
-    mapd::shared_ptr<TProtocolFactory> httpProtocolFactory(new TJSONProtocolFactory());
-    TThreadedServer httpServer(
-        processor, httpServerTransport, httpTransportFactory, httpProtocolFactory);
-    {
-      mapd_lock_guard<mapd_shared_mutex> write_lock(g_thrift_mutex);
-      g_thrift_http_server = &httpServer;
-    }
-
     std::thread bufThread(start_server,
                           std::ref(bufServer),
                           prog_config_opts.mapd_parameters.omnisci_server_port);
-    std::thread httpThread(
-        start_server, std::ref(httpServer), prog_config_opts.http_port);
 
     // run warm up queries if any exists
     run_warmup_queries(
         g_mapd_handler, prog_config_opts.base_path, prog_config_opts.db_query_file);
+
+    if (start_http_server) {
+      mapd::shared_ptr<TServerTransport> httpServerTransport(httpServerSocket);
+      mapd::shared_ptr<TTransportFactory> httpTransportFactory(
+          new THttpServerTransportFactory());
+      mapd::shared_ptr<TProtocolFactory> httpProtocolFactory(new TJSONProtocolFactory());
+      TThreadedServer httpServer(
+          processor, httpServerTransport, httpTransportFactory, httpProtocolFactory);
+      {
+        mapd_lock_guard<mapd_shared_mutex> write_lock(g_thrift_mutex);
+        g_thrift_http_server = &httpServer;
+      }
+      std::thread httpThread(
+          start_server, std::ref(httpServer), prog_config_opts.http_port);
+      httpThread.join();
+    };
 
 #if defined(HAVE_DISTRIBUTED_5_0)
     if (nullptr != Distributed::Cluster::instance() &&
@@ -1516,7 +1523,7 @@ int startMapdServer(MapDProgramOptions& prog_config_opts) {
 #endif
 
     bufThread.join();
-    httpThread.join();
+
   } else {  // running ha server
 #ifdef MAPD_EDITION_EE
     // Now start the HA server if required
@@ -1639,7 +1646,8 @@ std::vector<std::string> MapDProgramOptions::getNodeIdsArray() {
 // Added to workaround the mess in the MapDProgramOptions
 // so that the old code still works and keeps working
 // while peopele are adding to it
-void MapDProgramOptions::overrideFrom(LeafHostInfo& host,
+void MapDProgramOptions::overrideFrom(const Distributed::ClusterOptions& options,
+                                      LeafHostInfo& host,
                                       const std::vector<LeafHostInfo>& hosts,
                                       rapidjson::Document& cluster_json) {
   using namespace rapidjson;
@@ -1651,9 +1659,11 @@ void MapDProgramOptions::overrideFrom(LeafHostInfo& host,
   }
 
   mapd_parameters.omnisci_server_port = host.getPort();
-
   mapd_parameters.calcite_port = mapd_parameters.omnisci_server_port + 1;
-  http_port = mapd_parameters.calcite_port + 2;  // TODO +1 did not work for somereason
+
+  if (host.getRole() == NodeRole::Aggregator) {
+    http_port = options.aggregator.httpPort();
+  }
 
   if (host.getRole() == NodeRole::DbLeaf) {
     db_leaves.clear();  // Old code has if statements for it
@@ -1697,14 +1707,13 @@ int start_nodes(MapDProgramOptions& opts, int argc, char** argv) {
   }
 
   rapidjson::Document cluster_json;
-  bool dynamic = false;
   std::vector<std::string> host_names;
+  Distributed::ClusterOptions options;
   ServerCluster cluster;
 
-  auto hosts =
-      LeafHostInfo::parseClusterConfig(cluster_conf, cluster_json, dynamic, host_names);
+  auto hosts = options.parseClusterConfig(cluster_conf, cluster_json, host_names);
 
-  Distributed::Cluster::validateConfig(hosts, dynamic, host_names);
+  options.validateConfig(hosts, host_names);
   std::string node_list;
   if (opts.vm.count(MapDProgramOptions::nodeIds_token)) {
     node_list = opts.vm[MapDProgramOptions::nodeIds_token].as<std::string>();
@@ -1719,22 +1728,22 @@ int start_nodes(MapDProgramOptions& opts, int argc, char** argv) {
 
   LeafHostInfo& host = hosts[host_idx];
 
-  opts.overrideFrom(host, hosts, cluster_json);
+  opts.overrideFrom(options, host, hosts, cluster_json);
   opts.validate_base_path();
   opts.init_logging();
 
-  if (dynamic) {
+  if (options.dynamic()) {
     cluster.init(node_list, hosts, host_names);
     cluster.start(opts.base_path, hosts);
     // Update with the most up to date host info from cluster
-    opts.overrideFrom(host, hosts, cluster_json);
+    opts.overrideFrom(options, host, hosts, cluster_json);
   }
 
   if (cluster.validate(opts, host)) {
     switch (host.getRole()) {
       case NodeRole::Aggregator:
       case NodeRole::DbLeaf:
-        startMapdServer(opts);
+        startMapdServer(opts, NodeRole::Aggregator == host.getRole());
         break;
       case NodeRole::String: {
         startStringDictionaryThread(opts.base_path, host.getPort());

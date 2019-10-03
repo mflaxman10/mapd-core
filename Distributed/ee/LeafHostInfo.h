@@ -26,13 +26,29 @@
 #ifndef LEAFHOSTINFO_H
 #define LEAFHOSTINFO_H
 
+#include <cstdio>
 #include <string>
 #include <vector>
-#include "rapidjson/schema.h"
+#include "Shared/Logger.h"
 
 class Cluster;
 
 enum class NodeRole { DbLeaf, String, Aggregator };
+
+class ReadOnlyFileStream {
+ public:
+  ReadOnlyFileStream(const std::string& file_path) {
+    file_stream_ = fopen(file_path.c_str(), "r");
+    CHECK(file_stream_);
+  }
+
+  ~ReadOnlyFileStream() { fclose(file_stream_); }
+
+  std::FILE* getStream() const { return file_stream_; }
+
+ private:
+  std::FILE* file_stream_;
+};
 
 class LeafHostInfo {
  public:
@@ -77,11 +93,6 @@ class LeafHostInfo {
                                                       const unsigned recv_timeout,
                                                       const unsigned send_timeout,
                                                       const std::string& ca_cert);
-  static std::vector<LeafHostInfo> parseClusterConfig(
-      const std::string& file_path,
-      rapidjson::Document& json,
-      bool& dynamic,
-      std::vector<std::string>& host_names);
 
   std::string host_;
   uint16_t port_;
@@ -91,8 +102,6 @@ class LeafHostInfo {
   unsigned send_timeout_;
   std::string ca_cert_;
   std::string nodeId_;
-
-  static void parseClusterConfig(const std::string& file_path, rapidjson::Document& json);
 };
 
 #endif  // LEAFHOSTINFO_H

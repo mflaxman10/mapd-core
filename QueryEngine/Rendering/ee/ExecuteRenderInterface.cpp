@@ -2235,6 +2235,16 @@ struct QueryOutputBufferDataVisitor : ::boost::static_visitor<> {
   }
 };
 
+/**
+ * Template specialization for floats which currently need to be converted to a double.
+ */
+template <>
+void QueryOutputBufferDataVisitor::operator()<float>(const float& scalar) {
+  auto data_ptr = reinterpret_cast<double*>(curr_data_ptr);
+  *data_ptr = static_cast<double>(scalar);
+  curr_data_ptr += sizeof(double);
+}
+
 #ifdef HAVE_CUDA
 /**
  * @brief Maintains the per-gpu state of polygonal data used to build render buffers.

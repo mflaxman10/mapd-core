@@ -40,6 +40,16 @@ void RapidJsonDeserializer::storeProperty(const rapidjson::Value& obj,
   }
 }
 
+void RapidJsonDeserializer::storeProperty(const rapidjson::Value& obj,
+                                          const std::string& prop_name,
+                                          std::string& prop)
+
+{
+  if (obj.HasMember(prop_name)) {
+    prop = obj[prop_name].GetString();
+  }
+};
+
 AggregatorOptions::AggregatorOptions() {}
 
 unsigned AggregatorOptions::leafConnTimeout() const {
@@ -66,7 +76,25 @@ void AggregatorOptions::deserialize(const rapidjson::Value& agg) {
 
 StringDictionaryOptions::StringDictionaryOptions() {}
 
+void StringDictionaryOptions::deserialize(const rapidjson::Value& sds) {
+  storeProperty(sds, "ssl-cert-file", ssl_cert_file_);
+  storeProperty(sds, "ssl-key-file", ssl_key_file_);
+  storeProperty(sds, "cache-string-hash", cache_string_hash_);
+}
+
 ClusterOptions::ClusterOptions() {}
+
+bool StringDictionaryOptions::cacheStringHash() const {
+  return cache_string_hash_;
+}
+
+std::string StringDictionaryOptions::sslCertFile() const {
+  return ssl_cert_file_;
+}
+
+std::string StringDictionaryOptions::sslKeyFile() const {
+  return ssl_key_file_;
+}
 
 void ClusterOptions::parseClusterConfig(const std::string& file_path,
                                         rapidjson::Document& cluster_json) {
@@ -121,6 +149,14 @@ void ClusterOptions::parseClusterConfig(const std::string& file_path,
 
 void ClusterOptions::deserialize(const rapidjson::Value& obj) {
   storeProperty(obj, "dynamic", dynamic_);
+  if (obj.HasMember("aggregator")) {
+    const rapidjson::Value& agg = obj["aggregator"];
+    aggregator.deserialize(agg);
+  }
+  if (obj.HasMember("stringDictionary")) {
+    const rapidjson::Value& sd = obj["stringDictionary"];
+    stringdictionary.deserialize(sd);
+  }
 }
 
 bool ClusterOptions::dynamic() const {
@@ -140,7 +176,7 @@ std::vector<LeafHostInfo> ClusterOptions::parseClusterConfig(
   auto append_node =
       [&nodes](auto node, NodeRole role, const ClusterOptions& options) -> void {
     std::string host = node.HasMember("hostname") ? node["hostname"].GetString() : "";
-    std::string node_id = node.HasMember("nodeId") ? node["nodeId"].GetString() : "";
+    std::string node_id = node.HasMember("node-id") ? node["node-id"].GetString() : "";
 
     int port =
         node.HasMember("port") ? node["port"].GetInt() : 0;  // TODO Handle default port
@@ -156,10 +192,6 @@ std::vector<LeafHostInfo> ClusterOptions::parseClusterConfig(
   };
 
   deserialize(cluster_json);
-  if (cluster_json.HasMember("aggregator")) {
-    const rapidjson::Value& agg = cluster_json["aggregator"];
-    aggregator.deserialize(agg);
-  }
 
   if (cluster_json.HasMember("hostnames")) {
     const rapidjson::Value& hosts = cluster_json["hostnames"];

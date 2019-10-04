@@ -1591,7 +1591,7 @@ int startMapdServer(MapDProgramOptions& prog_config_opts, bool start_http_server
   }
 }
 
-const std::string MapDProgramOptions::nodeIds_token = {"nodeIds"};
+const std::string MapDProgramOptions::nodeIds_token = {"node_id"};
 
 #if defined(HAVE_DISTRIBUTED_5_0)
 
@@ -1680,7 +1680,7 @@ void MapDProgramOptions::overrideFrom(const Distributed::ClusterOptions& options
     for (Value::ConstValueIterator itr_leaves = leaves.Begin();
          itr_leaves != leaves.End();
          ++itr_leaves) {
-      if (itr_leaves->GetObject()["nodeId"].GetString() == host.getNodeId()) {
+      if (itr_leaves->GetObject()["node-id"].GetString() == host.getNodeId()) {
         base_path = itr_leaves->GetObject()["data"].GetString();
         found = true;
         break;
@@ -1746,7 +1746,11 @@ int start_nodes(MapDProgramOptions& opts, int argc, char** argv) {
         startMapdServer(opts, NodeRole::Aggregator == host.getRole());
         break;
       case NodeRole::String: {
-        startStringDictionaryThread(opts.base_path, host.getPort());
+        startStringDictionaryThread(opts.base_path,
+                                    host.getPort(),
+                                    options.stringdictionary.cacheStringHash(),
+                                    options.stringdictionary.sslCertFile(),
+                                    options.stringdictionary.sslKeyFile());
         break;
       }
     }

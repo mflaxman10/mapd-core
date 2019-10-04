@@ -191,7 +191,11 @@ void translate_string_ids(std::vector<int32_t>& dest_ids,
 
 #if defined(HAVE_DISTRIBUTED_5_0)
 
-int startStringDictionaryThread(std::string base_path, int port);
+int startStringDictionaryThread(std::string base_path,
+                                int port,
+                                bool cache_string_hash,
+                                const std::string& ssl_cert,
+                                const std::string& ssl_key);
 // In order to support strictly downward compatible bahvior
 int startStringDictionaryServer(int argc, char** argv);
 #endif

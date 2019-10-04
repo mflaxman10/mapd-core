@@ -200,7 +200,7 @@ std::string ClusterTester::generate_cluster_config(unsigned cluster_index) {
           << "    \"localhost\"" << std::endl
           << "  ]," << std::endl
           << "  \"stringDictionary\": {" << std::endl
-          << "    \"nodeId\" : \"" << node_ids[0] << "\"," << std::endl
+          << "    \"node-id\" : \"" << node_ids[0] << "\"," << std::endl
           << "    \"port\" : " << get_node_port(cluster_index, 0) << "," << std::endl
           << "    \"data\" : \"../data.unittest.dist.5_0/host0.sd0\"," << std::endl
           << "    \"hostname\": \"localhost\"," << std::endl
@@ -208,20 +208,20 @@ std::string ClusterTester::generate_cluster_config(unsigned cluster_index) {
           << "  }," << std::endl
           << "  \"leaves\": [" << std::endl
           << "    {" << std::endl
-          << "       \"nodeId\" : \"" << node_ids[1] << "\"," << std::endl
+          << "       \"node-id\" : \"" << node_ids[1] << "\"," << std::endl
           << "       \"port\" : " << get_node_port(cluster_index, 1) << "," << std::endl
           << "       \"hostname\" : \"localhost\"," << std::endl
           << "       \"data\" : \"../data.unittest.dist.5_0/host0.leaf0\"" << std::endl
           << "    }," << std::endl
           << "    {" << std::endl
-          << "       \"nodeId\" : \"" << node_ids[2] << "\"," << std::endl
+          << "       \"node-id\" : \"" << node_ids[2] << "\"," << std::endl
           << "       \"port\" : " << get_node_port(cluster_index, 2) << "," << std::endl
           << "       \"hostname\" : \"localhost\"," << std::endl
           << "       \"data\" : \"../data.unittest.dist.5_0/host0.leaf1\"" << std::endl
           << "    }" << std::endl
           << "  ]," << std::endl
           << "  \"aggregator\" : {" << std::endl
-          << "    \"nodeId\" : \"" << node_ids[3] << "\"," << std::endl
+          << "    \"node-id\" : \"" << node_ids[3] << "\"," << std::endl
           << "    \"port\" : " << get_node_port(cluster_index, 3) << "," << std::endl
           << "    \"hostname\" : \"localhost\"," << std::endl
           << "    \"data\" : \"../data.unittest.dist.5_0/host0.agg0\"" << std::endl
@@ -265,7 +265,7 @@ int execv_wrapper(const char* pathname, char* const argv[], char* const envp[]) 
 void ClusterTester::start_node(run_type cluster_index, unsigned node_index, bool active) {
   std::string config("--config");
   std::string config_file("../../mapd.dist.new.conf");
-  std::string nodeIds("--nodeIds");
+  std::string nodeIds("--node_id");
   std::string cluster("--cluster_topology");
   std::string conf_file_name(get_conf_file_name(cluster_index));
 

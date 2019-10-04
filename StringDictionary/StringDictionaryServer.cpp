@@ -275,8 +275,8 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
 
 void start_string_dictionary_server(const std::string& base_path,
                                     int port,
-                                    const std::string& ssl_cert_file = "",
-                                    const std::string& ssl_key_file = "") {
+                                    const std::string& ssl_cert_file,
+                                    const std::string& ssl_key_file) {
   auto handler = mapd::make_shared<RemoteStringDictionary>(base_path);
 
   auto processor = mapd::make_shared<RemoteStringDictionaryProcessor>(handler);
@@ -350,7 +350,12 @@ int
   return 0;
 }
 
-int startStringDictionaryThread(std::string base_path, int port) {
-  start_string_dictionary_server(base_path, port);
+int startStringDictionaryThread(std::string base_path,
+                                int port,
+                                bool cache_string_hash,
+                                const std::string& ssl_cert_file,
+                                const std::string& ssl_key_file) {
+  g_sds_cache_string_hash = cache_string_hash;
+  start_string_dictionary_server(base_path, port, ssl_cert_file, ssl_key_file);
   return 0;
 }

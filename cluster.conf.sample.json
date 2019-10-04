@@ -4,7 +4,7 @@
     "localhost"
   ],
   "stringDictionary": {
-    "nodeId": "host0.sd0",
+    "node-id": "host0.sd0",
     "port": 10010,
     "data": "./data.dist.new/host0.sd0",
     "hostname": "localhost",
@@ -14,20 +14,20 @@
   },
   "leaves": [
     {
-      "nodeId": "host0.leaf0",
+      "node-id": "host0.leaf0",
       "port": 10110,
       "hostname": "localhost",
       "data": "./data.dist.new/host0.leaf0"
     },
     {
-      "nodeId": "host0.leaf1",
+      "node-id": "host0.leaf1",
       "port": 10210,
       "hostname": "localhost",
       "data": "./data.dist.new/host0.leaf1"
     }
   ],
   "aggregator": {
-    "nodeId": "host0.agg0",
+    "node-id": "host0.agg0",
     "port": 10100,
     "hostname": "localhost",
     "data": "./data.dist.new/host0.agg0",

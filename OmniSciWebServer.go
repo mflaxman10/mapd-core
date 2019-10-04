@@ -115,14 +115,14 @@ const (
 )
 
 type stringDictionary struct {
-	NodeID   string `json:"nodeId"`
+	NodeID   string `json:"node-id"`
 	Path     string `json:"data"`
 	Port     int    `json:"port"`
 	HostName string `json:"hostname"`
 }
 
 type leaf struct {
-	NodeID           string `json:"nodeId"`
+	NodeID           string `json:"node-id"`
 	Path             string `json:"data"`
 	Port             int    `json:"port"`
 	StringDictionary string `json:"stringDictionary"`
@@ -130,7 +130,7 @@ type leaf struct {
 }
 
 type aggregator struct {
-	NodeID           string   `json:"nodeId"`
+	NodeID           string   `json:"node-id"`
 	Path             string   `json:"data"`
 	Port             int      `json:"port"`
 	StringDictionary string   `json:"stringDictionary"`
@@ -195,13 +195,14 @@ const (
 				"type": "object",
 				"required": [
 					"data",
-					"port"
+					"port",
+					"node-id"
 				],
 				"additionalProperties": false,
 				"properties": {
-					"nodeId": {
+					"node-id": {
 						"type": "string",
-						"description": "The nodeId on the cluster"
+						"description": "The node id on the cluster"
 					},
 					"data": {
 						"type": "string",
@@ -216,11 +217,11 @@ const (
 						"type": "string",
 						"description": "The host name where this node will run"
 					},
-					"ssl_cert_file": {
+					"ssl-cert-file": {
 						"type": "string",
 						"description": "The ssl certificate file location"
 					},
-					"ssl_key_file": {
+					"ssl-key-file": {
 						"type": "string",
 						"description": "The ssl key file location"
 					},
@@ -234,13 +235,14 @@ const (
 				"type": "object",
 				"required": [
 					"data",
-					"port"
+					"port",
+					"node-id"
 				],
 				"additionalProperties": false,
 				"properties": {
-					"nodeId": {
+					"node-id": {
 						"type": "string",
-						"description": "The nodeId on the cluster"
+						"description": "The node id on the cluster"
 					},
 					"data": {
 						"type": "string",
@@ -261,13 +263,14 @@ const (
 				"type": "object",
 				"required": [
 					"data",
-					"port"
+					"port",
+					"node-id"
 				],
 				"additionalProperties": false,
 				"properties": {
-					"nodeId": {
+					"node-id": {
 						"type": "string",
-						"description": "The nodeId on the cluster"
+						"description": "The node id on the cluster"
 					},
 					"port": {
 						"type": "integer",

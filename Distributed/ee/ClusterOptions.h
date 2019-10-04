@@ -27,6 +27,10 @@ class RapidJsonDeserializer {
                             const std::string& prop_name,
                             bool& prop);
 
+  static void storeProperty(const rapidjson::Value& obj,
+                            const std::string& prop_name,
+                            std::string& prop);
+
  protected:
   virtual void deserialize(const rapidjson::Value& obj) = 0;
 };
@@ -50,20 +54,26 @@ class AggregatorOptions : protected RapidJsonDeserializer {
   unsigned leaf_send_timeout = LeafHostInfo::default_send_timeout;
   unsigned http_port = default_http_port;
 
-  friend class Cluster;
   friend class ClusterOptions;
 };
 
-class StringDictionaryOptions {
+class StringDictionaryOptions : protected RapidJsonDeserializer {
  public:
   bool cacheStringHash() const;
+  std::string sslCertFile() const;
+  std::string sslKeyFile() const;
 
-  static constexpr bool default_cache_sring_hash = false;
+  static constexpr bool default_cache_string_hash = false;
+
+ protected:
+  void deserialize(const rapidjson::Value& obj) override;
 
  private:
   explicit StringDictionaryOptions();
-  bool cache_sring_hash_ = default_cache_sring_hash;
-  friend class Cluster;
+  bool cache_string_hash_ = default_cache_string_hash;
+  std::string ssl_cert_file_;
+  std::string ssl_key_file_;
+
   friend class ClusterOptions;
 };
 

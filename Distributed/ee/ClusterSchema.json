@@ -41,13 +41,14 @@ R"(
             "type": "object",
             "required": [
                 "data",
-                "port"
+                "port",
+                "node-id"
             ],
             "additionalProperties": false,
             "properties": {
-                "nodeId": {
+                "node-id": {
                     "type": "string",
-                    "description": "The nodeId on the cluster"
+                    "description": "The node id on the cluster"
                 },
                 "data": {
                     "type": "string",
@@ -62,11 +63,11 @@ R"(
                     "type": "string",
                     "description": "The host name where this node will run"
                 },
-                "ssl_cert_file": {
+                "ssl-cert-file": {
                     "type": "string",
                     "description": "The ssl certificate file location"
                 },
-                "ssl_key_file": {
+                "ssl-key-file": {
                     "type": "string",
                     "description": "The ssl key file location"
                 },
@@ -80,13 +81,14 @@ R"(
             "type": "object",
             "required": [
                 "data",
-                "port"
+                "port",
+                "node-id"
             ],
             "additionalProperties": false,
             "properties": {
-                "nodeId": {
+                "node-id": {
                     "type": "string",
-                    "description": "The nodeId on the cluster"
+                    "description": "The node id on the cluster"
                 },
                 "data": {
                     "type": "string",
@@ -107,13 +109,14 @@ R"(
             "type": "object",
             "required": [
                 "data",
-                "port"
+                "port",
+                "node-id"
             ],
             "additionalProperties": false,
             "properties": {
-                "nodeId": {
+                "node-id": {
                     "type": "string",
-                    "description": "The nodeId on the cluster"
+                    "description": "The node id on the cluster"
                 },
                 "port": {
                     "type": "integer",

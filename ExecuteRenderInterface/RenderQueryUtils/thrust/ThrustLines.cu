@@ -76,6 +76,15 @@ struct GetValidRowIndexFunctor {
     uint32_t num_coords_bytes = (uint32_t)p_row_values[_coords_num_idx];
     uint32_t num_verts = num_coords_bytes >> _coords_bytes_to_verts_shift;
 
+    // for NULL geo rows, where coords has just two
+    // values which are the null sentinels, num_verts
+    // will come out as 1, so the code below will already
+    // tag the row as invalid due to insufficient points
+    //
+    // we should really check that the X and Y values are
+    // the expected sentinels, but the result will be the
+    // same so why bother
+
     // valid index
     uint32_t valid_row_index;
     if (key == EMPTY_KEY_64 || num_verts < 2) {

@@ -2578,13 +2578,18 @@ class PolyResultBufferInfo {
    * This is thread safe.
    */
   void runThrustStage1() {
+    CHECK(_coord_byte_sz == 4 || _coord_byte_sz == 8);
+    EncodingType coords_encoding = (_coord_byte_sz == 4) ? EncodingType::kENCODING_GEOINT
+                                                         : EncodingType::kENCODING_NONE;
     if (qob_base_ptr) {
       pdc.ConvertStage1(
           gpu_row_count,
           qob_base_ptr,
           qob_stride,
+          qob_geo_coords_slot,
           qob_geo_rings_slot,
           qob_geo_render_grp_slot,
+          coords_encoding,
           stage1_row_count,
           stage1_vert_count,
           stage1_poly_count,
@@ -3650,8 +3655,10 @@ void RenderResultProcessor::renderGeoInSitu(
         pdc.ConvertStage1(query_output_buffer_row_count,
                           query_output_buffer_base_ptr,
                           query_output_buffer_stride,
+                          coords_ptr_buffer_col_idx,
                           ring_sizes_ptr_buffer_col_idx,
                           render_group_buffer_col_idx,
+                          coords_encoding,
                           row_count,
                           vert_count,
                           poly_count);

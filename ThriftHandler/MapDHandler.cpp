@@ -181,7 +181,7 @@ MapDHandler::MapDHandler(const std::vector<LeafHostInfo>& db_leaves,
     , _was_geo_copy_from(false) {
   LOG(INFO) << "OmniSci Server " << MAPD_RELEASE;
   bool is_rendering_enabled = enable_rendering;
-  if (cpu_only) {
+  if (cpu_only || license_claims_.getClaims().num_gpus == 0) {
     is_rendering_enabled = false;
     executor_device_type_ = ExecutorDeviceType::CPU;
     cpu_mode_only_ = true;
@@ -196,6 +196,12 @@ MapDHandler::MapDHandler(const std::vector<LeafHostInfo>& db_leaves,
     is_rendering_enabled = false;
 #endif
   }
+
+#ifdef HAVE_CUDA
+  if (!cpu_only && license_claims_.getClaims().num_gpus == 0) {
+    LOG(WARNING) << "CPU-only license provided to GPU-enabled build. Forcing CPU-only.";
+  }
+#endif  // HAVE_CUDA
 
   const auto data_path = boost::filesystem::path(base_data_path_) / "mapd_data";
   // calculate the total amount of memory we need to reserve from each gpu that the Buffer
@@ -5710,6 +5716,20 @@ void MapDHandler::set_license_key(TLicenseInfo& _return,
   try {
     license_claims_.setNewClaims(key, base_data_path_);
     _return.claims.push_back(license_claims_.getSignedClaims(nonce));
+
+#ifdef HAVE_CUDA
+    if (license_claims_.getClaims().num_gpus == 0) {
+      cpu_mode_only_ = true;
+      executor_device_type_ = ExecutorDeviceType::CPU;
+      render_handler_.reset(nullptr);
+      LOG(WARNING) << "The provided license key does not allow for GPU use. "
+                      "Please restart server to fully disable GPU support.";
+    } else if (cpu_mode_only_) {
+      LOG(WARNING)
+          << "The provided license key allows for GPU use. Please restart server to "
+             "activate GPU support.";
+    }
+#endif  // HAVE_CUDA
 
     if (leaf_aggregator_.leafCount() > 0) {
       leaf_aggregator_.set_license_key_leaf(key, nonce);

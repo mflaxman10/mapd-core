@@ -5692,12 +5692,12 @@ void MapDHandler::set_license_key(TLicenseInfo& _return,
                                   const TSessionId& session,
                                   const std::string& key,
                                   const std::string& nonce) {
-  auto stdlog = STDLOG(get_session_ptr(session));
-  auto session_ptr = stdlog.getConstSessionInfo();
   check_read_only("set_license_key");
-  // Only validate session if time period is valid and not in reminder or grace period
 
+  // Only validate session if time period is valid and not in reminder or grace period
   if (license_claims_.inValidPeriod()) {
+    auto stdlog = STDLOG(get_session_ptr(session));
+    auto session_ptr = stdlog.getConstSessionInfo();
     if (g_cluster && !leaf_aggregator_.leafCount()) {
       // if you are a leaf don't validate the session, the aggregator already took care
       // that

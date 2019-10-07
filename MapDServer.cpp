@@ -1103,10 +1103,10 @@ void MapDProgramOptions::validate() {
     try {
       license_claims.updateClaimsFromPath(license_path, true);
       auto soft_expiration = std::time_t(license_claims.getClaims().soft_exp);
-      throw std::runtime_error("License will expire at: " +
-                               std::put_time(std::gmtime(&soft_expiration), "%F %T%z"));
+      LOG(INFO) << "License will expire at: "
+                << std::put_time(std::gmtime(&soft_expiration), "%F %T%z");
     } catch (const std::exception& e) {
-      throw std::runtime_error(std::string("License failure: ") + e.what();
+      throw std::runtime_error(std::string("License failure: ") + e.what());
     }
   } else {
     LOG(INFO) << "License file not found: " << license_path;

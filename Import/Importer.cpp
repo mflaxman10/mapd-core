@@ -59,8 +59,8 @@
 #include "Shared/Logger.h"
 #include "Shared/SqlTypesLayout.h"
 
-#include "DelimitedParserUtils.h"
 #include "Importer.h"
+#include "Import/DelimitedParserUtils.h"
 #include "QueryRunner/QueryRunner.h"
 #include "Utils/ChunkAccessorTable.h"
 #include "gen-cpp/MapD.h"

@@ -42,6 +42,7 @@ set(MAPD_VERSION_PATCH "0")
 set(MAPD_VERSION_EXTRA "dev")
 set(MAPD_VERSION_RAW "${MAPD_VERSION_MAJOR}.${MAPD_VERSION_MINOR}.${MAPD_VERSION_PATCH}${MAPD_VERSION_EXTRA}")
 set(MAPD_IMMERSE_URL "http://builds.mapd.com/frontend/immerse-v2-latest-master-prod.zip")
+set(MAPD_WEBSERVER_BASE_URL "http://frontend.builds.mapd.com/omnisci-webserver/master/")
 set(MAPD_DOCS_URL "http://docs.builds.mapd.com/master/docs-master.zip")
 string(TIMESTAMP MAPD_BUILD_DATE "%Y%m%d")
 
@@ -503,7 +504,7 @@ if(ENABLE_KRB5)
   if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
     add_definitions("-DOMNISCI_KRB5")
   else()
-    message(FATAL_ERROR "Can only enable KRB5 verson with 'ee' edition")
+    message(FATAL_ERROR "Can only enable Kerberos support with 'ee' edition")
   endif()
 endif()
 
@@ -744,17 +745,26 @@ if(MAPD_IMMERSE_DOWNLOAD)
 endif()
 
 ## Go web server
-file(GLOB_RECURSE GOLANG_SOURCES RELATIVE ${CMAKE_SOURCE_DIR} ThirdParty/go/src/mapd/vendor/**/*.go)
-add_custom_command(
-  OUTPUT ${CMAKE_BINARY_DIR}/bin/omnisci_web_server
-  COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/ThirdParty/go/src/mapd/vendor/ ${CMAKE_BINARY_DIR}/go/src/
-  COMMAND GOPATH=${CMAKE_BINARY_DIR}/go ${GO_EXECUTABLE} build -ldflags "-X main.version=${CPACK_PACKAGE_VERSION}" -o ${CMAKE_BINARY_DIR}/bin/omnisci_web_server ${CMAKE_SOURCE_DIR}/OmniSciWebServer.go
-  DEPENDS OmniSciWebServer.go ${GOLANG_SOURCES}
-  )
-add_custom_target(omnisci_web_server ALL DEPENDS ${CMAKE_BINARY_DIR}/bin/omnisci_web_server)
-install(PROGRAMS ${CMAKE_BINARY_DIR}/bin/omnisci_web_server DESTINATION bin)
-list(APPEND ADDITIONAL_MAKE_CLEAN_FILES ${CMAKE_BINARY_DIR}/bin/omnisci_web_server)
-list(APPEND ADDITIONAL_MAKE_CLEAN_FILES ${CMAKE_BINARY_DIR}/go)
+option(MAPD_NEW_WEBSERVER "Use new web server" OFF)
+if(MAPD_NEW_WEBSERVER)
+  if("${MAPD_EDITION_LOWER}" STREQUAL "ee" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/Immerse")
+    add_subdirectory(Immerse)
+  else()
+    message(FATAL_ERROR "Can only enable new web server with 'ee' edition")
+  endif()
+else()
+  file(GLOB_RECURSE GOLANG_SOURCES RELATIVE ${CMAKE_SOURCE_DIR} ThirdParty/go/src/mapd/vendor/**/*.go)
+  add_custom_command(
+    OUTPUT ${CMAKE_BINARY_DIR}/bin/omnisci_web_server
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/ThirdParty/go/src/mapd/vendor/ ${CMAKE_BINARY_DIR}/go/src/
+    COMMAND GOPATH=${CMAKE_BINARY_DIR}/go ${GO_EXECUTABLE} build -ldflags "-X main.version=${CPACK_PACKAGE_VERSION}" -o ${CMAKE_BINARY_DIR}/bin/omnisci_web_server ${CMAKE_SOURCE_DIR}/OmniSciWebServer.go
+    DEPENDS OmniSciWebServer.go ${GOLANG_SOURCES}
+    )
+  add_custom_target(omnisci_web_server ALL DEPENDS ${CMAKE_BINARY_DIR}/bin/omnisci_web_server)
+  install(PROGRAMS ${CMAKE_BINARY_DIR}/bin/omnisci_web_server DESTINATION bin)
+  list(APPEND ADDITIONAL_MAKE_CLEAN_FILES ${CMAKE_BINARY_DIR}/bin/omnisci_web_server)
+  list(APPEND ADDITIONAL_MAKE_CLEAN_FILES ${CMAKE_BINARY_DIR}/go)
+endif()
 
 add_subdirectory(ThirdParty/generate_cert)
 

@@ -14,6 +14,11 @@
 
 using namespace gl;
 
+#define USE_SSE_UNPREMULT 0
+#if USE_SSE_UNPREMULT
+#include <nmmintrin.h>
+#endif
+
 namespace QueryRenderer {
 
 using ::GfxDriver::DeviceContext;
@@ -654,23 +659,52 @@ RawRenderData QueryRenderer::renderRawData(QueryRendererContext& ctx) const {
 }
 
 namespace {
-// @TODO(se) yes, this is terrible but it'll do as an initial test
-void unpremultiplyPixels(const uint32_t width,
-                         const uint32_t height,
-                         const std::shared_ptr<unsigned char>& pixels) {
-  const uint32_t num_pixels = width * height;
-  unsigned char* p_pixel = pixels.get();
-  for (uint32_t i = 0; i < num_pixels; i++) {
-    unsigned char a = p_pixel[3];
+#if USE_SSE_UNPREMULT
+// TODO(scb) function dispatch based on cpuinfo
+void unpremultiply_pixels(uint32_t width, uint32_t height, uint8_t* p) {
+  uint32_t num_elems = width * height;
+
+  for (uint32_t i = 0; i < num_elems; ++i) {
+    uint8_t a = p[3];
     if (a) {
-      unsigned char half_a = a / 2;
-      p_pixel[0] = (p_pixel[0] * 255 + half_a) / a;
-      p_pixel[1] = (p_pixel[1] * 255 + half_a) / a;
-      p_pixel[2] = (p_pixel[2] * 255 + half_a) / a;
+      // unpack bytes
+      __m128i xmm_i = _mm_cvtepu8_epi32(*(__m128i*)p);
+
+      // convert to float
+      __m128 xmm_fl = _mm_cvtepi32_ps(xmm_i);
+
+      const __m128 scale = _mm_set_ps1(255.0f / (float)a);
+      xmm_fl = _mm_mul_ps(xmm_fl, scale);
+
+      // back to int
+      xmm_i = _mm_cvtps_epi32(xmm_fl);
+
+      // pack to 16
+      xmm_i = _mm_packus_epi32(xmm_i, xmm_i);
+
+      // pack to 8 and extract low 32-bits
+      xmm_i = _mm_packus_epi16(xmm_i, xmm_i);
+
+      *(int*)p = _mm_cvtsi128_si32(xmm_i);
+      p[3] = a;
     }
-    p_pixel += 4;
+    p += 4;
   }
 }
+#else
+void unpremultiply_pixels(uint32_t width, uint32_t height, unsigned char* p) {
+  uint32_t num_elems = width * height;
+  for (uint32_t i = 0; i < num_elems; ++i) {
+    if (p[3]) {
+      float mu = (255.0f / (float)p[3]);
+      p[0] = static_cast<uint8_t>((float)p[0] * mu);
+      p[1] = static_cast<uint8_t>((float)p[1] * mu);
+      p[2] = static_cast<uint8_t>((float)p[2] * mu);
+    }
+    p += 4;
+  }
+}
+#endif
 }  // namespace
 
 PngData QueryRenderer::renderToPng(QueryRendererContext& ctx,
@@ -718,6 +752,9 @@ PngData QueryRenderer::renderToPng(QueryRendererContext& ctx,
         aa_fbo->bind();
         pixels = aa_fbo->readColorBuffer(0, 0, width, height);
       }
+      if (!ctx.getViewRenderOptions().premultiplied_alpha) {
+        unpremultiply_pixels(width, height, pixels.get());
+      }
     } else if (width > 0 && height > 0) {
       pixels.reset(new unsigned char[width * height * 4],
                    std::default_delete<unsigned char[]>());
@@ -726,9 +763,6 @@ PngData QueryRenderer::renderToPng(QueryRendererContext& ctx,
       if (ctx.doHitTest()) {
         ctx.hit_test_buffers_->resetCpuCache();
       }
-    }
-    if (!ctx.getViewRenderOptions().premultiplied_alpha) {
-      unpremultiplyPixels(width, height, pixels);
     }
     return PngData(width, height, pixels, compressionLevel);
   } catch (...) {
@@ -831,7 +865,7 @@ PngData QueryRenderer::compositeRenderDataToPng(QueryRendererContext& ctx,
       }
     }
     if (!ctx.getViewRenderOptions().premultiplied_alpha) {
-      unpremultiplyPixels(width, height, pixels);
+      unpremultiply_pixels(width, height, pixels.get());
     }
     return PngData(width, height, pixels, compressionLevel);
   } catch (...) {

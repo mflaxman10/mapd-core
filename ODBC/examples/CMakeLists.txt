@@ -1,4 +1,7 @@
 cmake_minimum_required(VERSION 3.7)
+# Policy CMP0074 is not set: find_package uses <PackageName>_ROOT variables.
+# we use _ROOT variables regularly
+cmake_policy(SET CMP0074 OLD)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/../../cmake/Modules")
 set(example_source_files connection_test.cpp connection_utilities.cpp connection_utilities.h)
 add_definitions( -DUNICODE )

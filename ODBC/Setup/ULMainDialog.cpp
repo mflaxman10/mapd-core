@@ -119,7 +119,19 @@ INT_PTR ULMainDialog::ActionProc(HWND hwndDlg,
             DoOkAction(hwndDlg);
             break;
           }
-
+          case IDC_RADIO_BINARY:
+          case IDC_RADIO_HTTP: {
+            HWND hndl = GetDlgItem(hwndDlg, IDC_CHECK_ANONYMOUS_SERVER);
+            CheckDlgButton(hwndDlg, IDC_CHECK_ANONYMOUS_SERVER, BST_UNCHECKED);
+            EnableWindow(hndl, FALSE);
+            break;
+          }
+          case IDC_RADIO_BINARY_ENC:
+          case IDC_RADIO_HTTPS: {
+            HWND hndl = GetDlgItem(hwndDlg, IDC_CHECK_ANONYMOUS_SERVER);
+            EnableWindow(hndl, TRUE);
+            break;
+          }
           case IDCANCEL: {
             // Cancel button pressed.
             DoCancelAction(hwndDlg);

@@ -58,6 +58,8 @@ std::string to_string(const SymbolShapeType value) {
       return "HEXAGON-HORIZ";
     case SymbolShapeType::HEXAGON_VERT:
       return "HEXAGON-VERT";
+    case SymbolShapeType::WEDGE:
+      return "WEDGE";
     case SymbolShapeType::MAX_SHAPE_TYPE:
       CHECK(false);
   }
@@ -88,6 +90,8 @@ int convertStringToSymbolShapeEnum(const std::string& val) {
     return static_cast<int>(SymbolShapeType::HEXAGON_HORIZ);
   } else if (uppercase == to_string(SymbolShapeType::HEXAGON_VERT)) {
     return static_cast<int>(SymbolShapeType::HEXAGON_VERT);
+  } else if (uppercase == to_string(SymbolShapeType::WEDGE)) {
+    return static_cast<int>(SymbolShapeType::WEDGE);
   }
 
   return -1;

@@ -17,5 +17,6 @@
 #define TRI_LEFT 7
 #define HEX_HORIZ 8
 #define HEX_VERT 9
+#define WEDGE 10
 
-#define NUM_SYMBOL_TYPES 10
+#define NUM_SYMBOL_TYPES 11

@@ -514,8 +514,9 @@ void processVertex() {
   fPointSize = maxSize + ceil(useStrokeWidth);
 
   // TODO: uPivotx/y can be premultiplied
+  float pivot_y = shapeType == WEDGE ? uPivoty + 0.3333 : uPivoty;
   gl_Position = vec4(uPivotx * uVPmatrix[0][0] * size.x + uVPmatrix[0][0] * finalxPos + uVPmatrix[2][0],
-                     uPivoty * uVPmatrix[1][1] * size.y + uVPmatrix[1][1] * finalyPos + uVPmatrix[2][1],
+                     pivot_y * uVPmatrix[1][1] * size.y + uVPmatrix[1][1] * finalyPos + uVPmatrix[2][1],
                      0.0, 1.0);
 
   float d = 1.0 / fPointSize;

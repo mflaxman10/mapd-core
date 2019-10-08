@@ -106,9 +106,10 @@ void processVertex() {
                   (uVPmatrix[1][1] * raw_pos.y) + uVPmatrix[2][1]);
 
   // Emit billboard vertices
+  float pivot_y = gShapeType[0] == WEDGE ? uPivoty + 0.3333 : uPivoty;
   vec2 pivot = vec2((uPivotx * 2.0) * (fPointSize - fStrokeWidth) * uInvWidth,
-                    (uPivoty * 2.0) * (fPointSize - fStrokeWidth) * uInvHeight);
-
+                    (pivot_y * 2.0) * (fPointSize - fStrokeWidth) * uInvHeight);
+          
   fUV = vec2(0.0, 0.0);
   gl_Position = vec4((vec2(-size.x, -size.y) + pivot) * rot_tm + pos, 0.0, 1.0);
   EmitVertex();

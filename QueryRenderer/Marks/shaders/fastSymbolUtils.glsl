@@ -52,8 +52,8 @@ void getShapeData(in uint shape_type,
       flags = FLAG_TRIANGLE;
       segment_count = 3;
       verts[0] = vec2(0.0, scale.y);
-      verts[2] = vec2(scale.x, -scale.y);
       verts[1] = vec2(-scale.x, -scale.y);
+      verts[2] = vec2(scale.x, -scale.y);
       verts[3] = vec2(0.0, scale.y);
       break;
 
@@ -98,6 +98,15 @@ void getShapeData(in uint shape_type,
       verts[0] = vec2(0.0, scale.y);
       verts[1] = vec2(0.5 * scale.x, scale.y);
       verts[2] = vec2(scale.x, 0.0);
+      break;
+
+    case WEDGE:
+      flags = FLAG_TRIANGLE;
+      segment_count = 3;
+      verts[0] = vec2(0.0, scale.y);
+      verts[1] = vec2(-scale.x * 0.25, -scale.y);
+      verts[2] = vec2(scale.x * 0.25, -scale.y);
+      verts[3] = vec2(0.0, scale.y);
       break;
   }
 }

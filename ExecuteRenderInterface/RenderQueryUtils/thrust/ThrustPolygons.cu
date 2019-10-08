@@ -47,6 +47,61 @@ namespace {
 
 constexpr double kRingSeparatorSentinelValue = -std::numeric_limits<double>::max();
 
+struct GetRenderGroupFunctor {
+  int8_t* _query_output_buffer_base_ptr;
+  uint32_t _query_output_buffer_stride;
+  uint32_t _render_group_idx;
+
+  GetRenderGroupFunctor(int8_t* query_output_buffer_base_ptr,
+                        uint32_t query_output_buffer_stride,
+                        uint32_t render_group_idx)
+      : _query_output_buffer_base_ptr(query_output_buffer_base_ptr)
+      , _query_output_buffer_stride(query_output_buffer_stride)
+      , _render_group_idx(render_group_idx) {}
+
+  template <typename Tuple>
+  __host__ __device__ void operator()(Tuple t) {
+    // inputs
+    uint32_t row_index = ::thrust::get<0>(t);
+
+    // row base
+    int8_t* p_row_bytes =
+        _query_output_buffer_base_ptr + (row_index * _query_output_buffer_stride);
+    int64_t* p_row_values = reinterpret_cast<int64_t*>(p_row_bytes);
+
+    // key (first value)
+    int64_t key = *p_row_values;
+
+    // NOTE: with NULL poly geo, render group gets set to -1 on import. Casting -1 to a
+    // uint32_t makes it UINT32_MAX, and therefore is determined to be an invalid row.
+    // So this just works automatically with null geo.
+    // TODO(croot): if we ever remove render groups (which we will likely do at somepoint
+    // in 2020), we'll need to be careful here as we'll need to check the vertex data when
+    // this is run for an insitu query. Null poly geo will have 1 polygon ring with only 1
+    // vertex, with the x/y coordinate of that vertex being NULL_DOUBLE
+
+    // render group
+    uint32_t render_group;
+    if (key != EMPTY_KEY_64) {
+      // pull from the render_group column
+      int64_t v = p_row_values[_render_group_idx];
+      if (v < 0) {
+        // invalid render group, sort to the end
+        render_group = UINT32_MAX;
+      } else {
+        // valid
+        render_group = (int32_t)v;
+      }
+    } else {
+      // invalid key row, sort to the end
+      render_group = UINT32_MAX;
+    }
+
+    // outputs
+    ::thrust::get<1>(t) = render_group;
+  }
+};
+
 template <typename T, bool IsInSitu>
 struct PolyBufferAccessor {
   int8_t* _buffer_ptr;
@@ -76,74 +131,6 @@ struct PolyBufferAccessor<T, false> {
 
   inline __host__ __device__ T* operator()(const int64_t* p_row_values) {
     return reinterpret_cast<T*>(_buffer_ptr + p_row_values[_buffer_ptr_idx]);
-  }
-};
-
-template <bool IsInSitu>
-struct GetRenderGroupFunctor {
-  int8_t* _query_output_buffer_base_ptr;
-  uint32_t _query_output_buffer_stride;
-  uint32_t _render_group_idx;
-  PolyBufferAccessor<double, IsInSitu> _coords_accessor;
-  uint32_t _coords_bytes_to_verts_shift;
-
-  GetRenderGroupFunctor(int8_t* query_output_buffer_base_ptr,
-                        uint32_t query_output_buffer_stride,
-                        uint32_t render_group_idx,
-                        PolyBufferAccessor<double, IsInSitu> coords_accessor,
-                        uint32_t coords_bytes_to_verts_shift)
-      : _query_output_buffer_base_ptr(query_output_buffer_base_ptr)
-      , _query_output_buffer_stride(query_output_buffer_stride)
-      , _render_group_idx(render_group_idx)
-      , _coords_accessor(std::move(coords_accessor))
-      , _coords_bytes_to_verts_shift(coords_bytes_to_verts_shift) {}
-
-  template <typename Tuple>
-  __host__ __device__ void operator()(Tuple t) {
-    // inputs
-    uint32_t row_index = ::thrust::get<0>(t);
-
-    // row base
-    int8_t* p_row_bytes =
-        _query_output_buffer_base_ptr + (row_index * _query_output_buffer_stride);
-    int64_t* p_row_values = reinterpret_cast<int64_t*>(p_row_bytes);
-
-    // key (first value)
-    int64_t key = *p_row_values;
-
-    // coords num bytes
-    // buffer 64-bit value can be cast down to uint32_t
-    uint32_t num_coords_bytes = (uint32_t)_coords_accessor(p_row_values);
-    uint32_t num_verts = num_coords_bytes >> _coords_bytes_to_verts_shift;
-
-    // for NULL geo rows, where coords has just two
-    // values which are the null sentinels, num_verts
-    // will come out as 1, so the code below will already
-    // tag the row as invalid due to insufficient points
-    //
-    // we should really check that the X and Y values are
-    // the expected sentinels, but the result will be the
-    // same so why bother
-
-    // render group
-    uint32_t render_group;
-    if (key != EMPTY_KEY_64 && num_verts > 2) {
-      // pull from the render_group column
-      int64_t v = p_row_values[_render_group_idx];
-      if (v < 0) {
-        // invalid render group, sort to the end
-        render_group = UINT32_MAX;
-      } else {
-        // valid
-        render_group = (int32_t)v;
-      }
-    } else {
-      // invalid key row, sort to the end
-      render_group = UINT32_MAX;
-    }
-
-    // outputs
-    ::thrust::get<1>(t) = render_group;
   }
 };
 
@@ -589,14 +576,11 @@ void run_thrust_stage_checked(const std::string& stage_name,
 void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
                                          int8_t* query_output_buffer_base_ptr,
                                          uint32_t query_output_buffer_stride,
-                                         uint32_t coords_ptr_col_idx,
                                          uint32_t ring_sizes_ptr_buffer_col_idx,
                                          uint32_t render_group_buffer_col_idx,
-                                         const EncodingType coords_encoding,
                                          uint32_t& row_count,
                                          uint32_t& vert_count,
                                          uint32_t& poly_count,
-                                         int8_t* coords_buffer_base_ptr,
                                          int8_t* rings_sizes_buffer_base_ptr) {
   auto clean_up_on_error = [&] {
     row_count = 0;
@@ -605,11 +589,6 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
   };
 
   clean_up_on_error();
-
-  // how many bits to shift to convert from num bytes to num verts
-  // compressed is four bytes per value, eight bytes per vert, shift 3
-  // uncompressed is eight bytes per value, sixteen bytes per vert, shift 4
-  uint32_t coords_bytes_to_verts_shift = (coords_encoding == kENCODING_GEOINT) ? 3 : 4;
 
   //
   // SIZE THESE
@@ -631,31 +610,14 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
 
   auto get_render_group_per_row = [&] {
     ::thrust::counting_iterator<uint32_t> row_index_it(0);
-    auto start_itr = ::thrust::make_zip_iterator(
-        ::thrust::make_tuple(row_index_it, d_render_groups.begin()));
-    auto end_itr = ::thrust::make_zip_iterator(
-        ::thrust::make_tuple(row_index_it + query_row_count, d_render_groups.end()));
-
-    if (coords_buffer_base_ptr) {
-      ::thrust::for_each(start_itr,
-                         end_itr,
-                         GetRenderGroupFunctor<false>(
-                             ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                             query_output_buffer_stride,
-                             render_group_buffer_col_idx,
-                             PolyBufferAccessor<double, false>(coords_buffer_base_ptr,
-                                                               coords_ptr_col_idx),
-                             coords_bytes_to_verts_shift));
-    } else {
-      ::thrust::for_each(start_itr,
-                         end_itr,
-                         GetRenderGroupFunctor<true>(
-                             ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                             query_output_buffer_stride,
-                             render_group_buffer_col_idx,
-                             PolyBufferAccessor<double, true>(coords_ptr_col_idx),
-                             coords_bytes_to_verts_shift));
-    }
+    ::thrust::for_each(
+        ::thrust::make_zip_iterator(
+            ::thrust::make_tuple(row_index_it, d_render_groups.begin())),
+        ::thrust::make_zip_iterator(
+            ::thrust::make_tuple(row_index_it + query_row_count, d_render_groups.end())),
+        GetRenderGroupFunctor(::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                              query_output_buffer_stride,
+                              render_group_buffer_col_idx));
   };
 
   run_thrust_stage_checked("get render group per row",

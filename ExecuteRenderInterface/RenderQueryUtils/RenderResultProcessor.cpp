@@ -2595,25 +2595,19 @@ class PolyResultBufferInfo {
    */
   void runThrustStage1(const EncodingType geo_enc_type) {
     if (qob_base_ptr) {
-      int8_t* coords_buffer_ptr = nullptr;
-      int8_t* rings_buffer_ptr = nullptr;
-      if (!_is_geo_data_on_device) {
-        // only add rings/coords offset if data is not already on device
-        coords_buffer_ptr = qob_base_ptr + coords_buffer_ptr_offset;
-        rings_buffer_ptr = qob_base_ptr + rings_buffer_ptr_offset;
-      }
-      pdc.ConvertStage1(gpu_row_count,
-                        qob_base_ptr,
-                        qob_stride,
-                        qob_geo_coords_slot,
-                        qob_geo_rings_slot,
-                        qob_geo_render_grp_slot,
-                        geo_enc_type,
-                        stage1_row_count,
-                        stage1_vert_count,
-                        stage1_poly_count,
-                        coords_buffer_ptr,
-                        rings_buffer_ptr);
+      pdc.ConvertStage1(
+          gpu_row_count,
+          qob_base_ptr,
+          qob_stride,
+          qob_geo_rings_slot,
+          qob_geo_render_grp_slot,
+          stage1_row_count,
+          stage1_vert_count,
+          stage1_poly_count,
+          _is_geo_data_on_device
+              ? nullptr
+              : qob_base_ptr + rings_buffer_ptr_offset);  // only adds rings offset if
+                                                          // data is not already on device
     }
   }
 
@@ -3673,10 +3667,8 @@ void RenderResultProcessor::renderGeoInSitu(
         pdc.ConvertStage1(query_output_buffer_row_count,
                           query_output_buffer_base_ptr,
                           query_output_buffer_stride,
-                          coords_ptr_buffer_col_idx,
                           ring_sizes_ptr_buffer_col_idx,
                           render_group_buffer_col_idx,
-                          coords_encoding,
                           row_count,
                           vert_count,
                           poly_count);

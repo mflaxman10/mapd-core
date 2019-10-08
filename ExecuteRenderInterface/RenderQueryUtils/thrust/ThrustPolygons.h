@@ -45,14 +45,11 @@ class PolygonDataConverter {
   void ConvertStage1(uint32_t query_row_count,
                      int8_t* query_output_buffer_base_ptr,
                      uint32_t query_output_buffer_stride,
-                     uint32_t coords_ptr_col_idx,
                      uint32_t ring_sizes_ptr_buffer_col_idx,
                      uint32_t render_group_buffer_col_idx,
-                     const EncodingType coords_encoding,
                      uint32_t& row_count,
                      uint32_t& vert_count,
                      uint32_t& poly_count,
-                     int8_t* coords_buffer_base_ptr = nullptr,
                      int8_t* rings_sizes_buffer_base_ptr = nullptr);
 
   //

@@ -218,8 +218,7 @@ void setLineVertexBufferDataEntry(
       continue;
     }
     const auto geo_tv = boost::get<GeoTargetValue>(&tv);
-    if (geo_tv) {
-      CHECK(geo_tv->is_initialized());
+    if (geo_tv && geo_tv->is_initialized()) {
       const auto geo_coords_arr_ptr = GeoDataFromTargetValue(geo_tv);
       CHECK(geo_coords_arr_ptr);
       for (size_t i = 0; i < geo_coords_arr_ptr->size(); i++) {
@@ -234,8 +233,7 @@ void setLineVertexBufferDataEntry(
       continue;
     }
     const auto array_tv = boost::get<ArrayTargetValue>(&tv);
-    if (array_tv) {
-      CHECK(array_tv->is_initialized());
+    if (array_tv && array_tv->is_initialized()) {
       const auto& scalar_tv_vector = array_tv->get();
       for (const ScalarTargetValue scalar_tv : scalar_tv_vector) {
         vertexDataShPtr->push_back(DataFromTargetValue(&scalar_tv));
@@ -1138,24 +1136,27 @@ void renderLegacyPolygonsNonInsitu(PolyMgr& poly_mgr,
       // get ring_sizes
       ChunkIter_get_nth(&ringSizesChunkIter, rowid - rowOffset, &ad, &is_end);
       CHECK(!is_end);
-      CHECK(ad.pointer);
-      int numRingSizes = (int)(ad.length / sizeof(uint32_t));
-      CHECK_GE(numRingSizes, 0);
-      uint32_t* ringSizes = reinterpret_cast<uint32_t*>(ad.pointer);
 
       // compute total number of verts
       int numVerts = 0;
-      if (numRingSizes > 0) {
-        // raw verts
-        for (int i = 0; i < numRingSizes; i++) {
-          numVerts += (int)ringSizes[i];
+      int numRingSizes = (int)(ad.length / sizeof(uint32_t));
+      CHECK_GE(numRingSizes, 0);
+      if (!ad.is_null) {
+        CHECK(ad.pointer);
+        uint32_t* ringSizes = reinterpret_cast<uint32_t*>(ad.pointer);
+
+        if (numRingSizes > 0) {
+          // raw verts
+          for (int i = 0; i < numRingSizes; i++) {
+            numVerts += (int)ringSizes[i];
+          }
+          // repeats (first three of each ring)
+          numVerts += (numRingSizes * 3);
+          // separators (between rings, but not at the end)
+          numVerts += (numRingSizes - 1);
+          // bounds
+          numVerts += 4;
         }
-        // repeats (first three of each ring)
-        numVerts += (numRingSizes * 3);
-        // separators (between rings, but not at the end)
-        numVerts += (numRingSizes - 1);
-        // bounds
-        numVerts += 4;
       }
 
       // store
@@ -1231,18 +1232,37 @@ void renderLegacyPolygonsNonInsitu(PolyMgr& poly_mgr,
       // get coords
       ChunkIter_get_nth(&coordsChunkIter, rowid - rowOffset, &ad, &is_end);
       CHECK(!is_end);
-      CHECK(ad.pointer);
       int numCoords = 0;
+      int numRingSizes = 0;
       int32_t* coords_compressed = nullptr;
       double* coords_uncompressed = nullptr;
-      if (coords_encoding == kENCODING_GEOINT) {
-        numCoords = (int)(ad.length / sizeof(int32_t));
-        CHECK_GE(numCoords, 0);
-        coords_compressed = reinterpret_cast<int32_t*>(ad.pointer);
-      } else {
-        numCoords = (int)(ad.length / sizeof(double));
-        CHECK_GE(numCoords, 0);
-        coords_uncompressed = reinterpret_cast<double*>(ad.pointer);
+      uint32_t* ringSizes = nullptr;
+
+      if (!ad.is_null) {
+        CHECK(ad.pointer);
+        if (coords_encoding == kENCODING_GEOINT) {
+          numCoords = (int)(ad.length / sizeof(int32_t));
+          CHECK_GE(numCoords, 0);
+          coords_compressed = reinterpret_cast<int32_t*>(ad.pointer);
+        } else {
+          numCoords = (int)(ad.length / sizeof(double));
+          CHECK_GE(numCoords, 0);
+          coords_uncompressed = reinterpret_cast<double*>(ad.pointer);
+        }
+
+        // get ring_sizes
+        ChunkIter_get_nth(&ringSizesChunkIter, rowid - rowOffset, &ad, &is_end);
+        CHECK(!is_end);
+        CHECK(ad.pointer);
+        numRingSizes = (int)(ad.length / sizeof(uint32_t));
+        CHECK_GE(numRingSizes, 0);
+        ringSizes = reinterpret_cast<uint32_t*>(ad.pointer);
+      }
+
+      // empty?
+      if (numRingSizes == 0) {
+        CHECK_EQ(numCoords, 0);
+        return;
       }
 
       // get bounds
@@ -1253,19 +1273,7 @@ void renderLegacyPolygonsNonInsitu(PolyMgr& poly_mgr,
       CHECK_EQ(numBounds, 4);
       double* bounds = reinterpret_cast<double*>(ad.pointer);
 
-      // get ring_sizes
-      ChunkIter_get_nth(&ringSizesChunkIter, rowid - rowOffset, &ad, &is_end);
-      CHECK(!is_end);
-      CHECK(ad.pointer);
-      int numRingSizes = (int)(ad.length / sizeof(uint32_t));
-      CHECK_GE(numRingSizes, 0);
-      uint32_t* ringSizes = reinterpret_cast<uint32_t*>(ad.pointer);
-
-      // empty?
-      if (numRingSizes == 0) {
-        CHECK_EQ(numCoords, 0);
-        return;
-      }
+      CHECK(ringSizes);
 
       // copy coords and bounds to verts
       size_t vertexDataIndex = firstVertPerRow[rowid] * 2;
@@ -1446,9 +1454,12 @@ void renderLegacyPolygonsNonInsitu(PolyMgr& poly_mgr,
     // get ring_sizes
     ChunkIter_get_nth(&ringSizesChunkIter, rowid - rowOffset, &ad, &is_end);
     CHECK(!is_end);
-    CHECK(ad.pointer);
-    int numRingSizes = (int)(ad.length / sizeof(uint32_t));
-    CHECK_GE(numRingSizes, 0);
+    int numRingSizes = 0;
+    if (!ad.is_null) {
+      CHECK(ad.pointer);
+      numRingSizes = (int)(ad.length / sizeof(uint32_t));
+      CHECK_GE(numRingSizes, 0);
+    }
 
     // store row data
     RowInfo& ri = rowInfo[row_idx];
@@ -1648,14 +1659,19 @@ void renderLegacyPolygonsNonInsitu(PolyMgr& poly_mgr,
         // get ring_sizes
         ChunkIter_get_nth(&ringSizesChunkIter, rowid - rowOffset, &ad, &is_end);
         CHECK(!is_end);
-        CHECK(ad.pointer);
-        int numRingSizes = (int)(ad.length / sizeof(uint32_t));
-        CHECK_GE(numRingSizes, 0);
-        uint32_t* ringSizes = reinterpret_cast<uint32_t*>(ad.pointer);
+        int numRingSizes = 0;
+        uint32_t* ringSizes = nullptr;
+        if (!ad.is_null) {
+          CHECK(ad.pointer);
+          numRingSizes = (int)(ad.length / sizeof(uint32_t));
+          CHECK_GE(numRingSizes, 0);
+          ringSizes = reinterpret_cast<uint32_t*>(ad.pointer);
+        }
 
         // compute total number of verts (again)
         int numVerts = 0;
         if (numRingSizes > 0) {
+          CHECK(ringSizes);
           // raw verts
           for (int i = 0; i < numRingSizes; i++) {
             numVerts += (int)ringSizes[i];
@@ -2577,26 +2593,27 @@ class PolyResultBufferInfo {
    *
    * This is thread safe.
    */
-  void runThrustStage1() {
-    CHECK(_coord_byte_sz == 4 || _coord_byte_sz == 8);
-    EncodingType coords_encoding = (_coord_byte_sz == 4) ? EncodingType::kENCODING_GEOINT
-                                                         : EncodingType::kENCODING_NONE;
+  void runThrustStage1(const EncodingType geo_enc_type) {
     if (qob_base_ptr) {
-      pdc.ConvertStage1(
-          gpu_row_count,
-          qob_base_ptr,
-          qob_stride,
-          qob_geo_coords_slot,
-          qob_geo_rings_slot,
-          qob_geo_render_grp_slot,
-          coords_encoding,
-          stage1_row_count,
-          stage1_vert_count,
-          stage1_poly_count,
-          _is_geo_data_on_device
-              ? nullptr
-              : qob_base_ptr + rings_buffer_ptr_offset);  // only adds rings offset if
-                                                          // data is not already on device
+      int8_t* coords_buffer_ptr = nullptr;
+      int8_t* rings_buffer_ptr = nullptr;
+      if (!_is_geo_data_on_device) {
+        // only add rings/coords offset if data is not already on device
+        coords_buffer_ptr = qob_base_ptr + coords_buffer_ptr_offset;
+        rings_buffer_ptr = qob_base_ptr + rings_buffer_ptr_offset;
+      }
+      pdc.ConvertStage1(gpu_row_count,
+                        qob_base_ptr,
+                        qob_stride,
+                        qob_geo_coords_slot,
+                        qob_geo_rings_slot,
+                        qob_geo_render_grp_slot,
+                        geo_enc_type,
+                        stage1_row_count,
+                        stage1_vert_count,
+                        stage1_poly_count,
+                        coords_buffer_ptr,
+                        rings_buffer_ptr);
     }
   }
 
@@ -3177,14 +3194,15 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
   // broken up awkwardly like this.
 
   // run thrust stage 1
-  multithread_container(gpu_idx_to_poly_data_map.begin(),
-                        gpu_idx_to_poly_data_map.end(),
-                        [&](decltype(gpu_idx_to_poly_data_map)::value_type* item) {
-                          CHECK_RENDER_CUDA_ERRORS(
-                              cuCtxSetCurrent(cuda_device_contexts[item->second.gpu_idx]),
-                              item->second.gpu_idx);
-                          item->second.runThrustStage1();
-                        });
+  multithread_container(
+      gpu_idx_to_poly_data_map.begin(),
+      gpu_idx_to_poly_data_map.end(),
+      [&](decltype(gpu_idx_to_poly_data_map)::value_type* item) {
+        CHECK_RENDER_CUDA_ERRORS(
+            cuCtxSetCurrent(cuda_device_contexts[item->second.gpu_idx]),
+            item->second.gpu_idx);
+        item->second.runThrustStage1(geo_col_sql_type.get_compression());
+      });
 
   // NOTE: adding the release scope guard first in case the initialize call fails within
   // that first loop

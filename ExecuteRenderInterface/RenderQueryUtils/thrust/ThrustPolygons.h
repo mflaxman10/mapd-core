@@ -52,6 +52,7 @@ class PolygonDataConverter {
                      uint32_t& row_count,
                      uint32_t& vert_count,
                      uint32_t& poly_count,
+                     int8_t* coords_buffer_base_ptr = nullptr,
                      int8_t* rings_sizes_buffer_base_ptr = nullptr);
 
   //

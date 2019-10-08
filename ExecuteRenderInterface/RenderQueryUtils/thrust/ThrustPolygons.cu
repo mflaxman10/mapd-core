@@ -47,22 +47,55 @@ namespace {
 
 constexpr double kRingSeparatorSentinelValue = -std::numeric_limits<double>::max();
 
+template <typename T, bool IsInSitu>
+struct PolyBufferAccessor {
+  int8_t* _buffer_ptr;
+  uint32_t _buffer_ptr_idx;
+};
+
+template <typename T>
+struct PolyBufferAccessor<T, true> {
+  int8_t* _buffer_ptr;
+  uint32_t _buffer_ptr_idx;
+
+  explicit PolyBufferAccessor(uint32_t buffer_ptr_idx)
+      : _buffer_ptr(nullptr), _buffer_ptr_idx(buffer_ptr_idx) {}
+
+  inline __host__ __device__ T* operator()(const int64_t* p_row_values) {
+    return reinterpret_cast<T*>(p_row_values[_buffer_ptr_idx]);
+  }
+};
+
+template <typename T>
+struct PolyBufferAccessor<T, false> {
+  int8_t* _buffer_ptr;
+  uint32_t _buffer_ptr_idx;
+
+  explicit PolyBufferAccessor(int8_t* buffer_ptr, uint32_t buffer_ptr_idx)
+      : _buffer_ptr(buffer_ptr), _buffer_ptr_idx(buffer_ptr_idx) {}
+
+  inline __host__ __device__ T* operator()(const int64_t* p_row_values) {
+    return reinterpret_cast<T*>(_buffer_ptr + p_row_values[_buffer_ptr_idx]);
+  }
+};
+
+template <bool IsInSitu>
 struct GetRenderGroupFunctor {
   int8_t* _query_output_buffer_base_ptr;
   uint32_t _query_output_buffer_stride;
-  uint32_t _coords_num_idx;
   uint32_t _render_group_idx;
+  PolyBufferAccessor<double, IsInSitu> _coords_accessor;
   uint32_t _coords_bytes_to_verts_shift;
 
   GetRenderGroupFunctor(int8_t* query_output_buffer_base_ptr,
                         uint32_t query_output_buffer_stride,
-                        uint32_t coords_ptr_col_idx,
                         uint32_t render_group_idx,
+                        PolyBufferAccessor<double, IsInSitu> coords_accessor,
                         uint32_t coords_bytes_to_verts_shift)
       : _query_output_buffer_base_ptr(query_output_buffer_base_ptr)
       , _query_output_buffer_stride(query_output_buffer_stride)
-      , _coords_num_idx(coords_ptr_col_idx + 1)
       , _render_group_idx(render_group_idx)
+      , _coords_accessor(std::move(coords_accessor))
       , _coords_bytes_to_verts_shift(coords_bytes_to_verts_shift) {}
 
   template <typename Tuple>
@@ -80,7 +113,7 @@ struct GetRenderGroupFunctor {
 
     // coords num bytes
     // buffer 64-bit value can be cast down to uint32_t
-    uint32_t num_coords_bytes = (uint32_t)p_row_values[_coords_num_idx];
+    uint32_t num_coords_bytes = (uint32_t)_coords_accessor(p_row_values);
     uint32_t num_verts = num_coords_bytes >> _coords_bytes_to_verts_shift;
 
     // for NULL geo rows, where coords has just two
@@ -111,38 +144,6 @@ struct GetRenderGroupFunctor {
 
     // outputs
     ::thrust::get<1>(t) = render_group;
-  }
-};
-
-template <typename T, bool IsInSitu>
-struct PolyBufferAccessor {
-  int8_t* _buffer_ptr;
-  uint32_t _buffer_ptr_idx;
-};
-
-template <typename T>
-struct PolyBufferAccessor<T, true> {
-  int8_t* _buffer_ptr;
-  uint32_t _buffer_ptr_idx;
-
-  explicit PolyBufferAccessor(uint32_t buffer_ptr_idx)
-      : _buffer_ptr(nullptr), _buffer_ptr_idx(buffer_ptr_idx) {}
-
-  inline __host__ __device__ T* operator()(const int64_t* p_row_values) {
-    return reinterpret_cast<T*>(p_row_values[_buffer_ptr_idx]);
-  }
-};
-
-template <typename T>
-struct PolyBufferAccessor<T, false> {
-  int8_t* _buffer_ptr;
-  uint32_t _buffer_ptr_idx;
-
-  explicit PolyBufferAccessor(int8_t* buffer_ptr, uint32_t buffer_ptr_idx)
-      : _buffer_ptr(buffer_ptr), _buffer_ptr_idx(buffer_ptr_idx) {}
-
-  inline __host__ __device__ T* operator()(const int64_t* p_row_values) {
-    return reinterpret_cast<T*>(_buffer_ptr + p_row_values[_buffer_ptr_idx]);
   }
 };
 
@@ -595,6 +596,7 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
                                          uint32_t& row_count,
                                          uint32_t& vert_count,
                                          uint32_t& poly_count,
+                                         int8_t* coords_buffer_base_ptr,
                                          int8_t* rings_sizes_buffer_base_ptr) {
   auto clean_up_on_error = [&] {
     row_count = 0;
@@ -629,16 +631,31 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
 
   auto get_render_group_per_row = [&] {
     ::thrust::counting_iterator<uint32_t> row_index_it(0);
-    ::thrust::for_each(
-        ::thrust::make_zip_iterator(
-            ::thrust::make_tuple(row_index_it, d_render_groups.begin())),
-        ::thrust::make_zip_iterator(
-            ::thrust::make_tuple(row_index_it + query_row_count, d_render_groups.end())),
-        GetRenderGroupFunctor(::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                              query_output_buffer_stride,
-                              coords_ptr_col_idx,
-                              render_group_buffer_col_idx,
-                              coords_bytes_to_verts_shift));
+    auto start_itr = ::thrust::make_zip_iterator(
+        ::thrust::make_tuple(row_index_it, d_render_groups.begin()));
+    auto end_itr = ::thrust::make_zip_iterator(
+        ::thrust::make_tuple(row_index_it + query_row_count, d_render_groups.end()));
+
+    if (coords_buffer_base_ptr) {
+      ::thrust::for_each(start_itr,
+                         end_itr,
+                         GetRenderGroupFunctor<false>(
+                             ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                             query_output_buffer_stride,
+                             render_group_buffer_col_idx,
+                             PolyBufferAccessor<double, false>(coords_buffer_base_ptr,
+                                                               coords_ptr_col_idx),
+                             coords_bytes_to_verts_shift));
+    } else {
+      ::thrust::for_each(start_itr,
+                         end_itr,
+                         GetRenderGroupFunctor<true>(
+                             ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                             query_output_buffer_stride,
+                             render_group_buffer_col_idx,
+                             PolyBufferAccessor<double, true>(coords_ptr_col_idx),
+                             coords_bytes_to_verts_shift));
+    }
   };
 
   run_thrust_stage_checked("get render group per row",

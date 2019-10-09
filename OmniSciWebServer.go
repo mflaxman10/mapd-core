@@ -56,6 +56,7 @@ var (
 	peerCertFile               string
 	keyFile                    string
 	docsDir                    string
+	dataCatalogDir             string
 	readOnly                   bool
 	verbose                    bool
 	enableHTTPS                bool
@@ -537,6 +538,7 @@ func init() {
 	pflag.StringP("cluster_topology", "", "", "The cluster configuration file")
 	pflag.StringSliceP("reverse-proxy", "", nil, "additional endpoints to act as reverse proxies, format '/endpoint/:http://target.example.com'")
 	pflag.StringP("frontend", "f", "frontend", "path to frontend directory")
+	pflag.StringP("data-catalog", "", "dataCatalog", "path to data catalog directory")
 	pflag.StringP("jupyter-url", "", "", "url for jupyter integration")
 	pflag.StringP("jupyter-prefix", "", "/jupyter", "Jupyter Hub base_url for Jupyter integration")
 	pflag.StringP("servers-json", "", "", "path to servers.json")
@@ -575,6 +577,7 @@ func init() {
 	viper.BindPFlag("web.backend-url", pflag.CommandLine.Lookup("backend-url"))
 	viper.BindPFlag("web.reverse-proxy", pflag.CommandLine.Lookup("reverse-proxy"))
 	viper.BindPFlag("web.frontend", pflag.CommandLine.Lookup("frontend"))
+	viper.BindPFlag("web.data-catalog", pflag.CommandLine.Lookup("data-catalog"))
 	viper.BindPFlag("web.jupyter-url", pflag.CommandLine.Lookup("jupyter-url"))
 	viper.BindPFlag("web.jupyter-prefix", pflag.CommandLine.Lookup("jupyter-prefix"))
 	viper.BindPFlag("web.servers-json", pflag.CommandLine.Lookup("servers-json"))
@@ -678,6 +681,8 @@ func init() {
 
 	jupyterPrefix = viper.GetString("web.jupyter-prefix")
 	stripOmniSciUsernameHeader = !viper.GetBool("no-strip-omnisci-username-header")
+
+	dataCatalogDir = viper.GetString("web.data-catalog")
 
 	for _, rp := range viper.GetStringSlice("web.reverse-proxy") {
 		s := strings.SplitN(rp, ":", 2)
@@ -1625,6 +1630,56 @@ func serversHandler(rw http.ResponseWriter, r *http.Request) {
 	rw.Write(jj)
 }
 
+type dataCatalogManifest struct {
+	Filename     string    `json:"filename"`
+	AbsolutePath string    `json:"absolutePath"`
+	ByteCount    int64     `json:"byteCount"`
+	RowCount     int64     `json:"rowCount"`
+	ColumnCount  int64     `json:"columnCount"`
+	LastUpdate   time.Time `json:"lastUpdate"`
+	HasGeo       bool      `json:"hasGeo"`
+	ImageData    string    `json:"imageData"`
+}
+
+func dataCatalogHandler(rw http.ResponseWriter, r *http.Request) {
+	manifestFile, err := ioutil.ReadFile(filepath.Join(dataCatalogDir, "manifest.json"))
+
+	if err != nil {
+		rw.WriteHeader(http.StatusNotFound)
+		return
+	}
+	
+	var manifestJSON []dataCatalogManifest
+
+	err = json.Unmarshal(manifestFile, &manifestJSON)
+
+	if err != nil {
+		http.Error(rw, "Error parsing Data Catalog manifest", http.StatusInternalServerError)
+		return
+	}
+
+	for i := range manifestJSON {
+		absolutePath, err := filepath.Abs(filepath.Join(dataCatalogDir, manifestJSON[i].Filename))
+
+		if err != nil {
+			http.Error(rw, "Couldn't make absolute path for file in Data Catalog manifest", http.StatusInternalServerError)
+			return
+		}
+
+		manifestJSON[i].AbsolutePath = absolutePath
+	}
+
+	response, err := json.Marshal(manifestJSON)
+
+	if err != nil {
+		http.Error(rw, "Error serializing Data Catalog manifest", http.StatusInternalServerError)
+		return
+	}
+
+	rw.Header().Set("Content-Type", "application/json")
+	rw.Write(response)
+}
+
 func versionHandler(rw http.ResponseWriter, r *http.Request) {
 	outVers := "OmniSciDB:\n" + version
 	versTxt := frontend + "/version.txt"
@@ -1682,6 +1737,7 @@ func main() {
 	mux.HandleFunc("/upload", uploadHandler)
 	mux.HandleFunc("/downloads/", downloadsHandler)
 	mux.HandleFunc("/deleteUpload", deleteUploadHandler)
+	mux.HandleFunc("/data-catalog", dataCatalogHandler)
 	mux.HandleFunc("/servers.json", serversHandler)
 	mux.HandleFunc("/", thriftOrFrontendHandler)
 	mux.HandleFunc("/beta/", betaOrRedirectFrontendHandler)

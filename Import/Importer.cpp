@@ -20,6 +20,8 @@
  * @brief Functions for Importer class
  */
 
+#include "Import/Importer.h"
+
 #include <gdal.h>
 #include <ogrsf_frmts.h>
 #include <unistd.h>
@@ -60,7 +62,6 @@
 #include "Shared/SqlTypesLayout.h"
 
 #include "Import/DelimitedParserUtils.h"
-#include "Import/Importer.h"
 #include "QueryRunner/QueryRunner.h"
 #include "Utils/ChunkAccessorTable.h"
 #include "gen-cpp/MapD.h"

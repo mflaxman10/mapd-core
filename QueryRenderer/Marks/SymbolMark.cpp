@@ -43,34 +43,48 @@ void buildInstancedGeomData(
     std::vector<::GfxDriver::GL::IndirectDrawVertexData>& geomStrokeData) {
   // clang-format off
   if (!instancedGeomVboPtr) {
+    // Attributes in 2 pairs [x, y], [u, v]
+    // All vertex attributes for stroke shape first, followed by fill shape
     std::vector<float> rectData({
         -0.5,    -0.5,  0,       0,     0.5,    -0.5,    1,       0,      0.5,    0.5,     1,      1,      -0.5,
         0.5,     0,     1,  // circle
+
         -0.5,    -0.5,  0,       0,     0.5,    -0.5,    1,       0,      0.5,    0.5,     1,      1,      -0.5,
         0.5,     0,     1,       -0.5,  -0.5,   0,       0,       0.5,    -0.5,   1,       0,      0.5,    0.5,
         1,       1,  // square
+
         -0.1667, -0.5,  0.3333,  0.0,   0.1667, -0.5,    0.6667,  0.0,    0.1667, -0.1667, 0.6667, 0.3333, 0.5,
         -0.1667, 1.0,   0.3333,  0.5,   0.1667, 1.0,     0.6667,  0.1667, 0.1667, 0.6667,  0.6667, 0.1667, 0.5,
         0.6667,  1.0,   -0.1667, 0.5,   0.3333, 1.0,     -0.1667, 0.1667, 0.3333, 0.6667,  -0.5,   0.1667, 0.0,
         0.6667,  -0.5,  -0.1667, 0.0,   0.3333, -0.1667, -0.1667, 0.3333, 0.3333, -0.1667, -0.5,   0.3333, 0.0,
         0.1667,  -0.5,  0.6667,  0.0,   0.1667, -0.1667, 0.6667,  0.3333,  // cross
+
         0.0,     -0.5,  0.5,     0.0,   0.5,    0.0,     1.0,     0.5,    0.0,    0.5,     0.5,    1.0,    -0.5,
         0.0,     0.0,   0.5,     0.0,   -0.5,   0.5,     0.0,     0.5,    0.0,    1.0,     0.5,    0.0,    0.5,
         0.5,     1.0,  // diamond
-        -0.5,    -0.5,  0.0,     0.0,   0.5,    -0.5,    1.0,     0.0,    0.0,    0.5,     0.5,    1.0,    -0.5,
-        -0.5,    0.0,   0.0,     0.5,   -0.5,   1.0,     0.0,     0.0,    0.5,    0.5,     1.0,  // triangle-up
-        0.0,     -0.5,  0.5,     0.0,   0.5,    0.5,     1.0,     1.0,    -0.5,   0.5,     0.0,    1.0,    0.0,
+
+        -0.5,  -0.5,    0.0,   0.0,    0.5,   -0.5,    1.0,     0.0,    0.0,    0.5,     0.5,    1.0,
+        -0.5,  -0.5,    0.0,   0.0,    0.5,   -0.5,    1.0,     0.0,    0.0,    0.5,     0.5,    1.0,  // triangle-up
+
+         0.0,  -0.5,    0.5,   0.0,    0.5,    0.5,     1.0,     1.0,    -0.5,   0.5,     0.0,    1.0,    0.0,
         -0.5,    0.5,   0.0,     0.5,   0.5,    1.0,     1.0,     -0.5,   0.5,    0.0,     1.0,  // triangle-down
+
         -0.5,    -0.5,  0.0,     0.0,   0.5,    0.0,     1.0,     0.5,    -0.5,   0.5,     0.0,    1.0,    -0.5,
         -0.5,    0.0,   0.0,     0.5,   0.0,    1.0,     0.5,     -0.5,   0.5,    0.0,     1.0,  // triangle-right
+
         0.5,     -0.5,  1.0,     0.0,   0.5,    0.5,     1.0,     1.0,    -0.5,   0.0,     0.0,    0.5,    0.5,
         -0.5,    1.0,   0.0,     0.5,   0.5,    1.0,     1.0,     -0.5,   0.0,    0.0,     0.5,  // triangle-left
+
         -0.5,    -0.25, 0.0,     0.25,  0.0,    -0.5,    0.5,     0.0,    0.5,    -0.25,   1.0,    0.25,   0.5,
         0.25,    1.0,   0.75,    0.0,   0.5,    0.5,     1.0,     -0.5,   0.25,   0.0,     0.75,   -0.5,   -0.25,
         0.0,     0.25,  0.0,     -0.5,  0.5,    0.0,     0.5,     -0.25,  1.0,    0.25,  // hexagon-horiz
+
         -0.25,   -0.5,  0.25,    0.0,   0.25,   -0.5,    0.75,    0.0,    0.5,    0.0,     1.0,    0.5,    0.25,
         0.5,     0.75,  1.0,     -0.25, 0.5,    0.25,    1.0,     -0.5,   0.0,    0.0,     0.5,    -0.25,  -0.5,
         0.25,    0.0,   0.25,    -0.5,  0.75,   0.0,     0.5,     0.0,    1.0,    0.5,  // hexagon-vert
+
+        -0.125, -0.1667,   0.0, 0.0,   0.125, -0.1667,   1.0, 0.0,    0.0, 0.8333,   0.5, 1.0,
+        -0.125, -0.1667,   0.0, 0.0,   0.125, -0.1667,   1.0, 0.0,    0.0, 0.8333,   0.5, 1.0, // wedge
     });
     std::vector<unsigned int> rectIbo({
         0,  1,  2,  0,  2,  3,                                                   // circle
@@ -83,30 +97,34 @@ void buildInstancedGeomData(
         51, 52, 53,                                                              // triangle-left
         57, 58, 59, 57, 59, 60, 57, 60, 62, 62, 60, 61,                          // hexagon-horiz
         71, 66, 70, 66, 69, 70, 66, 67, 69, 67, 68, 69,                          // hexagon-vert
+        75, 76, 77                                                               // wedge
     });
     // clang-format on
 
     if (!geomFillData.size()) {
-      geomFillData = {{6, 0},
-                      {6, 6},
-                      {18, 12},
-                      {6, 30},
-                      {3, 36},
-                      {3, 39},
-                      {3, 42},
-                      {3, 45},
-                      {12, 48},
-                      {12, 60}};
-      geomStrokeData = {{4, 0},
-                        {7, 4},
-                        {15, 11},
-                        {7, 26},
-                        {6, 33},
-                        {6, 39},
-                        {6, 45},
-                        {6, 51},
-                        {9, 57},
-                        {9, 66}};
+      geomFillData = {{6, 0},    // circle
+                      {6, 6},    // square
+                      {18, 12},  // cross
+                      {6, 30},   // diamond
+                      {3, 36},   // triangle-up
+                      {3, 39},   // triangle-down
+                      {3, 42},   // triangle-right
+                      {3, 45},   // triangle-left
+                      {12, 48},  // hexagon-horiz
+                      {12, 60},  // hexagon-vert
+                      {3, 72}};  // wedge
+
+      geomStrokeData = {{4, 0},    // circle
+                        {7, 4},    // square
+                        {15, 11},  // cross
+                        {7, 26},   // diamond
+                        {6, 33},   // triangle-up
+                        {6, 39},   // triangle-down
+                        {6, 45},   // triangle-right
+                        {6, 51},   // triangle-left
+                        {9, 57},   // hexgon-horiz
+                        {9, 66},   // hexagon-vert
+                        {6, 75}};  // wedge
     }
 
     auto rectLayoutPtr = std::make_shared<GLInterleavedBufferLayout>();
@@ -211,6 +229,15 @@ SymbolMark::SymbolMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
     , _yc(this, "yc", ctx)
     , _width(this, "width", ctx)
     , _height(this, "height", ctx)
+    , _angle(this, "angle", ctx)
+    , _angleUnit(this,
+                 "angleUnit",
+                 QueryDataType::ANGLE_UNIT_ENUM,
+                 ctx,
+                 false,
+                 true,
+                 false,
+                 convertStringToAngleUnitEnum)
     , _fillColor(this, "fillColor", ctx)
     , _fillOpacity(this, "fillOpacity", ctx)
     , _strokeColor(this, "strokeColor", ctx, true, false)
@@ -241,6 +268,8 @@ SymbolMark::SymbolMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
                     &_yc,
                     &_width,
                     &_height,
+                    &_angle,
+                    &_angleUnit,
                     &_opacity,
                     &_fillColor,
                     &_fillOpacity};
@@ -254,6 +283,8 @@ SymbolMark::SymbolMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
                       &_yc,
                       &_width,
                       &_height,
+                      &_angle,
+                      &_angleUnit,
                       &_opacity,
                       &_strokeColor,
                       &_strokeWidth,
@@ -459,6 +490,24 @@ void SymbolMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     } else {
       _height.clear();
     }
+
+    initPropFunc(prop_loc,
+                 &_angle,
+                 objNumCheck,
+                 nullptr,
+                 nullptr,
+                 nullptr,
+                 [this](const JSONLocation&) { _angle.initializeValue(0.0f); });
+
+    initPropFunc(prop_loc,
+                 &_angleUnit,
+                 objEnumCheck,
+                 nullptr,
+                 nullptr,
+                 nullptr,
+                 [this](const JSONLocation&) {
+                   _angleUnit.initializeValue(static_cast<int>(AngleUnit::kDegrees));
+                 });
 
     auto posDimTypes = getPosAndDimensionTypes(_x.getJsonPath(),
                                                _x2.getJsonPath(),
@@ -1074,6 +1123,14 @@ void SymbolMark::_bindUniformProperties(const BaseRenderPropertyConstSet& props,
                                      _ctx.getViewProjMatrix().getDataArrayRef());
   activeMaterial.setUniformAttribute("uPivotx", pivotx);
   activeMaterial.setUniformAttribute("uPivoty", pivoty);
+  if (!_angle.isDataDriven()) {
+    float angle = -_angle.getUniformValue();
+    if (_angleUnit.getUniformValue() == static_cast<int>(AngleUnit::kDegrees)) {
+      angle = angle * 3.14159265359f / 180.0f;
+    }
+    activeMaterial.setUniformAttribute("uSinAngle", std::sin(angle));
+    activeMaterial.setUniformAttribute("uCosAngle", std::cos(angle));
+  }
 }
 
 void SymbolMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx,

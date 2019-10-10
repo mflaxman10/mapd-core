@@ -63,6 +63,18 @@
 #define outTopacity <outTopacityType>
 #define outTopacityEnum <outTopacityEnum>
 
+#define useUangle <useUangle>
+#define inTangle <inTangleType>
+#define inTangleEnum <inTangleEnum>
+#define outTangle <outTangleType>
+#define outTangleEnum <outTangleEnum>
+
+#define useUangleUnit <useUangleUnit>
+#define inTangleUnit <inTangleUnitType>
+#define inTangleUnitEnum <inTangleUnitEnum>
+#define outTangleUnit <outTangleUnitType>
+#define outTangleUnitEnum <outTangleUnitEnum>
+
 #define numid <numid>
 
 #define useKey <useKey>
@@ -111,6 +123,14 @@ in inTheight height;
 
 #if useUopacity == 0
 in inTopacity opacity;
+#endif
+
+#if useUangle == 0
+in inTangle angle;
+#endif
+
+#if useUangleUnit == 0
+in inTangleUnit angleUnit;
 #endif
 
 #define isFillPass <isFillPass>
@@ -204,6 +224,8 @@ layout(std140) uniform SYMBOL_VERT_UBO_TYPE {
   mat3x2 uViewProjMatrix;
   float uPivotx;
   float uPivoty;
+  float uSinAngle;
+  float uCosAngle;
 
 #if useUshape == 1
   inTshape shape;
@@ -254,6 +276,16 @@ layout(std140) uniform SYMBOL_VERT_UBO_TYPE {
   inTopacity opacity;
 #endif
   uint64_t opacity_ExpScale;
+
+#if useUangle == 1
+  inTangle angle;
+#endif
+  uint64_t angle_ExpScale;
+
+#if useUangleUnit == 1
+  inTangleUnit angleUnit;
+#endif
+  uint64_t angleUnit_ExpScale;
 
 #if isFillPass == 1
 #if useUfillColor == 1
@@ -392,6 +424,22 @@ outTopacity getopacity(in inTopacity opacity) {
   return opacity;
 #else
   return outTopacity(opacity);
+#endif
+}
+
+outTangle getangle(in inTangle angle) {
+#if inTangleEnum == outTangleEnum
+  return angle;
+#else
+  return outTangle(angle);
+#endif
+}
+
+outTangleUnit getangleUnit(in inTangleUnit angleUnit) {
+#if inTangleUnitEnum == outTangleUnitEnum
+  return angleUnit;
+#else
+  return outTangleUnit(angleUnit);
 #endif
 }
 
@@ -598,20 +646,29 @@ void processVertex() {
     }
 #endif  // isCircle == 1
 #endif  // isFillPass == 0
-    // vec2 screenPt = floor(vec2(finalxPos, finalyPos)) + vec2(0.5) - vec2(uPivotx,
-    // uPivoty);
     vec2 screenPt = vec2(finalxPos, finalyPos);
-    mat3x2 mvp = mat3x2(uViewProjMatrix[0][0] * widthToUse,
-                        0,
-                        0,
-                        uViewProjMatrix[1][1] * heightToUse,
+    mat3x2 mvp = mat3x2(uViewProjMatrix[0][0] * widthToUse, 0,
+                        0, uViewProjMatrix[1][1] * heightToUse,
                         uViewProjMatrix[0][0] * screenPt.x + uViewProjMatrix[2][0],
                         uViewProjMatrix[1][1] * screenPt.y + uViewProjMatrix[2][1]);
 
+#if useUangle == 0
+    float theta = float(getangle(angle));
+    if (uint(getangleUnit(angleUnit)) == 1) {
+      theta = radians(theta);
+    }
+    float sin_angle = sin(-theta);
+    float cos_angle = cos(-theta);
+    mat2 rot_tm = mat2(cos_angle, -sin_angle, sin_angle, cos_angle);
+#else // useUangle
+    mat2 rot_tm = mat2(uCosAngle, -uSinAngle, uSinAngle, uCosAngle);
+#endif
+    vec2 shape_pt = vec2(shapeposx + uPivotx, shapeposy + uPivoty) * rot_tm;
+
 #if isFillPass == 1 || isCircle == 1
     gl_Position = vec4(
-        (shapeposx + uPivotx) * mvp[0][0] + mvp[2][0],
-        (shapeposy + uPivoty) * mvp[1][1] + mvp[2][1],
+        shape_pt.x * mvp[0][0] + mvp[2][0],
+        shape_pt.y * mvp[1][1] + mvp[2][1],
         max(-1.0, min(2.0 * float(gl_InstanceID) / float(totalNumInstances) - 1.0, 1.0)),
         1.0);
 
@@ -634,8 +691,8 @@ void processVertex() {
 #else
     // start stroke output data
     gl_Position = vec4(
-        NDCtoScreen((shapeposx + uPivotx) * mvp[0][0] + mvp[2][0],
-                    (shapeposy + uPivoty) * mvp[1][1] + mvp[2][1]),
+        NDCtoScreen(shape_pt.x * mvp[0][0] + mvp[2][0],
+                    shape_pt.y * mvp[1][1] + mvp[2][1]),
         max(-1.0, min(1.0, 2.0 * float(gl_InstanceID) / float(totalNumInstances) - 1.0)),
         1.0);
 

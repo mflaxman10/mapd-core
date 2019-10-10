@@ -194,7 +194,7 @@ AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const JSONLocation& objLoc,
         rtn.set(QueryDataType::COLOR, ::GfxDriver::ColorUnion(val));
       } else if ((enumVal = convertStringToSymbolShapeEnum(val)) >= 0) {
         rtn.set(QueryDataType::SYMBOL_SHAPE_ENUM, enumVal);
-      } else if ((enumVal = convertStringToSymbolAngleUnitEnum(val)) >= 0) {
+      } else if ((enumVal = convertStringToAngleUnitEnum(val)) >= 0) {
         rtn.set(QueryDataType::ANGLE_UNIT_ENUM, enumVal);
       } else {
         THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(

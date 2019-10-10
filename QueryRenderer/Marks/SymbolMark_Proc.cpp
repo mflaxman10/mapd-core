@@ -115,7 +115,7 @@ SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererConte
                  false,
                  true,
                  false,
-                 convertStringToSymbolAngleUnitEnum)
+                 convertStringToAngleUnitEnum)
     , _fillColor(this, "fillColor", ctx)
     , _fillOpacity(this, "fillOpacity", ctx)
     , _strokeColor(this, "strokeColor", ctx, true, false)

@@ -101,7 +101,7 @@ static std::unordered_map<std::string, QueryRenderer::AngleUnit>
     string_to_symbol_angle_enum = {{"RADIANS", QueryRenderer::AngleUnit::kRadians},
                                    {"DEGREES", QueryRenderer::AngleUnit::kDegrees}};
 
-int convertStringToSymbolAngleUnitEnum(const std::string& val) {
+int convertStringToAngleUnitEnum(const std::string& val) {
   std::string uppercase = makeUpperCase(val);
   auto rtn = string_to_symbol_angle_enum.find(uppercase);
   if (rtn == string_to_symbol_angle_enum.end()) {

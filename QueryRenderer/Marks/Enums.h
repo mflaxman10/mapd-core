@@ -33,7 +33,7 @@ std::string to_string(const SymbolShapeType value);
 int convertStringToSymbolShapeEnum(const std::string& val);
 
 std::string to_string(const AngleUnit value);
-int convertStringToSymbolAngleUnitEnum(const std::string& val);
+int convertStringToAngleUnitEnum(const std::string& val);
 
 std::string to_string(const GeomType value);
 

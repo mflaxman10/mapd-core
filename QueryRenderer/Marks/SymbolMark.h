@@ -1,7 +1,6 @@
-#ifndef QUERYRENDERER_MARKS_SYMBOLMARK_H_
-#define QUERYRENDERER_MARKS_SYMBOLMARK_H_
+#pragma once
 
-#include "BaseMark.h"
+#include "QueryRenderer/Marks/BaseMark.h"
 
 namespace QueryRenderer {
 
@@ -40,6 +39,8 @@ class SymbolMark : public BaseMark {
   RenderProperty<float> _yc;
   RenderProperty<float> _width;
   RenderProperty<float> _height;
+  RenderProperty<float> _angle;
+  EnumRenderProperty _angleUnit;
   ColorRenderProperty _fillColor;
   RenderProperty<float> _fillOpacity;
   ColorRenderProperty _strokeColor;
@@ -86,5 +87,3 @@ class SymbolMark : public BaseMark {
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_MARKS_SYMBOLMARK_H_

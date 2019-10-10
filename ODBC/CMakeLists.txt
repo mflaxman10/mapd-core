@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.7)
 # Policy CMP0074 is not set: find_package uses <PackageName>_ROOT variables.
 # we use _ROOT variables regularly
-cmake_policy(SET CMP0074 OLD)
+#cmake_policy(SET CMP0074 OLD)
 # Copied from main product CMakeLists.txt
 set(MAPD_VERSION_MAJOR "5")
 set(MAPD_VERSION_MINOR "0")

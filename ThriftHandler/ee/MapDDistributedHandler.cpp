@@ -4,6 +4,10 @@
 #include "gen-cpp/CalciteServer.h"
 #include "gen-cpp/serialized_result_set_types.h"
 
+#if defined(HAVE_DISTRIBUTED_5_0)
+#include "Distributed/ee/Cluster.h"
+#endif
+
 extern int64_t g_compression_limit_bytes;
 
 namespace {
@@ -168,6 +172,16 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                      const int32_t at_most_n,
                                      const MapDParameters& mapd_parameters) {
 #ifdef MAPD_EDITION_EE
+
+#if defined(HAVE_DISTRIBUTED_5_0)
+  if (nullptr != Distributed::Cluster::instance() &&
+      Distributed::Cluster::instance()->started()) {
+    if (!Distributed::Cluster::instance()->checkAllLeaves()) {
+      throw std::runtime_error("Failed to check all leaves ");
+    }
+  }
+#endif
+
   auto const session_ptr = query_state_proxy.getQueryState().getConstSessionInfo();
 
   auto execute_calcite_permissable_query =

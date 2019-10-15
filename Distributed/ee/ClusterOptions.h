@@ -87,7 +87,8 @@ class ClusterOptions : protected RapidJsonDeserializer {
                                                rapidjson::Document& json,
                                                std::vector<std::string>& host_names);
 
-  void validateConfig(const std::vector<LeafHostInfo>& hosts,
+  void validateConfig(const std::string node_id,
+                      const std::vector<LeafHostInfo>& hosts,
                       const std::vector<std::string>& host_names);
 
   static constexpr bool default_dynamic = false;

@@ -9,8 +9,8 @@
     "data": "./data.dist.new/host0.sd0",
     "hostname": "localhost",
     "cache-string-hash": true,
-    "ssl_cert_file": "",
-    "ssl_key_file": ""
+    "ssl-cert-file": "",
+    "ssl-key-file": ""
   },
   "leaves": [
     {

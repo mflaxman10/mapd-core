@@ -319,7 +319,7 @@ void start_string_dictionary_server(const std::string& base_path,
 #if defined(HAVE_DISTRIBUTED_5_0)
   if (nullptr != Distributed::Cluster::instance() &&
       Distributed::Cluster::instance()->started()) {
-    Distributed::Cluster::instance()->memberStarted();
+    Distributed::Cluster::instance()->notifyMemberStarted();
   }
 #endif
 

@@ -109,6 +109,8 @@ class LeafAggregator {
   void updateLeaf(const LeafHostInfo& host_info,
                   const Catalog_Namespace::SessionInfo& parent_session_info);
 
+  void updateLeaf(const LeafHostInfo& host_info);
+
   void disconnect(const TSessionId session);
 
   void interrupt(const TSessionId session);

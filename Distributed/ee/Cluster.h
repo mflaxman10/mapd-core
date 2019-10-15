@@ -98,6 +98,7 @@ class Cluster : protected Etcd {
                                  const std::vector<LeafHostInfo>& hosts);
 
   void waitAllLeaves();
+  bool checkAllLeaves();
   static std::string getHostip(const std::string& host_name);
 
  protected:

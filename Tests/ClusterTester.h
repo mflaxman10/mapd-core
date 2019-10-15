@@ -45,12 +45,13 @@ class ClusterTester {
   static constexpr unsigned min_port = 10000;
   static constexpr unsigned cluster_port_range = 200;
   static constexpr unsigned node_port_range = 10;
-  // In percentage it is % 0.5, keep it low otherwise the execution time gets excessive
-  // very quickly
+  // In percentage it is % 0.5, keep it low otherwise the execution
+  // time gets excessive quickly
   static constexpr float failure_probability = 0.01;
-  static constexpr unsigned failed_count_max = 20;  // Limits the node fialure count
-  static constexpr unsigned leaf0_idx = 1;
-  static constexpr unsigned leaf1_idx = 2;
+  static constexpr unsigned failed_count_max = 200;  // Limits the node fialure count
+  static constexpr unsigned leaf0_idx = 0;
+  static constexpr unsigned leaf1_idx = 1;
+  static constexpr unsigned leaf2_idx = 2;
 
   bool should_fail();
 

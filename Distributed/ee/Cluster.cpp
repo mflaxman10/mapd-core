@@ -279,6 +279,16 @@ void Cluster::waitAllLeaves() {
   } while (!all_running);
 }
 
+bool Cluster::checkAllLeaves() {
+  for (const auto& node : nodes_) {
+    if (!isEndpointRunning(node.getNodeId())) {
+      LOG(INFO) << "CheckAllLeaves found " << node.getNodeId() << " not running ";
+      return false;
+    }
+  }
+  return true;
+}  // namespace Distributed
+
 void Cluster::updateNodes(std::vector<LeafHostInfo>& nodes) {
   for (auto& node : nodes) {
     auto ip = Etcd::getCurrentMemberIp(node.getNodeId());
@@ -414,7 +424,6 @@ size_t Cluster::getHostinfoIndex(const std::string& name,
 }
 
 Cluster* Cluster::instance_ = nullptr;
-
 };  // namespace Distributed
 
 #endif

@@ -1212,6 +1212,30 @@ LeafSessionMap::iterator get_leaf_session_from_map(const TSessionId& session,
 
 }  // namespace
 
+void LeafAggregator::updateLeaf(const LeafHostInfo& new_leaf) {
+  auto node_id_eq = [&](auto const& client) {
+    return client->get_leaf_host().getNodeId() == new_leaf.getNodeId();
+  };
+  auto leaf_itr = std::find_if(leaves_.begin(), leaves_.end(), node_id_eq);
+
+  if (leaves_.end() != leaf_itr) {
+    leaf_itr->get()->update_leaf_host(new_leaf);
+  } else {
+    throw std::runtime_error("LeafAggregator Update leaf failed for regular leaf " +
+                             new_leaf.getNodeId());
+  }
+
+  auto leaf_no_timeout_itr =
+      std::find_if(leaves_no_timeout_.begin(), leaves_no_timeout_.end(), node_id_eq);
+
+  if (leaves_no_timeout_.end() != leaf_no_timeout_itr) {
+    leaf_no_timeout_itr->get()->update_leaf_host(new_leaf);
+  } else {
+    throw std::runtime_error("LeafAggregator Update leaf failed for no timeout leaf " +
+                             new_leaf.getNodeId());
+  }
+}
+
 void LeafAggregator::updateLeaf(
     const LeafHostInfo& new_leaf,
     const Catalog_Namespace::SessionInfo& parent_session_info) {
@@ -1249,16 +1273,6 @@ void LeafAggregator::updateLeaf(
         leaf_itr->get()->connect(cred.user, cred.passwd, cred.dbname);
   } else {
     throw std::runtime_error("LeafAggregator Update leaf failed for regular leaf " +
-                             new_leaf.getNodeId());
-  }
-
-  auto leaf_no_timeout_itr =
-      std::find_if(leaves_no_timeout_.begin(), leaves_no_timeout_.end(), node_id_eq);
-
-  if (leaves_no_timeout_.end() != leaf_no_timeout_itr) {
-    leaf_no_timeout_itr->get()->update_leaf_host(new_leaf);
-  } else {
-    throw std::runtime_error("LeafAggregator Update leaf failed for no timmeout leaf " +
                              new_leaf.getNodeId());
   }
 }

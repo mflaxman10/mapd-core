@@ -1505,22 +1505,6 @@ int startMapdServer(MapDProgramOptions& prog_config_opts, bool start_http_server
     run_warmup_queries(
         g_mapd_handler, prog_config_opts.base_path, prog_config_opts.db_query_file);
 
-    if (start_http_server) {
-      mapd::shared_ptr<TServerTransport> httpServerTransport(httpServerSocket);
-      mapd::shared_ptr<TTransportFactory> httpTransportFactory(
-          new THttpServerTransportFactory());
-      mapd::shared_ptr<TProtocolFactory> httpProtocolFactory(new TJSONProtocolFactory());
-      TThreadedServer httpServer(
-          processor, httpServerTransport, httpTransportFactory, httpProtocolFactory);
-      {
-        mapd_lock_guard<mapd_shared_mutex> write_lock(g_thrift_mutex);
-        g_thrift_http_server = &httpServer;
-      }
-      std::thread httpThread(
-          start_server, std::ref(httpServer), prog_config_opts.http_port);
-      httpThread.join();
-    };
-
 #if defined(HAVE_DISTRIBUTED_5_0)
     if (nullptr != Distributed::Cluster::instance() &&
         Distributed::Cluster::instance()->started()) {
@@ -1528,8 +1512,24 @@ int startMapdServer(MapDProgramOptions& prog_config_opts, bool start_http_server
     }
 #endif
 
-    bufThread.join();
-
+    mapd::shared_ptr<TServerTransport> httpServerTransport(httpServerSocket);
+    mapd::shared_ptr<TTransportFactory> httpTransportFactory(
+        new THttpServerTransportFactory());
+    mapd::shared_ptr<TProtocolFactory> httpProtocolFactory(new TJSONProtocolFactory());
+    TThreadedServer httpServer(
+        processor, httpServerTransport, httpTransportFactory, httpProtocolFactory);
+    if (start_http_server) {
+      {
+        mapd_lock_guard<mapd_shared_mutex> write_lock(g_thrift_mutex);
+        g_thrift_http_server = &httpServer;
+      }
+      std::thread httpThread(
+          start_server, std::ref(httpServer), prog_config_opts.http_port);
+      bufThread.join();
+      httpThread.join();
+    } else {
+      bufThread.join();
+    }
   } else {  // running ha server
 #ifdef MAPD_EDITION_EE
     // Now start the HA server if required
@@ -1719,7 +1719,6 @@ int start_nodes(MapDProgramOptions& opts, int argc, char** argv) {
 
   auto hosts = options.parseClusterConfig(cluster_conf, cluster_json, host_names);
 
-  options.validateConfig(hosts, host_names);
   std::string node_list;
   if (opts.vm.count(MapDProgramOptions::nodeIds_token)) {
     node_list = opts.vm[MapDProgramOptions::nodeIds_token].as<std::string>();
@@ -1731,6 +1730,7 @@ int start_nodes(MapDProgramOptions& opts, int argc, char** argv) {
   if (host_idx < 0) {
     throw std::runtime_error("No such node " + node_list);
   }
+  options.validateConfig(node_ids, hosts, host_names);
 
   LeafHostInfo& host = hosts[host_idx];
 

@@ -233,9 +233,8 @@ void ClusterOptions::validateNode(const std::string& node_id,
     int host_idx = Distributed::Cluster::getHostinfoIndex(node_id, hosts);
     if (host_idx > 0) {
       auto& host = hosts[host_idx];
-      if (!host.getHost().empty()) {
+      if ("localhost" != host.getHost() && !host.getHost().empty()) {
         auto host_name = boost::asio::ip::host_name();
-        const std::string localhost("localhost");
         if (host.getHost() != boost::asio::ip::host_name()) {
           std::stringstream err_msg;
           err_msg << "The node " << node_id << "can't start at " << host_name
@@ -248,7 +247,8 @@ void ClusterOptions::validateNode(const std::string& node_id,
   // Static nodes are always valid, prefer the same behaviour as before
 }
 
-void ClusterOptions::validateConfig(const std::vector<LeafHostInfo>& hosts,
+void ClusterOptions::validateConfig(const std::string node_id,
+                                    const std::vector<LeafHostInfo>& hosts,
                                     const std::vector<std::string>& host_names) {
   if (hosts.empty()) {
     throw std::runtime_error("Hostnames can't be empty");
@@ -280,6 +280,7 @@ void ClusterOptions::validateConfig(const std::vector<LeafHostInfo>& hosts,
   } else {
     validateStaticConfig(hosts, host_names);
   }
+  validateNode(node_id, hosts, host_names);
 }
 
 void ClusterOptions::validateDynamicConfig(const std::vector<LeafHostInfo>& hosts,
@@ -308,9 +309,12 @@ void ClusterOptions::validateDynamicConfig(const std::vector<LeafHostInfo>& host
 
   for (const auto& host : hosts) {
     auto host_name = host.getHost();
-    auto itr = std::find(std::begin(host_names), std::end(host_names), host_name);
-    if (itr == std::end(host_names)) {
-      throw std::runtime_error("Host " + host_name + " not found in the hostnames list");
+    if (!host_name.empty()) {
+      auto itr = std::find(std::begin(host_names), std::end(host_names), host_name);
+      if (itr == std::end(host_names)) {
+        throw std::runtime_error("Host " + host_name +
+                                 " not found in the hostnames list");
+      }
     }
   }
 

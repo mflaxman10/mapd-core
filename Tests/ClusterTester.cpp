@@ -14,6 +14,8 @@
 #include <csignal>
 #include <iostream>
 #include <sstream>
+#include "Catalog/Catalog.h"
+#include "Catalog/SysCatalog.h"
 #include "QueryRunner/QueryRunner.h"
 
 using QR = QueryRunner::QueryRunner;
@@ -42,31 +44,25 @@ void Cluster::onMemberUpdated(const LeafHostInfo& host_info) {
 
   DQR* dqr = dynamic_cast<DQR*>(QR::get());
 
-  //  auto& sys_cat = SysCatalog::instance();
+  try {
+    auto& sys_cat = Catalog_Namespace::SysCatalog::instance();
 
-  switch (host_info.getRole()) {
-    case NodeRole::DbLeaf:
-      //      if (sys_cat.isAggregator()) {
-      //        for (auto sessions = sessions_.begin(); sessions_.end() != sessions;
-      //        sessions++) {
-      //          const auto id = sessions->first;
-      //          const auto parent_session_info_ptr = sessions->second;
-
-      //          CHECK(parent_session_info_ptr);
-      // TODO Fix this >update_leaf(host_info, *g_session);
-
-      dqr->getLeafAggregator()->updateLeaf(host_info, *dqr->getSession());
-      // *parent_session_info_ptr);
-      //      leaf_aggregator_.
-      //        }
-      //      };
-      break;
-    case NodeRole::String:
-      //      sys_cat.update_leaf(host_info);
-      //      Catalog::update_leaves(host_info);
-      break;
-    case NodeRole::Aggregator:
-      break;  // No action needed, for now at least
+    switch (host_info.getRole()) {
+      case NodeRole::DbLeaf: {
+        dqr->getLeafAggregator()->updateLeaf(host_info, *dqr->getSession());
+        break;
+      }
+      case NodeRole::String: {
+        sys_cat.updateLeaf(host_info);
+        Catalog_Namespace::Catalog::updateLeaves(host_info);
+        break;
+      }
+      case NodeRole::Aggregator: {
+        break;  // No action needed, for now at least
+      }
+    }
+  } catch (std::exception& e) {
+    LOG(ERROR) << "Update leaf generated exception: " << e.what();
   }
 }
 
@@ -158,8 +154,8 @@ void ClusterTester::fail_randomly(const std::string& query) {
     break_actives_loop:
 
       if (failed_count < failed_count_max &&
-          (leaf0_idx == node_to_fail /*  ||
-            leaf1_idx == node_to_fail */)) {  // TODO Enable for all nodes
+          (leaf0_idx == node_to_fail || leaf1_idx == node_to_fail ||
+           leaf2_idx == node_to_fail)) {  // TODO Enable for all nodes
         failed_count++;
         run_type cluster_to_fail = run_type(cluster_to_fail_i);
         std::cout << "Failing " << query << std::endl;
@@ -170,7 +166,6 @@ void ClusterTester::fail_randomly(const std::string& query) {
         start_node(cluster_to_fail,
                    node_to_fail,
                    false);  // It should be waiting once it starts
-        // sleep(30);
         sleep(10);
         cluster.waitAllLeaves();
 

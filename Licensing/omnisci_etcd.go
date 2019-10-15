@@ -395,6 +395,26 @@ func convertToOmniSciURL(peerURL *url.URL) *url.URL {
 	return &returns
 }
 
+func closeOnFailure(that *embed.Etcd) {
+
+	for i := range that.Clients {
+		if that.Clients[i] != nil {
+			that.Clients[i].Close()
+		}
+	}
+
+	if that.Server != nil {
+		that.Server.Stop()
+	}
+
+	for i := range that.Peers {
+		if that.Peers[i] != nil {
+			that.Peers[i].Close()
+		}
+	}
+
+}
+
 func newEtcd(stateDir string, etcdCpp unsafe.Pointer,
 	name string, initialPeerUrlsmap string,
 	leaderName string, hostIP string) error {
@@ -410,7 +430,7 @@ func newEtcd(stateDir string, etcdCpp unsafe.Pointer,
 	//	cfg.LogPkgLevels = "*=E" // TODO Deprecated , remove at some point
 	cfg.WalDir = walDir
 	// TO Remove before the release
-	cfg.Debug = false
+	cfg.Debug = true
 
 	if "" != name {
 		cfg.Name = name
@@ -467,6 +487,7 @@ func newEtcd(stateDir string, etcdCpp unsafe.Pointer,
 	case <-time.After(waitForStart * time.Second):
 		e.Server.Stop()
 		log.Println("Etcd failed to start in seconds, ", waitForStart, ", ", name)
+		closeOnFailure(e)
 		return fmt.Errorf("Etcd failed to start in %d seconds", waitForStart)
 	}
 	leader := (leaderName == name)

@@ -5396,16 +5396,19 @@ void MapDHandler::update_leaf(const LeafHostInfo& host_info) {
       case NodeRole::DbLeaf:
         if (sys_cat.isAggregator()) {
           mapd_lock_guard<mapd_shared_mutex> write_lock(sessions_mutex_);
+          if (!sessions_.empty()) {
+            for (auto sessions = sessions_.begin(); sessions_.end() != sessions;
+                 sessions++) {
+              const auto id = sessions->first;
+              const auto parent_session_info_ptr = sessions->second;
 
-          for (auto sessions = sessions_.begin(); sessions_.end() != sessions;
-               sessions++) {
-            const auto id = sessions->first;
-            const auto parent_session_info_ptr = sessions->second;
-
-            CHECK(parent_session_info_ptr);
-            leaf_aggregator_.updateLeaf(host_info, *parent_session_info_ptr);
+              CHECK(parent_session_info_ptr);
+              leaf_aggregator_.updateLeaf(host_info, *parent_session_info_ptr);
+            }
+          } else {
+            leaf_aggregator_.updateLeaf(host_info);
           }
-        };
+        }
         break;
       case NodeRole::String: {
         sys_cat.updateLeaf(host_info);

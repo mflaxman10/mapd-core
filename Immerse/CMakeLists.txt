@@ -5,7 +5,7 @@ externalproject_add(webserver
   PREFIX external
   CONFIGURE_COMMAND ""
   UPDATE_COMMAND ""
-  BUILD_COMMAND strip omnisci_web_server
+  BUILD_COMMAND strip omnisci_web_server || true
   INSTALL_COMMAND ""
   LOG_DOWNLOAD on
   BUILD_IN_SOURCE on

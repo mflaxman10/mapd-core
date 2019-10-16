@@ -583,6 +583,7 @@ class RenderProperty : public BaseRenderProperty {
     auto layout = getDataLayoutForAttribute(_dataPtr, _vboAttrName);
     auto vboType = bufToUse->getAttributeTypeGL(_vboAttrName, layout);
     auto typeToUse = vboType;
+    auto prevIsDecimal = isDecimal();
 
     _decimalExpScale = 0;
     if (!_flexibleType && (!_useScale || !hasScale)) {
@@ -605,7 +606,7 @@ class RenderProperty : public BaseRenderProperty {
       }
     }
 
-    if (!_inType || *_inType != *vboType) {
+    if (!_inType || *_inType != *vboType || prevIsDecimal != isDecimal()) {
       inchanged = true;
     }
     _inType = vboType;

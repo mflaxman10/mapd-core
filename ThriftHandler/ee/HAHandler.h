@@ -288,12 +288,14 @@ class HAHandler : public MapDIf {
   void get_license_claims(TLicenseInfo& _return,
                           const TSessionId& session,
                           const std::string& nonce) override;
-  // user-defined functions
+  // runtime extension functions
   void get_device_parameters(std::map<std::string, std::string>& _return,
                              const TSessionId& session) override;
-  void register_runtime_udf(
+
+  void register_runtime_extension_functions(
       const TSessionId& session,
-      const std::string& signatures,
+      const std::vector<TUserDefinedFunction>& udfs,
+      const std::vector<TUserDefinedTableFunction>& udtfs,
       const std::map<std::string, std::string>& device_ir_map) override;
 
   // end of sync block for MapDHandler and mapd.thrift

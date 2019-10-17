@@ -740,11 +740,13 @@ void HAHandler::get_device_parameters(std::map<std::string, std::string>& _retur
   mapd_handler_->get_device_parameters(_return, session);
 }
 
-void HAHandler::register_runtime_udf(
+void HAHandler::register_runtime_extension_functions(
     const TSessionId& session,
-    const std::string& signatures,
+    const std::vector<TUserDefinedFunction>& udfs,
+    const std::vector<TUserDefinedTableFunction>& udtfs,
     const std::map<std::string, std::string>& device_ir_map) {
-  mapd_handler_->register_runtime_udf(session, signatures, device_ir_map);
+  mapd_handler_->register_runtime_extension_functions(
+      session, udfs, udtfs, device_ir_map);
 }
 
 void HAHandler::sql_execute_df(TDataFrame& _return,

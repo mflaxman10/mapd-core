@@ -100,6 +100,7 @@ class Cluster : protected Etcd {
   void waitAllLeaves();
   bool checkAllLeaves();
   static std::string getHostip(const std::string& host_name);
+  static constexpr uint startup_timeout_sec = 30;
 
  protected:
   Cluster() {

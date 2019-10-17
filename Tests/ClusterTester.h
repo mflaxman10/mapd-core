@@ -48,10 +48,7 @@ class ClusterTester {
   // In percentage it is % 0.5, keep it low otherwise the execution
   // time gets excessive quickly
   static constexpr float failure_probability = 0.01;
-  static constexpr unsigned failed_count_max = 200;  // Limits the node fialure count
-  static constexpr unsigned leaf0_idx = 0;
-  static constexpr unsigned leaf1_idx = 1;
-  static constexpr unsigned leaf2_idx = 2;
+  static constexpr unsigned failed_count_max = 300;  // Limits the node fialure count
 
   bool should_fail();
 

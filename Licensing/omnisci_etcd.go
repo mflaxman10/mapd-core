@@ -27,14 +27,28 @@ import (
 	"go.etcd.io/etcd/pkg/types"
 )
 
+type CurrentMembers struct {
+	members      []*membership.Member
+	appliedIndex uint64
+}
+
 type OmnisciEtcd struct {
 	etcdServer         *embed.Etcd
 	etcdCpp            unsafe.Pointer
 	leaderName         string
 	name               string
 	initialPeerUrlsmap string
-	currentMembers     []*membership.Member
+	currentMembers     CurrentMembers
 	memberStarted      bool
+}
+
+func (that *CurrentMembers) isUpdated(member *membership.Member, appliedIndex uint64) bool {
+
+	savedMember := findServerMember(&that.members, member.Name)
+	if nil == savedMember || !arePeerUrlsEqual(savedMember, member) || that.appliedIndex != appliedIndex {
+		return true
+	}
+	return false
 }
 
 func (that *OmnisciEtcd) shutdown() error {
@@ -166,16 +180,16 @@ func (that *OmnisciEtcd) findNextAggregator() types.ID {
 func (that *OmnisciEtcd) getCurrentMemberURL(name string) *url.URL {
 	var returns url.URL
 
-	if nil == that.currentMembers {
-		that.updateCurrentMembers()
+	if nil == that.currentMembers.members {
+		that.currentMembers.getUpdatedMembers(that.etcdServer)
 	}
 
-	for i := 0; i < len(that.currentMembers); i++ {
-		if name == that.currentMembers[i].Name {
+	for i := 0; i < len(that.currentMembers.members); i++ {
+		if name == that.currentMembers.members[i].Name {
 			// Use the client advetise URL, because the peer url is updated
 			// during startup. This call chain is used at startup to
 			// detect the dynmic IP of the nodes
-			peerURLStr := that.currentMembers[i].ClientURLs[0]
+			peerURLStr := that.currentMembers.members[i].ClientURLs[0]
 			peerURL, _ := url.Parse(peerURLStr)
 			returns = *peerURL
 			break
@@ -227,6 +241,7 @@ func (that *OmnisciEtcd) notifyOnMemberUpdate() {
 		if that.etcdServer == nil {
 			break
 		}
+
 		updatedMembers := that.getUpdatedMembers()
 
 		if len(updatedMembers) > 0 && that.memberStarted {
@@ -248,11 +263,7 @@ func (that *OmnisciEtcd) notifyOnMemberUpdate() {
 				hostIPCstr := C.CString(host)
 
 				C.etcd_onMemberUpdate_thunk(that.etcdCpp, nameCStr, hostIPCstr, portCint)
-				// TODO The doc reads that you need to free it, but got
-				// compilation errors
-				// C.free(unsafe.Pointer(cs))
 			}
-			that.updateCurrentMembers()
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -268,38 +279,47 @@ func arePeerUrlsEqual(left *membership.Member, right *membership.Member) bool {
 	return returns
 }
 
-func (that *OmnisciEtcd) getUpdatedMembers() []*membership.Member {
-
+func (that *CurrentMembers) getUpdatedMembers(etcd *embed.Etcd) []*membership.Member {
 	returns := []*membership.Member{}
 
-	currentMembers := that.etcdServer.Server.Cluster().Members()
+	currentAppliedIndex := etcd.Server.AppliedIndex()
+	currentMembers := etcd.Server.Cluster().Members()
 
 	for i := 0; i < len(currentMembers); i++ {
 		currentMember := currentMembers[i]
-		savedMember := findServerMember(&that.currentMembers, (*currentMember).Name)
-		if nil == savedMember || !arePeerUrlsEqual(savedMember, currentMember) {
+		if that.isUpdated(currentMember, currentAppliedIndex) {
 			returns = append(returns, currentMember)
 		}
 	}
 
+	if len(returns) > 0 {
+		that.updateCurrentMembers(currentMembers, currentAppliedIndex)
+	}
+
 	return returns
+
 }
 
-func (that *OmnisciEtcd) updateCurrentMembers() {
-	that.currentMembers = []*membership.Member{}
+func (that *CurrentMembers) updateCurrentMembers(currentMembers []*membership.Member, currentAppliedIndex uint64) {
 
-	members := that.etcdServer.Server.Cluster().Members()
+	currentMembersClone := []*membership.Member{}
 
-	for i := 0; i < len(members); i++ {
-		m := members[i]
+	for i := 0; i < len(currentMembers); i++ {
+		m := currentMembers[i]
 		// TODO This is used to prevent a startup crash that is due to
 		// etcd not filling the url. It is hard to replicate and fix.
 		// Maybe the only solutions is to wait until the cluster is settled
 		// which can have other problems
 		if len(m.ClientURLs) > 0 {
-			that.currentMembers = append(that.currentMembers, (*m).Clone())
+			currentMembersClone = append(currentMembersClone, (*m).Clone())
 		}
 	}
+	that.members = currentMembersClone
+	that.appliedIndex = currentAppliedIndex
+}
+
+func (that *OmnisciEtcd) getUpdatedMembers() []*membership.Member {
+	return that.currentMembers.getUpdatedMembers(that.etcdServer)
 }
 
 var (
@@ -417,7 +437,8 @@ func closeOnFailure(that *embed.Etcd) {
 
 func newEtcd(stateDir string, etcdCpp unsafe.Pointer,
 	name string, initialPeerUrlsmap string,
-	leaderName string, hostIP string) error {
+	leaderName string, hostIP string,
+	startupTimeout uint) error {
 	if omniSciEtcd.etcdServer != nil {
 		return errors.New("etcd is already running")
 	}
@@ -480,7 +501,8 @@ func newEtcd(stateDir string, etcdCpp unsafe.Pointer,
 		return err
 	}
 
-	var waitForStart time.Duration = 30
+	var waitForStart = time.Duration(startupTimeout)
+
 	select {
 	case <-e.Server.ReadyNotify():
 		log.Println("Etcd ready: ", name+"="+cfg.LPUrls[0].String())
@@ -491,8 +513,9 @@ func newEtcd(stateDir string, etcdCpp unsafe.Pointer,
 		return fmt.Errorf("Etcd failed to start in %d seconds", waitForStart)
 	}
 	leader := (leaderName == name)
+
 	omniSciEtcd = OmnisciEtcd{e, etcdCpp, leaderName, name,
-		initialPeerUrlsmap, nil, false}
+		initialPeerUrlsmap, CurrentMembers{nil, e.Server.AppliedIndex()}, false}
 
 	if leader {
 		log.Println("Asking to Lead ", name)
@@ -511,10 +534,10 @@ func newEtcd(stateDir string, etcdCpp unsafe.Pointer,
 //export etcd_start
 func etcd_start(basePath string, leaderName string, etcdCpp unsafe.Pointer,
 	name string,
-	initialPeerUrlsmap string, hostIP string) bool {
+	initialPeerUrlsmap string, hostIP string, startupTimeout uint) bool {
 	var returns bool
 
-	var e = newEtcd(basePath, etcdCpp, name, initialPeerUrlsmap, leaderName, hostIP)
+	var e = newEtcd(basePath, etcdCpp, name, initialPeerUrlsmap, leaderName, hostIP, startupTimeout)
 
 	if nil == e {
 		go omniSciEtcd.notifyOnLeader()

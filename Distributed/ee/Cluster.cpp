@@ -121,7 +121,8 @@ bool Etcd::start(const std::string& base_path,
                             this,
                             name_str,
                             initial_peer_urlsmap_str,
-                            host_ip_str);
+                            host_ip_str,
+                            Cluster::startup_timeout_sec);
 
   return started;
 }

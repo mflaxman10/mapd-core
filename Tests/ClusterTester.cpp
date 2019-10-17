@@ -153,9 +153,7 @@ void ClusterTester::fail_randomly(const std::string& query) {
       }
     break_actives_loop:
 
-      if (failed_count < failed_count_max &&
-          (leaf0_idx == node_to_fail || leaf1_idx == node_to_fail ||
-           leaf2_idx == node_to_fail)) {  // TODO Enable for all nodes
+      if (failed_count < failed_count_max) {
         failed_count++;
         run_type cluster_to_fail = run_type(cluster_to_fail_i);
         std::cout << "Failing " << query << std::endl;
@@ -231,8 +229,10 @@ void ClusterTester::start_cluster(run_type cluster_index) {
   bool active = (main == cluster_index);
   start_node(cluster_index, 0, active);
   if (run_type::main == cluster_index) {
-    sleep(40);  // Make sure that this is bgger than, omnisci_etcd.go, newEtcd
-                // waitForStart = 30
+    // Make sure that this is bgger than,
+    // It checks for a defefcts that kepts the socket open on startup failure
+    // It prevented start of the node from then on
+    sleep(Cluster::startup_timeout_sec + 10);
   }
   start_node(cluster_index, 1, active);
   start_node(cluster_index, 2, active);

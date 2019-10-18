@@ -94,8 +94,35 @@ std::vector<std::string> getScaleInterpTypes(
 }
 
 bool isQuantitativeScale(const ScaleType type) {
-  return (type == ScaleType::kLinear || type == ScaleType::kLog ||
-          type == ScaleType::kPow || type == ScaleType::kSqrt);
+  switch (type) {
+    case ScaleType::kLinear:
+    case ScaleType::kLog:
+    case ScaleType::kPow:
+    case ScaleType::kSqrt:
+      return true;
+    case ScaleType::kQuantize:
+    case ScaleType::kThreshold:
+    case ScaleType::kOrdinal:
+    case ScaleType::kUndefined:
+      break;
+  }
+  return false;
+}
+
+bool isContinuousDomainScale(const ScaleType type) {
+  switch (type) {
+    case ScaleType::kLinear:
+    case ScaleType::kLog:
+    case ScaleType::kPow:
+    case ScaleType::kSqrt:
+    case ScaleType::kQuantize:
+    case ScaleType::kThreshold:
+      return true;
+    case ScaleType::kOrdinal:
+    case ScaleType::kUndefined:
+      break;
+  }
+  return false;
 }
 
 }  // namespace QueryRenderer

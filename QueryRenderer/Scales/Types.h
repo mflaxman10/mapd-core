@@ -84,6 +84,7 @@ std::vector<std::string> getScaleInterpTypes(
     const std::vector<ScaleInterpType>& interps = {});
 
 bool isQuantitativeScale(const ScaleType type);
+bool isContinuousDomainScale(const ScaleType type);
 
 class JSONLocation;
 

@@ -284,7 +284,7 @@ class ScaleRef : public BaseScaleRef {
     // reset the sort flag
     _sorted = false;
 
-    const bool isQuantScale = isQuantitativeScale(_scalePtr->getType());
+    const bool isDomainContinuous = isContinuousDomainScale(_scalePtr->getType());
     auto accumRender = _scalePtr->getAccumRender();
     const bool isPctAccum =
         accumRender && accumRender->getType() == AccumulatorType::kPct;
@@ -293,8 +293,8 @@ class ScaleRef : public BaseScaleRef {
       BaseScaleDomainRangeData* domainDataPtr = _scalePtr->getDomainData(true);
       const auto& theirDomainType = domainDataPtr->getTypeInfo();
       const auto& ourDomainType = typeid(DomainType);
-      if (force || (!isQuantScale && theirDomainType != ourDomainType) ||
-          (isQuantScale && !areTypesCompatible(theirDomainType, ourDomainType))) {
+      if (force || (!isDomainContinuous && theirDomainType != ourDomainType) ||
+          (isDomainContinuous && !areTypesCompatible(theirDomainType, ourDomainType))) {
         if ((uintDomain =
                  dynamic_cast<ScaleDomainRangeData<unsigned int>*>(domainDataPtr))) {
           ConvertDomainRangeData<DomainType, unsigned int>()(
@@ -337,8 +337,8 @@ class ScaleRef : public BaseScaleRef {
       const auto theirPctType = theirPctCat->getType();
       const auto ourPctType = TypeToQueryDataTypeSelector<DomainType>::getQueryDataType();
 
-      if (force || (!isQuantScale && theirPctType != ourPctType) ||
-          (isQuantScale && !areTypesCompatible(theirPctType, ourPctType))) {
+      if (force || (!isDomainContinuous && theirPctType != ourPctType) ||
+          (isDomainContinuous && !areTypesCompatible(theirPctType, ourPctType))) {
         if (!_pctCatValPtr) {
           _pctCatValPtr = std::make_unique<AnyDataType>();
         }

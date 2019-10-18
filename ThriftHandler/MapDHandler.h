@@ -525,8 +525,10 @@ class MapDHandler : public MapDIf {
   std::shared_ptr<Catalog_Namespace::SessionInfo> get_session_ptr(
       const TSessionId& session_id,
       bool check_license = true);
+  template <typename SESSION_MAP_LOCK>
   SessionMap::iterator get_session_it_unsafe(const TSessionId& session,
-                                             bool check_license = true);
+                                             SESSION_MAP_LOCK& lock,
+                                             bool check_license);
   static void value_to_thrift_column(const TargetValue& tv,
                                      const SQLTypeInfo& ti,
                                      TColumn& column);

@@ -756,6 +756,25 @@ func init() {
 	serversJSONParams = []string{"username", "password", "database"}
 }
 
+func getUploadDir(r *http.Request) string {
+	uploadDir := dataDir + "/mapd_import/"
+
+	sid := r.Header.Get("sessionid")
+	samlAuthCookie, samlAuthCookieErr := r.Cookie(samlAuthCookieName)
+	sessionIDCookie, sessionIDCookieErr := r.Cookie(thriftSessionCookieName)
+	if samlAuthCookieErr == nil && sessionIDCookieErr == nil && samlAuthCookie.Value == "true" && sessionIDCookie != nil {
+		sid = sessionIDCookie.Value
+	} else if len(r.FormValue("sessionid")) > 0 {
+		sid = r.FormValue("sessionid")
+	}
+
+	sessionIDSha256 := sha256.Sum256([]byte(filepath.Base(filepath.Clean(sid))))
+	sessionID := hex.EncodeToString(sessionIDSha256[:])
+	uploadDir = dataDir + "/mapd_import/" + sessionID + "/"
+
+	return uploadDir
+}
+
 func uploadHandler(rw http.ResponseWriter, r *http.Request) {
 	var (
 		status int
@@ -780,19 +799,7 @@ func uploadHandler(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	uploadDir := dataDir + "/mapd_import/"
-	sid := r.Header.Get("sessionid")
-	samlAuthCookie, samlAuthCookieErr := r.Cookie(samlAuthCookieName)
-	sessionIDCookie, sessionIDCookieErr := r.Cookie(thriftSessionCookieName)
-	if samlAuthCookieErr == nil && sessionIDCookieErr == nil && samlAuthCookie.Value == "true" && sessionIDCookie != nil {
-		sid = sessionIDCookie.Value
-	} else if len(r.FormValue("sessionid")) > 0 {
-		sid = r.FormValue("sessionid")
-	}
-
-	sessionIDSha256 := sha256.Sum256([]byte(filepath.Base(filepath.Clean(sid))))
-	sessionID := hex.EncodeToString(sessionIDSha256[:])
-	uploadDir = dataDir + "/mapd_import/" + sessionID + "/"
+	uploadDir := getUploadDir(r)
 
 	for _, fhs := range r.MultipartForm.File {
 		for _, fh := range fhs {
@@ -801,7 +808,7 @@ func uploadHandler(rw http.ResponseWriter, r *http.Request) {
 				status = http.StatusInternalServerError
 				return
 			}
-			err = os.MkdirAll(uploadDir, 0755)
+			err = os.MkdirAll(uploadDir, 0700)
 			if err != nil {
 				status = http.StatusInternalServerError
 				return
@@ -985,7 +992,7 @@ func samlPostHandler(rw http.ResponseWriter, r *http.Request) {
 
 	if r.Method == "POST" {
 		var sessionToken string
-		// Some IdPs add new lines to the base64 SAMLResponse so we must replace those. 
+		// Some IdPs add new lines to the base64 SAMLResponse so we must replace those.
 		replacer := strings.NewReplacer("\n", "", "\r", "")
 		b64ResponseXML := r.FormValue("SAMLResponse")
 		b64CleanedXML := replacer.Replace(b64ResponseXML)
@@ -1630,54 +1637,73 @@ func serversHandler(rw http.ResponseWriter, r *http.Request) {
 	rw.Write(jj)
 }
 
-type dataCatalogManifest struct {
-	Filename     string    `json:"filename"`
-	AbsolutePath string    `json:"absolutePath"`
-	ByteCount    int64     `json:"byteCount"`
-	RowCount     int64     `json:"rowCount"`
-	ColumnCount  int64     `json:"columnCount"`
-	LastUpdate   time.Time `json:"lastUpdate"`
-	HasGeo       bool      `json:"hasGeo"`
-	ImageData    string    `json:"imageData"`
+func dataCatalogHandler(rw http.ResponseWriter, r *http.Request) {
+	// Don't allow directory listings
+	if strings.HasSuffix(r.RequestURI, "/") {
+		http.Error(rw, "File not found", http.StatusNotFound)
+		return
+	}
+
+	if strings.HasSuffix(r.RequestURI, "/manifest.json") {
+		rw.Header().Del("Cache-Control")
+		rw.Header().Add("Cache-Control", "no-cache, no-store, must-revalidate")
+	} else {
+		rw.Header().Del("Cache-Control")
+		rw.Header().Add("Cache-Control", "max-age=31536000")
+	}
+
+	h := http.StripPrefix("/data-catalog/", http.FileServer(http.Dir(dataCatalogDir)))
+	h.ServeHTTP(rw, r)
 }
 
-func dataCatalogHandler(rw http.ResponseWriter, r *http.Request) {
-	manifestFile, err := ioutil.ReadFile(filepath.Join(dataCatalogDir, "manifest.json"))
-
-	if err != nil {
-		rw.WriteHeader(http.StatusNotFound)
-		return
-	}
-	
-	var manifestJSON []dataCatalogManifest
-
-	err = json.Unmarshal(manifestFile, &manifestJSON)
-
-	if err != nil {
-		http.Error(rw, "Error parsing Data Catalog manifest", http.StatusInternalServerError)
+func dataCatalogUploadHandler(rw http.ResponseWriter, r *http.Request) {
+	if readOnly {
+		http.Error(rw, "Uploads disabled: server running in read-only mode", http.StatusUnauthorized)
 		return
 	}
 
-	for i := range manifestJSON {
-		absolutePath, err := filepath.Abs(filepath.Join(dataCatalogDir, manifestJSON[i].Filename))
+	filename := filepath.Clean(r.FormValue("filename"))
 
-		if err != nil {
-			http.Error(rw, "Couldn't make absolute path for file in Data Catalog manifest", http.StatusInternalServerError)
-			return
-		}
-
-		manifestJSON[i].AbsolutePath = absolutePath
-	}
-
-	response, err := json.Marshal(manifestJSON)
-
-	if err != nil {
-		http.Error(rw, "Error serializing Data Catalog manifest", http.StatusInternalServerError)
+	if len(filename) == 0 {
+		http.Error(rw, "Filename cannot be empty", http.StatusBadRequest)
 		return
 	}
 
-	rw.Header().Set("Content-Type", "application/json")
-	rw.Write(response)
+	if strings.HasPrefix(filename, "..") || strings.HasPrefix(filename, "/") {
+		http.Error(rw, "Invalid file path: "+filename, http.StatusBadRequest)
+		return
+	}
+
+	absDataCatalogDir, _ := filepath.Abs(dataCatalogDir)
+	sourceFile, err := filepath.Abs(filepath.Join(dataCatalogDir, filename))
+	if err != nil || !strings.HasPrefix(sourceFile, absDataCatalogDir) {
+		http.Error(rw, "Couldn't find file in data catalog: "+filename, http.StatusInternalServerError)
+		return
+	}
+
+	_, err = os.Stat(sourceFile)
+	if err != nil {
+		http.Error(rw, "Couldn't find file in data catalog: "+filename, http.StatusInternalServerError)
+		return
+	}
+
+	uploadDir := getUploadDir(r)
+	destFile := filepath.Join(uploadDir, filename)
+
+	// Ignore errors - we don't care if this fails (most often, the file won't exist)
+	os.Remove(destFile)
+
+	err = os.MkdirAll(uploadDir, 0700)
+	if err != nil {
+		http.Error(rw, "Couldn't make upload directory: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	err = os.Symlink(sourceFile, destFile)
+	if err != nil {
+		http.Error(rw, "Couldn't link data catalog file: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
 }
 
 func versionHandler(rw http.ResponseWriter, r *http.Request) {
@@ -1694,7 +1720,7 @@ func versionHandler(rw http.ResponseWriter, r *http.Request) {
 
 func main() {
 	if _, err := os.Stat(dataDir + "/mapd_log/"); os.IsNotExist(err) {
-		os.MkdirAll(dataDir+"/mapd_log/", 0755)
+		os.MkdirAll(dataDir+"/mapd_log/", 0750)
 	}
 	lf, err := os.OpenFile(dataDir+"/mapd_log/"+getLogName("ALL"), os.O_WRONLY|os.O_CREATE, 0644)
 	if err != nil {
@@ -1737,7 +1763,8 @@ func main() {
 	mux.HandleFunc("/upload", uploadHandler)
 	mux.HandleFunc("/downloads/", downloadsHandler)
 	mux.HandleFunc("/deleteUpload", deleteUploadHandler)
-	mux.HandleFunc("/data-catalog", dataCatalogHandler)
+	mux.HandleFunc("/data-catalog/", dataCatalogHandler)
+	mux.HandleFunc("/data-catalog-upload", dataCatalogUploadHandler)
 	mux.HandleFunc("/servers.json", serversHandler)
 	mux.HandleFunc("/", thriftOrFrontendHandler)
 	mux.HandleFunc("/beta/", betaOrRedirectFrontendHandler)

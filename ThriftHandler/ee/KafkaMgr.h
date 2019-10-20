@@ -35,7 +35,7 @@ static constexpr int32_t MSG_SET_LICENSE_KEY{13};
 
 #define K_UUID "UUID"
 #define K_MSG_TYPE "MSG_TYPE"
-#define K_SESSION_ID "SESSION_ID"
+#define K_PUBLIC_SESSION_ID "PUBLIC_SESSION_ID"
 #define K_DB_NAME "DB_NAME"
 #define K_USER_NAME "USER_NAME"
 #define K_QUERY "QUERY"

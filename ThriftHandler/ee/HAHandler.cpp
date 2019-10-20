@@ -140,12 +140,13 @@ rapidjson::Document HAHandler::getDocument(const int32_t msg_type,
   d.SetObject();
   addString(d, K_UUID, uuid);
   d.AddMember(K_MSG_TYPE, msg_type, d.GetAllocator());
-  addString(d, K_SESSION_ID, session);
   Catalog_Namespace::SessionInfo session_info = mapd_handler_->get_session_copy(session);
+  addString(d, K_PUBLIC_SESSION_ID, session_info.get_public_session_id());
   addString(d, K_DB_NAME, session_info.getCatalog().getCurrentDB().dbName);
   addString(d, K_USER_NAME, session_info.get_currentUser().userName);
   return d;
 }
+
 void HAHandler::krb5_connect(TKrb5Session& session,
                              const std::string& token,
                              const std::string& dbname) {
@@ -689,14 +690,13 @@ void HAHandler::set_license_key(TLicenseInfo& _return,
         mapd_handler_->get_session_copy(session);
     addString(d, K_DB_NAME, session_info.getCatalog().getCurrentDB().dbName);
     addString(d, K_USER_NAME, session_info.get_currentUser().userName);
+    addString(d, K_PUBLIC_SESSION_ID, session_info.get_public_session_id());
   }
 
   const auto uuid_str = getUUID();
 
   addString(d, K_UUID, uuid_str);
   d.AddMember(K_MSG_TYPE, MSG_SET_LICENSE_KEY, d.GetAllocator());
-  addString(d, K_SESSION_ID, session);
-
   addString(d, K_LICENSE_KEY, key);
 
   const auto t = serializeJson(d);

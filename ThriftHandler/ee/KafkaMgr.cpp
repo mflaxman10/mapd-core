@@ -136,13 +136,19 @@ bool KafkaMgr::send_message_confirm_local_receipt(const std::string uuid,
                          &uuid,
                          NULL);
 
+  const size_t message_limit = 128;
+  // "2" here stands for "'"{" and "}" which we replace in logs with "{" and "...}"
+  auto msg_print_size =
+      (msg.size() >= message_limit + 2) ? message_limit : msg.size() - 2;
   if (resp != RdKafka::ERR_NO_ERROR) {
     LOG(ERROR) << " Produce failed: " << RdKafka::err2str(resp);
     LOG(ERROR) << " Failed message " << uuid << " (" << msg.size() << " bytes)";
-    LOG(ERROR) << " First 100 chars " << msg.substr(0, 100);
+    LOG(ERROR) << " First " << msg_print_size << " chars {"
+               << msg.substr(1, msg_print_size) << "...}";
   } else {
     LOG(INFO) << " Produced message " << uuid << " (" << msg.size() << " bytes)"
-              << " First 100 chars " << msg.substr(0, 100);
+              << " First " << msg_print_size << " chars {"
+              << msg.substr(1, msg_print_size) << "...}";
   }
   producer_->poll(0);
 

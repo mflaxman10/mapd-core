@@ -1,90 +1,40 @@
-#ifndef GFXDRIVER_GL_STATE_GLBINDSTATE_H_
-#define GFXDRIVER_GL_STATE_GLBINDSTATE_H_
+#pragma once
 
-#include "../Resources/Enums.h"
-#include "../Resources/Types.h"
-#include "../Types.h"
+#include <unordered_map>
+
+#include "GfxDriver/Drivers/GL/Resources/Enums.h"
+#include "GfxDriver/Drivers/GL/Resources/Types.h"
+#include "GfxDriver/Drivers/GL/Types.h"
 
 namespace GfxDriver {
 namespace GL {
 
-// TODO (scb): Once all Resource destruction is explicitly managed through
-// ResourceManager, these need to be converted to raw pointers, with the Destroy* methods
-// in ResourceManager being responsible for unbinding and NULLing bound objects before
-// destroying them.
-
 class GLBindState {
  public:
-  const Texture2d* boundTex2d;
-  const Texture2dArray* boundTex2dArray;
-  const Buffer* boundVbo;
-  const Framebuffer* boundFbo;
-  const Shader* boundShader;
-  const GLVertexArray* boundVao;
-  const Buffer* boundReadPbo;
-  const Buffer* boundWritePbo;
-  const Buffer* boundUbo;
-  const Buffer* boundIbo;
-  const Buffer* boundIndirectBuffer;
-  const Buffer* boundSsbo;
+  const Framebuffer* bound_fbo_;
+  const Shader* bound_shader_;
+  const GLVertexArray* bound_vao_;
+  const Buffer* bound_write_pbo_;
+  const Buffer* bound_indirect_buffer_;
+  std::unordered_map<uint32_t, const Buffer*> bound_ubos_;
+  std::unordered_map<uint32_t, const Buffer*> bound_ssbos_;
 
   ~GLBindState() = default;
 
-  void unbindAllTextureResources();
-  void bindTexture2d(const Texture2d* texRsrc);
-  void bindTexture2dArray(const Texture2dArray* texArrayRsrc);
-  void bindVertexBuffer(const Buffer* vboRsrc);
-  void bindFramebuffer(const Framebuffer* fbRsrc);
-  void bindShader(const Shader* shaderRsrc);
-  void bindVertexArray(const GLVertexArray* vaoRsrc);
-  void bindReadPixelBuffer(const Buffer* pboRsrc);
-  void bindWritePixelBuffer(const Buffer* pboRsrc);
-  void bindUniformBuffer(const Buffer* uboRsrc);
-  void bindIndexBuffer(const Buffer* iboRsrc);
-  void bindIndirectDrawBuffer(const Buffer* indirectRsrc);
-  void bindShaderStorageBuffer(const Buffer* ssboRsrc);
-
-  const Texture2d* getBoundTexture2d() const;
-  bool hasBoundTexture2d() const;
-
-  const Texture2dArray* getBoundTexture2dArray() const;
-  bool hasBoundTexture2dArray() const;
-
-  const Buffer* getBoundVertexBuffer() const;
-  bool hasBoundVertexBuffer() const;
+  void bindFramebuffer(const Framebuffer* fbo);
+  void bindShader(const Shader* shader);
+  void bindVertexArray(const GLVertexArray* vao);
+  void bindWritePixelBuffer(const Buffer* pbo);
+  void bindIndirectDrawBuffer(const Buffer* indirect_buffer);
+  void bindUniformBuffer(const uint32_t binding, const Buffer* ubo);
+  void bindShaderStorageBuffer(const uint32_t binding, const Buffer* ssbo);
 
   const Framebuffer* getBoundFramebuffer() const;
-  bool hasBoundFramebuffer() const;
-
   const Shader* getBoundShader() const;
-  bool hasBoundShader() const;
-
   const GLVertexArray* getBoundVertexArray() const;
-  bool hasBoundVertexArray() const;
-
-  const Buffer* getBoundReadPixelBuffer() const;
-  bool hasBoundReadPixelBuffer() const;
-
   const Buffer* getBoundWritePixelBuffer() const;
-  bool hasBoundWritePixelBuffer() const;
-
-  const Buffer* getBoundUniformBuffer() const;
-  bool hasBoundUniformBuffer() const;
-
-  const Buffer* getBoundIndexBuffer() const;
-  bool hasBoundIndexBuffer() const;
-
-  const Buffer* getBoundIndirectDrawBuffer() const;
-  bool hasBoundIndirectDrawBuffer() const;
-
   const Buffer* getBoundIndirectDrawVertexBuffer() const;
-  bool hasBoundIndirectDrawVertexBuffer() const;
-
   const Buffer* getBoundIndirectDrawIndexBuffer() const;
-  bool hasBoundIndirectDrawIndexBuffer() const;
-
-  const Buffer* getBoundShaderStorageBuffer() const;
-  bool hasBoundShaderStorageBuffer() const;
 
  private:
   GLBindState();
@@ -94,5 +44,3 @@ class GLBindState {
 
 }  // namespace GL
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_GL_STATE_GLBINDSTATE_H_

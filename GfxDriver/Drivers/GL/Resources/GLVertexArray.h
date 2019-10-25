@@ -20,9 +20,11 @@ class GLVertexArray : public Resource {
   explicit GLVertexArray(const DeviceContext& device_ctx);
   explicit GLVertexArray(
       const DeviceContext& device_ctx,
+      const Material& material,
       const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
       GLIndexBuffer* ibo = nullptr);
   explicit GLVertexArray(const DeviceContext& device_ctx,
+                         const Material& material,
                          const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
                          const VboLayoutAttrToShaderAttrMap& instances_attr_map,
                          const uint32_t num_instances_per_attr = 1,
@@ -96,23 +98,16 @@ class GLVertexArray : public Resource {
   void makeEmpty() final;
   void clearCaches();
 
-  void setVboLayoutAttrs(const Shader& shader,
+  void setVboLayoutAttrs(const Material& material,
                          const VboAndLayoutPair& vbo_layout,
                          const VboAttrToShaderAttrList& attr_pairs,
                          const uint32_t num_instances_per_attr = 0);
 
-  std::tuple<const Shader*, gl::GLint, gl::GLint, gl::GLint> preInitialize();
+  std::tuple<gl::GLint, gl::GLint, gl::GLint> preInitialize();
   void postInitialize(GLIndexBuffer* ibo,
                       gl::GLint curr_vao,
                       gl::GLint curr_vbo,
                       gl::GLint curr_ibo);
-
-  void initialize(const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-                  GLIndexBuffer* ibo);
-  void initialize(const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
-                  const VboLayoutAttrToShaderAttrMap& instances_attr_map,
-                  const uint32_t num_instances_per_attr,
-                  GLIndexBuffer* instanced_ibo);
 
   void addVertexBuffer(GLVertexBuffer* vbo,
                        const GLBufferLayoutShPtr& layout,

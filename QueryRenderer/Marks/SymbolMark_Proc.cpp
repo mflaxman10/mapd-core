@@ -695,7 +695,8 @@ void SymbolMark_Proc::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
 
   gpuData.fillPrimitiveAssemblies.clear();
   gpuData.fillPrimitiveAssemblies.push_back(
-      gpuData.getResourceManager().createPrimitiveAssembly("SymbolMark_Proc", attrMap));
+      gpuData.getResourceManager().createPrimitiveAssembly(
+          "SymbolMark_Proc", *gpuData.fillMaterials[0], attrMap));
 }
 
 void SymbolMark_Proc::_bindUniformProperties(const GfxDriver::DeviceContext& device_ctx,
@@ -770,7 +771,7 @@ bool SymbolMark_Proc::draw(const GfxDriver::DeviceContext& deviceContext,
 #endif
   auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
 
-  glContext->bindMaterial(markGpuData.fillMaterials[0]);
+  glContext->bindMaterial(markGpuData.fillMaterials[0].get());
   markGpuData.fillPrimitiveAssemblies[0]->bindGLVertexArray();
 
   _bindUniformProperties(deviceContext, *markGpuData.fillMaterials[0]);
@@ -796,12 +797,13 @@ bool SymbolMark_Proc::draw(const GfxDriver::DeviceContext& deviceContext,
   bool do_std_blend = _doStandardBlend();
   const auto currBlendEqRGB = glContext->getAttr<GLenum>(GL_BLEND_EQUATION_RGB);
   const auto currBlendEqAlpha = glContext->getAttr<GLenum>(GL_BLEND_EQUATION_ALPHA);
-  ScopeGuard const blendScopeGuard =
+  ScopeGuard const unbind_and_disable =
       [glContext, do_std_blend, currBlendEqRGB, currBlendEqAlpha] {
         glContext->disable(GL_PROGRAM_POINT_SIZE);
         if (!do_std_blend) {
           glContext->setBlendEquationSeparate(currBlendEqRGB, currBlendEqAlpha);
         }
+        glContext->bindMaterial(nullptr);
       };
 
   if (!do_std_blend) {

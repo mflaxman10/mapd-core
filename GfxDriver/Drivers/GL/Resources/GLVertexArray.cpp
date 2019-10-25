@@ -1,10 +1,11 @@
-#include "GLVertexArray.h"
-#include "../GLResourceManager.h"
-#include "../OpenGLContext.h"
-#include "GLIndexBuffer.h"
-#include "GLVertexBuffer.h"
+#include "GfxDriver/Drivers/GL/Resources/GLVertexArray.h"
 
-#include "Utils.h"
+#include "GfxDriver/Drivers/GL/GLResourceManager.h"
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Drivers/GL/Resources/GLIndexBuffer.h"
+#include "GfxDriver/Drivers/GL/Resources/GLVertexBuffer.h"
+#include "GfxDriver/Drivers/GL/Resources/Utils.h"
+#include "GfxDriver/Pipeline/Material.h"
 
 using namespace gl;
 
@@ -21,20 +22,34 @@ GLVertexArray::GLVertexArray(const DeviceContext& device_ctx)
 
 GLVertexArray::GLVertexArray(
     const DeviceContext& device_ctx,
+    const Material& material,
     const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
     GLIndexBuffer* ibo)
     : GLVertexArray(device_ctx) {
-  initialize(vbo_layout_attr_to_shader_attr_map, ibo);
+  auto [curr_vao, curr_vbo, curr_ibo] = preInitialize();
+  for (auto& item : vbo_layout_attr_to_shader_attr_map) {
+    setVboLayoutAttrs(material, item.first, item.second);
+  }
+  postInitialize(ibo, curr_vao, curr_vbo, curr_ibo);
+  clearDirtyFlag();
 }
 
 GLVertexArray::GLVertexArray(const DeviceContext& device_ctx,
+                             const Material& material,
                              const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
                              const VboLayoutAttrToShaderAttrMap& instances_attr_map,
                              const uint32_t num_instances_per_attr,
                              GLIndexBuffer* instanced_ibo)
     : GLVertexArray(device_ctx) {
-  initialize(
-      instanced_attr_map, instances_attr_map, num_instances_per_attr, instanced_ibo);
+  auto [curr_vao, curr_vbo, curr_ibo] = preInitialize();
+  for (auto& item : instanced_attr_map) {
+    setVboLayoutAttrs(material, item.first, item.second);
+  }
+  for (auto& item : instances_attr_map) {
+    setVboLayoutAttrs(material, item.first, item.second, num_instances_per_attr);
+  }
+  postInitialize(instanced_ibo, curr_vao, curr_vbo, curr_ibo);
+  clearDirtyFlag();
 }
 
 GLVertexArray::~GLVertexArray() {
@@ -45,9 +60,6 @@ void GLVertexArray::initResource() {
   if (!vao_) {
     MAPD_CHECK_GL_ERROR(glGenVertexArrays(1, &vao_));
   }
-
-  // NOTE: not setting usable yet. It should be set as usable
-  // when vertex attributes are added/enabled.
 }
 
 void GLVertexArray::cleanupResourceBase() {
@@ -198,7 +210,7 @@ uint32_t GLVertexArray::numIndices() const {
   return (bound_ibo_ ? bound_ibo_->numItems() : 0);
 }
 
-void GLVertexArray::setVboLayoutAttrs(const Shader& shader,
+void GLVertexArray::setVboLayoutAttrs(const Material& material,
                                       const VboAndLayoutPair& vbo_layout,
                                       const VboAttrToShaderAttrList& attr_pairs,
                                       const uint32_t num_instances_per_attr) {
@@ -215,15 +227,18 @@ void GLVertexArray::setVboLayoutAttrs(const Shader& shader,
     layout = vbo->getBufferLayoutAtIndex(0);
   }
 
+  auto shader = material.getMaterialShader();
+  CHECK(shader);
+
   if (!attr_pairs.size()) {
     // going to attempt to add all attributes in the vbo's layout and
     // assuming that the name of the vbo attribute is the same name/type
     // as the vertex attr in the shader.
-    vbo->_bindToShaderInternal(shader, layout, "", "", num_instances_per_attr);
+    vbo->_bindToShaderInternal(*shader, layout, "", "", num_instances_per_attr);
   } else {
     for (auto& attr_pair : attr_pairs) {
       vbo->_bindToShaderInternal(
-          shader, layout, attr_pair.first, attr_pair.second, num_instances_per_attr);
+          *shader, layout, attr_pair.first, attr_pair.second, num_instances_per_attr);
     }
   }
 
@@ -233,13 +248,7 @@ void GLVertexArray::setVboLayoutAttrs(const Shader& shader,
   bound_vbo_.second = layout;
 }
 
-std::tuple<const Shader*, GLint, GLint, GLint> GLVertexArray::preInitialize() {
-  auto shader = getOpenGLContext(this).getBoundShader();
-  RUNTIME_EX_ASSERT(shader,
-                    "Cannot initialize vertex array object. A shader needs to be bound "
-                    "to the renderer for vertex "
-                    "array initialization.");
-
+std::tuple<GLint, GLint, GLint> GLVertexArray::preInitialize() {
   clearCaches();
 
   GLint curr_vao, curr_vbo, curr_ibo;
@@ -249,7 +258,7 @@ std::tuple<const Shader*, GLint, GLint, GLint> GLVertexArray::preInitialize() {
 
   MAPD_CHECK_GL_ERROR(glBindVertexArray(vao_));
 
-  return std::make_tuple(shader, curr_vao, curr_vbo, curr_ibo);
+  return std::make_tuple(curr_vao, curr_vbo, curr_ibo);
 }
 
 void GLVertexArray::postInitialize(GLIndexBuffer* ibo,
@@ -269,45 +278,6 @@ void GLVertexArray::postInitialize(GLIndexBuffer* ibo,
   MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, curr_ibo));
 
   setUsable();
-}
-
-void GLVertexArray::initialize(
-    const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-    GLIndexBuffer* ibo) {
-  auto pre_init_data = preInitialize();
-  auto shader = std::get<0>(pre_init_data);
-
-  for (auto& item : vbo_layout_attr_to_shader_attr_map) {
-    setVboLayoutAttrs(*shader, item.first, item.second);
-  }
-
-  postInitialize(ibo,
-                 std::get<1>(pre_init_data),
-                 std::get<2>(pre_init_data),
-                 std::get<3>(pre_init_data));
-  clearDirtyFlag();
-}
-
-void GLVertexArray::initialize(const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
-                               const VboLayoutAttrToShaderAttrMap& instances_attr_map,
-                               const uint32_t num_instances_per_attr,
-                               GLIndexBuffer* instanced_ibo) {
-  auto pre_init_data = preInitialize();
-  auto shader = std::get<0>(pre_init_data);
-
-  for (auto& item : instanced_attr_map) {
-    setVboLayoutAttrs(*shader, item.first, item.second);
-  }
-
-  for (auto& item : instances_attr_map) {
-    setVboLayoutAttrs(*shader, item.first, item.second, num_instances_per_attr);
-  }
-
-  postInitialize(instanced_ibo,
-                 std::get<1>(pre_init_data),
-                 std::get<2>(pre_init_data),
-                 std::get<3>(pre_init_data));
-  clearDirtyFlag();
 }
 
 void GLVertexArray::addVertexBuffer(GLVertexBuffer* vbo,

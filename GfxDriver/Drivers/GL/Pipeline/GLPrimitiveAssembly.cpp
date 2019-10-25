@@ -10,6 +10,7 @@ namespace GL {
 GLPrimitiveAssembly::GLPrimitiveAssembly(
     const DeviceContext& device_ctx,
     const std::string& resource_tracking_string,
+    const Material& material,
     const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
     Buffer* ibo)
     : device_ctx_(device_ctx) {
@@ -18,7 +19,7 @@ GLPrimitiveAssembly::GLPrimitiveAssembly(
   CHECK(ibo == nullptr || ibo->getType() == BufferType::kIndexBuffer);
   auto gl_ibo = static_cast<GLIndexBuffer*>(ibo);
   vertex_array_ = gl_rsrc_mgr.createVertexArray(
-      resource_tracking_string, vbo_layout_attr_to_shader_attr_map, gl_ibo);
+      resource_tracking_string, material, vbo_layout_attr_to_shader_attr_map, gl_ibo);
 #if DEBUG_LOG_VAO_LIFETIME
   LOG(INFO) << "DEBUG: GPU " << device_ctx_.getGpuId() << ": created VAO "
             << vertex_array_->getResourceHandle() << " for '" << resource_tracking_string
@@ -39,6 +40,7 @@ GLPrimitiveAssembly::GLPrimitiveAssembly(
 GLPrimitiveAssembly::GLPrimitiveAssembly(
     const DeviceContext& device_ctx,
     const std::string& resource_tracking_string,
+    const Material& material,
     const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
     const VboLayoutAttrToShaderAttrMap& instances_attr_map,
     const uint32_t num_instances_per_attr,
@@ -49,6 +51,7 @@ GLPrimitiveAssembly::GLPrimitiveAssembly(
   CHECK(instanced_ibo == nullptr || instanced_ibo->getType() == BufferType::kIndexBuffer);
   auto gl_instanced_ibo = static_cast<GLIndexBuffer*>(instanced_ibo);
   vertex_array_ = glResourceMgr.createInstancingVertexArray(resource_tracking_string,
+                                                            material,
                                                             instanced_attr_map,
                                                             instances_attr_map,
                                                             num_instances_per_attr,
@@ -115,6 +118,8 @@ void GLPrimitiveAssembly::markDirty() const {
 
 void GLPrimitiveAssembly::bindGLVertexArray() {
   CHECK(vertex_array_);
+  CHECK(vertex_array_->isUsable());
+  vertex_array_->validateBuffers();
   OpenGLContext::getGLFromDevice(device_ctx_)->bindVertexArray(vertex_array_);
 }
 

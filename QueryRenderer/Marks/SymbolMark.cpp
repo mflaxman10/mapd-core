@@ -862,7 +862,6 @@ void SymbolMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap, instancedAttrMap;
   auto& rsrcMgr = gpuData.getResourceManager();
   auto gpuId = gpuData.getGpuId();
-  auto glContext = OpenGLContext::getGLFromDevice(gpuData.getDeviceContext());
 
   buildInstancedGeomData(rsrcMgr,
                          gpuData.instancedGeomVboPtr,
@@ -915,6 +914,7 @@ void SymbolMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
 
     gpuData.fillPrimitiveAssemblies[0] =
         gpuData.getResourceManager().createPrimitiveAssembly("SymbolMark (Fill 0)",
+                                                             *gpuData.fillMaterials[0],
                                                              instancedAttrMap,
                                                              attrMap,
                                                              1,
@@ -926,9 +926,9 @@ void SymbolMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
         {{gpuData.instancedGeomVboPtr,
           gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
          {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
-    glContext->bindMaterial(gpuData.fillMaterials[0]);
     gpuData.fillPrimitiveAssemblies[0] =
         gpuData.getResourceManager().createPrimitiveAssembly("SymbolMark (Fill 0)",
+                                                             *gpuData.fillMaterials[0],
                                                              instancedAttrMap,
                                                              attrMap,
                                                              1,
@@ -938,10 +938,10 @@ void SymbolMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
                           gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
                          {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
     for (size_t i = 1; i < gpuData.fillMaterials.size(); ++i) {
-      glContext->bindMaterial(gpuData.fillMaterials[i]);
       gpuData.fillPrimitiveAssemblies[i] =
           gpuData.getResourceManager().createPrimitiveAssembly(
               "SymbolMark (Fill " + std::to_string(i) + ")",
+              *gpuData.fillMaterials[i],
               instancedAttrMap,
               attrMap,
               1,
@@ -968,7 +968,7 @@ void SymbolMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
   VboLayoutAttrToShaderAttrMap attrMap, instancedAttrMap;
   auto& rsrcMgr = gpuData.getResourceManager();
   auto gpuId = gpuData.getGpuId();
-  auto glContext = OpenGLContext::getGLFromDevice(gpuData.getDeviceContext());
+
   buildInstancedGeomData(rsrcMgr,
                          gpuData.instancedGeomVboPtr,
                          gpuData.instancedGeomIboPtr,
@@ -1021,6 +1021,7 @@ void SymbolMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
       gpuData.strokePrimitiveAssemblies[0] =
           gpuData.getResourceManager().createPrimitiveAssembly(
               "SymbolMark (Stroke 0)",
+              *gpuData.strokeMaterials[0],
               instancedAttrMap,
               attrMap,
               1,
@@ -1031,7 +1032,11 @@ void SymbolMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
                            {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
       gpuData.strokePrimitiveAssemblies[0] =
           gpuData.getResourceManager().createPrimitiveAssembly(
-              "SymbolMark (Stroke 0)", instancedAttrMap, attrMap, 1);
+              "SymbolMark (Stroke 0)",
+              *gpuData.strokeMaterials[0],
+              instancedAttrMap,
+              attrMap,
+              1);
     }
   } else if (gpuData.strokeMaterials.size() == 2) {
     // The circle will be the first shader
@@ -1039,9 +1044,9 @@ void SymbolMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
         {{gpuData.instancedGeomVboPtr,
           gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
          {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
-    glContext->bindMaterial(gpuData.strokeMaterials[0]);
     gpuData.strokePrimitiveAssemblies[0] =
         gpuData.getResourceManager().createPrimitiveAssembly("SymbolMark (Stroke 0)",
+                                                             *gpuData.strokeMaterials[0],
                                                              instancedAttrMap,
                                                              attrMap,
                                                              1,
@@ -1050,10 +1055,12 @@ void SymbolMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
     instancedAttrMap = {{{gpuData.instancedGeomVboPtr,
                           gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
                          {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
-    glContext->bindMaterial(gpuData.strokeMaterials[1]);
     gpuData.strokePrimitiveAssemblies[1] =
-        gpuData.getResourceManager().createPrimitiveAssembly(
-            "SymbolMark (Stroke 1)", instancedAttrMap, attrMap, 1);
+        gpuData.getResourceManager().createPrimitiveAssembly("SymbolMark (Stroke 1)",
+                                                             *gpuData.strokeMaterials[1],
+                                                             instancedAttrMap,
+                                                             attrMap,
+                                                             1);
   }
   CHECK(!gpuData.strokePrimitiveAssemblies.empty());
 }
@@ -1156,11 +1163,13 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
   const auto currClearDepth = glContext->getAttr<float>(GL_DEPTH_CLEAR_VALUE);
   const auto currDepthFunc = glContext->getAttr<GLenum>(GL_DEPTH_FUNC);
 
-  ScopeGuard const depthtestScopeGuard =
+  ScopeGuard const unbind_and_disable =
       [glContext, currEnableDepth, currDepthFunc, currClearDepth] {
         glContext->setEnabled(GL_DEPTH_TEST, currEnableDepth);
         glContext->setDepthFunc(currDepthFunc);
         glContext->setClearDepth(currClearDepth);
+        glContext->bindMaterial(nullptr);
+        glContext->bindVertexArray(nullptr);
       };
 
   glContext->enable(GL_DEPTH_TEST);
@@ -1173,7 +1182,7 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
     CHECK(!markGpuData.fillPrimitiveAssemblies.empty());
 
     if (isEnumExplicitlyDefined(_shape, deviceContext.getGpuId())) {
-      glContext->bindMaterial(markGpuData.fillMaterials[0]);
+      glContext->bindMaterial(markGpuData.fillMaterials[0].get());
       markGpuData.fillPrimitiveAssemblies[0]->bindGLVertexArray();
       _bindUniformProperties(_usedFillPropsConst, *markGpuData.fillMaterials[0]);
 
@@ -1194,6 +1203,7 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
                                            geomFillData[idx].count,
                                            0,
                                            numInstances);
+      glContext->bindMaterial(nullptr);
     } else {
       // TODO(croot): if a scale is being used, just traverse the shapes that are
       // actually used in the scale.
@@ -1211,7 +1221,7 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
       // the extra list
       auto& material0 = markGpuData.fillMaterials[0];
       auto& pa0Ptr = markGpuData.fillPrimitiveAssemblies[0];
-      glContext->bindMaterial(material0);
+      glContext->bindMaterial(material0.get());
       pa0Ptr->bindGLVertexArray();
 
       if (hasProjection()) {
@@ -1230,10 +1240,11 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
                                            geomFillData[circleIdx].count,
                                            0,
                                            numInstances);
+      glContext->bindMaterial(nullptr);
 
       auto& material1 = markGpuData.fillMaterials[1];
       auto& pa1Ptr = markGpuData.fillPrimitiveAssemblies[1];
-      glContext->bindMaterial(material1);
+      glContext->bindMaterial(material1.get());
       pa1Ptr->bindGLVertexArray();
 
       if (hasProjection()) {
@@ -1255,6 +1266,7 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
                                              0,
                                              numInstances);
       }
+      glContext->bindMaterial(nullptr);
     }
   }
 
@@ -1263,7 +1275,7 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
     CHECK(!markGpuData.strokePrimitiveAssemblies.empty());
 
     if (isEnumExplicitlyDefined(_shape, deviceContext.getGpuId())) {
-      glContext->bindMaterial(markGpuData.strokeMaterials[0]);
+      glContext->bindMaterial(markGpuData.strokeMaterials[0].get());
       markGpuData.strokePrimitiveAssemblies[0]->bindGLVertexArray();
       _bindUniformProperties(_usedStrokePropsConst, *markGpuData.strokeMaterials[0]);
       const auto numInstances = markGpuData.strokePrimitiveAssemblies[0]->numInstances();
@@ -1290,6 +1302,7 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
                                               0,
                                               numInstances);
       }
+      glContext->bindMaterial(nullptr);
     } else {
       // TODO(croot): if a scale is being used, just traverse the shapes that are
       // actually used in the scale.
@@ -1304,7 +1317,7 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
       // the extra list
       auto& material0 = markGpuData.strokeMaterials[0];
       auto& pa0Ptr = markGpuData.strokePrimitiveAssemblies[0];
-      glContext->bindMaterial(material0);
+      glContext->bindMaterial(material0.get());
       pa0Ptr->bindGLVertexArray();
 
       if (hasProjection()) {
@@ -1323,10 +1336,11 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
                                            geomFillData[circleIdx].count,
                                            0,
                                            numInstances);
+      glContext->bindMaterial(nullptr);
 
       auto& material1 = markGpuData.strokeMaterials[1];
       auto& pa1Ptr = markGpuData.strokePrimitiveAssemblies[1];
-      glContext->bindMaterial(material1);
+      glContext->bindMaterial(material1.get());
       pa1Ptr->bindGLVertexArray();
       _bindUniformProperties(_usedStrokePropsConst, *material1);
       numInstances = pa1Ptr->numInstances();
@@ -1346,6 +1360,7 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
                                               0,
                                               numInstances);
       }
+      glContext->bindMaterial(nullptr);
     }
   }
 

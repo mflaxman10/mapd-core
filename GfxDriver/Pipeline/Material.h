@@ -22,8 +22,7 @@ class Material {
   void shutdown();
 
   // accessor for the owned Shader
-  // should only be used by DeviceContext::bindMaterial()
-  Shader* getMaterialShader() const { return shader_; }
+  const Shader* getMaterialShader() const { return shader_; }
 
   bool hasUniformAttribute(const std::string& attr_name) const;
 
@@ -75,7 +74,9 @@ class Material {
 
   // this takes the place of bindLocalUniformBuffers() and will get folded up into
   // pipeline
+  // @TODO(se/scb) find better names
   virtual void prepareForRendering() = 0;
+  virtual void unprepareForRendering() = 0;
 
   enum class ViewportBindMode { kAll, kHeightWidth, kPosition };
   void bindViewport(const ViewportBindMode bind_mode);

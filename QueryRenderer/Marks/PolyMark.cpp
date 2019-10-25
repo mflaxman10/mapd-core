@@ -455,7 +455,7 @@ void PolyMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
   gpuData.fillPrimitiveAssemblies.clear();
   gpuData.fillPrimitiveAssemblies.push_back(
       gpuData.getResourceManager().createPrimitiveAssembly(
-          "PolyMark (Fill)", attrMap, nullptr));
+          "PolyMark (Fill)", *gpuData.fillMaterials[0], attrMap, nullptr));
 }
 
 void PolyMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
@@ -468,7 +468,7 @@ void PolyMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
   gpuData.strokePrimitiveAssemblies.clear();
   gpuData.strokePrimitiveAssemblies.push_back(
       gpuData.getResourceManager().createPrimitiveAssembly(
-          "PolyMark (Stroke)", attrMap, nullptr));
+          "PolyMark (Stroke)", *gpuData.strokeMaterials[0], attrMap, nullptr));
 }
 
 void PolyMark::_bindUniformProperties(GfxDriver::Material& activeMaterial,
@@ -559,7 +559,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
   const auto currClearDepth = glContext->getAttr<float>(GL_DEPTH_CLEAR_VALUE);
   const auto currDepthFunc = glContext->getAttr<GLenum>(GL_DEPTH_FUNC);
 
-  ScopeGuard const depthtestScopeGuard = [=] {
+  ScopeGuard const restore_state = [&] {
     glContext->setEnabled(GL_DEPTH_TEST, currEnableDepth);
     glContext->setDepthFunc(currDepthFunc);
     glContext->setClearDepth(currClearDepth);
@@ -572,8 +572,16 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
   if (!markGpuData.fillMaterials.empty()) {
     CHECK(!markGpuData.fillPrimitiveAssemblies.empty());
 
-    // now bind the shader
-    glContext->bindMaterial(markGpuData.fillMaterials[0]);
+    ScopeGuard const restore_pass_state = [&] {
+      glContext->bindIndirectDrawBuffer(nullptr);
+      if (ssbo) {
+        markGpuData.fillMaterials[0]->bindShaderStorageBufferToBlock(getFillBlockName(),
+                                                                     nullptr);
+      }
+      glContext->bindMaterial(nullptr);
+    };
+
+    glContext->bindMaterial(markGpuData.fillMaterials[0].get());
 
     if (hasProjection()) {
       markGpuData.fillMaterials[0]->bindViewport(
@@ -601,7 +609,6 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
       CHECK(ssbo);
       CHECK(ssbo->numItems() == indvbo_bounds->numItems());
 
-      glContext->bindShaderStorageBuffer(ssbo);
       markGpuData.fillMaterials[0]->bindShaderStorageBufferToBlock(getFillBlockName(),
                                                                    ssbo);
     }
@@ -696,8 +703,16 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
     CHECK(!markGpuData.strokePrimitiveAssemblies.empty());
 
-    // now bind the shader
-    glContext->bindMaterial(markGpuData.strokeMaterials[0]);
+    ScopeGuard const restore_pass_state = [&] {
+      glContext->bindIndirectDrawBuffer(nullptr);
+      if (ssbo) {
+        markGpuData.strokeMaterials[0]->bindShaderStorageBufferToBlock(
+            getStrokeBlockName(), nullptr);
+      }
+      glContext->bindMaterial(nullptr);
+    };
+
+    glContext->bindMaterial(markGpuData.strokeMaterials[0].get());
 
     // set the viewport in the shader, the viewport is needed
     // to do screen-space line widths
@@ -711,7 +726,6 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
     auto const gpuId = deviceContext.getGpuId();
     auto indvbo_lines = polyTable->getGLIndirectDrawVertexBuffer_lines(gpuId);
     CHECK(indvbo_lines);
-    glContext->bindIndirectDrawBuffer(indvbo_lines);
 
     if (_propBufLocState.ssboProps.size()) {
       // the same SSBO should be used for all SSBO props, so only need to grab
@@ -722,7 +736,6 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
       CHECK(ssbo);
       CHECK(ssbo->numItems() == indvbo_lines->numItems());
 
-      glContext->bindShaderStorageBuffer(ssbo);
       markGpuData.strokeMaterials[0]->bindShaderStorageBufferToBlock(getStrokeBlockName(),
                                                                      ssbo);
       markGpuData.strokeMaterials[0]->setUniformAttribute("uSSBOIndexBase",
@@ -737,6 +750,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
     glContext->enable(GL_DEPTH_TEST);
 
+    glContext->bindIndirectDrawBuffer(indvbo_lines);
     glContext->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
 
     STOP_RENDERER_TIMER(lines_timer, glContext, INFO, "draw(lines)");

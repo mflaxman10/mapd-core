@@ -967,19 +967,14 @@ void BaseMark::_updatePrimitiveAssemblies(
   // TODO(croot): make thread safe?
   for (auto& itr : _perGpuData) {
     auto& markGpuData = itr.second;
-    auto const& qrmGpuData = markGpuData.getRootPerGpuData();
-
-    auto glContext = OpenGLContext::getGLFromDevice(qrmGpuData.getDeviceContext());
-    CHECK(glContext != nullptr);
-    GfxDriver::DeviceContext::ContextGuard ctx_guard(glContext, false);
+    auto const& deviceContext = markGpuData.getDeviceContext();
+    GfxDriver::DeviceContext::ContextGuard ctx_guard(&deviceContext, false);
 
     if (markGpuData.fillMaterials.empty()) {
       markGpuData.fillPrimitiveAssemblies.clear();
     } else if (markGpuData.fillPrimitiveAssemblies.empty() || _propsDirty || !dataPtr ||
                forceFill) {
       CHECK(markGpuData.fillMaterials[0]);
-      glContext->bindMaterial(markGpuData.fillMaterials[0]);
-
       // build vertex array object that binds buffers and maps how vertex buffer
       // attributes will be attached to shader attributes
       _buildFillPrimitiveAssemblies(markGpuData);
@@ -990,8 +985,6 @@ void BaseMark::_updatePrimitiveAssemblies(
     } else if (markGpuData.strokePrimitiveAssemblies.empty() || _propsDirty || !dataPtr ||
                forceStroke) {
       CHECK(markGpuData.strokeMaterials[0]);
-      glContext->bindMaterial(markGpuData.strokeMaterials[0]);
-
       _buildStrokePrimitiveAssemblies(markGpuData);
     }
   }
@@ -1129,7 +1122,6 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
       if (markGpuData.fillPrimitiveAssemblies.empty()) {
         auto const& deviceContext = markGpuData.getDeviceContext();
         GfxDriver::DeviceContext::ContextGuard ctx_guard(&deviceContext, false);
-        auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
 
         // need to ensure the the props are updated before building any new VAOs.
         // Fixes: https://jira.omnisci.com/browse/BE-3451
@@ -1145,14 +1137,12 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
         }
 
         if (!markGpuData.fillMaterials.empty()) {
-          glContext->bindMaterial(markGpuData.fillMaterials[0]);
           _buildFillPrimitiveAssemblies(markGpuData);
         } else {
           markGpuData.fillPrimitiveAssemblies.clear();
         }
 
         if (!markGpuData.strokeMaterials.empty()) {
-          glContext->bindMaterial(markGpuData.strokeMaterials[0]);
           _buildStrokePrimitiveAssemblies(markGpuData);
         } else {
           markGpuData.strokePrimitiveAssemblies.clear();

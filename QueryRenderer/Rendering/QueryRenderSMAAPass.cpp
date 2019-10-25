@@ -394,20 +394,23 @@ void QueryRenderSMAAPass::runSeparateMultisamplePass(size_t width,
 
   const auto blend_enabled = gl_context->getAttr<bool>(GL_BLEND);
   const auto multisample_enabled = gl_context->getAttr<bool>(GL_MULTISAMPLE);
+
+  ScopeGuard const unbind_and_disable = [&] {
+    gl_context->setEnabled(GL_BLEND, blend_enabled);
+    gl_context->setEnabled(GL_MULTISAMPLE, multisample_enabled);
+    gl_context->bindMaterial(nullptr);
+  };
+
   gl_context->disable(GL_BLEND);
   gl_context->disable(GL_MULTISAMPLE);
   gl_context->bindFramebuffer(separate_multisample_fbo_);
   gl_context->clearAll();
-  gl_context->bindMaterial(separate_multisample_material_);
+  gl_context->bindMaterial(separate_multisample_material_.get());
   separate_multisample_material_->setUniformAttribute<std::array<float, 2>>(
       "VIEWPORT_SCALING", viewport_scaling);
   separate_multisample_material_->setSamplerAttribute("colorTex", input_texture);
 
   gl_context->drawFullscreenQuad();
-
-  // TODO(croot): push/pop state
-  gl_context->setEnabled(GL_BLEND, blend_enabled);
-  gl_context->setEnabled(GL_MULTISAMPLE, multisample_enabled);
 }
 
 void QueryRenderSMAAPass::runPass(size_t width,
@@ -491,7 +494,20 @@ void QueryRenderSMAAPass::runPass(size_t width,
   const auto curr_output_attachments =
       output_fbo->getAttachmentManager().getEnabledAttachments();
 
-  // TODO(scb) restore state?
+  ScopeGuard const unbind_and_reset = [&] {
+    gl_context->bindMaterial(nullptr);
+    gl_context->setEnabled(GL_BLEND, curr_enable_blend);
+    gl_context->setEnabled(GL_DEPTH_TEST, curr_enable_depth);
+    gl_context->setClearColor(curr_clear_color);
+    gl_context->setBlendColor(curr_blend_color);
+    gl_context->setBlendEquationSeparate(curr_blend_eq_rgb, curr_blend_eq_alpha);
+    gl_context->setBlendFuncSeparate(curr_src_blend_rgb,
+                                     curr_dst_blend_rgb,
+                                     curr_src_blend_alpha,
+                                     curr_dst_blend_alpha);
+    output_fbo->getAttachmentManager().setEnabledAttachments(curr_output_attachments);
+  };
+
   GfxDriver::DeviceContext::ContextGuard ctx_guard(gl_context, false);
 
   gl_context->disable(GL_BLEND);
@@ -504,11 +520,12 @@ void QueryRenderSMAAPass::runPass(size_t width,
     gl_context->bindFramebuffer(separate_multisample_fbo_);
     separate_multisample_fbo_->activateEnabledAttachmentsForDrawing();
     gl_context->clearAll();
-    gl_context->bindMaterial(separate_multisample_material_);
+    gl_context->bindMaterial(separate_multisample_material_.get());
     separate_multisample_material_->setUniformAttribute<std::array<float, 2>>(
         "VIEWPORT_SCALING", viewport_scaling);
     separate_multisample_material_->setSamplerAttribute("colorTex", input_texture);
     gl_context->drawFullscreenQuad();
+    gl_context->bindMaterial(nullptr);
   }
 
   for (size_t i = 0; i < input_fbo->getNumSamples(); ++i) {
@@ -523,7 +540,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
     gl_context->bindFramebuffer(edge_detection_fbo_);
     gl_context->clearAll();
 
-    gl_context->bindMaterial(edge_detection_material_);
+    gl_context->bindMaterial(edge_detection_material_.get());
 
     edge_detection_material_->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS",
                                                                         viewport_metrics);
@@ -535,10 +552,12 @@ void QueryRenderSMAAPass::runPass(size_t width,
 
     gl_context->drawFullscreenQuad();
 
+    gl_context->bindMaterial(nullptr);
+
     // now run the blending weight calculation pass
     gl_context->bindFramebuffer(blending_weight_fbo_);
     gl_context->clearAll();
-    gl_context->bindMaterial(blending_weight_material_);
+    gl_context->bindMaterial(blending_weight_material_.get());
 
     blending_weight_material_->setUniformAttribute<std::array<float, 4>>(
         "SMAA_RT_METRICS", viewport_metrics);
@@ -556,6 +575,8 @@ void QueryRenderSMAAPass::runPass(size_t width,
 
     gl_context->drawFullscreenQuad();
 
+    gl_context->bindMaterial(nullptr);
+
     // now do the neighborhood blend pass
     gl_context->bindFramebuffer(output_fbo);
 
@@ -564,7 +585,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
         {GfxDriver::Framebuffer::Attachment::kColor0});
     output_fbo->activateEnabledAttachmentsForDrawing();
 
-    gl_context->bindMaterial(neighborhood_blend_material_);
+    gl_context->bindMaterial(neighborhood_blend_material_.get());
 
     if (i > 0) {
       gl_context->enable(GL_BLEND);
@@ -596,20 +617,9 @@ void QueryRenderSMAAPass::runPass(size_t width,
                                                       blending_weight_texture_);
 
     gl_context->drawFullscreenQuad();
-  }
 
-  // TODO(croot): reset rendering state, use some kind of state stack.
-  gl_context->setEnabled(GL_BLEND, curr_enable_blend);
-  gl_context->setEnabled(GL_DEPTH_TEST, curr_enable_depth);
-  gl_context->setClearColor(curr_clear_color);
-  gl_context->setBlendColor(curr_blend_color);
-  gl_context->setBlendEquationSeparate(curr_blend_eq_rgb, curr_blend_eq_alpha);
-  gl_context->setBlendFuncSeparate(
-      curr_src_blend_rgb, curr_dst_blend_rgb, curr_src_blend_alpha, curr_dst_blend_alpha);
-  output_fbo->getAttachmentManager().setEnabledAttachments(curr_output_attachments);
-  // NOTE: althought the above call resets the active attachments, the user still needs
-  // to call activateEnabledAttachmentsForDrawing() before the fbo's next use in a render
-  // pass
+    gl_context->bindMaterial(nullptr);
+  }
 }
 
 }  // namespace QueryRenderer

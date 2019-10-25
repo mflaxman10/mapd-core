@@ -14,6 +14,7 @@
 #include "QueryRenderer/Scales/BaseScaleRef.h"
 #include "QueryRenderer/Scales/Utils.h"
 #include "QueryRenderer/Utils/StringUtils.h"
+#include "Shared/scope.h"
 
 using namespace gl;
 
@@ -650,9 +651,22 @@ void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
 
   auto gl_context = OpenGLContext::getGLFromDevice(deviceContext);
 
+  Texture2d* extentTx = nullptr;
+
   // there will be no multisampling for rendering based on
   // accumulation textures
   const auto multisampleEnabled = gl_context->getAttr<bool>(GL_MULTISAMPLE);
+
+  ScopeGuard const unbind_and_set_inactive = [&] {
+    gl_context->bindMaterial(nullptr);
+    gl_context->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
+    if (extentTx) {
+      auto compositorPtr = _ctx.getGlobalContext().getCompositorPtr();
+      auto& accumTxPool = itr->second.getAccumTxPool(compositorPtr);
+      accumTxPool.setExtentsTxInactive(extentTx);
+    }
+  };
+
   gl_context->disable(GL_MULTISAMPLE);
 
   // the 2nd pass of the accumulation, when using 1 gpu, does not
@@ -672,7 +686,6 @@ void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
   fbo->getAttachmentManager().disableAttachment(Framebuffer::Attachment::kColor3);
   fbo->activateEnabledAttachmentsForDrawing();
 
-  Texture2d* extentTx = nullptr;
   if (_type == AccumulatorType::kDensity &&
       (_findMinDensity || _findMaxDensity || _findStdDev)) {
     auto compositorPtr = _ctx.getGlobalContext().getCompositorPtr();
@@ -706,11 +719,10 @@ void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
   GfxDriver::Material* accum_material_ptr = nullptr;
   if (compTxArrayPtr) {
     accum_material_ptr = itr->second.accum2ndPassMaterialArray.get();
-    gl_context->bindMaterial(itr->second.accum2ndPassMaterialArray);
   } else {
     accum_material_ptr = itr->second.accum2ndPassMaterialSingle.get();
-    gl_context->bindMaterial(itr->second.accum2ndPassMaterialSingle);
   }
+  gl_context->bindMaterial(accum_material_ptr);
 
   if (compTxArrayPtr) {
     accum_material_ptr->setImageLoadStoreAttribute("inTxArrayPixelCounter",
@@ -760,15 +772,6 @@ void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
   _prntScale.bindAccumulatorColors(*accum_material_ptr, "inColors");
 
   gl_context->drawFullscreenQuad();
-
-  // restore state/multi-sampling
-  gl_context->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
-
-  if (extentTx) {
-    auto compositorPtr = _ctx.getGlobalContext().getCompositorPtr();
-    auto& accumTxPool = itr->second.getAccumTxPool(compositorPtr);
-    accumTxPool.setExtentsTxInactive(extentTx);
-  }
 }
 
 const std::vector<Texture2d*>& ScaleAccumRender::getTextureArrayRef(const GpuId& gpuId) {

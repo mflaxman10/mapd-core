@@ -28,7 +28,7 @@ OpenGLContext* OpenGLContext::getGLFromDevice(const DeviceContext& device_contex
 }
 
 OpenGLContext::OpenGLContext(const BaseDriver& driver)
-    : DeviceContext(driver), bind_state_() {}
+    : DeviceContext(driver), bind_state_(), current_material_(nullptr) {}
 
 OpenGLContext::~OpenGLContext() {}
 
@@ -221,204 +221,73 @@ void OpenGLContext::setStencilMaskSeparate(const gl::GLenum face, const gl::GLui
   MAPD_CHECK_GL_ERROR(glStencilMaskSeparate(face, mask));
 }
 
-void OpenGLContext::unbindAllTextureResources() {
-  bind_state_.unbindAllTextureResources();
-}
-
-void OpenGLContext::bindTexture2d(const Texture2d* texture) {
-  bind_state_.bindTexture2d(texture);
-}
-
-void OpenGLContext::bindTexture2dArray(const Texture2dArray* texture_array) {
-  bind_state_.bindTexture2dArray(texture_array);
-}
-
-void OpenGLContext::bindVertexBuffer(const Buffer* vbo) {
-  bind_state_.bindVertexBuffer(vbo);
-}
-
 void OpenGLContext::bindFramebuffer(const Framebuffer* fbo) {
   bind_state_.bindFramebuffer(fbo);
-}
-
-// DEPRECATE!
-// should now only be called from GLRM::destroyShader with nullptr
-void OpenGLContext::bindShader(const Shader* shader) {
-  CHECK(shader == nullptr);
-  bind_state_.bindShader(shader);
 }
 
 void OpenGLContext::bindVertexArray(const GLVertexArray* vao) {
   bind_state_.bindVertexArray(vao);
 }
 
-void OpenGLContext::bindReadPixelBuffer(const Buffer* pbo) {
-  bind_state_.bindReadPixelBuffer(pbo);
-}
-
 void OpenGLContext::bindWritePixelBuffer(const Buffer* pbo) {
   bind_state_.bindWritePixelBuffer(pbo);
-}
-
-void OpenGLContext::bindUniformBuffer(const Buffer* ubo) {
-  bind_state_.bindUniformBuffer(ubo);
-}
-
-void OpenGLContext::bindIndexBuffer(const Buffer* ubo) {
-  bind_state_.bindIndexBuffer(ubo);
 }
 
 void OpenGLContext::bindIndirectDrawBuffer(const Buffer* indirect) {
   bind_state_.bindIndirectDrawBuffer(indirect);
 }
 
-void OpenGLContext::bindShaderStorageBuffer(const Buffer* ssbo) {
-  bind_state_.bindShaderStorageBuffer(ssbo);
+void OpenGLContext::bindUniformBuffer(const uint32_t binding, const Buffer* ubo) {
+  bind_state_.bindUniformBuffer(binding, ubo);
 }
 
-const Texture2d* OpenGLContext::getBoundTexture2d() const {
-  return bind_state_.getBoundTexture2d();
-}
-
-bool OpenGLContext::hasBoundTexture2d() const {
-  return bind_state_.hasBoundTexture2d();
-}
-
-const Texture2dArray* OpenGLContext::getBoundTexture2dArray() const {
-  return bind_state_.getBoundTexture2dArray();
-}
-
-bool OpenGLContext::hasBoundTexture2dArray() const {
-  return bind_state_.hasBoundTexture2dArray();
-}
-
-const Buffer* OpenGLContext::getBoundVertexBuffer() const {
-  return bind_state_.getBoundVertexBuffer();
-}
-
-bool OpenGLContext::hasBoundVertexBuffer() const {
-  return bind_state_.hasBoundVertexBuffer();
+void OpenGLContext::bindShaderStorageBuffer(const uint32_t binding, const Buffer* ssbo) {
+  bind_state_.bindShaderStorageBuffer(binding, ssbo);
 }
 
 const Framebuffer* OpenGLContext::getBoundFramebuffer() const {
   return bind_state_.getBoundFramebuffer();
 }
 
-bool OpenGLContext::hasBoundFramebuffer() const {
-  return bind_state_.hasBoundFramebuffer();
-}
-
-const Shader* OpenGLContext::getBoundShader() const {
-  return bind_state_.getBoundShader();
-}
-
-bool OpenGLContext::hasBoundShader() const {
-  return bind_state_.hasBoundShader();
-}
-
 const GLVertexArray* OpenGLContext::getBoundVertexArray() const {
   return bind_state_.getBoundVertexArray();
-}
-
-bool OpenGLContext::hasBoundVertexArray() const {
-  return bind_state_.hasBoundVertexArray();
-}
-
-const Buffer* OpenGLContext::getBoundReadPixelBuffer() const {
-  return bind_state_.getBoundReadPixelBuffer();
-}
-
-bool OpenGLContext::hasBoundReadPixelBuffer() const {
-  return bind_state_.hasBoundReadPixelBuffer();
 }
 
 const Buffer* OpenGLContext::getBoundWritePixelBuffer() const {
   return bind_state_.getBoundWritePixelBuffer();
 }
 
-bool OpenGLContext::hasBoundWritePixelBuffer() const {
-  return bind_state_.hasBoundWritePixelBuffer();
-}
-
-const Buffer* OpenGLContext::getBoundUniformBuffer() const {
-  return bind_state_.getBoundUniformBuffer();
-}
-
-bool OpenGLContext::hasBoundUniformBuffer() const {
-  return bind_state_.hasBoundUniformBuffer();
-}
-
-const Buffer* OpenGLContext::getBoundIndexBuffer() const {
-  return bind_state_.getBoundIndexBuffer();
-}
-
-bool OpenGLContext::hasBoundIndexBuffer() const {
-  return bind_state_.hasBoundIndexBuffer();
-}
-
-const Buffer* OpenGLContext::getBoundIndirectDrawBuffer() const {
-  return bind_state_.getBoundIndirectDrawBuffer();
-}
-
-bool OpenGLContext::hasBoundIndirectDrawBuffer() const {
-  return bind_state_.hasBoundIndirectDrawBuffer();
-}
-
 const Buffer* OpenGLContext::getBoundIndirectDrawVertexBuffer() const {
   return bind_state_.getBoundIndirectDrawVertexBuffer();
-}
-
-bool OpenGLContext::hasBoundIndirectDrawVertexBuffer() const {
-  return bind_state_.hasBoundIndirectDrawVertexBuffer();
 }
 
 const Buffer* OpenGLContext::getBoundIndirectDrawIndexBuffer() const {
   return bind_state_.getBoundIndirectDrawIndexBuffer();
 }
 
-bool OpenGLContext::hasBoundIndirectDrawIndexBuffer() const {
-  return bind_state_.hasBoundIndirectDrawIndexBuffer();
-}
-
-const Buffer* OpenGLContext::getBoundShaderStorageBuffer() const {
-  return bind_state_.getBoundShaderStorageBuffer();
-}
-
-bool OpenGLContext::hasBoundShaderStorageBuffer() const {
-  return bind_state_.hasBoundShaderStorageBuffer();
-}
-
 void OpenGLContext::drawVertexBuffers(const GLenum primitive_mode,
                                       const uint32_t start_index,
                                       int32_t num_items_to_draw,
                                       const GLBufferLayoutShPtr& layout) {
-  auto bound_vao = getBoundVertexArray();
-  auto bound_vbo = getBoundVertexBuffer();
-  if (bound_vao && bound_vao->isUsable()) {
-    if (num_items_to_draw < 0) {
-      num_items_to_draw = bound_vao->numVertices();
-    }
-  } else if (bound_vbo && bound_vbo->isUsable()) {
-    if (num_items_to_draw < 0) {
-      num_items_to_draw =
-          static_cast<const GLVertexBuffer*>(bound_vbo)->numVertices(layout);
-    }
-  } else {
-    RUNTIME_EX_ASSERT(
-        false,
-        "An active and usable vertex buffer or vertex array object needs to "
-        "be bound to the renderer to draw vertices");
+  auto bound_vao = bind_state_.getBoundVertexArray();
+  CHECK(bound_vao && bound_vao->isUsable());
+
+  if (num_items_to_draw < 0) {
+    num_items_to_draw = bound_vao->numVertices();
   }
 
   MAPD_CHECK_GL_ERROR(glDrawArrays(primitive_mode, start_index, num_items_to_draw));
-}  // namespace GL
+}
 
 void OpenGLContext::drawIndirectVertexBuffers(const GLenum primitive_mode,
                                               const uint32_t start_index,
                                               int32_t num_items_to_draw) {
-  auto indirect_buffer =
-      static_cast<const GLIndirectDrawVertexBuffer*>(getBoundIndirectDrawVertexBuffer());
-  CHECK(indirect_buffer != nullptr && (hasBoundVertexBuffer() || hasBoundVertexArray()));
+  auto bound_vao = bind_state_.getBoundVertexArray();
+  CHECK(bound_vao && bound_vao->isUsable());
+
+  auto indirect_buffer = static_cast<const GLIndirectDrawVertexBuffer*>(
+      bind_state_.getBoundIndirectDrawVertexBuffer());
+  CHECK(indirect_buffer);
 
   if (num_items_to_draw < 0) {
     num_items_to_draw = indirect_buffer->numItems();
@@ -436,24 +305,15 @@ void OpenGLContext::drawInstancedVertexBuffers(GLenum primitive_mode,
                                                int32_t num_items_to_draw_instanced,
                                                const uint32_t start_instances_index,
                                                int32_t num_instances) {
-  auto bound_vao = getBoundVertexArray();
-  auto bound_vbo = getBoundVertexBuffer();
-  if (bound_vao && bound_vao->isUsable()) {
-    RUNTIME_EX_ASSERT(num_items_to_draw_instanced >= 0 || num_instances >= 0,
-                      "Automatically determining the number of vertices and instances to "
-                      "draw is only supported when a "
-                      "vertex array object is bound.");
-    if (num_items_to_draw_instanced < 0) {
-      num_items_to_draw_instanced = bound_vao->numVertices();
-    }
-    if (num_instances < 0) {
-      num_instances = bound_vao->numInstances();
-    }
-  } else {
-    RUNTIME_EX_ASSERT(
-        bound_vbo && bound_vbo->isUsable(),
-        "An active and usable vertex buffer or vertex array object needs to "
-        "be bound to the renderer to draw vertices");
+  auto bound_vao = bind_state_.getBoundVertexArray();
+  CHECK(bound_vao && bound_vao->isUsable());
+
+  if (num_items_to_draw_instanced < 0) {
+    num_items_to_draw_instanced = bound_vao->numVertices();
+  }
+
+  if (num_instances < 0) {
+    num_instances = bound_vao->numInstances();
   }
 
   // TODO(croot): This assumes a glVertexAttribDivisor of 1
@@ -468,20 +328,16 @@ void OpenGLContext::drawInstancedVertexBuffers(GLenum primitive_mode,
 void OpenGLContext::drawIndirectIndexBuffers(const GLenum primitive_mode,
                                              const uint32_t start_index,
                                              int32_t num_items_to_draw) {
-  auto indirect_buffer =
-      static_cast<const GLIndirectDrawIndexBuffer*>(getBoundIndirectDrawIndexBuffer());
-  const GLIndexBuffer* ibo = nullptr;
-  auto vao = getBoundVertexArray();
-  if (vao) {
-    ibo = vao->getLastBoundIbo();
-  }
-  if (!ibo) {
-    ibo = static_cast<const GLIndexBuffer*>(getBoundIndexBuffer());
-  }
+  auto bound_vao = bind_state_.getBoundVertexArray();
+  CHECK(bound_vao && bound_vao->isUsable());
 
+  auto ibo = bound_vao->getLastBoundIbo();
+  CHECK(ibo);
+
+  auto indirect_buffer = static_cast<const GLIndirectDrawIndexBuffer*>(
+      bind_state_.getBoundIndirectDrawIndexBuffer());
   CHECK(indirect_buffer);
   CHECK(indirect_buffer->getResourceType() == ResourceType::kIndirectDrawIndexBuffer);
-  CHECK(ibo) << "has vao: " << (vao ? "true" : "false");
 
   if (num_items_to_draw < 0) {
     num_items_to_draw = indirect_buffer->numItems();
@@ -500,26 +356,18 @@ void OpenGLContext::drawInstancedIndexBuffers(const GLenum primitive_mode,
                                               int32_t num_items_to_draw_instanced,
                                               const uint32_t start_instances_index,
                                               int32_t num_instances) {
-  const GLIndexBuffer* ibo = nullptr;
-  auto vao = getBoundVertexArray();
-  if (vao) {
-    ibo = vao->getLastBoundIbo();
-  }
-  if (!ibo) {
-    ibo = static_cast<const GLIndexBuffer*>(getBoundIndexBuffer());
-  }
-  CHECK(ibo != nullptr);
+  auto bound_vao = bind_state_.getBoundVertexArray();
+  CHECK(bound_vao && bound_vao->isUsable());
+
+  auto ibo = bound_vao->getLastBoundIbo();
+  CHECK(ibo);
 
   if (num_items_to_draw_instanced < 0) {
     num_items_to_draw_instanced = ibo->numItems();
   }
 
   if (num_instances < 0) {
-    RUNTIME_EX_ASSERT(vao,
-                      "Automatically determining the number of instances to draw is only "
-                      "supported when a vertex array "
-                      "object is bound");
-    num_instances = vao->numInstances();
+    num_instances = bound_vao->numInstances();
   }
 
   // TODO(croot): This assumes a glVertexAttribDivisor of 1
@@ -615,6 +463,37 @@ GLProfilerShPtr OpenGLContext::getProfiler() {
   return gl_profiler_;
 }
 
+void OpenGLContext::bindMaterial(Material* material) {
+  // @TODO(se) improve this?
+  // really don't want a member variable outside BindState (?)
+  // the intention is to enforce explicit unbind before binding new
+  // so that we can unbind other stuff from the previous material
+  // most obviously the associated UBOs
+  if (material) {
+    // for now, enforce unbind before new bind
+    CHECK(current_material_ == nullptr)
+        << "Context still has bound material for '"
+        << current_material_->getMaterialShader()->getTrackingData().origin
+        << "' when binding material for '"
+        << material->getMaterialShader()->getTrackingData().origin << "'";
+    CHECK(bind_state_.getBoundShader() == nullptr)
+        << "BindState still has bound program for '"
+        << bind_state_.getBoundShader()->getTrackingData().origin
+        << "' when binding material for '"
+        << material->getMaterialShader()->getTrackingData().origin;
+    bind_state_.bindShader(material->getMaterialShader());
+    material->prepareForRendering();
+    current_material_ = material;
+  } else if (current_material_) {
+    // tolerate repeated unbinds
+    CHECK(current_material_->getMaterialShader() == bind_state_.getBoundShader())
+        << "No current program";
+    current_material_->unprepareForRendering();
+    bind_state_.bindShader(nullptr);
+    current_material_ = nullptr;
+  }
+}
+
 /**
  * TEMPLATE SPECIALIZATIONS
  */
@@ -683,16 +562,6 @@ void OpenGLContext::TypeToGLGetSelector<GLenum>::getIndexedFunc(const GLenum pna
                                                                 const int32_t index,
                                                                 gltype* data) {
   MAPD_CHECK_GL_ERROR(glGetIntegeri_v(pname, index, data));
-}
-
-void OpenGLContext::bindMaterial(const MaterialUqPtr& material) {
-  // @TODO(se) will Material ever be null here?
-  if (material) {
-    bind_state_.bindShader(material->getMaterialShader());
-    material->prepareForRendering();
-  } else {
-    bind_state_.bindShader(nullptr);
-  }
 }
 
 }  // namespace GL

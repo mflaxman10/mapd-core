@@ -6,6 +6,7 @@
 #include "GfxDriver/Drivers/GL/Pipeline/GLPrimitiveAssembly.h"
 
 #define DEBUG_LOG_RESOURCE_ADD_REMOVE 0
+#define DEBUG_BOUND_DESTRUCTIONS 0
 #define STORE_STACK_TRACE 0
 
 #if STORE_STACK_TRACE
@@ -293,20 +294,23 @@ Buffer* GLResourceManager::createShaderStorageBuffer(
 
 GLVertexArray* GLResourceManager::createVertexArray(
     const std::string& resource_tracking_string,
+    const Material& material,
     const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
     GLIndexBuffer* ibo) {
   auto r(std::make_unique<GLVertexArray>(
-      device_ctx_, vbo_layout_attr_to_shader_attr_map, ibo));
+      device_ctx_, material, vbo_layout_attr_to_shader_attr_map, ibo));
   return static_cast<GLVertexArray*>(addResource(std::move(r), resource_tracking_string));
 }
 
 GLVertexArray* GLResourceManager::createInstancingVertexArray(
     const std::string& resource_tracking_string,
+    const Material& material,
     const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
     const VboLayoutAttrToShaderAttrMap& instances_attr_map,
     const uint32_t num_instances_per_attr,
     GLIndexBuffer* instanced_ibo) {
   auto r(std::make_unique<GLVertexArray>(device_ctx_,
+                                         material,
                                          instanced_attr_map,
                                          instances_attr_map,
                                          num_instances_per_attr,
@@ -316,32 +320,25 @@ GLVertexArray* GLResourceManager::createInstancingVertexArray(
 
 void GLResourceManager::destroyShader(Shader* shader) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
-  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundShader() == shader) {
-    OpenGLContext::getGLFromDevice(device_ctx_)->bindShader(nullptr);
-  }
   removeResource(shader, ResourceType::kShader);
 }
 
 void GLResourceManager::destroyTexture2d(Texture2d* tex) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
-  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundTexture2d() == tex) {
-    OpenGLContext::getGLFromDevice(device_ctx_)->bindTexture2d(nullptr);
-  }
   removeResource(tex, ResourceType::kTexture2d);
 }
 
 void GLResourceManager::destroyTexture2dArray(Texture2dArray* tex_array) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
-  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundTexture2dArray() ==
-      tex_array) {
-    OpenGLContext::getGLFromDevice(device_ctx_)->bindTexture2dArray(nullptr);
-  }
   removeResource(tex_array, ResourceType::kTexture2dArray);
 }
 
 void GLResourceManager::destroyFramebuffer(Framebuffer* framebuffer) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
   if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundFramebuffer() == framebuffer) {
+    LOG_IF(WARNING, DEBUG_BOUND_DESTRUCTIONS)
+        << "Destroying currently-bound Framebuffer '"
+        << framebuffer->getTrackingData().origin << "'";
     OpenGLContext::getGLFromDevice(device_ctx_)->bindFramebuffer(nullptr);
   }
   removeResource(framebuffer, ResourceType::kFramebuffer);
@@ -349,34 +346,21 @@ void GLResourceManager::destroyFramebuffer(Framebuffer* framebuffer) {
 
 void GLResourceManager::destroyUniformBuffer(Buffer* buffer) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
-  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundUniformBuffer() == buffer) {
-    OpenGLContext::getGLFromDevice(device_ctx_)->bindUniformBuffer(nullptr);
-  }
   removeResource(buffer, ResourceType::kUniformBuffer);
 }
 
 void GLResourceManager::destroyShaderStorageBuffer(Buffer* buffer) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
-  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundShaderStorageBuffer() ==
-      buffer) {
-    OpenGLContext::getGLFromDevice(device_ctx_)->bindShaderStorageBuffer(nullptr);
-  }
   removeResource(buffer, ResourceType::kShaderStorageBuffer);
 }
 
 void GLResourceManager::destroyVertexBuffer(Buffer* buffer) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
-  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundVertexBuffer() == buffer) {
-    OpenGLContext::getGLFromDevice(device_ctx_)->bindVertexBuffer(nullptr);
-  }
   removeResource(buffer, ResourceType::kVertexBuffer);
 }
 
 void GLResourceManager::destroyIndexBuffer(Buffer* buffer) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
-  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundIndexBuffer() == buffer) {
-    OpenGLContext::getGLFromDevice(device_ctx_)->bindIndexBuffer(nullptr);
-  }
   removeResource(buffer, ResourceType::kIndexBuffer);
 }
 
@@ -384,6 +368,8 @@ void GLResourceManager::destroyIndirectDrawVertexBuffer(Buffer* buffer) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
   if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundIndirectDrawVertexBuffer() ==
       buffer) {
+    LOG_IF(WARNING, DEBUG_BOUND_DESTRUCTIONS)
+        << "Destroying currently-bound IVBO '" << buffer->getTrackingData().origin << "'";
     OpenGLContext::getGLFromDevice(device_ctx_)->bindIndirectDrawBuffer(nullptr);
   }
   removeResource(buffer, ResourceType::kIndirectDrawVertexBuffer);
@@ -393,6 +379,8 @@ void GLResourceManager::destroyIndirectDrawIndexBuffer(Buffer* buffer) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
   if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundIndirectDrawIndexBuffer() ==
       buffer) {
+    LOG_IF(WARNING, DEBUG_BOUND_DESTRUCTIONS)
+        << "Destroying currently-bound IIBO '" << buffer->getTrackingData().origin << "'";
     OpenGLContext::getGLFromDevice(device_ctx_)->bindIndirectDrawBuffer(nullptr);
   }
   removeResource(buffer, ResourceType::kIndirectDrawIndexBuffer);
@@ -400,12 +388,11 @@ void GLResourceManager::destroyIndirectDrawIndexBuffer(Buffer* buffer) {
 
 void GLResourceManager::destroyPixelBuffer(Buffer* pixel_buffer) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
-  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundReadPixelBuffer() ==
-      pixel_buffer) {
-    OpenGLContext::getGLFromDevice(device_ctx_)->bindReadPixelBuffer(nullptr);
-  }
   if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundWritePixelBuffer() ==
       pixel_buffer) {
+    LOG_IF(WARNING, DEBUG_BOUND_DESTRUCTIONS)
+        << "Destroying currently-bound Write PBO '"
+        << pixel_buffer->getTrackingData().origin << "'";
     OpenGLContext::getGLFromDevice(device_ctx_)->bindWritePixelBuffer(nullptr);
   }
   removeResource(pixel_buffer, ResourceType::kPixelBuffer);
@@ -414,6 +401,8 @@ void GLResourceManager::destroyPixelBuffer(Buffer* pixel_buffer) {
 void GLResourceManager::destroyVertexArray(GLVertexArray* vao) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
   if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundVertexArray() == vao) {
+    LOG_IF(WARNING, DEBUG_BOUND_DESTRUCTIONS)
+        << "Destroying currently-bound VAO '" << vao->getTrackingData().origin << "'";
     OpenGLContext::getGLFromDevice(device_ctx_)->bindVertexArray(nullptr);
   }
   removeResource(vao, ResourceType::kVertexArray);
@@ -499,20 +488,26 @@ void GLResourceManager::removeResource(Resource* resource, ResourceType resource
 
 PrimitiveAssemblyUqPtr GLResourceManager::createPrimitiveAssembly(
     const std::string& resource_tracking_string,
+    const Material& material,
     const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
     Buffer* ibo) const {
-  return std::make_unique<GLPrimitiveAssembly>(
-      device_ctx_, resource_tracking_string, vbo_layout_attr_to_shader_attr_map, ibo);
+  return std::make_unique<GLPrimitiveAssembly>(device_ctx_,
+                                               resource_tracking_string,
+                                               material,
+                                               vbo_layout_attr_to_shader_attr_map,
+                                               ibo);
 }
 
 PrimitiveAssemblyUqPtr GLResourceManager::createPrimitiveAssembly(
     const std::string& resource_tracking_string,
+    const Material& material,
     const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
     const VboLayoutAttrToShaderAttrMap& instances_attr_map,
     const uint32_t num_instances_per_attr,
     Buffer* instanced_ibo) const {
   return std::make_unique<GLPrimitiveAssembly>(device_ctx_,
                                                resource_tracking_string,
+                                               material,
                                                instanced_attr_map,
                                                instances_attr_map,
                                                num_instances_per_attr,

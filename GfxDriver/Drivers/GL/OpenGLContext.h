@@ -128,63 +128,20 @@ class OpenGLContext : public DeviceContext {
   void setStencilMask(const gl::GLuint mask);
   void setStencilMaskSeparate(const gl::GLenum face, const gl::GLuint mask);
 
-  void unbindAllTextureResources();
-  void bindTexture2d(const Texture2d* texture);
-  void bindTexture2dArray(const Texture2dArray* texture_array);
-  void bindVertexBuffer(const Buffer* vbo);
   void bindFramebuffer(const Framebuffer* fbo);
-  void bindShader(const Shader* shader);  // DEPRECATE!
   void bindVertexArray(const GLVertexArray* vao);
-  void bindReadPixelBuffer(const Buffer* pbo);
   void bindWritePixelBuffer(const Buffer* pbo);
-  void bindUniformBuffer(const Buffer* ubo);
-  void bindIndexBuffer(const Buffer* ubo);
   void bindIndirectDrawBuffer(const Buffer* indirect);
-  void bindShaderStorageBuffer(const Buffer* ssbo);
+  void bindUniformBuffer(const uint32_t binding, const Buffer* ubo);
+  void bindShaderStorageBuffer(const uint32_t binding, const Buffer* ssbo);
 
-  void bindMaterial(const MaterialUqPtr& shader);
-
-  const Texture2d* getBoundTexture2d() const;
-  bool hasBoundTexture2d() const;
-
-  const Texture2dArray* getBoundTexture2dArray() const;
-  bool hasBoundTexture2dArray() const;
-
-  const Buffer* getBoundVertexBuffer() const;
-  bool hasBoundVertexBuffer() const;
+  void bindMaterial(Material* material);
 
   const Framebuffer* getBoundFramebuffer() const;
-  bool hasBoundFramebuffer() const;
-
-  const Shader* getBoundShader() const;
-  bool hasBoundShader() const;
-
   const GLVertexArray* getBoundVertexArray() const;
-  bool hasBoundVertexArray() const;
-
-  const Buffer* getBoundReadPixelBuffer() const;
-  bool hasBoundReadPixelBuffer() const;
-
   const Buffer* getBoundWritePixelBuffer() const;
-  bool hasBoundWritePixelBuffer() const;
-
-  const Buffer* getBoundUniformBuffer() const;
-  bool hasBoundUniformBuffer() const;
-
-  const Buffer* getBoundIndexBuffer() const;
-  bool hasBoundIndexBuffer() const;
-
-  const Buffer* getBoundIndirectDrawBuffer() const;
-  bool hasBoundIndirectDrawBuffer() const;
-
   const Buffer* getBoundIndirectDrawVertexBuffer() const;
-  bool hasBoundIndirectDrawVertexBuffer() const;
-
   const Buffer* getBoundIndirectDrawIndexBuffer() const;
-  bool hasBoundIndirectDrawIndexBuffer() const;
-
-  const Buffer* getBoundShaderStorageBuffer() const;
-  bool hasBoundShaderStorageBuffer() const;
 
   void drawVertexBuffers(const gl::GLenum primitive_mode,
                          const uint32_t start_index = 0,
@@ -236,6 +193,7 @@ class OpenGLContext : public DeviceContext {
   void createResourceManager(const ShaderManager& shader_mgr) final;
 
   GLBindState bind_state_;
+  Material* current_material_;
 
   // empty VAO to use for full-screen quads
   gl::GLuint empty_vao_ = 0;

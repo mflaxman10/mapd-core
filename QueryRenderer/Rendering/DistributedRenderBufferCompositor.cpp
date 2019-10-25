@@ -12,6 +12,7 @@
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 #include "QueryRenderer/ResourceTracking.h"
 #include "Shared/measure.h"
+#include "Shared/scope.h"
 
 using namespace gl;
 using ::GfxDriver::DeviceContext;
@@ -57,8 +58,7 @@ void DistributedRenderBufferCompositor::_initResources() {
 
   DeviceContext::ContextGuard ctx_guard(&deviceContext, true);
 
-  auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
-  auto& rsrc_mgr = glContext->getResourceManager();
+  auto& rsrc_mgr = deviceContext.getResourceManager();
   auto& shader_mgr = rsrc_mgr.getShaderManager();
 
   auto accum_builders =
@@ -71,8 +71,6 @@ void DistributedRenderBufferCompositor::_initResources() {
       {{"Rendering/fullScreenTriangle.vert"}, {"Rendering/distributedCompositor.frag"}});
 
   _compositorMaterial = rsrc_mgr.createMaterial("Dist Comp", builders);
-
-  glContext->bindMaterial(_compositorMaterial);
 
   auto width = _framebuffer.getWidth();
   auto height = _framebuffer.getHeight();
@@ -206,11 +204,26 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   // on the fbo before binding
   const auto currHitTest = _framebuffer.doHitTest();
   const auto currDepthTest = _framebuffer.doDepthTest();
+
+  const auto blend_enabled = glContext->getAttr<bool>(GL_BLEND);
+  const auto multisample_enabled = glContext->getAttr<bool>(GL_MULTISAMPLE);
+
+  ScopeGuard const unbind_and_disable = [&] {
+    glContext->bindMaterial(nullptr);
+    glContext->setEnabled(GL_BLEND, blend_enabled);
+    glContext->setEnabled(GL_MULTISAMPLE, multisample_enabled);
+    _framebuffer.setHitTest(currHitTest);
+    _framebuffer.setDepthTest(currDepthTest);
+  };
+
+  glContext->bindMaterial(_accumulatorMaterial.get());
+  glContext->setEnabled(GL_MULTISAMPLE, false);
+  glContext->enable(GL_BLEND);
+
   _framebuffer.setHitTest(false);
   _framebuffer.setDepthTest(false);
 
   _framebuffer.bind();
-  glContext->bindMaterial(_accumulatorMaterial);
 
   _accumulatorMaterial->setSamplerAttribute("accumulatorSampler",
                                             _accumulationCpTextureArray);
@@ -218,12 +231,6 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
                                                    _accumulationTextureArray);
   _accumulatorMaterial->setUniformAttribute("numAccumTextures",
                                             static_cast<int32_t>(depth));
-
-  // NOTE: the blend equations should have been set in QueryRenderer
-  glContext->enable(GL_BLEND);
-
-  // no multisampling, so force-disable any sample shading
-  const auto multisampleEnabled = glContext->getAttr<bool>(GL_MULTISAMPLE);
 
   glContext->setViewport(0, 0, width, height);
 
@@ -239,13 +246,6 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
         width, height, depth, PixelFormat::kR32UI, &passAccumData[0]);
     glContext->drawFullscreenQuad();
   }
-
-  // TODO(croot): push/pop state
-  glContext->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
-
-  // reset framebuffer hit/depth settings
-  _framebuffer.setHitTest(currHitTest);
-  _framebuffer.setDepthTest(currDepthTest);
 }
 
 void DistributedRenderBufferCompositor::render(
@@ -291,7 +291,7 @@ void DistributedRenderBufferCompositor::render(
   glContext->clearAll();
   glContext->disable(GL_DEPTH_TEST);
 
-  glContext->bindMaterial(_compositorMaterial);
+  glContext->bindMaterial(_compositorMaterial.get());
 
   for (int i = passIdxRange[0]; i <= passIdxRange[1]; i++) {
     bool passFound = false;
@@ -309,6 +309,8 @@ void DistributedRenderBufferCompositor::render(
           if (!passFound) {
             passFound = true;
             if (itr->second.isAccumulationLayer()) {
+              glContext->bindMaterial(nullptr);
+
               _combineAccumulationLayers(
                   deviceContext, leafitr, pixelData.end(), itr->second, i);
               isAccumPass = true;
@@ -327,7 +329,7 @@ void DistributedRenderBufferCompositor::render(
               _framebuffer.setDepthTest(doDepthTest);
               _framebuffer.bind();
               glContext->disable(GL_MULTISAMPLE);
-              glContext->bindMaterial(_compositorMaterial);
+              glContext->bindMaterial(_compositorMaterial.get());
               _compositorMaterial->setUniformAttribute("functionSelector",
                                                        COMP_FUNC_ID_SELECTOR);
             } else {
@@ -384,6 +386,8 @@ void DistributedRenderBufferCompositor::render(
       }
     }
   }
+
+  glContext->bindMaterial(nullptr);
   // TODO(croot): push/pop a state?
 }
 

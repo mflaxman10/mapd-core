@@ -7,6 +7,7 @@
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
+#include "Shared/scope.h"
 
 using namespace gl;
 
@@ -371,7 +372,8 @@ void LineMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
                               ibo);
   gpuData.strokePrimitiveAssemblies.clear();
   gpuData.strokePrimitiveAssemblies.push_back(
-      gpuData.getResourceManager().createPrimitiveAssembly("LineMark", attrMap, ibo));
+      gpuData.getResourceManager().createPrimitiveAssembly(
+          "LineMark", *gpuData.strokeMaterials[0], attrMap, ibo));
 }
 
 void LineMark::_buildSubroutineBindings(ShaderBuilder& builder) {
@@ -463,14 +465,23 @@ bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
       std::dynamic_pointer_cast<BaseQueryLineDataTable>(_dataPtr);
   CHECK(lineTable);
 
-  const GfxDriver::GL::GLShaderStorageBuffer* ssbo = nullptr;
-
   // draw lines
   if (!markGpuData.strokeMaterials.empty()) {
     CHECK(!markGpuData.strokePrimitiveAssemblies.empty());
 
-    // now bind the shader
-    glContext->bindMaterial(markGpuData.strokeMaterials[0]);
+    const GfxDriver::GL::GLShaderStorageBuffer* ssbo = nullptr;
+
+    ScopeGuard const unbind = [&] {
+      glContext->bindIndirectDrawBuffer(nullptr);
+      if (ssbo) {
+        markGpuData.strokeMaterials[0]->bindShaderStorageBufferToBlock(getLineBlockName(),
+                                                                       nullptr);
+      }
+      glContext->bindMaterial(nullptr);
+    };
+
+    // now bind the material
+    glContext->bindMaterial(markGpuData.strokeMaterials[0].get());
 
     // set the viewport in the shader, the viewport is needed
     // to do screen-space line widths
@@ -482,37 +493,31 @@ bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
     _bindUniformProperties(*markGpuData.strokeMaterials[0], _usedPropsConst);
 
     auto const gpuId = deviceContext.getGpuId();
+
+    // ssbo?
     if (_propBufLocState.ssboProps.size()) {
       // the same ssbo should be used for all ssbo props, so only need to grab
       // from first one
       ssbo = (*_propBufLocState.ssboProps.begin())
                  ->getSsboPtr(gpuId)
                  ->getGLShaderStorageBufferPtr();
+      CHECK(ssbo);
 
-      glContext->bindShaderStorageBuffer(ssbo);
       markGpuData.strokeMaterials[0]->setUniformAttribute("uSSBOIndexBase",
                                                           static_cast<int32_t>(0));
+      markGpuData.strokeMaterials[0]->bindShaderStorageBufferToBlock(getLineBlockName(),
+                                                                     ssbo);
     }
 
-    auto indvbo = lineTable->getGLIndirectDrawVertexBuffer(gpuId);
-
-    CHECK(indvbo);
-    glContext->bindIndirectDrawBuffer(indvbo);
-
+    // get and bind indirect buffer, and draw
     auto indibo = lineTable->getGLIndirectDrawIndexBuffer(gpuId);
-
     if (indibo) {
       glContext->bindIndirectDrawBuffer(indibo);
-      if (ssbo) {
-        markGpuData.strokeMaterials[0]->bindShaderStorageBufferToBlock(getLineBlockName(),
-                                                                       ssbo);
-      }
       glContext->drawIndirectIndexBuffers(GL_LINE_STRIP_ADJACENCY);
     } else {
-      if (ssbo) {
-        markGpuData.strokeMaterials[0]->bindShaderStorageBufferToBlock(getLineBlockName(),
-                                                                       ssbo);
-      }
+      auto indvbo = lineTable->getGLIndirectDrawVertexBuffer(gpuId);
+      CHECK(indvbo);
+      glContext->bindIndirectDrawBuffer(indvbo);
       glContext->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
     }
   }

@@ -784,6 +784,9 @@ void QueryFramebuffer::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
 
   auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
   gl_context->bindWritePixelBuffer(pbo->getPixelBuffer2d());
+
+  ScopeGuard const unbind = [&] { gl_context->bindWritePixelBuffer(nullptr); };
+
   auto gl_fbo = static_cast<GfxDriver::GL::GLFramebuffer*>(fbo_);
   gl_fbo->copyPixelsToBoundPixelBuffer(
       (least_significant_bits ? Framebuffer::Attachment::kColor1
@@ -794,7 +797,6 @@ void QueryFramebuffer::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
       pbo_height,
       0,
       PixelFormat::kR32UI);
-  gl_context->bindWritePixelBuffer(nullptr);
 }
 
 void QueryFramebuffer::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo) {

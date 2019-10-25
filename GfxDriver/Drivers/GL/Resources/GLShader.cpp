@@ -341,8 +341,8 @@ void GLShader::bindShaderStorageBufferToBlock(const std::string& block_name,
   for (auto const& reflection : reflections_) {
     auto buffer_binding = reflection->getShaderStorageBufferBinding(block_name);
     if (buffer_binding >= 0) {
-      MAPD_CHECK_GL_ERROR(glBindBufferBase(
-          GL_SHADER_STORAGE_BUFFER, buffer_binding, ssbo->getResourceHandle()));
+      auto gl_context = OpenGLContext::getGLFromDevice(getDeviceContext());
+      gl_context->bindShaderStorageBuffer(buffer_binding, ssbo);
       return;
     }
   }

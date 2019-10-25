@@ -12,6 +12,7 @@
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
 #include "QueryRenderer/Scales/BaseScaleRef.h"
+#include "Shared/scope.h"
 
 using namespace gl;
 
@@ -254,7 +255,8 @@ void PointMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
   }
   gpuData.fillPrimitiveAssemblies.clear();
   gpuData.fillPrimitiveAssemblies.push_back(
-      gpuData.getResourceManager().createPrimitiveAssembly("PointMark", attrMap));
+      gpuData.getResourceManager().createPrimitiveAssembly(
+          "PointMark", *gpuData.fillMaterials[0], attrMap));
 }
 
 void PointMark::_bindUniformProperties(GfxDriver::Material& activeMaterial) {
@@ -302,8 +304,15 @@ bool PointMark::draw(const GfxDriver::DeviceContext& deviceContext,
         !markGpuData.fillPrimitiveAssemblies.empty());
   auto glContext = GfxDriver::GL::OpenGLContext::getGLFromDevice(deviceContext);
 
-  // now bind the shader
-  glContext->bindMaterial(markGpuData.fillMaterials[0]);
+  ScopeGuard const unbind = [&] {
+    glContext->disable(GL_PROGRAM_POINT_SIZE);
+    glContext->bindMaterial(nullptr);
+  };
+
+  // now bind the material
+  glContext->bindMaterial(markGpuData.fillMaterials[0].get());
+
+  // and the primitive assembly
   markGpuData.fillPrimitiveAssemblies[0]->bindGLVertexArray();
 
   if (hasProjection()) {
@@ -323,9 +332,6 @@ bool PointMark::draw(const GfxDriver::DeviceContext& deviceContext,
   // now draw points
   glContext->drawVertexBuffers(
       GL_POINTS, 0, markGpuData.fillPrimitiveAssemblies[0]->numVertices());
-
-  // unset state
-  glContext->disable(GL_PROGRAM_POINT_SIZE);
 
   return true;
 }

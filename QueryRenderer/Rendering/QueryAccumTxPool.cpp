@@ -11,6 +11,7 @@
 #include "GfxDriver/Types.h"
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 #include "QueryRenderer/ResourceTracking.h"
+#include "Shared/scope.h"
 
 using namespace gl;
 
@@ -251,6 +252,8 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(Texture2d* extentTx,
   // to ensure that the accumulation buffers are updated properly
   glContext->flush();
 
+  ScopeGuard const unbind = [&] { glContext->bindMaterial(nullptr); };
+
   static std::vector<uint32_t> initExtents({std::numeric_limits<uint32_t>::max(),
                                             std::numeric_limits<uint32_t>::min(),
                                             0,
@@ -265,7 +268,7 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(Texture2d* extentTx,
                       "Extents shader must be defined for computing the extents of a "
                       "non-composited buffer.");
 
-    glContext->bindMaterial(extentsMaterial);
+    glContext->bindMaterial(extentsMaterial.get());
     extentsMaterial->setImageLoadStoreAttribute("inExtents", extentTx);
     extentsMaterial->setSamplerAttribute("inTxPixelCounter", tx);
   } else if (txArray) {
@@ -273,12 +276,14 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(Texture2d* extentTx,
                       "Extents Array shader must be defined for computing the extents of "
                       "a composited buffer.");
 
-    glContext->bindMaterial(extentsArrMaterial);
+    glContext->bindMaterial(extentsArrMaterial.get());
     extentsArrMaterial->setImageLoadStoreAttribute("inExtents", extentTx);
     extentsArrMaterial->setSamplerAttribute("inTxArrayPixelCounter", txArray);
   }
 
   glContext->drawFullscreenQuad();
+
+  glContext->bindMaterial(nullptr);
 
   if (calcStdDev) {
     // flushing to make sure all commands from the above extents pass complete
@@ -290,7 +295,7 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(Texture2d* extentTx,
       RUNTIME_EX_ASSERT(stdDevMaterial,
                         "StdDev shader must be defined for computing standard deviation "
                         "of a non-composited buffer.");
-      glContext->bindMaterial(stdDevMaterial);
+      glContext->bindMaterial(stdDevMaterial.get());
       stdDevMaterial->setImageLoadStoreAttribute("inExtents", extentTx);
       stdDevMaterial->setSamplerAttribute("inTxPixelCounter", tx);
     } else if (txArray) {
@@ -298,12 +303,14 @@ RenderAccumStats QueryAccumTxPool::_runExtentsPass(Texture2d* extentTx,
       RUNTIME_EX_ASSERT(stdDevArrMaterial,
                         "StdDev Array shader must be defined for computing standard "
                         "deviation of a non-composited buffer.");
-      glContext->bindMaterial(stdDevArrMaterial);
+      glContext->bindMaterial(stdDevArrMaterial.get());
       stdDevArrMaterial->setImageLoadStoreAttribute("inExtents", extentTx);
       stdDevArrMaterial->setSamplerAttribute("inTxArrayPixelCounter", txArray);
     }
 
     glContext->drawFullscreenQuad();
+
+    glContext->bindMaterial(nullptr);
   }
 
   std::array<unsigned int, 5> extents({0, 0, 0, 0, 0});

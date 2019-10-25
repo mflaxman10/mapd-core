@@ -335,8 +335,7 @@ void EglQueryRenderCompositorImpl::initResources() {
 #ifdef HAVE_CUDA
   auto gpu_id = device_ctx_.getGpuId();
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, false);
-  auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
-  auto& resource_mgr = gl_context->getResourceManager();
+  auto& resource_mgr = device_ctx_.getResourceManager();
   auto& shader_mgr = global_context_.getShaderManager();
 
   std::string frag_src;
@@ -358,8 +357,6 @@ void EglQueryRenderCompositorImpl::initResources() {
   builders[1]->replaceFirstTag("maxAccumColors", std::to_string(max_accum_colors));
 
   compositor_material_ = resource_mgr.createMaterial("EGL Comp", builders);
-
-  gl_context->bindMaterial(compositor_material_);
 
   size_t width = getWidth();
   size_t height = getHeight();
@@ -1003,15 +1000,35 @@ void EglQueryRenderCompositorImpl::postPassPerGpuCB(const DeviceContext& src_dev
       accumulation_texture_array_->clear(PixelFormat::kR32UI, nullptr);
     }
 
+    auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
+
     // deactivate writing to the id/depth buffers - do that by disabling hit/depth
     // on the fbo before binding
     const auto curr_hit_test = framebuffer_->doHitTest();
     const auto curr_depth_test = framebuffer_->doDepthTest();
+    const auto multisample_enabled =
+        gl_context->getAttr<bool>(static_cast<gl::GLenum>(GL_MULTISAMPLE));
+    const auto blend_enabled =
+        gl_context->getAttr<bool>(static_cast<gl::GLenum>(GL_BLEND));
+
+    ScopeGuard const unbind_and_disable = [&] {
+      gl_context->bindMaterial(nullptr);
+      gl_context->setEnabled(static_cast<gl::GLenum>(GL_MULTISAMPLE),
+                             multisample_enabled);
+      gl_context->setEnabled(static_cast<gl::GLenum>(GL_BLEND), blend_enabled);
+      framebuffer_->setHitTest(curr_hit_test);
+      framebuffer_->setDepthTest(curr_depth_test);
+    };
+
+    gl_context->bindMaterial(accumulator_material_.get());
+    gl_context->enable(static_cast<gl::GLenum>(GL_BLEND));
+    gl_context->disable(static_cast<gl::GLenum>(GL_MULTISAMPLE));
+
     framebuffer_->setHitTest(false);
     framebuffer_->setDepthTest(false);
+
     framebuffer_->bind();
-    auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
-    gl_context->bindMaterial(accumulator_material_);
+
     accumulator_material_->setSamplerAttribute("accumulatorSampler",
                                                accumulation_copy_texture_array_);
     accumulator_material_->setImageLoadStoreAttribute("inTxPixelCounter",
@@ -1019,24 +1036,10 @@ void EglQueryRenderCompositorImpl::postPassPerGpuCB(const DeviceContext& src_dev
     accumulator_material_->setUniformAttribute("numAccumTextures",
                                                static_cast<int32_t>(textures.size()));
 
-    // NOTE: the blend equations should have been set in QueryRenderer
-    gl_context->enable(static_cast<gl::GLenum>(GL_BLEND));
-
-    // no multisampling, so force-disable any sample shading
-    const auto multisample_enabled =
-        gl_context->getAttr<bool>(static_cast<gl::GLenum>(GL_MULTISAMPLE));
-    gl_context->disable(static_cast<gl::GLenum>(GL_MULTISAMPLE));
-
     gl_context->setViewport(0, 0, width, height);
 
     gl_context->drawFullscreenQuad();
 
-    // TODO(croot): push/pop state
-    gl_context->setEnabled(static_cast<gl::GLenum>(GL_MULTISAMPLE), multisample_enabled);
-
-    // reset framebuffer hit/depth settings
-    framebuffer_->setHitTest(curr_hit_test);
-    framebuffer_->setDepthTest(curr_depth_test);
   } else {
     ctx_guard.activate(&device_ctx_);
     for (size_t i = 0; i < num_samples; ++i) {
@@ -1253,7 +1256,7 @@ void EglQueryRenderCompositorImpl::compositePass(const std::set<GpuId>& render_u
     framebuffer_->bind();
   }
 
-  gl_context->bindMaterial(compositor_material_);
+  gl_context->bindMaterial(compositor_material_.get());
 
   // we're doing the blending manually in the shader, so disable any blending here
   // TODO(croot): but what about multiple passes? Is this going to work then?
@@ -1293,6 +1296,8 @@ void EglQueryRenderCompositorImpl::compositePass(const std::set<GpuId>& render_u
       (accum_renderer ? COMP_FUNC_ID_SELECTOR : COMP_FUNC_COLOR_SELECTOR));
 
   gl_context->drawFullscreenQuad();
+
+  gl_context->bindMaterial(nullptr);
 
   if (pass_complete_override_cb_) {
     pass_complete_override_cb_(render_used_gpus,

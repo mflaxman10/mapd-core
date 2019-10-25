@@ -6,6 +6,7 @@
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 
 namespace GfxDriver {
+namespace GL {
 
 class GLMaterial : public Material {
  public:
@@ -19,6 +20,8 @@ class GLMaterial : public Material {
   ~GLMaterial() = default;
 
   void prepareForRendering() override;
+  void unprepareForRendering() override;
 };
 
+}  // namespace GL
 }  // namespace GfxDriver

@@ -11,7 +11,7 @@
 #include <thrift/protocol/TJSONProtocol.h>
 #include <thrift/transport/TBufferTransports.h>
 #include <thrift/transport/TSocket.h>
-#include "Shared/ThriftClient.h"
+#include "utilities/ODBCThriftClient.h"
 
 using namespace Simba;
 using namespace UltraLight;

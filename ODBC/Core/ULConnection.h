@@ -178,7 +178,7 @@ class ULConnection : public Simba::DSI::DSIConnection {
   /// This function overrides some of the default connection properties specified in
   /// DSIConnProperties.h.
   void SetConnectionPropertyValues();
-  ThriftConnectionType set_protocol(
+  ODBCThriftConnectionType set_protocol(
       const DSI::DSIConnSettingRequestMap& in_connectionSettings);
   unsigned int set_port(const DSI::DSIConnSettingRequestMap& in_connectionSettings);
   int set_max_rows(const DSI::DSIConnSettingRequestMap& in_connectionSettings);

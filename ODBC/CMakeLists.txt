@@ -8,8 +8,8 @@ set(MAPD_VERSION_MINOR "0")
 set(MAPD_VERSION_PATCH "0")
 set(MAPD_VERSION_EXTRA "prod")
 
-set(MAPD_VERSION_ODBC_MAJOR "3")
-set(MAPD_VERSION_ODBC_MINOR "16")
+set(MAPD_VERSION_ODBC_MAJOR "4")
+set(MAPD_VERSION_ODBC_MINOR "0")
 set(MAPD_VERSION_ODBC_PATCH "000")
 set(MAPD_VERSION_ODBC_EXTRA "0000")
 set(MAPD_VERSION_ODBC_RAW "${MAPD_VERSION_ODBC_MAJOR}.${MAPD_VERSION_ODBC_MINOR}.${MAPD_VERSION_ODBC_PATCH}.${MAPD_VERSION_ODBC_EXTRA}")
@@ -117,6 +117,7 @@ endif()
 target_link_libraries(mapd_thrift ${Thrift_LIBRARIES})
 
 set(odbc_source_files
+    utilities/ODBCThriftClient.cpp
     Core/ULConnection.cpp
     Core/ULDriver.cpp
     Core/ULEnvironment.cpp
@@ -130,7 +131,6 @@ set(odbc_source_files
     DataEngine/metadata/ULTypeInfoMetadataSource.cpp
     DataEngine/ULDataEngine.cpp
     DataEngine/ULQueryExecutor.cpp
-    ${CMAKE_SOURCE_DIR}/../Shared/ThriftClient.cpp
     ${CMAKE_SOURCE_DIR}/../Utils/Regexp.cpp
     ${CMAKE_SOURCE_DIR}/../Shared/base64.cpp
     ${CMAKE_SOURCE_DIR}/../ThirdParty/cpp_jwt/ec_processor.cpp
@@ -155,7 +155,7 @@ add_definitions("-DTHRIFT_PACKAGE_VERSION=\"${Thrift_VERSION}\"")
 if(MSVC)
   set(odbc_source_files
       ${odbc_source_files}
-      encryption_mgr/mgr_x509_store.cpp
+      utilities/mgr_x509_store.cpp
       exports.def
       Resources/UltraLight.rc
       Resources/UltraLightVersion.rc

@@ -28,7 +28,7 @@
 #include "ILogger.h"
 #include "ULStatement.h"
 #ifdef WIN32
-#include "encryption_mgr/mgr_x509_store.h"
+#include "utilities/mgr_x509_store.h"
 #endif
 #if !defined(SERVERTARGET) && (defined(WIN32) || defined(_WIN64))
 #include "ULConnectionDialog.h"
@@ -83,7 +83,7 @@ ULConnection::~ULConnection() {
   ;
 }
 
-ThriftConnectionType ULConnection::set_protocol(
+ODBCThriftConnectionType ULConnection::set_protocol(
     const DSIConnSettingRequestMap& in_connectionSettings) {
   // Default to binary
   std::string proto =

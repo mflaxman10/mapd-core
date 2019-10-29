@@ -9,9 +9,9 @@
 #include <thrift/transport/TSocket.h>
 
 #include "Communication_method.h"
-#include "Shared/ThriftClient.h"
 #include "UltraLight.h"
 #include "gen-cpp/MapD.h"
+#include "utilities/ODBCThriftClient.h"
 
 using namespace Simba;
 using namespace UltraLight;
@@ -29,49 +29,16 @@ class PseudoTSSLSocketFactory : public TSSLSocketFactory {
    * destructor is virtual
    */
  public:
-  PseudoTSSLSocketFactory(SSLProtocol protocol) : TSSLSocketFactory(protocol) {}
+  PseudoTSSLSocketFactory(SSLProtocol protocol, X509_STORE* x509_store)
+      : TSSLSocketFactory(protocol) {
+    setX509_store(x509_store);
+  }
   void setX509_store(X509_STORE* x509_store) {
     SSL_CTX* ss = ctx_->get();
     SSL_CTX_set1_verify_cert_store(ss, x509_store);
   }
 };
 #endif
-
-/*
- * get_transport and get_protocol are simple utilies to initialize
- * the underlying Thrift objects used in the connection.
- */
-
-mapd::shared_ptr<TTransport> get_transport(
-    ThriftConnectionType protocol_type,
-    std::string& host,
-    int port,
-    std::string& server_certificate_file,
-    mapd::shared_ptr<ThriftClientConnection> connMgr) {
-  mapd::shared_ptr<TTransport> transport;
-  if (protocol_type == ThriftConnectionType::BINARY) {
-    transport =
-        connMgr->open_buffered_client_transport(host, port, server_certificate_file);
-  } else {
-    // The last two params are bools - use_https and  skip_verify
-    // note skip_verify is to verify the server cert in the TLS handshake
-    transport = connMgr->open_http_client_transport(
-        host, port, server_certificate_file, !server_certificate_file.empty(), true);
-  }
-  transport->open();
-  return transport;
-}
-
-mapd::shared_ptr<TProtocol> get_protocol(ThriftConnectionType protocol_type,
-                                         mapd::shared_ptr<TTransport> transport) {
-  mapd::shared_ptr<TProtocol> protocol;
-  if (protocol_type == ThriftConnectionType::BINARY) {
-    protocol.reset(new TBinaryProtocol(transport));
-  } else {
-    protocol.reset(new TJSONProtocol(transport));
-  }
-  return protocol;
-}
 
 /*
  * Notes on reconnecting(BE-3074). Clients may call the driver via other
@@ -87,27 +54,27 @@ mapd::shared_ptr<TProtocol> get_protocol(ThriftConnectionType protocol_type,
  * BE-3136 the session id has been encapsulated within this class.
  *
  */
-std::map<std::string, ThriftConnectionType> MapDPersistentClient::lookup{
-    {std::string("binary"), ThriftConnectionType::BINARY},
-    {std::string("binary_ssl"), ThriftConnectionType::BINARY_SSL},
-    {std::string("http"), ThriftConnectionType::HTTP},
-    {std::string("https"), ThriftConnectionType::HTTPS}};
+std::map<std::string, ODBCThriftConnectionType> MapDPersistentClient::lookup{
+    {std::string("binary"), ODBCThriftConnectionType::BINARY},
+    {std::string("binary_ssl"), ODBCThriftConnectionType::BINARY_SSL},
+    {std::string("http"), ODBCThriftConnectionType::HTTP},
+    {std::string("https"), ODBCThriftConnectionType::HTTPS}};
 #ifdef WIN32
 MapDPersistentClient::MapDPersistentClient(const std::string& server,
                                            const int port,
                                            X509_STORE* x509_store,
                                            bool allow_anonymous_server,
-                                           const ThriftConnectionType protocol_type,
+                                           const ODBCThriftConnectionType protocol_type,
                                            ILogger* logger)
     : m_server(server)
     , m_port(port)
     , m_x509_store(x509_store)
     , m_protocol_type(protocol_type)
     , m_log(logger) {
-  mapd::shared_ptr<PseudoTSSLSocketFactory> pfactory =
-      mapd::make_shared<PseudoTSSLSocketFactory>(SSLProtocol::SSLTLS);
-  pfactory->setX509_store(x509_store);
-  connMgr_ = mapd::make_shared<ThriftClientConnection>(
+  std::unique_ptr<TSSLSocketFactory> pfactory =
+      std::make_unique<PseudoTSSLSocketFactory>(SSLProtocol::SSLTLS, x509_store);
+
+  m_thrift_client_connection = mapd::make_shared<ODBCThriftClientConnection>(
       server, port, protocol_type, allow_anonymous_server, pfactory);
   set_connection();
 }
@@ -116,15 +83,16 @@ MapDPersistentClient::MapDPersistentClient(const std::string& server,
                                            const int port,
                                            const std::string& ca_name,
                                            bool allow_anonymous_server,
-                                           const ThriftConnectionType protocol_type,
+                                           const ODBCThriftConnectionType protocol_type,
                                            ILogger* logger)
     : m_server(server)
     , m_port(port)
     , m_ca_name(ca_name)
     , m_protocol_type(protocol_type)
     , m_log(logger) {
-  connMgr_ = mapd::make_shared<ThriftClientConnection>(
-      server, port, protocol_type, allow_anonymous_server, ca_name, ca_name);
+  m_thrift_client_connection = mapd::make_shared<ODBCThriftClientConnection>(
+      server, port, protocol_type, allow_anonymous_server, ca_name);
+
   set_connection();
 }
 #endif
@@ -180,7 +148,7 @@ void MapDPersistentClient::connect() {
 void MapDPersistentClient::set_connection() {
   std::stringstream e_stream;
   try {
-    mapd::shared_ptr<TProtocol> protocol = connMgr_->get_protocol();
+    mapd::shared_ptr<TProtocol> protocol = m_thrift_client_connection->get_protocol();
     m_mapd_client = mapd::shared_ptr<MapDClient>(new MapDClient(protocol));
   } catch (TMapDException& e) {
     e_stream << "host[" << m_server << "] port [" << m_port << "]"

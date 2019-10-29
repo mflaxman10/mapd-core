@@ -10,7 +10,7 @@
 #include <functional>
 #include <string>
 #include "UltraLight.h"
-#include "encryption_mgr/mgr_x509_store.h"
+#include "utilities/mgr_x509_store.h"
 
 using namespace Simba::UltraLight;
 using X509_STORE_ptr = std::unique_ptr<X509_STORE, std::function<void(X509_STORE*)>>;

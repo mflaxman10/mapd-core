@@ -5429,7 +5429,7 @@ void MapDHandler::update_leaf(const LeafHostInfo& host_info) {
     auto& sys_cat = SysCatalog::instance();
 
     switch (host_info.getRole()) {
-      case NodeRole::DbLeaf:
+      case NodeRole::DbLeaf: {
         if (sys_cat.isAggregator()) {
           mapd_lock_guard<mapd_shared_mutex> write_lock(sessions_mutex_);
           if (!sessions_.empty()) {
@@ -5441,17 +5441,18 @@ void MapDHandler::update_leaf(const LeafHostInfo& host_info) {
               CHECK(parent_session_info_ptr);
               leaf_aggregator_.updateLeaf(host_info, *parent_session_info_ptr);
             }
-          } else {
-            leaf_aggregator_.updateLeaf(host_info);
           }
         }
+        leaf_aggregator_.updateLeaf(host_info);
         break;
+      }
       case NodeRole::String: {
         sys_cat.updateLeaf(host_info);
         Catalog::updateLeaves(host_info);
-      }; break;
+        break;
+      }
       case NodeRole::Aggregator:
-        break;  // No action needed, for now at least
+        break;
     };
   } catch (std::exception& e) {
     LOG(ERROR) << "Update leaf generated exception: " << e.what();
@@ -5744,8 +5745,8 @@ void MapDHandler::set_license_key(TLicenseInfo& _return,
     auto stdlog = STDLOG(get_session_ptr(session));
     auto session_ptr = stdlog.getConstSessionInfo();
     if (g_cluster && !leaf_aggregator_.leafCount()) {
-      // if you are a leaf don't validate the session, the aggregator already took care
-      // that
+      // if you are a leaf don't validate the session, the aggregator already took
+      // care that
     } else {
       if (!session_ptr->get_currentUser().isSuper) {
         THROW_MAPD_EXCEPTION("License error: user is not authorized to update license.")

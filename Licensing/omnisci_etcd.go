@@ -245,6 +245,14 @@ func (that *OmnisciEtcd) notifyOnMemberUpdate() {
 		updatedMembers := that.getUpdatedMembers()
 
 		if len(updatedMembers) > 0 && that.memberStarted {
+			// Better fix will be provided via BE-4286, for now call sleep
+			// Here is the sequence of events for slow nodes
+			// The node starts and sends memberUpdated(IP) to the cluster
+			// Very soon after that, the thrift listeners start, but since the machine is slow, it takes time.
+			// The notification reaches the other clients before the thrift listeners start, triggering an
+			// avalanche of update failures and state issues.
+			// 500 ms wait during notification update addresses this issue
+			time.Sleep(500 * time.Millisecond)
 
 			for i := 0; i < len(updatedMembers); i++ {
 				m := updatedMembers[i]

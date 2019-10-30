@@ -123,7 +123,6 @@ bool Etcd::start(const std::string& base_path,
                             initial_peer_urlsmap_str,
                             host_ip_str,
                             Cluster::startup_timeout_sec);
-
   return started;
 }
 
@@ -254,6 +253,15 @@ void Cluster::start(std::string& base_path, std::vector<LeafHostInfo>& nodes) {
       waitForFailure(base_path, agg_host.getNodeId(), host);
     };
 
+    // Better fix will be provided via BE-4286, for now call sleep
+    // Here is the sequence of events for slow nodes
+    // The node exits/fails, initiating an exit from cluster.
+    // The waiting node takes over quickly, but it then fails to start because the failing
+    // node did not yet fully exit. It's PID file did not yet close. 5 sec wait during
+    // cluster starts addresses this issue. The shutdown sequence and its speed is not
+    // something that can be fixed practically and reliably.
+    std::this_thread::sleep_for(std::chrono::seconds(Cluster::leaf_notify_delay));
+
     // TODO Use a single place for the LeafHostInfo array
     // They are replicated in 3 other places at this time
     updateNodes(nodes);  // Teh caller also uses this updated info
@@ -278,6 +286,10 @@ void Cluster::waitAllLeaves() {
       all_running = all_running && node_running;
     }
   } while (!all_running);
+
+  if (all_running) {
+    std::this_thread::sleep_for(std::chrono::seconds(Cluster::leaf_notify_delay));
+  }
 }
 
 bool Cluster::checkAllLeaves() {

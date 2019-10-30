@@ -121,6 +121,7 @@ class Cluster : protected Etcd {
   bool member_started_ = false;
 
   static Cluster* instance_;
+  static constexpr uint leaf_notify_delay = 5;  // duration in seconds
 };
 
 };  // namespace Distributed

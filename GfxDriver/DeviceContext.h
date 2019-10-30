@@ -21,7 +21,7 @@ class DeviceContext {
   // down into the GL layer, but that's not feasible yet.
   class ContextGuard : boost::noncopyable {
    public:
-    explicit ContextGuard(const DeviceContext* devic_context,
+    explicit ContextGuard(const DeviceContext* device_context,
                           bool do_restore_on_delete = false);
     ContextGuard() = delete;
     ~ContextGuard();

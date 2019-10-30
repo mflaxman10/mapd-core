@@ -1,22 +1,25 @@
-#include "Result.h"
-#include "../../RenderError.h"
+#include "GfxDriver/Drivers/Vulkan/Result.h"
 
+#include <sstream>
 #include <unordered_map>
+
+#include "GfxDriver/RenderError.h"
 
 namespace GfxDriver {
 namespace Vulkan {
 
-void handleVulkanError(VkResult result,
-                       const std::string& msg,
-                       const char* file,
-                       int line) {
-  THROW_RUNTIME_EX(msg + ": Vulkan Error: " + VulkanResultToStr(result) + " - " + file +
-                   ":" + std::to_string(line));
+void handle_vulkan_error(VkResult result,
+                         std::string_view msg,
+                         const char* file,
+                         int line) {
+  std::stringstream ss;
+  ss << msg << ": Vulkan Error: " << vulkan_result_to_string(result) << " - " << file
+     << ":" << line;
+  THROW_RUNTIME_EX(ss.str());
 }
 
 // clang-format off
-std::unordered_map<VkResult, std::string> __resultToStringMap = {
-
+static std::unordered_map<VkResult, std::string_view> g_result_to_string_map = {
     // Status codes
     {VK_SUCCESS, "VK_SUCCESS"},
     {VK_NOT_READY, "VK_NOT_READY"},
@@ -47,13 +50,22 @@ std::unordered_map<VkResult, std::string> __resultToStringMap = {
     {VK_ERROR_INCOMPATIBLE_DISPLAY_KHR, "VK_ERROR_INCOMPATIBLE_DISPLAY_KHR"},
     {VK_ERROR_VALIDATION_FAILED_EXT, "VK_ERROR_VALIDATION_FAILED_EXT"},
     {VK_ERROR_INVALID_SHADER_NV, "VK_ERROR_INVALID_SHADER_NV"},
-    {VK_ERROR_NOT_PERMITTED_EXT, "VK_ERROR_NOT_PERMITTED_EXT"}};
+    {VK_ERROR_NOT_PERMITTED_EXT, "VK_ERROR_NOT_PERMITTED_EXT"},
+    {VK_ERROR_INVALID_DEVICE_ADDRESS_EXT, "VK_ERROR_INVALID_DEVICE_ADDRESS_EXT"}};
+// clang-format on
 
-const std::string& VulkanResultToStr(VkResult result) {
-  return __resultToStringMap[result];
+std::string_view vulkan_result_to_string(VkResult result) {
+  if (auto const& rtn = g_result_to_string_map.find(result);
+      rtn != g_result_to_string_map.end()) {
+    return rtn->second;
+  } else {
+    constexpr std::string_view unknown_result("Unrecognized Vulkan Error");
+    return unknown_result;
+  }
 }
 
-std::unordered_map<VkDebugReportObjectTypeEXT, std::string> __debugObjectTypeToStringMap =
+// clang-format off
+static std::unordered_map<VkDebugReportObjectTypeEXT, std::string_view> g_debug_object_type_to_string_map =
     {{VK_DEBUG_REPORT_OBJECT_TYPE_UNKNOWN_EXT, "VK_DEBUG_REPORT_OBJECT_TYPE_UNKNOWN_EXT"},
      {VK_DEBUG_REPORT_OBJECT_TYPE_INSTANCE_EXT, "VK_DEBUG_REPORT_OBJECT_TYPE_INSTANCE_EXT"},
      {VK_DEBUG_REPORT_OBJECT_TYPE_PHYSICAL_DEVICE_EXT, "VK_DEBUG_REPORT_OBJECT_TYPE_PHYSICAL_DEVICE_EXT"},
@@ -86,12 +98,23 @@ std::unordered_map<VkDebugReportObjectTypeEXT, std::string> __debugObjectTypeToS
      {VK_DEBUG_REPORT_OBJECT_TYPE_DISPLAY_KHR_EXT, "VK_DEBUG_REPORT_OBJECT_TYPE_DISPLAY_KHR_EXT"},
      {VK_DEBUG_REPORT_OBJECT_TYPE_DISPLAY_MODE_KHR_EXT, "VK_DEBUG_REPORT_OBJECT_TYPE_DISPLAY_MODE_KHR_EXT"},
      {VK_DEBUG_REPORT_OBJECT_TYPE_OBJECT_TABLE_NVX_EXT, "VK_DEBUG_REPORT_OBJECT_TYPE_OBJECT_TABLE_NVX_EXT"},
-     {VK_DEBUG_REPORT_OBJECT_TYPE_INDIRECT_COMMANDS_LAYOUT_NVX_EXT, "VK_DEBUG_REPORT_OBJECT_TYPE_INDIRECT_COMMANDS_LAYOUT_NVX_EXT"}};
+     {VK_DEBUG_REPORT_OBJECT_TYPE_INDIRECT_COMMANDS_LAYOUT_NVX_EXT, "VK_DEBUG_REPORT_OBJECT_TYPE_INDIRECT_COMMANDS_LAYOUT_NVX_EXT"},
+     {VK_DEBUG_REPORT_OBJECT_TYPE_VALIDATION_CACHE_EXT_EXT, "VK_DEBUG_REPORT_OBJECT_TYPE_VALIDATION_CACHE_EXT_EXT"},
+     {VK_DEBUG_REPORT_OBJECT_TYPE_SAMPLER_YCBCR_CONVERSION_EXT, "VK_DEBUG_REPORT_OBJECT_TYPE_SAMPLER_YCBCR_CONVERSION_EXT"},
+     {VK_DEBUG_REPORT_OBJECT_TYPE_DESCRIPTOR_UPDATE_TEMPLATE_EXT, "VK_DEBUG_REPORT_OBJECT_TYPE_DESCRIPTOR_UPDATE_TEMPLATE_EXT"},
+     {VK_DEBUG_REPORT_OBJECT_TYPE_ACCELERATION_STRUCTURE_NV_EXT, "VK_DEBUG_REPORT_OBJECT_TYPE_ACCELERATION_STRUCTURE_NV_EXT"}};
 
-//clang-format on
+// clang-format on
 
-const std::string &VulkanDebugReportObjectTypeToStr(VkDebugReportObjectTypeEXT type) {
-  return __debugObjectTypeToStringMap[type];
+std::string_view VulkanDebugReportObjectTypeToStr(VkDebugReportObjectTypeEXT type) {
+  if (auto const& rtn = g_debug_object_type_to_string_map.find(type);
+      rtn != g_debug_object_type_to_string_map.end()) {
+    return rtn->second;
+  } else {
+    constexpr std::string_view unknown_type(
+        "Unrecognized Vulkan debug report object type");
+    return unknown_type;
+  }
 }
 
 }  // namespace Vulkan

@@ -1,9 +1,9 @@
-#ifndef GFXDRIVER_VULKAN_PLATFORM_H_
-#define GFXDRIVER_VULKAN_PLATFORM_H_
+#pragma once
 
 #include <vulkan/vulkan.h>
+#include <boost/noncopyable.hpp>
 
-#include "Types.h"
+#include "GfxDriver/Drivers/Vulkan/Types.h"
 
 namespace GfxDriver {
 namespace Vulkan {
@@ -15,42 +15,29 @@ namespace Vulkan {
  * instantiation of the WSI wrapper appropriate for the current platform, handling
  * display surface creation.
  * */
-class Platform {
+class Platform : boost::noncopyable {
  public:
   Platform();
   ~Platform();
 
   InstanceUqPtr createInstance();
-  void destroyInstance(InstanceUqPtr instancePtr);
-
-  Platform(const Platform&) = delete;
-  Platform& operator=(const Platform&) = delete;
+  void destroyInstance(InstanceUqPtr instance);
 
  private:
-  BaseVulkanWSIShPtr _wsiPtr;
-
   struct {
     void* handle;
     PFN_vkEnumerateInstanceExtensionProperties EnumerateInstanceExtensionProperties;
     PFN_vkGetInstanceProcAddr GetInstanceProcAddr;
-  } _loader;
+  } loader_;
 
   struct {
     VkDebugReportCallbackEXT callback;
     PFN_vkCreateDebugReportCallbackEXT CreateDebugReportCallbackEXT;
     PFN_vkDestroyDebugReportCallbackEXT DestroyDebugReportCallbackEXT;
-  } _layers;
+  } layers_;
 
-  void _initLayerDebugCallback(VkInstance instance);
-
-  // Optional VkSurface creation. This is not required for off screen
-  // rendering. For proper on-screen rendering using VkSwapchain
-  // the surface must exist before selecting a physical device,
-  // since not all devices will support a swapchain for our window
-  // void _createSurface();
+  void initLayerDebugCallback(VkInstance instance);
 };
 
 }  // namespace Vulkan
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_VULKAN_PLATFORM_H_

@@ -145,107 +145,107 @@ void GLShaderBlockLayout::addAttribute(const std::string& attrName,
   switch (type) {
     case BufferAttrType::kUint:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kUint>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kUint>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kUint>::num_components;
       break;
     case BufferAttrType::kVec2ui:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec2ui>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec2ui>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec2ui>::num_components;
       break;
     case BufferAttrType::kVec3ui:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec3ui>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec3ui>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec3ui>::num_components;
       break;
     case BufferAttrType::kVec4ui:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec4ui>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec4ui>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec4ui>::num_components;
       break;
     case BufferAttrType::kInt:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kInt>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kInt>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kInt>::num_components;
       break;
     case BufferAttrType::kVec2i:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec2i>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec2i>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec2i>::num_components;
       break;
     case BufferAttrType::kVec3i:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec3i>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec3i>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec3i>::num_components;
       break;
     case BufferAttrType::kVec4i:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec4i>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec4i>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec4i>::num_components;
       break;
     case BufferAttrType::kFloat:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kFloat>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kFloat>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kFloat>::num_components;
       break;
     case BufferAttrType::kVec2f:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec2f>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec2f>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec2f>::num_components;
       break;
     case BufferAttrType::kVec3f:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec3f>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec3f>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec3f>::num_components;
       break;
     case BufferAttrType::kVec4f:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec4f>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec4f>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec4f>::num_components;
       break;
     case BufferAttrType::kDouble:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kDouble>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kDouble>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kDouble>::num_components;
       break;
     case BufferAttrType::kVec2d:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec2d>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec2d>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec2d>::num_components;
       break;
     case BufferAttrType::kVec3d:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec3d>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec3d>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec3d>::num_components;
       break;
     case BufferAttrType::kVec4d:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec4d>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec4d>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec4d>::num_components;
       break;
     case BufferAttrType::kUint64:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kUint64>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kUint64>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kUint64>::num_components;
       break;
     case BufferAttrType::kVec2ui64:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec2ui64>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec2ui64>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec2ui64>::num_components;
       break;
     case BufferAttrType::kVec3ui64:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec3ui64>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec3ui64>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec3ui64>::num_components;
       break;
     case BufferAttrType::kVec4ui64:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec4ui64>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec4ui64>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec4ui64>::num_components;
       break;
     case BufferAttrType::kInt64:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kInt64>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kInt64>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kInt64>::num_components;
       break;
     case BufferAttrType::kVec2i64:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec2i64>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec2i64>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec2i64>::num_components;
       break;
     case BufferAttrType::kVec3i64:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec3i64>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec3i64>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec3i64>::num_components;
       break;
     case BufferAttrType::kVec4i64:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kVec4i64>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec4i64>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kVec4i64>::num_components;
       break;
     case BufferAttrType::kMat3x2f:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kMat3x2f>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kMat3x2f>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kMat3x2f>::num_components;
       break;
     case BufferAttrType::kMat3x2d:
       dataSz = sizeof(BufferAttrTypeSelector<BufferAttrType::kMat3x2d>::type);
-      numComponents = BufferAttrTypeSelector<BufferAttrType::kMat3x2d>::numComponents;
+      numComponents = BufferAttrTypeSelector<BufferAttrType::kMat3x2d>::num_components;
       break;
     case BufferAttrType::kCOUNT:
       CHECK(false);

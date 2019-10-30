@@ -1,30 +1,26 @@
-#include "Queue.h"
-#include "Result.h"
+#include "GfxDriver/Drivers/Vulkan/Queue.h"
+
+#include "GfxDriver/Drivers/Vulkan/Result.h"
 
 namespace GfxDriver {
 namespace Vulkan {
 
-Queue::Queue() : _vkQueue(VK_NULL_HANDLE) {}
+Queue::Queue() : vk_queue_(VK_NULL_HANDLE) {}
 
-VkResult Queue::submit(uint32_t submitCount, VkSubmitInfo* pSubmitInfo, VkFence fence) {
-  CHECK(_vkQueue != VK_NULL_HANDLE);
-  return vkQueueSubmit(_vkQueue, submitCount, pSubmitInfo, fence);
-}
-
-VkResult Queue::present(VkPresentInfoKHR* presentInfo) {
-  CHECK(_vkQueue != VK_NULL_HANDLE);
-  return vkQueuePresentKHR(_vkQueue, presentInfo);
+VkResult Queue::submit(uint32_t submit_count, VkSubmitInfo* submit_info, VkFence fence) {
+  CHECK(vk_queue_ != VK_NULL_HANDLE);
+  return vkQueueSubmit(vk_queue_, submit_count, submit_info, fence);
 }
 
 void Queue::waitIdle() {
-  CHECK(_vkQueue);
-  VkResult result = vkQueueWaitIdle(_vkQueue);
+  CHECK(vk_queue_);
+  VkResult result = vkQueueWaitIdle(vk_queue_);
   // TODO(scb): check for timeout explicitly?
   CHECK_VKRESULT(result, "Error waiting for queue to idle");
 }
 
-void Queue::_init(VkDevice device, uint32_t familyIndex, uint32_t queueIndex) {
-  vkGetDeviceQueue(device, familyIndex, queueIndex, &_vkQueue);
+void Queue::init(VkDevice device, uint32_t family_index, uint32_t queue_index) {
+  vkGetDeviceQueue(device, family_index, queue_index, &vk_queue_);
 }
 
 }  // namespace Vulkan

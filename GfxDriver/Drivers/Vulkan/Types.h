@@ -1,18 +1,14 @@
-#ifndef GFXDRIVER_VULKAN_TYPES_H_
-#define GFXDRIVER_VULKAN_TYPES_H_
-
-#include <vulkan/vulkan.h>
+#pragma once
 
 #include <memory>
 #include <vector>
+
+#include <vulkan/vulkan.h>
 
 namespace GfxDriver {
 namespace Vulkan {
 
 using NameVector = std::vector<const char*>;
-
-class VulkanDriver;
-using VulkanDriverShPtr = std::shared_ptr<VulkanDriver>;
 
 class Platform;
 using PlatformUqPtr = std::unique_ptr<Platform>;
@@ -20,23 +16,14 @@ using PlatformUqPtr = std::unique_ptr<Platform>;
 class Instance;
 using InstanceUqPtr = std::unique_ptr<Instance>;
 
-class BaseVulkanWSI;
-using BaseVulkanWSIShPtr = std::shared_ptr<BaseVulkanWSI>;
-
 class PhysicalDevice;
-using PhysicalDeviceShPtr = std::shared_ptr<PhysicalDevice>;
+using PhysicalDeviceUqPtr = std::unique_ptr<PhysicalDevice>;
 
 class Device;
-using DeviceShPtr = std::shared_ptr<Device>;
-using DeviceWkPtr = std::weak_ptr<Device>;
+using DeviceUqPtr = std::unique_ptr<Device>;
 
 class DeviceMemoryMgr;
-using DeviceMemoryMgrShPtr = std::shared_ptr<DeviceMemoryMgr>;
-
-class StagingContext;
-using StagingContextShPtr = std::shared_ptr<StagingContext>;
+using DeviceMemoryMgrUqPtr = std::unique_ptr<DeviceMemoryMgr>;
 
 }  // namespace Vulkan
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_VULKAN_TYPES_H_

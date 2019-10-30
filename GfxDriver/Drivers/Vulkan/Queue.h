@@ -1,9 +1,9 @@
-#ifndef GFXDRIVER_VULKAN_QUEUE_H_
-#define GFXDRIVER_VULKAN_QUEUE_H_
+#pragma once
 
 #include <vulkan/vulkan.h>
+#include <boost/noncopyable.hpp>
 
-#include "Types.h"
+#include "GfxDriver/Drivers/Vulkan/Types.h"
 
 namespace GfxDriver {
 namespace Vulkan {
@@ -12,27 +12,21 @@ namespace Vulkan {
  * Wrapper around VkQueue command queue objects, allowing for submit count tracking,
  * Fence management and synchronization.
  * */
-class Queue {
+class Queue : boost::noncopyable {
  public:
   Queue();
   ~Queue() = default;
 
-  VkResult submit(uint32_t submitCount, VkSubmitInfo* pSubmitInfo, VkFence fence);
-  VkResult present(VkPresentInfoKHR* presentInfo);
+  VkResult submit(uint32_t submit_count, VkSubmitInfo* submit_info, VkFence fence);
   void waitIdle();
 
-  Queue(const Queue&) = delete;
-  Queue& operator=(const Queue&) = delete;
-
  private:
-  VkQueue _vkQueue;
+  VkQueue vk_queue_;
 
-  void _init(VkDevice device, uint32_t familyIndex, uint32_t queueIndex);
+  void init(VkDevice device, uint32_t family_index, uint32_t queue_index);
 
   friend class Device;
 };
 
 }  // namespace Vulkan
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_VULKAN_QUEUE_H_

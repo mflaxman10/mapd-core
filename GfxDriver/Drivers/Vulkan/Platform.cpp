@@ -1,14 +1,14 @@
-#include <vulkan/vulkan.h>
-
-#include "Instance.h"
-#include "Platform.h"
-#include "Result.h"
-
-#include "../../RenderError.h"
+#include "GfxDriver/Drivers/Vulkan/Platform.h"
 
 #include <dlfcn.h>
 #include <sstream>
 #include <vector>
+
+#include <vulkan/vulkan.h>
+
+#include "GfxDriver/Drivers/Vulkan/Instance.h"
+#include "GfxDriver/Drivers/Vulkan/Result.h"
+#include "GfxDriver/RenderError.h"
 
 #ifdef NDEBUG
 #define USE_VALIDATION_LAYERS 0
@@ -23,28 +23,20 @@
 namespace GfxDriver {
 namespace Vulkan {
 
-const NameVector reqInstanceExtensions = {VK_EXT_DEBUG_REPORT_EXTENSION_NAME};
+static const NameVector g_req_instance_extensions = {VK_EXT_DEBUG_REPORT_EXTENSION_NAME};
 #if USE_VALIDATION_LAYERS
-const NameVector validationLayers = {"VK_LAYER_LUNARG_standard_validation"};
+static const NameVector g_validation_layers = {"VK_LAYER_LUNARG_standard_validation"};
 #else
-const NameVector validationLayers{};
+const NameVector g_validation_layers{};
 #endif
 
-const NameVector requiredDeviceExtensions = {
-    // Not using swapchains yet
-    // VK_KHR_SWAPCHAIN_EXTENSION_NAME,
-
-    // Included in core vulkan 1.1
-    // If we decide to support pre-1.1 we'll need to check the following as well
-    // VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME,
-    // VK_KHR_EXTERNAL_MEMORY_CAPABILITIES_EXTENSION_NAME,
-    // VK_KHR_EXTERNAL_FENCE_CAPABILITIES_EXTENSION_NAME,
-    // VK_KHR_EXTERNAL_SEMAPHORE_CAPABILITIES_EXTENSION_NAME
+static const NameVector g_required_device_extensions = {
+    VK_KHR_SHADER_ATOMIC_INT64_EXTENSION_NAME  // required for PPLL
 };
 
-Platform::Platform() : _loader{}, _layers{} {
-  _loader.handle = dlopen("libvulkan.so.1", RTLD_LAZY | RTLD_LOCAL);
-  if (_loader.handle == nullptr) {
+Platform::Platform() : loader_{}, layers_{} {
+  loader_.handle = dlopen("libvulkan.so.1", RTLD_LAZY | RTLD_LOCAL);
+  if (loader_.handle == nullptr) {
     LOG(ERROR) << "Failed to load libvulkan.so.1";
     // TODO(scb): Log should indicate how to install the system vulkan
     // loader (e.g. apt install libvulkan on Ubuntu).
@@ -53,9 +45,9 @@ Platform::Platform() : _loader{}, _layers{} {
 
   // Resolve vkGetInstanceProcAddr from the dynamic library, so we can
   // use it to load the other Instance functions we need.
-  _loader.GetInstanceProcAddr =
-      (PFN_vkGetInstanceProcAddr)dlsym(_loader.handle, "vkGetInstanceProcAddr");
-  RUNTIME_EX_ASSERT(_loader.GetInstanceProcAddr,
+  loader_.GetInstanceProcAddr =
+      (PFN_vkGetInstanceProcAddr)dlsym(loader_.handle, "vkGetInstanceProcAddr");
+  RUNTIME_EX_ASSERT(loader_.GetInstanceProcAddr,
                     "Vulkan: Loader does not export vkGetInstanceProcAddr");
 
   // Check for presence of vkEnumerateInstanceVersion which was not added until Vulkan 1.1
@@ -78,42 +70,40 @@ Platform::Platform() : _loader{}, _layers{} {
   }
 
   // Get function pointer for enumerating Instance extensions
-  _loader.EnumerateInstanceExtensionProperties =
+  loader_.EnumerateInstanceExtensionProperties =
       (PFN_vkEnumerateInstanceExtensionProperties)vkGetInstanceProcAddr(
           VK_NULL_HANDLE, "vkEnumerateInstanceExtensionProperties");
-  RUNTIME_EX_ASSERT(_loader.EnumerateInstanceExtensionProperties,
+  RUNTIME_EX_ASSERT(loader_.EnumerateInstanceExtensionProperties,
                     "Vulkan: Failed to retrieve vkEnumerateInstanceExtensionProperties");
 }
 
 Platform::~Platform() {
-  _wsiPtr = nullptr;
-
-  if (_loader.handle != nullptr) {
-    dlclose(_loader.handle);
-    _loader.handle = nullptr;
+  if (loader_.handle != nullptr) {
+    dlclose(loader_.handle);
+    loader_.handle = nullptr;
   }
 }
 
 InstanceUqPtr Platform::createInstance() {
-  InstanceUqPtr instancePtr =
-      std::make_unique<Instance>(nullptr, reqInstanceExtensions, validationLayers);
-  RUNTIME_EX_ASSERT(instancePtr, "Error creating Vulkan instance.");
+  InstanceUqPtr instance =
+      std::make_unique<Instance>(g_req_instance_extensions, g_validation_layers);
+  RUNTIME_EX_ASSERT(instance, "Error creating Vulkan instance.");
 
 #if USE_VALIDATION_LAYERS
-  _initLayerDebugCallback(instancePtr->getHandle());
+  initLayerDebugCallback(instance->getHandle());
 #endif
 
-  return instancePtr;
+  return instance;
 }
 
-void Platform::destroyInstance(InstanceUqPtr instancePtr) {
-  if (_layers.callback != nullptr) {
-    CHECK(_layers.DestroyDebugReportCallbackEXT);
-    _layers.DestroyDebugReportCallbackEXT(
-        instancePtr->getHandle(), _layers.callback, nullptr);
+void Platform::destroyInstance(InstanceUqPtr instance) {
+  if (layers_.callback != nullptr) {
+    CHECK(layers_.DestroyDebugReportCallbackEXT);
+    layers_.DestroyDebugReportCallbackEXT(
+        instance->getHandle(), layers_.callback, nullptr);
   }
 
-  instancePtr = nullptr;
+  instance = nullptr;
 }
 
 static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallbackFn(VkDebugReportFlagsEXT flags,
@@ -151,18 +141,18 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallbackFn(VkDebugReportFlagsEXT flag
   return rtn;
 }
 
-void Platform::_initLayerDebugCallback(VkInstance instance) {
+void Platform::initLayerDebugCallback(VkInstance instance) {
   CHECK(instance != VK_NULL_HANDLE);
 
-  _layers.CreateDebugReportCallbackEXT =
+  layers_.CreateDebugReportCallbackEXT =
       (PFN_vkCreateDebugReportCallbackEXT)vkGetInstanceProcAddr(
           instance, "vkCreateDebugReportCallbackEXT");
-  CHECK(_layers.CreateDebugReportCallbackEXT);
+  CHECK(layers_.CreateDebugReportCallbackEXT);
 
-  _layers.DestroyDebugReportCallbackEXT =
+  layers_.DestroyDebugReportCallbackEXT =
       (PFN_vkDestroyDebugReportCallbackEXT)vkGetInstanceProcAddr(
           instance, "vkDestroyDebugReportCallbackEXT");
-  CHECK(_layers.DestroyDebugReportCallbackEXT);
+  CHECK(layers_.DestroyDebugReportCallbackEXT);
 
   VkDebugReportCallbackCreateInfoEXT createInfo = {};
   createInfo.sType = VK_STRUCTURE_TYPE_DEBUG_REPORT_CALLBACK_CREATE_INFO_EXT;
@@ -170,16 +160,10 @@ void Platform::_initLayerDebugCallback(VkInstance instance) {
   createInfo.pUserData = this;
   createInfo.pfnCallback = debugCallbackFn;
 
-  CHECK_VKRESULT(_layers.CreateDebugReportCallbackEXT(
-                     instance, &createInfo, nullptr, &_layers.callback),
+  CHECK_VKRESULT(layers_.CreateDebugReportCallbackEXT(
+                     instance, &createInfo, nullptr, &layers_.callback),
                  "Failed to create VkDebugReportCallbackEXT");
 }
-
-// Ignore Surfaces for now
-// void Platform::_createSurface() {
-//   CHECK_VKRESULT(_wsiPtr->createSurface(_vkInstance, &_vkSurface),
-//                  "failed to create window surface!");
-// }
 
 }  // namespace Vulkan
 }  // namespace GfxDriver

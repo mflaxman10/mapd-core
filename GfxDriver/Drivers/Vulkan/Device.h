@@ -1,12 +1,12 @@
-#ifndef GFXDRIVER_VULKAN_DEVICE_H_
-#define GFXDRIVER_VULKAN_DEVICE_H_
-
-#include <vulkan/vulkan.h>
-
-#include "Queue.h"
-#include "Types.h"
+#pragma once
 
 #include <vector>
+
+#include <vulkan/vulkan.h>
+#include <boost/noncopyable.hpp>
+
+#include "GfxDriver/Drivers/Vulkan/Queue.h"
+#include "GfxDriver/Drivers/Vulkan/Types.h"
 
 namespace GfxDriver {
 namespace Vulkan {
@@ -18,15 +18,15 @@ namespace Vulkan {
  * stuff but until we're actually trying to use this in place of the OpenGLContext
  * to do actual rendering, the DeviceContext parent is not needed).
  * */
-class Device {
+class Device : boost::noncopyable {
  public:
-  explicit Device(PhysicalDeviceShPtr physicalDevicePtr);
+  explicit Device(const PhysicalDevice& physical_device);
+  Device() = delete;
   ~Device();
 
   // Create the logical device and get queue handles
-  void createDevice(DeviceShPtr thisPtr,
-                    const NameVector& requiredExtensions,
-                    const VkPhysicalDeviceFeatures& requiredFeatures);
+  void createDevice(const NameVector& required_extensions,
+                    const VkPhysicalDeviceFeatures& required_features);
 
   // Destroy the logical device and clean up
   void destroyDevice();
@@ -34,20 +34,18 @@ class Device {
   // Only valid after createDevice
   void waitIdle();
 
-  const VkDevice getHandle() const { return _vkDevice; }
+  const VkDevice getHandle() const { return vk_device_; }
 
-  PhysicalDeviceShPtr getPhysicalDevice() const;
+  const PhysicalDevice& getPhysicalDevice() const;
   const VkPhysicalDevice getPhysicalDeviceHandle() const;
 
   // Support classes
-  DeviceMemoryMgrShPtr getMemoryManager() const { return _pDvcMemoryMgr; }
-  StagingContextShPtr getStagingContext() const { return _pStagingContext; }
+  const DeviceMemoryMgr& getMemoryManager() const { return *memory_mgr_; }
 
   // Command queues
-  Queue& getGraphicsQueue() { return _graphicsQueue; }
-  Queue& getComputeQueue() { return _computeQueue; }
-  Queue& getTransferQueue() { return _transferQueue; }
-  Queue& getPresentQueue() { return _presentQueue; }
+  Queue& getGraphicsQueue() { return graphics_queue_; }
+  Queue& getComputeQueue() { return compute_queue_; }
+  Queue& getTransferQueue() { return transfer_queue_; }
 
   // Utility functions
 
@@ -59,25 +57,16 @@ class Device {
                                VkImageTiling tiling,
                                VkFormatFeatureFlags features);
 
-  Device() = delete;
-  Device(const Device&) = delete;
-  const Device& operator=(const Device&) = delete;
-
  private:
-  DeviceShPtr _pThis;
-  PhysicalDeviceShPtr _pPhysicalDevice;
-  DeviceMemoryMgrShPtr _pDvcMemoryMgr;
-  StagingContextShPtr _pStagingContext;
+  const PhysicalDevice& physical_device_;
+  DeviceMemoryMgrUqPtr memory_mgr_;
 
-  VkDevice _vkDevice;
+  VkDevice vk_device_;
 
-  Queue _graphicsQueue;
-  Queue _computeQueue;
-  Queue _transferQueue;
-  Queue _presentQueue;
+  Queue graphics_queue_;
+  Queue compute_queue_;
+  Queue transfer_queue_;
 };
 
 }  // namespace Vulkan
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_VULKAN_DEVICE_H_

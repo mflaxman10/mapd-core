@@ -22,7 +22,6 @@ using namespace gl;
 namespace QueryRenderer {
 
 using ::GfxDriver::DeviceContext;
-using ::GfxDriver::DeviceContextShPtr;
 using ::GfxDriver::PixelFormat;
 using ::GfxDriver::GL::OpenGLContext;
 

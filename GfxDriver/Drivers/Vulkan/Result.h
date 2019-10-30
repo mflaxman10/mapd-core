@@ -1,32 +1,29 @@
-#ifndef GFXDRIVER_VULKAN_RESULT_H_
-#define GFXDRIVER_VULKAN_RESULT_H_
+#pragma once
 
-#include "Shared/Logger.h"
+#include <exception>
+#include <string_view>
 
 #include <vulkan/vulkan.h>
 
-#include <exception>
-#include <string>
+#include "Shared/Logger.h"
 
 namespace GfxDriver {
 namespace Vulkan {
 
-const std::string& VulkanResultToStr(VkResult result);
-const std::string& VulkanDebugReportObjectTypeToStr(VkDebugReportObjectTypeEXT type);
-void handleVulkanError(VkResult result,
-                       const std::string& msg,
-                       const char* file,
-                       int line);
+std::string_view vulkan_result_to_string(VkResult result);
+std::string_view vulkan_debug_report_object_Type_to_str(VkDebugReportObjectTypeEXT type);
+void handle_vulkan_error(VkResult result,
+                         std::string_view msg,
+                         const char* file,
+                         int line);
 
 // Unlike OpenGL here is little to no overhead in checking for errors since we're just
 // checking function return status. Robust error checking is handled by validation layers
 // which are disabled in optimized builds.
-#define CHECK_VKRESULT(res, msg)                     \
-  if (res != VK_SUCCESS) {                           \
-    handleVulkanError(res, msg, __FILE__, __LINE__); \
+#define CHECK_VKRESULT(res, msg)                       \
+  if (res != VK_SUCCESS) {                             \
+    handle_vulkan_error(res, msg, __FILE__, __LINE__); \
   }
 
 }  // namespace Vulkan
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_VULKAN_RESULT_H_

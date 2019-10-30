@@ -1,13 +1,13 @@
-#ifndef GFXDRIVER_VULKAN_DEVICE_MEMORY_MGR_H_
-#define GFXDRIVER_VULKAN_DEVICE_MEMORY_MGR_H_
-
-#include <vulkan/vulkan.h>
-
-#include "Types.h"
+#pragma once
 
 #include <memory>
 #include <mutex>
 #include <unordered_map>
+
+#include <vulkan/vulkan.h>
+#include <boost/noncopyable.hpp>
+
+#include "GfxDriver/Drivers/Vulkan/Types.h"
 
 namespace GfxDriver {
 namespace Vulkan {
@@ -25,38 +25,33 @@ namespace Vulkan {
  *
  * */
 
-class DeviceMemoryMgr {
+class DeviceMemoryMgr : boost::noncopyable {
  public:
-  explicit DeviceMemoryMgr(DeviceShPtr pDevice);
+  explicit DeviceMemoryMgr(const Device& device);
+  DeviceMemoryMgr() = delete;
   ~DeviceMemoryMgr();
 
   VkResult alloc(const VkMemoryRequirements& requirements,
                  VkMemoryPropertyFlags properties,
-                 bool enableExport,
-                 VkDeviceMemory* pMemHandle);
+                 bool enable_export,
+                 VkDeviceMemory* mem_handle);
   void free(VkDeviceMemory handle);
 
-  DeviceMemoryMgr() = delete;
-  DeviceMemoryMgr(const DeviceMemoryMgr&) = delete;
-  const DeviceMemoryMgr operator=(const DeviceMemoryMgr&) = delete;
-
  private:
-  DeviceWkPtr _pDevice;
-  VkPhysicalDeviceMemoryProperties _memProperties;
-  uint32_t _maxAllocationCount;
-  uint32_t _totalAllocationCount;
-  VkDeviceSize _totalAllocationSize;
-  std::mutex _allocationLock;
+  const Device& device_;
+  VkPhysicalDeviceMemoryProperties mem_properties_;
+  uint32_t max_allocation_count_;
+  uint32_t total_allocation_count_;
+  VkDeviceSize total_allocation_size_;
+  std::mutex allocation_lock_;
 
   using AllocationMap = std::unordered_map<VkDeviceMemory, VkDeviceSize>;
-  AllocationMap _allocationMap;
+  AllocationMap allocation_map_;
 
-  uint32_t _findProperties(uint32_t memTypeBitsRequirement,
-                           VkMemoryPropertyFlags requiredProps);
-  void _freeAllAllocations();
+  uint32_t findProperties(uint32_t mem_type_bits_requirement,
+                          VkMemoryPropertyFlags required_props);
+  void freeAllAllocations();
 };
 
 }  // namespace Vulkan
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_VULKAN_DEVICE_MEMORY_MGR_H_

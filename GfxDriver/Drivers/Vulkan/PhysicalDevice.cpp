@@ -1,8 +1,4 @@
-#include "PhysicalDevice.h"
-#include "Device.h"
-#include "Result.h"
-
-#include "../../RenderError.h"
+#include "GfxDriver/Drivers/Vulkan/PhysicalDevice.h"
 
 #include <iostream>
 #include <set>
@@ -10,22 +6,26 @@
 #include <string>
 #include <vector>
 
+#include "GfxDriver/Drivers/Vulkan/Device.h"
+#include "GfxDriver/Drivers/Vulkan/Result.h"
+#include "GfxDriver/RenderError.h"
+
 namespace GfxDriver {
 namespace Vulkan {
 
-PhysicalDevice::PhysicalDevice(const VkPhysicalDevice device, const VkSurfaceKHR surface)
-    : _physicalDevice(device)
-    , _bExtensionsEnumerated(false)
-    , _bQueueFamiliesComplete(false)
-    , _props{} {
-  vkGetPhysicalDeviceProperties(device, &_props.base);
-  _queryExtensionSupport();
+PhysicalDevice::PhysicalDevice(const VkPhysicalDevice device)
+    : vk_physical_device_(device)
+    , are_extensions_enumerated_(false)
+    , are_queue_families_complete_(false)
+    , properties_{} {
+  vkGetPhysicalDeviceProperties(device, &properties_.base);
+  queryExtensionSupport();
 
   // Technically we only need to support the external memory extensions in the ICD,
   // but for safety check for 1.1 support, which pulls this all into core Vulkan,
   // including the basic properties2 method of querying advanced properties.
-  bool is_vk_1_1 = (VK_VERSION_MAJOR(_props.base.apiVersion) > 1 ||
-                    VK_VERSION_MINOR(_props.base.apiVersion) > 0);
+  bool is_vk_1_1 = (VK_VERSION_MAJOR(properties_.base.apiVersion) > 1 ||
+                    VK_VERSION_MINOR(properties_.base.apiVersion) > 0);
 
   RUNTIME_EX_ASSERT(is_vk_1_1, "Vulkan version 1.1 or greater is required");
 
@@ -34,177 +34,133 @@ PhysicalDevice::PhysicalDevice(const VkPhysicalDevice device, const VkSurfaceKHR
   VkPhysicalDeviceProperties2 props2;
 
   props2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
-  props2.pNext = &_props.id;
+  VkPhysicalDeviceIDProperties id_props = {};
+  props2.pNext = &id_props;
 
   // deviceUUID, driverUUID, and deviceLUID
-  _props.id.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES;
-  _props.id.pNext = &_props.extBuffer;
+  id_props.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES;
+  id_props.pNext = &properties_.external_buffer;
 
   // External object support
   // 1.1 or VK_KHR_EXTERNAL_MEMORY_CAPABILITIES_EXTENSION_NAME
-  _props.extBuffer.sType = VK_STRUCTURE_TYPE_EXTERNAL_BUFFER_PROPERTIES;
-  _props.extBuffer.pNext = &_props.extImageFormat;
+  properties_.external_buffer.sType = VK_STRUCTURE_TYPE_EXTERNAL_BUFFER_PROPERTIES;
+  properties_.external_buffer.pNext = &properties_.external_image_format;
 
-  _props.extImageFormat.sType = VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES;
-  _props.extImageFormat.pNext = &_props.extFence;
+  properties_.external_image_format.sType =
+      VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES;
+  properties_.external_image_format.pNext = &properties_.external_fence;
 
   // 1.1 or VK_KHR_EXTERNAL_FENCE_CAPABILITIES_EXTENSION_NAME
-  _props.extFence.sType = VK_STRUCTURE_TYPE_EXTERNAL_FENCE_PROPERTIES;
-  _props.extFence.pNext = &_props.extSemaphore;
+  properties_.external_fence.sType = VK_STRUCTURE_TYPE_EXTERNAL_FENCE_PROPERTIES;
+  properties_.external_fence.pNext = &properties_.external_semaphore;
 
   // 1.1 or VK_KHR_EXTERNAL_SEMAPHORE_CAPABILITIES_EXTENSION_NAME
-  _props.extSemaphore.sType = VK_STRUCTURE_TYPE_EXTERNAL_SEMAPHORE_PROPERTIES;
-  _props.extSemaphore.pNext = nullptr;
+  properties_.external_semaphore.sType = VK_STRUCTURE_TYPE_EXTERNAL_SEMAPHORE_PROPERTIES;
+  properties_.external_semaphore.pNext = &properties_.shader_atomic_int64;
+
+  // VK_KHR_SHADER_ATOMIC_INT64_EXTENSION_NAME
+  properties_.shader_atomic_int64.sType =
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_INT64_FEATURES_KHR;
+  properties_.shader_atomic_int64.pNext = nullptr;
 
   // for max memory allocation size
-  if (_supportsExtension(VK_KHR_MAINTENANCE3_EXTENSION_NAME)) {
-    _props.extSemaphore.pNext = &_props.maintenance3;
-    _props.maintenance3.sType =
+  if (supportsExtension(VK_KHR_MAINTENANCE3_EXTENSION_NAME)) {
+    properties_.external_semaphore.pNext = &properties_.maintenance3;
+    properties_.maintenance3.sType =
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES;
-    _props.maintenance3.pNext = nullptr;
+    properties_.maintenance3.pNext = nullptr;
   }
 
   vkGetPhysicalDeviceProperties2(device, &props2);
-  vkGetPhysicalDeviceFeatures(device, &_deviceFeatures);
+  uuid_ = omnisci::UUID(id_props.deviceUUID);
+  vkGetPhysicalDeviceFeatures(device, &device_features_);
 
-  _findQueueFamilies(surface);
-  if (surface != VK_NULL_HANDLE) {
-    querySwapChainSupport(surface);
-  }
+  findQueueFamilies();
 }
 
-bool PhysicalDevice::_supportsExtension(const std::string& extensionName) {
-  if (!_bExtensionsEnumerated) {
-    _queryExtensionSupport();
+bool PhysicalDevice::supportsExtension(const std::string& extension_name) {
+  if (!are_extensions_enumerated_) {
+    queryExtensionSupport();
   }
 
-  for (const auto& extension : _availableExtensions) {
-    if (extension.extensionName == extensionName) {
+  for (const auto& extension : available_extensions_) {
+    if (extension.extensionName == extension_name) {
       return true;
     }
   }
   return false;
 }
 
-bool PhysicalDevice::_supportsExtensions(const NameVector& requiredExtensions) {
-  if (!_bExtensionsEnumerated) {
-    _queryExtensionSupport();
+bool PhysicalDevice::supportsExtensions(const NameVector& required_extensions) {
+  if (!are_extensions_enumerated_) {
+    queryExtensionSupport();
   }
 
-  std::set<std::string> missingExtensions(requiredExtensions.begin(),
-                                          requiredExtensions.end());
-  for (const auto& extension : _availableExtensions) {
-    missingExtensions.erase(extension.extensionName);
+  std::set<std::string> missing_extensions(required_extensions.begin(),
+                                           required_extensions.end());
+  for (const auto& extension : available_extensions_) {
+    missing_extensions.erase(extension.extensionName);
   }
-  return missingExtensions.empty();
+  return missing_extensions.empty();
 }
 
-bool PhysicalDevice::matchesUUID(const uint8_t* other) const {
-  int ret = memcmp(&_props.id.deviceUUID, other, sizeof(VK_UUID_SIZE));
-  if (ret == 0) {
-    return true;
-  }
-  return false;
-}
-
-void PhysicalDevice::_queryExtensionSupport() {
-  uint32_t extensionCount;
+void PhysicalDevice::queryExtensionSupport() {
+  uint32_t extension_count;
   CHECK_VKRESULT(vkEnumerateDeviceExtensionProperties(
-                     _physicalDevice, nullptr, &extensionCount, nullptr),
+                     vk_physical_device_, nullptr, &extension_count, nullptr),
                  "Error enumerating device extension properties");
 
-  _availableExtensions.resize(extensionCount);
+  available_extensions_.resize(extension_count);
   CHECK_VKRESULT(
       vkEnumerateDeviceExtensionProperties(
-          _physicalDevice, nullptr, &extensionCount, _availableExtensions.data()),
+          vk_physical_device_, nullptr, &extension_count, available_extensions_.data()),
       "Error enumerating device extension properties");
 
-  _bExtensionsEnumerated = true;
+  are_extensions_enumerated_ = true;
 }
 
-void PhysicalDevice::_findQueueFamilies(VkSurfaceKHR surface) {
+void PhysicalDevice::findQueueFamilies() {
   uint32_t queue_family_count = 0;
-  vkGetPhysicalDeviceQueueFamilyProperties(_physicalDevice, &queue_family_count, nullptr);
-
-  _queueFamilyProps.resize(queue_family_count);
   vkGetPhysicalDeviceQueueFamilyProperties(
-      _physicalDevice, &queue_family_count, _queueFamilyProps.data());
+      vk_physical_device_, &queue_family_count, nullptr);
 
-  _bQueueFamiliesComplete = false;
+  queue_family_props_.resize(queue_family_count);
+  vkGetPhysicalDeviceQueueFamilyProperties(
+      vk_physical_device_, &queue_family_count, queue_family_props_.data());
+
+  are_queue_families_complete_ = false;
 
   int i = 0;
-  for (const auto& queue_family : _queueFamilyProps) {
+  for (const auto& queue_family : queue_family_props_) {
     // For now we just want a unified queue with support for
     // graphics and compute, plus presentation when rendering to a window.
     // Also look for a dedicated transfer queue family to allow queue
     // syncing development (graphics and compute implicitly support transfer)
     if (queue_family.queueCount > 0) {
-      if (!_bQueueFamiliesComplete &&
+      if (!are_queue_families_complete_ &&
           (queue_family.queueFlags & VK_QUEUE_GRAPHICS_BIT) == VK_QUEUE_GRAPHICS_BIT) {
         if ((queue_family.queueFlags & VK_QUEUE_COMPUTE_BIT) == VK_QUEUE_COMPUTE_BIT) {
-          VkBool32 present_supported = false;
-          if (surface != VK_NULL_HANDLE) {
-            vkGetPhysicalDeviceSurfaceSupportKHR(
-                _physicalDevice, i, surface, &present_supported);
-          }
-          if ((surface == VK_NULL_HANDLE) || present_supported) {
-            _queueFamilyIndices.graphics = i;
-            _queueFamilyIndices.compute = i;
-            _queueFamilyIndices.present = i;
+          queue_family_indices_.graphics = i;
+          queue_family_indices_.compute = i;
 
-            _bQueueFamiliesComplete = true;
-          }
+          are_queue_families_complete_ = true;
         }
       } else if ((queue_family.queueFlags & VK_QUEUE_TRANSFER_BIT) ==
                  VK_QUEUE_TRANSFER_BIT) {
-        _queueFamilyIndices.transfer = i;
+        queue_family_indices_.transfer = i;
       }
     }
     i++;
   }
 }
 
-bool PhysicalDevice::_supportsQueueFamilies() const {
-  return _bQueueFamiliesComplete;
+bool PhysicalDevice::supportsQueueFamilies() const {
+  return are_queue_families_complete_;
 }
 
-void PhysicalDevice::querySwapChainSupport(const VkSurfaceKHR surface) {
-  CHECK_VKRESULT(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
-                     _physicalDevice, surface, &_swapChainDetails.capabilities),
-                 "Error getting surface capabilities from device.");
-
-  uint32_t formatCount;
-  CHECK_VKRESULT(vkGetPhysicalDeviceSurfaceFormatsKHR(
-                     _physicalDevice, surface, &formatCount, nullptr),
-                 "Error getting surface format count from device.");
-
-  if (formatCount != 0) {
-    _swapChainDetails.formats.resize(formatCount);
-    CHECK_VKRESULT(
-        vkGetPhysicalDeviceSurfaceFormatsKHR(
-            _physicalDevice, surface, &formatCount, _swapChainDetails.formats.data()),
-        "Error getting surface formats from device.");
-  }
-
-  uint32_t presentModeCount;
-  CHECK_VKRESULT(vkGetPhysicalDeviceSurfacePresentModesKHR(
-                     _physicalDevice, surface, &presentModeCount, nullptr),
-                 "Error getting present mode count from device.");
-
-  if (presentModeCount != 0) {
-    _swapChainDetails.presentModes.resize(presentModeCount);
-    CHECK_VKRESULT(
-        vkGetPhysicalDeviceSurfacePresentModesKHR(_physicalDevice,
-                                                  surface,
-                                                  &presentModeCount,
-                                                  _swapChainDetails.presentModes.data()),
-        "Error getting present modes from device.");
-  }
-}
-
-VkFormatProperties PhysicalDevice::_getFormatProperties(VkFormat format) const {
+VkFormatProperties PhysicalDevice::getFormatProperties(VkFormat format) const {
   VkFormatProperties props;
-  vkGetPhysicalDeviceFormatProperties(_physicalDevice, format, &props);
+  vkGetPhysicalDeviceFormatProperties(vk_physical_device_, format, &props);
   return props;
 }
 
@@ -303,55 +259,54 @@ static void logExtMemoryHandleTypeBits(const VkExternalMemoryHandleTypeFlagBits&
 static void logExternalMemoryProperties() {
   VLOG(1) << "External Memory Capabilities:";
   VLOG(1) << "  Buffer Handle Types:";
-  logExtMemoryHandleTypeBits(_props.extBuffer.handleType);
+  logExtMemoryHandleTypeBits(properties_.extBuffer.handleType);
 }
 */
-static std::vector<std::string> dvcTypeToString = {"Other",
-                                                   "Integrated GPU",
-                                                   "Discrete GPU",
-                                                   "Virtual GPU",
-                                                   "CPU"};
+static std::vector<std::string> g_device_type_to_string = {"Other",
+                                                           "Integrated GPU",
+                                                           "Discrete GPU",
+                                                           "Virtual GPU",
+                                                           "CPU"};
 
 #define VENDOR_ID_AMD 0x1002
 #define VENDOR_ID_NVIDIA 0x10DE
 #define VENDOR_ID_INTEL 0x8086
 
-void PhysicalDevice::logInfo(bool logQueueFamilies, bool logMemoryProps) const {
-  VLOG(1) << "Found Vulkan device: " << _props.base.deviceName;
-  VLOG(1) << " Type: " << dvcTypeToString[_props.base.deviceType].c_str();
+void PhysicalDevice::logInfo(bool do_log_queue_families, bool do_log_memory_props) const {
+  VLOG(1) << "Found Vulkan device: " << properties_.base.deviceName;
+  VLOG(1) << " Type: " << g_device_type_to_string[properties_.base.deviceType].c_str();
 
-  VLOG(1) << " API version: " << VK_VERSION_MAJOR(_props.base.apiVersion) << "."
-          << VK_VERSION_MINOR(_props.base.apiVersion) << "."
-          << VK_VERSION_PATCH(_props.base.apiVersion);
+  VLOG(1) << " API version: " << VK_VERSION_MAJOR(properties_.base.apiVersion) << "."
+          << VK_VERSION_MINOR(properties_.base.apiVersion) << "."
+          << VK_VERSION_PATCH(properties_.base.apiVersion);
 
-  if (_props.base.vendorID == VENDOR_ID_NVIDIA) {
+  if (properties_.base.vendorID == VENDOR_ID_NVIDIA) {
     VLOG(1) << " Vendor: NVidia";
-    uint32_t ver = _props.base.driverVersion;
+    uint32_t ver = properties_.base.driverVersion;
     // Unpack NVidia driver version
     VLOG(1) << " Driver Version: " << ((ver >> 22) & 0x3ff) << "."
             << ((ver >> 14) & 0x0ff) << "." << ((ver >> 6) & 0x0ff);
-  } else if (_props.base.vendorID == VENDOR_ID_INTEL) {
+  } else if (properties_.base.vendorID == VENDOR_ID_INTEL) {
     VLOG(1) << " Vendor: Intel";
-    VLOG(1) << " Driver Version: " << _props.base.driverVersion;
-  } else if (_props.base.vendorID == VENDOR_ID_AMD) {
+    VLOG(1) << " Driver Version: " << properties_.base.driverVersion;
+  } else if (properties_.base.vendorID == VENDOR_ID_AMD) {
     VLOG(1) << " Vendor: AMD";
-    VLOG(1) << " Driver Version: " << _props.base.driverVersion;
+    VLOG(1) << " Driver Version: " << properties_.base.driverVersion;
   } else {
-    VLOG(1) << " Vendor: " << _props.base.vendorID;
-    VLOG(1) << " Driver Version: " << _props.base.driverVersion;
+    VLOG(1) << " Vendor: " << properties_.base.vendorID;
+    VLOG(1) << " Driver Version: " << properties_.base.driverVersion;
   }
 
-  if (logQueueFamilies) {
-    logQueueFamilyProperties(_queueFamilyProps);
+  if (do_log_queue_families) {
+    logQueueFamilyProperties(queue_family_props_);
   }
-  if (logMemoryProps) {
+  if (do_log_memory_props) {
     VkPhysicalDeviceMemoryProperties mem_props;
-    vkGetPhysicalDeviceMemoryProperties(_physicalDevice, &mem_props);
+    vkGetPhysicalDeviceMemoryProperties(vk_physical_device_, &mem_props);
     logMemoryHeapProperties(mem_props);
     // logExternalMemoryProperties();
   }
 }
 
 }  // namespace Vulkan
-
 }  // namespace GfxDriver

@@ -41,7 +41,9 @@ bool VulkanDriver::queryCapability(const DriverCapability capability) const {
     case DriverCapability::kExternalSemaphore:
       return true;
     case DriverCapability::kShaderAtomicCounter:
-      return false;
+      // We can't check this at the driver level, as it's a device extension,
+      // so just return true and filter during device enumeration
+      return true;
     default:
       return false;
   }

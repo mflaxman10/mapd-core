@@ -37,7 +37,6 @@ class OpenGLDriver : public BaseDriver {
 
   // OpenGLDriver
   void initializePlatform();
-  void createResourceManager(DeviceContextShPtr device_context);
   void initExtensionsAndCapabilities();
   bool supportsGLExtension(const std::string& extension) const;
   bool supportsSpirvExtension(const std::string& extension) const;

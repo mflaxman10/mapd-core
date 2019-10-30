@@ -5,6 +5,7 @@
 #include "GfxDriver/ShaderCompiler/Library.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryEngine/Rendering/RenderInfo.h"
+#include "QueryRenderer/Cache/HitTestCacheResults.h"
 #include "Shared/measure.h"
 #include "Shared/scope.h"
 
@@ -422,15 +423,16 @@ RenderRequestInfo QueryRenderManager::executeRender(
 
   auto clock_begin = timer_start();
 
-  auto render_data = query_render_func(session_info->render_context);
+  CHECK(session_info->render_context);
+  auto render_data = query_render_func(*session_info->render_context);
   render_session_mgr_->updateActiveLastRenderTime();
 
   // Note: this time includes query queue time
   render_timer->render_time_ms = timer_stop(clock_begin);
 
-  return RenderRequestInfo(std::move(render_data),
-                           render_timer->getFullExecutionTime(),
-                           render_timer->getFullRenderTime());
+  return {std::move(render_data),
+          render_timer->getFullExecutionTime(),
+          render_timer->getFullRenderTime()};
 }
 
 void QueryRenderManager::cleanupDistributedRender(const RenderSession& render_session) {
@@ -499,10 +501,9 @@ RenderRequestInfo QueryRenderManager::executeDistributedRenderInternal(
   render_session_mgr_->validateActiveRenderSession(render_session);
   RenderRequestInfo rtn;
   command_queue_->submit([&] {
-    rtn = executeRender(
-        render_session, render_timer, [&](const QueryRendererContextUqPtr& ctx) {
-          return renderer_->renderRawData(*ctx);
-        });
+    rtn = executeRender(render_session, render_timer, [&](auto& ctx) {
+      return renderer_->renderRawData(ctx);
+    });
   });
   return rtn;
 }
@@ -596,9 +597,9 @@ RenderRequestInfo QueryRenderManager::runRenderRequest(const std::string& json_s
       render_info,
       query_parse_func,
       query_exec_func,
-      [&](const QueryRendererContextUqPtr& ctx) {
+      [&](auto& ctx) {
         PngData::validateCompressionLevel(compression_level);
-        auto png_data = renderer_->renderToPng(*ctx, compression_level);
+        auto png_data = renderer_->renderToPng(ctx, compression_level);
         return png_data.toString();
       },
       do_hit_test,
@@ -722,7 +723,7 @@ HitTestCacheResults QueryRenderManager::getQueryCacheResults(
       cat, table_id, rowid_to_unpack + 1 /*, geo_return_type*/);
 
   // Reapply the -1 offset now.
-  auto rowid_offsetter = OffsetAllRowIds(-1);
+  OffsetAllRowIds rowid_offsetter{-1};
   for (auto itr = rtn.hittest_table_info.begin(); itr != rtn.hittest_table_info.end();
        ++itr) {
     rtn.hittest_table_info.modify(itr, rowid_offsetter);

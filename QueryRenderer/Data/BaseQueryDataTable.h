@@ -1,9 +1,10 @@
 #ifndef QUERYRENDERER_DATA_BASEQUERYDATATABLE_H_
 #define QUERYRENDERER_DATA_BASEQUERYDATATABLE_H_
 
+#include "../Interface/RenderQueryCallbackTypes.h"
+#include "../Interface/SqlSelectedTableInfo.h"
 #include "../Interop/Types.h"
 #include "../JSONRefObject.h"
-#include "../RenderQueryExecuteTypes.h"
 #include "../Types.h"
 #include "../Utils/RapidJSONUtils.h"
 #include "Types.h"

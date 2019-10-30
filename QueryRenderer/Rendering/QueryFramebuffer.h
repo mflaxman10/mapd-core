@@ -7,6 +7,7 @@
 #include "GfxDriver/Drivers/GL/Types.h"
 #include "GfxDriver/Resources/AttachmentManager.h"
 #include "GfxDriver/Resources/Framebuffer.h"
+#include "QueryRenderer/Interface/RawBufferTypes.h"
 #include "QueryRenderer/Rendering/Types.h"
 
 namespace QueryRenderer {
@@ -32,10 +33,6 @@ enum class FboAttachment : uint8_t {
 
 class QueryFramebuffer {
  public:
-  using RowIdPtr = std::shared_ptr<uint32_t>;
-  using TableIdPtr = std::shared_ptr<int32_t>;
-  using IdBufferTuple = std::tuple<RowIdPtr, RowIdPtr, TableIdPtr>;
-
   QueryFramebuffer(const GfxDriver::DeviceContext& device_ctx,
                    bool do_hit_test = false,
                    bool do_depth_test = false,

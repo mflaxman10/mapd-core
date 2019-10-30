@@ -12,8 +12,10 @@
 
 #include <QueryEngine/PendingExecutionClosure.h>
 #include <QueryEngine/RelAlgExecutor.h>
-#include "QueryRenderer/RenderSession.h"
-#include "RenderQueryExecuteTypes.h"
+#include "QueryRenderer/Interface/AggDataTypes.h"
+#include "QueryRenderer/Interface/RenderQueryCallbackTypes.h"
+#include "QueryRenderer/Interface/RenderRequestInfo.h"
+#include "QueryRenderer/Interface/RenderSession.h"
 #include "Utils/AnyDataType.h"
 
 namespace QueryRenderer {

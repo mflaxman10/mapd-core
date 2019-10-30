@@ -21,7 +21,9 @@
 #include "Shared/mapd_shared_mutex.h"
 
 #ifdef HAVE_RENDERING
-#include "QueryRenderer/RenderQueryExecuteTypes.h"
+#include "QueryRenderer/Interface/RenderQueryCallbackTypes.h"
+#include "QueryRenderer/Interface/RenderRequestInfo.h"
+#include "QueryRenderer/Interface/RenderSession.h"
 #endif
 
 class MapDClient;

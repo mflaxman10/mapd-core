@@ -1,7 +1,6 @@
 #include "QueryRenderer.h"
 #include "GlobalRenderContext.h"
 #include "QueryRendererContext.h"
-#include "RenderQueryExecuteTypes.h"
 #include "VegaParser.h"
 
 #include <GfxDriver/Drivers/GL/OpenGLContext.h>
@@ -399,7 +398,7 @@ auto render_raw_pass_complete_single(RootPerGpuData* perGpuData,
       renderFbo->bind();
       CHECK(passUsedGpus.size() == 1);
 
-      QueryFramebuffer::IdBufferTuple id_buffers;
+      IdBufferTuple id_buffers;
 
       if (accumRenderer) {
         // Loop over the accumulator texture array and copy the raw pixel
@@ -496,7 +495,7 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
       auto comp_fbo = compositor->getFramebuffer();
       comp_fbo->bind();
 
-      QueryFramebuffer::IdBufferTuple id_buffers;
+      IdBufferTuple id_buffers;
       if (accumRenderer) {
         // copy accumulation buffers
         auto tex_array = compositor->getAccumulationTextureArrayPtr();

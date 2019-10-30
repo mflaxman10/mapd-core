@@ -1,0 +1,106 @@
+#include "QueryRenderer/Interface/SqlSelectedTableInfo.h"
+
+#include "Analyzer/Analyzer.h"
+#include "Catalog/Catalog.h"
+
+namespace QueryRenderer {
+
+bool SelectedTableInfo::operator==(const SelectedTableInfo& other) const {
+  return table_id == other.table_id && table_name == other.table_name;
+}
+
+bool SelectedTableInfo::operator==(const TableDescriptor& other_td) const {
+  return table_id == other_td.tableId && table_name == other_td.tableName;
+}
+
+PhysicalTableInfo::PhysicalTableInfo(const TableDescriptor& td)
+    : SelectedTableInfo(td.tableId, td.tableName)
+    , num_rows(td.fragmenter ? td.fragmenter->getNumRows() : 0) {}
+
+PhysicalTableInfo::PhysicalTableInfo(TableId table_id,
+                                     const std::string& table_name,
+                                     const int64_t num_rows)
+    : SelectedTableInfo(table_id, table_name), num_rows(num_rows) {}
+
+bool PhysicalTableInfo::hasColumn(const Catalog_Namespace::Catalog& cat,
+                                  const std::string& col) const {
+  return cat.getMetadataForColumn(table_id, col) != nullptr;
+}
+
+boost::optional<std::string> PhysicalTableInfo::getOwningColName(
+    const Catalog_Namespace::Catalog& cat,
+    const Analyzer::TargetEntry& result_target) const {
+  boost::optional<std::string> rtn;
+  auto expr = result_target.get_expr();
+  CHECK(expr) << "No expr for result_target: " << result_target.toString();
+  std::set<const Analyzer::ColumnVar*,
+           bool (*)(const Analyzer::ColumnVar*, const Analyzer::ColumnVar*)>
+      colvar_set(Analyzer::ColumnVar::colvar_comp);
+
+  expr->collect_column_var(colvar_set, false);
+  if (colvar_set.size() == 1) {
+    auto colvar = (*colvar_set.begin());
+    auto col_table_id = colvar->get_table_id();
+    if (col_table_id == table_id) {
+      auto cd = cat.getMetadataForColumn(col_table_id, colvar->get_column_id());
+      CHECK(cd) << colvar->get_table_id() << ":" << colvar->get_column_id();
+      rtn = cd->columnName;
+    }
+  }
+  return rtn;
+}
+
+ViewTableInfo::ViewTableInfo(const TableDescriptor& td,
+                             std::unordered_set<std::string>&& target_tables,
+                             TargetEntries&& target_columns)
+    : SelectedTableInfo(td.tableId, td.tableName)
+    , target_table_names(std::move(target_tables))
+    , target_entries(std::move(target_columns)) {}
+
+bool ViewTableInfo::hasColumn(const Catalog_Namespace::Catalog& cat,
+                              const std::string& col) const {
+  // TODO(croot): use a better datastructure for the lookup? This vector size is likely
+  // very small, so this will suffice.
+  return std::find_if(
+             target_entries.begin(), target_entries.end(), [&col](const auto& target) {
+               return target->get_resname() == col;
+             }) != target_entries.end();
+}
+
+boost::optional<std::string> ViewTableInfo::getOwningColName(
+    const Catalog_Namespace::Catalog& cat,
+    const Analyzer::TargetEntry& result_target) const {
+  boost::optional<std::string> rtn;
+  if (hasColumn(cat, result_target.get_resname())) {
+    rtn = result_target.get_resname();
+  }
+  return rtn;
+}
+
+boost::optional<std::string> ViewTableInfo::getAliasedColumn(
+    const TableId table_id,
+    const ColumnId col_id) const {
+  boost::optional<std::string> rtn;
+  auto itr = std::find_if(target_entries.begin(),
+                          target_entries.end(),
+                          [table_id, col_id](const auto& target) {
+                            const auto expr = target->get_expr();
+                            CHECK(expr) << "No expr for target: " << target->toString();
+                            auto col_expr =
+                                dynamic_cast<const Analyzer::ColumnVar*>(expr);
+                            return col_expr && col_expr->get_table_id() == table_id &&
+                                   col_expr->get_column_id() == col_id;
+                          });
+
+  if (itr != target_entries.end()) {
+    rtn = (*itr)->get_resname();
+  }
+  return rtn;
+}
+
+void SQLSelectedTableContainer::clear() {
+  phys_tables.clear();
+  views.clear();
+}
+
+}  // namespace QueryRenderer

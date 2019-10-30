@@ -14,10 +14,8 @@ set(QUERY_RENDERER_SOURCES
   GlobalRenderContext.cpp
   PendingRenderClosure.cpp
   ThriftUtils.cpp
-  RenderQueryExecuteTypes.cpp
   JSONRefObject.cpp
   RenderCmdQueue.cpp
-  RenderSession.cpp
   RenderSessionMgr.cpp
   ResourceTracking.cpp
 
@@ -155,6 +153,12 @@ list(APPEND QUERY_RENDERER_SOURCES
   Utils/NumericUtils.cpp
   Utils/CudaUtils.cpp
   Interop/QueryBuffer.cpp)
+
+list (APPEND QUERY_RENDERER_SOURCES
+  Interface/RenderSession.cpp
+  Interface/SqlSelectedTableInfo.cpp
+  Interface/Distributed/RawRenderData.cpp
+  Interface/Distributed/RawRenderPassData.cpp)
 
 find_package(BLOSC)
 

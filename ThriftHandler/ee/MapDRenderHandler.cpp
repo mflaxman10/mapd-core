@@ -6,15 +6,16 @@
 #include "gen-cpp/CalciteServer.h"
 
 #ifdef HAVE_RENDERING
-#include <QueryRenderer/Data/Utils.h>
-#include <QueryRenderer/PendingRenderClosure.h>
-#include <QueryRenderer/QueryDataLayout.h>
-#include <QueryRenderer/QueryRenderManager.h>
-#include <QueryRenderer/ThriftUtils.h>
-#include <QueryRenderer/Utils/StringUtils.h>
-#include <Shared/Rendering/HitTestTypes.h>
+#include "QueryRenderer/Data/Utils.h"
+#include "QueryRenderer/Interface/RenderQueryExecuteData.h"
+#include "QueryRenderer/PendingRenderClosure.h"
+#include "QueryRenderer/QueryDataLayout.h"
+#include "QueryRenderer/QueryRenderManager.h"
+#include "QueryRenderer/ThriftUtils.h"
+#include "QueryRenderer/Utils/StringUtils.h"
 #include "Rendering/ProjHitTestColSqlBuilder.h"
 #include "Rendering/SQLSelectedTablesBuilder.h"
+#include "Shared/Rendering/HitTestTypes.h"
 #endif  // HAVE_RENDERING
 
 namespace {
@@ -338,10 +339,10 @@ QueryRenderer::RenderQueryExecuteData execute_render_query(
 
   render_timer.query_execution_time_ms += execute_time_ms;
 
-  return {render_info.targets,
-          std::move(referenced_tables),
-          render_info.getQueryVboLayout(),
-          render_info.getQuerySsboLayout(),
+  return {{render_info.targets,
+           std::move(referenced_tables),
+           render_info.getQueryVboLayout(),
+           render_info.getQuerySsboLayout()},
           results,
           render_info.hasInSituData(),
           could_run_insitu,
@@ -466,11 +467,11 @@ QueryRenderer::RenderQueryExecuteData execute_agg_render_query(
   render_timer.query_execution_time_ms += execute_time_ms;
 
   return {
-      render_info.targets,
-      std::move(getReferencedTablesFromRenderInfo(
-          mapd_handler, render_handler, cat, query_str, render_info, render_query_type)),
-      render_info.getQueryVboLayout(),
-      render_info.getQuerySsboLayout(),
+      {render_info.targets,
+       getReferencedTablesFromRenderInfo(
+           mapd_handler, render_handler, cat, query_str, render_info, render_query_type),
+       render_info.getQueryVboLayout(),
+       render_info.getQuerySsboLayout()},
       results,
       render_info.hasInSituData(),
       false,  // distributed agg queries can never run in-situ
@@ -514,12 +515,16 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
 
     // TODO(croot): Improve the logic here to determine what's determined an agg query
     // and what's not.
-    return QueryRenderer::RenderQueryExecuteData(
-        render_info.targets,
-        getReferencedTablesFromRenderInfo(
-            mapd_handler, render_handler, cat, query_str, render_info, render_query_type),
-        query_data_layout,
-        nullptr,
+    return {
+        {render_info.targets,
+         getReferencedTablesFromRenderInfo(mapd_handler,
+                                           render_handler,
+                                           cat,
+                                           query_str,
+                                           render_info,
+                                           render_query_type),
+         query_data_layout,
+         nullptr},
         result.getRows(),  // using empty result rows here, and false for the in-situ
                            // argument to force this query to be cached in the hit-test
                            // cache. We need to do this to force the hit-test cache table
@@ -540,7 +545,7 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
                            // hit-testing.
         false,
         false,
-        render_info.row_set_mem_owner);
+        render_info.row_set_mem_owner};
   }
 
   init_render_allocator(render_info, &render_manager, mapd_handler.mapd_parameters_);
@@ -571,7 +576,7 @@ QueryRenderer::RenderQueryExecuteData execute_leaf_render_query(
                                       render_info,
                                       render_query_type);
 
-  CHECK_GT(rtnData.query_parse_data.referenced_tables.phys_tables.size(), 0u);
+  CHECK_GT(rtnData.referenced_tables.phys_tables.size(), 0u);
 
   return rtnData;
 }
@@ -720,53 +725,53 @@ void MapDRenderHandler::render_vega(
           const ::QueryRenderer::JSONLocation* data_loc,
           const RenderQueryOptions& query_opts,
           const QueryRenderer::RenderQuerySpecialtyType render_query_type =
-              QueryRenderer::RenderQuerySpecialtyType::NONE) {
-        CHECK(render_query_type == ::QueryRenderer::RenderQuerySpecialtyType::POLYS)
-            << "pre-parse of the render-queries are currently only supported for POLYS";
+              QueryRenderer::RenderQuerySpecialtyType::NONE)
+      -> QueryRenderer::RenderQueryParseData {
+    CHECK(render_query_type == ::QueryRenderer::RenderQuerySpecialtyType::POLYS)
+        << "pre-parse of the render-queries are currently only supported for POLYS";
 
-        // TODO(croot):
-        // If we do a pre-parse of the query, we don't need to re-gather data, like the
-        // referenced tables, during the execution of the query. We should find a way
-        // that these parse-steps can be ignored during execution (and re-use the
-        // RenderQueryParseData generated here during the execution)
-        RenderInfo render_info(render_session,
-                               query_opts,
-                               true);  // true = force non-in-situ. This needs to be set
+    // TODO(croot):
+    // If we do a pre-parse of the query, we don't need to re-gather data, like the
+    // referenced tables, during the execution of the query. We should find a way
+    // that these parse-steps can be ignored during execution (and re-use the
+    // RenderQueryParseData generated here during the execution)
+    RenderInfo render_info(render_session,
+                           query_opts,
+                           true);  // true = force non-in-situ. This needs to be set
 
-        // TODO(croot): if we parse and execute, we're duplicating the parse_to_ra(...)
-        // right now. This could be averted by moving query_ra outside and capture it in
-        // the lambda be we need to be careful about the mult-layer case, so the
-        // query_ra needs to be cleared out after every execution to clear it out before
-        // the parse/execution of the next layer's query
-        std::string query_ra;
-        render_timer.query_parse_time_ms += measure<>::execution(
-            [&]() { query_ra = parse_to_ra(query_str, render_info); });
+    // TODO(croot): if we parse and execute, we're duplicating the parse_to_ra(...)
+    // right now. This could be averted by moving query_ra outside and capture it in
+    // the lambda be we need to be careful about the mult-layer case, so the
+    // query_ra needs to be cleared out after every execution to clear it out before
+    // the parse/execution of the next layer's query
+    std::string query_ra;
+    render_timer.query_parse_time_ms +=
+        measure<>::execution([&]() { query_ra = parse_to_ra(query_str, render_info); });
 
-        ::QueryRenderer::QueryDataLayoutShPtr query_data_layout;
-        ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
-                                                           ExecutorDeviceType::CPU,
-                                                           QueryMemoryDescriptor(),
-                                                           nullptr,
-                                                           nullptr),
-                               {}};
-        render_timer.query_parse_time_ms += measure<>::execution([&]() {
-          std::tie(result, query_data_layout) = getDataLayoutFromQuery(
-              *mapd_handler_, *executor, cat, render_info, query_ra);
-        });
+    ::QueryRenderer::QueryDataLayoutShPtr query_data_layout;
+    ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
+                                                       ExecutorDeviceType::CPU,
+                                                       QueryMemoryDescriptor(),
+                                                       nullptr,
+                                                       nullptr),
+                           {}};
+    render_timer.query_parse_time_ms += measure<>::execution([&]() {
+      std::tie(result, query_data_layout) =
+          getDataLayoutFromQuery(*mapd_handler_, *executor, cat, render_info, query_ra);
+    });
 
-        // TODO(croot): note that the following is passing the query_data_layout as the
-        // ssbo layout when a lines/polys render. Could there ever be a situation where
-        // the data from the query for lines/polys could go in the vbo? If so, we need
-        // to properly populate the vbo here then too.
-        const bool is_notpolyline_render =
-            render_query_type == ::QueryRenderer::RenderQuerySpecialtyType::NONE;
-        return ::QueryRenderer::RenderQueryParseData(
-            render_info.targets,
+    // TODO(croot): note that the following is passing the query_data_layout as the
+    // ssbo layout when a lines/polys render. Could there ever be a situation where
+    // the data from the query for lines/polys could go in the vbo? If so, we need
+    // to properly populate the vbo here then too.
+    const bool is_notpolyline_render =
+        render_query_type == ::QueryRenderer::RenderQuerySpecialtyType::NONE;
+    return {render_info.targets,
             getReferencedTablesFromRenderInfo(
                 *mapd_handler_, *this, cat, query_str, render_info, render_query_type),
             (is_notpolyline_render ? query_data_layout : nullptr),
-            (is_notpolyline_render ? nullptr : query_data_layout));
-      };
+            (is_notpolyline_render ? nullptr : query_data_layout)};
+  };
 
   auto render_request_info = check_oom_w_retry(*this, [&](const size_t retry_cnt) {
     // NOTE: need to put the render_info in this try block so that it is properly
@@ -792,7 +797,8 @@ void MapDRenderHandler::render_vega(
               const RenderQueryOptions& query_opts,
               const QueryRenderer::RenderQuerySpecialtyType render_query_type =
                   QueryRenderer::RenderQuerySpecialtyType::NONE,
-              bool force_noninsitu_render = false) {
+              bool force_noninsitu_render =
+                  false) -> QueryRenderer::RenderQueryExecuteData {
             // reset any layouts from prior executions
             // use more relaxed logic to disallow in-situ for polys
             // should be possible for points only, but not yet (breaks hit-testing)
@@ -837,38 +843,36 @@ void MapDRenderHandler::render_vega(
                 // but it could run in-situ. This will store the empty results in the
                 // query cache for hit-testing which can then be appropriately handled
                 // in get_result_row_for_pixel.
-                return QueryRenderer::RenderQueryExecuteData(
-                    render_info->targets,
-                    getReferencedTablesFromRenderInfo(*mapd_handler_,
-                                                      *this,
-                                                      cat,
-                                                      query_str,
-                                                      *render_info,
-                                                      render_query_type),
-                    query_data_layout,
-                    nullptr,
-                    result.getRows(),
-                    false,  // set in-situ flag to false
-                    true,
-                    render_info->row_set_mem_owner);
+                return {{render_info->targets,
+                         getReferencedTablesFromRenderInfo(*mapd_handler_,
+                                                           *this,
+                                                           cat,
+                                                           query_str,
+                                                           *render_info,
+                                                           render_query_type),
+                         query_data_layout,
+                         nullptr},
+                        result.getRows(),
+                        false,  // set in-situ flag to false
+                        true,
+                        render_info->row_set_mem_owner};
               }
 
               // TODO(croot): Improve the logic here to determine what's determined an
               // agg query and what's not.
-              return QueryRenderer::RenderQueryExecuteData(
-                  render_info->targets,
-                  getReferencedTablesFromRenderInfo(*mapd_handler_,
-                                                    *this,
-                                                    cat,
-                                                    query_str,
-                                                    *render_info,
-                                                    render_query_type),
-                  query_data_layout,
-                  nullptr,
-                  result.getRows(),
-                  true,
-                  true,
-                  render_info->row_set_mem_owner);
+              return {{render_info->targets,
+                       getReferencedTablesFromRenderInfo(*mapd_handler_,
+                                                         *this,
+                                                         cat,
+                                                         query_str,
+                                                         *render_info,
+                                                         render_query_type),
+                       query_data_layout,
+                       nullptr},
+                      result.getRows(),
+                      true,
+                      true,
+                      render_info->row_set_mem_owner};
             }
 
             render_info->setInSituDataIfUnset(false);
@@ -887,7 +891,7 @@ void MapDRenderHandler::render_vega(
                                                     *render_info,
                                                     render_query_type);
 
-            CHECK_GT(rtnData.query_parse_data.referenced_tables.phys_tables.size(), 0u);
+            CHECK_GT(rtnData.referenced_tables.phys_tables.size(), 0u);
             return rtnData;
           },
           compression_level,
@@ -957,7 +961,7 @@ void MapDRenderHandler::render_vega(
                                                 *render_info,
                                                 render_query_type);
 
-            CHECK_GT(rtnData.query_parse_data.referenced_tables.phys_tables.size(), 0u);
+            CHECK_GT(rtnData.referenced_tables.phys_tables.size(), 0u);
             return rtnData;
           },
           compression_level,
@@ -1040,7 +1044,8 @@ void MapDRenderHandler::start_render_query_impl_(
              const ::QueryRenderer::JSONLocation* data_loc,
              const RenderQueryOptions& query_opts,
              QueryRenderer::RenderQuerySpecialtyType render_query_type =
-                 QueryRenderer::RenderQuerySpecialtyType::NONE) {
+                 QueryRenderer::RenderQuerySpecialtyType::NONE)
+          -> QueryRenderer::RenderQueryParseData {
         CHECK(render_query_type == ::QueryRenderer::RenderQuerySpecialtyType::POLYS)
             << "pre-parse of the render-queries are currently only supported for POLYS";
 
@@ -1086,16 +1091,15 @@ void MapDRenderHandler::start_render_query_impl_(
         // to properly populate the vbo here then too.
         const bool is_notpolyline_render =
             render_query_type == ::QueryRenderer::RenderQuerySpecialtyType::NONE;
-        return ::QueryRenderer::RenderQueryParseData(
-            custom_render_info.targets,
-            getReferencedTablesFromRenderInfo(*mapd_handler_,
-                                              *this,
-                                              session_info.getCatalog(),
-                                              query_str,
-                                              custom_render_info,
-                                              render_query_type),
-            (is_notpolyline_render ? query_data_layout : nullptr),
-            (is_notpolyline_render ? nullptr : query_data_layout));
+        return {custom_render_info.targets,
+                getReferencedTablesFromRenderInfo(*mapd_handler_,
+                                                  *this,
+                                                  session_info.getCatalog(),
+                                                  query_str,
+                                                  custom_render_info,
+                                                  render_query_type),
+                (is_notpolyline_render ? query_data_layout : nullptr),
+                (is_notpolyline_render ? nullptr : query_data_layout)};
       },
       [this](const Catalog_Namespace::SessionInfo& session_info,
              RenderInfo* render_info,

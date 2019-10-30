@@ -24,8 +24,7 @@
 #include "Shared/Rendering/RenderQueryOptions.h"
 #ifdef HAVE_RENDERING
 
-#include <QueryEngine/RelAlgExecutor.h>
-#include <QueryRenderer/RenderQueryExecuteTypes.h>
+#include "QueryEngine/RelAlgExecutor.h"
 #include "SQLSelectedTablesBuilder.h"
 
 namespace QueryRenderer {

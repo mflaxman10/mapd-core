@@ -186,7 +186,7 @@ HitInfo HitTestBuffers::getIdAt(uint32_t x, uint32_t y, uint32_t pixelRadius) {
                                          (std::signbit(table_id) ? -1 : 1));
   auto dataId = static_cast<uint8_t>((std::abs(table_id) >> 12) & 31);
   auto nodeIdx = static_cast<int16_t>(std::abs(table_id) & 4095);
-  return HitInfo(rtnTableId, id, dataId, nodeIdx);
+  return {rtnTableId, id, dataId, nodeIdx};
 }
 
 void HitTestBuffers::updateFromFramebuffer(QueryFramebuffer& fbo) {

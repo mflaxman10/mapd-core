@@ -25,8 +25,10 @@
 #define MAPDRENDERHANDLER_H_
 
 #include <exception>
-#include "../MapDHandler.h"
+
+#include "GfxDriver/RenderError.h"
 #include "Shared/MapDParameters.h"
+#include "ThriftHandler/MapDHandler.h"
 
 namespace QueryRenderer {
 struct SQLSelectedTablesBuilder;

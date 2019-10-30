@@ -4,7 +4,7 @@
 
 #include "GfxDriver/Drivers/GL/Resources/Types.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
-#include "QueryRenderer/RenderQueryExecuteTypes.h"
+#include "QueryRenderer/Interface/Distributed/RawRenderData.h"
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
 
 namespace QueryRenderer {

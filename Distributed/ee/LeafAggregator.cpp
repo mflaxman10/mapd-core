@@ -19,11 +19,12 @@
 #include "ThriftHandler/MapDHandler.h"
 
 #ifdef HAVE_RENDERING
-#include <QueryRenderer/Data/Transforms/Enums.h>
-#include <QueryRenderer/QueryRenderManager.h>
-#include <QueryRenderer/QueryRenderer.h>
-#include <QueryRenderer/QueryRendererContext.h>
-#include <QueryRenderer/ThriftUtils.h>
+#include "QueryRenderer/Data/Transforms/Enums.h"
+#include "QueryRenderer/Interface/RenderRequestInfo.h"
+#include "QueryRenderer/QueryRenderManager.h"
+#include "QueryRenderer/QueryRenderer.h"
+#include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/ThriftUtils.h"
 #endif  // HAVE_RENDERING
 
 using apache::thrift::TException;
@@ -794,8 +795,7 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
   auto render_result = render_manager->executeCustomDistributedRenderInternal(
       *render_info->render_session,
       [&render_manager, &compress_level, &run_leaf_renders, &rerun_agg_render](
-          const QueryRenderer::QueryRendererContextUqPtr& ctx) {
-        auto& active_ctx = *(ctx.get());
+          auto& active_ctx) {
         auto num_agg_layers = active_ctx.getNumAggRenderableMarks();
 
         // retrieves the number of aggregator marks that only reference agg data. A mark
@@ -935,8 +935,7 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
                              render_result.total_render_time_ms + max_leaf_render_time;
     auto total_execute_time =
         render_result.total_execution_time_ms - queue_time_ms + max_leaf_execute_time;
-    render_result = QueryRenderer::RenderRequestInfo(
-        png_data.toString(), total_execute_time, total_render_time);
+    render_result = {png_data.toString(), total_execute_time, total_render_time};
   } else {
     auto total_render_time = render_result.total_render_time_ms + max_leaf_render_time;
     auto total_execute_time =

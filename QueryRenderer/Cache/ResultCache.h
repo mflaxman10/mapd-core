@@ -5,10 +5,11 @@
 #include <boost/multi_index/ordered_index.hpp>
 #include <boost/multi_index_container.hpp>
 
-#include "QueryRenderer/RenderQueryExecuteTypes.h"
+#include "QueryRenderer/Cache/HitTestCacheResults.h"
+#include "QueryRenderer/Interface/RenderQueryInterfaceDeclarations.h"
+#include "QueryRenderer/Interface/SqlSelectedTableInfo.h"
+#include "QueryRenderer/Types.h"
 #include "QueryRenderer/Utils/TimeUtils.h"
-
-class ResultSet;
 
 namespace QueryRenderer {
 

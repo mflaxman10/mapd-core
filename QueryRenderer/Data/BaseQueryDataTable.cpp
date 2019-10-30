@@ -221,8 +221,8 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
       auto origVboLayout = _vboQueryDataLayoutPtr;
       auto origSsboLayout = _ssboQueryDataLayoutPtr;
 
-      _vboQueryDataLayoutPtr = render_execute_info.getVboDataLayout();
-      _ssboQueryDataLayoutPtr = render_execute_info.getSsboDataLayout();
+      _vboQueryDataLayoutPtr = render_execute_info.vbo_data_layout;
+      _ssboQueryDataLayoutPtr = render_execute_info.ssbo_data_layout;
 
       _compareLayoutsAndUpdateChangedFlags(QDTLayoutChangedFlags::kVboContents,
                                            origVboLayout.get(),
@@ -233,7 +233,7 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
 
       _rowSetMemOwner = render_execute_info.row_set_mem_owner;
       if (render_execute_info.result_rows) {
-        auto& table_info = render_execute_info.getReferencedTables();
+        auto& table_info = render_execute_info.referenced_tables;
         CHECK(table_info.phys_tables.size() > 0);
         CHECK(_allTableInfo);
         LOG_IF(WARNING,
@@ -254,7 +254,7 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
         _addNonInSituResultsToHitTestCache(
             _resultRows,
             sqlQueryToUse,
-            std::move(render_execute_info.query_parse_data.target_entries),
+            std::move(render_execute_info.target_entries),
             _allTableInfo,
             render_execute_info.in_situ_data || render_execute_info.could_run_insitu);
 

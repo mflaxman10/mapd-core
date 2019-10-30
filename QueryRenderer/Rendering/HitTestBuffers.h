@@ -3,6 +3,7 @@
 
 #include <set>
 #include "GfxDriver/Objects/Array2d.h"
+#include "QueryRenderer/Interface/TableTypes.h"
 #include "QueryRenderer/Types.h"
 #include "Types.h"
 
@@ -10,7 +11,13 @@ namespace QueryRenderer {
 
 class QueryRendererContext;
 class QueryFramebuffer;
-struct HitInfo;
+
+struct HitInfo {
+  TableId tableId = 0;
+  uint64_t rowId = 0;
+  uint8_t vegaDataId = 0;
+  int16_t nodeIdx = 0;  // stores the node index in a distributed server setup
+};
 
 class HitTestBuffers {
  public:

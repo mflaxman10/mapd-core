@@ -1,8 +1,8 @@
 #ifndef QUERYRENDERER_RAPIDJSONUTILS_H_
 #define QUERYRENDERER_RAPIDJSONUTILS_H_
 
+#include "../Interface/RenderSession.h"
 #include "../Marks/Enums.h"
-#include "../RenderSession.h"
 #include "AnyDataType.h"
 #include "JSONRefErrorLogger.h"
 

@@ -17,7 +17,7 @@
 #include "../RenderInfo.h"
 #include "Shared/Rendering/RenderQueryOptions.h"
 #ifdef HAVE_RENDERING
-#include <QueryRenderer/RenderSession.h>
+#include <QueryRenderer/Interface/RenderSession.h>
 #endif  // HAVE_RENDERING
 
 RenderInfo::RenderInfo(

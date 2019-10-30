@@ -1,7 +1,7 @@
 #include "JSONRefErrorLogger.h"
+#include "../Interface/RenderSession.h"
 #include "../JSONRefObject.h"
 #include "../QueryRendererContext.h"
-#include "../RenderSession.h"
 #include "RapidJSONUtils.h"
 
 namespace QueryRenderer {

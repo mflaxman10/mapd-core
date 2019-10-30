@@ -1,6 +1,7 @@
 #include <Catalog/Catalog.h>
 #include <QueryEngine/Rendering/RenderInfo.h>
 #include <QueryEngine/ResultSet.h>
+#include <QueryRenderer/Interface/RenderQueryExecuteData.h>
 #include <QueryRenderer/Interop/CudaHandle.h>
 #include <QueryRenderer/QueryRenderManager.h>
 #include <QueryRenderer/Utils/RapidJSONUtils.h>
@@ -601,14 +602,12 @@ int main(int argc, char* argv[]) {
         auto tmpresults = std::make_shared<ResultSet>(0, 0, nullptr);
         TargetEntries tmptargetentries;
         SQLSelectedTableContainer tableinfo;
-        return RenderQueryExecuteData(tmptargetentries,
-                                      tableinfo,
-                                      vbolayout,
-                                      ubolayout,
-                                      tmpresults,
-                                      true,
-                                      true,
-                                      nullptr);
+        return RenderQueryExecuteData(
+            {{tmptargetentries, tableinfo, vbolayout, ubolayout},
+             tmpresults,
+             true,
+             true,
+             nullptr});
       };
 
       auto renderInfo = renderManager->runRenderRequest(

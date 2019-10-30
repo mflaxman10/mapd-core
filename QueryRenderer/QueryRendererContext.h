@@ -1,21 +1,23 @@
 #ifndef QUERYRENDERER_QUERYRENDERERCONTEXT_H_
 #define QUERYRENDERER_QUERYRENDERERCONTEXT_H_
 
-#include "JSONRefObject.h"
-#include "Types.h"
+#include <boost/multi_index/mem_fun.hpp>
+#include <boost/multi_index_container.hpp>
 
-#include <CudaMgr/CudaMgr.h>
-#include <GfxDriver/Math/Matrix2d.h>
-#include <GfxDriver/ShaderCompiler/ShaderManager.h>
-
+#include "CudaMgr/CudaMgr.h"
+#include "GfxDriver/Math/Matrix2d.h"
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/Transforms/Enums.h"
 #include "QueryRenderer/Data/Types.h"
-
+#include "QueryRenderer/Interface/AggDataTypes.h"
+#include "QueryRenderer/Interface/RenderQueryCallbackTypes.h"
+#include "QueryRenderer/JSONRefObject.h"
 #include "QueryRenderer/Marks/Types.h"
 #include "QueryRenderer/Projections/Types.h"
+#include "QueryRenderer/Rendering/HitTestBuffers.h"
 #include "QueryRenderer/Scales/Types.h"
+#include "QueryRenderer/Types.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
-#include "RenderQueryExecuteTypes.h"
 
 #include <unordered_map>
 

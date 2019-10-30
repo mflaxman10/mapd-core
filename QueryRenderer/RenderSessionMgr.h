@@ -9,7 +9,7 @@
 #include <boost/multi_index/sequenced_index.hpp>
 #include <boost/multi_index_container.hpp>
 
-#include "QueryRenderer/RenderSession.h"
+#include "QueryRenderer/Interface/RenderSession.h"
 #include "QueryRenderer/Types.h"
 
 namespace QueryRenderer {

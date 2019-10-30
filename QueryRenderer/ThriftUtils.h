@@ -1,7 +1,7 @@
 #ifndef QUERYRENDERER_THRIFTUTILS_H_
 #define QUERYRENDERER_THRIFTUTILS_H_
 
-#include "RenderQueryExecuteTypes.h"
+#include "QueryRenderer/Interface/AggDataTypes.h"
 #include "gen-cpp/mapd_types.h"
 
 namespace QueryRenderer {

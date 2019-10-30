@@ -471,12 +471,11 @@ std::shared_ptr<uint8_t> QueryFramebuffer::readColorBuffer(uint32_t start_x,
   return pixels;
 }
 
-QueryFramebuffer::RowIdPtr QueryFramebuffer::readRowIdBuffer(
-    const bool least_significant_bits,
-    uint32_t start_x,
-    uint32_t start_y,
-    int32_t width,
-    int32_t height) {
+RowIdPtr QueryFramebuffer::readRowIdBuffer(const bool least_significant_bits,
+                                           uint32_t start_x,
+                                           uint32_t start_y,
+                                           int32_t width,
+                                           int32_t height) {
   CHECK(initialized_);
   RUNTIME_EX_ASSERT(default_do_hit_test_,
                     "QueryFramebuffer: The framebuffer was not setup for hit-testing. "
@@ -535,10 +534,10 @@ QueryFramebuffer::RowIdPtr QueryFramebuffer::readRowIdBuffer(
   return pixels;
 }
 
-QueryFramebuffer::TableIdPtr QueryFramebuffer::readTableIdBuffer(uint32_t start_x,
-                                                                 uint32_t start_y,
-                                                                 int32_t width,
-                                                                 int32_t height) {
+TableIdPtr QueryFramebuffer::readTableIdBuffer(uint32_t start_x,
+                                               uint32_t start_y,
+                                               int32_t width,
+                                               int32_t height) {
   CHECK(initialized_);
   RUNTIME_EX_ASSERT(default_do_hit_test_,
                     "QueryFramebuffer: The framebuffer was not setup for hit-testing. "
@@ -593,8 +592,7 @@ QueryFramebuffer::TableIdPtr QueryFramebuffer::readTableIdBuffer(uint32_t start_
   return pixels;
 }
 
-QueryFramebuffer::IdBufferTuple QueryFramebuffer::readIdBuffers(int32_t width,
-                                                                int32_t height) {
+IdBufferTuple QueryFramebuffer::readIdBuffers(int32_t width, int32_t height) {
   // TODO(scb): lots of redundant checks going through these 3 functions, but that's
   // cleanup for later. This at least pulls the 3 calls into this class instead of having
   // them scattered in several places in QueryRenderer.cpp

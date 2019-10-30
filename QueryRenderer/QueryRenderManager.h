@@ -3,10 +3,13 @@
 #include "CudaMgr/CudaMgr.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
 #include "GfxDriver/Types.h"
+#include "QueryRenderer/Cache/HitTestCacheResults.h"
+#include "QueryRenderer/Interface/AggDataTypes.h"
+#include "QueryRenderer/Interface/RenderQueryCallbackTypes.h"
+#include "QueryRenderer/Interface/RenderRequestInfo.h"
+#include "QueryRenderer/Interface/RenderSession.h"
 #include "QueryRenderer/Interop/Types.h"
 #include "QueryRenderer/PngData.h"
-#include "QueryRenderer/RenderQueryExecuteTypes.h"
-#include "QueryRenderer/RenderSession.h"
 #include "QueryRenderer/Types.h"
 
 class Executor;
@@ -25,6 +28,9 @@ struct CudaHandle;
 
 class QueryRenderManager {
  public:
+  using QueryRenderCB =
+      std::function<RenderRequestInfo::RenderOutput(QueryRendererContext&)>;
+
   // NOTE: kAggregatorNodeIndex = 2^12 - 2. This is the max number for 12 bits that we
   // reserve for the node ids when rendering, but we need to support -1 (see
   // kNonDistributedNodeIndex below and we +1 the id in the shaders), so we support

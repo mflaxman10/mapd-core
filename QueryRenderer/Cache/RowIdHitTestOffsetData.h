@@ -3,7 +3,8 @@
 #include <string>
 #include <vector>
 
-#include "QueryRenderer/RenderQueryExecuteTypes.h"
+#include "QueryRenderer/Cache/HitTestCacheResults.h"
+#include "QueryRenderer/Interface/RenderQueryInterfaceDeclarations.h"
 
 namespace QueryRenderer {
 

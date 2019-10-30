@@ -3,7 +3,7 @@
 
 #include <future>
 #include <memory>
-#include "../../Utils/AnyDataType.h"
+#include "../../Interface/AggDataTypes.h"
 #include "../../Utils/CudaUtils.h"
 #include "Enums.h"
 

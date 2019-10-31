@@ -202,3 +202,6 @@ highlight_language = 'cpp'
 
 # If true, `todo` and `todoList` produce output, else they produce nothing.
 todo_include_todos = True
+
+# Favicon
+html_favicon = "img/favicon.webp"

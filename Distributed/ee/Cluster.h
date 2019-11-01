@@ -16,12 +16,8 @@
 #if defined(HAVE_DISTRIBUTED_5_0)
 
 #include <vector>
-#include "LeafHostInfo.h"
-
 #include "ClusterOptions.h"
-#include "rapidjson/document.h"
-#include "rapidjson/stringbuffer.h"
-#include "rapidjson/writer.h"
+#include "LeafHostInfo.h"
 
 namespace Distributed {
 

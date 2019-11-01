@@ -39,11 +39,6 @@ R"(
     "definitions": {
         "stringDictionary": {
             "type": "object",
-            "required": [
-                "data",
-                "port",
-                "node-id"
-            ],
             "additionalProperties": false,
             "properties": {
                 "node-id": {
@@ -79,11 +74,6 @@ R"(
         },
         "leaf": {
             "type": "object",
-            "required": [
-                "data",
-                "port",
-                "node-id"
-            ],
             "additionalProperties": false,
             "properties": {
                 "node-id": {
@@ -107,11 +97,6 @@ R"(
         },
         "aggregator": {
             "type": "object",
-            "required": [
-                "data",
-                "port",
-                "node-id"
-            ],
             "additionalProperties": false,
             "properties": {
                 "node-id": {

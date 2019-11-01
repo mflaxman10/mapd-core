@@ -194,11 +194,6 @@ const (
 		"definitions": {
 			"stringDictionary": {
 				"type": "object",
-				"required": [
-					"data",
-					"port",
-					"node-id"
-				],
 				"additionalProperties": false,
 				"properties": {
 					"node-id": {
@@ -234,11 +229,6 @@ const (
 			},
 			"leaf": {
 				"type": "object",
-				"required": [
-					"data",
-					"port",
-					"node-id"
-				],
 				"additionalProperties": false,
 				"properties": {
 					"node-id": {
@@ -262,11 +252,6 @@ const (
 			},
 			"aggregator": {
 				"type": "object",
-				"required": [
-					"data",
-					"port",
-					"node-id"
-				],
 				"additionalProperties": false,
 				"properties": {
 					"node-id": {

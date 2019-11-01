@@ -14,7 +14,7 @@
 #if defined(HAVE_DISTRIBUTED_5_0)
 
 #include "LeafHostInfo.h"
-#include "rapidjson/schema.h"
+#include "rapidjson/document.h"
 
 namespace Distributed {
 

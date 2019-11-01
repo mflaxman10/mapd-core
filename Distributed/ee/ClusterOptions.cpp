@@ -173,6 +173,22 @@ std::vector<LeafHostInfo> ClusterOptions::parseClusterConfig(
   parseClusterConfig(file_path, cluster_json);
 
   std::vector<LeafHostInfo> nodes;
+  auto validate_required_props = [](auto node, const std::string& object_name) -> void {
+    auto check_member = [](auto const& node,
+                           const std::string& object_name,
+                           const std::string& prop) -> void {
+      if (!node.HasMember(prop)) {
+        throw std::runtime_error(
+            "Error parsing cluster topology file: missing required property for " +
+            object_name + " : " + prop);
+      }
+    };
+
+    check_member(node, object_name, "port");
+    check_member(node, object_name, "data");
+    check_member(node, object_name, "node-id");
+  };
+
   auto append_node =
       [&nodes](auto node, NodeRole role, const ClusterOptions& options) -> void {
     std::string host = node.HasMember("hostname") ? node["hostname"].GetString() : "";
@@ -206,20 +222,25 @@ std::vector<LeafHostInfo> ClusterOptions::parseClusterConfig(
   // See Cluster::create_initial_urlmap
   if (cluster_json.HasMember("stringDictionary")) {
     const rapidjson::Value& sd = cluster_json["stringDictionary"];
+    validate_required_props(sd.GetObject(), "stringDictionary");
     append_node(sd.GetObject(), NodeRole::String, *this);
   }
 
   if (cluster_json.HasMember("leaves")) {
     const rapidjson::Value& leaves = cluster_json.operator[]("leaves");
+    uint itr_leaves_n = 0;
     for (Value::ConstValueIterator itr_leaves = leaves.Begin();
          itr_leaves != leaves.End();
-         ++itr_leaves) {
+         ++itr_leaves, ++itr_leaves_n) {
+      validate_required_props(itr_leaves->GetObject(),
+                              "leaf[" + std::to_string(itr_leaves_n) + "]");
       append_node(itr_leaves->GetObject(), NodeRole::DbLeaf, *this);
     }
   }
 
   if (cluster_json.HasMember("aggregator")) {
     const rapidjson::Value& agg = cluster_json["aggregator"];
+    validate_required_props(agg.GetObject(), "aggregator");
     append_node(agg.GetObject(), NodeRole::Aggregator, *this);
   }
 
@@ -371,7 +392,6 @@ void ClusterOptions::validateStaticConfig(const std::vector<LeafHostInfo>& hosts
     }
   }
 }
-
 };  // namespace Distributed
 
 #endif

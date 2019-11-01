@@ -79,16 +79,53 @@ bool EglPlatform::createEglContext(EglDeviceInfo& info,
     info.display = extension_funcs_.eglGetPlatformDisplayEXT(
         EGL_PLATFORM_DEVICE_EXT, info.device, 0);
   }
+
+  // We need to query for EGL_CUDA_DEVICE_NV first. If Mesa is installed and active, it
+  // will present bogus displays that will log warnings to stderr if eglInitialize is
+  // called on them. The EGL_CUDA_DEVICE_NV appears to be the only query we can use that
+  // will filter them out. This is fine for the moment since we only render on Cuda GPUs,
+  // but it won't work when we resurrect iGPU rendering. The Mesa warnings are complaining
+  // that software rendering is forced (in Mesa), but the eglDisplay is configured for
+  // hardware rendering. I suspect these are the nvidia gpus wrapped in Mesa's Egl layer
   if (info.display != EGL_NO_DISPLAY) {
+#ifdef HAVE_CUDA
+    if (extension_funcs_.eglQueryDeviceAttribEXT(
+            info.device, EGL_CUDA_DEVICE_NV, &info.cuda_handle) != EGL_TRUE) {
+      LOG(DEBUG2) << "EglDevice is not cuda capable - skipping";
+      return false;
+    }
+#endif
+
     EGLint major, minor;
     CHECK_EGL_ERROR(eglInitialize(info.display, &major, &minor));
 
+#if 0
+    // Vendor string filtering. Not great, and only works after eglInitialize is called which Mesa doesn't like
+    const char* c_name = eglQueryString(info.display, EGL_VENDOR);
+    if (c_name) {
+      std::string vendor_name(c_name);
+      if (vendor_name.compare("NVIDIA") != 0) {
+        return false;
+      }
+    } else {
+      // No vendor string, skip it
+      return false;
+    }
+#endif
+
     // EGLConfig
     EGLint num_configs;
+    // Check if any configs are available before attempting to retrieve them.
     EGLBoolean rtn = CHECK_EGL_ERROR(
+        eglChooseConfig(info.display, config_attribs, nullptr, 0, &num_configs));
+    if (rtn == EGL_FALSE || num_configs == 0) {
+      return false;
+    }
+
+    // Just take the first configuration offered
+    rtn = CHECK_EGL_ERROR(
         eglChooseConfig(info.display, config_attribs, &info.config, 1, &num_configs));
-    RUNTIME_EX_ASSERT(rtn == EGL_TRUE && num_configs > 0,
-                      "Error trying to choose an EGL config.");
+    RUNTIME_EX_ASSERT(rtn == EGL_TRUE, "Error trying to choose an EGL config.");
 
     // EGLSurface
     if (info.surface == EGL_NO_SURFACE) {

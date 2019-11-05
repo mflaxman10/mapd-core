@@ -56,13 +56,16 @@ rangeType_<name> evalQuantizeScale_<name>(in domainType_<name> category) {
     val = nullRangeVal_<name>;
   } else {
     double diff;
-    if (uDomains_<name>[0] >= 0) {
-      diff = min(double(category), double(category - uDomains_<name>[0]));
+    double d0 = double(uDomains_<name>[0]);
+    double d1 = double(uDomains_<name>[1]);
+    double dcat = double(category);
+    if (uDomains_<name>[0] >= domainType_<name>(0)) {
+      diff = min(dcat, dcat - d0);
     } else {
-      diff = max(double(category), double(category - uDomains_<name>[0]));
+      diff = max(dcat, dcat - d0);
     }
-    double quantizeDiff = double(uDomains_<name>[1] - uDomains_<name>[0]) / double(numRanges_<name>);
-    idx = clamp(int(trunc(diff / quantizeDiff)), 0, numRanges_<name>-1);
+    double quantizeDiff = (d1 - d0) / double(numRanges_<name>);
+    idx = int(clamp(trunc(diff / quantizeDiff), double(0), double(numRanges_<name>-1)));
     val = uRanges_<name>[idx];
   }
 

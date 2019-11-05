@@ -236,16 +236,8 @@ rangeType_<name> evalQuantitativeScale_<name>(in domainType_<name> domainVal) {
 
 #if domainTypeEnum_<name> == DOUBLE
   double t = (transformedVal - val1) / (val2 - val1);
-#elif domainTypeEnum_<name> == INT64_NV
-  double t = double(transformedVal - val1) / double(val2 - val1);
-#elif domainTypeEnum_<name> == UNSIGNED_INT64_NV
-  double num;
-  if (transformedVal < val1) {
-    num = -1 * double(val1 - transformedVal);
-  } else {
-    num = double(transformedVal - val1);
-  }
-  double t = num / double(val2 - val1);
+#elif domainTypeEnum_<name> == INT64_NV || domainTypeEnum_<name> == UNSIGNED_INT64_NV
+  double t = (double(transformedVal) - double(val1)) / (double(val2) - double(val1));
 #else
   float t = (float(transformedVal) - float(val1)) / (float(val2) - float(val1));
 #endif

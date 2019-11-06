@@ -132,7 +132,7 @@ type leaf struct {
 
 type aggregator struct {
 	NodeID           string   `json:"node-id"`
-	Path             string   `json:"data"`
+	Data             string   `json:"data"`
 	Port             int      `json:"port"`
 	StringDictionary string   `json:"stringDictionary"`
 	Leaves           []string `json:"leaves"`
@@ -405,6 +405,7 @@ func getClient(endPoints []string) (*client.Client, error) {
 
 func handleCluster(clusterFile string) {
 	var cluster = getCluster(clusterFile)
+	dataDir = cluster.Aggregator.Data
 	if *cluster.Dynamic {
 		handleDynamicCluster(cluster)
 	} else {

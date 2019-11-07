@@ -27,7 +27,7 @@ std::string test_and_throw(std::string file_name,
                            Local_Handle& hndle,
                            RETCODE rc,
                            RETCODE ref_rc1,
-                           RETCODE ref_rc2) throw(std::runtime_error) {
+                           RETCODE ref_rc2) {
   if (rc == ref_rc1 || rc == ref_rc2) {
     if (rc == SQL_SUCCESS_WITH_INFO) {
       return get_sql_details(hndle);

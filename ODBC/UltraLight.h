@@ -43,7 +43,7 @@ static const simba_int32 UL_ERROR = 101;
 // The driver vendor name.
 #define DRIVER_VENDOR "OmniSci"
 
-// Maximum length of a TEXT column.
+// Maximum length of a TEXT column 32767 == 0x7fff
 #define MAX_VARCHAR_LEN 0x7fff
 
 /// The connection key to use when looking up the DSN in the connection string.

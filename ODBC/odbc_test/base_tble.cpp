@@ -5,6 +5,120 @@
 
 Base_tble::~Base_tble() {}
 
+Table_tt1::Table_tt1(L_connection& conn)
+    : Base_tble(std::string("tt_1")), dr_conn(conn) {}
+const std::wstring Table_tt1::param_insert_stm = L"insert into tt_1 values (?, ?)";
+const std::wstring Table_tt1::sql_select = L"select * from tt_1";
+void Table_tt1::create_table() {
+  Local_Handle hstmt(SQL_HANDLE_STMT);
+  hstmt.allocate(dr_conn.get_connection());
+
+  std::wstring sql_statment = L"drop table if exists tt_1";
+  RETCODE rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statment.c_str()), SQL_NTS);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  sql_statment = L"create table tt_1 (p_string TEXT encoding dict(16), m_int INTEGER)";
+
+  rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statment.c_str()), SQL_NTS);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+}
+
+void Table_tt1::load_data() {
+  load_data(1);
+}
+
+bool Table_tt1::test_reference_values() {
+  std::array<char, 1024> reference_value1;
+  reference_value1.fill('X');
+  reference_value1[1023] = '\0';
+  std::array<char, 1024> reference_value2;
+  reference_value2.fill(' ');
+  reference_value2[0] = 'P';
+  reference_value2[1] = 'e';
+  reference_value2[2] = 't';
+  reference_value2[3] = 'e';
+  reference_value2[4] = 'r';
+  reference_value2[5] = '\0';
+
+  if (m_int == (std::numeric_limits<SQLINTEGER>::max)() &&
+      (m_output_buffer == reference_value2 || m_output_buffer == reference_value1)) {
+    return true;
+  }
+  return false;
+}
+
+void Table_tt1::zero_bind_data() {
+  m_output_buffer.fill(' ');
+  m_int = 0;
+}
+
+void Table_tt1::max_bind_data() {
+  m_output_buffer.fill('X');
+  size_t x1 = m_output_buffer.size();
+  m_output_buffer[x1 - 1] = '\0';
+  m_int = (std::numeric_limits<SQLINTEGER>::max)();
+}
+
+void Table_tt1::min_bind_data() {
+  std::copy(m_label.begin(), m_label.end(), m_output_buffer.data());
+}
+
+void Table_tt1::bind_param(Local_Handle& hstmt, Param_type param_type) {
+  SQLSMALLINT p_type = std::underlying_type<Param_type>::type(param_type);
+  SQLSMALLINT i = 1;
+  SQLLEN* xxx = new (SQLLEN);
+  *xxx = 560;
+  RETCODE rc = SQLBindParameter(hstmt,
+                                i++,
+                                p_type,
+                                SQL_C_CHAR,
+                                SQL_VARCHAR,
+                                0,
+                                0,
+                                &m_output_buffer[0],
+                                12,  // m_output_buffer.size(),
+                                0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_LONG,
+                        SQL_INTEGER,
+                        0,
+                        0,
+                        &m_int,
+                        sizeof(m_int),  // m_output_buffer.size(),
+                        0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+}
+
+void Table_tt1::bind_col(Local_Handle& hstmt) {
+  SQLSMALLINT i = 1;
+  RETCODE rc =
+      SQLBindCol(hstmt, i++, SQL_C_CHAR, &m_output_buffer[0], m_output_buffer.size(), 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+  rc = SQLBindCol(hstmt, i++, SQL_C_LONG, &m_int, sizeof(int), 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+}
+
+void Table_tt1::load_data(int num_rows) {
+  Local_Handle hstmt(SQL_HANDLE_STMT);
+  hstmt.allocate(dr_conn.get_connection());
+
+  for (int lint = 0; lint < num_rows; ++lint) {
+    std::wstringstream ss;
+    ss << L"insert into tt_1 values ('" << std::wstring(m_label.begin(), m_label.end())
+       << L"'," << m_int << L")";
+    RETCODE rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(ss.str().c_str()), SQL_NTS);
+    TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+  }
+}
+bool Table_tt1::test_max_values() {
+  return true;
+}
+// tt2
+
 Table_tt2::Table_tt2(L_connection& conn)
     : Base_tble(std::string("tt_2")), dr_conn(conn) {}
 
@@ -231,8 +345,10 @@ void Table_tt3::bind_param(Local_Handle& hstmt, Param_type param_type) {
   SQLSMALLINT p_type = std::underlying_type<Param_type>::type(param_type);
   SQLSMALLINT i = 1;
 
-  // RETCODE rc = SQLBindParameter(hstmt, i++, p_type,  SQL_C_SSHORT,  SQL_SMALLINT,  0,
-  // 0,   &m_small_int,  sizeof(m_small_int), 0);  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS,
+  // RETCODE rc = SQLBindParameter(hstmt, i++, p_type,  SQL_C_SSHORT,
+  // SQL_SMALLINT,  0,
+  // 0,   &m_small_int,  sizeof(m_small_int), 0);  TEST_AND_THROW(rc, hstmt,
+  // SQL_SUCCESS,
   // SQL_SUCCESS_WITH_INFO);
   SWORD sqltype, scale, nullable;
   SQLULEN precis;
@@ -283,7 +399,8 @@ void Table_tt3::bind_param(Local_Handle& hstmt, Param_type param_type) {
 
 void Table_tt3::bind_col(Local_Handle& hstmt) {
   SQLSMALLINT i = 1;
-  // RETCODE rc = SQLBindCol(hstmt, i++, SQL_C_SSHORT, &m_small_int, sizeof(m_small_int),
+  // RETCODE rc = SQLBindCol(hstmt, i++, SQL_C_SSHORT, &m_small_int,
+  // sizeof(m_small_int),
   // 0);  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 
   RETCODE rc = SQLBindCol(hstmt, i++, SQL_C_TYPE_TIMESTAMP, &m_tm3, sizeof(m_tm3), &m_x);
@@ -307,7 +424,8 @@ Table_tt4::Table_tt4(L_connection& conn)
     , m_multi_polygon(200) {}
 
 const std::wstring Table_tt4::insert_stm =
-    L"insert into tt4 values ('POINT(0 0)', 'LINESTRING(0 1, 2 2)', 'POLYGON((0 0,4 0,4 "
+    L"insert into tt4 values ('POINT(0 0)', 'LINESTRING(0 1, 2 2)', "
+    L"'POLYGON((0 0,4 0,4 "
     L"4,0 0))','MULTIPOLYGON(((0 0,4 0,4 4,0 4,0 0)))')";
 
 const std::wstring Table_tt4::param_insert_stm = L"insert into tt4 values (?, ?, ?, ?)";
@@ -324,7 +442,8 @@ void Table_tt4::create_table() {
 
   // sql_statment = L"create table tt3 (tm TIMESTAMP(6))";
   sql_statment =
-      L"create table tt4 (m_point POINT, m_linestring LINESTRING, m_polygon POLYGON, "
+      L"create table tt4 (m_point POINT, m_linestring LINESTRING, "
+      L"m_polygon POLYGON, "
       L"m_multi_polygon MULTIPOLYGON)";
 
   rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statment.c_str()), SQL_NTS);

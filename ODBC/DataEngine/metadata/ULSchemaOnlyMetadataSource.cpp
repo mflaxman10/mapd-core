@@ -8,6 +8,7 @@
 
 #include "ULSchemaOnlyMetadataSource.h"
 
+#include <boost/core/ignore_unused.hpp>
 #include "BadColumnException.h"
 #include "DSITypeUtilities.h"
 #include "SqlData.h"
@@ -71,6 +72,7 @@ bool ULSchemaOnlyMetadataSource::GetMetadata(DSIOutputMetadataColumnTag in_colum
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 bool ULSchemaOnlyMetadataSource::Move(DSIDirection in_direction,
                                       simba_signed_native in_offset) {
+  boost::ignore_unused(in_offset);
   if (DSI_DIR_NEXT != in_direction) {
     ULTHROWGEN(L"MDResultSetTraverseDirNotSupported");
   }

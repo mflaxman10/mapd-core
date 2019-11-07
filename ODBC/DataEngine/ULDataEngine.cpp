@@ -26,7 +26,7 @@
 
 #undef BOOST_HAS_PRAGMA_DETECT_MISMATCH
 #include <boost/algorithm/string.hpp>
-
+#include <boost/core/ignore_unused.hpp>
 #include <regex>
 
 using namespace Simba::UltraLight;
@@ -52,7 +52,9 @@ DSIMetadataSource* ULDataEngine::MakeNewMetadataTable(
     const simba_wstring& in_identifierQuoteChar,
     bool in_filterAsIdentifier) {
   ENTRANCE_LOG(GetLog(), "MapD::MapDDriver", "ULDataEngine", "MakeNewMetadataTable");
-
+  boost::ignore_unused(in_filterAsIdentifier);
+  boost::ignore_unused(in_identifierQuoteChar);
+  boost::ignore_unused(in_escapeChar);
   // The metadata sources return the catalog metadata about your data-source. They
   // correspond to the catalog functions for the various APIs, for instance SQLColumns in
   // ODBC would result in an DSI_COLUMNS_METADATA source being created to return the data.

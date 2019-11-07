@@ -355,7 +355,49 @@ TEST(ODBCTests, Test02_SQLDriverConnect) {
  *  SQLExecDirect insert / select using bind col
  */
 
-TEST(ODBCTests, Test03_SQL_insert_select) {
+TEST(ODBCTests, Test03a_SQL_string_insert_select) {
+  Driver_connection dr_conn(Driver_connection::default_connection_str);
+
+  Table_tt1 bt_tble(dr_conn);
+  bt_tble.create_table();
+  bt_tble.load_data();
+  {
+    Local_Handle hstmt(SQL_HANDLE_STMT);
+    hstmt.allocate(dr_conn.get_connection());
+
+    bt_tble.bind_param(hstmt, Param_type::input_output);
+    bt_tble.max_bind_data();
+    RETCODE rc = SQLPrepare(
+        hstmt, const_cast<SQLWCHAR*>(Table_tt1::param_insert_stm.c_str()), SQL_NTS);
+    ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+    rc = SQLExecute(hstmt);
+    ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+  }
+  {
+    Local_Handle hstmt(SQL_HANDLE_STMT);
+    hstmt.allocate(dr_conn.get_connection());
+
+    bt_tble.bind_col(hstmt);
+    bt_tble.zero_bind_data();
+
+    std::wstring sql_statement = L"select * from tt_1";
+    RETCODE rc =
+        SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statement.c_str()), SQL_NTS);
+    ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+    while (true) {
+      rc = SQLFetch(hstmt);
+      if (rc == SQL_NO_DATA)
+        break;
+      else
+        ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+
+      ASSERT_TRUE(bt_tble.test_reference_values());
+    }
+  }
+}
+
+TEST(ODBCTests, Test03b_SQL_insert_select) {
   Driver_connection dr_conn(Driver_connection::default_connection_str);
 
   Table_tt2 bt_tble(dr_conn);
@@ -498,12 +540,14 @@ void sqlTablePrivileges(Driver_connection& dr_conn, std::string input_table_name
 
     std::string tble_name((char*)&tablename[0]);
     ASSERT_NE(tble_name.length(), 0UL);
-    std::transform(tble_name.begin(), tble_name.end(), tble_name.begin(), ::tolower);
+    std::transform(tble_name.begin(), tble_name.end(), tble_name.begin(), [](char c) {
+      return static_cast<char>(::tolower(c));
+    });
     if (input_table_name.length() != 0) {
       std::transform(input_table_name.begin(),
                      input_table_name.end(),
                      input_table_name.begin(),
-                     ::tolower);
+                     [](char c) { return static_cast<char>(::tolower(c)); });
       ASSERT_EQ(tble_name, input_table_name);
     }
     std::string priv_name((char*)&privilege[0]);
@@ -598,7 +642,7 @@ void sql_columns(Base_tble* bt_tble, Driver_connection& dr_conn) {
 
     rc = SQLBindCol(hstmt,
                     static_cast<std::underlying_type<DB_FIELDS>::type>(db_enum.first),
-                    db_enum.second,
+                    boost::numeric_cast<SQLSMALLINT>(db_enum.second),
                     &(dataBinding[i].TargetValuePtr),
                     BUFF_SIZE,
                     &(dataBinding[i].StrLen_or_Ind));
@@ -921,7 +965,7 @@ int fn_p(int target, int sleep_time) {
   return (l_int);
 }
 
-TEST(ODBCTests, Test12_parallel) {
+TEST(ODBCTests, Test13_parallel) {
   // Some of our customers call the ODBC driver from products like tableau server,
   // which form a number of connection to the db in a pool.  This is an
   // attempt to emulate that kind of environment.

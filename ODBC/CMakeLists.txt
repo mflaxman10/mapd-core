@@ -1,4 +1,12 @@
 cmake_minimum_required(VERSION 3.7)
+PROJECT(OmniSciODBC)
+
+# force `Release` build type if left unspecified
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the type of build." FORCE)
+  set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release" "MinSizeRel" "RelWithDebInfo")
+endif()
+string(TOLOWER "${CMAKE_BUILD_TYPE}" CMAKE_BUILD_TYPE_LOWER)
 # Policy CMP0074 is not set: find_package uses <PackageName>_ROOT variables.
 # we use _ROOT variables regularly
 #cmake_policy(SET CMP0074 OLD)
@@ -6,25 +14,23 @@ cmake_minimum_required(VERSION 3.7)
 set(MAPD_VERSION_MAJOR "5")
 set(MAPD_VERSION_MINOR "0")
 set(MAPD_VERSION_PATCH "0")
-set(MAPD_VERSION_EXTRA "prod")
+if("${CMAKE_BUILD_TYPE_LOWER}" STREQUAL "release")
+  set(MAPD_VERSION_EXTRA "prod")
+else()
+  set(MAPD_VERSION_EXTRA "debug")
+endif()
+set(MAPD_VERSION_RAW "${MAPD_VERSION_MAJOR}.${MAPD_VERSION_MINOR}.${MAPD_VERSION_PATCH}.${MAPD_VERSION_EXTRA}")
 
 set(MAPD_VERSION_ODBC_MAJOR "4")
 set(MAPD_VERSION_ODBC_MINOR "0")
 set(MAPD_VERSION_ODBC_PATCH "000")
 set(MAPD_VERSION_ODBC_EXTRA "0000")
 set(MAPD_VERSION_ODBC_RAW "${MAPD_VERSION_ODBC_MAJOR}.${MAPD_VERSION_ODBC_MINOR}.${MAPD_VERSION_ODBC_PATCH}.${MAPD_VERSION_ODBC_EXTRA}")
+
 set(CMAKE_CXX_STANDARD 14)
 if(MSVC)
   add_definitions( -DUNICODE -D_UNICODE -DSIMBA -DNDEBUG -D_LIB -DSIMBA)
   add_compile_options(/W4)
-  if("${MAPD_VERSION_EXTRA}" STREQUAL "dev")
-    set(CMAKE_BUILD_TYPE "Debug")
-    set(RELEASE_TYPE "debug")
-  else()
-    set(CMAKE_BUILD_TYPE "Release")
-    set(RELEASE_TYPE "release")
-  endif()
-  # BITNESS is used in windows Simba find package 
 else()
   add_definitions( -DICU_STATIC=1 -DSQL_ASYNC_DBC_NOT_CAPABLE=0 -DSQL_ASYNC_DBC_CAPABLE=1 -DSIZEOF_LONG_INT=8)
   add_compile_options(-Wall -Wextra -Wpedantic)
@@ -45,6 +51,8 @@ configure_file ("${PROJECT_SOURCE_DIR}/odbcversion.bat.in" "${PROJECT_BINARY_DIR
 if(MSVC)
   # RELEASE_TYPE used in FindSimba
   # to find the correct libraries to link with
+  set(RELEASE_TYPE "${CMAKE_BUILD_TYPE_LOWER}")
+  # BITNESS is used in windows Simba find package 
   set(BITNESS $ENV{BITNESS})
   set(ODBC_TARGET "OmniSciODBC${BITNESS}")
 else()
@@ -117,6 +125,7 @@ endif()
 target_link_libraries(mapd_thrift ${Thrift_LIBRARIES})
 
 set(odbc_source_files
+    utilities/utilities.cpp
     utilities/ODBCThriftClient.cpp
     Core/ULConnection.cpp
     Core/ULDriver.cpp
@@ -213,3 +222,33 @@ add_definitions("-D_SILENCE_TR1_NAMESPACE_DEPRECATION_WARNING")
 add_subdirectory(ThirdParty/googletest)
 add_subdirectory(odbc_test)
 add_subdirectory(examples)
+
+
+# Linux packaging
+if(UNIX)
+  string(TOLOWER "${CMAKE_BUILD_TYPE}" CMAKE_BUILD_TYPE_LOWER)
+  if(NOT "${CMAKE_BUILD_TYPE_LOWER}" STREQUAL "debug" AND NOT "${CMAKE_BUILD_TYPE_LOWER}" STREQUAL "relwithdebinfo")
+    set(CPACK_STRIP_FILES ON)
+  endif()
+  find_package(Git)
+  execute_process(
+    COMMAND ${GIT_EXECUTABLE} rev-parse --short=10 HEAD
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    OUTPUT_VARIABLE MAPD_GIT_HASH
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    )
+
+  string(TIMESTAMP MAPD_BUILD_DATE "%Y%m%d")
+  set(CPACK_PACKAGE_VERSION "${MAPD_VERSION_RAW}-${MAPD_VERSION_ODBC_RAW}-${MAPD_BUILD_DATE}-${MAPD_GIT_HASH}")
+  set(CPACK_PACKAGE_VENDOR "OmniSci, Inc.")
+  set(CPACK_PACKAGE_CONTACT "support@omnisci.com")
+  set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "OmniSci ODBC Driver")
+  set(EULA_FILE "${CMAKE_SOURCE_DIR}/../EULA-EE.txt")
+  set(CPACK_RESOURCE_FILE_LICENSE "${EULA_FILE}")
+  install(DIRECTORY DataAccessComponents/ErrorMessages DESTINATION omnisci/odbc)
+  install(TARGETS OmniSciODBC DESTINATION omnisci/odbc/lib)
+  install(DIRECTORY Configuration DESTINATION omnisci/odbc FILES_MATCHING PATTERN "*.ini.skeleton")
+  set(CPACK_PACKAGE_FILE_NAME "${CMAKE_PROJECT_NAME}-${CPACK_PACKAGE_VERSION}-${CMAKE_SYSTEM_NAME}")
+  set(CPACK_GENERATOR "TGZ")
+  include(CPack)
+endif()

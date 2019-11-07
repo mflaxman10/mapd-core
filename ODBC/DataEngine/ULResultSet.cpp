@@ -29,6 +29,8 @@
 #else
 #include "boost/date_time/posix_time/posix_time.hpp"
 #endif
+#include <boost/numeric/conversion/cast.hpp>
+#include "utilities/utilities.h"
 
 using namespace Simba::UltraLight;
 using namespace Simba::DSI;
@@ -72,10 +74,11 @@ IColumns* ULResultSet::GetSelectColumns() {
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 bool ULResultSet::HasRowCount() {
   ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULResultSet", "HasRowCount");
-  if (m_mapd_rows.rows.size() > 0)
+  if (m_mapd_rows.rows.size() > 0) {
     return true;
-  else
+  } else {
     return false;
+  }
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -158,9 +161,7 @@ bool ULResultSet::RetrieveData(simba_uint16 in_column,
 #else
       gmtime_r(&t, &tm_struct);
 #endif
-      sts.hour = tm_struct.tm_hour;
-      sts.minute = tm_struct.tm_min;
-      sts.second = tm_struct.tm_sec;
+      temporal_conversion(tm_struct, sts);
       memcpy(in_data->GetBuffer(), &sts, sizeof(SQL_TIME_STRUCT));
       return false;
     }
@@ -178,14 +179,7 @@ bool ULResultSet::RetrieveData(simba_uint16 in_column,
 #else
       gmtime_r(&adjusted.first, &tm_struct);
 #endif
-
-      stmp.year = tm_struct.tm_year + 1900;
-      stmp.month = tm_struct.tm_mon + 1;
-      stmp.day = tm_struct.tm_mday;
-      stmp.hour = tm_struct.tm_hour;
-      stmp.minute = tm_struct.tm_min;
-      stmp.second = tm_struct.tm_sec;
-
+      temporal_conversion(tm_struct, stmp);
       stmp.fraction = adjusted.second;
       memcpy(in_data->GetBuffer(), &stmp, sizeof(SQL_TIMESTAMP_STRUCT));
       return false;
@@ -200,9 +194,7 @@ bool ULResultSet::RetrieveData(simba_uint16 in_column,
 #else
       gmtime_r(&t, &tm_struct);
 #endif
-      dts.year = tm_struct.tm_year + 1900;
-      dts.month = tm_struct.tm_mon + 1;
-      dts.day = tm_struct.tm_mday;
+      temporal_conversion(tm_struct, dts);
       memcpy(in_data->GetBuffer(), &dts, sizeof(SQL_DATE_STRUCT));
       return false;
     }
@@ -298,97 +290,22 @@ void ULResultSet::InitializeColumns() {
     colMetadata->m_searchable = DSI_SEARCHABLE;
     colMetadata->m_updatable = DSI_READWRITE_UNKNOWN;
 
-    simba_int16 dataType = 0;
-    simba_wstring labelName;
+    SQLTypeDefinition sD = getTypeDefinition(mapd_column.col_type.type);
 
-    switch (mapd_column.col_type.type) {
-      case TDatumType::SMALLINT:
-        dataType = SQL_SMALLINT;
-        labelName = L"SMALLINT";
-        colMetadata->m_charOrBinarySize = 5;
-        break;
-      case TDatumType::INT:
-        dataType = SQL_INTEGER;
-        labelName = L"INTEGER";
-        colMetadata->m_charOrBinarySize = 10;
-        break;
-      case TDatumType::BIGINT:
-        dataType = SQL_BIGINT;
-        labelName = L"BIGINT";
-        colMetadata->m_charOrBinarySize = 20;
-        break;
-      case TDatumType::FLOAT:
-        dataType = SQL_FLOAT;
-        labelName = L"FLOAT";
-        break;
-      case TDatumType::DECIMAL:
-        dataType = SQL_DOUBLE;
-        labelName = L"DECIMAL";
-        break;
-      case TDatumType::DOUBLE:
-        dataType = SQL_DOUBLE;
-        labelName = L"DOUBLE";
-        break;
-      case TDatumType::STR:
-        colMetadata->m_charOrBinarySize = MAX_VARCHAR_LEN;
-        dataType = SQL_VARCHAR;
-        labelName = L"VARCHAR";
-        break;
-      case TDatumType::POLYGON:
-      case TDatumType::LINESTRING:
-      case TDatumType::MULTIPOLYGON:
-      case TDatumType::POINT:
-        colMetadata->m_charOrBinarySize = MAX_VARCHAR_LEN;
-        dataType = SQL_VARCHAR;
-        labelName = L"VARCHAR";
-        break;
-      case TDatumType::TIME:
-        dataType = SQL_TYPE_TIME;
-        labelName = L"TIME";
-        break;
-      case TDatumType::TIMESTAMP:
-        dataType = SQL_TYPE_TIMESTAMP;
-        labelName = L"TIMESTAMP";
-        break;
-      case TDatumType::DATE:
-        dataType = SQL_TYPE_DATE;
-        labelName = L"DATE";
-        break;
-      case TDatumType::BOOL:
-        dataType = SQL_TINYINT;
-        labelName = L"BOOL";
-        break;
-      case TDatumType::INTERVAL_DAY_TIME:
-        dataType = SQL_INTERVAL_DAY_TO_SECOND;
-        labelName = L"INTERVAL DAY TO SECOND";
-        break;
-      case TDatumType::INTERVAL_YEAR_MONTH:
-        dataType = SQL_INTERVAL_YEAR_TO_MONTH;
-        labelName = L"INTERVAL YEAR TO MONTH";
-        break;
-      default:
-        // This shouldn't happen as this will be detected in the ODBC layer, however for
-        // safety put an exception here.
-        DSITHROWEX1(BadColumnException,
-                    L"InvalidColumnNum",
-                    NumberConverter::ConvertInt32ToWString(colNumber));
-        break;
+    colMetadata->m_label = sD.labelName;
+    if (sD.m_charOrBinarySize != 0) {
+      colMetadata->m_charOrBinarySize = sD.m_charOrBinarySize;
     }
-    colMetadata->m_label = labelName;
     SqlTypeMetadata* sqlMeta =
         SqlTypeMetadataFactorySingleton::GetInstance()->CreateNewSqlTypeMetadata(
-            dataType);
-    switch (dataType) {
+            sD.dataType);
+    switch (sD.dataType) {
+      case SQL_TYPE_DATE:
+      case SQL_TYPE_TIME:
+      case SQL_INTEGER:
+      case SQL_BIGINT:
       case SQL_SMALLINT: {
-        sqlMeta->SetColumnSize(5);
-        break;
-      }
-      case SQL_INTEGER: {
-        sqlMeta->SetColumnSize(10);
-        break;
-      }
-      case SQL_BIGINT: {
-        sqlMeta->SetColumnSize(20);
+        sqlMeta->SetColumnSize(sD.m_charOrBinarySize);
         break;
       }
       case SQL_VARCHAR: {
@@ -397,45 +314,28 @@ void ULResultSet::InitializeColumns() {
         break;
       }
       case SQL_DECIMAL: {
-        sqlMeta->SetColumnSize(mapd_column.col_type.precision);
-        sqlMeta->SetScale(mapd_column.col_type.scale);
-        sqlMeta->SetPrecision(mapd_column.col_type.precision);
-        /*
-           std::cout << "col precision is " <<
-           mapd_column.col_type.precision; std::cout << " col scale is " <<
-           mapd_column.col_type.scale; std::cout << " display size is " <<
-           sqlMeta->GetDisplaySize(0); std::cout << " columnSize " <<
-           sqlMeta->GetColumnSize(0) << std::endl;
-                        */
+        sqlMeta->SetColumnSize(
+            boost::numeric_cast<simba_int16>(mapd_column.col_type.precision));
+        sqlMeta->SetScale(boost::numeric_cast<simba_int16>(mapd_column.col_type.scale));
+        sqlMeta->SetPrecision(
+            boost::numeric_cast<simba_int16>(mapd_column.col_type.precision));
         break;
       }
       case SQL_FLOAT:
       case SQL_DOUBLE: {
-        if (mapd_column.col_type.type == TDatumType::DECIMAL) {
-          sqlMeta->SetColumnSize(mapd_column.col_type.precision);
-          sqlMeta->SetScale(mapd_column.col_type.scale);
-          sqlMeta->SetPrecision(mapd_column.col_type.precision);
-        } else {
-          sqlMeta->SetColumnSize(15);
-          sqlMeta->SetPrecision(15);
-        }
-        break;
-      }
-      case SQL_DATE: {
-        sqlMeta->SetColumnSize(10);
-        break;
-      }
-      case SQL_TYPE_TIME: {
-        sqlMeta->SetColumnSize(8);
+        sqlMeta->SetColumnSize(sD.m_charOrBinarySize);
+        sqlMeta->SetPrecision(15);
         break;
       }
       case SQL_TYPE_TIMESTAMP: {
-        sqlMeta->SetPrecision(mapd_column.col_type.precision);
-        if (mapd_column.col_type.precision != 0)
+        sqlMeta->SetPrecision(
+            boost::numeric_cast<simba_int16>(mapd_column.col_type.precision));
+        if (mapd_column.col_type.precision != 0) {
           sqlMeta->SetColumnSize(19 + 1 + mapd_column.col_type.precision);
-        else
+        } else {
           sqlMeta->SetColumnSize(19);
-        sqlMeta->SetScale(mapd_column.col_type.scale);
+        }
+        sqlMeta->SetScale(boost::numeric_cast<simba_int16>(mapd_column.col_type.scale));
         break;
       }
     }

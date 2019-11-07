@@ -118,8 +118,7 @@ class ULTablePrivMetadataSource : public Simba::DSI::DSIMetadataSource {
   /// data source. This function hard-codes data that is to be returned when requested.
   void InitializeData(std::string table,
                       mapd::shared_ptr<MapDPersistentClient> client,
-                      std::string catalog,
-                      std::string schema);
+                      std::string catalog);
 
   // Indicates whether Move() has been called yet.
   bool m_hasStartedFetch;

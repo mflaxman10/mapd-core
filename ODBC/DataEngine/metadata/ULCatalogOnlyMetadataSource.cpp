@@ -9,6 +9,7 @@
 #include "ULCatalogOnlyMetadataSource.h"
 #include "ULConnection.h"
 
+#include <boost/core/ignore_unused.hpp>
 #include "BadColumnException.h"
 #include "DSITypeUtilities.h"
 #include "SqlData.h"
@@ -64,8 +65,8 @@ bool ULCatalogOnlyMetadataSource::GetMetadata(DSIOutputMetadataColumnTag in_colu
       return FALSE;
 
     default: {
-      // This shouldn't happen as this will be caught in the ODBC layer, however for
-      // safety put an exception here.
+      // This shouldn't happen as this will be caught in the ODBC layer, however
+      // for safety put an exception here.
       DSITHROWEX1(BadColumnException,
                   L"InvalidColumnNum",
                   NumberConverter::ConvertInt32ToWString(in_columnTag));
@@ -76,6 +77,7 @@ bool ULCatalogOnlyMetadataSource::GetMetadata(DSIOutputMetadataColumnTag in_colu
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 bool ULCatalogOnlyMetadataSource::Move(DSIDirection in_direction,
                                        simba_signed_native in_offset) {
+  boost::ignore_unused(in_offset);
   if (DSI_DIR_NEXT != in_direction) {
     ULTHROWGEN(L"MDResultSetTraverseDirNotSupported");
   }

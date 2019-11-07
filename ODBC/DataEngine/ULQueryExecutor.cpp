@@ -37,15 +37,13 @@
 #else
 #include "boost/date_time/posix_time/posix_time.hpp"
 #endif
-
+#include <boost/core/ignore_unused.hpp>
 #include <regex>
 
 using namespace Simba::UltraLight;
 using namespace Simba::DSI;
 using namespace std;
 using namespace boost;
-
-simba_char buf[32767];
 
 std::string trim(const std::string& str) {
   size_t first = str.find_first_not_of(' ');
@@ -178,6 +176,10 @@ void ULQueryExecutor::PopulateParameters(IParameterManager* in_parameterManager)
           paramSource->SetLength(typeInfo.precision);
           break;
         }
+        case TDatumType::TINYINT: {
+          paramSource->SetSQLType(SQL_TINYINT);
+          break;
+        }
         case TDatumType::SMALLINT: {
           paramSource->SetSQLType(SQL_SMALLINT);
           break;
@@ -268,9 +270,7 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
     case SQL_CHAR: {
       const simba_char* cStr =
           reinterpret_cast<const simba_char*>(in_paramSrc->GetInputData(outLen));
-      strcpy(buf, cStr);
-      buf[outLen] = '\0';
-      pParam.value = mapd::shared_ptr<std::string>(new std::string(buf));
+      pParam.value = mapd::shared_ptr<std::string>(new std::string(cStr, cStr + outLen));
       pParam.stringValue = "'";
       m_pushedParams.push(pParam);
       break;
@@ -399,6 +399,8 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
                               IParameterSetIter* in_inputParamSetIter,
                               IParameterSetIter* in_outputParamSetIter,
                               IParameterSetStatusSet* in_paramSetStatusSet) {
+  boost::ignore_unused(in_warningListener);
+  boost::ignore_unused(in_outputParamSetIter);
   typedef struct {
     string odbcEx;
     string sql;
@@ -635,10 +637,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
             case SQL_CHAR:
             case SQL_VARCHAR: {
               const simba_char* cStr = reinterpret_cast<const simba_char*>(inputData);
-              strcpy(buf, cStr);
-              buf[inputLength] = '\0';
-              str_val = mapd::shared_ptr<std::string>(new std::string(buf));
-              tcolVec[i].data.str_col.push_back(*str_val);
+              tcolVec[i].data.str_col.push_back(std::string(cStr, cStr + inputLength));
               break;
             }
             case SQL_BIT: {
@@ -780,10 +779,8 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
             case SQL_CHAR:
             case SQL_VARCHAR: {
               const simba_char* cStr = reinterpret_cast<const simba_char*>(inputData);
-              strcpy(buf, cStr);
-              buf[inputLength] = '\0';
-              mapd_param.value = std::string(buf);
               mapd_param.stringValue = "'";
+              mapd_param.value = std::string(cStr, cStr + inputLength);
               paramVec.push_back(mapd_param);
               break;
             }

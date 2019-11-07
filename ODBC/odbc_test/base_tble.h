@@ -1,10 +1,12 @@
 #pragma once
 
+#include <array>
 #include "utils.h"
 
 enum class Param_type : SQLSMALLINT {
   input = SQL_PARAM_INPUT,
-  output = SQL_PARAM_OUTPUT
+  output = SQL_PARAM_OUTPUT,
+  input_output = SQL_PARAM_INPUT_OUTPUT
 };
 
 // Utility class to initalise and bind
@@ -29,6 +31,30 @@ class Base_tble {
 
  private:
   std::string m_tablename;
+};
+
+class Table_tt1 : public Base_tble {
+ public:
+  static const std::wstring param_insert_stm;  // L"insert into tt1 values (?)"
+  static const std::wstring sql_select;        // L"select * from tt1"
+
+  explicit Table_tt1(L_connection& conn);  // : dr_conn(conn) {}
+  void create_table();
+  void load_data();
+  void load_data(int num_rows);
+  bool test_max_values();
+  bool test_reference_values();
+  void zero_bind_data();
+  void max_bind_data();
+  void min_bind_data();
+  void bind_param(Local_Handle& hstmt, Param_type param_type);
+  void bind_col(Local_Handle& hstmt);
+
+ private:
+  L_connection& dr_conn;
+  const std::string m_label = "Peter";
+  std::array<char, 1024> m_output_buffer;
+  int m_int = (std::numeric_limits<SQLINTEGER>::max)();
 };
 
 class Table_tt2 : public Base_tble {

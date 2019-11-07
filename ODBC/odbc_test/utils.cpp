@@ -8,8 +8,8 @@ std::once_flag flag;
 
 SQLINTEGER
 sql_tm_2_c_tm(const SQL_TIMESTAMP_STRUCT& s_tm, struct tm& structtm) {
-#if win32
-#define putenv putenv_
+#if WIN32
+#define putenv _putenv
 #endif
   std::call_once(flag, []() {
     const std::string tz{"TZ=UTC"};

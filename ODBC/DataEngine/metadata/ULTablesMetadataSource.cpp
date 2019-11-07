@@ -9,12 +9,12 @@
 #include "ULTablesMetadataSource.h"
 #include "MapDPersistentClient.h"
 
+#include <boost/core/ignore_unused.hpp>
 #include "BadColumnException.h"
 #include "DSITypeUtilities.h"
 #include "SqlData.h"
 #include "SqlDataTypeUtilities.h"
 #include "TypeDefines.h"
-
 using namespace Simba::UltraLight;
 using namespace Simba::DSI;
 
@@ -86,6 +86,7 @@ bool ULTablesMetadataSource::GetMetadata(DSIOutputMetadataColumnTag in_columnTag
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 bool ULTablesMetadataSource::Move(DSIDirection in_direction,
                                   simba_signed_native in_offset) {
+  boost::ignore_unused(in_offset);
   if (DSI_DIR_NEXT != in_direction) {
     ULTHROWGEN(L"MDResultSetTraverseDirNotSupported");
   }

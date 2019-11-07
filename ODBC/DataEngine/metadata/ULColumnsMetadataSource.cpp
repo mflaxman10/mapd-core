@@ -10,6 +10,7 @@
 #include "MapDPersistentClient.h"
 #include "ULConnection.h"
 
+#include <boost/core/ignore_unused.hpp>
 #include "BadColumnException.h"
 #include "DSITypeUtilities.h"
 #include "IColumn.h"
@@ -189,6 +190,7 @@ void ULColumnsMetadataSource::PassdownFilters(
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 bool ULColumnsMetadataSource::Move(DSIDirection in_direction,
                                    simba_signed_native in_offset) {
+  boost::ignore_unused(in_offset);
   if (DSI_DIR_NEXT != in_direction) {
     ULTHROWGEN(L"MDResultSetTraverseDirNotSupported");
   }
@@ -223,8 +225,11 @@ void ULColumnsMetadataSource::InitializeData(
     thrift_tables = thrift_ref_tables;
   } else {  // only add the tables the match using SQL wildcards
     for (std::string ref_table : thrift_ref_tables) {
-      if (regexp_like(
-              ref_table.c_str(), ref_table.length(), table.c_str(), table.length(), '\\'))
+      if (regexp_like(ref_table.c_str(),
+                      boost::numeric_cast<int>(ref_table.length()),
+                      table.c_str(),
+                      boost::numeric_cast<int>(table.length()),
+                      '\\'))
         thrift_tables.push_back(ref_table);
     }
   }
@@ -260,13 +265,15 @@ void ULColumnsMetadataSource::InitializeData(
         }
         case TDatumType::SMALLINT: {
           info.m_dataType = SQL_SMALLINT;
-          info.m_decimalDigits = info.m_bufferLength = 0;
+          info.m_decimalDigits = 0;
+          info.m_bufferLength = 0;
           info.m_columnSize = 5;
           break;
         }
         case TDatumType::INT: {
           info.m_dataType = SQL_INTEGER;
-          info.m_decimalDigits = info.m_bufferLength = 0;
+          info.m_decimalDigits = 0;
+          info.m_bufferLength = 0;
           info.m_columnSize = 10;
           break;
         }
@@ -286,43 +293,50 @@ void ULColumnsMetadataSource::InitializeData(
         }
         case TDatumType::DECIMAL: {
           info.m_dataType = SQL_DECIMAL;
-          info.m_decimalDigits = typeInfo.scale;
+          info.m_decimalDigits = boost::numeric_cast<simba_int16>(typeInfo.scale);
           info.m_bufferLength = typeInfo.precision + 2;
           info.m_columnSize = typeInfo.precision;
           break;
         }
         case TDatumType::TIME: {
           info.m_dataType = SQL_TYPE_TIME;
-          info.m_decimalDigits = info.m_bufferLength = 0;
+          info.m_decimalDigits = 0;
+          info.m_bufferLength = 0;
           info.m_columnSize = 8;
           break;
         }
         case TDatumType::TIMESTAMP: {
           info.m_dataType = SQL_TYPE_TIMESTAMP;
-          info.m_decimalDigits = info.m_bufferLength = 0;
+          info.m_decimalDigits = 0;
+          info.m_bufferLength = 0;
           info.m_columnSize = 19 + typeInfo.precision;
-          info.m_decimalDigits = typeInfo.precision;
+          info.m_decimalDigits = boost::numeric_cast<simba_int16>(typeInfo.precision);
           break;
         }
         case TDatumType::DATE: {
           info.m_dataType = SQL_TYPE_DATE;
-          info.m_decimalDigits = info.m_bufferLength = 0;
+          info.m_decimalDigits = 0;
+          info.m_bufferLength = 0;
           info.m_columnSize = 10;
           break;
         }
         case TDatumType::BOOL: {
           info.m_dataType = SQL_BIT;
-          info.m_decimalDigits = info.m_bufferLength = 0;
+          info.m_decimalDigits = 0;
+          info.m_bufferLength = 0;
           info.m_columnSize = 1;
           break;
         }
         case TDatumType::INTERVAL_YEAR_MONTH:
           info.m_dataType = SQL_INTERVAL_YEAR_TO_MONTH;
-          info.m_decimalDigits = info.m_bufferLength = info.m_columnSize = 0;
+          info.m_decimalDigits = 0;
+          info.m_bufferLength = info.m_columnSize = 0;
           break;
         case TDatumType::INTERVAL_DAY_TIME:
           info.m_dataType = SQL_INTERVAL_DAY_TO_SECOND;
-          info.m_decimalDigits = info.m_bufferLength = info.m_columnSize = 0;
+          info.m_decimalDigits = 0;
+          info.m_bufferLength = 0;
+          info.m_columnSize = 0;
           break;
         case TDatumType::POINT:
         case TDatumType::LINESTRING:

@@ -6,6 +6,8 @@
 ///  Copyright (C) 2005-2014 Simba Technologies Incorporated.
 // =================================================================================================
 
+// Prevents Windows warning about min/max name conflicts with std::
+#define NOMINMAX
 #include "ULConnection.h"
 #include "MapDPersistentClient.h"
 #undef BOOST_HAS_PRAGMA_DETECT_MISMATCH
@@ -45,7 +47,7 @@ using namespace Simba::DSI;
 
 #include <algorithm>
 
-int string_to_numeric(const std::string& port, ILogger* log) {
+int string_to_numeric(const std::string& port) {
   try {
     return std::stoi(port);
   } catch (std::out_of_range) {
@@ -123,7 +125,7 @@ int ULConnection::set_max_rows(const DSIConnSettingRequestMap& in_connectionSett
     ULTHROW1(DIAG_INVALID_AUTH_SPEC, L"OMMaxRowsNotNumeric", w_converter(err_msg.str()));
   }
 
-  int maxRows = string_to_numeric(maxRowsStr, m_log);
+  int maxRows = string_to_numeric(maxRowsStr);
   if (maxRows == 0)
     maxRows = 10000;
   else if (maxRows < 0)
@@ -139,7 +141,7 @@ unsigned int ULConnection::validate_port(std::string port) {
     ULTHROW1(DIAG_INVALID_AUTH_SPEC, L"OMPortNotNumeric", w_converter(err_msg.str()));
   }
   // post must be unsigned; will get caught above in find if signed.
-  return (unsigned int)string_to_numeric(port, m_log);
+  return (unsigned int)string_to_numeric(port);
 }
 
 unsigned int ULConnection::set_port(
@@ -460,6 +462,7 @@ void ULConnection::VerifyRequiredSetting(
     Simba::DSI::DSIConnSettingResponseMap& out_connectionSettings,
     bool in_allowEmpty) {
   ENTRANCE_LOG(m_log, "Simba::Quickstart", "ULConnection", "VerifyRequiredSettings");
+  boost::ignore_unused_variable_warning(out_connectionSettings);
 
   if (in_allowEmpty)
     return;  // Right now only a non-blank string is checked for.
@@ -653,9 +656,8 @@ bool validate_jwt(const std::vector<std::string>& claims,
                       "Invalid signature");
       return false;
     }
-    return true;
   }
-  return false;
+  return true;
 }
 
 bool ULConnection::validate_ee_connection() {

@@ -8,6 +8,7 @@
 
 #include "ULTablePrivMetadataSource.h"
 #include <algorithm>
+#include <boost/core/ignore_unused.hpp>
 #include <locale>
 #include "BadColumnException.h"
 #include "DSITypeUtilities.h"
@@ -31,7 +32,8 @@ ULTablePrivMetadataSource::ULTablePrivMetadataSource(
     std::string catalog,
     std::string schema)
     : DSIMetadataSource(in_restrictions), m_hasStartedFetch(false) {
-  InitializeData(table, client, catalog, schema);
+  boost::ignore_unused(schema);
+  InitializeData(table, client, catalog);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -91,12 +93,14 @@ bool ULTablePrivMetadataSource::GetMetadata(DSIOutputMetadataColumnTag in_column
 
 void ULTablePrivMetadataSource::PassdownFilters(
     std::vector<Simba::DSI::DSIMetadataFilter*>& in_filters) {
+  boost::ignore_unused(in_filters);
   // for (auto filter : in_filters)
   // std::cout << filter << std::endl;
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 bool ULTablePrivMetadataSource::Move(DSIDirection in_direction,
                                      simba_signed_native in_offset) {
+  boost::ignore_unused(in_offset);
   if (DSI_DIR_NEXT != in_direction) {
     ULTHROWGEN(L"MDResultSetTraverseDirNotSupported");
   }
@@ -117,8 +121,7 @@ bool ULTablePrivMetadataSource::Move(DSIDirection in_direction,
 void ULTablePrivMetadataSource::InitializeData(
     std::string table,
     mapd::shared_ptr<MapDPersistentClient> client,
-    std::string catalog,
-    std::string schema) {
+    std::string catalog) {
   m_columns.reserve(5);
   ColumnInfo info;
   std::vector<TDBObject> db_objects;
@@ -141,7 +144,9 @@ void ULTablePrivMetadataSource::InitializeData(
       continue;
     }
 
-    std::transform(table_name.begin(), table_name.end(), table_name.begin(), ::tolower);
+    std::transform(table_name.begin(), table_name.end(), table_name.begin(), [](char c) {
+      return static_cast<char>(::tolower(c));
+    });
     client->get_db_object_privs(db_objects, table_name);
 
     for (auto& db_object : db_objects) {
@@ -152,7 +157,7 @@ void ULTablePrivMetadataSource::InitializeData(
       std::transform(db_object.objectName.begin(),
                      db_object.objectName.end(),
                      db_object.objectName.begin(),
-                     ::tolower);
+                     [](char c) { return static_cast<char>(::tolower(c)); });
       if (db_object.objectName == "super") {
         db_object.objectName = table_name;
       }

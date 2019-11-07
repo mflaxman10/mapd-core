@@ -9,6 +9,19 @@
 #include "ULMainDialog.h"
 
 #include "NumberConverter.h"
+// Windows and Simba define these macros
+#ifdef VER_PRODUCTVERSION
+#undef VER_PRODUCTVERSION
+#endif
+#ifdef VER_PRODUCTVERSION_STR
+#undef VER_PRODUCTVERSION_STR
+#endif
+#ifdef VER_COMPANYNAME_STR
+#undef VER_COMPANYNAME_STR
+#endif
+#ifdef VER_LEGALTRADEMARKS_STR
+#undef VER_LEGALTRADEMARKS_STR
+#endif
 #include "ProductVersion.h"
 #include "ULConnection.h"
 #include "ULDialogConsts.h"

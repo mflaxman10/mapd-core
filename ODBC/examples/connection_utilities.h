@@ -38,7 +38,7 @@ std::string test_and_throw(std::string file_name,
                            Local_Handle& hndle,
                            RETCODE rc,
                            RETCODE ref_rc1,
-                           RETCODE ref_rc2) throw(std::runtime_error);
+                           RETCODE ref_rc2);
 std::string get_sql_details(Local_Handle& hdle);
 #define TEST_AND_THROW(rc, hndle, ref_rc1, ref_rc2) \
   test_and_throw(__FILE__, __LINE__, hndle, rc, ref_rc1, ref_rc2)
@@ -52,7 +52,7 @@ std::string get_sql_details(Local_Handle& hdle);
  */
 class Local_Handle {
  public:
-  Local_Handle(unsigned int ref) : m_ref(ref), m_handle(nullptr) {}
+  Local_Handle(SQLSMALLINT ref) : m_ref(ref), m_handle(nullptr) {}
 
   void allocate(void* p_handle) {
     TEST_AND_THROW(SQLAllocHandle(m_ref, p_handle, &m_handle),
@@ -62,7 +62,7 @@ class Local_Handle {
   }
 
   operator void*() { return m_handle; }
-  unsigned int get_ref() { return m_ref; }
+  SQLSMALLINT get_ref() { return m_ref; }
 
   ~Local_Handle() {
     RETCODE rc = SQLFreeHandle(m_ref, m_handle);
@@ -76,7 +76,7 @@ class Local_Handle {
  private:
   Local_Handle(const Local_Handle& rhs) = delete;
   Local_Handle& operator=(const Local_Handle&) = delete;
-  unsigned int m_ref;
+  SQLSMALLINT m_ref;
   void* m_handle;
 };
 

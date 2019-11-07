@@ -389,7 +389,7 @@ void QueryBuffer::_unmapCudaGraphicsResource(const CUgraphicsResource& rsrc) {
  * QueryLayoutBuffer specialization for SSBOs
  */
 template <>
-void QueryLayoutBuffer<gfx::GL::GLShaderStorageBuffer, gfx::GL::GLShaderBlockLayout>::
+void QueryLayoutBuffer<gfx::GL::GLShaderStorageBuffer, gfx::ShaderBlockLayout>::
     setQueryDataLayout(const QueryDataLayoutShPtr& queryDataLayoutPtr,
                        uint64_t usedBytes,
                        uint64_t offsetBytes) {
@@ -541,8 +541,7 @@ QueryShaderStorageBuffer::QueryShaderStorageBuffer(gfx::ResourceManager& rsrcMgr
                                                    gfx::BufferAccessType accessType,
                                                    gfx::BufferAccessFreq accessFreq,
                                                    QueryBuffer::BufType type)
-    : QueryLayoutBuffer<gfx::GL::GLShaderStorageBuffer, gfx::GL::GLShaderBlockLayout>(
-          type)
+    : QueryLayoutBuffer<gfx::GL::GLShaderStorageBuffer, gfx::ShaderBlockLayout>(type)
     , resource_mgr_(rsrcMgr) {
   _initBuffer(accessType, accessFreq);
 }
@@ -552,8 +551,7 @@ QueryShaderStorageBuffer::QueryShaderStorageBuffer(gfx::ResourceManager& rsrcMgr
                                                    gfx::BufferAccessType accessType,
                                                    gfx::BufferAccessFreq accessFreq,
                                                    QueryBuffer::BufType type)
-    : QueryLayoutBuffer<gfx::GL::GLShaderStorageBuffer, gfx::GL::GLShaderBlockLayout>(
-          type)
+    : QueryLayoutBuffer<gfx::GL::GLShaderStorageBuffer, gfx::ShaderBlockLayout>(type)
     , resource_mgr_(rsrcMgr) {
   _initBuffer(accessType, accessFreq, numBytes);
 }

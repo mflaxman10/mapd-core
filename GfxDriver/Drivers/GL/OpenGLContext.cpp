@@ -268,7 +268,7 @@ const Buffer* OpenGLContext::getBoundIndirectDrawIndexBuffer() const {
 void OpenGLContext::drawVertexBuffers(const GLenum primitive_mode,
                                       const uint32_t start_index,
                                       int32_t num_items_to_draw,
-                                      const GLBufferLayoutShPtr& layout) {
+                                      const BufferLayoutShPtr& layout) {
   auto bound_vao = bind_state_.getBoundVertexArray();
   CHECK(bound_vao && bound_vao->isUsable());
 

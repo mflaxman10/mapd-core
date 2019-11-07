@@ -1,9 +1,9 @@
 #include "QueryRenderer/Rendering/DistributedRenderBufferCompositor.h"
 
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
-#include "GfxDriver/Drivers/GL/Resources/GLBufferLayout.h"
 #include "GfxDriver/Enums.h"
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/Types.h"
@@ -16,11 +16,11 @@
 
 using namespace gl;
 using ::GfxDriver::DeviceContext;
+using ::GfxDriver::InterleavedBufferLayout;
+using ::GfxDriver::InterleavedBufferLayoutShPtr;
 using ::GfxDriver::PixelFormat;
 using ::GfxDriver::ShaderManager;
 using ::GfxDriver::TextureSamplerState;
-using ::GfxDriver::GL::GLInterleavedBufferLayout;
-using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
 using ::GfxDriver::GL::OpenGLContext;
 
 // TODO(scb) Once we can count on glslang, use a header with defines

@@ -1,7 +1,7 @@
 #ifndef QUERYRENDERER_QUERYDATALAYOUT_H_
 #define QUERYRENDERER_QUERYDATALAYOUT_H_
 
-#include <GfxDriver/Drivers/GL/Resources/GLBufferLayout.h>
+#include <GfxDriver/Resources/BufferLayout.h>
 #include <Shared/sqltypes.h>
 #include <string>
 
@@ -90,11 +90,11 @@ struct QueryDataLayout {
 
   inline size_t numAttributes() const { return _aliasInfoMap.size(); }
 
-  GfxDriver::GL::GLBufferLayoutShPtr convertToBufferLayout();
-  GfxDriver::GL::GLShaderBlockLayoutShPtr convertToSSBOLayout();
+  GfxDriver::BufferLayoutShPtr convertToBufferLayout();
+  GfxDriver::ShaderBlockLayoutShPtr convertToSSBOLayout();
 
   bool hasBeenConverted() const { return _convertedLayout != nullptr; }
-  GfxDriver::GL::GLBufferLayoutShPtr getBufferLayout() const { return _convertedLayout; }
+  GfxDriver::BufferLayoutShPtr getBufferLayout() const { return _convertedLayout; }
 
   bool hasAttribute(const std::string& attr) const;
 
@@ -167,7 +167,7 @@ struct QueryDataLayout {
   };
 
   static const std::string dummyPrefix;
-  ::GfxDriver::GL::GLBufferLayoutShPtr _convertedLayout;
+  ::GfxDriver::BufferLayoutShPtr _convertedLayout;
   ProjectionType _projectedState = ProjectionType::UNDEFINED;
 
   AliasInfoMap _aliasInfoMap;

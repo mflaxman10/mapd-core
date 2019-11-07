@@ -50,11 +50,11 @@ struct CudaMappedBuffers : ::boost::noncopyable {
   struct InputInfo {
     const std::string attrName;
     const SQLTypeInfo typeInfo;
-    const ::GfxDriver::GL::GLBufferLayoutShPtr dataLayout;
+    const ::GfxDriver::BufferLayoutShPtr dataLayout;
 
     InputInfo(const std::string& attr,
               const SQLTypeInfo& ti,
-              const ::GfxDriver::GL::GLBufferLayoutShPtr& layout)
+              const ::GfxDriver::BufferLayoutShPtr& layout)
         : attrName(attr), typeInfo(ti), dataLayout(layout) {}
 
     static QueryDataType getTypeFromInputInfo(const InputInfo& input);
@@ -72,7 +72,7 @@ struct CudaMappedBuffers : ::boost::noncopyable {
           ::boost::multi_index::hashed_non_unique<
               ::boost::multi_index::tag<InputByLayout>,
               ::boost::multi_index::member<InputInfo,
-                                           const ::GfxDriver::GL::GLBufferLayoutShPtr,
+                                           const ::GfxDriver::BufferLayoutShPtr,
                                            &InputInfo::dataLayout>>>>;
   using InputMap_by_Input = InputMap::index<InputByAttr>::type;
   using InputMap_by_Layout = InputMap::index<InputByLayout>::type;
@@ -121,7 +121,7 @@ struct CudaMappedBuffers : ::boost::noncopyable {
 
     BufferInfo(const std::string& attr,
                const SQLTypeInfo& ti,
-               const ::GfxDriver::GL::GLBufferLayoutShPtr& layout)
+               const ::GfxDriver::BufferLayoutShPtr& layout)
         : InputInfo(attr, ti, layout) {}
   };
 

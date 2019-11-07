@@ -37,7 +37,7 @@ class BaseQueryDataTable {
   virtual QueryDataType getAttributeType(const std::string& attrName) const = 0;
   virtual ::GfxDriver::BufferAttrType getAttributeGLType(
       const std::string& attrName) const = 0;
-  virtual ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
+  virtual ::GfxDriver::BufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) = 0;
 
   QueryDataTableType getType() const { return _type; }
@@ -130,8 +130,8 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
   virtual QueryDataLayoutShPtr getSsboQueryDataLayout() const {
     return _ssboQueryDataLayoutPtr;
   }
-  ::GfxDriver::GL::GLBufferLayoutShPtr getVboGLBufferLayout() const;
-  ::GfxDriver::GL::GLBufferLayoutShPtr getSsboGLBufferLayout() const;
+  ::GfxDriver::BufferLayoutShPtr getVboGLBufferLayout() const;
+  ::GfxDriver::BufferLayoutShPtr getSsboGLBufferLayout() const;
   const ResultSet* getResultRows() const { return _resultRows.get(); }
   const std::shared_ptr<RowSetMemoryOwner> getRowSetMemoryOwner() const {
     return _rowSetMemOwner;

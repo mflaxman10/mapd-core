@@ -1,4 +1,5 @@
-#include "GLBlockBuffer.h"
+#include "GfxDriver/Drivers/GL/Resources/GLBlockBuffer.h"
+#include "GfxDriver/DeviceContext.h"
 
 using namespace gl;
 
@@ -28,13 +29,13 @@ GLBlockBuffer::GLBlockBuffer(const DeviceContext& deviceCtx,
                              gl::GLenum binding,
                              BufferAccessType accessType,
                              BufferAccessFreq accessFreq)
-    : GLLayoutBuffer<GLShaderBlockLayout>(deviceCtx,
-                                          rsrcType,
-                                          type,
-                                          target,
-                                          binding,
-                                          accessType,
-                                          accessFreq) {}
+    : GLLayoutBuffer<ShaderBlockLayout>(deviceCtx,
+                                        rsrcType,
+                                        type,
+                                        target,
+                                        binding,
+                                        accessType,
+                                        accessFreq) {}
 
 GLBlockBuffer::GLBlockBuffer(const DeviceContext& deviceCtx,
                              ResourceType rsrcType,
@@ -47,7 +48,7 @@ GLBlockBuffer::GLBlockBuffer(const DeviceContext& deviceCtx,
     : GLBlockBuffer(deviceCtx, rsrcType, type, target, binding, accessType, accessFreq) {
   if (type == BufferType::kUniformBuffer) {
     // only do this for UBOs
-    uint64_t alignBytes = getNumAlignmentBytes();
+    uint64_t alignBytes = getDeviceContext().getDeviceLimits().uniform_buffer_alignment;
     uint64_t mod = numBytes % alignBytes;
     if (mod > 0) {
       // TODO(croot): should I just throw a runtime error instead?
@@ -70,48 +71,37 @@ GLBlockBuffer::~GLBlockBuffer() {
 }
 
 void GLBlockBuffer::makeEmpty() {
-  GLLayoutBuffer<GLShaderBlockLayout>::makeEmpty();
+  GLLayoutBuffer<ShaderBlockLayout>::makeEmpty();
 }
 
 void GLBlockBuffer::_validateBufferLayout(uint64_t numBytes,
                                           uint64_t offsetBytes,
-                                          const GLBufferLayoutShPtr& layoutPtr,
+                                          const BufferLayoutShPtr& layoutPtr,
                                           bool replaceExistingLayout,
                                           const std::string& errPrefix) {
   GLLayoutManagerBuffer::_validateBufferLayout(
       numBytes, offsetBytes, layoutPtr, replaceExistingLayout, errPrefix);
 
-  auto sblayoutPtr = std::dynamic_pointer_cast<GLShaderBlockLayout>(layoutPtr);
-  RUNTIME_EX_ASSERT(
-      sblayoutPtr, "GLBlockBuffers only support GLShaderBlockLayout. Validation failed.");
+  auto sblayoutPtr = std::dynamic_pointer_cast<ShaderBlockLayout>(layoutPtr);
+  RUNTIME_EX_ASSERT(sblayoutPtr,
+                    "GLBlockBuffers only support ShaderBlockLayout. Validation failed.");
 }
 
 uint64_t GLBlockBuffer::getNumBytesInBlock(
-    const GLShaderBlockLayoutShPtr& layoutPtr) const {
+    const ShaderBlockLayoutShPtr& layoutPtr) const {
   auto layout = _getBufferLayoutToUse(
       layoutPtr, "Cannot get number of bytes in uniform buffer block. ");
   return (layout ? layout->getNumBytesInBlock() : 0);
 }
 
 uint64_t GLBlockBuffer::getNumBytesPerItem(
-    const GLShaderBlockLayoutShPtr& layoutPtr) const {
+    const ShaderBlockLayoutShPtr& layoutPtr) const {
   return getNumBytes() / numItems(layoutPtr);
-}
-
-uint64_t GLBlockBuffer::getNumAlignmentBytes() const {
-  BufferType type = getType();
-  if (type == BufferType::kShaderStorageBuffer) {
-    return GLShaderBlockLayout::getShaderStorageBufferAlignmentBytes();
-  } else if (type == BufferType::kUniformBuffer) {
-    return GLShaderBlockLayout::getUniformBufferAlignmentBytes();
-  }
-  CHECK(false) << "Unsupported BufferType!";
-  return size_t(0);
 }
 
 void GLBlockBuffer::create(void* data,
                            const uint64_t numBytes,
-                           const GLShaderBlockLayoutShPtr& layoutPtr) {
+                           const ShaderBlockLayoutShPtr& layoutPtr) {
   auto fullNumBytesToUse = numBytes;
   std::unique_ptr<uint8_t[]> newData = nullptr;
 
@@ -146,7 +136,7 @@ void GLBlockBuffer::create(void* data,
     }
   }
 
-  GLLayoutBuffer<GLShaderBlockLayout>::create(data, fullNumBytesToUse, layoutPtr);
+  GLLayoutBuffer<ShaderBlockLayout>::create(data, fullNumBytesToUse, layoutPtr);
 }
 
 }  // namespace GL

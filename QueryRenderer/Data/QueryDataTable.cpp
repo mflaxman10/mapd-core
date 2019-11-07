@@ -4,7 +4,7 @@
 #include "../Utils/StringUtils.h"
 #include "Utils.h"
 
-#include <GfxDriver/Drivers/GL/Resources/GLBufferLayout.h>
+#include <GfxDriver/Resources/BufferLayout.h>
 
 #include <QueryEngine/Execute.h>
 
@@ -16,14 +16,14 @@
 namespace QueryRenderer {
 
 using ::GfxDriver::BufferAttrType;
+using ::GfxDriver::BufferLayoutShPtr;
 using ::GfxDriver::ColorHCL;
 using ::GfxDriver::ColorHSL;
 using ::GfxDriver::ColorLAB;
 using ::GfxDriver::ColorRGBA;
 using ::GfxDriver::ColorUnion;
-using ::GfxDriver::GL::GLBufferLayoutShPtr;
-using ::GfxDriver::GL::GLInterleavedBufferLayout;
-using ::GfxDriver::GL::GLSequentialBufferLayout;
+using ::GfxDriver::InterleavedBufferLayout;
+using ::GfxDriver::SequentialBufferLayout;
 
 std::set<GpuId> BaseQueryDataTableVBO::getUsedGpuIds() const {
   std::set<GpuId> rtn;
@@ -185,7 +185,7 @@ BufferAttrType SqlQueryDataTableJSON::getAttributeGLType(
   return layout->getBufferLayout()->getAttributeType(attrName);
 }
 
-GLBufferLayoutShPtr SqlQueryDataTableJSON::getAttributeGLDataLayout(
+BufferLayoutShPtr SqlQueryDataTableJSON::getAttributeGLDataLayout(
     const std::string& attrName) {
   auto layout = getVboQueryDataLayout();
   RUNTIME_EX_ASSERT(
@@ -614,7 +614,7 @@ BufferAttrType DataTable::getAttributeGLType(const std::string& attrName) const 
   return itr->second.vbo->getAttributeType(attrName);
 }
 
-GLBufferLayoutShPtr DataTable::getAttributeGLDataLayout(const std::string& attrName) {
+BufferLayoutShPtr DataTable::getAttributeGLDataLayout(const std::string& attrName) {
   auto itr = _perGpuData.begin();
   CHECK(itr != _perGpuData.end());
   _initBuffers(itr->second);
@@ -646,7 +646,7 @@ void DataTable::_initBuffers(BaseQueryDataTableVBO::PerGpuData& perGpuData) cons
     ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&perGpuData.getDeviceContext(),
                                                        false);
 
-    std::pair<GLBufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> vboData =
+    std::pair<BufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> vboData =
         _createVBOData();
 
     perGpuData.vbo = std::make_shared<QueryVertexBuffer>(perGpuData.getResourceManager());
@@ -655,14 +655,14 @@ void DataTable::_initBuffers(BaseQueryDataTableVBO::PerGpuData& perGpuData) cons
   }
 }
 
-std::pair<GLBufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>>
+std::pair<BufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>>
 DataTable::_createVBOData() const {
-  GLBufferLayoutShPtr vboLayoutPtr;
+  BufferLayoutShPtr vboLayoutPtr;
   QueryVertexBufferShPtr vbo;
 
   switch (_vboType) {
     case VboType::SEQUENTIAL: {
-      GLSequentialBufferLayout* vboLayout = new GLSequentialBufferLayout();
+      SequentialBufferLayout* vboLayout = new SequentialBufferLayout();
 
       ColumnMap::iterator itr;
       int numBytes = 0;
@@ -727,7 +727,7 @@ DataTable::_createVBOData() const {
     }
 
     case VboType::INTERLEAVED: {
-      GLInterleavedBufferLayout* vboLayout = new GLInterleavedBufferLayout();
+      InterleavedBufferLayout* vboLayout = new InterleavedBufferLayout();
 
       ColumnMap::iterator itr;
       int numBytes = 0;
@@ -826,7 +826,7 @@ QueryBufferWkPtr DataTable::getAttributeDataBuffer(const GpuId& gpuId,
 std::map<GpuId, QueryBufferWkPtr> DataTable::getAttributeDataBuffers(
     const std::string& attrName) {
   std::map<GpuId, QueryBufferWkPtr> rtn;
-  std::pair<GLBufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> vboData;
+  std::pair<BufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> vboData;
 
   for (auto& itr : _perGpuData) {
     _initBuffers(itr.second);

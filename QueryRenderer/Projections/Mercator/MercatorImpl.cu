@@ -42,7 +42,7 @@ struct y_functor : thrust::ThrustProjectionFunctor {
 
 void MercatorTransformationPolicy::x(int8_t* handle,
                                      uint64_t num_bytes,
-                                     const GLBufferLayoutShPtr& data_layout,
+                                     const BufferLayoutShPtr& data_layout,
                                      const std::string& x_attr_name,
                                      const int64_t* const invalidkey) const {
   thrust::ThrustProjectionTransform::transform(
@@ -51,7 +51,7 @@ void MercatorTransformationPolicy::x(int8_t* handle,
 
 void MercatorTransformationPolicy::y(int8_t* handle,
                                      uint64_t num_bytes,
-                                     const GLBufferLayoutShPtr& data_layout,
+                                     const BufferLayoutShPtr& data_layout,
                                      const std::string& y_attr_name,
                                      const int64_t* const invalidkey) const {
   thrust::ThrustProjectionTransform::transform(

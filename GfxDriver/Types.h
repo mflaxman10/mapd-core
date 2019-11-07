@@ -52,6 +52,16 @@ class Shader;
 // other shared classes
 class AttachmentManager;
 
+// layouts
+class BaseBufferLayout;
+class InterleavedBufferLayout;
+class SequentialBufferLayout;
+class ShaderBlockLayout;
+using BufferLayoutShPtr = std::shared_ptr<BaseBufferLayout>;
+using InterleavedBufferLayoutShPtr = std::shared_ptr<InterleavedBufferLayout>;
+using SequentialBufferLayoutShPtr = std::shared_ptr<SequentialBufferLayout>;
+using ShaderBlockLayoutShPtr = std::shared_ptr<ShaderBlockLayout>;
+
 // API-agnostic resource API handle type (OpenGL 'name' or Vulkan VkHandle)
 using ResourceHandle = uint32_t;  // uint64_t later
 

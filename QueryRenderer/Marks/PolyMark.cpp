@@ -17,10 +17,10 @@ using namespace gl;
 
 namespace QueryRenderer {
 
+using ::GfxDriver::ShaderBlockLayout;
 using ::GfxDriver::ShaderStage;
 using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
 using ::GfxDriver::GL::GLShader;
-using ::GfxDriver::GL::GLShaderBlockLayout;
 using ::GfxDriver::GL::OpenGLContext;
 using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 

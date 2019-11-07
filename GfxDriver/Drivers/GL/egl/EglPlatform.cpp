@@ -260,6 +260,23 @@ void EglPlatform::enumerateDevices(EglOnFirstDeviceCB on_first_device_cb) {
           // Cuda Id checks.
         }
       }
+
+      // capture limits
+      gl::GLint value = 0;
+      MAPD_CHECK_GL_ERROR(
+          gl::glGetIntegerv(gl::GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &value));
+      info.limits.uniform_buffer_alignment = static_cast<uint32_t>(value);
+      MAPD_CHECK_GL_ERROR(
+          gl::glGetIntegerv(gl::GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT, &value));
+      info.limits.shader_storage_buffer_alignment = static_cast<uint32_t>(value);
+      MAPD_CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MAX_UNIFORM_BLOCK_SIZE, &value));
+      info.limits.max_uniform_buffer_size = static_cast<uint64_t>(value);
+      MAPD_CHECK_GL_ERROR(
+          gl::glGetIntegerv(gl::GL_MAX_SHADER_STORAGE_BLOCK_SIZE, &value));
+      info.limits.max_shader_storage_buffer_size = static_cast<uint64_t>(value);
+      RUNTIME_EX_ASSERT(
+          info.limits.areValid(),
+          "Failed to get valid Device Limits for EglDevice " + to_string(info.uuid));
 #ifdef HAVE_CUDA
       // Check if the device is cuda enabled. In cases where the the
       // CUDA_VISIBLE_DEVICES environment variable has excluded a GPU:
@@ -272,6 +289,7 @@ void EglPlatform::enumerateDevices(EglOnFirstDeviceCB on_first_device_cb) {
               egl_device, EGL_CUDA_DEVICE_NV, &info.cuda_handle) == EGL_TRUE) {
         device_infos_.push_back(
             {.device = info.device, .uuid = info.uuid, .cuda_handle = info.cuda_handle});
+        device_infos_.back().limits = info.limits;
       } else {
         if (auto const err = eglGetError(); err == EGL_BAD_ATTRIBUTE) {
           LOG(INFO) << "EglDevice " << info.uuid

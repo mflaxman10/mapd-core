@@ -11,7 +11,7 @@ namespace GfxDriver {
 namespace GL {
 
 uint64_t GLLayoutManagerBuffer::getNumUsedBytes(
-    const GLBufferLayoutShPtr& layoutPtr) const {
+    const BufferLayoutShPtr& layoutPtr) const {
   if (!layoutPtr) {
     uint64_t usedBytes = 0;
     // TODO(croot): cache this and use a dirty flag?
@@ -25,7 +25,7 @@ uint64_t GLLayoutManagerBuffer::getNumUsedBytes(
       .usedBytes;
 }
 
-uint32_t GLLayoutManagerBuffer::numItems(const GLBufferLayoutShPtr& layoutPtr) const {
+uint32_t GLLayoutManagerBuffer::numItems(const BufferLayoutShPtr& layoutPtr) const {
   auto& layoutData =
       _getBufferLayoutDataToUse(layoutPtr, "Cannot calculate number of items. ");
   uint64_t num = layoutData.usedBytes / layoutData.layoutPtr->getNumBytesPerItem();
@@ -34,13 +34,12 @@ uint32_t GLLayoutManagerBuffer::numItems(const GLBufferLayoutShPtr& layoutPtr) c
   return static_cast<uint32_t>(num);
 }
 
-uint64_t GLLayoutManagerBuffer::getOffsetBytes(
-    const GLBufferLayoutShPtr& layoutPtr) const {
+uint64_t GLLayoutManagerBuffer::getOffsetBytes(const BufferLayoutShPtr& layoutPtr) const {
   return _getBufferLayoutDataToUse(layoutPtr, "Cannot get byte offset. ").offsetBytes;
 }
 
 bool GLLayoutManagerBuffer::hasAttribute(const std::string& attrName,
-                                         const GLBufferLayoutShPtr& layoutPtr) const {
+                                         const BufferLayoutShPtr& layoutPtr) const {
   if (!_layoutMap.size()) {
     return false;
   }
@@ -52,7 +51,7 @@ bool GLLayoutManagerBuffer::hasAttribute(const std::string& attrName,
 
 TypeGLShPtr GLLayoutManagerBuffer::getAttributeTypeGL(
     const std::string& attrName,
-    const GLBufferLayoutShPtr& layoutPtr) const {
+    const BufferLayoutShPtr& layoutPtr) const {
   return _getBufferLayoutToUse(layoutPtr,
                                "Cannot get GL attribute type for " + attrName + ". ")
       ->getAttributeTypeGL(attrName);
@@ -60,13 +59,13 @@ TypeGLShPtr GLLayoutManagerBuffer::getAttributeTypeGL(
 
 BufferAttrType GLLayoutManagerBuffer::getAttributeType(
     const std::string& attrName,
-    const GLBufferLayoutShPtr& layoutPtr) const {
+    const BufferLayoutShPtr& layoutPtr) const {
   return _getBufferLayoutToUse(layoutPtr,
                                "Cannot get attribute type for " + attrName + ". ")
       ->getAttributeType(attrName);
 }
 
-bool GLLayoutManagerBuffer::hasBufferLayout(const GLBufferLayoutShPtr& layoutPtr) const {
+bool GLLayoutManagerBuffer::hasBufferLayout(const BufferLayoutShPtr& layoutPtr) const {
   if (!layoutPtr) {
     return false;
   }
@@ -79,7 +78,7 @@ bool GLLayoutManagerBuffer::hasBufferLayoutAtOffset(const uint64_t offsetBytes) 
   return _layoutMap.find(offsetBytes) != _layoutMap.end();
 }
 
-void GLLayoutManagerBuffer::addBufferLayout(const GLBufferLayoutShPtr& layoutPtr,
+void GLLayoutManagerBuffer::addBufferLayout(const BufferLayoutShPtr& layoutPtr,
                                             const uint64_t numBytes,
                                             const uint64_t offsetBytes) {
   RUNTIME_EX_ASSERT(layoutPtr, "Cannot add a null layout to the buffer.");
@@ -90,7 +89,7 @@ void GLLayoutManagerBuffer::addBufferLayout(const GLBufferLayoutShPtr& layoutPtr
 }
 
 void GLLayoutManagerBuffer::replaceBufferLayoutAtOffset(
-    const GLBufferLayoutShPtr& newLayoutPtr,
+    const BufferLayoutShPtr& newLayoutPtr,
     const uint64_t numBytes,
     const uint64_t offsetBytes) {
   RUNTIME_EX_ASSERT(newLayoutPtr, "Cannot replace an existing layout with a null");
@@ -109,7 +108,7 @@ void GLLayoutManagerBuffer::deleteBufferLayoutAtOffset(const uint64_t offsetByte
   }
 }
 
-void GLLayoutManagerBuffer::deleteBufferLayout(const GLBufferLayoutShPtr& layoutPtr) {
+void GLLayoutManagerBuffer::deleteBufferLayout(const BufferLayoutShPtr& layoutPtr) {
   BufferLayoutMapByPtr& ptrLookup = _layoutMap.get<BufferLayoutTag>();
   auto itr = ptrLookup.find(layoutPtr);
   if (itr != ptrLookup.end()) {
@@ -124,20 +123,20 @@ void GLLayoutManagerBuffer::deleteAllBufferLayouts() {
   _allLayoutsDeletedCB();
 }
 
-const GLBufferLayoutShPtr GLLayoutManagerBuffer::getBufferLayoutAtIndex(
+const BufferLayoutShPtr GLLayoutManagerBuffer::getBufferLayoutAtIndex(
     const uint32_t i) const {
   auto data = _getBufferLayoutDataAtIndexToUse(i);
   return data.layoutPtr;
 }
 
-const GLBufferLayoutShPtr GLLayoutManagerBuffer::getBufferLayoutAtOffset(
+const BufferLayoutShPtr GLLayoutManagerBuffer::getBufferLayoutAtOffset(
     const uint64_t offsetBytes) const {
   auto itr = _layoutMap.find(offsetBytes);
   return (itr != _layoutMap.end() ? itr->layoutPtr : nullptr);
 }
 
 GLLayoutManagerBuffer::LayoutData GLLayoutManagerBuffer::getBufferLayoutData(
-    const GLBufferLayoutShPtr& layoutPtr) const {
+    const BufferLayoutShPtr& layoutPtr) const {
   auto data = _getBufferLayoutDataToUse(layoutPtr, "Cannot get buffer layout data. ");
   return std::make_pair(data.usedBytes, data.offsetBytes);
 }
@@ -150,7 +149,7 @@ GLLayoutManagerBuffer::LayoutData GLLayoutManagerBuffer::getBufferLayoutDataAtIn
 
 #ifndef NDEBUG
 void GLLayoutManagerBuffer::debugPrintData(void* data,
-                                           const GLBufferLayoutShPtr& layoutPtr,
+                                           const BufferLayoutShPtr& layoutPtr,
                                            uint32_t idx) {
   // NOTE: the data ptr should have been populated with a
   // GLBaseBuffer::getBufferData() call beforehand.
@@ -222,8 +221,8 @@ void GLLayoutManagerBuffer::debugPrintData(void* data,
 }
 #endif  // NDEBUG
 
-const GLBaseBufferLayout* GLLayoutManagerBuffer::_getBufferLayoutToUse(
-    const GLBufferLayoutShPtr& layoutPtr,
+const BaseBufferLayout* GLLayoutManagerBuffer::_getBufferLayoutToUse(
+    const BufferLayoutShPtr& layoutPtr,
     const std::string& errPrefix) const {
   RUNTIME_EX_ASSERT(layoutPtr != nullptr || _layoutMap.size() == 1,
                     errPrefix +
@@ -242,7 +241,7 @@ const GLBaseBufferLayout* GLLayoutManagerBuffer::_getBufferLayoutToUse(
 }
 
 const GLLayoutManagerBuffer::BoundLayoutData&
-GLLayoutManagerBuffer::_getBufferLayoutDataToUse(const GLBufferLayoutShPtr& layoutPtr,
+GLLayoutManagerBuffer::_getBufferLayoutDataToUse(const BufferLayoutShPtr& layoutPtr,
                                                  const std::string& errPrefix) const {
   RUNTIME_EX_ASSERT(layoutPtr != nullptr || _layoutMap.size() == 1,
                     errPrefix +
@@ -286,7 +285,7 @@ GLLayoutManagerBuffer::_getBufferLayoutDataAtIndexToUse(const uint32_t idx) cons
 
 void GLLayoutManagerBuffer::_validateBufferLayout(uint64_t numBytes,
                                                   uint64_t offsetBytes,
-                                                  const GLBufferLayoutShPtr& layoutPtr,
+                                                  const BufferLayoutShPtr& layoutPtr,
                                                   bool replaceExistingLayout,
                                                   const std::string& errPrefix) {
   RUNTIME_EX_ASSERT(offsetBytes + numBytes <= getNumBytes(),
@@ -296,7 +295,7 @@ void GLLayoutManagerBuffer::_validateBufferLayout(uint64_t numBytes,
                         std::to_string(getNumBytes()) + " bytes) of the buffer.");
 
   if (layoutPtr && _layoutMap.size()) {
-    GLBufferLayoutShPtr replLayout;
+    BufferLayoutShPtr replLayout;
     if (replaceExistingLayout) {
       auto offsetItr = _layoutMap.find(offsetBytes);
       if (offsetItr != _layoutMap.end()) {
@@ -337,7 +336,7 @@ void GLLayoutManagerBuffer::_validateBufferLayout(uint64_t numBytes,
   }
 }
 
-void GLLayoutManagerBuffer::_updateBufferLayouts(const GLBufferLayoutShPtr& layoutPtr,
+void GLLayoutManagerBuffer::_updateBufferLayouts(const BufferLayoutShPtr& layoutPtr,
                                                  const uint64_t numBytes,
                                                  const uint64_t offsetBytes,
                                                  bool replaceExistingLayout) {
@@ -371,7 +370,7 @@ void GLLayoutManagerBuffer::_updateBufferLayouts(const GLBufferLayoutShPtr& layo
     offsetItr = _layoutMap.find(offsetBytes);
     _layoutUpdatedCB(oldData, *offsetItr);
   } else {
-    GLBufferLayoutShPtr replLayout;
+    BufferLayoutShPtr replLayout;
     if (replaceExistingLayout) {
       auto replaceItr = _layoutMap.find(offsetBytes);
       if (replaceItr != _layoutMap.end()) {
@@ -430,8 +429,7 @@ void GLLayoutManagerBuffer::_updateBufferLayouts(const GLBufferLayoutShPtr& layo
   }
 }
 
-void GLLayoutManagerBuffer::_deleteBufferLayoutsExcept(
-    const GLBufferLayoutShPtr& layout) {
+void GLLayoutManagerBuffer::_deleteBufferLayoutsExcept(const BufferLayoutShPtr& layout) {
   if (!layout || !hasBufferLayout(layout)) {
     deleteAllBufferLayouts();
   } else if (_layoutMap.size() > 1) {

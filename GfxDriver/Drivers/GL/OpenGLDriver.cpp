@@ -9,7 +9,6 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Drivers/GL/MapDGL.h"
-#include "GfxDriver/Drivers/GL/Resources/GLBufferLayout.h"
 #include "GfxDriver/Drivers/GL/TypeGL.h"
 #include "GfxDriver/Drivers/GL/Types.h"
 #include "GfxDriver/Drivers/GL/egl/EglPlatform.h"
@@ -50,7 +49,6 @@ OpenGLDriver::OpenGLDriver() {
   platform_ = std::make_unique<EglPlatform>();
   CHECK(platform_);
   initializePlatform();
-  GLBaseBufferLayout::initializeAttributeTypes();
 }
 
 OpenGLDriver::~OpenGLDriver() {}

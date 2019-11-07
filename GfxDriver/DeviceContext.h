@@ -6,6 +6,7 @@
 #include <boost/noncopyable.hpp>
 
 #include "GfxDriver/Colors/Types.h"
+#include "GfxDriver/DeviceLimits.h"
 #include "GfxDriver/Enums.h"
 #include "GfxDriver/Objects/Viewport.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
@@ -55,6 +56,9 @@ class DeviceContext {
 
   // System accessors
   const bool queryDriverCapability(const DriverCapability flag) const;
+
+  // Device Limits
+  virtual const DeviceLimits& getDeviceLimits() const = 0;
 
   // TODO(scb): Move these to a rasterizer state controlling class
   virtual void setClearColor(const std::array<float, 4>& color) const = 0;

@@ -111,7 +111,7 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
   ::GfxDriver::BufferAttrType getAttributeGLType(const std::string& attrName) const final;
-  ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
+  ::GfxDriver::BufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
   int numRows(const GpuId& gpuId) final;
 
@@ -186,7 +186,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
   ::GfxDriver::BufferAttrType getAttributeGLType(const std::string& attrName) const final;
-  ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
+  ::GfxDriver::BufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
   int numRows(const GpuId& gpuId) final;
   std::set<GpuId> getUsedGpuIds() const final;
@@ -255,7 +255,7 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
   ::GfxDriver::BufferAttrType getAttributeGLType(const std::string& attrName) const final;
-  ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
+  ::GfxDriver::BufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
   DataColumnShPtr getColumn(const std::string& columnName);
 
@@ -289,9 +289,9 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
   DataColumnShPtr _getPolyDataColumn() const;
 
   void _initBuffers(BaseQueryPolyDataTable::PerGpuData& perGpuData) const;
-  std::tuple<::GfxDriver::GL::GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t>
+  std::tuple<::GfxDriver::BufferLayoutShPtr, std::unique_ptr<char[]>, size_t>
   _createVBOData(RowsAndPolysPerRenderGroupUqPtr& rowsAndPolysPerRenderGroup) const;
-  std::tuple<::GfxDriver::GL::GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
+  std::tuple<::GfxDriver::ShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
   _createSSBOData() const;
   std::vector<::GfxDriver::GL::IndirectDrawVertexData> _createLineDrawData() const;
   std::vector<::GfxDriver::GL::IndirectDrawVertexData> _createPolyDrawData() const;

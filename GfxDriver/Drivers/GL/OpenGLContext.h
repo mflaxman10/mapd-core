@@ -146,7 +146,7 @@ class OpenGLContext : public DeviceContext {
   void drawVertexBuffers(const gl::GLenum primitive_mode,
                          const uint32_t start_index = 0,
                          int32_t num_items_to_draw = -1,
-                         const GLBufferLayoutShPtr& layout = nullptr);
+                         const BufferLayoutShPtr& layout = nullptr);
 
   void drawIndirectVertexBuffers(const gl::GLenum primitive_mode,
                                  const uint32_t start_index = 0,

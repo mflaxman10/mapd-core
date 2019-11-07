@@ -9,8 +9,10 @@ set(GFXDRIVER_SOURCES
 
 list(APPEND GFXDRIVER_SOURCES
   Resources/AttachmentManager.cpp
+  Resources/BufferLayout.cpp
   Resources/Framebuffer.cpp
   Resources/Resource.cpp
+  Resources/ShaderBlockLayout.cpp
   Resources/Texture2d.cpp
   Resources/Texture2dArray.cpp
   Resources/Buffer.cpp)
@@ -99,13 +101,11 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
     Drivers/GL/Resources/Enums.cpp
     Drivers/GL/Resources/Utils.cpp
     Drivers/GL/Resources/GLBaseBuffer.cpp
-    Drivers/GL/Resources/GLBufferLayout.cpp
     Drivers/GL/Resources/GLFramebuffer.cpp
     Drivers/GL/Resources/GLIndexBuffer.cpp
     Drivers/GL/Resources/GLIndirectDrawBuffer.cpp
     Drivers/GL/Resources/GLPixelBuffer2d.cpp
     Drivers/GL/Resources/GLShader.cpp
-    Drivers/GL/Resources/GLShaderBlockLayout.cpp
     Drivers/GL/Resources/GLTexture2d.cpp
     Drivers/GL/Resources/GLTexture2dArray.cpp
     Drivers/GL/Resources/GLBlockBuffer.cpp

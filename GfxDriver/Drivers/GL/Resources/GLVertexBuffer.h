@@ -1,15 +1,15 @@
 #pragma once
 
-#include "GfxDriver/Drivers/GL/Resources/GLBufferLayout.h"
 #include "GfxDriver/Drivers/GL/Resources/GLLayoutBuffer.h"
 #include "GfxDriver/Drivers/GL/Resources/Types.h"
 #include "GfxDriver/Pipeline/PrimitiveAssemblyDependency.h"
+#include "GfxDriver/Resources/BufferLayout.h"
 
 namespace GfxDriver {
 namespace GL {
 
 class GLVertexBuffer : public PrimitiveAssemblyDependency,
-                       public GLLayoutBuffer<GLBaseBufferLayout> {
+                       public GLLayoutBuffer<BaseBufferLayout> {
  public:
   explicit GLVertexBuffer(const DeviceContext& deviceCtx,
                           BufferAccessType accessType = BufferAccessType::kHostVisible,
@@ -22,21 +22,21 @@ class GLVertexBuffer : public PrimitiveAssemblyDependency,
 
   ~GLVertexBuffer() override;
 
-  uint32_t numVertices(const GLBufferLayoutShPtr& layoutPtr = nullptr) const;
+  uint32_t numVertices(const BufferLayoutShPtr& layoutPtr = nullptr) const;
 
   void create(void* data,
               const uint64_t numBytes,
-              const GLBufferLayoutShPtr& layoutPtr = nullptr) final;
+              const BufferLayoutShPtr& layoutPtr = nullptr) final;
   void updateSubData(void* data,
                      const uint64_t numBytes,
                      const uint64_t offsetBytes,
-                     const GLBufferLayoutShPtr& layoutPtr = nullptr) final;
+                     const BufferLayoutShPtr& layoutPtr = nullptr) final;
 
  private:
   void makeEmpty() final;
 
   void _bindToShaderInternal(const Shader& activeShader,
-                             const GLBufferLayoutShPtr& layoutPtr = nullptr,
+                             const BufferLayoutShPtr& layoutPtr = nullptr,
                              const std::string& attr = "",
                              const std::string& shaderAttr = "",
                              const uint32_t numInstancesPerAttr = 0);

@@ -93,9 +93,9 @@ void GLVertexArray::validateBuffers() {
 
   bool sync = false;
   std::pair<size_t, size_t> layout_data;
-  GLBufferLayoutShPtr layout_to_use;
+  BufferLayoutShPtr layout_to_use;
   for (auto& used_vbo : used_vbos_) {
-    std::vector<std::pair<GLBufferLayoutShPtr, GLBufferLayoutShPtr>> buffer_replacements;
+    std::vector<std::pair<BufferLayoutShPtr, BufferLayoutShPtr>> buffer_replacements;
     auto vbo = used_vbo.second.vbo;
     if (!vbo) {
       THROW_RUNTIME_EX("A vbo used by vertex array " +
@@ -187,7 +187,7 @@ void GLVertexArray::validateBuffers() {
 }
 
 bool GLVertexArray::usesVbo(const GLVertexBuffer* vbo,
-                            const GLBufferLayoutShPtr& layout) const {
+                            const BufferLayoutShPtr& layout) const {
   auto itr = used_vbos_.find(vbo);
   if (itr != used_vbos_.end() && itr->second.vbo != nullptr) {
     if (!layout) {
@@ -281,7 +281,7 @@ void GLVertexArray::postInitialize(GLIndexBuffer* ibo,
 }
 
 void GLVertexArray::addVertexBuffer(GLVertexBuffer* vbo,
-                                    const GLBufferLayoutShPtr& layout,
+                                    const BufferLayoutShPtr& layout,
                                     const bool is_instances_buffer) {
   auto itr = used_vbos_.find(vbo);
   auto data = vbo->getBufferLayoutData(layout);

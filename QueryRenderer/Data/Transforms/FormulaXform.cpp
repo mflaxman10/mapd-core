@@ -10,8 +10,8 @@
 namespace QueryRenderer {
 
 using ::GfxDriver::BufferAttrType;
-using ::GfxDriver::GL::GLInterleavedBufferLayout;
-using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
+using ::GfxDriver::InterleavedBufferLayout;
+using ::GfxDriver::InterleavedBufferLayoutShPtr;
 
 FormulaXform::FormulaXform(const QueryRendererContext& ctx,
                            const QueryDataTableShPtr& dataPtr)

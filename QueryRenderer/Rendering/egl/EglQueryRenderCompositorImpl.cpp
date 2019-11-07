@@ -43,6 +43,8 @@ namespace EGL {
 #define COMP_FUNC_ID_SELECTOR 1
 
 using ::GfxDriver::DeviceContext;
+using ::GfxDriver::InterleavedBufferLayout;
+using ::GfxDriver::InterleavedBufferLayoutShPtr;
 using ::GfxDriver::OutOfGpuMemoryError;
 using ::GfxDriver::PixelFormat;
 using ::GfxDriver::ResourceManager;
@@ -50,8 +52,6 @@ using ::GfxDriver::ShaderManager;
 using ::GfxDriver::Texture2d;
 using ::GfxDriver::Texture2dArray;
 using ::GfxDriver::TextureSamplerState;
-using ::GfxDriver::GL::GLInterleavedBufferLayout;
-using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
 using ::GfxDriver::GL::OpenGLContext;
 using ::GfxDriver::GL::OpenGLContextShPtr;
 

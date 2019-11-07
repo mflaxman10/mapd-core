@@ -1,19 +1,19 @@
 #include "QueryDataLayout.h"
 #include <Analyzer/Analyzer.h>
 #include <Catalog/Catalog.h>
-#include <GfxDriver/Drivers/GL/Resources/GLShaderBlockLayout.h>
 #include <QueryEngine/TargetMetaInfo.h>
 #include <Shared/SqlTypesLayout.h>
 #include <Shared/sqltypes.h>
+#include "GfxDriver/Resources/ShaderBlockLayout.h"
 
 namespace QueryRenderer {
 
 using GfxDriver::BufferAttrType;
-using GfxDriver::GL::GLBufferLayoutShPtr;
-using GfxDriver::GL::GLInterleavedBufferLayout;
-using GfxDriver::GL::GLSequentialBufferLayout;
-using GfxDriver::GL::GLShaderBlockLayout;
-using GfxDriver::GL::GLShaderBlockLayoutShPtr;
+using GfxDriver::BufferLayoutShPtr;
+using GfxDriver::InterleavedBufferLayout;
+using GfxDriver::SequentialBufferLayout;
+using GfxDriver::ShaderBlockLayout;
+using GfxDriver::ShaderBlockLayoutShPtr;
 
 const std::string QueryDataLayout::dummyPrefix = "_dummy";
 
@@ -241,7 +241,7 @@ QueryDataLayout::QueryDataLayout(
   }
 }
 
-GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
+BufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
   if (!_convertedLayout) {
     switch (layoutType) {
       case LayoutType::INTERLEAVED: {
@@ -250,9 +250,9 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
         // so we don't have to duplicate code here.
         // And support adding the attrnames and types in a constructor of
         // that base class?
-        _convertedLayout = std::make_shared<GLInterleavedBufferLayout>();
-        GLInterleavedBufferLayout* layout =
-            dynamic_cast<GLInterleavedBufferLayout*>(_convertedLayout.get());
+        _convertedLayout = std::make_shared<InterleavedBufferLayout>();
+        InterleavedBufferLayout* layout =
+            dynamic_cast<InterleavedBufferLayout*>(_convertedLayout.get());
         for (const auto& attrinfo : _aliasInfoMap) {
           auto gltype = convfunc(attrinfo.attrAlias, attrinfo.typeInfo);
           if (attrinfo.typeInfo.is_array()) {
@@ -270,9 +270,9 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
         break;
       }
       case LayoutType::SEQUENTIAL: {
-        _convertedLayout = std::make_shared<GLSequentialBufferLayout>();
-        GLSequentialBufferLayout* layout =
-            dynamic_cast<GLSequentialBufferLayout*>(_convertedLayout.get());
+        _convertedLayout = std::make_shared<SequentialBufferLayout>();
+        SequentialBufferLayout* layout =
+            dynamic_cast<SequentialBufferLayout*>(_convertedLayout.get());
         for (const auto& attrinfo : _aliasInfoMap) {
           auto gltype = convfunc(attrinfo.attrAlias, attrinfo.typeInfo);
           if (attrinfo.typeInfo.is_array()) {
@@ -298,13 +298,12 @@ GLBufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
   return _convertedLayout;
 }
 
-GLShaderBlockLayoutShPtr QueryDataLayout::convertToSSBOLayout() {
+ShaderBlockLayoutShPtr QueryDataLayout::convertToSSBOLayout() {
   if (!_convertedLayout) {
     _convertedLayout =
-        std::make_shared<GLShaderBlockLayout>(GfxDriver::BufferType::kShaderStorageBuffer,
-                                              GfxDriver::ShaderBlockLayoutType::kStd430);
-    GLShaderBlockLayout* layout =
-        dynamic_cast<GLShaderBlockLayout*>(_convertedLayout.get());
+        std::make_shared<ShaderBlockLayout>(GfxDriver::BufferType::kShaderStorageBuffer,
+                                            GfxDriver::ShaderBlockLayoutType::kStd430);
+    ShaderBlockLayout* layout = dynamic_cast<ShaderBlockLayout*>(_convertedLayout.get());
 
     layout->beginAddingAttrs();
     for (const auto& attrinfo : _aliasInfoMap) {
@@ -320,13 +319,13 @@ GLShaderBlockLayoutShPtr QueryDataLayout::convertToSSBOLayout() {
     }
     layout->endAddingAttrs();
   } else {
-    RUNTIME_EX_ASSERT(dynamic_cast<GLShaderBlockLayout*>(_convertedLayout.get()),
+    RUNTIME_EX_ASSERT(dynamic_cast<ShaderBlockLayout*>(_convertedLayout.get()),
                       "Cannot convert query data layout to a uniform buffer layout. It "
                       "has already been converted to a "
                       "vertex buffer layout");
   }
 
-  return std::dynamic_pointer_cast<GLShaderBlockLayout>(_convertedLayout);
+  return std::dynamic_pointer_cast<ShaderBlockLayout>(_convertedLayout);
 }
 
 bool QueryDataLayout::hasAttribute(const std::string& attr) const {

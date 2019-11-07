@@ -15,11 +15,11 @@ using namespace gl;
 
 namespace QueryRenderer {
 
+using ::GfxDriver::InterleavedBufferLayout;
+using ::GfxDriver::InterleavedBufferLayoutShPtr;
 using ::GfxDriver::ShaderManager;
 using ::GfxDriver::ShaderStage;
 using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
-using ::GfxDriver::GL::GLInterleavedBufferLayout;
-using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
 using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::GLVertexBuffer;
 using ::GfxDriver::GL::OpenGLContext;
@@ -127,7 +127,7 @@ void buildInstancedGeomData(
                         {6, 75}};  // wedge
     }
 
-    auto rectLayoutPtr = std::make_shared<GLInterleavedBufferLayout>();
+    auto rectLayoutPtr = std::make_shared<InterleavedBufferLayout>();
     rectLayoutPtr->addAttribute<float>("x");
     rectLayoutPtr->addAttribute<float>("y");
     rectLayoutPtr->addAttribute<float>("u");

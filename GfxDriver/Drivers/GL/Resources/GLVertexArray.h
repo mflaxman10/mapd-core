@@ -41,7 +41,7 @@ class GLVertexArray : public Resource {
 
   void validateBuffers();
 
-  bool usesVbo(const GLVertexBuffer* vbo, const GLBufferLayoutShPtr& layout) const;
+  bool usesVbo(const GLVertexBuffer* vbo, const BufferLayoutShPtr& layout) const;
   bool usesIbo(const GLIndexBuffer* ibo) const;
   GLVertexBuffer* getLastBoundVbo() const {
     return reinterpret_cast<GLVertexBuffer*>(bound_vbo_.first);
@@ -71,17 +71,17 @@ class GLVertexArray : public Resource {
 
     void set(const uint32_t new_count,
              GLVertexBuffer* vbo,
-             const GLBufferLayoutShPtr& layout) {
+             const BufferLayoutShPtr& layout) {
       count = new_count;
       vbo_and_layout.first = reinterpret_cast<Buffer*>(vbo);
       vbo_and_layout.second = layout;
     }
 
-    void setLayout(const GLBufferLayoutShPtr& layout) { vbo_and_layout.second = layout; }
+    void setLayout(const BufferLayoutShPtr& layout) { vbo_and_layout.second = layout; }
 
     bool isEmpty() const { return count == 0; }
 
-    bool equals(GLVertexBuffer* vbo, const GLBufferLayoutShPtr& layout) {
+    bool equals(GLVertexBuffer* vbo, const BufferLayoutShPtr& layout) {
       return (reinterpret_cast<GLVertexBuffer*>(vbo_and_layout.first) == vbo &&
               vbo_and_layout.second == layout);
     }
@@ -110,14 +110,14 @@ class GLVertexArray : public Resource {
                       gl::GLint curr_ibo);
 
   void addVertexBuffer(GLVertexBuffer* vbo,
-                       const GLBufferLayoutShPtr& layout,
+                       const BufferLayoutShPtr& layout,
                        const bool is_instances_buffer);
   void removeAllBufferRsrcs();
   void syncWithVBOs();
 
   struct VboPtrs {
     GLVertexBuffer* vbo = nullptr;
-    std::map<GLBufferLayoutShPtr, std::pair<uint32_t, uint32_t>> layouts;
+    std::map<BufferLayoutShPtr, std::pair<uint32_t, uint32_t>> layouts;
     bool is_instances_vbo;
   };
 

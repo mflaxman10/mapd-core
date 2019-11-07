@@ -141,7 +141,7 @@ std::shared_ptr<ThrustVboColumn<T, numElems>> getThrustVboColumn(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
     const std::string& attrName,
-    const ::GfxDriver::GL::GLBufferLayoutShPtr& dataLayout) {
+    const ::GfxDriver::BufferLayoutShPtr& dataLayout) {
   const auto& propInfo = dataLayout->getAttributeInfo(attrName);
   int offset(0), stride(0);
   switch (dataLayout->getLayoutType()) {
@@ -164,7 +164,7 @@ std::shared_ptr<ThrustVboColumn<T, numElems>> getThrustVboColumnNumRows(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numRows,
     const std::string& attrName,
-    const ::GfxDriver::GL::GLBufferLayoutShPtr& dataLayout) {
+    const ::GfxDriver::BufferLayoutShPtr& dataLayout) {
   const auto& propInfo = dataLayout->getAttributeInfo(attrName);
   int offset(0), stride(0);
   switch (dataLayout->getLayoutType()) {

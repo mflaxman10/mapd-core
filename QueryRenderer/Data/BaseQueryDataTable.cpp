@@ -57,8 +57,7 @@ BaseQueryDataTableSQLJSON::~BaseQueryDataTableSQLJSON() {
   _clearQueryCache();
 }
 
-::GfxDriver::GL::GLBufferLayoutShPtr BaseQueryDataTableSQLJSON::getVboGLBufferLayout()
-    const {
+::GfxDriver::BufferLayoutShPtr BaseQueryDataTableSQLJSON::getVboGLBufferLayout() const {
   auto qlayout = getVboQueryDataLayout();
   if (qlayout) {
     return qlayout->getBufferLayout();
@@ -66,8 +65,7 @@ BaseQueryDataTableSQLJSON::~BaseQueryDataTableSQLJSON() {
   return nullptr;
 }
 
-::GfxDriver::GL::GLBufferLayoutShPtr BaseQueryDataTableSQLJSON::getSsboGLBufferLayout()
-    const {
+::GfxDriver::BufferLayoutShPtr BaseQueryDataTableSQLJSON::getSsboGLBufferLayout() const {
   auto qlayout = getSsboQueryDataLayout();
   if (qlayout) {
     return qlayout->getBufferLayout();

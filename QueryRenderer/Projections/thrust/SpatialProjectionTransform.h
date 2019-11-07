@@ -37,7 +37,7 @@ class ThrustProjectionTransform {
   static void transform(int8_t* cuda_ptr,
                         uint64_t num_bytes,
                         const std::string& attr_name,
-                        const ::GfxDriver::GL::GLBufferLayoutShPtr& data_layout_ptr,
+                        const ::GfxDriver::BufferLayoutShPtr& data_layout_ptr,
                         const int64_t* const invalidkey,
                         T op) {
     std::shared_ptr<ThrustVboColumn<double>> vertex_attr_col;

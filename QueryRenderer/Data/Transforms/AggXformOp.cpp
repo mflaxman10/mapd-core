@@ -20,26 +20,26 @@ using ::GfxDriver::BufferAttrType;
 
 namespace QueryRenderer {
 
+using ::GfxDriver::BufferLayoutShPtr;
 using ::GfxDriver::BufferLayoutType;
-using ::GfxDriver::GL::GLBufferLayoutShPtr;
 
 namespace {
 
 void validateDataLayoutForThrust(const AggOp* currOp,
                                  const std::string& attr,
-                                 const ::GfxDriver::GL::GLBufferLayoutShPtr& dataLayout) {
+                                 const ::GfxDriver::BufferLayoutShPtr& dataLayout) {
   CHECK(currOp && dataLayout && dataLayout->hasAttribute(attr));
 
   switch (dataLayout->getLayoutType()) {
     case BufferLayoutType::kInterleaved: {
       auto& attrinfo = dataLayout->getAttributeInfo(attr);
       auto stride = static_cast<int>(dataLayout->getNumBytesPerItem());
-      auto bytesz = attrinfo.typeInfo->numBytes();
+      auto bytesz = attrinfo.type_info->numBytes();
 
       if (attrinfo.offset % bytesz != 0) {
         throw std::runtime_error(
             "An invalid alignment of the data buffer containing the attribute \"" + attr +
-            "\" exists. The attribute's GL type is: " + std::string(*attrinfo.typeInfo) +
+            "\" exists. The attribute's GL type is: " + std::string(*attrinfo.type_info) +
             " which has a byte size of " + std::to_string(bytesz) +
             " which does not align with its offset " + std::to_string(attrinfo.offset) +
             " in the buffer. The offset must be divisible by the attribute's byte size.");
@@ -48,7 +48,7 @@ void validateDataLayoutForThrust(const AggOp* currOp,
       if (stride % bytesz != 0) {
         throw std::runtime_error(
             "An invalid alignment of the data buffer containing the attribute \"" + attr +
-            "\" exists. The attribute's GL type is: " + std::string(*attrinfo.typeInfo) +
+            "\" exists. The attribute's GL type is: " + std::string(*attrinfo.type_info) +
             " which has a byte size of " + std::to_string(bytesz) +
             " which does not align with the stride: " + std::to_string(stride) +
             ". The stride must be divisible by the attribute's byte size.");
@@ -59,26 +59,26 @@ void validateDataLayoutForThrust(const AggOp* currOp,
       int startoffset = 0;
       for (int i = 0; i < dataLayout->numAttributes(); ++i) {
         auto info = (*dataLayout)[i];
-        auto numbytes = info.typeInfo->numBytes();
-        auto bytediff = info.offset + info.typeInfo->numComponentBytes() - startoffset;
+        auto numbytes = info.type_info->numBytes();
+        auto bytediff = info.offset + info.type_info->numComponentBytes() - startoffset;
         if (bytediff > bytesz) {
           if (bytediff % bytesz != 0) {
             throw std::runtime_error(
                 "An invalid alignment of the data buffer containing the attribute \"" +
                 attr + "\" exists. The attribute's GL type is: " +
-                std::string(*attrinfo.typeInfo) + " which has a byte size of " +
+                std::string(*attrinfo.type_info) + " which has a byte size of " +
                 std::to_string(bytesz) + " but it does not align with the attribute \"" +
                 info.name + "\" which has an offset of " + std::to_string(info.offset) +
                 " and a component byte size of " +
-                std::to_string(info.typeInfo->numComponentBytes()) +
+                std::to_string(info.type_info->numComponentBytes()) +
                 " in the buffer. The offset must be divisible by the attribute's byte "
                 "size.");
           }
         } else if (bytediff < bytesz) {
           CHECK_EQ((bytesz < numbytes ? numbytes % bytesz : bytesz % numbytes), 0u)
               << "Invalid layout: " << attrinfo.name << ": "
-              << std::string(*attrinfo.typeInfo) << ", " << info.name << ": "
-              << std::string(*info.typeInfo);
+              << std::string(*attrinfo.type_info) << ", " << info.name << ": "
+              << std::string(*info.type_info);
         }
 
         startoffset += ((info.offset + numbytes - startoffset) / bytesz) * bytesz;
@@ -91,7 +91,7 @@ void validateDataLayoutForThrust(const AggOp* currOp,
           attrs.push_back(info.name);
         }
         CHECK(false) << "Invalid layout: " << attrinfo.name << ": "
-                     << std::string(*attrinfo.typeInfo) << ", "
+                     << std::string(*attrinfo.type_info) << ", "
                      << ::boost::algorithm::join(attrs, ", ");
       }
       break;

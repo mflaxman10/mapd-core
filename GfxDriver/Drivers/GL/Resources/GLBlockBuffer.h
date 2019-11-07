@@ -3,13 +3,13 @@
 
 #include "../TypeGL.h"
 #include "GLLayoutBuffer.h"
-#include "GLShaderBlockLayout.h"
+#include "GfxDriver/Resources/ShaderBlockLayout.h"
 #include "Types.h"
 
 namespace GfxDriver {
 namespace GL {
 
-class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
+class GLBlockBuffer : public GLLayoutBuffer<ShaderBlockLayout> {
  public:
   explicit GLBlockBuffer(const DeviceContext& deviceCtx,
                          ResourceType rsrcType,
@@ -29,20 +29,19 @@ class GLBlockBuffer : public GLLayoutBuffer<GLShaderBlockLayout> {
                          BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic);
   ~GLBlockBuffer() override;
 
-  uint64_t getNumBytesInBlock(const GLShaderBlockLayoutShPtr& layoutPtr = nullptr) const;
-  uint64_t getNumBytesPerItem(const GLShaderBlockLayoutShPtr& layoutPtr = nullptr) const;
-  uint64_t getNumAlignmentBytes() const;
+  uint64_t getNumBytesInBlock(const ShaderBlockLayoutShPtr& layoutPtr = nullptr) const;
+  uint64_t getNumBytesPerItem(const ShaderBlockLayoutShPtr& layoutPtr = nullptr) const;
 
   void create(void* data,
               const uint64_t numBytes,
-              const GLShaderBlockLayoutShPtr& layoutPtr = nullptr) final;
+              const ShaderBlockLayoutShPtr& layoutPtr = nullptr) final;
 
  protected:
   void makeEmpty() final;
 
   void _validateBufferLayout(uint64_t numBytes,
                              uint64_t offsetBytes,
-                             const GLBufferLayoutShPtr& layoutPtr,
+                             const BufferLayoutShPtr& layoutPtr,
                              bool replaceExistingLayout = false,
                              const std::string& errPrefix = "") final;
 };

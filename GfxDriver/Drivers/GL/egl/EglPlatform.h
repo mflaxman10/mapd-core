@@ -11,6 +11,7 @@
 #include <EGL/eglext.h>
 #include <boost/noncopyable.hpp>
 
+#include "GfxDriver/DeviceLimits.h"
 #include "GfxDriver/Drivers/GL/OpenGLDriver.h"
 #include "Shared/uuid.h"
 
@@ -27,6 +28,7 @@ struct EglDeviceInfo {
   EGLConfig config = (EGLConfig)0;
   EGLSurface surface = EGL_NO_SURFACE;
   EGLContext context = EGL_NO_CONTEXT;
+  DeviceLimits limits;
 };
 
 // Return true if external memory extension is available allowing UUID support

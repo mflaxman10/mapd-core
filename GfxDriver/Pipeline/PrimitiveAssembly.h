@@ -8,14 +8,11 @@
 #include "GfxDriver/Resources/Resource.h"
 #include "GfxDriver/Types.h"
 
-// for GLBufferLayoutShPtr
-#include "GfxDriver/Drivers/GL/Resources/Types.h"
-
 namespace GfxDriver {
 
 using VboAttrToShaderAttrPair = std::pair<std::string, std::string>;
 using VboAttrToShaderAttrList = std::vector<VboAttrToShaderAttrPair>;
-using VboAndLayoutPair = std::pair<Buffer*, GL::GLBufferLayoutShPtr>;
+using VboAndLayoutPair = std::pair<Buffer*, BufferLayoutShPtr>;
 using VboLayoutAttrToShaderAttrMap = std::map<VboAndLayoutPair, VboAttrToShaderAttrList>;
 
 class PrimitiveAssemblyDependency;

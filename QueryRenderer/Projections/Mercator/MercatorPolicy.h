@@ -5,19 +5,19 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::GL::GLBufferLayoutShPtr;
+using ::GfxDriver::BufferLayoutShPtr;
 
 class MercatorTransformationPolicy : public ProjectionTransformationPolicy {
  public:
   void x(int8_t* handle,
          uint64_t num_bytes,
-         const GLBufferLayoutShPtr& data_layout,
+         const BufferLayoutShPtr& data_layout,
          const std::string& x_attr_name,
          const int64_t* const invalidkey) const override;
 
   void y(int8_t* handle,
          uint64_t num_bytes,
-         const GLBufferLayoutShPtr& data_layout,
+         const BufferLayoutShPtr& data_layout,
          const std::string& y_attr_name,
          const int64_t* const invalidkey) const override;
 

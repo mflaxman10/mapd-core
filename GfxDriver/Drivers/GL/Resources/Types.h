@@ -23,19 +23,6 @@ class GLIndirectDrawVertexBuffer;
 class GLIndirectDrawIndexBuffer;
 class GLShaderStorageBuffer;
 
-class GLBaseBufferLayout;
-using GLBufferLayoutWkPtr = std::weak_ptr<GLBaseBufferLayout>;
-using GLBufferLayoutShPtr = std::shared_ptr<GLBaseBufferLayout>;
-
-class GLInterleavedBufferLayout;
-using GLInterleavedBufferLayoutShPtr = std::shared_ptr<GLInterleavedBufferLayout>;
-
-class GLSequentialBufferLayout;
-using GLSequentialBufferLayoutShPtr = std::shared_ptr<GLSequentialBufferLayout>;
-
-class GLShaderBlockLayout;
-using GLShaderBlockLayoutShPtr = std::shared_ptr<GLShaderBlockLayout>;
-
 class GLVertexArray;
 
 }  // namespace GL

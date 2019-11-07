@@ -1,7 +1,7 @@
 #include "AggXform.h"
 #include "Utils.h"
 
-#include <GfxDriver/Drivers/GL/Resources/GLBufferLayout.h>
+#include <GfxDriver/Resources/BufferLayout.h>
 
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"
@@ -12,8 +12,8 @@
 namespace QueryRenderer {
 
 using ::GfxDriver::BufferAttrType;
-using ::GfxDriver::GL::GLInterleavedBufferLayout;
-using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
+using ::GfxDriver::InterleavedBufferLayout;
+using ::GfxDriver::InterleavedBufferLayoutShPtr;
 
 namespace {
 

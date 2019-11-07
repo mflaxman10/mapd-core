@@ -7,9 +7,9 @@
 namespace QueryRenderer {
 
 using ::GfxDriver::BufferAttrType;
-using ::GfxDriver::GL::GLBufferLayoutShPtr;
-using ::GfxDriver::GL::GLInterleavedBufferLayout;
-using ::GfxDriver::GL::GLInterleavedBufferLayoutShPtr;
+using ::GfxDriver::BufferLayoutShPtr;
+using ::GfxDriver::InterleavedBufferLayout;
+using ::GfxDriver::InterleavedBufferLayoutShPtr;
 
 QuerySourceDataTable::QuerySourceDataTable(QueryRendererContext& ctx,
                                            const std::string& name,
@@ -79,7 +79,7 @@ BufferAttrType QuerySourceDataTable::getAttributeGLType(
   return _xformPtr->getAttributeGLType(attrName);
 }
 
-GLBufferLayoutShPtr QuerySourceDataTable::getAttributeGLDataLayout(
+BufferLayoutShPtr QuerySourceDataTable::getAttributeGLDataLayout(
     const std::string& attrName) {
   CHECK(_xformPtr);
   return _xformPtr->getAttributeGLDataLayout(attrName);

@@ -167,7 +167,7 @@ class BaseQueryLayoutBuffer : public QueryBuffer {
   QueryDataLayoutShPtr _queryDataLayoutPtr;
 };
 
-template <typename BufferType, typename GLLayoutType = GfxDriver::GL::GLBaseBufferLayout>
+template <typename BufferType, typename LayoutType = GfxDriver::BaseBufferLayout>
 class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
  public:
   explicit QueryLayoutBuffer(
@@ -225,7 +225,7 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
         attrName, (layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
   }
 
-  void setBufferLayout(const std::shared_ptr<GLLayoutType>& bufferLayout,
+  void setBufferLayout(const std::shared_ptr<LayoutType>& bufferLayout,
                        uint64_t usedBytes,
                        uint64_t offsetBytes) {
     uint64_t bytesPerVertex = bufferLayout->getNumBytesPerItem();
@@ -242,7 +242,7 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
 
   void create(void* data,
               const uint64_t numBytes,
-              const std::shared_ptr<GLLayoutType>& layoutPtr) {
+              const std::shared_ptr<LayoutType>& layoutPtr) {
     CHECK(_bufRsrc);
     _getGLResource()->create(data, numBytes, layoutPtr);
     _setUsedBytes(numBytes);
@@ -273,7 +273,7 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
  */
 template <>
 void QueryLayoutBuffer<GfxDriver::GL::GLShaderStorageBuffer,
-                       GfxDriver::GL::GLShaderBlockLayout>::
+                       GfxDriver::ShaderBlockLayout>::
     setQueryDataLayout(const QueryDataLayoutShPtr& queryDataLayoutPtr,
                        uint64_t usedBytes,
                        uint64_t offsetBytes);
@@ -386,7 +386,7 @@ class QueryResultIndexBuffer : public QueryIndexBuffer {
 
 class QueryShaderStorageBuffer
     : public QueryLayoutBuffer<GfxDriver::GL::GLShaderStorageBuffer,
-                               GfxDriver::GL::GLShaderBlockLayout> {
+                               GfxDriver::ShaderBlockLayout> {
  public:
   explicit QueryShaderStorageBuffer(
       GfxDriver::ResourceManager& rsrcMgr,

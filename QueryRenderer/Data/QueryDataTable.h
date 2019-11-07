@@ -74,7 +74,7 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO,
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
   ::GfxDriver::BufferAttrType getAttributeGLType(const std::string& attrName) const final;
-  ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
+  ::GfxDriver::BufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
 
   int numRows(const GpuId& gpuId) final;
@@ -268,7 +268,7 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
   ::GfxDriver::BufferAttrType getAttributeGLType(const std::string& attrName) const final;
-  ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
+  ::GfxDriver::BufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
   DataColumnShPtr getColumn(const std::string& columnName);
 
@@ -306,8 +306,7 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
   void _readFromCsvFile(const std::string& filename);
 
   void _initBuffers(BaseQueryDataTableVBO::PerGpuData& perGpuData) const;
-  std::pair<::GfxDriver::GL::GLBufferLayoutShPtr,
-            std::pair<std::unique_ptr<char[]>, size_t>>
+  std::pair<::GfxDriver::BufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>>
   _createVBOData() const;
 
   bool _initGpuResources(const GlobalRenderContext& globalContext) final;

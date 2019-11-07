@@ -137,7 +137,7 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
   ::GfxDriver::BufferAttrType getAttributeGLType(const std::string& attrName) const final;
-  ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
+  ::GfxDriver::BufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
   int numRows(const GpuId& gpuId) final;
   QueryDataLayoutShPtr getVboQueryDataLayout() const final;
@@ -180,7 +180,7 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJS
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
   ::GfxDriver::BufferAttrType getAttributeGLType(const std::string& attrName) const final;
-  ::GfxDriver::GL::GLBufferLayoutShPtr getAttributeGLDataLayout(
+  ::GfxDriver::BufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attrName) final;
   DataColumnShPtr getColumn(const std::string& columnName);
 
@@ -213,9 +213,9 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJS
   DataColumnShPtr _getLineDataColumn() const;
 
   void _initBuffers(BaseQueryLineDataTable::PerGpuData& perGpuData) const;
-  std::tuple<::GfxDriver::GL::GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t>
+  std::tuple<::GfxDriver::BufferLayoutShPtr, std::unique_ptr<char[]>, size_t>
   _createVBOData() const;
-  std::tuple<::GfxDriver::GL::GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
+  std::tuple<::GfxDriver::ShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
   _createSSBOData() const;
   std::vector<unsigned int> _createIBOData() const;
   std::vector<::GfxDriver::GL::IndirectDrawVertexData> _createLineVertexData() const;

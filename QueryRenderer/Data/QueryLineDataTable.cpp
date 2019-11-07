@@ -8,14 +8,14 @@
 namespace QueryRenderer {
 
 using ::GfxDriver::BufferAttrType;
+using ::GfxDriver::BufferLayoutShPtr;
 using ::GfxDriver::BufferType;
 using ::GfxDriver::ColorRGBA;
+using ::GfxDriver::InterleavedBufferLayout;
+using ::GfxDriver::SequentialBufferLayout;
+using ::GfxDriver::ShaderBlockLayout;
+using ::GfxDriver::ShaderBlockLayoutShPtr;
 using ::GfxDriver::ShaderBlockLayoutType;
-using ::GfxDriver::GL::GLBufferLayoutShPtr;
-using ::GfxDriver::GL::GLInterleavedBufferLayout;
-using ::GfxDriver::GL::GLSequentialBufferLayout;
-using ::GfxDriver::GL::GLShaderBlockLayout;
-using ::GfxDriver::GL::GLShaderBlockLayoutShPtr;
 using ::GfxDriver::GL::IndirectDrawIndexData;
 using ::GfxDriver::GL::IndirectDrawVertexData;
 
@@ -558,7 +558,7 @@ BufferAttrType SqlQueryLineDataTableJSON::getAttributeGLType(
   return BufferAttrType::kInt;
 }
 
-GLBufferLayoutShPtr SqlQueryLineDataTableJSON::getAttributeGLDataLayout(
+BufferLayoutShPtr SqlQueryLineDataTableJSON::getAttributeGLDataLayout(
     const std::string& attrName) {
   const auto vbolayout = getVboQueryDataLayout();
   const auto ssbolayout = getSsboQueryDataLayout();
@@ -1145,7 +1145,7 @@ std::map<GpuId, QueryBufferWkPtr> LineDataTable::getAttributeDataBuffers(
     const std::string& attrName) {
   std::map<GpuId, QueryBufferWkPtr> rtn;
   std::map<GpuId, QueryBufferWkPtr>::iterator insertedItr;
-  std::pair<GLBufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> vboData;
+  std::pair<BufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> vboData;
 
   for (auto& itr : _perGpuData) {
     _initBuffers(itr.second);
@@ -1196,7 +1196,7 @@ BufferAttrType LineDataTable::getAttributeGLType(const std::string& attrName) co
   return attrType;
 }
 
-GLBufferLayoutShPtr LineDataTable::getAttributeGLDataLayout(const std::string& attrName) {
+BufferLayoutShPtr LineDataTable::getAttributeGLDataLayout(const std::string& attrName) {
   // all buffers should have the same set of attributes, so only need to check the first
   // one.
   auto itr = _perGpuData.begin();
@@ -1204,7 +1204,7 @@ GLBufferLayoutShPtr LineDataTable::getAttributeGLDataLayout(const std::string& a
 
   _initBuffers(itr->second);
 
-  GLBufferLayoutShPtr rtnlayout;
+  BufferLayoutShPtr rtnlayout;
   if (itr->second.vbo->hasAttribute(attrName)) {
     auto glbuffer = itr->second.vbo->getGLVertexBufferPtr();
     rtnlayout = glbuffer->getBufferLayoutAtIndex(0);
@@ -1389,17 +1389,17 @@ void LineDataTable::_initBuffers(BaseQueryLineDataTable::PerGpuData& gpuData) co
   }
 }
 
-std::tuple<GLBufferLayoutShPtr, std::unique_ptr<char[]>, size_t>
+std::tuple<BufferLayoutShPtr, std::unique_ptr<char[]>, size_t>
 LineDataTable::_createVBOData() const {
-  GLBufferLayoutShPtr vboLayoutPtr;
+  BufferLayoutShPtr vboLayoutPtr;
   QueryVertexBufferShPtr vbo;
 
   auto lineDataColumn = _getLineDataColumn();
 
   switch (_vboType) {
     case DataTable::VboType::SEQUENTIAL: {
-      vboLayoutPtr = std::make_shared<GLSequentialBufferLayout>();
-      auto vboLayout = dynamic_cast<GLSequentialBufferLayout*>(vboLayoutPtr.get());
+      vboLayoutPtr = std::make_shared<SequentialBufferLayout>();
+      auto vboLayout = dynamic_cast<SequentialBufferLayout*>(vboLayoutPtr.get());
 
       // build up the layout of the vertex buffer
 
@@ -1435,8 +1435,8 @@ LineDataTable::_createVBOData() const {
     }
 
     case DataTable::VboType::INTERLEAVED: {
-      vboLayoutPtr = std::make_shared<GLInterleavedBufferLayout>();
-      auto vboLayout = dynamic_cast<GLInterleavedBufferLayout*>(vboLayoutPtr.get());
+      vboLayoutPtr = std::make_shared<InterleavedBufferLayout>();
+      auto vboLayout = dynamic_cast<InterleavedBufferLayout*>(vboLayoutPtr.get());
 
       // build up the layout of the vertex buffer
 
@@ -1480,9 +1480,9 @@ LineDataTable::_createVBOData() const {
   return std::make_tuple(nullptr, nullptr, 0);
 }
 
-std::tuple<GLShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
+std::tuple<ShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
 LineDataTable::_createSSBOData() const {
-  GLShaderBlockLayoutShPtr blockLayoutPtr = std::make_shared<GLShaderBlockLayout>(
+  ShaderBlockLayoutShPtr blockLayoutPtr = std::make_shared<ShaderBlockLayout>(
       BufferType::kShaderStorageBuffer, ShaderBlockLayoutType::kStd430);
 
   ColumnMap::iterator itr;

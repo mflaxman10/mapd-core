@@ -18,7 +18,7 @@
 namespace QueryRenderer {
 
 using ::GfxDriver::BufferAttrType;
-using ::GfxDriver::GL::GLBufferLayoutShPtr;
+using ::GfxDriver::BufferLayoutShPtr;
 using ::GfxDriver::GL::GLLayoutManagerBuffer;
 
 void XformOp::validateNumericGLType(const QueryDataTableShPtr& inDataPtr,

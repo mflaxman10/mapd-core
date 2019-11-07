@@ -15,8 +15,8 @@ namespace QueryRenderer {
 
 using ::GfxDriver::ShaderStage;
 using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
+using ::GfxDriver::ShaderBlockLayout;
 using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
-using ::GfxDriver::GL::GLShaderBlockLayout;
 using ::GfxDriver::GL::OpenGLContext;
 
 namespace {

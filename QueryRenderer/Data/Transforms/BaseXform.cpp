@@ -48,7 +48,7 @@ QueryDataType BaseXform::getAttributeType(const std::string& attrName) const {
   return _dataLayoutPtr->getBufferLayout()->getAttributeType(attrName);
 }
 
-::GfxDriver::GL::GLBufferLayoutShPtr BaseXform::getAttributeGLDataLayout(
+::GfxDriver::BufferLayoutShPtr BaseXform::getAttributeGLDataLayout(
     const std::string& attrName) {
   RUNTIME_EX_ASSERT(_dataLayoutPtr,
                     "Cannot get the layout for attribute \"" + attrName +

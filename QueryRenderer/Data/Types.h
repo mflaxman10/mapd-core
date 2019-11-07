@@ -5,7 +5,7 @@
 #include <GfxDriver/Colors/ColorHSL.h>
 #include <GfxDriver/Colors/ColorLAB.h>
 #include <GfxDriver/Colors/ColorRGBA.h>
-#include <GfxDriver/Drivers/GL/Resources/GLBufferLayout.h>
+#include <GfxDriver/Resources/BufferLayout.h>
 #include <QueryRenderer/Utils/EnumBitmaskOps.h>
 #include <Shared/sqltypes.h>
 

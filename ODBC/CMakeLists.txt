@@ -1,8 +1,21 @@
 cmake_minimum_required(VERSION 3.7)
 PROJECT(OmniSciODBC)
 
+if(MSVC)
+  # cmake on windows sets CMAKE_BUILD_TYPE to Debug by default
+  # To force a dev build set MSVC_CMAKE_BUILD_TYPE
+  # If MSVC_CNAKE_BUILD_TPPE isn't set on windows then 
+  # unset CMAKE_BUILD_TYPE to keep the processing common
+  # to linux and windows
+  if(DEFINED MSVC_CMAKE_BUILD_TYPE) 
+    set(CMAKE_BUILD_TYPE ${MSVC_CMAKE_BUILD_TYPE)
+  else()
+    unset(CMAKE_BUILD_TYPE CACHE)
+  endif()
+endif()
+
 # force `Release` build type if left unspecified
-if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the type of build." FORCE)
   set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release" "MinSizeRel" "RelWithDebInfo")
 endif()
@@ -20,12 +33,12 @@ else()
   set(MAPD_VERSION_EXTRA "debug")
 endif()
 set(MAPD_VERSION_RAW "${MAPD_VERSION_MAJOR}.${MAPD_VERSION_MINOR}.${MAPD_VERSION_PATCH}.${MAPD_VERSION_EXTRA}")
-
 set(MAPD_VERSION_ODBC_MAJOR "4")
 set(MAPD_VERSION_ODBC_MINOR "0")
 set(MAPD_VERSION_ODBC_PATCH "000")
 set(MAPD_VERSION_ODBC_EXTRA "0000")
 set(MAPD_VERSION_ODBC_RAW "${MAPD_VERSION_ODBC_MAJOR}.${MAPD_VERSION_ODBC_MINOR}.${MAPD_VERSION_ODBC_PATCH}.${MAPD_VERSION_ODBC_EXTRA}")
+message(STATUS "Building  ${MAPD_VERSION_RAW} ${MAPD_VERSION_ODBC_RAW}")
 
 set(CMAKE_CXX_STANDARD 14)
 if(MSVC)

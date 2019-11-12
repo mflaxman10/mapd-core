@@ -36,6 +36,7 @@ services:
       - ./data/data-2:/omnisci-storage/data
   sds:
     image: 'omnisci/omnisci-ee-cuda'
+    runtime: 'nvidia'
     ports:
       - 6277
     command: |

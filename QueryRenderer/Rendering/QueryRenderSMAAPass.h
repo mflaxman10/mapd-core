@@ -16,7 +16,6 @@ class QueryRenderSMAAPass {
 
   QueryRenderSMAAPass(
       const GfxDriver::DeviceContext& device_ctx,
-      const GfxDriver::ShaderManager& shader_mgr,
       const size_t num_samples = 1,
       SMAAQualityPreset quality_preset = SMAAQualityPreset::kHigh,
       SMAAEdgeDetectionType edge_detect_yype = SMAAEdgeDetectionType::kColor);
@@ -50,7 +49,6 @@ class QueryRenderSMAAPass {
 
  private:
   const GfxDriver::DeviceContext& device_ctx_;
-  const GfxDriver::ShaderManager& shader_mgr_;
 
   GfxDriver::Texture2d* edge_detection_texture_;
   GfxDriver::Framebuffer* edge_detection_fbo_;

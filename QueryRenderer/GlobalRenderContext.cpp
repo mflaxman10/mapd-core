@@ -161,7 +161,6 @@ void GlobalRenderContext::initCachesAndResources() {
 
     gpu_data->smaaPassPtr = std::make_unique<QueryRenderSMAAPass>(
         device_context,
-        shader_mgr_,
         num_samples_,
         QueryRenderSMAAPass::SMAAQualityPreset::kHigh,
         QueryRenderSMAAPass::SMAAEdgeDetectionType::kLuma);
@@ -299,8 +298,7 @@ DistributedRenderBufferCompositor* GlobalRenderContext::getDistributedCompositor
     auto gpu_data_itr = gpu_data_map_.begin();
     auto fbo = (*gpu_data_itr)->getRenderFramebuffer();
     CHECK(fbo->getNumSamples() == 4);  // until [BE-3318] is done
-    distributed_compositor_ =
-        std::make_unique<DistributedRenderBufferCompositor>(*fbo, shader_mgr_);
+    distributed_compositor_ = std::make_unique<DistributedRenderBufferCompositor>(*fbo);
     CHECK(distributed_compositor_);
   }
   return distributed_compositor_.get();

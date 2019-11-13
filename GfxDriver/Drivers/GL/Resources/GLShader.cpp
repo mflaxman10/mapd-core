@@ -267,7 +267,8 @@ bool GLShader::hasUniformAttribute(const std::string& attr_name) const {
 
 void GLShader::setSamplerAttribute(const std::string& attr_name,
                                    const Texture2d* texture) {
-  auto const [texture_unit, array_size] = getSamplerTextureUnitAndArraySize(attr_name);
+  GLuint texture_unit, array_size;
+  std::tie(texture_unit, array_size) = getSamplerTextureUnitAndArraySize(attr_name);
   CHECK_EQ(array_size, 1U);
   const GLuint id = texture->getResourceHandle();
   MAPD_CHECK_GL_ERROR(glBindTextures(texture_unit, 1, &id));
@@ -275,7 +276,8 @@ void GLShader::setSamplerAttribute(const std::string& attr_name,
 
 void GLShader::setSamplerAttribute(const std::string& attr_name,
                                    const Texture2dArray* texture_array) {
-  auto const [texture_unit, array_size] = getSamplerTextureUnitAndArraySize(attr_name);
+  GLuint texture_unit, array_size;
+  std::tie(texture_unit, array_size) = getSamplerTextureUnitAndArraySize(attr_name);
   CHECK_EQ(array_size, 1U);
   const GLuint id = texture_array->getResourceHandle();
   MAPD_CHECK_GL_ERROR(glBindTextures(texture_unit, 1, &id));
@@ -283,8 +285,8 @@ void GLShader::setSamplerAttribute(const std::string& attr_name,
 
 void GLShader::setSamplerArrayAttribute(const std::string& attr_name,
                                         const std::vector<Texture2d*>& textures) {
-  auto const [first_texture_unit, array_size] =
-      getSamplerTextureUnitAndArraySize(attr_name);
+  GLuint first_texture_unit, array_size;
+  std::tie(first_texture_unit, array_size) = getSamplerTextureUnitAndArraySize(attr_name);
   CHECK_EQ(array_size, textures.size());
   std::vector<GLuint> ids;
   ids.reserve(array_size);
@@ -297,8 +299,8 @@ void GLShader::setSamplerArrayAttribute(const std::string& attr_name,
 void GLShader::setSamplerArrayAttribute(
     const std::string& attr_name,
     const std::vector<Texture2dArray*>& texture_arrays) {
-  auto const [first_texture_unit, array_size] =
-      getSamplerTextureUnitAndArraySize(attr_name);
+  GLuint first_texture_unit, array_size;
+  std::tie(first_texture_unit, array_size) = getSamplerTextureUnitAndArraySize(attr_name);
   CHECK_EQ(array_size, texture_arrays.size());
   std::vector<GLuint> ids;
   ids.reserve(array_size);
@@ -310,7 +312,8 @@ void GLShader::setSamplerArrayAttribute(
 
 void GLShader::setImageLoadStoreAttribute(const std::string& attr_name,
                                           const Texture2d* texture) {
-  auto const [image_unit, array_size] = getStorageImageImageUnitAndArraySize(attr_name);
+  GLuint image_unit, array_size;
+  std::tie(image_unit, array_size) = getStorageImageImageUnitAndArraySize(attr_name);
   CHECK_EQ(array_size, 1U);
   const GLuint id = texture->getResourceHandle();
   MAPD_CHECK_GL_ERROR(glBindImageTextures(image_unit, 1, &id));
@@ -318,7 +321,8 @@ void GLShader::setImageLoadStoreAttribute(const std::string& attr_name,
 
 void GLShader::setImageLoadStoreAttribute(const std::string& attr_name,
                                           const Texture2dArray* texture_array) {
-  auto const [first_image_unit, array_size] =
+  GLuint first_image_unit, array_size;
+  std::tie(first_image_unit, array_size) =
       getStorageImageImageUnitAndArraySize(attr_name);
   CHECK_EQ(array_size, 1U);
   const GLuint id = texture_array->getResourceHandle();
@@ -327,7 +331,8 @@ void GLShader::setImageLoadStoreAttribute(const std::string& attr_name,
 
 void GLShader::setImageLoadStoreAttribute(const std::string& attr_name,
                                           const std::vector<Texture2d*>& textures) {
-  auto const [first_image_unit, array_size] =
+  GLuint first_image_unit, array_size;
+  std::tie(first_image_unit, array_size) =
       getStorageImageImageUnitAndArraySize(attr_name);
   CHECK_EQ(array_size, textures.size());
   std::vector<GLuint> ids;

@@ -55,7 +55,7 @@ class GLShader : public Shader {
 
   // called from public template method only
   const ShaderReflection::ItemInfo& getUniformBlockAttrInfo(
-      const std::string& attr_name) const;
+      const std::string& attr_name) const override;
 
   gl::GLuint vert_shader_id_;
   gl::GLuint geom_shader_id_;
@@ -76,7 +76,8 @@ class GLShader : public Shader {
   void makeEmpty() final;
 
   LocalUniformBufferCreationInfo local_uniform_buffer_creation_info_;
-  const LocalUniformBufferCreationInfo& getLocalUniformBufferCreationInfo() const {
+  const LocalUniformBufferCreationInfo& getLocalUniformBufferCreationInfo()
+      const override {
     return local_uniform_buffer_creation_info_;
   }
 

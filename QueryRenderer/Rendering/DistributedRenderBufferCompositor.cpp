@@ -34,10 +34,8 @@ namespace QueryRenderer {
 using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 
 DistributedRenderBufferCompositor::DistributedRenderBufferCompositor(
-    QueryFramebuffer& framebuffer,
-    const ShaderManager& shaderMgr)
+    QueryFramebuffer& framebuffer)
     : _framebuffer(framebuffer)
-    , _shaderMgr(shaderMgr)
     , _rgbaTextureArray(nullptr)
     , _id1ATexture(nullptr)
     , _id1BTexture(nullptr)

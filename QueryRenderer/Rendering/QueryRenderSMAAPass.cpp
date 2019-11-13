@@ -48,12 +48,10 @@ std::string get_edge_detect_function_name(
 }  // namespace
 
 QueryRenderSMAAPass::QueryRenderSMAAPass(const DeviceContext& device_ctx,
-                                         const ShaderManager& shader_mgr,
                                          const size_t num_samples,
                                          SMAAQualityPreset quality_preset,
                                          SMAAEdgeDetectionType edge_detect_type)
     : device_ctx_(device_ctx)
-    , shader_mgr_(shader_mgr)
     , edge_detection_texture_(nullptr)
     , edge_detection_fbo_(nullptr)
     , blending_weight_texture_(nullptr)

@@ -20,13 +20,15 @@ class GLBaseBuffer : public Buffer {
                         BufferAccessFreq accessFreq = BufferAccessFreq::kStatic);
   ~GLBaseBuffer() override;
 
-  virtual uint64_t getNumBytes() const { return _numBytes; }
+  virtual uint64_t getNumBytes() const override { return _numBytes; }
 
-  virtual void create(const void* data, uint64_t numBytes);
-  virtual void rebuild(const void* data, uint64_t numBytes);
+  virtual void create(const void* data, uint64_t numBytes) override;
+  virtual void rebuild(const void* data, uint64_t numBytes) override;
 
   // Dynamic buffers only
-  virtual void updateSubData(const void* data, uint64_t numBytes, uint64_t byteOffset);
+  virtual void updateSubData(const void* data,
+                             uint64_t numBytes,
+                             uint64_t byteOffset) override;
 
  protected:
   void initResource();

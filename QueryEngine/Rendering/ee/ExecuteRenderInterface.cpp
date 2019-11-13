@@ -215,10 +215,10 @@ void setLineVertexBufferDataEntry(
   CHECK_EQ(row.size(), targets.size());
 
   auto DataFromTargetValue = [](const ScalarTargetValue* scalar_tv) {
-    return boost::apply_visitor(LineVertexBufferVisitor{}, *scalar_tv);
+    return boost::apply_visitor(LineVertexBufferVisitor(), *scalar_tv);
   };
   auto GeoDataFromTargetValue = [](const GeoTargetValue* geo_tv) {
-    return boost::apply_visitor(GeoLineVertexBufferVisitor{}, *geo_tv);
+    return boost::apply_visitor(GeoLineVertexBufferVisitor(), *geo_tv);
   };
 
   int ctr = num_duplicate_entries - 1;

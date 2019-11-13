@@ -58,20 +58,18 @@ class DeviceContext {
   const bool queryDriverCapability(const DriverCapability flag) const;
 
   // Device Limits
-  virtual const DeviceLimits& getDeviceLimits() const = 0;
+  virtual const DeviceLimits& getLimits() const = 0;
 
-  // TODO(scb): Move these to a rasterizer state controlling class
-  virtual void setClearColor(const std::array<float, 4>& color) const = 0;
-  virtual void setClearColor(const float r,
-                             const float g,
-                             const float b,
-                             const float a) const = 0;
-  virtual void setClearDepth(const float depth) const = 0;
+  // Clear attachments
+  virtual void clearColorAttachment(float r, float g, float b, float a) const = 0;
+  virtual void clearDepthAttachment(float depth) const = 0;
+  virtual void clearStencilAttachment(const int32_t stencil) const = 0;
 
-  virtual void clearColor() const = 0;
-  virtual void clearDepth() const = 0;
-  virtual void clearAll() const = 0;
+  // clear color, depth and stencil to 0.0 (API can be added to specify values if future
+  // need arises)
+  virtual void clearAttachmentsToZero() const = 0;
 
+  // Viewport
   virtual Objects::Viewport getViewport() const = 0;
 
  protected:

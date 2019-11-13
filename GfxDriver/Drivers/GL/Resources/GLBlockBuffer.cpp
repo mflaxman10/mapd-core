@@ -48,7 +48,7 @@ GLBlockBuffer::GLBlockBuffer(const DeviceContext& deviceCtx,
     : GLBlockBuffer(deviceCtx, rsrcType, type, target, binding, accessType, accessFreq) {
   if (type == BufferType::kUniformBuffer) {
     // only do this for UBOs
-    uint64_t alignBytes = getDeviceContext().getDeviceLimits().uniform_buffer_alignment;
+    uint64_t alignBytes = getDeviceContext().getLimits().uniform_buffer_alignment;
     uint64_t mod = numBytes % alignBytes;
     if (mod > 0) {
       // TODO(croot): should I just throw a runtime error instead?

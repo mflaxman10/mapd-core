@@ -59,22 +59,10 @@ class OpenGLContext : public DeviceContext {
     return rtn;
   }
 
-  // TODO(scb): Most of the following functions are either setting rasterizer state
-  // or leading to functions that should be in a command list. Break this up into
-  // a rasterizer state class for the fixed function raster bits (viewport, blending),
-  // and command submission (draw calls, binding, etc).
-  void setClearColor(const std::array<float, 4>& color) const final;
-  void setClearColor(const float r,
-                     const float g,
-                     const float b,
-                     const float a) const final;
-  void setClearDepth(const float depth) const final;
-
-  void clearStencilAttachment(const int32_t stencil);
-
-  void clearColor() const final;
-  void clearDepth() const final;
-  void clearAll() const final;
+  void clearColorAttachment(float r, float g, float b, float a) const final;
+  void clearDepthAttachment(float depth) const final;
+  void clearStencilAttachment(const int32_t stencil) const final;
+  void clearAttachmentsToZero() const final;
 
   void setColorMask(const bool write_red,
                     const bool write_green,

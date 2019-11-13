@@ -285,8 +285,7 @@ void DistributedRenderBufferCompositor::render(
   glContext->setBlendEquation(GL_FUNC_ADD);
   glContext->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
   glContext->setViewport(0, 0, width, height);
-  glContext->setClearColor(0, 0, 0, 0);
-  glContext->clearAll();
+  glContext->clearAttachmentsToZero();
   glContext->disable(GL_DEPTH_TEST);
 
   glContext->bindMaterial(_compositorMaterial.get());

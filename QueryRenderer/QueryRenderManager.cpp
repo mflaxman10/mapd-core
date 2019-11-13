@@ -322,7 +322,7 @@ int QueryRenderManager::getUniformBufferAlignmentBytes(const size_t gpu_index) c
   int numBytes(-1);
   command_queue_->submit([device_context, &numBytes] {
     DeviceContext::ContextGuard ctx_guard(device_context, false);
-    numBytes = device_context->getDeviceLimits().uniform_buffer_alignment;
+    numBytes = device_context->getLimits().uniform_buffer_alignment;
   });
   return numBytes;
 }
@@ -337,7 +337,7 @@ int QueryRenderManager::getShaderStorageBufferAlignmentBytes(
   int numBytes(-1);
   command_queue_->submit([device_context, &numBytes] {
     DeviceContext::ContextGuard ctx_guard(device_context, false);
-    numBytes = device_context->getDeviceLimits().shader_storage_buffer_alignment;
+    numBytes = device_context->getLimits().shader_storage_buffer_alignment;
   });
   return numBytes;
 }

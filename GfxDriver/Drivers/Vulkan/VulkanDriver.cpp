@@ -285,17 +285,12 @@ class VulkanDeviceContextStub : public DeviceContext {
 
   const DeviceId getGpuId() const final { return 0; }
   const omnisci::UUID& getGpuUUID() const final { return omnisci::empty_uuid; }
+  const DeviceLimits& getLimits() const final { return limits_; }
 
-  void setClearColor(const std::array<float, 4>& color) const final {}
-  void setClearColor(const float r,
-                     const float g,
-                     const float b,
-                     const float a) const final {}
-  void setClearDepth(const float depth) const final {}
-
-  void clearColor() const final {}
-  void clearDepth() const final {}
-  void clearAll() const final {}
+  void clearColorAttachment(float r, float g, float b, float a) const final {}
+  void clearDepthAttachment(float depth) const final {}
+  void clearStencilAttachment(int32_t stencil) const final {}
+  void clearAttachmentsToZero() const final {}
 
   ResourceManager& getResourceManager() const final { return *resource_manager_; }
 
@@ -311,6 +306,7 @@ class VulkanDeviceContextStub : public DeviceContext {
   }
 
   ResourceManagerUqPtr resource_manager_;
+  DeviceLimits limits_;
 };
 
 // From BaseDriver

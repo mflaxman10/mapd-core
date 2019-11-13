@@ -1167,15 +1167,13 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
       [glContext, currEnableDepth, currDepthFunc, currClearDepth] {
         glContext->setEnabled(GL_DEPTH_TEST, currEnableDepth);
         glContext->setDepthFunc(currDepthFunc);
-        glContext->setClearDepth(currClearDepth);
         glContext->bindMaterial(nullptr);
         glContext->bindVertexArray(nullptr);
       };
 
   glContext->enable(GL_DEPTH_TEST);
-  glContext->setClearDepth(0.0f);
   glContext->setDepthFunc(GL_GEQUAL);
-  glContext->clearDepth();
+  glContext->clearDepthAttachment(0.0f);
 
   // now draw symbols, starting with fill
   if (markGpuData.fillMaterials[0]) {

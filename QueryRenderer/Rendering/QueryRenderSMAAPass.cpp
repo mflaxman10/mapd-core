@@ -402,7 +402,7 @@ void QueryRenderSMAAPass::runSeparateMultisamplePass(size_t width,
   gl_context->disable(GL_BLEND);
   gl_context->disable(GL_MULTISAMPLE);
   gl_context->bindFramebuffer(separate_multisample_fbo_);
-  gl_context->clearAll();
+  gl_context->clearAttachmentsToZero();
   gl_context->bindMaterial(separate_multisample_material_.get());
   separate_multisample_material_->setUniformAttribute<std::array<float, 2>>(
       "VIEWPORT_SCALING", viewport_scaling);
@@ -481,7 +481,6 @@ void QueryRenderSMAAPass::runPass(size_t width,
   auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
   const auto curr_enable_blend = gl_context->getAttr<bool>(GL_BLEND);
   const auto curr_enable_depth = gl_context->getAttr<bool>(GL_DEPTH_TEST);
-  const auto curr_clear_color = gl_context->getAttrv<float, 4>(GL_COLOR_CLEAR_VALUE);
   const auto curr_blend_color = gl_context->getAttrv<float, 4>(GL_BLEND_COLOR);
   const auto curr_blend_eq_rgb = gl_context->getAttr<GLenum>(GL_BLEND_EQUATION_RGB);
   const auto curr_blend_eq_alpha = gl_context->getAttr<GLenum>(GL_BLEND_EQUATION_ALPHA);
@@ -496,7 +495,6 @@ void QueryRenderSMAAPass::runPass(size_t width,
     gl_context->bindMaterial(nullptr);
     gl_context->setEnabled(GL_BLEND, curr_enable_blend);
     gl_context->setEnabled(GL_DEPTH_TEST, curr_enable_depth);
-    gl_context->setClearColor(curr_clear_color);
     gl_context->setBlendColor(curr_blend_color);
     gl_context->setBlendEquationSeparate(curr_blend_eq_rgb, curr_blend_eq_alpha);
     gl_context->setBlendFuncSeparate(curr_src_blend_rgb,
@@ -511,13 +509,12 @@ void QueryRenderSMAAPass::runPass(size_t width,
   gl_context->disable(GL_BLEND);
   gl_context->disable(GL_DEPTH_TEST);
   gl_context->setViewport(0, 0, width, height);
-  gl_context->setClearColor(0, 0, 0, 0);
   gl_context->setBlendColor(0, 0, 0, 0);
 
   if (do_multisample) {
     gl_context->bindFramebuffer(separate_multisample_fbo_);
     separate_multisample_fbo_->activateEnabledAttachmentsForDrawing();
-    gl_context->clearAll();
+    gl_context->clearAttachmentsToZero();
     gl_context->bindMaterial(separate_multisample_material_.get());
     separate_multisample_material_->setUniformAttribute<std::array<float, 2>>(
         "VIEWPORT_SCALING", viewport_scaling);
@@ -536,7 +533,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
     // TODO(croot): use a stencil buffer here to use in
     // the second pass to improve performance a bit
     gl_context->bindFramebuffer(edge_detection_fbo_);
-    gl_context->clearAll();
+    gl_context->clearAttachmentsToZero();
 
     gl_context->bindMaterial(edge_detection_material_.get());
 
@@ -554,7 +551,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
 
     // now run the blending weight calculation pass
     gl_context->bindFramebuffer(blending_weight_fbo_);
-    gl_context->clearAll();
+    gl_context->clearAttachmentsToZero();
     gl_context->bindMaterial(blending_weight_material_.get());
 
     blending_weight_material_->setUniformAttribute<std::array<float, 4>>(
@@ -592,7 +589,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
       gl_context->setBlendFunc(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA);
     } else {
       if (clear_output_fbo) {
-        gl_context->clearAll();
+        gl_context->clearAttachmentsToZero();
       } else {
         gl_context->setEnabled(GL_BLEND, curr_enable_blend);
         gl_context->setBlendColor(curr_blend_color);

@@ -16,7 +16,7 @@ class EglContext : public OpenGLContext {
   // from DeviceContext
   const omnisci::UUID& getGpuUUID() const final { return device_info_.uuid; }
   const DeviceId getGpuId() const final { return device_info_.cuda_handle; }
-  const DeviceLimits& getDeviceLimits() const final { return device_info_.limits; }
+  const DeviceLimits& getLimits() const final { return device_info_.limits; }
 
  private:
   void makeActiveOnCurrentThreadImpl() final;

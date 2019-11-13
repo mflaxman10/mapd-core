@@ -207,8 +207,7 @@ void GLShader::initResource(const std::string& resource_tracking_string,
 
       // round up the required size to the UBO alignment for the device
       // otherwise the UBO creation will throw a warning
-      uint64_t ubo_alignment =
-          getDeviceContext().getDeviceLimits().uniform_buffer_alignment;
+      uint64_t ubo_alignment = getDeviceContext().getLimits().uniform_buffer_alignment;
       uint64_t required_buffer_size =
           (((uint64_t)block_size + ubo_alignment - 1) / ubo_alignment) * ubo_alignment;
 

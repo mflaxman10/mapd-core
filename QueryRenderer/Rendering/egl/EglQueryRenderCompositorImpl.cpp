@@ -1220,8 +1220,7 @@ void EglQueryRenderCompositorImpl::compositePass(const std::set<GpuId>& render_u
   auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
   gl_context->setViewport(0, 0, width, height);
   if (pass_count == 0) {
-    device_ctx_.setClearColor(0, 0, 0, 0);
-    device_ctx_.clearAll();
+    device_ctx_.clearAttachmentsToZero();
   }
 
   if (accum_renderer) {

@@ -161,7 +161,6 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
         gl_context->disable(GL_DEPTH_TEST);
 
         gl_context->setViewport(0, 0, ctx.getWidth(), ctx.getHeight());
-        gl_context->setClearColor(0, 0, 0, 0);
       }
 
       // multi-sample only when not accumulating, but since accumulation can be activated
@@ -175,7 +174,7 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
         // gpus or doing a leaf render (the compositor/aggregator will handle the
         // composite after every pass, and therefore the render framebuffer should be
         // cleared every pass)
-        gl_context->clearAll();
+        gl_context->clearAttachmentsToZero();
       }
 
       // TODO(croot): only draw geom on this gpu if the geom is configured to use
@@ -467,8 +466,7 @@ auto render_raw_pass_complete_single(RootPerGpuData* perGpuData,
               passCnt, width, height, 4, 1, pixels, id_buffers);
         }
       }
-      deviceContext->setClearColor(0, 0, 0, 0);
-      deviceContext->clearAll();
+      deviceContext->clearAttachmentsToZero();
     } else {
       rawDataRtn->addEmptyRenderPass(passCnt, width, height);
     }
@@ -557,8 +555,7 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
               pass_cnt, width, height, 4, 1, pixels, id_buffers);
         }
       }
-      device_context.setClearColor(0, 0, 0, 0);
-      device_context.clearAll();
+      device_context.clearAttachmentsToZero();
     }
   };
 }

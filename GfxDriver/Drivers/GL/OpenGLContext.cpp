@@ -39,34 +39,23 @@ ResourceManager& OpenGLContext::getResourceManager() const {
   return *gl_resource_mgr_;
 }
 
-void OpenGLContext::setClearColor(const std::array<float, 4>& color) const {
-  setClearColor(color[0], color[1], color[2], color[3]);
-}
-
-void OpenGLContext::setClearColor(const float r,
-                                  const float g,
-                                  const float b,
-                                  const float a) const {
+void OpenGLContext::clearColorAttachment(float r, float g, float b, float a) const {
   MAPD_CHECK_GL_ERROR(glClearColor(r, g, b, a));
-}
-
-void OpenGLContext::setClearDepth(const float depth) const {
-  MAPD_CHECK_GL_ERROR(glClearDepthf(depth));
-}
-
-void OpenGLContext::clearStencilAttachment(const int32_t stencil) {
-  MAPD_CHECK_GL_ERROR(glClearBufferiv(GL_STENCIL, 0, &stencil));
-}
-
-void OpenGLContext::clearColor() const {
   MAPD_CHECK_GL_ERROR(glClear(GL_COLOR_BUFFER_BIT));
 }
 
-void OpenGLContext::clearDepth() const {
+void OpenGLContext::clearDepthAttachment(float depth) const {
+  MAPD_CHECK_GL_ERROR(glClearDepthf(depth));
   MAPD_CHECK_GL_ERROR(glClear(GL_DEPTH_BUFFER_BIT));
 }
 
-void OpenGLContext::clearAll() const {
+void OpenGLContext::clearStencilAttachment(const int32_t stencil) const {
+  MAPD_CHECK_GL_ERROR(glClearBufferiv(GL_STENCIL, 0, &stencil));
+}
+
+void OpenGLContext::clearAttachmentsToZero() const {
+  MAPD_CHECK_GL_ERROR(glClearColor(0.0f, 0.0f, 0.0f, 0.0f));
+  MAPD_CHECK_GL_ERROR(glClearDepthf(0.0f));
   MAPD_CHECK_GL_ERROR(
       glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT));
 }

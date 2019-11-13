@@ -562,12 +562,10 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
   ScopeGuard const restore_state = [&] {
     glContext->setEnabled(GL_DEPTH_TEST, currEnableDepth);
     glContext->setDepthFunc(currDepthFunc);
-    glContext->setClearDepth(currClearDepth);
   };
 
-  glContext->setClearDepth(0.0f);
   glContext->setDepthFunc(GL_GEQUAL);
-  glContext->clearDepth();
+  glContext->clearDepthAttachment(0.0f);
 
   if (!markGpuData.fillMaterials.empty()) {
     CHECK(!markGpuData.fillPrimitiveAssemblies.empty());

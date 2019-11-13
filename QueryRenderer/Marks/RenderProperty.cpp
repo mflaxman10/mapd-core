@@ -307,7 +307,7 @@ std::string BaseRenderProperty::getInGLSLType() const {
                     std::string(*this) + " getInGLSLType(): input type for \"" + _name +
                         "\" is uninitialized.");
 
-  return _inType->glslType();
+  return _inType->glslTypeString();
 }
 
 const ::GfxDriver::GL::TypeGLShPtr& BaseRenderProperty::getInTypeGL() const {
@@ -320,9 +320,9 @@ const ::GfxDriver::GL::TypeGLShPtr& BaseRenderProperty::getInTypeGL() const {
 
 std::string BaseRenderProperty::getOutGLSLType() const {
   if (_scaleConfigPtr) {
-    return _scaleConfigPtr->getRangeTypeGL()->glslType();
+    return _scaleConfigPtr->getRangeTypeGL()->glslTypeString();
   } else if (_scalePtr) {
-    return _scalePtr->getRangeTypeGL()->glslType();
+    return _scalePtr->getRangeTypeGL()->glslTypeString();
   }
 
   RUNTIME_EX_ASSERT(_outType != nullptr,
@@ -330,7 +330,7 @@ std::string BaseRenderProperty::getOutGLSLType() const {
                         " getOutGLSLType(): output type for mark property \"" + _name +
                         "\" is uninitialized.");
 
-  return (_outType->glslType());
+  return (_outType->glslTypeString());
 }
 
 const ::GfxDriver::GL::TypeGLShPtr& BaseRenderProperty::getOutTypeGL() const {
@@ -739,7 +739,7 @@ void RenderProperty<ColorUnion, 1>::bindUniformToRenderer(
                                                      _uniformVal.getVal<uint64_t>());
       } else {
         CHECK(false) << "Unsupported type: " << _uniformVal.getType() << " "
-                     << std::string(*_inType);
+                     << _inType->glslTypeString();
       }
     } else {
       activeMaterial.setUniformAttribute<std::array<float, 4>>(
@@ -969,8 +969,9 @@ void RenderProperty<::GfxDriver::ColorUnion, 1>::_updateScalePtr(
     } else {
       RUNTIME_EX_ASSERT(scaleDensityPctAccumulation,
                         std::string(*this) + ": Scale domain with shader type \"" +
-                            scalePtr->getDomainTypeGL()->glslType() +
-                            "\" and data with shader type \"" + inTypeToUse->glslType() +
+                            scalePtr->getDomainTypeGL()->glslTypeString() +
+                            "\" and data with shader type \"" +
+                            inTypeToUse->glslTypeString() +
                             "\" are not supported to work together.");
 
       switch (scalePtr->getDomainDataType()) {

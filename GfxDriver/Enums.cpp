@@ -131,60 +131,120 @@ std::string to_string(const BufferLayoutType value) {
   return "";
 }
 
-std::string to_string(const BufferAttrType value) {
+std::string to_string_glsl(const BufferAttrType value) {
   switch (value) {
     case BufferAttrType::kUint:
-      return "UINT";
+      return "uint";
     case BufferAttrType::kVec2ui:
-      return "VEC2UI";
+      return "uvec2";
     case BufferAttrType::kVec3ui:
-      return "VEC3UI";
+      return "uvec3";
     case BufferAttrType::kVec4ui:
-      return "VEC4UI";
+      return "uvec4";
+    case BufferAttrType::kInt:
+      return "int";
+    case BufferAttrType::kVec2i:
+      return "ivec2";
+    case BufferAttrType::kVec3i:
+      return "ivec3";
+    case BufferAttrType::kVec4i:
+      return "ivec4";
+    case BufferAttrType::kFloat:
+      return "float";
+    case BufferAttrType::kVec2f:
+      return "vec2";
+    case BufferAttrType::kVec3f:
+      return "vec3";
+    case BufferAttrType::kVec4f:
+      return "vec4";
+    case BufferAttrType::kDouble:
+      return "double";
+    case BufferAttrType::kVec2d:
+      return "dvec2";
+    case BufferAttrType::kVec3d:
+      return "dvec3";
+    case BufferAttrType::kVec4d:
+      return "dvec4";
+    case BufferAttrType::kUint64:
+      return "uint64_t";
+    case BufferAttrType::kVec2ui64:
+      return "u64vec2";
+    case BufferAttrType::kVec3ui64:
+      return "u64vec3";
+    case BufferAttrType::kVec4ui64:
+      return "u64vec4";
+    case BufferAttrType::kInt64:
+      return "int64_t";
+    case BufferAttrType::kVec2i64:
+      return "i64vec2";
+    case BufferAttrType::kVec3i64:
+      return "i64vec3";
+    case BufferAttrType::kVec4i64:
+      return "i64vec4";
+    case BufferAttrType::kMat3x2f:
+      return "mat3x2";
+    case BufferAttrType::kMat3x2d:
+      return "dmat3x2";
+    case BufferAttrType::kCOUNT:
+      CHECK(false);
+  }
+  return "";
+}
+
+std::string to_string_enum(const BufferAttrType value) {
+  switch (value) {
+    case BufferAttrType::kUint:
+      return "UNSIGNED_INT";
+    case BufferAttrType::kVec2ui:
+      return "UNSIGNED_INT_VEC2";
+    case BufferAttrType::kVec3ui:
+      return "UNSIGNED_INT_VEC3";
+    case BufferAttrType::kVec4ui:
+      return "UNSIGNED_INT_VEC4";
     case BufferAttrType::kInt:
       return "INT";
     case BufferAttrType::kVec2i:
-      return "VEC2I";
+      return "INT_VEC2";
     case BufferAttrType::kVec3i:
-      return "VEC3I";
+      return "INT_VEC3";
     case BufferAttrType::kVec4i:
-      return "VEC4I";
+      return "INT_VEC4";
     case BufferAttrType::kFloat:
       return "FLOAT";
     case BufferAttrType::kVec2f:
-      return "VEC2F";
+      return "FLOAT_VEC2";
     case BufferAttrType::kVec3f:
-      return "VEC3F";
+      return "FLOAT_VEC3";
     case BufferAttrType::kVec4f:
-      return "VEC4F";
+      return "FLOAT_VEC4";
     case BufferAttrType::kDouble:
       return "DOUBLE";
     case BufferAttrType::kVec2d:
-      return "VEC2D";
+      return "DOUBLE_VEC2";
     case BufferAttrType::kVec3d:
-      return "VEC3D";
+      return "DOUBLE_VEC3";
     case BufferAttrType::kVec4d:
-      return "VEC4D";
+      return "DOUBLE_VEC4";
     case BufferAttrType::kUint64:
-      return "UINT64";
+      return "UNSIGNED_INT64_ARB";
     case BufferAttrType::kVec2ui64:
-      return "VEC2UI64";
+      return "UNSIGNED_INT64_VEC2_ARB";
     case BufferAttrType::kVec3ui64:
-      return "VEC3UI64";
+      return "UNSIGNED_INT64_VEC3_ARB";
     case BufferAttrType::kVec4ui64:
-      return "VEC4UI64";
+      return "UNSIGNED_INT64_VEC4_ARB";
     case BufferAttrType::kInt64:
-      return "INT64";
+      return "INT64_ARB";
     case BufferAttrType::kVec2i64:
-      return "VEC2I64";
+      return "INT64_VEC2_ARB";
     case BufferAttrType::kVec3i64:
-      return "VEC3I64";
+      return "INT64_VEC3_ARB";
     case BufferAttrType::kVec4i64:
-      return "VEC4I64";
+      return "INT64_VEC4_ARB";
     case BufferAttrType::kMat3x2f:
-      return "MAT3x2F";
+      return "FLOAT_MAT3x2";
     case BufferAttrType::kMat3x2d:
-      return "MAT3x2D";
+      return "DOUBLE_MAT3x2";
     case BufferAttrType::kCOUNT:
       CHECK(false);
   }
@@ -247,7 +307,7 @@ BufferAttrType getFltEquivType(const BufferAttrType intype) {
     case BufferAttrType::kDouble:
       return BufferAttrType::kDouble;
     default:
-      THROW_RUNTIME_EX("Converting the GL type " + to_string(intype) +
+      THROW_RUNTIME_EX("Converting the GL type " + to_string_enum(intype) +
                        " to a floating point type is not supported.");
   }
 }
@@ -293,7 +353,7 @@ std::ostream& operator<<(std::ostream& os, const BufferLayoutType value) {
 }
 
 std::ostream& operator<<(std::ostream& os, const BufferAttrType value) {
-  os << to_string(value);
+  os << to_string_enum(value);
   return os;
 }
 

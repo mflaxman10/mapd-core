@@ -1,5 +1,7 @@
 // FRAGMENT SHADER
 
+#include <Marks/typeDefines.glsl>
+
 layout(location = 0) out vec4 color;
 
 #define numAccumColors_<name> <numAccumColors>

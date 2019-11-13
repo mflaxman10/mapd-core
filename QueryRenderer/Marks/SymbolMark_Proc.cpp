@@ -5,6 +5,8 @@
 
 #include <boost/algorithm/string/find.hpp>
 
+#include <glbinding/gl/functions.h>
+
 #include "GfxDriver/Drivers/GL/GLProfiler.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/Material.h"
@@ -22,7 +24,6 @@ namespace QueryRenderer {
 using ::GfxDriver::ShaderManager;
 using ::GfxDriver::ShaderStage;
 using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
-using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::OpenGLContext;
 using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 

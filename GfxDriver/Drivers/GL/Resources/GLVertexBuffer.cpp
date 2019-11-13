@@ -1,6 +1,10 @@
-#include "GLVertexBuffer.h"
+#include "GfxDriver/Drivers/GL/Resources/GLVertexBuffer.h"
+
 #include <algorithm>
-#include "../GLResourceManager.h"
+
+#include <glbinding/gl/functions.h>
+
+#include "GfxDriver/Drivers/GL/GLResourceManager.h"
 
 using namespace gl;
 
@@ -70,7 +74,49 @@ void GLVertexBuffer::_bindToShaderInternal(const Shader& activeShader,
                            uint64_t stride,
                            uint64_t offset,
                            uint32_t num_instances) {
-    attr->bind(location, stride, offset);
+    auto base_type = attr->baseType();
+    switch (base_type) {
+      case BufferAttrType::kDouble:
+        MAPD_CHECK_GL_ERROR(gl::glVertexAttribLPointer(
+            location, attr->numComponents(), GL_DOUBLE, stride, BUFFER_OFFSET(offset)));
+        break;
+      case BufferAttrType::kInt64:
+        MAPD_CHECK_GL_ERROR(gl::glVertexAttribLPointer(location,
+                                                       attr->numComponents(),
+                                                       GL_INT64_ARB,
+                                                       stride,
+                                                       BUFFER_OFFSET(offset)));
+        break;
+      case BufferAttrType::kUint64:
+        MAPD_CHECK_GL_ERROR(gl::glVertexAttribLPointer(location,
+                                                       attr->numComponents(),
+                                                       GL_UNSIGNED_INT64_ARB,
+                                                       stride,
+                                                       BUFFER_OFFSET(offset)));
+        break;
+      case BufferAttrType::kInt:
+        MAPD_CHECK_GL_ERROR(glVertexAttribIPointer(
+            location, attr->numComponents(), GL_INT, stride, BUFFER_OFFSET(offset)));
+        break;
+      case BufferAttrType::kUint:
+        MAPD_CHECK_GL_ERROR(glVertexAttribIPointer(location,
+                                                   attr->numComponents(),
+                                                   GL_UNSIGNED_INT,
+                                                   stride,
+                                                   BUFFER_OFFSET(offset)));
+        break;
+      case BufferAttrType::kFloat:
+        MAPD_CHECK_GL_ERROR(glVertexAttribPointer(location,
+                                                  attr->numComponents(),
+                                                  GL_FLOAT,
+                                                  gl::GL_FALSE,
+                                                  stride,
+                                                  BUFFER_OFFSET(offset)));
+        break;
+      default:
+        CHECK(false);
+    }
+    MAPD_CHECK_GL_ERROR(glEnableVertexAttribArray(location));
     if (num_instances) {
       MAPD_CHECK_GL_ERROR(glVertexAttribDivisor(location, num_instances));
     }

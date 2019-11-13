@@ -139,7 +139,7 @@ outTfillColor getfillColor(in inTfillColor fillColor) {
 #if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && \
     outTfillColorEnum == FLOAT_VEC4
   return unpackfillColor(fillColor);
-#elif inTfillColorEnum == INT64_NV || inTfillColorEnum == UNSIGNED_INT64_NV
+#elif inTfillColorEnum == INT64_ARB || inTfillColorEnum == UNSIGNED_INT64_ARB
   return unpackfillColor(uint(fillColor));
 #else
   return fillColor;

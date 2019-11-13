@@ -109,8 +109,8 @@ BufferAttrType getHigherPriorityGLDataType(const BufferAttrType baseDataType,
   }
 
   THROW_RUNTIME_EX("Determining the higher priority type between " +
-                   to_string(baseDataType) + " and " + to_string(checkDataType) +
-                   " is unsupported");
+                   to_string_enum(baseDataType) + " and " +
+                   to_string_enum(checkDataType) + " is unsupported");
   return baseDataType;
 }
 

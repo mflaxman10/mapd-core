@@ -1,340 +1,153 @@
-#include "TypeGL.h"
-#include "MapDGL.h"
+#include "GfxDriver/Drivers/GL/TypeGL.h"
 
-#include "../../RenderError.h"
+#include "Shared/Logger.h"
 
 using namespace gl;
 
 namespace GfxDriver {
 namespace GL {
 
-std::string gl_type_to_string(const GLenum glType) {
-  switch (glType) {
-    case GL_BOOL:
-      return "GL_BOOL";
-    case GL_BOOL_VEC2:
-      return "GL_BOOL_VEC2";
-    case GL_BOOL_VEC3:
-      return "GL_BOOL_VEC3";
-    case GL_BOOL_VEC4:
-      return "GL_BOOL_VEC4";
-    case GL_INT:
-      return "GL_INT";
-    case GL_INT_VEC2:
-      return "GL_INT_VEC2";
-    case GL_INT_VEC3:
-      return "GL_INT_VEC3";
-    case GL_INT_VEC4:
-      return "GL_INT_VEC4";
-    case GL_FLOAT:
-      return "GL_FLOAT";
-    case GL_FLOAT_VEC2:
-      return "GL_FLOAT_VEC2";
-    case GL_FLOAT_VEC3:
-      return "GL_FLOAT_VEC3";
-    case GL_FLOAT_VEC4:
-      return "GL_FLOAT_VEC4";
-    case GL_DOUBLE:
-      return "GL_DOUBLE";
-    case GL_DOUBLE_VEC2:
-      return "GL_DOUBLE_VEC2";
-    case GL_DOUBLE_VEC3:
-      return "GL_DOUBLE_VEC3";
-    case GL_DOUBLE_VEC4:
-      return "GL_DOUBLE_VEC4";
-    case GL_UNSIGNED_INT:
-      return "GL_UNSIGNED_INT";
-    case GL_UNSIGNED_INT_VEC2:
-      return "GL_UNSIGNED_INT_VEC2";
-    case GL_UNSIGNED_INT_VEC3:
-      return "GL_UNSIGNED_INT_VEC3";
-    case GL_UNSIGNED_INT_VEC4:
-      return "GL_UNSIGNED_INT_VEC4";
-    case GL_UNSIGNED_INT64_NV:
-      return "GL_UNSIGNED_INT64_NV";
-    case GL_UNSIGNED_INT64_VEC2_NV:
-      return "GL_UNSIGNED_INT64_VEC2_NV";
-    case GL_UNSIGNED_INT64_VEC3_NV:
-      return "GL_UNSIGNED_INT64_VEC3_NV";
-    case GL_UNSIGNED_INT64_VEC4_NV:
-      return "GL_UNSIGNED_INT64_VEC4_NV";
-    case GL_INT64_NV:
-      return "GL_INT64_NV";
-    case GL_INT64_VEC2_NV:
-      return "GL_INT64_VEC2_NV";
-    case GL_INT64_VEC3_NV:
-      return "GL_INT64_VEC3_NV";
-    case GL_INT64_VEC4_NV:
-      return "GL_INT64_VEC4_NV";
+BufferAttrType BaseTypeGL::baseType() const {
+  switch (attr_type_) {
+    case BufferAttrType::kUint:
+    case BufferAttrType::kVec2ui:
+    case BufferAttrType::kVec3ui:
+    case BufferAttrType::kVec4ui:
+      return BufferAttrType::kUint;
+    case BufferAttrType::kInt:
+    case BufferAttrType::kVec2i:
+    case BufferAttrType::kVec3i:
+    case BufferAttrType::kVec4i:
+      return BufferAttrType::kInt;
+    case BufferAttrType::kFloat:
+    case BufferAttrType::kVec2f:
+    case BufferAttrType::kVec3f:
+    case BufferAttrType::kVec4f:
+    case BufferAttrType::kMat3x2f:
+      return BufferAttrType::kFloat;
+    case BufferAttrType::kDouble:
+    case BufferAttrType::kVec2d:
+    case BufferAttrType::kVec3d:
+    case BufferAttrType::kVec4d:
+    case BufferAttrType::kMat3x2d:
+      return BufferAttrType::kDouble;
+    case BufferAttrType::kUint64:
+    case BufferAttrType::kVec2ui64:
+    case BufferAttrType::kVec3ui64:
+    case BufferAttrType::kVec4ui64:
+      return BufferAttrType::kUint64;
+    case BufferAttrType::kInt64:
+    case BufferAttrType::kVec2i64:
+    case BufferAttrType::kVec3i64:
+    case BufferAttrType::kVec4i64:
+      return BufferAttrType::kInt64;
     default:
-      return "undefined gl type: " + std::to_string(static_cast<unsigned int>(glType));
+      CHECK(false) << "undefined attr type: " << static_cast<unsigned int>(attr_type_);
   }
-
-  return "undefined gl type: " + std::to_string(static_cast<unsigned int>(glType));
+  return BufferAttrType::kInt;
 }
-
-std::string BaseTypeGL::glslType() const {
-  if (_useAsFloat) {
-    auto numComps = numComponents();
-    if (numComps == 1) {
-      return "float";
-    } else {
-      return "vec" + std::to_string(numComps);
-    }
-  }
-  return _glslType;
-}
-
-void BaseTypeGL::bind(const gl::GLuint shaderAttrLoc,
-                      const uint64_t stride,
-                      const uint64_t offset) const {
-  if (_useAsFloat) {
-    MAPD_CHECK_GL_ERROR(glVertexAttribPointer(shaderAttrLoc,
-                                              numComponents(),
-                                              baseGLType(),
-                                              (_normalize ? gl::GL_TRUE : gl::GL_FALSE),
-                                              stride,
-                                              BUFFER_OFFSET(offset)));
-  } else {
-    MAPD_CHECK_GL_ERROR(_getAltVertexAttribPointerFunc()(
-        shaderAttrLoc, numComponents(), baseGLType(), stride, BUFFER_OFFSET(offset)));
-  }
-  MAPD_CHECK_GL_ERROR(glEnableVertexAttribArray(shaderAttrLoc));
-}
-
-template <>
-TypeGLMiddleLayer<float>::TypeGLMiddleLayer(const GLenum baseGLType,
-                                            const GLenum glslGLType,
-                                            const std::string& glslType,
-                                            const bool useAsFloat,
-                                            const bool normalize)
-    : BaseTypeGL(baseGLType, glslGLType, glslType, true, false) {}
-
-template <>
-TypeGLMiddleLayer<double>::VertexAttribPtrFunc
-TypeGLMiddleLayer<double>::_getAltVertexAttribPointerFunc() const {
-  return glVertexAttribLPointer;
-}
-
-template <>
-TypeGLMiddleLayer<uint64_t>::VertexAttribPtrFunc
-TypeGLMiddleLayer<uint64_t>::_getAltVertexAttribPointerFunc() const {
-  if (_baseGLType == GL_UNSIGNED_INT64_NV) {
-    return glVertexAttribLPointer;
-  } else {
-    return glVertexAttribIPointer;
-  }
-}
-
-template <>
-TypeGLMiddleLayer<int64_t>::VertexAttribPtrFunc
-TypeGLMiddleLayer<int64_t>::_getAltVertexAttribPointerFunc() const {
-  if (_baseGLType == GL_INT64_NV) {
-    return glVertexAttribLPointer;
-  } else {
-    return glVertexAttribIPointer;
-  }
-}
-
-/*****************
- * BOOL
- *****************/
-
-template <>
-TypeGL<bool, 1>::TypeGL() : TypeGLMiddleLayer<bool>(GL_BOOL, GL_BOOL, "bool") {}
-
-template <>
-TypeGL<bool, 2>::TypeGL() : TypeGLMiddleLayer<bool>(GL_BOOL, GL_BOOL_VEC2, "bvec2") {}
-
-template <>
-TypeGL<bool, 3>::TypeGL() : TypeGLMiddleLayer<bool>(GL_BOOL, GL_BOOL_VEC3, "bvec3") {}
-
-template <>
-TypeGL<bool, 4>::TypeGL() : TypeGLMiddleLayer<bool>(GL_BOOL, GL_BOOL_VEC4, "bvec4") {}
 
 /*****************
  * UNSIGNED INT
  *****************/
 
 template <>
-TypeGL<uint32_t, 1>::TypeGL(const bool useAsFloat, const bool normalize)
-    : TypeGLMiddleLayer<uint32_t>(GL_UNSIGNED_INT,
-                                  GL_UNSIGNED_INT,
-                                  "uint",
-                                  useAsFloat,
-                                  normalize) {}
+TypeGL<uint32_t, 1>::TypeGL() : BaseTypeGL(BufferAttrType::kUint) {}
 
 template <>
-TypeGL<uint32_t, 2>::TypeGL(const bool useAsFloat, const bool normalize)
-    : TypeGLMiddleLayer<uint32_t>(GL_UNSIGNED_INT,
-                                  GL_UNSIGNED_INT_VEC2,
-                                  "uvec2",
-                                  useAsFloat,
-                                  normalize) {}
+TypeGL<uint32_t, 2>::TypeGL() : BaseTypeGL(BufferAttrType::kVec2ui) {}
 
 template <>
-TypeGL<uint32_t, 3>::TypeGL(const bool useAsFloat, const bool normalize)
-    : TypeGLMiddleLayer<uint32_t>(GL_UNSIGNED_INT,
-                                  GL_UNSIGNED_INT_VEC3,
-                                  "uvec3",
-                                  useAsFloat,
-                                  normalize) {}
+TypeGL<uint32_t, 3>::TypeGL() : BaseTypeGL(BufferAttrType::kVec3ui) {}
 
 template <>
-TypeGL<uint32_t, 4>::TypeGL(const bool useAsFloat, const bool normalize)
-    : TypeGLMiddleLayer<uint32_t>(GL_UNSIGNED_INT,
-                                  GL_UNSIGNED_INT_VEC4,
-                                  "uvec4",
-                                  useAsFloat,
-                                  normalize) {}
+TypeGL<uint32_t, 4>::TypeGL() : BaseTypeGL(BufferAttrType::kVec4ui) {}
 
 /*****************
  * INT
  *****************/
 
 template <>
-TypeGL<int32_t, 1>::TypeGL(const bool useAsFloat, const bool normalize)
-    : TypeGLMiddleLayer<int32_t>(GL_INT, GL_INT, "int", useAsFloat, normalize) {}
+TypeGL<int32_t, 1>::TypeGL() : BaseTypeGL(BufferAttrType::kInt) {}
 
 template <>
-TypeGL<int32_t, 2>::TypeGL(const bool useAsFloat, const bool normalize)
-    : TypeGLMiddleLayer<int32_t>(GL_INT, GL_INT_VEC2, "ivec2", useAsFloat, normalize) {}
+TypeGL<int32_t, 2>::TypeGL() : BaseTypeGL(BufferAttrType::kVec2i) {}
 
 template <>
-TypeGL<int32_t, 3>::TypeGL(const bool useAsFloat, const bool normalize)
-    : TypeGLMiddleLayer<int32_t>(GL_INT, GL_INT_VEC3, "ivec3", useAsFloat, normalize) {}
+TypeGL<int32_t, 3>::TypeGL() : BaseTypeGL(BufferAttrType::kVec3i) {}
 
 template <>
-TypeGL<int32_t, 4>::TypeGL(const bool useAsFloat, const bool normalize)
-    : TypeGLMiddleLayer<int32_t>(GL_INT, GL_INT_VEC4, "ivec4", useAsFloat, normalize) {}
+TypeGL<int32_t, 4>::TypeGL() : BaseTypeGL(BufferAttrType::kVec4i) {}
 
 /*****************
  * FLOAT
  *****************/
 
 template <>
-TypeGL<float, 1>::TypeGL() : TypeGLMiddleLayer<float>(GL_FLOAT, GL_FLOAT, "float") {}
+TypeGL<float, 1>::TypeGL() : BaseTypeGL(BufferAttrType::kFloat) {}
 
 template <>
-TypeGL<float, 2>::TypeGL() : TypeGLMiddleLayer<float>(GL_FLOAT, GL_FLOAT_VEC2, "vec2") {}
+TypeGL<float, 2>::TypeGL() : BaseTypeGL(BufferAttrType::kVec2f) {}
 
 template <>
-TypeGL<float, 3>::TypeGL() : TypeGLMiddleLayer<float>(GL_FLOAT, GL_FLOAT_VEC3, "vec3") {}
+TypeGL<float, 3>::TypeGL() : BaseTypeGL(BufferAttrType::kVec3f) {}
 
 template <>
-TypeGL<float, 4>::TypeGL() : TypeGLMiddleLayer<float>(GL_FLOAT, GL_FLOAT_VEC4, "vec4") {}
+TypeGL<float, 4>::TypeGL() : BaseTypeGL(BufferAttrType::kVec4f) {}
 
 template <>
-TypeGL<float, 6>::TypeGL()
-    : TypeGLMiddleLayer<float>(GL_FLOAT, GL_FLOAT_MAT3x2, "mat3x2") {}
+TypeGL<float, 6>::TypeGL() : BaseTypeGL(BufferAttrType::kMat3x2f) {}
 
 /*****************
  * DOUBLE
  *****************/
 
 template <>
-TypeGL<double, 1>::TypeGL(const bool useAsFloat, const bool normalize)
-    : TypeGLMiddleLayer<double>(GL_DOUBLE, GL_DOUBLE, "double", useAsFloat, normalize) {}
+TypeGL<double, 1>::TypeGL() : BaseTypeGL(BufferAttrType::kDouble) {}
 
 template <>
-TypeGL<double, 2>::TypeGL(const bool useAsFloat, const bool normalize)
-    : TypeGLMiddleLayer<double>(GL_DOUBLE,
-                                GL_DOUBLE_VEC2,
-                                "dvec2",
-                                useAsFloat,
-                                normalize) {}
+TypeGL<double, 2>::TypeGL() : BaseTypeGL(BufferAttrType::kVec2d) {}
 
 template <>
-TypeGL<double, 3>::TypeGL(const bool useAsFloat, const bool normalize)
-    : TypeGLMiddleLayer<double>(GL_DOUBLE,
-                                GL_DOUBLE_VEC3,
-                                "dvec3",
-                                useAsFloat,
-                                normalize) {}
+TypeGL<double, 3>::TypeGL() : BaseTypeGL(BufferAttrType::kVec3d) {}
 
 template <>
-TypeGL<double, 4>::TypeGL(const bool useAsFloat, const bool normalize)
-    : TypeGLMiddleLayer<double>(GL_DOUBLE,
-                                GL_DOUBLE_VEC4,
-                                "dvec4",
-                                useAsFloat,
-                                normalize) {}
+TypeGL<double, 4>::TypeGL() : BaseTypeGL(BufferAttrType::kVec4d) {}
 
 template <>
-TypeGL<double, 6>::TypeGL(const bool useAsFloat, const bool normalize)
-    : TypeGLMiddleLayer<double>(GL_DOUBLE,
-                                GL_DOUBLE_MAT3x2,
-                                "dmat3x2",
-                                useAsFloat,
-                                normalize) {}
+TypeGL<double, 6>::TypeGL() : BaseTypeGL(BufferAttrType::kMat3x2d) {}
 
 /*****************
  * UINT64
  *****************/
 
 template <>
-TypeGL<uint64_t, 1>::TypeGL()
-    : TypeGLMiddleLayer<uint64_t>(GL_UNSIGNED_INT, GL_UNSIGNED_INT, "uint") {
-  _baseGLType = GL_UNSIGNED_INT64_NV;
-  _glslGLType = GL_UNSIGNED_INT64_NV;
-  _glslType = "uint64_t";
-}
+TypeGL<uint64_t, 1>::TypeGL() : BaseTypeGL(BufferAttrType::kUint64) {}
 
 template <>
-TypeGL<uint64_t, 2>::TypeGL()
-    : TypeGLMiddleLayer<uint64_t>(GL_UNSIGNED_INT, GL_UNSIGNED_INT_VEC2, "uvec2") {
-  _baseGLType = GL_UNSIGNED_INT64_NV;
-  _glslGLType = GL_UNSIGNED_INT64_VEC2_NV;
-  _glslType = "u64vec2";
-}
+TypeGL<uint64_t, 2>::TypeGL() : BaseTypeGL(BufferAttrType::kVec2ui64) {}
 
 template <>
-TypeGL<uint64_t, 3>::TypeGL()
-    : TypeGLMiddleLayer<uint64_t>(GL_UNSIGNED_INT, GL_UNSIGNED_INT_VEC3, "uvec3") {
-  _baseGLType = GL_UNSIGNED_INT64_NV;
-  _glslGLType = GL_UNSIGNED_INT64_VEC3_NV;
-  _glslType = "u64vec3";
-}
+TypeGL<uint64_t, 3>::TypeGL() : BaseTypeGL(BufferAttrType::kVec3ui64) {}
 
 template <>
-TypeGL<uint64_t, 4>::TypeGL()
-    : TypeGLMiddleLayer<uint64_t>(GL_UNSIGNED_INT, GL_UNSIGNED_INT_VEC4, "uvec4") {
-  _baseGLType = GL_UNSIGNED_INT64_NV;
-  _glslGLType = GL_UNSIGNED_INT64_VEC4_NV;
-  _glslType = "u64vec4";
-}
+TypeGL<uint64_t, 4>::TypeGL() : BaseTypeGL(BufferAttrType::kVec4ui64) {}
 
 /*****************
  * INT64
  *****************/
 
 template <>
-TypeGL<int64_t, 1>::TypeGL() : TypeGLMiddleLayer<int64_t>(GL_INT, GL_INT, "int") {
-  _baseGLType = GL_INT64_NV;
-  _glslGLType = GL_INT64_NV;
-  _glslType = "int64_t";
-}
+TypeGL<int64_t, 1>::TypeGL() : BaseTypeGL(BufferAttrType::kInt64) {}
 
 template <>
-TypeGL<int64_t, 2>::TypeGL() : TypeGLMiddleLayer<int64_t>(GL_INT, GL_INT_VEC2, "ivec2") {
-  _baseGLType = GL_INT64_NV;
-  _glslGLType = GL_INT64_VEC2_NV;
-  _glslType = "i64vec2";
-}
+TypeGL<int64_t, 2>::TypeGL() : BaseTypeGL(BufferAttrType::kVec2i64) {}
 
 template <>
-TypeGL<int64_t, 3>::TypeGL() : TypeGLMiddleLayer<int64_t>(GL_INT, GL_INT_VEC3, "ivec3") {
-  _baseGLType = GL_INT64_NV;
-  _glslGLType = GL_INT64_VEC3_NV;
-  _glslType = "i64vec3";
-}
+TypeGL<int64_t, 3>::TypeGL() : BaseTypeGL(BufferAttrType::kVec3i64) {}
 
 template <>
-TypeGL<int64_t, 4>::TypeGL() : TypeGLMiddleLayer<int64_t>(GL_INT, GL_INT_VEC4, "ivec4") {
-  _baseGLType = GL_INT64_NV;
-  _glslGLType = GL_INT64_VEC4_NV;
-  _glslType = "i64vec4";
-}
+TypeGL<int64_t, 4>::TypeGL() : BaseTypeGL(BufferAttrType::kVec4i64) {}
 
 }  // namespace GL
 }  // namespace GfxDriver

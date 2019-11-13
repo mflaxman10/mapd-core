@@ -1,5 +1,7 @@
 #include "QueryRenderer/Marks/PointMark.h"
 
+#include <glbinding/gl/functions.h>
+
 #include <boost/algorithm/string/regex.hpp>
 #include <boost/algorithm/string/replace.hpp>
 
@@ -20,7 +22,6 @@ namespace QueryRenderer {
 
 using ::GfxDriver::ShaderStage;
 using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
-using ::GfxDriver::GL::GLShader;
 using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 
 PointMark::PointMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)

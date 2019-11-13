@@ -246,14 +246,12 @@ void BuilderImpl::setPropertyInOutTypes(const std::string& propName,
                                         const ::GfxDriver::GL::BaseTypeGL& inType,
                                         const ::GfxDriver::GL::BaseTypeGL& outType) {
   std::string in_name("inT" + propName);
-  replaceFirstTag(in_name + "Type", inType.glslType());
-  replaceFirstTag(in_name + "Enum",
-                  std::to_string(static_cast<int>(inType.glslGLType())));
+  replaceFirstTag(in_name + "Type", inType.glslTypeString());
+  replaceFirstTag(in_name + "Enum", inType.glEnumString());
 
   std::string out_name = ("outT" + propName);
-  replaceFirstTag(out_name + "Type", outType.glslType());
-  replaceFirstTag(out_name + "Enum",
-                  std::to_string(static_cast<int>(outType.glslGLType())));
+  replaceFirstTag(out_name + "Type", outType.glslTypeString());
+  replaceFirstTag(out_name + "Enum", outType.glEnumString());
 }
 
 void BuilderImpl::insertBeforeFunction(std::string searchStr, std::string newStr) {

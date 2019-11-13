@@ -235,29 +235,29 @@ std::string OpenGLDriver::getShaderTypeDefinesMacro() const {
       "#define UNSIGNED_INT_VEC4 " +
       std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC4)) +
       "\n"
-      "#define UNSIGNED_INT64_NV " +
-      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_NV)) +
+      "#define UNSIGNED_INT64_ARB " +
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_ARB)) +
       "\n"
-      "#define UNSIGNED_INT64_VEC2_NV " +
-      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC2_NV)) +
+      "#define UNSIGNED_INT64_VEC2_ARB " +
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC2_ARB)) +
       "\n"
-      "#define UNSIGNED_INT64_VEC3_NV " +
-      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC3_NV)) +
+      "#define UNSIGNED_INT64_VEC3_ARB " +
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC3_ARB)) +
       "\n"
-      "#define UNSIGNED_INT64_VEC4_NV " +
-      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC4_NV)) +
+      "#define UNSIGNED_INT64_VEC4_ARB " +
+      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC4_ARB)) +
       "\n"
-      "#define INT64_NV " +
-      std::to_string(static_cast<unsigned int>(GL_INT64_NV)) +
+      "#define INT64_ARB " +
+      std::to_string(static_cast<unsigned int>(GL_INT64_ARB)) +
       "\n"
-      "#define INT64_VEC2_NV " +
-      std::to_string(static_cast<unsigned int>(GL_INT64_VEC2_NV)) +
+      "#define INT64_VEC2_ARB " +
+      std::to_string(static_cast<unsigned int>(GL_INT64_VEC2_ARB)) +
       "\n"
-      "#define INT64_VEC3_NV " +
-      std::to_string(static_cast<unsigned int>(GL_INT64_VEC3_NV)) +
+      "#define INT64_VEC3_ARB " +
+      std::to_string(static_cast<unsigned int>(GL_INT64_VEC3_ARB)) +
       "\n"
-      "#define INT64_VEC4_NV " +
-      std::to_string(static_cast<unsigned int>(GL_INT64_VEC4_NV)) + "\n";
+      "#define INT64_VEC4_ARB " +
+      std::to_string(static_cast<unsigned int>(GL_INT64_VEC4_ARB)) + "\n";
   return rtn + "\n";
 }
 

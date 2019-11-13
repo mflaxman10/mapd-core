@@ -1,5 +1,7 @@
 #include "GfxDriver/Drivers/GL/Resources/GLShader.h"
 
+#include <glbinding/gl/functions.h>
+
 #include <spirv_cross/spirv_glsl.hpp>
 #include <spirv_cross/spirv_parser.hpp>
 

@@ -71,7 +71,7 @@ domainType_<name> powTransform_<name>(in domainType_<name> val) {
 domainType_<name> sqrtTransform_<name>(in domainType_<name> val) {
 #if domainTypeEnum_<name> == DOUBLE
   return sqrt(val);
-#elif domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
+#elif domainTypeEnum_<name> == UNSIGNED_INT64_ARB || domainTypeEnum_<name> == INT64_ARB
   return domainType_<name>(sqrt(double(val)));
 #else
   return domainType_<name>(sqrt(float(val)));
@@ -85,7 +85,7 @@ domainType_<name> sqrtTransform_<name>(in domainType_<name> val) {
 rangeType_<name> quantInterp_<name>(
   in rangeType_<name> v1,
   in rangeType_<name>,
-#if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
+#if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_ARB || domainTypeEnum_<name> == INT64_ARB
   in double)
 #else
   in float)
@@ -96,13 +96,13 @@ rangeType_<name> quantInterp_<name>(
 rangeType_<name> defaultInterp_<name>(
   in rangeType_<name> v1,
   in rangeType_<name> v2,
-#if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
+#if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_ARB || domainTypeEnum_<name> == INT64_ARB
   in double t) {
 #else
   in float t) {
 #endif
 
-#if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
+#if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_ARB || domainTypeEnum_<name> == INT64_ARB
 #if rangeTypeEnum_<name> == DOUBLE || rangeTypeEnum_<name> == DOUBLE_VEC2 || rangeTypeEnum_<name> == DOUBLE_VEC3 || rangeTypeEnum_<name> == DOUBLE_VEC4
   return mix(v1, v2, t);
 #else
@@ -117,7 +117,7 @@ rangeType_<name> defaultInterp_<name>(
 rangeType_<name> colorInterpHslHcl_<name>(
   in rangeType_<name> v1,
   in rangeType_<name> v2,
-#if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
+#if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_ARB || domainTypeEnum_<name> == INT64_ARB
   in double t) {
 #else
   in float t) {
@@ -138,7 +138,7 @@ rangeType_<name> colorInterpHslHcl_<name>(
 rangeType_<name> colorInterpHslHclLong_<name>(
   in rangeType_<name> v1,
   in rangeType_<name> v2,
-#if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_NV || domainTypeEnum_<name> == INT64_NV
+#if domainTypeEnum_<name> == DOUBLE || domainTypeEnum_<name> == UNSIGNED_INT64_ARB || domainTypeEnum_<name> == INT64_ARB
   in double t) {
 #else
   in float t) {
@@ -236,7 +236,7 @@ rangeType_<name> evalQuantitativeScale_<name>(in domainType_<name> domainVal) {
 
 #if domainTypeEnum_<name> == DOUBLE
   double t = (transformedVal - val1) / (val2 - val1);
-#elif domainTypeEnum_<name> == INT64_NV || domainTypeEnum_<name> == UNSIGNED_INT64_NV
+#elif domainTypeEnum_<name> == INT64_ARB || domainTypeEnum_<name> == UNSIGNED_INT64_ARB
   double t = (double(transformedVal) - double(val1)) / (double(val2) - double(val1));
 #else
   float t = (float(transformedVal) - float(val1)) / (float(val2) - float(val1));

@@ -21,7 +21,8 @@ void MarkProjectionShaderPolicy::updateShader(
   for (const auto& prop : proj_props_) {
     const auto prop_name = prop->getName();
     const auto prop_type_str =
-        (prop->isDecimal() ? prop->getDecimalTypeGL()->glslType() : "inT" + prop_name);
+        (prop->isDecimal() ? prop->getDecimalTypeGL()->glslTypeString()
+                           : "inT" + prop_name);
     const auto project_func = "project" + prop_name;
     switch (prop_name[0]) {
       case 'x':

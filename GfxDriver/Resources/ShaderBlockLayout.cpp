@@ -237,7 +237,7 @@ std::string ShaderBlockLayout::buildShaderBlockCode(
 
     rtn += "layout(std140) uniform " + block_name + " {\n";
     for (auto& attr_info : attr_map_) {
-      rtn += "  " + attr_info.type_info->glslType() + " " + attr_info.name + ";\n";
+      rtn += "  " + attr_info.type_info->glslTypeString() + " " + attr_info.name + ";\n";
     }
     rtn += "}";
 
@@ -256,7 +256,7 @@ std::string ShaderBlockLayout::buildShaderBlockCode(
 
     rtn = "struct " + block_name + "Type {\n";
     for (auto& attr_info : attr_map_) {
-      rtn += "  " + attr_info.type_info->glslType() + " " + attr_info.name + ";\n";
+      rtn += "  " + attr_info.type_info->glslTypeString() + " " + attr_info.name + ";\n";
     }
     rtn += "};\n";
 

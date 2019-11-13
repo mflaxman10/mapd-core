@@ -177,7 +177,7 @@ outTstrokeColor getstrokeColor(in inTstrokeColor strokeColor) {
 #if (inTstrokeColorEnum == INT || inTstrokeColorEnum == UNSIGNED_INT) && \
     outTstrokeColorEnum == FLOAT_VEC4
   return unpackstrokeColor(strokeColor);
-#elif inTstrokeColorEnum == INT64_NV || inTstrokeColorEnum == UNSIGNED_INT64_NV
+#elif inTstrokeColorEnum == INT64_ARB || inTstrokeColorEnum == UNSIGNED_INT64_ARB
   return unpackstrokeColor(uint(strokeColor));
 #else
   return strokeColor;

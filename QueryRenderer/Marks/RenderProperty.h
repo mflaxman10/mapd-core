@@ -85,7 +85,7 @@ class BaseRenderProperty {
   bool isDecimal() const { return _decimalExpScale != 0; }
 
   ::GfxDriver::GL::TypeGLShPtr getDecimalTypeGL() const {
-    return std::make_shared<::GfxDriver::GL::TypeGL<double, 1>>(true);
+    return std::make_shared<::GfxDriver::GL::TypeGL<double, 1>>();
   }
 
   bool isUndefined() const { return !_inType && !_outType; }
@@ -328,7 +328,7 @@ class RenderProperty : public BaseRenderProperty {
                                                        _uniformVal.getVal<uint64_t>());
         } else {
           CHECK(false) << "Unsupported type: " << _uniformVal.getType() << " "
-                       << std::string(*_inType);
+                       << _inType->glslTypeString();
         }
       } else {
         auto checkptr = dynamic_cast<::GfxDriver::GL::TypeGL<T, 1>*>(_inType.get());
@@ -448,9 +448,9 @@ class RenderProperty : public BaseRenderProperty {
                                    accumType == AccumulatorType::kPct));
         RUNTIME_EX_ASSERT(scaleDensityPctAccumulation,
                           std::string(*this) + ": Scale domain with shader type \"" +
-                              scalePtr->getDomainTypeGL()->glslType() +
+                              scalePtr->getDomainTypeGL()->glslTypeString() +
                               "\" and data with shader type \"" +
-                              inTypeToUse->glslType() +
+                              inTypeToUse->glslTypeString() +
                               "\" are not supported to work together.");
 
         switch (scalePtr->getDomainDataType()) {
@@ -593,13 +593,13 @@ class RenderProperty : public BaseRenderProperty {
       // in/out types match the vbo
       RUNTIME_EX_ASSERT(_validateInType(vboType),
                         std::string(*this) + ": The vertex buffer type " +
-                            (vboType ? std::string(*vboType) : "\"null\"") +
+                            (vboType ? vboType->glslTypeString() : "\"null\"") +
                             " is not a valid input type for the mark property \"" +
                             _name + ".");
       typeToUse = _createDefaultType();
     } else {
       if (layout && layout->isDecimalAttr(_vboAttrName)) {
-        typeToUse = std::make_shared<::GfxDriver::GL::TypeGL<double, 1>>(false, false);
+        typeToUse = std::make_shared<::GfxDriver::GL::TypeGL<double, 1>>();
 
         // NOTE: decimal types are only determined via data buffers.
         _decimalExpScale = layout->getDecimalExp(_vboAttrName);
@@ -623,16 +623,18 @@ class RenderProperty : public BaseRenderProperty {
 
   bool _validateInType(const ::GfxDriver::GL::TypeGLShPtr& type) override {
     auto typeToUse = (_outType ? _outType : _createDefaultType());
-    CHECK(type && typeToUse) << "comparing type: " << (type ? std::string(*type) : "null")
-                             << " = " << (typeToUse ? std::string(*typeToUse) : "null")
+    CHECK(type && typeToUse) << "comparing type: "
+                             << (type ? type->glslTypeString() : "null") << " = "
+                             << (typeToUse ? typeToUse->glslTypeString() : "null")
                              << " for " << _name << " property";
     return (*typeToUse) == (*type);
   }
 
   bool _validateOutType(const ::GfxDriver::GL::TypeGLShPtr& type) override {
-    CHECK(type && _inType) << "comparing type: " << (type ? std::string(*type) : "null")
-                           << " = " << (_inType ? std::string(*_inType) : "null")
-                           << " for " << _name << " property";
+    CHECK(type && _inType) << "comparing type: "
+                           << (type ? type->glslTypeString() : "null") << " = "
+                           << (_inType ? _inType->glslTypeString() : "null") << " for "
+                           << _name << " property";
 
     if (_flexibleType) {
       return (*type) == (*_inType);
@@ -779,8 +781,7 @@ class KeyRenderProperty : public RenderProperty<int64_t> {
     // will automatically be converted to int32_t when the vertex buffer layout is
     // converted (if the underlying hardware does not support int64_t vertex attributes).
     auto typeToUse = (_outType ? _outType : _createDefaultType());
-
-    return (type->glslGLType() == typeToUse->glslGLType());
+    return (*type == *typeToUse);
   }
 };
 

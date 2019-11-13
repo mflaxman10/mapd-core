@@ -164,7 +164,8 @@ std::string to_string(const SamplerFilterMode value);
 std::string to_string(const SamplerMipmapMode value);
 std::string to_string(const SamplerWrapMode value);
 std::string to_string(const BufferLayoutType value);
-std::string to_string(const BufferAttrType value);
+std::string to_string_glsl(const BufferAttrType value);
+std::string to_string_enum(const BufferAttrType value);
 std::string to_string(const ShaderBlockLayoutType value);
 std::string to_string(const ShaderBlockStorageQualifierType value);
 

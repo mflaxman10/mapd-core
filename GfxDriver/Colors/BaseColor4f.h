@@ -1,18 +1,17 @@
-#ifndef GFXDRIVER_COLORS_BASECOLOR4F_H_
-#define GFXDRIVER_COLORS_BASECOLOR4F_H_
+#pragma once
+
+#include <regex>
 
 #include <glbinding/gl/enum.h>
 
-#include "Types.h"
-#include "Utils.h"
+#include "GfxDriver/Colors/Types.h"
+#include "GfxDriver/Colors/Utils.h"
 
-#include "../RenderError.h"
+#include "GfxDriver/RenderError.h"
 
 #ifdef MAPDGL
-#include "../Drivers/GL/TypeGL.h"
+#include "GfxDriver/Drivers/GL/TypeGL.h"
 #endif  // MAPDGL
-
-#include <regex>
 
 namespace GfxDriver {
 
@@ -40,20 +39,14 @@ template <class C0Validator = ColorValidators::PassThruValidation<float>,
 class BaseColor4f : BaseOpacityValidator {
  public:
 #ifdef MAPDGL
-  static bool isValidTypeGL(const ::GfxDriver::GL::TypeGLShPtr& typeGL,
-                            bool floatArrayOnly = false) {
+  static bool isValidTypeGL(const GL::TypeGLShPtr& typeGL, bool floatArrayOnly = false) {
     CHECK(typeGL);
-    auto num = typeGL->numComponents();
-    auto baseType = typeGL->baseGLType();
-
-    return (num == 4 && baseType == gl::GL_FLOAT);
+    return typeGL->attrType() == BufferAttrType::kVec4f;
   }
 
-  static ::GfxDriver::GL::TypeGL<float, 4> getTypeGL() {
-    return ::GfxDriver::GL::TypeGL<float, 4>();
-  }
-  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr() {
-    return ::GfxDriver::GL::TypeGLShPtr(new ::GfxDriver::GL::TypeGL<float, 4>());
+  static GL::TypeGL<float, 4> getTypeGL() { return GL::TypeGL<float, 4>(); }
+  static GL::TypeGLShPtr getTypeGLPtr() {
+    return std::make_shared<GL::TypeGL<float, 4>>();
   }
 #endif  // MAPDGL
 
@@ -178,31 +171,24 @@ class BaseColorPacked4f : public BaseOpacityConvertToFloat,
                           public BaseColor4f<C0Validator, C1Validator, C2Validator> {
  public:
 #ifdef MAPDGL
-  static bool isValidTypeGL(const ::GfxDriver::GL::TypeGLShPtr& typeGL) {
+  static bool isValidTypeGL(const GL::TypeGLShPtr& typeGL) {
     CHECK(typeGL);
-    auto num = typeGL->numComponents();
-    auto baseType = typeGL->baseGLType();
-
-    return (num == 4 && baseType == gl::GL_FLOAT) ||
-           (num == 1 &&
-            (baseType == gl::GL_INT || baseType == gl::GL_UNSIGNED_INT ||
-             baseType == gl::GL_INT64_NV || baseType == gl::GL_UNSIGNED_INT64_NV));
+    auto attr_type = typeGL->attrType();
+    return attr_type == BufferAttrType::kVec4f || attr_type == BufferAttrType::kInt ||
+           attr_type == BufferAttrType::kUint || attr_type == BufferAttrType::kInt64 ||
+           attr_type == BufferAttrType::kUint64;
   }
 
-  static bool isPackedTypeGL(const ::GfxDriver::GL::TypeGLShPtr& typeGL) {
+  static bool isPackedTypeGL(const GL::TypeGLShPtr& typeGL) {
     CHECK(typeGL);
-    auto num = typeGL->numComponents();
-    auto baseType = typeGL->baseGLType();
-    return (num == 1 &&
-            (baseType == gl::GL_INT || baseType == gl::GL_UNSIGNED_INT ||
-             baseType == gl::GL_INT64_NV || baseType == gl::GL_UNSIGNED_INT64_NV));
+    auto attr_type = typeGL->attrType();
+    return attr_type == BufferAttrType::kInt || attr_type == BufferAttrType::kUint ||
+           attr_type == BufferAttrType::kInt64 || attr_type == BufferAttrType::kUint64;
   }
 
-  static ::GfxDriver::GL::TypeGL<uint32_t, 1> getPackedTypeGL() {
-    return ::GfxDriver::GL::TypeGL<uint32_t, 1>();
-  }
-  static ::GfxDriver::GL::TypeGLShPtr getPackedTypeGLPtr() {
-    return ::GfxDriver::GL::TypeGLShPtr(new ::GfxDriver::GL::TypeGL<uint32_t, 1>());
+  static GL::TypeGL<uint32_t, 1> getPackedTypeGL() { return GL::TypeGL<uint32_t, 1>(); }
+  static GL::TypeGLShPtr getPackedTypeGLPtr() {
+    return std::make_shared<GL::TypeGL<uint32_t, 1>>();
   }
 #endif  // MAPDGL
 
@@ -347,5 +333,3 @@ class BaseColorPacked4f : public BaseOpacityConvertToFloat,
 };
 
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_COLORS_BASECOLOR4F_H_

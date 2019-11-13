@@ -1,5 +1,7 @@
 #include "GfxDriver/Drivers/GL/Resources/GLVertexArray.h"
 
+#include <glbinding/gl/functions.h>
+
 #include "GfxDriver/Drivers/GL/GLResourceManager.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Drivers/GL/Resources/GLIndexBuffer.h"

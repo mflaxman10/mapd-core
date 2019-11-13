@@ -104,9 +104,8 @@ ScaleShaderUpdateFlags ScaleAccumRender::updateScaleShaderBuilder(
                                                       pct_margin_val_ptr->getType())));
 
     auto type_gl = _getPercentTypeGL(pct_cat_val_ptr);
-    builder.replaceFirstTag("domainType", type_gl->glslType());
-    builder.replaceAllTags("domainTypeEnum",
-                           std::to_string(static_cast<int>(type_gl->glslGLType())));
+    builder.replaceFirstTag("domainType", type_gl->glslTypeString());
+    builder.replaceAllTags("domainTypeEnum", type_gl->glEnumString());
     rtn |= (ScaleShaderUpdateFlags::kDomain | ScaleShaderUpdateFlags::kNumDomains |
             ScaleShaderUpdateFlags::kNumRanges);
   }

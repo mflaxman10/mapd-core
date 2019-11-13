@@ -438,10 +438,9 @@ std::string BaseScale::getGLSLCode(const BaseScaleRef* refPtr,
     auto type_gl_to_use =
         refPtr != nullptr ? refPtr->getDomainTypeGL() : getDomainTypeGL(false);
     CHECK(type_gl_to_use);
-    auto glsl_type = type_gl_to_use->glslType();
+    auto glsl_type = type_gl_to_use->glslTypeString();
     sub_builder->replaceFirstTag("domainType", glsl_type);
-    sub_builder->replaceAllTags(
-        "domainTypeEnum", std::to_string(static_cast<int>(type_gl_to_use->glslGLType())));
+    sub_builder->replaceAllTags("domainTypeEnum", type_gl_to_use->glEnumString());
   }
 
   if ((ScaleShaderUpdateFlags::kRange & updated_flags) == ScaleShaderUpdateFlags::kNone) {
@@ -450,10 +449,9 @@ std::string BaseScale::getGLSLCode(const BaseScaleRef* refPtr,
     auto type_gl_to_use =
         refPtr != nullptr ? refPtr->getRangeTypeGL() : getRangeTypeGL(true);
     CHECK(type_gl_to_use);
-    auto glsl_type = type_gl_to_use->glslType();
+    auto glsl_type = type_gl_to_use->glslTypeString();
     sub_builder->replaceFirstTag("rangeType", glsl_type);
-    sub_builder->replaceAllTags(
-        "rangeTypeEnum", std::to_string(static_cast<int>(type_gl_to_use->glslGLType())));
+    sub_builder->replaceAllTags("rangeTypeEnum", type_gl_to_use->glEnumString());
   }
 
   if ((ScaleShaderUpdateFlags::kNumDomains & updated_flags) ==

@@ -5,7 +5,8 @@ set(GFXDRIVER_SOURCES
   DriverInstance.cpp
   DeviceContext.cpp
   Enums.cpp
-  Types.cpp)
+  Types.cpp
+  TypeGLSL.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
   Resources/AttachmentManager.cpp
@@ -86,7 +87,6 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
     Drivers/GL/GLUtility.cpp
     Drivers/GL/OpenGLDriver.cpp
     Drivers/GL/OpenGLContext.cpp
-    Drivers/GL/TypeGL.cpp
     Drivers/GL/Types.cpp
     Drivers/GL/GLProfiler.cpp)
 

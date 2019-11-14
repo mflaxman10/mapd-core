@@ -2,8 +2,8 @@
 
 #include "GfxDriver/Drivers/GL/Resources/GLBaseBuffer.h"
 #include "GfxDriver/Drivers/GL/Resources/Types.h"
-#include "GfxDriver/Drivers/GL/TypeGL.h"
 #include "GfxDriver/Pipeline/PrimitiveAssemblyDependency.h"
+#include "GfxDriver/TypeGLSL.h"
 
 namespace GfxDriver {
 namespace GL {

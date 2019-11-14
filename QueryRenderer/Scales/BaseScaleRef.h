@@ -31,8 +31,8 @@ class BaseScaleRef {
   virtual QueryDataType getDomainDataType() const = 0;
   virtual QueryDataType getRangeDataType() const = 0;
 
-  virtual const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL();
-  virtual const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL();
+  virtual const ::GfxDriver::TypeGLSLShPtr& getDomainTypeGLSL();
+  virtual const ::GfxDriver::TypeGLSLShPtr& getRangeTypeGLSL();
 
   // GLSL support
   // used by BaseMark to handle writing property types and mangled
@@ -45,8 +45,8 @@ class BaseScaleRef {
   std::string getRangeGLSLTypeName(const std::string& extraSuffix);
   std::string getScaleGLSLFuncName(const std::string& extraSuffix);
 
-  virtual const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL() const = 0;
-  virtual const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL() const = 0;
+  virtual const ::GfxDriver::TypeGLSLShPtr& getDomainTypeGLSL() const = 0;
+  virtual const ::GfxDriver::TypeGLSLShPtr& getRangeTypeGLSL() const = 0;
 
   virtual std::string getGLSLCode(const std::string& extraSuffix) const = 0;
 

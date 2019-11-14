@@ -131,7 +131,7 @@ std::string to_string(const BufferLayoutType value) {
   return "";
 }
 
-std::string to_string_glsl(const BufferAttrType value) {
+std::string to_string_glsl_decl(const BufferAttrType value) {
   switch (value) {
     case BufferAttrType::kUint:
       return "uint";
@@ -191,7 +191,7 @@ std::string to_string_glsl(const BufferAttrType value) {
   return "";
 }
 
-std::string to_string_enum(const BufferAttrType value) {
+std::string to_string_gl_enum(const BufferAttrType value) {
   switch (value) {
     case BufferAttrType::kUint:
       return "UNSIGNED_INT";
@@ -307,7 +307,7 @@ BufferAttrType getFltEquivType(const BufferAttrType intype) {
     case BufferAttrType::kDouble:
       return BufferAttrType::kDouble;
     default:
-      THROW_RUNTIME_EX("Converting the GL type " + to_string_enum(intype) +
+      THROW_RUNTIME_EX("Converting the GL type " + to_string_gl_enum(intype) +
                        " to a floating point type is not supported.");
   }
 }
@@ -353,7 +353,7 @@ std::ostream& operator<<(std::ostream& os, const BufferLayoutType value) {
 }
 
 std::ostream& operator<<(std::ostream& os, const BufferAttrType value) {
-  os << to_string_enum(value);
+  os << to_string_gl_enum(value);
   return os;
 }
 

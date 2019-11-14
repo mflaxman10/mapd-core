@@ -24,8 +24,8 @@ class GLLayoutManagerBuffer : public GLBaseBuffer {
 
   bool hasAttribute(const std::string& attrName,
                     const BufferLayoutShPtr& layoutPtr = nullptr) const;
-  TypeGLShPtr getAttributeTypeGL(const std::string& attrName,
-                                 const BufferLayoutShPtr& layoutPtr = nullptr) const;
+  TypeGLSLShPtr getAttributeTypeGLSL(const std::string& attrName,
+                                     const BufferLayoutShPtr& layoutPtr = nullptr) const;
   BufferAttrType getAttributeType(const std::string& attrName,
                                   const BufferLayoutShPtr& layoutPtr = nullptr) const;
 

@@ -15,7 +15,7 @@
 #include "../Utils/NumericUtils.h"
 #include "../Utils/StringUtils.h"
 
-#include <GfxDriver/Drivers/GL/TypeGL.h>
+#include "GfxDriver/TypeGLSL.h"
 
 #include <vector>
 
@@ -33,7 +33,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
                        const QueryDataType dataType,
                        const bool useString = false)
       : BaseScaleDomainRangeData(ctx, isDomain, name, dataType, useString)
-      , _cachedTypeGL(nullptr)
+      , _cachedTypeGLSL(nullptr)
       , _propCbSubscriptionId(0) {}
 
   ScaleDomainRangeData(QueryRendererContext& ctx,
@@ -44,7 +44,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
                        bool useString = false)
       : BaseScaleDomainRangeData(ctx, isDomain, name, dataType, useString)
       , _dataVector(size)
-      , _cachedTypeGL(nullptr)
+      , _cachedTypeGLSL(nullptr)
       , _propCbSubscriptionId(0) {}
 
   ~ScaleDomainRangeData() override {
@@ -183,11 +183,11 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
   static T getNullValue() { return ::QueryRenderer::getNullValue<T>(); }
 
-  const ::GfxDriver::GL::TypeGLShPtr& getTypeGL() override {
-    if (!_cachedTypeGL) {
-      _cachedTypeGL = TypeToQueryDataTypeSelector<T>::getTypeGLPtr();
+  const ::GfxDriver::TypeGLSLShPtr& getTypeGLSL() override {
+    if (!_cachedTypeGLSL) {
+      _cachedTypeGLSL = TypeToQueryDataTypeSelector<T>::getTypeGLSLPtr();
     }
-    return _cachedTypeGL;
+    return _cachedTypeGLSL;
   }
 
   inline const std::type_info& getTypeInfo() const override { return typeid(T); }
@@ -203,7 +203,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
  private:
   std::vector<T> _dataVector;
-  ::GfxDriver::GL::TypeGLShPtr _cachedTypeGL;
+  ::GfxDriver::TypeGLSLShPtr _cachedTypeGLSL;
   PropUpdateCallbackId _propCbSubscriptionId;
   ValidateFuncT<T> _validateValFunc;
 

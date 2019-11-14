@@ -1,8 +1,8 @@
 #ifndef GFXDRIVER_GL_RESOURCES_GLSHADERSTORAGEBUFFER_H_
 #define GFXDRIVER_GL_RESOURCES_GLSHADERSTORAGEBUFFER_H_
 
-#include "../TypeGL.h"
 #include "GLBlockBuffer.h"
+#include "GfxDriver/TypeGLSL.h"
 #include "Types.h"
 
 namespace GfxDriver {

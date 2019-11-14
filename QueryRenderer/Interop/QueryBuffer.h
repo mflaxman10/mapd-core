@@ -96,10 +96,10 @@ class QueryBuffer {
                      std::to_string(static_cast<int>(getType())));
   }
 
-  virtual GfxDriver::GL::TypeGLShPtr getAttributeTypeGL(
+  virtual GfxDriver::TypeGLSLShPtr getAttributeTypeGLSL(
       const std::string& attrName,
       const QueryDataLayoutShPtr& layoutPtr = nullptr) const {
-    THROW_RUNTIME_EX("QueryBuffer::getAttributeTypeGL() is undefined for " +
+    THROW_RUNTIME_EX("QueryBuffer::getAttributeTypeGLSL() is undefined for " +
                      std::to_string(static_cast<int>(getType())));
   }
 
@@ -217,11 +217,11 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
         attrName, (layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
   }
 
-  GfxDriver::GL::TypeGLShPtr getAttributeTypeGL(
+  GfxDriver::TypeGLSLShPtr getAttributeTypeGLSL(
       const std::string& attrName,
       const QueryDataLayoutShPtr& layoutPtr = nullptr) const final {
     CHECK(_bufRsrc && (!layoutPtr || layoutPtr->hasBeenConverted()));
-    return _getGLResource()->getAttributeTypeGL(
+    return _getGLResource()->getAttributeTypeGLSL(
         attrName, (layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
   }
 

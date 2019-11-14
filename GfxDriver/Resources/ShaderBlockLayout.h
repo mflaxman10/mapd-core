@@ -41,7 +41,7 @@ class ShaderBlockLayout : public BaseBufferLayout {
 
     BufferAttrType type = getBufferAttrType(T(0), num_components);
     int enum_val = static_cast<int>(type);
-    GL::BaseTypeGL* type_gl = attr_type_info[enum_val].get();
+    BaseTypeGLSL* type_gl = attr_type_info[enum_val].get();
 
     // TODO(croot): there's a lot to do to make this fully functional,
     // i.e. supporting matrices and structs, and arrays of all types

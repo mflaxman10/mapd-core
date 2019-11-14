@@ -6,33 +6,33 @@ using namespace gl;
 
 namespace GfxDriver {
 
-const std::array<GL::TypeGLUqPtr, static_cast<uint32_t>(BufferAttrType::kCOUNT)>
-    BaseBufferLayout::attr_type_info = {std::make_unique<GL::TypeGL<uint32_t, 1>>(),
-                                        std::make_unique<GL::TypeGL<uint32_t, 2>>(),
-                                        std::make_unique<GL::TypeGL<uint32_t, 3>>(),
-                                        std::make_unique<GL::TypeGL<uint32_t, 4>>(),
-                                        std::make_unique<GL::TypeGL<int32_t, 1>>(),
-                                        std::make_unique<GL::TypeGL<int32_t, 2>>(),
-                                        std::make_unique<GL::TypeGL<int32_t, 3>>(),
-                                        std::make_unique<GL::TypeGL<int32_t, 4>>(),
-                                        std::make_unique<GL::TypeGL<float, 1>>(),
-                                        std::make_unique<GL::TypeGL<float, 2>>(),
-                                        std::make_unique<GL::TypeGL<float, 3>>(),
-                                        std::make_unique<GL::TypeGL<float, 4>>(),
-                                        std::make_unique<GL::TypeGL<double, 1>>(),
-                                        std::make_unique<GL::TypeGL<double, 2>>(),
-                                        std::make_unique<GL::TypeGL<double, 3>>(),
-                                        std::make_unique<GL::TypeGL<double, 4>>(),
-                                        std::make_unique<GL::TypeGL<uint64_t, 1>>(),
-                                        std::make_unique<GL::TypeGL<uint64_t, 2>>(),
-                                        std::make_unique<GL::TypeGL<uint64_t, 3>>(),
-                                        std::make_unique<GL::TypeGL<uint64_t, 4>>(),
-                                        std::make_unique<GL::TypeGL<int64_t, 1>>(),
-                                        std::make_unique<GL::TypeGL<int64_t, 2>>(),
-                                        std::make_unique<GL::TypeGL<int64_t, 3>>(),
-                                        std::make_unique<GL::TypeGL<int64_t, 4>>(),
-                                        std::make_unique<GL::TypeGL<float, 6>>(),
-                                        std::make_unique<GL::TypeGL<double, 6>>()};
+const std::array<TypeGLSLUqPtr, static_cast<uint32_t>(BufferAttrType::kCOUNT)>
+    BaseBufferLayout::attr_type_info = {std::make_unique<TypeGLSL<uint32_t, 1>>(),
+                                        std::make_unique<TypeGLSL<uint32_t, 2>>(),
+                                        std::make_unique<TypeGLSL<uint32_t, 3>>(),
+                                        std::make_unique<TypeGLSL<uint32_t, 4>>(),
+                                        std::make_unique<TypeGLSL<int32_t, 1>>(),
+                                        std::make_unique<TypeGLSL<int32_t, 2>>(),
+                                        std::make_unique<TypeGLSL<int32_t, 3>>(),
+                                        std::make_unique<TypeGLSL<int32_t, 4>>(),
+                                        std::make_unique<TypeGLSL<float, 1>>(),
+                                        std::make_unique<TypeGLSL<float, 2>>(),
+                                        std::make_unique<TypeGLSL<float, 3>>(),
+                                        std::make_unique<TypeGLSL<float, 4>>(),
+                                        std::make_unique<TypeGLSL<double, 1>>(),
+                                        std::make_unique<TypeGLSL<double, 2>>(),
+                                        std::make_unique<TypeGLSL<double, 3>>(),
+                                        std::make_unique<TypeGLSL<double, 4>>(),
+                                        std::make_unique<TypeGLSL<uint64_t, 1>>(),
+                                        std::make_unique<TypeGLSL<uint64_t, 2>>(),
+                                        std::make_unique<TypeGLSL<uint64_t, 3>>(),
+                                        std::make_unique<TypeGLSL<uint64_t, 4>>(),
+                                        std::make_unique<TypeGLSL<int64_t, 1>>(),
+                                        std::make_unique<TypeGLSL<int64_t, 2>>(),
+                                        std::make_unique<TypeGLSL<int64_t, 3>>(),
+                                        std::make_unique<TypeGLSL<int64_t, 4>>(),
+                                        std::make_unique<TypeGLSL<float, 6>>(),
+                                        std::make_unique<TypeGLSL<double, 6>>()};
 
 BufferAttrType BaseBufferLayout::getBufferAttrType(const uint32_t a,
                                                    const uint32_t num_components) {
@@ -154,19 +154,19 @@ bool BaseBufferLayout::hasAttribute(const std::string& attr_name) const {
   return (name_lookup.find(attr_name) != name_lookup.end());
 }
 
-GL::TypeGLShPtr BaseBufferLayout::getAttributeTypeGL(const std::string& attr_name) const {
+TypeGLSLShPtr BaseBufferLayout::getAttributeTypeGLSL(const std::string& attr_name) const {
   const BufferAttrMap_by_name& name_lookup = attr_map_.get<name>();
   BufferAttrMap_by_name::iterator itr;
 
   RUNTIME_EX_ASSERT((itr = name_lookup.find(attr_name)) != name_lookup.end(),
-                    "BaseBufferLayout::getAttributeTypeGL(): attribute " + attr_name +
+                    "BaseBufferLayout::getAttributeTypeGLSL(): attribute " + attr_name +
                         " does not exist in layout.");
 
   return itr->type_info->clone();
 }
 
 BufferAttrType BaseBufferLayout::getAttributeType(const std::string& attr_name) const {
-  // TODO(croot): consolidate this code and the one in getAttributeTypeGL()
+  // TODO(croot): consolidate this code and the one in getAttributeTypeGLSL()
   // into a single getBufferAttrInfo func or something.
   const BufferAttrMap_by_name& name_lookup = attr_map_.get<name>();
   BufferAttrMap_by_name::iterator itr;
@@ -246,7 +246,7 @@ void InterleavedBufferLayout::bindToShader(BindAttributeLambda bind_attribute,
                                            const std::string& shader_attr,
                                            const uint32_t num_instances_for_attr) const {
   GLuint attr_location;
-  GL::BaseTypeGL* attr_type_gl;
+  BaseTypeGLSL* attr_type_gl;
 
   if (!attr.length()) {
     BufferAttrMap::iterator itr;
@@ -301,7 +301,7 @@ void SequentialBufferLayout::bindToShader(BindAttributeLambda bind_attribute,
                                           const std::string& shader_attr,
                                           const uint32_t num_instances_for_attr) const {
   GLuint attr_location;
-  GL::BaseTypeGL* attr_type_gl;
+  BaseTypeGLSL* attr_type_gl;
   uint64_t offset = offset_bytes;
   auto num_verts = used_bytes / item_byte_size_;
 

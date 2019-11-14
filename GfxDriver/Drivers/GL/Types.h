@@ -17,9 +17,5 @@ using GLResourceManagerUqPtr = std::unique_ptr<GLResourceManager>;
 class GLProfiler;
 using GLProfilerShPtr = std::shared_ptr<GLProfiler>;
 
-struct BaseTypeGL;
-using TypeGLUqPtr = std::unique_ptr<BaseTypeGL>;
-using TypeGLShPtr = std::shared_ptr<BaseTypeGL>;
-
 }  // namespace GL
 }  // namespace GfxDriver

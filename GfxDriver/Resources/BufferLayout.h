@@ -7,9 +7,9 @@
 #include <boost/multi_index/random_access_index.hpp>
 #include <boost/multi_index_container.hpp>
 
-#include "GfxDriver/Drivers/GL/TypeGL.h"
 #include "GfxDriver/Drivers/GL/Types.h"
 #include "GfxDriver/RenderError.h"
+#include "GfxDriver/TypeGLSL.h"
 #include "GfxDriver/Types.h"
 
 namespace GfxDriver {
@@ -17,7 +17,7 @@ namespace GfxDriver {
 struct BufferAttrInfo {
   std::string name;
   BufferAttrType type;
-  GL::BaseTypeGL* type_info;
+  BaseTypeGLSL* type_info;
   uint64_t stride;
   uint64_t offset;
 
@@ -29,7 +29,7 @@ struct BufferAttrInfo {
       , offset(other.offset) {}
   BufferAttrInfo(const std::string& name,
                  BufferAttrType type,
-                 GL::BaseTypeGL* type_info,
+                 BaseTypeGLSL* type_info,
                  uint64_t stride,
                  uint64_t offset)
       : name(name), type(type), type_info(type_info), stride(stride), offset(offset) {}
@@ -55,7 +55,7 @@ class BaseBufferLayout {
 
   bool hasAttribute(const std::string& attr_name) const;
 
-  GL::TypeGLShPtr getAttributeTypeGL(const std::string& attr_name) const;
+  TypeGLSLShPtr getAttributeTypeGLSL(const std::string& attr_name) const;
 
   BufferAttrType getAttributeType(const std::string& attr_name) const;
 
@@ -71,7 +71,7 @@ class BaseBufferLayout {
     return !operator==(layout);
   }
 
-  using BindAttributeLambda = std::function<void(GfxDriver::GL::BaseTypeGL* attr,
+  using BindAttributeLambda = std::function<void(GfxDriver::BaseTypeGLSL* attr,
                                                  uint32_t location,
                                                  uint64_t stride,
                                                  uint64_t offset,
@@ -108,7 +108,7 @@ class BaseBufferLayout {
   BufferAttrMap attr_map_;
   uint64_t item_byte_size_;
 
-  static const std::array<GL::TypeGLUqPtr, static_cast<uint32_t>(BufferAttrType::kCOUNT)>
+  static const std::array<TypeGLSLUqPtr, static_cast<uint32_t>(BufferAttrType::kCOUNT)>
       attr_type_info;
   static BufferAttrType getBufferAttrType(const uint32_t a,
                                           const uint32_t num_components = 1);

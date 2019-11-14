@@ -75,13 +75,13 @@ class BaseScale : public JSONRefObject {
   // called by RenderProperty.
   QueryDataType getPrimaryDomainDataType() const;
 
-  // When getOrig == false, returns the TypeGL to use. In cases with an override type
+  // When getOrig == false, returns the TypeGLSL to use. In cases with an override type
   // (e.g. uint for string data), it returns the override type.
   // This flag exists due to external callers that expected the non-override return,
   // particularly in RenderProperty.
   // FIXME(scb): continue cleaning up external callers so getOrig is not required.
-  const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL(bool getOrig = true) const;
-  const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL(bool getOrig = true) const;
+  const ::GfxDriver::TypeGLSLShPtr& getDomainTypeGLSL(bool getOrig = true) const;
+  const ::GfxDriver::TypeGLSLShPtr& getRangeTypeGLSL(bool getOrig = true) const;
 
   // DomainRangeData accessors
   const BaseScaleDomainRangeData* getDomainData(const bool getOrig = false) const;
@@ -165,8 +165,8 @@ class BaseScale : public JSONRefObject {
 
   // TODO(croot): somehow consolidate all the types and use typeid() or the like
   // to handle type-ness.
-  ::GfxDriver::GL::TypeGLShPtr _domainTypeGL;
-  ::GfxDriver::GL::TypeGLShPtr _rangeTypeGL;
+  ::GfxDriver::TypeGLSLShPtr _domainTypeGLSL;
+  ::GfxDriver::TypeGLSLShPtr _rangeTypeGLSL;
 
   ScaleDRChangedFlags _drChangedFlags;
   bool _accumulatorChanged;

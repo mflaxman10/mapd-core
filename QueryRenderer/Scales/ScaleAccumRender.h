@@ -82,7 +82,7 @@ class ScaleAccumRender {
   //
   // Percent Accumulation
   //
-  ::GfxDriver::GL::TypeGLShPtr getPercentTypeGL() const;
+  ::GfxDriver::TypeGLSLShPtr getPercentTypeGLSL() const;
   const AnyDataType* getPercentCategoryVal() const;
   const AnyDataType* getPercentMargin() const;
 

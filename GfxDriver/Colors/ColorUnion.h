@@ -1,16 +1,11 @@
-#ifndef GFXDRIVER_COLORS_COLORUNION_H_
-#define GFXDRIVER_COLORS_COLORUNION_H_
+#pragma once
 
-#include "ColorHCL.h"
-#include "ColorHSL.h"
-#include "ColorLAB.h"
-#include "ColorRGBA.h"
-
-#include "../RenderError.h"
-
-#ifdef MAPDGL
-#include "../Drivers/GL/TypeGL.h"
-#endif  // MAPDGL
+#include "GfxDriver/Colors/ColorHCL.h"
+#include "GfxDriver/Colors/ColorHSL.h"
+#include "GfxDriver/Colors/ColorLAB.h"
+#include "GfxDriver/Colors/ColorRGBA.h"
+#include "GfxDriver/RenderError.h"
+#include "GfxDriver/TypeGLSL.h"
 
 namespace GfxDriver {
 
@@ -113,27 +108,18 @@ class ColorUnion {
   static bool isValidPackedType(const ColorType colorType);
   static std::vector<std::string> getPackedColorPrefixes();
 
-#ifdef MAPDGL
-  bool isValidTypeGL(const ::GfxDriver::GL::TypeGLShPtr& typeGL);
+  bool isValidTypeGLSL(const ::GfxDriver::TypeGLSLShPtr& typeGL);
 
-  static bool isPackedTypeGL(const ::GfxDriver::GL::TypeGLShPtr& typeGL) {
-    return ColorRGBA::isPackedTypeGL(typeGL);
-  }
-
-  static ::GfxDriver::GL::TypeGL<float, 4> getTypeGL() {
-    return ::GfxDriver::GL::TypeGL<float, 4>();
-  }
-  static ::GfxDriver::GL::TypeGLShPtr getTypeGLPtr() {
-    return ::GfxDriver::GL::TypeGLShPtr(new ::GfxDriver::GL::TypeGL<float, 4>());
+  static bool isPackedTypeGLSL(const ::GfxDriver::TypeGLSLShPtr& typeGL) {
+    return ColorRGBA::isPackedTypeGLSL(typeGL);
   }
 
-  static ::GfxDriver::GL::TypeGL<uint32_t, 1> getPackedTypeGL() {
-    return ::GfxDriver::GL::TypeGL<uint32_t, 1>();
+  static ::GfxDriver::TypeGLSL<float, 4> getTypeGLSL() {
+    return ::GfxDriver::TypeGLSL<float, 4>();
   }
-  static ::GfxDriver::GL::TypeGLShPtr getPackedTypeGLPtr() {
-    return ::GfxDriver::GL::TypeGLShPtr(new ::GfxDriver::GL::TypeGL<uint32_t, 1>());
+  static ::GfxDriver::TypeGLSLShPtr getTypeGLSLPtr() {
+    return ::GfxDriver::TypeGLSLShPtr(new ::GfxDriver::TypeGLSL<float, 4>());
   }
-#endif  // MAPDGL
 
  private:
   ColorType _tag;
@@ -142,5 +128,3 @@ class ColorUnion {
 };
 
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_COLORS_COLORUNION_H_

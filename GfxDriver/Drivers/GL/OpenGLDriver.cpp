@@ -9,9 +9,9 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Drivers/GL/MapDGL.h"
-#include "GfxDriver/Drivers/GL/TypeGL.h"
 #include "GfxDriver/Drivers/GL/Types.h"
 #include "GfxDriver/Drivers/GL/egl/EglPlatform.h"
+#include "GfxDriver/TypeGLSL.h"
 #include "Shared/scope.h"
 
 using namespace gl;

@@ -99,7 +99,7 @@ void ShaderBlockLayout::addAttribute(const std::string& attr_name,
                         " already exists in the layout.");
 
   int enum_val = static_cast<int>(type);
-  GL::BaseTypeGL* typeGL = attr_type_info[enum_val].get();
+  BaseTypeGLSL* typeGL = attr_type_info[enum_val].get();
 
   // TODO(croot): there's a lot to do to make this fully functional,
   // i.e. supporting matrices and structs, and arrays of all types
@@ -237,7 +237,7 @@ std::string ShaderBlockLayout::buildShaderBlockCode(
 
     rtn += "layout(std140) uniform " + block_name + " {\n";
     for (auto& attr_info : attr_map_) {
-      rtn += "  " + attr_info.type_info->glslTypeString() + " " + attr_info.name + ";\n";
+      rtn += "  " + attr_info.type_info->declString() + " " + attr_info.name + ";\n";
     }
     rtn += "}";
 
@@ -256,7 +256,7 @@ std::string ShaderBlockLayout::buildShaderBlockCode(
 
     rtn = "struct " + block_name + "Type {\n";
     for (auto& attr_info : attr_map_) {
-      rtn += "  " + attr_info.type_info->glslTypeString() + " " + attr_info.name + ";\n";
+      rtn += "  " + attr_info.type_info->declString() + " " + attr_info.name + ";\n";
     }
     rtn += "};\n";
 

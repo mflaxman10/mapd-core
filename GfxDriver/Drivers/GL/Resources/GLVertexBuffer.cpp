@@ -69,7 +69,7 @@ void GLVertexBuffer::_bindToShaderInternal(const Shader& activeShader,
 
   MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, resource_handle_));
 
-  auto bind_attribute = [](GfxDriver::GL::BaseTypeGL* attr,
+  auto bind_attribute = [](GfxDriver::BaseTypeGLSL* attr,
                            uint32_t location,
                            uint64_t stride,
                            uint64_t offset,

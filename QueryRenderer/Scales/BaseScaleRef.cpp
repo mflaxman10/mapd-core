@@ -24,14 +24,14 @@ const std::string& BaseScaleRef::getNameRef() {
   return _scalePtr->getNameRef();
 }
 
-const ::GfxDriver::GL::TypeGLShPtr& BaseScaleRef::getDomainTypeGL() {
+const ::GfxDriver::TypeGLSLShPtr& BaseScaleRef::getDomainTypeGLSL() {
   _verifyScalePointer();
-  return _scalePtr->getDomainTypeGL(false);
+  return _scalePtr->getDomainTypeGLSL(false);
 }
 
-const ::GfxDriver::GL::TypeGLShPtr& BaseScaleRef::getRangeTypeGL() {
+const ::GfxDriver::TypeGLSLShPtr& BaseScaleRef::getRangeTypeGLSL() {
   _verifyScalePointer();
-  return _scalePtr->getRangeTypeGL(false);
+  return _scalePtr->getRangeTypeGLSL(false);
 }
 
 std::string BaseScaleRef::getDomainGLSLTypeName(const std::string& extraSuffix) {

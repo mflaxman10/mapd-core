@@ -133,8 +133,8 @@ class BuilderImpl : public ShaderManager::Builder {
 
   void setAttributeType(const std::string& name, bool isUniform) final;
   void setPropertyInOutTypes(const std::string& propName,
-                             const GL::BaseTypeGL& inType,
-                             const GL::BaseTypeGL& outType) final;
+                             const BaseTypeGLSL& inType,
+                             const BaseTypeGLSL& outType) final;
 
   void insertBeforeFunction(std::string searchStr, std::string newStr) final;
   void replaceFunctionCall(std::string origSig, std::string newSig) final;
@@ -243,15 +243,15 @@ void BuilderImpl::setAttributeType(const std::string& name, bool isUniform) {
 }
 
 void BuilderImpl::setPropertyInOutTypes(const std::string& propName,
-                                        const ::GfxDriver::GL::BaseTypeGL& inType,
-                                        const ::GfxDriver::GL::BaseTypeGL& outType) {
+                                        const ::GfxDriver::BaseTypeGLSL& inType,
+                                        const ::GfxDriver::BaseTypeGLSL& outType) {
   std::string in_name("inT" + propName);
-  replaceFirstTag(in_name + "Type", inType.glslTypeString());
-  replaceFirstTag(in_name + "Enum", inType.glEnumString());
+  replaceFirstTag(in_name + "Type", inType.declString());
+  replaceFirstTag(in_name + "Enum", inType.enumString());
 
   std::string out_name = ("outT" + propName);
-  replaceFirstTag(out_name + "Type", outType.glslTypeString());
-  replaceFirstTag(out_name + "Enum", outType.glEnumString());
+  replaceFirstTag(out_name + "Type", outType.declString());
+  replaceFirstTag(out_name + "Enum", outType.enumString());
 }
 
 void BuilderImpl::insertBeforeFunction(std::string searchStr, std::string newStr) {

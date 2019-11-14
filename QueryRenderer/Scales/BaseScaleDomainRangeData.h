@@ -35,7 +35,7 @@ class BaseScaleDomainRangeData {
   //
   virtual uint32_t size() const = 0;  // TODO(scb): 32-bits enough?
   QueryDataType getType() const { return _dataType; }
-  virtual const ::GfxDriver::GL::TypeGLShPtr& getTypeGL() = 0;
+  virtual const ::GfxDriver::TypeGLSLShPtr& getTypeGLSL() = 0;
   virtual const std::type_info& getTypeInfo() const = 0;
 
   virtual rapidjson::Value toJSON(

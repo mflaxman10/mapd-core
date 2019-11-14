@@ -31,7 +31,7 @@ void XformOp::validateNumericGLType(const QueryDataTableShPtr& inDataPtr,
             attrType == BufferAttrType::kFloat || attrType == BufferAttrType::kDouble ||
             attrType == BufferAttrType::kUint64 || attrType == BufferAttrType::kInt64,
         "Input \"" + inputinfo.attrName + "\" is of type " +
-            ::GfxDriver::to_string_enum(attrType) +
+            ::GfxDriver::to_string_gl_enum(attrType) +
             ". Only numeric types are currently supported as generic gl inputs for "
             "transform operator " +
             to_string(currop->getOpType()) + ".");

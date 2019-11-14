@@ -341,23 +341,21 @@ std::vector<std::string> ColorUnion::getPackedColorPrefixes() {
   return colorPrefixes;
 }
 
-#ifdef MAPDGL
-bool ColorUnion::isValidTypeGL(const ::GfxDriver::GL::TypeGLShPtr& typeGL) {
+bool ColorUnion::isValidTypeGLSL(const ::GfxDriver::TypeGLSLShPtr& typeGL) {
   switch (_tag) {
     case ColorType::RGBA:
-      return ColorRGBA::isValidTypeGL(typeGL);
+      return ColorRGBA::isValidTypeGLSL(typeGL);
     case ColorType::HSL:
-      return ColorHSL::isValidTypeGL(typeGL);
+      return ColorHSL::isValidTypeGLSL(typeGL);
     case ColorType::LAB:
-      return ColorLAB::isValidTypeGL(typeGL);
+      return ColorLAB::isValidTypeGLSL(typeGL);
     case ColorType::HCL:
-      return ColorHCL::isValidTypeGL(typeGL);
+      return ColorHCL::isValidTypeGLSL(typeGL);
     case ColorType::INVALID:
       CHECK(_tag == ColorType::INVALID);
   }
 
   return false;
 }
-#endif  // MAPDGL
 
 }  // namespace GfxDriver

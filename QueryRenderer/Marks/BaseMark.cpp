@@ -1424,7 +1424,7 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
   for (const auto& prop : props) {
     for (auto& builder : builders) {
       builder->setPropertyInOutTypes(
-          prop->getName(), *prop->getInTypeGL(), *prop->getOutTypeGL());
+          prop->getName(), *prop->getInTypeGLSL(), *prop->getOutTypeGLSL());
     }
   }
 
@@ -1568,8 +1568,9 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
       std::string domainType = scaleRefPtr->getDomainGLSLTypeName(suffix);
       const std::string funcName = scaleRefPtr->getScaleGLSLFuncName(suffix);
 
-      if ((!is_decimal && *prop->getInTypeGL() != *scaleRefPtr->getDomainTypeGL()) ||
-          (is_decimal && *prop->getDecimalTypeGL() != *scaleRefPtr->getDomainTypeGL())) {
+      if ((!is_decimal && *prop->getInTypeGLSL() != *scaleRefPtr->getDomainTypeGLSL()) ||
+          (is_decimal &&
+           *prop->getDecimalTypeGLSL() != *scaleRefPtr->getDomainTypeGLSL())) {
         prop_writer = std::make_unique<CastWriter>(std::move(prop_writer), domainType);
       }
 

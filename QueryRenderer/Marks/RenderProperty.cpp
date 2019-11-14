@@ -16,8 +16,8 @@
 namespace QueryRenderer {
 
 using ::GfxDriver::ColorUnion;
+using ::GfxDriver::TypeGLSLShPtr;
 using ::GfxDriver::GL::GLShader;
-using ::GfxDriver::GL::TypeGLShPtr;
 
 BaseRenderProperty::~BaseRenderProperty() {
   _unsubscribeFromDataEvent();
@@ -307,12 +307,12 @@ std::string BaseRenderProperty::getInGLSLType() const {
                     std::string(*this) + " getInGLSLType(): input type for \"" + _name +
                         "\" is uninitialized.");
 
-  return _inType->glslTypeString();
+  return _inType->declString();
 }
 
-const ::GfxDriver::GL::TypeGLShPtr& BaseRenderProperty::getInTypeGL() const {
+const ::GfxDriver::TypeGLSLShPtr& BaseRenderProperty::getInTypeGLSL() const {
   RUNTIME_EX_ASSERT(_inType != nullptr,
-                    std::string(*this) + " getInTypeGL(): input type for \"" + _name +
+                    std::string(*this) + " getInTypeGLSL(): input type for \"" + _name +
                         "\" is uninitialized.");
 
   return _inType;
@@ -320,9 +320,9 @@ const ::GfxDriver::GL::TypeGLShPtr& BaseRenderProperty::getInTypeGL() const {
 
 std::string BaseRenderProperty::getOutGLSLType() const {
   if (_scaleConfigPtr) {
-    return _scaleConfigPtr->getRangeTypeGL()->glslTypeString();
+    return _scaleConfigPtr->getRangeTypeGLSL()->declString();
   } else if (_scalePtr) {
-    return _scalePtr->getRangeTypeGL()->glslTypeString();
+    return _scalePtr->getRangeTypeGLSL()->declString();
   }
 
   RUNTIME_EX_ASSERT(_outType != nullptr,
@@ -330,18 +330,18 @@ std::string BaseRenderProperty::getOutGLSLType() const {
                         " getOutGLSLType(): output type for mark property \"" + _name +
                         "\" is uninitialized.");
 
-  return (_outType->glslTypeString());
+  return (_outType->declString());
 }
 
-const ::GfxDriver::GL::TypeGLShPtr& BaseRenderProperty::getOutTypeGL() const {
+const ::GfxDriver::TypeGLSLShPtr& BaseRenderProperty::getOutTypeGLSL() const {
   if (_scaleConfigPtr) {
-    return _scaleConfigPtr->getRangeTypeGL();
+    return _scaleConfigPtr->getRangeTypeGLSL();
   } else if (_scalePtr) {
-    return _scalePtr->getRangeTypeGL();
+    return _scalePtr->getRangeTypeGLSL();
   }
 
   RUNTIME_EX_ASSERT(_outType != nullptr,
-                    std::string(*this) + " getOutTypeGL(): input type for \"" + _name +
+                    std::string(*this) + " getOutTypeGLSL(): input type for \"" + _name +
                         "\" is uninitialized.");
 
   return _outType;
@@ -684,13 +684,13 @@ RenderProperty<ColorUnion, 1>::RenderProperty(BaseMark* prntMark,
     , _mult()
     , _offset() {
   _resetValue();
-  _inType = ColorUnion::getTypeGLPtr();
-  _outType = ColorUnion::getTypeGLPtr();
+  _inType = ColorUnion::getTypeGLSLPtr();
+  _outType = ColorUnion::getTypeGLSLPtr();
 }
 
 template <>
-::GfxDriver::GL::TypeGLShPtr RenderProperty<ColorUnion, 1>::_createDefaultType() const {
-  return ColorUnion::getTypeGLPtr();
+::GfxDriver::TypeGLSLShPtr RenderProperty<ColorUnion, 1>::_createDefaultType() const {
+  return ColorUnion::getTypeGLSLPtr();
 }
 
 template <>
@@ -719,27 +719,27 @@ void RenderProperty<ColorUnion, 1>::bindUniformToRenderer(
     const std::string& uniformAttrName) const {
   if (_inType) {
     if (_vboInitType == VboInitType::FROM_SCALEREF) {
-      if (dynamic_cast<::GfxDriver::GL::TypeGL<int, 1>*>(_inType.get())) {
+      if (dynamic_cast<::GfxDriver::TypeGLSL<int, 1>*>(_inType.get())) {
         activeMaterial.setUniformAttribute<int>(uniformAttrName,
                                                 _uniformVal.getVal<int>());
-      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<unsigned int, 1>*>(_inType.get())) {
+      } else if (dynamic_cast<::GfxDriver::TypeGLSL<unsigned int, 1>*>(_inType.get())) {
         activeMaterial.setUniformAttribute<unsigned int>(
             uniformAttrName, _uniformVal.getVal<unsigned int>());
-      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<float, 1>*>(_inType.get())) {
+      } else if (dynamic_cast<::GfxDriver::TypeGLSL<float, 1>*>(_inType.get())) {
         activeMaterial.setUniformAttribute<float>(uniformAttrName,
                                                   _uniformVal.getVal<float>());
-      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<double, 1>*>(_inType.get())) {
+      } else if (dynamic_cast<::GfxDriver::TypeGLSL<double, 1>*>(_inType.get())) {
         activeMaterial.setUniformAttribute<double>(uniformAttrName,
                                                    _uniformVal.getVal<double>());
-      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<int64_t, 1>*>(_inType.get())) {
+      } else if (dynamic_cast<::GfxDriver::TypeGLSL<int64_t, 1>*>(_inType.get())) {
         activeMaterial.setUniformAttribute<int64_t>(uniformAttrName,
                                                     _uniformVal.getVal<int64_t>());
-      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<uint64_t, 1>*>(_inType.get())) {
+      } else if (dynamic_cast<::GfxDriver::TypeGLSL<uint64_t, 1>*>(_inType.get())) {
         activeMaterial.setUniformAttribute<uint64_t>(uniformAttrName,
                                                      _uniformVal.getVal<uint64_t>());
       } else {
         CHECK(false) << "Unsupported type: " << _uniformVal.getType() << " "
-                     << _inType->glslTypeString();
+                     << _inType->declString();
       }
     } else {
       activeMaterial.setUniformAttribute<std::array<float, 4>>(
@@ -805,7 +805,7 @@ void ColorRenderProperty::_initFromJSONObj(const JSONLocation& obj_loc) {
     } else if (_vboInitType == VboInitType::FROM_DATAREF) {
       bool isPackedType = false;
       if (_inType) {
-        isPackedType = ColorUnion::isPackedTypeGL(_inType);
+        isPackedType = ColorUnion::isPackedTypeGLSL(_inType);
       } else {
         auto layout = getDataLayoutForAttribute(_dataPtr, _vboAttrName);
         if (layout) {
@@ -918,9 +918,9 @@ void RenderProperty<::GfxDriver::ColorUnion, 1>::_updateScalePtr(
       // FIXME(scb): accum renderer should handle this logic
       if (scaleAccumulation && accumRender &&
           accumRender->getType() == AccumulatorType::kPct) {
-        inTypeToUse = accumRender->getPercentTypeGL();
+        inTypeToUse = accumRender->getPercentTypeGLSL();
       } else {
-        inTypeToUse = scalePtr->getDomainTypeGL();
+        inTypeToUse = scalePtr->getDomainTypeGLSL();
       }
       CHECK(inTypeToUse);
       if (_inType != inTypeToUse && (*_inType) != (*inTypeToUse)) {
@@ -952,26 +952,25 @@ void RenderProperty<::GfxDriver::ColorUnion, 1>::_updateScalePtr(
 
     if (isDecimal()) {
       _scaleConfigPtr = createColorScaleRef<double>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::GfxDriver::GL::TypeGL<unsigned int, 1>*>(
-                   inTypeToUse.get())) {
+    } else if (dynamic_cast<::GfxDriver::TypeGLSL<unsigned int, 1>*>(inTypeToUse.get())) {
       _scaleConfigPtr =
           createColorScaleRef<unsigned int>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::GfxDriver::GL::TypeGL<int, 1>*>(inTypeToUse.get())) {
+    } else if (dynamic_cast<::GfxDriver::TypeGLSL<int, 1>*>(inTypeToUse.get())) {
       _scaleConfigPtr = createColorScaleRef<int>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::GfxDriver::GL::TypeGL<float, 1>*>(inTypeToUse.get())) {
+    } else if (dynamic_cast<::GfxDriver::TypeGLSL<float, 1>*>(inTypeToUse.get())) {
       _scaleConfigPtr = createColorScaleRef<float>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::GfxDriver::GL::TypeGL<double, 1>*>(inTypeToUse.get())) {
+    } else if (dynamic_cast<::GfxDriver::TypeGLSL<double, 1>*>(inTypeToUse.get())) {
       _scaleConfigPtr = createColorScaleRef<double>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::GfxDriver::GL::TypeGL<int64_t, 1>*>(inTypeToUse.get())) {
+    } else if (dynamic_cast<::GfxDriver::TypeGLSL<int64_t, 1>*>(inTypeToUse.get())) {
       _scaleConfigPtr = createColorScaleRef<int64_t>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::GfxDriver::GL::TypeGL<uint64_t, 1>*>(inTypeToUse.get())) {
+    } else if (dynamic_cast<::GfxDriver::TypeGLSL<uint64_t, 1>*>(inTypeToUse.get())) {
       _scaleConfigPtr = createColorScaleRef<uint64_t>(colorType, _ctx, scalePtr, this);
     } else {
       RUNTIME_EX_ASSERT(scaleDensityPctAccumulation,
                         std::string(*this) + ": Scale domain with shader type \"" +
-                            scalePtr->getDomainTypeGL()->glslTypeString() +
+                            scalePtr->getDomainTypeGLSL()->declString() +
                             "\" and data with shader type \"" +
-                            inTypeToUse->glslTypeString() +
+                            inTypeToUse->declString() +
                             "\" are not supported to work together.");
 
       switch (scalePtr->getDomainDataType()) {
@@ -1003,9 +1002,9 @@ void RenderProperty<::GfxDriver::ColorUnion, 1>::_updateScalePtr(
 
 template <>
 bool RenderProperty<ColorUnion, 1>::_validateInType(
-    const ::GfxDriver::GL::TypeGLShPtr& type) {
+    const ::GfxDriver::TypeGLSLShPtr& type) {
   auto& uniformColor = _uniformVal.getColorRef<ColorUnion>();
-  return uniformColor.isValidTypeGL(type);
+  return uniformColor.isValidTypeGLSL(type);
 }
 
 template <>
@@ -1096,7 +1095,7 @@ bool ColorRenderProperty::isColorPacked() const {
     return false;
   }
   CHECK(_inType);
-  return ColorUnion::isPackedTypeGL(_inType);
+  return ColorUnion::isPackedTypeGLSL(_inType);
 }
 
 bool ColorRenderProperty::hasAccumulator() const {

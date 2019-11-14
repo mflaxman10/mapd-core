@@ -1,9 +1,9 @@
 #ifndef GFXDRIVER_GL_RESOURCES_GLBLOCKBUFFER_H_
 #define GFXDRIVER_GL_RESOURCES_GLBLOCKBUFFER_H_
 
-#include "../TypeGL.h"
 #include "GLLayoutBuffer.h"
 #include "GfxDriver/Resources/ShaderBlockLayout.h"
+#include "GfxDriver/TypeGLSL.h"
 #include "Types.h"
 
 namespace GfxDriver {

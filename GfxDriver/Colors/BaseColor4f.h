@@ -2,16 +2,10 @@
 
 #include <regex>
 
-#include <glbinding/gl/enum.h>
-
 #include "GfxDriver/Colors/Types.h"
 #include "GfxDriver/Colors/Utils.h"
-
 #include "GfxDriver/RenderError.h"
-
-#ifdef MAPDGL
-#include "GfxDriver/Drivers/GL/TypeGL.h"
-#endif  // MAPDGL
+#include "GfxDriver/TypeGLSL.h"
 
 namespace GfxDriver {
 
@@ -38,17 +32,13 @@ template <class C0Validator = ColorValidators::PassThruValidation<float>,
           class C2Validator = ColorValidators::PassThruValidation<float>>
 class BaseColor4f : BaseOpacityValidator {
  public:
-#ifdef MAPDGL
-  static bool isValidTypeGL(const GL::TypeGLShPtr& typeGL, bool floatArrayOnly = false) {
+  static bool isValidTypeGLSL(const TypeGLSLShPtr& typeGL, bool floatArrayOnly = false) {
     CHECK(typeGL);
     return typeGL->attrType() == BufferAttrType::kVec4f;
   }
 
-  static GL::TypeGL<float, 4> getTypeGL() { return GL::TypeGL<float, 4>(); }
-  static GL::TypeGLShPtr getTypeGLPtr() {
-    return std::make_shared<GL::TypeGL<float, 4>>();
-  }
-#endif  // MAPDGL
+  static TypeGLSL<float, 4> getTypeGLSL() { return TypeGLSL<float, 4>(); }
+  static TypeGLSLShPtr getTypeGLSLPtr() { return std::make_shared<TypeGLSL<float, 4>>(); }
 
  protected:
   BaseColor4f() : _colorArray({{0, 0, 0, 1}}) {}
@@ -170,8 +160,7 @@ template <class C0ConvertToFloatChannel,
 class BaseColorPacked4f : public BaseOpacityConvertToFloat,
                           public BaseColor4f<C0Validator, C1Validator, C2Validator> {
  public:
-#ifdef MAPDGL
-  static bool isValidTypeGL(const GL::TypeGLShPtr& typeGL) {
+  static bool isValidTypeGLSL(const TypeGLSLShPtr& typeGL) {
     CHECK(typeGL);
     auto attr_type = typeGL->attrType();
     return attr_type == BufferAttrType::kVec4f || attr_type == BufferAttrType::kInt ||
@@ -179,18 +168,12 @@ class BaseColorPacked4f : public BaseOpacityConvertToFloat,
            attr_type == BufferAttrType::kUint64;
   }
 
-  static bool isPackedTypeGL(const GL::TypeGLShPtr& typeGL) {
+  static bool isPackedTypeGLSL(const TypeGLSLShPtr& typeGL) {
     CHECK(typeGL);
     auto attr_type = typeGL->attrType();
     return attr_type == BufferAttrType::kInt || attr_type == BufferAttrType::kUint ||
            attr_type == BufferAttrType::kInt64 || attr_type == BufferAttrType::kUint64;
   }
-
-  static GL::TypeGL<uint32_t, 1> getPackedTypeGL() { return GL::TypeGL<uint32_t, 1>(); }
-  static GL::TypeGLShPtr getPackedTypeGLPtr() {
-    return std::make_shared<GL::TypeGL<uint32_t, 1>>();
-  }
-#endif  // MAPDGL
 
  protected:
   BaseColorPacked4f() : BaseColor4f<C0Validator, C1Validator, C2Validator>() {}

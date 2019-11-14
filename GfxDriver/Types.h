@@ -7,6 +7,10 @@
 
 namespace GfxDriver {
 
+struct BaseTypeGLSL;
+using TypeGLSLUqPtr = std::unique_ptr<BaseTypeGLSL>;
+using TypeGLSLShPtr = std::shared_ptr<BaseTypeGLSL>;
+
 class DriverInstance;
 using DriverInstanceUqPtr = std::unique_ptr<DriverInstance>;
 

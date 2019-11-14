@@ -70,11 +70,11 @@ class BaseRenderProperty {
 
   std::string getInGLSLName() const { return "inT" + _name; }
   std::string getInGLSLType() const;
-  const ::GfxDriver::GL::TypeGLShPtr& getInTypeGL() const;
+  const ::GfxDriver::TypeGLSLShPtr& getInTypeGLSL() const;
 
   std::string getOutGLSLName() const { return "outT" + _name; }
   std::string getOutGLSLType() const;
-  const ::GfxDriver::GL::TypeGLShPtr& getOutTypeGL() const;
+  const ::GfxDriver::TypeGLSLShPtr& getOutTypeGLSL() const;
 
   bool hasVboPtr() const;
   bool hasVboPtr(const GpuId& gpuId) const;
@@ -84,8 +84,8 @@ class BaseRenderProperty {
 
   bool isDecimal() const { return _decimalExpScale != 0; }
 
-  ::GfxDriver::GL::TypeGLShPtr getDecimalTypeGL() const {
-    return std::make_shared<::GfxDriver::GL::TypeGL<double, 1>>();
+  ::GfxDriver::TypeGLSLShPtr getDecimalTypeGLSL() const {
+    return std::make_shared<::GfxDriver::TypeGLSL<double, 1>>();
   }
 
   bool isUndefined() const { return !_inType && !_outType; }
@@ -175,8 +175,8 @@ class BaseRenderProperty {
 
   QueryRendererContext& _ctx;
 
-  ::GfxDriver::GL::TypeGLShPtr _inType;
-  ::GfxDriver::GL::TypeGLShPtr _outType;
+  ::GfxDriver::TypeGLSLShPtr _inType;
+  ::GfxDriver::TypeGLSLShPtr _outType;
 
   ScaleRefShPtr _scaleConfigPtr;
   ScaleShPtr _scalePtr;
@@ -206,9 +206,9 @@ class BaseRenderProperty {
                                  const RefObjShPtr& refObjPtr) = 0;
   virtual void _updateScalePtr(const ScaleShPtr& scalePtr);
 
-  virtual ::GfxDriver::GL::TypeGLShPtr _createDefaultType() const = 0;
-  virtual bool _validateInType(const ::GfxDriver::GL::TypeGLShPtr& type) = 0;
-  virtual bool _validateOutType(const ::GfxDriver::GL::TypeGLShPtr& type) = 0;
+  virtual ::GfxDriver::TypeGLSLShPtr _createDefaultType() const = 0;
+  virtual bool _validateInType(const ::GfxDriver::TypeGLSLShPtr& type) = 0;
+  virtual bool _validateOutType(const ::GfxDriver::TypeGLSLShPtr& type) = 0;
 
   virtual void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
   void _clearFieldPath();
@@ -275,8 +275,8 @@ class RenderProperty : public BaseRenderProperty {
       , _mult()
       , _offset() {
     _resetValue();
-    _inType = std::make_shared<::GfxDriver::GL::TypeGL<T, numComponents>>();
-    _outType = std::make_shared<::GfxDriver::GL::TypeGL<T, numComponents>>();
+    _inType = std::make_shared<::GfxDriver::TypeGLSL<T, numComponents>>();
+    _outType = std::make_shared<::GfxDriver::TypeGLSL<T, numComponents>>();
   }
 
   ~RenderProperty() override {}
@@ -307,31 +307,30 @@ class RenderProperty : public BaseRenderProperty {
                              const std::string& uniformAttrName) const override {
     if (_inType) {
       if (_vboInitType == VboInitType::FROM_SCALEREF) {
-        if (dynamic_cast<::GfxDriver::GL::TypeGL<int, 1>*>(_inType.get())) {
+        if (dynamic_cast<::GfxDriver::TypeGLSL<int, 1>*>(_inType.get())) {
           activeMaterial.setUniformAttribute<int>(uniformAttrName,
                                                   _uniformVal.getVal<int>());
-        } else if (dynamic_cast<::GfxDriver::GL::TypeGL<unsigned int, 1>*>(
-                       _inType.get())) {
+        } else if (dynamic_cast<::GfxDriver::TypeGLSL<unsigned int, 1>*>(_inType.get())) {
           activeMaterial.setUniformAttribute<unsigned int>(
               uniformAttrName, _uniformVal.getVal<unsigned int>());
-        } else if (dynamic_cast<::GfxDriver::GL::TypeGL<float, 1>*>(_inType.get())) {
+        } else if (dynamic_cast<::GfxDriver::TypeGLSL<float, 1>*>(_inType.get())) {
           activeMaterial.setUniformAttribute<float>(uniformAttrName,
                                                     _uniformVal.getVal<float>());
-        } else if (dynamic_cast<::GfxDriver::GL::TypeGL<double, 1>*>(_inType.get())) {
+        } else if (dynamic_cast<::GfxDriver::TypeGLSL<double, 1>*>(_inType.get())) {
           activeMaterial.setUniformAttribute<double>(uniformAttrName,
                                                      _uniformVal.getVal<double>());
-        } else if (dynamic_cast<::GfxDriver::GL::TypeGL<int64_t, 1>*>(_inType.get())) {
+        } else if (dynamic_cast<::GfxDriver::TypeGLSL<int64_t, 1>*>(_inType.get())) {
           activeMaterial.setUniformAttribute<int64_t>(uniformAttrName,
                                                       _uniformVal.getVal<int64_t>());
-        } else if (dynamic_cast<::GfxDriver::GL::TypeGL<uint64_t, 1>*>(_inType.get())) {
+        } else if (dynamic_cast<::GfxDriver::TypeGLSL<uint64_t, 1>*>(_inType.get())) {
           activeMaterial.setUniformAttribute<uint64_t>(uniformAttrName,
                                                        _uniformVal.getVal<uint64_t>());
         } else {
           CHECK(false) << "Unsupported type: " << _uniformVal.getType() << " "
-                       << _inType->glslTypeString();
+                       << _inType->declString();
         }
       } else {
-        auto checkptr = dynamic_cast<::GfxDriver::GL::TypeGL<T, 1>*>(_inType.get());
+        auto checkptr = dynamic_cast<::GfxDriver::TypeGLSL<T, 1>*>(_inType.get());
         CHECK(checkptr);
         activeMaterial.setUniformAttribute<T>(uniformAttrName, _uniformVal.getVal<T>());
       }
@@ -346,8 +345,8 @@ class RenderProperty : public BaseRenderProperty {
  protected:
   AnyDataType _uniformVal;
 
-  ::GfxDriver::GL::TypeGLShPtr _createDefaultType() const final {
-    return std::make_shared<::GfxDriver::GL::TypeGL<T, numComponents>>();
+  ::GfxDriver::TypeGLSLShPtr _createDefaultType() const final {
+    return std::make_shared<::GfxDriver::TypeGLSL<T, numComponents>>();
   }
 
  private:
@@ -411,9 +410,9 @@ class RenderProperty : public BaseRenderProperty {
       if (_vboInitType != VboInitType::FROM_DATAREF) {
         // FIXME(scb): accum renderer should handle this logic
         if (scaleAccumulation && accumType == AccumulatorType::kPct) {
-          inTypeToUse = accumRender->getPercentTypeGL();
+          inTypeToUse = accumRender->getPercentTypeGLSL();
         } else {
-          inTypeToUse = scalePtr->getDomainTypeGL();
+          inTypeToUse = scalePtr->getDomainTypeGLSL();
         }
         CHECK(inTypeToUse);
         if (_inType != inTypeToUse && (*_inType) != (*inTypeToUse)) {
@@ -428,19 +427,19 @@ class RenderProperty : public BaseRenderProperty {
 
       if (isDecimal()) {
         _scaleConfigPtr = std::make_shared<ScaleRef<double, T>>(_ctx, scalePtr, this);
-      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<unsigned int, 1>*>(
+      } else if (dynamic_cast<::GfxDriver::TypeGLSL<unsigned int, 1>*>(
                      inTypeToUse.get())) {
         _scaleConfigPtr =
             std::make_shared<ScaleRef<unsigned int, T>>(_ctx, scalePtr, this);
-      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<int, 1>*>(inTypeToUse.get())) {
+      } else if (dynamic_cast<::GfxDriver::TypeGLSL<int, 1>*>(inTypeToUse.get())) {
         _scaleConfigPtr = std::make_shared<ScaleRef<int, T>>(_ctx, scalePtr, this);
-      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<float, 1>*>(inTypeToUse.get())) {
+      } else if (dynamic_cast<::GfxDriver::TypeGLSL<float, 1>*>(inTypeToUse.get())) {
         _scaleConfigPtr = std::make_shared<ScaleRef<float, T>>(_ctx, scalePtr, this);
-      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<double, 1>*>(inTypeToUse.get())) {
+      } else if (dynamic_cast<::GfxDriver::TypeGLSL<double, 1>*>(inTypeToUse.get())) {
         _scaleConfigPtr = std::make_shared<ScaleRef<double, T>>(_ctx, scalePtr, this);
-      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<int64_t, 1>*>(inTypeToUse.get())) {
+      } else if (dynamic_cast<::GfxDriver::TypeGLSL<int64_t, 1>*>(inTypeToUse.get())) {
         _scaleConfigPtr = std::make_shared<ScaleRef<int64_t, T>>(_ctx, scalePtr, this);
-      } else if (dynamic_cast<::GfxDriver::GL::TypeGL<uint64_t, 1>*>(inTypeToUse.get())) {
+      } else if (dynamic_cast<::GfxDriver::TypeGLSL<uint64_t, 1>*>(inTypeToUse.get())) {
         _scaleConfigPtr = std::make_shared<ScaleRef<uint64_t, T>>(_ctx, scalePtr, this);
       } else {
         const bool scaleDensityPctAccumulation =
@@ -448,9 +447,9 @@ class RenderProperty : public BaseRenderProperty {
                                    accumType == AccumulatorType::kPct));
         RUNTIME_EX_ASSERT(scaleDensityPctAccumulation,
                           std::string(*this) + ": Scale domain with shader type \"" +
-                              scalePtr->getDomainTypeGL()->glslTypeString() +
+                              scalePtr->getDomainTypeGLSL()->declString() +
                               "\" and data with shader type \"" +
-                              inTypeToUse->glslTypeString() +
+                              inTypeToUse->declString() +
                               "\" are not supported to work together.");
 
         switch (scalePtr->getDomainDataType()) {
@@ -581,7 +580,7 @@ class RenderProperty : public BaseRenderProperty {
                           _name + "\".");
 
     auto layout = getDataLayoutForAttribute(_dataPtr, _vboAttrName);
-    auto vboType = bufToUse->getAttributeTypeGL(_vboAttrName, layout);
+    auto vboType = bufToUse->getAttributeTypeGLSL(_vboAttrName, layout);
     auto typeToUse = vboType;
     auto prevIsDecimal = isDecimal();
 
@@ -593,13 +592,13 @@ class RenderProperty : public BaseRenderProperty {
       // in/out types match the vbo
       RUNTIME_EX_ASSERT(_validateInType(vboType),
                         std::string(*this) + ": The vertex buffer type " +
-                            (vboType ? vboType->glslTypeString() : "\"null\"") +
+                            (vboType ? vboType->declString() : "\"null\"") +
                             " is not a valid input type for the mark property \"" +
                             _name + ".");
       typeToUse = _createDefaultType();
     } else {
       if (layout && layout->isDecimalAttr(_vboAttrName)) {
-        typeToUse = std::make_shared<::GfxDriver::GL::TypeGL<double, 1>>();
+        typeToUse = std::make_shared<::GfxDriver::TypeGLSL<double, 1>>();
 
         // NOTE: decimal types are only determined via data buffers.
         _decimalExpScale = layout->getDecimalExp(_vboAttrName);
@@ -621,20 +620,18 @@ class RenderProperty : public BaseRenderProperty {
     return std::make_pair(inchanged, outchanged);
   }
 
-  bool _validateInType(const ::GfxDriver::GL::TypeGLShPtr& type) override {
+  bool _validateInType(const ::GfxDriver::TypeGLSLShPtr& type) override {
     auto typeToUse = (_outType ? _outType : _createDefaultType());
-    CHECK(type && typeToUse) << "comparing type: "
-                             << (type ? type->glslTypeString() : "null") << " = "
-                             << (typeToUse ? typeToUse->glslTypeString() : "null")
+    CHECK(type && typeToUse) << "comparing type: " << (type ? type->declString() : "null")
+                             << " = " << (typeToUse ? typeToUse->declString() : "null")
                              << " for " << _name << " property";
     return (*typeToUse) == (*type);
   }
 
-  bool _validateOutType(const ::GfxDriver::GL::TypeGLShPtr& type) override {
-    CHECK(type && _inType) << "comparing type: "
-                           << (type ? type->glslTypeString() : "null") << " = "
-                           << (_inType ? _inType->glslTypeString() : "null") << " for "
-                           << _name << " property";
+  bool _validateOutType(const ::GfxDriver::TypeGLSLShPtr& type) override {
+    CHECK(type && _inType) << "comparing type: " << (type ? type->declString() : "null")
+                           << " = " << (_inType ? _inType->declString() : "null")
+                           << " for " << _name << " property";
 
     if (_flexibleType) {
       return (*type) == (*_inType);
@@ -713,7 +710,7 @@ void RenderProperty<::GfxDriver::ColorUnion, 1>::_updateScalePtr(
     const ScaleShPtr& scalePtr);
 
 template <>
-::GfxDriver::GL::TypeGLShPtr
+::GfxDriver::TypeGLSLShPtr
 RenderProperty<::GfxDriver::ColorUnion, 1>::_createDefaultType() const;
 
 template <>
@@ -721,7 +718,7 @@ void RenderProperty<::GfxDriver::ColorUnion, 1>::_resetValue();
 
 template <>
 bool RenderProperty<::GfxDriver::ColorUnion, 1>::_validateInType(
-    const ::GfxDriver::GL::TypeGLShPtr& type);
+    const ::GfxDriver::TypeGLSLShPtr& type);
 
 template <>
 void RenderProperty<::GfxDriver::ColorUnion, 1>::_validateScale();
@@ -774,7 +771,7 @@ class KeyRenderProperty : public RenderProperty<int64_t> {
                                 resetOnEmptyDataUpdate) {}
 
  private:
-  bool _validateInType(const ::GfxDriver::GL::TypeGLShPtr& type) final {
+  bool _validateInType(const ::GfxDriver::TypeGLSLShPtr& type) final {
     // NOTE(adb): The key property can be either int64_t or int32_t depending on whether
     // the underlying graphics hardware supports 64-bit integers as vertex buffer
     // attributes. Here, we simply ensure that the glsl types match, as an int64_t key

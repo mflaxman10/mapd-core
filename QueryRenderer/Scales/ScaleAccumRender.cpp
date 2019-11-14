@@ -29,35 +29,35 @@ using ::GfxDriver::ShaderManager;
 using ::GfxDriver::ShaderStage;
 using ::GfxDriver::Texture2d;
 using ::GfxDriver::Texture2dArray;
+using ::GfxDriver::TypeGLSLShPtr;
 using ::GfxDriver::GL::OpenGLContext;
-using ::GfxDriver::GL::TypeGLShPtr;
 
-TypeGLShPtr _getPercentTypeGL(const AnyDataType* pctCatValPtr) {
+TypeGLSLShPtr _getPercentTypeGLSL(const AnyDataType* pctCatValPtr) {
   if (pctCatValPtr) {
     switch (pctCatValPtr->getType()) {
       case QueryDataType::UINT:
         return TypeToQueryDataTypeSelector<
-            QueryDataTypeSelector<QueryDataType::UINT>::type>::getTypeGLPtr();
+            QueryDataTypeSelector<QueryDataType::UINT>::type>::getTypeGLSLPtr();
         break;
       case QueryDataType::INT:
         return TypeToQueryDataTypeSelector<
-            QueryDataTypeSelector<QueryDataType::INT>::type>::getTypeGLPtr();
+            QueryDataTypeSelector<QueryDataType::INT>::type>::getTypeGLSLPtr();
         break;
       case QueryDataType::FLOAT:
         return TypeToQueryDataTypeSelector<
-            QueryDataTypeSelector<QueryDataType::FLOAT>::type>::getTypeGLPtr();
+            QueryDataTypeSelector<QueryDataType::FLOAT>::type>::getTypeGLSLPtr();
         break;
       case QueryDataType::DOUBLE:
         return TypeToQueryDataTypeSelector<
-            QueryDataTypeSelector<QueryDataType::DOUBLE>::type>::getTypeGLPtr();
+            QueryDataTypeSelector<QueryDataType::DOUBLE>::type>::getTypeGLSLPtr();
         break;
       case QueryDataType::UINT64:
         return TypeToQueryDataTypeSelector<
-            QueryDataTypeSelector<QueryDataType::UINT64>::type>::getTypeGLPtr();
+            QueryDataTypeSelector<QueryDataType::UINT64>::type>::getTypeGLSLPtr();
         break;
       case QueryDataType::INT64:
         return TypeToQueryDataTypeSelector<
-            QueryDataTypeSelector<QueryDataType::INT64>::type>::getTypeGLPtr();
+            QueryDataTypeSelector<QueryDataType::INT64>::type>::getTypeGLSLPtr();
         break;
       default:
         THROW_RUNTIME_EX("A percent accumulation scale with a category value of type " +
@@ -103,9 +103,9 @@ ScaleShaderUpdateFlags ScaleAccumRender::updateScaleShaderBuilder(
     CHECK(pct_cat_val_ptr && (!pct_margin_val_ptr || (pct_cat_val_ptr->getType() ==
                                                       pct_margin_val_ptr->getType())));
 
-    auto type_gl = _getPercentTypeGL(pct_cat_val_ptr);
-    builder.replaceFirstTag("domainType", type_gl->glslTypeString());
-    builder.replaceAllTags("domainTypeEnum", type_gl->glEnumString());
+    auto type_gl = _getPercentTypeGLSL(pct_cat_val_ptr);
+    builder.replaceFirstTag("domainType", type_gl->declString());
+    builder.replaceAllTags("domainTypeEnum", type_gl->enumString());
     rtn |= (ScaleShaderUpdateFlags::kDomain | ScaleShaderUpdateFlags::kNumDomains |
             ScaleShaderUpdateFlags::kNumRanges);
   }
@@ -473,8 +473,8 @@ void ScaleAccumRender::toJSON(rapidjson::Value& obj,
 //
 // PctAccum
 //
-TypeGLShPtr ScaleAccumRender::getPercentTypeGL() const {
-  return _getPercentTypeGL(_pctCatValPtr.get());
+TypeGLSLShPtr ScaleAccumRender::getPercentTypeGLSL() const {
+  return _getPercentTypeGLSL(_pctCatValPtr.get());
 }
 const AnyDataType* ScaleAccumRender::getPercentCategoryVal() const {
   return _pctCatValPtr.get();

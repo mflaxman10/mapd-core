@@ -49,12 +49,12 @@ bool GLLayoutManagerBuffer::hasAttribute(const std::string& attrName,
       ->hasAttribute(attrName);
 }
 
-TypeGLShPtr GLLayoutManagerBuffer::getAttributeTypeGL(
+TypeGLSLShPtr GLLayoutManagerBuffer::getAttributeTypeGLSL(
     const std::string& attrName,
     const BufferLayoutShPtr& layoutPtr) const {
   return _getBufferLayoutToUse(layoutPtr,
                                "Cannot get GL attribute type for " + attrName + ". ")
-      ->getAttributeTypeGL(attrName);
+      ->getAttributeTypeGLSL(attrName);
 }
 
 BufferAttrType GLLayoutManagerBuffer::getAttributeType(

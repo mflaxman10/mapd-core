@@ -4,7 +4,7 @@
 
 #include <boost/noncopyable.hpp>
 
-#include "GfxDriver/Drivers/GL/TypeGL.h"
+#include "GfxDriver/TypeGLSL.h"
 #include "Types.h"
 
 namespace GfxDriver {
@@ -115,8 +115,8 @@ class ShaderManager : boost::noncopyable {
     // Replace "Type" and "Enum" tags appropriately for both the input and output
     // properties of a Scale.
     virtual void setPropertyInOutTypes(const std::string& propName,
-                                       const GL::BaseTypeGL& inType,
-                                       const GL::BaseTypeGL& outType) = 0;
+                                       const BaseTypeGLSL& inType,
+                                       const BaseTypeGLSL& outType) = 0;
 
     // Insert "newStr" before function declaration "funcDecl". (eg) Used to inject the
     // projection UBO above the projection functions.

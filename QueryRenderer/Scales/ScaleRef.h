@@ -124,22 +124,22 @@ class ScaleRef : public BaseScaleRef {
     return _scalePtr->getRangeDataType();
   }
 
-  const ::GfxDriver::GL::TypeGLShPtr& getDomainTypeGL() const override {
+  const ::GfxDriver::TypeGLSLShPtr& getDomainTypeGLSL() const override {
     _verifyScalePointer();
     if (_coercedDomainData) {
-      return _coercedDomainData->getTypeGL();
+      return _coercedDomainData->getTypeGLSL();
     }
 
-    return _scalePtr->getDomainTypeGL(false);
+    return _scalePtr->getDomainTypeGLSL(false);
   }
 
-  const ::GfxDriver::GL::TypeGLShPtr& getRangeTypeGL() const override {
+  const ::GfxDriver::TypeGLSLShPtr& getRangeTypeGLSL() const override {
     _verifyScalePointer();
     if (_coercedRangeData) {
-      return _coercedRangeData->getTypeGL();
+      return _coercedRangeData->getTypeGLSL();
     }
 
-    return _scalePtr->getRangeTypeGL(false);
+    return _scalePtr->getRangeTypeGLSL(false);
   }
 
   std::string getGLSLCode(const std::string& extraSuffix) const override {

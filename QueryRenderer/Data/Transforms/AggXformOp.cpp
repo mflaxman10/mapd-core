@@ -39,19 +39,17 @@ void validateDataLayoutForThrust(const AggOp* currOp,
       if (attrinfo.offset % bytesz != 0) {
         throw std::runtime_error(
             "An invalid alignment of the data buffer containing the attribute \"" + attr +
-            "\" exists. The attribute's GL type is: " +
-            attrinfo.type_info->glslTypeString() + " which has a byte size of " +
-            std::to_string(bytesz) + " which does not align with its offset " +
-            std::to_string(attrinfo.offset) +
+            "\" exists. The attribute's GL type is: " + attrinfo.type_info->declString() +
+            " which has a byte size of " + std::to_string(bytesz) +
+            " which does not align with its offset " + std::to_string(attrinfo.offset) +
             " in the buffer. The offset must be divisible by the attribute's byte size.");
       }
 
       if (stride % bytesz != 0) {
         throw std::runtime_error(
             "An invalid alignment of the data buffer containing the attribute \"" + attr +
-            "\" exists. The attribute's GL type is: " +
-            attrinfo.type_info->glslTypeString() + " which has a byte size of " +
-            std::to_string(bytesz) +
+            "\" exists. The attribute's GL type is: " + attrinfo.type_info->declString() +
+            " which has a byte size of " + std::to_string(bytesz) +
             " which does not align with the stride: " + std::to_string(stride) +
             ". The stride must be divisible by the attribute's byte size.");
       }
@@ -68,7 +66,7 @@ void validateDataLayoutForThrust(const AggOp* currOp,
             throw std::runtime_error(
                 "An invalid alignment of the data buffer containing the attribute \"" +
                 attr + "\" exists. The attribute's GL type is: " +
-                attrinfo.type_info->glslTypeString() + " which has a byte size of " +
+                attrinfo.type_info->declString() + " which has a byte size of " +
                 std::to_string(bytesz) + " but it does not align with the attribute \"" +
                 info.name + "\" which has an offset of " + std::to_string(info.offset) +
                 " and a component byte size of " +
@@ -79,8 +77,8 @@ void validateDataLayoutForThrust(const AggOp* currOp,
         } else if (bytediff < bytesz) {
           CHECK_EQ((bytesz < numbytes ? numbytes % bytesz : bytesz % numbytes), 0u)
               << "Invalid layout: " << attrinfo.name << ": "
-              << attrinfo.type_info->glslTypeString() << ", " << info.name << ": "
-              << info.type_info->glslTypeString();
+              << attrinfo.type_info->declString() << ", " << info.name << ": "
+              << info.type_info->declString();
         }
 
         startoffset += ((info.offset + numbytes - startoffset) / bytesz) * bytesz;
@@ -93,7 +91,7 @@ void validateDataLayoutForThrust(const AggOp* currOp,
           attrs.push_back(info.name);
         }
         CHECK(false) << "Invalid layout: " << attrinfo.name << ": "
-                     << attrinfo.type_info->glslTypeString() << ", "
+                     << attrinfo.type_info->declString() << ", "
                      << ::boost::algorithm::join(attrs, ", ");
       }
       break;

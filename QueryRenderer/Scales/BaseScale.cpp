@@ -26,12 +26,12 @@ void BaseScale::setScaleImpl(ScaleImplUqPtr scalePtr) {
 void BaseScale::setDomainData(ScaleDomainRangeDataUqPtr domainDataPtr) {
   _domainDataPtr = std::move(domainDataPtr);
   _domainDataPtr->setParentScale(this);
-  _domainTypeGL = _domainDataPtr->getTypeGL();
+  _domainTypeGLSL = _domainDataPtr->getTypeGLSL();
 }
 void BaseScale::setRangeData(ScaleDomainRangeDataUqPtr rangeDataPtr) {
   _rangeDataPtr = std::move(rangeDataPtr);
   _rangeDataPtr->setParentScale(this);
-  _rangeTypeGL = _rangeDataPtr->getTypeGL();
+  _rangeTypeGLSL = _rangeDataPtr->getTypeGLSL();
 }
 
 bool BaseScale::updateFromJSONObj(const JSONLocation& json_loc) {
@@ -142,24 +142,24 @@ QueryDataType BaseScale::getPrimaryDomainDataType() const {
   return getDomainDataType();
 }
 
-const ::GfxDriver::GL::TypeGLShPtr& BaseScale::getDomainTypeGL(bool getOrig) const {
+const ::GfxDriver::TypeGLSLShPtr& BaseScale::getDomainTypeGLSL(bool getOrig) const {
   RUNTIME_EX_ASSERT(
-      _domainTypeGL != nullptr,
-      std::string(*this) + " getDomainTypeGL(): the domain type is uninitialized.");
+      _domainTypeGLSL != nullptr,
+      std::string(*this) + " getDomainTypeGLSL(): the domain type is uninitialized.");
   if (!getOrig && _domainOverrideData.dataPtr) {
-    return _domainOverrideData.dataPtr->getTypeGL();
+    return _domainOverrideData.dataPtr->getTypeGLSL();
   }
-  return _domainTypeGL;
+  return _domainTypeGLSL;
 }
 
-const ::GfxDriver::GL::TypeGLShPtr& BaseScale::getRangeTypeGL(bool getOrig) const {
+const ::GfxDriver::TypeGLSLShPtr& BaseScale::getRangeTypeGLSL(bool getOrig) const {
   RUNTIME_EX_ASSERT(
-      _rangeTypeGL != nullptr,
-      std::string(*this) + " getRangeTypeGL(): the range type is uninitialized.");
+      _rangeTypeGLSL != nullptr,
+      std::string(*this) + " getRangeTypeGLSL(): the range type is uninitialized.");
   if (!getOrig && _rangeOverrideData) {
-    return _rangeOverrideData->getTypeGL();
+    return _rangeOverrideData->getTypeGLSL();
   }
-  return _rangeTypeGL;
+  return _rangeTypeGLSL;
 }
 
 bool BaseScale::hasDataRef() const {
@@ -436,22 +436,22 @@ std::string BaseScale::getGLSLCode(const BaseScaleRef* refPtr,
   if ((ScaleShaderUpdateFlags::kDomain & updated_flags) ==
       ScaleShaderUpdateFlags::kNone) {
     auto type_gl_to_use =
-        refPtr != nullptr ? refPtr->getDomainTypeGL() : getDomainTypeGL(false);
+        refPtr != nullptr ? refPtr->getDomainTypeGLSL() : getDomainTypeGLSL(false);
     CHECK(type_gl_to_use);
-    auto glsl_type = type_gl_to_use->glslTypeString();
+    auto glsl_type = type_gl_to_use->declString();
     sub_builder->replaceFirstTag("domainType", glsl_type);
-    sub_builder->replaceAllTags("domainTypeEnum", type_gl_to_use->glEnumString());
+    sub_builder->replaceAllTags("domainTypeEnum", type_gl_to_use->enumString());
   }
 
   if ((ScaleShaderUpdateFlags::kRange & updated_flags) == ScaleShaderUpdateFlags::kNone) {
     // NOTE(croot): not using the range override data here because it should
     // be the same type as the original range data
     auto type_gl_to_use =
-        refPtr != nullptr ? refPtr->getRangeTypeGL() : getRangeTypeGL(true);
+        refPtr != nullptr ? refPtr->getRangeTypeGLSL() : getRangeTypeGLSL(true);
     CHECK(type_gl_to_use);
-    auto glsl_type = type_gl_to_use->glslTypeString();
+    auto glsl_type = type_gl_to_use->declString();
     sub_builder->replaceFirstTag("rangeType", glsl_type);
-    sub_builder->replaceAllTags("rangeTypeEnum", type_gl_to_use->glEnumString());
+    sub_builder->replaceAllTags("rangeTypeEnum", type_gl_to_use->enumString());
   }
 
   if ((ScaleShaderUpdateFlags::kNumDomains & updated_flags) ==

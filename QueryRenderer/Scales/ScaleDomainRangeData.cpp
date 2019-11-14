@@ -7,7 +7,7 @@ using ::GfxDriver::ColorHSL;
 using ::GfxDriver::ColorLAB;
 using ::GfxDriver::ColorRGBA;
 using ::GfxDriver::ColorUnion;
-using ::GfxDriver::GL::TypeGLShPtr;
+using ::GfxDriver::TypeGLSLShPtr;
 
 namespace QueryRenderer {
 

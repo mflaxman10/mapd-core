@@ -556,7 +556,6 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
   const GfxDriver::GL::GLShaderStorageBuffer* ssbo = nullptr;
 
   const auto currEnableDepth = glContext->getAttr<bool>(GL_DEPTH_TEST);
-  const auto currClearDepth = glContext->getAttr<float>(GL_DEPTH_CLEAR_VALUE);
   const auto currDepthFunc = glContext->getAttr<GLenum>(GL_DEPTH_FUNC);
 
   ScopeGuard const restore_state = [&] {

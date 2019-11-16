@@ -24,7 +24,12 @@
 #include "Distributed/ee/Cluster.h"
 #endif
 
+#ifdef HAVE_THRIFT_THREADFACTORY
+#include <thrift/concurrency/ThreadFactory.h>
+#else
 #include <thrift/concurrency/PlatformThreadFactory.h>
+#endif
+
 #include <thrift/concurrency/ThreadManager.h>
 #include <thrift/protocol/TBinaryProtocol.h>
 #include <thrift/protocol/TJSONProtocol.h>

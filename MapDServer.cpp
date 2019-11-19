@@ -1678,17 +1678,15 @@ void MapDProgramOptions::overrideFrom(const Distributed::ClusterOptions& options
 
   if (host.getRole() == NodeRole::Aggregator) {
     http_port = options.aggregator.httpPort();
+    mapd_parameters.aggregator = true;
   }
 
-  if (host.getRole() == NodeRole::DbLeaf) {
-    db_leaves.clear();  // Old code has if statements for it
-  } else {
-    db_leaves = only_db_leaves(hosts);
-  }
-
+  db_leaves = only_db_leaves(hosts);
   g_leaf_count = db_leaves.size();
 
   if (host.getRole() == NodeRole::DbLeaf) {
+    db_leaves.clear();  // Old code has if statements for it
+
     CHECK(cluster_json.HasMember("leaves"));
     bool found = false;
     const rapidjson::Value& leaves = cluster_json["leaves"];
@@ -1710,7 +1708,6 @@ void MapDProgramOptions::overrideFrom(const Distributed::ClusterOptions& options
     CHECK(cluster_json.HasMember("aggregator"));
     base_path = cluster_json["aggregator"].GetObject()["data"].GetString();
   }
-
   g_cluster = true;  // Old code has if statements for it
   string_leaves = only_string_leaves(hosts);
 }

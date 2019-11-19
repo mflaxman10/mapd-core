@@ -17277,7 +17277,7 @@ void setup_session_50(boost::program_options::variables_map& vm,
 
     QR::init(BASE_PATH, string_servers, leaf_servers);
 
-    g_num_leafs = leaf_servers.size() > 0;
+    g_num_leafs = leaf_servers.size();
     g_aggregator = true;
     g_leaf_count = g_num_leafs;
   }

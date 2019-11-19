@@ -228,7 +228,7 @@ void ClusterTester::start_cluster(run_type cluster_index) {
   save_config(cluster_index, conf);
   bool active = (main == cluster_index);
   start_node(cluster_index, 0, active);
-  if (run_type::main == cluster_index) {
+  if (run_type::main == cluster_index && dynamic_) {
     // Make sure that this is bgger than,
     // It checks for a defefcts that kepts the socket open on startup failure
     // It prevented start of the node from then on

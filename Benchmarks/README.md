@@ -160,13 +160,20 @@ python ./run-benchmark.py -u user -p password -s mapd-server.example.com -n mapd
 
 Current list of data sources and availability:
 
-Dataset|Availability|Notes
----|---|---
-Flights|External|
-Taxis|External|Need to verify internal version matches public version
-Tutela|?|
-Tweets|Internal|
-TPC-H|External|Possibly some licensing issues around generator, but not generated data
+##### Internal
+
+Dataset|Source
+---|---
+Tutela|
+Tweets|
+
+##### External
+
+Dataset|Source
+---|---
+Flights|https://omnisci-benchmark-data-us-west-2.s3-us-west-2.amazonaws.com/flights.csv.tar.gz
+Taxis|https://tech.marksblogg.com/billion-nyc-taxi-rides-redshift.html
+TPC-H|http://www.tpc.org/tpch/
 
 #### Comparing results
 

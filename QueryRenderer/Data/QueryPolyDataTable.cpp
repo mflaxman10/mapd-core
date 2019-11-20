@@ -926,7 +926,8 @@ SqlQueryPolyDataTableJSON::SqlQueryPolyDataTableJSON(QueryRendererContext& ctx,
     : BaseQueryPolyDataTable(QueryDataTableType::SQLQUERY)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::POLYS)
     , _justInitialized(false)
-    , _queryTypeChanged(true) {
+    , _queryTypeChanged(true)
+    , _usesTmpBuffers(false) {
   _updateFromJSONObj(json_loc);
 }
 

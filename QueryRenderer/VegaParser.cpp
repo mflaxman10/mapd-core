@@ -160,7 +160,8 @@ void VegaParser::parseInternal(const std::string& jsonStr) {
                                     const JSONLocation& jsonLoc,
                                     const std::string& tableName,
                                     const QueryDataTableBaseType baseDataType,
-                                    const QueryDataTableType dataType) {
+                                    const QueryDataTableType dataType,
+                                    const bool force) {
           auto data_table = ctx_.getDataTable(tableName);
           if (!data_table) {
             data_table = createDataTable(jsonLoc, ctx_, tableName);
@@ -192,7 +193,7 @@ void VegaParser::parseInternal(const std::string& jsonStr) {
               auto data_table_json =
                   std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_table);
               CHECK(data_table_json);
-              if (data_table_json->updateFromJSONObj(jsonLoc)) {
+              if (data_table_json->updateFromJSONObj(jsonLoc, force)) {
                 data_events[static_cast<size_t>(RefEventType::UPDATE)].push_back(
                     data_table_json);
               }
@@ -204,6 +205,7 @@ void VegaParser::parseInternal(const std::string& jsonStr) {
         };
 
         for (size_t i = 0; i < data_loc.size(); ++i) {
+          bool force = false;
           const auto data_item_loc = data_loc[i];
 
           auto table_name = getDataTableNameFromJSONObj(data_item_loc);
@@ -219,8 +221,14 @@ void VegaParser::parseInternal(const std::string& jsonStr) {
 
           auto table_types = getDataTableTypesFromJSONObj(data_item_loc);
           if (table_types.second == QueryDataTableType::SOURCED) {
+            // Found a source data table. Source data tables have a direct dependency to
+            // another data table. We need to ensure that the dependency (the source) is
+            // properly created/updated before building the sourced table.
             auto sourced_table_name = getSourcedDataTableNameFromJSONObj(data_item_loc);
+
             if (visited_names.find(sourced_table_name) == visited_names.end()) {
+              // the source has not been visited yet. Iterate through the data tables to
+              // find it and then create/update it
               JSONLocation source_data_item_loc;
               size_t j = i + 1;
               for (; j < data_loc.size(); ++j) {
@@ -242,13 +250,30 @@ void VegaParser::parseInternal(const std::string& jsonStr) {
               build_data_table(source_data_item_loc,
                                sourced_table_name,
                                source_table_types.first,
-                               source_table_types.second);
+                               source_table_types.second,
+                               false);
               sourced_names.insert(sourced_table_name);
+            }
+
+            // if the dependency data table was updated/replaced, we need to force update
+            // the sourced data table so that the vega transforms are rebuilt even tho
+            // they might not have changed in the vega. We'll iterate through the
+            // to-be-fired data events looking for the dependency. If a replace/update
+            // event for the dependency is found, we'll force update the sourced table.
+            for (const auto& updated_tables : data_events) {
+              if (std::find_if(updated_tables.begin(),
+                               updated_tables.end(),
+                               [&sourced_table_name](const auto& data_table) {
+                                 return data_table->getName() == sourced_table_name;
+                               }) != updated_tables.end()) {
+                force = true;
+                break;
+              }
             }
           }
 
           build_data_table(
-              data_item_loc, table_name, table_types.first, table_types.second);
+              data_item_loc, table_name, table_types.first, table_types.second, force);
         }
 
         // now remove any unused tables that may be lingering around

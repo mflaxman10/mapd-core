@@ -14,7 +14,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
   QuerySourceDataTable(QueryRendererContext& ctx,
                        const std::string& name,
                        const JSONLocation& json_loc);
-  ~QuerySourceDataTable() override;
+  ~QuerySourceDataTable() override = default;
 
   bool hasData() const final;
   int numRows(const GpuId& gpuId) final;
@@ -103,20 +103,13 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
 
  private:
   QueryDataTableShPtr _dataPtr;
-  RefCallbackId _dataRefSubscriptionId;
   XformShPtr _xformPtr;
   rapidjson::Pointer _jsonSourcePath;
-  bool _justUpdated;
 
   bool _isInternalCacheUpToDate() final;
   void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;
   bool _initGpuResources(const GlobalRenderContext& globalContext) final;
 
-  void _unsubscribeFromDataEvent();
-  void _subscribeToDataEvent(const QueryDataTableShPtr& dataPtr);
-  void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
-
-  void _markForDeletion() final;
   void _markAggXformsDirtyAfterRenderStep() {
     CHECK(_xformPtr);
     _xformPtr->_markAggOpsDirtyAfterRenderStep(_name);
@@ -124,7 +117,6 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
 
   void _postJSONUpdate() final {
     _xformPtr->_clearNonPublicFacingOpDataAfterVegaUpdate();
-    _justUpdated = false;
   }
 
   friend class QueryRendererContext;

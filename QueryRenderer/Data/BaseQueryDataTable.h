@@ -64,7 +64,7 @@ class BaseQueryDataTableJSON : public JSONRefObject {
                          const JSONLocation& json_loc);
   ~BaseQueryDataTableJSON() override {}
 
-  bool updateFromJSONObj(const JSONLocation& json_loc);
+  bool updateFromJSONObj(const JSONLocation& json_loc, const bool force = false);
 
   virtual bool jsonNeedsUpdating() const { return false; }
 

@@ -17,14 +17,15 @@ BaseQueryDataTableJSON::BaseQueryDataTableJSON(QueryRendererContext& ctx,
                                                const JSONLocation& json_loc)
     : JSONRefObject(ctx, RefType::DATA, name, json_loc.getPathRef()) {}
 
-bool BaseQueryDataTableJSON::updateFromJSONObj(const JSONLocation& json_loc) {
+bool BaseQueryDataTableJSON::updateFromJSONObj(const JSONLocation& json_loc,
+                                               const bool force) {
   bool cacheUpToDate = true;
-  if (_ctx.isJSONCacheUpToDate(_jsonPath, json_loc) &&
+  if (!force && _ctx.isJSONCacheUpToDate(_jsonPath, json_loc) &&
       (cacheUpToDate = _isInternalCacheUpToDate())) {
     _jsonPath = json_loc.getPathRef();
     return false;
   }
-  _updateFromJSONObj(json_loc, !cacheUpToDate);
+  _updateFromJSONObj(json_loc, force || !cacheUpToDate);
   _jsonPath = json_loc.getPathRef();
 
   return true;
@@ -180,7 +181,7 @@ void BaseQueryDataTableSQLJSON::_compareLayoutsAndUpdateChangedFlags(
       (!orig_layout || !curr_layout || *orig_layout != *curr_layout)) {
     _layoutChangedFlags |= layout_change_type;
   } else {
-    _layoutChangedFlags &= layout_change_type;
+    _layoutChangedFlags &= ~layout_change_type;
   }
 }
 
@@ -225,6 +226,7 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
       _compareLayoutsAndUpdateChangedFlags(QDTLayoutChangedFlags::kVboContents,
                                            origVboLayout.get(),
                                            _vboQueryDataLayoutPtr.get());
+
       _compareLayoutsAndUpdateChangedFlags(QDTLayoutChangedFlags::kSsboContents,
                                            origSsboLayout.get(),
                                            _ssboQueryDataLayoutPtr.get());

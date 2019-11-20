@@ -26,25 +26,20 @@ class Etcd {
   // TODO Try to make these not-public, for now they can't be
   // because they are called via extern "C" functions that can't be made "friend"
   // It may not be doable because of cgo limitation
-  void onCurrentAggregatorThunk();
   void onMemberUpdatedThunk(const std::string& name,
                             const std::string& host_ip,
                             int port);
 
  protected:
-  virtual void onCurrentAggregator();
   virtual void onMemberUpdated(const LeafHostInfo& host_info) = 0;
 
   void init(const std::string& name,
             std::vector<LeafHostInfo>& nodes,
             const std::vector<std::string>& host_names);
 
-  bool start(const std::string& base_path,
-             const std::string& aggregator_name,
-             const std::string& host_ip);
+  bool start(const std::string& base_path, const std::string& host_ip);
   virtual ~Etcd();
 
-  bool currentAggregator() const;
   bool isEndpointRunning(const std::string& name);
   // Used during the startup to get updated member info
   std::string getCurrentMemberIp(const std::string& name);
@@ -54,8 +49,6 @@ class Etcd {
   void notifyMemberStarted();
   std::string name();
   std::string initialPeerUrlsmap();
-
-  volatile bool current_aggregator_ = false;
 
   std::string initial_peer_urlsmap_;
   std::string name_;
@@ -71,7 +64,6 @@ class Etcd {
   // Golang expect strings to be kept around, for keeping the ones passed to it
   std::string base_path_;
   std::string host_ip_;
-  std::string aggregator_name_;
   std::vector<LeafHostInfo> nodes_;
 };
 
@@ -107,9 +99,7 @@ class Cluster : protected Etcd {
   }
   virtual ~Cluster() { Cluster::instance_ = nullptr; }
 
-  bool waitForFailure(const std::string& base_path,
-                      const std::string& aggregator_name,
-                      const LeafHostInfo& host);
+  bool waitForFailure(const std::string& base_path, const LeafHostInfo& host);
 
   void updateNodes(std::vector<LeafHostInfo>& nodes);
 

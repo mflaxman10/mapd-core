@@ -1,7 +1,6 @@
 // The code that implements the new distributed functinality
 package main
 
-// extern void etcd_onLeader_thunk(void* self);
 // extern void etcd_onMemberUpdate_thunk(void* self, char *name, char *hostip_cstr, int port);
 import "C"
 
@@ -35,7 +34,6 @@ type CurrentMembers struct {
 type OmnisciEtcd struct {
 	etcdServer         *embed.Etcd
 	etcdCpp            unsafe.Pointer
-	leaderName         string
 	name               string
 	initialPeerUrlsmap string
 	currentMembers     CurrentMembers
@@ -163,20 +161,6 @@ func isEndpointRunning(name string,
 	return returns
 }
 
-func (that *OmnisciEtcd) findNextAggregator() types.ID {
-	var members = that.etcdServer.Server.Cluster().Members()
-	var aggregator *membership.Member
-
-	for _, m := range members {
-		if m.Name == that.leaderName {
-			aggregator = m
-			break
-		}
-	}
-	var returns = aggregator.ID
-	return returns
-}
-
 func (that *OmnisciEtcd) getCurrentMemberURL(name string) *url.URL {
 	var returns url.URL
 
@@ -197,42 +181,6 @@ func (that *OmnisciEtcd) getCurrentMemberURL(name string) *url.URL {
 	}
 
 	return &returns
-}
-
-func (that *OmnisciEtcd) resign() {
-	var nextID = that.findNextAggregator()
-	if nextID != that.etcdServer.Server.ID() {
-		var nextName = that.etcdServer.Server.Cluster().Member(nextID).Attributes.Name
-		log.Println("Asking to move the leader from ", that.name, " to ", nextName)
-		tm := omniSciEtcd.etcdServer.Server.Cfg.ReqTimeout()
-		ctx, cancel := context.WithTimeout(context.TODO(), tm)
-		err := omniSciEtcd.etcdServer.Server.MoveLeader(ctx, omniSciEtcd.etcdServer.Server.Lead(), uint64(nextID))
-		cancel()
-		log.Println("Got MoveLeader from ", that.name, " to ", nextName, ", ", err)
-	}
-}
-
-func (that *OmnisciEtcd) notifyOnLeader() {
-	var notified = false
-	for {
-		if that.etcdServer == nil {
-			break
-		}
-
-		if that.etcdServer.Server.ID() == that.etcdServer.Server.Leader() {
-			if that.leaderName == that.name {
-				if !notified {
-					notified = true
-					C.etcd_onLeader_thunk(that.etcdCpp)
-				}
-			} else { // Can't be the leader
-				that.resign()
-			}
-		} else {
-			notified = false
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
 }
 
 func (that *OmnisciEtcd) notifyOnMemberUpdate() {
@@ -445,7 +393,7 @@ func closeOnFailure(that *embed.Etcd) {
 
 func newEtcd(stateDir string, etcdCpp unsafe.Pointer,
 	name string, initialPeerUrlsmap string,
-	leaderName string, hostIP string,
+	hostIP string,
 	startupTimeout uint) error {
 	if omniSciEtcd.etcdServer != nil {
 		return errors.New("etcd is already running")
@@ -520,35 +468,22 @@ func newEtcd(stateDir string, etcdCpp unsafe.Pointer,
 		closeOnFailure(e)
 		return fmt.Errorf("Etcd failed to start in %d seconds", waitForStart)
 	}
-	leader := (leaderName == name)
 
-	omniSciEtcd = OmnisciEtcd{e, etcdCpp, leaderName, name,
+	omniSciEtcd = OmnisciEtcd{e, etcdCpp, name,
 		initialPeerUrlsmap, CurrentMembers{nil, e.Server.AppliedIndex()}, false}
-
-	if leader {
-		log.Println("Asking to Lead ", name)
-		tm := omniSciEtcd.etcdServer.Server.Cfg.ReqTimeout()
-		ctx, _ := context.WithTimeout(context.TODO(), tm)
-		serverIDUint64 := uint64(omniSciEtcd.etcdServer.Server.ID())
-		err := omniSciEtcd.etcdServer.Server.MoveLeader(ctx, omniSciEtcd.etcdServer.Server.Lead(), serverIDUint64)
-		if nil != err {
-			log.Println("Error to Lead", err)
-		}
-	}
 
 	return nil
 }
 
 //export etcd_start
-func etcd_start(basePath string, leaderName string, etcdCpp unsafe.Pointer,
+func etcd_start(basePath string, etcdCpp unsafe.Pointer,
 	name string,
 	initialPeerUrlsmap string, hostIP string, startupTimeout uint) bool {
 	var returns bool
 
-	var e = newEtcd(basePath, etcdCpp, name, initialPeerUrlsmap, leaderName, hostIP, startupTimeout)
+	var e = newEtcd(basePath, etcdCpp, name, initialPeerUrlsmap, hostIP, startupTimeout)
 
 	if nil == e {
-		go omniSciEtcd.notifyOnLeader()
 		go omniSciEtcd.notifyOnMemberUpdate()
 	} else {
 		log.Println("etcd did not start, ", name, "error, ", e)

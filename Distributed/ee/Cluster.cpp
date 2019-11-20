@@ -25,12 +25,6 @@
 
 namespace Distributed {
 
-extern "C" void etcd_onLeader_thunk(void* self_go) {
-  Distributed::Etcd* self = reinterpret_cast<Distributed::Etcd*>(self_go);
-  CHECK(self);
-  self->onCurrentAggregatorThunk();
-}
-
 extern "C" void etcd_onMemberUpdate_thunk(void* self_go,
                                           char* name_cstr,
                                           char* hostip_cstr,
@@ -40,10 +34,6 @@ extern "C" void etcd_onMemberUpdate_thunk(void* self_go,
   Distributed::Etcd* self = reinterpret_cast<Distributed::Etcd*>(self_go);
   CHECK(self);
   self->onMemberUpdatedThunk(name, hostip, etcd_port);
-}
-
-void Etcd::onCurrentAggregatorThunk() {
-  onCurrentAggregator();
 }
 
 void Etcd::onMemberUpdatedThunk(const std::string& name,
@@ -80,16 +70,6 @@ std::string etcd_to_std_string(char* go_str) {
 
 };  // namespace
 
-void Etcd::onCurrentAggregator() {
-  // This was geenrating exeptions and exit
-  // Due to boost log TLS not being set
-  // golanch code runs its thread and this causes problems
-  // The solution was not to make the Cluster a static variable.
-  // It is probably a defect much lower level
-  LOG(INFO) << "Became Aggregator";
-  current_aggregator_ = true;
-}
-
 void Etcd::onMemberUpdated(const LeafHostInfo& host_info) {
   LOG(INFO) << "Etcd::member_updated " << host_info.getNodeId() << " "
             << host_info.getHost() << ":" << host_info.getPort();
@@ -102,22 +82,17 @@ void Etcd::init(const std::string& name,
   initial_peer_urlsmap_ = createInitialUrlmap(nodes, host_names);
 }
 
-bool Etcd::start(const std::string& base_path,
-                 const std::string& aggregator_name,
-                 const std::string& host_ip) {
+bool Etcd::start(const std::string& base_path, const std::string& host_ip) {
   // Keep str's around that are passed to golang
   base_path_ = base_path;
   host_ip_ = host_ip;
-  aggregator_name_ = aggregator_name;
 
   GoString base_path_str = etcd_to_gostring(base_path_);
   GoString name_str = etcd_to_gostring(name_);
   GoString initial_peer_urlsmap_str = etcd_to_gostring(initial_peer_urlsmap_);
   GoString host_ip_str = etcd_to_gostring(host_ip_);
-  GoString aggregator_name_str = etcd_to_gostring(aggregator_name_);
 
   bool started = etcd_start(base_path_str,
-                            aggregator_name_str,
                             this,
                             name_str,
                             initial_peer_urlsmap_str,
@@ -132,10 +107,6 @@ Etcd::~Etcd() {
 
 void Etcd::notifyMemberStarted() {
   etcd__member_started();
-}
-
-bool Etcd::currentAggregator() const {
-  return current_aggregator_;
 }
 
 bool Etcd::isEndpointRunning(const std::string& name) {
@@ -248,9 +219,9 @@ void Cluster::start(std::string& base_path, std::vector<LeafHostInfo>& nodes) {
     std::string host_ip = getHostip(boost::asio::ip::host_name());
     host.setHost(host_ip);
 
-    started_ = Etcd::start(base_path, agg_host.getNodeId(), host.getHost());
+    started_ = Etcd::start(base_path, host.getHost());
     if (!started_) {
-      waitForFailure(base_path, agg_host.getNodeId(), host);
+      waitForFailure(base_path, host);
     };
 
     // Better fix will be provided via BE-4286, for now call sleep
@@ -346,14 +317,12 @@ const std::vector<LeafHostInfo>& Cluster::getNodes() {
   return (nodes_);
 }
 
-bool Cluster::waitForFailure(const std::string& base_path,
-                             const std::string& aggregator_name,
-                             const LeafHostInfo& host) {
+bool Cluster::waitForFailure(const std::string& base_path, const LeafHostInfo& host) {
   while (!started_) {
     LOG(INFO) << "Waiting to replace " << Etcd::name();
     std::this_thread::sleep_for(std::chrono::seconds(1));
     if (!Etcd::isEndpointRunning(name_)) {
-      started_ = Etcd::start(base_path, aggregator_name, host.getHost());
+      started_ = Etcd::start(base_path, host.getHost());
     };
   }
 

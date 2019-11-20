@@ -12,7 +12,6 @@
 // and will be linked in later. At some point
 // we'll redo how be build the all golang sources.
 
-extern "C" void etcd_onLeader_thunk(void* self) {}
 extern "C" void etcd_onMemberUpdate_thunk(void* self,
                                           char* member_name,
                                           char* hostip_cstr,

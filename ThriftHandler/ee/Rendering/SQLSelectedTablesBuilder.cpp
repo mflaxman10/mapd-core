@@ -21,11 +21,10 @@
  * Created on Feb 6, 2019, 10:30 AM
  */
 
-#include "Shared/Rendering/RenderQueryOptions.h"
-#ifdef HAVE_RENDERING
+#include "ThriftHandler/ee/Rendering/SQLSelectedTablesBuilder.h"
 
+#ifdef HAVE_RENDERING
 #include "QueryEngine/RelAlgExecutor.h"
-#include "SQLSelectedTablesBuilder.h"
 
 namespace QueryRenderer {
 

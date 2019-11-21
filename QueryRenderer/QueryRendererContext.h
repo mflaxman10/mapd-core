@@ -10,7 +10,7 @@
 #include "QueryRenderer/Data/Transforms/Enums.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Interface/AggDataTypes.h"
-#include "QueryRenderer/Interface/RenderQueryCallbackTypes.h"
+#include "QueryRenderer/Interface/RenderQueryExecutorInterface.h"
 #include "QueryRenderer/JSONRefObject.h"
 #include "QueryRenderer/Marks/Types.h"
 #include "QueryRenderer/Projections/Types.h"
@@ -99,17 +99,13 @@ class QueryRendererContext {
   //
   // QueryEngine / Executor
   //
-  Executor* getExecutor() const { return executor_; }
-  QueryParseCB getQueryParseFunc() const { return parse_func_; }
-  QueryExecCB getQueryExecutionFunc() const { return exec_func_; }
+  RenderQueryExecutorInterface* getQueryExecutor() const { return query_executor_.get(); }
   std::shared_ptr<RenderQueryExecuteTimer> getRenderTimer() const {
     return render_timer_;
   }
   int16_t getNodeIdx() const { return node_index_; }
 
-  void setQueryExecutionParams(Executor* executor,
-                               QueryParseCB parseFunc,
-                               QueryExecCB execFunc,
+  void setQueryExecutionParams(RenderQueryExecutorUqPtr query_executor,
                                std::shared_ptr<RenderQueryExecuteTimer>& renderTimer,
                                const int16_t node_idx = -1);
   void unsetQueryExecutionParams();
@@ -319,9 +315,7 @@ class QueryRendererContext {
   //
   // QueryEngine / Executor
   //
-  Executor* executor_;
-  QueryParseCB parse_func_;
-  QueryExecCB exec_func_;
+  RenderQueryExecutorUqPtr query_executor_;
   std::shared_ptr<RenderQueryExecuteTimer> render_timer_;
   int16_t node_index_;
 

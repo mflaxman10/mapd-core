@@ -353,7 +353,7 @@ XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(
   CHECK(dataResults[0]->isVector());
   auto ids = dataResults[0]->getVectorVal<int>();
 
-  const auto executor = prntXform->_ctx.getExecutor();
+  const auto executor = prntXform->_ctx.getQueryExecutor();
   CHECK(executor);
 
   return {evalResult.eval_finished,

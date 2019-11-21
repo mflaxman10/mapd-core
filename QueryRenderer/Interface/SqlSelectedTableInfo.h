@@ -94,8 +94,6 @@ struct PhysicalTableInfo : public SelectedTableInfo {
 using PhysicalTableInfoContainer = SelectedTableContainer<PhysicalTableInfo>;
 
 struct ViewTableInfo : public SelectedTableInfo {
-  using TargetEntries = std::vector<std::shared_ptr<Analyzer::TargetEntry>>;
-
   ViewTableInfo(const TableDescriptor& td,
                 std::unordered_set<std::string>&& target_tables,
                 TargetEntries&& target_columns);

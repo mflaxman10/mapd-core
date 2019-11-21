@@ -21,7 +21,7 @@
 #include "Shared/mapd_shared_mutex.h"
 
 #ifdef HAVE_RENDERING
-#include "QueryRenderer/Interface/RenderQueryCallbackTypes.h"
+#include "QueryRenderer/Interface/RenderQueryExecutorInterface.h"
 #include "QueryRenderer/Interface/RenderRequestInfo.h"
 #include "QueryRenderer/Interface/RenderSession.h"
 #endif
@@ -53,11 +53,9 @@ class LeafAggregator {
   QueryRenderer::RenderRequestInfo render(
       const std::string& vega_json,
       const std::string& nonce,
-      Executor* executor,
       QueryRenderer::QueryRenderManager* render_manager,
-      RenderInfo* render_info,
-      QueryRenderer::QueryParseCB query_parse_func,
-      QueryRenderer::QueryExecCB query_exec_func,
+      std::shared_ptr<const QueryRenderer::RenderSession> render_session,
+      QueryRenderer::RenderQueryExecutorUqPtr render_executor,
       const int compress_level = -1,
       const bool do_hit_test = false,
       const bool do_depth_test = false);

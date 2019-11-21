@@ -84,6 +84,8 @@ class MapDRenderHandler {
   }
 #endif
 
+  std::string parse_to_ra(const std::string& query_str, RenderInfo& render_info);
+
  private:
   MapDRenderHandler(MapDHandler* mapd_handler,
                     const size_t render_mem_bytes,
@@ -131,8 +133,6 @@ class MapDRenderHandler {
 
   void handle_ddl(Parser::DDLStmt*);
   void shutdown();
-
-  std::string parse_to_ra(const std::string& query_str, RenderInfo& render_info);
 
   std::mutex render_mutex_;
   MapDHandler* mapd_handler_;

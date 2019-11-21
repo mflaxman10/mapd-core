@@ -13,6 +13,7 @@
 #include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryEngine/ResultSet.h"
+#include "QueryRenderer/Interface/RenderSession.h"
 #include "Shared/Compressor.h"
 #include "Shared/Logger.h"
 #include "Shared/scope.h"
@@ -753,19 +754,16 @@ std::vector<TPendingRenderQuery> LeafAggregator::startRenderOnLeaves(
 QueryRenderer::RenderRequestInfo LeafAggregator::render(
     const std::string& vega_json,
     const std::string& nonce,
-    Executor* executor,
     QueryRenderer::QueryRenderManager* render_manager,
-    RenderInfo* render_info,
-    QueryRenderer::QueryParseCB query_parse_func,
-    QueryRenderer::QueryExecCB query_exec_func,
+    std::shared_ptr<const QueryRenderer::RenderSession> render_session,
+    QueryRenderer::RenderQueryExecutorUqPtr render_executor,
     const int compress_level,
     const bool do_hit_test,
     const bool do_depth_test) {
   // Note: not doing the typical locking of execution_mutex_ & leaf_sessions_mutex_
   // upfront here because they could be needed doing when executing aggregation queries.
   // These locks will be acquired later on when rendering on the leaves is requested.
-  CHECK(executor && render_manager && render_info);
-  CHECK(render_info->render_session);
+  CHECK(render_manager);
   bool run_leaf_renders = false;
   bool rerun_agg_render = false;
 
@@ -774,26 +772,24 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
   // used by the leaves.
   // TODO(croot): re-use PendingRenderClosure class specialized for aggregator renders?
   std::lock_guard<std::mutex> render_lock(render_manager->render_mutex_);
-  ScopeGuard renderCleanup = [&render_manager, &render_info] {
-    render_manager->cleanupDistributedRender(*render_info->render_session);
+  ScopeGuard renderCleanup = [&render_manager, &render_session] {
+    render_manager->cleanupDistributedRender(*render_session);
   };
 
   auto render_timer = std::make_shared<::QueryRenderer::RenderQueryExecuteTimer>();
 
   render_manager->setDistributedExecutionParamsInternal(
-      render_info->render_session,
-      executor,
-      query_parse_func,
-      query_exec_func,
+      render_session,
+      std::move(render_executor),
       render_timer,
       ::QueryRenderer::QueryRenderManager::kAggregatorNodeIndex,
       true,
       false);
   render_manager->executeDistributedParseInternal(
-      *render_info->render_session, vega_json, render_info, render_timer);
+      *render_session, vega_json, render_timer);
 
   auto render_result = render_manager->executeCustomDistributedRenderInternal(
-      *render_info->render_session,
+      *render_session,
       [&render_manager, &compress_level, &run_leaf_renders, &rerun_agg_render](
           auto& active_ctx) {
         auto num_agg_layers = active_ctx.getNumAggRenderableMarks();
@@ -833,7 +829,7 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
   std::vector<QueryRenderer::RawRenderData> leaf_pixel_buffers;
   TRenderAggDataMap merged_data;
   const auto map_byte_sz = convertAggDataMapForThrift(
-      merged_data, render_manager->getDistributedMergeData(*render_info->render_session));
+      merged_data, render_manager->getDistributedMergeData(*render_session));
   if (map_byte_sz) {
     if (map_byte_sz > MapDHandler::max_bytes_for_thrift()) {
       throw std::runtime_error(
@@ -847,7 +843,7 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
 
   size_t leaf_idx = 0;
   bool render_finished = false;
-  auto pending_renders = startRenderOnLeaves(*render_info->render_session, vega_json);
+  auto pending_renders = startRenderOnLeaves(*render_session, vega_json);
   try {
     while (!render_finished) {
       std::vector<std::future<TRenderStepResult>> leaf_parse_futures;
@@ -899,8 +895,7 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
             ::QueryRenderer::mergeDistributedRenderStepResults(leaf_render_steps_data);
 
         render_manager->setDistributedMergeData(
-            *render_info->render_session,
-            ::QueryRenderer::convertThriftAggDataMap(merged_data));
+            *render_session, ::QueryRenderer::convertThriftAggDataMap(merged_data));
       }
     }
   } catch (std::exception& e) {
@@ -918,8 +913,8 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
       (max_execute_time_itr != leaf_execute_times.end() ? *max_execute_time_itr : 0);
   if (run_leaf_renders) {
     if (rerun_agg_render) {
-      render_result = render_manager->executeDistributedRenderInternal(
-          *render_info->render_session, render_timer);
+      render_result =
+          render_manager->executeDistributedRenderInternal(*render_session, render_timer);
     }
 
     if (auto agg_render_raw_data =
@@ -929,7 +924,7 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
 
     clock_begin = timer_start();
     const auto png_data = render_manager->executeDistributedCompositeRenderInternal(
-        *render_info->render_session, vega_json, leaf_pixel_buffers, compress_level);
+        *render_session, vega_json, leaf_pixel_buffers, compress_level);
     CHECK(png_data.isValid());
     auto total_render_time = timer_stop(clock_begin) +
                              render_result.total_render_time_ms + max_leaf_render_time;

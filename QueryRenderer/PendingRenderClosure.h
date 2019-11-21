@@ -7,18 +7,19 @@
  *
  * Copyright (c) 2016 MapD Technologies, Inc.  All rights reserved.
  */
-#ifndef QUERYRENDERER_PENDINGRENDERCLOSURE_H_
-#define QUERYRENDERER_PENDINGRENDERCLOSURE_H_
+#pragma once
 
-#include <QueryEngine/PendingExecutionClosure.h>
-#include <QueryEngine/RelAlgExecutor.h>
 #include "QueryRenderer/Interface/AggDataTypes.h"
-#include "QueryRenderer/Interface/RenderQueryCallbackTypes.h"
+#include "QueryRenderer/Interface/RenderQueryExecutorInterface.h"
 #include "QueryRenderer/Interface/RenderRequestInfo.h"
 #include "QueryRenderer/Interface/RenderSession.h"
-#include "Utils/AnyDataType.h"
+#include "Shared/scope.h"
 
 namespace QueryRenderer {
+
+// TODO(croot): this forward decl can be removed and QueryRenderManager.h included up top
+// when full queryengine/queryrenderer codependency is separated.
+class QueryRenderManager;
 
 struct ExecuteStepResult {
   const AggDataMap merge_data;
@@ -29,40 +30,18 @@ struct ExecuteStepResult {
 
 class PendingRenderClosure {
  public:
-  using PendingQueryParseCB =
-      std::function<RenderQueryParseData(const Catalog_Namespace::SessionInfo&,
-                                         RenderInfo*,
-                                         RenderQueryExecuteTimer&,
-                                         Executor*,
-                                         const std::string&,
-                                         const ::QueryRenderer::JSONLocation*,
-                                         const RenderQueryOptions&,
-                                         const RenderQuerySpecialtyType)>;
-
-  using PendingQueryExecCB =
-      std::function<RenderQueryExecuteData(const Catalog_Namespace::SessionInfo&,
-                                           RenderInfo*,
-                                           RenderQueryExecuteTimer&,
-                                           Executor*,
-                                           const std::string&,
-                                           const ::QueryRenderer::JSONLocation*,
-                                           const RenderQueryOptions&,
-                                           const RenderQuerySpecialtyType,
-                                           const bool force_noninsitu_render)>;
-
   static bool hasClosureById(const int64_t render_id);
 
   static std::tuple<int64_t, std::shared_ptr<const RenderSession>, std::string>
   getClosureDetailsById(const int64_t render_id);
 
-  static PendingRenderClosure* create(const int64_t node_idx,
-                                      std::unique_ptr<RelAlgExecutor>& ra_executor,
-                                      QueryRenderManager* render_manager,
-                                      const std::string& vega_json,
-                                      std::unique_ptr<RenderInfo>& render_info,
-                                      PendingQueryParseCB query_parse_cb,
-                                      PendingQueryExecCB query_exec_cb,
-                                      const int64_t requested_render_id = -1);
+  static PendingRenderClosure* create(
+      const int64_t node_idx,
+      const std::shared_ptr<const RenderSession> render_session,
+      RenderQueryExecutorUqPtr query_executor,
+      QueryRenderManager* render_manager,
+      const std::string& vega_json,
+      const int64_t requested_render_id = -1);
 
   static ExecuteStepResult executeNextStep(const int64_t render_id,
                                            const AggDataMap& merged_data);
@@ -73,25 +52,20 @@ class PendingRenderClosure {
   static void flushWithExternalLock();
   PendingRenderClosure(const int64_t id,
                        const int64_t node_idx,
-                       std::unique_ptr<RelAlgExecutor>& ra_executor,
+                       const std::shared_ptr<const RenderSession> render_session,
+                       RenderQueryExecutorUqPtr query_executor,
                        QueryRenderManager* render_manager,
-                       const std::string& vega_json,
-                       std::unique_ptr<RenderInfo>& render_info,
-                       PendingQueryParseCB query_parse_cb,
-                       PendingQueryExecCB query_exec_cb);
+                       const std::string& vega_json);
 
   ExecuteStepResult executeNextStep(const AggDataMap& merged_data);
 
   bool parsed_;
   const int64_t id_;
   const int64_t node_idx_;
-  std::unique_ptr<RelAlgExecutor> ra_executor_;
+  const std::shared_ptr<const RenderSession> render_session_;
   QueryRenderManager* render_manager_;
   std::string vega_json_;
   std::shared_ptr<RenderQueryExecuteTimer> render_timer_;
-  std::unique_ptr<RenderInfo> render_info_;
-  PendingQueryParseCB query_parse_cb_;
-  PendingQueryExecCB query_exec_cb_;
   std::unique_ptr<std::lock_guard<std::mutex>> render_lock_;
   std::unique_ptr<ScopeGuard> leaf_render_cleanup_;
   std::mutex current_step_mutex_;  // a closure cannot be safely destroyed during
@@ -105,5 +79,3 @@ class PendingRenderClosure {
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_PENDINGRENDERCLOSURE_H_

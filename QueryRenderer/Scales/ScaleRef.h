@@ -428,7 +428,7 @@ class ScaleRef : public BaseScaleRef {
   void _doStringToDataConversion(ScaleDomainRangeData<std::string>* domainData = nullptr,
                                  AnyDataType* pctAccumData = nullptr) {
     CHECK(domainData || pctAccumData);
-    const Executor* const executor = _ctx.getExecutor();
+    auto executor = _ctx.getQueryExecutor();
 
     RUNTIME_EX_ASSERT(
         executor != nullptr,

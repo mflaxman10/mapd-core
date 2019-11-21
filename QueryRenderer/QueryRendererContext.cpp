@@ -43,7 +43,6 @@ QueryRendererContext::QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
     : cuda_mgr_(cudaMgr)
     , global_context_(globalContext)
     , shader_mgr_(shaderMgr)
-    , executor_(nullptr)
     , render_session_(renderSession)
     , do_hit_test_(doHitTest)
     , do_depth_test_(doDepthTest)
@@ -393,14 +392,10 @@ QueryDataTableBaseType QueryRendererContext::getVegaTableTypeWithTableId(
 }
 
 void QueryRendererContext::setQueryExecutionParams(
-    Executor* executor,
-    QueryParseCB parseFunc,
-    QueryExecCB execFunc,
+    RenderQueryExecutorUqPtr query_executor,
     std::shared_ptr<RenderQueryExecuteTimer>& renderTimer,
     const int16_t nodeIdx) {
-  executor_ = executor;
-  parse_func_ = parseFunc;
-  exec_func_ = execFunc;
+  query_executor_ = std::move(query_executor);
   render_timer_ = renderTimer;
 
   CHECK(nodeIdx >= QueryRenderManager::kNonDistributedNodeIndex &&
@@ -409,9 +404,8 @@ void QueryRendererContext::setQueryExecutionParams(
 }
 
 void QueryRendererContext::unsetQueryExecutionParams() {
-  executor_ = nullptr;
-  exec_func_ = nullptr;
-  render_timer_ = nullptr;
+  query_executor_.reset();
+  render_timer_.reset();
   node_index_ = -1;
 
   releaseLineOrPolyBuffers();

@@ -21,12 +21,12 @@
  * Created on Feb 6, 2019, 10:30 AM
  */
 
-#ifndef SQLSELECTEDTABLESBUILDER_H_
-#define SQLSELECTEDTABLESBUILDER_H_
+#pragma once
 
 #include "Shared/Rendering/RenderQueryOptions.h"
 #ifdef HAVE_RENDERING
-#include "../MapDRenderHandler.h"
+#include "QueryRenderer/Interface/SqlSelectedTableInfo.h"
+#include "ThriftHandler/ee/MapDRenderHandler.h"
 
 namespace QueryRenderer {
 
@@ -77,5 +77,3 @@ struct SQLSelectedTablesBuilder {
 }  // namespace QueryRenderer
 
 #endif  // HAVE_RENDERING
-
-#endif /* SQLSELECTEDTABLESBUILDER_H_ */

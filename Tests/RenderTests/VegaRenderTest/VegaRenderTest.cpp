@@ -2,6 +2,7 @@
 #include <QueryEngine/Rendering/RenderInfo.h>
 #include <QueryEngine/ResultSet.h>
 #include <QueryRenderer/Interface/RenderQueryExecuteData.h>
+#include <QueryRenderer/Interface/RenderQueryExecutorInterface.h>
 #include <QueryRenderer/Interop/CudaHandle.h>
 #include <QueryRenderer/QueryRenderManager.h>
 #include <QueryRenderer/Utils/RapidJSONUtils.h>
@@ -35,7 +36,7 @@ struct CudaRuntimeDetails {
   int numGpus;
   std::set<size_t> gpus;
 
-  CudaRuntimeDetails(QueryRenderManager* renderMgr, const rapidjson::Value& obj)
+  CudaRuntimeDetails(QueryRenderManager& renderMgr, const rapidjson::Value& obj)
       : startGpu(0), numGpus(-1), renderMgr_(renderMgr) {
     rapidjson::Value::ConstMemberIterator mitr;
 
@@ -81,7 +82,7 @@ struct CudaRuntimeDetails {
   virtual QueryDataLayoutShPtr getUboLayout() const { return nullptr; }
 
  protected:
-  ::QueryRenderManager* renderMgr_;
+  QueryRenderManager& renderMgr_;
 };
 
 #ifdef HAVE_CUDA
@@ -93,7 +94,7 @@ struct SimplePointRowRuntimeDetails : public CudaRuntimeDetails {
   std::array<double, 2> valExtents;
   std::array<int64_t, 2> partyExtents;
 
-  SimplePointRowRuntimeDetails(QueryRenderManager* renderMgr, const rapidjson::Value& obj)
+  SimplePointRowRuntimeDetails(QueryRenderManager& renderMgr, const rapidjson::Value& obj)
       : CudaRuntimeDetails(renderMgr, obj)
       , numPts(100)
       , seed(1234)
@@ -183,7 +184,7 @@ struct SimplePointRowRuntimeDetails : public CudaRuntimeDetails {
   size_t getUsedBytes() const final { return numPts * sizeof(SimplePointRow); }
 
   void preExecuteGpu(const int gpuIdx, const size_t usedBytes) final {
-    cudaHandle = renderMgr_->getCudaHandle(gpuIdx);
+    cudaHandle = renderMgr_.getCudaHandle(gpuIdx);
     if (usedBytes > cudaHandle.numBytes) {
       throw std::runtime_error(
           "Attempting to generate " + std::to_string(usedBytes) +
@@ -217,7 +218,7 @@ struct SimplePointRowRuntimeDetails : public CudaRuntimeDetails {
   void cleanupExecuteGpu(const int gpuIdx,
                          const bool gpuUsed,
                          const size_t usedBytes) final {
-    renderMgr_->setCudaHandleUsedBytes(
+    renderMgr_.setCudaHandleUsedBytes(
         gpuIdx, (gpuUsed ? usedBytes : 0), queryDataLayoutPtr);
   }
 
@@ -231,12 +232,11 @@ struct SimplePointRowRuntimeDetails : public CudaRuntimeDetails {
 };
 
 using CreateRuntimeDetailsFunc =
-    std::function<std::shared_ptr<CudaRuntimeDetails>(QueryRenderManager*,
+    std::function<std::shared_ptr<CudaRuntimeDetails>(QueryRenderManager&,
                                                       const rapidjson::Value&)>;
 
 std::pair<QueryDataLayoutShPtr, QueryDataLayoutShPtr> runCuda(
-    CudaMgr_Namespace::CudaMgr& cudaMgr,
-    std::unique_ptr<QueryRenderManager>& renderManager,
+    QueryRenderManager& renderManager,
     const std::string& cudaDetails) {
   rapidjson::Document json;
   json.Parse(cudaDetails.c_str());
@@ -266,7 +266,7 @@ std::pair<QueryDataLayoutShPtr, QueryDataLayoutShPtr> runCuda(
                      const size_t)>
       postExecuteGpuFunc;
   if (makeLowerCase(typestr) == "simplepointrow") {
-    createRuntimeDetailsFunc = [](QueryRenderManager* renderMgr,
+    createRuntimeDetailsFunc = [](QueryRenderManager& renderMgr,
                                   const rapidjson::Value& obj) {
       return std::make_shared<SimplePointRowRuntimeDetails>(renderMgr, obj);
     };
@@ -274,13 +274,15 @@ std::pair<QueryDataLayoutShPtr, QueryDataLayoutShPtr> runCuda(
     throw_cuda_json_parse_error("\"" + typestr + "\" is not a valid type.");
   }
 
-  auto cuda_run_details = createRuntimeDetailsFunc(renderManager.get(), json);
+  auto cuda_run_details = createRuntimeDetailsFunc(renderManager, json);
   const auto& startGpu = cuda_run_details->startGpu;
   auto& numGpus = cuda_run_details->numGpus;
   const auto& gpus = cuda_run_details->gpus;
   size_t bytesToUse = cuda_run_details->getUsedBytes();
   std::set<size_t> gpusToUse = gpus;
-  auto maxNumGpus = cudaMgr.getDeviceCount();
+  auto cudaMgr = renderManager.getCudaMgr();
+  CHECK(cudaMgr);
+  auto maxNumGpus = cudaMgr->getDeviceCount();
   if (gpusToUse.size() == 0) {
     if (numGpus < 0) {
       numGpus = maxNumGpus - startGpu;
@@ -319,7 +321,7 @@ struct SimplePointRowCPURuntimeDetails : public CudaRuntimeDetails {
   std::array<double, 2> valExtents;
   std::array<int64_t, 2> partyExtents;
 
-  SimplePointRowCPURuntimeDetails(QueryRenderManager* renderMgr,
+  SimplePointRowCPURuntimeDetails(QueryRenderManager& renderMgr,
                                   const rapidjson::Value& obj)
       : CudaRuntimeDetails(renderMgr, obj)
       , numPts(100)
@@ -419,11 +421,11 @@ struct SimplePointRowCPURuntimeDetails : public CudaRuntimeDetails {
     SimplePointRow::get_random_data(
         rand, rows, numPts, xExtents, yExtents, valExtents, partyExtents);
 
-    renderMgr_->bufferVboData(reinterpret_cast<int8_t*>(rows), usedBytes, 0, i);
+    renderMgr_.bufferVboData(reinterpret_cast<int8_t*>(rows), usedBytes, 0, i);
 
     delete[] rows;
 
-    renderMgr_->setRenderBufferDataLayout(i, 0, usedBytes, getVboLayout());
+    renderMgr_.setRenderBufferDataLayout(i, 0, usedBytes, getVboLayout());
   }
 
   void cleanupExecuteGpu(const int i, const bool used, const size_t usedBytes) {}
@@ -436,12 +438,12 @@ struct SimplePointRowCPURuntimeDetails : public CudaRuntimeDetails {
   int runtimeSeedToUse;
 };
 
-typedef std::function<std::shared_ptr<CudaRuntimeDetails>(QueryRenderManager*,
+typedef std::function<std::shared_ptr<CudaRuntimeDetails>(QueryRenderManager&,
                                                           const rapidjson::Value&)>
     CreateRuntimeDetailsFunc;
 
 std::pair<QueryDataLayoutShPtr, QueryDataLayoutShPtr> runCPUQuery(
-    std::unique_ptr<QueryRenderManager>& renderManager,
+    QueryRenderManager& renderManager,
     const std::string& queryDetails) {
   rapidjson::Document json;
   json.Parse(queryDetails.c_str());
@@ -471,7 +473,7 @@ std::pair<QueryDataLayoutShPtr, QueryDataLayoutShPtr> runCPUQuery(
                      const size_t)>
       postExecuteGpuFunc;
   if (makeLowerCase(typestr) == "simplepointrow") {
-    createRuntimeDetailsFunc = [](QueryRenderManager* renderMgr,
+    createRuntimeDetailsFunc = [](QueryRenderManager& renderMgr,
                                   const rapidjson::Value& obj) {
       return std::make_shared<SimplePointRowCPURuntimeDetails>(renderMgr, obj);
     };
@@ -479,7 +481,7 @@ std::pair<QueryDataLayoutShPtr, QueryDataLayoutShPtr> runCPUQuery(
     throw_cuda_json_parse_error("\"" + typestr + "\" is not a valid type.");
   }
 
-  auto cuda_run_details = createRuntimeDetailsFunc(renderManager.get(), json);
+  auto cuda_run_details = createRuntimeDetailsFunc(renderManager, json);
   cuda_run_details->initExecute();  // TODO(adb): seems to do nothing
 
   size_t bytesToUse = cuda_run_details->getUsedBytes();
@@ -493,6 +495,89 @@ std::pair<QueryDataLayoutShPtr, QueryDataLayoutShPtr> runCPUQuery(
 }
 
 #endif  // HAVE_CUDA
+
+class RenderQueryRunner : public RenderQueryExecutorInterface {
+ public:
+  RenderQueryRunner() = delete;
+  RenderQueryRunner(std::shared_ptr<const RenderSession> render_session,
+                    QueryRenderManager& render_manager)
+      : render_manager_(render_manager)
+      , render_info_(std::move(render_session), {false}) {}
+
+  void notifyQueryExecutionComplete() const final {
+    // no-op. Interop is handled above.
+    return;
+  }
+
+  RenderQueryParseData executeQueryParse(RenderQueryExecuteTimer&,
+                                         const std::string&,
+                                         const JSONLocation*,
+                                         const RenderQueryOptions&,
+                                         const RenderQuerySpecialtyType) final {
+    // no-op for now.
+    // TODO(croot): we should be careful that execution is not dependent on validation for
+    // cases like this.
+    CHECK(false);
+    return {{}, {{{}}, {{}}}, nullptr, nullptr};
+  }
+
+  RenderQueryExecuteData executeQuery(RenderQueryExecuteTimer& render_timer,
+                                      const std::string& query_str,
+                                      const JSONLocation* data_loc,
+                                      const RenderQueryOptions& render_query_opts,
+                                      const RenderQuerySpecialtyType render_query_type,
+                                      bool force_non_insitu) final {
+    QueryDataLayoutShPtr vbolayout;
+    QueryDataLayoutShPtr ubolayout;
+    switch (render_query_type) {
+      case RenderQuerySpecialtyType::POLYS:
+      case RenderQuerySpecialtyType::LINES:
+        throw std::runtime_error(
+            "Line or poly types are currently not supported for simulating query "
+            "execution.");
+      case RenderQuerySpecialtyType::NONE:
+#ifdef HAVE_CUDA
+        std::tie(vbolayout, ubolayout) = runCuda(render_manager_, query_str);
+#else   // !HAVE_CUDA
+        std::tie(vbolayout, ubolayout) = runCPUQuery(render_manager_, query_str);
+#endif  // HAVE_CUDA
+        break;
+    }
+    auto tmpresults = std::make_shared<ResultSet>(0, 0, nullptr);
+    TargetEntries tmptargetentries;
+    SQLSelectedTableContainer tableinfo;
+    return RenderQueryExecuteData({{tmptargetentries, tableinfo, vbolayout, ubolayout},
+                                   tmpresults,
+                                   true,
+                                   true,
+                                   nullptr});
+  }
+
+  std::vector<int32_t> getStringIds(
+      const std::string& col_name,
+      const std::vector<std::string>& col_vals,
+      const QueryDataLayout* query_data_layout,
+      const ResultSet* results,
+      const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner,
+      const bool warn = false) const final {
+    CHECK(false);
+    return {};
+  }
+
+  std::vector<std::string> getStringsFromIds(
+      const std::string& col_name,
+      const std::vector<int32_t>& ids,
+      const QueryDataLayout* query_data_layout,
+      const ResultSet* results,
+      const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner) const final {
+    CHECK(false);
+    return {};
+  }
+
+ private:
+  QueryRenderManager& render_manager_;
+  RenderInfo render_info_;
+};
 
 int main(int argc, char* argv[]) {
   std::string outputprefix = "output_render";
@@ -562,56 +647,12 @@ int main(int argc, char* argv[]) {
                         std::istreambuf_iterator<char>());
       inFile.close();
 
-      RenderInfo render_info(render_session, {false});
-
-#ifdef HAVE_CUDA
-      auto queryExecFunc = [&cudaMgr, &renderManager](auto& render_timer,
-                                                      auto* executor,
-                                                      const auto& query_str,
-                                                      const auto* dataObj,
-                                                      const auto& query_opts,
-                                                      const auto render_query_type =
-                                                          RenderQuerySpecialtyType::NONE,
-                                                      auto force_noninsitu = false) {
-#else   // !HAVE_CUDA
-      auto queryExecFunc = [&renderManager](auto& render_timer,
-                                            auto* executor,
-                                            const auto& query_str,
-                                            const auto* dataObj,
-                                            const auto& query_opts,
-                                            const auto render_query_type =
-                                                RenderQuerySpecialtyType::NONE,
-                                            auto force_noninsitu = false) {
-#endif  // HAVE_CUDA
-        QueryDataLayoutShPtr vbolayout;
-        QueryDataLayoutShPtr ubolayout;
-        switch (render_query_type) {
-          case RenderQuerySpecialtyType::POLYS:
-          case RenderQuerySpecialtyType::LINES:
-            throw std::runtime_error(
-                "Line or poly types are currently not supported for simulating query "
-                "execution.");
-          case RenderQuerySpecialtyType::NONE:
-#ifdef HAVE_CUDA
-            std::tie(vbolayout, ubolayout) = runCuda(cudaMgr, renderManager, query_str);
-#else   // !HAVE_CUDA
-            std::tie(vbolayout, ubolayout) = runCPUQuery(renderManager, query_str);
-#endif  // HAVE_CUDA
-            break;
-        }
-        auto tmpresults = std::make_shared<ResultSet>(0, 0, nullptr);
-        TargetEntries tmptargetentries;
-        SQLSelectedTableContainer tableinfo;
-        return RenderQueryExecuteData(
-            {{tmptargetentries, tableinfo, vbolayout, ubolayout},
-             tmpresults,
-             true,
-             true,
-             nullptr});
-      };
-
       auto renderInfo = renderManager->runRenderRequest(
-          configJSON, nullptr, &render_info, nullptr, queryExecFunc, 5, true);
+          configJSON,
+          render_session,
+          std::make_unique<RenderQueryRunner>(render_session, *renderManager),
+          5,
+          true);
 
       auto image = boost::get<std::string>(renderInfo.renderData);
       std::ofstream pngFile(outputprefix + "_" + std::to_string(i) + ".png",

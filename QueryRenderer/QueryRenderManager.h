@@ -5,15 +5,13 @@
 #include "GfxDriver/Types.h"
 #include "QueryRenderer/Cache/HitTestCacheResults.h"
 #include "QueryRenderer/Interface/AggDataTypes.h"
-#include "QueryRenderer/Interface/RenderQueryCallbackTypes.h"
+#include "QueryRenderer/Interface/RenderQueryExecutorInterface.h"
 #include "QueryRenderer/Interface/RenderRequestInfo.h"
 #include "QueryRenderer/Interface/RenderSession.h"
 #include "QueryRenderer/Interop/Types.h"
 #include "QueryRenderer/PngData.h"
 #include "QueryRenderer/Types.h"
 
-class Executor;
-class RenderInfo;
 class LeafAggregator;
 class RowSetMemoryOwner;
 
@@ -113,23 +111,20 @@ class QueryRenderManager {
   //
   RenderRequestInfo runCustomRenderRequest(
       const std::string& json_str,
-      Executor* executor,
-      RenderInfo* render_info,
-      QueryParseCB query_parse_func,
-      QueryExecCB query_exec_func,
+      const std::shared_ptr<const RenderSession> render_session,
+      RenderQueryExecutorUqPtr query_executor,
       QueryRenderCB query_render_func,
       const bool do_hit_test = false,
       const bool do_depth_test = false,
       const int16_t node_index = kNonDistributedNodeIndex);
 
-  RenderRequestInfo runRenderRequest(const std::string& json_str,
-                                     Executor* executor,
-                                     RenderInfo* render_info,
-                                     QueryParseCB query_parse_func,
-                                     QueryExecCB query_exec_func,
-                                     int compression_level = -1,
-                                     const bool do_hit_test = false,
-                                     const bool do_depth_test = false);
+  RenderRequestInfo runRenderRequest(
+      const std::string& json_str,
+      const std::shared_ptr<const RenderSession> render_session,
+      RenderQueryExecutorUqPtr query_executor,
+      int compression_level = -1,
+      const bool do_hit_test = false,
+      const bool do_depth_test = false);
 
   PngData compositeRenderDataToPng(
       const std::shared_ptr<const RenderSession> render_session,
@@ -192,7 +187,6 @@ class QueryRenderManager {
 
   void configureRenderInternal(const std::string& json_document_str);
   void executeVegaParse(const std::string& json_str,
-                        RenderInfo* render_info,
                         std::shared_ptr<RenderQueryExecuteTimer>& render_timer);
 
   RenderRequestInfo executeRender(
@@ -203,9 +197,7 @@ class QueryRenderManager {
   void cleanupDistributedRender(const RenderSession& render_session);
   void setDistributedExecutionParamsInternal(
       const std::shared_ptr<const RenderSession> render_session,
-      Executor* executor,
-      QueryParseCB query_parse_func,
-      QueryExecCB query_exec_func,
+      RenderQueryExecutorUqPtr query_executor,
       std::shared_ptr<RenderQueryExecuteTimer>& render_timer,
       const int16_t node_index,
       const bool do_hit_test,
@@ -213,7 +205,6 @@ class QueryRenderManager {
   void executeDistributedParseInternal(
       const RenderSession& render_session,
       const std::string& json_str,
-      RenderInfo* render_info,
       std::shared_ptr<RenderQueryExecuteTimer>& render_timer);
   AggDataMap getDistributedMergeData(const RenderSession& render_session) const;
   void setDistributedMergeData(const RenderSession& render_session,

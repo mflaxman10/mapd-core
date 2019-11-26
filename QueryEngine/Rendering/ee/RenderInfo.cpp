@@ -127,9 +127,10 @@ bool RenderInfo::setInSituDataIfUnset(const bool is_in_situ_data) {
 }
 
 void RenderInfo::reset(RenderQueryOptions in_query_opts,
-                       const bool disallow_in_situ_only_if_final_ED_is_aggregate_in) {
+                       const bool in_force_non_in_situ_data,
+                       const bool in_disallow_in_situ_only_if_final_ED_is_aggregate) {
   render_query_opts_ = std::move(in_query_opts);
-  force_non_in_situ_data = false;
+  force_non_in_situ_data = in_force_non_in_situ_data;
   in_situ_data = InSituState::UNSET;
   buffer_mode_ = RendererBufferMode::CUDA;
   query_vbo_layout = nullptr;
@@ -138,5 +139,5 @@ void RenderInfo::reset(RenderQueryOptions in_query_opts,
   table_names.clear();
   row_set_mem_owner = nullptr;
   disallow_in_situ_only_if_final_ED_is_aggregate =
-      disallow_in_situ_only_if_final_ED_is_aggregate_in;
+      in_disallow_in_situ_only_if_final_ED_is_aggregate;
 }

@@ -86,6 +86,9 @@ bool OpenGLDriver::queryCapability(const DriverCapability cap) const {
 uint32_t OpenGLDriver::getNumGpus() const {
   return platform_->getNumGpus();
 }
+std::vector<omnisci::UUID> OpenGLDriver::getUUIDs() const {
+  return platform_->getUUIDs();
+}
 
 bool OpenGLDriver::supportsGLExtension(const std::string& extension) const {
   return supported_gl_extensions_.find(extension) != supported_gl_extensions_.end();

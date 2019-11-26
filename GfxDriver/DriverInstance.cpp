@@ -63,6 +63,11 @@ uint32_t DriverInstance::getNumGpus() const {
   return driver_->getNumGpus();
 }
 
+std::vector<omnisci::UUID> DriverInstance::getUUIDs() const {
+  CHECK(driver_ != nullptr);
+  return driver_->getUUIDs();
+}
+
 void DriverInstance::initShaderManager(ShaderManager& shader_mgr) const {
   shader_mgr.init(driver_->getShaderTypeDefinesMacro(), driver_->getShaderExtensionStr());
 }

@@ -20,6 +20,10 @@ uint32_t VulkanDriver::getNumGpus() const {
   return platform_->getNumGpus();
 }
 
+std::vector<omnisci::UUID> VulkanDriver::getUUIDs() const {
+  return platform_->getUUIDs();
+}
+
 bool VulkanDriver::queryCapability(const DriverCapability capability) const {
   switch (capability) {
     case DriverCapability::kNoError:

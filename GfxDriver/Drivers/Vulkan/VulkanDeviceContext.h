@@ -22,7 +22,7 @@ class VulkanDeviceContext : public DeviceContext {
   //
 
   const DeviceId getGpuId() const final { return gpu_id_; }
-  const omnisci::UUID& getGpuUUID() const final { return omnisci::empty_uuid; }
+  const omnisci::UUID& getGpuUUID() const final { return physical_device_.getUUID(); }
   const DeviceLimits& getLimits() const final { return limits_; }
 
   void clearColorAttachment(float r, float g, float b, float a) const final {}

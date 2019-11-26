@@ -50,6 +50,7 @@ class EglPlatform : boost::noncopyable {
   } extension_funcs_;
 
   uint32_t getNumGpus() const;
+  std::vector<omnisci::UUID> getUUIDs() const;
 
   DeviceContextUqPtr createDeviceContext(const BaseDriver& driver,
                                          const omnisci::UUID& uuid,

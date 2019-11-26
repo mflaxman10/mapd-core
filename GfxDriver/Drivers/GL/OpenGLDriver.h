@@ -27,6 +27,8 @@ class OpenGLDriver : public BaseDriver {
 
  private:
   // From BaseDriver
+  std::vector<omnisci::UUID> getUUIDs() const override;
+
   DeviceContextUqPtr createDeviceContextInternal(const omnisci::UUID& uuid,
                                                  const DeviceId gpu_id,
                                                  const BaseDriver& driver,

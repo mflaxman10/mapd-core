@@ -27,6 +27,7 @@ class VulkanPlatform : boost::noncopyable {
   ~VulkanPlatform();
 
   uint32_t getNumGpus() const;
+  std::vector<omnisci::UUID> getUUIDs() const;
 
   // Find the VulkanPhysicalDevice that corresponds to the specified UUID and configure it
   // for rendering (provided it is suitable)

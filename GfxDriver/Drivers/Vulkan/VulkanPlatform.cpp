@@ -194,6 +194,14 @@ uint32_t VulkanPlatform::getNumGpus() const {
   return static_cast<uint32_t>(physical_devices_.size());
 }
 
+std::vector<omnisci::UUID> VulkanPlatform::getUUIDs() const {
+  std::vector<omnisci::UUID> ids;
+  for (auto const& device : physical_devices_) {
+    ids.emplace_back(device.first);
+  }
+  return ids;
+}
+
 void VulkanPlatform::enumerateDevices() {
   CHECK(physical_devices_.empty());
   uint32_t device_count = 0;

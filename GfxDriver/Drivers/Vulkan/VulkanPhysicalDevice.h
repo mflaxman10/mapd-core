@@ -25,7 +25,7 @@ class VulkanPhysicalDevice : boost::noncopyable {
 
   void init(VkPhysicalDevice device, VkSurfaceKHR surface);
   const VkPhysicalDevice getHandle() const { return vk_physical_device_; }
-  const omnisci::UUID getUUID() const { return uuid_; }
+  const omnisci::UUID& getUUID() const { return uuid_; }
 
   const VkPhysicalDeviceFeatures& getFeatures() const { return device_features_; }
   const VkPhysicalDeviceLimits& getLimits() const { return properties_.base.limits; }

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include <boost/noncopyable.hpp>
 
@@ -33,6 +34,11 @@ class DriverInstance : boost::noncopyable {
   ~DriverInstance();
 
   uint32_t getNumGpus() const;
+
+  // Retrieve a vector of all available device UUIDs. This is useful for allowing
+  // DeviceContext creation without Cuda and DeviceGroups
+  std::vector<omnisci::UUID> getUUIDs() const;
+
   bool queryCapability(DriverCapability capability) const;
   std::string getName() const;
 
@@ -71,6 +77,8 @@ class BaseDriver : boost::noncopyable {
   virtual uint32_t getNumGpus() const = 0;
 
  private:
+  virtual std::vector<omnisci::UUID> getUUIDs() const = 0;
+
   virtual DeviceContextUqPtr createDeviceContextInternal(
       const omnisci::UUID& uuid,
       const DeviceId gpu_id,

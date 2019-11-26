@@ -332,6 +332,14 @@ uint32_t EglPlatform::getNumGpus() const {
   return static_cast<uint32_t>(device_infos_.size());
 }
 
+std::vector<omnisci::UUID> EglPlatform::getUUIDs() const {
+  std::vector<omnisci::UUID> ids;
+  for (auto const& device : device_infos_) {
+    ids.emplace_back(device.uuid);
+  }
+  return ids;
+}
+
 namespace {
 inline std::string to_string(const EglDeviceInfo& info) {
   std::stringstream ss;

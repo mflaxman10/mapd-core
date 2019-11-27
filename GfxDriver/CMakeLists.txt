@@ -62,13 +62,13 @@ list(APPEND GFXDRIVER_LIBS ${SpirvCross_LIBRARIES})
 if(ENABLE_VULKAN)
   list(APPEND GFXDRIVER_SOURCES
     Drivers/Vulkan/VulkanDriver.cpp
-    Drivers/Vulkan/Platform.cpp
-    Drivers/Vulkan/Instance.cpp
-    Drivers/Vulkan/Result.cpp
-    Drivers/Vulkan/PhysicalDevice.cpp
-    Drivers/Vulkan/Queue.cpp
-    Drivers/Vulkan/Device.cpp
-    Drivers/Vulkan/DeviceMemoryMgr.cpp
+    Drivers/Vulkan/VulkanPlatform.cpp
+    Drivers/Vulkan/VulkanResult.cpp
+    Drivers/Vulkan/VulkanPhysicalDevice.cpp
+    Drivers/Vulkan/VulkanQueue.cpp
+    Drivers/Vulkan/VulkanMemoryMgr.cpp
+    Drivers/Vulkan/VulkanDeviceContext.cpp
+    Drivers/Vulkan/Resources/VulkanResourceManager.cpp
     )
 
   list(APPEND GFXDRIVER_SOURCES

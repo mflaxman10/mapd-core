@@ -1,0 +1,343 @@
+#include "GfxDriver/Drivers/Vulkan/VulkanPlatform.h"
+
+#include <dlfcn.h>
+#include <sstream>
+#include <vector>
+
+#include <vulkan/vulkan.h>
+
+#include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
+#include "GfxDriver/RenderError.h"
+#include "MapDRelease.h"
+
+#ifdef NDEBUG
+#define USE_VALIDATION_LAYERS 0
+#else
+#define USE_VALIDATION_LAYERS 1
+#endif
+// When a validation layer reports an actual error, return true from the layer callback to
+// indicate that the Vulkan call being validated should abort. Calls that return a
+// VkResult will return VK_ERROR_VALIDATION_FAILED_EXT.
+#define FAIL_ON_VALIDATION_ERROR 0
+
+// When using X, the nvidia driver will only expose a single GPU in multi-GPU
+// systems. This is their sledgehammer approach to restricting swapchain creation,
+// even if the application doesn't use them.
+// To get around this, clear the DISPLAY environment variable before initializing
+// Vulkan, then restore it back after.
+#define DO_DISPLAY_HACK 1
+
+// mesa-vulkan-drivers use LLVM and will cause a static data startup conflict if
+// ICD discovery finds them. Since they are now a 'recommended' install when using
+// X, we need to white-list drivers so the Vulkan loader ignores the mesa drivers.
+#define WHITELIST_ICDS 1
+
+namespace GfxDriver {
+
+static const CStrVector g_req_instance_extensions = {VK_EXT_DEBUG_REPORT_EXTENSION_NAME};
+#if USE_VALIDATION_LAYERS
+static const CStrVector g_validation_layers = {"VK_LAYER_LUNARG_standard_validation"};
+#endif
+
+static const CStrVector g_required_device_extensions = {
+    VK_KHR_SHADER_ATOMIC_INT64_EXTENSION_NAME  // required for PPLL
+};
+
+//
+// Helper class for setting and automatically restoring process environment variables
+//
+class EnvVarSetRestore {
+ public:
+  EnvVarSetRestore() = delete;
+  explicit EnvVarSetRestore(const std::string& var_name, const std::string& new_value)
+      : restore_str_(var_name) {
+    restore_str_ += '=';
+    auto cur_value = getenv(const_cast<char*>(var_name.c_str()));
+    if (cur_value) {
+      restore_str_ += std::string(cur_value);
+    }
+    new_str_ = var_name + '=' + new_value;
+    putenv(const_cast<char*>(new_str_.c_str()));
+  }
+  ~EnvVarSetRestore() { putenv(const_cast<char*>(restore_str_.c_str())); }
+
+ private:
+  std::string new_str_;
+  std::string restore_str_;
+  std::string cur_value_;
+};
+
+//
+// VulkanPlatform
+//
+VulkanPlatform::VulkanPlatform(const BaseDriver& driver)
+    : loader_{}, layers_{}, driver_{driver}, vk_instance_{VK_NULL_HANDLE} {
+  initLoader();
+  createInstance();
+}
+
+VulkanPlatform::~VulkanPlatform() {
+  destroyInstance();
+  shutdownLoader();
+}
+
+void VulkanPlatform::initLoader() {
+  loader_.handle = dlopen("libvulkan.so.1", RTLD_LAZY | RTLD_LOCAL);
+  if (loader_.handle == nullptr) {
+    LOG(ERROR) << "Failed to load libvulkan.so.1";
+    // TODO(scb): Log should indicate how to install the system vulkan
+    // loader (e.g. apt install libvulkan on Ubuntu).
+    THROW_RUNTIME_EX("Failed to load libVulkan.");
+  }
+
+  // Resolve vkGetInstanceProcAddr from the dynamic library, so we can
+  // use it to load the other Instance functions we need.
+  loader_.GetInstanceProcAddr =
+      (PFN_vkGetInstanceProcAddr)dlsym(loader_.handle, "vkGetInstanceProcAddr");
+  RUNTIME_EX_ASSERT(loader_.GetInstanceProcAddr,
+                    "Vulkan: Loader does not export vkGetInstanceProcAddr");
+
+  // Check for presence of vkEnumerateInstanceVersion which was not added until Vulkan 1.1
+  // We don't bother caching this function pointer as we only call it here.
+  auto vkEnumerateInstanceVersion = (PFN_vkEnumerateInstanceVersion)vkGetInstanceProcAddr(
+      VK_NULL_HANDLE, "vkEnumerateInstanceVersion");
+  if (vkEnumerateInstanceVersion != nullptr) {
+    // Log instance API version
+    uint32_t api_version = 0;
+    CHECK_VKRESULT(vkEnumerateInstanceVersion(&api_version),
+                   "Error retrieving Vulkan API version");
+
+    LOG(INFO) << "Vulkan Instance API version: " << VK_VERSION_MAJOR(api_version) << "."
+              << VK_VERSION_MINOR(api_version) << "." << VK_VERSION_PATCH(api_version);
+  } else {
+    // System has a Vulkan 1.0 loader and needs to be updated.
+    // TODO(scb): documentation on how to update on common platforms.
+    THROW_RUNTIME_EX("System Vulkan loader is not Vulkan 1.1 capable. Please update.")
+  }
+
+  // Get function pointer for enumerating Instance extensions
+  loader_.EnumerateInstanceExtensionProperties =
+      (PFN_vkEnumerateInstanceExtensionProperties)vkGetInstanceProcAddr(
+          VK_NULL_HANDLE, "vkEnumerateInstanceExtensionProperties");
+  RUNTIME_EX_ASSERT(loader_.EnumerateInstanceExtensionProperties,
+                    "Vulkan: Failed to retrieve vkEnumerateInstanceExtensionProperties");
+}
+
+void VulkanPlatform::shutdownLoader() {
+  if (loader_.handle != nullptr) {
+    dlclose(loader_.handle);
+    loader_.handle = nullptr;
+  }
+}
+
+void VulkanPlatform::createInstance() {
+  CHECK(vk_instance_ == VK_NULL_HANDLE);
+
+#if DO_DISPLAY_HACK
+  EnvVarSetRestore display_env_set("DISPLAY", "");
+#endif
+
+#if WHITELIST_ICDS
+  EnvVarSetRestore icd_names_env_set(
+      "VK_ICD_FILENAMES",
+      "/etc/vulkan/icd.d/nvidia_icd.json:/usr/share/vulkan/icd.d/nvidia_icd.json");
+#endif
+
+  auto app_version =
+      VK_MAKE_VERSION(MAPD_VERSION_MAJOR, MAPD_VERSION_MINOR, MAPD_VERSION_PATCH);
+  VkApplicationInfo app_info = {};
+  app_info.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+  // TODO(scb): There is no actual core string for the application name. We need to decide
+  // on app name versus engine name as well.
+  app_info.pApplicationName = "omnisci_server";
+  app_info.applicationVersion = app_version;
+  app_info.pEngineName = "omnisci_server";
+  app_info.engineVersion = app_version;
+  app_info.apiVersion = VK_API_VERSION_1_1;
+
+  VkInstanceCreateInfo create_info = {};
+  create_info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+  create_info.pApplicationInfo = &app_info;
+
+  create_info.enabledExtensionCount =
+      static_cast<uint32_t>(g_req_instance_extensions.size());
+  create_info.ppEnabledExtensionNames = g_req_instance_extensions.data();
+
+#if USE_VALIDATION_LAYERS
+  create_info.enabledLayerCount = static_cast<uint32_t>(g_validation_layers.size());
+  create_info.ppEnabledLayerNames = g_validation_layers.data();
+#endif
+
+  CHECK_VKRESULT(vkCreateInstance(&create_info, nullptr, &vk_instance_),
+                 "Error creating Vulkan instance");
+
+  enumerateDevices();
+
+  // Initialize the layer message callback. We always register this in case layers
+  // are externally enabled via environment variable or emitted by the loader/driver since
+  // we still want to trap and log those messages.
+  initLayerDebugCallback();
+}
+
+void VulkanPlatform::destroyInstance() {
+  if (layers_.callback != nullptr) {
+    CHECK(layers_.DestroyDebugReportCallbackEXT);
+    layers_.DestroyDebugReportCallbackEXT(vk_instance_, layers_.callback, nullptr);
+  }
+
+  physical_devices_.clear();
+  vkDestroyInstance(vk_instance_, nullptr);
+  vk_instance_ = VK_NULL_HANDLE;
+}
+
+uint32_t VulkanPlatform::getNumGpus() const {
+  return static_cast<uint32_t>(physical_devices_.size());
+}
+
+void VulkanPlatform::enumerateDevices() {
+  CHECK(physical_devices_.empty());
+  uint32_t device_count = 0;
+
+  // TODO(scb): PhysicalDeviceGroups
+  CHECK_VKRESULT(vkEnumeratePhysicalDevices(vk_instance_, &device_count, nullptr),
+                 "Error getting Vulkan device count");
+  RUNTIME_EX_ASSERT(device_count > 0, "No Vulkan compatible devices found");
+
+  VLOG(1) << "Found " << device_count << " Vulkan compatible devices.";
+
+  std::vector<VkPhysicalDevice> vk_devices(device_count);
+  CHECK_VKRESULT(
+      vkEnumeratePhysicalDevices(vk_instance_, &device_count, vk_devices.data()),
+      "Error enumerating Vulkan devices");
+
+  for (const auto vk_device : vk_devices) {
+    auto physical_device = std::make_unique<VulkanPhysicalDevice>(vk_device);
+    auto const& [itr, result] = physical_devices_.try_emplace(physical_device->getUUID(),
+                                                              std::move(physical_device));
+    RUNTIME_EX_ASSERT(result, "Failed to insert Vulkan physical device into map");
+    // TODO(scb): expose logging options (cmake or command line?)
+    // Most device logging is at verbose level 1 so will not show up a default INFO level
+    itr->second->logInfo(true, true);
+  }
+}
+
+// TODO(scb) rework suitability checks. Could just pass a lambda to createDevice so
+// the caller can filter (will revisit when integratng CudaMgr changes)
+bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device) const {
+#if 0
+  // Look for a discrete GPU (don't want to run on the integrated GPU on laptops yet)
+  if (device.getProperties().deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) {
+    if (!device.supportsExtensions(requiredDeviceExtensions)) {
+      return false;
+    }
+
+    // TODO: required features should be app controllable
+    const VkPhysicalDeviceFeatures& supportedFeatures = device.getFeatures();
+    bool featuresSupported = supportedFeatures.samplerAnisotropy;
+
+    if (!featuresSupported) {
+      return false;
+    }
+
+  // if (!device.supportsQueueFamilies()) {
+  //   return false;
+  // }
+#endif
+  return true;
+}
+
+DeviceContextUqPtr VulkanPlatform::createDeviceContext(const omnisci::UUID uuid,
+                                                       const DeviceId gpu_id) {
+  auto const& physical_device_itr = physical_devices_.find(uuid);
+  if (physical_device_itr != physical_devices_.end()) {
+    auto const& physical_device = *physical_device_itr->second;
+    // Create DeviceContext and configure Vulkan logical device
+    auto device = std::make_unique<VulkanDeviceContext>(driver_, gpu_id, physical_device);
+    // TODO(scb): we should check that the physical device supports the set of features
+    // we need to enable before attempting to created the device. We can either check
+    // each feature explicitly to allow detailed logging, or just do a brute force && of
+    // each VkBool32 in the struct.
+    VkPhysicalDeviceFeatures required_features = {};
+    required_features.geometryShader = VK_TRUE;
+    required_features.multiDrawIndirect = VK_TRUE;
+    required_features.largePoints = VK_TRUE;
+    required_features.fragmentStoresAndAtomics = VK_TRUE;
+    required_features.shaderFloat64 = VK_TRUE;
+    required_features.shaderInt64 = VK_TRUE;
+
+    // Optional features
+    if (physical_device.getFeatures().pipelineStatisticsQuery) {
+      required_features.pipelineStatisticsQuery = VK_TRUE;
+    }
+
+    // TODO(scb): required extensions
+    CStrVector req_extensions;
+    device->createDevice(req_extensions, required_features);
+    return device;
+  } else {
+    // TODO(scb): We should provide a rich log entry for device mismatches
+    THROW_RUNTIME_EX("Unable to find Vulkan device matching requested device UUID.");
+    return nullptr;
+  }
+}
+
+static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallbackFn(VkDebugReportFlagsEXT flags,
+                                                      VkDebugReportObjectTypeEXT objType,
+                                                      uint64_t obj,
+                                                      size_t location,
+                                                      int32_t code,
+                                                      const char* layerPrefix,
+                                                      const char* msg,
+                                                      void* userData) {
+  std::ostringstream logmsg;
+  VkBool32 rtn = VK_FALSE;  // default is don't abort
+  if (flags & VK_DEBUG_REPORT_ERROR_BIT_EXT) {
+    logmsg << "ERROR: ";
+    if (FAIL_ON_VALIDATION_ERROR) {
+      rtn = VK_TRUE;
+    }
+  } else if (flags & VK_DEBUG_REPORT_PERFORMANCE_WARNING_BIT_EXT) {
+    logmsg << "PERF WARNING: ";
+  } else if (flags & VK_DEBUG_REPORT_INFORMATION_BIT_EXT) {
+    logmsg << "INFO: ";
+  } else if (flags & VK_DEBUG_REPORT_DEBUG_BIT_EXT) {
+    logmsg << "DEBUG: ";
+  }
+  logmsg << "[" << layerPrefix << "] Code " << code << " : " << msg;
+
+  if (rtn == VK_TRUE) {
+    LOG(ERROR) << "Vulkan validation layer:";
+    LOG(ERROR) << logmsg.str();
+  } else {
+    LOG(WARNING) << "Vulkan validation layer:";
+    LOG(WARNING) << logmsg.str();
+  }
+
+  return rtn;
+}
+
+void VulkanPlatform::initLayerDebugCallback() {
+  CHECK(vk_instance_ != VK_NULL_HANDLE);
+
+  layers_.CreateDebugReportCallbackEXT =
+      (PFN_vkCreateDebugReportCallbackEXT)vkGetInstanceProcAddr(
+          vk_instance_, "vkCreateDebugReportCallbackEXT");
+  CHECK(layers_.CreateDebugReportCallbackEXT);
+
+  layers_.DestroyDebugReportCallbackEXT =
+      (PFN_vkDestroyDebugReportCallbackEXT)vkGetInstanceProcAddr(
+          vk_instance_, "vkDestroyDebugReportCallbackEXT");
+  CHECK(layers_.DestroyDebugReportCallbackEXT);
+
+  VkDebugReportCallbackCreateInfoEXT createInfo = {};
+  createInfo.sType = VK_STRUCTURE_TYPE_DEBUG_REPORT_CALLBACK_CREATE_INFO_EXT;
+  createInfo.flags = VK_DEBUG_REPORT_ERROR_BIT_EXT | VK_DEBUG_REPORT_WARNING_BIT_EXT;
+  createInfo.pUserData = this;
+  createInfo.pfnCallback = debugCallbackFn;
+
+  CHECK_VKRESULT(layers_.CreateDebugReportCallbackEXT(
+                     vk_instance_, &createInfo, nullptr, &layers_.callback),
+                 "Failed to create VkDebugReportCallbackEXT");
+}
+
+}  // namespace GfxDriver

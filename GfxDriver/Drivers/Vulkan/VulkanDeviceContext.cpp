@@ -1,25 +1,22 @@
-#include "GfxDriver/Drivers/Vulkan/Device.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 
-#include <iostream>
-#include <set>
-
-#include "GfxDriver/Drivers/Vulkan/DeviceMemoryMgr.h"
-#include "GfxDriver/Drivers/Vulkan/PhysicalDevice.h"
-#include "GfxDriver/Drivers/Vulkan/Result.h"
-#include "GfxDriver/RenderError.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 
 namespace GfxDriver {
-namespace Vulkan {
 
-Device::Device(const PhysicalDevice& physical_device)
-    : physical_device_(physical_device) {}
+VulkanDeviceContext::VulkanDeviceContext(const BaseDriver& driver,
+                                         const DeviceId gpu_id,
+                                         const VulkanPhysicalDevice& physical_device)
+    : DeviceContext(driver), gpu_id_(gpu_id), physical_device_(physical_device) {}
 
-Device::~Device() {
+VulkanDeviceContext::~VulkanDeviceContext() {
   destroyDevice();
 }
 
-void Device::createDevice(const NameVector& required_extensions,
-                          const VkPhysicalDeviceFeatures& required_features) {
+void VulkanDeviceContext::createDevice(
+    const CStrVector& required_extensions,
+    const VkPhysicalDeviceFeatures& required_features) {
   const QueueFamilyIndices& qf = physical_device_.getQueueFamilyIndices();
   std::vector<VkDeviceQueueCreateInfo> queue_create_infos;
   std::set<int> unique_queue_families = {qf.graphics, qf.compute, qf.transfer};
@@ -56,10 +53,18 @@ void Device::createDevice(const NameVector& required_extensions,
   transfer_queue_.init(vk_device_, qf.transfer, 0);
 
   // create helper classes
-  memory_mgr_ = std::make_unique<DeviceMemoryMgr>(*this);
+  memory_mgr_ =
+      std::make_unique<VulkanMemoryMgr>(physical_device_.getHandle(), vk_device_);
+
+  // populate DeviceLimits
+  auto const& vk_limits = physical_device_.getLimits();
+  limits_.max_uniform_buffer_size = vk_limits.maxUniformBufferRange;
+  limits_.uniform_buffer_alignment = vk_limits.minUniformBufferOffsetAlignment;
+  limits_.max_shader_storage_buffer_size = vk_limits.maxStorageBufferRange;
+  limits_.shader_storage_buffer_alignment = vk_limits.minStorageBufferOffsetAlignment;
 }
 
-void Device::destroyDevice() {
+void VulkanDeviceContext::destroyDevice() {
   // Destroy everything in reverse order
   memory_mgr_ = nullptr;
 
@@ -69,18 +74,22 @@ void Device::destroyDevice() {
   }
 }
 
-void Device::waitIdle() {
+void VulkanDeviceContext::waitIdle() {
   CHECK(vk_device_ != VK_NULL_HANDLE);
   CHECK_VKRESULT(vkDeviceWaitIdle(vk_device_), "Error waiting for device idle.");
 }
 
-const PhysicalDevice& Device::getPhysicalDevice() const {
+const VulkanPhysicalDevice& VulkanDeviceContext::getPhysicalDevice() const {
   return physical_device_;
 }
 
-VkFormat Device::findSupportedFormat(const std::vector<VkFormat>& candidates,
-                                     VkImageTiling tiling,
-                                     VkFormatFeatureFlags features) {
+const VkPhysicalDevice VulkanDeviceContext::getPhysicalDeviceHandle() const {
+  return physical_device_.getHandle();
+}
+
+VkFormat VulkanDeviceContext::findSupportedFormat(const std::vector<VkFormat>& candidates,
+                                                  VkImageTiling tiling,
+                                                  VkFormatFeatureFlags features) {
   // TODO: check props.bufferFeatures
   for (VkFormat format : candidates) {
     VkFormatProperties props = physical_device_.getFormatProperties(format);
@@ -97,5 +106,8 @@ VkFormat Device::findSupportedFormat(const std::vector<VkFormat>& candidates,
   THROW_RUNTIME_EX("Failed to find suitable image format.");
 }
 
-}  // namespace Vulkan
+void VulkanDeviceContext::createResourceManager(const ShaderManager& shader_mgr) {
+  resource_manager_ = std::make_unique<VulkanResourceManager>(*this, shader_mgr);
+}
+
 }  // namespace GfxDriver

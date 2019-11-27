@@ -5,7 +5,6 @@
 #include "ShaderCompiler/ShaderManager.h"
 
 #ifdef MAPDGL
-#include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Drivers/GL/OpenGLDriver.h"
 #endif
 
@@ -35,7 +34,7 @@ DriverInstance::DriverInstance(DriverType type) : driver_(nullptr) {
 
     case DriverType::kVulkan:
 #ifdef HAVE_VULKAN
-      driver_ = std::make_unique<Vulkan::VulkanDriver>();
+      driver_ = std::make_unique<VulkanDriver>();
 #else
       THROW_RUNTIME_EX("Vulkan is not supported in this build");
 #endif

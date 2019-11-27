@@ -1,4 +1,4 @@
-#include "GfxDriver/Drivers/Vulkan/Result.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 
 #include <sstream>
 #include <unordered_map>
@@ -6,7 +6,6 @@
 #include "GfxDriver/RenderError.h"
 
 namespace GfxDriver {
-namespace Vulkan {
 
 void handle_vulkan_error(VkResult result,
                          std::string_view msg,
@@ -117,5 +116,4 @@ std::string_view VulkanDebugReportObjectTypeToStr(VkDebugReportObjectTypeEXT typ
   }
 }
 
-}  // namespace Vulkan
 }  // namespace GfxDriver

@@ -1,7 +1,6 @@
 #include "VulkanPrimitiveAssembly.h"
 
 namespace GfxDriver {
-namespace Vulkan {
 
 VulkanPrimitiveAssembly::VulkanPrimitiveAssembly(const DeviceContext& deviceCtx) {
   // presumably needs deviceCtx for access to shaders
@@ -52,5 +51,4 @@ VulkanPrimitiveAssembly::getPipelineInputAssemblyStateCreateInfo() {
   return &ci;
 }
 
-}  // namespace Vulkan
 }  // namespace GfxDriver

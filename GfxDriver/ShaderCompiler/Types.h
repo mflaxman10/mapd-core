@@ -8,7 +8,6 @@
 
 namespace GfxDriver {
 
-using CStrVector = std::vector<const char*>;
 using StrVector = std::vector<std::string>;
 using spirv_t = std::vector<uint32_t>;
 

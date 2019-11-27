@@ -1,10 +1,9 @@
 #pragma once
 
 #include "GfxDriver/DriverInstance.h"
-#include "GfxDriver/Drivers/Vulkan/Types.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanPlatform.h"
 
 namespace GfxDriver {
-namespace Vulkan {
 
 /**
  * Vulkan driver implementation
@@ -30,13 +29,8 @@ class VulkanDriver : public BaseDriver {
   std::string getShaderTypeDefinesMacro() const final;
   std::string getShaderExtensionStr() const final;
 
-  // VulkanDriver
-  void initializePlatform();
-
   std::string shader_preamble_str_;
-  PlatformUqPtr platform_;
-  InstanceUqPtr instance_;
+  std::unique_ptr<VulkanPlatform> platform_;
 };
 
-}  // namespace Vulkan
 }  // namespace GfxDriver

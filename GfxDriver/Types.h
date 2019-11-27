@@ -2,10 +2,13 @@
 
 #include <limits>
 #include <memory>
+#include <vector>
 
 #include "GfxDriver/Enums.h"
 
 namespace GfxDriver {
+
+using CStrVector = std::vector<const char*>;
 
 struct BaseTypeGLSL;
 using TypeGLSLUqPtr = std::unique_ptr<BaseTypeGLSL>;

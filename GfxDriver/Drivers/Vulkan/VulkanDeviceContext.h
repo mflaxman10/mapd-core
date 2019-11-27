@@ -1,0 +1,94 @@
+#pragma once
+
+#include "GfxDriver/DeviceContext.h"
+
+#include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanPhysicalDevice.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanQueue.h"
+#include "GfxDriver/Resources/ResourceManager.h"
+
+namespace GfxDriver {
+
+class VulkanDeviceContext : public DeviceContext {
+ public:
+  explicit VulkanDeviceContext(const BaseDriver& driver,
+                               const DeviceId gpu_id,
+                               const VulkanPhysicalDevice& physical_device);
+  VulkanDeviceContext() = delete;
+  ~VulkanDeviceContext() override;
+
+  //
+  // DeviceContext
+  //
+
+  const DeviceId getGpuId() const final { return gpu_id_; }
+  const omnisci::UUID& getGpuUUID() const final { return omnisci::empty_uuid; }
+  const DeviceLimits& getLimits() const final { return limits_; }
+
+  void clearColorAttachment(float r, float g, float b, float a) const final {}
+  void clearDepthAttachment(float depth) const final {}
+  void clearStencilAttachment(int32_t stencil) const final {}
+  void clearAttachmentsToZero() const final {}
+
+  ResourceManager& getResourceManager() const final { return *resource_manager_; }
+
+  Objects::Viewport getViewport() const final { return Objects::Viewport(); }
+
+  //
+  // VulkanDeviceContext
+  //
+
+  // Create the logical device and get queue handles
+  void createDevice(const CStrVector& required_extensions,
+                    const VkPhysicalDeviceFeatures& required_features);
+
+  // Destroy the logical device and clean up
+  void destroyDevice();
+
+  // Only valid after createDevice
+  void waitIdle();
+
+  const VkDevice getHandle() const { return vk_device_; }
+
+  const VulkanPhysicalDevice& getPhysicalDevice() const;
+  const VkPhysicalDevice getPhysicalDeviceHandle() const;
+
+  // Support classes
+  const VulkanMemoryMgr& getMemoryManager() const { return *memory_mgr_; }
+
+  // Command queues
+  VulkanQueue& getGraphicsQueue() { return graphics_queue_; }
+  VulkanQueue& getComputeQueue() { return compute_queue_; }
+  VulkanQueue& getTransferQueue() { return transfer_queue_; }
+
+  // Utility functions
+
+  // Given a list of canditate image formats, tiling modes, and features
+  // return the format supported on this device. Candidates should be ordered by
+  // preference.
+  // e.g. {VK_FORMAT_D32_SFLOAT_S8_UINT, VK_FORMAT_D24_UNORM_S8_UINT}
+  VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates,
+                               VkImageTiling tiling,
+                               VkFormatFeatureFlags features);
+
+ protected:
+  // DeviceContext methods to support GL context switching
+  void makeActiveOnCurrentThreadImpl() final {}
+  void makeInactiveImpl() final {}
+
+ private:
+  void createResourceManager(const ShaderManager& shader_mgr) final;
+
+  const DeviceId gpu_id_;
+  const VulkanPhysicalDevice& physical_device_;
+  VkDevice vk_device_;
+  std::unique_ptr<VulkanMemoryMgr> memory_mgr_;
+  ResourceManagerUqPtr resource_manager_;
+  DeviceLimits limits_;
+
+  VulkanQueue graphics_queue_;
+  VulkanQueue compute_queue_;
+  VulkanQueue transfer_queue_;
+};
+
+}  // namespace GfxDriver

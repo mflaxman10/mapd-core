@@ -8,7 +8,6 @@
 #include "Shared/Logger.h"
 
 namespace GfxDriver {
-namespace Vulkan {
 
 std::string_view vulkan_result_to_string(VkResult result);
 std::string_view vulkan_debug_report_object_Type_to_str(VkDebugReportObjectTypeEXT type);
@@ -25,5 +24,4 @@ void handle_vulkan_error(VkResult result,
     handle_vulkan_error(res, msg, __FILE__, __LINE__); \
   }
 
-}  // namespace Vulkan
 }  // namespace GfxDriver

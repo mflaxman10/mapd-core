@@ -1,30 +1,25 @@
-#include "GfxDriver/Drivers/Vulkan/DeviceMemoryMgr.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 
-#include <iostream>
-
-#include "GfxDriver/Drivers/Vulkan/Device.h"
-#include "GfxDriver/Drivers/Vulkan/PhysicalDevice.h"
-#include "GfxDriver/Drivers/Vulkan/Result.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/RenderError.h"
 
 namespace GfxDriver {
-namespace Vulkan {
 
-DeviceMemoryMgr::DeviceMemoryMgr(const Device& device)
-    : device_(device), max_allocation_count_(0), total_allocation_count_(0) {
+VulkanMemoryMgr::VulkanMemoryMgr(const VkPhysicalDevice vk_physical_device,
+                                 const VkDevice vk_device)
+    : vk_device_(vk_device), max_allocation_count_(0), total_allocation_count_(0) {
   // const VkPhysicalDeviceProperties& dvc_props =
   //     pDevice->getPhysicalDevice()->getProperties();
   // max_allocation_count_ = dvc_props.limits.maxMemoryAllocationCount;
 
-  vkGetPhysicalDeviceMemoryProperties(device.getPhysicalDevice().getHandle(),
-                                      &mem_properties_);
+  vkGetPhysicalDeviceMemoryProperties(vk_physical_device, &mem_properties_);
 }
 
-DeviceMemoryMgr::~DeviceMemoryMgr() {
+VulkanMemoryMgr::~VulkanMemoryMgr() {
   freeAllAllocations();
 }
 
-VkResult DeviceMemoryMgr::alloc(const VkMemoryRequirements& req,
+VkResult VulkanMemoryMgr::alloc(const VkMemoryRequirements& req,
                                 VkMemoryPropertyFlags props,
                                 bool enable_export,
                                 VkDeviceMemory* mem_handle) {
@@ -45,7 +40,7 @@ VkResult DeviceMemoryMgr::alloc(const VkMemoryRequirements& req,
     alloc_info.pNext = &export_info;
   }
 
-  CHECK_VKRESULT(vkAllocateMemory(device_.getHandle(), &alloc_info, nullptr, mem_handle),
+  CHECK_VKRESULT(vkAllocateMemory(vk_device_, &alloc_info, nullptr, mem_handle),
                  "Error allocating device memory");
 
   allocation_map_.insert({*mem_handle, req.size});
@@ -54,14 +49,14 @@ VkResult DeviceMemoryMgr::alloc(const VkMemoryRequirements& req,
   return VK_SUCCESS;
 }
 
-void DeviceMemoryMgr::free(VkDeviceMemory handle) {
+void VulkanMemoryMgr::free(VkDeviceMemory handle) {
   std::lock_guard<std::mutex> auto_lock(allocation_lock_);
   if (handle != VK_NULL_HANDLE) {
     auto it = allocation_map_.find(handle);
     if (it != allocation_map_.end()) {
       total_allocation_size_ -= it->second;
       total_allocation_count_--;
-      vkFreeMemory(device_.getHandle(), handle, nullptr);
+      vkFreeMemory(vk_device_, handle, nullptr);
       allocation_map_.erase(handle);
     }
   } else {
@@ -70,7 +65,7 @@ void DeviceMemoryMgr::free(VkDeviceMemory handle) {
   }
 }
 
-void DeviceMemoryMgr::freeAllAllocations() {
+void VulkanMemoryMgr::freeAllAllocations() {
   std::lock_guard<std::mutex> auto_lock(allocation_lock_);
   if (allocation_map_.empty()) {
     return;
@@ -82,7 +77,7 @@ void DeviceMemoryMgr::freeAllAllocations() {
   for (auto allocation : allocation_map_) {
     total_allocation_count_--;
     total_allocation_size_ -= allocation.second;
-    vkFreeMemory(device_.getHandle(), allocation.first, nullptr);
+    vkFreeMemory(vk_device_, allocation.first, nullptr);
   }
 
   // TODO: verify counts and sizes are zero!
@@ -90,7 +85,7 @@ void DeviceMemoryMgr::freeAllAllocations() {
 }
 
 // Find a memory in `memoryTypeBitsRequirement` that includes all of `requiredProperties`
-uint32_t DeviceMemoryMgr::findProperties(uint32_t mem_type_bits_requirement,
+uint32_t VulkanMemoryMgr::findProperties(uint32_t mem_type_bits_requirement,
                                          VkMemoryPropertyFlags required_props) {
   for (uint32_t memory_index = 0; memory_index < mem_properties_.memoryTypeCount;
        ++memory_index) {
@@ -109,5 +104,4 @@ uint32_t DeviceMemoryMgr::findProperties(uint32_t mem_type_bits_requirement,
   return 0;
 }
 
-}  // namespace Vulkan
 }  // namespace GfxDriver

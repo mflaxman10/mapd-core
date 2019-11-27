@@ -15,7 +15,7 @@
 
 namespace GfxDriver {
 
-class DeviceContext {
+class DeviceContext : boost::noncopyable {
  public:
   // TODO(scb): Since Vulkan doesn't have any persistent state, it doesn't require the
   // same sort of activation / guard behavior. Ultimately this will need to be pushed

@@ -1,4 +1,4 @@
-#include "GfxDriver/Drivers/Vulkan/PhysicalDevice.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanPhysicalDevice.h"
 
 #include <iostream>
 #include <set>
@@ -6,17 +6,17 @@
 #include <string>
 #include <vector>
 
-#include "GfxDriver/Drivers/Vulkan/Device.h"
-#include "GfxDriver/Drivers/Vulkan/Result.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/RenderError.h"
+#include "GfxDriver/Types.h"
 
 namespace GfxDriver {
-namespace Vulkan {
 
-PhysicalDevice::PhysicalDevice(const VkPhysicalDevice device)
+VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
     : vk_physical_device_(device)
     , are_extensions_enumerated_(false)
     , are_queue_families_complete_(false)
+    , device_features_{}
     , properties_{} {
   vkGetPhysicalDeviceProperties(device, &properties_.base);
   queryExtensionSupport();
@@ -74,11 +74,10 @@ PhysicalDevice::PhysicalDevice(const VkPhysicalDevice device)
   vkGetPhysicalDeviceProperties2(device, &props2);
   uuid_ = omnisci::UUID(id_props.deviceUUID);
   vkGetPhysicalDeviceFeatures(device, &device_features_);
-
   findQueueFamilies();
 }
 
-bool PhysicalDevice::supportsExtension(const std::string& extension_name) {
+bool VulkanPhysicalDevice::supportsExtension(const std::string& extension_name) {
   if (!are_extensions_enumerated_) {
     queryExtensionSupport();
   }
@@ -91,7 +90,7 @@ bool PhysicalDevice::supportsExtension(const std::string& extension_name) {
   return false;
 }
 
-bool PhysicalDevice::supportsExtensions(const NameVector& required_extensions) {
+bool VulkanPhysicalDevice::supportsExtensions(const CStrVector& required_extensions) {
   if (!are_extensions_enumerated_) {
     queryExtensionSupport();
   }
@@ -104,7 +103,7 @@ bool PhysicalDevice::supportsExtensions(const NameVector& required_extensions) {
   return missing_extensions.empty();
 }
 
-void PhysicalDevice::queryExtensionSupport() {
+void VulkanPhysicalDevice::queryExtensionSupport() {
   uint32_t extension_count;
   CHECK_VKRESULT(vkEnumerateDeviceExtensionProperties(
                      vk_physical_device_, nullptr, &extension_count, nullptr),
@@ -119,7 +118,7 @@ void PhysicalDevice::queryExtensionSupport() {
   are_extensions_enumerated_ = true;
 }
 
-void PhysicalDevice::findQueueFamilies() {
+void VulkanPhysicalDevice::findQueueFamilies() {
   uint32_t queue_family_count = 0;
   vkGetPhysicalDeviceQueueFamilyProperties(
       vk_physical_device_, &queue_family_count, nullptr);
@@ -154,11 +153,11 @@ void PhysicalDevice::findQueueFamilies() {
   }
 }
 
-bool PhysicalDevice::supportsQueueFamilies() const {
+bool VulkanPhysicalDevice::supportsQueueFamilies() const {
   return are_queue_families_complete_;
 }
 
-VkFormatProperties PhysicalDevice::getFormatProperties(VkFormat format) const {
+VkFormatProperties VulkanPhysicalDevice::getFormatProperties(VkFormat format) const {
   VkFormatProperties props;
   vkGetPhysicalDeviceFormatProperties(vk_physical_device_, format, &props);
   return props;
@@ -222,46 +221,7 @@ static void logMemoryHeapProperties(const VkPhysicalDeviceMemoryProperties& mem_
     VLOG(1) << logmsg.str();
   }
 }
-/*
-static void logExtMemoryHandleTypeBits(const VkExternalMemoryHandleTypeFlagBits& bits) {
-  if ((VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT & bits) ==
-      VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT)
-    VLOG(1) << "  VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT";
-  if ((VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT & bits) ==
-      VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT)
-    VLOG(1) << "  VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT";
-  if ((VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_KMT_BIT & bits) ==
-      VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_KMT_BIT)
-    VLOG(1) << "  VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_KMT_BIT";
-  if ((VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_BIT & bits) ==
-      VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_BIT)
-    VLOG(1) << "  VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_BIT";
-  if ((VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_KMT_BIT & bits) ==
-      VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_KMT_BIT)
-    VLOG(1) << "  VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_KMT_BIT";
-  if ((VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D12_HEAP_BIT & bits) ==
-      VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D12_HEAP_BIT)
-    VLOG(1) << "  VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D12_HEAP_BIT";
-  if ((VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D12_RESOURCE_BIT & bits) ==
-      VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D12_RESOURCE_BIT)
-    VLOG(1) << "  VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D12_RESOURCE_BIT";
-  // 	if ((VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID & bits) ==
-  // VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID) VLOG(1)
-  // << " VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID " ;
-  if ((VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT & bits) ==
-      VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT)
-    VLOG(1) << "  VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT";
-  if ((VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_MAPPED_FOREIGN_MEMORY_BIT_EXT & bits) ==
-      VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_MAPPED_FOREIGN_MEMORY_BIT_EXT)
-    VLOG(1) << "  VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_MAPPED_FOREIGN_MEMORY_BIT_EXT";
-}
 
-static void logExternalMemoryProperties() {
-  VLOG(1) << "External Memory Capabilities:";
-  VLOG(1) << "  Buffer Handle Types:";
-  logExtMemoryHandleTypeBits(properties_.extBuffer.handleType);
-}
-*/
 static std::vector<std::string> g_device_type_to_string = {"Other",
                                                            "Integrated GPU",
                                                            "Discrete GPU",
@@ -272,7 +232,8 @@ static std::vector<std::string> g_device_type_to_string = {"Other",
 #define VENDOR_ID_NVIDIA 0x10DE
 #define VENDOR_ID_INTEL 0x8086
 
-void PhysicalDevice::logInfo(bool do_log_queue_families, bool do_log_memory_props) const {
+void VulkanPhysicalDevice::logInfo(bool do_log_queue_families,
+                                   bool do_log_memory_props) const {
   VLOG(1) << "Found Vulkan device: " << properties_.base.deviceName;
   VLOG(1) << " Type: " << g_device_type_to_string[properties_.base.deviceType].c_str();
 
@@ -304,9 +265,7 @@ void PhysicalDevice::logInfo(bool do_log_queue_families, bool do_log_memory_prop
     VkPhysicalDeviceMemoryProperties mem_props;
     vkGetPhysicalDeviceMemoryProperties(vk_physical_device_, &mem_props);
     logMemoryHeapProperties(mem_props);
-    // logExternalMemoryProperties();
   }
 }
 
-}  // namespace Vulkan
 }  // namespace GfxDriver

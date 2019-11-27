@@ -6,11 +6,10 @@
 #include <vulkan/vulkan.h>
 #include <boost/noncopyable.hpp>
 
-#include "GfxDriver/Drivers/Vulkan/Types.h"
+#include "GfxDriver/Types.h"
 #include "Shared/uuid.h"
 
 namespace GfxDriver {
-namespace Vulkan {
 
 struct QueueFamilyIndices {
   int32_t graphics = -1;
@@ -18,17 +17,23 @@ struct QueueFamilyIndices {
   int32_t transfer = -1;
 };
 
-class PhysicalDevice : boost::noncopyable {
+class VulkanPhysicalDevice : boost::noncopyable {
  public:
-  explicit PhysicalDevice(const VkPhysicalDevice device);
-  PhysicalDevice() = delete;
-  ~PhysicalDevice() = default;
+  explicit VulkanPhysicalDevice(const VkPhysicalDevice device);
+  VulkanPhysicalDevice() = delete;
+  ~VulkanPhysicalDevice() = default;
 
   void init(VkPhysicalDevice device, VkSurfaceKHR surface);
   const VkPhysicalDevice getHandle() const { return vk_physical_device_; }
   const omnisci::UUID getUUID() const { return uuid_; }
 
   const VkPhysicalDeviceFeatures& getFeatures() const { return device_features_; }
+  const VkPhysicalDeviceLimits& getLimits() const { return properties_.base.limits; }
+  const QueueFamilyIndices& getQueueFamilyIndices() const {
+    return queue_family_indices_;
+  }
+
+  VkFormatProperties getFormatProperties(VkFormat format) const;
 
   // Detailed logging
   void logInfo(bool do_log_queue_families, bool do_log_memory_props) const;
@@ -62,18 +67,11 @@ class PhysicalDevice : boost::noncopyable {
   } properties_;
 
   void findQueueFamilies();
-  const QueueFamilyIndices& getQueueFamilyIndices() const {
-    return queue_family_indices_;
-  }
 
   void queryExtensionSupport();
-  bool supportsExtensions(const NameVector& required_extensions);
+  bool supportsExtensions(const CStrVector& required_extensions);
   bool supportsExtension(const std::string& extension);
   bool supportsQueueFamilies() const;
-  VkFormatProperties getFormatProperties(VkFormat format) const;
-
-  friend class Device;
 };
 
-}  // namespace Vulkan
 }  // namespace GfxDriver

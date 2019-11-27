@@ -7,10 +7,7 @@
 #include <vulkan/vulkan.h>
 #include <boost/noncopyable.hpp>
 
-#include "GfxDriver/Drivers/Vulkan/Types.h"
-
 namespace GfxDriver {
-namespace Vulkan {
 
 /**
  * Basic memory manager.
@@ -25,11 +22,12 @@ namespace Vulkan {
  *
  * */
 
-class DeviceMemoryMgr : boost::noncopyable {
+class VulkanMemoryMgr : boost::noncopyable {
  public:
-  explicit DeviceMemoryMgr(const Device& device);
-  DeviceMemoryMgr() = delete;
-  ~DeviceMemoryMgr();
+  explicit VulkanMemoryMgr(const VkPhysicalDevice vk_physical_device,
+                           const VkDevice vk_device);
+  VulkanMemoryMgr() = delete;
+  ~VulkanMemoryMgr();
 
   VkResult alloc(const VkMemoryRequirements& requirements,
                  VkMemoryPropertyFlags properties,
@@ -38,7 +36,7 @@ class DeviceMemoryMgr : boost::noncopyable {
   void free(VkDeviceMemory handle);
 
  private:
-  const Device& device_;
+  const VkDevice vk_device_;
   VkPhysicalDeviceMemoryProperties mem_properties_;
   uint32_t max_allocation_count_;
   uint32_t total_allocation_count_;
@@ -53,5 +51,4 @@ class DeviceMemoryMgr : boost::noncopyable {
   void freeAllAllocations();
 };
 
-}  // namespace Vulkan
 }  // namespace GfxDriver

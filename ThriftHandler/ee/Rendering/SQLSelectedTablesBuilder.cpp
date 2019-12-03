@@ -48,12 +48,9 @@ static void handle_multi_index_push_front(T& container,
 }
 }  // namespace
 
-void SQLSelectedTablesBuilder::push_back(const TableDescriptor& td,
-                                         const RenderQueryOptions& query_opts) {
+void SQLSelectedTablesBuilder::push_back(const TableDescriptor& td) {
   if (td.isView) {
-    ViewUsedTables view_tables;
-    ViewColumnTargets view_cols;
-    std::tie(view_tables, view_cols) = resolveView(td, query_opts);
+    auto [view_tables, view_cols] = resolveView(td);
     referenced_tables.views.emplace_back(
         td, std::move(view_tables), std::move(view_cols));
   } else {
@@ -61,12 +58,9 @@ void SQLSelectedTablesBuilder::push_back(const TableDescriptor& td,
   }
 }
 
-void SQLSelectedTablesBuilder::push_front(const TableDescriptor& td,
-                                          const RenderQueryOptions& query_opts) {
+void SQLSelectedTablesBuilder::push_front(const TableDescriptor& td) {
   if (td.isView) {
-    ViewUsedTables view_tables;
-    ViewColumnTargets view_cols;
-    std::tie(view_tables, view_cols) = resolveView(td, query_opts);
+    auto [view_tables, view_cols] = resolveView(td);
     handle_multi_index_push_front(
         referenced_tables.views, td, std::move(view_tables), std::move(view_cols));
   } else {
@@ -76,44 +70,40 @@ void SQLSelectedTablesBuilder::push_front(const TableDescriptor& td,
 
 std::pair<SQLSelectedTablesBuilder::ViewUsedTables,
           SQLSelectedTablesBuilder::ViewColumnTargets>
-SQLSelectedTablesBuilder::resolveView(const TableDescriptor& td,
-                                      const RenderQueryOptions& query_opts) {
+SQLSelectedTablesBuilder::resolveView(const TableDescriptor& td) {
   RenderInfo my_render_info(
       render_info.render_session,
-      query_opts,
+      render_info.getRenderQueryOpts(),
       true);  // true = forces non insitu - needs to be true to validate sql
 
   // Resolves the view via a sql_validate
   const auto query_ra = render_handler.parse_to_ra(td.viewSQL, my_render_info);
 
-  CompilationOptions co = {ExecutorDeviceType::CPU,
-                           true,
-                           ExecutorOptLevel::Default,
-                           g_enable_dynamic_watchdog};
+  const auto& session_info = render_info.getSessionInfo();
+  const auto [compilation_opts, execution_opts] =
+      default_render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, true);
 
-  ExecutionOptions eo = {false,
-                         handler.allow_multifrag_,
-                         false,
-                         true,
-                         g_enable_watchdog,
-                         handler.jit_debug_,
-                         true,  // validate only
-                         g_enable_dynamic_watchdog,
-                         g_dynamic_watchdog_time_limit,
-                         false,
-                         false,
-                         handler.mapd_parameters_.gpu_input_mem_limit};
+  const auto& cat = session_info.getCatalog();
 
-  auto& cat = render_info.getSessionInfo().getCatalog();
-  auto my_executor = Executor::getExecutor(cat.getCurrentDB().dbId,
-                                           handler.jit_debug_ ? "/tmp" : "",
-                                           handler.jit_debug_ ? "mapdquery" : "",
-                                           handler.mapd_parameters_,
-                                           nullptr);
+  // TODO(croot): the mapd_parameters below is the only reason the
+  // RenderQueryExecutionOptions struct has a reference to a MapDParameters object (see:
+  // RenderQueryExecutionOptions.h)
+  // A new executor may not be needed here. It's certainly possible we could just reuse
+  // the executor initialized in the RenderQueryExecutor class. I'm not sure if there is
+  // dependent state in the executor that could get wiped out with re-use (row set mem
+  // owner?), or if there are other best practices to Executor instance use
+  // (concurrency?). For the time being this seemed like the best thing.
+  auto my_executor =
+      Executor::getExecutor(cat.getCurrentDB().dbId,
+                            default_render_query_exec_opts.jit_debug ? "/tmp" : "",
+                            default_render_query_exec_opts.jit_debug ? "mapdquery" : "",
+                            default_render_query_exec_opts.mapd_parameters,
+                            nullptr);
 
   RelAlgExecutor ra_executor(my_executor.get(),
                              render_info.getSessionInfo().getCatalog());
-  auto result = ra_executor.executeRelAlgQuery(query_ra, co, eo, &my_render_info);
+  auto result = ra_executor.executeRelAlgQuery(
+      query_ra, compilation_opts, execution_opts, &my_render_info);
 
   return {my_render_info.table_names, my_render_info.targets};
 }

@@ -55,6 +55,11 @@ class RenderQueryExecutorInterface : public boost::noncopyable {
     return *executor_;
   }
 
+  Executor& getExecutor() {
+    CHECK(executor_);
+    return *executor_;
+  }
+
  protected:
   std::shared_ptr<Executor> executor_;
 };

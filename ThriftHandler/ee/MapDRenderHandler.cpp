@@ -21,6 +21,7 @@
 #include "Rendering/ProjHitTestColSqlBuilder.h"
 #include "Rendering/SQLSelectedTablesBuilder.h"
 #include "Shared/Rendering/HitTestTypes.h"
+#include "ThriftHandler/ee/Rendering/RenderQueryExecutionOptions.h"
 #endif  // HAVE_RENDERING
 
 namespace {
@@ -64,10 +65,17 @@ class RenderQueryExecutor : public QueryRenderer::RenderQueryExecutorInterface {
       MapDRenderHandler& mapd_render_handler,
       QueryRenderer::QueryRenderManager& render_manager,
       const std::shared_ptr<const QueryRenderer::RenderSession> render_session)
-      : mapd_handler_(mapd_handler)
-      , mapd_render_handler_(mapd_render_handler)
+      : mapd_render_handler_(mapd_render_handler)
       , render_manager_(render_manager)
-      , render_info_(std::move(render_session), {true}) {
+      , render_info_(std::move(render_session), {true})
+      , render_query_exec_opts_({mapd_handler.mapd_parameters_,
+                                 mapd_handler.allow_multifrag_,
+                                 mapd_handler.allow_loop_joins_,
+                                 g_enable_watchdog,
+                                 g_enable_dynamic_watchdog,
+                                 g_dynamic_watchdog_time_limit,
+                                 mapd_handler.mapd_parameters_.gpu_input_mem_limit,
+                                 mapd_handler.jit_debug_}) {
     executor_ = Executor::getExecutor(
         render_session->getSessionInfo().getCatalog().getCurrentDB().dbId,
         mapd_handler.jit_debug_ ? "/tmp" : "",
@@ -83,6 +91,7 @@ class RenderQueryExecutor : public QueryRenderer::RenderQueryExecutorInterface {
   }
 
   RenderInfo& getRenderInfo() { return render_info_; }
+  QueryRenderer::QueryRenderManager& getRenderManager() { return render_manager_; }
 
   QueryRenderer::RenderQueryParseData executeQueryParse(
       QueryRenderer::RenderQueryExecuteTimer& render_timer,
@@ -122,8 +131,8 @@ class RenderQueryExecutor : public QueryRenderer::RenderQueryExecutorInterface {
                                                        nullptr),
                            {}};
     render_timer.query_parse_time_ms += measure<>::execution([&]() {
-      std::tie(result, query_data_layout) =
-          getDataLayoutFromQuery(mapd_handler_, *executor_, cat, render_info_, query_ra);
+      std::tie(result, query_data_layout) = getDataLayoutFromQuery(
+          *executor_, render_info_, query_ra, render_query_exec_opts_);
     });
 
     // TODO(croot): note that the following is passing the query_data_layout as the
@@ -133,12 +142,12 @@ class RenderQueryExecutor : public QueryRenderer::RenderQueryExecutorInterface {
     const bool is_notpolyline_render =
         render_query_type == ::QueryRenderer::RenderQuerySpecialtyType::NONE;
     return {render_info_.targets,
-            getReferencedTablesFromRenderInfo(mapd_handler_,
-                                              mapd_render_handler_,
+            getReferencedTablesFromRenderInfo(mapd_render_handler_,
                                               cat,
                                               query_str,
                                               render_info_,
-                                              render_query_type),
+                                              render_query_type,
+                                              render_query_exec_opts_),
             (is_notpolyline_render ? query_data_layout : nullptr),
             (is_notpolyline_render ? nullptr : query_data_layout)};
   }
@@ -180,10 +189,11 @@ class RenderQueryExecutor : public QueryRenderer::RenderQueryExecutorInterface {
     render_timer.query_parse_time_ms += measure<>::execution(
         [&]() { query_ra = mapd_render_handler_.parse_to_ra(query_str, render_info_); });
 
-    // if we're trying in-situ, init the render allocator, otherwise force
-    // non-in-situ
-    auto mapd_parameters = mapd_handler_.mapd_parameters_;
-    initRenderAllocator(render_info_, &render_manager_, mapd_handler_.mapd_parameters_);
+    // NOTE: render allocator only really needs to be initialized for in-situ queries, but
+    // we won't know that until after the query is executed. Any hit initializing the
+    // allocator for all queries should be negligible.
+    // TODO(croot): could look into lazy initialization.
+    initRenderAllocator(*this);
 
     return executeRenderQueryImpl(
         render_timer, query_str, query_ra, data_loc, render_query_type);
@@ -210,8 +220,43 @@ class RenderQueryExecutor : public QueryRenderer::RenderQueryExecutorInterface {
         col_name, ids, query_data_layout, results, row_set_mem_owner);
   }
 
+  static ExecutionResult validateQuery(
+      Executor& executor,
+      RenderInfo& render_info,
+      const std::string& query_ra,
+      const QueryRenderer::RenderQueryExecutionOptions& render_query_exec_opts) {
+    const auto& session_info = render_info.getSessionInfo();
+    const auto [compilation_opts, execution_opts] =
+        render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, true);
+    RelAlgExecutor ra_executor(&executor, session_info.getCatalog());
+    return ra_executor.executeRelAlgQuery(
+        query_ra, compilation_opts, execution_opts, &render_info);
+  }
+
+  static ExecutionResult executeQuery(
+      Executor& executor,
+      RenderInfo& render_info,
+      LeafAggregator* leaf_aggregator,
+      const std::string& query_ra,
+      const QueryRenderer::RenderQueryExecutionOptions& render_query_exec_opts) {
+    const auto& session_info = render_info.getSessionInfo();
+    const auto [compilation_opts, execution_opts] =
+        render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, false);
+    if (compilation_opts.device_type_ == ExecutorDeviceType::CPU &&
+        render_info.useCudaBuffers()) {
+      render_info.setForceNonInSituData();
+    }
+    if (leaf_aggregator) {
+      const auto agg_result = leaf_aggregator->execute(
+          &executor, session_info, query_ra, execution_opts, &render_info);
+      return {std::move(agg_result.rs), std::move(agg_result.targets_meta)};
+    }
+    RelAlgExecutor ra_executor(&executor, session_info.getCatalog());
+    return ra_executor.executeRelAlgQuery(
+        query_ra, compilation_opts, execution_opts, &render_info);
+  }
+
  protected:
-  MapDHandler& mapd_handler_;
   MapDRenderHandler& mapd_render_handler_;
   QueryRenderer::QueryRenderManager& render_manager_;
 
@@ -220,6 +265,8 @@ class RenderQueryExecutor : public QueryRenderer::RenderQueryExecutorInterface {
   // render_allocator unmaps its buffers beforehand as cleanly as possible.
   RenderInfo render_info_;
 
+  QueryRenderer::RenderQueryExecutionOptions render_query_exec_opts_;
+
   virtual QueryRenderer::RenderQueryExecuteData executeRenderQueryImpl(
       QueryRenderer::RenderQueryExecuteTimer& render_timer,
       const std::string& query_str,
@@ -227,68 +274,59 @@ class RenderQueryExecutor : public QueryRenderer::RenderQueryExecutorInterface {
       const QueryRenderer::JSONLocation* data_loc,
       const QueryRenderer::RenderQuerySpecialtyType render_query_type) {
     // now run the query
-    auto rtnData = executeRenderQuery(mapd_handler_,
-                                      mapd_render_handler_,
+    auto rtnData = executeRenderQuery(mapd_render_handler_,
                                       render_timer,
                                       query_ra,
                                       query_str,
                                       *executor_,
                                       data_loc,
                                       render_info_,
-                                      render_query_type);
+                                      render_query_type,
+                                      render_query_exec_opts_);
 
     CHECK_GT(rtnData.referenced_tables.phys_tables.size(), 0u);
     return rtnData;
   }
 
-  static void initRenderAllocator(RenderInfo& render_info,
-                                  QueryRenderer::QueryRenderManager* render_manager,
-                                  const MapDParameters& mapd_parameters) {
+  static void initRenderAllocator(RenderQueryExecutor& render_query_runner) {
+    auto& render_info = render_query_runner.getRenderInfo();
     if (!render_info.render_allocator_map_ptr) {
 #ifdef HAVE_CUDA
-      const auto& catalog = render_info.getSessionInfo().getCatalog();
-      // NOTE: the following code calculating block_size_x &
-      // grid_size_x was copied from Executor::blockSize() &
-      // Executor::gridSize() respectively.
-      // Had to pull that code out as the Executor might not
-      // have been properly initialized with a catalog yet,
-      // which is required
-      const auto cuda_mgr = catalog.getDataMgr().getCudaMgr();
-      CHECK(cuda_mgr);
-      const auto& dev_props = cuda_mgr->getAllDeviceProperties();
-
-      size_t t_cuda_block_size = mapd_parameters.cuda_block_size;
-      size_t t_cuda_grid_size = mapd_parameters.cuda_grid_size;
-      if (!t_cuda_block_size) {
-        t_cuda_block_size = dev_props.front().maxThreadsPerBlock;
-      }
-
-      if (!t_cuda_grid_size) {
-        t_cuda_grid_size = 2 * dev_props.front().numMPs;
+      auto& executor = render_query_runner.getExecutor();
+      if (!executor.getCatalog()) {
+        // the catalog needs to be set on the executor for the blockSize()/gridSize()
+        // methods below to work.
+        // This doesn't disrupt later attempts to setCatalog as that will just overwrite
+        // this temp setting, and it appears 99.99% of the time the catalog will be the
+        // same anyway.
+        const auto& catalog = render_info.getSessionInfo().getCatalog();
+        executor.setCatalog(&catalog);
       }
 
       render_info.render_allocator_map_ptr.reset(
-          new RenderAllocatorMap(render_manager, t_cuda_block_size, t_cuda_grid_size));
+          new RenderAllocatorMap(&render_query_runner.getRenderManager(),
+                                 executor.blockSize(),
+                                 executor.gridSize()));
 #else   // !HAVE_CUDA
       render_info.render_allocator_map_ptr.reset(
-          new RenderAllocatorMap(render_manager, 0, 0));
+          new RenderAllocatorMap(&render_query_runner.getRenderManager(), 0, 0));
 #endif  // HAVE_CUDA
     }
   }
 
   static ::QueryRenderer::SQLSelectedTableContainer getReferencedTablesFromRenderInfo(
-      MapDHandler& mapd_handler,
       MapDRenderHandler& render_handler,
       const Catalog_Namespace::Catalog& cat,
       const std::string& query_str,
       const RenderInfo& render_info,
-      const QueryRenderer::RenderQuerySpecialtyType render_query_type) {
+      const QueryRenderer::RenderQuerySpecialtyType render_query_type,
+      const QueryRenderer::RenderQueryExecutionOptions& render_query_exec_opts) {
     // maintains the list of tables/views used in the query
     ::QueryRenderer::SQLSelectedTableContainer referenced_tables;
 
     // builds the list of tables/views and resolves views
     ::QueryRenderer::SQLSelectedTablesBuilder table_builder{
-        mapd_handler, render_handler, render_info, referenced_tables};
+        render_handler, render_info, referenced_tables, render_query_exec_opts};
 
     if (render_query_type == QueryRenderer::RenderQuerySpecialtyType::POLYS) {
       const TableDescriptor* poly_td = nullptr;
@@ -308,7 +346,7 @@ class RenderQueryExecutor : public QueryRenderer::RenderQueryExecutorInterface {
           continue;
         }
 
-        table_builder.push_back(*tablemeta, render_info.getRenderQueryOpts());
+        table_builder.push_back(*tablemeta);
       }
 
       if (!poly_td) {
@@ -320,12 +358,12 @@ class RenderQueryExecutor : public QueryRenderer::RenderQueryExecutorInterface {
       // legacy poly cache rendering
       //
       // TODO(croot): remove this requirement if/when legacy poly cache is removed.
-      table_builder.push_front(*poly_td, render_info.getRenderQueryOpts());
+      table_builder.push_front(*poly_td);
     } else {
       for (const auto& table_name : render_info.table_names) {
         const auto tablemeta = cat.getMetadataForTable(table_name);
         CHECK(tablemeta) << "Cant get metadata for table \"" << table_name << "\"";
-        table_builder.push_back(*tablemeta, render_info.getRenderQueryOpts());
+        table_builder.push_back(*tablemeta);
       }
     }
 
@@ -333,51 +371,22 @@ class RenderQueryExecutor : public QueryRenderer::RenderQueryExecutorInterface {
   }
 
   static std::pair<ExecutionResult, QueryRenderer::QueryDataLayoutShPtr>
-  getDataLayoutFromQuery(MapDHandler& mapd_handler,
-                         Executor& executor,
-                         const Catalog_Namespace::Catalog& cat,
-                         RenderInfo& render_info,
-                         const std::string& query_ra) {
-    CompilationOptions co = {ExecutorDeviceType::CPU,
-                             true,
-                             ExecutorOptLevel::Default,
-                             g_enable_dynamic_watchdog};
-    ExecutionOptions eo = {
-        false,
-        mapd_handler.allow_multifrag_,
-        false,  // TODO(croot): can we just do an explain-only here (set this to true?)
-                // that may be possible, but one caveat, as of 02/15/2018 is line 1205
-                // in RelAlgExecutor.cpp (inside RelAlgExecutor::executeSort), which
-                // when explain is turned on, the sort returns the result without
-                // the target meta info. I don't know why this is, but the render relys
-                // on that meta info. So, in order to not disturb the other places where
-                // not returning target meta info is required in the explain sort, we
-                // can change that line to only do that if there is no render_info,
-                // otherwise just return the source_result in that code. Then we can
-                // probably set this to true and do an explain only.
-        true,
-        g_enable_watchdog,
-        mapd_handler.jit_debug_,
-        true,
-        g_enable_dynamic_watchdog,
-        g_dynamic_watchdog_time_limit,
-        false,
-        false,
-        mapd_handler.mapd_parameters_.gpu_input_mem_limit};
-
-    RelAlgExecutor ra_executor(&executor, cat);
-    auto result = ra_executor.executeRelAlgQuery(query_ra, co, eo, &render_info);
+  getDataLayoutFromQuery(
+      Executor& executor,
+      RenderInfo& render_info,
+      const std::string& query_ra,
+      const QueryRenderer::RenderQueryExecutionOptions render_query_exec_opts) {
+    auto result = validateQuery(executor, render_info, query_ra, render_query_exec_opts);
     return std::make_pair(
         result,
-        QueryRenderer::QueryDataLayoutShPtr(new QueryRenderer::QueryDataLayout(
-            &cat,
+        std::make_shared<QueryRenderer::QueryDataLayout>(
+            &render_info.getSessionInfo().getCatalog(),
             render_info.targets,
             QueryRenderer::QueryDataLayout::LayoutType::INTERLEAVED,
-            QueryRenderer::QueryDataLayout::query_sql_type_to_render_type)));
+            QueryRenderer::QueryDataLayout::query_sql_type_to_render_type));
   }
 
   static QueryRenderer::RenderQueryExecuteData executeRenderQuery(
-      MapDHandler& mapd_handler,
       MapDRenderHandler& render_handler,
       QueryRenderer::RenderQueryExecuteTimer& render_timer,
       const std::string& query_ra,
@@ -385,8 +394,8 @@ class RenderQueryExecutor : public QueryRenderer::RenderQueryExecutorInterface {
       Executor& executor,
       const ::QueryRenderer::JSONLocation* data_loc,
       RenderInfo& render_info,
-      const QueryRenderer::RenderQuerySpecialtyType render_query_type =
-          QueryRenderer::RenderQuerySpecialtyType::NONE) {
+      const QueryRenderer::RenderQuerySpecialtyType render_query_type,
+      const QueryRenderer::RenderQueryExecutionOptions& render_query_exec_opts) {
     const auto& session_info = render_info.getSessionInfo();
     const auto& cat = session_info.getCatalog();
 
@@ -402,29 +411,9 @@ class RenderQueryExecutor : public QueryRenderer::RenderQueryExecutorInterface {
     // would act as another layer of abstraction that MapDHandler::sql_query_impl would
     // call.
 
-    RelAlgExecutor ra_executor(&executor, cat);
     auto clock_begin = timer_start();
-    CompilationOptions co = {session_info.get_executor_device_type(),
-                             true,
-                             ExecutorOptLevel::Default,
-                             g_enable_dynamic_watchdog};
-    ExecutionOptions eo = {false,
-                           mapd_handler.allow_multifrag_,
-                           false,
-                           mapd_handler.allow_loop_joins_,
-                           g_enable_watchdog,
-                           mapd_handler.jit_debug_,
-                           false,
-                           g_enable_dynamic_watchdog,
-                           g_dynamic_watchdog_time_limit,
-                           false,
-                           false,
-                           mapd_handler.mapd_parameters_.gpu_input_mem_limit};
-    if (co.device_type_ == ExecutorDeviceType::CPU && render_info.useCudaBuffers()) {
-      render_info.setForceNonInSituData();
-    }
     const auto exe_result =
-        ra_executor.executeRelAlgQuery(query_ra, co, eo, &render_info);
+        executeQuery(executor, render_info, nullptr, query_ra, render_query_exec_opts);
 
     // couldRunInSitu needs to be called directly after executeRelAlgQuery & before the
     // render...() calls below since the render() call can monkey with the render_info
@@ -440,8 +429,12 @@ class RenderQueryExecutor : public QueryRenderer::RenderQueryExecutorInterface {
     int64_t execute_time_ms = timer_stop(clock_begin) - results->getQueueTime();
     render_timer.queue_time_ms += results->getQueueTime();
 
-    auto referenced_tables = getReferencedTablesFromRenderInfo(
-        mapd_handler, render_handler, cat, query_str, render_info, render_query_type);
+    auto referenced_tables = getReferencedTablesFromRenderInfo(render_handler,
+                                                               cat,
+                                                               query_str,
+                                                               render_info,
+                                                               render_query_type,
+                                                               render_query_exec_opts);
     if (render_info.isPotentialInSituRender()) {
       // in-situ data
       render_info.setInSituDataIfUnset(true);
@@ -583,7 +576,8 @@ class RenderQueryExecutorAgg : public RenderQueryExecutor {
       : RenderQueryExecutor(mapd_handler,
                             mapd_render_handler,
                             render_manager,
-                            std::move(render_session)) {}
+                            std::move(render_session))
+      , leaf_aggregator_(mapd_handler.leaf_aggregator_) {}
 
   static bool isAggregateQuery(const std::string& query_ra,
                                const Catalog_Namespace::SessionInfo& session_info) {
@@ -604,6 +598,8 @@ class RenderQueryExecutorAgg : public RenderQueryExecutor {
   }
 
  private:
+  LeafAggregator& leaf_aggregator_;
+
   QueryRenderer::RenderQueryExecuteData executeRenderQueryImpl(
       QueryRenderer::RenderQueryExecuteTimer& render_timer,
       const std::string& query_str,
@@ -625,7 +621,7 @@ class RenderQueryExecutorAgg : public RenderQueryExecutor {
       render_info_.setForceNonInSituData();
       auto execution_time = measure<>::execution([&]() {
         std::tie(result, query_data_layout) = getDataLayoutFromQuery(
-            mapd_handler_, *executor_, cat, render_info_, query_ra);
+            *executor_, render_info_, query_ra, render_query_exec_opts_);
 
         render_info_.render_allocator_map_ptr->setDataLayout(query_data_layout);
       });
@@ -640,12 +636,12 @@ class RenderQueryExecutorAgg : public RenderQueryExecutor {
         // query cache for hit-testing which can then be appropriately handled
         // in get_result_row_for_pixel.
         return {{render_info_.targets,
-                 getReferencedTablesFromRenderInfo(mapd_handler_,
-                                                   mapd_render_handler_,
+                 getReferencedTablesFromRenderInfo(mapd_render_handler_,
                                                    cat,
                                                    query_str,
                                                    render_info_,
-                                                   render_query_type),
+                                                   render_query_type,
+                                                   render_query_exec_opts_),
                  query_data_layout,
                  nullptr},
                 result.getRows(),
@@ -657,12 +653,12 @@ class RenderQueryExecutorAgg : public RenderQueryExecutor {
       // TODO(croot): Improve the logic here to determine what's determined an
       // agg query and what's not.
       return {{render_info_.targets,
-               getReferencedTablesFromRenderInfo(mapd_handler_,
-                                                 mapd_render_handler_,
+               getReferencedTablesFromRenderInfo(mapd_render_handler_,
                                                  cat,
                                                  query_str,
                                                  render_info_,
-                                                 render_query_type),
+                                                 render_query_type,
+                                                 render_query_exec_opts_),
                query_data_layout,
                nullptr},
               result.getRows(),
@@ -672,7 +668,7 @@ class RenderQueryExecutorAgg : public RenderQueryExecutor {
     }
 
     render_info_.setInSituDataIfUnset(false);
-    auto rtnData = executeAggRenderQuery(mapd_handler_,
+    auto rtnData = executeAggRenderQuery(leaf_aggregator_,
                                          mapd_render_handler_,
                                          render_timer,
                                          query_ra,
@@ -680,15 +676,15 @@ class RenderQueryExecutorAgg : public RenderQueryExecutor {
                                          *executor_,
                                          data_loc,
                                          render_info_,
-                                         render_query_type);
+                                         render_query_type,
+                                         render_query_exec_opts_);
 
     CHECK_GT(rtnData.referenced_tables.phys_tables.size(), 0u);
     return rtnData;
   }
 
- private:
   static QueryRenderer::RenderQueryExecuteData executeAggRenderQuery(
-      MapDHandler& mapd_handler,
+      LeafAggregator& leaf_aggregator,
       MapDRenderHandler& render_handler,
       QueryRenderer::RenderQueryExecuteTimer& render_timer,
       const std::string& query_ra,
@@ -696,28 +692,14 @@ class RenderQueryExecutorAgg : public RenderQueryExecutor {
       Executor& executor,
       const ::QueryRenderer::JSONLocation* data_loc,
       RenderInfo& render_info,
-      const QueryRenderer::RenderQuerySpecialtyType render_query_type) {
+      const QueryRenderer::RenderQuerySpecialtyType render_query_type,
+      const QueryRenderer::RenderQueryExecutionOptions& render_query_exec_opts) {
     const auto& session_info = render_info.getSessionInfo();
     const auto& cat = session_info.getCatalog();
 
     const auto clock_begin = timer_start();
-    ExecutionOptions eo = {false,
-                           mapd_handler.allow_multifrag_,
-                           false,
-                           mapd_handler.allow_loop_joins_,
-                           g_enable_watchdog,
-                           mapd_handler.jit_debug_,
-                           false,
-                           g_enable_dynamic_watchdog,
-                           g_dynamic_watchdog_time_limit,
-                           false,
-                           false,
-                           mapd_handler.mapd_parameters_.gpu_input_mem_limit};
-    auto& leaf_aggregator = mapd_handler.leaf_aggregator_;
-    const auto agg_result =
-        leaf_aggregator.execute(&executor, session_info, query_ra, eo, &render_info);
-    const ExecutionResult exe_result(std::move(agg_result.rs),
-                                     std::move(agg_result.targets_meta));
+    const auto exe_result = executeQuery(
+        executor, render_info, &leaf_aggregator, query_ra, render_query_exec_opts);
     auto execute_time_ms = timer_stop(clock_begin);
 
     const auto& results = exe_result.getRows();
@@ -730,8 +712,13 @@ class RenderQueryExecutorAgg : public RenderQueryExecutor {
     std::shared_ptr<ResultSet> rendered_results;
     switch (render_query_type) {
       case QueryRenderer::RenderQuerySpecialtyType::POLYS: {
-        auto referenced_tables = getReferencedTablesFromRenderInfo(
-            mapd_handler, render_handler, cat, query_str, render_info, render_query_type);
+        auto referenced_tables =
+            getReferencedTablesFromRenderInfo(render_handler,
+                                              cat,
+                                              query_str,
+                                              render_info,
+                                              render_query_type,
+                                              render_query_exec_opts);
         rendered_results =
             executor.renderPolygonsNonInSitu(query_str,
                                              exe_result,
@@ -761,12 +748,12 @@ class RenderQueryExecutorAgg : public RenderQueryExecutor {
     render_timer.query_execution_time_ms += execute_time_ms;
 
     return {{render_info.targets,
-             getReferencedTablesFromRenderInfo(mapd_handler,
-                                               render_handler,
+             getReferencedTablesFromRenderInfo(render_handler,
                                                cat,
                                                query_str,
                                                render_info,
-                                               render_query_type),
+                                               render_query_type,
+                                               render_query_exec_opts),
              render_info.getQueryVboLayout(),
              render_info.getQuerySsboLayout()},
             results,
@@ -797,8 +784,7 @@ class RenderQueryExecutorLeaf : public RenderQueryExecutor {
       const std::string& query_ra,
       const QueryRenderer::JSONLocation* data_loc,
       const QueryRenderer::RenderQuerySpecialtyType render_query_type) final {
-    return executeLeafRenderQuery(mapd_handler_,
-                                  mapd_render_handler_,
+    return executeLeafRenderQuery(mapd_render_handler_,
                                   query_ra,
                                   *executor_,
                                   render_manager_,
@@ -806,11 +792,11 @@ class RenderQueryExecutorLeaf : public RenderQueryExecutor {
                                   query_str,
                                   data_loc,
                                   render_timer,
-                                  render_query_type);
+                                  render_query_type,
+                                  render_query_exec_opts_);
   }
 
   static QueryRenderer::RenderQueryExecuteData executeLeafRenderQuery(
-      MapDHandler& mapd_handler,
       MapDRenderHandler& render_handler,
       const std::string& query_ra,
       Executor& executor,
@@ -819,7 +805,8 @@ class RenderQueryExecutorLeaf : public RenderQueryExecutor {
       const std::string& query_str,
       const ::QueryRenderer::JSONLocation* data_loc,
       QueryRenderer::RenderQueryExecuteTimer& render_timer,
-      const QueryRenderer::RenderQuerySpecialtyType render_query_type) {
+      const QueryRenderer::RenderQuerySpecialtyType render_query_type,
+      const QueryRenderer::RenderQueryExecutionOptions& render_query_exec_opts) {
     const auto& session_info = render_info.getSessionInfo();
     if (RenderQueryExecutorAgg::isAggregateQuery(query_ra, session_info)) {
       // not doing any aggregated rendering on the leaves
@@ -837,9 +824,8 @@ class RenderQueryExecutorLeaf : public RenderQueryExecutor {
       // be sure to force render info to not be in-situ here
       render_info.setForceNonInSituData();
       render_timer.query_parse_time_ms += measure<>::execution([&]() {
-        std::tie(result, query_data_layout) =
-            getDataLayoutFromQuery(mapd_handler, executor, cat, render_info, query_ra);
-        initRenderAllocator(render_info, &render_manager, mapd_handler.mapd_parameters_);
+        std::tie(result, query_data_layout) = getDataLayoutFromQuery(
+            executor, render_info, query_ra, render_query_exec_opts);
         CHECK(render_info.render_allocator_map_ptr);
         render_info.render_allocator_map_ptr->setDataLayout(query_data_layout);
       });
@@ -848,12 +834,12 @@ class RenderQueryExecutorLeaf : public RenderQueryExecutor {
       // and what's not.
       return {
           {render_info.targets,
-           getReferencedTablesFromRenderInfo(mapd_handler,
-                                             render_handler,
+           getReferencedTablesFromRenderInfo(render_handler,
                                              cat,
                                              query_str,
                                              render_info,
-                                             render_query_type),
+                                             render_query_type,
+                                             render_query_exec_opts),
            query_data_layout,
            nullptr},
           result
@@ -880,17 +866,12 @@ class RenderQueryExecutorLeaf : public RenderQueryExecutor {
           render_info.row_set_mem_owner};
     }
 
-    initRenderAllocator(render_info, &render_manager, mapd_handler.mapd_parameters_);
-
     // When we get to this point we know we're on a leaf, and we know we're about to
     // execute a query, so we need to flush the leaf's pending executions to clear
     // out any previously run queries that might have failed in the aggregator but
     // haven't been flushed yet. Without doing this, if a sql query was run right before
     // this and failed with an error in the aggregator, we could hang when attempting to
     // acquire the execution lock when executing this query.
-    CHECK(mapd_handler.leaf_handler_);
-    CHECK(g_cluster);
-    CHECK(!mapd_handler.leaf_aggregator_.leafCount());
     PendingExecutionClosure::flush();
 
     // TODO(croot): could there ever be a case where after the above flush and before the
@@ -898,19 +879,15 @@ class RenderQueryExecutorLeaf : public RenderQueryExecutor {
     // where something slips in and grabs that lock first and doesn't clean it up? I
     // believe all those cases should be fixed with the try/except in
     // PendingExecutionClosure::executeNextStep, but not 100% sure.
-    auto rtnData = executeRenderQuery(mapd_handler,
-                                      render_handler,
-                                      render_timer,
-                                      query_ra,
-                                      query_str,
-                                      executor,
-                                      data_loc,
-                                      render_info,
-                                      render_query_type);
-
-    CHECK_GT(rtnData.referenced_tables.phys_tables.size(), 0u);
-
-    return rtnData;
+    return executeRenderQuery(render_handler,
+                              render_timer,
+                              query_ra,
+                              query_str,
+                              executor,
+                              data_loc,
+                              render_info,
+                              render_query_type,
+                              render_query_exec_opts);
   }
 };
 

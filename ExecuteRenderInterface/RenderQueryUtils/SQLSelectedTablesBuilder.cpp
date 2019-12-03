@@ -75,8 +75,15 @@ SQLSelectedTablesBuilder::resolveView(const TableDescriptor& td) {
       true);  // true = forces non insitu - needs to be true to validate sql
 
   // Resolves the view via a sql_validate
-  const auto query_ra = RenderQueryRunner::parseToRA(
-      parent_render_query_runner.getMapDRenderHandler(), td.viewSQL, my_render_info);
+  // NOTE: due to https://jira.omnisci.com/browse/BE-4338, we can't just use td.viewSql
+  // because view permissions are lost the moment we use the view's sql since the view is
+  // then bypassed in calcite. We need to maintain the view table so permissions are
+  // properly checked during the calcite parse. The workaround is to do a SELECT * LIMIT 0
+  // on the view so all columns are retrieved yet permissions retained.
+  const auto query_ra =
+      RenderQueryRunner::parseToRA(parent_render_query_runner.getMapDRenderHandler(),
+                                   "SELECT * FROM " + td.tableName + " LIMIT 0",
+                                   my_render_info);
 
   // TODO(croot): should we use a new Executor here?
   // NOTE: do not need to use the return ExecutionOptions from the validate.

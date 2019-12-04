@@ -9379,7 +9379,7 @@ TEST(Select, TimestampPrecision) {
         v<int64_t>(run_simple_agg(
             "SELECT PG_DATE_TRUNC('second', m_9) FROM test where cast(m_9 as "
             "timestamp(0)) between "
-            "TIMESTAMP(0) '2014-12-13 22:23:14' and TIMESTAMP(0) '2014-12-13 22:23:15'",
+            "TIMESTAMP(0) '2014-12-13 22:23:14' and TIMESTAMP(0) '2014-12-13 22:23:16'",
             dt)));
     ASSERT_EQ(1418509395607000000,
               v<int64_t>(run_simple_agg(
@@ -9408,7 +9408,7 @@ TEST(Select, TimestampPrecision) {
         v<int64_t>(run_simple_agg(
             "SELECT PG_DATE_TRUNC('second', m_3) FROM test where cast(m_3 as "
             "timestamp(0)) between "
-            "TIMESTAMP(0) '2014-12-13 22:23:14' and TIMESTAMP(0) '2014-12-13 22:23:15'",
+            "TIMESTAMP(0) '2014-12-13 22:23:14' and TIMESTAMP(0) '2014-12-13 22:23:16'",
             dt)));
     ASSERT_EQ(1418509395323,
               v<int64_t>(run_simple_agg(
@@ -9436,7 +9436,7 @@ TEST(Select, TimestampPrecision) {
         v<int64_t>(run_simple_agg(
             "SELECT PG_DATE_TRUNC('second', m_6) FROM test where cast(m_6 as "
             "timestamp(0)) between "
-            "TIMESTAMP(0) '2014-12-13 22:23:14' and TIMESTAMP(0) '2014-12-13 22:23:15'",
+            "TIMESTAMP(0) '2014-12-13 22:23:14' and TIMESTAMP(0) '2014-12-13 22:23:16'",
             dt)));
     ASSERT_EQ(1418509395874533,
               v<int64_t>(run_simple_agg(
@@ -9768,7 +9768,7 @@ TEST(Select, TimestampPrecision) {
                   "22:23:15.608'",
                   dt)));
     ASSERT_EQ(
-        g_num_rows / 2,
+        0,
         v<int64_t>(run_simple_agg(
             "SELECT count(*) FROM test where cast(m_9 as timestamp(0)) between "
             "TIMESTAMP(0) '2014-12-13 22:23:14' and TIMESTAMP(0) '2014-12-13 22:23:15'",
@@ -10537,6 +10537,70 @@ TEST(Select, TimestampPrecisionFormat) {
                   "SELECT count(ts_9) FROM ts_format where extract(epoch from ts_9) = "
                   "1337648523000000003;",
                   dt)));
+  }
+}
+
+TEST(Select, TimestampPrecisionOverflowUnderflow) {
+  for (const auto& dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
+    SKIP_NO_GPU();
+    run_ddl_statement("DROP TABLE IF EXISTS ts_overflow_underflow;");
+    ASSERT_NO_THROW(run_ddl_statement(
+        "CREATE TABLE ts_overflow_underflow (a TIMESTAMP(0), b DATE);"));
+    ASSERT_NO_THROW(run_multiple_agg(
+        "INSERT INTO ts_overflow_underflow VALUES('2273-01-01 23:12:12', '2273-01-01');",
+        dt));
+    ASSERT_NO_THROW(run_multiple_agg(
+        "INSERT INTO ts_overflow_underflow VALUES('2263-01-01 00:00:00', '2263-01-01');",
+        dt));
+    ASSERT_NO_THROW(run_multiple_agg(
+        "INSERT INTO ts_overflow_underflow VALUES('09/21/1676 00:12:43', '09/21/1676');",
+        dt));
+    ASSERT_NO_THROW(run_multiple_agg(
+        "INSERT INTO ts_overflow_underflow VALUES('09/21/1677 00:00:43', '09/21/1677');",
+        dt));
+    ASSERT_NO_THROW(
+        run_multiple_agg("INSERT INTO ts_overflow_underflow VALUES(null, null);", dt));
+    ASSERT_NO_THROW(
+        run_multiple_agg("INSERT INTO ts_overflow_underflow VALUES(null, null);", dt));
+    ASSERT_NO_THROW(
+        run_multiple_agg("INSERT INTO ts_overflow_underflow VALUES(null, null);", dt));
+    ASSERT_NO_THROW(
+        run_multiple_agg("INSERT INTO ts_overflow_underflow VALUES(null, null);", dt));
+    ASSERT_NO_THROW(
+        run_simple_agg("select count(*) from ts_overflow_underflow where (a >= "
+                       "TIMESTAMP(0) '2272-10-25 19:21:56' and a "
+                       "<= TIMESTAMP(0) '2274-10-25 19:21:56');",
+                       dt));
+    ASSERT_NO_THROW(
+        run_simple_agg("select count(*) from ts_overflow_underflow where (a >= "
+                       "TIMESTAMP(3) '2272-10-25 19:21:56.000000000' and a "
+                       "<= TIMESTAMP(3) '2274-10-25 19:21:56.000000000');",
+                       dt));
+    ASSERT_NO_THROW(
+        run_simple_agg("select count(*) from ts_overflow_underflow where (a >= "
+                       "TIMESTAMP(6) '2272-10-25 19:21:56.000000000' and a "
+                       "<= TIMESTAMP(6) '2274-10-25 19:21:56.000000000');",
+                       dt));
+    ASSERT_NO_THROW(
+        run_simple_agg("select count(*) from ts_overflow_underflow where (b >= "
+                       "TIMESTAMP(3) '2272-10-25 19:21:56.000000000' and b "
+                       "<= TIMESTAMP(3) '2274-10-25 19:21:56.000000000');",
+                       dt));
+    ASSERT_NO_THROW(
+        run_simple_agg("select count(*) from ts_overflow_underflow where (b >= "
+                       "TIMESTAMP(6) '2272-10-25 19:21:56.000000000' and b "
+                       "<= TIMESTAMP(6) '2274-10-25 19:21:56.000000000');",
+                       dt));
+    ASSERT_THROW(run_simple_agg("select count(*) from ts_overflow_underflow where (b >= "
+                                "TIMESTAMP(9) '2272-10-25 19:21:56.000000000' and b "
+                                "<= TIMESTAMP(9) '2274-10-25 19:21:56.000000000');",
+                                dt),
+                 std::runtime_error);
+    ASSERT_THROW(run_simple_agg("select count(*) from ts_overflow_underflow where (a >= "
+                                "TIMESTAMP(9) '2272-10-25 19:21:56.000000000' "
+                                "and a <= TIMESTAMP(9) '2274-10-25 19:21:56.000000000');",
+                                dt),
+                 std::runtime_error);
   }
 }
 

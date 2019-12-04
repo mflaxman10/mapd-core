@@ -3064,12 +3064,24 @@ RelAlgExecutionUnit Executor::addDeletedColumn(const RelAlgExecutionUnit& ra_exe
 
 namespace {
 
-int64_t get_hpt_scaled_value(const int64_t& val,
-                             const int32_t& ldim,
-                             const int32_t& rdim) {
+std::pair<bool, int64_t> get_hpt_overflow_underflow_safe_scaled_value(
+    const int64_t val,
+    const SQLTypeInfo& lhs_type,
+    const SQLTypeInfo& rhs_type) {
+  const int32_t ldim = lhs_type.get_dimension();
+  const int32_t rdim = rhs_type.get_dimension();
   CHECK(ldim != rdim);
-  return ldim > rdim ? val / DateTimeUtils::get_timestamp_precision_scale(ldim - rdim)
-                     : val * DateTimeUtils::get_timestamp_precision_scale(rdim - ldim);
+  if (ldim < rdim) {
+    // RHS type precision is more than LHS col type.
+    // No chance of overflow/underflow.
+    return {true, val / DateTimeUtils::get_timestamp_precision_scale(rdim - ldim)};
+  }
+  const int64_t upscaled_epoch =
+      val * DateTimeUtils::get_timestamp_precision_scale(ldim - rdim);
+  return val && val != upscaled_epoch /
+                           DateTimeUtils::get_timestamp_precision_scale(ldim - rdim)
+             ? std::make_pair(false, upscaled_epoch)
+             : std::make_pair(true, upscaled_epoch);
 }
 
 }  // namespace
@@ -3134,6 +3146,8 @@ std::pair<bool, int64_t> Executor::skipFragment(
       chunk_min = extract_min_stat(chunk_meta_it->second.chunkStats, chunk_type);
       chunk_max = extract_max_stat(chunk_meta_it->second.chunkStats, chunk_type);
     }
+    CodeGenerator code_generator(this);
+    auto rhs_val = code_generator.codegenIntConst(rhs_const)->getSExtValue();
     if (lhs->get_type_info().is_timestamp() &&
         (lhs_col->get_type_info().get_dimension() !=
          rhs_const->get_type_info().get_dimension()) &&
@@ -3141,14 +3155,15 @@ std::pair<bool, int64_t> Executor::skipFragment(
          rhs_const->get_type_info().is_high_precision_timestamp())) {
       // If original timestamp lhs col has different precision,
       // column metadata holds value in original precision
-      // therefore adjust value to match rhs precision
-      const auto lhs_dimen = lhs_col->get_type_info().get_dimension();
-      const auto rhs_dimen = rhs_const->get_type_info().get_dimension();
-      chunk_min = get_hpt_scaled_value(chunk_min, lhs_dimen, rhs_dimen);
-      chunk_max = get_hpt_scaled_value(chunk_max, lhs_dimen, rhs_dimen);
+      // therefore adjust rhs value to match lhs precision
+      bool is_valid;
+      std::tie(is_valid, rhs_val) = get_hpt_overflow_underflow_safe_scaled_value(
+          rhs_val, lhs_col->get_type_info(), rhs_const->get_type_info());
+      if (!is_valid) {
+        return {false, -1};
+      }
     }
-    CodeGenerator code_generator(this);
-    const auto rhs_val = code_generator.codegenIntConst(rhs_const)->getSExtValue();
+
     switch (comp_expr->get_optype()) {
       case kGE:
         if (chunk_max < rhs_val) {

@@ -56,7 +56,7 @@ constexpr inline int64_t get_timestamp_precision_scale(const int32_t dimen) {
     case 9:
       return kNanoSecsPerSec;
     default:
-      throw std::runtime_error("Unknown dimen = " + std::to_string(dimen));
+      throw std::runtime_error("Unknown Timestamp precision = " + std::to_string(dimen));
   }
   return -1;
 }

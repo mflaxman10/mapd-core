@@ -392,10 +392,10 @@ QueryDataTableBaseType QueryRendererContext::getVegaTableTypeWithTableId(
 }
 
 void QueryRendererContext::setQueryExecutionParams(
-    RenderQueryExecutorUqPtr query_executor,
+    RenderQueryRunnerUqPtr render_query_runner,
     std::shared_ptr<RenderQueryExecuteTimer>& renderTimer,
     const int16_t nodeIdx) {
-  query_executor_ = std::move(query_executor);
+  render_query_runner_ = std::move(render_query_runner);
   render_timer_ = renderTimer;
 
   CHECK(nodeIdx >= QueryRenderManager::kNonDistributedNodeIndex &&
@@ -404,7 +404,7 @@ void QueryRendererContext::setQueryExecutionParams(
 }
 
 void QueryRendererContext::unsetQueryExecutionParams() {
-  query_executor_.reset();
+  render_query_runner_.reset();
   render_timer_.reset();
   node_index_ = -1;
 

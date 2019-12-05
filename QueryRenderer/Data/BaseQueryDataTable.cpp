@@ -197,19 +197,20 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
   // NOTE: "select x, y from tweets;" was a placeholder sql in the vega
   // Need to check for that for backwards compatibility.
   if (_hasExecutableSql()) {
-    auto executor = _ctx.getQueryExecutor();
-    if (executor) {
+    auto render_query_runner = _ctx.getRenderQueryRunner();
+    if (render_query_runner) {
       const std::string& sqlQueryToUse(sqlQueryOverride ? *sqlQueryOverride
                                                         : _sqlQueryStr);
       auto renderTimerPtr = _ctx.getRenderTimer();
       JSONLocation loc = (json_loc ? *json_loc : _ctx.getJSONObj(_jsonPath));
       CHECK(loc.isValid());
-      auto render_execute_info = executor->executeQuery(*renderTimerPtr,
-                                                        sqlQueryToUse,
-                                                        &loc,
-                                                        _queryOpts,
-                                                        _renderQueryType,
-                                                        force_noninsitu_render);
+      auto render_execute_info =
+          render_query_runner->executeQuery(*renderTimerPtr,
+                                            sqlQueryToUse,
+                                            &loc,
+                                            _queryOpts,
+                                            _renderQueryType,
+                                            force_noninsitu_render);
 
       // capture whether the render was in-situ
       _query_was_in_situ = render_execute_info.in_situ_data;

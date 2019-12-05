@@ -5,7 +5,7 @@
 
 #include "GfxDriver/RenderError.h"
 #include "QueryRenderManager.h"
-#include "QueryRenderer/Interface/RenderQueryExecutorInterface.h"
+#include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 
 namespace QueryRenderer {
 
@@ -13,7 +13,7 @@ PendingRenderClosure::PendingRenderClosure(
     const int64_t id,
     const int64_t node_idx,
     const std::shared_ptr<const RenderSession> render_session,
-    RenderQueryExecutorUqPtr query_executor,
+    RenderQueryRunnerUqPtr render_query_runner,
     QueryRenderManager* render_manager,
     const std::string& vega_json)
     : parsed_(false)
@@ -29,8 +29,12 @@ PendingRenderClosure::PendingRenderClosure(
   leaf_render_cleanup_.reset(new ScopeGuard(
       [this] { render_manager_->cleanupDistributedRender(*render_session_); }));
 
-  render_manager_->setDistributedExecutionParamsInternal(
-      render_session_, std::move(query_executor), render_timer_, node_idx_, true, false);
+  render_manager_->setDistributedExecutionParamsInternal(render_session_,
+                                                         std::move(render_query_runner),
+                                                         render_timer_,
+                                                         node_idx_,
+                                                         true,
+                                                         false);
 }
 
 int64_t PendingRenderClosure::getId() const {
@@ -93,7 +97,7 @@ PendingRenderClosure::getClosureDetailsById(const int64_t render_id) {
 PendingRenderClosure* PendingRenderClosure::create(
     const int64_t node_idx,
     const std::shared_ptr<const RenderSession> render_session,
-    RenderQueryExecutorUqPtr query_executor,
+    RenderQueryRunnerUqPtr render_query_runner,
     QueryRenderManager* render_manager,
     const std::string& vega_json,
     const int64_t requested_render_id) {
@@ -112,15 +116,15 @@ PendingRenderClosure* PendingRenderClosure::create(
   } else {
     pending_render_next_id_++;
   }
-  const auto it_ok =
-      pending_renders_.emplace(render_id_to_use,
-                               std::unique_ptr<PendingRenderClosure>(
-                                   new PendingRenderClosure(render_id_to_use,
-                                                            node_idx,
-                                                            std::move(render_session),
-                                                            std::move(query_executor),
-                                                            render_manager,
-                                                            vega_json)));
+  const auto it_ok = pending_renders_.emplace(
+      render_id_to_use,
+      std::unique_ptr<PendingRenderClosure>(
+          new PendingRenderClosure(render_id_to_use,
+                                   node_idx,
+                                   std::move(render_session),
+                                   std::move(render_query_runner),
+                                   render_manager,
+                                   vega_json)));
   CHECK(it_ok.second);
   return (*it_ok.first).second.get();
 }

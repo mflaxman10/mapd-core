@@ -2,7 +2,7 @@
 #include <QueryEngine/Rendering/RenderInfo.h>
 #include <QueryEngine/ResultSet.h>
 #include <QueryRenderer/Interface/RenderQueryExecuteData.h>
-#include <QueryRenderer/Interface/RenderQueryExecutorInterface.h>
+#include <QueryRenderer/Interface/RenderQueryRunnerInterface.h>
 #include <QueryRenderer/Interop/CudaHandle.h>
 #include <QueryRenderer/QueryRenderManager.h>
 #include <QueryRenderer/Utils/RapidJSONUtils.h>
@@ -496,7 +496,7 @@ std::pair<QueryDataLayoutShPtr, QueryDataLayoutShPtr> runCPUQuery(
 
 #endif  // HAVE_CUDA
 
-class RenderQueryRunner : public RenderQueryExecutorInterface {
+class RenderQueryRunner : public RenderQueryRunnerInterface {
  public:
   RenderQueryRunner() = delete;
   RenderQueryRunner(std::shared_ptr<const RenderSession> render_session,

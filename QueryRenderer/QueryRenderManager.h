@@ -5,7 +5,7 @@
 #include "GfxDriver/Types.h"
 #include "QueryRenderer/Cache/HitTestCacheResults.h"
 #include "QueryRenderer/Interface/AggDataTypes.h"
-#include "QueryRenderer/Interface/RenderQueryExecutorInterface.h"
+#include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 #include "QueryRenderer/Interface/RenderRequestInfo.h"
 #include "QueryRenderer/Interface/RenderSession.h"
 #include "QueryRenderer/Interop/Types.h"
@@ -112,7 +112,7 @@ class QueryRenderManager {
   RenderRequestInfo runCustomRenderRequest(
       const std::string& json_str,
       const std::shared_ptr<const RenderSession> render_session,
-      RenderQueryExecutorUqPtr query_executor,
+      RenderQueryRunnerUqPtr render_query_runner,
       QueryRenderCB query_render_func,
       const bool do_hit_test = false,
       const bool do_depth_test = false,
@@ -121,7 +121,7 @@ class QueryRenderManager {
   RenderRequestInfo runRenderRequest(
       const std::string& json_str,
       const std::shared_ptr<const RenderSession> render_session,
-      RenderQueryExecutorUqPtr query_executor,
+      RenderQueryRunnerUqPtr render_query_runner,
       int compression_level = -1,
       const bool do_hit_test = false,
       const bool do_depth_test = false);
@@ -197,7 +197,7 @@ class QueryRenderManager {
   void cleanupDistributedRender(const RenderSession& render_session);
   void setDistributedExecutionParamsInternal(
       const std::shared_ptr<const RenderSession> render_session,
-      RenderQueryExecutorUqPtr query_executor,
+      RenderQueryRunnerUqPtr render_query_runner,
       std::shared_ptr<RenderQueryExecuteTimer>& render_timer,
       const int16_t node_index,
       const bool do_hit_test,

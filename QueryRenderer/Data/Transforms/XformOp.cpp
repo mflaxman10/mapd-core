@@ -353,15 +353,15 @@ XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(
   CHECK(dataResults[0]->isVector());
   auto ids = dataResults[0]->getVectorVal<int>();
 
-  const auto executor = prntXform->_ctx.getQueryExecutor();
-  CHECK(executor);
+  const auto render_query_runner = prntXform->_ctx.getRenderQueryRunner();
+  CHECK(render_query_runner);
 
   return {evalResult.eval_finished,
-          executor->getStringsFromIds(itr->attrName,
-                                      ids,
-                                      layout.get(),
-                                      sqlDataTable->getResultRows(),
-                                      sqlDataTable->getRowSetMemoryOwner())};
+          render_query_runner->getStringsFromIds(itr->attrName,
+                                                 ids,
+                                                 layout.get(),
+                                                 sqlDataTable->getResultRows(),
+                                                 sqlDataTable->getRowSetMemoryOwner())};
 }
 
 const XformOp::EvalResult XformOp::evaluate(const std::string& evaluatorName,

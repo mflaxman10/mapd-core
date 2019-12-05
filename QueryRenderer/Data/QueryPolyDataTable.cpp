@@ -1447,11 +1447,11 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
     // TODO(croot): eventually move this up into
     // BaseQueryDataTableSQLJSON::_updateFromJSONObj but polys are currently the only mark
     // that needs to do this in order to verify the cache.
-    auto executor = _ctx.getQueryExecutor();
-    if (executor) {
+    auto render_query_runner = _ctx.getRenderQueryRunner();
+    if (render_query_runner) {
       auto renderTimerPtr = _ctx.getRenderTimer();
       const auto& sqlStrToUse = _getSqlStrToUseRef();
-      auto renderParseInfo = executor->executeQueryParse(
+      auto renderParseInfo = render_query_runner->executeQueryParse(
           *renderTimerPtr, sqlStrToUse, &json_loc, _queryOpts, _renderQueryType);
 
       auto& tableInfo = renderParseInfo.referenced_tables;
@@ -1474,8 +1474,10 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
           json_loc.getMember(JSONSchema_v1::Data::kEnableInSituPolysProp);
       use_legacy_render = !enable_insitu_loc.isValid();
       if (use_legacy_render && !_sqlQueryStrOverride) {
-        std::tie(_sqlQueryStrOverride, force_non_insitu) = inject_poly_columns_for_render(
-            executor->getExecutor(), _sqlQueryStr, renderParseInfo.target_entries);
+        std::tie(_sqlQueryStrOverride, force_non_insitu) =
+            inject_poly_columns_for_render(render_query_runner->getExecutor(),
+                                           _sqlQueryStr,
+                                           renderParseInfo.target_entries);
         if (_sqlQueryStrOverride) {
           use_legacy_render = false;
         }

@@ -21,7 +21,7 @@
 #include "Shared/mapd_shared_mutex.h"
 
 #ifdef HAVE_RENDERING
-#include "QueryRenderer/Interface/RenderQueryExecutorInterface.h"
+#include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 #include "QueryRenderer/Interface/RenderRequestInfo.h"
 #include "QueryRenderer/Interface/RenderSession.h"
 #endif
@@ -55,7 +55,7 @@ class LeafAggregator {
       const std::string& nonce,
       QueryRenderer::QueryRenderManager* render_manager,
       std::shared_ptr<const QueryRenderer::RenderSession> render_session,
-      QueryRenderer::RenderQueryExecutorUqPtr render_executor,
+      QueryRenderer::RenderQueryRunnerUqPtr render_query_runner,
       const int compress_level = -1,
       const bool do_hit_test = false,
       const bool do_depth_test = false);

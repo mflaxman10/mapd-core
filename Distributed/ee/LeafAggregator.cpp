@@ -756,7 +756,7 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
     const std::string& nonce,
     QueryRenderer::QueryRenderManager* render_manager,
     std::shared_ptr<const QueryRenderer::RenderSession> render_session,
-    QueryRenderer::RenderQueryExecutorUqPtr render_executor,
+    QueryRenderer::RenderQueryRunnerUqPtr render_query_runner,
     const int compress_level,
     const bool do_hit_test,
     const bool do_depth_test) {
@@ -780,7 +780,7 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
 
   render_manager->setDistributedExecutionParamsInternal(
       render_session,
-      std::move(render_executor),
+      std::move(render_query_runner),
       render_timer,
       ::QueryRenderer::QueryRenderManager::kAggregatorNodeIndex,
       true,

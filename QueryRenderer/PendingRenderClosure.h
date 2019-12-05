@@ -10,7 +10,7 @@
 #pragma once
 
 #include "QueryRenderer/Interface/AggDataTypes.h"
-#include "QueryRenderer/Interface/RenderQueryExecutorInterface.h"
+#include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 #include "QueryRenderer/Interface/RenderRequestInfo.h"
 #include "QueryRenderer/Interface/RenderSession.h"
 #include "Shared/scope.h"
@@ -38,7 +38,7 @@ class PendingRenderClosure {
   static PendingRenderClosure* create(
       const int64_t node_idx,
       const std::shared_ptr<const RenderSession> render_session,
-      RenderQueryExecutorUqPtr query_executor,
+      RenderQueryRunnerUqPtr render_query_runner,
       QueryRenderManager* render_manager,
       const std::string& vega_json,
       const int64_t requested_render_id = -1);
@@ -53,7 +53,7 @@ class PendingRenderClosure {
   PendingRenderClosure(const int64_t id,
                        const int64_t node_idx,
                        const std::shared_ptr<const RenderSession> render_session,
-                       RenderQueryExecutorUqPtr query_executor,
+                       RenderQueryRunnerUqPtr render_query_runner,
                        QueryRenderManager* render_manager,
                        const std::string& vega_json);
 

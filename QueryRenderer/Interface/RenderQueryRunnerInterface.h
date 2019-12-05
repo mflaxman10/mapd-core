@@ -16,9 +16,9 @@ namespace QueryRenderer {
 class JSONLocation;
 enum class RenderQuerySpecialtyType { NONE = 0, POLYS, LINES };
 
-class RenderQueryExecutorInterface : public boost::noncopyable {
+class RenderQueryRunnerInterface : public boost::noncopyable {
  public:
-  virtual ~RenderQueryExecutorInterface() {}
+  virtual ~RenderQueryRunnerInterface() {}
 
   virtual void notifyQueryExecutionComplete() const = 0;
 
@@ -64,6 +64,6 @@ class RenderQueryExecutorInterface : public boost::noncopyable {
   std::shared_ptr<Executor> executor_;
 };
 
-using RenderQueryExecutorUqPtr = std::unique_ptr<RenderQueryExecutorInterface>;
+using RenderQueryRunnerUqPtr = std::unique_ptr<RenderQueryRunnerInterface>;
 
 }  // namespace QueryRenderer

@@ -5,7 +5,7 @@
 #include "GfxDriver/ShaderCompiler/Library.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Cache/HitTestCacheResults.h"
-#include "QueryRenderer/Interface/RenderQueryExecutorInterface.h"
+#include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 #include "Shared/measure.h"
 
 #include "QueryRenderer/Cache/LineMgr.h"
@@ -412,10 +412,10 @@ void QueryRenderManager::executeVegaParse(
   auto active_session_info = render_session_mgr_->getActiveSession();
   CHECK(active_session_info);
   CHECK(active_session_info->render_context);
-  auto executor = active_session_info->render_context->getQueryExecutor();
-  if (executor) {
+  auto render_query_runner = active_session_info->render_context->getRenderQueryRunner();
+  if (render_query_runner) {
     // unmap any used buffers from cuda back to opengl
-    executor->notifyQueryExecutionComplete();
+    render_query_runner->notifyQueryExecutionComplete();
   }
 
   // Apply projections after calling prepForRendering. For now, we will assume all
@@ -466,7 +466,7 @@ void QueryRenderManager::cleanupDistributedRender(const RenderSession& render_se
 
 void QueryRenderManager::setDistributedExecutionParamsInternal(
     const std::shared_ptr<const RenderSession> render_session,
-    RenderQueryExecutorUqPtr query_executor,
+    RenderQueryRunnerUqPtr render_query_runner,
     std::shared_ptr<RenderQueryExecuteTimer>& render_timer,
     const int16_t node_index,
     const bool do_hit_test,
@@ -478,7 +478,7 @@ void QueryRenderManager::setDistributedExecutionParamsInternal(
     }
     auto session_info = render_session_mgr_->setActiveRenderSession(*render_session);
     session_info->render_context->setQueryExecutionParams(
-        std::move(query_executor), render_timer, node_index);
+        std::move(render_query_runner), render_timer, node_index);
   });
 }
 
@@ -563,7 +563,7 @@ std::string QueryRenderManager::getDistributedVegaSerialization(
 RenderRequestInfo QueryRenderManager::runCustomRenderRequest(
     const std::string& json_str,
     const std::shared_ptr<const RenderSession> render_session,
-    RenderQueryExecutorUqPtr query_executor,
+    RenderQueryRunnerUqPtr render_query_runner,
     QueryRenderCB query_render_func,
     const bool do_hit_test,
     const bool do_depth_test,
@@ -582,7 +582,7 @@ RenderRequestInfo QueryRenderManager::runCustomRenderRequest(
         auto session_info = render_session_mgr_->setActiveRenderSession(*render_session);
 
         session_info->render_context->setQueryExecutionParams(
-            std::move(query_executor), render_timer, node_index);
+            std::move(render_query_runner), render_timer, node_index);
         executeVegaParse(json_str, render_timer);
         rtn = executeRender(*render_session, render_timer, query_render_func);
       },
@@ -599,14 +599,14 @@ RenderRequestInfo QueryRenderManager::runCustomRenderRequest(
 RenderRequestInfo QueryRenderManager::runRenderRequest(
     const std::string& json_str,
     const std::shared_ptr<const RenderSession> render_session,
-    RenderQueryExecutorUqPtr query_executor,
+    RenderQueryRunnerUqPtr render_query_runner,
     const int compression_level,
     const bool do_hit_test,
     const bool do_depth_test) {
   return runCustomRenderRequest(
       json_str,
       std::move(render_session),
-      std::move(query_executor),
+      std::move(render_query_runner),
       [&](auto& ctx) {
         PngData::validateCompressionLevel(compression_level);
         auto png_data = renderer_->renderToPng(ctx, compression_level);

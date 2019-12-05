@@ -428,12 +428,12 @@ class ScaleRef : public BaseScaleRef {
   void _doStringToDataConversion(ScaleDomainRangeData<std::string>* domainData = nullptr,
                                  AnyDataType* pctAccumData = nullptr) {
     CHECK(domainData || pctAccumData);
-    auto executor = _ctx.getQueryExecutor();
+    auto render_query_runner = _ctx.getRenderQueryRunner();
 
-    RUNTIME_EX_ASSERT(
-        executor != nullptr,
-        std::string(*this) +
-            ": An executor is not defined. Cannot numerically convert a string column.");
+    RUNTIME_EX_ASSERT(render_query_runner != nullptr,
+                      std::string(*this) +
+                          ": An render_query_runner is not defined. Cannot numerically "
+                          "convert a string column.");
 
     auto& dataTable = _getDataTablePtr();
     RUNTIME_EX_ASSERT(
@@ -495,14 +495,15 @@ class ScaleRef : public BaseScaleRef {
                                                              vec.size(),
                                                              domainData->useString());
 
-      // get data from the executor
+      // get dict-encoded string ids from the render query runner
       std::vector<DomainType>& coercedVec = _coercedDomainData->getVectorDataRef();
-      auto stringIds = executor->getStringIds(colName,
-                                              vec,
-                                              queryDataLayoutPtr.get(),
-                                              sqlDataTable->getResultRows(),
-                                              sqlDataTable->getRowSetMemoryOwner(),
-                                              true);
+      auto stringIds =
+          render_query_runner->getStringIds(colName,
+                                            vec,
+                                            queryDataLayoutPtr.get(),
+                                            sqlDataTable->getResultRows(),
+                                            sqlDataTable->getRowSetMemoryOwner(),
+                                            true);
       CHECK(vec.size() == stringIds.size() && vec.size() == coercedVec.size());
       for (size_t i = 0; i < stringIds.size(); ++i) {
         coercedVec[i] = static_cast<DomainType>(stringIds[i]);
@@ -512,11 +513,12 @@ class ScaleRef : public BaseScaleRef {
     if (pctAccumData) {
       CHECK(pctAccumData->getType() == QueryDataType::STRING);
       const auto newType = TypeToQueryDataTypeSelector<DomainType>::getQueryDataType();
-      auto stringIds = executor->getStringIds(colName,
-                                              {pctAccumData->getStringVal()},
-                                              queryDataLayoutPtr.get(),
-                                              sqlDataTable->getResultRows(),
-                                              sqlDataTable->getRowSetMemoryOwner());
+      auto stringIds =
+          render_query_runner->getStringIds(colName,
+                                            {pctAccumData->getStringVal()},
+                                            queryDataLayoutPtr.get(),
+                                            sqlDataTable->getResultRows(),
+                                            sqlDataTable->getRowSetMemoryOwner());
       pctAccumData->set(newType, static_cast<DomainType>(stringIds[0]));
     }
   }

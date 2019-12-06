@@ -120,6 +120,7 @@ void SysCatalog::init(const std::string& basePath,
     authMetadata_ = &authMetadata;
     ldap_server_.reset(new LdapServer(*authMetadata_));
     rest_server_.reset(new RestServer(*authMetadata_));
+    pki_server_.reset(new PkiServer(*authMetadata_));
 #ifdef HAVE_SAML
     saml_server_.reset(new SamlServer(*authMetadata_));
 #endif /* HAVE_SAML */
@@ -705,7 +706,6 @@ std::shared_ptr<Catalog> SysCatalog::login(std::string& dbname,
   // login()/authenticate_user() can reset it.
 
   sys_write_lock write_lock(this);
-
   if (check_password) {
     loginImpl(username, password, user_meta);
   } else {  // not checking for password so user must exist
@@ -732,10 +732,24 @@ void SysCatalog::loginImpl(std::string& username,
                            const std::string& password,
                            UserMetadata& user_meta) {
   if (username != OMNISCI_ROOT_USER &&
-      (saml_server_->isRoleSyncInUse() || ldap_server_->isRoleSyncInUse())) {
+      (saml_server_->isRoleSyncInUse() || ldap_server_->isRoleSyncInUse() ||
+       pki_server_->inUse())) {
+    bool pki_succeeded = false;
     bool saml_succeeded = false;
     bool ldap_succeeded = false;
-    if (saml_server_->isRoleSyncInUse()) {
+    if (pki_server_->inUse()) {
+      try {
+        pki_server_->validate_certificate(password, username);
+        if (!getMetadataForUser(username, user_meta)) {
+          std::string err("PKI meta data for CN name [" + username + "] not found");
+          throw std::runtime_error(err);
+        }
+        pki_succeeded = true;
+      } catch (const std::exception& e) {
+        LOG(WARNING) << "PKI login failed: " << e.what();
+      }
+    }
+    if (!pki_succeeded && saml_server_->isRoleSyncInUse()) {
       try {
         saml_server_->login(username, password);
         saml_succeeded = true;
@@ -743,7 +757,7 @@ void SysCatalog::loginImpl(std::string& username,
         LOG(WARNING) << "SAML login failed: " << e.what();
       }
     }
-    if (!saml_succeeded && ldap_server_->isRoleSyncInUse()) {
+    if (!pki_succeeded && !saml_succeeded && ldap_server_->isRoleSyncInUse()) {
       try {
         ldap_server_->login(username, password);
         ldap_succeeded = true;
@@ -751,7 +765,7 @@ void SysCatalog::loginImpl(std::string& username,
         LOG(WARNING) << "LDAP login failed: " << e.what();
       }
     }
-    if (!saml_succeeded && !ldap_succeeded) {
+    if (!saml_succeeded && !ldap_succeeded && !pki_succeeded) {
       if (authMetadata_->allowLocalAuthFallback) {
         if (!checkPasswordForUserImpl(password, username, user_meta)) {
           throw std::runtime_error("Invalid credentials.");
@@ -760,7 +774,11 @@ void SysCatalog::loginImpl(std::string& username,
         throw std::runtime_error("Invalid credentials.");
       }
     }
-    getMetadataForUser(username, user_meta);
+    if (!pki_succeeded) {
+      // pki_auth will already have done this to check the cn
+      // name
+      getMetadataForUser(username, user_meta);
+    }
   } else {
     if (!checkPasswordForUser(password, username, user_meta)) {
       throw std::runtime_error("Invalid credentials.");
@@ -819,6 +837,14 @@ std::shared_ptr<Catalog> SysCatalog::switchDatabase(std::string& dbname,
   }
 
   return cat;
+}
+
+void SysCatalog::check_for_session_encryption(const std::string& pki_cert,
+                                              std::string& session) {
+  if (!pki_server_->inUse()) {
+    return;
+  }
+  pki_server_->encrypt_session(pki_cert, session);
 }
 
 void SysCatalog::createUser(const string& name,

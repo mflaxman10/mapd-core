@@ -45,6 +45,7 @@
 #include "LdapServer.h"
 #include "LinkDescriptor.h"
 #include "ObjectRoleDescriptor.h"
+#include "PkiServer.h"
 #include "RestServer.h"
 #ifdef HAVE_SAML
 #include "SamlServer.h"
@@ -267,6 +268,7 @@ class SysCatalog : private CommonFileOperations {
                                   bool* issuper);
   std::unordered_map<std::string, std::vector<std::string>> getGranteesOfSharedDashboards(
       const std::vector<std::string>& dashboard_ids);
+  void check_for_session_encryption(const std::string& pki_cert, std::string& session);
 
  private:
   typedef std::map<std::string, Grantee*> GranteeMap;
@@ -353,6 +355,7 @@ class SysCatalog : private CommonFileOperations {
   std::shared_ptr<Data_Namespace::DataMgr> dataMgr_;
   std::unique_ptr<LdapServer> ldap_server_;
   std::unique_ptr<RestServer> rest_server_;
+  std::unique_ptr<PkiServer> pki_server_;
 #ifdef HAVE_SAML
   std::unique_ptr<SamlServer> saml_server_;
 #endif /* HAVE_SAML */

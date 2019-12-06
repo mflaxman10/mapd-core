@@ -1,14 +1,14 @@
 #include "GfxDriver/ShaderCompiler/GlslangWrapper.h"
-#include "GfxDriver/ShaderCompiler/Library.h"
-#include "GfxDriver/ShaderCompiler/ResourceLimits.h"
-#include "GfxDriver/ShaderCompiler/ShaderRedecorator.h"
-#include "GfxDriver/ShaderCompiler/TShaderImpl.h"
-
-#include "GfxDriver/RenderError.h"
 
 #include <SPIRV/GLSL.std.450.h>
 #include <SPIRV/GlslangToSpv.h>
 #include <spirv-tools/libspirv.h>
+
+#include "GfxDriver/RenderError.h"
+#include "GfxDriver/ShaderCompiler/Library.h"
+#include "GfxDriver/ShaderCompiler/ResourceLimits.h"
+#include "GfxDriver/ShaderCompiler/ShaderRedecorator.h"
+#include "GfxDriver/ShaderCompiler/TShaderIRUtils.h"
 
 namespace GfxDriver {
 
@@ -218,7 +218,7 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
   constexpr bool dump_spv_build_log = false;
 
   auto shader_stage = shader_stage_to_glslang_enum(shaderStage);
-  auto shader = std::make_unique<TShaderImpl>(shader_stage);
+  auto shader = std::make_unique<glslang::TShader>(shader_stage);
 
   // We embed the #version tag in the preamble string, which conflicts with
   // glslang's handling of its integrated preamble feature, so we just use the preamble
@@ -260,7 +260,7 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
   }
 
   if (!funcRebindMap.empty()) {
-    shader->rebindCalls(funcRebindMap);
+    rebind_tshader_function_calls(*shader, funcRebindMap);
   }
 
   auto program = std::make_unique<glslang::TProgram>();

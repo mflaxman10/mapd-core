@@ -245,7 +245,7 @@ install_go
 install_awscpp -j $(nproc)
 
 # glslang (with spirv-tools)
-VERS=7.11.3113 # 2/8/19
+VERS=7.12.3352 # 8/20/19
 rm -rf glslang
 mkdir -p glslang
 pushd glslang
@@ -260,7 +260,7 @@ cmake \
     -DCMAKE_INSTALL_PREFIX=$PREFIX \
     -DENABLE_HLSL=off \
     -DENABLE_NV_EXTENSIONS=on \
-    -DENABLE_AMD_EXTENSIONS=off \
+    -DENABLE_AMD_EXTENSIONS=on \
     -DENABLE_SPV_REMAPPER=off \
     -DENABLE_GLSLANG_BINARIES=off \
     ..
@@ -271,7 +271,7 @@ popd # glslang-$VERS
 popd # glslang
 
 # spirv-cross
-VERS=2019-04-26
+VERS=2019-09-04
 rm -rf spirv-cross
 mkdir -p spirv-cross
 pushd spirv-cross
@@ -283,6 +283,7 @@ pushd build
 cmake \
     -DCMAKE_BUILD_TYPE=RelWithDebInfo \
     -DCMAKE_INSTALL_PREFIX=$PREFIX \
+    -DCMAKE_POSITION_INDEPENDENT_CODE=on \
     -DSPIRV_CROSS_ENABLE_TESTS=off \
     ..
 make -j $(nproc)

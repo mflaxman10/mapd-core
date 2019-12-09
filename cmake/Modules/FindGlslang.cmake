@@ -17,44 +17,44 @@ set(LibPaths
     /usr/local/lib)
 
 find_library(Glslang_LIBRARY
-             NAMES 
-              glslang 
-             HINTS 
+             NAMES
+              glslang
+             HINTS
               ENV LD_LIBRARY_PATH
              PATHS ${LibPaths})
 
 find_library(OGLCompiler_LIBRARY
-             NAMES 
+             NAMES
               OGLCompiler
-             HINTS 
+             HINTS
               ENV LD_LIBRARY_PATH
              PATHS ${LibPaths})
 
 find_library(OSDependent_LIBRARY
-             NAMES 
+             NAMES
               OSDependent
-             HINTS 
+             HINTS
               ENV LD_LIBRARY_PATH
              PATHS ${LibPaths})
 
 find_library(SPIRV_LIBRARY
-             NAMES 
+             NAMES
               SPIRV
-             HINTS 
+             HINTS
               ENV LD_LIBRARY_PATH
              PATHS ${LibPaths})
 
 find_library(SPIRV-Tools_LIBRARY
-             NAMES 
+             NAMES
               SPIRV-Tools
-             HINTS 
+             HINTS
               ENV LD_LIBRARY_PATH
              PATHS ${LibPaths})
 
 find_library(SPIRV-Tools-opt_LIBRARY
-             NAMES 
+             NAMES
               SPIRV-Tools-opt
-             HINTS 
+             HINTS
               ENV LD_LIBRARY_PATH
              PATHS ${LibPaths})
 
@@ -75,12 +75,12 @@ get_filename_component(SPIRV-Tools_LIBRARY_DIR ${SPIRV-Tools_LIBRARY} DIRECTORY)
 get_filename_component(SPIRV-Tools-opt_LIBRARY_DIR ${SPIRV-Tools-opt_LIBRARY} DIRECTORY)
 
 include(FindPackageHandleStandardArgs)
-find_package_handle_standard_args(Glslang REQUIRED_VARS 
+find_package_handle_standard_args(Glslang REQUIRED_VARS
   Glslang_LIBRARY Glslang_INCLUDE_DIR
   OGLCompiler_LIBRARY
   OSDependent_LIBRARY
 )
-find_package_handle_standard_args(SPIRV-Tools REQUIRED_VARS 
+find_package_handle_standard_args(SPIRV-Tools REQUIRED_VARS
   SPIRV_LIBRARY
   SPIRV-Tools_LIBRARY
   SPIRV-Tools-opt_LIBRARY
@@ -125,7 +125,7 @@ set(Glslang_LIBRARIES
   glslang::glslang
   glslang::OGLCompiler
   glslang::OSDependent
-  glslang::SPIRV 
+  glslang::SPIRV
   glslang::SPIRV-Tools-opt
   glslang::SPIRV-Tools
 )

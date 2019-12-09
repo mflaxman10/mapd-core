@@ -45,7 +45,7 @@ set(GFXDRIVER_LIBS "")
 
 find_package(Glslang REQUIRED)
 # Extension enabling. Must match flags specified when building glslang
-add_definitions(-DNV_EXTENSIONS)
+add_definitions(-DNV_EXTENSIONS -DAMD_EXTENSIONS)
 list(APPEND GFXDRIVER_SOURCES
   ShaderCompiler/GlslangWrapper.cpp
   ShaderCompiler/TShaderIRUtils.cpp

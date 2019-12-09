@@ -2,6 +2,7 @@
 
 #include <SPIRV/GLSL.std.450.h>
 #include <SPIRV/GlslangToSpv.h>
+#include <glslang/MachineIndependent/iomapper.h>
 #include <spirv-tools/libspirv.h>
 
 #include "GfxDriver/RenderError.h"
@@ -86,6 +87,96 @@ void GlslangIncluder::releaseInclude(glslang::TShader::Includer::IncludeResult* 
 //
 // DefaultIoMapResolver
 //
+#if GLSLANG_MINOR_VERSION > 11
+
+class DefaultIoMapResolver : public glslang::TIoMapResolver {
+ public:
+  explicit DefaultIoMapResolver(bool use_vulkan_rules)
+      : use_vulkan_rules_(use_vulkan_rules) {}
+  DefaultIoMapResolver() = delete;
+  ~DefaultIoMapResolver() override = default;
+
+  bool validateBinding(EShLanguage stage, glslang::TVarEntryInfo& ent) override {
+    return true;
+  }
+
+  int resolveBinding(EShLanguage stage, glslang::TVarEntryInfo& ent) override {
+    if (!ent.symbol->getType().getQualifier().hasBinding()) {
+      return ent.newBinding = ShaderRedecorator::kUninitializedDecoration;
+    }
+    return -1;
+  }
+
+  int resolveSet(EShLanguage stage, glslang::TVarEntryInfo& ent) override {
+    if (use_vulkan_rules_) {
+      if (!ent.symbol->getType().getQualifier().hasSet()) {
+        return ent.newBinding = ShaderRedecorator::kUninitializedDecoration;
+      }
+    }
+    return -1;
+  }
+
+  int resolveUniformLocation(EShLanguage stage, glslang::TVarEntryInfo& ent) override {
+    // we have no regular (non-opaque) uniforms
+    // opaque uniforms (samplers, images) have binding, not location
+    return -1;
+  }
+
+  bool validateInOut(EShLanguage stage, glslang::TVarEntryInfo& ent) override {
+    return true;
+  }
+
+  int resolveInOutLocation(EShLanguage stage, glslang::TVarEntryInfo& ent) override {
+    // assign only non-built-in vertex shader pipeline inputs
+    auto const& type = ent.symbol->getType();
+    if (!type.getQualifier().hasLocation()) {
+      auto const& name = ent.symbol->getName();
+      if (stage == EShLangVertex && type.getQualifier().isPipeInput() && !name.empty() &&
+          std::string(name).substr(0, 3) != "gl_") {
+        return ent.newLocation = ShaderRedecorator::kUninitializedDecoration;
+      }
+    }
+    return ent.newLocation = -1;
+  }
+
+  int resolveInOutComponent(EShLanguage stage, glslang::TVarEntryInfo& ent) override {
+    // do not assign
+    return -1;
+  }
+
+  int resolveInOutIndex(EShLanguage stage, glslang::TVarEntryInfo& ent) override {
+    // do not assign
+    return -1;
+  }
+
+  // all the rest, do nothing
+  void notifyBinding(EShLanguage stage, glslang::TVarEntryInfo& ent) override {}
+  void notifyInOut(EShLanguage stage, glslang::TVarEntryInfo& ent) override {}
+  void endNotifications(EShLanguage stage) override {}
+  void beginNotifications(EShLanguage stage) override {}
+  void beginResolve(EShLanguage stage) override {}
+  void endResolve(EShLanguage stage) override {}
+
+  // Added with update to 7.12.3352
+  // These facilitate auto-mapping of sets / bindings / locations across multiple stages
+
+  // Called by mapIO when it starts its symbol collect for teh given stage
+  void beginCollect(EShLanguage stage) override {}
+  // Called by mapIO when it has finished the symbol collect
+  void endCollect(EShLanguage stage) override {}
+  // Called by TSlotCollector to resolve storage locations or bindings
+  void reserverStorageSlot(glslang::TVarEntryInfo& ent, TInfoSink& infoSink) {}
+  // Called by TSlotCollector to resolve resource locations or bindings
+  void reserverResourceSlot(glslang::TVarEntryInfo& ent, TInfoSink& infoSink) {}
+  // Called by mapIO.addStage to set shader stage mask to mark a stage be added to this
+  // pipeline
+  void addStage(EShLanguage stage) {}
+
+ private:
+  bool use_vulkan_rules_;
+};
+
+#else
 
 class DefaultIoMapResolver : public glslang::TIoMapResolver {
  public:
@@ -187,6 +278,8 @@ class DefaultIoMapResolver : public glslang::TIoMapResolver {
   bool use_vulkan_rules_;
 };
 
+#endif
+
 //
 // GlslangWrapper
 //
@@ -277,17 +370,17 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
     return {rtn_spirv, error_string};
   }
 
-  auto default_io_map_resolver = std::make_unique<DefaultIoMapResolver>(use_vulkan_rules);
-  if (!program->mapIO(default_io_map_resolver.get())) {
+  if (!program->getIntermediate(shader_stage)) {
     error_string =
-        "Error mapping IO for shader \"" + prettyName + "\":\n" + program->getInfoLog();
+        "Error getting IR for shader \"" + prettyName + "\":\n" + program->getInfoLog();
     program = nullptr;
     return {rtn_spirv, error_string};
   }
 
-  if (!program->getIntermediate(shader_stage)) {
+  auto io_map_resolver = std::make_unique<DefaultIoMapResolver>(use_vulkan_rules);
+  if (!program->mapIO(io_map_resolver.get())) {
     error_string =
-        "Error getting IR for shader \"" + prettyName + "\":\n" + program->getInfoLog();
+        "Error mapping IO for shader \"" + prettyName + "\":\n" + program->getInfoLog();
     program = nullptr;
     return {rtn_spirv, error_string};
   }

@@ -3063,7 +3063,9 @@ RelAlgExecutionUnit Executor::addDeletedColumn(const RelAlgExecutionUnit& ra_exe
 }
 
 namespace {
-
+// Note(Wamsi): `get_hpt_overflow_underflow_safe_scaled_value` will return `true` for safe
+// scaled epoch value and `false` for overflow/underflow values as the first argument of
+// return type.
 std::pair<bool, int64_t> get_hpt_overflow_underflow_safe_scaled_value(
     const int64_t val,
     const SQLTypeInfo& lhs_type,
@@ -3080,7 +3082,7 @@ std::pair<bool, int64_t> get_hpt_overflow_underflow_safe_scaled_value(
       val * DateTimeUtils::get_timestamp_precision_scale(ldim - rdim);
   return val && val != upscaled_epoch /
                            DateTimeUtils::get_timestamp_precision_scale(ldim - rdim)
-             ? std::make_pair(false, upscaled_epoch)
+             ? std::make_pair(false, val)
              : std::make_pair(true, upscaled_epoch);
 }
 
@@ -3156,10 +3158,20 @@ std::pair<bool, int64_t> Executor::skipFragment(
       // If original timestamp lhs col has different precision,
       // column metadata holds value in original precision
       // therefore adjust rhs value to match lhs precision
+
+      // Note(Wamsi): We adjust rhs const value instead of lhs value in order to not
+      // artificially limit the lhs column range. RHS overflow/underflow would already
+      // been validated in `TimeGM::get_overflow_underflow_safe_epoch`.
       bool is_valid;
       std::tie(is_valid, rhs_val) = get_hpt_overflow_underflow_safe_scaled_value(
           rhs_val, lhs_col->get_type_info(), rhs_const->get_type_info());
       if (!is_valid) {
+        VLOG(4) << "Overflow/Underflow detecting in fragments skipping logic. RHS const "
+                   "value: "
+                << std::to_string(rhs_val) << ", LHS col precision is: "
+                << std::to_string(lhs_col->get_type_info().get_dimension())
+                << ", RHS precision is: "
+                << std::to_string(rhs_const->get_type_info().get_dimension()) << ".";
         return {false, -1};
       }
     }

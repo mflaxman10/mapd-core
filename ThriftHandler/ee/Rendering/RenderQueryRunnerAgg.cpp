@@ -2,6 +2,8 @@
 
 #include "ThriftHandler/ee/Rendering/RenderQueryRunnerAgg.h"
 
+#include "Shared/measure.h"
+
 namespace QueryRenderer {
 
 RenderQueryRunnerAgg::RenderQueryRunnerAgg(
@@ -40,26 +42,13 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeRenderQueryImpl(
     const std::string& query_ra,
     const JSONLocation* data_loc,
     const RenderQuerySpecialtyType render_query_type) {
-  const auto& session_info = render_info_.getSessionInfo();
-  const auto& cat = session_info.getCatalog();
   if (!isAggregateQuery(query_ra, render_info_.getSessionInfo())) {
-    QueryDataLayoutShPtr query_data_layout;
-    ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
-                                                       ExecutorDeviceType::CPU,
-                                                       QueryMemoryDescriptor(),
-                                                       nullptr,
-                                                       nullptr),
-                           {}};
-
     // be sure to force non-in-situ data in this case
     render_info_.setForceNonInSituData();
-    auto execution_time = measure<>::execution([&]() {
-      std::tie(result, query_data_layout) = getDataLayoutFromQuery(
-          *executor_, render_info_, query_ra, render_query_exec_opts_);
-
-      render_info_.render_allocator_map_ptr->setDataLayout(query_data_layout);
-    });
-    render_timer.query_execution_time_ms += execution_time;
+    auto clock_begin = timer_start();
+    auto [result, query_data_layout] = getDataLayoutFromQueryRA(query_ra);
+    render_info_.render_allocator_map_ptr->setDataLayout(query_data_layout);
+    render_timer.query_execution_time_ms += timer_stop(clock_begin);
 
     if (render_query_type == RenderQuerySpecialtyType::LINES) {
       // For lines, we force all queries to be non-in-situ, but in
@@ -70,12 +59,7 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeRenderQueryImpl(
       // query cache for hit-testing which can then be appropriately handled
       // in get_result_row_for_pixel.
       return {{render_info_.targets,
-               getReferencedTablesFromRenderInfo(mapd_render_handler_,
-                                                 cat,
-                                                 query_str,
-                                                 render_info_,
-                                                 render_query_type,
-                                                 render_query_exec_opts_),
+               getReferencedTablesPostQueryRun(query_str, render_query_type),
                query_data_layout,
                nullptr},
               result.getRows(),
@@ -87,12 +71,7 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeRenderQueryImpl(
     // TODO(croot): Improve the logic here to determine what's determined an
     // agg query and what's not.
     return {{render_info_.targets,
-             getReferencedTablesFromRenderInfo(mapd_render_handler_,
-                                               cat,
-                                               query_str,
-                                               render_info_,
-                                               render_query_type,
-                                               render_query_exec_opts_),
+             getReferencedTablesPostQueryRun(query_str, render_query_type),
              query_data_layout,
              nullptr},
             result.getRows(),
@@ -102,38 +81,22 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeRenderQueryImpl(
   }
 
   render_info_.setInSituDataIfUnset(false);
-  auto rtnData = executeAggRenderQuery(leaf_aggregator_,
-                                       mapd_render_handler_,
-                                       render_timer,
-                                       query_ra,
-                                       query_str,
-                                       *executor_,
-                                       data_loc,
-                                       render_info_,
-                                       render_query_type,
-                                       render_query_exec_opts_);
-
-  CHECK_GT(rtnData.referenced_tables.phys_tables.size(), 0u);
-  return rtnData;
+  return executeAggRenderQuery(
+      render_timer, query_ra, query_str, data_loc, render_query_type);
 }
 
 RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
-    LeafAggregator& leaf_aggregator,
-    MapDRenderHandler& render_handler,
     RenderQueryExecuteTimer& render_timer,
     const std::string& query_ra,
     const std::string& query_str,
-    Executor& executor,
     const JSONLocation* data_loc,
-    RenderInfo& render_info,
-    const RenderQuerySpecialtyType render_query_type,
-    const RenderQueryExecutionOptions& render_query_exec_opts) {
-  const auto& session_info = render_info.getSessionInfo();
-  const auto& cat = session_info.getCatalog();
+    const RenderQuerySpecialtyType render_query_type) {
+  CHECK(executor_);
+  const auto& session_info = render_info_.getSessionInfo();
 
   const auto clock_begin = timer_start();
   const auto exe_result = executeQuery(
-      executor, render_info, &leaf_aggregator, query_ra, render_query_exec_opts);
+      *executor_, render_info_, &leaf_aggregator_, query_ra, render_query_exec_opts_);
   auto execute_time_ms = timer_stop(clock_begin);
 
   const auto& results = exe_result.getRows();
@@ -142,33 +105,29 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
   execute_time_ms -= results->getQueueTime();
   render_timer.queue_time_ms += results->getQueueTime();
 
-  CHECK(!render_info.hasInSituData());
+  CHECK(!render_info_.hasInSituData());
   std::shared_ptr<ResultSet> rendered_results;
   switch (render_query_type) {
     case RenderQuerySpecialtyType::POLYS: {
-      auto referenced_tables = getReferencedTablesFromRenderInfo(render_handler,
-                                                                 cat,
-                                                                 query_str,
-                                                                 render_info,
-                                                                 render_query_type,
-                                                                 render_query_exec_opts);
+      auto referenced_tables =
+          getReferencedTablesPostQueryRun(query_str, render_query_type);
       rendered_results =
-          executor.renderPolygonsNonInSitu(query_str,
-                                           exe_result,
-                                           session_info,
-                                           1,
-                                           data_loc,
-                                           &render_info,
-                                           referenced_tables.phys_tables[0].table_name);
+          executor_->renderPolygonsNonInSitu(query_str,
+                                             exe_result,
+                                             session_info,
+                                             1,
+                                             data_loc,
+                                             &render_info_,
+                                             referenced_tables.phys_tables[0].table_name);
       break;
     }
     case RenderQuerySpecialtyType::LINES:
-      rendered_results = executor.renderLinesNonInSitu(
-          query_str, exe_result, session_info, 1, data_loc, &render_info);
+      rendered_results = executor_->renderLinesNonInSitu(
+          query_str, exe_result, session_info, 1, data_loc, &render_info_);
       break;
     case RenderQuerySpecialtyType::NONE:
-      rendered_results = executor.renderPointsNonInSitu(
-          query_str, exe_result, session_info, 1, data_loc, &render_info);
+      rendered_results = executor_->renderPointsNonInSitu(
+          query_str, exe_result, session_info, 1, data_loc, &render_info_);
       break;
     default: {
       CHECK(false);
@@ -180,19 +139,14 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
 
   render_timer.query_execution_time_ms += execute_time_ms;
 
-  return {{render_info.targets,
-           getReferencedTablesFromRenderInfo(render_handler,
-                                             cat,
-                                             query_str,
-                                             render_info,
-                                             render_query_type,
-                                             render_query_exec_opts),
-           render_info.getQueryVboLayout(),
-           render_info.getQuerySsboLayout()},
+  return {{render_info_.targets,
+           getReferencedTablesPostQueryRun(query_str, render_query_type),
+           render_info_.getQueryVboLayout(),
+           render_info_.getQuerySsboLayout()},
           results,
-          render_info.hasInSituData(),
+          render_info_.hasInSituData(),
           false,  // distributed agg queries can never run in-situ
-          render_info.row_set_mem_owner};
+          render_info_.row_set_mem_owner};
 }
 
 }  // namespace QueryRenderer

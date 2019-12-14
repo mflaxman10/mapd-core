@@ -20,6 +20,10 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
 
   RenderInfo& getRenderInfo() { return render_info_; }
   QueryRenderManager& getRenderManager() { return render_manager_; }
+  MapDRenderHandler& getMapDRenderHandler() { return mapd_render_handler_; }
+  RenderQueryExecutionOptions getRenderQueryExecutionOptions() const {
+    return render_query_exec_opts_;
+  }
 
   RenderQueryParseData executeQueryParse(
       RenderQueryExecuteTimer& render_timer,
@@ -49,6 +53,12 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
       const QueryDataLayout* query_data_layout,
       const ResultSet* results,
       const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner) const final;
+
+  inline static std::string parseToRA(MapDRenderHandler& render_handler,
+                                      const std::string& sql_str,
+                                      RenderInfo& render_info) {
+    return render_handler.parse_to_ra(sql_str, render_info);
+  }
 
   static ExecutionResult validateQuery(
       Executor& executor,
@@ -81,32 +91,21 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
       const JSONLocation* data_loc,
       const RenderQuerySpecialtyType render_query_type);
 
-  static void initRenderAllocator(RenderQueryRunner& render_query_runner);
+  void initRenderAllocator();
 
-  static SQLSelectedTableContainer getReferencedTablesFromRenderInfo(
-      MapDRenderHandler& render_handler,
-      const Catalog_Namespace::Catalog& cat,
+  SQLSelectedTableContainer getReferencedTablesPostQueryRun(
       const std::string& query_str,
-      const RenderInfo& render_info,
-      const RenderQuerySpecialtyType render_query_type,
-      const RenderQueryExecutionOptions& render_query_exec_opts);
+      const RenderQuerySpecialtyType render_query_type);
 
-  static std::pair<ExecutionResult, QueryDataLayoutShPtr> getDataLayoutFromQuery(
-      Executor& executor,
-      RenderInfo& render_info,
-      const std::string& query_ra,
-      const RenderQueryExecutionOptions render_query_exec_opts);
+  std::pair<ExecutionResult, QueryDataLayoutShPtr> getDataLayoutFromQueryRA(
+      const std::string& query_ra);
 
-  static RenderQueryExecuteData executeRenderQuery(
-      MapDRenderHandler& render_handler,
+  RenderQueryExecuteData executeRenderQuery(
       RenderQueryExecuteTimer& render_timer,
       const std::string& query_ra,
       const std::string& query_str,
-      Executor& executor,
       const JSONLocation* data_loc,
-      RenderInfo& render_info,
-      const RenderQuerySpecialtyType render_query_type,
-      const RenderQueryExecutionOptions& render_query_exec_opts);
+      const RenderQuerySpecialtyType render_query_type);
 };
 
 }  // namespace QueryRenderer

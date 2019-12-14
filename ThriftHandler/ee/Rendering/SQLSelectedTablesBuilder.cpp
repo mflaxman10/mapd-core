@@ -24,7 +24,6 @@
 #include "ThriftHandler/ee/Rendering/SQLSelectedTablesBuilder.h"
 
 #ifdef HAVE_RENDERING
-#include "QueryEngine/RelAlgExecutor.h"
 
 namespace QueryRenderer {
 
@@ -71,39 +70,25 @@ void SQLSelectedTablesBuilder::push_front(const TableDescriptor& td) {
 std::pair<SQLSelectedTablesBuilder::ViewUsedTables,
           SQLSelectedTablesBuilder::ViewColumnTargets>
 SQLSelectedTablesBuilder::resolveView(const TableDescriptor& td) {
+  auto& render_info = parent_render_query_runner.getRenderInfo();
   RenderInfo my_render_info(
       render_info.render_session,
       render_info.getRenderQueryOpts(),
       true);  // true = forces non insitu - needs to be true to validate sql
 
   // Resolves the view via a sql_validate
-  const auto query_ra = render_handler.parse_to_ra(td.viewSQL, my_render_info);
+  const auto query_ra = RenderQueryRunner::parseToRA(
+      parent_render_query_runner.getMapDRenderHandler(), td.viewSQL, my_render_info);
 
-  const auto& session_info = render_info.getSessionInfo();
-  const auto [compilation_opts, execution_opts] =
-      default_render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, true);
-
-  const auto& cat = session_info.getCatalog();
-
-  // TODO(croot): the mapd_parameters below is the only reason the
-  // RenderQueryExecutionOptions struct has a reference to a MapDParameters object (see:
-  // RenderQueryExecutionOptions.h)
-  // A new executor may not be needed here. It's certainly possible we could just reuse
-  // the executor initialized in the RenderQueryExecutor class. I'm not sure if there is
-  // dependent state in the executor that could get wiped out with re-use (row set mem
-  // owner?), or if there are other best practices to Executor instance use
-  // (concurrency?). For the time being this seemed like the best thing.
-  auto my_executor =
-      Executor::getExecutor(cat.getCurrentDB().dbId,
-                            default_render_query_exec_opts.jit_debug ? "/tmp" : "",
-                            default_render_query_exec_opts.jit_debug ? "mapdquery" : "",
-                            default_render_query_exec_opts.mapd_parameters,
-                            nullptr);
-
-  RelAlgExecutor ra_executor(my_executor.get(),
-                             render_info.getSessionInfo().getCatalog());
-  auto result = ra_executor.executeRelAlgQuery(
-      query_ra, compilation_opts, execution_opts, &my_render_info);
+  // TODO(croot): should we use a new Executor here?
+  // NOTE: do not need to use the return ExecutionOptions from the validate.
+  // All we care about here is the tables/targets populated in the RenderInfo object
+  // afterwards
+  RenderQueryRunner::validateQuery(
+      parent_render_query_runner.getExecutor(),
+      my_render_info,
+      query_ra,
+      parent_render_query_runner.getRenderQueryExecutionOptions());
 
   return {my_render_info.table_names, my_render_info.targets};
 }

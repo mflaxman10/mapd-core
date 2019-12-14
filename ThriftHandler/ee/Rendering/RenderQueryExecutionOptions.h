@@ -12,10 +12,6 @@ namespace QueryRenderer {
 
 // Pared down version of ExecutionOptions for render queries
 struct RenderQueryExecutionOptions {
-  // TODO(croot): remove this - only reference is in SQLSelectedTablesBuilder::resolveView
-  // when creating a new executor.
-  const MapDParameters& mapd_parameters;
-
   const bool allow_multifrag = true;
   const bool allow_loop_joins = false;
   const bool with_enable_watchdog = g_enable_watchdog;

@@ -22,18 +22,6 @@ class RenderQueryRunnerLeaf : public RenderQueryRunner {
       const std::string& query_ra,
       const JSONLocation* data_loc,
       const RenderQuerySpecialtyType render_query_type) final;
-
-  static RenderQueryExecuteData executeLeafRenderQuery(
-      MapDRenderHandler& render_handler,
-      const std::string& query_ra,
-      Executor& executor,
-      QueryRenderManager& render_manager,
-      RenderInfo& render_info,
-      const std::string& query_str,
-      const JSONLocation* data_loc,
-      RenderQueryExecuteTimer& render_timer,
-      const RenderQuerySpecialtyType render_query_type,
-      const RenderQueryExecutionOptions& render_query_exec_opts);
 };
 
 }  // namespace QueryRenderer

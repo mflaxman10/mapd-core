@@ -28,17 +28,12 @@ class RenderQueryRunnerAgg : public RenderQueryRunner {
       const JSONLocation* data_loc,
       const RenderQuerySpecialtyType render_query_type) final;
 
-  static RenderQueryExecuteData executeAggRenderQuery(
-      LeafAggregator& leaf_aggregator,
-      MapDRenderHandler& render_handler,
+  RenderQueryExecuteData executeAggRenderQuery(
       RenderQueryExecuteTimer& render_timer,
       const std::string& query_ra,
       const std::string& query_str,
-      Executor& executor,
       const JSONLocation* data_loc,
-      RenderInfo& render_info,
-      const RenderQuerySpecialtyType render_query_type,
-      const RenderQueryExecutionOptions& render_query_exec_opts);
+      const RenderQuerySpecialtyType render_query_type);
 };
 
 }  // namespace QueryRenderer

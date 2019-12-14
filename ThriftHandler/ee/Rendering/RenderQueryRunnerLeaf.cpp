@@ -3,6 +3,7 @@
 #include "ThriftHandler/ee/Rendering/RenderQueryRunnerLeaf.h"
 
 #include "QueryEngine/PendingExecutionClosure.h"
+#include "Shared/measure.h"
 #include "ThriftHandler/ee/Rendering/RenderQueryRunnerAgg.h"
 
 namespace QueryRenderer {
@@ -23,62 +24,24 @@ RenderQueryExecuteData RenderQueryRunnerLeaf::executeRenderQueryImpl(
     const std::string& query_ra,
     const JSONLocation* data_loc,
     const RenderQuerySpecialtyType render_query_type) {
-  return executeLeafRenderQuery(mapd_render_handler_,
-                                query_ra,
-                                *executor_,
-                                render_manager_,
-                                render_info_,
-                                query_str,
-                                data_loc,
-                                render_timer,
-                                render_query_type,
-                                render_query_exec_opts_);
-}
-
-RenderQueryExecuteData RenderQueryRunnerLeaf::executeLeafRenderQuery(
-    MapDRenderHandler& render_handler,
-    const std::string& query_ra,
-    Executor& executor,
-    QueryRenderManager& render_manager,
-    RenderInfo& render_info,
-    const std::string& query_str,
-    const JSONLocation* data_loc,
-    RenderQueryExecuteTimer& render_timer,
-    const RenderQuerySpecialtyType render_query_type,
-    const RenderQueryExecutionOptions& render_query_exec_opts) {
-  const auto& session_info = render_info.getSessionInfo();
-  if (RenderQueryRunnerAgg::isAggregateQuery(query_ra, session_info)) {
+  CHECK(executor_);
+  if (RenderQueryRunnerAgg::isAggregateQuery(query_ra, render_info_.getSessionInfo())) {
     // not doing any aggregated rendering on the leaves
     // but we need to grab the resulting column types from the
     // query for proper validation
-    const auto& cat = session_info.getCatalog();
-    QueryDataLayoutShPtr query_data_layout;
-    ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
-                                                       ExecutorDeviceType::CPU,
-                                                       QueryMemoryDescriptor(),
-                                                       nullptr,
-                                                       nullptr),
-                           {}};
-
     // be sure to force render info to not be in-situ here
-    render_info.setForceNonInSituData();
-    render_timer.query_parse_time_ms += measure<>::execution([&]() {
-      std::tie(result, query_data_layout) =
-          getDataLayoutFromQuery(executor, render_info, query_ra, render_query_exec_opts);
-      CHECK(render_info.render_allocator_map_ptr);
-      render_info.render_allocator_map_ptr->setDataLayout(query_data_layout);
-    });
+    render_info_.setForceNonInSituData();
+    auto clock_begin = timer_start();
+    auto [result, query_data_layout] = getDataLayoutFromQueryRA(query_ra);
+    CHECK(render_info_.render_allocator_map_ptr);
+    render_info_.render_allocator_map_ptr->setDataLayout(query_data_layout);
+    render_timer.query_execution_time_ms += timer_stop(clock_begin);
 
     // TODO(croot): Improve the logic here to determine what's determined an agg query
     // and what's not.
     return {
-        {render_info.targets,
-         getReferencedTablesFromRenderInfo(render_handler,
-                                           cat,
-                                           query_str,
-                                           render_info,
-                                           render_query_type,
-                                           render_query_exec_opts),
+        {render_info_.targets,
+         getReferencedTablesPostQueryRun(query_str, render_query_type),
          query_data_layout,
          nullptr},
         result.getRows(),  // using empty result rows here, and false for the in-situ
@@ -101,7 +64,7 @@ RenderQueryExecuteData RenderQueryRunnerLeaf::executeLeafRenderQuery(
                            // hit-testing.
         false,
         false,
-        render_info.row_set_mem_owner};
+        render_info_.row_set_mem_owner};
   }
 
   // When we get to this point we know we're on a leaf, and we know we're about to
@@ -117,15 +80,8 @@ RenderQueryExecuteData RenderQueryRunnerLeaf::executeLeafRenderQuery(
   // where something slips in and grabs that lock first and doesn't clean it up? I
   // believe all those cases should be fixed with the try/except in
   // PendingExecutionClosure::executeNextStep, but not 100% sure.
-  return executeRenderQuery(render_handler,
-                            render_timer,
-                            query_ra,
-                            query_str,
-                            executor,
-                            data_loc,
-                            render_info,
-                            render_query_type,
-                            render_query_exec_opts);
+  return executeRenderQuery(
+      render_timer, query_ra, query_str, data_loc, render_query_type);
 }
 
 }  // namespace QueryRenderer

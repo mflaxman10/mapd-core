@@ -2,6 +2,7 @@
 
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryRenderer/QueryDataLayout.h"
+#include "Shared/measure.h"
 #include "ThriftHandler/ee/Rendering/SQLSelectedTablesBuilder.h"
 
 namespace QueryRenderer {
@@ -47,8 +48,7 @@ RenderQueryRunner::RenderQueryRunner(
     : mapd_render_handler_(mapd_render_handler)
     , render_manager_(render_manager)
     , render_info_(std::move(render_session), {true})
-    , render_query_exec_opts_({mapd_handler.mapd_parameters_,
-                               mapd_handler.allow_multifrag_,
+    , render_query_exec_opts_({mapd_handler.allow_multifrag_,
                                mapd_handler.allow_loop_joins_,
                                g_enable_watchdog,
                                g_enable_dynamic_watchdog,
@@ -88,28 +88,18 @@ RenderQueryParseData RenderQueryRunner::executeQueryParse(
       true,  // true = force non-in-situ. This needs to be set for the parse/validate
       false);
 
-  const auto& cat = render_info_.getSessionInfo().getCatalog();
-
   // TODO(croot): if we parse and execute, we're duplicating the parse_to_ra(...)
   // right now. This could be averted by moving query_ra outside and capture it in
   // the lambda be we need to be careful about the mult-layer case, so the
   // query_ra needs to be cleared out after every execution to clear it out before
   // the parse/execution of the next layer's query
-  std::string query_ra;
-  render_timer.query_parse_time_ms += measure<>::execution(
-      [&]() { query_ra = mapd_render_handler_.parse_to_ra(query_str, render_info_); });
+  auto clock_begin = timer_start();
+  auto query_ra = mapd_render_handler_.parse_to_ra(query_str, render_info_);
+  render_timer.query_parse_time_ms += timer_stop(clock_begin);
 
-  QueryDataLayoutShPtr query_data_layout;
-  ExecutionResult result{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
-                                                     ExecutorDeviceType::CPU,
-                                                     QueryMemoryDescriptor(),
-                                                     nullptr,
-                                                     nullptr),
-                         {}};
-  render_timer.query_parse_time_ms += measure<>::execution([&]() {
-    std::tie(result, query_data_layout) = getDataLayoutFromQuery(
-        *executor_, render_info_, query_ra, render_query_exec_opts_);
-  });
+  clock_begin = timer_start();
+  auto [result, query_data_layout] = getDataLayoutFromQueryRA(query_ra);
+  render_timer.query_execution_time_ms += timer_stop(clock_begin);
 
   // TODO(croot): note that the following is passing the query_data_layout as the
   // ssbo layout when a lines/polys render. Could there ever be a situation where
@@ -117,12 +107,7 @@ RenderQueryParseData RenderQueryRunner::executeQueryParse(
   // to properly populate the vbo here then too.
   const bool is_notpolyline_render = render_query_type == RenderQuerySpecialtyType::NONE;
   return {render_info_.targets,
-          getReferencedTablesFromRenderInfo(mapd_render_handler_,
-                                            cat,
-                                            query_str,
-                                            render_info_,
-                                            render_query_type,
-                                            render_query_exec_opts_),
+          getReferencedTablesPostQueryRun(query_str, render_query_type),
           (is_notpolyline_render ? query_data_layout : nullptr),
           (is_notpolyline_render ? nullptr : query_data_layout)};
 }
@@ -160,15 +145,15 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
   // mult-layer case, so the query_ra needs to be cleared out after every
   // execution to clear it out before the parse/execution of the next layer's
   // query
-  std::string query_ra;
-  render_timer.query_parse_time_ms += measure<>::execution(
-      [&]() { query_ra = mapd_render_handler_.parse_to_ra(query_str, render_info_); });
+  auto clock_begin = timer_start();
+  auto query_ra = mapd_render_handler_.parse_to_ra(query_str, render_info_);
+  render_timer.query_parse_time_ms += timer_stop(clock_begin);
 
   // NOTE: render allocator only really needs to be initialized for in-situ queries, but
   // we won't know that until after the query is executed. Any hit initializing the
   // allocator for all queries should be negligible.
   // TODO(croot): could look into lazy initialization.
-  initRenderAllocator(*this);
+  initRenderAllocator();
 
   return executeRenderQueryImpl(
       render_timer, query_str, query_ra, data_loc, render_query_type);
@@ -238,63 +223,50 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQueryImpl(
     const JSONLocation* data_loc,
     const RenderQuerySpecialtyType render_query_type) {
   // now run the query
-  auto rtnData = executeRenderQuery(mapd_render_handler_,
-                                    render_timer,
-                                    query_ra,
-                                    query_str,
-                                    *executor_,
-                                    data_loc,
-                                    render_info_,
-                                    render_query_type,
-                                    render_query_exec_opts_);
+  auto rtnData =
+      executeRenderQuery(render_timer, query_ra, query_str, data_loc, render_query_type);
 
   CHECK_GT(rtnData.referenced_tables.phys_tables.size(), 0u);
   return rtnData;
 }
 
-void RenderQueryRunner::initRenderAllocator(RenderQueryRunner& render_query_runner) {
-  auto& render_info = render_query_runner.getRenderInfo();
-  if (!render_info.render_allocator_map_ptr) {
+void RenderQueryRunner::initRenderAllocator() {
+  if (!render_info_.render_allocator_map_ptr) {
 #ifdef HAVE_CUDA
-    auto& executor = render_query_runner.getExecutor();
-    if (!executor.getCatalog()) {
+    CHECK(executor_);
+    if (!executor_->getCatalog()) {
       // the catalog needs to be set on the executor for the blockSize()/gridSize()
       // methods below to work.
       // This doesn't disrupt later attempts to setCatalog as that will just overwrite
       // this temp setting, and it appears 99.99% of the time the catalog will be the
       // same anyway.
-      const auto& catalog = render_info.getSessionInfo().getCatalog();
-      executor.setCatalog(&catalog);
+      const auto& catalog = render_info_.getSessionInfo().getCatalog();
+      executor_->setCatalog(&catalog);
     }
 
-    render_info.render_allocator_map_ptr.reset(
-        new RenderAllocatorMap(&render_query_runner.getRenderManager(),
-                               executor.blockSize(),
-                               executor.gridSize()));
+    render_info_.render_allocator_map_ptr = std::make_unique<RenderAllocatorMap>(
+        &render_manager_, executor_->blockSize(), executor_->gridSize());
 #else   // !HAVE_CUDA
-    render_info.render_allocator_map_ptr.reset(
-        new RenderAllocatorMap(&render_query_runner.getRenderManager(), 0, 0));
+    render_info_.render_allocator_map_ptr =
+        std::make_unique<RenderAllocatorMap>(&render_manager_, 0, 0);
 #endif  // HAVE_CUDA
   }
 }
 
-SQLSelectedTableContainer RenderQueryRunner::getReferencedTablesFromRenderInfo(
-    MapDRenderHandler& render_handler,
-    const Catalog_Namespace::Catalog& cat,
+SQLSelectedTableContainer RenderQueryRunner::getReferencedTablesPostQueryRun(
     const std::string& query_str,
-    const RenderInfo& render_info,
-    const RenderQuerySpecialtyType render_query_type,
-    const RenderQueryExecutionOptions& render_query_exec_opts) {
+    const RenderQuerySpecialtyType render_query_type) {
   // maintains the list of tables/views used in the query
   SQLSelectedTableContainer referenced_tables;
 
   // builds the list of tables/views and resolves views
-  SQLSelectedTablesBuilder table_builder{
-      render_handler, render_info, referenced_tables, render_query_exec_opts};
+  SQLSelectedTablesBuilder table_builder{*this, referenced_tables};
 
+  CHECK(render_info_.render_session);
+  const auto& cat = render_info_.render_session->getSessionInfo().getCatalog();
   if (render_query_type == RenderQuerySpecialtyType::POLYS) {
     const TableDescriptor* poly_td = nullptr;
-    for (const auto& table_name : render_info.table_names) {
+    for (const auto& table_name : render_info_.table_names) {
       const auto tablemeta = cat.getMetadataForTable(table_name);
       CHECK(tablemeta) << "Cant get metadata for table \"" << table_name << "\"";
       if (is_poly_table(tablemeta->tableId, cat)) {
@@ -324,7 +296,7 @@ SQLSelectedTableContainer RenderQueryRunner::getReferencedTablesFromRenderInfo(
     // TODO(croot): remove this requirement if/when legacy poly cache is removed.
     table_builder.push_front(*poly_td);
   } else {
-    for (const auto& table_name : render_info.table_names) {
+    for (const auto& table_name : render_info_.table_names) {
       const auto tablemeta = cat.getMetadataForTable(table_name);
       CHECK(tablemeta) << "Cant get metadata for table \"" << table_name << "\"";
       table_builder.push_back(*tablemeta);
@@ -335,32 +307,26 @@ SQLSelectedTableContainer RenderQueryRunner::getReferencedTablesFromRenderInfo(
 }
 
 std::pair<ExecutionResult, QueryDataLayoutShPtr>
-RenderQueryRunner::getDataLayoutFromQuery(
-    Executor& executor,
-    RenderInfo& render_info,
-    const std::string& query_ra,
-    const RenderQueryExecutionOptions render_query_exec_opts) {
-  auto result = validateQuery(executor, render_info, query_ra, render_query_exec_opts);
+RenderQueryRunner::getDataLayoutFromQueryRA(const std::string& query_ra) {
+  CHECK(executor_);
+  auto result =
+      validateQuery(*executor_, render_info_, query_ra, render_query_exec_opts_);
   return std::make_pair(
       result,
-      std::make_shared<QueryDataLayout>(&render_info.getSessionInfo().getCatalog(),
-                                        render_info.targets,
+      std::make_shared<QueryDataLayout>(&render_info_.getSessionInfo().getCatalog(),
+                                        render_info_.targets,
                                         QueryDataLayout::LayoutType::INTERLEAVED,
                                         QueryDataLayout::query_sql_type_to_render_type));
 }
 
 RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
-    MapDRenderHandler& render_handler,
     RenderQueryExecuteTimer& render_timer,
     const std::string& query_ra,
     const std::string& query_str,
-    Executor& executor,
     const JSONLocation* data_loc,
-    RenderInfo& render_info,
-    const RenderQuerySpecialtyType render_query_type,
-    const RenderQueryExecutionOptions& render_query_exec_opts) {
-  const auto& session_info = render_info.getSessionInfo();
-  const auto& cat = session_info.getCatalog();
+    const RenderQuerySpecialtyType render_query_type) {
+  CHECK(executor_);
+  const auto& session_info = render_info_.getSessionInfo();
 
   // TODO(croot): have a utility function to execute queries, probably in MapDHandler
   // somewhere so that we don't have two execution paths. Right now there are 2, the
@@ -376,7 +342,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
 
   auto clock_begin = timer_start();
   const auto exe_result =
-      executeQuery(executor, render_info, nullptr, query_ra, render_query_exec_opts);
+      executeQuery(*executor_, render_info_, nullptr, query_ra, render_query_exec_opts_);
 
   // couldRunInSitu needs to be called directly after executeRelAlgQuery & before the
   // render...() calls below since the render() call can monkey with the render_info
@@ -385,34 +351,29 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
   // finish_execution() method could be called at the conclusion of the
   // executeRelAlgQuery above that would handle copying state on whether the query
   // "could" be run in-situ
-  const auto could_run_in_situ = render_info.couldRunInSitu();
+  const auto could_run_in_situ = render_info_.couldRunInSitu();
   const auto& results = exe_result.getRows();
 
   // reduce execution time by the time spent during queue waiting
   int64_t execute_time_ms = timer_stop(clock_begin) - results->getQueueTime();
   render_timer.queue_time_ms += results->getQueueTime();
 
-  auto referenced_tables = getReferencedTablesFromRenderInfo(render_handler,
-                                                             cat,
-                                                             query_str,
-                                                             render_info,
-                                                             render_query_type,
-                                                             render_query_exec_opts);
-  if (render_info.isPotentialInSituRender()) {
+  auto referenced_tables = getReferencedTablesPostQueryRun(query_str, render_query_type);
+  if (render_info_.isPotentialInSituRender()) {
     // in-situ data
-    render_info.setInSituDataIfUnset(true);
+    render_info_.setInSituDataIfUnset(true);
     switch (render_query_type) {
       case RenderQuerySpecialtyType::POLYS: {
 #ifdef HAVE_CUDA
         auto rendered_results =
-            executor.renderGeoInSitu(Executor::InSituGeoRenderType::kPOLYGONS,
-                                     query_str,
-                                     exe_result,
-                                     session_info,
-                                     1,
-                                     data_loc,
-                                     &render_info,
-                                     referenced_tables.phys_tables[0].table_name);
+            executor_->renderGeoInSitu(Executor::InSituGeoRenderType::kPOLYGONS,
+                                       query_str,
+                                       exe_result,
+                                       session_info,
+                                       1,
+                                       data_loc,
+                                       &render_info_,
+                                       referenced_tables.phys_tables[0].table_name);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
 #else
@@ -423,14 +384,14 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
       case RenderQuerySpecialtyType::LINES: {
 #ifdef HAVE_CUDA
         auto rendered_results =
-            executor.renderGeoInSitu(Executor::InSituGeoRenderType::kLINES,
-                                     query_str,
-                                     exe_result,
-                                     session_info,
-                                     1,
-                                     data_loc,
-                                     &render_info,
-                                     referenced_tables.phys_tables[0].table_name);
+            executor_->renderGeoInSitu(Executor::InSituGeoRenderType::kLINES,
+                                       query_str,
+                                       exe_result,
+                                       session_info,
+                                       1,
+                                       data_loc,
+                                       &render_info_,
+                                       referenced_tables.phys_tables[0].table_name);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
 #else
@@ -439,7 +400,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
         break;
       }
       case RenderQuerySpecialtyType::NONE: {
-        auto rendered_results = executor.renderPointsInSitu(&render_info);
+        auto rendered_results = executor_->renderPointsInSitu(&render_info_);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
         break;
@@ -449,32 +410,32 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
         break;
       }
     }
-  } else if (!render_info.hasInSituData()) {
+  } else if (!render_info_.hasInSituData()) {
     // non-in-situ data
     switch (render_query_type) {
       case RenderQuerySpecialtyType::POLYS: {
-        auto rendered_results =
-            executor.renderPolygonsNonInSitu(query_str,
-                                             exe_result,
-                                             session_info,
-                                             1,
-                                             data_loc,
-                                             &render_info,
-                                             referenced_tables.phys_tables[0].table_name);
+        auto rendered_results = executor_->renderPolygonsNonInSitu(
+            query_str,
+            exe_result,
+            session_info,
+            1,
+            data_loc,
+            &render_info_,
+            referenced_tables.phys_tables[0].table_name);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
         break;
       }
       case RenderQuerySpecialtyType::LINES: {
-        auto rendered_results = executor.renderLinesNonInSitu(
-            query_str, exe_result, session_info, 1, data_loc, &render_info);
+        auto rendered_results = executor_->renderLinesNonInSitu(
+            query_str, exe_result, session_info, 1, data_loc, &render_info_);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
         break;
       }
       case RenderQuerySpecialtyType::NONE: {
-        auto rendered_results = executor.renderPointsNonInSitu(
-            query_str, exe_result, session_info, 1, data_loc, &render_info);
+        auto rendered_results = executor_->renderPointsNonInSitu(
+            query_str, exe_result, session_info, 1, data_loc, &render_info_);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
         break;
@@ -490,14 +451,14 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
 
   render_timer.query_execution_time_ms += execute_time_ms;
 
-  return {{render_info.targets,
+  return {{render_info_.targets,
            std::move(referenced_tables),
-           render_info.getQueryVboLayout(),
-           render_info.getQuerySsboLayout()},
+           render_info_.getQueryVboLayout(),
+           render_info_.getQuerySsboLayout()},
           results,
-          render_info.hasInSituData(),
+          render_info_.hasInSituData(),
           could_run_in_situ,
-          render_info.row_set_mem_owner};
+          render_info_.row_set_mem_owner};
 }
 
 }  // namespace QueryRenderer

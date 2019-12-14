@@ -23,11 +23,9 @@
 
 #pragma once
 
-#include "Shared/Rendering/RenderQueryOptions.h"
 #ifdef HAVE_RENDERING
 #include "QueryRenderer/Interface/SqlSelectedTableInfo.h"
-#include "ThriftHandler/ee/MapDRenderHandler.h"
-#include "ThriftHandler/ee/Rendering/RenderQueryExecutionOptions.h"
+#include "ThriftHandler/ee/Rendering/RenderQueryRunner.h"
 
 namespace QueryRenderer {
 
@@ -45,18 +43,12 @@ struct SQLSelectedTablesBuilder {
   using ViewUsedTables = decltype(::QueryRenderer::ViewTableInfo::target_table_names);
   using ViewColumnTargets = decltype(::QueryRenderer::ViewTableInfo::target_entries);
 
-  // render_handler required to execute any view sql
-  MapDRenderHandler& render_handler;
-
-  // render_info used to extract render session info
-  const RenderInfo& render_info;
+  // render query runner that creates an instance of this class
+  // this instance should not exceed the lifetime of its parent
+  RenderQueryRunner& parent_render_query_runner;
 
   // referenced_tables is the resulting list of selected-from tables
   ::QueryRenderer::SQLSelectedTableContainer& referenced_tables;
-
-  // default render query execution options, usually built from a MapDHandler instance
-  // which manages query execution configuration parameters
-  const RenderQueryExecutionOptions default_render_query_exec_opts;
 
   SQLSelectedTablesBuilder() = delete;
   SQLSelectedTablesBuilder(const SQLSelectedTablesBuilder&) = delete;

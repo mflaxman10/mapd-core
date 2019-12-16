@@ -214,13 +214,13 @@ static std::vector<FromFileTestInfo> builder_to_spirv_legacy_cases({
     {"Manual", "polyTemplate.vert"}});
 // clang-format on
 
-INSTANTIATE_TEST_CASE_P(Renderer,
-                        CompileToOpenGLSpirv,
-                        ::testing::ValuesIn(builder_to_spirv_renderer_cases));
+INSTANTIATE_TEST_SUITE_P(Renderer,
+                         CompileToOpenGLSpirv,
+                         ::testing::ValuesIn(builder_to_spirv_renderer_cases));
 
-INSTANTIATE_TEST_CASE_P(Legacy,
-                        CompileToOpenGLSpirv,
-                        ::testing::ValuesIn(builder_to_spirv_legacy_cases));
+INSTANTIATE_TEST_SUITE_P(Legacy,
+                         CompileToOpenGLSpirv,
+                         ::testing::ValuesIn(builder_to_spirv_legacy_cases));
 
 }  // namespace ShaderCompilerTests
 

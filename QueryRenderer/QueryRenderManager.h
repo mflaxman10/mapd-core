@@ -168,14 +168,6 @@ class QueryRenderManager {
 
   mutable std::mutex render_mutex_, buffer_mutex_;
 
-#ifdef HAVE_VULKAN
-  // Temporary dual driver for Vulkan development
-  ::GfxDriver::DriverInstanceUqPtr vk_driver_;
-  GfxDriver::ShaderManagerUqPtr vk_shader_mgr_;
-  void initVulkanDriver();
-  void destroyVulkanDriver();
-#endif
-
   void resetQueryResultBuffers() noexcept;
 
   void setCudaContext(const size_t gpu_index) const;

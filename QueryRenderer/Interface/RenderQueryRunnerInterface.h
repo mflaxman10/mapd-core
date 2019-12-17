@@ -49,19 +49,6 @@ class RenderQueryRunnerInterface : public boost::noncopyable {
       const QueryDataLayout* query_data_layout,
       const ResultSet* results,
       const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner) const = 0;
-
-  const Executor& getExecutor() const {
-    CHECK(executor_);
-    return *executor_;
-  }
-
-  Executor& getExecutor() {
-    CHECK(executor_);
-    return *executor_;
-  }
-
- protected:
-  std::shared_ptr<Executor> executor_;
 };
 
 using RenderQueryRunnerUqPtr = std::unique_ptr<RenderQueryRunnerInterface>;

@@ -107,7 +107,6 @@ std::string transform_to_poly_render_query(const std::string& query_str,
 }
 
 std::pair<OptionalStr, bool> inject_poly_columns_for_render(
-    const Executor& executor,
     const std::string& sql_str,
     const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& target_entries) {
   // iterating over all the projected columns from the query looking for any poly
@@ -181,7 +180,6 @@ std::pair<OptionalStr, bool> inject_poly_columns_for_render(
     bool injected_sql{false};
     for (auto target_entry : unvisited_polys) {
       const auto& col_name = target_entry->get_resname();
-      std::string poly_col = col_name, poly_table;
       const auto target_expr = target_entry->get_expr();
       CHECK(target_expr);
 
@@ -204,15 +202,6 @@ std::pair<OptionalStr, bool> inject_poly_columns_for_render(
       // (i.e. CASE) will invalidate the query
       if (colvar_set.size() == 1) {
         auto col_expr_ptr = *colvar_set.begin();
-        const auto cd = executor.getColumnDescriptor(col_expr_ptr);
-        if (cd) {
-          poly_col = cd->columnName;
-          const auto cat = executor.getCatalog();
-          const auto td = (cat ? cat->getMetadataForTable(cd->tableId) : nullptr);
-          if (td) {
-            poly_table = td->tableName;
-          }
-        }
 
         // Now gather the aggregate expressions. The SAMPLE(<poly geo col>) is the only
         // other thing other than a simple projection currently supported. Again,
@@ -243,7 +232,7 @@ std::pair<OptionalStr, bool> inject_poly_columns_for_render(
           CHECK(agg_expr);
           RUNTIME_EX_ASSERT(
               agg_expr->get_arg() == col_expr_ptr,
-              "Geo column \"" + poly_col +
+              "Geo column \"" + col_name +
                   "\" is more than 1 level deep in an aggregate function in query \"" +
                   sql_str +
                   "\". This is not currently supported when injecting render-dependent "
@@ -252,7 +241,7 @@ std::pair<OptionalStr, bool> inject_poly_columns_for_render(
           RUNTIME_EX_ASSERT(agg_expr->get_aggtype() == SQLAgg::kSAMPLE,
                             "Only SAMPLE() aggregates are currently supported when "
                             "injecting render-dependent columns. Geo column: \"" +
-                                poly_col + "\", query: \"" + sql_str + "\"");
+                                col_name + "\", query: \"" + sql_str + "\"");
 
           cols_to_check.insert({col_name + "_xmin", "ST_XMin"});
           cols_to_check.insert({col_name + "_xmax", "ST_XMax"});
@@ -290,11 +279,11 @@ std::pair<OptionalStr, bool> inject_poly_columns_for_render(
         if (do_sample) {
           for (auto& item : cols_to_check) {
             inject_str +=
-                " SAMPLE(" + item.second + "(" + poly_col + ")) AS " + item.first + ",";
+                " SAMPLE(" + item.second + "(" + col_name + ")) AS " + item.first + ",";
           }
         } else {
           for (auto& item : cols_to_check) {
-            inject_str += " " + item.second + "(" + poly_col + ") AS " + item.first + ",";
+            inject_str += " " + item.second + "(" + col_name + ") AS " + item.first + ",";
           }
         }
         inject_str.pop_back();  // remove the last ','
@@ -1475,9 +1464,7 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
       use_legacy_render = !enable_insitu_loc.isValid();
       if (use_legacy_render && !_sqlQueryStrOverride) {
         std::tie(_sqlQueryStrOverride, force_non_insitu) =
-            inject_poly_columns_for_render(render_query_runner->getExecutor(),
-                                           _sqlQueryStr,
-                                           renderParseInfo.target_entries);
+            inject_poly_columns_for_render(_sqlQueryStr, renderParseInfo.target_entries);
         if (_sqlQueryStrOverride) {
           use_legacy_render = false;
         }

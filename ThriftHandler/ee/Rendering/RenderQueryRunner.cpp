@@ -47,6 +47,12 @@ RenderQueryRunner::RenderQueryRunner(
     const std::shared_ptr<const RenderSession> render_session)
     : mapd_render_handler_(mapd_render_handler)
     , render_manager_(render_manager)
+    , executor_(Executor::getExecutor(
+          render_session->getSessionInfo().getCatalog().getCurrentDB().dbId,
+          mapd_handler.jit_debug_ ? "/tmp" : "",
+          mapd_handler.jit_debug_ ? "mapdquery" : "",
+          mapd_handler.mapd_parameters_,
+          &render_manager_))
     , render_info_(std::move(render_session), {true})
     , render_query_exec_opts_({mapd_handler.allow_multifrag_,
                                mapd_handler.allow_loop_joins_,
@@ -54,14 +60,7 @@ RenderQueryRunner::RenderQueryRunner(
                                g_enable_dynamic_watchdog,
                                g_dynamic_watchdog_time_limit,
                                mapd_handler.mapd_parameters_.gpu_input_mem_limit,
-                               mapd_handler.jit_debug_}) {
-  executor_ = Executor::getExecutor(
-      render_session->getSessionInfo().getCatalog().getCurrentDB().dbId,
-      mapd_handler.jit_debug_ ? "/tmp" : "",
-      mapd_handler.jit_debug_ ? "mapdquery" : "",
-      mapd_handler.mapd_parameters_,
-      &render_manager_);
-}
+                               mapd_handler.jit_debug_}) {}
 
 void RenderQueryRunner::notifyQueryExecutionComplete() const {
   if (render_info_.render_allocator_map_ptr) {
@@ -98,7 +97,7 @@ RenderQueryParseData RenderQueryRunner::executeQueryParse(
   render_timer.query_parse_time_ms += timer_stop(clock_begin);
 
   clock_begin = timer_start();
-  auto [result, query_data_layout] = getDataLayoutFromQueryRA(query_ra);
+  auto query_data_layout = getDataLayoutFromQueryRA(query_ra).second;
   render_timer.query_execution_time_ms += timer_stop(clock_begin);
 
   // TODO(croot): note that the following is passing the query_data_layout as the

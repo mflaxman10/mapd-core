@@ -25,6 +25,16 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
     return render_query_exec_opts_;
   }
 
+  inline const Executor& getExecutor() const {
+    CHECK(executor_);
+    return *executor_;
+  }
+
+  inline Executor& getExecutor() {
+    CHECK(executor_);
+    return *executor_;
+  }
+
   RenderQueryParseData executeQueryParse(
       RenderQueryExecuteTimer& render_timer,
       const std::string& query_str,
@@ -76,6 +86,7 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
  protected:
   MapDRenderHandler& mapd_render_handler_;
   QueryRenderManager& render_manager_;
+  std::shared_ptr<Executor> executor_;
 
   // NOTE: need to put the render_info in this class so that it is properly
   // destroyed before exception handling one level up. This is to ensure that the

@@ -54,9 +54,10 @@ find_lib(saml SAML)
 find_lib(xmltooling XMLTOOLING)
 find_lib(xerces-c XERCES_C)
 find_lib(xml-security-c XML_SECURITY_C)
-find_lib(crypto CRYPTO)
 
-set(OpenSaml_LIBRARIES ${SAML_LIBRARY} ${XMLTOOLING_LIBRARY} ${XERCES_C_LIBRARY} ${XML_SECURITY_C_LIBRARY} ${CRYPTO_LIBRARY})
+find_package(OpenSSL REQUIRED)
+
+set(OpenSaml_LIBRARIES ${SAML_LIBRARY} ${XMLTOOLING_LIBRARY} ${XERCES_C_LIBRARY} ${XML_SECURITY_C_LIBRARY} ${OPENSSL_CRYPTO_LIBRARY})
 
 macro(find_include filename libprefix)
   get_filename_component(LIBRARY_DIR ${${libprefix}_LIBRARY} DIRECTORY)

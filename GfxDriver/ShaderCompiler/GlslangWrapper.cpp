@@ -165,12 +165,12 @@ class DefaultIoMapResolver : public glslang::TIoMapResolver {
   // Called by mapIO when it has finished the symbol collect
   void endCollect(EShLanguage stage) override {}
   // Called by TSlotCollector to resolve storage locations or bindings
-  void reserverStorageSlot(glslang::TVarEntryInfo& ent, TInfoSink& infoSink) {}
+  void reserverStorageSlot(glslang::TVarEntryInfo& ent, TInfoSink& infoSink) override {}
   // Called by TSlotCollector to resolve resource locations or bindings
-  void reserverResourceSlot(glslang::TVarEntryInfo& ent, TInfoSink& infoSink) {}
+  void reserverResourceSlot(glslang::TVarEntryInfo& ent, TInfoSink& infoSink) override {}
   // Called by mapIO.addStage to set shader stage mask to mark a stage be added to this
   // pipeline
-  void addStage(EShLanguage stage) {}
+  void addStage(EShLanguage stage) override {}
 
  private:
   bool use_vulkan_rules_;

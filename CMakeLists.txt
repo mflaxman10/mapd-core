@@ -756,7 +756,7 @@ if(MAPD_IMMERSE_DOWNLOAD)
 endif()
 
 ## Go web server
-option(MAPD_NEW_WEBSERVER "Use new web server" OFF)
+option(MAPD_NEW_WEBSERVER "Use new web server" ON)
 if(MAPD_NEW_WEBSERVER)
   if("${MAPD_EDITION_LOWER}" STREQUAL "ee" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/Immerse")
     add_subdirectory(Immerse)

@@ -9,7 +9,7 @@
 namespace GfxDriver {
 namespace GL {
 
-class GLBlockBuffer : public GLLayoutBuffer<ShaderBlockLayout> {
+class GLBlockBuffer : public GLLayoutBuffer {
  public:
   explicit GLBlockBuffer(const DeviceContext& deviceCtx,
                          ResourceType rsrcType,
@@ -32,18 +32,9 @@ class GLBlockBuffer : public GLLayoutBuffer<ShaderBlockLayout> {
   uint64_t getNumBytesInBlock(const ShaderBlockLayoutShPtr& layoutPtr = nullptr) const;
   uint64_t getNumBytesPerItem(const ShaderBlockLayoutShPtr& layoutPtr = nullptr) const;
 
-  void create(void* data,
+  void create(const void* data,
               const uint64_t numBytes,
-              const ShaderBlockLayoutShPtr& layoutPtr = nullptr) final;
-
- protected:
-  void makeEmpty() final;
-
-  void _validateBufferLayout(uint64_t numBytes,
-                             uint64_t offsetBytes,
-                             const BufferLayoutShPtr& layoutPtr,
-                             bool replaceExistingLayout = false,
-                             const std::string& errPrefix = "") final;
+              const BufferLayoutShPtr& layoutPtr) final;
 };
 
 }  // namespace GL

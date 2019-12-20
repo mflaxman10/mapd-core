@@ -1449,10 +1449,11 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
     CHECK(ssbo);
 
     auto glSsbo = ssbo->getGLShaderStorageBufferPtr();
-    CHECK_EQ(glSsbo->getNumBufferLayouts(), 1u);
-    auto shaderBlockLayout = glSsbo->getBufferLayoutAtIndex(0);
+    CHECK_EQ(glSsbo->getLayoutManager().getNumBufferLayouts(), 1u);
+    auto shader_block_layout = std::dynamic_pointer_cast<GfxDriver::ShaderBlockLayout>(
+        glSsbo->getLayoutManager().getBufferLayoutAtIndex(0));
 
-    std::string shaderBlockCode = shaderBlockLayout->buildShaderBlockCode(
+    std::string shaderBlockCode = shader_block_layout->buildShaderBlockCode(
         *ssboName,
         *ssboInstanceName,
         GfxDriver::ShaderBlockStorageQualifierType::kBuffer);

@@ -8,8 +8,7 @@
 namespace GfxDriver {
 namespace GL {
 
-class GLVertexBuffer : public PrimitiveAssemblyDependency,
-                       public GLLayoutBuffer<BaseBufferLayout> {
+class GLVertexBuffer : public PrimitiveAssemblyDependency, public GLLayoutBuffer {
  public:
   explicit GLVertexBuffer(const DeviceContext& deviceCtx,
                           BufferAccessType accessType = BufferAccessType::kHostVisible,
@@ -24,35 +23,24 @@ class GLVertexBuffer : public PrimitiveAssemblyDependency,
 
   uint32_t numVertices(const BufferLayoutShPtr& layoutPtr = nullptr) const;
 
-  void create(void* data,
+  void create(const void* data,
               const uint64_t numBytes,
-              const BufferLayoutShPtr& layoutPtr = nullptr) final;
-  void updateSubData(void* data,
+              const BufferLayoutShPtr& layoutPtr) final;
+  void updateSubData(const void* data,
                      const uint64_t numBytes,
                      const uint64_t offsetBytes,
-                     const BufferLayoutShPtr& layoutPtr = nullptr) final;
+                     const BufferLayoutShPtr& layoutPtr) final;
 
  private:
   void makeEmpty() final;
 
-  void _bindToShaderInternal(const Shader& activeShader,
-                             const BufferLayoutShPtr& layoutPtr = nullptr,
-                             const std::string& attr = "",
-                             const std::string& shaderAttr = "",
-                             const uint32_t numInstancesPerAttr = 0);
+  void bindToShaderInternal(const Shader& activeShader,
+                            const BufferLayoutShPtr& layoutPtr = nullptr,
+                            const std::string& attr = "",
+                            const std::string& shaderAttr = "",
+                            const uint32_t numInstancesPerAttr = 0);
 
-  void _layoutUpdatedCB(const BoundLayoutData& preUpdateLayoutData,
-                        const BoundLayoutData& postUpdateLayoutData) final {
-    markPrimitiveAssembliesDirty();
-  }
-  void _layoutReplacedCB(const BoundLayoutData& replacedLayoutData,
-                         const BoundLayoutData& replacementLayoutData) final {
-    markPrimitiveAssembliesDirty();
-  }
-  void _layoutDeletedCB(const BoundLayoutData& layoutData) final {
-    markPrimitiveAssembliesDirty();
-  }
-  void _allLayoutsDeletedCB() final { markPrimitiveAssembliesDirty(); }
+  void markDirty() final { markPrimitiveAssembliesDirty(); }
 
   friend class ::GfxDriver::GL::GLVertexArray;
 };

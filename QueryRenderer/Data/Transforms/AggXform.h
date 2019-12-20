@@ -12,8 +12,6 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::GL::GLLayoutManagerBuffer;
-
 class AggXform : public BaseXform {
  public:
   struct OpByName {};

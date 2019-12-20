@@ -869,7 +869,7 @@ void SymbolMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
                          geomFillData,
                          geomStrokeData);
 
-  CHECK(gpuData.instancedGeomVboPtr->getNumBufferLayouts() == 1);
+  CHECK(gpuData.instancedGeomVboPtr->getLayoutManager().getNumBufferLayouts() == 1);
 
   int cnt = 0;
   int vboSize = 0;
@@ -904,12 +904,13 @@ void SymbolMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
     if (gpuData.fillMaterials[0]->hasVertexAttribute("shapeu")) {
       instancedAttrMap = {
           {{gpuData.instancedGeomVboPtr,
-            gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
+            gpuData.instancedGeomVboPtr->getLayoutManager().getBufferLayoutAtIndex(0)},
            {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
     } else {
-      instancedAttrMap = {{{gpuData.instancedGeomVboPtr,
-                            gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
-                           {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
+      instancedAttrMap = {
+          {{gpuData.instancedGeomVboPtr,
+            gpuData.instancedGeomVboPtr->getLayoutManager().getBufferLayoutAtIndex(0)},
+           {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
     }
 
     gpuData.fillPrimitiveAssemblies[0] =
@@ -924,7 +925,7 @@ void SymbolMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
     // The circle will be the first shader
     instancedAttrMap = {
         {{gpuData.instancedGeomVboPtr,
-          gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
+          gpuData.instancedGeomVboPtr->getLayoutManager().getBufferLayoutAtIndex(0)},
          {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
     gpuData.fillPrimitiveAssemblies[0] =
         gpuData.getResourceManager().createPrimitiveAssembly("SymbolMark (Fill 0)",
@@ -934,9 +935,10 @@ void SymbolMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
                                                              1,
                                                              gpuData.instancedGeomIboPtr);
 
-    instancedAttrMap = {{{gpuData.instancedGeomVboPtr,
-                          gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
-                         {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
+    instancedAttrMap = {
+        {{gpuData.instancedGeomVboPtr,
+          gpuData.instancedGeomVboPtr->getLayoutManager().getBufferLayoutAtIndex(0)},
+         {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
     for (size_t i = 1; i < gpuData.fillMaterials.size(); ++i) {
       gpuData.fillPrimitiveAssemblies[i] =
           gpuData.getResourceManager().createPrimitiveAssembly(
@@ -975,10 +977,10 @@ void SymbolMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
                          geomFillData,
                          geomStrokeData);
 
-  CHECK(gpuData.instancedGeomVboPtr->getNumBufferLayouts() == 1);
+  CHECK(gpuData.instancedGeomVboPtr->getLayoutManager().getNumBufferLayouts() == 1);
   instancedAttrMap = {
       {{gpuData.instancedGeomVboPtr,
-        gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
+        gpuData.instancedGeomVboPtr->getLayoutManager().getBufferLayoutAtIndex(0)},
        {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
 
   int cnt = 0;
@@ -1016,7 +1018,7 @@ void SymbolMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
     if (gpuData.strokeMaterials[0]->hasVertexAttribute("shapeu")) {
       instancedAttrMap = {
           {{gpuData.instancedGeomVboPtr,
-            gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
+            gpuData.instancedGeomVboPtr->getLayoutManager().getBufferLayoutAtIndex(0)},
            {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
       gpuData.strokePrimitiveAssemblies[0] =
           gpuData.getResourceManager().createPrimitiveAssembly(
@@ -1027,9 +1029,10 @@ void SymbolMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
               1,
               gpuData.instancedGeomIboPtr);
     } else {
-      instancedAttrMap = {{{gpuData.instancedGeomVboPtr,
-                            gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
-                           {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
+      instancedAttrMap = {
+          {{gpuData.instancedGeomVboPtr,
+            gpuData.instancedGeomVboPtr->getLayoutManager().getBufferLayoutAtIndex(0)},
+           {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
       gpuData.strokePrimitiveAssemblies[0] =
           gpuData.getResourceManager().createPrimitiveAssembly(
               "SymbolMark (Stroke 0)",
@@ -1042,7 +1045,7 @@ void SymbolMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
     // The circle will be the first shader
     instancedAttrMap = {
         {{gpuData.instancedGeomVboPtr,
-          gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
+          gpuData.instancedGeomVboPtr->getLayoutManager().getBufferLayoutAtIndex(0)},
          {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
     gpuData.strokePrimitiveAssemblies[0] =
         gpuData.getResourceManager().createPrimitiveAssembly("SymbolMark (Stroke 0)",
@@ -1052,9 +1055,10 @@ void SymbolMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
                                                              1,
                                                              gpuData.instancedGeomIboPtr);
 
-    instancedAttrMap = {{{gpuData.instancedGeomVboPtr,
-                          gpuData.instancedGeomVboPtr->getBufferLayoutAtIndex(0)},
-                         {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
+    instancedAttrMap = {
+        {{gpuData.instancedGeomVboPtr,
+          gpuData.instancedGeomVboPtr->getLayoutManager().getBufferLayoutAtIndex(0)},
+         {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
     gpuData.strokePrimitiveAssemblies[1] =
         gpuData.getResourceManager().createPrimitiveAssembly("SymbolMark (Stroke 1)",
                                                              *gpuData.strokeMaterials[1],

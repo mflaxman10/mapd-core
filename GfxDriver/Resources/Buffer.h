@@ -26,6 +26,8 @@ class Buffer : public Resource {
                              uint64_t num_bytes,
                              uint64_t byte_offset) = 0;
 
+  virtual void markDirty() {}
+
  protected:
   BufferType buffer_type_;
   ResourceHandle resource_handle_;

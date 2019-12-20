@@ -178,12 +178,15 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
 
   uint64_t getNumUsedBytes(const QueryDataLayoutShPtr& layoutPtr = nullptr) const final {
     CHECK(_bufRsrc && (!layoutPtr || layoutPtr->hasBeenConverted()));
-    return _getGLResource()->getNumUsedBytes(layoutPtr ? layoutPtr->getBufferLayout()
-                                                       : nullptr);
+    return _getGLResource()->getLayoutManager().getNumUsedBytes(
+        layoutPtr ? layoutPtr->getBufferLayout() : nullptr);
   }
   uint64_t getLayoutOffsetBytes(const QueryDataLayoutShPtr& layoutPtr = nullptr) const {
     CHECK(_bufRsrc && layoutPtr && layoutPtr->hasBeenConverted());
-    return _getGLResource()->getBufferLayoutData(layoutPtr->getBufferLayout()).second;
+    return _getGLResource()
+        ->getLayoutManager()
+        .getBufferLayoutData(layoutPtr->getBufferLayout())
+        .second;
   }
 
   void reset() final {
@@ -193,7 +196,7 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
 
   bool hasAttribute(const std::string& attrName, const QueryDataLayout* layoutPtr) const {
     CHECK(_bufRsrc && (!layoutPtr || layoutPtr->hasBeenConverted()));
-    return _getGLResource()->hasAttribute(
+    return _getGLResource()->getLayoutManager().hasAttribute(
         attrName, (layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
   }
 
@@ -205,7 +208,7 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
 
   bool hasBufferLayout(const QueryDataLayoutShPtr& layoutPtr) const {
     CHECK(!layoutPtr || layoutPtr->hasBeenConverted());
-    return _getGLResource()->hasBufferLayout(
+    return _getGLResource()->getLayoutManager().hasBufferLayout(
         (layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
   }
 
@@ -213,7 +216,7 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
       const std::string& attrName,
       const QueryDataLayoutShPtr& layoutPtr = nullptr) const final {
     CHECK(_bufRsrc && (!layoutPtr || layoutPtr->hasBeenConverted()));
-    return _getGLResource()->getAttributeType(
+    return _getGLResource()->getLayoutManager().getAttributeType(
         attrName, (layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
   }
 
@@ -221,7 +224,7 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
       const std::string& attrName,
       const QueryDataLayoutShPtr& layoutPtr = nullptr) const final {
     CHECK(_bufRsrc && (!layoutPtr || layoutPtr->hasBeenConverted()));
-    return _getGLResource()->getAttributeTypeGLSL(
+    return _getGLResource()->getLayoutManager().getAttributeTypeGLSL(
         attrName, (layoutPtr ? layoutPtr->getBufferLayout() : nullptr));
   }
 
@@ -237,7 +240,8 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
             std::to_string(usedBytes) + ".");
 
     CHECK(_bufRsrc);
-    _getGLResource()->replaceBufferLayoutAtOffset(bufferLayout, usedBytes, offsetBytes);
+    _getGLResource()->getLayoutManager().replaceBufferLayoutAtOffset(
+        bufferLayout, usedBytes, offsetBytes);
   }
 
   void create(void* data,
@@ -258,7 +262,7 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
 
   void deleteAllQueryDataLayouts() {
     unsetQueryDataLayout();
-    _getGLResource()->deleteAllBufferLayouts();
+    _getGLResource()->getLayoutManager().deleteAllBufferLayouts();
   }
 
  protected:

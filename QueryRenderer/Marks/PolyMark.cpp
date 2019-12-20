@@ -604,7 +604,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
                  ->getSsboPtr(gpuId)
                  ->getGLShaderStorageBufferPtr();
       CHECK(ssbo);
-      CHECK(ssbo->numItems() == indvbo_bounds->numItems());
+      CHECK(ssbo->getLayoutManager().numItems() == indvbo_bounds->numItems());
 
       markGpuData.fillMaterials[0]->bindShaderStorageBufferToBlock(getFillBlockName(),
                                                                    ssbo);
@@ -731,7 +731,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
                  ->getSsboPtr(gpuId)
                  ->getGLShaderStorageBufferPtr();
       CHECK(ssbo);
-      CHECK(ssbo->numItems() == indvbo_lines->numItems());
+      CHECK(ssbo->getLayoutManager().numItems() == indvbo_lines->numItems());
 
       markGpuData.strokeMaterials[0]->bindShaderStorageBufferToBlock(getStrokeBlockName(),
                                                                      ssbo);

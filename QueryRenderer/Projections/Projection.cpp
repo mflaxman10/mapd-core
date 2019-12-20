@@ -6,6 +6,8 @@
 
 #include "Mercator/MercatorPolicy.h"
 
+#include <GfxDriver/Pipeline/LayoutManager.h>
+
 #ifdef HAVE_CUDA
 #include <thrust/device_ptr.h>
 #endif  // HAVE_CUDA
@@ -174,8 +176,10 @@ void MercatorProjection::applyProjectionTransformToData(
                                      const auto& x_attr_name,
                                      const auto& y_attr_name) {
       cuda_mgr_ptr->setContext(gpu_item.first);
-      const auto offset = gpu_item.second.buf->getOffsetBytes(data_layout);
-      const auto bytestouse = gpu_item.second.buf->getNumUsedBytes(data_layout);
+      const auto offset =
+          gpu_item.second.buf->getLayoutManager().getOffsetBytes(data_layout);
+      const auto bytestouse =
+          gpu_item.second.buf->getLayoutManager().getNumUsedBytes(data_layout);
       Projection::applyProjectionTransform(
 #ifdef HAVE_CUDA
           reinterpret_cast<int8_t*>(

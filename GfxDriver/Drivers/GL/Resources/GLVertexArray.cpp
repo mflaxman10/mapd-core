@@ -110,8 +110,9 @@ void GLVertexArray::validateBuffers() {
     }
 
     for (auto& bound_layout_data : used_vbo.second.layouts) {
-      if (!vbo->hasBufferLayout(bound_layout_data.first)) {
-        layout_to_use = vbo->getBufferLayoutAtOffset(bound_layout_data.second.second);
+      if (!vbo->getLayoutManager().hasBufferLayout(bound_layout_data.first)) {
+        layout_to_use = vbo->getLayoutManager().getBufferLayoutAtOffset(
+            bound_layout_data.second.second);
         if (!layout_to_use || *layout_to_use != *bound_layout_data.first) {
           THROW_RUNTIME_EX(
               "A buffer layout that is used by vertex array " +
@@ -129,7 +130,7 @@ void GLVertexArray::validateBuffers() {
         layout_to_use = bound_layout_data.first;
       }
 
-      layout_data = vbo->getBufferLayoutData(layout_to_use);
+      layout_data = vbo->getLayoutManager().getBufferLayoutData(layout_to_use);
       if (layout_data.second != bound_layout_data.second.second) {
         THROW_RUNTIME_EX(
             "A buffer layout used by vertex array " +
@@ -220,13 +221,14 @@ void GLVertexArray::setVboLayoutAttrs(const Material& material,
   auto vbo = static_cast<GLVertexBuffer*>(vbo_layout.first);
   auto layout = vbo_layout.second;
   RUNTIME_EX_ASSERT(
-      vbo_layout.second != nullptr || vbo->getNumBufferLayouts() == 1,
+      vbo_layout.second != nullptr || vbo->getLayoutManager().getNumBufferLayouts() == 1,
       "Cannot initialize vertex array - the vbo must have exactly 1 layout attached, but "
       "it has " +
-          std::to_string(vbo->getNumBufferLayouts()) + " buffer layouts");
+          std::to_string(vbo->getLayoutManager().getNumBufferLayouts()) +
+          " buffer layouts");
 
   if (layout == nullptr) {
-    layout = vbo->getBufferLayoutAtIndex(0);
+    layout = vbo->getLayoutManager().getBufferLayoutAtIndex(0);
   }
 
   auto shader = material.getMaterialShader();
@@ -236,10 +238,10 @@ void GLVertexArray::setVboLayoutAttrs(const Material& material,
     // going to attempt to add all attributes in the vbo's layout and
     // assuming that the name of the vbo attribute is the same name/type
     // as the vertex attr in the shader.
-    vbo->_bindToShaderInternal(*shader, layout, "", "", num_instances_per_attr);
+    vbo->bindToShaderInternal(*shader, layout, "", "", num_instances_per_attr);
   } else {
     for (auto& attr_pair : attr_pairs) {
-      vbo->_bindToShaderInternal(
+      vbo->bindToShaderInternal(
           *shader, layout, attr_pair.first, attr_pair.second, num_instances_per_attr);
     }
   }
@@ -286,7 +288,7 @@ void GLVertexArray::addVertexBuffer(GLVertexBuffer* vbo,
                                     const BufferLayoutShPtr& layout,
                                     const bool is_instances_buffer) {
   auto itr = used_vbos_.find(vbo);
-  auto data = vbo->getBufferLayoutData(layout);
+  auto data = vbo->getLayoutManager().getBufferLayoutData(layout);
   if (itr != used_vbos_.end()) {
     CHECK(itr->second.vbo != nullptr);
     CHECK(is_instances_buffer == itr->second.is_instances_vbo);

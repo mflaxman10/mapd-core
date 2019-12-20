@@ -14,20 +14,20 @@ namespace GL {
 GLVertexBuffer::GLVertexBuffer(const DeviceContext& deviceCtx,
                                BufferAccessType accessType,
                                BufferAccessFreq accessFreq)
-    : GLLayoutBuffer<BaseBufferLayout>(deviceCtx,
-                                       ResourceType::kVertexBuffer,
-                                       BufferType::kVertexBuffer,
-                                       GL_ARRAY_BUFFER,
-                                       GL_ARRAY_BUFFER_BINDING,
-                                       accessType,
-                                       accessFreq) {}
+    : GLLayoutBuffer(deviceCtx,
+                     ResourceType::kVertexBuffer,
+                     BufferType::kVertexBuffer,
+                     GL_ARRAY_BUFFER,
+                     GL_ARRAY_BUFFER_BINDING,
+                     accessType,
+                     accessFreq) {}
 
 GLVertexBuffer::GLVertexBuffer(const DeviceContext& deviceCtx,
                                uint64_t numBytes,
                                BufferAccessType accessType,
                                BufferAccessFreq accessFreq)
     : GLVertexBuffer(deviceCtx, accessType, accessFreq) {
-  create(nullptr, numBytes);
+  create(nullptr, numBytes, nullptr);
 }
 
 GLVertexBuffer::~GLVertexBuffer() {
@@ -36,36 +36,36 @@ GLVertexBuffer::~GLVertexBuffer() {
 
 void GLVertexBuffer::makeEmpty() {
   PrimitiveAssemblyDependency::removeAllDependents();
-  GLLayoutManagerBuffer::makeEmpty();
+  GLLayoutBuffer::makeEmpty();
 }
 
 uint32_t GLVertexBuffer::numVertices(const BufferLayoutShPtr& layoutPtr) const {
-  return numItems(layoutPtr);
+  return getLayoutManager().numItems(layoutPtr);
 }
 
-void GLVertexBuffer::create(void* data,
+void GLVertexBuffer::create(const void* data,
                             const uint64_t numBytes,
                             const BufferLayoutShPtr& layoutPtr) {
-  GLLayoutBuffer<BaseBufferLayout>::create(data, numBytes, layoutPtr);
+  GLLayoutBuffer::create(data, numBytes, layoutPtr);
 }
 
-void GLVertexBuffer::updateSubData(void* data,
+void GLVertexBuffer::updateSubData(const void* data,
                                    const uint64_t numBytes,
                                    const uint64_t offsetBytes,
                                    const BufferLayoutShPtr& layoutPtr) {
-  GLLayoutBuffer<BaseBufferLayout>::updateSubData(data, numBytes, offsetBytes, layoutPtr);
+  GLLayoutBuffer::updateSubData(data, numBytes, offsetBytes, layoutPtr);
   markPrimitiveAssembliesDirty();
 }
 
-void GLVertexBuffer::_bindToShaderInternal(const Shader& activeShader,
-                                           const BufferLayoutShPtr& layoutPtr,
-                                           const std::string& attr,
-                                           const std::string& shaderAttr,
-                                           const uint32_t numInstancesPerAttr) {
+void GLVertexBuffer::bindToShaderInternal(const Shader& activeShader,
+                                          const BufferLayoutShPtr& layoutPtr,
+                                          const std::string& attr,
+                                          const std::string& shaderAttr,
+                                          const uint32_t numInstancesPerAttr) {
   RUNTIME_EX_ASSERT(resource_handle_ != 0,
                     "Cannot bind vertex buffer. It has not been initialized with data.");
-  auto layoutData =
-      _getBufferLayoutDataToUse(layoutPtr, "Cannot bind vertex buffer to shader. ");
+  auto layoutData = getLayoutManager().getBufferLayoutDataToUse(
+      layoutPtr, "Cannot bind vertex buffer to shader. ");
 
   MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, resource_handle_));
 
@@ -122,13 +122,13 @@ void GLVertexBuffer::_bindToShaderInternal(const Shader& activeShader,
     }
   };
 
-  layoutData.layoutPtr->bindToShader(bind_attribute,
-                                     activeShader,
-                                     layoutData.usedBytes,
-                                     layoutData.offsetBytes,
-                                     attr,
-                                     shaderAttr,
-                                     numInstancesPerAttr);
+  layoutData.layout->bindToShader(bind_attribute,
+                                  activeShader,
+                                  layoutData.used_bytes,
+                                  layoutData.offset_bytes,
+                                  attr,
+                                  shaderAttr,
+                                  numInstancesPerAttr);
 }
 
 }  // namespace GL

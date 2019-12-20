@@ -19,7 +19,6 @@ namespace QueryRenderer {
 
 using ::GfxDriver::BufferAttrType;
 using ::GfxDriver::BufferLayoutShPtr;
-using ::GfxDriver::GL::GLLayoutManagerBuffer;
 
 void XformOp::validateNumericGLType(const QueryDataTableShPtr& inDataPtr,
                                     const CudaMappedBuffers::InputMap& inputs,

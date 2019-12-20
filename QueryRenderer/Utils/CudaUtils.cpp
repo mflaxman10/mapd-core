@@ -12,8 +12,6 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::GL::GLLayoutManagerBuffer;
-
 QueryDataType CudaMappedBuffers::InputInfo::getTypeFromInputInfo(
     const CudaMappedBuffers::InputInfo& input) {
   CHECK(input.dataLayout);
@@ -150,7 +148,8 @@ CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(
                 ::thrust::device_pointer_cast(devptr);
             auto glbuffer = bitr->first->getGLBufferPtr();
             CHECK(glbuffer);
-            auto gllayoutbuffer = dynamic_cast<const GLLayoutManagerBuffer*>(glbuffer);
+            auto gllayoutbuffer =
+                dynamic_cast<const GfxDriver::GL::GLLayoutBuffer*>(glbuffer);
             CHECK(gllayoutbuffer);
 
             typename BufferInfoMap::iterator bufinItr;

@@ -29,13 +29,8 @@ GLBlockBuffer::GLBlockBuffer(const DeviceContext& deviceCtx,
                              gl::GLenum binding,
                              BufferAccessType accessType,
                              BufferAccessFreq accessFreq)
-    : GLLayoutBuffer<ShaderBlockLayout>(deviceCtx,
-                                        rsrcType,
-                                        type,
-                                        target,
-                                        binding,
-                                        accessType,
-                                        accessFreq) {}
+    : GLLayoutBuffer(deviceCtx, rsrcType, type, target, binding, accessType, accessFreq) {
+}
 
 GLBlockBuffer::GLBlockBuffer(const DeviceContext& deviceCtx,
                              ResourceType rsrcType,
@@ -70,43 +65,31 @@ GLBlockBuffer::~GLBlockBuffer() {
   cleanupResource();
 }
 
-void GLBlockBuffer::makeEmpty() {
-  GLLayoutBuffer<ShaderBlockLayout>::makeEmpty();
-}
-
-void GLBlockBuffer::_validateBufferLayout(uint64_t numBytes,
-                                          uint64_t offsetBytes,
-                                          const BufferLayoutShPtr& layoutPtr,
-                                          bool replaceExistingLayout,
-                                          const std::string& errPrefix) {
-  GLLayoutManagerBuffer::_validateBufferLayout(
-      numBytes, offsetBytes, layoutPtr, replaceExistingLayout, errPrefix);
-
-  auto sblayoutPtr = std::dynamic_pointer_cast<ShaderBlockLayout>(layoutPtr);
-  RUNTIME_EX_ASSERT(sblayoutPtr,
-                    "GLBlockBuffers only support ShaderBlockLayout. Validation failed.");
-}
-
 uint64_t GLBlockBuffer::getNumBytesInBlock(
     const ShaderBlockLayoutShPtr& layoutPtr) const {
-  auto layout = _getBufferLayoutToUse(
+  auto base_buffer_layout_rawptr = getLayoutManager().getBufferLayoutToUse(
       layoutPtr, "Cannot get number of bytes in uniform buffer block. ");
-  return (layout ? layout->getNumBytesInBlock() : 0);
+  auto shader_block_layout_rawptr =
+      dynamic_cast<const ShaderBlockLayout*>(base_buffer_layout_rawptr);
+  return (shader_block_layout_rawptr ? shader_block_layout_rawptr->getNumBytesInBlock()
+                                     : 0);
 }
 
 uint64_t GLBlockBuffer::getNumBytesPerItem(
     const ShaderBlockLayoutShPtr& layoutPtr) const {
-  return getNumBytes() / numItems(layoutPtr);
+  return getNumBytes() / getLayoutManager().numItems(layoutPtr);
 }
 
-void GLBlockBuffer::create(void* data,
+void GLBlockBuffer::create(const void* data,
                            const uint64_t numBytes,
-                           const ShaderBlockLayoutShPtr& layoutPtr) {
+                           const BufferLayoutShPtr& layoutPtr) {
   auto fullNumBytesToUse = numBytes;
   std::unique_ptr<uint8_t[]> newData = nullptr;
 
-  if (layoutPtr) {
-    auto numBytesPerItem = layoutPtr->getNumBytesInBlock();
+  auto shader_block_layout = std::dynamic_pointer_cast<ShaderBlockLayout>(layoutPtr);
+
+  if (shader_block_layout) {
+    auto numBytesPerItem = shader_block_layout->getNumBytesInBlock();
     RUNTIME_EX_ASSERT(
         numBytes % numBytesPerItem == 0,
         "Cannot allocate " + std::to_string(numBytesPerItem) +
@@ -114,15 +97,16 @@ void GLBlockBuffer::create(void* data,
             std::to_string(numBytesPerItem) +
             " bytes required by the shader block layout.");
 
-    if (data && numBytesPerItem % layoutPtr->getNumBytesPerItem() != 0) {
-      auto numItems = numBytes / layoutPtr->getNumBytesInBlock();
+    if (data && numBytesPerItem % shader_block_layout->getNumBytesPerItem() != 0) {
+      auto numItems = numBytes / shader_block_layout->getNumBytesInBlock();
 
-      auto numBytesToUse = calcNumBytesPerItem(
-          layoutPtr->getNumBytesInBlock(), layoutPtr->getNumBytesPerItem(), numItems);
+      auto numBytesToUse = calcNumBytesPerItem(shader_block_layout->getNumBytesInBlock(),
+                                               shader_block_layout->getNumBytesPerItem(),
+                                               numItems);
 
       fullNumBytesToUse = numBytesToUse * numItems;
       newData.reset(new uint8_t[fullNumBytesToUse]);
-      uint8_t* oldRawData = reinterpret_cast<uint8_t*>(data);
+      const uint8_t* oldRawData = reinterpret_cast<const uint8_t*>(data);
       uint8_t* newRawData = newData.get();
       std::fill(&newRawData[0], &newRawData[fullNumBytesToUse], 0);
 
@@ -136,7 +120,7 @@ void GLBlockBuffer::create(void* data,
     }
   }
 
-  GLLayoutBuffer<ShaderBlockLayout>::create(data, fullNumBytesToUse, layoutPtr);
+  GLLayoutBuffer::create(data, fullNumBytesToUse, layoutPtr);
 }
 
 }  // namespace GL

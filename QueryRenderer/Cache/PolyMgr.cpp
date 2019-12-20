@@ -408,7 +408,8 @@ void PolyMgr::bufferPolyTableCacheVertexData(const std::string& poly_table_name,
     if (num_vertex_data_bytes) {
       auto vbo = poly_buffer_ptrs.verts->getGLVertexBufferPtr();
       vbo->create(const_cast<void*>(reinterpret_cast<const void*>(&verts[0])),
-                  num_vertex_data_bytes);
+                  num_vertex_data_bytes,
+                  nullptr);
     }
   });
 #endif  // HAVE_CUDA
@@ -527,7 +528,8 @@ void PolyMgr::bufferPolyTableCachePerRowData(const std::string& poly_table_name,
 
     if (num_per_row_data_bytes > 0) {
       auto ssbo = poly_buffer_ptrs.perRowData->getGLShaderStorageBufferPtr();
-      ssbo->create(reinterpret_cast<void*>(per_row_data.get()), num_per_row_data_bytes);
+      ssbo->create(
+          reinterpret_cast<void*>(per_row_data.get()), num_per_row_data_bytes, nullptr);
     }
 #endif  // HAVE_CUDA
   });

@@ -1207,10 +1207,10 @@ BufferLayoutShPtr LineDataTable::getAttributeGLDataLayout(const std::string& att
   BufferLayoutShPtr rtnlayout;
   if (itr->second.vbo->hasAttribute(attrName)) {
     auto glbuffer = itr->second.vbo->getGLVertexBufferPtr();
-    rtnlayout = glbuffer->getBufferLayoutAtIndex(0);
+    rtnlayout = glbuffer->getLayoutManager().getBufferLayoutAtIndex(0);
   } else if (itr->second.ssbo->hasAttribute(attrName)) {
     auto glbuffer = itr->second.ssbo->getGLShaderStorageBufferPtr();
-    rtnlayout = glbuffer->getBufferLayoutAtIndex(0);
+    rtnlayout = glbuffer->getLayoutManager().getBufferLayoutAtIndex(0);
   } else {
     THROW_RUNTIME_EX(
         createJSONRefError("Attribute \"" + attrName + "\" does not exist in table."));

@@ -20,7 +20,8 @@ list(APPEND GFXDRIVER_SOURCES
 
 list(APPEND GFXDRIVER_SOURCES
   Pipeline/Material.cpp
-  Pipeline/PrimitiveAssembly.cpp)
+  Pipeline/PrimitiveAssembly.cpp
+  Pipeline/LayoutManager.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
   Colors/BaseColor4f.cpp
@@ -104,14 +105,14 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
     Drivers/GL/Resources/GLFramebuffer.cpp
     Drivers/GL/Resources/GLIndexBuffer.cpp
     Drivers/GL/Resources/GLIndirectDrawBuffer.cpp
+    Drivers/GL/Resources/GLLayoutBuffer.cpp
     Drivers/GL/Resources/GLPixelBuffer2d.cpp
     Drivers/GL/Resources/GLShader.cpp
     Drivers/GL/Resources/GLTexture2d.cpp
     Drivers/GL/Resources/GLTexture2dArray.cpp
     Drivers/GL/Resources/GLBlockBuffer.cpp
     Drivers/GL/Resources/GLVertexArray.cpp
-    Drivers/GL/Resources/GLVertexBuffer.cpp
-    Drivers/GL/Resources/GLLayoutBuffer.cpp)
+    Drivers/GL/Resources/GLVertexBuffer.cpp)
 
   find_package(OpenGL REQUIRED COMPONENTS OpenGL EGL)
   list(APPEND GFXDRIVER_LIBS "OpenGL::EGL")

@@ -59,7 +59,7 @@ constexpr inline int64_t get_timestamp_precision_scale(const int32_t dimen) {
     case 9:
       return kNanoSecsPerSec;
     default:
-      abort();
+      throw std::runtime_error("Unknown dimen = " + std::to_string(dimen));
   }
   return -1;
 }
@@ -117,7 +117,7 @@ const inline std::pair<SQLOps, int64_t> get_dateadd_high_precision_adjusted_scal
         case 3:
           return {kDIVIDE, kMicroSecsPerSec};
         default:
-          abort();
+          throw std::runtime_error("Unknown dimen = " + std::to_string(dimen));
       }
     case daMICROSECOND:
       switch (dimen) {
@@ -128,7 +128,7 @@ const inline std::pair<SQLOps, int64_t> get_dateadd_high_precision_adjusted_scal
         case 3:
           return {kDIVIDE, kMilliSecsPerSec};
         default:
-          abort();
+          throw std::runtime_error("Unknown dimen = " + std::to_string(dimen));
       }
     case daMILLISECOND:
       switch (dimen) {
@@ -139,7 +139,7 @@ const inline std::pair<SQLOps, int64_t> get_dateadd_high_precision_adjusted_scal
         case 3:
           return {};
         default:
-          abort();
+          throw std::runtime_error("Unknown dimen = " + std::to_string(dimen));
       }
     default:
       throw std::runtime_error("Unknown field = " + std::to_string(field));

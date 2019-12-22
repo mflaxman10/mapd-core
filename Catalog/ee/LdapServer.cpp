@@ -47,9 +47,13 @@ void LdapServer::login(const std::string& username, const std::string& password)
     throw std::runtime_error("Invalid credentials.");
   }
   if (isRoleSyncInUse()) {
-    bool superuser =
-        std::find(ldap_roles.begin(), ldap_roles.end(), get_superuser_rolename()) !=
-        ldap_roles.end();
+    bool superuser = false;
+    auto su_role_iter =
+        std::find(ldap_roles.begin(), ldap_roles.end(), get_superuser_rolename());
+    if (su_role_iter != ldap_roles.end()) {
+      superuser = true;
+      ldap_roles.erase(su_role_iter);
+    }
     syscat.syncUserWithRemoteProvider(username, ldap_roles, &superuser);
   }
 }

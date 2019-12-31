@@ -16,7 +16,7 @@
 
 #include "../RenderRelAlgUtils.h"
 #include <Shared/Rendering/HitTestTypes.h>
-#include "../../RelAlgAbstractInterpreter.h"
+#include "../../RelAlgDagBuilder.h"
 
 #ifdef HAVE_RENDERING
 namespace {

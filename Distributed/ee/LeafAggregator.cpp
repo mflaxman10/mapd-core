@@ -552,7 +552,10 @@ AggregatedResult LeafAggregator::execute(
     }
     ra_executor.cleanupPostExecution();
   };
-  const auto ra = deserialize_ra_dag(query_ra, cat, &ra_executor);
+
+  RelAlgDagBuilder dag_builder(query_ra, cat, nullptr);
+  ra_executor.registerSubqueries(dag_builder.getSubqueries());
+  const auto ra = dag_builder.getRootNode();
 
   executor->catalog_ = &cat;
   executor->table_generations_ = ra_executor.computeTableGenerations(ra.get());

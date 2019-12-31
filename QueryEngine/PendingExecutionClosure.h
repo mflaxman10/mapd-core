@@ -69,6 +69,7 @@ class PendingExecutionClosure {
 
   static PendingExecutionClosure* getClosureById(const int64_t query_id);
 
+  RelAlgDagBuilder query_dag_;
   const std::shared_ptr<const RelAlgNode> ra_;
   const int64_t id_;
   ssize_t crt_subquery_idx_;

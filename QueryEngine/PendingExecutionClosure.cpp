@@ -10,7 +10,8 @@ PendingExecutionClosure::PendingExecutionClosure(
     std::unique_ptr<RelAlgExecutor> ra_executor,
     const Catalog_Namespace::Catalog& cat,
     const RelAlgExecutionOptions& rel_alg_eo)
-    : ra_(deserialize_ra_dag(query_ra, cat, ra_executor.get()))
+    : query_dag_(query_ra, cat, nullptr)
+    , ra_(query_dag_.getRootNode())
     , id_(id)
     , crt_subquery_idx_(-1)
     , crt_query_step_idx_(-1)
@@ -28,6 +29,7 @@ PendingExecutionClosure::PendingExecutionClosure(
     ra_executor_->getExecutor()->lit_str_dict_proxy_ = nullptr;
     ra_executor_->getExecutor()->clearMetaInfoCache();
   }));
+  ra_executor_->registerSubqueries(query_dag_.getSubqueries());
 }
 
 void PendingExecutionClosure::flush() {

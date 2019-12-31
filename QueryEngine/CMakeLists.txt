@@ -71,7 +71,7 @@ set(query_engine_source_files
     QueryExecutionContext.cpp
     QueryMemoryInitializer.cpp
     PendingExecutionClosure.cpp
-    RelAlgAbstractInterpreter.cpp
+    RelAlgDagBuilder.cpp
     RelLeftDeepInnerJoin.cpp
     RelAlgExecutor.cpp
     RelAlgTranslator.cpp

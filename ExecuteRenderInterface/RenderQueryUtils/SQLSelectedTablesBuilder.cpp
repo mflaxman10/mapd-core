@@ -21,9 +21,7 @@
  * Created on Feb 6, 2019, 10:30 AM
  */
 
-#include "ThriftHandler/ee/Rendering/SQLSelectedTablesBuilder.h"
-
-#ifdef HAVE_RENDERING
+#include "ExecuteRenderInterface/RenderQueryUtils/SQLSelectedTablesBuilder.h"
 
 namespace QueryRenderer {
 
@@ -94,5 +92,3 @@ SQLSelectedTablesBuilder::resolveView(const TableDescriptor& td) {
 }
 
 }  // namespace QueryRenderer
-
-#endif  // HAVE_RENDERING

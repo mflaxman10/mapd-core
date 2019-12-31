@@ -23,9 +23,8 @@
 
 #pragma once
 
-#ifdef HAVE_RENDERING
+#include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunner.h"
 #include "QueryRenderer/Interface/SqlSelectedTableInfo.h"
-#include "ThriftHandler/ee/Rendering/RenderQueryRunner.h"
 
 namespace QueryRenderer {
 
@@ -69,5 +68,3 @@ struct SQLSelectedTablesBuilder {
 };
 
 }  // namespace QueryRenderer
-
-#endif  // HAVE_RENDERING

@@ -1,18 +1,20 @@
 #ifdef MAPD_EDITION_EE
 
-#include "ThriftHandler/ee/Rendering/RenderQueryRunnerAgg.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunnerAgg.h"
 
-#include "Shared/measure.h"
+#include <rapidjson/document.h>
+
+#include "ThriftHandler/MapDHandler.h"
 
 namespace QueryRenderer {
 
 RenderQueryRunnerAgg::RenderQueryRunnerAgg(
     MapDHandler& mapd_handler,
-    MapDRenderHandler& mapd_render_handler,
+    MapDRenderHandler::Impl& render_handler,
     QueryRenderManager& render_manager,
     const std::shared_ptr<const RenderSession> render_session)
     : RenderQueryRunner(mapd_handler,
-                        mapd_render_handler,
+                        render_handler,
                         render_manager,
                         std::move(render_session))
     , leaf_aggregator_(mapd_handler.leaf_aggregator_) {}

@@ -435,34 +435,6 @@ else()
   include_directories(Distributed/os)
 endif()
 
-set(MAPD_RENDERING_LIBRARIES "")
-if(NOT "${MAPD_EDITION_LOWER}" STREQUAL "os")
-  option(ENABLE_RENDERING "Build backend renderer" OFF)
-  if(ENABLE_RENDERING)
-    # muparserx - currently render-only
-    include_directories(ThirdParty/muparserx)
-    add_subdirectory(ThirdParty/muparserx)
-
-    option(ENABLE_VULKAN "Build Vulkan GfxDriver" OFF)
-    if(ENABLE_VULKAN)
-      add_definitions("-DHAVE_VULKAN")
-    endif()
-
-    option(HOTLOAD_SHADER_TEMPLATE_FILES "Enable dynamic reloading of glsl shader templates" OFF)
-
-    add_definitions("-DHAVE_RENDERING")
-    add_subdirectory(GfxDriver)
-    add_subdirectory(QueryRenderer)
-
-    include_directories(${GFXDRIVER_INCLUDE_DIRS})
-    set(MAPD_RENDERING_LIBRARIES QueryRenderer GfxDriver)
-
-    set(MAPD_PACKAGE_FLAGS "${MAPD_PACKAGE_FLAGS}-render")
-  endif()
-else()
-  set(ENABLE_RENDERING OFF CACHE BOOL "Build backend renderer" FORCE)
-endif()
-
 set(TIME_LIMITED_NUMBER_OF_DAYS "30" CACHE STRING "Number of days this build is valid for if build is time limited")
 
 option(TIME_LIMITED_BUILD "Build Time Limited Build" OFF)
@@ -523,6 +495,35 @@ add_subdirectory(StringDictionary)
 add_subdirectory(Calcite)
 get_target_property(CalciteThrift_BINARY_DIR calciteserver_thrift BINARY_DIR)
 include_directories(${CalciteThrift_BINARY_DIR})
+
+set(MAPD_RENDERING_LIBRARIES "")
+if(NOT "${MAPD_EDITION_LOWER}" STREQUAL "os")
+  option(ENABLE_RENDERING "Build backend renderer" OFF)
+  if(ENABLE_RENDERING)
+    # muparserx - currently render-only
+    include_directories(ThirdParty/muparserx)
+    add_subdirectory(ThirdParty/muparserx)
+
+    option(ENABLE_VULKAN "Build Vulkan GfxDriver" OFF)
+    if(ENABLE_VULKAN)
+      add_definitions("-DHAVE_VULKAN")
+    endif()
+
+    option(HOTLOAD_SHADER_TEMPLATE_FILES "Enable dynamic reloading of glsl shader templates" OFF)
+
+    add_definitions("-DHAVE_RENDERING")
+    add_subdirectory(GfxDriver)
+    add_subdirectory(QueryRenderer)
+    add_subdirectory(ExecuteRenderInterface)
+
+    include_directories(${GFXDRIVER_INCLUDE_DIRS})
+    set(MAPD_RENDERING_LIBRARIES ExecuteRenderInterface QueryRenderer GfxDriver)
+
+    set(MAPD_PACKAGE_FLAGS "${MAPD_PACKAGE_FLAGS}-render")
+  endif()
+else()
+  set(ENABLE_RENDERING OFF CACHE BOOL "Build backend renderer" FORCE)
+endif()
 
 add_subdirectory(Distributed)
 

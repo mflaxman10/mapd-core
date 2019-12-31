@@ -1,9 +1,10 @@
-#include "ThriftHandler/ee/Rendering/RenderQueryRunner.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunner.h"
 
+#include "ExecuteRenderInterface/RenderQueryUtils/SQLSelectedTablesBuilder.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "Shared/measure.h"
-#include "ThriftHandler/ee/Rendering/SQLSelectedTablesBuilder.h"
+#include "ThriftHandler/MapDHandler.h"
 
 namespace QueryRenderer {
 
@@ -42,10 +43,10 @@ bool is_poly_table(const decltype(TableDescriptor::tableId) table_id,
 
 RenderQueryRunner::RenderQueryRunner(
     MapDHandler& mapd_handler,
-    MapDRenderHandler& mapd_render_handler,
+    MapDRenderHandler::Impl& render_handler,
     QueryRenderManager& render_manager,
     const std::shared_ptr<const RenderSession> render_session)
-    : mapd_render_handler_(mapd_render_handler)
+    : render_handler_(render_handler)
     , render_manager_(render_manager)
     , executor_(Executor::getExecutor(
           render_session->getSessionInfo().getCatalog().getCurrentDB().dbId,
@@ -93,7 +94,7 @@ RenderQueryParseData RenderQueryRunner::executeQueryParse(
   // query_ra needs to be cleared out after every execution to clear it out before
   // the parse/execution of the next layer's query
   auto clock_begin = timer_start();
-  auto query_ra = mapd_render_handler_.parse_to_ra(query_str, render_info_);
+  auto query_ra = render_handler_.parse_to_ra(query_str, render_info_);
   render_timer.query_parse_time_ms += timer_stop(clock_begin);
 
   clock_begin = timer_start();
@@ -145,7 +146,7 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
   // execution to clear it out before the parse/execution of the next layer's
   // query
   auto clock_begin = timer_start();
-  auto query_ra = mapd_render_handler_.parse_to_ra(query_str, render_info_);
+  auto query_ra = render_handler_.parse_to_ra(query_str, render_info_);
   render_timer.query_parse_time_ms += timer_stop(clock_begin);
 
   // NOTE: render allocator only really needs to be initialized for in-situ queries, but

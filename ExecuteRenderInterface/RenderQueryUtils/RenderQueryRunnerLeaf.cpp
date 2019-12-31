@@ -1,20 +1,20 @@
 #ifdef MAPD_EDITION_EE
 
-#include "ThriftHandler/ee/Rendering/RenderQueryRunnerLeaf.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunnerLeaf.h"
 
+#include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunnerAgg.h"
 #include "QueryEngine/PendingExecutionClosure.h"
 #include "Shared/measure.h"
-#include "ThriftHandler/ee/Rendering/RenderQueryRunnerAgg.h"
 
 namespace QueryRenderer {
 
 RenderQueryRunnerLeaf::RenderQueryRunnerLeaf(
     MapDHandler& mapd_handler,
-    MapDRenderHandler& mapd_render_handler,
+    MapDRenderHandler::Impl& render_handler,
     QueryRenderManager& render_manager,
     const std::shared_ptr<const RenderSession> render_session)
     : RenderQueryRunner(mapd_handler,
-                        mapd_render_handler,
+                        render_handler,
                         render_manager,
                         std::move(render_session)) {}
 

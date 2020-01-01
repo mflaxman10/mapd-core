@@ -125,6 +125,7 @@ QueryRenderer::QueryRenderManager* MapDRenderHandler::get_render_manager() {
   return impl_->get_render_manager();
 #else
   throw_render_disabled();
+  return nullptr;
 #endif  // HAVE_RENDERING
 }
 

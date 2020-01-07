@@ -5,6 +5,7 @@
 #include <GfxDriver/Drivers/GL/Resources/GLIndirectDrawBuffer.h>
 #include <GfxDriver/Drivers/GL/Resources/GLShaderStorageBuffer.h>
 #include <GfxDriver/Drivers/GL/Resources/GLVertexBuffer.h>
+#include <GfxDriver/Resources/ShaderBlockLayout.h>
 #include "../QueryDataLayout.h"
 #include "../Types.h"
 #include "CudaHandle.h"
@@ -304,7 +305,8 @@ class QueryVertexBuffer : public QueryLayoutBuffer<GfxDriver::GL::GLVertexBuffer
   int numVertices(const QueryDataLayoutShPtr& layoutPtr = nullptr) const {
     auto rsrc = getGLVertexBufferPtr();
     CHECK(!layoutPtr || layoutPtr->hasBeenConverted());
-    return (rsrc ? rsrc->numVertices(layoutPtr ? layoutPtr->getBufferLayout() : nullptr)
+    return (rsrc ? rsrc->getLayoutManager().numItems(
+                       layoutPtr ? layoutPtr->getBufferLayout() : nullptr)
                  : 0);
   }
 

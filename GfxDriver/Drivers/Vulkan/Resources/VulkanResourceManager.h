@@ -163,13 +163,6 @@ class VulkanResourceManager : public ResourceManager {
 
   Buffer* createUniformBuffer(
       const std::string& resource_tracking_string,
-      BufferAccessType access_type = BufferAccessType::kHostVisible,
-      BufferAccessFreq access_freq = BufferAccessFreq::kDynamic) final {
-    return nullptr;
-  }
-
-  Buffer* createUniformBuffer(
-      const std::string& resource_tracking_string,
       uint64_t num_bytes,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kDynamic) final {

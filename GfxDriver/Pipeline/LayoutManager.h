@@ -6,7 +6,7 @@
 #include <boost/multi_index/ordered_index.hpp>
 #include <boost/multi_index_container.hpp>
 
-#include <GfxDriver/Resources/BufferLayout.h>
+#include "GfxDriver/Resources/BufferLayout.h"
 
 namespace GfxDriver {
 

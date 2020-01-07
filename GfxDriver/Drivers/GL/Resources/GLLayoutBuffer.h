@@ -10,15 +10,24 @@ namespace GL {
 
 class GLLayoutBuffer : public GLBaseBuffer {
  public:
-  explicit GLLayoutBuffer(const DeviceContext& deviceCtx,
-                          ResourceType rsrcType,
+  explicit GLLayoutBuffer(const DeviceContext& device_ctx,
+                          ResourceType rsrc_type,
                           BufferType type,
-                          gl::GLenum target = gl::GL_ARRAY_BUFFER,
-                          gl::GLenum binding = gl::GL_ARRAY_BUFFER_BINDING,
-                          BufferAccessType accessType = BufferAccessType::kHostVisible,
-                          BufferAccessFreq accessFreq = BufferAccessFreq::kStatic)
-      : GLBaseBuffer(deviceCtx, rsrcType, type, target, binding, accessType, accessFreq)
+                          BufferAccessType access_type = BufferAccessType::kHostVisible,
+                          BufferAccessFreq access_freq = BufferAccessFreq::kStatic)
+      : GLBaseBuffer(device_ctx, rsrc_type, type, access_type, access_freq)
       , layout_mgr_(std::make_unique<LayoutManager>(*this)) {}
+
+  explicit GLLayoutBuffer(const DeviceContext& device_ctx,
+                          ResourceType rsrc_type,
+                          BufferType type,
+                          uint64_t num_bytes = 0ULL,
+                          BufferAccessType access_type = BufferAccessType::kHostVisible,
+                          BufferAccessFreq access_freq = BufferAccessFreq::kStatic)
+      : GLBaseBuffer(device_ctx, rsrc_type, type, access_type, access_freq)
+      , layout_mgr_(std::make_unique<LayoutManager>(*this)) {
+    GLBaseBuffer::create(nullptr, num_bytes);
+  }
 
   LayoutManager& getLayoutManager() { return *layout_mgr_; }
   const LayoutManager& getLayoutManager() const { return *layout_mgr_; }

@@ -258,14 +258,6 @@ Buffer* GLResourceManager::createPixelBuffer(const std::string& resource_trackin
 
 Buffer* GLResourceManager::createUniformBuffer(
     const std::string& resource_tracking_string,
-    BufferAccessType access_type,
-    BufferAccessFreq access_freq) {
-  auto r(std::make_unique<GLUniformBuffer>(device_ctx_, access_type, access_freq));
-  return static_cast<Buffer*>(addResource(std::move(r), resource_tracking_string));
-}
-
-Buffer* GLResourceManager::createUniformBuffer(
-    const std::string& resource_tracking_string,
     uint64_t num_bytes,
     BufferAccessType access_type,
     BufferAccessFreq access_freq) {

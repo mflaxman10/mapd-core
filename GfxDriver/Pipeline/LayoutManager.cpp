@@ -1,4 +1,4 @@
-#include <GfxDriver/Pipeline/LayoutManager.h>
+#include "GfxDriver/Pipeline/LayoutManager.h"
 
 #ifndef NDEBUG
 #include <iostream>
@@ -7,8 +7,8 @@
 #include <string>
 #endif  // NDEBUG
 
-#include <GfxDriver/Drivers/GL/Resources/GLLayoutBuffer.h>
-#include <GfxDriver/Resources/Buffer.h>
+#include "GfxDriver/Drivers/GL/Resources/GLLayoutBuffer.h"
+#include "GfxDriver/Resources/Buffer.h"
 
 namespace GfxDriver {
 

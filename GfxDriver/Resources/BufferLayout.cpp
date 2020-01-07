@@ -245,36 +245,18 @@ void InterleavedBufferLayout::bindToShader(BindAttributeLambda bind_attribute,
                                            const std::string& attr,
                                            const std::string& shader_attr,
                                            const uint32_t num_instances_for_attr) const {
-  GLuint attr_location;
-  BaseTypeGLSL* attr_type_gl;
+  const BufferAttrMap_by_name& name_lookup = attr_map_.get<name>();
+  BufferAttrMap_by_name::iterator itr;
 
-  if (!attr.length()) {
-    BufferAttrMap::iterator itr;
-    for (itr = attr_map_.begin(); itr != attr_map_.end(); ++itr) {
-      attr_location = shader.getVertexAttributeLocation(itr->name);
-      attr_type_gl = itr->type_info;
-      bind_attribute(attr_type_gl,
-                     attr_location,
-                     item_byte_size_,
-                     offset_bytes + itr->offset,
-                     num_instances_for_attr);
-    }
-  } else {
-    const BufferAttrMap_by_name& name_lookup = attr_map_.get<name>();
-    BufferAttrMap_by_name::iterator itr;
-
-    RUNTIME_EX_ASSERT((itr = name_lookup.find(attr)) != name_lookup.end(),
-                      "InterleavedBufferLayout::bindToShader(): attribute " + attr +
-                          " does not exist in layout.");
-    attr_location =
-        shader.getVertexAttributeLocation(shader_attr.length() ? shader_attr : itr->name);
-    attr_type_gl = itr->type_info;
-    bind_attribute(attr_type_gl,
-                   attr_location,
-                   item_byte_size_,
-                   offset_bytes + itr->offset,
-                   num_instances_for_attr);
-  }
+  RUNTIME_EX_ASSERT((itr = name_lookup.find(attr)) != name_lookup.end(),
+                    "InterleavedBufferLayout::bindToShader(): attribute " + attr +
+                        " does not exist in layout.");
+  bind_attribute(
+      itr->type_info,
+      shader.getVertexAttributeLocation(shader_attr.length() ? shader_attr : itr->name),
+      item_byte_size_,
+      offset_bytes + itr->offset,
+      num_instances_for_attr);
 }
 
 void SequentialBufferLayout::addAttribute(const std::string& attr_name,
@@ -300,39 +282,23 @@ void SequentialBufferLayout::bindToShader(BindAttributeLambda bind_attribute,
                                           const std::string& attr,
                                           const std::string& shader_attr,
                                           const uint32_t num_instances_for_attr) const {
-  GLuint attr_location;
-  BaseTypeGLSL* attr_type_gl;
+  RUNTIME_EX_ASSERT(hasAttribute(attr),
+                    "SequentialBufferLayout::bindToRenderer(): attribute " + attr +
+                        " doesn't exist in layout.");
+
   uint64_t offset = offset_bytes;
   auto num_verts = used_bytes / item_byte_size_;
 
-  BufferAttrMap::iterator itr;
-
-  if (!attr.length()) {
-    for (itr = attr_map_.begin(); itr != attr_map_.end(); ++itr) {
-      attr_location = shader.getVertexAttributeLocation(itr->name);
-      attr_type_gl = itr->type_info;
+  for (auto const& element : attr_map_) {
+    auto const& attr_type_glsl = element.type_info;
+    if (element.name == attr) {
+      auto attr_location = shader.getVertexAttributeLocation(
+          shader_attr.length() ? shader_attr : element.name);
       bind_attribute(
-          attr_type_gl, attr_location, itr->stride, offset, num_instances_for_attr);
-      offset += attr_type_gl->numBytes() * num_verts;
+          attr_type_glsl, attr_location, element.stride, offset, num_instances_for_attr);
+      break;
     }
-  } else {
-    RUNTIME_EX_ASSERT(hasAttribute(attr),
-                      "SequentialBufferLayout::bindToRenderer(): attribute " + attr +
-                          " doesn't exist in layout.");
-
-    for (itr = attr_map_.begin(); itr != attr_map_.end(); ++itr) {
-      attr_type_gl = itr->type_info;
-
-      if (itr->name == attr) {
-        attr_location = shader.getVertexAttributeLocation(
-            shader_attr.length() ? shader_attr : itr->name);
-        bind_attribute(
-            attr_type_gl, attr_location, itr->stride, offset, num_instances_for_attr);
-        break;
-      }
-
-      offset += attr_type_gl->numBytes() * num_verts;
-    }
+    offset += attr_type_glsl->numBytes() * num_verts;
   }
 }
 

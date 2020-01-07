@@ -143,7 +143,7 @@ void GLVertexArray::validateBuffers() {
       }
 
       if (layout_data.first != bound_layout_data.second.first) {
-        auto num_verts = vbo->numVertices(layout_to_use);
+        auto num_verts = vbo->getLayoutManager().numItems(layout_to_use);
 
         // TODO(croot): these lock() calls can probably be improved by instead
         // doing owner_less calls as the lock call constructs a new object
@@ -217,33 +217,25 @@ void GLVertexArray::setVboLayoutAttrs(const Material& material,
                                       const VboAndLayoutPair& vbo_layout,
                                       const VboAttrToShaderAttrList& attr_pairs,
                                       const uint32_t num_instances_per_attr) {
+  CHECK(vbo_layout.first);
   CHECK(vbo_layout.first->getType() == BufferType::kVertexBuffer);
   auto vbo = static_cast<GLVertexBuffer*>(vbo_layout.first);
-  auto layout = vbo_layout.second;
-  RUNTIME_EX_ASSERT(
-      vbo_layout.second != nullptr || vbo->getLayoutManager().getNumBufferLayouts() == 1,
-      "Cannot initialize vertex array - the vbo must have exactly 1 layout attached, but "
-      "it has " +
-          std::to_string(vbo->getLayoutManager().getNumBufferLayouts()) +
-          " buffer layouts");
 
+  auto layout = vbo_layout.second;
   if (layout == nullptr) {
+    // embedded-data Vega does not present a layout here
     layout = vbo->getLayoutManager().getBufferLayoutAtIndex(0);
   }
+  CHECK(layout);
 
   auto shader = material.getMaterialShader();
   CHECK(shader);
 
-  if (!attr_pairs.size()) {
-    // going to attempt to add all attributes in the vbo's layout and
-    // assuming that the name of the vbo attribute is the same name/type
-    // as the vertex attr in the shader.
-    vbo->bindToShaderInternal(*shader, layout, "", "", num_instances_per_attr);
-  } else {
-    for (auto& attr_pair : attr_pairs) {
-      vbo->bindToShaderInternal(
-          *shader, layout, attr_pair.first, attr_pair.second, num_instances_per_attr);
-    }
+  CHECK(attr_pairs.size());
+
+  for (auto& attr_pair : attr_pairs) {
+    vbo->bindToShaderInternal(
+        *shader, layout, attr_pair.first, attr_pair.second, num_instances_per_attr);
   }
 
   addVertexBuffer(vbo, layout, num_instances_per_attr > 0);
@@ -302,7 +294,7 @@ void GLVertexArray::addVertexBuffer(GLVertexBuffer* vbo,
     emplacertn.first->second.is_instances_vbo = is_instances_buffer;
   }
 
-  auto num_vbo_vertices = vbo->numVertices(layout);
+  auto num_vbo_vertices = vbo->getLayoutManager().numItems(layout);
 
   if (is_instances_buffer) {
     if (num_instances_cache_.isEmpty() || num_vbo_vertices < num_instances_cache_.count) {
@@ -350,7 +342,7 @@ void GLVertexArray::syncWithVBOs() {
     vbo = used_vbo.second.vbo;
     if (vbo) {
       for (auto& layoutData : used_vbo.second.layouts) {
-        num_vbo_vertices = vbo->numVertices(layoutData.first);
+        num_vbo_vertices = vbo->getLayoutManager().numItems(layoutData.first);
 
         if (used_vbo.second.is_instances_vbo) {
           if (num_instances_cache_.isEmpty() ||

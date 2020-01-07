@@ -17,8 +17,6 @@ GLVertexBuffer::GLVertexBuffer(const DeviceContext& deviceCtx,
     : GLLayoutBuffer(deviceCtx,
                      ResourceType::kVertexBuffer,
                      BufferType::kVertexBuffer,
-                     GL_ARRAY_BUFFER,
-                     GL_ARRAY_BUFFER_BINDING,
                      accessType,
                      accessFreq) {}
 
@@ -37,10 +35,6 @@ GLVertexBuffer::~GLVertexBuffer() {
 void GLVertexBuffer::makeEmpty() {
   PrimitiveAssemblyDependency::removeAllDependents();
   GLLayoutBuffer::makeEmpty();
-}
-
-uint32_t GLVertexBuffer::numVertices(const BufferLayoutShPtr& layoutPtr) const {
-  return getLayoutManager().numItems(layoutPtr);
 }
 
 void GLVertexBuffer::create(const void* data,
@@ -69,45 +63,48 @@ void GLVertexBuffer::bindToShaderInternal(const Shader& activeShader,
 
   MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, resource_handle_));
 
-  auto bind_attribute = [](GfxDriver::BaseTypeGLSL* attr,
+  auto bind_attribute = [](GfxDriver::BaseTypeGLSL* attr_type,
                            uint32_t location,
                            uint64_t stride,
                            uint64_t offset,
                            uint32_t num_instances) {
-    auto base_type = attr->baseType();
+    auto base_type = attr_type->baseType();
     switch (base_type) {
       case BufferAttrType::kDouble:
-        MAPD_CHECK_GL_ERROR(gl::glVertexAttribLPointer(
-            location, attr->numComponents(), GL_DOUBLE, stride, BUFFER_OFFSET(offset)));
+        MAPD_CHECK_GL_ERROR(gl::glVertexAttribLPointer(location,
+                                                       attr_type->numComponents(),
+                                                       GL_DOUBLE,
+                                                       stride,
+                                                       BUFFER_OFFSET(offset)));
         break;
       case BufferAttrType::kInt64:
         MAPD_CHECK_GL_ERROR(gl::glVertexAttribLPointer(location,
-                                                       attr->numComponents(),
+                                                       attr_type->numComponents(),
                                                        GL_INT64_ARB,
                                                        stride,
                                                        BUFFER_OFFSET(offset)));
         break;
       case BufferAttrType::kUint64:
         MAPD_CHECK_GL_ERROR(gl::glVertexAttribLPointer(location,
-                                                       attr->numComponents(),
+                                                       attr_type->numComponents(),
                                                        GL_UNSIGNED_INT64_ARB,
                                                        stride,
                                                        BUFFER_OFFSET(offset)));
         break;
       case BufferAttrType::kInt:
         MAPD_CHECK_GL_ERROR(glVertexAttribIPointer(
-            location, attr->numComponents(), GL_INT, stride, BUFFER_OFFSET(offset)));
+            location, attr_type->numComponents(), GL_INT, stride, BUFFER_OFFSET(offset)));
         break;
       case BufferAttrType::kUint:
         MAPD_CHECK_GL_ERROR(glVertexAttribIPointer(location,
-                                                   attr->numComponents(),
+                                                   attr_type->numComponents(),
                                                    GL_UNSIGNED_INT,
                                                    stride,
                                                    BUFFER_OFFSET(offset)));
         break;
       case BufferAttrType::kFloat:
         MAPD_CHECK_GL_ERROR(glVertexAttribPointer(location,
-                                                  attr->numComponents(),
+                                                  attr_type->numComponents(),
                                                   GL_FLOAT,
                                                   gl::GL_FALSE,
                                                   stride,

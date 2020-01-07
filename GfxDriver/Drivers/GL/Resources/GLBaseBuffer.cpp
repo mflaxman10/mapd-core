@@ -1,27 +1,69 @@
-#include "GLBaseBuffer.h"
+#include "GfxDriver/Drivers/GL/Resources/GLBaseBuffer.h"
+
 #include <glbinding/gl/bitfield.h>
 #include <glbinding/gl/functions.h>
 #include <unordered_map>
-#include "../MapDGL.h"
-#include "../OpenGLContext.h"
 
-using namespace gl;
+#include "GfxDriver/Drivers/GL/MapDGL.h"
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
 
 namespace GfxDriver {
 namespace GL {
 
-GLBaseBuffer::GLBaseBuffer(const DeviceContext& deviceCtx,
-                           ResourceType rsrcType,
+namespace {
+
+gl::GLenum target_from_buffer_type(const BufferType type) {
+  switch (type) {
+    case BufferType::kVertexBuffer:
+      return gl::GL_ARRAY_BUFFER;
+    case BufferType::kPixelBuffer:
+      return gl::GL_PIXEL_PACK_BUFFER;
+    case BufferType::kUniformBuffer:
+      return gl::GL_UNIFORM_BUFFER;
+    case BufferType::kIndexBuffer:
+      return gl::GL_ELEMENT_ARRAY_BUFFER;
+    case BufferType::kIndirectDrawVertexBuffer:
+    case BufferType::kIndirectDrawIndexBuffer:
+      return gl::GL_DRAW_INDIRECT_BUFFER;
+    case BufferType::kShaderStorageBuffer:
+      return gl::GL_SHADER_STORAGE_BUFFER;
+    default:
+      CHECK(false);
+  }
+  return gl::GL_NONE;
+}
+
+gl::GLenum binding_from_buffer_type(const BufferType type) {
+  switch (type) {
+    case BufferType::kVertexBuffer:
+      return gl::GL_ARRAY_BUFFER_BINDING;
+    case BufferType::kPixelBuffer:
+      return gl::GL_PIXEL_PACK_BUFFER_BINDING;
+    case BufferType::kUniformBuffer:
+      return gl::GL_UNIFORM_BUFFER_BINDING;
+    case BufferType::kIndexBuffer:
+      return gl::GL_ELEMENT_ARRAY_BUFFER_BINDING;
+    case BufferType::kIndirectDrawVertexBuffer:
+    case BufferType::kIndirectDrawIndexBuffer:
+      return gl::GL_DRAW_INDIRECT_BUFFER_BINDING;
+    case BufferType::kShaderStorageBuffer:
+      return gl::GL_SHADER_STORAGE_BUFFER_BINDING;
+    default:
+      CHECK(false);
+  }
+  return gl::GL_NONE;
+}
+
+}  // namespace
+
+GLBaseBuffer::GLBaseBuffer(const DeviceContext& device_ctx,
+                           ResourceType rsrc_type,
                            BufferType type,
-                           GLenum target,
-                           GLenum binding,
-                           BufferAccessType accessType,
-                           BufferAccessFreq accessFreq)
-    : Buffer(deviceCtx, rsrcType, type)
-    , _target(target)
-    , _binding(binding)
-    , _usage(buildBufferStorageMask(accessType, accessFreq))
-    , _numBytes(0) {
+                           BufferAccessType access_type,
+                           BufferAccessFreq access_freq)
+    : Buffer(device_ctx, rsrc_type, type)
+    , usage_(buildBufferStorageMask(access_type, access_freq))
+    , num_bytes_(0) {
   initResource();
 }
 
@@ -31,13 +73,13 @@ GLBaseBuffer::~GLBaseBuffer() {
 
 void GLBaseBuffer::initResource() {
   if (!resource_handle_) {
-    MAPD_CHECK_GL_ERROR(glCreateBuffers(1, &resource_handle_));
+    MAPD_CHECK_GL_ERROR(gl::glCreateBuffers(1, &resource_handle_));
   }
 }
 
 void GLBaseBuffer::cleanupResourceBase() {
   if (resource_handle_) {
-    MAPD_CHECK_GL_ERROR(glDeleteBuffers(1, &resource_handle_));
+    MAPD_CHECK_GL_ERROR(gl::glDeleteBuffers(1, &resource_handle_));
     resource_handle_ = 0;
   }
 
@@ -46,26 +88,30 @@ void GLBaseBuffer::cleanupResourceBase() {
 
 void GLBaseBuffer::makeEmpty() {
   resource_handle_ = 0;
-  _numBytes = 0;
+  num_bytes_ = 0;
 }
 
-void GLBaseBuffer::rebuild(const void* data, uint64_t numBytes) {
-  GLint bound_buffer;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(_binding, &bound_buffer));
-  const bool bind = (static_cast<GLuint>(bound_buffer) == resource_handle_);
+void GLBaseBuffer::rebuild(const void* data, uint64_t num_bytes) {
+  gl::GLint bound_buffer;
+  MAPD_CHECK_GL_ERROR(
+      gl::glGetIntegerv(binding_from_buffer_type(getType()), &bound_buffer));
+  const bool bind = (static_cast<gl::GLuint>(bound_buffer) == resource_handle_);
   cleanupResourceBase();
   initResource();
-  create(data, numBytes);
+  create(data, num_bytes);
   if (bind) {
-    MAPD_CHECK_GL_ERROR(glBindBuffer(_target, resource_handle_));
+    MAPD_CHECK_GL_ERROR(
+        gl::glBindBuffer(target_from_buffer_type(getType()), resource_handle_));
   }
 }
 
-void GLBaseBuffer::create(const void* data, uint64_t numBytes) {
-  if (_numBytes != 0) {
+void GLBaseBuffer::create(const void* data, uint64_t num_bytes) {
+  if (num_bytes_ != 0) {
     THROW_RUNTIME_EX(
         "Attempting to create an already allocated GLBuffer, use rebuild() instead.");
   }
+
+  CHECK(num_bytes > 0ULL);
 
   // Since we don't map buffers or use client storage, the only usage that matters for
   // OpenGL is GL_DYNAMIC_DRAW, which allows using glBufferSubData to update buffer
@@ -76,27 +122,28 @@ void GLBaseBuffer::create(const void* data, uint64_t numBytes) {
   // future to better account for the Vulkan use case, but keeping the _DRAW vs _COPY
   // semantic preserves the current use delineation (we can spot device only buffers
   // still).
-  MAPD_CHECK_GL_ERROR(glNamedBufferStorage(
-      resource_handle_, numBytes, data, static_cast<BufferStorageMask>(_usage)));
+  MAPD_CHECK_GL_ERROR(gl::glNamedBufferStorage(
+      resource_handle_, num_bytes, data, static_cast<gl::BufferStorageMask>(usage_)));
   MAPD_CHECK_GL_MEMORY_ERROR();
 
-  _numBytes = numBytes;
+  num_bytes_ = num_bytes;
 
   setUsable();
 }
 
 void GLBaseBuffer::updateSubData(const void* data,
-                                 uint64_t numBytes,
-                                 uint64_t byteOffset) {
-  RUNTIME_EX_ASSERT(byteOffset + numBytes <= _numBytes,
-                    "Cannot update GL buffer with " + std::to_string(numBytes) +
-                        " bytes starting at byteOffset: " + std::to_string(byteOffset) +
+                                 uint64_t num_bytes,
+                                 uint64_t byte_offset) {
+  RUNTIME_EX_ASSERT(byte_offset + num_bytes <= num_bytes_,
+                    "Cannot update GL buffer with " + std::to_string(num_bytes) +
+                        " bytes starting at byteOffset: " + std::to_string(byte_offset) +
                         " as it would overrun the buffer of " +
-                        std::to_string(_numBytes) + " bytes.");
+                        std::to_string(num_bytes_) + " bytes.");
   RUNTIME_EX_ASSERT(
-      _usage & static_cast<GLbitfield>(BufferStorageMask::GL_DYNAMIC_STORAGE_BIT),
+      usage_ & static_cast<gl::GLbitfield>(gl::BufferStorageMask::GL_DYNAMIC_STORAGE_BIT),
       "Cannot update a non-dynamic GL buffer.");
-  MAPD_CHECK_GL_ERROR(glNamedBufferSubData(resource_handle_, byteOffset, numBytes, data));
+  MAPD_CHECK_GL_ERROR(
+      gl::glNamedBufferSubData(resource_handle_, byte_offset, num_bytes, data));
 }
 
 }  // namespace GL

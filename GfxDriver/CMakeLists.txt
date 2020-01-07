@@ -110,7 +110,6 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
     Drivers/GL/Resources/GLShader.cpp
     Drivers/GL/Resources/GLTexture2d.cpp
     Drivers/GL/Resources/GLTexture2dArray.cpp
-    Drivers/GL/Resources/GLBlockBuffer.cpp
     Drivers/GL/Resources/GLVertexArray.cpp
     Drivers/GL/Resources/GLVertexBuffer.cpp)
 

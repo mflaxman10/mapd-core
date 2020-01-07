@@ -28,6 +28,8 @@
 #include <QueryRenderer/Utils/ProfUtils.h>
 #include <QueryRenderer/Utils/RapidJSONUtils.h>
 
+#include <GfxDriver/Resources/ShaderBlockLayout.h>
+
 #include <Shared/geosupport.h>
 #include <Shared/scope.h>
 #include <Shared/thread_count.h>

@@ -1045,9 +1045,9 @@ std::tuple<DataColumnUqPtr, int, int> createLineDataColumnFromRowMajorObj(
   const auto y_item_loc = getCoordStartItem(y_coord_loc);
 
   DataColumnUqPtr lineDataColumnPtr;
-  if (x_item_loc.isDouble()) {
+  if (x_item_loc.isNumber()) {
     RUNTIME_EX_ASSERT(
-        y_item_loc.isDouble(),
+        y_item_loc.isNumber(),
         RapidJSONUtils::createJsonParseError(
             array_loc, "x and y coordinates of the array are different types."));
 

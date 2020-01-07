@@ -1,43 +1,27 @@
-#ifndef GFXDRIVER_GL_RESOURCES_GLUNIFORMBUFFER_H_
-#define GFXDRIVER_GL_RESOURCES_GLUNIFORMBUFFER_H_
+#pragma once
 
-#include "GLBlockBuffer.h"
+#include "GfxDriver/Drivers/GL/Resources/GLLayoutBuffer.h"
+#include "GfxDriver/Drivers/GL/Resources/Types.h"
 #include "GfxDriver/TypeGLSL.h"
-#include "Types.h"
 
 namespace GfxDriver {
 namespace GL {
 
-class GLUniformBuffer : public GLBlockBuffer {
+class GLUniformBuffer : public GLLayoutBuffer {
  public:
-  explicit GLUniformBuffer(const DeviceContext& deviceCtx,
-                           BufferAccessType accessType = BufferAccessType::kHostVisible,
-                           BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic)
-      : GLBlockBuffer(deviceCtx,
-                      ResourceType::kUniformBuffer,
-                      BufferType::kUniformBuffer,
-                      gl::GL_UNIFORM_BUFFER,
-                      gl::GL_UNIFORM_BUFFER_BINDING,
-                      accessType,
-                      accessFreq){};
-
-  explicit GLUniformBuffer(const DeviceContext& deviceCtx,
-                           uint64_t numBytes,
-                           BufferAccessType accessType = BufferAccessType::kHostVisible,
-                           BufferAccessFreq accessFreq = BufferAccessFreq::kDynamic)
-      : GLBlockBuffer(deviceCtx,
-                      ResourceType::kUniformBuffer,
-                      BufferType::kUniformBuffer,
-                      gl::GL_UNIFORM_BUFFER,
-                      gl::GL_UNIFORM_BUFFER_BINDING,
-                      numBytes,
-                      accessType,
-                      accessFreq){};
+  explicit GLUniformBuffer(const DeviceContext& device_ctx,
+                           uint64_t num_bytes,
+                           BufferAccessType access_type = BufferAccessType::kHostVisible,
+                           BufferAccessFreq access_freq = BufferAccessFreq::kDynamic)
+      : GLLayoutBuffer(device_ctx,
+                       ResourceType::kUniformBuffer,
+                       BufferType::kUniformBuffer,
+                       num_bytes,
+                       access_type,
+                       access_freq){};
 
   ~GLUniformBuffer() override {}
 };
 
 }  // namespace GL
 }  // namespace GfxDriver
-
-#endif  // GFXDRIVER_GL_RESOURCES_GLUNIFORMBUFFER_H_

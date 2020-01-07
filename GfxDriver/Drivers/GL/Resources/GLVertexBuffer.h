@@ -21,8 +21,6 @@ class GLVertexBuffer : public PrimitiveAssemblyDependency, public GLLayoutBuffer
 
   ~GLVertexBuffer() override;
 
-  uint32_t numVertices(const BufferLayoutShPtr& layoutPtr = nullptr) const;
-
   void create(const void* data,
               const uint64_t numBytes,
               const BufferLayoutShPtr& layoutPtr) final;

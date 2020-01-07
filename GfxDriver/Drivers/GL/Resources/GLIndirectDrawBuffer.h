@@ -15,13 +15,7 @@ class GLBaseIndirectDrawBuffer : public GLBaseBuffer {
                                     BufferType bufferType,
                                     BufferAccessType accessType,
                                     BufferAccessFreq accessFreq)
-      : GLBaseBuffer(deviceCtx,
-                     rsrcType,
-                     bufferType,
-                     gl::GL_DRAW_INDIRECT_BUFFER,
-                     gl::GL_DRAW_INDIRECT_BUFFER_BINDING,
-                     accessType,
-                     accessFreq) {}
+      : GLBaseBuffer(deviceCtx, rsrcType, bufferType, accessType, accessFreq) {}
 
   ~GLBaseIndirectDrawBuffer() override {}
 

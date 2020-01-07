@@ -1894,9 +1894,9 @@ DataColumnUqPtr createPolyDataColumnFromRowMajorObj(const std::string& columnNam
   const auto x_item_loc = getCoordStartItem(x_coord_loc);
   const auto y_item_loc = getCoordStartItem(y_coord_loc);
   DataColumnUqPtr polyDataColumnPtr;
-  if (x_item_loc.isDouble()) {
+  if (x_item_loc.isNumber()) {
     RUNTIME_EX_ASSERT(
-        y_item_loc.isDouble(),
+        y_item_loc.isNumber(),
         RapidJSONUtils::createJsonParseError(
             arr_loc, "x and y coordinates of the array are different types."));
     // TODO(croot): How do we properly handle floats?

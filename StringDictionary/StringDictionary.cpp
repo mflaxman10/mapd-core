@@ -25,6 +25,9 @@
 #include "gen-cpp/string_dictionary_types.h"
 
 #include <sys/fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+
 #include <boost/filesystem/operations.hpp>
 #include <boost/filesystem/path.hpp>
 #include <boost/sort/spreadsort/string_sort.hpp>

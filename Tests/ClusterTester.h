@@ -15,7 +15,6 @@
 
 #if defined(HAVE_DISTRIBUTED_5_0)
 
-#include <sys/types.h>
 #include <boost/any.hpp>
 #include <boost/program_options.hpp>
 #include <fstream>

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ThrustLines.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustLines.h"
 
 #include <thrust/binary_search.h>
 #include <thrust/copy.h>

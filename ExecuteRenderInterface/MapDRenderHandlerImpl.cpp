@@ -158,8 +158,7 @@ void MapDRenderHandler::Impl::render_vega(
   auto executor = Executor::getExecutor(cat.getCurrentDB().dbId,
                                         mapd_handler_->jit_debug_ ? "/tmp" : "",
                                         mapd_handler_->jit_debug_ ? "mapdquery" : "",
-                                        mapd_handler_->mapd_parameters_,
-                                        render_manager_.get());
+                                        mapd_handler_->mapd_parameters_);
   CHECK(executor);
 
   auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
@@ -347,11 +346,8 @@ void MapDRenderHandler::Impl::get_result_row_for_pixel(
 
   total_time = measure<>::execution([&]() {
     auto& cat = session_info->getCatalog();
-    auto executor = Executor::getExecutor(cat.getCurrentDB().dbId,
-                                          "",
-                                          "",
-                                          mapd_handler_->mapd_parameters_,
-                                          render_manager_.get());
+    auto executor = Executor::getExecutor(
+        cat.getCurrentDB().dbId, "", "", mapd_handler_->mapd_parameters_);
     CHECK(executor && render_manager_);
     auto render_session = std::make_shared<const ::QueryRenderer::RenderSession>(
         session_info, static_cast<::QueryRenderer::WidgetId>(widget_id));

@@ -19,8 +19,8 @@
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 
+#include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustTransform.h"
 #include "GfxDriver/Drivers/GL/Resources/Enums.h"
-#include "QueryEngine/Rendering/ee/ThrustTransform.h"
 #include "QueryRenderer/Interop/CudaHandle.h"
 #include "Shared/sqltypes.h"
 
@@ -28,17 +28,15 @@ namespace QueryEngine {
 namespace Rendering {
 namespace thrust {
 
-class LineDataConverter {
+class PolygonDataConverter {
  public:
-  LineDataConverter() {}
-  ~LineDataConverter() {}
-
   //
   // Stage 1
   //
   // Read the Render Groups from the query buffer
   // Create an index array (monotonically increasing)
-  // Read the number of Verts and Lines for each row
+  // and sort it by Render Group
+  // Read the number of Verts and Polys for each row
   // from the query buffer (in sorted index order)
   // Prefix-sum those array and get the totals
   // Return the totals so that buffers can be created
@@ -47,11 +45,12 @@ class LineDataConverter {
   void ConvertStage1(uint32_t query_row_count,
                      int8_t* query_output_buffer_base_ptr,
                      uint32_t query_output_buffer_stride,
-                     uint32_t coords_ptr_buffer_col_idx,
-                     const EncodingType coords_encoding,
+                     uint32_t ring_sizes_ptr_buffer_col_idx,
+                     uint32_t render_group_buffer_col_idx,
                      uint32_t& row_count,
                      uint32_t& vert_count,
-                     uint32_t& poly_count);
+                     uint32_t& poly_count,
+                     int8_t* rings_sizes_buffer_base_ptr = nullptr);
 
   //
   // Stage 2
@@ -61,24 +60,34 @@ class LineDataConverter {
   //
 
   void ConvertStage2(
+      uint32_t row_count,
       int8_t* query_output_buffer_base_ptr,
       uint32_t query_output_buffer_stride,
       uint32_t coords_ptr_buffer_col_idx,
+      uint32_t ring_sizes_ptr_buffer_col_idx,
+      uint32_t bounds_ptr_buffer_col_idx,
       const TransformMode transformMode,
       const EncodingType coords_encoding,
       const std::vector<uint32_t> per_row_data_buffer_col_idxs,
       const std::vector<uint32_t> per_row_data_buffer_col_offsets,
       const std::vector<::GfxDriver::BufferAttrType> per_row_data_buffer_col_types,
       uint32_t per_row_data_buffer_stride,
-      const ::QueryRenderer::LineCudaHandles& cuda_handles);
+      const ::QueryRenderer::PolyCudaHandles& cuda_handles,
+      std::vector<uint32_t>& active_render_groups,
+      std::vector<uint32_t>& num_rows_per_active_render_group,
+      std::vector<uint32_t>& num_polys_per_active_render_group,
+      int8_t* bounds_buffer_base_ptr = nullptr,
+      int8_t* coords_buffer_base_ptr = nullptr,
+      int8_t* rings_buffer_base_ptr = nullptr);
 
  private:
   // device persistent between the two stages
-  ::thrust::device_vector<uint32_t> d_valid_row_indices;
-  ::thrust::device_vector<uint32_t> d_num_verts_per_valid_row;
-  ::thrust::device_vector<uint32_t> d_num_lines_per_valid_row;
-  ::thrust::device_vector<uint32_t> d_first_vert_per_valid_row;
-  ::thrust::device_vector<uint32_t> d_first_line_per_valid_row;
+  ::thrust::device_vector<uint32_t> d_sorted_row_index;
+  ::thrust::device_vector<uint32_t> d_render_groups;
+  ::thrust::device_vector<uint32_t> d_num_verts_per_row;
+  ::thrust::device_vector<uint32_t> d_num_polys_per_row;
+  ::thrust::device_vector<uint32_t> d_first_vert_per_row;
+  ::thrust::device_vector<uint32_t> d_first_poly_per_row;
 };
 
 }  // namespace thrust

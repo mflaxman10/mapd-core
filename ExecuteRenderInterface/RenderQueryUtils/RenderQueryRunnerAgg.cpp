@@ -4,6 +4,7 @@
 
 #include <rapidjson/document.h>
 
+#include "ExecuteRenderInterface/RenderQueryUtils/RenderResultProcessor.h"
 #include "ThriftHandler/MapDHandler.h"
 
 namespace QueryRenderer {
@@ -113,23 +114,31 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
     case RenderQuerySpecialtyType::POLYS: {
       auto referenced_tables =
           getReferencedTablesPostQueryRun(query_str, render_query_type);
-      rendered_results =
-          executor_->renderPolygonsNonInSitu(query_str,
-                                             exe_result,
-                                             session_info,
-                                             1,
-                                             data_loc,
-                                             &render_info_,
-                                             referenced_tables.phys_tables[0].table_name);
+      rendered_results = RenderResultProcessor::renderPolygonsNonInSitu(
+          *executor_,
+          render_manager_,
+          query_str,
+          exe_result,
+          session_info,
+          1,
+          data_loc,
+          &render_info_,
+          referenced_tables.phys_tables[0].table_name);
       break;
     }
     case RenderQuerySpecialtyType::LINES:
-      rendered_results = executor_->renderLinesNonInSitu(
-          query_str, exe_result, session_info, 1, data_loc, &render_info_);
+      rendered_results = RenderResultProcessor::renderLinesNonInSitu(*executor_,
+                                                                     render_manager_,
+                                                                     query_str,
+                                                                     exe_result,
+                                                                     session_info,
+                                                                     1,
+                                                                     data_loc,
+                                                                     &render_info_);
       break;
     case RenderQuerySpecialtyType::NONE:
-      rendered_results = executor_->renderPointsNonInSitu(
-          query_str, exe_result, session_info, 1, data_loc, &render_info_);
+      rendered_results = RenderResultProcessor::renderPointsNonInSitu(
+          *executor_, query_str, exe_result, session_info, 1, data_loc, &render_info_);
       break;
     default: {
       CHECK(false);

@@ -509,8 +509,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
   auto executor = Executor::getExecutor(cat.getCurrentDB().dbId,
                                         mapd_handler_->jit_debug_ ? "/tmp" : "",
                                         mapd_handler_->jit_debug_ ? "mapdquery" : "",
-                                        mapd_handler_->mapd_parameters_,
-                                        nullptr);
+                                        mapd_handler_->mapd_parameters_);
   executor->setCatalog(&cat);
   auto ra_executor = std::make_unique<RelAlgExecutor>(executor.get(), cat);
   auto closure =

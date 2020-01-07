@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ThrustPolygons.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustPolygons.h"
 
 #include <limits>
 

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ThrustTransform.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustTransform.h"
 
 namespace QueryEngine {
 namespace Rendering {

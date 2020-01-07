@@ -1,5 +1,6 @@
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunner.h"
 
+#include "ExecuteRenderInterface/RenderQueryUtils/RenderResultProcessor.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/SQLSelectedTablesBuilder.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryRenderer/QueryDataLayout.h"
@@ -52,8 +53,7 @@ RenderQueryRunner::RenderQueryRunner(
           render_session->getSessionInfo().getCatalog().getCurrentDB().dbId,
           mapd_handler.jit_debug_ ? "/tmp" : "",
           mapd_handler.jit_debug_ ? "mapdquery" : "",
-          mapd_handler.mapd_parameters_,
-          &render_manager_))
+          mapd_handler.mapd_parameters_))
     , render_info_(std::move(render_session), {true})
     , render_query_exec_opts_({mapd_handler.allow_multifrag_,
                                mapd_handler.allow_loop_joins_,
@@ -166,8 +166,13 @@ std::vector<int32_t> RenderQueryRunner::getStringIds(
     const ResultSet* results,
     const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner,
     const bool warn) const {
-  return executor_->getStringIds(
-      col_name, col_vals, query_data_layout, results, row_set_mem_owner, warn);
+  return RenderResultProcessor::getStringIds(*executor_,
+                                             col_name,
+                                             col_vals,
+                                             query_data_layout,
+                                             results,
+                                             row_set_mem_owner,
+                                             warn);
 }
 
 std::vector<std::string> RenderQueryRunner::getStringsFromIds(
@@ -176,8 +181,8 @@ std::vector<std::string> RenderQueryRunner::getStringsFromIds(
     const QueryDataLayout* query_data_layout,
     const ResultSet* results,
     const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner) const {
-  return executor_->getStringsFromIds(
-      col_name, ids, query_data_layout, results, row_set_mem_owner);
+  return RenderResultProcessor::getStringsFromIds(
+      *executor_, col_name, ids, query_data_layout, results, row_set_mem_owner);
 }
 
 ExecutionResult RenderQueryRunner::validateQuery(
@@ -365,15 +370,17 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
     switch (render_query_type) {
       case RenderQuerySpecialtyType::POLYS: {
 #ifdef HAVE_CUDA
-        auto rendered_results =
-            executor_->renderGeoInSitu(Executor::InSituGeoRenderType::kPOLYGONS,
-                                       query_str,
-                                       exe_result,
-                                       session_info,
-                                       1,
-                                       data_loc,
-                                       &render_info_,
-                                       referenced_tables.phys_tables[0].table_name);
+        auto rendered_results = RenderResultProcessor::renderGeoInSitu(
+            *executor_,
+            render_manager_,
+            RenderResultProcessor::InSituGeoRenderType::kPOLYGONS,
+            query_str,
+            exe_result,
+            session_info,
+            1,
+            data_loc,
+            &render_info_,
+            referenced_tables.phys_tables[0].table_name);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
 #else
@@ -383,15 +390,17 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
       }
       case RenderQuerySpecialtyType::LINES: {
 #ifdef HAVE_CUDA
-        auto rendered_results =
-            executor_->renderGeoInSitu(Executor::InSituGeoRenderType::kLINES,
-                                       query_str,
-                                       exe_result,
-                                       session_info,
-                                       1,
-                                       data_loc,
-                                       &render_info_,
-                                       referenced_tables.phys_tables[0].table_name);
+        auto rendered_results = RenderResultProcessor::renderGeoInSitu(
+            *executor_,
+            render_manager_,
+            RenderResultProcessor::InSituGeoRenderType::kLINES,
+            query_str,
+            exe_result,
+            session_info,
+            1,
+            data_loc,
+            &render_info_,
+            referenced_tables.phys_tables[0].table_name);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
 #else
@@ -400,7 +409,8 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
         break;
       }
       case RenderQuerySpecialtyType::NONE: {
-        auto rendered_results = executor_->renderPointsInSitu(&render_info_);
+        auto rendered_results =
+            RenderResultProcessor::renderPointsInSitu(*executor_, &render_info_);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
         break;
@@ -414,7 +424,9 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
     // non-in-situ data
     switch (render_query_type) {
       case RenderQuerySpecialtyType::POLYS: {
-        auto rendered_results = executor_->renderPolygonsNonInSitu(
+        auto rendered_results = RenderResultProcessor::renderPolygonsNonInSitu(
+            *executor_,
+            render_manager_,
             query_str,
             exe_result,
             session_info,
@@ -427,15 +439,22 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
         break;
       }
       case RenderQuerySpecialtyType::LINES: {
-        auto rendered_results = executor_->renderLinesNonInSitu(
-            query_str, exe_result, session_info, 1, data_loc, &render_info_);
+        auto rendered_results =
+            RenderResultProcessor::renderLinesNonInSitu(*executor_,
+                                                        render_manager_,
+                                                        query_str,
+                                                        exe_result,
+                                                        session_info,
+                                                        1,
+                                                        data_loc,
+                                                        &render_info_);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
         break;
       }
       case RenderQuerySpecialtyType::NONE: {
-        auto rendered_results = executor_->renderPointsNonInSitu(
-            query_str, exe_result, session_info, 1, data_loc, &render_info_);
+        auto rendered_results = RenderResultProcessor::renderPointsNonInSitu(
+            *executor_, query_str, exe_result, session_info, 1, data_loc, &render_info_);
         render_timer.render_time_ms += rendered_results->getRenderTime();
         render_timer.queue_time_ms += rendered_results->getQueueTime();
         break;

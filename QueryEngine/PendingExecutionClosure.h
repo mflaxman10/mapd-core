@@ -27,8 +27,7 @@ struct RelAlgExecutionOptions {
 class PendingExecutionClosure {
  public:
   static void flush();
-  static PendingExecutionClosure* create(const std::string& query_ra,
-                                         std::unique_ptr<RelAlgExecutor> ra_executor,
+  static PendingExecutionClosure* create(std::unique_ptr<RelAlgExecutor> ra_executor,
                                          const Catalog_Namespace::Catalog& cat,
                                          const RelAlgExecutionOptions& rel_alg_eo);
 
@@ -54,8 +53,7 @@ class PendingExecutionClosure {
 
  private:
   static void flushWithExternalLock();
-  PendingExecutionClosure(const std::string& query_ra,
-                          const int64_t id,
+  PendingExecutionClosure(const int64_t id,
                           std::unique_ptr<RelAlgExecutor> ra_executor,
                           const Catalog_Namespace::Catalog& cat,
                           const RelAlgExecutionOptions& rel_alg_eo);
@@ -69,8 +67,6 @@ class PendingExecutionClosure {
 
   static PendingExecutionClosure* getClosureById(const int64_t query_id);
 
-  RelAlgDagBuilder query_dag_;
-  const std::shared_ptr<const RelAlgNode> ra_;
   const int64_t id_;
   ssize_t crt_subquery_idx_;
   ssize_t crt_query_step_idx_;
@@ -92,33 +88,9 @@ class PendingExecutionClosure {
 
     std::vector<Lock_Namespace::TableLock> table_locks;
 
-    TableStepLocks(const std::string& query_ra, const Catalog_Namespace::Catalog& cat) {
-      using namespace Lock_Namespace;
-
-      //  UPDATE/DELETE needs to get a checkpoint lock as the first lock
-      std::map<std::string, bool> table_names;
-      getTableNames(table_names, query_ra);
-      for (const auto& table : table_names) {
-        if (table.second) {
-          checkpoint_lock_.reset(new mapd_unique_lock<mapd_shared_mutex>(
-              *LockMgr<mapd_shared_mutex, ChunkKey>::getMutex(LockType::CheckpointLock,
-                                                              ChunkKey())));
-          *checkpoint_lock_ = getTableLock<mapd_shared_mutex, mapd_unique_lock>(
-              cat, table.first, LockType::CheckpointLock);
-        }
-      }
-
-      // COPY_TO/SELECT: get read ExecutorOuterLock >> TableReadLock locks
-      //! these locks are semi-persistent! A query thru this path seems in 2+ phases using
-      // multiple Thrift requests between aggregator and leaf, so we need these locks
-      // span over multi phases till query result is released in execute_query_step!
-      execute_read_lock_.reset(new mapd_shared_lock<mapd_shared_mutex>(
-          *LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true)));
-      Lock_Namespace::TableLockMgr::getTableLocks(cat, table_names, table_locks);
-    }
+    TableStepLocks(const RelAlgNode& ra_root, const Catalog_Namespace::Catalog& cat);
   };
 
-  const std::string query_ra_;
   const Catalog_Namespace::Catalog& cat;
 
   RaExecutionSequence ed_seq_;

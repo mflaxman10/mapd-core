@@ -2,34 +2,31 @@
 
 #include <boost/algorithm/string/join.hpp>
 
+#include "QueryEngine/RelAlgVisitor.h"
+
 using namespace Lock_Namespace;
 
 PendingExecutionClosure::PendingExecutionClosure(
-    const std::string& query_ra,
     const int64_t id,
     std::unique_ptr<RelAlgExecutor> ra_executor,
     const Catalog_Namespace::Catalog& cat,
     const RelAlgExecutionOptions& rel_alg_eo)
-    : query_dag_(query_ra, cat, nullptr)
-    , ra_(query_dag_.getRootNode())
-    , id_(id)
+    : id_(id)
     , crt_subquery_idx_(-1)
     , crt_query_step_idx_(-1)
     , ra_executor_(std::move(ra_executor))
     , rel_alg_eo_(rel_alg_eo)
-    , col_range_cache_(ra_executor_->computeColRangesCache(ra_.get()))
-    , string_dictionary_generations_(
-          ra_executor_->computeStringDictionaryGenerations(ra_.get()))
-    , table_generations_(ra_executor_->computeTableGenerations(ra_.get()))
-    , query_ra_(query_ra)
+    , col_range_cache_(ra_executor_->computeColRangesCache())
+    , string_dictionary_generations_(ra_executor_->computeStringDictionaryGenerations())
+    , table_generations_(ra_executor_->computeTableGenerations())
     , cat(cat)
-    , ed_seq_(RaExecutionSequence(ra_.get(), /*build_sequence=*/false)) {
+    , ed_seq_(RaExecutionSequence(&ra_executor_->getRootRelAlgNode(),
+                                  /*build_sequence=*/false)) {
   leaf_execution_cleanup_.reset(new ScopeGuard([this] {
     ra_executor_->getExecutor()->row_set_mem_owner_ = nullptr;
     ra_executor_->getExecutor()->lit_str_dict_proxy_ = nullptr;
     ra_executor_->getExecutor()->clearMetaInfoCache();
   }));
-  ra_executor_->registerSubqueries(query_dag_.getSubqueries());
 }
 
 void PendingExecutionClosure::flush() {
@@ -53,7 +50,6 @@ void PendingExecutionClosure::flushWithExternalLock() {
 }
 
 PendingExecutionClosure* PendingExecutionClosure::create(
-    const std::string& query_ra,
     std::unique_ptr<RelAlgExecutor> ra_executor,
     const Catalog_Namespace::Catalog& cat,
     const RelAlgExecutionOptions& rel_alg_eo) {
@@ -62,7 +58,7 @@ PendingExecutionClosure* PendingExecutionClosure::create(
   const auto it_ok = pending_queries_.emplace(
       pending_query_next_id_,
       std::unique_ptr<PendingExecutionClosure>(new PendingExecutionClosure(
-          query_ra, pending_query_next_id_, std::move(ra_executor), cat, rel_alg_eo)));
+          pending_query_next_id_, std::move(ra_executor), cat, rel_alg_eo)));
   ++pending_query_next_id_;
   CHECK(it_ok.second);
   return (*it_ok.first).second.get();
@@ -136,7 +132,7 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
   std::lock_guard<std::mutex> current_step_lock(current_step_mutex_);
 
   // Take table locks before taking the executor lock
-  TableStepLocks table_locks(query_ra_, cat);
+  TableStepLocks table_locks(ra_executor_->getRootRelAlgNode(), cat);
 
   std::lock_guard<std::mutex> executor_lock(ra_executor_->getExecutor()->execute_mutex_);
   ++crt_subquery_idx_;
@@ -223,6 +219,63 @@ PendingExecutionClosure* PendingExecutionClosure::getClosureById(const int64_t q
   }
   CHECK(closure);
   return closure;
+}
+
+namespace {
+class RelAlgTableNameVisitor : public RelAlgVisitor<std::map<std::string, bool>> {
+  using TableNameModifyMap = std::map<std::string, bool>;
+
+  TableNameModifyMap visitScan(const RelScan* scan_node) const override {
+    auto td = scan_node->getTableDescriptor();
+    if (td) {
+      return {{td->tableName, false}};
+    }
+    return {};
+  }
+
+  TableNameModifyMap visitModify(const RelModify* modify_node) const override {
+    auto td = modify_node->getTableDescriptor();
+    if (td) {
+      return {{td->tableName, true}};
+    }
+    return {};
+  }
+
+ private:
+  TableNameModifyMap aggregateResult(const TableNameModifyMap& aggregate,
+                                     const TableNameModifyMap& next_result) const final {
+    auto rtn_map = aggregate;
+    rtn_map.insert(next_result.begin(), next_result.end());
+    return rtn_map;
+  }
+  TableNameModifyMap defaultResult() const final { return {}; }
+};
+}  // namespace
+
+PendingExecutionClosure::TableStepLocks::TableStepLocks(
+    const RelAlgNode& ra_root,
+    const Catalog_Namespace::Catalog& cat) {
+  using namespace Lock_Namespace;
+
+  //  UPDATE/DELETE needs to get a checkpoint lock as the first lock
+  auto table_names = RelAlgTableNameVisitor().visit(&ra_root);
+  for (const auto& table : table_names) {
+    if (table.second) {
+      checkpoint_lock_.reset(new mapd_unique_lock<mapd_shared_mutex>(
+          *LockMgr<mapd_shared_mutex, ChunkKey>::getMutex(LockType::CheckpointLock,
+                                                          ChunkKey())));
+      *checkpoint_lock_ = getTableLock<mapd_shared_mutex, mapd_unique_lock>(
+          cat, table.first, LockType::CheckpointLock);
+    }
+  }
+
+  // COPY_TO/SELECT: get read ExecutorOuterLock >> TableReadLock locks
+  //! these locks are semi-persistent! A query thru this path seems in 2+ phases using
+  // multiple Thrift requests between aggregator and leaf, so we need these locks
+  // span over multi phases till query result is released in execute_query_step!
+  execute_read_lock_.reset(new mapd_shared_lock<mapd_shared_mutex>(
+      *LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true)));
+  Lock_Namespace::TableLockMgr::getTableLocks(cat, table_names, table_locks);
 }
 
 std::unordered_map<int64_t, std::unique_ptr<PendingExecutionClosure>>

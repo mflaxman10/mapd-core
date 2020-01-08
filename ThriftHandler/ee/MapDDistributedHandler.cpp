@@ -511,9 +511,8 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
                                         mapd_handler_->jit_debug_ ? "mapdquery" : "",
                                         mapd_handler_->mapd_parameters_);
   executor->setCatalog(&cat);
-  auto ra_executor = std::make_unique<RelAlgExecutor>(executor.get(), cat);
-  auto closure =
-      PendingExecutionClosure::create(query_ra, std::move(ra_executor), cat, ra_eo);
+  auto ra_executor = std::make_unique<RelAlgExecutor>(executor.get(), cat, query_ra);
+  auto closure = PendingExecutionClosure::create(std::move(ra_executor), cat, ra_eo);
   _return.id = closure->getId();
   _return.column_ranges = column_ranges_to_thrift(closure->getColRangeCache());
   _return.dictionary_generations =

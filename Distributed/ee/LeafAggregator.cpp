@@ -539,7 +539,7 @@ AggregatedResult LeafAggregator::execute(
 
   const auto& cat = parent_session_info.getCatalog();
   std::lock_guard<std::mutex> lock(executor->execute_mutex_);
-  RelAlgExecutor ra_executor(executor, cat);
+  RelAlgExecutor ra_executor(executor, cat, query_ra);
   ra_executor.prepareLeafExecution(
       column_ranges_from_thrift(column_ranges),
       string_dictionary_generations_from_thrift(string_dictionary_generations),
@@ -553,17 +553,14 @@ AggregatedResult LeafAggregator::execute(
     ra_executor.cleanupPostExecution();
   };
 
-  RelAlgDagBuilder dag_builder(query_ra, cat, nullptr);
-  ra_executor.registerSubqueries(dag_builder.getSubqueries());
-  const auto ra = dag_builder.getRootNode();
-
   executor->catalog_ = &cat;
-  executor->table_generations_ = ra_executor.computeTableGenerations(ra.get());
+  executor->table_generations_ = ra_executor.computeTableGenerations();
 
   ssize_t crt_subquery_idx = -1;
   ssize_t crt_query_step_idx = -1;
   const auto subqueries = ra_executor.getSubqueries();
-  auto ed_seq = RaExecutionSequence(ra.get(), /*build_sequence=*/false);
+  auto ed_seq =
+      RaExecutionSequence(&ra_executor.getRootRelAlgNode(), /*build_sequence=*/false);
   if (eo.just_explain && !subqueries.empty()) {
     throw std::runtime_error("EXPLAIN is not supported with sub-queries");
   }

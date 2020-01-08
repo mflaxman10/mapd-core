@@ -2,6 +2,7 @@
 
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderResultProcessor.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/SQLSelectedTablesBuilder.h"
+#include "QueryEngine/RelAlgDagBuilder.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "Shared/measure.h"
@@ -193,9 +194,13 @@ ExecutionResult RenderQueryRunner::validateQuery(
   const auto& session_info = render_info.getSessionInfo();
   const auto [compilation_opts, execution_opts] =
       render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, true);
-  RelAlgExecutor ra_executor(&executor, session_info.getCatalog());
-  return ra_executor.executeRelAlgQuery(
-      query_ra, compilation_opts, execution_opts, &render_info);
+  return RelAlgExecutor(
+             &executor,
+             session_info.getCatalog(),
+             std::make_unique<RelAlgDagBuilder>(query_ra,
+                                                session_info.getCatalog(),
+                                                render_info.getRenderQueryOptsPtr()))
+      .executeRelAlgQuery(compilation_opts, execution_opts, &render_info);
 }
 
 ExecutionResult RenderQueryRunner::executeQuery(
@@ -216,9 +221,13 @@ ExecutionResult RenderQueryRunner::executeQuery(
         &executor, session_info, query_ra, execution_opts, &render_info);
     return {std::move(agg_result.rs), std::move(agg_result.targets_meta)};
   }
-  RelAlgExecutor ra_executor(&executor, session_info.getCatalog());
-  return ra_executor.executeRelAlgQuery(
-      query_ra, compilation_opts, execution_opts, &render_info);
+  return RelAlgExecutor(
+             &executor,
+             session_info.getCatalog(),
+             std::make_unique<RelAlgDagBuilder>(query_ra,
+                                                session_info.getCatalog(),
+                                                render_info.getRenderQueryOptsPtr()))
+      .executeRelAlgQuery(compilation_opts, execution_opts, &render_info);
 }
 
 RenderQueryExecuteData RenderQueryRunner::executeRenderQueryImpl(

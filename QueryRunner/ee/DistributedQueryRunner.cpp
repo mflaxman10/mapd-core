@@ -183,8 +183,9 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
         return nullptr;
       }
       ddl->execute(*session_info_);
-      leaf_aggregator_->forwardQueryToLeaves(*session_info_, query_str);
-
+      if (LeafAggregator::queryShouldRunOnLeaves(query_str)) {
+        leaf_aggregator_->forwardQueryToLeaves(*session_info_, query_str);
+      }
       return nullptr;
 
     } else {

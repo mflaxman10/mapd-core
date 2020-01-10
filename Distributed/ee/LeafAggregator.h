@@ -49,6 +49,8 @@ class LeafAggregator {
                            const ExecutionOptions& eo,
                            RenderInfo* render_info = nullptr);
 
+  static bool queryShouldRunOnLeaves(const std::string& query_str);
+
 #ifdef HAVE_RENDERING
   QueryRenderer::RenderRequestInfo render(
       const std::string& vega_json,

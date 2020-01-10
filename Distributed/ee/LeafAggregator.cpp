@@ -89,6 +89,32 @@ LeafAggregator::LeafAggregator(const std::vector<LeafHostInfo>& leaves) {
   }
 }
 
+bool LeafAggregator::queryShouldRunOnLeaves(const std::string& query_str) {
+  SQLParser parser;
+  std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
+  std::string last_parsed;
+  const auto num_parse_errors = parser.parse(query_str, parse_trees, last_parsed);
+  if (num_parse_errors > 0) {
+    throw std::runtime_error("Syntax error at: " + last_parsed);
+  }
+  if (parse_trees.size() != 1) {
+    throw std::runtime_error("Can only parse a single query at a time.");
+  }
+  Parser::Stmt* stmt = parse_trees.front().get();
+
+  if (auto grant_stmt = dynamic_cast<Parser::GrantPrivilegesStmt*>(stmt)) {
+    if (grant_stmt->get_object_type() == "DASHBOARD") {
+      return false;
+    }
+  }
+  if (auto revoke_stmt = dynamic_cast<Parser::RevokePrivilegesStmt*>(stmt)) {
+    if (revoke_stmt->get_object_type() == "DASHBOARD") {
+      return false;
+    }
+  }
+  return true;
+}
+
 namespace {
 
 std::vector<const TableDescriptor*> get_dag_inputs(const RelAlgNode* ra) {

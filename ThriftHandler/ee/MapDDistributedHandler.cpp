@@ -308,6 +308,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     {
       // lock is required to confirm the leaf and aggr executions all happen in same order
       mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
+
       std::future<TQueryResult> aggregator_future{std::async(
           std::launch::async,
           [this,
@@ -327,9 +328,14 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                             at_most_n);
             return result;
           })};
-      auto all_results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
-      all_results.push_back(aggregator_future.get());
-      _return = aggregate_execution_times(all_results);
+      if (LeafAggregator::queryShouldRunOnLeaves(query_str)) {
+        auto all_results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
+        all_results.push_back(aggregator_future.get());
+        _return = aggregate_execution_times(all_results);
+      } else {
+        std::vector<TQueryResult> results{aggregator_future.get()};
+        _return = aggregate_execution_times(results);
+      }
     }
 
     if (pw.is_ctas || pw.is_itas) {

@@ -457,7 +457,8 @@ std::shared_ptr<ResultSet> RenderResultProcessor::renderPointsInSitu(
   render_query_data->render_allocator_map_ptr->setDataLayout(query_data_layout);
 
   int64_t render_time_ms = timer_stop(clock_begin);
-  return std::make_shared<ResultSet>(0, render_time_ms, executor.getRowSetMemoryOwner());
+  return std::make_shared<ResultSet>(
+      0, render_time_ms, executor.getRowSetMemoryOwner()->cloneStrDictDataOnly());
 }
 
 template <typename T>
@@ -981,7 +982,7 @@ std::shared_ptr<ResultSet> RenderResultProcessor::renderLinesNonInSitu(
   render_query_data->setQuerySsboLayout(data_query_result.render_data_layout);
 
   int64_t render_time_ms = timer_stop(clock_begin);
-  return std::make_shared<ResultSet>(0, render_time_ms, executor.getRowSetMemoryOwner());
+  return std::make_shared<ResultSet>(0, render_time_ms, nullptr);
 }
 
 namespace {
@@ -3318,7 +3319,7 @@ std::shared_ptr<ResultSet> RenderResultProcessor::renderPolygonsNonInSitu(
   LOG(INFO) << "renderPolygons: end";
 
   int64_t render_time_ms = timer_stop(clock_begin);
-  return std::make_shared<ResultSet>(0, render_time_ms, executor.getRowSetMemoryOwner());
+  return std::make_shared<ResultSet>(0, render_time_ms, nullptr);
 }
 
 #ifdef HAVE_CUDA
@@ -3886,7 +3887,8 @@ std::shared_ptr<ResultSet> RenderResultProcessor::renderGeoInSitu(
 #endif
 
   int64_t render_time_ms = timer_stop(clock_begin);
-  return std::make_shared<ResultSet>(0, render_time_ms, executor.getRowSetMemoryOwner());
+  return std::make_shared<ResultSet>(
+      0, render_time_ms, executor.getRowSetMemoryOwner()->cloneStrDictDataOnly());
 }
 #endif  // HAVE_CUDA
 
@@ -3957,7 +3959,7 @@ std::shared_ptr<ResultSet> RenderResultProcessor::renderPointsNonInSitu(
   render_query_data->setQueryVboLayout(data_query_result.render_data_layout);
 
   int64_t render_time_ms = timer_stop(clock_begin);
-  return std::make_shared<ResultSet>(0, render_time_ms, executor.getRowSetMemoryOwner());
+  return std::make_shared<ResultSet>(0, render_time_ms, nullptr);
 }
 
 std::vector<int32_t> RenderResultProcessor::getStringIds(

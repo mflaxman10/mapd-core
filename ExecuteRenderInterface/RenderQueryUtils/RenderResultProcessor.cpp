@@ -457,8 +457,11 @@ std::shared_ptr<ResultSet> RenderResultProcessor::renderPointsInSitu(
   render_query_data->render_allocator_map_ptr->setDataLayout(query_data_layout);
 
   int64_t render_time_ms = timer_stop(clock_begin);
+  auto row_set_mem_owner = executor.getRowSetMemoryOwner();
   return std::make_shared<ResultSet>(
-      0, render_time_ms, executor.getRowSetMemoryOwner()->cloneStrDictDataOnly());
+      0,
+      render_time_ms,
+      row_set_mem_owner ? row_set_mem_owner->cloneStrDictDataOnly() : nullptr);
 }
 
 template <typename T>
@@ -3887,8 +3890,11 @@ std::shared_ptr<ResultSet> RenderResultProcessor::renderGeoInSitu(
 #endif
 
   int64_t render_time_ms = timer_stop(clock_begin);
+  auto row_set_mem_owner = executor.getRowSetMemoryOwner();
   return std::make_shared<ResultSet>(
-      0, render_time_ms, executor.getRowSetMemoryOwner()->cloneStrDictDataOnly());
+      0,
+      render_time_ms,
+      row_set_mem_owner ? row_set_mem_owner->cloneStrDictDataOnly() : nullptr);
 }
 #endif  // HAVE_CUDA
 

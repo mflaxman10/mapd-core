@@ -341,7 +341,6 @@ void setRenderDataEntry(RenderDataQueryResult& render_data,
 StringDictionaryProxy* getStringDictProxyForRendering(
     const std::string& dict_enc_str_col,
     const Executor& executor,
-    const std::shared_ptr<RowSetMemoryOwner>& exec_row_set_mem_owner,
     const QueryDataLayout* query_data_layout,
     const ResultSet* results) {
   CHECK(query_data_layout);
@@ -365,7 +364,7 @@ StringDictionaryProxy* getStringDictProxyForRendering(
   }
 
   if (!row_set_mem_owner_to_use) {
-    row_set_mem_owner_to_use = exec_row_set_mem_owner;
+    row_set_mem_owner_to_use = executor.getRowSetMemoryOwner();
   }
 
   if (!row_set_mem_owner_to_use) {
@@ -3938,8 +3937,8 @@ std::vector<int32_t> RenderResultProcessor::getStringIds(
     return {};
   }
 
-  auto sdp = getStringDictProxyForRendering(
-      col_name, executor, executor.getRowSetMemoryOwner(), query_data_layout, results);
+  auto sdp =
+      getStringDictProxyForRendering(col_name, executor, query_data_layout, results);
 
   int32_t stringId;
   std::vector<int32_t> stringIds;
@@ -3971,8 +3970,8 @@ std::vector<std::string> RenderResultProcessor::getStringsFromIds(
     return {};
   }
 
-  auto sdp = getStringDictProxyForRendering(
-      col_name, executor, executor.getRowSetMemoryOwner(), query_data_layout, results);
+  auto sdp =
+      getStringDictProxyForRendering(col_name, executor, query_data_layout, results);
 
   std::vector<std::string> stringvals;
   for (const auto& id : ids) {

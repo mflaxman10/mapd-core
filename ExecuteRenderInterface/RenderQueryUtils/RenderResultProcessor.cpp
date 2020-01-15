@@ -2406,7 +2406,7 @@ class PolyResultBufferInfo {
       const std::unordered_set<int>& ssbo_col_idxs,
       const std::vector<TargetMetaInfo>& result_targets,
       const size_t entry_idx,
-      const bool add_rowid) {
+      const int rowid_column_idx) {
     // add the additional column data from the row to the QOB
     auto& target_values = poly_row.getTargetValuesRef();
     QueryOutputBufferDataVisitor visitor(row_data_ptr + qob_geo_stride);
@@ -2422,10 +2422,17 @@ class PolyResultBufferInfo {
             col_target.get_type_info().get_type_name());
       }
 
-      ::boost::apply_visitor(visitor, *scalar_tv);
+      if (col_idx == rowid_column_idx) {
+        // For all non-insitu queries, we need to replace any explicit rowids in the query
+        // with the entry index of the results for proper hit-testing
+        ScalarTargetValue new_rowid_value{static_cast<int64_t>(entry_idx)};
+        ::boost::apply_visitor(visitor, new_rowid_value);
+      } else {
+        ::boost::apply_visitor(visitor, *scalar_tv);
+      }
     }
 
-    if (add_rowid) {
+    if (rowid_column_idx < 0) {
       auto rowid_ptr = reinterpret_cast<int64_t*>(visitor.curr_data_ptr);
       *rowid_ptr = static_cast<int64_t>(entry_idx);
     }
@@ -2487,7 +2494,7 @@ class PolyResultBufferInfo {
       const std::vector<std::unique_ptr<PolyPtrVisitor>>& poly_row_data,
       const std::unordered_set<int>& ssbo_col_idxs,
       const std::vector<TargetMetaInfo>& result_targets,
-      const bool add_rowid) {
+      const int rowid_idx) {
     if (!all_data.size()) {
       // empty data on this gpu, so early out.
       return;
@@ -2518,7 +2525,7 @@ class PolyResultBufferInfo {
         applyNumRings(row_data_ptr, poly_row);
         applyRenderGroup(row_data_ptr, poly_row);
         applyResultSetColumns(
-            row_data_ptr, poly_row, ssbo_col_idxs, result_targets, entry_idx, add_rowid);
+            row_data_ptr, poly_row, ssbo_col_idxs, result_targets, entry_idx, rowid_idx);
 
         // Apply bounds only to the buffers. Coords/rings are already on the device.
         applyBoundsData(buffer_ptrs.bounds, poly_row, bounds_idx);
@@ -2545,7 +2552,7 @@ class PolyResultBufferInfo {
         applyRenderGroup(row_data_ptr, poly_row);
 
         applyResultSetColumns(
-            row_data_ptr, poly_row, ssbo_col_idxs, result_targets, entry_idx, add_rowid);
+            row_data_ptr, poly_row, ssbo_col_idxs, result_targets, entry_idx, rowid_idx);
 
         // apply bounds, coords, and rings to the buffers.
         applyBoundsData(buffer_ptrs.bounds, poly_row, bounds_idx);
@@ -3145,7 +3152,7 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
               auto itr = gpu_idx_to_poly_data_map.find(thread_state->gpu_idx);
               CHECK(itr != gpu_idx_to_poly_data_map.end());
               itr->second.applyThreadStateData(
-                  *thread_state, poly_row_data, ssbo_col_idxs, result_targets, add_rowid);
+                  *thread_state, poly_row_data, ssbo_col_idxs, result_targets, rowid_idx);
             });
 
         // now bus the built data buffers to the gpu. From there, we'll build out the poly

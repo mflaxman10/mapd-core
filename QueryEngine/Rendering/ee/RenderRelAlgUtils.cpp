@@ -287,9 +287,10 @@ void inject_rowid_into_RA(std::vector<std::shared_ptr<RelAlgNode>>& nodes) {
  * @param render_opts The render query options.
  */
 void alterRAForRender(std::vector<std::shared_ptr<RelAlgNode>>& nodes,
-                      const RenderQueryOptions& render_opts) {
+                      const RenderInfo& render_info) {
 #ifdef HAVE_RENDERING
-  if (!render_opts.shouldAlterRA()) {
+  const auto& render_opts = render_info.getRenderQueryOpts();
+  if (!render_info.isPotentialInSituRender() || !render_opts.shouldAlterRA()) {
     return;
   }
 

@@ -1,6 +1,3 @@
-#include "Catalog/ColumnDescriptor.h"
-#include "QueryEngine/Descriptors/RowSetMemoryOwner.h"
-#include "QueryEngine/TargetMetaInfo.h"
 #pragma once
 
 #include <memory>
@@ -18,7 +15,6 @@ struct TableDescriptor;
 
 class TargetMetaInfo;
 class ResultSet;
-class RowSetMemoryOwner;
 
 namespace QueryRenderer {
 

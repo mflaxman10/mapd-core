@@ -9,6 +9,8 @@
  */
 #pragma once
 
+#include <mutex>
+
 #include "QueryRenderer/Interface/AggDataTypes.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 #include "QueryRenderer/Interface/RenderRequestInfo.h"

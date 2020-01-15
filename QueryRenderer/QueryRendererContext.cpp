@@ -409,12 +409,6 @@ void QueryRendererContext::unsetQueryExecutionParams() {
   node_index_ = -1;
 
   releaseLineOrPolyBuffers();
-
-  // TODO(croot): We could add a method to RowSetMemoryOwner to clear out everything
-  // but the data needed for string dictionary proxies and clear out that data
-  // here. RowSetMemoryOwner objects are being held onto by BaseQueryDataTableSQLJSON
-  // objects to handle dictionary string id lookups later on, so there's no need
-  // for the other data anymore
 }
 
 void QueryRendererContext::releaseLineOrPolyBuffers() {

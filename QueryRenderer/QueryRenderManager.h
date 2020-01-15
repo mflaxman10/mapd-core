@@ -13,7 +13,6 @@
 #include "QueryRenderer/Types.h"
 
 class LeafAggregator;
-class RowSetMemoryOwner;
 
 namespace QueryRenderer {
 

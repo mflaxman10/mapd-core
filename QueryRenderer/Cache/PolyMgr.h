@@ -11,7 +11,6 @@
 #include "Shared/ShapeDrawData.h"
 
 class ResultSet;
-class RowSetMemoryOwner;
 
 namespace CudaMgr_Namespace {
 class CudaMgr;
@@ -59,7 +58,6 @@ class PolyMgr : boost::noncopyable {
   void createPolyTableCache(const std::string& poly_table_name,
                             const std::string& query_str,
                             const std::shared_ptr<ResultSet>& query_results,
-                            const std::shared_ptr<RowSetMemoryOwner>& row_set_mem_owner,
                             const bool could_run_insitu,
                             const size_t gpu_index,
                             const PolyTableByteData& init_table_data,
@@ -68,7 +66,6 @@ class PolyMgr : boost::noncopyable {
   void updatePolyTableCache(const std::string& poly_table_name,
                             const std::string& query_str,
                             const std::shared_ptr<ResultSet>& query_results,
-                            const std::shared_ptr<RowSetMemoryOwner>& row_set_mem_owner,
                             const bool could_run_insitu,
                             const size_t gpu_index,
                             const PolyTableByteData& init_table_data,

@@ -88,14 +88,12 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
                              const std::string& polyTableName,
                              const std::string& sqlQueryStr,
                              const std::shared_ptr<ResultSet>& resultPtr,
-                             const std::shared_ptr<RowSetMemoryOwner>& rowSetMemOwnerPtr,
                              const bool couldRunInSitu)
       : BaseQueryPolyDataTable(QueryDataTableType::SQLQUERY)
       , global_context_(globalContext)
       , _polyTableName(polyTableName)
       , _sqlQueryStr(sqlQueryStr)
       , _resultRows(resultPtr)
-      , _rowSetMemOwner(rowSetMemOwnerPtr)
       , _couldRunInSitu(couldRunInSitu) {}
 
   ~SqlQueryPolyDataTableCache() override {}
@@ -122,9 +120,6 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
         {_cachedVboQueryDataLayoutPtr, _cachedSsboQueryDataLayoutPtr});
   }
   const std::shared_ptr<ResultSet> getResultSet() const { return _resultRows; }
-  const std::shared_ptr<RowSetMemoryOwner> getRowSetMemOwner() const {
-    return _rowSetMemOwner;
-  }
   bool couldRunInSitu() const { return _couldRunInSitu; }
 
   void unsetVboLayout() { _cachedVboQueryDataLayoutPtr = nullptr; }
@@ -140,7 +135,6 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
   std::string _polyTableName;
   std::string _sqlQueryStr;
   std::shared_ptr<ResultSet> _resultRows;
-  std::shared_ptr<RowSetMemoryOwner> _rowSetMemOwner;
   const bool _couldRunInSitu;
 
   bool _initGpuResources(const GlobalRenderContext& globalContext) final;

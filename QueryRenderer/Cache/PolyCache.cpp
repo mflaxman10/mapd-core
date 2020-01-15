@@ -361,17 +361,15 @@ void UpdateBufferCache<QueryResultVertexBuffer>::release() {
 
 }  // namespace
 
-void SqlPolyQueryCacheMap::updateCache(
-    const GpuId gpuId,
-    const std::string& polyTableName,
-    const std::string& queryStr,
-    const std::shared_ptr<ResultSet>& resultPtr,
-    const std::shared_ptr<RowSetMemoryOwner>& rowSetMemOwnerPtr,
-    const bool couldRunInSitu,
-    const PolyTableByteData& initTableData,
-    const QueryDataLayoutShPtr& vertLayoutPtr,
-    const QueryDataLayoutShPtr& ssboLayoutPtr,
-    const bool useLegacyCache) {
+void SqlPolyQueryCacheMap::updateCache(const GpuId gpuId,
+                                       const std::string& polyTableName,
+                                       const std::string& queryStr,
+                                       const std::shared_ptr<ResultSet>& resultPtr,
+                                       const bool couldRunInSitu,
+                                       const PolyTableByteData& initTableData,
+                                       const QueryDataLayoutShPtr& vertLayoutPtr,
+                                       const QueryDataLayoutShPtr& ssboLayoutPtr,
+                                       const bool useLegacyCache) {
   auto gpu_itr = poly_caches_.find(gpuId);
   CHECK(gpu_itr != poly_caches_.end());
   auto& gpu_data = gpu_itr->second;
@@ -428,13 +426,9 @@ void SqlPolyQueryCacheMap::updateCache(
     auto insert_rtn = poly_table_map_.insert(*(poly_emplace_itr.first));
     CHECK(insert_rtn.second);
     poly_cache = (*(poly_emplace_itr.first)).get();
-    auto sql_emplace_itr = poly_cache->sql_cache_map.emplace(
-        std::make_shared<SqlQueryPolyDataTableCache>(global_context_,
-                                                     polyTableName,
-                                                     queryStr,
-                                                     resultPtr,
-                                                     rowSetMemOwnerPtr,
-                                                     couldRunInSitu));
+    auto sql_emplace_itr =
+        poly_cache->sql_cache_map.emplace(std::make_shared<SqlQueryPolyDataTableCache>(
+            global_context_, polyTableName, queryStr, resultPtr, couldRunInSitu));
     CHECK(sql_emplace_itr.second);
     sql_itr = sql_emplace_itr.first;
 
@@ -490,13 +484,8 @@ void SqlPolyQueryCacheMap::updateCache(
                   << total_num_bytes << " bytes)";
       }
 
-      auto sql_emplace_itr =
-          sqlmap->emplace(std::make_shared<SqlQueryPolyDataTableCache>(global_context_,
-                                                                       polyTableName,
-                                                                       queryStr,
-                                                                       resultPtr,
-                                                                       rowSetMemOwnerPtr,
-                                                                       couldRunInSitu));
+      auto sql_emplace_itr = sqlmap->emplace(std::make_shared<SqlQueryPolyDataTableCache>(
+          global_context_, polyTableName, queryStr, resultPtr, couldRunInSitu));
       CHECK(sql_emplace_itr.second);
       sql_itr = sql_emplace_itr.first;
 

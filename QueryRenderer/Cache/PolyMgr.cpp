@@ -181,16 +181,14 @@ PolyTableLayoutInfo PolyMgr::getPolyTableCacheLayoutInfo(
                                                                        query_str);
 }
 
-void PolyMgr::createPolyTableCache(
-    const std::string& poly_table_name,
-    const std::string& query_str,
-    const std::shared_ptr<ResultSet>& query_results,
-    const std::shared_ptr<RowSetMemoryOwner>& row_set_mem_owner,
-    const bool could_run_insitu,
-    const size_t gpu_index,
-    const PolyTableByteData& init_table_data,
-    const QueryDataLayoutShPtr& vert_layout,
-    const bool use_legacy_cache) {
+void PolyMgr::createPolyTableCache(const std::string& poly_table_name,
+                                   const std::string& query_str,
+                                   const std::shared_ptr<ResultSet>& query_results,
+                                   const bool could_run_insitu,
+                                   const size_t gpu_index,
+                                   const PolyTableByteData& init_table_data,
+                                   const QueryDataLayoutShPtr& vert_layout,
+                                   const bool use_legacy_cache) {
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> poly_lock(poly_mutex_);
 
@@ -212,7 +210,6 @@ void PolyMgr::createPolyTableCache(
                                                         poly_table_name,
                                                         query_str,
                                                         query_results,
-                                                        row_set_mem_owner,
                                                         could_run_insitu,
                                                         init_table_data,
                                                         vert_layout,
@@ -225,16 +222,14 @@ void PolyMgr::createPolyTableCache(
   });
 }
 
-void PolyMgr::updatePolyTableCache(
-    const std::string& poly_table_name,
-    const std::string& query_str,
-    const std::shared_ptr<ResultSet>& query_results,
-    const std::shared_ptr<RowSetMemoryOwner>& row_set_mem_owner,
-    const bool could_run_insitu,
-    const size_t gpu_index,
-    const PolyTableByteData& init_table_data,
-    const QueryDataLayoutShPtr& vert_layout,
-    const bool use_legacy_cache) {
+void PolyMgr::updatePolyTableCache(const std::string& poly_table_name,
+                                   const std::string& query_str,
+                                   const std::shared_ptr<ResultSet>& query_results,
+                                   const bool could_run_insitu,
+                                   const size_t gpu_index,
+                                   const PolyTableByteData& init_table_data,
+                                   const QueryDataLayoutShPtr& vert_layout,
+                                   const bool use_legacy_cache) {
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> poly_lock(poly_mutex_);
 
@@ -254,7 +249,6 @@ void PolyMgr::updatePolyTableCache(
                                                         poly_table_name,
                                                         query_str,
                                                         query_results,
-                                                        row_set_mem_owner,
                                                         could_run_insitu,
                                                         init_table_data,
                                                         vert_layout,

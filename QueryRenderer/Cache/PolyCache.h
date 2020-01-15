@@ -28,7 +28,6 @@ class SqlPolyQueryCacheMap {
                    const std::string& polyTableName,
                    const std::string& queryStr,
                    const std::shared_ptr<ResultSet>& resultPtr,
-                   const std::shared_ptr<RowSetMemoryOwner>& rowSetMemOwnerPtr,
                    const bool couldRunInSitu,
                    const PolyTableByteData& initTableData,
                    const QueryDataLayoutShPtr& vertLayoutPtr,

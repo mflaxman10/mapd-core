@@ -787,14 +787,13 @@ BaseQueryPolyDataTable::PerGpuData& SqlQueryPolyDataTableCache::setUsedGpu(
 void SqlQueryPolyDataTableCache::clear() {
   _perGpuData.clear();
   _resultRows.reset();
-  _rowSetMemOwner.reset();
   _cachedVboQueryDataLayoutPtr.reset();
   _cachedSsboQueryDataLayoutPtr.reset();
 }
 
 bool SqlQueryPolyDataTableCache::isCleared() const {
-  return !_perGpuData.size() && !_resultRows && !_rowSetMemOwner &&
-         !_cachedVboQueryDataLayoutPtr && !_cachedSsboQueryDataLayoutPtr;
+  return !_perGpuData.size() && !_resultRows && !_cachedVboQueryDataLayoutPtr &&
+         !_cachedSsboQueryDataLayoutPtr;
 }
 
 #ifdef HAVE_CUDA

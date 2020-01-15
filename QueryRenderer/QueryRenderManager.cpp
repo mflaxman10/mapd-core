@@ -630,8 +630,8 @@ PngData QueryRenderManager::compositeRenderDataToPng(
           bool do_hit_test = false;
           bool do_depth_test = false;
           for (auto& renderData : buffers) {
-            for (auto& itr : renderData.passData) {
-              if (itr.second.rowIdsA.size()) {
+            for (auto& itr : renderData.raw_pass_data) {
+              if (itr.second.rowids_a.size()) {
                 do_hit_test = true;
                 break;
               }

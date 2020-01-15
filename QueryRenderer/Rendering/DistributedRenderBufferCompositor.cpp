@@ -7,6 +7,7 @@
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/Types.h"
+#include "QueryRenderer/Interface/Distributed/RawRenderPassData.h"
 #include "QueryRenderer/Marks/BaseMark.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
@@ -162,8 +163,19 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
     const int layerIdx) {
   auto width = startDataItr->width;
   auto height = startDataItr->height;
-  auto accumData = startAccumPassData.getUncompressedAccumData(width, height);
-  auto depth = accumData.size() / (width * height);
+
+  // need to find the max depth of all the layers contributing to this accumulation
+  // to properly set the size of the texture array
+  std::vector<const RawPassData*> all_accum_layers;
+  int32_t max_depth{0};
+  for (auto itr = startDataItr; itr != endDataItr; itr++) {
+    auto passItr = itr->raw_pass_data.find(layerIdx);
+    if (passItr == itr->raw_pass_data.end() || passItr->second.isEmpty()) {
+      continue;
+    }
+    all_accum_layers.push_back(&passItr->second);
+    max_depth = std::max(max_depth, all_accum_layers.back()->accum_depth);
+  }
 
   auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
   if (!_accumulationCpTextureArray) {
@@ -173,29 +185,23 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
         ResourceTrackingString("DistributedRenderBufferCompositor AccumCp"),
         width,
         height,
-        depth,
+        max_depth,
         PixelFormat::kR32UI);
     _accumulationTextureArray = rsrcMgr.createTexture2dArray(
         ResourceTrackingString("DistributedRenderBufferCompositor Accum"),
         width,
         height,
-        depth,
+        max_depth,
         PixelFormat::kR32UI);
   } else {
-    if (static_cast<size_t>(width) > _accumulationCpTextureArray->getWidth() ||
-        static_cast<size_t>(height) > _accumulationCpTextureArray->getHeight()) {
-      _accumulationCpTextureArray->resize(width, height);
-      _accumulationTextureArray->resize(width, height);
-    }
-
-    if (depth != _accumulationCpTextureArray->getDepth()) {
-      _accumulationCpTextureArray->resize(depth);
-      _accumulationTextureArray->resize(depth);
+    if (static_cast<uint32_t>(width) > _accumulationCpTextureArray->getWidth() ||
+        static_cast<uint32_t>(height) > _accumulationCpTextureArray->getHeight() ||
+        static_cast<uint32_t>(max_depth) != _accumulationCpTextureArray->getDepth()) {
+      _accumulationCpTextureArray->resize(width, height, max_depth);
+      _accumulationTextureArray->resize(width, height, max_depth);
     }
   }
 
-  _accumulationCpTextureArray->setPixels(
-      width, height, depth, PixelFormat::kR32UI, &accumData[0]);
   _accumulationTextureArray->clear(PixelFormat::kR32UI, nullptr);
 
   // deactivate writing to the id/depth buffers - do that by disabling hit/depth
@@ -227,21 +233,18 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
                                             _accumulationCpTextureArray);
   _accumulatorMaterial->setImageLoadStoreAttribute("inTxPixelCounter",
                                                    _accumulationTextureArray);
-  _accumulatorMaterial->setUniformAttribute("numAccumTextures",
-                                            static_cast<int32_t>(depth));
 
   glContext->setViewport(0, 0, width, height);
 
-  glContext->drawFullscreenQuad();
-
-  for (auto itr = startDataItr + 1; itr != endDataItr; itr++) {
-    auto passItr = itr->passData.find(layerIdx);
-    if (passItr == itr->passData.end() || passItr->second.isEmpty()) {
-      continue;
-    }
-    auto passAccumData = passItr->second.getUncompressedAccumData(width, height);
+  for (const auto& accum_layer_ptr : all_accum_layers) {
+    _accumulatorMaterial->setUniformAttribute(
+        "numAccumTextures", static_cast<int32_t>(accum_layer_ptr->accum_depth));
     _accumulationCpTextureArray->setPixels(
-        width, height, depth, PixelFormat::kR32UI, &passAccumData[0]);
+        width,
+        height,
+        accum_layer_ptr->accum_depth,
+        PixelFormat::kR32UI,
+        accum_layer_ptr->getUncompressedAccumData(width, height).data());
     glContext->drawFullscreenQuad();
   }
 }
@@ -256,7 +259,7 @@ void DistributedRenderBufferCompositor::render(
 
   bool doHitTest = false;
   bool doDepthTest = false;
-  int width = 0, height = 0;
+  int32_t width = 0, height = 0;
 
   std::array<int, 2> passIdxRange = {std::numeric_limits<int>::max(), -1};
   for (auto& bufferData : pixelData) {
@@ -264,12 +267,14 @@ void DistributedRenderBufferCompositor::render(
       width = bufferData.width;
       height = bufferData.height;
 
-      passIdxRange[0] = std::min(passIdxRange[0], bufferData.passData.begin()->first);
-      passIdxRange[1] = std::max(passIdxRange[1], bufferData.passData.rbegin()->first);
+      passIdxRange[0] =
+          std::min(passIdxRange[0], bufferData.raw_pass_data.begin()->first);
+      passIdxRange[1] =
+          std::max(passIdxRange[1], bufferData.raw_pass_data.rbegin()->first);
 
       if (!doHitTest) {
-        for (auto& passDataItr : bufferData.passData) {
-          if (!passDataItr.second.isEmpty() && passDataItr.second.rowIdsA.size()) {
+        for (auto& passDataItr : bufferData.raw_pass_data) {
+          if (!passDataItr.second.isEmpty() && passDataItr.second.rowids_a.size()) {
             doHitTest = true;
             break;
           }
@@ -296,8 +301,8 @@ void DistributedRenderBufferCompositor::render(
     for (auto leafitr = pixelData.begin(); leafitr != pixelData.end(); leafitr++) {
       auto& bufferData = *leafitr;
       if (!bufferData.isEmpty()) {
-        auto itr = bufferData.passData.find(i);
-        if (itr == bufferData.passData.end()) {
+        auto itr = bufferData.raw_pass_data.find(i);
+        if (itr == bufferData.raw_pass_data.end()) {
           continue;
         }
         CHECK(bufferData.width == width && bufferData.height == height);
@@ -337,7 +342,7 @@ void DistributedRenderBufferCompositor::render(
           }
 
           CHECK((!doHitTest ||
-                 (!itr->second.rowIdsA.empty() && !itr->second.tableIds.empty())));
+                 (!itr->second.rowids_a.empty() && !itr->second.table_ids.empty())));
 
           if (!isAccumPass) {
             auto pixels = itr->second.getUncompressedPixels(width, height);

@@ -45,31 +45,32 @@ void convert_raw_pixel_data(TRawPixelData& thrift_raw_pixel_data,
                             const QueryRenderer::RawRenderData& raw_render_data) {
   thrift_raw_pixel_data.width = raw_render_data.width;
   thrift_raw_pixel_data.height = raw_render_data.height;
-  for (auto& passItr : raw_render_data.passData) {
+  for (auto& passItr : raw_render_data.raw_pass_data) {
     TRawRenderPassDataResult thrift_pass_data;
-    thrift_pass_data.num_pixel_channels = passItr.second.numPixelChannels;
-    thrift_pass_data.num_pixel_samples = passItr.second.numPixelSamples;
+    thrift_pass_data.num_pixel_channels = passItr.second.num_pixel_channels;
+    thrift_pass_data.num_pixel_samples = passItr.second.num_pixel_samples;
 
     thrift_pass_data.pixels =
         std::string((char*)&passItr.second.pixels[0],
                     passItr.second.pixels.size() *
                         sizeof(decltype(passItr.second.pixels)::value_type));
     thrift_pass_data.row_ids_A =
-        std::string((char*)&passItr.second.rowIdsA[0],
-                    passItr.second.rowIdsA.size() *
-                        sizeof(decltype(passItr.second.rowIdsA)::value_type));
+        std::string((char*)&passItr.second.rowids_a[0],
+                    passItr.second.rowids_a.size() *
+                        sizeof(decltype(passItr.second.rowids_a)::value_type));
     thrift_pass_data.row_ids_B =
-        std::string((char*)&passItr.second.rowIdsB[0],
-                    passItr.second.rowIdsB.size() *
-                        sizeof(decltype(passItr.second.rowIdsB)::value_type));
+        std::string((char*)&passItr.second.rowids_b[0],
+                    passItr.second.rowids_b.size() *
+                        sizeof(decltype(passItr.second.rowids_b)::value_type));
     thrift_pass_data.table_ids =
-        std::string((char*)&passItr.second.tableIds[0],
-                    passItr.second.tableIds.size() *
-                        sizeof(decltype(passItr.second.tableIds)::value_type));
+        std::string((char*)&passItr.second.table_ids[0],
+                    passItr.second.table_ids.size() *
+                        sizeof(decltype(passItr.second.table_ids)::value_type));
     thrift_pass_data.accum_data =
-        std::string((char*)&passItr.second.accumData[0],
-                    passItr.second.accumData.size() *
-                        sizeof(decltype(passItr.second.accumData)::value_type));
+        std::string((char*)&passItr.second.accum_data[0],
+                    passItr.second.accum_data.size() *
+                        sizeof(decltype(passItr.second.accum_data)::value_type));
+    thrift_pass_data.accum_depth = passItr.second.accum_depth;
 
     thrift_raw_pixel_data.render_pass_map.insert(
         {passItr.first, std::move(thrift_pass_data)});

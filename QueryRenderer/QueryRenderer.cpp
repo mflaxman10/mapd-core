@@ -794,14 +794,14 @@ PngData QueryRenderer::compositeRenderDataToPng(QueryRendererContext& ctx,
 
     // determine max number of pixel samples in the buffers
     // and validate that all buffers with pixel data (those
-    // where numPixelChannels > 0) have the same numPixelSamples
+    // where num_pixel_channels > 0) have the same num_pixel_samples
     int max_num_pixel_samples = 0;
     int last_num_pixel_samples = -1;
     for (const auto& buffer : buffers) {
-      for (const auto& pass_data : buffer.passData) {
-        const auto& this_num_pixel_channels = pass_data.second.numPixelChannels;
+      for (const auto& pass_data : buffer.raw_pass_data) {
+        const auto& this_num_pixel_channels = pass_data.second.num_pixel_channels;
         if (this_num_pixel_channels > 0) {
-          const auto& this_num_pixel_samples = pass_data.second.numPixelSamples;
+          const auto& this_num_pixel_samples = pass_data.second.num_pixel_samples;
           max_num_pixel_samples = std::max(max_num_pixel_samples, this_num_pixel_samples);
           if (last_num_pixel_samples < 0) {
             last_num_pixel_samples = this_num_pixel_samples;

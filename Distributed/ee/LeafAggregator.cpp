@@ -725,6 +725,7 @@ QueryRenderer::RawRenderData unserialize_raw_render_data(
       rtn_render_data.addCompressedAccumulationRenderPass(pass_itr.first,
                                                           thrift_raw_pixel_data.width,
                                                           thrift_raw_pixel_data.height,
+                                                          pass_itr.second.accum_depth,
                                                           std::move(accumData),
                                                           std::move(rowIdsA),
                                                           std::move(rowIdsB),

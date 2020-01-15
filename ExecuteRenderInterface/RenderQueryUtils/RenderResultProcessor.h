@@ -62,22 +62,19 @@ struct RenderResultProcessor {
       const std::string& line_table_name);
 #endif
 
-  static std::vector<int32_t> getStringIds(
-      const Executor& executor,
-      const std::string& col_name,
-      const std::vector<std::string>& col_vals,
-      const QueryDataLayout* query_data_layout,
-      const ResultSet* results,
-      const std::shared_ptr<RowSetMemoryOwner>& row_set_mem_owner,
-      const bool warn = false);
+  static std::vector<int32_t> getStringIds(const Executor& executor,
+                                           const std::string& col_name,
+                                           const std::vector<std::string>& col_vals,
+                                           const QueryDataLayout* query_data_layout,
+                                           const ResultSet* results,
+                                           const bool warn = false);
 
   static std::vector<std::string> getStringsFromIds(
       const Executor& executor,
       const std::string& col_name,
       const std::vector<int32_t>& ids,
       const QueryDataLayout* query_data_layout,
-      const ResultSet* results,
-      const std::shared_ptr<RowSetMemoryOwner>& row_set_mem_owner);
+      const ResultSet* results);
 };
 
 }  // namespace QueryRenderer

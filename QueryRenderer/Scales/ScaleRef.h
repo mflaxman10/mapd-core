@@ -497,13 +497,8 @@ class ScaleRef : public BaseScaleRef {
 
       // get dict-encoded string ids from the render query runner
       std::vector<DomainType>& coercedVec = _coercedDomainData->getVectorDataRef();
-      auto stringIds =
-          render_query_runner->getStringIds(colName,
-                                            vec,
-                                            queryDataLayoutPtr.get(),
-                                            sqlDataTable->getResultRows(),
-                                            sqlDataTable->getRowSetMemoryOwner(),
-                                            true);
+      auto stringIds = render_query_runner->getStringIds(
+          colName, vec, queryDataLayoutPtr.get(), sqlDataTable->getResultRows(), true);
       CHECK(vec.size() == stringIds.size() && vec.size() == coercedVec.size());
       for (size_t i = 0; i < stringIds.size(); ++i) {
         coercedVec[i] = static_cast<DomainType>(stringIds[i]);
@@ -513,12 +508,10 @@ class ScaleRef : public BaseScaleRef {
     if (pctAccumData) {
       CHECK(pctAccumData->getType() == QueryDataType::STRING);
       const auto newType = TypeToQueryDataTypeSelector<DomainType>::getQueryDataType();
-      auto stringIds =
-          render_query_runner->getStringIds(colName,
-                                            {pctAccumData->getStringVal()},
-                                            queryDataLayoutPtr.get(),
-                                            sqlDataTable->getResultRows(),
-                                            sqlDataTable->getRowSetMemoryOwner());
+      auto stringIds = render_query_runner->getStringIds(colName,
+                                                         {pctAccumData->getStringVal()},
+                                                         queryDataLayoutPtr.get(),
+                                                         sqlDataTable->getResultRows());
       pctAccumData->set(newType, static_cast<DomainType>(stringIds[0]));
     }
   }

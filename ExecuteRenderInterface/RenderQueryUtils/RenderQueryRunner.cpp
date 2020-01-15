@@ -165,25 +165,18 @@ std::vector<int32_t> RenderQueryRunner::getStringIds(
     const std::vector<std::string>& col_vals,
     const QueryDataLayout* query_data_layout,
     const ResultSet* results,
-    const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner,
     const bool warn) const {
-  return RenderResultProcessor::getStringIds(*executor_,
-                                             col_name,
-                                             col_vals,
-                                             query_data_layout,
-                                             results,
-                                             row_set_mem_owner,
-                                             warn);
+  return RenderResultProcessor::getStringIds(
+      *executor_, col_name, col_vals, query_data_layout, results, warn);
 }
 
 std::vector<std::string> RenderQueryRunner::getStringsFromIds(
     const std::string& col_name,
     const std::vector<int32_t>& ids,
     const QueryDataLayout* query_data_layout,
-    const ResultSet* results,
-    const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner) const {
+    const ResultSet* results) const {
   return RenderResultProcessor::getStringsFromIds(
-      *executor_, col_name, ids, query_data_layout, results, row_set_mem_owner);
+      *executor_, col_name, ids, query_data_layout, results);
 }
 
 ExecutionResult RenderQueryRunner::validateQuery(

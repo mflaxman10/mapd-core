@@ -1485,7 +1485,6 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
         // now make sure the non-in-situ result set cache is up to date and we're
         // pointing to the right one.
         _resultRows = _sqlCache->getResultSet();
-        _rowSetMemOwner = _sqlCache->getRowSetMemOwner();
         if (_resultRows) {
           // non-in-situ data, update cache
           BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(

@@ -141,14 +141,11 @@ void BaseQueryDataTableSQLJSON::_clearQueryCache() {
   _queryCachePtr = nullptr;
 }
 
-void BaseQueryDataTableSQLJSON::_clear(const bool clear_row_set_mem_owner) {
+void BaseQueryDataTableSQLJSON::_clear() {
   CHECK(_allTableInfo);
   _allTableInfo->clear();
   _clearQueryCache();
   _resultRows = nullptr;
-  if (clear_row_set_mem_owner) {
-    _rowSetMemOwner = nullptr;
-  }
   _query_was_in_situ = false;
 }
 
@@ -230,41 +227,34 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
                                            origSsboLayout.get(),
                                            _ssboQueryDataLayoutPtr.get());
 
-      _rowSetMemOwner = render_execute_info.row_set_mem_owner;
-      if (render_execute_info.result_rows) {
-        auto& table_info = render_execute_info.referenced_tables;
-        CHECK(table_info.phys_tables.size() > 0);
-        CHECK(_allTableInfo);
-        LOG_IF(WARNING,
-               !_allTableInfo->phys_tables.empty() &&
-                   _allTableInfo->phys_tables[0].table_name !=
-                       table_info.phys_tables[0].table_name)
-            << "The primary table to render \"" << table_info.phys_tables[0].table_name
-            << "\" does not match the dbTableName json attribute: "
-            << _allTableInfo->phys_tables[0].table_name
-            << ". Using the table referenced in the query.";
-        _allTableInfo =
-            std::make_shared<SQLSelectedTableContainer>(std::move(table_info));
+      CHECK(render_execute_info.result_rows);
+      auto& table_info = render_execute_info.referenced_tables;
+      CHECK(table_info.phys_tables.size() > 0);
+      CHECK(_allTableInfo);
+      LOG_IF(WARNING,
+             !_allTableInfo->phys_tables.empty() &&
+                 _allTableInfo->phys_tables[0].table_name !=
+                     table_info.phys_tables[0].table_name)
+          << "The primary table to render \"" << table_info.phys_tables[0].table_name
+          << "\" does not match the dbTableName json attribute: "
+          << _allTableInfo->phys_tables[0].table_name
+          << ". Using the table referenced in the query.";
+      _allTableInfo = std::make_shared<SQLSelectedTableContainer>(std::move(table_info));
 
-        _resultRows = render_execute_info.result_rows;
+      _resultRows = render_execute_info.result_rows;
 
-        // always adding query execution info to hit-test cache as the target_entries may
-        // be used when resolving a positive hit-test
-        _addNonInSituResultsToHitTestCache(
-            _resultRows,
-            sqlQueryToUse,
-            std::move(render_execute_info.target_entries),
-            _allTableInfo,
-            render_execute_info.in_situ_data || render_execute_info.could_run_insitu);
+      // always adding query execution info to hit-test cache as the target_entries may
+      // be used when resolving a positive hit-test
+      _addNonInSituResultsToHitTestCache(
+          _resultRows,
+          sqlQueryToUse,
+          std::move(render_execute_info.target_entries),
+          _allTableInfo,
+          render_execute_info.in_situ_data || render_execute_info.could_run_insitu);
 
-        return true;
-      } else {
-        _clear(false);  // don't clear row_set_mem_owner here. We could use it for string
-                        // id lookups later on even if there is not result_rows
-      }
+      return true;
     }
   } else {
-    _clear(true);  // clear the row_set_mem_owner here.
     _vboQueryDataLayoutPtr.reset();
     _ssboQueryDataLayoutPtr.reset();
   }

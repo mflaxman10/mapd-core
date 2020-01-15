@@ -133,9 +133,6 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
   ::GfxDriver::BufferLayoutShPtr getVboGLBufferLayout() const;
   ::GfxDriver::BufferLayoutShPtr getSsboGLBufferLayout() const;
   const ResultSet* getResultRows() const { return _resultRows.get(); }
-  const std::shared_ptr<RowSetMemoryOwner> getRowSetMemoryOwner() const {
-    return _rowSetMemOwner;
-  }
 
   inline bool couldRunInSitu() const { return _query_could_run_in_situ; }
 
@@ -163,14 +160,13 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
   RenderQuerySpecialtyType _renderQueryType;
 
   std::shared_ptr<ResultSet> _resultRows;
-  std::shared_ptr<RowSetMemoryOwner> _rowSetMemOwner;
 
   bool _query_was_in_situ;
   bool _query_could_run_in_situ;
   QDTLayoutChangedFlags _layoutChangedFlags;
 
  private:
-  void _clear(const bool clear_row_set_mem_owner);
+  void _clear();
   void _clearQueryCache();
   void _compareLayoutsAndUpdateChangedFlags(
       const QDTLayoutChangedFlags layout_change_type,

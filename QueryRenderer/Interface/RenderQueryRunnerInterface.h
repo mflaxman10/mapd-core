@@ -35,20 +35,17 @@ class RenderQueryRunnerInterface : public boost::noncopyable {
                                               const RenderQuerySpecialtyType,
                                               bool) = 0;
 
-  virtual std::vector<int32_t> getStringIds(
-      const std::string& col_name,
-      const std::vector<std::string>& col_vals,
-      const QueryDataLayout* query_data_layout,
-      const ResultSet* results,
-      const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner,
-      const bool warn = false) const = 0;
+  virtual std::vector<int32_t> getStringIds(const std::string& col_name,
+                                            const std::vector<std::string>& col_vals,
+                                            const QueryDataLayout* query_data_layout,
+                                            const ResultSet* results,
+                                            const bool warn = false) const = 0;
 
   virtual std::vector<std::string> getStringsFromIds(
       const std::string& col_name,
       const std::vector<int32_t>& ids,
       const QueryDataLayout* query_data_layout,
-      const ResultSet* results,
-      const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner) const = 0;
+      const ResultSet* results) const = 0;
 };
 
 using RenderQueryRunnerUqPtr = std::unique_ptr<RenderQueryRunnerInterface>;

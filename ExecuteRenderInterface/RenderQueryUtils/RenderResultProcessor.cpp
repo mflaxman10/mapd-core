@@ -343,8 +343,7 @@ StringDictionaryProxy* getStringDictProxyForRendering(
     const Executor& executor,
     const std::shared_ptr<RowSetMemoryOwner>& exec_row_set_mem_owner,
     const QueryDataLayout* query_data_layout,
-    const ResultSet* results,
-    const std::shared_ptr<RowSetMemoryOwner>& input_row_set_mem_owner) {
+    const ResultSet* results) {
   CHECK(query_data_layout);
   if (!query_data_layout->isKnownAlias(dict_enc_str_col)) {
     throw std::runtime_error("Cannot find the column alias \"" + dict_enc_str_col +
@@ -367,10 +366,6 @@ StringDictionaryProxy* getStringDictProxyForRendering(
 
   if (!row_set_mem_owner_to_use) {
     row_set_mem_owner_to_use = exec_row_set_mem_owner;
-  }
-
-  if (!row_set_mem_owner_to_use) {
-    row_set_mem_owner_to_use = input_row_set_mem_owner;
   }
 
   if (!row_set_mem_owner_to_use) {
@@ -409,9 +404,8 @@ inline auto buildLinePolyVboLayout(const QueryDataLayout::LayoutType vertex_layo
 
 }  // namespace
 
-std::shared_ptr<ResultSet> RenderResultProcessor::renderPointsInSitu(
-    const Executor& executor,
-    RenderInfo* render_query_data) {
+RenderResultProcessor::renderPointsInSitu(const Executor& executor,
+                                          RenderInfo* render_query_data) {
   // we should only get here if we have in-situ data ready
   CHECK(render_query_data && render_query_data->hasInSituData());
 
@@ -3974,18 +3968,13 @@ std::vector<int32_t> RenderResultProcessor::getStringIds(
     const std::vector<std::string>& col_vals,
     const QueryDataLayout* query_data_layout,
     const ResultSet* results,
-    const std::shared_ptr<RowSetMemoryOwner>& row_set_mem_owner,
     const bool warn) {
   if (!col_vals.size()) {
     return {};
   }
 
-  auto sdp = getStringDictProxyForRendering(col_name,
-                                            executor,
-                                            executor.getRowSetMemoryOwner(),
-                                            query_data_layout,
-                                            results,
-                                            row_set_mem_owner);
+  auto sdp = getStringDictProxyForRendering(
+      col_name, executor, executor.getRowSetMemoryOwner(), query_data_layout, results);
 
   int32_t stringId;
   std::vector<int32_t> stringIds;
@@ -4012,18 +4001,13 @@ std::vector<std::string> RenderResultProcessor::getStringsFromIds(
     const std::string& col_name,
     const std::vector<int32_t>& ids,
     const QueryDataLayout* query_data_layout,
-    const ResultSet* results,
-    const std::shared_ptr<RowSetMemoryOwner>& row_set_mem_owner) {
+    const ResultSet* results) {
   if (!ids.size()) {
     return {};
   }
 
-  auto sdp = getStringDictProxyForRendering(col_name,
-                                            executor,
-                                            executor.getRowSetMemoryOwner(),
-                                            query_data_layout,
-                                            results,
-                                            row_set_mem_owner);
+  auto sdp = getStringDictProxyForRendering(
+      col_name, executor, executor.getRowSetMemoryOwner(), query_data_layout, results);
 
   std::vector<std::string> stringvals;
   for (const auto& id : ids) {

@@ -63,8 +63,7 @@ RenderQueryExecuteData RenderQueryRunnerLeaf::executeRenderQueryImpl(
                            // attribute to true to bypass the caching of this query for
                            // hit-testing.
         false,
-        false,
-        render_info_.row_set_mem_owner};
+        false};
   }
 
   // When we get to this point we know we're on a leaf, and we know we're about to

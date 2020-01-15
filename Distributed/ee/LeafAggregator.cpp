@@ -570,14 +570,7 @@ AggregatedResult LeafAggregator::execute(
       column_ranges_from_thrift(column_ranges),
       string_dictionary_generations_from_thrift(string_dictionary_generations),
       {});
-  ScopeGuard row_set_holder = [&ra_executor, &executor, &render_info] {
-    if (render_info) {
-      // need to hold onto the RowSetMemOwner for potential
-      // string id lookups during render vega validation
-      render_info->row_set_mem_owner = executor->row_set_mem_owner_;
-    }
-    ra_executor.cleanupPostExecution();
-  };
+  ScopeGuard row_set_holder = [&ra_executor] { ra_executor.cleanupPostExecution(); };
 
   executor->catalog_ = &cat;
   executor->table_generations_ = ra_executor.computeTableGenerations();

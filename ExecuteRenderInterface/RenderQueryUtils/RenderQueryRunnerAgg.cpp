@@ -67,8 +67,7 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeRenderQueryImpl(
                nullptr},
               result.getRows(),
               false,  // set in-situ flag to false
-              true,
-              render_info_.row_set_mem_owner};
+              true};
     }
 
     // TODO(croot): Improve the logic here to determine what's determined an
@@ -79,8 +78,7 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeRenderQueryImpl(
              nullptr},
             result.getRows(),
             true,
-            true,
-            render_info_.row_set_mem_owner};
+            true};
   }
 
   render_info_.setInSituDataIfUnset(false);
@@ -156,8 +154,7 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
            render_info_.getQuerySsboLayout()},
           results,
           render_info_.hasInSituData(),
-          false,  // distributed agg queries can never run in-situ
-          render_info_.row_set_mem_owner};
+          false};  // distributed agg queries can never run in-situ
 }
 
 }  // namespace QueryRenderer

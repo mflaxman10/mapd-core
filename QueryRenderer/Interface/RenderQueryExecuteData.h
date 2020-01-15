@@ -24,7 +24,6 @@ struct RenderQueryExecuteData : public RenderQueryParseData {
   // true if the query could be run in-situ. It could be the case where in_situ_data =
   // false but could_run_insitu = true if the render query was forced to run non-insitu
   const bool could_run_insitu = true;
-  const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner;
 };
 
 }  // namespace QueryRenderer

@@ -137,7 +137,6 @@ void RenderInfo::reset(RenderQueryOptions in_query_opts,
   query_ssbo_layout = nullptr;
   targets.clear();
   table_names.clear();
-  row_set_mem_owner = nullptr;
   disallow_in_situ_only_if_final_ED_is_aggregate =
       in_disallow_in_situ_only_if_final_ED_is_aggregate;
 }

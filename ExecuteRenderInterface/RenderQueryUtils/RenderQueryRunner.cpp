@@ -465,8 +465,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
            render_info_.getQuerySsboLayout()},
           results,
           render_info_.hasInSituData(),
-          could_run_in_situ,
-          render_info_.row_set_mem_owner};
+          could_run_in_situ};
 }
 
 }  // namespace QueryRenderer

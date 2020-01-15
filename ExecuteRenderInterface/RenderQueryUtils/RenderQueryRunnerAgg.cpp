@@ -97,24 +97,26 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
   CHECK(executor_);
   const auto& session_info = render_info_.getSessionInfo();
 
-  const auto clock_begin = timer_start();
+  const auto execution_clock = timer_start();
   const auto exe_result = executeQuery(
       *executor_, render_info_, &leaf_aggregator_, query_ra, render_query_exec_opts_);
-  auto execute_time_ms = timer_stop(clock_begin);
 
   const auto& results = exe_result.getRows();
 
   // reduce execution time by the time spent during queue waiting
-  execute_time_ms -= results->getQueueTime();
+  render_timer.query_execution_time_ms +=
+      timer_stop(execution_clock) - results->getQueueTime();
   render_timer.queue_time_ms += results->getQueueTime();
 
+  // start clock for query result processing
+  auto result_processor_clock = timer_start();
+
   CHECK(!render_info_.hasInSituData());
-  std::shared_ptr<ResultSet> rendered_results;
   switch (render_query_type) {
     case RenderQuerySpecialtyType::POLYS: {
       auto referenced_tables =
           getReferencedTablesPostQueryRun(query_str, render_query_type);
-      rendered_results = RenderResultProcessor::renderPolygonsNonInSitu(
+      RenderResultProcessor::renderPolygonsNonInSitu(
           *executor_,
           render_manager_,
           query_str,
@@ -127,17 +129,17 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
       break;
     }
     case RenderQuerySpecialtyType::LINES:
-      rendered_results = RenderResultProcessor::renderLinesNonInSitu(*executor_,
-                                                                     render_manager_,
-                                                                     query_str,
-                                                                     exe_result,
-                                                                     session_info,
-                                                                     1,
-                                                                     data_loc,
-                                                                     &render_info_);
+      RenderResultProcessor::renderLinesNonInSitu(*executor_,
+                                                  render_manager_,
+                                                  query_str,
+                                                  exe_result,
+                                                  session_info,
+                                                  1,
+                                                  data_loc,
+                                                  &render_info_);
       break;
     case RenderQuerySpecialtyType::NONE:
-      rendered_results = RenderResultProcessor::renderPointsNonInSitu(
+      RenderResultProcessor::renderPointsNonInSitu(
           *executor_, query_str, exe_result, session_info, 1, data_loc, &render_info_);
       break;
     default: {
@@ -145,10 +147,8 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
       break;
     }
   }
-  render_timer.render_time_ms += rendered_results->getRenderTime();
-  render_timer.queue_time_ms += rendered_results->getQueueTime();
 
-  render_timer.query_execution_time_ms += execute_time_ms;
+  render_timer.render_time_ms += timer_stop(result_processor_clock);
 
   return {{render_info_.targets,
            getReferencedTablesPostQueryRun(query_str, render_query_type),

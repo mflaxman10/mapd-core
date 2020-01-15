@@ -404,12 +404,10 @@ inline auto buildLinePolyVboLayout(const QueryDataLayout::LayoutType vertex_layo
 
 }  // namespace
 
-RenderResultProcessor::renderPointsInSitu(const Executor& executor,
-                                          RenderInfo* render_query_data) {
+void RenderResultProcessor::renderPointsInSitu(const Executor& executor,
+                                               RenderInfo* render_query_data) {
   // we should only get here if we have in-situ data ready
   CHECK(render_query_data && render_query_data->hasInSituData());
-
-  auto clock_begin = timer_start();
 
   std::vector<QueryDataLayout::AliasInfo> attr_info;
   attr_info.emplace_back("key", SQLTypeInfo(kBIGINT, true), -1, -1);
@@ -449,13 +447,6 @@ RenderResultProcessor::renderPointsInSitu(const Executor& executor,
     }
   }
   render_query_data->render_allocator_map_ptr->setDataLayout(query_data_layout);
-
-  int64_t render_time_ms = timer_stop(clock_begin);
-  auto row_set_mem_owner = executor.getRowSetMemoryOwner();
-  return std::make_shared<ResultSet>(
-      0,
-      render_time_ms,
-      row_set_mem_owner ? row_set_mem_owner->cloneStrDictDataOnly() : nullptr);
 }
 
 template <typename T>
@@ -642,7 +633,7 @@ void ExecutorProcessAllRows(size_t row_count, std::function<void(const size_t)> 
   }
 }
 
-std::shared_ptr<ResultSet> RenderResultProcessor::renderLinesNonInSitu(
+void RenderResultProcessor::renderLinesNonInSitu(
     const Executor& executor,
     QueryRenderManager& render_manager,
     const std::string& queryStr,
@@ -652,7 +643,6 @@ std::shared_ptr<ResultSet> RenderResultProcessor::renderLinesNonInSitu(
     const JSONLocation* data_loc,
     RenderInfo* render_query_data) {
   CHECK(render_query_data);
-  auto clock_begin = timer_start();
   const auto session_id = session.get_session_id();
 
   // TODO(croot): do something more sophisticated (avail mem, etc.) to determine
@@ -977,9 +967,6 @@ std::shared_ptr<ResultSet> RenderResultProcessor::renderLinesNonInSitu(
 
   render_query_data->setQueryVboLayout(vertLayout);
   render_query_data->setQuerySsboLayout(data_query_result.render_data_layout);
-
-  int64_t render_time_ms = timer_stop(clock_begin);
-  return std::make_shared<ResultSet>(0, render_time_ms, nullptr);
 }
 
 namespace {
@@ -3232,7 +3219,7 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
 }
 }  // namespace
 
-std::shared_ptr<ResultSet> RenderResultProcessor::renderPolygonsNonInSitu(
+void RenderResultProcessor::renderPolygonsNonInSitu(
     const Executor& executor,
     QueryRenderManager& render_manager,
     const std::string& query_str,
@@ -3245,7 +3232,6 @@ std::shared_ptr<ResultSet> RenderResultProcessor::renderPolygonsNonInSitu(
   CHECK(render_query_data);
   CHECK(data_loc && data_loc->isValid());
 
-  auto clock_begin = timer_start();
   const auto& rows = results.getRows();
   CHECK(rows);
   const auto session_id = session.get_session_id();
@@ -3314,13 +3300,10 @@ std::shared_ptr<ResultSet> RenderResultProcessor::renderPolygonsNonInSitu(
 
   STOP_RENDERER_TIMER(total_timer, nullptr, INFO, "total");
   LOG(INFO) << "renderPolygons: end";
-
-  int64_t render_time_ms = timer_stop(clock_begin);
-  return std::make_shared<ResultSet>(0, render_time_ms, nullptr);
 }
 
 #ifdef HAVE_CUDA
-std::shared_ptr<ResultSet> RenderResultProcessor::renderGeoInSitu(
+void RenderResultProcessor::renderGeoInSitu(
     const Executor& executor,
     QueryRenderManager& render_manager,
     const InSituGeoRenderType in_situ_geo_render_type,
@@ -3334,8 +3317,6 @@ std::shared_ptr<ResultSet> RenderResultProcessor::renderGeoInSitu(
   CHECK(render_query_data);
   CHECK(render_query_data->hasInSituData());
   CHECK(data_loc && data_loc->isValid());
-
-  auto clock_begin = timer_start();
 
   const auto name_loc = data_loc->getMember(JSONSchema_v1::Data::kNameProp);
   const std::string vega_data_table_name = name_loc.getString();
@@ -3411,9 +3392,6 @@ std::shared_ptr<ResultSet> RenderResultProcessor::renderGeoInSitu(
         "Geo column '" + geo_column_name + "' in table '" + geo_table_name +
         "' has unsupported compression type (must be 'NONE' or 'GEOINT(32)')");
   }
-
-  // start the timer
-  clock_begin = timer_start();
 
   // @TODO (simon) combine these sets of indices into a struct to be passed around
 
@@ -3882,17 +3860,10 @@ std::shared_ptr<ResultSet> RenderResultProcessor::renderGeoInSitu(
 #ifndef NDEBUG
   LOG(INFO) << "renderGeo: end";
 #endif
-
-  int64_t render_time_ms = timer_stop(clock_begin);
-  auto row_set_mem_owner = executor.getRowSetMemoryOwner();
-  return std::make_shared<ResultSet>(
-      0,
-      render_time_ms,
-      row_set_mem_owner ? row_set_mem_owner->cloneStrDictDataOnly() : nullptr);
 }
 #endif  // HAVE_CUDA
 
-std::shared_ptr<ResultSet> RenderResultProcessor::renderPointsNonInSitu(
+void RenderResultProcessor::renderPointsNonInSitu(
     const Executor& executor,
     const std::string& queryStr,
     const ExecutionResult& results,
@@ -3903,7 +3874,6 @@ std::shared_ptr<ResultSet> RenderResultProcessor::renderPointsNonInSitu(
   CHECK(render_query_data && render_query_data->render_allocator_map_ptr &&
         !render_query_data->hasInSituData());
 
-  auto clock_begin = timer_start();
   const auto session_id = session.get_session_id();
 
   // TODO(croot): do something more sophisticated (avail mem, etc.) to determine which
@@ -3957,9 +3927,6 @@ std::shared_ptr<ResultSet> RenderResultProcessor::renderPointsNonInSitu(
 
   render_query_data->setInSituDataIfUnset(false);
   render_query_data->setQueryVboLayout(data_query_result.render_data_layout);
-
-  int64_t render_time_ms = timer_stop(clock_begin);
-  return std::make_shared<ResultSet>(0, render_time_ms, nullptr);
 }
 
 std::vector<int32_t> RenderResultProcessor::getStringIds(

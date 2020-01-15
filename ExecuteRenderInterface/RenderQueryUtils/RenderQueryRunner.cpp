@@ -343,7 +343,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
   // would act as another layer of abstraction that MapDHandler::sql_query_impl would
   // call.
 
-  auto clock_begin = timer_start();
+  auto execution_clock = timer_start();
   const auto exe_result =
       executeQuery(*executor_, render_info_, nullptr, query_ra, render_query_exec_opts_);
 
@@ -358,17 +358,22 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
   const auto& results = exe_result.getRows();
 
   // reduce execution time by the time spent during queue waiting
-  int64_t execute_time_ms = timer_stop(clock_begin) - results->getQueueTime();
+  render_timer.query_execution_time_ms +=
+      timer_stop(execution_clock) - results->getQueueTime();
   render_timer.queue_time_ms += results->getQueueTime();
 
+  // start clock for query result processing
+  auto result_processor_clock = timer_start();
+
   auto referenced_tables = getReferencedTablesPostQueryRun(query_str, render_query_type);
+
   if (render_info_.isPotentialInSituRender()) {
     // in-situ data
     render_info_.setInSituDataIfUnset(true);
     switch (render_query_type) {
       case RenderQuerySpecialtyType::POLYS: {
 #ifdef HAVE_CUDA
-        auto rendered_results = RenderResultProcessor::renderGeoInSitu(
+        RenderResultProcessor::renderGeoInSitu(
             *executor_,
             render_manager_,
             RenderResultProcessor::InSituGeoRenderType::kPOLYGONS,
@@ -379,8 +384,6 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
             data_loc,
             &render_info_,
             referenced_tables.phys_tables[0].table_name);
-        render_timer.render_time_ms += rendered_results->getRenderTime();
-        render_timer.queue_time_ms += rendered_results->getQueueTime();
 #else
         throw std::runtime_error("In-Situ Poly Rendering not supported!");
 #endif
@@ -388,7 +391,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
       }
       case RenderQuerySpecialtyType::LINES: {
 #ifdef HAVE_CUDA
-        auto rendered_results = RenderResultProcessor::renderGeoInSitu(
+        RenderResultProcessor::renderGeoInSitu(
             *executor_,
             render_manager_,
             RenderResultProcessor::InSituGeoRenderType::kLINES,
@@ -399,18 +402,13 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
             data_loc,
             &render_info_,
             referenced_tables.phys_tables[0].table_name);
-        render_timer.render_time_ms += rendered_results->getRenderTime();
-        render_timer.queue_time_ms += rendered_results->getQueueTime();
 #else
         throw std::runtime_error("In-Situ Line Rendering not supported!");
 #endif
         break;
       }
       case RenderQuerySpecialtyType::NONE: {
-        auto rendered_results =
-            RenderResultProcessor::renderPointsInSitu(*executor_, &render_info_);
-        render_timer.render_time_ms += rendered_results->getRenderTime();
-        render_timer.queue_time_ms += rendered_results->getQueueTime();
+        RenderResultProcessor::renderPointsInSitu(*executor_, &render_info_);
         break;
       }
       default: {
@@ -422,7 +420,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
     // non-in-situ data
     switch (render_query_type) {
       case RenderQuerySpecialtyType::POLYS: {
-        auto rendered_results = RenderResultProcessor::renderPolygonsNonInSitu(
+        RenderResultProcessor::renderPolygonsNonInSitu(
             *executor_,
             render_manager_,
             query_str,
@@ -432,29 +430,22 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
             data_loc,
             &render_info_,
             referenced_tables.phys_tables[0].table_name);
-        render_timer.render_time_ms += rendered_results->getRenderTime();
-        render_timer.queue_time_ms += rendered_results->getQueueTime();
         break;
       }
       case RenderQuerySpecialtyType::LINES: {
-        auto rendered_results =
-            RenderResultProcessor::renderLinesNonInSitu(*executor_,
-                                                        render_manager_,
-                                                        query_str,
-                                                        exe_result,
-                                                        session_info,
-                                                        1,
-                                                        data_loc,
-                                                        &render_info_);
-        render_timer.render_time_ms += rendered_results->getRenderTime();
-        render_timer.queue_time_ms += rendered_results->getQueueTime();
+        RenderResultProcessor::renderLinesNonInSitu(*executor_,
+                                                    render_manager_,
+                                                    query_str,
+                                                    exe_result,
+                                                    session_info,
+                                                    1,
+                                                    data_loc,
+                                                    &render_info_);
         break;
       }
       case RenderQuerySpecialtyType::NONE: {
-        auto rendered_results = RenderResultProcessor::renderPointsNonInSitu(
+        RenderResultProcessor::renderPointsNonInSitu(
             *executor_, query_str, exe_result, session_info, 1, data_loc, &render_info_);
-        render_timer.render_time_ms += rendered_results->getRenderTime();
-        render_timer.queue_time_ms += rendered_results->getQueueTime();
         break;
       }
       default: {
@@ -466,7 +457,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
     throw std::runtime_error("Invalid in-situ-state/render-query-type combination!");
   }
 
-  render_timer.query_execution_time_ms += execute_time_ms;
+  render_timer.render_time_ms += timer_stop(result_processor_clock);
 
   return {{render_info_.targets,
            std::move(referenced_tables),

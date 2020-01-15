@@ -546,30 +546,23 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
     auto tmpresults = std::make_shared<ResultSet>(0, 0, nullptr);
     TargetEntries tmptargetentries;
     SQLSelectedTableContainer tableinfo;
-    return RenderQueryExecuteData({{tmptargetentries, tableinfo, vbolayout, ubolayout},
-                                   tmpresults,
-                                   true,
-                                   true,
-                                   nullptr});
+    return RenderQueryExecuteData(
+        {{tmptargetentries, tableinfo, vbolayout, ubolayout}, tmpresults, true, true});
   }
 
-  std::vector<int32_t> getStringIds(
-      const std::string& col_name,
-      const std::vector<std::string>& col_vals,
-      const QueryDataLayout* query_data_layout,
-      const ResultSet* results,
-      const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner,
-      const bool warn = false) const final {
+  std::vector<int32_t> getStringIds(const std::string& col_name,
+                                    const std::vector<std::string>& col_vals,
+                                    const QueryDataLayout* query_data_layout,
+                                    const ResultSet* results,
+                                    const bool warn = false) const final {
     CHECK(false);
     return {};
   }
 
-  std::vector<std::string> getStringsFromIds(
-      const std::string& col_name,
-      const std::vector<int32_t>& ids,
-      const QueryDataLayout* query_data_layout,
-      const ResultSet* results,
-      const std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner) const final {
+  std::vector<std::string> getStringsFromIds(const std::string& col_name,
+                                             const std::vector<int32_t>& ids,
+                                             const QueryDataLayout* query_data_layout,
+                                             const ResultSet* results) const final {
     CHECK(false);
     return {};
   }

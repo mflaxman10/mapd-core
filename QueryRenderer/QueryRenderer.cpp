@@ -625,13 +625,10 @@ RawRenderData QueryRenderer::renderRawData(QueryRendererContext& ctx) const {
                                    &comp_gpu_data, &raw_data_rtn, aa_fbo, compositor));
 
         if (final_id_fbo->getNumSamples() > 1) {
-          if (ctx.doHitTest()) {
-            // only need to blit the id buffers
-            DeviceContext::ContextGuard ctx_guard(&final_id_fbo->getDeviceContext(),
-                                                  false);
-            final_id_fbo->blitToFramebuffer(
-                *aa_fbo, 0, 0, ctx.getWidth(), ctx.getHeight(), false, true, false);
-          }
+          // NOTE: any blitting to the aa_fbo would have been done in the
+          // render_raw_pass_complete_...() method
+          // But we still need to set the fbo to the aa_fbo so pbo copy source is set
+          // appropriately.
           final_id_fbo = aa_fbo;
         }
 

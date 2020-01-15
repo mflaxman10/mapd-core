@@ -392,11 +392,13 @@ void QueryRenderSMAAPass::runSeparateMultisamplePass(size_t width,
 
   const auto blend_enabled = gl_context->getAttr<bool>(GL_BLEND);
   const auto multisample_enabled = gl_context->getAttr<bool>(GL_MULTISAMPLE);
+  const auto bound_fbo = gl_context->getBoundFramebuffer();
 
   ScopeGuard const unbind_and_disable = [&] {
     gl_context->setEnabled(GL_BLEND, blend_enabled);
     gl_context->setEnabled(GL_MULTISAMPLE, multisample_enabled);
     gl_context->bindMaterial(nullptr);
+    gl_context->bindFramebuffer(bound_fbo);
   };
 
   gl_context->disable(GL_BLEND);

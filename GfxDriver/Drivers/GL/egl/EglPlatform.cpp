@@ -345,6 +345,16 @@ DeviceContextUqPtr EglPlatform::createDeviceContext(const BaseDriver& driver,
   createEglContext(*device_itr, config_attributes.data());
 
   auto egl_context = std::make_unique<EglContext>(driver, *this, *device_itr);
+#ifndef NDEBUG
+  // For debug builds, register a before callback to ensure a context has been set.
+  // This is required since gl function will fail silently with no error state
+  // if no context is active.
+  glbinding::Binding::setBeforeCallback([](const glbinding::FunctionCall&) {
+    CHECK(eglGetCurrentContext())
+        << "Attempting to call an OpenGL function with no active context";
+  });
+  glbinding::Binding::addCallbackMask(glbinding::CallbackMask::Before);
+#endif
 
   RUNTIME_EX_ASSERT(egl_context,
                     "Failed to create EglContext for device " + to_string(*device_itr));

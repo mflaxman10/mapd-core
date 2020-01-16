@@ -61,6 +61,10 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake/Modules")
 
+add_custom_target(clean-all
+  COMMAND ${CMAKE_BUILD_TOOL} clean
+ )
+
 option(PREFER_STATIC_LIBS "Prefer linking against static libraries" OFF)
 if(PREFER_STATIC_LIBS)
   set(CMAKE_FIND_LIBRARY_SUFFIXES .lib .a ${CMAKE_FIND_LIBRARY_SUFFIXES})
@@ -813,10 +817,6 @@ if(${CMAKE_SYSTEM_NAME} STREQUAL "Linux")
   install(PROGRAMS systemd/install_omnisci_systemd.sh DESTINATION systemd)
 endif()
 
-add_custom_target(clean-all
-  COMMAND ${CMAKE_BUILD_TOOL} clean
-  )
-
 ## mvn process for java code
 find_program(MVN_EXECUTABLE NAMES mvn)
 if(NOT MVN_EXECUTABLE)
@@ -863,6 +863,7 @@ install(FILES ${CMAKE_SOURCE_DIR}/java/mapd/target/mapd-1.0-SNAPSHOT-jar-with-de
 install(FILES ${CMAKE_SOURCE_DIR}/java/omniscijdbc/target/${OMNISCI_JDBC_JAR} DESTINATION bin)
 install(FILES ${CMAKE_SOURCE_DIR}/java/calcite/target/calcite-1.0-SNAPSHOT-jar-with-dependencies.jar DESTINATION bin)
 
+set_directory_properties(PROPERTIES ADDITIONAL_CLEAN_FILES "${ADDITIONAL_MAKE_CLEAN_FILES}")
 set_directory_properties(PROPERTIES ADDITIONAL_MAKE_CLEAN_FILES "${ADDITIONAL_MAKE_CLEAN_FILES}")
 
 install(TARGETS initdb omnisci_server DESTINATION bin)

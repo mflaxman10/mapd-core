@@ -1,10 +1,14 @@
+# MAPD_AWS_PRODUCT_CODES must be updated any time we add a new offering on the AWS Marketplace.
+# Product code is available on the product page in the AWS Marketplace Management Portal
+set(MAPD_AWS_PRODUCT_CODES "8goi1l32mxrlownsyycr1rr3l" CACHE STRING "Comma-separated list of valid AWS Marketplace Product Codes")
+
 if(ENABLE_LICENSING_AWS)
   find_package(CURL REQUIRED)
   find_package(OpenSSL REQUIRED)
 
-  configure_file("${CMAKE_CURRENT_SOURCE_DIR}/AWSBillingProducts.in.h"
-    "${CMAKE_BINARY_DIR}/Licensing/AWSBillingProducts.h" @ONLY)
-  add_library(AWSMarketplace AWSMarketplace.cpp AWSMarketplace.h ${CMAKE_BINARY_DIR}/Licensing/AWSBillingProducts.h)
+  configure_file("${CMAKE_CURRENT_SOURCE_DIR}/AWSProductCodes.in.h"
+    "${CMAKE_BINARY_DIR}/Licensing/AWSProductCodes.h" @ONLY)
+  add_library(AWSMarketplace AWSMarketplace.cpp AWSMarketplace.h ${CMAKE_BINARY_DIR}/Licensing/AWSProductCodes.h)
   target_link_libraries(AWSMarketplace cpr ${OPENSSL_LIBRARIES})
 endif()
 

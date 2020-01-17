@@ -516,7 +516,6 @@ else()
   set(ENABLE_RENDERING OFF CACHE BOOL "Build backend renderer" FORCE)
 endif()
 
-set(MAPD_AWS_BILLINGPRODUCTS "" CACHE STRING "Comma-separated list of valid AWS BillingProducts")
 option(ENABLE_LICENSING_AWS "Enable licensing options for AWS Marketplace" OFF)
 if(ENABLE_LICENSING_AWS)
   add_definitions("-DHAVE_LICENSING_AWS")

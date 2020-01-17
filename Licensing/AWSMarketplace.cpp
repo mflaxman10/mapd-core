@@ -3,26 +3,26 @@
 #include <iostream>
 #include <string>
 #include <vector>
-#include "Licensing/AWSBillingProducts.h"
+#include "Licensing/AWSProductCodes.h"
 #include "QueryEngine/JsonAccessors.h"
 #include "cpr/cpr.h"
 #include "rapidjson/document.h"
 
-bool is_valid_billingproduct(const rapidjson::Document& doc,
-                             const std::vector<std::string>& validBillingProducts) {
-  // Assume valid if no billing products provided
-  if (validBillingProducts.size() == 0 ||
-      (validBillingProducts.size() == 1 && validBillingProducts[0] == "")) {
+bool is_valid_product_code(const rapidjson::Document& doc,
+                           const std::vector<std::string>& validProductCodes) {
+  // Assume valid if no product codes provided to build
+  if (validProductCodes.size() == 0 ||
+      (validProductCodes.size() == 1 && validProductCodes[0] == "")) {
     return true;
   }
-  const auto& billingProducts = field(doc, "billingProducts");
-  if (!billingProducts.IsArray()) {
+  const auto& productCodes = field(doc, "marketplaceProductCodes");
+  if (!productCodes.IsArray()) {
     throw std::runtime_error(
-        "AWS: billingProducts from instance metadata should be an array");
+        "AWS: marketplaceProductCodes from instance metadata should be an array");
   }
-  for (auto bp = billingProducts.Begin(); bp != billingProducts.End(); ++bp) {
-    for (auto validBillingProduct : validBillingProducts) {
-      if (validBillingProduct == bp->GetString()) {
+  for (auto bp = productCodes.Begin(); bp != productCodes.End(); ++bp) {
+    for (auto validProductCode : validProductCodes) {
+      if (validProductCode == bp->GetString()) {
         return true;
       }
     }
@@ -49,8 +49,8 @@ rapidjson::Document download_instance_metadata() {
 }
 
 bool validate_server() {
-  std::vector<std::string> billingProducts;
-  boost::split(billingProducts, AWS_BILLINGPRODUCTS, boost::is_any_of(","));
+  std::vector<std::string> productCodes;
+  boost::split(productCodes, AWS_PRODUCT_CODES, boost::is_any_of(","));
   auto metadata = download_instance_metadata();
-  return is_valid_billingproduct(metadata, billingProducts);
+  return is_valid_product_code(metadata, productCodes);
 }

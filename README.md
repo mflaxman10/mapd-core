@@ -85,7 +85,9 @@ The following `cmake`/`ccmake` options can enable/disable different features:
 - `-DENALBE_JAVA_REMOTE_DEBUG=on` - Enable Java Remote Debug. Default is `off`.
 - `-DMAPD_DOCS_DOWNLOAD=on` - Download the latest master build of the documentation / `docs.mapd.com`. Default is `off`.
                               **Note:** this is a >50MB download.
+- `-DMAPD_NEW_WEBSERVER=on` - Download the latest master build of the [web server for Immerse](https://github.com/omnisci/omnisci-webserver). Default is `on`.
 - `-DPREFER_STATIC_LIBS=off` - Static link dependencies, if available. Default is `off`.
+                               **Note:** This is currently only supported on CentOS, where all required dependencies are provided in mapd-deps.
 
 # Testing
 

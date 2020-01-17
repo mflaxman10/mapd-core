@@ -4,21 +4,29 @@ include_directories(${CMAKE_CURRENT_BINARY_DIR})
 add_subdirectory(VegaRenderTest)
 
 add_executable(ShaderCompilerTest ShaderCompiler/ShaderCompilerTest.cpp)
+add_executable(GfxDriverTest GfxDriver/GfxDriverTest.cpp)
 
+# Path to ShaderCompiler test data
 target_compile_definitions(ShaderCompilerTest PRIVATE SHADER_COMPILER_TEST_SOURCE_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/\")
 
 target_include_directories(ShaderCompilerTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
+target_include_directories(GfxDriverTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
 
 target_link_libraries(ShaderCompilerTest gtest GfxDriver Shared ShaderTemplates)
+target_link_libraries(GfxDriverTest gtest GfxDriver Shared ShaderTemplates ${CMAKE_DL_LIBS})
 
 set(TEST_ARGS "--gtest_output=xml:../../")
 add_test(ShaderCompilerTest ShaderCompilerTest ${TEST_ARGS})
+add_test(GfxDriverTest GfxDriverTest ${TEST_ARGS})
 
 set(RENDER_SANITY_TESTS
   ShaderCompilerTest
+  GfxDriverTest
 )
 
 set_tests_properties(${RENDER_SANITY_TESTS} PROPERTIES LABELS "render_sanity")
+
+add_custom_target(render_sanity_tests_build_only DEPENDS ${RENDER_SANITY_TESTS})
 
 add_custom_target(render_sanity_tests
     COMMAND env ${CMAKE_CTEST_COMMAND} --verbose --label-regex render_sanity
@@ -27,3 +35,7 @@ add_custom_target(render_sanity_tests
 add_custom_target(shader_compiler_tests
     COMMAND ${CMAKE_CTEST_COMMAND} --verbose --tests-regex "\"(ShaderCompilerTest)\""
     DEPENDS ShaderCompilerTest)
+
+add_custom_target(gfx_driver_tests
+    COMMAND ${CMAKE_CTEST_COMMAND} --verbose --tests-regex "\"(GfxDriverTest)\""
+    DEPENDS GfxDriverTest)

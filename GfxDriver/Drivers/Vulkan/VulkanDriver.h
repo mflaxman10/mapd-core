@@ -14,7 +14,7 @@ class VulkanDriver : public BaseDriver {
   ~VulkanDriver() override;
 
   // from BaseDriver
-  std::string getName() const final { return "Vulkan"; }
+  std::string_view getName() const final { return "Vulkan"; }
 
   uint32_t getNumGpus() const final;
   bool queryCapability(const DriverCapability capability) const final;
@@ -28,8 +28,8 @@ class VulkanDriver : public BaseDriver {
                                                  const BaseDriver& driver,
                                                  const ShaderManager& shader_mgr) final;
 
-  std::string getShaderTypeDefinesMacro() const final;
-  std::string getShaderExtensionStr() const final;
+  std::string_view getShaderTypeDefinesMacro() const final;
+  std::string_view getShaderExtensionStr() const final;
 
   std::string shader_preamble_str_;
   std::unique_ptr<VulkanPlatform> platform_;

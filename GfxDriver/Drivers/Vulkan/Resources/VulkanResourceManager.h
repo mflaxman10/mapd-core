@@ -11,7 +11,7 @@ class VulkanResourceManager : public ResourceManager {
   explicit VulkanResourceManager(const DeviceContext& device_ctx,
                                  const ShaderManager& shader_mgr);
   VulkanResourceManager() = delete;
-  ~VulkanResourceManager() = default;
+  ~VulkanResourceManager() final = default;
 
   Shader* createShader(const std::string& resource_tracking_string,
                        ShaderManager::BuilderShPtrVector& builders) final {
@@ -214,7 +214,7 @@ class VulkanResourceManager : public ResourceManager {
   }
 
   MaterialUqPtr createMaterial(const std::string& resource_tracking_string,
-                               ShaderManager::BuilderShPtrVector& builders) const {
+                               ShaderManager::BuilderShPtrVector& builders) const final {
     return nullptr;
   }
   MaterialUqPtr cloneMaterial(const Material& material_to_clone) const final {

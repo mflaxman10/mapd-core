@@ -408,8 +408,8 @@ ShaderManager::~ShaderManager() {
   _library = nullptr;
 }
 
-void ShaderManager::init(const std::string& typeDefinesMacro,
-                         const std::string& extensionStr) {
+void ShaderManager::init(std::string_view typeDefinesMacro,
+                         std::string_view extensionStr) {
   _typeDefinesMacro = typeDefinesMacro;
   _extensionStr = extensionStr;
   _library->add("Marks/typeDefines.glsl", "glsl", "glsl", _typeDefinesMacro);

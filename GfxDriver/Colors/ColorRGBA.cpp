@@ -1,6 +1,5 @@
 #include "ColorRGBA.h"
 #include <algorithm>
-#include <iostream>
 #include "ColorInitializer.h"
 #include "ColorUnion.h"
 #include "Shared/Logger.h"

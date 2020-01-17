@@ -1,6 +1,5 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanPhysicalDevice.h"
 
-#include <iostream>
 #include <set>
 #include <sstream>
 #include <string>

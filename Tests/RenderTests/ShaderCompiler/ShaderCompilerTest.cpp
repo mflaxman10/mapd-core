@@ -2,6 +2,7 @@
 
 #include <fstream>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -18,7 +19,7 @@ using namespace GfxDriver;
 
 namespace ShaderCompilerTests {
 
-static std::string g_typeDefinesString = R"(
+constexpr std::string_view g_typeDefinesString = R"(
 #define BOOL 35670
 #define BOOL_VEC2 35671
 #define BOOL_VEC3 35672
@@ -49,7 +50,7 @@ static std::string g_typeDefinesString = R"(
 #define INT64_VEC4_ARB 36843
 )";
 
-static std::string g_extensionString = R"(
+constexpr std::string_view g_extensionString = R"(
 #extension GL_NV_gpu_shader5 : enable
 #define EXT_GL_NV_gpu_shader5 1
 )";

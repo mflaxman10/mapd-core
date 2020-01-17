@@ -53,7 +53,7 @@ bool DriverInstance::queryCapability(DriverCapability capability) const {
   return driver_->queryCapability(capability);
 }
 
-std::string DriverInstance::getName() const {
+std::string_view DriverInstance::getName() const {
   CHECK(driver_ != nullptr);
   return driver_->getName();
 }

@@ -1,7 +1,7 @@
 #include "GfxDriver/Drivers/GL/OpenGLDriver.h"
 
 #include <array>
-#include <string>
+#include <sstream>
 
 #include <glbinding/Binding.h>
 #include <glbinding/gl/extension.h>
@@ -49,6 +49,7 @@ OpenGLDriver::OpenGLDriver() {
   platform_ = std::make_unique<EglPlatform>();
   CHECK(platform_);
   initializePlatform();
+  initTypeDefinesString();
 }
 
 OpenGLDriver::~OpenGLDriver() {}
@@ -169,102 +170,80 @@ void OpenGLDriver::initExtensionsAndCapabilities() {
   }
 }
 
-std::string OpenGLDriver::getShaderTypeDefinesMacro() const {
+void OpenGLDriver::initTypeDefinesString() {
   // creates all the macros for the GL types to be used
   // in shaders that need pre-processing of types in #if/#elif
   // This must be called with a gl context active
   // NOTE: can't use GL_ as the prefix as those are considered
   // reserved words
 
-  std::string rtn =
-      ""
-      "#define BOOL " +
-      std::to_string(static_cast<unsigned int>(GL_BOOL)) +
-      "\n"
-      "#define BOOL_VEC2 " +
-      std::to_string(static_cast<unsigned int>(GL_BOOL_VEC2)) +
-      "\n"
-      "#define BOOL_VEC3 " +
-      std::to_string(static_cast<unsigned int>(GL_BOOL_VEC3)) +
-      "\n"
-      "#define BOOL_VEC4 " +
-      std::to_string(static_cast<unsigned int>(GL_BOOL_VEC4)) +
-      "\n"
-      "#define INT " +
-      std::to_string(static_cast<unsigned int>(GL_INT)) +
-      "\n"
-      "#define INT_VEC2 " +
-      std::to_string(static_cast<unsigned int>(GL_INT_VEC2)) +
-      "\n"
-      "#define INT_VEC3 " +
-      std::to_string(static_cast<unsigned int>(GL_INT_VEC3)) +
-      "\n"
-      "#define INT_VEC4 " +
-      std::to_string(static_cast<unsigned int>(GL_INT_VEC4)) +
-      "\n"
-      "#define FLOAT " +
-      std::to_string(static_cast<unsigned int>(GL_FLOAT)) +
-      "\n"
-      "#define FLOAT_VEC2 " +
-      std::to_string(static_cast<unsigned int>(GL_FLOAT_VEC2)) +
-      "\n"
-      "#define FLOAT_VEC3 " +
-      std::to_string(static_cast<unsigned int>(GL_FLOAT_VEC3)) +
-      "\n"
-      "#define FLOAT_VEC4 " +
-      std::to_string(static_cast<unsigned int>(GL_FLOAT_VEC4)) +
-      "\n"
-      "#define DOUBLE " +
-      std::to_string(static_cast<unsigned int>(GL_DOUBLE)) +
-      "\n"
-      "#define DOUBLE_VEC2 " +
-      std::to_string(static_cast<unsigned int>(GL_DOUBLE_VEC2)) +
-      "\n"
-      "#define DOUBLE_VEC3 " +
-      std::to_string(static_cast<unsigned int>(GL_DOUBLE_VEC3)) +
-      "\n"
-      "#define DOUBLE_VEC4 " +
-      std::to_string(static_cast<unsigned int>(GL_DOUBLE_VEC4)) +
-      "\n"
-      "#define UNSIGNED_INT " +
-      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT)) +
-      "\n"
-      "#define UNSIGNED_INT_VEC2 " +
-      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC2)) +
-      "\n"
-      "#define UNSIGNED_INT_VEC3 " +
-      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC3)) +
-      "\n"
-      "#define UNSIGNED_INT_VEC4 " +
-      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC4)) +
-      "\n"
-      "#define UNSIGNED_INT64_ARB " +
-      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_ARB)) +
-      "\n"
-      "#define UNSIGNED_INT64_VEC2_ARB " +
-      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC2_ARB)) +
-      "\n"
-      "#define UNSIGNED_INT64_VEC3_ARB " +
-      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC3_ARB)) +
-      "\n"
-      "#define UNSIGNED_INT64_VEC4_ARB " +
-      std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC4_ARB)) +
-      "\n"
-      "#define INT64_ARB " +
-      std::to_string(static_cast<unsigned int>(GL_INT64_ARB)) +
-      "\n"
-      "#define INT64_VEC2_ARB " +
-      std::to_string(static_cast<unsigned int>(GL_INT64_VEC2_ARB)) +
-      "\n"
-      "#define INT64_VEC3_ARB " +
-      std::to_string(static_cast<unsigned int>(GL_INT64_VEC3_ARB)) +
-      "\n"
-      "#define INT64_VEC4_ARB " +
-      std::to_string(static_cast<unsigned int>(GL_INT64_VEC4_ARB)) + "\n";
-  return rtn + "\n";
+  std::stringstream ss;
+  ss << "#define BOOL "
+     // clang-format off
+      << std::to_string(static_cast<unsigned int>(GL_BOOL))
+      << "\n#define BOOL_VEC2 "
+      << std::to_string(static_cast<unsigned int>(GL_BOOL_VEC2))
+      << "\n#define BOOL_VEC3 "
+      << std::to_string(static_cast<unsigned int>(GL_BOOL_VEC3))
+      << "\n#define BOOL_VEC4 "
+      << std::to_string(static_cast<unsigned int>(GL_BOOL_VEC4))
+      << "\n#define INT "
+      << std::to_string(static_cast<unsigned int>(GL_INT))
+      << "\n#define INT_VEC2 "
+      << std::to_string(static_cast<unsigned int>(GL_INT_VEC2))
+      << "\n#define INT_VEC3 "
+      << std::to_string(static_cast<unsigned int>(GL_INT_VEC3))
+      << "\n#define INT_VEC4 "
+      << std::to_string(static_cast<unsigned int>(GL_INT_VEC4))
+      << "\n#define FLOAT "
+      << std::to_string(static_cast<unsigned int>(GL_FLOAT))
+      << "\n#define FLOAT_VEC2 "
+      << std::to_string(static_cast<unsigned int>(GL_FLOAT_VEC2))
+      << "\n#define FLOAT_VEC3 "
+      << std::to_string(static_cast<unsigned int>(GL_FLOAT_VEC3))
+      << "\n#define FLOAT_VEC4 "
+      << std::to_string(static_cast<unsigned int>(GL_FLOAT_VEC4))
+      << "\n#define DOUBLE "
+      << std::to_string(static_cast<unsigned int>(GL_DOUBLE))
+      << "\n#define DOUBLE_VEC2 "
+      << std::to_string(static_cast<unsigned int>(GL_DOUBLE_VEC2))
+      << "\n#define DOUBLE_VEC3 "
+      << std::to_string(static_cast<unsigned int>(GL_DOUBLE_VEC3))
+      << "\n#define DOUBLE_VEC4 "
+      << std::to_string(static_cast<unsigned int>(GL_DOUBLE_VEC4))
+      << "\n#define UNSIGNED_INT "
+      << std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT))
+      << "\n#define UNSIGNED_INT_VEC2 "
+      << std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC2))
+      << "\n#define UNSIGNED_INT_VEC3 "
+      << std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC3))
+      << "\n#define UNSIGNED_INT_VEC4 "
+      << std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT_VEC4))
+      << "\n#define UNSIGNED_INT64_ARB "
+      << std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_ARB))
+      << "\n#define UNSIGNED_INT64_VEC2_ARB "
+      << std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC2_ARB))
+      << "\n#define UNSIGNED_INT64_VEC3_ARB "
+      << std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC3_ARB))
+      << "\n#define UNSIGNED_INT64_VEC4_ARB "
+      << std::to_string(static_cast<unsigned int>(GL_UNSIGNED_INT64_VEC4_ARB))
+      << "\n#define INT64_ARB "
+      << std::to_string(static_cast<unsigned int>(GL_INT64_ARB))
+      << "\n#define INT64_VEC2_ARB "
+      << std::to_string(static_cast<unsigned int>(GL_INT64_VEC2_ARB))
+      << "\n#define INT64_VEC3_ARB "
+      << std::to_string(static_cast<unsigned int>(GL_INT64_VEC3_ARB))
+      << "\n#define INT64_VEC4_ARB "
+      << std::to_string(static_cast<unsigned int>(GL_INT64_VEC4_ARB)) << "\n\n";
+  // clang-format on
+  type_defines_string_ = ss.str();
 }
 
-std::string OpenGLDriver::getShaderExtensionStr() const {
+std::string_view OpenGLDriver::getShaderTypeDefinesMacro() const {
+  return type_defines_string_;
+}
+
+std::string_view OpenGLDriver::getShaderExtensionStr() const {
   return shader_extension_str_;
 }
 

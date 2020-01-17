@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 
 #include <boost/noncopyable.hpp>
 
@@ -20,7 +21,7 @@ class ShaderManager : boost::noncopyable {
   ~ShaderManager();
 
   //! Initialize the ShaderManager. Generally only called by the GfxDriver instance
-  void init(const std::string& typeDefinesMacro, const std::string& extensionStr);
+  void init(std::string_view typeDefinesMacro, std::string_view extensionStr);
 
   //! Retrieve a raw template string from the shader library
   const std::string& getTemplate(const std::string& internal_path) const;

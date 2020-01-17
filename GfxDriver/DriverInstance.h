@@ -1,7 +1,7 @@
 #pragma once
 
 #include <cstdint>
-#include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -40,7 +40,7 @@ class DriverInstance : boost::noncopyable {
   std::vector<omnisci::UUID> getUUIDs() const;
 
   bool queryCapability(DriverCapability capability) const;
-  std::string getName() const;
+  std::string_view getName() const;
 
   //! Initialize driver specific builtins in the ShaderManager
   void initShaderManager(ShaderManager& shader_mgr) const;
@@ -71,7 +71,7 @@ class BaseDriver : boost::noncopyable {
    * and should not change the internal state of the driver implementation.
    * If you can't make it const, it probably shouldn't be here!
    * */
-  virtual std::string getName() const = 0;
+  virtual std::string_view getName() const = 0;
 
   virtual bool queryCapability(const DriverCapability capability) const = 0;
   virtual uint32_t getNumGpus() const = 0;
@@ -85,8 +85,8 @@ class BaseDriver : boost::noncopyable {
       const BaseDriver& driver,
       const ShaderManager& shader_mgr) = 0;
 
-  virtual std::string getShaderTypeDefinesMacro() const = 0;
-  virtual std::string getShaderExtensionStr() const = 0;
+  virtual std::string_view getShaderTypeDefinesMacro() const = 0;
+  virtual std::string_view getShaderExtensionStr() const = 0;
 
   friend class DriverInstance;
 };

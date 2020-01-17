@@ -3,7 +3,6 @@
 #include <string>
 #include <vector>
 
-// @TODO(se/scb) thin this out, too many deps!
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Drivers/GL/Resources/GLFramebuffer.h"
 #include "GfxDriver/Drivers/GL/Resources/GLIndexBuffer.h"

@@ -40,6 +40,7 @@ EglPlatform::~EglPlatform() {
     destroyEglContext(info);
   }
 }
+
 namespace {
 std::vector<EGLint> get_egl_config_attributes(EGLDisplay dpy) {
   // NOTE(scb): These attributes could just be stuffed into a constexpr array. Since we
@@ -157,6 +158,17 @@ bool EglPlatform::createEglContext(EglDeviceInfo& info,
   }
 }
 
+void EglPlatform::maybeReleaseEglThread() const {
+  // If all EglDisplays have been destroyed, then release the thread locals
+  for (auto const& info : device_infos_) {
+    if (info.display != EGL_NO_DISPLAY) {
+      // We have a display still, so return without releasing
+      return;
+    }
+  }
+  eglReleaseThread();
+}
+
 void EglPlatform::destroyEglContext(EglDeviceInfo& info) const {
   // Initialize flags for end of function result reporting. We don't want to throw in this
   // function since we may be unwinding from another throw elsewhere or in the destructor
@@ -166,16 +178,20 @@ void EglPlatform::destroyEglContext(EglDeviceInfo& info) const {
   EGLBoolean context_result = EGL_TRUE;
   EGLBoolean surface_result = EGL_TRUE;
   EGLBoolean display_result = EGL_TRUE;
-  ScopeGuard check_result = [&] {
-    // TODO(scb): error?
-    LOG_IF(WARNING, context_result != EGL_TRUE) << "Failed to destroy EGLContext.";
-    LOG_IF(WARNING, surface_result != EGL_TRUE) << "Failed to destroy EGLSurface.";
-    LOG_IF(WARNING, display_result != EGL_TRUE) << "Failed to terminate EGLDisplay.";
+  ScopeGuard check_result =
+      [this, &info, &context_result, &surface_result, &display_result] {
+        // TODO(scb): error?
+        LOG_IF(WARNING, context_result != EGL_TRUE) << "Failed to destroy EGLContext.";
+        LOG_IF(WARNING, surface_result != EGL_TRUE) << "Failed to destroy EGLSurface.";
+        LOG_IF(WARNING, display_result != EGL_TRUE) << "Failed to terminate EGLDisplay.";
 
-    info.context = EGL_NO_CONTEXT;
-    info.surface = EGL_NO_SURFACE;
-    info.display = EGL_NO_DISPLAY;
-  };
+        info.context = EGL_NO_CONTEXT;
+        info.surface = EGL_NO_SURFACE;
+        info.display = EGL_NO_DISPLAY;
+
+        // Check if this was the last device, if so release egl thread locals
+        this->maybeReleaseEglThread();
+      };
 
   if (info.display) {
     eglMakeCurrent(info.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);

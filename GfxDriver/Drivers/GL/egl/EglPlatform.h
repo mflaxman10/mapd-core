@@ -61,6 +61,7 @@ class EglPlatform : boost::noncopyable {
   void enumerateDevices(EglOnFirstDeviceCB on_first_device_cb);
   bool createEglContext(EglDeviceInfo& device_info, const EGLint config_attribs[]) const;
   void destroyEglContext(EglDeviceInfo& device_info) const;
+  void maybeReleaseEglThread() const;
 
   friend class ::GfxDriver::GL::OpenGLDriver;
   friend class ::GfxDriver::GL::EglContext;

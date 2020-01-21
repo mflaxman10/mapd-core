@@ -350,7 +350,7 @@ std::shared_ptr<uint8_t> get_concatenated_color_sample_buffers(
   aa_pass->runSeparateMultisamplePass(
       width, height, gpuData->getDeviceContext(), gfx_framebuffer);
 
-  auto separate_ms_textures = aa_pass->getSeparateMultisampleTextures();
+  auto& separate_ms_textures = aa_pass->getSeparateMultisampleTextures();
   CHECK_EQ(separate_ms_textures.size(), num_samples);
 
   std::shared_ptr<uint8_t> concatenated_pixels(

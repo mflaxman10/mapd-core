@@ -2,6 +2,7 @@
 
 #include "GfxDriver/Drivers/GL/Resources/Types.h"
 #include "GfxDriver/Pipeline/PrimitiveAssembly.h"
+#include "GfxDriver/Resources/ResourcePtr.h"
 
 namespace GfxDriver {
 namespace GL {
@@ -36,7 +37,7 @@ class GLPrimitiveAssembly : public PrimitiveAssembly {
 
  private:
   const DeviceContext& device_ctx_;
-  GLVertexArray* vertex_array_;
+  resource_ptr<GLVertexArray> vertex_array_;
 };
 
 }  // namespace GL

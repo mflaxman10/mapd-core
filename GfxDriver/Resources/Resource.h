@@ -56,7 +56,7 @@ class Resource {
 
   // so BufferWrapper can call makeEmpty()
   // @TODO(se) fix it
-  friend class GfxDriver::BufferWrapper;
+  friend class BufferWrapper;
 };
 
 }  // namespace GfxDriver

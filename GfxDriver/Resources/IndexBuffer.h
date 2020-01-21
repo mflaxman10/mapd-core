@@ -8,10 +8,10 @@ namespace GfxDriver {
 
 class IndexBuffer : public PrimitiveAssemblyDependency, public BufferWrapper {
  public:
-  explicit IndexBuffer(Buffer* buffer,
+  explicit IndexBuffer(resource_ptr<Buffer> buffer,
                        IndexBufferDataType data_type = IndexBufferDataType::kUnsignedInt);
-  explicit IndexBuffer(Buffer* buffer, const std::vector<uint16_t>& items);
-  explicit IndexBuffer(Buffer* buffer, const std::vector<uint32_t>& items);
+  explicit IndexBuffer(resource_ptr<Buffer> buffer, const std::vector<uint16_t>& items);
+  explicit IndexBuffer(resource_ptr<Buffer> buffer, const std::vector<uint32_t>& items);
 
   ~IndexBuffer() override;
 

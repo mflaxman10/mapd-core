@@ -14,7 +14,7 @@ namespace GL {
 */
 class GLPixelBuffer2d : public BufferWrapper {
  public:
-  explicit GLPixelBuffer2d(Buffer* buffer,
+  explicit GLPixelBuffer2d(resource_ptr<Buffer> buffer,
                            uint32_t width,
                            uint32_t height,
                            const PixelFormat pixel_format,

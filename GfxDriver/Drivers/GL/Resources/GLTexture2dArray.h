@@ -28,8 +28,6 @@ class GLTexture2dArray : public Texture2dArray {
 
   ResourceHandle getResourceHandle() const final { return texture_array_id_; }
 
-  // TODO (scb) remove getTarget. This is only called by GLShader
-  // see note there.
   gl::GLenum getTarget() const;
 
   uint32_t getWidth() const { return width_; }

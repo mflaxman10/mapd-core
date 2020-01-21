@@ -9,7 +9,7 @@ namespace GfxDriver {
 
 class LayoutBuffer : public BufferWrapper {
  public:
-  explicit LayoutBuffer(Buffer* buffer);
+  explicit LayoutBuffer(resource_ptr<Buffer> buffer);
 
   virtual ~LayoutBuffer() override = default;
 

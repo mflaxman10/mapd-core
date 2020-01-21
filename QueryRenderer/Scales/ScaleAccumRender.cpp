@@ -693,12 +693,12 @@ RenderAccumStats ScaleAccumRender::_runExtentsPass(
 
   if (tx) {
     glContext->bindMaterial(materials.textureExtents.get());
-    materials.textureExtents->setImageLoadStoreAttribute("inExtents", extentTx);
-    materials.textureExtents->setSamplerAttribute("inTxPixelCounter", tx);
+    materials.textureExtents->setImageLoadStoreAttribute("inExtents", *extentTx);
+    materials.textureExtents->setSamplerAttribute("inTxPixelCounter", *tx);
   } else if (txArray) {
     glContext->bindMaterial(materials.textureArrayExtents.get());
-    materials.textureArrayExtents->setImageLoadStoreAttribute("inExtents", extentTx);
-    materials.textureArrayExtents->setSamplerAttribute("inTxArrayPixelCounter", txArray);
+    materials.textureArrayExtents->setImageLoadStoreAttribute("inExtents", *extentTx);
+    materials.textureArrayExtents->setSamplerAttribute("inTxArrayPixelCounter", *txArray);
   }
 
   glContext->drawFullscreenQuad();
@@ -712,12 +712,13 @@ RenderAccumStats ScaleAccumRender::_runExtentsPass(
 
     if (tx) {
       glContext->bindMaterial(materials.textureStdDev.get());
-      materials.textureStdDev->setImageLoadStoreAttribute("inExtents", extentTx);
-      materials.textureStdDev->setSamplerAttribute("inTxPixelCounter", tx);
+      materials.textureStdDev->setImageLoadStoreAttribute("inExtents", *extentTx);
+      materials.textureStdDev->setSamplerAttribute("inTxPixelCounter", *tx);
     } else if (txArray) {
       glContext->bindMaterial(materials.textureArrayStdDev.get());
-      materials.textureArrayStdDev->setImageLoadStoreAttribute("inExtents", extentTx);
-      materials.textureArrayStdDev->setSamplerAttribute("inTxArrayPixelCounter", txArray);
+      materials.textureArrayStdDev->setImageLoadStoreAttribute("inExtents", *extentTx);
+      materials.textureArrayStdDev->setSamplerAttribute("inTxArrayPixelCounter",
+                                                        *txArray);
     }
 
     glContext->drawFullscreenQuad();
@@ -839,7 +840,7 @@ void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
 
   if (compTxArrayPtr) {
     accum_material_ptr->setImageLoadStoreAttribute("inTxArrayPixelCounter",
-                                                   compTxArrayPtr);
+                                                   *compTxArrayPtr);
   } else {
     accum_material_ptr->setImageLoadStoreAttribute("inTxPixelCounter",
                                                    itr->second.accumulatorTexPtrArray);
@@ -847,7 +848,7 @@ void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
 
   if (_findMinDensity || _findMaxDensity || _findStdDev) {
     CHECK(extentTx);
-    accum_material_ptr->setSamplerAttribute("densityExtents", extentTx);
+    accum_material_ptr->setSamplerAttribute("densityExtents", *extentTx);
   }
 
   bool useDomain, useRange;

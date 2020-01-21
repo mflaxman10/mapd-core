@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Resources/Shader.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderReflection.h"
@@ -22,7 +23,7 @@ class Material {
   void shutdown();
 
   // accessor for the owned Shader
-  const Shader* getMaterialShader() const { return shader_; }
+  const Shader* getMaterialShader() const { return shader_.get(); }
 
   bool hasUniformAttribute(const std::string& attr_name) const;
 
@@ -56,16 +57,15 @@ class Material {
   // these are just facaded to the Shader for now
   // @TODO(se) anything which references new reflection can come up into Material
   // for now that would require exposing Shader::_builderPtrs (is that OK?)
-  void setSamplerAttribute(const std::string& attr_name, const Texture2d* texture);
+  void setSamplerAttribute(const std::string& attr_name, const Texture2d& texture);
   void setSamplerAttribute(const std::string& attr_name,
-                           const Texture2dArray* texture_array);
-  void setSamplerArrayAttribute(const std::string& attr_name,
-                                const std::vector<Texture2d*>& textures);
-  void setSamplerArrayAttribute(const std::string& attr_name,
-                                const std::vector<Texture2dArray*>& texture_arrays);
-  void setImageLoadStoreAttribute(const std::string& attr_name, const Texture2d* texture);
+                           const Texture2dArray& texture_array);
+  void setSamplerArrayAttribute(
+      const std::string& attr_name,
+      const std::vector<resource_ptr<Texture2dArray>>& texture_arrays);
+  void setImageLoadStoreAttribute(const std::string& attr_name, const Texture2d& texture);
   void setImageLoadStoreAttribute(const std::string& attr_name,
-                                  const Texture2dArray* texture_array);
+                                  const Texture2dArray& texture_array);
   void setImageLoadStoreAttribute(const std::string& attr_name,
                                   const std::vector<Texture2d*>& textures);
   void bindShaderStorageBufferToBlock(const std::string& block_name,
@@ -84,8 +84,8 @@ class Material {
 
  protected:
   const DeviceContext& device_ctx_;
-  Shader* shader_;
-  std::unordered_map<int, UniformBuffer*> local_uniform_buffers_;
+  resource_ptr<Shader> shader_;
+  std::unordered_map<int, resource_ptr<BufferWrapper>> local_uniform_buffers_;
 
   void setUniformBlockAttribute(const ShaderReflection::ItemInfo& ai,
                                 void* attr_value_bytes,

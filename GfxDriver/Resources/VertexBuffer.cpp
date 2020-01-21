@@ -2,7 +2,8 @@
 
 namespace GfxDriver {
 
-VertexBuffer::VertexBuffer(Buffer* buffer) : LayoutBuffer(buffer) {}
+VertexBuffer::VertexBuffer(resource_ptr<Buffer> buffer)
+    : LayoutBuffer(std::move(buffer)) {}
 
 VertexBuffer::~VertexBuffer() {
   cleanupResource();

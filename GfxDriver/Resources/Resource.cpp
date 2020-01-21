@@ -31,10 +31,9 @@ void Resource::isUsable(const char* filename, int lineno) const {
       usable_ == true,
       std::string(filename) + ":" + std::to_string(lineno) + " The resource of type " +
           to_string(getResourceType()) +
-          " is not usable. Cannot use resource. This could be a result of the "
-          "resource being uninitialized, an error occurred during initialization, or the "
-          "resource was "
-          "cleaned up or flagged unusable by an outside source.");
+          " is not usable. Cannot use resource. This could be a result of the resource "
+          "being uninitialized, an error occurred during initialization, or the resource "
+          "was cleaned up or flagged unusable by an outside source.");
 }
 
 bool Resource::isUsableOnThread() const {

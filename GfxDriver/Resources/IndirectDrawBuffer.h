@@ -9,7 +9,8 @@ namespace GfxDriver {
 
 class BaseIndirectDrawBuffer : public BufferWrapper {
  public:
-  explicit BaseIndirectDrawBuffer(Buffer* buffer) : BufferWrapper(buffer) {}
+  explicit BaseIndirectDrawBuffer(resource_ptr<Buffer> buffer)
+      : BufferWrapper(std::move(buffer)) {}
 
   ~BaseIndirectDrawBuffer() override {}
 
@@ -20,11 +21,12 @@ class BaseIndirectDrawBuffer : public BufferWrapper {
 template <typename T>
 class BaseIndirectDrawTemplateBuffer : public BaseIndirectDrawBuffer {
  public:
-  explicit BaseIndirectDrawTemplateBuffer(Buffer* buffer)
-      : BaseIndirectDrawBuffer(buffer) {}
+  explicit BaseIndirectDrawTemplateBuffer(resource_ptr<Buffer> buffer)
+      : BaseIndirectDrawBuffer(std::move(buffer)) {}
 
-  explicit BaseIndirectDrawTemplateBuffer(Buffer* buffer, const std::vector<T>& items)
-      : BaseIndirectDrawTemplateBuffer(buffer) {
+  explicit BaseIndirectDrawTemplateBuffer(resource_ptr<Buffer> buffer,
+                                          const std::vector<T>& items)
+      : BaseIndirectDrawTemplateBuffer(std::move(buffer)) {
     create(items);
   }
 
@@ -52,9 +54,9 @@ class BaseIndirectDrawTemplateBuffer : public BaseIndirectDrawBuffer {
 class IndirectDrawVertexBuffer
     : public BaseIndirectDrawTemplateBuffer<IndirectDrawVertexData> {
  public:
-  explicit IndirectDrawVertexBuffer(Buffer* buffer);
+  explicit IndirectDrawVertexBuffer(resource_ptr<Buffer> buffer);
 
-  explicit IndirectDrawVertexBuffer(Buffer* buffer,
+  explicit IndirectDrawVertexBuffer(resource_ptr<Buffer> buffer,
                                     const std::vector<IndirectDrawVertexData>& items);
 
   ~IndirectDrawVertexBuffer() override {}
@@ -63,9 +65,9 @@ class IndirectDrawVertexBuffer
 class IndirectDrawIndexBuffer
     : public BaseIndirectDrawTemplateBuffer<IndirectDrawIndexData> {
  public:
-  explicit IndirectDrawIndexBuffer(Buffer* buffer);
+  explicit IndirectDrawIndexBuffer(resource_ptr<Buffer> buffer);
 
-  explicit IndirectDrawIndexBuffer(Buffer* buffer,
+  explicit IndirectDrawIndexBuffer(resource_ptr<Buffer> buffer,
                                    const std::vector<IndirectDrawIndexData>& items);
 
   ~IndirectDrawIndexBuffer() override {}

@@ -37,8 +37,8 @@ void Material::createLocalUniformBuffersForShader(
     auto const& num_bytes = lub.second;
     auto buffer_resource_tracking_string =
         resource_tracking_string + " UBO(" + std::to_string(binding) + ")";
-    local_uniform_buffers_[binding] = static_cast<UniformBuffer*>(rsrc_mgr.createBuffer(
-        BufferType::kUniformBuffer, buffer_resource_tracking_string, num_bytes));
+    local_uniform_buffers_[binding] = rsrc_mgr.createBuffer(
+        BufferType::kUniformBuffer, buffer_resource_tracking_string, num_bytes);
   }
 }
 
@@ -48,14 +48,12 @@ void Material::shutdown() {
 
   // destroy local uniform buffers
   for (auto& local_uniform_buffer : local_uniform_buffers_) {
-    auto const& buffer = local_uniform_buffer.second;
-    rsrc_mgr.destroyBuffer(buffer);
+    rsrc_mgr.destroyBuffer(std::move(local_uniform_buffer.second));
   }
   local_uniform_buffers_.clear();
 
   // destroy shader
-  rsrc_mgr.destroyShader(shader_);
-  shader_ = nullptr;
+  rsrc_mgr.destroyShader(std::move(shader_));
 }
 
 // specialization implementation of setUniformAttribute<float, 6>
@@ -116,33 +114,28 @@ bool Material::hasUniformAttribute(const std::string& attr_name) const {
 }
 
 void Material::setSamplerAttribute(const std::string& attr_name,
-                                   const Texture2d* texture) {
+                                   const Texture2d& texture) {
   shader_->setSamplerAttribute(attr_name, texture);
 }
 
 void Material::setSamplerAttribute(const std::string& attr_name,
-                                   const Texture2dArray* texture_array) {
+                                   const Texture2dArray& texture_array) {
   shader_->setSamplerAttribute(attr_name, texture_array);
-}
-
-void Material::setSamplerArrayAttribute(const std::string& attr_name,
-                                        const std::vector<Texture2d*>& textures) {
-  shader_->setSamplerArrayAttribute(attr_name, textures);
 }
 
 void Material::setSamplerArrayAttribute(
     const std::string& attr_name,
-    const std::vector<Texture2dArray*>& texture_arrays) {
+    const std::vector<resource_ptr<Texture2dArray>>& texture_arrays) {
   shader_->setSamplerArrayAttribute(attr_name, texture_arrays);
 }
 
 void Material::setImageLoadStoreAttribute(const std::string& attr_name,
-                                          const Texture2d* texture) {
+                                          const Texture2d& texture) {
   shader_->setImageLoadStoreAttribute(attr_name, texture);
 }
 
 void Material::setImageLoadStoreAttribute(const std::string& attr_name,
-                                          const Texture2dArray* texture_array) {
+                                          const Texture2dArray& texture_array) {
   shader_->setImageLoadStoreAttribute(attr_name, texture_array);
 }
 

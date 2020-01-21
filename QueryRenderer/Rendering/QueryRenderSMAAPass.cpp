@@ -102,7 +102,7 @@ void QueryRenderSMAAPass::initializeResources(const size_t width, const size_t h
                                                        SamplerWrapMode::kClampEdge));
   edge_detection_attachment_mgr_.clear();
   edge_detection_attachment_mgr_.addAttachment(
-      GfxDriver::Framebuffer::Attachment::kColor0, edge_detection_texture_);
+      GfxDriver::Framebuffer::Attachment::kColor0, edge_detection_texture_.get());
   edge_detection_fbo_ = resource_mgr.createFramebuffer("SMAA Edge Detection",
                                                        edge_detection_attachment_mgr_);
 
@@ -118,7 +118,7 @@ void QueryRenderSMAAPass::initializeResources(const size_t width, const size_t h
                                                        SamplerWrapMode::kClampEdge));
   blending_weight_attachment_mgr_.clear();
   blending_weight_attachment_mgr_.addAttachment(
-      GfxDriver::Framebuffer::Attachment::kColor0, blending_weight_texture_);
+      GfxDriver::Framebuffer::Attachment::kColor0, blending_weight_texture_.get());
   blending_weight_fbo_ = resource_mgr.createFramebuffer("SMAA Blending Weight",
                                                         blending_weight_attachment_mgr_);
 
@@ -135,10 +135,11 @@ void QueryRenderSMAAPass::initializeResources(const size_t width, const size_t h
                                                            SamplerFilterMode::kLinear,
                                                            SamplerWrapMode::kClampEdge,
                                                            SamplerWrapMode::kClampEdge));
-      separate_multisample_textures_.push_back(ms_tex);
+      separate_multisample_textures_.push_back(std::move(ms_tex));
       auto attachment = static_cast<GfxDriver::Framebuffer::Attachment>(
           static_cast<int>(GfxDriver::Framebuffer::Attachment::kColor0) + i);
-      separate_multisample_attachment_mgr_.addAttachment(attachment, ms_tex);
+      separate_multisample_attachment_mgr_.addAttachment(
+          attachment, separate_multisample_textures_.back().get());
     }
     separate_multisample_fbo_ = resource_mgr.createFramebuffer(
         "SMAA Separate MS", separate_multisample_attachment_mgr_);
@@ -200,39 +201,36 @@ void QueryRenderSMAAPass::destroyResources() {
 
   // destroy standalone textures
   if (area_texture_) {
-    resource_mgr.destroyTexture2d(area_texture_);
+    resource_mgr.destroyTexture2d(std::move(area_texture_));
     area_texture_ = nullptr;
   }
   if (search_texture_) {
-    resource_mgr.destroyTexture2d(search_texture_);
+    resource_mgr.destroyTexture2d(std::move(search_texture_));
     search_texture_ = nullptr;
   }
 
   // destroy FBOs
   if (edge_detection_fbo_) {
-    resource_mgr.destroyFramebuffer(edge_detection_fbo_);
-    edge_detection_fbo_ = nullptr;
+    resource_mgr.destroyFramebuffer(std::move(edge_detection_fbo_));
   }
   if (blending_weight_fbo_) {
-    resource_mgr.destroyFramebuffer(blending_weight_fbo_);
-    blending_weight_fbo_ = nullptr;
+    resource_mgr.destroyFramebuffer(std::move(blending_weight_fbo_));
   }
   if (separate_multisample_fbo_) {
-    resource_mgr.destroyFramebuffer(separate_multisample_fbo_);
-    separate_multisample_fbo_ = nullptr;
+    resource_mgr.destroyFramebuffer(std::move(separate_multisample_fbo_));
   }
 
   // destroy FBO textures
   if (edge_detection_texture_) {
-    resource_mgr.destroyTexture2d(edge_detection_texture_);
+    resource_mgr.destroyTexture2d(std::move(edge_detection_texture_));
     edge_detection_texture_ = nullptr;
   }
   if (blending_weight_texture_) {
-    resource_mgr.destroyTexture2d(blending_weight_texture_);
+    resource_mgr.destroyTexture2d(std::move(blending_weight_texture_));
     blending_weight_texture_ = nullptr;
   }
-  for (auto tex : separate_multisample_textures_) {
-    resource_mgr.destroyTexture2d(tex);
+  for (auto& tex : separate_multisample_textures_) {
+    resource_mgr.destroyTexture2d(std::move(tex));
   }
   separate_multisample_textures_.clear();
 
@@ -403,12 +401,12 @@ void QueryRenderSMAAPass::runSeparateMultisamplePass(size_t width,
 
   gl_context->disable(GL_BLEND);
   gl_context->disable(GL_MULTISAMPLE);
-  gl_context->bindFramebuffer(separate_multisample_fbo_);
+  gl_context->bindFramebuffer(separate_multisample_fbo_.get());
   gl_context->clearAttachmentsToZero();
   gl_context->bindMaterial(separate_multisample_material_.get());
   separate_multisample_material_->setUniformAttribute<std::array<float, 2>>(
       "VIEWPORT_SCALING", viewport_scaling);
-  separate_multisample_material_->setSamplerAttribute("colorTex", input_texture);
+  separate_multisample_material_->setSamplerAttribute("colorTex", *input_texture);
 
   gl_context->drawFullscreenQuad();
 }
@@ -514,13 +512,13 @@ void QueryRenderSMAAPass::runPass(size_t width,
   gl_context->setBlendColor(0, 0, 0, 0);
 
   if (do_multisample) {
-    gl_context->bindFramebuffer(separate_multisample_fbo_);
+    gl_context->bindFramebuffer(separate_multisample_fbo_.get());
     separate_multisample_fbo_->activateEnabledAttachmentsForDrawing();
     gl_context->clearAttachmentsToZero();
     gl_context->bindMaterial(separate_multisample_material_.get());
     separate_multisample_material_->setUniformAttribute<std::array<float, 2>>(
         "VIEWPORT_SCALING", viewport_scaling);
-    separate_multisample_material_->setSamplerAttribute("colorTex", input_texture);
+    separate_multisample_material_->setSamplerAttribute("colorTex", *input_texture);
     gl_context->drawFullscreenQuad();
     gl_context->bindMaterial(nullptr);
   }
@@ -528,13 +526,13 @@ void QueryRenderSMAAPass::runPass(size_t width,
   for (size_t i = 0; i < input_fbo->getNumSamples(); ++i) {
     gl_context->disable(GL_BLEND);
     input_texture =
-        (separate_multisample_textures_.size() ? separate_multisample_textures_[i]
+        (separate_multisample_textures_.size() ? separate_multisample_textures_[i].get()
                                                : input_texture);
 
     // run the edge detection pass first
     // TODO(croot): use a stencil buffer here to use in
     // the second pass to improve performance a bit
-    gl_context->bindFramebuffer(edge_detection_fbo_);
+    gl_context->bindFramebuffer(edge_detection_fbo_.get());
     gl_context->clearAttachmentsToZero();
 
     gl_context->bindMaterial(edge_detection_material_.get());
@@ -545,14 +543,14 @@ void QueryRenderSMAAPass::runPass(size_t width,
         "FULL_SMAA_RT_METRICS", full_viewport_metrics);
     edge_detection_material_->setUniformAttribute<std::array<float, 2>>(
         "VIEWPORT_SCALING", viewport_scaling);
-    edge_detection_material_->setSamplerAttribute("colorTex", input_texture);
+    edge_detection_material_->setSamplerAttribute("colorTex", *input_texture);
 
     gl_context->drawFullscreenQuad();
 
     gl_context->bindMaterial(nullptr);
 
     // now run the blending weight calculation pass
-    gl_context->bindFramebuffer(blending_weight_fbo_);
+    gl_context->bindFramebuffer(blending_weight_fbo_.get());
     gl_context->clearAttachmentsToZero();
     gl_context->bindMaterial(blending_weight_material_.get());
 
@@ -566,9 +564,9 @@ void QueryRenderSMAAPass::runPass(size_t width,
       blending_weight_material_->setUniformAttribute<std::array<float, 4>>(
           "subsampleIndices", subsample_indices_[i]);
     }
-    blending_weight_material_->setSamplerAttribute("edgeTex", edge_detection_texture_);
-    blending_weight_material_->setSamplerAttribute("areaTex", area_texture_);
-    blending_weight_material_->setSamplerAttribute("searchTex", search_texture_);
+    blending_weight_material_->setSamplerAttribute("edgeTex", *edge_detection_texture_);
+    blending_weight_material_->setSamplerAttribute("areaTex", *area_texture_);
+    blending_weight_material_->setSamplerAttribute("searchTex", *search_texture_);
 
     gl_context->drawFullscreenQuad();
 
@@ -609,9 +607,9 @@ void QueryRenderSMAAPass::runPass(size_t width,
         "FULL_SMAA_RT_METRICS", full_viewport_metrics);
     neighborhood_blend_material_->setUniformAttribute<std::array<float, 2>>(
         "VIEWPORT_SCALING", viewport_scaling);
-    neighborhood_blend_material_->setSamplerAttribute("colorTex", input_texture);
+    neighborhood_blend_material_->setSamplerAttribute("colorTex", *input_texture);
     neighborhood_blend_material_->setSamplerAttribute("blendTex",
-                                                      blending_weight_texture_);
+                                                      *blending_weight_texture_);
 
     gl_context->drawFullscreenQuad();
 

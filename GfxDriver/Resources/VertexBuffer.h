@@ -7,7 +7,7 @@ namespace GfxDriver {
 
 class VertexBuffer : public PrimitiveAssemblyDependency, public LayoutBuffer {
  public:
-  explicit VertexBuffer(Buffer* buffer);
+  explicit VertexBuffer(resource_ptr<Buffer> buffer);
 
   ~VertexBuffer() override;
 

@@ -6,7 +6,8 @@ namespace GfxDriver {
 
 class ShaderStorageBuffer : public LayoutBuffer {
  public:
-  explicit ShaderStorageBuffer(Buffer* buffer) : LayoutBuffer(buffer){};
+  explicit ShaderStorageBuffer(resource_ptr<Buffer> buffer)
+      : LayoutBuffer(std::move(buffer)){};
 
   ~ShaderStorageBuffer() override {}
 };

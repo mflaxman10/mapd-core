@@ -115,7 +115,7 @@ void QueryRenderCompositor::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr
   return impl_->copyTableIdBufferToPbo(pbo);
 }
 
-GfxDriver::Texture2d* QueryRenderCompositor::createFboTexture2d(
+GfxDriver::resource_ptr<GfxDriver::Texture2d> QueryRenderCompositor::createFboTexture2d(
     const std::string& resource_tracking_string,
     const GfxDriver::DeviceContext& device_ctx,
     FboAttachment texture_type) {

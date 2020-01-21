@@ -1,5 +1,7 @@
 #pragma once
 
+#include "GfxDriver/Resources/Buffer.h"
+#include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Types.h"
 #include "Shared/ShapeDrawData.h"
 
@@ -7,7 +9,7 @@ namespace GfxDriver {
 
 class BufferWrapper {
  public:
-  explicit BufferWrapper(Buffer* buffer) : buffer_(buffer) {}
+  explicit BufferWrapper(resource_ptr<Buffer> buffer) : buffer_(std::move(buffer)) {}
   BufferWrapper() = delete;
   virtual ~BufferWrapper() = default;
 
@@ -29,7 +31,7 @@ class BufferWrapper {
   virtual void markDirty();
 
  private:
-  Buffer* buffer_;
+  resource_ptr<Buffer> buffer_;
 
   friend ResourceManager;
 };

@@ -28,8 +28,6 @@ class GLTexture2d : public Texture2d {
     return pixelFormatToGLEnum(pixel_format_).internal_format;
   }
 
-  // TODO (scb) remove getTarget. This is only called by GLShader
-  // see note there.
   gl::GLenum getTarget() const;
 
   ResourceHandle getResourceHandle() const final { return texture_id_; }

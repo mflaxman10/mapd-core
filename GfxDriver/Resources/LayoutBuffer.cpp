@@ -2,8 +2,9 @@
 
 namespace GfxDriver {
 
-LayoutBuffer::LayoutBuffer(Buffer* buffer)
-    : BufferWrapper(buffer), layout_mgr_(std::make_unique<LayoutManager>(*this)) {}
+LayoutBuffer::LayoutBuffer(resource_ptr<Buffer> buffer)
+    : BufferWrapper(std::move(buffer))
+    , layout_mgr_(std::make_unique<LayoutManager>(*this)) {}
 
 LayoutManager& LayoutBuffer::getLayoutManager() {
   return *layout_mgr_;

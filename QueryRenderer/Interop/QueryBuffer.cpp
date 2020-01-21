@@ -443,8 +443,7 @@ void QueryVertexBuffer::_destroyBuffer() {
   _removeAllCudaGraphicsResources();
 #endif
   if (_bufRsrc) {
-    resource_mgr_.destroyBuffer(_bufRsrc);
-    _bufRsrc = nullptr;
+    resource_mgr_.destroyBuffer(std::move(_bufRsrc));
   }
 }
 
@@ -518,8 +517,7 @@ void QueryIndexBuffer::_destroyBuffer() {
   _removeAllCudaGraphicsResources();
 #endif
   if (_bufRsrc) {
-    resource_mgr_.destroyBuffer(_bufRsrc);
-    _bufRsrc = nullptr;
+    resource_mgr_.destroyBuffer(std::move(_bufRsrc));
   }
 }
 
@@ -588,8 +586,7 @@ void QueryShaderStorageBuffer::_destroyBuffer() {
   _removeAllCudaGraphicsResources();
 #endif
   if (_bufRsrc) {
-    resource_mgr_.destroyBuffer(_bufRsrc);
-    _bufRsrc = nullptr;
+    resource_mgr_.destroyBuffer(std::move(_bufRsrc));
   }
 }
 
@@ -659,8 +656,7 @@ void QueryIndirectVbo::_destroyBuffer() {
   _removeAllCudaGraphicsResources();
 #endif
   if (_bufRsrc) {
-    resource_mgr_.destroyBuffer(_bufRsrc);
-    _bufRsrc = nullptr;
+    resource_mgr_.destroyBuffer(std::move(_bufRsrc));
   }
 }
 
@@ -729,8 +725,7 @@ void QueryIndirectIbo::_destroyBuffer() {
   _removeAllCudaGraphicsResources();
 #endif
   if (_bufRsrc) {
-    resource_mgr_.destroyBuffer(_bufRsrc);
-    _bufRsrc = nullptr;
+    resource_mgr_.destroyBuffer(std::move(_bufRsrc));
   }
 }
 

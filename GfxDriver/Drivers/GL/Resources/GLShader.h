@@ -28,19 +28,18 @@ class GLShader : public Shader {
 
   bool hasUniformAttribute(const std::string& attr_name) const final;
 
-  void setSamplerAttribute(const std::string& attr_name, const Texture2d* texture) final;
+  void setSamplerAttribute(const std::string& attr_name, const Texture2d& texture) final;
   void setSamplerAttribute(const std::string& attr_name,
-                           const Texture2dArray* texture_array) final;
-  void setSamplerArrayAttribute(const std::string& attr_name,
-                                const std::vector<Texture2d*>& textures) final;
-  void setSamplerArrayAttribute(const std::string& attr_name,
-                                const std::vector<Texture2dArray*>& texture_arrays) final;
+                           const Texture2dArray& texture_array) final;
+  void setSamplerArrayAttribute(
+      const std::string& attr_name,
+      const std::vector<resource_ptr<Texture2dArray>>& texture_arrays) final;
 
   // TODO(croot): support mip-maps
   void setImageLoadStoreAttribute(const std::string& attr_name,
-                                  const Texture2d* texture) final;
+                                  const Texture2d& texture) final;
   void setImageLoadStoreAttribute(const std::string& attr_name,
-                                  const Texture2dArray* texture_array) final;
+                                  const Texture2dArray& texture_array) final;
   void setImageLoadStoreAttribute(const std::string& attr_name,
                                   const std::vector<Texture2d*>& textures) final;
 

@@ -2,20 +2,20 @@
 
 namespace GfxDriver {
 
-IndirectDrawVertexBuffer::IndirectDrawVertexBuffer(Buffer* buffer)
-    : BaseIndirectDrawTemplateBuffer<IndirectDrawVertexData>(buffer) {}
+IndirectDrawVertexBuffer::IndirectDrawVertexBuffer(resource_ptr<Buffer> buffer)
+    : BaseIndirectDrawTemplateBuffer<IndirectDrawVertexData>(std::move(buffer)) {}
 
 IndirectDrawVertexBuffer::IndirectDrawVertexBuffer(
-    Buffer* buffer,
+    resource_ptr<Buffer> buffer,
     const std::vector<IndirectDrawVertexData>& items)
-    : BaseIndirectDrawTemplateBuffer<IndirectDrawVertexData>(buffer, items) {}
+    : BaseIndirectDrawTemplateBuffer<IndirectDrawVertexData>(std::move(buffer), items) {}
 
-IndirectDrawIndexBuffer::IndirectDrawIndexBuffer(Buffer* buffer)
-    : BaseIndirectDrawTemplateBuffer<IndirectDrawIndexData>(buffer) {}
+IndirectDrawIndexBuffer::IndirectDrawIndexBuffer(resource_ptr<Buffer> buffer)
+    : BaseIndirectDrawTemplateBuffer<IndirectDrawIndexData>(std::move(buffer)) {}
 
 IndirectDrawIndexBuffer::IndirectDrawIndexBuffer(
-    Buffer* buffer,
+    resource_ptr<Buffer> buffer,
     const std::vector<IndirectDrawIndexData>& items)
-    : BaseIndirectDrawTemplateBuffer<IndirectDrawIndexData>(buffer, items) {}
+    : BaseIndirectDrawTemplateBuffer<IndirectDrawIndexData>(std::move(buffer), items) {}
 
 }  // namespace GfxDriver

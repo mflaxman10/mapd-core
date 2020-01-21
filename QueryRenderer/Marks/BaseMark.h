@@ -147,8 +147,8 @@ class BaseMark {
     std::vector<GfxDriver::PrimitiveAssemblyUqPtr> strokePrimitiveAssemblies;
 
     // Legacy Symbols (geometry) only
-    GfxDriver::VertexBuffer* instancedGeomVboPtr = nullptr;
-    GfxDriver::IndexBuffer* instancedGeomIboPtr = nullptr;
+    GfxDriver::resource_ptr<GfxDriver::BufferWrapper> instancedGeomVboPtr;
+    GfxDriver::resource_ptr<GfxDriver::BufferWrapper> instancedGeomIboPtr;
 
     explicit PerGpuData(RootPerGpuData& rootData) : BasePerGpuData(rootData) {}
 
@@ -157,10 +157,12 @@ class BaseMark {
       // TODO(croot): reset to previously active device?
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
       if (instancedGeomVboPtr) {
-        getDeviceContext().getResourceManager().destroyBuffer(instancedGeomVboPtr);
+        getDeviceContext().getResourceManager().destroyBuffer(
+            std::move(instancedGeomVboPtr));
       }
       if (instancedGeomIboPtr) {
-        getDeviceContext().getResourceManager().destroyBuffer(instancedGeomIboPtr);
+        getDeviceContext().getResourceManager().destroyBuffer(
+            std::move(instancedGeomIboPtr));
       }
     }
 

@@ -2,6 +2,7 @@
 
 #include "GfxDriver/Enums.h"
 #include "GfxDriver/Resources/Resource.h"
+#include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/ShaderCompiler/ShaderReflection.h"
 #include "GfxDriver/Types.h"
 
@@ -19,20 +20,18 @@ class Shader : public Resource {
   virtual bool hasUniformAttribute(const std::string& attr_name) const = 0;
 
   virtual void setSamplerAttribute(const std::string& attr_name,
-                                   const Texture2d* texture) = 0;
+                                   const Texture2d& texture) = 0;
   virtual void setSamplerAttribute(const std::string& attr_name,
-                                   const Texture2dArray* texture_array) = 0;
-  virtual void setSamplerArrayAttribute(const std::string& attr_name,
-                                        const std::vector<Texture2d*>& textures) = 0;
+                                   const Texture2dArray& texture_array) = 0;
   virtual void setSamplerArrayAttribute(
       const std::string& attr_name,
-      const std::vector<Texture2dArray*>& texture_arrays) = 0;
+      const std::vector<resource_ptr<Texture2dArray>>& texture_arrays) = 0;
 
   // TODO(croot): support mip-maps
   virtual void setImageLoadStoreAttribute(const std::string& attr_name,
-                                          const Texture2d* texture) = 0;
+                                          const Texture2d& texture) = 0;
   virtual void setImageLoadStoreAttribute(const std::string& attr_name,
-                                          const Texture2dArray* texture_array) = 0;
+                                          const Texture2dArray& texture_array) = 0;
   virtual void setImageLoadStoreAttribute(const std::string& attr_name,
                                           const std::vector<Texture2d*>& textures) = 0;
 

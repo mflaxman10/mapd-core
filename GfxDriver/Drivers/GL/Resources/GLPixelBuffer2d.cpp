@@ -15,12 +15,15 @@
 namespace GfxDriver {
 namespace GL {
 
-GLPixelBuffer2d::GLPixelBuffer2d(Buffer* buffer,
+GLPixelBuffer2d::GLPixelBuffer2d(resource_ptr<Buffer> buffer,
                                  uint32_t width,
                                  uint32_t height,
                                  const PixelFormat pixel_format,
                                  void* data)
-    : BufferWrapper(buffer), width_(width), height_(height), pixel_format_(pixel_format) {
+    : BufferWrapper(std::move(buffer))
+    , width_(width)
+    , height_(height)
+    , pixel_format_(pixel_format) {
   RUNTIME_EX_ASSERT(
       width > 0 && height > 0,
       "Invalid dimensions for the 2d pixel buffer:" + std::to_string(width) + "x" +

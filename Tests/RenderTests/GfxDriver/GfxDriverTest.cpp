@@ -176,28 +176,134 @@ TEST_F(OpenGLContextTest, OpenGLContextGLEnableTest) {
  * Currently OpenGL only as the VulkanResourceMgr is largely a stub implementation
  * This is just to ensure it works.
  */
+
+// Test creating a vertex buffer. This is also covered by the BufferWrapper test below
+// but can be expanded to cover any VBO specific API
 TEST_F(OpenGLContextTest, CanCreateVertexBuffer) {
-  constexpr size_t buffer_size = 1024;
+  constexpr uint64_t buffer_size = 1024;
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
-    BufferWrapper* vertex_buffer{};
-    EXPECT_NO_THROW(vertex_buffer = resource_mgr.createBuffer(BufferType::kVertexBuffer,
-                                                              "TestCanCreateVertexBuffer",
-                                                              buffer_size));
-    EXPECT_NE(nullptr, vertex_buffer);
-    auto const& tracking_data = vertex_buffer->getTrackingData();
-    EXPECT_EQ(tracking_data.origin, "TestCanCreateVertexBuffer");
-    EXPECT_NO_THROW(resource_mgr.destroyBuffer(vertex_buffer));
-    // EXPECT_EQ(nullptr, vertex_buffer); // TODO(scb): nullification via resource_ptr
-    // wrapper
+    resource_ptr<BufferWrapper> vertex_buffer;
+    std::string tracking_string("TestCanCreateVertexBuffer");
+    EXPECT_NO_THROW(vertex_buffer = resource_mgr.createBuffer(
+                        BufferType::kVertexBuffer, tracking_string, buffer_size));
+    ASSERT_NE(nullptr, vertex_buffer);
+    EXPECT_EQ(vertex_buffer->getTrackingData().origin, tracking_string);
+    EXPECT_NO_THROW(resource_mgr.destroyBuffer(std::move(vertex_buffer)));
+    EXPECT_EQ(nullptr, vertex_buffer);
+  }
+}
+
+// Test resource_ptr, shared_resource_ptr, with generic Buffer types
+TEST_F(OpenGLContextTest, ResourcePtrBufferWrapperTest) {
+  constexpr std::array<BufferType, 5> generic_buffer_types = {
+      BufferType::kVertexBuffer,
+      BufferType::kUniformBuffer,
+      BufferType::kIndirectDrawVertexBuffer,
+      BufferType::kIndirectDrawIndexBuffer,
+      BufferType::kShaderStorageBuffer};
+  constexpr uint64_t buffer_size = 1024;
+  for (auto& device : this->device_contexts_) {
+    DeviceContext::ContextGuard ctx_guard(device.get(), false);
+    auto& resource_mgr = device->getResourceManager();
+    auto initial_resource_stats = resource_mgr.getStats();
+
+    for (auto buffer_type : generic_buffer_types) {
+      resource_ptr<BufferWrapper> buffer_wrapper;
+      std::string tracking_string("ResourcePtrBufferWrapperTest_" +
+                                  to_string(buffer_type));
+      // Test unique resource_ptr
+      EXPECT_NO_THROW(buffer_wrapper = resource_mgr.createBuffer(
+                          buffer_type, tracking_string, buffer_size));
+      ASSERT_NE(nullptr, buffer_wrapper);
+      EXPECT_EQ(buffer_wrapper->getTrackingData().origin, tracking_string);
+      resource_mgr.destroyBuffer(std::move(buffer_wrapper));
+      EXPECT_EQ(nullptr, buffer_wrapper);
+
+      // Test shared_resource_ptr
+      EXPECT_NO_THROW(buffer_wrapper = resource_mgr.createBuffer(
+                          BufferType::kVertexBuffer, tracking_string, buffer_size));
+      ASSERT_NE(nullptr, buffer_wrapper);
+
+      auto shared_1 = make_shared_resource_ptr(std::move(buffer_wrapper));
+      EXPECT_EQ(nullptr, buffer_wrapper);  // test resource_ptr wrapper nulls pointer
+      EXPECT_EQ(1, shared_1.use_count());
+      auto shared_2 = shared_1;
+      EXPECT_EQ(shared_1.get(), shared_2.get());
+      EXPECT_EQ(2, shared_1.use_count());
+      EXPECT_NO_THROW(resource_mgr.releaseSharedBuffer(std::move(shared_1)));
+      EXPECT_EQ(nullptr, shared_1);
+      EXPECT_EQ(1, shared_2.use_count());
+      EXPECT_NO_THROW(resource_mgr.releaseSharedBuffer(std::move(shared_2)));
+      EXPECT_EQ(nullptr, shared_2);
+    }
+    EXPECT_EQ(initial_resource_stats, resource_mgr.getStats());
+  }
+}
+
+// Test create / destroy of Texture2d and Texture2dArray with all required formats. Should
+// be expanded in the future for more API coverage (SamplerState etc)
+TEST_F(OpenGLContextTest, CanCreateTextureTest) {
+  constexpr std::array<PixelFormat, static_cast<size_t>(PixelFormat::kCOUNT)>
+      pixel_formats = {PixelFormat::kR8,
+                       PixelFormat::kRG8,
+                       PixelFormat::kRGB8,
+                       PixelFormat::kRGBA8,
+                       PixelFormat::kR32UI,
+                       PixelFormat::kR32I,
+                       PixelFormat::kDepth24,
+                       PixelFormat::kDepth32F,
+                       PixelFormat::kDepth24Stencil8,
+                       PixelFormat::kDepth32FStencil8};
+  constexpr uint32_t width = 512;
+  constexpr uint32_t height = 386;  // test non-power of 2
+  for (auto& device : this->device_contexts_) {
+    DeviceContext::ContextGuard ctx_guard(device.get(), false);
+    auto& resource_mgr = device->getResourceManager();
+    auto initial_resource_stats = resource_mgr.getStats();
+    for (auto pixel_format : pixel_formats) {
+      // Texture2d
+      {
+        resource_ptr<Texture2d> texture;
+        std::string tracking_string("CanCreateTextureTest_" + to_string(pixel_format));
+        EXPECT_NO_THROW(texture = resource_mgr.createTexture2d(
+                            tracking_string, width, height, pixel_format));
+        ASSERT_NE(nullptr, texture);
+        EXPECT_EQ(texture->getTrackingData().origin, tracking_string);
+        EXPECT_EQ(texture->getPixelFormat(), pixel_format);
+        EXPECT_EQ(texture->getWidth(), width);
+        EXPECT_EQ(texture->getHeight(), height);
+        EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(texture)));
+        EXPECT_EQ(nullptr, texture);
+      }
+
+      // Texture2dArray
+      {
+        constexpr uint32_t array_depth = 4;
+        resource_ptr<Texture2dArray> texture_array;
+        std::string tracking_string("CanCreateTextureArrayTest_" +
+                                    to_string(pixel_format));
+        EXPECT_NO_THROW(texture_array = resource_mgr.createTexture2dArray(
+                            tracking_string, width, height, array_depth, pixel_format));
+        ASSERT_NE(nullptr, texture_array);
+        EXPECT_EQ(texture_array->getTrackingData().origin, tracking_string);
+        EXPECT_EQ(texture_array->getPixelFormat(), pixel_format);
+        EXPECT_EQ(texture_array->getWidth(), width);
+        EXPECT_EQ(texture_array->getHeight(), height);
+        EXPECT_EQ(texture_array->getDepth(), array_depth);
+        EXPECT_NO_THROW(resource_mgr.destroyTexture2dArray(std::move(texture_array)));
+        EXPECT_EQ(nullptr, texture_array);
+      }
+    }
+    EXPECT_EQ(initial_resource_stats, resource_mgr.getStats());
   }
 }
 
 /*
  * Parameterized tests
  */
-using GLBufferCreateWithSizeTest = OpenGLContextTestWithParam<size_t>;
+using GLBufferCreateWithSizeTest = OpenGLContextTestWithParam<uint64_t>;
 
 // Test to run per-parameter in the suite
 TEST_P(GLBufferCreateWithSizeTest, WithSize) {
@@ -205,16 +311,15 @@ TEST_P(GLBufferCreateWithSizeTest, WithSize) {
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
-    BufferWrapper* vertex_buffer{};
+    resource_ptr<BufferWrapper> vertex_buffer{};
     EXPECT_NO_THROW(vertex_buffer = resource_mgr.createBuffer(BufferType::kVertexBuffer,
                                                               "CreateSizedBufferTests",
                                                               buffer_size));
-    EXPECT_NE(nullptr, vertex_buffer);
+    ASSERT_NE(nullptr, vertex_buffer);
     auto const& tracking_data = vertex_buffer->getTrackingData();
     EXPECT_EQ(tracking_data.origin, std::string("CreateSizedBufferTests"));
-    EXPECT_NO_THROW(resource_mgr.destroyBuffer(vertex_buffer));
-    // EXPECT_EQ(nullptr, vertex_buffer); // TODO(scb): nullification via resource_ptr
-    // wrapper
+    EXPECT_NO_THROW(resource_mgr.destroyBuffer(std::move(vertex_buffer)));
+    EXPECT_EQ(nullptr, vertex_buffer);
   }
 }
 
@@ -224,20 +329,50 @@ INSTANTIATE_TEST_SUITE_P(CreateBuffers,
                          ::testing::Values(32, 128, 512, 1024));
 
 /*
- * GLShader
+ * Shader (change declaration to a typed DC test once vulkan is supportable)
  */
-using GLShaderTest =
+using ShaderTest =
     DeviceContextTest<::testing::Test, GL::OpenGLDriver, QueryRendererShaderLibrary>;
-TEST_F(GLShaderTest, CanCreateGLShaderWithBuilders) {
+TEST_F(ShaderTest, CanCreateShaderWithBuilders) {
   auto builders = this->shader_mgr_->createBuilderVector(
       {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SMAASeparateMultiSample.frag"}});
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
     EXPECT_TRUE(device->getLimits().areValid());
     auto& resource_mgr = device->getResourceManager();
-    Shader* shader = nullptr;
+    auto initial_resource_stats = resource_mgr.getStats();
+    resource_ptr<Shader> shader;
     EXPECT_NO_THROW(shader = resource_mgr.createShader("Test Shader", builders));
-    EXPECT_NE(shader, nullptr);
+    ASSERT_NE(shader, nullptr);
+    EXPECT_EQ(resource_mgr.getStats().num_shaders,
+              initial_resource_stats.num_shaders + 1);
+    resource_mgr.destroyShader(std::move(shader));
+    EXPECT_EQ(shader, nullptr);
+    EXPECT_EQ(resource_mgr.getStats(), initial_resource_stats);
+  }
+}
+
+using FramebufferTest = DeviceContextTest<::testing::Test, GL::OpenGLDriver>;
+TEST_F(FramebufferTest, CanCreateFramebuffer) {
+  constexpr uint32_t size = 256;
+  for (auto& device : this->device_contexts_) {
+    DeviceContext::ContextGuard ctx_guard(device.get(), false);
+    auto& resource_mgr = device->getResourceManager();
+    auto initial_resource_stats = resource_mgr.getStats();
+    AttachmentManager attachment_mgr;
+    auto texture = resource_mgr.createTexture2d(
+        "Test Framebuffer Attachment", size, size, PixelFormat::kRGBA8, 1);
+    attachment_mgr.addAttachment(Framebuffer::Attachment::kColor0, texture.get());
+
+    resource_ptr<Framebuffer> framebuffer;
+    EXPECT_NO_THROW(
+        framebuffer = resource_mgr.createFramebuffer("Test Framebuffer", attachment_mgr));
+    EXPECT_EQ(resource_mgr.getStats().num_framebuffers,
+              initial_resource_stats.num_framebuffers + 1);
+    resource_mgr.destroyFramebuffer(std::move(framebuffer));
+    attachment_mgr.clear();
+    resource_mgr.destroyTexture2d(std::move(texture));
+    EXPECT_EQ(resource_mgr.getStats(), initial_resource_stats);
   }
 }
 
@@ -254,6 +389,32 @@ TEST_F(OpenGLContextDeathTest, CheckActiveGLContextDeathTest) {
   EXPECT_DEATH(glcontext->setEnabled(gl::GL_BLEND, true), "");
 }
 #endif
+
+TEST_F(OpenGLContextDeathTest, ResourcePtrLeakDeathTest) {
+  constexpr uint64_t buffer_size = 1024;
+  auto* device = this->device_contexts_[0].get();
+  DeviceContext::ContextGuard ctx_guard(device);
+  // Trying to delete a resource_ptr directly, must use ResourceManager sink
+  EXPECT_DEATH(
+      {
+        auto buffer = device->getResourceManager().createBuffer(
+            BufferType::kVertexBuffer, "ResourcePtrLeakDeathTest", buffer_size);
+        buffer = nullptr;
+      },
+      "Resource leak");
+
+  // Leaking shared_resource_ptr
+  EXPECT_DEATH(
+      {
+        auto buffer = device->getResourceManager().createBuffer(
+            BufferType::kVertexBuffer, "ResourcePtrLeakDeathTest", buffer_size);
+        auto shared_1 = make_shared_resource_ptr(std::move(buffer));
+        auto shared_2 = shared_1;
+        shared_1 = nullptr;
+        // use_count is still 1
+      },
+      "Resource leak");
+}
 
 }  // namespace GfxDriverTests
 

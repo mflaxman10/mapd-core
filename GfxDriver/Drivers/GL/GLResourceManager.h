@@ -23,20 +23,21 @@ class GLResourceManager : public ResourceManager {
                              const ShaderManager& shader_mgr);
   ~GLResourceManager() final;
 
-  Shader* createShader(const std::string& resource_tracking_string,
-                       ShaderManager::BuilderShPtrVector& builders) final;
+  resource_ptr<Shader> createShader(const std::string& resource_tracking_string,
+                                    ShaderManager::BuilderShPtrVector& builders) final;
 
-  Shader* cloneShaderFrom(const Shader* src_shader) final;
+  resource_ptr<Shader> cloneShaderFrom(const Shader* src_shader) final;
 
-  Texture2d* createTexture2d(const std::string& resource_tracking_string,
-                             uint32_t width,
-                             uint32_t height,
-                             PixelFormat pixel_format,
-                             uint32_t num_samples = 1,
-                             TextureSamplerState sampler_state = TextureSamplerState(),
-                             const void* pixel_data = nullptr) final;
+  resource_ptr<Texture2d> createTexture2d(
+      const std::string& resource_tracking_string,
+      uint32_t width,
+      uint32_t height,
+      PixelFormat pixel_format,
+      uint32_t num_samples = 1,
+      TextureSamplerState sampler_state = TextureSamplerState(),
+      const void* pixel_data = nullptr) final;
 
-  Texture2dArray* createTexture2dArray(
+  resource_ptr<Texture2dArray> createTexture2dArray(
       const std::string& resource_tracking_string,
       uint32_t width,
       uint32_t height,
@@ -45,15 +46,15 @@ class GLResourceManager : public ResourceManager {
       uint32_t num_samples = 1,
       TextureSamplerState sampler_state = TextureSamplerState()) final;
 
-  Framebuffer* createFramebuffer(const std::string& resource_tracking_string,
-                                 AttachmentManager& attachment_mgr) final;
+  resource_ptr<Framebuffer> createFramebuffer(const std::string& resource_tracking_string,
+                                              AttachmentManager& attachment_mgr) final;
 
-  GLVertexArray* createVertexArray(
+  resource_ptr<GLVertexArray> createVertexArray(
       const std::string& resource_tracking_string,
       const Material& material,
       const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
       IndexBuffer* ibo = nullptr);  // GL ONLY!
-  GLVertexArray* createInstancingVertexArray(
+  resource_ptr<GLVertexArray> createInstancingVertexArray(
       const std::string& resource_tracking_string,
       const Material& material,
       const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
@@ -61,24 +62,23 @@ class GLResourceManager : public ResourceManager {
       const uint32_t num_instances_per_attr = 1,
       IndexBuffer* instanced_ibo = nullptr);  // GL ONLY!
 
-  void destroyShader(Shader* shader) final;
-  void destroyTexture2d(Texture2d* tex) final;
-  void destroyTexture2dArray(Texture2dArray* tex_array) final;
-  void destroyFramebuffer(Framebuffer* framebuffer) final;
-
-  void destroyVertexArray(GLVertexArray* vao);  // GL ONLY!
+  void destroyShader(resource_ptr<Shader> shader) final;
+  void destroyTexture2d(resource_ptr<Texture2d> tex) final;
+  void destroyTexture2dArray(resource_ptr<Texture2dArray> tex_array) final;
+  void destroyFramebuffer(resource_ptr<Framebuffer> framebuffer) final;
+  void destroyVertexArray(resource_ptr<GLVertexArray> vao);  // GL ONLY!
 
   // base buffer
-  Buffer* createBaseBuffer(const std::string& resource_tracking_string,
-                           BufferType buffer_type,
-                           BufferAccessType access_type,
-                           BufferAccessFreq access_freq) final;
-  Buffer* createBaseBuffer(const std::string& resource_tracking_string,
-                           BufferType buffer_type,
-                           uint64_t num_bytes,
-                           BufferAccessType access_type,
-                           BufferAccessFreq access_freq) final;
-  void destroyBaseBuffer(Buffer* buffer) final;
+  resource_ptr<Buffer> createBaseBuffer(const std::string& resource_tracking_string,
+                                        BufferType buffer_type,
+                                        BufferAccessType access_type,
+                                        BufferAccessFreq access_freq) final;
+  resource_ptr<Buffer> createBaseBuffer(const std::string& resource_tracking_string,
+                                        BufferType buffer_type,
+                                        uint64_t num_bytes,
+                                        BufferAccessType access_type,
+                                        BufferAccessFreq access_freq) final;
+  void destroyBaseBuffer(resource_ptr<Buffer> buffer) final;
 
   // resource owner factories
   PrimitiveAssemblyUqPtr createPrimitiveAssembly(

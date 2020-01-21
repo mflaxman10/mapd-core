@@ -13,24 +13,25 @@ class VulkanResourceManager : public ResourceManager {
   VulkanResourceManager() = delete;
   ~VulkanResourceManager() final = default;
 
-  Shader* createShader(const std::string& resource_tracking_string,
-                       ShaderManager::BuilderShPtrVector& builders) final {
+  resource_ptr<Shader> createShader(const std::string& resource_tracking_string,
+                                    ShaderManager::BuilderShPtrVector& builders) final {
     return nullptr;
   }
 
-  Shader* cloneShaderFrom(const Shader* src_shader) final { return nullptr; }
+  resource_ptr<Shader> cloneShaderFrom(const Shader* src_shader) final { return nullptr; }
 
-  Texture2d* createTexture2d(const std::string& resource_tracking_string,
-                             uint32_t width,
-                             uint32_t height,
-                             PixelFormat pixel_format,
-                             uint32_t num_samples = 1,
-                             TextureSamplerState sampler_state = TextureSamplerState(),
-                             const void* pixel_data = nullptr) final {
+  resource_ptr<Texture2d> createTexture2d(
+      const std::string& resource_tracking_string,
+      uint32_t width,
+      uint32_t height,
+      PixelFormat pixel_format,
+      uint32_t num_samples = 1,
+      TextureSamplerState sampler_state = TextureSamplerState(),
+      const void* pixel_data = nullptr) final {
     return nullptr;
   }
 
-  Texture2dArray* createTexture2dArray(
+  resource_ptr<Texture2dArray> createTexture2dArray(
       const std::string& resource_tracking_string,
       uint32_t width,
       uint32_t height,
@@ -41,31 +42,33 @@ class VulkanResourceManager : public ResourceManager {
     return nullptr;
   }
 
-  Framebuffer* createFramebuffer(const std::string& resource_tracking_string,
-                                 AttachmentManager& attachment_mgr) final {
+  resource_ptr<Framebuffer> createFramebuffer(const std::string& resource_tracking_string,
+                                              AttachmentManager& attachment_mgr) final {
     return nullptr;
   }
 
-  void destroyShader(Shader* shader) final {}
-  void destroyTexture2d(Texture2d* tex) final {}
-  void destroyTexture2dArray(Texture2dArray* tex_array) final {}
-  void destroyFramebuffer(Framebuffer* framebuffer) final {}
+  void destroyShader(resource_ptr<Shader> shader) final {}
+  void destroyTexture2d(resource_ptr<Texture2d> tex) final {}
+  void destroyTexture2dArray(resource_ptr<Texture2dArray> tex_array) final {}
+  void destroyFramebuffer(resource_ptr<Framebuffer> framebuffer) final {}
 
   // base buffer
-  Buffer* createBaseBuffer(const std::string& resource_tracking_string,
-                           BufferType buffer_type,
-                           BufferAccessType access_type = BufferAccessType::kHostVisible,
-                           BufferAccessFreq access_freq = BufferAccessFreq::kStatic) {
+  resource_ptr<Buffer> createBaseBuffer(
+      const std::string& resource_tracking_string,
+      BufferType buffer_type,
+      BufferAccessType access_type = BufferAccessType::kHostVisible,
+      BufferAccessFreq access_freq = BufferAccessFreq::kStatic) {
     return nullptr;
   }
-  Buffer* createBaseBuffer(const std::string& resource_tracking_string,
-                           BufferType buffer_type,
-                           uint64_t num_bytes,
-                           BufferAccessType access_type = BufferAccessType::kHostVisible,
-                           BufferAccessFreq access_freq = BufferAccessFreq::kStatic) {
+  resource_ptr<Buffer> createBaseBuffer(
+      const std::string& resource_tracking_string,
+      BufferType buffer_type,
+      uint64_t num_bytes,
+      BufferAccessType access_type = BufferAccessType::kHostVisible,
+      BufferAccessFreq access_freq = BufferAccessFreq::kStatic) {
     return nullptr;
   }
-  void destroyBaseBuffer(Buffer* buffer) {}
+  void destroyBaseBuffer(resource_ptr<Buffer> buffer) {}
 
   PrimitiveAssemblyUqPtr createPrimitiveAssembly(
       const std::string& resource_tracking_string,

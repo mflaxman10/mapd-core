@@ -80,7 +80,7 @@ void GLPrimitiveAssembly::shutdown() {
             << vertex_array_->getTrackingData().origin << "' at " << std::hex
             << (void*)vertex_array_;
 #endif
-  glResourceMgr.destroyVertexArray(vertex_array_);
+  glResourceMgr.destroyVertexArray(std::move(vertex_array_));
   vertex_array_ = nullptr;
 }
 
@@ -113,7 +113,7 @@ void GLPrimitiveAssembly::bindGLVertexArray() {
   CHECK(vertex_array_);
   CHECK(vertex_array_->isUsable());
   vertex_array_->validateBuffers();
-  OpenGLContext::getGLFromDevice(device_ctx_)->bindVertexArray(vertex_array_);
+  OpenGLContext::getGLFromDevice(device_ctx_)->bindVertexArray(vertex_array_.get());
 }
 
 }  // namespace GL

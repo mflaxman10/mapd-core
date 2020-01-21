@@ -7,6 +7,7 @@
 #include "GfxDriver/Drivers/GL/Types.h"
 #include "GfxDriver/Resources/AttachmentManager.h"
 #include "GfxDriver/Resources/Framebuffer.h"
+#include "GfxDriver/Resources/ResourcePtr.h"
 #include "QueryRenderer/Interface/RawBufferTypes.h"
 #include "QueryRenderer/Rendering/Types.h"
 
@@ -94,10 +95,10 @@ class QueryFramebuffer {
 
   const GfxDriver::DeviceContext& getDeviceContext() const;
 
-  GfxDriver::Framebuffer* getFramebuffer() const { return fbo_; }
+  GfxDriver::Framebuffer* getFramebuffer() const { return fbo_.get(); }
   GfxDriver::Texture2d* getTexture2d(FboAttachment texture_type) const;
 
-  static GfxDriver::Texture2d* createFboTexture2d(
+  static GfxDriver::resource_ptr<GfxDriver::Texture2d> createFboTexture2d(
       const std::string& resource_tracking_string,
       GfxDriver::ResourceManager& resource_mgr,
       FboAttachment texture_type,
@@ -112,12 +113,12 @@ class QueryFramebuffer {
   uint32_t num_samples_;
   bool initialized_;
 
-  GfxDriver::Texture2d* rgba_texture_;
-  GfxDriver::Texture2d* id1A_texture_;
-  GfxDriver::Texture2d* id1B_texture_;
-  GfxDriver::Texture2d* id2_texture_;
-  GfxDriver::Texture2d* depth_texture_;  // depth or depth+stencil
-  GfxDriver::Framebuffer* fbo_;
+  GfxDriver::resource_ptr<GfxDriver::Texture2d> rgba_texture_;
+  GfxDriver::resource_ptr<GfxDriver::Texture2d> id1A_texture_;
+  GfxDriver::resource_ptr<GfxDriver::Texture2d> id1B_texture_;
+  GfxDriver::resource_ptr<GfxDriver::Texture2d> id2_texture_;
+  GfxDriver::resource_ptr<GfxDriver::Texture2d> depth_texture_;  // depth or depth+stencil
+  GfxDriver::resource_ptr<GfxDriver::Framebuffer> fbo_;
   GfxDriver::AttachmentManager attachment_mgr_;
 
   void init(uint32_t width, uint32_t height);

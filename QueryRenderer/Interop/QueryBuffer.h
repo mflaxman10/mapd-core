@@ -87,7 +87,7 @@ class QueryBuffer {
 
   GfxDriver::BufferWrapper* getBufferWrapper() const {
     CHECK(_bufRsrc);
-    return _bufRsrc;
+    return _bufRsrc.get();
   }
 
   virtual GfxDriver::BufferAttrType getAttributeType(
@@ -118,7 +118,7 @@ class QueryBuffer {
   virtual operator std::string() const;
 
  protected:
-  GfxDriver::BufferWrapper* _bufRsrc;
+  GfxDriver::resource_ptr<GfxDriver::BufferWrapper> _bufRsrc;
 
   int32_t _getGpuId() const;
   void _setUsedBytes(uint64_t usedBytes) { _usedBytes = usedBytes; }
@@ -269,7 +269,7 @@ class QueryLayoutBuffer : public BaseQueryLayoutBuffer {
  protected:
   BufferT* _getGLResource() const {
     CHECK(_bufRsrc);
-    return dynamic_cast<BufferT*>(_bufRsrc);
+    return dynamic_cast<BufferT*>(_bufRsrc.get());
   }
 };
 
@@ -358,7 +358,7 @@ class QueryIndexBuffer : public QueryBuffer {
 
   GfxDriver::IndexBuffer* getIndexBufferPtr() const {
     CHECK(_bufRsrc);
-    return dynamic_cast<GfxDriver::IndexBuffer*>(_bufRsrc);
+    return dynamic_cast<GfxDriver::IndexBuffer*>(_bufRsrc.get());
   }
 
   int32_t numItems() const {
@@ -409,7 +409,7 @@ class QueryShaderStorageBuffer : public QueryLayoutBuffer<GfxDriver::ShaderStora
 
   GfxDriver::ShaderStorageBuffer* getShaderStorageBufferPtr() const {
     CHECK(_bufRsrc);
-    return dynamic_cast<GfxDriver::ShaderStorageBuffer*>(_bufRsrc);
+    return dynamic_cast<GfxDriver::ShaderStorageBuffer*>(_bufRsrc.get());
   }
 
  private:
@@ -452,7 +452,7 @@ class QueryIndirectVbo : public QueryBuffer {
 
   GfxDriver::IndirectDrawVertexBuffer* getIndirectVboPtr() const {
     CHECK(_bufRsrc);
-    return dynamic_cast<GfxDriver::IndirectDrawVertexBuffer*>(_bufRsrc);
+    return dynamic_cast<GfxDriver::IndirectDrawVertexBuffer*>(_bufRsrc.get());
   }
 
   uint32_t numItems() const {
@@ -500,7 +500,7 @@ class QueryIndirectIbo : public QueryBuffer {
 
   GfxDriver::IndirectDrawIndexBuffer* getIndirectIboPtr() const {
     CHECK(_bufRsrc);
-    return dynamic_cast<GfxDriver::IndirectDrawIndexBuffer*>(_bufRsrc);
+    return dynamic_cast<GfxDriver::IndirectDrawIndexBuffer*>(_bufRsrc.get());
   }
 
   uint32_t numItems() const {

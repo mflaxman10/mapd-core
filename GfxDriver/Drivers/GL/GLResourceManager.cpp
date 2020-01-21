@@ -69,28 +69,30 @@ void GLResourceManager::_cleanupResources() {
   resources_.clear();
 }
 
-Shader* GLResourceManager::createShader(const std::string& resource_tracking_string,
-                                        ShaderManager::BuilderShPtrVector& builders) {
+resource_ptr<Shader> GLResourceManager::createShader(
+    const std::string& resource_tracking_string,
+    ShaderManager::BuilderShPtrVector& builders) {
   auto r(std::make_unique<GLShader>(device_ctx_));
   r->initResource(resource_tracking_string, builders);
-  return static_cast<Shader*>(addResource(std::move(r), resource_tracking_string));
+  return make_resource_ptr<Shader>(addResource(std::move(r), resource_tracking_string));
 }
 
-Shader* GLResourceManager::cloneShaderFrom(const Shader* src_shader) {
+resource_ptr<Shader> GLResourceManager::cloneShaderFrom(const Shader* src_shader) {
   auto r(std::make_unique<GLShader>(device_ctx_));
   auto src_gl_shader = static_cast<const GLShader*>(src_shader);
   src_gl_shader->cloneTo(*r);
   auto resource_tracking_string = r->getTrackingData().origin;
-  return static_cast<Shader*>(addResource(std::move(r), resource_tracking_string));
+  return make_resource_ptr<Shader>(addResource(std::move(r), resource_tracking_string));
 }
 
-Texture2d* GLResourceManager::createTexture2d(const std::string& resource_tracking_string,
-                                              uint32_t width,
-                                              uint32_t height,
-                                              PixelFormat pixel_format,
-                                              uint32_t num_samples,
-                                              TextureSamplerState sampler_state,
-                                              const void* pixel_data) {
+resource_ptr<Texture2d> GLResourceManager::createTexture2d(
+    const std::string& resource_tracking_string,
+    uint32_t width,
+    uint32_t height,
+    PixelFormat pixel_format,
+    uint32_t num_samples,
+    TextureSamplerState sampler_state,
+    const void* pixel_data) {
   auto r(std::make_unique<GLTexture2d>(device_ctx_,
                                        width,
                                        height,
@@ -98,10 +100,11 @@ Texture2d* GLResourceManager::createTexture2d(const std::string& resource_tracki
                                        num_samples,
                                        std::move(sampler_state),
                                        pixel_data));
-  return static_cast<Texture2d*>(addResource(std::move(r), resource_tracking_string));
+  return make_resource_ptr<Texture2d>(
+      addResource(std::move(r), resource_tracking_string));
 }
 
-Texture2dArray* GLResourceManager::createTexture2dArray(
+resource_ptr<Texture2dArray> GLResourceManager::createTexture2dArray(
     const std::string& resource_tracking_string,
     uint32_t width,
     uint32_t height,
@@ -116,28 +119,30 @@ Texture2dArray* GLResourceManager::createTexture2dArray(
                                             pixel_format,
                                             num_samples,
                                             std::move(sampler_state)));
-  return static_cast<Texture2dArray*>(
+  return make_resource_ptr<Texture2dArray>(
       addResource(std::move(r), resource_tracking_string));
 }
 
-Framebuffer* GLResourceManager::createFramebuffer(
+resource_ptr<Framebuffer> GLResourceManager::createFramebuffer(
     const std::string& resource_tracking_string,
     AttachmentManager& attachment_mgr) {
   auto r(std::make_unique<GLFramebuffer>(device_ctx_, attachment_mgr));
-  return static_cast<Framebuffer*>(addResource(std::move(r), resource_tracking_string));
+  return make_resource_ptr<Framebuffer>(
+      addResource(std::move(r), resource_tracking_string));
 }
 
-GLVertexArray* GLResourceManager::createVertexArray(
+resource_ptr<GLVertexArray> GLResourceManager::createVertexArray(
     const std::string& resource_tracking_string,
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
     IndexBuffer* ibo) {
   auto r(std::make_unique<GLVertexArray>(
       device_ctx_, material, vbo_layout_attr_to_shader_attr_map, ibo));
-  return static_cast<GLVertexArray*>(addResource(std::move(r), resource_tracking_string));
+  return make_resource_ptr<GLVertexArray>(
+      addResource(std::move(r), resource_tracking_string));
 }
 
-GLVertexArray* GLResourceManager::createInstancingVertexArray(
+resource_ptr<GLVertexArray> GLResourceManager::createInstancingVertexArray(
     const std::string& resource_tracking_string,
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
@@ -150,60 +155,58 @@ GLVertexArray* GLResourceManager::createInstancingVertexArray(
                                          instances_attr_map,
                                          num_instances_per_attr,
                                          instanced_ibo));
-  return static_cast<GLVertexArray*>(addResource(std::move(r), resource_tracking_string));
+  return make_resource_ptr<GLVertexArray>(
+      addResource(std::move(r), resource_tracking_string));
 }
 
-void GLResourceManager::destroyShader(Shader* shader) {
+void GLResourceManager::destroyShader(resource_ptr<Shader> shader) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
-  removeResource(shader, ResourceType::kShader);
+  removeResource(unlockResourcePtr(shader), ResourceType::kShader);
 }
 
-void GLResourceManager::destroyTexture2d(Texture2d* tex) {
+void GLResourceManager::destroyTexture2d(resource_ptr<Texture2d> tex) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
-  removeResource(tex, ResourceType::kTexture2d);
+  removeResource(unlockResourcePtr(tex), ResourceType::kTexture2d);
 }
 
-void GLResourceManager::destroyTexture2dArray(Texture2dArray* tex_array) {
+void GLResourceManager::destroyTexture2dArray(resource_ptr<Texture2dArray> tex_array) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
-  removeResource(tex_array, ResourceType::kTexture2dArray);
+  removeResource(unlockResourcePtr(tex_array), ResourceType::kTexture2dArray);
 }
 
-void GLResourceManager::destroyFramebuffer(Framebuffer* framebuffer) {
+void GLResourceManager::destroyFramebuffer(resource_ptr<Framebuffer> framebuffer) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
-  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundFramebuffer() == framebuffer) {
+  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundFramebuffer() ==
+      framebuffer.get()) {
     LOG_IF(WARNING, DEBUG_BOUND_DESTRUCTIONS)
         << "Destroying currently-bound Framebuffer '"
         << framebuffer->getTrackingData().origin << "'";
     OpenGLContext::getGLFromDevice(device_ctx_)->bindFramebuffer(nullptr);
   }
-  removeResource(framebuffer, ResourceType::kFramebuffer);
+  removeResource(unlockResourcePtr(framebuffer), ResourceType::kFramebuffer);
 }
 
-void GLResourceManager::destroyVertexArray(GLVertexArray* vao) {
+void GLResourceManager::destroyVertexArray(resource_ptr<GLVertexArray> vao) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
-  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundVertexArray() == vao) {
+  if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundVertexArray() == vao.get()) {
     LOG_IF(WARNING, DEBUG_BOUND_DESTRUCTIONS)
         << "Destroying currently-bound VAO '" << vao->getTrackingData().origin << "'";
     OpenGLContext::getGLFromDevice(device_ctx_)->bindVertexArray(nullptr);
   }
-  removeResource(vao, ResourceType::kVertexArray);
+  removeResource(unlockResourcePtr(vao), ResourceType::kVertexArray);
 }
 
-//
-// base buffer
-//
-
-Buffer* GLResourceManager::createBaseBuffer(
+resource_ptr<Buffer> GLResourceManager::createBaseBuffer(
     const std::string& resource_tracking_string,
     BufferType buffer_type,
     BufferAccessType access_type = BufferAccessType::kHostVisible,
     BufferAccessFreq access_freq = BufferAccessFreq::kStatic) {
   auto r(
       std::make_unique<GLBaseBuffer>(device_ctx_, buffer_type, access_type, access_freq));
-  return static_cast<Buffer*>(addResource(std::move(r), resource_tracking_string));
+  return make_resource_ptr<Buffer>(addResource(std::move(r), resource_tracking_string));
 }
 
-Buffer* GLResourceManager::createBaseBuffer(
+resource_ptr<Buffer> GLResourceManager::createBaseBuffer(
     const std::string& resource_tracking_string,
     BufferType buffer_type,
     uint64_t num_bytes,
@@ -211,12 +214,12 @@ Buffer* GLResourceManager::createBaseBuffer(
     BufferAccessFreq access_freq = BufferAccessFreq::kStatic) {
   auto r(std::make_unique<GLBaseBuffer>(
       device_ctx_, buffer_type, num_bytes, access_type, access_freq));
-  return static_cast<Buffer*>(addResource(std::move(r), resource_tracking_string));
+  return make_resource_ptr<Buffer>(addResource(std::move(r), resource_tracking_string));
 }
 
-void GLResourceManager::destroyBaseBuffer(Buffer* buffer) {
+void GLResourceManager::destroyBaseBuffer(resource_ptr<Buffer> buffer) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
-  removeResource(buffer, buffer->getResourceType());
+  removeResource(unlockResourcePtr(buffer), buffer->getResourceType());
 }
 
 Resource* GLResourceManager::addResource(ResourceUqPtr&& resource,
@@ -338,43 +341,45 @@ MaterialUqPtr GLResourceManager::cloneMaterial(const Material& material_to_clone
 const GLResourceManager::Stats GLResourceManager::getStats() const {
   Stats stats = {};
   for (auto const& resource : resources_) {
-    switch (resource->getResourceType()) {
-      case ResourceType::kShader:
-        stats.num_shaders++;
-        break;
-      case ResourceType::kFramebuffer:
-        stats.num_framebuffers++;
-        break;
-      case ResourceType::kVertexArray:
-        stats.num_primitive_assemblies++;
-        break;
-      case ResourceType::kTexture2d: {
-        stats.num_textures++;
-        auto const texture = static_cast<GLTexture2d*>(resource.get());
-        stats.bytes_used_textures += texture->getWidth() * texture->getHeight() *
-                                     texture->getNumSamples() *
-                                     pixelFormatDataSize(texture->getPixelFormat());
-      } break;
-      case ResourceType::kTexture2dArray: {
-        stats.num_texture_arrays++;
-        auto const texture_array = static_cast<GLTexture2dArray*>(resource.get());
-        stats.bytes_used_textures +=
-            texture_array->getWidth() * texture_array->getHeight() *
-            texture_array->getDepth() * texture_array->getNumSamples() *
-            pixelFormatDataSize(texture_array->getPixelFormat());
-      } break;
-      case ResourceType::kVertexBuffer:
-      case ResourceType::kIndexBuffer:
-      case ResourceType::kUniformBuffer:
-      case ResourceType::kPixelBuffer:
-      case ResourceType::kIndirectDrawVertexBuffer:
-      case ResourceType::kIndirectDrawIndexBuffer:
-      case ResourceType::kShaderStorageBuffer: {
-        auto const buffer = static_cast<Buffer*>(resource.get());
-        auto const buffer_type_index = static_cast<int>(buffer->getType());
-        stats.num_buffers[buffer_type_index]++;
-        stats.bytes_used_buffers[buffer_type_index] += buffer->getNumBytes();
-      } break;
+    if (resource.get()) {
+      switch (resource->getResourceType()) {
+        case ResourceType::kShader:
+          stats.num_shaders++;
+          break;
+        case ResourceType::kFramebuffer:
+          stats.num_framebuffers++;
+          break;
+        case ResourceType::kVertexArray:
+          stats.num_primitive_assemblies++;
+          break;
+        case ResourceType::kTexture2d: {
+          stats.num_textures++;
+          auto const texture = static_cast<GLTexture2d*>(resource.get());
+          stats.bytes_used_textures += texture->getWidth() * texture->getHeight() *
+                                       texture->getNumSamples() *
+                                       pixelFormatDataSize(texture->getPixelFormat());
+        } break;
+        case ResourceType::kTexture2dArray: {
+          stats.num_texture_arrays++;
+          auto const texture_array = static_cast<GLTexture2dArray*>(resource.get());
+          stats.bytes_used_textures +=
+              texture_array->getWidth() * texture_array->getHeight() *
+              texture_array->getDepth() * texture_array->getNumSamples() *
+              pixelFormatDataSize(texture_array->getPixelFormat());
+        } break;
+        case ResourceType::kVertexBuffer:
+        case ResourceType::kIndexBuffer:
+        case ResourceType::kUniformBuffer:
+        case ResourceType::kPixelBuffer:
+        case ResourceType::kIndirectDrawVertexBuffer:
+        case ResourceType::kIndirectDrawIndexBuffer:
+        case ResourceType::kShaderStorageBuffer: {
+          auto const buffer = static_cast<Buffer*>(resource.get());
+          auto const buffer_type_index = static_cast<int>(buffer->getType());
+          stats.num_buffers[buffer_type_index]++;
+          stats.bytes_used_buffers[buffer_type_index] += buffer->getNumBytes();
+        } break;
+      }
     }
   }
   return stats;

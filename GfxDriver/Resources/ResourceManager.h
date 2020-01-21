@@ -11,6 +11,7 @@
 // @TODO(se/scb) remove the need for this
 #include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Resources/IndexBuffer.h"
+#include "GfxDriver/Resources/ResourcePtr.h"
 
 namespace GfxDriver {
 
@@ -28,19 +29,19 @@ class ResourceManager {
   //
   // shaders
   //
+  virtual resource_ptr<Shader> createShader(
+      const std::string& resource_tracking_string,
+      ShaderManager::BuilderShPtrVector& builders) = 0;
 
-  virtual Shader* createShader(const std::string& resource_tracking_string,
-                               ShaderManager::BuilderShPtrVector& builders) = 0;
+  virtual resource_ptr<Shader> cloneShaderFrom(const Shader* src_shader) = 0;
 
-  virtual Shader* cloneShaderFrom(const Shader* src_shader) = 0;
-
-  virtual void destroyShader(Shader* shader) = 0;
+  virtual void destroyShader(resource_ptr<Shader> shader) = 0;
 
   //
   // textures
   //
 
-  virtual Texture2d* createTexture2d(
+  virtual resource_ptr<Texture2d> createTexture2d(
       const std::string& resource_tracking_string,
       uint32_t width,
       uint32_t height,
@@ -49,7 +50,7 @@ class ResourceManager {
       TextureSamplerState sampler_state = TextureSamplerState(),
       const void* pixel_data = nullptr) = 0;
 
-  virtual Texture2dArray* createTexture2dArray(
+  virtual resource_ptr<Texture2dArray> createTexture2dArray(
       const std::string& resource_tracking_string,
       uint32_t width,
       uint32_t height,
@@ -58,80 +59,81 @@ class ResourceManager {
       uint32_t num_samples = 1,
       TextureSamplerState sampler_state = TextureSamplerState()) = 0;
 
-  virtual void destroyTexture2d(Texture2d* tex) = 0;
-  virtual void destroyTexture2dArray(Texture2dArray* tex_array) = 0;
+  virtual void destroyTexture2d(resource_ptr<Texture2d> tex) = 0;
+  virtual void destroyTexture2dArray(resource_ptr<Texture2dArray> tex_array) = 0;
 
   //
   // framebuffer
   //
 
-  virtual Framebuffer* createFramebuffer(const std::string& resource_tracking_string,
-                                         AttachmentManager& attachment_mgr) = 0;
+  virtual resource_ptr<Framebuffer> createFramebuffer(
+      const std::string& resource_tracking_string,
+      AttachmentManager& attachment_mgr) = 0;
 
-  virtual void destroyFramebuffer(Framebuffer* framebuffer) = 0;
+  virtual void destroyFramebuffer(resource_ptr<Framebuffer> framebuffer) = 0;
 
   //
   // buffers
   //
 
-  BufferWrapper* createBuffer(
+  resource_ptr<BufferWrapper> createBuffer(
       BufferType buffer_type,
       const std::string& resource_tracking_string,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kDynamic);
 
-  BufferWrapper* createBuffer(
+  resource_ptr<BufferWrapper> createBuffer(
       BufferType buffer_type,
       const std::string& resource_tracking_string,
       uint64_t num_bytes,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kDynamic);
 
-  IndexBuffer* createIndexBuffer(
+  resource_ptr<BufferWrapper> createIndexBuffer(
       const std::string& resource_tracking_string,
       IndexBufferDataType data_type = IndexBufferDataType::kUnsignedInt,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
 
-  IndexBuffer* createIndexBuffer(
+  resource_ptr<BufferWrapper> createIndexBuffer(
       const std::string& resource_tracking_string,
       uint64_t num_bytes,
       IndexBufferDataType data_type = IndexBufferDataType::kUnsignedInt,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
 
-  IndexBuffer* createIndexBuffer(
+  resource_ptr<BufferWrapper> createIndexBuffer(
       const std::string& resource_tracking_string,
       const std::vector<uint16_t>& items,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
 
-  IndexBuffer* createIndexBuffer(
+  resource_ptr<BufferWrapper> createIndexBuffer(
       const std::string& resource_tracking_string,
       const std::vector<uint32_t>& items,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
 
-  IndirectDrawVertexBuffer* createIndirectDrawVertexBuffer(
+  resource_ptr<BufferWrapper> createIndirectDrawVertexBuffer(
       const std::string& resource_tracking_string,
       const std::vector<IndirectDrawVertexData>& items,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
 
-  IndirectDrawIndexBuffer* createIndirectDrawIndexBuffer(
+  resource_ptr<BufferWrapper> createIndirectDrawIndexBuffer(
       const std::string& resource_tracking_string,
       const std::vector<IndirectDrawIndexData>& items,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
 
-  BufferWrapper* createPixelBuffer(
+  resource_ptr<BufferWrapper> createPixelBuffer(
       const std::string& resource_tracking_string,
       uint32_t width,
       uint32_t height,
       PixelFormat pixel_format,
       BufferAccessFreq access_freq = BufferAccessFreq::kDynamic);
 
-  BufferWrapper* createPixelBuffer(
+  resource_ptr<BufferWrapper> createPixelBuffer(
       const std::string& resource_tracking_string,
       uint32_t width,
       uint32_t height,
@@ -139,7 +141,8 @@ class ResourceManager {
       void* pixel_data,
       BufferAccessFreq access_freq = BufferAccessFreq::kDynamic);
 
-  void destroyBuffer(BufferWrapper* buffer_wrapper);
+  void destroyBuffer(resource_ptr<BufferWrapper> buffer_wrapper);
+  void releaseSharedBuffer(shared_resource_ptr<BufferWrapper> buffer_wrapper);
 
   //
   // primitive assemblies
@@ -195,23 +198,40 @@ class ResourceManager {
   // base buffer
   //
 
-  virtual Buffer* createBaseBuffer(
+  virtual resource_ptr<Buffer> createBaseBuffer(
       const std::string& resource_tracking_string,
       BufferType buffer_type,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kStatic) = 0;
 
-  virtual Buffer* createBaseBuffer(
+  virtual resource_ptr<Buffer> createBaseBuffer(
       const std::string& resource_tracking_string,
       BufferType buffer_type,
       uint64_t num_bytes,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kStatic) = 0;
 
-  virtual void destroyBaseBuffer(Buffer* buffer) = 0;
+  virtual void destroyBaseBuffer(resource_ptr<Buffer> buffer) = 0;
 
   const DeviceContext& device_ctx_;
   const ShaderManager& shader_mgr_;
+
+  template <typename RESOURCE_TYPE>
+  RESOURCE_TYPE* unlockResourcePtr(resource_ptr<RESOURCE_TYPE>& p) {
+    auto& deleter = p.get_deleter();
+    CHECK(typeid(deleter) == typeid(ResourceDeleter<RESOURCE_TYPE>));
+    deleter.allow_delete_ = true;
+    return p.get();
+  }
+
+  template <typename RESOURCE_TYPE>
+  RESOURCE_TYPE* unlockSharedResourcePtr(shared_resource_ptr<RESOURCE_TYPE>& p) {
+    auto* deleter = std::get_deleter<ResourceDeleter<RESOURCE_TYPE>>(p);
+    CHECK(deleter);
+    CHECK(typeid(*deleter) == typeid(ResourceDeleter<RESOURCE_TYPE>));
+    deleter->allow_delete_ = true;
+    return p.get();
+  }
 };
 
 }  // namespace GfxDriver

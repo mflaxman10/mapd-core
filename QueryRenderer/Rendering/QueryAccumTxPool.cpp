@@ -41,11 +41,11 @@ QueryAccumTxPool::~QueryAccumTxPool() {
     }
   }
   GfxDriver::DeviceContext::ContextGuard ctx_guard(&device_context_, false);
-  for (auto& tx_container : free_accum_tx_queue_) {
-    resource_mgr_.destroyTexture2d(tx_container->texture);
+  for (auto& map_item : accum_tx_map_) {
+    resource_mgr_.destroyTexture2d(std::move(map_item.second->texture));
   }
-  for (auto& tx : free_extents_tx_queue_) {
-    resource_mgr_.destroyTexture2d(tx);
+  for (auto& map_item : extent_tx_map_) {
+    resource_mgr_.destroyTexture2d(std::move(map_item.second->texture));
   }
 }
 
@@ -65,15 +65,16 @@ void QueryAccumTxPool::createAndRegisterAccumTexture(uint32_t width,
                                                         SamplerFilterMode::kNearest,
                                                         SamplerWrapMode::kClampEdge,
                                                         SamplerWrapMode::kClampEdge));
-  auto tx_container = std::make_unique<TextureContainer>(texture, idx);
+  auto* raw_texture_pointer = texture.get();
+  auto tx_container = std::make_unique<TextureContainer>(std::move(texture), idx);
   CHECK(tx_container);
   auto [map_itr, did_insert] =
-      accum_tx_map_.try_emplace(texture, std::move(tx_container));
+      accum_tx_map_.try_emplace(raw_texture_pointer, std::move(tx_container));
   CHECK(did_insert);
   free_accum_tx_queue_.insert(map_itr->second.get());
 
   if (compositor_) {
-    compositor_->registerAccumulatorTexture(texture, idx, num_textures);
+    compositor_->registerAccumulatorTexture(raw_texture_pointer, idx, num_textures);
   }
 }
 
@@ -111,12 +112,15 @@ void QueryAccumTxPool::cleanupUnusedAccumTextures() {
   decltype(free_itr) nextitr;
   while (free_itr != free_accum_tx_queue_.end()) {
     if ((*free_itr)->last_used_time < cutoffTime) {
-      auto map_itr = accum_tx_map_.find((*free_itr)->texture);
+      auto map_itr = accum_tx_map_.find((*free_itr)->texture.get());
+      CHECK(map_itr != accum_tx_map_.end());
+      auto* free_tex_container = *free_itr;
+      CHECK(free_tex_container);
       if (compositor_) {
-        compositor_->unregisterAccumulatorTexture((*free_itr)->texture,
-                                                  (*free_itr)->accum_texture_index);
+        compositor_->unregisterAccumulatorTexture(
+            free_tex_container->texture.get(), free_tex_container->accum_texture_index);
       }
-      resource_mgr_.destroyTexture2d((*free_itr)->texture);
+      resource_mgr_.destroyTexture2d(std::move(free_tex_container->texture));
 
       CHECK(map_itr != accum_tx_map_.end());
       accum_tx_map_.erase(map_itr);
@@ -153,7 +157,7 @@ std::vector<Texture2d*> QueryAccumTxPool::acquireAccumTextures(uint32_t width,
     CHECK(free_itr != free_accum_tx_queue_.end() &&
           (*free_itr)->accum_texture_index == i);
 
-    auto* texture = (*free_itr)->texture;
+    auto* texture = (*free_itr)->texture.get();
 
     auto next_free_itr = free_itr;
     next_free_itr++;
@@ -191,10 +195,10 @@ void QueryAccumTxPool::releaseAccumTextures(const std::vector<Texture2d*>& textu
 
 Texture2d* QueryAccumTxPool::acquireExtentsTexture() {
   // NOTE: the pool mutex must be locked before calling this function
-  Texture2d* texture = nullptr;
+  GfxDriver::Texture2d* raw_texture_pointer{};
 
   if (free_extents_tx_queue_.size() == 0) {
-    texture =
+    auto texture =
         resource_mgr_.createTexture2d(ResourceTrackingString("QueryAccumTxPool Extents"),
                                       5,
                                       1,
@@ -204,15 +208,17 @@ Texture2d* QueryAccumTxPool::acquireExtentsTexture() {
                                                           SamplerFilterMode::kNearest,
                                                           SamplerWrapMode::kClampEdge,
                                                           SamplerWrapMode::kClampEdge));
-    auto tx_container = std::make_unique<TextureContainer>(texture, -1);
+    raw_texture_pointer = texture.get();
+    auto tx_container = std::make_unique<TextureContainer>(std::move(texture), -1);
     CHECK(tx_container);
-    CHECK(extent_tx_map_.try_emplace(texture, std::move(tx_container)).second);
+    CHECK(
+        extent_tx_map_.try_emplace(raw_texture_pointer, std::move(tx_container)).second);
   } else {
-    texture = free_extents_tx_queue_.front();
+    raw_texture_pointer = free_extents_tx_queue_.front();
     free_extents_tx_queue_.pop_front();
   }
 
-  return texture;
+  return raw_texture_pointer;
 }
 
 void QueryAccumTxPool::releaseExtentsTexture(Texture2d* texture) {
@@ -240,7 +246,7 @@ void QueryAccumTxPool::releaseExtentsTexture(Texture2d* texture) {
       break;
     }
 
-    resource_mgr_.destroyTexture2d(map_itr->second->texture);
+    resource_mgr_.destroyTexture2d(std::move(map_itr->second->texture));
 
     extent_tx_map_.erase(map_itr);
     free_extents_tx_queue_.pop_front();

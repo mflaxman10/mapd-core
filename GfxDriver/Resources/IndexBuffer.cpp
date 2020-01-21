@@ -2,16 +2,16 @@
 
 namespace GfxDriver {
 
-IndexBuffer::IndexBuffer(Buffer* buffer, IndexBufferDataType data_type)
-    : BufferWrapper(buffer), data_type_(data_type), num_items_(0) {}
+IndexBuffer::IndexBuffer(resource_ptr<Buffer> buffer, IndexBufferDataType data_type)
+    : BufferWrapper(std::move(buffer)), data_type_(data_type), num_items_(0) {}
 
-IndexBuffer::IndexBuffer(Buffer* buffer, const std::vector<uint16_t>& items)
-    : IndexBuffer(buffer, IndexBufferDataType::kUnsignedShort) {
+IndexBuffer::IndexBuffer(resource_ptr<Buffer> buffer, const std::vector<uint16_t>& items)
+    : IndexBuffer(std::move(buffer), IndexBufferDataType::kUnsignedShort) {
   create(items);
 }
 
-IndexBuffer::IndexBuffer(Buffer* buffer, const std::vector<uint32_t>& items)
-    : IndexBuffer(buffer, IndexBufferDataType::kUnsignedInt) {
+IndexBuffer::IndexBuffer(resource_ptr<Buffer> buffer, const std::vector<uint32_t>& items)
+    : IndexBuffer(std::move(buffer), IndexBufferDataType::kUnsignedInt) {
   create(items);
 }
 

@@ -52,9 +52,10 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
                                const bool do_stencil);
   ~EglQueryRenderCompositorImpl() override;
 
-  GfxDriver::Texture2d* createFboTexture2d(const std::string& resource_tracking_string,
-                                           const GfxDriver::DeviceContext& device_ctx,
-                                           FboAttachment texture_type) final;
+  GfxDriver::resource_ptr<GfxDriver::Texture2d> createFboTexture2d(
+      const std::string& resource_tracking_string,
+      const GfxDriver::DeviceContext& device_ctx,
+      FboAttachment texture_type) final;
 
   void registerAccumulatorTexture(GfxDriver::Texture2d* tex,
                                   size_t accumulator_index,
@@ -70,7 +71,7 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
               PassCompleteCBFunc pass_complete_override_cb) final;
 
   GfxDriver::Texture2dArray* getAccumulationTextureArrayPtr() final {
-    return accumulation_texture_array_;
+    return accumulation_texture_array_.get();
   }
 
  private:
@@ -107,21 +108,21 @@ class EglQueryRenderCompositorImpl : public QueryRenderCompositorImpl {
 
   GfxDriver::MaterialUqPtr compositor_material_;
 
-  std::vector<GfxDriver::Texture2dArray*> rgba_texture_arrays_;
+  std::vector<GfxDriver::resource_ptr<GfxDriver::Texture2dArray>> rgba_texture_arrays_;
   std::vector<CUgraphicsResource> rgba_resources_;
 
-  GfxDriver::Texture2dArray* id1A_texture_array_;
+  GfxDriver::resource_ptr<GfxDriver::Texture2dArray> id1A_texture_array_;
   CUgraphicsResource id1A_resource_;
 
-  GfxDriver::Texture2dArray* id1B_texture_array_;
+  GfxDriver::resource_ptr<GfxDriver::Texture2dArray> id1B_texture_array_;
   CUgraphicsResource id1B_resource_;
 
-  GfxDriver::Texture2dArray* id2_texture_array_;
+  GfxDriver::resource_ptr<GfxDriver::Texture2dArray> id2_texture_array_;
   CUgraphicsResource id2_resource_;
 
   GfxDriver::MaterialUqPtr accumulator_material_;
-  GfxDriver::Texture2dArray* accumulation_texture_array_;
-  GfxDriver::Texture2dArray* accumulation_copy_texture_array_;
+  GfxDriver::resource_ptr<GfxDriver::Texture2dArray> accumulation_texture_array_;
+  GfxDriver::resource_ptr<GfxDriver::Texture2dArray> accumulation_copy_texture_array_;
   CUgraphicsResource accumulation_copy_resource_;
 
   struct ConsumedResource {

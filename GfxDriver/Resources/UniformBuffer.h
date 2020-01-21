@@ -6,7 +6,7 @@ namespace GfxDriver {
 
 class UniformBuffer : public LayoutBuffer {
  public:
-  explicit UniformBuffer(Buffer* buffer) : LayoutBuffer(buffer) {}
+  explicit UniformBuffer(resource_ptr<Buffer> buffer) : LayoutBuffer(std::move(buffer)) {}
   ~UniformBuffer() override {}
 };
 

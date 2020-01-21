@@ -14,39 +14,41 @@ class QueryIdMapPixelBuffer {
   QueryIdMapPixelBuffer(::GfxDriver::ResourceManager& rsrcMgr,
                         uint32_t width,
                         uint32_t height)
-      : pbo_(nullptr), resource_manager_(rsrcMgr) {
+      : resource_manager_(rsrcMgr) {
     _init(rsrcMgr, width, height);
   }
 
-  ~QueryIdMapPixelBuffer() { resource_manager_.destroyBuffer(pbo_); }
+  ~QueryIdMapPixelBuffer() { resource_manager_.destroyBuffer(std::move(pbo_)); }
 
   uint32_t getWidth() const {
     if (pbo_) {
-      return pbo_->getWidth();
+      return getPixelBuffer2d()->getWidth();
     }
     return 0;
   }
 
   uint32_t getHeight() const {
     if (pbo_) {
-      return pbo_->getHeight();
+      return getPixelBuffer2d()->getHeight();
     }
     return 0;
   }
 
   void resize(uint32_t width, uint32_t height) {
     CHECK(pbo_);
-    pbo_->resize(width, height);
+    getPixelBuffer2d()->resize(width, height);
   }
 
   void readIdBuffer(uint32_t width, uint32_t height, T* idBuffer);
 
-  GfxDriver::GL::GLPixelBuffer2d* getPixelBuffer2d() const { return pbo_; }
+  inline GfxDriver::GL::GLPixelBuffer2d* getPixelBuffer2d() const {
+    return static_cast<GfxDriver::GL::GLPixelBuffer2d*>(pbo_.get());
+  }
 
  private:
   void _init(::GfxDriver::ResourceManager& rsrcMgr, uint32_t width, uint32_t height);
 
-  GfxDriver::GL::GLPixelBuffer2d* pbo_ = nullptr;
+  GfxDriver::resource_ptr<GfxDriver::BufferWrapper> pbo_;
   GfxDriver::ResourceManager& resource_manager_;
 };
 

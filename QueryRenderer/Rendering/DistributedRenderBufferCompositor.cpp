@@ -108,22 +108,16 @@ void DistributedRenderBufferCompositor::_destroyResources() {
   DeviceContext::ContextGuard ctx_guard(&deviceContext, true);
   auto& rsrcMgr = deviceContext.getResourceManager();
 
-  rsrcMgr.destroyTexture2dArray(_rgbaTextureArray);
-  _rgbaTextureArray = nullptr;
-  rsrcMgr.destroyTexture2d(_id1ATexture);
-  _id1ATexture = nullptr;
-  rsrcMgr.destroyTexture2d(_id1BTexture);
-  _id1BTexture = nullptr;
-  rsrcMgr.destroyTexture2d(_id2Texture);
-  _id2Texture = nullptr;
+  rsrcMgr.destroyTexture2dArray(std::move(_rgbaTextureArray));
+  rsrcMgr.destroyTexture2d(std::move(_id1ATexture));
+  rsrcMgr.destroyTexture2d(std::move(_id1BTexture));
+  rsrcMgr.destroyTexture2d(std::move(_id2Texture));
 
   if (_accumulationCpTextureArray) {
-    rsrcMgr.destroyTexture2dArray(_accumulationCpTextureArray);
-    _accumulationCpTextureArray = nullptr;
+    rsrcMgr.destroyTexture2dArray(std::move(_accumulationCpTextureArray));
   }
   if (_accumulationTextureArray) {
-    rsrcMgr.destroyTexture2dArray(_accumulationTextureArray);
-    _accumulationTextureArray = nullptr;
+    rsrcMgr.destroyTexture2dArray(std::move(_accumulationTextureArray));
   }
 
   _compositorMaterial = nullptr;
@@ -230,9 +224,9 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   _framebuffer.bind();
 
   _accumulatorMaterial->setSamplerAttribute("accumulatorSampler",
-                                            _accumulationCpTextureArray);
+                                            *_accumulationCpTextureArray);
   _accumulatorMaterial->setImageLoadStoreAttribute("inTxPixelCounter",
-                                                   _accumulationTextureArray);
+                                                   *_accumulationTextureArray);
 
   glContext->setViewport(0, 0, width, height);
 
@@ -324,7 +318,8 @@ void DistributedRenderBufferCompositor::render(
               auto accumRender = scalePtr->getAccumRender();
               CHECK(accumRender);
               accumRender->initGpuResources(ctx, true);
-              accumRender->render(deviceContext, _framebuffer, _accumulationTextureArray);
+              accumRender->render(
+                  deviceContext, _framebuffer, _accumulationTextureArray.get());
 
               // restore state that the accum render changed
               _framebuffer.setHitTest(doHitTest);
@@ -354,7 +349,7 @@ void DistributedRenderBufferCompositor::render(
                   sample_index, width, height, PixelFormat::kRGBA8, sample_pixels);
             }
             _compositorMaterial->setSamplerAttribute("rgbaSamplerArray",
-                                                     _rgbaTextureArray);
+                                                     *_rgbaTextureArray);
           }
 
           if (doHitTest) {
@@ -362,13 +357,13 @@ void DistributedRenderBufferCompositor::render(
             CHECK(rowIds1AData);
             _id1ATexture->setPixels(
                 width, height, PixelFormat::kR32UI, rowIds1AData.get());
-            _compositorMaterial->setSamplerAttribute("id1ASampler", _id1ATexture);
+            _compositorMaterial->setSamplerAttribute("id1ASampler", *_id1ATexture);
             if (_id1BTexture) {
               auto rowIds1BData = itr->second.getUncompressedRowIdsB(width, height);
               CHECK(rowIds1BData);
               _id1BTexture->setPixels(
                   width, height, PixelFormat::kR32UI, rowIds1BData.get());
-              _compositorMaterial->setSamplerAttribute("id1BSampler", _id1BTexture);
+              _compositorMaterial->setSamplerAttribute("id1BSampler", *_id1BTexture);
               _compositorMaterial->setUniformAttribute("useIdBSampler",
                                                        static_cast<int32_t>(1));
             } else {
@@ -378,7 +373,7 @@ void DistributedRenderBufferCompositor::render(
             auto tableIdData = itr->second.getUncompressedTableIds(width, height);
             CHECK(tableIdData);
             _id2Texture->setPixels(width, height, PixelFormat::kR32I, tableIdData.get());
-            _compositorMaterial->setSamplerAttribute("id2Sampler", _id2Texture);
+            _compositorMaterial->setSamplerAttribute("id2Sampler", *_id2Texture);
           }
 
           if (doHitTest || !isAccumPass) {

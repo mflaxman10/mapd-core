@@ -5,6 +5,7 @@
 #include <set>
 #include <unordered_map>
 
+#include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Types.h"
 #include "QueryRenderer/Rendering/Types.h"
 #include "QueryRenderer/Utils/TimeUtils.h"
@@ -48,15 +49,15 @@ class QueryAccumTxPool {
   void cleanupUnusedAccumTextures();
 
   struct TextureContainer {
-    GfxDriver::Texture2d* texture;
+    GfxDriver::resource_ptr<GfxDriver::Texture2d> texture;
     std::chrono::milliseconds last_used_time;
     // textures needs to stay aligned with the compositor's copies. This alignment is done
     // with this index, which is provided after the texture is registered with the
     // compositor
     int32_t accum_texture_index;
 
-    TextureContainer(GfxDriver::Texture2d* texture, int32_t index)
-        : texture(texture), accum_texture_index(index) {
+    TextureContainer(GfxDriver::resource_ptr<GfxDriver::Texture2d> texture, int32_t index)
+        : texture(std::move(texture)), accum_texture_index(index) {
       last_used_time = getCurrentTimeMS();
     }
     void touch() { last_used_time = getCurrentTimeMS(); }
@@ -74,7 +75,7 @@ class QueryAccumTxPool {
   GfxDriver::ResourceManager& resource_mgr_;
   QueryRenderCompositor* compositor_;
   TextureContainerMap accum_tx_map_;
-  std::multiset<const TextureContainer*,
+  std::multiset<TextureContainer*,
                 std::function<bool(const TextureContainer*, const TextureContainer*)>>
       free_accum_tx_queue_;
 

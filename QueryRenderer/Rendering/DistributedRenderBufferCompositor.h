@@ -28,14 +28,14 @@ class DistributedRenderBufferCompositor {
 
   GfxDriver::MaterialUqPtr _compositorMaterial;
 
-  GfxDriver::Texture2dArray* _rgbaTextureArray;
-  GfxDriver::Texture2d* _id1ATexture;
-  GfxDriver::Texture2d* _id1BTexture;
-  GfxDriver::Texture2d* _id2Texture;
+  GfxDriver::resource_ptr<GfxDriver::Texture2dArray> _rgbaTextureArray;
+  GfxDriver::resource_ptr<GfxDriver::Texture2d> _id1ATexture;
+  GfxDriver::resource_ptr<GfxDriver::Texture2d> _id1BTexture;
+  GfxDriver::resource_ptr<GfxDriver::Texture2d> _id2Texture;
 
   GfxDriver::MaterialUqPtr _accumulatorMaterial;
-  GfxDriver::Texture2dArray* _accumulationCpTextureArray;
-  GfxDriver::Texture2dArray* _accumulationTextureArray;
+  GfxDriver::resource_ptr<GfxDriver::Texture2dArray> _accumulationCpTextureArray;
+  GfxDriver::resource_ptr<GfxDriver::Texture2dArray> _accumulationTextureArray;
 
   uint32_t _numSamples;
 

@@ -98,7 +98,7 @@ class QueryRenderCompositorImpl {
     framebuffer_->copyTableIdBufferToPbo(pbo);
   }
 
-  virtual GfxDriver::Texture2d* createFboTexture2d(
+  virtual GfxDriver::resource_ptr<GfxDriver::Texture2d> createFboTexture2d(
       const std::string& resource_tracking_string,
       const GfxDriver::DeviceContext& device_ctx,
       FboAttachment texture_type) = 0;
@@ -195,9 +195,10 @@ class QueryRenderCompositor {
                             const bool least_significant_bits = true);
   void copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo);
 
-  GfxDriver::Texture2d* createFboTexture2d(const std::string& resource_tracking_string,
-                                           const GfxDriver::DeviceContext& device_ctx,
-                                           FboAttachment texture_type);
+  GfxDriver::resource_ptr<GfxDriver::Texture2d> createFboTexture2d(
+      const std::string& resource_tracking_string,
+      const GfxDriver::DeviceContext& device_ctx,
+      FboAttachment texture_type);
 
   void registerAccumulatorTexture(GfxDriver::Texture2d* tex,
                                   size_t accumulator_index,

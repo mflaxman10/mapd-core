@@ -43,14 +43,14 @@ QueryResultCacheItem::QueryResultCacheItem(
     , used_tables_in_query(usedTablesInQuery)
     , could_run_insitu(couldRunInSitu)
     , last_used_time(getCurrentTimeMS()) {
-  if (!results || results->isExplain()) {  // no results, so build the offset data
+  if (!hasResults()) {  // no results, so build the offset data
     row_id_offset_data = std::make_unique<RowIdHitTestOffsetData>(
         sqlStr, usedTablesInQuery->phys_tables, result_targets);
   }
 }
 
 bool QueryResultCacheItem::hasResults() const {
-  return results && results->isExplain();
+  return results && !results->isExplain();
 }
 
 struct QueryResultCache::UpdateCacheGeoReturnType {
@@ -86,7 +86,7 @@ void QueryResultCache::UpdateCacheResults::operator()(
   // the new result targets above require an update of the rowid offsets to ensure
   // pointers are in-sync
 
-  if (renderCache->hasResults()) {
+  if (!renderCache->hasResults()) {
     CHECK(renderCache->used_tables_in_query);
     renderCache->row_id_offset_data = std::make_unique<RowIdHitTestOffsetData>(
         renderCache->sql_str,

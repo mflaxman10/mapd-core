@@ -282,11 +282,14 @@ void EglPlatform::enumerateDevices(EglOnFirstDeviceCB on_first_device_cb) {
       MAPD_CHECK_GL_ERROR(
           gl::glGetIntegerv(gl::GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &value));
       info.limits.uniform_buffer_alignment = static_cast<uint32_t>(value);
+      value = 0;
       MAPD_CHECK_GL_ERROR(
           gl::glGetIntegerv(gl::GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT, &value));
       info.limits.shader_storage_buffer_alignment = static_cast<uint32_t>(value);
+      value = 0;
       MAPD_CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MAX_UNIFORM_BLOCK_SIZE, &value));
       info.limits.max_uniform_buffer_size = static_cast<uint64_t>(value);
+      value = 0;
       MAPD_CHECK_GL_ERROR(
           gl::glGetIntegerv(gl::GL_MAX_SHADER_STORAGE_BLOCK_SIZE, &value));
       info.limits.max_shader_storage_buffer_size = static_cast<uint64_t>(value);

@@ -91,6 +91,10 @@ enum class SamplerWrapMode : uint8_t {
   kCOUNT
 };
 
+/**
+ * Buffers and Buffer Attributes
+ **/
+
 enum class BufferType : uint8_t {
   kVertexBuffer,
   kPixelBuffer,
@@ -100,10 +104,6 @@ enum class BufferType : uint8_t {
   kIndirectDrawIndexBuffer,
   kShaderStorageBuffer
 };
-
-/**
- * Buffers and Buffer Attributes
- **/
 
 enum class BufferAttrType : uint8_t {
   kUint,
@@ -152,6 +152,9 @@ enum class ShaderBlockLayoutType : uint8_t { kStd140, kStd430 };
 // https://www.opengl.org/wiki/Interface_Block_(GLSL)#Syntax
 enum class ShaderBlockStorageQualifierType : uint8_t { kUniform, kBuffer };
 
+// index buffer data type
+enum class IndexBufferDataType { kUnsignedShort, kUnsignedInt };
+
 /**
  * conversions to string
  **/
@@ -168,6 +171,8 @@ std::string to_string_glsl_decl(const BufferAttrType value);
 std::string to_string_gl_enum(const BufferAttrType value);
 std::string to_string(const ShaderBlockLayoutType value);
 std::string to_string(const ShaderBlockStorageQualifierType value);
+std::string to_string(const IndexBufferDataType value);
+std::string to_string(const BufferType value);
 
 /**
  * other useful helpers for enums
@@ -191,5 +196,7 @@ std::ostream& operator<<(std::ostream& os, const BufferLayoutType value);
 std::ostream& operator<<(std::ostream& os, const BufferAttrType value);
 std::ostream& operator<<(std::ostream& os, const ShaderBlockLayoutType value);
 std::ostream& operator<<(std::ostream& os, const ShaderBlockStorageQualifierType value);
+std::ostream& operator<<(std::ostream& os, const IndexBufferDataType value);
+std::ostream& operator<<(std::ostream& os, const BufferType value);
 
 }  // namespace GfxDriver

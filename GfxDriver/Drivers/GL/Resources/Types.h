@@ -13,15 +13,7 @@ class GLFramebuffer;
 class GLTexture2d;
 class GLTexture2dArray;
 class GLBaseBuffer;
-class GLLayoutBuffer;
-class GLVertexBuffer;
 class GLPixelBuffer2d;
-class GLUniformBuffer;
-class GLIndexBuffer;
-class GLBaseIndirectDrawBuffer;
-class GLIndirectDrawVertexBuffer;
-class GLIndirectDrawIndexBuffer;
-class GLShaderStorageBuffer;
 
 class GLVertexArray;
 

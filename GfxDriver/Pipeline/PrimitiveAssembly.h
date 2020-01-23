@@ -12,7 +12,7 @@ namespace GfxDriver {
 
 using VboAttrToShaderAttrPair = std::pair<std::string, std::string>;
 using VboAttrToShaderAttrList = std::vector<VboAttrToShaderAttrPair>;
-using VboAndLayoutPair = std::pair<Buffer*, BufferLayoutShPtr>;
+using VboAndLayoutPair = std::pair<VertexBuffer*, BufferLayoutShPtr>;
 using VboLayoutAttrToShaderAttrMap = std::map<VboAndLayoutPair, VboAttrToShaderAttrList>;
 
 class PrimitiveAssemblyDependency;

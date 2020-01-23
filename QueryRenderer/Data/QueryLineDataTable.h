@@ -14,13 +14,12 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
       : BaseQueryDataTable(type, QueryDataTableBaseType::LINE) {}
   ~BaseQueryLineDataTable() override {}
 
-  GfxDriver::GL::GLVertexBuffer* getGLVertexBuffer(const GpuId& gpuId) const;
-  GfxDriver::GL::GLIndexBuffer* getGLIndexBuffer(const GpuId& gpuId) const;
-  GfxDriver::GL::GLShaderStorageBuffer* getGLShaderStorageBuffer(
+  GfxDriver::VertexBuffer* getVertexBuffer(const GpuId& gpuId) const;
+  GfxDriver::IndexBuffer* getIndexBuffer(const GpuId& gpuId) const;
+  GfxDriver::ShaderStorageBuffer* getShaderStorageBuffer(const GpuId& gpuId) const;
+  GfxDriver::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer(
       const GpuId& gpuId) const;
-  GfxDriver::GL::GLIndirectDrawVertexBuffer* getGLIndirectDrawVertexBuffer(
-      const GpuId& gpuId) const;
-  GfxDriver::GL::GLIndirectDrawIndexBuffer* getGLIndirectDrawIndexBuffer(
+  GfxDriver::IndirectDrawIndexBuffer* getIndirectDrawIndexBuffer(
       const GpuId& gpuId) const;
 
   bool isEmpty() const { return _perGpuData.empty(); }
@@ -218,8 +217,8 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJS
   std::tuple<::GfxDriver::ShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
   _createSSBOData() const;
   std::vector<unsigned int> _createIBOData() const;
-  std::vector<::GfxDriver::GL::IndirectDrawVertexData> _createLineVertexData() const;
-  std::vector<::GfxDriver::GL::IndirectDrawIndexData> _createLineIndexData() const;
+  std::vector<::GfxDriver::IndirectDrawVertexData> _createLineVertexData() const;
+  std::vector<::GfxDriver::IndirectDrawIndexData> _createLineIndexData() const;
 
   bool _initGpuResources(const GlobalRenderContext& globalContext) final;
 };

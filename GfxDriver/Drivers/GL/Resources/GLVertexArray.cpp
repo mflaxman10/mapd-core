@@ -4,12 +4,11 @@
 
 #include "GfxDriver/Drivers/GL/GLResourceManager.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
-#include "GfxDriver/Drivers/GL/Resources/GLIndexBuffer.h"
-#include "GfxDriver/Drivers/GL/Resources/GLVertexBuffer.h"
 #include "GfxDriver/Drivers/GL/Resources/Utils.h"
 #include "GfxDriver/Pipeline/Material.h"
-
-using namespace gl;
+#include "GfxDriver/Resources/Buffer.h"
+#include "GfxDriver/Resources/IndexBuffer.h"
+#include "GfxDriver/Resources/VertexBuffer.h"
 
 namespace GfxDriver {
 namespace GL {
@@ -26,7 +25,7 @@ GLVertexArray::GLVertexArray(
     const DeviceContext& device_ctx,
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-    GLIndexBuffer* ibo)
+    IndexBuffer* ibo)
     : GLVertexArray(device_ctx) {
   auto [curr_vao, curr_vbo, curr_ibo] = preInitialize();
   for (auto& item : vbo_layout_attr_to_shader_attr_map) {
@@ -41,7 +40,7 @@ GLVertexArray::GLVertexArray(const DeviceContext& device_ctx,
                              const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
                              const VboLayoutAttrToShaderAttrMap& instances_attr_map,
                              const uint32_t num_instances_per_attr,
-                             GLIndexBuffer* instanced_ibo)
+                             IndexBuffer* instanced_ibo)
     : GLVertexArray(device_ctx) {
   auto [curr_vao, curr_vbo, curr_ibo] = preInitialize();
   for (auto& item : instanced_attr_map) {
@@ -60,13 +59,13 @@ GLVertexArray::~GLVertexArray() {
 
 void GLVertexArray::initResource() {
   if (!vao_) {
-    MAPD_CHECK_GL_ERROR(glGenVertexArrays(1, &vao_));
+    MAPD_CHECK_GL_ERROR(gl::glGenVertexArrays(1, &vao_));
   }
 }
 
 void GLVertexArray::cleanupResourceBase() {
   if (vao_) {
-    MAPD_CHECK_GL_ERROR(glDeleteVertexArrays(1, &vao_));
+    MAPD_CHECK_GL_ERROR(gl::glDeleteVertexArrays(1, &vao_));
   }
   makeEmpty();
 }
@@ -189,7 +188,7 @@ void GLVertexArray::validateBuffers() {
   clearDirtyFlag();
 }
 
-bool GLVertexArray::usesVbo(const GLVertexBuffer* vbo,
+bool GLVertexArray::usesVbo(const VertexBuffer* vbo,
                             const BufferLayoutShPtr& layout) const {
   auto itr = used_vbos_.find(vbo);
   if (itr != used_vbos_.end() && itr->second.vbo != nullptr) {
@@ -202,7 +201,7 @@ bool GLVertexArray::usesVbo(const GLVertexBuffer* vbo,
   return false;
 }
 
-bool GLVertexArray::usesIbo(const GLIndexBuffer* ibo) const {
+bool GLVertexArray::usesIbo(const IndexBuffer* ibo) const {
   if (bound_ibo_ == nullptr) {
     return false;
   }
@@ -217,66 +216,151 @@ void GLVertexArray::setVboLayoutAttrs(const Material& material,
                                       const VboAndLayoutPair& vbo_layout,
                                       const VboAttrToShaderAttrList& attr_pairs,
                                       const uint32_t num_instances_per_attr) {
+  // must have a VBO
   CHECK(vbo_layout.first);
   CHECK(vbo_layout.first->getType() == BufferType::kVertexBuffer);
-  auto vbo = static_cast<GLVertexBuffer*>(vbo_layout.first);
+  auto vbo = static_cast<VertexBuffer*>(vbo_layout.first);
 
+  // get the layout
+  // if one is not passed in, just use the first one the LM knows about
+  // this will be the case in embedded-data mode
   auto layout = vbo_layout.second;
   if (layout == nullptr) {
-    // embedded-data Vega does not present a layout here
     layout = vbo->getLayoutManager().getBufferLayoutAtIndex(0);
   }
   CHECK(layout);
 
+  // must have a shader
   auto shader = material.getMaterialShader();
   CHECK(shader);
 
+  // must have some attributes
   CHECK(attr_pairs.size());
 
+  // get the layout details
+  auto layout_data = vbo->getLayoutManager().getBufferLayoutDataToUse(
+      layout, "Cannot bind vertex buffer to shader. ");
+
+  // get handle of VBO we're working with
+  auto vbo_handle = vbo->getResourceHandle();
+  CHECK(vbo_handle);
+
+  // bind this VBO
+  MAPD_CHECK_GL_ERROR(gl::glBindBuffer(gl::GL_ARRAY_BUFFER, vbo_handle));
+
+  // lambda for the layout to call for each attribute
+  auto bind_attribute = [](GfxDriver::BaseTypeGLSL* attr_type,
+                           uint32_t location,
+                           uint64_t stride,
+                           uint64_t offset,
+                           uint32_t num_instances) {
+    auto base_type = attr_type->baseType();
+    switch (base_type) {
+      case BufferAttrType::kDouble:
+        MAPD_CHECK_GL_ERROR(gl::glVertexAttribLPointer(location,
+                                                       attr_type->numComponents(),
+                                                       gl::GL_DOUBLE,
+                                                       stride,
+                                                       BUFFER_OFFSET(offset)));
+        break;
+      case BufferAttrType::kInt64:
+        MAPD_CHECK_GL_ERROR(gl::glVertexAttribLPointer(location,
+                                                       attr_type->numComponents(),
+                                                       gl::GL_INT64_ARB,
+                                                       stride,
+                                                       BUFFER_OFFSET(offset)));
+        break;
+      case BufferAttrType::kUint64:
+        MAPD_CHECK_GL_ERROR(gl::glVertexAttribLPointer(location,
+                                                       attr_type->numComponents(),
+                                                       gl::GL_UNSIGNED_INT64_ARB,
+                                                       stride,
+                                                       BUFFER_OFFSET(offset)));
+        break;
+      case BufferAttrType::kInt:
+        MAPD_CHECK_GL_ERROR(gl::glVertexAttribIPointer(location,
+                                                       attr_type->numComponents(),
+                                                       gl::GL_INT,
+                                                       stride,
+                                                       BUFFER_OFFSET(offset)));
+        break;
+      case BufferAttrType::kUint:
+        MAPD_CHECK_GL_ERROR(gl::glVertexAttribIPointer(location,
+                                                       attr_type->numComponents(),
+                                                       gl::GL_UNSIGNED_INT,
+                                                       stride,
+                                                       BUFFER_OFFSET(offset)));
+        break;
+      case BufferAttrType::kFloat:
+        MAPD_CHECK_GL_ERROR(gl::glVertexAttribPointer(location,
+                                                      attr_type->numComponents(),
+                                                      gl::GL_FLOAT,
+                                                      gl::GL_FALSE,
+                                                      stride,
+                                                      BUFFER_OFFSET(offset)));
+        break;
+      default:
+        CHECK(false);
+    }
+    MAPD_CHECK_GL_ERROR(gl::glEnableVertexAttribArray(location));
+    if (num_instances) {
+      MAPD_CHECK_GL_ERROR(gl::glVertexAttribDivisor(location, num_instances));
+    }
+  };
+
+  // tell the layout to process the attributes using the above lambda
   for (auto& attr_pair : attr_pairs) {
-    vbo->bindToShaderInternal(
-        *shader, layout, attr_pair.first, attr_pair.second, num_instances_per_attr);
+    layout_data.layout->bindToShader(bind_attribute,
+                                     *shader,
+                                     layout_data.used_bytes,
+                                     layout_data.offset_bytes,
+                                     attr_pair.first,
+                                     attr_pair.second,
+                                     num_instances_per_attr);
   }
 
+  // register this VBO as in use by this VAO
   addVertexBuffer(vbo, layout, num_instances_per_attr > 0);
 
+  // register that this VBO is bound
   bound_vbo_.first = vbo_layout.first;
   bound_vbo_.second = layout;
 }
 
-std::tuple<GLint, GLint, GLint> GLVertexArray::preInitialize() {
+std::tuple<gl::GLint, gl::GLint, gl::GLint> GLVertexArray::preInitialize() {
   clearCaches();
 
-  GLint curr_vao, curr_vbo, curr_ibo;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &curr_vao));
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &curr_vbo));
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_ELEMENT_ARRAY_BUFFER_BINDING, &curr_ibo));
+  gl::GLint curr_vao, curr_vbo, curr_ibo;
+  MAPD_CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_VERTEX_ARRAY_BINDING, &curr_vao));
+  MAPD_CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_ARRAY_BUFFER_BINDING, &curr_vbo));
+  MAPD_CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_ELEMENT_ARRAY_BUFFER_BINDING, &curr_ibo));
 
-  MAPD_CHECK_GL_ERROR(glBindVertexArray(vao_));
+  MAPD_CHECK_GL_ERROR(gl::glBindVertexArray(vao_));
 
   return std::make_tuple(curr_vao, curr_vbo, curr_ibo);
 }
 
-void GLVertexArray::postInitialize(GLIndexBuffer* ibo,
-                                   GLint curr_vao,
-                                   GLint curr_vbo,
-                                   GLint curr_ibo) {
+void GLVertexArray::postInitialize(IndexBuffer* ibo,
+                                   gl::GLint curr_vao,
+                                   gl::GLint curr_vbo,
+                                   gl::GLint curr_ibo) {
   if (ibo) {
-    MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo->getResourceHandle()));
+    MAPD_CHECK_GL_ERROR(
+        gl::glBindBuffer(gl::GL_ELEMENT_ARRAY_BUFFER, ibo->getResourceHandle()));
   }
   bound_ibo_ = ibo;
 
-  if (curr_vao != static_cast<GLint>(vao_)) {
-    MAPD_CHECK_GL_ERROR(glBindVertexArray(curr_vao));
+  if (curr_vao != static_cast<gl::GLint>(vao_)) {
+    MAPD_CHECK_GL_ERROR(gl::glBindVertexArray(curr_vao));
   }
 
-  MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, curr_vbo));
-  MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, curr_ibo));
+  MAPD_CHECK_GL_ERROR(gl::glBindBuffer(gl::GL_ARRAY_BUFFER, curr_vbo));
+  MAPD_CHECK_GL_ERROR(gl::glBindBuffer(gl::GL_ELEMENT_ARRAY_BUFFER, curr_ibo));
 
   setUsable();
 }
 
-void GLVertexArray::addVertexBuffer(GLVertexBuffer* vbo,
+void GLVertexArray::addVertexBuffer(VertexBuffer* vbo,
                                     const BufferLayoutShPtr& layout,
                                     const bool is_instances_buffer) {
   auto itr = used_vbos_.find(vbo);
@@ -308,14 +392,12 @@ void GLVertexArray::addVertexBuffer(GLVertexBuffer* vbo,
 }
 
 void GLVertexArray::removeAllBufferRsrcs() {
-  for (auto& vboInfo : used_vbos_) {
-    auto vboPtr = vboInfo.second.vbo;
-    if (vboPtr) {
+  for (auto const& used_vbo : used_vbos_) {
+    if (used_vbo.second.vbo) {
       setDirtyFlag();
     }
   }
   used_vbos_.clear();
-
   if (bound_ibo_) {
     setDirtyFlag();
   }
@@ -335,10 +417,10 @@ void GLVertexArray::syncWithVBOs() {
   num_vertices_cache_.clear();
   num_instances_cache_.clear();
 
-  GLVertexBuffer* vbo = nullptr;
+  VertexBuffer* vbo = nullptr;
 
-  std::vector<const GLVertexBuffer*> vbos_to_delete;
-  for (auto& used_vbo : used_vbos_) {
+  std::vector<const VertexBuffer*> vbos_to_delete;
+  for (auto const& used_vbo : used_vbos_) {
     vbo = used_vbo.second.vbo;
     if (vbo) {
       for (auto& layoutData : used_vbo.second.layouts) {

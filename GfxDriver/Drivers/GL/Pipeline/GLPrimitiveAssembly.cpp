@@ -2,6 +2,9 @@
 
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 
+#include "GfxDriver/Resources/IndexBuffer.h"
+#include "GfxDriver/Resources/VertexBuffer.h"
+
 #define DEBUG_LOG_VAO_LIFETIME 0
 
 namespace GfxDriver {
@@ -12,14 +15,12 @@ GLPrimitiveAssembly::GLPrimitiveAssembly(
     const std::string& resource_tracking_string,
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-    Buffer* ibo)
+    IndexBuffer* ibo)
     : device_ctx_(device_ctx) {
   auto& gl_rsrc_mgr = static_cast<GLResourceManager&>(
       OpenGLContext::getGLFromDevice(device_ctx_)->getResourceManager());
-  CHECK(ibo == nullptr || ibo->getType() == BufferType::kIndexBuffer);
-  auto gl_ibo = static_cast<GLIndexBuffer*>(ibo);
   vertex_array_ = gl_rsrc_mgr.createVertexArray(
-      resource_tracking_string, material, vbo_layout_attr_to_shader_attr_map, gl_ibo);
+      resource_tracking_string, material, vbo_layout_attr_to_shader_attr_map, ibo);
 #if DEBUG_LOG_VAO_LIFETIME
   LOG(INFO) << "DEBUG: GPU " << device_ctx_.getGpuId() << ": created VAO "
             << vertex_array_->getResourceHandle() << " for '" << resource_tracking_string
@@ -28,12 +29,10 @@ GLPrimitiveAssembly::GLPrimitiveAssembly(
   CHECK(vertex_array_);
   // make this PA dependent on the given VBOs and IBO
   for (auto& item : vbo_layout_attr_to_shader_attr_map) {
-    CHECK(item.first.first->getType() == BufferType::kVertexBuffer);
-    auto gl_vertex_buffer = static_cast<GLVertexBuffer*>(item.first.first);
-    addDependency(gl_vertex_buffer);
+    addDependency(item.first.first);
   }
   if (ibo) {
-    addDependency(gl_ibo);
+    addDependency(ibo);
   }
 }
 
@@ -44,32 +43,26 @@ GLPrimitiveAssembly::GLPrimitiveAssembly(
     const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
     const VboLayoutAttrToShaderAttrMap& instances_attr_map,
     const uint32_t num_instances_per_attr,
-    Buffer* instanced_ibo)
+    IndexBuffer* instanced_ibo)
     : device_ctx_(device_ctx) {
   auto& glResourceMgr = static_cast<GLResourceManager&>(
       OpenGLContext::getGLFromDevice(device_ctx_)->getResourceManager());
-  CHECK(instanced_ibo == nullptr || instanced_ibo->getType() == BufferType::kIndexBuffer);
-  auto gl_instanced_ibo = static_cast<GLIndexBuffer*>(instanced_ibo);
   vertex_array_ = glResourceMgr.createInstancingVertexArray(resource_tracking_string,
                                                             material,
                                                             instanced_attr_map,
                                                             instances_attr_map,
                                                             num_instances_per_attr,
-                                                            gl_instanced_ibo);
+                                                            instanced_ibo);
   CHECK(vertex_array_);
   // make this PA dependent on the given VBOs and IBO
   for (auto& item : instanced_attr_map) {
-    CHECK(item.first.first->getType() == BufferType::kVertexBuffer);
-    auto gl_vertex_buffer = static_cast<GLVertexBuffer*>(item.first.first);
-    addDependency(gl_vertex_buffer);
+    addDependency(item.first.first);
   }
   for (auto& item : instances_attr_map) {
-    CHECK(item.first.first->getType() == BufferType::kVertexBuffer);
-    auto gl_vertex_buffer = static_cast<GLVertexBuffer*>(item.first.first);
-    addDependency(gl_vertex_buffer);
+    addDependency(item.first.first);
   }
-  if (gl_instanced_ibo) {
-    addDependency(gl_instanced_ibo);
+  if (instanced_ibo) {
+    addDependency(instanced_ibo);
   }
 }
 

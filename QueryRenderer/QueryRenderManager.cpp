@@ -248,8 +248,8 @@ void QueryRenderManager::bufferVboData(int8_t* data,
   if (query_result_buffer) {
     command_queue_->submit([&] {
       DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
-      auto vbo = query_result_buffer->getGLVertexBufferPtr();
-      vbo->updateSubData(
+      auto vbo = query_result_buffer->getVertexBufferPtr();
+      vbo->updateSubDataWithLayout(
           reinterpret_cast<void*>(data), num_data_bytes, vbo_buffer_offset, nullptr);
     });
   }

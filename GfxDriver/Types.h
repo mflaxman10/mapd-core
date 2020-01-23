@@ -56,8 +56,18 @@ class Framebuffer;
 class Buffer;
 class Shader;
 
+// resource wrapper classes
+class BufferWrapper;
+
 // other shared classes
 class AttachmentManager;
+class LayoutBuffer;
+class UniformBuffer;
+class ShaderStorageBuffer;
+class IndirectDrawVertexBuffer;
+class IndirectDrawIndexBuffer;
+class IndexBuffer;
+class VertexBuffer;
 
 // layouts
 class BaseBufferLayout;

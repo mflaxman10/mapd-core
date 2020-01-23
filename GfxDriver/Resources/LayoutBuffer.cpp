@@ -1,0 +1,43 @@
+#include "GfxDriver/Resources/LayoutBuffer.h"
+
+namespace GfxDriver {
+
+LayoutBuffer::LayoutBuffer(Buffer* buffer)
+    : BufferWrapper(buffer), layout_mgr_(std::make_unique<LayoutManager>(*this)) {}
+
+LayoutManager& LayoutBuffer::getLayoutManager() {
+  return *layout_mgr_;
+}
+const LayoutManager& LayoutBuffer::getLayoutManager() const {
+  return *layout_mgr_;
+}
+
+void LayoutBuffer::makeEmpty() {
+  BufferWrapper::makeEmpty();
+  getLayoutManager().deleteAllBufferLayouts();
+}
+
+void LayoutBuffer::createWithLayout(const void* data,
+                                    const uint64_t num_bytes,
+                                    const BufferLayoutShPtr& layout) {
+  BufferWrapper::create(data, num_bytes);
+  if (layout) {
+    // this only happens with (you guessed it) Legacy Symbol
+    getLayoutManager().deleteBufferLayoutsExcept(layout);
+    getLayoutManager().updateBufferLayouts(layout, num_bytes, 0);
+  } else {
+    getLayoutManager().deleteAllBufferLayouts();
+  }
+}
+
+void LayoutBuffer::updateSubDataWithLayout(const void* data,
+                                           const uint64_t num_bytes,
+                                           const uint64_t offset_bytes,
+                                           const BufferLayoutShPtr& layout) {
+  CHECK(layout.get());
+  getLayoutManager().validateBufferLayout(num_bytes, offset_bytes, layout);
+  BufferWrapper::updateSubData(data, num_bytes, offset_bytes);
+  getLayoutManager().updateBufferLayouts(layout, num_bytes, offset_bytes);
+}
+
+}  // namespace GfxDriver

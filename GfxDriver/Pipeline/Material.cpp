@@ -3,6 +3,7 @@
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/Shader.h"
+#include "GfxDriver/Resources/UniformBuffer.h"
 
 namespace GfxDriver {
 
@@ -36,8 +37,8 @@ void Material::createLocalUniformBuffersForShader(
     auto const& num_bytes = lub.second;
     auto buffer_resource_tracking_string =
         resource_tracking_string + " UBO(" + std::to_string(binding) + ")";
-    local_uniform_buffers_[binding] =
-        rsrc_mgr.createUniformBuffer(buffer_resource_tracking_string, num_bytes);
+    local_uniform_buffers_[binding] = static_cast<UniformBuffer*>(rsrc_mgr.createBuffer(
+        BufferType::kUniformBuffer, buffer_resource_tracking_string, num_bytes));
   }
 }
 
@@ -48,7 +49,7 @@ void Material::shutdown() {
   // destroy local uniform buffers
   for (auto& local_uniform_buffer : local_uniform_buffers_) {
     auto const& buffer = local_uniform_buffer.second;
-    rsrc_mgr.destroyUniformBuffer(buffer);
+    rsrc_mgr.destroyBuffer(buffer);
   }
   local_uniform_buffers_.clear();
 
@@ -151,7 +152,7 @@ void Material::setImageLoadStoreAttribute(const std::string& attr_name,
 }
 
 void Material::bindShaderStorageBufferToBlock(const std::string& block_name,
-                                              const Buffer* ssbo) {
+                                              const ShaderStorageBuffer* ssbo) {
   shader_->bindShaderStorageBufferToBlock(block_name, ssbo);
 }
 

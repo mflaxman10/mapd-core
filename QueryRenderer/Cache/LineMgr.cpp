@@ -116,8 +116,8 @@ void LineMgr::bufferLineData(
     const std::unique_ptr<char[]>& render_query_result_data,
     const size_t num_render_data_bytes,
     const LineTableByteData& line_byte_data,
-    const std::vector<GfxDriver::GL::IndirectDrawVertexData>& indir_draw_vbo_data,
-    const std::vector<GfxDriver::GL::IndirectDrawIndexData>& indir_draw_ibo_data,
+    const std::vector<GfxDriver::IndirectDrawVertexData>& indir_draw_vbo_data,
+    const std::vector<GfxDriver::IndirectDrawIndexData>& indir_draw_ibo_data,
     const QueryDataLayoutShPtr& ssbo_layout,
     const QueryDataLayoutShPtr& vert_layout,
     const bool use_index_buffer,
@@ -204,10 +204,10 @@ void LineMgr::bufferLineData(
     }
 #else   // !HAVE_CUDA
     if (line_data_buffers.verts) {
-      auto vbo = line_data_buffers.verts->getGLVertexBufferPtr();
+      auto vbo = line_data_buffers.verts->getVertexBufferPtr();
       size_t vbo_byte_offset = 0;
       for (const auto& line_draw_buffer_data : line_draw_buffer_data_vec) {
-        vbo->updateSubData(
+        vbo->updateSubDataWithLayout(
             reinterpret_cast<void*>(&(*line_draw_buffer_data.primary_vertices_ptr)[0]),
             line_draw_buffer_data.primary_vertices_ptr->size() * bytes_per_column_type,
             vbo_byte_offset,
@@ -217,12 +217,13 @@ void LineMgr::bufferLineData(
       }
       if (vertex_layout == ::QueryRenderer::QueryDataLayout::LayoutType::SEQUENTIAL) {
         for (const auto& line_draw_buffer_data : line_draw_buffer_data_vec) {
-          vbo->updateSubData(reinterpret_cast<void*>(
-                                 &(*line_draw_buffer_data.secondary_vertices_ptr)[0]),
-                             line_draw_buffer_data.secondary_vertices_ptr->size() *
-                                 bytes_per_column_type,
-                             vbo_byte_offset,
-                             nullptr);
+          vbo->updateSubDataWithLayout(
+              reinterpret_cast<void*>(
+                  &(*line_draw_buffer_data.secondary_vertices_ptr)[0]),
+              line_draw_buffer_data.secondary_vertices_ptr->size() *
+                  bytes_per_column_type,
+              vbo_byte_offset,
+              nullptr);
           vbo_byte_offset += line_draw_buffer_data.secondary_vertices_ptr->size() *
                              bytes_per_column_type;
         }
@@ -243,24 +244,24 @@ void LineMgr::bufferLineData(
                              line_draw_buffer_data.indices_ptr->begin(),
                              line_draw_buffer_data.indices_ptr->end());
       }
-      auto ibo = line_data_buffers.indices->getGLIndexBufferPtr();
+      auto ibo = line_data_buffers.indices->getIndexBufferPtr();
       ibo->create(index_buf_vec);
     }
 
     if (line_data_buffers.perRowData) {
-      auto ssbo = line_data_buffers.perRowData->getGLShaderStorageBufferPtr();
-      ssbo->create(reinterpret_cast<void*>(render_query_result_data.get()),
-                   num_render_data_bytes,
-                   nullptr);
+      auto ssbo = line_data_buffers.perRowData->getShaderStorageBufferPtr();
+      ssbo->createWithLayout(reinterpret_cast<void*>(render_query_result_data.get()),
+                             num_render_data_bytes,
+                             nullptr);
     }
 
     if (line_data_buffers.indirectVertexStruct) {
-      auto indvbo = line_data_buffers.indirectVertexStruct->getGLIndirectVboPtr();
+      auto indvbo = line_data_buffers.indirectVertexStruct->getIndirectVboPtr();
       indvbo->create(indir_draw_vbo_data);
     }
 
     if (use_index_buffer && line_data_buffers.indirectIndexStruct) {
-      auto indibo = line_data_buffers.indirectIndexStruct->getGLIndirectIboPtr();
+      auto indibo = line_data_buffers.indirectIndexStruct->getIndirectIboPtr();
       indibo->create(indir_draw_ibo_data);
     }
 #endif  // HAVE_CUDA

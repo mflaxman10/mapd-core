@@ -10,13 +10,19 @@ set(GFXDRIVER_SOURCES
 
 list(APPEND GFXDRIVER_SOURCES
   Resources/AttachmentManager.cpp
+  Resources/Buffer.cpp
   Resources/BufferLayout.cpp
+  Resources/BufferWrapper.cpp
   Resources/Framebuffer.cpp
+  Resources/IndexBuffer.cpp
+  Resources/IndirectDrawBuffer.cpp
+  Resources/LayoutBuffer.cpp
   Resources/Resource.cpp
+  Resources/ResourceManager.cpp
   Resources/ShaderBlockLayout.cpp
   Resources/Texture2d.cpp
   Resources/Texture2dArray.cpp
-  Resources/Buffer.cpp)
+  Resources/VertexBuffer.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
   Pipeline/Material.cpp
@@ -103,15 +109,11 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
     Drivers/GL/Resources/Utils.cpp
     Drivers/GL/Resources/GLBaseBuffer.cpp
     Drivers/GL/Resources/GLFramebuffer.cpp
-    Drivers/GL/Resources/GLIndexBuffer.cpp
-    Drivers/GL/Resources/GLIndirectDrawBuffer.cpp
-    Drivers/GL/Resources/GLLayoutBuffer.cpp
     Drivers/GL/Resources/GLPixelBuffer2d.cpp
     Drivers/GL/Resources/GLShader.cpp
     Drivers/GL/Resources/GLTexture2d.cpp
     Drivers/GL/Resources/GLTexture2dArray.cpp
-    Drivers/GL/Resources/GLVertexArray.cpp
-    Drivers/GL/Resources/GLVertexBuffer.cpp)
+    Drivers/GL/Resources/GLVertexArray.cpp)
 
   find_package(OpenGL REQUIRED COMPONENTS OpenGL EGL)
   list(APPEND GFXDRIVER_LIBS "OpenGL::EGL")

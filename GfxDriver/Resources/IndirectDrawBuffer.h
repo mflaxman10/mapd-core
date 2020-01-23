@@ -1,0 +1,74 @@
+#pragma once
+
+#include "GfxDriver/RenderError.h"
+#include "GfxDriver/Resources/BufferWrapper.h"
+#include "GfxDriver/TypeGLSL.h"
+#include "GfxDriver/Types.h"
+
+namespace GfxDriver {
+
+class BaseIndirectDrawBuffer : public BufferWrapper {
+ public:
+  explicit BaseIndirectDrawBuffer(Buffer* buffer) : BufferWrapper(buffer) {}
+
+  ~BaseIndirectDrawBuffer() override {}
+
+  uint32_t numItems() const { return getNumBytes() / getStructByteSize(); }
+  virtual uint32_t getStructByteSize() const = 0;
+};
+
+template <typename T>
+class BaseIndirectDrawTemplateBuffer : public BaseIndirectDrawBuffer {
+ public:
+  explicit BaseIndirectDrawTemplateBuffer(Buffer* buffer)
+      : BaseIndirectDrawBuffer(buffer) {}
+
+  explicit BaseIndirectDrawTemplateBuffer(Buffer* buffer, const std::vector<T>& items)
+      : BaseIndirectDrawTemplateBuffer(buffer) {
+    create(items);
+  }
+
+  ~BaseIndirectDrawTemplateBuffer() override {}
+
+  uint32_t getStructByteSize() const final { return static_cast<uint32_t>(sizeof(T)); }
+
+  void create(const std::vector<T>& indirectDrawData) {
+    BufferWrapper::create(&indirectDrawData[0],
+                          static_cast<uint64_t>(indirectDrawData.size() * sizeof(T)));
+  }
+
+  void create(const void* data, uint64_t numBytes) override {
+    RUNTIME_EX_ASSERT(numBytes % sizeof(T) == 0,
+                      "Cannot allocate an indirect draw buffer of type " +
+                          to_string(getResourceType()) + " with " +
+                          std::to_string(numBytes) +
+                          " bytes. The size of the buffer must be a multiple of " +
+                          std::to_string(sizeof(T)));
+
+    BufferWrapper::create(data, numBytes);
+  }
+};
+
+class IndirectDrawVertexBuffer
+    : public BaseIndirectDrawTemplateBuffer<IndirectDrawVertexData> {
+ public:
+  explicit IndirectDrawVertexBuffer(Buffer* buffer);
+
+  explicit IndirectDrawVertexBuffer(Buffer* buffer,
+                                    const std::vector<IndirectDrawVertexData>& items);
+
+  ~IndirectDrawVertexBuffer() override {}
+};
+
+class IndirectDrawIndexBuffer
+    : public BaseIndirectDrawTemplateBuffer<IndirectDrawIndexData> {
+ public:
+  explicit IndirectDrawIndexBuffer(Buffer* buffer);
+
+  explicit IndirectDrawIndexBuffer(Buffer* buffer,
+                                   const std::vector<IndirectDrawIndexData>& items);
+
+  ~IndirectDrawIndexBuffer() override {}
+};
+
+}  // namespace GfxDriver

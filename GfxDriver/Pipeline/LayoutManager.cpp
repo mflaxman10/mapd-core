@@ -7,8 +7,8 @@
 #include <string>
 #endif  // NDEBUG
 
-#include "GfxDriver/Drivers/GL/Resources/GLLayoutBuffer.h"
 #include "GfxDriver/Resources/Buffer.h"
+#include "GfxDriver/Resources/LayoutBuffer.h"
 
 namespace GfxDriver {
 
@@ -102,80 +102,6 @@ LayoutManager::LayoutData LayoutManager::getBufferLayoutData(
   auto data = getBufferLayoutDataToUse(layout, "Cannot get buffer layout data. ");
   return std::make_pair(data.used_bytes, data.offset_bytes);
 }
-
-#ifndef NDEBUG
-void LayoutManager::debugPrintData(void* data,
-                                   const BufferLayoutShPtr& layout,
-                                   uint32_t idx) {
-  // NOTE: the data ptr should have been populated with a
-  // GLBaseBuffer::getBufferData() call beforehand.
-
-  // TODO(croot): no real need to have the user supply the data argument.
-  // We can gather the data here using the getBufferData call
-  // since we have the layout and know the offset and size to gether.
-  // The only issue is repeated calls to this function. Perhaps a better
-  // way is to supply a list of idxs to debug or somehow provide an
-  // iterator to iterate through.
-
-  RUNTIME_EX_ASSERT(layout, "A layout is needed to properly print data");
-
-  auto layout_data = getBufferLayoutData(layout);
-  auto offset = layout_data.second;
-
-  uint8_t* byte_data = static_cast<uint8_t*>(data);
-
-  auto num_attrs = layout->numAttributes();
-  auto bytes_per_vertex = layout->getNumBytesPerItem();
-
-  RUNTIME_EX_ASSERT(
-      idx < static_cast<uint32_t>(numItems(layout)),
-      "The index " + std::to_string(idx) +
-          " extends beyond the number of vertices in the layout-defined buffer " +
-          std::to_string(numItems(layout)));
-
-  auto buf_idx = offset + idx * bytes_per_vertex;
-  std::cout << "[" << idx << "]:" << std::endl;
-  for (decltype(num_attrs) i = 0; i < num_attrs; ++i) {
-    auto attr_info = (*layout)[i];
-    std::cout << "\t[" << i << "] " << attr_info.name << ": ";
-    switch (attr_info.type) {
-      case ::GfxDriver::BufferAttrType::kDouble: {
-        double* data_val = (double*)(&byte_data[buf_idx + attr_info.offset]);
-        std::cout << (*data_val) << std::endl;
-        break;
-      }
-      case ::GfxDriver::BufferAttrType::kInt: {
-        bool doInt64 = false;
-        if (i < num_attrs - 1) {
-          auto next_attr_info = (*layout)[i + 1];
-          if (next_attr_info.name.find("_dummy") == 0) {
-            doInt64 = true;
-          }
-        }
-
-        if (doInt64) {
-          int64_t* data_val = (int64_t*)(&byte_data[buf_idx + attr_info.offset]);
-          std::cout << (*data_val) << std::endl;
-          ++i;
-        } else {
-          int32_t* data_val = (int32_t*)(&byte_data[buf_idx + attr_info.offset]);
-          std::cout << (*data_val) << std::endl;
-        }
-        break;
-      }
-      case ::GfxDriver::BufferAttrType::kInt64: {
-        int64_t* data_val = (int64_t*)(&byte_data[buf_idx + attr_info.offset]);
-        std::cout << (*data_val) << std::endl;
-        break;
-      }
-      default:
-        std::cout << "- currently unsupported type: " << static_cast<int>(attr_info.type)
-                  << std::endl;
-        break;
-    }
-  }
-}
-#endif  // NDEBUG
 
 const BaseBufferLayout* LayoutManager::getBufferLayoutToUse(
     const BufferLayoutShPtr& layout,

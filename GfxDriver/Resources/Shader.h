@@ -37,7 +37,7 @@ class Shader : public Resource {
                                           const std::vector<Texture2d*>& textures) = 0;
 
   virtual void bindShaderStorageBufferToBlock(const std::string& block_name,
-                                              const Buffer* ssbo) = 0;
+                                              const ShaderStorageBuffer* ssbo) = 0;
 
   virtual bool hasVertexAttribute(const std::string& attr_name) const = 0;
   virtual uint32_t getVertexAttributeLocation(const std::string& attr_name) const = 0;

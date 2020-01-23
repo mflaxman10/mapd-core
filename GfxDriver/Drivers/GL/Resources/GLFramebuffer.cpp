@@ -9,6 +9,7 @@
 #include "GfxDriver/Drivers/GL/Resources/GLTexture2d.h"
 #include "GfxDriver/Drivers/GL/Resources/Utils.h"
 #include "GfxDriver/RenderError.h"
+#include "GfxDriver/Resources/Buffer.h"
 
 using namespace gl;
 
@@ -368,8 +369,7 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(const Attachment attachment,
 
   validateUsability(__FILE__, __LINE__);
 
-  auto pbo = static_cast<const GLPixelBuffer2d*>(
-      getOpenGLContext(this).getBoundWritePixelBuffer());
+  auto pbo = getOpenGLContext(this).getBoundWritePixelBuffer();
 
   RUNTIME_EX_ASSERT(pbo != nullptr,
                     "No bound write pixel buffer. Cannot copy pixels to pixel buffer.");

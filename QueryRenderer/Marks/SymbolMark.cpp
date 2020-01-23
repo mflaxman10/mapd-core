@@ -20,8 +20,7 @@ using ::GfxDriver::InterleavedBufferLayoutShPtr;
 using ::GfxDriver::ShaderManager;
 using ::GfxDriver::ShaderStage;
 using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
-using ::GfxDriver::GL::GLShader;
-using ::GfxDriver::GL::GLVertexBuffer;
+using ::GfxDriver::VertexBuffer;
 using ::GfxDriver::GL::OpenGLContext;
 using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 
@@ -37,10 +36,10 @@ bool isEnumExplicitlyDefined(const EnumRenderProperty& enumProp, int gpuId = -1)
 
 void buildInstancedGeomData(
     GfxDriver::ResourceManager& rsrcMgr,
-    GfxDriver::GL::GLVertexBuffer*& instancedGeomVboPtr,
-    GfxDriver::GL::GLIndexBuffer*& instancedGeomIboPtr,
-    std::vector<::GfxDriver::GL::IndirectDrawIndexData>& geomFillData,
-    std::vector<::GfxDriver::GL::IndirectDrawVertexData>& geomStrokeData) {
+    GfxDriver::VertexBuffer*& instancedGeomVboPtr,
+    GfxDriver::IndexBuffer*& instancedGeomIboPtr,
+    std::vector<::GfxDriver::IndirectDrawIndexData>& geomFillData,
+    std::vector<::GfxDriver::IndirectDrawVertexData>& geomStrokeData) {
   // clang-format off
   if (!instancedGeomVboPtr) {
     // Attributes in 2 pairs [x, y], [u, v]
@@ -135,21 +134,20 @@ void buildInstancedGeomData(
 
     // destroy any existing buffers
     if (instancedGeomVboPtr) {
-      rsrcMgr.destroyVertexBuffer(instancedGeomVboPtr);
+      rsrcMgr.destroyBuffer(instancedGeomVboPtr);
       instancedGeomVboPtr = nullptr;
     }
     if (instancedGeomIboPtr) {
-      rsrcMgr.destroyIndexBuffer(instancedGeomIboPtr);
+      rsrcMgr.destroyBuffer(instancedGeomIboPtr);
       instancedGeomIboPtr = nullptr;
     }
 
     // create new buffers
-    instancedGeomVboPtr = static_cast<GfxDriver::GL::GLVertexBuffer*>(
-        rsrcMgr.createVertexBuffer("SymbolMark (old) VBO"));
-    instancedGeomVboPtr->create(
+    instancedGeomVboPtr = static_cast<GfxDriver::VertexBuffer*>(rsrcMgr.createBuffer(
+        GfxDriver::BufferType::kVertexBuffer, "SymbolMark (old) VBO"));
+    instancedGeomVboPtr->createWithLayout(
         &rectData[0], rectData.size() * sizeof(float), rectLayoutPtr);
-    instancedGeomIboPtr = static_cast<GfxDriver::GL::GLIndexBuffer*>(
-        rsrcMgr.createIndexBuffer("SymbolMark (old) IBO", rectIbo));
+    instancedGeomIboPtr = rsrcMgr.createIndexBuffer("SymbolMark (old) IBO", rectIbo);
   }
 }
 
@@ -205,8 +203,8 @@ const RenderProperty<float>* getPropFromCoordType(
 }
 }  // namespace
 
-std::vector<::GfxDriver::GL::IndirectDrawIndexData> SymbolMark::geomFillData = {};
-std::vector<::GfxDriver::GL::IndirectDrawVertexData> SymbolMark::geomStrokeData = {};
+std::vector<::GfxDriver::IndirectDrawIndexData> SymbolMark::geomFillData = {};
+std::vector<::GfxDriver::IndirectDrawVertexData> SymbolMark::geomStrokeData = {};
 
 SymbolMark::SymbolMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
     : BaseMark(GeomType::LEGACY_SYMBOLS,

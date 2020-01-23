@@ -400,10 +400,10 @@ void PolyMgr::bufferPolyTableCacheVertexData(const std::string& poly_table_name,
     }
 
     if (num_vertex_data_bytes) {
-      auto vbo = poly_buffer_ptrs.verts->getGLVertexBufferPtr();
-      vbo->create(const_cast<void*>(reinterpret_cast<const void*>(&verts[0])),
-                  num_vertex_data_bytes,
-                  nullptr);
+      auto vbo = poly_buffer_ptrs.verts->getVertexBufferPtr();
+      vbo->createWithLayout(const_cast<void*>(reinterpret_cast<const void*>(&verts[0])),
+                            num_vertex_data_bytes,
+                            nullptr);
     }
   });
 #endif  // HAVE_CUDA
@@ -413,9 +413,9 @@ void PolyMgr::bufferPolyTableCacheDrawData(
     const std::string& poly_table_name,
     const std::string& query_str,
     const size_t gpu_index,
-    const std::vector<::GfxDriver::GL::IndirectDrawVertexData>& line_draw_data,
-    const std::vector<::GfxDriver::GL::IndirectDrawVertexData>& poly_draw_data,
-    const std::vector<::GfxDriver::GL::IndirectDrawVertexData>& bounds_draw_data,
+    const std::vector<::GfxDriver::IndirectDrawVertexData>& line_draw_data,
+    const std::vector<::GfxDriver::IndirectDrawVertexData>& poly_draw_data,
+    const std::vector<::GfxDriver::IndirectDrawVertexData>& bounds_draw_data,
     const PolyTableByteData& poly_byte_data) {
   std::lock_guard<std::mutex> poly_lock(poly_mutex_);
 
@@ -463,17 +463,17 @@ void PolyMgr::bufferPolyTableCacheDrawData(
     }
 
     if (poly_byte_data.numLineLoopBytes > 0) {
-      auto ivbo_lines = poly_buffer_ptrs.lineDrawStruct->getGLIndirectVboPtr();
+      auto ivbo_lines = poly_buffer_ptrs.lineDrawStruct->getIndirectVboPtr();
       ivbo_lines->create(reinterpret_cast<const void*>(&line_draw_data[0]),
                          poly_byte_data.numLineLoopBytes);
     }
     if (poly_byte_data.numPolyBytes > 0) {
-      auto ivbo_polys = poly_buffer_ptrs.polyDrawStruct->getGLIndirectVboPtr();
+      auto ivbo_polys = poly_buffer_ptrs.polyDrawStruct->getIndirectVboPtr();
       ivbo_polys->create(reinterpret_cast<const void*>(&poly_draw_data[0]),
                          poly_byte_data.numPolyBytes);
     }
     if (poly_byte_data.numBoundsBytes > 0) {
-      auto ivbo_bounds = poly_buffer_ptrs.boundsDrawStruct->getGLIndirectVboPtr();
+      auto ivbo_bounds = poly_buffer_ptrs.boundsDrawStruct->getIndirectVboPtr();
       ivbo_bounds->create(reinterpret_cast<const void*>(&bounds_draw_data[0]),
                           poly_byte_data.numBoundsBytes);
     }
@@ -521,8 +521,8 @@ void PolyMgr::bufferPolyTableCachePerRowData(const std::string& poly_table_name,
     }
 
     if (num_per_row_data_bytes > 0) {
-      auto ssbo = poly_buffer_ptrs.perRowData->getGLShaderStorageBufferPtr();
-      ssbo->create(
+      auto ssbo = poly_buffer_ptrs.perRowData->getShaderStorageBufferPtr();
+      ssbo->createWithLayout(
           reinterpret_cast<void*>(per_row_data.get()), num_per_row_data_bytes, nullptr);
     }
 #endif  // HAVE_CUDA

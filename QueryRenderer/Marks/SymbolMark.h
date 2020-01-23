@@ -56,8 +56,8 @@ class SymbolMark : public BaseMark {
   BaseRenderPropertyConstSet _usedFillPropsConst;
   BaseRenderPropertyConstSet _usedStrokePropsConst;
 
-  static std::vector<::GfxDriver::GL::IndirectDrawIndexData> geomFillData;
-  static std::vector<::GfxDriver::GL::IndirectDrawVertexData> geomStrokeData;
+  static std::vector<GfxDriver::IndirectDrawIndexData> geomFillData;
+  static std::vector<GfxDriver::IndirectDrawVertexData> geomStrokeData;
 
   BaseRenderPropertyConstSet _getUsedProps() const final;
   void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,

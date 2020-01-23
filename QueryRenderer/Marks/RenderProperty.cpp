@@ -17,7 +17,6 @@ namespace QueryRenderer {
 
 using ::GfxDriver::ColorUnion;
 using ::GfxDriver::TypeGLSLShPtr;
-using ::GfxDriver::GL::GLShader;
 
 BaseRenderProperty::~BaseRenderProperty() {
   _unsubscribeFromDataEvent();
@@ -359,7 +358,7 @@ void BaseRenderProperty::addToVboAttrMap(
           " addToVboAttrMap(): A vertex buffer is not defined. Cannot add vbo attrs to "
           "vbo->shader attr map.");
 
-  GfxDriver::GL::GLVertexBuffer* glVbo = itr->second.vbo.lock()->getGLVertexBufferPtr();
+  GfxDriver::VertexBuffer* glVbo = itr->second.vbo.lock()->getVertexBufferPtr();
   auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(_dataPtr);
   auto pair =
       std::make_pair(glVbo, (dataPtr ? dataPtr->getVboGLBufferLayout() : nullptr));

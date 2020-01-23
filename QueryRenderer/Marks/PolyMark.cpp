@@ -20,7 +20,6 @@ namespace QueryRenderer {
 using ::GfxDriver::ShaderBlockLayout;
 using ::GfxDriver::ShaderStage;
 using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
-using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::OpenGLContext;
 using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 
@@ -553,7 +552,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
   }
   CHECK(polyTable);
 
-  const GfxDriver::GL::GLShaderStorageBuffer* ssbo = nullptr;
+  const GfxDriver::ShaderStorageBuffer* ssbo = nullptr;
 
   const auto currEnableDepth = glContext->getAttr<bool>(GL_DEPTH_TEST);
   const auto currDepthFunc = glContext->getAttr<GLenum>(GL_DEPTH_FUNC);
@@ -570,7 +569,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
     CHECK(!markGpuData.fillPrimitiveAssemblies.empty());
 
     ScopeGuard const restore_pass_state = [&] {
-      glContext->bindIndirectDrawBuffer(nullptr);
+      glContext->bindIndirectDrawVertexBuffer(nullptr);
       if (ssbo) {
         markGpuData.fillMaterials[0]->bindShaderStorageBufferToBlock(getFillBlockName(),
                                                                      nullptr);
@@ -590,8 +589,8 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
     _bindUniformProperties(*markGpuData.fillMaterials[0], _usedFillPropsConst, true);
 
     auto const gpuId = deviceContext.getGpuId();
-    auto indvbo_polys = polyTable->getGLIndirectDrawVertexBuffer_polys(gpuId);
-    auto indvbo_bounds = polyTable->getGLIndirectDrawVertexBuffer_bounds(gpuId);
+    auto indvbo_polys = polyTable->getIndirectDrawVertexBuffer_polys(gpuId);
+    auto indvbo_bounds = polyTable->getIndirectDrawVertexBuffer_bounds(gpuId);
     CHECK(indvbo_polys && indvbo_bounds);
 
     auto const& rowsAndPolysPerRenderGroup =
@@ -602,7 +601,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
       // from first one
       ssbo = (*_propBufLocState.ssboProps.begin())
                  ->getSsboPtr(gpuId)
-                 ->getGLShaderStorageBufferPtr();
+                 ->getShaderStorageBufferPtr();
       CHECK(ssbo);
       CHECK(ssbo->getLayoutManager().numItems() == indvbo_bounds->numItems());
 
@@ -638,7 +637,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
                                                    kStencilThenCoverStage_Stencil);
 
         // draw poly fans of this group
-        glContext->bindIndirectDrawBuffer(indvbo_polys);
+        glContext->bindIndirectDrawVertexBuffer(indvbo_polys);
         glContext->drawIndirectVertexBuffers(GL_TRIANGLE_FAN, polyFanStart, numPolyFans);
         polyFanStart += numPolyFans;
 
@@ -653,7 +652,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
         }
 
         // draw bounds quads of this group
-        glContext->bindIndirectDrawBuffer(indvbo_bounds);
+        glContext->bindIndirectDrawVertexBuffer(indvbo_bounds);
         glContext->drawIndirectVertexBuffers(GL_TRIANGLE_FAN, boundsStart, numBounds);
         boundsStart += numBounds;
       }
@@ -669,7 +668,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
                                                  kStencilThenCoverStage_Stencil);
 
       // draw poly fans of this group
-      glContext->bindIndirectDrawBuffer(indvbo_polys);
+      glContext->bindIndirectDrawVertexBuffer(indvbo_polys);
       glContext->drawIndirectVertexBuffers(GL_TRIANGLE_FAN);
 
       // cover mode
@@ -682,7 +681,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
       }
 
       // draw bounds quads of this group
-      glContext->bindIndirectDrawBuffer(indvbo_bounds);
+      glContext->bindIndirectDrawVertexBuffer(indvbo_bounds);
       glContext->drawIndirectVertexBuffers(GL_TRIANGLE_FAN);
     }
 
@@ -701,7 +700,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
     CHECK(!markGpuData.strokePrimitiveAssemblies.empty());
 
     ScopeGuard const restore_pass_state = [&] {
-      glContext->bindIndirectDrawBuffer(nullptr);
+      glContext->bindIndirectDrawVertexBuffer(nullptr);
       if (ssbo) {
         markGpuData.strokeMaterials[0]->bindShaderStorageBufferToBlock(
             getStrokeBlockName(), nullptr);
@@ -721,7 +720,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
     _bindUniformProperties(*markGpuData.strokeMaterials[0], _usedStrokePropsConst, false);
 
     auto const gpuId = deviceContext.getGpuId();
-    auto indvbo_lines = polyTable->getGLIndirectDrawVertexBuffer_lines(gpuId);
+    auto indvbo_lines = polyTable->getIndirectDrawVertexBuffer_lines(gpuId);
     CHECK(indvbo_lines);
 
     if (_propBufLocState.ssboProps.size()) {
@@ -729,7 +728,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
       // from first one
       ssbo = (*_propBufLocState.ssboProps.begin())
                  ->getSsboPtr(gpuId)
-                 ->getGLShaderStorageBufferPtr();
+                 ->getShaderStorageBufferPtr();
       CHECK(ssbo);
       CHECK(ssbo->getLayoutManager().numItems() == indvbo_lines->numItems());
 
@@ -747,7 +746,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
     glContext->enable(GL_DEPTH_TEST);
 
-    glContext->bindIndirectDrawBuffer(indvbo_lines);
+    glContext->bindIndirectDrawVertexBuffer(indvbo_lines);
     glContext->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
 
     STOP_RENDERER_TIMER(lines_timer, glContext, INFO, "draw(lines)");

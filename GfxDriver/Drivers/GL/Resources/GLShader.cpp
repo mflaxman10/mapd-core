@@ -343,7 +343,7 @@ void GLShader::setImageLoadStoreAttribute(const std::string& attr_name,
 }
 
 void GLShader::bindShaderStorageBufferToBlock(const std::string& block_name,
-                                              const Buffer* ssbo) {
+                                              const ShaderStorageBuffer* ssbo) {
   for (auto const& reflection : reflections_) {
     auto buffer_binding = reflection->getShaderStorageBufferBinding(block_name);
     if (buffer_binding >= 0) {

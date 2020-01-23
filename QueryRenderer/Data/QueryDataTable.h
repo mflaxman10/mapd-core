@@ -1,25 +1,22 @@
-#ifndef QUERYRENDERER_QUERYDATATABLE_H_
-#define QUERYRENDERER_QUERYDATATABLE_H_
+#pragma once
 
-#include <GfxDriver/DeviceContext.h>
-#include <GfxDriver/Drivers/GL/Resources/GLVertexBuffer.h>
-#include <GfxDriver/Drivers/GL/Resources/Types.h>
+#include "QueryRenderer/Data/BaseQueryDataTable.h"
 
-#include "../PerGpuData.h"
-#include "../Utils/RapidJSONUtils.h"
-#include "BaseQueryDataTable.h"
-#include "Types.h"
+#include <map>
 
+#include <rapidjson/document.h>
+#include <rapidjson/pointer.h>
 #include <boost/lexical_cast.hpp>
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/member.hpp>
 #include <boost/multi_index/random_access_index.hpp>
 #include <boost/multi_index_container.hpp>
 
-#include <map>
-
-#include "rapidjson/document.h"
-#include "rapidjson/pointer.h"
+#include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Resources/VertexBuffer.h"
+#include "QueryRenderer/Data/Types.h"
+#include "QueryRenderer/PerGpuData.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
 
@@ -316,5 +313,3 @@ using DataTableUqPtr = std::unique_ptr<DataTable>;
 using DataTableShPtr = std::shared_ptr<DataTable>;
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_QUERYDATATABLE_H_

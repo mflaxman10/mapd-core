@@ -15,14 +15,13 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
       : BaseQueryDataTable(type, QueryDataTableBaseType::POLY) {}
   ~BaseQueryPolyDataTable() override {}
 
-  GfxDriver::GL::GLVertexBuffer* getGLVertexBuffer(const GpuId& gpuId) const;
-  GfxDriver::GL::GLShaderStorageBuffer* getGLShaderStorageBuffer(
+  GfxDriver::VertexBuffer* getVertexBuffer(const GpuId& gpuId) const;
+  GfxDriver::ShaderStorageBuffer* getShaderStorageBuffer(const GpuId& gpuId) const;
+  GfxDriver::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer_lines(
       const GpuId& gpuId) const;
-  GfxDriver::GL::GLIndirectDrawVertexBuffer* getGLIndirectDrawVertexBuffer_lines(
+  GfxDriver::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer_polys(
       const GpuId& gpuId) const;
-  GfxDriver::GL::GLIndirectDrawVertexBuffer* getGLIndirectDrawVertexBuffer_polys(
-      const GpuId& gpuId) const;
-  GfxDriver::GL::GLIndirectDrawVertexBuffer* getGLIndirectDrawVertexBuffer_bounds(
+  GfxDriver::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer_bounds(
       const GpuId& gpuId) const;
 
   virtual void setRowsAndPolysPerRenderGroup(
@@ -287,9 +286,9 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
   _createVBOData(RowsAndPolysPerRenderGroupUqPtr& rowsAndPolysPerRenderGroup) const;
   std::tuple<::GfxDriver::ShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
   _createSSBOData() const;
-  std::vector<::GfxDriver::GL::IndirectDrawVertexData> _createLineDrawData() const;
-  std::vector<::GfxDriver::GL::IndirectDrawVertexData> _createPolyDrawData() const;
-  std::vector<::GfxDriver::GL::IndirectDrawVertexData> _createBoundsDrawData() const;
+  std::vector<::GfxDriver::IndirectDrawVertexData> _createLineDrawData() const;
+  std::vector<::GfxDriver::IndirectDrawVertexData> _createPolyDrawData() const;
+  std::vector<::GfxDriver::IndirectDrawVertexData> _createBoundsDrawData() const;
 
   bool _initGpuResources(const GlobalRenderContext& globalContext) final;
 };

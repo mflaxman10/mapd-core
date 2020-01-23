@@ -6,6 +6,8 @@
 #include "GfxDriver/Drivers/GL/Resources/GLResource.h"
 #include "GfxDriver/Drivers/GL/Resources/Types.h"
 
+#include "GfxDriver/Resources/IndexBuffer.h"
+
 // for constructor parameter types
 // those should be moved into GfxDriver/Types.h
 // but not yet because they still depend on GL
@@ -22,13 +24,13 @@ class GLVertexArray : public Resource {
       const DeviceContext& device_ctx,
       const Material& material,
       const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-      GLIndexBuffer* ibo = nullptr);
+      IndexBuffer* ibo = nullptr);
   explicit GLVertexArray(const DeviceContext& device_ctx,
                          const Material& material,
                          const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
                          const VboLayoutAttrToShaderAttrMap& instances_attr_map,
                          const uint32_t num_instances_per_attr = 1,
-                         GLIndexBuffer* instanced_ibo = nullptr);
+                         IndexBuffer* instanced_ibo = nullptr);
   ~GLVertexArray() override;
 
   uint32_t numVertices() const { return num_vertices_cache_.count; }
@@ -41,12 +43,9 @@ class GLVertexArray : public Resource {
 
   void validateBuffers();
 
-  bool usesVbo(const GLVertexBuffer* vbo, const BufferLayoutShPtr& layout) const;
-  bool usesIbo(const GLIndexBuffer* ibo) const;
-  GLVertexBuffer* getLastBoundVbo() const {
-    return reinterpret_cast<GLVertexBuffer*>(bound_vbo_.first);
-  }
-  GLIndexBuffer* getLastBoundIbo() const { return bound_ibo_; }
+  bool usesVbo(const VertexBuffer* vbo, const BufferLayoutShPtr& layout) const;
+  bool usesIbo(const IndexBuffer* ibo) const;
+  IndexBuffer* getLastBoundIbo() const { return bound_ibo_; }
 
   bool isDirty() const { return dirty_; }
   void setDirtyFlag() { dirty_ = true; }
@@ -70,10 +69,10 @@ class GLVertexArray : public Resource {
     }
 
     void set(const uint32_t new_count,
-             GLVertexBuffer* vbo,
+             VertexBuffer* vbo,
              const BufferLayoutShPtr& layout) {
       count = new_count;
-      vbo_and_layout.first = reinterpret_cast<Buffer*>(vbo);
+      vbo_and_layout.first = vbo;
       vbo_and_layout.second = layout;
     }
 
@@ -81,9 +80,8 @@ class GLVertexArray : public Resource {
 
     bool isEmpty() const { return count == 0; }
 
-    bool equals(GLVertexBuffer* vbo, const BufferLayoutShPtr& layout) {
-      return (reinterpret_cast<GLVertexBuffer*>(vbo_and_layout.first) == vbo &&
-              vbo_and_layout.second == layout);
+    bool equals(VertexBuffer* vbo, const BufferLayoutShPtr& layout) {
+      return (vbo_and_layout.first == vbo && vbo_and_layout.second == layout);
     }
   };
 
@@ -91,7 +89,7 @@ class GLVertexArray : public Resource {
   VboLayoutExtremaCache num_instances_cache_;
 
   VboAndLayoutPair bound_vbo_;
-  GLIndexBuffer* bound_ibo_;
+  IndexBuffer* bound_ibo_;
 
   void initResource();
   void cleanupResourceBase() final;
@@ -104,27 +102,24 @@ class GLVertexArray : public Resource {
                          const uint32_t num_instances_per_attr = 0);
 
   std::tuple<gl::GLint, gl::GLint, gl::GLint> preInitialize();
-  void postInitialize(GLIndexBuffer* ibo,
+  void postInitialize(IndexBuffer* ibo,
                       gl::GLint curr_vao,
                       gl::GLint curr_vbo,
                       gl::GLint curr_ibo);
 
-  void addVertexBuffer(GLVertexBuffer* vbo,
+  void addVertexBuffer(VertexBuffer* vbo,
                        const BufferLayoutShPtr& layout,
                        const bool is_instances_buffer);
   void removeAllBufferRsrcs();
   void syncWithVBOs();
 
   struct VboPtrs {
-    GLVertexBuffer* vbo = nullptr;
+    VertexBuffer* vbo = nullptr;
     std::map<BufferLayoutShPtr, std::pair<uint32_t, uint32_t>> layouts;
     bool is_instances_vbo;
   };
 
-  std::map<const GLVertexBuffer*, VboPtrs> used_vbos_;
-
-  friend class ::GfxDriver::GL::GLVertexBuffer;
-  friend class ::GfxDriver::GL::GLIndexBuffer;
+  std::map<const VertexBuffer*, VboPtrs> used_vbos_;
 };
 
 }  // namespace GL

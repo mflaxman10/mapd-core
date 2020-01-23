@@ -181,13 +181,14 @@ TEST_F(OpenGLContextTest, CanCreateVertexBuffer) {
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
-    Buffer* vertex_buffer{};
-    EXPECT_NO_THROW(vertex_buffer = resource_mgr.createVertexBuffer(
-                        "TestCanCreateVertexBuffer", buffer_size));
+    BufferWrapper* vertex_buffer{};
+    EXPECT_NO_THROW(vertex_buffer = resource_mgr.createBuffer(BufferType::kVertexBuffer,
+                                                              "TestCanCreateVertexBuffer",
+                                                              buffer_size));
     EXPECT_NE(nullptr, vertex_buffer);
     auto const& tracking_data = vertex_buffer->getTrackingData();
     EXPECT_EQ(tracking_data.origin, "TestCanCreateVertexBuffer");
-    EXPECT_NO_THROW(resource_mgr.destroyVertexBuffer(vertex_buffer));
+    EXPECT_NO_THROW(resource_mgr.destroyBuffer(vertex_buffer));
     // EXPECT_EQ(nullptr, vertex_buffer); // TODO(scb): nullification via resource_ptr
     // wrapper
   }
@@ -204,13 +205,14 @@ TEST_P(GLBufferCreateWithSizeTest, WithSize) {
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
-    Buffer* vertex_buffer{};
-    EXPECT_NO_THROW(vertex_buffer = resource_mgr.createVertexBuffer(
-                        "CreateSizedBufferTests", buffer_size));
+    BufferWrapper* vertex_buffer{};
+    EXPECT_NO_THROW(vertex_buffer = resource_mgr.createBuffer(BufferType::kVertexBuffer,
+                                                              "CreateSizedBufferTests",
+                                                              buffer_size));
     EXPECT_NE(nullptr, vertex_buffer);
     auto const& tracking_data = vertex_buffer->getTrackingData();
     EXPECT_EQ(tracking_data.origin, std::string("CreateSizedBufferTests"));
-    EXPECT_NO_THROW(resource_mgr.destroyVertexBuffer(vertex_buffer));
+    EXPECT_NO_THROW(resource_mgr.destroyBuffer(vertex_buffer));
     // EXPECT_EQ(nullptr, vertex_buffer); // TODO(scb): nullification via resource_ptr
     // wrapper
   }

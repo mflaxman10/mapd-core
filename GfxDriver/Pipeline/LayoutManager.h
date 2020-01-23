@@ -12,7 +12,7 @@ namespace GfxDriver {
 
 class LayoutManager {
  public:
-  LayoutManager(Buffer& buffer) : layout_mgr_buffer_(buffer) {}
+  LayoutManager(BufferWrapper& buffer) : layout_mgr_buffer_(buffer) {}
   LayoutManager() = delete;
   ~LayoutManager() = default;
 
@@ -40,10 +40,6 @@ class LayoutManager {
   using LayoutData = std::pair<uint64_t /*used_bytes*/, uint64_t /*offset_bytes*/>;
   LayoutData getBufferLayoutData(const BufferLayoutShPtr& layout) const;
 
-#ifndef NDEBUG
-  void debugPrintData(void* data, const BufferLayoutShPtr& layout, uint32_t idx);
-#endif  // NDEBUG
-
   struct BoundLayoutData {
     BufferLayoutShPtr layout;
     uint64_t used_bytes;
@@ -65,11 +61,11 @@ class LayoutManager {
 
   const BoundLayoutData& getBufferLayoutDataAtIndexToUse(const uint32_t idx) const;
 
-  virtual void validateBufferLayout(uint64_t num_bytes,
-                                    uint64_t offset_bytes,
-                                    const BufferLayoutShPtr& layout,
-                                    bool replace_existing_layout = false,
-                                    const std::string& err_prefix = "");
+  void validateBufferLayout(uint64_t num_bytes,
+                            uint64_t offset_bytes,
+                            const BufferLayoutShPtr& layout,
+                            bool replace_existing_layout = false,
+                            const std::string& err_prefix = "");
   void updateBufferLayouts(const BufferLayoutShPtr& layout,
                            const uint64_t num_bytes,
                            const uint64_t offset_bytes,
@@ -95,7 +91,7 @@ class LayoutManager {
   using BufferLayoutMapByOffset = BufferLayoutMap::index<BufferLayoutOffsetTag>::type;
   using BufferLayoutMapByPtr = BufferLayoutMap::index<BufferLayoutTag>::type;
 
-  Buffer& layout_mgr_buffer_;
+  BufferWrapper& layout_mgr_buffer_;
   BufferLayoutMap layout_map_;
 };
 

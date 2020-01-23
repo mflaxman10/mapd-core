@@ -29,13 +29,13 @@ using ::GfxDriver::BufferAttrType;
 using ::GfxDriver::BufferLayoutShPtr;
 using ::GfxDriver::BufferType;
 using ::GfxDriver::ColorRGBA;
+using ::GfxDriver::IndirectDrawIndexData;
+using ::GfxDriver::IndirectDrawVertexData;
 using ::GfxDriver::InterleavedBufferLayout;
 using ::GfxDriver::SequentialBufferLayout;
 using ::GfxDriver::ShaderBlockLayout;
 using ::GfxDriver::ShaderBlockLayoutShPtr;
 using ::GfxDriver::ShaderBlockLayoutType;
-using ::GfxDriver::GL::IndirectDrawIndexData;
-using ::GfxDriver::GL::IndirectDrawVertexData;
 
 namespace {
 std::string build_poly_render_query(const std::string& polyTableName,
@@ -307,7 +307,7 @@ std::pair<OptionalStr, bool> inject_poly_columns_for_render(
 std::string BaseQueryPolyDataTable::xcoordName = "x";
 std::string BaseQueryPolyDataTable::ycoordName = "y";
 
-GfxDriver::GL::GLVertexBuffer* BaseQueryPolyDataTable::getGLVertexBuffer(
+GfxDriver::VertexBuffer* BaseQueryPolyDataTable::getVertexBuffer(
     const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(
@@ -315,10 +315,10 @@ GfxDriver::GL::GLVertexBuffer* BaseQueryPolyDataTable::getGLVertexBuffer(
       "Cannot find gpu id: " + std::to_string(gpuId) +
           " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
 
-  return (itr->second.vbo ? itr->second.vbo->getGLVertexBufferPtr() : nullptr);
+  return (itr->second.vbo ? itr->second.vbo->getVertexBufferPtr() : nullptr);
 }
 
-GfxDriver::GL::GLShaderStorageBuffer* BaseQueryPolyDataTable::getGLShaderStorageBuffer(
+GfxDriver::ShaderStorageBuffer* BaseQueryPolyDataTable::getShaderStorageBuffer(
     const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(
@@ -326,42 +326,40 @@ GfxDriver::GL::GLShaderStorageBuffer* BaseQueryPolyDataTable::getGLShaderStorage
       "Cannot find gpu id: " + std::to_string(gpuId) +
           " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
 
-  return (itr->second.ssbo ? itr->second.ssbo->getGLShaderStorageBufferPtr() : nullptr);
+  return (itr->second.ssbo ? itr->second.ssbo->getShaderStorageBufferPtr() : nullptr);
 }
 
-GfxDriver::GL::GLIndirectDrawVertexBuffer*
-BaseQueryPolyDataTable::getGLIndirectDrawVertexBuffer_lines(const GpuId& gpuId) const {
+GfxDriver::IndirectDrawVertexBuffer*
+BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_lines(const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(
       itr != _perGpuData.end(),
       "Cannot find gpu id: " + std::to_string(gpuId) +
           " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
 
-  return (itr->second.ivbo_lines ? itr->second.ivbo_lines->getGLIndirectVboPtr()
-                                 : nullptr);
+  return (itr->second.ivbo_lines ? itr->second.ivbo_lines->getIndirectVboPtr() : nullptr);
 }
 
-GfxDriver::GL::GLIndirectDrawVertexBuffer*
-BaseQueryPolyDataTable::getGLIndirectDrawVertexBuffer_polys(const GpuId& gpuId) const {
+GfxDriver::IndirectDrawVertexBuffer*
+BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_polys(const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(
       itr != _perGpuData.end(),
       "Cannot find gpu id: " + std::to_string(gpuId) +
           " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
 
-  return (itr->second.ivbo_polys ? itr->second.ivbo_polys->getGLIndirectVboPtr()
-                                 : nullptr);
+  return (itr->second.ivbo_polys ? itr->second.ivbo_polys->getIndirectVboPtr() : nullptr);
 }
 
-GfxDriver::GL::GLIndirectDrawVertexBuffer*
-BaseQueryPolyDataTable::getGLIndirectDrawVertexBuffer_bounds(const GpuId& gpuId) const {
+GfxDriver::IndirectDrawVertexBuffer*
+BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_bounds(const GpuId& gpuId) const {
   auto itr = _perGpuData.find(gpuId);
   RUNTIME_EX_ASSERT(
       itr != _perGpuData.end(),
       "Cannot find gpu id: " + std::to_string(gpuId) +
           " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
 
-  return (itr->second.ivbo_bounds ? itr->second.ivbo_bounds->getGLIndirectVboPtr()
+  return (itr->second.ivbo_bounds ? itr->second.ivbo_bounds->getIndirectVboPtr()
                                   : nullptr);
 }
 
@@ -2176,10 +2174,10 @@ BufferLayoutShPtr PolyDataTable::getAttributeGLDataLayout(const std::string& att
 
   BufferLayoutShPtr rtnlayout;
   if (itr->second.vbo->hasAttribute(attrName)) {
-    auto glbuffer = itr->second.vbo->getGLVertexBufferPtr();
+    auto glbuffer = itr->second.vbo->getVertexBufferPtr();
     rtnlayout = glbuffer->getLayoutManager().getBufferLayoutAtIndex(0);
   } else if (itr->second.ssbo->hasAttribute(attrName)) {
-    auto glbuffer = itr->second.ssbo->getGLShaderStorageBufferPtr();
+    auto glbuffer = itr->second.ssbo->getShaderStorageBufferPtr();
     rtnlayout = glbuffer->getLayoutManager().getBufferLayoutAtIndex(0);
   } else {
     THROW_RUNTIME_EX(createJSONRefError("Cannot get layout for \"" + attrName +

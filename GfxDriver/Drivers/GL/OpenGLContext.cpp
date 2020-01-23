@@ -12,10 +12,11 @@
 #include "GfxDriver/Drivers/GL/GLResourceManager.h"
 #include "GfxDriver/Drivers/GL/Pipeline/GLMaterial.h"
 #include "GfxDriver/Drivers/GL/Resources/GLFramebuffer.h"
-#include "GfxDriver/Drivers/GL/Resources/GLIndirectDrawBuffer.h"
 #include "GfxDriver/Drivers/GL/Resources/GLVertexArray.h"
-#include "GfxDriver/Drivers/GL/Resources/GLVertexBuffer.h"
 #include "GfxDriver/RenderError.h"
+#include "GfxDriver/Resources/Buffer.h"
+#include "GfxDriver/Resources/IndirectDrawBuffer.h"
+#include "GfxDriver/Resources/VertexBuffer.h"
 #include "Shared/scope.h"
 
 using namespace gl;
@@ -218,19 +219,25 @@ void OpenGLContext::bindVertexArray(const GLVertexArray* vao) {
   bind_state_.bindVertexArray(vao);
 }
 
-void OpenGLContext::bindWritePixelBuffer(const Buffer* pbo) {
+void OpenGLContext::bindWritePixelBuffer(const GLPixelBuffer2d* pbo) {
   bind_state_.bindWritePixelBuffer(pbo);
 }
 
-void OpenGLContext::bindIndirectDrawBuffer(const Buffer* indirect) {
-  bind_state_.bindIndirectDrawBuffer(indirect);
+void OpenGLContext::bindIndirectDrawVertexBuffer(
+    const IndirectDrawVertexBuffer* indirect) {
+  bind_state_.bindIndirectDrawVertexBuffer(indirect);
 }
 
-void OpenGLContext::bindUniformBuffer(const uint32_t binding, const Buffer* ubo) {
+void OpenGLContext::bindIndirectDrawIndexBuffer(const IndirectDrawIndexBuffer* indirect) {
+  bind_state_.bindIndirectDrawIndexBuffer(indirect);
+}
+
+void OpenGLContext::bindUniformBuffer(const uint32_t binding, const UniformBuffer* ubo) {
   bind_state_.bindUniformBuffer(binding, ubo);
 }
 
-void OpenGLContext::bindShaderStorageBuffer(const uint32_t binding, const Buffer* ssbo) {
+void OpenGLContext::bindShaderStorageBuffer(const uint32_t binding,
+                                            const ShaderStorageBuffer* ssbo) {
   bind_state_.bindShaderStorageBuffer(binding, ssbo);
 }
 
@@ -242,15 +249,15 @@ const GLVertexArray* OpenGLContext::getBoundVertexArray() const {
   return bind_state_.getBoundVertexArray();
 }
 
-const Buffer* OpenGLContext::getBoundWritePixelBuffer() const {
+const GLPixelBuffer2d* OpenGLContext::getBoundWritePixelBuffer() const {
   return bind_state_.getBoundWritePixelBuffer();
 }
 
-const Buffer* OpenGLContext::getBoundIndirectDrawVertexBuffer() const {
+const IndirectDrawVertexBuffer* OpenGLContext::getBoundIndirectDrawVertexBuffer() const {
   return bind_state_.getBoundIndirectDrawVertexBuffer();
 }
 
-const Buffer* OpenGLContext::getBoundIndirectDrawIndexBuffer() const {
+const IndirectDrawIndexBuffer* OpenGLContext::getBoundIndirectDrawIndexBuffer() const {
   return bind_state_.getBoundIndirectDrawIndexBuffer();
 }
 
@@ -274,8 +281,7 @@ void OpenGLContext::drawIndirectVertexBuffers(const GLenum primitive_mode,
   auto bound_vao = bind_state_.getBoundVertexArray();
   CHECK(bound_vao && bound_vao->isUsable());
 
-  auto indirect_buffer = static_cast<const GLIndirectDrawVertexBuffer*>(
-      bind_state_.getBoundIndirectDrawVertexBuffer());
+  auto indirect_buffer = bind_state_.getBoundIndirectDrawVertexBuffer();
   CHECK(indirect_buffer);
 
   if (num_items_to_draw < 0) {
@@ -314,6 +320,20 @@ void OpenGLContext::drawInstancedVertexBuffers(GLenum primitive_mode,
                                                         start_instances_index));
 }
 
+namespace {
+
+gl::GLenum index_data_type_to_enum(const IndexBufferDataType index_data_type) {
+  switch (index_data_type) {
+    case IndexBufferDataType::kUnsignedInt:
+      return gl::GL_UNSIGNED_INT;
+    case IndexBufferDataType::kUnsignedShort:
+      return gl::GL_UNSIGNED_SHORT;
+  }
+  return gl::GL_NONE;
+}
+
+}  // namespace
+
 void OpenGLContext::drawIndirectIndexBuffers(const GLenum primitive_mode,
                                              const uint32_t start_index,
                                              int32_t num_items_to_draw) {
@@ -323,8 +343,7 @@ void OpenGLContext::drawIndirectIndexBuffers(const GLenum primitive_mode,
   auto ibo = bound_vao->getLastBoundIbo();
   CHECK(ibo);
 
-  auto indirect_buffer = static_cast<const GLIndirectDrawIndexBuffer*>(
-      bind_state_.getBoundIndirectDrawIndexBuffer());
+  auto indirect_buffer = bind_state_.getBoundIndirectDrawIndexBuffer();
   CHECK(indirect_buffer);
   CHECK(indirect_buffer->getResourceType() == ResourceType::kIndirectDrawIndexBuffer);
 
@@ -334,7 +353,7 @@ void OpenGLContext::drawIndirectIndexBuffers(const GLenum primitive_mode,
 
   MAPD_CHECK_GL_ERROR(glMultiDrawElementsIndirect(
       primitive_mode,
-      static_cast<GLenum>(ibo->getIndexType()),
+      index_data_type_to_enum(ibo->getIndexDataType()),
       BUFFER_OFFSET(start_index * indirect_buffer->getStructByteSize()),
       num_items_to_draw,
       0));
@@ -364,8 +383,8 @@ void OpenGLContext::drawInstancedIndexBuffers(const GLenum primitive_mode,
   MAPD_CHECK_GL_ERROR(glDrawElementsInstancedBaseInstance(
       primitive_mode,
       num_items_to_draw_instanced,
-      static_cast<GLenum>(ibo->getIndexType()),
-      BUFFER_OFFSET(start_instanced_index * ibo->getIndexTypeByteSize()),
+      index_data_type_to_enum(ibo->getIndexDataType()),
+      BUFFER_OFFSET(start_instanced_index * ibo->getIndexDataTypeByteSize()),
       num_instances,
       start_instances_index));
 }

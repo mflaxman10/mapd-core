@@ -1,14 +1,13 @@
-#include "CudaUtils.h"
+#include "QueryRenderer/Utils/CudaUtils.h"
 
-#include <CudaMgr/CudaMgr.h>
-#include <GfxDriver/Drivers/GL/OpenGLContext.h>
-#include <GfxDriver/Drivers/GL/Resources/GLLayoutBuffer.h>
-#include <GfxDriver/RenderError.h>
-
-#include "../Data/BaseQueryDataTable.h"
-#include "../GlobalRenderContext.h"
-
-#include <Shared/scope.h>
+#include "CudaMgr/CudaMgr.h"
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/RenderError.h"
+#include "GfxDriver/Resources/Buffer.h"
+#include "GfxDriver/Resources/LayoutBuffer.h"
+#include "QueryRenderer/Data/BaseQueryDataTable.h"
+#include "QueryRenderer/GlobalRenderContext.h"
+#include "Shared/scope.h"
 
 namespace QueryRenderer {
 
@@ -73,9 +72,9 @@ CudaMappedBuffers::~CudaMappedBuffers() {
     for (auto& bufitem : item.second) {
       if (bufitem.second.mapped) {
         if (!deviceactive) {
-          auto buf = bufitem.first->getGLBufferPtr();
-          const auto& deviceContext = buf->getDeviceContext();
-          ctx_guard.activate(&deviceContext);
+          auto buffer_wrapper = bufitem.first->getBufferWrapper();
+          auto const& device_context = buffer_wrapper->getDeviceContext();
+          ctx_guard.activate(&device_context);
           deviceactive = true;
         }
         bufitem.first->unsetCudaHandleForRenderUse();
@@ -146,11 +145,10 @@ CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(
             auto devptr = reinterpret_cast<int8_t*>(bitr->second.handle);
             ::thrust::device_ptr<int8_t> thrustDataPtr =
                 ::thrust::device_pointer_cast(devptr);
-            auto glbuffer = bitr->first->getGLBufferPtr();
-            CHECK(glbuffer);
-            auto gllayoutbuffer =
-                dynamic_cast<const GfxDriver::GL::GLLayoutBuffer*>(glbuffer);
-            CHECK(gllayoutbuffer);
+            auto buffer_wrapper = bitr->first->getBufferWrapper();
+            auto layout_buffer =
+                dynamic_cast<const GfxDriver::LayoutBuffer*>(buffer_wrapper);
+            CHECK(layout_buffer);
 
             typename BufferInfoMap::iterator bufinItr;
             if ((bufinItr = bufferInputs.find(input.attrName)) == bufferInputs.end()) {
@@ -164,7 +162,7 @@ CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(
                                 BufferInfo::AddNewBufferData(gpuIdx,
                                                              thrustDataPtr,
                                                              bitr->second.numBytes,
-                                                             gllayoutbuffer,
+                                                             layout_buffer,
                                                              invalidKey));
           }
 #else

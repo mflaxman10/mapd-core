@@ -16,7 +16,6 @@
 namespace QueryRenderer {
 
 using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
-using ::GfxDriver::GL::GLShader;
 using ::GfxDriver::GL::OpenGLContext;
 
 OptionalStr BaseMark::CoordAttrInfo2d::constructOptFromPropCoord(
@@ -1448,7 +1447,7 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
                                     : nullptr);
     CHECK(ssbo);
 
-    auto glSsbo = ssbo->getGLShaderStorageBufferPtr();
+    auto glSsbo = ssbo->getShaderStorageBufferPtr();
     CHECK_EQ(glSsbo->getLayoutManager().getNumBufferLayouts(), 1u);
     auto shader_block_layout = std::dynamic_pointer_cast<GfxDriver::ShaderBlockLayout>(
         glSsbo->getLayoutManager().getBufferLayoutAtIndex(0));

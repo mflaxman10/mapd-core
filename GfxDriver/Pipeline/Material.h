@@ -68,7 +68,8 @@ class Material {
                                   const Texture2dArray* texture_array);
   void setImageLoadStoreAttribute(const std::string& attr_name,
                                   const std::vector<Texture2d*>& textures);
-  void bindShaderStorageBufferToBlock(const std::string& block_name, const Buffer* ssbo);
+  void bindShaderStorageBufferToBlock(const std::string& block_name,
+                                      const ShaderStorageBuffer* ssbo);
   bool hasVertexAttribute(const std::string& attr_name) const;
   uint32_t getVertexAttributeLocation(const std::string& attr_name) const;
 
@@ -84,7 +85,7 @@ class Material {
  protected:
   const DeviceContext& device_ctx_;
   Shader* shader_;
-  std::unordered_map<int, Buffer*> local_uniform_buffers_;
+  std::unordered_map<int, UniformBuffer*> local_uniform_buffers_;
 
   void setUniformBlockAttribute(const ShaderReflection::ItemInfo& ai,
                                 void* attr_value_bytes,

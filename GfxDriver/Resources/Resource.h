@@ -53,6 +53,10 @@ class Resource {
   ResourceTrackingData tracking_data_;
 
   friend class GfxDriver::GL::GLResourceManager;
+
+  // so BufferWrapper can call makeEmpty()
+  // @TODO(se) fix it
+  friend class GfxDriver::BufferWrapper;
 };
 
 }  // namespace GfxDriver

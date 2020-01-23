@@ -118,18 +118,19 @@ class OpenGLContext : public DeviceContext {
 
   void bindFramebuffer(const Framebuffer* fbo);
   void bindVertexArray(const GLVertexArray* vao);
-  void bindWritePixelBuffer(const Buffer* pbo);
-  void bindIndirectDrawBuffer(const Buffer* indirect);
-  void bindUniformBuffer(const uint32_t binding, const Buffer* ubo);
-  void bindShaderStorageBuffer(const uint32_t binding, const Buffer* ssbo);
+  void bindWritePixelBuffer(const GLPixelBuffer2d* pbo);
+  void bindIndirectDrawVertexBuffer(const IndirectDrawVertexBuffer* indirect);
+  void bindIndirectDrawIndexBuffer(const IndirectDrawIndexBuffer* indirect);
+  void bindUniformBuffer(const uint32_t binding, const UniformBuffer* ubo);
+  void bindShaderStorageBuffer(const uint32_t binding, const ShaderStorageBuffer* ssbo);
 
   void bindMaterial(Material* material);
 
   const Framebuffer* getBoundFramebuffer() const;
   const GLVertexArray* getBoundVertexArray() const;
-  const Buffer* getBoundWritePixelBuffer() const;
-  const Buffer* getBoundIndirectDrawVertexBuffer() const;
-  const Buffer* getBoundIndirectDrawIndexBuffer() const;
+  const GLPixelBuffer2d* getBoundWritePixelBuffer() const;
+  const IndirectDrawVertexBuffer* getBoundIndirectDrawVertexBuffer() const;
+  const IndirectDrawIndexBuffer* getBoundIndirectDrawIndexBuffer() const;
 
   void drawVertexBuffers(const gl::GLenum primitive_mode,
                          const uint32_t start_index = 0,

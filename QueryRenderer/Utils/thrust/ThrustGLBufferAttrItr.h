@@ -1,9 +1,8 @@
-#ifndef QUERYRENDERER_THRUST_GLBUFFERATTRITR_H_
-#define QUERYRENDERER_THRUST_GLBUFFERATTRITR_H_
-
-#include <GfxDriver/Drivers/GL/Resources/GLLayoutBuffer.h>
+#pragma once
 
 #include <thrust/device_ptr.h>
+
+#include "GfxDriver/Resources/LayoutBuffer.h"
 
 namespace QueryRenderer {
 namespace thrust {
@@ -183,5 +182,3 @@ std::shared_ptr<ThrustVboColumn<T, numElems>> getThrustVboColumnNumRows(
 
 }  // namespace thrust
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_THRUST_GLBUFFERATTRITR_H_

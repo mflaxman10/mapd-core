@@ -2,10 +2,14 @@
 
 #include <glbinding/gl/functions.h>
 
+#include "GfxDriver/Drivers/GL/Resources/GLPixelBuffer2d.h"
 #include "GfxDriver/Drivers/GL/Resources/GLVertexArray.h"
 #include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/Framebuffer.h"
+#include "GfxDriver/Resources/IndirectDrawBuffer.h"
 #include "GfxDriver/Resources/Shader.h"
+#include "GfxDriver/Resources/ShaderStorageBuffer.h"
+#include "GfxDriver/Resources/UniformBuffer.h"
 
 using namespace gl;
 
@@ -40,7 +44,8 @@ GLBindState::GLBindState()
     , bound_shader_(nullptr)
     , bound_vao_(nullptr)
     , bound_write_pbo_(nullptr)
-    , bound_indirect_buffer_(nullptr) {}
+    , bound_indirect_vertex_buffer_(nullptr)
+    , bound_indirect_index_buffer_(nullptr) {}
 
 void GLBindState::bindFramebuffer(const Framebuffer* fbo) {
   GLuint fbo_id = (fbo ? fbo->getResourceHandle() : 0);
@@ -75,9 +80,7 @@ void GLBindState::bindVertexArray(const GLVertexArray* vao) {
   CHECK_IN_SYNC_GL_STATE(GL_VERTEX_ARRAY_BINDING, vao_id);
 }
 
-void GLBindState::bindWritePixelBuffer(const Buffer* pbo) {
-  CHECK(pbo == nullptr || pbo->getType() == BufferType::kPixelBuffer);
-
+void GLBindState::bindWritePixelBuffer(const GLPixelBuffer2d* pbo) {
   GLuint pbo_id = (pbo ? pbo->getResourceHandle() : 0);
 
   if (bound_write_pbo_ != pbo) {
@@ -88,25 +91,35 @@ void GLBindState::bindWritePixelBuffer(const Buffer* pbo) {
   CHECK_IN_SYNC_GL_STATE(GL_PIXEL_PACK_BUFFER_BINDING, pbo_id);
 }
 
-void GLBindState::bindIndirectDrawBuffer(const Buffer* indirect_buffer) {
-  CHECK(indirect_buffer == nullptr ||
-        indirect_buffer->getType() == BufferType::kIndirectDrawIndexBuffer ||
-        indirect_buffer->getType() == BufferType::kIndirectDrawVertexBuffer);
-
+void GLBindState::bindIndirectDrawVertexBuffer(
+    const IndirectDrawVertexBuffer* indirect_buffer) {
   GLuint indirect_buffer_id =
       (indirect_buffer ? indirect_buffer->getResourceHandle() : 0);
 
-  if (bound_indirect_buffer_ != indirect_buffer) {
+  if (bound_indirect_vertex_buffer_ != indirect_buffer) {
     MAPD_CHECK_GL_ERROR(glBindBuffer(GL_DRAW_INDIRECT_BUFFER, indirect_buffer_id));
-    bound_indirect_buffer_ = indirect_buffer;
+    bound_indirect_vertex_buffer_ = indirect_buffer;
   }
+  bound_indirect_index_buffer_ = nullptr;
 
   CHECK_IN_SYNC_GL_STATE(GL_DRAW_INDIRECT_BUFFER_BINDING, indirect_buffer_id);
 }
 
-void GLBindState::bindUniformBuffer(const uint32_t binding, const Buffer* ubo) {
-  CHECK(ubo == nullptr || ubo->getType() == BufferType::kUniformBuffer);
+void GLBindState::bindIndirectDrawIndexBuffer(
+    const IndirectDrawIndexBuffer* indirect_buffer) {
+  GLuint indirect_buffer_id =
+      (indirect_buffer ? indirect_buffer->getResourceHandle() : 0);
 
+  if (bound_indirect_index_buffer_ != indirect_buffer) {
+    MAPD_CHECK_GL_ERROR(glBindBuffer(GL_DRAW_INDIRECT_BUFFER, indirect_buffer_id));
+    bound_indirect_index_buffer_ = indirect_buffer;
+  }
+  bound_indirect_vertex_buffer_ = nullptr;
+
+  CHECK_IN_SYNC_GL_STATE(GL_DRAW_INDIRECT_BUFFER_BINDING, indirect_buffer_id);
+}
+
+void GLBindState::bindUniformBuffer(const uint32_t binding, const UniformBuffer* ubo) {
   auto itr = bound_ubos_.find(binding);
   if (ubo) {
     CHECK(itr == bound_ubos_.end()) << "Failed to unbind previous UBO";
@@ -124,9 +137,8 @@ void GLBindState::bindUniformBuffer(const uint32_t binding, const Buffer* ubo) {
   CHECK_IN_SYNC_GL_STATE_INDEXED(GL_UNIFORM_BUFFER_BINDING, ubo_id, binding);
 }
 
-void GLBindState::bindShaderStorageBuffer(const uint32_t binding, const Buffer* ssbo) {
-  CHECK(ssbo == nullptr || ssbo->getType() == BufferType::kShaderStorageBuffer);
-
+void GLBindState::bindShaderStorageBuffer(const uint32_t binding,
+                                          const ShaderStorageBuffer* ssbo) {
   auto itr = bound_ssbos_.find(binding);
   if (ssbo) {
     CHECK(itr == bound_ssbos_.end()) << "Failed to unbind previous SSBO";
@@ -156,24 +168,16 @@ const GLVertexArray* GLBindState::getBoundVertexArray() const {
   return bound_vao_;
 }
 
-const Buffer* GLBindState::getBoundWritePixelBuffer() const {
+const GLPixelBuffer2d* GLBindState::getBoundWritePixelBuffer() const {
   return bound_write_pbo_;
 }
 
-const Buffer* GLBindState::getBoundIndirectDrawVertexBuffer() const {
-  if (bound_indirect_buffer_ && bound_indirect_buffer_->getResourceType() ==
-                                    ResourceType::kIndirectDrawVertexBuffer) {
-    return bound_indirect_buffer_;
-  }
-  return nullptr;
+const IndirectDrawVertexBuffer* GLBindState::getBoundIndirectDrawVertexBuffer() const {
+  return bound_indirect_vertex_buffer_;
 }
 
-const Buffer* GLBindState::getBoundIndirectDrawIndexBuffer() const {
-  if (bound_indirect_buffer_ && bound_indirect_buffer_->getResourceType() ==
-                                    ResourceType::kIndirectDrawIndexBuffer) {
-    return bound_indirect_buffer_;
-  }
-  return nullptr;
+const IndirectDrawIndexBuffer* GLBindState::getBoundIndirectDrawIndexBuffer() const {
+  return bound_indirect_index_buffer_;
 }
 
 }  // namespace GL

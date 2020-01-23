@@ -329,7 +329,7 @@ void LineMark::_buildPrimitiveAssemblyData(
     const QueryDataTableShPtr& dataPtr,
     GfxDriver::Material& activeMaterial,
     GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap,
-    GfxDriver::GL::GLIndexBuffer*& ibo) {
+    GfxDriver::IndexBuffer*& ibo) {
   int cnt = 0;
   int vboSize = 0;
   int itrSize = 0;
@@ -357,13 +357,13 @@ void LineMark::_buildPrimitiveAssemblyData(
   QueryLineDataTableShPtr lineTable =
       std::dynamic_pointer_cast<BaseQueryLineDataTable>(dataPtr);
   CHECK(lineTable);
-  ibo = lineTable->getGLIndexBuffer(gpuId);
+  ibo = lineTable->getIndexBuffer(gpuId);
 }
 
 void LineMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
   CHECK(!gpuData.strokeMaterials.empty());
   VboLayoutAttrToShaderAttrMap attrMap;
-  GfxDriver::GL::GLIndexBuffer* ibo = nullptr;
+  GfxDriver::IndexBuffer* ibo = nullptr;
   _buildPrimitiveAssemblyData(gpuData.getGpuId(),
                               _propBufLocState.vboProps,
                               _dataPtr,
@@ -469,10 +469,11 @@ bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
   if (!markGpuData.strokeMaterials.empty()) {
     CHECK(!markGpuData.strokePrimitiveAssemblies.empty());
 
-    const GfxDriver::GL::GLShaderStorageBuffer* ssbo = nullptr;
+    const GfxDriver::ShaderStorageBuffer* ssbo = nullptr;
 
     ScopeGuard const unbind = [&] {
-      glContext->bindIndirectDrawBuffer(nullptr);
+      glContext->bindIndirectDrawVertexBuffer(nullptr);
+      glContext->bindIndirectDrawIndexBuffer(nullptr);
       if (ssbo) {
         markGpuData.strokeMaterials[0]->bindShaderStorageBufferToBlock(getLineBlockName(),
                                                                        nullptr);
@@ -500,7 +501,7 @@ bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
       // from first one
       ssbo = (*_propBufLocState.ssboProps.begin())
                  ->getSsboPtr(gpuId)
-                 ->getGLShaderStorageBufferPtr();
+                 ->getShaderStorageBufferPtr();
       CHECK(ssbo);
 
       markGpuData.strokeMaterials[0]->setUniformAttribute("uSSBOIndexBase",
@@ -510,14 +511,14 @@ bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
     }
 
     // get and bind indirect buffer, and draw
-    auto indibo = lineTable->getGLIndirectDrawIndexBuffer(gpuId);
+    auto indibo = lineTable->getIndirectDrawIndexBuffer(gpuId);
     if (indibo) {
-      glContext->bindIndirectDrawBuffer(indibo);
+      glContext->bindIndirectDrawIndexBuffer(indibo);
       glContext->drawIndirectIndexBuffers(GL_LINE_STRIP_ADJACENCY);
     } else {
-      auto indvbo = lineTable->getGLIndirectDrawVertexBuffer(gpuId);
+      auto indvbo = lineTable->getIndirectDrawVertexBuffer(gpuId);
       CHECK(indvbo);
-      glContext->bindIndirectDrawBuffer(indvbo);
+      glContext->bindIndirectDrawVertexBuffer(indvbo);
       glContext->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
     }
   }

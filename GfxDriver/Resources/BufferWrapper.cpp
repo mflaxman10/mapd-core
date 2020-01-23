@@ -1,0 +1,81 @@
+#include "GfxDriver/Resources/BufferWrapper.h"
+
+#include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Resources/Buffer.h"
+#include "GfxDriver/Resources/ResourceManager.h"
+
+namespace GfxDriver {
+
+const DeviceContext& BufferWrapper::getDeviceContext() const {
+  CHECK(buffer_);
+  return buffer_->getDeviceContext();
+}
+
+BufferType BufferWrapper::getType() const {
+  CHECK(buffer_);
+  return buffer_->getType();
+}
+
+ResourceType BufferWrapper::getResourceType() const {
+  CHECK(buffer_);
+  return buffer_->getResourceType();
+}
+
+ResourceHandle BufferWrapper::getResourceHandle() const {
+  CHECK(buffer_);
+  return buffer_->getResourceHandle();
+}
+
+const ResourceTrackingData& BufferWrapper::getTrackingData() const {
+  CHECK(buffer_);
+  return buffer_->getTrackingData();
+}
+
+uint64_t BufferWrapper::getNumBytes() const {
+  CHECK(buffer_);
+  return buffer_->getNumBytes();
+}
+
+void BufferWrapper::makeEmpty() {
+  CHECK(buffer_);
+  buffer_->makeEmpty();
+}
+
+void BufferWrapper::cleanupResource() {
+  CHECK(buffer_);
+  buffer_->cleanupResource();
+}
+
+void BufferWrapper::markDirty() {
+  CHECK(buffer_);
+  buffer_->markDirty();
+}
+
+void BufferWrapper::validateUsability(const char* filename, int lineno) {
+  CHECK(buffer_);
+  buffer_->validateUsability(filename, lineno);
+}
+
+bool BufferWrapper::isUsable() const {
+  CHECK(buffer_);
+  return buffer_->isUsable();
+}
+
+void BufferWrapper::rebuild(const void* data, uint64_t num_bytes) {
+  CHECK(buffer_);
+  buffer_->rebuild(data, num_bytes);
+}
+
+void BufferWrapper::create(const void* data, uint64_t num_bytes) {
+  CHECK(buffer_);
+  buffer_->create(data, num_bytes);
+}
+
+void BufferWrapper::updateSubData(const void* data,
+                                  uint64_t num_bytes,
+                                  uint64_t byte_offset) {
+  CHECK(buffer_);
+  buffer_->updateSubData(data, num_bytes, byte_offset);
+}
+
+}  // namespace GfxDriver

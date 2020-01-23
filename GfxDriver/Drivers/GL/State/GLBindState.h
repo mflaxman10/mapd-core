@@ -14,27 +14,29 @@ class GLBindState {
   const Framebuffer* bound_fbo_;
   const Shader* bound_shader_;
   const GLVertexArray* bound_vao_;
-  const Buffer* bound_write_pbo_;
-  const Buffer* bound_indirect_buffer_;
-  std::unordered_map<uint32_t, const Buffer*> bound_ubos_;
-  std::unordered_map<uint32_t, const Buffer*> bound_ssbos_;
+  const GLPixelBuffer2d* bound_write_pbo_;
+  const IndirectDrawVertexBuffer* bound_indirect_vertex_buffer_;
+  const IndirectDrawIndexBuffer* bound_indirect_index_buffer_;
+  std::unordered_map<uint32_t, const UniformBuffer*> bound_ubos_;
+  std::unordered_map<uint32_t, const ShaderStorageBuffer*> bound_ssbos_;
 
   ~GLBindState() = default;
 
   void bindFramebuffer(const Framebuffer* fbo);
   void bindShader(const Shader* shader);
   void bindVertexArray(const GLVertexArray* vao);
-  void bindWritePixelBuffer(const Buffer* pbo);
-  void bindIndirectDrawBuffer(const Buffer* indirect_buffer);
-  void bindUniformBuffer(const uint32_t binding, const Buffer* ubo);
-  void bindShaderStorageBuffer(const uint32_t binding, const Buffer* ssbo);
+  void bindWritePixelBuffer(const GLPixelBuffer2d* pbo);
+  void bindIndirectDrawVertexBuffer(const IndirectDrawVertexBuffer* indirect_buffer);
+  void bindIndirectDrawIndexBuffer(const IndirectDrawIndexBuffer* indirect_buffer);
+  void bindUniformBuffer(const uint32_t binding, const UniformBuffer* ubo);
+  void bindShaderStorageBuffer(const uint32_t binding, const ShaderStorageBuffer* ssbo);
 
   const Framebuffer* getBoundFramebuffer() const;
   const Shader* getBoundShader() const;
   const GLVertexArray* getBoundVertexArray() const;
-  const Buffer* getBoundWritePixelBuffer() const;
-  const Buffer* getBoundIndirectDrawVertexBuffer() const;
-  const Buffer* getBoundIndirectDrawIndexBuffer() const;
+  const GLPixelBuffer2d* getBoundWritePixelBuffer() const;
+  const IndirectDrawVertexBuffer* getBoundIndirectDrawVertexBuffer() const;
+  const IndirectDrawIndexBuffer* getBoundIndirectDrawIndexBuffer() const;
 
  private:
   GLBindState();

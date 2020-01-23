@@ -108,9 +108,9 @@ class PolyMgr : boost::noncopyable {
       const std::string& poly_table_name,
       const std::string& query_str,
       const size_t gpu_index,
-      const std::vector<GfxDriver::GL::IndirectDrawVertexData>& line_draw_data,
-      const std::vector<GfxDriver::GL::IndirectDrawVertexData>& poly_draw_data,
-      const std::vector<GfxDriver::GL::IndirectDrawVertexData>& bound_draw_data,
+      const std::vector<GfxDriver::IndirectDrawVertexData>& line_draw_data,
+      const std::vector<GfxDriver::IndirectDrawVertexData>& poly_draw_data,
+      const std::vector<GfxDriver::IndirectDrawVertexData>& bound_draw_data,
       const PolyTableByteData& poly_byte_data);
 
   // push the cached SSBO

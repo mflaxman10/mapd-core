@@ -618,7 +618,7 @@ BufferLayoutShPtr DataTable::getAttributeGLDataLayout(const std::string& attrNam
   auto itr = _perGpuData.begin();
   CHECK(itr != _perGpuData.end());
   _initBuffers(itr->second);
-  auto glbuffer = itr->second.vbo->getGLVertexBufferPtr();
+  auto glbuffer = itr->second.vbo->getVertexBufferPtr();
   auto layout = glbuffer->getLayoutManager().getBufferLayoutAtIndex(0);
   RUNTIME_EX_ASSERT(
       layout,

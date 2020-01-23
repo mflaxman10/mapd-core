@@ -57,14 +57,25 @@ gl::GLenum binding_from_buffer_type(const BufferType type) {
 }  // namespace
 
 GLBaseBuffer::GLBaseBuffer(const DeviceContext& device_ctx,
-                           ResourceType rsrc_type,
                            BufferType type,
                            BufferAccessType access_type,
                            BufferAccessFreq access_freq)
-    : Buffer(device_ctx, rsrc_type, type)
+    : Buffer(device_ctx, type)
     , usage_(buildBufferStorageMask(access_type, access_freq))
     , num_bytes_(0) {
   initResource();
+}
+
+GLBaseBuffer::GLBaseBuffer(const DeviceContext& device_ctx,
+                           BufferType type,
+                           uint64_t num_bytes,
+                           BufferAccessType access_type,
+                           BufferAccessFreq access_freq)
+    : Buffer(device_ctx, type)
+    , usage_(buildBufferStorageMask(access_type, access_freq))
+    , num_bytes_(0) {
+  initResource();
+  create(nullptr, num_bytes);
 }
 
 GLBaseBuffer::~GLBaseBuffer() {

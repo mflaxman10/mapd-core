@@ -1,11 +1,10 @@
-#ifndef QUERYRENDERER_QUERYIDMAPPIXELBUFFER_H_
-#define QUERYRENDERER_QUERYIDMAPPIXELBUFFER_H_
-
-#include <GfxDriver/Drivers/GL/Resources/GLPixelBuffer2d.h>
-#include <GfxDriver/Drivers/GL/Types.h>
-#include <GfxDriver/Resources/ResourceManager.h>
+#pragma once
 
 #include <memory>
+
+#include "GfxDriver/Drivers/GL/Resources/GLPixelBuffer2d.h"
+#include "GfxDriver/Drivers/GL/Types.h"
+#include "GfxDriver/Resources/ResourceManager.h"
 
 namespace QueryRenderer {
 
@@ -19,7 +18,7 @@ class QueryIdMapPixelBuffer {
     _init(rsrcMgr, width, height);
   }
 
-  ~QueryIdMapPixelBuffer() { resource_manager_.destroyPixelBuffer(pbo_); }
+  ~QueryIdMapPixelBuffer() { resource_manager_.destroyBuffer(pbo_); }
 
   uint32_t getWidth() const {
     if (pbo_) {
@@ -72,5 +71,3 @@ void QueryIdMapPixelBuffer<int32_t>::readIdBuffer(uint32_t width,
                                                   int32_t* idBuffer);
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_QUERYIDMAPPIXELBUFFER_H_

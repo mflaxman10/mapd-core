@@ -98,7 +98,7 @@ void ThrustOpEvaluator::runOp(
     const size_t numbytes,
     const CudaMappedBuffers::InputInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::GfxDriver::GL::GLLayoutBuffer* buf,
+    const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<ThrustVboColumn<int64_t, 1>>& keyCol) {
 #ifdef HAVE_CUDA
   CHECK(false) << "Thrust op evaluation for operator " << getOpType() << " on column \""

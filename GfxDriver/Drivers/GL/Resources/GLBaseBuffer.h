@@ -10,8 +10,12 @@ namespace GL {
 class GLBaseBuffer : public Buffer {
  public:
   explicit GLBaseBuffer(const DeviceContext& device_ctx,
-                        ResourceType rsrc_type,
                         BufferType buffer_type,
+                        BufferAccessType access_type = BufferAccessType::kHostVisible,
+                        BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
+  explicit GLBaseBuffer(const DeviceContext& device_ctx,
+                        BufferType buffer_type,
+                        uint64_t num_bytes,
                         BufferAccessType access_type = BufferAccessType::kHostVisible,
                         BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
   ~GLBaseBuffer() override;

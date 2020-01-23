@@ -1,7 +1,7 @@
 #ifndef QUERYRENDERER_AGGXFORM_H_
 #define QUERYRENDERER_AGGXFORM_H_
 
-#include <GfxDriver/Drivers/GL/Resources/GLLayoutBuffer.h>
+#include <GfxDriver/Resources/LayoutBuffer.h>
 #include <boost/multi_index/composite_key.hpp>
 #include <boost/multi_index/global_fun.hpp>
 #include <boost/multi_index/mem_fun.hpp>

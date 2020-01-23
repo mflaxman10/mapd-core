@@ -8,9 +8,7 @@ namespace GfxDriver {
 
 class Buffer : public Resource {
  public:
-  explicit Buffer(const DeviceContext& device_ctx,
-                  ResourceType rsrc_type,
-                  BufferType buffer_type);
+  explicit Buffer(const DeviceContext& device_ctx, BufferType buffer_type);
   Buffer() = delete;
   ~Buffer() override;
 

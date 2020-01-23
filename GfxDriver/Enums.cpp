@@ -271,6 +271,36 @@ std::string to_string(const ShaderBlockStorageQualifierType value) {
   return "";
 }
 
+std::string to_string(const IndexBufferDataType value) {
+  switch (value) {
+    case IndexBufferDataType::kUnsignedShort:
+      return "UNSIGNED_SHORT";
+    case IndexBufferDataType::kUnsignedInt:
+      return "UNSIGNED_INT";
+  }
+  return "";
+}
+
+std::string to_string(const BufferType value) {
+  switch (value) {
+    case BufferType::kVertexBuffer:
+      return "VERTEX";
+    case BufferType::kPixelBuffer:
+      return "PIXEL";
+    case BufferType::kUniformBuffer:
+      return "UNIFORM";
+    case BufferType::kIndexBuffer:
+      return "INDEX";
+    case BufferType::kIndirectDrawVertexBuffer:
+      return "INDIRECT_DRAW_VERTEX";
+    case BufferType::kIndirectDrawIndexBuffer:
+      return "INDIRECT_DRAW_INDEX";
+    case BufferType::kShaderStorageBuffer:
+      return "SHADER_STORAGE";
+  }
+  return "";
+}
+
 uint32_t pixelFormatDataSize(const PixelFormat value) {
   switch (value) {
     case PixelFormat::kR8:
@@ -363,6 +393,11 @@ std::ostream& operator<<(std::ostream& os, const ShaderBlockLayoutType value) {
 }
 
 std::ostream& operator<<(std::ostream& os, const ShaderBlockStorageQualifierType value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const BufferType value) {
   os << to_string(value);
   return os;
 }

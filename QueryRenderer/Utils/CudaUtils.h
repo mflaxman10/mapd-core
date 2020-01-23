@@ -83,7 +83,7 @@ struct CudaMappedBuffers : ::boost::noncopyable {
       ::thrust::device_ptr<int8_t> thrustDataPtr;
 #endif  // HAVE_CUDA
       const size_t numbytes;
-      const ::GfxDriver::GL::GLLayoutBuffer* buf;
+      const ::GfxDriver::LayoutBuffer* buf;
       const std::shared_ptr<int64_t> invalidKey;
     };
 
@@ -93,7 +93,7 @@ struct CudaMappedBuffers : ::boost::noncopyable {
                        const ::thrust::device_ptr<int8_t>& thrustPtr,
 #endif
                        const size_t bytes,
-                       const ::GfxDriver::GL::GLLayoutBuffer* glbuf,
+                       const ::GfxDriver::LayoutBuffer* glbuf,
                        const std::shared_ptr<int64_t>& invalidKeyVal)
           : _gpuIdx(gpuIdx)
           , _bufData({

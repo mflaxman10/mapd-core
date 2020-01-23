@@ -735,8 +735,8 @@ void RenderResultProcessor::renderLinesNonInSitu(
                                                  is_projection_query,
                                                  true);  // allocate local row data buffer
 
-  std::vector<::GfxDriver::GL::IndirectDrawVertexData> indvboData(row_count);
-  std::vector<::GfxDriver::GL::IndirectDrawIndexData> indiboData;
+  std::vector<GfxDriver::IndirectDrawVertexData> indvboData(row_count);
+  std::vector<GfxDriver::IndirectDrawIndexData> indiboData;
   if (use_index_buffer) {
     indiboData.resize(row_count);
   }
@@ -787,11 +787,11 @@ void RenderResultProcessor::renderLinesNonInSitu(
                                lineDrawBufferData.secondary_vertices_ptr->size()) /
                                   2 -
                               vertex_ctr;
-        indvboData[row_idx] = ::GfxDriver::GL::IndirectDrawVertexData(numVerts, -1);
+        indvboData[row_idx] = GfxDriver::IndirectDrawVertexData(numVerts, -1);
 
         if (use_index_buffer) {
           // TODO(adb): support indices and indirect draw index buffer
-          indiboData[row_idx] = ::GfxDriver::GL::IndirectDrawIndexData();
+          indiboData[row_idx] = GfxDriver::IndirectDrawIndexData();
         }
 
         vertex_ctr += numVerts;
@@ -943,9 +943,8 @@ void RenderResultProcessor::renderLinesNonInSitu(
       {num_vertex_bytes,
        0,
        data_query_result.num_data_bytes,
-       row_count * sizeof(::GfxDriver::GL::IndirectDrawVertexData),
-       use_index_buffer ? row_count * sizeof(::GfxDriver::GL::IndirectDrawIndexData)
-                        : 0});
+       row_count * sizeof(GfxDriver::IndirectDrawVertexData),
+       use_index_buffer ? row_count * sizeof(GfxDriver::IndirectDrawIndexData) : 0});
 
   auto vertLayout = buildLinePolyVboLayout(vertex_layout);
 
@@ -1560,9 +1559,9 @@ void renderLegacyPolygonsNonInsitu(PolyMgr& poly_mgr,
                       "    count rows/polys per render group");
 
   // allocate rendering data
-  std::vector<::GfxDriver::GL::IndirectDrawVertexData> lineDrawData(row_count);
-  std::vector<::GfxDriver::GL::IndirectDrawVertexData> polyDrawData(poly_count);
-  std::vector<::GfxDriver::GL::IndirectDrawVertexData> boundsDrawData(row_count);
+  std::vector<GfxDriver::IndirectDrawVertexData> lineDrawData(row_count);
+  std::vector<GfxDriver::IndirectDrawVertexData> polyDrawData(poly_count);
+  std::vector<GfxDriver::IndirectDrawVertexData> boundsDrawData(row_count);
 
   // the target column indices we need
   std::vector<unsigned int> target_column_indices(resultTargets.size());
@@ -1742,11 +1741,11 @@ void renderLegacyPolygonsNonInsitu(PolyMgr& poly_mgr,
   PolyTableByteData polyByteData(
       {-1,  // default to keeping existing per-table cache
        static_cast<ssize_t>(lineDrawData.size() *
-                            sizeof(::GfxDriver::GL::IndirectDrawVertexData)),
+                            sizeof(GfxDriver::IndirectDrawVertexData)),
        static_cast<ssize_t>(polyDrawData.size() *
-                            sizeof(::GfxDriver::GL::IndirectDrawVertexData)),
+                            sizeof(GfxDriver::IndirectDrawVertexData)),
        static_cast<ssize_t>(boundsDrawData.size() *
-                            sizeof(::GfxDriver::GL::IndirectDrawVertexData)),
+                            sizeof(GfxDriver::IndirectDrawVertexData)),
        static_cast<ssize_t>(data_query_result.num_data_bytes)});
 
   if (bHaveNewVertexData) {
@@ -2609,11 +2608,11 @@ class PolyResultBufferInfo {
           // uncompressed in the 2nd thrust stage
           {static_cast<ssize_t>(stage1_vert_count * sizeof(double) * 2),
            static_cast<ssize_t>(stage1_row_count *
-                                sizeof(::GfxDriver::GL::IndirectDrawVertexData)),
+                                sizeof(GfxDriver::IndirectDrawVertexData)),
            static_cast<ssize_t>(stage1_poly_count *
-                                sizeof(::GfxDriver::GL::IndirectDrawVertexData)),
+                                sizeof(GfxDriver::IndirectDrawVertexData)),
            static_cast<ssize_t>(stage1_row_count *
-                                sizeof(::GfxDriver::GL::IndirectDrawVertexData)),
+                                sizeof(GfxDriver::IndirectDrawVertexData)),
            static_cast<ssize_t>(ssbo_align_bytes * stage1_row_count)});
 
       // create the in-situ buffers
@@ -2636,7 +2635,7 @@ class PolyResultBufferInfo {
   void runThrustStage2(
       const std::vector<uint32_t>& per_row_data_buffer_col_idxs,
       const std::vector<uint32_t>& per_row_data_ssbo_offsets,
-      const std::vector<::GfxDriver::BufferAttrType>& per_row_data_buffer_col_types,
+      const std::vector<GfxDriver::BufferAttrType>& per_row_data_buffer_col_types,
       const size_t ssbo_align_bytes,
       const EncodingType geo_enc_type) {
     if (qob_base_ptr && stage1_vert_count && stage1_row_count && stage1_poly_count) {
@@ -2949,7 +2948,7 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
   // attr type.
   std::vector<uint32_t> per_row_data_buffer_col_idxs;
   std::vector<uint32_t> per_row_data_ssbo_offsets;
-  std::vector<::GfxDriver::BufferAttrType> per_row_data_buffer_col_types;
+  std::vector<GfxDriver::BufferAttrType> per_row_data_buffer_col_types;
   uint32_t curr_buf_idx = PolyResultBufferInfo::num_qob_geo_slots;
   const auto addSsboMetaData = [&](const std::string& name) {
     auto offset = pSSBOLayout->getAttributeByteOffset(name);
@@ -2957,12 +2956,12 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
     per_row_data_buffer_col_idxs.push_back(curr_buf_idx++);
     per_row_data_ssbo_offsets.push_back(offset);
     switch (gl_buffer_attr_type) {
-      case ::GfxDriver::BufferAttrType::kInt:
-      case ::GfxDriver::BufferAttrType::kUint:
-      case ::GfxDriver::BufferAttrType::kInt64:
-      case ::GfxDriver::BufferAttrType::kUint64:
-      case ::GfxDriver::BufferAttrType::kFloat:
-      case ::GfxDriver::BufferAttrType::kDouble:
+      case GfxDriver::BufferAttrType::kInt:
+      case GfxDriver::BufferAttrType::kUint:
+      case GfxDriver::BufferAttrType::kInt64:
+      case GfxDriver::BufferAttrType::kUint64:
+      case GfxDriver::BufferAttrType::kFloat:
+      case GfxDriver::BufferAttrType::kDouble:
         per_row_data_buffer_col_types.push_back(gl_buffer_attr_type);
         break;
       default:
@@ -3525,7 +3524,7 @@ void RenderResultProcessor::renderGeoInSitu(
   // the simple data we need to pass to Stage 2 to describe the SSBO
   std::vector<uint32_t> per_row_data_buffer_col_idxs;
   std::vector<uint32_t> per_row_data_ssbo_offsets;
-  std::vector<::GfxDriver::BufferAttrType> per_row_data_buffer_col_types;
+  std::vector<GfxDriver::BufferAttrType> per_row_data_buffer_col_types;
 
   // then the other attrs in buffer_col_idx order (implicit from being a std::set)
   for (const auto& o : other_buffer_col_idx_to_name) {
@@ -3536,12 +3535,12 @@ void RenderResultProcessor::renderGeoInSitu(
     per_row_data_buffer_col_idxs.push_back(buffer_col_idx);
     per_row_data_ssbo_offsets.push_back(offset);
     switch (gl_buffer_attr_type) {
-      case ::GfxDriver::BufferAttrType::kInt:
-      case ::GfxDriver::BufferAttrType::kUint:
-      case ::GfxDriver::BufferAttrType::kInt64:
-      case ::GfxDriver::BufferAttrType::kUint64:
-      case ::GfxDriver::BufferAttrType::kFloat:
-      case ::GfxDriver::BufferAttrType::kDouble:
+      case GfxDriver::BufferAttrType::kInt:
+      case GfxDriver::BufferAttrType::kUint:
+      case GfxDriver::BufferAttrType::kInt64:
+      case GfxDriver::BufferAttrType::kUint64:
+      case GfxDriver::BufferAttrType::kFloat:
+      case GfxDriver::BufferAttrType::kDouble:
         per_row_data_buffer_col_types.push_back(gl_buffer_attr_type);
         break;
       default:
@@ -3678,12 +3677,9 @@ void RenderResultProcessor::renderGeoInSitu(
         // allocate cache buffers now that we know what size they need to be
         PolyTableByteData polyByteData(
             {static_cast<ssize_t>(vert_count * sizeof(double) * 2),
-             static_cast<ssize_t>(row_count *
-                                  sizeof(::GfxDriver::GL::IndirectDrawVertexData)),
-             static_cast<ssize_t>(poly_count *
-                                  sizeof(::GfxDriver::GL::IndirectDrawVertexData)),
-             static_cast<ssize_t>(row_count *
-                                  sizeof(::GfxDriver::GL::IndirectDrawVertexData)),
+             static_cast<ssize_t>(row_count * sizeof(GfxDriver::IndirectDrawVertexData)),
+             static_cast<ssize_t>(poly_count * sizeof(GfxDriver::IndirectDrawVertexData)),
+             static_cast<ssize_t>(row_count * sizeof(GfxDriver::IndirectDrawVertexData)),
              static_cast<ssize_t>(data_query_result.align_bytes * row_count)});
 
         // create the in-situ buffers
@@ -3794,7 +3790,7 @@ void RenderResultProcessor::renderGeoInSitu(
             {vert_count * sizeof(double) * 2,
              0,
              row_count * data_query_result.align_bytes,
-             row_count * sizeof(::GfxDriver::GL::IndirectDrawVertexData),
+             row_count * sizeof(GfxDriver::IndirectDrawVertexData),
              0});
 
         auto& line_mgr = render_manager.getLineMgr();

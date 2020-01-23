@@ -389,7 +389,7 @@ void QueryBuffer::_unmapCudaGraphicsResource(const CUgraphicsResource& rsrc) {
  * QueryLayoutBuffer specialization for SSBOs
  */
 template <>
-void QueryLayoutBuffer<gfx::GL::GLShaderStorageBuffer, gfx::ShaderBlockLayout>::
+void QueryLayoutBuffer<gfx::ShaderStorageBuffer, gfx::ShaderBlockLayout>::
     setQueryDataLayout(const QueryDataLayoutShPtr& queryDataLayoutPtr,
                        uint64_t usedBytes,
                        uint64_t offsetBytes) {
@@ -402,7 +402,7 @@ QueryVertexBuffer::QueryVertexBuffer(gfx::ResourceManager& rsrcMgr,
                                      gfx::BufferAccessType accessType,
                                      gfx::BufferAccessFreq accessFreq,
                                      QueryBuffer::BufType type)
-    : QueryLayoutBuffer<gfx::GL::GLVertexBuffer>(type), resource_mgr_(rsrcMgr) {
+    : QueryLayoutBuffer<gfx::VertexBuffer>(type), resource_mgr_(rsrcMgr) {
   _initBuffer(accessType, accessFreq);
 }
 
@@ -411,7 +411,7 @@ QueryVertexBuffer::QueryVertexBuffer(gfx::ResourceManager& rsrcMgr,
                                      gfx::BufferAccessType accessType,
                                      gfx::BufferAccessFreq accessFreq,
                                      QueryBuffer::BufType type)
-    : QueryLayoutBuffer<gfx::GL::GLVertexBuffer>(type), resource_mgr_(rsrcMgr) {
+    : QueryLayoutBuffer<gfx::VertexBuffer>(type), resource_mgr_(rsrcMgr) {
   _initBuffer(accessType, accessFreq, numBytes);
 }
 
@@ -424,11 +424,16 @@ void QueryVertexBuffer::_initBuffer(gfx::BufferAccessType accessType,
                                     uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
-      _bufRsrc = resource_mgr_.createVertexBuffer(
-          "QueryVertexBuffer", numBytes, accessType, accessFreq);
+      _bufRsrc = resource_mgr_.createBuffer(GfxDriver::BufferType::kVertexBuffer,
+                                            "QueryVertexBuffer",
+                                            numBytes,
+                                            accessType,
+                                            accessFreq);
     } else {
-      _bufRsrc =
-          resource_mgr_.createVertexBuffer("QueryVertexBuffer", accessType, accessFreq);
+      _bufRsrc = resource_mgr_.createBuffer(GfxDriver::BufferType::kVertexBuffer,
+                                            "QueryVertexBuffer",
+                                            accessType,
+                                            accessFreq);
     }
   }
 }
@@ -438,7 +443,7 @@ void QueryVertexBuffer::_destroyBuffer() {
   _removeAllCudaGraphicsResources();
 #endif
   if (_bufRsrc) {
-    resource_mgr_.destroyVertexBuffer(_bufRsrc);
+    resource_mgr_.destroyBuffer(_bufRsrc);
     _bufRsrc = nullptr;
   }
 }
@@ -461,12 +466,12 @@ QueryResultVertexBuffer::~QueryResultVertexBuffer() {}
 
 QueryIndexBuffer::QueryIndexBuffer(gfx::ResourceManager& rsrcMgr,
                                    uint64_t numBytes,
-                                   gfx::GL::GLIndexBuffer::IndexType indexType,
+                                   gfx::IndexBufferDataType data_type,
                                    gfx::BufferAccessType accessType,
                                    gfx::BufferAccessFreq accessFreq,
                                    QueryBuffer::BufType type)
     : QueryBuffer(type), resource_mgr_(rsrcMgr) {
-  _initBuffer(indexType, accessType, accessFreq, numBytes);
+  _initBuffer(data_type, accessType, accessFreq, numBytes);
 }
 
 QueryIndexBuffer::QueryIndexBuffer(gfx::ResourceManager& rsrcMgr,
@@ -493,17 +498,17 @@ QueryIndexBuffer::~QueryIndexBuffer() {
   _destroyBuffer();
 }
 
-void QueryIndexBuffer::_initBuffer(gfx::GL::GLIndexBuffer::IndexType indexType,
+void QueryIndexBuffer::_initBuffer(gfx::IndexBufferDataType data_type,
                                    gfx::BufferAccessType accessType,
                                    gfx::BufferAccessFreq accessFreq,
                                    uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
       _bufRsrc = resource_mgr_.createIndexBuffer(
-          "QueryIndexBuffer (typed)", numBytes, indexType, accessType, accessFreq);
+          "QueryIndexBuffer (typed)", numBytes, data_type, accessType, accessFreq);
     } else {
       _bufRsrc = resource_mgr_.createIndexBuffer(
-          "QueryIndexBuffer (typed)", indexType, accessType, accessFreq);
+          "QueryIndexBuffer (typed)", data_type, accessType, accessFreq);
     }
   }
 }
@@ -513,20 +518,19 @@ void QueryIndexBuffer::_destroyBuffer() {
   _removeAllCudaGraphicsResources();
 #endif
   if (_bufRsrc) {
-    resource_mgr_.destroyIndexBuffer(_bufRsrc);
+    resource_mgr_.destroyBuffer(_bufRsrc);
     _bufRsrc = nullptr;
   }
 }
 
-QueryResultIndexBuffer::QueryResultIndexBuffer(
-    gfx::ResourceManager& rsrcMgr,
-    uint64_t numBytes,
-    gfx::GL::GLIndexBuffer::IndexType indexType,
-    gfx::BufferAccessType accessType,
-    gfx::BufferAccessFreq accessFreq)
+QueryResultIndexBuffer::QueryResultIndexBuffer(gfx::ResourceManager& rsrcMgr,
+                                               uint64_t numBytes,
+                                               gfx::IndexBufferDataType data_type,
+                                               gfx::BufferAccessType accessType,
+                                               gfx::BufferAccessFreq accessFreq)
     : QueryIndexBuffer(rsrcMgr,
                        numBytes,
-                       indexType,
+                       data_type,
                        accessType,
                        accessFreq,
                        QueryBuffer::BufType::QUERY_RESULT_BUFFER) {
@@ -541,7 +545,7 @@ QueryShaderStorageBuffer::QueryShaderStorageBuffer(gfx::ResourceManager& rsrcMgr
                                                    gfx::BufferAccessType accessType,
                                                    gfx::BufferAccessFreq accessFreq,
                                                    QueryBuffer::BufType type)
-    : QueryLayoutBuffer<gfx::GL::GLShaderStorageBuffer, gfx::ShaderBlockLayout>(type)
+    : QueryLayoutBuffer<gfx::ShaderStorageBuffer, gfx::ShaderBlockLayout>(type)
     , resource_mgr_(rsrcMgr) {
   _initBuffer(accessType, accessFreq);
 }
@@ -551,7 +555,7 @@ QueryShaderStorageBuffer::QueryShaderStorageBuffer(gfx::ResourceManager& rsrcMgr
                                                    gfx::BufferAccessType accessType,
                                                    gfx::BufferAccessFreq accessFreq,
                                                    QueryBuffer::BufType type)
-    : QueryLayoutBuffer<gfx::GL::GLShaderStorageBuffer, gfx::ShaderBlockLayout>(type)
+    : QueryLayoutBuffer<gfx::ShaderStorageBuffer, gfx::ShaderBlockLayout>(type)
     , resource_mgr_(rsrcMgr) {
   _initBuffer(accessType, accessFreq, numBytes);
 }
@@ -565,11 +569,16 @@ void QueryShaderStorageBuffer::_initBuffer(gfx::BufferAccessType accessType,
                                            uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
-      _bufRsrc = resource_mgr_.createShaderStorageBuffer(
-          "Query SSBO", numBytes, accessType, accessFreq);
+      _bufRsrc = resource_mgr_.createBuffer(GfxDriver::BufferType::kShaderStorageBuffer,
+                                            "Query SSBO",
+                                            numBytes,
+                                            accessType,
+                                            accessFreq);
     } else {
-      _bufRsrc =
-          resource_mgr_.createShaderStorageBuffer("Query SSBO", accessType, accessFreq);
+      _bufRsrc = resource_mgr_.createBuffer(GfxDriver::BufferType::kShaderStorageBuffer,
+                                            "Query SSBO",
+                                            accessType,
+                                            accessFreq);
     }
   }
 }
@@ -579,7 +588,7 @@ void QueryShaderStorageBuffer::_destroyBuffer() {
   _removeAllCudaGraphicsResources();
 #endif
   if (_bufRsrc) {
-    resource_mgr_.destroyShaderStorageBuffer(_bufRsrc);
+    resource_mgr_.destroyBuffer(_bufRsrc);
     _bufRsrc = nullptr;
   }
 }
@@ -610,12 +619,11 @@ QueryIndirectVbo::QueryIndirectVbo(gfx::ResourceManager& rsrcMgr,
   _initBuffer(accessType, accessFreq, numBytes);
 }
 
-QueryIndirectVbo::QueryIndirectVbo(
-    gfx::ResourceManager& rsrcMgr,
-    const std::vector<gfx::GL::IndirectDrawVertexData>& items,
-    gfx::BufferAccessType accessType,
-    gfx::BufferAccessFreq accessFreq,
-    QueryBuffer::BufType type)
+QueryIndirectVbo::QueryIndirectVbo(gfx::ResourceManager& rsrcMgr,
+                                   const std::vector<gfx::IndirectDrawVertexData>& items,
+                                   gfx::BufferAccessType accessType,
+                                   gfx::BufferAccessFreq accessFreq,
+                                   QueryBuffer::BufType type)
     : QueryBuffer(type), resource_mgr_(rsrcMgr) {
   _bufRsrc = resource_mgr_.createIndirectDrawVertexBuffer(
       "QueryIndirectVbo (items)", items, accessType, accessFreq);
@@ -630,11 +638,18 @@ void QueryIndirectVbo::_initBuffer(gfx::BufferAccessType accessType,
                                    uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
-      _bufRsrc = resource_mgr_.createIndirectDrawVertexBuffer(
-          "QueryIndirectVbo", numBytes, accessType, accessFreq);
+      _bufRsrc =
+          resource_mgr_.createBuffer(GfxDriver::BufferType::kIndirectDrawVertexBuffer,
+                                     "QueryIndirectVbo",
+                                     numBytes,
+                                     accessType,
+                                     accessFreq);
     } else {
-      _bufRsrc = resource_mgr_.createIndirectDrawVertexBuffer(
-          "QueryIndirectVbo", accessType, accessFreq);
+      _bufRsrc =
+          resource_mgr_.createBuffer(GfxDriver::BufferType::kIndirectDrawVertexBuffer,
+                                     "QueryIndirectVbo",
+                                     accessType,
+                                     accessFreq);
     }
   }
 }
@@ -644,7 +659,7 @@ void QueryIndirectVbo::_destroyBuffer() {
   _removeAllCudaGraphicsResources();
 #endif
   if (_bufRsrc) {
-    resource_mgr_.destroyIndirectDrawVertexBuffer(_bufRsrc);
+    resource_mgr_.destroyBuffer(_bufRsrc);
     _bufRsrc = nullptr;
   }
 }
@@ -674,12 +689,11 @@ QueryIndirectIbo::QueryIndirectIbo(gfx::ResourceManager& rsrcMgr,
   _initBuffer(accessType, accessFreq, numBytes);
 }
 
-QueryIndirectIbo::QueryIndirectIbo(
-    gfx::ResourceManager& rsrcMgr,
-    const std::vector<gfx::GL::IndirectDrawIndexData>& items,
-    gfx::BufferAccessType accessType,
-    gfx::BufferAccessFreq accessFreq,
-    QueryBuffer::BufType type)
+QueryIndirectIbo::QueryIndirectIbo(gfx::ResourceManager& rsrcMgr,
+                                   const std::vector<gfx::IndirectDrawIndexData>& items,
+                                   gfx::BufferAccessType accessType,
+                                   gfx::BufferAccessFreq accessFreq,
+                                   QueryBuffer::BufType type)
     : QueryBuffer(type), resource_mgr_(rsrcMgr) {
   _bufRsrc = resource_mgr_.createIndirectDrawIndexBuffer(
       "QueryIndirectIbo (items)", items, accessType, accessFreq);
@@ -694,11 +708,18 @@ void QueryIndirectIbo::_initBuffer(gfx::BufferAccessType accessType,
                                    uint64_t numBytes) {
   if (!_bufRsrc) {
     if (numBytes > 0) {
-      _bufRsrc = resource_mgr_.createIndirectDrawIndexBuffer(
-          "QueryIndirectIbo", numBytes, accessType, accessFreq);
+      _bufRsrc =
+          resource_mgr_.createBuffer(GfxDriver::BufferType::kIndirectDrawIndexBuffer,
+                                     "QueryIndirectIbo",
+                                     numBytes,
+                                     accessType,
+                                     accessFreq);
     } else {
-      _bufRsrc = resource_mgr_.createIndirectDrawIndexBuffer(
-          "QueryIndirectIbo", accessType, accessFreq);
+      _bufRsrc =
+          resource_mgr_.createBuffer(GfxDriver::BufferType::kIndirectDrawIndexBuffer,
+                                     "QueryIndirectIbo",
+                                     accessType,
+                                     accessFreq);
     }
   }
 }
@@ -708,7 +729,7 @@ void QueryIndirectIbo::_destroyBuffer() {
   _removeAllCudaGraphicsResources();
 #endif
   if (_bufRsrc) {
-    resource_mgr_.destroyIndirectDrawIndexBuffer(_bufRsrc);
+    resource_mgr_.destroyBuffer(_bufRsrc);
     _bufRsrc = nullptr;
   }
 }

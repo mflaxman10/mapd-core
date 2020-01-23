@@ -45,7 +45,7 @@ class GLShader : public Shader {
                                   const std::vector<Texture2d*>& textures) final;
 
   void bindShaderStorageBufferToBlock(const std::string& block_name,
-                                      const Buffer* ssbo) final;
+                                      const ShaderStorageBuffer* ssbo) final;
 
   bool hasVertexAttribute(const std::string& attr_name) const final;
   uint32_t getVertexAttributeLocation(const std::string& attr_name) const final;

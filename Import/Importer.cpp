@@ -2052,7 +2052,8 @@ static ImportStatus import_thread_delimited(
                             PROMOTE_POLYGON_TO_MULTIPOLYGON)) {
                       std::string msg =
                           "Failed to extract valid geometry from exploded row " +
-                          std::to_string(first_row_index_this_buffer + row_index_plus_one) +
+                          std::to_string(first_row_index_this_buffer +
+                                         row_index_plus_one) +
                           " for column " + cd->columnName;
                       throw std::runtime_error(msg);
                     }
@@ -2066,10 +2067,10 @@ static ImportStatus import_thread_delimited(
                             ring_sizes,
                             poly_rings,
                             PROMOTE_POLYGON_TO_MULTIPOLYGON)) {
-                      std::string msg =
-                          "Failed to extract valid geometry from row " +
-                          std::to_string(first_row_index_this_buffer + row_index_plus_one) +
-                          " for column " + cd->columnName;
+                      std::string msg = "Failed to extract valid geometry from row " +
+                                        std::to_string(first_row_index_this_buffer +
+                                                       row_index_plus_one) +
+                                        " for column " + cd->columnName;
                       throw std::runtime_error(msg);
                     }
                   }
@@ -2312,7 +2313,7 @@ static ImportStatus import_thread_shapefile(
                       cd->columnName);
                 }
               }
-	    }
+            }
 
             if (col_type == kPOLYGON || col_type == kMULTIPOLYGON) {
               if (ring_sizes.size()) {
@@ -2337,7 +2338,7 @@ static ImportStatus import_thread_shapefile(
                 td_byte.val.int_val = cc;
                 td_coord_data.push_back(td_byte);
               }
-	    }
+            }
             TDatum tdd_coords;
             tdd_coords.val.arr_val = td_coord_data;
             tdd_coords.is_null = is_null_geo;
@@ -2349,13 +2350,13 @@ static ImportStatus import_thread_shapefile(
               ++cd_it;
               auto cd_ring_sizes = *cd_it;
               std::vector<TDatum> td_ring_sizes;
-	      if (!is_null_geo) {
+              if (!is_null_geo) {
                 for (auto ring_size : ring_sizes) {
                   TDatum td_ring_size;
                   td_ring_size.val.int_val = ring_size;
                   td_ring_sizes.push_back(td_ring_size);
                 }
-	      }
+              }
               TDatum tdd_ring_sizes;
               tdd_ring_sizes.val.arr_val = td_ring_sizes;
               tdd_ring_sizes.is_null = is_null_geo;
@@ -2368,13 +2369,13 @@ static ImportStatus import_thread_shapefile(
               ++cd_it;
               auto cd_poly_rings = *cd_it;
               std::vector<TDatum> td_poly_rings;
-	      if (!is_null_geo) {
+              if (!is_null_geo) {
                 for (auto num_rings : poly_rings) {
                   TDatum td_num_rings;
                   td_num_rings.val.int_val = num_rings;
                   td_poly_rings.push_back(td_num_rings);
                 }
-	      }
+              }
               TDatum tdd_poly_rings;
               tdd_poly_rings.val.arr_val = td_poly_rings;
               tdd_poly_rings.is_null = is_null_geo;
@@ -2388,13 +2389,13 @@ static ImportStatus import_thread_shapefile(
               ++cd_it;
               auto cd_bounds = *cd_it;
               std::vector<TDatum> td_bounds_data;
-	      if (!is_null_geo) {
+              if (!is_null_geo) {
                 for (auto b : bounds) {
                   TDatum td_double;
                   td_double.val.real_val = b;
                   td_bounds_data.push_back(td_double);
                 }
-	      }
+              }
               TDatum tdd_bounds;
               tdd_bounds.val.arr_val = td_bounds_data;
               tdd_bounds.is_null = is_null_geo;

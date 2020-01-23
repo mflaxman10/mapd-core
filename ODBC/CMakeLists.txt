@@ -25,7 +25,7 @@ string(TOLOWER "${CMAKE_BUILD_TYPE}" CMAKE_BUILD_TYPE_LOWER)
 #cmake_policy(SET CMP0074 OLD)
 # Copied from main product CMakeLists.txt
 set(MAPD_VERSION_MAJOR "5")
-set(MAPD_VERSION_MINOR "0")
+set(MAPD_VERSION_MINOR "2")
 set(MAPD_VERSION_PATCH "0")
 if("${CMAKE_BUILD_TYPE_LOWER}" STREQUAL "release")
   set(MAPD_VERSION_EXTRA "prod")

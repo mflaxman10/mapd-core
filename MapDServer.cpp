@@ -800,12 +800,13 @@ void MapDProgramOptions::fillOptions() {
       po::value<std::string>(&authMetadata.krb5Keytable)->default_value(std::string("")),
       "path to krb5 service key table.");
 #endif
-  help_desc.add_options()("allow-local-auth-fallback",
-                          po::value<bool>(&authMetadata.allowLocalAuthFallback)
-                              ->default_value(false)
-                              ->implicit_value(true),
-                          "Enables fallback to internally-stored login credentials if "
-                          "SAML logins and/or LDAP logins are enabled, but those fail.");
+  help_desc.add_options()(
+      "allow-local-auth-fallback",
+      po::value<bool>(&authMetadata.allowLocalAuthFallback)
+          ->default_value(false)
+          ->implicit_value(true),
+      "Enables fallback to internally-stored login credentials if SAML logins and/or "
+      "LDAP logins and/or PKI logins are enabled, but those fail.");
   if (!dist_v5_) {
     help_desc.add_options()("cluster",
                             po::value<std::string>(&cluster_file),
@@ -1006,6 +1007,15 @@ void MapDProgramOptions::fillAdvancedOptions() {
       "pki-db-client-auth",
       po::value<bool>(&authMetadata.pki_db_client_auth)->default_value(false),
       "Use client PKI authentication to the database.");
+
+  developer_desc.add_options()(
+      "pki-db-client-auth-X509-subj-fields",
+      po::value<std::string>(&authMetadata.pki_db_client_auth_x509_subj_fields)
+          ->default_value("CN"),
+      "An ordered semicolon-separated list of X509 subject fields used to construct a "
+      "database user name. For example, if \"CN;emailAddress\" is supplied, the process "
+      "will extract and concatenate these two fields to form the user id. If \"ALL\" is "
+      "supplied then the whole certificate subject is used.");
 
   developer_desc.add_options()(
       "ssl-transport-client-auth",
@@ -1263,6 +1273,8 @@ boost::optional<int> MapDProgramOptions::parse_command_line(int argc,
       std::cout << help_desc << std::endl;
       return 0;
     }
+    boost::algorithm::trim_if(authMetadata.pki_db_client_auth_x509_subj_fields,
+                              boost::is_any_of("\"'"));
     if (vm.count("cluster") || vm.count("string-servers")) {
       CHECK_NE(!!vm.count("cluster"), !!vm.count("string-servers"));
       boost::algorithm::trim_if(cluster_file, boost::is_any_of("\"'"));

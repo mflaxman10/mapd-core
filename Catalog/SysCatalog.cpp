@@ -764,6 +764,8 @@ std::shared_ptr<Catalog> SysCatalog::login(std::string& dbname,
 void SysCatalog::loginImpl(std::string& username,
                            const std::string& password,
                            UserMetadata& user_meta) {
+  // username check is performed a second time inside PkiServer since the name the
+  // effective username is derived from the client's cert
   if (username != OMNISCI_ROOT_USER &&
       (saml_server_->isRoleSyncInUse() || ldap_server_->isRoleSyncInUse() ||
        pki_server_->inUse())) {
@@ -774,7 +776,7 @@ void SysCatalog::loginImpl(std::string& username,
       try {
         pki_server_->validate_certificate(password, username);
         if (!getMetadataForUser(username, user_meta)) {
-          std::string err("PKI meta data for CN name [" + username + "] not found");
+          std::string err("PKI metadata for name [" + username + "] not found");
           throw std::runtime_error(err);
         }
         pki_succeeded = true;
@@ -1287,7 +1289,21 @@ bool SysCatalog::checkPasswordForUser(const std::string& passwd,
     }
   }
 #endif  // HAVE_SAML
-
+  if (pki_server_->inUse()) {
+    try {
+      sys_write_lock write_lock(this);
+      pki_server_->validate_certificate(passwd, name);
+      if (!getMetadataForUser(name, user)) {
+        std::string err("PKI metadata for CN name [" + name + "] not found");
+        throw std::runtime_error(err);
+      }
+      return true;
+    } catch (const std::exception& e) {
+      LOG(WARNING) << "PKI login failed: " << e.what();
+      // don't return here. This catch means a failure
+      // to logon and other options should be attempted.
+    }
+  }
   if (ldap_server_->inUse()) {
     try {
       std::vector<std::string> ldap_roles;
@@ -1319,9 +1335,10 @@ bool SysCatalog::checkPasswordForUser(const std::string& passwd,
 
   bool remoteAuthInUse =
 #ifdef HAVE_SAML
-      saml_server_->inUse() || ldap_server_->inUse() || rest_server_->inUse();
+      saml_server_->inUse() || ldap_server_->inUse() || rest_server_->inUse() ||
+      pki_server_->inUse();
 #else
-      ldap_server_->inUse() || rest_server_->inUse();
+      ldap_server_->inUse() || rest_server_->inUse() || pki_server_->inUse();
 #endif  // HAVE_SAML
   if ((remoteAuthInUse && authMetadata_->allowLocalAuthFallback) || !remoteAuthInUse) {
     return checkPasswordForUserImpl(passwd, name, user);

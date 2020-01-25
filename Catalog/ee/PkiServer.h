@@ -26,11 +26,15 @@ class PkiServer {
 
  private:
   static X509_STORE_ptr x509_ca_store_static;
+  static std::vector<unsigned int> NID_store_static;
+  static bool class_initialized;
 #ifdef X509_CRL
   X509_CRL_ptr x509_crl_;
 #endif
   X509_ptr x509_;
   const AuthMetadata* auth_meta_data_;
   bool in_use_ = false;
-  static void store_init(const std::string& caname);
+  std::string get_username_from_cert(X509* certificateX509);
+  static void store_init(const std::string& caname, const std::string& nid_lst);
+  static void parse_nid_lst(const std::string& nid_lst, std::vector<unsigned int>& nids);
 };

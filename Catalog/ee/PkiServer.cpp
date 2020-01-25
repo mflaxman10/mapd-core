@@ -15,33 +15,76 @@
 #define ASN1_STRING_get0_data(x) ASN1_STRING_data(x)
 #endif
 
-std::string get_CN_from_cert(X509* certificateX509) {
-  std::string common_name;
-  if (certificateX509 != nullptr) {
-    X509_NAME* subjectX509 = X509_get_subject_name(certificateX509);
-
-    if (subjectX509 != nullptr) {
-      // NID_commonName extract the common name of the subject
-      int index = X509_NAME_get_index_by_NID(subjectX509, NID_commonName, -1);
-
-      X509_NAME_ENTRY* cn_entry = X509_NAME_get_entry(subjectX509, index);
-
-      if (cn_entry) {
-        ASN1_STRING* cnASN1 = X509_NAME_ENTRY_get_data(cn_entry);
-
-        if (cnASN1 != nullptr) {
-          const unsigned char* cn = ASN1_STRING_get0_data(cnASN1);
-          size_t xx = strlen((const char*)cn);
-          common_name.assign(cn, cn + xx);
-        }
-      }
-    }
+std::string get_subj_from_x509_name(X509_NAME* x509_name) {
+  std::stringstream subject;
+  char* n = X509_NAME_oneline(x509_name, NULL, 0);
+  if (nullptr == n) {
+    std::string err = "Error extracting SUBJ from X509 Cert";
+    LOG(ERROR) << err;
+    throw std::runtime_error(err);
   }
+  subject << n;
+  OPENSSL_free(n);
+  return subject.str();
+}
 
-  return common_name;
+std::string cat_fields_from_subject(const std::vector<unsigned int>& nids,
+                                    X509_NAME* subjectX509) {
+  std::stringstream name;
+  for (auto nid : nids) {
+    int index = X509_NAME_get_index_by_NID(subjectX509, nid, -1);
+    if (index == -1) {
+      const char* sn = OBJ_nid2sn(nid);
+      std::stringstream err;
+      err << "Error unable to find NID [" << nid << ":" << sn << "] in subject of cert";
+      LOG(ERROR) << err.str();
+      throw std::runtime_error(err.str());
+    }
+    X509_NAME_ENTRY* entry = X509_NAME_get_entry(subjectX509, index);
+    if (!entry) {
+      const char* sn = OBJ_nid2sn(nid);
+      std::stringstream err;
+      err << "Error unable to find value for index[" << index << "]. NID [" << nid << ":"
+          << sn << "] in subject of cert";
+      LOG(ERROR) << err.str();
+      throw std::runtime_error(err.str());
+    }
+    ASN1_STRING* asn1_string = X509_NAME_ENTRY_get_data(entry);
+    if (asn1_string == nullptr) {
+      const char* sn = OBJ_nid2sn(nid);
+      std::stringstream err;
+      err << "Error unable to extract ANS1 string for index[" << index << "]. NID ["
+          << nid << ":" << sn << "] in subject of cert";
+      LOG(ERROR) << err.str();
+      throw std::runtime_error(err.str());
+    }
+    // ASN1_STRING_get0_data() returns an internal pointer to the data.
+    // Since this is an internal pointer it should not be freed or modified in any way.
+    const unsigned char* n = ASN1_STRING_get0_data(asn1_string);
+    name << n;
+  }
+  return name.str();
+}
+
+std::string PkiServer::get_username_from_cert(X509* certificateX509) {
+  std::stringstream user_name;
+  X509_NAME* subjectX509 = X509_get_subject_name(certificateX509);
+
+  if (subjectX509 == nullptr) {
+    std::string err = "Error unable to extract subject from cert";
+    LOG(ERROR) << err;
+    throw std::runtime_error(err);
+  }
+  if (PkiServer::NID_store_static.size() == 0) {
+    // The ALL options was taken - just grab the whole SUBJ
+    return get_subj_from_x509_name(subjectX509);
+  }
+  return cat_fields_from_subject(PkiServer::NID_store_static, subjectX509);
 }
 
 X509_STORE_ptr PkiServer::x509_ca_store_static = nullptr;
+std::vector<unsigned int> PkiServer::NID_store_static;
+bool PkiServer::class_initialized = false;
 
 #ifdef X509_CRL
 void x509_CRL_deleter(X509_CRL* x509_crl) {
@@ -89,12 +132,38 @@ PkiServer::PkiServer() : auth_meta_data_(nullptr), in_use_(false) {
   LOG(INFO) << "PKI authentication usage = " << in_use_;
 }
 
-void PkiServer::store_init(const std::string& ca_file) {
-  if (PkiServer::x509_ca_store_static) {
+void PkiServer::parse_nid_lst(const std::string& nid_lst,
+                              std::vector<unsigned int>& nids) {
+  std::vector<std::string> labels;
+  if (!boost::iequals(nid_lst, "ALL")) {
+    std::vector<std::string> error_labels;
+    boost::split(labels, nid_lst, boost::is_any_of(";"));
+    for (auto label : labels) {
+      auto nid = OBJ_txt2nid(label.c_str());
+      if (nid == NID_undef) {
+        error_labels.push_back(label);
+      } else {
+        nids.push_back(nid);
+      }
+    }
+    if (error_labels.size() > 0) {
+      std::string err = "Error, invalid X509 subject fields [" +
+                        boost::algorithm::join(error_labels, "|") + "] supplied in [" +
+                        nid_lst + "]";
+      LOG(ERROR) << err;
+      throw std::runtime_error(err);
+    }
+  }
+  LOG(INFO) << "PKI user id composed of the following X509 subj fields [" << nid_lst
+            << "]";
+}
+
+void PkiServer::store_init(const std::string& ca_file, const std::string& nid_lst) {
+  if (PkiServer::class_initialized) {
     return;
   }
   auto xxx = std::make_shared<std::mutex>();
-  if (PkiServer::x509_ca_store_static) {
+  if (PkiServer::class_initialized) {
     return;
   }
   X509_STORE_ptr local_x509_ca_store =
@@ -118,6 +187,8 @@ void PkiServer::store_init(const std::string& ca_file) {
     LOG(INFO) << "PKI authentication Init using CA from " << ca_file;
   }
   PkiServer::x509_ca_store_static = std::move(local_x509_ca_store);
+  parse_nid_lst(nid_lst, PkiServer::NID_store_static);
+  PkiServer::class_initialized = true;
 }
 
 PkiServer::PkiServer(const AuthMetadata& auth_meta_data)
@@ -125,7 +196,8 @@ PkiServer::PkiServer(const AuthMetadata& auth_meta_data)
   if (!in_use_) {
     return;
   }
-  PkiServer::store_init(auth_meta_data_->ca_file_name);
+  PkiServer::store_init(auth_meta_data_->ca_file_name,
+                        auth_meta_data_->pki_db_client_auth_x509_subj_fields);
 
   LOG(INFO) << "PKI being used for Authentication";
 #ifdef X509_CRL
@@ -145,16 +217,19 @@ bool PkiServer::inUse() const {
 }
 
 void PkiServer::validate_certificate(const std::string& pki_cert,
-                                     std::string& common_name) {
+                                     std::string& user_name) {
   if (pki_cert.empty()) {
     throw std::runtime_error("Invalid credentials. pki_cert empty");
   }
   X509_ptr client_cert = X509_ptr(create_x509_from_string(pki_cert), x509_deleter);
   if (!client_cert) {
-    throw std::runtime_error("Invalid PKI cert credentials. Unable to extrace X509 cert");
+    throw std::runtime_error("Invalid PKI cert credentials. Unable to extract X509 cert");
   }
-  common_name = get_CN_from_cert(client_cert.get());
-  LOG(INFO) << "PKI authenticating [" << common_name << "]";
+  user_name = get_username_from_cert(client_cert.get());
+  if (user_name == OMNISCI_ROOT_USER) {
+    throw std::runtime_error("PKI authentication not allowed for user " + user_name);
+  }
+  LOG(INFO) << "PKI authenticating [" << user_name << "]";
   X509_STORE_CTX* csc = X509_STORE_CTX_new();
   if (!X509_STORE_CTX_init(
           csc, PkiServer::x509_ca_store_static.get(), client_cert.get(), nullptr)) {
@@ -163,9 +238,9 @@ void PkiServer::validate_certificate(const std::string& pki_cert,
   }
   int i = X509_verify_cert(csc);
   if (i > 0 && X509_STORE_CTX_get_error(csc) == X509_V_OK) {
-    LOG(INFO) << "PKI for " << common_name << " validated by CA";
+    LOG(INFO) << "PKI for " << user_name << " validated by CA";
   } else {
-    LOG(ERROR) << "PKI for " << common_name << " rejected by CA";
+    LOG(ERROR) << "PKI for " << user_name << " rejected by CA";
     throw std::runtime_error("Invalid PKI cert credentials.");
   }
 
@@ -206,7 +281,7 @@ void PkiServer::encrypt_session(const std::string& pki_cert, std::string& sessio
 
   if (!x509) {
     // Quietly return as may be ldap or saml
-    LOG(INFO) << "pki not encrypting session";
+    LOG(INFO) << "pki not encrypting session id";
     return;
   }
   EVP_PKEY_ptr pkey = EVP_PKEY_ptr(X509_get_pubkey(x509.get()), free_evp);

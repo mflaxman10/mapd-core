@@ -1,9 +1,12 @@
 #include "QueryRenderer/Scales/ScaleAccumRender.h"
 
+#include <limits>
+
 #include <boost/algorithm/string/join.hpp>
 #include <boost/algorithm/string/replace.hpp>
 
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Enums.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/GlobalRenderContext.h"
@@ -16,13 +19,8 @@
 #include "QueryRenderer/Utils/StringUtils.h"
 #include "Shared/scope.h"
 
-using namespace gl;
-
 namespace QueryRenderer {
 
-// TODO(scb): It might be worth just pulling GfxDriver::GL into scope in this file, or
-// we could create an alias like 'using gfxgl = ::GfxDriver::GL' which would still
-// improve readability.
 using ::GfxDriver::DeviceContext;
 using ::GfxDriver::Framebuffer;
 using ::GfxDriver::ShaderManager;
@@ -31,6 +29,38 @@ using ::GfxDriver::Texture2d;
 using ::GfxDriver::Texture2dArray;
 using ::GfxDriver::TypeGLSLShPtr;
 using ::GfxDriver::GL::OpenGLContext;
+
+// TODO(croot): may need to templatize this when floating-pt
+// atomics are supported
+struct RenderAccumStats {
+  unsigned int min;
+  unsigned int max;
+  unsigned int count;
+  unsigned int numpixels;
+  unsigned int sqdiffsum;
+  double avg;
+  double variance;
+  double stddev;
+
+  RenderAccumStats()
+      : min(0)
+      , max(0)
+      , count(0)
+      , numpixels(0)
+      , sqdiffsum(0)
+      , avg(0)
+      , variance(0)
+      , stddev(0) {}
+  RenderAccumStats(const std::array<unsigned int, 5>& statsarray)
+      : min(statsarray[0])
+      , max(statsarray[1])
+      , count(statsarray[2])
+      , numpixels(statsarray[3])
+      , sqdiffsum(statsarray[4])
+      , avg(numpixels > 0 ? double(count) / double(numpixels) : 0)
+      , variance(numpixels > 0 ? double(sqdiffsum) / double(numpixels) : 0)
+      , stddev(std::sqrt(variance)) {}
+};
 
 TypeGLSLShPtr _getPercentTypeGLSL(const AnyDataType* pctCatValPtr) {
   if (pctCatValPtr) {
@@ -624,7 +654,7 @@ void ScaleAccumRender::preRender(const GpuId& gpuId) {
 
   CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 0u) << "GpuId: " << gpuId;
   itr->second.accumulatorTexPtrArray =
-      txPool.getInactiveAccumTx(_ctx.getWidth(), _ctx.getHeight(), textureArraySize);
+      txPool.acquireAccumTextures(_ctx.getWidth(), _ctx.getHeight(), textureArraySize);
 }
 
 void ScaleAccumRender::postRender(const GpuId& gpuId) {
@@ -633,9 +663,83 @@ void ScaleAccumRender::postRender(const GpuId& gpuId) {
 
   auto compositorPtr = _ctx.getGlobalContext().getCompositorPtr();
   auto& txPool = itr->second.getAccumTxPool(compositorPtr);
-  txPool.setAccumTxInactive(itr->second.accumulatorTexPtrArray);
+  txPool.releaseAccumTextures(itr->second.accumulatorTexPtrArray);
 
   itr->second.accumulatorTexPtrArray.clear();
+}
+
+RenderAccumStats ScaleAccumRender::_runExtentsPass(
+    const GfxDriver::DeviceContext& device_context,
+    const AccumExtentsMaterials& materials,
+    Texture2d* extentTx,
+    const Texture2d* tx,
+    const Texture2dArray* txArray,
+    bool calcStdDev) {
+  auto glContext = OpenGLContext::getGLFromDevice(device_context);
+  // flushing to make sure all commands from the previous passes are complete
+  // to ensure that the accumulation buffers are updated properly
+  glContext->flush();
+
+  ScopeGuard const unbind = [&] { glContext->bindMaterial(nullptr); };
+
+  static std::vector<uint32_t> initExtents({std::numeric_limits<uint32_t>::max(),
+                                            std::numeric_limits<uint32_t>::min(),
+                                            0,
+                                            0,
+                                            0,
+                                            0});
+
+  extentTx->setPixels(5, 1, GfxDriver::PixelFormat::kR32UI, initExtents.data());
+
+  if (tx) {
+    glContext->bindMaterial(materials.textureExtents.get());
+    materials.textureExtents->setImageLoadStoreAttribute("inExtents", extentTx);
+    materials.textureExtents->setSamplerAttribute("inTxPixelCounter", tx);
+  } else if (txArray) {
+    glContext->bindMaterial(materials.textureArrayExtents.get());
+    materials.textureArrayExtents->setImageLoadStoreAttribute("inExtents", extentTx);
+    materials.textureArrayExtents->setSamplerAttribute("inTxArrayPixelCounter", txArray);
+  }
+
+  glContext->drawFullscreenQuad();
+
+  glContext->bindMaterial(nullptr);
+
+  if (calcStdDev) {
+    // flushing to make sure all commands from the above extents pass complete
+    // as we're using the extents texture here.
+    glContext->flush();
+
+    if (tx) {
+      glContext->bindMaterial(materials.textureStdDev.get());
+      materials.textureStdDev->setImageLoadStoreAttribute("inExtents", extentTx);
+      materials.textureStdDev->setSamplerAttribute("inTxPixelCounter", tx);
+    } else if (txArray) {
+      glContext->bindMaterial(materials.textureArrayStdDev.get());
+      materials.textureArrayStdDev->setImageLoadStoreAttribute("inExtents", extentTx);
+      materials.textureArrayStdDev->setSamplerAttribute("inTxArrayPixelCounter", txArray);
+    }
+
+    glContext->drawFullscreenQuad();
+
+    glContext->bindMaterial(nullptr);
+  }
+
+  std::array<unsigned int, 5> extents({0, 0, 0, 0, 0});
+  extentTx->getPixels(5,
+                      1,
+                      GfxDriver::PixelFormat::kR32UI,
+                      extents.data(),
+                      sizeof(unsigned int) * extents.size());
+  RenderAccumStats stats(extents);
+
+#if 0
+  std::cerr << "CROOT - the extents - min: " << stats.min << ", max: " << stats.max << ", allCnt: " << stats.count
+            << ", numAccumPixels: " << stats.numpixels << ", mean: " << stats.avg << ", stdDev cnt: " << stats.sqdiffsum
+            << ", variance: " << stats.variance << ", std dev: " << stats.stddev << std::endl;
+#endif
+
+  return stats;
 }
 
 void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
@@ -654,19 +758,19 @@ void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
 
   // there will be no multisampling for rendering based on
   // accumulation textures
-  const auto multisampleEnabled = gl_context->getAttr<bool>(GL_MULTISAMPLE);
+  const auto multisampleEnabled = gl_context->getAttr<bool>(gl::GL_MULTISAMPLE);
 
   ScopeGuard const unbind_and_set_inactive = [&] {
     gl_context->bindMaterial(nullptr);
-    gl_context->setEnabled(GL_MULTISAMPLE, multisampleEnabled);
+    gl_context->setEnabled(gl::GL_MULTISAMPLE, multisampleEnabled);
     if (extentTx) {
       auto compositorPtr = _ctx.getGlobalContext().getCompositorPtr();
       auto& accumTxPool = itr->second.getAccumTxPool(compositorPtr);
-      accumTxPool.setExtentsTxInactive(extentTx);
+      accumTxPool.releaseExtentsTexture(extentTx);
     }
   };
 
-  gl_context->disable(GL_MULTISAMPLE);
+  gl_context->disable(gl::GL_MULTISAMPLE);
 
   // the 2nd pass of the accumulation, when using 1 gpu, does not
   // do anything with the ids, or in other words GL_COLOR_ATTACHMENT1 of
@@ -695,17 +799,27 @@ void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
 
     // Get the extents from the texture pools. This involves building a shader
     // and running a full-screen pass.
-    // TODO(scb): Move the pass rendering into this class (or a utils function)
-    // and move the TxPools into GfxDriver
     RenderAccumStats accumStats;
+    extentTx = accumPool.acquireExtentsTexture();
+    CHECK(extentTx);
     if (compTxArrayPtr) {
       CHECK_GE(compTxArrayPtr->getDepth(), 1u) << "GpuId: " << gpu_id;
-      std::tie(extentTx, accumStats) =
-          accumPool.runExtentsPass(compTxArrayPtr, _findStdDev);
+      accumStats =
+          _runExtentsPass(deviceContext,
+                          itr->second.getRootPerGpuData().getAccumExtentsMaterials(),
+                          extentTx,
+                          nullptr,
+                          compTxArrayPtr,
+                          _findStdDev);
     } else {
       CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 1u) << "GpuId: " << gpu_id;
-      std::tie(extentTx, accumStats) =
-          accumPool.runExtentsPass(itr->second.accumulatorTexPtrArray[0], _findStdDev);
+      accumStats =
+          _runExtentsPass(deviceContext,
+                          itr->second.getRootPerGpuData().getAccumExtentsMaterials(),
+                          extentTx,
+                          itr->second.accumulatorTexPtrArray[0],
+                          nullptr,
+                          _findStdDev);
     }
     _accumStats = std::make_unique<RenderAccumStats>(std::move(accumStats));
   }
@@ -943,7 +1057,7 @@ void ScaleAccumRender::_clearResources() {
       ctx_guard.activate(&gpuData.second.getDeviceContext());
       auto compositorPtr = _ctx.getGlobalContext().getCompositorPtr();
       auto& accumTxPool = gpuData.second.getAccumTxPool(compositorPtr);
-      accumTxPool.setAccumTxInactive(gpuData.second.accumulatorTexPtrArray);
+      accumTxPool.releaseAccumTextures(gpuData.second.accumulatorTexPtrArray);
     }
     gpuData.second.accum2ndPassMaterialSingle = nullptr;
     gpuData.second.accum2ndPassMaterialArray = nullptr;

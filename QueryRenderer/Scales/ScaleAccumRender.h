@@ -1,12 +1,12 @@
-#ifndef QUERYRENDERER_SCALES_SCALE_ACCUM_RENDER_H_
-#define QUERYRENDERER_SCALES_SCALE_ACCUM_RENDER_H_
+#pragma once
 
-#include "../Types.h"
-#include "../Utils/AnyDataType.h"
-#include "Types.h"
-
-#include <GfxDriver/ShaderCompiler/ShaderManager.h>
 #include <rapidjson/document.h>
+
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/PerGpuData.h"
+#include "QueryRenderer/Scales/Types.h"
+#include "QueryRenderer/Types.h"
+#include "QueryRenderer/Utils/AnyDataType.h"
 
 namespace QueryRenderer {
 
@@ -170,6 +170,14 @@ class ScaleAccumRender {
   bool _justBuilt;
 
   void _clearResources();
+
+  RenderAccumStats _runExtentsPass(const GfxDriver::DeviceContext& device_context,
+                                   const AccumExtentsMaterials& materials,
+                                   GfxDriver::Texture2d* extentTx,
+                                   const GfxDriver::Texture2d* tx,
+                                   const GfxDriver::Texture2dArray* txArray,
+                                   bool calcStdDev);
+
   std::string _getSubroutineName() const;
 
   // Build the full-screen shader that will gather the results from the
@@ -189,5 +197,3 @@ class ScaleAccumRender {
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_SCALES_SCALE_ACCUM_RENDER_H_

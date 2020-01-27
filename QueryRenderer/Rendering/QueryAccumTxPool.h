@@ -1,160 +1,86 @@
-#ifndef QUERYRENDERER_QUERYACCUMTXPOOL_H_
-#define QUERYRENDERER_QUERYACCUMTXPOOL_H_
+#pragma once
 
-#include "../Utils/TimeUtils.h"
-#include "Types.h"
-
-#include <GfxDriver/Drivers/GL/Resources/Types.h>
-#include <GfxDriver/Drivers/GL/Types.h>
-#include <GfxDriver/ShaderCompiler/Types.h>
-#include <GfxDriver/Types.h>
-
-#include <boost/multi_index/hashed_index.hpp>
-#include <boost/multi_index/member.hpp>
-#include <boost/multi_index_container.hpp>
-
+#include <list>
 #include <mutex>
 #include <set>
+#include <unordered_map>
+
+#include "GfxDriver/Types.h"
+#include "QueryRenderer/Rendering/Types.h"
+#include "QueryRenderer/Utils/TimeUtils.h"
 
 namespace QueryRenderer {
 
-// TODO(croot): may need to templatize this when floating-pt
-// atomics are supported
-struct RenderAccumStats {
-  unsigned int min;
-  unsigned int max;
-  unsigned int count;
-  unsigned int numpixels;
-  unsigned int sqdiffsum;
-  double avg;
-  double variance;
-  double stddev;
-
-  RenderAccumStats()
-      : min(0)
-      , max(0)
-      , count(0)
-      , numpixels(0)
-      , sqdiffsum(0)
-      , avg(0)
-      , variance(0)
-      , stddev(0) {}
-  RenderAccumStats(const std::array<unsigned int, 5>& statsarray)
-      : min(statsarray[0])
-      , max(statsarray[1])
-      , count(statsarray[2])
-      , numpixels(statsarray[3])
-      , sqdiffsum(statsarray[4])
-      , avg(numpixels > 0 ? double(count) / double(numpixels) : 0)
-      , variance(numpixels > 0 ? double(sqdiffsum) / double(numpixels) : 0)
-      , stddev(std::sqrt(variance)) {}
-};
-
 class QueryAccumTxPool {
  public:
-  static const uint32_t maxTextures;
+  static const int32_t max_textures;
 
-  QueryAccumTxPool(const size_t start_tx_width,
-                   const size_t start_tx_height,
-                   const GfxDriver::DeviceContext& deviceContext,
-                   QueryRenderCompositor* compositorPtr,
-                   const GfxDriver::ShaderManager& shaderMgr);
+  QueryAccumTxPool(uint32_t start_tx_width,
+                   uint32_t start_tx_height,
+                   const GfxDriver::DeviceContext& device_context,
+                   QueryRenderCompositor* compositor);
   ~QueryAccumTxPool();
 
-  GfxDriver::Texture2d* getInactiveAccumTx(uint32_t width, uint32_t height);
-  std::vector<GfxDriver::Texture2d*> getInactiveAccumTx(uint32_t width,
-                                                        uint32_t height,
-                                                        uint32_t numTextures);
+  // Accumulation textures
+  std::vector<GfxDriver::Texture2d*> acquireAccumTextures(uint32_t width,
+                                                          uint32_t height,
+                                                          int32_t num_textures);
+  void releaseAccumTextures(const std::vector<GfxDriver::Texture2d*>& textures);
 
-  void setAccumTxInactive(GfxDriver::Texture2d* tx);
-  void setAccumTxInactive(const std::vector<GfxDriver::Texture2d*>& txs);
+  // Extents textures
+  GfxDriver::Texture2d* acquireExtentsTexture();
+  void releaseExtentsTexture(GfxDriver::Texture2d* texture);
 
-  // Generate an extents texture and stats using the first available inactive
-  // extents texture in the pool allocating a new one if needed.
-  std::pair<GfxDriver::Texture2d*, RenderAccumStats> runExtentsPass(
-      GfxDriver::Texture2d* tx,
-      const bool calcStdDev = false);
-  std::pair<GfxDriver::Texture2d*, RenderAccumStats> runExtentsPass(
-      const GfxDriver::Texture2dArray* txArray,
-      const bool calcStdDev = false);
-  void setExtentsTxInactive(GfxDriver::Texture2d* tx);
-
-  void resize(uint32_t width, uint32_t height);
+  // Texture sizing
+  void resizeTextures(uint32_t width, uint32_t height);
 
  private:
-  void _createTx(uint32_t width, uint32_t height, uint32_t idx, uint32_t numTextures);
-  void _initialize(const uint32_t numTextures);
-  void _cleanupUnusedTxs();
-  RenderAccumStats _runExtentsPass(GfxDriver::Texture2d* extentTx,
-                                   const GfxDriver::Texture2d* tx,
-                                   const GfxDriver::Texture2dArray* txArray,
-                                   bool calcStdDev);
-  std::pair<GfxDriver::Texture2d*, RenderAccumStats> _getInactiveExtentsTxInternal(
-      const GfxDriver::Texture2d* tx,
-      const GfxDriver::Texture2dArray* txArray,
-      const bool calcStdDev);
+  // Create a new accum texture and register it with the compositor
+  void createAndRegisterAccumTexture(uint32_t width,
+                                     uint32_t height,
+                                     int32_t idx,
+                                     int32_t num_textures);
 
-  struct TxContainer {
-    GfxDriver::Texture2d* tx;
-    std::chrono::milliseconds lastUsedTime;
+  // Ensure we have the required textures for an acquireAccumTextures call
+  void initializeAccumTextures(const int32_t num_textures);
 
-    TxContainer(GfxDriver::Texture2d* tx) : tx(tx) { lastUsedTime = getCurrentTimeMS(); }
-    virtual ~TxContainer() {}
-  };
+  // Remove accum textures that have not been touched in a while
+  void cleanupUnusedAccumTextures();
 
-  struct AccumTxContainer : public TxContainer {
-    // textures needs to stay aligned with the
-    // compositor's copies. This alignment is
-    // done with this index, which is provided after
-    // the texture is registered with the compositor
-    size_t accumTxIdx;
+  struct TextureContainer {
+    GfxDriver::Texture2d* texture;
+    std::chrono::milliseconds last_used_time;
+    // textures needs to stay aligned with the compositor's copies. This alignment is done
+    // with this index, which is provided after the texture is registered with the
+    // compositor
+    int32_t accum_texture_index;
 
-    AccumTxContainer(GfxDriver::Texture2d* tx, size_t idx)
-        : TxContainer(tx), accumTxIdx(idx) {
-      lastUsedTime = getCurrentTimeMS();
+    TextureContainer(GfxDriver::Texture2d* texture, int32_t index)
+        : texture(texture), accum_texture_index(index) {
+      last_used_time = getCurrentTimeMS();
     }
+    void touch() { last_used_time = getCurrentTimeMS(); }
   };
 
-  static bool containerCmp(const AccumTxContainer* a, const AccumTxContainer* b);
+  static bool containerCompare(const TextureContainer* a, const TextureContainer* b);
 
-  GfxDriver::MaterialUqPtr extentsMaterial;
-  GfxDriver::MaterialUqPtr extentsArrMaterial;
-  GfxDriver::MaterialUqPtr stdDevMaterial;
-  GfxDriver::MaterialUqPtr stdDevArrMaterial;
+  using TextureContainerMap =
+      std::unordered_map<GfxDriver::Texture2d*, std::unique_ptr<TextureContainer>>;
 
-  struct ChangeLastUsedTime {
-    ChangeLastUsedTime() : new_time(getCurrentTimeMS()) {}
-    void operator()(std::shared_ptr<TxContainer>& container) {
-      container->lastUsedTime = new_time;
-    }
+  uint32_t tx_width_;
+  uint32_t tx_height_;
 
-   private:
-    std::chrono::milliseconds new_time;
-  };
+  const GfxDriver::DeviceContext& device_context_;
+  GfxDriver::ResourceManager& resource_mgr_;
+  QueryRenderCompositor* compositor_;
+  TextureContainerMap accum_tx_map_;
+  std::multiset<const TextureContainer*,
+                std::function<bool(const TextureContainer*, const TextureContainer*)>>
+      free_accum_tx_queue_;
 
-  using TxMap = ::boost::multi_index_container<
-      std::shared_ptr<TxContainer>,
-      ::boost::multi_index::indexed_by<::boost::multi_index::hashed_unique<
-          ::boost::multi_index::
-              member<TxContainer, GfxDriver::Texture2d*, &TxContainer::tx>>>>;
-
-  size_t _tx_width;
-  size_t _tx_height;
-
-  const GfxDriver::DeviceContext& _deviceContext;
-  GfxDriver::ResourceManager& _rsrcMgr;
-  QueryRenderCompositor* _compositorPtr;
-  const GfxDriver::ShaderManager& _shaderMgr;
-  TxMap _accumTxMap;
-  std::multiset<const AccumTxContainer*,
-                std::function<bool(const AccumTxContainer*, const AccumTxContainer*)>>
-      _inactiveAccumTxQueue;
-
-  TxMap _extentTxMap;
-  std::list<GfxDriver::Texture2d*> _inactiveExtentTxQueue;
-  std::mutex _poolMtx;
+  TextureContainerMap extent_tx_map_;
+  std::list<GfxDriver::Texture2d*> free_extents_tx_queue_;
+  std::mutex pool_mutex_;
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_QUERYACCUMTXPOOL_H_

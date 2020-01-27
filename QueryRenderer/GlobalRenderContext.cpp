@@ -3,14 +3,14 @@
 #include "CudaMgr/CudaMgr.h"
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/DriverInstance.h"
-#include "Shared/scope.h"
-
+#include "GfxDriver/Resources/ResourceManager.h"
 #include "QueryRenderer/Cache/PolyCache.h"
 #include "QueryRenderer/Cache/ResultCache.h"
 #include "QueryRenderer/QueryRenderManager.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/DistributedRenderBufferCompositor.h"
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"
+#include "Shared/scope.h"
 
 #ifdef HAVE_CUDA
 // don't reorder
@@ -201,6 +201,44 @@ void GlobalRenderContext::initCachesAndResources() {
         std::make_unique<QueryBufferPool<QueryResultIndirectIbo>>(rsrc_mgr);
     gpu_data->indvboBufferPoolPtr =
         std::make_unique<QueryBufferPool<QueryResultIndirectVbo>>(rsrc_mgr);
+
+    gpu_data->accumExtentsMaterialsPtr = std::make_unique<AccumExtentsMaterials>();
+    auto& materials = *gpu_data->accumExtentsMaterialsPtr;
+
+    // TODO(scb): These can also just be stored as pre-baked spirv.
+    {
+      auto extents_builders =
+          shader_mgr_.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                           {"Rendering/accumulatorTx_findExtents.frag"}});
+
+      extents_builders[1]->prependTemplate("Rendering/accumulatorTx_singleValFunc.glsl");
+      materials.textureExtents =
+          rsrc_mgr.createMaterial("Accum Extents", extents_builders);
+
+      auto stddev_builders =
+          shader_mgr_.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                           {"Rendering/accumulatorTx_findStdDev.frag"}});
+
+      stddev_builders[1]->prependTemplate("Rendering/accumulatorTx_singleValFunc.glsl");
+      materials.textureStdDev = rsrc_mgr.createMaterial("Accum StdDev", stddev_builders);
+    }
+    {
+      auto extents_builders =
+          shader_mgr_.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                           {"Rendering/accumulatorTx_findExtents.frag"}});
+
+      extents_builders[1]->prependTemplate("Rendering/accumulatorTx_arrayValFunc.glsl");
+      materials.textureArrayExtents =
+          rsrc_mgr.createMaterial("Accum Extents Array", extents_builders);
+
+      auto stddev_builders =
+          shader_mgr_.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                           {"Rendering/accumulatorTx_findStdDev.frag"}});
+
+      stddev_builders[1]->prependTemplate("Rendering/accumulatorTx_arrayValFunc.glsl");
+      materials.textureArrayStdDev =
+          rsrc_mgr.createMaterial("Accum StdDev Array", stddev_builders);
+    }
   }
 
   // now initialize the query caches now that everything's been initialized
@@ -246,8 +284,8 @@ void GlobalRenderContext::clearGpuMemory() {
   compositor_.reset();
   gpu_data_map_.clear();
 
-  // clearing the hit-test cache here too because it doesn't make sense to hold on to that
-  // cache after all the above is cleared
+  // clearing the hit-test cache here too because it doesn't make sense to hold on to
+  // that cache after all the above is cleared
   query_result_cache_->clear();
 }
 void GlobalRenderContext::clearCpuMemory() {

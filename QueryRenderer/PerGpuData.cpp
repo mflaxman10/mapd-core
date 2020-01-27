@@ -57,7 +57,7 @@ void RootPerGpuData::resize(const uint32_t width,
   }
 
   if (accumTxPoolPtr) {
-    accumTxPoolPtr->resize(widthToUse, heightToUse);
+    accumTxPoolPtr->resizeTextures(widthToUse, heightToUse);
   }
 
   if (aaFramebufferPtr && (aaFramebufferPtr->getWidth() < widthToUse ||
@@ -104,8 +104,7 @@ QueryAccumTxPool& RootPerGpuData::getAccumTxPool(QueryRenderCompositor* composit
     accumTxPoolPtr = std::make_unique<QueryAccumTxPool>(msFramebufferPtr->getWidth(),
                                                         msFramebufferPtr->getHeight(),
                                                         getDeviceContext(),
-                                                        compositorPtr,
-                                                        _shaderMgr);
+                                                        compositorPtr);
   }
 
   return *accumTxPoolPtr;
@@ -226,6 +225,7 @@ void RootPerGpuData::_clearResources() {
   aaFramebufferPtr.reset();
   msFramebufferPtr.reset();
   queryResultBufferPtr.reset();
+  accumExtentsMaterialsPtr.reset();
 }
 
 GpuId BasePerGpuData::getGpuId() const {

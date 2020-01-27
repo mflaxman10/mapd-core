@@ -1,450 +1,267 @@
 #include "QueryRenderer/Rendering/QueryAccumTxPool.h"
 
-#include <limits>
-
-#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Enums.h"
-#include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/Resources/ResourceManager.h"
-#include "GfxDriver/ShaderCompiler/ShaderManager.h"
-#include "GfxDriver/Types.h"
+#include "GfxDriver/Resources/Texture2d.h"
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 #include "QueryRenderer/ResourceTracking.h"
-#include "Shared/scope.h"
-
-using namespace gl;
 
 namespace QueryRenderer {
 
-using ::GfxDriver::DeviceContext;
 using ::GfxDriver::PixelFormat;
 using ::GfxDriver::SamplerFilterMode;
 using ::GfxDriver::SamplerWrapMode;
-using ::GfxDriver::ShaderManager;
-using ::GfxDriver::ShaderStage;
 using ::GfxDriver::Texture2d;
-using ::GfxDriver::Texture2dArray;
 using ::GfxDriver::TextureSamplerState;
-using ::GfxDriver::GL::OpenGLContext;
-using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 
-bool QueryAccumTxPool::containerCmp(const AccumTxContainer* a,
-                                    const AccumTxContainer* b) {
-  return a->accumTxIdx < b->accumTxIdx;
+bool QueryAccumTxPool::containerCompare(const TextureContainer* a,
+                                        const TextureContainer* b) {
+  return a->accum_texture_index < b->accum_texture_index;
 }
 
-const uint32_t QueryAccumTxPool::maxTextures = 500;
+const int32_t QueryAccumTxPool::max_textures = 500;
 
-QueryAccumTxPool::QueryAccumTxPool(const size_t start_tx_width,
-                                   const size_t start_tx_height,
-                                   const DeviceContext& deviceContext,
-                                   QueryRenderCompositor* compositorPtr,
-                                   const ShaderManager& shaderMgr)
-    : _tx_width(start_tx_width)
-    , _tx_height(start_tx_height)
-    , _deviceContext(deviceContext)
-    , _rsrcMgr(OpenGLContext::getGLFromDevice(deviceContext)->getResourceManager())
-    , _compositorPtr(compositorPtr)
-    , _shaderMgr(shaderMgr)
-    , _inactiveAccumTxQueue(&QueryAccumTxPool::containerCmp) {}
+QueryAccumTxPool::QueryAccumTxPool(uint32_t start_tx_width,
+                                   uint32_t start_tx_height,
+                                   const GfxDriver::DeviceContext& device_context,
+                                   QueryRenderCompositor* compositor)
+    : tx_width_(start_tx_width)
+    , tx_height_(start_tx_height)
+    , device_context_(device_context)
+    , resource_mgr_(device_context.getResourceManager())
+    , compositor_(compositor)
+    , free_accum_tx_queue_(&QueryAccumTxPool::containerCompare) {}
 
 QueryAccumTxPool::~QueryAccumTxPool() {
-  if (_accumTxMap.size()) {
-    if (_compositorPtr) {
-      _compositorPtr->unregisterAllAccumulatorTextures();
+  if (accum_tx_map_.size()) {
+    if (compositor_) {
+      compositor_->unregisterAllAccumulatorTextures();
     }
   }
-  DeviceContext::ContextGuard ctx_guard(&_deviceContext, false);
-  for (auto& txContainer : _inactiveAccumTxQueue) {
-    _rsrcMgr.destroyTexture2d(txContainer->tx);
+  GfxDriver::DeviceContext::ContextGuard ctx_guard(&device_context_, false);
+  for (auto& tx_container : free_accum_tx_queue_) {
+    resource_mgr_.destroyTexture2d(tx_container->texture);
   }
-  for (auto& tx : _inactiveExtentTxQueue) {
-    _rsrcMgr.destroyTexture2d(tx);
+  for (auto& tx : free_extents_tx_queue_) {
+    resource_mgr_.destroyTexture2d(tx);
   }
-
-  extentsMaterial = nullptr;
-  stdDevMaterial = nullptr;
-  extentsArrMaterial = nullptr;
-  stdDevArrMaterial = nullptr;
 }
 
-void QueryAccumTxPool::_createTx(uint32_t width,
-                                 uint32_t height,
-                                 uint32_t idx,
-                                 uint32_t numTextures) {
-  RUNTIME_EX_ASSERT(_accumTxMap.size() < maxTextures,
+void QueryAccumTxPool::createAndRegisterAccumTexture(uint32_t width,
+                                                     uint32_t height,
+                                                     int32_t idx,
+                                                     int32_t num_textures) {
+  RUNTIME_EX_ASSERT(accum_tx_map_.size() < max_textures,
                     "Max number of accumulation textures in pool reached!");
-  auto txPtr =
-      _rsrcMgr.createTexture2d(ResourceTrackingString("QueryAccumTxPool Texture"),
-                               width,
-                               height,
-                               PixelFormat::kR32UI,
-                               1,
-                               TextureSamplerState(SamplerFilterMode::kNearest,
-                                                   SamplerFilterMode::kNearest,
-                                                   SamplerWrapMode::kClampEdge,
-                                                   SamplerWrapMode::kClampEdge));
-  auto txItr = _accumTxMap.emplace(new AccumTxContainer(txPtr, idx)).first;
-  _inactiveAccumTxQueue.insert(dynamic_cast<const AccumTxContainer*>(txItr->get()));
+  auto texture =
+      resource_mgr_.createTexture2d(ResourceTrackingString("QueryAccumTxPool Texture"),
+                                    width,
+                                    height,
+                                    PixelFormat::kR32UI,
+                                    1,
+                                    TextureSamplerState(SamplerFilterMode::kNearest,
+                                                        SamplerFilterMode::kNearest,
+                                                        SamplerWrapMode::kClampEdge,
+                                                        SamplerWrapMode::kClampEdge));
+  auto tx_container = std::make_unique<TextureContainer>(texture, idx);
+  CHECK(tx_container);
+  auto [map_itr, did_insert] =
+      accum_tx_map_.try_emplace(texture, std::move(tx_container));
+  CHECK(did_insert);
+  free_accum_tx_queue_.insert(map_itr->second.get());
 
-  if (_compositorPtr) {
-    _compositorPtr->registerAccumulatorTexture(txPtr, idx, numTextures);
+  if (compositor_) {
+    compositor_->registerAccumulatorTexture(texture, idx, num_textures);
   }
 }
 
-void QueryAccumTxPool::_initialize(const uint32_t numTextures) {
-  // NOTE: call of this function must lock the _poolMtx
-  auto itr = _inactiveAccumTxQueue.begin();
-  for (uint32_t i = 0; i < numTextures; ++i) {
-    while (itr != _inactiveAccumTxQueue.end() && (*itr)->accumTxIdx < i) {
-      itr++;
+void QueryAccumTxPool::initializeAccumTextures(const int32_t num_textures) {
+  // NOTE: call of this function must lock the pool_mutex_
+  auto free_itr = free_accum_tx_queue_.begin();
+  for (int32_t i = 0; i < num_textures; ++i) {
+    while (free_itr != free_accum_tx_queue_.end() &&
+           (*free_itr)->accum_texture_index < i) {
+      free_itr++;
     }
 
-    if (itr == _inactiveAccumTxQueue.end()) {
-      for (uint32_t j = i; j < numTextures; ++j) {
-        _createTx(_tx_width, _tx_height, j, numTextures);
+    if (free_itr == free_accum_tx_queue_.end()) {
+      for (int32_t j = i; j < num_textures; ++j) {
+        createAndRegisterAccumTexture(tx_width_, tx_height_, j, num_textures);
       }
       break;
-    } else if ((*itr)->accumTxIdx > i) {
-      _createTx(_tx_width, _tx_height, i, numTextures);
+    } else if ((*free_itr)->accum_texture_index > i) {
+      createAndRegisterAccumTexture(tx_width_, tx_height_, i, num_textures);
     } else {
-      itr++;
+      free_itr++;
     }
   }
 }
 
-void QueryAccumTxPool::_cleanupUnusedTxs() {
-  // NOTE: caller of this functino must lock _poolMtx
+void QueryAccumTxPool::cleanupUnusedAccumTextures() {
+  // NOTE: caller of this function must lock pool_mutex_
 
   // delete accumTxs that have been inactive for a while
   static const std::chrono::milliseconds maxAccumTxIdleTime =
       std::chrono::milliseconds(300000);  // 5 minutes
   std::chrono::milliseconds cutoffTime = getCurrentTimeMS() - maxAccumTxIdleTime;
 
-  auto itr = _inactiveAccumTxQueue.begin();
-  decltype(itr) nextitr;
-  while (itr != _inactiveAccumTxQueue.end()) {
-    if ((*itr)->lastUsedTime < cutoffTime) {
-      auto accumItr = _accumTxMap.find((*itr)->tx);
-      if (_compositorPtr) {
-        _compositorPtr->unregisterAccumulatorTexture((*itr)->tx, (*itr)->accumTxIdx);
+  auto free_itr = free_accum_tx_queue_.begin();
+  decltype(free_itr) nextitr;
+  while (free_itr != free_accum_tx_queue_.end()) {
+    if ((*free_itr)->last_used_time < cutoffTime) {
+      auto map_itr = accum_tx_map_.find((*free_itr)->texture);
+      if (compositor_) {
+        compositor_->unregisterAccumulatorTexture((*free_itr)->texture,
+                                                  (*free_itr)->accum_texture_index);
       }
-      _rsrcMgr.destroyTexture2d((*itr)->tx);
+      resource_mgr_.destroyTexture2d((*free_itr)->texture);
 
-      CHECK(accumItr != _accumTxMap.end());
-      _accumTxMap.erase(accumItr);
+      CHECK(map_itr != accum_tx_map_.end());
+      accum_tx_map_.erase(map_itr);
 
-      nextitr = itr;
+      nextitr = free_itr;
       nextitr++;
-      _inactiveAccumTxQueue.erase(itr);
-      itr = nextitr;
+      free_accum_tx_queue_.erase(free_itr);
+      free_itr = nextitr;
     } else {
-      itr++;
+      free_itr++;
     }
   }
 }
 
-Texture2d* QueryAccumTxPool::getInactiveAccumTx(uint32_t width, uint32_t height) {
-  std::lock_guard<std::mutex> pool_lock(_poolMtx);
+std::vector<Texture2d*> QueryAccumTxPool::acquireAccumTextures(uint32_t width,
+                                                               uint32_t height,
+                                                               int32_t num_textures) {
+  std::lock_guard<std::mutex> pool_lock(pool_mutex_);
 
-  CHECK_LE(width, _tx_width);
-  CHECK_LE(height, _tx_height);
+  CHECK_LE(width, tx_width_);
+  CHECK_LE(height, tx_height_);
 
-  Texture2d* rtn = nullptr;
+  std::vector<Texture2d*> textures(num_textures);
 
-  _initialize(1);
+  initializeAccumTextures(num_textures);
 
-  auto itr = _inactiveAccumTxQueue.begin();
-  CHECK(itr != _inactiveAccumTxQueue.end() && (*itr)->accumTxIdx == 0);
+  auto free_itr = free_accum_tx_queue_.begin();
 
-  rtn = (*itr)->tx;
-  _inactiveAccumTxQueue.erase(itr);
-
-  // What if the consumer of the texture resizes it outside of here?
-  // Should we check that here? Currently that isn't done, but what if
-  // the consumer does that?
-  CHECK_EQ(rtn->getWidth(), _tx_width);
-  CHECK_EQ(rtn->getHeight(), _tx_height);
-
-  // TODO(croot): clear the texture with the clear pbo before returning
-  rtn->clearRegion(0, 0, width, height, PixelFormat::kR32UI);
-
-  return rtn;
-}
-
-std::vector<Texture2d*> QueryAccumTxPool::getInactiveAccumTx(uint32_t width,
-                                                             uint32_t height,
-                                                             uint32_t numTextures) {
-  std::lock_guard<std::mutex> pool_lock(_poolMtx);
-
-  CHECK_LE(width, _tx_width);
-  CHECK_LE(height, _tx_height);
-
-  std::vector<Texture2d*> rtn(numTextures);
-
-  _initialize(numTextures);
-
-  Texture2d* txPtr = nullptr;
-  decltype(_inactiveAccumTxQueue)::iterator itr, nextitr;
-  itr = _inactiveAccumTxQueue.begin();
-
-  for (uint32_t i = 0; i < numTextures; ++i) {
-    while (itr != _inactiveAccumTxQueue.end() && (*itr)->accumTxIdx < i) {
-      itr++;
+  for (int32_t i = 0; i < num_textures; ++i) {
+    while (free_itr != free_accum_tx_queue_.end() &&
+           (*free_itr)->accum_texture_index < i) {
+      free_itr++;
     }
-    CHECK(itr != _inactiveAccumTxQueue.end() && (*itr)->accumTxIdx == i);
+    CHECK(free_itr != free_accum_tx_queue_.end() &&
+          (*free_itr)->accum_texture_index == i);
 
-    txPtr = (*itr)->tx;
+    auto* texture = (*free_itr)->texture;
 
-    nextitr = itr;
-    nextitr++;
-    _inactiveAccumTxQueue.erase(itr);
-    itr = nextitr;
+    auto next_free_itr = free_itr;
+    next_free_itr++;
+    free_accum_tx_queue_.erase(free_itr);
+    free_itr = next_free_itr;
 
     // What if the consumer of the texture resizes it outside of here?
     // Should we check that here? Currently that isn't done, but what if
     // the consumer does that?
-    CHECK_EQ(txPtr->getWidth(), _tx_width);
-    CHECK_EQ(txPtr->getHeight(), _tx_height);
+    CHECK_EQ(texture->getWidth(), tx_width_);
+    CHECK_EQ(texture->getHeight(), tx_height_);
 
     // TODO(croot): clear the texture before returning
-    txPtr->clearRegion(0, 0, width, height, PixelFormat::kR32UI);
+    texture->clearRegion(0, 0, width, height, PixelFormat::kR32UI);
 
-    rtn[i] = txPtr;
+    textures[i] = texture;
   }
 
-  return rtn;
+  return textures;
 }
 
-void QueryAccumTxPool::setAccumTxInactive(Texture2d* accumTx) {
-  std::lock_guard<std::mutex> pool_lock(_poolMtx);
+void QueryAccumTxPool::releaseAccumTextures(const std::vector<Texture2d*>& textures) {
+  std::lock_guard<std::mutex> pool_lock(pool_mutex_);
 
-  _cleanupUnusedTxs();
+  cleanupUnusedAccumTextures();
 
-  auto itr = _accumTxMap.find(accumTx);
-  CHECK(itr != _accumTxMap.end());
-
-  _accumTxMap.modify(itr, ChangeLastUsedTime());
-  _inactiveAccumTxQueue.insert(dynamic_cast<const AccumTxContainer*>(itr->get()));
-}
-
-void QueryAccumTxPool::setAccumTxInactive(const std::vector<Texture2d*>& txs) {
-  std::lock_guard<std::mutex> pool_lock(_poolMtx);
-
-  _cleanupUnusedTxs();
-
-  for (auto& accumTx : txs) {
-    auto itr = _accumTxMap.find(accumTx);
-    CHECK(itr != _accumTxMap.end());
-
-    _accumTxMap.modify(itr, ChangeLastUsedTime());
-    _inactiveAccumTxQueue.insert(dynamic_cast<const AccumTxContainer*>(itr->get()));
+  for (auto& accum_texture : textures) {
+    auto map_itr = accum_tx_map_.find(accum_texture);
+    CHECK(map_itr != accum_tx_map_.end());
+    auto* tx_container = map_itr->second.get();
+    tx_container->touch();
+    free_accum_tx_queue_.insert(tx_container);
   }
 }
 
-RenderAccumStats QueryAccumTxPool::_runExtentsPass(Texture2d* extentTx,
-                                                   const Texture2d* tx,
-                                                   const Texture2dArray* txArray,
-                                                   bool calcStdDev) {
-  auto glContext = OpenGLContext::getGLFromDevice(_deviceContext);
-  // flushing to make sure all commands from the previous passes are complete
-  // to ensure that the accumulation buffers are updated properly
-  glContext->flush();
-
-  ScopeGuard const unbind = [&] { glContext->bindMaterial(nullptr); };
-
-  static std::vector<uint32_t> initExtents({std::numeric_limits<uint32_t>::max(),
-                                            std::numeric_limits<uint32_t>::min(),
-                                            0,
-                                            0,
-                                            0,
-                                            0});
-
-  extentTx->setPixels(5, 1, PixelFormat::kR32UI, initExtents.data());
-
-  if (tx) {
-    RUNTIME_EX_ASSERT(extentsMaterial,
-                      "Extents shader must be defined for computing the extents of a "
-                      "non-composited buffer.");
-
-    glContext->bindMaterial(extentsMaterial.get());
-    extentsMaterial->setImageLoadStoreAttribute("inExtents", extentTx);
-    extentsMaterial->setSamplerAttribute("inTxPixelCounter", tx);
-  } else if (txArray) {
-    RUNTIME_EX_ASSERT(extentsArrMaterial,
-                      "Extents Array shader must be defined for computing the extents of "
-                      "a composited buffer.");
-
-    glContext->bindMaterial(extentsArrMaterial.get());
-    extentsArrMaterial->setImageLoadStoreAttribute("inExtents", extentTx);
-    extentsArrMaterial->setSamplerAttribute("inTxArrayPixelCounter", txArray);
-  }
-
-  glContext->drawFullscreenQuad();
-
-  glContext->bindMaterial(nullptr);
-
-  if (calcStdDev) {
-    // flushing to make sure all commands from the above extents pass complete
-    // as we're using the extents texture here.
-    glContext->flush();
-
-    if (tx) {
-      CHECK(stdDevMaterial);
-      RUNTIME_EX_ASSERT(stdDevMaterial,
-                        "StdDev shader must be defined for computing standard deviation "
-                        "of a non-composited buffer.");
-      glContext->bindMaterial(stdDevMaterial.get());
-      stdDevMaterial->setImageLoadStoreAttribute("inExtents", extentTx);
-      stdDevMaterial->setSamplerAttribute("inTxPixelCounter", tx);
-    } else if (txArray) {
-      CHECK(stdDevArrMaterial);
-      RUNTIME_EX_ASSERT(stdDevArrMaterial,
-                        "StdDev Array shader must be defined for computing standard "
-                        "deviation of a non-composited buffer.");
-      glContext->bindMaterial(stdDevArrMaterial.get());
-      stdDevArrMaterial->setImageLoadStoreAttribute("inExtents", extentTx);
-      stdDevArrMaterial->setSamplerAttribute("inTxArrayPixelCounter", txArray);
-    }
-
-    glContext->drawFullscreenQuad();
-
-    glContext->bindMaterial(nullptr);
-  }
-
-  std::array<unsigned int, 5> extents({0, 0, 0, 0, 0});
-  extentTx->getPixels(
-      5, 1, PixelFormat::kR32UI, extents.data(), sizeof(unsigned int) * extents.size());
-  RenderAccumStats stats(extents);
-
-#if 0
-  std::cerr << "CROOT - the extents - min: " << stats.min << ", max: " << stats.max << ", allCnt: " << stats.count
-            << ", numAccumPixels: " << stats.numpixels << ", mean: " << stats.avg << ", stdDev cnt: " << stats.sqdiffsum
-            << ", variance: " << stats.variance << ", std dev: " << stats.stddev << std::endl;
-#endif
-
-  return stats;
-}
-
-std::pair<Texture2d*, RenderAccumStats> QueryAccumTxPool::_getInactiveExtentsTxInternal(
-    const Texture2d* tx,
-    const Texture2dArray* txArray,
-    const bool calcStdDev) {
+Texture2d* QueryAccumTxPool::acquireExtentsTexture() {
   // NOTE: the pool mutex must be locked before calling this function
-  Texture2d* rtn = nullptr;
-  if (tx && !extentsMaterial) {
-    // TODO(scb): These can also just be stored as pre-baked spirv.
-    auto extents_builders =
-        _shaderMgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
-                                        {"Rendering/accumulatorTx_findExtents.frag"}});
+  Texture2d* texture = nullptr;
 
-    extents_builders[1]->prependTemplate("Rendering/accumulatorTx_singleValFunc.glsl");
-    extentsMaterial = _rsrcMgr.createMaterial("Accum Extents", extents_builders);
-
-    CHECK(!stdDevMaterial);
-    auto stddev_builders =
-        _shaderMgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
-                                        {"Rendering/accumulatorTx_findStdDev.frag"}});
-
-    stddev_builders[1]->prependTemplate("Rendering/accumulatorTx_singleValFunc.glsl");
-    stdDevMaterial = _rsrcMgr.createMaterial("Accum StdDev", stddev_builders);
-  } else if (txArray && !extentsArrMaterial) {
-    auto extents_builders =
-        _shaderMgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
-                                        {"Rendering/accumulatorTx_findExtents.frag"}});
-
-    extents_builders[1]->prependTemplate("Rendering/accumulatorTx_arrayValFunc.glsl");
-    extentsArrMaterial = _rsrcMgr.createMaterial("Accum Extents Array", extents_builders);
-
-    CHECK(!stdDevArrMaterial);
-    auto stddev_builders =
-        _shaderMgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
-                                        {"Rendering/accumulatorTx_findStdDev.frag"}});
-
-    stddev_builders[1]->prependTemplate("Rendering/accumulatorTx_arrayValFunc.glsl");
-    stdDevArrMaterial = _rsrcMgr.createMaterial("Accum StdDev Array", stddev_builders);
-  }
-
-  if (_inactiveExtentTxQueue.size() == 0) {
-    rtn = _rsrcMgr.createTexture2d(ResourceTrackingString("QueryAccumTxPool Extents"),
-                                   5,
-                                   1,
-                                   PixelFormat::kR32UI,
-                                   1,
-                                   TextureSamplerState(SamplerFilterMode::kNearest,
-                                                       SamplerFilterMode::kNearest,
-                                                       SamplerWrapMode::kClampEdge,
-                                                       SamplerWrapMode::kClampEdge));
-    _extentTxMap.emplace(new TxContainer(rtn));
+  if (free_extents_tx_queue_.size() == 0) {
+    texture =
+        resource_mgr_.createTexture2d(ResourceTrackingString("QueryAccumTxPool Extents"),
+                                      5,
+                                      1,
+                                      PixelFormat::kR32UI,
+                                      1,
+                                      TextureSamplerState(SamplerFilterMode::kNearest,
+                                                          SamplerFilterMode::kNearest,
+                                                          SamplerWrapMode::kClampEdge,
+                                                          SamplerWrapMode::kClampEdge));
+    auto tx_container = std::make_unique<TextureContainer>(texture, -1);
+    CHECK(tx_container);
+    CHECK(extent_tx_map_.try_emplace(texture, std::move(tx_container)).second);
   } else {
-    rtn = _inactiveExtentTxQueue.front();
-    _inactiveExtentTxQueue.pop_front();
+    texture = free_extents_tx_queue_.front();
+    free_extents_tx_queue_.pop_front();
   }
 
-  return std::make_pair(rtn, _runExtentsPass(rtn, tx, txArray, calcStdDev));
+  return texture;
 }
 
-std::pair<Texture2d*, RenderAccumStats> QueryAccumTxPool::runExtentsPass(
-    Texture2d* tx,
-    const bool calcStdDev) {
-  std::lock_guard<std::mutex> pool_lock(_poolMtx);
+void QueryAccumTxPool::releaseExtentsTexture(Texture2d* texture) {
+  std::lock_guard<std::mutex> pool_lock(pool_mutex_);
 
-  CHECK(_accumTxMap.find(tx) != _accumTxMap.end());
+  auto map_itr = extent_tx_map_.find(texture);
+  CHECK(map_itr != extent_tx_map_.end());
 
-  return _getInactiveExtentsTxInternal(tx, nullptr, calcStdDev);
-}
+  // Touch the texture and push to the back of the free list
+  map_itr->second->touch();
+  free_extents_tx_queue_.push_back(texture);
 
-std::pair<Texture2d*, RenderAccumStats> QueryAccumTxPool::runExtentsPass(
-    const Texture2dArray* txArray,
-    const bool calcStdDev) {
-  std::lock_guard<std::mutex> pool_lock(_poolMtx);
-
-  return _getInactiveExtentsTxInternal(nullptr, txArray, calcStdDev);
-}
-
-void QueryAccumTxPool::setExtentsTxInactive(Texture2d* tx) {
-  std::lock_guard<std::mutex> pool_lock(_poolMtx);
-
-  auto itr = _extentTxMap.find(tx);
-  CHECK(itr != _extentTxMap.end());
-
-  _extentTxMap.modify(itr, ChangeLastUsedTime());
-
-  // delete pbos that have been inactive for a while
+  // delete extents textures that have been unused for a while
   static const std::chrono::milliseconds maxIdleTime =
       std::chrono::milliseconds(300000);  // 5 minutes
   std::chrono::milliseconds cutoffTime = getCurrentTimeMS() - maxIdleTime;
 
-  while (_inactiveExtentTxQueue.begin() != _inactiveExtentTxQueue.end()) {
-    itr = _extentTxMap.find(_inactiveExtentTxQueue.front());
-    CHECK(itr != _extentTxMap.end());
+  // Traverse the free list, popping textures off the front and destroying them
+  // until we find the first non-expired texture
+  while (free_extents_tx_queue_.begin() != free_extents_tx_queue_.end()) {
+    map_itr = extent_tx_map_.find(free_extents_tx_queue_.front());
+    CHECK(map_itr != extent_tx_map_.end());
 
-    if ((*itr)->lastUsedTime >= cutoffTime) {
+    if (map_itr->second->last_used_time >= cutoffTime) {
       break;
     }
 
-    _extentTxMap.erase(itr);
-    _inactiveExtentTxQueue.pop_front();
-  }
+    resource_mgr_.destroyTexture2d(map_itr->second->texture);
 
-  _inactiveExtentTxQueue.push_back(tx);
+    extent_tx_map_.erase(map_itr);
+    free_extents_tx_queue_.pop_front();
+  }
 }
 
-void QueryAccumTxPool::resize(uint32_t width, uint32_t height) {
-  uint32_t myWidth, myHeight;
+void QueryAccumTxPool::resizeTextures(uint32_t width, uint32_t height) {
+  uint32_t my_width, my_height;
 
-  std::lock_guard<std::mutex> pool_lock(_poolMtx);
-  DeviceContext::ContextGuard ctx_guard(&_deviceContext, true);
+  std::lock_guard<std::mutex> pool_lock(pool_mutex_);
+  GfxDriver::DeviceContext::ContextGuard ctx_guard(&device_context_, true);
 
-  for (auto& item : _accumTxMap) {
-    myWidth = std::max(width, item->tx->getWidth());
-    myHeight = std::max(height, item->tx->getHeight());
+  for (auto& item : accum_tx_map_) {
+    auto* tex = item.first;
+    my_width = std::max(width, tex->getWidth());
+    my_height = std::max(height, tex->getHeight());
 
-    item->tx->resize(myWidth, myHeight);
+    tex->resize(my_width, my_height);
   }
-  _tx_width = width;
-  _tx_height = height;
+  tx_width_ = width;
+  tx_height_ = height;
 }
 
 }  // namespace QueryRenderer

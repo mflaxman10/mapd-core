@@ -1,5 +1,4 @@
-#ifndef QUERYRENDERER_PERGPUDATA_H_
-#define QUERYRENDERER_PERGPUDATA_H_
+#pragma once
 
 #include <boost/core/noncopyable.hpp>
 #include <boost/multi_index/ordered_index.hpp>
@@ -7,6 +6,7 @@
 #include <boost/multi_index/tag.hpp>
 #include <boost/multi_index_container.hpp>
 
+#include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Types.h"
 #include "QueryRenderer/Interop/QueryBuffer.h"
 #include "QueryRenderer/Interop/Types.h"
@@ -55,6 +55,13 @@ typedef std::unordered_map<std::string, TmpPolyBufferWkPtrs> TmpPolyBufferWkPtrM
 typedef std::unordered_map<std::string, TmpLineBufferWkPtrs> TmpLineBufferWkPtrMap;
 typedef std::unordered_map<std::string, RowsAndPolysPerRenderGroupUqPtr>
     TmpRowsAndPolysPerRenderGroupMap;
+
+struct AccumExtentsMaterials {
+  GfxDriver::MaterialUqPtr textureExtents;
+  GfxDriver::MaterialUqPtr textureArrayExtents;
+  GfxDriver::MaterialUqPtr textureStdDev;
+  GfxDriver::MaterialUqPtr textureArrayStdDev;
+};
 
 class RootPerGpuData : private boost::noncopyable {
  public:
@@ -110,6 +117,11 @@ class RootPerGpuData : private boost::noncopyable {
     return *indiboBufferPoolPtr;
   }
 
+  const AccumExtentsMaterials& getAccumExtentsMaterials() const {
+    CHECK(accumExtentsMaterialsPtr);
+    return *accumExtentsMaterialsPtr;
+  }
+
   QueryRenderSMAAPass* getSMAAPassPtr() const { return smaaPassPtr.get(); }
 
   TmpLineBufferWkPtrs* getTmpLineBuffersForDataTable(const std::string& data_table_name);
@@ -148,6 +160,8 @@ class RootPerGpuData : private boost::noncopyable {
   std::unique_ptr<QueryBufferPool<QueryResultShaderStorageBuffer>> ssboBufferPoolPtr;
   std::unique_ptr<QueryBufferPool<QueryResultIndirectVbo>> indvboBufferPoolPtr;
   std::unique_ptr<QueryBufferPool<QueryResultIndirectIbo>> indiboBufferPoolPtr;
+
+  std::unique_ptr<AccumExtentsMaterials> accumExtentsMaterialsPtr;
 
   // Support multi-layer rendering using buffer pool allocations by mapping the
   // data table name to the temporary buffer pointers and other data
@@ -216,5 +230,3 @@ class BasePerGpuData {
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_PERGPUDATA_H_

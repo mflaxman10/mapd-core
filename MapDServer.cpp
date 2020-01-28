@@ -1278,11 +1278,13 @@ boost::optional<int> MapDProgramOptions::parse_command_line(int argc,
     if (vm.count("cluster") || vm.count("string-servers")) {
       CHECK_NE(!!vm.count("cluster"), !!vm.count("string-servers"));
       boost::algorithm::trim_if(cluster_file, boost::is_any_of("\"'"));
-      auto all_nodes = LeafHostInfo::parseClusterConfig(cluster_file,
-                                                        connect_timeout,
-                                                        recv_timeout,
-                                                        send_timeout,
-                                                        mapd_parameters.ssl_cert_file);
+      auto all_nodes =
+          LeafHostInfo::parseClusterConfig(cluster_file,
+                                           connect_timeout,
+                                           recv_timeout,
+                                           send_timeout,
+                                           mapd_parameters.ssl_cert_file,
+                                           mapd_parameters.ssl_trust_ca_file);
       db_leaves = only_db_leaves(all_nodes);
       g_leaf_count = db_leaves.size();
       if (vm.count("cluster")) {

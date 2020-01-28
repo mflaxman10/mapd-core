@@ -19,13 +19,8 @@ StringDictionaryClient::StringDictionaryClient(const LeafHostInfo& server_host,
     , id_to_string_cache_(1000000)
     , dict_ref_(dict_ref)
     , with_timeout_(with_timeout) {
-  connMgr_ = mapd::make_shared<ThriftClientConnection>(server_host_.getHost(),
-                                                       server_host_.getPort(),
-                                                       ThriftConnectionType::BINARY_SSL,
-                                                       false,
-                                                       server_host_.getSSLCertFile(),
-                                                       "");
-  setupClient(false);
+  connMgr_ = std::make_shared<ThriftClientConnection>();
+  setupClient();
 }
 
 // We are using a duplicate structures TDictRef and DictRef. The reason for this choice is
@@ -35,86 +30,84 @@ StringDictionaryClient::StringDictionaryClient(const LeafHostInfo& server_host,
 
 void StringDictionaryClient::create(const DictRef dict_ref, const bool is_temp) {
   CHECK_EQ(-1, dict_ref_.dictId);
-  CHECK(getClient());
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  CHECK(client_);
   TDictRef ref;
   ref.dbId = dict_ref.dbId;
   ref.dictId = dict_ref.dictId;
   try {
-    getClient()->create(ref, is_temp);
+    client_->create(ref, is_temp);
     return;
   } catch (const TTransportException&) {
     setupClient();
   }
 
-  getClient()->create(ref, is_temp);
+  client_->create(ref, is_temp);
 }
 
 void StringDictionaryClient::drop(const DictRef dict_ref) {
   CHECK_EQ(-1, dict_ref_.dictId);
-  CHECK(getClient());
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  CHECK(client_);
   TDictRef ref;
   ref.dbId = dict_ref.dbId;
   ref.dictId = dict_ref.dictId;
   try {
-    getClient()->drop(ref);
+    client_->drop(ref);
     return;
   } catch (const TTransportException&) {
     setupClient();
   }
-  getClient()->drop(ref);
+  client_->drop(ref);
 }
 
 int32_t StringDictionaryClient::get(const std::string& str) {
-  CHECK(getClient());
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  CHECK(client_);
   TDictRef ref;
   ref.dbId = dict_ref_.dbId;
   ref.dictId = dict_ref_.dictId;
   try {
-    return getClient()->get(str, ref);
+    return client_->get(str, ref);
   } catch (const TTransportException&) {
     setupClient();
   }
-  return getClient()->get(str, ref);
+  return client_->get(str, ref);
 }
 
 void StringDictionaryClient::get_string(std::string& _return, const int32_t string_id) {
-  {
-    std::lock_guard<std::mutex> lock(client_mutex_);
-    const auto cached_result = id_to_string_cache_.get(string_id);
-    if (cached_result) {
-      _return = *cached_result;
-      return;
-    }
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  const auto cached_result = id_to_string_cache_.get(string_id);
+  if (cached_result) {
+    _return = *cached_result;
+    return;
   }
-  CHECK(getClient());
+  CHECK(client_);
   TDictRef ref;
   ref.dbId = dict_ref_.dbId;
   ref.dictId = dict_ref_.dictId;
   try {
-    getClient()->get_string(_return, string_id, ref);
-    {
-      std::lock_guard<std::mutex> lock(client_mutex_);
-
-      id_to_string_cache_.put(string_id, _return);
-    }
+    client_->get_string(_return, string_id, ref);
+    id_to_string_cache_.put(string_id, _return);
     return;
   } catch (const TTransportException&) {
     setupClient();
   }
-  getClient()->get_string(_return, string_id, ref);
+  client_->get_string(_return, string_id, ref);
 }
 
 int64_t StringDictionaryClient::storage_entry_count() {
-  CHECK(getClient());
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  CHECK(client_);
   TDictRef ref;
   ref.dbId = dict_ref_.dbId;
   ref.dictId = dict_ref_.dictId;
   try {
-    return getClient()->storage_entry_count(ref);
+    return client_->storage_entry_count(ref);
   } catch (const TTransportException&) {
     setupClient();
   }
-  return getClient()->storage_entry_count(ref);
+  return client_->storage_entry_count(ref);
 }
 
 std::vector<int32_t> StringDictionaryClient::get_like(const std::string& pattern,
@@ -122,74 +115,77 @@ std::vector<int32_t> StringDictionaryClient::get_like(const std::string& pattern
                                                       const bool is_simple,
                                                       const char escape,
                                                       const int64_t generation) {
-  CHECK(getClient());
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  CHECK(client_);
   std::string escape_str(1, escape);
   std::vector<int32_t> _return;
   TDictRef ref;
   ref.dbId = dict_ref_.dbId;
   ref.dictId = dict_ref_.dictId;
   try {
-    getClient()->get_like(
-        _return, pattern, icase, is_simple, escape_str, generation, ref);
+    client_->get_like(_return, pattern, icase, is_simple, escape_str, generation, ref);
     return _return;
   } catch (const TTransportException&) {
     setupClient();
   }
-  getClient()->get_like(_return, pattern, icase, is_simple, escape_str, generation, ref);
+  client_->get_like(_return, pattern, icase, is_simple, escape_str, generation, ref);
   return _return;
 }
 
 std::vector<int32_t> StringDictionaryClient::get_compare(const std::string& pattern,
                                                          const std::string& comp_operator,
                                                          const int64_t generation) {
-  CHECK(getClient());
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  CHECK(client_);
   std::vector<int32_t> _return;
   TDictRef ref;
   ref.dbId = dict_ref_.dbId;
   ref.dictId = dict_ref_.dictId;
   try {
-    getClient()->get_compare(_return, pattern, comp_operator, generation, ref);
+    client_->get_compare(_return, pattern, comp_operator, generation, ref);
     return _return;
   } catch (const TTransportException&) {
     setupClient();
   }
-  getClient()->get_compare(_return, pattern, comp_operator, generation, ref);
+  client_->get_compare(_return, pattern, comp_operator, generation, ref);
   return _return;
 }
 
 std::vector<int32_t> StringDictionaryClient::get_regexp_like(const std::string& pattern,
                                                              const char escape,
                                                              const int64_t generation) {
-  CHECK(getClient());
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  CHECK(client_);
   std::string escape_str(1, escape);
   std::vector<int32_t> _return;
   TDictRef ref;
   ref.dbId = dict_ref_.dbId;
   ref.dictId = dict_ref_.dictId;
   try {
-    getClient()->get_regexp_like(_return, pattern, escape_str, generation, ref);
+    client_->get_regexp_like(_return, pattern, escape_str, generation, ref);
     return _return;
   } catch (const TTransportException&) {
     setupClient();
   }
-  getClient()->get_regexp_like(_return, pattern, escape_str, generation, ref);
+  client_->get_regexp_like(_return, pattern, escape_str, generation, ref);
   return _return;
 }
 
 void StringDictionaryClient::get_or_add_bulk(std::vector<int32_t>& string_ids,
                                              const std::vector<std::string>& strings) {
-  CHECK(getClient());
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  CHECK(client_);
   string_ids.resize(strings.size());
   TDictRef ref;
   ref.dbId = dict_ref_.dbId;
   ref.dictId = dict_ref_.dictId;
   try {
-    getClient()->get_or_add_bulk(string_ids, strings, ref);
+    client_->get_or_add_bulk(string_ids, strings, ref);
     return;
   } catch (const TTransportException&) {
     setupClient();
   }
-  getClient()->get_or_add_bulk(string_ids, strings, ref);
+  client_->get_or_add_bulk(string_ids, strings, ref);
 }
 
 void StringDictionaryClient::get_or_add_bulk_array(
@@ -252,7 +248,8 @@ void StringDictionaryClient::translate_string_ids(std::vector<int32_t>& dest_ids
                                                   const DictRef source_dict_ref,
                                                   const int32_t dest_generation) {
   CHECK_EQ(-1, dict_ref_.dictId);
-  CHECK(getClient());
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  CHECK(client_);
   dest_ids.reserve(source_ids.size());
   TDictRef s_ref, d_ref;
   s_ref.dbId = source_dict_ref.dbId;
@@ -260,13 +257,12 @@ void StringDictionaryClient::translate_string_ids(std::vector<int32_t>& dest_ids
   d_ref.dbId = dest_dict_ref.dbId;
   d_ref.dictId = dest_dict_ref.dictId;
   try {
-    getClient()->translate_string_ids(
-        dest_ids, d_ref, source_ids, s_ref, dest_generation);
+    client_->translate_string_ids(dest_ids, d_ref, source_ids, s_ref, dest_generation);
     return;
   } catch (const TTransportException&) {
     setupClient();
   }
-  getClient()->translate_string_ids(dest_ids, d_ref, source_ids, s_ref, dest_generation);
+  client_->translate_string_ids(dest_ids, d_ref, source_ids, s_ref, dest_generation);
 }
 
 TDictStatus StringDictionaryClient::get_status() {
@@ -281,26 +277,22 @@ TDictStatus StringDictionaryClient::get_status() {
 }
 
 bool StringDictionaryClient::checkpoint() {
-  CHECK(getClient());
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  CHECK(client_);
   TDictRef ref;
   ref.dbId = dict_ref_.dbId;
   ref.dictId = dict_ref_.dictId;
   try {
-    return getClient()->checkpoint(ref);
+    return client_->checkpoint(ref);
   } catch (const TTransportException&) {
     setupClient();
   }
-  return getClient()->checkpoint(ref);
+  return client_->checkpoint(ref);
 }
 
-std::unique_ptr<RemoteStringDictionaryClient>::pointer
-StringDictionaryClient::getClient() {
-  setupClient(false);
-  if (with_timeout_) {
-    return client_with_timeout_.get();
-  } else {
-    return client_without_timeout_.get();
-  }
+RemoteStringDictionaryClient* StringDictionaryClient::getClient() const {
+  CHECK(client_);
+  return client_.get();
 }
 
 void StringDictionaryClient::update_leaf(const LeafHostInfo& new_host) {
@@ -310,25 +302,15 @@ void StringDictionaryClient::update_leaf(const LeafHostInfo& new_host) {
   }
 }
 
-void StringDictionaryClient::setupClient(bool force) {
-  if (!force) {
-    if (with_timeout_) {
-      if (client_with_timeout_) {
-        return;
-      }
-    } else if (client_without_timeout_) {
-      return;
-    }
-  }
-
+void StringDictionaryClient::setupClient() {
+  CHECK(connMgr_);
   auto transport = connMgr_->open_buffered_client_transport(server_host_.getHost(),
                                                             server_host_.getPort(),
-                                                            server_host_.getSSLCertFile(),
+                                                            server_host_.getCACertFile(),
                                                             with_timeout_,
                                                             sds_conn_timeout,
                                                             sds_recv_timeout,
                                                             sds_send_timeout);
-
   try {
     transport->open();
   } catch (const apache::thrift::TException& e) {
@@ -337,16 +319,7 @@ void StringDictionaryClient::setupClient(bool force) {
     throw apache::thrift::TException(err_msg + ": host " + server_host_.getHost() +
                                      ", port " + std::to_string(server_host_.getPort()));
   }
+
   const auto protocol = mapd::make_shared<TBinaryProtocol>(transport);
-
-  if (with_timeout_) {
-    client_with_timeout_ = std::make_unique<RemoteStringDictionaryClient>(protocol);
-  } else {
-    client_without_timeout_ = std::make_unique<RemoteStringDictionaryClient>(protocol);
-  }
+  client_.reset(new RemoteStringDictionaryClient(protocol));
 }
-
-thread_local std::unique_ptr<RemoteStringDictionaryClient>
-    StringDictionaryClient::client_with_timeout_ = nullptr;
-thread_local std::unique_ptr<RemoteStringDictionaryClient>
-    StringDictionaryClient::client_without_timeout_ = nullptr;

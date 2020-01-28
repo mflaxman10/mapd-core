@@ -178,7 +178,7 @@ std::unique_ptr<MapDClient> PersistentLeafClient::getClient() {
   const auto transport =
       connMgr_->open_buffered_client_transport(leaf_host_.getHost(),
                                                leaf_host_.getPort(),
-                                               leaf_host_.getSSLCertFile(),
+                                               leaf_host_.getCACertFile(),
                                                with_timeout_,
                                                leaf_host_.getConnectTimeout(),
                                                leaf_host_.getRecvTimeout(),

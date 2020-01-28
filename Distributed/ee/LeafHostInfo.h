@@ -62,6 +62,7 @@ class LeafHostInfo {
                         const unsigned connect_timeout = default_connect_timeout,
                         const unsigned recv_timeout = default_recv_timeout,
                         const unsigned send_timeout = default_send_timeout,
+                        const std::string& server_cert = "",
                         const std::string& ca_cert = "",
                         const std::string& nodeId = "")
       : host_(host)
@@ -70,7 +71,8 @@ class LeafHostInfo {
       , connect_timeout_(connect_timeout)
       , recv_timeout_(recv_timeout)
       , send_timeout_(send_timeout)
-      , ca_cert_(ca_cert)
+      , server_cert_(server_cert)
+      , ca_ref_cert_(ca_cert)
       , nodeId_(nodeId) {}
 
   const std::string& getHost() const { return host_; }
@@ -86,12 +88,14 @@ class LeafHostInfo {
   const unsigned getConnectTimeout() const { return connect_timeout_; }
   const unsigned getRecvTimeout() const { return recv_timeout_; }
   const unsigned getSendTimeout() const { return send_timeout_; }
-  const std::string& getSSLCertFile() const { return ca_cert_; }
+  const std::string& getSSLCertFile() const { return server_cert_; }
+  const std::string& getCACertFile() const { return ca_ref_cert_; }
 
   static std::vector<LeafHostInfo> parseClusterConfig(const std::string& file_pathconst,
                                                       unsigned connect_timeout,
                                                       const unsigned recv_timeout,
                                                       const unsigned send_timeout,
+                                                      const std::string& server_cert,
                                                       const std::string& ca_cert);
 
   std::string host_;
@@ -100,7 +104,8 @@ class LeafHostInfo {
   unsigned connect_timeout_;
   unsigned recv_timeout_;
   unsigned send_timeout_;
-  std::string ca_cert_;
+  std::string server_cert_;
+  std::string ca_ref_cert_;
   std::string nodeId_;
 };
 

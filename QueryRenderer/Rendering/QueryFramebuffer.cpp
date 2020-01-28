@@ -458,14 +458,13 @@ std::shared_ptr<uint8_t> QueryFramebuffer::readColorBuffer(uint32_t start_x,
   std::memset(raw_pixels, 0, width * height * 4);
 
   if (width_to_use > 0 && height_to_use > 0) {
-    auto gl_fbo = static_cast<GfxDriver::GL::GLFramebuffer*>(fbo_);
-    gl_fbo->readPixels(Framebuffer::Attachment::kColor0,
-                       start_x,
-                       start_y,
-                       width_to_use,
-                       height_to_use,
-                       PixelFormat::kRGBA8,
-                       raw_pixels);
+    fbo_->readPixels(Framebuffer::Attachment::kColor0,
+                     start_x,
+                     start_y,
+                     width_to_use,
+                     height_to_use,
+                     PixelFormat::kRGBA8,
+                     raw_pixels);
   }
 
   return pixels;
@@ -519,15 +518,14 @@ RowIdPtr QueryFramebuffer::readRowIdBuffer(const bool least_significant_bits,
     auto raw_pixels = pixels.get();
     std::memset(raw_pixels, 0, width * height * 4);
     if (width_to_use > 0 && height_to_use > 0) {
-      auto gl_fbo = static_cast<GfxDriver::GL::GLFramebuffer*>(fbo_);
-      gl_fbo->readPixels((least_significant_bits ? Framebuffer::Attachment::kColor1
-                                                 : Framebuffer::Attachment::kColor2),
-                         start_x,
-                         start_y,
-                         width_to_use,
-                         height_to_use,
-                         PixelFormat::kR32UI,
-                         raw_pixels);
+      fbo_->readPixels((least_significant_bits ? Framebuffer::Attachment::kColor1
+                                               : Framebuffer::Attachment::kColor2),
+                       start_x,
+                       start_y,
+                       width_to_use,
+                       height_to_use,
+                       PixelFormat::kR32UI,
+                       raw_pixels);
     }
   }
 
@@ -579,14 +577,13 @@ TableIdPtr QueryFramebuffer::readTableIdBuffer(uint32_t start_x,
   auto raw_pixels = pixels.get();
   std::memset(raw_pixels, 0, width * height * 4);
   if (width_to_use > 0 && height_to_use > 0) {
-    auto gl_fbo = static_cast<GfxDriver::GL::GLFramebuffer*>(fbo_);
-    gl_fbo->readPixels(Framebuffer::Attachment::kColor3,
-                       start_x,
-                       start_y,
-                       width_to_use,
-                       height_to_use,
-                       PixelFormat::kR32I,
-                       raw_pixels);
+    fbo_->readPixels(Framebuffer::Attachment::kColor3,
+                     start_x,
+                     start_y,
+                     width_to_use,
+                     height_to_use,
+                     PixelFormat::kR32I,
+                     raw_pixels);
   }
 
   return pixels;
@@ -648,20 +645,19 @@ std::shared_ptr<float> QueryFramebuffer::readDepthBuffer(uint32_t start_x,
   auto raw_pixels = pixels.get();
   std::memset(raw_pixels, 0, width * height * sizeof(float));
   if (width_to_use > 0 && height_to_use > 0) {
-    auto glFbo = static_cast<GfxDriver::GL::GLFramebuffer*>(fbo_);
-    glFbo->readPixels(Framebuffer::Attachment::kDepth,
-                      start_x,
-                      start_y,
-                      width_to_use,
-                      height_to_use,
-                      PixelFormat::kDepth32F,
-                      raw_pixels);
+    fbo_->readPixels(Framebuffer::Attachment::kDepth,
+                     start_x,
+                     start_y,
+                     width_to_use,
+                     height_to_use,
+                     PixelFormat::kDepth32F,
+                     raw_pixels);
   }
 
   return pixels;
 }
 
-void QueryFramebuffer::blitToFramebuffer(QueryFramebuffer& dst_fbo,
+void QueryFramebuffer::copyToFramebuffer(QueryFramebuffer& dst_fbo,
                                          const uint32_t start_x,
                                          const uint32_t start_y,
                                          const uint32_t width,
@@ -676,79 +672,77 @@ void QueryFramebuffer::blitToFramebuffer(QueryFramebuffer& dst_fbo,
 
   CHECK(my_width == dst_fbo.getWidth() && my_height == dst_fbo.getHeight());
 
-  auto gl_fbo = static_cast<GfxDriver::GL::GLFramebuffer*>(fbo_);
-
   if (do_color) {
-    gl_fbo->blitToFramebuffer(*(dst_fbo.getFramebuffer()),
-                              Framebuffer::Attachment::kColor0,
-                              start_x,
-                              start_y,
-                              width,
-                              height,
-                              Framebuffer::Attachment::kColor0,
-                              start_x,
-                              start_y,
-                              width,
-                              height,
-                              SamplerFilterMode::kNearest);
+    fbo_->copyToFramebuffer(*(dst_fbo.getFramebuffer()),
+                            Framebuffer::Attachment::kColor0,
+                            start_x,
+                            start_y,
+                            width,
+                            height,
+                            Framebuffer::Attachment::kColor0,
+                            start_x,
+                            start_y,
+                            width,
+                            height,
+                            SamplerFilterMode::kNearest);
   }
 
   if (do_hit_test_ && do_hit && dst_fbo.doHitTest()) {
-    gl_fbo->blitToFramebuffer(*(dst_fbo.getFramebuffer()),
-                              Framebuffer::Attachment::kColor1,
-                              start_x,
-                              start_y,
-                              width,
-                              height,
-                              Framebuffer::Attachment::kColor1,
-                              start_x,
-                              start_y,
-                              width,
-                              height,
-                              SamplerFilterMode::kNearest);
+    fbo_->copyToFramebuffer(*(dst_fbo.getFramebuffer()),
+                            Framebuffer::Attachment::kColor1,
+                            start_x,
+                            start_y,
+                            width,
+                            height,
+                            Framebuffer::Attachment::kColor1,
+                            start_x,
+                            start_y,
+                            width,
+                            height,
+                            SamplerFilterMode::kNearest);
 
     if (id1B_texture_) {
-      gl_fbo->blitToFramebuffer(*(dst_fbo.getFramebuffer()),
-                                Framebuffer::Attachment::kColor2,
-                                start_x,
-                                start_y,
-                                width,
-                                height,
-                                Framebuffer::Attachment::kColor2,
-                                start_x,
-                                start_y,
-                                width,
-                                height,
-                                SamplerFilterMode::kNearest);
-    }
-
-    gl_fbo->blitToFramebuffer(*(dst_fbo.getFramebuffer()),
-                              Framebuffer::Attachment::kColor3,
+      fbo_->copyToFramebuffer(*(dst_fbo.getFramebuffer()),
+                              Framebuffer::Attachment::kColor2,
                               start_x,
                               start_y,
                               width,
                               height,
-                              Framebuffer::Attachment::kColor3,
+                              Framebuffer::Attachment::kColor2,
                               start_x,
                               start_y,
                               width,
                               height,
                               SamplerFilterMode::kNearest);
+    }
+
+    fbo_->copyToFramebuffer(*(dst_fbo.getFramebuffer()),
+                            Framebuffer::Attachment::kColor3,
+                            start_x,
+                            start_y,
+                            width,
+                            height,
+                            Framebuffer::Attachment::kColor3,
+                            start_x,
+                            start_y,
+                            width,
+                            height,
+                            SamplerFilterMode::kNearest);
   }
 
   if (do_depth_test_ && do_depth && dst_fbo.doDepthTest()) {
-    gl_fbo->blitToFramebuffer(*(dst_fbo.getFramebuffer()),
-                              Framebuffer::Attachment::kDepth,
-                              start_x,
-                              start_y,
-                              width,
-                              height,
-                              Framebuffer::Attachment::kDepth,
-                              start_x,
-                              start_y,
-                              width,
-                              height,
-                              SamplerFilterMode::kNearest);
+    fbo_->copyToFramebuffer(*(dst_fbo.getFramebuffer()),
+                            Framebuffer::Attachment::kDepth,
+                            start_x,
+                            start_y,
+                            width,
+                            height,
+                            Framebuffer::Attachment::kDepth,
+                            start_x,
+                            start_y,
+                            width,
+                            height,
+                            SamplerFilterMode::kNearest);
   }
 }
 

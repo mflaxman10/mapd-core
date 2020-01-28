@@ -1110,7 +1110,7 @@ void EglQueryRenderCompositorImpl::postPassPerGpuCB(const DeviceContext& src_dev
     CUgraphicsResource id1A_cuda_resource, id1B_cuda_resource, id2_cuda_resource;
     if (num_samples > 1) {
       auto aaFbo = (*per_gpu_item)->getAntiAliasingFramebuffer();
-      framebuffer.blitToFramebuffer(*(aaFbo), 0, 0, width, height, false, true, false);
+      framebuffer.copyToFramebuffer(*(aaFbo), 0, 0, width, height, false, true, false);
       id1A_tex = aaFbo->getTexture2d(FboAttachment::ID1A);
       id1B_tex = aaFbo->getTexture2d(FboAttachment::ID1B);
       id2_tex = aaFbo->getTexture2d(FboAttachment::ID2);

@@ -196,7 +196,7 @@ void GLFramebuffer::readPixels(const Attachment attachment,
   }
 }
 
-void GLFramebuffer::blitToFramebuffer(Framebuffer& dst_fbo,
+void GLFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
                                       const Attachment src_attachment,
                                       const uint32_t src_x,
                                       const uint32_t src_y,

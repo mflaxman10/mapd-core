@@ -69,7 +69,7 @@ class QueryFramebuffer {
                                          int32_t width = -1,
                                          int32_t height = -1);
 
-  void blitToFramebuffer(QueryFramebuffer& dst_fbo,
+  void copyToFramebuffer(QueryFramebuffer& dst_fbo,
                          const uint32_t start_x,
                          const uint32_t start_y,
                          const uint32_t width,

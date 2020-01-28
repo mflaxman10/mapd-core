@@ -29,17 +29,15 @@ class GLFramebuffer : public Framebuffer {
   uint32_t getHeight() const final;
   uint32_t getNumSamples() const final;
 
-  // removed from abstract API
   void readPixels(const Attachment attachment,
                   const uint32_t start_x,
                   const uint32_t start_y,
                   const uint32_t width,
                   const uint32_t height,
                   const PixelFormat pixel_format,
-                  void* data);
+                  void* data) final;
 
-  // removed from abstract API
-  void blitToFramebuffer(Framebuffer& dst_fbo,
+  void copyToFramebuffer(Framebuffer& dst_fbo,
                          const Attachment src_attachment,
                          const uint32_t src_x,
                          const uint32_t src_y,
@@ -50,9 +48,9 @@ class GLFramebuffer : public Framebuffer {
                          const uint32_t dst_y,
                          const uint32_t dst_width,
                          const uint32_t dst_height,
-                         const SamplerFilterMode filter);
+                         const SamplerFilterMode filter) final;
 
-  // removed from abstract API
+  // GL only
   void copyPixelsToBoundPixelBuffer(const Attachment attachment,
                                     const uint32_t start_x,
                                     const uint32_t start_y,

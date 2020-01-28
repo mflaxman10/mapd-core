@@ -73,7 +73,7 @@ void write_debug_png_file(size_t width,
                           GpuId gpuId) {
   // CROOT test/debug code
   std::shared_ptr<unsigned char> pixels;
-  srcFbo->blitToFramebuffer(*outputFbo, 0, 0, width, height, true, false, false);
+  srcFbo->copyToFramebuffer(*outputFbo, 0, 0, width, height, true, false, false);
   pixels = outputFbo->readColorBuffer(0, 0, width, height);
   PngData png_data(width, height, pixels);
   png_data.writeToFile("render_" + std::to_string(index) + "_" + std::to_string(gpuId) +
@@ -326,7 +326,7 @@ QueryFramebuffer* QueryRenderer::runAntialiasingPass(const QueryRendererContext&
   // If multi-sampling (color), blit the single sample ID buffers into the target
   if (source_fbo.getNumSamples() > 1) {
     CHECK_EQ(output_fbo->getNumSamples(), 1u);
-    source_fbo.blitToFramebuffer(*output_fbo, 0, 0, width, height, false, true, false);
+    source_fbo.copyToFramebuffer(*output_fbo, 0, 0, width, height, false, true, false);
   }
   return output_fbo;
 }
@@ -422,7 +422,7 @@ auto render_raw_pass_complete_single(RootPerGpuData* perGpuData,
 
         if (doHitTest) {
           if (renderFbo->getNumSamples() > 1) {
-            renderFbo->blitToFramebuffer(*aaFbo, 0, 0, width, height, false);
+            renderFbo->copyToFramebuffer(*aaFbo, 0, 0, width, height, false);
             id_buffers = aaFbo->readIdBuffers(width, height);
             *finalIdFbo = aaFbo;
           } else {
@@ -443,7 +443,7 @@ auto render_raw_pass_complete_single(RootPerGpuData* perGpuData,
           // Multi-sampling on
 
           if (doHitTest) {
-            renderFbo->blitToFramebuffer(*aaFbo, 0, 0, width, height, false, true, false);
+            renderFbo->copyToFramebuffer(*aaFbo, 0, 0, width, height, false, true, false);
             id_buffers = aaFbo->readIdBuffers(width, height);
             *finalIdFbo = aaFbo;
           }
@@ -509,7 +509,7 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
         if (doHitTest) {
           if (comp_fbo->getNumSamples() > 1) {
             // BLIT the IDs to the single-sample AA FBO
-            comp_fbo->blitToFramebuffer(*aaFbo, 0, 0, width, height, false, true, false);
+            comp_fbo->copyToFramebuffer(*aaFbo, 0, 0, width, height, false, true, false);
             // and read them from there
             id_buffers = aaFbo->readIdBuffers(width, height);
           } else {
@@ -532,7 +532,7 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
 
           if (doHitTest) {
             // BLIT the single-sample IDs to the AA FBO
-            comp_fbo->blitToFramebuffer(*aaFbo, 0, 0, width, height, false, true, false);
+            comp_fbo->copyToFramebuffer(*aaFbo, 0, 0, width, height, false, true, false);
             // then read them
             id_buffers = aaFbo->readIdBuffers(width, height);
           }

@@ -32,6 +32,27 @@ class Framebuffer : public Resource {
   virtual uint32_t getHeight() const = 0;
   virtual uint32_t getNumSamples() const = 0;
 
+  virtual void readPixels(const Attachment attachment,
+                          const uint32_t start_x,
+                          const uint32_t start_y,
+                          const uint32_t width,
+                          const uint32_t height,
+                          const PixelFormat pixel_format,
+                          void* data) = 0;
+
+  virtual void copyToFramebuffer(Framebuffer& dst_fbo,
+                                 const Attachment src_attachment,
+                                 const uint32_t src_x,
+                                 const uint32_t src_y,
+                                 const uint32_t src_width,
+                                 const uint32_t src_height,
+                                 const Attachment dst_attachment,
+                                 const uint32_t dst_x,
+                                 const uint32_t dst_y,
+                                 const uint32_t dst_width,
+                                 const uint32_t dst_height,
+                                 const SamplerFilterMode filter) = 0;
+
   virtual void resize(const uint32_t width, const uint32_t height) = 0;
 
   virtual AttachmentManager& getAttachmentManager() const = 0;

@@ -77,7 +77,8 @@ llvm::Value* CodeGenerator::codegenCast(llvm::Value* operand_lv,
         return operand_lv;
       }
     }
-    if (operand_ti.is_integer() && operand_lv->getType()->isIntegerTy(8) && ti.is_boolean()) {
+    if (operand_ti.is_integer() && operand_lv->getType()->isIntegerTy(8) &&
+        ti.is_boolean()) {
       // cast int8 to boolean
       return codegenCastBetweenIntTypes(operand_lv, operand_ti, ti);
     }

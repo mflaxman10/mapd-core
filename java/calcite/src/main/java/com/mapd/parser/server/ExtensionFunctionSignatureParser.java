@@ -244,7 +244,7 @@ class ExtensionFunctionSignatureParser {
           final ExtensionFunction.ExtArgumentType targetType) {
     switch (targetType) {
       case Bool:
-          return ExtensionFunction.ExtArgumentType.PBool;
+        return ExtensionFunction.ExtArgumentType.PBool;
       case Int8:
         return ExtensionFunction.ExtArgumentType.PInt8;
       case Int16:

@@ -297,6 +297,8 @@ std::string to_string(const BufferType value) {
       return "INDIRECT_DRAW_INDEX";
     case BufferType::kShaderStorageBuffer:
       return "SHADER_STORAGE";
+    case BufferType::kCOUNT:
+      CHECK(false);
   }
   return "";
 }

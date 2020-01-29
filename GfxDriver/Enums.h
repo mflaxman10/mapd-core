@@ -102,7 +102,8 @@ enum class BufferType : uint8_t {
   kIndexBuffer,
   kIndirectDrawVertexBuffer,
   kIndirectDrawIndexBuffer,
-  kShaderStorageBuffer
+  kShaderStorageBuffer,
+  kCOUNT
 };
 
 enum class BufferAttrType : uint8_t {

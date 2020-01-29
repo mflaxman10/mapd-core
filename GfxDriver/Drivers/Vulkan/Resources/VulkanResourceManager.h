@@ -91,6 +91,11 @@ class VulkanResourceManager : public ResourceManager {
   MaterialUqPtr cloneMaterial(const Material& material_to_clone) const final {
     return nullptr;
   };
+
+  const Stats getStats() const {
+    Stats empty_stats = {};
+    return empty_stats;
+  };
 };
 
 }  // namespace GfxDriver

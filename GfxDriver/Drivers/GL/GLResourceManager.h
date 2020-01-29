@@ -97,6 +97,8 @@ class GLResourceManager : public ResourceManager {
                                ShaderManager::BuilderShPtrVector& builders) const final;
   MaterialUqPtr cloneMaterial(const Material& material_to_clone) const final;
 
+  const Stats getStats() const final;
+
   GLResourceManager() = delete;
   GLResourceManager(const GLResourceManager&) = delete;
   GLResourceManager& operator=(const GLResourceManager&) = delete;

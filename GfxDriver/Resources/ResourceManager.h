@@ -169,6 +169,27 @@ class ResourceManager {
 
   virtual MaterialUqPtr cloneMaterial(const Material& material_to_clone) const = 0;
 
+  //
+  // stats
+  //
+
+  struct Stats {
+    uint32_t num_shaders = 0U;
+    uint32_t num_framebuffers = 0U;
+    uint32_t num_primitive_assemblies = 0U;
+    uint32_t num_textures = 0U;
+    uint32_t num_texture_arrays = 0U;
+    uint32_t num_buffers[static_cast<uint32_t>(BufferType::kCOUNT)] = {};
+    uint64_t bytes_used_textures = 0ULL;
+    uint64_t bytes_used_buffers[static_cast<uint32_t>(BufferType::kCOUNT)] = {};
+
+    bool operator==(const Stats& rhs) const {
+      return memcmp(this, &rhs, sizeof(Stats)) == 0;
+    }
+  };
+
+  virtual const Stats getStats() const = 0;
+
  protected:
   //
   // base buffer

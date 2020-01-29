@@ -335,5 +335,50 @@ MaterialUqPtr GLResourceManager::cloneMaterial(const Material& material_to_clone
   return std::make_unique<GLMaterial>(device_ctx_, material_to_clone);
 }
 
+const GLResourceManager::Stats GLResourceManager::getStats() const {
+  Stats stats = {};
+  for (auto const& resource : resources_) {
+    switch (resource->getResourceType()) {
+      case ResourceType::kShader:
+        stats.num_shaders++;
+        break;
+      case ResourceType::kFramebuffer:
+        stats.num_framebuffers++;
+        break;
+      case ResourceType::kVertexArray:
+        stats.num_primitive_assemblies++;
+        break;
+      case ResourceType::kTexture2d: {
+        stats.num_textures++;
+        auto const texture = static_cast<GLTexture2d*>(resource.get());
+        stats.bytes_used_textures += texture->getWidth() * texture->getHeight() *
+                                     texture->getNumSamples() *
+                                     pixelFormatDataSize(texture->getPixelFormat());
+      } break;
+      case ResourceType::kTexture2dArray: {
+        stats.num_texture_arrays++;
+        auto const texture_array = static_cast<GLTexture2dArray*>(resource.get());
+        stats.bytes_used_textures +=
+            texture_array->getWidth() * texture_array->getHeight() *
+            texture_array->getDepth() * texture_array->getNumSamples() *
+            pixelFormatDataSize(texture_array->getPixelFormat());
+      } break;
+      case ResourceType::kVertexBuffer:
+      case ResourceType::kIndexBuffer:
+      case ResourceType::kUniformBuffer:
+      case ResourceType::kPixelBuffer:
+      case ResourceType::kIndirectDrawVertexBuffer:
+      case ResourceType::kIndirectDrawIndexBuffer:
+      case ResourceType::kShaderStorageBuffer: {
+        auto const buffer = static_cast<Buffer*>(resource.get());
+        auto const buffer_type_index = static_cast<int>(buffer->getType());
+        stats.num_buffers[buffer_type_index]++;
+        stats.bytes_used_buffers[buffer_type_index] += buffer->getNumBytes();
+      } break;
+    }
+  }
+  return stats;
+}
+
 }  // namespace GL
 }  // namespace GfxDriver

@@ -96,7 +96,6 @@ class StringDictionaryClient {
 
  private:
   void setupClient();
-  RemoteStringDictionaryClient* getClient() const;
 
   LeafHostInfo server_host_;
   LruCache<int32_t, std::string> id_to_string_cache_;

@@ -191,22 +191,24 @@ void StringDictionaryClient::get_or_add_bulk(std::vector<int32_t>& string_ids,
 void StringDictionaryClient::get_or_add_bulk_array(
     std::vector<std::vector<int32_t>>& string_array_ids,
     const std::vector<std::vector<std::string>>& strings_array) {
+  std::lock_guard<std::mutex> lock(client_mutex_);
   TDictRef ref;
   ref.dbId = dict_ref_.dbId;
   ref.dictId = dict_ref_.dictId;
   try {
-    getClient()->get_or_add_bulk_array(string_array_ids, strings_array, ref);
+    client_->get_or_add_bulk_array(string_array_ids, strings_array, ref);
     return;
   } catch (const TTransportException&) {
     setupClient();
   }
-  getClient()->get_or_add_bulk_array(string_array_ids, strings_array, ref);
+  client_->get_or_add_bulk_array(string_array_ids, strings_array, ref);
 }
 
 void StringDictionaryClient::populate_string_ids(std::vector<int32_t>& dest_ids,
                                                  const DictRef dest_dict_ref,
                                                  const std::vector<int32_t>& source_ids,
                                                  const DictRef source_dict_ref) {
+  std::lock_guard<std::mutex> lock(client_mutex_);
   dest_ids.reserve(source_ids.size());
   TDictRef s_ref, d_ref;
   s_ref.dbId = source_dict_ref.dbId;
@@ -214,12 +216,12 @@ void StringDictionaryClient::populate_string_ids(std::vector<int32_t>& dest_ids,
   d_ref.dbId = dest_dict_ref.dbId;
   d_ref.dictId = dest_dict_ref.dictId;
   try {
-    getClient()->populate_string_ids(dest_ids, d_ref, source_ids, s_ref);
+    client_->populate_string_ids(dest_ids, d_ref, source_ids, s_ref);
     return;
   } catch (const TTransportException&) {
     setupClient();
   }
-  getClient()->populate_string_ids(dest_ids, d_ref, source_ids, s_ref);
+  client_->populate_string_ids(dest_ids, d_ref, source_ids, s_ref);
 }
 
 void StringDictionaryClient::populate_string_array_ids(
@@ -227,6 +229,7 @@ void StringDictionaryClient::populate_string_array_ids(
     const DictRef dest_dict_ref,
     const std::vector<std::vector<int32_t>>& source_ids,
     const DictRef source_dict_ref) {
+  std::lock_guard<std::mutex> lock(client_mutex_);
   dest_ids.reserve(source_ids.size());
   TDictRef s_ref, d_ref;
   s_ref.dbId = source_dict_ref.dbId;
@@ -234,12 +237,12 @@ void StringDictionaryClient::populate_string_array_ids(
   d_ref.dbId = dest_dict_ref.dbId;
   d_ref.dictId = dest_dict_ref.dictId;
   try {
-    getClient()->populate_string_array_ids(dest_ids, d_ref, source_ids, s_ref);
+    client_->populate_string_array_ids(dest_ids, d_ref, source_ids, s_ref);
     return;
   } catch (const TTransportException&) {
     setupClient();
   }
-  getClient()->populate_string_array_ids(dest_ids, d_ref, source_ids, s_ref);
+  client_->populate_string_array_ids(dest_ids, d_ref, source_ids, s_ref);
 }
 
 void StringDictionaryClient::translate_string_ids(std::vector<int32_t>& dest_ids,
@@ -266,13 +269,14 @@ void StringDictionaryClient::translate_string_ids(std::vector<int32_t>& dest_ids
 }
 
 TDictStatus StringDictionaryClient::get_status() {
+  std::lock_guard<std::mutex> lock(client_mutex_);
   TDictStatus return_;
   try {
-    getClient()->get_status(return_);
+    client_->get_status(return_);
   } catch (const TTransportException&) {
     setupClient();
   }
-  getClient()->get_status(return_);
+  client_->get_status(return_);
   return return_;
 }
 
@@ -288,11 +292,6 @@ bool StringDictionaryClient::checkpoint() {
     setupClient();
   }
   return client_->checkpoint(ref);
-}
-
-RemoteStringDictionaryClient* StringDictionaryClient::getClient() const {
-  CHECK(client_);
-  return client_.get();
 }
 
 void StringDictionaryClient::update_leaf(const LeafHostInfo& new_host) {

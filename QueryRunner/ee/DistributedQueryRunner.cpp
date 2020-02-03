@@ -131,7 +131,8 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
                                                  {},
                                                  true,
                                                  false,
-                                                 false);
+                                                 false,
+                                                 true);
       auto executor = Executor::getExecutor(cat.getCurrentDB().dbId);
       const auto result = leaf_aggregator_->execute(
           executor.get(), *session_info_, query_ra.plan_result, eo);

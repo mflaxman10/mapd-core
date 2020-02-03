@@ -920,10 +920,12 @@ std::string MapDRenderHandler::Impl::parse_to_ra(const std::string& query_str,
                                                  RenderInfo& render_info) {
   auto query_state =
       mapd_handler_->create_query_state(render_info.getSessionInfoPtr(), query_str);
-  return mapd_handler_->parse_to_ra(query_state->createQueryStateProxy(),
-                                    query_str,
-                                    {},
-                                    boost::none,
-                                    mapd_parameters_,
-                                    &render_info);
+  return mapd_handler_
+      ->parse_to_ra(query_state->createQueryStateProxy(),
+                    query_str,
+                    {},
+                    boost::none,
+                    mapd_parameters_,
+                    &render_info)
+      .plan_result;
 }

@@ -193,8 +193,11 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         TableMap table_map;
         OptionalTableMap tableNames(table_map);
         auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
-        const auto query_ra = mapd_handler_->parse_to_ra(
-            query_state_proxy, query_str, {}, tableNames, mapd_parameters);
+        const auto query_ra =
+            mapd_handler_
+                ->parse_to_ra(
+                    query_state_proxy, query_str, {}, tableNames, mapd_parameters)
+                .plan_result;
 
         // UPDATE/DELETE needs to get a checkpoint lock as the first lock
         mapd_unique_lock<mapd_shared_mutex> chkptlLock;
@@ -239,8 +242,10 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
   if (pw.isCalcitePathPermissable()) {
     if (pw.isCalciteExplain()) {
       OptionalTableMap tableNames;
-      const auto query_ra = mapd_handler_->parse_to_ra(
-          query_state_proxy, query_str, {}, tableNames, mapd_parameters);
+      const auto query_ra =
+          mapd_handler_
+              ->parse_to_ra(query_state_proxy, query_str, {}, tableNames, mapd_parameters)
+              .plan_result;
       // return the ra as the result
       mapd_handler_->convert_explain(_return, ResultSet(query_ra), true);
       return;

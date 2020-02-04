@@ -5,6 +5,7 @@
 
 #ifdef HAVE_VULKAN
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 #endif
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/Material.h"
@@ -128,10 +129,26 @@ TYPED_TEST(TypedDeviceContextTest, GetDeviceProperties) {
 TEST_F(VulkanDeviceContextTest, GetVulkanDeviceContextProperties) {
   for (auto& dc : this->device_contexts_) {
     auto* vulkan_dc = dynamic_cast<VulkanDeviceContext*>(dc.get());
-    ASSERT_NE(vulkan_dc, nullptr);
+    ASSERT_NE(nullptr, vulkan_dc);
     // TODO: figure out how test against VK_NULL_HANDLE
-    EXPECT_NE(vulkan_dc->getHandle(), nullptr);
-    EXPECT_NE(vulkan_dc->getPhysicalDeviceHandle(), nullptr);
+    EXPECT_NE(nullptr, vulkan_dc->getHandle());
+    EXPECT_NE(nullptr, vulkan_dc->getPhysicalDeviceHandle());
+  }
+}
+
+TEST_F(VulkanDeviceContextTest, ExportVulkanMemoryTest) {
+  constexpr uint64_t mem_size = 1024 * 1024;
+  for (auto& dc : this->device_contexts_) {
+    auto* vulkan_dc = dynamic_cast<VulkanDeviceContext*>(dc.get());
+    ASSERT_NE(vulkan_dc, nullptr);
+
+    auto& memory_mgr = vulkan_dc->getMemoryManager();
+    std::shared_ptr<GfxDriver::DeviceMemoryMgr::Allocation> memory;
+    EXPECT_NO_THROW(memory = memory_mgr.allocExportable(mem_size));
+    ASSERT_NE(nullptr, memory);
+    EXPECT_EQ(mem_size, memory->size());
+    EXPECT_NO_THROW(memory_mgr.freeAllocation(std::move(memory)));
+    EXPECT_EQ(nullptr, memory);
   }
 }
 #endif

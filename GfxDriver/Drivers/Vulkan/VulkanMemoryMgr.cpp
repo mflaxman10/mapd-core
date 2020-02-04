@@ -1,18 +1,76 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 
+#include <fcntl.h>
+
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/RenderError.h"
 
+#define COUT_DEBUG 0
+#if COUT_DEBUG
+#include <iostream>
+#endif
+
 namespace GfxDriver {
 
-VulkanMemoryMgr::VulkanMemoryMgr(const VkPhysicalDevice vk_physical_device,
-                                 const VkDevice vk_device)
-    : vk_device_(vk_device), max_allocation_count_(0), total_allocation_count_(0) {
-  // const VkPhysicalDeviceProperties& dvc_props =
-  //     pDevice->getPhysicalDevice()->getProperties();
-  // max_allocation_count_ = dvc_props.limits.maxMemoryAllocationCount;
+static PFN_vkGetMemoryFdKHR fpGetMemoryFdKHR = nullptr;
 
-  vkGetPhysicalDeviceMemoryProperties(vk_physical_device, &mem_properties_);
+VkAllocation::VkAllocation(VkDevice device, uint64_t size, VkDeviceMemory handle)
+    : device_{device}, size_{size}, handle_{handle} {}
+
+VkAllocation::~VkAllocation() {}
+
+uint64_t VkAllocation::size() {
+  return size_;
+}
+int VkAllocation::exportHandle() {
+  int fd = 0;
+
+  VkMemoryGetFdInfoKHR vkMemoryGetFdInfoKHR = {};
+  vkMemoryGetFdInfoKHR.sType = VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR;
+  vkMemoryGetFdInfoKHR.pNext = NULL;
+  vkMemoryGetFdInfoKHR.memory = handle_;
+  vkMemoryGetFdInfoKHR.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT_KHR;
+
+  VkResult vkres = fpGetMemoryFdKHR(device_, &vkMemoryGetFdInfoKHR, &fd);
+  CHECK_VKRESULT(vkres, "Failed to export Vulkan memory handle.");
+
+  return fd;
+}
+
+VulkanMemoryMgr::VulkanMemoryMgr(const VulkanDeviceContext& device)
+    : device_{device}
+    , max_allocation_count_{0}
+    , total_allocation_count_{0}
+    , ext_mem_type_index_{0} {
+  vkGetPhysicalDeviceMemoryProperties(device_.getPhysicalDevice().getHandle(),
+                                      &mem_properties_);
+
+  fpGetMemoryFdKHR =
+      (PFN_vkGetMemoryFdKHR)vkGetDeviceProcAddr(device.getHandle(), "vkGetMemoryFdKHR");
+
+  RUNTIME_EX_ASSERT(fpGetMemoryFdKHR, "Failed to get function pointer vkGetMemoryFdKHR");
+
+  // Get the memory type to use for external memory allocations
+  VkBufferCreateInfo buffer_info{};
+  buffer_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+  buffer_info.size = 256;  // TODO(scb): can this be empty?
+  buffer_info.usage =
+      VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+  buffer_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+
+  auto const device_handle = device_.getHandle();
+  VkBuffer buffer = VK_NULL_HANDLE;
+  auto result = vkCreateBuffer(device_handle, &buffer_info, nullptr, &buffer);
+  CHECK_VKRESULT(result, "Creating temporary buffer to get memory type bits");
+
+  VkMemoryRequirements req;
+  vkGetBufferMemoryRequirements(device_handle, buffer, &req);
+  VkMemoryPropertyFlags props = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+  ext_mem_type_index_ = findProperties(req.memoryTypeBits, props);
+
+  if (buffer != VK_NULL_HANDLE) {
+    vkDestroyBuffer(device_handle, buffer, nullptr);
+  }
 }
 
 VulkanMemoryMgr::~VulkanMemoryMgr() {
@@ -28,7 +86,7 @@ VkResult VulkanMemoryMgr::alloc(const VkMemoryRequirements& req,
   RUNTIME_EX_ASSERT(total_allocation_count_ < max_allocation_count_,
                     "Unable to allocate device memory: Max allocation count reached!");
 
-  VkMemoryAllocateInfo alloc_info = {};
+  VkMemoryAllocateInfo alloc_info{};
   alloc_info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
   alloc_info.allocationSize = req.size;
   alloc_info.memoryTypeIndex = findProperties(req.memoryTypeBits, props);
@@ -40,13 +98,53 @@ VkResult VulkanMemoryMgr::alloc(const VkMemoryRequirements& req,
     alloc_info.pNext = &export_info;
   }
 
-  CHECK_VKRESULT(vkAllocateMemory(vk_device_, &alloc_info, nullptr, mem_handle),
+  CHECK_VKRESULT(vkAllocateMemory(device_.getHandle(), &alloc_info, nullptr, mem_handle),
                  "Error allocating device memory");
 
   allocation_map_.insert({*mem_handle, req.size});
   total_allocation_count_++;
 
   return VK_SUCCESS;
+}
+
+std::shared_ptr<DeviceMemoryMgr::Allocation> VulkanMemoryMgr::allocExportable(
+    uint64_t size) {
+  std::lock_guard<std::mutex> auto_lock(allocation_lock_);
+
+#if TEST_MEMORY_BUDGET_EXT
+  uint32_t heap_index = mem_properties_.memoryTypes[ext_mem_type_index_].heapIndex;
+  auto const memory_budget = device_.getPhysicalDevice().queryMemoryBudgetProperties();
+#if COUT_DEBUG
+  std::cout << "  Heap budget: " << memory_budget.heapBudget[heap_index]
+            << "  usage: " << memory_budget.heapUsage[heap_index] << std::endl;
+#endif
+#endif
+
+  VkDeviceMemory vk_mem;
+
+  VkMemoryAllocateInfo alloc_info{};
+  VkExportMemoryAllocateInfo export_info{};
+
+  alloc_info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+  alloc_info.allocationSize = size;
+  alloc_info.memoryTypeIndex = ext_mem_type_index_;
+  alloc_info.pNext = &export_info;
+
+  export_info.sType = VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO;
+  export_info.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
+
+  CHECK_VKRESULT(vkAllocateMemory(device_.getHandle(), &alloc_info, nullptr, &vk_mem),
+                 "Error allocating device memory");
+
+  allocation_map_.insert({vk_mem, size});
+  total_allocation_count_++;
+
+  return std::make_shared<VkAllocation>(device_.getHandle(), size, vk_mem);
+}
+void VulkanMemoryMgr::freeAllocation(
+    std::shared_ptr<DeviceMemoryMgr::Allocation> allocation) {
+  auto vkalloc = dynamic_cast<VkAllocation*>(allocation.get());
+  this->free(vkalloc->getHandle());
 }
 
 void VulkanMemoryMgr::free(VkDeviceMemory handle) {
@@ -56,8 +154,10 @@ void VulkanMemoryMgr::free(VkDeviceMemory handle) {
     if (it != allocation_map_.end()) {
       total_allocation_size_ -= it->second;
       total_allocation_count_--;
-      vkFreeMemory(vk_device_, handle, nullptr);
+      vkFreeMemory(device_.getHandle(), handle, nullptr);
       allocation_map_.erase(handle);
+    } else {
+      THROW_RUNTIME_EX("Failed to find allocation block in allocation map");
     }
   } else {
     // TODO(scb): check/throw?
@@ -66,18 +166,29 @@ void VulkanMemoryMgr::free(VkDeviceMemory handle) {
 }
 
 void VulkanMemoryMgr::freeAllAllocations() {
+#if COUT_DEBUG
+  std::cout << "freeing all vulkan allocations" << std::endl;
+#endif
   std::lock_guard<std::mutex> auto_lock(allocation_lock_);
   if (allocation_map_.empty()) {
+#if COUT_DEBUG
+    std::cout << "allocation map is empty" << std::endl;
+#endif
     return;
   }
 
   // We should never get here as owners of the allocated blocks should have already freed
   // them. If we get to this point something is likely leaking allocation blocks
-  LOG(WARNING) << "Vulkan memory manager has outstanding allocations on shutdown";
+  LOG(WARNING)
+      << "Vulkan memory manager has outstanding allocations on shutdown for device "
+      << device_.getGpuUUID();
   for (auto allocation : allocation_map_) {
     total_allocation_count_--;
     total_allocation_size_ -= allocation.second;
-    vkFreeMemory(vk_device_, allocation.first, nullptr);
+#if COUT_DEBUG
+    std::cout << "Freeing " << allocation.second << " bytes" << std::endl;
+#endif
+    vkFreeMemory(device_.getHandle(), allocation.first, nullptr);
   }
 
   // TODO: verify counts and sizes are zero!
@@ -100,7 +211,8 @@ uint32_t VulkanMemoryMgr::findProperties(uint32_t mem_type_bits_requirement,
     }
   }
 
-  THROW_RUNTIME_EX("Failed to find suitable device memory type.");
+  CHECK(false) << "Failed to find suitable device memory type on device "
+               << device_.getGpuUUID();
   return 0;
 }
 

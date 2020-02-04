@@ -76,6 +76,22 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
   findQueueFamilies();
 }
 
+#if TEST_MEMORY_BUDGET_EXT
+VkPhysicalDeviceMemoryBudgetPropertiesEXT
+VulkanPhysicalDevice::queryMemoryBudgetProperties() const {
+  VkPhysicalDeviceProperties2 props2{};
+  props2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+
+  VkPhysicalDeviceMemoryBudgetPropertiesEXT mem_budget{};
+  mem_budget.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
+  mem_budget.pNext = nullptr;
+  props2.pNext = &mem_budget;
+
+  vkGetPhysicalDeviceProperties2(vk_physical_device_, &props2);
+  return mem_budget;
+}
+#endif
+
 bool VulkanPhysicalDevice::supportsExtension(const std::string& extension_name) {
   if (!are_extensions_enumerated_) {
     queryExtensionSupport();

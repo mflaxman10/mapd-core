@@ -9,6 +9,8 @@
 #include "GfxDriver/Types.h"
 #include "Shared/uuid.h"
 
+#define TEST_MEMORY_BUDGET_EXT 0
+
 using CStrVector = std::vector<const char*>;
 
 namespace GfxDriver {
@@ -34,6 +36,10 @@ class VulkanPhysicalDevice : boost::noncopyable {
   const QueueFamilyIndices& getQueueFamilyIndices() const {
     return queue_family_indices_;
   }
+
+#if TEST_MEMORY_BUDGET_EXT
+  VkPhysicalDeviceMemoryBudgetPropertiesEXT queryMemoryBudgetProperties() const;
+#endif
 
   VkFormatProperties getFormatProperties(VkFormat format) const;
 

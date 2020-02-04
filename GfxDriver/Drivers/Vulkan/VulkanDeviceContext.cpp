@@ -53,8 +53,7 @@ void VulkanDeviceContext::createDevice(
   transfer_queue_.init(vk_device_, qf.transfer, 0);
 
   // create helper classes
-  memory_mgr_ =
-      std::make_unique<VulkanMemoryMgr>(physical_device_.getHandle(), vk_device_);
+  memory_mgr_ = std::make_unique<VulkanMemoryMgr>(*this);
 
   // populate DeviceLimits
   auto const& vk_limits = physical_device_.getLimits();

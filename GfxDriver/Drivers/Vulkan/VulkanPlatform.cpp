@@ -278,9 +278,11 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const omnisci::UUID uuid,
       required_features.pipelineStatisticsQuery = VK_TRUE;
     }
 
-    // TODO(scb): required extensions
-    CStrVector req_extensions;
-    device->createDevice(req_extensions, required_features);
+    CStrVector required_extensions{VK_KHR_EXTERNAL_MEMORY_EXTENSION_NAME,
+                                   VK_KHR_EXTERNAL_SEMAPHORE_EXTENSION_NAME,
+                                   VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME};
+
+    device->createDevice(required_extensions, required_features);
     return device;
   } else {
     // TODO(scb): We should provide a rich log entry for device mismatches

@@ -9,6 +9,8 @@
 
 namespace GfxDriver {
 
+class VulkanMemoryMgr;
+
 class VulkanDeviceContext : public DeviceContext {
  public:
   explicit VulkanDeviceContext(const BaseDriver& driver,
@@ -54,7 +56,7 @@ class VulkanDeviceContext : public DeviceContext {
   const VkPhysicalDevice getPhysicalDeviceHandle() const;
 
   // Support classes
-  const VulkanMemoryMgr& getMemoryManager() const { return *memory_mgr_; }
+  VulkanMemoryMgr& getMemoryManager() const { return *memory_mgr_; }
 
   // Command queues
   VulkanQueue& getGraphicsQueue() { return graphics_queue_; }

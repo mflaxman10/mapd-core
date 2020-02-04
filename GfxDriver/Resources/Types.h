@@ -2,7 +2,7 @@
 
 #include <memory>
 
-#include "GfxDriver/Enums.h"
+#include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Types.h"
 
 namespace GfxDriver {

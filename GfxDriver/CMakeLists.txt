@@ -4,7 +4,6 @@ set_property(CACHE GFXDRIVER_TYPE PROPERTY STRINGS "OpenGL" "Vulkan")
 set(GFXDRIVER_SOURCES
   DriverInstance.cpp
   DeviceContext.cpp
-  Enums.cpp
   TypeGLSL.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
@@ -12,6 +11,7 @@ list(APPEND GFXDRIVER_SOURCES
   Resources/Buffer.cpp
   Resources/BufferLayout.cpp
   Resources/BufferWrapper.cpp
+  Resources/Enums.cpp
   Resources/Framebuffer.cpp
   Resources/IndexBuffer.cpp
   Resources/IndirectDrawBuffer.cpp

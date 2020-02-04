@@ -3,8 +3,8 @@
 #include <unordered_map>
 #include <vector>
 
-#include "GfxDriver/Enums.h"
 #include "GfxDriver/RenderError.h"
+#include "GfxDriver/Resources/Enums.h"
 
 namespace GfxDriver {
 

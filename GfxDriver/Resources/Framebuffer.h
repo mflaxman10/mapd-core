@@ -3,7 +3,7 @@
 #include <map>
 #include <vector>
 
-#include "GfxDriver/Enums.h"
+#include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Resource.h"
 #include "GfxDriver/Types.h"
 

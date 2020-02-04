@@ -3,7 +3,7 @@
 #include <glbinding/gl/enum.h>
 #include <glbinding/gl/types.h>
 
-#include "GfxDriver/Enums.h"
+#include "GfxDriver/Resources/Enums.h"
 
 namespace GfxDriver {
 namespace GL {

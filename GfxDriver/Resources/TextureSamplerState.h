@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GfxDriver/Enums.h"
+#include "GfxDriver/Resources/Enums.h"
 
 namespace GfxDriver {
 

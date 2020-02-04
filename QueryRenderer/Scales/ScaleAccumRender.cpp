@@ -6,8 +6,8 @@
 #include <boost/algorithm/string/replace.hpp>
 
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
-#include "GfxDriver/Enums.h"
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Resources/Enums.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/PerGpuData.h"

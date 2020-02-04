@@ -1,4 +1,4 @@
-#include "GfxDriver/Enums.h"
+#include "GfxDriver/Resources/Enums.h"
 
 #include "GfxDriver/RenderError.h"
 #include "Shared/Logger.h"

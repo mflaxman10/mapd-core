@@ -1,7 +1,7 @@
 #include "QueryRenderer/QueryRenderManager.h"
 
 #include "GfxDriver/DriverInstance.h"
-#include "GfxDriver/Enums.h"
+#include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Cache/HitTestCacheResults.h"

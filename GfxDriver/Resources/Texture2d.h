@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GfxDriver/Enums.h"
+#include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Resource.h"
 #include "GfxDriver/Resources/TextureSamplerState.h"
 #include "GfxDriver/Types.h"

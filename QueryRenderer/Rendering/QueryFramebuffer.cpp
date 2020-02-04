@@ -4,7 +4,7 @@
 
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Drivers/GL/Resources/GLFramebuffer.h"
-#include "GfxDriver/Enums.h"
+#include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "QueryRenderer/Rendering/QueryIdMapPixelBuffer.h"
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"

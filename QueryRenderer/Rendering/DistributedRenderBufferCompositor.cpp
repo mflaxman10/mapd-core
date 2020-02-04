@@ -1,9 +1,9 @@
 #include "QueryRenderer/Rendering/DistributedRenderBufferCompositor.h"
 
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
-#include "GfxDriver/Enums.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Resources/BufferLayout.h"
+#include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/Types.h"

@@ -1,8 +1,8 @@
 #include "QueryRenderer/Rendering/QueryAccumTxPool.h"
 
 #include "GfxDriver/DeviceContext.h"
-#include "GfxDriver/Enums.h"
 #include "GfxDriver/RenderError.h"
+#include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/Texture2d.h"
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"

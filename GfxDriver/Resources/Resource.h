@@ -2,8 +2,8 @@
 
 #include <glbinding/gl/types.h>
 
-#include "GfxDriver/Enums.h"
 #include "GfxDriver/RenderError.h"
+#include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Types.h"
 #include "Shared/Logger.h"
 

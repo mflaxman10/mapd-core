@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include "GfxDriver/Types.h"
+#include "GfxDriver/Resources/Types.h"
 
 namespace GfxDriver {
 

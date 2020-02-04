@@ -1,11 +1,6 @@
-#include "Types.h"
-#include "MapDGL.h"
-#include "Resources/Enums.h"
-
-#include <glbinding/gl/functions.h>
+#include "GfxDriver/Resources/Types.h"
 
 namespace GfxDriver {
-
 namespace GL {
 
 std::string to_string(const UniqueResourceId& id) {
@@ -14,5 +9,4 @@ std::string to_string(const UniqueResourceId& id) {
 }
 
 }  // namespace GL
-
 }  // namespace GfxDriver

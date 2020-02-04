@@ -2,6 +2,7 @@
 
 #include "GfxDriver/Enums.h"
 #include "GfxDriver/Resources/Resource.h"
+#include "GfxDriver/Resources/TextureSamplerState.h"
 #include "GfxDriver/Types.h"
 
 namespace GfxDriver {

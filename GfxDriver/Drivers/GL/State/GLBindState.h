@@ -2,12 +2,13 @@
 
 #include <unordered_map>
 
-#include "GfxDriver/Drivers/GL/Resources/Enums.h"
 #include "GfxDriver/Drivers/GL/Resources/Types.h"
-#include "GfxDriver/Drivers/GL/Types.h"
+#include "GfxDriver/Resources/Types.h"
 
 namespace GfxDriver {
 namespace GL {
+
+class OpenGLContext;
 
 class GLBindState {
  public:

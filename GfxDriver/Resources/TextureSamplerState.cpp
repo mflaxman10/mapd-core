@@ -1,8 +1,4 @@
-#include "GfxDriver/Types.h"
-#include "GfxDriver/Enums.h"
-
-using ::GfxDriver::SamplerFilterMode;
-using ::GfxDriver::SamplerWrapMode;
+#include "GfxDriver/Resources/TextureSamplerState.h"
 
 namespace GfxDriver {
 
@@ -30,14 +26,4 @@ bool TextureSamplerState::operator!=(const TextureSamplerState& rhs) const {
   return !(operator==(rhs));
 }
 
-std::string to_string(const UniqueResourceId& value) {
-  return std::string("Device ") + std::to_string(value.first) +
-         std::string(", Resource ") + std::to_string(value.second);
-}
-
-}  // end namespace GfxDriver
-
-std::ostream& operator<<(std::ostream& os, const GfxDriver::UniqueResourceId& value) {
-  os << GfxDriver::to_string(value);
-  return os;
-}
+}  // namespace GfxDriver

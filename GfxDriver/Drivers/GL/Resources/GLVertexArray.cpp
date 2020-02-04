@@ -3,6 +3,7 @@
 #include <glbinding/gl/functions.h>
 
 #include "GfxDriver/Drivers/GL/GLResourceManager.h"
+#include "GfxDriver/Drivers/GL/MapDGL.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Drivers/GL/Resources/Utils.h"
 #include "GfxDriver/Pipeline/Material.h"

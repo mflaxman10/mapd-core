@@ -1,11 +1,11 @@
 #include "QueryRenderer/Marks/PointMark.h"
 
 #include <glbinding/gl/functions.h>
-
 #include <boost/algorithm/string/regex.hpp>
 #include <boost/algorithm/string/replace.hpp>
 
 #include "GfxDriver/Drivers/GL/GLProfiler.h"
+#include "GfxDriver/Drivers/GL/MapDGL.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"

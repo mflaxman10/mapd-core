@@ -5,7 +5,6 @@ set(GFXDRIVER_SOURCES
   DriverInstance.cpp
   DeviceContext.cpp
   Enums.cpp
-  Types.cpp
   TypeGLSL.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
@@ -22,6 +21,8 @@ list(APPEND GFXDRIVER_SOURCES
   Resources/ShaderBlockLayout.cpp
   Resources/Texture2d.cpp
   Resources/Texture2dArray.cpp
+  Resources/TextureSamplerState.cpp
+  Resources/Types.cpp
   Resources/VertexBuffer.cpp)
 
 list(APPEND GFXDRIVER_SOURCES

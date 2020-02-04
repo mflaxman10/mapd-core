@@ -4,7 +4,7 @@
 
 #include "GfxDriver/Enums.h"
 #include "GfxDriver/RenderError.h"
-#include "GfxDriver/Types.h"
+#include "GfxDriver/Resources/Types.h"
 #include "Shared/Logger.h"
 
 namespace GfxDriver {

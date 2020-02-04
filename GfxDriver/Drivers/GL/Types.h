@@ -2,9 +2,6 @@
 
 #include <memory>
 
-#include "GfxDriver/Drivers/GL/MapDGL.h"
-#include "GfxDriver/Types.h"
-
 namespace GfxDriver {
 namespace GL {
 

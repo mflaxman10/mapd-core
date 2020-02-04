@@ -4,6 +4,146 @@ using namespace gl;
 
 namespace GfxDriver {
 
+/*
+ * buffer attribute templated type explicit instantiations
+ */
+
+template <BufferAttrType dataType>
+struct BufferAttrTypeSelector {
+  using type = void;
+  static const int num_components = 1;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kUint> {
+  using type = unsigned int;
+  static const int num_components = 1;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec2ui> {
+  using type = unsigned int;
+  static const int num_components = 2;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec3ui> {
+  using type = unsigned int;
+  static const int num_components = 3;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec4ui> {
+  using type = unsigned int;
+  static const int num_components = 4;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kInt> {
+  using type = int;
+  static const int num_components = 1;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec2i> {
+  using type = int;
+  static const int num_components = 2;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec3i> {
+  using type = int;
+  static const int num_components = 3;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec4i> {
+  using type = int;
+  static const int num_components = 4;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kFloat> {
+  using type = float;
+  static const int num_components = 1;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec2f> {
+  using type = float;
+  static const int num_components = 2;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec3f> {
+  using type = float;
+  static const int num_components = 3;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec4f> {
+  using type = float;
+  static const int num_components = 4;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kDouble> {
+  using type = double;
+  static const int num_components = 1;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec2d> {
+  using type = double;
+  static const int num_components = 2;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec3d> {
+  using type = double;
+  static const int num_components = 3;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec4d> {
+  using type = double;
+  static const int num_components = 4;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kUint64> {
+  using type = uint64_t;
+  static const int num_components = 1;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec2ui64> {
+  using type = uint64_t;
+  static const int num_components = 2;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec3ui64> {
+  using type = uint64_t;
+  static const int num_components = 3;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec4ui64> {
+  using type = uint64_t;
+  static const int num_components = 4;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kInt64> {
+  using type = int64_t;
+  static const int num_components = 1;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec2i64> {
+  using type = int64_t;
+  static const int num_components = 2;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec3i64> {
+  using type = int64_t;
+  static const int num_components = 3;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kVec4i64> {
+  using type = int64_t;
+  static const int num_components = 4;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kMat3x2f> {
+  using type = float;
+  static const int num_components = 6;
+};
+template <>
+struct BufferAttrTypeSelector<BufferAttrType::kMat3x2d> {
+  using type = double;
+  static const int num_components = 6;
+};
+
 // all shader block layouts must be interleaved, but there are rules for
 // the stride/offset for each layout type, hence the reasoning for
 // a specific shader block layout.

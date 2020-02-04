@@ -2,6 +2,7 @@
 
 #include <glbinding/gl/functions.h>
 
+#include "GfxDriver/Drivers/GL/MapDGL.h"
 #include "GfxDriver/Drivers/GL/Resources/GLPixelBuffer2d.h"
 #include "GfxDriver/Drivers/GL/Resources/GLVertexArray.h"
 #include "GfxDriver/Resources/Buffer.h"

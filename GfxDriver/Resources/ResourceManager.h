@@ -3,15 +3,13 @@
 #include <string>
 #include <vector>
 
-#include "GfxDriver/ShaderCompiler/ShaderManager.h"
-#include "GfxDriver/ShaderCompiler/Types.h"
-#include "GfxDriver/Types.h"
-
-// retain these includes for member classes or enums
-// @TODO(se/scb) remove the need for this
 #include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/ResourcePtr.h"
+#include "GfxDriver/Resources/TextureSamplerState.h"
+#include "GfxDriver/Resources/Types.h"
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "GfxDriver/ShaderCompiler/Types.h"
 
 namespace GfxDriver {
 

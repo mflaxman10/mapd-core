@@ -9,6 +9,8 @@
 #include "GfxDriver/Types.h"
 #include "Shared/uuid.h"
 
+using CStrVector = std::vector<const char*>;
+
 namespace GfxDriver {
 
 struct QueueFamilyIndices {

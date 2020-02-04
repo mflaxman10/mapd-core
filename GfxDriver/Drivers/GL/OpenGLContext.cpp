@@ -10,6 +10,7 @@
 #include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/Drivers/GL/GLProfiler.h"
 #include "GfxDriver/Drivers/GL/GLResourceManager.h"
+#include "GfxDriver/Drivers/GL/MapDGL.h"
 #include "GfxDriver/Drivers/GL/Pipeline/GLMaterial.h"
 #include "GfxDriver/Drivers/GL/Resources/GLFramebuffer.h"
 #include "GfxDriver/Drivers/GL/Resources/GLVertexArray.h"

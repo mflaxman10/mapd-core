@@ -3,11 +3,11 @@
 #include <iterator>
 #include <regex>
 
+#include <glbinding/gl/functions.h>
 #include <boost/algorithm/string/find.hpp>
 
-#include <glbinding/gl/functions.h>
-
 #include "GfxDriver/Drivers/GL/GLProfiler.h"
+#include "GfxDriver/Drivers/GL/MapDGL.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Resources/ResourceManager.h"

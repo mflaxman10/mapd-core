@@ -2,6 +2,7 @@
 
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderResultProcessor.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/SQLSelectedTablesBuilder.h"
+#include "LockMgr/TableLockMgr.h"
 #include "QueryEngine/RelAlgDagBuilder.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryRenderer/QueryDataLayout.h"
@@ -207,6 +208,32 @@ ExecutionResult RenderQueryRunner::executeQuery(
       render_info.useCudaBuffers()) {
     render_info.setForceNonInSituData();
   }
+
+  // Grab table locks. render queries should only be SELECT queries, so only need read
+  // locks.
+  // TODO(croot): verify that there are no MODIFY nodes in the tree?
+  // A couple ways we could do this:
+  //  1) check the query ra for MODIFY nodes
+  //  2) check the std::map of table names from MapDHandler::parse_to_ra() that is
+  //     formatted for locking. If that map has a 'true' attached to any table name, that
+  //     means an inserted, updated, or deleted is attempted.
+  mapd_shared_lock<mapd_shared_mutex> executeReadLock(
+      *Lock_Namespace::LockMgr<mapd_shared_mutex, bool>::getMutex(
+          Lock_Namespace::ExecutorOuterLock, true));
+
+  std::vector<Lock_Namespace::TableLock> table_locks;
+  std::map<std::string, bool> table_lock_names;
+  std::transform(render_info.table_names.begin(),
+                 render_info.table_names.end(),
+                 std::inserter(table_lock_names, table_lock_names.end()),
+                 [](const std::string& table_name) {
+                   // false is used to indicate that it only needs a read lock, which all
+                   // render queries should have
+                   return std::make_pair(table_name, false);
+                 });
+  Lock_Namespace::TableLockMgr::getTableLocks(
+      session_info.getCatalog(), table_lock_names, table_locks);
+
   if (leaf_aggregator) {
     const auto agg_result = leaf_aggregator->execute(
         &executor, session_info, query_ra, execution_opts, &render_info);

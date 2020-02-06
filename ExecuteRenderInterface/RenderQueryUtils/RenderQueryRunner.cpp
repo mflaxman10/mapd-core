@@ -2,7 +2,7 @@
 
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderResultProcessor.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/SQLSelectedTablesBuilder.h"
-#include "LockMgr/TableLockMgr.h"
+#include "LockMgr/LockMgr.h"
 #include "QueryEngine/RelAlgDagBuilder.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryRenderer/QueryDataLayout.h"
@@ -221,18 +221,17 @@ ExecutionResult RenderQueryRunner::executeQuery(
       *Lock_Namespace::LockMgr<mapd_shared_mutex, bool>::getMutex(
           Lock_Namespace::ExecutorOuterLock, true));
 
-  std::vector<Lock_Namespace::TableLock> table_locks;
-  std::map<std::string, bool> table_lock_names;
-  std::transform(render_info.table_names.begin(),
-                 render_info.table_names.end(),
-                 std::inserter(table_lock_names, table_lock_names.end()),
-                 [](const std::string& table_name) {
-                   // false is used to indicate that it only needs a read lock, which all
-                   // render queries should have
-                   return std::make_pair(table_name, false);
-                 });
-  Lock_Namespace::TableLockMgr::getTableLocks(
-      session_info.getCatalog(), table_lock_names, table_locks);
+  const auto cat = session_info.get_catalog_ptr().get();
+  lockmgr::LockedTableDescriptors locks;
+  std::for_each(
+      render_info.table_names.begin(),
+      render_info.table_names.end(),
+      [&locks, &cat](const std::string& table_name) {
+        locks.emplace_back(
+            std::make_unique<lockmgr::TableSchemaLockContainer<lockmgr::ReadLock>>(
+                lockmgr::TableSchemaLockContainer<
+                    lockmgr::ReadLock>::acquireTableDescriptor(*cat, table_name)));
+      });
 
   if (leaf_aggregator) {
     const auto agg_result = leaf_aggregator->execute(

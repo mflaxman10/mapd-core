@@ -4,8 +4,6 @@
 
 #include "QueryEngine/RelAlgVisitor.h"
 
-using namespace Lock_Namespace;
-
 PendingExecutionClosure::PendingExecutionClosure(
     const int64_t id,
     std::unique_ptr<RelAlgExecutor> ra_executor,
@@ -222,60 +220,93 @@ PendingExecutionClosure* PendingExecutionClosure::getClosureById(const int64_t q
 }
 
 namespace {
-class RelAlgTableNameVisitor : public RelAlgVisitor<std::map<std::string, bool>> {
-  using TableNameModifyMap = std::map<std::string, bool>;
+// Returns a pair containing a set of tables which require a read lock, and a table of
+// tables requiring a write lock. Note that the two sets may not be disjoint, as modify
+// nodes typically have an underlying scan node. When taking locks, check the write lock
+// set first.
+class RelAlgTableNameVisitor
+    : public RelAlgVisitor<std::pair<std::set<std::string>, std::set<std::string>>> {
+  using TableNameModifyMap = std::pair<std::set<std::string>, std::set<std::string>>;
 
   TableNameModifyMap visitScan(const RelScan* scan_node) const override {
     auto td = scan_node->getTableDescriptor();
     if (td) {
-      return {{td->tableName, false}};
+      return std::make_pair(std::set<std::string>{td->tableName},
+                            std::set<std::string>{});
     }
-    return {};
+    return std::make_pair(std::set<std::string>{}, std::set<std::string>{});
+    ;
   }
 
   TableNameModifyMap visitModify(const RelModify* modify_node) const override {
     auto td = modify_node->getTableDescriptor();
     if (td) {
-      return {{td->tableName, true}};
+      return std::make_pair(std::set<std::string>{},
+                            std::set<std::string>{td->tableName});
     }
-    return {};
+    return std::make_pair(std::set<std::string>{}, std::set<std::string>{});
   }
 
  private:
   TableNameModifyMap aggregateResult(const TableNameModifyMap& aggregate,
                                      const TableNameModifyMap& next_result) const final {
     auto rtn_map = aggregate;
-    rtn_map.insert(next_result.begin(), next_result.end());
+    rtn_map.first.insert(next_result.first.begin(), next_result.first.end());
+    rtn_map.second.insert(next_result.second.begin(), next_result.second.end());
     return rtn_map;
   }
-  TableNameModifyMap defaultResult() const final { return {}; }
+  TableNameModifyMap defaultResult() const final {
+    return std::make_pair(std::set<std::string>{}, std::set<std::string>{});
+  }
 };
 }  // namespace
 
+// Distributed mode queries can execute over multiple thirft invocations. Hold the
+// distributed locks for the duration of the PendingExecutionClosure to ensure all query
+// steps have completed before releasing.
 PendingExecutionClosure::TableStepLocks::TableStepLocks(
     const RelAlgNode& ra_root,
     const Catalog_Namespace::Catalog& cat) {
-  using namespace Lock_Namespace;
-
-  //  UPDATE/DELETE needs to get a checkpoint lock as the first lock
-  auto table_names = RelAlgTableNameVisitor().visit(&ra_root);
-  for (const auto& table : table_names) {
-    if (table.second) {
-      checkpoint_lock_.reset(new mapd_unique_lock<mapd_shared_mutex>(
-          *LockMgr<mapd_shared_mutex, ChunkKey>::getMutex(LockType::CheckpointLock,
-                                                          ChunkKey())));
-      *checkpoint_lock_ = getTableLock<mapd_shared_mutex, mapd_unique_lock>(
-          cat, table.first, LockType::CheckpointLock);
-    }
-  }
-
-  // COPY_TO/SELECT: get read ExecutorOuterLock >> TableReadLock locks
-  //! these locks are semi-persistent! A query thru this path seems in 2+ phases using
-  // multiple Thrift requests between aggregator and leaf, so we need these locks
-  // span over multi phases till query result is released in execute_query_step!
   execute_read_lock_.reset(new mapd_shared_lock<mapd_shared_mutex>(
-      *LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true)));
-  Lock_Namespace::TableLockMgr::getTableLocks(cat, table_names, table_locks);
+      *Lock_Namespace::LockMgr<mapd_shared_mutex, bool>::getMutex(
+          Lock_Namespace::ExecutorOuterLock, true)));
+
+  // TODO(adb): Rework the visitor logic to ensure both sets are disjoint. Perhaps we can
+  // even take locking information from the aggregator.
+  auto [read_lock_tables, write_lock_tables] = RelAlgTableNameVisitor().visit(&ra_root);
+  std::vector<std::string> table_names;
+  table_names.insert(table_names.end(), read_lock_tables.begin(), read_lock_tables.end());
+  table_names.insert(
+      table_names.end(), write_lock_tables.begin(), write_lock_tables.end());
+  std::sort(table_names.begin(), table_names.end());
+
+  for (const auto& table : table_names) {
+    // Iterate through the combined, sorted table names. Since the read/write lock sets
+    // are not disjoint, erase a table from both sets after visiting it, so tables cannot
+    // be counted twice.
+    if (write_lock_tables.count(table)) {
+      table_locks_.emplace_back(
+          std::make_unique<lockmgr::TableSchemaLockContainer<lockmgr::WriteLock>>(
+              lockmgr::TableSchemaLockContainer<
+                  lockmgr::WriteLock>::acquireTableDescriptor(cat, table)));
+      table_locks_.emplace_back(
+          std::make_unique<lockmgr::TableDataLockContainer<lockmgr::WriteLock>>(
+              lockmgr::TableDataLockContainer<lockmgr::WriteLock>::acquire(
+                  cat.getDatabaseId(), (*table_locks_.back())())));
+    } else if (read_lock_tables.count(table)) {
+      CHECK(read_lock_tables.count(table));
+      table_locks_.emplace_back(
+          std::make_unique<lockmgr::TableSchemaLockContainer<lockmgr::ReadLock>>(
+              lockmgr::TableSchemaLockContainer<
+                  lockmgr::ReadLock>::acquireTableDescriptor(cat, table)));
+      table_locks_.emplace_back(
+          std::make_unique<lockmgr::TableDataLockContainer<lockmgr::ReadLock>>(
+              lockmgr::TableDataLockContainer<lockmgr::ReadLock>::acquire(
+                  cat.getDatabaseId(), (*table_locks_.back())())));
+    }
+    write_lock_tables.erase(table);
+    read_lock_tables.erase(table);
+  }
 }
 
 std::unordered_map<int64_t, std::unique_ptr<PendingExecutionClosure>>

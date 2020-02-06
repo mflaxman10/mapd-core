@@ -9,13 +9,11 @@
 #ifndef QUERYENGINE_PENDINGEXECUTIONCLOSURE_H
 #define QUERYENGINE_PENDINGEXECUTIONCLOSURE_H
 
-#include "RelAlgExecutor.h"
-
-#include <LockMgr/TableLockMgr.h>
-#include "LockMgr/LockMgr.h"
-
 #include <mutex>
 #include <unordered_map>
+
+#include "LockMgr/LockMgr.h"
+#include "QueryEngine/RelAlgExecutor.h"
 
 struct RelAlgExecutionOptions {
   CompilationOptions co;
@@ -83,10 +81,8 @@ class PendingExecutionClosure {
   // TableStepLocks are high-level locks taken before the executor lock during each query
   // step. These locks mimic the locking process in MapDHandler::sql_execute_impl
   struct TableStepLocks {
-    std::unique_ptr<mapd_unique_lock<mapd_shared_mutex>> checkpoint_lock_;
     std::unique_ptr<mapd_shared_lock<mapd_shared_mutex>> execute_read_lock_;
-
-    std::vector<Lock_Namespace::TableLock> table_locks;
+    lockmgr::LockedTableDescriptors table_locks_;
 
     TableStepLocks(const RelAlgNode& ra_root, const Catalog_Namespace::Catalog& cat);
   };

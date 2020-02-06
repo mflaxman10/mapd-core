@@ -190,30 +190,15 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           std::shared_ptr<Catalog_Namespace::SessionInfo const> const& session_ptr,
           const std::string& query_str,
           const ParserWrapper& pw) {
-        TableMap table_map;
-        OptionalTableMap tableNames(table_map);
         auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
-        const auto query_ra =
-            mapd_handler_
-                ->parse_to_ra(
-                    query_state_proxy, query_str, {}, tableNames, mapd_parameters)
-                .plan_result;
 
-        // UPDATE/DELETE needs to get a checkpoint lock as the first lock
-        mapd_unique_lock<mapd_shared_mutex> chkptlLock;
-        for (const auto& table : tableNames.value()) {
-          if (table.second) {
-            chkptlLock = getTableLock<mapd_shared_mutex, mapd_unique_lock>(
-                session_ptr->getCatalog(), table.first, LockType::CheckpointLock);
-          }
-        }
         // COPY_TO/SELECT: get read ExecutorOuterLock >> TableRead locks
         mapd_shared_lock<mapd_shared_mutex> executeReadLock(
             *LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true));
 
-        std::vector<Lock_Namespace::TableLock> table_locks;
-        TableLockMgr::getTableLocks(
-            session_ptr->getCatalog(), tableNames.value(), table_locks);
+        const auto [parse_result, locks] = mapd_handler_->parse_to_ra(
+            query_state_proxy, query_str, {}, true, mapd_parameters);
+        const auto query_ra = parse_result.plan_result;
 
         ExecutionOptions eo = {false,
                                mapd_handler_->allow_multifrag_,
@@ -241,11 +226,10 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
   auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
   if (pw.isCalcitePathPermissable()) {
     if (pw.isCalciteExplain()) {
-      OptionalTableMap tableNames;
       const auto query_ra =
           mapd_handler_
-              ->parse_to_ra(query_state_proxy, query_str, {}, tableNames, mapd_parameters)
-              .plan_result;
+              ->parse_to_ra(query_state_proxy, query_str, {}, false, mapd_parameters)
+              .first.plan_result;
       // return the ra as the result
       mapd_handler_->convert_explain(_return, ResultSet(query_ra), true);
       return;
@@ -383,10 +367,11 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           TInsertData dst_data;
           convert_to_distributed_insert_data(parent_session_info, insert_data, dst_data);
 
-          const TableDescriptor* td =
-              parent_session_info.getCatalog().getMetadataForTable(insert_data.tableId);
-          WriteLock table_lock = TableLockMgr::getWriteLockForTable(
-              parent_session_info.getCatalog(), td->tableName);
+          // TODO(adb/PS): Do we want a write lock here, or read lock + insert mutex?
+          const auto td_with_lock = lockmgr::
+              TableSchemaLockContainer<lockmgr::WriteLock>::acquireTableDescriptor(
+                  parent_session_info.getCatalog(), insert_data.tableId);
+          const auto td = td_with_lock();
 
           if (table_is_replicated(td)) {
             int leaf_count = mapd_handler_->leaf_aggregator_.leafCount();

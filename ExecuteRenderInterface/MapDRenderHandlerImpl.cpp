@@ -924,8 +924,8 @@ std::string MapDRenderHandler::Impl::parse_to_ra(const std::string& query_str,
       ->parse_to_ra(query_state->createQueryStateProxy(),
                     query_str,
                     {},
-                    boost::none,
+                    false,
                     mapd_parameters_,
                     &render_info)
-      .plan_result;
+      .first.plan_result;
 }

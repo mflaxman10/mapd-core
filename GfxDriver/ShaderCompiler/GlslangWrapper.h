@@ -11,7 +11,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace GfxDriver {
+namespace gfx {
 
 class GlslangIncluder : public glslang::TShader::Includer {
  public:
@@ -65,6 +65,6 @@ class GlslangWrapper {
   using TProgramUqPtr = std::unique_ptr<glslang::TProgram>;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // GFXDRIVER_SHADER_COMPILER_GLSLANG_WRAPPER_H_

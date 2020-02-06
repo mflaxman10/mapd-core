@@ -7,7 +7,7 @@
 
 #include "GfxDriver/DriverInstance.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 class EglPlatform;
@@ -58,4 +58,4 @@ class OpenGLDriver : public BaseDriver {
   std::unique_ptr<EglPlatform> platform_;
 };
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

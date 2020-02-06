@@ -6,7 +6,7 @@
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/Resources/Enums.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 // POD for API-agnostic reflection results for shaders created by a Builder
 // initially an instance of this will be in BuilderImpl::Cache
@@ -127,4 +127,4 @@ class ShaderReflection {
   void validateSet(int set);
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

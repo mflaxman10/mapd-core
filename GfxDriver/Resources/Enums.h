@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string>
 
-namespace GfxDriver {
+namespace gfx {
 /**
  * Resource Types
  **/
@@ -175,4 +175,4 @@ std::ostream& operator<<(std::ostream& os, const ShaderBlockStorageQualifierType
 std::ostream& operator<<(std::ostream& os, const IndexBufferDataType value);
 std::ostream& operator<<(std::ostream& os, const BufferType value);
 
-}  // namespace GfxDriver
+}  // namespace gfx

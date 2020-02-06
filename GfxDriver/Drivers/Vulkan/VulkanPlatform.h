@@ -9,7 +9,7 @@
 #include "GfxDriver/Types.h"
 #include "Shared/uuid.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class VulkanDriver;
 
@@ -66,4 +66,4 @@ class VulkanPlatform : boost::noncopyable {
   bool isDeviceSuitable(const VulkanPhysicalDevice& device) const;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

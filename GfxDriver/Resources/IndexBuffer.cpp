@@ -1,6 +1,6 @@
 #include "GfxDriver/Resources/IndexBuffer.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 IndexBuffer::IndexBuffer(resource_ptr<Buffer> buffer, IndexBufferDataType data_type)
     : BufferWrapper(std::move(buffer)), data_type_(data_type), num_items_(0) {}
@@ -68,4 +68,4 @@ void IndexBuffer::create(const std::vector<uint32_t>& indices) {
   num_items_ = indices.size();
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

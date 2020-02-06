@@ -2,7 +2,7 @@
 
 #include "Shared/Logger.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 BufferAttrType BaseTypeGLSL::baseType() const {
   switch (attr_type_) {
@@ -146,4 +146,4 @@ TypeGLSL<int64_t, 3>::TypeGLSL() : BaseTypeGLSL(BufferAttrType::kVec3i64) {}
 template <>
 TypeGLSL<int64_t, 4>::TypeGLSL() : BaseTypeGLSL(BufferAttrType::kVec4i64) {}
 
-}  // namespace GfxDriver
+}  // namespace gfx

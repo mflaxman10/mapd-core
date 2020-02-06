@@ -3,7 +3,7 @@
 #include "GfxDriver/RenderError.h"
 #include "Shared/Logger.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 std::string to_string(const ResourceType value) {
   switch (value) {
@@ -404,4 +404,4 @@ std::ostream& operator<<(std::ostream& os, const BufferType value) {
   return os;
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

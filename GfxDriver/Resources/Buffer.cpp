@@ -2,7 +2,7 @@
 
 #include "GfxDriver/RenderError.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 namespace {
 
@@ -38,4 +38,4 @@ Buffer::Buffer(const DeviceContext& device_ctx, BufferType buffer_type)
 
 Buffer::~Buffer() {}
 
-}  // namespace GfxDriver
+}  // namespace gfx

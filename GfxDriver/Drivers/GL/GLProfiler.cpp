@@ -12,7 +12,7 @@
 
 using namespace gl;
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 GLTimerQuery::GLTimerQuery() {
@@ -554,4 +554,4 @@ void GLProfiler::saveXMLSpreadsheet(const std::string& filename) const {
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

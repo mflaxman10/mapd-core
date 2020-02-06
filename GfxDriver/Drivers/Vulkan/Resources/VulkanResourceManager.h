@@ -4,7 +4,7 @@
 
 #include "GfxDriver/Pipeline/Material.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class VulkanResourceManager : public ResourceManager {
  public:
@@ -101,4 +101,4 @@ class VulkanResourceManager : public ResourceManager {
   };
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

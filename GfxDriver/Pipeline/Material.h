@@ -7,7 +7,7 @@
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderReflection.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class Material {
  public:
@@ -100,4 +100,4 @@ template <>
 void Material::setUniformAttribute<float, 6>(const std::string& attr_name,
                                              const std::array<float, 6>& attr_value);
 
-};  // namespace GfxDriver
+};  // namespace gfx

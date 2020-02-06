@@ -5,7 +5,7 @@
 #include "GfxDriver/Resources/BufferWrapper.h"
 #include "GfxDriver/Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class LayoutBuffer : public BufferWrapper {
  public:
@@ -31,4 +31,4 @@ class LayoutBuffer : public BufferWrapper {
   std::unique_ptr<LayoutManager> layout_mgr_;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

@@ -5,7 +5,7 @@
 #include "GfxDriver/Types.h"
 #include "Shared/ShapeDrawData.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class BufferWrapper {
  public:
@@ -36,4 +36,4 @@ class BufferWrapper {
   friend ResourceManager;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

@@ -2,7 +2,7 @@
 
 using namespace gl;
 
-namespace GfxDriver {
+namespace gfx {
 
 /*
  * buffer attribute templated type explicit instantiations
@@ -454,4 +454,4 @@ void ShaderBlockLayout::bindToShader(BindAttributeLambda bind_attribute,
       "block.")
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

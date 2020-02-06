@@ -4,7 +4,7 @@
 #include "ColorUnion.h"
 #include "Shared/Logger.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 // const details::ConvertToRGBAChannel ColorRGBA::rgbaChannelConverter =
 // details::ConvertToRGBAChannel();
@@ -271,4 +271,4 @@ void ColorRGBA::initFromNonFunc(const std::string& colorStr,
                    "\"");
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

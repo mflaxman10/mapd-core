@@ -4,7 +4,7 @@
 #include "GfxDriver/Resources/Resource.h"
 #include "GfxDriver/Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class Buffer : public Resource {
  public:
@@ -31,4 +31,4 @@ class Buffer : public Resource {
   ResourceHandle resource_handle_;
 };
 
-};  // namespace GfxDriver
+};  // namespace gfx

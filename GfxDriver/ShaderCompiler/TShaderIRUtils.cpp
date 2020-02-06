@@ -15,7 +15,7 @@
 #include <iostream>
 #endif
 
-namespace GfxDriver {
+namespace gfx {
 
 namespace {
 
@@ -163,4 +163,4 @@ void rebind_tshader_function_calls(glslang::TShader& shader,
   intermediate->addProcess("rebind_function_calls");
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

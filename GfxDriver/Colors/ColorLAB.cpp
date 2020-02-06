@@ -2,7 +2,7 @@
 #include "ColorInitializer.h"
 #include "ColorUnion.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 static const std::string regexStrAllFloat = "([-+]?\\d*\\.?\\d*)";
 static const std::string regexStr0to1 = "(0(?:\\.\\d*)?|1(?:\\.0*)?)";
@@ -52,4 +52,4 @@ void ColorLAB::initFromFuncArgs(const std::smatch& argMatch) {
   set(l, a, b, opacity);
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

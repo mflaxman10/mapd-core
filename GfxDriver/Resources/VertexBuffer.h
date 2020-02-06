@@ -3,7 +3,7 @@
 #include "GfxDriver/Pipeline/PrimitiveAssemblyDependency.h"
 #include "GfxDriver/Resources/LayoutBuffer.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class VertexBuffer : public PrimitiveAssemblyDependency, public LayoutBuffer {
  public:
@@ -22,4 +22,4 @@ class VertexBuffer : public PrimitiveAssemblyDependency, public LayoutBuffer {
   void markDirty() final { markPrimitiveAssembliesDirty(); }
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

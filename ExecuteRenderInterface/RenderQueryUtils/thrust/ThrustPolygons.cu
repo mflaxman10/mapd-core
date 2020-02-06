@@ -483,7 +483,7 @@ struct BuildPerRowDataFunctor {
     // also need to implement the rowid/projection-query logic... how?
     for (uint32_t i = 0; i < _per_row_buffer_num_cols; i++) {
       switch (_pd_per_row_buffer_col_types[i]) {
-        case (uint32_t)::GfxDriver::BufferAttrType::kInt: {
+        case (uint32_t)::gfx::BufferAttrType::kInt: {
           // cast to int32
           int64_t* p_row_value_int64 = p_row_values + _pd_per_row_buffer_col_idxs[i];
           int32_t* p_output_int32 = reinterpret_cast<int32_t*>(
@@ -491,7 +491,7 @@ struct BuildPerRowDataFunctor {
           *p_output_int32 = (int32_t)(*p_row_value_int64);
           break;
         }
-        case (uint32_t)::GfxDriver::BufferAttrType::kUint: {
+        case (uint32_t)::gfx::BufferAttrType::kUint: {
           // cast to uint32
           uint64_t* p_row_value_uint64 =
               reinterpret_cast<uint64_t*>(p_row_values + _pd_per_row_buffer_col_idxs[i]);
@@ -500,7 +500,7 @@ struct BuildPerRowDataFunctor {
           *p_output_uint32 = (uint32_t)(*p_row_value_uint64);
           break;
         }
-        case (uint32_t)::GfxDriver::BufferAttrType::kInt64: {
+        case (uint32_t)::gfx::BufferAttrType::kInt64: {
           // copy int64
           int64_t* p_row_value_int64 = p_row_values + _pd_per_row_buffer_col_idxs[i];
           int64_t* p_output_int64 = reinterpret_cast<int64_t*>(
@@ -508,7 +508,7 @@ struct BuildPerRowDataFunctor {
           *p_output_int64 = *p_row_value_int64;
           break;
         }
-        case (uint32_t)::GfxDriver::BufferAttrType::kUint64: {
+        case (uint32_t)::gfx::BufferAttrType::kUint64: {
           // copy uint64
           uint64_t* p_row_value_uint64 =
               reinterpret_cast<uint64_t*>(p_row_values + _pd_per_row_buffer_col_idxs[i]);
@@ -517,7 +517,7 @@ struct BuildPerRowDataFunctor {
           *p_output_uint64 = *p_row_value_uint64;
           break;
         }
-        case (uint32_t)::GfxDriver::BufferAttrType::kFloat: {
+        case (uint32_t)::gfx::BufferAttrType::kFloat: {
           // cast double to float
           double* p_row_value_double =
               reinterpret_cast<double*>(p_row_values + _pd_per_row_buffer_col_idxs[i]);
@@ -526,7 +526,7 @@ struct BuildPerRowDataFunctor {
           *p_output_float = (float)(*p_row_value_double);
           break;
         }
-        case (uint32_t)::GfxDriver::BufferAttrType::kDouble: {
+        case (uint32_t)::gfx::BufferAttrType::kDouble: {
           // copy double
           double* p_row_value_double =
               reinterpret_cast<double*>(p_row_values + _pd_per_row_buffer_col_idxs[i]);
@@ -555,7 +555,7 @@ void run_thrust_stage_checked(const std::string& stage_name,
     std::stringstream ss;
     ss << "In-Situ Polys Thrust Memory Error in " << stage_name << ": " << e.what()
        << " (row count = " << row_count << ")";
-    throw GfxDriver::OutOfGpuMemoryError(ss.str());
+    throw gfx::OutOfGpuMemoryError(ss.str());
   } catch (::thrust::system_error& e) {
     if (fail_lambda) {
       fail_lambda();
@@ -773,7 +773,7 @@ void PolygonDataConverter::ConvertStage2(
     const EncodingType coords_encoding,
     const std::vector<uint32_t> per_row_data_buffer_col_idxs,
     const std::vector<uint32_t> per_row_data_buffer_col_offsets,
-    const std::vector<::GfxDriver::BufferAttrType> per_row_data_buffer_col_types,
+    const std::vector<::gfx::BufferAttrType> per_row_data_buffer_col_types,
     uint32_t per_row_data_buffer_stride,
     const ::QueryRenderer::PolyCudaHandles& cuda_handles,
     std::vector<uint32_t>& active_render_groups,

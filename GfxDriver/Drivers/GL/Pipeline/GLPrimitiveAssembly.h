@@ -4,7 +4,7 @@
 #include "GfxDriver/Pipeline/PrimitiveAssembly.h"
 #include "GfxDriver/Resources/ResourcePtr.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 class GLPrimitiveAssembly : public PrimitiveAssembly {
@@ -41,4 +41,4 @@ class GLPrimitiveAssembly : public PrimitiveAssembly {
 };
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

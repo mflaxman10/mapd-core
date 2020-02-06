@@ -4,7 +4,7 @@
 #include <array>
 #include <cmath>
 
-namespace GfxDriver {
+namespace gfx {
 namespace Math {
 
 /**
@@ -296,6 +296,6 @@ class Matrix2d {
 };
 
 }  // namespace Math
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // GFXDRIVER_MATH_MATRIX2D_H_

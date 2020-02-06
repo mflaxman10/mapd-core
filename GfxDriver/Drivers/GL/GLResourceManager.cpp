@@ -14,7 +14,7 @@
 #include <Shared/StackTrace.h>
 #endif
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 GLResourceManager::GLResourceManager(const DeviceContext& device_ctx,
@@ -386,4 +386,4 @@ const GLResourceManager::Stats GLResourceManager::getStats() const {
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

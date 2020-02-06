@@ -6,7 +6,7 @@
 
 #include <stdexcept>
 
-namespace GfxDriver {
+namespace gfx {
 
 namespace GL {
 
@@ -18,13 +18,13 @@ void checkGLError(const char* cmd, const char* file, int line);
 void checkGLMemError(const char* file, int line);
 
 #ifndef NDEBUG
-#define MAPD_CHECK_GL_ERROR(cmd)                                                \
-  ([&]() {                                                                      \
-    struct MAPD_GL_ERR {                                                        \
-      ~MAPD_GL_ERR() { GfxDriver::GL::checkGLError(#cmd, __FILE__, __LINE__); } \
-    } MAPD_GL_ERR_INST;                                                         \
-    (void)MAPD_GL_ERR_INST;                                                     \
-    return cmd;                                                                 \
+#define MAPD_CHECK_GL_ERROR(cmd)                                          \
+  ([&]() {                                                                \
+    struct MAPD_GL_ERR {                                                  \
+      ~MAPD_GL_ERR() { gfx::GL::checkGLError(#cmd, __FILE__, __LINE__); } \
+    } MAPD_GL_ERR_INST;                                                   \
+    (void)MAPD_GL_ERR_INST;                                               \
+    return cmd;                                                           \
   }())
 #else
 #define MAPD_CHECK_GL_ERROR(cmd) (cmd)
@@ -42,6 +42,6 @@ void defaultDebugCallback(gl::GLenum source,
 
 }  // namespace GL
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // GFXDRIVER_GL_MAPDGL_H_

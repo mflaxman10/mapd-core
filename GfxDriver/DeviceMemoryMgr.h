@@ -5,7 +5,7 @@
 
 #include <boost/noncopyable.hpp>
 
-namespace GfxDriver {
+namespace gfx {
 
 class DeviceMemoryMgr : boost::noncopyable {
  public:
@@ -20,4 +20,4 @@ class DeviceMemoryMgr : boost::noncopyable {
   virtual void freeAllocation(std::shared_ptr<Allocation> alloc) = 0;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

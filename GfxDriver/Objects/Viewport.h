@@ -4,7 +4,7 @@
 #include <array>
 #include "../Math/AABox.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 namespace Objects {
 
@@ -46,6 +46,6 @@ class Viewport : public Math::AABox<int, 2> {
 
 }  // namespace Objects
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // GFXDRIVER_OBJECTS_VIEWPORT_H_

@@ -7,7 +7,7 @@
 #include "ColorLAB.h"
 #include "ColorRGBA.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 bool isColorString(const std::string& str) {
   return ColorInitializer::isColorString(str);
@@ -198,4 +198,4 @@ void convertColor(const ColorHCL& from, ColorLAB& to) {
   to.set(from.l(), std::cos(h) * from.c(), std::sin(h) * from.c(), from.opacity());
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

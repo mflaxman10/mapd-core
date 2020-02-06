@@ -7,7 +7,7 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanQueue.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class VulkanMemoryMgr;
 
@@ -93,4 +93,4 @@ class VulkanDeviceContext : public DeviceContext {
   VulkanQueue transfer_queue_;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

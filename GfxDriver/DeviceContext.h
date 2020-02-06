@@ -13,7 +13,7 @@
 #include "GfxDriver/Types.h"
 #include "Shared/uuid.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class DeviceContext : boost::noncopyable {
  public:
@@ -89,4 +89,4 @@ class DeviceContext : boost::noncopyable {
   friend class DriverInstance;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

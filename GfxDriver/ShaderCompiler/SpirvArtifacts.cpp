@@ -17,7 +17,7 @@
 
 namespace filesys = boost::filesystem;
 
-namespace GfxDriver {
+namespace gfx {
 
 constexpr char artifact_path_env_var[] = "OMNISCI_shader_artifact_path";
 constexpr char always_save_artifacts_env_var[] = "OMNISCI_always_save_shader_artifacts";
@@ -191,4 +191,4 @@ void write_spirv_artifacts(const std::string& glslString,
   }
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

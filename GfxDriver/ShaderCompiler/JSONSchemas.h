@@ -3,11 +3,11 @@
 
 #include <string>
 
-namespace GfxDriver {
+namespace gfx {
 
 const std::string& get_shader_builder_schema();
 const std::string& get_shader_manifest_schema();
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // GFXDRIVER_SHADERCOMPILER_JSON_SCHEMAS_H_

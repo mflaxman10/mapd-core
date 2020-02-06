@@ -7,7 +7,7 @@
 #include "ColorRGBA.h"
 #include "Utils.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 struct ColorInitializer {
   template <typename T>
@@ -37,7 +37,7 @@ struct ColorInitializer {
                                      (checkFuncs ? &match1 : nullptr),
                                      (checkNonFuncs ? &match2 : nullptr),
                                      false);
-    } catch (::GfxDriver::RenderError& err) {
+    } catch (::gfx::RenderError& err) {
       return false;
     }
 
@@ -154,6 +154,6 @@ struct ColorInitializer {
   }
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // GFXDRIVER_COLORS_COLORINITIALIZER_H_

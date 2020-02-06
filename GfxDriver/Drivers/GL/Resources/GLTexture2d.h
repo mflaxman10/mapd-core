@@ -9,7 +9,7 @@
 #include "GfxDriver/Resources/Texture2d.h"
 #include "GfxDriver/Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 class GLTexture2d : public Texture2d {
@@ -71,4 +71,4 @@ class GLTexture2d : public Texture2d {
 };
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

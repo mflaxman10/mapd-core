@@ -7,7 +7,7 @@
 #include "GfxDriver/Resources/Types.h"
 #include "Shared/Logger.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 namespace GL {
 class GLResourceManager;
@@ -52,11 +52,11 @@ class Resource {
   bool usable_;
   ResourceTrackingData tracking_data_;
 
-  friend class GfxDriver::GL::GLResourceManager;
+  friend class gfx::GL::GLResourceManager;
 
   // so BufferWrapper can call makeEmpty()
   // @TODO(se) fix it
   friend class BufferWrapper;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

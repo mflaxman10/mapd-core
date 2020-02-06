@@ -5,7 +5,7 @@
 #include <memory>
 #include "../RenderError.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 namespace Objects {
 
@@ -147,6 +147,6 @@ class Array2d {
 
 }  // namespace Objects
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // GFXDRIVER_OBJECTS_ARRAY2D_H_

@@ -3,7 +3,7 @@
 
 #include <algorithm>
 
-namespace GfxDriver {
+namespace gfx {
 namespace Math {
 
 const double PI_d = 3.141592653589793;
@@ -51,6 +51,6 @@ T clamp(const T& val, const T& lo, const T& hi) {
 
 }  // namespace Math
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // GFXDRIVER_MATH_CONSTANTS_H

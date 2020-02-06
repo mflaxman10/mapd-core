@@ -7,7 +7,7 @@
 #include "GfxDriver/Drivers/GL/MapDGL.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 namespace {
@@ -158,4 +158,4 @@ void GLBaseBuffer::updateSubData(const void* data,
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

@@ -5,7 +5,7 @@
 #include "GfxDriver/Resources/TextureSamplerState.h"
 #include "GfxDriver/Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class Texture2d : public Resource {
  public:
@@ -60,4 +60,4 @@ class Texture2d : public Resource {
   virtual void initResource(const void* pixel_data) = 0;
 };
 
-};  // namespace GfxDriver
+};  // namespace gfx

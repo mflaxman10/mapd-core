@@ -14,7 +14,7 @@
 #include "GfxDriver/Drivers/GL/Types.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 class GLResourceManager : public ResourceManager {
@@ -131,4 +131,4 @@ class GLResourceManager : public ResourceManager {
 };
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

@@ -8,7 +8,7 @@
 #include "GfxDriver/TypeGLSL.h"
 #include "Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 // TODO(scb): shader cache to speed startup. This will require hashing the input
 // shader and possibly even higher level inputs storing the hash with the compiled shader
@@ -203,4 +203,4 @@ class ShaderManager : boost::noncopyable {
   void _serializeBuilder(const Builder& builder, const std::string& filename) const;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

@@ -4,7 +4,7 @@
 #include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 const DeviceContext& BufferWrapper::getDeviceContext() const {
   CHECK(buffer_);
@@ -78,4 +78,4 @@ void BufferWrapper::updateSubData(const void* data,
   buffer_->updateSubData(data, num_bytes, byte_offset);
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

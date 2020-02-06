@@ -7,7 +7,7 @@
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/TypeGLSL.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class ColorUnion {
  public:
@@ -103,22 +103,20 @@ class ColorUnion {
   void convertToType(const ColorType colorType);
 
   static bool isColorString(const std::string& colorStr) {
-    return ::GfxDriver::isColorString(colorStr);
+    return ::gfx::isColorString(colorStr);
   }
   static bool isValidPackedType(const ColorType colorType);
   static std::vector<std::string> getPackedColorPrefixes();
 
-  bool isValidTypeGLSL(const ::GfxDriver::TypeGLSLShPtr& typeGL);
+  bool isValidTypeGLSL(const ::gfx::TypeGLSLShPtr& typeGL);
 
-  static bool isPackedTypeGLSL(const ::GfxDriver::TypeGLSLShPtr& typeGL) {
+  static bool isPackedTypeGLSL(const ::gfx::TypeGLSLShPtr& typeGL) {
     return ColorRGBA::isPackedTypeGLSL(typeGL);
   }
 
-  static ::GfxDriver::TypeGLSL<float, 4> getTypeGLSL() {
-    return ::GfxDriver::TypeGLSL<float, 4>();
-  }
-  static ::GfxDriver::TypeGLSLShPtr getTypeGLSLPtr() {
-    return ::GfxDriver::TypeGLSLShPtr(new ::GfxDriver::TypeGLSL<float, 4>());
+  static ::gfx::TypeGLSL<float, 4> getTypeGLSL() { return ::gfx::TypeGLSL<float, 4>(); }
+  static ::gfx::TypeGLSLShPtr getTypeGLSLPtr() {
+    return ::gfx::TypeGLSLShPtr(new ::gfx::TypeGLSL<float, 4>());
   }
 
  private:
@@ -127,4 +125,4 @@ class ColorUnion {
   UnionColor colorData;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

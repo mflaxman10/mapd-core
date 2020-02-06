@@ -3,7 +3,7 @@
 #include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanPlatform.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 /**
  * Vulkan driver implementation
@@ -35,4 +35,4 @@ class VulkanDriver : public BaseDriver {
   std::unique_ptr<VulkanPlatform> platform_;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

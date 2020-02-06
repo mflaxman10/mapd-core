@@ -18,7 +18,7 @@
 #include "GfxDriver/ShaderCompiler/ShaderRedecorator.h"
 #include "GfxDriver/ShaderCompiler/ShaderReflection.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 class GLShader : public Shader {
@@ -85,8 +85,8 @@ class GLShader : public Shader {
   std::pair<gl::GLuint, gl::GLuint> getSamplerTextureUnitAndArraySize(
       const std::string& sampler_name);
 
-  friend class ::GfxDriver::GL::GLResourceManager;
+  friend class ::gfx::GL::GLResourceManager;
 };
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

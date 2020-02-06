@@ -12,7 +12,7 @@
 #include "GfxDriver/TypeGLSL.h"
 #include "GfxDriver/Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 struct BufferAttrInfo {
   std::string name;
@@ -71,7 +71,7 @@ class BaseBufferLayout {
     return !operator==(layout);
   }
 
-  using BindAttributeLambda = std::function<void(GfxDriver::BaseTypeGLSL* attr,
+  using BindAttributeLambda = std::function<void(gfx::BaseTypeGLSL* attr,
                                                  uint32_t location,
                                                  uint64_t stride,
                                                  uint64_t offset,
@@ -190,4 +190,4 @@ class SequentialBufferLayout : public BaseBufferLayout {
                     const uint32_t num_instances_for_attr = 0) const final;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

@@ -5,12 +5,12 @@
 
 #include <cstdint>
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 uint32_t pixelTypeSize(gl::GLenum pixelType);
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // GFXDRIVER_GL_GLUTILITY_H_

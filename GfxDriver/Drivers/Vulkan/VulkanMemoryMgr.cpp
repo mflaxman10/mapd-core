@@ -10,7 +10,7 @@
 #include <iostream>
 #endif
 
-namespace GfxDriver {
+namespace gfx {
 
 static PFN_vkGetMemoryFdKHR fpGetMemoryFdKHR = nullptr;
 
@@ -216,4 +216,4 @@ uint32_t VulkanMemoryMgr::findProperties(uint32_t mem_type_bits_requirement,
   return 0;
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

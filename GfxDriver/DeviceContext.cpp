@@ -2,7 +2,7 @@
 
 #include "GfxDriver/DriverInstance.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 thread_local DeviceContext* g_current_device_context;
 std::mutex DeviceContext::device_context_mutex_;
@@ -90,4 +90,4 @@ const bool DeviceContext::queryDriverCapability(const DriverCapability flag) con
   return driver_.queryCapability(flag);
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

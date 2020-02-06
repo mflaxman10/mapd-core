@@ -19,7 +19,7 @@ namespace filesys =
 #define RENDERER_ERROR_STRINGIZE_DETAIL(x) #x
 #define RENDERER_ERROR_STRINGIZE(x) RENDERER_ERROR_STRINGIZE_DETAIL(x)
 
-namespace GfxDriver {
+namespace gfx {
 
 class RenderError : public std::runtime_error {
  public:
@@ -96,17 +96,17 @@ inline std::exception_ptr buildAndLogRenderError(const std::string& file,
 #endif  // __CUDACC__
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #define RUNTIME_EX_ASSERT(condition, errobj)                    \
   if (!(condition)) {                                           \
-    std::rethrow_exception(GfxDriver::buildAndLogRenderError(   \
+    std::rethrow_exception(gfx::buildAndLogRenderError(         \
         __FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errobj)); \
   }
 
-#define THROW_RUNTIME_EX(errobj)                              \
-  std::rethrow_exception(::GfxDriver::buildAndLogRenderError( \
+#define THROW_RUNTIME_EX(errobj)                      \
+  std::rethrow_exception(gfx::buildAndLogRenderError( \
       __FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errobj));
 
 #define THROW_RUNTIME_EX_NO_LOG(errstr) \
-  throw ::GfxDriver::RenderError(__FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errstr);
+  throw gfx::RenderError(__FILE__, RENDERER_ERROR_STRINGIZE(__LINE__), errstr);

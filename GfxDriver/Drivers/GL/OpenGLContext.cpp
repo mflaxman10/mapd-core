@@ -22,7 +22,7 @@
 
 using namespace gl;
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 OpenGLContext* OpenGLContext::getGLFromDevice(const DeviceContext& device_context) {
@@ -463,7 +463,7 @@ void OpenGLContext::finish() {
 void OpenGLContext::enableProfiling() {
 #if GLRENDERER_PROFILE_MODE != GLRENDERER_PROFILE_NONE
   if (!gl_profiler_) {
-    gl_profiler_ = std::make_shared<GfxDriver::GL::GLProfiler>("OpenGLContext::");
+    gl_profiler_ = std::make_shared<gfx::GL::GLProfiler>("OpenGLContext::");
   }
 #endif
 }
@@ -574,4 +574,4 @@ void OpenGLContext::TypeToGLGetSelector<GLenum>::getIndexedFunc(const GLenum pna
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

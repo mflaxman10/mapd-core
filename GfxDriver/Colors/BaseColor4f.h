@@ -7,7 +7,7 @@
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/TypeGLSL.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 // NOTE: I cannot make these base classes and their derived color classes polymorphic
 // or add extra attributes indicating the type of the object as that would introduce
@@ -315,4 +315,4 @@ class BaseColorPacked4f : public BaseOpacityConvertToFloat,
   }
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

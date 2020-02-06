@@ -2,7 +2,7 @@
 
 #include <memory>
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 class OpenGLContext;
@@ -15,4 +15,4 @@ class GLProfiler;
 using GLProfilerShPtr = std::shared_ptr<GLProfiler>;
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

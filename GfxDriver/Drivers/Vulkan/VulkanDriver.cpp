@@ -3,7 +3,7 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/RenderError.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 VulkanDriver::VulkanDriver() : platform_(std::make_unique<VulkanPlatform>(*this)) {
   CHECK(platform_);
@@ -60,4 +60,4 @@ std::string_view VulkanDriver::getShaderExtensionStr() const {
   return shader_preamble_str_;
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

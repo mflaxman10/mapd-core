@@ -25,7 +25,7 @@
 #include "GfxDriver/Resources/Resource.h"
 #include "Shared/Logger.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class ResourceManager;
 
@@ -103,4 +103,4 @@ shared_resource_ptr<RESOURCE_TYPE> make_shared_resource_ptr(
   return shared_resource_ptr<RESOURCE_TYPE>(std::move(p));
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

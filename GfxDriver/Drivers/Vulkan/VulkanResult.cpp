@@ -5,7 +5,7 @@
 
 #include "GfxDriver/RenderError.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 void handle_vulkan_error(VkResult result,
                          std::string_view msg,
@@ -116,4 +116,4 @@ std::string_view VulkanDebugReportObjectTypeToStr(VkDebugReportObjectTypeEXT typ
   }
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

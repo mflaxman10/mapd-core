@@ -4,7 +4,7 @@
 
 #include <vulkan/vulkan.h>
 
-namespace GfxDriver {
+namespace gfx {
 
 class VulkanPrimitiveAssembly : public PrimitiveAssembly {
  public:
@@ -28,4 +28,4 @@ class VulkanPrimitiveAssembly : public PrimitiveAssembly {
   void shutdown();
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

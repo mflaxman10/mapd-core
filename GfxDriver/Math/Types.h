@@ -1,7 +1,7 @@
 #ifndef GFXDRIVER_MATH_TYPES_H
 #define GFXDRIVER_MATH_TYPES_H
 
-namespace GfxDriver {
+namespace gfx {
 
 namespace Math {
 
@@ -13,6 +13,6 @@ typedef AABox<double, 2> AABox2d;
 
 }  // namespace Math
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // GFXDRIVER_MATH_TYPES_H

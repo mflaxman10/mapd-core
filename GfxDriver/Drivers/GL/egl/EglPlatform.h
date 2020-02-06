@@ -15,7 +15,7 @@
 #include "GfxDriver/Drivers/GL/OpenGLDriver.h"
 #include "Shared/uuid.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 class EglContext;
@@ -64,9 +64,9 @@ class EglPlatform : boost::noncopyable {
   void destroyEglContext(EglDeviceInfo& device_info) const;
   void maybeReleaseEglThread() const;
 
-  friend class ::GfxDriver::GL::OpenGLDriver;
-  friend class ::GfxDriver::GL::EglContext;
+  friend class ::gfx::GL::OpenGLDriver;
+  friend class ::gfx::GL::EglContext;
 };
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

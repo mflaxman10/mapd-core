@@ -15,7 +15,7 @@
 #include "Shared/Logger.h"
 #include "Tests/TestHelpers.h"
 
-using namespace GfxDriver;
+using namespace gfx;
 
 namespace ShaderCompilerTests {
 

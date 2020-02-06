@@ -32,7 +32,7 @@
 // X, we need to white-list drivers so the Vulkan loader ignores the mesa drivers.
 #define WHITELIST_ICDS 1
 
-namespace GfxDriver {
+namespace gfx {
 
 static const CStrVector g_req_instance_extensions = {VK_EXT_DEBUG_REPORT_EXTENSION_NAME};
 #if USE_VALIDATION_LAYERS
@@ -350,4 +350,4 @@ void VulkanPlatform::initLayerDebugCallback() {
                  "Failed to create VkDebugReportCallbackEXT");
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

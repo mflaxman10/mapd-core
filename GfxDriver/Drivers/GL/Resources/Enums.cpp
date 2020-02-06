@@ -5,7 +5,7 @@
 
 using namespace gl;
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 GLbitfield buildBufferStorageMask(BufferAccessType accessType,
@@ -66,4 +66,4 @@ gl::GLenum samplerWrapModeToGLEnum(const SamplerWrapMode value) {
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

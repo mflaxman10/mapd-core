@@ -3,7 +3,7 @@
 
 using namespace gl;
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 uint32_t pixelTypeSize(GLenum pixelType) {
@@ -56,4 +56,4 @@ uint32_t pixelTypeSize(GLenum pixelType) {
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

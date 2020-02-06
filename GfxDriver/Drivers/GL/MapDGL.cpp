@@ -6,7 +6,7 @@
 
 using namespace gl;
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 std::string getGLErrorStr(const GLenum err) {
@@ -50,7 +50,7 @@ void checkGLError(const char* cmd, const char* file, int line) {
                        std::to_string(line));
     } else {
       LOG(ERROR) << errStr << " OpenGL error - " << cmd << ": " << file << ":" << line;
-      throw ::GfxDriver::OutOfGpuMemoryError(errStr + " OpenGL error");
+      throw ::gfx::OutOfGpuMemoryError(errStr + " OpenGL error");
     }
   }
 }
@@ -73,7 +73,7 @@ void checkGLMemError(const char* file, int line) {
 
   if (err == GL_OUT_OF_MEMORY) {
     LOG(ERROR) << "GL_OUT_OF_MEMORY OpenGL error - " << file << ":" << line;
-    throw ::GfxDriver::OutOfGpuMemoryError("GL_OUT_OF_MEMORY OpenGL error");
+    throw ::gfx::OutOfGpuMemoryError("GL_OUT_OF_MEMORY OpenGL error");
   }
 }
 
@@ -171,4 +171,4 @@ void defaultDebugCallback(GLenum source,
 
 }  // namespace GL
 
-}  // namespace GfxDriver
+}  // namespace gfx

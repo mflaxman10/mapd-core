@@ -2,7 +2,7 @@
 
 #include "GfxDriver/DeviceContext.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 Resource::Resource(const DeviceContext& device_ctx, ResourceType resource_type)
     : device_ctx_(device_ctx)
@@ -81,4 +81,4 @@ void Resource::setTrackingData(ResourceTrackingData tracking_data) {
   tracking_data_ = std::move(tracking_data);
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

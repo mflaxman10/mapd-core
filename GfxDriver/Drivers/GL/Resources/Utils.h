@@ -8,7 +8,7 @@
 #include "../OpenGLContext.h"
 #include "Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 const OpenGLContext& getOpenGLContext(const Resource* resource);
@@ -17,6 +17,6 @@ OpenGLContext& getOpenGLContextNonConst(const Resource* resource);
 void applyTextureSamplerState(const TextureSamplerState& samplerState, gl::GLenum target);
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // GFXDRIVER_GL_RESOURCES_UTILS_H_

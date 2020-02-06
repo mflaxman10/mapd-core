@@ -14,7 +14,7 @@
 #include <set>
 #include <unordered_map>
 
-namespace GfxDriver {
+namespace gfx {
 
 namespace {
 static std::unordered_map<std::string, Library::TemplateType> class_name_to_type_map = {
@@ -138,4 +138,4 @@ const Library::Item& Library::get(const std::string& filename) const {
   return itr->second;
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

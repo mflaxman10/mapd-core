@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string>
 
-namespace GfxDriver {
+namespace gfx {
 
 /**
  * Driver API in use
@@ -29,4 +29,4 @@ enum class DriverCapability {
   kExternalSemaphore
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

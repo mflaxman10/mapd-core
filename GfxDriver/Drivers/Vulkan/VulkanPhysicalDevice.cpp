@@ -9,7 +9,7 @@
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
     : vk_physical_device_(device)
@@ -283,4 +283,4 @@ void VulkanPhysicalDevice::logInfo(bool do_log_queue_families,
   }
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

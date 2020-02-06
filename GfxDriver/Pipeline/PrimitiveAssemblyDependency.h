@@ -4,7 +4,7 @@
 
 #include "GfxDriver/Pipeline/PrimitiveAssembly.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class PrimitiveAssemblyDependency {
  public:
@@ -31,4 +31,4 @@ class PrimitiveAssemblyDependency {
   std::unordered_set<PrimitiveAssembly*> dependents_;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

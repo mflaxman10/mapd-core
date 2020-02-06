@@ -5,7 +5,7 @@
 
 #include <string>
 
-namespace GfxDriver {
+namespace gfx {
 inline constexpr bool shader_artifacts_enabled_in_build() {
 #ifdef SHADER_ARTIFACTS_ENABLED
   return true;
@@ -27,6 +27,6 @@ std::string get_artifact_pathname();
 // returns new path string on success or empty string on failure
 std::string create_artifact_subdir(const std::string& subdir);
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // GFXDRIVER_SHADER_COMPILER_SPIRV_ARTIFACTS_H_

@@ -1,6 +1,6 @@
 #include "JSONSchemas.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 namespace {
 static const std::string g_manifest_schema = R"manifest(
@@ -134,4 +134,4 @@ const std::string& get_shader_builder_schema() {
   return g_builder_schema;
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

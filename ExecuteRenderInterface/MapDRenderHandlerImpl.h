@@ -29,7 +29,7 @@ class MapDRenderHandler::Impl : public boost::noncopyable {
                                   UnaryFunction f) {
     try {
       return f();
-    } catch (GfxDriver::OutOfGpuMemoryError& e) {
+    } catch (gfx::OutOfGpuMemoryError& e) {
       if (render_handler.enable_auto_clear_render_mem_) {
         // auto clear gpu memory - assumes lock is acquired on the
         // QueryRenderManager::_renderMtx mutex
@@ -50,7 +50,7 @@ class MapDRenderHandler::Impl : public boost::noncopyable {
     auto timer = timer_start();
     try {
       return check_oom(render_handler, call_f_w_retry_cnt);
-    } catch (GfxDriver::OutOfGpuMemoryError& e) {
+    } catch (gfx::OutOfGpuMemoryError& e) {
       if (render_handler.enable_auto_clear_render_mem_) {
         // do a single retry if the query took less than configured threshold (in ms)
         auto time_ms = timer_stop(timer);

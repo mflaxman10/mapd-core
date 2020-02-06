@@ -12,7 +12,7 @@
 #include "GfxDriver/Types.h"
 #include "Shared/uuid.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 /**
  * Maximum number of render devices currently supported by the GfxDriver api.
@@ -91,4 +91,4 @@ class BaseDriver : boost::noncopyable {
   friend class DriverInstance;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

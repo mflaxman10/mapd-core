@@ -8,7 +8,7 @@
 
 #include <vector>
 
-namespace GfxDriver {
+namespace gfx {
 
 class Texture2d;
 
@@ -92,4 +92,4 @@ class GLTexture2dArray : public Texture2dArray {
 };
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

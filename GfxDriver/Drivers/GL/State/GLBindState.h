@@ -5,7 +5,7 @@
 #include "GfxDriver/Drivers/GL/Resources/Types.h"
 #include "GfxDriver/Resources/Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 class OpenGLContext;
@@ -42,8 +42,8 @@ class GLBindState {
  private:
   GLBindState();
 
-  friend class ::GfxDriver::GL::OpenGLContext;
+  friend class ::gfx::GL::OpenGLContext;
 };
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

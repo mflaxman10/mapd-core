@@ -15,10 +15,6 @@ using namespace gl;  // note, we need to do this before importing from cudaGL.h
 
 namespace QueryRenderer {
 
-namespace {
-namespace gfx = ::GfxDriver;
-}
-
 QueryBuffer::QueryBuffer(BufType type)
     : _bufRsrc(nullptr)
     , _type(type)

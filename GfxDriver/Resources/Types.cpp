@@ -1,15 +1,15 @@
 #include "GfxDriver/Resources/Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 std::string to_string(const UniqueResourceId& value) {
   return std::string("Device ") + std::to_string(value.first) +
          std::string(", Resource ") + std::to_string(value.second);
 }
 
-}  // end namespace GfxDriver
+}  // end namespace gfx
 
-std::ostream& operator<<(std::ostream& os, const GfxDriver::UniqueResourceId& value) {
-  os << GfxDriver::to_string(value);
+std::ostream& operator<<(std::ostream& os, const gfx::UniqueResourceId& value) {
+  os << gfx::to_string(value);
   return os;
 }

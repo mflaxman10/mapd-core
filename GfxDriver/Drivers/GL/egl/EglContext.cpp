@@ -10,7 +10,7 @@
 
 using namespace gl;
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 EglContext::EglContext(const BaseDriver& driver,
@@ -42,4 +42,4 @@ void EglContext::makeInactiveImpl() {
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

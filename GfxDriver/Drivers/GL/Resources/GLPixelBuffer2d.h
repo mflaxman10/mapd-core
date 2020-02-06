@@ -3,7 +3,7 @@
 #include "GfxDriver/Resources/BufferWrapper.h"
 #include "GfxDriver/Resources/Enums.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 /*
@@ -42,4 +42,4 @@ class GLPixelBuffer2d : public BufferWrapper {
 };
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

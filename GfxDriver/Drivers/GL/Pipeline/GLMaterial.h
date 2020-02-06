@@ -5,7 +5,7 @@
 #include "GfxDriver/Drivers/GL/Resources/Types.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 class GLMaterial : public Material {
@@ -24,4 +24,4 @@ class GLMaterial : public Material {
 };
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

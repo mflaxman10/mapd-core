@@ -13,7 +13,7 @@
 #include "GfxDriver/Drivers/GL/Types.h"
 #include "GfxDriver/Objects/Viewport.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 namespace GL {
 
@@ -233,4 +233,4 @@ struct OpenGLContext::TypeToGLGetSelector<gl::GLenum> {
 
 }  // namespace GL
 
-}  // namespace GfxDriver
+}  // namespace gfx

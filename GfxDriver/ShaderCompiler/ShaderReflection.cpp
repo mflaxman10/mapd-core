@@ -1,7 +1,7 @@
 #include "GfxDriver/ShaderCompiler/ShaderReflection.h"
 #include "Shared/Logger.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 ShaderReflection::ShaderReflection() : use_vulkan_rules_(false) {}
 
@@ -204,4 +204,4 @@ const ShaderReflection::NameVector ShaderReflection::getAllUniformBufferNames() 
   return names;
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

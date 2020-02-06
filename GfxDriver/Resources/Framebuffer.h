@@ -7,7 +7,7 @@
 #include "GfxDriver/Resources/Resource.h"
 #include "GfxDriver/Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class Framebuffer : public Resource {
  public:
@@ -69,7 +69,6 @@ class Framebuffer : public Resource {
 
 std::string to_string(const Framebuffer::Attachment value);
 
-};  // namespace GfxDriver
+};  // namespace gfx
 
-std::ostream& operator<<(std::ostream& os,
-                         const GfxDriver::Framebuffer::Attachment value);
+std::ostream& operator<<(std::ostream& os, const gfx::Framebuffer::Attachment value);

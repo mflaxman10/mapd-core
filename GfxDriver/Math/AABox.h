@@ -7,7 +7,7 @@
 #include <string>
 #include "Point.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 namespace Math {
 
@@ -426,6 +426,6 @@ const T AABox<T, DIMS>::neg_infinity = -std::numeric_limits<T>::infinity();
 
 }  // namespace Math
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // GFXDRIVER_MATH_AABOX_H_

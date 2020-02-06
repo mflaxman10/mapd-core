@@ -7,7 +7,7 @@
 
 #define DEBUG_LOG_VAO_LIFETIME 0
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 GLPrimitiveAssembly::GLPrimitiveAssembly(
@@ -117,4 +117,4 @@ void GLPrimitiveAssembly::bindGLVertexArray() {
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

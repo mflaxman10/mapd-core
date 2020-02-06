@@ -10,7 +10,7 @@
 #include "GfxDriver/DeviceMemoryMgr.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class VulkanDeviceContext;
 
@@ -78,4 +78,4 @@ class VulkanMemoryMgr : public DeviceMemoryMgr {
   void freeAllAllocations();
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

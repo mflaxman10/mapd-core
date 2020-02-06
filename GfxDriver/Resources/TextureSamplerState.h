@@ -2,7 +2,7 @@
 
 #include "GfxDriver/Resources/Enums.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 struct TextureSamplerState {
   SamplerFilterMode minFilterMode;
@@ -22,4 +22,4 @@ struct TextureSamplerState {
   bool operator!=(const TextureSamplerState& rhs) const;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

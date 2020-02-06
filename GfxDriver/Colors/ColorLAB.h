@@ -4,7 +4,7 @@
 #include <regex>
 #include "BaseColor4f.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 using ClampL = ColorValidators::ClampValidation<float, 0, 100>;
 using ClampAB = ColorValidators::ClampValidation<float, -128, 128>;
@@ -138,6 +138,6 @@ class ColorLAB : public BaseColorPacked4f<details::ConvertL,
   friend ColorInitializer;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // GFXDRIVER_COLORS_COLORLAB_H_

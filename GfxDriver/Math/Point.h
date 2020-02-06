@@ -6,7 +6,7 @@
 #include <string>
 #include "../RenderError.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 namespace Math {
 
@@ -123,7 +123,7 @@ Point<T, N> lerp(const Point<T, N>& start, const Point<T, N>& end, T t) {
 
 }  // namespace Math
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 //#include "Point.ipp"  // template implementation
 

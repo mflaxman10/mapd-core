@@ -1,6 +1,6 @@
 #include "GfxDriver/Resources/TextureSamplerState.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 TextureSamplerState::TextureSamplerState()
     : minFilterMode(SamplerFilterMode::kNearest)
@@ -26,4 +26,4 @@ bool TextureSamplerState::operator!=(const TextureSamplerState& rhs) const {
   return !(operator==(rhs));
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

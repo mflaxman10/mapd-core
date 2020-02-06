@@ -5,7 +5,7 @@
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 // API-agnostic base class for graphics resources (buffers, shaders, textures etc.)
 class Resource;
@@ -70,10 +70,10 @@ using MaterialUqPtr = std::unique_ptr<Material>;
 
 std::string to_string(const UniqueResourceId& id);
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 /*
  * streaming
  */
 
-std::ostream& operator<<(std::ostream& os, const GfxDriver::UniqueResourceId& value);
+std::ostream& operator<<(std::ostream& os, const gfx::UniqueResourceId& value);

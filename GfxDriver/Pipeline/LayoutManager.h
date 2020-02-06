@@ -8,7 +8,7 @@
 
 #include "GfxDriver/Resources/BufferLayout.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class LayoutManager {
  public:
@@ -95,4 +95,4 @@ class LayoutManager {
   BufferLayoutMap layout_map_;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

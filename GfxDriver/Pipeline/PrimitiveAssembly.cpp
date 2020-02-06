@@ -2,7 +2,7 @@
 
 #include "GfxDriver/Pipeline/PrimitiveAssemblyDependency.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 PrimitiveAssembly::~PrimitiveAssembly() {
   for (auto const& dependency : dependencies_) {
@@ -19,4 +19,4 @@ void PrimitiveAssembly::removeDependency(PrimitiveAssemblyDependency* dependency
   dependencies_.erase(dependency);
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

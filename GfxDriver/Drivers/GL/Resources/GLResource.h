@@ -21,10 +21,10 @@
 #include <thread>
 #include "Shared/Logger.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class ResourceManager;
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // GFXDRIVER_GL_RESOURCES_GLRESOURCE_H_

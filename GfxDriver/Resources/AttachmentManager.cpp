@@ -1,6 +1,6 @@
 #include "AttachmentManager.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 /* static */ bool AttachmentManager::isColorAttachment(
     const Framebuffer::Attachment attachment) {
@@ -146,4 +146,4 @@ void AttachmentManager::clear() {
   _attachmentMap.clear();
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

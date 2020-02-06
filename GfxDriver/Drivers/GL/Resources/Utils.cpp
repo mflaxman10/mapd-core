@@ -4,7 +4,7 @@
 
 #include <glbinding/gl/functions.h>
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 const OpenGLContext& getOpenGLContext(const Resource* resource) {
@@ -33,4 +33,4 @@ void applyTextureSamplerState(const TextureSamplerState& samplerState,
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

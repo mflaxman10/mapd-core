@@ -16,7 +16,7 @@
 
 using namespace gl;
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 struct ExtensionCapability {
@@ -248,4 +248,4 @@ std::string_view OpenGLDriver::getShaderExtensionStr() const {
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

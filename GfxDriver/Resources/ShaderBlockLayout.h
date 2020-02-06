@@ -3,7 +3,7 @@
 #include "GfxDriver/Drivers/GL/Resources/Enums.h"
 #include "GfxDriver/Resources/BufferLayout.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class ShaderBlockLayout : public BaseBufferLayout {
  public:
@@ -80,4 +80,4 @@ class ShaderBlockLayout : public BaseBufferLayout {
   bool adding_attrs_;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

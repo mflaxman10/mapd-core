@@ -12,7 +12,7 @@ class QueryRendererContext;
 class JSONRefObject;
 class JSONLocation;
 
-struct JSONRefErrorLogger : public ::GfxDriver::RenderErrorLogger {
+struct JSONRefErrorLogger : public ::gfx::RenderErrorLogger {
   const RenderSession& session;
   const rapidjson::Pointer& json_path;
   const std::string err_str;

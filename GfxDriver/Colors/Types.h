@@ -7,7 +7,7 @@
 #include <cmath>
 #include <type_traits>
 
-namespace GfxDriver {
+namespace gfx {
 
 namespace ColorValidators {
 
@@ -91,7 +91,7 @@ struct is_color_union
           bool,
           std::is_same<ColorUnion, typename std::remove_cv<T>::type>::value> {};
 
-template <class T, std::enable_if_t<::GfxDriver::is_color<T>::value>* = nullptr>
+template <class T, std::enable_if_t<gfx::is_color<T>::value>* = nullptr>
 ColorType getColorType() {
   return ColorType::RGBA;
 }
@@ -111,14 +111,14 @@ ColorType getColorType<ColorHCL>();
 std::string to_string(const ColorType type);
 
 template <typename T>
-using EnableIfColorType = std::enable_if_t<::GfxDriver::is_color<T>::value>;
+using EnableIfColorType = std::enable_if_t<gfx::is_color<T>::value>;
 
 template <typename T, typename ColorType>
 using EnableIfSpecificColorType =
-    std::enable_if_t<::GfxDriver::is_specific_color<T, ColorType>::value>;
+    std::enable_if_t<gfx::is_specific_color<T, ColorType>::value>;
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
-std::ostream& operator<<(std::ostream& os, const GfxDriver::ColorType colorType);
+std::ostream& operator<<(std::ostream& os, const gfx::ColorType colorType);
 
 #endif  // GFXDRIVER_COLORS_TYPES_H_

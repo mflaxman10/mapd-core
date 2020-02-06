@@ -4,7 +4,7 @@
 #include <ostream>
 #include <string>
 
-namespace GfxDriver {
+namespace gfx {
 
 namespace {
 using namespace spirv_cross;
@@ -163,4 +163,4 @@ void write_spirv_reflection(std::ostream& stream, Compiler& comp) {
   write_spirv_buffer_resources(stream, comp, res.storage_buffers, "Storage Buffers");
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

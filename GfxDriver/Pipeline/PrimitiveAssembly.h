@@ -8,7 +8,7 @@
 #include "GfxDriver/Resources/Resource.h"
 #include "GfxDriver/Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 using VboAttrToShaderAttrPair = std::pair<std::string, std::string>;
 using VboAttrToShaderAttrList = std::vector<VboAttrToShaderAttrPair>;
@@ -38,4 +38,4 @@ class PrimitiveAssembly {
   std::unordered_set<PrimitiveAssemblyDependency*> dependencies_;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

@@ -2,7 +2,7 @@
 
 #include "GfxDriver/Resources/LayoutBuffer.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class ShaderStorageBuffer : public LayoutBuffer {
  public:
@@ -12,4 +12,4 @@ class ShaderStorageBuffer : public LayoutBuffer {
   ~ShaderStorageBuffer() override {}
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

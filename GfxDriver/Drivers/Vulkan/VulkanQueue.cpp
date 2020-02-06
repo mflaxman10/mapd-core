@@ -2,7 +2,7 @@
 
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 VulkanQueue::VulkanQueue() : vk_queue_(VK_NULL_HANDLE) {}
 
@@ -24,4 +24,4 @@ void VulkanQueue::init(VkDevice device, uint32_t family_index, uint32_t queue_in
   vkGetDeviceQueue(device, family_index, queue_index, &vk_queue_);
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

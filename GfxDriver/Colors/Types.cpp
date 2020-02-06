@@ -1,6 +1,6 @@
 #include "Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 template <>
 ColorType getColorType<ColorRGBA>() {
@@ -39,9 +39,9 @@ std::string to_string(const ColorType type) {
   return "";
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
-std::ostream& operator<<(std::ostream& os, const GfxDriver::ColorType colorType) {
-  os << GfxDriver::to_string(colorType);
+std::ostream& operator<<(std::ostream& os, const gfx::ColorType colorType) {
+  os << gfx::to_string(colorType);
   return os;
 }

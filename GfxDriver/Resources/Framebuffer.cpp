@@ -2,7 +2,7 @@
 
 #include "Framebuffer.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 Framebuffer::Framebuffer(const DeviceContext& deviceCtx)
     : Resource(deviceCtx, ResourceType::kFramebuffer) {}
@@ -33,10 +33,9 @@ std::string to_string(const Framebuffer::Attachment value) {
   return "";
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
-std::ostream& operator<<(std::ostream& os,
-                         const GfxDriver::Framebuffer::Attachment value) {
-  os << GfxDriver::to_string(value);
+std::ostream& operator<<(std::ostream& os, const gfx::Framebuffer::Attachment value) {
+  os << gfx::to_string(value);
   return os;
 }

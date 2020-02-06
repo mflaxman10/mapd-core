@@ -5,7 +5,7 @@
 #include "GfxDriver/TypeGLSL.h"
 #include "GfxDriver/Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class BaseIndirectDrawBuffer : public BufferWrapper {
  public:
@@ -73,4 +73,4 @@ class IndirectDrawIndexBuffer
   ~IndirectDrawIndexBuffer() override {}
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

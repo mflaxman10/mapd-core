@@ -2,7 +2,7 @@
 
 #include "GfxDriver/Resources/LayoutBuffer.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class UniformBuffer : public LayoutBuffer {
  public:
@@ -10,4 +10,4 @@ class UniformBuffer : public LayoutBuffer {
   ~UniformBuffer() override {}
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

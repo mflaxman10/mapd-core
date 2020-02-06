@@ -6,7 +6,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace GfxDriver {
+namespace gfx {
 
 using StrVector = std::vector<std::string>;
 using spirv_t = std::vector<uint32_t>;
@@ -46,6 +46,6 @@ using GlslangWrapperUqPtr = std::unique_ptr<GlslangWrapper>;
 class ShaderReflection;
 using ShaderReflectionUqPtr = std::unique_ptr<ShaderReflection>;
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // SHADER_COMPILER_TYPES_H

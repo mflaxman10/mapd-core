@@ -37,7 +37,7 @@
 #include <spirv-tools/optimizer.hpp>
 #endif
 
-namespace GfxDriver {
+namespace gfx {
 
 namespace {
 
@@ -164,7 +164,7 @@ class BuilderImpl : public ShaderManager::Builder {
   SubroutineMap _subroutineMap;
   Cache _cache;
 
-  friend class ::GfxDriver::ShaderManager;
+  friend class ::gfx::ShaderManager;
 };
 
 constexpr char tag_open = '<';
@@ -243,8 +243,8 @@ void BuilderImpl::setAttributeType(const std::string& name, bool isUniform) {
 }
 
 void BuilderImpl::setPropertyInOutTypes(const std::string& propName,
-                                        const ::GfxDriver::BaseTypeGLSL& inType,
-                                        const ::GfxDriver::BaseTypeGLSL& outType) {
+                                        const ::gfx::BaseTypeGLSL& inType,
+                                        const ::gfx::BaseTypeGLSL& outType) {
   std::string in_name("inT" + propName);
   replaceFirstTag(in_name + "Type", inType.declString());
   replaceFirstTag(in_name + "Enum", inType.enumString());
@@ -916,4 +916,4 @@ ShaderManager::BuilderShPtr ShaderManager::deserializeBuilder(
   return builder;
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

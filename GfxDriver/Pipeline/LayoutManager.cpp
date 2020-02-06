@@ -10,7 +10,7 @@
 #include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/LayoutBuffer.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 uint64_t LayoutManager::getNumUsedBytes(const BufferLayoutShPtr& layout) const {
   if (!layout) {
@@ -336,4 +336,4 @@ void LayoutManager::deleteBufferLayoutsExcept(const BufferLayoutShPtr& layout) {
   }
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

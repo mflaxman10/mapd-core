@@ -71,7 +71,7 @@
 #include "GfxDriver/ShaderCompiler/Library.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 
-using namespace GfxDriver;
+using namespace gfx;
 using DeviceContextVector = std::vector<DeviceContextUqPtr>;
 using UUIDVector = std::vector<omnisci::UUID>;
 using DeviceIdVector = std::vector<DeviceId>;

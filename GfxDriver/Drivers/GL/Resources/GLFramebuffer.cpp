@@ -13,7 +13,7 @@
 
 using namespace gl;
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 static constexpr std::array<gl::GLenum,
@@ -433,4 +433,4 @@ void GLFramebuffer::activateEnabledAttachmentsForDrawing() {
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

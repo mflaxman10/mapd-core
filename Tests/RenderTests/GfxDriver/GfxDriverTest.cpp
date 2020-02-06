@@ -12,7 +12,7 @@
 #include "Shared/Logger.h"
 #include "Tests/TestHelpers.h"
 
-using namespace GfxDriver::GL;
+using namespace gfx::GL;
 
 namespace GfxDriverTests {
 
@@ -143,7 +143,7 @@ TEST_F(VulkanDeviceContextTest, ExportVulkanMemoryTest) {
     ASSERT_NE(vulkan_dc, nullptr);
 
     auto& memory_mgr = vulkan_dc->getMemoryManager();
-    std::shared_ptr<GfxDriver::DeviceMemoryMgr::Allocation> memory;
+    std::shared_ptr<gfx::DeviceMemoryMgr::Allocation> memory;
     EXPECT_NO_THROW(memory = memory_mgr.allocExportable(mem_size));
     ASSERT_NE(nullptr, memory);
     EXPECT_EQ(mem_size, memory->size());

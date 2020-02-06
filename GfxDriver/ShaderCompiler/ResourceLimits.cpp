@@ -2,7 +2,7 @@
 
 #include <sstream>
 
-namespace GfxDriver {
+namespace gfx {
 
 const TBuiltInResource DefaultTBuiltInResource = {
     /* .MaxLights = */ 32,
@@ -540,4 +540,4 @@ void DecodeResourceLimits(TBuiltInResource* resources, char* config) {
 }
 
 // clang-format on
-}  // namespace GfxDriver
+}  // namespace gfx

@@ -11,7 +11,7 @@
 #include <memory>
 #include <unordered_map>
 
-namespace GfxDriver {
+namespace gfx {
 
 /**
  * AttachmentManager
@@ -80,6 +80,6 @@ class AttachmentManager {
   AttachmentMap _attachmentMap;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // GFXDRIVER_ATTACHMENTMANAGER_H_

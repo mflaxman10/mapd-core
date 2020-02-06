@@ -4,7 +4,7 @@
 
 #include "GfxDriver/Resources/Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 struct BaseTypeGLSL {
   BaseTypeGLSL() = delete;
@@ -140,4 +140,4 @@ TypeGLSL<int64_t, 3>::TypeGLSL();
 template <>
 TypeGLSL<int64_t, 4>::TypeGLSL();
 
-}  // namespace GfxDriver
+}  // namespace gfx

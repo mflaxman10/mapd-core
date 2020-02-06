@@ -4,7 +4,7 @@
 #include <regex>
 #include "BaseColor4f.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class ColorHSL : public BaseColor4f<ColorValidators::AngleWrap0to360,
                                     ColorValidators::Clamp0to1f,
@@ -76,6 +76,6 @@ class ColorHSL : public BaseColor4f<ColorValidators::AngleWrap0to360,
   friend ColorInitializer;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // GFXDRIVER_COLORS_COLORHSL_H_

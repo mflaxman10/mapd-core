@@ -11,7 +11,7 @@
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class ResourceManager {
  public:
@@ -232,4 +232,4 @@ class ResourceManager {
   }
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

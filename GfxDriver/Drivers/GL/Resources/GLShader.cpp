@@ -15,7 +15,7 @@
 
 using namespace gl;
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 GLShader::CompileResult GLShader::linkProgram(const GLuint program_id) {
@@ -412,4 +412,4 @@ std::pair<gl::GLuint, gl::GLuint> GLShader::getSamplerTextureUnitAndArraySize(
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

@@ -1,6 +1,6 @@
 #include "GfxDriver/Resources/LayoutBuffer.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 LayoutBuffer::LayoutBuffer(resource_ptr<Buffer> buffer)
     : BufferWrapper(std::move(buffer))
@@ -41,4 +41,4 @@ void LayoutBuffer::updateSubDataWithLayout(const void* data,
   getLayoutManager().updateBufferLayouts(layout, num_bytes, offset_bytes);
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

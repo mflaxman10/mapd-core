@@ -5,7 +5,7 @@
 #include <unordered_map>
 #include "BaseColor4f.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class ColorRGBA : public BaseColorPacked4f<PackedFloatColorConverters::ConvertUInt8To0to1,
                                            PackedFloatColorConverters::ConvertUInt8To0to1,
@@ -121,6 +121,6 @@ class ColorRGBA : public BaseColorPacked4f<PackedFloatColorConverters::ConvertUI
   //  static const details::ConvertToRGBAChannel rgbaChannelConverter;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // GFXDRIVER_COLORS_COLORRGBA_H_

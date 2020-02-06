@@ -10,7 +10,7 @@
 
 #define DEBUG_LOG_REFLECTION false
 
-namespace GfxDriver {
+namespace gfx {
 
 ShaderRedecorator::ShaderRedecorator()
     : use_vulkan_rules_(false)
@@ -458,4 +458,4 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
   CHECK(resources.subpass_inputs.size() == 0);
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

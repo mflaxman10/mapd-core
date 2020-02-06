@@ -4,7 +4,7 @@
 
 #include "GfxDriver/RenderError.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 void checkEGLError(const char* cmd, const char* file, int line) {
@@ -65,4 +65,4 @@ void checkEGLError(const char* cmd, const char* file, int line) {
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

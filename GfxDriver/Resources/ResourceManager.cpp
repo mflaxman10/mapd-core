@@ -9,7 +9,7 @@
 
 #include "GfxDriver/Drivers/GL/Resources/GLPixelBuffer2d.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 resource_ptr<BufferWrapper> ResourceManager::createBuffer(
     BufferType buffer_type,
@@ -215,4 +215,4 @@ void ResourceManager::releaseSharedBuffer(
   }
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

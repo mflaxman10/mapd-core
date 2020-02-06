@@ -12,7 +12,7 @@
 #include "GfxDriver/Resources/Buffer.h"
 #include "Shared/scope.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 GLPixelBuffer2d::GLPixelBuffer2d(resource_ptr<Buffer> buffer,
@@ -93,4 +93,4 @@ void GLPixelBuffer2d::readPixels(uint32_t width,
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

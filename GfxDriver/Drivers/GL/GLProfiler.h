@@ -16,7 +16,7 @@
 //#define GLRENDERER_PROFILE_MODE GLRENDERER_PROFILE_CPU
 //#define GLRENDERER_PROFILE_MODE GLRENDERER_PROFILE_CPU_AND_GPU
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 class GLTimerQuery {
@@ -162,5 +162,5 @@ class GLProfiler : public std::enable_shared_from_this<GLProfiler> {
 #endif  //
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx
 #endif  // GFXDRIVER_GL_GLPROFILER_H_

@@ -5,7 +5,7 @@
 #include "GfxDriver/Resources/Shader.h"
 #include "GfxDriver/Resources/UniformBuffer.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 Material::Material(const DeviceContext& device_ctx,
                    const std::string& resource_tracking_string,
@@ -180,4 +180,4 @@ void Material::bindViewport(const ViewportBindMode bind_mode) {
   }
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

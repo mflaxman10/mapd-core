@@ -4,7 +4,7 @@
 #include "GfxDriver/Drivers/GL/Resources/Types.h"
 #include "GfxDriver/Resources/Buffer.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 class GLBaseBuffer : public Buffer {
@@ -41,4 +41,4 @@ class GLBaseBuffer : public Buffer {
 };
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

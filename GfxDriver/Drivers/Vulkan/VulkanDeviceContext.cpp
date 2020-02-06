@@ -3,7 +3,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 VulkanDeviceContext::VulkanDeviceContext(const BaseDriver& driver,
                                          const DeviceId gpu_id,
@@ -109,4 +109,4 @@ void VulkanDeviceContext::createResourceManager(const ShaderManager& shader_mgr)
   resource_manager_ = std::make_unique<VulkanResourceManager>(*this, shader_mgr);
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

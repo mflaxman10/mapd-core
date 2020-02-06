@@ -4,7 +4,7 @@
 #include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/UniformBuffer.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 void GLMaterial::prepareForRendering() {
@@ -26,4 +26,4 @@ void GLMaterial::unprepareForRendering() {
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

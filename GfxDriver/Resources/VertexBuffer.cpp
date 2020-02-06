@@ -1,6 +1,6 @@
 #include "GfxDriver/Resources/VertexBuffer.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 VertexBuffer::VertexBuffer(resource_ptr<Buffer> buffer)
     : LayoutBuffer(std::move(buffer)) {}
@@ -22,4 +22,4 @@ void VertexBuffer::updateSubDataWithLayout(const void* data,
   markPrimitiveAssembliesDirty();
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

@@ -12,7 +12,7 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanDriver.h"
 #endif
 
-namespace GfxDriver {
+namespace gfx {
 
 // store the main thread id for comparison as GLDevices
 // must be created on the main thread
@@ -89,4 +89,4 @@ DeviceContextUqPtr DriverInstance::createDeviceContext(const omnisci::UUID& uuid
   return device_context;
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

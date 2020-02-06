@@ -3,7 +3,7 @@
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Drivers/GL/egl/EglPlatform.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 class EglContext : public OpenGLContext {
@@ -29,4 +29,4 @@ class EglContext : public OpenGLContext {
 };
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

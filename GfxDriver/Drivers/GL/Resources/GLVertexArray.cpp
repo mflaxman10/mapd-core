@@ -11,7 +11,7 @@
 #include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 GLVertexArray::GLVertexArray(const DeviceContext& device_ctx)
@@ -116,7 +116,7 @@ void GLVertexArray::validateBuffers() {
         if (!layout_to_use || *layout_to_use != *bound_layout_data.first) {
           THROW_RUNTIME_EX(
               "A buffer layout that is used by vertex array " +
-              ::GfxDriver::to_string(getUniqueResourceId()) +
+              ::gfx::to_string(getUniqueResourceId()) +
               " is no longer attached to the vertex buffer associated with it. The "
               "vertex array is now "
               "unusable. The vertex array will need to be re-initialized to be usable.");
@@ -134,7 +134,7 @@ void GLVertexArray::validateBuffers() {
       if (layout_data.second != bound_layout_data.second.second) {
         THROW_RUNTIME_EX(
             "A buffer layout used by vertex array " +
-            ::GfxDriver::to_string(getUniqueResourceId()) +
+            ::gfx::to_string(getUniqueResourceId()) +
             " has had its offset changed. The vertex array is now "
             "unusable. The vertex array will need to be re-initialized to be usable.");
 
@@ -250,7 +250,7 @@ void GLVertexArray::setVboLayoutAttrs(const Material& material,
   MAPD_CHECK_GL_ERROR(gl::glBindBuffer(gl::GL_ARRAY_BUFFER, vbo_handle));
 
   // lambda for the layout to call for each attribute
-  auto bind_attribute = [](GfxDriver::BaseTypeGLSL* attr_type,
+  auto bind_attribute = [](gfx::BaseTypeGLSL* attr_type,
                            uint32_t location,
                            uint64_t stride,
                            uint64_t offset,
@@ -450,4 +450,4 @@ void GLVertexArray::syncWithVBOs() {
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

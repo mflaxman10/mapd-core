@@ -3,7 +3,7 @@
 #include <vulkan/vulkan.h>
 #include <boost/noncopyable.hpp>
 
-namespace GfxDriver {
+namespace gfx {
 
 /**
  * Wrapper around VkQueue command queue objects, allowing for submit count tracking,
@@ -22,4 +22,4 @@ class VulkanQueue : boost::noncopyable {
   VkQueue vk_queue_;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

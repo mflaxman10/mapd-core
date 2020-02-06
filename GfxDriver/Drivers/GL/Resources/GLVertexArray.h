@@ -14,7 +14,7 @@
 // @TODO(se) tidy this up
 #include "GfxDriver/Pipeline/PrimitiveAssembly.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 class GLVertexArray : public Resource {
@@ -123,4 +123,4 @@ class GLVertexArray : public Resource {
 };
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

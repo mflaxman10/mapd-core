@@ -4,7 +4,7 @@
 
 #include "GfxDriver/ShaderCompiler/Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class ShaderRedecorator {
  public:
@@ -36,4 +36,4 @@ class ShaderRedecorator {
   std::unordered_map<int, uint32_t> num_bindings_for_set_;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

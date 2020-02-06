@@ -5,7 +5,7 @@
 
 #include "GfxDriver/Resources/Enums.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 gl::GLenum samplerFilterModeToGLEnum(const SamplerFilterMode value);
@@ -23,4 +23,4 @@ struct GLPixelFormat {
 const GLPixelFormat& pixelFormatToGLEnum(const PixelFormat value);
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

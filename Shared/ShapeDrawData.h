@@ -17,7 +17,7 @@
 #ifndef SHARED_SHAPEDRAWDATA_H_
 #define SHARED_SHAPEDRAWDATA_H_
 
-namespace GfxDriver {
+namespace gfx {
 
 struct IndirectDrawVertexData {
   unsigned int count;
@@ -81,6 +81,6 @@ struct IndirectDrawIndexData {
   }
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // SHARED_SHAPEDRAWDATA_H_

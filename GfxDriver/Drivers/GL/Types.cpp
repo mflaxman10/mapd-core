@@ -1,6 +1,6 @@
 #include "GfxDriver/Resources/Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 std::string to_string(const UniqueResourceId& id) {
@@ -9,4 +9,4 @@ std::string to_string(const UniqueResourceId& id) {
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

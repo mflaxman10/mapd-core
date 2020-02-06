@@ -14,7 +14,7 @@
 
 using namespace gl;
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 #ifndef NDEBUG
@@ -182,4 +182,4 @@ const IndirectDrawIndexBuffer* GLBindState::getBoundIndirectDrawIndexBuffer() co
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

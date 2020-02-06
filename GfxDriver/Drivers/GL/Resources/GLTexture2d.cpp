@@ -10,7 +10,7 @@
 
 using namespace gl;
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 static void resizeTexture2d(GLenum target,
@@ -350,4 +350,4 @@ void GLTexture2d::getPixels(const uint32_t width,
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

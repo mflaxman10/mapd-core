@@ -5,7 +5,7 @@
 #include <string>
 #include "Shared/ShapeDrawData.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 class GLShader;
@@ -18,6 +18,6 @@ class GLPixelBuffer2d;
 class GLVertexArray;
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx
 
 #endif  // GFXDRIVER_GL_RESOURCES_TYPES_H_

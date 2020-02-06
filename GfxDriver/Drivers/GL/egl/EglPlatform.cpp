@@ -11,7 +11,7 @@
 #include "GfxDriver/RenderError.h"
 #include "Shared/scope.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 //
@@ -389,4 +389,4 @@ DeviceContextUqPtr EglPlatform::createDeviceContext(const BaseDriver& driver,
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

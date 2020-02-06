@@ -1,6 +1,6 @@
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 IndirectDrawVertexBuffer::IndirectDrawVertexBuffer(resource_ptr<Buffer> buffer)
     : BaseIndirectDrawTemplateBuffer<IndirectDrawVertexData>(std::move(buffer)) {}
@@ -18,4 +18,4 @@ IndirectDrawIndexBuffer::IndirectDrawIndexBuffer(
     const std::vector<IndirectDrawIndexData>& items)
     : BaseIndirectDrawTemplateBuffer<IndirectDrawIndexData>(std::move(buffer), items) {}
 
-}  // namespace GfxDriver
+}  // namespace gfx

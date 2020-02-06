@@ -2,7 +2,7 @@
 
 #include "GfxDriver/RenderError.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 Texture2dArray::Texture2dArray(const DeviceContext& device_ctx,
                                uint32_t width,
@@ -45,4 +45,4 @@ const TextureSamplerState& Texture2dArray::getSamplerState() const {
   return sampler_state_;
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

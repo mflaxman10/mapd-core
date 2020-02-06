@@ -4,7 +4,7 @@
 
 using namespace gl;
 
-namespace GfxDriver {
+namespace gfx {
 
 const std::array<TypeGLSLUqPtr, static_cast<uint32_t>(BufferAttrType::kCOUNT)>
     BaseBufferLayout::attr_type_info = {std::make_unique<TypeGLSL<uint32_t, 1>>(),
@@ -302,4 +302,4 @@ void SequentialBufferLayout::bindToShader(BindAttributeLambda bind_attribute,
   }
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

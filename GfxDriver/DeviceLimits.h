@@ -1,6 +1,6 @@
 #pragma once
 
-namespace GfxDriver {
+namespace gfx {
 
 struct DeviceLimits {
   uint32_t uniform_buffer_alignment = 0U;
@@ -14,4 +14,4 @@ struct DeviceLimits {
   }
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

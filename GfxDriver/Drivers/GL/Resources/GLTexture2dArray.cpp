@@ -10,7 +10,7 @@
 
 using namespace gl;
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 static GLuint createTexture2dArray(GLenum& target,
@@ -414,4 +414,4 @@ void GLTexture2dArray::getPixels(const PixelFormat pixel_format,
 }
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

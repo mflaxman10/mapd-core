@@ -1,6 +1,6 @@
 #include "ColorUnion.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 template <typename Rtn, typename... Args1, typename... Args2>
 static Rtn baseColorMemberFuncCall(const ColorType type,
@@ -22,7 +22,7 @@ static Rtn baseColorMemberFuncCall(const ColorType type,
     case ColorType::INVALID:
       CHECK(type == ColorType::INVALID);
     default:
-      THROW_RUNTIME_EX("Color type " + ::GfxDriver::to_string(type) +
+      THROW_RUNTIME_EX("Color type " + ::gfx::to_string(type) +
                        " is not supported in a ColorUnion");
   }
 }
@@ -47,7 +47,7 @@ static Rtn baseColorMemberFuncCallConst(const ColorType type,
     case ColorType::INVALID:
       CHECK(type == ColorType::INVALID);
     default:
-      THROW_RUNTIME_EX("Color type " + ::GfxDriver::to_string(type) +
+      THROW_RUNTIME_EX("Color type " + ::gfx::to_string(type) +
                        " is not supported in a ColorUnion");
   }
 }
@@ -64,7 +64,7 @@ static Rtn basePackedColorMemberFuncCall(const ColorType type,
     case ColorType::LAB:
       return (colorUnion.lab.*labfunc)(std::forward<Args2>(args)...);
     default:
-      THROW_RUNTIME_EX("Color type " + ::GfxDriver::to_string(type) +
+      THROW_RUNTIME_EX("Color type " + ::gfx::to_string(type) +
                        " is not a supported packed color in a ColorUnion");
   }
 }
@@ -81,7 +81,7 @@ static Rtn basePackedColorMemberFuncCallConst(const ColorType type,
     case ColorType::LAB:
       return (colorUnion.lab.*labfunc)(std::forward<Args2>(args)...);
     default:
-      THROW_RUNTIME_EX("Color type " + ::GfxDriver::to_string(type) +
+      THROW_RUNTIME_EX("Color type " + ::gfx::to_string(type) +
                        " is not a supported packed color in a ColorUnion");
   }
 }
@@ -341,7 +341,7 @@ std::vector<std::string> ColorUnion::getPackedColorPrefixes() {
   return colorPrefixes;
 }
 
-bool ColorUnion::isValidTypeGLSL(const ::GfxDriver::TypeGLSLShPtr& typeGL) {
+bool ColorUnion::isValidTypeGLSL(const ::gfx::TypeGLSLShPtr& typeGL) {
   switch (_tag) {
     case ColorType::RGBA:
       return ColorRGBA::isValidTypeGLSL(typeGL);
@@ -358,4 +358,4 @@ bool ColorUnion::isValidTypeGLSL(const ::GfxDriver::TypeGLSLShPtr& typeGL) {
   return false;
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

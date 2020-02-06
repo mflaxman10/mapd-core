@@ -11,7 +11,7 @@
 #include "GfxDriver/ShaderCompiler/ShaderRedecorator.h"
 #include "GfxDriver/ShaderCompiler/TShaderIRUtils.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 namespace {
 static EShLanguage shader_stage_to_glslang_enum(ShaderStage eStage) {
@@ -415,4 +415,4 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
   return {rtn_spirv, error_string};
 }
 
-}  // namespace GfxDriver
+}  // namespace gfx

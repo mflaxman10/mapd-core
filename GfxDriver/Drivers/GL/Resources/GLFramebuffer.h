@@ -7,7 +7,7 @@
 #include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 namespace GL {
 
 ///////////////////////////////////////////////////////////////////////
@@ -78,4 +78,4 @@ class GLFramebuffer : public Framebuffer {
 };
 
 }  // namespace GL
-}  // namespace GfxDriver
+}  // namespace gfx

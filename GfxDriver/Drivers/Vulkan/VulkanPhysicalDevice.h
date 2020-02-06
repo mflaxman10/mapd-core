@@ -13,7 +13,7 @@
 
 using CStrVector = std::vector<const char*>;
 
-namespace GfxDriver {
+namespace gfx {
 
 struct QueueFamilyIndices {
   int32_t graphics = -1;
@@ -82,4 +82,4 @@ class VulkanPhysicalDevice : boost::noncopyable {
   bool supportsQueueFamilies() const;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

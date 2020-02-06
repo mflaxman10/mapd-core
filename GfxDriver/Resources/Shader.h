@@ -6,7 +6,7 @@
 #include "GfxDriver/ShaderCompiler/ShaderReflection.h"
 #include "GfxDriver/Types.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class Shader : public Resource {
  public:
@@ -54,4 +54,4 @@ class Shader : public Resource {
   friend class Material;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

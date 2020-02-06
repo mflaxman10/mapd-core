@@ -4,7 +4,7 @@
 #include "GfxDriver/Resources/BufferWrapper.h"
 #include "GfxDriver/TypeGLSL.h"
 
-namespace GfxDriver {
+namespace gfx {
 
 class IndexBuffer : public PrimitiveAssemblyDependency, public BufferWrapper {
  public:
@@ -31,4 +31,4 @@ class IndexBuffer : public PrimitiveAssemblyDependency, public BufferWrapper {
   uint32_t num_items_;
 };
 
-}  // namespace GfxDriver
+}  // namespace gfx

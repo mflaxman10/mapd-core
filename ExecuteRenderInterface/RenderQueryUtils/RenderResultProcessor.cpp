@@ -344,19 +344,14 @@ StringDictionaryProxy* getStringDictProxyForRendering(
     const QueryDataLayout* query_data_layout,
     const ResultSet* results) {
   CHECK(query_data_layout);
-  if (!query_data_layout->isKnownAlias(dict_enc_str_col)) {
-    throw std::runtime_error("Cannot find the column alias \"" + dict_enc_str_col +
-                             "\" in the render data layout map. Cannot get string ids.");
-  }
 
-  const auto& aliasInfo = query_data_layout->getAliasInfo(dict_enc_str_col);
-  if (!aliasInfo.typeInfo.is_string() ||
-      aliasInfo.typeInfo.get_compression() != kENCODING_DICT) {
+  auto const& col_type_info = query_data_layout->getAttrSQLTypeInfoRef(dict_enc_str_col);
+  if (!col_type_info.is_string() || col_type_info.get_compression() != kENCODING_DICT) {
     throw std::runtime_error(
         "The column alias \"" + dict_enc_str_col +
         "\" is not a dictionary-encoded string column. Cannot get string ids.");
   }
-  const int dict_id = aliasInfo.typeInfo.get_comp_param();
+  const int dict_id = col_type_info.get_comp_param();
 
   std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner_to_use;
   if (results) {

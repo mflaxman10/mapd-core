@@ -1,6 +1,6 @@
 # MAPD_AWS_PRODUCT_CODES must be updated any time we add a new offering on the AWS Marketplace.
 # Product code is available on the product page in the AWS Marketplace Management Portal
-set(MAPD_AWS_PRODUCT_CODES "8goi1l32mxrlownsyycr1rr3l" CACHE STRING "Comma-separated list of valid AWS Marketplace Product Codes")
+set(MAPD_AWS_PRODUCT_CODES "8lmjpxyavjh0z7r209nthp9ac,81hzh7i9ddafxd2zx4zaqyt4u" CACHE STRING "Comma-separated list of valid AWS Marketplace Product Codes")
 
 if(ENABLE_LICENSING_AWS)
   find_package(CURL REQUIRED)

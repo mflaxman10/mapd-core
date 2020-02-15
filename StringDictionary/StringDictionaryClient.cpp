@@ -46,7 +46,7 @@ void StringDictionaryClient::create(const DictRef dict_ref, const bool is_temp) 
 }
 
 void StringDictionaryClient::drop(const DictRef dict_ref) {
-  CHECK_EQ(-1, dict_ref_.dictId);
+  CHECK_NE(-1, dict_ref.dictId);
   std::lock_guard<std::mutex> lock(client_mutex_);
   CHECK(client_);
   TDictRef ref;

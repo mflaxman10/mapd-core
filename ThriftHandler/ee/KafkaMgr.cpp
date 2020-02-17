@@ -16,8 +16,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <mutex>
 #include <string>
 #include <thread>
+
 #include "Shared/Logger.h"
 #include "rapidjson/document.h"
 #include "rapidjson/error/en.h"
@@ -90,7 +92,7 @@ void KafkaMgr::create_producer() {
 
   conf->set("metadata.broker.list", brokers_, errstr);
 
-  if (conf->set("enable.auto.commit", "false", errstr) != RdKafka::Conf::CONF_OK) {
+  if (conf->set("enable.auto.commit", "true", errstr) != RdKafka::Conf::CONF_OK) {
     LOG(FATAL) << errstr;
   }
 
@@ -216,6 +218,17 @@ class EventCb : public RdKafka::EventCb {
   }
 };
 
+namespace {
+
+void check_kafka_err(const RdKafka::ErrorCode& err) {
+  LOG_IF(FATAL, err != RdKafka::ErrorCode::ERR_NO_ERROR)
+      << "Error seeking to specified offset: " << RdKafka::err2str(err);
+};
+
+}  // namespace
+
+std::once_flag seek_flag;
+
 class RebalanceCb : public RdKafka::RebalanceCb {
  private:
   static void part_list_print(const std::vector<RdKafka::TopicPartition*>& partitions) {
@@ -233,7 +246,19 @@ class RebalanceCb : public RdKafka::RebalanceCb {
 
     part_list_print(partitions);
 
+    auto seek_consumer = [](RdKafka::KafkaConsumer* consumer,
+                            std::vector<RdKafka::TopicPartition*>& partitions) {
+      if (g_omni_kafka_seek > 0) {
+        CHECK_EQ(partitions.size(), size_t(1));
+        LOG(INFO) << "Seeking consumer from " << partitions.front()->offset() << " to "
+                  << g_omni_kafka_seek;
+        partitions.front()->set_offset(g_omni_kafka_seek);
+      }
+    };
+
     if (err == RdKafka::ERR__ASSIGN_PARTITIONS) {
+      CHECK_EQ(partitions.size(), size_t(1));
+      std::call_once(seek_flag, seek_consumer, consumer, partitions);
       consumer->assign(partitions);
       partition_cnt = (int)partitions.size();
     } else {
@@ -343,7 +368,6 @@ class ConsumeCb : public RdKafka::ConsumeCb {
 };
 
 void KafkaMgr::work() {
-  std::string errstr;
   std::string topic_str;
   std::string mode;
   std::string debug;
@@ -359,28 +383,30 @@ void KafkaMgr::work() {
   RdKafka::Conf* conf = RdKafka::Conf::create(RdKafka::Conf::CONF_GLOBAL);
   RdKafka::Conf* tconf = RdKafka::Conf::create(RdKafka::Conf::CONF_TOPIC);
 
-  conf->set("rebalance_cb", &ex_rebalance_cb, errstr);
+  auto set_conf_param = [&conf](const auto& key, const auto& value) {
+    std::string errstr;
+    const auto ret = conf->set(key, value, errstr);
+    if (ret != RdKafka::Conf::CONF_OK) {
+      LOG(FATAL) << "Kafka configuration failed: " << errstr;
+    }
+  };
 
-  if (conf->set("group.id", group_id_, errstr) != RdKafka::Conf::CONF_OK) {
-    LOG(FATAL) << "could not set  group.id " << errstr;
-  }
+  set_conf_param("rebalance_cb", &ex_rebalance_cb);
+  set_conf_param("group.id", group_id_);
+  set_conf_param("compression.codec", "none");
+  set_conf_param("statistics.interval.ms", "1000");
+  set_conf_param("enable.auto.commit", "true");
+  set_conf_param("enable.auto.offset.store", "true");
 
-  if (conf->set("compression.codec", "none", errstr) != /* can also be gzip or snappy */
-      RdKafka::Conf::CONF_OK) {
-    LOG(FATAL) << errstr;
-  }
+  auto set_tconf_param = [&tconf](const auto& key, const auto& value) {
+    std::string errstr;
+    const auto ret = tconf->set(key, value, errstr);
+    if (ret != RdKafka::Conf::CONF_OK) {
+      LOG(FATAL) << "Kafka configuration failed: " << errstr;
+    }
+  };
 
-  if (conf->set("statistics.interval.ms", "1000", errstr) != RdKafka::Conf::CONF_OK) {
-    LOG(FATAL) << errstr;
-  }
-
-  if (tconf->set("auto.offset.reset", "earliest", errstr) != RdKafka::Conf::CONF_OK) {
-    LOG(FATAL) << errstr;
-  }
-
-  if (conf->set("enable.auto.commit", "false", errstr) != RdKafka::Conf::CONF_OK) {
-    LOG(FATAL) << errstr;
-  }
+  set_tconf_param("auto.offset.reset", "earliest");
 
   do_conf_dump = true;
 
@@ -390,38 +416,28 @@ void KafkaMgr::work() {
   LOG(INFO) << RdKafka::version();
   LOG(INFO) << RdKafka::get_debug_contexts().c_str();
 
-  conf->set("metadata.broker.list", brokers_, errstr);
+  set_conf_param("metadata.broker.list", brokers_);
 
   // debug = "none";
   if (!debug.empty()) {
-    if (conf->set("debug", debug, errstr) != RdKafka::Conf::CONF_OK) {
-      LOG(FATAL) << errstr;
-    }
+    set_conf_param("debug", debug);
   }
 
   ConsumeCb consume_cb;
   use_ccb = 0;
   if (use_ccb) {
-    if (conf->set("consume_cb", &consume_cb, errstr) != RdKafka::Conf::CONF_OK) {
-      LOG(FATAL) << errstr;
-    }
+    set_conf_param("consume_cb", &consume_cb);
     // need to set the opaque pointer here for the callbacks
     //        rd_kafka_conf_set_opaque(conf, this);
   }
 
   EventCb ex_event_cb;
-  if (conf->set("event_cb", &ex_event_cb, errstr) != RdKafka::Conf::CONF_OK) {
-    LOG(FATAL) << errstr;
-  }
+  set_conf_param("event_cb", &ex_event_cb);
 
-  if (conf->set("default_topic_conf", tconf, errstr) != RdKafka::Conf::CONF_OK) {
-    LOG(FATAL) << errstr;
-  }
+  set_conf_param("default_topic_conf", tconf);
 
   if (do_conf_dump) {
-    int pass;
-
-    for (pass = 0; pass < 2; pass++) {
+    for (int pass = 0; pass < 2; pass++) {
       std::list<std::string>* dump;
       if (pass == 0) {
         dump = conf->dump();
@@ -449,9 +465,10 @@ void KafkaMgr::work() {
   /*
    * Create consumer using accumulated global configuration.
    */
+  std::string errstr;
   RdKafka::KafkaConsumer* consumer = RdKafka::KafkaConsumer::create(conf, errstr);
   if (!consumer) {
-    LOG(ERROR) << "Failed to create consumer: " << errstr;
+    LOG(FATAL) << "Failed to create consumer: " << errstr;
   }
 
   delete conf;
@@ -461,29 +478,7 @@ void KafkaMgr::work() {
   /*
    * Subscribe to topics
    */
-  RdKafka::ErrorCode err = consumer->subscribe(topics);
-  if (err) {
-    LOG(FATAL) << "Failed to subscribe to " << topics.size()
-               << " topics: " << RdKafka::err2str(err);
-  }
-
-  // seek to proper commit
-  if (g_omni_kafka_seek > 0) {
-    std::vector<RdKafka::TopicPartition*> partition_offset_to_commit;
-    partition_offset_to_commit.emplace_back(
-        RdKafka::TopicPartition::create(topic_, partition_, g_omni_kafka_seek));
-
-    // rebalance the kafka cluster
-    ex_rebalance_cb.rebalance_cb(
-        consumer, RdKafka::ERR__ASSIGN_PARTITIONS, partition_offset_to_commit);
-
-    // get the state of commits from kafka server to the application
-    std::vector<RdKafka::TopicPartition*> partition_state;
-    consumer->position(partition_state);
-
-    // commit the messages
-    consumer->commitSync(partition_offset_to_commit);
-  }
+  check_kafka_err(consumer->subscribe(topics));
 
   /*
    * Consume messages
@@ -492,7 +487,6 @@ void KafkaMgr::work() {
     RdKafka::Message* msg = consumer->consume(10000);
     if (!use_ccb) {
       msg_consume(msg, NULL);
-      consumer->commitSync();
     }
     delete msg;
   }

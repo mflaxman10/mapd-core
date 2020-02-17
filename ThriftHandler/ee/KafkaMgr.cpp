@@ -273,7 +273,11 @@ void KafkaMgr::msg_consume(RdKafka::Message* message, void* opaque) {
   switch (message->err()) {
     case RdKafka::ERR__TIMED_OUT:
       break;
-
+    case RdKafka::ERR__MAX_POLL_EXCEEDED:
+      LOG(WARNING)
+          << "Maximum kafka polling interval exceeded, possibly due to long-running "
+             "message parse. Check HA cluster health and consistency.";
+      break;
     case RdKafka::ERR_NO_ERROR: { /* Real message */
       msg_cnt++;
       msg_bytes += message->len();
@@ -349,7 +353,7 @@ void KafkaMgr::msg_consume(RdKafka::Message* message, void* opaque) {
 
     case RdKafka::ERR__UNKNOWN_TOPIC:
     case RdKafka::ERR__UNKNOWN_PARTITION:
-      LOG(ERROR) << "Consume failed: " << message->errstr() << std::endl;
+      LOG(ERROR) << "Consume failed: " << message->errstr();
       run = false;
       break;
 

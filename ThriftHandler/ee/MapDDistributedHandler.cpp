@@ -534,6 +534,20 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
 #endif  // MAPD_EDITION_EE
 }
 
+#ifdef MAPD_EDITION_EE
+TableGenerations table_generations_from_thrift(
+    const std::vector<TTableGeneration>& thrift_table_generations) {
+  TableGenerations table_generations;
+  for (const auto& thrift_table_generation : thrift_table_generations) {
+    table_generations.setGeneration(
+        thrift_table_generation.table_id,
+        TableGeneration{static_cast<size_t>(thrift_table_generation.tuple_count),
+                        static_cast<size_t>(thrift_table_generation.start_rowid)});
+  }
+  return table_generations;
+}
+#endif  // MAPD_EDITION_EE
+
 void MapDLeafHandler::execute_query_step(TStepResult& _return,
                                          const TPendingQuery& pending_query) {
 #ifdef MAPD_EDITION_EE

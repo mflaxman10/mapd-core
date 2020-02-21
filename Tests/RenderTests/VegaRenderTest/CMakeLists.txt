@@ -3,7 +3,15 @@ include_directories(${CMAKE_CURRENT_BINARY_DIR})
 
 add_executable(VegaRenderTest VegaRenderTest.cpp VegaRenderTestCpuSetup.cpp)
 
+set(VEGA_RENDER_TEST_LIBS ${MAPD_LIBRARIES} ${LLVM_LINKER_FLAGS} ${Boost_LIBRARIES})
+list(APPEND VEGA_RENDER_TEST_LIBS mapd_thrift)
+
 if(ENABLE_CUDA)
+  set(MAPD_DEFINITIONS -DHAVE_CUDA)
+  if (SUPPRESS_NULL_LOGGER_DEPRECATION_WARNINGS)
+    list(APPEND MAPD_DEFINITIONS -DSUPPRESS_NULL_LOGGER_DEPRECATION_WARNINGS)
+  endif()
+
   if(CMAKE_BUILD_TYPE MATCHES DEBUG)
     list(APPEND NVCC_BUILD_TYPE_ARGS -DTHRUST_DEBUG -g)
   else()
@@ -29,8 +37,8 @@ if(ENABLE_CUDA)
 
   add_custom_target(VegaCudaSetup DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/VegaRenderTestCudaSetup.o)
   add_dependencies(VegaRenderTest VegaCudaSetup)
-  set(VEGA_RENDER_TEST_LIBS ${CMAKE_CURRENT_BINARY_DIR}/VegaRenderTestCudaSetup.o)
+  list(APPEND VEGA_RENDER_TEST_LIBS GfxDriver ${MAPD_LIBRARIES} ${CUDA_LIBRARIES} ${CMAKE_CURRENT_BINARY_DIR}/VegaRenderTestCudaSetup.o)
 endif()
 
 target_include_directories(VegaRenderTest PRIVATE ${GFXDRIVER_INCLUDE_DIRS})
-target_link_libraries(VegaRenderTest ${VEGA_RENDER_TEST_LIBS} ${EXECUTE_TEST_LIBS})
+target_link_libraries(VegaRenderTest ${VEGA_RENDER_TEST_LIBS})

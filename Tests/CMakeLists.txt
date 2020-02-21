@@ -262,7 +262,3 @@ add_custom_target(topk_tests
     COMMAND initdb -f ${TEST_BASE_PATH}
     COMMAND ${CMAKE_CTEST_COMMAND} --verbose --tests-regex "\"(TopKTest)\""
     DEPENDS TopKTest)
-
-if(ENABLE_RENDERING)
-  add_subdirectory(RenderTests)
-endif()

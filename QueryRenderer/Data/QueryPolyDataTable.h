@@ -67,7 +67,7 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
     }
   };
-  typedef std::map<GpuId, PerGpuData> PerGpuDataMap;
+  using PerGpuDataMap = std::map<GpuId, PerGpuData>;
 
   mutable PerGpuDataMap _perGpuData;
 
@@ -256,7 +256,7 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
   DataTable::VboType _vboType;
   int _numRows;
 
-  typedef boost::multi_index_container<
+  using ColumnMap = boost::multi_index_container<
       DataColumnShPtr,
       boost::multi_index::indexed_by<
           boost::multi_index::random_access<>,
@@ -265,8 +265,7 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
           boost::multi_index::hashed_unique<
               boost::multi_index::tag<DataColumn::ColumnName>,
               boost::multi_index::
-                  member<DataColumn, std::string, &DataColumn::columnName>>>>
-      ColumnMap;
+                  member<DataColumn, std::string, &DataColumn::columnName>>>>;
 
   using ColumnMap_by_name = ColumnMap::index<DataColumn::ColumnName>::type;
 

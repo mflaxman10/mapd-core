@@ -39,24 +39,22 @@ class GLProfiler : public std::enable_shared_from_this<GLProfiler> {
   using duration_t = std::chrono::duration<double, std::ratio<1, 1000>>;  // milliseconds
 
   // Contains information about a profiler section
-  typedef struct query_pair_t {
-    unsigned int queries[2];
-  } query_pair;
+  using query_pair = struct query_pair_t { unsigned int queries[2]; };
 
   // Slices hold data for the profile slice (slice is typically a 'frame'
   // but can be any 'step' in a repeated process.) This ends up being
   // a row when outputting data files.
-  typedef struct Slice_t {
+  using Slice = struct Slice_t {
     double calls = 1.0;
     double totalTime = 0.0;
     double wastedTime = 0.0;
     unsigned long long int totalGLQueryTime = 0;
     double glQueryTimeMS = 0.0;
-  } Slice;
+  };
 
   // Sections are the stretches of code being timed. They can be bracketed
   // by scope or manually controlled blocks
-  typedef struct Section_t {
+  using Section = struct Section_t {
     int id;
     int parentSectionID;
     int level;
@@ -68,15 +66,15 @@ class GLProfiler : public std::enable_shared_from_this<GLProfiler> {
     // GL
     bool profileGL = false;
     std::vector<query_pair> queriesGL[2];
-  } Section;
+  };
 
   using SectionPtr = std::shared_ptr<Section_t>;
 
   // Information about a level of profiling
-  typedef struct Level_t {
+  using Level = struct Level_t {
     std::vector<SectionPtr> sections;
     int currentSection;
-  } Level;
+  };
 
   // Scoped sections create a section updater which handles accumulating
   // time for the section upon leaving scope

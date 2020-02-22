@@ -142,7 +142,7 @@ struct QueryDataLayout {
       const Analyzer::Expr* expr);
 
  private:
-  typedef boost::multi_index_container<
+  using AliasInfoMap = boost::multi_index_container<
       AliasInfo,
       boost::multi_index::indexed_by<
           boost::multi_index::random_access<>,
@@ -151,8 +151,7 @@ struct QueryDataLayout {
           boost::multi_index::hashed_unique<
               boost::multi_index::tag<AliasInfo::AliasInfoByAliasTag>,
               boost::multi_index::
-                  member<AliasInfo, const std::string, &AliasInfo::attrAlias>>>>
-      AliasInfoMap;
+                  member<AliasInfo, const std::string, &AliasInfo::attrAlias>>>>;
 
   using AliasInfoMap_by_alias = AliasInfoMap::index<AliasInfo::AliasInfoByAliasTag>::type;
 

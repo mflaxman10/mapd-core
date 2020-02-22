@@ -16,7 +16,7 @@ class AggXform : public BaseXform {
  public:
   struct OpByName {};
   struct OpByNameAndType {};
-  typedef ::boost::multi_index_container<
+  using OperatorMap = ::boost::multi_index_container<
       AggOpShPtr,
       ::boost::multi_index::indexed_by<
           ::boost::multi_index::hashed_non_unique<
@@ -31,8 +31,7 @@ class AggXform : public BaseXform {
                       const_mem_fun<AggOp, std::string, &AggOp::getInputAttrName>,
                   ::boost::multi_index::global_fun<const XformOp&,
                                                    std::string,
-                                                   &XformOp::serializeOperatorProps>>>>>
-      OperatorMap;
+                                                   &XformOp::serializeOperatorProps>>>>>;
   using OperatorMap_by_Name = OperatorMap::index<OpByName>::type;
   using OperatorMap_by_NameAndType = OperatorMap::index<OpByNameAndType>::type;
 

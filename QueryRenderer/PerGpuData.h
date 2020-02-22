@@ -51,10 +51,10 @@ struct TmpLineBufferWkPtrs {
   std::weak_ptr<QueryResultIndirectIbo> indirectIndexStruct;
 };
 
-typedef std::unordered_map<std::string, TmpPolyBufferWkPtrs> TmpPolyBufferWkPtrMap;
-typedef std::unordered_map<std::string, TmpLineBufferWkPtrs> TmpLineBufferWkPtrMap;
-typedef std::unordered_map<std::string, RowsAndPolysPerRenderGroupUqPtr>
-    TmpRowsAndPolysPerRenderGroupMap;
+using TmpPolyBufferWkPtrMap = std::unordered_map<std::string, TmpPolyBufferWkPtrs>;
+using TmpLineBufferWkPtrMap = std::unordered_map<std::string, TmpLineBufferWkPtrs>;
+using TmpRowsAndPolysPerRenderGroupMap =
+    std::unordered_map<std::string, RowsAndPolysPerRenderGroupUqPtr>;
 
 struct AccumExtentsMaterials {
   GfxDriver::MaterialUqPtr textureExtents;

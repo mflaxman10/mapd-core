@@ -153,7 +153,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
                      const bool force_noninsitu_render = false);
   void _updateFromJSONObj(const JSONLocation& json_loc,
                           const bool force = false) override;
-  virtual void _postSceneGraphUpdate() override;
+  void _postSceneGraphUpdate() override;
 
   QueryDataLayoutShPtr _vboQueryDataLayoutPtr;
   QueryDataLayoutShPtr _ssboQueryDataLayoutPtr;

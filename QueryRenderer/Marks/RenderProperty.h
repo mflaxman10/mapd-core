@@ -166,7 +166,7 @@ class BaseRenderProperty {
       ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
     }
   };
-  typedef std::map<GpuId, PerGpuData> PerGpuDataMap;
+  using PerGpuDataMap = std::map<GpuId, PerGpuData>;
 
   PerGpuDataMap _perGpuData;
 

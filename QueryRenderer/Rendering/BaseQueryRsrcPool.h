@@ -128,12 +128,11 @@ class BaseQueryRsrcPool {
     std::chrono::milliseconds new_time;
   };
 
-  typedef ::boost::multi_index_container<
+  using RsrcMap = ::boost::multi_index_container<
       RsrcContainer,
       ::boost::multi_index::indexed_by<::boost::multi_index::hashed_unique<
           ::boost::multi_index::
-              member<RsrcContainer, std::shared_ptr<T>, &RsrcContainer::rsrcPtr>>>>
-      RsrcMap;
+              member<RsrcContainer, std::shared_ptr<T>, &RsrcContainer::rsrcPtr>>>>;
 
   RsrcMap _rsrcMap;
   std::list<std::weak_ptr<T>> _inactiveRsrcQueue;

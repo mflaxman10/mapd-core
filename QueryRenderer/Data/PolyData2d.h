@@ -30,11 +30,11 @@ template <typename T, bool SEQUENTIAL>
 struct PolyData2d {
   using datatype = T;
 
-  typedef GfxDriver::Math::AABox<T, 2> Bounds;
-  typedef GfxDriver::Math::Point<T, 2> Point;
-  typedef boost::geometry::model::point<T, 2, boost::geometry::cs::cartesian> BoostPoint;
+  using Bounds = GfxDriver::Math::AABox<T, 2>;
+  using Point = GfxDriver::Math::Point<T, 2>;
+  using BoostPoint = boost::geometry::model::point<T, 2, boost::geometry::cs::cartesian>;
   using BoostBox = boost::geometry::model::box<BoostPoint>;
-  typedef std::pair<BoostBox, PolyData2d<T, SEQUENTIAL>*> BoostRectangle;
+  using BoostRectangle = std::pair<BoostBox, PolyData2d<T, SEQUENTIAL>*>;
 
   Bounds bounds;
   std::vector<T> coords, x_coords, y_coords;
@@ -124,9 +124,9 @@ struct PolyData2d {
 
 // explicit types
 
-typedef PolyData2d<float, true> PolyData2dFS;
-typedef PolyData2d<float, false> PolyData2dFI;
-typedef PolyData2d<double, true> PolyData2dDS;
-typedef PolyData2d<double, false> PolyData2dDI;
+using PolyData2dFS = PolyData2d<float, true>;
+using PolyData2dFI = PolyData2d<float, false>;
+using PolyData2dDS = PolyData2d<double, true>;
+using PolyData2dDI = PolyData2d<double, false>;
 
 #endif  // SHARED_POLYDATA2D_H_

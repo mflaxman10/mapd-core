@@ -268,8 +268,8 @@ PendingExecutionClosure::TableStepLocks::TableStepLocks(
     const RelAlgNode& ra_root,
     const Catalog_Namespace::Catalog& cat) {
   execute_read_lock_.reset(new mapd_shared_lock<mapd_shared_mutex>(
-      *Lock_Namespace::LockMgr<mapd_shared_mutex, bool>::getMutex(
-          Lock_Namespace::ExecutorOuterLock, true)));
+      *legacylockmgr::LockMgr<mapd_shared_mutex, bool>::getMutex(
+          legacylockmgr::ExecutorOuterLock, true)));
 
   // TODO(adb): Rework the visitor logic to ensure both sets are disjoint. Perhaps we can
   // even take locking information from the aggregator.

@@ -194,7 +194,8 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 
         // COPY_TO/SELECT: get read ExecutorOuterLock >> TableRead locks
         mapd_shared_lock<mapd_shared_mutex> executeReadLock(
-            *LockMgr<mapd_shared_mutex, bool>::getMutex(ExecutorOuterLock, true));
+            *legacylockmgr::LockMgr<mapd_shared_mutex, bool>::getMutex(
+                legacylockmgr::ExecutorOuterLock, true));
 
         const auto [parse_result, locks] = mapd_handler_->parse_to_ra(
             query_state_proxy, query_str, {}, true, mapd_parameters);

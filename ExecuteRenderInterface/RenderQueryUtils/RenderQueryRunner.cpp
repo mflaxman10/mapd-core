@@ -218,8 +218,8 @@ ExecutionResult RenderQueryRunner::executeQuery(
   //     formatted for locking. If that map has a 'true' attached to any table name, that
   //     means an inserted, updated, or deleted is attempted.
   mapd_shared_lock<mapd_shared_mutex> executeReadLock(
-      *Lock_Namespace::LockMgr<mapd_shared_mutex, bool>::getMutex(
-          Lock_Namespace::ExecutorOuterLock, true));
+      *legacylockmgr::LockMgr<mapd_shared_mutex, bool>::getMutex(
+          legacylockmgr::ExecutorOuterLock, true));
 
   const auto cat = session_info.get_catalog_ptr().get();
   lockmgr::LockedTableDescriptors locks;

@@ -24,10 +24,7 @@
 #ifndef MAPDDISTRIBUTEDHANDLER_H_
 #define MAPDDISTRIBUTEDHANDLER_H_
 
-#include "../MapDHandler.h"
-
-#include "LockMgr/LockMgr.h"
-using namespace Lock_Namespace;
+#include "ThriftHandler/MapDHandler.h"
 
 class MapDAggHandler {
  public:

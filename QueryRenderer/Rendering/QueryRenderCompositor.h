@@ -1,13 +1,11 @@
 #pragma once
 
 #include <memory>
-#include <unordered_set>
 
-#include "GfxDriver/RenderError.h"
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
 #include "QueryRenderer/Rendering/Types.h"
-#include "QueryRenderer/Scales/Types.h"
 #include "QueryRenderer/Types.h"
+#include "Shared/Logger.h"
 
 namespace CudaMgr_Namespace {
 class CudaMgr;
@@ -16,9 +14,6 @@ class CudaMgr;
 namespace QueryRenderer {
 
 class QueryRenderCompositor;
-class QueryRenderer;
-
-namespace Impl {
 
 class QueryRenderCompositorImpl {
  public:
@@ -54,7 +49,7 @@ class QueryRenderCompositorImpl {
     return framebuffer_->doStencil();
   }
 
-  const GfxDriver::DeviceContext& getDeviceContext() const {
+  const gfx::DeviceContext& getDeviceContext() const {
     CHECK(framebuffer_);
     return framebuffer_->getDeviceContext();
   }
@@ -98,16 +93,13 @@ class QueryRenderCompositorImpl {
     framebuffer_->copyTableIdBufferToPbo(pbo);
   }
 
-  virtual GfxDriver::resource_ptr<GfxDriver::Texture2d> createFboTexture2d(
-      const std::string& resource_tracking_string,
-      const GfxDriver::DeviceContext& device_ctx,
-      FboAttachment texture_type) = 0;
+  virtual void registerSourceFramebuffer(const QueryFramebuffer& framebuffer) = 0;
 
-  virtual void registerAccumulatorTexture(GfxDriver::Texture2d* tex,
+  virtual void registerAccumulatorTexture(gfx::Texture2d* tex,
                                           size_t accumulator_index,
                                           size_t num_textures_in_array) = 0;
 
-  virtual void unregisterAccumulatorTexture(const GfxDriver::Texture2d* tex,
+  virtual void unregisterAccumulatorTexture(const gfx::Texture2d* tex,
                                             size_t accumulator_index) = 0;
 
   virtual void unregisterAllAccumulatorTextures() = 0;
@@ -123,12 +115,12 @@ class QueryRenderCompositorImpl {
                       PerPassGpuCBFunc per_pass_gpu_override_cb,
                       PassCompleteCBFunc pass_complete_override_cb) = 0;
 
-  virtual GfxDriver::Texture2dArray* getAccumulationTextureArrayPtr() = 0;
+  virtual gfx::Texture2dArray* getAccumulationTextureArrayPtr() = 0;
 
  protected:
   QueryRenderCompositorImpl(const GlobalRenderContext& global_context,
                             const CudaMgr_Namespace::CudaMgr* cuda_mgr,
-                            const GfxDriver::DeviceContext& device_ctx,
+                            const gfx::DeviceContext& device_ctx,
                             const size_t num_samples,
                             const bool do_hit_test,
                             const bool do_depth_test,
@@ -145,13 +137,11 @@ class QueryRenderCompositorImpl {
   friend class QueryRenderCompositor;
 };
 
-}  //  namespace Impl
-
 class QueryRenderCompositor {
  public:
   QueryRenderCompositor(const GlobalRenderContext& global_context,
                         const CudaMgr_Namespace::CudaMgr* cuda_mgr,
-                        const GfxDriver::DeviceContext& device_ctx,
+                        const gfx::DeviceContext& device_ctx,
                         const size_t num_samples,
                         const bool do_hit_test,
                         const bool do_depth_test,
@@ -165,7 +155,7 @@ class QueryRenderCompositor {
   bool doHitTest() const;
   bool doDepthTest() const;
   bool doStencil() const;
-  const GfxDriver::DeviceContext& getDeviceContext() const;
+  const gfx::DeviceContext& getDeviceContext() const;
   QueryFramebuffer* getFramebuffer() const;
 
   void resize(size_t width, size_t height);
@@ -195,23 +185,19 @@ class QueryRenderCompositor {
                             const bool least_significant_bits = true);
   void copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo);
 
-  GfxDriver::resource_ptr<GfxDriver::Texture2d> createFboTexture2d(
-      const std::string& resource_tracking_string,
-      const GfxDriver::DeviceContext& device_ctx,
-      FboAttachment texture_type);
+  void registerSourceFramebuffer(const QueryFramebuffer& framebuffer);
 
-  void registerAccumulatorTexture(GfxDriver::Texture2d* tex,
+  void registerAccumulatorTexture(gfx::Texture2d* tex,
                                   size_t accumulator_index,
                                   size_t num_texturesIn_array);
 
-  void unregisterAccumulatorTexture(const GfxDriver::Texture2d* tex,
-                                    size_t accumulator_index);
+  void unregisterAccumulatorTexture(const gfx::Texture2d* tex, size_t accumulator_index);
   void unregisterAllAccumulatorTextures();
 
-  GfxDriver::Texture2dArray* getAccumulationTextureArrayPtr();
+  gfx::Texture2dArray* getAccumulationTextureArrayPtr();
 
  private:
-  std::unique_ptr<Impl::QueryRenderCompositorImpl> impl_;
+  std::unique_ptr<QueryRenderCompositorImpl> impl_;
 };
 
 }  // namespace QueryRenderer

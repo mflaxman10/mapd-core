@@ -134,6 +134,9 @@ void GlobalRenderContext::initCachesAndResources() {
     auto& rsrc_mgr = gpu_data->getResourceManager();
     DeviceContext::ContextGuard ctx_guard(&device_context, true);
 
+    gpu_data->msFramebufferPtr = std::make_unique<QueryFramebuffer>(
+        device_context, true, true, true, num_samples_);
+
     if (!compositor_ && device_group.size() > 1) {
       compositor_ = std::make_unique<QueryRenderCompositor>(
           *this,
@@ -144,6 +147,11 @@ void GlobalRenderContext::initCachesAndResources() {
           // TODO(croot): do depth testing/stenciling in the compositor.
           false,
           false);
+    }
+    if (compositor_) {
+      gpu_data->msFramebufferPtr->resize(compositor_->getWidth(),
+                                         compositor_->getHeight());
+      compositor_->registerSourceFramebuffer(*gpu_data->msFramebufferPtr);
     }
 
     // create a framebuffer for anti-aliasing.
@@ -164,20 +172,6 @@ void GlobalRenderContext::initCachesAndResources() {
         num_samples_,
         QueryRenderSMAAPass::SMAAQualityPreset::kHigh,
         QueryRenderSMAAPass::SMAAEdgeDetectionType::kLuma);
-
-    if (compositor_) {
-      // TODO(scb) what? why?
-      const bool override_compositor_depth = true;
-      const bool override_compositor_stencil = true;
-      gpu_data->msFramebufferPtr =
-          std::make_unique<QueryFramebuffer>(compositor_.get(),
-                                             device_context,
-                                             &override_compositor_depth,
-                                             &override_compositor_stencil);
-    } else {
-      gpu_data->msFramebufferPtr = std::make_unique<QueryFramebuffer>(
-          device_context, true, true, true, num_samples_);
-    }
 
     // TODO(croot): can make the query result buffer a unique ptr when the embedded data
     // is decoupled from the BaseQueryDataTableVBO class in QueryDataLayout.cpp and the

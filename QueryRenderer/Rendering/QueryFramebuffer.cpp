@@ -7,7 +7,6 @@
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "QueryRenderer/Rendering/QueryIdMapPixelBuffer.h"
-#include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 #include "QueryRenderer/ResourceTracking.h"
 #include "Shared/scope.h"
 
@@ -15,13 +14,13 @@ using namespace gl;
 
 namespace QueryRenderer {
 
-using ::GfxDriver::DeviceContext;
-using ::GfxDriver::Framebuffer;
-using ::GfxDriver::PixelFormat;
-using ::GfxDriver::ResourceManager;
-using ::GfxDriver::SamplerFilterMode;
-using ::GfxDriver::Texture2d;
-using ::GfxDriver::GL::OpenGLContext;
+using ::gfx::DeviceContext;
+using ::gfx::Framebuffer;
+using ::gfx::PixelFormat;
+using ::gfx::ResourceManager;
+using ::gfx::SamplerFilterMode;
+using ::gfx::Texture2d;
+using ::gfx::GL::OpenGLContext;
 
 static bool clampWidthAndHeightToSrc(uint32_t start_x,
                                      uint32_t start_y,
@@ -84,36 +83,6 @@ QueryFramebuffer::QueryFramebuffer(const DeviceContext& device_ctx,
     , id2_texture_(nullptr)
     , depth_texture_(nullptr)
     , fbo_(nullptr) {}
-
-QueryFramebuffer::QueryFramebuffer(QueryRenderCompositor* compositor,
-                                   const DeviceContext& device_ctx,
-                                   const bool* override_depth,
-                                   const bool* override_stencil)
-    // TODO(croot): Temporarily creating a way to override whether depth
-    // testing can be activated for the framebuffer. We're doing this
-    // because we're currently only using depth testing for symbols/polys in
-    // order to properly layer filled and stroked geom. This rendering doesn't
-    // need to be composited using depth across multi gpus.
-    // When we get to a point that we need to composite using depth
-    // too, then we can remove the overrideDepth argument.
-
-    : device_ctx_(device_ctx)
-    , default_do_hit_test_(compositor->doHitTest())
-    , default_do_depth_test_(override_depth ? *override_depth : compositor->doDepthTest())
-    , default_do_stencil_(override_stencil ? *override_stencil : compositor->doStencil())
-    , do_hit_test_(compositor->doHitTest())
-    , do_depth_test_(override_depth ? *override_depth : compositor->doDepthTest())
-    , do_stencil_(override_stencil ? *override_stencil : compositor->doStencil())
-    , num_samples_(compositor->getNumSamples())
-    , initialized_(false)
-    , rgba_texture_(nullptr)
-    , id1A_texture_(nullptr)
-    , id1B_texture_(nullptr)
-    , id2_texture_(nullptr)
-    , depth_texture_(nullptr)
-    , fbo_(nullptr) {
-  init(compositor);
-}
 
 QueryFramebuffer::~QueryFramebuffer() {
   destroy();
@@ -189,81 +158,6 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
   }
 
   fbo_ = resource_mgr.createFramebuffer("QueryFramebuffer", attachment_mgr_);
-
-  initialized_ = true;
-}
-
-void QueryFramebuffer::init(QueryRenderCompositor* compositor) {
-  CHECK(!initialized_);
-
-  ScopeGuard exit_init = [this]() {
-    if (!initialized_) {
-      LOG(WARNING) << "QueryFramebuffer failed to initialize completely";
-      destroy();
-    }
-  };
-
-  auto& resource_mgr = device_ctx_.getResourceManager();
-
-  attachment_mgr_.clear();
-
-  rgba_texture_ = compositor->createFboTexture2d(
-      ResourceTrackingString("QueryFramebuffer Compositor RGBA"),
-      device_ctx_,
-      FboAttachment::Color);
-  attachment_mgr_.addAttachment(Framebuffer::Attachment::kColor0, rgba_texture_.get());
-
-  if (default_do_hit_test_) {
-    id1A_texture_ = compositor->createFboTexture2d(
-        ResourceTrackingString("QueryFramebuffer Compositor ID1A"),
-        device_ctx_,
-        FboAttachment::ID1A);
-    attachment_mgr_.addAttachment(Framebuffer::Attachment::kColor1, id1A_texture_.get());
-
-    id1B_texture_ = compositor->createFboTexture2d(
-        ResourceTrackingString("QueryFramebuffer Compositor ID1B"),
-        device_ctx_,
-        FboAttachment::ID1B);
-    attachment_mgr_.addAttachment(Framebuffer::Attachment::kColor2, id1B_texture_.get());
-
-    id2_texture_ = compositor->createFboTexture2d(
-        ResourceTrackingString("QueryFramebuffer Compositor ID2"),
-        device_ctx_,
-        FboAttachment::ID2);
-    attachment_mgr_.addAttachment(Framebuffer::Attachment::kColor3, id2_texture_.get());
-  }
-
-  // TODO(croot): Temporarily creating a texture buffer here that isn't
-  // registered with the compositor. This is because we're currently only
-  // using depth rendering for symbols/polys to properly layer filled
-  // and stroked geom and don't need to composite using depth across multi
-  // gpus. When we get to a point that we need to composite using depth
-  // too, replace the following createFboTexture2d(...) call with:
-  //
-  // _depthTex = compositor->createFboTexture2d(renderer, FboAttachment::Depth);
-  if (default_do_depth_test_ && default_do_stencil_) {
-    depth_texture_ =
-        createFboTexture2d(ResourceTrackingString("QueryFramebuffer Temporary RGBA"),
-                           resource_mgr,
-                           FboAttachment::Depth_And_Stencil,
-                           compositor->getWidth(),
-                           compositor->getHeight(),
-                           compositor->getNumSamples());
-    attachment_mgr_.addAttachment(Framebuffer::Attachment::kDepth, depth_texture_.get());
-    attachment_mgr_.addAttachment(Framebuffer::Attachment::kStencil,
-                                  depth_texture_.get());
-  } else if (default_do_depth_test_) {
-    depth_texture_ =
-        createFboTexture2d(ResourceTrackingString("QueryFramebuffer Temporary Depth"),
-                           resource_mgr,
-                           FboAttachment::Depth,
-                           compositor->getWidth(),
-                           compositor->getHeight(),
-                           compositor->getNumSamples());
-    attachment_mgr_.addAttachment(Framebuffer::Attachment::kDepth, depth_texture_.get());
-  }
-
-  fbo_ = resource_mgr.createFramebuffer("QueryFramebuffer (Compositor)", attachment_mgr_);
 
   initialized_ = true;
 }
@@ -376,7 +270,7 @@ Texture2d* QueryFramebuffer::getTexture2d(FboAttachment texType) const {
 }
 
 std::pair<Framebuffer::AttachmentVector, Framebuffer::AttachmentVector>
-QueryFramebuffer::_getEnabledDisabledAttachments() const {
+QueryFramebuffer::getEnabledDisabledAttachments() const {
   Framebuffer::AttachmentVector enableAttachments = {};
   Framebuffer::AttachmentVector disableAttachments = {};
 
@@ -408,7 +302,7 @@ void QueryFramebuffer::bind() {
   auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
   gl_context->bindFramebuffer(fbo_.get());
 
-  auto attachments = _getEnabledDisabledAttachments();
+  auto attachments = getEnabledDisabledAttachments();
   fbo_->getAttachmentManager().enableAttachments(attachments.first);
   fbo_->getAttachmentManager().disableAttachments(attachments.second);
   fbo_->activateEnabledAttachmentsForDrawing();
@@ -775,7 +669,7 @@ void QueryFramebuffer::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
 
   ScopeGuard const unbind = [&] { gl_context->bindWritePixelBuffer(nullptr); };
 
-  auto gl_fbo = static_cast<GfxDriver::GL::GLFramebuffer*>(fbo_.get());
+  auto gl_fbo = static_cast<gfx::GL::GLFramebuffer*>(fbo_.get());
   gl_fbo->copyPixelsToBoundPixelBuffer(
       (least_significant_bits ? Framebuffer::Attachment::kColor1
                               : Framebuffer::Attachment::kColor2),
@@ -815,7 +709,7 @@ void QueryFramebuffer::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo
 
   auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
   gl_context->bindWritePixelBuffer(pbo->getPixelBuffer2d());
-  auto gl_fbo = static_cast<GfxDriver::GL::GLFramebuffer*>(fbo_.get());
+  auto gl_fbo = static_cast<gfx::GL::GLFramebuffer*>(fbo_.get());
   gl_fbo->copyPixelsToBoundPixelBuffer(Framebuffer::Attachment::kColor3,
                                        0,
                                        0,
@@ -826,7 +720,7 @@ void QueryFramebuffer::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo
   gl_context->bindWritePixelBuffer(nullptr);
 }
 
-GfxDriver::resource_ptr<Texture2d> QueryFramebuffer::createFboTexture2d(
+gfx::resource_ptr<Texture2d> QueryFramebuffer::createFboTexture2d(
     const std::string& resource_tracking_string,
     ResourceManager& resource_mgr,
     FboAttachment texture_type,

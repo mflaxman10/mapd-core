@@ -12,13 +12,13 @@ QueryRenderCompositor::QueryRenderCompositor(const GlobalRenderContext& global_c
                                              const bool do_hit_test,
                                              const bool do_depth_test,
                                              const bool do_stencil) {
-  impl_ = std::make_unique<Impl::EGL::EglQueryRenderCompositorImpl>(global_context,
-                                                                    cuda_mgr,
-                                                                    device_ctx,
-                                                                    num_samples,
-                                                                    do_hit_test,
-                                                                    do_depth_test,
-                                                                    do_stencil);
+  impl_ = std::make_unique<EglQueryRenderCompositorImpl>(global_context,
+                                                         cuda_mgr,
+                                                         device_ctx,
+                                                         num_samples,
+                                                         do_hit_test,
+                                                         do_depth_test,
+                                                         do_stencil);
 }
 
 QueryRenderCompositor::~QueryRenderCompositor() {}
@@ -115,11 +115,10 @@ void QueryRenderCompositor::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr
   return impl_->copyTableIdBufferToPbo(pbo);
 }
 
-GfxDriver::resource_ptr<GfxDriver::Texture2d> QueryRenderCompositor::createFboTexture2d(
-    const std::string& resource_tracking_string,
-    const GfxDriver::DeviceContext& device_ctx,
-    FboAttachment texture_type) {
-  return impl_->createFboTexture2d(resource_tracking_string, device_ctx, texture_type);
+void QueryRenderCompositor::registerSourceFramebuffer(
+    const QueryFramebuffer& framebuffer) {
+  CHECK(impl_);
+  impl_->registerSourceFramebuffer(framebuffer);
 }
 
 void QueryRenderCompositor::registerAccumulatorTexture(GfxDriver::Texture2d* tex,

@@ -186,19 +186,23 @@ static void logQueueFamilyProperties(const std::vector<VkQueueFamilyProperties>&
     const VkQueueFamilyProperties& p = props[i];
     logmsg << "  family: " << i;
     logmsg << "  queues: " << p.queueCount;
-    if (p.queueCount < 10)
+    if (p.queueCount < 10) {
       logmsg << " ";
+    }
     logmsg << "  timestamp bits: " << p.timestampValidBits;
     logmsg << "  types: ";
-    if ((p.queueFlags & VK_QUEUE_GRAPHICS_BIT) == VK_QUEUE_GRAPHICS_BIT)
+    if ((p.queueFlags & VK_QUEUE_GRAPHICS_BIT) == VK_QUEUE_GRAPHICS_BIT) {
       logmsg << "[Gfx]";
-    if ((p.queueFlags & VK_QUEUE_COMPUTE_BIT) == VK_QUEUE_COMPUTE_BIT)
+    }
+    if ((p.queueFlags & VK_QUEUE_COMPUTE_BIT) == VK_QUEUE_COMPUTE_BIT) {
       logmsg << "[Cmp]";
-    if ((p.queueFlags & VK_QUEUE_TRANSFER_BIT) == VK_QUEUE_TRANSFER_BIT)
+    }
+    if ((p.queueFlags & VK_QUEUE_TRANSFER_BIT) == VK_QUEUE_TRANSFER_BIT) {
       logmsg << "[Xfr]";
-    if ((p.queueFlags & VK_QUEUE_SPARSE_BINDING_BIT) == VK_QUEUE_SPARSE_BINDING_BIT)
+    }
+    if ((p.queueFlags & VK_QUEUE_SPARSE_BINDING_BIT) == VK_QUEUE_SPARSE_BINDING_BIT) {
       logmsg << "[SpB]";
-
+    }
     VLOG(1) << logmsg.str();
   }
 }

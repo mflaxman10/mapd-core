@@ -497,7 +497,7 @@ if(NOT "${MAPD_EDITION_LOWER}" STREQUAL "os")
 
     option(ENABLE_RENDER_TESTS "Build backend renderer tests" ON)
 
-    option(ENABLE_VULKAN "Build Vulkan GfxDriver" OFF)
+    option(ENABLE_VULKAN "Build Vulkan GfxDriver" ON)
     if(ENABLE_VULKAN)
       add_definitions("-DHAVE_VULKAN")
     endif()

@@ -189,16 +189,19 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           TQueryResult& _return,
           std::shared_ptr<Catalog_Namespace::SessionInfo const> const& session_ptr,
           const std::string& query_str,
+          const bool acquire_locks,
           const ParserWrapper& pw) {
         auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
 
-        // COPY_TO/SELECT: get read ExecutorOuterLock >> TableRead locks
-        mapd_shared_lock<mapd_shared_mutex> executeReadLock(
-            *legacylockmgr::LockMgr<mapd_shared_mutex, bool>::getMutex(
-                legacylockmgr::ExecutorOuterLock, true));
+        mapd_shared_lock<mapd_shared_mutex> execute_read_lock;
+        if (acquire_locks) {
+          execute_read_lock = mapd_shared_lock<mapd_shared_mutex>(
+              *legacylockmgr::LockMgr<mapd_shared_mutex, bool>::getMutex(
+                  legacylockmgr::ExecutorOuterLock, true));
+        }
 
         const auto [parse_result, locks] = mapd_handler_->parse_to_ra(
-            query_state_proxy, query_str, {}, true, mapd_parameters);
+            query_state_proxy, query_str, {}, acquire_locks, mapd_parameters);
         const auto query_ra = parse_result.plan_result;
 
         ExecutionOptions eo = {false,
@@ -237,7 +240,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     }
 
     const auto result =
-        execute_calcite_permissable_query(_return, session_ptr, query_str, pw);
+        execute_calcite_permissable_query(_return, session_ptr, query_str, true, pw);
     mapd_handler_->convert_rows(_return,
                                 query_state_proxy,
                                 result.targets_meta,
@@ -357,7 +360,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           TQueryResult result;
           ParserWrapper pw{sql_query_string};
           return execute_calcite_permissable_query_(
-              result, session_ptr, sql_query_string, pw);
+              result, session_ptr, sql_query_string, false, pw);
         }
         size_t leafCount() override {
           return mapd_handler_->leaf_aggregator_.leafCount();
@@ -368,11 +371,8 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           TInsertData dst_data;
           convert_to_distributed_insert_data(parent_session_info, insert_data, dst_data);
 
-          // TODO(adb/PS): Do we want a write lock here, or read lock + insert mutex?
-          const auto td_with_lock = lockmgr::
-              TableSchemaLockContainer<lockmgr::WriteLock>::acquireTableDescriptor(
-                  parent_session_info.getCatalog(), insert_data.tableId);
-          const auto td = td_with_lock();
+          const auto td =
+              parent_session_info.getCatalog().getMetadataForTable(insert_data.tableId);
 
           if (table_is_replicated(td)) {
             int leaf_count = mapd_handler_->leaf_aggregator_.leafCount();

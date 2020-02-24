@@ -168,6 +168,10 @@ void HAHandler::switch_database(const TSessionId& session, const std::string& db
   mapd_handler_->switch_database(session, dbname);
 }
 
+void HAHandler::clone_session(TSessionId& session2, const TSessionId& session1) {
+  mapd_handler_->clone_session(session2, session1);
+}
+
 void HAHandler::interrupt(const TSessionId& session) {
   mapd_handler_->interrupt(session);
 };

@@ -53,6 +53,7 @@ class HAHandler : public MapDIf {
                const std::string& dbname) override;
   void disconnect(const TSessionId& session) override;
   void switch_database(const TSessionId& session, const std::string& dbname) override;
+  void clone_session(TSessionId& session2, const TSessionId& session1) override;
   void get_server_status(TServerStatus& _return, const TSessionId& session) override;
   void get_status(std::vector<TServerStatus>& _return,
                   const TSessionId& session) override;

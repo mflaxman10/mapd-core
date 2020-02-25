@@ -31,7 +31,7 @@ RUN tar xvf omnisci-latest-Linux-x86_64.tar.gz --strip-components=1 && \
     rm -rf omnisci-latest-Linux-x86_64.tar.gz
 
 # Build final stage
-FROM nvidia/cuda:10.0-runtime-ubuntu18.04
+FROM nvidia/cudagl:10.0-runtime-ubuntu18.04
 LABEL maintainer "Andrew Seidl <andrew@omnisci.com>"
 
 ENV NVIDIA_DRIVER_CAPABILITIES compute,utility,graphics
@@ -41,6 +41,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         bsdmainutils \
         wget \
         curl \
+        libvulkan1 \
         default-jre-headless && \
     apt-get remove --purge -y && \
     rm -rf /var/lib/apt/lists/*
@@ -53,6 +54,8 @@ RUN mkdir -p /usr/share/glvnd/egl_vendor.d && \
     echo '{ "file_format_version" : "1.0.0", "ICD" : { "library_path" : "libEGL_nvidia.so.0" } }' > /usr/share/glvnd/egl_vendor.d/10_nvidia.json
 RUN mkdir -p /usr/local/share/glvnd/egl_vendor.d && \
     echo '{ "file_format_version" : "1.0.0", "ICD" : { "library_path" : "libEGL_nvidia.so.0" } }' > /usr/local/share/glvnd/egl_vendor.d/10_nvidia.json
+RUN mkdir -p /etc/vulkan/icd.d && \
+    echo '{ "file_format_version" : "1.0.0", "ICD" : { "library_path" : "libGLX_nvidia.so.0", "api_version" : "1.1.99" } }' > /etc/vulkan/icd.d/nvidia_icd.json
 
 WORKDIR /omnisci
 

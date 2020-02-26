@@ -75,9 +75,14 @@ if(ENABLE_VULKAN)
     Drivers/Vulkan/VulkanPhysicalDevice.cpp
     Drivers/Vulkan/VulkanQueue.cpp
     Drivers/Vulkan/VulkanMemoryMgr.cpp
-    Drivers/Vulkan/VulkanDeviceContext.cpp
+    Drivers/Vulkan/VulkanDeviceContext.cpp)
+
+  list(APPEND GFXDRIVER_SOURCES
+    Drivers/Vulkan/Resources/Utils.cpp
+    Drivers/Vulkan/Resources/VulkanBaseBuffer.cpp
     Drivers/Vulkan/Resources/VulkanResourceManager.cpp
-    )
+    Drivers/Vulkan/Resources/VulkanTexture2d.cpp
+    Drivers/Vulkan/Resources/VulkanTexture2dArray.cpp)
 
   list(APPEND GFXDRIVER_SOURCES
     Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.cpp)

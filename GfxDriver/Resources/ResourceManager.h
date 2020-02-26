@@ -33,7 +33,7 @@ class ResourceManager {
 
   virtual resource_ptr<Shader> cloneShaderFrom(const Shader* src_shader) = 0;
 
-  virtual void destroyShader(resource_ptr<Shader> shader) = 0;
+  virtual void destroyShader(resource_ptr<Shader> shader);
 
   //
   // textures
@@ -57,8 +57,8 @@ class ResourceManager {
       uint32_t num_samples = 1,
       TextureSamplerState sampler_state = TextureSamplerState()) = 0;
 
-  virtual void destroyTexture2d(resource_ptr<Texture2d> tex) = 0;
-  virtual void destroyTexture2dArray(resource_ptr<Texture2dArray> tex_array) = 0;
+  virtual void destroyTexture2d(resource_ptr<Texture2d> tex);
+  virtual void destroyTexture2dArray(resource_ptr<Texture2dArray> tex_array);
 
   //
   // framebuffer
@@ -189,12 +189,15 @@ class ResourceManager {
     }
   };
 
-  virtual const Stats getStats() const = 0;
+  virtual const Stats getStats() const;
 
  protected:
-  //
-  // base buffer
-  //
+  Resource* addResource(ResourceUqPtr&& resource,
+                        const std::string& resource_tracking_string);
+
+  void removeResource(Resource* resource, ResourceType resourceType);
+
+  void cleanupResources();
 
   virtual resource_ptr<Buffer> createBaseBuffer(
       const std::string& resource_tracking_string,
@@ -209,10 +212,13 @@ class ResourceManager {
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kStatic) = 0;
 
-  virtual void destroyBaseBuffer(resource_ptr<Buffer> buffer) = 0;
+  virtual void destroyBaseBuffer(resource_ptr<Buffer> buffer);
 
   const DeviceContext& device_ctx_;
   const ShaderManager& shader_mgr_;
+
+  std::vector<ResourceUqPtr> resources_;
+  std::vector<ResourceId> free_rsrc_ids_;
 
   template <typename RESOURCE_TYPE>
   RESOURCE_TYPE* unlockResourcePtr(resource_ptr<RESOURCE_TYPE>& p) {

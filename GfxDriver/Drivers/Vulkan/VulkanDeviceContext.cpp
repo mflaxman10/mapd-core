@@ -1,5 +1,6 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 
+#include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 
@@ -103,6 +104,12 @@ VkFormat VulkanDeviceContext::findSupportedFormat(const std::vector<VkFormat>& c
   }
 
   THROW_RUNTIME_EX("Failed to find suitable image format.");
+}
+
+const bool VulkanDeviceContext::isPixelFormatSupported(PixelFormat pixel_format) const {
+  VkFormat vk_format = pixel_format_to_vk_format(pixel_format);
+  VkFormatProperties props = physical_device_.getFormatProperties(vk_format);
+  return props.linearTilingFeatures != 0;
 }
 
 void VulkanDeviceContext::createResourceManager(const ShaderManager& shader_mgr) {

@@ -24,10 +24,6 @@ class GLTexture2d : public Texture2d {
   ~GLTexture2d() override;
   GLTexture2d() = delete;
 
-  gl::GLenum getInternalFormat() const {
-    return pixelFormatToGLEnum(pixel_format_).internal_format;
-  }
-
   gl::GLenum getTarget() const;
 
   ResourceHandle getResourceHandle() const final { return texture_id_; }

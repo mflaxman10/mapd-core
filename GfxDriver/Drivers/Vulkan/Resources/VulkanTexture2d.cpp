@@ -1,0 +1,215 @@
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
+
+#include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
+
+namespace gfx {
+
+VulkanTexture2d::VulkanTexture2d(const DeviceContext& device_ctx,
+                                 uint32_t width,
+                                 uint32_t height,
+                                 PixelFormat pixel_format,
+                                 uint32_t num_samples,
+                                 TextureSamplerState sampler_state,
+                                 const void* pixel_data)
+    : Texture2d(device_ctx,
+                width,
+                height,
+                pixel_format,
+                num_samples,
+                std::move(sampler_state))
+    , vk_image_(VK_NULL_HANDLE)
+    , vk_device_memory_(VK_NULL_HANDLE)
+    , vk_memory_requirements_({}) {
+  RUNTIME_EX_ASSERT(width > 0 && height > 0,
+                    "Invalid dimensions for the texture. Dimensions must be > 0");
+  initResource(pixel_data);
+}
+
+VulkanTexture2d::~VulkanTexture2d() {
+  cleanupResource();
+}
+
+void VulkanTexture2d::initResource(const void* pixel_data) {
+  RUNTIME_EX_ASSERT(num_samples_ > 0,
+                    "Invalid number of samples " + std::to_string(num_samples_));
+
+  const VulkanDeviceContext& vk_device =
+      static_cast<const VulkanDeviceContext&>(getDeviceContext());
+
+  // create info
+  VkImageCreateInfo image_info = {};
+  image_info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+  image_info.imageType = VK_IMAGE_TYPE_2D;
+  image_info.extent.width = width_;
+  image_info.extent.height = height_;
+  image_info.extent.depth = 1;
+  image_info.arrayLayers = 1;
+  image_info.format = pixel_format_to_vk_format(pixel_format_);
+  image_info.samples = (VkSampleCountFlagBits)(1 << num_samples_);
+  image_info.flags = 0;
+
+  // more create info (TBD)
+  image_info.mipLevels = 1;
+  image_info.tiling = VK_IMAGE_TILING_OPTIMAL;
+  image_info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+  image_info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+                     VK_IMAGE_USAGE_SAMPLED_BIT;
+  image_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+
+  // create
+  VkResult result =
+      vkCreateImage(vk_device.getHandle(), &image_info, nullptr, &vk_image_);
+  CHECK_VKRESULT(result, "creating image");
+
+  // memory requirements
+  vk_memory_requirements_ = {};
+  vkGetImageMemoryRequirements(
+      vk_device.getHandle(), vk_image_, &vk_memory_requirements_);
+
+  // allocate memory
+  result = vk_device.getMemoryManager().alloc(vk_memory_requirements_,
+                                              VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                                              true,  // enable export
+                                              &vk_device_memory_);
+  CHECK_VKRESULT(result, "allocating image memory");
+
+  // bind memory to image
+  vkBindImageMemory(vk_device.getHandle(), vk_image_, vk_device_memory_, 0);
+
+  setUsable();
+}
+
+void VulkanTexture2d::cleanupResourceBase() {
+  const VulkanDeviceContext& vk_device =
+      static_cast<const VulkanDeviceContext&>(getDeviceContext());
+
+  if (vk_image_ != VK_NULL_HANDLE) {
+    vkDestroyImage(vk_device.getHandle(), vk_image_, nullptr);
+    vk_image_ = VK_NULL_HANDLE;
+  }
+
+  if (vk_device_memory_ != VK_NULL_HANDLE) {
+    vk_device.getMemoryManager().free(vk_device_memory_);
+    vk_device_memory_ = VK_NULL_HANDLE;
+  }
+
+  vk_memory_requirements_ = {};
+
+  makeEmpty();
+}
+
+void VulkanTexture2d::makeEmpty() {
+  width_ = 0;
+  height_ = 0;
+}
+
+void VulkanTexture2d::clear(const PixelFormat pixel_format, const void* pixel_data) {
+  CHECK(pixel_format_ == pixel_format);
+  // clear
+}
+
+void VulkanTexture2d::clearRegion(const uint32_t start_x,
+                                  const uint32_t start_y,
+                                  const uint32_t width,
+                                  const uint32_t height,
+                                  const PixelFormat pixel_format,
+                                  const void* pixel_data) {
+  CHECK(pixel_format_ == pixel_format);
+  RUNTIME_EX_ASSERT(
+      start_x + width <= width_ && start_y + height <= height_,
+      "The clear area: [" + std::to_string(start_x) + "," + std::to_string(start_y) +
+          "] x [" + std::to_string(start_x + width) + "," +
+          std::to_string(start_y + height) +
+          "] extends beyond the bounds of the GLTexture2D: " + std::to_string(width_) +
+          "x" + std::to_string(height_) + ".");
+  // clear region
+}
+
+void VulkanTexture2d::resize(uint32_t width, uint32_t height) {
+  if (width != width_ || height != height_) {
+    RUNTIME_EX_ASSERT(width > 0 && height > 0,
+                      "Invalid dimensions " + std::to_string(width) + "x" +
+                          std::to_string(height) +
+                          " for the texture. Dimensions must be > 0");
+
+    Resource::validateUsability(__FILE__, __LINE__);
+
+    cleanupResourceBase();
+
+    width_ = width;
+    height_ = height;
+
+    initResource(nullptr);
+  }
+}
+
+void VulkanTexture2d::setPixels(const uint32_t width,
+                                const uint32_t height,
+                                const PixelFormat pixel_format,
+                                const void* pixel_data,
+                                const uint32_t start_x,
+                                const uint32_t start_y) {
+  CHECK(pixel_format_ == pixel_format_);
+
+  RUNTIME_EX_ASSERT(num_samples_ == 1,
+                    "Cannot copy pixels from to a multi-sampled 2d texture");
+
+  auto my_width = getWidth();
+  auto my_height = getHeight();
+  RUNTIME_EX_ASSERT(
+      start_x < my_width && start_x + width <= my_width && start_y < my_height &&
+          start_y + height <= my_height,
+      "The area of pixels to set: " + std::to_string(width) + "x" +
+          std::to_string(height) + " starting at [" + std::to_string(start_x) + ", " +
+          std::to_string(start_y) +
+          "] extends beyond the bounds of the textures in the VulkanTexture2d: " +
+          std::to_string(my_width) + "x" + std::to_string(my_height) + ".");
+
+  // do
+}
+
+void VulkanTexture2d::getPixels(const PixelFormat pixel_format,
+                                void* pixel_data,
+                                const uint64_t buffer_size) {
+  // TODO(croot): check that the pixel format/type of the pbo is compatible with
+  // the internal format of the VulkanTexture2dArray
+  CHECK(pixel_format == pixel_format_);
+
+  // check buffer size
+  auto expected_buffer_size =
+      getWidth() * getHeight() * pixelFormatDataSize(pixel_format);
+  CHECK(buffer_size == expected_buffer_size);
+
+  // TODO(croot): Should we take into account GL_PACK_ALIGNMENT parameters?
+  RUNTIME_EX_ASSERT(num_samples_ == 1,
+                    "Cannot get pixels from a multi-sampled 2d texture");
+
+  // do
+}
+
+void VulkanTexture2d::getPixels(const uint32_t width,
+                                const uint32_t height,
+                                const PixelFormat pixel_format,
+                                void* pixel_data,
+                                const uint64_t buffer_size,
+                                const uint32_t start_x,
+                                const uint32_t start_y) {
+  // TODO(croot): check that the pixel format/type of the pbo is compatible with
+  // the internal format of the VulkanTexture2dArray
+  CHECK(pixel_format == pixel_format_);
+
+  // check buffer size
+  auto expected_buffer_size = width * height * pixelFormatDataSize(pixel_format);
+  CHECK(buffer_size == expected_buffer_size);
+
+  // TODO(croot): Should we take into account GL_PACK_ALIGNMENT parameters?
+  RUNTIME_EX_ASSERT(num_samples_ == 1,
+                    "Cannot get pixels from a multi-sampled 2d texture");
+
+  // do
+}
+
+}  // namespace gfx

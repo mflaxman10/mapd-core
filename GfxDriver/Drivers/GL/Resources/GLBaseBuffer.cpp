@@ -84,14 +84,16 @@ GLBaseBuffer::~GLBaseBuffer() {
 
 void GLBaseBuffer::initResource() {
   if (!resource_handle_) {
-    MAPD_CHECK_GL_ERROR(gl::glCreateBuffers(1, &resource_handle_));
+    gl::GLuint gl_resource_handle = 0;
+    MAPD_CHECK_GL_ERROR(gl::glCreateBuffers(1, &gl_resource_handle));
+    resource_handle_ = gl_resource_handle;
   }
 }
 
 void GLBaseBuffer::cleanupResourceBase() {
   if (resource_handle_) {
-    MAPD_CHECK_GL_ERROR(gl::glDeleteBuffers(1, &resource_handle_));
-    resource_handle_ = 0;
+    gl::GLuint gl_resource_handle = resource_handle_;
+    MAPD_CHECK_GL_ERROR(gl::glDeleteBuffers(1, &gl_resource_handle));
   }
 
   makeEmpty();

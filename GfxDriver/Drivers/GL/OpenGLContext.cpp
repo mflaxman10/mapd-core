@@ -445,7 +445,7 @@ void OpenGLContext::cleanupResources() {
     MAPD_CHECK_GL_ERROR(glDeleteVertexArrays(1, &empty_vao_));
   }
 
-  gl_resource_mgr_->_cleanupResources();
+  gl_resource_mgr_->cleanupResources();
   ::glbinding::Binding::releaseCurrentContext();
 
   // TODO(scb) at this point we are in limbo state. We should just delete

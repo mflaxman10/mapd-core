@@ -9,10 +9,6 @@
 
 namespace gfx {
 
-namespace GL {
-class GLResourceManager;
-}
-
 class Resource {
  public:
   Resource() = delete;
@@ -52,7 +48,7 @@ class Resource {
   bool usable_;
   ResourceTrackingData tracking_data_;
 
-  friend class gfx::GL::GLResourceManager;
+  friend class ResourceManager;
 
   // so BufferWrapper can call makeEmpty()
   // @TODO(se) fix it

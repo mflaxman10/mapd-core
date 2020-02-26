@@ -83,8 +83,10 @@ VkResult VulkanMemoryMgr::alloc(const VkMemoryRequirements& req,
                                 VkDeviceMemory* mem_handle) {
   std::lock_guard<std::mutex> auto_lock(allocation_lock_);
 
-  RUNTIME_EX_ASSERT(total_allocation_count_ < max_allocation_count_,
-                    "Unable to allocate device memory: Max allocation count reached!");
+  /*
+    RUNTIME_EX_ASSERT(total_allocation_count_ < max_allocation_count_,
+                      "Unable to allocate device memory: Max allocation count reached!");
+  */
 
   VkMemoryAllocateInfo alloc_info{};
   alloc_info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;

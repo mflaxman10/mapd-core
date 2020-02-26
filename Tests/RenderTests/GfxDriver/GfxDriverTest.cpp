@@ -189,14 +189,11 @@ TEST_F(OpenGLContextTest, OpenGLContextGLEnableTest) {
 
 /*
  * ResourceManager tests
- *
- * Currently OpenGL only as the VulkanResourceMgr is largely a stub implementation
- * This is just to ensure it works.
  */
 
 // Test creating a vertex buffer. This is also covered by the BufferWrapper test below
 // but can be expanded to cover any VBO specific API
-TEST_F(OpenGLContextTest, CanCreateVertexBuffer) {
+TYPED_TEST(TypedDeviceContextTest, CanCreateVertexBuffer) {
   constexpr uint64_t buffer_size = 1024;
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
@@ -213,7 +210,7 @@ TEST_F(OpenGLContextTest, CanCreateVertexBuffer) {
 }
 
 // Test resource_ptr, shared_resource_ptr, with generic Buffer types
-TEST_F(OpenGLContextTest, ResourcePtrBufferWrapperTest) {
+TYPED_TEST(TypedDeviceContextTest, ResourcePtrBufferWrapperTest) {
   constexpr std::array<BufferType, 5> generic_buffer_types = {
       BufferType::kVertexBuffer,
       BufferType::kUniformBuffer,
@@ -261,7 +258,7 @@ TEST_F(OpenGLContextTest, ResourcePtrBufferWrapperTest) {
 
 // Test create / destroy of Texture2d and Texture2dArray with all required formats. Should
 // be expanded in the future for more API coverage (SamplerState etc)
-TEST_F(OpenGLContextTest, CanCreateTextureTest) {
+TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
   constexpr std::array<PixelFormat, static_cast<size_t>(PixelFormat::kCOUNT)>
       pixel_formats = {PixelFormat::kR8,
                        PixelFormat::kRG8,
@@ -280,6 +277,11 @@ TEST_F(OpenGLContextTest, CanCreateTextureTest) {
     auto& resource_mgr = device->getResourceManager();
     auto initial_resource_stats = resource_mgr.getStats();
     for (auto pixel_format : pixel_formats) {
+      if (!device->isPixelFormatSupported(pixel_format)) {
+        LOG(WARNING) << "Skipping unsupported PixelFormat::k" << to_string(pixel_format);
+        continue;
+      }
+
       // Texture2d
       {
         resource_ptr<Texture2d> texture;

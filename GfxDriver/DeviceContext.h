@@ -9,6 +9,7 @@
 #include "GfxDriver/DeviceLimits.h"
 #include "GfxDriver/Enums.h"
 #include "GfxDriver/Objects/Viewport.h"
+#include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
 #include "GfxDriver/Types.h"
 #include "Shared/uuid.h"
@@ -59,6 +60,9 @@ class DeviceContext : boost::noncopyable {
 
   // Device Limits
   virtual const DeviceLimits& getLimits() const = 0;
+
+  // Formats
+  virtual const bool isPixelFormatSupported(PixelFormat pixel_format) const = 0;
 
   // Clear attachments
   virtual void clearColorAttachment(float r, float g, float b, float a) const = 0;

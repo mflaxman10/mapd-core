@@ -33,9 +33,6 @@ class GLTexture2dArray : public Texture2dArray {
   uint32_t getWidth() const { return width_; }
   uint32_t getHeight() const { return height_; }
   uint32_t getDepth() const { return depth_; }
-  gl::GLenum getInternalFormat() const {
-    return pixelFormatToGLEnum(pixel_format_).internal_format;
-  }
   PixelFormat getPixelFormat() const { return pixel_format_; }
   uint32_t getNumSamples() const { return num_samples_; }
 

@@ -26,6 +26,7 @@ class VulkanDeviceContext : public DeviceContext {
   const DeviceId getGpuId() const final { return gpu_id_; }
   const omnisci::UUID& getGpuUUID() const final { return physical_device_.getUUID(); }
   const DeviceLimits& getLimits() const final { return limits_; }
+  const bool isPixelFormatSupported(PixelFormat pixel_format) const final;
 
   void clearColorAttachment(float r, float g, float b, float a) const final {}
   void clearDepthAttachment(float depth) const final {}
@@ -72,6 +73,7 @@ class VulkanDeviceContext : public DeviceContext {
   VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates,
                                VkImageTiling tiling,
                                VkFormatFeatureFlags features);
+  bool isSupportedFormat(VkFormat format);
 
  protected:
   // DeviceContext methods to support GL context switching

@@ -1,9 +1,73 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 
+#include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2dArray.h"
+
 namespace gfx {
 
 VulkanResourceManager::VulkanResourceManager(const DeviceContext& device_ctx,
                                              const ShaderManager& shader_mgr)
     : ResourceManager(device_ctx, shader_mgr) {}
+
+resource_ptr<Buffer> VulkanResourceManager::createBaseBuffer(
+    const std::string& resource_tracking_string,
+    BufferType buffer_type,
+    BufferAccessType access_type,
+    BufferAccessFreq access_freq) {
+  auto r(std::make_unique<VulkanBaseBuffer>(
+      device_ctx_, buffer_type, access_type, access_freq));
+  return make_resource_ptr<Buffer>(addResource(std::move(r), resource_tracking_string));
+}
+
+resource_ptr<Buffer> VulkanResourceManager::createBaseBuffer(
+    const std::string& resource_tracking_string,
+    BufferType buffer_type,
+    uint64_t num_bytes,
+    BufferAccessType access_type,
+    BufferAccessFreq access_freq) {
+  auto r(std::make_unique<VulkanBaseBuffer>(
+      device_ctx_, buffer_type, num_bytes, access_type, access_freq));
+  return make_resource_ptr<Buffer>(addResource(std::move(r), resource_tracking_string));
+}
+
+resource_ptr<Texture2d> VulkanResourceManager::createTexture2d(
+    const std::string& resource_tracking_string,
+    uint32_t width,
+    uint32_t height,
+    PixelFormat pixel_format,
+    uint32_t num_samples,
+    TextureSamplerState sampler_state,
+    const void* pixel_data) {
+  auto r(std::make_unique<VulkanTexture2d>(device_ctx_,
+                                           width,
+                                           height,
+                                           pixel_format,
+                                           num_samples,
+                                           std::move(sampler_state),
+                                           pixel_data));
+  return make_resource_ptr<Texture2d>(
+      addResource(std::move(r), resource_tracking_string));
+}
+
+resource_ptr<Texture2dArray> VulkanResourceManager::createTexture2dArray(
+    const std::string& resource_tracking_string,
+    uint32_t width,
+    uint32_t height,
+    uint32_t depth,
+    PixelFormat pixel_format,
+    uint32_t num_samples,
+    TextureSamplerState sampler_state) {
+  auto r(std::make_unique<VulkanTexture2dArray>(device_ctx_,
+                                                width,
+                                                height,
+                                                depth,
+                                                pixel_format,
+                                                num_samples,
+                                                std::move(sampler_state)));
+  return make_resource_ptr<Texture2dArray>(
+      addResource(std::move(r), resource_tracking_string));
+}
 
 }  // namespace gfx

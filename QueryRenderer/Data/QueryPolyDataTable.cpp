@@ -423,13 +423,15 @@ PolyTableDataInfo BaseQueryPolyDataTable::getPolyBufferData(const GpuId& gpuId) 
 
   PolyTableDataInfo bufferData;
 
-  bufferData.numVerts = (itr->second.vbo ? itr->second.vbo->numVertices() : 0);
-  bufferData.numLineLoops =
+  bufferData.num_vertices = (itr->second.vbo ? itr->second.vbo->numVertices() : 0);
+  bufferData.num_lines =
       (itr->second.ivbo_lines ? itr->second.ivbo_lines->numItems() : 0);
-  bufferData.numPolys = (itr->second.ivbo_polys ? itr->second.ivbo_polys->numItems() : 0);
-  bufferData.numBounds =
+  bufferData.num_polys =
+      (itr->second.ivbo_polys ? itr->second.ivbo_polys->numItems() : 0);
+  bufferData.num_bounds =
       (itr->second.ivbo_bounds ? itr->second.ivbo_bounds->numItems() : 0);
-  bufferData.numDataBytes = (itr->second.ssbo ? itr->second.ssbo->getNumUsedBytes() : 0);
+  bufferData.num_ssbo_bytes =
+      (itr->second.ssbo ? itr->second.ssbo->getNumUsedBytes() : 0);
 
   return bufferData;
 }

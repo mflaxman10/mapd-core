@@ -97,11 +97,12 @@ class PolyMgr : boost::noncopyable {
                                          const QueryDataLayoutShPtr& ssbo_layout);
 
   // push the cached vertex buffer
-  void bufferPolyTableCacheVertexData(const std::string& poly_table_name,
-                                      const std::string& query_str,
-                                      const size_t gpu_index,
-                                      const std::vector<double>& verts,
-                                      const ssize_t num_vertex_data_bytes);
+  void bufferPolyTableCacheVertexData(
+      const std::string& poly_table_name,
+      const std::string& query_str,
+      const size_t gpu_index,
+      const std::vector<double>& verts,
+      const std::optional<uint64_t>& num_vertex_data_bytes);
 
   // push the cached indirect draw buffers
   void bufferPolyTableCacheDrawData(
@@ -114,11 +115,12 @@ class PolyMgr : boost::noncopyable {
       const PolyTableByteData& poly_byte_data);
 
   // push the cached SSBO
-  void bufferPolyTableCachePerRowData(const std::string& poly_table_name,
-                                      const std::string& query_str,
-                                      const size_t gpu_index,
-                                      const std::unique_ptr<char[]>& per_row_data,
-                                      const ssize_t num_per_row_data_bytes);
+  void bufferPolyTableCachePerRowData(
+      const std::string& poly_table_name,
+      const std::string& query_str,
+      const size_t gpu_index,
+      const std::unique_ptr<char[]>& per_row_data,
+      const std::optional<uint64_t>& num_per_row_data_bytes);
 
   //
   // in-situ polys

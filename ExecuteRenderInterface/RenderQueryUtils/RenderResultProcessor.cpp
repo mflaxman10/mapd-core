@@ -1751,15 +1751,14 @@ void renderLegacyPolygonsNonInsitu(PolyMgr& poly_mgr,
   // 3) poly draw struct (for filled polys)
   // 4) bounds draw struct (for filled polys)
   // 5) extra rendering data / rowids
-  PolyTableByteData polyByteData(
-      {-1,  // default to keeping existing per-table cache
-       static_cast<ssize_t>(lineDrawData.size() *
-                            sizeof(GfxDriver::IndirectDrawVertexData)),
-       static_cast<ssize_t>(polyDrawData.size() *
-                            sizeof(GfxDriver::IndirectDrawVertexData)),
-       static_cast<ssize_t>(boundsDrawData.size() *
-                            sizeof(GfxDriver::IndirectDrawVertexData)),
-       static_cast<ssize_t>(data_query_result.num_data_bytes)});
+  PolyTableByteData polyByteData{
+      std::nullopt,  // default num_vertex_bytes to null option so the vbo cache won't be
+                     // changed. If the vbo is supposed to change, num_vertex_bytes will
+                     // be set later
+      lineDrawData.size() * sizeof(GfxDriver::IndirectDrawVertexData),
+      polyDrawData.size() * sizeof(GfxDriver::IndirectDrawVertexData),
+      boundsDrawData.size() * sizeof(GfxDriver::IndirectDrawVertexData),
+      data_query_result.num_data_bytes};
 
   if (bHaveNewVertexData) {
     //
@@ -1769,7 +1768,8 @@ void renderLegacyPolygonsNonInsitu(PolyMgr& poly_mgr,
     START_RENDERER_TIMER(cache_create_timer);
 
     // populate this so the vertex data is replaced too
-    polyByteData.numVertBytes = static_cast<ssize_t>(vertexData.size() * sizeof(double));
+    polyByteData.num_vertex_bytes =
+        static_cast<uint64_t>(vertexData.size() * sizeof(double));
 
     // vertex data layout
     auto vertLayout = buildLinePolyVboLayout();
@@ -1800,7 +1800,7 @@ void renderLegacyPolygonsNonInsitu(PolyMgr& poly_mgr,
 
     START_RENDERER_TIMER(vertex_data_push_timer);
     poly_mgr.bufferPolyTableCacheVertexData(
-        poly_table_name, queryStr, gpuId, vertexData, polyByteData.numVertBytes);
+        poly_table_name, queryStr, gpuId, vertexData, polyByteData.num_vertex_bytes);
     STOP_RENDERER_TIMER(vertex_data_push_timer, nullptr, INFO, "    vertex data push");
 
   } else {
@@ -1835,7 +1835,7 @@ void renderLegacyPolygonsNonInsitu(PolyMgr& poly_mgr,
                                           queryStr,
                                           gpuId,
                                           data_query_result.data,
-                                          polyByteData.numDataBytes);
+                                          polyByteData.num_ssbo_bytes);
   STOP_RENDERER_TIMER(
       rendering_data_push_timer, nullptr, INFO, "    rendering data push");
 

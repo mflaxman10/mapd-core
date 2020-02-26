@@ -14,39 +14,39 @@ LineBufferPtrs create_the_line_table_buffers(const std::string& data_table_name,
   LineBufferPtrs rtn;
   auto& tmp_line_buffer_wk_ptrs =
       gpu_data.createTmpLineBuffersForDataTable(data_table_name);
-  if (table_byte_data.numVertexBytes > 0) {
+  if (table_byte_data.num_vertex_bytes > 0) {
     tmp_line_buffer_wk_ptrs.verts =
-        gpu_data.getVboBufferPool().getInactiveRsrc(table_byte_data.numVertexBytes);
+        gpu_data.getVboBufferPool().getInactiveRsrc(table_byte_data.num_vertex_bytes);
     rtn.verts = tmp_line_buffer_wk_ptrs.verts.lock();
     CHECK(rtn.verts);
   }
 
-  if (table_byte_data.numIndexBytes > 0) {
-    tmp_line_buffer_wk_ptrs.indices =
-        gpu_data.getIboBufferPool().getInactiveRsrc(table_byte_data.numIndexBytes);
+  if (table_byte_data.num_index_buffer_bytes > 0) {
+    tmp_line_buffer_wk_ptrs.indices = gpu_data.getIboBufferPool().getInactiveRsrc(
+        table_byte_data.num_index_buffer_bytes);
     rtn.indices = tmp_line_buffer_wk_ptrs.indices.lock();
     CHECK(rtn.indices);
   }
 
-  if (table_byte_data.numRowDataBytes > 0) {
+  if (table_byte_data.num_ssbo_bytes > 0) {
     tmp_line_buffer_wk_ptrs.perRowData =
-        gpu_data.getSsboBufferPool().getInactiveRsrc(table_byte_data.numRowDataBytes);
+        gpu_data.getSsboBufferPool().getInactiveRsrc(table_byte_data.num_ssbo_bytes);
     rtn.perRowData = tmp_line_buffer_wk_ptrs.perRowData.lock();
     CHECK(rtn.perRowData);
   }
 
-  if (table_byte_data.numIndirectVertexBytes > 0) {
+  if (table_byte_data.num_indirect_vertex_bytes > 0) {
     tmp_line_buffer_wk_ptrs.indirectVertexStruct =
         gpu_data.getIndVboBufferPool().getInactiveRsrc(
-            table_byte_data.numIndirectVertexBytes);
+            table_byte_data.num_indirect_vertex_bytes);
     rtn.indirectVertexStruct = tmp_line_buffer_wk_ptrs.indirectVertexStruct.lock();
     CHECK(rtn.indirectVertexStruct);
   }
 
-  if (table_byte_data.numIndirectIndexBytes > 0) {
+  if (table_byte_data.num_indirect_index_bytes > 0) {
     tmp_line_buffer_wk_ptrs.indirectIndexStruct =
         gpu_data.getIndIboBufferPool().getInactiveRsrc(
-            table_byte_data.numIndirectIndexBytes);
+            table_byte_data.num_indirect_index_bytes);
     rtn.indirectIndexStruct = tmp_line_buffer_wk_ptrs.indirectIndexStruct.lock();
     CHECK(rtn.indirectIndexStruct);
   }
@@ -163,7 +163,7 @@ void LineMgr::bufferLineData(
       }
     }
 
-    if (use_index_buffer && line_byte_data.numIndexBytes > 0) {
+    if (use_index_buffer && line_byte_data.num_index_buffer_bytes > 0) {
       CHECK(line_data_buffers.indices);
       auto indices_cuda_handle = line_data_buffers.indices->getCudaHandlePreQuery();
 
@@ -182,7 +182,7 @@ void LineMgr::bufferLineData(
           line_data_buffers.perRowData->getCudaHandlePreQuery();
       cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(per_row_data_cuda_handle.handle),
                    render_query_result_data.get(),
-                   line_byte_data.numRowDataBytes);
+                   line_byte_data.num_ssbo_bytes);
     }
 
     if (line_data_buffers.indirectVertexStruct) {
@@ -191,7 +191,7 @@ void LineMgr::bufferLineData(
       cuMemcpyHtoD(
           reinterpret_cast<CUdeviceptr>(indirect_vertex_struct_cuda_handle.handle),
           &indir_draw_vbo_data[0],
-          line_byte_data.numIndirectVertexBytes);
+          line_byte_data.num_indirect_vertex_bytes);
     }
 
     if (use_index_buffer && line_data_buffers.indirectIndexStruct) {
@@ -200,7 +200,7 @@ void LineMgr::bufferLineData(
       cuMemcpyHtoD(
           reinterpret_cast<CUdeviceptr>(indirect_index_struct_cuda_handle.handle),
           &indir_draw_ibo_data[0],
-          line_byte_data.numIndirectIndexBytes);
+          line_byte_data.num_indirect_index_bytes);
     }
 #else   // !HAVE_CUDA
     if (line_data_buffers.verts) {
@@ -230,7 +230,7 @@ void LineMgr::bufferLineData(
       }
     }
 
-    if (line_byte_data.numIndexBytes > 0) {
+    if (line_byte_data.num_index_buffer_bytes > 0) {
       CHECK(line_data_buffers.indices);
       size_t index_buf_size = 0;
       for (const auto& line_draw_buffer_data : line_draw_buffer_data_vec) {

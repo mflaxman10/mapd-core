@@ -296,9 +296,9 @@ GpuId SqlPolyQueryCacheMap::getGpuIdForPolyCache(const std::string& polyTableNam
 
 namespace {
 struct AbstractBufferCache {
-  AbstractBufferCache(const ssize_t in_num_bytes,
+  AbstractBufferCache(const std::optional<uint64_t> in_num_bytes,
                       SqlQueryPolyDataTableCache* in_sql_poly_cache)
-      : num_bytes(in_num_bytes), sql_poly_cache(in_sql_poly_cache) {}
+      : num_bytes(std::move(in_num_bytes)), sql_poly_cache(in_sql_poly_cache) {}
   virtual ~AbstractBufferCache() {}
   virtual bool hasCurrBuffer() const = 0;
   virtual int64_t currBufferSize() const = 0;
@@ -306,7 +306,7 @@ struct AbstractBufferCache {
   virtual void rebuild() = 0;
   virtual void release() = 0;
 
-  const ssize_t num_bytes;
+  const std::optional<uint64_t> num_bytes;
   SqlQueryPolyDataTableCache* sql_poly_cache;
 };
 
@@ -315,11 +315,11 @@ struct UpdateBufferCache : public AbstractBufferCache {
   using buffer_type = typename ResultBufferT::base_buffer_type;
   std::shared_ptr<buffer_type>& buffer;
   QueryBufferPool<ResultBufferT>& buffer_pool;
-  UpdateBufferCache(const ssize_t in_num_bytes,
+  UpdateBufferCache(const std::optional<uint64_t> in_num_bytes,
                     SqlQueryPolyDataTableCache* in_sql_poly_cache,
                     std::shared_ptr<buffer_type>& in_buffer,
                     QueryBufferPool<ResultBufferT>& in_buffer_pool)
-      : AbstractBufferCache(in_num_bytes, in_sql_poly_cache)
+      : AbstractBufferCache(std::move(in_num_bytes), in_sql_poly_cache)
       , buffer(in_buffer)
       , buffer_pool(in_buffer_pool) {}
   ~UpdateBufferCache() override {}
@@ -327,8 +327,14 @@ struct UpdateBufferCache : public AbstractBufferCache {
   int64_t currBufferSize() const final {
     return (buffer ? buffer->getNumUsedBytes() : 0);
   }
-  void create() final { buffer = buffer_pool.getInactiveRsrc(num_bytes).lock(); }
-  void rebuild() final { buffer->rebuild(num_bytes); }
+  void create() final {
+    CHECK(num_bytes.has_value());
+    buffer = buffer_pool.getInactiveRsrc(*num_bytes).lock();
+  }
+  void rebuild() final {
+    CHECK(num_bytes.has_value());
+    buffer->rebuild(*num_bytes);
+  }
   void release() final {
     if (buffer) {
       inactivate_buffer(buffer_pool, buffer, true);
@@ -376,15 +382,13 @@ void SqlPolyQueryCacheMap::updateCache(const GpuId gpuId,
   auto& root_gpu_data = gpu_data.getRootPerGpuData();
 
   auto range = poly_table_map_.equal_range(polyTableName);
-  auto vbo_num_bytes = std::max(initTableData.numVertBytes, 0L);
-  auto unique_num_bytes = static_cast<size_t>(
-      std::max(initTableData.numDataBytes, 0L) +
-      std::max(initTableData.numLineLoopBytes, 0L) +
-      std::max(initTableData.numPolyBytes, 0L) +
-      std::max(initTableData.numBoundsBytes, 0L) + (useLegacyCache ? 0L : vbo_num_bytes));
-  auto total_num_bytes = static_cast<size_t>(
-      unique_num_bytes +
-      (useLegacyCache ? std::max(initTableData.numVertBytes, 0L) : 0L));
+  auto vbo_num_bytes = initTableData.num_vertex_bytes.value_or(0LL);
+  auto unique_num_bytes = initTableData.num_ssbo_bytes.value_or(0LL) +
+                          initTableData.num_line_indirect_draw_bytes.value_or(0LL) +
+                          initTableData.num_poly_indirect_draw_bytes.value_or(0LL) +
+                          initTableData.num_bounds_indirect_draw_bytes.value_or(0LL) +
+                          (useLegacyCache ? 0LL : vbo_num_bytes);
+  auto total_num_bytes = unique_num_bytes + (useLegacyCache ? vbo_num_bytes : 0LL);
 
   PolyVertCache* poly_cache = nullptr;
   SqlQueryPolyDataTableCache* sql_poly_cache = nullptr;
@@ -407,7 +411,7 @@ void SqlPolyQueryCacheMap::updateCache(const GpuId gpuId,
       use_cache_buffers = false;
       LOG(INFO) << "Cannot cache " << total_num_bytes << " bytes ("
                 << (useLegacyCache ? total_num_bytes - unique_num_bytes
-                                   : initTableData.numVertBytes)
+                                   : initTableData.num_vertex_bytes.value_or(0LL))
                 << " for vbo/ibo) for poly query: " << queryStr << " on gpu " << gpuId
                 << ". There is currently " << gpu_data.total_cached_used_bytes << " of "
                 << max_cache_bytes_ << " total bytes used in the poly cache.";
@@ -435,7 +439,7 @@ void SqlPolyQueryCacheMap::updateCache(const GpuId gpuId,
     LOG_IF(INFO, use_cache_buffers)
         << "Caching " << total_num_bytes << " bytes ("
         << (useLegacyCache ? total_num_bytes - unique_num_bytes
-                           : initTableData.numVertBytes)
+                           : initTableData.num_vertex_bytes.value_or(0LL))
         << " for vbo/ibo) for poly query: " << queryStr << " on gpu " << gpuId;
   } else {
     PolyCache_by_ptr& cache_poly_lookup = gpu_data.poly_cache_map.get<CachePolyPtrTag>();
@@ -508,27 +512,27 @@ void SqlPolyQueryCacheMap::updateCache(const GpuId gpuId,
   enum BufferType { kVBO = 0, kSSBO, kIVBO_Lines, kIVBO_Polys, kIVBO_Bounds, kEnd };
   std::array<std::unique_ptr<AbstractBufferCache>, 5> buffer_caches = {
       std::make_unique<UpdateBufferCache<QueryResultVertexBuffer>>(  // VBO
-          initTableData.numVertBytes,
+          initTableData.num_vertex_bytes,
           sql_poly_cache,
           useLegacyCache ? poly_cache->vbo : cached_buffers->vbo,
           root_gpu_data.getVboBufferPool()),
       std::make_unique<UpdateBufferCache<QueryResultShaderStorageBuffer>>(  // SSBO
-          initTableData.numDataBytes,
+          initTableData.num_ssbo_bytes,
           sql_poly_cache,
           cached_buffers->ssbo,
           root_gpu_data.getSsboBufferPool()),
       std::make_unique<UpdateBufferCache<QueryResultIndirectVbo>>(  // IVBO_LINES
-          initTableData.numLineLoopBytes,
+          initTableData.num_line_indirect_draw_bytes,
           sql_poly_cache,
           cached_buffers->ivbo_lines,
           root_gpu_data.getIndVboBufferPool()),
       std::make_unique<UpdateBufferCache<QueryResultIndirectVbo>>(  // IVBO_POLYS
-          initTableData.numPolyBytes,
+          initTableData.num_poly_indirect_draw_bytes,
           sql_poly_cache,
           cached_buffers->ivbo_polys,
           root_gpu_data.getIndVboBufferPool()),
       std::make_unique<UpdateBufferCache<QueryResultIndirectVbo>>(  // IVBO_BOUNDS
-          initTableData.numBoundsBytes,
+          initTableData.num_bounds_indirect_draw_bytes,
           sql_poly_cache,
           cached_buffers->ivbo_bounds,
           root_gpu_data.getIndVboBufferPool())};
@@ -566,10 +570,10 @@ void SqlPolyQueryCacheMap::updateCache(const GpuId gpuId,
     if (buffer_cache.num_bytes > 0) {
       if (!buffer_cache.hasCurrBuffer()) {
         buffer_cache.create();
-        byte_diff = buffer_cache.num_bytes;
+        byte_diff = *buffer_cache.num_bytes;
       } else {
         byte_diff =
-            static_cast<int64_t>(buffer_cache.num_bytes) - buffer_cache.currBufferSize();
+            static_cast<int64_t>(*buffer_cache.num_bytes) - buffer_cache.currBufferSize();
         buffer_cache.rebuild();
       }
     } else if (buffer_cache.num_bytes == 0) {
@@ -594,7 +598,7 @@ void SqlPolyQueryCacheMap::updateCache(const GpuId gpuId,
         if (poly_cache->vbo) {
           if (vertLayoutPtr) {
             poly_cache->vbo->setQueryDataLayout(
-                vertLayoutPtr, initTableData.numVertBytes, 0);
+                vertLayoutPtr, initTableData.num_vertex_bytes.value_or(0LL), 0);
           }
           sql_poly_cache->setVboLayout(
               vertLayoutPtr ? vertLayoutPtr : poly_cache->vbo->getQueryDataLayout());
@@ -625,7 +629,7 @@ void SqlPolyQueryCacheMap::updateCache(const GpuId gpuId,
       } else if (vertLayoutPtr) {
         if (cached_buffers->vbo) {
           cached_buffers->vbo->setQueryDataLayout(
-              vertLayoutPtr, initTableData.numVertBytes, 0);
+              vertLayoutPtr, initTableData.num_vertex_bytes.value_or(0LL), 0);
         }
         sql_poly_cache->setVboLayout(vertLayoutPtr);
       }
@@ -633,7 +637,7 @@ void SqlPolyQueryCacheMap::updateCache(const GpuId gpuId,
       if (ssboLayoutPtr) {
         if (cached_buffers->ssbo) {
           cached_buffers->ssbo->setQueryDataLayout(
-              ssboLayoutPtr, initTableData.numDataBytes, 0);
+              ssboLayoutPtr, initTableData.num_ssbo_bytes.value_or(0LL), 0);
         }
         sql_poly_cache->setSsboLayout(ssboLayoutPtr);
       }

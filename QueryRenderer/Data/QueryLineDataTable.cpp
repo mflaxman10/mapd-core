@@ -112,10 +112,12 @@ LineTableDataInfo BaseQueryLineDataTable::getLineBufferData(const GpuId& gpuId) 
 
   LineTableDataInfo bufferData;
 
-  bufferData.numVerts = (itr->second.vbo ? itr->second.vbo->numVertices() : 0);
-  bufferData.numIndices = (itr->second.ibo ? itr->second.ibo->numItems() : 0);
-  bufferData.numLineSegments = (itr->second.indibo ? itr->second.indibo->numItems() : 0);
-  bufferData.numDataBytes = (itr->second.ssbo ? itr->second.ssbo->getNumUsedBytes() : 0);
+  bufferData.num_vertices = (itr->second.vbo ? itr->second.vbo->numVertices() : 0);
+  bufferData.num_indices = (itr->second.ibo ? itr->second.ibo->numItems() : 0);
+  bufferData.num_line_segments =
+      (itr->second.indibo ? itr->second.indibo->numItems() : 0);
+  bufferData.num_ssbo_bytes =
+      (itr->second.ssbo ? itr->second.ssbo->getNumUsedBytes() : 0);
 
   return bufferData;
 }

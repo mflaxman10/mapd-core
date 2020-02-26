@@ -643,7 +643,7 @@ class PropBufferStateHandler {
 
       if (itr != vboProps.end()) {
         auto vboPtr = (*itr)->getVboPtr();
-        if (vboPtr && vboPtr->getType() == QueryBuffer::BufType::QUERY_RESULT_BUFFER &&
+        if (vboPtr && vboPtr->getType() == QueryBuffer::BufType::kQueryResultBuffer &&
             vboPtr->hasAttribute(keyName, _vboLayout)) {
           key.initializeFromData(keyName, dataPtr);
           if (vboProps.insert(&key).second) {

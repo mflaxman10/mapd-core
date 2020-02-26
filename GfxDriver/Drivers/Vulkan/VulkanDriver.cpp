@@ -51,11 +51,6 @@ DeviceContextUqPtr VulkanDriver::createDeviceContextInternal(
   return platform_->createDeviceContext(uuid, gpu_id);
 }
 
-std::string_view VulkanDriver::getShaderTypeDefinesMacro() const {
-  static std::string type_defines_macro;
-  return type_defines_macro;
-}
-
 std::string_view VulkanDriver::getShaderExtensionStr() const {
   return shader_preamble_str_;
 }

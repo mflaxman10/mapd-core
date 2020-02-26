@@ -322,6 +322,37 @@ constexpr char spirv_shader_header[] = R"(#version 450 core
 #extension GL_ARB_gpu_shader_int64 : require
 )";
 
+constexpr char type_defines_string[] = R"(
+#define BOOL 35670
+#define BOOL_VEC2 35671
+#define BOOL_VEC3 35672
+#define BOOL_VEC4 35673
+#define INT 5124
+#define INT_VEC2 35667
+#define INT_VEC3 35668
+#define INT_VEC4 35669
+#define FLOAT 5126
+#define FLOAT_VEC2 35664
+#define FLOAT_VEC3 35665
+#define FLOAT_VEC4 35666
+#define DOUBLE 5130
+#define DOUBLE_VEC2 36860
+#define DOUBLE_VEC3 36861
+#define DOUBLE_VEC4 36862
+#define UNSIGNED_INT 5125
+#define UNSIGNED_INT_VEC2 36294
+#define UNSIGNED_INT_VEC3 36295
+#define UNSIGNED_INT_VEC4 36296
+#define UNSIGNED_INT64_ARB 5135
+#define UNSIGNED_INT64_VEC2_ARB 36853
+#define UNSIGNED_INT64_VEC3_ARB 36854
+#define UNSIGNED_INT64_VEC4_ARB 36855
+#define INT64_ARB 5134
+#define INT64_VEC2_ARB 36841
+#define INT64_VEC3_ARB 36842
+#define INT64_VEC4_ARB 36843
+)";
+
 // TODO: string_view
 static std::string glsl_shader_header("#version 450 core\n");
 
@@ -385,6 +416,8 @@ ShaderManager::ShaderManager(LibraryUqPtr library)
     , _alwaysSaveArtifacts(ShaderArtifactTypeBits::kNone) {
   CHECK(_library);
   _glslangWrapper = std::make_unique<GlslangWrapper>(*_library);
+  _library->add("Marks/typeDefines.glsl", "glsl", "glsl", type_defines_string);
+
   if ((_canSaveArtifacts = shader_artifacts_enabled_in_build()) == true) {
     _artifactPath = get_artifact_pathname();
     _canSaveArtifacts = !_artifactPath.empty();
@@ -408,11 +441,8 @@ ShaderManager::~ShaderManager() {
   _library = nullptr;
 }
 
-void ShaderManager::init(std::string_view typeDefinesMacro,
-                         std::string_view extensionStr) {
-  _typeDefinesMacro = typeDefinesMacro;
+void ShaderManager::init(std::string_view extensionStr) {
   _extensionStr = extensionStr;
-  _library->add("Marks/typeDefines.glsl", "glsl", "glsl", _typeDefinesMacro);
 }
 
 const std::string& ShaderManager::getTemplate(const std::string& internalPath) const {

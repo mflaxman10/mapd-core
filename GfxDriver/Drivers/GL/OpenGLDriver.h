@@ -36,7 +36,6 @@ class OpenGLDriver : public BaseDriver {
                                                  const BaseDriver& driver,
                                                  const ShaderManager& shader_mgr) final;
 
-  std::string_view getShaderTypeDefinesMacro() const override;
   std::string_view getShaderExtensionStr() const override;
 
   // OpenGLDriver
@@ -44,11 +43,6 @@ class OpenGLDriver : public BaseDriver {
   void initExtensionsAndCapabilities();
   bool supportsGLExtension(const std::string& extension) const;
   bool supportsSpirvExtension(const std::string& extension) const;
-
-  // TODO(scb) move type defines to ShaderManager as they'll be
-  // identical in Vulkan
-  void initTypeDefinesString();
-  std::string type_defines_string_;
 
   std::set<std::string> supported_gl_extensions_;
   std::set<std::string> supported_spirv_extensions_;

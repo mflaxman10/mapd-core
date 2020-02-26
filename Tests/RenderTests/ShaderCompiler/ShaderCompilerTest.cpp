@@ -19,37 +19,6 @@ using namespace gfx;
 
 namespace ShaderCompilerTests {
 
-constexpr std::string_view g_typeDefinesString = R"(
-#define BOOL 35670
-#define BOOL_VEC2 35671
-#define BOOL_VEC3 35672
-#define BOOL_VEC4 35673
-#define INT 5124
-#define INT_VEC2 35667
-#define INT_VEC3 35668
-#define INT_VEC4 35669
-#define FLOAT 5126
-#define FLOAT_VEC2 35664
-#define FLOAT_VEC3 35665
-#define FLOAT_VEC4 35666
-#define DOUBLE 5130
-#define DOUBLE_VEC2 36860
-#define DOUBLE_VEC3 36861
-#define DOUBLE_VEC4 36862
-#define UNSIGNED_INT 5125
-#define UNSIGNED_INT_VEC2 36294
-#define UNSIGNED_INT_VEC3 36295
-#define UNSIGNED_INT_VEC4 36296
-#define UNSIGNED_INT64_ARB 5135
-#define UNSIGNED_INT64_VEC2_ARB 36853
-#define UNSIGNED_INT64_VEC3_ARB 36854
-#define UNSIGNED_INT64_VEC4_ARB 36855
-#define INT64_ARB 5134
-#define INT64_VEC2_ARB 36841
-#define INT64_VEC3_ARB 36842
-#define INT64_VEC4_ARB 36843
-)";
-
 constexpr std::string_view g_extensionString = R"(
 #extension GL_NV_gpu_shader5 : enable
 #define EXT_GL_NV_gpu_shader5 1
@@ -127,7 +96,7 @@ class ShaderCompilerTest : public GTestBase {
     shaderMgr = std::make_unique<ShaderManager>(std::move(library));
     ASSERT_NE(nullptr, shaderMgr) << "Failed to create ShaderMgr";
 
-    ASSERT_NO_THROW(shaderMgr->init(g_typeDefinesString, g_extensionString))
+    ASSERT_NO_THROW(shaderMgr->init(g_extensionString))
         << "ShaderManager::init() threw an exception";
   }
 

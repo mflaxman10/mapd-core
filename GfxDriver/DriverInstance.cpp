@@ -69,7 +69,7 @@ std::vector<omnisci::UUID> DriverInstance::getUUIDs() const {
 }
 
 void DriverInstance::initShaderManager(ShaderManager& shader_mgr) const {
-  shader_mgr.init(driver_->getShaderTypeDefinesMacro(), driver_->getShaderExtensionStr());
+  shader_mgr.init(driver_->getShaderExtensionStr());
 }
 
 DeviceContextUqPtr DriverInstance::createDeviceContext(const omnisci::UUID& uuid,

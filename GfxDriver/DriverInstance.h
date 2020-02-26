@@ -85,7 +85,6 @@ class BaseDriver : boost::noncopyable {
       const BaseDriver& driver,
       const ShaderManager& shader_mgr) = 0;
 
-  virtual std::string_view getShaderTypeDefinesMacro() const = 0;
   virtual std::string_view getShaderExtensionStr() const = 0;
 
   friend class DriverInstance;

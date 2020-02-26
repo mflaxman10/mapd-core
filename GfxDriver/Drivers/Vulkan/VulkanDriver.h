@@ -28,7 +28,6 @@ class VulkanDriver : public BaseDriver {
                                                  const BaseDriver& driver,
                                                  const ShaderManager& shader_mgr) final;
 
-  std::string_view getShaderTypeDefinesMacro() const final;
   std::string_view getShaderExtensionStr() const final;
 
   std::string shader_preamble_str_;

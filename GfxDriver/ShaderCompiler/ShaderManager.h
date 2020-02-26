@@ -21,7 +21,7 @@ class ShaderManager : boost::noncopyable {
   ~ShaderManager();
 
   //! Initialize the ShaderManager. Generally only called by the GfxDriver instance
-  void init(std::string_view typeDefinesMacro, std::string_view extensionStr);
+  void init(std::string_view extensionStr);
 
   //! Retrieve a raw template string from the shader library
   const std::string& getTemplate(const std::string& internal_path) const;
@@ -187,7 +187,6 @@ class ShaderManager : boost::noncopyable {
 
  private:
   LibraryUqPtr _library;
-  std::string _typeDefinesMacro;
   std::string _extensionStr;
 
   bool _canSaveArtifacts;

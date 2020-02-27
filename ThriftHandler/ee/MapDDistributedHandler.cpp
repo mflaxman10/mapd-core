@@ -239,12 +239,20 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       return;
     }
 
-    const auto result =
-        execute_calcite_permissable_query(_return, session_ptr, query_str, true, pw);
+    std::unique_ptr<AggregatedResult> result{nullptr};
+    {
+      // TODO(adb): Use database locking to ensure atomicity across concurrent distributed
+      // operations
+      mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
+      result = std::make_unique<AggregatedResult>(
+          execute_calcite_permissable_query(_return, session_ptr, query_str, true, pw));
+    }
+    CHECK(result);
+
     mapd_handler_->convert_rows(_return,
                                 query_state_proxy,
-                                result.targets_meta,
-                                *(result.rs),
+                                result->targets_meta,
+                                *(result->rs),
                                 column_format,
                                 first_n,
                                 at_most_n);

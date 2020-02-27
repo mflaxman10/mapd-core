@@ -20,7 +20,8 @@ enum class ResourceType : uint8_t {
   kIndirectDrawVertexBuffer,
   kIndirectDrawIndexBuffer,
   kVertexArray,
-  kShaderStorageBuffer
+  kShaderStorageBuffer,
+  kImageView
 };
 
 /**
@@ -41,6 +42,8 @@ enum class PixelFormat : uint8_t {
   kDepth32FStencil8,
   kCOUNT
 };
+
+enum class ImageAspect : uint8_t { kColor, kDepth, kStencil, kDepthStencil, kCOUNT };
 
 /**
  * Buffer access controls
@@ -137,6 +140,7 @@ enum class IndexBufferDataType { kUnsignedShort, kUnsignedInt };
 
 std::string to_string(const ResourceType value);
 std::string to_string(const PixelFormat value);
+std::string to_string(const ImageAspect value);
 std::string to_string(const BufferAccessType value);
 std::string to_string(const BufferAccessFreq value);
 std::string to_string(const SamplerFilterMode value);
@@ -163,6 +167,7 @@ BufferAttrType getFltEquivType(const BufferAttrType intype);
 
 std::ostream& operator<<(std::ostream& os, const ResourceType value);
 std::ostream& operator<<(std::ostream& os, const PixelFormat value);
+std::ostream& operator<<(std::ostream& os, const ImageAspect value);
 std::ostream& operator<<(std::ostream& os, const BufferAccessType value);
 std::ostream& operator<<(std::ostream& os, const BufferAccessFreq value);
 std::ostream& operator<<(std::ostream& os, const SamplerFilterMode value);

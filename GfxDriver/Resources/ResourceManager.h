@@ -36,7 +36,7 @@ class ResourceManager {
   virtual void destroyShader(resource_ptr<Shader> shader);
 
   //
-  // textures
+  // textures (to be renamed images)
   //
 
   virtual resource_ptr<Texture2d> createTexture2d(
@@ -59,6 +59,26 @@ class ResourceManager {
 
   virtual void destroyTexture2d(resource_ptr<Texture2d> tex);
   virtual void destroyTexture2dArray(resource_ptr<Texture2dArray> tex_array);
+
+  //
+  // image views
+  //
+  // NOTE! For now, these creators take raw references to the Image
+  // or ImageArray resources. Consider using shared_resource_ptr<>?
+  // @TODO scb/se
+  //
+
+  virtual resource_ptr<ImageView> createImageView(
+      const std::string& resource_tracking_string,
+      const Texture2d& image,
+      ImageAspect image_aspect) = 0;
+
+  virtual resource_ptr<ImageView> createImageView(
+      const std::string& resource_tracking_string,
+      const Texture2dArray& image_array,
+      ImageAspect image_aspect) = 0;
+
+  virtual void destroyImageView(resource_ptr<ImageView> image_view);
 
   //
   // framebuffer
@@ -181,6 +201,7 @@ class ResourceManager {
     uint32_t num_textures = 0U;
     uint32_t num_texture_arrays = 0U;
     uint32_t num_buffers[static_cast<uint32_t>(BufferType::kCOUNT)] = {};
+    uint32_t num_image_views = 0U;
     uint64_t bytes_used_textures = 0ULL;
     uint64_t bytes_used_buffers[static_cast<uint32_t>(BufferType::kCOUNT)] = {};
 

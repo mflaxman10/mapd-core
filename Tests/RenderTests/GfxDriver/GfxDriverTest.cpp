@@ -259,24 +259,30 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrBufferWrapperTest) {
 // Test create / destroy of Texture2d and Texture2dArray with all required formats. Should
 // be expanded in the future for more API coverage (SamplerState etc)
 TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
-  constexpr std::array<PixelFormat, static_cast<size_t>(PixelFormat::kCOUNT)>
-      pixel_formats = {PixelFormat::kR8,
-                       PixelFormat::kRG8,
-                       PixelFormat::kRGB8,
-                       PixelFormat::kRGBA8,
-                       PixelFormat::kR32UI,
-                       PixelFormat::kR32I,
-                       PixelFormat::kDepth24,
-                       PixelFormat::kDepth32F,
-                       PixelFormat::kDepth24Stencil8,
-                       PixelFormat::kDepth32FStencil8};
+  constexpr std::array<std::pair<PixelFormat, ImageAspect>,
+                       static_cast<size_t>(PixelFormat::kCOUNT)>
+      pixel_formats_and_aspects{
+          {{PixelFormat::kR8, ImageAspect::kColor},
+           {PixelFormat::kRG8, ImageAspect::kColor},
+           {PixelFormat::kRGB8, ImageAspect::kColor},
+           {PixelFormat::kRGBA8, ImageAspect::kColor},
+           {PixelFormat::kR32UI, ImageAspect::kColor},
+           {PixelFormat::kR32I, ImageAspect::kColor},
+           {PixelFormat::kDepth24, ImageAspect::kDepth},
+           {PixelFormat::kDepth32F, ImageAspect::kDepth},
+           {PixelFormat::kDepth24Stencil8, ImageAspect::kDepthStencil},
+           {PixelFormat::kDepth32FStencil8, ImageAspect::kDepthStencil}}};
   constexpr uint32_t width = 512;
   constexpr uint32_t height = 386;  // test non-power of 2
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
     auto initial_resource_stats = resource_mgr.getStats();
-    for (auto pixel_format : pixel_formats) {
+    for (auto const& pixel_format_and_aspect : pixel_formats_and_aspects) {
+      auto const& pixel_format = pixel_format_and_aspect.first;
+      auto const& image_aspect = pixel_format_and_aspect.second;
+
+      // some APIs don't support some formats
       if (!device->isPixelFormatSupported(pixel_format)) {
         LOG(WARNING) << "Skipping unsupported PixelFormat::k" << to_string(pixel_format);
         continue;
@@ -293,6 +299,19 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
         EXPECT_EQ(texture->getPixelFormat(), pixel_format);
         EXPECT_EQ(texture->getWidth(), width);
         EXPECT_EQ(texture->getHeight(), height);
+
+        // ImageView for Texture2d
+        {
+          resource_ptr<ImageView> image_view;
+          std::string tracking_string("CanCreateImageViewTest_" +
+                                      to_string(pixel_format));
+          EXPECT_NO_THROW(image_view = resource_mgr.createImageView(
+                              tracking_string, *texture, image_aspect));
+          ASSERT_NE(nullptr, image_view);
+          EXPECT_NO_THROW(resource_mgr.destroyImageView(std::move(image_view)));
+          EXPECT_EQ(nullptr, image_view);
+        }
+
         EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(texture)));
         EXPECT_EQ(nullptr, texture);
       }
@@ -311,6 +330,19 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
         EXPECT_EQ(texture_array->getWidth(), width);
         EXPECT_EQ(texture_array->getHeight(), height);
         EXPECT_EQ(texture_array->getDepth(), array_depth);
+
+        // ImageView for Texture2dArray
+        {
+          resource_ptr<ImageView> image_view;
+          std::string tracking_string("CanCreateImageViewArrayTest_" +
+                                      to_string(pixel_format));
+          EXPECT_NO_THROW(image_view = resource_mgr.createImageView(
+                              tracking_string, *texture_array, image_aspect));
+          ASSERT_NE(nullptr, image_view);
+          EXPECT_NO_THROW(resource_mgr.destroyImageView(std::move(image_view)));
+          EXPECT_EQ(nullptr, image_view);
+        }
+
         EXPECT_NO_THROW(resource_mgr.destroyTexture2dArray(std::move(texture_array)));
         EXPECT_EQ(nullptr, texture_array);
       }

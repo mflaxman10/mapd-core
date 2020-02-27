@@ -31,6 +31,8 @@ std::string to_string(const ResourceType value) {
       return "VertexArray";
     case ResourceType::kShaderStorageBuffer:
       return "ShaderStorageBuffer";
+    case ResourceType::kImageView:
+      return "ImageView";
   }
   return "";
 }
@@ -58,6 +60,22 @@ std::string to_string(const PixelFormat value) {
     case PixelFormat::kDepth32FStencil8:
       return "Depth32FStencil8";
     case PixelFormat::kCOUNT:
+      CHECK(false);
+  }
+  return "";
+}
+
+std::string to_string(const ImageAspect value) {
+  switch (value) {
+    case ImageAspect::kColor:
+      return "Color";
+    case ImageAspect::kDepth:
+      return "Depth";
+    case ImageAspect::kStencil:
+      return "Stencil";
+    case ImageAspect::kDepthStencil:
+      return "DepthStencil";
+    case ImageAspect::kCOUNT:
       CHECK(false);
   }
   return "";
@@ -350,6 +368,11 @@ std::ostream& operator<<(std::ostream& os, const ResourceType value) {
 }
 
 std::ostream& operator<<(std::ostream& os, const PixelFormat value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const ImageAspect value) {
   os << to_string(value);
   return os;
 }

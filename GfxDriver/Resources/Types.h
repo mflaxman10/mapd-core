@@ -17,6 +17,7 @@ class Texture2dArray;
 class Framebuffer;
 class Buffer;
 class Shader;
+class ImageView;
 
 // resource wrapper classes
 class BufferWrapper;

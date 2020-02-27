@@ -9,7 +9,8 @@ namespace gfx {
  * Driver API in use
  **/
 
-enum class DriverType : uint8_t { kOpenGL, kVulkan };
+enum class DriverType { kOpenGL, kVulkan };
+constexpr int32_t kNumDriverTypes = 2;
 
 /**
  * Optional capability flags that can be retrieved via queryCapability. These

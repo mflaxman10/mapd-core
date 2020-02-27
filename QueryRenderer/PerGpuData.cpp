@@ -10,9 +10,8 @@
 
 namespace QueryRenderer {
 
-RootPerGpuData::RootPerGpuData(GfxDriver::DeviceContextUqPtr&& deviceContext,
-                               const GfxDriver::ShaderManager& shaderMgr)
-    : deviceContextPtr(std::move(deviceContext)), _shaderMgr(shaderMgr) {}
+RootPerGpuData::RootPerGpuData(GfxDriver::DeviceContextUqPtr&& deviceContext)
+    : deviceContextPtr(std::move(deviceContext)) {}
 
 RootPerGpuData::~RootPerGpuData() {
   // need to make active to properly destroy gpu resources

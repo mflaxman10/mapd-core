@@ -1,9 +1,9 @@
 #include "QueryRenderer/QueryRenderManager.h"
 
 #include "GfxDriver/DriverInstance.h"
+#include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
-#include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Cache/HitTestCacheResults.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 #include "Shared/measure.h"
@@ -25,18 +25,26 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::DeviceContext;
+using ::gfx::DeviceContext;
 
 namespace {
-// Global pointer and C function for atexit registration.
+// Global pointer and function for atexit registration.
 // Do NOT use this pointer for anything else.
-QueryRenderManager* g_render_manager = nullptr;
-void qrm_exit_handler() {
+static QueryRenderManager* g_render_manager = nullptr;
+static bool at_exit_called = false;
+}  // namespace
+
+void QueryRenderManager::atExitHandler() {
+  at_exit_called = true;
   if (g_render_manager) {
-    g_render_manager->clearGpuMemory();
+    // safely destroy all gpu resources and gfx components before
+    // the ICD atexit handlers pull the rug out from under us
+    g_render_manager->clearGpuMemoryInternal();
+    g_render_manager->command_queue_->stop();
+    g_render_manager->renderer_ = nullptr;
+    g_render_manager->gfx_context_ = nullptr;
   }
 }
-}  // namespace
 
 QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
                                        const size_t render_mem_bytes,
@@ -55,14 +63,11 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
     shader_library->add(item.internal_name, item.class_name, item.language, item.source);
   });
 #endif
+  gfx_context_ = std::make_unique<gfx::GfxContext>(gfx::DriverType::kOpenGL,
+                                                   std::move(shader_library));
 
-  gfx_driver_ =
-      std::make_unique<GfxDriver::DriverInstance>(GfxDriver::DriverType::kOpenGL);
-
-  shader_mgr_ = std::make_unique<GfxDriver::ShaderManager>(std::move(shader_library));
-  gfx_driver_->initShaderManager(*shader_mgr_);
   global_context_ = std::make_unique<GlobalRenderContext>(
-      *this, *shader_mgr_, render_mem_bytes, num_samples);
+      *this, *gfx_context_, render_mem_bytes, num_samples);
   renderer_ = std::make_unique<QueryRenderer>(*global_context_);
 
   poly_cache_mgr_ =
@@ -70,33 +75,28 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
   line_cache_mgr_ = std::make_unique<LineMgr>(
       *global_context_, *command_queue_, cuda_mgr_, buffer_mutex_);
 
-#if TEST_INIT_VULKAN
-  // Temporary dual driver for Vulkan development
-  initVulkanDriver();
-
-  // uncomment to force test destruction
-  destroyVulkanDriver();
-#endif
-
   // Register our atexit handler. This is necessary to ensure that we clear resources
-  // and destroy contexts before EGL's atexit handlers are called.
+  // and destroy contexts before the ICDs atexit handlers are called.
   g_render_manager = this;
-  std::atexit(qrm_exit_handler);
+  std::atexit(atExitHandler);
 
   LOG(INFO) << "QueryRenderManager initialized for rendering...";
-  LOG(INFO) << "  Num GPUs to use    " << gfx_driver_->getNumGpus();
+  LOG(INFO) << "  Num GPUs to use    " << gfx_context_->getPrimaryDriver().getNumGpus();
   LOG(INFO) << "  Render Cache Limit " << render_cache_limit;
   LOG(INFO) << "  Render Mem (bytes) " << render_mem_bytes;
 }
 
 QueryRenderManager::~QueryRenderManager() {
   g_render_manager = nullptr;
-  clearGpuMemoryInternal();
-  command_queue_->stop();
 
-  renderer_ = nullptr;
-
-  shader_mgr_ = nullptr;
+  // This duplicates atExitHandler so we still shut down in the case of a startup
+  // exception. These operations are all safe to perform twice during shutdown.
+  if (!at_exit_called) {
+    clearGpuMemoryInternal();
+    command_queue_->stop();
+    renderer_ = nullptr;
+    gfx_context_ = nullptr;
+  }
 }
 
 size_t QueryRenderManager::getRenderMemorySizeInBytes() const {
@@ -114,13 +114,9 @@ void QueryRenderManager::addRenderSessionInternal(
     bool do_hit_test,
     bool do_depth_test) {
   // Lazy init of GlobalRenderContext
-  global_context_->init(*gfx_driver_);
-  auto ctx = std::make_unique<QueryRendererContext>(cuda_mgr_,
-                                                    render_session.get(),
-                                                    *global_context_,
-                                                    *shader_mgr_,
-                                                    do_hit_test,
-                                                    do_depth_test);
+  global_context_->init(gfx_context_->getPrimaryDriver());
+  auto ctx = std::make_unique<QueryRendererContext>(
+      cuda_mgr_, render_session.get(), *global_context_, do_hit_test, do_depth_test);
   render_session_mgr_->addRenderSession(render_session, std::move(ctx));
 }
 

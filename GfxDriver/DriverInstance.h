@@ -8,7 +8,7 @@
 #include <boost/noncopyable.hpp>
 
 #include "GfxDriver/Enums.h"
-#include "GfxDriver/ShaderCompiler/Types.h"
+#include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Types.h"
 #include "Shared/uuid.h"
 
@@ -29,7 +29,7 @@ constexpr uint32_t g_max_num_render_devices = 32;
  */
 class DriverInstance : boost::noncopyable {
  public:
-  explicit DriverInstance(DriverType type);
+  explicit DriverInstance(DriverType type, const GfxContext& gfx_context);
   DriverInstance() = delete;
   ~DriverInstance();
 
@@ -47,14 +47,14 @@ class DriverInstance : boost::noncopyable {
 
   //! Configure device for rendering.
   DeviceContextUqPtr createDeviceContext(
-      const omnisci::UUID& uuid,  //!< Hardware UUID for API pairing
-      const DeviceId gpu_id,      //!< Currently the Cuda ID for fallback pairing
-      const ShaderManager& shader_mgr);
+      const omnisci::UUID& uuid,     //!< Hardware UUID for API pairing
+      const DeviceId gpu_id) const;  //!< Currently the Cuda ID for fallback pairing
 
  private:
   static const std::thread::id main_thread_id_;
 
   BaseDriverUqPtr driver_;
+  const GfxContext& gfx_context_;
 };
 
 /**
@@ -79,11 +79,9 @@ class BaseDriver : boost::noncopyable {
  private:
   virtual std::vector<omnisci::UUID> getUUIDs() const = 0;
 
-  virtual DeviceContextUqPtr createDeviceContextInternal(
-      const omnisci::UUID& uuid,
-      const DeviceId gpu_id,
-      const BaseDriver& driver,
-      const ShaderManager& shader_mgr) = 0;
+  virtual DeviceContextUqPtr createDeviceContextInternal(const omnisci::UUID& uuid,
+                                                         const DeviceId gpu_id,
+                                                         const BaseDriver& driver) = 0;
 
   virtual std::string_view getShaderExtensionStr() const = 0;
 

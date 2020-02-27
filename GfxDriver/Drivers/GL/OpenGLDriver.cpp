@@ -97,11 +97,9 @@ bool OpenGLDriver::supportsSpirvExtension(const std::string& extension) const {
   return supported_spirv_extensions_.find(extension) != supported_spirv_extensions_.end();
 }
 
-DeviceContextUqPtr OpenGLDriver::createDeviceContextInternal(
-    const omnisci::UUID& uuid,
-    const DeviceId gpu_id,
-    const BaseDriver& driver,
-    const ShaderManager& shader_mgr) {
+DeviceContextUqPtr OpenGLDriver::createDeviceContextInternal(const omnisci::UUID& uuid,
+                                                             const DeviceId gpu_id,
+                                                             const BaseDriver& driver) {
   return platform_->createDeviceContext(driver, uuid, gpu_id);
 }
 

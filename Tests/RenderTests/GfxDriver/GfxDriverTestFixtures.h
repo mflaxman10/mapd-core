@@ -68,6 +68,7 @@
 #include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/Drivers/GL/OpenGLDriver.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDriver.h"
+#include "GfxDriver/GfxContext.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 
@@ -77,27 +78,6 @@ using UUIDVector = std::vector<omnisci::UUID>;
 using DeviceIdVector = std::vector<DeviceId>;
 
 namespace GfxDriverTests {
-
-/*
- * Driver factory functions for typed test fixtures
- */
-template <typename DRIVER_TYPE>
-[[nodiscard]] std::unique_ptr<DriverInstance> create_driver_instance();
-
-template <>
-[[nodiscard]] std::unique_ptr<DriverInstance> create_driver_instance<GL::OpenGLDriver>() {
-  return std::make_unique<DriverInstance>(DriverType::kOpenGL);
-}
-
-#ifdef HAVE_VULKAN
-template <>
-[[nodiscard]] std::unique_ptr<DriverInstance> create_driver_instance<VulkanDriver>() {
-  return std::make_unique<DriverInstance>(DriverType::kVulkan);
-}
-using DriverTypes = ::testing::Types<GL::OpenGLDriver, VulkanDriver>;
-#else
-using DriverTypes = ::testing::Types<GL::OpenGLDriver>;
-#endif
 
 /*
  * Shader library initializers
@@ -119,6 +99,37 @@ class QueryRendererShaderLibrary {
 };
 
 /*
+ * GfxContext factory functions for typed test fixtures
+ */
+template <typename DRIVER_TYPE>
+// Typed tests only work with typenames, so we need to a conversion from the
+// template typename to the enum type
+struct DriverTypeEnum {
+  static constexpr DriverType type_enum = DriverType::kOpenGL;
+};
+
+template <>
+struct DriverTypeEnum<VulkanDriver> {
+  static constexpr DriverType type_enum = DriverType::kVulkan;
+};
+
+template <typename DRIVER_TYPE, typename SHADER_LIBRARY = EmptyShaderLibrary>
+struct GfxContextFactory {
+  static std::unique_ptr<GfxContext> create() {
+    auto library = std::make_unique<Library>();
+    SHADER_LIBRARY::init(*library);
+    auto driver_type = DriverTypeEnum<DRIVER_TYPE>::type_enum;
+    return std::make_unique<GfxContext>(driver_type, std::move(library));
+  }
+};
+
+#ifdef HAVE_VULKAN
+using DriverTypes = ::testing::Types<GL::OpenGLDriver, VulkanDriver>;
+#else
+using DriverTypes = ::testing::Types<GL::OpenGLDriver>;
+#endif
+
+/*
  * Driver test fixture
  * Can create DeviceContexts but doesn't create any on its own. Useful for testing context
  * creation API but is primarily a base for other tests
@@ -129,17 +140,11 @@ template <typename GTEST_BASE,
 class DriverTest : public GTEST_BASE {
  protected:
   void SetUp() override {
-    // instantiate the driver
-    driver_ = create_driver_instance<DRIVER_TYPE>();
+    // instantiate the gfxcontext and get the driver
+    gfx_context_ = GfxContextFactory<DRIVER_TYPE, SHADER_LIBRARY>::create();
+    ASSERT_NE(nullptr, gfx_context_) << "Failed to create GfxContext";
+    driver_ = &gfx_context_->getPrimaryDriver();
     ASSERT_NE(nullptr, driver_) << "Failed to create DriverInstance";
-
-    auto library = std::make_unique<Library>();
-    ASSERT_NE(nullptr, library) << "Failed to create Library";
-    SHADER_LIBRARY::init(*library);
-
-    shader_mgr_ = std::make_unique<ShaderManager>(std::move(library));
-    ASSERT_NE(nullptr, shader_mgr_) << "Failed to create ShaderMgr";
-    driver_->initShaderManager(*shader_mgr_);
 
     // Get uuids for installed GPUs
     this->uuids_ = this->driver_->getUUIDs();
@@ -152,7 +157,8 @@ class DriverTest : public GTEST_BASE {
   }
 
   void TearDown() override {
-    ASSERT_NO_THROW(driver_ = nullptr) << "DriverInstance destructor threw an exception";
+    ASSERT_NO_THROW(gfx_context_ = nullptr)
+        << "DriverInstance destructor threw an exception";
   }
 
  protected:
@@ -163,8 +169,8 @@ class DriverTest : public GTEST_BASE {
     DeviceContextVector device_contexts;
     CHECK_EQ(uuids.size(), device_ids.size());
     for (size_t i = 0; i < uuids.size(); ++i) {
-      device_contexts.push_back(this->driver_->createDeviceContext(
-          uuids[i], device_ids[i], *this->shader_mgr_));
+      device_contexts.push_back(
+          this->driver_->createDeviceContext(uuids[i], device_ids[i]));
     }
     return device_contexts;
   }
@@ -176,8 +182,8 @@ class DriverTest : public GTEST_BASE {
     device_contexts.clear();
     device_contexts.shrink_to_fit();
   }
-  std::unique_ptr<DriverInstance> driver_;
-  std::unique_ptr<ShaderManager> shader_mgr_;
+  std::unique_ptr<GfxContext> gfx_context_;
+  const DriverInstance* driver_ = nullptr;
   UUIDVector uuids_;
   DeviceIdVector mock_cuda_ids_;
 };

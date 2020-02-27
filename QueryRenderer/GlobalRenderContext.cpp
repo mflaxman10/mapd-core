@@ -3,6 +3,7 @@
 #include "CudaMgr/CudaMgr.h"
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/DriverInstance.h"
+#include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "QueryRenderer/Cache/ResultCache.h"
 #include "QueryRenderer/QueryRenderManager.h"
@@ -25,11 +26,11 @@ namespace QueryRenderer {
 using ::GfxDriver::DeviceContext;
 
 GlobalRenderContext::GlobalRenderContext(const QueryRenderManager& qrm,
-                                         const GfxDriver::ShaderManager& shader_mgr,
+                                         const gfx::GfxContext& gfx_context,
                                          const size_t renderMemBytes,
                                          const uint32_t numSamples)
     : render_mgr_(qrm)
-    , shader_mgr_(shader_mgr)
+    , gfx_context_(gfx_context)
     , query_result_cache_(std::make_unique<QueryResultCache>())
     , render_mem_bytes_(renderMemBytes)
     , num_samples_(numSamples)
@@ -53,7 +54,7 @@ GlobalRenderContext::~GlobalRenderContext() {
   }
 }
 
-void GlobalRenderContext::init(GfxDriver::DriverInstance& gfxDriver) {
+void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
   if (areCachesAndResourcesComplete()) {
     return;
   }
@@ -68,8 +69,7 @@ void GlobalRenderContext::init(GfxDriver::DriverInstance& gfxDriver) {
     DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
     auto itr = gpu_data_map_.insert(std::make_unique<RootPerGpuData>(
-        gfxDriver.createDeviceContext(device_info.uuid, device_info.cuda_id, shader_mgr_),
-        shader_mgr_));
+        gfxDriver.createDeviceContext(device_info.uuid, device_info.cuda_id)));
 
     auto& device_context = itr.first->get()->getDeviceContext();
     // Activate the GL context so we can verify only 1 cuda device is associated
@@ -117,26 +117,27 @@ void GlobalRenderContext::initCachesAndResources() {
   DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
   // TODO(scb): [BE-4936] Store as baked spir-v
+  auto const& shader_mgr = gfx_context_.getShaderManager();
   auto accum_extents_builders_single =
-      shader_mgr_.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
-                                       {"Rendering/accumulatorTx_findExtents.frag"}});
+      shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                      {"Rendering/accumulatorTx_findExtents.frag"}});
   accum_extents_builders_single[1]->prependTemplate(
       "Rendering/accumulatorTx_singleValFunc.glsl");
   auto accum_stddev_builders_single =
-      shader_mgr_.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
-                                       {"Rendering/accumulatorTx_findStdDev.frag"}});
+      shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                      {"Rendering/accumulatorTx_findStdDev.frag"}});
   accum_stddev_builders_single[1]->prependTemplate(
       "Rendering/accumulatorTx_singleValFunc.glsl");
   auto accum_extents_builders_array =
-      shader_mgr_.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
-                                       {"Rendering/accumulatorTx_findExtents.frag"}});
+      shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                      {"Rendering/accumulatorTx_findExtents.frag"}});
 
   accum_extents_builders_array[1]->prependTemplate(
       "Rendering/accumulatorTx_arrayValFunc.glsl");
 
   auto accum_stddev_builders_array =
-      shader_mgr_.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
-                                       {"Rendering/accumulatorTx_findStdDev.frag"}});
+      shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                      {"Rendering/accumulatorTx_findStdDev.frag"}});
 
   accum_stddev_builders_array[1]->prependTemplate(
       "Rendering/accumulatorTx_arrayValFunc.glsl");
@@ -365,8 +366,8 @@ GpuId GlobalRenderContext::getCompositorGpuId() const {
   return multi_gpu_compositor_->getDeviceContext().getGpuId();
 }
 
-const GfxDriver::ShaderManager& GlobalRenderContext::getShaderManager() const {
-  return shader_mgr_;
+const GfxDriver::GfxContext& GlobalRenderContext::getGfxContext() const {
+  return gfx_context_;
 }
 
 const QueryRenderer& GlobalRenderContext::getRenderer() const {

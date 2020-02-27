@@ -5,7 +5,7 @@
 
 #include <boost/noncopyable.hpp>
 
-#include "GfxDriver/ShaderCompiler/Types.h"
+#include "GfxDriver/GfxContext.h"
 #include "QueryRenderer/PerGpuData.h"
 
 namespace QueryRenderer {
@@ -16,13 +16,13 @@ class QueryResultCache;
 class GlobalRenderContext : private boost::noncopyable {
  public:
   GlobalRenderContext(const QueryRenderManager& qrm,
-                      const GfxDriver::ShaderManager& shader_mgr,
+                      const gfx::GfxContext& gfx_context,
                       const size_t renderMemBytes,
                       const uint32_t numSamples);
   ~GlobalRenderContext();
 
   // Handle lazy initialization
-  void init(GfxDriver::DriverInstance& gfxDriver);
+  void init(const gfx::DriverInstance& gfxDriver);
 
   // Clear memory resources
   void clearGpuMemory();
@@ -48,7 +48,7 @@ class GlobalRenderContext : private boost::noncopyable {
   RootPerGpuData& getGpuDataFromIndex(size_t gpu_index) const;
 
   // System components
-  const GfxDriver::ShaderManager& getShaderManager() const;
+  const gfx::GfxContext& getGfxContext() const;
   const QueryRenderer& getRenderer() const;
 
   // Compositors
@@ -75,7 +75,7 @@ class GlobalRenderContext : private boost::noncopyable {
 
  private:
   const QueryRenderManager& render_mgr_;
-  const GfxDriver::ShaderManager& shader_mgr_;
+  const gfx::GfxContext& gfx_context_;
   RootPerGpuDataMap gpu_data_map_;
   QueryRenderCompositorUqPtr multi_gpu_compositor_;
   DistributedRenderBufferCompositorUqPtr distributed_compositor_;

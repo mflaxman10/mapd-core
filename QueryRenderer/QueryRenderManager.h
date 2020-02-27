@@ -1,8 +1,7 @@
 #pragma once
 
 #include "CudaMgr/CudaMgr.h"
-#include "GfxDriver/ShaderCompiler/Types.h"
-#include "GfxDriver/Types.h"
+#include "GfxDriver/GfxContext.h"
 #include "QueryRenderer/Cache/HitTestCacheResults.h"
 #include "QueryRenderer/Interface/AggDataTypes.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
@@ -143,8 +142,7 @@ class QueryRenderManager {
  private:
   CudaMgr_Namespace::CudaMgr* cuda_mgr_;
   std::unique_ptr<RenderCmdQueue> command_queue_;
-  GfxDriver::DriverInstanceUqPtr gfx_driver_;
-  GfxDriver::ShaderManagerUqPtr shader_mgr_;
+  std::unique_ptr<gfx::GfxContext> gfx_context_;
 
   std::unique_ptr<GlobalRenderContext> global_context_;
   std::unique_ptr<QueryRenderer> renderer_;
@@ -199,6 +197,8 @@ class QueryRenderManager {
   std::string getDistributedVegaSerialization(const RenderSession& render_session) const;
 
   void clearGpuMemoryInternal();
+
+  static void atExitHandler();
 
   friend class PendingRenderClosure;
   friend class ::LeafAggregator;

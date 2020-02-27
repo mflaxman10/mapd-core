@@ -5,6 +5,8 @@
 
 namespace gfx {
 
+class GfxContext;
+
 class DriverInstance;
 using DriverInstanceUqPtr = std::unique_ptr<DriverInstance>;
 

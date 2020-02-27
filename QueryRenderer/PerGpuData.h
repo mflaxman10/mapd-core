@@ -65,8 +65,7 @@ struct AccumExtentsMaterials {
 
 class RootPerGpuData : private boost::noncopyable {
  public:
-  RootPerGpuData(GfxDriver::DeviceContextUqPtr&& deviceContext,
-                 const GfxDriver::ShaderManager& shaderMgr);
+  RootPerGpuData(GfxDriver::DeviceContextUqPtr&& deviceContext);
   ~RootPerGpuData();
 
   GpuId getGpuId() const;
@@ -137,7 +136,6 @@ class RootPerGpuData : private boost::noncopyable {
 
  private:
   GfxDriver::DeviceContextUqPtr deviceContextPtr;
-  const GfxDriver::ShaderManager& _shaderMgr;
   QueryVertexBufferShPtr queryResultBufferPtr;
 
   // TODO(croot): make a pool of framebuffers?

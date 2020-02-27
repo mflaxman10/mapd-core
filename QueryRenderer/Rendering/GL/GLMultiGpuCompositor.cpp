@@ -283,7 +283,7 @@ void GLMultiGpuCompositor::createTextureArrays(uint32_t num_gpus,
 }
 
 void GLMultiGpuCompositor::initMaterialResources() {
-  auto& shader_mgr = global_context_.getShaderManager();
+  auto& shader_mgr = global_context_.getGfxContext().getShaderManager();
   bool do_multisample = (num_samples_ > 1);
 
   // Select the appropriate fragment shader (multi or single sample)
@@ -304,9 +304,9 @@ void GLMultiGpuCompositor::initMaterialResources() {
       comp_device_ctx_.getResourceManager().createMaterial("Multi GPU Comp", builders);
 
   // Create builders and material for accumulation compositing pass
-  auto accum_builders = global_context_.getShaderManager().createBuilderVector(
-      {{"Rendering/fullScreenTriangle.vert"},
-       {"Rendering/multiGpuCompositeAccumulator.frag"}});
+  auto accum_builders =
+      shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                      {"Rendering/multiGpuCompositeAccumulator.frag"}});
 
   accumulator_material_ = comp_device_ctx_.getResourceManager().createMaterial(
       "Multi GPU Comp Accum", accum_builders);

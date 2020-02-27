@@ -37,13 +37,11 @@ QueryRendererContext::DataTableTypeKey::operator()(
 QueryRendererContext::QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
                                            const RenderSession* renderSession,
                                            GlobalRenderContext& globalContext,
-                                           GfxDriver::ShaderManager& shaderMgr,
                                            bool doHitTest,
                                            bool doDepthTest)
     : num_required_accumulator_textures_(0)
     , cuda_mgr_(cudaMgr)
     , global_context_(globalContext)
-    , shader_mgr_(shaderMgr)
     , render_session_(renderSession)
     , do_hit_test_(doHitTest)
     , do_depth_test_(doDepthTest)
@@ -125,7 +123,7 @@ void QueryRendererContext::setWidthHeight(const size_t width, const size_t heigh
   auto fheight = static_cast<float>(height);
   auto proja = 2.0f / fwidth;
   auto projb = 2.0f / fheight;
-  ::GfxDriver::Math::Matrix2d<float> tmp = {{{proja, 0, 0, projb, -1, -1}}};
+  gfx::Math::Matrix2d<float> tmp = {{{proja, 0, 0, projb, -1, -1}}};
   view_proj_matrix_ = tmp;
 
   if (do_hit_test_) {
@@ -138,6 +136,10 @@ void QueryRendererContext::setViewRenderOptions(
   view_render_options_ = viewRenderOptions;
 }
 
+const gfx::ShaderManager& QueryRendererContext::getShaderManager() const {
+  return global_context_.getGfxContext().getShaderManager();
+}
+
 SessionId QueryRendererContext::getUserId() const {
   return render_session_->getSessionId();
 }
@@ -148,7 +150,7 @@ const RenderSession& QueryRendererContext::getRenderSession() const {
   return *render_session_;
 }
 
-const GfxDriver::Math::Matrix2d<float>& QueryRendererContext::getViewProjMatrix() const {
+const gfx::Math::Matrix2d<float>& QueryRendererContext::getViewProjMatrix() const {
   return view_proj_matrix_.getDataRef();
 }
 
@@ -287,8 +289,8 @@ void QueryRendererContext::buildMarkShaders(
     BaseMark& mark,
     const MarkGpuResourceSlot slot,
     const std::string& resourceTrackingString,
-    GfxDriver::ShaderManager::BuilderShPtrVector builders) const {
-  GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, false);
+    gfx::ShaderManager::BuilderShPtrVector builders) const {
+  gfx::DeviceContext::ContextGuard ctx_guard(nullptr, false);
   for (auto& itr : mark._perGpuData) {
     auto& mark_per_gpu_data = itr.second;
     auto& root_per_gpu_data = mark_per_gpu_data.getRootPerGpuData();
@@ -306,18 +308,18 @@ void QueryRendererContext::buildMarkShaders(
         CHECK(false);
     }
   }
-  if (vega_meta_data_ && (vega_meta_data_->shader_artifacts_to_save !=
-                          GfxDriver::ShaderArtifactTypeBits::kNone)) {
+  if (vega_meta_data_ &&
+      (vega_meta_data_->shader_artifacts_to_save != gfx::ShaderArtifactTypeBits::kNone)) {
     for (auto const builder : builders) {
-      shader_mgr_.saveArtifacts(*builder,
-                                vega_meta_data_->short_name,
-                                vega_meta_data_->shader_artifacts_to_save);
+      getShaderManager().saveArtifacts(*builder,
+                                       vega_meta_data_->short_name,
+                                       vega_meta_data_->shader_artifacts_to_save);
     }
   }
 }
 
 void QueryRendererContext::clearMarkShaders(BaseMark& mark) const {
-  GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, false);
+  gfx::DeviceContext::ContextGuard ctx_guard(nullptr, false);
   for (auto& itr : mark._perGpuData) {
     auto& mark_per_gpu_data = itr.second;
     auto& root_per_gpu_data = mark_per_gpu_data.getRootPerGpuData();
@@ -328,7 +330,7 @@ void QueryRendererContext::clearMarkShaders(BaseMark& mark) const {
 }
 
 bool QueryRendererContext::drawMark(const uint32_t mark_config_index,
-                                    const GfxDriver::DeviceContext& deviceContext) const {
+                                    const gfx::DeviceContext& deviceContext) const {
   CHECK(mark_config_index < mark_configs_.size());
   auto& mark = *mark_configs_[mark_config_index];
   auto itr = mark._perGpuData.find(deviceContext.getGpuId());
@@ -434,8 +436,7 @@ void QueryRendererContext::releaseLineOrPolyBuffers() {
   // and forget the buffer pointers completely
   auto& qrm_per_gpu_data = global_context_.getRootPerGpuData();
   for (auto& gpu_data : qrm_per_gpu_data) {
-    GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(),
-                                                     false);
+    gfx::DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), false);
     gpu_data->releaseLineAndPolyBuffers();
   }
 }
@@ -616,8 +617,8 @@ PropUpdateCallbackId QueryRendererContext::subscribeToPropEvent(
 
 PropUpdateCallbackId QueryRendererContext::subscribeToPropEvent(
     const std::string& propName,
-    std::function<void(const ::GfxDriver::Math::Matrix2d<float>&,
-                       const ::GfxDriver::Math::Matrix2d<float>&)> cbFunc) {
+    std::function<void(const gfx::Math::Matrix2d<float>&,
+                       const gfx::Math::Matrix2d<float>&)> cbFunc) {
   auto cb_id = ++curr_prop_callback_id_;
   if (propName == "viewProjMatrix") {
     view_proj_matrix_.addCallback(cb_id, cbFunc);

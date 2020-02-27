@@ -8,6 +8,7 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 #endif
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "Shared/Logger.h"
@@ -18,32 +19,53 @@ using namespace gfx::GL;
 namespace GfxDriverTests {
 
 /*
- * Driver creation tests
+ * GfxContext tests
  *
- * These are non-fixture based tests that will ideally run first (after death tests which
- * gtest always runs first). Failures in these tests indicate a fundamental break in the
- * ability to initialize the platform code.
- *
- * NOTE: Typically private API is not tested, however given the significant amount
- * of private code in the platform layer we MAY want to implement some platform
- * tests.
+ * Create a GfxContext and ensure that it initializes properly. These are non-fixture
+ * based tests
  */
+TEST(GfxContextTest, CanInitOpenGL) {
+  auto library = std::make_unique<Library>();
+  ASSERT_NE(nullptr, library) << "Failed to create Library";
+  EmptyShaderLibrary::init(*library);
+  std::unique_ptr<GfxContext> gfx_context;
+  EXPECT_NO_THROW(gfx_context = std::make_unique<GfxContext>(DriverType::kOpenGL,
+                                                             std::move(library)));
+  auto const& driver = gfx_context->getPrimaryDriver();
+  EXPECT_EQ(std::string("OpenGL"), driver.getName());
+  EXPECT_GT(driver.getNumGpus(), 0u);
 
-TEST(GfxDriverTest, CanCreateOpenGLDriver) {
-  auto driver = std::make_unique<DriverInstance>(DriverType::kOpenGL);
+#ifdef HAVE_VULKAN
+  // Check if vulkan inits as a secondary driver
+  EXPECT_NO_THROW({
+    auto const& secondary = gfx_context->getDriver(DriverType::kVulkan);
+    secondary.getNumGpus();
+  });
+#endif
+  EXPECT_NO_THROW(gfx_context = nullptr);
 }
 
 #ifdef HAVE_VULKAN
-TEST(GfxDriverTest, CanCreateVulkanDriver) {
-  auto driver = std::make_unique<DriverInstance>(DriverType::kVulkan);
+TEST(GfxContextTest, CanInitVulkan) {
+  auto library = std::make_unique<Library>();
+  ASSERT_NE(nullptr, library) << "Failed to create Library";
+  EmptyShaderLibrary::init(*library);
+  std::unique_ptr<GfxContext> gfx_context;
+  EXPECT_NO_THROW(gfx_context = std::make_unique<GfxContext>(DriverType::kVulkan,
+                                                             std::move(library)));
+  auto const& driver = gfx_context->getPrimaryDriver();
+  EXPECT_EQ(std::string("Vulkan"), driver.getName());
+  EXPECT_NE(0u, driver.getNumGpus());
+  // Check if OpenGL inits as a secondary driver
+  // (it does not. OpenGL must be initialized before vulkan if using them together
+  // otherwise the driver segfaults. See [BE-4735])
+  // EXPECT_NO_THROW({
+  //   auto const& secondary = gfx_context->getDriver(DriverType::kOpenGL);
+  //   secondary.getNumGpus();
+  // });
+  EXPECT_NO_THROW(gfx_context = nullptr);
 }
 #endif
-
-TEST(GfxDriverTest, TestInvalidDriverType) {
-  DriverInstanceUqPtr driver;
-  EXPECT_ANY_THROW(driver =
-                       std::make_unique<DriverInstance>(static_cast<DriverType>(255)));
-}
 
 /*
  * DeviceContext creation tests
@@ -89,8 +111,7 @@ TYPED_TEST(TypedDriverTest, CanRecreateDriverAndContexts) {
 
 // DeviceContext creation failure test (bad UUID)
 TYPED_TEST(TypedDriverTest, DeviceContextCreationBadUUIDTest) {
-  EXPECT_ANY_THROW((void)this->driver_->createDeviceContext(
-      omnisci::empty_uuid, 0, *this->shader_mgr_));
+  EXPECT_ANY_THROW((void)this->driver_->createDeviceContext(omnisci::empty_uuid, 0));
 }
 
 /*
@@ -408,7 +429,7 @@ INSTANTIATE_TEST_SUITE_P(CreateBuffers,
 using ShaderTest =
     DeviceContextTest<::testing::Test, GL::OpenGLDriver, QueryRendererShaderLibrary>;
 TEST_F(ShaderTest, CanCreateShaderWithBuilders) {
-  auto builders = this->shader_mgr_->createBuilderVector(
+  auto builders = this->gfx_context_->getShaderManager().createBuilderVector(
       {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SMAASeparateMultiSample.frag"}});
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
@@ -453,6 +474,12 @@ TEST_F(FramebufferTest, CanCreateFramebuffer) {
 /*
  * Death tests
  */
+TEST(GfxContextDeathTest, TestInvalidDriverTypeDeathTest) {
+  EXPECT_DEATH(std::make_unique<GfxContext>(static_cast<DriverType>(255),
+                                            std::make_unique<Library>()),
+               "");
+}
+
 #ifndef NDEBUG
 // The EglPlatform trap for this case is only enabled in debug builds
 TEST_F(OpenGLContextDeathTest, CheckActiveGLContextDeathTest) {

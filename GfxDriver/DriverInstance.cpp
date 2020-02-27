@@ -18,7 +18,8 @@ namespace gfx {
 // must be created on the main thread
 const std::thread::id DriverInstance::main_thread_id_ = std::this_thread::get_id();
 
-DriverInstance::DriverInstance(DriverType type) : driver_(nullptr) {
+DriverInstance::DriverInstance(DriverType type, const GfxContext& gfx_context)
+    : driver_{nullptr}, gfx_context_{gfx_context} {
   if (std::this_thread::get_id() != main_thread_id_) {
     THROW_RUNTIME_EX("A GLDevice instance can only be created on the main thread");
   }
@@ -73,18 +74,16 @@ void DriverInstance::initShaderManager(ShaderManager& shader_mgr) const {
 }
 
 DeviceContextUqPtr DriverInstance::createDeviceContext(const omnisci::UUID& uuid,
-                                                       const DeviceId gpu_id,
-                                                       const ShaderManager& shader_mgr) {
+                                                       const DeviceId gpu_id) const {
   CHECK(driver_ != nullptr);
 
-  auto device_context =
-      driver_->createDeviceContextInternal(uuid, gpu_id, *driver_, shader_mgr);
+  auto device_context = driver_->createDeviceContextInternal(uuid, gpu_id, *driver_);
 
   RUNTIME_EX_ASSERT(device_context != nullptr,
                     "Failed to create DeviceContext for gpu " + std::to_string(gpu_id) +
                         ": " + to_string(uuid));
 
-  device_context->createResourceManager(shader_mgr);
+  device_context->createResourceManager(gfx_context_.getShaderManager());
 
   return device_context;
 }

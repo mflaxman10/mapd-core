@@ -5,6 +5,7 @@
 #include <boost/multi_index_container.hpp>
 
 #include "CudaMgr/CudaMgr.h"
+#include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Math/Matrix2d.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/Transforms/Enums.h"
@@ -31,8 +32,8 @@ struct VegaMetaData {
   std::string short_name;
 
   // Debug / Test data
-  GfxDriver::ShaderArtifactTypeBits shader_artifacts_to_save =
-      GfxDriver::ShaderArtifactTypeBits::kNone;
+  gfx::ShaderArtifactTypeBits shader_artifacts_to_save =
+      gfx::ShaderArtifactTypeBits::kNone;
 };
 
 // @TODO(se) here for now
@@ -56,7 +57,6 @@ class QueryRendererContext {
   explicit QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
                                 const RenderSession* renderSession,
                                 GlobalRenderContext& globalContext,
-                                GfxDriver::ShaderManager& shaderMgr,
                                 bool doHitTest = false,
                                 bool doDepthTest = false);
 
@@ -64,7 +64,7 @@ class QueryRendererContext {
 
   // system components
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const { return cuda_mgr_; }
-  GfxDriver::ShaderManager& getShaderManager() const { return shader_mgr_; }
+  const gfx::ShaderManager& getShaderManager() const;
 
   // Metadata (may be null)
   const VegaMetaData* getMetaData() const;
@@ -73,7 +73,7 @@ class QueryRendererContext {
   uint32_t getWidth() const { return static_cast<uint32_t>(width_); }
   uint32_t getHeight() const { return static_cast<uint32_t>(height_); }
 
-  const GfxDriver::Math::Matrix2d<float>& getViewProjMatrix() const;
+  const gfx::Math::Matrix2d<float>& getViewProjMatrix() const;
 
   // View Render Options
   const ViewRenderOptions& getViewRenderOptions() const { return view_render_options_; }
@@ -150,10 +150,10 @@ class QueryRendererContext {
   void buildMarkShaders(BaseMark& mark,
                         const MarkGpuResourceSlot slot,
                         const std::string& resourceTrackingString,
-                        GfxDriver::ShaderManager::BuilderShPtrVector builders) const;
+                        gfx::ShaderManager::BuilderShPtrVector builders) const;
   void clearMarkShaders(BaseMark& mark) const;
   bool drawMark(const uint32_t mark_config_index,
-                const GfxDriver::DeviceContext& deviceContext) const;
+                const gfx::DeviceContext& deviceContext) const;
 
   // Entity validation
   bool isReadyForRender(const BaseScale& scale) const;
@@ -225,8 +225,8 @@ class QueryRendererContext {
 
   PropUpdateCallbackId subscribeToPropEvent(
       const std::string& propName,
-      std::function<void(const ::GfxDriver::Math::Matrix2d<float>&,
-                         const ::GfxDriver::Math::Matrix2d<float>&)> cbFunc);
+      std::function<void(const gfx::Math::Matrix2d<float>&,
+                         const gfx::Math::Matrix2d<float>&)> cbFunc);
 
   void unsubscribeFromPropEvent(const PropUpdateCallbackId cbId);
 
@@ -315,7 +315,6 @@ class QueryRendererContext {
   //
   CudaMgr_Namespace::CudaMgr* cuda_mgr_;
   GlobalRenderContext& global_context_;
-  GfxDriver::ShaderManager& shader_mgr_;
 
   //
   // QueryEngine / Executor
@@ -427,7 +426,7 @@ class QueryRendererContext {
 
   EventedProperty<size_t> width_;
   EventedProperty<size_t> height_;
-  EventedProperty<::GfxDriver::Math::Matrix2d<float>> view_proj_matrix_;
+  EventedProperty<gfx::Math::Matrix2d<float>> view_proj_matrix_;
 
   // @TODO(se) should this be an EventedProperty?
   ViewRenderOptions view_render_options_;

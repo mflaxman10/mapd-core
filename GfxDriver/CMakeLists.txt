@@ -2,6 +2,7 @@ set(GFXDRIVER_TYPE "OpenGL" CACHE STRING "GfxDriver type")
 set_property(CACHE GFXDRIVER_TYPE PROPERTY STRINGS "OpenGL" "Vulkan")
 
 set(GFXDRIVER_SOURCES
+  GfxContext.cpp
   DriverInstance.cpp
   DeviceContext.cpp
   TypeGLSL.cpp)

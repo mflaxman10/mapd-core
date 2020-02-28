@@ -2,6 +2,7 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanImageSampler.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanImageView.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2dArray.h"
@@ -86,6 +87,22 @@ resource_ptr<ImageView> VulkanResourceManager::createImageView(
     ImageAspect image_aspect) {
   auto r(std::make_unique<VulkanImageView>(image_array, image_aspect));
   return make_resource_ptr<ImageView>(
+      addResource(std::move(r), resource_tracking_string));
+}
+
+resource_ptr<ImageSampler> VulkanResourceManager::createImageSampler(
+    const std::string& resource_tracking_string,
+    const Texture2d& image) {
+  auto r(std::make_unique<VulkanImageSampler>(image));
+  return make_resource_ptr<ImageSampler>(
+      addResource(std::move(r), resource_tracking_string));
+}
+
+resource_ptr<ImageSampler> VulkanResourceManager::createImageSampler(
+    const std::string& resource_tracking_string,
+    const Texture2dArray& image_array) {
+  auto r(std::make_unique<VulkanImageSampler>(image_array));
+  return make_resource_ptr<ImageSampler>(
       addResource(std::move(r), resource_tracking_string));
 }
 

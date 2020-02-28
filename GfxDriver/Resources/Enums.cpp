@@ -33,6 +33,8 @@ std::string to_string(const ResourceType value) {
       return "ShaderStorageBuffer";
     case ResourceType::kImageView:
       return "ImageView";
+    case ResourceType::kImageSampler:
+      return "ImageSampler";
   }
   return "";
 }

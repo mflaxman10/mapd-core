@@ -5,6 +5,7 @@
 #include "GfxDriver/Drivers/GL/Pipeline/GLMaterial.h"
 #include "GfxDriver/Drivers/GL/Pipeline/GLPrimitiveAssembly.h"
 #include "GfxDriver/Drivers/GL/Resources/GLBaseBuffer.h"
+#include "GfxDriver/Drivers/GL/Resources/GLImageSampler.h"
 #include "GfxDriver/Drivers/GL/Resources/GLImageView.h"
 
 #define DEBUG_BOUND_DESTRUCTIONS 0
@@ -210,6 +211,22 @@ resource_ptr<ImageView> GLResourceManager::createImageView(
     ImageAspect image_aspect) {
   auto r(std::make_unique<GLImageView>(image_array, image_aspect));
   return make_resource_ptr<ImageView>(
+      addResource(std::move(r), resource_tracking_string));
+}
+
+resource_ptr<ImageSampler> GLResourceManager::createImageSampler(
+    const std::string& resource_tracking_string,
+    const Texture2d& image) {
+  auto r(std::make_unique<GLImageSampler>(image));
+  return make_resource_ptr<ImageSampler>(
+      addResource(std::move(r), resource_tracking_string));
+}
+
+resource_ptr<ImageSampler> GLResourceManager::createImageSampler(
+    const std::string& resource_tracking_string,
+    const Texture2dArray& image_array) {
+  auto r(std::make_unique<GLImageSampler>(image_array));
+  return make_resource_ptr<ImageSampler>(
       addResource(std::move(r), resource_tracking_string));
 }
 

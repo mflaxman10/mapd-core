@@ -2,6 +2,7 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Resources/Buffer.h"
+#include "GfxDriver/Resources/ImageSampler.h"
 #include "GfxDriver/Resources/ImageView.h"
 #include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
@@ -226,6 +227,11 @@ void ResourceManager::destroyImageView(resource_ptr<ImageView> image_view) {
   removeResource(unlockResourcePtr(image_view), ResourceType::kImageView);
 }
 
+void ResourceManager::destroyImageSampler(resource_ptr<ImageSampler> image_sampler) {
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
+  removeResource(unlockResourcePtr(image_sampler), ResourceType::kImageSampler);
+}
+
 void ResourceManager::destroyBaseBuffer(resource_ptr<Buffer> buffer) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
   removeResource(unlockResourcePtr(buffer), buffer->getResourceType());
@@ -291,6 +297,8 @@ const ResourceManager::Stats ResourceManager::getStats() const {
         } break;
         case ResourceType::kImageView:
           stats.num_image_views++;
+        case ResourceType::kImageSampler:
+          stats.num_image_samplers++;
       }
     }
   }

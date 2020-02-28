@@ -46,6 +46,14 @@ class VulkanResourceManager : public ResourceManager {
                                           const Texture2dArray& image_array,
                                           ImageAspect image_aspect) final;
 
+  resource_ptr<ImageSampler> createImageSampler(
+      const std::string& resource_tracking_string,
+      const Texture2d& image) final;
+
+  resource_ptr<ImageSampler> createImageSampler(
+      const std::string& resource_tracking_string,
+      const Texture2dArray& image_array) final;
+
   resource_ptr<Framebuffer> createFramebuffer(const std::string& resource_tracking_string,
                                               AttachmentManager& attachment_mgr) final {
     return nullptr;

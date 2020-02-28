@@ -18,6 +18,7 @@ class Framebuffer;
 class Buffer;
 class Shader;
 class ImageView;
+class ImageSampler;
 
 // resource wrapper classes
 class BufferWrapper;

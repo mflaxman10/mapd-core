@@ -61,7 +61,7 @@ class ResourceManager {
   virtual void destroyTexture2dArray(resource_ptr<Texture2dArray> tex_array);
 
   //
-  // image views
+  // image views and samplers
   //
   // NOTE! For now, these creators take raw references to the Image
   // or ImageArray resources. Consider using shared_resource_ptr<>?
@@ -79,6 +79,16 @@ class ResourceManager {
       ImageAspect image_aspect) = 0;
 
   virtual void destroyImageView(resource_ptr<ImageView> image_view);
+
+  virtual resource_ptr<ImageSampler> createImageSampler(
+      const std::string& resource_tracking_string,
+      const Texture2d& image) = 0;
+
+  virtual resource_ptr<ImageSampler> createImageSampler(
+      const std::string& resource_tracking_string,
+      const Texture2dArray& image_array) = 0;
+
+  virtual void destroyImageSampler(resource_ptr<ImageSampler> image_sampler);
 
   //
   // framebuffer
@@ -202,6 +212,7 @@ class ResourceManager {
     uint32_t num_texture_arrays = 0U;
     uint32_t num_buffers[static_cast<uint32_t>(BufferType::kCOUNT)] = {};
     uint32_t num_image_views = 0U;
+    uint32_t num_image_samplers = 0U;
     uint64_t bytes_used_textures = 0ULL;
     uint64_t bytes_used_buffers[static_cast<uint32_t>(BufferType::kCOUNT)] = {};
 

@@ -312,6 +312,18 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
           EXPECT_EQ(nullptr, image_view);
         }
 
+        // Sampler for Texture2d
+        {
+          resource_ptr<ImageSampler> image_sampler;
+          std::string tracking_string("CanCreateImageSamplerTest_" +
+                                      to_string(pixel_format));
+          EXPECT_NO_THROW(image_sampler =
+                              resource_mgr.createImageSampler(tracking_string, *texture));
+          ASSERT_NE(nullptr, image_sampler);
+          EXPECT_NO_THROW(resource_mgr.destroyImageSampler(std::move(image_sampler)));
+          EXPECT_EQ(nullptr, image_sampler);
+        }
+
         EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(texture)));
         EXPECT_EQ(nullptr, texture);
       }
@@ -341,6 +353,18 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
           ASSERT_NE(nullptr, image_view);
           EXPECT_NO_THROW(resource_mgr.destroyImageView(std::move(image_view)));
           EXPECT_EQ(nullptr, image_view);
+        }
+
+        // Sampler for Texture2dArray
+        {
+          resource_ptr<ImageSampler> image_sampler;
+          std::string tracking_string("CanCreateImageSamplerArrayTest_" +
+                                      to_string(pixel_format));
+          EXPECT_NO_THROW(image_sampler = resource_mgr.createImageSampler(
+                              tracking_string, *texture_array));
+          ASSERT_NE(nullptr, image_sampler);
+          EXPECT_NO_THROW(resource_mgr.destroyImageSampler(std::move(image_sampler)));
+          EXPECT_EQ(nullptr, image_sampler);
         }
 
         EXPECT_NO_THROW(resource_mgr.destroyTexture2dArray(std::move(texture_array)));

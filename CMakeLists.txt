@@ -530,8 +530,6 @@ else()
   set(MAPD_PACKAGE_FLAGS "${MAPD_PACKAGE_FLAGS}-DONOTDISTRIBUTE")
 endif()
 
-add_subdirectory(Distributed)
-
 add_subdirectory(Catalog)
 add_subdirectory(Parser)
 add_subdirectory(Analyzer)
@@ -549,6 +547,8 @@ add_subdirectory(QueryRunner)
 add_subdirectory(SQLFrontend)
 add_subdirectory(Licensing)
 add_subdirectory(ThriftHandler)
+
+add_subdirectory(Distributed)
 
 option(ENABLE_ODBC "Build ODBC driver" OFF)
 if(ENABLE_ODBC)

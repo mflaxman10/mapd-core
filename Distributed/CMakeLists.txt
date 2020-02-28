@@ -7,4 +7,6 @@ if("${MAPD_EDITION_LOWER}" STREQUAL "ee" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}
       target_link_libraries(Distributed QueryEngine mapd_thrift QueryRenderer ThriftClient)
   endif()
 
+  # Distributed needs header files from custom command in Licensing
+  add_dependencies(Distributed Licensing)
 endif()

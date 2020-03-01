@@ -265,9 +265,15 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         MapDHandler::apply_copy_to_shim(query_str), *session_ptr, "validate"));
     const auto stmt_type = plan_ptr->get_stmt_type();
     CHECK_EQ(kINSERT, stmt_type);
-    const auto td =
-        session_ptr->getCatalog().getMetadataForTable(plan_ptr->get_result_table_id());
+
+    const auto td_with_lock =
+        lockmgr::TableSchemaLockContainer<lockmgr::ReadLock>::acquireTableDescriptor(
+            session_ptr->getCatalog(), plan_ptr->get_result_table_id());
+    const auto td = td_with_lock();
     CHECK(td);
+
+    auto insert_data_lock = lockmgr::InsertDataLockMgr::getWriteLockForTable(
+        session_ptr->getCatalog(), td->tableName);
 
     if (td->partitions == "REPLICATED") {
       // This is just a placeholder, we need real replication.

@@ -73,10 +73,7 @@ class RootPerGpuData : private boost::noncopyable {
   const ::GfxDriver::DeviceContext& getDeviceContext() const;
   ::GfxDriver::ResourceManager& getResourceManager() const;
 
-  void resize(const uint32_t width,
-              const uint32_t height,
-              QueryRenderCompositor* compositorPtr,
-              DistributedRenderBufferCompositor* distCompPtr);
+  void prepareRenderTargets(uint32_t width, uint32_t height);
 
   QueryVertexBuffer* getQueryResultBuffer() { return queryResultBufferPtr.get(); }
   QueryVertexBufferShPtr getQueryResultBufferShPtr() { return queryResultBufferPtr; }
@@ -92,7 +89,7 @@ class RootPerGpuData : private boost::noncopyable {
   void setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo);
 
   bool hasAccumTxPool() const { return accumTxPoolPtr != nullptr; }
-  QueryAccumTxPool& getAccumTxPool(QueryRenderCompositor* compositorPtr);
+  QueryAccumTxPool& getAccumTxPool();
 
   QueryBufferPool<QueryVertexBuffer>& getVboBufferPool() {
     CHECK(vboBufferPoolPtr);
@@ -209,11 +206,6 @@ class BasePerGpuData {
   const ::GfxDriver::DeviceContext& getDeviceContext() const;
   ::GfxDriver::ResourceManager& getResourceManager() const;
 
-  virtual void resize(const uint32_t width,
-                      const uint32_t height,
-                      QueryRenderCompositor* compositor_ptr,
-                      DistributedRenderBufferCompositor* dist_comp_ptr);
-
   QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(uint32_t width, uint32_t height);
   void setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo);
 
@@ -221,7 +213,7 @@ class BasePerGpuData {
   void setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo);
 
   bool hasAccumTxPool() const;
-  QueryAccumTxPool& getAccumTxPool(QueryRenderCompositor* compositor_ptr);
+  QueryAccumTxPool& getAccumTxPool();
 
  private:
   RootPerGpuData& rootPerGpuData;

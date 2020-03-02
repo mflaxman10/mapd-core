@@ -13,186 +13,73 @@ class CudaMgr;
 
 namespace QueryRenderer {
 
-class QueryRenderCompositor;
-
+/**
+ * QueryRenderCompositorImpl
+ *
+ * Implementation base class for a compositor. This structure is a vestige of
+ * once having compositors for both EGL and GLX. With GLX gone the impl layer
+ * is not necessary. It should be removed once the pipeline and command support
+ * are in place and we only need separate GL and Vulkan implementations of the
+ * transfer context
+ *
+ * See function comments for GLMultiGpuCompositor for API usage
+ **/
 class QueryRenderCompositorImpl {
  public:
-  virtual ~QueryRenderCompositorImpl() {}
+  virtual ~QueryRenderCompositorImpl() = default;
 
-  size_t getWidth() const {
-    CHECK(framebuffer_);
-    return framebuffer_->getWidth();
-  }
+  virtual const gfx::DeviceContext& getDeviceContext() const = 0;
+  virtual QueryFramebuffer& getFramebuffer() = 0;
 
-  size_t getHeight() const {
-    CHECK(framebuffer_);
-    return framebuffer_->getHeight();
-  }
+  virtual void prepareRenderTargets(uint32_t width,
+                                    uint32_t height,
+                                    const QueryRendererContext& render_context,
+                                    const std::set<GpuId>& used_gpus) = 0;
 
-  size_t getNumSamples() const {
-    CHECK(framebuffer_);
-    return framebuffer_->getNumSamples();
-  }
-
-  bool doHitTest() const {
-    CHECK(framebuffer_);
-    return framebuffer_->doHitTest();
-  }
-
-  bool doDepthTest() const {
-    CHECK(framebuffer_);
-    return framebuffer_->doDepthTest();
-  }
-
-  bool doStencil() const {
-    CHECK(framebuffer_);
-    return framebuffer_->doStencil();
-  }
-
-  const gfx::DeviceContext& getDeviceContext() const {
-    CHECK(framebuffer_);
-    return framebuffer_->getDeviceContext();
-  }
-
-  QueryFramebuffer* getFramebuffer() const { return framebuffer_.get(); }
-
-  std::vector<std::byte> readColorBuffer(size_t start_x = 0,
-                                         size_t start_y = 0,
-                                         int width = -1,
-                                         int height = -1) {
-    CHECK(framebuffer_);
-    return framebuffer_->readColorBuffer(start_x, start_y, width, height);
-  }
-
-  RowIdVector readRowIdBuffer(const bool least_significant_bits = true,
-                              size_t start_x = 0,
-                              size_t start_y = 0,
-                              int width = -1,
-                              int height = -1) {
-    CHECK(framebuffer_);
-    return framebuffer_->readRowIdBuffer(
-        least_significant_bits, start_x, start_y, width, height);
-  }
-
-  TableIdVector readTableIdBuffer(size_t start_x = 0,
-                                  size_t start_y = 0,
-                                  int width = -1,
-                                  int height = -1) {
-    CHECK(framebuffer_);
-    return framebuffer_->readTableIdBuffer(start_x, start_y, width, height);
-  }
-
-  void copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
-                            const bool least_significant_bits) {
-    CHECK(framebuffer_);
-    framebuffer_->copyRowIdBufferToPbo(pbo, least_significant_bits);
-  }
-
-  void copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo) {
-    CHECK(framebuffer_);
-    framebuffer_->copyTableIdBufferToPbo(pbo);
-  }
-
-  virtual void registerSourceFramebuffer(const QueryFramebuffer& framebuffer) = 0;
-
-  virtual void registerAccumulatorTexture(gfx::Texture2d* tex,
-                                          size_t accumulator_index,
-                                          size_t num_textures_in_array) = 0;
-
-  virtual void unregisterAccumulatorTexture(const gfx::Texture2d* tex,
-                                            size_t accumulator_index) = 0;
-
-  virtual void unregisterAllAccumulatorTextures() = 0;
-
-  void resize(size_t width, size_t height) {
-    CHECK(framebuffer_);
-    resizeImpl(width, height);
-    framebuffer_->resize(width, height);
-  }
+  virtual void purgeResourceCache() = 0;
 
   virtual void render(const QueryRendererContext& ctx,
                       const std::set<GpuId>& used_gpus,
-                      PerPassGpuCBFunc per_pass_gpu_override_cb,
-                      PassCompleteCBFunc pass_complete_override_cb) = 0;
+                      PassCompleteCBFunc pass_complete_callback) = 0;
 
   virtual gfx::Texture2dArray* getAccumulationTextureArrayPtr() = 0;
-
- protected:
-  QueryRenderCompositorImpl(const GlobalRenderContext& global_context,
-                            const CudaMgr_Namespace::CudaMgr* cuda_mgr,
-                            const gfx::DeviceContext& device_ctx,
-                            const size_t num_samples,
-                            const bool do_hit_test,
-                            const bool do_depth_test,
-                            const bool do_stencil)
-      : global_context_(global_context), framebuffer_(nullptr) {
-    framebuffer_ = std::make_shared<QueryFramebuffer>(
-        device_ctx, do_hit_test, do_depth_test, do_stencil, num_samples);
-  }
-  const GlobalRenderContext& global_context_;
-  QueryFramebufferShPtr framebuffer_;
-
-  virtual void resizeImpl(size_t width, size_t height) = 0;
-
-  friend class QueryRenderCompositor;
 };
 
+/**
+ * QueryRenderCompositor
+ *
+ * Instance class for a multi-gpu compositor. Responsible for combining the
+ * framebuffer results from a multi-gpu render into a single framebuffer as
+ * if the render was performed on a single GPU. It must handle standard RGBA,
+ * ID buffers for hit-testing, and combining accumulation results correctly
+ * in the case of accumulation rendering.
+ *
+ * There is only one instance of the Impl class - the GLMultiGpuCompositor.
+ * Once the remaining OpenGL specific aspects of that class are replaced with
+ * pipeline and command APIs, the classes in this file can be removed
+ *
+ * See function comments for GLMultiGpuCompositor for API usage
+ **/
 class QueryRenderCompositor {
  public:
   QueryRenderCompositor(const GlobalRenderContext& global_context,
-                        const CudaMgr_Namespace::CudaMgr* cuda_mgr,
-                        const gfx::DeviceContext& device_ctx,
-                        const size_t num_samples,
-                        const bool do_hit_test,
-                        const bool do_depth_test,
-                        const bool do_stencil);
+                        const CudaMgr_Namespace::CudaMgr* cuda_mgr);
 
   ~QueryRenderCompositor();
 
-  size_t getWidth() const;
-  size_t getHeight() const;
-  size_t getNumSamples() const;
-  bool doHitTest() const;
-  bool doDepthTest() const;
-  bool doStencil() const;
   const gfx::DeviceContext& getDeviceContext() const;
-  QueryFramebuffer* getFramebuffer() const;
+  QueryFramebuffer& getFramebuffer();
 
-  void resize(size_t width, size_t height);
+  void prepareRenderTargets(uint32_t width,
+                            uint32_t height,
+                            const QueryRendererContext& render_context,
+                            const std::set<GpuId>& used_gpus);
 
-  QueryFramebuffer* render(const QueryRendererContext& ctx,
-                           const std::set<GpuId>& used_gpus,
-                           PerPassGpuCBFunc per_pass_gpu_override_cb = nullptr,
-                           PassCompleteCBFunc pass_complete_override_cb = nullptr);
+  void purgeResourceCache();
 
-  std::vector<std::byte> readColorBuffer(size_t start_x = 0,
-                                         size_t start_y = 0,
-                                         int width = -1,
-                                         int height = -1);
-
-  RowIdVector readRowIdBuffer(const bool least_significant_bits = true,
-                              size_t start_x = 0,
-                              size_t start_y = 0,
-                              int width = -1,
-                              int height = -1);
-
-  TableIdVector readTableIdBuffer(size_t start_x = 0,
-                                  size_t start_y = 0,
-                                  int width = -1,
-                                  int height = -1);
-
-  void copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
-                            const bool least_significant_bits = true);
-  void copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo);
-
-  void registerSourceFramebuffer(const QueryFramebuffer& framebuffer);
-
-  void registerAccumulatorTexture(gfx::Texture2d* tex,
-                                  size_t accumulator_index,
-                                  size_t num_texturesIn_array);
-
-  void unregisterAccumulatorTexture(const gfx::Texture2d* tex, size_t accumulator_index);
-  void unregisterAllAccumulatorTextures();
+  void render(const QueryRendererContext& ctx,
+              const std::set<GpuId>& used_gpus,
+              PassCompleteCBFunc pass_complete_override_cb = nullptr);
 
   gfx::Texture2dArray* getAccumulationTextureArrayPtr();
 

@@ -5,16 +5,15 @@
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/Texture2d.h"
-#include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 #include "QueryRenderer/ResourceTracking.h"
 
 namespace QueryRenderer {
 
-using ::GfxDriver::PixelFormat;
-using ::GfxDriver::SamplerFilterMode;
-using ::GfxDriver::SamplerWrapMode;
-using ::GfxDriver::Texture2d;
-using ::GfxDriver::TextureSamplerState;
+using ::gfx::PixelFormat;
+using ::gfx::SamplerFilterMode;
+using ::gfx::SamplerWrapMode;
+using ::gfx::Texture2d;
+using ::gfx::TextureSamplerState;
 
 bool QueryAccumTxPool::containerCompare(const TextureContainer* a,
                                         const TextureContainer* b) {
@@ -25,22 +24,15 @@ const int32_t QueryAccumTxPool::max_textures = 500;
 
 QueryAccumTxPool::QueryAccumTxPool(uint32_t start_tx_width,
                                    uint32_t start_tx_height,
-                                   const GfxDriver::DeviceContext& device_context,
-                                   QueryRenderCompositor* compositor)
+                                   const gfx::DeviceContext& device_context)
     : tx_width_(start_tx_width)
     , tx_height_(start_tx_height)
     , device_context_(device_context)
     , resource_mgr_(device_context.getResourceManager())
-    , compositor_(compositor)
     , free_accum_tx_queue_(&QueryAccumTxPool::containerCompare) {}
 
 QueryAccumTxPool::~QueryAccumTxPool() {
-  if (accum_tx_map_.size()) {
-    if (compositor_) {
-      compositor_->unregisterAllAccumulatorTextures();
-    }
-  }
-  GfxDriver::DeviceContext::ContextGuard ctx_guard(&device_context_, false);
+  gfx::DeviceContext::ContextGuard ctx_guard(&device_context_, false);
   for (auto& map_item : accum_tx_map_) {
     resource_mgr_.destroyTexture2d(std::move(map_item.second->texture));
   }
@@ -72,10 +64,6 @@ void QueryAccumTxPool::createAndRegisterAccumTexture(uint32_t width,
       accum_tx_map_.try_emplace(raw_texture_pointer, std::move(tx_container));
   CHECK(did_insert);
   free_accum_tx_queue_.insert(map_itr->second.get());
-
-  if (compositor_) {
-    compositor_->registerAccumulatorTexture(raw_texture_pointer, idx, num_textures);
-  }
 }
 
 void QueryAccumTxPool::initializeAccumTextures(const int32_t num_textures) {
@@ -116,10 +104,6 @@ void QueryAccumTxPool::cleanupUnusedAccumTextures() {
       CHECK(map_itr != accum_tx_map_.end());
       auto* free_tex_container = *free_itr;
       CHECK(free_tex_container);
-      if (compositor_) {
-        compositor_->unregisterAccumulatorTexture(
-            free_tex_container->texture.get(), free_tex_container->accum_texture_index);
-      }
       resource_mgr_.destroyTexture2d(std::move(free_tex_container->texture));
 
       CHECK(map_itr != accum_tx_map_.end());
@@ -195,7 +179,7 @@ void QueryAccumTxPool::releaseAccumTextures(const std::vector<Texture2d*>& textu
 
 Texture2d* QueryAccumTxPool::acquireExtentsTexture() {
   // NOTE: the pool mutex must be locked before calling this function
-  GfxDriver::Texture2d* raw_texture_pointer{};
+  gfx::Texture2d* raw_texture_pointer{};
 
   if (free_extents_tx_queue_.size() == 0) {
     auto texture =
@@ -257,7 +241,7 @@ void QueryAccumTxPool::resizeTextures(uint32_t width, uint32_t height) {
   uint32_t my_width, my_height;
 
   std::lock_guard<std::mutex> pool_lock(pool_mutex_);
-  GfxDriver::DeviceContext::ContextGuard ctx_guard(&device_context_, true);
+  gfx::DeviceContext::ContextGuard ctx_guard(&device_context_, true);
 
   for (auto& item : accum_tx_map_) {
     auto* tex = item.first;

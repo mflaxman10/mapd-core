@@ -17,10 +17,10 @@ class DistributedRenderBufferCompositor {
   const ::GfxDriver::DeviceContext& getDeviceContext() const;
   QueryFramebuffer* getFramebufferPtr() { return &_framebuffer; }
 
-  size_t getWidth() const;
-  size_t getHeight() const;
+  uint32_t getWidth() const;
+  uint32_t getHeight() const;
 
-  void resize(const size_t width, const size_t height);
+  void prepareRenderTargets(const uint32_t width, const uint32_t height);
   void render(QueryRendererContext& ctx, const std::vector<RawRenderData>& pixelData);
 
  private:

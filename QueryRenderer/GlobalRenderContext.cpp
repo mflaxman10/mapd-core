@@ -35,15 +35,18 @@ GlobalRenderContext::GlobalRenderContext(const QueryRenderManager& qrm,
     , query_result_cache_(std::make_unique<QueryResultCache>())
     , render_mem_bytes_(renderMemBytes)
     , render_poly_cache_bytes_(renderPolyCacheBytes)
-    , num_samples_(numSamples) {
+    , num_samples_(numSamples)
+    , render_target_width_(0)
+    , render_target_height_(0) {
   CHECK(query_result_cache_);
 }
 
 GlobalRenderContext::~GlobalRenderContext() {
   // clear out the compositors first
-  if (compositor_) {
-    DeviceContext::ContextGuard ctx_guard(&compositor_->getDeviceContext(), false);
-    compositor_ = nullptr;
+  if (multi_gpu_compositor_) {
+    DeviceContext::ContextGuard ctx_guard(&multi_gpu_compositor_->getDeviceContext(),
+                                          false);
+    multi_gpu_compositor_ = nullptr;
   }
 
   if (distributed_compositor_) {
@@ -116,8 +119,32 @@ void GlobalRenderContext::initCachesAndResources() {
   // deactivate renderer after initialization
   DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
-  // now build the global gpu resources. This is done after all contexts have been built
-  // so we know what extensions are supported on all.
+  // TODO(scb): [BE-4936] Store as baked spir-v
+  auto accum_extents_builders_single =
+      shader_mgr_.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                       {"Rendering/accumulatorTx_findExtents.frag"}});
+  accum_extents_builders_single[1]->prependTemplate(
+      "Rendering/accumulatorTx_singleValFunc.glsl");
+  auto accum_stddev_builders_single =
+      shader_mgr_.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                       {"Rendering/accumulatorTx_findStdDev.frag"}});
+  accum_stddev_builders_single[1]->prependTemplate(
+      "Rendering/accumulatorTx_singleValFunc.glsl");
+  auto accum_extents_builders_array =
+      shader_mgr_.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                       {"Rendering/accumulatorTx_findExtents.frag"}});
+
+  accum_extents_builders_array[1]->prependTemplate(
+      "Rendering/accumulatorTx_arrayValFunc.glsl");
+
+  auto accum_stddev_builders_array =
+      shader_mgr_.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                       {"Rendering/accumulatorTx_findStdDev.frag"}});
+
+  accum_stddev_builders_array[1]->prependTemplate(
+      "Rendering/accumulatorTx_arrayValFunc.glsl");
+
+  // Build global gpu resources
   for (auto const& device_info : device_group) {
     if (cuda_mgr) {
       // need to set a cuda context before creating gl/cuda interop buffers
@@ -137,33 +164,13 @@ void GlobalRenderContext::initCachesAndResources() {
     gpu_data->msFramebufferPtr = std::make_unique<QueryFramebuffer>(
         device_context, true, true, true, num_samples_);
 
-    if (!compositor_ && device_group.size() > 1) {
-      compositor_ = std::make_unique<QueryRenderCompositor>(
-          *this,
-          cuda_mgr,
-          device_context,
-          num_samples_,
-          true,
-          // TODO(croot): do depth testing/stenciling in the compositor.
-          false,
-          false);
-    }
-    if (compositor_) {
-      gpu_data->msFramebufferPtr->resize(compositor_->getWidth(),
-                                         compositor_->getHeight());
-      compositor_->registerSourceFramebuffer(*gpu_data->msFramebufferPtr);
-    }
-
     // create a framebuffer for anti-aliasing.
     // If multi-sampling is enabled, this is used to blit the multi-sampled framebuffers
-    // into Otherwise it's used to store the output of an anti-aliasing post-processing
+    // into, otherwise it's used to store the output of an anti-aliasing post-processing
     // pass
 
-    // NOTE: the anti-aliasing framebuffer and smaa pass need to be built before the
-    // compositor. This is because the aaFramebuffer and the smaa pass is used
-    // by the EGL compositor when multi-sampling is enabled. This is because
-    // the EGL compositor uses these resources to blit/sample multi-sampled textures
-    // because the EGL compositor does not support multi-sampled textures
+    // NOTE: The multi-gpu compositor uses these resources to blit/sample multi-sampled
+    // textures
     gpu_data->aaFramebufferPtr =
         std::make_unique<QueryFramebuffer>(device_context, true, false, false, 1);
 
@@ -197,45 +204,28 @@ void GlobalRenderContext::initCachesAndResources() {
         std::make_unique<QueryBufferPool<QueryIndirectVbo>>(rsrc_mgr);
 
     gpu_data->accumExtentsMaterialsPtr = std::make_unique<AccumExtentsMaterials>();
-    auto& materials = *gpu_data->accumExtentsMaterialsPtr;
-
-    // TODO(scb): These can also just be stored as pre-baked spirv.
     {
-      auto extents_builders =
-          shader_mgr_.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
-                                           {"Rendering/accumulatorTx_findExtents.frag"}});
-
-      extents_builders[1]->prependTemplate("Rendering/accumulatorTx_singleValFunc.glsl");
+      auto& materials = *gpu_data->accumExtentsMaterialsPtr;
       materials.textureExtents =
-          rsrc_mgr.createMaterial("Accum Extents", extents_builders);
+          rsrc_mgr.createMaterial("Accum Extents", accum_extents_builders_single);
 
-      auto stddev_builders =
-          shader_mgr_.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
-                                           {"Rendering/accumulatorTx_findStdDev.frag"}});
+      materials.textureStdDev =
+          rsrc_mgr.createMaterial("Accum StdDev", accum_stddev_builders_single);
 
-      stddev_builders[1]->prependTemplate("Rendering/accumulatorTx_singleValFunc.glsl");
-      materials.textureStdDev = rsrc_mgr.createMaterial("Accum StdDev", stddev_builders);
-    }
-    {
-      auto extents_builders =
-          shader_mgr_.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
-                                           {"Rendering/accumulatorTx_findExtents.frag"}});
-
-      extents_builders[1]->prependTemplate("Rendering/accumulatorTx_arrayValFunc.glsl");
       materials.textureArrayExtents =
-          rsrc_mgr.createMaterial("Accum Extents Array", extents_builders);
+          rsrc_mgr.createMaterial("Accum Extents Array", accum_extents_builders_array);
 
-      auto stddev_builders =
-          shader_mgr_.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
-                                           {"Rendering/accumulatorTx_findStdDev.frag"}});
-
-      stddev_builders[1]->prependTemplate("Rendering/accumulatorTx_arrayValFunc.glsl");
       materials.textureArrayStdDev =
-          rsrc_mgr.createMaterial("Accum StdDev Array", stddev_builders);
+          rsrc_mgr.createMaterial("Accum StdDev Array", accum_stddev_builders_array);
     }
   }
 
-  // now initialize the query caches now that everything's been initialized
+  // Initialize the multi-gpu compositor
+  if (device_group.size() > 1) {
+    multi_gpu_compositor_ = std::make_unique<QueryRenderCompositor>(*this, cuda_mgr);
+  }
+
+  // Initialize the query caches
   poly_cache_map_ =
       std::make_unique<SqlPolyQueryCacheMap>(*this, render_poly_cache_bytes_);
 #endif  // HAVE_CUDA
@@ -268,18 +258,58 @@ bool GlobalRenderContext::areCachesAndResourcesComplete() const {
   return true;
 }
 
+void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& render_context,
+                                               const std::set<GpuId>& used_gpus) {
+  // Fix for [BE-3904] Right column of pixels incorrect with tight fitting framebuffers
+  // This guarantees we have a 1 pixel pad on the right edge. Bottom edges don't seem
+  // to be impacted.
+
+  // TODO: profile this so we understand the time versus memory tradeoff when going from
+  // 1 to many to 1 gpu configurations.
+  // TODO: maybe destroy any render targets we don't need anymore base on above
+  // information
+  auto width_to_use = std::max(render_target_width_, render_context.getWidth() + 1);
+  auto height_to_use = std::max(render_target_height_, render_context.getHeight());
+  if ((width_to_use != render_target_width_) ||
+      (height_to_use != render_target_height_)) {
+    // Ensure any resource caches are cleared before resizing render target resources
+    if (multi_gpu_compositor_) {
+      multi_gpu_compositor_->purgeResourceCache();
+    }
+    render_target_width_ = width_to_use;
+    render_target_height_ = height_to_use;
+
+    // Prepare framebuffer resources for all gpus
+    for (auto& gpu_data : gpu_data_map_) {
+      DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), false);
+      gpu_data->prepareRenderTargets(render_target_width_, render_target_height_);
+    }
+  }
+
+  // Update the multi-gpu and distributed compositors
+  if (multi_gpu_compositor_) {
+    multi_gpu_compositor_->prepareRenderTargets(
+        render_target_width_, render_target_height_, render_context, used_gpus);
+  }
+  if (distributed_compositor_) {
+    distributed_compositor_->prepareRenderTargets(render_target_width_,
+                                                  render_target_height_);
+  }
+}
+
 void GlobalRenderContext::clearGpuMemory() {
   // to force proper teardown, we need to clear out the distributed compositor first
-  distributed_compositor_.reset();
+  distributed_compositor_ = nullptr;
   for (auto& gpu_data : gpu_data_map_) {
     gpu_data->_clearResources();
   }
-  poly_cache_map_.reset();
-  compositor_.reset();
+  poly_cache_map_ = nullptr;
+  multi_gpu_compositor_ = nullptr;
   gpu_data_map_.clear();
+  render_target_width_ = 0;
+  render_target_height_ = 0;
 
-  // clearing the hit-test cache here too because it doesn't make sense to hold on to
-  // that cache after all the above is cleared
+  // Clear hit-test cache
   query_result_cache_->clear();
 }
 void GlobalRenderContext::clearCpuMemory() {
@@ -337,10 +367,10 @@ DistributedRenderBufferCompositor* GlobalRenderContext::getDistributedCompositor
 }
 
 GpuId GlobalRenderContext::getCompositorGpuId() const {
-  RUNTIME_EX_ASSERT(compositor_ != nullptr,
+  RUNTIME_EX_ASSERT(multi_gpu_compositor_ != nullptr,
                     "Cannot get the compositor gpu id. The compositor is uninitialized.");
 
-  return compositor_->getDeviceContext().getGpuId();
+  return multi_gpu_compositor_->getDeviceContext().getGpuId();
 }
 
 const GfxDriver::ShaderManager& GlobalRenderContext::getShaderManager() const {

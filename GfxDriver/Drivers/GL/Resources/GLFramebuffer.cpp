@@ -404,6 +404,8 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(const Attachment attachment,
 }
 
 void GLFramebuffer::resize(uint32_t width, uint32_t height) {
+  width_ = width;
+  height_ = height;
   DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), true);
   auto const& all_attachments = attachment_mgr_.getAllAttachments();
   for (auto const& attachment : all_attachments) {

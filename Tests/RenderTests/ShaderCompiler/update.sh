@@ -5,7 +5,7 @@ SHADER_ARTIFACTS=~/shader_artifacts
 VARIANT=OpenGL
 #VARIANT=Vulkan
 
-cp $SHADER_ARTIFACTS/eglMultiGpuComposite.frag.builder ./Renderer/Inputs/eglMultiGpuComposite.frag.builder
+cp $SHADER_ARTIFACTS/MSMultiGpuComposite.frag.builder ./Renderer/Inputs/MSMultiGpuComposite.frag.builder
 cp $SHADER_ARTIFACTS/fullScreenTriangle.vert.builder ./Renderer/Inputs/fullScreenTriangle.vert.builder
 cp $SHADER_ARTIFACTS/SMAABlendingWeightCalculation.frag.builder ./Renderer/Inputs/SMAABlendingWeightCalculation.frag.builder
 cp $SHADER_ARTIFACTS/SMAAEdgeDetection.frag.builder ./Renderer/Inputs/SMAAEdgeDetection.frag.builder
@@ -13,7 +13,7 @@ cp $SHADER_ARTIFACTS/SMAANeighborhoodBlending.frag.builder ./Renderer/Inputs/SMA
 cp $SHADER_ARTIFACTS/SMAAPassThru.vert.builder ./Renderer/Inputs/SMAAPassThru.vert.builder
 cp $SHADER_ARTIFACTS/SMAASeparateMultiSample.frag.builder ./Renderer/Inputs/SMAASeparateMultiSample.frag.builder
 
-cp $SHADER_ARTIFACTS/eglMultiGpuComposite.frag.spv ./Renderer/Results/$VARIANT/eglMultiGpuComposite.frag.spv
+cp $SHADER_ARTIFACTS/MSMultiGpuComposite.frag.spv ./Renderer/Results/$VARIANT/MSMultiGpuComposite.frag.spv
 cp $SHADER_ARTIFACTS/fullScreenTriangle.vert.spv ./Renderer/Results/$VARIANT/fullScreenTriangle.vert.spv
 cp $SHADER_ARTIFACTS/SMAABlendingWeightCalculation.frag.spv ./Renderer/Results/$VARIANT/SMAABlendingWeightCalculation.frag.spv
 cp $SHADER_ARTIFACTS/SMAAEdgeDetection.frag.spv ./Renderer/Results/$VARIANT/SMAAEdgeDetection.frag.spv

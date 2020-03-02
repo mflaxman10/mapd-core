@@ -75,7 +75,8 @@ QueryRenderSMAAPass::~QueryRenderSMAAPass() {
   destroyResources();
 }
 
-void QueryRenderSMAAPass::initializeResources(const size_t width, const size_t height) {
+void QueryRenderSMAAPass::initializeResources(const uint32_t width,
+                                              const uint32_t height) {
   CHECK(!initialized_);
 
   ScopeGuard exit_init = [this]() {
@@ -246,20 +247,6 @@ void QueryRenderSMAAPass::destroyResources() {
   initialized_ = false;
 }
 
-size_t QueryRenderSMAAPass::getWidth() const {
-  if (!initialized_) {
-    return 1;
-  }
-  return edge_detection_fbo_->getWidth();
-}
-
-size_t QueryRenderSMAAPass::getHeight() const {
-  if (!initialized_) {
-    return 1;
-  }
-  return edge_detection_fbo_->getHeight();
-}
-
 void QueryRenderSMAAPass::buildShaders(ResourceManager& resource_mgr) {
   std::string quality_preset_str = "\n#define SMAA_PRESET_";
   switch (quality_preset_) {
@@ -332,7 +319,7 @@ void QueryRenderSMAAPass::buildShaders(ResourceManager& resource_mgr) {
   }
 }
 
-void QueryRenderSMAAPass::resize(size_t width, size_t height) {
+void QueryRenderSMAAPass::prepareRenderTargets(uint32_t width, uint32_t height) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
   if (!initialized_) {
     initializeResources(width, height);
@@ -346,12 +333,13 @@ void QueryRenderSMAAPass::resize(size_t width, size_t height) {
   }
 }
 
-void QueryRenderSMAAPass::runSeparateMultisamplePass(size_t width,
-                                                     size_t height,
+void QueryRenderSMAAPass::runSeparateMultisamplePass(uint32_t viewport_width,
+                                                     uint32_t viewport_height,
                                                      const DeviceContext& device_ctx,
                                                      GfxDriver::Framebuffer* input_fbo) {
+  // TODO(scb) remove lazy initialization
   if (!initialized_) {
-    initializeResources(width, height);
+    initializeResources(viewport_width, viewport_height);
     CHECK(initialized_);
   }
 
@@ -368,13 +356,13 @@ void QueryRenderSMAAPass::runSeparateMultisamplePass(size_t width,
 
   CHECK(gl_context->getGpuId() == device_ctx_.getGpuId() && input_fbo);
 
-  CHECK(width <= input_fbo->getWidth() &&
-        width <= separate_multisample_fbo_->getWidth() &&
-        height <= input_fbo->getHeight() &&
-        height <= separate_multisample_fbo_->getHeight())
-      << "width: " << width << ", height: " << height << ", input_fbo: ["
-      << input_fbo->getWidth() << ", " << input_fbo->getHeight() << "], SMAA fbos: ["
-      << separate_multisample_fbo_->getWidth() << ", "
+  CHECK(viewport_width <= input_fbo->getWidth() &&
+        viewport_width <= separate_multisample_fbo_->getWidth() &&
+        viewport_height <= input_fbo->getHeight() &&
+        viewport_height <= separate_multisample_fbo_->getHeight())
+      << "width: " << viewport_width << ", height: " << viewport_height
+      << ", input_fbo: [" << input_fbo->getWidth() << ", " << input_fbo->getHeight()
+      << "], SMAA fbos: [" << separate_multisample_fbo_->getWidth() << ", "
       << separate_multisample_fbo_->getHeight() << "]";
 
   auto input_texture = input_fbo->getAttachmentManager().getAttachmentTexture(
@@ -411,14 +399,14 @@ void QueryRenderSMAAPass::runSeparateMultisamplePass(size_t width,
   gl_context->drawFullscreenQuad();
 }
 
-void QueryRenderSMAAPass::runPass(size_t width,
-                                  size_t height,
+void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
+                                  uint32_t viewport_height,
                                   const DeviceContext& device_ctx,
                                   GfxDriver::Framebuffer* input_fbo,
                                   GfxDriver::Framebuffer* output_fbo,
                                   const bool clear_output_fbo) {
   if (!initialized_) {
-    initializeResources(width, height);
+    initializeResources(viewport_width, viewport_height);
     CHECK(initialized_);
   }
 
@@ -441,14 +429,17 @@ void QueryRenderSMAAPass::runPass(size_t width,
 
   CHECK(device_ctx.getGpuId() == device_ctx_.getGpuId() && input_fbo && output_fbo);
 
-  CHECK(width <= input_fbo->getWidth() && width <= output_fbo->getWidth() &&
-        width <= edge_detection_fbo_->getWidth() && height <= input_fbo->getHeight() &&
-        height <= output_fbo->getHeight() && height <= edge_detection_fbo_->getHeight())
-      << "width: " << width << ", height: " << height << ", input_fbo: ["
-      << input_fbo->getWidth() << ", " << input_fbo->getHeight() << "], output_fbo: ["
-      << output_fbo->getWidth() << ", " << output_fbo->getHeight() << "], SMAA fbos: ["
-      << edge_detection_fbo_->getWidth() << ", " << edge_detection_fbo_->getHeight()
-      << "]";
+  CHECK(viewport_width <= input_fbo->getWidth() &&
+        viewport_width <= output_fbo->getWidth() &&
+        viewport_width <= edge_detection_fbo_->getWidth() &&
+        viewport_height <= input_fbo->getHeight() &&
+        viewport_height <= output_fbo->getHeight() &&
+        viewport_height <= edge_detection_fbo_->getHeight())
+      << "width: " << viewport_width << ", height: " << viewport_height
+      << ", input_fbo: [" << input_fbo->getWidth() << ", " << input_fbo->getHeight()
+      << "], output_fbo: [" << output_fbo->getWidth() << ", " << output_fbo->getHeight()
+      << "], SMAA fbos: [" << edge_detection_fbo_->getWidth() << ", "
+      << edge_detection_fbo_->getHeight() << "]";
 
   auto input_texture = input_fbo->getAttachmentManager().getAttachmentTexture(
       GfxDriver::Framebuffer::Attachment::kColor0);
@@ -466,8 +457,8 @@ void QueryRenderSMAAPass::runPass(size_t width,
       "texture. It must be a 2D "
       "texture");
 
-  auto fwidth = static_cast<float>(width);
-  auto fheight = static_cast<float>(height);
+  auto fwidth = static_cast<float>(viewport_width);
+  auto fheight = static_cast<float>(viewport_height);
 
   auto full_width = static_cast<float>(edge_detection_texture_->getWidth());
   auto full_height = static_cast<float>(edge_detection_texture_->getHeight());
@@ -476,7 +467,8 @@ void QueryRenderSMAAPass::runPass(size_t width,
   std::array<float, 4> full_viewport_metrics(
       {1.0f / full_width, 1.0f / full_height, full_width, full_height});
 
-  std::array<float, 2> viewport_scaling({full_width / width, full_height / height});
+  std::array<float, 2> viewport_scaling(
+      {full_width / viewport_width, full_height / viewport_height});
 
   auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
   const auto curr_enable_blend = gl_context->getAttr<bool>(GL_BLEND);
@@ -508,7 +500,7 @@ void QueryRenderSMAAPass::runPass(size_t width,
 
   gl_context->disable(GL_BLEND);
   gl_context->disable(GL_DEPTH_TEST);
-  gl_context->setViewport(0, 0, width, height);
+  gl_context->setViewport(0, 0, viewport_width, viewport_height);
   gl_context->setBlendColor(0, 0, 0, 0);
 
   if (do_multisample) {

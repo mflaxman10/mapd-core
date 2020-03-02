@@ -1,141 +1,50 @@
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 
 #include "GfxDriver/RenderError.h"
-#include "QueryRenderer/Rendering/egl/EglQueryRenderCompositorImpl.h"
+#ifdef HAVE_CUDA
+#include "QueryRenderer/Rendering/GL/GLMultiGpuCompositor.h"
+#endif
 
 namespace QueryRenderer {
 
 QueryRenderCompositor::QueryRenderCompositor(const GlobalRenderContext& global_context,
-                                             const CudaMgr_Namespace::CudaMgr* cuda_mgr,
-                                             const GfxDriver::DeviceContext& device_ctx,
-                                             const size_t num_samples,
-                                             const bool do_hit_test,
-                                             const bool do_depth_test,
-                                             const bool do_stencil) {
-  impl_ = std::make_unique<EglQueryRenderCompositorImpl>(global_context,
-                                                         cuda_mgr,
-                                                         device_ctx,
-                                                         num_samples,
-                                                         do_hit_test,
-                                                         do_depth_test,
-                                                         do_stencil);
+                                             const CudaMgr_Namespace::CudaMgr* cuda_mgr) {
+#ifdef HAVE_CUDA
+  impl_ = std::make_unique<GLMultiGpuCompositor>(global_context, cuda_mgr);
+#else
+  CHECK(false) << "Multi-gpu compositing is not available in Cuda disabled builds";
+#endif
 }
 
 QueryRenderCompositor::~QueryRenderCompositor() {}
 
-size_t QueryRenderCompositor::getWidth() const {
-  CHECK(impl_);
-  return impl_->getWidth();
-}
-
-size_t QueryRenderCompositor::getHeight() const {
-  CHECK(impl_);
-  return impl_->getHeight();
-}
-
-size_t QueryRenderCompositor::getNumSamples() const {
-  CHECK(impl_);
-  return impl_->getNumSamples();
-}
-
-bool QueryRenderCompositor::doHitTest() const {
-  CHECK(impl_);
-  return impl_->doHitTest();
-}
-
-bool QueryRenderCompositor::doDepthTest() const {
-  CHECK(impl_);
-  return impl_->doDepthTest();
-}
-
-bool QueryRenderCompositor::doStencil() const {
-  CHECK(impl_);
-  return impl_->doStencil();
-}
-
 const GfxDriver::DeviceContext& QueryRenderCompositor::getDeviceContext() const {
-  CHECK(impl_);
   return impl_->getDeviceContext();
 }
 
-QueryFramebuffer* QueryRenderCompositor::getFramebuffer() const {
-  CHECK(impl_);
+QueryFramebuffer& QueryRenderCompositor::getFramebuffer() {
   return impl_->getFramebuffer();
 }
 
-void QueryRenderCompositor::resize(size_t width, size_t height) {
+void QueryRenderCompositor::prepareRenderTargets(
+    uint32_t width,
+    uint32_t height,
+    const QueryRendererContext& render_context,
+    const std::set<GpuId>& used_gpus) {
   CHECK(impl_);
-  impl_->resize(width, height);
+  impl_->prepareRenderTargets(width, height, render_context, used_gpus);
 }
 
-QueryFramebuffer* QueryRenderCompositor::render(
-    const QueryRendererContext& ctx,
-    const std::set<GpuId>& used_gpus,
-    PerPassGpuCBFunc per_pass_gpu_override_cb,
-    PassCompleteCBFunc pass_complete_override_cb) {
+void QueryRenderCompositor::purgeResourceCache() {
   CHECK(impl_);
-  impl_->render(ctx, used_gpus, per_pass_gpu_override_cb, pass_complete_override_cb);
-  return impl_->getFramebuffer();
+  impl_->purgeResourceCache();
 }
 
-std::vector<std::byte> QueryRenderCompositor::readColorBuffer(size_t start_x,
-                                                              size_t start_y,
-                                                              int width,
-                                                              int height) {
+void QueryRenderCompositor::render(const QueryRendererContext& ctx,
+                                   const std::set<GpuId>& used_gpus,
+                                   PassCompleteCBFunc pass_complete_override_cb) {
   CHECK(impl_);
-  return impl_->readColorBuffer(start_x, start_y, width, height);
-}
-
-RowIdVector QueryRenderCompositor::readRowIdBuffer(const bool least_significant_bits,
-                                                   size_t start_x,
-                                                   size_t start_y,
-                                                   int width,
-                                                   int height) {
-  CHECK(impl_);
-  return impl_->readRowIdBuffer(least_significant_bits, start_x, start_y, width, height);
-}
-
-TableIdVector QueryRenderCompositor::readTableIdBuffer(size_t start_x,
-                                                       size_t start_y,
-                                                       int width,
-                                                       int height) {
-  CHECK(impl_);
-  return impl_->readTableIdBuffer(start_x, start_y, width, height);
-}
-
-void QueryRenderCompositor::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
-                                                 const bool least_significant_bits) {
-  CHECK(impl_);
-  return impl_->copyRowIdBufferToPbo(pbo, least_significant_bits);
-}
-
-void QueryRenderCompositor::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo) {
-  CHECK(impl_);
-  return impl_->copyTableIdBufferToPbo(pbo);
-}
-
-void QueryRenderCompositor::registerSourceFramebuffer(
-    const QueryFramebuffer& framebuffer) {
-  CHECK(impl_);
-  impl_->registerSourceFramebuffer(framebuffer);
-}
-
-void QueryRenderCompositor::registerAccumulatorTexture(GfxDriver::Texture2d* tex,
-                                                       size_t accumulator_index,
-                                                       size_t num_textures_in_array) {
-  CHECK(impl_);
-  return impl_->registerAccumulatorTexture(tex, accumulator_index, num_textures_in_array);
-}
-
-void QueryRenderCompositor::unregisterAccumulatorTexture(const GfxDriver::Texture2d* tex,
-                                                         size_t accumulator_index) {
-  CHECK(impl_);
-  return impl_->unregisterAccumulatorTexture(tex, accumulator_index);
-}
-
-void QueryRenderCompositor::unregisterAllAccumulatorTextures() {
-  CHECK(impl_);
-  return impl_->unregisterAllAccumulatorTextures();
+  impl_->render(ctx, used_gpus, pass_complete_override_cb);
 }
 
 GfxDriver::Texture2dArray* QueryRenderCompositor::getAccumulationTextureArrayPtr() {

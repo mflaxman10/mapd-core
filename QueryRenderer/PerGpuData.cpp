@@ -37,42 +37,21 @@ const ::GfxDriver::DeviceContext& RootPerGpuData::getDeviceContext() const {
       ->getResourceManager();
 }
 
-void RootPerGpuData::resize(const uint32_t width,
-                            const uint32_t height,
-                            QueryRenderCompositor* compositorPtr,
-                            DistributedRenderBufferCompositor* distCompPtr) {
-  CHECK(msFramebufferPtr);
-
-  const auto widthToUse = std::max(width, msFramebufferPtr->getWidth());
-  const auto heightToUse = std::max(height, msFramebufferPtr->getHeight());
-
-  // activate msFramebuffer's context to minimize context thrashing
+void RootPerGpuData::prepareRenderTargets(uint32_t width, uint32_t height) {
   GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContextPtr.get(), true);
-  msFramebufferPtr->resize(widthToUse, heightToUse);
-
-  // need to resize the compositor first
-  if (compositorPtr && (compositorPtr->getWidth() < widthToUse ||
-                        compositorPtr->getHeight() < heightToUse)) {
-    compositorPtr->resize(widthToUse, heightToUse);
-  }
+  CHECK(msFramebufferPtr);
+  msFramebufferPtr->resize(width, height);
 
   if (accumTxPoolPtr) {
-    accumTxPoolPtr->resizeTextures(widthToUse, heightToUse);
+    accumTxPoolPtr->resizeTextures(width, height);
   }
 
-  if (aaFramebufferPtr && (aaFramebufferPtr->getWidth() < widthToUse ||
-                           aaFramebufferPtr->getHeight() < heightToUse)) {
-    aaFramebufferPtr->resize(widthToUse, heightToUse);
+  if (aaFramebufferPtr) {
+    aaFramebufferPtr->resize(width, height);
   }
 
-  if (smaaPassPtr &&
-      (smaaPassPtr->getWidth() < widthToUse || smaaPassPtr->getHeight() < heightToUse)) {
-    smaaPassPtr->resize(widthToUse, heightToUse);
-  }
-
-  if (distCompPtr &&
-      (distCompPtr->getWidth() < widthToUse || distCompPtr->getHeight() < heightToUse)) {
-    distCompPtr->resize(widthToUse, heightToUse);
+  if (smaaPassPtr) {
+    smaaPassPtr->prepareRenderTargets(width, height);
   }
 }
 
@@ -98,13 +77,11 @@ void RootPerGpuData::setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo
   pboPoolIntPtr->setRsrcInactive(pbo);
 }
 
-QueryAccumTxPool& RootPerGpuData::getAccumTxPool(QueryRenderCompositor* compositorPtr) {
+QueryAccumTxPool& RootPerGpuData::getAccumTxPool() {
   if (!accumTxPoolPtr) {
     CHECK(msFramebufferPtr);
-    accumTxPoolPtr = std::make_unique<QueryAccumTxPool>(msFramebufferPtr->getWidth(),
-                                                        msFramebufferPtr->getHeight(),
-                                                        getDeviceContext(),
-                                                        compositorPtr);
+    accumTxPoolPtr = std::make_unique<QueryAccumTxPool>(
+        msFramebufferPtr->getWidth(), msFramebufferPtr->getHeight(), getDeviceContext());
   }
 
   return *accumTxPoolPtr;
@@ -240,13 +217,6 @@ const ::GfxDriver::DeviceContext& BasePerGpuData::getDeviceContext() const {
   return rootPerGpuData.getResourceManager();
 }
 
-void BasePerGpuData::resize(const uint32_t width,
-                            const uint32_t height,
-                            QueryRenderCompositor* compositorPtr,
-                            DistributedRenderBufferCompositor* distCompPtr) {
-  rootPerGpuData.resize(width, height, compositorPtr, distCompPtr);
-}
-
 QueryIdMapPixelBufferUIntWkPtr BasePerGpuData::getInactiveRowIdMapPbo(uint32_t width,
                                                                       uint32_t height) {
   return rootPerGpuData.getInactiveRowIdMapPbo(width, height);
@@ -269,8 +239,8 @@ bool BasePerGpuData::hasAccumTxPool() const {
   return rootPerGpuData.hasAccumTxPool();
 }
 
-QueryAccumTxPool& BasePerGpuData::getAccumTxPool(QueryRenderCompositor* compositorPtr) {
-  return rootPerGpuData.getAccumTxPool(compositorPtr);
+QueryAccumTxPool& BasePerGpuData::getAccumTxPool() {
+  return rootPerGpuData.getAccumTxPool();
 }
 
 }  // namespace QueryRenderer

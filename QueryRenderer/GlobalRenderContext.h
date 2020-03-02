@@ -53,13 +53,21 @@ class GlobalRenderContext : private boost::noncopyable {
   const QueryRenderer& getRenderer() const;
 
   // Compositors
-  QueryRenderCompositor* getCompositorPtr() { return compositor_.get(); }
+  QueryRenderCompositor* getMultiGpuCompositor() { return multi_gpu_compositor_.get(); }
   DistributedRenderBufferCompositor* getDistributedCompositor(
       const QueryRendererContext& ctx);
 
   GpuId getCompositorGpuId() const;
   inline size_t getRenderMemBytes() const { return render_mem_bytes_; }
   inline uint32_t getNumSamples() const { return num_samples_; }
+
+  // Render targets
+  // Ensure render targets can accomodate a render of width x height
+  void prepareRenderTargets(const QueryRendererContext& render_context,
+                            const std::set<GpuId>& used_gpus);
+
+  inline uint32_t getRenderTargetWidth() const { return render_target_width_; }
+  inline uint32_t getRenderTargetHeight() const { return render_target_height_; }
 
   // PolyCache
   bool hasPolyTableGpuCache(const std::string& tableName) const;
@@ -87,7 +95,7 @@ class GlobalRenderContext : private boost::noncopyable {
   const QueryRenderManager& render_mgr_;
   const GfxDriver::ShaderManager& shader_mgr_;
   RootPerGpuDataMap gpu_data_map_;
-  QueryRenderCompositorUqPtr compositor_;
+  QueryRenderCompositorUqPtr multi_gpu_compositor_;
   DistributedRenderBufferCompositorUqPtr distributed_compositor_;
 
   std::unique_ptr<QueryResultCache> query_result_cache_;
@@ -95,7 +103,12 @@ class GlobalRenderContext : private boost::noncopyable {
 
   const size_t render_mem_bytes_;
   const size_t render_poly_cache_bytes_;
+
   const uint32_t num_samples_;
+
+  // current size of framebuffers and dependent textures (accum pools, etc)
+  uint32_t render_target_width_;
+  uint32_t render_target_height_;
 
   void initCachesAndResources();
   bool areCachesAndResourcesComplete() const;

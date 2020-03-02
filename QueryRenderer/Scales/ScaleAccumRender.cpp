@@ -13,6 +13,7 @@
 #include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
+#include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 #include "QueryRenderer/Scales/BaseScale.h"
 #include "QueryRenderer/Scales/BaseScaleRef.h"
 #include "QueryRenderer/Scales/Utils.h"
@@ -625,7 +626,7 @@ std::string ScaleAccumRender::_getSubroutineName() const {
 //
 
 // Get the number of textures to use per-gpu in the first pass rendering.
-uint32_t ScaleAccumRender::_getNumTextures() {
+uint32_t ScaleAccumRender::getNumTextures() {
   return convertNumValsToNumTextures(_numVals, _type);
 }
 
@@ -639,7 +640,7 @@ std::string ScaleAccumRender::get1stPassFragSrc(ShaderManager::Builder& builder)
   builder.makeTag("name");
   boost::replace_all(fragSrc, builder.makeTag("name"), _prntScale.getName());
   boost::replace_all(
-      fragSrc, builder.makeTag("numAccumTextures"), std::to_string(_getNumTextures()));
+      fragSrc, builder.makeTag("numAccumTextures"), std::to_string(getNumTextures()));
 
   return fragSrc;
 }
@@ -648,9 +649,8 @@ void ScaleAccumRender::preRender(const GpuId& gpuId) {
   auto itr = _perGpuData.find(gpuId);
   CHECK(itr != _perGpuData.end()) << "GpuId: " << gpuId;
 
-  uint32_t textureArraySize = _getNumTextures();
-  auto compositorPtr = _ctx.getGlobalContext().getCompositorPtr();
-  auto& txPool = itr->second.getAccumTxPool(compositorPtr);
+  uint32_t textureArraySize = getNumTextures();
+  auto& txPool = itr->second.getAccumTxPool();
 
   CHECK_EQ(itr->second.accumulatorTexPtrArray.size(), 0u) << "GpuId: " << gpuId;
   itr->second.accumulatorTexPtrArray =
@@ -661,8 +661,7 @@ void ScaleAccumRender::postRender(const GpuId& gpuId) {
   auto itr = _perGpuData.find(gpuId);
   CHECK(itr != _perGpuData.end()) << "GpuId: " << gpuId;
 
-  auto compositorPtr = _ctx.getGlobalContext().getCompositorPtr();
-  auto& txPool = itr->second.getAccumTxPool(compositorPtr);
+  auto& txPool = itr->second.getAccumTxPool();
   txPool.releaseAccumTextures(itr->second.accumulatorTexPtrArray);
 
   itr->second.accumulatorTexPtrArray.clear();
@@ -765,8 +764,7 @@ void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
     gl_context->bindMaterial(nullptr);
     gl_context->setEnabled(gl::GL_MULTISAMPLE, multisampleEnabled);
     if (extentTx) {
-      auto compositorPtr = _ctx.getGlobalContext().getCompositorPtr();
-      auto& accumTxPool = itr->second.getAccumTxPool(compositorPtr);
+      auto& accumTxPool = itr->second.getAccumTxPool();
       accumTxPool.releaseExtentsTexture(extentTx);
     }
   };
@@ -792,8 +790,7 @@ void ScaleAccumRender::render(const GfxDriver::DeviceContext& deviceContext,
 
   if (_type == AccumulatorType::kDensity &&
       (_findMinDensity || _findMaxDensity || _findStdDev)) {
-    auto compositorPtr = _ctx.getGlobalContext().getCompositorPtr();
-    auto& accumPool = itr->second.getAccumTxPool(compositorPtr);
+    auto& accumPool = itr->second.getAccumTxPool();
 
     // there should only be 1 accumulation texture when the accumulation
     // type is DENSITY
@@ -997,7 +994,7 @@ void ScaleAccumRender::bindScaleSubroutines(ShaderManager::Builder& builder) {
 
 void ScaleAccumRender::initGpuResources(QueryRendererContext& ctx, bool initializing) {
   // Get the number of texture to use per-gpu
-  uint32_t texture_array_size = _getNumTextures();
+  uint32_t texture_array_size = getNumTextures();
 
   ShaderManager::BuilderShPtrVector builders_single, builders_multi;
 
@@ -1056,8 +1053,7 @@ void ScaleAccumRender::_clearResources() {
   for (auto& gpuData : _perGpuData) {
     if (gpuData.second.accumulatorTexPtrArray.size() && gpuData.second.hasAccumTxPool()) {
       ctx_guard.activate(&gpuData.second.getDeviceContext());
-      auto compositorPtr = _ctx.getGlobalContext().getCompositorPtr();
-      auto& accumTxPool = gpuData.second.getAccumTxPool(compositorPtr);
+      auto& accumTxPool = gpuData.second.getAccumTxPool();
       accumTxPool.releaseAccumTextures(gpuData.second.accumulatorTexPtrArray);
     }
     gpuData.second.accum2ndPassMaterialSingle = nullptr;

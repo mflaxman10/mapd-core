@@ -78,6 +78,7 @@ class ScaleAccumRender {
   // textures
   void initGpuResources(QueryRendererContext& ctx, bool initializing);
   const std::vector<::GfxDriver::Texture2d*>& getTextureArrayRef(const GpuId& gpuId);
+  uint32_t getNumTextures();
 
   //
   // Percent Accumulation
@@ -193,7 +194,6 @@ class ScaleAccumRender {
   std::string _getPercentMarginUniformName() const;
 
   void _setNumVals(const uint32_t numVals);
-  uint32_t _getNumTextures();
 };
 
 }  // namespace QueryRenderer

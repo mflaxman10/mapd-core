@@ -21,25 +21,23 @@ class QueryRenderSMAAPass {
       SMAAQualityPreset quality_preset = SMAAQualityPreset::kHigh,
       SMAAEdgeDetectionType edge_detect_yype = SMAAEdgeDetectionType::kColor);
   ~QueryRenderSMAAPass();
-  size_t getWidth() const;
-  size_t getHeight() const;
   inline size_t getNumSamples() const { return num_samples_; }
   const std::vector<GfxDriver::resource_ptr<GfxDriver::Texture2d>>&
   getSeparateMultisampleTextures() const {
     return separate_multisample_textures_;
   }
 
-  void resize(size_t width, size_t height);
+  void prepareRenderTargets(uint32_t width, uint32_t height);
 
-  void runPass(size_t width,
-               size_t height,
+  void runPass(uint32_t viewport_width,
+               uint32_t viewport_height,
                const GfxDriver::DeviceContext& device_context,
                GfxDriver::Framebuffer* input_fbo,
                GfxDriver::Framebuffer* output_fbo,
                const bool clear_output_fbo = true);
 
-  void runSeparateMultisamplePass(size_t width,
-                                  size_t height,
+  void runSeparateMultisamplePass(uint32_t viewport_width,
+                                  uint32_t viewport_height,
                                   const GfxDriver::DeviceContext& device_ctx,
                                   GfxDriver::Framebuffer* input_fbo);
 
@@ -87,7 +85,7 @@ class QueryRenderSMAAPass {
 
   bool initialized_;
 
-  void initializeResources(const size_t width, const size_t height);
+  void initializeResources(const uint32_t width, const uint32_t height);
   void destroyResources();
   void buildShaders(GfxDriver::ResourceManager& resource_mgr);
 };

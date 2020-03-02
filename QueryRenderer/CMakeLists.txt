@@ -133,8 +133,14 @@ list(APPEND QUERY_RENDERER_SOURCES
   Rendering/HitTestBuffers.cpp
   Rendering/QueryRenderCompositor.cpp
   Rendering/QueryRenderSMAAPass.cpp
-  Rendering/DistributedRenderBufferCompositor.cpp
-  Rendering/egl/EglQueryRenderCompositorImpl.cpp)
+  Rendering/DistributedRenderBufferCompositor.cpp)
+
+if (ENABLE_CUDA)
+  list(APPEND QUERY_RENDERER_SOURCES
+    Rendering/GL/GLTransferContextCudaUtils.cpp
+    Rendering/GL/GLTextureTransferContext.cpp
+    Rendering/GL/GLMultiGpuCompositor.cpp)
+endif()
 
 list(APPEND QUERY_RENDERER_SOURCES
   Scales/ScaleFactory.cpp

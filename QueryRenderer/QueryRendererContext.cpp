@@ -40,7 +40,8 @@ QueryRendererContext::QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
                                            GfxDriver::ShaderManager& shaderMgr,
                                            bool doHitTest,
                                            bool doDepthTest)
-    : cuda_mgr_(cudaMgr)
+    : num_required_accumulator_textures_(0)
+    , cuda_mgr_(cudaMgr)
     , global_context_(globalContext)
     , shader_mgr_(shaderMgr)
     , render_session_(renderSession)
@@ -71,6 +72,7 @@ void QueryRendererContext::clear() {
   mark_configs_.clear();
   event_callbacks_map_.clear();
   json_cache_ = nullptr;
+  num_required_accumulator_textures_ = 0;
 }
 
 void QueryRendererContext::updateConfigGpuResources() {
@@ -85,9 +87,13 @@ void QueryRendererContext::updateConfigGpuResources() {
     }
   }
 
+  num_required_accumulator_textures_ = 0;
   for (auto& scale : scale_config_map_) {
     if (scale->getAccumRender() != nullptr) {
-      scale->getAccumRender()->initGpuResources(*this, false);
+      auto* accum_renderer = scale->getAccumRender();
+      accum_renderer->initGpuResources(*this, false);
+      num_required_accumulator_textures_ =
+          std::max(num_required_accumulator_textures_, accum_renderer->getNumTextures());
     }
   }
 
@@ -144,10 +150,6 @@ const RenderSession& QueryRendererContext::getRenderSession() const {
 
 const GfxDriver::Math::Matrix2d<float>& QueryRendererContext::getViewProjMatrix() const {
   return view_proj_matrix_.getDataRef();
-}
-
-size_t QueryRendererContext::numSamples() const {
-  return global_context_.getNumSamples();
 }
 
 const rapidjson::Value* QueryRendererContext::getJsonCachePtr() const {
@@ -651,6 +653,10 @@ void QueryRendererContext::addAccumulatorScale(const std::string& scaleName) {
 
 void QueryRendererContext::removeAccumulatorScale(const std::string& scaleName) {
   accumulator_scales_.erase(scaleName);
+}
+
+uint32_t QueryRendererContext::getNumRequiredAccumulatorTextures() const {
+  return num_required_accumulator_textures_;
 }
 
 bool QueryRendererContext::isLeafRender() const {

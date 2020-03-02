@@ -200,7 +200,7 @@ TEST_P(CompileToVulkanSpirv, FromFile) {
  * */
 // clang-format off
 static std::vector<FromFileTestInfo> builder_to_spirv_renderer_cases({
-    {"Renderer", "eglMultiGpuComposite.frag"},
+    {"Renderer", "MSMultiGpuComposite.frag"},
     {"Renderer", "fullScreenTriangle.vert"},
     {"Renderer", "SMAABlendingWeightCalculation.frag"},
     {"Renderer", "SMAAEdgeDetection.frag"},

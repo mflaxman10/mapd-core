@@ -1,0 +1,149 @@
+#pragma once
+
+#include "QueryRenderer/Rendering/QueryRenderCompositor.h"
+
+#include <set>
+
+#include "GfxDriver/Types.h"
+#include "QueryRenderer/Rendering/GL/GLTextureTransferContext.h"
+#include "QueryRenderer/Rendering/Types.h"
+
+namespace QueryRenderer {
+
+/**
+ *
+ * Multi-Gpu Compositor implementation for OpenGL
+ *
+ * The compositor is responsible for combining rendered results from multiple GPUs into a
+ * single framebuffer, which is then treated as if rendering completed on a single gpu.
+ *
+ * - RGBA must handle multi-sampling. Samples need to be composited individually to match
+ *   single gpu output. This is implemented as a special pass that reads the samples from
+ *   a multi-sample texture attachment and writes them out as individual vec4 colors.
+ *
+ *   RGBA samples are stored in a vector of Texture2dArray objects, with one texture array
+ *   for each sample (num samples of 4 = vector of size 4). Texture array indexing is
+ *   controlled by gpu id
+ *   (tex array index = gpu index, vector index = sample index)
+ *
+ * - ID buffers are handled if hit-testing is enabled in QueryRendererContext. In the case
+ *   of multi-sampling, a single ID is extracted by first "blitting" from the source
+ *   framebuffer into the dedicated anti-aliasing framebuffer on the source GPU. The AA
+ *   framebuffer ID attachments are then copied to the compositor GPU's framebuffer.
+ *   As with RGBA the texture array index is controlled by GPU id.
+ *
+ *   When the final composite is performed, IDs are taken from the first layer that
+ *   is not fully transparent.
+ *
+ * - Accumulation color requires a special accumulation pass in the compositor. If the
+ *   current scale is targeting N accumulation textures, then we need to copy these N
+ *   textures and sum them in the compositor.
+ *
+ * Data transfer is handled by 3 separate GLTextureTransferContext instances. Each
+ * instance is responsible for copying N Texture2d resources from source gpus into
+ * Texture2dArray resources on the compositing gpu (even if the source and comp gpu are
+ * the same). Since OpenGL does not provide peer-to-peer copying, Cuda is used to handle
+ * copying resources between devices.
+ */
+class GLMultiGpuCompositor : public QueryRenderCompositorImpl {
+ public:
+  explicit GLMultiGpuCompositor(const GlobalRenderContext& global_context,
+                                const CudaMgr_Namespace::CudaMgr* cuda_mgr);
+  GLMultiGpuCompositor() = delete;
+
+  ~GLMultiGpuCompositor() final;
+
+  const gfx::DeviceContext& getDeviceContext() const final;
+  QueryFramebuffer& getFramebuffer() final;
+
+  // Ensure the required texture arrays and transfer contexts are initialized and
+  // properly sized for the set of used gpus for the current render context.
+  void prepareRenderTargets(uint32_t width,
+                            uint32_t height,
+                            const QueryRendererContext& render_context,
+                            const std::set<GpuId>& used_gpus) final;
+
+  // Destroy any resources used by the compositor, including transfer context
+  // resources. Ensures Cuda graphics resources are destroyed prior to resizing or
+  // recreating render target textures
+  void purgeResourceCache() final;
+
+  // Primary render function called by QueryRenderer. Sets up the per gpu post
+  // render callback and the per pass post render callback
+  void render(const QueryRendererContext& ctx,
+              const std::set<GpuId>& used_gpus,
+              PassCompleteCBFunc pass_complete_callback) final;
+
+  // Get a pointer to the composited accumulation textures. There is one texture
+  // layer for each accumulation texture
+  gfx::Texture2dArray* getAccumulationTextureArrayPtr() final;
+
+ private:
+  const GlobalRenderContext& global_context_;
+  const CudaMgr_Namespace::CudaMgr* cuda_mgr_;
+  const gfx::DeviceContext& comp_device_ctx_;
+  GpuId start_gpu_id_;
+  uint32_t num_samples_;
+
+  std::set<GpuId> registered_gpus_;
+
+  // render target dimensions
+  uint32_t width_;
+  uint32_t height_;
+
+  std::unique_ptr<QueryFramebuffer> framebuffer_;  // Composited framebuffer
+
+  // Transfer contexts
+  std::unique_ptr<GLTextureTransferContext> rgba_transfer_ctx_;
+  std::unique_ptr<GLTextureTransferContext> id_transfer_ctx_;
+  std::unique_ptr<GLTextureTransferContext> accum_transfer_ctx_;
+
+  //
+  // Compositing texture arrays
+  // These are the targets for the transfer contexts
+  //
+  using Texture2dArrayResource = gfx::resource_ptr<gfx::Texture2dArray>;
+
+  // TextureArray index = gpu index
+  // RGBA vector index = sample index
+  std::vector<Texture2dArrayResource> rgba_texture_arrays_;
+
+  // ID textures for hit testing
+  // TextureArray index = gpu index
+  Texture2dArrayResource id1A_texture_array_;
+  Texture2dArrayResource id1B_texture_array_;
+  Texture2dArrayResource id2_texture_array_;
+
+  // Accumulation
+  // Texture array index = accumulation texture index
+  Texture2dArrayResource accumulation_texture_array_;       // Summed textures
+  Texture2dArrayResource accumulation_copy_texture_array_;  // copy of textures from src
+
+  //
+  // Compositing materials for fullscreen passes
+  //
+  gfx::MaterialUqPtr compositor_material_;   // composite RGBA and ID texture arrays
+  gfx::MaterialUqPtr accumulator_material_;  // add copy texture array to texture array
+
+  void createTextureArrays(uint32_t num_gpus, uint32_t num_accum_textures);
+  void destroyTextureArrays();
+  void initMaterialResources();
+  void initTransferContexts(const QueryRendererContext& render_context);
+
+  void postPassPerGpuCB(const gfx::DeviceContext& src_device_ctx,
+                        QueryFramebuffer& framebuffer,
+                        const QueryRendererContext& render_context,
+                        const int pass_index,
+                        ScaleAccumRender* accum_renderer,
+                        const int accumulator_index);
+
+  void compositePass(const std::set<GpuId>& render_used_gpus,
+                     const std::set<GpuId>& pass_used_gpus,
+                     const QueryRendererContext& render_context,
+                     const int pass_index,
+                     ScaleAccumRender* accum_renderer);
+
+  PassCompleteCBFunc pass_complete_override_cb_;
+};
+
+}  // namespace QueryRenderer

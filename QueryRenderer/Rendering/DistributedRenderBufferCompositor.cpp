@@ -128,25 +128,26 @@ const DeviceContext& DistributedRenderBufferCompositor::getDeviceContext() const
   return _framebuffer.getDeviceContext();
 }
 
-size_t DistributedRenderBufferCompositor::getWidth() const {
+uint32_t DistributedRenderBufferCompositor::getWidth() const {
   return (_rgbaTextureArray ? _rgbaTextureArray->getWidth() : 0);
 }
 
-size_t DistributedRenderBufferCompositor::getHeight() const {
+uint32_t DistributedRenderBufferCompositor::getHeight() const {
   return (_rgbaTextureArray ? _rgbaTextureArray->getHeight() : 0);
 }
 
-void DistributedRenderBufferCompositor::resize(const size_t width, const size_t height) {
-  _rgbaTextureArray->resize(width, height);
-  _id1ATexture->resize(width, height);
+void DistributedRenderBufferCompositor::prepareRenderTargets(const uint32_t width,
+                                                             const uint32_t height) {
+  if ((width != getWidth()) || (height != getHeight())) {
+    _rgbaTextureArray->resize(width, height);
+    _id1ATexture->resize(width, height);
 
-  if (_id1BTexture) {
-    _id1BTexture->resize(width, height);
+    if (_id1BTexture) {
+      _id1BTexture->resize(width, height);
+    }
+
+    _id2Texture->resize(width, height);
   }
-
-  _id2Texture->resize(width, height);
-
-  // TODO(croot): do depth
 }
 
 void DistributedRenderBufferCompositor::_combineAccumulationLayers(

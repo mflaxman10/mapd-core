@@ -27,44 +27,6 @@ using ::GfxDriver::GL::OpenGLContext;
 QueryRenderer::QueryRenderer(GlobalRenderContext& globalContext) noexcept
     : global_context_(globalContext) {}
 
-// TODO(scb): move to GlobalRenderContext?
-void QueryRenderer::resizeFramebuffers(const QueryRendererContext& ctx) const {
-  // Fix for [BE-3904] Right column of pixels incorrect with tight fitting framebuffers
-  // This guarantees we have a 1 pixel pad on the right edge. Bottom edges don't seem
-  // to be impacted.
-  auto width = ctx.getWidth() + 1;
-  auto height = ctx.getHeight();
-
-  auto& qrm_root_per_gpu_data = global_context_.getRootPerGpuData();
-
-  // for EGL compositing to work, the compositor needs to be
-  // resized first
-  auto compositor = global_context_.getCompositorPtr();
-  auto dist_compositor = global_context_.getDistributedCompositor(ctx);
-
-  if (qrm_root_per_gpu_data.size() > 1) {
-    auto& gpu_data = global_context_.getGpuData(global_context_.getCompositorGpuId());
-
-    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
-    gpu_data.resize(width, height, compositor, dist_compositor);
-
-    // resize the non-compositor gpu framebuffers last
-    // but make sure to pass empty compositors to the
-    // resize function
-    for (auto& gpu_data_itr : qrm_root_per_gpu_data) {
-      if (gpu_data_itr->getGpuId() != gpu_data.getGpuId()) {
-        ctx_guard.activate(&gpu_data_itr->getDeviceContext());
-        gpu_data_itr->resize(width, height, nullptr, nullptr);
-      }
-    }
-  } else {
-    for (auto& gpu_data_itr : qrm_root_per_gpu_data) {
-      DeviceContext::ContextGuard ctx_guard(&gpu_data_itr->getDeviceContext(), false);
-      gpu_data_itr->resize(width, height, compositor, dist_compositor);
-    }
-  }
-}
-
 void write_debug_png_file(size_t width,
                           size_t height,
                           QueryFramebuffer* srcFbo,
@@ -84,13 +46,10 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
                                  PerPassGpuCBFunc perPassGpuCB,
                                  PassCompleteCBFunc passCompleteCB) const {
   ScaleShPtr active_accum_scale, prev_accum_scale, curr_accum_scale;
-  int accumulator_cnt = 0;
-  int pass_cnt = 0;
-  int gpu_cnt = 0;
-  auto width = ctx.getWidth();
-  auto height = ctx.getHeight();
+  int accumulator_index = 0;
+  int pass_index = 0;
+  int gpu_index = 0;
   auto do_hit_test = ctx.doHitTest();
-  auto do_depth_test = ctx.doDepthTest();
   std::set<GpuId> pass_gpus;
 
   // FIXME(scb): Replace all Scale with ScaleAccumRender throughout
@@ -101,28 +60,25 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
         if (passCompleteCB) {
           passCompleteCB(usedGpus,
                          pass_gpus,
-                         width,
-                         height,
-                         do_hit_test,
-                         do_depth_test,
-                         pass_cnt++,
+                         ctx,
+                         pass_index++,
                          active_accum_scale->getAccumRender());
         }
         prev_accum_scale = active_accum_scale;
         pass_gpus.clear();
-        accumulator_cnt = 0;
+        accumulator_index = 0;
       } else {
-        accumulator_cnt++;
+        accumulator_index++;
       }
     } else if (curr_accum_scale) {
       prev_accum_scale = nullptr;
     } else {
       prev_accum_scale = nullptr;
-      accumulator_cnt = 0;
+      accumulator_index = 0;
     }
     active_accum_scale = curr_accum_scale;
 
-    gpu_cnt = 0;
+    gpu_index = 0;
     for (auto gpu_id : usedGpus) {
       auto& gpu_data = global_context_.getGpuData(gpu_id);
       auto const& device_context = gpu_data.getDeviceContext();
@@ -132,7 +88,7 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
         prev_accum_scale->getAccumRender()->postRender(gpu_id);
       }
 
-      if (accumulator_cnt == 0 && active_accum_scale) {
+      if (accumulator_index == 0 && active_accum_scale) {
         active_accum_scale->getAccumRender()->preRender(gpu_id);
       }
 
@@ -150,7 +106,6 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
       // TODO(scb) - This is pipeline state
       if (i == 0) {
         framebuffer->setHitTest(do_hit_test);
-        framebuffer->setDepthTest(do_depth_test);
 
         // TODO(croot): enable a push/pop state stack for the DeviceContext state...
         gl_context->enable(GL_BLEND);
@@ -185,27 +140,17 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
           perPassGpuCB(
               gpu_data.getDeviceContext(),
               *framebuffer,
-              width,
-              height,
-              do_hit_test,
-              do_depth_test,
-              gpu_cnt++,
+              ctx,
+              gpu_index++,
               active_accum_scale ? active_accum_scale->getAccumRender() : nullptr,
-              accumulator_cnt);
+              accumulator_index);
         }
       }
     }
 
     if (!active_accum_scale) {
       if (passCompleteCB) {
-        passCompleteCB(usedGpus,
-                       pass_gpus,
-                       width,
-                       height,
-                       do_hit_test,
-                       do_depth_test,
-                       pass_cnt++,
-                       nullptr);
+        passCompleteCB(usedGpus, pass_gpus, ctx, pass_index++, nullptr);
       }
       pass_gpus.clear();
     }
@@ -214,14 +159,8 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
   if (active_accum_scale) {
     // finish the accumulation by running the blending pass
     if (passCompleteCB) {
-      passCompleteCB(usedGpus,
-                     pass_gpus,
-                     width,
-                     height,
-                     do_hit_test,
-                     do_depth_test,
-                     pass_cnt++,
-                     active_accum_scale->getAccumRender());
+      passCompleteCB(
+          usedGpus, pass_gpus, ctx, pass_index++, active_accum_scale->getAccumRender());
     }
     pass_gpus.clear();
 
@@ -240,59 +179,51 @@ void QueryRenderer::render(QueryRendererContext& ctx,
     // update everything marked dirty before rendering
     ctx.updateSceneGraph();
 
-    // TODO(scb): Clean up framebuffer size management
-    resizeFramebuffers(ctx);
+    global_context_.prepareRenderTargets(ctx, usedGpus);
     if (ctx.doHitTest()) {
       ctx.hit_test_buffers_->createPbo(usedGpus);
     }
 
     int num_gpus_to_render = usedGpus.size();
+    auto is_multisampled = global_context_.getNumSamples() > 1;
+
     if (num_gpus_to_render) {
       if (num_gpus_to_render == 1) {
         // Single gpu, no compositor
         auto& gpu_data = global_context_.getGpuData(*usedGpus.begin());
         auto const& device_context = gpu_data.getDeviceContext();
-        auto used_fbo = gpu_data.getRenderFramebuffer();
-        CHECK(used_fbo);
+        auto render_fbo = gpu_data.getRenderFramebuffer();
+        CHECK(render_fbo);
         QueryRenderer::renderPasses(
             ctx,
             {gpu_data.getGpuId()},
             nullptr,
-            [&device_context, used_fbo](const std::set<GpuId>&,
-                                        const std::set<GpuId>&,
-                                        size_t,
-                                        size_t,
-                                        bool,
-                                        bool,
-                                        int,
-                                        ScaleAccumRender* accumRenderer) {
+            [&device_context, render_fbo](const std::set<GpuId>&,
+                                          const std::set<GpuId>&,
+                                          const QueryRendererContext&,
+                                          int,
+                                          ScaleAccumRender* accumRenderer) {
               if (accumRenderer) {
-                accumRenderer->render(device_context, *used_fbo);
+                accumRenderer->render(device_context, *render_fbo);
               }
             });
 
-        auto aa_fbo = runAntialiasingPass(ctx, gpu_data, *used_fbo);
-        if (used_fbo->getNumSamples() > 1) {
-          used_fbo = aa_fbo;
-        }
-
+        auto aa_fbo = runAntialiasingPass(ctx, gpu_data, *render_fbo);
         if (ctx.doHitTest()) {
-          ctx.hit_test_buffers_->updateFromFramebuffer(*used_fbo);
+          ctx.hit_test_buffers_->updateFromFramebuffer(is_multisampled ? *aa_fbo
+                                                                       : *render_fbo);
         }
       } else {
         auto& comp_gpu_data =
             global_context_.getGpuData(global_context_.getCompositorGpuId());
-        auto compositor = global_context_.getCompositorPtr();
-        CHECK(compositor);
-
-        auto used_fbo = compositor->render(ctx, usedGpus);
-        auto aa_fbo = runAntialiasingPass(ctx, comp_gpu_data, *used_fbo);
-        if (used_fbo->getNumSamples() > 1) {
-          used_fbo = aa_fbo;
-        }
+        auto compositor = global_context_.getMultiGpuCompositor();
+        compositor->render(ctx, usedGpus);
+        auto& comp_fbo = compositor->getFramebuffer();
+        auto* aa_fbo = runAntialiasingPass(ctx, comp_gpu_data, comp_fbo);
 
         if (ctx.doHitTest()) {
-          ctx.hit_test_buffers_->updateFromFramebuffer(*used_fbo);
+          ctx.hit_test_buffers_->updateFromFramebuffer(is_multisampled ? *aa_fbo
+                                                                       : comp_fbo);
         }
       }
 
@@ -385,15 +316,16 @@ auto render_raw_pass_complete_single(RootPerGpuData* perGpuData,
   return [perGpuData, aaFbo, deviceContext, rawDataRtn, renderFbo, finalIdFbo](
              const std::set<GpuId>& renderUsedGpus,
              const std::set<GpuId>& passUsedGpus,
-             size_t width,
-             size_t height,
-             bool doHitTest,
-             bool doDepthTest,
+             const QueryRendererContext& render_context,
              int passCnt,
              ScaleAccumRender* accumRenderer) mutable {
+    auto width = render_context.getWidth();
+    auto height = render_context.getHeight();
     if (passUsedGpus.size()) {
       renderFbo->bind();
       CHECK(passUsedGpus.size() == 1);
+
+      auto do_hit_test = render_context.doHitTest();
 
       IdBufferTuple id_buffers;
 
@@ -418,7 +350,7 @@ auto render_raw_pass_complete_single(RootPerGpuData* perGpuData,
               PixelFormat::kR32UI, raw_data_ptr, sizeof(uint32_t) * tx_width * tx_height);
         }
 
-        if (doHitTest) {
+        if (do_hit_test) {
           if (renderFbo->getNumSamples() > 1) {
             renderFbo->copyToFramebuffer(*aaFbo, 0, 0, width, height, false);
             id_buffers = aaFbo->readIdBuffers(width, height);
@@ -440,7 +372,7 @@ auto render_raw_pass_complete_single(RootPerGpuData* perGpuData,
         if (renderFbo->getNumSamples() > 1) {
           // Multi-sampling on
 
-          if (doHitTest) {
+          if (do_hit_test) {
             renderFbo->copyToFramebuffer(*aaFbo, 0, 0, width, height, false, true, false);
             id_buffers = aaFbo->readIdBuffers(width, height);
             *finalIdFbo = aaFbo;
@@ -454,7 +386,7 @@ auto render_raw_pass_complete_single(RootPerGpuData* perGpuData,
         } else {
           // Multi-sampling off
 
-          if (doHitTest) {
+          if (do_hit_test) {
             id_buffers = renderFbo->readIdBuffers(width, height);
           }
 
@@ -478,18 +410,19 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
   return [compGpuData, rawDataRtn, aaFbo, compositor](
              const std::set<GpuId>& renderUsedGpus,
              const std::set<GpuId>& passUsedGpus,
-             size_t width,
-             size_t height,
-             bool doHitTest,
-             bool doDepthTest,
-             int pass_cnt,
+             const QueryRendererContext& render_context,
+             int pass_index,
              ScaleAccumRender* accumRenderer) {
     if (passUsedGpus.size()) {
       const auto& device_context = compositor->getDeviceContext();
       DeviceContext::ContextGuard ctx_guard(&device_context, false);
 
-      auto comp_fbo = compositor->getFramebuffer();
-      comp_fbo->bind();
+      auto& comp_fbo = compositor->getFramebuffer();
+      comp_fbo.bind();
+
+      auto width = render_context.getWidth();
+      auto height = render_context.getHeight();
+      auto do_hit_test = render_context.doHitTest();
 
       IdBufferTuple id_buffers;
       if (accumRenderer) {
@@ -504,19 +437,19 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
         auto buffer_size = tx_width * tx_height * tx_depth * sizeof(uint32_t);
         tex_array->getPixels(PixelFormat::kR32UI, &tex_array_data[0], buffer_size);
 
-        if (doHitTest) {
-          if (comp_fbo->getNumSamples() > 1) {
+        if (do_hit_test) {
+          if (comp_fbo.getNumSamples() > 1) {
             // BLIT the IDs to the single-sample AA FBO
-            comp_fbo->copyToFramebuffer(*aaFbo, 0, 0, width, height, false, true, false);
+            comp_fbo.copyToFramebuffer(*aaFbo, 0, 0, width, height, false, true, false);
             // and read them from there
             id_buffers = aaFbo->readIdBuffers(width, height);
           } else {
             // read directly from the compositor FBO
-            id_buffers = comp_fbo->readIdBuffers(width, height);
+            id_buffers = comp_fbo.readIdBuffers(width, height);
           }
         }
 
-        rawDataRtn->addAccumulationRenderPass(pass_cnt,
+        rawDataRtn->addAccumulationRenderPass(pass_index,
                                               width,
                                               height,
                                               tx_width,
@@ -525,32 +458,32 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
                                               tex_array_data,
                                               id_buffers);
       } else {
-        if (comp_fbo->getNumSamples() > 1) {
+        if (comp_fbo.getNumSamples() > 1) {
           // Multi-sampling on
 
-          if (doHitTest) {
+          if (do_hit_test) {
             // BLIT the single-sample IDs to the AA FBO
-            comp_fbo->copyToFramebuffer(*aaFbo, 0, 0, width, height, false, true, false);
+            comp_fbo.copyToFramebuffer(*aaFbo, 0, 0, width, height, false, true, false);
             // then read them
             id_buffers = aaFbo->readIdBuffers(width, height);
           }
 
-          auto pixels = get_concatenated_color_sample_buffers(
-              compGpuData, *comp_fbo, width, height);
+          auto pixels =
+              get_concatenated_color_sample_buffers(compGpuData, comp_fbo, width, height);
 
           rawDataRtn->addColorRenderPass(
-              pass_cnt, width, height, 4, comp_fbo->getNumSamples(), pixels, id_buffers);
+              pass_index, width, height, 4, comp_fbo.getNumSamples(), pixels, id_buffers);
         } else {
           // Multi-sampling off
 
-          if (doHitTest) {
-            id_buffers = comp_fbo->readIdBuffers(width, height);
+          if (do_hit_test) {
+            id_buffers = comp_fbo.readIdBuffers(width, height);
           }
 
-          auto pixels = comp_fbo->readColorBuffer(0, 0, width, height);
+          auto pixels = comp_fbo.readColorBuffer(0, 0, width, height);
 
           rawDataRtn->addColorRenderPass(
-              pass_cnt, width, height, 4, 1, pixels, id_buffers);
+              pass_index, width, height, 4, 1, pixels, id_buffers);
         }
       }
       device_context.clearAttachmentsToZero();
@@ -560,6 +493,7 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
 
 }  // namespace
 
+// Distributed rendering
 RawRenderData QueryRenderer::renderRawData(QueryRendererContext& ctx) const {
   try {
     // update everything marked dirty before rendering
@@ -567,11 +501,10 @@ RawRenderData QueryRenderer::renderRawData(QueryRendererContext& ctx) const {
 
     auto width = ctx.getWidth();
     auto height = ctx.getHeight();
-
-    // TODO(scb): Clean up framebuffer size management
-    resizeFramebuffers(ctx);
-
     auto used_gpus = ctx.getUsedGpus();
+
+    global_context_.prepareRenderTargets(ctx, used_gpus);
+
     if (ctx.doHitTest()) {
       ctx.hit_test_buffers_->createPbo(used_gpus);
     }
@@ -610,18 +543,17 @@ RawRenderData QueryRenderer::renderRawData(QueryRendererContext& ctx) const {
         // to renderPasses
         auto& comp_gpu_data =
             global_context_.getGpuData(global_context_.getCompositorGpuId());
-        auto compositor = global_context_.getCompositorPtr();
+        auto compositor = global_context_.getMultiGpuCompositor();
         CHECK(compositor);
 
         auto aa_fbo = comp_gpu_data.getAntiAliasingFramebuffer();
 
-        final_id_fbo =
-            compositor->render(ctx,
-                               used_gpus,
-                               nullptr,
-                               render_raw_pass_complete_multi(
-                                   &comp_gpu_data, &raw_data_rtn, aa_fbo, compositor));
+        compositor->render(ctx,
+                           used_gpus,
+                           render_raw_pass_complete_multi(
+                               &comp_gpu_data, &raw_data_rtn, aa_fbo, compositor));
 
+        final_id_fbo = &compositor->getFramebuffer();
         if (final_id_fbo->getNumSamples() > 1) {
           // NOTE: any blitting to the aa_fbo would have been done in the
           // render_raw_pass_complete_...() method
@@ -706,16 +638,13 @@ PngData QueryRenderer::renderToPng(QueryRendererContext& ctx,
     auto width = ctx.getWidth();
     auto height = ctx.getHeight();
 
-    // TODO(scb): Clean up framebuffer size management
-    resizeFramebuffers(ctx);
-
     std::vector<std::byte> pixels;
 
     // TODO(scb): should we ever be able to even get here if numGpus < 1?
     int num_gpus = used_gpus.size();
     if (num_gpus) {
       if (num_gpus > 1) {
-        auto compositor = global_context_.getCompositorPtr();
+        auto compositor = global_context_.getMultiGpuCompositor();
         CHECK(compositor);
         const auto& device_context = compositor->getDeviceContext();
         auto& comp_gpu_data = global_context_.getGpuData(device_context.getGpuId());
@@ -727,7 +656,7 @@ PngData QueryRenderer::renderToPng(QueryRendererContext& ctx,
           aa_fbo->bind();
           pixels = aa_fbo->readColorBuffer(0, 0, width, height);
         } else {
-          pixels = compositor->readColorBuffer(0, 0, width, height);
+          pixels = compositor->getFramebuffer().readColorBuffer(0, 0, width, height);
         }
       } else {
         auto& gpu_data = global_context_.getGpuData(*used_gpus.begin());
@@ -810,7 +739,8 @@ PngData QueryRenderer::compositeRenderDataToPng(QueryRendererContext& ctx,
     }
 
     // TODO(scb): Clean up framebuffer size management
-    resizeFramebuffers(ctx);
+    auto gpu_id = device_context.getGpuId();
+    global_context_.prepareRenderTargets(ctx, std::set<GpuId>{gpu_id});
     if (ctx.doHitTest()) {
       ctx.hit_test_buffers_->createPbo({device_context.getGpuId()}, width, height);
     }

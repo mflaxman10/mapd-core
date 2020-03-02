@@ -90,7 +90,6 @@ class QueryRendererContext {
   //
   bool doHitTest() const { return do_hit_test_; }
   bool doDepthTest() const { return do_depth_test_; }
-  size_t numSamples() const;
 
   HitInfo getIdAt(size_t x, size_t y, size_t pixelRadius);
   std::string getVegaTableNameFromIndex(const int8_t dataId) const;
@@ -169,6 +168,8 @@ class QueryRendererContext {
 
   void addAccumulatorScale(const std::string& scaleName);
   void removeAccumulatorScale(const std::string& scaleName);
+  // Get the max used accumulator textures. Used to initialize compositor resources
+  uint32_t getNumRequiredAccumulatorTextures() const;
 
   bool isLeafRender() const;
   bool isAggregatorRender() const;
@@ -306,6 +307,7 @@ class QueryRendererContext {
   MarkUqPtrVector mark_configs_;
 
   std::unordered_set<std::string> accumulator_scales_;
+  uint32_t num_required_accumulator_textures_;
 
   //
   // System

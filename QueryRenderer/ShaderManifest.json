@@ -225,9 +225,9 @@
       "class": "fragment"
     },
     {
-      "filename": "eglMultiGpuComposite.frag",
-      "file_path": "./Rendering/egl/shaders",
-      "internal_path": "Rendering/egl/",
+      "filename": "MSMultiGpuComposite.frag",
+      "file_path": "./Rendering/shaders",
+      "internal_path": "Rendering/",
       "language": "glsl",
       "class": "fragment"
     },

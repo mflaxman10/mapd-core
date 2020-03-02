@@ -45,21 +45,15 @@ using DistributedRenderBufferCompositorUqPtr =
 
 using PerPassGpuCBFunc = std::function<void(const ::GfxDriver::DeviceContext&,
                                             QueryFramebuffer&,
-                                            const size_t,
-                                            const size_t,
-                                            const bool,
-                                            const bool,
-                                            const int,
+                                            const QueryRendererContext&,
+                                            const int,  // pass index
                                             ScaleAccumRender*,
-                                            const int)>;
+                                            const int)>;  // accumulator index
 
-using PassCompleteCBFunc = std::function<void(const std::set<GpuId>&,
-                                              const std::set<GpuId>&,
-                                              const size_t,
-                                              const size_t,
-                                              const bool,
-                                              const bool,
-                                              const int,
+using PassCompleteCBFunc = std::function<void(const std::set<GpuId>&,  // render used gpus
+                                              const std::set<GpuId>&,  // pass used gpus
+                                              const QueryRendererContext&,
+                                              const int,  // pass index
                                               ScaleAccumRender*)>;
 
 }  // namespace QueryRenderer

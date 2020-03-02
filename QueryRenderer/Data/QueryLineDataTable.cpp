@@ -166,30 +166,30 @@ void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(
                                          std::forward_as_tuple(item->getGpuId()),
                                          std::forward_as_tuple(*item));
 
-          auto queryResultVertexBufferShPtr = tmpDataPtrs->verts.lock();
-          if (queryResultVertexBufferShPtr) {
-            rtn.first->second.vbo = queryResultVertexBufferShPtr;
+          auto line_vbo = tmpDataPtrs->verts.lock();
+          if (line_vbo) {
+            rtn.first->second.vbo = line_vbo;
           }
 
-          auto queryResultShaderStorageBufferShPtr = tmpDataPtrs->perRowData.lock();
-          if (queryResultShaderStorageBufferShPtr) {
-            rtn.first->second.ssbo = queryResultShaderStorageBufferShPtr;
+          auto line_ssbo = tmpDataPtrs->perRowData.lock();
+          if (line_ssbo) {
+            rtn.first->second.ssbo = line_ssbo;
           }
 
-          auto queryResultIndirectVboShPtr = tmpDataPtrs->indirectVertexStruct.lock();
-          if (queryResultIndirectVboShPtr) {
-            rtn.first->second.indvbo = queryResultIndirectVboShPtr;
+          auto line_indirect_vbo = tmpDataPtrs->indirectVertexStruct.lock();
+          if (line_indirect_vbo) {
+            rtn.first->second.indvbo = line_indirect_vbo;
           }
 
           if (use_index_buffer) {
-            auto queryResultIndexBufferShPtr = tmpDataPtrs->indices.lock();
-            if (queryResultIndexBufferShPtr) {
-              rtn.first->second.ibo = queryResultIndexBufferShPtr;
+            auto line_ibo = tmpDataPtrs->indices.lock();
+            if (line_ibo) {
+              rtn.first->second.ibo = line_ibo;
             }
 
-            auto queryResultIndirectIboShPtr = tmpDataPtrs->indirectIndexStruct.lock();
-            if (queryResultIndirectIboShPtr) {
-              rtn.first->second.indibo = queryResultIndirectIboShPtr;
+            auto line_indirect_ibo = tmpDataPtrs->indirectIndexStruct.lock();
+            if (line_indirect_ibo) {
+              rtn.first->second.indibo = line_indirect_ibo;
             }
           }
         } else {
@@ -461,9 +461,10 @@ QueryBufferWkPtr SqlQueryLineDataTableJSON::getAttributeDataBuffer(
   const auto ssbolayout = getSsboQueryDataLayout();
   CHECK(vbolayout);
   CHECK(ssbolayout);
-  if (itr->second.vbo && itr->second.vbo->hasAttribute(attrName, vbolayout)) {
+  if (itr->second.vbo && itr->second.vbo->hasAttribute(attrName, vbolayout.get())) {
     return itr->second.vbo;
-  } else if (itr->second.ssbo && itr->second.ssbo->hasAttribute(attrName, ssbolayout)) {
+  } else if (itr->second.ssbo &&
+             itr->second.ssbo->hasAttribute(attrName, ssbolayout.get())) {
     return itr->second.ssbo;
   } else {
     THROW_RUNTIME_EX(createJSONRefError("Cannot get buffer for \"" + attrName +
@@ -486,9 +487,10 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryLineDataTableJSON::getAttributeDataBuf
     CHECK(vbolayout);
     CHECK(ssbolayout);
     for (auto& itr : _perGpuData) {
-      if (itr.second.vbo && itr.second.vbo->hasAttribute(attrName, vbolayout)) {
+      if (itr.second.vbo && itr.second.vbo->hasAttribute(attrName, vbolayout.get())) {
         insertedItr = rtn.insert({itr.first, itr.second.vbo}).first;
-      } else if (itr.second.ssbo && itr.second.ssbo->hasAttribute(attrName, ssbolayout)) {
+      } else if (itr.second.ssbo &&
+                 itr.second.ssbo->hasAttribute(attrName, ssbolayout.get())) {
         insertedItr = rtn.insert({itr.first, itr.second.ssbo}).first;
       } else {
         RUNTIME_EX_ASSERT(
@@ -608,7 +610,7 @@ QueryDataLayoutShPtr SqlQueryLineDataTableJSON::getVboQueryDataLayout() const {
                     createJSONRefError("Cannot get vertex data layout. The line data has "
                                        "no vertex data defined."));
 
-  auto resultBuffer = dynamic_cast<QueryResultVertexBuffer*>(itr->second.vbo.get());
+  auto resultBuffer = dynamic_cast<QueryVertexBuffer*>(itr->second.vbo.get());
   CHECK(resultBuffer);
 
   return resultBuffer->getQueryDataLayout();
@@ -631,8 +633,7 @@ QueryDataLayoutShPtr SqlQueryLineDataTableJSON::getSsboQueryDataLayout() const {
       createJSONRefError("Cannot get query data layout. The data has no query results "
                          "defined in the buffer."));
 
-  auto resultBuffer =
-      dynamic_cast<QueryResultShaderStorageBuffer*>(itr->second.ssbo.get());
+  auto resultBuffer = dynamic_cast<QueryShaderStorageBuffer*>(itr->second.ssbo.get());
   CHECK(resultBuffer);
 
   return resultBuffer->getQueryDataLayout();

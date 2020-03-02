@@ -75,8 +75,7 @@ void set_the_poly_table_buffer_ready_for_render(const PolyBufferPtrs& poly_buffe
     poly_buffers.verts->updatePostQuery(used_bytes);
 
     if (vert_layout) {
-      poly_buffers.verts->setBufferLayout(
-          vert_layout->convertToBufferLayout(), used_bytes, 0);
+      poly_buffers.verts->setQueryDataLayout(vert_layout, used_bytes, 0);
     }
   }
 
@@ -85,8 +84,7 @@ void set_the_poly_table_buffer_ready_for_render(const PolyBufferPtrs& poly_buffe
     poly_buffers.perRowData->updatePostQuery(used_bytes);
 
     if (ssbo_layout) {
-      poly_buffers.perRowData->setBufferLayout(
-          ssbo_layout->convertToSSBOLayout(), used_bytes, 0);
+      poly_buffers.perRowData->setQueryDataLayout(ssbo_layout, used_bytes, 0);
     }
   }
 

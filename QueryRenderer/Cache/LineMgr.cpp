@@ -64,8 +64,7 @@ void set_the_line_table_buffers_ready_for_render(
     line_buffers.verts->updatePostQuery(used_bytes);
 
     if (vert_layout) {
-      line_buffers.verts->setBufferLayout(
-          vert_layout->convertToBufferLayout(), used_bytes, 0);
+      line_buffers.verts->setQueryDataLayout(vert_layout, used_bytes, 0);
     }
   } else if (vert_layout && !vert_layout->hasBeenConverted()) {
     vert_layout->convertToBufferLayout();
@@ -76,8 +75,7 @@ void set_the_line_table_buffers_ready_for_render(
     line_buffers.perRowData->updatePostQuery(used_bytes);
 
     if (ssbo_layout) {
-      line_buffers.perRowData->setBufferLayout(
-          ssbo_layout->convertToSSBOLayout(), used_bytes, 0);
+      line_buffers.perRowData->setQueryDataLayout(ssbo_layout, used_bytes, 0);
     }
   } else if (ssbo_layout && !ssbo_layout->hasBeenConverted()) {
     ssbo_layout->convertToSSBOLayout();

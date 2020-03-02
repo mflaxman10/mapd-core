@@ -28,27 +28,27 @@ struct PolyBufferPtrs {
 };
 
 struct LineBufferPtrs {
-  QueryResultVertexBufferShPtr verts;
-  QueryResultIndexBufferShPtr indices;
-  QueryResultShaderStorageBufferShPtr perRowData;
-  QueryResultIndirectVboShPtr indirectVertexStruct;
-  QueryResultIndirectIboShPtr indirectIndexStruct;
+  QueryVertexBufferShPtr verts;
+  QueryIndexBufferShPtr indices;
+  QueryShaderStorageBufferShPtr perRowData;
+  QueryIndirectVboShPtr indirectVertexStruct;
+  QueryIndirectIboShPtr indirectIndexStruct;
 };
 
 struct TmpPolyBufferWkPtrs {
-  std::weak_ptr<QueryResultVertexBuffer> verts;
-  std::weak_ptr<QueryResultIndirectVbo> lineDrawStruct;
-  std::weak_ptr<QueryResultIndirectVbo> polyDrawStruct;
-  std::weak_ptr<QueryResultIndirectVbo> boundsDrawStruct;
-  std::weak_ptr<QueryResultShaderStorageBuffer> perRowData;
+  std::weak_ptr<QueryVertexBuffer> verts;
+  std::weak_ptr<QueryIndirectVbo> lineDrawStruct;
+  std::weak_ptr<QueryIndirectVbo> polyDrawStruct;
+  std::weak_ptr<QueryIndirectVbo> boundsDrawStruct;
+  std::weak_ptr<QueryShaderStorageBuffer> perRowData;
 };
 
 struct TmpLineBufferWkPtrs {
-  std::weak_ptr<QueryResultVertexBuffer> verts;
-  std::weak_ptr<QueryResultIndexBuffer> indices;
-  std::weak_ptr<QueryResultShaderStorageBuffer> perRowData;
-  std::weak_ptr<QueryResultIndirectVbo> indirectVertexStruct;
-  std::weak_ptr<QueryResultIndirectIbo> indirectIndexStruct;
+  std::weak_ptr<QueryVertexBuffer> verts;
+  std::weak_ptr<QueryIndexBuffer> indices;
+  std::weak_ptr<QueryShaderStorageBuffer> perRowData;
+  std::weak_ptr<QueryIndirectVbo> indirectVertexStruct;
+  std::weak_ptr<QueryIndirectIbo> indirectIndexStruct;
 };
 
 using TmpPolyBufferWkPtrMap = std::unordered_map<std::string, TmpPolyBufferWkPtrs>;
@@ -78,10 +78,8 @@ class RootPerGpuData : private boost::noncopyable {
               QueryRenderCompositor* compositorPtr,
               DistributedRenderBufferCompositor* distCompPtr);
 
-  QueryResultVertexBuffer* getQueryResultBuffer() { return queryResultBufferPtr.get(); }
-  QueryResultVertexBufferShPtr getQueryResultBufferShPtr() {
-    return queryResultBufferPtr;
-  }
+  QueryVertexBuffer* getQueryResultBuffer() { return queryResultBufferPtr.get(); }
+  QueryVertexBufferShPtr getQueryResultBufferShPtr() { return queryResultBufferPtr; }
   QueryFramebuffer* getRenderFramebuffer() { return msFramebufferPtr.get(); }
   QueryFramebuffer* getAntiAliasingFramebuffer() { return aaFramebufferPtr.get(); }
 
@@ -96,23 +94,23 @@ class RootPerGpuData : private boost::noncopyable {
   bool hasAccumTxPool() const { return accumTxPoolPtr != nullptr; }
   QueryAccumTxPool& getAccumTxPool(QueryRenderCompositor* compositorPtr);
 
-  QueryBufferPool<QueryResultVertexBuffer>& getVboBufferPool() {
+  QueryBufferPool<QueryVertexBuffer>& getVboBufferPool() {
     CHECK(vboBufferPoolPtr);
     return *vboBufferPoolPtr;
   }
-  QueryBufferPool<QueryResultIndexBuffer>& getIboBufferPool() {
+  QueryBufferPool<QueryIndexBuffer>& getIboBufferPool() {
     CHECK(iboBufferPoolPtr);
     return *iboBufferPoolPtr;
   }
-  QueryBufferPool<QueryResultShaderStorageBuffer>& getSsboBufferPool() {
+  QueryBufferPool<QueryShaderStorageBuffer>& getSsboBufferPool() {
     CHECK(ssboBufferPoolPtr);
     return *ssboBufferPoolPtr;
   }
-  QueryBufferPool<QueryResultIndirectVbo>& getIndVboBufferPool() {
+  QueryBufferPool<QueryIndirectVbo>& getIndVboBufferPool() {
     CHECK(indvboBufferPoolPtr);
     return *indvboBufferPoolPtr;
   }
-  QueryBufferPool<QueryResultIndirectIbo>& getIndIboBufferPool() {
+  QueryBufferPool<QueryIndirectIbo>& getIndIboBufferPool() {
     CHECK(indiboBufferPoolPtr);
     return *indiboBufferPoolPtr;
   }
@@ -143,7 +141,7 @@ class RootPerGpuData : private boost::noncopyable {
  private:
   GfxDriver::DeviceContextUqPtr deviceContextPtr;
   const GfxDriver::ShaderManager& _shaderMgr;
-  QueryResultVertexBufferShPtr queryResultBufferPtr;
+  QueryVertexBufferShPtr queryResultBufferPtr;
 
   // TODO(croot): make a pool of framebuffers?
   // This would be necessary if we ever support asynchronous
@@ -155,11 +153,11 @@ class RootPerGpuData : private boost::noncopyable {
   QueryIdMapPboPoolIntUqPtr pboPoolIntPtr;
   QueryAccumTxPoolUqPtr accumTxPoolPtr;
 
-  std::unique_ptr<QueryBufferPool<QueryResultVertexBuffer>> vboBufferPoolPtr;
-  std::unique_ptr<QueryBufferPool<QueryResultIndexBuffer>> iboBufferPoolPtr;
-  std::unique_ptr<QueryBufferPool<QueryResultShaderStorageBuffer>> ssboBufferPoolPtr;
-  std::unique_ptr<QueryBufferPool<QueryResultIndirectVbo>> indvboBufferPoolPtr;
-  std::unique_ptr<QueryBufferPool<QueryResultIndirectIbo>> indiboBufferPoolPtr;
+  std::unique_ptr<QueryBufferPool<QueryVertexBuffer>> vboBufferPoolPtr;
+  std::unique_ptr<QueryBufferPool<QueryIndexBuffer>> iboBufferPoolPtr;
+  std::unique_ptr<QueryBufferPool<QueryShaderStorageBuffer>> ssboBufferPoolPtr;
+  std::unique_ptr<QueryBufferPool<QueryIndirectVbo>> indvboBufferPoolPtr;
+  std::unique_ptr<QueryBufferPool<QueryIndirectIbo>> indiboBufferPoolPtr;
 
   std::unique_ptr<AccumExtentsMaterials> accumExtentsMaterialsPtr;
 

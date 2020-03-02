@@ -310,15 +310,14 @@ struct AbstractBufferCache {
   SqlQueryPolyDataTableCache* sql_poly_cache;
 };
 
-template <typename ResultBufferT>
+template <typename BufferT>
 struct UpdateBufferCache : public AbstractBufferCache {
-  using buffer_type = typename ResultBufferT::base_buffer_type;
-  std::shared_ptr<buffer_type>& buffer;
-  QueryBufferPool<ResultBufferT>& buffer_pool;
+  std::shared_ptr<BufferT>& buffer;
+  QueryBufferPool<BufferT>& buffer_pool;
   UpdateBufferCache(const std::optional<uint64_t> in_num_bytes,
                     SqlQueryPolyDataTableCache* in_sql_poly_cache,
-                    std::shared_ptr<buffer_type>& in_buffer,
-                    QueryBufferPool<ResultBufferT>& in_buffer_pool)
+                    std::shared_ptr<BufferT>& in_buffer,
+                    QueryBufferPool<BufferT>& in_buffer_pool)
       : AbstractBufferCache(std::move(in_num_bytes), in_sql_poly_cache)
       , buffer(in_buffer)
       , buffer_pool(in_buffer_pool) {}
@@ -347,7 +346,7 @@ struct UpdateBufferCache : public AbstractBufferCache {
  * specializations
  */
 template <>
-void UpdateBufferCache<QueryResultShaderStorageBuffer>::release() {
+void UpdateBufferCache<QueryShaderStorageBuffer>::release() {
   if (buffer) {
     inactivate_buffer(buffer_pool, buffer, true);
     buffer.reset();
@@ -356,7 +355,7 @@ void UpdateBufferCache<QueryResultShaderStorageBuffer>::release() {
 }
 
 template <>
-void UpdateBufferCache<QueryResultVertexBuffer>::release() {
+void UpdateBufferCache<QueryVertexBuffer>::release() {
   // not deleting/releasing back to pool, because all references would need to be deleted
   // This ensures all references get a zero-length buffer
   if (buffer) {
@@ -511,27 +510,27 @@ void SqlPolyQueryCacheMap::updateCache(const GpuId gpuId,
 
   enum BufferType { kVBO = 0, kSSBO, kIVBO_Lines, kIVBO_Polys, kIVBO_Bounds, kEnd };
   std::array<std::unique_ptr<AbstractBufferCache>, 5> buffer_caches = {
-      std::make_unique<UpdateBufferCache<QueryResultVertexBuffer>>(  // VBO
+      std::make_unique<UpdateBufferCache<QueryVertexBuffer>>(  // VBO
           initTableData.num_vertex_bytes,
           sql_poly_cache,
           useLegacyCache ? poly_cache->vbo : cached_buffers->vbo,
           root_gpu_data.getVboBufferPool()),
-      std::make_unique<UpdateBufferCache<QueryResultShaderStorageBuffer>>(  // SSBO
+      std::make_unique<UpdateBufferCache<QueryShaderStorageBuffer>>(  // SSBO
           initTableData.num_ssbo_bytes,
           sql_poly_cache,
           cached_buffers->ssbo,
           root_gpu_data.getSsboBufferPool()),
-      std::make_unique<UpdateBufferCache<QueryResultIndirectVbo>>(  // IVBO_LINES
+      std::make_unique<UpdateBufferCache<QueryIndirectVbo>>(  // IVBO_LINES
           initTableData.num_line_indirect_draw_bytes,
           sql_poly_cache,
           cached_buffers->ivbo_lines,
           root_gpu_data.getIndVboBufferPool()),
-      std::make_unique<UpdateBufferCache<QueryResultIndirectVbo>>(  // IVBO_POLYS
+      std::make_unique<UpdateBufferCache<QueryIndirectVbo>>(  // IVBO_POLYS
           initTableData.num_poly_indirect_draw_bytes,
           sql_poly_cache,
           cached_buffers->ivbo_polys,
           root_gpu_data.getIndVboBufferPool()),
-      std::make_unique<UpdateBufferCache<QueryResultIndirectVbo>>(  // IVBO_BOUNDS
+      std::make_unique<UpdateBufferCache<QueryIndirectVbo>>(  // IVBO_BOUNDS
           initTableData.num_bounds_indirect_draw_bytes,
           sql_poly_cache,
           cached_buffers->ivbo_bounds,

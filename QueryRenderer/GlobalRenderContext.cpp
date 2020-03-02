@@ -178,7 +178,7 @@ void GlobalRenderContext::initCachesAndResources() {
     // PerGpuData.vbo in that class is made into a pointer or reference.
     gpu_data->queryResultBufferPtr =
         (render_mem_bytes_
-             ? std::make_shared<QueryResultVertexBuffer>(rsrc_mgr, render_mem_bytes_)
+             ? std::make_shared<QueryVertexBuffer>(rsrc_mgr, render_mem_bytes_)
              : nullptr);
 
     gpu_data->pboPoolUIntPtr =
@@ -186,15 +186,15 @@ void GlobalRenderContext::initCachesAndResources() {
     gpu_data->pboPoolIntPtr = std::make_unique<QueryIdMapPboPool<int>>(rsrc_mgr);
 
     gpu_data->vboBufferPoolPtr =
-        std::make_unique<QueryBufferPool<QueryResultVertexBuffer>>(rsrc_mgr);
+        std::make_unique<QueryBufferPool<QueryVertexBuffer>>(rsrc_mgr);
     gpu_data->iboBufferPoolPtr =
-        std::make_unique<QueryBufferPool<QueryResultIndexBuffer>>(rsrc_mgr);
+        std::make_unique<QueryBufferPool<QueryIndexBuffer>>(rsrc_mgr);
     gpu_data->ssboBufferPoolPtr =
-        std::make_unique<QueryBufferPool<QueryResultShaderStorageBuffer>>(rsrc_mgr);
+        std::make_unique<QueryBufferPool<QueryShaderStorageBuffer>>(rsrc_mgr);
     gpu_data->indiboBufferPoolPtr =
-        std::make_unique<QueryBufferPool<QueryResultIndirectIbo>>(rsrc_mgr);
+        std::make_unique<QueryBufferPool<QueryIndirectIbo>>(rsrc_mgr);
     gpu_data->indvboBufferPoolPtr =
-        std::make_unique<QueryBufferPool<QueryResultIndirectVbo>>(rsrc_mgr);
+        std::make_unique<QueryBufferPool<QueryIndirectVbo>>(rsrc_mgr);
 
     gpu_data->accumExtentsMaterialsPtr = std::make_unique<AccumExtentsMaterials>();
     auto& materials = *gpu_data->accumExtentsMaterialsPtr;

@@ -471,29 +471,29 @@ void BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(
                                          std::forward_as_tuple(item->getGpuId()),
                                          std::forward_as_tuple(*item));
 
-          auto queryResultVertexBufferShPtr = tmpDataPtrs->verts.lock();
-          if (queryResultVertexBufferShPtr) {
-            rtn.first->second.vbo = queryResultVertexBufferShPtr;
+          auto poly_vbo = tmpDataPtrs->verts.lock();
+          if (poly_vbo) {
+            rtn.first->second.vbo = poly_vbo;
           }
 
-          auto queryResultLineDrawStructShPtr = tmpDataPtrs->lineDrawStruct.lock();
-          if (queryResultLineDrawStructShPtr) {
-            rtn.first->second.ivbo_lines = queryResultLineDrawStructShPtr;
+          auto line_indirect_draw_vbo = tmpDataPtrs->lineDrawStruct.lock();
+          if (line_indirect_draw_vbo) {
+            rtn.first->second.ivbo_lines = line_indirect_draw_vbo;
           }
 
-          auto queryResultPolyDrawStructShPtr = tmpDataPtrs->polyDrawStruct.lock();
-          if (queryResultPolyDrawStructShPtr) {
-            rtn.first->second.ivbo_polys = queryResultPolyDrawStructShPtr;
+          auto poly_indirect_draw_vbo = tmpDataPtrs->polyDrawStruct.lock();
+          if (poly_indirect_draw_vbo) {
+            rtn.first->second.ivbo_polys = poly_indirect_draw_vbo;
           }
 
-          auto queryResultBoundsDrawStructShPtr = tmpDataPtrs->boundsDrawStruct.lock();
-          if (queryResultBoundsDrawStructShPtr) {
-            rtn.first->second.ivbo_bounds = queryResultBoundsDrawStructShPtr;
+          auto bounds_draw_indirect_vbo = tmpDataPtrs->boundsDrawStruct.lock();
+          if (bounds_draw_indirect_vbo) {
+            rtn.first->second.ivbo_bounds = bounds_draw_indirect_vbo;
           }
 
-          auto queryResultShaderStorageBufferShPtr = tmpDataPtrs->perRowData.lock();
-          if (queryResultShaderStorageBufferShPtr) {
-            rtn.first->second.ssbo = queryResultShaderStorageBufferShPtr;
+          auto poly_ssbo = tmpDataPtrs->perRowData.lock();
+          if (poly_ssbo) {
+            rtn.first->second.ssbo = poly_ssbo;
           }
 
           // also find the matching temp RowsAndPolysPerRenderGroup for this data table
@@ -599,10 +599,10 @@ QueryBufferWkPtr SqlQueryPolyDataTableCache::getAttributeDataBuffer(
   CHECK(_cachedVboQueryDataLayoutPtr);
   CHECK(_cachedSsboQueryDataLayoutPtr);
   if (itr->second.vbo &&
-      itr->second.vbo->hasAttribute(attrName, _cachedVboQueryDataLayoutPtr)) {
+      itr->second.vbo->hasAttribute(attrName, _cachedVboQueryDataLayoutPtr.get())) {
     return itr->second.vbo;
-  } else if (itr->second.ssbo &&
-             itr->second.ssbo->hasAttribute(attrName, _cachedSsboQueryDataLayoutPtr)) {
+  } else if (itr->second.ssbo && itr->second.ssbo->hasAttribute(
+                                     attrName, _cachedSsboQueryDataLayoutPtr.get())) {
     return itr->second.ssbo;
   } else {
     THROW_RUNTIME_EX("getAttributeDataBuffer(): attribute \"" + attrName +
@@ -622,10 +622,10 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableCache::getAttributeDataBu
     // be done in hasData()
     for (auto& itr : _perGpuData) {
       if (itr.second.vbo &&
-          itr.second.vbo->hasAttribute(attrName, _cachedVboQueryDataLayoutPtr)) {
+          itr.second.vbo->hasAttribute(attrName, _cachedVboQueryDataLayoutPtr.get())) {
         insertedItr = rtn.insert({itr.first, itr.second.vbo}).first;
-      } else if (itr.second.ssbo &&
-                 itr.second.ssbo->hasAttribute(attrName, _cachedSsboQueryDataLayoutPtr)) {
+      } else if (itr.second.ssbo && itr.second.ssbo->hasAttribute(
+                                        attrName, _cachedSsboQueryDataLayoutPtr.get())) {
         insertedItr = rtn.insert({itr.first, itr.second.ssbo}).first;
       } else {
         RUNTIME_EX_ASSERT(!itr.second.ssbo,
@@ -857,8 +857,7 @@ void SqlQueryPolyDataTableCache::updatePostQuery(
     itr->second.vbo->updatePostQuery(usedBytes);
 
     if (vertLayoutPtr) {
-      itr->second.vbo->setBufferLayout(
-          vertLayoutPtr->convertToBufferLayout(), usedBytes, 0);
+      itr->second.vbo->setQueryDataLayout(vertLayoutPtr, usedBytes, 0);
     }
   }
 
@@ -867,8 +866,7 @@ void SqlQueryPolyDataTableCache::updatePostQuery(
     itr->second.ssbo->updatePostQuery(usedBytes);
 
     if (ssboLayoutPtr) {
-      itr->second.ssbo->setBufferLayout(
-          ssboLayoutPtr->convertToSSBOLayout(), usedBytes, 0);
+      itr->second.ssbo->setQueryDataLayout(ssboLayoutPtr, usedBytes, 0);
     }
   }
 
@@ -985,9 +983,10 @@ QueryBufferWkPtr SqlQueryPolyDataTableJSON::getAttributeDataBuffer(
     const auto ssbolayout = getSsboQueryDataLayout();
     CHECK(vbolayout);
     CHECK(ssbolayout);
-    if (itr->second.vbo && itr->second.vbo->hasAttribute(attrName, vbolayout)) {
+    if (itr->second.vbo && itr->second.vbo->hasAttribute(attrName, vbolayout.get())) {
       return itr->second.vbo;
-    } else if (itr->second.ssbo && itr->second.ssbo->hasAttribute(attrName, ssbolayout)) {
+    } else if (itr->second.ssbo &&
+               itr->second.ssbo->hasAttribute(attrName, ssbolayout.get())) {
       return itr->second.ssbo;
     } else {
       THROW_RUNTIME_EX(
@@ -1018,10 +1017,10 @@ std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableJSON::getAttributeDataBuf
       CHECK(vbolayout);
       CHECK(ssbolayout);
       for (auto& itr : _perGpuData) {
-        if (itr.second.vbo && itr.second.vbo->hasAttribute(attrName, vbolayout)) {
+        if (itr.second.vbo && itr.second.vbo->hasAttribute(attrName, vbolayout.get())) {
           insertedItr = rtn.insert({itr.first, itr.second.vbo}).first;
         } else if (itr.second.ssbo &&
-                   itr.second.ssbo->hasAttribute(attrName, ssbolayout)) {
+                   itr.second.ssbo->hasAttribute(attrName, ssbolayout.get())) {
           insertedItr = rtn.insert({itr.first, itr.second.ssbo}).first;
         } else {
           RUNTIME_EX_ASSERT(

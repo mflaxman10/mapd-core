@@ -643,7 +643,7 @@ class PropBufferStateHandler {
 
       if (itr != vboProps.end()) {
         auto vboPtr = (*itr)->getVboPtr();
-        if (vboPtr && vboPtr->getType() == QueryBuffer::BufType::kQueryResultBuffer &&
+        if (vboPtr && dataPtr && dataPtr->getType() == QueryDataTableType::SQLQUERY &&
             vboPtr->hasAttribute(keyName, _vboLayout)) {
           key.initializeFromData(keyName, dataPtr);
           if (vboProps.insert(&key).second) {
@@ -910,7 +910,7 @@ void BaseMark::_bindKeyPropUniformAttributes(GfxDriver::Material& activeMaterial
     if (activeMaterial.hasUniformAttribute(invalidKeyAttrName)) {
       auto vboPtr = _key.getVboPtr();
       CHECK(vboPtr);
-      auto queryResultBuffer = dynamic_cast<QueryResultVertexBuffer*>(vboPtr.get());
+      auto queryResultBuffer = dynamic_cast<QueryVertexBuffer*>(vboPtr.get());
       if (queryResultBuffer) {
         auto queryDataLayoutPtr = queryResultBuffer->getQueryDataLayout();
         CHECK(queryDataLayoutPtr);

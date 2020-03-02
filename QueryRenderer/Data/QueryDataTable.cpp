@@ -142,7 +142,7 @@ QueryBufferWkPtr SqlQueryDataTableJSON::getAttributeDataBuffer(
   auto layout = getVboQueryDataLayout();
   CHECK(layout);
   RUNTIME_EX_ASSERT(
-      itr->second.vbo->hasAttribute(attrName, layout),
+      itr->second.vbo->hasAttribute(attrName, layout.get()),
       createJSONRefError("Attribute \"" + attrName + "\" does not exist in VBO."));
 
   return itr->second.vbo;
@@ -225,7 +225,7 @@ QueryDataLayoutShPtr SqlQueryDataTableJSON::getVboQueryDataLayout() const {
                     createJSONRefError("Cannot get query data layout. The data has no "
                                        "query results defined in the buffer."));
 
-  auto resultBuffer = dynamic_cast<QueryResultVertexBuffer*>(itr->second.vbo.get());
+  auto resultBuffer = dynamic_cast<QueryVertexBuffer*>(itr->second.vbo.get());
   CHECK(resultBuffer);
 
   return resultBuffer->getQueryDataLayout();

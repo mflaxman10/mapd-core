@@ -15,28 +15,50 @@ using namespace gl;  // note, we need to do this before importing from cudaGL.h
 
 namespace QueryRenderer {
 
-QueryBuffer::QueryBuffer(const BufType query_buffer_type)
-    : buffer_resource_(nullptr)
-    , query_buffer_type_(query_buffer_type)
+namespace {
+constexpr gfx::BufferAccessType default_access_type = gfx::BufferAccessType::kDeviceLocal;
+constexpr gfx::BufferAccessFreq default_access_freq = gfx::BufferAccessFreq::kDynamic;
+}  // namespace
+
+QueryBuffer::QueryBuffer(gfx::ResourceManager& resource_mgr,
+                         const gfx::BufferType buffer_type,
+                         const uint64_t num_bytes)
+    : resource_mgr_(resource_mgr)
+    , buffer_resource_(nullptr)
     , is_mapped_for_interop_(false)
-    ,
+    , used_bytes_(0)
 #ifdef HAVE_CUDA
-    used_bytes_(0)
     , mapped_interop_ptr_(0)
     , mapped_used_bytes_(0)
-    , cuda_resource_map_() {
-#else
-    used_bytes_(0){
 #endif  // HAVE_CUDA
+{
+  if (num_bytes > 0) {
+    buffer_resource_ =
+        resource_mgr_.createBuffer(buffer_type,
+                                   "QueryBuffer (" + to_string(buffer_type) + ")",
+                                   num_bytes,
+                                   default_access_type,
+                                   default_access_freq);
+  } else {
+    buffer_resource_ =
+        resource_mgr_.createBuffer(buffer_type,
+                                   "QueryBuffer (" + to_string(buffer_type) + ")",
+                                   default_access_type,
+                                   default_access_freq);
+  }
+
+#ifdef HAVE_CUDA
+  initCudaGraphicsResource();
+#endif
 }
 
 QueryBuffer::~QueryBuffer() {
-#if HAVE_CUDA
-  // all leaf classes should call _removeAllCudaResourceResources()
-  // in their destructors prior to destroying the buffer resource
-  CHECK(cuda_resource_map_.size() == 0);
-  CHECK(buffer_resource_ == nullptr);
+#ifdef HAVE_CUDA
+  removeAllCudaGraphicsResources();
 #endif
+  if (buffer_resource_) {
+    resource_mgr_.destroyBuffer(std::move(buffer_resource_));
+  }
 }
 
 int32_t QueryBuffer::getGpuId() const {
@@ -156,14 +178,11 @@ CudaHandle QueryBuffer::getCudaHandlePreQuery(const bool use_all_allocated_bytes
   // TODO(croot): make thread safe? There is already a mutex in the QueryRenderManager
   // class so it is essentially thread safe now, but perhaps that mutex should be here, or
   // an additional one here. Might improve thread performance.
-  CHECK(query_buffer_type_ == BufType::kQueryResultBuffer);
   return getCudaHandleForCudaUse(use_all_allocated_bytes);
 }
 #endif  // HAVE_CUDA
 
 void QueryBuffer::updatePostQuery(const uint64_t num_used_bytes) {
-  CHECK(query_buffer_type_ == BufType::kQueryResultBuffer);
-
   used_bytes_ = num_used_bytes;
 
 #ifdef HAVE_CUDA
@@ -178,17 +197,13 @@ void QueryBuffer::rebuild(const uint64_t num_bytes) {
   if (buffer_resource_) {
     if (num_bytes != buffer_resource_->getNumBytes()) {
 #ifdef HAVE_CUDA
-      if (query_buffer_type_ == BufType::kQueryResultBuffer) {
-        removeCudaGraphicsResource();
-      }
+      removeCudaGraphicsResource();
 #endif  // HAVE_CUDA
 
       buffer_resource_->rebuild(nullptr, num_bytes);
 
 #ifdef HAVE_CUDA
-      if (query_buffer_type_ == BufType::kQueryResultBuffer) {
-        initCudaGraphicsResource();
-      }
+      initCudaGraphicsResource();
 #endif  // HAVE_CUDA
     }
 
@@ -247,7 +262,7 @@ void QueryBuffer::removeCudaGraphicsResource() {
   CUcontext current_cuda_context;
   CUdevice cuda_context_device;
 
-  CHECK(query_buffer_type_ == BufType::kQueryResultBuffer && !is_mapped_for_interop_);
+  CHECK(!is_mapped_for_interop_);
 
   auto gpu_id = getGpuId();
   CHECK_RENDER_CUDA_ERRORS(cuCtxGetCurrent(&current_cuda_context), gpu_id);
@@ -313,8 +328,7 @@ void QueryBuffer::removeAllCudaGraphicsResources() {
           CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(current_cuda_context), gpu_id);
         }
       } else {
-        LOG(WARNING) << "QueryBuffer of type: " << query_buffer_type_
-                     << " has a gl resource of type: "
+        LOG(WARNING) << "QueryBuffer has a device resource of type: "
                      << buffer_resource_->getResourceType()
                      << " that is partially destroyed (unusable). There are "
                      << cuda_resource_map_.size()
@@ -388,384 +402,188 @@ void QueryBuffer::unmapCudaGraphicsResource(const CUgraphicsResource& cuda_gfx_r
 
 #endif  // HAVE_CUDA
 
-/**
- * QueryLayoutBuffer specialization for SSBOs
- */
-template <>
-void QueryLayoutBuffer<gfx::ShaderStorageBuffer, gfx::ShaderBlockLayout>::
-    setQueryDataLayout(const QueryDataLayoutShPtr& query_data_layout_ptr,
-                       const uint64_t used_bytes,
-                       const uint64_t offset_bytes) {
-  CHECK(query_data_layout_ptr && getType() == QueryBuffer::BufType::kQueryResultBuffer);
-  BaseQueryLayoutBuffer::setQueryDataLayout(query_data_layout_ptr);
-  setBufferLayout(query_data_layout_ptr->convertToSSBOLayout(), used_bytes, offset_bytes);
+uint64_t QueryLayoutBuffer::getNumUsedBytes(
+    const QueryDataLayoutShPtr& layout_ptr) const {
+  CHECK(buffer_resource_ && (!layout_ptr || layout_ptr->hasBeenConverted()));
+  return getGLResource()->getLayoutManager().getNumUsedBytes(
+      layout_ptr ? layout_ptr->getBufferLayout() : nullptr);
+}
+
+uint64_t QueryLayoutBuffer::getLayoutOffsetBytes(
+    const QueryDataLayoutShPtr& layout_ptr) const {
+  CHECK(buffer_resource_ && layout_ptr && layout_ptr->hasBeenConverted());
+  return getGLResource()
+      ->getLayoutManager()
+      .getBufferLayoutData(layout_ptr->getBufferLayout())
+      .second;
+}
+
+void QueryLayoutBuffer::reset() {
+  QueryBuffer::reset();
+  deleteAllQueryDataLayouts();
+}
+
+bool QueryLayoutBuffer::hasAttribute(const std::string& attr_name,
+                                     const QueryDataLayout* layout_ptr) const {
+  CHECK(buffer_resource_ && (!layout_ptr || layout_ptr->hasBeenConverted()));
+  return getGLResource()->getLayoutManager().hasAttribute(
+      attr_name, (layout_ptr ? layout_ptr->getBufferLayout() : nullptr));
+}
+
+bool QueryLayoutBuffer::hasBufferLayout(const QueryDataLayoutShPtr& layout_ptr) const {
+  CHECK(!layout_ptr || layout_ptr->hasBeenConverted());
+  return getGLResource()->getLayoutManager().hasBufferLayout(
+      (layout_ptr ? layout_ptr->getBufferLayout() : nullptr));
+}
+
+gfx::BufferAttrType QueryLayoutBuffer::getAttributeType(
+    const std::string& attr_name,
+    const QueryDataLayoutShPtr& layout_ptr) const {
+  CHECK(buffer_resource_ && (!layout_ptr || layout_ptr->hasBeenConverted()));
+  return getGLResource()->getLayoutManager().getAttributeType(
+      attr_name, (layout_ptr ? layout_ptr->getBufferLayout() : nullptr));
+}
+
+gfx::TypeGLSLShPtr QueryLayoutBuffer::getAttributeTypeGLSL(
+    const std::string& attr_name,
+    const QueryDataLayoutShPtr& layout_ptr) const {
+  CHECK(buffer_resource_ && (!layout_ptr || layout_ptr->hasBeenConverted()));
+  return getGLResource()->getLayoutManager().getAttributeTypeGLSL(
+      attr_name, (layout_ptr ? layout_ptr->getBufferLayout() : nullptr));
+}
+
+void QueryLayoutBuffer::setQueryDataLayout(
+    const QueryDataLayoutShPtr& query_data_layout_ptr,
+    const uint64_t used_bytes,
+    const uint64_t offset_bytes) {
+  CHECK(query_data_layout_ptr);
+
+  // TODO(croot): the runtime logic based on buffer type could be pushed down a level or
+  // two. For example, we could collapse QueryDataLayout::convertToBufferLayout &
+  // QueryDataLayout::convertToSSBOLayout into a single method that takes the intended
+  // cosumer buffer type as an argument and that could do the appropriate conversion on
+  // the fly instead of here.
+  gfx::BufferLayoutShPtr gfx_compatible_layout;
+  const auto buffer_type = buffer_resource_->getType();
+  if (buffer_type == gfx::BufferType::kVertexBuffer) {
+    gfx_compatible_layout = query_data_layout_ptr->convertToBufferLayout();
+  } else {
+    CHECK(buffer_type == gfx::BufferType::kShaderStorageBuffer ||
+          buffer_type == gfx::BufferType::kUniformBuffer)
+        << buffer_type;
+    gfx_compatible_layout = query_data_layout_ptr->convertToSSBOLayout();
+  }
+
+  uint64_t bytes_per_vertex = gfx_compatible_layout->getNumBytesPerItem();
+  RUNTIME_EX_ASSERT(used_bytes % bytes_per_vertex == 0,
+                    "QueryLayoutBuffer " + std::to_string(getGpuId()) +
+                        ": Buffer layout bytes-per-vertex " +
+                        std::to_string(bytes_per_vertex) +
+                        " does not align with the number of used bytes in the buffer: " +
+                        std::to_string(used_bytes) + ".");
+
+  CHECK(buffer_resource_);
+  getGLResource()->getLayoutManager().replaceBufferLayoutAtOffset(
+      gfx_compatible_layout, used_bytes, offset_bytes);
+  query_data_layout_ptr_ = query_data_layout_ptr;
+}
+
+void QueryLayoutBuffer::create(void* data,
+                               const uint64_t num_bytes,
+                               const gfx::BufferLayoutShPtr& layout_ptr) {
+  CHECK(buffer_resource_);
+  getGLResource()->createWithLayout(data, num_bytes, layout_ptr);
+  setUsedBytes(num_bytes);
+}
+
+void QueryLayoutBuffer::deleteAllQueryDataLayouts() {
+  query_data_layout_ptr_ = nullptr;
+  getGLResource()->getLayoutManager().deleteAllBufferLayouts();
+}
+
+QueryLayoutBuffer::QueryLayoutBuffer(gfx::ResourceManager& resource_mgr,
+                                     const gfx::BufferType buffer_type,
+                                     const uint64_t num_bytes)
+    : QueryBuffer(resource_mgr, buffer_type, num_bytes) {
+  // TODO(croot): is there a clever way we can enforce this at compile time?
+  CHECK(gfx::is_layout_compatible_buffer(buffer_type)) << buffer_type;
 }
 
 QueryVertexBuffer::QueryVertexBuffer(gfx::ResourceManager& resource_mgr,
-                                     const gfx::BufferAccessType access_type,
-                                     const gfx::BufferAccessFreq access_freq,
-                                     const QueryBuffer::BufType query_buffer_type)
-    : QueryLayoutBuffer<gfx::VertexBuffer>(query_buffer_type)
-    , resource_mgr_(resource_mgr) {
-  initBuffer(access_type, access_freq);
-}
+                                     const uint64_t num_bytes)
+    : QueryLayoutBuffer(resource_mgr, gfx::BufferType::kVertexBuffer, num_bytes) {}
 
-QueryVertexBuffer::QueryVertexBuffer(gfx::ResourceManager& resource_mgr,
-                                     const uint64_t num_bytes,
-                                     const gfx::BufferAccessType access_type,
-                                     const gfx::BufferAccessFreq access_freq,
-                                     const QueryBuffer::BufType query_buffer_type)
-    : QueryLayoutBuffer<gfx::VertexBuffer>(query_buffer_type)
-    , resource_mgr_(resource_mgr) {
-  initBuffer(access_type, access_freq, num_bytes);
-}
-
-QueryVertexBuffer::~QueryVertexBuffer() {
-  destroyBuffer();
-}
-
-void QueryVertexBuffer::initBuffer(const gfx::BufferAccessType access_type,
-                                   const gfx::BufferAccessFreq access_freq,
-                                   const uint64_t num_bytes) {
-  if (!buffer_resource_) {
-    if (num_bytes > 0) {
-      buffer_resource_ = resource_mgr_.createBuffer(gfx::BufferType::kVertexBuffer,
-                                                    "QueryVertexBuffer",
-                                                    num_bytes,
-                                                    access_type,
-                                                    access_freq);
-    } else {
-      buffer_resource_ = resource_mgr_.createBuffer(
-          gfx::BufferType::kVertexBuffer, "QueryVertexBuffer", access_type, access_freq);
-    }
-  }
-}
-
-void QueryVertexBuffer::destroyBuffer() {
-#ifdef HAVE_CUDA
-  removeAllCudaGraphicsResources();
-#endif
-  if (buffer_resource_) {
-    resource_mgr_.destroyBuffer(std::move(buffer_resource_));
-  }
-}
-
-QueryResultVertexBuffer::QueryResultVertexBuffer(gfx::ResourceManager& resource_mgr,
-                                                 const uint64_t num_bytes,
-                                                 const gfx::BufferAccessType access_type,
-                                                 const gfx::BufferAccessFreq access_freq)
-    : QueryVertexBuffer(resource_mgr,
-                        num_bytes,
-                        access_type,
-                        access_freq,
-                        QueryBuffer::BufType::kQueryResultBuffer) {
-#ifdef HAVE_CUDA
-  initCudaGraphicsResource();
-#endif
-}
-
-QueryResultVertexBuffer::~QueryResultVertexBuffer() {}
-
-QueryIndexBuffer::QueryIndexBuffer(gfx::ResourceManager& resource_mgr,
-                                   const uint64_t num_bytes,
-                                   const gfx::IndexBufferDataType dataquery_buffer_type_,
-                                   const gfx::BufferAccessType access_type,
-                                   const gfx::BufferAccessFreq access_freq,
-                                   const QueryBuffer::BufType query_buffer_type)
-    : QueryBuffer(query_buffer_type), resource_mgr_(resource_mgr) {
-  initBuffer(dataquery_buffer_type_, access_type, access_freq, num_bytes);
+uint32_t QueryVertexBuffer::numVertices(const QueryDataLayoutShPtr& layout_ptr) const {
+  auto* buffer_resource = getVertexBufferPtr();
+  CHECK(!layout_ptr || layout_ptr->hasBeenConverted());
+  return (buffer_resource ? buffer_resource->getLayoutManager().numItems(
+                                layout_ptr ? layout_ptr->getBufferLayout() : nullptr)
+                          : 0);
 }
 
 QueryIndexBuffer::QueryIndexBuffer(gfx::ResourceManager& resource_mgr,
-                                   const std::vector<uint16_t>& items,
-                                   const gfx::BufferAccessType access_type,
-                                   const gfx::BufferAccessFreq access_freq,
-                                   const QueryBuffer::BufType query_buffer_type)
-    : QueryBuffer(query_buffer_type), resource_mgr_(resource_mgr) {
-  buffer_resource_ = resource_mgr_.createIndexBuffer(
-      "QueryIndexBuffer (uint16_t)", items, access_type, access_freq);
-}
+                                   const uint64_t num_bytes)
+    : QueryBuffer(resource_mgr, gfx::BufferType::kIndexBuffer, num_bytes) {}
 
 QueryIndexBuffer::QueryIndexBuffer(gfx::ResourceManager& resource_mgr,
-                                   const std::vector<uint32_t>& items,
-                                   const gfx::BufferAccessType access_type,
-                                   const gfx::BufferAccessFreq access_freq,
-                                   const QueryBuffer::BufType query_buffer_type)
-    : QueryBuffer(query_buffer_type), resource_mgr_(resource_mgr) {
-  buffer_resource_ = resource_mgr_.createIndexBuffer(
-      "QueryIndexBuffer (uint32_t)", items, access_type, access_freq);
+                                   const std::vector<uint32_t>& items)
+    : QueryBuffer(resource_mgr,
+                  gfx::BufferType::kIndexBuffer,
+                  items.size() * sizeof(uint32_t)) {
+  CHECK(buffer_resource_);
+  CHECK_EQ(buffer_resource_->getType(), gfx::BufferType::kIndexBuffer);
+  auto* index_buffer = static_cast<gfx::IndexBuffer*>(buffer_resource_.get());
+  index_buffer->create(items);
 }
 
-QueryIndexBuffer::~QueryIndexBuffer() {
-  destroyBuffer();
+uint32_t QueryIndexBuffer::numItems() const {
+  auto* buffer_resource = getIndexBufferPtr();
+  return (buffer_resource ? buffer_resource->numItems() : 0);
 }
 
-void QueryIndexBuffer::initBuffer(const gfx::IndexBufferDataType dataquery_buffer_type_,
-                                  const gfx::BufferAccessType access_type,
-                                  const gfx::BufferAccessFreq access_freq,
-                                  const uint64_t num_bytes) {
-  if (!buffer_resource_) {
-    if (num_bytes > 0) {
-      buffer_resource_ = resource_mgr_.createIndexBuffer("QueryIndexBuffer (typed)",
-                                                         num_bytes,
-                                                         dataquery_buffer_type_,
-                                                         access_type,
-                                                         access_freq);
-    } else {
-      buffer_resource_ = resource_mgr_.createIndexBuffer(
-          "QueryIndexBuffer (typed)", dataquery_buffer_type_, access_type, access_freq);
-    }
-  }
-}
-
-void QueryIndexBuffer::destroyBuffer() {
-#ifdef HAVE_CUDA
-  removeAllCudaGraphicsResources();
-#endif
-  if (buffer_resource_) {
-    resource_mgr_.destroyBuffer(std::move(buffer_resource_));
-  }
-}
-
-QueryResultIndexBuffer::QueryResultIndexBuffer(gfx::ResourceManager& resource_mgr,
-                                               const uint64_t num_bytes,
-                                               const gfx::IndexBufferDataType data_type,
-                                               const gfx::BufferAccessType access_type,
-                                               const gfx::BufferAccessFreq access_freq)
-    : QueryIndexBuffer(resource_mgr,
-                       num_bytes,
-                       data_type,
-                       access_type,
-                       access_freq,
-                       QueryBuffer::BufType::kQueryResultBuffer) {
-#ifdef HAVE_CUDA
-  initCudaGraphicsResource();
-#endif
-}
-
-QueryResultIndexBuffer::~QueryResultIndexBuffer() {}
-
-QueryShaderStorageBuffer::QueryShaderStorageBuffer(
-    gfx::ResourceManager& resource_mgr,
-    const gfx::BufferAccessType access_type,
-    const gfx::BufferAccessFreq access_freq,
-    const QueryBuffer::BufType query_buffer_type)
-    : QueryLayoutBuffer<gfx::ShaderStorageBuffer, gfx::ShaderBlockLayout>(
-          query_buffer_type)
-    , resource_mgr_(resource_mgr) {
-  initBuffer(access_type, access_freq);
-}
-
-QueryShaderStorageBuffer::QueryShaderStorageBuffer(
-    gfx::ResourceManager& resource_mgr,
-    const uint64_t num_bytes,
-    const gfx::BufferAccessType access_type,
-    const gfx::BufferAccessFreq access_freq,
-    const QueryBuffer::BufType query_buffer_type)
-    : QueryLayoutBuffer<gfx::ShaderStorageBuffer, gfx::ShaderBlockLayout>(
-          query_buffer_type)
-    , resource_mgr_(resource_mgr) {
-  initBuffer(access_type, access_freq, num_bytes);
-}
-
-QueryShaderStorageBuffer::~QueryShaderStorageBuffer() {
-  destroyBuffer();
-}
-
-void QueryShaderStorageBuffer::initBuffer(const gfx::BufferAccessType access_type,
-                                          const gfx::BufferAccessFreq access_freq,
-                                          const uint64_t num_bytes) {
-  if (!buffer_resource_) {
-    if (num_bytes > 0) {
-      buffer_resource_ = resource_mgr_.createBuffer(gfx::BufferType::kShaderStorageBuffer,
-                                                    "Query SSBO",
-                                                    num_bytes,
-                                                    access_type,
-                                                    access_freq);
-    } else {
-      buffer_resource_ = resource_mgr_.createBuffer(
-          gfx::BufferType::kShaderStorageBuffer, "Query SSBO", access_type, access_freq);
-    }
-  }
-}
-
-void QueryShaderStorageBuffer::destroyBuffer() {
-#ifdef HAVE_CUDA
-  removeAllCudaGraphicsResources();
-#endif
-  if (buffer_resource_) {
-    resource_mgr_.destroyBuffer(std::move(buffer_resource_));
-  }
-}
-
-QueryResultShaderStorageBuffer::QueryResultShaderStorageBuffer(
-    gfx::ResourceManager& resource_mgr,
-    const uint64_t num_bytes,
-    const gfx::BufferAccessType access_type,
-    const gfx::BufferAccessFreq access_freq)
-    : QueryShaderStorageBuffer(resource_mgr,
-                               num_bytes,
-                               access_type,
-                               access_freq,
-                               QueryBuffer::BufType::kQueryResultBuffer) {
-#ifdef HAVE_CUDA
-  initCudaGraphicsResource();
-#endif
-}
-
-QueryResultShaderStorageBuffer::~QueryResultShaderStorageBuffer() {}
+QueryShaderStorageBuffer::QueryShaderStorageBuffer(gfx::ResourceManager& resource_mgr,
+                                                   const uint64_t num_bytes)
+    : QueryLayoutBuffer(resource_mgr, gfx::BufferType::kShaderStorageBuffer, num_bytes) {}
 
 QueryIndirectVbo::QueryIndirectVbo(gfx::ResourceManager& resource_mgr,
-                                   const uint64_t num_bytes,
-                                   const gfx::BufferAccessType access_type,
-                                   const gfx::BufferAccessFreq access_freq,
-                                   const QueryBuffer::BufType query_buffer_type)
-    : QueryBuffer(query_buffer_type), resource_mgr_(resource_mgr) {
-  initBuffer(access_type, access_freq, num_bytes);
-}
+                                   const uint64_t num_bytes)
+    : QueryBuffer(resource_mgr, gfx::BufferType::kIndirectDrawVertexBuffer, num_bytes) {}
 
 QueryIndirectVbo::QueryIndirectVbo(gfx::ResourceManager& resource_mgr,
-                                   const std::vector<gfx::IndirectDrawVertexData>& items,
-                                   const gfx::BufferAccessType access_type,
-                                   const gfx::BufferAccessFreq access_freq,
-                                   const QueryBuffer::BufType query_buffer_type)
-    : QueryBuffer(query_buffer_type), resource_mgr_(resource_mgr) {
-  buffer_resource_ = resource_mgr_.createIndirectDrawVertexBuffer(
-      "QueryIndirectVbo (items)", items, access_type, access_freq);
+                                   const std::vector<gfx::IndirectDrawVertexData>& items)
+    : QueryBuffer(resource_mgr,
+                  gfx::BufferType::kIndirectDrawVertexBuffer,
+                  items.size() * sizeof(gfx::IndirectDrawVertexData)) {
+  CHECK(buffer_resource_);
+  CHECK_EQ(buffer_resource_->getType(), gfx::BufferType::kIndirectDrawVertexBuffer);
+  auto* indirect_vbo =
+      static_cast<gfx::IndirectDrawVertexBuffer*>(buffer_resource_.get());
+  indirect_vbo->create(items);
 }
 
-QueryIndirectVbo::~QueryIndirectVbo() {
-  destroyBuffer();
-}
-
-void QueryIndirectVbo::initBuffer(const gfx::BufferAccessType access_type,
-                                  const gfx::BufferAccessFreq access_freq,
-                                  const uint64_t num_bytes) {
-  if (!buffer_resource_) {
-    if (num_bytes > 0) {
-      buffer_resource_ =
-          resource_mgr_.createBuffer(gfx::BufferType::kIndirectDrawVertexBuffer,
-                                     "QueryIndirectVbo",
-                                     num_bytes,
-                                     access_type,
-                                     access_freq);
-    } else {
-      buffer_resource_ =
-          resource_mgr_.createBuffer(gfx::BufferType::kIndirectDrawVertexBuffer,
-                                     "QueryIndirectVbo",
-                                     access_type,
-                                     access_freq);
-    }
-  }
-}
-
-void QueryIndirectVbo::destroyBuffer() {
-#ifdef HAVE_CUDA
-  removeAllCudaGraphicsResources();
-#endif
-  if (buffer_resource_) {
-    resource_mgr_.destroyBuffer(std::move(buffer_resource_));
-  }
-}
-
-QueryResultIndirectVbo::QueryResultIndirectVbo(gfx::ResourceManager& resource_mgr,
-                                               const uint64_t num_bytes,
-                                               const gfx::BufferAccessType access_type,
-                                               const gfx::BufferAccessFreq access_freq)
-    : QueryIndirectVbo(resource_mgr,
-                       num_bytes,
-                       access_type,
-                       access_freq,
-                       QueryBuffer::BufType::kQueryResultBuffer) {
-#ifdef HAVE_CUDA
-  initCudaGraphicsResource();
-#endif
-}
-
-QueryResultIndirectVbo::~QueryResultIndirectVbo() {}
-
-QueryIndirectIbo::QueryIndirectIbo(gfx::ResourceManager& resource_mgr,
-                                   const uint64_t num_bytes,
-                                   const gfx::BufferAccessType access_type,
-                                   const gfx::BufferAccessFreq access_freq,
-                                   const QueryBuffer::BufType query_buffer_type)
-    : QueryBuffer(query_buffer_type), resource_mgr_(resource_mgr) {
-  initBuffer(access_type, access_freq, num_bytes);
+uint32_t QueryIndirectVbo::numItems() const {
+  auto* buffer_resource = getIndirectVboPtr();
+  return (buffer_resource ? buffer_resource->numItems() : 0);
 }
 
 QueryIndirectIbo::QueryIndirectIbo(gfx::ResourceManager& resource_mgr,
-                                   const std::vector<gfx::IndirectDrawIndexData>& items,
-                                   const gfx::BufferAccessType access_type,
-                                   const gfx::BufferAccessFreq access_freq,
-                                   const QueryBuffer::BufType query_buffer_type)
-    : QueryBuffer(query_buffer_type), resource_mgr_(resource_mgr) {
-  buffer_resource_ = resource_mgr_.createIndirectDrawIndexBuffer(
-      "QueryIndirectIbo (items)", items, access_type, access_freq);
+                                   const uint64_t num_bytes)
+    : QueryBuffer(resource_mgr, gfx::BufferType::kIndirectDrawIndexBuffer, num_bytes) {}
+
+QueryIndirectIbo::QueryIndirectIbo(gfx::ResourceManager& resource_mgr,
+                                   const std::vector<gfx::IndirectDrawIndexData>& items)
+    : QueryBuffer(resource_mgr,
+                  gfx::BufferType::kIndirectDrawIndexBuffer,
+                  items.size() * sizeof(gfx::IndirectDrawIndexData)) {
+  CHECK(buffer_resource_);
+  CHECK_EQ(buffer_resource_->getType(), gfx::BufferType::kIndirectDrawIndexBuffer);
+  auto* indirect_ibo = static_cast<gfx::IndirectDrawIndexBuffer*>(buffer_resource_.get());
+  indirect_ibo->create(items);
 }
 
-QueryIndirectIbo::~QueryIndirectIbo() {
-  destroyBuffer();
-}
-
-void QueryIndirectIbo::initBuffer(const gfx::BufferAccessType access_type,
-                                  const gfx::BufferAccessFreq access_freq,
-                                  const uint64_t num_bytes) {
-  if (!buffer_resource_) {
-    if (num_bytes > 0) {
-      buffer_resource_ =
-          resource_mgr_.createBuffer(gfx::BufferType::kIndirectDrawIndexBuffer,
-                                     "QueryIndirectIbo",
-                                     num_bytes,
-                                     access_type,
-                                     access_freq);
-    } else {
-      buffer_resource_ =
-          resource_mgr_.createBuffer(gfx::BufferType::kIndirectDrawIndexBuffer,
-                                     "QueryIndirectIbo",
-                                     access_type,
-                                     access_freq);
-    }
-  }
-}
-
-void QueryIndirectIbo::destroyBuffer() {
-#ifdef HAVE_CUDA
-  removeAllCudaGraphicsResources();
-#endif
-  if (buffer_resource_) {
-    resource_mgr_.destroyBuffer(std::move(buffer_resource_));
-  }
-}
-
-QueryResultIndirectIbo::QueryResultIndirectIbo(gfx::ResourceManager& resource_mgr,
-                                               const uint64_t num_bytes,
-                                               const gfx::BufferAccessType access_type,
-                                               const gfx::BufferAccessFreq access_freq)
-    : QueryIndirectIbo(resource_mgr,
-                       num_bytes,
-                       access_type,
-                       access_freq,
-                       QueryBuffer::BufType::kQueryResultBuffer) {
-#ifdef HAVE_CUDA
-  initCudaGraphicsResource();
-#endif
-}
-
-QueryResultIndirectIbo::~QueryResultIndirectIbo() {}
-
-std::string to_string(const QueryBuffer::BufType value) {
-  switch (value) {
-    case QueryBuffer::BufType::kQueryBuffer:
-      return "kQueryBuffer";
-    case QueryBuffer::BufType::kQueryResultBuffer:
-      return "kQueryResultBuffer";
-  }
-  return "";
-}
-
-std::ostream& operator<<(std::ostream& os, const QueryBuffer::BufType value) {
-  os << to_string(value);
-  return os;
+uint32_t QueryIndirectIbo::numItems() const {
+  auto* buffer_resource = getIndirectIboPtr();
+  return (buffer_resource ? buffer_resource->numItems() : 0);
 }
 
 }  // namespace QueryRenderer

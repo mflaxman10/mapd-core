@@ -37,17 +37,23 @@ std::string getGLErrorStr(const GLenum err) {
   return "";
 }
 
+#ifndef NDEBUG
+GLErrorGuard::~GLErrorGuard() noexcept(false) {
+  gfx::GL::checkGLError(cmd_, file_, line_);
+}
+#endif  // #ifndef NDEBUG
+
 std::string getGLErrorStr() {
   return getGLErrorStr(glGetError());
 }
 
-void checkGLError(const char* cmd, const char* file, int line) {
+void checkGLError(std::string_view cmd, std::string_view file, int line) {
   const GLenum err = glGetError();
   if (err != GL_NO_ERROR) {
     std::string errStr = getGLErrorStr(err);
     if (err != GL_OUT_OF_MEMORY) {
-      THROW_RUNTIME_EX(std::string(cmd) + ": Error " + errStr + " - " + file + ":" +
-                       std::to_string(line));
+      THROW_RUNTIME_EX(std::string(cmd) + ": Error " + errStr + " - " +
+                       std::string(file) + ":" + std::to_string(line));
     } else {
       LOG(ERROR) << errStr << " OpenGL error - " << cmd << ": " << file << ":" << line;
       throw ::gfx::OutOfGpuMemoryError(errStr + " OpenGL error");

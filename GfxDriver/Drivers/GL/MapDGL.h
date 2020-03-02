@@ -14,17 +14,30 @@ namespace GL {
 
 std::string getGLErrorStr();
 std::string getGLErrorStr(const gl::GLenum err);
-void checkGLError(const char* cmd, const char* file, int line);
+void checkGLError(std::string_view cmd, std::string_view file, int line);
 void checkGLMemError(const char* file, int line);
 
 #ifndef NDEBUG
-#define MAPD_CHECK_GL_ERROR(cmd)                                          \
-  ([&]() {                                                                \
-    struct MAPD_GL_ERR {                                                  \
-      ~MAPD_GL_ERR() { gfx::GL::checkGLError(#cmd, __FILE__, __LINE__); } \
-    } MAPD_GL_ERR_INST;                                                   \
-    (void)MAPD_GL_ERR_INST;                                               \
-    return cmd;                                                           \
+// When going out of scope, checks for GL errors and throws an exception
+class GLErrorGuard {
+ public:
+  explicit constexpr GLErrorGuard(std::string_view cmd,
+                                  std::string_view file,
+                                  int line) noexcept
+      : cmd_{cmd}, file_{file}, line_{line} {}
+  GLErrorGuard() = delete;
+  ~GLErrorGuard() noexcept(false);
+
+ private:
+  std::string_view cmd_;
+  std::string_view file_;
+  int line_;
+};
+
+#define MAPD_CHECK_GL_ERROR(cmd)                                 \
+  ([&]() {                                                       \
+    gfx::GL::GLErrorGuard error_guard(#cmd, __FILE__, __LINE__); \
+    return cmd;                                                  \
   }())
 #else
 #define MAPD_CHECK_GL_ERROR(cmd) (cmd)

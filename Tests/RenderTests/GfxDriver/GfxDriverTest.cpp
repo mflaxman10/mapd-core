@@ -171,9 +171,7 @@ TEST_F(OpenGLContextTest, OpenGLContextGLEnableTest) {
   DeviceContext::ContextGuard ctx_guard(glcontext);
 
   // Test invalid enum
-  // This kills the test instance but shouldn't. This either needs to be fixed or
-  // converted to a death test
-  // EXPECT_ANY_THROW(glcontext->setEnabled(gl::GL_BYTE, true));
+  EXPECT_ANY_THROW(glcontext->setEnabled(gl::GL_BYTE, true));
 
   // Test values actually stick
   for (auto gl_enum : gl_enable_flag_enum_values) {

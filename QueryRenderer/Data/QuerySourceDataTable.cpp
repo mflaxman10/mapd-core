@@ -39,14 +39,14 @@ std::set<std::string> QuerySourceDataTable::getAllAttrNames() const {
   return {};
 }
 
-QueryBufferWkPtr QuerySourceDataTable::getAttributeDataBuffer(
+QueryLayoutBufferWkPtr QuerySourceDataTable::getAttributeDataBuffer(
     const GpuId& gpuId,
     const std::string& attrName) {
   CHECK(false) << "to be implemented";
-  return QueryBufferWkPtr();
+  return QueryLayoutBufferWkPtr();
 }
 
-std::map<GpuId, QueryBufferWkPtr> QuerySourceDataTable::getAttributeDataBuffers(
+std::map<GpuId, QueryLayoutBufferWkPtr> QuerySourceDataTable::getAttributeDataBuffers(
     const std::string& attrName) {
   CHECK(false) << "to be implemented";
   return {};

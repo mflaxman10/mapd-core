@@ -587,7 +587,7 @@ std::set<std::string> SqlQueryPolyDataTableCache::getAllAttrNames() const {
   return rtn;
 }
 
-QueryBufferWkPtr SqlQueryPolyDataTableCache::getAttributeDataBuffer(
+QueryLayoutBufferWkPtr SqlQueryPolyDataTableCache::getAttributeDataBuffer(
     const GpuId& gpuId,
     const std::string& attrName) {
   auto itr = _perGpuData.find(gpuId);
@@ -609,13 +609,13 @@ QueryBufferWkPtr SqlQueryPolyDataTableCache::getAttributeDataBuffer(
                      "\" does not exist.");
   }
 
-  return QueryBufferWkPtr();
+  return QueryLayoutBufferWkPtr();
 }
 
-std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableCache::getAttributeDataBuffers(
-    const std::string& attrName) {
-  std::map<GpuId, QueryBufferWkPtr> rtn;
-  std::map<GpuId, QueryBufferWkPtr>::iterator insertedItr;
+std::map<GpuId, QueryLayoutBufferWkPtr>
+SqlQueryPolyDataTableCache::getAttributeDataBuffers(const std::string& attrName) {
+  std::map<GpuId, QueryLayoutBufferWkPtr> rtn;
+  std::map<GpuId, QueryLayoutBufferWkPtr>::iterator insertedItr;
 
   if (hasData()) {
     // Note: not checking that the data layout ptrs exist here because that would already
@@ -970,7 +970,7 @@ std::set<std::string> SqlQueryPolyDataTableJSON::getAllAttrNames() const {
   return _sqlCache->getAllAttrNames();
 }
 
-QueryBufferWkPtr SqlQueryPolyDataTableJSON::getAttributeDataBuffer(
+QueryLayoutBufferWkPtr SqlQueryPolyDataTableJSON::getAttributeDataBuffer(
     const GpuId& gpuId,
     const std::string& attrName) {
   if (_usesTmpBuffers || _ctx.isLeafRender()) {
@@ -992,7 +992,7 @@ QueryBufferWkPtr SqlQueryPolyDataTableJSON::getAttributeDataBuffer(
       THROW_RUNTIME_EX(
           createJSONRefError("Attribute \"" + attrName + "\" does not exist."));
     }
-    return QueryBufferWkPtr();
+    return QueryLayoutBufferWkPtr();
   }
   RUNTIME_EX_ASSERT(_sqlCache,
                     "Cannot get attribute data buffer for attr \"" + attrName +
@@ -1004,11 +1004,11 @@ QueryBufferWkPtr SqlQueryPolyDataTableJSON::getAttributeDataBuffer(
   return _sqlCache->getAttributeDataBuffer(gpuId, attrName);
 }
 
-std::map<GpuId, QueryBufferWkPtr> SqlQueryPolyDataTableJSON::getAttributeDataBuffers(
-    const std::string& attrName) {
+std::map<GpuId, QueryLayoutBufferWkPtr>
+SqlQueryPolyDataTableJSON::getAttributeDataBuffers(const std::string& attrName) {
   if (_usesTmpBuffers || _ctx.isLeafRender()) {
-    std::map<GpuId, QueryBufferWkPtr> rtn;
-    std::map<GpuId, QueryBufferWkPtr>::iterator insertedItr;
+    std::map<GpuId, QueryLayoutBufferWkPtr> rtn;
+    std::map<GpuId, QueryLayoutBufferWkPtr>::iterator insertedItr;
     if (hasData()) {
       // Note: not checking that the data layout ptrs exist here because that would
       // already be done in hasData()
@@ -2087,8 +2087,9 @@ std::set<std::string> PolyDataTable::getAllAttrNames() const {
   return rtn;
 }
 
-QueryBufferWkPtr PolyDataTable::getAttributeDataBuffer(const GpuId& gpuId,
-                                                       const std::string& attrName) {
+QueryLayoutBufferWkPtr PolyDataTable::getAttributeDataBuffer(
+    const GpuId& gpuId,
+    const std::string& attrName) {
   auto itr = _perGpuData.find(gpuId);
 
   RUNTIME_EX_ASSERT(
@@ -2107,13 +2108,13 @@ QueryBufferWkPtr PolyDataTable::getAttributeDataBuffer(const GpuId& gpuId,
                                         "\". Attribute does not exist."));
   }
 
-  return QueryBufferWkPtr();
+  return QueryLayoutBufferWkPtr();
 }
 
-std::map<GpuId, QueryBufferWkPtr> PolyDataTable::getAttributeDataBuffers(
+std::map<GpuId, QueryLayoutBufferWkPtr> PolyDataTable::getAttributeDataBuffers(
     const std::string& attrName) {
-  std::map<GpuId, QueryBufferWkPtr> rtn;
-  std::map<GpuId, QueryBufferWkPtr>::iterator insertedItr;
+  std::map<GpuId, QueryLayoutBufferWkPtr> rtn;
+  std::map<GpuId, QueryLayoutBufferWkPtr>::iterator insertedItr;
   std::pair<BufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> vboData;
 
   for (auto& itr : _perGpuData) {

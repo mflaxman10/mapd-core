@@ -393,7 +393,7 @@ bool BaseRenderProperty::initGpuResources(const QueryRendererContext& ctx,
       auto& gpuData = rtn.first->second;
       if (_dataPtr) {
         if (_dataPtr->hasAttribute(_vboAttrName)) {
-          QueryBufferShPtr bufferPtr =
+          QueryLayoutBufferShPtr bufferPtr =
               _dataPtr->getAttributeDataBuffer(gpuId, _vboAttrName).lock();
           switch (bufferPtr->getResourceType()) {
             case ::GfxDriver::ResourceType::kVertexBuffer:
@@ -453,7 +453,7 @@ std::string BaseRenderProperty::_printInfo() const {
 }
 
 std::set<GpuId> BaseRenderProperty::_initUnusedGpus(
-    const std::map<GpuId, QueryBufferWkPtr>& bufferMap) {
+    const std::map<GpuId, QueryLayoutBufferWkPtr>& bufferMap) {
   std::set<GpuId> usedGpus;
   std::set<GpuId> unusedGpus;
   for (const auto& kv : _perGpuData) {
@@ -475,7 +475,7 @@ std::set<GpuId> BaseRenderProperty::_initUnusedGpus(const std::set<GpuId>& usedG
 }
 
 bool BaseRenderProperty::_initBuffers(
-    const std::map<GpuId, QueryBufferWkPtr>& bufferMap) {
+    const std::map<GpuId, QueryLayoutBufferWkPtr>& bufferMap) {
   std::set<GpuId> usedGpus;
   for (auto itr : bufferMap) {
     usedGpus.insert(itr.first);

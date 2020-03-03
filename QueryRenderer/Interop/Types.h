@@ -8,11 +8,9 @@
 namespace QueryRenderer {
 
 class QueryBuffer;
-using QueryBufferShPtr = std::shared_ptr<QueryBuffer>;
-using QueryBufferWkPtr = std::weak_ptr<QueryBuffer>;
-
 class QueryLayoutBuffer;
 using QueryLayoutBufferShPtr = std::shared_ptr<QueryLayoutBuffer>;
+using QueryLayoutBufferWkPtr = std::weak_ptr<QueryLayoutBuffer>;
 
 class QueryVertexBuffer;
 using QueryVertexBufferShPtr = std::shared_ptr<QueryVertexBuffer>;

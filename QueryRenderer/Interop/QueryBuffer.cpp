@@ -66,13 +66,6 @@ int32_t QueryBuffer::getGpuId() const {
   return buffer_resource_->getDeviceContext().getGpuId();
 }
 
-std::string QueryBuffer::printInfo() const {
-  return "num bytes: " + std::to_string(getNumBytes()) +
-         ", num used bytes: " + std::to_string(getNumUsedBytes()) + ", resource id: " +
-         (buffer_resource_ ? std::to_string(buffer_resource_->getResourceHandle())
-                           : "undefined");
-}
-
 #ifdef HAVE_CUDA
 namespace {
 constexpr uint64_t max_buffer_size() {
@@ -212,7 +205,9 @@ void QueryBuffer::rebuild(const uint64_t num_bytes) {
 }
 
 QueryBuffer::operator std::string() const {
-  return "QueryBuffer(" + printInfo() + ")";
+  return "QueryBuffer(num bytes: " + std::to_string(getNumBytes()) +
+         ", num used bytes: " + std::to_string(getNumUsedBytes()) +
+         ", resource : " + gfx::to_string(buffer_resource_->getResourceType()) + ")";
 }
 
 #ifdef HAVE_CUDA
@@ -404,51 +399,51 @@ void QueryBuffer::unmapCudaGraphicsResource(const CUgraphicsResource& cuda_gfx_r
 
 uint64_t QueryLayoutBuffer::getNumUsedBytes(
     const QueryDataLayoutShPtr& layout_ptr) const {
-  CHECK(buffer_resource_ && (!layout_ptr || layout_ptr->hasBeenConverted()));
-  return getGLResource()->getLayoutManager().getNumUsedBytes(
+  CHECK(!layout_ptr || layout_ptr->hasBeenConverted());
+  return getGfxLayoutBuffer()->getLayoutManager().getNumUsedBytes(
       layout_ptr ? layout_ptr->getBufferLayout() : nullptr);
 }
 
 uint64_t QueryLayoutBuffer::getLayoutOffsetBytes(
     const QueryDataLayoutShPtr& layout_ptr) const {
-  CHECK(buffer_resource_ && layout_ptr && layout_ptr->hasBeenConverted());
-  return getGLResource()
+  CHECK(layout_ptr && layout_ptr->hasBeenConverted());
+  return getGfxLayoutBuffer()
       ->getLayoutManager()
       .getBufferLayoutData(layout_ptr->getBufferLayout())
       .second;
 }
 
 void QueryLayoutBuffer::reset() {
-  QueryBuffer::reset();
+  src_interop_buffer_.reset();
   deleteAllQueryDataLayouts();
 }
 
 bool QueryLayoutBuffer::hasAttribute(const std::string& attr_name,
                                      const QueryDataLayout* layout_ptr) const {
-  CHECK(buffer_resource_ && (!layout_ptr || layout_ptr->hasBeenConverted()));
-  return getGLResource()->getLayoutManager().hasAttribute(
+  CHECK(!layout_ptr || layout_ptr->hasBeenConverted());
+  return getGfxLayoutBuffer()->getLayoutManager().hasAttribute(
       attr_name, (layout_ptr ? layout_ptr->getBufferLayout() : nullptr));
 }
 
 bool QueryLayoutBuffer::hasBufferLayout(const QueryDataLayoutShPtr& layout_ptr) const {
   CHECK(!layout_ptr || layout_ptr->hasBeenConverted());
-  return getGLResource()->getLayoutManager().hasBufferLayout(
+  return getGfxLayoutBuffer()->getLayoutManager().hasBufferLayout(
       (layout_ptr ? layout_ptr->getBufferLayout() : nullptr));
 }
 
 gfx::BufferAttrType QueryLayoutBuffer::getAttributeType(
     const std::string& attr_name,
     const QueryDataLayoutShPtr& layout_ptr) const {
-  CHECK(buffer_resource_ && (!layout_ptr || layout_ptr->hasBeenConverted()));
-  return getGLResource()->getLayoutManager().getAttributeType(
+  CHECK(!layout_ptr || layout_ptr->hasBeenConverted());
+  return getGfxLayoutBuffer()->getLayoutManager().getAttributeType(
       attr_name, (layout_ptr ? layout_ptr->getBufferLayout() : nullptr));
 }
 
 gfx::TypeGLSLShPtr QueryLayoutBuffer::getAttributeTypeGLSL(
     const std::string& attr_name,
     const QueryDataLayoutShPtr& layout_ptr) const {
-  CHECK(buffer_resource_ && (!layout_ptr || layout_ptr->hasBeenConverted()));
-  return getGLResource()->getLayoutManager().getAttributeTypeGLSL(
+  CHECK(!layout_ptr || layout_ptr->hasBeenConverted());
+  return getGfxLayoutBuffer()->getLayoutManager().getAttributeTypeGLSL(
       attr_name, (layout_ptr ? layout_ptr->getBufferLayout() : nullptr));
 }
 
@@ -464,7 +459,7 @@ void QueryLayoutBuffer::setQueryDataLayout(
   // cosumer buffer type as an argument and that could do the appropriate conversion on
   // the fly instead of here.
   gfx::BufferLayoutShPtr gfx_compatible_layout;
-  const auto buffer_type = buffer_resource_->getType();
+  const auto buffer_type = getBufferWrapper()->getType();
   if (buffer_type == gfx::BufferType::kVertexBuffer) {
     gfx_compatible_layout = query_data_layout_ptr->convertToBufferLayout();
   } else {
@@ -475,15 +470,14 @@ void QueryLayoutBuffer::setQueryDataLayout(
   }
 
   uint64_t bytes_per_vertex = gfx_compatible_layout->getNumBytesPerItem();
-  RUNTIME_EX_ASSERT(used_bytes % bytes_per_vertex == 0,
-                    "QueryLayoutBuffer " + std::to_string(getGpuId()) +
-                        ": Buffer layout bytes-per-vertex " +
-                        std::to_string(bytes_per_vertex) +
-                        " does not align with the number of used bytes in the buffer: " +
-                        std::to_string(used_bytes) + ".");
+  RUNTIME_EX_ASSERT(
+      used_bytes % bytes_per_vertex == 0,
+      "QueryLayoutBuffer " + std::to_string(src_interop_buffer_.getGpuId()) +
+          ": Buffer layout bytes-per-vertex " + std::to_string(bytes_per_vertex) +
+          " does not align with the number of used bytes in the buffer: " +
+          std::to_string(used_bytes) + ".");
 
-  CHECK(buffer_resource_);
-  getGLResource()->getLayoutManager().replaceBufferLayoutAtOffset(
+  getGfxLayoutBuffer()->getLayoutManager().replaceBufferLayoutAtOffset(
       gfx_compatible_layout, used_bytes, offset_bytes);
   query_data_layout_ptr_ = query_data_layout_ptr;
 }
@@ -491,27 +485,21 @@ void QueryLayoutBuffer::setQueryDataLayout(
 void QueryLayoutBuffer::create(void* data,
                                const uint64_t num_bytes,
                                const gfx::BufferLayoutShPtr& layout_ptr) {
-  CHECK(buffer_resource_);
-  getGLResource()->createWithLayout(data, num_bytes, layout_ptr);
-  setUsedBytes(num_bytes);
+  getGfxLayoutBuffer()->createWithLayout(data, num_bytes, layout_ptr);
+  src_interop_buffer_.setUsedBytes(num_bytes);
 }
 
 void QueryLayoutBuffer::deleteAllQueryDataLayouts() {
   query_data_layout_ptr_ = nullptr;
-  getGLResource()->getLayoutManager().deleteAllBufferLayouts();
-}
-
-QueryLayoutBuffer::QueryLayoutBuffer(gfx::ResourceManager& resource_mgr,
-                                     const gfx::BufferType buffer_type,
-                                     const uint64_t num_bytes)
-    : QueryBuffer(resource_mgr, buffer_type, num_bytes) {
-  // TODO(croot): is there a clever way we can enforce this at compile time?
-  CHECK(gfx::is_layout_compatible_buffer(buffer_type)) << buffer_type;
+  getGfxLayoutBuffer()->getLayoutManager().deleteAllBufferLayouts();
 }
 
 QueryVertexBuffer::QueryVertexBuffer(gfx::ResourceManager& resource_mgr,
                                      const uint64_t num_bytes)
-    : QueryLayoutBuffer(resource_mgr, gfx::BufferType::kVertexBuffer, num_bytes) {}
+    : QueryLayoutBuffer(
+          resource_mgr,
+          num_bytes,
+          QueryLayoutBuffer::BufferTypeValidator<gfx::BufferType::kVertexBuffer>()) {}
 
 uint32_t QueryVertexBuffer::numVertices(const QueryDataLayoutShPtr& layout_ptr) const {
   auto* buffer_resource = getVertexBufferPtr();
@@ -543,7 +531,10 @@ uint32_t QueryIndexBuffer::numItems() const {
 
 QueryShaderStorageBuffer::QueryShaderStorageBuffer(gfx::ResourceManager& resource_mgr,
                                                    const uint64_t num_bytes)
-    : QueryLayoutBuffer(resource_mgr, gfx::BufferType::kShaderStorageBuffer, num_bytes) {}
+    : QueryLayoutBuffer(resource_mgr,
+                        num_bytes,
+                        QueryLayoutBuffer::BufferTypeValidator<
+                            gfx::BufferType::kShaderStorageBuffer>()) {}
 
 QueryIndirectVbo::QueryIndirectVbo(gfx::ResourceManager& resource_mgr,
                                    const uint64_t num_bytes)

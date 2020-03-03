@@ -101,9 +101,9 @@ class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
   bool hasData() const final;
   bool hasAttribute(const std::string& attrName) const final;
   std::set<std::string> getAllAttrNames() const final;
-  QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
-                                          const std::string& attrName) final;
-  std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(
+  QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
+                                                const std::string& attrName) final;
+  std::map<GpuId, QueryLayoutBufferWkPtr> getAttributeDataBuffers(
       const std::string& attrName) final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
@@ -172,9 +172,9 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   bool hasData() const final;
   bool hasAttribute(const std::string& attrName) const final;
   std::set<std::string> getAllAttrNames() const final;
-  QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
-                                          const std::string& attrName) final;
-  std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(
+  QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
+                                                const std::string& attrName) final;
+  std::map<GpuId, QueryLayoutBufferWkPtr> getAttributeDataBuffers(
       const std::string& attrName) final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
@@ -241,9 +241,9 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
   bool hasData() const final;
   bool hasAttribute(const std::string& attrName) const final;
   std::set<std::string> getAllAttrNames() const final;
-  QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
-                                          const std::string& attrName) final;
-  std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(
+  QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
+                                                const std::string& attrName) final;
+  std::map<GpuId, QueryLayoutBufferWkPtr> getAttributeDataBuffers(
       const std::string& attrName) final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;

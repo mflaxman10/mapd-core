@@ -20,13 +20,13 @@ std::set<std::string> BaseXform::getAllAttrNames() const {
   return std::set<std::string>(attrvec.begin(), attrvec.end());
 }
 
-QueryBufferWkPtr BaseXform::getAttributeDataBuffer(const GpuId& gpuId,
-                                                   const std::string& attrName) {
+QueryLayoutBufferWkPtr BaseXform::getAttributeDataBuffer(const GpuId& gpuId,
+                                                         const std::string& attrName) {
   CHECK(false) << "To be implemented";
-  return QueryBufferWkPtr();
+  return QueryLayoutBufferWkPtr();
 }
 
-std::map<GpuId, QueryBufferWkPtr> BaseXform::getAttributeDataBuffers(
+std::map<GpuId, QueryLayoutBufferWkPtr> BaseXform::getAttributeDataBuffers(
     const std::string& attrName) {
   CHECK(false) << "To be implemented";
   return {};

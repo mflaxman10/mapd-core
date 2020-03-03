@@ -134,7 +134,8 @@ struct CudaMappedBuffers : ::boost::noncopyable {
               member<InputInfo, const std::string, &InputInfo::attrName>>>>;
   using BufferInfoMap_by_AttrName = BufferInfoMap::index<BufferInfoByAttr>;
 
-  using CudaBufMap = std::map<size_t, std::unordered_map<QueryBufferShPtr, CudaHandle>>;
+  using CudaBufMap =
+      std::map<size_t, std::unordered_map<QueryLayoutBufferShPtr, CudaHandle>>;
   CudaBufMap mapped_buffers;
 
   CudaMappedBuffers(const CudaMgr_Namespace::CudaMgr* cudaMgr,

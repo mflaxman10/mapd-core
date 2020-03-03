@@ -64,9 +64,9 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO,
   bool hasData() const final;
   bool hasAttribute(const std::string& attrName) const final;
   std::set<std::string> getAllAttrNames() const final;
-  QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
-                                          const std::string& attrName) final;
-  std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(
+  QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
+                                                const std::string& attrName) final;
+  std::map<GpuId, QueryLayoutBufferWkPtr> getAttributeDataBuffers(
       const std::string& attrName) final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
   QueryDataType getAttributeType(const std::string& attrName) const final;
@@ -269,9 +269,9 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
       const std::string& attrName) final;
   DataColumnShPtr getColumn(const std::string& columnName);
 
-  QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
-                                          const std::string& attrName) final;
-  std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(
+  QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
+                                                const std::string& attrName) final;
+  std::map<GpuId, QueryLayoutBufferWkPtr> getAttributeDataBuffers(
       const std::string& attrName) final;
 
   int numRows(const GpuId& gpuId) final { return _numRows; }

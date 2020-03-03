@@ -106,7 +106,7 @@ CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(
             // "key" is used as an internal keyword and can't be used elsewhere,
             // than this can also be removed.
             std::shared_ptr<int64_t> invalidKey;
-            auto queryResultBuffer = dynamic_cast<QueryLayoutBuffer*>(buffer.get());
+            auto* queryResultBuffer = buffer.get();
             if (queryResultBuffer) {
               auto queryDataLayoutPtr = queryResultBuffer->getQueryDataLayout();
               if (queryDataLayoutPtr) {

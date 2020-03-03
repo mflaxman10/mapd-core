@@ -65,20 +65,21 @@ class QueryBuffer {
   explicit QueryBuffer(gfx::ResourceManager& resource_mgr,
                        const gfx::BufferType buffer_type,
                        const uint64_t num_bytes);
+  ~QueryBuffer();
 
-  virtual ~QueryBuffer();
-
-  virtual uint64_t getNumUsedBytes(
-      const QueryDataLayoutShPtr& layout_ptr = nullptr) const {
+  int32_t getGpuId() const;
+  uint64_t getNumUsedBytes(const QueryDataLayoutShPtr& layout_ptr = nullptr) const {
     RUNTIME_EX_ASSERT(!layout_ptr,
                       "getNumUsedBytes() must take no arguments. Perhaps this function "
                       "was meant to be overridden by a derived class");
     return used_bytes_;
   }
+
   uint64_t getNumBytes() const {
     return (buffer_resource_ ? buffer_resource_->getNumBytes() : 0);
   }
-  virtual void reset() { used_bytes_ = 0; }
+  void setUsedBytes(const uint64_t used_bytes) { used_bytes_ = used_bytes; }
+  void reset() { used_bytes_ = 0; }
 
   gfx::ResourceType getResourceType() const {
     CHECK(buffer_resource_);
@@ -90,18 +91,6 @@ class QueryBuffer {
     return buffer_resource_.get();
   }
 
-  virtual gfx::BufferAttrType getAttributeType(
-      const std::string& attr_name,
-      const QueryDataLayoutShPtr& layout_ptr = nullptr) const {
-    THROW_RUNTIME_EX("QueryBuffer::getAttributeType() is undefined.");
-  }
-
-  virtual gfx::TypeGLSLShPtr getAttributeTypeGLSL(
-      const std::string& attr_name,
-      const QueryDataLayoutShPtr& layout_ptr = nullptr) const {
-    THROW_RUNTIME_EX("QueryBuffer::getAttributeTypeGLSL() is undefined.");
-  }
-
 #ifdef HAVE_CUDA
   CudaHandle getCudaHandleForCudaUse(const bool use_all_allocated_bytes = false);
   void unsetCudaHandleForRenderUse();
@@ -110,18 +99,13 @@ class QueryBuffer {
 #endif
 
   void updatePostQuery(const uint64_t num_used_bytes);
+  void rebuild(const uint64_t num_bytes);
 
-  virtual void rebuild(const uint64_t num_bytes);
-
-  virtual operator std::string() const;
+  operator std::string() const;
 
  protected:
   gfx::ResourceManager& resource_mgr_;
   gfx::resource_ptr<gfx::BufferWrapper> buffer_resource_;
-
-  int32_t getGpuId() const;
-  void setUsedBytes(const uint64_t used_bytes) { used_bytes_ = used_bytes; }
-  std::string printInfo() const;
 
 #ifdef HAVE_CUDA
   void initCudaGraphicsResource();
@@ -147,27 +131,56 @@ class QueryBuffer {
 #endif  // HAVE_CUDA
 };
 
-class QueryLayoutBuffer : public QueryBuffer {
+class QueryLayoutBuffer {
  public:
-  ~QueryLayoutBuffer() override = default;
+  template <gfx::BufferType BufferT>
+  struct BufferTypeValidator {
+    static_assert(gfx::is_layout_compatible_buffer(BufferT));
+    static constexpr gfx::BufferType buffer_type = BufferT;
+  };
+
+  QueryLayoutBuffer() = delete;
+  virtual ~QueryLayoutBuffer() = default;
 
   QueryDataLayoutShPtr getQueryDataLayout() const { return query_data_layout_ptr_; }
 
-  uint64_t getNumUsedBytes(const QueryDataLayoutShPtr& layout_ptr = nullptr) const final;
+  uint64_t getNumBytes() const { return src_interop_buffer_.getNumBytes(); }
+  uint64_t getNumUsedBytes(const QueryDataLayoutShPtr& layout_ptr = nullptr) const;
   uint64_t getLayoutOffsetBytes(const QueryDataLayoutShPtr& layout_ptr = nullptr) const;
 
-  void reset() final;
+#ifdef HAVE_CUDA
+  CudaHandle getCudaHandleForCudaUse(const bool use_all_allocated_bytes = false) {
+    return src_interop_buffer_.getCudaHandleForCudaUse(use_all_allocated_bytes);
+  }
+  void unsetCudaHandleForRenderUse() {
+    return src_interop_buffer_.unsetCudaHandleForRenderUse();
+  }
+  CudaHandle getCudaHandlePreQuery(const bool use_all_allocated_bytes = false) {
+    return src_interop_buffer_.getCudaHandlePreQuery(use_all_allocated_bytes);
+  }
+#endif
+  void updatePostQuery(const uint64_t num_used_bytes) {
+    src_interop_buffer_.updatePostQuery(num_used_bytes);
+  }
+  void rebuild(const uint64_t num_bytes) { src_interop_buffer_.rebuild(num_bytes); }
+  void reset();
 
+  gfx::ResourceType getResourceType() const {
+    return src_interop_buffer_.getResourceType();
+  }
+  gfx::BufferWrapper* getBufferWrapper() const {
+    return src_interop_buffer_.getBufferWrapper();
+  }
   bool hasAttribute(const std::string& attr_name,
                     const QueryDataLayout* layout_ptr = nullptr) const;
   bool hasBufferLayout(const QueryDataLayoutShPtr& layout_ptr) const;
 
   gfx::BufferAttrType getAttributeType(
       const std::string& attr_name,
-      const QueryDataLayoutShPtr& layout_ptr = nullptr) const final;
+      const QueryDataLayoutShPtr& layout_ptr = nullptr) const;
   gfx::TypeGLSLShPtr getAttributeTypeGLSL(
       const std::string& attr_name,
-      const QueryDataLayoutShPtr& layout_ptr = nullptr) const final;
+      const QueryDataLayoutShPtr& layout_ptr = nullptr) const;
 
   void setQueryDataLayout(const QueryDataLayoutShPtr& query_data_layout_ptr,
                           const uint64_t used_bytes = 0,
@@ -180,17 +193,18 @@ class QueryLayoutBuffer : public QueryBuffer {
   void deleteAllQueryDataLayouts();
 
  protected:
-  explicit QueryLayoutBuffer(gfx::ResourceManager& resource_mgr,
-                             const gfx::BufferType buffer_type,
-                             const uint64_t num_bytes);
-
-  inline gfx::LayoutBuffer* getGLResource() const {
-    CHECK(buffer_resource_);
-    return static_cast<gfx::LayoutBuffer*>(buffer_resource_.get());
-  }
-
- private:
+  QueryBuffer src_interop_buffer_;
   QueryDataLayoutShPtr query_data_layout_ptr_;
+
+  template <gfx::BufferType BufferT>
+  explicit QueryLayoutBuffer(gfx::ResourceManager& resource_mgr,
+                             const uint64_t num_bytes,
+                             BufferTypeValidator<BufferT> buffer_validator)
+      : src_interop_buffer_(resource_mgr, buffer_validator.buffer_type, num_bytes) {}
+
+  inline gfx::LayoutBuffer* getGfxLayoutBuffer() const {
+    return static_cast<gfx::LayoutBuffer*>(src_interop_buffer_.getBufferWrapper());
+  }
 };
 
 class QueryVertexBuffer : public QueryLayoutBuffer {
@@ -200,7 +214,7 @@ class QueryVertexBuffer : public QueryLayoutBuffer {
   ~QueryVertexBuffer() override = default;
 
   gfx::VertexBuffer* getVertexBufferPtr() const {
-    return static_cast<gfx::VertexBuffer*>(buffer_resource_.get());
+    return static_cast<gfx::VertexBuffer*>(src_interop_buffer_.getBufferWrapper());
   }
 
   uint32_t numVertices(const QueryDataLayoutShPtr& layout_ptr = nullptr) const;
@@ -211,7 +225,7 @@ class QueryIndexBuffer : public QueryBuffer {
   explicit QueryIndexBuffer(gfx::ResourceManager& resource_mgr, const uint64_t num_bytes);
   explicit QueryIndexBuffer(gfx::ResourceManager& resource_mgr,
                             const std::vector<uint32_t>& items);
-  ~QueryIndexBuffer() override = default;
+  ~QueryIndexBuffer() = default;
 
   gfx::IndexBuffer* getIndexBufferPtr() const {
     CHECK(buffer_resource_);
@@ -228,8 +242,7 @@ class QueryShaderStorageBuffer : public QueryLayoutBuffer {
   ~QueryShaderStorageBuffer() override = default;
 
   gfx::ShaderStorageBuffer* getShaderStorageBufferPtr() const {
-    CHECK(buffer_resource_);
-    return static_cast<gfx::ShaderStorageBuffer*>(buffer_resource_.get());
+    return static_cast<gfx::ShaderStorageBuffer*>(src_interop_buffer_.getBufferWrapper());
   }
 };
 
@@ -238,7 +251,7 @@ class QueryIndirectVbo : public QueryBuffer {
   explicit QueryIndirectVbo(gfx::ResourceManager& resource_mgr, const uint64_t num_bytes);
   explicit QueryIndirectVbo(gfx::ResourceManager& resource_mgr,
                             const std::vector<gfx::IndirectDrawVertexData>& items);
-  ~QueryIndirectVbo() override = default;
+  ~QueryIndirectVbo() = default;
 
   gfx::IndirectDrawVertexBuffer* getIndirectVboPtr() const {
     CHECK(buffer_resource_);
@@ -253,7 +266,7 @@ class QueryIndirectIbo : public QueryBuffer {
   explicit QueryIndirectIbo(gfx::ResourceManager& resource_mgr, const uint64_t num_bytes);
   explicit QueryIndirectIbo(gfx::ResourceManager& resource_mgr,
                             const std::vector<gfx::IndirectDrawIndexData>& items);
-  ~QueryIndirectIbo() override = default;
+  ~QueryIndirectIbo() = default;
 
   gfx::IndirectDrawIndexBuffer* getIndirectIboPtr() const {
     CHECK(buffer_resource_);

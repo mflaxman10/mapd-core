@@ -29,9 +29,9 @@ class BaseQueryDataTable {
   virtual int numRows(const GpuId& gpuId) = 0;
   virtual bool hasAttribute(const std::string& attrName) const = 0;
   virtual std::set<std::string> getAllAttrNames() const = 0;
-  virtual QueryBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
-                                                  const std::string& attrName) = 0;
-  virtual std::map<GpuId, QueryBufferWkPtr> getAttributeDataBuffers(
+  virtual QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
+                                                        const std::string& attrName) = 0;
+  virtual std::map<GpuId, QueryLayoutBufferWkPtr> getAttributeDataBuffers(
       const std::string& attrName) = 0;
   virtual SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const = 0;
   virtual QueryDataType getAttributeType(const std::string& attrName) const = 0;

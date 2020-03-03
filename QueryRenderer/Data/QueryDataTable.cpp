@@ -123,7 +123,7 @@ std::set<std::string> SqlQueryDataTableJSON::getAllAttrNames() const {
   return {};
 }
 
-QueryBufferWkPtr SqlQueryDataTableJSON::getAttributeDataBuffer(
+QueryLayoutBufferWkPtr SqlQueryDataTableJSON::getAttributeDataBuffer(
     const GpuId& gpuId,
     const std::string& attrName) {
   auto itr = _perGpuData.find(gpuId);
@@ -148,9 +148,9 @@ QueryBufferWkPtr SqlQueryDataTableJSON::getAttributeDataBuffer(
   return itr->second.vbo;
 }
 
-std::map<GpuId, QueryBufferWkPtr> SqlQueryDataTableJSON::getAttributeDataBuffers(
+std::map<GpuId, QueryLayoutBufferWkPtr> SqlQueryDataTableJSON::getAttributeDataBuffers(
     const std::string& attrName) {
-  std::map<GpuId, QueryBufferWkPtr> rtn;
+  std::map<GpuId, QueryLayoutBufferWkPtr> rtn;
 
   for (auto& itr : _perGpuData) {
     rtn.insert({itr.first, itr.second.vbo});
@@ -805,8 +805,8 @@ bool DataTable::_initGpuResources(const GlobalRenderContext& globalContext) {
   return false;  // the data has not been updated at this point, so returning false
 }
 
-QueryBufferWkPtr DataTable::getAttributeDataBuffer(const GpuId& gpuId,
-                                                   const std::string& attrName) {
+QueryLayoutBufferWkPtr DataTable::getAttributeDataBuffer(const GpuId& gpuId,
+                                                         const std::string& attrName) {
   auto itr = _perGpuData.find(gpuId);
 
   RUNTIME_EX_ASSERT(
@@ -823,9 +823,9 @@ QueryBufferWkPtr DataTable::getAttributeDataBuffer(const GpuId& gpuId,
   return itr->second.vbo;
 }
 
-std::map<GpuId, QueryBufferWkPtr> DataTable::getAttributeDataBuffers(
+std::map<GpuId, QueryLayoutBufferWkPtr> DataTable::getAttributeDataBuffers(
     const std::string& attrName) {
-  std::map<GpuId, QueryBufferWkPtr> rtn;
+  std::map<GpuId, QueryLayoutBufferWkPtr> rtn;
   std::pair<BufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> vboData;
 
   for (auto& itr : _perGpuData) {

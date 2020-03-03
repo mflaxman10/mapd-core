@@ -229,9 +229,10 @@ class BaseRenderProperty {
  private:
   const bool _resetOnEmptyDataUpdate;
 
-  std::set<GpuId> _initUnusedGpus(const std::map<GpuId, QueryBufferWkPtr>& bufferMap);
+  std::set<GpuId> _initUnusedGpus(
+      const std::map<GpuId, QueryLayoutBufferWkPtr>& bufferMap);
   std::set<GpuId> _initUnusedGpus(const std::set<GpuId>& usedGpus);
-  bool _initBuffers(const std::map<GpuId, QueryBufferWkPtr>& bufferMap);
+  bool _initBuffers(const std::map<GpuId, QueryLayoutBufferWkPtr>& bufferMap);
   bool _internalInitFromData(const std::string& attrName,
                              const QueryDataTableShPtr& dataPtr,
                              const bool hasScale,
@@ -569,10 +570,10 @@ class RenderProperty : public BaseRenderProperty {
       return std::make_pair(inchanged, outchanged);
     }
 
-    QueryBufferShPtr bufToUse =
+    QueryLayoutBufferShPtr bufToUse =
         (!itr->second.vbo.expired()
-             ? std::dynamic_pointer_cast<QueryBuffer>(itr->second.vbo.lock())
-             : std::dynamic_pointer_cast<QueryBuffer>(itr->second.ssbo.lock()));
+             ? std::dynamic_pointer_cast<QueryLayoutBuffer>(itr->second.vbo.lock())
+             : std::dynamic_pointer_cast<QueryLayoutBuffer>(itr->second.ssbo.lock()));
     RUNTIME_EX_ASSERT(bufToUse != nullptr,
                       std::string(*this) +
                           ": Vertex/uniform buffer is uninitialized. Cannot initialize "

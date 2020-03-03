@@ -448,7 +448,7 @@ std::set<std::string> SqlQueryLineDataTableJSON::getAllAttrNames() const {
   return rtn;
 }
 
-QueryBufferWkPtr SqlQueryLineDataTableJSON::getAttributeDataBuffer(
+QueryLayoutBufferWkPtr SqlQueryLineDataTableJSON::getAttributeDataBuffer(
     const GpuId& gpuId,
     const std::string& attrName) {
   auto itr = _perGpuData.find(gpuId);
@@ -471,13 +471,13 @@ QueryBufferWkPtr SqlQueryLineDataTableJSON::getAttributeDataBuffer(
                                         "\". Attribute does not exist."));
   }
 
-  return QueryBufferWkPtr();
+  return QueryLayoutBufferWkPtr();
 }
 
-std::map<GpuId, QueryBufferWkPtr> SqlQueryLineDataTableJSON::getAttributeDataBuffers(
-    const std::string& attrName) {
-  std::map<GpuId, QueryBufferWkPtr> rtn;
-  std::map<GpuId, QueryBufferWkPtr>::iterator insertedItr;
+std::map<GpuId, QueryLayoutBufferWkPtr>
+SqlQueryLineDataTableJSON::getAttributeDataBuffers(const std::string& attrName) {
+  std::map<GpuId, QueryLayoutBufferWkPtr> rtn;
+  std::map<GpuId, QueryLayoutBufferWkPtr>::iterator insertedItr;
 
   if (hasData()) {
     // Note: not checking that the data layout ptrs exist here because that would already
@@ -1120,8 +1120,9 @@ std::set<std::string> LineDataTable::getAllAttrNames() const {
   return rtn;
 }
 
-QueryBufferWkPtr LineDataTable::getAttributeDataBuffer(const GpuId& gpuId,
-                                                       const std::string& attrName) {
+QueryLayoutBufferWkPtr LineDataTable::getAttributeDataBuffer(
+    const GpuId& gpuId,
+    const std::string& attrName) {
   auto itr = _perGpuData.find(gpuId);
 
   RUNTIME_EX_ASSERT(
@@ -1140,13 +1141,13 @@ QueryBufferWkPtr LineDataTable::getAttributeDataBuffer(const GpuId& gpuId,
                                         "\". The attribute does not exist."));
   }
 
-  return QueryBufferWkPtr();
+  return QueryLayoutBufferWkPtr();
 }
 
-std::map<GpuId, QueryBufferWkPtr> LineDataTable::getAttributeDataBuffers(
+std::map<GpuId, QueryLayoutBufferWkPtr> LineDataTable::getAttributeDataBuffers(
     const std::string& attrName) {
-  std::map<GpuId, QueryBufferWkPtr> rtn;
-  std::map<GpuId, QueryBufferWkPtr>::iterator insertedItr;
+  std::map<GpuId, QueryLayoutBufferWkPtr> rtn;
+  std::map<GpuId, QueryLayoutBufferWkPtr>::iterator insertedItr;
   std::pair<BufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> vboData;
 
   for (auto& itr : _perGpuData) {

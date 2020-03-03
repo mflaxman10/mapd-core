@@ -103,6 +103,14 @@ if(ENABLE_CUDA)
       -c ${CMAKE_CURRENT_SOURCE_DIR}/Projections/Mercator/MercatorImpl.cu
     )
 
+
+  # indicates to cmake that these files can be generated concurrently with other tasks
+  add_custom_target(QueryDataThrustTargets
+    DEPENDS
+      ${CMAKE_CURRENT_BINARY_DIR}/QueryDataThrustAggregator.o
+      ${CMAKE_CURRENT_BINARY_DIR}/MercatorImpl.o
+    )
+
   list(APPEND QUERY_CUDA_LIBS ${CMAKE_CURRENT_BINARY_DIR}/QueryDataThrustAggregator.o ${CMAKE_CURRENT_BINARY_DIR}/MercatorImpl.o)
 endif()
 
@@ -166,6 +174,9 @@ add_library(QueryRenderer ${QUERY_RENDERER_SOURCES} ${QUERY_CUDA_LIBS})
 target_include_directories(QueryRenderer PRIVATE ${QUERY_RENDERER_INCLUDE_DIRS} ${GFXDRIVER_INCLUDE_DIRS})
 target_link_libraries(QueryRenderer ${QUERY_RENDERER_LIBS})
 target_compile_definitions(QueryRenderer PRIVATE ${GFXDRIVER_DEFS})
+if(ENABLE_CUDA)
+  add_dependencies(QueryRenderer QueryDataThrustTargets)
+endif()
 
 if(HOTLOAD_SHADER_TEMPLATE_FILES)
   message(STATUS "Hotloading of shader template strings enabled")

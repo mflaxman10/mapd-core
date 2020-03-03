@@ -74,8 +74,17 @@ add_custom_command(
     )
 list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/ThrustTransform.o)
 
+# indicates to cmake that these files can be generated concurrently with other tasks
+add_custom_target(ERIThrustTargets
+    DEPENDS
+        ${CMAKE_CURRENT_BINARY_DIR}/ThrustPolygons.o
+        ${CMAKE_CURRENT_BINARY_DIR}/ThrustLines.o
+        ${CMAKE_CURRENT_BINARY_DIR}/ThrustTransform.o
+    )
+
 add_library(ExecuteRenderInterface ${EXECUTE_RENDER_INTERFACE_SOURCES})
-            
+add_dependencies(ExecuteRenderInterface ERIThrustTargets)
+
 # NOTE: needed the below calcite include to get access to TFilterPushDownInfo in "gen-cpp/calciteserver_types.h"
 # TFilterPushDownInfo is required for RA parsing
 add_dependencies(ExecuteRenderInterface Calcite)

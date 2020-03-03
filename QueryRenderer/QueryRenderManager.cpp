@@ -568,50 +568,6 @@ RenderRequestInfo QueryRenderManager::runRenderRequest(
       do_depth_test);
 }
 
-PngData QueryRenderManager::compositeRenderDataToPng(
-    const std::shared_ptr<const RenderSession> render_session,
-    const std::string& json_str,
-    const std::vector<RawRenderData>& buffers,
-    const int compression_level) {
-  PngData::validateCompressionLevel(compression_level);
-  std::lock_guard<std::mutex> render_lock(render_mutex_);
-  PngData rtn;
-  command_queue_->submit(
-      [&] {
-        if (!render_session_mgr_->hasRenderSession(*render_session)) {
-          bool do_hit_test = false;
-          bool do_depth_test = false;
-          for (auto& renderData : buffers) {
-            for (auto& itr : renderData.raw_pass_data) {
-              if (itr.second.rowids_a.size()) {
-                do_hit_test = true;
-                break;
-              }
-            }
-            if (do_hit_test) {
-              break;
-            }
-          }
-          addRenderSessionInternal(render_session, do_hit_test, do_depth_test);
-        }
-        auto session_info = render_session_mgr_->setActiveRenderSession(*render_session);
-
-        // NOTE: not setting the query execution parameters here.
-        // This should allow the data structures to be built from
-        // the vega json, but no query will be executed as that
-        // has been done already by the time we reach here
-        //
-        // We still need to configure the renderer with the vega
-        // for hit-testing and accumulation rendering
-        configureRenderInternal(json_str);
-
-        rtn = renderer_->compositeRenderDataToPng(
-            *session_info->render_context, buffers, compression_level);
-      },
-      [this] { resetQueryResultBuffers(); });
-  return rtn;
-}
-
 std::string QueryRenderManager::serializeToVega(
     const RenderSession& render_session) const {
   std::lock_guard<std::mutex> render_lock(render_mutex_);

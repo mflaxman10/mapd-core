@@ -9,6 +9,7 @@ namespace QueryRenderer {
 class PngData {
  public:
   PngData();
+  explicit PngData(int width, int height);
   explicit PngData(int width,
                    int height,
                    const std::shared_ptr<unsigned char>& pixelsPtr,
@@ -26,6 +27,11 @@ class PngData {
   static void validateCompressionLevel(int compressionLevel);
 
  private:
+  void create(int width,
+              int height,
+              const std::shared_ptr<unsigned char>& pixelsPtr,
+              int compressionLevel);
+
   std::shared_ptr<char> png_data_ptr_;
   int png_size_;
 };

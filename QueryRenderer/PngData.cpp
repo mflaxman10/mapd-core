@@ -25,13 +25,27 @@ void PngData::validateCompressionLevel(int compressionLevel) {
                         "zlib compression), or -1 (use default).");
 }
 
-PngData::PngData() : png_size_(0) {}
+PngData::PngData() : png_data_ptr_(nullptr), png_size_(0) {}
+
+PngData::PngData(int width, int height) : PngData() {
+  std::shared_ptr<unsigned char> empty_image(new unsigned char[width * height * 4],
+                                             std::default_delete<unsigned char[]>());
+  std::memset(empty_image.get(), 0, width * height * 4 * sizeof(unsigned char));
+  create(width, height, empty_image, -1);
+}
 
 PngData::PngData(int width,
                  int height,
                  const std::shared_ptr<unsigned char>& pixelsPtr,
                  int compressionLevel)
-    : png_size_(0) {
+    : PngData() {
+  create(width, height, pixelsPtr, compressionLevel);
+}
+
+void PngData::create(int width,
+                     int height,
+                     const std::shared_ptr<unsigned char>& pixelsPtr,
+                     int compressionLevel) {
   RUNTIME_EX_ASSERT(pixelsPtr && (width > 0) && (height > 0),
                     "Cannot create PngData(). The pixels are empty.");
 
@@ -157,7 +171,7 @@ bool PngData::isValid() const {
 }
 
 std::string PngData::toString() const {
-  return std::string(png_data_ptr_.get(), png_size_);
+  return png_data_ptr_ ? std::string(png_data_ptr_.get(), png_size_) : std::string();
 }
 
 }  // namespace QueryRenderer

@@ -768,10 +768,20 @@ PngData QueryRenderer::renderToPng(QueryRendererContext& ctx,
 PngData QueryRenderer::compositeRenderDataToPng(QueryRendererContext& ctx,
                                                 const std::vector<RawRenderData>& buffers,
                                                 int compressionLevel) const {
-  // TODO(scb): Add a PngData constructor for creating an empty Png, then replace
-  // all the buffers / width / height empty voidness control flow with a single
-  // combined test that either composites, or returns the empty png
   try {
+    // BE-3915
+    // this should never be the case, but tolerate it just in case
+    // @TODO remove this if proven impossible
+    if (buffers.empty()) {
+      if (ctx.doHitTest()) {
+        ctx.hit_test_buffers_->resetCpuCache();
+      }
+      return PngData(ctx.getWidth(), ctx.getHeight());
+    }
+
+    auto width = buffers[0].width;
+    auto height = buffers[0].height;
+
     // update everything marked dirty before rendering
     // TODO(scb): Why are we calling update during a composite pass???
     ctx.updateSceneGraph();
@@ -779,15 +789,6 @@ PngData QueryRenderer::compositeRenderDataToPng(QueryRendererContext& ctx,
     std::shared_ptr<unsigned char> pixels = nullptr;
     auto dist_compositor = global_context_.getDistributedCompositor(ctx);
     const auto& device_context = dist_compositor->getDeviceContext();
-
-    auto width = ctx.getWidth();
-    auto height = ctx.getHeight();
-    // TODO(scb): why are we here if buffers is empty()?
-    if (!buffers.empty()) {
-      // TODO(scb): shouldn't width and height match what's in QRC?
-      width = buffers[0].width;
-      height = buffers[0].height;
-    }
 
     // determine max number of pixel samples in the buffers
     // and validate that all buffers with pixel data (those
@@ -809,53 +810,42 @@ PngData QueryRenderer::compositeRenderDataToPng(QueryRendererContext& ctx,
       }
     }
 
-    // TODO(scb): we should not be here if this is not true
-    if (width > 0 && height > 0) {
-      // TODO(scb): Clean up framebuffer size management
-      resizeFramebuffers(ctx);
-      if (ctx.doHitTest()) {
-        ctx.hit_test_buffers_->createPbo({device_context.getGpuId()}, width, height);
-      }
-
-      if (!buffers.empty()) {  // TODO(scb): again... why check this?
-        auto& gpu_data = global_context_.getGpuData(device_context.getGpuId());
-
-        DeviceContext::ContextGuard ctx_guard(&device_context,
-                                              false);  // TODO(scb): deactivate?
-
-        // get the FBO the compositor is rendering into
-        auto fbo = dist_compositor->getFramebufferPtr();
-        CHECK(fbo);
-        CHECK(fbo->getNumSamples() == 1 || fbo->getNumSamples() == 4);
-
-        // render the image
-        dist_compositor->render(ctx, buffers);
-
-        // do final SMAA and BLIT to single-sample target
-        auto aa_fbo = runAntialiasingPass(ctx, gpu_data, *fbo);
-        if (fbo->getNumSamples() > 1) {
-          fbo = aa_fbo;
-        }
-
-        // fetch IDs
-        if (ctx.doHitTest()) {
-          ctx.hit_test_buffers_->updateFromFramebuffer(*fbo);
-        }
-
-        // now fetch the color buffer
-        pixels = fbo->readColorBuffer(0, 0, width, height);
-
-        // mark the host row id/table id caches as dirty
-        ctx.hit_test_buffers_->setCpuCacheDirty();
-      } else {
-        pixels.reset(new unsigned char[width * height * 4],
-                     std::default_delete<unsigned char[]>());
-        std::memset(pixels.get(), 0, width * height * 4 * sizeof(unsigned char));
-        if (ctx.doHitTest()) {
-          ctx.hit_test_buffers_->resetCpuCache();
-        }
-      }
+    // TODO(scb): Clean up framebuffer size management
+    resizeFramebuffers(ctx);
+    if (ctx.doHitTest()) {
+      ctx.hit_test_buffers_->createPbo({device_context.getGpuId()}, width, height);
     }
+
+    auto& gpu_data = global_context_.getGpuData(device_context.getGpuId());
+
+    DeviceContext::ContextGuard ctx_guard(&device_context,
+                                          false);  // TODO(scb): deactivate?
+
+    // get the FBO the compositor is rendering into
+    auto fbo = dist_compositor->getFramebufferPtr();
+    CHECK(fbo);
+    CHECK(fbo->getNumSamples() == 1 || fbo->getNumSamples() == 4);
+
+    // render the image
+    dist_compositor->render(ctx, buffers);
+
+    // do final SMAA and BLIT to single-sample target
+    auto aa_fbo = runAntialiasingPass(ctx, gpu_data, *fbo);
+    if (fbo->getNumSamples() > 1) {
+      fbo = aa_fbo;
+    }
+
+    // fetch IDs
+    if (ctx.doHitTest()) {
+      ctx.hit_test_buffers_->updateFromFramebuffer(*fbo);
+    }
+
+    // now fetch the color buffer
+    pixels = fbo->readColorBuffer(0, 0, width, height);
+
+    // mark the host row id/table id caches as dirty
+    ctx.hit_test_buffers_->setCpuCacheDirty();
+
     if (!ctx.getViewRenderOptions().premultiplied_alpha) {
       unpremultiply_pixels(width, height, pixels.get());
     }

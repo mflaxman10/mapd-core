@@ -125,11 +125,6 @@ class QueryRenderManager {
       const bool do_hit_test = false,
       const bool do_depth_test = false);
 
-  PngData compositeRenderDataToPng(
-      const std::shared_ptr<const RenderSession> render_session,
-      const std::string& json_str,
-      const std::vector<RawRenderData>& buffers,
-      const int compression_level = -1);
   std::string serializeToVega(const RenderSession& render_session) const;
 
   // get the id at a specific pixel

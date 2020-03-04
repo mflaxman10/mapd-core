@@ -171,6 +171,7 @@ std::vector<int32_t> StringDictionaryClient::get_regexp_like(const std::string& 
   return _return;
 }
 
+template <>
 void StringDictionaryClient::get_or_add_bulk(std::vector<int32_t>& string_ids,
                                              const std::vector<std::string>& strings) {
   std::lock_guard<std::mutex> lock(client_mutex_);
@@ -188,6 +189,28 @@ void StringDictionaryClient::get_or_add_bulk(std::vector<int32_t>& string_ids,
   client_->get_or_add_bulk(string_ids, strings, ref);
 }
 
+template <>
+void StringDictionaryClient::get_or_add_bulk(
+    std::vector<int32_t>& string_ids,
+    const std::vector<std::string_view>& strings) {
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  CHECK(client_);
+  string_ids.resize(strings.size());
+  TDictRef ref;
+  ref.dbId = dict_ref_.dbId;
+  ref.dictId = dict_ref_.dictId;
+  // Must convert string_view to string to send over network
+  std::vector<std::string> materialized_strings(strings.begin(), strings.end());
+  try {
+    client_->get_or_add_bulk(string_ids, materialized_strings, ref);
+    return;
+  } catch (const TTransportException&) {
+    setupClient();
+  }
+  client_->get_or_add_bulk(string_ids, materialized_strings, ref);
+}
+
+template <>
 void StringDictionaryClient::get_or_add_bulk_array(
     std::vector<std::vector<int32_t>>& string_array_ids,
     const std::vector<std::vector<std::string>>& strings_array) {

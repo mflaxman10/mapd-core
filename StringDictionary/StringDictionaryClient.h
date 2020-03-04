@@ -66,11 +66,13 @@ class StringDictionaryClient {
                                        const char escape,
                                        const int64_t generation);
 
+  template <class String>
   void get_or_add_bulk(std::vector<int32_t>& string_ids,
-                       const std::vector<std::string>& strings);
+                       const std::vector<String>& strings);
 
+  template <class String>
   void get_or_add_bulk_array(std::vector<std::vector<int32_t>>& string_ids_array,
-                             const std::vector<std::vector<std::string>>& strings_array);
+                             const std::vector<std::vector<String>>& strings_array);
 
   void populate_string_ids(std::vector<int32_t>& dest_ids,
                            const DictRef dest_dict_ref,

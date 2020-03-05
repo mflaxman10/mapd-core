@@ -888,7 +888,12 @@ void MapDProgramOptions::fillOptions() {
                               ->implicit_value(g_omni_kafka_seek),
                           "Seek to kafka commit offset for the omnisci server replica. "
                           "Used to skip messages which user don't wish to be replayed");
-
+  help_desc.add_options()(
+      "stringdict-parallelizm",
+      po::value<bool>(&g_enable_stringdict_parallel)
+          ->default_value(g_enable_stringdict_parallel)
+          ->implicit_value(false),
+      "Allow StringDictionary to parallelize loads using multiple threads");
   help_desc.add(log_options_.get_options());
 }
 

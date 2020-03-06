@@ -688,41 +688,47 @@ QueryRenderer::RawRenderData unserialize_raw_render_data(
   QueryRenderer::RawRenderData rtn_render_data(thrift_raw_pixel_data.width,
                                                thrift_raw_pixel_data.height);
   for (auto& pass_itr : thrift_raw_pixel_data.render_pass_map) {
-    std::vector<uint8_t> rowIdsA(pass_itr.second.row_ids_A.size());
-    std::vector<uint8_t> rowIdsB(pass_itr.second.row_ids_B.size());
-    std::vector<uint8_t> tableIds(pass_itr.second.table_ids.size());
-    memcpy(
-        &rowIdsA[0], pass_itr.second.row_ids_A.data(), pass_itr.second.row_ids_A.size());
-    memcpy(
-        &rowIdsB[0], pass_itr.second.row_ids_B.data(), pass_itr.second.row_ids_B.size());
-    memcpy(
-        &tableIds[0], pass_itr.second.table_ids.data(), pass_itr.second.table_ids.size());
+    std::vector<std::byte> row_ids_A(pass_itr.second.row_ids_A.size());
+    std::vector<std::byte> row_ids_B(pass_itr.second.row_ids_B.size());
+    std::vector<std::byte> table_ids(pass_itr.second.table_ids.size());
+
+    // not using std::copy in any of this because sources are std::string
+    // and the std::copy iterators aren't compatible with std::byte
+    memcpy(row_ids_A.data(),
+           pass_itr.second.row_ids_A.data(),
+           pass_itr.second.row_ids_A.size());
+    memcpy(row_ids_B.data(),
+           pass_itr.second.row_ids_B.data(),
+           pass_itr.second.row_ids_B.size());
+    memcpy(table_ids.data(),
+           pass_itr.second.table_ids.data(),
+           pass_itr.second.table_ids.size());
 
     if (pass_itr.second.pixels.size()) {
-      std::vector<uint8_t> pixels(pass_itr.second.pixels.size());
-      memcpy(&pixels[0], pass_itr.second.pixels.data(), pass_itr.second.pixels.size());
+      std::vector<std::byte> pixels(pass_itr.second.pixels.size());
+      memcpy(pixels.data(), pass_itr.second.pixels.data(), pass_itr.second.pixels.size());
       rtn_render_data.addCompressedColorRenderPass(pass_itr.first,
                                                    thrift_raw_pixel_data.width,
                                                    thrift_raw_pixel_data.height,
                                                    pass_itr.second.num_pixel_channels,
                                                    pass_itr.second.num_pixel_samples,
                                                    std::move(pixels),
-                                                   std::move(rowIdsA),
-                                                   std::move(rowIdsB),
-                                                   std::move(tableIds));
+                                                   std::move(row_ids_A),
+                                                   std::move(row_ids_B),
+                                                   std::move(table_ids));
     } else {
-      std::vector<uint8_t> accumData(pass_itr.second.accum_data.size());
-      memcpy(&accumData[0],
+      std::vector<std::byte> accum_data(pass_itr.second.accum_data.size());
+      memcpy(accum_data.data(),
              pass_itr.second.accum_data.data(),
              pass_itr.second.accum_data.size());
       rtn_render_data.addCompressedAccumulationRenderPass(pass_itr.first,
                                                           thrift_raw_pixel_data.width,
                                                           thrift_raw_pixel_data.height,
                                                           pass_itr.second.accum_depth,
-                                                          std::move(accumData),
-                                                          std::move(rowIdsA),
-                                                          std::move(rowIdsB),
-                                                          std::move(tableIds));
+                                                          std::move(accum_data),
+                                                          std::move(row_ids_A),
+                                                          std::move(row_ids_B),
+                                                          std::move(table_ids));
     }
   }
   return rtn_render_data;

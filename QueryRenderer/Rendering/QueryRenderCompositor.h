@@ -56,28 +56,28 @@ class QueryRenderCompositorImpl {
 
   QueryFramebuffer* getFramebuffer() const { return framebuffer_.get(); }
 
-  std::shared_ptr<unsigned char> readColorBuffer(size_t start_x = 0,
-                                                 size_t start_y = 0,
-                                                 int width = -1,
-                                                 int height = -1) {
+  std::vector<std::byte> readColorBuffer(size_t start_x = 0,
+                                         size_t start_y = 0,
+                                         int width = -1,
+                                         int height = -1) {
     CHECK(framebuffer_);
     return framebuffer_->readColorBuffer(start_x, start_y, width, height);
   }
 
-  std::shared_ptr<unsigned int> readRowIdBuffer(const bool least_significant_bits = true,
-                                                size_t start_x = 0,
-                                                size_t start_y = 0,
-                                                int width = -1,
-                                                int height = -1) {
+  RowIdVector readRowIdBuffer(const bool least_significant_bits = true,
+                              size_t start_x = 0,
+                              size_t start_y = 0,
+                              int width = -1,
+                              int height = -1) {
     CHECK(framebuffer_);
     return framebuffer_->readRowIdBuffer(
         least_significant_bits, start_x, start_y, width, height);
   }
 
-  std::shared_ptr<int> readTableIdBuffer(size_t start_x = 0,
-                                         size_t start_y = 0,
-                                         int width = -1,
-                                         int height = -1) {
+  TableIdVector readTableIdBuffer(size_t start_x = 0,
+                                  size_t start_y = 0,
+                                  int width = -1,
+                                  int height = -1) {
     CHECK(framebuffer_);
     return framebuffer_->readTableIdBuffer(start_x, start_y, width, height);
   }
@@ -165,21 +165,21 @@ class QueryRenderCompositor {
                            PerPassGpuCBFunc per_pass_gpu_override_cb = nullptr,
                            PassCompleteCBFunc pass_complete_override_cb = nullptr);
 
-  std::shared_ptr<unsigned char> readColorBuffer(size_t start_x = 0,
-                                                 size_t start_y = 0,
-                                                 int width = -1,
-                                                 int height = -1);
-
-  std::shared_ptr<unsigned int> readRowIdBuffer(const bool least_significant_bits = true,
-                                                size_t start_x = 0,
-                                                size_t start_y = 0,
-                                                int width = -1,
-                                                int height = -1);
-
-  std::shared_ptr<int> readTableIdBuffer(size_t start_x = 0,
+  std::vector<std::byte> readColorBuffer(size_t start_x = 0,
                                          size_t start_y = 0,
                                          int width = -1,
                                          int height = -1);
+
+  RowIdVector readRowIdBuffer(const bool least_significant_bits = true,
+                              size_t start_x = 0,
+                              size_t start_y = 0,
+                              int width = -1,
+                              int height = -1);
+
+  TableIdVector readTableIdBuffer(size_t start_x = 0,
+                                  size_t start_y = 0,
+                                  int width = -1,
+                                  int height = -1);
 
   void copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
                             const bool least_significant_bits = true);

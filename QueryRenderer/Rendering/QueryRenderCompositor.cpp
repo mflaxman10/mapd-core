@@ -78,28 +78,27 @@ QueryFramebuffer* QueryRenderCompositor::render(
   return impl_->getFramebuffer();
 }
 
-std::shared_ptr<unsigned char> QueryRenderCompositor::readColorBuffer(size_t start_x,
-                                                                      size_t start_y,
-                                                                      int width,
-                                                                      int height) {
+std::vector<std::byte> QueryRenderCompositor::readColorBuffer(size_t start_x,
+                                                              size_t start_y,
+                                                              int width,
+                                                              int height) {
   CHECK(impl_);
   return impl_->readColorBuffer(start_x, start_y, width, height);
 }
 
-std::shared_ptr<unsigned int> QueryRenderCompositor::readRowIdBuffer(
-    const bool least_significant_bits,
-    size_t start_x,
-    size_t start_y,
-    int width,
-    int height) {
+RowIdVector QueryRenderCompositor::readRowIdBuffer(const bool least_significant_bits,
+                                                   size_t start_x,
+                                                   size_t start_y,
+                                                   int width,
+                                                   int height) {
   CHECK(impl_);
   return impl_->readRowIdBuffer(least_significant_bits, start_x, start_y, width, height);
 }
 
-std::shared_ptr<int> QueryRenderCompositor::readTableIdBuffer(size_t start_x,
-                                                              size_t start_y,
-                                                              int width,
-                                                              int height) {
+TableIdVector QueryRenderCompositor::readTableIdBuffer(size_t start_x,
+                                                       size_t start_y,
+                                                       int width,
+                                                       int height) {
   CHECK(impl_);
   return impl_->readTableIdBuffer(start_x, start_y, width, height);
 }

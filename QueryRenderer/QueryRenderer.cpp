@@ -72,9 +72,8 @@ void write_debug_png_file(size_t width,
                           int index,
                           GpuId gpuId) {
   // CROOT test/debug code
-  std::shared_ptr<unsigned char> pixels;
   srcFbo->copyToFramebuffer(*outputFbo, 0, 0, width, height, true, false, false);
-  pixels = outputFbo->readColorBuffer(0, 0, width, height);
+  auto pixels = outputFbo->readColorBuffer(0, 0, width, height);
   PngData png_data(width, height, pixels);
   png_data.writeToFile("render_" + std::to_string(index) + "_" + std::to_string(gpuId) +
                        ".png");
@@ -333,7 +332,7 @@ QueryFramebuffer* QueryRenderer::runAntialiasingPass(const QueryRendererContext&
 
 namespace {
 
-std::shared_ptr<uint8_t> get_concatenated_color_sample_buffers(
+std::vector<std::byte> get_concatenated_color_sample_buffers(
     const RootPerGpuData* gpuData,
     QueryFramebuffer& rndrFbo,
     int width,
@@ -353,9 +352,7 @@ std::shared_ptr<uint8_t> get_concatenated_color_sample_buffers(
   auto& separate_ms_textures = aa_pass->getSeparateMultisampleTextures();
   CHECK_EQ(separate_ms_textures.size(), num_samples);
 
-  std::shared_ptr<uint8_t> concatenated_pixels(
-      new unsigned char[width * height * 4 * num_samples],
-      std::default_delete<uint8_t[]>());
+  std::vector<std::byte> concatenated_pixels(width * height * 4 * num_samples);
 
   // fetch textures and copy to output
   for (uint32_t i = 0; i < num_samples; i++) {
@@ -363,7 +360,8 @@ std::shared_ptr<uint8_t> get_concatenated_color_sample_buffers(
     CHECK(separate_ms_textures[i]->getPixelFormat() == PixelFormat::kRGBA8);
 
     // fetch texture to its area in the buffer
-    uint8_t* sample_pixels = concatenated_pixels.get() + (width * height * 4 * i);
+    uint8_t* sample_pixels =
+        reinterpret_cast<uint8_t*>(concatenated_pixels.data()) + (width * height * 4 * i);
     size_t buf_size = width * height * 4;
     separate_ms_textures[i]->getPixels(
         width, height, PixelFormat::kRGBA8, sample_pixels, buf_size);
@@ -711,7 +709,7 @@ PngData QueryRenderer::renderToPng(QueryRendererContext& ctx,
     // TODO(scb): Clean up framebuffer size management
     resizeFramebuffers(ctx);
 
-    std::shared_ptr<unsigned char> pixels = nullptr;
+    std::vector<std::byte> pixels;
 
     // TODO(scb): should we ever be able to even get here if numGpus < 1?
     int num_gpus = used_gpus.size();
@@ -745,12 +743,12 @@ PngData QueryRenderer::renderToPng(QueryRendererContext& ctx,
         pixels = aa_fbo->readColorBuffer(0, 0, width, height);
       }
       if (!ctx.getViewRenderOptions().premultiplied_alpha) {
-        unpremultiply_pixels(width, height, pixels.get());
+        unpremultiply_pixels(
+            width, height, reinterpret_cast<unsigned char*>(pixels.data()));
       }
     } else if (width > 0 && height > 0) {
-      pixels.reset(new unsigned char[width * height * 4],
-                   std::default_delete<unsigned char[]>());
-      std::memset(pixels.get(), 0, width * height * 4 * sizeof(unsigned char));
+      // empty image
+      pixels.resize(width * height * 4, std::byte(0));
 
       if (ctx.doHitTest()) {
         ctx.hit_test_buffers_->resetCpuCache();
@@ -786,7 +784,8 @@ PngData QueryRenderer::compositeRenderDataToPng(QueryRendererContext& ctx,
     // TODO(scb): Why are we calling update during a composite pass???
     ctx.updateSceneGraph();
 
-    std::shared_ptr<unsigned char> pixels = nullptr;
+    std::vector<std::byte> pixels;
+
     auto dist_compositor = global_context_.getDistributedCompositor(ctx);
     const auto& device_context = dist_compositor->getDeviceContext();
 
@@ -847,7 +846,8 @@ PngData QueryRenderer::compositeRenderDataToPng(QueryRendererContext& ctx,
     ctx.hit_test_buffers_->setCpuCacheDirty();
 
     if (!ctx.getViewRenderOptions().premultiplied_alpha) {
-      unpremultiply_pixels(width, height, pixels.get());
+      unpremultiply_pixels(
+          width, height, reinterpret_cast<unsigned char*>(pixels.data()));
     }
     return PngData(width, height, pixels, compressionLevel);
   } catch (...) {

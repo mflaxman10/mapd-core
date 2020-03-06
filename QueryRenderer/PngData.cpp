@@ -6,50 +6,48 @@
 #include <fstream>
 #include <vector>
 
+#include <algorithm>
+
 namespace QueryRenderer {
 
-static void writePngData(png_structp png_ptr, png_bytep data, png_size_t length) {
-  std::vector<char>* pngData =
-      reinterpret_cast<std::vector<char>*>(png_get_io_ptr(png_ptr));
-  size_t currSz = pngData->size();
-  pngData->resize(currSz + length);
-  std::memcpy(&(*pngData)[0] + currSz, data, length);
+static void write_png_data(png_structp png_ptr, png_bytep data, png_size_t length) {
+  std::vector<std::byte>* png_data =
+      reinterpret_cast<std::vector<std::byte>*>(png_get_io_ptr(png_ptr));
+  size_t current_size = png_data->size();
+  png_data->resize(current_size + length);
+  std::memcpy(png_data->data() + current_size, data, length);
 }
 
-static void flushPngData(png_structp) {}
+static void flush_png_data(png_structp) {}
 
-void PngData::validateCompressionLevel(int compressionLevel) {
-  RUNTIME_EX_ASSERT(compressionLevel >= -1 && compressionLevel <= 9,
-                    "Invalid png compression level " + std::to_string(compressionLevel) +
+void PngData::validateCompressionLevel(int compression_level) {
+  RUNTIME_EX_ASSERT(compression_level >= -1 && compression_level <= 9,
+                    "Invalid png compression level " + std::to_string(compression_level) +
                         ". It must be a value between 0 (no zlib compression) to 9 (most "
                         "zlib compression), or -1 (use default).");
 }
 
-PngData::PngData() : png_data_ptr_(nullptr), png_size_(0) {}
-
-PngData::PngData(int width, int height) : PngData() {
-  std::shared_ptr<unsigned char> empty_image(new unsigned char[width * height * 4],
-                                             std::default_delete<unsigned char[]>());
-  std::memset(empty_image.get(), 0, width * height * 4 * sizeof(unsigned char));
+PngData::PngData(int width, int height) {
+  std::vector<std::byte> empty_image{static_cast<size_t>(width * height * 4),
+                                     static_cast<std::byte>(0)};
   create(width, height, empty_image, -1);
 }
 
 PngData::PngData(int width,
                  int height,
-                 const std::shared_ptr<unsigned char>& pixelsPtr,
-                 int compressionLevel)
-    : PngData() {
-  create(width, height, pixelsPtr, compressionLevel);
+                 const std::vector<std::byte>& pixels,
+                 int compression_level) {
+  create(width, height, pixels, compression_level);
 }
 
 void PngData::create(int width,
                      int height,
-                     const std::shared_ptr<unsigned char>& pixelsPtr,
-                     int compressionLevel) {
-  RUNTIME_EX_ASSERT(pixelsPtr && (width > 0) && (height > 0),
+                     const std::vector<std::byte>& pixels,
+                     int compression_level) {
+  RUNTIME_EX_ASSERT(!pixels.empty() && (width > 0) && (height > 0),
                     "Cannot create PngData(). The pixels are empty.");
 
-  validateCompressionLevel(compressionLevel);
+  validateCompressionLevel(compression_level);
 
   png_structp png_ptr =
       png_create_write_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
@@ -68,18 +66,7 @@ void PngData::create(int width,
   //   assert(false);
   // }
 
-  // using a vector to store the png bytes. I'm doing this to take advantage of the
-  // optimized allocation vectors do when resizing. The only downside of this approach
-  // is that the vector maintains the memory, so I have to copy the vector's internal
-  // memory to my own buffer
-  // TODO(croot) - I could just use a vector of bytes/chars instead of
-  // a shared_ptr<char>(new char[]), but I'd have to be sure to do a "shrink-to-fit" on
-  // the vector if I did this to deallocate any unused memory. This might be just
-  // as costly as a full memcpy --- or maybe not since the vector's memory itself is
-  // also fully deallocated -- this might be a better approach.
-  std::vector<char> png_data;
-
-  png_set_write_fn(png_ptr, &png_data, writePngData, flushPngData);
+  png_set_write_fn(png_ptr, &png_data_, write_png_data, flush_png_data);
 
   // set filtering?
   png_set_filter(png_ptr, PNG_FILTER_TYPE_BASE, PNG_FILTER_NONE);
@@ -96,10 +83,10 @@ void PngData::create(int width,
   // png_set_filter_heuristics(png_ptr, PNG_FILTER_HEURISTIC_WEIGHTED, 3, weights, costs);
 
   // set zlib compression level
-  // if (compressionLevel >= 0) {
-  //  png_set_compression_level(png_ptr, compressionLevel);
+  // if (compression_level >= 0) {
+  //  png_set_compression_level(png_ptr, compression_level);
   //}
-  png_set_compression_level(png_ptr, compressionLevel);
+  png_set_compression_level(png_ptr, compression_level);
 
   // other zlib params?
   // png_set_compression_mem_level(png_ptr, 8);
@@ -123,19 +110,20 @@ void PngData::create(int width,
                PNG_COMPRESSION_TYPE_DEFAULT,
                PNG_FILTER_TYPE_DEFAULT);
 
-  /* write out the PNG header info (everything up to first IDAT) */
+  // write out the PNG header info (everything up to first IDAT)
   png_write_info(png_ptr, info_ptr);
 
   // make sure < 8-bit images are packed into pixels as tightly as possible - only
   // necessary for palette images, which we're not doing yet png_set_packing(png_ptr);
 
-  unsigned char* pixels = pixelsPtr.get();
+  const std::byte* raw_bytes = pixels.data();
   png_byte* row_pointers[height];
 
   for (int j = 0; j < height; ++j) {
     // invert j -- input pixel rows go bottom up, where pngs are
     // defined top-down.
-    row_pointers[j] = &pixels[(height - j - 1) * width * 4];
+    row_pointers[j] = const_cast<png_byte*>(
+        reinterpret_cast<const png_byte*>(&raw_bytes[(height - j - 1) * width * 4]));
   }
 
   png_write_image(png_ptr, row_pointers);
@@ -150,28 +138,25 @@ void PngData::create(int width,
 
   png_write_end(png_ptr, info_ptr);
 
-  png_size_ = png_data.size();
-  png_data_ptr_.reset(new char[png_size_], std::default_delete<char[]>());
-  char* pngRawData = png_data_ptr_.get();
-  std::memcpy(pngRawData, &png_data[0], png_size_);
-
   png_destroy_write_struct(&png_ptr, &info_ptr);
 }
 
 void PngData::writeToFile(const std::string& filename) {
-  RUNTIME_EX_ASSERT(png_data_ptr_,
+  RUNTIME_EX_ASSERT(!png_data_.empty(),
                     "Cannot write file " + filename + ". The pixels are empty.");
-  std::ofstream pngFile(filename, std::ios::binary);
-  pngFile.write(png_data_ptr_.get(), png_size_);
-  pngFile.close();
+  std::ofstream png_file(filename, std::ios::binary);
+  png_file.write(reinterpret_cast<const char*>(png_data_.data()), png_size_);
+  png_file.close();
 }
 
 bool PngData::isValid() const {
-  return (png_data_ptr_ != nullptr) && (png_size_ > 0);
+  return !png_data_.empty();
 }
 
 std::string PngData::toString() const {
-  return png_data_ptr_ ? std::string(png_data_ptr_.get(), png_size_) : std::string();
+  return png_data_.empty() ? std::string()
+                           : std::string(reinterpret_cast<const char*>(png_data_.data()),
+                                         png_data_.size());
 }
 
 }  // namespace QueryRenderer

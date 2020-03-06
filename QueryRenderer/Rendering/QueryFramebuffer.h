@@ -46,25 +46,25 @@ class QueryFramebuffer {
 
   void bind();
 
-  std::shared_ptr<uint8_t> readColorBuffer(uint32_t start_x = 0,
-                                           uint32_t start_y = 0,
-                                           int32_t width = -1,
-                                           int32_t height = -1);
-  RowIdPtr readRowIdBuffer(const bool least_significant_bits = true,
-                           uint32_t start_x = 0,
-                           uint32_t start_y = 0,
-                           int32_t width = -1,
-                           int32_t height = -1);
-  TableIdPtr readTableIdBuffer(uint32_t start_x = 0,
-                               uint32_t start_y = 0,
-                               int32_t width = -1,
-                               int32_t height = -1);
-  IdBufferTuple readIdBuffers(int32_t width, int32_t height);
-
-  std::shared_ptr<float> readDepthBuffer(uint32_t start_x = 0,
+  std::vector<std::byte> readColorBuffer(uint32_t start_x = 0,
                                          uint32_t start_y = 0,
                                          int32_t width = -1,
                                          int32_t height = -1);
+  RowIdVector readRowIdBuffer(const bool least_significant_bits = true,
+                              uint32_t start_x = 0,
+                              uint32_t start_y = 0,
+                              int32_t width = -1,
+                              int32_t height = -1);
+  TableIdVector readTableIdBuffer(uint32_t start_x = 0,
+                                  uint32_t start_y = 0,
+                                  int32_t width = -1,
+                                  int32_t height = -1);
+  IdBufferTuple readIdBuffers(int32_t width, int32_t height);
+
+  std::vector<float> readDepthBuffer(uint32_t start_x = 0,
+                                     uint32_t start_y = 0,
+                                     int32_t width = -1,
+                                     int32_t height = -1);
 
   void copyToFramebuffer(QueryFramebuffer& dst_fbo,
                          const uint32_t start_x,

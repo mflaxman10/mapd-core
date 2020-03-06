@@ -341,10 +341,11 @@ void DistributedRenderBufferCompositor::render(
 
           if (!isAccumPass) {
             auto pixels = itr->second.getUncompressedPixels(width, height);
-            CHECK(pixels);
+            CHECK(pixels.size());
             for (uint32_t sample_index = 0; sample_index < _numSamples; sample_index++) {
               unsigned char* sample_pixels =
-                  pixels.get() + (width * height * 4 * sample_index);
+                  reinterpret_cast<unsigned char*>(pixels.data()) +
+                  (width * height * 4 * sample_index);
               _rgbaTextureArray->setPixelsAtIndex(
                   sample_index, width, height, PixelFormat::kRGBA8, sample_pixels);
             }
@@ -354,15 +355,15 @@ void DistributedRenderBufferCompositor::render(
 
           if (doHitTest) {
             auto rowIds1AData = itr->second.getUncompressedRowIdsA(width, height);
-            CHECK(rowIds1AData);
+            CHECK(rowIds1AData.size());
             _id1ATexture->setPixels(
-                width, height, PixelFormat::kR32UI, rowIds1AData.get());
+                width, height, PixelFormat::kR32UI, rowIds1AData.data());
             _compositorMaterial->setSamplerAttribute("id1ASampler", *_id1ATexture);
             if (_id1BTexture) {
               auto rowIds1BData = itr->second.getUncompressedRowIdsB(width, height);
-              CHECK(rowIds1BData);
+              CHECK(rowIds1BData.size());
               _id1BTexture->setPixels(
-                  width, height, PixelFormat::kR32UI, rowIds1BData.get());
+                  width, height, PixelFormat::kR32UI, rowIds1BData.data());
               _compositorMaterial->setSamplerAttribute("id1BSampler", *_id1BTexture);
               _compositorMaterial->setUniformAttribute("useIdBSampler",
                                                        static_cast<int32_t>(1));
@@ -371,8 +372,8 @@ void DistributedRenderBufferCompositor::render(
                                                        static_cast<int32_t>(0));
             }
             auto tableIdData = itr->second.getUncompressedTableIds(width, height);
-            CHECK(tableIdData);
-            _id2Texture->setPixels(width, height, PixelFormat::kR32I, tableIdData.get());
+            CHECK(tableIdData.size());
+            _id2Texture->setPixels(width, height, PixelFormat::kR32I, tableIdData.data());
             _compositorMaterial->setSamplerAttribute("id2Sampler", *_id2Texture);
           }
 

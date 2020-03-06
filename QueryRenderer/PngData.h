@@ -1,19 +1,21 @@
 #ifndef QUERYRENDERER_PNGDATA_H_
 #define QUERYRENDERER_PNGDATA_H_
 
+#include <cstddef>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace QueryRenderer {
 
 class PngData {
  public:
-  PngData();
+  PngData() = default;
   explicit PngData(int width, int height);
   explicit PngData(int width,
                    int height,
-                   const std::shared_ptr<unsigned char>& pixelsPtr,
-                   int compressionLevel = -1);
+                   const std::vector<std::byte>& pixels,
+                   int compression_level = -1);
 
   void writeToFile(const std::string& filename);
 
@@ -24,15 +26,15 @@ class PngData {
   // Current valid range is [0...9] (0=no compression, 9=max compression)
   // -1 = use default compression
   // TODO: std::optional
-  static void validateCompressionLevel(int compressionLevel);
+  static void validateCompressionLevel(int compression_level);
 
  private:
   void create(int width,
               int height,
-              const std::shared_ptr<unsigned char>& pixelsPtr,
-              int compressionLevel);
+              const std::vector<std::byte>& pixels,
+              int compression_level);
 
-  std::shared_ptr<char> png_data_ptr_;
+  std::vector<std::byte> png_data_;
   int png_size_;
 };
 

@@ -308,10 +308,10 @@ void QueryFramebuffer::bind() {
   fbo_->activateEnabledAttachmentsForDrawing();
 }
 
-std::shared_ptr<uint8_t> QueryFramebuffer::readColorBuffer(uint32_t start_x,
-                                                           uint32_t start_y,
-                                                           int32_t width,
-                                                           int32_t height) {
+std::vector<std::byte> QueryFramebuffer::readColorBuffer(uint32_t start_x,
+                                                         uint32_t start_y,
+                                                         int32_t width,
+                                                         int32_t height) {
   CHECK(initialized_);
   uint32_t my_width = getWidth();
   uint32_t my_height = getHeight();
@@ -342,10 +342,8 @@ std::shared_ptr<uint8_t> QueryFramebuffer::readColorBuffer(uint32_t start_x,
                     "initialized to (0,0,0,0).";
   }
 
-  std::shared_ptr<uint8_t> pixels(new uint8_t[width * height * 4],
-                                  std::default_delete<uint8_t[]>());
-  uint8_t* raw_pixels = pixels.get();
-  std::memset(raw_pixels, 0, width * height * 4);
+  std::vector<std::byte> pixels(width * height * 4, std::byte(0));
+  uint8_t* raw_pixels = reinterpret_cast<uint8_t*>(pixels.data());
 
   if (width_to_use > 0 && height_to_use > 0) {
     fbo_->readPixels(Framebuffer::Attachment::kColor0,
@@ -360,11 +358,11 @@ std::shared_ptr<uint8_t> QueryFramebuffer::readColorBuffer(uint32_t start_x,
   return pixels;
 }
 
-RowIdPtr QueryFramebuffer::readRowIdBuffer(const bool least_significant_bits,
-                                           uint32_t start_x,
-                                           uint32_t start_y,
-                                           int32_t width,
-                                           int32_t height) {
+RowIdVector QueryFramebuffer::readRowIdBuffer(const bool least_significant_bits,
+                                              uint32_t start_x,
+                                              uint32_t start_y,
+                                              int32_t width,
+                                              int32_t height) {
   CHECK(initialized_);
   RUNTIME_EX_ASSERT(default_do_hit_test_,
                     "QueryFramebuffer: The framebuffer was not setup for hit-testing. "
@@ -384,7 +382,7 @@ RowIdPtr QueryFramebuffer::readRowIdBuffer(const bool least_significant_bits,
     height = static_cast<int32_t>(my_height);
   }
 
-  RowIdPtr pixels;
+  RowIdVector pixels;
   if ((least_significant_bits || id1B_texture_)) {
     uint32_t width_to_use, height_to_use;
     if (clampWidthAndHeightToSrc(start_x,
@@ -404,9 +402,8 @@ RowIdPtr QueryFramebuffer::readRowIdBuffer(const bool least_significant_bits,
                       "initialized to 0.";
     }
 
-    pixels.reset(new uint32_t[width * height], std::default_delete<uint32_t[]>());
-    auto raw_pixels = pixels.get();
-    std::memset(raw_pixels, 0, width * height * 4);
+    pixels.resize(width * height, 0U);
+    auto raw_pixels = pixels.data();
     if (width_to_use > 0 && height_to_use > 0) {
       fbo_->readPixels((least_significant_bits ? Framebuffer::Attachment::kColor1
                                                : Framebuffer::Attachment::kColor2),
@@ -422,10 +419,10 @@ RowIdPtr QueryFramebuffer::readRowIdBuffer(const bool least_significant_bits,
   return pixels;
 }
 
-TableIdPtr QueryFramebuffer::readTableIdBuffer(uint32_t start_x,
-                                               uint32_t start_y,
-                                               int32_t width,
-                                               int32_t height) {
+TableIdVector QueryFramebuffer::readTableIdBuffer(uint32_t start_x,
+                                                  uint32_t start_y,
+                                                  int32_t width,
+                                                  int32_t height) {
   CHECK(initialized_);
   RUNTIME_EX_ASSERT(default_do_hit_test_,
                     "QueryFramebuffer: The framebuffer was not setup for hit-testing. "
@@ -463,9 +460,8 @@ TableIdPtr QueryFramebuffer::readTableIdBuffer(uint32_t start_x,
                     "initialized to 0.";
   }
 
-  TableIdPtr pixels(new int32_t[width * height], std::default_delete<int32_t[]>());
-  auto raw_pixels = pixels.get();
-  std::memset(raw_pixels, 0, width * height * 4);
+  TableIdVector pixels(width * height, 0);
+  auto raw_pixels = pixels.data();
   if (width_to_use > 0 && height_to_use > 0) {
     fbo_->readPixels(Framebuffer::Attachment::kColor3,
                      start_x,
@@ -489,10 +485,10 @@ IdBufferTuple QueryFramebuffer::readIdBuffers(int32_t width, int32_t height) {
           readTableIdBuffer(0, 0, width, height)};
 }
 
-std::shared_ptr<float> QueryFramebuffer::readDepthBuffer(uint32_t start_x,
-                                                         uint32_t start_y,
-                                                         int32_t width,
-                                                         int32_t height) {
+std::vector<float> QueryFramebuffer::readDepthBuffer(uint32_t start_x,
+                                                     uint32_t start_y,
+                                                     int32_t width,
+                                                     int32_t height) {
   CHECK(initialized_);
   RUNTIME_EX_ASSERT(default_do_depth_test_,
                     "QueryFramebuffer: The framebuffer was not setup for depth testing. "
@@ -530,10 +526,8 @@ std::shared_ptr<float> QueryFramebuffer::readDepthBuffer(uint32_t start_x,
                     "initialized to 0.";
   }
 
-  std::shared_ptr<float> pixels(new float[width * height],
-                                std::default_delete<float[]>());
-  auto raw_pixels = pixels.get();
-  std::memset(raw_pixels, 0, width * height * sizeof(float));
+  std::vector<float> pixels(width * height, 0.0f);
+  auto raw_pixels = pixels.data();
   if (width_to_use > 0 && height_to_use > 0) {
     fbo_->readPixels(Framebuffer::Attachment::kDepth,
                      start_x,

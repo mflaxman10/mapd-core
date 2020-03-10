@@ -400,7 +400,7 @@ void StringDictionary::getOrAddBulk(const std::vector<String>& input_strings,
 template <class T, class String>
 void StringDictionary::getOrAddBulkParallel(const std::vector<String>& input_strings,
                                             T* output_string_ids) {
-  UNREACHABLE(); //-temp
+  UNREACHABLE();  //-temp
 
   if (client_no_timeout_) {
     getOrAddBulkRemote(input_strings, output_string_ids);
@@ -1330,7 +1330,7 @@ void* StringDictionary::addMemoryCapacity(void* addr,
                (min_capacity_requested / SYSTEM_PAGE_SIZE + 1) * SYSTEM_PAGE_SIZE);
   if (canary_buffer_size != canary_buff_size_to_add) {
     CANARY_BUFFER =
-      reinterpret_cast<char*>(realloc(CANARY_BUFFER, canary_buff_size_to_add));
+        reinterpret_cast<char*>(realloc(CANARY_BUFFER, canary_buff_size_to_add));
     canary_buffer_size = canary_buff_size_to_add;
   }
   CHECK(CANARY_BUFFER);

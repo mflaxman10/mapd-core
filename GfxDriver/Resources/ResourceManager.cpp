@@ -32,6 +32,9 @@ resource_ptr<BufferWrapper> ResourceManager::createBuffer(
     case BufferType::kVertexBuffer:
       buffer_wrapper = make_resource_ptr<BufferWrapper, VertexBuffer>(std::move(buffer));
       break;
+    case BufferType::kIndexBuffer:
+      buffer_wrapper = make_resource_ptr<BufferWrapper, IndexBuffer>(std::move(buffer));
+      break;
     case BufferType::kShaderStorageBuffer:
       buffer_wrapper =
           make_resource_ptr<BufferWrapper, ShaderStorageBuffer>(std::move(buffer));

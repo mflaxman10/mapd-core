@@ -470,10 +470,14 @@ bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
     CHECK(!markGpuData.strokePrimitiveAssemblies.empty());
 
     const GfxDriver::ShaderStorageBuffer* ssbo = nullptr;
+    GfxDriver::IndirectDrawIndexBuffer* indibo = nullptr;
 
     ScopeGuard const unbind = [&] {
-      glContext->bindIndirectDrawVertexBuffer(nullptr);
-      glContext->bindIndirectDrawIndexBuffer(nullptr);
+      if (indibo) {
+        glContext->bindIndirectDrawIndexBuffer(nullptr);
+      } else {
+        glContext->bindIndirectDrawVertexBuffer(nullptr);
+      }
       if (ssbo) {
         markGpuData.strokeMaterials[0]->bindShaderStorageBufferToBlock(getLineBlockName(),
                                                                        nullptr);
@@ -511,7 +515,7 @@ bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
     }
 
     // get and bind indirect buffer, and draw
-    auto indibo = lineTable->getIndirectDrawIndexBuffer(gpuId);
+    indibo = lineTable->getIndirectDrawIndexBuffer(gpuId);
     if (indibo) {
       glContext->bindIndirectDrawIndexBuffer(indibo);
       glContext->drawIndirectIndexBuffers(GL_LINE_STRIP_ADJACENCY);

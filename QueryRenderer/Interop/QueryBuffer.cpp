@@ -46,10 +46,6 @@ QueryBuffer::QueryBuffer(gfx::ResourceManager& resource_mgr,
                                    default_access_type,
                                    default_access_freq);
   }
-
-#ifdef HAVE_CUDA
-  initCudaGraphicsResource();
-#endif
 }
 
 QueryBuffer::~QueryBuffer() {
@@ -515,9 +511,7 @@ QueryIndexBuffer::QueryIndexBuffer(gfx::ResourceManager& resource_mgr,
 
 QueryIndexBuffer::QueryIndexBuffer(gfx::ResourceManager& resource_mgr,
                                    const std::vector<uint32_t>& items)
-    : QueryBuffer(resource_mgr,
-                  gfx::BufferType::kIndexBuffer,
-                  items.size() * sizeof(uint32_t)) {
+    : QueryBuffer(resource_mgr, gfx::BufferType::kIndexBuffer, 0) {
   CHECK(buffer_resource_);
   CHECK_EQ(buffer_resource_->getType(), gfx::BufferType::kIndexBuffer);
   auto* index_buffer = static_cast<gfx::IndexBuffer*>(buffer_resource_.get());
@@ -542,9 +536,7 @@ QueryIndirectVbo::QueryIndirectVbo(gfx::ResourceManager& resource_mgr,
 
 QueryIndirectVbo::QueryIndirectVbo(gfx::ResourceManager& resource_mgr,
                                    const std::vector<gfx::IndirectDrawVertexData>& items)
-    : QueryBuffer(resource_mgr,
-                  gfx::BufferType::kIndirectDrawVertexBuffer,
-                  items.size() * sizeof(gfx::IndirectDrawVertexData)) {
+    : QueryBuffer(resource_mgr, gfx::BufferType::kIndirectDrawVertexBuffer, 0) {
   CHECK(buffer_resource_);
   CHECK_EQ(buffer_resource_->getType(), gfx::BufferType::kIndirectDrawVertexBuffer);
   auto* indirect_vbo =
@@ -563,9 +555,7 @@ QueryIndirectIbo::QueryIndirectIbo(gfx::ResourceManager& resource_mgr,
 
 QueryIndirectIbo::QueryIndirectIbo(gfx::ResourceManager& resource_mgr,
                                    const std::vector<gfx::IndirectDrawIndexData>& items)
-    : QueryBuffer(resource_mgr,
-                  gfx::BufferType::kIndirectDrawIndexBuffer,
-                  items.size() * sizeof(gfx::IndirectDrawIndexData)) {
+    : QueryBuffer(resource_mgr, gfx::BufferType::kIndirectDrawIndexBuffer, 0) {
   CHECK(buffer_resource_);
   CHECK_EQ(buffer_resource_->getType(), gfx::BufferType::kIndirectDrawIndexBuffer);
   auto* indirect_ibo = static_cast<gfx::IndirectDrawIndexBuffer*>(buffer_resource_.get());

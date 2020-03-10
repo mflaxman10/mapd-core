@@ -50,7 +50,8 @@ class GlslangWrapper {
                             const std::string& preamble,
                             const std::string& entryPoint,
                             const ShaderStage shaderStage,
-                            const SubroutineMap& funcRebindMap);
+                            const SubroutineMap& funcRebindMap,
+                            bool use_vulkan_rules);
 
   GlslangWrapper() = delete;
   GlslangWrapper(const GlslangWrapper&) = delete;

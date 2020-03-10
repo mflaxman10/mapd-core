@@ -316,7 +316,8 @@ str_itr_range get_function_bounds(std::string& codeStr, const std::string& funcN
 
 // TODO: GLSL version constant. See also spirv-opt and spirv-cross usages
 // TODO: string_view all the things
-constexpr char spirv_shader_header[] = R"(#version 450 core
+constexpr char spirv_shader_header[] = R"(
+#version 450 core
 #extension GL_EXT_shader_explicit_arithmetic_types : enable
 #extension GL_GOOGLE_include_directive : enable
 #extension GL_ARB_gpu_shader_int64 : require
@@ -352,9 +353,6 @@ constexpr char type_defines_string[] = R"(
 #define INT64_VEC3_ARB 36842
 #define INT64_VEC4_ARB 36843
 )";
-
-// TODO: string_view
-static std::string glsl_shader_header("#version 450 core\n");
 
 std::string library_item_to_filename(const Library::Item& item) {
   std::string template_name(std::get<Library::ItemPos::kName>(item));
@@ -544,7 +542,9 @@ std::string ShaderManager::buildGlslSubString(const Builder& builder) const {
 // encapsulates both the kReplaceFuncCall operator and subroutines. These get passed
 // to glslang which first parses the GLSL into parse trees. We then traverse those
 // replacing function call nodes with their new targets.
-spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
+spirv_t ShaderManager::buildSpirv(Builder& builder,
+                                  bool use_vulkan_rules,
+                                  bool saveArtifacts) const {
   auto impl = dynamic_cast<BuilderImpl*>(&builder);
   CHECK(impl);
 
@@ -572,7 +572,8 @@ spirv_t ShaderManager::buildSpirv(Builder& builder, bool saveArtifacts) const {
                                                      spirv_shader_header + local_preamble,
                                                      impl->_entryPoint,
                                                      impl->_shaderStage,
-                                                     func_rebind_map);
+                                                     func_rebind_map,
+                                                     use_vulkan_rules);
 
   spirv_t opt_spirv;
 

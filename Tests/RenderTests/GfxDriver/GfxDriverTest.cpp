@@ -176,7 +176,7 @@ TEST_F(OpenGLContextTest, OpenGLContextGLEnableTest) {
   // Test values actually stick
   for (auto gl_enum : gl_enable_flag_enum_values) {
     EXPECT_NO_THROW(glcontext->setEnabled(gl_enum, true));
-    bool value;
+    bool value = false;
     EXPECT_NO_THROW(value = glcontext->getAttr<bool>(gl_enum));
     EXPECT_EQ(true, value);
     EXPECT_NO_THROW(glcontext->setEnabled(gl_enum, false));

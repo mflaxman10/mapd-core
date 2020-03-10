@@ -164,6 +164,11 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
         << "    " << local_resource_type_to_string(local_resource_type) << " '" << name
         << "' has no existing " << decoration_to_string(decoration) << " decoration!";
     auto const& existing_decoration = compiler.get_decoration(id, decoration);
+    // tolerate an existing Set decoration of 0
+    if (decoration == spv::Decoration::DecorationDescriptorSet &&
+        existing_decoration == 0U) {
+      return;
+    }
     CHECK(existing_decoration == kUninitializedDecoration)
         << "    " << local_resource_type_to_string(local_resource_type) << " '" << name
         << "' has invalid existing " << decoration_to_string(decoration)

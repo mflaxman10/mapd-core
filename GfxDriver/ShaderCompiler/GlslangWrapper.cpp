@@ -303,21 +303,30 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
     const std::string& preamble,
     const std::string& entryPoint,
     const ShaderStage shaderStage,
-    const SubroutineMap& funcRebindMap) {
+    const SubroutineMap& funcRebindMap,
+    bool use_vulkan_rules) {
   // These may become function parameters in the future so using constexpr
   // instead of #defines
-  constexpr bool use_vulkan_rules = false;
   constexpr bool dump_AST = false;
   constexpr bool dump_spv_build_log = false;
 
   auto shader_stage = shader_stage_to_glslang_enum(shaderStage);
   auto shader = std::make_unique<glslang::TShader>(shader_stage);
 
+  // for Vulkan, append to the preamble to redefine some built-ins
+  std::string all_preamble{preamble};
+  if (use_vulkan_rules) {
+    all_preamble += R"(
+        #define gl_VertexID gl_VertexIndex
+        #define gl_InstanceID gl_InstanceIndex
+        )";
+  }
+
   // We embed the #version tag in the preamble string, which conflicts with
   // glslang's handling of its integrated preamble feature, so we just use the preamble
   // as the first string in the string array.
-  std::array<const char*, 2> strings{preamble.c_str(), shaderSource.c_str()};
-  std::array<int, 2> lengths{static_cast<int>(preamble.size()),
+  std::array<const char*, 2> strings{all_preamble.c_str(), shaderSource.c_str()};
+  std::array<int, 2> lengths{static_cast<int>(all_preamble.size()),
                              static_cast<int>(shaderSource.size())};
   spirv_t rtn_spirv;
   std::string error_string;
@@ -346,8 +355,8 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
     error_string =
         "Error parsing shader \"" + prettyName + "\":\n" + shader->getInfoLog() + "\n";
 #ifndef NDEBUG
-    error_string += "Preamble:\n" + preamble + "End Preamble\n" + "\nShader Source:\n" +
-                    shaderSource + "\nEnd Shader Source\n";
+    error_string += "Preamble:\n" + all_preamble + "End Preamble\n" +
+                    "\nShader Source:\n" + shaderSource + "\nEnd Shader Source\n";
 #endif
     return {rtn_spirv, error_string};
   }

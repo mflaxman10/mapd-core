@@ -166,8 +166,10 @@ class ShaderManager : boost::noncopyable {
   std::string buildGlslSubString(const Builder& builder) const;
 
   // Process operators, invoke glslang, and return a spirv binary suitable for final
-  // specialization (OpenGL spirv only, no Vulkan rules yet).
-  spirv_t buildSpirv(Builder& builder, bool saveArtifacts = false) const;
+  // specialization
+  spirv_t buildSpirv(Builder& builder,
+                     bool use_vulkan_rules,
+                     bool saveArtifacts = false) const;
 
   // Fetch a reference to the ShaderReflection object in the cache for this builder
   ShaderReflection& getReflection(Builder& builder) const;

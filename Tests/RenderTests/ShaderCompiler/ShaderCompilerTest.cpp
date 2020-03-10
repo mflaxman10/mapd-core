@@ -19,6 +19,9 @@ using namespace gfx;
 
 namespace ShaderCompilerTests {
 
+// custom command-line options
+bool g_regenerate_spv = false;
+
 constexpr std::string_view g_extensionString = R"(
 #extension GL_NV_gpu_shader5 : enable
 #define EXT_GL_NV_gpu_shader5 1
@@ -40,6 +43,20 @@ std::pair<bool, std::string> read_file(const std::string& pathname) {
     return {true, buffer};
   }
   return {false, ""};
+}
+
+void write_to_file(const std::string& filename,
+                   bool is_binary,
+                   std::function<void(std::ostream&)> write) {
+  std::ios_base::openmode mode =
+      std::ios::out |
+      (is_binary ? std::ios::binary : static_cast<std::ios_base::openmode>(0));
+  std::fstream file(filename, mode);
+  if (file) {
+    write(file);
+  } else {
+    LOG(WARNING) << "Failed to write file \'" + filename + "\'";
+  }
 }
 
 std::pair<bool, spirv_t> read_spirv_file(const std::string& pathname) {
@@ -79,7 +96,7 @@ ShaderManager::BuilderShPtr deserialize_builder(const std::string& filename,
  * test. This stress tests startup and shutdown and tests that any shader
  * works as the first shader compiled.
  * */
-template <typename GTestBase>
+template <typename GTestBase, bool USE_VULKAN_RULES>
 class ShaderCompilerTest : public GTestBase {
  public:
   // Since this fixture is a semi-stress test for init/shutdown, use SetUp()
@@ -117,12 +134,19 @@ class ShaderCompilerTest : public GTestBase {
     ASSERT_NE(builder, nullptr)
         << "Failed to deserialize builder file: " << builder_pathname;
 
-    bool read_ok;
-    spirv_t read_spirv;
-    std::tie(read_ok, read_spirv) = read_spirv_file(results_pathname);
-    ASSERT_TRUE(read_ok) << "Failed to read spir-v file: " << results_pathname;
+    spirv_t spirv_gen = shaderMgr->buildSpirv(*builder, USE_VULKAN_RULES);
 
-    spirv_t spirv_gen = shaderMgr->buildSpirv(*builder);
+    if (g_regenerate_spv) {
+      LOG(WARNING) << "Regenerating " << results_pathname;
+      write_to_file(results_pathname, true, [&](auto& file) {
+        for (const auto word : spirv_gen) {
+          file.write((const char*)&word, 4);
+        }
+      });
+    }
+
+    auto const [read_ok, read_spirv] = read_spirv_file(results_pathname);
+    ASSERT_TRUE(read_ok) << "Failed to read spir-v file: " << results_pathname;
 
     EXPECT_EQ(read_spirv, spirv_gen);
   }
@@ -151,12 +175,22 @@ struct FromFileTestInfo {
 };
 
 using CompileToOpenGLSpirv =
-    ShaderCompilerTest<::testing::TestWithParam<FromFileTestInfo>>;
+    ShaderCompilerTest<::testing::TestWithParam<FromFileTestInfo>, false>;
 
 TEST_P(CompileToOpenGLSpirv, FromFile) {
   auto const& info = GetParam();
   loadBuilderFileCompileAndCheck(tests_path + info.sub_path + "/Inputs/",
-                                 tests_path + info.sub_path + "/Results/",
+                                 tests_path + info.sub_path + "/Results/OpenGL/",
+                                 info.filename);
+}
+
+using CompileToVulkanSpirv =
+    ShaderCompilerTest<::testing::TestWithParam<FromFileTestInfo>, true>;
+
+TEST_P(CompileToVulkanSpirv, FromFile) {
+  auto const& info = GetParam();
+  loadBuilderFileCompileAndCheck(tests_path + info.sub_path + "/Inputs/",
+                                 tests_path + info.sub_path + "/Results/Vulkan/",
                                  info.filename);
 }
 
@@ -194,11 +228,26 @@ INSTANTIATE_TEST_SUITE_P(Legacy,
                          CompileToOpenGLSpirv,
                          ::testing::ValuesIn(builder_to_spirv_legacy_cases));
 
+INSTANTIATE_TEST_SUITE_P(Renderer,
+                         CompileToVulkanSpirv,
+                         ::testing::ValuesIn(builder_to_spirv_renderer_cases));
+
+INSTANTIATE_TEST_SUITE_P(Legacy,
+                         CompileToVulkanSpirv,
+                         ::testing::ValuesIn(builder_to_spirv_legacy_cases));
+
 }  // namespace ShaderCompilerTests
 
 int main(int argc, char* argv[]) {
   TestHelpers::init_logger_stderr_only(argc, argv);
   ::testing::InitGoogleTest(&argc, argv);
+
+  // parse custom command-line options
+  for (int i = 1; i < argc; i++) {
+    if (std::string(argv[i]) == "--regenerate-spv") {
+      ShaderCompilerTests::g_regenerate_spv = true;
+    }
+  }
 
   int err{0};
   try {

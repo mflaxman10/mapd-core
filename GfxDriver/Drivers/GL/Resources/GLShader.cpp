@@ -68,7 +68,7 @@ GLShader::CompileResult GLShader::compileShader(ShaderManager::Builder& builder)
   auto const& shader_mgr = getDeviceContext().getResourceManager().getShaderManager();
 
   // compile and cache spirv binary (undecorated)
-  auto spirv = shader_mgr.buildSpirv(builder);
+  auto spirv = shader_mgr.buildSpirv(builder, false /* OpenGL */);
   auto entry_point = builder.getEntryPoint();
   CHECK(!spirv.empty());
 

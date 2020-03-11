@@ -56,6 +56,18 @@ void PersistentLeafClient::disconnect(const TSessionId session) {
   client->disconnect(session);
 }
 
+TSessionId PersistentLeafClient::clone_session(const TSessionId session1) {
+  auto client = getClient();
+  TSessionId session2;
+  try {
+    client->clone_session(session2, session1);
+    return session2;
+  } catch (const TTransportException&) {
+  }
+  client->clone_session(session2, session1);
+  return session2;
+}
+
 void PersistentLeafClient::interrupt(const TSessionId session) {
   auto client = getClient();
   client->interrupt(session);

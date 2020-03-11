@@ -1331,6 +1331,33 @@ void LeafAggregator::disconnect(const TSessionId session) {
   session_credentials_.erase(session);
 }
 
+void LeafAggregator::clone_session(const TSessionId session1, const TSessionId session2) {
+  mapd_lock_guard<mapd_shared_mutex> write_lock(leaf_sessions_mutex_);
+
+  auto session1_it = get_leaf_session_from_map(session1, leaf_sessions_);
+  const auto& leaf_session1_ids = session1_it->second;
+  CHECK_EQ(leaves_.size(), leaf_session1_ids.size());
+
+  std::vector<TSessionId> leaf_session2_ids;
+  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+    const auto& leaf = leaves_[leaf_idx];
+    leaf_session2_ids.push_back(leaf->clone_session(leaf_session1_ids[leaf_idx]));
+  }
+  CHECK_EQ(leaves_.size(), leaf_session2_ids.size());
+
+  {
+    const auto it_ok = leaf_sessions_.emplace(session2, leaf_session2_ids);
+    CHECK(it_ok.second);
+  }
+
+  {
+    const auto cred1_it = session_credentials_.find(session1);
+    CHECK(cred1_it != session_credentials_.end());
+    const auto it_ok = session_credentials_.emplace(session2, cred1_it->second);
+    CHECK(it_ok.second);
+  }
+}
+
 void LeafAggregator::interrupt(const TSessionId session) {
   const auto leaf_session_ids = getClientSessionIds(session);
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());

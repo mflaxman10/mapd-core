@@ -1,5 +1,4 @@
-#ifndef VKSANDBOX_RESOURCE_LIMITS_H_
-#define VKSANDBOX_RESOURCE_LIMITS_H_
+#pragma once
 
 #include <glslang/Public/ShaderLang.h>
 
@@ -23,5 +22,3 @@ std::string GetDefaultTBuiltInResourceString();
 void DecodeResourceLimits(TBuiltInResource* resources, char* config);
 
 }  // namespace gfx
-
-#endif  // VKSANDBOX_RESOURCE_LIMITS_H_

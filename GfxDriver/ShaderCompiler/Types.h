@@ -1,5 +1,4 @@
-#ifndef SHADER_COMPILER_TYPES_H
-#define SHADER_COMPILER_TYPES_H
+#pragma once
 
 #include <memory>
 #include <string>
@@ -47,5 +46,3 @@ class ShaderReflection;
 using ShaderReflectionUqPtr = std::unique_ptr<ShaderReflection>;
 
 }  // namespace gfx
-
-#endif  // SHADER_COMPILER_TYPES_H

@@ -1,19 +1,19 @@
-#include "SpirvArtifacts.h"
-#include "SpirvCrossUtils.h"
+#include "GfxDriver/ShaderCompiler/SpirvArtifacts.h"
+
+#include <fstream>
+#include <functional>
+#include <iomanip>
 
 #include <SPIRV/disassemble.h>
 
 #include <spirv_cross/spirv_glsl.hpp>
 #include <spirv_cross/spirv_parser.hpp>
 
-#include "Shared/Logger.h"
-
 #include <boost/algorithm/string.hpp>
 #include <boost/filesystem.hpp>
 
-#include <fstream>
-#include <functional>
-#include <iomanip>
+#include "GfxDriver/ShaderCompiler/SpirvCrossUtils.h"
+#include "Shared/Logger.h"
 
 namespace filesys = boost::filesystem;
 
@@ -90,11 +90,11 @@ ShaderArtifactTypeBits is_always_save_artifacts_enabled() {
 }
 
 void write_to_file(const std::string& filename,
-                   bool isBinary,
+                   bool is_binary,
                    std::function<void(std::ostream&)> write) {
   std::ios_base::openmode mode =
       std::ios::out |
-      (isBinary ? std::ios::binary : static_cast<std::ios_base::openmode>(0));
+      (is_binary ? std::ios::binary : static_cast<std::ios_base::openmode>(0));
   std::fstream file(filename, mode);
   if (file) {
     write(file);
@@ -103,10 +103,10 @@ void write_to_file(const std::string& filename,
   }
 }
 
-void write_spirv_artifacts(const std::string& glslString,
+void write_spirv_artifacts(const std::string& glsl_string,
                            const spirv_t& spv,
                            const spirv_t& opt_spv,
-                           const std::string& baseName,
+                           const std::string& base_name,
                            ShaderArtifactTypeBits artifacts) {
   if (shader_artifacts_enabled_in_build()) {
     std::string path = get_artifact_pathname();
@@ -115,11 +115,11 @@ void write_spirv_artifacts(const std::string& glslString,
       return;
     }
 
-    std::string pathed_name = path + baseName;
+    std::string pathed_name = path + base_name;
 
-    if ((ShaderArtifactTypeBits::kGlsl & artifacts) && !glslString.empty()) {
+    if ((ShaderArtifactTypeBits::kGlsl & artifacts) && !glsl_string.empty()) {
       std::string filename(pathed_name + ".glsl");
-      write_to_file(filename, false, [&](auto& file) { file << glslString; });
+      write_to_file(filename, false, [&](auto& file) { file << glsl_string; });
     }
 
     if (!spv.empty()) {

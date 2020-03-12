@@ -5,8 +5,8 @@
 
 #include <boost/noncopyable.hpp>
 
+#include "GfxDriver/ShaderCompiler/Types.h"
 #include "GfxDriver/TypeGLSL.h"
-#include "Types.h"
 
 namespace gfx {
 
@@ -21,7 +21,7 @@ class ShaderManager : boost::noncopyable {
   ~ShaderManager();
 
   //! Initialize the ShaderManager. Generally only called by the GfxDriver instance
-  void init(std::string_view extensionStr);
+  void init(std::string_view extension_str);
 
   //! Retrieve a raw template string from the shader library
   const std::string& getTemplate(const std::string& internal_path) const;
@@ -47,15 +47,15 @@ class ShaderManager : boost::noncopyable {
     enum Requires { kNothing = 0x00, kSaveArtifacts = 0x02 };
 
     struct ConstructionArgs {
-      std::string templateName;
+      std::string template_name;
       Requires requires;
-      std::string entryPoint;
-      ConstructionArgs(std::string templateName,
+      std::string entry_point;
+      ConstructionArgs(std::string template_name,
                        Requires requires = Requires::kNothing,
-                       std::string entryPoint = std::string())
-          : templateName(std::move(templateName))
+                       std::string entry_point = std::string())
+          : template_name(std::move(template_name))
           , requires(requires)
-          , entryPoint(std::move(entryPoint)) {}
+          , entry_point(std::move(entry_point)) {}
       ConstructionArgs() = delete;
     };
 
@@ -80,27 +80,28 @@ class ShaderManager : boost::noncopyable {
     // Currently used by property writers, which build their own tags.
     // TODO(scb): Tag delimiters should be set by Builder, so we'll need
     // to revisit interactions between the builder and the prop writers
-    virtual void replaceAll(std::string searchStr, std::string newStr) = 0;
+    virtual void replaceAll(std::string search_str, std::string new_str) = 0;
 
     //
     // Tag marker substitutions.
-    // Tags are built automatically from the input string so passing "foo" for tagStr will
-    // cause a search for "<foo>"
+    // Tags are built automatically from the input string so passing "foo" for tag_str
+    // will cause a search for "<foo>"
     //
-    // replace the first occurance of the given `tagStr` with `newStr`
-    virtual void replaceFirstTag(std::string tagStr, std::string newStr) = 0;
+    // replace the first occurance of the given `tag_str` with `new_str`
+    virtual void replaceFirstTag(std::string tag_str, std::string new_str) = 0;
 
-    // replace all occurances of the given `tagStr` with `newStr`
-    virtual void replaceAllTags(std::string tagStr, std::string newStr) = 0;
+    // replace all occurances of the given `tag_str` with `new_str`
+    virtual void replaceAllTags(std::string tag_str, std::string new_str) = 0;
 
     // Add secondary template as standalone string
     // TODO(scb): Only used by AccumTx extents/stddev. Reorganize afer we drop GLSL
-    virtual void prependTemplate(std::string templateName) = 0;
+    virtual void prependTemplate(std::string template_name) = 0;
 
     // Replace the given marker with the template. This is only used by the pure GLSL
     // path for color conversion code injection.
     // TODO(scb): Remove once we go full Spirv
-    virtual void replaceTagWithTemplate(std::string tagStr, std::string templateName) = 0;
+    virtual void replaceTagWithTemplate(std::string tag_str,
+                                        std::string template_name) = 0;
 
     //
     // Higher level manipulations.
@@ -111,29 +112,29 @@ class ShaderManager : boost::noncopyable {
     //
     // Builds a tag "<useU'name'>" and replaces occurances with 0 or 1 to indicate
     // to the shader if the value is a uniform or not
-    virtual void setAttributeType(const std::string& name, bool isUniform) = 0;
+    virtual void setAttributeType(const std::string& name, bool is_uniform) = 0;
 
     // Replace "Type" and "Enum" tags appropriately for both the input and output
     // properties of a Scale.
-    virtual void setPropertyInOutTypes(const std::string& propName,
-                                       const BaseTypeGLSL& inType,
-                                       const BaseTypeGLSL& outType) = 0;
+    virtual void setPropertyInOutTypes(const std::string& prop_name,
+                                       const BaseTypeGLSL& in_type,
+                                       const BaseTypeGLSL& out_type) = 0;
 
-    // Insert "newStr" before function declaration "funcDecl". (eg) Used to inject the
+    // Insert "new_str" before function declaration "func_decl". (eg) Used to inject the
     // projection UBO above the projection functions.
-    virtual void insertBeforeFunction(std::string funcDecl, std::string newStr) = 0;
+    virtual void insertBeforeFunction(std::string func_decl, std::string new_str) = 0;
 
     // Replace all instances of the function call (string includes parameters)
     // (eg) used by accumulation rendering to replace 'getDensityColor(pct)' with
     // a call into a Scale function.
-    virtual void replaceFunctionCall(std::string origSig, std::string newSig) = 0;
+    virtual void replaceFunctionCall(std::string orig_sig, std::string new_sig) = 0;
 
     // Replace a function definition with an entirely new string. This is typically a new
     // function and other supporting components. This could include additional functions,
     // UBOs, etc. This is mainly used to inject a Scale into a Mark.
-    virtual void replaceFunctionDefinition(std::string funcName,
-                                           std::string newCode,
-                                           bool isRequired) = 0;
+    virtual void replaceFunctionDefinition(std::string func_name,
+                                           std::string new_code,
+                                           bool is_required) = 0;
 
     // Add a subroutine binding.
     // Required bindings will trigger an error if the subroutine is not found in the
@@ -143,19 +144,19 @@ class ShaderManager : boost::noncopyable {
     // callgraph in the parse tree).
     virtual void addSubroutineBinding(std::string call,
                                       std::string target,
-                                      bool isRequired) = 0;
+                                      bool is_required) = 0;
   };
 
   using BuilderShPtr = std::shared_ptr<Builder>;
   using BuilderShPtrVector = std::vector<BuilderShPtr>;
 
   BuilderShPtr createBuilder(
-      const std::string& templateName,
+      const std::string& template_name,
       const Builder::Requires requires = Builder::Requires::kNothing,
-      const std::string& entryPoint = std::string()) const;
+      const std::string& entry_point = std::string()) const;
 
   BuilderShPtrVector createBuilderVector(
-      const std::vector<Builder::ConstructionArgs>& argsVector) const;
+      const std::vector<Builder::ConstructionArgs>& args_vector) const;
 
   BuilderShPtr cloneBuilder(const Builder& src) const;
   BuilderShPtrVector cloneBuilderVector(const BuilderShPtrVector& src) const;
@@ -166,10 +167,10 @@ class ShaderManager : boost::noncopyable {
   std::string buildGlslSubString(const Builder& builder) const;
 
   // Process operators, invoke glslang, and return a spirv binary suitable for final
-  // specialization
+  // specialization (OpenGL spirv only, no Vulkan rules yet).
   spirv_t buildSpirv(Builder& builder,
                      bool use_vulkan_rules,
-                     bool saveArtifacts = false) const;
+                     bool save_artifacts = false) const;
 
   // Fetch a reference to the ShaderReflection object in the cache for this builder
   ShaderReflection& getReflection(Builder& builder) const;
@@ -185,23 +186,23 @@ class ShaderManager : boost::noncopyable {
                      ShaderArtifactTypeBits type = ShaderArtifactTypeBits::kAll) const;
 
   // Deserialization (used by test fixtures).
-  BuilderShPtr deserializeBuilder(const std::string& serializedJson);
+  BuilderShPtr deserializeBuilder(const std::string& serialized_json);
 
  private:
-  LibraryUqPtr _library;
-  std::string _extensionStr;
+  LibraryUqPtr library_;
+  std::string extension_str_;
 
-  bool _canSaveArtifacts;
-  ShaderArtifactTypeBits _alwaysSaveArtifacts;
-  std::string _artifactPath;
+  bool can_save_artifacts_;
+  ShaderArtifactTypeBits always_save_artifacts_;
+  std::string artifact_path_;
 
-  GlslangWrapperUqPtr _glslangWrapper;
+  GlslangWrapperUqPtr glslang_wrapper_;
 
   // <source, preamble>
   using ProcessResult = std::pair<std::string, std::string>;
-  ProcessResult _processOperators(const Builder& builder, SubroutineMap* rebindMap) const;
+  ProcessResult processOperators(const Builder& builder, SubroutineMap* rebind_map) const;
 
-  void _serializeBuilder(const Builder& builder, const std::string& filename) const;
+  void serializeBuilder(const Builder& builder, const std::string& filename) const;
 };
 
 }  // namespace gfx

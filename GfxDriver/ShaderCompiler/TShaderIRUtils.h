@@ -2,7 +2,7 @@
 
 #include <glslang/Public/ShaderLang.h>
 
-#include "Types.h"
+#include "GfxDriver/ShaderCompiler/Types.h"
 
 namespace gfx {
 

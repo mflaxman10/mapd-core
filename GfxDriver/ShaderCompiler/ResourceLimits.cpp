@@ -1,4 +1,4 @@
-#include "ResourceLimits.h"
+#include "GfxDriver/ShaderCompiler/ResourceLimits.h"
 
 #include <sstream>
 
@@ -317,224 +317,224 @@ void DecodeResourceLimits(TBuiltInResource* resources, char* config) {
     pos = value_e;
 
     // Faster to use compare(), but prefering readability.
-    const std::string tokenStr = configStr.substr(token_s, token_e - token_s);
-    const std::string valueStr = configStr.substr(value_s, value_e - value_s);
+    const std::string token_str = configStr.substr(token_s, token_e - token_s);
+    const std::string value_str = configStr.substr(value_s, value_e - value_s);
 
-    if (value_s == std::string::npos || !(valueStr[0] == '-' || isdigit(valueStr[0]))) {
+    if (value_s == std::string::npos || !(value_str[0] == '-' || isdigit(value_str[0]))) {
       printf("Error: '%s' bad .conf file.  Each name must be followed by one number.\n",
-             valueStr.c_str());
+             value_str.c_str());
       return;
     }
 
-    const int value = std::atoi(valueStr.c_str());
+    const int value = std::atoi(value_str.c_str());
 
-    if (tokenStr == "MaxLights") {
+    if (token_str == "MaxLights") {
       resources->maxLights = value;
-    } else if (tokenStr == "MaxClipPlanes") {
+    } else if (token_str == "MaxClipPlanes") {
       resources->maxClipPlanes = value;
-    } else if (tokenStr == "MaxTextureUnits") {
+    } else if (token_str == "MaxTextureUnits") {
       resources->maxTextureUnits = value;
-    } else if (tokenStr == "MaxTextureCoords") {
+    } else if (token_str == "MaxTextureCoords") {
       resources->maxTextureCoords = value;
-    } else if (tokenStr == "MaxVertexAttribs") {
+    } else if (token_str == "MaxVertexAttribs") {
       resources->maxVertexAttribs = value;
-    } else if (tokenStr == "MaxVertexUniformComponents") {
+    } else if (token_str == "MaxVertexUniformComponents") {
       resources->maxVertexUniformComponents = value;
-    } else if (tokenStr == "MaxVaryingFloats") {
+    } else if (token_str == "MaxVaryingFloats") {
       resources->maxVaryingFloats = value;
-    } else if (tokenStr == "MaxVertexTextureImageUnits") {
+    } else if (token_str == "MaxVertexTextureImageUnits") {
       resources->maxVertexTextureImageUnits = value;
-    } else if (tokenStr == "MaxCombinedTextureImageUnits") {
+    } else if (token_str == "MaxCombinedTextureImageUnits") {
       resources->maxCombinedTextureImageUnits = value;
-    } else if (tokenStr == "MaxTextureImageUnits") {
+    } else if (token_str == "MaxTextureImageUnits") {
       resources->maxTextureImageUnits = value;
-    } else if (tokenStr == "MaxFragmentUniformComponents") {
+    } else if (token_str == "MaxFragmentUniformComponents") {
       resources->maxFragmentUniformComponents = value;
-    } else if (tokenStr == "MaxDrawBuffers") {
+    } else if (token_str == "MaxDrawBuffers") {
       resources->maxDrawBuffers = value;
-    } else if (tokenStr == "MaxVertexUniformVectors") {
+    } else if (token_str == "MaxVertexUniformVectors") {
       resources->maxVertexUniformVectors = value;
-    } else if (tokenStr == "MaxVaryingVectors") {
+    } else if (token_str == "MaxVaryingVectors") {
       resources->maxVaryingVectors = value;
-    } else if (tokenStr == "MaxFragmentUniformVectors") {
+    } else if (token_str == "MaxFragmentUniformVectors") {
       resources->maxFragmentUniformVectors = value;
-    } else if (tokenStr == "MaxVertexOutputVectors") {
+    } else if (token_str == "MaxVertexOutputVectors") {
       resources->maxVertexOutputVectors = value;
-    } else if (tokenStr == "MaxFragmentInputVectors") {
+    } else if (token_str == "MaxFragmentInputVectors") {
       resources->maxFragmentInputVectors = value;
-    } else if (tokenStr == "MinProgramTexelOffset") {
+    } else if (token_str == "MinProgramTexelOffset") {
       resources->minProgramTexelOffset = value;
-    } else if (tokenStr == "MaxProgramTexelOffset") {
+    } else if (token_str == "MaxProgramTexelOffset") {
       resources->maxProgramTexelOffset = value;
-    } else if (tokenStr == "MaxClipDistances") {
+    } else if (token_str == "MaxClipDistances") {
       resources->maxClipDistances = value;
-    } else if (tokenStr == "MaxComputeWorkGroupCountX") {
+    } else if (token_str == "MaxComputeWorkGroupCountX") {
       resources->maxComputeWorkGroupCountX = value;
-    } else if (tokenStr == "MaxComputeWorkGroupCountY") {
+    } else if (token_str == "MaxComputeWorkGroupCountY") {
       resources->maxComputeWorkGroupCountY = value;
-    } else if (tokenStr == "MaxComputeWorkGroupCountZ") {
+    } else if (token_str == "MaxComputeWorkGroupCountZ") {
       resources->maxComputeWorkGroupCountZ = value;
-    } else if (tokenStr == "MaxComputeWorkGroupSizeX") {
+    } else if (token_str == "MaxComputeWorkGroupSizeX") {
       resources->maxComputeWorkGroupSizeX = value;
-    } else if (tokenStr == "MaxComputeWorkGroupSizeY") {
+    } else if (token_str == "MaxComputeWorkGroupSizeY") {
       resources->maxComputeWorkGroupSizeY = value;
-    } else if (tokenStr == "MaxComputeWorkGroupSizeZ") {
+    } else if (token_str == "MaxComputeWorkGroupSizeZ") {
       resources->maxComputeWorkGroupSizeZ = value;
-    } else if (tokenStr == "MaxComputeUniformComponents") {
+    } else if (token_str == "MaxComputeUniformComponents") {
       resources->maxComputeUniformComponents = value;
-    } else if (tokenStr == "MaxComputeTextureImageUnits") {
+    } else if (token_str == "MaxComputeTextureImageUnits") {
       resources->maxComputeTextureImageUnits = value;
-    } else if (tokenStr == "MaxComputeImageUniforms") {
+    } else if (token_str == "MaxComputeImageUniforms") {
       resources->maxComputeImageUniforms = value;
-    } else if (tokenStr == "MaxComputeAtomicCounters") {
+    } else if (token_str == "MaxComputeAtomicCounters") {
       resources->maxComputeAtomicCounters = value;
-    } else if (tokenStr == "MaxComputeAtomicCounterBuffers") {
+    } else if (token_str == "MaxComputeAtomicCounterBuffers") {
       resources->maxComputeAtomicCounterBuffers = value;
-    } else if (tokenStr == "MaxVaryingComponents") {
+    } else if (token_str == "MaxVaryingComponents") {
       resources->maxVaryingComponents = value;
-    } else if (tokenStr == "MaxVertexOutputComponents") {
+    } else if (token_str == "MaxVertexOutputComponents") {
       resources->maxVertexOutputComponents = value;
-    } else if (tokenStr == "MaxGeometryInputComponents") {
+    } else if (token_str == "MaxGeometryInputComponents") {
       resources->maxGeometryInputComponents = value;
-    } else if (tokenStr == "MaxGeometryOutputComponents") {
+    } else if (token_str == "MaxGeometryOutputComponents") {
       resources->maxGeometryOutputComponents = value;
-    } else if (tokenStr == "MaxFragmentInputComponents") {
+    } else if (token_str == "MaxFragmentInputComponents") {
       resources->maxFragmentInputComponents = value;
-    } else if (tokenStr == "MaxImageUnits") {
+    } else if (token_str == "MaxImageUnits") {
       resources->maxImageUnits = value;
-    } else if (tokenStr == "MaxCombinedImageUnitsAndFragmentOutputs") {
+    } else if (token_str == "MaxCombinedImageUnitsAndFragmentOutputs") {
       resources->maxCombinedImageUnitsAndFragmentOutputs = value;
-    } else if (tokenStr == "MaxCombinedShaderOutputResources") {
+    } else if (token_str == "MaxCombinedShaderOutputResources") {
       resources->maxCombinedShaderOutputResources = value;
-    } else if (tokenStr == "MaxImageSamples") {
+    } else if (token_str == "MaxImageSamples") {
       resources->maxImageSamples = value;
-    } else if (tokenStr == "MaxVertexImageUniforms") {
+    } else if (token_str == "MaxVertexImageUniforms") {
       resources->maxVertexImageUniforms = value;
-    } else if (tokenStr == "MaxTessControlImageUniforms") {
+    } else if (token_str == "MaxTessControlImageUniforms") {
       resources->maxTessControlImageUniforms = value;
-    } else if (tokenStr == "MaxTessEvaluationImageUniforms") {
+    } else if (token_str == "MaxTessEvaluationImageUniforms") {
       resources->maxTessEvaluationImageUniforms = value;
-    } else if (tokenStr == "MaxGeometryImageUniforms") {
+    } else if (token_str == "MaxGeometryImageUniforms") {
       resources->maxGeometryImageUniforms = value;
-    } else if (tokenStr == "MaxFragmentImageUniforms") {
+    } else if (token_str == "MaxFragmentImageUniforms") {
       resources->maxFragmentImageUniforms = value;
-    } else if (tokenStr == "MaxCombinedImageUniforms") {
+    } else if (token_str == "MaxCombinedImageUniforms") {
       resources->maxCombinedImageUniforms = value;
-    } else if (tokenStr == "MaxGeometryTextureImageUnits") {
+    } else if (token_str == "MaxGeometryTextureImageUnits") {
       resources->maxGeometryTextureImageUnits = value;
-    } else if (tokenStr == "MaxGeometryOutputVertices") {
+    } else if (token_str == "MaxGeometryOutputVertices") {
       resources->maxGeometryOutputVertices = value;
-    } else if (tokenStr == "MaxGeometryTotalOutputComponents") {
+    } else if (token_str == "MaxGeometryTotalOutputComponents") {
       resources->maxGeometryTotalOutputComponents = value;
-    } else if (tokenStr == "MaxGeometryUniformComponents") {
+    } else if (token_str == "MaxGeometryUniformComponents") {
       resources->maxGeometryUniformComponents = value;
-    } else if (tokenStr == "MaxGeometryVaryingComponents") {
+    } else if (token_str == "MaxGeometryVaryingComponents") {
       resources->maxGeometryVaryingComponents = value;
-    } else if (tokenStr == "MaxTessControlInputComponents") {
+    } else if (token_str == "MaxTessControlInputComponents") {
       resources->maxTessControlInputComponents = value;
-    } else if (tokenStr == "MaxTessControlOutputComponents") {
+    } else if (token_str == "MaxTessControlOutputComponents") {
       resources->maxTessControlOutputComponents = value;
-    } else if (tokenStr == "MaxTessControlTextureImageUnits") {
+    } else if (token_str == "MaxTessControlTextureImageUnits") {
       resources->maxTessControlTextureImageUnits = value;
-    } else if (tokenStr == "MaxTessControlUniformComponents") {
+    } else if (token_str == "MaxTessControlUniformComponents") {
       resources->maxTessControlUniformComponents = value;
-    } else if (tokenStr == "MaxTessControlTotalOutputComponents") {
+    } else if (token_str == "MaxTessControlTotalOutputComponents") {
       resources->maxTessControlTotalOutputComponents = value;
-    } else if (tokenStr == "MaxTessEvaluationInputComponents") {
+    } else if (token_str == "MaxTessEvaluationInputComponents") {
       resources->maxTessEvaluationInputComponents = value;
-    } else if (tokenStr == "MaxTessEvaluationOutputComponents") {
+    } else if (token_str == "MaxTessEvaluationOutputComponents") {
       resources->maxTessEvaluationOutputComponents = value;
-    } else if (tokenStr == "MaxTessEvaluationTextureImageUnits") {
+    } else if (token_str == "MaxTessEvaluationTextureImageUnits") {
       resources->maxTessEvaluationTextureImageUnits = value;
-    } else if (tokenStr == "MaxTessEvaluationUniformComponents") {
+    } else if (token_str == "MaxTessEvaluationUniformComponents") {
       resources->maxTessEvaluationUniformComponents = value;
-    } else if (tokenStr == "MaxTessPatchComponents") {
+    } else if (token_str == "MaxTessPatchComponents") {
       resources->maxTessPatchComponents = value;
-    } else if (tokenStr == "MaxPatchVertices") {
+    } else if (token_str == "MaxPatchVertices") {
       resources->maxPatchVertices = value;
-    } else if (tokenStr == "MaxTessGenLevel") {
+    } else if (token_str == "MaxTessGenLevel") {
       resources->maxTessGenLevel = value;
-    } else if (tokenStr == "MaxViewports") {
+    } else if (token_str == "MaxViewports") {
       resources->maxViewports = value;
-    } else if (tokenStr == "MaxVertexAtomicCounters") {
+    } else if (token_str == "MaxVertexAtomicCounters") {
       resources->maxVertexAtomicCounters = value;
-    } else if (tokenStr == "MaxTessControlAtomicCounters") {
+    } else if (token_str == "MaxTessControlAtomicCounters") {
       resources->maxTessControlAtomicCounters = value;
-    } else if (tokenStr == "MaxTessEvaluationAtomicCounters") {
+    } else if (token_str == "MaxTessEvaluationAtomicCounters") {
       resources->maxTessEvaluationAtomicCounters = value;
-    } else if (tokenStr == "MaxGeometryAtomicCounters") {
+    } else if (token_str == "MaxGeometryAtomicCounters") {
       resources->maxGeometryAtomicCounters = value;
-    } else if (tokenStr == "MaxFragmentAtomicCounters") {
+    } else if (token_str == "MaxFragmentAtomicCounters") {
       resources->maxFragmentAtomicCounters = value;
-    } else if (tokenStr == "MaxCombinedAtomicCounters") {
+    } else if (token_str == "MaxCombinedAtomicCounters") {
       resources->maxCombinedAtomicCounters = value;
-    } else if (tokenStr == "MaxAtomicCounterBindings") {
+    } else if (token_str == "MaxAtomicCounterBindings") {
       resources->maxAtomicCounterBindings = value;
-    } else if (tokenStr == "MaxVertexAtomicCounterBuffers") {
+    } else if (token_str == "MaxVertexAtomicCounterBuffers") {
       resources->maxVertexAtomicCounterBuffers = value;
-    } else if (tokenStr == "MaxTessControlAtomicCounterBuffers") {
+    } else if (token_str == "MaxTessControlAtomicCounterBuffers") {
       resources->maxTessControlAtomicCounterBuffers = value;
-    } else if (tokenStr == "MaxTessEvaluationAtomicCounterBuffers") {
+    } else if (token_str == "MaxTessEvaluationAtomicCounterBuffers") {
       resources->maxTessEvaluationAtomicCounterBuffers = value;
-    } else if (tokenStr == "MaxGeometryAtomicCounterBuffers") {
+    } else if (token_str == "MaxGeometryAtomicCounterBuffers") {
       resources->maxGeometryAtomicCounterBuffers = value;
-    } else if (tokenStr == "MaxFragmentAtomicCounterBuffers") {
+    } else if (token_str == "MaxFragmentAtomicCounterBuffers") {
       resources->maxFragmentAtomicCounterBuffers = value;
-    } else if (tokenStr == "MaxCombinedAtomicCounterBuffers") {
+    } else if (token_str == "MaxCombinedAtomicCounterBuffers") {
       resources->maxCombinedAtomicCounterBuffers = value;
-    } else if (tokenStr == "MaxAtomicCounterBufferSize") {
+    } else if (token_str == "MaxAtomicCounterBufferSize") {
       resources->maxAtomicCounterBufferSize = value;
-    } else if (tokenStr == "MaxTransformFeedbackBuffers") {
+    } else if (token_str == "MaxTransformFeedbackBuffers") {
       resources->maxTransformFeedbackBuffers = value;
-    } else if (tokenStr == "MaxTransformFeedbackInterleavedComponents") {
+    } else if (token_str == "MaxTransformFeedbackInterleavedComponents") {
       resources->maxTransformFeedbackInterleavedComponents = value;
-    } else if (tokenStr == "MaxCullDistances") {
+    } else if (token_str == "MaxCullDistances") {
       resources->maxCullDistances = value;
-    } else if (tokenStr == "MaxCombinedClipAndCullDistances") {
+    } else if (token_str == "MaxCombinedClipAndCullDistances") {
       resources->maxCombinedClipAndCullDistances = value;
-    } else if (tokenStr == "MaxSamples") {
+    } else if (token_str == "MaxSamples") {
       resources->maxSamples = value;
 #ifdef NV_EXTENSIONS
-    } else if (tokenStr == "MaxMeshOutputVerticesNV") {
+    } else if (token_str == "MaxMeshOutputVerticesNV") {
       resources->maxMeshOutputVerticesNV = value;
-    } else if (tokenStr == "MaxMeshOutputPrimitivesNV") {
+    } else if (token_str == "MaxMeshOutputPrimitivesNV") {
       resources->maxMeshOutputPrimitivesNV = value;
-    } else if (tokenStr == "MaxMeshWorkGroupSizeX_NV") {
+    } else if (token_str == "MaxMeshWorkGroupSizeX_NV") {
       resources->maxMeshWorkGroupSizeX_NV = value;
-    } else if (tokenStr == "MaxMeshWorkGroupSizeY_NV") {
+    } else if (token_str == "MaxMeshWorkGroupSizeY_NV") {
       resources->maxMeshWorkGroupSizeY_NV = value;
-    } else if (tokenStr == "MaxMeshWorkGroupSizeZ_NV") {
+    } else if (token_str == "MaxMeshWorkGroupSizeZ_NV") {
       resources->maxMeshWorkGroupSizeZ_NV = value;
-    } else if (tokenStr == "MaxTaskWorkGroupSizeX_NV") {
+    } else if (token_str == "MaxTaskWorkGroupSizeX_NV") {
       resources->maxTaskWorkGroupSizeX_NV = value;
-    } else if (tokenStr == "MaxTaskWorkGroupSizeY_NV") {
+    } else if (token_str == "MaxTaskWorkGroupSizeY_NV") {
       resources->maxTaskWorkGroupSizeY_NV = value;
-    } else if (tokenStr == "MaxTaskWorkGroupSizeZ_NV") {
+    } else if (token_str == "MaxTaskWorkGroupSizeZ_NV") {
       resources->maxTaskWorkGroupSizeZ_NV = value;
-    } else if (tokenStr == "MaxMeshViewCountNV") {
+    } else if (token_str == "MaxMeshViewCountNV") {
       resources->maxMeshViewCountNV = value;
 #endif
-    } else if (tokenStr == "nonInductiveForLoops") {
+    } else if (token_str == "nonInductiveForLoops") {
       resources->limits.nonInductiveForLoops = (value != 0);
-    } else if (tokenStr == "whileLoops") {
+    } else if (token_str == "whileLoops") {
       resources->limits.whileLoops = (value != 0);
-    } else if (tokenStr == "doWhileLoops") {
+    } else if (token_str == "doWhileLoops") {
       resources->limits.doWhileLoops = (value != 0);
-    } else if (tokenStr == "generalUniformIndexing") {
+    } else if (token_str == "generalUniformIndexing") {
       resources->limits.generalUniformIndexing = (value != 0);
-    } else if (tokenStr == "generalAttributeMatrixVectorIndexing") {
+    } else if (token_str == "generalAttributeMatrixVectorIndexing") {
       resources->limits.generalAttributeMatrixVectorIndexing = (value != 0);
-    } else if (tokenStr == "generalVaryingIndexing") {
+    } else if (token_str == "generalVaryingIndexing") {
       resources->limits.generalVaryingIndexing = (value != 0);
-    } else if (tokenStr == "generalSamplerIndexing") {
+    } else if (token_str == "generalSamplerIndexing") {
       resources->limits.generalSamplerIndexing = (value != 0);
-    } else if (tokenStr == "generalVariableIndexing") {
+    } else if (token_str == "generalVariableIndexing") {
       resources->limits.generalVariableIndexing = (value != 0);
-    } else if (tokenStr == "generalConstantMatrixVectorIndexing") {
+    } else if (token_str == "generalConstantMatrixVectorIndexing") {
       resources->limits.generalConstantMatrixVectorIndexing = (value != 0);
     } else {
       printf("Warning: unrecognized limit (%s) in configuration file.\n",
-             tokenStr.c_str());
+             token_str.c_str());
     }
   }
 }

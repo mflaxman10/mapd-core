@@ -1,10 +1,9 @@
-#ifndef GFXDRIVER_SHADER_COMPILER_LIBRARY_H_
-#define GFXDRIVER_SHADER_COMPILER_LIBRARY_H_
-
-#include "Types.h"
+#pragma once
 
 #include <string>
 #include <unordered_map>
+
+#include "GfxDriver/ShaderCompiler/Types.h"
 
 namespace gfx {
 
@@ -54,9 +53,7 @@ class Library {
 
  private:
   using ShaderMap = std::unordered_map<std::string, Item>;
-  ShaderMap _map;
+  ShaderMap map_;
 };
 
 }  // namespace gfx
-
-#endif  // GFXDRIVER_SHADER_COMPILER_LIBRARY_H_

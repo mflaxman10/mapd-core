@@ -1,3 +1,5 @@
+#include "GfxDriver/ShaderCompiler/TShaderIRUtils.h"
+
 #include <stack>
 #include <utility>
 
@@ -7,7 +9,6 @@
 #include <glslang/MachineIndependent/localintermediate.h>
 
 #include "GfxDriver/RenderError.h"
-#include "GfxDriver/ShaderCompiler/Types.h"
 
 #define DEBUG_REMAP 0
 

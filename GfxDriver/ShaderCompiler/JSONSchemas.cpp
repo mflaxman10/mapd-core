@@ -1,4 +1,4 @@
-#include "JSONSchemas.h"
+#include "GfxDriver/ShaderCompiler/JSONSchemas.h"
 
 namespace gfx {
 

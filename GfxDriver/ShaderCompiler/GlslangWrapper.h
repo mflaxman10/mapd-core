@@ -1,15 +1,14 @@
-#ifndef GFXDRIVER_SHADER_COMPILER_GLSLANG_WRAPPER_H_
-#define GFXDRIVER_SHADER_COMPILER_GLSLANG_WRAPPER_H_
-
-#include <glslang/Public/ShaderLang.h>
-
-#include "GfxDriver/ShaderCompiler/Types.h"
-#include "GfxDriver/Types.h"
+#pragma once
 
 #include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+#include <glslang/Public/ShaderLang.h>
+
+#include "GfxDriver/ShaderCompiler/Types.h"
+#include "GfxDriver/Types.h"
 
 namespace gfx {
 
@@ -19,12 +18,12 @@ class GlslangIncluder : public glslang::TShader::Includer {
   ~GlslangIncluder() override;
 
   // TODO(scb): any use for system vs local (currently both are treated the same)?
-  IncludeResult* includeSystem(const char* headerName,
-                               const char* includerName,
-                               size_t inclusionDepth) final;
-  IncludeResult* includeLocal(const char* headerName,
-                              const char* includerName,
-                              size_t inclusionDepth) final;
+  IncludeResult* includeSystem(const char* header_name,
+                               const char* includer_name,
+                               size_t inclusion_depth) final;
+  IncludeResult* includeLocal(const char* header_name,
+                              const char* includer_name,
+                              size_t inclusion_depth) final;
 
   void releaseInclude(IncludeResult*) final;
 
@@ -34,8 +33,8 @@ class GlslangIncluder : public glslang::TShader::Includer {
   using IncludeResultUqPtr = std::unique_ptr<IncludeResult>;
   using IncludeResultSet = std::set<IncludeResultUqPtr>;
 
-  IncludeResultSet _resultSet;
-  const Library& _library;
+  IncludeResultSet result_set_;
+  const Library& library_;
 };
 
 class GlslangWrapper {
@@ -45,12 +44,12 @@ class GlslangWrapper {
   explicit GlslangWrapper(const Library& library);
   ~GlslangWrapper();
 
-  CompileResult glslToSpirv(const std::string& prettyName,
+  CompileResult glslToSpirv(const std::string& pretty_name,
                             const std::string& source,
                             const std::string& preamble,
-                            const std::string& entryPoint,
-                            const ShaderStage shaderStage,
-                            const SubroutineMap& funcRebindMap,
+                            const std::string& entry_point,
+                            const ShaderStage shader_stage,
+                            const SubroutineMap& func_rebind_map,
                             bool use_vulkan_rules);
 
   GlslangWrapper() = delete;
@@ -58,14 +57,12 @@ class GlslangWrapper {
   GlslangWrapper& operator=(const GlslangWrapper&) = delete;
 
  private:
-  const Library& _library;
-  GlslangIncluder _includer;
-  TBuiltInResource _resources;
+  const Library& library_;
+  GlslangIncluder includer_;
+  TBuiltInResource resources_;
 
   using TShaderUqPtr = std::unique_ptr<glslang::TShader>;
   using TProgramUqPtr = std::unique_ptr<glslang::TProgram>;
 };
 
 }  // namespace gfx
-
-#endif  // GFXDRIVER_SHADER_COMPILER_GLSLANG_WRAPPER_H_

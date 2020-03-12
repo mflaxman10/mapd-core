@@ -1,12 +1,13 @@
 #include "GfxDriver/ShaderCompiler/ShaderRedecorator.h"
-#include "GfxDriver/ShaderCompiler/ShaderReflection.h"
-#include "Shared/Logger.h"
+
+#include <string_view>
 
 #include <spirv_cross/spirv.hpp>
 #include <spirv_cross/spirv_glsl.hpp>
 #include <spirv_cross/spirv_parser.hpp>
 
-#include <string_view>
+#include "GfxDriver/ShaderCompiler/ShaderReflection.h"
+#include "Shared/Logger.h"
 
 #define DEBUG_LOG_REFLECTION false
 

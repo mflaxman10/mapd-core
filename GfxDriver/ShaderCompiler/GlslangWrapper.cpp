@@ -39,35 +39,35 @@ static EShLanguage shader_stage_to_glslang_enum(ShaderStage eStage) {
 // GlslangIncluder
 //
 
-GlslangIncluder::GlslangIncluder(const Library& library) : _library(library) {}
+GlslangIncluder::GlslangIncluder(const Library& library) : library_(library) {}
 
 GlslangIncluder::~GlslangIncluder() {
-  _resultSet.clear();
+  result_set_.clear();
 }
 
 glslang::TShader::Includer::IncludeResult* GlslangIncluder::includeSystem(
-    const char* headerName,
-    const char* includerName,
-    size_t inclusionDepth) {
-  const auto& source = std::get<Library::ItemPos::kCode>(_library.get(headerName));
+    const char* header_name,
+    const char* includer_name,
+    size_t inclusion_depth) {
+  const auto& source = std::get<Library::ItemPos::kCode>(library_.get(header_name));
 
   if (source.empty()) {
-    LOG(ERROR) << "Failed to find shader \'" << headerName << "\' included from \'"
-               << includerName << "\'";
+    LOG(ERROR) << "Failed to find shader \'" << header_name << "\' included from \'"
+               << includer_name << "\'";
     return nullptr;
   }
 
   // TODO: store lengths
-  return _resultSet
+  return result_set_
       .insert(std::make_unique<IncludeResult>(
-          headerName, source.c_str(), source.size(), nullptr))
+          header_name, source.c_str(), source.size(), nullptr))
       .first->get();
 }
 
 glslang::TShader::Includer::IncludeResult* GlslangIncluder::includeLocal(
-    const char* headerName,
-    const char* includerName,
-    size_t inclusionDepth) {
+    const char* header_name,
+    const char* includer_name,
+    size_t inclusion_depth) {
   // Support system includes only for now. The glslang parser will automatically call
   // IncludeSystem if this method returns null
   return nullptr;
@@ -75,9 +75,9 @@ glslang::TShader::Includer::IncludeResult* GlslangIncluder::includeLocal(
 
 void GlslangIncluder::releaseInclude(glslang::TShader::Includer::IncludeResult* result) {
   if (result != nullptr) {
-    for (auto&& r : _resultSet) {
+    for (auto&& r : result_set_) {
       if (r.get() == result) {
-        _resultSet.erase(r);
+        result_set_.erase(r);
         return;
       }
     }
@@ -285,12 +285,12 @@ class DefaultIoMapResolver : public glslang::TIoMapResolver {
 //
 
 GlslangWrapper::GlslangWrapper(const Library& library)
-    : _library(library)
-    , _includer(library)
+    : library_(library)
+    , includer_(library)
     // TODO (scb): Get limits from devices and reconcile deltas in the parent driver
-    , _resources(DefaultTBuiltInResource) {
+    , resources_(DefaultTBuiltInResource) {
   glslang::InitializeProcess();
-  _resources = DefaultTBuiltInResource;
+  resources_ = DefaultTBuiltInResource;
 }
 
 GlslangWrapper::~GlslangWrapper() {
@@ -298,20 +298,20 @@ GlslangWrapper::~GlslangWrapper() {
 }
 
 GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
-    const std::string& prettyName,
-    const std::string& shaderSource,
+    const std::string& pretty_name,
+    const std::string& shader_source,
     const std::string& preamble,
-    const std::string& entryPoint,
-    const ShaderStage shaderStage,
-    const SubroutineMap& funcRebindMap,
+    const std::string& entry_point,
+    const ShaderStage in_shader_stage,
+    const SubroutineMap& func_rebind_map,
     bool use_vulkan_rules) {
   // These may become function parameters in the future so using constexpr
   // instead of #defines
   constexpr bool dump_AST = false;
   constexpr bool dump_spv_build_log = false;
 
-  auto shader_stage = shader_stage_to_glslang_enum(shaderStage);
-  auto shader = std::make_unique<glslang::TShader>(shader_stage);
+  auto glslang_shader_stage = shader_stage_to_glslang_enum(in_shader_stage);
+  auto shader = std::make_unique<glslang::TShader>(glslang_shader_stage);
 
   // for Vulkan, append to the preamble to redefine some built-ins
   std::string all_preamble{preamble};
@@ -325,17 +325,17 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
   // We embed the #version tag in the preamble string, which conflicts with
   // glslang's handling of its integrated preamble feature, so we just use the preamble
   // as the first string in the string array.
-  std::array<const char*, 2> strings{all_preamble.c_str(), shaderSource.c_str()};
+  std::array<const char*, 2> strings{all_preamble.c_str(), shader_source.c_str()};
   std::array<int, 2> lengths{static_cast<int>(all_preamble.size()),
-                             static_cast<int>(shaderSource.size())};
+                             static_cast<int>(shader_source.size())};
   spirv_t rtn_spirv;
   std::string error_string;
 
   shader->setStringsWithLengths(strings.data(), lengths.data(), 2);
-  if (!entryPoint.empty()) {
+  if (!entry_point.empty()) {
     // These both need to be set if source language is GLSL (HLSL is different)
-    shader->setEntryPoint(entryPoint.c_str());
-    shader->setSourceEntryPoint(entryPoint.c_str());
+    shader->setEntryPoint(entry_point.c_str());
+    shader->setSourceEntryPoint(entry_point.c_str());
   }
 
   EShMessages messages = EShMsgSpvRules;
@@ -349,20 +349,20 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
   shader->setAutoMapBindings(true);
   shader->setAutoMapLocations(true);
 
-  if (!shader->parse(&_resources, 100, ECoreProfile, false, false, messages, _includer)) {
+  if (!shader->parse(&resources_, 100, ECoreProfile, false, false, messages, includer_)) {
     // Just log the error but don't throw yet. This allows ShaderManager to save
     // artifacts and handle the error
     error_string =
-        "Error parsing shader \"" + prettyName + "\":\n" + shader->getInfoLog() + "\n";
+        "Error parsing shader \"" + pretty_name + "\":\n" + shader->getInfoLog() + "\n";
 #ifndef NDEBUG
     error_string += "Preamble:\n" + all_preamble + "End Preamble\n" +
-                    "\nShader Source:\n" + shaderSource + "\nEnd Shader Source\n";
+                    "\nShader Source:\n" + shader_source + "\nEnd Shader Source\n";
 #endif
     return {rtn_spirv, error_string};
   }
 
-  if (!funcRebindMap.empty()) {
-    rebind_tshader_function_calls(*shader, funcRebindMap);
+  if (!func_rebind_map.empty()) {
+    rebind_tshader_function_calls(*shader, func_rebind_map);
   }
 
   auto program = std::make_unique<glslang::TProgram>();
@@ -373,15 +373,15 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
   // explicitly null it before returning but just let TShaders go out of scope
 
   if (!program->link(messages)) {
-    error_string = "Error merging shader IR for shader \"" + prettyName + "\":\n" +
+    error_string = "Error merging shader IR for shader \"" + pretty_name + "\":\n" +
                    program->getInfoLog();
     program = nullptr;
     return {rtn_spirv, error_string};
   }
 
-  if (!program->getIntermediate(shader_stage)) {
+  if (!program->getIntermediate(glslang_shader_stage)) {
     error_string =
-        "Error getting IR for shader \"" + prettyName + "\":\n" + program->getInfoLog();
+        "Error getting IR for shader \"" + pretty_name + "\":\n" + program->getInfoLog();
     program = nullptr;
     return {rtn_spirv, error_string};
   }
@@ -389,13 +389,13 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
   auto io_map_resolver = std::make_unique<DefaultIoMapResolver>(use_vulkan_rules);
   if (!program->mapIO(io_map_resolver.get())) {
     error_string =
-        "Error mapping IO for shader \"" + prettyName + "\":\n" + program->getInfoLog();
+        "Error mapping IO for shader \"" + pretty_name + "\":\n" + program->getInfoLog();
     program = nullptr;
     return {rtn_spirv, error_string};
   }
 
   if (!program->buildReflection()) {
-    error_string = "Error building reflection for shader \"" + prettyName + "\":\n" +
+    error_string = "Error building reflection for shader \"" + pretty_name + "\":\n" +
                    program->getInfoLog();
     program = nullptr;
     return {rtn_spirv, error_string};
@@ -406,10 +406,11 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
   }
 
   spv::SpvBuildLogger spv_logger;
-  glslang::GlslangToSpv(*program->getIntermediate(shader_stage), rtn_spirv, &spv_logger);
+  glslang::GlslangToSpv(
+      *program->getIntermediate(glslang_shader_stage), rtn_spirv, &spv_logger);
 
   if (rtn_spirv.empty()) {
-    error_string = "Spirv generation from IR failed for shader \"" + prettyName +
+    error_string = "Spirv generation from IR failed for shader \"" + pretty_name +
                    "\":\n" + spv_logger.getAllMessages();
   }
 

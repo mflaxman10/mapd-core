@@ -1,7 +1,6 @@
-#include <spirv_cross/spirv_cross.hpp>
+#include "GfxDriver/ShaderCompiler/SpirvCrossUtils.h"
 
 #include <iomanip>
-#include <ostream>
 #include <string>
 
 namespace gfx {
@@ -114,11 +113,11 @@ void write_spirv_struct(std::ostream& stream,
 
 void write_spirv_buffer_resources(std::ostream& stream,
                                   const Compiler& comp,
-                                  const ResourceVector& uboVec,
-                                  const std::string& bufType) {
-  if (uboVec.size()) {
-    stream << bufType << ": " << uboVec.size() << "\n";
-    for (auto const& res : uboVec) {
+                                  const ResourceVector& ubo_vec,
+                                  const std::string& buf_type) {
+  if (ubo_vec.size()) {
+    stream << buf_type << ": " << ubo_vec.size() << "\n";
+    for (auto const& res : ubo_vec) {
       unsigned set = comp.get_decoration(res.id, spv::DecorationDescriptorSet);
       unsigned binding = comp.get_decoration(res.id, spv::DecorationBinding);
       stream << "  [id=" << res.id << " set=" << set << " binding=" << binding << "] "
@@ -138,12 +137,12 @@ void write_spirv_buffer_resources(std::ostream& stream,
 
 void write_spirv_stage_input_output(std::ostream& stream,
                                     Compiler& comp,
-                                    ResourceVector& resVec,
-                                    bool isOutput) {
-  if (resVec.size()) {
-    stream << (isOutput ? "Stage outputs:" : "Stage inputs: ");
-    stream << resVec.size() << std::endl;
-    for (auto const& res : resVec) {
+                                    ResourceVector& res_vec,
+                                    bool is_output) {
+  if (res_vec.size()) {
+    stream << (is_output ? "Stage outputs:" : "Stage inputs: ");
+    stream << res_vec.size() << std::endl;
+    for (auto const& res : res_vec) {
       auto const& type = comp.get_type(res.base_type_id);
       stream << std::left << std::setw(8) << to_string(type) << " " << res.name
              << std::endl;

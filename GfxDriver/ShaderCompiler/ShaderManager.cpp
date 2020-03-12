@@ -1,27 +1,21 @@
-#include "ShaderManager.h"
-#include "../RenderError.h"
-#include "GlslangWrapper.h"
-#include "JSONSchemas.h"
-#include "Library.h"
-#include "ShaderReflection.h"
-#include "SpirvArtifacts.h"
-
-// string manipulation
-#include <boost/algorithm/string/predicate.hpp>
-#include <boost/algorithm/string/regex.hpp>
-#include <boost/algorithm/string/replace.hpp>
-
-#include <functional>
-#include <regex>
-#include <utility>
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
 
 // path management for builder serialization
 // TODO(scb) std::filesystem all the things
 #include <pwd.h>
 #include <sys/types.h>
 #include <unistd.h>
+
 #include <fstream>
+#include <functional>
 #include <iomanip>
+#include <regex>
+#include <utility>
+
+// string manipulation
+#include <boost/algorithm/string/predicate.hpp>
+#include <boost/algorithm/string/regex.hpp>
+#include <boost/algorithm/string/replace.hpp>
 
 #include <rapidjson/document.h>
 #include <rapidjson/error/en.h>
@@ -29,6 +23,13 @@
 #include <rapidjson/schema.h>
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
+
+#include "GfxDriver/RenderError.h"
+#include "GfxDriver/ShaderCompiler/GlslangWrapper.h"
+#include "GfxDriver/ShaderCompiler/JSONSchemas.h"
+#include "GfxDriver/ShaderCompiler/Library.h"
+#include "GfxDriver/ShaderCompiler/ShaderReflection.h"
+#include "GfxDriver/ShaderCompiler/SpirvArtifacts.h"
 
 // WIP spirv-opt support
 #define USE_SPIRV_OPT 0
@@ -95,7 +96,7 @@ class BuilderImpl : public ShaderManager::Builder {
     spirv_t spirv;
     std::string glsl;
     ShaderReflection reflection;
-    bool isValid = false;
+    bool is_valid = false;
   };
 
   enum class OpType {
@@ -110,9 +111,9 @@ class BuilderImpl : public ShaderManager::Builder {
     kReplaceFuncDef
   };
 
-  explicit BuilderImpl(const Library::Item& libraryItem,
+  explicit BuilderImpl(const Library::Item& library_item,
                        Requires req,
-                       const std::string& entryPoint);
+                       const std::string& entry_point);
 
   ~BuilderImpl() override;
 
@@ -124,45 +125,45 @@ class BuilderImpl : public ShaderManager::Builder {
 
   void addPreambleString(std::string str) final;
 
-  void replaceAll(std::string searchStr, std::string newStr) final;
+  void replaceAll(std::string search_str, std::string new_str) final;
 
-  void replaceFirstTag(std::string tagStr, std::string newStr) final;
-  void replaceAllTags(std::string tagStr, std::string newStr) final;
-  void prependTemplate(std::string templateName) final;
-  void replaceTagWithTemplate(std::string tagStr, std::string templateName) final;
+  void replaceFirstTag(std::string tag_str, std::string new_str) final;
+  void replaceAllTags(std::string tag_str, std::string new_str) final;
+  void prependTemplate(std::string template_name) final;
+  void replaceTagWithTemplate(std::string tag_str, std::string template_name) final;
 
-  void setAttributeType(const std::string& name, bool isUniform) final;
-  void setPropertyInOutTypes(const std::string& propName,
-                             const BaseTypeGLSL& inType,
-                             const BaseTypeGLSL& outType) final;
+  void setAttributeType(const std::string& name, bool is_uniform) final;
+  void setPropertyInOutTypes(const std::string& prop_name,
+                             const BaseTypeGLSL& in_type,
+                             const BaseTypeGLSL& out_type) final;
 
-  void insertBeforeFunction(std::string searchStr, std::string newStr) final;
-  void replaceFunctionCall(std::string origSig, std::string newSig) final;
-  void replaceFunctionDefinition(std::string funcName,
-                                 std::string newBody,
-                                 bool isRequired) final;
-  void addSubroutineBinding(std::string call, std::string target, bool isRequired) final;
+  void insertBeforeFunction(std::string search_str, std::string new_str) final;
+  void replaceFunctionCall(std::string orig_sig, std::string new_sig) final;
+  void replaceFunctionDefinition(std::string func_name,
+                                 std::string new_body,
+                                 bool is_required) final;
+  void addSubroutineBinding(std::string call, std::string target, bool is_required) final;
 
  private:
   // Be sure to update ShaderManager::clone() when adding stashes here
-  const Library::Item _libraryItem;
-  ShaderStage _shaderStage;
-  Requires _requires;
-  std::string _entryPoint;
+  const Library::Item library_item_;
+  ShaderStage shader_stage_;
+  Requires requires_;
+  std::string entry_point_;
 
   enum OpPos { kType, kStr1, kStr2, kRequired };
 
   using Operator = std::tuple<OpType, std::string, std::string, bool>;
 
-  void _addOperator(OpType type,
-                    std::string str1 = std::string(),
-                    std::string str2 = std::string(),
-                    bool isRequired = false);
-  void _clearCache();
+  void addOperator(OpType type,
+                   std::string str1 = std::string(),
+                   std::string str2 = std::string(),
+                   bool is_required = false);
+  void clearCache();
 
-  std::vector<Operator> _opList;
-  SubroutineMap _subroutineMap;
-  Cache _cache;
+  std::vector<Operator> op_list_;
+  SubroutineMap subroutine_map_;
+  Cache cache_;
 
   friend class ::gfx::ShaderManager;
 };
@@ -173,41 +174,41 @@ std::string make_tag_string(const std::string& tag_base) {
   return std::string(tag_open + tag_base + tag_close);
 }
 
-BuilderImpl::BuilderImpl(const Library::Item& libItem,
+BuilderImpl::BuilderImpl(const Library::Item& lib_item,
                          Requires requires,
-                         const std::string& entryPoint)
-    : _libraryItem(libItem)
-    , _shaderStage(
-          template_type_to_shader_stage(std::get<Library::ItemPos::kType>(libItem)))
-    , _requires(requires)
-    , _entryPoint(entryPoint) {}
+                         const std::string& entry_point)
+    : library_item_(lib_item)
+    , shader_stage_(
+          template_type_to_shader_stage(std::get<Library::ItemPos::kType>(lib_item)))
+    , requires_(requires)
+    , entry_point_(entry_point) {}
 
 BuilderImpl::~BuilderImpl() {}
 
-void BuilderImpl::_addOperator(OpType type,
-                               std::string str1,
-                               std::string str2,
-                               bool isRequired) {
+void BuilderImpl::addOperator(OpType type,
+                              std::string str1,
+                              std::string str2,
+                              bool is_required) {
   // reset the cache
-  _cache.isValid = false;
-  // TODO(isRequired to std::optional)
-  _opList.emplace_back(type, std::move(str1), std::move(str2), isRequired);
+  cache_.is_valid = false;
+  // TODO(is_required to std::optional)
+  op_list_.emplace_back(type, std::move(str1), std::move(str2), is_required);
 }
 
-void BuilderImpl::_clearCache() {
-  _cache.isValid = false;
-  _cache.glsl.clear();
-  _cache.glsl.shrink_to_fit();
-  _cache.spirv.resize(0);
-  _cache.spirv.shrink_to_fit();
+void BuilderImpl::clearCache() {
+  cache_.is_valid = false;
+  cache_.glsl.clear();
+  cache_.glsl.shrink_to_fit();
+  cache_.spirv.resize(0);
+  cache_.spirv.shrink_to_fit();
 }
 
 ShaderStage BuilderImpl::getShaderStage() const {
-  return _shaderStage;
+  return shader_stage_;
 }
 
 const std::string& BuilderImpl::getEntryPoint() const {
-  return _entryPoint;
+  return entry_point_;
 }
 
 std::string BuilderImpl::makeTag(const std::string& name) const {
@@ -215,74 +216,74 @@ std::string BuilderImpl::makeTag(const std::string& name) const {
 }
 
 void BuilderImpl::addPreambleString(std::string str) {
-  _addOperator(OpType::kAddPreamble, std::move(str));
+  addOperator(OpType::kAddPreamble, std::move(str));
 }
 
-void BuilderImpl::replaceAll(std::string searchStr, std::string newStr) {
-  _addOperator(OpType::kReplaceAll, std::move(searchStr), std::move(newStr));
+void BuilderImpl::replaceAll(std::string search_str, std::string new_str) {
+  addOperator(OpType::kReplaceAll, std::move(search_str), std::move(new_str));
 }
 
-void BuilderImpl::replaceFirstTag(std::string tagStr, std::string newStr) {
-  _addOperator(OpType::kReplaceFirstTag, std::move(tagStr), std::move(newStr));
+void BuilderImpl::replaceFirstTag(std::string tag_str, std::string new_str) {
+  addOperator(OpType::kReplaceFirstTag, std::move(tag_str), std::move(new_str));
 }
 
-void BuilderImpl::replaceAllTags(std::string tagStr, std::string newStr) {
-  _addOperator(OpType::kReplaceAllTags, std::move(tagStr), std::move(newStr));
+void BuilderImpl::replaceAllTags(std::string tag_str, std::string new_str) {
+  addOperator(OpType::kReplaceAllTags, std::move(tag_str), std::move(new_str));
 }
 
-void BuilderImpl::prependTemplate(std::string nameStr) {
-  _addOperator(OpType::kPrependTemplate, std::move(nameStr));
+void BuilderImpl::prependTemplate(std::string name_str) {
+  addOperator(OpType::kPrependTemplate, std::move(name_str));
 }
 
-void BuilderImpl::replaceTagWithTemplate(std::string tagStr, std::string templateName) {
-  _addOperator(OpType::kReplaceTemplate, std::move(tagStr), std::move(templateName));
+void BuilderImpl::replaceTagWithTemplate(std::string tag_str, std::string template_name) {
+  addOperator(OpType::kReplaceTemplate, std::move(tag_str), std::move(template_name));
 }
 
-void BuilderImpl::setAttributeType(const std::string& name, bool isUniform) {
-  replaceFirstTag(std::string("useU") + name, (isUniform ? "1" : "0"));
+void BuilderImpl::setAttributeType(const std::string& name, bool is_uniform) {
+  replaceFirstTag(std::string("useU") + name, (is_uniform ? "1" : "0"));
 }
 
-void BuilderImpl::setPropertyInOutTypes(const std::string& propName,
-                                        const ::gfx::BaseTypeGLSL& inType,
-                                        const ::gfx::BaseTypeGLSL& outType) {
-  std::string in_name("inT" + propName);
-  replaceFirstTag(in_name + "Type", inType.declString());
-  replaceFirstTag(in_name + "Enum", inType.enumString());
+void BuilderImpl::setPropertyInOutTypes(const std::string& prop_name,
+                                        const ::gfx::BaseTypeGLSL& in_type,
+                                        const ::gfx::BaseTypeGLSL& out_type) {
+  std::string in_name("inT" + prop_name);
+  replaceFirstTag(in_name + "Type", in_type.declString());
+  replaceFirstTag(in_name + "Enum", in_type.enumString());
 
-  std::string out_name = ("outT" + propName);
-  replaceFirstTag(out_name + "Type", outType.declString());
-  replaceFirstTag(out_name + "Enum", outType.enumString());
+  std::string out_name = ("outT" + prop_name);
+  replaceFirstTag(out_name + "Type", out_type.declString());
+  replaceFirstTag(out_name + "Enum", out_type.enumString());
 }
 
-void BuilderImpl::insertBeforeFunction(std::string searchStr, std::string newStr) {
-  _addOperator(OpType::kInsertBeforeFunc, std::move(searchStr), std::move(newStr));
+void BuilderImpl::insertBeforeFunction(std::string search_str, std::string new_str) {
+  addOperator(OpType::kInsertBeforeFunc, std::move(search_str), std::move(new_str));
 }
 
-void BuilderImpl::replaceFunctionCall(std::string origSig, std::string newSig) {
-  _addOperator(OpType::kReplaceFuncCall, std::move(origSig), std::move(newSig));
+void BuilderImpl::replaceFunctionCall(std::string orig_sig, std::string new_sig) {
+  addOperator(OpType::kReplaceFuncCall, std::move(orig_sig), std::move(new_sig));
 }
 
 void BuilderImpl::replaceFunctionDefinition(std::string name,
                                             std::string body,
-                                            bool isRequired) {
-  _addOperator(OpType::kReplaceFuncDef, std::move(name), std::move(body), isRequired);
+                                            bool is_required) {
+  addOperator(OpType::kReplaceFuncDef, std::move(name), std::move(body), is_required);
 }
 
 void BuilderImpl::addSubroutineBinding(std::string call,
                                        std::string target,
-                                       bool isRequired) {
-  _cache.isValid = false;
-  _subroutineMap[call] = {target, isRequired};
+                                       bool is_required) {
+  cache_.is_valid = false;
+  subroutine_map_[call] = {target, is_required};
 }
 
 using str_itr = std::string::iterator;
 using str_itr_range = boost::iterator_range<str_itr>;
 
-str_itr_range get_function_bounds(std::string& codeStr, const std::string& funcName) {
-  std::string regex_str = R"(\h*\w+\h+)" + funcName + R"(\h*\([\w\h\v,]*\)\h*\v*\{)";
+str_itr_range get_function_bounds(std::string& code_str, const std::string& func_name) {
+  std::string regex_str = R"(\h*\w+\h+)" + func_name + R"(\h*\([\w\h\v,]*\)\h*\v*\{)";
   boost::regex func_signature_regex(regex_str);
 
-  auto signature_range = boost::find_regex(codeStr, func_signature_regex);
+  auto signature_range = boost::find_regex(code_str, func_signature_regex);
 
   if (signature_range.empty()) {
     return signature_range;
@@ -291,15 +292,15 @@ str_itr_range get_function_bounds(std::string& codeStr, const std::string& funcN
   auto last_itr = signature_range.end();
   std::vector<str_itr> scope_stack = {last_itr - 1};
 
-  size_t curr_pos = signature_range.end() - codeStr.begin();
-  while ((curr_pos = codeStr.find_first_of("{}", curr_pos)) != std::string::npos) {
-    if (codeStr[curr_pos] == '{') {
-      scope_stack.push_back(codeStr.begin() + curr_pos);
+  size_t curr_pos = signature_range.end() - code_str.begin();
+  while ((curr_pos = code_str.find_first_of("{}", curr_pos)) != std::string::npos) {
+    if (code_str[curr_pos] == '{') {
+      scope_stack.push_back(code_str.begin() + curr_pos);
     } else {
       // found a '}'
       scope_stack.pop_back();
       if (scope_stack.empty()) {
-        last_itr = codeStr.begin() + curr_pos + 1;
+        last_itr = code_str.begin() + curr_pos + 1;
         break;
       }
     }
@@ -409,59 +410,59 @@ spirv_t optimize_spirv(const spirv_t& spirv_in) {
 // ShaderManager
 //
 ShaderManager::ShaderManager(LibraryUqPtr library)
-    : _library(std::move(library))
-    , _canSaveArtifacts(false)
-    , _alwaysSaveArtifacts(ShaderArtifactTypeBits::kNone) {
-  CHECK(_library);
-  _glslangWrapper = std::make_unique<GlslangWrapper>(*_library);
-  _library->add("Marks/typeDefines.glsl", "glsl", "glsl", type_defines_string);
+    : library_(std::move(library))
+    , can_save_artifacts_(false)
+    , always_save_artifacts_(ShaderArtifactTypeBits::kNone) {
+  CHECK(library_);
+  glslang_wrapper_ = std::make_unique<GlslangWrapper>(*library_);
+  library_->add("Marks/typeDefines.glsl", "glsl", "glsl", type_defines_string);
 
-  if ((_canSaveArtifacts = shader_artifacts_enabled_in_build()) == true) {
-    _artifactPath = get_artifact_pathname();
-    _canSaveArtifacts = !_artifactPath.empty();
-    LOG_IF(INFO, _canSaveArtifacts)
-        << "Shader artifact path: \"" << _artifactPath << "\"";
+  if ((can_save_artifacts_ = shader_artifacts_enabled_in_build()) == true) {
+    artifact_path_ = get_artifact_pathname();
+    can_save_artifacts_ = !artifact_path_.empty();
+    LOG_IF(INFO, can_save_artifacts_)
+        << "Shader artifact path: \"" << artifact_path_ << "\"";
 
     // sanity check artifact setup
-    _alwaysSaveArtifacts = is_always_save_artifacts_enabled();
-    if (_alwaysSaveArtifacts != ShaderArtifactTypeBits::kNone) {
+    always_save_artifacts_ = is_always_save_artifacts_enabled();
+    if (always_save_artifacts_ != ShaderArtifactTypeBits::kNone) {
       LOG(INFO) << "Always save shader artifacts enabled";
-      if (!_canSaveArtifacts) {
+      if (!can_save_artifacts_) {
         LOG(WARNING) << "Artifact path is invalid or empty!!!";
-        _alwaysSaveArtifacts = ShaderArtifactTypeBits::kNone;
+        always_save_artifacts_ = ShaderArtifactTypeBits::kNone;
       }
     }
   }
 }
 
 ShaderManager::~ShaderManager() {
-  _glslangWrapper = nullptr;
-  _library = nullptr;
+  glslang_wrapper_ = nullptr;
+  library_ = nullptr;
 }
 
-void ShaderManager::init(std::string_view extensionStr) {
-  _extensionStr = extensionStr;
+void ShaderManager::init(std::string_view extension_str) {
+  extension_str_ = extension_str;
 }
 
-const std::string& ShaderManager::getTemplate(const std::string& internalPath) const {
-  CHECK(_library);
-  return std::get<Library::ItemPos::kCode>(_library->get(internalPath));
+const std::string& ShaderManager::getTemplate(const std::string& internal_path) const {
+  CHECK(library_);
+  return std::get<Library::ItemPos::kCode>(library_->get(internal_path));
 }
 
-ShaderManager::ProcessResult ShaderManager::_processOperators(
+ShaderManager::ProcessResult ShaderManager::processOperators(
     const Builder& builder,
-    SubroutineMap* rebindMap) const {
+    SubroutineMap* rebind_map) const {
   const auto impl = dynamic_cast<const BuilderImpl*>(&builder);
   CHECK(impl);
 
-  std::string output = std::get<Library::ItemPos::kCode>(impl->_libraryItem);
+  std::string output = std::get<Library::ItemPos::kCode>(impl->library_item_);
   CHECK(!output.empty());
 
   std::string local_preamble;
   using OpType = BuilderImpl::OpType;
   using Pos = BuilderImpl::OpPos;
 
-  for (const auto& op : impl->_opList) {
+  for (const auto& op : impl->op_list_) {
     switch (std::get<Pos::kType>(op)) {
       case OpType::kAddPreamble:
         // assume these are rare
@@ -496,10 +497,10 @@ ShaderManager::ProcessResult ShaderManager::_processOperators(
         break;
       }
       case OpType::kReplaceFuncCall: {
-        if (rebindMap) {  // generating spir-v
+        if (rebind_map) {  // generating spir-v
           // push onto the call rebind map for IR fixup
-          rebindMap->insert({std::get<Pos::kStr1>(op),
-                             {std::get<Pos::kStr2>(op), std::get<Pos::kRequired>(op)}});
+          rebind_map->insert({std::get<Pos::kStr1>(op),
+                              {std::get<Pos::kStr2>(op), std::get<Pos::kRequired>(op)}});
         } else {  // building substring
           boost::replace_all(output, std::get<Pos::kStr1>(op), std::get<Pos::kStr2>(op));
         }
@@ -536,7 +537,7 @@ ShaderManager::ProcessResult ShaderManager::_processOperators(
 
 std::string ShaderManager::buildGlslSubString(const Builder& builder) const {
   // just return the glsl string (no preamble)
-  return _processOperators(builder, nullptr).first;
+  return processOperators(builder, nullptr).first;
 }
 // For Spirv, we generate a Glsl string and a function call replace map. This
 // encapsulates both the kReplaceFuncCall operator and subroutines. These get passed
@@ -544,42 +545,44 @@ std::string ShaderManager::buildGlslSubString(const Builder& builder) const {
 // replacing function call nodes with their new targets.
 spirv_t ShaderManager::buildSpirv(Builder& builder,
                                   bool use_vulkan_rules,
-                                  bool saveArtifacts) const {
+                                  bool save_artifacts) const {
   auto impl = dynamic_cast<BuilderImpl*>(&builder);
   CHECK(impl);
 
   // Return cached spirv if we have it
-  if (impl->_cache.isValid) {
-    return impl->_cache.spirv;
+  if (impl->cache_.is_valid) {
+    return impl->cache_.spirv;
   }
-  impl->_clearCache();
+  impl->clearCache();
 
   // Seed a unified function call replacement map to handle both subroutine
   // call rebinding and plain replacement operators. This can all be cleaned up once
   // we commit to Spirv exclusively and ditch the pure GLSL path.
-  SubroutineMap func_rebind_map(impl->_subroutineMap.begin(), impl->_subroutineMap.end());
+  SubroutineMap func_rebind_map(impl->subroutine_map_.begin(),
+                                impl->subroutine_map_.end());
 
   // Build GLSL string and function bindings
   // TODO(scb): multi-string support in glslangWrapper
   std::string local_preamble;
-  std::tie(impl->_cache.glsl, local_preamble) =
-      _processOperators(builder, &func_rebind_map);
+  std::tie(impl->cache_.glsl, local_preamble) =
+      processOperators(builder, &func_rebind_map);
 
   // Generate spirv
-  std::string pretty_name = library_item_to_filename(impl->_libraryItem);
-  auto compile_result = _glslangWrapper->glslToSpirv(pretty_name,
-                                                     impl->_cache.glsl,
-                                                     spirv_shader_header + local_preamble,
-                                                     impl->_entryPoint,
-                                                     impl->_shaderStage,
-                                                     func_rebind_map,
-                                                     use_vulkan_rules);
+  std::string pretty_name = library_item_to_filename(impl->library_item_);
+  auto compile_result =
+      glslang_wrapper_->glslToSpirv(pretty_name,
+                                    impl->cache_.glsl,
+                                    spirv_shader_header + local_preamble,
+                                    impl->entry_point_,
+                                    impl->shader_stage_,
+                                    func_rebind_map,
+                                    use_vulkan_rules);
 
   spirv_t opt_spirv;
 
   // Check if the spirv blob is empty
   if (!compile_result.first.empty()) {
-    impl->_cache.spirv = std::move(compile_result.first);
+    impl->cache_.spirv = std::move(compile_result.first);
 
     // TODO(scb): formalize spirv-opt pass / reflection
 #if USE_SPIRV_OPT
@@ -587,72 +590,72 @@ spirv_t ShaderManager::buildSpirv(Builder& builder,
     // For now we only keep one, and just return vanilla vs optimized based on the
     // build flag.
     // Will resolve this with formal support for spirv-opt [BE-2779]
-    impl->_cache.spirv = optimize_spirv(impl->_cache.spirv);
+    impl->cache_.spirv = optimize_spirv(impl->cache_.spirv);
 #endif
   } else {
     // Write all artifacts on error with debug builds
-    saveArtifacts = true;
+    save_artifacts = true;
   }
 
   // Save artifacts
-  if (_canSaveArtifacts) {
+  if (can_save_artifacts_) {
     ShaderArtifactTypeBits artifacts_to_save;
-    if (saveArtifacts || (Builder::Requires::kSaveArtifacts & impl->_requires)) {
+    if (save_artifacts || (Builder::Requires::kSaveArtifacts & impl->requires_)) {
       artifacts_to_save = ShaderArtifactTypeBits::kAll;
     } else {
-      artifacts_to_save = _alwaysSaveArtifacts;
+      artifacts_to_save = always_save_artifacts_;
     }
 
     if (artifacts_to_save) {
-      auto basename = library_item_to_filename(impl->_libraryItem);
+      auto basename = library_item_to_filename(impl->library_item_);
       if (ShaderArtifactTypeBits::kBuilder & artifacts_to_save) {
-        _serializeBuilder(builder, basename);
+        serializeBuilder(builder, basename);
       }
 
       write_spirv_artifacts(
-          impl->_cache.glsl, impl->_cache.spirv, opt_spirv, basename, artifacts_to_save);
+          impl->cache_.glsl, impl->cache_.spirv, opt_spirv, basename, artifacts_to_save);
     }
   }
 
   // Check if the spirv is empty. We do this last so we can save any useful artifacts
   // for debugging first. CompileResult should contain useful error log info, but handle
   // the empty case too.
-  RUNTIME_EX_ASSERT(!impl->_cache.spirv.empty(),
+  RUNTIME_EX_ASSERT(!impl->cache_.spirv.empty(),
                     compile_result.second.empty()
                         ? "Error generating Spir-V for \"" + pretty_name + "\""
                         : compile_result.second);
-  impl->_cache.isValid = true;
+  impl->cache_.is_valid = true;
 
 #if 0
   // print cache size
   std::cout << "Cache size:\n";
-  std::cout << "  spirv:    " << (sizeof(uint32_t) * impl->_cache.spirv.size()) << "\n";
-  std::cout << "  glsl:     " << impl->_cache.glsl.size() << "\n";
+  std::cout << "  spirv:    " << (sizeof(uint32_t) * impl->cache_.spirv.size()) << "\n";
+  std::cout << "  glsl:     " << impl->cache_.glsl.size() << "\n";
 #endif
 
-  return impl->_cache.spirv;
+  return impl->cache_.spirv;
 }
 
 ShaderReflection& ShaderManager::getReflection(Builder& builder) const {
   auto impl = dynamic_cast<BuilderImpl*>(&builder);
   CHECK(impl);
-  return impl->_cache.reflection;
+  return impl->cache_.reflection;
 }
 
 const ShaderReflection& ShaderManager::getReflection(const Builder& builder) const {
   auto impl = dynamic_cast<const BuilderImpl*>(&builder);
   CHECK(impl);
-  return impl->_cache.reflection;
+  return impl->cache_.reflection;
 }
 
 void ShaderManager::saveArtifacts(const Builder& builder,
                                   const std::string& sub_directory,
                                   ShaderArtifactTypeBits type) const {
-  if (_canSaveArtifacts) {
+  if (can_save_artifacts_) {
     auto impl = dynamic_cast<const BuilderImpl*>(&builder);
     CHECK(impl);
 
-    auto basename = library_item_to_filename(impl->_libraryItem);
+    auto basename = library_item_to_filename(impl->library_item_);
 
     // Handle sub_directory
     if (!sub_directory.empty()) {
@@ -662,25 +665,26 @@ void ShaderManager::saveArtifacts(const Builder& builder,
       basename = sub_directory + '/' + basename;
     }
 
-    _serializeBuilder(builder, basename);
+    serializeBuilder(builder, basename);
 
     write_spirv_artifacts(
-        impl->_cache.glsl, impl->_cache.spirv, spirv_t(), basename, type);
+        impl->cache_.glsl, impl->cache_.spirv, spirv_t(), basename, type);
   }
 }
 
 ShaderManager::BuilderShPtr ShaderManager::createBuilder(
-    const std::string& templateName,
+    const std::string& template_name,
     const Builder::Requires requires,
-    const std::string& entryPoint) const {
-  return std::make_shared<BuilderImpl>(_library->get(templateName), requires, entryPoint);
+    const std::string& entry_point) const {
+  return std::make_shared<BuilderImpl>(
+      library_->get(template_name), requires, entry_point);
 }
 
 ShaderManager::BuilderShPtrVector ShaderManager::createBuilderVector(
     const std::vector<Builder::ConstructionArgs>& builderArgs) const {
   BuilderShPtrVector rtn;
   for (const auto& args : builderArgs) {
-    rtn.push_back(createBuilder(args.templateName, args.requires, args.entryPoint));
+    rtn.push_back(createBuilder(args.template_name, args.requires, args.entry_point));
   }
   return rtn;
 }
@@ -689,22 +693,22 @@ ShaderManager::BuilderShPtr ShaderManager::cloneBuilder(const Builder& src) cons
   const auto src_impl = dynamic_cast<const BuilderImpl*>(&src);
   CHECK(src_impl);
   auto clone = std::make_shared<BuilderImpl>(
-      src_impl->_libraryItem, src_impl->_requires, src_impl->_entryPoint);
-  clone->_opList = src_impl->_opList;
-  clone->_subroutineMap = src_impl->_subroutineMap;
+      src_impl->library_item_, src_impl->requires_, src_impl->entry_point_);
+  clone->op_list_ = src_impl->op_list_;
+  clone->subroutine_map_ = src_impl->subroutine_map_;
 
-  clone->_cache.isValid = src_impl->_cache.isValid;
-  clone->_cache.spirv = src_impl->_cache.spirv;
-  clone->_cache.glsl = src_impl->_cache.glsl;
-  clone->_cache.reflection = src_impl->_cache.reflection;  // @TODO(se) need this?
+  clone->cache_.is_valid = src_impl->cache_.is_valid;
+  clone->cache_.spirv = src_impl->cache_.spirv;
+  clone->cache_.glsl = src_impl->cache_.glsl;
+  clone->cache_.reflection = src_impl->cache_.reflection;  // @TODO(se) need this?
 
   return clone;
 }
 
 ShaderManager::BuilderShPtrVector ShaderManager::cloneBuilderVector(
-    const BuilderShPtrVector& srcVector) const {
+    const BuilderShPtrVector& src_vector) const {
   BuilderShPtrVector rtn;
-  for (const auto& src : srcVector) {
+  for (const auto& src : src_vector) {
     rtn.push_back(std::move(cloneBuilder(*(src.get()))));
   }
   return rtn;
@@ -784,13 +788,13 @@ void validate_builder_json_schema(const rapidjson::Document& document) {
 
 }  // namespace
 
-void ShaderManager::_serializeBuilder(const Builder& builder,
-                                      const std::string& filename) const {
+void ShaderManager::serializeBuilder(const Builder& builder,
+                                     const std::string& filename) const {
   if (shader_artifacts_enabled_in_build()) {
     const auto impl = dynamic_cast<const BuilderImpl*>(&builder);
     CHECK(impl);
 
-    if (!_canSaveArtifacts) {
+    if (!can_save_artifacts_) {
       LOG(WARNING) << "Unable to serialize shader builder, artifact saving unavailable";
       return;
     }
@@ -800,19 +804,19 @@ void ShaderManager::_serializeBuilder(const Builder& builder,
     auto& allocator = doc.GetAllocator();
 
     // Shader template
-    std::string name = std::get<Library::ItemPos::kName>(impl->_libraryItem);
+    std::string name = std::get<Library::ItemPos::kName>(impl->library_item_);
     doc.AddMember("baseTemplate", name, allocator);
 
     // Entrypoint
-    if (!impl->_entryPoint.empty()) {
-      doc.AddMember("entryPoint", impl->_entryPoint, allocator);
+    if (!impl->entry_point_.empty()) {
+      doc.AddMember("entryPoint", impl->entry_point_, allocator);
     }
 
     // Operators
-    if (!impl->_opList.empty()) {
+    if (!impl->op_list_.empty()) {
       using Pos = BuilderImpl::OpPos;
       rapidjson::Value op_array(rapidjson::kArrayType);
-      for (const auto& op : impl->_opList) {
+      for (const auto& op : impl->op_list_) {
         rapidjson::Value op_json(rapidjson::kObjectType);
         op_json.AddMember("name", to_string(std::get<Pos::kType>(op)), allocator);
         op_json.AddMember("string1", std::get<Pos::kStr1>(op), allocator);
@@ -824,9 +828,9 @@ void ShaderManager::_serializeBuilder(const Builder& builder,
     }
 
     // Subroutines
-    if (!impl->_subroutineMap.empty()) {
+    if (!impl->subroutine_map_.empty()) {
       rapidjson::Value sub_array(rapidjson::kArrayType);
-      for (const auto& sub : impl->_subroutineMap) {
+      for (const auto& sub : impl->subroutine_map_) {
         rapidjson::Value sub_json(rapidjson::kObjectType);
         sub_json.AddMember("call", sub.first, allocator);
         sub_json.AddMember("target", sub.second.first, allocator);
@@ -846,7 +850,7 @@ void ShaderManager::_serializeBuilder(const Builder& builder,
     doc.Accept(writer);
 
     // write to file
-    std::string fullpath(_artifactPath + filename + ".builder");
+    std::string fullpath(artifact_path_ + filename + ".builder");
     std::fstream file(fullpath, std::fstream::out);
     if (!file) {
       LOG(WARNING) << "Failed to open builder serialization file \'" + fullpath + "\'.";
@@ -858,12 +862,12 @@ void ShaderManager::_serializeBuilder(const Builder& builder,
 }
 
 ShaderManager::BuilderShPtr ShaderManager::deserializeBuilder(
-    const std::string& jsonString) {
+    const std::string& json_string) {
   using namespace rapidjson;
 
   // Initial parsing
   Document doc;
-  if (doc.Parse(jsonString.c_str()).HasParseError()) {
+  if (doc.Parse(json_string.c_str()).HasParseError()) {
     // Not a valid JSON
     std::string err(GetParseError_En(doc.GetParseError()));
     THROW_RUNTIME_EX("Error parsing builder serialization file: " + err);

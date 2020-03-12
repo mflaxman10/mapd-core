@@ -1,18 +1,17 @@
-#include "Library.h"
-#include "JSONSchemas.h"
+#include "GfxDriver/ShaderCompiler/Library.h"
 
-#include "../RenderError.h"
+#include <algorithm>
+#include <array>
+#include <fstream>
+#include <set>
 
 #include <rapidjson/document.h>
 #include <rapidjson/error/en.h>
 #include <rapidjson/schema.h>
 #include <rapidjson/stringbuffer.h>
 
-#include <algorithm>
-#include <array>
-#include <fstream>
-#include <set>
-#include <unordered_map>
+#include "GfxDriver/RenderError.h"
+#include "GfxDriver/ShaderCompiler/JSONSchemas.h"
 
 namespace gfx {
 
@@ -43,19 +42,19 @@ static std::string read_file(const std::string& filename) {
 }  // namespace
 
 void Library::reset() {
-  _map.clear();
+  map_.clear();
 }
 
 void Library::addFromManifestFile(const std::string& filename, const std::string& path) {
   using namespace rapidjson;
 
   LOG(INFO) << "Initializing shader library using manifest: \'" << path + filename << ".";
-  std::string jsonString = read_file(path + filename);
-  RUNTIME_EX_ASSERT(!jsonString.empty(), "Shader manifest json string is empty.");
+  std::string json_string = read_file(path + filename);
+  RUNTIME_EX_ASSERT(!json_string.empty(), "Shader manifest json string is empty.");
 
   // Initial parsing
   Document manifest;
-  if (manifest.Parse(jsonString.c_str()).HasParseError()) {
+  if (manifest.Parse(json_string.c_str()).HasParseError()) {
     // Not a valid JSON
     std::string err(GetParseError_En(manifest.GetParseError()));
     THROW_RUNTIME_EX("Error parsing shader manifest: " + err);
@@ -71,7 +70,7 @@ void Library::addFromManifestFile(const std::string& filename, const std::string
   SchemaValidator validator(schema);
 
   Document doc;
-  if (doc.Parse(jsonString.c_str()).HasParseError()) {
+  if (doc.Parse(json_string.c_str()).HasParseError()) {
     std::string err(GetParseError_En(doc.GetParseError()));
     // Not a valid JSON
     THROW_RUNTIME_EX("Error parsing builder serialization file: " + err);
@@ -123,17 +122,17 @@ void Library::add(const std::string& internal_name,
                     "shader already exists in library: " + internal_name);
 
   // embed the internal name in the item (useful for serialization of Builders)
-  _map[internal_name] = {
+  map_[internal_name] = {
       internal_name, class_name_to_type_map[class_name], language, code};
 }
 
 bool Library::contains(const std::string& filename) const {
-  return _map.find(filename) != _map.end();
+  return map_.find(filename) != map_.end();
 }
 
 const Library::Item& Library::get(const std::string& filename) const {
-  auto itr = _map.find(filename);
-  RUNTIME_EX_ASSERT(itr != _map.cend(),
+  auto itr = map_.find(filename);
+  RUNTIME_EX_ASSERT(itr != map_.cend(),
                     "Failed to find shader " + filename + " in library.");
   return itr->second;
 }

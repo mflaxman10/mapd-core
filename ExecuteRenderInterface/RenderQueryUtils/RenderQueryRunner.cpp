@@ -204,7 +204,7 @@ ExecutionResult RenderQueryRunner::executeQuery(
   const auto& session_info = render_info.getSessionInfo();
   const auto [compilation_opts, execution_opts] =
       render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, false);
-  if (compilation_opts.device_type_ == ExecutorDeviceType::CPU &&
+  if (compilation_opts.device_type == ExecutorDeviceType::CPU &&
       render_info.useCudaBuffers()) {
     render_info.setForceNonInSituData();
   }

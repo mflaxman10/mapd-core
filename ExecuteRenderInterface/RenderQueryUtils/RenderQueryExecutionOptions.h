@@ -23,12 +23,15 @@ struct RenderQueryExecutionOptions {
   inline std::pair<CompilationOptions, ExecutionOptions> convertToRelAlgExecutorOptions(
       const Catalog_Namespace::SessionInfo& session_info,
       const bool just_validate) const {
+    // Allow lazy fetch will be disabled for the last step of all render queries in
+    // RelAlgExecutor
     CompilationOptions compilation_opts = {
-        .device_type_ = just_validate ? ExecutorDeviceType::CPU
-                                      : session_info.get_executor_device_type(),
-        .hoist_literals_ = true,  // always true - see MapDHandler::execute_rel_alg
-        .opt_level_ = ExecutorOptLevel::Default,
-        .with_dynamic_watchdog_ = with_enable_dynamic_watchdog};
+        .device_type = just_validate ? ExecutorDeviceType::CPU
+                                     : session_info.get_executor_device_type(),
+        .hoist_literals = true,  // always true - see MapDHandler::execute_rel_alg
+        .opt_level = ExecutorOptLevel::Default,
+        .with_dynamic_watchdog = with_enable_dynamic_watchdog,
+        .allow_lazy_fetch = true};
 
     // Some notes regarding the execution options below:
     // #1) output_columnar_hint:

@@ -494,10 +494,10 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
   const auto session_info = mapd_handler_->get_session_copy(session);
   const auto& cat = session_info.getCatalog();
 
-  CompilationOptions co = {session_info.get_executor_device_type(),
-                           true,
-                           ExecutorOptLevel::Default,
-                           g_enable_dynamic_watchdog};
+  CompilationOptions co =
+      CompilationOptions::defaults(session_info.get_executor_device_type());
+  co.with_dynamic_watchdog = g_enable_dynamic_watchdog;
+
   ExecutionOptions eo = {false,
                          mapd_handler_->allow_multifrag_,
                          just_explain,

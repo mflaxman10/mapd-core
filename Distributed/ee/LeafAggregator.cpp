@@ -615,8 +615,8 @@ AggregatedResult LeafAggregator::execute(
     const auto target_meta_infos =
         target_meta_infos_from_thrift(step_result_meta.row_desc);
     AggregatedResult leaves_result{reduced_rs, target_meta_infos};
-    CompilationOptions co = {
-        ExecutorDeviceType::CPU, true, ExecutorOptLevel::Default, false};
+    CompilationOptions co = CompilationOptions::defaults(ExecutorDeviceType::CPU);
+
     if (crt_subquery_idx < static_cast<ssize_t>(subqueries.size())) {
       CHECK_GE(crt_subquery_idx, 0);
       CHECK(!step_executor.execution_finished);

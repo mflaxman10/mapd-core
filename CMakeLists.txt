@@ -772,25 +772,8 @@ if(MAPD_IMMERSE_DOWNLOAD)
 endif()
 
 ## Go web server
-option(MAPD_NEW_WEBSERVER "Use new web server" ON)
-if(MAPD_NEW_WEBSERVER)
-  if("${MAPD_EDITION_LOWER}" STREQUAL "ee" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/Immerse")
-    add_subdirectory(Immerse)
-  else()
-    message(FATAL_ERROR "Can only enable new web server with 'ee' edition")
-  endif()
-else()
-  file(GLOB_RECURSE GOLANG_SOURCES RELATIVE ${CMAKE_SOURCE_DIR} ThirdParty/go/src/mapd/vendor/**/*.go)
-  add_custom_command(
-    OUTPUT ${CMAKE_BINARY_DIR}/bin/omnisci_web_server
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/ThirdParty/go/src/mapd/vendor/ ${CMAKE_BINARY_DIR}/go/src/
-    COMMAND GOPATH=${CMAKE_BINARY_DIR}/go ${GO_EXECUTABLE} build -ldflags "-X main.version=${CPACK_PACKAGE_VERSION}" -o ${CMAKE_BINARY_DIR}/bin/omnisci_web_server ${CMAKE_SOURCE_DIR}/OmniSciWebServer.go
-    DEPENDS OmniSciWebServer.go ${GOLANG_SOURCES}
-    )
-  add_custom_target(omnisci_web_server ALL DEPENDS ${CMAKE_BINARY_DIR}/bin/omnisci_web_server)
-  install(PROGRAMS ${CMAKE_BINARY_DIR}/bin/omnisci_web_server DESTINATION bin)
-  list(APPEND ADDITIONAL_MAKE_CLEAN_FILES ${CMAKE_BINARY_DIR}/bin/omnisci_web_server)
-  list(APPEND ADDITIONAL_MAKE_CLEAN_FILES ${CMAKE_BINARY_DIR}/go)
+if("${MAPD_EDITION_LOWER}" STREQUAL "ee" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/Immerse")
+  add_subdirectory(Immerse)
 endif()
 
 add_subdirectory(ThirdParty/generate_cert)

@@ -20,8 +20,17 @@ if(ENABLE_TSAN)
   set(CGO_LDFLAGS "${CGO_LDFLAGS} -ltsan")
 endif()
 
-add_library(Licensing Licensing.cpp ${CMAKE_BINARY_DIR}/libjwt.hpp)
-target_link_libraries(Licensing ${CMAKE_BINARY_DIR}/libjwt.a)
+set(LICENSING_SOURCES Licensing.cpp ${CMAKE_BINARY_DIR}/libjwt.hpp)
+set(LICENSING_LIBRARIES ${CMAKE_BINARY_DIR}/libjwt.a)
+
+add_library(Licensing ${LICENSING_SOURCES})
+target_link_libraries(Licensing ${LICENSING_LIBRARIES})
+add_dependencies(Licensing JWTLicensing)
+
+add_library(TestLicensing ${LICENSING_SOURCES})
+target_link_libraries(TestLicensing ${LICENSING_LIBRARIES})
+target_compile_definitions(TestLicensing PRIVATE OMNISCI_TEST)
+add_dependencies(TestLicensing JWTLicensing)
 
 list(APPEND jwt_depends "JWT.go")
 list(APPEND jwt_sources ${CMAKE_SOURCE_DIR}/Licensing/JWT.go)
@@ -37,9 +46,17 @@ add_custom_command(
   OUTPUT
     ${CMAKE_BINARY_DIR}/libjwt.a
     ${CMAKE_BINARY_DIR}/libjwt.hpp
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/go/src/
   COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/ThirdParty/go/src/mapd/vendor/ ${CMAKE_CURRENT_BINARY_DIR}/go/src/
   COMMAND GOPATH=${CMAKE_CURRENT_BINARY_DIR}/go CGO_LDFLAGS=${CGO_LDFLAGS} ${GO_EXECUTABLE}
   ARGS build -buildmode=c-archive -o ${CMAKE_BINARY_DIR}/libjwt.a ${jwt_sources}
   COMMAND mv ${CMAKE_BINARY_DIR}/libjwt.h ${CMAKE_BINARY_DIR}/libjwt.hpp
   DEPENDS ${jwt_depends}
   )
+
+add_custom_target(JWTLicensing
+  DEPENDS
+    ${CMAKE_BINARY_DIR}/libjwt.a
+    ${CMAKE_BINARY_DIR}/libjwt.hpp
+  )
+

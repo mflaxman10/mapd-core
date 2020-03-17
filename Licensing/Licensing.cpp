@@ -29,7 +29,7 @@ License::License(const std::string& license_path) {
 
 void License::setNewClaims(const std::string& token_in,
                            const std::string& base_data_path) {
-#ifdef HAVE_LICENSING
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
   license_path_ = boost::filesystem::path(base_data_path) / "omnisci.license";
   auto token =
       boost::algorithm::erase_all_regex_copy(token_in, boost::regex("[[:space:]]"));
@@ -50,7 +50,7 @@ void License::setNewClaims(const std::string& token_in,
 }
 
 bool License::inStandardPeriod() {
-#ifdef HAVE_LICENSING
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
   auto cur_ts = static_cast<long int>(std::time(0));
   return claims_.not_before < cur_ts && cur_ts < claims_.remind_start &&
          cur_ts < claims_.soft_exp && cur_ts < claims_.expires_at;
@@ -60,7 +60,7 @@ bool License::inStandardPeriod() {
 }
 
 bool License::inValidPeriod() {
-#ifdef HAVE_LICENSING
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
   auto cur_ts = static_cast<long int>(std::time(0));
   return claims_.not_before < cur_ts && cur_ts < claims_.expires_at;
 #else
@@ -69,7 +69,7 @@ bool License::inValidPeriod() {
 }
 
 bool License::inRemindPeriod() {
-#ifdef HAVE_LICENSING
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
   auto cur_ts = static_cast<long int>(std::time(0));
   return claims_.remind_start < cur_ts && cur_ts < claims_.expires_at;
 #else
@@ -78,7 +78,7 @@ bool License::inRemindPeriod() {
 }
 
 bool License::inSoftExpirationPeriod() {
-#ifdef HAVE_LICENSING
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
   auto cur_ts = static_cast<long int>(std::time(0));
   return claims_.soft_exp < cur_ts && cur_ts < claims_.expires_at;
 #else
@@ -89,7 +89,7 @@ bool License::inSoftExpirationPeriod() {
 void License::updateClaimsFromPath(const std::string& license_path,
                                    bool ignore_expiration) {
   std::vector<std::string> licenses;
-#ifdef HAVE_LICENSING
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
   std::ifstream infile(license_path);
   std::string line;
   try {
@@ -114,7 +114,7 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
   mapd_lock_guard<mapd_shared_mutex> write_lock(claims_mutex_);
   rapidjson::Document document;
 
-#ifdef HAVE_LICENSING
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
   GoInt token_len = token.size();
   GoString token_str = {token.c_str(), token_len};
   auto claims_json = ValidateToken(token_str);

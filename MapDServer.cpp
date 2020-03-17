@@ -1199,7 +1199,7 @@ void MapDProgramOptions::validate() {
     license_path = base_path + "/omnisci.license";
   }
 
-#ifdef HAVE_LICENSING
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
   boost::algorithm::trim_if(license_path, boost::is_any_of("\"'"));
   if (boost::filesystem::exists(license_path)) {
     try {

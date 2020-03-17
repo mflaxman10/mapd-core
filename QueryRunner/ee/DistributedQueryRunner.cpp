@@ -138,12 +138,18 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
           executor.get(), *session_info_, query_ra.plan_result, eo);
       return result.rs;
     } else if (pw.is_update_dml) {
-      std::unique_ptr<Planner::RootPlan> plan_ptr(parsePlanLegacy(query_str));
+      SQLParser parser;
+      std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
+      std::string last_parsed;
+      CHECK_EQ(parser.parse(query_str, parse_trees, last_parsed), 0);
+      CHECK_EQ(parse_trees.size(), size_t(1));
+      auto stmt = parse_trees.front().get();
+      Parser::InsertValuesStmt* insert_stmt =
+          dynamic_cast<Parser::InsertValuesStmt*>(stmt);
+      CHECK(insert_stmt);
 
-      const auto stmt_type = plan_ptr->get_stmt_type();
-      CHECK_EQ(kINSERT, stmt_type);
-      const auto td = session_info_->getCatalog().getMetadataForTable(
-          plan_ptr->get_result_table_id());
+      const auto td =
+          session_info_->getCatalog().getMetadataForTable(*insert_stmt->get_table());
       CHECK(td);
 
       if (td->partitions == "REPLICATED") {
@@ -151,19 +157,8 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
         auto all_results =
             leaf_aggregator_->forwardQueryToLeaves(*session_info_, query_str);
       } else {
-        SQLParser parser;
-        std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
-        std::string last_parsed;
-        CHECK_EQ(parser.parse(query_str, parse_trees, last_parsed), 0);
-        CHECK_EQ(parse_trees.size(), size_t(1));
-        auto stmt = parse_trees.front().get();
-
-        Parser::InsertValuesStmt* insertStmt =
-            dynamic_cast<Parser::InsertValuesStmt*>(stmt);
-        CHECK(insertStmt);
-
-        auto leaf_idx = insertStmt->determineLeafIndex(session_info_->getCatalog(),
-                                                       leaf_aggregator_->leafCount());
+        auto leaf_idx = insert_stmt->determineLeafIndex(session_info_->getCatalog(),
+                                                        leaf_aggregator_->leafCount());
 
         leaf_aggregator_->forwardQueryToLeaf(*session_info_, query_str, leaf_idx);
       }

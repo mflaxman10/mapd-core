@@ -261,36 +261,28 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
       leaf_aggregator.leafCatalogConsistencyCheck(*session_ptr);
     }
-    std::unique_ptr<Planner::RootPlan> plan_ptr(mapd_handler_->parse_to_plan_legacy(
-        MapDHandler::apply_copy_to_shim(query_str), *session_ptr, "validate"));
-    const auto stmt_type = plan_ptr->get_stmt_type();
-    CHECK_EQ(kINSERT, stmt_type);
+
+    SQLParser parser;
+    std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
+    std::string last_parsed;
+    CHECK_EQ(parser.parse(query_str, parse_trees, last_parsed), 0);
+    CHECK_EQ(parse_trees.size(), size_t(1));
+    auto stmt = parse_trees.front().get();
+    Parser::InsertValuesStmt* insert_stmt = dynamic_cast<Parser::InsertValuesStmt*>(stmt);
+    CHECK(insert_stmt);
 
     const auto td_with_lock =
-        lockmgr::TableSchemaLockContainer<lockmgr::ReadLock>::acquireTableDescriptor(
-            session_ptr->getCatalog(), plan_ptr->get_result_table_id());
+        lockmgr::TableSchemaLockContainer<lockmgr::WriteLock>::acquireTableDescriptor(
+            session_ptr->getCatalog(), *insert_stmt->get_table());
     const auto td = td_with_lock();
     CHECK(td);
-
-    auto insert_data_lock = lockmgr::InsertDataLockMgr::getWriteLockForTable(
-        session_ptr->getCatalog(), td->tableName);
 
     if (td->partitions == "REPLICATED") {
       // This is just a placeholder, we need real replication.
       auto all_results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
       _return = aggregate_execution_times(all_results);
     } else {
-      SQLParser parser;
-      std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
-      std::string last_parsed;
-      CHECK_EQ(parser.parse(query_str, parse_trees, last_parsed), 0);
-      CHECK_EQ(parse_trees.size(), size_t(1));
-      auto stmt = parse_trees.front().get();
-      Parser::InsertValuesStmt* insertStmt =
-          dynamic_cast<Parser::InsertValuesStmt*>(stmt);
-      CHECK(insertStmt);
-
-      auto leaf_idx = insertStmt->determineLeafIndex(
+      auto leaf_idx = insert_stmt->determineLeafIndex(
           session_ptr->getCatalog(), mapd_handler_->leaf_aggregator_.leafCount());
 
       _return = leaf_aggregator.forwardQueryToLeaf(*session_ptr, query_str, leaf_idx);

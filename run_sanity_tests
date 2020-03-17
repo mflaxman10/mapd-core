@@ -6,7 +6,7 @@ bin/initdb -f Tests/tmp
 cd -
 
 result="success"
-for test in PlanTest ExecuteTest CodeGeneratorTest StorageTest ResultSetTest ResultSetBaselineRadixSortTest ImportTest ColumnarResultsTest
+for test in ExecuteTest CodeGeneratorTest StorageTest ResultSetTest ResultSetBaselineRadixSortTest ImportTest ColumnarResultsTest
 do
 	cd build/Tests && eval ./$test --gtest_output=xml:../
 	if [ $? != 0 ]

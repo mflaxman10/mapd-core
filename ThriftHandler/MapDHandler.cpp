@@ -5917,14 +5917,15 @@ void MapDHandler::emergency_shutdown() {
 
 extern std::map<std::string, std::string> get_device_parameters();
 
-#define EXPOSE_THRIFT_MAP(TYPENAME)                                                            \
-  {                                                                                            \
-    std::map<int, const char*>::const_iterator it = _ ## TYPENAME ## _VALUES_TO_NAMES.begin(); \
-    while (it != _ ## TYPENAME ## _VALUES_TO_NAMES.end()) {                                    \
-      _return.insert(std::pair<std::string, std::string>(                                      \
-        # TYPENAME "." + std::string(it->second), std::to_string(it->first)));                 \
-      it++;                                                                                    \
-    }                                                                                          \
+#define EXPOSE_THRIFT_MAP(TYPENAME)                                             \
+  {                                                                             \
+    std::map<int, const char*>::const_iterator it =                             \
+        _##TYPENAME##_VALUES_TO_NAMES.begin();                                  \
+    while (it != _##TYPENAME##_VALUES_TO_NAMES.end()) {                         \
+      _return.insert(std::pair<std::string, std::string>(                       \
+          #TYPENAME "." + std::string(it->second), std::to_string(it->first))); \
+      it++;                                                                     \
+    }                                                                           \
   }
 
 void MapDHandler::get_device_parameters(std::map<std::string, std::string>& _return,

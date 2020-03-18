@@ -396,6 +396,7 @@ class MapDProgramOptions {
   int render_oom_retry_threshold = 0;  // in milliseconds
   size_t render_mem_bytes = 500000000;
   size_t render_poly_cache_bytes = 300000000;
+  size_t max_concurrent_render_sessions = 500;
 
   bool enable_runtime_udf = false;
 
@@ -735,6 +736,11 @@ void MapDProgramOptions::fillOptions() {
       "render-poly-cache-bytes",
       po::value<size_t>(&render_poly_cache_bytes)->default_value(render_poly_cache_bytes),
       "Size of memory reserved for polygon rendering, in bytes.");
+  help_desc.add_options()(
+      "max-concurrent-render-sessions",
+      po::value<size_t>(&max_concurrent_render_sessions)
+          ->default_value(max_concurrent_render_sessions),
+      "Max number of concurrent render sessions (SessionId:WidgetId)");
   help_desc.add_options()(
       "enable-auto-clear-render-mem",
       po::value<bool>(&enable_auto_clear_render_mem)
@@ -1565,6 +1571,7 @@ int startMapdServer(MapDProgramOptions& prog_config_opts, bool start_http_server
                                        prog_config_opts.render_oom_retry_threshold,
                                        prog_config_opts.render_mem_bytes,
                                        prog_config_opts.render_poly_cache_bytes,
+                                       prog_config_opts.max_concurrent_render_sessions,
                                        prog_config_opts.num_gpus,
                                        prog_config_opts.start_gpu,
                                        prog_config_opts.reserved_gpu_mem,

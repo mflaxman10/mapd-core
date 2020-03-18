@@ -29,7 +29,10 @@ void RenderSessionMgr::ChangeLastRenderTime::operator()(
 RenderSessionMgr::RenderSessionMgr(size_t render_cache_limit)
     : renderer_map_{}
     , active_session_itr_{renderer_map_.end()}
-    , render_cache_limit_(render_cache_limit) {}
+    , render_cache_limit_(render_cache_limit) {
+  RUNTIME_EX_ASSERT(render_cache_limit_ > 0,
+                    "max concurrent render session limit must be > 0")
+}
 
 const RenderSessionMgr::RenderSessionInfo* RenderSessionMgr::validateActiveRenderSession(
     const RenderSession& render_session) const {
@@ -121,9 +124,10 @@ void RenderSessionMgr::addRenderSession(
       }
     }
 
+    CHECK(itr->render_session);
     LOG(INFO) << "QueryRenderManager render session limit reached. Removing longest-idle "
                  "session "
-              << itr->render_session;
+              << *itr->render_session;
     last_render_time_list.erase(itr);
   }
 

@@ -200,7 +200,9 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                   legacylockmgr::ExecutorOuterLock, true));
         }
 
-        const auto [parse_result, locks] = mapd_handler_->parse_to_ra(
+        TPlanResult parse_result;
+        lockmgr::LockedTableDescriptors locks;
+        std::tie(parse_result, locks) = mapd_handler_->parse_to_ra(
             query_state_proxy, query_str, {}, acquire_locks, mapd_parameters);
         const auto query_ra = parse_result.plan_result;
 

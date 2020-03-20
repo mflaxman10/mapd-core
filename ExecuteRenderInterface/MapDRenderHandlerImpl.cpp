@@ -132,9 +132,7 @@ MapDRenderHandler::Impl::~Impl() {}
 
 void MapDRenderHandler::Impl::disconnect(const TSessionId& session) {
   std::lock_guard<std::mutex> render_lock(render_mutex_);
-  if (render_manager_->hasSessionId(session)) {
-    render_manager_->removeSessionId(session);
-  }
+  render_manager_->removeSessionId(session);
 }
 
 void MapDRenderHandler::Impl::render_vega(

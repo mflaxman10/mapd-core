@@ -874,7 +874,10 @@ void MapDRenderHandler::Impl::clear_cpu_memory() {
 }
 
 void MapDRenderHandler::Impl::handle_ddl(Parser::DDLStmt* ddl) {
-  std::lock_guard<std::mutex> render_lock(render_mutex_);
+  // NOTE: not acquiring any high-level locks here. Any critical sections should have
+  // locks at the lowest levels to avoid any deadlock scenarios. See:
+  // https://omnisci.atlassian.net/browse/BE-4805
+
   CHECK(render_manager_);
   // NOTE: the deletePolyTableCache() call used below silently returns
   // if the table doesn't exist. So there's no need to check if the table

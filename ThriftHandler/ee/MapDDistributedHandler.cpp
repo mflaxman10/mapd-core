@@ -290,6 +290,99 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       _return = leaf_aggregator.forwardQueryToLeaf(*session_ptr, query_str, leaf_idx);
     }
   } else {
+    struct ThriftDistributedItasLeafConnector : public DistributedConnector {
+     public:
+      ThriftDistributedItasLeafConnector(
+          MapDHandler* handler,
+          decltype(execute_calcite_permissable_query) execute_query)
+          : mapd_handler_(handler), execute_calcite_permissable_query_(execute_query){};
+      ~ThriftDistributedItasLeafConnector() override{};
+
+      size_t getOuterFragmentCount(QueryStateProxy query_state_proxy,
+                                   std::string& sql_query_string) override {
+        return 0;
+      }
+
+      std::vector<AggregatedResult> query(
+          QueryStateProxy query_state_proxy,
+          std::string& sql_query_string,
+          std::vector<size_t> outer_frag_indices) override {
+        auto const session_ptr = query_state_proxy.getQueryState().getConstSessionInfo();
+        TQueryResult result;
+        ParserWrapper pw{sql_query_string};
+        return {execute_calcite_permissable_query_(
+            result, session_ptr, sql_query_string, false, pw)};
+      }
+      size_t leafCount() override { return mapd_handler_->leaf_aggregator_.leafCount(); }
+      void insertDataToLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
+                            const size_t leaf_idx,
+                            Fragmenter_Namespace::InsertData& insert_data) override {
+        TInsertData dst_data;
+        convert_to_distributed_insert_data(parent_session_info, insert_data, dst_data);
+
+        const auto td =
+            parent_session_info.getCatalog().getMetadataForTable(insert_data.tableId);
+
+        if (table_is_replicated(td)) {
+          int leaf_count = mapd_handler_->leaf_aggregator_.leafCount();
+          for (int leaf = 0; leaf < leaf_count; leaf++) {
+            mapd_handler_->leaf_aggregator_.insertDataToLeaf(
+                parent_session_info, leaf, dst_data);
+          }
+        } else {
+          mapd_handler_->leaf_aggregator_.insertDataToLeaf(
+              parent_session_info, leaf_idx, dst_data);
+        }
+      }
+
+      void checkpoint(const Catalog_Namespace::SessionInfo& parent_session_info,
+                      int tableId) override {
+        auto& catalog = parent_session_info.getCatalog();
+        auto dbId = catalog.getCurrentDB().dbId;
+        mapd_handler_->leaf_aggregator_.checkpointLeaf(
+            parent_session_info, dbId, tableId);
+      }
+
+      void rollback(const Catalog_Namespace::SessionInfo& parent_session_info,
+                    int tableId) override {
+        auto& catalog = parent_session_info.getCatalog();
+        auto dbId = catalog.getCurrentDB().dbId;
+        auto epoch = mapd_handler_->leaf_aggregator_.get_table_epochLeaf(
+            parent_session_info, dbId, tableId);
+        mapd_handler_->leaf_aggregator_.set_table_epochLeaf(
+            parent_session_info, dbId, tableId, epoch);
+      }
+
+     private:
+      MapDHandler* mapd_handler_;
+      decltype(execute_calcite_permissable_query) execute_calcite_permissable_query_;
+    };
+
+    if (pw.is_copy_to) {
+      SQLParser parser;
+      std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
+      auto shimmed_query_str = MapDHandler::apply_copy_to_shim(query_str);
+      std::string last_parsed;
+      int num_parse_errors = parser.parse(shimmed_query_str, parse_trees, last_parsed);
+      if (num_parse_errors > 0) {
+        throw std::runtime_error("Syntax error at: " + last_parsed);
+      }
+      CHECK_EQ(parse_trees.size(), size_t(1));
+      auto stmt = parse_trees.front().get();
+      Parser::ExportQueryStmt* export_stmt = dynamic_cast<Parser::ExportQueryStmt*>(stmt);
+      CHECK(export_stmt);
+
+      // using thrift distributed leafs connector
+      ThriftDistributedItasLeafConnector connector(mapd_handler_,
+                                                   execute_calcite_permissable_query);
+      export_stmt->leafs_connector_ = &connector;
+      const auto clock_begin = timer_start();
+      export_stmt->execute(*session_ptr);
+      _return.total_time_ms += timer_stop(clock_begin);
+      _return.execution_time_ms = _return.total_time_ms;
+      return;
+    }
+
     if (pw.is_copy || pw.is_validate) {
       // dont stop on validate or else we will not see the issues
       if (pw.is_copy) {
@@ -345,77 +438,15 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       SQLParser parser;
       std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
       std::string last_parsed;
-      CHECK_EQ(parser.parse(query_str, parse_trees, last_parsed), 0);
+      int num_parse_errors = parser.parse(query_str, parse_trees, last_parsed);
+      if (num_parse_errors > 0) {
+        std::runtime_error("Syntax error at: " + last_parsed);
+      }
       CHECK_EQ(parse_trees.size(), size_t(1));
       auto stmt = parse_trees.front().get();
       Parser::InsertIntoTableAsSelectStmt* itas =
           dynamic_cast<Parser::InsertIntoTableAsSelectStmt*>(stmt);
       CHECK(itas);
-
-      struct ThriftDistributedItasLeafConnector
-          : public InsertIntoTableAsSelectStmt::DistributedConnector {
-       public:
-        ThriftDistributedItasLeafConnector(
-            MapDHandler* handler,
-            decltype(execute_calcite_permissable_query) execute_query)
-            : mapd_handler_(handler), execute_calcite_permissable_query_(execute_query){};
-        virtual ~ThriftDistributedItasLeafConnector(){};
-
-        AggregatedResult query(QueryStateProxy query_state_proxy,
-                               std::string& sql_query_string) override {
-          auto const session_ptr =
-              query_state_proxy.getQueryState().getConstSessionInfo();
-          TQueryResult result;
-          ParserWrapper pw{sql_query_string};
-          return execute_calcite_permissable_query_(
-              result, session_ptr, sql_query_string, false, pw);
-        }
-        size_t leafCount() override {
-          return mapd_handler_->leaf_aggregator_.leafCount();
-        }
-        void insertDataToLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
-                              const size_t leaf_idx,
-                              Fragmenter_Namespace::InsertData& insert_data) override {
-          TInsertData dst_data;
-          convert_to_distributed_insert_data(parent_session_info, insert_data, dst_data);
-
-          const auto td =
-              parent_session_info.getCatalog().getMetadataForTable(insert_data.tableId);
-
-          if (table_is_replicated(td)) {
-            int leaf_count = mapd_handler_->leaf_aggregator_.leafCount();
-            for (int leaf = 0; leaf < leaf_count; leaf++) {
-              mapd_handler_->leaf_aggregator_.insertDataToLeaf(
-                  parent_session_info, leaf, dst_data);
-            }
-          } else {
-            mapd_handler_->leaf_aggregator_.insertDataToLeaf(
-                parent_session_info, leaf_idx, dst_data);
-          }
-        }
-
-        void checkpoint(const Catalog_Namespace::SessionInfo& parent_session_info,
-                        int tableId) override {
-          auto& catalog = parent_session_info.getCatalog();
-          auto dbId = catalog.getCurrentDB().dbId;
-          mapd_handler_->leaf_aggregator_.checkpointLeaf(
-              parent_session_info, dbId, tableId);
-        }
-
-        void rollback(const Catalog_Namespace::SessionInfo& parent_session_info,
-                      int tableId) override {
-          auto& catalog = parent_session_info.getCatalog();
-          auto dbId = catalog.getCurrentDB().dbId;
-          auto epoch = mapd_handler_->leaf_aggregator_.get_table_epochLeaf(
-              parent_session_info, dbId, tableId);
-          mapd_handler_->leaf_aggregator_.set_table_epochLeaf(
-              parent_session_info, dbId, tableId, epoch);
-        }
-
-       private:
-        MapDHandler* mapd_handler_;
-        decltype(execute_calcite_permissable_query) execute_calcite_permissable_query_;
-      };
 
       try {
         // using thrift distributed leafs connector

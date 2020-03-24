@@ -192,7 +192,7 @@ ExecutionResult RenderQueryRunner::validateQuery(
                         session_info.getCatalog(),
                         std::make_unique<RelAlgDagBuilder>(
                             query_ra, session_info.getCatalog(), &render_info))
-      .executeRelAlgQuery(compilation_opts, execution_opts, &render_info);
+      .executeRelAlgQuery(compilation_opts, execution_opts, false, &render_info);
 }
 
 ExecutionResult RenderQueryRunner::executeQuery(
@@ -242,7 +242,7 @@ ExecutionResult RenderQueryRunner::executeQuery(
                         session_info.getCatalog(),
                         std::make_unique<RelAlgDagBuilder>(
                             query_ra, session_info.getCatalog(), &render_info))
-      .executeRelAlgQuery(compilation_opts, execution_opts, &render_info);
+      .executeRelAlgQuery(compilation_opts, execution_opts, false, &render_info);
 }
 
 RenderQueryExecuteData RenderQueryRunner::executeRenderQueryImpl(

@@ -239,6 +239,20 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       // return the ra as the result
       mapd_handler_->convert_explain(_return, ResultSet(query_ra), true);
       return;
+    } else if (pw.isPlanExplain()) {
+      const auto query_ra =
+          mapd_handler_
+              ->parse_to_ra(query_state_proxy, query_str, {}, false, mapd_parameters)
+              .first.plan_result;
+      auto& cat = session_ptr->getCatalog();
+      auto executor = Executor::getExecutor(cat.getCurrentDB().dbId);
+      RelAlgExecutor ra_executor(executor.get(), cat, query_ra);
+      auto result = ra_executor.executeRelAlgQuery(CompilationOptions::defaults(),
+                                                   ExecutionOptions::defaults(),
+                                                   /*just_explain_plan=*/true,
+                                                   nullptr);
+      mapd_handler_->convert_explain(_return, *result.getDataPtr(), true);
+      return;
     }
 
     std::unique_ptr<AggregatedResult> result{nullptr};

@@ -635,7 +635,7 @@ AggregatedResult LeafAggregator::execute(
       CHECK_GE(crt_query_step_idx, 0);
       ra_executor.addLeafResult(step_result_meta.node_id, leaves_result);
 
-      const auto next_leaf_step_id = ed_seq.nextStepId(/*after_reduction=*/true);
+      const auto next_leaf_step_id = ed_seq.nextStepId(/*after_broadcast=*/true);
       size_t additional_steps_to_execute = 0;
       if (next_leaf_step_id > 0) {
         CHECK_GT(next_leaf_step_id, crt_query_step_idx);

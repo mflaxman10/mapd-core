@@ -168,7 +168,7 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
     VLOG(1) << "Finished executing query on leaf node.";
     result.is_outermost_query = true;
   } else {
-    const auto next_step_id = ed_seq_.nextStepId(/*after_reduction=*/true);
+    const auto next_step_id = ed_seq_.nextStepId(/*after_broadcast=*/true);
     CHECK_GT(next_step_id, 0);
     for (ssize_t i = crt_query_step_idx_; i < next_step_id - 1; ++i) {
       ed_seq_.next();

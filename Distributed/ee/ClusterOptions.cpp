@@ -203,6 +203,7 @@ std::vector<LeafHostInfo> ClusterOptions::parseClusterConfig(
                     options.aggregator.leafRecvTimeout(),
                     options.aggregator.leafSendTimeout(),
                     "",
+                    "",
                     node_id);
     nodes.push_back(lh);
   };

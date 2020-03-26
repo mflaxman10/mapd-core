@@ -263,8 +263,7 @@ std::string ExtensionFunctionsWhitelist::toString(
   return r;
 }
 
-std::string ExtensionFunctionsWhitelist::toString(
-    const ExtArgumentType& sig_type) {
+std::string ExtensionFunctionsWhitelist::toString(const ExtArgumentType& sig_type) {
   return serialize_type(sig_type);
 }
 

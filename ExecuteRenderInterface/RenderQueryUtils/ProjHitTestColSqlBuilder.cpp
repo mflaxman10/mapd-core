@@ -85,10 +85,11 @@ std::string ProjHitTestColSqlBuilder::handleCast(const Analyzer::UOper& uoper,
                                                  const Analyzer::Expr& operand,
                                                  const std::string& operand_str) const {
   const auto& cast_type = uoper.get_type_info();
-  if (cast_type.is_string() && cast_type.get_compression() == kENCODING_DICT) {
-    // no explicit cast needed since this isn't exposed externally. It's
-    // just an internal cast, so pass the operand along. Any errors should
-    // be caught by calcite.
+  const auto& operand_type = operand.get_type_info();
+  if ((operand_type.get_type() == cast_type.get_type()) ||
+      (operand_type.is_string() && cast_type.is_string())) {
+    // no explicit cast needed since types are the same. It's just an internal cast, so
+    // pass the operand along. Any errors should be caught by calcite.
     return operand_str;
   } else if (cast_type.is_number()) {
     return "CAST(" + operand_str + " AS " + cast_type.get_type_name() + ")";
@@ -312,7 +313,27 @@ std::string ProjHitTestColSqlBuilder::visitCharLength(
 
 std::string ProjHitTestColSqlBuilder::visitLikeExpr(
     const Analyzer::LikeExpr* expr) const {
-  THROW_UNSUPPORTED_VISITOR_ERROR(expr);
+  std::string like_expr_str =
+      visit(expr->get_arg()) + " " + (expr->get_is_ilike() ? "ILIKE" : "LIKE");
+  std::string like_str = visit(expr->get_like_expr());
+  if (expr->get_is_simple()) {
+    if (like_str.size() && like_str[0] == '\'' && like_str[like_str.size() - 1] == '\'') {
+      // A 'simple' like expression means we can use fast path search (fits '%str%'
+      // pattern with no inner '%','_','[',']' - see:
+      // https://github.com/omnisci/omniscidb-internal/blob/v5.1.2/Analyzer/Analyzer.h#L908
+      // If the like expession is a string literal, the returned string from the above
+      // visit call will be a single-quoted string. We'll need to inject the '%' just
+      // inside the single quotes.
+      like_str.insert(1, "%");
+      like_str.insert(like_str.size() - 1, "%");
+    }
+  }
+  like_expr_str += " " + like_str;
+  auto esc_expr = expr->get_escape_expr();
+  if (esc_expr) {
+    like_expr_str += " ESCAPE " + visit(esc_expr);
+  }
+  return like_expr_str;
 }
 
 std::string ProjHitTestColSqlBuilder::visitRegexpExpr(

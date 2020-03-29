@@ -195,7 +195,7 @@ Contributed code should compile without generating warnings by recent compilers 
 
 ## clang-format
 
-A [`.clang-format`](https://clang.llvm.org/docs/ClangFormat.html) style configuration, based on the Chromium style guide, is provided at the top level of the repository. Please format your code using a recent version (8.0+ preferred) of ClangFormat before submitting.
+A [`.clang-format`](https://clang.llvm.org/docs/ClangFormat.html) style configuration, based on the Chromium style guide, is provided at the top level of the repository. Please format your code using a recent version (9.0+ preferred) of ClangFormat before submitting.
 
 To use:
 
@@ -220,7 +220,7 @@ OmniSciDB has the following dependencies:
 | Package | Min Version | Required |
 | ------- | ----------- | -------- |
 | [CMake](https://cmake.org/) | 3.3 | yes |
-| [LLVM](http://llvm.org/) | 7.0 (8.0 recommended) | yes |
+| [LLVM](http://llvm.org/) | 7.0 (9.0 recommended) | yes |
 | [GCC](http://gcc.gnu.org/) | 7.1 | no, if building with clang |
 | [Go](https://golang.org/) | 1.12 | yes |
 | [Boost](http://www.boost.org/) | 1.65.0 | yes |

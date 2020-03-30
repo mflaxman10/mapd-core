@@ -115,28 +115,28 @@ PolyMgr::PolyMgr(GlobalRenderContext& global_context,
 
 bool PolyMgr::hasPolyTableGpuCache(const std::string& poly_table_name,
                                    const size_t gpu_index) const {
-  std::lock_guard<std::mutex> poly_lock(poly_mutex_);
+  std::lock_guard<std::mutex> poly_lock(poly_cache_mutex_);
   return global_context_.hasPolyTableGpuCache(poly_table_name,
                                               global_context_.getGpuId(gpu_index));
 }
 
 bool PolyMgr::hasPolyTableGpuCache(const std::string& poly_table_name,
                                    const std::string& sql_str) const {
-  std::lock_guard<std::mutex> poly_lock(poly_mutex_);
+  std::lock_guard<std::mutex> poly_lock(poly_cache_mutex_);
   return global_context_.hasPolyTableGpuCache(poly_table_name, sql_str);
 }
 
 bool PolyMgr::hasPolyTableGpuCache(const std::string& poly_table_name,
                                    const std::string& sql_str,
                                    const size_t gpu_index) const {
-  std::lock_guard<std::mutex> poly_lock(poly_mutex_);
+  std::lock_guard<std::mutex> poly_lock(poly_cache_mutex_);
   return global_context_.hasPolyTableGpuCache(
       poly_table_name, sql_str, global_context_.getGpuId(gpu_index));
 }
 
 int PolyMgr::getPolyCacheGpuIdx(const std::string& poly_table_name,
                                 const OptionalStr& query_str) {
-  std::lock_guard<std::mutex> poly_lock(poly_mutex_);
+  std::lock_guard<std::mutex> poly_lock(poly_cache_mutex_);
   RUNTIME_EX_ASSERT(global_context_.getPolyCacheMapPtr(),
                     "Cannot retrieve gpu idx for poly table \"" + poly_table_name +
                         "\". The poly table cache has been cleared");
@@ -148,7 +148,7 @@ int PolyMgr::getPolyCacheGpuIdx(const std::string& poly_table_name,
 PolyTableByteData PolyMgr::getPolyTableCacheByteInfo(const std::string& poly_table_name,
                                                      const std::string& query_str,
                                                      const size_t gpu_index) const {
-  std::lock_guard<std::mutex> poly_lock(poly_mutex_);
+  std::lock_guard<std::mutex> poly_lock(poly_cache_mutex_);
   RUNTIME_EX_ASSERT(global_context_.getPolyCacheMapPtr(),
                     "Cannot retrieve poly table cache byte info for poly table \"" +
                         poly_table_name + "\" with query: \"" + query_str +
@@ -160,7 +160,7 @@ PolyTableByteData PolyMgr::getPolyTableCacheByteInfo(const std::string& poly_tab
 PolyTableDataInfo PolyMgr::getPolyTableCacheDataInfo(const std::string& poly_table_name,
                                                      const std::string& query_str,
                                                      const size_t gpu_index) const {
-  std::lock_guard<std::mutex> poly_lock(poly_mutex_);
+  std::lock_guard<std::mutex> poly_lock(poly_cache_mutex_);
   RUNTIME_EX_ASSERT(global_context_.getPolyCacheMapPtr(),
                     "Cannot retrieve poly table cache info for poly table \"" +
                         poly_table_name + "\" with query: \"" + query_str +
@@ -173,7 +173,7 @@ PolyTableDataInfo PolyMgr::getPolyTableCacheDataInfo(const std::string& poly_tab
 PolyTableLayoutInfo PolyMgr::getPolyTableCacheLayoutInfo(
     const std::string& poly_table_name,
     const std::string& query_str) const {
-  std::lock_guard<std::mutex> poly_lock(poly_mutex_);
+  std::lock_guard<std::mutex> poly_lock(poly_cache_mutex_);
   RUNTIME_EX_ASSERT(global_context_.getPolyCacheMapPtr(),
                     "Cannot retrieve poly table cache layout info for poly table \"" +
                         poly_table_name + "\" with query: \"" + query_str +
@@ -191,7 +191,7 @@ void PolyMgr::createPolyTableCache(const std::string& poly_table_name,
                                    const QueryDataLayoutShPtr& vert_layout,
                                    const bool use_legacy_cache) {
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
-  std::lock_guard<std::mutex> poly_lock(poly_mutex_);
+  std::lock_guard<std::mutex> poly_lock(poly_cache_mutex_);
 
   RUNTIME_EX_ASSERT(
       global_context_.getPolyCacheMapPtr(),
@@ -231,18 +231,17 @@ void PolyMgr::updatePolyTableCache(const std::string& poly_table_name,
                                    const PolyTableByteData& init_table_data,
                                    const QueryDataLayoutShPtr& vert_layout,
                                    const bool use_legacy_cache) {
-  // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
-  std::lock_guard<std::mutex> poly_lock(poly_mutex_);
-
-  RUNTIME_EX_ASSERT(global_context_.getPolyCacheMapPtr(),
-                    "Cannot update new poly cache for poly table: \"" + poly_table_name +
-                        "\" with query: \"" + query_str +
-                        "\". The poly table cache has been cleared.");
-
-  auto const& gpu_data = global_context_.getGpuDataFromIndex(gpu_index);
-
   command_queue_.submit([&] {
+    // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
+    std::lock_guard<std::mutex> poly_lock(poly_cache_mutex_);
+
+    RUNTIME_EX_ASSERT(global_context_.getPolyCacheMapPtr(),
+                      "Cannot update new poly cache for poly table: \"" +
+                          poly_table_name + "\" with query: \"" + query_str +
+                          "\". The poly table cache has been cleared.");
+
     setCudaContext(gpu_index);
+    auto const& gpu_data = global_context_.getGpuDataFromIndex(gpu_index);
     GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
 
     try {
@@ -267,13 +266,13 @@ void PolyMgr::setPolyTableCacheRowsAndPolysPerRenderGroup(
     const std::string& query_str,
     const size_t gpu_index,
     RowsAndPolysPerRenderGroupUqPtr&& rows_and_polys_per_render_group) {
-  // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
-  std::lock_guard<std::mutex> poly_lock(poly_mutex_);
-
-  auto const& gpu_data = global_context_.getGpuDataFromIndex(gpu_index);
-
-  CHECK(global_context_.getPolyCacheMapPtr());
   command_queue_.submit([&] {
+    // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
+    std::lock_guard<std::mutex> poly_lock(poly_cache_mutex_);
+
+    auto const& gpu_data = global_context_.getGpuDataFromIndex(gpu_index);
+
+    CHECK(global_context_.getPolyCacheMapPtr());
     setCudaContext(gpu_index);
     GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
 
@@ -294,7 +293,7 @@ void PolyMgr::setPolyTableCacheFirstVertPerRow(
     const std::string& poly_table_name,
     const size_t gpu_index,
     FirstVertPerRow&& first_vert_per_row_moved) {
-  std::lock_guard<std::mutex> poly_lock(poly_mutex_);
+  std::lock_guard<std::mutex> poly_lock(poly_cache_mutex_);
   CHECK(global_context_.getPolyCacheMapPtr());
   global_context_.getPolyCacheMapPtr()->setFirstVertPerRow(
       global_context_.getGpuId(gpu_index),
@@ -305,7 +304,7 @@ void PolyMgr::setPolyTableCacheFirstVertPerRow(
 const FirstVertPerRow& PolyMgr::getPolyTableCacheFirstVertPerRow(
     const std::string& poly_table_name,
     const size_t gpu_index) const {
-  std::lock_guard<std::mutex> poly_lock(poly_mutex_);
+  std::lock_guard<std::mutex> poly_lock(poly_cache_mutex_);
   CHECK(global_context_.getPolyCacheMapPtr());
   return global_context_.getPolyCacheMapPtr()->getFirstVertPerRow(
       global_context_.getGpuId(gpu_index), poly_table_name);
@@ -313,12 +312,12 @@ const FirstVertPerRow& PolyMgr::getPolyTableCacheFirstVertPerRow(
 
 void PolyMgr::deletePolyTableCache(const std::string& poly_table_name,
                                    const std::string& query_str) {
-  std::lock_guard<std::mutex> poly_lock(poly_mutex_);
-  if (global_context_.getPolyCacheMapPtr()) {
-    command_queue_.submit([&] {
+  command_queue_.submit([&] {
+    std::lock_guard<std::mutex> poly_lock(poly_cache_mutex_);
+    if (global_context_.getPolyCacheMapPtr()) {
       global_context_.getPolyCacheMapPtr()->deleteCache(poly_table_name, query_str);
-    });
-  }
+    }
+  });
 
   // TODO(croot): what do we do about any query renderer data tables that might be
   // referencing removed caches? Right now the buffers will be kept around until
@@ -326,10 +325,12 @@ void PolyMgr::deletePolyTableCache(const std::string& poly_table_name,
 }
 
 void PolyMgr::deleteAllPolyTableCaches() {
-  std::lock_guard<std::mutex> poly_lock(poly_mutex_);
-  if (global_context_.getPolyCacheMapPtr()) {
-    command_queue_.submit([this] { global_context_.getPolyCacheMapPtr()->clear(); });
-  }
+  command_queue_.submit([this] {
+    std::lock_guard<std::mutex> poly_lock(poly_cache_mutex_);
+    if (global_context_.getPolyCacheMapPtr()) {
+      global_context_.getPolyCacheMapPtr()->clear();
+    }
+  });
 
   // TODO(croot): see TODO in deletePolyTableCache()
 }
@@ -338,13 +339,13 @@ void PolyMgr::releasePolyTableCacheForRendering(const std::string& poly_table_na
                                                 const std::string& query_str,
                                                 const size_t gpu_index,
                                                 const QueryDataLayoutShPtr& ssbo_layout) {
-  // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
-  std::lock_guard<std::mutex> poly_lock(poly_mutex_);
-
-  auto const& gpu_data = global_context_.getGpuDataFromIndex(gpu_index);
-
-  CHECK(global_context_.getPolyCacheMapPtr());
   command_queue_.submit([&] {
+    // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
+    std::lock_guard<std::mutex> poly_lock(poly_cache_mutex_);
+
+    auto const& gpu_data = global_context_.getGpuDataFromIndex(gpu_index);
+
+    CHECK(global_context_.getPolyCacheMapPtr());
     setCudaContext(gpu_index);
     GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
     try {
@@ -363,13 +364,13 @@ void PolyMgr::bufferPolyTableCacheVertexData(
     const size_t gpu_index,
     const std::vector<double>& verts,
     const std::optional<uint64_t>& num_vertex_data_bytes) {
-  std::lock_guard<std::mutex> poly_lock(poly_mutex_);
-
-  auto const& gpu_data = global_context_.getGpuDataFromIndex(gpu_index);
-
-  CHECK(global_context_.getPolyCacheMapPtr());
-#ifdef HAVE_CUDA
   command_queue_.submit([&] {
+    std::lock_guard<std::mutex> poly_lock(poly_cache_mutex_);
+
+    auto const& gpu_data = global_context_.getGpuDataFromIndex(gpu_index);
+
+    CHECK(global_context_.getPolyCacheMapPtr());
+#ifdef HAVE_CUDA
     setCudaContext(gpu_index);
     GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
 
@@ -387,9 +388,7 @@ void PolyMgr::bufferPolyTableCacheVertexData(
                    &verts[0],
                    *num_vertex_data_bytes);
     }
-  });
 #else   // !HAVE_CUDA
-  command_queue_.submit([&] {
     GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
 
     PolyBufferPtrs poly_buffer_ptrs;
@@ -407,8 +406,8 @@ void PolyMgr::bufferPolyTableCacheVertexData(
                             *num_vertex_data_bytes,
                             nullptr);
     }
-  });
 #endif  // HAVE_CUDA
+  });
 }
 
 void PolyMgr::bufferPolyTableCacheDrawData(
@@ -419,12 +418,12 @@ void PolyMgr::bufferPolyTableCacheDrawData(
     const std::vector<::GfxDriver::IndirectDrawVertexData>& poly_draw_data,
     const std::vector<::GfxDriver::IndirectDrawVertexData>& bounds_draw_data,
     const PolyTableByteData& poly_byte_data) {
-  std::lock_guard<std::mutex> poly_lock(poly_mutex_);
-
-  auto& gpu_data = global_context_.getGpuDataFromIndex(gpu_index);
-
-  CHECK(global_context_.getPolyCacheMapPtr());
   command_queue_.submit([&] {
+    std::lock_guard<std::mutex> poly_lock(poly_cache_mutex_);
+
+    auto& gpu_data = global_context_.getGpuDataFromIndex(gpu_index);
+
+    CHECK(global_context_.getPolyCacheMapPtr());
     setCudaContext(gpu_index);
     GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
 
@@ -489,12 +488,12 @@ void PolyMgr::bufferPolyTableCachePerRowData(
     const size_t gpu_index,
     const std::unique_ptr<char[]>& per_row_data,
     const std::optional<uint64_t>& num_per_row_data_bytes) {
-  std::lock_guard<std::mutex> poly_lock(poly_mutex_);
-
-  auto& gpu_data = global_context_.getGpuDataFromIndex(gpu_index);
-
-  CHECK(global_context_.getPolyCacheMapPtr());
   command_queue_.submit([&] {
+    std::lock_guard<std::mutex> poly_lock(poly_cache_mutex_);
+
+    auto& gpu_data = global_context_.getGpuDataFromIndex(gpu_index);
+
+    CHECK(global_context_.getPolyCacheMapPtr());
     setCudaContext(gpu_index);
     GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
 
@@ -547,12 +546,11 @@ PolyBufferPtrs PolyMgr::createPolyTableInSituBuffers(
     const std::string& poly_table_name,
     const size_t gpu_index,
     const PolyTableByteData& init_table_data) {
-  std::lock_guard<std::mutex> render_lock(poly_mutex_);
-
-  auto& gpu_data = global_context_.getGpuDataFromIndex(gpu_index);
   PolyBufferPtrs rtn;
   // creating GPU resources, so must run on the render thread
   command_queue_.submit([&] {
+    std::lock_guard<std::mutex> render_lock(insitu_poly_mutex_);
+    auto& gpu_data = global_context_.getGpuDataFromIndex(gpu_index);
     cuda_mgr_->setContext(gpu_index);
     GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
     rtn = create_the_poly_table_buffers(poly_table_name, init_table_data, gpu_data);
@@ -563,12 +561,11 @@ PolyBufferPtrs PolyMgr::createPolyTableInSituBuffers(
 PolyCudaHandles PolyMgr::getPolyTableInSituBuffersCudaHandles(
     const PolyBufferPtrs& buffers,
     const size_t gpu_index) {
-  std::lock_guard<std::mutex> render_lock(poly_mutex_);
-
   PolyCudaHandles rtn;
 #ifdef HAVE_CUDA
   // accessing GPU resources, so must run on the render thread
   command_queue_.submit([&] {
+    std::lock_guard<std::mutex> render_lock(insitu_poly_mutex_);
     cuda_mgr_->setContext(gpu_index);
     GfxDriver::DeviceContext::ContextGuard ctx_guard(
         &global_context_.getGpuDataFromIndex(gpu_index).getDeviceContext(), false);
@@ -596,8 +593,7 @@ void PolyMgr::setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
     const std::string& poly_table_name,
     const size_t gpu_index,
     RowsAndPolysPerRenderGroupUqPtr&& rows_and_polys_per_render_group) {
-  std::lock_guard<std::mutex> render_lock(poly_mutex_);
-
+  std::lock_guard<std::mutex> render_lock(insitu_poly_mutex_);
   set_the_poly_table_rows_and_polys_per_render_group(
       poly_table_name,
       std::move(rows_and_polys_per_render_group),
@@ -609,10 +605,9 @@ void PolyMgr::releasePolyTableInSituBuffersForRendering(
     const size_t gpu_index,
     const QueryDataLayoutShPtr& vert_layout,
     const QueryDataLayoutShPtr& ssbo_layout) {
-  std::lock_guard<std::mutex> render_lock(poly_mutex_);
-
   // accessing GPU resources, so must run on the render thread
   command_queue_.submit([&] {
+    std::lock_guard<std::mutex> render_lock(insitu_poly_mutex_);
     cuda_mgr_->setContext(gpu_index);
     GfxDriver::DeviceContext::ContextGuard ctx_guard(
         &global_context_.getGpuDataFromIndex(gpu_index).getDeviceContext(), false);

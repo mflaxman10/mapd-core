@@ -149,7 +149,8 @@ class PolyMgr : boost::noncopyable {
                                                  const QueryDataLayoutShPtr& ssbo_layout);
 
  private:
-  mutable std::mutex poly_mutex_;
+  mutable std::mutex insitu_poly_mutex_;
+  mutable std::mutex poly_cache_mutex_;
   GlobalRenderContext& global_context_;
   RenderCmdQueue& command_queue_;
   CudaMgr_Namespace::CudaMgr* cuda_mgr_;

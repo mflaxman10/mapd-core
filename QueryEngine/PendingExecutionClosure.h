@@ -31,6 +31,7 @@ class PendingExecutionClosure {
 
   static FirstStepExecutionResult executeNextStep(
       const int64_t query_id,
+      const std::string& parent_session_id,
       const AggregatedColRange& col_ranges,
       const StringDictionaryGenerations& string_dictionary_generations,
       const TableGenerations& table_generations);
@@ -57,6 +58,7 @@ class PendingExecutionClosure {
                           const RelAlgExecutionOptions& rel_alg_eo);
 
   FirstStepExecutionResult executeNextStep(
+      const std::string& parent_session_id,
       const AggregatedColRange& col_ranges,
       const StringDictionaryGenerations& string_dictionary_generations,
       const TableGenerations& table_generations);

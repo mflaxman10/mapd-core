@@ -49,9 +49,10 @@ class PersistentLeafClient {
                      const std::string& dbname);
   void disconnect(const TSessionId session);
   TSessionId clone_session(const TSessionId session);
-  void interrupt(const TSessionId session);
+  void interrupt(const TSessionId query_session, const TSessionId interrupt_session);
   void start_query(TPendingQuery& _return,
-                   const TSessionId session,
+                   const TSessionId leaf_session,
+                   const TSessionId parent_session,
                    const std::string& query_ra,
                    const bool just_explain);
   void execute_query_step(TStepResult& _return, const TPendingQuery& pending_query);

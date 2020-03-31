@@ -68,17 +68,19 @@ TSessionId PersistentLeafClient::clone_session(const TSessionId session1) {
   return session2;
 }
 
-void PersistentLeafClient::interrupt(const TSessionId session) {
+void PersistentLeafClient::interrupt(const TSessionId query_session,
+                                     const TSessionId interrupt_session) {
   auto client = getClient();
-  client->interrupt(session);
+  client->interrupt(query_session, interrupt_session);
 }
 
 void PersistentLeafClient::start_query(TPendingQuery& _return,
-                                       const TSessionId session,
+                                       const TSessionId leaf_session,
+                                       const TSessionId parent_session,
                                        const std::string& query_ra,
                                        const bool just_explain) {
   auto client = getClient();
-  client->start_query(_return, session, query_ra, just_explain);
+  client->start_query(_return, leaf_session, parent_session, query_ra, just_explain);
 }
 
 void PersistentLeafClient::execute_query_step(TStepResult& _return,

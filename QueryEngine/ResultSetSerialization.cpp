@@ -50,7 +50,6 @@ void package_buffers(const std::string& block, TSerializedRows& serialized_rows)
 
   size_t num_of_buffers =
       (serialized_rows.buffers_total_size + MAX_BUFFER - 1) / MAX_BUFFER;
-
   for (size_t offset = 0; offset < num_of_buffers; offset++) {
     size_t len = (offset < (num_of_buffers - 1))
                      ? MAX_BUFFER
@@ -547,7 +546,6 @@ void ResultSet::serializeCountDistinctColumns(TSerializedRows& serialized_rows) 
       continue;
     }
     added_bitmaps++;
-
     TCountDistinctSet thrift_bitmap;
     thrift_bitmap.type = TCountDistinctImplType::Bitmap;
     thrift_bitmap.storage.__set_bitmap(

@@ -12,7 +12,8 @@ template <typename SERVICE_ENUM, typename CLIENT_CONTEXT>
 bool thrift_with_retry(SERVICE_ENUM which_service,
                        CLIENT_CONTEXT& context,
                        char const* arg,
-                       const int try_count = 1) {
+                       const int try_count = 1,
+                       const TSessionId query_session = "") {
   using TException = ::apache::thrift::TException;
 
   int max_reconnect = 4;
@@ -64,7 +65,7 @@ bool thrift_with_retry(SERVICE_ENUM which_service,
         context.client.disconnect(context.session);
         break;
       case kINTERRUPT:
-        context.client.interrupt(context.session);
+        context.client.interrupt(query_session, context.session);
         break;
       case kSQL:
         context.client.sql_execute(

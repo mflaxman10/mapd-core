@@ -172,8 +172,9 @@ void HAHandler::clone_session(TSessionId& session2, const TSessionId& session1) 
   mapd_handler_->clone_session(session2, session1);
 }
 
-void HAHandler::interrupt(const TSessionId& session) {
-  mapd_handler_->interrupt(session);
+void HAHandler::interrupt(const TSessionId& query_session,
+                          const TSessionId& interrupt_session) {
+  mapd_handler_->interrupt(query_session, interrupt_session);
 };
 
 void HAHandler::get_server_status(TServerStatus& _return, const TSessionId& session) {
@@ -593,10 +594,12 @@ void HAHandler::check_table_consistency(TTableMeta& _return,
 }
 
 void HAHandler::start_query(TPendingQuery& _return,
-                            const TSessionId& session,
+                            const TSessionId& leaf_session,
+                            const TSessionId& parent_session,
                             const std::string& query_ra,
                             const bool just_explain) {
-  mapd_handler_->start_query(_return, session, query_ra, just_explain);
+  mapd_handler_->start_query(
+      _return, leaf_session, parent_session, query_ra, just_explain);
 };
 
 void HAHandler::execute_query_step(TStepResult& _return,

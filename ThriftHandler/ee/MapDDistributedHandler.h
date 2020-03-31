@@ -63,7 +63,8 @@ class MapDLeafHandler {
                                const int32_t table_id);
 
   void start_query(TPendingQuery& _return,
-                   const TSessionId& session,
+                   const TSessionId& leaf_session,
+                   const TSessionId& parent_session,
                    const std::string& query_ra,
                    const bool just_explain);
 

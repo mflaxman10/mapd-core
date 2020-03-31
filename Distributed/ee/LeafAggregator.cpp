@@ -1193,14 +1193,20 @@ std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
          this] {
           TPendingQuery pending_query;
           try {
-            leaves_[leaf_idx]->start_query(
-                pending_query, leaf_session_ids[leaf_idx], query_ra, just_explain);
+            leaves_[leaf_idx]->start_query(pending_query,
+                                           leaf_session_ids[leaf_idx],
+                                           parent_session_info.get_session_id(),
+                                           query_ra,
+                                           just_explain);
           } catch (const TException&) {
             const auto credentials = getSessionCredentials(parent_session_info);
             leaf_session_ids[leaf_idx] = leaves_[leaf_idx]->connect(
                 credentials.user, credentials.passwd, credentials.dbname);
-            leaves_[leaf_idx]->start_query(
-                pending_query, leaf_session_ids[leaf_idx], query_ra, just_explain);
+            leaves_[leaf_idx]->start_query(pending_query,
+                                           leaf_session_ids[leaf_idx],
+                                           parent_session_info.get_session_id(),
+                                           query_ra,
+                                           just_explain);
           }
           return pending_query;
         }));
@@ -1272,7 +1278,7 @@ void LeafAggregator::updateLeaf(
     const auto& leaf = leaves_[leaf_idx];
     if (leaf->get_leaf_host().getNodeId() != new_leaf.getNodeId()) {
       try {
-        leaf->interrupt(leaf_session_ids[leaf_idx]);
+        leaf->interrupt(session_id, leaf_session_ids[leaf_idx]);
       } catch (...) {
         // Ignore any exceptions for resilient update
         LOG(WARNING) << "Query interrupt got exception during updateLeaf "
@@ -1358,12 +1364,13 @@ void LeafAggregator::clone_session(const TSessionId session1, const TSessionId s
   }
 }
 
-void LeafAggregator::interrupt(const TSessionId session) {
-  const auto leaf_session_ids = getClientSessionIds(session);
+void LeafAggregator::interrupt(const TSessionId query_session,
+                               const TSessionId interrupt_session) {
+  const auto leaf_session_ids = getClientSessionIds(query_session);
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     const auto& leaf = leaves_[leaf_idx];
-    leaf->interrupt(leaf_session_ids[leaf_idx]);
+    leaf->interrupt(query_session, leaf_session_ids[leaf_idx]);
   }
 }
 

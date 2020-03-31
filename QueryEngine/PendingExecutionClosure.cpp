@@ -64,13 +64,14 @@ PendingExecutionClosure* PendingExecutionClosure::create(
 
 FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
     const int64_t query_id,
+    const std::string& parent_session_id,
     const AggregatedColRange& col_ranges,
     const StringDictionaryGenerations& string_dictionary_generations,
     const TableGenerations& table_generations) {
   auto closure = getClosureById(query_id);
   try {
     const auto result = closure->executeNextStep(
-        col_ranges, string_dictionary_generations, table_generations);
+        parent_session_id, col_ranges, string_dictionary_generations, table_generations);
     if (result.is_outermost_query) {
       std::lock_guard<std::mutex> pending_queries_lock(pending_queries_mutex_);
       pending_queries_.erase(closure->id_);
@@ -123,6 +124,7 @@ const TableGenerations& PendingExecutionClosure::getTableGenerations() const {
 }
 
 FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
+    const std::string& parent_session_id,
     const AggregatedColRange& col_ranges,
     const StringDictionaryGenerations& string_dictionary_generations,
     const TableGenerations& table_generations) {
@@ -133,6 +135,8 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
   TableStepLocks table_locks(ra_executor_->getRootRelAlgNode(), cat);
 
   std::lock_guard<std::mutex> executor_lock(ra_executor_->getExecutor()->execute_mutex_);
+  ra_executor_->getExecutor()->setCurrentQuerySession(parent_session_id);
+
   ++crt_subquery_idx_;
   if (crt_subquery_idx_ == 0) {
     ra_executor_->prepareLeafExecution(

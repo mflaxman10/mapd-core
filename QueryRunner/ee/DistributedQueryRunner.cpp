@@ -123,7 +123,9 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
                              10000,
                              false,
                              false,
-                             g_gpu_mem_limit_percent};
+                             g_gpu_mem_limit_percent,
+                             false,
+                             1000};
       const auto& cat = session_info_->getCatalog();
       auto calcite_mgr = cat.getCalciteMgr();
       const auto query_ra = calcite_mgr->process(query_state->createQueryStateProxy(),

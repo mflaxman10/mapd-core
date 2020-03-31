@@ -9,6 +9,7 @@
 #endif
 
 extern int64_t g_compression_limit_bytes;
+static std::atomic_flag execute_spin_lock_ = ATOMIC_FLAG_INIT;
 
 namespace {
 
@@ -183,7 +184,6 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 #endif
 
   auto const session_ptr = query_state_proxy.getQueryState().getConstSessionInfo();
-
   auto execute_calcite_permissable_query =
       [this, &query_state_proxy, &mapd_parameters](
           TQueryResult& _return,
@@ -217,10 +217,12 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                g_dynamic_watchdog_time_limit,
                                false,
                                false,
-                               mapd_handler_->mapd_parameters_.gpu_input_mem_limit};
+                               mapd_handler_->mapd_parameters_.gpu_input_mem_limit,
+                               g_enable_runtime_query_interrupt,
+                               g_runtime_query_interrupt_frequency};
+        const auto clock_begin = timer_start();
         auto executor =
             Executor::getExecutor(session_ptr->getCatalog().getCurrentDB().dbId);
-        const auto clock_begin = timer_start();
         const auto result =
             leaf_aggregator.execute(executor.get(), *session_ptr, query_ra, eo);
         _return.total_time_ms = timer_stop(clock_begin);
@@ -259,12 +261,58 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     {
       // TODO(adb): Use database locking to ensure atomicity across concurrent distributed
       // operations
+      std::string query_session = "";
+      auto executor =
+          Executor::getExecutor(session_ptr->getCatalog().getCurrentDB().dbId).get();
+      if (g_enable_runtime_query_interrupt) {
+        // a request of query execution without session id can happen, i.e., test query
+        // if so, we turn back to the original way such that
+        // we support runtime query interrupt without per-session management
+        if (session_ptr != nullptr) {
+          query_session = session_ptr->get_session_id();
+          executor->addToQuerySessionList(query_session);
+          // hybrid spinlock.  if it fails to acquire a lock, then
+          // it sleeps {g_runtime_query_interrupt_frequency} millisecond.
+          while (execute_spin_lock_.test_and_set(std::memory_order_acquire)) {
+            // failed to get the spinlock: check whether query is interrupted
+            if (executor->checkIsQuerySessionInterrupted(query_session)) {
+              executor->removeFromQuerySessionList(query_session);
+              VLOG(1) << "Kill the Interrupted pending query";
+              throw std::runtime_error(
+                  "Query execution has been interrupted (pending query)");
+            }
+            // here it fails to acquire the lock
+            std::this_thread::sleep_for(
+                std::chrono::milliseconds(g_runtime_query_interrupt_frequency));
+          };
+        }
+        // currently, atomic_flag does not provide a way to get its current status,
+        // i.e., spinlock.is_locked(), so we additionally lock the leafFlowMutex_
+        // right after acquiring spinlock to let other part of the code can know
+        // whether there exists a running query on the executor
+      }
       mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
+      if (g_enable_runtime_query_interrupt) {
+        // make sure to set the running session ID
+        executor->invalidateQuerySession();
+        executor->setCurrentQuerySession(query_session);
+      }
+
+      ScopeGuard clearRuntimeInterruptStatus = [&executor] {
+        if (g_enable_runtime_query_interrupt) {
+          // reset the runtime query interrupt status
+          executor->removeFromQuerySessionList(executor->getCurrentQuerySession());
+          executor->invalidateQuerySession();
+          executor->resetInterrupt();
+          VLOG(1) << "RESET runtime query interrupt status of Executor " << executor;
+          execute_spin_lock_.clear(std::memory_order_acquire);
+        }
+      };
+
       result = std::make_unique<AggregatedResult>(
           execute_calcite_permissable_query(_return, session_ptr, query_str, true, pw));
     }
     CHECK(result);
-
     mapd_handler_->convert_rows(_return,
                                 query_state_proxy,
                                 result->targets_meta,
@@ -532,11 +580,12 @@ void MapDLeafHandler::check_table_consistency(TTableMeta& _return,
 }
 
 void MapDLeafHandler::start_query(TPendingQuery& _return,
-                                  const TSessionId& session,
+                                  const TSessionId& leaf_session,
+                                  const TSessionId& parent_session,
                                   const std::string& query_ra,
                                   const bool just_explain) {
 #ifdef MAPD_EDITION_EE
-  const auto session_info = mapd_handler_->get_session_copy(session);
+  const auto session_info = mapd_handler_->get_session_copy(leaf_session);
   const auto& cat = session_info.getCatalog();
 
   CompilationOptions co =
@@ -554,13 +603,16 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
                          g_dynamic_watchdog_time_limit,
                          false,
                          false,
-                         mapd_handler_->mapd_parameters_.gpu_input_mem_limit};
+                         mapd_handler_->mapd_parameters_.gpu_input_mem_limit,
+                         g_enable_runtime_query_interrupt,
+                         g_runtime_query_interrupt_frequency};
   RelAlgExecutionOptions ra_eo{co, eo, nullptr, 0};
   auto executor = Executor::getExecutor(cat.getCurrentDB().dbId,
                                         mapd_handler_->jit_debug_ ? "/tmp" : "",
                                         mapd_handler_->jit_debug_ ? "mapdquery" : "",
                                         mapd_handler_->mapd_parameters_);
   executor->setCatalog(&cat);
+  executor->setCurrentQuerySession(parent_session);
   auto ra_executor = std::make_unique<RelAlgExecutor>(executor.get(), cat, query_ra);
   auto closure = PendingExecutionClosure::create(std::move(ra_executor), cat, ra_eo);
   _return.id = closure->getId();
@@ -568,6 +620,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
   _return.dictionary_generations =
       string_dictionary_generations_to_thrift(closure->getStringDictionaryGenerations());
   _return.table_generations = table_generations_to_thrift(closure->getTableGenerations());
+  _return.parent_session_id = parent_session;
 #else
   throw_distributed_disabled();
 #endif  // MAPD_EDITION_EE
@@ -592,11 +645,11 @@ void MapDLeafHandler::execute_query_step(TStepResult& _return,
 #ifdef MAPD_EDITION_EE
   const auto first_step_result = PendingExecutionClosure::executeNextStep(
       pending_query.id,
+      pending_query.parent_session_id,
       column_ranges_from_thrift(pending_query.column_ranges),
       string_dictionary_generations_from_thrift(pending_query.dictionary_generations),
       table_generations_from_thrift(pending_query.table_generations));
   const auto& result_set = first_step_result.result.getRows();
-
   const auto time_to_serialize =
       measure<>::execution([&]() { result_set->serialize(_return.serialized_rows); });
 

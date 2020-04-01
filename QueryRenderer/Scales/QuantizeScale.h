@@ -38,6 +38,12 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
 
   void _updateFromJSONObj(const JSONLocation& json_loc) final {}
 
+  void _postDRDataJSONUpdate(const JSONLocation& json_loc) override {
+    // FIXME(scb): allow override here? (base, coerced, override consistency)
+    _validateDomainRangeSizes(
+        this->_prntBaseScale.getDomainData(true)->getJSONLocation());
+  }
+
   uint32_t _getNumValuesForAccumulation() const override {
     return this->_prntBaseScale.getRangeData()->size() + (this->_hasNullVal ? 1 : 0);
   }
@@ -57,6 +63,27 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
 
     CHECK(static_cast<uint32_t>(data.size()) == _getNumValuesForAccumulation());
     material.setUniformAttribute(attrName, data);
+  }
+
+  void _validateDomainRangeSizes(const JSONLocation& json_loc) final {
+    if (this->_ctx.isReadyForRender(this->_prntBaseScale)) {
+      // Only doing this validation in the case where we're not distributed or we're not
+      // in post-vega transform aggregation mode
+      // TODO(croot): Find a better way to control when validation and evaluation is
+      // performed. This would be better controlled by a proper dataflow DAG
+      // representation
+
+      // Quantize Scales require a Domain size of exactly 2
+
+      // FIXME(scb): allow override here? (base, coerced, override consistency)
+      auto domain_size = this->_prntBaseScale.getDomainData()->size();
+
+      RUNTIME_EX_ASSERT(domain_size == 2,
+                        RapidJSONUtils::createJsonParseError(
+                            json_loc,
+                            "Quantize Scale requires exactly two Domain values (has " +
+                                std::to_string(domain_size) + ")"));
+    }
   }
 };
 

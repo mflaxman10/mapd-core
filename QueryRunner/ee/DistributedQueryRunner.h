@@ -46,11 +46,6 @@ class DistributedQueryRunner : public QueryRunner {
   std::unique_ptr<Importer_NS::Loader> getLoader(
       const TableDescriptor* td) const override;
 
-  void setIRFilename(const std::string& filename) final {
-    throw std::runtime_error(
-        "Writing query IR to output file is not supported in distributed mode.");
-  }
-
   LeafAggregator* getLeafAggregator() const { return leaf_aggregator_.get(); }
 
  protected:

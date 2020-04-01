@@ -157,8 +157,8 @@ bool SamlServer::authenticate_user(std::string& user_name,
     response_janitor.release();
 
     if (response->getAssertions().empty()) {
-      LOG(ERROR) << "Error validating SAML response. SAML response doesn't contain any "
-                    "assertions";
+      LOG(WARNING) << "Error validating SAML response. SAML response doesn't contain any "
+                      "assertions";
       return false;
     }
     const auto* assertion = response->getAssertions().front();
@@ -166,9 +166,9 @@ bool SamlServer::authenticate_user(std::string& user_name,
     // check that issuer and entity in metadata match
     if (!XMLString::equals(assertion->getIssuer()->getTextContent(),
                            descriptor_->getEntityID())) {
-      LOG(ERROR) << "SAML assertion comes from an untrusted IdP:"
-                 << "\nExpected: " << descriptor_->getEntityID()
-                 << "\nGot: " << response->getIssuer();
+      LOG(WARNING) << "SAML assertion comes from an untrusted IdP:"
+                   << "\nExpected: " << descriptor_->getEntityID()
+                   << "\nGot: " << response->getIssuer();
       return false;
     }
     try {
@@ -180,7 +180,7 @@ bool SamlServer::authenticate_user(std::string& user_name,
           spv.validateSignature(*signature);
           sv.validate(signature);
         } else {
-          LOG(ERROR) << "Error validationg SAML response: assertions should be signed";
+          LOG(WARNING) << "Error validationg SAML response: assertions should be signed";
           return false;
         }
       }
@@ -189,7 +189,7 @@ bool SamlServer::authenticate_user(std::string& user_name,
           spv.validateSignature(*signature);
           sv.validate(signature);
         } else {
-          LOG(ERROR) << "Error validationg SAML response: it should be signed";
+          LOG(WARNING) << "Error validationg SAML response: it should be signed";
           return false;
         }
       }
@@ -198,7 +198,7 @@ bool SamlServer::authenticate_user(std::string& user_name,
         sv.validate(signature);
       }
     } catch (const XMLToolingException& e) {
-      LOG(ERROR) << "Error validationg SAML response. " << e.what();
+      LOG(WARNING) << "Error validationg SAML response. " << e.what();
       return false;
     }
 
@@ -211,7 +211,7 @@ bool SamlServer::authenticate_user(std::string& user_name,
                                                    .front()
                                                    ->getSubjectConfirmationData());
     if (data && time(nullptr) > data->getNotOnOrAfterEpoch()) {
-      LOG(ERROR) << "Error validationg SAML response. It is no longer valid";
+      LOG(WARNING) << "Error validationg SAML response. It is no longer valid";
       return false;
     }
 
@@ -224,7 +224,7 @@ bool SamlServer::authenticate_user(std::string& user_name,
     XMLString::release(&name);
     saml_roles = getGroups(assertion);
   } catch (const std::exception& e) {
-    LOG(ERROR) << "Error validating SAML response. " << e.what();
+    LOG(WARNING) << "Error validating SAML response. " << e.what();
     return false;
   }
 

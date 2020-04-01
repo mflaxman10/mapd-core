@@ -19,9 +19,7 @@ std::string get_subj_from_x509_name(X509_NAME* x509_name) {
   std::stringstream subject;
   char* n = X509_NAME_oneline(x509_name, NULL, 0);
   if (nullptr == n) {
-    std::string err = "Error extracting SUBJ from X509 Cert";
-    LOG(ERROR) << err;
-    throw std::runtime_error(err);
+    throw std::runtime_error("Error extracting SUBJ from X509 Cert");
   }
   subject << n;
   OPENSSL_free(n);
@@ -37,7 +35,6 @@ std::string cat_fields_from_subject(const std::vector<unsigned int>& nids,
       const char* sn = OBJ_nid2sn(nid);
       std::stringstream err;
       err << "Error unable to find NID [" << nid << ":" << sn << "] in subject of cert";
-      LOG(ERROR) << err.str();
       throw std::runtime_error(err.str());
     }
     X509_NAME_ENTRY* entry = X509_NAME_get_entry(subjectX509, index);
@@ -46,7 +43,6 @@ std::string cat_fields_from_subject(const std::vector<unsigned int>& nids,
       std::stringstream err;
       err << "Error unable to find value for index[" << index << "]. NID [" << nid << ":"
           << sn << "] in subject of cert";
-      LOG(ERROR) << err.str();
       throw std::runtime_error(err.str());
     }
     ASN1_STRING* asn1_string = X509_NAME_ENTRY_get_data(entry);
@@ -55,7 +51,6 @@ std::string cat_fields_from_subject(const std::vector<unsigned int>& nids,
       std::stringstream err;
       err << "Error unable to extract ANS1 string for index[" << index << "]. NID ["
           << nid << ":" << sn << "] in subject of cert";
-      LOG(ERROR) << err.str();
       throw std::runtime_error(err.str());
     }
     // ASN1_STRING_get0_data() returns an internal pointer to the data.
@@ -71,9 +66,7 @@ std::string PkiServer::get_username_from_cert(X509* certificateX509) {
   X509_NAME* subjectX509 = X509_get_subject_name(certificateX509);
 
   if (subjectX509 == nullptr) {
-    std::string err = "Error unable to extract subject from cert";
-    LOG(ERROR) << err;
-    throw std::runtime_error(err);
+    throw std::runtime_error("Error unable to extract subject from cert");
   }
   if (PkiServer::NID_store_static.size() == 0) {
     // The ALL options was taken - just grab the whole SUBJ
@@ -240,7 +233,6 @@ void PkiServer::validate_certificate(const std::string& pki_cert,
   if (i > 0 && X509_STORE_CTX_get_error(csc) == X509_V_OK) {
     LOG(INFO) << "PKI for " << user_name << " validated by CA";
   } else {
-    LOG(ERROR) << "PKI for " << user_name << " rejected by CA";
     throw std::runtime_error("Invalid PKI cert credentials.");
   }
 

@@ -25,6 +25,27 @@ LdapServer::LdapServer(const AuthMetadata& authMetadata)
     LOG(INFO) << "LDAP being used for Authentication, uri: " << authMetadata.uri
               << " DN: " << authMetadata.distinguishedName;
     ldapInUse = true;
+
+    // Show a warning in case we can not initialize or connect to LDAP
+    // (with invalid credentials)
+    LDAP* ldp = nullptr;
+    int rc;
+    rc = ldap_initialize(&ldp, authMetadata_->uri.c_str());
+    if (rc != LDAP_SUCCESS) {
+      LOG(ERROR) << "ldap_initialize failed: " << ldap_err2string(rc);
+    } else {
+      char empty_string[]{};
+      berval creds{0, empty_string};
+      rc =
+          ldap_sasl_bind_s(ldp, empty_string, nullptr, &creds, nullptr, nullptr, nullptr);
+      if (rc != LDAP_INVALID_CREDENTIALS && rc != LDAP_SUCCESS) {
+        LOG(WARNING) << "Failed to connect to LDAP server on startup: "
+                     << ldap_err2string(rc);
+      }
+    }
+    if (ldp) {
+      ldap_unbind_ext_s(ldp, nullptr, nullptr);
+    }
   }
 }
 
@@ -84,7 +105,7 @@ bool LdapServer::authenticate_user(const std::string& userName,
   rc = ldap_initialize(&ldp, authMetadata_->uri.c_str());
   if (rc != LDAP_SUCCESS) {
     LOG(ERROR) << "ldap_initialize failed " << ldap_err2string(rc);
-    return false;
+    throw std::runtime_error(ldap_err2string(rc));
   }
   version = LDAP_VERSION3;
 
@@ -94,10 +115,14 @@ bool LdapServer::authenticate_user(const std::string& userName,
   writable_passwd.push_back('\0');
   creds.bv_val = &writable_passwd[0];
   creds.bv_len = passwd.length();
-  rc = ldap_sasl_bind_s(ldp, bind_dn, NULL, &creds, NULL, NULL, NULL);
+  rc = ldap_sasl_bind_s(ldp, bind_dn, nullptr, &creds, nullptr, nullptr, nullptr);
   if (rc != LDAP_SUCCESS) {
-    LOG(ERROR) << "LDAP ldap_sasl_bind_s FAILURE: " << ldap_err2string(rc);
-    return false;
+    ldap_unbind_ext_s(ldp, nullptr, nullptr);
+    if (rc == LDAP_INVALID_CREDENTIALS) {
+      return false;
+    } else {
+      throw std::runtime_error(ldap_err2string(rc));
+    }
   }
   LOG(INFO) << " User " << userName << " successfully logged in with LDAP authentication";
 
@@ -152,11 +177,11 @@ bool LdapServer::authenticate_user(const std::string& userName,
         boost::regex_replace(authMetadata_->ldapQueryUrl, usernameRE, userName);
 
     config.ldap_version = LDAP_VERSION3;
-    timeoutp = NULL;
+    timeoutp = nullptr;
 
     if ((ldap_url_parse(fullURI.c_str(), &config.ludp))) {
-      LOG(ERROR) << "Invalid LDAP query URL: " << fullURI;
-      return false;
+      ldap_unbind_ext_s(ldp, nullptr, nullptr);
+      throw std::runtime_error("Invalid LDAP query URL: " + fullURI);
     };
 
     ldap_search_ext(ldp,                      // LDAP            * ld
@@ -165,8 +190,8 @@ bool LdapServer::authenticate_user(const std::string& userName,
                     config.ludp->lud_filter,  // char            * filter
                     config.ludp->lud_attrs,   // char            * attrs[]
                     0,                        // int               attrsonly
-                    NULL,                     // LDAPControl    ** serverctrls
-                    NULL,                     // LDAPControl    ** clientctrls
+                    nullptr,                  // LDAPControl    ** serverctrls
+                    nullptr,                  // LDAPControl    ** clientctrls
                     timeoutp,                 // struct timeval  * timeout
                     config.search_limit,      // int               sizelimit
                     &msgid                    // int             * msgidp
@@ -180,13 +205,12 @@ bool LdapServer::authenticate_user(const std::string& userName,
       switch (err) {
         case -1:
           ldap_get_option(ldp, LDAP_OPT_RESULT_CODE, &err);
-          LOG(ERROR) << "ldap_result(): " << ldap_err2string(err);
-          return false;
+          ldap_unbind_ext_s(ldp, nullptr, nullptr);
+          throw std::runtime_error(ldap_err2string(err));
         case 0:
-          LOG(ERROR) << "ldap_result(): timeout expired";
-          ldap_abandon_ext(ldp, msgid, NULL, NULL);
-          ldap_unbind_ext_s(ldp, NULL, NULL);
-          return false;
+          ldap_abandon_ext(ldp, msgid, nullptr, nullptr);
+          ldap_unbind_ext_s(ldp, nullptr, nullptr);
+          throw std::runtime_error("Timout expired for LDAP request");
         default:
           break;
       };
@@ -221,7 +245,7 @@ bool LdapServer::authenticate_user(const std::string& userName,
     };
 
     // parses search result
-    ldap_parse_result(ldp, res, &err, NULL, NULL, NULL, NULL, 0);
+    ldap_parse_result(ldp, res, &err, nullptr, nullptr, nullptr, nullptr, 0);
     ldap_memfree(res);
 
     //
@@ -230,6 +254,6 @@ bool LdapServer::authenticate_user(const std::string& userName,
     ldap_free_urldesc(config.ludp);
   }
 
-  ldap_unbind_ext_s(ldp, NULL, NULL);
+  ldap_unbind_ext_s(ldp, nullptr, nullptr);
   return true;
 }

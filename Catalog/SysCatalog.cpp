@@ -30,6 +30,7 @@
 #include <memory>
 #include <random>
 #include <sstream>
+#include <string_view>
 #include "Catalog.h"
 
 #include "Catalog/AuthMetadata.h"
@@ -55,6 +56,8 @@ using std::pair;
 using std::runtime_error;
 using std::string;
 using std::vector;
+
+using namespace std::string_literals;
 
 extern bool g_enable_fsi;
 
@@ -805,10 +808,11 @@ void SysCatalog::loginImpl(std::string& username,
     if (!saml_succeeded && !ldap_succeeded && !pki_succeeded) {
       if (authMetadata_->allowLocalAuthFallback) {
         if (!checkPasswordForUserImpl(password, username, user_meta)) {
-          throw std::runtime_error("Invalid credentials.");
+          LOG(WARNING) << "Local login failed: Invalid credentials";
+          throw std::runtime_error("Authentication failure");
         }
       } else {
-        throw std::runtime_error("Invalid credentials.");
+        throw std::runtime_error("Authentication failure");
       }
     }
     if (!pki_succeeded) {
@@ -818,7 +822,7 @@ void SysCatalog::loginImpl(std::string& username,
     }
   } else {
     if (!checkPasswordForUser(password, username, user_meta)) {
-      throw std::runtime_error("Invalid credentials.");
+      throw std::runtime_error("Authentication failure");
     }
   }
 }
@@ -834,7 +838,7 @@ void SysCatalog::loginImpl(std::string& username,
     getMetadataForUser(username, user_meta);
   } else {
     if (!checkPasswordForUser(password, username, user_meta)) {
-      throw std::runtime_error("Invalid credentials.");
+      throw std::runtime_error("Authentication failure");
     }
   }
 }
@@ -848,7 +852,7 @@ void SysCatalog::loginImpl(std::string& username,
                            const std::string& password,
                            UserMetadata& user_meta) {
   if (!checkPasswordForUser(password, username, user_meta)) {
-    throw std::runtime_error("Invalid credentials.");
+    throw std::runtime_error("Authentication failure");
   }
 }
 
@@ -1310,11 +1314,11 @@ bool SysCatalog::checkPasswordForUser(const std::string& passwd,
       if (saml_server_->authenticate_user(name, passwd, saml_roles) &&
           getMetadataForUser(name, user)) {
         return true;
+      } else {
+        LOG(WARNING) << "SAML login failed: Invalid credentials";
       }
-      LOG(WARNING) << "SAML login failed";
     } catch (const std::exception& e) {
       LOG(WARNING) << "SAML login failed: " << e.what();
-      return false;
     }
   }
 #endif  // HAVE_SAML
@@ -1325,12 +1329,11 @@ bool SysCatalog::checkPasswordForUser(const std::string& passwd,
       if (!getMetadataForUser(name, user)) {
         std::string err("PKI metadata for CN name [" + name + "] not found");
         throw std::runtime_error(err);
+      } else {
+        return true;
       }
-      return true;
     } catch (const std::exception& e) {
       LOG(WARNING) << "PKI login failed: " << e.what();
-      // don't return here. This catch means a failure
-      // to logon and other options should be attempted.
     }
   }
   if (ldap_server_->inUse()) {
@@ -1340,11 +1343,11 @@ bool SysCatalog::checkPasswordForUser(const std::string& passwd,
       if (ldap_server_->authenticate_user(name, passwd, ldap_roles) &&
           getMetadataForUser(name, user)) {
         return true;
+      } else {
+        LOG(WARNING) << "LDAP login failed: Invalid credentials";
       }
-      LOG(WARNING) << "LDAP login failed";
     } catch (const std::exception& e) {
       LOG(WARNING) << "LDAP login failed: " << e.what();
-      return false;
     }
   }
 
@@ -1354,11 +1357,11 @@ bool SysCatalog::checkPasswordForUser(const std::string& passwd,
       if (rest_server_->authenticate_user(name, passwd) &&
           getMetadataForUser(name, user)) {
         return true;
+      } else {
+        LOG(WARNING) << "REST login failed: Invalid credentials";
       }
-      LOG(WARNING) << "REST login failed";
     } catch (const std::exception& e) {
       LOG(WARNING) << "REST login failed: " << e.what();
-      return false;
     }
   }
 
@@ -1370,10 +1373,14 @@ bool SysCatalog::checkPasswordForUser(const std::string& passwd,
       ldap_server_->inUse() || rest_server_->inUse() || pki_server_->inUse();
 #endif  // HAVE_SAML
   if ((remoteAuthInUse && authMetadata_->allowLocalAuthFallback) || !remoteAuthInUse) {
-    return checkPasswordForUserImpl(passwd, name, user);
+    if (!checkPasswordForUserImpl(passwd, name, user)) {
+      LOG(WARNING) << "Local login failed: Invalid credentials";
+      return false;
+    } else {
+      return true;
+    }
   }
-
-  return false;
+  throw std::runtime_error("Authentication failure");
 }
 
 #else  // MAPD_EDITION_EE
@@ -1403,11 +1410,7 @@ bool SysCatalog::checkPasswordForUserImpl(const std::string& passwd,
   int pwd_check_result = bcrypt_checkpw(passwd.c_str(), user.passwd_hash.c_str());
   // if the check fails there is a good chance that data on disc is broken
   CHECK(pwd_check_result >= 0);
-  if (pwd_check_result != 0) {
-    LOG(WARNING) << "Local login failed";
-    return false;
-  }
-  return true;
+  return pwd_check_result == 0;
 }
 
 static bool parseUserMetadataFromSQLite(const std::unique_ptr<SqliteConnector>& conn,

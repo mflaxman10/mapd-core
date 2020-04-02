@@ -85,6 +85,9 @@ else
   echo
   echo "You can start DBObjectPrivilegesTest in aggregator mode in the following way:"
   echo "./DBObjectPrivilegesTest "--gtest_output=xml:../" --string-server localhost:9041 --leaf-server localhost:9191 --leaf-server localhost:9291"
+  echo
+  echo "You can start ShowCommandsDdlTest in aggregator mode in the following way:"
+  echo "./ShowCommandsDdlTest --gtest_output=xml:../ --cluster ../unittest_cluster_data/cluster.js"
 fi
 echo
 echo

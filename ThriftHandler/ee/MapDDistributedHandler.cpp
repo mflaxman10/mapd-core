@@ -255,6 +255,13 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                                    nullptr);
       mapd_handler_->convert_explain(_return, *result.getDataPtr(), true);
       return;
+    } else if (pw.isCalciteDdl()) {
+      const auto query_ra =
+          mapd_handler_
+              ->parse_to_ra(query_state_proxy, query_str, {}, false, mapd_parameters)
+              .first.plan_result;
+      mapd_handler_->executeDdl(_return, query_ra, session_ptr);
+      return;
     }
 
     std::unique_ptr<AggregatedResult> result{nullptr};

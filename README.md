@@ -107,7 +107,7 @@ The `sanity_tests` target runs the most common tests. If using Makefiles to buil
 
 Finally run the tests:
 
-    export ASAN_OPTIONS=alloc_dealloc_mismatch=0:handle_segv=0
+    export ASAN_OPTIONS=alloc_dealloc_mismatch=0:handle_segv=0:protect_shadow_gap=0
     make sanity_tests
 
 ## ThreadSanitizer

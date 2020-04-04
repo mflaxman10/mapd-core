@@ -972,6 +972,13 @@ void renderLegacyPolygonsNonInsitu(PolyMgr& poly_mgr,
                                    const std::string& poly_table_name,
                                    const std::vector<TargetMetaInfo>& resultTargets,
                                    const int rowid_idx) {
+  static bool warned_of_deprecation{false};
+  if (!warned_of_deprecation) {
+    LOG(WARNING) << "Rendering of polygons in cached mode has been deprecated. See the "
+                    "v5.2 release notes for details on how to migrate to a dynamic poly "
+                    "render query.";
+    warned_of_deprecation = true;
+  }
   if (rowid_idx < 0) {
     throw std::runtime_error("Failed to find 'rowid' in poly query result");
   }

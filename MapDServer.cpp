@@ -737,7 +737,8 @@ void MapDProgramOptions::fillOptions() {
   help_desc.add_options()(
       "render-poly-cache-bytes",
       po::value<size_t>(&render_poly_cache_bytes)->default_value(render_poly_cache_bytes),
-      "Size of memory reserved for polygon rendering, in bytes.");
+      "Size of memory reserved for polygon rendering, in bytes. [DEPRECATED - see v5.2 "
+      "release notes for details]");
   help_desc.add_options()(
       "max-concurrent-render-sessions",
       po::value<size_t>(&max_concurrent_render_sessions)

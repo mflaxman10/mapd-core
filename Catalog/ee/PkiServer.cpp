@@ -298,5 +298,5 @@ void PkiServer::encrypt_session(const std::string& pki_cert, std::string& sessio
                                   rsa.get(),
                                   RSA_PKCS1_PADDING);
   session.assign(e_text.begin(), e_text.begin() + e_size);
-  session = mapd::encode_base64(session);
+  session = shared::encode_base64(session);
 }

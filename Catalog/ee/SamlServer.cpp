@@ -143,7 +143,7 @@ bool SamlServer::authenticate_user(std::string& user_name,
                                    const std::string& saml_response_base64,
                                    std::vector<std::string>& saml_roles) {
   // parse assertion from string
-  std::string response_str = mapd::decode_base64(saml_response_base64);
+  std::string response_str = shared::decode_base64(saml_response_base64);
   std::stringstream ss(response_str);
 
   try {

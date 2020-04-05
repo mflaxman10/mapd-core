@@ -603,7 +603,7 @@ bool validate_jwt(const std::vector<std::string>& claims,
     std::string signature = jwt[2];
     std::string payload = jwt[0] + "." + jwt[1];
     rapidjson::Document body;
-    if (body.Parse(mapd::decode_base64(jwt[1])).HasParseError()) {
+    if (body.Parse(shared::decode_base64(jwt[1])).HasParseError()) {
       m_log->LogError("MapDDriver",
                       "ULConnection",
                       "Enterprise (EE) validation",
@@ -626,7 +626,7 @@ bool validate_jwt(const std::vector<std::string>& claims,
     }
 
     rapidjson::Document header;
-    if (header.Parse(mapd::decode_base64(jwt[0])).HasParseError()) {
+    if (header.Parse(shared::decode_base64(jwt[0])).HasParseError()) {
       m_log->LogError("MapDDriver",
                       "ULConnection",
                       "Enterprise (EE) validation",
@@ -648,7 +648,7 @@ bool validate_jwt(const std::vector<std::string>& claims,
       return false;
     }
     bool trim_nulls = false;
-    std::string decoded_signature = mapd::decode_base64_uri(signature, trim_nulls);
+    std::string decoded_signature = shared::decode_base64_uri(signature, trim_nulls);
     if (!ec_verify(payload, decoded_signature, ecPubOmniSci)) {
       m_log->LogError("MapDDriver",
                       "ULConnection",

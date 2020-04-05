@@ -14,21 +14,21 @@ void throw_render_disabled() {
 #endif  // HAVE_RENDERING
 }  // namespace
 
-RenderHandler::RenderHandler(DBHandler* mapd_handler,
+RenderHandler::RenderHandler(DBHandler* db_handler,
                              const size_t render_mem_bytes,
                              const size_t render_poly_cache_bytes,
                              const size_t max_concurrent_render_sessions,
                              const bool enable_auto_clear_render_mem,
                              const int render_oom_retry_threshold,
-                             const SystemParameters mapd_parameters)
+                             const SystemParameters system_parameters)
 #ifdef HAVE_RENDERING
-    : impl_(std::make_unique<Impl>(mapd_handler,
+    : impl_(std::make_unique<Impl>(db_handler,
                                    render_mem_bytes,
                                    render_poly_cache_bytes,
                                    max_concurrent_render_sessions,
                                    enable_auto_clear_render_mem,
                                    render_oom_retry_threshold,
-                                   mapd_parameters)) {
+                                   system_parameters)) {
 }
 #else
 {

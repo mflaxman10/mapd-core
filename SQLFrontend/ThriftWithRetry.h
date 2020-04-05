@@ -6,7 +6,7 @@
 #if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
 #include "gssapi_authentication.h"
 #endif
-#include "gen-cpp/mapd_types.h"
+#include "gen-cpp/omnisci_types.h"
 
 template <typename SERVICE_ENUM, typename CLIENT_CONTEXT>
 bool thrift_with_retry(SERVICE_ENUM which_service,

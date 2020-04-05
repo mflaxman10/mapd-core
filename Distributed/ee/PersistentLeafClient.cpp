@@ -14,7 +14,7 @@
 #include "Shared/ThriftClient.h"
 #include "Shared/mapd_shared_ptr.h"
 #include "Shared/scope.h"
-#include "gen-cpp/MapD.h"
+#include "gen-cpp/OmniSci.h"
 
 using apache::thrift::TException;
 using apache::thrift::protocol::TBinaryProtocol;
@@ -188,7 +188,7 @@ void PersistentLeafClient::set_execution_mode(const TSessionId session,
   client->set_execution_mode(session, mode);
 }
 
-std::unique_ptr<MapDClient> PersistentLeafClient::getClient() {
+std::unique_ptr<OmniSciClient> PersistentLeafClient::getClient() {
   const auto transport =
       connMgr_->open_buffered_client_transport(leaf_host_.getHost(),
                                                leaf_host_.getPort(),
@@ -206,7 +206,7 @@ std::unique_ptr<MapDClient> PersistentLeafClient::getClient() {
                                      std::to_string(leaf_host_.getPort()));
   }
   const auto protocol = mapd::make_shared<TBinaryProtocol>(transport);
-  return std::make_unique<MapDClient>(protocol);
+  return std::make_unique<OmniSciClient>(protocol);
 }
 
 std::vector<TServerStatus> PersistentLeafClient::get_leaf_status(

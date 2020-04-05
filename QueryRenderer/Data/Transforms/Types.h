@@ -9,7 +9,7 @@
 
 #ifndef __CUDACC__
 // if we're doing an nvcc build, avoid the thrift types
-#include "gen-cpp/mapd_types.h"
+#include "gen-cpp/omnisci_types.h"
 #endif  // __CUDACC__
 
 namespace QueryRenderer {

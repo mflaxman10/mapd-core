@@ -11,7 +11,7 @@
 #include "ULDriver.h"
 #include "ULEnvironment.h"
 #include "ULStatement.h"
-#include "gen-cpp/MapD.h"
+#include "gen-cpp/OmniSci.h"
 
 #include "DSIEmptyMetadataSource.h"
 #include "DSITableTypeOnlyMetadataSource.h"

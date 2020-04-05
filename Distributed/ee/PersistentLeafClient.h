@@ -24,7 +24,7 @@
 #include "Shared/ThriftClient.h"
 #include "Shared/mapd_shared_mutex.h"
 #include "Shared/mapd_shared_ptr.h"
-#include "gen-cpp/MapD.h"
+#include "gen-cpp/OmniSci.h"
 
 #include <cstdint>
 #include <memory>
@@ -32,7 +32,7 @@
 #include <string>
 #include <unordered_map>
 
-class MapDClient;
+class OmniSciClient;
 class ResultSet;
 class Executor;
 class RenderInfo;
@@ -115,7 +115,7 @@ class PersistentLeafClient {
   TLicenseInfo set_license_key(const std::string& key, const std::string& nonce);
 
  private:
-  std::unique_ptr<MapDClient> getClient();
+  std::unique_ptr<OmniSciClient> getClient();
 
   mapd::shared_ptr<ThriftClientConnection> connMgr_;
 

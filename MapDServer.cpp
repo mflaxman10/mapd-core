@@ -1740,7 +1740,7 @@ int startMapdServer(MapDProgramOptions& prog_config_opts, bool start_http_server
     mapd::shared_ptr<HAHandler> ha_handler(
         new HAHandler(prog_config_opts.mapd_parameters, g_mapd_handler));
 
-    mapd::shared_ptr<TProcessor> ha_processor(new MapDProcessor(ha_handler));
+    mapd::shared_ptr<TProcessor> ha_processor(new OmniSciProcessor(ha_handler));
 
     mapd::shared_ptr<TServerTransport> ha_bufServerTransport(serverSocket);
 

@@ -388,7 +388,7 @@ class ULQueryExecutor : public Simba::DSI::IQueryExecutor {
   // MapD Thrift Client.
   mapd::shared_ptr<MapDPersistentClient> m_client;
 
-  // MapDClient session ID.
+  // OmniSciClient session ID.
 
   // The results managed by the executor. (OWN)
   AutoPtr<Simba::DSI::DSIResults> m_results;

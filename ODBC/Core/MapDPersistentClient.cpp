@@ -10,7 +10,7 @@
 
 #include "Communication_method.h"
 #include "UltraLight.h"
-#include "gen-cpp/MapD.h"
+#include "gen-cpp/OmniSci.h"
 #include "utilities/ODBCThriftClient.h"
 
 using namespace Simba;
@@ -149,7 +149,7 @@ void MapDPersistentClient::set_connection() {
   std::stringstream e_stream;
   try {
     mapd::shared_ptr<TProtocol> protocol = m_thrift_client_connection->get_protocol();
-    m_mapd_client = mapd::shared_ptr<MapDClient>(new MapDClient(protocol));
+    m_mapd_client = mapd::shared_ptr<OmniSciClient>(new OmniSciClient(protocol));
   } catch (TMapDException& e) {
     e_stream << "host[" << m_server << "] port [" << m_port << "]"
              << "Error Reason(" << e.what() << ")";

@@ -20,10 +20,9 @@
 #include "Shared/SystemParameters.h"
 #include "Shared/mapd_shared_ptr.h"
 #include "ThriftHandler/DBHandler.h"
+#include "gen-cpp/OmniSci.h"
 
-#include "gen-cpp/MapD.h"
-
-class HAHandler : public MapDIf {
+class HAHandler : public OmniSciIf {
  public:
   HAHandler(SystemParameters& system_parameters, mapd::shared_ptr<DBHandler>& db_handler);
 

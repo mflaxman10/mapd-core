@@ -2,7 +2,7 @@
 #define _MAPD_PERSISTENT_CLIENT_H_
 #include "Shared/mapd_shared_ptr.h"
 #include "UltraLight.h"
-#include "gen-cpp/MapD.h"
+#include "gen-cpp/OmniSci.h"
 #include "utilities/ODBCThriftClient.h"
 class MapDPersistentClient;
 template <typename FUNCTOR_TYPE>
@@ -57,7 +57,7 @@ class MapDPersistentClient {
 
   void get_license_claims(TLicenseInfo& license_info, const std::string& nonce);
   mapd::shared_ptr<apache::thrift::transport::TTransport> m_transport;
-  mapd::shared_ptr<MapDClient> m_mapd_client;
+  mapd::shared_ptr<OmniSciClient> m_mapd_client;
 
  private:
   TSessionId m_sessionId;

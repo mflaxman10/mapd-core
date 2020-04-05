@@ -3,7 +3,7 @@
 #include <boost/numeric/conversion/cast.hpp>
 #include <map>
 #include "BadDefaultParamException.h"
-#include "gen-cpp/MapD.h"
+#include "gen-cpp/OmniSci.h"
 
 void temporal_conversion(const struct tm& source, SQL_TIMESTAMP_STRUCT& target) {
   target.year = boost::numeric_cast<SQLUSMALLINT>(source.tm_year) + 1900;

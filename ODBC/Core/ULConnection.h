@@ -11,7 +11,7 @@
 
 #include "MapDPersistentClient.h"
 #include "UltraLight.h"
-#include "gen-cpp/MapD.h"
+#include "gen-cpp/OmniSci.h"
 
 #include "DSIConnection.h"
 #include "DSIDriverProperties.h"

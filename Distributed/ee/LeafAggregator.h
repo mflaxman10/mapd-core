@@ -26,7 +26,7 @@
 #include "QueryRenderer/Interface/RenderSession.h"
 #endif
 
-class MapDClient;
+class OmniSciClient;
 class ResultSet;
 class Executor;
 class RenderInfo;

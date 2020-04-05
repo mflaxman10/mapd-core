@@ -5,7 +5,7 @@
 #include <sstream>
 #include "MapDPersistentClient.h"
 #include "UltraLight.h"
-#include "gen-cpp/MapD.h"
+#include "gen-cpp/OmniSci.h"
 
 #include <thrift/protocol/TBinaryProtocol.h>
 #include <thrift/protocol/TJSONProtocol.h>
@@ -20,7 +20,7 @@ using namespace ::apache::thrift::protocol;
 using namespace ::apache::thrift::transport;
 
 /*
- *  doMethodCall wraps all calls to MapDClient.  It is a friend
+ *  doMethodCall wraps all calls to OmniSciClient.  It is a friend
  *  of MapDPersistentClient.  The functor that is passed in is
  *  lambda function that takes no arguments, but which captures a
  *  the variables needed from the calling context.

@@ -100,7 +100,7 @@ else()
 endif()
 
 add_custom_command(
-    DEPENDS ${CMAKE_SOURCE_DIR}/../mapd.thrift
+    DEPENDS ${CMAKE_SOURCE_DIR}/../omnisci.thrift
     DEPENDS ${CMAKE_SOURCE_DIR}/../QueryEngine/serialized_result_set.thrift
     DEPENDS ${CMAKE_SOURCE_DIR}/../QueryEngine/extension_functions.thrift
     OUTPUT
@@ -116,7 +116,7 @@ add_custom_command(
         ${CMAKE_BINARY_DIR}/gen-cpp/common_types.cpp
         ${CMAKE_BINARY_DIR}/gen-cpp/extension_functions_types.cpp
     COMMAND ${Thrift_EXECUTABLE}
-    ARGS -gen cpp -r -o ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}/../mapd.thrift)
+    ARGS -gen cpp -r -o ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}/../omnisci.thrift)
 list(APPEND ADDITIONAL_MAKE_CLEAN_FILES ${CMAKE_BINARY_DIR}/gen-cpp/)
 
 add_library(mapd_thrift

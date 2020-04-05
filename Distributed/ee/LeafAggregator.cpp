@@ -1230,7 +1230,7 @@ LeafSessionMap::iterator get_leaf_session_from_map(const TSessionId& session,
   // Caller is required to acquire leaf_sessions_mutex
   auto session_it = session_map.find(session);
   if (session_it == session_map.end()) {
-    TMapDException ex;
+    TOmniSciException ex;
     ex.error_msg = "Session not valid.";
     LOG(ERROR) << ex.error_msg;
     throw ex;
@@ -1555,7 +1555,7 @@ LeafAggregator::Credentials LeafAggregator::getSessionCredentials(
   mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
   auto session_it = session_credentials_.find(parent_session_info.get_session_id());
   if (session_it == session_credentials_.end()) {
-    TMapDException ex;
+    TOmniSciException ex;
     ex.error_msg = "Session not valid.";
     LOG(ERROR) << ex.error_msg;
     throw ex;

@@ -305,7 +305,7 @@ SQLSelectedTableContainer RenderQueryRunner::getReferencedTablesPostQueryRun(
       CHECK(tablemeta) << "Cant get metadata for table \"" << table_name << "\"";
       if (is_poly_table(tablemeta->tableId, cat)) {
         // NOTE: throwing std::runtime_erros, as this will be caught further up the
-        // call stack and a TMapDException thrown instead
+        // call stack and a TOmniSciException thrown instead
         if (poly_td) {
           throw std::runtime_error(
               "There are multiple poly tables referenced in the sql: \"" + query_str +

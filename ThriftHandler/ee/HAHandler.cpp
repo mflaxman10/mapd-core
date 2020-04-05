@@ -208,7 +208,7 @@ void HAHandler::sql_execute(TQueryResult& _return,
   if (pw.is_copy) {
     // need to check if file is on shared file system
     if (query.find(system_parameters_.ha_shared_data) == std::string::npos) {
-      TMapDException ex;
+      TOmniSciException ex;
       ex.error_msg = std::string("HA mode must COPY FROM file on shared data path " +
                                  system_parameters_.ha_shared_data);
       LOG(ERROR) << ex.error_msg;
@@ -232,7 +232,7 @@ void HAHandler::sql_execute(TQueryResult& _return,
     db_handler_->sql_execute(
         _return, session, query, column_format, nonce, first_n, at_most_n);
   } else {
-    TMapDException ex;
+    TOmniSciException ex;
     ex.error_msg = "HA mode: message failed to be processed by the replica";
     LOG(ERROR) << ex.error_msg;
     throw ex;
@@ -324,7 +324,7 @@ void HAHandler::load_table_binary(const TSessionId& session,
   if (kafka_->send_message_confirm_local_receipt(uuid_str, t)) {
     db_handler_->load_table_binary(session, table_name, rows);
   } else {
-    TMapDException ex;
+    TOmniSciException ex;
     ex.error_msg = "HA mode: message failed to be processed by the replica";
     LOG(ERROR) << ex.error_msg;
     throw ex;
@@ -349,7 +349,7 @@ void HAHandler::load_table(const TSessionId& session,
   if (kafka_->send_message_confirm_local_receipt(uuid_str, t)) {
     db_handler_->load_table(session, table_name, rows);
   } else {
-    TMapDException ex;
+    TOmniSciException ex;
     ex.error_msg = "HA mode: message failed to be processed by the replica";
     LOG(ERROR) << ex.error_msg;
     throw ex;
@@ -397,7 +397,7 @@ void HAHandler::create_table(const TSessionId& session,
   if (kafka_->send_message_confirm_local_receipt(uuid_str, t)) {
     db_handler_->create_table(session, table_name, row_desc, file_type, create_params);
   } else {
-    TMapDException ex;
+    TOmniSciException ex;
     ex.error_msg = "HA mode: message failed to be processed by the replica";
     LOG(ERROR) << ex.error_msg;
     throw ex;
@@ -422,7 +422,7 @@ void HAHandler::import_table(const TSessionId& session,
     db_handler_->import_table(session, table_name, file_name, copy_params);
     ;
   } else {
-    TMapDException ex;
+    TOmniSciException ex;
     ex.error_msg = "HA mode: message failed to be processed by the replica";
     LOG(ERROR) << ex.error_msg;
     throw ex;
@@ -476,7 +476,7 @@ void HAHandler::create_link(std::string& _return,
   if (kafka_->send_message_confirm_local_receipt(uuid_str, t)) {
     db_handler_->create_link(_return, session, view_state, view_metadata);
   } else {
-    TMapDException ex;
+    TOmniSciException ex;
     ex.error_msg = "HA mode: message failed to be processed by the replica";
     LOG(ERROR) << ex.error_msg;
     throw ex;
@@ -578,7 +578,7 @@ void HAHandler::import_geo_table(const TSessionId& session,
     db_handler_->import_geo_table(
         session, table_name, file_name, copy_params, row_desc, create_params);
   } else {
-    TMapDException ex;
+    TOmniSciException ex;
     ex.error_msg = "HA mode: message failed to be processed by the replica";
     LOG(ERROR) << ex.error_msg;
     throw ex;
@@ -655,7 +655,7 @@ void HAHandler::set_table_epoch(const TSessionId& session,
                                 const int db_id,
                                 const int table_id,
                                 const int new_epoch) {
-  TMapDException ex;
+  TOmniSciException ex;
   ex.error_msg = "HA mode: set table epoch not possible here, contact support.";
   LOG(ERROR) << ex.error_msg;
   throw ex;
@@ -664,7 +664,7 @@ void HAHandler::set_table_epoch(const TSessionId& session,
 void HAHandler::set_table_epoch_by_name(const TSessionId& session,
                                         const std::string& table_name,
                                         const int new_epoch) {
-  TMapDException ex;
+  TOmniSciException ex;
   ex.error_msg = "HA mode: set table epoch not possible here, contact support.";
   LOG(ERROR) << ex.error_msg;
   throw ex;
@@ -727,7 +727,7 @@ void HAHandler::set_license_key(TLicenseInfo& _return,
     _return.claims.emplace_back(db_handler_->license_claims_.getSignedClaims(nonce));
     return;
   }
-  TMapDException ex;
+  TOmniSciException ex;
   ex.error_msg = "HA mode: message failed to be processed by the replica.";
   LOG(ERROR) << ex.error_msg;
   throw ex;
@@ -800,7 +800,7 @@ int32_t HAHandler::create_dashboard(const TSessionId& session,
         session, dashboard_name, dashboard_state, image_hash, dashboard_metadata);
 
   } else {
-    TMapDException ex;
+    TOmniSciException ex;
     ex.error_msg = std::string("HA mode: failed to create dashboard on consumer ") +
                    std::string(K_DASHBOARD_NAME) + std::string(" ") +
                    std::string(dashboard_name);
@@ -840,7 +840,7 @@ void HAHandler::replace_dashboard(const TSessionId& session,
                                           dashboard_metadata);
 
   } else {
-    TMapDException ex;
+    TOmniSciException ex;
     ex.error_msg = std::string("HA mode: failed to replace dashboard on consumer ") +
                    std::string(K_DASHBOARD_NAME) + std::string(" ") +
                    std::string(dashboard_name);
@@ -859,7 +859,7 @@ void HAHandler::delete_dashboard(const TSessionId& session, const int32_t dashbo
     db_handler_->delete_dashboard(session, dashboard_id);
 
   } else {
-    TMapDException ex;
+    TOmniSciException ex;
     ex.error_msg = std::string("HA mode: failed to delete dashboard on consumer ") +
                    std::string(K_DASHBOARD_ID) + std::string(" ") +
                    std::to_string(dashboard_id);
@@ -887,7 +887,7 @@ void HAHandler::share_dashboard(const TSessionId& session,
     db_handler_->share_dashboard(
         session, dashboard_id, groups, objects, permissions, grant_role);
   } else {
-    TMapDException ex;
+    TOmniSciException ex;
     ex.error_msg = std::string(
                        "HA mode: failed to "
                        "share_dashboard on consumer ") +
@@ -913,7 +913,7 @@ void HAHandler::unshare_dashboard(const TSessionId& session,
   if (kafka_->send_message_confirm_local_receipt(uuid_str, kafka_message)) {
     db_handler_->unshare_dashboard(session, dashboard_id, groups, objects, permissions);
   } else {
-    TMapDException ex;
+    TOmniSciException ex;
     ex.error_msg = std::string(
                        "HA mode: failed to "
                        "unshare_dashboard on consumer ") +
@@ -933,7 +933,7 @@ void HAHandler::load_table_binary_columnar(const TSessionId& session,
                                            const std::string& table_name,
                                            const std::vector<TColumn>& cols) {
   // TODO: implement this method
-  TMapDException ex;
+  TOmniSciException ex;
   ex.error_msg = "HA mode: Unsupported currently";
   LOG(ERROR) << ex.error_msg;
   throw ex;
@@ -943,7 +943,7 @@ void HAHandler::load_table_binary_arrow(const TSessionId& session,
                                         const std::string& table_name,
                                         const std::string& arrow_stream) {
   // TODO: implement this method
-  TMapDException ex;
+  TOmniSciException ex;
   ex.error_msg = "HA mode: Unsupported currently";
   LOG(ERROR) << ex.error_msg;
   throw ex;
@@ -953,7 +953,7 @@ void HAHandler::checkpoint(const TSessionId& session,
                            const int32_t db_id,
                            const int32_t table_id) {
   // TODO: implement this method
-  TMapDException ex;
+  TOmniSciException ex;
   ex.error_msg = "HA mode: checkpoint unsupported currently";
   LOG(ERROR) << ex.error_msg;
   throw ex;

@@ -47,8 +47,8 @@ inline void doMethodCall(MapDPersistentClient* pC, FUNCTOR_TYPE functor) {
       e_stream << "TTransportException caught Thrift connection, retry "
                   "connection. Error [";
       e_stream << ttE.what() << "]";
-    } catch (TMapDException& tmE) {
-      e_stream << "TMapDException caught Thrift connection, retry connection. "
+    } catch (TOmniSciException& tmE) {
+      e_stream << "TOmniSciException caught Thrift connection, retry connection. "
                   "Error [";
       e_stream << tmE.error_msg << "]";
     } catch (TException& tE) {

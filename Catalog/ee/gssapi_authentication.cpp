@@ -52,7 +52,7 @@ class LGSS {
 // TODO: this is copied from DBHandler
 // should be moved to a common include.
 #define THROW_MAPD_EXCEPTION(errstr) \
-  TMapDException ex;                 \
+  TOmniSciException ex;              \
   ex.error_msg = errstr;             \
   LOG(ERROR) << ex.error_msg;        \
   throw ex

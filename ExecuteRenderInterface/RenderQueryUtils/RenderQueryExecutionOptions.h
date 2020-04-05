@@ -28,7 +28,7 @@ struct RenderQueryExecutionOptions {
     CompilationOptions compilation_opts = {
         .device_type = just_validate ? ExecutorDeviceType::CPU
                                      : session_info.get_executor_device_type(),
-        .hoist_literals = true,  // always true - see MapDHandler::execute_rel_alg
+        .hoist_literals = true,  // always true - see DBHandler::execute_rel_alg
         .opt_level = ExecutorOptLevel::Default,
         .with_dynamic_watchdog = with_enable_dynamic_watchdog,
         .allow_lazy_fetch = true};
@@ -56,9 +56,9 @@ struct RenderQueryExecutionOptions {
     //       but it is more of a work horse.
     // #4) allow_loop_joins:
     //       This can always be true for validate queries - similar to
-    //       MapDHandler::execute_rel_alg
+    //       DBHandler::execute_rel_alg
     // #5) All other defaulted options are determined by examining the execute_rel_alg()
-    //     calls inside MapDHandler::sql_execute_impl & MapDHandler::validate_rel_alg
+    //     calls inside DBHandler::sql_execute_impl & DBHandler::validate_rel_alg
     ExecutionOptions exec_opts = {
         .output_columnar_hint = false,                          // See note above
         .allow_multifrag = true,                                // See note above

@@ -39,7 +39,7 @@ ClusterTester::~ClusterTester() {
 }
 
 void Cluster::onMemberUpdated(const LeafHostInfo& host_info) {
-  std::cerr << "MapDHandler::update_leaf " << host_info.getNodeId() << " : "
+  std::cerr << "DBHandler::update_leaf " << host_info.getNodeId() << " : "
             << host_info.getHost() << " : " << host_info.getPort() << " : " << std::endl;
 
   DQR* dqr = dynamic_cast<DQR*>(QR::get());

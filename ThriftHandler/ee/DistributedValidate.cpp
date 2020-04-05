@@ -15,7 +15,7 @@
  */
 
 #include "ThriftHandler/DistributedValidate.h"
-#include "ThriftHandler/MapDHandler.h"
+#include "ThriftHandler/DBHandler.h"
 
 std::string DistributedValidate::validate() const {
   std::ostringstream validate_result;

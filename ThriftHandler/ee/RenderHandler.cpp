@@ -1,9 +1,9 @@
-#include "ThriftHandler/MapDRenderHandler.h"
+#include "ThriftHandler/RenderHandler.h"
 
 #ifdef HAVE_RENDERING
-#include "ExecuteRenderInterface/MapDRenderHandlerImpl.h"
+#include "ExecuteRenderInterface/RenderHandlerImpl.h"
 #else
-class MapDRenderHandler::Impl {};
+class RenderHandler::Impl {};
 #endif  // HAVE_RENDERING
 
 namespace {
@@ -14,13 +14,13 @@ void throw_render_disabled() {
 #endif  // HAVE_RENDERING
 }  // namespace
 
-MapDRenderHandler::MapDRenderHandler(MapDHandler* mapd_handler,
-                                     const size_t render_mem_bytes,
-                                     const size_t render_poly_cache_bytes,
-                                     const size_t max_concurrent_render_sessions,
-                                     const bool enable_auto_clear_render_mem,
-                                     const int render_oom_retry_threshold,
-                                     const SystemParameters mapd_parameters)
+RenderHandler::RenderHandler(DBHandler* mapd_handler,
+                             const size_t render_mem_bytes,
+                             const size_t render_poly_cache_bytes,
+                             const size_t max_concurrent_render_sessions,
+                             const bool enable_auto_clear_render_mem,
+                             const int render_oom_retry_threshold,
+                             const SystemParameters mapd_parameters)
 #ifdef HAVE_RENDERING
     : impl_(std::make_unique<Impl>(mapd_handler,
                                    render_mem_bytes,
@@ -35,9 +35,9 @@ MapDRenderHandler::MapDRenderHandler(MapDHandler* mapd_handler,
 }
 #endif  // HAVE_RENDERING
 
-MapDRenderHandler::~MapDRenderHandler() = default;
+RenderHandler::~RenderHandler() = default;
 
-void MapDRenderHandler::disconnect(const TSessionId& session) {
+void RenderHandler::disconnect(const TSessionId& session) {
 #ifdef HAVE_RENDERING
   impl_->disconnect(session);
 #else
@@ -45,7 +45,7 @@ void MapDRenderHandler::disconnect(const TSessionId& session) {
 #endif  // HAVE_RENDERING
 }
 
-void MapDRenderHandler::render_vega(
+void RenderHandler::render_vega(
     TRenderResult& _return,
     const std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
     const int64_t widget_id,
@@ -60,11 +60,11 @@ void MapDRenderHandler::render_vega(
 #endif  // HAVE_RENDERING
 }
 
-void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
-                                           const TSessionId& session,
-                                           const int64_t widget_id,
-                                           const int16_t node_idx,
-                                           const std::string& vega_json) {
+void RenderHandler::start_render_query(TPendingRenderQuery& _return,
+                                       const TSessionId& session,
+                                       const int64_t widget_id,
+                                       const int16_t node_idx,
+                                       const std::string& vega_json) {
 #ifdef HAVE_RENDERING
   impl_->start_render_query(_return, session, widget_id, node_idx, vega_json);
 #else
@@ -72,10 +72,9 @@ void MapDRenderHandler::start_render_query(TPendingRenderQuery& _return,
 #endif  // HAVE_RENDERING
 }
 
-void MapDRenderHandler::execute_next_render_step(
-    TRenderStepResult& _return,
-    const TPendingRenderQuery& pending_render,
-    const TRenderAggDataMap& merged_data) {
+void RenderHandler::execute_next_render_step(TRenderStepResult& _return,
+                                             const TPendingRenderQuery& pending_render,
+                                             const TRenderAggDataMap& merged_data) {
 #ifdef HAVE_RENDERING
   impl_->execute_next_render_step(_return, pending_render, merged_data);
 #else
@@ -83,7 +82,7 @@ void MapDRenderHandler::execute_next_render_step(
 #endif  // HAVE_RENDERING
 }
 
-void MapDRenderHandler::get_result_row_for_pixel(
+void RenderHandler::get_result_row_for_pixel(
     TPixelTableRowResult& _return,
     const std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
     const int64_t widget_id,
@@ -106,7 +105,7 @@ void MapDRenderHandler::get_result_row_for_pixel(
 #endif  // HAVE_RENDERING
 }
 
-void MapDRenderHandler::clear_gpu_memory() {
+void RenderHandler::clear_gpu_memory() {
 #ifdef HAVE_RENDERING
   impl_->clear_gpu_memory();
 #else
@@ -114,7 +113,7 @@ void MapDRenderHandler::clear_gpu_memory() {
 #endif  // HAVE_RENDERING
 }
 
-void MapDRenderHandler::clear_cpu_memory() {
+void RenderHandler::clear_cpu_memory() {
 #ifdef HAVE_RENDERING
   impl_->clear_cpu_memory();
 #else
@@ -122,7 +121,7 @@ void MapDRenderHandler::clear_cpu_memory() {
 #endif  // HAVE_RENDERING
 }
 
-QueryRenderer::QueryRenderManager* MapDRenderHandler::get_render_manager() {
+QueryRenderer::QueryRenderManager* RenderHandler::get_render_manager() {
 #ifdef HAVE_RENDERING
   return impl_->get_render_manager();
 #else
@@ -131,7 +130,7 @@ QueryRenderer::QueryRenderManager* MapDRenderHandler::get_render_manager() {
 #endif  // HAVE_RENDERING
 }
 
-void MapDRenderHandler::handle_ddl(Parser::DDLStmt* ddl) {
+void RenderHandler::handle_ddl(Parser::DDLStmt* ddl) {
 #ifdef HAVE_RENDERING
   impl_->handle_ddl(ddl);
 #else
@@ -139,7 +138,7 @@ void MapDRenderHandler::handle_ddl(Parser::DDLStmt* ddl) {
 #endif  // HAVE_RENDERING
 }
 
-void MapDRenderHandler::shutdown() {
+void RenderHandler::shutdown() {
 #ifdef HAVE_RENDERING
   impl_->shutdown();
 #else

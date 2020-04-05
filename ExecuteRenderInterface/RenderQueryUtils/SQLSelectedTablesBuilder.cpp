@@ -81,7 +81,7 @@ SQLSelectedTablesBuilder::resolveView(const TableDescriptor& td) {
   // properly checked during the calcite parse. The workaround is to do a SELECT * LIMIT 0
   // on the view so all columns are retrieved yet permissions retained.
   const auto query_ra =
-      RenderQueryRunner::parseToRA(parent_render_query_runner.getMapDRenderHandler(),
+      RenderQueryRunner::parseToRA(parent_render_query_runner.getRenderHandler(),
                                    "SELECT * FROM " + td.tableName + " LIMIT 0",
                                    my_render_info);
 

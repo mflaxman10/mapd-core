@@ -9,11 +9,11 @@
 namespace QueryRenderer {
 
 RenderQueryRunnerLeaf::RenderQueryRunnerLeaf(
-    MapDHandler& mapd_handler,
-    MapDRenderHandler::Impl& render_handler,
+    DBHandler& db_handler,
+    RenderHandler::Impl& render_handler,
     QueryRenderManager& render_manager,
     const std::shared_ptr<const RenderSession> render_session)
-    : RenderQueryRunner(mapd_handler,
+    : RenderQueryRunner(db_handler,
                         render_handler,
                         render_manager,
                         std::move(render_session)) {}

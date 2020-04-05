@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ExecuteRenderInterface/MapDRenderHandlerImpl.h"
+#include "ExecuteRenderInterface/RenderHandlerImpl.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryExecutionOptions.h"
 #include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
@@ -11,8 +11,8 @@ namespace QueryRenderer {
 
 class RenderQueryRunner : public RenderQueryRunnerInterface {
  public:
-  explicit RenderQueryRunner(MapDHandler& mapd_handler,
-                             MapDRenderHandler::Impl& render_handler,
+  explicit RenderQueryRunner(DBHandler& db_handler,
+                             RenderHandler::Impl& render_handler,
                              QueryRenderManager& render_manager,
                              const std::shared_ptr<const RenderSession> render_session);
 
@@ -23,7 +23,7 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
 
   RenderInfo& getRenderInfo() { return render_info_; }
   QueryRenderManager& getRenderManager() { return render_manager_; }
-  MapDRenderHandler::Impl& getMapDRenderHandler() { return render_handler_; }
+  RenderHandler::Impl& getRenderHandler() { return render_handler_; }
   RenderQueryExecutionOptions getRenderQueryExecutionOptions() const {
     return render_query_exec_opts_;
   }
@@ -63,7 +63,7 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
                                              const QueryDataLayout* query_data_layout,
                                              const ResultSet* results) const final;
 
-  inline static std::string parseToRA(MapDRenderHandler::Impl& render_handler,
+  inline static std::string parseToRA(RenderHandler::Impl& render_handler,
                                       const std::string& sql_str,
                                       RenderInfo& render_info) {
     return render_handler.parse_to_ra(sql_str, render_info);
@@ -83,7 +83,7 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
       const RenderQueryExecutionOptions& render_query_exec_opts);
 
  protected:
-  MapDRenderHandler::Impl& render_handler_;
+  RenderHandler::Impl& render_handler_;
   QueryRenderManager& render_manager_;
   std::shared_ptr<Executor> executor_;
 

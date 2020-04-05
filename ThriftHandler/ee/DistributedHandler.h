@@ -1,37 +1,18 @@
 /*
- * Copyright 2017 MapD Technologies, Inc.
+ * Copyright 2020 OmniSci, Inc.
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
  */
 
-/*
- * File:   MapDDistributedHandler.h
- * Author: Chris Root
- *
- * Created on Nov 6, 2017, 10:00 AM
- */
+#pragma once
 
-#ifndef MAPDDISTRIBUTEDHANDLER_H_
-#define MAPDDISTRIBUTEDHANDLER_H_
-
-#include "ThriftHandler/MapDHandler.h"
+#include "ThriftHandler/DBHandler.h"
 
 class MapDAggHandler {
  public:
   ~MapDAggHandler() {}
 
  private:
-  MapDAggHandler(MapDHandler* mapd_handler) : mapd_handler_(mapd_handler) {
+  MapDAggHandler(DBHandler* mapd_handler) : mapd_handler_(mapd_handler) {
     CHECK(mapd_handler_ && mapd_handler_->leaf_aggregator_.leafCount() > 0);
   }
 
@@ -44,8 +25,8 @@ class MapDAggHandler {
                        const int32_t at_most_n,
                        const SystemParameters& mapd_parameters);
 
-  MapDHandler* mapd_handler_;
-  friend class MapDHandler;
+  DBHandler* mapd_handler_;
+  friend class DBHandler;
   mapd_shared_mutex leafFlowMutex_;
 };
 
@@ -54,7 +35,7 @@ class MapDLeafHandler {
   ~MapDLeafHandler() {}
 
  private:
-  MapDLeafHandler(MapDHandler* mapd_handler) : mapd_handler_(mapd_handler) {
+  MapDLeafHandler(DBHandler* mapd_handler) : mapd_handler_(mapd_handler) {
     CHECK(g_cluster && mapd_handler_ && mapd_handler_->leaf_aggregator_.leafCount() == 0);
   }
 
@@ -76,8 +57,6 @@ class MapDLeafHandler {
 
   void flush_queue();
 
-  MapDHandler* mapd_handler_;
-  friend class MapDHandler;
+  DBHandler* mapd_handler_;
+  friend class DBHandler;
 };
-
-#endif /* MAPDDISTRIBUTEDHANDLER_H_ */

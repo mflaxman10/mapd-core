@@ -9,8 +9,8 @@ namespace QueryRenderer {
 class RenderQueryRunnerAgg : public RenderQueryRunner {
  public:
   explicit RenderQueryRunnerAgg(
-      MapDHandler& mapd_handler,
-      MapDRenderHandler::Impl& render_handler,
+      DBHandler& db_handler,
+      RenderHandler::Impl& render_handler,
       QueryRenderManager& render_manager,
       const std::shared_ptr<const RenderSession> render_session);
   RenderQueryRunnerAgg() = delete;

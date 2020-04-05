@@ -1,4 +1,8 @@
-#include "MapDDistributedHandler.h"
+/**
+ * Copyright 2020 OmniSci, Inc
+ */
+
+#include "DistributedHandler.h"
 #include "MapDServer.h"
 #include "QueryEngine/PendingExecutionClosure.h"
 #include "gen-cpp/CalciteServer.h"
@@ -362,7 +366,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     struct ThriftDistributedItasLeafConnector : public DistributedConnector {
      public:
       ThriftDistributedItasLeafConnector(
-          MapDHandler* handler,
+          DBHandler* handler,
           decltype(execute_calcite_permissable_query) execute_query)
           : mapd_handler_(handler), execute_calcite_permissable_query_(execute_query){};
       ~ThriftDistributedItasLeafConnector() override{};
@@ -423,14 +427,14 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       }
 
      private:
-      MapDHandler* mapd_handler_;
+      DBHandler* mapd_handler_;
       decltype(execute_calcite_permissable_query) execute_calcite_permissable_query_;
     };
 
     if (pw.is_copy_to) {
       SQLParser parser;
       std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
-      auto shimmed_query_str = MapDHandler::apply_copy_to_shim(query_str);
+      auto shimmed_query_str = DBHandler::apply_copy_to_shim(query_str);
       std::string last_parsed;
       int num_parse_errors = parser.parse(shimmed_query_str, parse_trees, last_parsed);
       if (num_parse_errors > 0) {

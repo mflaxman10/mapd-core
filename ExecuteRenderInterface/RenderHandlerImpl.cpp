@@ -1,4 +1,4 @@
-#include "ExecuteRenderInterface/MapDRenderHandlerImpl.h"
+#include "ExecuteRenderInterface/RenderHandlerImpl.h"
 
 #include "ExecuteRenderInterface/RenderQueryUtils/ProjHitTestColSqlBuilder.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunner.h"
@@ -9,7 +9,7 @@
 #include "QueryRenderer/ThriftUtils.h"
 #include "QueryRenderer/Utils/StringUtils.h"
 #include "Shared/Rendering/HitTestTypes.h"
-#include "ThriftHandler/MapDHandler.h"
+#include "ThriftHandler/DBHandler.h"
 #include "gen-cpp/calciteserver_types.h"
 
 namespace {
@@ -86,24 +86,24 @@ void throw_distributed_render_disabled() {
 
 }  // namespace
 
-MapDRenderHandler::Impl::Impl(MapDHandler* mapd_handler,
-                              const size_t render_mem_bytes,
-                              const size_t render_poly_cache_bytes,
-                              const size_t max_concurrent_render_sessions,
-                              const bool enable_auto_clear_render_mem,
-                              const int render_oom_retry_threshold,
-                              const SystemParameters mapd_parameters)
-    : mapd_handler_(mapd_handler)
+RenderHandler::Impl::Impl(DBHandler* db_handler,
+                          const size_t render_mem_bytes,
+                          const size_t render_poly_cache_bytes,
+                          const size_t max_concurrent_render_sessions,
+                          const bool enable_auto_clear_render_mem,
+                          const int render_oom_retry_threshold,
+                          const SystemParameters system_parameters)
+    : db_handler_(db_handler)
     , enable_auto_clear_render_mem_(enable_auto_clear_render_mem)
     , render_oom_retry_threshold_(render_oom_retry_threshold)
-    , mapd_parameters_(mapd_parameters) {
-  CHECK(mapd_handler_);
+    , system_parameters_(system_parameters) {
+  CHECK(db_handler_);
   // TODO(croot): remove the cpu_mode_only_ rendering restriction
   // when cpu-mode with hardware accelerated rendering
   // or cpu-mode with software rendering is supported.
-  if (!mapd_handler->cpu_mode_only_) {
+  if (!db_handler_->cpu_mode_only_) {
     render_manager_ = std::make_unique<::QueryRenderer::QueryRenderManager>(
-        mapd_handler->data_mgr_->getCudaMgr(),
+        db_handler_->data_mgr_->getCudaMgr(),
         render_mem_bytes,
         render_poly_cache_bytes,
         max_concurrent_render_sessions,
@@ -128,14 +128,14 @@ MapDRenderHandler::Impl::Impl(MapDHandler* mapd_handler,
   }
 }
 
-MapDRenderHandler::Impl::~Impl() {}
+RenderHandler::Impl::~Impl() {}
 
-void MapDRenderHandler::Impl::disconnect(const TSessionId& session) {
+void RenderHandler::Impl::disconnect(const TSessionId& session) {
   std::lock_guard<std::mutex> render_lock(render_mutex_);
   render_manager_->removeSessionId(session);
 }
 
-void MapDRenderHandler::Impl::render_vega(
+void RenderHandler::Impl::render_vega(
     TRenderResult& _return,
     const std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
     const int64_t widget_id,
@@ -160,12 +160,12 @@ void MapDRenderHandler::Impl::render_vega(
   CHECK(session_info);
   const auto& cat = session_info->getCatalog();
   auto executor = Executor::getExecutor(cat.getCurrentDB().dbId,
-                                        mapd_handler_->jit_debug_ ? "/tmp" : "",
-                                        mapd_handler_->jit_debug_ ? "mapdquery" : "",
-                                        mapd_handler_->mapd_parameters_);
+                                        db_handler_->jit_debug_ ? "/tmp" : "",
+                                        db_handler_->jit_debug_ ? "mapdquery" : "",
+                                        db_handler_->mapd_parameters_);
   CHECK(executor);
 
-  auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
+  auto& leaf_aggregator = db_handler_->leaf_aggregator_;
   auto render_session = std::make_shared<const ::QueryRenderer::RenderSession>(
       session_info, static_cast<::QueryRenderer::WidgetId>(widget_id));
 
@@ -178,7 +178,7 @@ void MapDRenderHandler::Impl::render_vega(
           render_manager_.get(),
           render_session,
           std::make_unique<QueryRenderer::RenderQueryRunnerAgg>(
-              *mapd_handler_, *this, *render_manager_, render_session),
+              *db_handler_, *this, *render_manager_, render_session),
           compression_level,
           true);
 #else
@@ -189,7 +189,7 @@ void MapDRenderHandler::Impl::render_vega(
           vega_json,
           render_session,
           std::make_unique<QueryRenderer::RenderQueryRunner>(
-              *mapd_handler_, *this, *render_manager_, render_session),
+              *db_handler_, *this, *render_manager_, render_session),
           compression_level,
           true);
     }
@@ -201,13 +201,13 @@ void MapDRenderHandler::Impl::render_vega(
   _return.vega_metadata = render_manager_->serializeToVega(*render_session);
 }
 
-void MapDRenderHandler::Impl::start_render_query(TPendingRenderQuery& _return,
-                                                 const TSessionId& session,
-                                                 const int64_t widget_id,
-                                                 const int16_t node_idx,
-                                                 const std::string& vega_json) {
+void RenderHandler::Impl::start_render_query(TPendingRenderQuery& _return,
+                                             const TSessionId& session,
+                                             const int64_t widget_id,
+                                             const int16_t node_idx,
+                                             const std::string& vega_json) {
 #ifdef MAPD_EDITION_EE
-  if (mapd_handler_->leaf_aggregator_.leafCount() > 0) {
+  if (db_handler_->leaf_aggregator_.leafCount() > 0) {
     throw std::runtime_error("start_render_query() can only be called on leaf nodes.");
   }
 
@@ -216,7 +216,7 @@ void MapDRenderHandler::Impl::start_render_query(TPendingRenderQuery& _return,
       "Backend rendering in Distributed CPU-only mode is currently unsupported.");
 #endif
   // TODO(croot): do we need to lock the render_mutex_ here?
-  const auto session_ptr = mapd_handler_->get_session_copy_ptr(session);
+  const auto session_ptr = db_handler_->get_session_copy_ptr(session);
   start_render_query_impl_(
       _return,
       std::make_shared<const ::QueryRenderer::RenderSession>(session_ptr, widget_id),
@@ -227,7 +227,7 @@ void MapDRenderHandler::Impl::start_render_query(TPendingRenderQuery& _return,
 #endif  // MAPD_EDITION_EE
 }
 
-void MapDRenderHandler::Impl::start_render_query_impl_(
+void RenderHandler::Impl::start_render_query_impl_(
     TPendingRenderQuery& _return,
     std::shared_ptr<const ::QueryRenderer::RenderSession> render_session,
     const int16_t node_idx,
@@ -238,19 +238,19 @@ void MapDRenderHandler::Impl::start_render_query_impl_(
       node_idx,
       render_session,
       std::make_unique<QueryRenderer::RenderQueryRunnerLeaf>(
-          *mapd_handler_, *this, *render_manager_, render_session),
+          *db_handler_, *this, *render_manager_, render_session),
       render_manager_.get(),
       vega_json,
       requested_render_id);
   _return.id = closure->getId();
 }
 
-void MapDRenderHandler::Impl::execute_next_render_step(
+void RenderHandler::Impl::execute_next_render_step(
     TRenderStepResult& _return,
     const TPendingRenderQuery& pending_render,
     const TRenderAggDataMap& merged_data) {
 #ifdef MAPD_EDITION_EE
-  if (mapd_handler_->leaf_aggregator_.leafCount() > 0) {
+  if (db_handler_->leaf_aggregator_.leafCount() > 0) {
     throw std::runtime_error(
         "render_vega_raw_pixels() can only be called on leaf nodes.");
   }
@@ -287,12 +287,12 @@ void MapDRenderHandler::Impl::execute_next_render_step(
     const auto map_byte_sz =
         convertAggDataMapForThrift(_return.merge_data, step_result.merge_data);
     if (map_byte_sz) {
-      if (map_byte_sz > MapDHandler::max_bytes_for_thrift()) {
+      if (map_byte_sz > DBHandler::max_bytes_for_thrift()) {
         throw std::runtime_error(
             "Render aggregator data map is too big to transfer to aggregator. Data "
             "size: " +
             std::to_string(map_byte_sz) + " bytes. Max size: " +
-            std::to_string(MapDHandler::max_bytes_for_thrift()) + " bytes.");
+            std::to_string(DBHandler::max_bytes_for_thrift()) + " bytes.");
       }
       LOG(INFO) << "Render aggregated data serialized to " << map_byte_sz
                 << " bytes for id: " << pending_render.id;
@@ -310,7 +310,7 @@ void MapDRenderHandler::Impl::execute_next_render_step(
 #endif  // MAPD_EDITION_EE
 }
 
-std::string MapDRenderHandler::Impl::dump_table_col_names(
+std::string RenderHandler::Impl::dump_table_col_names(
     const VegaTableColNamesMap& table_col_names) {
   std::ostringstream oss;
   for (const auto table_col : table_col_names) {
@@ -322,7 +322,7 @@ std::string MapDRenderHandler::Impl::dump_table_col_names(
   return oss.str();
 }
 
-void MapDRenderHandler::Impl::get_result_row_for_pixel(
+void RenderHandler::Impl::get_result_row_for_pixel(
     TPixelTableRowResult& _return,
     const std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
     const int64_t widget_id,
@@ -351,7 +351,7 @@ void MapDRenderHandler::Impl::get_result_row_for_pixel(
   total_time = measure<>::execution([&]() {
     auto& cat = session_info->getCatalog();
     auto executor = Executor::getExecutor(
-        cat.getCurrentDB().dbId, "", "", mapd_handler_->mapd_parameters_);
+        cat.getCurrentDB().dbId, "", "", db_handler_->mapd_parameters_);
     CHECK(executor && render_manager_);
     auto render_session = std::make_shared<const ::QueryRenderer::RenderSession>(
         session_info, static_cast<::QueryRenderer::WidgetId>(widget_id));
@@ -386,7 +386,7 @@ void MapDRenderHandler::Impl::get_result_row_for_pixel(
       TQueryResult ret;
       ret.row_set.is_columnar = column_format;
 
-      auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
+      auto& leaf_aggregator = db_handler_->leaf_aggregator_;
       CHECK_LT(table_id, -1);
 
       if (leaf_aggregator.leafCount() > 0 &&
@@ -585,7 +585,7 @@ void MapDRenderHandler::Impl::get_result_row_for_pixel(
             CHECK(expr) << "Invalid target entry " << target_entry.get_resname()
                         << " at idx " << i;
             const auto& type_info = expr->get_type_info();
-            ret.row_set.row_desc[idx] = mapd_handler_->convert_target_metainfo(
+            ret.row_set.row_desc[idx] = db_handler_->convert_target_metainfo(
                 TargetMetaInfo(target_entry.get_resname(), type_info), idx);
 
             if (column_format) {
@@ -601,7 +601,7 @@ void MapDRenderHandler::Impl::get_result_row_for_pixel(
                     std::to_string(pixel.y) + "].");
               }
               TColumn tcol;
-              mapd_handler_->value_to_thrift_column(crt_row[i], type_info, tcol);
+              db_handler_->value_to_thrift_column(crt_row[i], type_info, tcol);
               ret.row_set.columns[idx] = tcol;
             } else {
               if (trow.cols.empty()) {
@@ -615,7 +615,7 @@ void MapDRenderHandler::Impl::get_result_row_for_pixel(
                     "\" at pixel [" + std::to_string(pixel.x) + ", " +
                     std::to_string(pixel.y) + "].");
               }
-              trow.cols[idx] = mapd_handler_->value_to_thrift(crt_row[i], type_info);
+              trow.cols[idx] = db_handler_->value_to_thrift(crt_row[i], type_info);
             }
           } else if (is_projection_query || isPolyCache) {
             // TODO(croot): handle custom projections of existing columns. For
@@ -801,16 +801,16 @@ void MapDRenderHandler::Impl::get_result_row_for_pixel(
             }
 
             TQueryResult tmpResult;
-            auto query_state = mapd_handler_->create_query_state(
+            auto query_state = db_handler_->create_query_state(
                 session_info, std::move(hittest_query_str));
             stdlog.setQueryState(query_state);
-            mapd_handler_->sql_execute_impl(tmpResult,
-                                            query_state->createQueryStateProxy(),
-                                            column_format,
-                                            nonce,
-                                            ExecutorDeviceType::CPU,
-                                            -1,
-                                            -1);
+            db_handler_->sql_execute_impl(tmpResult,
+                                          query_state->createQueryStateProxy(),
+                                          column_format,
+                                          nonce,
+                                          ExecutorDeviceType::CPU,
+                                          -1,
+                                          -1);
 
             // build out the results of from the hit-test query, placed in the
             // appropriate slot index
@@ -851,29 +851,29 @@ void MapDRenderHandler::Impl::get_result_row_for_pixel(
   });
 }
 
-void MapDRenderHandler::Impl::clear_gpu_memory() {
+void RenderHandler::Impl::clear_gpu_memory() {
   std::lock_guard<std::mutex> render_lock(render_mutex_);
   clear_gpu_memory_impl();
 }
 
-void MapDRenderHandler::Impl::clear_gpu_memory_impl() {
+void RenderHandler::Impl::clear_gpu_memory_impl() {
   CHECK(render_manager_);
   LOG(INFO) << "clearing render context/memory on gpus "
             << QueryRenderer::to_string(render_manager_->getAllGpuIds());
   render_manager_->clearGpuMemory();
 }
 
-void MapDRenderHandler::Impl::clear_cpu_memory() {
+void RenderHandler::Impl::clear_cpu_memory() {
   std::lock_guard<std::mutex> render_lock(render_mutex_);
   CHECK(render_manager_);
   render_manager_->clearCpuMemory();
 }
 
-::QueryRenderer::QueryRenderManager* MapDRenderHandler::Impl::get_render_manager() {
+::QueryRenderer::QueryRenderManager* RenderHandler::Impl::get_render_manager() {
   return render_manager_.get();
 }
 
-void MapDRenderHandler::Impl::handle_ddl(Parser::DDLStmt* ddl) {
+void RenderHandler::Impl::handle_ddl(Parser::DDLStmt* ddl) {
   // NOTE: not acquiring any high-level locks here. Any critical sections should have
   // locks at the lowest levels to avoid any deadlock scenarios. See:
   // https://omnisci.atlassian.net/browse/BE-4805
@@ -918,20 +918,20 @@ void MapDRenderHandler::Impl::handle_ddl(Parser::DDLStmt* ddl) {
   }
 }
 
-void MapDRenderHandler::Impl::shutdown() {
+void RenderHandler::Impl::shutdown() {
   render_manager_.reset();
 }
 
-std::string MapDRenderHandler::Impl::parse_to_ra(const std::string& query_str,
-                                                 RenderInfo& render_info) {
+std::string RenderHandler::Impl::parse_to_ra(const std::string& query_str,
+                                             RenderInfo& render_info) {
   auto query_state =
-      mapd_handler_->create_query_state(render_info.getSessionInfoPtr(), query_str);
-  return mapd_handler_
+      db_handler_->create_query_state(render_info.getSessionInfoPtr(), query_str);
+  return db_handler_
       ->parse_to_ra(query_state->createQueryStateProxy(),
                     query_str,
                     {},
                     false,
-                    mapd_parameters_,
+                    system_parameters_,
                     &render_info)
       .first.plan_result;
 }

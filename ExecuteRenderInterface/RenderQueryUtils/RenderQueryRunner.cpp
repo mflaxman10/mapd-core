@@ -7,7 +7,7 @@
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "Shared/measure.h"
-#include "ThriftHandler/MapDHandler.h"
+#include "ThriftHandler/DBHandler.h"
 
 namespace QueryRenderer {
 
@@ -45,25 +45,25 @@ bool is_poly_table(const decltype(TableDescriptor::tableId) table_id,
 }  // namespace
 
 RenderQueryRunner::RenderQueryRunner(
-    MapDHandler& mapd_handler,
-    MapDRenderHandler::Impl& render_handler,
+    DBHandler& db_handler,
+    RenderHandler::Impl& render_handler,
     QueryRenderManager& render_manager,
     const std::shared_ptr<const RenderSession> render_session)
     : render_handler_(render_handler)
     , render_manager_(render_manager)
     , executor_(Executor::getExecutor(
           render_session->getSessionInfo().getCatalog().getCurrentDB().dbId,
-          mapd_handler.jit_debug_ ? "/tmp" : "",
-          mapd_handler.jit_debug_ ? "mapdquery" : "",
-          mapd_handler.mapd_parameters_))
+          db_handler.jit_debug_ ? "/tmp" : "",
+          db_handler.jit_debug_ ? "mapdquery" : "",
+          db_handler.mapd_parameters_))
     , render_info_(std::move(render_session), {true})
-    , render_query_exec_opts_({mapd_handler.allow_multifrag_,
-                               mapd_handler.allow_loop_joins_,
+    , render_query_exec_opts_({db_handler.allow_multifrag_,
+                               db_handler.allow_loop_joins_,
                                g_enable_watchdog,
                                g_enable_dynamic_watchdog,
                                g_dynamic_watchdog_time_limit,
-                               mapd_handler.mapd_parameters_.gpu_input_mem_limit,
-                               mapd_handler.jit_debug_}) {}
+                               db_handler.mapd_parameters_.gpu_input_mem_limit,
+                               db_handler.jit_debug_}) {}
 
 void RenderQueryRunner::notifyQueryExecutionComplete() const {
   if (render_info_.render_allocator_map_ptr) {
@@ -214,7 +214,7 @@ ExecutionResult RenderQueryRunner::executeQuery(
   // TODO(croot): verify that there are no MODIFY nodes in the tree?
   // A couple ways we could do this:
   //  1) check the query ra for MODIFY nodes
-  //  2) check the std::map of table names from MapDHandler::parse_to_ra() that is
+  //  2) check the std::map of table names from DBHandler::parse_to_ra() that is
   //     formatted for locking. If that map has a 'true' attached to any table name, that
   //     means an inserted, updated, or deleted is attempted.
   mapd_shared_lock<mapd_shared_mutex> executeReadLock(
@@ -357,16 +357,16 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
   CHECK(executor_);
   const auto& session_info = render_info_.getSessionInfo();
 
-  // TODO(croot): have a utility function to execute queries, probably in MapDHandler
+  // TODO(croot): have a utility function to execute queries, probably in DBHandler
   // somewhere so that we don't have two execution paths. Right now there are 2, the
   // execution path for sql_execute, and the execution path for render_vega when there
   // are sql queries. A single place would be preferred so that there is only one place
   // to add new code and to keep the two paths in sync when executing queries (the flush
   // in execute_leaf_render_query would've been caught immediately had that been done)
   //
-  // The two code paths were split because MapDHandler::sql_query_impl was designed to
+  // The two code paths were split because DBHandler::sql_query_impl was designed to
   // work in the Thrift object space, where here we're not. So a proper utility function
-  // would act as another layer of abstraction that MapDHandler::sql_query_impl would
+  // would act as another layer of abstraction that DBHandler::sql_query_impl would
   // call.
 
   auto execution_clock = timer_start();

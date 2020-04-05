@@ -17,7 +17,7 @@
 #include "Shared/Compressor.h"
 #include "Shared/Logger.h"
 #include "Shared/scope.h"
-#include "ThriftHandler/MapDHandler.h"
+#include "ThriftHandler/DBHandler.h"
 
 #ifdef HAVE_RENDERING
 #include "QueryRenderer/Data/Transforms/Enums.h"
@@ -859,11 +859,11 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
   const auto map_byte_sz = convertAggDataMapForThrift(
       merged_data, render_manager->getDistributedMergeData(*render_session));
   if (map_byte_sz) {
-    if (map_byte_sz > MapDHandler::max_bytes_for_thrift()) {
+    if (map_byte_sz > DBHandler::max_bytes_for_thrift()) {
       throw std::runtime_error(
           "Render aggregator data map is too big to transfer to leaves. Data size: " +
           std::to_string(map_byte_sz) + " bytes. Max size: " +
-          std::to_string(MapDHandler::max_bytes_for_thrift()) + " bytes.");
+          std::to_string(DBHandler::max_bytes_for_thrift()) + " bytes.");
     }
     LOG(INFO) << "Render aggregated data serialized to " << map_byte_sz
               << " on aggregator.";

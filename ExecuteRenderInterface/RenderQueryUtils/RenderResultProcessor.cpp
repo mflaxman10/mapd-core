@@ -3262,7 +3262,7 @@ void RenderResultProcessor::renderPolygonsNonInSitu(
   // way NOTE: we have to be careful here about appropriately locking for multi-threads.
   // This function can be called thru two separate code paths, one is
   // QueryRenderManager::runRenderRequest(), which uses an appropriate render lock,
-  // and the other is thru the old MapDHandler::render(), which also has a render lock
+  // and the other is thru the old DBHandler::render(), which also has a render lock
   // which keeps this code safe, but if either of those locks are to be removed, it
   // could leave this code vulnerable without the above lock
   bool changed = false;

@@ -48,7 +48,7 @@ inline K deserializeThrift(const char* cstr, size_t len, K obj) {
 KafkaMgr::KafkaMgr(std::string topic,
                    std::string group_id,
                    std::string broker,
-                   mapd::shared_ptr<MapDHandler>& mapd_handler)
+                   mapd::shared_ptr<DBHandler>& mapd_handler)
     : topic_(topic), group_id_(group_id), brokers_(broker), mapd_handler_(mapd_handler) {
   create_producer();
 };

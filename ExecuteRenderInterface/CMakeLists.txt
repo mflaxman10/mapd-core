@@ -1,7 +1,7 @@
-set(EXECUTE_RENDER_INTERFACE_SOURCES MapDRenderHandlerImpl.cpp)
+set(EXECUTE_RENDER_INTERFACE_SOURCES RenderHandlerImpl.cpp)
 set(EXECUTE_RENDER_INTERFACE_LIBS)
 
-list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES MapDRenderHandlerImpl.cpp)
+list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES RenderHandlerImpl.cpp)
 list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES
       RenderQueryUtils/SQLSelectedTablesBuilder.cpp
       RenderQueryUtils/ProjHitTestColSqlBuilder.cpp

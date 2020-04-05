@@ -20,7 +20,7 @@
 #include <future>
 #include <iostream>
 #include <sstream>
-#include "ThriftHandler/MapDHandler.h"
+#include "ThriftHandler/DBHandler.h"
 #include "libjwt.hpp"
 
 namespace Distributed {

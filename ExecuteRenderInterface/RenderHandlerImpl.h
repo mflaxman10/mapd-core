@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ThriftHandler/MapDRenderHandler.h"
+#include "ThriftHandler/RenderHandler.h"
 
 #include <boost/core/noncopyable.hpp>
 
@@ -12,22 +12,21 @@ namespace QueryRenderer {
 class RenderQueryRunner;
 }  // namespace QueryRenderer
 
-class MapDRenderHandler::Impl : public boost::noncopyable {
+class RenderHandler::Impl : public boost::noncopyable {
  public:
   Impl() = delete;
-  explicit Impl(MapDHandler* mapd_handler,
+  explicit Impl(DBHandler* db_handler,
                 const size_t render_mem_bytes,
                 const size_t render_poly_cache_bytes,
                 const size_t max_concurrent_render_sessions,
                 const bool enable_auto_clear_render_mem,
                 const int render_oom_retry_threshold,
-                const SystemParameters mapd_parameters);
+                const SystemParameters system_parameters);
 
   ~Impl();
 
   template <class UnaryFunction>
-  static decltype(auto) check_oom(MapDRenderHandler::Impl& render_handler,
-                                  UnaryFunction f) {
+  static decltype(auto) check_oom(RenderHandler::Impl& render_handler, UnaryFunction f) {
     try {
       return f();
     } catch (gfx::OutOfGpuMemoryError& e) {
@@ -43,7 +42,7 @@ class MapDRenderHandler::Impl : public boost::noncopyable {
   }
 
   template <class UnaryFunction>
-  static decltype(auto) check_oom_w_retry(MapDRenderHandler::Impl& render_handler,
+  static decltype(auto) check_oom_w_retry(RenderHandler::Impl& render_handler,
                                           UnaryFunction f) {
     size_t retry_cnt{0};
     auto call_f_w_retry_cnt = [&]() -> decltype(auto) { return f(retry_cnt++); };
@@ -114,10 +113,10 @@ class MapDRenderHandler::Impl : public boost::noncopyable {
   void shutdown();
 
   std::mutex render_mutex_;
-  MapDHandler* mapd_handler_;
+  DBHandler* db_handler_;
   const bool enable_auto_clear_render_mem_;
   const int render_oom_retry_threshold_;
-  SystemParameters mapd_parameters_;
+  SystemParameters system_parameters_;
 
   std::unique_ptr<QueryRenderer::QueryRenderManager> render_manager_;
 
@@ -128,6 +127,6 @@ class MapDRenderHandler::Impl : public boost::noncopyable {
       const std::string& vega_json,
       const int64_t requested_render_id = -1);
 
-  friend class MapDRenderHandler;
+  friend class RenderHandler;
   friend class QueryRenderer::RenderQueryRunner;
 };

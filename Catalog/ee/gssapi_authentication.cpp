@@ -49,7 +49,7 @@ class LGSS {
   gss_OID_set_desc mechs_;
 };
 
-// TODO: this is copied from MapDHandler
+// TODO: this is copied from DBHandler
 // should be moved to a common include.
 #define THROW_MAPD_EXCEPTION(errstr) \
   TMapDException ex;                 \

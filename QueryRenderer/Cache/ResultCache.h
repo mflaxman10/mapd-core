@@ -27,7 +27,7 @@ struct QueryResultCacheItem {
                           // determine, along with the size of used_tables_in_query, as a
                           // reasonable way to determine if the query was a projection
                           // query, which is used during hit-testing:
-                          // MapDRenderHandler::get_result_row_for_pixel
+                          // RenderHandler::get_result_row_for_pixel
   std::chrono::milliseconds last_used_time;
 
   explicit QueryResultCacheItem(

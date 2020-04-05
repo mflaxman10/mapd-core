@@ -27,7 +27,7 @@
 #include <boost/uuid/uuid.hpp>             // uuid class
 #include <boost/uuid/uuid_generators.hpp>  // generators
 #include <boost/uuid/uuid_io.hpp>          // streaming operators etc.
-#include "../MapDHandler.h"
+#include "../DBHandler.h"
 #include "KafkaMgr.h"
 #include "Shared/SystemParameters.h"
 #include "Shared/mapd_shared_ptr.h"
@@ -35,13 +35,12 @@
 
 class HAHandler : public MapDIf {
  public:
-  HAHandler(SystemParameters& mapd_parameters,
-            mapd::shared_ptr<MapDHandler>& mapd_handler);
+  HAHandler(SystemParameters& mapd_parameters, mapd::shared_ptr<DBHandler>& mapd_handler);
 
   ~HAHandler() override;
 
   // Important ****
-  //         This block must be keep in sync with mapd.thrift and MapDHandler.h
+  //         This block must be keep in sync with mapd.thrift and DBHandler.h
   //         Please keep in same order for easy check and cut and paste
   // Important ****
   void krb5_connect(TKrb5Session& session,
@@ -302,7 +301,7 @@ class HAHandler : public MapDIf {
       const std::vector<TUserDefinedTableFunction>& udtfs,
       const std::map<std::string, std::string>& device_ir_map) override;
 
-  // end of sync block for MapDHandler and mapd.thrift
+  // end of sync block for DBHandler and mapd.thrift
 
   void process_message(const rapidjson::Document& document);
 
@@ -311,7 +310,7 @@ class HAHandler : public MapDIf {
   rapidjson::Document getDocument(const int32_t msg_type,
                                   const std::string uuid,
                                   const TSessionId& session);
-  mapd::shared_ptr<MapDHandler>& mapd_handler_;
+  mapd::shared_ptr<DBHandler>& mapd_handler_;
   mapd::shared_ptr<KafkaMgr> kafka_;
   boost::uuids::random_generator generator_;
   SystemParameters& mapd_parameters_;

@@ -5,20 +5,20 @@
 #include <rapidjson/document.h>
 
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderResultProcessor.h"
-#include "ThriftHandler/MapDHandler.h"
+#include "ThriftHandler/DBHandler.h"
 
 namespace QueryRenderer {
 
 RenderQueryRunnerAgg::RenderQueryRunnerAgg(
-    MapDHandler& mapd_handler,
-    MapDRenderHandler::Impl& render_handler,
+    DBHandler& db_handler,
+    RenderHandler::Impl& render_handler,
     QueryRenderManager& render_manager,
     const std::shared_ptr<const RenderSession> render_session)
-    : RenderQueryRunner(mapd_handler,
+    : RenderQueryRunner(db_handler,
                         render_handler,
                         render_manager,
                         std::move(render_session))
-    , leaf_aggregator_(mapd_handler.leaf_aggregator_) {}
+    , leaf_aggregator_(db_handler.leaf_aggregator_) {}
 
 bool RenderQueryRunnerAgg::isAggregateQuery(
     const std::string& query_ra,

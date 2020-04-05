@@ -81,7 +81,7 @@ class PendingExecutionClosure {
   std::mutex current_step_mutex_;
 
   // TableStepLocks are high-level locks taken before the executor lock during each query
-  // step. These locks mimic the locking process in MapDHandler::sql_execute_impl
+  // step. These locks mimic the locking process in DBHandler::sql_execute_impl
   struct TableStepLocks {
     std::unique_ptr<mapd_shared_lock<mapd_shared_mutex>> execute_read_lock_;
     lockmgr::LockedTableDescriptors table_locks_;

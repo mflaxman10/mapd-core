@@ -489,7 +489,9 @@ struct QueryStepExecutor {
                   step_result.serialized_rows, ra_executor.getExecutor());
             });
             LOG(INFO) << "Leaf " << std::to_string(leaf_idx) << " executed in "
-                      << time_to_execute << " ms, unserialized "
+                      << time_to_execute << " ms, entry_count("
+                      << step_result.serialized_rows.descriptor.entry_count
+                      << "), unserialized "
                       << step_result.serialized_rows.buffers_total_size
                       << " bytes of results in " << time_to_unserialize << " ms.";
             std::lock_guard<std::mutex> lock(leaves_mutex);

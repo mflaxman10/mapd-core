@@ -2,7 +2,7 @@
 
 #include "Catalog/SessionInfo.h"
 #include "QueryEngine/CompilationOptions.h"
-#include "Shared/MapDParameters.h"
+#include "Shared/SystemParameters.h"
 
 extern bool g_enable_watchdog;
 extern bool g_enable_dynamic_watchdog;
@@ -17,7 +17,7 @@ struct RenderQueryExecutionOptions {
   const bool with_enable_watchdog = g_enable_watchdog;
   const bool with_enable_dynamic_watchdog = g_enable_dynamic_watchdog;
   const unsigned dynamic_watchdog_time_limit = g_dynamic_watchdog_time_limit;
-  const double gpu_input_mem_limit_percent = MapDParameters().gpu_input_mem_limit;
+  const double gpu_input_mem_limit_percent = SystemParameters().gpu_input_mem_limit;
   const bool jit_debug = false;
 
   inline std::pair<CompilationOptions, ExecutionOptions> convertToRelAlgExecutorOptions(

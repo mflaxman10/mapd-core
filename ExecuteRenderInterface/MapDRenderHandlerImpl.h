@@ -21,7 +21,7 @@ class MapDRenderHandler::Impl : public boost::noncopyable {
                 const size_t max_concurrent_render_sessions,
                 const bool enable_auto_clear_render_mem,
                 const int render_oom_retry_threshold,
-                const MapDParameters mapd_parameters);
+                const SystemParameters mapd_parameters);
 
   ~Impl();
 
@@ -117,7 +117,7 @@ class MapDRenderHandler::Impl : public boost::noncopyable {
   MapDHandler* mapd_handler_;
   const bool enable_auto_clear_render_mem_;
   const int render_oom_retry_threshold_;
-  MapDParameters mapd_parameters_;
+  SystemParameters mapd_parameters_;
 
   std::unique_ptr<QueryRenderer::QueryRenderManager> render_manager_;
 

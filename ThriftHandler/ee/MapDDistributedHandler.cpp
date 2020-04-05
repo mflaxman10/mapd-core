@@ -171,7 +171,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                      const std::string& nonce,
                                      const int32_t first_n,
                                      const int32_t at_most_n,
-                                     const MapDParameters& mapd_parameters) {
+                                     const SystemParameters& mapd_parameters) {
 #ifdef MAPD_EDITION_EE
 
 #if defined(HAVE_DISTRIBUTED_5_0)

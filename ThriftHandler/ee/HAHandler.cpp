@@ -14,7 +14,7 @@
 #include "rapidjson/stringbuffer.h"
 #include "rapidjson/writer.h"
 
-HAHandler::HAHandler(MapDParameters& mapd_parameters,
+HAHandler::HAHandler(SystemParameters& mapd_parameters,
                      mapd::shared_ptr<MapDHandler>& mapd_handler)
     : mapd_handler_(mapd_handler), mapd_parameters_(mapd_parameters) {
   LOG(INFO) << " HAHandler starting";

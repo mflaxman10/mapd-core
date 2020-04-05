@@ -29,13 +29,14 @@
 #include <boost/uuid/uuid_io.hpp>          // streaming operators etc.
 #include "../MapDHandler.h"
 #include "KafkaMgr.h"
-#include "Shared/MapDParameters.h"
+#include "Shared/SystemParameters.h"
 #include "Shared/mapd_shared_ptr.h"
 #include "gen-cpp/MapD.h"
 
 class HAHandler : public MapDIf {
  public:
-  HAHandler(MapDParameters& mapd_parameters, mapd::shared_ptr<MapDHandler>& mapd_handler);
+  HAHandler(SystemParameters& mapd_parameters,
+            mapd::shared_ptr<MapDHandler>& mapd_handler);
 
   ~HAHandler() override;
 
@@ -313,7 +314,7 @@ class HAHandler : public MapDIf {
   mapd::shared_ptr<MapDHandler>& mapd_handler_;
   mapd::shared_ptr<KafkaMgr> kafka_;
   boost::uuids::random_generator generator_;
-  MapDParameters& mapd_parameters_;
+  SystemParameters& mapd_parameters_;
 };
 
 #endif /* HAHANDLER_H */

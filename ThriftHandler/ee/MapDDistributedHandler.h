@@ -42,7 +42,7 @@ class MapDAggHandler {
                        const std::string& nonce,
                        const int32_t first_n,
                        const int32_t at_most_n,
-                       const MapDParameters& mapd_parameters);
+                       const SystemParameters& mapd_parameters);
 
   MapDHandler* mapd_handler_;
   friend class MapDHandler;

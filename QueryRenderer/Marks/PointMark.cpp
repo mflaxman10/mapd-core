@@ -4,8 +4,8 @@
 #include <boost/algorithm/string/regex.hpp>
 #include <boost/algorithm/string/replace.hpp>
 
+#include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Drivers/GL/GLProfiler.h"
-#include "GfxDriver/Drivers/GL/MapDGL.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
@@ -328,7 +328,7 @@ bool PointMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
   // TODO(croot): make a wrapper function for changing this point setting in the
   // glContext? Or automatically set this for every gl context?
-  MAPD_CHECK_GL_ERROR(glPointParameteri(GL_POINT_SPRITE_COORD_ORIGIN, GL_LOWER_LEFT));
+  CHECK_GL_ERROR(glPointParameteri(GL_POINT_SPRITE_COORD_ORIGIN, GL_LOWER_LEFT));
 
   // now draw points
   glContext->drawVertexBuffers(

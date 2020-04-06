@@ -3,7 +3,7 @@
 #include <glbinding-aux/types_to_string.h>
 #include <glbinding/gl/functions.h>
 
-#include "GfxDriver/Drivers/GL/MapDGL.h"
+#include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Drivers/GL/Resources/GLPixelBuffer2d.h"
 #include "GfxDriver/Drivers/GL/Resources/Utils.h"
@@ -20,7 +20,7 @@ static GLuint createTexture2dArray(GLenum& target,
                                    PixelFormat pixel_format,
                                    int num_samples) {
   int max_size = -1;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_size));
+  CHECK_GL_ERROR(glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_size));
 
   RUNTIME_EX_ASSERT(width <= max_size,
                     "Cannot create texture array with width " + std::to_string(width) +
@@ -33,7 +33,7 @@ static GLuint createTexture2dArray(GLenum& target,
                         ". It exceeds the max depth of " + std::to_string(max_size));
 
   int max_samples = -1;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_SAMPLES, &max_samples));
+  CHECK_GL_ERROR(glGetIntegerv(GL_MAX_SAMPLES, &max_samples));
   RUNTIME_EX_ASSERT(num_samples <= max_samples,
                     "Cannot create texture array with " + std::to_string(num_samples) +
                         " samples. The render context only supports " +
@@ -61,31 +61,31 @@ static GLuint createTexture2dArray(GLenum& target,
   }
 
   GLuint texture_array_id;
-  MAPD_CHECK_GL_ERROR(glGenTextures(1, &texture_array_id));
+  CHECK_GL_ERROR(glGenTextures(1, &texture_array_id));
 
   GLint curr_tex;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(binding_target, &curr_tex));
+  CHECK_GL_ERROR(glGetIntegerv(binding_target, &curr_tex));
 
-  MAPD_CHECK_GL_ERROR(glBindTexture(target, texture_array_id));
+  CHECK_GL_ERROR(glBindTexture(target, texture_array_id));
 
   const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format);
 
   if (num_samples > 1) {
-    MAPD_CHECK_GL_ERROR(glTexStorage3DMultisample(target,
-                                                  num_samples,
-                                                  gl_pixel_format.internal_format,
-                                                  width,
-                                                  height,
-                                                  depth,
-                                                  GL_TRUE));
+    CHECK_GL_ERROR(glTexStorage3DMultisample(target,
+                                             num_samples,
+                                             gl_pixel_format.internal_format,
+                                             width,
+                                             height,
+                                             depth,
+                                             GL_TRUE));
   } else {
-    MAPD_CHECK_GL_ERROR(
+    CHECK_GL_ERROR(
         glTexStorage3D(target, 1, gl_pixel_format.internal_format, width, height, depth));
   }
 
   if (curr_tex != static_cast<GLint>(texture_array_id)) {
     // now reset the context bound state back
-    MAPD_CHECK_GL_ERROR(glBindTexture(target, curr_tex));
+    CHECK_GL_ERROR(glBindTexture(target, curr_tex));
   }
 
   return texture_array_id;
@@ -140,7 +140,7 @@ void GLTexture2dArray::initResource() {
 
 void GLTexture2dArray::cleanupResourceBase() {
   if (texture_array_id_) {
-    MAPD_CHECK_GL_ERROR(glDeleteTextures(1, &texture_array_id_));
+    CHECK_GL_ERROR(glDeleteTextures(1, &texture_array_id_));
     texture_array_id_ = 0;
   }
 
@@ -194,11 +194,11 @@ void GLTexture2dArray::resize(uint32_t width, uint32_t height, uint32_t depth) {
 
 void GLTexture2dArray::clear(const PixelFormat pixel_format, const void* pixel_data) {
   const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format);
-  MAPD_CHECK_GL_ERROR(glClearTexImage(texture_array_id_,
-                                      0,
-                                      gl_pixel_format.pixel_format,
-                                      gl_pixel_format.pixel_type,
-                                      pixel_data));
+  CHECK_GL_ERROR(glClearTexImage(texture_array_id_,
+                                 0,
+                                 gl_pixel_format.pixel_format,
+                                 gl_pixel_format.pixel_type,
+                                 pixel_data));
 }
 
 void GLTexture2dArray::clearRegion(const int32_t array_idx,
@@ -283,25 +283,25 @@ void GLTexture2dArray::setPixels(const uint32_t width,
 
   CHECK(target_ == GL_TEXTURE_2D_ARRAY);
   GLint curr_tex;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &curr_tex));
-  MAPD_CHECK_GL_ERROR(glBindTexture(target_, texture_array_id_));
+  CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &curr_tex));
+  CHECK_GL_ERROR(glBindTexture(target_, texture_array_id_));
 
   const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format);
-  MAPD_CHECK_GL_ERROR(glTexSubImage3D(target_,
-                                      0,
-                                      x_offset,
-                                      y_offset,
-                                      z_offset,
-                                      width,
-                                      height,
-                                      depth,
-                                      gl_pixel_format.pixel_format,
-                                      gl_pixel_format.pixel_type,
-                                      pixel_data));
+  CHECK_GL_ERROR(glTexSubImage3D(target_,
+                                 0,
+                                 x_offset,
+                                 y_offset,
+                                 z_offset,
+                                 width,
+                                 height,
+                                 depth,
+                                 gl_pixel_format.pixel_format,
+                                 gl_pixel_format.pixel_type,
+                                 pixel_data));
 
   if (curr_tex != static_cast<GLint>(texture_array_id_)) {
     // now reset the context bound state back
-    MAPD_CHECK_GL_ERROR(glBindTexture(target_, curr_tex));
+    CHECK_GL_ERROR(glBindTexture(target_, curr_tex));
   }
 }
 
@@ -341,41 +341,41 @@ void GLTexture2dArray::setPixelsAtIndex(const int32_t index,
 
   CHECK(target_ == GL_TEXTURE_2D_ARRAY);
   GLint curr_tex;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &curr_tex));
-  MAPD_CHECK_GL_ERROR(glBindTexture(target_, texture_array_id_));
+  CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &curr_tex));
+  CHECK_GL_ERROR(glBindTexture(target_, texture_array_id_));
 
   const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format);
   if (index < 0) {
     for (uint32_t i = 0; i < depth_; ++i) {
-      MAPD_CHECK_GL_ERROR(glTexSubImage3D(target_,
-                                          0,
-                                          start_x,
-                                          start_y,
-                                          i,
-                                          width,
-                                          height,
-                                          1,
-                                          gl_pixel_format.pixel_format,
-                                          gl_pixel_format.pixel_type,
-                                          pixel_data));
+      CHECK_GL_ERROR(glTexSubImage3D(target_,
+                                     0,
+                                     start_x,
+                                     start_y,
+                                     i,
+                                     width,
+                                     height,
+                                     1,
+                                     gl_pixel_format.pixel_format,
+                                     gl_pixel_format.pixel_type,
+                                     pixel_data));
     }
   } else {
-    MAPD_CHECK_GL_ERROR(glTexSubImage3D(target_,
-                                        0,
-                                        start_x,
-                                        start_y,
-                                        index,
-                                        width,
-                                        height,
-                                        1,
-                                        gl_pixel_format.pixel_format,
-                                        gl_pixel_format.pixel_type,
-                                        pixel_data));
+    CHECK_GL_ERROR(glTexSubImage3D(target_,
+                                   0,
+                                   start_x,
+                                   start_y,
+                                   index,
+                                   width,
+                                   height,
+                                   1,
+                                   gl_pixel_format.pixel_format,
+                                   gl_pixel_format.pixel_type,
+                                   pixel_data));
   }
 
   if (curr_tex != static_cast<GLint>(texture_array_id_)) {
     // now reset the context bound state back
-    MAPD_CHECK_GL_ERROR(glBindTexture(target_, curr_tex));
+    CHECK_GL_ERROR(glBindTexture(target_, curr_tex));
   }
 }
 
@@ -402,14 +402,14 @@ void GLTexture2dArray::getPixels(const PixelFormat pixel_format,
   const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format);
 
   GLint curr_tex;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &curr_tex));
-  MAPD_CHECK_GL_ERROR(glBindTexture(target_, texture_array_id_));
-  MAPD_CHECK_GL_ERROR(glGetTexImage(
+  CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &curr_tex));
+  CHECK_GL_ERROR(glBindTexture(target_, texture_array_id_));
+  CHECK_GL_ERROR(glGetTexImage(
       target_, 0, gl_pixel_format.pixel_format, gl_pixel_format.pixel_type, pixel_data));
 
   if (curr_tex != static_cast<GLint>(texture_array_id_)) {
     // now reset the context bound state back
-    MAPD_CHECK_GL_ERROR(glBindTexture(target_, curr_tex));
+    CHECK_GL_ERROR(glBindTexture(target_, curr_tex));
   }
 }
 

@@ -5,7 +5,7 @@
 #include <glbinding/Binding.h>
 #include <glbinding/gl/gl.h>
 
-#include "GfxDriver/Drivers/GL/MapDGL.h"
+#include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Drivers/GL/egl/EglContext.h"
 #include "GfxDriver/Drivers/GL/egl/EglError.h"
 #include "GfxDriver/RenderError.h"
@@ -265,13 +265,13 @@ void EglPlatform::enumerateDevices(EglOnFirstDeviceCB on_first_device_cb) {
 
       if (is_uuid_supported_) {
         gl::GLint num_uuids = 0;
-        MAPD_CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_NUM_DEVICE_UUIDS_EXT, &num_uuids));
+        CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_NUM_DEVICE_UUIDS_EXT, &num_uuids));
         LOG_IF(WARNING, num_uuids > 1)
             << "Linked GPUs are not currently supported for rendering";
         LOG_IF(DEBUG1, num_uuids == 0) << "Unable to get UUID for EglDevice, skipping.";
 
         if (num_uuids == 1) {
-          MAPD_CHECK_GL_ERROR(
+          CHECK_GL_ERROR(
               gl::glGetUnsignedBytevEXT(gl::GL_DEVICE_UUID_EXT, info.uuid.data()));
           // Cuda Id checks.
         }
@@ -279,19 +279,17 @@ void EglPlatform::enumerateDevices(EglOnFirstDeviceCB on_first_device_cb) {
 
       // capture limits
       gl::GLint value = 0;
-      MAPD_CHECK_GL_ERROR(
-          gl::glGetIntegerv(gl::GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &value));
+      CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &value));
       info.limits.uniform_buffer_alignment = static_cast<uint32_t>(value);
       value = 0;
-      MAPD_CHECK_GL_ERROR(
+      CHECK_GL_ERROR(
           gl::glGetIntegerv(gl::GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT, &value));
       info.limits.shader_storage_buffer_alignment = static_cast<uint32_t>(value);
       value = 0;
-      MAPD_CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MAX_UNIFORM_BLOCK_SIZE, &value));
+      CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MAX_UNIFORM_BLOCK_SIZE, &value));
       info.limits.max_uniform_buffer_size = static_cast<uint64_t>(value);
       value = 0;
-      MAPD_CHECK_GL_ERROR(
-          gl::glGetIntegerv(gl::GL_MAX_SHADER_STORAGE_BLOCK_SIZE, &value));
+      CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MAX_SHADER_STORAGE_BLOCK_SIZE, &value));
       info.limits.max_shader_storage_buffer_size = static_cast<uint64_t>(value);
       RUNTIME_EX_ASSERT(
           info.limits.areValid(),

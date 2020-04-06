@@ -6,8 +6,8 @@
 #include <glbinding/gl/functions.h>
 #include <boost/algorithm/string/find.hpp>
 
+#include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Drivers/GL/GLProfiler.h"
-#include "GfxDriver/Drivers/GL/MapDGL.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Resources/ResourceManager.h"
@@ -816,7 +816,7 @@ bool SymbolMark_Proc::draw(const GfxDriver::DeviceContext& deviceContext,
     glContext->enable(GL_PROGRAM_POINT_SIZE);
   }
 
-  MAPD_CHECK_GL_ERROR(glPointParameteri(GL_POINT_SPRITE_COORD_ORIGIN, GL_LOWER_LEFT));
+  CHECK_GL_ERROR(glPointParameteri(GL_POINT_SPRITE_COORD_ORIGIN, GL_LOWER_LEFT));
   glContext->drawVertexBuffers(
       GL_POINTS, 0, markGpuData.fillPrimitiveAssemblies[0]->numVertices());
 

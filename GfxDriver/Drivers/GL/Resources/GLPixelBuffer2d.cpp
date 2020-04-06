@@ -5,8 +5,8 @@
 #include <cstring>
 #include <sstream>
 
+#include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Drivers/GL/GLUtility.h"
-#include "GfxDriver/Drivers/GL/MapDGL.h"
 #include "GfxDriver/Drivers/GL/Resources/Enums.h"
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/Resources/Buffer.h"
@@ -77,11 +77,10 @@ void GLPixelBuffer2d::readPixels(uint32_t width,
   auto resource_handle = getResourceHandle();
 
   ScopeGuard unmap = [resource_handle] {
-    MAPD_CHECK_GL_ERROR(gl::glUnmapNamedBuffer(resource_handle));
+    CHECK_GL_ERROR(gl::glUnmapNamedBuffer(resource_handle));
   };
 
-  void* ptr =
-      MAPD_CHECK_GL_ERROR(gl::glMapNamedBuffer(resource_handle, gl::GL_READ_ONLY));
+  void* ptr = CHECK_GL_ERROR(gl::glMapNamedBuffer(resource_handle, gl::GL_READ_ONLY));
 
   RUNTIME_EX_ASSERT(ptr != nullptr,
                     "Cannot map pixel buffer due to error: " + getGLErrorStr());

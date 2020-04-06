@@ -8,9 +8,9 @@
 
 #include "GfxDriver/Colors/ColorRGBA.h"
 #include "GfxDriver/DriverInstance.h"
+#include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Drivers/GL/GLProfiler.h"
 #include "GfxDriver/Drivers/GL/GLResourceManager.h"
-#include "GfxDriver/Drivers/GL/MapDGL.h"
 #include "GfxDriver/Drivers/GL/Pipeline/GLMaterial.h"
 #include "GfxDriver/Drivers/GL/Resources/GLFramebuffer.h"
 #include "GfxDriver/Drivers/GL/Resources/GLVertexArray.h"
@@ -42,23 +42,23 @@ ResourceManager& OpenGLContext::getResourceManager() const {
 }
 
 void OpenGLContext::clearColorAttachment(float r, float g, float b, float a) const {
-  MAPD_CHECK_GL_ERROR(glClearColor(r, g, b, a));
-  MAPD_CHECK_GL_ERROR(glClear(GL_COLOR_BUFFER_BIT));
+  CHECK_GL_ERROR(glClearColor(r, g, b, a));
+  CHECK_GL_ERROR(glClear(GL_COLOR_BUFFER_BIT));
 }
 
 void OpenGLContext::clearDepthAttachment(float depth) const {
-  MAPD_CHECK_GL_ERROR(glClearDepthf(depth));
-  MAPD_CHECK_GL_ERROR(glClear(GL_DEPTH_BUFFER_BIT));
+  CHECK_GL_ERROR(glClearDepthf(depth));
+  CHECK_GL_ERROR(glClear(GL_DEPTH_BUFFER_BIT));
 }
 
 void OpenGLContext::clearStencilAttachment(const int32_t stencil) const {
-  MAPD_CHECK_GL_ERROR(glClearBufferiv(GL_STENCIL, 0, &stencil));
+  CHECK_GL_ERROR(glClearBufferiv(GL_STENCIL, 0, &stencil));
 }
 
 void OpenGLContext::clearAttachmentsToZero() const {
-  MAPD_CHECK_GL_ERROR(glClearColor(0.0f, 0.0f, 0.0f, 0.0f));
-  MAPD_CHECK_GL_ERROR(glClearDepthf(0.0f));
-  MAPD_CHECK_GL_ERROR(
+  CHECK_GL_ERROR(glClearColor(0.0f, 0.0f, 0.0f, 0.0f));
+  CHECK_GL_ERROR(glClearDepthf(0.0f));
+  CHECK_GL_ERROR(
       glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT));
 }
 
@@ -68,19 +68,19 @@ void OpenGLContext::setColorMask(const bool write_red,
                                  const bool write_alpha,
                                  const int32_t draw_buffer_id) {
   if (draw_buffer_id >= 0) {
-    MAPD_CHECK_GL_ERROR(
+    CHECK_GL_ERROR(
         glColorMaski(draw_buffer_id, write_red, write_green, write_blue, write_alpha));
   } else {
-    MAPD_CHECK_GL_ERROR(glColorMask(write_red, write_green, write_blue, write_alpha));
+    CHECK_GL_ERROR(glColorMask(write_red, write_green, write_blue, write_alpha));
   }
 }
 
 void OpenGLContext::setDepthMask(const bool write_depth) {
-  MAPD_CHECK_GL_ERROR(glDepthMask(write_depth));
+  CHECK_GL_ERROR(glDepthMask(write_depth));
 }
 
 void OpenGLContext::setDepthFunc(const GLenum func) {
-  MAPD_CHECK_GL_ERROR(glDepthFunc(func));
+  CHECK_GL_ERROR(glDepthFunc(func));
 }
 
 void OpenGLContext::setViewport(const uint32_t x,
@@ -88,12 +88,12 @@ void OpenGLContext::setViewport(const uint32_t x,
                                 const uint32_t width,
                                 const uint32_t height) {
   // TODO(croot): support indexed viewports?
-  MAPD_CHECK_GL_ERROR(glViewport(x, y, width, height));
+  CHECK_GL_ERROR(glViewport(x, y, width, height));
 }
 
 void OpenGLContext::setViewport(const Objects::Viewport& viewport) {
   // TODO(croot): support indexed viewports?
-  MAPD_CHECK_GL_ERROR(glViewport(
+  CHECK_GL_ERROR(glViewport(
       viewport.getXPos(), viewport.getYPos(), viewport.getWidth(), viewport.getHeight()));
 }
 
@@ -101,17 +101,17 @@ Objects::Viewport OpenGLContext::getViewport() const {
   // TODO(croot): support indexed viewports?
 
   std::array<int32_t, 4> data;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_VIEWPORT, &data[0]));
+  CHECK_GL_ERROR(glGetIntegerv(GL_VIEWPORT, &data[0]));
 
   return Objects::Viewport(data);
 }
 
 void OpenGLContext::enable(const GLenum attr) {
-  MAPD_CHECK_GL_ERROR(glEnable(attr));
+  CHECK_GL_ERROR(glEnable(attr));
 }
 
 void OpenGLContext::disable(const GLenum attr) {
-  MAPD_CHECK_GL_ERROR(glDisable(attr));
+  CHECK_GL_ERROR(glDisable(attr));
 }
 
 void OpenGLContext::setEnabled(const GLenum attr, const bool enabled) {
@@ -134,16 +134,16 @@ void OpenGLContext::setBlendColor(const float r,
                                   const float g,
                                   const float b,
                                   const float a) {
-  MAPD_CHECK_GL_ERROR(glBlendColor(r, g, b, a));
+  CHECK_GL_ERROR(glBlendColor(r, g, b, a));
 }
 
 void OpenGLContext::setBlendFunc(const GLenum src_factor,
                                  const GLenum dst_factor,
                                  const int32_t draw_buffer_id) {
   if (draw_buffer_id >= 0) {
-    MAPD_CHECK_GL_ERROR(glBlendFunci(draw_buffer_id, src_factor, dst_factor));
+    CHECK_GL_ERROR(glBlendFunci(draw_buffer_id, src_factor, dst_factor));
   } else {
-    MAPD_CHECK_GL_ERROR(glBlendFunc(src_factor, dst_factor));
+    CHECK_GL_ERROR(glBlendFunc(src_factor, dst_factor));
   }
 }
 
@@ -153,18 +153,18 @@ void OpenGLContext::setBlendFuncSeparate(const GLenum src_rgb,
                                          const GLenum dst_alpha,
                                          const int32_t draw_buffer_id) {
   if (draw_buffer_id >= 0) {
-    MAPD_CHECK_GL_ERROR(
+    CHECK_GL_ERROR(
         glBlendFuncSeparatei(draw_buffer_id, src_rgb, dst_rgb, src_alpha, dst_alpha));
   } else {
-    MAPD_CHECK_GL_ERROR(glBlendFuncSeparate(src_rgb, dst_rgb, src_alpha, dst_alpha));
+    CHECK_GL_ERROR(glBlendFuncSeparate(src_rgb, dst_rgb, src_alpha, dst_alpha));
   }
 }
 
 void OpenGLContext::setBlendEquation(const GLenum mode, const int32_t draw_buffer_id) {
   if (draw_buffer_id >= 0) {
-    MAPD_CHECK_GL_ERROR(glBlendEquationi(draw_buffer_id, mode));
+    CHECK_GL_ERROR(glBlendEquationi(draw_buffer_id, mode));
   } else {
-    MAPD_CHECK_GL_ERROR(glBlendEquation(mode));
+    CHECK_GL_ERROR(glBlendEquation(mode));
   }
 }
 
@@ -172,44 +172,44 @@ void OpenGLContext::setBlendEquationSeparate(const GLenum mode_rgb,
                                              const GLenum mode_alpha,
                                              const int32_t draw_buffer_id) {
   if (draw_buffer_id >= 0) {
-    MAPD_CHECK_GL_ERROR(glBlendEquationSeparatei(draw_buffer_id, mode_rgb, mode_alpha));
+    CHECK_GL_ERROR(glBlendEquationSeparatei(draw_buffer_id, mode_rgb, mode_alpha));
   } else {
-    MAPD_CHECK_GL_ERROR(glBlendEquationSeparate(mode_rgb, mode_alpha));
+    CHECK_GL_ERROR(glBlendEquationSeparate(mode_rgb, mode_alpha));
   }
 }
 
 void OpenGLContext::setStencilOp(const gl::GLenum sfail,
                                  const gl::GLenum dpfail,
                                  const gl::GLenum dppass) {
-  MAPD_CHECK_GL_ERROR(glStencilOp(sfail, dpfail, dppass));
+  CHECK_GL_ERROR(glStencilOp(sfail, dpfail, dppass));
 }
 
 void OpenGLContext::setStencilOpSeparate(const gl::GLenum face,
                                          const gl::GLenum sfail,
                                          const gl::GLenum dpfail,
                                          const gl::GLenum dppass) {
-  MAPD_CHECK_GL_ERROR(glStencilOpSeparate(face, sfail, dpfail, dppass));
+  CHECK_GL_ERROR(glStencilOpSeparate(face, sfail, dpfail, dppass));
 }
 
 void OpenGLContext::setStencilFunc(const gl::GLenum func,
                                    const gl::GLint ref,
                                    const gl::GLuint mask) {
-  MAPD_CHECK_GL_ERROR(glStencilFunc(func, ref, mask));
+  CHECK_GL_ERROR(glStencilFunc(func, ref, mask));
 }
 
 void OpenGLContext::setStencilFuncSeparate(const gl::GLenum face,
                                            const gl::GLenum func,
                                            const gl::GLint ref,
                                            const gl::GLuint mask) {
-  MAPD_CHECK_GL_ERROR(glStencilFuncSeparate(face, func, ref, mask));
+  CHECK_GL_ERROR(glStencilFuncSeparate(face, func, ref, mask));
 }
 
 void OpenGLContext::setStencilMask(const gl::GLuint mask) {
-  MAPD_CHECK_GL_ERROR(glStencilMask(mask));
+  CHECK_GL_ERROR(glStencilMask(mask));
 }
 
 void OpenGLContext::setStencilMaskSeparate(const gl::GLenum face, const gl::GLuint mask) {
-  MAPD_CHECK_GL_ERROR(glStencilMaskSeparate(face, mask));
+  CHECK_GL_ERROR(glStencilMaskSeparate(face, mask));
 }
 
 void OpenGLContext::bindFramebuffer(const Framebuffer* fbo) {
@@ -273,7 +273,7 @@ void OpenGLContext::drawVertexBuffers(const GLenum primitive_mode,
     num_items_to_draw = bound_vao->numVertices();
   }
 
-  MAPD_CHECK_GL_ERROR(glDrawArrays(primitive_mode, start_index, num_items_to_draw));
+  CHECK_GL_ERROR(glDrawArrays(primitive_mode, start_index, num_items_to_draw));
 }
 
 void OpenGLContext::drawIndirectVertexBuffers(const GLenum primitive_mode,
@@ -289,7 +289,7 @@ void OpenGLContext::drawIndirectVertexBuffers(const GLenum primitive_mode,
     num_items_to_draw = indirect_buffer->numItems();
   }
 
-  MAPD_CHECK_GL_ERROR(glMultiDrawArraysIndirect(
+  CHECK_GL_ERROR(glMultiDrawArraysIndirect(
       primitive_mode,
       BUFFER_OFFSET(start_index * indirect_buffer->getStructByteSize()),
       num_items_to_draw,
@@ -314,11 +314,11 @@ void OpenGLContext::drawInstancedVertexBuffers(GLenum primitive_mode,
 
   // TODO(croot): This assumes a glVertexAttribDivisor of 1
   // Should we generalize this somehow for other vertex attrib divisors?
-  MAPD_CHECK_GL_ERROR(glDrawArraysInstancedBaseInstance(primitive_mode,
-                                                        start_instanced_index,
-                                                        num_items_to_draw_instanced,
-                                                        num_instances,
-                                                        start_instances_index));
+  CHECK_GL_ERROR(glDrawArraysInstancedBaseInstance(primitive_mode,
+                                                   start_instanced_index,
+                                                   num_items_to_draw_instanced,
+                                                   num_instances,
+                                                   start_instances_index));
 }
 
 namespace {
@@ -352,7 +352,7 @@ void OpenGLContext::drawIndirectIndexBuffers(const GLenum primitive_mode,
     num_items_to_draw = indirect_buffer->numItems();
   }
 
-  MAPD_CHECK_GL_ERROR(glMultiDrawElementsIndirect(
+  CHECK_GL_ERROR(glMultiDrawElementsIndirect(
       primitive_mode,
       index_data_type_to_enum(ibo->getIndexDataType()),
       BUFFER_OFFSET(start_index * indirect_buffer->getStructByteSize()),
@@ -381,7 +381,7 @@ void OpenGLContext::drawInstancedIndexBuffers(const GLenum primitive_mode,
 
   // TODO(croot): This assumes a glVertexAttribDivisor of 1
   // Should we generalize this somehow for other vertex attrib divisors?
-  MAPD_CHECK_GL_ERROR(glDrawElementsInstancedBaseInstance(
+  CHECK_GL_ERROR(glDrawElementsInstancedBaseInstance(
       primitive_mode,
       num_items_to_draw_instanced,
       index_data_type_to_enum(ibo->getIndexDataType()),
@@ -395,31 +395,31 @@ void OpenGLContext::drawFullscreenQuad() {
   GLint vbo_id = 0;
   GLint ibo_id = 0;
   GLint vao_id = 0;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &vbo_id));
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_ELEMENT_ARRAY_BUFFER_BINDING, &ibo_id));
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao_id));
+  CHECK_GL_ERROR(glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &vbo_id));
+  CHECK_GL_ERROR(glGetIntegerv(GL_ELEMENT_ARRAY_BUFFER_BINDING, &ibo_id));
+  CHECK_GL_ERROR(glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao_id));
 
   // restore at all costs
   ScopeGuard restore_bindings = [&]() {
     // restore the raw previous bindings (if any)
-    MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, vbo_id));
-    MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo_id));
-    MAPD_CHECK_GL_ERROR(glBindVertexArray(vao_id));
+    CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, vbo_id));
+    CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo_id));
+    CHECK_GL_ERROR(glBindVertexArray(vao_id));
   };
 
   // lazy-create the local empty VAO to use
   if (empty_vao_ == gl::GL_NONE) {
-    MAPD_CHECK_GL_ERROR(glGenVertexArrays(1, &empty_vao_));
+    CHECK_GL_ERROR(glGenVertexArrays(1, &empty_vao_));
     CHECK(empty_vao_ != GL_NONE);
   }
 
   // clear the raw vertex and index bindings
-  MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, 0));
-  MAPD_CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0));
+  CHECK_GL_ERROR(glBindBuffer(GL_ARRAY_BUFFER, 0));
+  CHECK_GL_ERROR(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0));
 
   // draw the triangle with the local empty VAO bound manually
-  MAPD_CHECK_GL_ERROR(glBindVertexArray(empty_vao_));
-  MAPD_CHECK_GL_ERROR(glDrawArrays(GL_TRIANGLES, 0, 3));
+  CHECK_GL_ERROR(glBindVertexArray(empty_vao_));
+  CHECK_GL_ERROR(glDrawArrays(GL_TRIANGLES, 0, 3));
 
   // original state will be restored by the ScopeGuard
 }
@@ -442,7 +442,7 @@ void OpenGLContext::cleanupResources() {
 
   // destroy empty VAO (with this context active)
   if (empty_vao_) {
-    MAPD_CHECK_GL_ERROR(glDeleteVertexArrays(1, &empty_vao_));
+    CHECK_GL_ERROR(glDeleteVertexArrays(1, &empty_vao_));
   }
 
   gl_resource_mgr_->cleanupResources();
@@ -453,11 +453,11 @@ void OpenGLContext::cleanupResources() {
 }
 
 void OpenGLContext::flush() {
-  MAPD_CHECK_GL_ERROR(glFlush());
+  CHECK_GL_ERROR(glFlush());
 }
 
 void OpenGLContext::finish() {
-  MAPD_CHECK_GL_ERROR(glFinish());
+  CHECK_GL_ERROR(glFinish());
 }
 
 void OpenGLContext::enableProfiling() {
@@ -509,68 +509,68 @@ void OpenGLContext::bindMaterial(Material* material) {
 
 void OpenGLContext::TypeToGLGetSelector<bool>::getFunc(const GLenum pname,
                                                        gltype* params) {
-  MAPD_CHECK_GL_ERROR(glGetBooleanv(pname, params));
+  CHECK_GL_ERROR(glGetBooleanv(pname, params));
 }
 
 void OpenGLContext::TypeToGLGetSelector<bool>::getIndexedFunc(const GLenum pname,
                                                               const int32_t index,
                                                               gltype* data) {
-  MAPD_CHECK_GL_ERROR(glGetBooleani_v(pname, index, data));
+  CHECK_GL_ERROR(glGetBooleani_v(pname, index, data));
 }
 
 void OpenGLContext::TypeToGLGetSelector<int32_t>::getFunc(const GLenum pname,
                                                           gltype* params) {
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(pname, params));
+  CHECK_GL_ERROR(glGetIntegerv(pname, params));
 }
 
 void OpenGLContext::TypeToGLGetSelector<int32_t>::getIndexedFunc(const GLenum pname,
                                                                  const int32_t index,
                                                                  gltype* data) {
-  MAPD_CHECK_GL_ERROR(glGetIntegeri_v(pname, index, data));
+  CHECK_GL_ERROR(glGetIntegeri_v(pname, index, data));
 }
 
 void OpenGLContext::TypeToGLGetSelector<float>::getFunc(const GLenum pname,
                                                         gltype* params) {
-  MAPD_CHECK_GL_ERROR(glGetFloatv(pname, params));
+  CHECK_GL_ERROR(glGetFloatv(pname, params));
 }
 
 void OpenGLContext::TypeToGLGetSelector<float>::getIndexedFunc(const GLenum pname,
                                                                const int32_t index,
                                                                gltype* data) {
-  MAPD_CHECK_GL_ERROR(glGetFloati_v(pname, index, data));
+  CHECK_GL_ERROR(glGetFloati_v(pname, index, data));
 }
 
 void OpenGLContext::TypeToGLGetSelector<double>::getFunc(const GLenum pname,
                                                          gltype* params) {
-  MAPD_CHECK_GL_ERROR(glGetDoublev(pname, params));
+  CHECK_GL_ERROR(glGetDoublev(pname, params));
 }
 
 void OpenGLContext::TypeToGLGetSelector<double>::getIndexedFunc(const GLenum pname,
                                                                 const int32_t index,
                                                                 gltype* data) {
-  MAPD_CHECK_GL_ERROR(glGetDoublei_v(pname, index, data));
+  CHECK_GL_ERROR(glGetDoublei_v(pname, index, data));
 }
 
 void OpenGLContext::TypeToGLGetSelector<int64_t>::getFunc(const GLenum pname,
                                                           gltype* params) {
-  MAPD_CHECK_GL_ERROR(glGetInteger64v(pname, params));
+  CHECK_GL_ERROR(glGetInteger64v(pname, params));
 }
 
 void OpenGLContext::TypeToGLGetSelector<int64_t>::getIndexedFunc(const GLenum pname,
                                                                  const int32_t index,
                                                                  gltype* data) {
-  MAPD_CHECK_GL_ERROR(glGetInteger64i_v(pname, index, data));
+  CHECK_GL_ERROR(glGetInteger64i_v(pname, index, data));
 }
 
 void OpenGLContext::TypeToGLGetSelector<GLenum>::getFunc(const GLenum pname,
                                                          gltype* params) {
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(pname, params));
+  CHECK_GL_ERROR(glGetIntegerv(pname, params));
 }
 
 void OpenGLContext::TypeToGLGetSelector<GLenum>::getIndexedFunc(const GLenum pname,
                                                                 const int32_t index,
                                                                 gltype* data) {
-  MAPD_CHECK_GL_ERROR(glGetIntegeri_v(pname, index, data));
+  CHECK_GL_ERROR(glGetIntegeri_v(pname, index, data));
 }
 
 }  // namespace GL

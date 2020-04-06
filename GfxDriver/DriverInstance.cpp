@@ -4,7 +4,7 @@
 #include "GfxDriver/RenderError.h"
 #include "ShaderCompiler/ShaderManager.h"
 
-#ifdef MAPDGL
+#ifdef OMNISCI_GL
 #include "GfxDriver/Drivers/GL/OpenGLDriver.h"
 #endif
 
@@ -25,7 +25,7 @@ DriverInstance::DriverInstance(DriverType type) : driver_(nullptr) {
 
   switch (type) {
     case DriverType::kOpenGL:
-#ifdef MAPDGL
+#ifdef OMNISCI_GL
       driver_ = std::make_unique<GL::OpenGLDriver>();
 #else
       THROW_RUNTIME_EX("OpenGL is not supported in this build");

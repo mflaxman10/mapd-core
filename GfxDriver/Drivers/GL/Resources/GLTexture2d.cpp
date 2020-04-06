@@ -3,7 +3,7 @@
 #include <glbinding-aux/types_to_string.h>
 #include <glbinding/gl/functions.h>
 
-#include "GfxDriver/Drivers/GL/MapDGL.h"
+#include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Drivers/GL/Resources/GLPixelBuffer2d.h"
 #include "GfxDriver/Drivers/GL/Resources/Utils.h"
@@ -22,7 +22,7 @@ static void resizeTexture2d(GLenum target,
                             const TextureSamplerState& sampler_state,
                             const void* pixel_data) {
   int max_size = -1;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_size));
+  CHECK_GL_ERROR(glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_size));
 
   RUNTIME_EX_ASSERT(width <= max_size,
                     "Cannot resize texture with width " + std::to_string(width) +
@@ -32,7 +32,7 @@ static void resizeTexture2d(GLenum target,
                         ". It exceeds the max height of " + std::to_string(max_size));
 
   int max_samples = -1;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_MAX_SAMPLES, &max_samples));
+  CHECK_GL_ERROR(glGetIntegerv(GL_MAX_SAMPLES, &max_samples));
   RUNTIME_EX_ASSERT(num_samples <= max_samples,
                     "Cannot resize texture with " + std::to_string(num_samples) +
                         " samples. The render context only supports " +
@@ -65,9 +65,9 @@ static void resizeTexture2d(GLenum target,
   }
 
   GLint curr_tex;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(binding_target, &curr_tex));
+  CHECK_GL_ERROR(glGetIntegerv(binding_target, &curr_tex));
 
-  MAPD_CHECK_GL_ERROR(glBindTexture(target, tex));
+  CHECK_GL_ERROR(glBindTexture(target, tex));
 
   if (num_samples == 1) {
     applyTextureSamplerState(sampler_state, target);
@@ -75,23 +75,23 @@ static void resizeTexture2d(GLenum target,
 
   const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format);
   if (num_samples > 1) {
-    MAPD_CHECK_GL_ERROR(glTexImage2DMultisample(
+    CHECK_GL_ERROR(glTexImage2DMultisample(
         target, num_samples, gl_pixel_format.internal_format, width, height, GL_TRUE));
   } else {
-    MAPD_CHECK_GL_ERROR(glTexImage2D(target,
-                                     0,
-                                     gl_pixel_format.internal_format,
-                                     width,
-                                     height,
-                                     0,
-                                     gl_pixel_format.pixel_format,
-                                     gl_pixel_format.pixel_type,
-                                     pixel_data));
+    CHECK_GL_ERROR(glTexImage2D(target,
+                                0,
+                                gl_pixel_format.internal_format,
+                                width,
+                                height,
+                                0,
+                                gl_pixel_format.pixel_format,
+                                gl_pixel_format.pixel_type,
+                                pixel_data));
   }
 
   if (curr_tex != static_cast<GLint>(tex)) {
     // now reset the context bound state back
-    MAPD_CHECK_GL_ERROR(glBindTexture(target, curr_tex));
+    CHECK_GL_ERROR(glBindTexture(target, curr_tex));
   }
 }
 
@@ -135,7 +135,7 @@ void GLTexture2d::initResource(const GLvoid* pixel_data) {
     target_ = GL_TEXTURE_2D;
   }
 
-  MAPD_CHECK_GL_ERROR(glGenTextures(1, &texture_id_));
+  CHECK_GL_ERROR(glGenTextures(1, &texture_id_));
 
   resizeTexture2d(target_,
                   texture_id_,
@@ -151,7 +151,7 @@ void GLTexture2d::initResource(const GLvoid* pixel_data) {
 
 void GLTexture2d::cleanupResourceBase() {
   if (texture_id_) {
-    MAPD_CHECK_GL_ERROR(glDeleteTextures(1, &texture_id_));
+    CHECK_GL_ERROR(glDeleteTextures(1, &texture_id_));
     texture_id_ = 0;
   }
 
@@ -167,11 +167,11 @@ void GLTexture2d::makeEmpty() {
 void GLTexture2d::clear(const PixelFormat pixel_format, const void* pixel_data) {
   CHECK(pixel_format_ == pixel_format);
   const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format_);
-  MAPD_CHECK_GL_ERROR(glClearTexImage(texture_id_,
-                                      0,
-                                      gl_pixel_format.pixel_format,
-                                      gl_pixel_format.pixel_type,
-                                      pixel_data));
+  CHECK_GL_ERROR(glClearTexImage(texture_id_,
+                                 0,
+                                 gl_pixel_format.pixel_format,
+                                 gl_pixel_format.pixel_type,
+                                 pixel_data));
 }
 
 void GLTexture2d::clearRegion(const uint32_t start_x,
@@ -190,17 +190,17 @@ void GLTexture2d::clearRegion(const uint32_t start_x,
           "x" + std::to_string(height_) + ".");
 
   const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format_);
-  MAPD_CHECK_GL_ERROR(glClearTexSubImage(texture_id_,
-                                         0,
-                                         start_x,
-                                         start_y,
-                                         0,
-                                         width,
-                                         height,
-                                         1,
-                                         gl_pixel_format.pixel_format,
-                                         gl_pixel_format.pixel_type,
-                                         pixel_data));
+  CHECK_GL_ERROR(glClearTexSubImage(texture_id_,
+                                    0,
+                                    start_x,
+                                    start_y,
+                                    0,
+                                    width,
+                                    height,
+                                    1,
+                                    gl_pixel_format.pixel_format,
+                                    gl_pixel_format.pixel_type,
+                                    pixel_data));
 }
 
 void GLTexture2d::resize(uint32_t width, uint32_t height) {
@@ -259,23 +259,23 @@ void GLTexture2d::setPixels(const uint32_t width,
   CHECK(target_ == GL_TEXTURE_2D);
 
   GLint curr_tex;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D, &curr_tex));
-  MAPD_CHECK_GL_ERROR(glBindTexture(target_, texture_id_));
+  CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D, &curr_tex));
+  CHECK_GL_ERROR(glBindTexture(target_, texture_id_));
 
   const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format_);
-  MAPD_CHECK_GL_ERROR(glTexSubImage2D(target_,
-                                      0,
-                                      start_x,
-                                      start_y,
-                                      width,
-                                      height,
-                                      gl_pixel_format.pixel_format,
-                                      gl_pixel_format.pixel_type,
-                                      pixel_data));
+  CHECK_GL_ERROR(glTexSubImage2D(target_,
+                                 0,
+                                 start_x,
+                                 start_y,
+                                 width,
+                                 height,
+                                 gl_pixel_format.pixel_format,
+                                 gl_pixel_format.pixel_type,
+                                 pixel_data));
 
   if (curr_tex != static_cast<GLint>(texture_id_)) {
     // now reset the context bound state back
-    MAPD_CHECK_GL_ERROR(glBindTexture(target_, curr_tex));
+    CHECK_GL_ERROR(glBindTexture(target_, curr_tex));
   }
 }
 
@@ -298,16 +298,16 @@ void GLTexture2d::getPixels(const PixelFormat pixel_format,
   CHECK(target_ == GL_TEXTURE_2D);
 
   GLint curr_tex;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D, &curr_tex));
-  MAPD_CHECK_GL_ERROR(glBindTexture(target_, texture_id_));
+  CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D, &curr_tex));
+  CHECK_GL_ERROR(glBindTexture(target_, texture_id_));
 
   const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format_);
-  MAPD_CHECK_GL_ERROR(glGetTexImage(
+  CHECK_GL_ERROR(glGetTexImage(
       target_, 0, gl_pixel_format.pixel_format, gl_pixel_format.pixel_type, pixel_data));
 
   if (curr_tex != static_cast<GLint>(texture_id_)) {
     // now reset the context bound state back
-    MAPD_CHECK_GL_ERROR(glBindTexture(target_, curr_tex));
+    CHECK_GL_ERROR(glBindTexture(target_, curr_tex));
   }
 }
 
@@ -335,18 +335,18 @@ void GLTexture2d::getPixels(const uint32_t width,
   // we use the bindless glGetTextureSubImage, so no need to change the binding
 
   const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format_);
-  MAPD_CHECK_GL_ERROR(glGetTextureSubImage(texture_id_,
-                                           0,
-                                           start_x,
-                                           start_y,
-                                           0,
-                                           width,
-                                           height,
-                                           1,
-                                           gl_pixel_format.pixel_format,
-                                           gl_pixel_format.pixel_type,
-                                           buffer_size,
-                                           pixel_data));
+  CHECK_GL_ERROR(glGetTextureSubImage(texture_id_,
+                                      0,
+                                      start_x,
+                                      start_y,
+                                      0,
+                                      width,
+                                      height,
+                                      1,
+                                      gl_pixel_format.pixel_format,
+                                      gl_pixel_format.pixel_type,
+                                      buffer_size,
+                                      pixel_data));
 }
 
 }  // namespace GL

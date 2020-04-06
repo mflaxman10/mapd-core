@@ -7,8 +7,8 @@
 
 #include <boost/algorithm/string/predicate.hpp>
 
+#include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Drivers/GL/GLResourceManager.h"
-#include "GfxDriver/Drivers/GL/MapDGL.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Drivers/GL/Resources/Utils.h"
 #include "GfxDriver/ShaderCompiler/SpirvArtifacts.h"
@@ -22,14 +22,14 @@ GLShader::CompileResult GLShader::linkProgram(const GLuint program_id) {
   GLint linked;
   std::string error_string;
 
-  MAPD_CHECK_GL_ERROR(glLinkProgram(program_id));
-  MAPD_CHECK_GL_ERROR(glGetProgramiv(program_id, GL_LINK_STATUS, &linked));
+  CHECK_GL_ERROR(glLinkProgram(program_id));
+  CHECK_GL_ERROR(glGetProgramiv(program_id, GL_LINK_STATUS, &linked));
   if (!linked) {
     GLint log_length;
-    MAPD_CHECK_GL_ERROR(glGetProgramiv(program_id, GL_INFO_LOG_LENGTH, &log_length));
+    CHECK_GL_ERROR(glGetProgramiv(program_id, GL_INFO_LOG_LENGTH, &log_length));
     if (log_length > 0) {
       error_string.resize(log_length);
-      MAPD_CHECK_GL_ERROR(
+      CHECK_GL_ERROR(
           glGetProgramInfoLog(program_id, log_length, nullptr, &error_string[0]));
     }
   }
@@ -48,15 +48,15 @@ GLShader::CompileResult GLShader::compileShader(ShaderManager::Builder& builder)
   GLuint id;
   switch (builder.getShaderStage()) {
     case ShaderStage::kVertex:
-      MAPD_CHECK_GL_ERROR(vert_shader_id_ = glCreateShader(GL_VERTEX_SHADER));
+      CHECK_GL_ERROR(vert_shader_id_ = glCreateShader(GL_VERTEX_SHADER));
       id = vert_shader_id_;
       break;
     case ShaderStage::kFragment:
-      MAPD_CHECK_GL_ERROR(frag_shader_id_ = glCreateShader(GL_FRAGMENT_SHADER));
+      CHECK_GL_ERROR(frag_shader_id_ = glCreateShader(GL_FRAGMENT_SHADER));
       id = frag_shader_id_;
       break;
     case ShaderStage::kGeometry:
-      MAPD_CHECK_GL_ERROR(geom_shader_id_ = glCreateShader(GL_GEOMETRY_SHADER));
+      CHECK_GL_ERROR(geom_shader_id_ = glCreateShader(GL_GEOMETRY_SHADER));
       id = geom_shader_id_;
       break;
     case ShaderStage::kTessControl:
@@ -77,12 +77,12 @@ GLShader::CompileResult GLShader::compileShader(ShaderManager::Builder& builder)
 
   // pass to GL
   if (getDeviceContext().queryDriverCapability(DriverCapability::kSpirV)) {
-    MAPD_CHECK_GL_ERROR(glShaderBinary(1,
-                                       &id,
-                                       GL_SHADER_BINARY_FORMAT_SPIR_V,
-                                       (void*)spirv.data(),
-                                       static_cast<GLsizei>(spirv.size() * 4)));
-    MAPD_CHECK_GL_ERROR(glSpecializeShaderARB(
+    CHECK_GL_ERROR(glShaderBinary(1,
+                                  &id,
+                                  GL_SHADER_BINARY_FORMAT_SPIR_V,
+                                  (void*)spirv.data(),
+                                  static_cast<GLsizei>(spirv.size() * 4)));
+    CHECK_GL_ERROR(glSpecializeShaderARB(
         id, entry_point.empty() ? "main" : entry_point.c_str(), 0, nullptr, nullptr));
   } else {
     // Fallback for using OpenGL without spir-v support. Use spirv-cross to take
@@ -99,8 +99,8 @@ GLShader::CompileResult GLShader::compileShader(ShaderManager::Builder& builder)
     CHECK(!glsl_source.empty());
     const GLchar* src = glsl_source.c_str();
 
-    MAPD_CHECK_GL_ERROR(glShaderSource(id, 1, &src, nullptr));
-    MAPD_CHECK_GL_ERROR(glCompileShader(id));
+    CHECK_GL_ERROR(glShaderSource(id, 1, &src, nullptr));
+    CHECK_GL_ERROR(glCompileShader(id));
     glShaderSource(id, 1, &src, nullptr);
     glCompileShader(id);
   }
@@ -108,13 +108,13 @@ GLShader::CompileResult GLShader::compileShader(ShaderManager::Builder& builder)
   GLint compiled = 0;
   std::string error_string;
 
-  MAPD_CHECK_GL_ERROR(glGetShaderiv(id, GL_COMPILE_STATUS, &compiled));
+  CHECK_GL_ERROR(glGetShaderiv(id, GL_COMPILE_STATUS, &compiled));
   if (!compiled) {
     GLint log_length;
-    MAPD_CHECK_GL_ERROR(glGetShaderiv(id, GL_INFO_LOG_LENGTH, &log_length));
+    CHECK_GL_ERROR(glGetShaderiv(id, GL_INFO_LOG_LENGTH, &log_length));
     if (log_length > 0) {
       error_string.resize(log_length);
-      MAPD_CHECK_GL_ERROR(glGetShaderInfoLog(id, log_length, nullptr, &error_string[0]));
+      CHECK_GL_ERROR(glGetShaderInfoLog(id, log_length, nullptr, &error_string[0]));
     }
   }
 
@@ -145,14 +145,14 @@ void GLShader::initResource(const std::string& resource_tracking_string,
 
   // Program
   {
-    MAPD_CHECK_GL_ERROR((program_id_ = glCreateProgram()));
+    CHECK_GL_ERROR((program_id_ = glCreateProgram()));
     RUNTIME_EX_ASSERT(program_id_ != 0,
                       "An error occurred trying to create a shader program");
 
-    MAPD_CHECK_GL_ERROR(glAttachShader(program_id_, vert_shader_id_));
-    MAPD_CHECK_GL_ERROR(glAttachShader(program_id_, frag_shader_id_));
+    CHECK_GL_ERROR(glAttachShader(program_id_, vert_shader_id_));
+    CHECK_GL_ERROR(glAttachShader(program_id_, frag_shader_id_));
     if (geom_shader_id_) {
-      MAPD_CHECK_GL_ERROR(glAttachShader(program_id_, geom_shader_id_));
+      CHECK_GL_ERROR(glAttachShader(program_id_, geom_shader_id_));
     }
 
     auto link_result = linkProgram(program_id_);
@@ -229,16 +229,16 @@ void GLShader::cloneTo(GLShader& dest) const {
 void GLShader::cleanupResourceBase() {
   // delete shaders
   if (vert_shader_id_) {
-    MAPD_CHECK_GL_ERROR(glDeleteShader(vert_shader_id_));
+    CHECK_GL_ERROR(glDeleteShader(vert_shader_id_));
   }
   if (geom_shader_id_) {
-    MAPD_CHECK_GL_ERROR(glDeleteShader(geom_shader_id_));
+    CHECK_GL_ERROR(glDeleteShader(geom_shader_id_));
   }
   if (frag_shader_id_) {
-    MAPD_CHECK_GL_ERROR(glDeleteShader(frag_shader_id_));
+    CHECK_GL_ERROR(glDeleteShader(frag_shader_id_));
   }
   if (program_id_) {
-    MAPD_CHECK_GL_ERROR(glDeleteProgram(program_id_));
+    CHECK_GL_ERROR(glDeleteProgram(program_id_));
   }
 
   // everything else
@@ -270,7 +270,7 @@ void GLShader::setSamplerAttribute(const std::string& attr_name,
   std::tie(texture_unit, array_size) = getSamplerTextureUnitAndArraySize(attr_name);
   CHECK_EQ(array_size, 1U);
   const GLuint id = texture.getResourceHandle();
-  MAPD_CHECK_GL_ERROR(glBindTextures(texture_unit, 1, &id));
+  CHECK_GL_ERROR(glBindTextures(texture_unit, 1, &id));
 }
 
 void GLShader::setSamplerAttribute(const std::string& attr_name,
@@ -279,7 +279,7 @@ void GLShader::setSamplerAttribute(const std::string& attr_name,
   std::tie(texture_unit, array_size) = getSamplerTextureUnitAndArraySize(attr_name);
   CHECK_EQ(array_size, 1U);
   const GLuint id = texture_array.getResourceHandle();
-  MAPD_CHECK_GL_ERROR(glBindTextures(texture_unit, 1, &id));
+  CHECK_GL_ERROR(glBindTextures(texture_unit, 1, &id));
 }
 
 void GLShader::setSamplerArrayAttribute(
@@ -293,7 +293,7 @@ void GLShader::setSamplerArrayAttribute(
   for (auto const& texture_array : texture_arrays) {
     ids.push_back(texture_array->getResourceHandle());
   }
-  MAPD_CHECK_GL_ERROR(glBindTextures(first_texture_unit, array_size, &ids[0]));
+  CHECK_GL_ERROR(glBindTextures(first_texture_unit, array_size, &ids[0]));
 }
 
 void GLShader::setImageLoadStoreAttribute(const std::string& attr_name,
@@ -302,7 +302,7 @@ void GLShader::setImageLoadStoreAttribute(const std::string& attr_name,
   std::tie(image_unit, array_size) = getStorageImageImageUnitAndArraySize(attr_name);
   CHECK_EQ(array_size, 1U);
   const GLuint id = texture.getResourceHandle();
-  MAPD_CHECK_GL_ERROR(glBindImageTextures(image_unit, 1, &id));
+  CHECK_GL_ERROR(glBindImageTextures(image_unit, 1, &id));
 }
 
 void GLShader::setImageLoadStoreAttribute(const std::string& attr_name,
@@ -312,7 +312,7 @@ void GLShader::setImageLoadStoreAttribute(const std::string& attr_name,
       getStorageImageImageUnitAndArraySize(attr_name);
   CHECK_EQ(array_size, 1U);
   const GLuint id = texture_array.getResourceHandle();
-  MAPD_CHECK_GL_ERROR(glBindImageTextures(first_image_unit, 1, &id));
+  CHECK_GL_ERROR(glBindImageTextures(first_image_unit, 1, &id));
 }
 
 void GLShader::setImageLoadStoreAttribute(const std::string& attr_name,
@@ -326,7 +326,7 @@ void GLShader::setImageLoadStoreAttribute(const std::string& attr_name,
   for (auto const& texture : textures) {
     ids.push_back(texture->getResourceHandle());
   }
-  MAPD_CHECK_GL_ERROR(glBindImageTextures(first_image_unit, array_size, &ids[0]));
+  CHECK_GL_ERROR(glBindImageTextures(first_image_unit, array_size, &ids[0]));
 }
 
 void GLShader::bindShaderStorageBufferToBlock(const std::string& block_name,

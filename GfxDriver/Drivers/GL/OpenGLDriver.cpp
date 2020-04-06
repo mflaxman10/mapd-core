@@ -8,7 +8,7 @@
 #include <glbinding/gl/gl.h>
 
 #include "GfxDriver/DeviceContext.h"
-#include "GfxDriver/Drivers/GL/MapDGL.h"
+#include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Drivers/GL/Types.h"
 #include "GfxDriver/Drivers/GL/egl/EglPlatform.h"
 #include "GfxDriver/TypeGLSL.h"
@@ -55,8 +55,7 @@ OpenGLDriver::~OpenGLDriver() {}
 
 void OpenGLDriver::initializePlatform() {
   platform_->enumerateDevices([this]() -> bool {
-    const char* opengl_version =
-        (const char*)MAPD_CHECK_GL_ERROR(glGetString(GL_VERSION));
+    const char* opengl_version = (const char*)CHECK_GL_ERROR(glGetString(GL_VERSION));
     CHECK(opengl_version) << "Unable to retrieve OpenGL version information";
     int32_t major, minor;
     sscanf(opengl_version, "%d.%d", &major, &minor);
@@ -112,10 +111,10 @@ void OpenGLDriver::initExtensionsAndCapabilities() {
   // eglcontext.
   supported_gl_extensions_.clear();
   GLint num_extensions = 0;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_NUM_EXTENSIONS, &num_extensions));
+  CHECK_GL_ERROR(glGetIntegerv(GL_NUM_EXTENSIONS, &num_extensions));
   for (GLint i = 0; i < num_extensions; ++i) {
     supported_gl_extensions_.emplace(
-        (const char*)MAPD_CHECK_GL_ERROR(glGetStringi(GL_EXTENSIONS, i)));
+        (const char*)CHECK_GL_ERROR(glGetStringi(GL_EXTENSIONS, i)));
   }
 
   for (const auto& extension : getRequiredExtensions()) {
@@ -141,10 +140,10 @@ void OpenGLDriver::initExtensionsAndCapabilities() {
   if (queryCapability(DriverCapability::kSpirV)) {
     supported_spirv_extensions_.clear();
     GLint num_spirv_extensions;
-    MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_NUM_SPIR_V_EXTENSIONS, &num_spirv_extensions));
+    CHECK_GL_ERROR(glGetIntegerv(GL_NUM_SPIR_V_EXTENSIONS, &num_spirv_extensions));
     for (GLint i = 0; i < num_spirv_extensions; ++i) {
       supported_spirv_extensions_.emplace(
-          (const char*)MAPD_CHECK_GL_ERROR(glGetStringi(GL_SPIR_V_EXTENSIONS, i)));
+          (const char*)CHECK_GL_ERROR(glGetStringi(GL_SPIR_V_EXTENSIONS, i)));
     }
   } else {
     LOG(WARNING)

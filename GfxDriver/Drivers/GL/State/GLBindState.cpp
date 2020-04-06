@@ -2,7 +2,7 @@
 
 #include <glbinding/gl/functions.h>
 
-#include "GfxDriver/Drivers/GL/MapDGL.h"
+#include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Drivers/GL/Resources/GLPixelBuffer2d.h"
 #include "GfxDriver/Drivers/GL/Resources/GLVertexArray.h"
 #include "GfxDriver/Resources/Buffer.h"
@@ -22,9 +22,9 @@ namespace GL {
   ([&]() {                                                                          \
     GLint currid;                                                                   \
     if (index < 0) {                                                                \
-      MAPD_CHECK_GL_ERROR(glGetIntegerv(enumval, &currid));                         \
+      CHECK_GL_ERROR(glGetIntegerv(enumval, &currid));                              \
     } else {                                                                        \
-      MAPD_CHECK_GL_ERROR(glGetIntegeri_v(enumval, (GLuint)index, &currid));        \
+      CHECK_GL_ERROR(glGetIntegeri_v(enumval, (GLuint)index, &currid));             \
     }                                                                               \
     RUNTIME_EX_ASSERT(currid == static_cast<GLint>(rsrcid),                         \
                       "Invalid internal GL state for enum: " +                      \
@@ -52,7 +52,7 @@ void GLBindState::bindFramebuffer(const Framebuffer* fbo) {
   GLuint fbo_id = (fbo ? fbo->getResourceHandle() : 0);
 
   if (bound_fbo_ != fbo) {
-    MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_FRAMEBUFFER, fbo_id));
+    CHECK_GL_ERROR(glBindFramebuffer(GL_FRAMEBUFFER, fbo_id));
     bound_fbo_ = fbo;
   }
 
@@ -63,7 +63,7 @@ void GLBindState::bindShader(const Shader* shader) {
   GLuint program_id = (shader ? shader->getResourceHandle() : 0);
 
   if (bound_shader_ != shader) {
-    MAPD_CHECK_GL_ERROR(glUseProgram(program_id));
+    CHECK_GL_ERROR(glUseProgram(program_id));
     bound_shader_ = shader;
   }
 
@@ -74,7 +74,7 @@ void GLBindState::bindVertexArray(const GLVertexArray* vao) {
   GLuint vao_id = (vao ? vao->getResourceHandle() : 0);
 
   if (bound_vao_ != vao) {
-    MAPD_CHECK_GL_ERROR(glBindVertexArray(vao_id));
+    CHECK_GL_ERROR(glBindVertexArray(vao_id));
     bound_vao_ = vao;
   }
 
@@ -85,7 +85,7 @@ void GLBindState::bindWritePixelBuffer(const GLPixelBuffer2d* pbo) {
   GLuint pbo_id = (pbo ? pbo->getResourceHandle() : 0);
 
   if (bound_write_pbo_ != pbo) {
-    MAPD_CHECK_GL_ERROR(glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo_id));
+    CHECK_GL_ERROR(glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo_id));
     bound_write_pbo_ = pbo;
   }
 
@@ -98,7 +98,7 @@ void GLBindState::bindIndirectDrawVertexBuffer(
       (indirect_buffer ? indirect_buffer->getResourceHandle() : 0);
 
   if (bound_indirect_vertex_buffer_ != indirect_buffer) {
-    MAPD_CHECK_GL_ERROR(glBindBuffer(GL_DRAW_INDIRECT_BUFFER, indirect_buffer_id));
+    CHECK_GL_ERROR(glBindBuffer(GL_DRAW_INDIRECT_BUFFER, indirect_buffer_id));
     bound_indirect_vertex_buffer_ = indirect_buffer;
   }
   bound_indirect_index_buffer_ = nullptr;
@@ -112,7 +112,7 @@ void GLBindState::bindIndirectDrawIndexBuffer(
       (indirect_buffer ? indirect_buffer->getResourceHandle() : 0);
 
   if (bound_indirect_index_buffer_ != indirect_buffer) {
-    MAPD_CHECK_GL_ERROR(glBindBuffer(GL_DRAW_INDIRECT_BUFFER, indirect_buffer_id));
+    CHECK_GL_ERROR(glBindBuffer(GL_DRAW_INDIRECT_BUFFER, indirect_buffer_id));
     bound_indirect_index_buffer_ = indirect_buffer;
   }
   bound_indirect_vertex_buffer_ = nullptr;
@@ -127,7 +127,7 @@ void GLBindState::bindUniformBuffer(const uint32_t binding, const UniformBuffer*
   }
 
   GLuint ubo_id = (ubo ? ubo->getResourceHandle() : 0);
-  MAPD_CHECK_GL_ERROR(glBindBufferBase(GL_UNIFORM_BUFFER, binding, ubo_id));
+  CHECK_GL_ERROR(glBindBufferBase(GL_UNIFORM_BUFFER, binding, ubo_id));
 
   if (ubo) {
     CHECK(bound_ubos_.try_emplace(binding, ubo).second);
@@ -146,7 +146,7 @@ void GLBindState::bindShaderStorageBuffer(const uint32_t binding,
   }
 
   GLuint ssbo_id = (ssbo ? ssbo->getResourceHandle() : 0);
-  MAPD_CHECK_GL_ERROR(glBindBufferBase(GL_SHADER_STORAGE_BUFFER, binding, ssbo_id));
+  CHECK_GL_ERROR(glBindBufferBase(GL_SHADER_STORAGE_BUFFER, binding, ssbo_id));
 
   if (ssbo) {
     CHECK(bound_ssbos_.try_emplace(binding, ssbo).second);

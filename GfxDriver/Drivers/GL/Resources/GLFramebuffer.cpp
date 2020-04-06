@@ -3,7 +3,7 @@
 #include <glbinding/gl/bitfield.h>
 #include <glbinding/gl/functions.h>
 
-#include "GfxDriver/Drivers/GL/MapDGL.h"
+#include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Drivers/GL/Resources/GLPixelBuffer2d.h"
 #include "GfxDriver/Drivers/GL/Resources/GLTexture2d.h"
@@ -43,21 +43,21 @@ GLFramebuffer::~GLFramebuffer() {
 void GLFramebuffer::initResource() {
   GLint curr_read_fbo = 0;
   GLint curr_draw_fbo = 0;
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &curr_read_fbo));
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &curr_draw_fbo));
+  CHECK_GL_ERROR(glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &curr_read_fbo));
+  CHECK_GL_ERROR(glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &curr_draw_fbo));
 
-  MAPD_CHECK_GL_ERROR(glGenFramebuffers(1, &fbo_));
-  MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_FRAMEBUFFER, fbo_));
+  CHECK_GL_ERROR(glGenFramebuffers(1, &fbo_));
+  CHECK_GL_ERROR(glBindFramebuffer(GL_FRAMEBUFFER, fbo_));
 
   auto const& all_attachments = attachment_mgr_.getAllAttachments();
   for (auto const& attachment : all_attachments) {
     auto gl_texture =
         static_cast<const GLTexture2d*>(attachment_mgr_.getAttachmentTexture(attachment));
-    MAPD_CHECK_GL_ERROR(glFramebufferTexture2D(GL_FRAMEBUFFER,
-                                               framebufferAttachmentToGLEnum(attachment),
-                                               gl_texture->getTarget(),
-                                               gl_texture->getResourceHandle(),
-                                               0));
+    CHECK_GL_ERROR(glFramebufferTexture2D(GL_FRAMEBUFFER,
+                                          framebufferAttachmentToGLEnum(attachment),
+                                          gl_texture->getTarget(),
+                                          gl_texture->getResourceHandle(),
+                                          0));
   }
 
   activateEnabledAttachmentsForDrawing();
@@ -107,15 +107,15 @@ void GLFramebuffer::initResource() {
     THROW_RUNTIME_EX(ss.str());
   }
 
-  MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, curr_read_fbo));
-  MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, curr_draw_fbo));
+  CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, curr_read_fbo));
+  CHECK_GL_ERROR(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, curr_draw_fbo));
 
   setUsable();
 }
 
 void GLFramebuffer::cleanupResourceBase() {
   if (fbo_) {
-    MAPD_CHECK_GL_ERROR(glDeleteFramebuffers(1, &fbo_));
+    CHECK_GL_ERROR(glDeleteFramebuffers(1, &fbo_));
   }
   makeEmpty();
 }
@@ -166,33 +166,33 @@ void GLFramebuffer::readPixels(const Attachment attachment,
 
   GLint curr_read_buffer, curr_read_fbo;
 
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &curr_read_fbo));
+  CHECK_GL_ERROR(glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &curr_read_fbo));
 
   bool bind = (curr_read_fbo != static_cast<GLint>(fbo_));
   if (bind) {
-    MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo_));
+    CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo_));
   }
 
   const auto isColor = AttachmentManager::isColorAttachment(attachment);
   if (isColor) {
-    MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &curr_read_buffer));
-    MAPD_CHECK_GL_ERROR(glReadBuffer(framebufferAttachmentToGLEnum(attachment)));
+    CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &curr_read_buffer));
+    CHECK_GL_ERROR(glReadBuffer(framebufferAttachmentToGLEnum(attachment)));
   }
   const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format);
-  MAPD_CHECK_GL_ERROR(glReadPixels(start_x,
-                                   start_y,
-                                   width,
-                                   height,
-                                   gl_pixel_format.pixel_format,
-                                   gl_pixel_format.pixel_type,
-                                   data));
+  CHECK_GL_ERROR(glReadPixels(start_x,
+                              start_y,
+                              width,
+                              height,
+                              gl_pixel_format.pixel_format,
+                              gl_pixel_format.pixel_type,
+                              data));
 
   if (isColor && curr_read_buffer != static_cast<GLint>(attachment)) {
-    MAPD_CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(curr_read_buffer)));
+    CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(curr_read_buffer)));
   }
 
   if (bind) {
-    MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, curr_read_fbo));
+    CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, curr_read_fbo));
   }
 }
 
@@ -300,50 +300,50 @@ void GLFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
   GLint dst_fbo_id = static_cast<GLint>(dst_fbo.getResourceHandle());
   bool bind_src, bind_dst;
 
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &curr_read_fbo));
+  CHECK_GL_ERROR(glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &curr_read_fbo));
   bind_src = (curr_read_fbo != src_fbo_id);
   if (bind_src) {
-    MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, src_fbo_id));
+    CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, src_fbo_id));
   }
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &curr_read_buffer));
+  CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &curr_read_buffer));
 
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &curr_draw_fbo));
+  CHECK_GL_ERROR(glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &curr_draw_fbo));
   bind_dst = (curr_draw_fbo != dst_fbo_id);
   if (bind_dst) {
-    MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, dst_fbo_id));
+    CHECK_GL_ERROR(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, dst_fbo_id));
   }
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_DRAW_BUFFER, &curr_draw_buffer));
+  CHECK_GL_ERROR(glGetIntegerv(GL_DRAW_BUFFER, &curr_draw_buffer));
 
-  MAPD_CHECK_GL_ERROR(glReadBuffer(framebufferAttachmentToGLEnum(src_attachment)));
-  MAPD_CHECK_GL_ERROR(glDrawBuffer(framebufferAttachmentToGLEnum(dst_attachment)));
+  CHECK_GL_ERROR(glReadBuffer(framebufferAttachmentToGLEnum(src_attachment)));
+  CHECK_GL_ERROR(glDrawBuffer(framebufferAttachmentToGLEnum(dst_attachment)));
 
-  MAPD_CHECK_GL_ERROR(glBlitFramebuffer(src_x,
-                                        src_y,
-                                        src_x0,
-                                        src_y0,
-                                        dst_x,
-                                        dst_y,
-                                        dst_x0,
-                                        dst_y0,
-                                        mask,
-                                        samplerFilterModeToGLEnum(filter)));
+  CHECK_GL_ERROR(glBlitFramebuffer(src_x,
+                                   src_y,
+                                   src_x0,
+                                   src_y0,
+                                   dst_x,
+                                   dst_y,
+                                   dst_x0,
+                                   dst_y0,
+                                   mask,
+                                   samplerFilterModeToGLEnum(filter)));
 
   GLenum err = glGetError();
 
   if (curr_read_buffer != static_cast<GLint>(src_attachment)) {
-    MAPD_CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(curr_read_buffer)));
+    CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(curr_read_buffer)));
   }
 
   if (bind_src) {
-    MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, curr_read_fbo));
+    CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, curr_read_fbo));
   }
 
   if (curr_draw_buffer != static_cast<GLint>(dst_attachment)) {
-    MAPD_CHECK_GL_ERROR(glDrawBuffer(static_cast<GLenum>(curr_draw_buffer)));
+    CHECK_GL_ERROR(glDrawBuffer(static_cast<GLenum>(curr_draw_buffer)));
   }
 
   if (bind_dst) {
-    MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, curr_draw_fbo));
+    CHECK_GL_ERROR(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, curr_draw_fbo));
   }
 
   RUNTIME_EX_ASSERT(err == GL_NO_ERROR,
@@ -376,30 +376,30 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(const Attachment attachment,
 
   GLint curr_read_buffer, curr_read_fbo;
 
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &curr_read_fbo));
+  CHECK_GL_ERROR(glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &curr_read_fbo));
   bool fbo_bind = (curr_read_fbo != static_cast<GLint>(fbo_));
   if (fbo_bind) {
-    MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo_));
+    CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo_));
   }
 
-  MAPD_CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &curr_read_buffer));
-  MAPD_CHECK_GL_ERROR(glReadBuffer(framebufferAttachmentToGLEnum(attachment)));
+  CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &curr_read_buffer));
+  CHECK_GL_ERROR(glReadBuffer(framebufferAttachmentToGLEnum(attachment)));
 
   const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format);
-  MAPD_CHECK_GL_ERROR(glReadPixels(start_x,
-                                   start_y,
-                                   width,
-                                   height,
-                                   gl_pixel_format.pixel_format,
-                                   gl_pixel_format.pixel_type,
-                                   BUFFER_OFFSET(offset_bytes)));
+  CHECK_GL_ERROR(glReadPixels(start_x,
+                              start_y,
+                              width,
+                              height,
+                              gl_pixel_format.pixel_format,
+                              gl_pixel_format.pixel_type,
+                              BUFFER_OFFSET(offset_bytes)));
 
   if (curr_read_buffer != static_cast<GLint>(attachment)) {
-    MAPD_CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(curr_read_buffer)));
+    CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(curr_read_buffer)));
   }
 
   if (fbo_bind) {
-    MAPD_CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, curr_read_fbo));
+    CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, curr_read_fbo));
   }
 }
 
@@ -428,7 +428,7 @@ void GLFramebuffer::activateEnabledAttachmentsForDrawing() {
     active_color_attachments.push_back(GL_NONE);
   }
 
-  MAPD_CHECK_GL_ERROR(
+  CHECK_GL_ERROR(
       glDrawBuffers(active_color_attachments.size(), &active_color_attachments[0]));
 }
 

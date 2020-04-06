@@ -1,5 +1,5 @@
 #include "Utils.h"
-#include "../MapDGL.h"
+#include "../CheckGLError.h"
 #include "Enums.h"
 
 #include <glbinding/gl/functions.h>
@@ -18,17 +18,15 @@ OpenGLContext& getOpenGLContextNonConst(const Resource* resource) {
 
 void applyTextureSamplerState(const TextureSamplerState& samplerState,
                               gl::GLenum target) {
-  MAPD_CHECK_GL_ERROR(
-      glTexParameteri(target,
-                      gl::GL_TEXTURE_MIN_FILTER,
-                      samplerFilterModeToGLEnum(samplerState.minFilterMode)));
-  MAPD_CHECK_GL_ERROR(
-      glTexParameteri(target,
-                      gl::GL_TEXTURE_MAG_FILTER,
-                      samplerFilterModeToGLEnum(samplerState.magFilterMode)));
-  MAPD_CHECK_GL_ERROR(glTexParameteri(
+  CHECK_GL_ERROR(glTexParameteri(target,
+                                 gl::GL_TEXTURE_MIN_FILTER,
+                                 samplerFilterModeToGLEnum(samplerState.minFilterMode)));
+  CHECK_GL_ERROR(glTexParameteri(target,
+                                 gl::GL_TEXTURE_MAG_FILTER,
+                                 samplerFilterModeToGLEnum(samplerState.magFilterMode)));
+  CHECK_GL_ERROR(glTexParameteri(
       target, gl::GL_TEXTURE_WRAP_S, samplerWrapModeToGLEnum(samplerState.wrapModeS)));
-  MAPD_CHECK_GL_ERROR(glTexParameteri(
+  CHECK_GL_ERROR(glTexParameteri(
       target, gl::GL_TEXTURE_WRAP_T, samplerWrapModeToGLEnum(samplerState.wrapModeT)));
 }
 

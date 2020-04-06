@@ -1,8 +1,8 @@
-#include "MapDGL.h"
-#include "../../RenderError.h"
-
 #include <glbinding-aux/types_to_string.h>
 #include <glbinding/gl/functions.h>
+
+#include "GfxDriver/Drivers/GL/CheckGLError.h"
+#include "GfxDriver/RenderError.h"
 
 using namespace gl;
 

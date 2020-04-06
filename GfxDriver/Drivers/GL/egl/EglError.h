@@ -6,13 +6,15 @@ namespace GL {
 void checkEGLError(const char* cmd, const char* file, int line);
 
 #ifndef NDEBUG
-#define CHECK_EGL_ERROR(cmd)                                                \
-  ([&]() {                                                                  \
-    struct MAPD_EGL_ERR {                                                   \
-      ~MAPD_EGL_ERR() { gfx::GL::checkEGLError(#cmd, __FILE__, __LINE__); } \
-    } MAPD_EGL_ERR_INST;                                                    \
-    (void)MAPD_EGL_ERR_INST;                                                \
-    return cmd;                                                             \
+#define CHECK_EGL_ERROR(cmd)                              \
+  ([&]() {                                                \
+    struct INLINE_CHECK_EGL_ERR_STRUCT {                  \
+      ~INLINE_CHECK_EGL_ERR_STRUCT() {                    \
+        gfx::GL::checkEGLError(#cmd, __FILE__, __LINE__); \
+      }                                                   \
+    } INLINE_CHECK_EGL_ERR_STRUCT_INST;                   \
+    (void)INLINE_CHECK_EGL_ERR_STRUCT_INST;               \
+    return cmd;                                           \
   }())
 #else
 #define CHECK_EGL_ERROR(cmd) (cmd)

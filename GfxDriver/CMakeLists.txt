@@ -99,7 +99,7 @@ endif()
 
 if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
   list(APPEND GFXDRIVER_SOURCES
-    Drivers/GL/MapDGL.cpp
+    Drivers/GL/CheckGLError.cpp
     Drivers/GL/GLResourceManager.cpp
     Drivers/GL/GLUtility.cpp
     Drivers/GL/OpenGLDriver.cpp
@@ -143,7 +143,7 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
     list(APPEND GFXDRIVER_LIBS "OpenGL::GL")
   endif()
 
-  list(APPEND GFXDRIVER_DEFS "-DMAPDGL")
+  list(APPEND GFXDRIVER_DEFS "-DOMNISCI_GL")
 
   find_package(GLBinding REQUIRED)
   list(APPEND GFXDRIVER_INCLUDE_DIRS "${glbinding_INCLUDE_DIR}")
@@ -163,4 +163,4 @@ target_compile_definitions(GfxDriver PRIVATE ${GFXDRIVER_DEFS})
 # expose the definitions to the parent
 set(GFXDRIVER_INCLUDE_DIRS ${GFXDRIVER_INCLUDE_DIRS} PARENT_SCOPE)
 set(GFXDRIVER_DEFS ${GFXDRIVER_DEFS} PARENT_SCOPE)
-set(_MAPDGL_EGL ${_MAPDGL_EGL} PARENT_SCOPE)
+set(_OMNISCI_GL_EGL ${_OMNISCI_GL_EGL} PARENT_SCOPE)

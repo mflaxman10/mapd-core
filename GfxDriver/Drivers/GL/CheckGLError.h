@@ -1,5 +1,4 @@
-#ifndef GFXDRIVER_GL_MAPDGL_H_
-#define GFXDRIVER_GL_MAPDGL_H_
+#pragma once
 
 #include <glbinding/gl/enum.h>
 #include <glbinding/gl/types.h>
@@ -34,16 +33,16 @@ class GLErrorGuard {
   int line_;
 };
 
-#define MAPD_CHECK_GL_ERROR(cmd)                                 \
+#define CHECK_GL_ERROR(cmd)                                      \
   ([&]() {                                                       \
     gfx::GL::GLErrorGuard error_guard(#cmd, __FILE__, __LINE__); \
     return cmd;                                                  \
   }())
 #else
-#define MAPD_CHECK_GL_ERROR(cmd) (cmd)
+#define CHECK_GL_ERROR(cmd) (cmd)
 #endif
 
-#define MAPD_CHECK_GL_MEMORY_ERROR() (checkGLMemError(__FILE__, __LINE__))
+#define CHECK_GL_MEMORY_ERROR() (checkGLMemError(__FILE__, __LINE__))
 
 void defaultDebugCallback(gl::GLenum source,
                           gl::GLenum type,
@@ -56,5 +55,3 @@ void defaultDebugCallback(gl::GLenum source,
 }  // namespace GL
 
 }  // namespace gfx
-
-#endif  // GFXDRIVER_GL_MAPDGL_H_

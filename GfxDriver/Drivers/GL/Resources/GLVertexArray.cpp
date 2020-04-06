@@ -2,8 +2,8 @@
 
 #include <glbinding/gl/functions.h>
 
+#include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Drivers/GL/GLResourceManager.h"
-#include "GfxDriver/Drivers/GL/MapDGL.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Drivers/GL/Resources/Utils.h"
 #include "GfxDriver/Pipeline/Material.h"
@@ -60,13 +60,13 @@ GLVertexArray::~GLVertexArray() {
 
 void GLVertexArray::initResource() {
   if (!vao_) {
-    MAPD_CHECK_GL_ERROR(gl::glGenVertexArrays(1, &vao_));
+    CHECK_GL_ERROR(gl::glGenVertexArrays(1, &vao_));
   }
 }
 
 void GLVertexArray::cleanupResourceBase() {
   if (vao_) {
-    MAPD_CHECK_GL_ERROR(gl::glDeleteVertexArrays(1, &vao_));
+    CHECK_GL_ERROR(gl::glDeleteVertexArrays(1, &vao_));
   }
   makeEmpty();
 }
@@ -247,7 +247,7 @@ void GLVertexArray::setVboLayoutAttrs(const Material& material,
   CHECK(vbo_handle);
 
   // bind this VBO
-  MAPD_CHECK_GL_ERROR(gl::glBindBuffer(gl::GL_ARRAY_BUFFER, vbo_handle));
+  CHECK_GL_ERROR(gl::glBindBuffer(gl::GL_ARRAY_BUFFER, vbo_handle));
 
   // lambda for the layout to call for each attribute
   auto bind_attribute = [](gfx::BaseTypeGLSL* attr_type,
@@ -258,54 +258,54 @@ void GLVertexArray::setVboLayoutAttrs(const Material& material,
     auto base_type = attr_type->baseType();
     switch (base_type) {
       case BufferAttrType::kDouble:
-        MAPD_CHECK_GL_ERROR(gl::glVertexAttribLPointer(location,
-                                                       attr_type->numComponents(),
-                                                       gl::GL_DOUBLE,
-                                                       stride,
-                                                       BUFFER_OFFSET(offset)));
+        CHECK_GL_ERROR(gl::glVertexAttribLPointer(location,
+                                                  attr_type->numComponents(),
+                                                  gl::GL_DOUBLE,
+                                                  stride,
+                                                  BUFFER_OFFSET(offset)));
         break;
       case BufferAttrType::kInt64:
-        MAPD_CHECK_GL_ERROR(gl::glVertexAttribLPointer(location,
-                                                       attr_type->numComponents(),
-                                                       gl::GL_INT64_ARB,
-                                                       stride,
-                                                       BUFFER_OFFSET(offset)));
+        CHECK_GL_ERROR(gl::glVertexAttribLPointer(location,
+                                                  attr_type->numComponents(),
+                                                  gl::GL_INT64_ARB,
+                                                  stride,
+                                                  BUFFER_OFFSET(offset)));
         break;
       case BufferAttrType::kUint64:
-        MAPD_CHECK_GL_ERROR(gl::glVertexAttribLPointer(location,
-                                                       attr_type->numComponents(),
-                                                       gl::GL_UNSIGNED_INT64_ARB,
-                                                       stride,
-                                                       BUFFER_OFFSET(offset)));
+        CHECK_GL_ERROR(gl::glVertexAttribLPointer(location,
+                                                  attr_type->numComponents(),
+                                                  gl::GL_UNSIGNED_INT64_ARB,
+                                                  stride,
+                                                  BUFFER_OFFSET(offset)));
         break;
       case BufferAttrType::kInt:
-        MAPD_CHECK_GL_ERROR(gl::glVertexAttribIPointer(location,
-                                                       attr_type->numComponents(),
-                                                       gl::GL_INT,
-                                                       stride,
-                                                       BUFFER_OFFSET(offset)));
+        CHECK_GL_ERROR(gl::glVertexAttribIPointer(location,
+                                                  attr_type->numComponents(),
+                                                  gl::GL_INT,
+                                                  stride,
+                                                  BUFFER_OFFSET(offset)));
         break;
       case BufferAttrType::kUint:
-        MAPD_CHECK_GL_ERROR(gl::glVertexAttribIPointer(location,
-                                                       attr_type->numComponents(),
-                                                       gl::GL_UNSIGNED_INT,
-                                                       stride,
-                                                       BUFFER_OFFSET(offset)));
+        CHECK_GL_ERROR(gl::glVertexAttribIPointer(location,
+                                                  attr_type->numComponents(),
+                                                  gl::GL_UNSIGNED_INT,
+                                                  stride,
+                                                  BUFFER_OFFSET(offset)));
         break;
       case BufferAttrType::kFloat:
-        MAPD_CHECK_GL_ERROR(gl::glVertexAttribPointer(location,
-                                                      attr_type->numComponents(),
-                                                      gl::GL_FLOAT,
-                                                      gl::GL_FALSE,
-                                                      stride,
-                                                      BUFFER_OFFSET(offset)));
+        CHECK_GL_ERROR(gl::glVertexAttribPointer(location,
+                                                 attr_type->numComponents(),
+                                                 gl::GL_FLOAT,
+                                                 gl::GL_FALSE,
+                                                 stride,
+                                                 BUFFER_OFFSET(offset)));
         break;
       default:
         CHECK(false);
     }
-    MAPD_CHECK_GL_ERROR(gl::glEnableVertexAttribArray(location));
+    CHECK_GL_ERROR(gl::glEnableVertexAttribArray(location));
     if (num_instances) {
-      MAPD_CHECK_GL_ERROR(gl::glVertexAttribDivisor(location, num_instances));
+      CHECK_GL_ERROR(gl::glVertexAttribDivisor(location, num_instances));
     }
   };
 
@@ -332,11 +332,11 @@ std::tuple<gl::GLint, gl::GLint, gl::GLint> GLVertexArray::preInitialize() {
   clearCaches();
 
   gl::GLint curr_vao, curr_vbo, curr_ibo;
-  MAPD_CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_VERTEX_ARRAY_BINDING, &curr_vao));
-  MAPD_CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_ARRAY_BUFFER_BINDING, &curr_vbo));
-  MAPD_CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_ELEMENT_ARRAY_BUFFER_BINDING, &curr_ibo));
+  CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_VERTEX_ARRAY_BINDING, &curr_vao));
+  CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_ARRAY_BUFFER_BINDING, &curr_vbo));
+  CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_ELEMENT_ARRAY_BUFFER_BINDING, &curr_ibo));
 
-  MAPD_CHECK_GL_ERROR(gl::glBindVertexArray(vao_));
+  CHECK_GL_ERROR(gl::glBindVertexArray(vao_));
 
   return std::make_tuple(curr_vao, curr_vbo, curr_ibo);
 }
@@ -346,17 +346,17 @@ void GLVertexArray::postInitialize(IndexBuffer* ibo,
                                    gl::GLint curr_vbo,
                                    gl::GLint curr_ibo) {
   if (ibo) {
-    MAPD_CHECK_GL_ERROR(
+    CHECK_GL_ERROR(
         gl::glBindBuffer(gl::GL_ELEMENT_ARRAY_BUFFER, ibo->getResourceHandle()));
   }
   bound_ibo_ = ibo;
 
   if (curr_vao != static_cast<gl::GLint>(vao_)) {
-    MAPD_CHECK_GL_ERROR(gl::glBindVertexArray(curr_vao));
+    CHECK_GL_ERROR(gl::glBindVertexArray(curr_vao));
   }
 
-  MAPD_CHECK_GL_ERROR(gl::glBindBuffer(gl::GL_ARRAY_BUFFER, curr_vbo));
-  MAPD_CHECK_GL_ERROR(gl::glBindBuffer(gl::GL_ELEMENT_ARRAY_BUFFER, curr_ibo));
+  CHECK_GL_ERROR(gl::glBindBuffer(gl::GL_ARRAY_BUFFER, curr_vbo));
+  CHECK_GL_ERROR(gl::glBindBuffer(gl::GL_ELEMENT_ARRAY_BUFFER, curr_ibo));
 
   setUsable();
 }

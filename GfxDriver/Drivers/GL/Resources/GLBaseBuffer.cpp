@@ -4,7 +4,7 @@
 #include <glbinding/gl/functions.h>
 #include <unordered_map>
 
-#include "GfxDriver/Drivers/GL/MapDGL.h"
+#include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 
 namespace gfx {
@@ -85,7 +85,7 @@ GLBaseBuffer::~GLBaseBuffer() {
 void GLBaseBuffer::initResource() {
   if (!resource_handle_) {
     gl::GLuint gl_resource_handle = 0;
-    MAPD_CHECK_GL_ERROR(gl::glCreateBuffers(1, &gl_resource_handle));
+    CHECK_GL_ERROR(gl::glCreateBuffers(1, &gl_resource_handle));
     resource_handle_ = gl_resource_handle;
   }
 }
@@ -93,7 +93,7 @@ void GLBaseBuffer::initResource() {
 void GLBaseBuffer::cleanupResourceBase() {
   if (resource_handle_) {
     gl::GLuint gl_resource_handle = resource_handle_;
-    MAPD_CHECK_GL_ERROR(gl::glDeleteBuffers(1, &gl_resource_handle));
+    CHECK_GL_ERROR(gl::glDeleteBuffers(1, &gl_resource_handle));
   }
 
   makeEmpty();
@@ -106,14 +106,13 @@ void GLBaseBuffer::makeEmpty() {
 
 void GLBaseBuffer::rebuild(const void* data, uint64_t num_bytes) {
   gl::GLint bound_buffer;
-  MAPD_CHECK_GL_ERROR(
-      gl::glGetIntegerv(binding_from_buffer_type(getType()), &bound_buffer));
+  CHECK_GL_ERROR(gl::glGetIntegerv(binding_from_buffer_type(getType()), &bound_buffer));
   const bool bind = (static_cast<gl::GLuint>(bound_buffer) == resource_handle_);
   cleanupResourceBase();
   initResource();
   create(data, num_bytes);
   if (bind) {
-    MAPD_CHECK_GL_ERROR(
+    CHECK_GL_ERROR(
         gl::glBindBuffer(target_from_buffer_type(getType()), resource_handle_));
   }
 }
@@ -135,9 +134,9 @@ void GLBaseBuffer::create(const void* data, uint64_t num_bytes) {
   // future to better account for the Vulkan use case, but keeping the _DRAW vs _COPY
   // semantic preserves the current use delineation (we can spot device only buffers
   // still).
-  MAPD_CHECK_GL_ERROR(gl::glNamedBufferStorage(
+  CHECK_GL_ERROR(gl::glNamedBufferStorage(
       resource_handle_, num_bytes, data, static_cast<gl::BufferStorageMask>(usage_)));
-  MAPD_CHECK_GL_MEMORY_ERROR();
+  CHECK_GL_MEMORY_ERROR();
 
   num_bytes_ = num_bytes;
 
@@ -155,7 +154,7 @@ void GLBaseBuffer::updateSubData(const void* data,
   RUNTIME_EX_ASSERT(
       usage_ & static_cast<gl::GLbitfield>(gl::BufferStorageMask::GL_DYNAMIC_STORAGE_BIT),
       "Cannot update a non-dynamic GL buffer.");
-  MAPD_CHECK_GL_ERROR(
+  CHECK_GL_ERROR(
       gl::glNamedBufferSubData(resource_handle_, byte_offset, num_bytes, data));
 }
 

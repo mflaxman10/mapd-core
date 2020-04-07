@@ -250,6 +250,7 @@ struct ServerObject : public DBHandlerTestFixture {
       LOG(INFO) << "Test fixture not supported in distributed mode.";
       return;
     }
+    g_enable_fsi = true;
     DBHandlerTestFixture::SetUp();
     sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_csv "
         "WITH (storage_type = 'LOCAL_FILE', base_path = '/test_path/');");
@@ -262,6 +263,7 @@ struct ServerObject : public DBHandlerTestFixture {
     }
     sql("DROP SERVER IF EXISTS test_server;");
     DBHandlerTestFixture::TearDown();
+    g_enable_fsi = false;
   }
 };
 
@@ -2709,6 +2711,56 @@ TEST(Login, Deactivation) {
   run_ddl_statement("DROP USER deactivated_user;");
 }
 
+class GetDbObjectsForGranteeTest : public DBHandlerTestFixture {
+ protected:
+  void SetUp() override {
+    DBHandlerTestFixture::SetUp();
+    sql("CREATE USER test_user (password = 'test_pass');");
+  }
+
+  void TearDown() override {
+    sql("DROP USER test_user;");
+    DBHandlerTestFixture::TearDown();
+  }
+};
+
+TEST_F(GetDbObjectsForGranteeTest, UserWithGrantAllOnDatabase) {
+  g_enable_fsi = false;
+  sql("GRANT ALL ON DATABASE omnisci TO test_user;");
+
+  const auto& [db_handler, session_id] = getDbHandlerAndSessionId();
+  std::vector<TDBObject> db_objects{};
+  db_handler->get_db_objects_for_grantee(db_objects, session_id, "test_user");
+
+  std::unordered_set<TDBObjectType::type> privilege_types{};
+  for (const auto& db_object : db_objects) {
+    ASSERT_EQ("omnisci", db_object.objectName);
+    ASSERT_EQ(TDBObjectType::DatabaseDBObjectType, db_object.objectType);
+    ASSERT_EQ("test_user", db_object.grantee);
+
+    if (db_object.privilegeObjectType == TDBObjectType::DatabaseDBObjectType) {
+      // The first two items represent CREATE and DROP DATABASE privileges, which are not
+      // granted
+      std::vector<bool> expected_privileges{false, false, true, true};
+      ASSERT_EQ(expected_privileges, db_object.privs);
+    } else {
+      ASSERT_TRUE(std::all_of(db_object.privs.begin(),
+                              db_object.privs.end(),
+                              [](bool has_privilege) { return has_privilege; }));
+    }
+    privilege_types.emplace(db_object.privilegeObjectType);
+  }
+
+  ASSERT_FALSE(privilege_types.find(TDBObjectType::DatabaseDBObjectType) ==
+               privilege_types.end());
+  ASSERT_FALSE(privilege_types.find(TDBObjectType::TableDBObjectType) ==
+               privilege_types.end());
+  ASSERT_FALSE(privilege_types.find(TDBObjectType::DashboardDBObjectType) ==
+               privilege_types.end());
+  ASSERT_FALSE(privilege_types.find(TDBObjectType::ViewDBObjectType) ==
+               privilege_types.end());
+}
+
 int main(int argc, char* argv[]) {
   g_enable_fsi = true;
   testing::InitGoogleTest(&argc, argv);
@@ -2766,9 +2818,10 @@ int main(int argc, char* argv[]) {
     g_leaf_count = g_num_leafs;
   }
 
-  QR::init(BASE_PATH,
-           to_leaf_host_info(string_servers, NodeRole::String),
-           to_leaf_host_info(leaf_servers, NodeRole::DbLeaf));
+  const auto& string_server_hosts = to_leaf_host_info(string_servers, NodeRole::String);
+  const auto& leaf_server_hosts = to_leaf_host_info(leaf_servers, NodeRole::DbLeaf);
+  QR::init(BASE_PATH, string_server_hosts, leaf_server_hosts);
+  DBHandlerTestFixture::initTestArgs(string_server_hosts, leaf_server_hosts);
 #else
   QR::init(BASE_PATH);
 #endif

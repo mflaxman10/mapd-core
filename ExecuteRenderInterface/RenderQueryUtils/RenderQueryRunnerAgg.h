@@ -25,13 +25,15 @@ class RenderQueryRunnerAgg : public RenderQueryRunner {
       RenderQueryExecuteTimer& render_timer,
       const std::string& query_str,
       const std::string& query_ra,
+      RenderHandler::Impl::QueryLockState&& query_lock_state,
       const JSONLocation* data_loc,
       const RenderQuerySpecialtyType render_query_type) final;
 
   RenderQueryExecuteData executeAggRenderQuery(
       RenderQueryExecuteTimer& render_timer,
-      const std::string& query_ra,
       const std::string& query_str,
+      const std::string& query_ra,
+      RenderHandler::Impl::QueryLockState&& query_lock_state,
       const JSONLocation* data_loc,
       const RenderQuerySpecialtyType render_query_type);
 };

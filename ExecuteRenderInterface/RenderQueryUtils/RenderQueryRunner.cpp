@@ -95,12 +95,15 @@ RenderQueryParseData RenderQueryRunner::executeQueryParse(
   // the lambda be we need to be careful about the mult-layer case, so the
   // query_ra needs to be cleared out after every execution to clear it out before
   // the parse/execution of the next layer's query
+  RenderHandler::Impl::QueryLockState query_lock_state;
   auto clock_begin = timer_start();
-  auto query_ra = render_handler_.parse_to_ra(query_str, render_info_);
+  auto query_ra = render_handler_.parseToRelAlgAndAcquireLocks(
+      query_str, render_info_, query_lock_state);
   render_timer.query_parse_time_ms += timer_stop(clock_begin);
 
   clock_begin = timer_start();
-  auto query_data_layout = getDataLayoutFromQueryRA(query_ra).second;
+  auto query_data_layout =
+      getDataLayoutFromQueryRA(query_ra, std::move(query_lock_state)).second;
   render_timer.query_execution_time_ms += timer_stop(clock_begin);
 
   // TODO(croot): note that the following is passing the query_data_layout as the
@@ -147,8 +150,10 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
   // mult-layer case, so the query_ra needs to be cleared out after every
   // execution to clear it out before the parse/execution of the next layer's
   // query
+  RenderHandler::Impl::QueryLockState query_lock_state;
   auto clock_begin = timer_start();
-  auto query_ra = render_handler_.parse_to_ra(query_str, render_info_);
+  auto query_ra = render_handler_.parseToRelAlgAndAcquireLocks(
+      query_str, render_info_, query_lock_state);
   render_timer.query_parse_time_ms += timer_stop(clock_begin);
 
   // NOTE: render allocator only really needs to be initialized for in-situ queries, but
@@ -157,8 +162,12 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
   // TODO(croot): could look into lazy initialization.
   initRenderAllocator();
 
-  return executeRenderQueryImpl(
-      render_timer, query_str, query_ra, data_loc, render_query_type);
+  return executeRenderQueryImpl(render_timer,
+                                query_str,
+                                query_ra,
+                                std::move(query_lock_state),
+                                data_loc,
+                                render_query_type);
 }
 
 std::vector<int32_t> RenderQueryRunner::getStringIds(
@@ -184,7 +193,11 @@ ExecutionResult RenderQueryRunner::validateQuery(
     Executor& executor,
     RenderInfo& render_info,
     const std::string& query_ra,
+    RenderHandler::Impl::QueryLockState&& query_lock_state,
     const RenderQueryExecutionOptions& render_query_exec_opts) {
+  // NOTE: table locks will be released upon exit
+  auto execute_locks = std::move(query_lock_state);
+
   const auto& session_info = render_info.getSessionInfo();
   const auto [compilation_opts, execution_opts] =
       render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, true);
@@ -200,7 +213,11 @@ ExecutionResult RenderQueryRunner::executeQuery(
     RenderInfo& render_info,
     LeafAggregator* leaf_aggregator,
     const std::string& query_ra,
+    RenderHandler::Impl::QueryLockState&& query_lock_state,
     const RenderQueryExecutionOptions& render_query_exec_opts) {
+  // NOTE: locks will be released upon exit
+  auto execute_locks = std::move(query_lock_state);
+
   const auto& session_info = render_info.getSessionInfo();
   const auto [compilation_opts, execution_opts] =
       render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, false);
@@ -209,29 +226,12 @@ ExecutionResult RenderQueryRunner::executeQuery(
     render_info.setForceNonInSituData();
   }
 
-  // Grab table locks. render queries should only be SELECT queries, so only need read
-  // locks.
   // TODO(croot): verify that there are no MODIFY nodes in the tree?
   // A couple ways we could do this:
   //  1) check the query ra for MODIFY nodes
   //  2) check the std::map of table names from DBHandler::parse_to_ra() that is
   //     formatted for locking. If that map has a 'true' attached to any table name, that
   //     means an inserted, updated, or deleted is attempted.
-  mapd_shared_lock<mapd_shared_mutex> executeReadLock(
-      *legacylockmgr::LockMgr<mapd_shared_mutex, bool>::getMutex(
-          legacylockmgr::ExecutorOuterLock, true));
-
-  const auto cat = session_info.get_catalog_ptr().get();
-  lockmgr::LockedTableDescriptors locks;
-  std::for_each(
-      render_info.table_names.begin(),
-      render_info.table_names.end(),
-      [&locks, &cat](const std::string& table_name) {
-        locks.emplace_back(
-            std::make_unique<lockmgr::TableSchemaLockContainer<lockmgr::ReadLock>>(
-                lockmgr::TableSchemaLockContainer<
-                    lockmgr::ReadLock>::acquireTableDescriptor(*cat, table_name)));
-      });
 
   if (leaf_aggregator) {
     const auto agg_result = leaf_aggregator->execute(
@@ -249,11 +249,16 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQueryImpl(
     RenderQueryExecuteTimer& render_timer,
     const std::string& query_str,
     const std::string& query_ra,
+    RenderHandler::Impl::QueryLockState&& query_lock_state,
     const JSONLocation* data_loc,
     const RenderQuerySpecialtyType render_query_type) {
   // now run the query
-  auto rtnData =
-      executeRenderQuery(render_timer, query_ra, query_str, data_loc, render_query_type);
+  auto rtnData = executeRenderQuery(render_timer,
+                                    query_str,
+                                    query_ra,
+                                    std::move(query_lock_state),
+                                    data_loc,
+                                    render_query_type);
 
   CHECK_GT(rtnData.referenced_tables.phys_tables.size(), 0u);
   return rtnData;
@@ -336,10 +341,15 @@ SQLSelectedTableContainer RenderQueryRunner::getReferencedTablesPostQueryRun(
 }
 
 std::pair<ExecutionResult, QueryDataLayoutShPtr>
-RenderQueryRunner::getDataLayoutFromQueryRA(const std::string& query_ra) {
+RenderQueryRunner::getDataLayoutFromQueryRA(
+    const std::string& query_ra,
+    RenderHandler::Impl::QueryLockState&& query_lock_state) {
   CHECK(executor_);
-  auto result =
-      validateQuery(*executor_, render_info_, query_ra, render_query_exec_opts_);
+  auto result = validateQuery(*executor_,
+                              render_info_,
+                              query_ra,
+                              std::move(query_lock_state),
+                              render_query_exec_opts_);
   return std::make_pair(
       result,
       std::make_shared<QueryDataLayout>(&render_info_.getSessionInfo().getCatalog(),
@@ -350,8 +360,9 @@ RenderQueryRunner::getDataLayoutFromQueryRA(const std::string& query_ra) {
 
 RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
     RenderQueryExecuteTimer& render_timer,
-    const std::string& query_ra,
     const std::string& query_str,
+    const std::string& query_ra,
+    RenderHandler::Impl::QueryLockState&& query_lock_state,
     const JSONLocation* data_loc,
     const RenderQuerySpecialtyType render_query_type) {
   CHECK(executor_);
@@ -370,8 +381,12 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
   // call.
 
   auto execution_clock = timer_start();
-  const auto exe_result =
-      executeQuery(*executor_, render_info_, nullptr, query_ra, render_query_exec_opts_);
+  const auto exe_result = executeQuery(*executor_,
+                                       render_info_,
+                                       nullptr,
+                                       query_ra,
+                                       std::move(query_lock_state),
+                                       render_query_exec_opts_);
 
   // couldRunInSitu needs to be called directly after executeRelAlgQuery & before the
   // render...() calls below since the render() call can monkey with the render_info
@@ -492,6 +507,6 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
           results,
           render_info_.hasInSituData(),
           could_run_in_situ};
-}
+}  // namespace QueryRenderer
 
 }  // namespace QueryRenderer

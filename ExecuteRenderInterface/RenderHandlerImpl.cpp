@@ -922,16 +922,36 @@ void RenderHandler::Impl::shutdown() {
   render_manager_.reset();
 }
 
-std::string RenderHandler::Impl::parse_to_ra(const std::string& query_str,
-                                             RenderInfo& render_info) {
+RenderHandler::Impl::QueryLockState::QueryLockState()
+    : execute_read_lock_(*legacylockmgr::LockMgr<mapd_shared_mutex, bool>::getMutex(
+          legacylockmgr::ExecutorOuterLock,
+          true)) {}
+
+void RenderHandler::Impl::QueryLockState::takeOwnershipOfTableLocks(
+    lockmgr::LockedTableDescriptors&& table_descriptor_locks) {
+  CHECK(execute_read_lock_ && execute_read_lock_.owns_lock())
+      << "Execute read lock needs to be acquired first before table descriptor locks";
+  table_descriptor_locks_ = std::move(table_descriptor_locks);
+}
+
+std::string RenderHandler::Impl::parseToRelAlgAndAcquireLocks(
+    const std::string& query_str,
+    RenderInfo& render_info,
+    QueryLockState& query_lock_state) {
   auto query_state =
       db_handler_->create_query_state(render_info.getSessionInfoPtr(), query_str);
-  return db_handler_
-      ->parse_to_ra(query_state->createQueryStateProxy(),
-                    query_str,
-                    {},
-                    false,
-                    system_parameters_,
-                    &render_info)
-      .first.plan_result;
+  auto [thrift_plan_result, locks] = db_handler_->parse_to_ra(
+      query_state->createQueryStateProxy(), query_str, {}, true, system_parameters_);
+
+  // grabs all the selected-from tables, even views. This is used by the renderer to
+  // resolve view hit-testing.
+  // NOTE: the same table name could exist in both the primary and resolved tables.
+  auto& primary_tables = thrift_plan_result.primary_accessed_objects.tables_selected_from;
+  render_info.table_names.insert(primary_tables.begin(), primary_tables.end());
+  auto& resolved_tables =
+      thrift_plan_result.resolved_accessed_objects.tables_selected_from;
+  render_info.table_names.insert(resolved_tables.begin(), resolved_tables.end());
+
+  query_lock_state.takeOwnershipOfTableLocks(std::move(locks));
+  return thrift_plan_result.plan_result;
 }

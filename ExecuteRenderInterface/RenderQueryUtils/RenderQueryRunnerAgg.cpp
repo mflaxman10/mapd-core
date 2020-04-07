@@ -43,13 +43,15 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeRenderQueryImpl(
     RenderQueryExecuteTimer& render_timer,
     const std::string& query_str,
     const std::string& query_ra,
+    RenderHandler::Impl::QueryLockState&& query_lock_state,
     const JSONLocation* data_loc,
     const RenderQuerySpecialtyType render_query_type) {
   if (!isAggregateQuery(query_ra, render_info_.getSessionInfo())) {
     // be sure to force non-in-situ data in this case
     render_info_.setForceNonInSituData();
     auto clock_begin = timer_start();
-    auto [result, query_data_layout] = getDataLayoutFromQueryRA(query_ra);
+    auto [result, query_data_layout] =
+        getDataLayoutFromQueryRA(query_ra, std::move(query_lock_state));
     render_info_.render_allocator_map_ptr->setDataLayout(query_data_layout);
     render_timer.query_execution_time_ms += timer_stop(clock_begin);
 
@@ -82,22 +84,31 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeRenderQueryImpl(
   }
 
   render_info_.setInSituDataIfUnset(false);
-  return executeAggRenderQuery(
-      render_timer, query_ra, query_str, data_loc, render_query_type);
+  return executeAggRenderQuery(render_timer,
+                               query_str,
+                               query_ra,
+                               std::move(query_lock_state),
+                               data_loc,
+                               render_query_type);
 }
 
 RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
     RenderQueryExecuteTimer& render_timer,
-    const std::string& query_ra,
     const std::string& query_str,
+    const std::string& query_ra,
+    RenderHandler::Impl::QueryLockState&& query_lock_state,
     const JSONLocation* data_loc,
     const RenderQuerySpecialtyType render_query_type) {
   CHECK(executor_);
   const auto& session_info = render_info_.getSessionInfo();
 
   const auto execution_clock = timer_start();
-  const auto exe_result = executeQuery(
-      *executor_, render_info_, &leaf_aggregator_, query_ra, render_query_exec_opts_);
+  const auto exe_result = executeQuery(*executor_,
+                                       render_info_,
+                                       &leaf_aggregator_,
+                                       query_ra,
+                                       std::move(query_lock_state),
+                                       render_query_exec_opts_);
 
   const auto& results = exe_result.getRows();
 

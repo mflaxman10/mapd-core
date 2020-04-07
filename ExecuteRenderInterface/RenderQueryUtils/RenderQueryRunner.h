@@ -63,16 +63,20 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
                                              const QueryDataLayout* query_data_layout,
                                              const ResultSet* results) const final;
 
-  inline static std::string parseToRA(RenderHandler::Impl& render_handler,
-                                      const std::string& sql_str,
-                                      RenderInfo& render_info) {
-    return render_handler.parse_to_ra(sql_str, render_info);
+  inline static std::string parseToRAAndAcquireTableLocks(
+      RenderHandler::Impl& render_handler,
+      const std::string& sql_str,
+      RenderInfo& render_info,
+      RenderHandler::Impl::QueryLockState& query_lock_state) {
+    return render_handler.parseToRelAlgAndAcquireLocks(
+        sql_str, render_info, query_lock_state);
   }
 
   static ExecutionResult validateQuery(
       Executor& executor,
       RenderInfo& render_info,
       const std::string& query_ra,
+      RenderHandler::Impl::QueryLockState&& query_lock_state,
       const RenderQueryExecutionOptions& render_query_exec_opts);
 
   static ExecutionResult executeQuery(
@@ -80,6 +84,7 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
       RenderInfo& render_info,
       LeafAggregator* leaf_aggregator,
       const std::string& query_ra,
+      RenderHandler::Impl::QueryLockState&& query_lock_state,
       const RenderQueryExecutionOptions& render_query_exec_opts);
 
  protected:
@@ -98,6 +103,7 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
       RenderQueryExecuteTimer& render_timer,
       const std::string& query_str,
       const std::string& query_ra,
+      RenderHandler::Impl::QueryLockState&& query_lock_state,
       const JSONLocation* data_loc,
       const RenderQuerySpecialtyType render_query_type);
 
@@ -108,12 +114,14 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
       const RenderQuerySpecialtyType render_query_type);
 
   std::pair<ExecutionResult, QueryDataLayoutShPtr> getDataLayoutFromQueryRA(
-      const std::string& query_ra);
+      const std::string& query_ra,
+      RenderHandler::Impl::QueryLockState&& query_ra_result);
 
   RenderQueryExecuteData executeRenderQuery(
       RenderQueryExecuteTimer& render_timer,
-      const std::string& query_ra,
       const std::string& query_str,
+      const std::string& query_ra,
+      RenderHandler::Impl::QueryLockState&& query_lock_state,
       const JSONLocation* data_loc,
       const RenderQuerySpecialtyType render_query_type);
 };

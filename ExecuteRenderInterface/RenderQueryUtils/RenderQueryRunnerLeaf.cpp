@@ -22,6 +22,7 @@ RenderQueryExecuteData RenderQueryRunnerLeaf::executeRenderQueryImpl(
     RenderQueryExecuteTimer& render_timer,
     const std::string& query_str,
     const std::string& query_ra,
+    RenderHandler::Impl::QueryLockState&& query_lock_state,
     const JSONLocation* data_loc,
     const RenderQuerySpecialtyType render_query_type) {
   CHECK(executor_);
@@ -32,7 +33,8 @@ RenderQueryExecuteData RenderQueryRunnerLeaf::executeRenderQueryImpl(
     // be sure to force render info to not be in-situ here
     render_info_.setForceNonInSituData();
     auto clock_begin = timer_start();
-    auto [result, query_data_layout] = getDataLayoutFromQueryRA(query_ra);
+    auto [result, query_data_layout] =
+        getDataLayoutFromQueryRA(query_ra, std::move(query_lock_state));
     CHECK(render_info_.render_allocator_map_ptr);
     render_info_.render_allocator_map_ptr->setDataLayout(query_data_layout);
     render_timer.query_execution_time_ms += timer_stop(clock_begin);
@@ -79,8 +81,12 @@ RenderQueryExecuteData RenderQueryRunnerLeaf::executeRenderQueryImpl(
   // where something slips in and grabs that lock first and doesn't clean it up? I
   // believe all those cases should be fixed with the try/except in
   // PendingExecutionClosure::executeNextStep, but not 100% sure.
-  return executeRenderQuery(
-      render_timer, query_ra, query_str, data_loc, render_query_type);
+  return executeRenderQuery(render_timer,
+                            query_str,
+                            query_ra,
+                            std::move(query_lock_state),
+                            data_loc,
+                            render_query_type);
 }
 
 }  // namespace QueryRenderer

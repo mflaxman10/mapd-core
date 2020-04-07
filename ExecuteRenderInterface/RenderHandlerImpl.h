@@ -5,6 +5,7 @@
 #include <boost/core/noncopyable.hpp>
 
 #include "GfxDriver/RenderError.h"
+#include "LockMgr/LockMgr.h"
 #include "QueryEngine/Rendering/RenderInfo.h"
 #include "Shared/measure.h"
 
@@ -69,7 +70,43 @@ class RenderHandler::Impl : public boost::noncopyable {
     }
   }
 
-  std::string parse_to_ra(const std::string& query_str, RenderInfo& render_info);
+  /**
+   * A moveable-only class that holds onto the locks required for query execution via
+   * RelAlgExecutor. These locks are as follows (and should be acquired in this order):
+   *
+   *   1) ExecutorOuterLock: This is the outermost lock that should be acquired for all
+   * query executions
+   *      - acquired upon instantiation of this class
+   *   2) Table Descriptor locks: Read locks on the table referenced in the query
+   *      - acquired via parse_to_ra
+   *
+   * The locks are released when this class is destroyed.
+   *
+   * The locking order here should follow that of the sql_validate/sql_execute endpoints.
+   */
+  class QueryLockState {
+   public:
+    QueryLockState();
+
+    // set to be moveable-only, due to the locks
+    QueryLockState(QueryLockState&&) = default;
+    QueryLockState& operator=(QueryLockState&&) = default;
+
+    /**
+     * Should be called immediately after a MapDRenderHandler::parse_to_ra to take
+     * ownership of the locks acquired via that API
+     */
+    void takeOwnershipOfTableLocks(
+        lockmgr::LockedTableDescriptors&& table_descriptor_locks);
+
+   private:
+    mapd_shared_lock<mapd_shared_mutex> execute_read_lock_;
+    lockmgr::LockedTableDescriptors table_descriptor_locks_;
+  };
+
+  std::string parseToRelAlgAndAcquireLocks(const std::string& query_str,
+                                           RenderInfo& render_info,
+                                           QueryLockState& query_lock_state);
 
  private:
   void disconnect(const TSessionId& session);

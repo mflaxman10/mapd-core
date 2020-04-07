@@ -5,8 +5,9 @@
 
 #include <boost/noncopyable.hpp>
 
-#include "GfxDriver/ShaderCompiler/Types.h"
-#include "GfxDriver/TypeGLSL.h"
+#include "GfxDriver/ShaderCompiler/GlslangWrapper.h"
+#include "GfxDriver/ShaderCompiler/Library.h"
+#include "GfxDriver/ShaderCompiler/ShaderReflection.h"
 
 namespace gfx {
 
@@ -59,28 +60,44 @@ class ShaderManager : boost::noncopyable {
       ConstructionArgs() = delete;
     };
 
-    virtual ~Builder() {}
+    enum class OpType {
+      kAddPreamble,
+      kReplaceFirstTag,
+      kReplaceAllTags,
+      kReplaceAll,
+      kPrependTemplate,
+      kReplaceTemplate,
+      kInsertBeforeFunc,
+      kReplaceFuncCall,
+      kReplaceFuncDef
+    };
+
+    explicit Builder(const Library::Item& library_item,
+                     Requires req,
+                     const std::string& entry_point);
+
+    ~Builder();
 
     // Get the pipeline stage being built
-    virtual ShaderStage getShaderStage() const = 0;
+    ShaderStage getShaderStage() const;
 
     // Get the entry point. An empty string indicates 'main'
-    virtual const std::string& getEntryPoint() const = 0;
+    const std::string& getEntryPoint() const;
 
     // Add tag delimiters to a string (utility function, does not retain string)
     // e.g. "useUniform" would become "<useUniform>"
     // DEPRECATED - Do not add to anything new!
-    virtual std::string makeTag(const std::string& name) const = 0;
+    std::string makeTag(const std::string& name) const;
 
     // Preamble string control (included immediately after #version tag)
-    virtual void addPreambleString(std::string str) = 0;
+    void addPreambleString(std::string str);
 
     //
     // Exact substitutions
     // Currently used by property writers, which build their own tags.
     // TODO(scb): Tag delimiters should be set by Builder, so we'll need
     // to revisit interactions between the builder and the prop writers
-    virtual void replaceAll(std::string search_str, std::string new_str) = 0;
+    void replaceAll(std::string search_str, std::string new_str);
 
     //
     // Tag marker substitutions.
@@ -88,20 +105,19 @@ class ShaderManager : boost::noncopyable {
     // will cause a search for "<foo>"
     //
     // replace the first occurance of the given `tag_str` with `new_str`
-    virtual void replaceFirstTag(std::string tag_str, std::string new_str) = 0;
+    void replaceFirstTag(std::string tag_str, std::string new_str);
 
     // replace all occurances of the given `tag_str` with `new_str`
-    virtual void replaceAllTags(std::string tag_str, std::string new_str) = 0;
+    void replaceAllTags(std::string tag_str, std::string new_str);
 
     // Add secondary template as standalone string
     // TODO(scb): Only used by AccumTx extents/stddev. Reorganize afer we drop GLSL
-    virtual void prependTemplate(std::string template_name) = 0;
+    void prependTemplate(std::string template_name);
 
     // Replace the given marker with the template. This is only used by the pure GLSL
     // path for color conversion code injection.
     // TODO(scb): Remove once we go full Spirv
-    virtual void replaceTagWithTemplate(std::string tag_str,
-                                        std::string template_name) = 0;
+    void replaceTagWithTemplate(std::string tag_str, std::string template_name);
 
     //
     // Higher level manipulations.
@@ -112,29 +128,29 @@ class ShaderManager : boost::noncopyable {
     //
     // Builds a tag "<useU'name'>" and replaces occurances with 0 or 1 to indicate
     // to the shader if the value is a uniform or not
-    virtual void setAttributeType(const std::string& name, bool is_uniform) = 0;
+    void setAttributeType(const std::string& name, bool is_uniform);
 
     // Replace "Type" and "Enum" tags appropriately for both the input and output
     // properties of a Scale.
-    virtual void setPropertyInOutTypes(const std::string& prop_name,
-                                       const BaseTypeGLSL& in_type,
-                                       const BaseTypeGLSL& out_type) = 0;
+    void setPropertyInOutTypes(const std::string& prop_name,
+                               const BaseTypeGLSL& in_type,
+                               const BaseTypeGLSL& out_type);
 
     // Insert "new_str" before function declaration "func_decl". (eg) Used to inject the
     // projection UBO above the projection functions.
-    virtual void insertBeforeFunction(std::string func_decl, std::string new_str) = 0;
+    void insertBeforeFunction(std::string search_str, std::string new_str);
 
     // Replace all instances of the function call (string includes parameters)
     // (eg) used by accumulation rendering to replace 'getDensityColor(pct)' with
     // a call into a Scale function.
-    virtual void replaceFunctionCall(std::string orig_sig, std::string new_sig) = 0;
+    void replaceFunctionCall(std::string orig_sig, std::string new_sig);
 
     // Replace a function definition with an entirely new string. This is typically a new
     // function and other supporting components. This could include additional functions,
     // UBOs, etc. This is mainly used to inject a Scale into a Mark.
-    virtual void replaceFunctionDefinition(std::string func_name,
-                                           std::string new_code,
-                                           bool is_required) = 0;
+    void replaceFunctionDefinition(std::string func_name,
+                                   std::string new_body,
+                                   bool is_required);
 
     // Add a subroutine binding.
     // Required bindings will trigger an error if the subroutine is not found in the
@@ -142,9 +158,41 @@ class ShaderManager : boost::noncopyable {
     // all substitutions and injections have been performed. Substitution happens after
     // parsing of the glsl but before creation of the Spirv binary (by manipulating the
     // callgraph in the parse tree).
-    virtual void addSubroutineBinding(std::string call,
-                                      std::string target,
-                                      bool is_required) = 0;
+    void addSubroutineBinding(std::string call, std::string target, bool is_required);
+
+   private:
+    // Be sure to update ShaderManager::clone() when adding stashes here
+    const Library::Item library_item_;
+    ShaderStage shader_stage_;
+    Requires requires_;
+    std::string entry_point_;
+
+    enum OpPos { kType, kStr1, kStr2, kRequired };
+
+    using Operator = std::tuple<OpType, std::string, std::string, bool>;
+
+    void addOperator(OpType type,
+                     std::string str1 = std::string(),
+                     std::string str2 = std::string(),
+                     bool is_required = false);
+    void clearCache();
+
+    // Simple cache
+    // TODO(scb) I forsee needing the cache to be detachable from the Builder
+    // as both grow more complex. The cache itself should remain opaque outside
+    // the compiler infrastructure. For now keeping it tucked away here works fine
+    struct Cache {
+      spirv_t spirv;
+      std::string glsl;
+      ShaderReflection reflection;
+      bool is_valid = false;
+    };
+
+    std::vector<Operator> op_list_;
+    SubroutineMap subroutine_map_;
+    Cache cache_;
+
+    friend class ::gfx::ShaderManager;
   };
 
   using BuilderShPtr = std::shared_ptr<Builder>;

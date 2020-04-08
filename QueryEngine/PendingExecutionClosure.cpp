@@ -168,6 +168,11 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
                                                  rel_alg_eo_.co,
                                                  rel_alg_eo_.eo,
                                                  rel_alg_eo_.render_info);
+  if (rel_alg_eo_.eo.just_explain) {
+    VLOG(1) << "Query is explain only, marking execution finished.";
+    result.is_outermost_query = true;
+    return result;
+  }
   if (ed_seq_.executionFinished()) {
     VLOG(1) << "Finished executing query on leaf node.";
     result.is_outermost_query = true;

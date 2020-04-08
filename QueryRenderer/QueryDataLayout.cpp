@@ -64,6 +64,7 @@ BufferAttrType QueryDataLayout::sql_type_to_render_type(const std::string& attr,
     case kBOOLEAN:
     case kSMALLINT:
     case kINT:
+    case kTINYINT:
       return BufferAttrType::kInt;
     case kDECIMAL:
     case kBIGINT:

@@ -169,6 +169,7 @@ QueryDataType convertToQueryDataType(const SQLTypeInfo& typeinfo) {
   }
 
   switch (typeinfo.get_type()) {
+    case kBOOLEAN:
     case kTINYINT:
     case kSMALLINT:
     case kINT:
@@ -181,8 +182,6 @@ QueryDataType convertToQueryDataType(const SQLTypeInfo& typeinfo) {
       return QueryDataType::FLOAT;
     case kDOUBLE:
       return QueryDataType::DOUBLE;
-    case kBOOLEAN:
-      return QueryDataType::BOOL;
     default:
       THROW_RUNTIME_EX("SQL type: " + typeinfo.get_type_name() +
                        " with compression: " + typeinfo.get_compression_name() +

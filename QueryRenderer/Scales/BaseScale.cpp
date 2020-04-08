@@ -214,11 +214,6 @@ BaseScale::DomainTypeUniforms BaseScale::getDomainTypeUniforms(
           null_val = getNullValueFromTypeInfo<
               QueryDataTypeSelector<QueryDataType::DOUBLE>::type>(*sqlTypeInfoPtr);
           break;
-        case QueryDataType::BOOL:
-          null_val =
-              getNullValueFromTypeInfo<QueryDataTypeSelector<QueryDataType::BOOL>::type>(
-                  *sqlTypeInfoPtr);
-          break;
         case QueryDataType::STRING:  // strings will be int32_t (dict-encoded). So update
                                      // the return type and null value accordingly
           rtn.first = TypeToQueryDataTypeSelector<TypeToQueryDataTypeSelector<

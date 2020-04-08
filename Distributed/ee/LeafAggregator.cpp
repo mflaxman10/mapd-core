@@ -112,6 +112,9 @@ bool LeafAggregator::queryShouldRunOnLeaves(const std::string& query_str) {
       return false;
     }
   }
+  if (dynamic_cast<Parser::ShowCreateTableStmt*>(stmt)) {
+    return false;
+  }
   return true;
 }
 

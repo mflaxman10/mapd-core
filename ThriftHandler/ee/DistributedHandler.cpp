@@ -500,8 +500,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         all_results.push_back(aggregator_future.get());
         _return = aggregate_execution_times(all_results);
       } else {
-        std::vector<TQueryResult> results{aggregator_future.get()};
-        _return = aggregate_execution_times(results);
+        _return = aggregator_future.get();
       }
     }
 

@@ -166,8 +166,8 @@ void RenderHandler::Impl::render_vega(
   CHECK(executor);
 
   auto& leaf_aggregator = db_handler_->leaf_aggregator_;
-  auto render_session = std::make_shared<const ::QueryRenderer::RenderSession>(
-      session_info, static_cast<::QueryRenderer::WidgetId>(widget_id));
+  auto render_session =
+      std::make_shared<const ::QueryRenderer::RenderSession>(session_info, widget_id);
 
   auto render_request_info = check_oom_w_retry(*this, [&](const size_t retry_cnt) {
     if (leaf_aggregator.leafCount() > 0) {
@@ -353,8 +353,8 @@ void RenderHandler::Impl::get_result_row_for_pixel(
     auto executor = Executor::getExecutor(
         cat.getCurrentDB().dbId, "", "", db_handler_->mapd_parameters_);
     CHECK(executor && render_manager_);
-    auto render_session = std::make_shared<const ::QueryRenderer::RenderSession>(
-        session_info, static_cast<::QueryRenderer::WidgetId>(widget_id));
+    auto render_session =
+        std::make_shared<const ::QueryRenderer::RenderSession>(session_info, widget_id);
 
     _return.pixel = pixel;
 

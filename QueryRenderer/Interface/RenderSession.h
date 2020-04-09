@@ -9,7 +9,7 @@ class SessionInfo;
 namespace QueryRenderer {
 
 using SessionId = std::string;
-using WidgetId = int;
+using WidgetId = int64_t;
 
 struct RenderSession {
   const std::shared_ptr<Catalog_Namespace::SessionInfo const> session_info;

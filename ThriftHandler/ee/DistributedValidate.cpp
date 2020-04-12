@@ -17,20 +17,24 @@
 #include "ThriftHandler/DistributedValidate.h"
 #include "ThriftHandler/DBHandler.h"
 
-std::string DistributedValidate::validate() const {
+std::string DistributedValidate::validate(
+    query_state::QueryStateProxy query_state_proxy) const {
   std::ostringstream validate_result;
-  auto session = session_info_.get_session_id();
   std::set<std::pair<std::string, bool>> bad_objects;
 
   // grab local table info put it in a map for easier lookup
   std::map<int32_t, TTableMeta> m_table_meta;
   std::vector<TTableMeta> v_table_meta;
-  mapd_handler_.get_tables_meta(v_table_meta, session);
+  // the caller (sql_execute) will take appropriate server locks
+  // TODO(adb): revisit this assumption when per-database locking is in place
+  mapd_handler_.get_tables_meta_impl(
+      v_table_meta, query_state_proxy, session_info_, /*with_table_locks=*/false);
   for (auto table_meta : v_table_meta) {
     m_table_meta.insert(std::pair<int32_t, TTableMeta>(table_meta.table_id, table_meta));
   }
 
   // grab all remote table info
+  auto session = session_info_.get_session_id();
   std::vector<std::vector<TTableMeta>> vv_leaf_table_meta =
       leaf_aggregator_.get_leaf_tables_meta(session);
   std::vector<std::map<int32_t, TTableMeta>> vm_leaf_table_meta;

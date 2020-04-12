@@ -533,6 +533,11 @@ class DBHandler : public OmniSciIf {
       const TSessionId& session,
       bool check_license = true);
 
+  void get_tables_meta_impl(std::vector<TTableMeta>& _return,
+                            QueryStateProxy query_state_proxy,
+                            const Catalog_Namespace::SessionInfo& session_info,
+                            const bool with_table_locks = true);
+
  private:
   std::shared_ptr<Catalog_Namespace::SessionInfo> create_new_session(
       TSessionId& session,

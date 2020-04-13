@@ -195,7 +195,7 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
   }
 }
 
-ExecutionResult DistributedQueryRunner::runSelectQuery(
+std::shared_ptr<ExecutionResult> DistributedQueryRunner::runSelectQuery(
     const std::string& query_str,
     const ExecutorDeviceType device_type,
     const bool hoist_literals,

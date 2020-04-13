@@ -570,7 +570,7 @@ AggregatedResult LeafAggregator::execute(
   }
 
   const auto& cat = parent_session_info.getCatalog();
-  std::lock_guard<std::mutex> lock(executor->execute_mutex_);
+  mapd_unique_lock<mapd_shared_mutex> lock(executor->execute_mutex_);
   RelAlgExecutor ra_executor(executor, cat, query_ra);
   ra_executor.prepareLeafExecution(
       column_ranges_from_thrift(column_ranges),

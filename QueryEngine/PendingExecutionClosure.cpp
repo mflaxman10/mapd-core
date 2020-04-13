@@ -134,12 +134,15 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
   // Take table locks before taking the executor lock
   TableStepLocks table_locks(ra_executor_->getRootRelAlgNode(), cat);
 
-  std::lock_guard<std::mutex> executor_lock(ra_executor_->getExecutor()->execute_mutex_);
-  mapd_unique_lock<mapd_shared_mutex> session_write_lock(
-      ra_executor_->getExecutor()->executor_session_mutex_);
-  ra_executor_->getExecutor()->setCurrentQuerySession(parent_session_id,
-                                                      session_write_lock);
-  session_write_lock.unlock();
+  // TODO(adb): enable parallel executors in distributed mode
+  mapd_unique_lock<mapd_shared_mutex> executor_lock(
+      ra_executor_->getExecutor()->execute_mutex_);
+  {
+    mapd_unique_lock<mapd_shared_mutex> session_write_lock(
+        ra_executor_->getExecutor()->executor_session_mutex_);
+    ra_executor_->getExecutor()->setCurrentQuerySession(parent_session_id,
+                                                        session_write_lock);
+  }
 
   ++crt_subquery_idx_;
   if (crt_subquery_idx_ == 0) {

@@ -214,9 +214,6 @@ class DistributedQueryRunner : public QueryRunner {
                                  const bool hoist_literals,
                                  const bool allow_loop_joins,
                                  const bool just_explain = false) override;
-  std::vector<std::shared_ptr<ResultSet>> runMultipleStatements(
-      const std::string&,
-      const ExecutorDeviceType) override;
   void runImport(Parser::CopyTableStmt* import_stmt) override;
   std::unique_ptr<Importer_NS::Loader> getLoader(
       const TableDescriptor* td) const override;

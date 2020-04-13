@@ -206,14 +206,6 @@ ExecutionResult DistributedQueryRunner::runSelectQuery(
       "::runSQL instead.");
 }
 
-std::vector<std::shared_ptr<ResultSet>> DistributedQueryRunner::runMultipleStatements(
-    const std::string&,
-    const ExecutorDeviceType) {
-  throw std::runtime_error(
-      "Running multiple SQL statements is not currently supported in distributed mode.");
-  return {};
-}
-
 void DistributedQueryRunner::runImport(Parser::CopyTableStmt* import_stmt) {
   CHECK(session_info_);
   CHECK(leaf_aggregator_);

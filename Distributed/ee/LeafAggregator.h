@@ -1,5 +1,5 @@
 /*
- * Copyright 2019 OmniSci, Inc.
+ * Copyright 2020 OmniSci, Inc.
  *
  */
 
@@ -114,6 +114,8 @@ class LeafAggregator {
   void updateLeaf(const LeafHostInfo& host_info);
 
   void disconnect(const TSessionId session);
+
+  void switch_database(const TSessionId session, const std::string& dbname);
 
   void clone_session(const TSessionId session1, const TSessionId session2);
 

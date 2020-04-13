@@ -1,5 +1,5 @@
 /*
- * Copyright 2019 OmniSci, Inc.
+ * Copyright 2020 OmniSci, Inc.
  *
  */
 
@@ -1340,6 +1340,18 @@ void LeafAggregator::disconnect(const TSessionId session) {
   }
   leaf_sessions_.erase(session);
   session_credentials_.erase(session);
+}
+
+void LeafAggregator::switch_database(const TSessionId session,
+                                     const std::string& dbname) {
+  mapd_lock_guard<mapd_shared_mutex> write_lock(leaf_sessions_mutex_);
+  auto session_it = get_leaf_session_from_map(session, leaf_sessions_);
+  const auto& leaf_session_ids = session_it->second;
+  CHECK_EQ(leaves_.size(), leaf_session_ids.size());
+  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+    const auto& leaf = leaves_[leaf_idx];
+    leaf->switch_database(leaf_session_ids[leaf_idx], dbname);
+  }
 }
 
 void LeafAggregator::clone_session(const TSessionId session1, const TSessionId session2) {

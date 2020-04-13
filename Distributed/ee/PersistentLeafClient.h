@@ -1,5 +1,5 @@
 /*
- * Copyright 2017 MapD Technologies, Inc.
+ * Copyright 2020 MapD Technologies, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -48,6 +48,7 @@ class PersistentLeafClient {
                      const std::string& passwd,
                      const std::string& dbname);
   void disconnect(const TSessionId session);
+  void switch_database(const TSessionId& session, const std::string& dbname);
   TSessionId clone_session(const TSessionId session);
   void interrupt(const TSessionId query_session, const TSessionId interrupt_session);
   void start_query(TPendingQuery& _return,

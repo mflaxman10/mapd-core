@@ -56,6 +56,12 @@ void PersistentLeafClient::disconnect(const TSessionId session) {
   client->disconnect(session);
 }
 
+void PersistentLeafClient::switch_database(const TSessionId& session,
+                                           const std::string& dbname) {
+  auto client = getClient();
+  client->switch_database(session, dbname);
+}
+
 TSessionId PersistentLeafClient::clone_session(const TSessionId session1) {
   auto client = getClient();
   TSessionId session2;

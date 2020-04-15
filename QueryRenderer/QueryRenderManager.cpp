@@ -285,35 +285,6 @@ void QueryRenderManager::setRenderBufferDataLayout(
   }
 }
 
-// TODO(scb): cache this value during device initialization
-int QueryRenderManager::getUniformBufferAlignmentBytes(const size_t gpu_index) const {
-  std::lock_guard<std::mutex> render_lock(render_mutex_);
-
-  auto device_context =
-      &global_context_->getGpuDataFromIndex(gpu_index).getDeviceContext();
-  int numBytes(-1);
-  command_queue_->submit([device_context, &numBytes] {
-    DeviceContext::ContextGuard ctx_guard(device_context, false);
-    numBytes = device_context->getLimits().uniform_buffer_alignment;
-  });
-  return numBytes;
-}
-
-// TODO(scb): cache this value during device initialization
-int QueryRenderManager::getShaderStorageBufferAlignmentBytes(
-    const size_t gpu_index) const {
-  std::lock_guard<std::mutex> render_lock(render_mutex_);
-
-  auto device_context =
-      &global_context_->getGpuDataFromIndex(gpu_index).getDeviceContext();
-  int numBytes(-1);
-  command_queue_->submit([device_context, &numBytes] {
-    DeviceContext::ContextGuard ctx_guard(device_context, false);
-    numBytes = device_context->getLimits().shader_storage_buffer_alignment;
-  });
-  return numBytes;
-}
-
 PolyMgr& QueryRenderManager::getPolyMgr() const {
   return *poly_cache_mgr_;
 }

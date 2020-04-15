@@ -88,9 +88,6 @@ class QueryRenderManager {
                                  const size_t num_used_bytes,
                                  const QueryDataLayoutShPtr& vert_layout);
 
-  int getUniformBufferAlignmentBytes(const size_t gpu_index) const;
-  int getShaderStorageBufferAlignmentBytes(const size_t gpu_index) const;
-
   //
   // Polys
   //

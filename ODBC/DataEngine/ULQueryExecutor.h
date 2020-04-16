@@ -12,7 +12,7 @@
 #include <queue>
 #include "AutoPtr.h"
 #include "IQueryExecutor.h"
-#include "MapDPersistentClient.h"
+#include "PersistentClient.h"
 #include "UltraLight.h"
 
 namespace Simba {
@@ -45,7 +45,7 @@ class ULQueryExecutor : public Simba::DSI::IQueryExecutor {
                   bool in_isInsert,
                   std::string in_insertTable,
                   bool in_isParameterized,
-                  mapd::shared_ptr<MapDPersistentClient> client,
+                  std::shared_ptr<PersistentClient> client,
                   std::string query,
                   simba_int32 maxRows);
 
@@ -367,7 +367,7 @@ class ULQueryExecutor : public Simba::DSI::IQueryExecutor {
   } MAPD_PARAM;
 
   typedef struct {
-    mapd::shared_ptr<std::string>(value);
+    std::shared_ptr<std::string>(value);
     std::string stringValue;
   } MAPD_PUSHED_PARAM;
 
@@ -386,7 +386,7 @@ class ULQueryExecutor : public Simba::DSI::IQueryExecutor {
   simba_string m_insertTable;
 
   // MapD Thrift Client.
-  mapd::shared_ptr<MapDPersistentClient> m_client;
+  std::shared_ptr<PersistentClient> m_client;
 
   // OmniSciClient session ID.
 

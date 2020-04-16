@@ -118,7 +118,7 @@ ULDSNConfiguration::ULDSNConfiguration(const simba_wstring& in_driverDescription
     : m_driver(in_driverDescription), m_logger(in_logger), m_configType(CT_NEW_DSN) {
   assert(m_logger);
   m_logger->LogFunctionEntrance(
-      "MapD::MapDDriver", "ULDSNConfiguration", "ULDSNConfiguration");
+      "OmniSci::ODBCDriver", "ULDSNConfiguration", "ULDSNConfiguration");
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -208,7 +208,7 @@ const simba_wstring& ULDSNConfiguration::GetProtocol() const {
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULDSNConfiguration::Load(const simba_wstring& in_attributeString, bool in_isNewDsn) {
-  m_logger->LogFunctionEntrance("MapD::MapDDriver", "ULDSNConfiguration", "Load");
+  m_logger->LogFunctionEntrance("OmniSci::ODBCDriver", "ULDSNConfiguration", "Load");
 
   m_configType = (in_isNewDsn) ? CT_NEW_DSN : CT_EXISTING_DSN;
 
@@ -294,7 +294,7 @@ void ULDSNConfiguration::Load(const simba_wstring& in_attributeString, bool in_i
 void ULDSNConfiguration::LoadConnectionSettings(
     const DSIConnSettingRequestMap& in_connectionSettings) {
   ENTRANCE_LOG(
-      m_logger, "MapD::MapDDriver", "ULDSNConfiguration", "LoadConnectionSettings");
+      m_logger, "OmniSci::ODBCDriver", "ULDSNConfiguration", "LoadConnectionSettings");
 
   m_configuration.clear();
 
@@ -310,7 +310,8 @@ void ULDSNConfiguration::LoadConnectionSettings(
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULDSNConfiguration::LoadDefaults() {
-  m_logger->LogFunctionEntrance("MapD::MapDDriver", "ULDSNConfiguration", "LoadDefaults");
+  m_logger->LogFunctionEntrance(
+      "OmniSci::ODBCDriver", "ULDSNConfiguration", "LoadDefaults");
 
   m_configuration[DSN_CONFIG_KEY_DRIVER] = m_driver;
 
@@ -321,8 +322,10 @@ void ULDSNConfiguration::LoadDefaults() {
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULDSNConfiguration::RetrieveConnectionSettings(
     DSIConnSettingRequestMap& out_connectionSettings) {
-  ENTRANCE_LOG(
-      m_logger, "MapD::MapDDriver", "ULDSNConfiguration", "RetrieveConnectionSettings");
+  ENTRANCE_LOG(m_logger,
+               "OmniSci::ODBCDriver",
+               "ULDSNConfiguration",
+               "RetrieveConnectionSettings");
 
   out_connectionSettings.clear();
 
@@ -336,7 +339,7 @@ void ULDSNConfiguration::RetrieveConnectionSettings(
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULDSNConfiguration::Save() {
-  m_logger->LogFunctionEntrance("MapD::MapDDriver", "ULDSNConfiguration", "Save");
+  m_logger->LogFunctionEntrance("OmniSci::ODBCDriver", "ULDSNConfiguration", "Save");
 
   // Add data source to the system information.
   // If the data source specification section already exists, SQLWriteDSNToIni removes the
@@ -498,7 +501,7 @@ void ULDSNConfiguration::SetProtocol(const simba_wstring& protocol) {
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULDSNConfiguration::LoadLoggingProperties() {
   m_logger->LogFunctionEntrance(
-      "MapD::MapDDriver", "ULDSNConfiguration", "LoadLoggingProperties");
+      "OmniSci::ODBCDriver", "ULDSNConfiguration", "LoadLoggingProperties");
 
   // Get the logging level, and ensure it fits one of the expected values.
   simba_wstring logLevel = GetDriverRegistryValue(SETTING_LOGLEVEL, "0");
@@ -530,9 +533,9 @@ void ULDSNConfiguration::LoadLoggingProperties() {
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULDSNConfiguration::ParseDSNAttribute(const simba_wstring& in_attributeString) {
   m_logger->LogFunctionEntrance(
-      "MapD::MapDDriver", "ULDSNConfiguration", "ParseDSNAttribute");
+      "OmniSci::ODBCDriver", "ULDSNConfiguration", "ParseDSNAttribute");
   simba_string attributeStr = in_attributeString.GetAsUTF8();
-  m_logger->LogInfo("MapD::MapDDriver",
+  m_logger->LogInfo("OmniSci::ODBCDriver",
                     "ULDSNConfiguration",
                     "ParseDSNAttribute",
                     "%s",

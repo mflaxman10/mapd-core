@@ -36,7 +36,7 @@ const wchar_t* LOG_LEVELS[] = {L"LOG_OFF",
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 bool ULLoggingDialog::Show(HWND in_parentWindow, ULDSNConfiguration& in_configSettings) {
   in_configSettings.GetLog()->LogFunctionEntrance(
-      "MapD::MapDDriver", "ULLoggingDialog", "Show");
+      "OmniSci::ODBCDriver", "ULLoggingDialog", "Show");
 
   // Use the windows functions to show a dialog box which returns true if the user OK'ed
   // it, false otherwise.
@@ -143,12 +143,12 @@ INT_PTR ULLoggingDialog::ActionProc(HWND hwndDlg,
     ULDSNConfiguration* config = GET_CONFIG(hwndDlg, ULDSNConfiguration);
     assert(config);
     config->GetLog()->LogError(
-        "MapD::MapDDriver", "ULLoggingDialog", "ActionProc", "%s", errMsg.c_str());
+        "OmniSci::ODBCDriver", "ULLoggingDialog", "ActionProc", "%s", errMsg.c_str());
     ShowErrorDialog(hwndDlg, wErrMsg);
   } catch (ErrorException& e) {
     ULDSNConfiguration* config = GET_CONFIG(hwndDlg, ULDSNConfiguration);
     assert(config);
-    config->GetLog()->LogError("MapD::MapDDriver", "ULLoggingDialog", "ActionProc", e);
+    config->GetLog()->LogError("OmniSci::ODBCDriver", "ULLoggingDialog", "ActionProc", e);
     ShowErrorDialog(hwndDlg, e);
   }
 
@@ -193,7 +193,7 @@ void ULLoggingDialog::DoBrowseAction(HWND in_dialogHandle) {
   assert(config);
 
   config->GetLog()->LogFunctionEntrance(
-      "MapD::MapDDriver", "ULLoggingDialog", "DoBrowseAction");
+      "OmniSci::ODBCDriver", "ULLoggingDialog", "DoBrowseAction");
   BROWSEINFO info = {0};
 
   simba_wstring title(ULResourceHelper::LoadStringResource(IDS_BROWSE_LOG_TITLE));
@@ -226,7 +226,7 @@ void ULLoggingDialog::DoCancelAction(HWND in_dialogHandle) {
   assert(config);
 
   config->GetLog()->LogFunctionEntrance(
-      "MapD::MapDDriver", "ULLoggingDialog", "DoCancelAction");
+      "OmniSci::ODBCDriver", "ULLoggingDialog", "DoCancelAction");
 
   EndDialog(in_dialogHandle, false);
 }
@@ -237,7 +237,7 @@ void ULLoggingDialog::DoOkAction(HWND in_dialogHandle) {
   assert(config);
 
   config->GetLog()->LogFunctionEntrance(
-      "MapD::MapDDriver", "ULLoggingDialog", "DoOkAction");
+      "OmniSci::ODBCDriver", "ULLoggingDialog", "DoOkAction");
 
   // Record the logging level
   LRESULT index =
@@ -260,7 +260,7 @@ void ULLoggingDialog::Initialize(HWND in_dialogHandle, LPARAM in_lParam) {
   SetProp(in_dialogHandle, CONF_PROP, reinterpret_cast<HANDLE>(settings));
 
   settings->GetLog()->LogFunctionEntrance(
-      "MapD::MapDDriver", "ULLoggingDialog", "Initialize");
+      "OmniSci::ODBCDriver", "ULLoggingDialog", "Initialize");
 
   ULBaseDialog::CenterDialog(in_dialogHandle);
   ULBaseDialog::SetIcon(in_dialogHandle, IDI_ICON1);

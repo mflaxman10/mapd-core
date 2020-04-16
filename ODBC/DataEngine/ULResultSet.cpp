@@ -41,7 +41,7 @@ std::pair<time_t, long> adjust_time(time_t t, int precision);
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ULResultSet::ULResultSet(ILogger* in_log, TRowSet in_rows)
     : DSISimpleResultSet(), m_log(in_log) {
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULResultSet", "ULResultSet");
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULResultSet", "ULResultSet");
 
   m_mapd_rows = in_rows;
 
@@ -59,7 +59,7 @@ ULResultSet::~ULResultSet() {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 simba_unsigned_native ULResultSet::GetRowCount() {
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULResultSet", "GetRowCount");
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULResultSet", "GetRowCount");
 
   // Return ROW_COUNT_UNKNOWN if HasRowCount() returns false.
   return m_mapd_rows.rows.size();
@@ -67,13 +67,13 @@ simba_unsigned_native ULResultSet::GetRowCount() {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 IColumns* ULResultSet::GetSelectColumns() {
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULResultSet", "GetSelectColumns");
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULResultSet", "GetSelectColumns");
   return &m_columns;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 bool ULResultSet::HasRowCount() {
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULResultSet", "HasRowCount");
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULResultSet", "HasRowCount");
   if (m_mapd_rows.rows.size() > 0) {
     return true;
   } else {
@@ -86,7 +86,7 @@ bool ULResultSet::RetrieveData(simba_uint16 in_column,
                                SqlData* in_data,
                                simba_signed_native in_offset,
                                simba_signed_native in_maxSize) {
-  DEBUG_ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULResultSet", "RetrieveData");
+  DEBUG_ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULResultSet", "RetrieveData");
 
 #ifdef _WIN32
   boost::posix_time::ptime pt;
@@ -250,12 +250,12 @@ std::pair<time_t, long> adjust_time(time_t t, int precision) {
 // =======================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULResultSet::DoCloseCursor() {
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULResultSet", "DoCloseCursor");
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULResultSet", "DoCloseCursor");
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 bool ULResultSet::MoveToNextRow() {
-  DEBUG_ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULResultSet", "MoveToNextRow");
+  DEBUG_ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULResultSet", "MoveToNextRow");
 
   if (0 == GetCurrentRow()) {
     // m_rowItr = m_data.begin();
@@ -271,7 +271,7 @@ bool ULResultSet::MoveToNextRow() {
 // =========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULResultSet::InitializeColumns() {
-  DEBUG_ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULResultSet", "InitializeColumns");
+  DEBUG_ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULResultSet", "InitializeColumns");
 
   simba_int32 colNumber = 0;
   for (const auto& mapd_column : m_mapd_rows.row_desc) {

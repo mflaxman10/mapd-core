@@ -29,7 +29,7 @@ using namespace std;
 bool ULTestResultDialog::Show(HWND in_parentWindow,
                               ULDSNConfiguration& in_configSettings) {
   in_configSettings.GetLog()->LogFunctionEntrance(
-      "MapD::MapDDriver", "ULTestResultDialog", "Show");
+      "OmniSci::ODBCDriver", "ULTestResultDialog", "Show");
 
   // Use the windows functions to show a dialog box which returns true if the user OK'ed
   // it, false otherwise.
@@ -102,12 +102,13 @@ INT_PTR ULTestResultDialog::ActionProc(HWND hwndDlg,
     ULDSNConfiguration* config = GET_CONFIG(hwndDlg, ULDSNConfiguration);
     assert(config);
     config->GetLog()->LogError(
-        "MapD::MapDDriver", "ULTestResultDialog", "ActionProc", "%s", errMsg.c_str());
+        "OmniSci::ODBCDriver", "ULTestResultDialog", "ActionProc", "%s", errMsg.c_str());
     ShowErrorDialog(hwndDlg, wErrMsg);
   } catch (ErrorException& e) {
     ULDSNConfiguration* config = GET_CONFIG(hwndDlg, ULDSNConfiguration);
     assert(config);
-    config->GetLog()->LogError("MapD::MapDDriver", "ULTestResultDialog", "ActionProc", e);
+    config->GetLog()->LogError(
+        "OmniSci::ODBCDriver", "ULTestResultDialog", "ActionProc", e);
     ShowErrorDialog(hwndDlg, e);
   }
 
@@ -120,7 +121,7 @@ void ULTestResultDialog::DoOkAction(HWND in_dialogHandle) {
   assert(config);
 
   config->GetLog()->LogFunctionEntrance(
-      "MapD::MapDDriver", "ULTestResultDialog", "DoOkAction");
+      "OmniSci::ODBCDriver", "ULTestResultDialog", "DoOkAction");
 
   EndDialog(in_dialogHandle, true);
 }
@@ -132,7 +133,7 @@ void ULTestResultDialog::Initialize(HWND in_dialogHandle, LPARAM in_lParam) {
   SetProp(in_dialogHandle, CONF_PROP, reinterpret_cast<HANDLE>(settings));
 
   settings->GetLog()->LogFunctionEntrance(
-      "MapD::MapDDriver", "ULTestResultDialog", "Initialize");
+      "OmniSci::ODBCDriver", "ULTestResultDialog", "Initialize");
 
   ULBaseDialog::CenterDialog(in_dialogHandle);
   ULBaseDialog::SetIcon(in_dialogHandle, IDI_ICON1);
@@ -156,7 +157,7 @@ void ULTestResultDialog::Initialize(HWND in_dialogHandle, LPARAM in_lParam) {
             itr->first.GetAsUTF8() + "=" + itr->second.GetStringValue() + ";";
       }
 
-      settings->GetLog()->LogInfo("MapD::MapDDriver",
+      settings->GetLog()->LogInfo("OmniSci::ODBCDriver",
                                   "ULTestResultDialog",
                                   "Initialize",
                                   "Testing connection using settings: %s",
@@ -174,7 +175,7 @@ void ULTestResultDialog::Initialize(HWND in_dialogHandle, LPARAM in_lParam) {
     conn->Connect(connSettings);
     conn->Disconnect();
 
-    settings->GetLog()->LogInfo("MapD::MapDDriver",
+    settings->GetLog()->LogInfo("OmniSci::ODBCDriver",
                                 "ULTestResultDialog",
                                 "Initialize",
                                 "Test connected successfully.");
@@ -182,7 +183,7 @@ void ULTestResultDialog::Initialize(HWND in_dialogHandle, LPARAM in_lParam) {
     resultDetail = ULResourceHelper::LoadStringResource(IDS_TEST_SUCCESS);
   } catch (ErrorException& e) {
     simba_wstring errorMsg = GetErrorMessage(e);
-    settings->GetLog()->LogError("MapD::MapDDriver",
+    settings->GetLog()->LogError("OmniSci::ODBCDriver",
                                  "ULTestResultDialog",
                                  "Initialize",
                                  "%s",

@@ -88,7 +88,7 @@ bool ULMainDialog::Show(HWND in_parentWindow,
                         ULDSNConfiguration& in_configSettings,
                         bool in_onlyRequired /* = false */) {
   in_configSettings.GetLog()->LogFunctionEntrance(
-      "MapD::MapDDriver", "ULMainDialog", "Show");
+      "OmniSci::ODBCDriver", "ULMainDialog", "Show");
 
   DialogSettings settings(in_configSettings, in_onlyRequired);
 
@@ -209,12 +209,12 @@ INT_PTR ULMainDialog::ActionProc(HWND hwndDlg,
     ULDSNConfiguration* config = GET_CONFIG(hwndDlg, ULDSNConfiguration);
     assert(config);
     config->GetLog()->LogError(
-        "MapD::MapDDriver", "ULMainDialog", "ActionProc", "%s", errMsg.c_str());
+        "OmniSci::ODBCDriver", "ULMainDialog", "ActionProc", "%s", errMsg.c_str());
     ShowErrorDialog(hwndDlg, wErrMsg);
   } catch (ErrorException& e) {
     ULDSNConfiguration* config = GET_CONFIG(hwndDlg, ULDSNConfiguration);
     assert(config);
-    config->GetLog()->LogError("MapD::MapDDriver", "ULMainDialog", "ActionProc", e);
+    config->GetLog()->LogError("OmniSci::ODBCDriver", "ULMainDialog", "ActionProc", e);
     ShowErrorDialog(hwndDlg, e);
   }
 
@@ -246,7 +246,7 @@ void ULMainDialog::DoCancelAction(HWND in_dialogHandle) {
   assert(config);
 
   config->GetLog()->LogFunctionEntrance(
-      "MapD::MapDDriver", "ULMainDialog", "DoCancelAction");
+      "OmniSci::ODBCDriver", "ULMainDialog", "DoCancelAction");
 
   EndDialog(in_dialogHandle, false);
 }
@@ -257,7 +257,7 @@ void ULMainDialog::DoLoggingDialogAction(HWND in_dialogHandle) {
   assert(config);
 
   config->GetLog()->LogFunctionEntrance(
-      "MapD::MapDDriver", "ULMainDialog", "DoLoggingDialogAction");
+      "OmniSci::ODBCDriver", "ULMainDialog", "DoLoggingDialogAction");
 
   ULLoggingDialog loggingDialog;
   loggingDialog.Show(in_dialogHandle, *config);
@@ -268,7 +268,8 @@ void ULMainDialog::DoOkAction(HWND in_dialogHandle) {
   ULDSNConfiguration* config = GET_CONFIG(in_dialogHandle, ULDSNConfiguration);
   assert(config);
 
-  config->GetLog()->LogFunctionEntrance("MapD::MapDDriver", "ULMainDialog", "DoOkAction");
+  config->GetLog()->LogFunctionEntrance(
+      "OmniSci::ODBCDriver", "ULMainDialog", "DoOkAction");
 
   try {
     //       SaveSettings(in_dialogHandle, (CT_CONNECTION == config->GetConfigType()));
@@ -279,10 +280,10 @@ void ULMainDialog::DoOkAction(HWND in_dialogHandle) {
     const simba_string errMsg = wErrMsg.GetAsUTF8();
 
     config->GetLog()->LogError(
-        "MapD::MapDDriver", "ULMainDialog", "DoOkAction", errMsg.c_str());
+        "OmniSci::ODBCDriver", "ULMainDialog", "DoOkAction", errMsg.c_str());
     ShowErrorDialog(in_dialogHandle, wErrMsg);
   } catch (ErrorException& e) {
-    config->GetLog()->LogError("MapD::MapDDriver", "ULMainDialog", "DoOkAction", e);
+    config->GetLog()->LogError("OmniSci::ODBCDriver", "ULMainDialog", "DoOkAction", e);
     ShowErrorDialog(in_dialogHandle, e);
   }
 }
@@ -293,7 +294,7 @@ void ULMainDialog::DoTestAction(HWND in_dialogHandle) {
   assert(config);
 
   config->GetLog()->LogFunctionEntrance(
-      "MapD::MapDDriver", "ULMainDialog", "DoTestAction");
+      "OmniSci::ODBCDriver", "ULMainDialog", "DoTestAction");
 
   try {
     SaveSettings(in_dialogHandle, true);
@@ -301,7 +302,7 @@ void ULMainDialog::DoTestAction(HWND in_dialogHandle) {
     ULTestResultDialog testDialog;
     testDialog.Show(in_dialogHandle, *config);
   } catch (ErrorException& e) {
-    config->GetLog()->LogError("MapD::MapDDriver", "ULMainDialog", "DoTestAction", e);
+    config->GetLog()->LogError("OmniSci::ODBCDriver", "ULMainDialog", "DoTestAction", e);
     ShowErrorDialog(in_dialogHandle, e);
   }
 }
@@ -316,7 +317,7 @@ void ULMainDialog::Initialize(HWND in_dialogHandle, LPARAM in_lParam) {
   SetProp(in_dialogHandle, CONF_PROP, reinterpret_cast<HANDLE>(settings));
 
   settings->GetLog()->LogFunctionEntrance(
-      "MapD::MapDDriver", "ULMainDialog", "Initialize");
+      "OmniSci::ODBCDriver", "ULMainDialog", "Initialize");
 
   ULBaseDialog::CenterDialog(in_dialogHandle);
   ULBaseDialog::SetIcon(in_dialogHandle, IDI_ICON1);
@@ -374,16 +375,18 @@ void ULMainDialog::Initialize(HWND in_dialogHandle, LPARAM in_lParam) {
   SetEditText(in_dialogHandle, IDC_PATH_TO_CA, settings->GetCACertPath());
   if (CT_EXISTING_DSN == settings->GetConfigType()) {
     settings->GetLog()->LogTrace(
-        "MapD::MapDDriver", "ULMainDialog", "Initialize", "Modifying existing DSN.");
+        "OmniSci::ODBCDriver", "ULMainDialog", "Initialize", "Modifying existing DSN.");
 
     // Disable editing the DSN name when not creating a new DSN.
     EnableWindow(GetDlgItem(in_dialogHandle, IDC_EDIT_DSN), FALSE);
   } else if (CT_NEW_DSN == settings->GetConfigType()) {
     settings->GetLog()->LogTrace(
-        "MapD::MapDDriver", "ULMainDialog", "Initialize", "Creating a new DSN.");
+        "OmniSci::ODBCDriver", "ULMainDialog", "Initialize", "Creating a new DSN.");
   } else {
-    settings->GetLog()->LogTrace(
-        "MapD::MapDDriver", "ULMainDialog", "Initialize", "Showing a connection dialog.");
+    settings->GetLog()->LogTrace("OmniSci::ODBCDriver",
+                                 "ULMainDialog",
+                                 "Initialize",
+                                 "Showing a connection dialog.");
 
     // Hide some of the configuration settings and disable others if this is a connection
     // dialog.
@@ -450,7 +453,7 @@ void ULMainDialog::InitializeText(HWND in_dialogHandle, bool in_isConnDialog) {
   cbData = sizeof(driver);
 #if defined(_WIN64)
   regRet = RegGetValue(HKEY_LOCAL_MACHINE,
-                       L"SOFTWARE\\ODBC\\ODBCINST.INI\\MapDDriver",
+                       L"SOFTWARE\\ODBC\\ODBCINST.INI\\OmniSciDriver",
                        L"Driver",
                        RRF_RT_ANY,
                        &type,
@@ -458,7 +461,7 @@ void ULMainDialog::InitializeText(HWND in_dialogHandle, bool in_isConnDialog) {
                        &cbData);
 #elif defined(_WIN32)
   regRet = RegGetValue(HKEY_LOCAL_MACHINE,
-                       L"SOFTWARE\\WOW6432Node\\ODBC\\ODBCINST.INI\\MapDDriver",
+                       L"SOFTWARE\\WOW6432Node\\ODBC\\ODBCINST.INI\\OmniSciDriver",
                        L"Driver",
                        RRF_RT_ANY,
                        &type,
@@ -466,7 +469,7 @@ void ULMainDialog::InitializeText(HWND in_dialogHandle, bool in_isConnDialog) {
                        &cbData);
 #endif
   CString driverVersion("v");
-  driverVersion += MAPD_ODBC_VERSION;
+  driverVersion += OMNISCI_ODBC_VERSION;
   SetDlgItemText(in_dialogHandle, IDC_STATIC_VERSION, driverVersion);
 
   ULResourceHelper::LoadStringResource(IDS_BUTTON_TEST, string);
@@ -485,7 +488,7 @@ void ULMainDialog::SaveSettings(HWND in_dialogHandle, bool in_savePassword) {
   assert(config);
 
   config->GetLog()->LogFunctionEntrance(
-      "MapD::MapDDriver", "ULMainDialog", "SaveSettings");
+      "OmniSci::ODBCDriver", "ULMainDialog", "SaveSettings");
 
   config->SetDSN(GetEditText(in_dialogHandle, IDC_EDIT_DSN));
   config->SetDescription(GetEditText(in_dialogHandle, IDC_EDIT_DESC));

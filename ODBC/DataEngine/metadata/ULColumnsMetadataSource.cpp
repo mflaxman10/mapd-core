@@ -7,7 +7,7 @@
 // =================================================================================================
 
 #include "ULColumnsMetadataSource.h"
-#include "MapDPersistentClient.h"
+#include "PersistentClient.h"
 #include "ULConnection.h"
 
 #include <boost/core/ignore_unused.hpp>
@@ -25,12 +25,11 @@ using namespace Simba::DSI;
 // Public
 // ==========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-ULColumnsMetadataSource::ULColumnsMetadataSource(
-    DSIMetadataRestrictions& in_restrictions,
-    std::string table,
-    mapd::shared_ptr<MapDPersistentClient> client,
-    simba_wstring catalog,
-    simba_wstring schema)
+ULColumnsMetadataSource::ULColumnsMetadataSource(DSIMetadataRestrictions& in_restrictions,
+                                                 std::string table,
+                                                 std::shared_ptr<PersistentClient> client,
+                                                 simba_wstring catalog,
+                                                 simba_wstring schema)
     : DSIMetadataSource(in_restrictions), m_hasStartedFetch(false) {
   InitializeData(table, client, catalog, schema);
 }
@@ -208,11 +207,10 @@ bool ULColumnsMetadataSource::Move(DSIDirection in_direction,
 // Private
 // =========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-void ULColumnsMetadataSource::InitializeData(
-    std::string table,
-    mapd::shared_ptr<MapDPersistentClient> client,
-    simba_wstring catalog,
-    simba_wstring schema) {
+void ULColumnsMetadataSource::InitializeData(std::string table,
+                                             std::shared_ptr<PersistentClient> client,
+                                             simba_wstring catalog,
+                                             simba_wstring schema) {
   m_columns.reserve(3);
   ColumnInfo info;
 

@@ -13,7 +13,7 @@
 #include "BadColumnException.h"
 #include "DSITypeUtilities.h"
 #include "IColumn.h"
-#include "MapDPersistentClient.h"
+#include "PersistentClient.h"
 #include "SqlData.h"
 #include "SqlDataTypeUtilities.h"
 #include "TypeDefines.h"
@@ -28,7 +28,7 @@ using namespace Simba::DSI;
 ULTablePrivMetadataSource::ULTablePrivMetadataSource(
     DSIMetadataRestrictions& in_restrictions,
     std::string table,
-    mapd::shared_ptr<MapDPersistentClient> client,
+    std::shared_ptr<PersistentClient> client,
     std::string catalog,
     std::string schema)
     : DSIMetadataSource(in_restrictions), m_hasStartedFetch(false) {
@@ -118,10 +118,9 @@ bool ULTablePrivMetadataSource::Move(DSIDirection in_direction,
 // Private
 // =========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-void ULTablePrivMetadataSource::InitializeData(
-    std::string table,
-    mapd::shared_ptr<MapDPersistentClient> client,
-    std::string catalog) {
+void ULTablePrivMetadataSource::InitializeData(std::string table,
+                                               std::shared_ptr<PersistentClient> client,
+                                               std::string catalog) {
   m_columns.reserve(5);
   ColumnInfo info;
   std::vector<TDBObject> db_objects;

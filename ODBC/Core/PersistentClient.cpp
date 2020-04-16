@@ -1,4 +1,4 @@
-#include "MapDPersistentClient.h"
+#include "PersistentClient.h"
 
 #include <sstream>
 
@@ -54,18 +54,18 @@ class PseudoTSSLSocketFactory : public TSSLSocketFactory {
  * BE-3136 the session id has been encapsulated within this class.
  *
  */
-std::map<std::string, ODBCThriftConnectionType> MapDPersistentClient::lookup{
+std::map<std::string, ODBCThriftConnectionType> PersistentClient::lookup{
     {std::string("binary"), ODBCThriftConnectionType::BINARY},
     {std::string("binary_ssl"), ODBCThriftConnectionType::BINARY_SSL},
     {std::string("http"), ODBCThriftConnectionType::HTTP},
     {std::string("https"), ODBCThriftConnectionType::HTTPS}};
 #ifdef WIN32
-MapDPersistentClient::MapDPersistentClient(const std::string& server,
-                                           const int port,
-                                           X509_STORE* x509_store,
-                                           bool allow_anonymous_server,
-                                           const ODBCThriftConnectionType protocol_type,
-                                           ILogger* logger)
+PersistentClient::PersistentClient(const std::string& server,
+                                   const int port,
+                                   X509_STORE* x509_store,
+                                   bool allow_anonymous_server,
+                                   const ODBCThriftConnectionType protocol_type,
+                                   ILogger* logger)
     : m_server(server)
     , m_port(port)
     , m_x509_store(x509_store)
@@ -79,12 +79,12 @@ MapDPersistentClient::MapDPersistentClient(const std::string& server,
   set_connection();
 }
 #else
-MapDPersistentClient::MapDPersistentClient(const std::string& server,
-                                           const int port,
-                                           const std::string& ca_name,
-                                           bool allow_anonymous_server,
-                                           const ODBCThriftConnectionType protocol_type,
-                                           ILogger* logger)
+PersistentClient::PersistentClient(const std::string& server,
+                                   const int port,
+                                   const std::string& ca_name,
+                                   bool allow_anonymous_server,
+                                   const ODBCThriftConnectionType protocol_type,
+                                   ILogger* logger)
     : m_server(server)
     , m_port(port)
     , m_ca_name(ca_name)
@@ -99,9 +99,9 @@ MapDPersistentClient::MapDPersistentClient(const std::string& server,
 /*
  * Public connect method called from ULConnection
  */
-void MapDPersistentClient::connect(const std::string& user,
-                                   const std::string& passwd,
-                                   const std::string& dbname) {
+void PersistentClient::connect(const std::string& user,
+                               const std::string& passwd,
+                               const std::string& dbname) {
   m_user = user;
   m_passwd = passwd;
   m_dbname = dbname;
@@ -111,7 +111,7 @@ void MapDPersistentClient::connect(const std::string& user,
  * Private connect method that can be used  during a reconnection process,
  * when the the user details are known.
  */
-void MapDPersistentClient::connect() {
+void PersistentClient::connect() {
   try {
     m_mapd_client->connect(m_sessionId, m_user, m_passwd, m_dbname);
   } catch (TOmniSciException& e) {
@@ -145,11 +145,11 @@ void MapDPersistentClient::connect() {
  * do the connection at the application level
  *
  */
-void MapDPersistentClient::set_connection() {
+void PersistentClient::set_connection() {
   std::stringstream e_stream;
   try {
-    mapd::shared_ptr<TProtocol> protocol = m_thrift_client_connection->get_protocol();
-    m_mapd_client = mapd::shared_ptr<OmniSciClient>(new OmniSciClient(protocol));
+    std::shared_ptr<TProtocol> protocol = m_thrift_client_connection->get_protocol();
+    m_mapd_client = std::shared_ptr<OmniSciClient>(new OmniSciClient(protocol));
   } catch (TOmniSciException& e) {
     e_stream << "host[" << m_server << "] port [" << m_port << "]"
              << "Error Reason(" << e.what() << ")";
@@ -160,7 +160,7 @@ void MapDPersistentClient::set_connection() {
     ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", w_converter(e_stream.str()));
   }
 }
-void MapDPersistentClient::disconnect() {
+void PersistentClient::disconnect() {
   try {
     m_mapd_client->disconnect(m_sessionId);
 
@@ -178,66 +178,66 @@ void MapDPersistentClient::disconnect() {
  * keep these 'stubs' which were already present as it makes debugging
  * simpler and limits the scope of the change
  */
-void MapDPersistentClient::load_table_binary_columnar(const std::string& _return,
-                                                      const std::vector<TColumn>& cols) {
+void PersistentClient::load_table_binary_columnar(const std::string& _return,
+                                                  const std::vector<TColumn>& cols) {
   doMethodCall(this, [this, &_return, cols]() {
     m_mapd_client->load_table_binary_columnar(m_sessionId, _return, cols);
   });
 }
 
-void MapDPersistentClient::sql_execute(TQueryResult& _return,
-                                       const std::string& query,
-                                       const bool column_format,
-                                       const std::string& nonce,
-                                       const int32_t first_n) {
+void PersistentClient::sql_execute(TQueryResult& _return,
+                                   const std::string& query,
+                                   const bool column_format,
+                                   const std::string& nonce,
+                                   const int32_t first_n) {
   //-1  in call for at_most_n;
   doMethodCall(this, [this, &_return, query, column_format, nonce, first_n]() {
     m_mapd_client->sql_execute(
         _return, m_sessionId, query, column_format, nonce, first_n, -1);
   });
 }
-void MapDPersistentClient::get_tables(std::vector<std::string>& _return) {
+void PersistentClient::get_tables(std::vector<std::string>& _return) {
   doMethodCall(this,
                [this, &_return]() { m_mapd_client->get_tables(_return, m_sessionId); });
 }
-void MapDPersistentClient::get_users(std::vector<std::string>& _return) {
+void PersistentClient::get_users(std::vector<std::string>& _return) {
   doMethodCall(this,
                [this, &_return]() { m_mapd_client->get_users(_return, m_sessionId); });
 }
-void MapDPersistentClient::get_roles(std::vector<std::string>& _return) {
+void PersistentClient::get_roles(std::vector<std::string>& _return) {
   doMethodCall(this,
                [this, &_return]() { m_mapd_client->get_roles(_return, m_sessionId); });
 }
-void MapDPersistentClient::get_table_details(TTableDetails& _return,
-                                             const std::string& table_name) {
+void PersistentClient::get_table_details(TTableDetails& _return,
+                                         const std::string& table_name) {
   doMethodCall(this, [this, &_return, &table_name]() {
     m_mapd_client->get_table_details(_return, m_sessionId, table_name);
   });
 }
-void MapDPersistentClient::get_version(std::string& _return) {
+void PersistentClient::get_version(std::string& _return) {
   doMethodCall(this, [this, &_return]() { m_mapd_client->get_version(_return); });
 }
-void MapDPersistentClient::get_db_object_privs(std::vector<TDBObject>& _return,
-                                               const std::string& objectName) {
+void PersistentClient::get_db_object_privs(std::vector<TDBObject>& _return,
+                                           const std::string& objectName) {
   // TODO object type should become a param
   doMethodCall(this, [this, &_return, objectName]() {
     m_mapd_client->get_db_object_privs(
         _return, m_sessionId, objectName, TDBObjectType::TableDBObjectType);
   });
 }
-void MapDPersistentClient::get_db_objects_for_grantee(std::vector<TDBObject>& _return,
-                                                      const std::string& roleName) {
+void PersistentClient::get_db_objects_for_grantee(std::vector<TDBObject>& _return,
+                                                  const std::string& roleName) {
   doMethodCall(this, [this, &_return, roleName]() {
     m_mapd_client->get_db_objects_for_grantee(_return, m_sessionId, roleName);
   });
 }
-void MapDPersistentClient::get_server_status(TServerStatus& _return) {
+void PersistentClient::get_server_status(TServerStatus& _return) {
   doMethodCall(this, [this, &_return]() {
     m_mapd_client->get_server_status(_return, m_sessionId);
   });
 }
-void MapDPersistentClient::get_license_claims(TLicenseInfo& _return,
-                                              const std::string& nonce) {
+void PersistentClient::get_license_claims(TLicenseInfo& _return,
+                                          const std::string& nonce) {
   doMethodCall(this, [this, &_return, nonce]() {
     m_mapd_client->get_license_claims(_return, m_sessionId, nonce);
   });

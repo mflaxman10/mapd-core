@@ -18,7 +18,7 @@ using namespace Simba::DSI;
 // ==========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ULStatement::ULStatement(IConnection* in_connection) : DSIStatement(in_connection) {
-  ENTRANCE_LOG(GetLog(), "MapD::MapDDriver", "ULStatement", "ULStatement");
+  ENTRANCE_LOG(GetLog(), "OmniSci::ODBCDriver", "ULStatement", "ULStatement");
 
   // Default statement properties are set by the DSIStatement parent class, however they
   // can be overridden here. See DSIStmtProperties.h for more information on default
@@ -45,6 +45,6 @@ ULStatement::~ULStatement() {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 IDataEngine* ULStatement::CreateDataEngine() {
-  ENTRANCE_LOG(GetLog(), "MapD::MapDDriver", "ULStatement", "CreateDataEngine");
+  ENTRANCE_LOG(GetLog(), "OmniSci::ODBCDriver", "ULStatement", "CreateDataEngine");
   return new ULDataEngine(this);
 }

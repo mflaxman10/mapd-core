@@ -9,7 +9,7 @@
 #ifndef _SIMBA_ULTRALIGHT_ULCONNECTION_H_
 #define _SIMBA_ULTRALIGHT_ULCONNECTION_H_
 
-#include "MapDPersistentClient.h"
+#include "PersistentClient.h"
 #include "UltraLight.h"
 #include "gen-cpp/OmniSci.h"
 
@@ -141,7 +141,7 @@ class ULConnection : public Simba::DSI::DSIConnection {
 
   bool validate_ee_connection();
 
-  mapd::shared_ptr<MapDPersistentClient> m_client;
+  std::shared_ptr<PersistentClient> m_client;
 
   // MapD session ID.
   // TSessionId m_SessionId;

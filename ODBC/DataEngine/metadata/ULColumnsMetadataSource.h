@@ -48,7 +48,7 @@ class ULColumnsMetadataSource : public Simba::DSI::DSIMetadataSource {
   /// @param in_restrictions      Restrictions that may be applied to the metadata table
   ULColumnsMetadataSource(Simba::DSI::DSIMetadataRestrictions& in_restrictions,
                           std::string table,
-                          mapd::shared_ptr<MapDPersistentClient> client,
+                          std::shared_ptr<PersistentClient> client,
                           simba_wstring catalog,
                           simba_wstring schema);
 
@@ -144,7 +144,7 @@ class ULColumnsMetadataSource : public Simba::DSI::DSIMetadataSource {
   /// This function is required because UltraLight does not retrieve data from an actual
   /// data source. This function hard-codes data that is to be returned when requested.
   void InitializeData(std::string table,
-                      mapd::shared_ptr<MapDPersistentClient> client,
+                      std::shared_ptr<PersistentClient> client,
                       simba_wstring catalog,
                       simba_wstring schema);
 

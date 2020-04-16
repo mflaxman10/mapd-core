@@ -3,7 +3,7 @@
 #define COMMUNICATION_METHOD_H
 #include <thrift/Thrift.h>
 #include <sstream>
-#include "MapDPersistentClient.h"
+#include "PersistentClient.h"
 #include "UltraLight.h"
 #include "gen-cpp/OmniSci.h"
 
@@ -29,7 +29,7 @@ using namespace ::apache::thrift::transport;
  *  made.
  */
 template <typename FUNCTOR_TYPE>
-inline void doMethodCall(MapDPersistentClient* pC, FUNCTOR_TYPE functor) {
+inline void doMethodCall(PersistentClient* pC, FUNCTOR_TYPE functor) {
   int retry_count = 0;
   // The chance this will try to reconnect more than once is very small; the
   // case where

@@ -9,7 +9,7 @@
 // Prevents Windows warning about min/max name conflicts with std::
 #define NOMINMAX
 #include "ULConnection.h"
-#include "MapDPersistentClient.h"
+#include "PersistentClient.h"
 #undef BOOST_HAS_PRAGMA_DETECT_MISMATCH
 #include <openssl/bio.h>
 #include <openssl/ec.h>
@@ -66,7 +66,7 @@ ULConnection::ULConnection(IEnvironment* in_environment)
     : DSIConnection(in_environment)
     , m_log(in_environment->GetLog())
     , m_isConnected(false) {
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULConnection", "ULConnection");
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULConnection", "ULConnection");
 
   // Default connection properties are set by the DSIConnection parent class,
   // however they
@@ -94,13 +94,13 @@ ODBCThriftConnectionType ULConnection::set_protocol(
   // make it all lower case.
   boost::algorithm::to_lower(proto);
 
-  auto iter = MapDPersistentClient::lookup.find(proto);
+  auto iter = PersistentClient::lookup.find(proto);
 
-  if (iter == MapDPersistentClient::lookup.end()) {
+  if (iter == PersistentClient::lookup.end()) {
     // For an invalid specification grab out all possible options
     // to augment the error message.
     std::string possible_protocols;
-    for (auto x : MapDPersistentClient::lookup) {
+    for (auto x : PersistentClient::lookup) {
       // Inefficient use of strings - but will only happen on error path.
       if (!possible_protocols.empty())
         possible_protocols += ":";
@@ -206,7 +206,7 @@ bool ULConnection::getAllowAnonynousInd() {
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings) {
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULConnection", "Connect");
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULConnection", "Connect");
 
   // The SimbaEngine SDK will call UpdateConnectionSettings() prior to calling
   // this
@@ -243,7 +243,7 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
   bool allow_anonymous_server = getAllowAnonynousInd();
 #ifdef WIN32
   X509_STORE_ptr x509_store = windows_cert_reader();
-  m_client.reset(new MapDPersistentClient(
+  m_client.reset(new PersistentClient(
       m_server, m_port, x509_store.get(), allow_anonymous_server, protocol, m_log));
 #else
   std::string ca =
@@ -268,7 +268,7 @@ void ULConnection::set_properties(const simba_string& version) {
   SetProperty(DSI_CONN_DBMS_VER,
               AttributeData::MakeNewWStringAttributeData(simba_wstring(version)));
   SetProperty(DSI_CONN_DRIVER_VER,
-              AttributeData::MakeNewWStringAttributeData(MAPD_ODBC_VERSION));
+              AttributeData::MakeNewWStringAttributeData(OMNISCI_ODBC_VERSION));
 
   // SetProperty(DSI_CONN_CATALOG_NAME,
   // AttributeData::MakeNewWStringAttributeData("N"));
@@ -306,7 +306,7 @@ void ULConnection::set_properties(const simba_string& version) {
   SetProperty(DSI_CONN_DBMS_NAME,
               AttributeData::MakeNewWStringAttributeData("MapD Core"));
   SetProperty(DSI_CONN_DRIVER_NAME,
-              AttributeData::MakeNewWStringAttributeData("MapDDriver"));
+              AttributeData::MakeNewWStringAttributeData("OmniSciDriver"));
   SetProperty(DSI_CONN_SQL92_NUMERIC_VALUE_FUNCTIONS,
               AttributeData::MakeNewUInt32AttributeData(DSI_SNVF_CHAR_LENGTH |
                                                         DSI_SNVF_CHARACTER_LENGTH |
@@ -480,13 +480,13 @@ void ULConnection::VerifyRequiredSetting(
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 IStatement* ULConnection::CreateStatement() {
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULConnection", "CreateStatement");
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULConnection", "CreateStatement");
   return new ULStatement(this);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULConnection::Disconnect() {
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULConnection", "Disconnect");
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULConnection", "Disconnect");
 
   m_client->disconnect();
   m_isConnected = false;
@@ -507,7 +507,7 @@ bool ULConnection::PromptDialog(DSIConnSettingResponseMap& in_connResponseMap,
                                 DSIConnSettingRequestMap& io_connectionSettings,
                                 HWND in_parentWindow,
                                 PromptType in_promptType) {
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULConnection", "PromptDialog");
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULConnection", "PromptDialog");
 
   // Avoid compiler warnings.
   UNUSED(in_connResponseMap);
@@ -534,7 +534,7 @@ bool ULConnection::PromptDialog(DSIConnSettingResponseMap& in_connResponseMap,
 void ULConnection::UpdateConnectionSettings(
     const DSIConnSettingRequestMap& in_connectionSettings,
     DSIConnSettingResponseMap& out_connectionSettings) {
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULConnection", "UpdateConnectionSettings");
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULConnection", "UpdateConnectionSettings");
 
   // This function will receive all incoming connection settings as specified in
   // the DSN
@@ -604,21 +604,21 @@ bool validate_jwt(const std::vector<std::string>& claims,
     std::string payload = jwt[0] + "." + jwt[1];
     rapidjson::Document body;
     if (body.Parse(shared::decode_base64(jwt[1])).HasParseError()) {
-      m_log->LogError("MapDDriver",
+      m_log->LogError("OmniSciDriver",
                       "ULConnection",
                       "Enterprise (EE) validation",
                       "Invalid JWT body parse error");
       return false;
     }
     if (!body.HasMember("nonce") || !body["nonce"].IsString()) {
-      m_log->LogError("MapDDriver",
+      m_log->LogError("OmniSciDriver",
                       "ULConnection",
                       "Enterprise (EE) validation",
                       "Invalid JWT content parse error 1");
       return false;
     }
     if (body["nonce"].GetString() != nonce) {
-      m_log->LogError("MapDDriver",
+      m_log->LogError("OmniSciDriver",
                       "ULConnection",
                       "Enterprise (EE) validation",
                       "Invalid JWT conent parse error 2");
@@ -627,14 +627,14 @@ bool validate_jwt(const std::vector<std::string>& claims,
 
     rapidjson::Document header;
     if (header.Parse(shared::decode_base64(jwt[0])).HasParseError()) {
-      m_log->LogError("MapDDriver",
+      m_log->LogError("OmniSciDriver",
                       "ULConnection",
                       "Enterprise (EE) validation",
                       "Invalid JWT header parse error");
       return false;
     }
     if (!header.HasMember("alg") || !header["alg"].IsString()) {
-      m_log->LogError("MapDDriver",
+      m_log->LogError("OmniSciDriver",
                       "ULConnection",
                       "Enterprise (EE) validation",
                       "Invalid JWT algorithm");
@@ -644,13 +644,13 @@ bool validate_jwt(const std::vector<std::string>& claims,
       std::string err = "Invalid JWT encryption supplied [" +
                         std::string(header["alg"].GetString()) + "]";
       m_log->LogError(
-          "MapDDriver", "ULConnection", "Enterprise (EE) validation", err.c_str());
+          "OmniSciDriver", "ULConnection", "Enterprise (EE) validation", err.c_str());
       return false;
     }
     bool trim_nulls = false;
     std::string decoded_signature = shared::decode_base64_uri(signature, trim_nulls);
     if (!ec_verify(payload, decoded_signature, ecPubOmniSci)) {
-      m_log->LogError("MapDDriver",
+      m_log->LogError("OmniSciDriver",
                       "ULConnection",
                       "Enterprise (EE) validation",
                       "Invalid signature");

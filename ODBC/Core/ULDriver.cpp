@@ -21,7 +21,7 @@ using namespace std;
 // ==========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ULDriver::ULDriver() : Simba::DSI::DSIDriver(), m_driverlog("OmniSci.log") {
-  ENTRANCE_LOG(&m_driverlog, "MapD::MapDDriver", "ULDriver", "ULDriver");
+  ENTRANCE_LOG(&m_driverlog, "OmniSci::ODBCDriver", "ULDriver", "ULDriver");
 
   // This registers the file that is used to look up error messages for the DSII, along
   // with the unique component ID that identifies the DSII. The component ID is also used
@@ -50,7 +50,7 @@ ULDriver::~ULDriver() {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 IEnvironment* ULDriver::CreateEnvironment() {
-  ENTRANCE_LOG(&m_driverlog, "MapD::MapDDriver", "ULDriver", "CreateEnvironment");
+  ENTRANCE_LOG(&m_driverlog, "OmniSci::ODBCDriver", "ULDriver", "CreateEnvironment");
   return new ULEnvironment(this);
 }
 

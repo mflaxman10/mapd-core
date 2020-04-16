@@ -7,7 +7,7 @@
 // =================================================================================================
 
 #include "ULTablesMetadataSource.h"
-#include "MapDPersistentClient.h"
+#include "PersistentClient.h"
 
 #include <boost/core/ignore_unused.hpp>
 #include "BadColumnException.h"
@@ -21,11 +21,10 @@ using namespace Simba::DSI;
 // Public
 // ==========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-ULTablesMetadataSource::ULTablesMetadataSource(
-    DSIMetadataRestrictions& in_restrictions,
-    mapd::shared_ptr<MapDPersistentClient> client,
-    simba_wstring catalog,
-    simba_wstring schema)
+ULTablesMetadataSource::ULTablesMetadataSource(DSIMetadataRestrictions& in_restrictions,
+                                               std::shared_ptr<PersistentClient> client,
+                                               simba_wstring catalog,
+                                               simba_wstring schema)
     : DSIMetadataSource(in_restrictions), m_hasStartedFetch(false) {
   InitializeData(client, catalog, schema);
 }
@@ -103,7 +102,7 @@ bool ULTablesMetadataSource::Move(DSIDirection in_direction,
 // Private
 // =========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-void ULTablesMetadataSource::InitializeData(mapd::shared_ptr<MapDPersistentClient> client,
+void ULTablesMetadataSource::InitializeData(std::shared_ptr<PersistentClient> client,
                                             simba_wstring catalog,
                                             simba_wstring schema) {
   //	m_Tables.reserve(25);

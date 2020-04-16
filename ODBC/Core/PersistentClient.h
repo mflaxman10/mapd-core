@@ -1,34 +1,34 @@
-#ifndef _MAPD_PERSISTENT_CLIENT_H_
-#define _MAPD_PERSISTENT_CLIENT_H_
+#ifndef _PERSISTENT_CLIENT_H_
+#define _PERSISTENT_CLIENT_H_
 #include "Shared/mapd_shared_ptr.h"
 #include "UltraLight.h"
 #include "gen-cpp/OmniSci.h"
 #include "utilities/ODBCThriftClient.h"
-class MapDPersistentClient;
+class PersistentClient;
 template <typename FUNCTOR_TYPE>
-inline void doMethodCall(MapDPersistentClient* pC, FUNCTOR_TYPE functor);
+inline void doMethodCall(PersistentClient* pC, FUNCTOR_TYPE functor);
 
-class MapDPersistentClient {
+class PersistentClient {
   template <typename FUNCTOR_TYPE>
-  friend inline void doMethodCall(MapDPersistentClient* pC, FUNCTOR_TYPE functor);
+  friend inline void doMethodCall(PersistentClient* pC, FUNCTOR_TYPE functor);
 
  public:
   enum class Protocol_type { binary, http };
   static std::map<std::string, ODBCThriftConnectionType> lookup;
 #ifdef WIN32
-  MapDPersistentClient(const std::string& host,
-                       const int port,
-                       X509_STORE* x509_store,
-                       bool allow_anonymous_server,
-                       const ODBCThriftConnectionType protocolType,
-                       ILogger* logger);
+  PersistentClient(const std::string& host,
+                   const int port,
+                   X509_STORE* x509_store,
+                   bool allow_anonymous_server,
+                   const ODBCThriftConnectionType protocolType,
+                   ILogger* logger);
 #else
-  MapDPersistentClient(const std::string& host,
-                       const int port,
-                       const std::string& ca_name,
-                       bool allow_anonymous_server,
-                       const ODBCThriftConnectionType protocolType,
-                       ILogger* logger);
+  PersistentClient(const std::string& host,
+                   const int port,
+                   const std::string& ca_name,
+                   bool allow_anonymous_server,
+                   const ODBCThriftConnectionType protocolType,
+                   ILogger* logger);
 #endif
 
   void connect(const std::string& user,
@@ -56,12 +56,12 @@ class MapDPersistentClient {
                                   const std::vector<TColumn>& cols);
 
   void get_license_claims(TLicenseInfo& license_info, const std::string& nonce);
-  mapd::shared_ptr<apache::thrift::transport::TTransport> m_transport;
-  mapd::shared_ptr<OmniSciClient> m_mapd_client;
+  std::shared_ptr<apache::thrift::transport::TTransport> m_transport;
+  std::shared_ptr<OmniSciClient> m_mapd_client;
 
  private:
   TSessionId m_sessionId;
-  mapd::shared_ptr<apache::thrift::protocol::TProtocol> m_protocol;
+  std::shared_ptr<apache::thrift::protocol::TProtocol> m_protocol;
   std::string m_user;
   std::string m_passwd;
   std::string m_dbname;
@@ -77,7 +77,7 @@ class MapDPersistentClient {
   ILogger* m_log;
   void connect();
   void set_connection();
-  mapd::shared_ptr<ODBCThriftClientConnection> m_thrift_client_connection;
+  std::shared_ptr<ODBCThriftClientConnection> m_thrift_client_connection;
 };
 
 #endif

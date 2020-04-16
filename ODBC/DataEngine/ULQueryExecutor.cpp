@@ -6,7 +6,7 @@
 ///  Copyright (C) 2005-2013 Simba Technologies Incorporated.
 // =================================================================================================
 
-#include "MapDPersistentClient.h"
+#include "PersistentClient.h"
 #include "sstream"
 
 #include "BadDefaultParamException.h"
@@ -62,11 +62,11 @@ ULQueryExecutor::ULQueryExecutor(ILogger* in_log,
                                  bool in_isInsert,
                                  std::string in_insertTable,
                                  bool in_isParameterized,
-                                 mapd::shared_ptr<MapDPersistentClient> client,
+                                 std::shared_ptr<PersistentClient> client,
                                  std::string query,
                                  simba_int32 maxRows)
     : m_log(in_log), m_isParameterized(in_isParameterized), m_results(new DSIResults()) {
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULQueryExecutor", "ULQueryExecutor");
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "ULQueryExecutor");
 
   m_paramCount = 0;
   m_isPrepared = false;
@@ -129,7 +129,7 @@ ULQueryExecutor::~ULQueryExecutor() {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULQueryExecutor::CancelExecute() {
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULQueryExecutor", "CancelExecute");
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "CancelExecute");
 
   // It's not possible to cancel execution in the UltraLight driver, as there is no actual
   // 'execution', everything is already hardcoded within the driver. Note that if you do
@@ -140,12 +140,12 @@ void ULQueryExecutor::CancelExecute() {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULQueryExecutor::ClearCancel() {
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULQueryExecutor", "ClearCancel");
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "ClearCancel");
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULQueryExecutor::PopulateParameters(IParameterManager* in_parameterManager) {
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULQueryExecutor", "PopulateParameters");
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "PopulateParameters");
 
   IParameterSource* paramSource;
   TRowDescriptor row_descriptor;
@@ -242,7 +242,7 @@ void ULQueryExecutor::PopulateParameters(IParameterManager* in_parameterManager)
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
                                     IParameterSource* in_paramSrc) {
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULQueryExecutor", "PushParamData");
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "PushParamData");
 
   if (in_paramSrc->IsInputDefaultValue()) {
     // Don't allow default values for parameters in this example. Your data source may
@@ -257,7 +257,7 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
   ostringstream convert;
 
   if (sqldata->IsNull()) {
-    pParam.value = mapd::shared_ptr<std::string>(new std::string("NULL"));
+    pParam.value = std::shared_ptr<std::string>(new std::string("NULL"));
     pParam.stringValue = "'";
     m_pushedParams.push(pParam);
     return;
@@ -270,7 +270,7 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
     case SQL_CHAR: {
       const simba_char* cStr =
           reinterpret_cast<const simba_char*>(in_paramSrc->GetInputData(outLen));
-      pParam.value = mapd::shared_ptr<std::string>(new std::string(cStr, cStr + outLen));
+      pParam.value = std::shared_ptr<std::string>(new std::string(cStr, cStr + outLen));
       pParam.stringValue = "'";
       m_pushedParams.push(pParam);
       break;
@@ -285,7 +285,7 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
             reinterpret_cast<const simba_int8*>(in_paramSrc->GetInputData(outLen));
         convert << *simbaInt;
       }
-      pParam.value = mapd::shared_ptr<std::string>(new std::string(convert.str()));
+      pParam.value = std::shared_ptr<std::string>(new std::string(convert.str()));
       pParam.stringValue = "";
       break;
     }
@@ -299,7 +299,7 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
             reinterpret_cast<const simba_uint16*>(in_paramSrc->GetInputData(outLen));
         convert << *simbaInt;
       }
-      pParam.value = mapd::shared_ptr<std::string>(new std::string(convert.str()));
+      pParam.value = std::shared_ptr<std::string>(new std::string(convert.str()));
       pParam.stringValue = "";
       break;
     }
@@ -313,7 +313,7 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
             reinterpret_cast<const simba_uint32*>(in_paramSrc->GetInputData(outLen));
         convert << *simbaInt;
       }
-      pParam.value = mapd::shared_ptr<std::string>(new std::string(convert.str()));
+      pParam.value = std::shared_ptr<std::string>(new std::string(convert.str()));
       pParam.stringValue = "";
       break;
     }
@@ -327,7 +327,7 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
             reinterpret_cast<const simba_uint64*>(in_paramSrc->GetInputData(outLen));
         convert << *simbaInt;
       }
-      pParam.value = mapd::shared_ptr<std::string>(new std::string(convert.str()));
+      pParam.value = std::shared_ptr<std::string>(new std::string(convert.str()));
       pParam.stringValue = "";
       break;
     }
@@ -335,7 +335,7 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
       const simba_double32* sFloat =
           reinterpret_cast<const simba_double32*>(in_paramSrc->GetInputData(outLen));
       convert << *sFloat;
-      pParam.value = mapd::shared_ptr<std::string>(new std::string(convert.str()));
+      pParam.value = std::shared_ptr<std::string>(new std::string(convert.str()));
       pParam.stringValue = "";
       break;
     }
@@ -344,7 +344,7 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
       const simba_double64* sDouble =
           reinterpret_cast<const simba_double64*>(in_paramSrc->GetInputData(outLen));
       convert << *sDouble;
-      pParam.value = mapd::shared_ptr<std::string>(new std::string(convert.str()));
+      pParam.value = std::shared_ptr<std::string>(new std::string(convert.str()));
       pParam.stringValue = "";
       break;
     }
@@ -353,28 +353,28 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
       const TDWExactNumericType* tdwNumeric =
           reinterpret_cast<const TDWExactNumericType*>(in_paramSrc->GetInputData(outLen));
       pParam.value =
-          mapd::shared_ptr<std::string>(new std::string(tdwNumeric->ToString()));
+          std::shared_ptr<std::string>(new std::string(tdwNumeric->ToString()));
       pParam.stringValue = "'";
       break;
     }
     case SQL_DATE: {
       const TDWDate* dt =
           reinterpret_cast<const TDWDate*>(in_paramSrc->GetInputData(outLen));
-      pParam.value = mapd::shared_ptr<std::string>(new std::string(dt->ToString()));
+      pParam.value = std::shared_ptr<std::string>(new std::string(dt->ToString()));
       pParam.stringValue = "'";
       break;
     }
     case SQL_TIME: {
       const TDWTime* tm =
           reinterpret_cast<const TDWTime*>(in_paramSrc->GetInputData(outLen));
-      pParam.value = mapd::shared_ptr<std::string>(new std::string(tm->ToString()));
+      pParam.value = std::shared_ptr<std::string>(new std::string(tm->ToString()));
       pParam.stringValue = "'";
       break;
     }
     case SQL_TIMESTAMP: {
       const TDWTimestamp* ts =
           reinterpret_cast<const TDWTimestamp*>(in_paramSrc->GetInputData(outLen));
-      pParam.value = mapd::shared_ptr<std::string>(new std::string(ts->ToString()));
+      pParam.value = std::shared_ptr<std::string>(new std::string(ts->ToString()));
       pParam.stringValue = "'";
       break;
     }
@@ -384,7 +384,8 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULQueryExecutor::FinalizePushedParamData() {
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULQueryExecutor", "FinalizePushedParamData");
+  ENTRANCE_LOG(
+      m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "FinalizePushedParamData");
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -545,7 +546,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   std::regex whiteEx("(\\s)");
   size_t loc;
 
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULQueryExecutor", "Execute");
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "Execute");
 
   /*
   ** MapD doesn't support dynamic parameters other than in binary loads, so for these
@@ -577,10 +578,10 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   IParamSourceVector inputParamSources;
   IParameterSource* ips;
   int pIndex = 0;
-  mapd::shared_ptr<std::string> str_val;
+  std::shared_ptr<std::string> str_val;
   simba_unsigned_native pIterSize = in_inputParamSetIter->GetParameterSetCount();
-  mapd::shared_ptr<TColumnData> tcoldata;
-  mapd::shared_ptr<TColumn> pTcol;
+  std::shared_ptr<TColumnData> tcoldata;
+  std::shared_ptr<TColumn> pTcol;
   std::vector<TColumn> tcolVec;
   std::tm tm_struct;
   time_t t;
@@ -592,7 +593,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
     return;
 
   DEBUG_LOG(
-      m_log, "MapD::MapDDriver", "ULQueryExecutor", "Execute query:", m_query.c_str());
+      m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "Execute query:", m_query.c_str());
 
   /*
   char queryString[1000], q1[1000], *q = &q1[0];
@@ -605,13 +606,13 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
           q += 3;
   }
 
-  DEBUG_LOG(m_log, "MapD::MapDDriver", "ULQueryExecutor", "Execute (string dump)", q1);
+  DEBUG_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "Execute (string dump)", q1);
   */
   query = trim(m_query);
 
   // tcolVec.reserve(m_paramCount);
   for (i = 0; i < m_paramCount; i++) {
-    pTcol = mapd::shared_ptr<TColumn>(new TColumn());
+    pTcol = std::shared_ptr<TColumn>(new TColumn());
     tcolVec.push_back(*pTcol);
   }
 
@@ -760,7 +761,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
           convert.str("");
           ips = inputParamSources[i];
           if (ips->IsPushedValue()) {
-            mapd::shared_ptr<std::string> p = m_pushedParams.front().value;
+            std::shared_ptr<std::string> p = m_pushedParams.front().value;
             std::string* str = reinterpret_cast<std::string*>(p.get());
             mapd_param.value = *str;
             mapd_param.stringValue = m_pushedParams.front().stringValue;
@@ -921,7 +922,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   query = regex_replace(query, doubleQuoteEx, "");
 
   DEBUG_LOG(m_log,
-            "MapD::MapDDriver",
+            "OmniSci::ODBCDriver",
             "ULQueryExecutor",
             "Execute initial query: ",
             query.c_str());
@@ -1127,7 +1128,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   }
 
   DEBUG_LOG(m_log,
-            "MapD::MapDDriver",
+            "OmniSci::ODBCDriver",
             "ULQueryExecutor",
             "Execute",
             ("converted query: " + query).c_str());
@@ -1167,7 +1168,7 @@ void ULQueryExecutor::ExecuteBulk(
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 Simba::DSI::IResults* ULQueryExecutor::GetResults() {
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULQueryExecutor", "GetResults");
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "GetResults");
 
   // Note that GetResults() will be called BEFORE execution to retrieve metadata. If your
   // data source cannot return metadata before execution, simply create an empty result
@@ -1182,7 +1183,7 @@ Simba::DSI::IResults* ULQueryExecutor::GetResults() {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 simba_uint16 ULQueryExecutor::GetNumParams() {
-  ENTRANCE_LOG(m_log, "MapD::MapDDriver", "ULQueryExecutor", "GetNumParams");
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "GetNumParams");
 
   return m_paramCount;
 }

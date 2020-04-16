@@ -15,7 +15,7 @@
 
 #include "DiagState.h"
 #include "ErrorException.h"
-#include "MapDPersistentClient.h"
+#include "PersistentClient.h"
 #include "boost/shared_ptr.hpp"
 
 namespace Simba {

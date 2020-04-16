@@ -54,7 +54,7 @@ BOOL INSTAPI ConfigDSNInternal(HWND in_parentWindow,
   DSIDriverSingleton::SetInstance(driver, handle);
 
   ILogger* driverLog = driver->GetDriverLog();
-  driverLog->LogFunctionEntrance("MapD::MapDDriver", "ConfigDSN", "ConfigDSNInternal");
+  driverLog->LogFunctionEntrance("OmniSci::ODBCDriver", "ConfigDSN", "ConfigDSNInternal");
 
   try {
     ULDSNConfiguration dsnConfig(in_driverDescription, driverLog);
@@ -65,7 +65,7 @@ BOOL INSTAPI ConfigDSNInternal(HWND in_parentWindow,
         dsnConfig.Load(in_attributes);
 
         simba_string dsnStr = dsnConfig.GetDSN().GetAsUTF8();
-        driverLog->LogInfo("MapD::MapDDriver",
+        driverLog->LogInfo("OmniSci::ODBCDriver",
                            "ConfigDSN",
                            "ConfigDSNInternal",
                            "Removing DSN: %s",
@@ -82,7 +82,7 @@ BOOL INSTAPI ConfigDSNInternal(HWND in_parentWindow,
       case ODBC_CONFIG_SYS_DSN: {
         if ((ODBC_ADD_DSN == in_requestType) || (ODBC_ADD_SYS_DSN == in_requestType)) {
           driverLog->LogInfo(
-              "MapD::MapDDriver", "ConfigDSN", "ConfigDSNInternal", "Adding new DSN.");
+              "OmniSci::ODBCDriver", "ConfigDSN", "ConfigDSNInternal", "Adding new DSN.");
 
           if (in_attributes.IsEmpty()) {
             dsnConfig.LoadDefaults();
@@ -90,7 +90,7 @@ BOOL INSTAPI ConfigDSNInternal(HWND in_parentWindow,
             dsnConfig.Load(in_attributes, true);
           }
         } else {
-          driverLog->LogInfo("MapD::MapDDriver",
+          driverLog->LogInfo("OmniSci::ODBCDriver",
                              "ConfigDSN",
                              "ConfigDSNInternal",
                              "Modifying existing DSN.");
@@ -99,7 +99,7 @@ BOOL INSTAPI ConfigDSNInternal(HWND in_parentWindow,
           dsnConfig.Load(in_attributes);
 
           simba_string dsnStr = dsnConfig.GetDSN().GetAsUTF8();
-          driverLog->LogInfo("MapD::MapDDriver",
+          driverLog->LogInfo("OmniSci::ODBCDriver",
                              "ConfigDSN",
                              "ConfigDSNInternal",
                              "Loaded settings for DSN: %s",
@@ -109,7 +109,7 @@ BOOL INSTAPI ConfigDSNInternal(HWND in_parentWindow,
         // Pop the dialog. False return code indicates the dialog was canceled.
         if ((NULL == in_parentWindow) || ULMainDialog::Show(in_parentWindow, dsnConfig)) {
           simba_string dsnStr = dsnConfig.GetDSN().GetAsUTF8();
-          driverLog->LogInfo("MapD::MapDDriver",
+          driverLog->LogInfo("OmniSci::ODBCDriver",
                              "ConfigDSN",
                              "ConfigDSNInternal",
                              "Saving settings for DSN: %s",
@@ -126,7 +126,7 @@ BOOL INSTAPI ConfigDSNInternal(HWND in_parentWindow,
     }
   } catch (ErrorException& driverError) {
     driverLog->LogError(
-        "MapD::MapDDriver", "ConfigDSN", "ConfigDSNInternal", driverError);
+        "OmniSci::ODBCDriver", "ConfigDSN", "ConfigDSNInternal", driverError);
 
     simba_wstring errorMsg;
     driverError.GetMessageKeyOrText(errorMsg);
@@ -134,7 +134,7 @@ BOOL INSTAPI ConfigDSNInternal(HWND in_parentWindow,
 
     SQLPostInstallerErrorW(ODBC_ERROR_REQUEST_FAILED, errMsgWstr.c_str());
   } catch (ULSetupException& ex) {
-    driverLog->LogError("MapD::MapDDriver",
+    driverLog->LogError("OmniSci::ODBCDriver",
                         "ConfigDSN",
                         "ConfigDSNInternal",
                         "%s",
@@ -149,7 +149,7 @@ BOOL INSTAPI ConfigDSNInternal(HWND in_parentWindow,
     SQLPostInstallerErrorW(errorCode, errMsgWstr.c_str());
   } catch (...) {
     driverLog->LogError(
-        "MapD::MapDDriver", "ConfigDSN", "ConfigDSNInternal", "Unknown error.");
+        "OmniSci::ODBCDriver", "ConfigDSN", "ConfigDSNInternal", "Unknown error.");
 
     ULSetupException ex(ULSetupException::CFG_DLG_ERROR_REQUEST_FAILED);
     std::wstring errMsgWstr = ex.GetErrorMsg().GetAsPlatformWString();

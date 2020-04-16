@@ -24,21 +24,21 @@ string(TOLOWER "${CMAKE_BUILD_TYPE}" CMAKE_BUILD_TYPE_LOWER)
 # we use _ROOT variables regularly
 #cmake_policy(SET CMP0074 OLD)
 # Copied from main product CMakeLists.txt
-set(MAPD_VERSION_MAJOR "5")
-set(MAPD_VERSION_MINOR "2")
-set(MAPD_VERSION_PATCH "0")
+set(OMNISCI_VERSION_MAJOR "5")
+set(OMNISCI_VERSION_MINOR "3")
+set(OMNISCI_VERSION_PATCH "0")
 if("${CMAKE_BUILD_TYPE_LOWER}" STREQUAL "release")
-  set(MAPD_VERSION_EXTRA "prod")
+  set(OMNISCI_VERSION_EXTRA "prod")
 else()
-  set(MAPD_VERSION_EXTRA "debug")
+  set(OMNISCI_VERSION_EXTRA "debug")
 endif()
-set(MAPD_VERSION_RAW "${MAPD_VERSION_MAJOR}.${MAPD_VERSION_MINOR}.${MAPD_VERSION_PATCH}.${MAPD_VERSION_EXTRA}")
-set(MAPD_VERSION_ODBC_MAJOR "4")
-set(MAPD_VERSION_ODBC_MINOR "0")
-set(MAPD_VERSION_ODBC_PATCH "000")
-set(MAPD_VERSION_ODBC_EXTRA "0000")
-set(MAPD_VERSION_ODBC_RAW "${MAPD_VERSION_ODBC_MAJOR}.${MAPD_VERSION_ODBC_MINOR}.${MAPD_VERSION_ODBC_PATCH}.${MAPD_VERSION_ODBC_EXTRA}")
-message(STATUS "Building  ${MAPD_VERSION_RAW} ${MAPD_VERSION_ODBC_RAW}")
+set(OMNISCI_VERSION_RAW "${OMNISCI_VERSION_MAJOR}.${OMNISCI_VERSION_MINOR}.${OMNISCI_VERSION_PATCH}.${OMNISCI_VERSION_EXTRA}")
+set(OMNISCI_VERSION_ODBC_MAJOR "4")
+set(OMNISCI_VERSION_ODBC_MINOR "1")
+set(OMNISCI_VERSION_ODBC_PATCH "000")
+set(OMNISCI_VERSION_ODBC_EXTRA "0000")
+set(OMNISCI_VERSION_ODBC_RAW "${OMNISCI_VERSION_ODBC_MAJOR}.${OMNISCI_VERSION_ODBC_MINOR}.${OMNISCI_VERSION_ODBC_PATCH}.${OMNISCI_VERSION_ODBC_EXTRA}")
+message(STATUS "Building  ${OMNISCI_VERSION_RAW} ${OMNISCI_VERSION_ODBC_RAW}")
 
 set(CMAKE_CXX_STANDARD 14)
 if(MSVC)
@@ -80,6 +80,7 @@ find_package(Simba REQUIRED)
 find_package(OpenSSL REQUIRED)
 include_directories(${OPENSSL_INCLUDE_DIR})
 if(MSVC)
+  add_definitions(-DNOMINMAX)
   file(TO_CMAKE_PATH $ENV{THRIFT_LIB_ROOT} THRIFT_ROOT)
   # A bit cheeky on windows, but FindTHRIFT will use LD_LIBRARY_PATH 
   set(ENV{LD_LIBRARY_PATH} ${THRIFT_ROOT}/${RELEASE_TYPE})
@@ -119,7 +120,7 @@ add_custom_command(
     ARGS -gen cpp -r -o ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}/../omnisci.thrift)
 list(APPEND ADDITIONAL_MAKE_CLEAN_FILES ${CMAKE_BINARY_DIR}/gen-cpp/)
 
-add_library(mapd_thrift
+add_library(omnisci_thrift
     ${CMAKE_BINARY_DIR}/gen-cpp/OmniSci.cpp
     ${CMAKE_BINARY_DIR}/gen-cpp/OmniSci.h
     ${CMAKE_BINARY_DIR}/gen-cpp/omnisci_constants.cpp
@@ -133,9 +134,9 @@ add_library(mapd_thrift
     ${CMAKE_BINARY_DIR}/gen-cpp/common_types.cpp
     ${CMAKE_BINARY_DIR}/gen-cpp/extension_functions_types.cpp)
 if(UNIX)
-  target_compile_options(mapd_thrift PRIVATE -fPIC)
+  target_compile_options(omnisci_thrift PRIVATE -fPIC)
 endif()
-target_link_libraries(mapd_thrift ${Thrift_LIBRARIES})
+target_link_libraries(omnisci_thrift ${Thrift_LIBRARIES})
 
 set(odbc_source_files
     utilities/utilities.cpp
@@ -144,7 +145,7 @@ set(odbc_source_files
     Core/ULDriver.cpp
     Core/ULEnvironment.cpp
     Core/ULStatement.cpp
-    Core/MapDPersistentClient.cpp
+    Core/PersistentClient.cpp
     DataEngine/metadata/ULCatalogOnlyMetadataSource.cpp
     DataEngine/metadata/ULColumnsMetadataSource.cpp
     DataEngine/metadata/ULSchemaOnlyMetadataSource.cpp
@@ -221,7 +222,7 @@ link_directories(${Boost_LIBRARY_DIRS})
 add_library(${ODBC_TARGET} SHARED ${odbc_source_files})
 
 set_property(TARGET ${ODBC_TARGET} PROPERTY POSITION_INDEPENDENT_CODE ON)
-target_link_libraries(${ODBC_TARGET} mapd_thrift ${SIMBA_WHOLE} ${Boost_LIBRARIES} ${WINDOW_CRYPTO_LIB})
+target_link_libraries(${ODBC_TARGET} omnisci_thrift ${SIMBA_WHOLE} ${Boost_LIBRARIES} ${WINDOW_CRYPTO_LIB})
 if (MSVC)
   target_link_libraries(${ODBC_TARGET} ${OPENSSL_CRYPTO_LIBRARY} ${OPENSSL_SSL_LIBRARY} ${Thrift_LIBRARIES})
 else()

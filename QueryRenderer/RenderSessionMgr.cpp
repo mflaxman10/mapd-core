@@ -154,7 +154,8 @@ void RenderSessionMgr::removeSessionId(const SessionId& session_id) {
     return;
   }
 
-  if (session_id == active_session_itr_->getSessionId()) {
+  if (active_session_itr_ != renderer_map_.end() &&
+      session_id == active_session_itr_->getSessionId()) {
     clearActiveRenderSession();
   }
 

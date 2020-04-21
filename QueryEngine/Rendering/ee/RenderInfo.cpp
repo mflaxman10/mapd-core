@@ -38,7 +38,10 @@ const Catalog_Namespace::SessionInfo& RenderInfo::getSessionInfo() const {
 #else
   CHECK(false);
   static const Catalog_Namespace::SessionInfo tmp(
-      nullptr, Catalog_Namespace::UserMetadata(), ExecutorDeviceType::CPU, "");
+      nullptr,
+      Catalog_Namespace::UserMetadata(-1, "", "", false, -1, false),
+      ExecutorDeviceType::CPU,
+      "");
   return tmp;
 #endif  // HAVE_RENDERING
 }

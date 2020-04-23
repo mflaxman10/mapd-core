@@ -24,7 +24,7 @@ class PseudoTSSLSocketFactory : public TSSLSocketFactory {
   /*
    * TSSLSocketFactory allows loading of certs via files.  To load
    * from an X509_STORE requires access to the its protect member
-   * ctx_ (std::shared_ptr<SSLContext>).  Make ctx_ protect seem to
+   * ctx_ (mapd::shared_ptr<SSLContext>).  Make ctx_ protect seem to
    * indicate that this is a valid thing to do.  Note TSSLSocketFactory's
    * destructor is virtual
    */
@@ -148,8 +148,8 @@ void PersistentClient::connect() {
 void PersistentClient::set_connection() {
   std::stringstream e_stream;
   try {
-    std::shared_ptr<TProtocol> protocol = m_thrift_client_connection->get_protocol();
-    m_mapd_client = std::shared_ptr<OmniSciClient>(new OmniSciClient(protocol));
+    mapd::shared_ptr<TProtocol> protocol = m_thrift_client_connection->get_protocol();
+    m_mapd_client = mapd::shared_ptr<OmniSciClient>(new OmniSciClient(protocol));
   } catch (TOmniSciException& e) {
     e_stream << "host[" << m_server << "] port [" << m_port << "]"
              << "Error Reason(" << e.what() << ")";

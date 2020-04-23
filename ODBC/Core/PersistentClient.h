@@ -56,12 +56,12 @@ class PersistentClient {
                                   const std::vector<TColumn>& cols);
 
   void get_license_claims(TLicenseInfo& license_info, const std::string& nonce);
-  std::shared_ptr<apache::thrift::transport::TTransport> m_transport;
-  std::shared_ptr<OmniSciClient> m_mapd_client;
+  mapd::shared_ptr<apache::thrift::transport::TTransport> m_transport;
+  mapd::shared_ptr<OmniSciClient> m_mapd_client;
 
  private:
   TSessionId m_sessionId;
-  std::shared_ptr<apache::thrift::protocol::TProtocol> m_protocol;
+  mapd::shared_ptr<apache::thrift::protocol::TProtocol> m_protocol;
   std::string m_user;
   std::string m_passwd;
   std::string m_dbname;
@@ -77,7 +77,7 @@ class PersistentClient {
   ILogger* m_log;
   void connect();
   void set_connection();
-  std::shared_ptr<ODBCThriftClientConnection> m_thrift_client_connection;
+  mapd::shared_ptr<ODBCThriftClientConnection> m_thrift_client_connection;
 };
 
 #endif

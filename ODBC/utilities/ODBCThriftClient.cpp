@@ -57,7 +57,7 @@ class InsecureAccessManager : public AccessManager {
 class ProxyTHttpClient : public THttpClient {
  public:
   // mimic and call the super constructors.
-  ProxyTHttpClient(std::shared_ptr<TTransport> transport,
+  ProxyTHttpClient(mapd::shared_ptr<TTransport> transport,
                    std::string host,
                    std::string path)
       : THttpClient(transport, host, path) {}
@@ -153,13 +153,13 @@ ODBCThriftClientConnection::ODBCThriftClientConnection(
     factory_->ciphers("ALL:!ADH:!LOW:!EXP:!MD5:@STRENGTH");
     if (skip_host_verify_) {
       factory_->access(
-          std::shared_ptr<InsecureAccessManager>(new InsecureAccessManager()));
+          mapd::shared_ptr<InsecureAccessManager>(new InsecureAccessManager()));
     }
   }
 }
 
-std::shared_ptr<TProtocol> ODBCThriftClientConnection::get_protocol() {
-  std::shared_ptr<apache::thrift::transport::TTransport> mytransport;
+mapd::shared_ptr<TProtocol> ODBCThriftClientConnection::get_protocol() {
+  mapd::shared_ptr<apache::thrift::transport::TTransport> mytransport;
   if (conn_type_ == ODBCThriftConnectionType::HTTP ||
       conn_type_ == ODBCThriftConnectionType::HTTPS) {
     mytransport = open_http_client_transport();
@@ -176,9 +176,9 @@ std::shared_ptr<TProtocol> ODBCThriftClientConnection::get_protocol() {
 
   if (conn_type_ == ODBCThriftConnectionType::HTTP ||
       conn_type_ == ODBCThriftConnectionType::HTTPS) {
-    return std::shared_ptr<TProtocol>(new TJSONProtocol(mytransport));
+    return mapd::shared_ptr<TProtocol>(new TJSONProtocol(mytransport));
   } else {
-    return std::shared_ptr<TProtocol>(new TBinaryProtocol(mytransport));
+    return mapd::shared_ptr<TProtocol>(new TBinaryProtocol(mytransport));
   }
 }
 
@@ -194,7 +194,7 @@ void ODBCThriftClientConnection::initialize_tssl_factory() {
   }
 }
 
-std::shared_ptr<TTransport> ODBCThriftClientConnection::open_buffered_client_transport(
+mapd::shared_ptr<TTransport> ODBCThriftClientConnection::open_buffered_client_transport(
     bool with_timeout,
     unsigned connect_timeout,
     unsigned recv_timeout,
@@ -216,15 +216,16 @@ std::shared_ptr<TTransport> ODBCThriftClientConnection::open_buffered_client_tra
   }
   if (skip_host_verify_) {
     factory_->authenticate(false);
-    factory_->access(std::shared_ptr<InsecureAccessManager>(new InsecureAccessManager()));
+    factory_->access(
+        mapd::shared_ptr<InsecureAccessManager>(new InsecureAccessManager()));
   }
-  std::shared_ptr<TSocket> secure_socket = factory_->createSocket(server_host_, port_);
+  mapd::shared_ptr<TSocket> secure_socket = factory_->createSocket(server_host_, port_);
   if (with_timeout) {
     secure_socket->setConnTimeout(connect_timeout);
     secure_socket->setRecvTimeout(recv_timeout);
     secure_socket->setSendTimeout(send_timeout);
   }
-  return std::shared_ptr<TTransport>(new TBufferedTransport(secure_socket));
+  return mapd::shared_ptr<TTransport>(new TBufferedTransport(secure_socket));
 }
 
 void check_default_certs(std::string& trust_cert_file) {
@@ -246,19 +247,19 @@ void check_default_certs(std::string& trust_cert_file) {
   }
 }
 
-std::shared_ptr<TTransport> ODBCThriftClientConnection::open_http_client_transport(
+mapd::shared_ptr<TTransport> ODBCThriftClientConnection::open_http_client_transport(
     bool with_timeout,
     unsigned connect_timeout,
     unsigned recv_timeout,
     unsigned send_timeout) {
   if (conn_type_ != ODBCThriftConnectionType::HTTPS) {
-    std::shared_ptr<TSocket> socket = mapd::make_shared<TSocket>(server_host_, port_);
+    mapd::shared_ptr<TSocket> socket = mapd::make_shared<TSocket>(server_host_, port_);
     if (with_timeout) {
       socket->setConnTimeout(connect_timeout);
       socket->setRecvTimeout(recv_timeout);
       socket->setSendTimeout(send_timeout);
     }
-    return std::shared_ptr<TTransport>(new ProxyTHttpClient(socket, server_host_, "/"));
+    return mapd::shared_ptr<TTransport>(new ProxyTHttpClient(socket, server_host_, "/"));
   }
 
   std::string trust_cert_file{ca_cert_name_};
@@ -267,20 +268,21 @@ std::shared_ptr<TTransport> ODBCThriftClientConnection::open_http_client_transpo
 
   if (skip_host_verify_) {
     factory_->authenticate(false);
-    factory_->access(std::shared_ptr<InsecureAccessManager>(new InsecureAccessManager()));
+    factory_->access(
+        mapd::shared_ptr<InsecureAccessManager>(new InsecureAccessManager()));
   }
   if (!using_X509_store_) {
     factory_->loadTrustedCertificates(trust_cert_file.c_str());
   }
-  std::shared_ptr<TSocket> secure_socket = factory_->createSocket(server_host_, port_);
+  mapd::shared_ptr<TSocket> secure_socket = factory_->createSocket(server_host_, port_);
   if (with_timeout) {
     secure_socket->setConnTimeout(connect_timeout);
     secure_socket->setRecvTimeout(recv_timeout);
     secure_socket->setSendTimeout(send_timeout);
   }
 
-  std::shared_ptr<TTransport> transport =
-      std::shared_ptr<TTransport>(new ProxyTHttpClient(secure_socket, server_host_, "/"));
+  mapd::shared_ptr<TTransport> transport = mapd::shared_ptr<TTransport>(
+      new ProxyTHttpClient(secure_socket, server_host_, "/"));
 
   return transport;
 }

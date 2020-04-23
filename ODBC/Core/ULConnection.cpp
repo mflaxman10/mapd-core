@@ -249,7 +249,7 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
   std::string ca =
       GetOptionalSettingOrDefault(UL_SERVER_CA_CERT_KEY, m_connectionSettingsMap, L"")
           .GetStringValue();
-  m_client.reset(new MapDPersistentClient(
+  m_client.reset(new PersistentClient(
       m_server, m_port, ca, allow_anonymous_server, protocol, m_log));
 #endif
 
@@ -282,7 +282,7 @@ void ULConnection::set_properties(const simba_string& version) {
   //
   //  From this point, m_uid gets used as a schema for catalog functions, but
   //  schemas are
-  //  not supported in MapD, only catalogs (databases), tables and columns.  Set
+  //  not supported, only catalogs (databases), tables and columns.  Set
   //  m_uid to
   //  an empty string so it doesn't get misused.
   //

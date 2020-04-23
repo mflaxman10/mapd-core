@@ -11,6 +11,7 @@
 #include "ULConnection.h"
 
 #include <boost/core/ignore_unused.hpp>
+#include <boost/numeric/conversion/cast.hpp>
 #include "BadColumnException.h"
 #include "DSITypeUtilities.h"
 #include "IColumn.h"

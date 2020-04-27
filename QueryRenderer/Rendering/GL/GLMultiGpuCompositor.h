@@ -135,8 +135,12 @@ class GLMultiGpuCompositor : public QueryRenderCompositorImpl {
   gfx::resource_ptr<gfx::Pipeline> compositor_pipeline_;
   gfx::resource_ptr<gfx::Pipeline> accumulator_pipeline_;
 
-  void createTextureArrays(uint32_t num_gpus, uint32_t num_accum_textures);
-  void destroyTextureArrays();
+  void createBaseTextureArrays(uint32_t num_gpus);
+  void createAccumTextureArrays(uint32_t num_accum_textures);
+
+  void destroyBaseTextureArrays();
+  void destroyAccumTextureArrays();
+
   void initMaterialResources();
   void initTransferContexts(const QueryRendererContext& render_context);
 

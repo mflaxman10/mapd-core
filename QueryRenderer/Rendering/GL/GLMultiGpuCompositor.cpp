@@ -47,11 +47,8 @@ GLMultiGpuCompositor::GLMultiGpuCompositor(const GlobalRenderContext& global_con
 GLMultiGpuCompositor::~GLMultiGpuCompositor() {
   // Transfer contexts must be destroyed before destroying the texture arrays
   // to ensure cuda graphics resources are disconnected first
-  rgba_transfer_ctx_ = nullptr;
-  id_transfer_ctx_ = nullptr;
-  accum_transfer_ctx_ = nullptr;
-  destroyTextureArrays();
   destroyPipelines();
+  purgeResourceCache();
 }
 
 const gfx::DeviceContext& GLMultiGpuCompositor::getDeviceContext() const {
@@ -63,7 +60,7 @@ QueryFramebuffer& GLMultiGpuCompositor::getFramebuffer() {
   return *framebuffer_;
 }
 
-void GLMultiGpuCompositor::destroyTextureArrays() {
+void GLMultiGpuCompositor::destroyBaseTextureArrays() {
   gpu_id_to_texture_array_index_map_.clear();
   gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_);
 
@@ -83,6 +80,10 @@ void GLMultiGpuCompositor::destroyTextureArrays() {
   if (id2_texture_array_) {
     resource_mgr.destroyTexture2dArray(std::move(id2_texture_array_));
   }
+}
+
+void GLMultiGpuCompositor::destroyAccumTextureArrays() {
+  auto& resource_mgr = comp_device_ctx_.getResourceManager();
 
   if (accumulation_texture_array_) {
     resource_mgr.destroyTexture2dArray(std::move(accumulation_texture_array_));
@@ -106,65 +107,60 @@ void GLMultiGpuCompositor::prepareRenderTargets(
     }
   }
 
-  // Check if we need to grow the accumulation texture arrays
-  auto required_accum_textures = render_context.getNumRequiredAccumulatorTextures();
-  auto current_accum_textures =
-      accumulation_texture_array_ ? accumulation_texture_array_->getDepth() : size_t(0);
-  bool did_accum_texture_count_change = current_accum_textures < required_accum_textures;
-
   // Check for render target size change
   bool did_render_target_size_change = (width_ != width) || (height_ != height);
 
-  // TODO(scb): Accumulation resource management is currently integrated with
-  // non-accumulation resource management. Since accumulation texture counts change
-  // more frequently than other resources it would be more efficient to handle them
-  // independent of the base rgba and id resources
-  if (did_used_gpus_change || (did_render_target_size_change) ||
-      did_accum_texture_count_change) {
-    rgba_transfer_ctx_ = nullptr;
-    id_transfer_ctx_ = nullptr;
-    accum_transfer_ctx_ = nullptr;
+  // Purge everything for major structural changes
+  if (did_used_gpus_change || did_render_target_size_change) {
+    purgeResourceCache();
 
     registered_gpus_ = used_gpus;
-    size_t num_gpus = registered_gpus_.size();
+    auto num_gpus = registered_gpus_.size();
 
     width_ = width;
     height_ = height;
 
-    destroyTextureArrays();
-
     if (num_gpus > 1) {
-      createTextureArrays(num_gpus, render_context.getNumRequiredAccumulatorTextures());
-
+      createBaseTextureArrays(num_gpus);
       framebuffer_->resize(width, height);
-      for (auto& rgba_texture_array : rgba_texture_arrays_) {
-        rgba_texture_array->resize(width, height);
-      }
-      if (id1A_texture_array_) {
-        id1A_texture_array_->resize(width, height);
-      }
-      if (id1B_texture_array_) {
-        id1B_texture_array_->resize(width, height);
-      }
-      if (id2_texture_array_) {
-        id2_texture_array_->resize(width, height);
-      }
-      initTransferContexts(render_context);
     }
   }
+
+  // Check if the required number accumulation textures has changed
+  auto current_num_accum_textures =
+      accumulation_texture_array_ ? accumulation_texture_array_->getDepth() : size_t(0);
+  auto required_num_accum_textures = render_context.getNumRequiredAccumulatorTextures();
+
+  // Prepare for accumulation
+  auto num_gpus = registered_gpus_.size();
+  if ((num_gpus > 1) && (required_num_accum_textures != current_num_accum_textures)) {
+    // ensure any current resources are destroyed
+    accum_transfer_ctx_ = nullptr;
+    destroyAccumTextureArrays();
+    createAccumTextureArrays(required_num_accum_textures);
+  }
+
   // fill bitmap
-  used_texture_array_bitmap_ = 0u;
-  for (auto id : used_gpus) {
-    used_texture_array_bitmap_ =
-        used_texture_array_bitmap_ | (1u << gpu_id_to_texture_array_index_map_[id]);
+  if (num_gpus > 1) {
+    used_texture_array_bitmap_ = 0u;
+    for (auto id : used_gpus) {
+      used_texture_array_bitmap_ =
+          used_texture_array_bitmap_ | (1u << gpu_id_to_texture_array_index_map_[id]);
+    }
+    initTransferContexts(render_context);
   }
 }
 
 void GLMultiGpuCompositor::purgeResourceCache() {
   registered_gpus_.clear();
+  // destroy transfer contexts prior to destroying texture arrays
+  // so cuda resources are disconnected
   rgba_transfer_ctx_ = nullptr;
   id_transfer_ctx_ = nullptr;
   accum_transfer_ctx_ = nullptr;
+
+  destroyBaseTextureArrays();
+  destroyAccumTextureArrays();
 }
 
 static constexpr std::array<FboAttachment, 3> id_attachment_types = {FboAttachment::ID1A,
@@ -175,7 +171,8 @@ void GLMultiGpuCompositor::initTransferContexts(
   bool init_rgba_context = rgba_transfer_ctx_ == nullptr;
   bool init_id_context = render_context.doHitTest() && (id_transfer_ctx_ == nullptr);
   bool init_accum_context = (render_context.getNumRequiredAccumulatorTextures() > 0) &&
-                            (accum_transfer_ctx_ == nullptr);
+                            accum_transfer_ctx_ == nullptr;
+
   // Set destination texture arrays
   if (init_rgba_context) {
     rgba_transfer_ctx_ =
@@ -249,8 +246,7 @@ gfx::Texture2dArray* GLMultiGpuCompositor::getAccumulationTextureArrayPtr() {
   return accumulation_texture_array_.get();
 }
 
-void GLMultiGpuCompositor::createTextureArrays(uint32_t num_gpus,
-                                               uint32_t num_accum_textures) {
+void GLMultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
   gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_);
 
   rgba_texture_arrays_.resize(num_samples_);
@@ -289,6 +285,12 @@ void GLMultiGpuCompositor::createTextureArrays(uint32_t num_gpus,
         gfx::PixelFormat::kR32I,
         1);
   }
+}
+
+void GLMultiGpuCompositor::createAccumTextureArrays(uint32_t num_accum_textures) {
+  gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_);
+  auto& resource_mgr = comp_device_ctx_.getResourceManager();
+
   if (num_accum_textures > 0) {
     accumulation_texture_array_ = resource_mgr.createTexture2dArray(
         ResourceTrackingString("GLQueryRenderCompositor Accum"),

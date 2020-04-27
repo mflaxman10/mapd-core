@@ -855,7 +855,7 @@ void BaseMark::_insertAccumulationShaderCode(ShaderBuilder& fragBuilder) {
     auto accum_render = scale_ptr->getAccumRender();
     CHECK(accum_render);
     fragBuilder.replaceFunctionDefinition(
-        "getFragColor", accum_render->get1stPassFragSrc(fragBuilder), true);
+        "getFragColor", accum_render->get1stPassFragSource(fragBuilder), true);
   }
 }
 

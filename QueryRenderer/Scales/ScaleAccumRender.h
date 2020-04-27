@@ -1,6 +1,7 @@
 #pragma once
 
 #include <rapidjson/document.h>
+#include <boost/noncopyable.hpp>
 
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/PerGpuData.h"
@@ -13,25 +14,27 @@ namespace QueryRenderer {
 struct RenderAccumStats;
 class QueryFramebuffer;
 
-class ScaleAccumRender {
+class ScaleAccumRender : boost::noncopyable {
  public:
-  static const uint32_t maxTextures;
+  static const uint32_t max_textures;
 
-  explicit ScaleAccumRender(BaseScale& prnt, QueryRendererContext& ctx);
+  explicit ScaleAccumRender(BaseScale& parent_scale,
+                            QueryRendererContext& render_context);
+  ScaleAccumRender() = delete;
   ~ScaleAccumRender();
 
-  AccumulatorType getType() const { return _type; }
+  AccumulatorType getType() const { return accumulator_type_; }
   bool supportsDomainCoercion() const;
   bool supportsCustomNullValue() const;
 
-  static uint32_t convertNumTexturesToNumVals(const uint32_t numAccumTxts,
-                                              const AccumulatorType accumType);
+  static uint32_t convertNumTexturesToNumVals(const uint32_t num_textures,
+                                              const AccumulatorType accum_type);
 
   // Percent accumulation
-  void bindPercentUniforms(GfxDriver::Material& material,
-                           const std::string& extraSuffix,
-                           const AnyDataType* pctCatValPtr,
-                           const AnyDataType* pctMarginValPtr);
+  void bindPercentUniforms(gfx::Material& material,
+                           const std::string& extra_suffix,
+                           const AnyDataType* pct_cat_val_ptr,
+                           const AnyDataType* pct_margin_val_ptr);
   //
   // parsing
   //
@@ -41,19 +44,19 @@ class ScaleAccumRender {
   void postScaleUpdateFromJSONObj(const bool scale_props_changed);
 
   // validity
-  bool hasTypeChanged() const { return _typeChanged; }
-  bool hasNumTexturesChanged() const { return _numTexturesChanged; }
-  bool hasPctAccumChanged() const { return _pctAccumChanged; }
+  bool hasTypeChanged() const { return type_changed_; }
+  bool hasNumTexturesChanged() const { return num_textures_changed_; }
+  bool hasPctAccumChanged() const { return pct_accum_changed_; }
   void resetChangedFlags();
 
   // Serialization
   void toJSON(rapidjson::Value& obj, rapidjson::Document::AllocatorType& allocator) const;
 
   // uniforms
-  void bindUniforms(GfxDriver::Material& material,
-                    const std::string& extraSuffix,
-                    const AnyDataType* pctCatValPtr,
-                    const AnyDataType* pctMarginValPtr);
+  void bindUniforms(gfx::Material& material,
+                    const std::string& extra_suffix,
+                    const AnyDataType* pct_cat_val_ptr,
+                    const AnyDataType* pct_margin_val_ptr);
 
   //
   // Shaders
@@ -62,28 +65,28 @@ class ScaleAccumRender {
   // returns either an empty string or the name of an alternate template to use
   std::string getScaleShaderTemplateOverride() const;
   ScaleShaderUpdateFlags updateScaleShaderBuilder(
-      const BaseScaleRef* scaleRef,
-      ::GfxDriver::ShaderManager::Builder& builder) const;
-  std::string get1stPassFragSrc(::GfxDriver::ShaderManager::Builder& builder);
+      const BaseScaleRef* scale_ref,
+      gfx::ShaderManager::Builder& builder) const;
+  std::string get1stPassFragSource(gfx::ShaderManager::Builder& builder);
 
-  void bindScaleSubroutines(::GfxDriver::ShaderManager::Builder& builder);
+  void bindScaleSubroutines(gfx::ShaderManager::Builder& builder);
 
   // rendering
-  void preRender(const GpuId& gpuId);
-  void postRender(const GpuId& gpuId);
-  void render(const GfxDriver::DeviceContext& deviceContext,
-              QueryFramebuffer& boundQueryFramebuffer,
-              const GfxDriver::Texture2dArray* compTxArrayPtr = nullptr);
+  void preRender(const GpuId& gpu_id);
+  void postRender(const GpuId& gpu_id);
+  void render(const gfx::DeviceContext& device_context,
+              QueryFramebuffer& framebuffer,
+              const gfx::Texture2dArray* comp_texture_array = nullptr);
 
   // textures
-  void initGpuResources(QueryRendererContext& ctx, bool initializing);
-  const std::vector<::GfxDriver::Texture2d*>& getTextureArrayRef(const GpuId& gpuId);
+  void initGpuResources(QueryRendererContext& render_context, bool is_initializing);
+  const std::vector<gfx::Texture2d*>& getTextureArrayRef(const GpuId& gpu_id);
   uint32_t getNumTextures();
 
   //
   // Percent Accumulation
   //
-  ::GfxDriver::TypeGLSLShPtr getPercentTypeGLSL() const;
+  gfx::TypeGLSLShPtr getPercentTypeGLSL() const;
   const AnyDataType* getPercentCategoryVal() const;
   const AnyDataType* getPercentMargin() const;
 
@@ -91,73 +94,64 @@ class ScaleAccumRender {
   // FIXME(scb) - verify output is useful
   std::string toString() const;
 
-  // no default ctor, no copy
-  ScaleAccumRender() = delete;
-  ScaleAccumRender(const ScaleAccumRender&) = delete;
-  ScaleAccumRender& operator=(const ScaleAccumRender&) = delete;
-
  private:
-  BaseScale& _prntScale;
-  AccumulatorType _type;
-  QueryRendererContext& _ctx;
+  BaseScale& parent_scale_;
+  AccumulatorType accumulator_type_;
+  QueryRendererContext& render_context_;
 
-  bool _typeChanged;
-  bool _scalePropsChanged;
+  bool type_changed_;
+  bool scale_props_changed_;
 
   class PerGpuData;
   using PerGpuDataMap = std::map<GpuId, PerGpuData>;
 
-  PerGpuDataMap _perGpuData;
+  PerGpuDataMap per_gpu_data_map_;
 
-  uint32_t _numVals;
-  uint32_t _numTextures;
-  bool _numValsChanged;
-  bool _numTexturesChanged;
+  uint32_t num_values_;
+  uint32_t num_textures_;
+  bool num_values_changed_;
+  bool num_textures_changed_;
 
   // dirty flag for the accum 2nd pass shader
-  bool _shaderDirty;
+  bool is_shader_dirty_;
 
   // changed flags that affect the accum 2nd pass shader
-  void _setTypeChanged() {
-    _shaderDirty = true;
-    _typeChanged = true;
+  void setTypeChanged() {
+    is_shader_dirty_ = true;
+    type_changed_ = true;
   }
-  void _setScalePropsChanged() {
-    _shaderDirty = true;
-    _scalePropsChanged = true;
+  void setScalePropsChanged() {
+    is_shader_dirty_ = true;
+    scale_props_changed_ = true;
   }
-  void _setNumValsChanged() {
-    _shaderDirty = true;
-    _numValsChanged = true;
+  void setNumValsChanged() {
+    is_shader_dirty_ = true;
+    num_values_changed_ = true;
   }
-  void _setFindDensityExtentsChanged() { _shaderDirty = true; }
+  void setFindDensityExtentsChanged() { is_shader_dirty_ = true; }
 
-  uint8_t _numMinStdDev;
-  uint32_t _minDensity;
-  bool _findMinDensity;
+  uint8_t num_min_std_dev_;
+  uint32_t min_density_;
+  bool do_find_min_density_;
 
-  uint8_t _numMaxStdDev;
-  uint32_t _maxDensity;
-  bool _findMaxDensity;
-  bool _findStdDev;
-  std::unique_ptr<RenderAccumStats> _accumStats;
+  uint8_t num_max_std_dev_;
+  uint32_t max_density_;
+  bool do_find_max_density_;
+  bool do_find_std_dev_;
+  std::unique_ptr<RenderAccumStats> accum_stats_;
 
-  std::unique_ptr<AnyDataType> _pctCatValPtr;
-  std::unique_ptr<AnyDataType> _pctMarginValPtr;
-  bool _pctAccumChanged;
-
-  // Subroutine maps for non-spirv mode
-  GfxDriver::SubroutineMap _subroutineMap_Single;
-  GfxDriver::SubroutineMap _subroutineMap_Multi;
+  std::unique_ptr<AnyDataType> pct_cat_val_ptr_;
+  std::unique_ptr<AnyDataType> pct_margin_val_ptr_;
+  bool pct_accum_changed_;
 
   // using this bool to determine whether the gpu resources for an accumulator
   // scale were just built in the current render configuration update.
-  // _initGpuResources() can be called from 2 locations, in BaseScaleRef and
+  // initGpuResources() can be called from 2 locations, in BaseScaleRef and
   // QueryRendererContext classes. The former builds the gpu resources because
   // we know at that point whether a scale is used by a mark or not - we don't
   // want to build the resources if the scale isn't used by a mark anywhere.
   // QueryRendererContext updates the gpu resources (rebuilds shaders or
-  // resizes). _justBuilt is a flag used solely for saying whether the
+  // resizes). just_built_ is a flag used solely for saying whether the
   // resources were build in the same update loop to prevent possible
   // duplication of effort.
 
@@ -168,32 +162,34 @@ class ScaleAccumRender {
   // functions, but I would wrap these in a light interface class and store that
   // instead of a tuple of function pointers (easier to add debugging, reflection,
   // etc. stuff to an interface struct/class)
-  bool _justBuilt;
+  bool just_built_;
 
-  void _clearResources();
+  void clearResources();
 
-  RenderAccumStats _runExtentsPass(const GfxDriver::DeviceContext& device_context,
-                                   const AccumExtentsMaterials& materials,
-                                   GfxDriver::Texture2d* extentTx,
-                                   const GfxDriver::Texture2d* tx,
-                                   const GfxDriver::Texture2dArray* txArray,
-                                   bool calcStdDev);
+  RenderAccumStats runExtentsPass(const gfx::DeviceContext& device_context,
+                                  const AccumExtentsMaterials& materials,
+                                  gfx::Texture2d* extent_texture,
+                                  const gfx::Texture2d* texture,
+                                  const gfx::Texture2dArray* texture_array,
+                                  bool do_calc_std_dev);
 
-  std::string _getSubroutineName() const;
+  std::string getSubroutineName() const;
 
   // Build the full-screen shader that will gather the results from the
   // first accumulation pass and generate a final color mapped image
-  // numTextures is per-gpu, tex-arrays are for multi-gpu or distributed compositors
-  using ShaderBuilderPair = std::pair<GfxDriver::ShaderManager::BuilderShPtrVector,
-                                      GfxDriver::ShaderManager::BuilderShPtrVector>;
-  ShaderBuilderPair _get2ndPassShaderBuilders(uint32_t numTextures);
+  // num_textures is per-gpu, tex-arrays are for multi-gpu or distributed compositors
+  using ShaderBuilderPair = std::pair<gfx::ShaderManager::BuilderShPtrVector,
+                                      gfx::ShaderManager::BuilderShPtrVector>;
+  ShaderBuilderPair get2ndPassShaderBuilders(uint32_t num_textures);
 
-  void _buildSubroutineBindings(GfxDriver::ShaderManager::Builder& builder);
+  void buildSubroutineBindings(gfx::ShaderManager::Builder& builder);
 
-  std::string _getPercentCategoryUniformName() const;
-  std::string _getPercentMarginUniformName() const;
+  std::string getPercentCategoryUniformName() const;
+  std::string getPercentMarginUniformName() const;
 
-  void _setNumVals(const uint32_t numVals);
+  void setNumVals(const uint32_t num_vals);
+
+  PerGpuData& getGpuData(GpuId gpu_id);
 };
 
 }  // namespace QueryRenderer

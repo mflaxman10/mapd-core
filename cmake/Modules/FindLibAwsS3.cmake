@@ -131,7 +131,7 @@ find_path(LibAwsS3_INCLUDE_DIR
 
 # Set standard CMake FindPackage variables if found.
 set(LibAwsS3_SUPPORT_LIBRARIES ${LibCurl_LIBRARY} ${OPENSSL_LIBRARIES})
-set(LibAwsS3_LIBRARIES ${LibAwsS3_LIBRARIES} ${LibAwsS3_LIBRARY} ${libAwsCore_LIBRARY} ${libAwsCCommon_LIBRARY} ${libAwsCEventStream_LIBRARY} ${libAwsChecksums_LIBRARY} ${LibAwsS3_SUPPORT_LIBRARIES})
+set(LibAwsS3_LIBRARIES ${LibAwsS3_LIBRARIES} ${LibAwsS3_LIBRARY} ${libAwsCore_LIBRARY} ${libAwsCEventStream_LIBRARY} ${libAwsCCommon_LIBRARY} ${libAwsChecksums_LIBRARY} ${LibAwsS3_SUPPORT_LIBRARIES})
 set(LibAwsS3_INCLUDE_DIRS ${LibAwsS3_INCLUDE_DIR})
 set(LibAwsS3_LIBRARY_DIRS ${LibAwsS3_LIBRARY_DIR})
 

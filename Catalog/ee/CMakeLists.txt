@@ -1,5 +1,5 @@
 add_library(PkiServer PkiServer.cpp PkiServer.h)
-target_link_libraries(PkiServer)
+target_link_libraries(PkiServer ${OPENSSL_LIBRARIES})
 
 add_library(LdapServer LdapServer.cpp LdapServer.h)
 find_library(LDAP_LIBRARIES NAMES ldap)

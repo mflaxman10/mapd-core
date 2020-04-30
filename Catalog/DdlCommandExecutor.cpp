@@ -79,6 +79,12 @@ void DdlCommandExecutor::execute(TQueryResult& _return) {
     CreateForeignTableCommand{payload, session_ptr_}.execute(_return);
   } else if (ddl_command == "DROP_FOREIGN_TABLE") {
     DropForeignTableCommand{payload, session_ptr_}.execute(_return);
+#ifdef MAPD_EDITION_EE
+  } else if (ddl_command == "CREATE_USER_MAPPING") {
+    CreateUserMappingCommand{payload, session_ptr_}.execute(_return);
+  } else if (ddl_command == "DROP_USER_MAPPING") {
+    DropUserMappingCommand{payload, session_ptr_}.execute(_return);
+#endif  // MAPD_EDITION_EE
   } else if (ddl_command == "SHOW_TABLES") {
     ShowTablesCommand{payload, session_ptr_}.execute(_return);
   } else if (ddl_command == "SHOW_DATABASES") {
@@ -744,3 +750,94 @@ void RefreshForeignTablesCommand::execute(TQueryResult& _return) {
   }
   throw std::runtime_error("REFRESH FOREIGN TABLES is not yet implemented");
 }
+
+#ifdef MAPD_EDITION_EE
+CreateUserMappingCommand::CreateUserMappingCommand(
+    const rapidjson::Value& ddl_payload,
+    std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr)
+    : UserMappingDdlCommand(ddl_payload, session_ptr) {
+  CHECK(ddl_payload.HasMember("serverName"));
+  CHECK(ddl_payload["serverName"].IsString());
+  CHECK(ddl_payload.HasMember("user"));
+  CHECK(ddl_payload["user"].IsString());
+  CHECK(ddl_payload.HasMember("options"));
+  CHECK(ddl_payload["options"].IsObject());
+  CHECK(ddl_payload.HasMember("ifNotExists"));
+  CHECK(ddl_payload["ifNotExists"].IsBool());
+}
+
+void CreateUserMappingCommand::execute(TQueryResult& _return) {
+  auto user_mapping = std::make_unique<foreign_storage::UserMapping>();
+  user_mapping->foreign_server_id = getForeignServer()->id;
+
+  const auto& [user_id, user_mapping_type] = getUserIdAndUserMappingType();
+  user_mapping->user_id = user_id;
+  user_mapping->type = user_mapping_type;
+
+  // TODO: validate and encrypt user mapping options
+  session_ptr_->getCatalog().createUserMapping(std::move(user_mapping),
+                                               ddl_payload_["ifNotExists"].GetBool());
+}
+
+DropUserMappingCommand::DropUserMappingCommand(
+    const rapidjson::Value& ddl_payload,
+    std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr)
+    : UserMappingDdlCommand(ddl_payload, session_ptr) {
+  CHECK(ddl_payload.HasMember("serverName"));
+  CHECK(ddl_payload["serverName"].IsString());
+  CHECK(ddl_payload.HasMember("user"));
+  CHECK(ddl_payload["user"].IsString());
+  CHECK(ddl_payload.HasMember("ifExists"));
+  CHECK(ddl_payload["ifExists"].IsBool());
+}
+
+void DropUserMappingCommand::execute(TQueryResult& _return) {
+  auto foreign_server = getForeignServer();
+  auto user_id = getUserIdAndUserMappingType().first;
+  session_ptr_->getCatalog().dropUserMapping(
+      user_id, foreign_server->id, ddl_payload_["ifExists"].GetBool());
+}
+
+const foreign_storage::ForeignServer* UserMappingDdlCommand::getForeignServer() {
+  std::string server_name = ddl_payload_["serverName"].GetString();
+  auto foreign_server = session_ptr_->getCatalog().getForeignServer(server_name);
+  if (!foreign_server) {
+    throw std::runtime_error{"Foreign server with name \"" + server_name +
+                             "\" does not exist."};
+  }
+  return foreign_server;
+}
+
+std::pair<int32_t, std::string> UserMappingDdlCommand::getUserIdAndUserMappingType() {
+  std::string user = ddl_payload_["user"].GetString();
+  const auto& current_user = session_ptr_->get_currentUser();
+  int32_t user_id;
+  std::string user_mapping_type;
+  if (boost::iequals(user, "CURRENT_USER")) {
+    user_id = current_user.userId;
+    user_mapping_type = foreign_storage::UserMappingType::USER;
+  } else if (boost::iequals(user, "PUBLIC")) {
+    if (!current_user.isSuper) {
+      throw std::runtime_error{
+          "Public user mappings can only be created or dropped by admins or super "
+          "users."};
+    }
+    user_id = OMNISCI_ROOT_USER_ID;
+    user_mapping_type = foreign_storage::UserMappingType::PUBLIC;
+  } else {
+    if (!current_user.isSuper) {
+      throw std::runtime_error{
+          "User mappings for other users can only be created or dropped by admins or "
+          "super users."};
+    }
+    Catalog_Namespace::UserMetadata user_metadata{};
+    if (!Catalog_Namespace::SysCatalog::instance().getMetadataForUser(user,
+                                                                      user_metadata)) {
+      throw std::runtime_error{"User with name \"" + user + "\" does not exist."};
+    }
+    user_id = user_metadata.userId;
+    user_mapping_type = foreign_storage::UserMappingType::USER;
+  }
+  return {user_id, user_mapping_type};
+}
+#endif  // MAPD_EDITION_EE

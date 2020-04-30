@@ -252,6 +252,24 @@ class Catalog final {
                               bool dump_defaults = false) const;
 
   /**
+   * Gets the DDL statement used to create a foreign table schema.
+   *
+   * @param if_not_exists - flag that indicates whether or not to include
+   * the "IF NOT EXISTS" phrase in the DDL statement
+   * @return string containing DDL statement
+   */
+  static const std::string getForeignTableSchema(bool if_not_exists = false);
+
+  /**
+   * Gets the DDL statement used to create a foreign server schema.
+   *
+   * @param if_not_exists - flag that indicates whether or not to include
+   * the "IF NOT EXISTS" phrase in the DDL statement
+   * @return string containing DDL statement
+   */
+  static const std::string getForeignServerSchema(bool if_not_exists = false);
+
+  /**
    * Creates a new foreign server DB object.
    *
    * @param foreign_server - unique pointer to struct containing foreign server details
@@ -274,15 +292,15 @@ class Catalog final {
       const std::string& server_name) const;
 
   /**
-   * Gets a pointer to a struct containing foreign server details.
-   * Skip in-memory cache of foreign server struct when attempting to fetch foreign server
-   * details. This is mainly used for testing.
+   * Gets a pointer to a struct containing foreign server details fetched from storage.
+   * This is mainly used for testing when asserting that expected catalog data is
+   * persisted.
    *
    * @param server_name - Name of foreign server whose details will be fetched
    * @return pointer to a struct containing foreign server details. nullptr is returned if
    * no foreign server exists with the given name
    */
-  const foreign_storage::ForeignServer* getForeignServerSkipCache(
+  const std::unique_ptr<const foreign_storage::ForeignServer> getForeignServerFromStorage(
       const std::string& server_name);
 
   /**
@@ -323,6 +341,78 @@ class Catalog final {
    * @param server_name - Name of foreign server that will be deleted
    */
   void dropForeignServer(const std::string& server_name);
+
+#ifdef MAPD_EDITION_EE
+  /**
+   * Gets the DDL statement used to create a user mapping schema.
+   *
+   * @param if_not_exists - flag that indicates whether or not to include
+   * the "IF NOT EXISTS" phrase in the DDL statement
+   * @return string containing DDL statement
+   */
+  static const std::string getUserMappingSchema(bool if_not_exists = false);
+
+  /**
+   * Creates a new user mapping.
+   *
+   * @param user_mapping - unique pointer to struct containing user mapping details
+   * @param if_not_exists - flag indicating whether or not an attempt to create a new
+   * user mapping should occur if a user mapping with the same user id and foreign server
+   * id already exists. An exception is thrown if this flag is set to "false" and an
+   * attempt is made to create a pre-existing user mapping
+   */
+  void createUserMapping(std::unique_ptr<foreign_storage::UserMapping> user_mapping,
+                         bool if_not_exists);
+
+  /**
+   * Gets a pointer to a struct containing user mapping details.
+   *
+   * @param user_id - id of mapped user
+   * @param foreign_server_id - id of mapped foreign server
+   * @return pointer to a struct containing user mapping details. nullptr is returned if
+   * no user mapping exists for the given user id and foreign server id and no public
+   * user mapping exists for the given foreign server id
+   */
+  const foreign_storage::UserMapping* getUserMapping(
+      const int32_t user_id,
+      const int32_t foreign_server_id) const;
+
+  /**
+   * Gets a pointer to a struct containing user mapping details fetched from storage.
+   * This is mainly used for testing when asserting that expected catalog data is
+   * persisted.
+   *
+   * @param user_id - id of mapped user
+   * @param foreign_server_id - id of mapped foreign server
+   * @return pointer to a struct containing user mapping details. nullptr is returned if
+   * no user mapping exists for the given user id and foreign server id and no public
+   * user mapping exists for the given foreign server id
+   */
+  const std::unique_ptr<const foreign_storage::UserMapping> getUserMappingFromStorage(
+      const int32_t user_id,
+      const int32_t foreign_server_id);
+
+  /**
+   * Drops/deletes a user mapping.
+   *
+   * @param user_id - id of mapped user
+   * @param foreign_server_id - id of mapped foreign server
+   * @param if_exists - flag indicating whether or not an attempt to drop a user mapping
+   * should occur if a user mapping with the same user id and foreign server id does not
+   * exist. An exception is thrown if this flag is set to "false" and an attempt is
+   * made to drop a nonexistent user mapping
+   */
+  void dropUserMapping(const int32_t user_id,
+                       const int32_t foreign_server_id,
+                       const bool if_exists);
+
+  /**
+   * Drops/deletes all user mappings for the given user id.
+   *
+   * @param user_id - id of mapped user
+   */
+  void dropAllUserMappingsForUser(const int32_t user_id);
+#endif  // MAPD_EDITION_EE
 
   /**
    * Performs a query on all foreign servers accessible to user with optional filter,
@@ -438,6 +528,9 @@ class Catalog final {
   LinkDescriptorMapById linkDescriptorMapById_;
   ForeignServerMap foreignServerMap_;
   ForeignServerMapById foreignServerMapById_;
+#ifdef MAPD_EDITION_EE
+  UserMappingMap userMappingMap_;
+#endif  // MAPD_EDITION_EE
 
   SqliteConnector sqliteConnector_;
   DBMetadata currentDB_;
@@ -471,6 +564,10 @@ class Catalog final {
                               const std::vector<std::string>& target_paths,
                               const std::string& name_prefix) const;
   void buildForeignServerMap();
+#ifdef MAPD_EDITION_EE
+  void buildUserMappingMap();
+  void dropAllUserMappingsForServer(const int32_t foreign_server_id);
+#endif  // MAPD_EDITION_EE
   void addForeignTableDetails();
 
   void setForeignServerProperty(const std::string& server_name,

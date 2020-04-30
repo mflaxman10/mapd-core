@@ -609,22 +609,12 @@ void Catalog::createFsiSchemasAndDefaultServers() {
   cat_sqlite_lock sqlite_lock(this);
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
-    sqliteConnector_.query(
-        "CREATE TABLE IF NOT EXISTS omnisci_foreign_servers("
-        "id integer primary key, "
-        "name text unique, "
-        "data_wrapper_type text, "
-        "owner_user_id integer, "
-        "creation_time integer, "
-        "options text)");
+    sqliteConnector_.query(getForeignServerSchema(true));
     createDefaultServersIfNotExists();
-    sqliteConnector_.query(
-        "CREATE TABLE IF NOT EXISTS omnisci_foreign_tables("
-        "table_id integer unique, "
-        "server_id integer, "
-        "options text, "
-        "FOREIGN KEY(table_id) REFERENCES mapd_tables(tableid), "
-        "FOREIGN KEY(server_id) REFERENCES omnisci_foreign_servers(id))");
+    sqliteConnector_.query(getForeignTableSchema(true));
+#ifdef MAPD_EDITION_EE
+    sqliteConnector_.query(getUserMappingSchema(true));
+#endif  // MAPD_EDITION_EE
   } catch (std::exception& e) {
     sqliteConnector_.query("ROLLBACK TRANSACTION");
     throw;
@@ -640,7 +630,8 @@ void Catalog::dropFsiSchemasAndTables() {
     try {
       sqliteConnector_.query(
           "SELECT name FROM sqlite_master WHERE type='table' AND "
-          "name IN ('omnisci_foreign_servers', 'omnisci_foreign_tables')");
+          "name IN ('omnisci_foreign_servers', 'omnisci_foreign_tables', "
+          "'omnisci_user_mappings')");
       if (sqliteConnector_.getNumRows() > 0) {
         sqliteConnector_.query(
             "SELECT tableid, name, isview, storage_type FROM mapd_tables "
@@ -665,6 +656,9 @@ void Catalog::dropFsiSchemasAndTables() {
 
         sqliteConnector_.query("DROP TABLE omnisci_foreign_tables");
         sqliteConnector_.query("DROP TABLE omnisci_foreign_servers");
+#ifdef MAPD_EDITION_EE
+        sqliteConnector_.query("DROP TABLE omnisci_user_mappings");
+#endif  // MAPD_EDITION_EE
       }
     } catch (std::exception& e) {
       sqliteConnector_.query("ROLLBACK TRANSACTION");
@@ -679,6 +673,20 @@ void Catalog::dropFsiSchemasAndTables() {
     tableDescriptorMap_.erase(to_upper(foreign_table.tableName));
     tableDescriptorMapById_.erase(foreign_table.tableId);
   }
+}
+
+const std::string Catalog::getForeignServerSchema(bool if_not_exists) {
+  return "CREATE TABLE " + (if_not_exists ? std::string{"IF NOT EXISTS "} : "") +
+         "omnisci_foreign_servers(id integer primary key, name text unique, " +
+         "data_wrapper_type text, owner_user_id integer, creation_time integer, " +
+         "options text)";
+}
+
+const std::string Catalog::getForeignTableSchema(bool if_not_exists) {
+  return "CREATE TABLE " + (if_not_exists ? std::string{"IF NOT EXISTS "} : "") +
+         "omnisci_foreign_tables(table_id integer unique, server_id integer, " +
+         "options text, FOREIGN KEY(table_id) REFERENCES mapd_tables(tableid), " +
+         "FOREIGN KEY(server_id) REFERENCES omnisci_foreign_servers(id))";
 }
 
 void Catalog::recordOwnershipOfObjectsInObjectPermissions() {
@@ -1001,6 +1009,9 @@ void Catalog::buildMaps() {
 
   if (g_enable_fsi) {
     buildForeignServerMap();
+#ifdef MAPD_EDITION_EE
+    buildUserMappingMap();
+#endif  // MAPD_EDITION_EE
     addForeignTableDetails();
   }
 
@@ -2417,7 +2428,7 @@ void Catalog::createForeignServerNoLocks(
         "SELECT id from omnisci_foreign_servers where name = ?",
         std::vector<std::string>{foreign_server->name});
     CHECK_EQ(sqliteConnector_.getNumRows(), size_t(1));
-    foreign_server->id = sqliteConnector_.getData<int>(0, 0);
+    foreign_server->id = sqliteConnector_.getData<int32_t>(0, 0);
   } else if (!if_not_exists) {
     throw std::runtime_error{"A foreign server with name \"" + foreign_server->name +
                              "\" already exists."};
@@ -2439,26 +2450,22 @@ const foreign_storage::ForeignServer* Catalog::getForeignServer(
   return foreign_server;
 }
 
-const foreign_storage::ForeignServer* Catalog::getForeignServerSkipCache(
-    const std::string& server_name) {
-  foreign_storage::ForeignServer* foreign_server = nullptr;
-  cat_write_lock write_lock(this);
+const std::unique_ptr<const foreign_storage::ForeignServer>
+Catalog::getForeignServerFromStorage(const std::string& server_name) {
+  std::unique_ptr<foreign_storage::ForeignServer> foreign_server = nullptr;
   cat_sqlite_lock sqlite_lock(this);
   sqliteConnector_.query_with_text_params(
       "SELECT id, name, data_wrapper_type, options, owner_user_id, creation_time "
       "FROM omnisci_foreign_servers WHERE name = ?",
       std::vector<std::string>{server_name});
   if (sqliteConnector_.getNumRows() > 0) {
-    auto server = std::make_shared<foreign_storage::ForeignServer>(
+    foreign_server = std::make_unique<foreign_storage::ForeignServer>(
         sqliteConnector_.getData<int>(0, 0),
         sqliteConnector_.getData<std::string>(0, 1),
         sqliteConnector_.getData<std::string>(0, 2),
         sqliteConnector_.getData<std::string>(0, 3),
         sqliteConnector_.getData<std::int32_t>(0, 4),
         sqliteConnector_.getData<std::int32_t>(0, 5));
-    foreign_server = server.get();
-    foreignServerMap_[server->name] = server;
-    foreignServerMapById_[server->id] = server;
   }
   return foreign_server;
 }
@@ -2537,7 +2544,7 @@ void Catalog::dropForeignServer(const std::string& server_name) {
   auto num_rows = sqliteConnector_.getNumRows();
   if (num_rows > 0) {
     CHECK_EQ(size_t(1), num_rows);
-    auto server_id = sqliteConnector_.getData<int>(0, 0);
+    auto server_id = sqliteConnector_.getData<int32_t>(0, 0);
     sqliteConnector_.query_with_text_param(
         "SELECT table_id from omnisci_foreign_tables where server_id = ?",
         std::to_string(server_id));
@@ -2546,9 +2553,19 @@ void Catalog::dropForeignServer(const std::string& server_name) {
                                "\" is referenced "
                                "by existing foreign tables and cannot be dropped."};
     }
-    sqliteConnector_.query_with_text_params(
-        "DELETE FROM omnisci_foreign_servers WHERE name = ?",
-        std::vector<std::string>{server_name});
+    sqliteConnector_.query("BEGIN TRANSACTION");
+    try {
+#ifdef MAPD_EDITION_EE
+      dropAllUserMappingsForServer(server_id);
+#endif  // MAPD_EDITION_EE
+      sqliteConnector_.query_with_text_params(
+          "DELETE FROM omnisci_foreign_servers WHERE name = ?",
+          std::vector<std::string>{server_name});
+    } catch (const std::exception& e) {
+      sqliteConnector_.query("ROLLBACK TRANSACTION");
+      throw;
+    }
+    sqliteConnector_.query("END TRANSACTION");
     foreignServerMap_.erase(server_name);
     foreignServerMapById_.erase(server_id);
   }
@@ -2645,6 +2662,149 @@ void Catalog::getForeignServersForUser(
   }
 }
 
+#ifdef MAPD_EDITION_EE
+const std::string Catalog::getUserMappingSchema(bool if_not_exists) {
+  return "CREATE TABLE " + (if_not_exists ? std::string{"IF NOT EXISTS "} : "") +
+         "omnisci_user_mappings(id integer primary key, user_id integer, " +
+         "foreign_server_id integer, type text, options blob, " +
+         "FOREIGN KEY(user_id) REFERENCES mapd_users(userid), " +
+         "FOREIGN KEY(foreign_server_id) REFERENCES omnisci_foreign_servers(id), " +
+         "UNIQUE(user_id, foreign_server_id))";
+}
+
+void Catalog::createUserMapping(
+    std::unique_ptr<foreign_storage::UserMapping> user_mapping,
+    bool if_not_exists) {
+  cat_write_lock write_lock(this);
+  cat_sqlite_lock sqlite_lock(this);
+
+  sqliteConnector_.query_with_text_params(
+      "SELECT id from omnisci_user_mappings where user_id = ? and foreign_server_id = ?",
+      std::vector<std::string>{std::to_string(user_mapping->user_id),
+                               std::to_string(user_mapping->foreign_server_id)});
+
+  if (sqliteConnector_.getNumRows() == 0) {
+    // TODO: encrypt and pass user mapping options
+    CHECK(user_mapping->options.empty());
+    sqliteConnector_.query_with_text_params(
+        "INSERT INTO omnisci_user_mappings (user_id, foreign_server_id, type, options) "
+        "VALUES (?, ?, ?, ?)",
+        std::vector<std::string>{std::to_string(user_mapping->user_id),
+                                 std::to_string(user_mapping->foreign_server_id),
+                                 user_mapping->type,
+                                 user_mapping->options});
+    sqliteConnector_.query_with_text_params(
+        "SELECT id from omnisci_user_mappings where user_id = ? and foreign_server_id = "
+        "?",
+        std::vector<std::string>{std::to_string(user_mapping->user_id),
+                                 std::to_string(user_mapping->foreign_server_id)});
+    CHECK_EQ(sqliteConnector_.getNumRows(), size_t(1));
+    user_mapping->id = sqliteConnector_.getData<int32_t>(0, 0);
+    userMappingMap_[UserMappingKey{user_mapping->user_id,
+                                   user_mapping->foreign_server_id}] =
+        std::move(user_mapping);
+  } else if (!if_not_exists) {
+    throw std::runtime_error{
+        "A user mapping already exists for user and foreign server."};
+  }
+}
+
+const foreign_storage::UserMapping* Catalog::getUserMapping(
+    const int32_t user_id,
+    const int32_t foreign_server_id) const {
+  foreign_storage::UserMapping* user_mapping = nullptr;
+  cat_read_lock read_lock(this);
+  if (const auto user_mapping_entry =
+          userMappingMap_.find(UserMappingKey{user_id, foreign_server_id});
+      user_mapping_entry != userMappingMap_.end()) {
+    user_mapping = user_mapping_entry->second.get();
+  } else if (const auto user_mapping_entry = userMappingMap_.find(
+                 UserMappingKey{OMNISCI_ROOT_USER_ID, foreign_server_id});
+             user_mapping_entry != userMappingMap_.end() &&
+             user_mapping_entry->second->type ==
+                 foreign_storage::UserMappingType::PUBLIC) {
+    // If there is no user specific mapping, return a public user mapping,
+    // if one exists
+    user_mapping = user_mapping_entry->second.get();
+  }
+  return user_mapping;
+}
+
+const std::unique_ptr<const foreign_storage::UserMapping>
+Catalog::getUserMappingFromStorage(const int32_t user_id, const int foreign_server_id) {
+  std::unique_ptr<foreign_storage::UserMapping> user_mapping = nullptr;
+  cat_sqlite_lock sqlite_lock(this);
+  sqliteConnector_.query_with_text_params(
+      "SELECT id, user_id, foreign_server_id, type, options FROM "
+      "omnisci_user_mappings WHERE user_id = ? AND foreign_server_id = ?",
+      std::vector<std::string>{std::to_string(user_id),
+                               std::to_string(foreign_server_id)});
+  if (sqliteConnector_.getNumRows() > 0) {
+    user_mapping = std::make_unique<foreign_storage::UserMapping>(
+        sqliteConnector_.getData<int32_t>(0, 0),
+        sqliteConnector_.getData<int32_t>(0, 1),
+        sqliteConnector_.getData<int32_t>(0, 2),
+        sqliteConnector_.getData<std::string>(0, 3),
+        sqliteConnector_.getData<std::string>(0, 4));
+  }
+  return user_mapping;
+}
+
+void Catalog::dropUserMapping(const int32_t user_id,
+                              const int32_t foreign_server_id,
+                              const bool if_exists) {
+  cat_write_lock write_lock(this);
+  cat_sqlite_lock sqlite_lock(this);
+
+  sqliteConnector_.query_with_text_params(
+      "SELECT id from omnisci_user_mappings where user_id = ? and foreign_server_id = ?",
+      std::vector<std::string>{std::to_string(user_id),
+                               std::to_string(foreign_server_id)});
+  auto num_rows = sqliteConnector_.getNumRows();
+  if (num_rows > 0) {
+    CHECK_EQ(size_t(1), num_rows);
+    auto user_mapping_id = sqliteConnector_.getData<int32_t>(0, 0);
+    sqliteConnector_.query_with_text_params(
+        "DELETE FROM omnisci_user_mappings WHERE id = ?",
+        std::vector<std::string>{std::to_string(user_mapping_id)});
+    userMappingMap_.erase(UserMappingKey{user_id, foreign_server_id});
+  } else if (!if_exists) {
+    throw std::runtime_error{
+        "A user mapping does not exist for user and foreign server."};
+  }
+}
+
+void Catalog::dropAllUserMappingsForUser(const int32_t user_id) {
+  cat_write_lock write_lock(this);
+  cat_sqlite_lock sqlite_lock(this);
+
+  sqliteConnector_.query_with_text_params(
+      "DELETE FROM omnisci_user_mappings WHERE user_id = ?",
+      std::vector<std::string>{std::to_string(user_id)});
+
+  for (auto it = userMappingMap_.begin(), last = userMappingMap_.end(); it != last;) {
+    if (it->second->user_id == user_id) {
+      it = userMappingMap_.erase(it);
+    } else {
+      it++;
+    }
+  }
+}
+
+void Catalog::dropAllUserMappingsForServer(const int32_t foreign_server_id) {
+  sqliteConnector_.query_with_text_params(
+      "DELETE FROM omnisci_user_mappings WHERE foreign_server_id = ?",
+      std::vector<std::string>{std::to_string(foreign_server_id)});
+
+  for (auto it = userMappingMap_.begin(), last = userMappingMap_.end(); it != last;) {
+    if (it->second->foreign_server_id == foreign_server_id) {
+      it = userMappingMap_.erase(it);
+    } else {
+      it++;
+    }
+  }
+}
+#endif  // MAPD_EDITION_EE
 // returns the table epoch or -1 if there is something wrong with the shared epoch
 int32_t Catalog::getTableEpoch(const int32_t db_id, const int32_t table_id) const {
   cat_read_lock read_lock(this);
@@ -3707,13 +3867,33 @@ void Catalog::buildForeignServerMap() {
   }
 }
 
+#ifdef MAPD_EDITION_EE
+void Catalog::buildUserMappingMap() {
+  sqliteConnector_.query(
+      "SELECT id, user_id, foreign_server_id, type, options FROM "
+      "omnisci_user_mappings");
+  auto num_rows = sqliteConnector_.getNumRows();
+  for (size_t row = 0; row < num_rows; row++) {
+    auto user_mapping = std::make_unique<foreign_storage::UserMapping>(
+        sqliteConnector_.getData<int32_t>(row, 0),
+        sqliteConnector_.getData<int32_t>(row, 1),
+        sqliteConnector_.getData<int32_t>(row, 2),
+        sqliteConnector_.getData<std::string>(row, 3),
+        sqliteConnector_.getData<std::string>(row, 4));
+    userMappingMap_[UserMappingKey{user_mapping->user_id,
+                                   user_mapping->foreign_server_id}] =
+        std::move(user_mapping);
+  }
+}
+#endif  // MAPD_EDITION_EE
+
 void Catalog::addForeignTableDetails() {
   sqliteConnector_.query(
       "SELECT table_id, server_id, options from omnisci_foreign_tables");
   auto num_rows = sqliteConnector_.getNumRows();
   for (size_t r = 0; r < num_rows; r++) {
-    const auto table_id = sqliteConnector_.getData<int>(r, 0);
-    const auto server_id = sqliteConnector_.getData<int>(r, 1);
+    const auto table_id = sqliteConnector_.getData<int32_t>(r, 0);
+    const auto server_id = sqliteConnector_.getData<int32_t>(r, 1);
     const auto& options = sqliteConnector_.getData<std::string>(r, 2);
 
     CHECK(tableDescriptorMapById_.find(table_id) != tableDescriptorMapById_.end());
@@ -3736,7 +3916,7 @@ void Catalog::setForeignServerProperty(const std::string& server_name,
   auto num_rows = sqliteConnector_.getNumRows();
   if (num_rows > 0) {
     CHECK_EQ(size_t(1), num_rows);
-    auto server_id = sqliteConnector_.getData<int>(0, 0);
+    auto server_id = sqliteConnector_.getData<int32_t>(0, 0);
     sqliteConnector_.query_with_text_params(
         "UPDATE omnisci_foreign_servers SET " + property + " = ? WHERE id = ?",
         std::vector<std::string>{value, std::to_string(server_id)});

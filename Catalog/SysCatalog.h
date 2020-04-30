@@ -338,7 +338,9 @@ class SysCatalog : private CommonFileOperations {
   void updateBlankPasswordsToRandom();
   void updateSupportUserDeactivation();
   void migrateDBAccessPrivileges();
-
+#ifdef MAPD_EDITION_EE
+  std::vector<std::shared_ptr<Catalog>> getCatalogsForAllDbs();
+#endif  // MAPD_EDITION_EE
   void loginImpl(std::string& username,
                  const std::string& password,
                  UserMetadata& user_meta);

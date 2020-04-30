@@ -166,6 +166,37 @@ class RefreshForeignTablesCommand : public DdlCommand {
   void execute(TQueryResult& _return) override;
 };
 
+#ifdef MAPD_EDITION_EE
+class UserMappingDdlCommand : public DdlCommand {
+ public:
+  UserMappingDdlCommand(const rapidjson::Value& ddl_payload,
+                        std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr)
+      : DdlCommand(ddl_payload, session_ptr) {}
+
+ protected:
+  const foreign_storage::ForeignServer* getForeignServer();
+  std::pair<int32_t, std::string> getUserIdAndUserMappingType();
+};
+
+class CreateUserMappingCommand : public UserMappingDdlCommand {
+ public:
+  CreateUserMappingCommand(
+      const rapidjson::Value& ddl_payload,
+      std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr);
+
+  void execute(TQueryResult& _return) override;
+};
+
+class DropUserMappingCommand : public UserMappingDdlCommand {
+ public:
+  DropUserMappingCommand(
+      const rapidjson::Value& ddl_payload,
+      std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr);
+
+  void execute(TQueryResult& _return) override;
+};
+#endif  // MAPD_EDITION_EE
+
 class DdlCommandExecutor {
  public:
   DdlCommandExecutor(const std::string& ddl_statement,

@@ -24,6 +24,9 @@
 #include "Catalog/ColumnDescriptor.h"
 #include "Catalog/DashboardDescriptor.h"
 #include "Catalog/DictDescriptor.h"
+#ifdef MAPD_EDITION_EE
+#include "Catalog/ee/UserMapping.h"
+#endif  // MAPD_EDITION_EE
 #include "Catalog/ForeignServer.h"
 #include "Catalog/LinkDescriptor.h"
 #include "Catalog/TableDescriptor.h"
@@ -48,5 +51,9 @@ using ForeignServerMap =
     std::map<std::string, std::shared_ptr<foreign_storage::ForeignServer>>;
 using ForeignServerMapById =
     std::map<int, std::shared_ptr<foreign_storage::ForeignServer>>;
-
+#ifdef MAPD_EDITION_EE
+using UserMappingKey = std::tuple<int32_t, int32_t>;
+using UserMappingMap =
+    std::map<UserMappingKey, std::unique_ptr<foreign_storage::UserMapping>>;
+#endif  // MAPD_EDITION_EE
 }  // namespace Catalog_Namespace

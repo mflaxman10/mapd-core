@@ -960,12 +960,31 @@ void SysCatalog::dropUser(const string& name) {
                             std::to_string(user.userId));
     sqliteConnector_->query("DELETE FROM mapd_privileges WHERE userid = " +
                             std::to_string(user.userId));
+#ifdef MAPD_EDITION_EE
+    if (g_enable_fsi) {
+      for (const auto catalog : getCatalogsForAllDbs()) {
+        catalog->dropAllUserMappingsForUser(user.userId);
+      }
+    }
+#endif  // MAPD_EDITION_EE
   } catch (const std::exception& e) {
     sqliteConnector_->query("ROLLBACK TRANSACTION");
     throw;
   }
   sqliteConnector_->query("END TRANSACTION");
 }
+
+#ifdef MAPD_EDITION_EE
+std::vector<std::shared_ptr<Catalog>> SysCatalog::getCatalogsForAllDbs() {
+  std::vector<std::shared_ptr<Catalog>> catalogs{};
+  const auto& db_metadata_list = getAllDBMetadata();
+  for (const auto& db_metadata : db_metadata_list) {
+    catalogs.emplace_back(Catalog::get(
+        basePath_, db_metadata, dataMgr_, string_dict_hosts_, calciteMgr_, false));
+  }
+  return catalogs;
+}
+#endif  // MAPD_EDITION_EE
 
 namespace {  // anonymous namespace
 
@@ -1201,21 +1220,11 @@ void SysCatalog::createDatabase(const string& name, int owner) {
         std::vector<std::string>{std::to_string(owner)});
 
     if (g_enable_fsi) {
-      dbConn->query(
-          "CREATE TABLE omnisci_foreign_servers("
-          "id integer primary key, "
-          "name text unique, "
-          "data_wrapper_type text, "
-          "owner_user_id integer, "
-          "creation_time integer, "
-          "options text)");
-      dbConn->query(
-          "CREATE TABLE omnisci_foreign_tables("
-          "table_id integer unique, "
-          "server_id integer, "
-          "options text, "
-          "FOREIGN KEY(table_id) REFERENCES mapd_tables(tableid), "
-          "FOREIGN KEY(server_id) REFERENCES omnisci_foreign_servers(id))");
+      dbConn->query(Catalog::getForeignServerSchema());
+      dbConn->query(Catalog::getForeignTableSchema());
+#ifdef MAPD_EDITION_EE
+      dbConn->query(Catalog::getUserMappingSchema());
+#endif  // MAPD_EDITION_EE
     }
   } catch (const std::exception&) {
     dbConn->query("ROLLBACK TRANSACTION");

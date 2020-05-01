@@ -36,7 +36,8 @@ class DistributedLoader : public import_export::Loader {
   bool loadNoCheckpoint(
       const std::vector<std::unique_ptr<import_export::TypedImportBuffer>>&
           import_buffers,
-      const size_t row_count) override;
+      const size_t row_count,
+      const std::vector<size_t>& row_offsets = {}) override;
 
   void checkpoint() override;
   void setTableEpoch(const int32_t start_epoch) override;

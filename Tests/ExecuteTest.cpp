@@ -66,6 +66,8 @@ extern bool g_enable_union;
 extern size_t g_leaf_count;
 extern bool g_cluster;
 
+extern bool g_is_test_env;
+
 using QR = QueryRunner::QueryRunner;
 
 #if defined(HAVE_DISTRIBUTED_5_0)
@@ -18987,6 +18989,8 @@ void setup_session_50(boost::program_options::variables_map& vm,
 #endif
 
 int main(int argc, char** argv) {
+  g_is_test_env = true;
+
   std::cout << "Starting ExecuteTest" << std::endl;
 
   testing::InitGoogleTest(&argc, argv);

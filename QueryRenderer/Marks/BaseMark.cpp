@@ -1265,6 +1265,22 @@ class DecimalWriter : public GLSLAbstractPropWriter {
   }
 };
 
+class PackedPixelCoordWriter : public GLSLAbstractPropWriter {
+ public:
+  PackedPixelCoordWriter(std::unique_ptr<GLSLAbstractPropWriter>&& prnt)
+      : GLSLAbstractPropWriter(std::move(prnt)) {}
+
+  std::string getTemplateStr() const final {
+    return "get" + prop_->getName() + "(project" + prop_->getName() + "(" +
+           prnt_->getTemplateStr() + "))";
+  }
+
+  std::string getFinalStr() const final {
+    return "unpack_pixel_coord_" + prop_->getName().substr(0, 1) + "(" +
+           prnt_->getFinalStr() + ")";
+  }
+};
+
 class ProjectWriter : public GLSLAbstractPropWriter {
  public:
   ProjectWriter(std::unique_ptr<GLSLAbstractPropWriter>&& prnt, const bool has_proj)
@@ -1405,8 +1421,6 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
     const MarkProjectionShaderPolicy& projection_policy,
     const std::string* ssboName,
     const std::string* ssboInstanceName) {
-  std::string propName, projPropRegexName;
-
   // update all the property types first
   // This updates this macro property block:
   //      #define inTx <inTxType>
@@ -1524,73 +1538,86 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
              ? ssboInstanceName
              : nullptr));
 
-    const auto is_decimal = prop->isDecimal();
-    if (is_decimal) {
-      // adds the decimal conversion function convertDecimalToDouble() around the
-      // property. So:
-      //   getx(projectx(x)) would now be getx(projectx(convertDecimalToDouble(x,
-      //   x_ExpScale)))
-      prop_writer = std::make_unique<DecimalWriter>(std::move(prop_writer));
-    }
-
-    propName = prop->getName();
-    if (projection_policy.isProjectionProp(prop)) {
-      // if a projection property, add "projectx" to the getter
-      prop_writer =
-          std::make_unique<ProjectWriter>(std::move(prop_writer), hasProjection());
-    }
-
-    const std::string propFuncName = prop->getGLSLFunc();
-    const auto& scaleRefPtr = prop->getScaleReference();
-    if (scaleRefPtr != nullptr) {
-      // Replace the getter function with the appropriate scale function. Note these are
-      // generally found in the vertex shader, but they can be found in other shaders,
-      // so we need to loop through them all.
+    const auto is_packed_pixel_coord = prop->isPackedPixelCoord();
+    if (is_packed_pixel_coord) {
       //
-      // So: getx(projectx(x)) would now be
-      // getQuantitativeScale_x_x(projectx(x)) if a quantitative scale is used, for
-      // example.
+      // this is mutually exclusive with everything else
       //
-      // NOTE: Because the domains of scales can be coerced into
-      // the render property's type, we need to provide a new
-      // set of GLSL code for each scale reference, even tho
-      // it is possible to reference the same scale multiple times.
 
-      // TODO(croot): there are ways we can reduce the amount of
-      // shader code here. Domains of certain scales can be coerced,
-      // but not all scales, so we can find some optimizations there.
-      // Also, ranges can not be coerced, so optimizations can be
-      // done there as well, but it is likely rare that the same
-      // scale be referenced many times at this point (11/9/15), so
-      // it's probably not worth the effort to optimize.
-      std::string suffix = "_" + propName;
-      std::string scaleCode = scaleRefPtr->getGLSLCode(suffix);
-      std::string domainType = scaleRefPtr->getDomainGLSLTypeName(suffix);
-      const std::string funcName = scaleRefPtr->getScaleGLSLFuncName(suffix);
-
-      if ((!is_decimal && *prop->getInTypeGLSL() != *scaleRefPtr->getDomainTypeGLSL()) ||
-          (is_decimal &&
-           *prop->getDecimalTypeGLSL() != *scaleRefPtr->getDomainTypeGLSL())) {
-        prop_writer = std::make_unique<CastWriter>(std::move(prop_writer), domainType);
-      }
-
-      prop_writer = std::make_unique<ScaleFunctionWriter>(
-          std::move(prop_writer), propFuncName, funcName);
-
-      for (auto& builder : builders) {
-        // Replace original function definition with the entirety of the scale code,
-        // including supporting functions, UBO, etc.
-        builder->replaceFunctionDefinition(propFuncName, scaleCode, false);
-        // replace all the original function calls with the newly injected scale code
-        builder->replaceAll(prop_writer->getTemplateStr(), prop_writer->getFinalStr());
-      }
+      // replace getx(projectx(x)) with unpack_pixel_coord_x(x)
+      prop_writer = std::make_unique<PackedPixelCoordWriter>(std::move(prop_writer));
     } else {
-      const auto templateProp = prop_writer->getTemplateStr();
-      const auto finalProp = prop_writer->getFinalStr();
-      if (templateProp != finalProp) {
-        for (auto& builder : builders) {
-          builder->replaceAll(templateProp, finalProp);
+      //
+      // all other possible prop replacements
+      //
+
+      const auto is_decimal = prop->isDecimal();
+      if (is_decimal) {
+        // adds the decimal conversion function convertDecimalToDouble() around the
+        // property. So:
+        //   getx(projectx(x)) would now be getx(projectx(convertDecimalToDouble(x,
+        //   x_ExpScale)))
+        prop_writer = std::make_unique<DecimalWriter>(std::move(prop_writer));
+      }
+
+      if (projection_policy.isProjectionProp(prop)) {
+        // if a projection property, add "projectx" to the getter
+        prop_writer =
+            std::make_unique<ProjectWriter>(std::move(prop_writer), hasProjection());
+      }
+
+      const auto& scaleRefPtr = prop->getScaleReference();
+      if (scaleRefPtr != nullptr) {
+        // Replace the getter function with the appropriate scale function. Note these are
+        // generally found in the vertex shader, but they can be found in other shaders,
+        // so we need to loop through them all.
+        //
+        // So: getx(projectx(x)) would now be
+        // getQuantitativeScale_x_x(projectx(x)) if a quantitative scale is used, for
+        // example.
+        //
+        // NOTE: Because the domains of scales can be coerced into
+        // the render property's type, we need to provide a new
+        // set of GLSL code for each scale reference, even tho
+        // it is possible to reference the same scale multiple times.
+
+        // TODO(croot): there are ways we can reduce the amount of
+        // shader code here. Domains of certain scales can be coerced,
+        // but not all scales, so we can find some optimizations there.
+        // Also, ranges can not be coerced, so optimizations can be
+        // done there as well, but it is likely rare that the same
+        // scale be referenced many times at this point (11/9/15), so
+        // it's probably not worth the effort to optimize.
+        const auto suffix = "_" + prop->getName();
+        const auto propFuncName = prop->getGLSLFunc();
+        const auto scaleCode = scaleRefPtr->getGLSLCode(suffix);
+        const auto domainType = scaleRefPtr->getDomainGLSLTypeName(suffix);
+        const auto funcName = scaleRefPtr->getScaleGLSLFuncName(suffix);
+
+        if ((!is_decimal &&
+             *prop->getInTypeGLSL() != *scaleRefPtr->getDomainTypeGLSL()) ||
+            (is_decimal &&
+             *prop->getDecimalTypeGLSL() != *scaleRefPtr->getDomainTypeGLSL())) {
+          prop_writer = std::make_unique<CastWriter>(std::move(prop_writer), domainType);
         }
+
+        prop_writer = std::make_unique<ScaleFunctionWriter>(
+            std::move(prop_writer), propFuncName, funcName);
+
+        for (auto& builder : builders) {
+          // Replace original function definition with the entirety of the scale code,
+          // including supporting functions, UBO, etc.
+          builder->replaceFunctionDefinition(propFuncName, scaleCode, false);
+        }
+      }
+    }
+
+    // do the actual replacement for this prop
+    const auto templateProp = prop_writer->getTemplateStr();
+    const auto finalProp = prop_writer->getFinalStr();
+    if (templateProp != finalProp) {
+      for (auto& builder : builders) {
+        builder->replaceAll(templateProp, finalProp);
       }
     }
   }

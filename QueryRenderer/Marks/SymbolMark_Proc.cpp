@@ -518,16 +518,34 @@ bool SymbolMark_Proc::_doStandardBlend() {
   if (sqlDataPtr) {
     std::string sql_str = sqlDataPtr->getSqlQueryStr();
     // check if we're doing any type of pixel bin query
-    std::regex pixel_bin_regex("(?:rect_|reg_hex_(?:horiz_|vert_))?pixel_bin(?:_x|_y)?");
+    std::regex pixel_bin_regex(
+        "(?:rect_|reg_hex_(?:horiz_|vert_))?pixel_bin(?:_x|_y|_packed)?");
     if (std::regex_search(sql_str, pixel_bin_regex)) {
       // verify that width in query matches mark width
       std::regex val_regex("(?:\\d|\\.)+");
       std::smatch fn_match;
       std::smatch val_match;
       std::string search_str = sql_str;
-      // hex bins
+      // hex bin (any)
       std::regex fn_regex(
-          "reg_hex_(?:horiz_|vert_)pixel_bin(?:_x|_y)\\s*\\({1}(.*?,){6}");
+          "reg_hex_(?:horiz_|vert_)pixel_bin(?:_x|_y|_packed)\\s*\\({1}(.*?,){6}");
+      while (regex_search(search_str, fn_match, fn_regex)) {
+        search_str = fn_match.suffix();
+        if (regex_search(search_str, val_match, val_regex)) {
+          if (std::stof(val_match[0]) != _width.getUniformValue()) {
+            return true;
+          }
+        }
+        search_str = val_match.suffix();
+        if (regex_search(search_str, val_match, val_regex)) {
+          if (std::stof(val_match[0]) != _height.getUniformValue()) {
+            return true;
+          }
+        }
+      }
+      // rect bin packed
+      search_str = sql_str;
+      fn_regex = "rect_pixel_bin_packed\\s*\\({1}(.*?,){6}";
       while (regex_search(search_str, fn_match, fn_regex)) {
         search_str = fn_match.suffix();
         if (regex_search(search_str, val_match, val_regex)) {

@@ -586,6 +586,7 @@ void BaseRenderProperty::_clearFieldPath() {
   _clearDataPtr();
   _vboAttrName = "";
   _decimalExpScale = 0;
+  _isPackedPixelCoord = false;
 }
 
 void BaseRenderProperty::_clearDataPtr() {

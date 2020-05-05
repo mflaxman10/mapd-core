@@ -295,6 +295,14 @@ double convertDecimalToDouble(in int64_t val, in uint64_t scale) {
   return rtn;
 }
 
+float unpack_pixel_coord_x(in int64_t xy) {
+  return float(xy & 0x7FFF) * 0.25;
+}
+
+float unpack_pixel_coord_y(in int64_t xy) {
+  return float((xy >> 16) & 0x7FFF) * 0.25;
+}
+
 outTshape getshape(in inTshape shape) {
 #if inTshapeEnum == outTshapeEnum
   return shape;

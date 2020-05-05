@@ -350,6 +350,12 @@ const SQLTypeInfo& QueryDataLayout::getAttrSQLTypeInfoRef(const std::string& att
   return *getAttrSQLTypeInfoPtr(attr);
 }
 
+bool QueryDataLayout::isPackedPixelCoordAttr(const std::string& attr) const {
+  const auto& aliasLookup = _aliasInfoMap.get<AliasInfo::AliasInfoByAliasTag>();
+  const auto itr = aliasLookup.find(attr);
+  return itr != aliasLookup.end() && itr->typeInfo.is_packed_pixel_coord();
+}
+
 bool QueryDataLayout::isDecimalAttr(const std::string& attr) const {
   const auto& aliasLookup = _aliasInfoMap.get<AliasInfo::AliasInfoByAliasTag>();
   const auto itr = aliasLookup.find(attr);

@@ -1,7 +1,7 @@
 // VERTEX SHADER
 
-#include <Marks/typeDefines.glsl>
 #include <Marks/colorConvertSubroutines.glsl>
+#include <Marks/typeDefines.glsl>
 
 #define useUshape <useUshape>
 #define inTshape <inTshapeType>
@@ -347,6 +347,14 @@ double convertDecimalToDouble(in int64_t val, in uint64_t scale) {
   return rtn;
 }
 
+float unpack_pixel_coord_x(in int64_t xy) {
+  return float(xy & 0x7FFF) * 0.25;
+}
+
+float unpack_pixel_coord_y(in int64_t xy) {
+  return float((xy >> 16) & 0x7FFF) * 0.25;
+}
+
 outTshape getshape(in inTshape shape) {
 #if inTshapeEnum == outTshapeEnum
   return shape;
@@ -445,11 +453,19 @@ outTangleUnit getangleUnit(in inTangleUnit angleUnit) {
 
 // Color conversion stubs
 #if isFillPass == 1
-  vec4 transformfillColorToRGB(in vec4 c) { return c; }
-  vec4 unpackfillColor(in uint c) { return vec4(0); }
+vec4 transformfillColorToRGB(in vec4 c) {
+  return c;
+}
+vec4 unpackfillColor(in uint c) {
+  return vec4(0);
+}
 #else
-  vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
-  vec4 unpackstrokeColor(in uint c) { return vec4(0); }
+vec4 transformstrokeColorToRGB(in vec4 c) {
+  return c;
+}
+vec4 unpackstrokeColor(in uint c) {
+  return vec4(0);
+}
 #endif
 
 #if isFillPass == 1
@@ -543,8 +559,8 @@ inTyc projectyc(in inTyc y) {
  * Non-interpolated shader outputs.
  */
 #if isFillPass == 1 || isCircle == 1
-flat out uint64_t fId;    // the id of the primitive
-flat out vec4 fColor;  // the output color of the primitive
+flat out uint64_t fId;  // the id of the primitive
+flat out vec4 fColor;   // the output color of the primitive
 #if isCircle == 1
 flat out float fWidth;
 flat out float fHeight;
@@ -647,8 +663,10 @@ void processVertex() {
 #endif  // isCircle == 1
 #endif  // isFillPass == 0
     vec2 screenPt = vec2(finalxPos, finalyPos);
-    mat3x2 mvp = mat3x2(uViewProjMatrix[0][0] * widthToUse, 0,
-                        0, uViewProjMatrix[1][1] * heightToUse,
+    mat3x2 mvp = mat3x2(uViewProjMatrix[0][0] * widthToUse,
+                        0,
+                        0,
+                        uViewProjMatrix[1][1] * heightToUse,
                         uViewProjMatrix[0][0] * screenPt.x + uViewProjMatrix[2][0],
                         uViewProjMatrix[1][1] * screenPt.y + uViewProjMatrix[2][1]);
 
@@ -660,7 +678,7 @@ void processVertex() {
     float sin_angle = sin(-theta);
     float cos_angle = cos(-theta);
     mat2 rot_tm = mat2(cos_angle, -sin_angle, sin_angle, cos_angle);
-#else // useUangle
+#else  // useUangle
     mat2 rot_tm = mat2(uCosAngle, -uSinAngle, uSinAngle, uCosAngle);
 #endif
     vec2 shape_pt = vec2(shapeposx + uPivotx, shapeposy + uPivoty) * rot_tm;

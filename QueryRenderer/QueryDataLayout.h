@@ -100,6 +100,7 @@ struct QueryDataLayout {
 
   const SQLTypeInfo* getAttrSQLTypeInfoPtr(const std::string& attr) const;
   const SQLTypeInfo& getAttrSQLTypeInfoRef(const std::string& attr) const;
+  bool isPackedPixelCoordAttr(const std::string& attr) const;
   bool isDecimalAttr(const std::string& attr) const;
   uint64_t getDecimalExp(const std::string& attr) const;
 

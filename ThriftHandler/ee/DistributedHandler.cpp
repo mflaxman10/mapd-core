@@ -281,13 +281,24 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         // we support runtime query interrupt without per-session management
         if (session_ptr != nullptr) {
           query_session = session_ptr->get_session_id();
-          executor->addToQuerySessionList(query_session);
+          mapd_unique_lock<mapd_shared_mutex> session_write_lock(
+              executor->getSessionLock());
+          executor->addToQuerySessionList(query_session, session_write_lock);
+          session_write_lock.unlock();
           // hybrid spinlock.  if it fails to acquire a lock, then
           // it sleeps {g_runtime_query_interrupt_frequency} millisecond.
           while (execute_spin_lock_.test_and_set(std::memory_order_acquire)) {
             // failed to get the spinlock: check whether query is interrupted
-            if (executor->checkIsQuerySessionInterrupted(query_session)) {
-              executor->removeFromQuerySessionList(query_session);
+            mapd_shared_lock<mapd_shared_mutex> session_read_lock(
+                executor->getSessionLock());
+            bool isQueryInterrupted = executor->checkIsQuerySessionInterrupted(
+                query_session, session_read_lock);
+            session_read_lock.unlock();
+            if (isQueryInterrupted) {
+              mapd_unique_lock<mapd_shared_mutex> session_write_lock(
+                  executor->getSessionLock());
+              executor->removeFromQuerySessionList(query_session, session_write_lock);
+              session_write_lock.unlock();
               VLOG(1) << "Kill the Interrupted pending query";
               throw std::runtime_error(
                   "Query execution has been interrupted (pending query)");
@@ -305,18 +316,28 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
       if (g_enable_runtime_query_interrupt) {
         // make sure to set the running session ID
-        executor->invalidateQuerySession();
-        executor->setCurrentQuerySession(query_session);
+        mapd_unique_lock<mapd_shared_mutex> session_write_lock(
+            executor->getSessionLock());
+        executor->invalidateQuerySession(session_write_lock);
+        executor->setCurrentQuerySession(query_session, session_write_lock);
+        session_write_lock.unlock();
       }
 
       ScopeGuard clearRuntimeInterruptStatus = [&executor] {
         if (g_enable_runtime_query_interrupt) {
           // reset the runtime query interrupt status
-          executor->removeFromQuerySessionList(executor->getCurrentQuerySession());
-          executor->invalidateQuerySession();
+          mapd_shared_lock<mapd_shared_mutex> session_read_lock(
+              executor->getSessionLock());
+          std::string curSession = executor->getCurrentQuerySession(session_read_lock);
+          session_read_lock.unlock();
+          mapd_unique_lock<mapd_shared_mutex> session_write_lock(
+              executor->getSessionLock());
+          executor->removeFromQuerySessionList(curSession, session_write_lock);
+          executor->invalidateQuerySession(session_write_lock);
+          execute_spin_lock_.clear(std::memory_order_release);
+          session_write_lock.unlock();
           executor->resetInterrupt();
           VLOG(1) << "RESET runtime query interrupt status of Executor " << executor;
-          execute_spin_lock_.clear(std::memory_order_acquire);
         }
       };
 
@@ -622,7 +643,9 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
                                         mapd_handler_->jit_debug_ ? "mapdquery" : "",
                                         mapd_handler_->mapd_parameters_);
   executor->setCatalog(&cat);
-  executor->setCurrentQuerySession(parent_session);
+  mapd_unique_lock<mapd_shared_mutex> session_write_lock(executor->getSessionLock());
+  executor->setCurrentQuerySession(parent_session, session_write_lock);
+  session_write_lock.unlock();
   auto ra_executor = std::make_unique<RelAlgExecutor>(executor.get(), cat, query_ra);
   auto closure = PendingExecutionClosure::create(std::move(ra_executor), cat, ra_eo);
   _return.id = closure->getId();

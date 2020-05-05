@@ -67,7 +67,7 @@ class RenderCmdQueue {
   std::thread::id _executor_thread_id;
 
   void _submitToQueue(RenderFunc renderFunc, CleanupFunc cleanFunc);
-  RenderCommand _getNextRenderCommand();
+  void _runNextRenderCommand();
   void _addFinishedCommand(const RenderCommand& cmd);
   void _start();
   void _setStopped();

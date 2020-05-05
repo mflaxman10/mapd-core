@@ -86,15 +86,28 @@ void RenderCmdQueue::_submitToQueue(RenderFunc renderFunc, CleanupFunc cleanFunc
   }
 }
 
-RenderCmdQueue::RenderCommand RenderCmdQueue::_getNextRenderCommand() {
+void RenderCmdQueue::_runNextRenderCommand() {
   std::unique_lock<std::mutex> lock(_start_cmd_mtx);
   _start_cmd_condv.wait(lock, [this] { return _cmd_queue.size() || !_alive; });
-  if (!_alive) {
-    return RenderCommand();
+  if (_alive) {
+    auto cmd = _cmd_queue.front();
+    _cmd_queue.pop_front();
+    try {
+      ScopeGuard unset_renderer = [&cmd] {
+        if (cmd.cleanFunc) {
+          cmd.cleanFunc();
+        }
+        auto currDevice = ::GfxDriver::DeviceContext::getCurrentThreadDevice();
+        if (currDevice) {
+          currDevice->makeInactive();
+        }
+      };
+      cmd.renderFunc();
+    } catch (...) {
+      cmd.err = std::current_exception();
+    }
+    _addFinishedCommand(cmd);
   }
-  auto rtn = _cmd_queue.front();
-  _cmd_queue.pop_front();
-  return rtn;
 }
 
 void RenderCmdQueue::_addFinishedCommand(const RenderCmdQueue::RenderCommand& cmd) {
@@ -123,25 +136,10 @@ void RenderCmdQueue::_start() {
   };
 
   while (true) {
-    auto cmd = _getNextRenderCommand();
-    if (!cmd.renderFunc) {
+    _runNextRenderCommand();
+    if (!_alive) {
       break;
     }
-    try {
-      ScopeGuard unset_renderer = [&cmd] {
-        if (cmd.cleanFunc) {
-          cmd.cleanFunc();
-        }
-        auto currDevice = ::GfxDriver::DeviceContext::getCurrentThreadDevice();
-        if (currDevice) {
-          currDevice->makeInactive();
-        }
-      };
-      cmd.renderFunc();
-    } catch (...) {
-      cmd.err = std::current_exception();
-    }
-    _addFinishedCommand(cmd);
   }
   _alive = false;
 }

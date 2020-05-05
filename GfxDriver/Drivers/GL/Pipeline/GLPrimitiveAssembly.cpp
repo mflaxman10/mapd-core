@@ -104,7 +104,7 @@ bool GLPrimitiveAssembly::isDirty() const {
   return vertex_array_->isDirty();
 }
 
-void GLPrimitiveAssembly::markDirty() const {
+void GLPrimitiveAssembly::markDirty() {
   CHECK(vertex_array_);
   return vertex_array_->setDirtyFlag();
 }

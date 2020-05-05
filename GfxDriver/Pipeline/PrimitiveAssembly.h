@@ -25,7 +25,7 @@ class PrimitiveAssembly {
   virtual uint32_t numIndices() const = 0;
   virtual uint32_t numInstances() const = 0;
   virtual bool isDirty() const = 0;
-  virtual void markDirty() const = 0;
+  virtual void markDirty() = 0;
 
   // in GL this is called directly
   // for Vulkan, this object is passed to the PipelineBuilder

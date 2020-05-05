@@ -22,13 +22,14 @@ class GLPrimitiveAssembly : public PrimitiveAssembly {
                                const VboLayoutAttrToShaderAttrMap& instances_attr_map,
                                const uint32_t num_instances_per_attr,
                                IndexBuffer* instanced_ibo);
+  GLPrimitiveAssembly() = delete;
   ~GLPrimitiveAssembly() final;
 
   uint32_t numVertices() const final;
   uint32_t numIndices() const final;
   uint32_t numInstances() const final;
   bool isDirty() const final;
-  void markDirty() const final;
+  void markDirty() final;
 
   void bindGLVertexArray() final;
 

@@ -1,6 +1,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 
 #include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanImageSampler.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanImageView.h"
@@ -104,6 +105,34 @@ resource_ptr<ImageSampler> VulkanResourceManager::createImageSampler(
   auto r(std::make_unique<VulkanImageSampler>(image_array));
   return make_resource_ptr<ImageSampler>(
       addResource(std::move(r), resource_tracking_string));
+}
+
+PrimitiveAssemblyUqPtr VulkanResourceManager::createPrimitiveAssembly(
+    const std::string& resource_tracking_string,
+    const Material& material,
+    const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
+    IndexBuffer* ibo) const {
+  return std::make_unique<VulkanPrimitiveAssembly>(device_ctx_,
+                                                   resource_tracking_string,
+                                                   material,
+                                                   vbo_layout_attr_to_shader_attr_map,
+                                                   ibo);
+}
+
+PrimitiveAssemblyUqPtr VulkanResourceManager::createPrimitiveAssembly(
+    const std::string& resource_tracking_string,
+    const Material& material,
+    const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
+    const VboLayoutAttrToShaderAttrMap& instances_attr_map,
+    const uint32_t num_instances_per_attr,
+    IndexBuffer* instanced_ibo) const {
+  return std::make_unique<VulkanPrimitiveAssembly>(device_ctx_,
+                                                   resource_tracking_string,
+                                                   material,
+                                                   instanced_attr_map,
+                                                   instances_attr_map,
+                                                   num_instances_per_attr,
+                                                   instanced_ibo);
 }
 
 }  // namespace gfx

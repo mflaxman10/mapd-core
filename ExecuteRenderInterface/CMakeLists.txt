@@ -28,7 +28,7 @@ add_custom_command(
         -Xcompiler -fPIC
         -D_FORCE_INLINES
         ${MAPD_DEFINITIONS}
-        -arch sm_30
+        ${CUDA_COMPILATION_ARCH}
         -std=c++14
         -Xcudafe "--diag_suppress=virtual_function_decl_hidden"
         ${NVCC_BUILD_TYPE_ARGS}
@@ -47,7 +47,7 @@ add_custom_command(
         -Xcompiler -fPIC
         -D_FORCE_INLINES
         ${MAPD_DEFINITIONS}
-        -arch sm_30
+        ${CUDA_COMPILATION_ARCH}
         -std=c++14
         -Xcudafe "--diag_suppress=virtual_function_decl_hidden"
         ${NVCC_BUILD_TYPE_ARGS}
@@ -66,7 +66,7 @@ add_custom_command(
         -Xcompiler -fPIC
         -D_FORCE_INLINES
         ${MAPD_DEFINITIONS}
-        -arch sm_30
+        ${CUDA_COMPILATION_ARCH}
         -std=c++14
         -Xcudafe "--diag_suppress=virtual_function_decl_hidden"
         ${NVCC_BUILD_TYPE_ARGS}

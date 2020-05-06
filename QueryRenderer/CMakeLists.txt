@@ -78,7 +78,7 @@ if(ENABLE_CUDA)
         -Xcompiler -fPIC
         -D_FORCE_INLINES
         ${MAPD_DEFINITIONS}
-        -arch sm_30
+        ${CUDA_COMPILATION_ARCH}
         -std=c++14
         -Xcudafe "--diag_suppress=code_is_unreachable --diag_suppress=declared_but_not_referenced"
         ${NVCC_BUILD_TYPE_ARGS}
@@ -96,7 +96,7 @@ if(ENABLE_CUDA)
       -Xcompiler -fPIC
       -D_FORCE_INLINES
       ${MAPD_DEFINITIONS}
-      -arch sm_30
+      ${CUDA_COMPILATION_ARCH}
       -std=c++14
       -Xcudafe "--diag_suppress=code_is_unreachable --diag_suppress=declared_but_not_referenced"
       ${NVCC_BUILD_TYPE_ARGS}

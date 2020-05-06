@@ -146,7 +146,6 @@ class RenderHandler::Impl : public boost::noncopyable {
 
   QueryRenderer::QueryRenderManager* get_render_manager();
 
-  void handle_ddl(Parser::DDLStmt*);
   void shutdown();
 
   std::mutex render_mutex_;

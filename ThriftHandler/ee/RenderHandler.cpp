@@ -130,14 +130,6 @@ QueryRenderer::QueryRenderManager* RenderHandler::get_render_manager() {
 #endif  // HAVE_RENDERING
 }
 
-void RenderHandler::handle_ddl(Parser::DDLStmt* ddl) {
-#ifdef HAVE_RENDERING
-  impl_->handle_ddl(ddl);
-#else
-  throw_render_disabled();
-#endif  // HAVE_RENDERING
-}
-
 void RenderHandler::shutdown() {
 #ifdef HAVE_RENDERING
   impl_->shutdown();

@@ -93,10 +93,6 @@ class QueryRenderManager {
   //
   PolyMgr& getPolyMgr() const;
 
-  // Facade for RenderHandler to call
-  void deletePolyTableCache(const std::string& poly_table_name,
-                            const std::string& query_str = "");
-
   //
   // Lines
   //

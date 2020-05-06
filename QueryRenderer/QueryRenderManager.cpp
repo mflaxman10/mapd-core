@@ -289,11 +289,6 @@ PolyMgr& QueryRenderManager::getPolyMgr() const {
   return *poly_cache_mgr_;
 }
 
-void QueryRenderManager::deletePolyTableCache(const std::string& poly_table_name,
-                                              const std::string& query_str) {
-  poly_cache_mgr_->deletePolyTableCache(poly_table_name, query_str);
-}
-
 //
 // lines
 //

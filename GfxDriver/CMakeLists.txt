@@ -30,7 +30,7 @@ list(APPEND GFXDRIVER_SOURCES
 list(APPEND GFXDRIVER_SOURCES
   Pipeline/Material.cpp
   Pipeline/PrimitiveAssembly.cpp
-  Pipeline/LayoutManager.cpp)
+  Pipeline/BufferLayoutManager.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
   Colors/BaseColor4f.cpp

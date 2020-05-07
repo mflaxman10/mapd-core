@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GfxDriver/Pipeline/LayoutManager.h"
+#include "GfxDriver/Pipeline/BufferLayoutManager.h"
 #include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/BufferWrapper.h"
 #include "GfxDriver/Types.h"
@@ -13,8 +13,8 @@ class LayoutBuffer : public BufferWrapper {
 
   virtual ~LayoutBuffer() override = default;
 
-  LayoutManager& getLayoutManager();
-  const LayoutManager& getLayoutManager() const;
+  BufferLayoutManager& getLayoutManager();
+  const BufferLayoutManager& getLayoutManager() const;
 
   void makeEmpty() override;
 
@@ -28,7 +28,7 @@ class LayoutBuffer : public BufferWrapper {
                                        const BufferLayoutShPtr& layout);
 
  private:
-  std::unique_ptr<LayoutManager> layout_mgr_;
+  std::unique_ptr<BufferLayoutManager> layout_mgr_;
 };
 
 }  // namespace gfx

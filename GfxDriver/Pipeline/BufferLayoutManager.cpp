@@ -1,4 +1,4 @@
-#include "GfxDriver/Pipeline/LayoutManager.h"
+#include "GfxDriver/Pipeline/BufferLayoutManager.h"
 
 #ifndef NDEBUG
 #include <iostream>
@@ -12,7 +12,7 @@
 
 namespace gfx {
 
-uint64_t LayoutManager::getNumUsedBytes(const BufferLayoutShPtr& layout) const {
+uint64_t BufferLayoutManager::getNumUsedBytes(const BufferLayoutShPtr& layout) const {
   if (!layout) {
     uint64_t used_bytes = 0;
     // TODO(croot): cache this and use a dirty flag?
@@ -25,7 +25,7 @@ uint64_t LayoutManager::getNumUsedBytes(const BufferLayoutShPtr& layout) const {
   return getBufferLayoutDataToUse(layout, "Cannot get number of used bytes. ").used_bytes;
 }
 
-uint32_t LayoutManager::numItems(const BufferLayoutShPtr& layout) const {
+uint32_t BufferLayoutManager::numItems(const BufferLayoutShPtr& layout) const {
   auto& layout_data =
       getBufferLayoutDataToUse(layout, "Cannot calculate number of items. ");
   uint64_t num = layout_data.used_bytes / layout_data.layout->getNumBytesPerItem();
@@ -34,12 +34,12 @@ uint32_t LayoutManager::numItems(const BufferLayoutShPtr& layout) const {
   return static_cast<uint32_t>(num);
 }
 
-uint64_t LayoutManager::getOffsetBytes(const BufferLayoutShPtr& layout) const {
+uint64_t BufferLayoutManager::getOffsetBytes(const BufferLayoutShPtr& layout) const {
   return getBufferLayoutDataToUse(layout, "Cannot get byte offset. ").offset_bytes;
 }
 
-bool LayoutManager::hasAttribute(const std::string& attr_name,
-                                 const BufferLayoutShPtr& layout) const {
+bool BufferLayoutManager::hasAttribute(const std::string& attr_name,
+                                       const BufferLayoutShPtr& layout) const {
   if (!layout_map_.size()) {
     return false;
   }
@@ -49,20 +49,22 @@ bool LayoutManager::hasAttribute(const std::string& attr_name,
       ->hasAttribute(attr_name);
 }
 
-TypeGLSLShPtr LayoutManager::getAttributeTypeGLSL(const std::string& attr_name,
-                                                  const BufferLayoutShPtr& layout) const {
+TypeGLSLShPtr BufferLayoutManager::getAttributeTypeGLSL(
+    const std::string& attr_name,
+    const BufferLayoutShPtr& layout) const {
   return getBufferLayoutToUse(layout,
                               "Cannot get GL attribute type for " + attr_name + ". ")
       ->getAttributeTypeGLSL(attr_name);
 }
 
-BufferAttrType LayoutManager::getAttributeType(const std::string& attr_name,
-                                               const BufferLayoutShPtr& layout) const {
+BufferAttrType BufferLayoutManager::getAttributeType(
+    const std::string& attr_name,
+    const BufferLayoutShPtr& layout) const {
   return getBufferLayoutToUse(layout, "Cannot get attribute type for " + attr_name + ". ")
       ->getAttributeType(attr_name);
 }
 
-bool LayoutManager::hasBufferLayout(const BufferLayoutShPtr& layout) const {
+bool BufferLayoutManager::hasBufferLayout(const BufferLayoutShPtr& layout) const {
   if (!layout) {
     return false;
   }
@@ -71,9 +73,9 @@ bool LayoutManager::hasBufferLayout(const BufferLayoutShPtr& layout) const {
   return ptr_lookup.find(layout) != ptr_lookup.end();
 }
 
-void LayoutManager::replaceBufferLayoutAtOffset(const BufferLayoutShPtr& new_layout,
-                                                const uint64_t num_bytes,
-                                                const uint64_t offset_bytes) {
+void BufferLayoutManager::replaceBufferLayoutAtOffset(const BufferLayoutShPtr& new_layout,
+                                                      const uint64_t num_bytes,
+                                                      const uint64_t offset_bytes) {
   RUNTIME_EX_ASSERT(new_layout, "Cannot replace an existing layout with a null");
 
   validateBufferLayout(num_bytes, offset_bytes, new_layout, true);
@@ -81,29 +83,30 @@ void LayoutManager::replaceBufferLayoutAtOffset(const BufferLayoutShPtr& new_lay
   updateBufferLayouts(new_layout, num_bytes, offset_bytes, true);
 }
 
-void LayoutManager::deleteAllBufferLayouts() {
+void BufferLayoutManager::deleteAllBufferLayouts() {
   layout_map_.clear();
   layout_mgr_buffer_.markDirty();
 }
 
-const BufferLayoutShPtr LayoutManager::getBufferLayoutAtIndex(const uint32_t i) const {
+const BufferLayoutShPtr BufferLayoutManager::getBufferLayoutAtIndex(
+    const uint32_t i) const {
   auto data = getBufferLayoutDataAtIndexToUse(i);
   return data.layout;
 }
 
-const BufferLayoutShPtr LayoutManager::getBufferLayoutAtOffset(
+const BufferLayoutShPtr BufferLayoutManager::getBufferLayoutAtOffset(
     const uint64_t offset_bytes) const {
   auto itr = layout_map_.find(offset_bytes);
   return (itr != layout_map_.end() ? itr->layout : nullptr);
 }
 
-LayoutManager::LayoutData LayoutManager::getBufferLayoutData(
+BufferLayoutManager::LayoutData BufferLayoutManager::getBufferLayoutData(
     const BufferLayoutShPtr& layout) const {
   auto data = getBufferLayoutDataToUse(layout, "Cannot get buffer layout data. ");
   return std::make_pair(data.used_bytes, data.offset_bytes);
 }
 
-const BaseBufferLayout* LayoutManager::getBufferLayoutToUse(
+const BaseBufferLayout* BufferLayoutManager::getBufferLayoutToUse(
     const BufferLayoutShPtr& layout,
     const std::string& err_prefix) const {
   RUNTIME_EX_ASSERT(layout != nullptr || layout_map_.size() == 1,
@@ -122,7 +125,7 @@ const BaseBufferLayout* LayoutManager::getBufferLayoutToUse(
   return (layout ? layout.get() : (*layout_map_.begin()).layout.get());
 }
 
-const LayoutManager::BoundLayoutData& LayoutManager::getBufferLayoutDataToUse(
+const BufferLayoutManager::BoundLayoutData& BufferLayoutManager::getBufferLayoutDataToUse(
     const BufferLayoutShPtr& layout,
     const std::string& err_prefix) const {
   RUNTIME_EX_ASSERT(layout != nullptr || layout_map_.size() == 1,
@@ -144,8 +147,8 @@ const LayoutManager::BoundLayoutData& LayoutManager::getBufferLayoutDataToUse(
   return *itr;
 }
 
-const LayoutManager::BoundLayoutData& LayoutManager::getBufferLayoutDataAtIndexToUse(
-    const uint32_t idx) const {
+const BufferLayoutManager::BoundLayoutData&
+BufferLayoutManager::getBufferLayoutDataAtIndexToUse(const uint32_t idx) const {
   // TODO(croot): perhaps find a way to add a random access index to the
   // boost::multi_index where the indices align with the ordered index
   //
@@ -165,11 +168,11 @@ const LayoutManager::BoundLayoutData& LayoutManager::getBufferLayoutDataAtIndexT
   return *itr;
 }
 
-void LayoutManager::validateBufferLayout(uint64_t num_bytes,
-                                         uint64_t offset_bytes,
-                                         const BufferLayoutShPtr& layout,
-                                         bool replace_existing_layout,
-                                         const std::string& err_prefix) {
+void BufferLayoutManager::validateBufferLayout(uint64_t num_bytes,
+                                               uint64_t offset_bytes,
+                                               const BufferLayoutShPtr& layout,
+                                               bool replace_existing_layout,
+                                               const std::string& err_prefix) {
   RUNTIME_EX_ASSERT(
       offset_bytes + num_bytes <= layout_mgr_buffer_.getNumBytes(),
       "Cannot update buffer with " + std::to_string(num_bytes) +
@@ -220,10 +223,10 @@ void LayoutManager::validateBufferLayout(uint64_t num_bytes,
   }
 }
 
-void LayoutManager::updateBufferLayouts(const BufferLayoutShPtr& layout,
-                                        const uint64_t num_bytes,
-                                        const uint64_t offset_bytes,
-                                        bool replace_existing_layout) {
+void BufferLayoutManager::updateBufferLayouts(const BufferLayoutShPtr& layout,
+                                              const uint64_t num_bytes,
+                                              const uint64_t offset_bytes,
+                                              bool replace_existing_layout) {
   BufferLayoutMapByPtr& ptr_lookup = layout_map_.get<BufferLayoutTag>();
 
   // TODO(croot): might need to come up with a better error
@@ -313,7 +316,7 @@ void LayoutManager::updateBufferLayouts(const BufferLayoutShPtr& layout,
   }
 }
 
-void LayoutManager::deleteBufferLayoutsExcept(const BufferLayoutShPtr& layout) {
+void BufferLayoutManager::deleteBufferLayoutsExcept(const BufferLayoutShPtr& layout) {
   if (!layout || !hasBufferLayout(layout)) {
     deleteAllBufferLayouts();
   } else if (layout_map_.size() > 1) {

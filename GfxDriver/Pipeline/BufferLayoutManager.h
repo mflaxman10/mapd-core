@@ -10,11 +10,11 @@
 
 namespace gfx {
 
-class LayoutManager {
+class BufferLayoutManager {
  public:
-  LayoutManager(BufferWrapper& buffer) : layout_mgr_buffer_(buffer) {}
-  LayoutManager() = delete;
-  ~LayoutManager() = default;
+  BufferLayoutManager(BufferWrapper& buffer) : layout_mgr_buffer_(buffer) {}
+  BufferLayoutManager() = delete;
+  ~BufferLayoutManager() = default;
 
   uint64_t getNumUsedBytes(const BufferLayoutShPtr& layout = nullptr) const;
   uint32_t numItems(const BufferLayoutShPtr& layout = nullptr) const;

@@ -6,7 +6,7 @@
 
 #include "Mercator/MercatorPolicy.h"
 
-#include <GfxDriver/Pipeline/LayoutManager.h>
+#include <GfxDriver/Pipeline/BufferLayoutManager.h>
 
 #ifdef HAVE_CUDA
 #include <thrust/device_ptr.h>

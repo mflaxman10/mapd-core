@@ -54,14 +54,14 @@ RenderQueryRunner::RenderQueryRunner(
     , executor_(Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID,
                                       db_handler.jit_debug_ ? "/tmp" : "",
                                       db_handler.jit_debug_ ? "mapdquery" : "",
-                                      db_handler.mapd_parameters_))
+                                      db_handler.system_parameters_))
     , render_info_(std::move(render_session), {true})
     , render_query_exec_opts_({db_handler.allow_multifrag_,
                                db_handler.allow_loop_joins_,
                                g_enable_watchdog,
                                g_enable_dynamic_watchdog,
                                g_dynamic_watchdog_time_limit,
-                               db_handler.mapd_parameters_.gpu_input_mem_limit,
+                               db_handler.system_parameters_.gpu_input_mem_limit,
                                db_handler.jit_debug_}) {}
 
 void RenderQueryRunner::notifyQueryExecutionComplete() const {

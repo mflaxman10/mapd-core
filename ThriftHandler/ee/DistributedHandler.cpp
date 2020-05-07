@@ -176,7 +176,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                      const std::string& nonce,
                                      const int32_t first_n,
                                      const int32_t at_most_n,
-                                     const SystemParameters& mapd_parameters) {
+                                     const SystemParameters& system_parameters) {
 #ifdef MAPD_EDITION_EE
 
 #if defined(HAVE_DISTRIBUTED_5_0)
@@ -190,7 +190,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 
   auto const session_ptr = query_state_proxy.getQueryState().getConstSessionInfo();
   auto execute_calcite_permissable_query =
-      [this, &query_state_proxy, &mapd_parameters](
+      [this, &query_state_proxy, &system_parameters](
           TQueryResult& _return,
           std::shared_ptr<Catalog_Namespace::SessionInfo const> const& session_ptr,
           const std::string& query_str,
@@ -209,7 +209,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         TPlanResult parse_result;
         lockmgr::LockedTableDescriptors locks;
         std::tie(parse_result, locks) = mapd_handler_->parse_to_ra(
-            query_state_proxy, query_str, {}, acquire_locks, mapd_parameters);
+            query_state_proxy, query_str, {}, acquire_locks, system_parameters);
         const auto query_ra = parse_result.plan_result;
 
         ExecutionOptions eo = {false,
@@ -223,7 +223,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                g_dynamic_watchdog_time_limit,
                                false,
                                false,
-                               mapd_handler_->mapd_parameters_.gpu_input_mem_limit,
+                               mapd_handler_->system_parameters_.gpu_input_mem_limit,
                                g_enable_runtime_query_interrupt,
                                g_runtime_query_interrupt_frequency};
         const auto clock_begin = timer_start();
@@ -241,7 +241,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     if (pw.isCalciteExplain()) {
       const auto query_ra =
           mapd_handler_
-              ->parse_to_ra(query_state_proxy, query_str, {}, false, mapd_parameters)
+              ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
               .first.plan_result;
       // return the ra as the result
       mapd_handler_->convert_explain(_return, ResultSet(query_ra), true);
@@ -249,7 +249,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     } else if (pw.isPlanExplain()) {
       const auto query_ra =
           mapd_handler_
-              ->parse_to_ra(query_state_proxy, query_str, {}, false, mapd_parameters)
+              ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
               .first.plan_result;
       auto& cat = session_ptr->getCatalog();
       auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
@@ -263,7 +263,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     } else if (pw.isCalciteDdl()) {
       const auto query_ra =
           mapd_handler_
-              ->parse_to_ra(query_state_proxy, query_str, {}, false, mapd_parameters)
+              ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
               .first.plan_result;
       mapd_handler_->executeDdl(_return, query_ra, session_ptr);
       return;
@@ -599,7 +599,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                             "",
                             -1,
                             -1,
-                            mapd_parameters);
+                            system_parameters);
           }
         } catch (...) {
           // eat it
@@ -715,7 +715,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
                          g_dynamic_watchdog_time_limit,
                          false,
                          false,
-                         mapd_handler_->mapd_parameters_.gpu_input_mem_limit,
+                         mapd_handler_->system_parameters_.gpu_input_mem_limit,
                          g_enable_runtime_query_interrupt,
                          g_runtime_query_interrupt_frequency,
                          ExecutorType::Native,
@@ -724,7 +724,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
   auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID,
                                         mapd_handler_->jit_debug_ ? "/tmp" : "",
                                         mapd_handler_->jit_debug_ ? "mapdquery" : "",
-                                        mapd_handler_->mapd_parameters_);
+                                        mapd_handler_->system_parameters_);
   executor->setCatalog(&cat);
   mapd_unique_lock<mapd_shared_mutex> session_write_lock(executor->getSessionLock());
   executor->setCurrentQuerySession(parent_session, session_write_lock);

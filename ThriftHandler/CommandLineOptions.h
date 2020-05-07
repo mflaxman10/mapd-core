@@ -61,7 +61,7 @@ class CommandLineOptions {
   bool enable_legacy_syntax = true;
   AuthMetadata authMetadata;
 
-  SystemParameters mapd_parameters;
+  SystemParameters system_parameters;
 #ifdef HAVE_RENDERING
   bool enable_rendering = true;
 #else

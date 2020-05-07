@@ -47,7 +47,8 @@ class LeafAggregator {
                            const Catalog_Namespace::SessionInfo& parent_session_info,
                            const std::string& query_ra,
                            const ExecutionOptions& eo,
-                           RenderInfo* render_info = nullptr);
+                           RenderInfo* render_info = nullptr,
+                           std::vector<std::vector<size_t>> outer_fragment_indices = {});
 
   static bool queryShouldRunOnLeaves(const std::string& query_str);
 
@@ -144,11 +145,16 @@ class LeafAggregator {
 
   void clear_leaf_gpu_memory(const TSessionId session);
 
+  std::vector<size_t> query_get_outer_fragment_counts(
+      const Catalog_Namespace::SessionInfo& parent_session_info,
+      std::string& sql_query);
+
  private:
   std::vector<TPendingQuery> startQueryOnLeaves(
       const Catalog_Namespace::SessionInfo& parent_session_info,
       const std::string& query_ra,
-      const bool just_explain);
+      const bool just_explain,
+      std::vector<std::vector<size_t>> outer_fragment_indices = {});
 
   void broadcastResultSet(const ResultSet* result_set,
                           const TRowDescriptor& row_desc,

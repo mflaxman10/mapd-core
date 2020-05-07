@@ -39,6 +39,9 @@ class MapDLeafHandler {
     CHECK(g_cluster && mapd_handler_ && mapd_handler_->leaf_aggregator_.leafCount() == 0);
   }
 
+  int64_t query_get_outer_fragment_count(const TSessionId& session,
+                                         const std::string& select_query);
+
   void check_table_consistency(TTableMeta& _return,
                                const TSessionId& session,
                                const int32_t table_id);
@@ -47,7 +50,8 @@ class MapDLeafHandler {
                    const TSessionId& leaf_session,
                    const TSessionId& parent_session,
                    const std::string& query_ra,
-                   const bool just_explain);
+                   const bool just_explain,
+                   const std::vector<int64_t>& outer_fragment_indices);
 
   void execute_query_step(TStepResult& _return, const TPendingQuery& pending_query);
 

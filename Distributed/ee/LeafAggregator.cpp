@@ -548,13 +548,14 @@ AggregatedResult LeafAggregator::execute(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const std::string& query_ra,
     const ExecutionOptions& eo,
-    RenderInfo* render_info) {
+    RenderInfo* render_info,
+    std::vector<std::vector<size_t>> outer_fragment_indices) {
   CHECK(executor);
   const auto clock_begin = timer_start();
   std::lock_guard<std::mutex> execution_lock(execution_mutex_);
   const auto queue_time_ms = timer_stop(clock_begin);
-  auto pending_queries =
-      startQueryOnLeaves(parent_session_info, query_ra, eo.just_explain);
+  auto pending_queries = startQueryOnLeaves(
+      parent_session_info, query_ra, eo.just_explain, outer_fragment_indices);
   // Don't support inconsistent catalogs or replicated table size across leaves, we need
   // to add an API for retrieving tables at a given generation in the fragmenter.
   check_query_tables_consistency(pending_queries, parent_session_info.getCatalog());
@@ -1183,10 +1184,20 @@ void LeafAggregator::set_table_epochLeaf(
 std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const std::string& query_ra,
-    const bool just_explain) {
+    const bool just_explain,
+    std::vector<std::vector<size_t>> outer_fragment_indices) {
   auto leaf_session_ids = getClientSessionIds(parent_session_info);
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   std::vector<std::future<TPendingQuery>> leaf_futures;
+
+  if (outer_fragment_indices.empty()) {
+    for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+      outer_fragment_indices.push_back({});
+    }
+  } else {
+    CHECK_EQ(outer_fragment_indices.size(), leaves_.size());
+  }
+
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     leaf_futures.emplace_back(std::async(
         std::launch::async,
@@ -1195,6 +1206,7 @@ std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
          &leaf_session_ids,
          &parent_session_info,
          &query_ra,
+         &outer_fragment_indices,
          this] {
           TPendingQuery pending_query;
           try {
@@ -1202,7 +1214,8 @@ std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
                                            leaf_session_ids[leaf_idx],
                                            parent_session_info.get_session_id(),
                                            query_ra,
-                                           just_explain);
+                                           just_explain,
+                                           outer_fragment_indices[leaf_idx]);
           } catch (const TException&) {
             const auto credentials = getSessionCredentials(parent_session_info);
             leaf_session_ids[leaf_idx] = leaves_[leaf_idx]->connect(
@@ -1211,7 +1224,8 @@ std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
                                            leaf_session_ids[leaf_idx],
                                            parent_session_info.get_session_id(),
                                            query_ra,
-                                           just_explain);
+                                           just_explain,
+                                           outer_fragment_indices[leaf_idx]);
           }
           return pending_query;
         }));
@@ -1591,4 +1605,30 @@ void LeafAggregator::set_license_key_leaf(const std::string& key,
   for (auto& leaf_future : leaf_futures) {
     leaf_future.wait();
   }
+}
+
+std::vector<size_t> LeafAggregator::query_get_outer_fragment_counts(
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    std::string& sql_query) {
+  const auto leaf_session_ids = getClientSessionIds(parent_session_info);
+  CHECK_EQ(leaves_.size(), leaf_session_ids.size());
+  std::vector<std::future<size_t>> leaf_futures;
+  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+    leaf_futures.emplace_back(
+        std::async(std::launch::async, [leaf_idx, &leaf_session_ids, &sql_query, this] {
+          const auto& leaf = leaves_[leaf_idx];
+          size_t count =
+              leaf->query_get_outer_fragment_count(leaf_session_ids[leaf_idx], sql_query);
+          return count;
+        }));
+  }
+  for (auto& leaf_future : leaf_futures) {
+    leaf_future.wait();
+  }
+  std::vector<size_t> results;
+  for (auto& leaf_future : leaf_futures) {
+    auto count = leaf_future.get();
+    results.push_back(count);
+  }
+  return results;
 }

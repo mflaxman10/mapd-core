@@ -585,6 +585,11 @@ void HAHandler::import_geo_table(const TSessionId& session,
   }
 };
 
+int64_t HAHandler::query_get_outer_fragment_count(const TSessionId& session,
+                                                  const std::string& select_query) {
+  return db_handler_->query_get_outer_fragment_count(session, select_query);
+}
+
 void HAHandler::check_table_consistency(TTableMeta& _return,
                                         const TSessionId& session,
                                         const int32_t table_id) {
@@ -596,8 +601,14 @@ void HAHandler::start_query(TPendingQuery& _return,
                             const TSessionId& leaf_session,
                             const TSessionId& parent_session,
                             const std::string& query_ra,
-                            const bool just_explain) {
-  db_handler_->start_query(_return, leaf_session, parent_session, query_ra, just_explain);
+                            const bool just_explain,
+                            const std::vector<int64_t>& outer_fragment_indices) {
+  db_handler_->start_query(_return,
+                           leaf_session,
+                           parent_session,
+                           query_ra,
+                           just_explain,
+                           outer_fragment_indices);
 };
 
 void HAHandler::execute_query_step(TStepResult& _return,

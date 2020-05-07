@@ -84,9 +84,16 @@ void PersistentLeafClient::start_query(TPendingQuery& _return,
                                        const TSessionId leaf_session,
                                        const TSessionId parent_session,
                                        const std::string& query_ra,
-                                       const bool just_explain) {
+                                       const bool just_explain,
+                                       std::vector<size_t> outer_fragment_indices) {
   auto client = getClient();
-  client->start_query(_return, leaf_session, parent_session, query_ra, just_explain);
+  std::vector<int64_t> outer_frags;
+  for (auto idx : outer_fragment_indices) {
+    outer_frags.push_back(static_cast<int64_t>(idx));
+  }
+
+  client->start_query(
+      _return, leaf_session, parent_session, query_ra, just_explain, outer_frags);
 }
 
 void PersistentLeafClient::execute_query_step(TStepResult& _return,
@@ -288,4 +295,12 @@ TLicenseInfo PersistentLeafClient::set_license_key(const std::string& key,
   TSessionId session("unknown");
   client->set_license_key(result, session, key, nonce);
   return result;
+}
+
+size_t PersistentLeafClient::query_get_outer_fragment_count(
+    const TSessionId session,
+    const std::string& sql_query) {
+  auto client = getClient();
+  auto count = client->query_get_outer_fragment_count(session, sql_query);
+  return static_cast<size_t>(count);
 }

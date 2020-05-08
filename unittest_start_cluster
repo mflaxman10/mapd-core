@@ -88,6 +88,9 @@ else
   echo
   echo "You can start ShowCommandsDdlTest in aggregator mode in the following way:"
   echo "./ShowCommandsDdlTest --gtest_output=xml:../ --cluster ../unittest_cluster_data/cluster.js"
+  echo
+  echo "You can start FilePathWhitelistTest in aggregator mode in the following way:"
+  echo "./FilePathWhitelistTest --gtest_output=xml:../ --cluster ../unittest_cluster_data/cluster.js"
 fi
 echo
 echo

@@ -507,6 +507,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       auto stmt = parse_trees.front().get();
       Parser::ExportQueryStmt* export_stmt = dynamic_cast<Parser::ExportQueryStmt*>(stmt);
       CHECK(export_stmt);
+      export_stmt->setServerConfigPath(system_parameters.config_file);
 
       // using thrift distributed leafs connector
       ThriftDistributedItasLeafConnector connector(mapd_handler_,

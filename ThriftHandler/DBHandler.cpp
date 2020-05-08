@@ -1193,8 +1193,11 @@ void DBHandler::sql_execute_df(TDataFrame& _return,
       lockmgr::LockedTableDescriptors locks;
       _return.execution_time_ms += measure<>::execution([&]() {
         TPlanResult result;
-        std::tie(result, locks) = parse_to_ra(
-            query_state->createQueryStateProxy(), query_str, {}, true, system_parameters_);
+        std::tie(result, locks) = parse_to_ra(query_state->createQueryStateProxy(),
+                                              query_str,
+                                              {},
+                                              true,
+                                              system_parameters_);
         query_ra = result.plan_result;
       });
 
@@ -5262,8 +5265,9 @@ void DBHandler::sql_execute_impl(TQueryResult& _return,
         // i.e., no filter push down so we continue with the initial (unchanged) query's
         // calcite explanation.
         CHECK(!locks.empty());
-        query_ra = parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters_)
-                       .first.plan_result;
+        query_ra =
+            parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters_)
+                .first.plan_result;
         convert_explain(_return, ResultSet(query_ra), true);
         return;
       }
@@ -5422,6 +5426,14 @@ void DBHandler::sql_execute_impl(TQueryResult& _return,
       auto select_stmt = dynamic_cast<Parser::SelectStmt*>(stmt.get());
       if (!select_stmt) {
         check_read_only("Non-SELECT statements");
+      }
+      auto copy_table_stmt = dynamic_cast<Parser::CopyTableStmt*>(stmt.get());
+      if (copy_table_stmt) {
+        copy_table_stmt->setServerConfigPath(system_parameters_.config_file);
+      }
+      auto export_query_stmt = dynamic_cast<Parser::ExportQueryStmt*>(stmt.get());
+      if (export_query_stmt) {
+        export_query_stmt->setServerConfigPath(system_parameters_.config_file);
       }
       auto ddl = dynamic_cast<Parser::DDLStmt*>(stmt.get());
       if (!handle_ddl(ddl)) {
@@ -6217,7 +6229,8 @@ void DBHandler::executeDdl(
     TQueryResult& _return,
     const std::string& query_ra,
     std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr) {
-  DdlCommandExecutor executor = DdlCommandExecutor(query_ra, session_ptr);
+  DdlCommandExecutor executor =
+      DdlCommandExecutor(query_ra, session_ptr, system_parameters_.config_file);
   if (executor.isShowUserSessions()) {
     getUserSessions(*session_ptr, _return);
   } else {

@@ -305,6 +305,12 @@ class ServerCluster : public Distributed::Cluster {
 
 #endif
 
+    // Skip config file only options
+    if (!boost::starts_with(line, "allowed-import-paths") &&
+        !boost::starts_with(line, "allowed-export-paths")) {
+    }
+                                    "ssl trust store")) {
+                            boost::is_any_of("\"'"));
 void heartbeat() {
   // Block all signals for this heartbeat thread, only.
   sigset_t set;

@@ -84,9 +84,9 @@ class JoinHashTableInterface {
   virtual int64_t getJoinHashBuffer(const ExecutorDeviceType device_type,
                                     const int device_id = 0) const noexcept = 0;
 
-  virtual size_t getJoinHashBufferSize(const ExecutorDeviceType device_type,
-                                       const int device_id = 0) const
-      noexcept = 0;  // bytes
+  virtual size_t getJoinHashBufferSize(
+      const ExecutorDeviceType device_type,
+      const int device_id = 0) const noexcept = 0;  // bytes
 
   virtual std::string toString(const ExecutorDeviceType device_type,
                                const int device_id = 0,
@@ -134,7 +134,7 @@ class JoinHashTableInterface {
 
   JoinColumn fetchJoinColumn(
       const Analyzer::ColumnVar* hash_col,
-      const std::deque<Fragmenter_Namespace::FragmentInfo>& fragment_info,
+      const std::vector<Fragmenter_Namespace::FragmentInfo>& fragment_info,
       const Data_Namespace::MemoryLevel effective_memory_level,
       const int device_id,
       std::vector<std::shared_ptr<Chunk_NS::Chunk>>& chunks_owner,

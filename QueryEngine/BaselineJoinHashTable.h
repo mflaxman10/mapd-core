@@ -150,7 +150,7 @@ class BaselineJoinHashTable : public JoinHashTableInterface {
   };
 
   virtual ColumnsForDevice fetchColumnsForDevice(
-      const std::deque<Fragmenter_Namespace::FragmentInfo>& fragments,
+      const std::vector<Fragmenter_Namespace::FragmentInfo>& fragments,
       const int device_id,
       ThrustAllocator& dev_buff_owner);
 
@@ -254,8 +254,8 @@ class BaselineJoinHashTable : public JoinHashTableInterface {
   void freeHashBufferGpuMemory();
   void freeHashBufferCpuMemory();
 
-  bool layoutRequiresAdditionalBuffers(JoinHashTableInterface::HashType layout) const
-      noexcept override {
+  bool layoutRequiresAdditionalBuffers(
+      JoinHashTableInterface::HashType layout) const noexcept override {
     return (layout == JoinHashTableInterface::HashType::ManyToMany ||
             layout == JoinHashTableInterface::HashType::OneToMany);
   };

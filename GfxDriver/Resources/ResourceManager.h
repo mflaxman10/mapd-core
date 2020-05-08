@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "GfxDriver/Pipeline/Types.h"
 #include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/ResourcePtr.h"
@@ -173,7 +174,7 @@ class ResourceManager {
   void releaseSharedBuffer(shared_resource_ptr<BufferWrapper> buffer_wrapper);
 
   //
-  // primitive assemblies
+  // pipeline components
   //
 
   virtual PrimitiveAssemblyUqPtr createPrimitiveAssembly(
@@ -190,15 +191,13 @@ class ResourceManager {
       const uint32_t num_instances_per_attr = 1,
       IndexBuffer* instanced_ibo = nullptr) const = 0;
 
-  //
-  // material
-  //
-
   virtual MaterialUqPtr createMaterial(
       const std::string& resource_tracking_string,
       ShaderManager::BuilderShPtrVector& builders) const = 0;
 
   virtual MaterialUqPtr cloneMaterial(const Material& material_to_clone) const = 0;
+
+  virtual PipelineDescriptorUqPtr createPipelineDescriptor() const = 0;
 
   //
   // stats

@@ -9,6 +9,7 @@
 #endif
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "Shared/Logger.h"
 #include "Tests/TestHelpers.h"
 
@@ -156,33 +157,33 @@ TEST_F(VulkanDeviceContextTest, ExportVulkanMemoryTest) {
 /*
  * OpenGLContext specific tests
  */
-static std::vector<gl::GLenum> gl_enable_flag_enum_values({gl::GL_BLEND,
-                                                           gl::GL_CULL_FACE,
-                                                           gl::GL_MULTISAMPLE,
-                                                           gl::GL_DEPTH_TEST,
-                                                           gl::GL_STENCIL_TEST,
-                                                           gl::GL_PROGRAM_POINT_SIZE});
-
-TEST_F(OpenGLContextTest, OpenGLContextGLEnableTest) {
+TEST_F(OpenGLContextTest, OpenGLContextGLPipelineDescriptorPersistenceTest) {
   // Just grab context(0) in case of multi-gpu
   auto* glcontext = dynamic_cast<OpenGLContext*>(this->device_contexts_[0].get());
   ASSERT_NE(glcontext, nullptr);
 
   DeviceContext::ContextGuard ctx_guard(glcontext);
 
-  // Test invalid enum
-  EXPECT_ANY_THROW(glcontext->setEnabled(gl::GL_BYTE, true));
+  auto pipeline_descriptor = glcontext->getResourceManager().createPipelineDescriptor();
 
-  // Test values actually stick
-  for (auto gl_enum : gl_enable_flag_enum_values) {
-    EXPECT_NO_THROW(glcontext->setEnabled(gl_enum, true));
-    bool value = false;
-    EXPECT_NO_THROW(value = glcontext->getAttr<bool>(gl_enum));
-    EXPECT_EQ(true, value);
-    EXPECT_NO_THROW(glcontext->setEnabled(gl_enum, false));
-    EXPECT_NO_THROW(value = glcontext->getAttr<bool>(gl_enum));
-    EXPECT_EQ(false, value);
-  }
+  // activate and compare
+  EXPECT_NO_THROW(glcontext->activatePipelineDescriptor(*pipeline_descriptor));
+  EXPECT_NO_THROW(glcontext->comparePipelineDescriptor(*pipeline_descriptor));
+
+  // now set a bunch of stuff that's not the default
+  pipeline_descriptor->setEnableBlend(true);
+  // ...
+
+  // activate and compare again
+  EXPECT_NO_THROW(glcontext->activatePipelineDescriptor(*pipeline_descriptor));
+  EXPECT_NO_THROW(glcontext->comparePipelineDescriptor(*pipeline_descriptor));
+
+  // reset
+  pipeline_descriptor->setToDefault();
+
+  // activate and compare again
+  EXPECT_NO_THROW(glcontext->activatePipelineDescriptor(*pipeline_descriptor));
+  EXPECT_NO_THROW(glcontext->comparePipelineDescriptor(*pipeline_descriptor));
 }
 
 /*
@@ -209,7 +210,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateVertexBuffer) {
 
 // Test resource_ptr, shared_resource_ptr, with generic Buffer types
 TYPED_TEST(TypedDeviceContextTest, ResourcePtrBufferWrapperTest) {
-  constexpr std::array<BufferType, 5> generic_buffer_types = {
+  static constexpr std::array<BufferType, 5> generic_buffer_types = {
       BufferType::kVertexBuffer,
       BufferType::kUniformBuffer,
       BufferType::kIndirectDrawVertexBuffer,
@@ -257,8 +258,8 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrBufferWrapperTest) {
 // Test create / destroy of Texture2d and Texture2dArray with all required formats. Should
 // be expanded in the future for more API coverage (SamplerState etc)
 TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
-  constexpr std::array<std::pair<PixelFormat, ImageAspect>,
-                       static_cast<size_t>(PixelFormat::kCOUNT)>
+  static constexpr std::array<std::pair<PixelFormat, ImageAspect>,
+                              static_cast<size_t>(PixelFormat::kCOUNT)>
       pixel_formats_and_aspects{
           {{PixelFormat::kR8, ImageAspect::kColor},
            {PixelFormat::kRG8, ImageAspect::kColor},
@@ -458,8 +459,9 @@ TEST_F(OpenGLContextDeathTest, CheckActiveGLContextDeathTest) {
   // Just grab context(0) in case of multi-gpu
   auto* glcontext = dynamic_cast<OpenGLContext*>(this->device_contexts_[0].get());
   ASSERT_NE(glcontext, nullptr);
-  // Attempting to call an OpenGL function with no active context
-  EXPECT_DEATH(glcontext->setEnabled(gl::GL_BLEND, true), "");
+  // Attempting to activate a Pipeline Descriptor (make GL calls) with no active context
+  auto pipeline_descriptor = glcontext->getResourceManager().createPipelineDescriptor();
+  EXPECT_DEATH(glcontext->activatePipelineDescriptor(*pipeline_descriptor), "");
 }
 #endif
 

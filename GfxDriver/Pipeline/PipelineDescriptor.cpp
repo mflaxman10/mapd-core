@@ -1,0 +1,92 @@
+#include "GfxDriver/Pipeline/PipelineDescriptor.h"
+
+#include "Shared/Logger.h"
+
+namespace gfx {
+
+PipelineDescriptor::PipelineDescriptor() {
+  setToDefault();
+}
+
+void PipelineDescriptor::setToDefault() {
+  enable_blend_ = false;
+  enable_multisample_ = false;
+  enable_depth_test_ = false;
+  enable_stencil_test_ = false;
+  enable_program_point_size_ = false;
+  depth_func_ = DepthFunc::kLess;
+  color_mask_ = true;
+  depth_mask_ = true;
+  stencil_mask_ = 0xFFFFFFFFU;
+  blend_color_ = {0.0f, 0.0f, 0.0f, 0.0f};
+  blend_func_src_ = BlendFunc::kOne;
+  blend_func_dst_ = BlendFunc::kZero;
+  blend_equation_ = BlendEquation::kAdd;
+  stencil_op_sfail_ = StencilOp::kKeep;
+  stencil_op_dpfail_ = StencilOp::kKeep;
+  stencil_op_dppass_ = StencilOp::kKeep;
+  stencil_func_ = StencilFunc::kAlways;
+  stencil_func_ref_ = 0;
+  stencil_func_mask_ = 0xFFFFFFFF;
+  point_sprite_coord_origin_ = PointSpriteCoordOrigin::kLowerLeft;
+  material_ = nullptr;
+  primitive_assembly_ = nullptr;
+  indirect_draw_vertex_buffer_ = nullptr;
+  indirect_draw_index_buffer_ = nullptr;
+}
+
+}  // namespace gfx
+
+constexpr std::string_view to_string(const gfx::DepthFunc value) {
+  return gfx::depth_func_to_string[static_cast<int>(value)];
+}
+
+constexpr std::string_view to_string(const gfx::BlendFunc value) {
+  return gfx::blend_func_to_string[static_cast<int>(value)];
+}
+
+constexpr std::string_view to_string(const gfx::BlendEquation value) {
+  return gfx::blend_equation_to_string[static_cast<int>(value)];
+}
+
+constexpr std::string_view to_string(const gfx::StencilOp value) {
+  return gfx::stencil_op_to_string[static_cast<int>(value)];
+}
+
+constexpr std::string_view to_string(const gfx::StencilFunc value) {
+  return gfx::stencil_func_to_string[static_cast<int>(value)];
+}
+
+constexpr std::string_view to_string(const gfx::PointSpriteCoordOrigin value) {
+  return gfx::point_sprite_coord_origin_to_string[static_cast<int>(value)];
+}
+
+std::ostream& operator<<(std::ostream& os, const gfx::DepthFunc value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const gfx::BlendEquation value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const gfx::StencilOp value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const gfx::StencilFunc value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const gfx::BlendFunc value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const gfx::PointSpriteCoordOrigin value) {
+  os << to_string(value);
+  return os;
+}

@@ -66,7 +66,9 @@ class SymbolMark_Proc : public BaseMark {
   void _updateShader() final;
   void _buildFillPrimitiveAssemblies(PerGpuData& gpuData) final;
   void _bindUniformProperties(const GfxDriver::DeviceContext& device_ctx,
-                              GfxDriver::Material& activeMaterial);
+                              GfxDriver::Material& activeMaterial,
+                              uint32_t viewport_width,
+                              uint32_t viewport_height);
   void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
                                          const std::set<GpuId>& usedGpus,
                                          const std::set<GpuId>& unusedGpus) final;

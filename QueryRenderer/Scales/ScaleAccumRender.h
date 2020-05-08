@@ -76,6 +76,8 @@ class ScaleAccumRender : boost::noncopyable {
   void postRender(const GpuId& gpu_id);
   void render(const gfx::DeviceContext& device_context,
               QueryFramebuffer& framebuffer,
+              const uint32_t width,
+              const uint32_t height,
               const gfx::Texture2dArray* comp_texture_array = nullptr);
 
   // textures
@@ -171,7 +173,9 @@ class ScaleAccumRender : boost::noncopyable {
                                   gfx::Texture2d* extent_texture,
                                   const gfx::Texture2d* texture,
                                   const gfx::Texture2dArray* texture_array,
-                                  bool do_calc_std_dev);
+                                  bool do_calc_std_dev,
+                                  const uint32_t width,
+                                  const uint32_t height);
 
   std::string getSubroutineName() const;
 

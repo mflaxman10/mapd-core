@@ -1,6 +1,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 
 #include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPipelineDescriptor.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanImageSampler.h"
@@ -133,6 +134,10 @@ PrimitiveAssemblyUqPtr VulkanResourceManager::createPrimitiveAssembly(
                                                    instances_attr_map,
                                                    num_instances_per_attr,
                                                    instanced_ibo);
+}
+
+PipelineDescriptorUqPtr VulkanResourceManager::createPipelineDescriptor() const {
+  return std::make_unique<VulkanPipelineDescriptor>();
 }
 
 }  // namespace gfx

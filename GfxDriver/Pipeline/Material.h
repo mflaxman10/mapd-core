@@ -79,8 +79,7 @@ class Material {
   virtual void prepareForRendering() = 0;
   virtual void unprepareForRendering() = 0;
 
-  enum class ViewportBindMode { kAll, kHeightWidth, kPosition };
-  void bindViewport(const ViewportBindMode bind_mode);
+  void setViewportAttributes(uint32_t x, uint32_t y, uint32_t width, uint32_t height);
 
  protected:
   const DeviceContext& device_ctx_;

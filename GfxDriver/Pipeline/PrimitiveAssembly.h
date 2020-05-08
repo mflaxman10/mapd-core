@@ -27,10 +27,6 @@ class PrimitiveAssembly {
   virtual bool isDirty() const = 0;
   virtual void markDirty() = 0;
 
-  // in GL this is called directly
-  // for Vulkan, this object is passed to the PipelineBuilder
-  virtual void bindGLVertexArray() = 0;
-
   void addDependency(PrimitiveAssemblyDependency* dependency);
   void removeDependency(PrimitiveAssemblyDependency* dependency);
 

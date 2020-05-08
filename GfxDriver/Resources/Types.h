@@ -56,9 +56,7 @@ struct ResourceTrackingData {
   std::string stackTrace;
 };
 
-// Abstract primitive assemblies
-// VAO on GL
-// VertexInputState and InputAssemblyState on Vulkan
+// Resource wrappers
 class PrimitiveAssembly;
 using PrimitiveAssemblyUqPtr = std::unique_ptr<PrimitiveAssembly>;
 

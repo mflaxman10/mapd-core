@@ -3,6 +3,7 @@
 #include <exception>
 
 #include "GfxDriver/Drivers/GL/Pipeline/GLMaterial.h"
+#include "GfxDriver/Drivers/GL/Pipeline/GLPipelineDescriptor.h"
 #include "GfxDriver/Drivers/GL/Pipeline/GLPrimitiveAssembly.h"
 #include "GfxDriver/Drivers/GL/Resources/GLBaseBuffer.h"
 #include "GfxDriver/Drivers/GL/Resources/GLImageSampler.h"
@@ -194,6 +195,10 @@ MaterialUqPtr GLResourceManager::createMaterial(
 
 MaterialUqPtr GLResourceManager::cloneMaterial(const Material& material_to_clone) const {
   return std::make_unique<GLMaterial>(device_ctx_, material_to_clone);
+}
+
+PipelineDescriptorUqPtr GLResourceManager::createPipelineDescriptor() const {
+  return std::make_unique<GLPipelineDescriptor>();
 }
 
 resource_ptr<ImageView> GLResourceManager::createImageView(

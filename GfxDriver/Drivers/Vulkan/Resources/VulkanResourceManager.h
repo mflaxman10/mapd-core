@@ -91,6 +91,8 @@ class VulkanResourceManager : public ResourceManager {
   MaterialUqPtr cloneMaterial(const Material& material_to_clone) const final {
     return nullptr;
   };
+
+  PipelineDescriptorUqPtr createPipelineDescriptor() const final;
 };
 
 }  // namespace gfx

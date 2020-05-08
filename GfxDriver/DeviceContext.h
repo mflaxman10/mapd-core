@@ -65,16 +65,9 @@ class DeviceContext : boost::noncopyable {
   virtual const bool isPixelFormatSupported(PixelFormat pixel_format) const = 0;
 
   // Clear attachments
-  virtual void clearColorAttachment(float r, float g, float b, float a) const = 0;
-  virtual void clearDepthAttachment(float depth) const = 0;
-  virtual void clearStencilAttachment(const int32_t stencil) const = 0;
-
-  // clear color, depth and stencil to 0.0 (API can be added to specify values if future
-  // need arises)
   virtual void clearAttachmentsToZero() const = 0;
-
-  // Viewport
-  virtual Objects::Viewport getViewport() const = 0;
+  virtual void clearDepthAttachmentToZero() const = 0;
+  virtual void clearStencilAttachmentToZero() const = 0;
 
  protected:
   const BaseDriver& driver_;

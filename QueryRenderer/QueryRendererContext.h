@@ -152,7 +152,8 @@ class QueryRendererContext {
                         const std::string& resourceTrackingString,
                         GfxDriver::ShaderManager::BuilderShPtrVector builders) const;
   void clearMarkShaders(BaseMark& mark) const;
-  bool drawMark(BaseMark& mark, const GfxDriver::DeviceContext& deviceContext) const;
+  bool drawMark(const uint32_t mark_config_index,
+                const GfxDriver::DeviceContext& deviceContext) const;
 
   // Entity validation
   bool isReadyForRender(const BaseScale& scale) const;

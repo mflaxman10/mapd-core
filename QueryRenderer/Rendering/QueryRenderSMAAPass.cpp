@@ -6,6 +6,7 @@
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Drivers/GL/Resources/GLShader.h"
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
@@ -376,22 +377,25 @@ void QueryRenderSMAAPass::runSeparateMultisamplePass(uint32_t viewport_width,
 
   std::array<float, 2> viewport_scaling({1.0f, 1.0f});
 
-  const auto blend_enabled = gl_context->getAttr<bool>(GL_BLEND);
-  const auto multisample_enabled = gl_context->getAttr<bool>(GL_MULTISAMPLE);
+  auto pipeline_descriptor = gl_context->getResourceManager().createPipelineDescriptor();
+
+  pipeline_descriptor->setEnableBlend(false);
+  pipeline_descriptor->setEnableMultisample(false);
+
   const auto bound_fbo = gl_context->getBoundFramebuffer();
 
   ScopeGuard const unbind_and_disable = [&] {
-    gl_context->setEnabled(GL_BLEND, blend_enabled);
-    gl_context->setEnabled(GL_MULTISAMPLE, multisample_enabled);
-    gl_context->bindMaterial(nullptr);
+    pipeline_descriptor->setToDefault();
+    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
     gl_context->bindFramebuffer(bound_fbo);
   };
 
-  gl_context->disable(GL_BLEND);
-  gl_context->disable(GL_MULTISAMPLE);
+  pipeline_descriptor->setMaterial(separate_multisample_material_.get());
+
+  gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+
   gl_context->bindFramebuffer(separate_multisample_fbo_.get());
   gl_context->clearAttachmentsToZero();
-  gl_context->bindMaterial(separate_multisample_material_.get());
   separate_multisample_material_->setUniformAttribute<std::array<float, 2>>(
       "VIEWPORT_SCALING", viewport_scaling);
   separate_multisample_material_->setSamplerAttribute("colorTex", *input_texture);
@@ -471,141 +475,144 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
       {full_width / viewport_width, full_height / viewport_height});
 
   auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
-  const auto curr_enable_blend = gl_context->getAttr<bool>(GL_BLEND);
-  const auto curr_enable_depth = gl_context->getAttr<bool>(GL_DEPTH_TEST);
-  const auto curr_blend_color = gl_context->getAttrv<float, 4>(GL_BLEND_COLOR);
-  const auto curr_blend_eq_rgb = gl_context->getAttr<GLenum>(GL_BLEND_EQUATION_RGB);
-  const auto curr_blend_eq_alpha = gl_context->getAttr<GLenum>(GL_BLEND_EQUATION_ALPHA);
-  const auto curr_src_blend_rgb = gl_context->getAttr<GLenum>(GL_BLEND_SRC_RGB);
-  const auto curr_src_blend_alpha = gl_context->getAttr<GLenum>(GL_BLEND_SRC_ALPHA);
-  const auto curr_dst_blend_rgb = gl_context->getAttr<GLenum>(GL_BLEND_DST_RGB);
-  const auto curr_dst_blend_alpha = gl_context->getAttr<GLenum>(GL_BLEND_DST_ALPHA);
+
   const auto curr_output_attachments =
       output_fbo->getAttachmentManager().getEnabledAttachments();
 
   ScopeGuard const unbind_and_reset = [&] {
-    gl_context->bindMaterial(nullptr);
-    gl_context->setEnabled(GL_BLEND, curr_enable_blend);
-    gl_context->setEnabled(GL_DEPTH_TEST, curr_enable_depth);
-    gl_context->setBlendColor(curr_blend_color);
-    gl_context->setBlendEquationSeparate(curr_blend_eq_rgb, curr_blend_eq_alpha);
-    gl_context->setBlendFuncSeparate(curr_src_blend_rgb,
-                                     curr_dst_blend_rgb,
-                                     curr_src_blend_alpha,
-                                     curr_dst_blend_alpha);
     output_fbo->getAttachmentManager().setEnabledAttachments(curr_output_attachments);
   };
 
   GfxDriver::DeviceContext::ContextGuard ctx_guard(gl_context, false);
 
-  gl_context->disable(GL_BLEND);
-  gl_context->disable(GL_DEPTH_TEST);
   gl_context->setViewport(0, 0, viewport_width, viewport_height);
-  gl_context->setBlendColor(0, 0, 0, 0);
 
   if (do_multisample) {
+    auto pipeline_descriptor =
+        gl_context->getResourceManager().createPipelineDescriptor();
+
+    pipeline_descriptor->setEnableBlend(false);
+    pipeline_descriptor->setEnableDepthTest(false);
+    pipeline_descriptor->setBlendColor(0.0f, 0.0f, 0.0f, 0.0f);
+
     gl_context->bindFramebuffer(separate_multisample_fbo_.get());
     separate_multisample_fbo_->activateEnabledAttachmentsForDrawing();
     gl_context->clearAttachmentsToZero();
-    gl_context->bindMaterial(separate_multisample_material_.get());
+
     separate_multisample_material_->setUniformAttribute<std::array<float, 2>>(
         "VIEWPORT_SCALING", viewport_scaling);
     separate_multisample_material_->setSamplerAttribute("colorTex", *input_texture);
+
+    pipeline_descriptor->setMaterial(separate_multisample_material_.get());
+
+    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+
     gl_context->drawFullscreenQuad();
-    gl_context->bindMaterial(nullptr);
   }
 
   for (size_t i = 0; i < input_fbo->getNumSamples(); ++i) {
-    gl_context->disable(GL_BLEND);
-    input_texture =
-        (separate_multisample_textures_.size() ? separate_multisample_textures_[i].get()
-                                               : input_texture);
+    {
+      auto pipeline_descriptor =
+          gl_context->getResourceManager().createPipelineDescriptor();
 
-    // run the edge detection pass first
-    // TODO(croot): use a stencil buffer here to use in
-    // the second pass to improve performance a bit
-    gl_context->bindFramebuffer(edge_detection_fbo_.get());
-    gl_context->clearAttachmentsToZero();
+      pipeline_descriptor->setEnableBlend(false);
 
-    gl_context->bindMaterial(edge_detection_material_.get());
+      input_texture =
+          (separate_multisample_textures_.size() ? separate_multisample_textures_[i].get()
+                                                 : input_texture);
 
-    edge_detection_material_->setUniformAttribute<std::array<float, 4>>("SMAA_RT_METRICS",
-                                                                        viewport_metrics);
-    edge_detection_material_->setUniformAttribute<std::array<float, 4>>(
-        "FULL_SMAA_RT_METRICS", full_viewport_metrics);
-    edge_detection_material_->setUniformAttribute<std::array<float, 2>>(
-        "VIEWPORT_SCALING", viewport_scaling);
-    edge_detection_material_->setSamplerAttribute("colorTex", *input_texture);
+      // run the edge detection pass first
+      // TODO(croot): use a stencil buffer here to use in
+      // the second pass to improve performance a bit
+      gl_context->bindFramebuffer(edge_detection_fbo_.get());
+      gl_context->clearAttachmentsToZero();
 
-    gl_context->drawFullscreenQuad();
+      edge_detection_material_->setUniformAttribute<std::array<float, 4>>(
+          "SMAA_RT_METRICS", viewport_metrics);
+      edge_detection_material_->setUniformAttribute<std::array<float, 4>>(
+          "FULL_SMAA_RT_METRICS", full_viewport_metrics);
+      edge_detection_material_->setUniformAttribute<std::array<float, 2>>(
+          "VIEWPORT_SCALING", viewport_scaling);
+      edge_detection_material_->setSamplerAttribute("colorTex", *input_texture);
 
-    gl_context->bindMaterial(nullptr);
+      pipeline_descriptor->setMaterial(edge_detection_material_.get());
 
-    // now run the blending weight calculation pass
-    gl_context->bindFramebuffer(blending_weight_fbo_.get());
-    gl_context->clearAttachmentsToZero();
-    gl_context->bindMaterial(blending_weight_material_.get());
+      gl_context->activatePipelineDescriptor(*pipeline_descriptor);
 
-    blending_weight_material_->setUniformAttribute<std::array<float, 4>>(
-        "SMAA_RT_METRICS", viewport_metrics);
-    blending_weight_material_->setUniformAttribute<std::array<float, 4>>(
-        "FULL_SMAA_RT_METRICS", full_viewport_metrics);
-    blending_weight_material_->setUniformAttribute<std::array<float, 2>>(
-        "VIEWPORT_SCALING", viewport_scaling);
-    if (do_multisample) {
+      gl_context->drawFullscreenQuad();
+    }
+
+    {
+      auto pipeline_descriptor =
+          gl_context->getResourceManager().createPipelineDescriptor();
+
+      pipeline_descriptor->setEnableBlend(false);
+
+      // now run the blending weight calculation pass
+      gl_context->bindFramebuffer(blending_weight_fbo_.get());
+      gl_context->clearAttachmentsToZero();
+
       blending_weight_material_->setUniformAttribute<std::array<float, 4>>(
-          "subsampleIndices", subsample_indices_[i]);
-    }
-    blending_weight_material_->setSamplerAttribute("edgeTex", *edge_detection_texture_);
-    blending_weight_material_->setSamplerAttribute("areaTex", *area_texture_);
-    blending_weight_material_->setSamplerAttribute("searchTex", *search_texture_);
-
-    gl_context->drawFullscreenQuad();
-
-    gl_context->bindMaterial(nullptr);
-
-    // now do the neighborhood blend pass
-    gl_context->bindFramebuffer(output_fbo);
-
-    // TODO(croot): restore attachments?
-    output_fbo->getAttachmentManager().setEnabledAttachments(
-        {GfxDriver::Framebuffer::Attachment::kColor0});
-    output_fbo->activateEnabledAttachmentsForDrawing();
-
-    gl_context->bindMaterial(neighborhood_blend_material_.get());
-
-    if (i > 0) {
-      gl_context->enable(GL_BLEND);
-      gl_context->setBlendColor(0, 0, 0, 0.5);
-      gl_context->setBlendEquation(GL_FUNC_ADD);
-      gl_context->setBlendFunc(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA);
-    } else {
-      if (clear_output_fbo) {
-        gl_context->clearAttachmentsToZero();
-      } else {
-        gl_context->setEnabled(GL_BLEND, curr_enable_blend);
-        gl_context->setBlendColor(curr_blend_color);
-        gl_context->setBlendEquationSeparate(curr_blend_eq_rgb, curr_blend_eq_alpha);
-        gl_context->setBlendFuncSeparate(curr_src_blend_rgb,
-                                         curr_dst_blend_rgb,
-                                         curr_src_blend_alpha,
-                                         curr_dst_blend_alpha);
+          "SMAA_RT_METRICS", viewport_metrics);
+      blending_weight_material_->setUniformAttribute<std::array<float, 4>>(
+          "FULL_SMAA_RT_METRICS", full_viewport_metrics);
+      blending_weight_material_->setUniformAttribute<std::array<float, 2>>(
+          "VIEWPORT_SCALING", viewport_scaling);
+      if (do_multisample) {
+        blending_weight_material_->setUniformAttribute<std::array<float, 4>>(
+            "subsampleIndices", subsample_indices_[i]);
       }
+      blending_weight_material_->setSamplerAttribute("edgeTex", *edge_detection_texture_);
+      blending_weight_material_->setSamplerAttribute("areaTex", *area_texture_);
+      blending_weight_material_->setSamplerAttribute("searchTex", *search_texture_);
+
+      pipeline_descriptor->setMaterial(blending_weight_material_.get());
+
+      gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+
+      gl_context->drawFullscreenQuad();
     }
 
-    neighborhood_blend_material_->setUniformAttribute<std::array<float, 4>>(
-        "SMAA_RT_METRICS", viewport_metrics);
-    neighborhood_blend_material_->setUniformAttribute<std::array<float, 4>>(
-        "FULL_SMAA_RT_METRICS", full_viewport_metrics);
-    neighborhood_blend_material_->setUniformAttribute<std::array<float, 2>>(
-        "VIEWPORT_SCALING", viewport_scaling);
-    neighborhood_blend_material_->setSamplerAttribute("colorTex", *input_texture);
-    neighborhood_blend_material_->setSamplerAttribute("blendTex",
-                                                      *blending_weight_texture_);
+    {
+      auto pipeline_descriptor =
+          gl_context->getResourceManager().createPipelineDescriptor();
 
-    gl_context->drawFullscreenQuad();
+      if (i > 0) {
+        pipeline_descriptor->setEnableBlend(true);
+        pipeline_descriptor->setBlendColor(0.0f, 0.0f, 0.0f, 0.5f);
+        pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
+        pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kConstantAlpha,
+                                          gfx::BlendFunc::kOneMinusConstantAlpha);
+      }
 
-    gl_context->bindMaterial(nullptr);
+      // now do the neighborhood blend pass
+      gl_context->bindFramebuffer(output_fbo);
+
+      // TODO(croot): restore attachments?
+      output_fbo->getAttachmentManager().setEnabledAttachments(
+          {GfxDriver::Framebuffer::Attachment::kColor0});
+      output_fbo->activateEnabledAttachmentsForDrawing();
+
+      if (i == 0 && clear_output_fbo) {
+        gl_context->clearAttachmentsToZero();
+      }
+
+      neighborhood_blend_material_->setUniformAttribute<std::array<float, 4>>(
+          "SMAA_RT_METRICS", viewport_metrics);
+      neighborhood_blend_material_->setUniformAttribute<std::array<float, 4>>(
+          "FULL_SMAA_RT_METRICS", full_viewport_metrics);
+      neighborhood_blend_material_->setUniformAttribute<std::array<float, 2>>(
+          "VIEWPORT_SCALING", viewport_scaling);
+      neighborhood_blend_material_->setSamplerAttribute("colorTex", *input_texture);
+      neighborhood_blend_material_->setSamplerAttribute("blendTex",
+                                                        *blending_weight_texture_);
+
+      pipeline_descriptor->setMaterial(neighborhood_blend_material_.get());
+
+      gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+
+      gl_context->drawFullscreenQuad();
+    }
   }
 }
 

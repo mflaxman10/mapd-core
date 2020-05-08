@@ -10,6 +10,7 @@
 #include "GfxDriver/Drivers/GL/GLProfiler.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
@@ -719,11 +720,13 @@ void SymbolMark_Proc::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
 }
 
 void SymbolMark_Proc::_bindUniformProperties(const GfxDriver::DeviceContext& device_ctx,
-                                             GfxDriver::Material& activeMaterial) {
+                                             GfxDriver::Material& activeMaterial,
+                                             uint32_t viewport_width,
+                                             uint32_t viewport_height) {
   BaseMark::_bindKeyPropUniformAttributes(activeMaterial);
 
   if (hasProjection()) {
-    activeMaterial.bindViewport(GfxDriver::Material::ViewportBindMode::kHeightWidth);
+    activeMaterial.setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
   }
 
   for (auto prop : _propBufLocState.vboProps) {
@@ -758,9 +761,8 @@ void SymbolMark_Proc::_bindUniformProperties(const GfxDriver::DeviceContext& dev
   activeMaterial.setUniformAttribute("uPivoty", pivoty);
 
   if (_doAngle()) {
-    const auto& viewport = device_ctx.getViewport();
-    activeMaterial.setUniformAttribute("uInvWidth", 1.0f / (float)viewport.getWidth());
-    activeMaterial.setUniformAttribute("uInvHeight", 1.0f / (float)viewport.getHeight());
+    activeMaterial.setUniformAttribute("uInvWidth", 1.0f / (float)viewport_width);
+    activeMaterial.setUniformAttribute("uInvHeight", 1.0f / (float)viewport_height);
     if (!_angle.isDataDriven()) {
       float angle = -_angle.getUniformValue();
       if (_angleUnit.getUniformValue() == static_cast<int>(AngleUnit::kDegrees)) {
@@ -788,12 +790,49 @@ bool SymbolMark_Proc::draw(const GfxDriver::DeviceContext& deviceContext,
   GfxDriver::GL::GLTimerQuery gltimer;
   gltimer.start();
 #endif
-  auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
+  auto gl_context = OpenGLContext::getGLFromDevice(deviceContext);
 
-  glContext->bindMaterial(markGpuData.fillMaterials[0].get());
-  markGpuData.fillPrimitiveAssemblies[0]->bindGLVertexArray();
+  ///////////////////////////////////////////////////////////////////////////////
+  //
+  // PIPELINE INIT
 
-  _bindUniformProperties(deviceContext, *markGpuData.fillMaterials[0]);
+  auto pipeline_descriptor = gl_context->getResourceManager().createPipelineDescriptor();
+
+  // mark-type-agnostic fixed pipeline state normally set by QueryRenderer::renderPasses()
+
+  pipeline_descriptor->setEnableBlend(true);
+  pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
+  pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
+                                    gfx::BlendFunc::kOneMinusSrcAlpha);
+  pipeline_descriptor->setEnableDepthTest(false);
+
+  // dynamic pipeline actions/state normally set by QueryRenderer::renderPasses()
+
+  pipeline_descriptor->setEnableMultisample(!hasAccumulator());
+
+  // mark-type-specific actions/state
+
+  if (!_doStandardBlend()) {
+    pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kMax);
+  }
+
+  if (!_doAngle()) {
+    pipeline_descriptor->setEnableProgramPointSize(true);
+  }
+
+  pipeline_descriptor->setPointSpriteCoordOrigin(gfx::PointSpriteCoordOrigin::kLowerLeft);
+
+  // END OF PIPELINE INIT
+  //
+  ///////////////////////////////////////////////////////////////////////////////
+
+  ScopeGuard const restore_state = [&] {
+    pipeline_descriptor->setToDefault();
+    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+  };
+
+  _bindUniformProperties(
+      deviceContext, *markGpuData.fillMaterials[0], _ctx.getWidth(), _ctx.getHeight());
 
   // TODO(scb): this is a fix for visible symbol boundaries when rendering
   // binned queries (for heatmaps). We switch to using GL_MAX for the blend
@@ -813,29 +852,13 @@ bool SymbolMark_Proc::draw(const GfxDriver::DeviceContext& deviceContext,
   // 2/ TODO(scb): Having rendering method vary based on query type/parameters is quite
   // reasonable, but this feels very ad hoc. We should define a more explicit API
   // for this going forward.
-  bool do_std_blend = _doStandardBlend();
-  const auto currBlendEqRGB = glContext->getAttr<GLenum>(GL_BLEND_EQUATION_RGB);
-  const auto currBlendEqAlpha = glContext->getAttr<GLenum>(GL_BLEND_EQUATION_ALPHA);
-  ScopeGuard const unbind_and_disable =
-      [glContext, do_std_blend, currBlendEqRGB, currBlendEqAlpha] {
-        glContext->disable(GL_PROGRAM_POINT_SIZE);
-        if (!do_std_blend) {
-          glContext->setBlendEquationSeparate(currBlendEqRGB, currBlendEqAlpha);
-        }
-        glContext->bindMaterial(nullptr);
-      };
 
-  if (!do_std_blend) {
-    glContext->setBlendEquation(GL_MAX);
-  }
-  // FIXME(scb) is this check useful (eg does it help perf when using geometry shader
-  // variant)?
-  if (!_doAngle()) {
-    glContext->enable(GL_PROGRAM_POINT_SIZE);
-  }
+  pipeline_descriptor->setPrimitiveAssembly(markGpuData.fillPrimitiveAssemblies[0].get());
+  pipeline_descriptor->setMaterial(markGpuData.fillMaterials[0].get());
 
-  CHECK_GL_ERROR(glPointParameteri(GL_POINT_SPRITE_COORD_ORIGIN, GL_LOWER_LEFT));
-  glContext->drawVertexBuffers(
+  gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+
+  gl_context->drawVertexBuffers(
       GL_POINTS, 0, markGpuData.fillPrimitiveAssemblies[0]->numVertices());
 
 #if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU

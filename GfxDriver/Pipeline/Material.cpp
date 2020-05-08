@@ -157,26 +157,20 @@ uint32_t Material::getVertexAttributeLocation(const std::string& attr_name) cons
   return shader_->getVertexAttributeLocation(attr_name);
 }
 
-void Material::bindViewport(const ViewportBindMode bind_mode) {
-  const auto viewport = device_ctx_.getViewport();
-  if (bind_mode == ViewportBindMode::kPosition || bind_mode == ViewportBindMode::kAll) {
-    setUniformAttribute<int>("viewport.x", viewport.getXPos());
-    setUniformAttribute<int>("viewport.y", viewport.getYPos());
-    // @TODO(se) REMOVE THIS AS SOON AS HUMANLY POSSIBLE!
-    if (hasUniformAttribute("viewport_geom.x")) {
-      setUniformAttribute<int>("viewport_geom.x", viewport.getXPos());
-      setUniformAttribute<int>("viewport_geom.y", viewport.getYPos());
-    }
-  }
-  if (bind_mode == ViewportBindMode::kHeightWidth ||
-      bind_mode == ViewportBindMode::kAll) {
-    setUniformAttribute<int>("viewport.width", viewport.getWidth());
-    setUniformAttribute<int>("viewport.height", viewport.getHeight());
-    // @TODO(se) DITTO!
-    if (hasUniformAttribute("viewport_geom.width")) {
-      setUniformAttribute<int>("viewport_geom.width", viewport.getWidth());
-      setUniformAttribute<int>("viewport_geom.height", viewport.getHeight());
-    }
+void Material::setViewportAttributes(uint32_t x,
+                                     uint32_t y,
+                                     uint32_t width,
+                                     uint32_t height) {
+  setUniformAttribute<int>("viewport.x", x);
+  setUniformAttribute<int>("viewport.y", y);
+  setUniformAttribute<int>("viewport.width", width);
+  setUniformAttribute<int>("viewport.height", height);
+
+  if (hasUniformAttribute("viewport_geom.x")) {
+    setUniformAttribute<int>("viewport_geom.x", x);
+    setUniformAttribute<int>("viewport_geom.y", y);
+    setUniformAttribute<int>("viewport_geom.width", width);
+    setUniformAttribute<int>("viewport_geom.height", height);
   }
 }
 

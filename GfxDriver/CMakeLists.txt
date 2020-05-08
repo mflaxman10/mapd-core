@@ -29,6 +29,7 @@ list(APPEND GFXDRIVER_SOURCES
 
 list(APPEND GFXDRIVER_SOURCES
   Pipeline/Material.cpp
+  Pipeline/PipelineDescriptor.cpp
   Pipeline/PrimitiveAssembly.cpp
   Pipeline/BufferLayoutManager.cpp)
 
@@ -89,6 +90,7 @@ if(ENABLE_VULKAN)
     Drivers/Vulkan/Resources/VulkanTexture2dArray.cpp)
 
   list(APPEND GFXDRIVER_SOURCES
+    Drivers/Vulkan/Pipeline/VulkanPipelineDescriptor.cpp
     Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.cpp)
 
   # Vulkan required packages
@@ -111,6 +113,7 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
     Drivers/GL/State/GLBindState.cpp)
 
   list(APPEND GFXDRIVER_SOURCES
+    Drivers/GL/Pipeline/GLPipelineDescriptor.cpp
     Drivers/GL/Pipeline/GLPrimitiveAssembly.cpp
     Drivers/GL/Pipeline/GLMaterial.cpp)
 

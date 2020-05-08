@@ -71,8 +71,8 @@ class PolyMark : public BaseMark {
     kStencilThenCoverStage_Finish
   };
 
-  void _configureRendererForStencilThenCoverStage(
-      ::GfxDriver::GL::OpenGLContext* glContext,
+  void configureForStencilThenCoverStage(
+      gfx::PipelineDescriptorUqPtr& pipeline_descriptor,
       StencilThenCoverStage eStencilThenCoverStage);
 };
 

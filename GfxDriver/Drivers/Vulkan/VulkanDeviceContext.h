@@ -28,14 +28,11 @@ class VulkanDeviceContext : public DeviceContext {
   const DeviceLimits& getLimits() const final { return limits_; }
   const bool isPixelFormatSupported(PixelFormat pixel_format) const final;
 
-  void clearColorAttachment(float r, float g, float b, float a) const final {}
-  void clearDepthAttachment(float depth) const final {}
-  void clearStencilAttachment(int32_t stencil) const final {}
   void clearAttachmentsToZero() const final {}
+  void clearDepthAttachmentToZero() const final {}
+  void clearStencilAttachmentToZero() const final {}
 
   ResourceManager& getResourceManager() const final { return *resource_manager_; }
-
-  Objects::Viewport getViewport() const final { return Objects::Viewport(); }
 
   //
   // VulkanDeviceContext

@@ -12,6 +12,7 @@
 #include "GfxDriver/Drivers/GL/State/GLBindState.h"
 #include "GfxDriver/Drivers/GL/Types.h"
 #include "GfxDriver/Objects/Viewport.h"
+#include "GfxDriver/Pipeline/Types.h"
 
 namespace gfx {
 
@@ -35,86 +36,19 @@ class OpenGLContext : public DeviceContext {
 
   // Capabilities
 
-  // State related functions
-
-  // TODO(croot): Eventually put in a state machine class
-  // that could handle push/pop of state for passes
-  // in addition to querying, but for now, just to get things
-  // up and running, just do a fixed-function state lookup
-  template <typename T>
-  T getAttr(const gl::GLenum attrName) {
-    typename TypeToGLGetSelector<T>::gltype rtn;
-    TypeToGLGetSelector<T>::getFunc(attrName, &rtn);
-    return static_cast<T>(rtn);
-  }
-
-  template <typename T, int numElems = 1>
-  std::array<T, numElems> getAttrv(const gl::GLenum attrName) {
-    std::array<typename TypeToGLGetSelector<T>::gltype, numElems> data;
-    TypeToGLGetSelector<T>::getFunc(attrName, &data[0]);
-    std::array<T, numElems> rtn;
-    for (int i = 0; i < numElems; ++i) {
-      rtn[i] = static_cast<T>(data[i]);
-    }
-    return rtn;
-  }
-
-  void clearColorAttachment(float r, float g, float b, float a) const final;
-  void clearDepthAttachment(float depth) const final;
-  void clearStencilAttachment(const int32_t stencil) const final;
+  // we only ever clear to zero (either all, or depth only, or stencil only)
   void clearAttachmentsToZero() const final;
+  void clearDepthAttachmentToZero() const final;
+  void clearStencilAttachmentToZero() const final;
 
-  void setColorMask(const bool write_red,
-                    const bool write_green,
-                    const bool write_blue,
-                    const bool write_alpha,
-                    const int32_t draw_buffer_id = -1);
-  void setDepthMask(const bool write_depth);
-
-  void setDepthFunc(const gl::GLenum func);
+  // pipeline descriptors
+  void activatePipelineDescriptor(const PipelineDescriptor& pipeline_descriptor);
+  void comparePipelineDescriptor(const PipelineDescriptor& pipeline_descriptor);
 
   void setViewport(const uint32_t x,
                    const uint32_t y,
                    const uint32_t width,
                    const uint32_t height);
-  void setViewport(const Objects::Viewport& viewport);
-  Objects::Viewport getViewport() const final;
-
-  void enable(const gl::GLenum attr);
-  void disable(const gl::GLenum attr);
-  void setEnabled(const gl::GLenum attr, const bool enabled);
-
-  void setBlendColor(const ColorRGBA& color);
-  void setBlendColor(const std::array<float, 4>& color);
-  void setBlendColor(const float r, const float g, const float b, const float a);
-  void setBlendFunc(const gl::GLenum src_factor,
-                    const gl::GLenum dst_factor,
-                    const int32_t draw_buffer_id = -1);
-  void setBlendFuncSeparate(const gl::GLenum src_rgb,
-                            const gl::GLenum dst_rgb,
-                            const gl::GLenum src_alpha,
-                            const gl::GLenum dst_alpha,
-                            const int32_t draw_buffer_id = -1);
-
-  void setBlendEquation(const gl::GLenum mode, const int32_t draw_buffer_id = -1);
-  void setBlendEquationSeparate(const gl::GLenum mode_rgb,
-                                const gl::GLenum mode_alpha,
-                                const int32_t draw_buffer_id = -1);
-
-  void setStencilOp(const gl::GLenum sfail,
-                    const gl::GLenum dpfail,
-                    const gl::GLenum dppass);
-  void setStencilOpSeparate(const gl::GLenum face,
-                            const gl::GLenum sfail,
-                            const gl::GLenum dpfail,
-                            const gl::GLenum dppass);
-  void setStencilFunc(const gl::GLenum func, const gl::GLint ref, const gl::GLuint mask);
-  void setStencilFuncSeparate(const gl::GLenum face,
-                              const gl::GLenum func,
-                              const gl::GLint ref,
-                              const gl::GLuint mask);
-  void setStencilMask(const gl::GLuint mask);
-  void setStencilMaskSeparate(const gl::GLenum face, const gl::GLuint mask);
 
   void bindFramebuffer(const Framebuffer* fbo);
   void bindVertexArray(const GLVertexArray* vao);
@@ -186,49 +120,6 @@ class OpenGLContext : public DeviceContext {
 
   // empty VAO to use for full-screen quads
   gl::GLuint empty_vao_ = 0;
-};
-
-// specializations
-template <>
-struct OpenGLContext::TypeToGLGetSelector<bool> {
-  using gltype = gl::GLboolean;
-  static void getFunc(const gl::GLenum, gltype*);
-  static void getIndexedFunc(const gl::GLenum, const int32_t, gltype*);
-};
-
-template <>
-struct OpenGLContext::TypeToGLGetSelector<int32_t> {
-  using gltype = int32_t;
-  static void getFunc(const gl::GLenum, gltype*);
-  static void getIndexedFunc(const gl::GLenum, const int32_t, gltype*);
-};
-
-template <>
-struct OpenGLContext::TypeToGLGetSelector<float> {
-  using gltype = float;
-  static void getFunc(const gl::GLenum, gltype*);
-  static void getIndexedFunc(const gl::GLenum, const int32_t, gltype*);
-};
-
-template <>
-struct OpenGLContext::TypeToGLGetSelector<double> {
-  using gltype = double;
-  static void getFunc(const gl::GLenum, gltype*);
-  static void getIndexedFunc(const gl::GLenum, const int32_t, gltype*);
-};
-
-template <>
-struct OpenGLContext::TypeToGLGetSelector<int64_t> {
-  using gltype = int64_t;
-  static void getFunc(const gl::GLenum, gltype*);
-  static void getIndexedFunc(const gl::GLenum, const int32_t, gltype*);
-};
-
-template <>
-struct OpenGLContext::TypeToGLGetSelector<gl::GLenum> {
-  using gltype = gl::GLenum;
-  static void getFunc(const gl::GLenum, gltype*);
-  static void getIndexedFunc(const gl::GLenum, const int32_t, gltype*);
 };
 
 }  // namespace GL

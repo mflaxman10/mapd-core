@@ -7,6 +7,7 @@
 #include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Drivers/GL/GLProfiler.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/QueryDataTable.h"
@@ -303,35 +304,57 @@ bool PointMark::draw(const GfxDriver::DeviceContext& deviceContext,
   // NOTE: shader should have been updated before calling this
   CHECK(!markGpuData.fillMaterials.empty() &&
         !markGpuData.fillPrimitiveAssemblies.empty());
-  auto glContext = GfxDriver::GL::OpenGLContext::getGLFromDevice(deviceContext);
+  auto gl_context = GfxDriver::GL::OpenGLContext::getGLFromDevice(deviceContext);
+
+  ///////////////////////////////////////////////////////////////////////////////
+  //
+  // PIPELINE INIT
+
+  auto pipeline_descriptor = gl_context->getResourceManager().createPipelineDescriptor();
+
+  // mark-type-agnostic fixed pipeline state normally set by QueryRenderer::renderPasses()
+
+  // make these the PD defaults?
+  pipeline_descriptor->setEnableBlend(true);
+  pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
+  pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
+                                    gfx::BlendFunc::kOneMinusSrcAlpha);
+  pipeline_descriptor->setEnableDepthTest(false);
+
+  // dynamic pipeline actions/state normally set by QueryRenderer::renderPasses()
+
+  pipeline_descriptor->setEnableMultisample(!hasAccumulator());
+
+  // mark-type-specific actions/state
+
+  pipeline_descriptor->setEnableProgramPointSize(true);
+
+  // make this a PD default?
+  pipeline_descriptor->setPointSpriteCoordOrigin(gfx::PointSpriteCoordOrigin::kLowerLeft);
+
+  // END OF PIPELINE INIT
+  //
+  ///////////////////////////////////////////////////////////////////////////////
 
   ScopeGuard const unbind = [&] {
-    glContext->disable(GL_PROGRAM_POINT_SIZE);
-    glContext->bindMaterial(nullptr);
+    pipeline_descriptor->setToDefault();
+    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
   };
 
-  // now bind the material
-  glContext->bindMaterial(markGpuData.fillMaterials[0].get());
-
-  // and the primitive assembly
-  markGpuData.fillPrimitiveAssemblies[0]->bindGLVertexArray();
-
   if (hasProjection()) {
-    markGpuData.fillMaterials[0]->bindViewport(
-        GfxDriver::Material::ViewportBindMode::kHeightWidth);
+    markGpuData.fillMaterials[0]->setViewportAttributes(
+        0, 0, _ctx.getWidth(), _ctx.getHeight());
   }
 
   _bindUniformProperties(*markGpuData.fillMaterials[0]);
 
-  // TODO(croot): render state stack -- push/pop
-  glContext->enable(GL_PROGRAM_POINT_SIZE);
+  pipeline_descriptor->setPrimitiveAssembly(markGpuData.fillPrimitiveAssemblies[0].get());
+  pipeline_descriptor->setMaterial(markGpuData.fillMaterials[0].get());
 
-  // TODO(croot): make a wrapper function for changing this point setting in the
-  // glContext? Or automatically set this for every gl context?
-  CHECK_GL_ERROR(glPointParameteri(GL_POINT_SPRITE_COORD_ORIGIN, GL_LOWER_LEFT));
+  gl_context->activatePipelineDescriptor(*pipeline_descriptor);
 
   // now draw points
-  glContext->drawVertexBuffers(
+  gl_context->drawVertexBuffers(
       GL_POINTS, 0, markGpuData.fillPrimitiveAssemblies[0]->numVertices());
 
   return true;

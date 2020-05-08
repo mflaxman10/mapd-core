@@ -2,6 +2,7 @@
 
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/ResourceManager.h"
@@ -204,24 +205,17 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   const auto currHitTest = _framebuffer.doHitTest();
   const auto currDepthTest = _framebuffer.doDepthTest();
 
-  const auto blend_enabled = glContext->getAttr<bool>(GL_BLEND);
-  const auto multisample_enabled = glContext->getAttr<bool>(GL_MULTISAMPLE);
+  auto pipeline_descriptor = glContext->getResourceManager().createPipelineDescriptor();
 
-  ScopeGuard const unbind_and_disable = [&] {
-    glContext->bindMaterial(nullptr);
-    glContext->setEnabled(GL_BLEND, blend_enabled);
-    glContext->setEnabled(GL_MULTISAMPLE, multisample_enabled);
+  ScopeGuard const reset_pipeline = [&] {
+    pipeline_descriptor->setToDefault();
+    glContext->activatePipelineDescriptor(*pipeline_descriptor);
     _framebuffer.setHitTest(currHitTest);
     _framebuffer.setDepthTest(currDepthTest);
   };
 
-  glContext->bindMaterial(_accumulatorMaterial.get());
-  glContext->setEnabled(GL_MULTISAMPLE, false);
-  glContext->enable(GL_BLEND);
-
   _framebuffer.setHitTest(false);
   _framebuffer.setDepthTest(false);
-
   _framebuffer.bind();
 
   _accumulatorMaterial->setSamplerAttribute("accumulatorSampler",
@@ -240,6 +234,19 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
         accum_layer_ptr->accum_depth,
         PixelFormat::kR32UI,
         accum_layer_ptr->getUncompressedAccumData(width, height).data());
+
+    // previously inherited from QR
+    // make these the PD defaults?
+    pipeline_descriptor->setEnableBlend(true);
+    pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
+    pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
+                                      gfx::BlendFunc::kOneMinusSrcAlpha);
+    pipeline_descriptor->setEnableDepthTest(false);
+
+    pipeline_descriptor->setMaterial(_accumulatorMaterial.get());
+
+    glContext->activatePipelineDescriptor(*pipeline_descriptor);
+
     glContext->drawFullscreenQuad();
   }
 }
@@ -281,14 +288,9 @@ void DistributedRenderBufferCompositor::render(
   _framebuffer.setHitTest(doHitTest);
   _framebuffer.setDepthTest(doDepthTest);
   _framebuffer.bind();
-  glContext->enable(GL_BLEND);
-  glContext->setBlendEquation(GL_FUNC_ADD);
-  glContext->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+
   glContext->setViewport(0, 0, width, height);
   glContext->clearAttachmentsToZero();
-  glContext->disable(GL_DEPTH_TEST);
-
-  glContext->bindMaterial(_compositorMaterial.get());
 
   for (int i = passIdxRange[0]; i <= passIdxRange[1]; i++) {
     bool passFound = false;
@@ -306,8 +308,6 @@ void DistributedRenderBufferCompositor::render(
           if (!passFound) {
             passFound = true;
             if (itr->second.isAccumulationLayer()) {
-              glContext->bindMaterial(nullptr);
-
               _combineAccumulationLayers(
                   deviceContext, leafitr, pixelData.end(), itr->second, i);
               isAccumPass = true;
@@ -319,19 +319,20 @@ void DistributedRenderBufferCompositor::render(
               auto accumRender = scalePtr->getAccumRender();
               CHECK(accumRender);
               accumRender->initGpuResources(ctx, true);
-              accumRender->render(
-                  deviceContext, _framebuffer, _accumulationTextureArray.get());
+              accumRender->render(deviceContext,
+                                  _framebuffer,
+                                  width,
+                                  height,
+                                  _accumulationTextureArray.get());
 
               // restore state that the accum render changed
               _framebuffer.setHitTest(doHitTest);
               _framebuffer.setDepthTest(doDepthTest);
               _framebuffer.bind();
-              glContext->disable(GL_MULTISAMPLE);
-              glContext->bindMaterial(_compositorMaterial.get());
+
               _compositorMaterial->setUniformAttribute("functionSelector",
                                                        COMP_FUNC_ID_SELECTOR);
             } else {
-              glContext->enable(GL_MULTISAMPLE);
               _compositorMaterial->setUniformAttribute("functionSelector",
                                                        COMP_FUNC_COLOR_SELECTOR);
             }
@@ -378,16 +379,39 @@ void DistributedRenderBufferCompositor::render(
             _compositorMaterial->setSamplerAttribute("id2Sampler", *_id2Texture);
           }
 
-          if (doHitTest || !isAccumPass) {
-            glContext->drawFullscreenQuad();
+          //
+          // the actual render pass here
+          //
+
+          {
+            auto pipeline_descriptor =
+                glContext->getResourceManager().createPipelineDescriptor();
+
+            ScopeGuard const reset_pipeline = [&] {
+              pipeline_descriptor->setToDefault();
+              glContext->activatePipelineDescriptor(*pipeline_descriptor);
+            };
+
+            // previously inherited from QR
+            // make these the PD defaults?
+            pipeline_descriptor->setEnableBlend(true);
+            pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
+            pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
+                                              gfx::BlendFunc::kOneMinusSrcAlpha);
+            pipeline_descriptor->setEnableDepthTest(false);
+
+            pipeline_descriptor->setEnableMultisample(true);
+            pipeline_descriptor->setMaterial(_compositorMaterial.get());
+
+            if (doHitTest || !isAccumPass) {
+              glContext->activatePipelineDescriptor(*pipeline_descriptor);
+              glContext->drawFullscreenQuad();
+            }
           }
         }
       }
     }
   }
-
-  glContext->bindMaterial(nullptr);
-  // TODO(croot): push/pop a state?
 }
 
 }  // namespace QueryRenderer

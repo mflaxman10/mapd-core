@@ -4,6 +4,7 @@
 #include "CudaMgr/CudaMgr.h"
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Drivers/GL/Pipeline/GLPipelineDescriptor.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRenderer.h"
@@ -149,9 +150,9 @@ void GLMultiGpuCompositor::purgeResourceCache() {
   accum_transfer_ctx_ = nullptr;
 }
 
-constexpr std::array<FboAttachment, 3> id_attachment_types = {FboAttachment::ID1A,
-                                                              FboAttachment::ID1B,
-                                                              FboAttachment::ID2};
+static constexpr std::array<FboAttachment, 3> id_attachment_types = {FboAttachment::ID1A,
+                                                                     FboAttachment::ID1B,
+                                                                     FboAttachment::ID2};
 void GLMultiGpuCompositor::initTransferContexts(
     const QueryRendererContext& render_context) {
   bool init_rgba_context = rgba_transfer_ctx_ == nullptr;
@@ -336,27 +337,30 @@ void GLMultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device
     gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_, true);
     auto gl_context = gfx::GL::OpenGLContext::getGLFromDevice(comp_device_ctx_);
 
+    auto pipeline_descriptor =
+        gl_context->getResourceManager().createPipelineDescriptor();
+
     // deactivate writing to the id/depth buffers - do that by disabling hit/depth
     // on the fbo before binding
     const auto curr_hit_test = framebuffer_->doHitTest();
     const auto curr_depth_test = framebuffer_->doDepthTest();
-    const auto multisample_enabled =
-        gl_context->getAttr<bool>(static_cast<gl::GLenum>(gl::GL_MULTISAMPLE));
-    const auto blend_enabled =
-        gl_context->getAttr<bool>(static_cast<gl::GLenum>(gl::GL_BLEND));
 
     ScopeGuard const unbind_and_disable = [&] {
-      gl_context->bindMaterial(nullptr);
-      gl_context->setEnabled(static_cast<gl::GLenum>(gl::GL_MULTISAMPLE),
-                             multisample_enabled);
-      gl_context->setEnabled(static_cast<gl::GLenum>(gl::GL_BLEND), blend_enabled);
+      pipeline_descriptor->setToDefault();
+      gl_context->activatePipelineDescriptor(*pipeline_descriptor);
       framebuffer_->setHitTest(curr_hit_test);
       framebuffer_->setDepthTest(curr_depth_test);
     };
 
-    gl_context->bindMaterial(accumulator_material_.get());
-    gl_context->enable(static_cast<gl::GLenum>(gl::GL_BLEND));
-    gl_context->disable(static_cast<gl::GLenum>(gl::GL_MULTISAMPLE));
+    pipeline_descriptor->setMaterial(accumulator_material_.get());
+
+    // previously inherited from QR
+    // make these the PD defaults?
+    pipeline_descriptor->setEnableBlend(true);
+    pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
+    pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
+                                      gfx::BlendFunc::kOneMinusSrcAlpha);
+    pipeline_descriptor->setEnableDepthTest(false);
 
     framebuffer_->setHitTest(false);
     framebuffer_->setDepthTest(false);
@@ -369,6 +373,8 @@ void GLMultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device
                                                       *accumulation_texture_array_);
     accumulator_material_->setUniformAttribute("numAccumTextures",
                                                static_cast<int32_t>(src_textures.size()));
+
+    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
 
     gl_context->setViewport(0, 0, width_, height_);
 
@@ -419,18 +425,25 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
   // do setDepthTest(doDepthTest)
   framebuffer_->setDepthTest(false);
   framebuffer_->bind();
+
   auto gl_context = gfx::GL::OpenGLContext::getGLFromDevice(comp_device_ctx_);
   gl_context->setViewport(0, 0, viewport_width, viewport_height);
+
   if (pass_index == 0) {
     comp_device_ctx_.clearAttachmentsToZero();
   }
 
   if (accum_renderer) {
     // NOTE: the blend equations should have been set in QueryRenderer
-    gl_context->enable(static_cast<gl::GLenum>(gl::GL_BLEND));
+    // gl_context->enable(static_cast<gl::GLenum>(gl::GL_BLEND)); ???
+    // @TODO accum render should set this itself?!
+
     if (!pass_complete_override_cb_) {
-      accum_renderer->render(
-          comp_device_ctx_, *framebuffer_, accumulation_texture_array_.get());
+      accum_renderer->render(comp_device_ctx_,
+                             *framebuffer_,
+                             viewport_width,
+                             viewport_height,
+                             accumulation_texture_array_.get());
     }
 
     if (!do_hit_test) {
@@ -451,43 +464,65 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
     framebuffer_->bind();
   }
 
-  gl_context->bindMaterial(compositor_material_.get());
+  {
+    // scope for this actual render pass
 
-  // When multi-sampling, we want to read from all the samples too,
-  // so enable sample shading to enforce that.
-  gl_context->enable(static_cast<gl::GLenum>(gl::GL_MULTISAMPLE));
-  compositor_material_->setSamplerArrayAttribute("rgbaArraySampler",
-                                                 rgba_texture_arrays_);
-  compositor_material_->setUniformAttribute("rgbaArraySize",
-                                            static_cast<int32_t>(pass_used_gpus.size()));
+    auto pipeline_descriptor =
+        gl_context->getResourceManager().createPipelineDescriptor();
 
-  if (do_hit_test) {
-    CHECK(id1A_texture_array_->getDepth() == id2_texture_array_->getDepth());
-    compositor_material_->setSamplerAttribute("id1AArraySampler", *id1A_texture_array_);
-    if (id1B_texture_array_) {
-      CHECK(id1A_texture_array_->getDepth() == id1B_texture_array_->getDepth());
-      compositor_material_->setSamplerAttribute("id1BArraySampler", *id1B_texture_array_);
+    ScopeGuard const reset_pipeline = [&] {
+      pipeline_descriptor->setToDefault();
+      gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+    };
+
+    // previously inherited from QR
+    // make these the PD defaults?
+    pipeline_descriptor->setEnableBlend(true);
+    pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
+    pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
+                                      gfx::BlendFunc::kOneMinusSrcAlpha);
+    pipeline_descriptor->setEnableDepthTest(false);
+
+    pipeline_descriptor->setMaterial(compositor_material_.get());
+
+    // When multi-sampling, we want to read from all the samples too,
+    // so enable sample shading to enforce that.
+    pipeline_descriptor->setEnableMultisample(true);
+
+    compositor_material_->setSamplerArrayAttribute("rgbaArraySampler",
+                                                   rgba_texture_arrays_);
+    compositor_material_->setUniformAttribute(
+        "rgbaArraySize", static_cast<int32_t>(pass_used_gpus.size()));
+
+    if (do_hit_test) {
+      CHECK(id1A_texture_array_->getDepth() == id2_texture_array_->getDepth());
+      compositor_material_->setSamplerAttribute("id1AArraySampler", *id1A_texture_array_);
+      if (id1B_texture_array_) {
+        CHECK(id1A_texture_array_->getDepth() == id1B_texture_array_->getDepth());
+        compositor_material_->setSamplerAttribute("id1BArraySampler",
+                                                  *id1B_texture_array_);
+      }
+      compositor_material_->setSamplerAttribute("id2ArraySampler", *id2_texture_array_);
+      compositor_material_->setUniformAttribute(
+          "idArraySize", static_cast<int32_t>(pass_used_gpus.size()));
+      compositor_material_->setUniformAttribute(
+          "idBArraySize",
+          (id1B_texture_array_ ? static_cast<int32_t>(pass_used_gpus.size())
+                               : static_cast<int32_t>(0)));
+    } else {
+      compositor_material_->setUniformAttribute("idArraySize", 0);
     }
-    compositor_material_->setSamplerAttribute("id2ArraySampler", *id2_texture_array_);
+
+    compositor_material_->setUniformAttribute("passIdx", pass_index);
+
     compositor_material_->setUniformAttribute(
-        "idArraySize", static_cast<int32_t>(pass_used_gpus.size()));
-    compositor_material_->setUniformAttribute(
-        "idBArraySize",
-        (id1B_texture_array_ ? static_cast<int32_t>(pass_used_gpus.size())
-                             : static_cast<int32_t>(0)));
-  } else {
-    compositor_material_->setUniformAttribute("idArraySize", 0);
+        "functionSelector",
+        (accum_renderer ? COMP_FUNC_ID_SELECTOR : COMP_FUNC_COLOR_SELECTOR));
+
+    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+
+    gl_context->drawFullscreenQuad();
   }
-
-  compositor_material_->setUniformAttribute("passIdx", pass_index);
-
-  compositor_material_->setUniformAttribute(
-      "functionSelector",
-      (accum_renderer ? COMP_FUNC_ID_SELECTOR : COMP_FUNC_COLOR_SELECTOR));
-
-  gl_context->drawFullscreenQuad();
-
-  gl_context->bindMaterial(nullptr);
 
   if (pass_complete_override_cb_) {
     pass_complete_override_cb_(

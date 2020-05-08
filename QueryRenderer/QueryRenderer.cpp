@@ -102,24 +102,10 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
                             ": The framebuffer is not initialized for gpu " +
                             std::to_string(gpu_id) + ". Cannot render.");
 
-      // need to set the hit test / depth test before the bindToDeviceContext()
-      // TODO(scb) - This is pipeline state
       if (i == 0) {
         framebuffer->setHitTest(do_hit_test);
-
-        // TODO(croot): enable a push/pop state stack for the DeviceContext state...
-        gl_context->enable(GL_BLEND);
-        gl_context->setBlendEquation(GL_FUNC_ADD);
-        gl_context->setBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-
-        gl_context->disable(GL_DEPTH_TEST);
-
         gl_context->setViewport(0, 0, ctx.getWidth(), ctx.getHeight());
       }
-
-      // multi-sample only when not accumulating, but since accumulation can be activated
-      // layer-by-layer this needs to be done per-layer
-      gl_context->setEnabled(GL_MULTISAMPLE, !active_accum_scale);
 
       framebuffer->bind();
 
@@ -133,7 +119,7 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
 
       // TODO(croot): only draw geom on this gpu if the geom is configured to use
       // this gpu
-      if (ctx.drawMark(*ctx.mark_configs_[i], device_context)) {
+      if (ctx.drawMark(i, device_context)) {
         pass_gpus.insert(gpu_id);
 
         if (perPassGpuCB) {
@@ -198,13 +184,14 @@ void QueryRenderer::render(QueryRendererContext& ctx,
             ctx,
             {gpu_data.getGpuId()},
             nullptr,
-            [&device_context, render_fbo](const std::set<GpuId>&,
-                                          const std::set<GpuId>&,
-                                          const QueryRendererContext&,
-                                          int,
-                                          ScaleAccumRender* accumRenderer) {
+            [&device_context, render_fbo, &ctx](const std::set<GpuId>&,
+                                                const std::set<GpuId>&,
+                                                const QueryRendererContext&,
+                                                int,
+                                                ScaleAccumRender* accumRenderer) {
               if (accumRenderer) {
-                accumRenderer->render(device_context, *render_fbo);
+                accumRenderer->render(
+                    device_context, *render_fbo, ctx.getWidth(), ctx.getHeight());
               }
             });
 

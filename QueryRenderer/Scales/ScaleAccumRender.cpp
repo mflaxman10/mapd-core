@@ -7,6 +7,7 @@
 
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/GlobalRenderContext.h"
@@ -663,59 +664,92 @@ RenderAccumStats ScaleAccumRender::runExtentsPass(
     Texture2d* extent_texture,
     const Texture2d* texture,
     const Texture2dArray* texture_array,
-    bool do_calc_std_dev) {
+    bool do_calc_std_dev,
+    const uint32_t width,
+    const uint32_t height) {
   auto gl_context = OpenGLContext::getGLFromDevice(device_context);
-  // flushing to make sure all commands from the previous passes are complete
-  // to ensure that the accumulation buffers are updated properly
-  gl_context->flush();
+  {
+    // flushing to make sure all commands from the previous passes are complete
+    // to ensure that the accumulation buffers are updated properly
+    gl_context->flush();
 
-  ScopeGuard const unbind = [&] { gl_context->bindMaterial(nullptr); };
+    auto pipeline_descriptor =
+        gl_context->getResourceManager().createPipelineDescriptor();
 
-  constexpr std::array<uint32_t, 6> init_extents({std::numeric_limits<uint32_t>::max(),
-                                                  std::numeric_limits<uint32_t>::min(),
-                                                  0,
-                                                  0,
-                                                  0,
-                                                  0});
+    ScopeGuard const unbind_and_set_inactive = [&] {
+      pipeline_descriptor->setToDefault();
+      gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+    };
 
-  extent_texture->setPixels(5, 1, gfx::PixelFormat::kR32UI, init_extents.data());
+    // minimum PD
+    pipeline_descriptor->setEnableBlend(true);
+    pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
+    pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
+                                      gfx::BlendFunc::kOneMinusSrcAlpha);
+    pipeline_descriptor->setEnableDepthTest(false);
 
-  if (texture) {
-    gl_context->bindMaterial(materials.textureExtents.get());
-    materials.textureExtents->setImageLoadStoreAttribute("inExtents", *extent_texture);
-    materials.textureExtents->setSamplerAttribute("inTxPixelCounter", *texture);
-  } else if (texture_array) {
-    gl_context->bindMaterial(materials.textureArrayExtents.get());
-    materials.textureArrayExtents->setImageLoadStoreAttribute("inExtents",
-                                                              *extent_texture);
-    materials.textureArrayExtents->setSamplerAttribute("inTxArrayPixelCounter",
-                                                       *texture_array);
+    static constexpr std::array<uint32_t, 6> init_extents(
+        {std::numeric_limits<uint32_t>::max(),
+         std::numeric_limits<uint32_t>::min(),
+         0,
+         0,
+         0,
+         0});
+
+    extent_texture->setPixels(5, 1, gfx::PixelFormat::kR32UI, init_extents.data());
+
+    if (texture) {
+      pipeline_descriptor->setMaterial(materials.textureExtents.get());
+      materials.textureExtents->setImageLoadStoreAttribute("inExtents", *extent_texture);
+      materials.textureExtents->setSamplerAttribute("inTxPixelCounter", *texture);
+    } else if (texture_array) {
+      pipeline_descriptor->setMaterial(materials.textureArrayExtents.get());
+      materials.textureArrayExtents->setImageLoadStoreAttribute("inExtents",
+                                                                *extent_texture);
+      materials.textureArrayExtents->setSamplerAttribute("inTxArrayPixelCounter",
+                                                         *texture_array);
+    }
+
+    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+
+    gl_context->drawFullscreenQuad();
   }
-
-  gl_context->drawFullscreenQuad();
-
-  gl_context->bindMaterial(nullptr);
 
   if (do_calc_std_dev) {
     // flushing to make sure all commands from the above extents pass complete
     // as we're using the extents texture here.
     gl_context->flush();
 
+    auto pipeline_descriptor =
+        gl_context->getResourceManager().createPipelineDescriptor();
+
+    ScopeGuard const unbind_and_set_inactive = [&] {
+      pipeline_descriptor->setToDefault();
+      gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+    };
+
+    // minimum PD
+    pipeline_descriptor->setEnableBlend(true);
+    pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
+    pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
+                                      gfx::BlendFunc::kOneMinusSrcAlpha);
+    pipeline_descriptor->setEnableDepthTest(false);
+
     if (texture) {
-      gl_context->bindMaterial(materials.textureStdDev.get());
+      pipeline_descriptor->setMaterial(materials.textureStdDev.get());
       materials.textureStdDev->setImageLoadStoreAttribute("inExtents", *extent_texture);
       materials.textureStdDev->setSamplerAttribute("inTxPixelCounter", *texture);
     } else if (texture_array) {
-      gl_context->bindMaterial(materials.textureArrayStdDev.get());
+      pipeline_descriptor->setMaterial(materials.textureArrayStdDev.get());
       materials.textureArrayStdDev->setImageLoadStoreAttribute("inExtents",
                                                                *extent_texture);
       materials.textureArrayStdDev->setSamplerAttribute("inTxArrayPixelCounter",
                                                         *texture_array);
     }
 
-    gl_context->drawFullscreenQuad();
+    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
 
-    gl_context->bindMaterial(nullptr);
+    gl_context->drawFullscreenQuad();
   }
 
   std::array<unsigned int, 5> extents({0, 0, 0, 0, 0});
@@ -737,6 +771,8 @@ RenderAccumStats ScaleAccumRender::runExtentsPass(
 
 void ScaleAccumRender::render(const gfx::DeviceContext& device_context,
                               QueryFramebuffer& framebuffer,
+                              const uint32_t width,
+                              const uint32_t height,
                               const Texture2dArray* comp_texture_array) {
   auto gpu_id = device_context.getGpuId();
   auto& gpu_data = getGpuData(gpu_id);
@@ -747,20 +783,6 @@ void ScaleAccumRender::render(const gfx::DeviceContext& device_context,
   auto gl_context = OpenGLContext::getGLFromDevice(device_context);
 
   Texture2d* extent_texture = nullptr;
-
-  // there will be no multisampling for rendering based on
-  // accumulation textures
-  const auto is_multi_sample_enabled = gl_context->getAttr<bool>(gl::GL_MULTISAMPLE);
-
-  ScopeGuard const unbind_and_set_inactive = [&] {
-    gl_context->bindMaterial(nullptr);
-    gl_context->setEnabled(gl::GL_MULTISAMPLE, is_multi_sample_enabled);
-    if (extent_texture) {
-      gpu_data.getAccumTxPool().releaseExtentsTexture(extent_texture);
-    }
-  };
-
-  gl_context->disable(gl::GL_MULTISAMPLE);
 
   // the 2nd pass of the accumulation, when using 1 gpu, does not
   // do anything with the ids, or in other words GL_COLOR_ATTACHMENT1 of
@@ -797,7 +819,9 @@ void ScaleAccumRender::render(const gfx::DeviceContext& device_context,
                          extent_texture,
                          nullptr,
                          comp_texture_array,
-                         do_find_std_dev_);
+                         do_find_std_dev_,
+                         width,
+                         height);
     } else {
       CHECK_EQ(gpu_data.accumulator_texture_array.size(), 1u) << "GpuId: " << gpu_id;
       accum_stats =
@@ -806,7 +830,9 @@ void ScaleAccumRender::render(const gfx::DeviceContext& device_context,
                          extent_texture,
                          gpu_data.accumulator_texture_array[0],
                          nullptr,
-                         do_find_std_dev_);
+                         do_find_std_dev_,
+                         width,
+                         height);
     }
     accum_stats_ = std::make_unique<RenderAccumStats>(std::move(accum_stats));
   }
@@ -816,13 +842,30 @@ void ScaleAccumRender::render(const gfx::DeviceContext& device_context,
 
   gl_context->flush();
 
+  auto pipeline_descriptor = gl_context->getResourceManager().createPipelineDescriptor();
+
+  ScopeGuard const unbind_and_set_inactive = [&] {
+    pipeline_descriptor->setToDefault();
+    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+    if (extent_texture) {
+      gpu_data.getAccumTxPool().releaseExtentsTexture(extent_texture);
+    }
+  };
+
+  // minimum PD
+  pipeline_descriptor->setEnableBlend(true);
+  pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
+  pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
+                                    gfx::BlendFunc::kOneMinusSrcAlpha);
+  pipeline_descriptor->setEnableDepthTest(false);
+
   gfx::Material* accum_material_ptr = nullptr;
   if (comp_texture_array) {
     accum_material_ptr = gpu_data.accum_2nd_pass_material_array.get();
   } else {
     accum_material_ptr = gpu_data.accum_2nd_pass_material_single.get();
   }
-  gl_context->bindMaterial(accum_material_ptr);
+  pipeline_descriptor->setMaterial(accum_material_ptr);
 
   if (comp_texture_array) {
     accum_material_ptr->setImageLoadStoreAttribute("inTxArrayPixelCounter",
@@ -870,6 +913,8 @@ void ScaleAccumRender::render(const gfx::DeviceContext& device_context,
                                                  static_cast<float>(num_max_std_dev_));
 
   parent_scale_.bindAccumulatorColors(*accum_material_ptr, "inColors");
+
+  gl_context->activatePipelineDescriptor(*pipeline_descriptor);
 
   gl_context->drawFullscreenQuad();
 }

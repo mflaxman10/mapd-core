@@ -1,6 +1,7 @@
 #include "QueryRenderer/Marks/LineMark.h"
 
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/QueryLineDataTable.h"
@@ -458,7 +459,33 @@ void LineMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx
 bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
                     const PerGpuData& markGpuData) {
   // NOTE: shader should have been updated before calling this
-  auto glContext = OpenGLContext::getGLFromDevice(deviceContext);
+  auto gl_context = OpenGLContext::getGLFromDevice(deviceContext);
+
+  ///////////////////////////////////////////////////////////////////////////////
+  //
+  // PIPELINE INIT
+
+  auto pipeline_descriptor = gl_context->getResourceManager().createPipelineDescriptor();
+
+  // mark-type-agnostic fixed pipeline state normally set by QueryRenderer::renderPasses()
+
+  pipeline_descriptor->setEnableBlend(true);
+  pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
+  pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
+                                    gfx::BlendFunc::kOneMinusSrcAlpha);
+  pipeline_descriptor->setEnableDepthTest(false);
+
+  // dynamic pipeline actions/state normally set by QueryRenderer::renderPasses()
+
+  pipeline_descriptor->setEnableMultisample(!hasAccumulator());
+
+  // mark-type-specific actions/state
+
+  // none
+
+  // END OF PIPELINE INIT
+  //
+  ///////////////////////////////////////////////////////////////////////////////
 
   CHECK(_dataPtr);
   QueryLineDataTableShPtr lineTable =
@@ -473,28 +500,20 @@ bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
     GfxDriver::IndirectDrawIndexBuffer* indibo = nullptr;
 
     ScopeGuard const unbind = [&] {
-      if (indibo) {
-        glContext->bindIndirectDrawIndexBuffer(nullptr);
-      } else {
-        glContext->bindIndirectDrawVertexBuffer(nullptr);
-      }
+      pipeline_descriptor->setToDefault();
+      gl_context->activatePipelineDescriptor(*pipeline_descriptor);
       if (ssbo) {
         markGpuData.strokeMaterials[0]->bindShaderStorageBufferToBlock(getLineBlockName(),
                                                                        nullptr);
       }
-      glContext->bindMaterial(nullptr);
     };
-
-    // now bind the material
-    glContext->bindMaterial(markGpuData.strokeMaterials[0].get());
 
     // set the viewport in the shader, the viewport is needed
     // to do screen-space line widths
-    markGpuData.strokeMaterials[0]->bindViewport(
-        GfxDriver::Material::ViewportBindMode::kAll);
+    markGpuData.strokeMaterials[0]->setViewportAttributes(
+        0, 0, _ctx.getWidth(), _ctx.getHeight());
 
     // NOTE: the ibo will be bound with the vao object
-    markGpuData.strokePrimitiveAssemblies[0]->bindGLVertexArray();
     _bindUniformProperties(*markGpuData.strokeMaterials[0], _usedPropsConst);
 
     auto const gpuId = deviceContext.getGpuId();
@@ -517,13 +536,26 @@ bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
     // get and bind indirect buffer, and draw
     indibo = lineTable->getIndirectDrawIndexBuffer(gpuId);
     if (indibo) {
-      glContext->bindIndirectDrawIndexBuffer(indibo);
-      glContext->drawIndirectIndexBuffers(GL_LINE_STRIP_ADJACENCY);
+      pipeline_descriptor->setPrimitiveAssembly(
+          markGpuData.strokePrimitiveAssemblies[0].get());
+      pipeline_descriptor->setIndirectDrawIndexBuffer(indibo);
+      pipeline_descriptor->setMaterial(markGpuData.strokeMaterials[0].get());
+
+      gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+
+      gl_context->drawIndirectIndexBuffers(GL_LINE_STRIP_ADJACENCY);
     } else {
       auto indvbo = lineTable->getIndirectDrawVertexBuffer(gpuId);
       CHECK(indvbo);
-      glContext->bindIndirectDrawVertexBuffer(indvbo);
-      glContext->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
+
+      pipeline_descriptor->setPrimitiveAssembly(
+          markGpuData.strokePrimitiveAssemblies[0].get());
+      pipeline_descriptor->setIndirectDrawVertexBuffer(indvbo);
+      pipeline_descriptor->setMaterial(markGpuData.strokeMaterials[0].get());
+
+      gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+
+      gl_context->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
     }
   }
 

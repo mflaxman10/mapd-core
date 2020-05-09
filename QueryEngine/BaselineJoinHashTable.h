@@ -254,8 +254,8 @@ class BaselineJoinHashTable : public JoinHashTableInterface {
   void freeHashBufferGpuMemory();
   void freeHashBufferCpuMemory();
 
-  bool layoutRequiresAdditionalBuffers(
-      JoinHashTableInterface::HashType layout) const noexcept override {
+  bool layoutRequiresAdditionalBuffers(JoinHashTableInterface::HashType layout) const
+      noexcept override {
     return (layout == JoinHashTableInterface::HashType::ManyToMany ||
             layout == JoinHashTableInterface::HashType::OneToMany);
   };

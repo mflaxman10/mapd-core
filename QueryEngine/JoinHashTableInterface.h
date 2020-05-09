@@ -84,9 +84,9 @@ class JoinHashTableInterface {
   virtual int64_t getJoinHashBuffer(const ExecutorDeviceType device_type,
                                     const int device_id = 0) const noexcept = 0;
 
-  virtual size_t getJoinHashBufferSize(
-      const ExecutorDeviceType device_type,
-      const int device_id = 0) const noexcept = 0;  // bytes
+  virtual size_t getJoinHashBufferSize(const ExecutorDeviceType device_type,
+                                       const int device_id = 0) const
+      noexcept = 0;  // bytes
 
   virtual std::string toString(const ExecutorDeviceType device_type,
                                const int device_id = 0,

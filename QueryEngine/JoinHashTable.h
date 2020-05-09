@@ -223,8 +223,8 @@ class JoinHashTable : public JoinHashTableInterface {
 
   size_t getComponentBufferSize() const noexcept;
 
-  bool layoutRequiresAdditionalBuffers(
-      JoinHashTableInterface::HashType layout) const noexcept override {
+  bool layoutRequiresAdditionalBuffers(JoinHashTableInterface::HashType layout) const
+      noexcept override {
     return (layout == JoinHashTableInterface::HashType::ManyToMany ||
             layout == JoinHashTableInterface::HashType::OneToMany);
   };

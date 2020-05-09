@@ -361,11 +361,9 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       leaf_aggregator.leafCatalogConsistencyCheck(*session_ptr);
     }
 
-    SQLParser parser;
     std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
-    std::string last_parsed;
-    CHECK_EQ(parser.parse(query_str, parse_trees, last_parsed), 0);
-    CHECK_EQ(parse_trees.size(), size_t(1));
+    DBHandler::parser_with_error_handler(query_str, parse_trees);
+
     auto stmt = parse_trees.front().get();
     Parser::InsertValuesStmt* insert_stmt = dynamic_cast<Parser::InsertValuesStmt*>(stmt);
     CHECK(insert_stmt);
@@ -506,15 +504,9 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     };
 
     if (pw.is_copy_to) {
-      SQLParser parser;
       std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
       auto shimmed_query_str = DBHandler::apply_copy_to_shim(query_str);
-      std::string last_parsed;
-      int num_parse_errors = parser.parse(shimmed_query_str, parse_trees, last_parsed);
-      if (num_parse_errors > 0) {
-        throw std::runtime_error("Syntax error at: " + last_parsed);
-      }
-      CHECK_EQ(parse_trees.size(), size_t(1));
+      DBHandler::parser_with_error_handler(shimmed_query_str, parse_trees);
       auto stmt = parse_trees.front().get();
       Parser::ExportQueryStmt* export_stmt = dynamic_cast<Parser::ExportQueryStmt*>(stmt);
       CHECK(export_stmt);
@@ -581,14 +573,8 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     if (pw.is_ctas || pw.is_itas) {
       // the step above created the target table on all nodes
       // now the table needs data population
-      SQLParser parser;
       std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
-      std::string last_parsed;
-      int num_parse_errors = parser.parse(query_str, parse_trees, last_parsed);
-      if (num_parse_errors > 0) {
-        std::runtime_error("Syntax error at: " + last_parsed);
-      }
-      CHECK_EQ(parse_trees.size(), size_t(1));
+      DBHandler::parser_with_error_handler(query_str, parse_trees);
       auto stmt = parse_trees.front().get();
       Parser::InsertIntoTableAsSelectStmt* itas =
           dynamic_cast<Parser::InsertIntoTableAsSelectStmt*>(stmt);

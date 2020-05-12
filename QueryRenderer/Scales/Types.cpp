@@ -1,4 +1,5 @@
 #include "Types.h"
+#include <string>
 
 namespace QueryRenderer {
 

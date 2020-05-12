@@ -1,4 +1,5 @@
 #include "ThriftHandler/RenderHandler.h"
+#include <stdexcept>
 
 #ifdef HAVE_RENDERING
 #include "ExecuteRenderInterface/RenderHandlerImpl.h"

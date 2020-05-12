@@ -5,6 +5,8 @@
 
 #include <array>
 #include <cmath>
+#include <cstdint>
+#include <string>
 #include <type_traits>
 
 namespace gfx {

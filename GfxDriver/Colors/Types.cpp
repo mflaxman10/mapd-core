@@ -1,4 +1,5 @@
 #include "Types.h"
+#include <ostream>
 
 namespace gfx {
 

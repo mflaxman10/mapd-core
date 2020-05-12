@@ -136,8 +136,6 @@ RenderAllocatorMap::RenderAllocatorMap(
   }
   render_allocator_map_.emplace_back(
       host_render_buffer_.get(), render_mem_sz, 0, 0, 0, RAExecutionPolicy::Host);
-
-  render_manager_->resetQueryResultVertexBuffer(0);
 #endif  // HAVE_CUDA
 #endif  // HAVE_RENDERING
 }

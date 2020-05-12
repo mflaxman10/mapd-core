@@ -566,22 +566,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
   };
 
   CHECK(_dataPtr);
-  QueryPolyDataTableShPtr polyTable;
-  auto sqlTable = std::dynamic_pointer_cast<SqlQueryPolyDataTableJSON>(_dataPtr);
-  if (sqlTable) {
-    // it's an SQLQUERY poly data table, but is it cached or not
-    auto polyCacheTable = sqlTable->getPolyCacheTable();
-    if (polyCacheTable) {
-      // cached, use cache inside table
-      polyTable = polyCacheTable;
-    } else {
-      // uncached, use table directly
-      polyTable = sqlTable;
-    }
-  } else {
-    // some other poly data table?
-    polyTable = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(_dataPtr);
-  }
+  auto polyTable = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(_dataPtr);
   CHECK(polyTable);
 
   const GfxDriver::ShaderStorageBuffer* ssbo = nullptr;

@@ -17,7 +17,6 @@ void throw_render_disabled() {
 
 RenderHandler::RenderHandler(DBHandler* db_handler,
                              const size_t render_mem_bytes,
-                             const size_t render_poly_cache_bytes,
                              const size_t max_concurrent_render_sessions,
                              const bool enable_auto_clear_render_mem,
                              const int render_oom_retry_threshold,
@@ -25,7 +24,6 @@ RenderHandler::RenderHandler(DBHandler* db_handler,
 #ifdef HAVE_RENDERING
     : impl_(std::make_unique<Impl>(db_handler,
                                    render_mem_bytes,
-                                   render_poly_cache_bytes,
                                    max_concurrent_render_sessions,
                                    enable_auto_clear_render_mem,
                                    render_oom_retry_threshold,

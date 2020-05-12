@@ -89,9 +89,6 @@ using SqlQueryPolyDataTableShPtr = std::shared_ptr<SqlQueryPolyDataTableJSON>;
 class SqlQueryLineDataTableJSON;
 using SqlQueryLineDataTableShPtr = std::shared_ptr<SqlQueryLineDataTableJSON>;
 
-class SqlQueryPolyDataTableCache;
-using SqlQueryPolyDataTableCacheShPtr = std::shared_ptr<SqlQueryPolyDataTableCache>;
-
 class QuerySourceDataTable;
 using QuerySourceDataTableShPtr = std::shared_ptr<QuerySourceDataTable>;
 

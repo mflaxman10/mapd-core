@@ -21,7 +21,6 @@ set(QUERY_RENDERER_SOURCES
 
   Cache/LineMgr.cpp
   Cache/PolyMgr.cpp
-  Cache/PolyCache.cpp
   Cache/ResultCache.cpp
   Cache/RowIdHitTestOffsetData.cpp
 

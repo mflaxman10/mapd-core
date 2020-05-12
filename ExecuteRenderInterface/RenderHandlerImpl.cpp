@@ -88,7 +88,6 @@ void throw_distributed_render_disabled() {
 
 RenderHandler::Impl::Impl(DBHandler* db_handler,
                           const size_t render_mem_bytes,
-                          const size_t render_poly_cache_bytes,
                           const size_t max_concurrent_render_sessions,
                           const bool enable_auto_clear_render_mem,
                           const int render_oom_retry_threshold,
@@ -105,7 +104,6 @@ RenderHandler::Impl::Impl(DBHandler* db_handler,
     render_manager_ = std::make_unique<::QueryRenderer::QueryRenderManager>(
         db_handler_->data_mgr_->getCudaMgr(),
         render_mem_bytes,
-        render_poly_cache_bytes,
         max_concurrent_render_sessions,
         4);
   } else {
@@ -118,12 +116,8 @@ RenderHandler::Impl::Impl(DBHandler* db_handler,
     throw std::runtime_error(
         "Backend rendering in CPU-only mode is currently unsupported.");
 #else
-    render_manager_.reset(
-        new ::QueryRenderer::QueryRenderManager(nullptr,
-                                                render_mem_bytes,
-                                                render_poly_cache_bytes,
-                                                max_concurrent_render_sessions,
-                                                4));
+    render_manager_.reset(new ::QueryRenderer::QueryRenderManager(
+        nullptr, render_mem_bytes, max_concurrent_render_sessions, 4));
 #endif  // HAVE_CUDA
   }
 }

@@ -37,7 +37,6 @@ class QueryRenderManager {
 
   QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
                      const size_t render_mem_bytes = 500000,
-                     const size_t render_poly_cache_bytes = 300000,
                      const size_t render_cache_limit = 500,
                      const size_t num_samples = 1);
 
@@ -77,7 +76,6 @@ class QueryRenderManager {
   // Cuda-disabled Rendering
   //
   size_t getRenderMemorySizeInBytes() const;
-  void resetQueryResultVertexBuffer(const size_t gpu_index);
   void bufferVboData(int8_t* data,
                      const size_t num_data_bytes,
                      const size_t vbo_buffer_offset,
@@ -155,8 +153,6 @@ class QueryRenderManager {
   std::unique_ptr<LineMgr> line_cache_mgr_;
 
   mutable std::mutex render_mutex_, buffer_mutex_;
-
-  void resetQueryResultBuffers() noexcept;
 
   void setCudaContext(const size_t gpu_index) const;
 

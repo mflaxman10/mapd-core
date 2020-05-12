@@ -4,7 +4,6 @@
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/Resources/ResourceManager.h"
-#include "QueryRenderer/Cache/PolyCache.h"
 #include "QueryRenderer/Cache/ResultCache.h"
 #include "QueryRenderer/QueryRenderManager.h"
 #include "QueryRenderer/QueryRendererContext.h"
@@ -28,13 +27,11 @@ using ::GfxDriver::DeviceContext;
 GlobalRenderContext::GlobalRenderContext(const QueryRenderManager& qrm,
                                          const GfxDriver::ShaderManager& shader_mgr,
                                          const size_t renderMemBytes,
-                                         const size_t renderPolyCacheBytes,
                                          const uint32_t numSamples)
     : render_mgr_(qrm)
     , shader_mgr_(shader_mgr)
     , query_result_cache_(std::make_unique<QueryResultCache>())
     , render_mem_bytes_(renderMemBytes)
-    , render_poly_cache_bytes_(renderPolyCacheBytes)
     , num_samples_(numSamples)
     , render_target_width_(0)
     , render_target_height_(0) {
@@ -224,10 +221,6 @@ void GlobalRenderContext::initCachesAndResources() {
   if (device_group.size() > 1) {
     multi_gpu_compositor_ = std::make_unique<QueryRenderCompositor>(*this, cuda_mgr);
   }
-
-  // Initialize the query caches
-  poly_cache_map_ =
-      std::make_unique<SqlPolyQueryCacheMap>(*this, render_poly_cache_bytes_);
 #endif  // HAVE_CUDA
 }
 
@@ -303,7 +296,6 @@ void GlobalRenderContext::clearGpuMemory() {
   for (auto& gpu_data : gpu_data_map_) {
     gpu_data->_clearResources();
   }
-  poly_cache_map_ = nullptr;
   multi_gpu_compositor_ = nullptr;
   gpu_data_map_.clear();
   render_target_width_ = 0;
@@ -379,37 +371,6 @@ const GfxDriver::ShaderManager& GlobalRenderContext::getShaderManager() const {
 
 const QueryRenderer& GlobalRenderContext::getRenderer() const {
   return render_mgr_.getRenderer();
-}
-
-bool GlobalRenderContext::hasPolyTableGpuCache(const std::string& tableName) const {
-  if (!poly_cache_map_) {
-    return false;
-  }
-  return poly_cache_map_->hasCache(tableName);
-}
-bool GlobalRenderContext::hasPolyTableGpuCache(const std::string& tableName,
-                                               const GpuId gpuId) const {
-  if (!poly_cache_map_) {
-    return false;
-  }
-  return poly_cache_map_->hasCache(tableName, gpuId);
-}
-
-bool GlobalRenderContext::hasPolyTableGpuCache(const std::string& tableName,
-                                               const std::string& sqlStr) const {
-  if (!poly_cache_map_) {
-    return false;
-  }
-  return poly_cache_map_->hasCache(tableName, sqlStr);
-}
-
-bool GlobalRenderContext::hasPolyTableGpuCache(const std::string& tableName,
-                                               const std::string& sqlStr,
-                                               const GpuId gpuId) const {
-  if (!poly_cache_map_) {
-    return false;
-  }
-  return poly_cache_map_->hasCache(tableName, sqlStr, gpuId);
 }
 
 }  // namespace QueryRenderer

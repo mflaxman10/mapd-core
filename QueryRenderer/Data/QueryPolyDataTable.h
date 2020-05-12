@@ -76,89 +76,6 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
 
  private:
   friend class QueryRendererContext;
-  friend class SqlPolyQueryCacheMap;
-};
-
-class SqlQueryPolyDataTableJSON;
-
-class SqlQueryPolyDataTableCache : public BaseQueryPolyDataTable {
- public:
-  SqlQueryPolyDataTableCache(const GlobalRenderContext& globalContext,
-                             const std::string& polyTableName,
-                             const std::string& sqlQueryStr,
-                             const std::shared_ptr<ResultSet>& resultPtr,
-                             const bool couldRunInSitu)
-      : BaseQueryPolyDataTable(QueryDataTableType::SQLQUERY)
-      , global_context_(globalContext)
-      , _polyTableName(polyTableName)
-      , _sqlQueryStr(sqlQueryStr)
-      , _resultRows(resultPtr)
-      , _couldRunInSitu(couldRunInSitu) {}
-
-  ~SqlQueryPolyDataTableCache() override {}
-
-  std::set<GpuId> getUsedGpuIds() const final;
-  bool hasData() const final;
-  bool hasAttribute(const std::string& attrName) const final;
-  std::set<std::string> getAllAttrNames() const final;
-  QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
-                                                const std::string& attrName) final;
-  std::map<GpuId, QueryLayoutBufferWkPtr> getAttributeDataBuffers(
-      const std::string& attrName) final;
-  SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
-  QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::GfxDriver::BufferAttrType getAttributeGLType(const std::string& attrName) const final;
-  ::GfxDriver::BufferLayoutShPtr getAttributeGLDataLayout(
-      const std::string& attrName) final;
-  int numRows(const GpuId& gpuId) final;
-
-  const std::string& getPolyTableNameRef() const { return _polyTableName; }
-  const std::string& getSqlQueryStrRef() const { return _sqlQueryStr; }
-  PolyTableLayoutInfo getPolyBufferLayoutData() const {
-    return PolyTableLayoutInfo(
-        {_cachedVboQueryDataLayoutPtr, _cachedSsboQueryDataLayoutPtr});
-  }
-  const std::shared_ptr<ResultSet> getResultSet() const { return _resultRows; }
-  bool couldRunInSitu() const { return _couldRunInSitu; }
-
-  void unsetVboLayout() { _cachedVboQueryDataLayoutPtr = nullptr; }
-  void unsetSsboLayout() { _cachedSsboQueryDataLayoutPtr = nullptr; }
-
-  void _initGpuResourcesFromBuffers(const GlobalRenderContext& globalContext,
-                                    const std::string& lineTableName = "");
-
-  bool isCleared() const;
-
- private:
-  const GlobalRenderContext& global_context_;
-  std::string _polyTableName;
-  std::string _sqlQueryStr;
-  std::shared_ptr<ResultSet> _resultRows;
-  const bool _couldRunInSitu;
-
-  bool _initGpuResources(const GlobalRenderContext& globalContext) final;
-
-  BaseQueryPolyDataTable::PerGpuData& getQueryBuffers(const GpuId& gpuId);
-  void clear();
-  BaseQueryPolyDataTable::PerGpuData& setUsedGpu(RootPerGpuData& rootData);
-
-  void setVboLayout(const QueryDataLayoutShPtr& vboLayout);
-  void setSsboLayout(const QueryDataLayoutShPtr& ssboLayout);
-
-  QueryDataLayoutShPtr _cachedVboQueryDataLayoutPtr;
-  QueryDataLayoutShPtr _cachedSsboQueryDataLayoutPtr;
-
-#ifdef HAVE_CUDA
-  PolyCudaHandles getCudaHandlesPreQuery(const GpuId& gpuId);
-#endif
-  PolyBufferPtrs getBufferPtrsPreQuery(const GpuId& gpuId);
-
-  void updatePostQuery(const GpuId& gpuId,
-                       const QueryDataLayoutShPtr& vertLayoutPtr,
-                       const QueryDataLayoutShPtr& ssboLayoutPtr);
-
-  friend class SqlQueryPolyDataTableJSON;
-  friend class SqlPolyQueryCacheMap;
 };
 
 class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
@@ -167,7 +84,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   SqlQueryPolyDataTableJSON(QueryRendererContext& ctx,
                             const std::string& name,
                             const JSONLocation& json_loc);
-  ~SqlQueryPolyDataTableJSON() override;
+  ~SqlQueryPolyDataTableJSON() override = default;
 
   bool hasData() const final;
   bool hasAttribute(const std::string& attrName) const final;
@@ -184,11 +101,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   int numRows(const GpuId& gpuId) final;
   std::set<GpuId> getUsedGpuIds() const final;
 
-  QueryPolyDataTableShPtr getPolyCacheTable() const {
-    return std::dynamic_pointer_cast<BaseQueryPolyDataTable>(_sqlCache);
-  }
-
-  bool jsonNeedsUpdating() const final { return _usesTmpBuffers; }
+  bool jsonNeedsUpdating() const final { return true; }
 
   void setRowsAndPolysPerRenderGroup(
       const GpuId& gpuId,
@@ -206,9 +119,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   std::string _aggExpr;
   std::string _filterExpr;
   std::string _factsTableName;
-  SqlQueryPolyDataTableCacheShPtr _sqlCache;
   bool _queryTypeChanged;
-  bool _usesTmpBuffers;
 
   const std::string& _getSqlStrToUseRef() const;
 

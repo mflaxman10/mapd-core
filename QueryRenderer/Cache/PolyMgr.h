@@ -35,94 +35,6 @@ class PolyMgr : boost::noncopyable {
   PolyMgr() = delete;
 
   //
-  // cached polys
-  //
-
-  bool hasPolyTableGpuCache(const std::string& poly_table_name,
-                            const size_t gpu_index) const;
-  bool hasPolyTableGpuCache(const std::string& poly_table_name,
-                            const std::string& sql_str) const;
-  bool hasPolyTableGpuCache(const std::string& poly_table_name,
-                            const std::string& sql_str,
-                            const size_t gpu_index) const;
-  int getPolyCacheGpuIdx(const std::string& poly_table_name,
-                         const OptionalStr& query_str = OptionalStr());
-  PolyTableByteData getPolyTableCacheByteInfo(const std::string& poly_table_name,
-                                              const std::string& query_str,
-                                              const size_t gpu_index) const;
-  PolyTableDataInfo getPolyTableCacheDataInfo(const std::string& poly_table_name,
-                                              const std::string& query_str,
-                                              const size_t gpu_index) const;
-  PolyTableLayoutInfo getPolyTableCacheLayoutInfo(const std::string& poly_table_name,
-                                                  const std::string& query_str) const;
-  void createPolyTableCache(const std::string& poly_table_name,
-                            const std::string& query_str,
-                            const std::shared_ptr<ResultSet>& query_results,
-                            const bool could_run_insitu,
-                            const size_t gpu_index,
-                            const PolyTableByteData& init_table_data,
-                            const QueryDataLayoutShPtr& vert_layout,
-                            const bool use_legacy_cache);
-  void updatePolyTableCache(const std::string& poly_table_name,
-                            const std::string& query_str,
-                            const std::shared_ptr<ResultSet>& query_results,
-                            const bool could_run_insitu,
-                            const size_t gpu_index,
-                            const PolyTableByteData& init_table_data,
-                            const QueryDataLayoutShPtr& vert_layout,
-                            const bool use_legacy_cache);
-  void deletePolyTableCache(const std::string& poly_table_name,
-                            const std::string& query_str = "");
-  void deleteAllPolyTableCaches();
-
-  // data for poly draw that is added to the cache after creation
-  void setPolyTableCacheRowsAndPolysPerRenderGroup(
-      const std::string& poly_table_name,
-      const std::string& query_str,
-      const size_t gpu_index,
-      RowsAndPolysPerRenderGroupUqPtr&& rows_and_polys_per_render_group);
-  void setPolyTableCacheFirstVertPerRow(const std::string& poly_table_name,
-                                        const size_t gpu_index,
-                                        FirstVertPerRow&& first_vert_per_row_moved);
-
-  // accessor for some of that data (the other is pulled by the mark directly)
-  const FirstVertPerRow& getPolyTableCacheFirstVertPerRow(
-      const std::string& poly_table_name,
-      const size_t gpu_index) const;
-
-  // switch poly cache to GL mode for rendering
-  void releasePolyTableCacheForRendering(const std::string& poly_table_name,
-                                         const std::string& query_str,
-                                         const size_t gpu_index,
-                                         const QueryDataLayoutShPtr& ssbo_layout);
-
-  // push the cached vertex buffer
-  void bufferPolyTableCacheVertexData(
-      const std::string& poly_table_name,
-      const std::string& query_str,
-      const size_t gpu_index,
-      const std::vector<double>& verts,
-      const std::optional<uint64_t>& num_vertex_data_bytes);
-
-  // push the cached indirect draw buffers
-  void bufferPolyTableCacheDrawData(
-      const std::string& poly_table_name,
-      const std::string& query_str,
-      const size_t gpu_index,
-      const std::vector<gfx::IndirectDrawVertexData>& line_draw_data,
-      const std::vector<gfx::IndirectDrawVertexData>& poly_draw_data,
-      const std::vector<gfx::IndirectDrawVertexData>& bound_draw_data,
-      const PolyTableByteData& poly_byte_data);
-
-  // push the cached SSBO
-  void bufferPolyTableCachePerRowData(
-      const std::string& poly_table_name,
-      const std::string& query_str,
-      const size_t gpu_index,
-      const std::unique_ptr<char[]>& per_row_data,
-      const std::optional<uint64_t>& num_per_row_data_bytes);
-
-  //
   // in-situ polys
   //
 
@@ -150,7 +62,6 @@ class PolyMgr : boost::noncopyable {
 
  private:
   mutable std::mutex insitu_poly_mutex_;
-  mutable std::mutex poly_cache_mutex_;
   GlobalRenderContext& global_context_;
   RenderCmdQueue& command_queue_;
   CudaMgr_Namespace::CudaMgr* cuda_mgr_;

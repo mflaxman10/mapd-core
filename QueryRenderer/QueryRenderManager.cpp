@@ -9,7 +9,6 @@
 #include "Shared/measure.h"
 
 #include "QueryRenderer/Cache/LineMgr.h"
-#include "QueryRenderer/Cache/PolyCache.h"
 #include "QueryRenderer/Cache/PolyMgr.h"
 #include "QueryRenderer/Cache/ResultCache.h"
 #include "QueryRenderer/GlobalRenderContext.h"
@@ -41,7 +40,6 @@ void qrm_exit_handler() {
 
 QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
                                        const size_t render_mem_bytes,
-                                       const size_t render_poly_cache_bytes,
                                        const size_t render_cache_limit,
                                        const size_t num_samples)
     : cuda_mgr_(cuda_mgr)
@@ -64,7 +62,7 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
   shader_mgr_ = std::make_unique<GfxDriver::ShaderManager>(std::move(shader_library));
   gfx_driver_->initShaderManager(*shader_mgr_);
   global_context_ = std::make_unique<GlobalRenderContext>(
-      *this, *shader_mgr_, render_mem_bytes, render_poly_cache_bytes, num_samples);
+      *this, *shader_mgr_, render_mem_bytes, num_samples);
   renderer_ = std::make_unique<QueryRenderer>(*global_context_);
 
   poly_cache_mgr_ =
@@ -89,7 +87,6 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
   LOG(INFO) << "  Num GPUs to use    " << gfx_driver_->getNumGpus();
   LOG(INFO) << "  Render Cache Limit " << render_cache_limit;
   LOG(INFO) << "  Render Mem (bytes) " << render_mem_bytes;
-  LOG(INFO) << "  Poly Cache (bytes) " << render_poly_cache_bytes;
 }
 
 QueryRenderManager::~QueryRenderManager() {
@@ -104,13 +101,6 @@ QueryRenderManager::~QueryRenderManager() {
 
 size_t QueryRenderManager::getRenderMemorySizeInBytes() const {
   return global_context_->getRenderMemBytes();
-}
-
-void QueryRenderManager::resetQueryResultBuffers() noexcept {
-  auto poly_cache_map = global_context_->getPolyCacheMapPtr();
-  if (poly_cache_map) {
-    poly_cache_map->clearOverflowBuffers();
-  }
 }
 
 void QueryRenderManager::setCudaContext(const size_t gpu_index) const {
@@ -219,21 +209,6 @@ void QueryRenderManager::setCudaHandleUsedBytes(size_t gpu_index,
 #else
   CHECK(false) << "Cuda is not activated. Cannot set cuda handle bytes.";
 #endif  // HAVE_CUDA
-}
-
-void QueryRenderManager::resetQueryResultVertexBuffer(const size_t gpu_index) {
-  auto& gpu_data = global_context_->getGpuDataFromIndex(gpu_index);
-  // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
-  std::lock_guard<std::mutex> render_lock(buffer_mutex_);
-
-  auto query_result_buffer = gpu_data.getQueryResultBuffer();
-  if (query_result_buffer) {
-    command_queue_->submit([&] {
-      setCudaContext(gpu_index);
-      DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
-      query_result_buffer->reset();
-    });
-  }
 }
 
 void QueryRenderManager::bufferVboData(int8_t* data,
@@ -376,10 +351,8 @@ RenderRequestInfo QueryRenderManager::executeRender(
 
 void QueryRenderManager::cleanupDistributedRender(const RenderSession& render_session) {
   auto session_info = render_session_mgr_->validateActiveRenderSession(render_session);
-  command_queue_->submit([&] {
-    session_info->render_context->unsetQueryExecutionParams();
-    resetQueryResultBuffers();
-  });
+  command_queue_->submit(
+      [&] { session_info->render_context->unsetQueryExecutionParams(); });
 }
 
 void QueryRenderManager::setDistributedExecutionParamsInternal(
@@ -509,7 +482,6 @@ RenderRequestInfo QueryRenderManager::runCustomRenderRequest(
         if (session_info) {
           session_info->render_context->unsetQueryExecutionParams();
         }
-        resetQueryResultBuffers();
       });
   return rtn;
 }

@@ -18,7 +18,6 @@ class GlobalRenderContext : private boost::noncopyable {
   GlobalRenderContext(const QueryRenderManager& qrm,
                       const GfxDriver::ShaderManager& shader_mgr,
                       const size_t renderMemBytes,
-                      const size_t renderPolyCacheBytes,
                       const uint32_t numSamples);
   ~GlobalRenderContext();
 
@@ -69,23 +68,6 @@ class GlobalRenderContext : private boost::noncopyable {
   inline uint32_t getRenderTargetWidth() const { return render_target_width_; }
   inline uint32_t getRenderTargetHeight() const { return render_target_height_; }
 
-  // PolyCache
-  bool hasPolyTableGpuCache(const std::string& tableName) const;
-  bool hasPolyTableGpuCache(const std::string& tableName, const GpuId gpuId) const;
-  bool hasPolyTableGpuCache(const std::string& tableName,
-                            const std::string& sqlStr) const;
-  bool hasPolyTableGpuCache(const std::string& tableName,
-                            const std::string& sqlStr,
-                            const GpuId gpuId) const;
-
-  inline SqlPolyQueryCacheMap& getPolyCacheMap() {
-    CHECK(poly_cache_map_);
-    return *poly_cache_map_;
-  }
-  inline SqlPolyQueryCacheMap* getPolyCacheMapPtr() { return poly_cache_map_.get(); }
-  inline const SqlPolyQueryCacheMap* getPolyCacheMapPtr() const {
-    return poly_cache_map_.get();
-  }
   inline QueryResultCache& getRenderQueryCacheMap() { return *query_result_cache_; }
   inline const QueryResultCache& getRenderQueryCacheMap() const {
     return *query_result_cache_;
@@ -99,11 +81,8 @@ class GlobalRenderContext : private boost::noncopyable {
   DistributedRenderBufferCompositorUqPtr distributed_compositor_;
 
   std::unique_ptr<QueryResultCache> query_result_cache_;
-  std::unique_ptr<SqlPolyQueryCacheMap> poly_cache_map_;
 
   const size_t render_mem_bytes_;
-  const size_t render_poly_cache_bytes_;
-
   const uint32_t num_samples_;
 
   // current size of framebuffers and dependent textures (accum pools, etc)

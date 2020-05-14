@@ -69,6 +69,7 @@
 #include "Shared/file_delete.h"
 #include "Shared/mapd_shared_ptr.h"
 #include "Shared/scope.h"
+#include "Utils/DdlUtils.h"
 
 using namespace ::apache::thrift;
 using namespace ::apache::thrift::concurrency;
@@ -308,6 +309,14 @@ class ServerCluster : public Distributed::Cluster {
     // Skip config file only options
     if (!boost::starts_with(line, "allowed-import-paths") &&
         !boost::starts_with(line, "allowed-export-paths")) {
+
+  ddl_utils::FilePathBlacklist::addToBlacklist(base_path + "/mapd_catalogs");
+  ddl_utils::FilePathBlacklist::addToBlacklist(base_path + "/mapd_data");
+  ddl_utils::FilePathBlacklist::addToBlacklist(base_path + "/mapd_log");
+  if (!license_path.empty()) {
+    ddl_utils::FilePathBlacklist::addToBlacklist(license_path);
+  }
+  // TODO: add encryption cert path
     }
                                     "ssl trust store")) {
                             boost::is_any_of("\"'"));

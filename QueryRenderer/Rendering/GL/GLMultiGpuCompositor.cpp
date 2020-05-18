@@ -9,6 +9,7 @@
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRenderer.h"
 #include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 #include "QueryRenderer/ResourceTracking.h"
 #include "QueryRenderer/Scales/ScaleAccumRender.h"
 #include "Shared/Logger.h"
@@ -185,11 +186,11 @@ void GLMultiGpuCompositor::initTransferContexts(
   }
 
   // Register source devices and source textures
+  auto& smaa_pass = global_context_.getSMAAPass();
   for (auto gpu_id : registered_gpus_) {
     auto& gpu_data = global_context_.getGpuData(gpu_id);
     if (init_rgba_context) {
-      auto const& smaa_textures =
-          gpu_data.getSMAAPassPtr()->getSeparateMultisampleTextures();
+      auto const& smaa_textures = smaa_pass.getSeparateMultisampleTextures(gpu_id);
       std::vector<gfx::Texture2d*> src_textures;
       for (auto const& texture : smaa_textures) {
         src_textures.push_back(texture.get());
@@ -381,11 +382,11 @@ void GLMultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device
     gl_context->drawFullscreenQuad();
   } else {
     if (num_samples_ > 1) {
-      auto smaa_pass = src_gpu_data.getSMAAPassPtr();
-      smaa_pass->runSeparateMultisamplePass(render_context.getWidth(),
-                                            render_context.getHeight(),
-                                            src_device_ctx,
-                                            framebuffer.getFramebuffer());
+      global_context_.getSMAAPass().runSeparateMultisamplePass(
+          render_context.getWidth(),
+          render_context.getHeight(),
+          src_device_ctx,
+          framebuffer.getFramebuffer());
 
       rgba_transfer_ctx_->copyTexturesFromDevice(src_gpu_id);
     } else {

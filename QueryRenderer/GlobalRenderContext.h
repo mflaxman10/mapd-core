@@ -50,13 +50,14 @@ class GlobalRenderContext : private boost::noncopyable {
   // System components
   const gfx::GfxContext& getGfxContext() const;
   const QueryRenderer& getRenderer() const;
+  QueryRenderSMAAPass& getSMAAPass() const { return *smaa_pass_; };
 
   // Compositors
   QueryRenderCompositor* getMultiGpuCompositor() { return multi_gpu_compositor_.get(); }
   DistributedRenderBufferCompositor* getDistributedCompositor(
       const QueryRendererContext& ctx);
-
   GpuId getCompositorGpuId() const;
+
   inline size_t getRenderMemBytes() const { return render_mem_bytes_; }
   inline uint32_t getNumSamples() const { return num_samples_; }
 
@@ -77,6 +78,7 @@ class GlobalRenderContext : private boost::noncopyable {
   const QueryRenderManager& render_mgr_;
   const gfx::GfxContext& gfx_context_;
   RootPerGpuDataMap gpu_data_map_;
+  QueryRenderSMAAPassUqPtr smaa_pass_;
   QueryRenderCompositorUqPtr multi_gpu_compositor_;
   DistributedRenderBufferCompositorUqPtr distributed_compositor_;
 

@@ -48,10 +48,6 @@ void RootPerGpuData::prepareRenderTargets(uint32_t width, uint32_t height) {
   if (aaFramebufferPtr) {
     aaFramebufferPtr->resize(width, height);
   }
-
-  if (smaaPassPtr) {
-    smaaPassPtr->prepareRenderTargets(width, height);
-  }
 }
 
 QueryIdMapPixelBufferUIntWkPtr RootPerGpuData::getInactiveRowIdMapPbo(uint32_t width,
@@ -185,7 +181,6 @@ void RootPerGpuData::releaseLineAndPolyBuffers() {
 void RootPerGpuData::_clearResources() {
   ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
 
-  smaaPassPtr.reset();
   _tmpLineBufferWkPtrMap.clear();
   _tmpPolyBufferWkPtrMap.clear();
   indiboBufferPoolPtr.reset();

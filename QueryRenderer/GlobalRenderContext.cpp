@@ -10,6 +10,7 @@
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/DistributedRenderBufferCompositor.h"
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"
+#include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 #include "Shared/scope.h"
 
 #ifdef HAVE_CUDA
@@ -52,6 +53,8 @@ GlobalRenderContext::~GlobalRenderContext() {
                                           false);
     distributed_compositor_ = nullptr;
   }
+
+  smaa_pass_ = nullptr;
 }
 
 void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
@@ -172,12 +175,6 @@ void GlobalRenderContext::initCachesAndResources() {
     gpu_data->aaFramebufferPtr =
         std::make_unique<QueryFramebuffer>(device_context, true, false, false, 1);
 
-    gpu_data->smaaPassPtr = std::make_unique<QueryRenderSMAAPass>(
-        device_context,
-        num_samples_,
-        QueryRenderSMAAPass::SMAAQualityPreset::kHigh,
-        QueryRenderSMAAPass::SMAAEdgeDetectionType::kLuma);
-
     // TODO(croot): can make the query result buffer a unique ptr when the embedded data
     // is decoupled from the BaseQueryDataTableVBO class in QueryDataLayout.cpp and the
     // PerGpuData.vbo in that class is made into a pointer or reference.
@@ -218,6 +215,11 @@ void GlobalRenderContext::initCachesAndResources() {
     }
   }
 
+  smaa_pass_ = std::make_unique<QueryRenderSMAAPass>(
+      *this,
+      QueryRenderSMAAPass::SMAAQualityPreset::kHigh,
+      QueryRenderSMAAPass::SMAAEdgeDetectionType::kLuma);
+
   // Initialize the multi-gpu compositor
   if (device_group.size() > 1) {
     multi_gpu_compositor_ = std::make_unique<QueryRenderCompositor>(*this, cuda_mgr);
@@ -236,7 +238,6 @@ bool GlobalRenderContext::areCachesAndResourcesComplete() const {
     for (auto const& data : gpu_data_map_) {
       bool result = true;
       result = result && data->msFramebufferPtr;
-      result = result && data->smaaPassPtr;
       result = result && data->pboPoolUIntPtr;
       result = result && data->pboPoolIntPtr;
       result = result && data->vboBufferPoolPtr;
@@ -278,6 +279,8 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
       DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), false);
       gpu_data->prepareRenderTargets(render_target_width_, render_target_height_);
     }
+    // Update antialiasing passes
+    smaa_pass_->prepareRenderTargets(render_target_width_, render_target_height_);
   }
 
   // Update the multi-gpu and distributed compositors
@@ -298,6 +301,7 @@ void GlobalRenderContext::clearGpuMemory() {
     gpu_data->_clearResources();
   }
   multi_gpu_compositor_ = nullptr;
+  smaa_pass_ = nullptr;
   gpu_data_map_.clear();
   render_target_width_ = 0;
   render_target_height_ = 0;

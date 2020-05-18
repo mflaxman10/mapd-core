@@ -10,6 +10,7 @@
 #include "QueryRenderer/Rendering/DistributedRenderBufferCompositor.h"
 #include "QueryRenderer/Rendering/HitTestBuffers.h"
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"
+#include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 
 using namespace gl;
 
@@ -227,18 +228,17 @@ void QueryRenderer::render(QueryRendererContext& ctx,
 QueryFramebuffer* QueryRenderer::runAntialiasingPass(const QueryRendererContext& ctx,
                                                      RootPerGpuData& gpu_data,
                                                      QueryFramebuffer& source_fbo) const {
-  auto aa_pass = gpu_data.getSMAAPassPtr();
   auto output_fbo = gpu_data.getAntiAliasingFramebuffer();
-  CHECK(aa_pass && output_fbo);
+  CHECK(output_fbo);
 
   // TODO(scb): just pass width/height into here?
   const auto width = ctx.getWidth();
   const auto height = ctx.getHeight();
-  aa_pass->runPass(width,
-                   height,
-                   gpu_data.getDeviceContext(),
-                   source_fbo.getFramebuffer(),
-                   output_fbo->getFramebuffer());
+  global_context_.getSMAAPass().runPass(width,
+                                        height,
+                                        gpu_data.getDeviceContext(),
+                                        source_fbo.getFramebuffer(),
+                                        output_fbo->getFramebuffer());
 
   // If multi-sampling (color), blit the single sample ID buffers into the target
   if (source_fbo.getNumSamples() > 1) {
@@ -253,21 +253,20 @@ namespace {
 std::vector<std::byte> get_concatenated_color_sample_buffers(
     const RootPerGpuData* gpuData,
     QueryFramebuffer& rndrFbo,
+    QueryRenderSMAAPass& smaaPass,
     int width,
     int height) {
   auto num_samples = rndrFbo.getNumSamples();
   CHECK_GT(num_samples, 1u);
 
-  auto aa_pass = gpuData->getSMAAPassPtr();
-  CHECK(aa_pass);
-
   CHECK_LE(width, (int)rndrFbo.getWidth());
   CHECK_LE(height, (int)rndrFbo.getHeight());
   auto gfx_framebuffer = rndrFbo.getFramebuffer();
-  aa_pass->runSeparateMultisamplePass(
+  smaaPass.runSeparateMultisamplePass(
       width, height, gpuData->getDeviceContext(), gfx_framebuffer);
 
-  auto& separate_ms_textures = aa_pass->getSeparateMultisampleTextures();
+  auto& separate_ms_textures =
+      smaaPass.getSeparateMultisampleTextures(gpuData->getGpuId());
   CHECK_EQ(separate_ms_textures.size(), num_samples);
 
   std::vector<std::byte> concatenated_pixels(width * height * 4 * num_samples);
@@ -308,6 +307,7 @@ auto render_raw_pass_complete_single(RootPerGpuData* perGpuData,
              ScaleAccumRender* accumRenderer) mutable {
     auto width = render_context.getWidth();
     auto height = render_context.getHeight();
+    auto& smaa_pass = render_context.getGlobalContext().getSMAAPass();
     if (passUsedGpus.size()) {
       renderFbo->bind();
       CHECK(passUsedGpus.size() == 1);
@@ -366,7 +366,7 @@ auto render_raw_pass_complete_single(RootPerGpuData* perGpuData,
           }
 
           auto pixels = get_concatenated_color_sample_buffers(
-              perGpuData, *renderFbo, width, height);
+              perGpuData, *renderFbo, smaa_pass, width, height);
 
           rawDataRtn->addColorRenderPass(
               passCnt, width, height, 4, renderFbo->getNumSamples(), pixels, id_buffers);
@@ -455,8 +455,12 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
             id_buffers = aaFbo->readIdBuffers(width, height);
           }
 
-          auto pixels =
-              get_concatenated_color_sample_buffers(compGpuData, comp_fbo, width, height);
+          auto pixels = get_concatenated_color_sample_buffers(
+              compGpuData,
+              comp_fbo,
+              render_context.getGlobalContext().getSMAAPass(),
+              width,
+              height);
 
           rawDataRtn->addColorRenderPass(
               pass_index, width, height, 4, comp_fbo.getNumSamples(), pixels, id_buffers);

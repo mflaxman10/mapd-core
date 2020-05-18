@@ -13,7 +13,6 @@
 #include "QueryRenderer/Rendering/QueryAccumTxPool.h"
 #include "QueryRenderer/Rendering/QueryBufferPool.h"
 #include "QueryRenderer/Rendering/QueryIdMapPboPool.h"
-#include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 #include "QueryRenderer/Rendering/Types.h"
 #include "QueryRenderer/Types.h"
 
@@ -116,8 +115,6 @@ class RootPerGpuData : private boost::noncopyable {
     return *accumExtentsMaterialsPtr;
   }
 
-  QueryRenderSMAAPass* getSMAAPassPtr() const { return smaaPassPtr.get(); }
-
   TmpLineBufferWkPtrs* getTmpLineBuffersForDataTable(const std::string& data_table_name);
   TmpLineBufferWkPtrs& createTmpLineBuffersForDataTable(
       const std::string& data_table_name);
@@ -161,8 +158,6 @@ class RootPerGpuData : private boost::noncopyable {
   TmpPolyBufferWkPtrMap _tmpPolyBufferWkPtrMap;
   TmpLineBufferWkPtrMap _tmpLineBufferWkPtrMap;
   TmpRowsAndPolysPerRenderGroupMap _tmpRowsAndPolysPerRenderGroupMap;
-
-  QueryRenderSMAAPassUqPtr smaaPassPtr;
 
   void _clearResources();
   friend class GlobalRenderContext;

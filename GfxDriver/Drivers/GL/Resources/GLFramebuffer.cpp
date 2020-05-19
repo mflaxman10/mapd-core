@@ -430,8 +430,8 @@ void GLFramebuffer::activateEnabledAttachmentsForDrawing() {
     active_color_attachments.push_back(GL_NONE);
   }
 
-  CHECK_GL_ERROR(
-      glDrawBuffers(active_color_attachments.size(), &active_color_attachments[0]));
+  CHECK_GL_ERROR(glNamedFramebufferDrawBuffers(
+      fbo_, active_color_attachments.size(), &active_color_attachments[0]));
 }
 
 }  // namespace GL

@@ -48,6 +48,8 @@ class ODBCThriftClientConnection {
   mapd::shared_ptr<TProtocol> get_protocol();
   virtual ~ODBCThriftClientConnection();
 
+  void set_timeout(int connection_timeout, int recv_timeout = 0, int send_timeout = 0);
+
  private:
   std::string server_host_;
   int port_;
@@ -57,15 +59,11 @@ class ODBCThriftClientConnection {
   bool using_X509_store_ = false;
   std::unique_ptr<TSSLSocketFactory> factory_;
   void initialize_tssl_factory();
+  int connection_timeout_ = 0;
+  int recv_timeout_ = 0;
+  int send_timeout_ = 0;
+  void set_timeout_on_socket(mapd::shared_ptr<TSocket> t_sock);
+  mapd::shared_ptr<TTransport> open_buffered_client_transport();
 
-  mapd::shared_ptr<TTransport> open_buffered_client_transport(
-      const bool with_timeout = false,
-      const unsigned connect_timeout = 0,
-      const unsigned recv_timeount = 0,
-      const unsigned send_timeout = 0);
-
-  mapd::shared_ptr<TTransport> open_http_client_transport(bool with_timeout = false,
-                                                          unsigned connect_timeout = 0,
-                                                          unsigned recv_timeout = 0,
-                                                          unsigned send_timeout = 0);
+  mapd::shared_ptr<TTransport> open_http_client_transport();
 };

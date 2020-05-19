@@ -35,7 +35,7 @@
     <Error Key="OMTooManyHostValues" Params="3" NativeErrorCode="1090">[%1%:%2%]Too many HOST attributes.  You must specify only HOST or HOST:PORT. %3%</Error>
     <Error Key="MDParamInsert" Params="0" NativeErrorCode="1100">Parameters are allowed only on INSERT statements.</Error>
     <Error Key="MDParseParams" Params="0" NativeErrorCode="1110">Failed to parse parameters from query string.</Error>
-    <Error Key="OMPortNotNumeric" Params="3" NativeErrorCode="1120">[%1%:%2%]Port specification must be numeric. %3%</Error>
+    <Error Key="OMNotNumeric" Params="3" NativeErrorCode="1120">[%1%:%2%]Value specification must be numeric. %3%</Error>
     <Error Key="OMNotPortSupplied" Params="0" NativeErrorCode="1130">Port must be specified</Error>
     <Error Key="OMTooManyPortSupplied" Params="4" NativeErrorCode="1140">[%1%:%2%]Two different ports specified only one allowed [%3% %4%]</Error>
     <Error Key="OMInvalidProtocol" Params="3" NativeErrorCode="1130">[%1%:%2%]Invalid thrift protocol specified: %3%</Error>

@@ -197,6 +197,10 @@ const simba_wstring& ULDSNConfiguration::GetDatabase() const {
 const simba_wstring& ULDSNConfiguration::GetMaxRows() const {
   GET_VALUE(UL_MAX_ROWS_KEY);
 }
+////////////////////////////////////////////////////////////////////////////////////////////////////
+const simba_wstring& ULDSNConfiguration::GetConnectionTimeout() const {
+  GET_VALUE(UL_CONNECTION_TIMEOUT_KEY);
+}
 const simba_wstring ULDSNConfiguration::GetAllowAnonymousServer() const {
   GET_VALUE(UL_ALLOW_ANONYMOUS_SERVER);
 }
@@ -486,6 +490,10 @@ void ULDSNConfiguration::SetDatabase(const simba_wstring& in_database) {
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULDSNConfiguration::SetMaxRows(const simba_wstring& in_maxRows) {
   m_configuration[UL_MAX_ROWS_KEY] = in_maxRows;
+}
+////////////////////////////////////////////////////////////////////////////////////////////////////
+void ULDSNConfiguration::SetConnectionTimeout(const simba_wstring& in_connectionTimeout) {
+  m_configuration[UL_CONNECTION_TIMEOUT_KEY] = in_connectionTimeout;
 }
 void ULDSNConfiguration::SetAllowAnonymousServer(const simba_wstring& allowAnonymous) {
   m_configuration[UL_ALLOW_ANONYMOUS_SERVER] = allowAnonymous;

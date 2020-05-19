@@ -118,6 +118,7 @@ class ULDSNConfiguration {
   ///
   /// @return The MaxRows value.
   const simba_wstring& GetMaxRows() const;
+  const simba_wstring& GetConnectionTimeout() const;
   const simba_wstring GetAllowAnonymousServer() const;
   const simba_wstring& GetCACertPath() const;
   const simba_wstring& GetProtocol() const;
@@ -212,6 +213,7 @@ class ULDSNConfiguration {
   ///
   /// @param in_database                  New max rows value
   void SetMaxRows(const simba_wstring& in_maxRows);
+  void SetConnectionTimeout(const simba_wstring& in_connectionTimeout);
   void SetAllowAnonymousServer(const simba_wstring& allowAnonymous);
   void SetCACertPath(const simba_wstring& ca_cert_path);
   void SetProtocol(const simba_wstring& protocol);

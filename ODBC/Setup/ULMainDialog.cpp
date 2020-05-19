@@ -347,6 +347,8 @@ void ULMainDialog::Initialize(HWND in_dialogHandle, LPARAM in_lParam) {
   if (!maxRows.GetLength())
     maxRows = L"10000";
   SetEditText(in_dialogHandle, IDC_EDIT_MAX_ROWS, maxRows);
+  simba_wstring connectionTimeout = settings->GetConnectionTimeout();
+  SetEditText(in_dialogHandle, IDC_EDIT_CONNECTION_TIMEOUT, connectionTimeout);
 
   SetEditText(in_dialogHandle, IDC_PATH_TO_CA, settings->GetCACertPath());
   simba_wstring protocol = settings->GetProtocol();
@@ -504,6 +506,7 @@ void ULMainDialog::SaveSettings(HWND in_dialogHandle, bool in_savePassword) {
   config->SetServer(simba_wstring(hostp[0]));
   config->SetDatabase(GetEditText(in_dialogHandle, IDC_EDIT_DATABASE));
   config->SetMaxRows(GetEditText(in_dialogHandle, IDC_EDIT_MAX_ROWS));
+  config->SetConnectionTimeout(GetEditText(in_dialogHandle, IDC_EDIT_CONNECTION_TIMEOUT));
   config->SetCACertPath(GetEditText(in_dialogHandle, IDC_PATH_TO_CA));
   if (in_savePassword) {
     // Ensure the password is passed back to the connection.

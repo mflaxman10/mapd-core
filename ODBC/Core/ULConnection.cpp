@@ -132,16 +132,16 @@ int ULConnection::set_max_rows(const DSIConnSettingRequestMap& in_connectionSett
     maxRows = -1;
   return maxRows;
 }
-unsigned int ULConnection::validate_port(std::string port) {
+unsigned int ULConnection::validate_unsigned_numeric(const std::string& numeric_string,
+                                                     const std::string& field_name) {
   size_t err_pos;
-  if ((err_pos = port.find_first_not_of("0123456789")) != std::string::npos) {
+  if ((err_pos = numeric_string.find_first_not_of("0123456789")) != std::string::npos) {
     std::stringstream err_msg;
-    err_msg << "Found " << port[err_pos] << " at index " << err_pos << " from [" << port
-            << "]";
-    ULTHROW1(DIAG_INVALID_AUTH_SPEC, L"OMPortNotNumeric", w_converter(err_msg.str()));
+    err_msg << "Found " << numeric_string[err_pos] << " at index " << err_pos << " from ["
+            << numeric_string << "] field " << field_name;
+    ULTHROW1(DIAG_INVALID_AUTH_SPEC, L"OMNotNumeric", w_converter(err_msg.str()));
   }
-  // post must be unsigned; will get caught above in find if signed.
-  return (unsigned int)string_to_numeric(port);
+  return (unsigned int)string_to_numeric(numeric_string);
 }
 
 unsigned int ULConnection::set_port(
@@ -149,9 +149,20 @@ unsigned int ULConnection::set_port(
   // Port is optional as it can be supplied in the host string
   std::string port = GetOptionalSettingOrDefault(UL_PORT_KEY, in_connectionSettings, L"0")
                          .GetStringValue();
-  if (port == "0")
-    return 0;
-  return validate_port(port);
+  return validate_unsigned_numeric(port, "port");
+}
+
+unsigned int ULConnection::set_connection_timeout(
+    const DSIConnSettingRequestMap& in_connectionSettings) {
+  // Port is optional as it can be supplied in the host string
+  std::string timeout =
+      GetOptionalSettingOrDefault(UL_CONNECTION_TIMEOUT_KEY, in_connectionSettings, L"0")
+          .GetStringValue();
+  if (timeout.empty()) {
+    timeout = "0";
+  }
+  unsigned int timeout_sec = validate_unsigned_numeric(timeout, "connection timeout");
+  return timeout_sec * 1000;  // convert to ms
 }
 
 std::pair<std::string, unsigned int> ULConnection::set_server_name() {
@@ -178,8 +189,8 @@ std::pair<std::string, unsigned int> ULConnection::set_server_name() {
   if (1 == hostPortPair.size())
     return std::pair<std::string, unsigned int>(hostPortPair[0], 0);
 
-  return std::pair<std::string, unsigned int>(hostPortPair[0],
-                                              validate_port(hostPortPair[1]));
+  return std::pair<std::string, unsigned int>(
+      hostPortPair[0], validate_unsigned_numeric(hostPortPair[1], "port"));
 }
 
 unsigned int ULConnection::arbitrate_port_numbers(unsigned int source_port,
@@ -233,6 +244,7 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
   std::pair<std::string, unsigned int> host_and_port = set_server_name();
   m_server = host_and_port.first;
   m_port = arbitrate_port_numbers(set_port(in_connectionSettings), host_and_port.second);
+  m_connection_timeout = set_connection_timeout(in_connectionSettings);
   m_database =
       GetRequiredSetting(UL_DATABASE_KEY, m_connectionSettingsMap).GetStringValue();
   m_pwd = GetRequiredSetting(UL_PWD_KEY, m_connectionSettingsMap).GetStringValue();
@@ -243,14 +255,24 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
   bool allow_anonymous_server = getAllowAnonynousInd();
 #ifdef WIN32
   X509_STORE_ptr x509_store = windows_cert_reader();
-  m_client.reset(new PersistentClient(
-      m_server, m_port, x509_store.get(), allow_anonymous_server, protocol, m_log));
+  m_client.reset(new PersistentClient(m_server,
+                                      m_port,
+                                      x509_store.get(),
+                                      allow_anonymous_server,
+                                      protocol,
+                                      m_log,
+                                      m_connection_timeout));
 #else
   std::string ca =
       GetOptionalSettingOrDefault(UL_SERVER_CA_CERT_KEY, m_connectionSettingsMap, L"")
           .GetStringValue();
-  m_client.reset(new PersistentClient(
-      m_server, m_port, ca, allow_anonymous_server, protocol, m_log));
+  m_client.reset(new PersistentClient(m_server,
+                                      m_port,
+                                      ca,
+                                      allow_anonymous_server,
+                                      protocol,
+                                      m_log,
+                                      m_connection_timeout));
 #endif
 
   m_client->connect(m_uid, m_pwd, m_database);

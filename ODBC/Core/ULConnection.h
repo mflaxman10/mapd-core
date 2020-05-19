@@ -157,7 +157,7 @@ class ULConnection : public Simba::DSI::DSIConnection {
 
   // Target port.
   simba_int32 m_port;
-
+  simba_int32 m_connection_timeout = 0;
   // MapD target database.
   std::string m_database;
 
@@ -181,9 +181,12 @@ class ULConnection : public Simba::DSI::DSIConnection {
   ODBCThriftConnectionType set_protocol(
       const DSI::DSIConnSettingRequestMap& in_connectionSettings);
   unsigned int set_port(const DSI::DSIConnSettingRequestMap& in_connectionSettings);
+  unsigned int set_connection_timeout(
+      const DSI::DSIConnSettingRequestMap& in_connectionSettings);
   int set_max_rows(const DSI::DSIConnSettingRequestMap& in_connectionSettings);
   std::pair<std::string, unsigned int> set_server_name();
-  unsigned int validate_port(std::string port);
+  unsigned int validate_unsigned_numeric(const std::string& numeric_string,
+                                         const std::string& field_name);
   unsigned int arbitrate_port_numbers(unsigned int source_port, unsigned int host_port);
   void set_properties(const simba_string& version);
   bool getAllowAnonynousInd();

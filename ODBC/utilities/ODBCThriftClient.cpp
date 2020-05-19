@@ -194,19 +194,13 @@ void ODBCThriftClientConnection::initialize_tssl_factory() {
   }
 }
 
-mapd::shared_ptr<TTransport> ODBCThriftClientConnection::open_buffered_client_transport(
-    bool with_timeout,
-    unsigned connect_timeout,
-    unsigned recv_timeout,
-    unsigned send_timeout) {
+mapd::shared_ptr<TTransport>
+ODBCThriftClientConnection::open_buffered_client_transport() {
   if (conn_type_ != ODBCThriftConnectionType::BINARY_SSL) {
     // If not an encrypted link bounce out early
     const auto socket = mapd::make_shared<TSocket>(server_host_, port_);
-    if (with_timeout) {
-      socket->setConnTimeout(connect_timeout);
-      socket->setRecvTimeout(recv_timeout);
-      socket->setSendTimeout(send_timeout);
-    }
+    set_timeout_on_socket(socket);
+
     return mapd::make_shared<TBufferedTransport>(socket);
   }
 
@@ -220,11 +214,9 @@ mapd::shared_ptr<TTransport> ODBCThriftClientConnection::open_buffered_client_tr
         mapd::shared_ptr<InsecureAccessManager>(new InsecureAccessManager()));
   }
   mapd::shared_ptr<TSocket> secure_socket = factory_->createSocket(server_host_, port_);
-  if (with_timeout) {
-    secure_socket->setConnTimeout(connect_timeout);
-    secure_socket->setRecvTimeout(recv_timeout);
-    secure_socket->setSendTimeout(send_timeout);
-  }
+
+  set_timeout_on_socket(secure_socket);
+
   return mapd::shared_ptr<TTransport>(new TBufferedTransport(secure_socket));
 }
 
@@ -247,18 +239,26 @@ void check_default_certs(std::string& trust_cert_file) {
   }
 }
 
-mapd::shared_ptr<TTransport> ODBCThriftClientConnection::open_http_client_transport(
-    bool with_timeout,
-    unsigned connect_timeout,
-    unsigned recv_timeout,
-    unsigned send_timeout) {
+void ODBCThriftClientConnection::set_timeout(int connection_timeout,
+                                             int recv_timeout,
+                                             int send_timeout) {
+  // recv_timeout and send_timeout default to 0 in header.
+  connection_timeout_ = connection_timeout;
+  recv_timeout_ = recv_timeout;
+  send_timeout_ = send_timeout;
+}
+void ODBCThriftClientConnection::set_timeout_on_socket(mapd::shared_ptr<TSocket> socket) {
+  socket->setConnTimeout(connection_timeout_);
+  socket->setRecvTimeout(recv_timeout_);
+  socket->setSendTimeout(send_timeout_);
+}
+
+mapd::shared_ptr<TTransport> ODBCThriftClientConnection::open_http_client_transport() {
   if (conn_type_ != ODBCThriftConnectionType::HTTPS) {
     mapd::shared_ptr<TSocket> socket = mapd::make_shared<TSocket>(server_host_, port_);
-    if (with_timeout) {
-      socket->setConnTimeout(connect_timeout);
-      socket->setRecvTimeout(recv_timeout);
-      socket->setSendTimeout(send_timeout);
-    }
+
+    set_timeout_on_socket(socket);
+
     return mapd::shared_ptr<TTransport>(new ProxyTHttpClient(socket, server_host_, "/"));
   }
 
@@ -275,11 +275,8 @@ mapd::shared_ptr<TTransport> ODBCThriftClientConnection::open_http_client_transp
     factory_->loadTrustedCertificates(trust_cert_file.c_str());
   }
   mapd::shared_ptr<TSocket> secure_socket = factory_->createSocket(server_host_, port_);
-  if (with_timeout) {
-    secure_socket->setConnTimeout(connect_timeout);
-    secure_socket->setRecvTimeout(recv_timeout);
-    secure_socket->setSendTimeout(send_timeout);
-  }
+
+  set_timeout_on_socket(secure_socket);
 
   mapd::shared_ptr<TTransport> transport = mapd::shared_ptr<TTransport>(
       new ProxyTHttpClient(secure_socket, server_host_, "/"));

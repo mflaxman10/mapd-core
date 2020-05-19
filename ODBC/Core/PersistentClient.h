@@ -21,14 +21,16 @@ class PersistentClient {
                    X509_STORE* x509_store,
                    bool allow_anonymous_server,
                    const ODBCThriftConnectionType protocolType,
-                   ILogger* logger);
+                   ILogger* logger,
+                   int connection_timeout);
 #else
   PersistentClient(const std::string& host,
                    const int port,
                    const std::string& ca_name,
                    bool allow_anonymous_server,
                    const ODBCThriftConnectionType protocolType,
-                   ILogger* logger);
+                   ILogger* logger,
+                   int connection_timeout);
 #endif
 
   void connect(const std::string& user,
@@ -66,7 +68,7 @@ class PersistentClient {
   std::string m_passwd;
   std::string m_dbname;
   std::string m_server;
-  int m_port;
+  unsigned int m_port;
 #ifdef WIN32
   const X509_STORE* m_x509_store = nullptr;
 #else

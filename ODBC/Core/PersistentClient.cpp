@@ -65,7 +65,8 @@ PersistentClient::PersistentClient(const std::string& server,
                                    X509_STORE* x509_store,
                                    bool allow_anonymous_server,
                                    const ODBCThriftConnectionType protocol_type,
-                                   ILogger* logger)
+                                   ILogger* logger,
+                                   int connection_timeout)
     : m_server(server)
     , m_port(port)
     , m_x509_store(x509_store)
@@ -76,6 +77,7 @@ PersistentClient::PersistentClient(const std::string& server,
 
   m_thrift_client_connection = mapd::make_shared<ODBCThriftClientConnection>(
       server, port, protocol_type, allow_anonymous_server, pfactory);
+  m_thrift_client_connection->set_timeout(connection_timeout);
   set_connection();
 }
 #else
@@ -84,7 +86,8 @@ PersistentClient::PersistentClient(const std::string& server,
                                    const std::string& ca_name,
                                    bool allow_anonymous_server,
                                    const ODBCThriftConnectionType protocol_type,
-                                   ILogger* logger)
+                                   ILogger* logger,
+                                   int connection_timeout)
     : m_server(server)
     , m_port(port)
     , m_ca_name(ca_name)
@@ -92,7 +95,7 @@ PersistentClient::PersistentClient(const std::string& server,
     , m_log(logger) {
   m_thrift_client_connection = mapd::make_shared<ODBCThriftClientConnection>(
       server, port, protocol_type, allow_anonymous_server, ca_name);
-
+  m_thrift_client_connection->set_timeout(connection_timeout);
   set_connection();
 }
 #endif
@@ -151,12 +154,10 @@ void PersistentClient::set_connection() {
     mapd::shared_ptr<TProtocol> protocol = m_thrift_client_connection->get_protocol();
     m_mapd_client = mapd::shared_ptr<OmniSciClient>(new OmniSciClient(protocol));
   } catch (TOmniSciException& e) {
-    e_stream << "host[" << m_server << "] port [" << m_port << "]"
-             << "Error Reason(" << e.what() << ")";
+    e_stream << " Reason(" << e.what() << ")";
     ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", w_converter(e_stream.str()));
   } catch (TException& te) {
-    e_stream << "host[" << m_server << "] port[" << m_port << "]"
-             << " Reason(" << te.what() << ")";
+    e_stream << " Reason(" << te.what() << ")";
     ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", w_converter(e_stream.str()));
   }
 }

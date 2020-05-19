@@ -13,11 +13,11 @@
 #include "Simba.h"
 #include "odbcversion.h"
 
+#include <boost/filesystem.hpp>
 #include "DiagState.h"
 #include "ErrorException.h"
 #include "PersistentClient.h"
 #include "boost/shared_ptr.hpp"
-
 namespace Simba {
 namespace UltraLight {
 /// Driver Version.  Also updated in UltraLightVersion.rc.
@@ -69,6 +69,7 @@ static const simba_wstring UL_DATABASE_KEY(L"DATABASE");
 
 /// The connection key to use for setting maximum fetched rows in the connection string.
 static const simba_wstring UL_MAX_ROWS_KEY(L"MAX_ROWS");
+static const simba_wstring UL_CONNECTION_TIMEOUT_KEY(L"CONNECTION_TIMEOUT");
 static const simba_wstring UL_ALLOW_ANONYMOUS_SERVER(L"ALLOW_ANONYMOUS_SERVER");
 static const simba_wstring UL_PROTOCOL_KEY(L"PROTOCOL");
 static const simba_wstring UL_SERVER_CA_CERT_KEY(L"SERVER_CA_CERT");
@@ -89,6 +90,13 @@ static const simba_wstring UL_TABLE(L"Person");
 inline std::wstring w_converter(std::string input) {
   return std::wstring(input.begin(), input.end());
 }
+inline std::pair<std::string, std::string> file_path_split(
+    const std::string& full_path_name) {
+  boost::filesystem::path pathObj(full_path_name);
+  return std::pair<std::string, std::string>(pathObj.filename().string(),
+                                             pathObj.parent_path().string());
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 /// MACRO Definitions
 ///
@@ -124,25 +132,25 @@ inline std::wstring w_converter(std::string input) {
 
 // Throw an ErrorException with the given state key, component id UL_ERROR, the given
 // message id and the given message parameter.
-#define ULTHROW1(key, id, param)                                        \
-  {                                                                     \
-    std::vector<simba_wstring> msgParams;                               \
-    msgParams.push_back(simba_wstring(__FILE__));                       \
-    msgParams.push_back(simba_wstring(std::to_string(__LINE__)));       \
-    msgParams.push_back(param);                                         \
-    throw Simba::Support::ErrorException(key, UL_ERROR, id, msgParams); \
+#define ULTHROW1(key, id, param)                                         \
+  {                                                                      \
+    std::vector<simba_wstring> msgParams;                                \
+    msgParams.push_back(simba_wstring(file_path_split(__FILE__).first)); \
+    msgParams.push_back(simba_wstring(std::to_string(__LINE__)));        \
+    msgParams.push_back(param);                                          \
+    throw Simba::Support::ErrorException(key, UL_ERROR, id, msgParams);  \
   }
 
 // Throw an ErrorException with the given state key, component id UL_ERROR, the given
 // message id and the two given message parameters.
-#define ULTHROW2(key, id, param1, param2)                               \
-  {                                                                     \
-    std::vector<simba_wstring> msgParams;                               \
-    msgParams.push_back(simba_wstring(__FILE__));                       \
-    msgParams.push_back(simba_wstring(std::to_string(__LINE__)));       \
-    msgParams.push_back(param1);                                        \
-    msgParams.push_back(param2);                                        \
-    throw Simba::Support::ErrorException(key, UL_ERROR, id, msgParams); \
+#define ULTHROW2(key, id, param1, param2)                                \
+  {                                                                      \
+    std::vector<simba_wstring> msgParams;                                \
+    msgParams.push_back(simba_wstring(file_path_split(__FILE__).first)); \
+    msgParams.push_back(simba_wstring(std::to_string(__LINE__)));        \
+    msgParams.push_back(param1);                                         \
+    msgParams.push_back(param2);                                         \
+    throw Simba::Support::ErrorException(key, UL_ERROR, id, msgParams);  \
   }
 
 #endif

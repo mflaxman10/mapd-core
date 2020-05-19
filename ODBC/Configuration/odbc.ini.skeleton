@@ -10,6 +10,9 @@ UID=<USER_ID>
 # HOST can contain ':port number' as in 'localhost:6274'
 HOST=<SERVER_HOSTNAME>
 PORT=<SERVER_PORT>
+# To use the default timeout behaviour leave
+# CONNECTION _TIMEOUT unset or set it to 0
+#CONNECTION_TIMEOUT=<socket connection timeout (seconds)>
 DATABASE=<DATABASE_NAME>
 # Protocol can be either BINARY, BINARY_SSL, HTTP or HTTPS
 # if not supplied the protocol defaults to BINARY

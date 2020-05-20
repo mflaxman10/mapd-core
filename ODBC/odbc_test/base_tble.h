@@ -72,6 +72,7 @@ class Table_tt2 : public Base_tble {
   void zero_bind_data();
   void max_bind_data();
   void min_bind_data();
+  bool test_min_values();
   void bind_param(Local_Handle& hstmt, Param_type param_type);
   void bind_col(Local_Handle& hstmt);
 

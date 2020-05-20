@@ -8,6 +8,7 @@
 #include <sqltypes.h>
 #include <array>
 #include <boost/program_options.hpp>
+
 #include <chrono>
 #include <exception>
 #include <future>
@@ -740,6 +741,37 @@ TEST(ODBCTests, Test07_load_bindp_fetch_bindc_nums) {
   rc = SQLFetch(hstmt);
   ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
   ASSERT_TRUE(bt_tble.test_max_values());
+}
+
+TEST(ODBCTests, Test07x_load_min_bindp_fetch_bindc_nums) {
+  DSN_connection dr_conn(DSN_connection::default_connection_str);
+
+  Table_tt2 bt_tble(dr_conn);
+  bt_tble.create_table();
+
+  Local_Handle hstmt(SQL_HANDLE_STMT);
+  hstmt.allocate(dr_conn.get_connection());
+  bt_tble.min_bind_data();
+
+  bt_tble.bind_param(hstmt, Param_type::input);
+
+  RETCODE rc = SQLPrepare(
+      hstmt, const_cast<SQLWCHAR*>(Table_tt2::param_insert_stm.c_str()), SQL_NTS);
+  ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+  // Load the table
+  rc = SQLExecute(hstmt);
+  ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+  rc = SQLFreeStmt(hstmt, SQL_UNBIND);
+  bt_tble.bind_col(hstmt);
+  bt_tble.zero_bind_data();
+
+  rc =
+      SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(Table_tt2::sql_select.c_str()), SQL_NTS);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLFetch(hstmt);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+  ASSERT_TRUE(bt_tble.test_min_values());
 }
 
 TEST(ODBCTests, Test07a_prepare_geom) {

@@ -38,8 +38,8 @@
 #include "boost/date_time/posix_time/posix_time.hpp"
 #endif
 #include <boost/core/ignore_unused.hpp>
+#include <boost/lexical_cast.hpp>
 #include <regex>
-
 using namespace Simba::UltraLight;
 using namespace Simba::DSI;
 using namespace std;
@@ -861,9 +861,8 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
             case SQL_FLOAT: {
               const simba_double64* sDouble =
                   reinterpret_cast<const simba_double64*>(inputData);
-              convert << *sDouble;
               mapd_param.stringValue = "";
-              mapd_param.value = to_string(*sDouble);
+              mapd_param.value = boost::lexical_cast<std::string>(*sDouble);
               paramVec.push_back(mapd_param);
               break;
             }

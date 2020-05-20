@@ -1,7 +1,12 @@
 #include "pch.h"
 
 #include <boost/core/ignore_unused.hpp>
+#include <boost/math/special_functions/next.hpp>
+#include <boost/math/special_functions/relative_difference.hpp>
 #include "base_tble.h"
+
+using boost::math::float_next;
+using boost::math::float_prior;
 
 Base_tble::~Base_tble() {}
 
@@ -212,13 +217,40 @@ void Table_tt2::max_bind_data() {
   m_double = (std::numeric_limits<SQLDOUBLE>::max)();
 }
 
+bool Table_tt2::test_min_values() {
+  float float_err = (std::fabs(m_real - (std::numeric_limits<SQLREAL>::min)())) /
+                    (std::numeric_limits<SQLREAL>::min)();
+  constexpr float float_acceptable_err = 0.0002F;
+  double double_err = (std::fabs(m_double - (std::numeric_limits<SQLDOUBLE>::min)())) /
+                      (std::numeric_limits<SQLDOUBLE>::min)();
+  constexpr double double_acceptable_err = 0.0002;
+
+  if (m_small_int == ((std::numeric_limits<SQLSMALLINT>::min)() + 1) &&
+      m_int == ((std::numeric_limits<SQLINTEGER>::min)() + 1) &&
+      m_big_int == ((std::numeric_limits<SQLBIGINT>::min)() + 1) &&
+      float_err <= float_acceptable_err && double_err <= double_acceptable_err) {
+    return true;
+  }
+  std::cerr << "ERROR in cmp:"
+            << "\n\t" << m_small_int << ":" << (std::numeric_limits<SQLSMALLINT>::min)()
+            << "\n\t" << m_int << ":" << (std::numeric_limits<SQLINTEGER>::min)()
+            << "\n\t" << m_big_int << ":" << (std::numeric_limits<SQLBIGINT>::min)()
+            << "\n\t" << m_real << ":" << (std::numeric_limits<SQLREAL>::min)() << "\n\t"
+            << m_double << ":" << (std::numeric_limits<SQLDOUBLE>::min)() << std::endl;
+
+  return false;
+}
+
 void Table_tt2::min_bind_data() {
   // Note Windows may define a max macro. Extra () prevent macro expansion.
-  m_small_int = (std::numeric_limits<SQLSMALLINT>::min)();
-  m_int = (std::numeric_limits<SQLINTEGER>::min)();
-  m_big_int = (std::numeric_limits<SQLBIGINT>::min)();
+  m_small_int = (std::numeric_limits<SQLSMALLINT>::min)() + 1;
+  m_int = (std::numeric_limits<SQLINTEGER>::min)() + 1;
+  m_big_int = (std::numeric_limits<SQLBIGINT>::min)() + 1;
   m_real = (std::numeric_limits<SQLREAL>::min)();
+  m_real = boost::math::float_next(m_real);
+
   m_double = (std::numeric_limits<SQLDOUBLE>::min)();
+  m_double = boost::math::float_next(m_double);
 }
 
 void Table_tt2::bind_param(Local_Handle& hstmt, Param_type param_type) {
@@ -232,12 +264,12 @@ void Table_tt2::bind_param(Local_Handle& hstmt, Param_type param_type) {
                                 0,
                                 0,
                                 &m_small_int,
-                                sizeof(m_small_int),
+                                sizeof(SQLSMALLINT),
                                 0);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 
   rc = SQLBindParameter(
-      hstmt, i++, p_type, SQL_C_SLONG, SQL_INTEGER, 0, 0, &m_int, sizeof(m_int), 0);
+      hstmt, i++, p_type, SQL_C_SLONG, SQL_INTEGER, 0, 0, &m_int, sizeof(SQLINTEGER), 0);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 
   rc = SQLBindParameter(hstmt,
@@ -248,34 +280,42 @@ void Table_tt2::bind_param(Local_Handle& hstmt, Param_type param_type) {
                         0,
                         0,
                         &m_big_int,
-                        sizeof(m_big_int),
+                        sizeof(SQLBIGINT),
                         0);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 
   rc = SQLBindParameter(
-      hstmt, i++, p_type, SQL_C_FLOAT, SQL_REAL, 0, 0, &m_real, sizeof(m_real), 0);
+      hstmt, i++, p_type, SQL_C_FLOAT, SQL_REAL, 0, 0, &m_real, sizeof(SQLREAL), 0);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 
-  rc = SQLBindParameter(
-      hstmt, i++, p_type, SQL_C_DOUBLE, SQL_DOUBLE, 0, 0, &m_double, sizeof(m_double), 0);
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_DOUBLE,
+                        SQL_DOUBLE,
+                        0,
+                        0,
+                        &m_double,
+                        sizeof(SQLDOUBLE),
+                        0);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 }
 
 void Table_tt2::bind_col(Local_Handle& hstmt) {
   SQLSMALLINT i = 1;
-  RETCODE rc = SQLBindCol(hstmt, i++, SQL_C_SSHORT, &m_small_int, sizeof(m_small_int), 0);
+  RETCODE rc = SQLBindCol(hstmt, i++, SQL_C_SSHORT, &m_small_int, sizeof(SQLSMALLINT), 0);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 
-  rc = SQLBindCol(hstmt, i++, SQL_C_SLONG, &m_int, sizeof(m_int), 0);
+  rc = SQLBindCol(hstmt, i++, SQL_C_SLONG, &m_int, sizeof(SQLINTEGER), 0);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 
-  rc = SQLBindCol(hstmt, i++, SQL_C_SBIGINT, &m_big_int, sizeof(m_big_int), 0);
+  rc = SQLBindCol(hstmt, i++, SQL_C_SBIGINT, &m_big_int, sizeof(SQLBIGINT), 0);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 
-  rc = SQLBindCol(hstmt, i++, SQL_C_FLOAT, &m_real, sizeof(m_real), 0);
+  rc = SQLBindCol(hstmt, i++, SQL_C_FLOAT, &m_real, sizeof(SQLREAL), 0);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 
-  rc = SQLBindCol(hstmt, i++, SQL_C_DOUBLE, &m_double, sizeof(m_double), 0);
+  rc = SQLBindCol(hstmt, i++, SQL_C_DOUBLE, &m_double, sizeof(SQLDOUBLE), 0);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 }
 

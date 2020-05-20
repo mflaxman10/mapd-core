@@ -268,9 +268,10 @@ void BaseMark::_initIds(const bool dataChanged) {
   }
 
   if (idsChanged || _ids.size() != prevSize) {
+    setPropsDirty();
     setShaderDirty();
   }
-}  // namespace QueryRenderer
+}
 
 const std::unordered_set<QueryDataTableShPtr> BaseMark::getDataRefs() const {
   std::unordered_set<QueryDataTableShPtr> rtn;

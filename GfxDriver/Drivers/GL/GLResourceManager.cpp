@@ -3,11 +3,11 @@
 #include <exception>
 
 #include "GfxDriver/Drivers/GL/Pipeline/GLMaterial.h"
-#include "GfxDriver/Drivers/GL/Pipeline/GLPipelineDescriptor.h"
 #include "GfxDriver/Drivers/GL/Pipeline/GLPrimitiveAssembly.h"
 #include "GfxDriver/Drivers/GL/Resources/GLBaseBuffer.h"
 #include "GfxDriver/Drivers/GL/Resources/GLImageSampler.h"
 #include "GfxDriver/Drivers/GL/Resources/GLImageView.h"
+#include "GfxDriver/Drivers/GL/Resources/GLPipeline.h"
 
 #define DEBUG_BOUND_DESTRUCTIONS 0
 
@@ -159,6 +159,22 @@ resource_ptr<Buffer> GLResourceManager::createBaseBuffer(
   return make_resource_ptr<Buffer>(addResource(std::move(r), resource_tracking_string));
 }
 
+resource_ptr<Pipeline> GLResourceManager::createPipeline(
+    const std::string& resource_tracking_string,
+    const PipelineDescriptor* pipeline_descriptor,
+    const Material* material,
+    const PrimitiveAssembly* primitive_assembly,
+    const IndirectDrawVertexBuffer* indirect_draw_vertex_buffer,
+    const IndirectDrawIndexBuffer* indirect_draw_index_buffer) {
+  auto r(std::make_unique<GLPipeline>(device_ctx_,
+                                      pipeline_descriptor,
+                                      material,
+                                      primitive_assembly,
+                                      indirect_draw_vertex_buffer,
+                                      indirect_draw_index_buffer));
+  return make_resource_ptr<Pipeline>(addResource(std::move(r), resource_tracking_string));
+}
+
 PrimitiveAssemblyUqPtr GLResourceManager::createPrimitiveAssembly(
     const std::string& resource_tracking_string,
     const Material& material,
@@ -195,10 +211,6 @@ MaterialUqPtr GLResourceManager::createMaterial(
 
 MaterialUqPtr GLResourceManager::cloneMaterial(const Material& material_to_clone) const {
   return std::make_unique<GLMaterial>(device_ctx_, material_to_clone);
-}
-
-PipelineDescriptorUqPtr GLResourceManager::createPipelineDescriptor() const {
-  return std::make_unique<GLPipelineDescriptor>();
 }
 
 resource_ptr<ImageView> GLResourceManager::createImageView(

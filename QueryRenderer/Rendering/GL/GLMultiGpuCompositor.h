@@ -125,10 +125,19 @@ class GLMultiGpuCompositor : public QueryRenderCompositorImpl {
   gfx::MaterialUqPtr compositor_material_;   // composite RGBA and ID texture arrays
   gfx::MaterialUqPtr accumulator_material_;  // add copy texture array to texture array
 
+  // Pipeline Descriptors and Pipelines
+  gfx::PipelineDescriptorUqPtr compositor_pipeline_descriptor_;
+  gfx::PipelineDescriptorUqPtr accumulator_pipeline_descriptor_;
+  gfx::resource_ptr<gfx::Pipeline> compositor_pipeline_;
+  gfx::resource_ptr<gfx::Pipeline> accumulator_pipeline_;
+
   void createTextureArrays(uint32_t num_gpus, uint32_t num_accum_textures);
   void destroyTextureArrays();
   void initMaterialResources();
   void initTransferContexts(const QueryRendererContext& render_context);
+
+  void initPipelines();
+  void destroyPipelines();
 
   void postPassPerGpuCB(const gfx::DeviceContext& src_device_ctx,
                         QueryFramebuffer& framebuffer,

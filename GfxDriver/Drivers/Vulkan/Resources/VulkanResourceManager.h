@@ -71,6 +71,16 @@ class VulkanResourceManager : public ResourceManager {
                                         BufferAccessType access_type,
                                         BufferAccessFreq access_freq);
 
+  resource_ptr<Pipeline> createPipeline(
+      const std::string& resource_tracking_string,
+      const PipelineDescriptor* pipeline_descriptor,
+      const Material* material,
+      const PrimitiveAssembly* primitive_assembly,
+      const IndirectDrawVertexBuffer* indirect_draw_vertex_buffer,
+      const IndirectDrawIndexBuffer* indirect_draw_index_buffer) {
+    return nullptr;
+  }
+
   PrimitiveAssemblyUqPtr createPrimitiveAssembly(
       const std::string& resource_tracking_string,
       const Material& material,
@@ -91,8 +101,6 @@ class VulkanResourceManager : public ResourceManager {
   MaterialUqPtr cloneMaterial(const Material& material_to_clone) const final {
     return nullptr;
   };
-
-  PipelineDescriptorUqPtr createPipelineDescriptor() const final;
 };
 
 }  // namespace gfx

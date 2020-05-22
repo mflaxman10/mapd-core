@@ -109,7 +109,7 @@ void GLPrimitiveAssembly::markDirty() {
   return vertex_array_->setDirtyFlag();
 }
 
-void GLPrimitiveAssembly::bindGLVertexArray() {
+void GLPrimitiveAssembly::bindGLVertexArray() const {
   CHECK(vertex_array_);
   CHECK(vertex_array_->isUsable());
   vertex_array_->validateBuffers();

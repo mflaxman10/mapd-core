@@ -91,7 +91,7 @@ if(ENABLE_VULKAN)
     Drivers/Vulkan/Resources/VulkanTexture2dArray.cpp)
 
   list(APPEND GFXDRIVER_SOURCES
-    Drivers/Vulkan/Pipeline/VulkanPipelineDescriptor.cpp
+    Drivers/Vulkan/Pipeline/VulkanPipeline.cpp
     Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.cpp)
 
   # Vulkan required packages
@@ -114,7 +114,6 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
     Drivers/GL/State/GLBindState.cpp)
 
   list(APPEND GFXDRIVER_SOURCES
-    Drivers/GL/Pipeline/GLPipelineDescriptor.cpp
     Drivers/GL/Pipeline/GLPrimitiveAssembly.cpp
     Drivers/GL/Pipeline/GLMaterial.cpp)
 
@@ -125,6 +124,7 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
     Drivers/GL/Resources/GLFramebuffer.cpp
     Drivers/GL/Resources/GLImageView.cpp
     Drivers/GL/Resources/GLImageSampler.cpp
+    Drivers/GL/Resources/GLPipeline.cpp
     Drivers/GL/Resources/GLPixelBuffer2d.cpp
     Drivers/GL/Resources/GLShader.cpp
     Drivers/GL/Resources/GLTexture2d.cpp

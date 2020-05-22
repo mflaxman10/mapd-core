@@ -4,7 +4,8 @@
 #include "CudaMgr/CudaMgr.h"
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
-#include "GfxDriver/Drivers/GL/Pipeline/GLPipelineDescriptor.h"
+#include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRenderer.h"
@@ -34,6 +35,7 @@ GLMultiGpuCompositor::GLMultiGpuCompositor(const GlobalRenderContext& global_con
   framebuffer_ = std::make_unique<QueryFramebuffer>(
       comp_device_ctx_, true, false, false, num_samples_);
   initMaterialResources();
+  initPipelines();
 }
 
 GLMultiGpuCompositor::~GLMultiGpuCompositor() {
@@ -43,6 +45,7 @@ GLMultiGpuCompositor::~GLMultiGpuCompositor() {
   id_transfer_ctx_ = nullptr;
   accum_transfer_ctx_ = nullptr;
   destroyTextureArrays();
+  destroyPipelines();
 }
 
 const gfx::DeviceContext& GLMultiGpuCompositor::getDeviceContext() const {
@@ -338,30 +341,17 @@ void GLMultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device
     gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_, true);
     auto gl_context = gfx::GL::OpenGLContext::getGLFromDevice(comp_device_ctx_);
 
-    auto pipeline_descriptor =
-        gl_context->getResourceManager().createPipelineDescriptor();
+    ScopeGuard const reset_pipeline = [&] { gl_context->unbindPipeline(); };
 
     // deactivate writing to the id/depth buffers - do that by disabling hit/depth
     // on the fbo before binding
     const auto curr_hit_test = framebuffer_->doHitTest();
     const auto curr_depth_test = framebuffer_->doDepthTest();
 
-    ScopeGuard const unbind_and_disable = [&] {
-      pipeline_descriptor->setToDefault();
-      gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+    ScopeGuard const reset_framebuffer = [&] {
       framebuffer_->setHitTest(curr_hit_test);
       framebuffer_->setDepthTest(curr_depth_test);
     };
-
-    pipeline_descriptor->setMaterial(accumulator_material_.get());
-
-    // previously inherited from QR
-    // make these the PD defaults?
-    pipeline_descriptor->setEnableBlend(true);
-    pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
-    pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
-                                      gfx::BlendFunc::kOneMinusSrcAlpha);
-    pipeline_descriptor->setEnableDepthTest(false);
 
     framebuffer_->setHitTest(false);
     framebuffer_->setDepthTest(false);
@@ -375,10 +365,9 @@ void GLMultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device
     accumulator_material_->setUniformAttribute("numAccumTextures",
                                                static_cast<int32_t>(src_textures.size()));
 
-    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
-
     gl_context->setViewport(0, 0, width_, height_);
 
+    gl_context->bindPipeline(*accumulator_pipeline_);
     gl_context->drawFullscreenQuad();
   } else {
     if (num_samples_ > 1) {
@@ -467,28 +456,7 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
 
   {
     // scope for this actual render pass
-
-    auto pipeline_descriptor =
-        gl_context->getResourceManager().createPipelineDescriptor();
-
-    ScopeGuard const reset_pipeline = [&] {
-      pipeline_descriptor->setToDefault();
-      gl_context->activatePipelineDescriptor(*pipeline_descriptor);
-    };
-
-    // previously inherited from QR
-    // make these the PD defaults?
-    pipeline_descriptor->setEnableBlend(true);
-    pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
-    pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
-                                      gfx::BlendFunc::kOneMinusSrcAlpha);
-    pipeline_descriptor->setEnableDepthTest(false);
-
-    pipeline_descriptor->setMaterial(compositor_material_.get());
-
-    // When multi-sampling, we want to read from all the samples too,
-    // so enable sample shading to enforce that.
-    pipeline_descriptor->setEnableMultisample(true);
+    ScopeGuard reset_pipeline = [&] { gl_context->unbindPipeline(); };
 
     compositor_material_->setSamplerArrayAttribute("rgbaArraySampler",
                                                    rgba_texture_arrays_);
@@ -520,8 +488,7 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
         "functionSelector",
         (accum_renderer ? COMP_FUNC_ID_SELECTOR : COMP_FUNC_COLOR_SELECTOR));
 
-    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
-
+    gl_context->bindPipeline(*compositor_pipeline_);
     gl_context->drawFullscreenQuad();
   }
 
@@ -555,6 +522,49 @@ void GLMultiGpuCompositor::render(const QueryRendererContext& ctx,
 
   global_context_.getRenderer().renderPasses(
       ctx, used_gpus, per_pass_gpu_cb, pass_complete_cb);
+}
+
+void GLMultiGpuCompositor::initPipelines() {
+  //
+  // pipeline descriptors
+  //
+
+  if (!compositor_pipeline_descriptor_) {
+    CHECK(!accumulator_pipeline_descriptor_);
+    compositor_pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
+    accumulator_pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
+    CHECK(compositor_pipeline_descriptor_);
+    CHECK(accumulator_pipeline_descriptor_);
+  }
+
+  compositor_pipeline_descriptor_->setEnableMultisample(true);
+
+  // accumulator PD default
+
+  //
+  // pipelines
+  //
+
+  auto gl_context = gfx::GL::OpenGLContext::getGLFromDevice(comp_device_ctx_);
+
+  compositor_pipeline_ = gl_context->getResourceManager().createPipeline(
+      "GL multi-comp composite pass",
+      compositor_pipeline_descriptor_.get(),
+      compositor_material_.get());
+
+  accumulator_pipeline_ = gl_context->getResourceManager().createPipeline(
+      "GL multi-comp accumulation pass",
+      accumulator_pipeline_descriptor_.get(),
+      accumulator_material_.get());
+}
+
+void GLMultiGpuCompositor::destroyPipelines() {
+  auto gl_context = gfx::GL::OpenGLContext::getGLFromDevice(comp_device_ctx_);
+
+  gl_context->getResourceManager().destroyPipeline(std::move(compositor_pipeline_));
+  gl_context->getResourceManager().destroyPipeline(std::move(accumulator_pipeline_));
+  compositor_pipeline_descriptor_ = nullptr;
+  accumulator_pipeline_descriptor_ = nullptr;
 }
 
 }  // namespace QueryRenderer

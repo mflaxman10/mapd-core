@@ -7,6 +7,7 @@
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Resources/Enums.h"
+#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Rendering/textures/AreaTex.h"
@@ -139,6 +140,23 @@ void QueryRenderSMAAPass::GpuData::destroyResources() {
   blending_weight_material_ = nullptr;
   neighborhood_blend_material_ = nullptr;
   separate_multisample_material_ = nullptr;
+
+  // destroy pipelines
+  if (edge_detection_pipeline_) {
+    resource_mgr.destroyPipeline(std::move(edge_detection_pipeline_));
+  }
+  if (blending_weight_pipeline_) {
+    resource_mgr.destroyPipeline(std::move(blending_weight_pipeline_));
+  }
+  if (neighborhood_blend_first_pipeline_) {
+    resource_mgr.destroyPipeline(std::move(neighborhood_blend_first_pipeline_));
+  }
+  if (neighborhood_blend_other_pipeline_) {
+    resource_mgr.destroyPipeline(std::move(neighborhood_blend_other_pipeline_));
+  }
+  if (separate_multisample_pipeline_) {
+    resource_mgr.destroyPipeline(std::move(separate_multisample_pipeline_));
+  }
 }
 
 QueryRenderSMAAPass::QueryRenderSMAAPass(const GlobalRenderContext& global_ctx,
@@ -170,6 +188,26 @@ QueryRenderSMAAPass::QueryRenderSMAAPass(const GlobalRenderContext& global_ctx,
       subsample_indices_[3] = {2, 2, 2, 0};
     }
   }
+
+  edge_detection_pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
+  edge_detection_pipeline_descriptor_->setEnableBlend(false);
+
+  blending_weight_pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
+  blending_weight_pipeline_descriptor_->setEnableBlend(false);
+
+  neighborhood_blend_first_pipeline_descriptor_ =
+      std::make_unique<gfx::PipelineDescriptor>();
+  neighborhood_blend_first_pipeline_descriptor_->setEnableBlend(false);
+
+  neighborhood_blend_other_pipeline_descriptor_ =
+      std::make_unique<gfx::PipelineDescriptor>();
+  neighborhood_blend_other_pipeline_descriptor_->setEnableBlend(true);
+  neighborhood_blend_other_pipeline_descriptor_->setBlendColor(0.0f, 0.0f, 0.0f, 0.5f);
+  neighborhood_blend_other_pipeline_descriptor_->setBlendFunc(
+      gfx::BlendFunc::kConstantAlpha, gfx::BlendFunc::kOneMinusConstantAlpha);
+
+  separate_multisample_pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
+  separate_multisample_pipeline_descriptor_->setEnableBlend(false);
 }
 
 QueryRenderSMAAPass::~QueryRenderSMAAPass() {
@@ -229,9 +267,9 @@ void QueryRenderSMAAPass::initBaseResources() {
   }
 
   // multisample separation shader
-  gfx::ShaderManager::BuilderShPtrVector separate_ms_builders;
+  gfx::ShaderManager::BuilderShPtrVector separate_multisample_builders;
   if (num_samples_ > 1) {
-    separate_ms_builders = shader_mgr.createBuilderVector(
+    separate_multisample_builders = shader_mgr.createBuilderVector(
         {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SMAASeparateMultiSample.frag"}});
   }
 
@@ -282,8 +320,33 @@ void QueryRenderSMAAPass::initBaseResources() {
                                      searchTexBytes);
     if (num_samples_ > 1) {
       gpu_data.separate_multisample_material_ =
-          resource_mgr.createMaterial("SMAA Separate MS", separate_ms_builders);
+          resource_mgr.createMaterial("SMAA Separate MS", separate_multisample_builders);
     }
+
+    gpu_data.edge_detection_pipeline_ =
+        resource_mgr.createPipeline("SMAA Edge Detection",
+                                    edge_detection_pipeline_descriptor_.get(),
+                                    gpu_data.edge_detection_material_.get());
+
+    gpu_data.blending_weight_pipeline_ =
+        resource_mgr.createPipeline("SMAA Blending Weight",
+                                    blending_weight_pipeline_descriptor_.get(),
+                                    gpu_data.blending_weight_material_.get());
+
+    gpu_data.neighborhood_blend_first_pipeline_ =
+        resource_mgr.createPipeline("SMAA Blending Weight (first pass)",
+                                    neighborhood_blend_first_pipeline_descriptor_.get(),
+                                    gpu_data.neighborhood_blend_material_.get());
+
+    gpu_data.neighborhood_blend_other_pipeline_ =
+        resource_mgr.createPipeline("SMAA Blending Weight (other passes)",
+                                    neighborhood_blend_other_pipeline_descriptor_.get(),
+                                    gpu_data.neighborhood_blend_material_.get());
+
+    gpu_data.separate_multisample_pipeline_ =
+        resource_mgr.createPipeline("SMAA Separate MS",
+                                    separate_multisample_pipeline_descriptor_.get(),
+                                    gpu_data.separate_multisample_material_.get());
   }
 
   initialized_ = true;
@@ -301,6 +364,12 @@ void QueryRenderSMAAPass::destroyResources() {
     gpu_data_itr.second.destroyResources();
   }
   gpu_data_map_.clear();
+
+  edge_detection_pipeline_descriptor_ = nullptr;
+  blending_weight_pipeline_descriptor_ = nullptr;
+  neighborhood_blend_first_pipeline_descriptor_ = nullptr;
+  neighborhood_blend_other_pipeline_descriptor_ = nullptr;
+  separate_multisample_pipeline_descriptor_ = nullptr;
 
   initialized_ = false;
 }
@@ -338,30 +407,21 @@ void QueryRenderSMAAPass::runSeparateMultisamplePass(uint32_t viewport_width,
 
   std::array<float, 2> viewport_scaling({1.0f, 1.0f});
 
-  auto pipeline_descriptor = gl_context->getResourceManager().createPipelineDescriptor();
-
-  pipeline_descriptor->setEnableBlend(false);
-  pipeline_descriptor->setEnableMultisample(false);
-
   const auto bound_fbo = gl_context->getBoundFramebuffer();
 
-  ScopeGuard const unbind_and_disable = [&] {
-    pipeline_descriptor->setToDefault();
-    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
-    gl_context->bindFramebuffer(bound_fbo);
-  };
+  ScopeGuard const unbind_framebuffer = [&] { gl_context->bindFramebuffer(bound_fbo); };
 
-  pipeline_descriptor->setMaterial(gpu_data.separate_multisample_material_.get());
-
-  gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+  ScopeGuard const reset_pipeline = [&] { gl_context->unbindPipeline(); };
 
   gl_context->bindFramebuffer(gpu_data.separate_multisample_fbo_.get());
   gl_context->clearAttachmentsToZero();
+
   gpu_data.separate_multisample_material_->setUniformAttribute<std::array<float, 2>>(
       "VIEWPORT_SCALING", viewport_scaling);
   gpu_data.separate_multisample_material_->setSamplerAttribute("colorTex",
                                                                *input_texture);
 
+  gl_context->bindPipeline(*gpu_data.separate_multisample_pipeline_);
   gl_context->drawFullscreenQuad();
 }
 
@@ -406,7 +466,7 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
   const auto curr_output_attachments =
       output_fbo->getAttachmentManager().getEnabledAttachments();
 
-  ScopeGuard const unbind_and_reset = [&] {
+  ScopeGuard const reset_attachments = [&] {
     output_fbo->getAttachmentManager().setEnabledAttachments(curr_output_attachments);
   };
 
@@ -425,11 +485,7 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
     gpu_data.edge_and_weight_fbo_->activateEnabledAttachmentsForDrawing();
     gl_context->clearAttachmentsToZero();
     {
-      // Edge detection pass
-      auto pipeline_descriptor =
-          gl_context->getResourceManager().createPipelineDescriptor();
-
-      pipeline_descriptor->setEnableBlend(false);
+      ScopeGuard reset_pipeline = [&] { gl_context->unbindPipeline(); };
 
       input_texture = (gpu_data.separate_multisample_textures_.size()
                            ? gpu_data.separate_multisample_textures_[i].get()
@@ -444,10 +500,7 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
           "VIEWPORT_SCALING", viewport_scaling);
       edge_detection_material->setSamplerAttribute("colorTex", *input_texture);
 
-      pipeline_descriptor->setMaterial(edge_detection_material.get());
-
-      gl_context->activatePipelineDescriptor(*pipeline_descriptor);
-
+      gl_context->bindPipeline(*gpu_data.edge_detection_pipeline_);
       gl_context->drawFullscreenQuad();
     }
 
@@ -455,11 +508,7 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
     gl_context->flush();
 
     {
-      // Blending weight calculation pass
-      auto pipeline_descriptor =
-          gl_context->getResourceManager().createPipelineDescriptor();
-
-      pipeline_descriptor->setEnableBlend(false);
+      ScopeGuard reset_pipeline = [&] { gl_context->unbindPipeline(); };
 
       auto& blending_weight_material = gpu_data.blending_weight_material_;
       blending_weight_material->setUniformAttribute<std::array<float, 4>>(
@@ -478,24 +527,12 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
       blending_weight_material->setSamplerAttribute("searchTex",
                                                     *gpu_data.search_texture_);
 
-      pipeline_descriptor->setMaterial(blending_weight_material.get());
-
-      gl_context->activatePipelineDescriptor(*pipeline_descriptor);
-
+      gl_context->bindPipeline(*gpu_data.blending_weight_pipeline_);
       gl_context->drawFullscreenQuad();
     }
 
     {
-      auto pipeline_descriptor =
-          gl_context->getResourceManager().createPipelineDescriptor();
-
-      if (i > 0) {
-        pipeline_descriptor->setEnableBlend(true);
-        pipeline_descriptor->setBlendColor(0.0f, 0.0f, 0.0f, 0.5f);
-        pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
-        pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kConstantAlpha,
-                                          gfx::BlendFunc::kOneMinusConstantAlpha);
-      }
+      ScopeGuard reset_pipeline = [&] { gl_context->unbindPipeline(); };
 
       // now do the neighborhood blend pass
       gl_context->bindFramebuffer(output_fbo);
@@ -520,9 +557,11 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
       neighborhood_blend_material->setSamplerAttribute(
           "blendTex", *gpu_data.blending_weight_texture_);
 
-      pipeline_descriptor->setMaterial(gpu_data.neighborhood_blend_material_.get());
-
-      gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+      if (i == 0) {
+        gl_context->bindPipeline(*gpu_data.neighborhood_blend_first_pipeline_);
+      } else {
+        gl_context->bindPipeline(*gpu_data.neighborhood_blend_other_pipeline_);
+      }
 
       gl_context->drawFullscreenQuad();
     }

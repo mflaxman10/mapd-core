@@ -12,8 +12,8 @@
 #include "GfxDriver/Drivers/GL/GLProfiler.h"
 #include "GfxDriver/Drivers/GL/GLResourceManager.h"
 #include "GfxDriver/Drivers/GL/Pipeline/GLMaterial.h"
-#include "GfxDriver/Drivers/GL/Pipeline/GLPipelineDescriptor.h"
 #include "GfxDriver/Drivers/GL/Resources/GLFramebuffer.h"
+#include "GfxDriver/Drivers/GL/Resources/GLPipeline.h"
 #include "GfxDriver/Drivers/GL/Resources/GLVertexArray.h"
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/Resources/Buffer.h"
@@ -59,14 +59,16 @@ void OpenGLContext::clearAttachmentsToZero() const {
       glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT));
 }
 
-void OpenGLContext::activatePipelineDescriptor(
-    const PipelineDescriptor& pipeline_descriptor) {
-  static_cast<const GLPipelineDescriptor*>(&pipeline_descriptor)->activate(*this);
+void OpenGLContext::bindPipeline(const Pipeline& pipeline) {
+  static_cast<const GLPipeline*>(&pipeline)->bind();
 }
 
-void OpenGLContext::comparePipelineDescriptor(
-    const PipelineDescriptor& pipeline_descriptor) {
-  static_cast<const GLPipelineDescriptor*>(&pipeline_descriptor)->compare(*this);
+void OpenGLContext::comparePipeline(const Pipeline& pipeline) {
+  static_cast<const GLPipeline*>(&pipeline)->compare();
+}
+
+void OpenGLContext::unbindPipeline() {
+  GLPipeline::unbind(*this);
 }
 
 void OpenGLContext::setViewport(const uint32_t x,
@@ -337,7 +339,7 @@ GLProfilerShPtr OpenGLContext::getProfiler() {
   return gl_profiler_;
 }
 
-void OpenGLContext::bindMaterial(Material* material) {
+void OpenGLContext::bindMaterial(const Material* material) {
   if (current_material_) {
     current_material_->unprepareForRendering();
     bind_state_.bindShader(nullptr);

@@ -4,36 +4,32 @@
 
 namespace gfx {
 
-PipelineDescriptor::PipelineDescriptor() {
-  setToDefault();
-}
+// the values below are all the GL defaults
+// other than the two noted
+// this allows a default PD to be used for
+// most of our render operations
 
-void PipelineDescriptor::setToDefault() {
-  enable_blend_ = false;
-  enable_multisample_ = false;
-  enable_depth_test_ = false;
-  enable_stencil_test_ = false;
-  enable_program_point_size_ = false;
-  depth_func_ = DepthFunc::kLess;
-  color_mask_ = true;
-  depth_mask_ = true;
-  stencil_mask_ = 0xFFFFFFFFU;
-  blend_color_ = {0.0f, 0.0f, 0.0f, 0.0f};
-  blend_func_src_ = BlendFunc::kOne;
-  blend_func_dst_ = BlendFunc::kZero;
-  blend_equation_ = BlendEquation::kAdd;
-  stencil_op_sfail_ = StencilOp::kKeep;
-  stencil_op_dpfail_ = StencilOp::kKeep;
-  stencil_op_dppass_ = StencilOp::kKeep;
-  stencil_func_ = StencilFunc::kAlways;
-  stencil_func_ref_ = 0;
-  stencil_func_mask_ = 0xFFFFFFFF;
-  point_sprite_coord_origin_ = PointSpriteCoordOrigin::kLowerLeft;
-  material_ = nullptr;
-  primitive_assembly_ = nullptr;
-  indirect_draw_vertex_buffer_ = nullptr;
-  indirect_draw_index_buffer_ = nullptr;
-}
+PipelineDescriptor::PipelineDescriptor()
+    : enable_blend_{true}  // not GL default
+    , enable_multisample_{false}
+    , enable_depth_test_{false}
+    , enable_stencil_test_{false}
+    , enable_program_point_size_{false}
+    , depth_func_{DepthFunc::kLess}
+    , color_mask_{true}
+    , depth_mask_{true}
+    , stencil_mask_{0xFFFFFFFFU}
+    , blend_color_{{0.0f, 0.0f, 0.0f, 0.0f}}
+    , blend_func_src_{BlendFunc::kOne}
+    , blend_func_dst_{BlendFunc::kOneMinusSrcAlpha}  // not GL default
+    , blend_equation_{BlendEquation::kAdd}
+    , stencil_op_sfail_{StencilOp::kKeep}
+    , stencil_op_dpfail_{StencilOp::kKeep}
+    , stencil_op_dppass_{StencilOp::kKeep}
+    , stencil_func_{StencilFunc::kAlways}
+    , stencil_func_ref_{0}
+    , stencil_func_mask_{0xFFFFFFFF}
+    , point_sprite_coord_origin_{PointSpriteCoordOrigin::kLowerLeft} {}
 
 }  // namespace gfx
 

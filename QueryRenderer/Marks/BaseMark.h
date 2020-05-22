@@ -7,6 +7,7 @@
 #include "RenderProperty.h"
 
 #include <GfxDriver/DeviceContext.h>
+#include <GfxDriver/Pipeline/PipelineDescriptor.h>
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
 #include <GfxDriver/Types.h>
 
@@ -52,6 +53,7 @@ class BaseMark {
 
   void setShaderDirty() { _shaderDirty = true; }
   void setPropsDirty() { _propsDirty = true; }
+  void setPipelinesDirty() { _pipelinesDirty = true; }
 
   const QueryDataTableShPtr getDataPtr() const { return _dataPtr; }
   const std::unordered_set<QueryDataTableShPtr> getDataRefs() const;
@@ -146,6 +148,8 @@ class BaseMark {
     std::vector<GfxDriver::PrimitiveAssemblyUqPtr> fillPrimitiveAssemblies;
     std::vector<GfxDriver::PrimitiveAssemblyUqPtr> strokePrimitiveAssemblies;
 
+    std::vector<GfxDriver::resource_ptr<GfxDriver::Pipeline>> pipelines;
+
     // Legacy Symbols (geometry) only
     GfxDriver::resource_ptr<GfxDriver::BufferWrapper> instancedGeomVboPtr;
     GfxDriver::resource_ptr<GfxDriver::BufferWrapper> instancedGeomIboPtr;
@@ -164,8 +168,17 @@ class BaseMark {
         getDeviceContext().getResourceManager().destroyBuffer(
             std::move(instancedGeomIboPtr));
       }
+      destroyPipelines();
     }
 
+    void destroyPipelines() {
+      for (auto& pipeline : pipelines) {
+        if (pipeline) {
+          getDeviceContext().getResourceManager().destroyPipeline(std::move(pipeline));
+        }
+      }
+      pipelines.clear();
+    }
     void cloneShaders(PerGpuData& dest);
   };
 
@@ -186,6 +199,7 @@ class BaseMark {
   bool _isEmpty;
   bool _shaderDirty;
   bool _propsDirty;
+  bool _pipelinesDirty;
 
   PropBufferState _propBufLocState;
 
@@ -234,6 +248,10 @@ class BaseMark {
                                           const bool init) = 0;
   virtual void _updateShader() = 0;
 
+  virtual void _updatePipelines();
+
+  virtual void _buildPipelineDescriptors() = 0;
+  virtual void _buildPipelines(PerGpuData& gpuData) = 0;
   virtual void _buildFillPrimitiveAssemblies(PerGpuData& gpuData);
   virtual void _buildStrokePrimitiveAssemblies(PerGpuData& gpuData);
 

@@ -7,7 +7,7 @@
 namespace gfx {
 namespace GL {
 
-void GLMaterial::prepareForRendering() {
+void GLMaterial::prepareForRendering() const {
   // bind local uniform buffers
   auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
   for (auto const& binding_and_ubo : local_uniform_buffers_) {
@@ -17,7 +17,7 @@ void GLMaterial::prepareForRendering() {
   }
 }
 
-void GLMaterial::unprepareForRendering() {
+void GLMaterial::unprepareForRendering() const {
   // unbind local uniform buffers
   auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
   for (auto const& binding_and_ubo : local_uniform_buffers_) {

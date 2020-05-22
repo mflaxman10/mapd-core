@@ -109,6 +109,10 @@ class ScaleAccumRender : boost::noncopyable {
 
   PerGpuDataMap per_gpu_data_map_;
 
+  enum PipelineIndex1 { kExtents, kStdDev, kAccum };
+  enum PipelineIndex2 { kSingle, kArray };
+  gfx::PipelineDescriptorUqPtr pipeline_descriptors_[3];
+
   uint32_t num_values_;
   uint32_t num_textures_;
   bool num_values_changed_;
@@ -167,6 +171,7 @@ class ScaleAccumRender : boost::noncopyable {
   bool just_built_;
 
   void clearResources();
+  void destroyPipelines();
 
   RenderAccumStats runExtentsPass(const gfx::DeviceContext& device_context,
                                   const AccumExtentsMaterials& materials,

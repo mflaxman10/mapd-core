@@ -11,7 +11,9 @@
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/Resources/Pipeline.h"
 #include "Shared/Logger.h"
+#include "Shared/scope.h"
 #include "Tests/TestHelpers.h"
 
 using namespace gfx::GL;
@@ -178,33 +180,34 @@ TEST_F(VulkanDeviceContextTest, ExportVulkanMemoryTest) {
 /*
  * OpenGLContext specific tests
  */
-TEST_F(OpenGLContextTest, OpenGLContextGLPipelineDescriptorPersistenceTest) {
+TEST_F(OpenGLContextTest, OpenGLContextGLPipelinePersistenceTest) {
   // Just grab context(0) in case of multi-gpu
   auto* glcontext = dynamic_cast<OpenGLContext*>(this->device_contexts_[0].get());
   ASSERT_NE(glcontext, nullptr);
 
   DeviceContext::ContextGuard ctx_guard(glcontext);
 
-  auto pipeline_descriptor = glcontext->getResourceManager().createPipelineDescriptor();
+  auto pipeline_descriptor = std::make_unique<gfx::PipelineDescriptor>();
+  auto pipeline = glcontext->getResourceManager().createPipeline(
+      "GL Pipeline Persistence", pipeline_descriptor.get(), nullptr);
 
-  // activate and compare
-  EXPECT_NO_THROW(glcontext->activatePipelineDescriptor(*pipeline_descriptor));
-  EXPECT_NO_THROW(glcontext->comparePipelineDescriptor(*pipeline_descriptor));
+  // bind and compare
+  EXPECT_NO_THROW(glcontext->bindPipeline(*pipeline));
+  EXPECT_NO_THROW(glcontext->comparePipeline(*pipeline));
+  EXPECT_NO_THROW(glcontext->unbindPipeline());
 
   // now set a bunch of stuff that's not the default
   pipeline_descriptor->setEnableBlend(true);
   // ...
 
-  // activate and compare again
-  EXPECT_NO_THROW(glcontext->activatePipelineDescriptor(*pipeline_descriptor));
-  EXPECT_NO_THROW(glcontext->comparePipelineDescriptor(*pipeline_descriptor));
+  // bind and compare again
+  EXPECT_NO_THROW(glcontext->bindPipeline(*pipeline));
+  EXPECT_NO_THROW(glcontext->comparePipeline(*pipeline));
+  EXPECT_NO_THROW(glcontext->unbindPipeline());
 
-  // reset
-  pipeline_descriptor->setToDefault();
-
-  // activate and compare again
-  EXPECT_NO_THROW(glcontext->activatePipelineDescriptor(*pipeline_descriptor));
-  EXPECT_NO_THROW(glcontext->comparePipelineDescriptor(*pipeline_descriptor));
+  // tidy up
+  EXPECT_NO_THROW(glcontext->getResourceManager().destroyPipeline(std::move(pipeline)));
+  EXPECT_NO_THROW(pipeline_descriptor = nullptr);
 }
 
 /*
@@ -487,8 +490,13 @@ TEST_F(OpenGLContextDeathTest, CheckActiveGLContextDeathTest) {
   auto* glcontext = dynamic_cast<OpenGLContext*>(this->device_contexts_[0].get());
   ASSERT_NE(glcontext, nullptr);
   // Attempting to activate a Pipeline Descriptor (make GL calls) with no active context
-  auto pipeline_descriptor = glcontext->getResourceManager().createPipelineDescriptor();
-  EXPECT_DEATH(glcontext->activatePipelineDescriptor(*pipeline_descriptor), "");
+  auto pipeline_descriptor = std::make_unique<gfx::PipelineDescriptor>();
+  auto pipeline = glcontext->getResourceManager().createPipeline(
+      "GL Pipeline Persistence", pipeline_descriptor.get(), nullptr);
+  ScopeGuard destroy_pipeline = [&] {
+    glcontext->getResourceManager().destroyPipeline(std::move(pipeline));
+  };
+  EXPECT_DEATH(glcontext->bindPipeline(*pipeline), "");
 }
 #endif
 

@@ -41,9 +41,10 @@ class OpenGLContext : public DeviceContext {
   void clearDepthAttachmentToZero() const final;
   void clearStencilAttachmentToZero() const final;
 
-  // pipeline descriptors
-  void activatePipelineDescriptor(const PipelineDescriptor& pipeline_descriptor);
-  void comparePipelineDescriptor(const PipelineDescriptor& pipeline_descriptor);
+  // pipelines
+  void bindPipeline(const Pipeline& pipeline);
+  void comparePipeline(const Pipeline& pipeline);
+  void unbindPipeline();
 
   void setViewport(const uint32_t x,
                    const uint32_t y,
@@ -58,7 +59,7 @@ class OpenGLContext : public DeviceContext {
   void bindUniformBuffer(const uint32_t binding, const UniformBuffer* ubo);
   void bindShaderStorageBuffer(const uint32_t binding, const ShaderStorageBuffer* ssbo);
 
-  void bindMaterial(Material* material);
+  void bindMaterial(const Material* material);
 
   const Framebuffer* getBoundFramebuffer() const;
   const GLVertexArray* getBoundVertexArray() const;
@@ -116,7 +117,7 @@ class OpenGLContext : public DeviceContext {
   void createResourceManager(const ShaderManager& shader_mgr) final;
 
   GLBindState bind_state_;
-  Material* current_material_;
+  const Material* current_material_;
 
   // empty VAO to use for full-screen quads
   gl::GLuint empty_vao_ = 0;

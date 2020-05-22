@@ -5,6 +5,7 @@
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/QueryPolyDataTable.h"
@@ -389,6 +390,115 @@ void PolyMark::_updateShader() {
   setPropsDirty();
 }
 
+void PolyMark::_buildPipelineDescriptors() {
+  if (!pipeline_descriptors_[kStencil]) {
+    CHECK(!pipeline_descriptors_[kCover]);
+    CHECK(!pipeline_descriptors_[kOutline]);
+    pipeline_descriptors_[kStencil] = std::make_unique<gfx::PipelineDescriptor>();
+    pipeline_descriptors_[kCover] = std::make_unique<gfx::PipelineDescriptor>();
+    pipeline_descriptors_[kOutline] = std::make_unique<gfx::PipelineDescriptor>();
+    CHECK(pipeline_descriptors_[kStencil]);
+    CHECK(pipeline_descriptors_[kCover]);
+    CHECK(pipeline_descriptors_[kOutline]);
+  }
+
+  //
+  // stencil
+  //
+
+  pipeline_descriptors_[kStencil]->setEnableMultisample(!hasAccumulator());
+  pipeline_descriptors_[kStencil]->setDepthFunc(gfx::DepthFunc::kGreaterOrEqual);
+  pipeline_descriptors_[kStencil]->setEnableStencilTest(true);
+  pipeline_descriptors_[kStencil]->setEnableDepthTest(false);
+  pipeline_descriptors_[kStencil]->setStencilFunc(gfx::StencilFunc::kAlways, 1, 1);
+  pipeline_descriptors_[kStencil]->setStencilOp(
+      gfx::StencilOp::kInvert, gfx::StencilOp::kInvert, gfx::StencilOp::kInvert);
+  pipeline_descriptors_[kStencil]->setColorMask(false);
+
+  //
+  // cover
+  //
+
+  pipeline_descriptors_[kCover]->setEnableMultisample(!hasAccumulator());
+  pipeline_descriptors_[kCover]->setDepthFunc(gfx::DepthFunc::kGreaterOrEqual);
+  pipeline_descriptors_[kCover]->setEnableStencilTest(true);
+  pipeline_descriptors_[kCover]->setEnableDepthTest(true);
+  pipeline_descriptors_[kCover]->setStencilFunc(gfx::StencilFunc::kEqual, 1, 1);
+  pipeline_descriptors_[kCover]->setStencilOp(
+      gfx::StencilOp::kZero, gfx::StencilOp::kZero, gfx::StencilOp::kZero);
+  pipeline_descriptors_[kCover]->setColorMask(true);
+
+  //
+  // outline
+  //
+
+  pipeline_descriptors_[kOutline]->setEnableMultisample(!hasAccumulator());
+  pipeline_descriptors_[kOutline]->setEnableDepthTest(true);
+  pipeline_descriptors_[kOutline]->setDepthFunc(gfx::DepthFunc::kGreaterOrEqual);
+}
+
+void PolyMark::_buildPipelines(PerGpuData& perGpuData) {
+  perGpuData.destroyPipelines();
+  perGpuData.pipelines.resize(3);
+
+  CHECK(_dataPtr);
+  auto polyTable = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(_dataPtr);
+  CHECK(polyTable);
+
+  if (perGpuData.fillPrimitiveAssemblies.size() &&
+      perGpuData.fillPrimitiveAssemblies[0]) {
+    CHECK(perGpuData.fillMaterials.size() && perGpuData.fillMaterials[0]);
+
+    auto indvbo_polys =
+        polyTable->getIndirectDrawVertexBuffer_polys(perGpuData.getGpuId());
+    auto indvbo_bounds =
+        polyTable->getIndirectDrawVertexBuffer_bounds(perGpuData.getGpuId());
+    CHECK(indvbo_polys && indvbo_bounds);
+
+    //
+    // stencil
+    //
+
+    perGpuData.pipelines[kStencil] = perGpuData.getResourceManager().createPipeline(
+        "PolyMark Stencil",
+        pipeline_descriptors_[kStencil].get(),
+        perGpuData.fillMaterials[0].get(),
+        perGpuData.fillPrimitiveAssemblies[0].get(),
+        indvbo_polys);
+
+    //
+    // cover
+    //
+
+    perGpuData.pipelines[kCover] = perGpuData.getResourceManager().createPipeline(
+        "PolyMark Cover",
+        pipeline_descriptors_[kCover].get(),
+        perGpuData.fillMaterials[0].get(),
+        perGpuData.fillPrimitiveAssemblies[0].get(),
+        indvbo_bounds);
+  }
+
+  if (perGpuData.strokePrimitiveAssemblies.size() &&
+      perGpuData.strokePrimitiveAssemblies[0]) {
+    CHECK(perGpuData.strokeMaterials.size() && perGpuData.strokeMaterials[0]);
+
+    auto indvbo_lines =
+        polyTable->getIndirectDrawVertexBuffer_lines(perGpuData.getGpuId());
+    CHECK(indvbo_lines);
+
+    //
+    // outline
+    //
+
+    perGpuData.pipelines[kOutline] = perGpuData.getResourceManager().createPipeline(
+        "PolyMark Outline",
+        pipeline_descriptors_[kOutline].get(),
+        perGpuData.strokeMaterials[0].get(),
+        perGpuData.strokePrimitiveAssemblies[0].get(),
+        indvbo_lines);
+  }
+}
+
 void PolyMark::_buildSubroutineBindings(ShaderBuilder& builder,
                                         const BaseRenderPropertyConstSet& props) {
   for (auto prop : _propBufLocState.vboProps) {
@@ -534,44 +644,12 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
   auto gl_context = OpenGLContext::getGLFromDevice(deviceContext);
 
-  ///////////////////////////////////////////////////////////////////////////////
-  //
-  // PIPELINE INIT
-
-  auto pipeline_descriptor = gl_context->getResourceManager().createPipelineDescriptor();
-
-  // mark-type-agnostic fixed pipeline state normally set by QueryRenderer::renderPasses()
-
-  pipeline_descriptor->setEnableBlend(true);
-  pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
-  pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
-                                    gfx::BlendFunc::kOneMinusSrcAlpha);
-  pipeline_descriptor->setEnableDepthTest(false);
-
-  // dynamic pipeline actions/state normally set by QueryRenderer::renderPasses()
-
-  pipeline_descriptor->setEnableMultisample(!hasAccumulator());
-
-  // mark-type-specific actions/state
-
-  // per-pass, below
-
-  // END OF PIPELINE INIT
-  //
-  ///////////////////////////////////////////////////////////////////////////////
-
-  ScopeGuard const unbind = [&] {
-    pipeline_descriptor->setToDefault();
-    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
-  };
-
   CHECK(_dataPtr);
   auto polyTable = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(_dataPtr);
   CHECK(polyTable);
 
   const GfxDriver::ShaderStorageBuffer* ssbo = nullptr;
 
-  pipeline_descriptor->setDepthFunc(gfx::DepthFunc::kGreaterOrEqual);
   gl_context->clearDepthAttachmentToZero();
 
   if (!markGpuData.fillMaterials.empty()) {
@@ -592,16 +670,15 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
     _bindUniformProperties(*markGpuData.fillMaterials[0], _usedFillPropsConst, true);
 
     auto const gpuId = deviceContext.getGpuId();
-    auto indvbo_polys = polyTable->getIndirectDrawVertexBuffer_polys(gpuId);
     auto indvbo_bounds = polyTable->getIndirectDrawVertexBuffer_bounds(gpuId);
-    CHECK(indvbo_polys && indvbo_bounds);
+    CHECK(indvbo_bounds);
 
     auto const& rowsAndPolysPerRenderGroup =
         polyTable->getRowsAndPolysPerRenderGroup(gpuId);
 
     if (_propBufLocState.ssboProps.size()) {
-      // the same ssbo should be used for all ssbo props, so only need to grab
-      // from first one
+      // the same ssbo should be used for all ssbo
+      // props, so only need to grab from first one
       ssbo = (*_propBufLocState.ssboProps.begin())
                  ->getSsboPtr(gpuId)
                  ->getShaderStorageBufferPtr();
@@ -618,10 +695,6 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
     START_RENDERER_TIMER(polys_timer);
 
-    // start stencil-then-cover
-    configureForStencilThenCoverStage(pipeline_descriptor, kStencilThenCoverStage_Start);
-    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
-
     gl_context->clearStencilAttachmentToZero();
 
     // do we have any render groups?
@@ -632,6 +705,8 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
       int polyFanStart = 0, boundsStart = 0;
       for (auto const& rp : rowsAndPolysPerRenderGroup) {
+        ScopeGuard const unbind = [&] { gl_context->unbindPipeline(); };
+
         // how many polys and bounds in this group
         int numBounds = rp.second.first;
         int numPolyFans = rp.second.second;
@@ -639,30 +714,14 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
         CHECK_GE(numPolyFans, 1);
 
         // stencil mode
-        configureForStencilThenCoverStage(pipeline_descriptor,
-                                          kStencilThenCoverStage_Stencil);
-
-        pipeline_descriptor->setPrimitiveAssembly(
-            markGpuData.fillPrimitiveAssemblies[0].get());
-        pipeline_descriptor->setIndirectDrawVertexBuffer(indvbo_polys);
-        pipeline_descriptor->setMaterial(markGpuData.fillMaterials[0].get());
-
-        gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+        gl_context->bindPipeline(*markGpuData.pipelines[kStencil]);
 
         // draw poly fans of this group
         gl_context->drawIndirectVertexBuffers(GL_TRIANGLE_FAN, polyFanStart, numPolyFans);
         polyFanStart += numPolyFans;
 
         // cover mode
-        configureForStencilThenCoverStage(pipeline_descriptor,
-                                          kStencilThenCoverStage_Cover);
-
-        pipeline_descriptor->setPrimitiveAssembly(
-            markGpuData.fillPrimitiveAssemblies[0].get());
-        pipeline_descriptor->setIndirectDrawVertexBuffer(indvbo_bounds);
-        pipeline_descriptor->setMaterial(markGpuData.fillMaterials[0].get());
-
-        gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+        gl_context->bindPipeline(*markGpuData.pipelines[kCover]);
 
         // set SSBO index base
         if (_propBufLocState.ssboProps.size()) {
@@ -677,34 +736,20 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
     } else {
       //
       // no render groups defined
-      // just render all the polys and bounds in one pass
-      // this may result in overlap artefacts
+      // just render all the polys and bounds in one
+      // pass this may result in overlap artefacts
       //
 
+      ScopeGuard const unbind = [&] { gl_context->unbindPipeline(); };
+
       // stencil mode
-      configureForStencilThenCoverStage(pipeline_descriptor,
-                                        kStencilThenCoverStage_Stencil);
-
-      pipeline_descriptor->setPrimitiveAssembly(
-          markGpuData.fillPrimitiveAssemblies[0].get());
-      pipeline_descriptor->setIndirectDrawVertexBuffer(indvbo_polys);
-      pipeline_descriptor->setMaterial(markGpuData.fillMaterials[0].get());
-
-      gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+      gl_context->bindPipeline(*markGpuData.pipelines[kStencil]);
 
       // draw poly fans of this group
       gl_context->drawIndirectVertexBuffers(GL_TRIANGLE_FAN);
 
       // cover mode
-      configureForStencilThenCoverStage(pipeline_descriptor,
-                                        kStencilThenCoverStage_Cover);
-
-      pipeline_descriptor->setPrimitiveAssembly(
-          markGpuData.fillPrimitiveAssemblies[0].get());
-      pipeline_descriptor->setIndirectDrawVertexBuffer(indvbo_bounds);
-      pipeline_descriptor->setMaterial(markGpuData.fillMaterials[0].get());
-
-      gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+      gl_context->bindPipeline(*markGpuData.pipelines[kCover]);
 
       // set SSBO index base
       if (_propBufLocState.ssboProps.size()) {
@@ -716,17 +761,16 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
       gl_context->drawIndirectVertexBuffers(GL_TRIANGLE_FAN);
     }
 
-    // end stencil-then-cover
-    configureForStencilThenCoverStage(pipeline_descriptor, kStencilThenCoverStage_Finish);
-    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
-
     STOP_RENDERER_TIMER(polys_timer, gl_context, INFO, "draw(polys)");
   }
 
   // now draw outlines
 
   if (!markGpuData.strokeMaterials.empty()) {
-    // reset the ubo to null and re-grab if there are stroke-related props in it
+    ScopeGuard const unbind = [&] { gl_context->unbindPipeline(); };
+
+    // reset the ubo to null and re-grab if there are
+    // stroke-related props in it
     ssbo = nullptr;
 
     CHECK(!markGpuData.strokePrimitiveAssemblies.empty());
@@ -738,8 +782,8 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
       }
     };
 
-    // set the viewport in the shader, the viewport is needed
-    // to do screen-space line widths
+    // set the viewport in the shader, the viewport is
+    // needed to do screen-space line widths
     markGpuData.strokeMaterials[0]->setViewportAttributes(
         0, 0, _ctx.getWidth(), _ctx.getHeight());
 
@@ -750,8 +794,8 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
     CHECK(indvbo_lines);
 
     if (_propBufLocState.ssboProps.size()) {
-      // the same SSBO should be used for all SSBO props, so only need to grab
-      // from first one
+      // the same SSBO should be used for all SSBO
+      // props, so only need to grab from first one
       ssbo = (*_propBufLocState.ssboProps.begin())
                  ->getSsboPtr(gpuId)
                  ->getShaderStorageBufferPtr();
@@ -770,14 +814,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
     START_RENDERER_TIMER(lines_timer);
 
-    pipeline_descriptor->setEnableDepthTest(true);
-
-    pipeline_descriptor->setPrimitiveAssembly(
-        markGpuData.strokePrimitiveAssemblies[0].get());
-    pipeline_descriptor->setIndirectDrawVertexBuffer(indvbo_lines);
-    pipeline_descriptor->setMaterial(markGpuData.strokeMaterials[0].get());
-
-    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+    gl_context->bindPipeline(*markGpuData.pipelines[kOutline]);
 
     gl_context->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
 
@@ -791,37 +828,6 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
 PolyMark::operator std::string() const {
   return "PolyMark " + std::string(_ctx.getRenderSession());
-}
-
-void PolyMark::configureForStencilThenCoverStage(
-    gfx::PipelineDescriptorUqPtr& pipeline_descriptor,
-    StencilThenCoverStage eStencilThenCoverStage) {
-  switch (eStencilThenCoverStage) {
-    case kStencilThenCoverStage_Start: {
-      pipeline_descriptor->setEnableStencilTest(true);
-      break;
-    }
-    case kStencilThenCoverStage_Stencil: {
-      pipeline_descriptor->setEnableDepthTest(false);
-      pipeline_descriptor->setStencilFunc(gfx::StencilFunc::kAlways, 1, 1);
-      pipeline_descriptor->setStencilOp(
-          gfx::StencilOp::kInvert, gfx::StencilOp::kInvert, gfx::StencilOp::kInvert);
-      pipeline_descriptor->setColorMask(false);
-      break;
-    }
-    case kStencilThenCoverStage_Cover: {
-      pipeline_descriptor->setEnableDepthTest(true);
-      pipeline_descriptor->setStencilFunc(gfx::StencilFunc::kEqual, 1, 1);
-      pipeline_descriptor->setStencilOp(
-          gfx::StencilOp::kZero, gfx::StencilOp::kZero, gfx::StencilOp::kZero);
-      pipeline_descriptor->setColorMask(true);
-      break;
-    }
-    case kStencilThenCoverStage_Finish: {
-      pipeline_descriptor->setEnableStencilTest(false);
-      break;
-    }
-  }
 }
 
 }  // namespace QueryRenderer

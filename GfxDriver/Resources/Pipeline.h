@@ -1,0 +1,62 @@
+#pragma once
+
+#include "GfxDriver/Pipeline/Types.h"
+#include "GfxDriver/Resources/Resource.h"
+#include "GfxDriver/Resources/ResourcePtr.h"
+#include "GfxDriver/Resources/Types.h"
+
+namespace gfx {
+
+class Pipeline : public Resource {
+ public:
+  explicit Pipeline(const DeviceContext& device_ctx,
+                    const PipelineDescriptor* pipeline_descriptor,
+                    const Material* material,
+                    const PrimitiveAssembly* primitive_assembly,
+                    const IndirectDrawVertexBuffer* indirect_draw_vertex_buffer,
+                    const IndirectDrawIndexBuffer* indirect_draw_index_buffer)
+      : Resource(device_ctx, ResourceType::kPipeline)
+      , resource_handle_{0}
+      , pipeline_descriptor_{pipeline_descriptor}
+      , material_{material}
+      , primitive_assembly_{primitive_assembly}
+      , indirect_draw_vertex_buffer_{indirect_draw_vertex_buffer}
+      , indirect_draw_index_buffer_{indirect_draw_index_buffer} {};
+  Pipeline() = delete;
+  ~Pipeline() override {}
+
+  ResourceHandle getResourceHandle() const final { return resource_handle_; }
+
+  virtual void bind() const = 0;
+  virtual void compare() const = 0;
+
+  void updatePipelineDescriptor(const PipelineDescriptor* pipeline_descriptor) {
+    pipeline_descriptor_ = pipeline_descriptor;
+  }
+
+  void updateMaterial(const Material* material) { material_ = material; }
+
+  void updatePrimitiveAssembly(const PrimitiveAssembly* primitive_assembly) {
+    primitive_assembly_ = primitive_assembly;
+  }
+
+  void updateIndirectDrawVertexBuffer(const IndirectDrawVertexBuffer* buffer) {
+    indirect_draw_vertex_buffer_ = buffer;
+    indirect_draw_index_buffer_ = nullptr;
+  }
+
+  void updateIndirectDrawIndexBuffer(const IndirectDrawIndexBuffer* buffer) {
+    indirect_draw_index_buffer_ = buffer;
+    indirect_draw_vertex_buffer_ = nullptr;
+  }
+
+ protected:
+  ResourceHandle resource_handle_;
+  const PipelineDescriptor* pipeline_descriptor_;
+  const Material* material_;
+  const PrimitiveAssembly* primitive_assembly_;
+  const IndirectDrawVertexBuffer* indirect_draw_vertex_buffer_;
+  const IndirectDrawIndexBuffer* indirect_draw_index_buffer_;
+};
+
+}  // namespace gfx

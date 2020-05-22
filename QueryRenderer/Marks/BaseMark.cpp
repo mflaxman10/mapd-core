@@ -139,6 +139,7 @@ BaseMark::BaseMark(GeomType geomType,
     , _isEmpty(true)
     , _shaderDirty(true)
     , _propsDirty(true)
+    , _pipelinesDirty(true)
     , _x(this, "x", ctx)
     , _y(this, "y", ctx)
     , _opacity(this, "opacity", ctx) {
@@ -844,6 +845,7 @@ void BaseMark::update() {
   _updateProps(_getUsedProps());
   _updateShader();
   _updatePrimitiveAssemblies(dataPtr, forceFill, forceStroke);
+  _updatePipelines();
 }
 
 std::vector<BaseMark::CoordAttrInfo2d> BaseMark::getCoordProps() const {
@@ -990,6 +992,28 @@ void BaseMark::_updatePrimitiveAssemblies(
   }
 
   _propsDirty = false;
+
+  // mark pipelines dirty
+  setPipelinesDirty();
+}
+
+void BaseMark::_updatePipelines() {
+  if (!_pipelinesDirty) {
+    return;
+  }
+
+  // shared stuff
+  _buildPipelineDescriptors();
+
+  // per-GPU stuff
+  for (auto& itr : _perGpuData) {
+    auto& markGpuData = itr.second;
+    auto const& deviceContext = markGpuData.getDeviceContext();
+    GfxDriver::DeviceContext::ContextGuard ctx_guard(&deviceContext, false);
+    _buildPipelines(markGpuData);
+  }
+
+  _pipelinesDirty = false;
 }
 
 std::set<GpuId> BaseMark::_initUnusedGpus() const {

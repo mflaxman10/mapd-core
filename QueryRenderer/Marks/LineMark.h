@@ -25,6 +25,8 @@ class LineMark : public BaseMark {
   BaseRenderPropertySet _usedProps;
   BaseRenderPropertyConstSet _usedPropsConst;
 
+  gfx::PipelineDescriptorUqPtr _pipelineDescriptor;
+
   void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) final;
   bool _doStroke();
   BaseRenderPropertyConstSet _getUsedProps() const final;
@@ -38,6 +40,8 @@ class LineMark : public BaseMark {
 
   void _updateShader() final;
 
+  void _buildPipelineDescriptors() final;
+  void _buildPipelines(PerGpuData& gpuData) final;
   void _buildStrokePrimitiveAssemblies(PerGpuData& gpuData) final;
 
   void _buildSubroutineBindings(ShaderBuilder& builder);

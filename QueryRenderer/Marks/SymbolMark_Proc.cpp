@@ -11,6 +11,7 @@
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
@@ -684,6 +685,64 @@ void SymbolMark_Proc::_updateShader() {
   setPropsDirty();
 }
 
+void SymbolMark_Proc::_buildPipelineDescriptors() {
+  if (!_pipelineDescriptor) {
+    _pipelineDescriptor = std::make_unique<gfx::PipelineDescriptor>();
+    CHECK(_pipelineDescriptor);
+  }
+
+  _pipelineDescriptor->setEnableMultisample(!hasAccumulator());
+
+  // TODO(scb): this is a fix for visible symbol
+  // boundaries when rendering binned queries (for
+  // heatmaps). We switch to using GL_MAX for the blend
+  // equation, which prevents the alpha channel from
+  // becoming too opaque and the color channel from
+  // becoming too bright on the edges of symbols. This
+  // is actually only a problem when the symbol is not
+  // 100% opaque OR if stroke is being used and not
+  // accounted for by the query parameters (stroke grows
+  // the symbol beyond its width and height by a factor
+  // of strokeWidth*0.5)
+
+  // NOTES:
+  // 1/ In the case of bi- or multi-variate queries,
+  // where symbol size is also driven by a data field,
+  // we need to use standard compositing, since visible
+  // overlap of the symbols is expected, and should be
+  // captured properly. We also need to check if width
+  // and height are constant values, but greater than
+  // the step factor specified in the original query.
+  // This latter case would be very odd, but is also a
+  // case where symbol overlap is expected. 2/
+  // TODO(scb): Having rendering method vary based on
+  // query type/parameters is quite reasonable, but this
+  // feels very ad hoc. We should define a more explicit
+  // API for this going forward.
+
+  if (!_doStandardBlend()) {
+    _pipelineDescriptor->setBlendEquation(gfx::BlendEquation::kMax);
+  }
+
+  if (!_doAngle()) {
+    _pipelineDescriptor->setEnableProgramPointSize(true);
+  }
+}
+
+void SymbolMark_Proc::_buildPipelines(PerGpuData& perGpuData) {
+  CHECK(perGpuData.fillPrimitiveAssemblies.size());
+  CHECK(perGpuData.fillPrimitiveAssemblies[0]);
+  CHECK(perGpuData.fillMaterials.size());
+  CHECK(perGpuData.fillMaterials[0]);
+
+  perGpuData.destroyPipelines();
+  perGpuData.pipelines.push_back(perGpuData.getResourceManager().createPipeline(
+      "PointMark Fill",
+      _pipelineDescriptor.get(),
+      perGpuData.fillMaterials[0].get(),
+      perGpuData.fillPrimitiveAssemblies[0].get()));
+}
+
 void SymbolMark_Proc::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
   int cnt = 0;
   int vboSize = 0;
@@ -792,71 +851,12 @@ bool SymbolMark_Proc::draw(const GfxDriver::DeviceContext& deviceContext,
 #endif
   auto gl_context = OpenGLContext::getGLFromDevice(deviceContext);
 
-  ///////////////////////////////////////////////////////////////////////////////
-  //
-  // PIPELINE INIT
-
-  auto pipeline_descriptor = gl_context->getResourceManager().createPipelineDescriptor();
-
-  // mark-type-agnostic fixed pipeline state normally set by QueryRenderer::renderPasses()
-
-  pipeline_descriptor->setEnableBlend(true);
-  pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
-  pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
-                                    gfx::BlendFunc::kOneMinusSrcAlpha);
-  pipeline_descriptor->setEnableDepthTest(false);
-
-  // dynamic pipeline actions/state normally set by QueryRenderer::renderPasses()
-
-  pipeline_descriptor->setEnableMultisample(!hasAccumulator());
-
-  // mark-type-specific actions/state
-
-  if (!_doStandardBlend()) {
-    pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kMax);
-  }
-
-  if (!_doAngle()) {
-    pipeline_descriptor->setEnableProgramPointSize(true);
-  }
-
-  pipeline_descriptor->setPointSpriteCoordOrigin(gfx::PointSpriteCoordOrigin::kLowerLeft);
-
-  // END OF PIPELINE INIT
-  //
-  ///////////////////////////////////////////////////////////////////////////////
-
-  ScopeGuard const restore_state = [&] {
-    pipeline_descriptor->setToDefault();
-    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
-  };
+  ScopeGuard const restore_state = [&] { gl_context->unbindPipeline(); };
 
   _bindUniformProperties(
       deviceContext, *markGpuData.fillMaterials[0], _ctx.getWidth(), _ctx.getHeight());
 
-  // TODO(scb): this is a fix for visible symbol boundaries when rendering
-  // binned queries (for heatmaps). We switch to using GL_MAX for the blend
-  // equation, which prevents the alpha channel from becoming too opaque and the
-  // color channel from becoming too bright on the edges of symbols. This is
-  // actually only a problem when the symbol is not 100% opaque OR if stroke is
-  // being used and not accounted for by the query parameters (stroke grows the
-  // symbol beyond its width and height by a factor of strokeWidth*0.5)
-
-  // NOTES:
-  // 1/ In the case of bi- or multi-variate queries, where symbol size is also driven
-  // by a data field, we need to use standard compositing, since visible overlap of the
-  // symbols is expected, and should be captured properly. We also need to check if
-  // width and height are constant values, but greater than the step factor specified
-  // in the original query. This latter case would be very odd, but is also a case
-  // where symbol overlap is expected.
-  // 2/ TODO(scb): Having rendering method vary based on query type/parameters is quite
-  // reasonable, but this feels very ad hoc. We should define a more explicit API
-  // for this going forward.
-
-  pipeline_descriptor->setPrimitiveAssembly(markGpuData.fillPrimitiveAssemblies[0].get());
-  pipeline_descriptor->setMaterial(markGpuData.fillMaterials[0].get());
-
-  gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+  gl_context->bindPipeline(*markGpuData.pipelines[0]);
 
   gl_context->drawVertexBuffers(
       GL_POINTS, 0, markGpuData.fillPrimitiveAssemblies[0]->numVertices());

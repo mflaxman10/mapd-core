@@ -1,7 +1,6 @@
-#ifndef QUERYRENDERER_MARKS_POINTMARK_H_
-#define QUERYRENDERER_MARKS_POINTMARK_H_
+#pragma once
 
-#include "BaseMark.h"
+#include "QueryRenderer/Marks/BaseMark.h"
 
 namespace QueryRenderer {
 
@@ -23,12 +22,16 @@ class PointMark : public BaseMark {
   BaseRenderPropertySet _usedProps;
   BaseRenderPropertyConstSet _usedPropsConst;
 
+  gfx::PipelineDescriptorUqPtr _pipelineDescriptor;
+
   BaseRenderPropertyConstSet _getUsedProps() const final;
   void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                   const bool dataChanged,
                                   const bool init) final;
   void _updateShader() final;
 
+  void _buildPipelineDescriptors() final;
+  void _buildPipelines(PerGpuData& gpuData) final;
   void _buildFillPrimitiveAssemblies(PerGpuData& gpuData) final;
 
   void _bindUniformProperties(GfxDriver::Material& activeMaterial);
@@ -39,5 +42,3 @@ class PointMark : public BaseMark {
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_MARKS_POINTMARK_H_

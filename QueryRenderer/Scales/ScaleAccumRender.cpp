@@ -9,6 +9,7 @@
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Resources/Enums.h"
+#include "GfxDriver/Resources/Pipeline.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/PerGpuData.h"
@@ -194,6 +195,8 @@ class ScaleAccumRender::PerGpuData : public BasePerGpuData {
   gfx::MaterialUqPtr accum_2nd_pass_material_single;
   gfx::MaterialUqPtr accum_2nd_pass_material_array;
 
+  gfx::resource_ptr<gfx::Pipeline> pipelines[3][2];
+
   explicit PerGpuData(RootPerGpuData& root_data) : BasePerGpuData(root_data) {}
 };
 
@@ -220,6 +223,7 @@ ScaleAccumRender::ScaleAccumRender(BaseScale& parent_scale,
 
 ScaleAccumRender::~ScaleAccumRender() {
   clearResources();
+  destroyPipelines();
   per_gpu_data_map_.clear();
   render_context_.removeAccumulatorScale(parent_scale_.getName());
 }
@@ -668,25 +672,16 @@ RenderAccumStats ScaleAccumRender::runExtentsPass(
     const uint32_t width,
     const uint32_t height) {
   auto gl_context = OpenGLContext::getGLFromDevice(device_context);
+
+  auto gpu_id = device_context.getGpuId();
+  auto& gpu_data = getGpuData(gpu_id);
+
   {
     // flushing to make sure all commands from the previous passes are complete
     // to ensure that the accumulation buffers are updated properly
     gl_context->flush();
 
-    auto pipeline_descriptor =
-        gl_context->getResourceManager().createPipelineDescriptor();
-
-    ScopeGuard const unbind_and_set_inactive = [&] {
-      pipeline_descriptor->setToDefault();
-      gl_context->activatePipelineDescriptor(*pipeline_descriptor);
-    };
-
-    // minimum PD
-    pipeline_descriptor->setEnableBlend(true);
-    pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
-    pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
-                                      gfx::BlendFunc::kOneMinusSrcAlpha);
-    pipeline_descriptor->setEnableDepthTest(false);
+    ScopeGuard reset_pipeline = [&] { gl_context->unbindPipeline(); };
 
     static constexpr std::array<uint32_t, 6> init_extents(
         {std::numeric_limits<uint32_t>::max(),
@@ -699,18 +694,16 @@ RenderAccumStats ScaleAccumRender::runExtentsPass(
     extent_texture->setPixels(5, 1, gfx::PixelFormat::kR32UI, init_extents.data());
 
     if (texture) {
-      pipeline_descriptor->setMaterial(materials.textureExtents.get());
       materials.textureExtents->setImageLoadStoreAttribute("inExtents", *extent_texture);
       materials.textureExtents->setSamplerAttribute("inTxPixelCounter", *texture);
+      gl_context->bindPipeline(*gpu_data.pipelines[kExtents][kSingle]);
     } else if (texture_array) {
-      pipeline_descriptor->setMaterial(materials.textureArrayExtents.get());
       materials.textureArrayExtents->setImageLoadStoreAttribute("inExtents",
                                                                 *extent_texture);
       materials.textureArrayExtents->setSamplerAttribute("inTxArrayPixelCounter",
                                                          *texture_array);
+      gl_context->bindPipeline(*gpu_data.pipelines[kExtents][kArray]);
     }
-
-    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
 
     gl_context->drawFullscreenQuad();
   }
@@ -720,34 +713,19 @@ RenderAccumStats ScaleAccumRender::runExtentsPass(
     // as we're using the extents texture here.
     gl_context->flush();
 
-    auto pipeline_descriptor =
-        gl_context->getResourceManager().createPipelineDescriptor();
-
-    ScopeGuard const unbind_and_set_inactive = [&] {
-      pipeline_descriptor->setToDefault();
-      gl_context->activatePipelineDescriptor(*pipeline_descriptor);
-    };
-
-    // minimum PD
-    pipeline_descriptor->setEnableBlend(true);
-    pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
-    pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
-                                      gfx::BlendFunc::kOneMinusSrcAlpha);
-    pipeline_descriptor->setEnableDepthTest(false);
+    ScopeGuard reset_pipeline = [&] { gl_context->unbindPipeline(); };
 
     if (texture) {
-      pipeline_descriptor->setMaterial(materials.textureStdDev.get());
       materials.textureStdDev->setImageLoadStoreAttribute("inExtents", *extent_texture);
       materials.textureStdDev->setSamplerAttribute("inTxPixelCounter", *texture);
+      gl_context->bindPipeline(*gpu_data.pipelines[kStdDev][kSingle]);
     } else if (texture_array) {
-      pipeline_descriptor->setMaterial(materials.textureArrayStdDev.get());
       materials.textureArrayStdDev->setImageLoadStoreAttribute("inExtents",
                                                                *extent_texture);
       materials.textureArrayStdDev->setSamplerAttribute("inTxArrayPixelCounter",
                                                         *texture_array);
+      gl_context->bindPipeline(*gpu_data.pipelines[kStdDev][kArray]);
     }
-
-    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
 
     gl_context->drawFullscreenQuad();
   }
@@ -842,22 +820,13 @@ void ScaleAccumRender::render(const gfx::DeviceContext& device_context,
 
   gl_context->flush();
 
-  auto pipeline_descriptor = gl_context->getResourceManager().createPipelineDescriptor();
-
-  ScopeGuard const unbind_and_set_inactive = [&] {
-    pipeline_descriptor->setToDefault();
-    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+  ScopeGuard const release_texture = [&] {
     if (extent_texture) {
       gpu_data.getAccumTxPool().releaseExtentsTexture(extent_texture);
     }
   };
 
-  // minimum PD
-  pipeline_descriptor->setEnableBlend(true);
-  pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
-  pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
-                                    gfx::BlendFunc::kOneMinusSrcAlpha);
-  pipeline_descriptor->setEnableDepthTest(false);
+  ScopeGuard reset_pipeline = [&] { gl_context->unbindPipeline(); };
 
   gfx::Material* accum_material_ptr = nullptr;
   if (comp_texture_array) {
@@ -865,7 +834,6 @@ void ScaleAccumRender::render(const gfx::DeviceContext& device_context,
   } else {
     accum_material_ptr = gpu_data.accum_2nd_pass_material_single.get();
   }
-  pipeline_descriptor->setMaterial(accum_material_ptr);
 
   if (comp_texture_array) {
     accum_material_ptr->setImageLoadStoreAttribute("inTxArrayPixelCounter",
@@ -899,7 +867,8 @@ void ScaleAccumRender::render(const gfx::DeviceContext& device_context,
   }
 
   parent_scale_.bindUniforms(*accum_material_ptr,
-                             "_ACCUMULATION",  // TODO(croot): expose as a global
+                             "_ACCUMULATION",  // TODO(croot): expose as a
+                                               // global
                              use_domain,
                              use_range,
                              false,
@@ -914,7 +883,11 @@ void ScaleAccumRender::render(const gfx::DeviceContext& device_context,
 
   parent_scale_.bindAccumulatorColors(*accum_material_ptr, "inColors");
 
-  gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+  if (comp_texture_array) {
+    gl_context->bindPipeline(*gpu_data.pipelines[kAccum][kArray]);
+  } else {
+    gl_context->bindPipeline(*gpu_data.pipelines[kAccum][kSingle]);
+  }
 
   gl_context->drawFullscreenQuad();
 }
@@ -1069,13 +1042,72 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& render_context,
   } else {
     just_built_ = false;
   }
+
+  destroyPipelines();
+
+  //
+  // populate pipeline descriptors
+  //
+
+  // all PDs default
+  pipeline_descriptors_[kExtents] = std::make_unique<gfx::PipelineDescriptor>();
+  pipeline_descriptors_[kStdDev] = std::make_unique<gfx::PipelineDescriptor>();
+  pipeline_descriptors_[kAccum] = std::make_unique<gfx::PipelineDescriptor>();
+
+  //
+  // create pipelines
+  //
+
+  for (auto& gpu_data_itr : per_gpu_data_map_) {
+    auto& gpu_data = gpu_data_itr.second;
+    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
+
+    // extents (single)
+    gpu_data.pipelines[kExtents][kSingle] = gpu_data.getResourceManager().createPipeline(
+        "ScaleAccum Extents Single",
+        pipeline_descriptors_[kExtents].get(),
+        gpu_data.getRootPerGpuData().getAccumExtentsMaterials().textureExtents.get());
+
+    // extents (array)
+    gpu_data.pipelines[kExtents][kArray] = gpu_data.getResourceManager().createPipeline(
+        "ScaleAccum Extents Array",
+        pipeline_descriptors_[kExtents].get(),
+        gpu_data.getRootPerGpuData()
+            .getAccumExtentsMaterials()
+            .textureArrayExtents.get());
+
+    // stddev (single)
+    gpu_data.pipelines[kStdDev][kSingle] = gpu_data.getResourceManager().createPipeline(
+        "ScaleAccum StdDev Single",
+        pipeline_descriptors_[kStdDev].get(),
+        gpu_data.getRootPerGpuData().getAccumExtentsMaterials().textureStdDev.get());
+
+    // stddev (array)
+    gpu_data.pipelines[kStdDev][kArray] = gpu_data.getResourceManager().createPipeline(
+        "ScaleAccum StdDev Array",
+        pipeline_descriptors_[kStdDev].get(),
+        gpu_data.getRootPerGpuData().getAccumExtentsMaterials().textureArrayStdDev.get());
+
+    // accum (single)
+    gpu_data.pipelines[kAccum][kSingle] = gpu_data.getResourceManager().createPipeline(
+        "ScaleAccum Accum Single",
+        pipeline_descriptors_[kAccum].get(),
+        gpu_data.accum_2nd_pass_material_single.get());
+
+    // accum (array)
+    gpu_data.pipelines[kAccum][kArray] = gpu_data.getResourceManager().createPipeline(
+        "ScaleAccum Accum Array",
+        pipeline_descriptors_[kAccum].get(),
+        gpu_data.accum_2nd_pass_material_array.get());
+  }
 }
 
 void ScaleAccumRender::clearResources() {
-  // need to clear out the accumulation buffers if we still have them checked out
   DeviceContext::ContextGuard ctx_guard(nullptr, true);
   for (auto& gpu_data_itr : per_gpu_data_map_) {
     auto& gpu_data = gpu_data_itr.second;
+
+    // release any accum textures still checked out
     if (gpu_data.accumulator_texture_array.size() && gpu_data.hasAccumTxPool()) {
       ctx_guard.activate(&gpu_data.getDeviceContext());
       gpu_data.getAccumTxPool().releaseAccumTextures(gpu_data.accumulator_texture_array);
@@ -1083,6 +1115,40 @@ void ScaleAccumRender::clearResources() {
     gpu_data.accum_2nd_pass_material_single = nullptr;
     gpu_data.accum_2nd_pass_material_array = nullptr;
   }
+}
+
+void ScaleAccumRender::destroyPipelines() {
+  for (auto& gpu_data_itr : per_gpu_data_map_) {
+    auto& gpu_data = gpu_data_itr.second;
+    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
+    if (gpu_data.pipelines[kExtents][kSingle]) {
+      gpu_data.getResourceManager().destroyPipeline(
+          std::move(gpu_data.pipelines[kExtents][kSingle]));
+    }
+    if (gpu_data.pipelines[kExtents][kArray]) {
+      gpu_data.getResourceManager().destroyPipeline(
+          std::move(gpu_data.pipelines[kExtents][kArray]));
+    }
+    if (gpu_data.pipelines[kStdDev][kSingle]) {
+      gpu_data.getResourceManager().destroyPipeline(
+          std::move(gpu_data.pipelines[kStdDev][kSingle]));
+    }
+    if (gpu_data.pipelines[kStdDev][kArray]) {
+      gpu_data.getResourceManager().destroyPipeline(
+          std::move(gpu_data.pipelines[kStdDev][kArray]));
+    }
+    if (gpu_data.pipelines[kAccum][kSingle]) {
+      gpu_data.getResourceManager().destroyPipeline(
+          std::move(gpu_data.pipelines[kAccum][kSingle]));
+    }
+    if (gpu_data.pipelines[kAccum][kArray]) {
+      gpu_data.getResourceManager().destroyPipeline(
+          std::move(gpu_data.pipelines[kAccum][kArray]));
+    }
+  }
+  pipeline_descriptors_[kExtents] = nullptr;
+  pipeline_descriptors_[kStdDev] = nullptr;
+  pipeline_descriptors_[kAccum] = nullptr;
 }
 
 std::string ScaleAccumRender::toString() const {

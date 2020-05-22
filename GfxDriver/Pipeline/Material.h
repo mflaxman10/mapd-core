@@ -76,8 +76,8 @@ class Material {
   // this takes the place of bindLocalUniformBuffers() and will get folded up into
   // pipeline
   // @TODO(se/scb) find better names
-  virtual void prepareForRendering() = 0;
-  virtual void unprepareForRendering() = 0;
+  virtual void prepareForRendering() const = 0;
+  virtual void unprepareForRendering() const = 0;
 
   void setViewportAttributes(uint32_t x, uint32_t y, uint32_t width, uint32_t height);
 

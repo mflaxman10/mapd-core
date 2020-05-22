@@ -31,7 +31,7 @@ class GLPrimitiveAssembly : public PrimitiveAssembly {
   bool isDirty() const final;
   void markDirty() final;
 
-  void bindGLVertexArray();
+  void bindGLVertexArray() const;
 
  protected:
   void shutdown();

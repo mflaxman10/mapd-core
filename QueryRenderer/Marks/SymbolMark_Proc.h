@@ -53,6 +53,8 @@ class SymbolMark_Proc : public BaseMark {
   BaseRenderPropertySet _usedProps;
   BaseRenderPropertyConstSet _usedPropsConst;
 
+  gfx::PipelineDescriptorUqPtr _pipelineDescriptor;
+
   BaseRenderPropertyConstSet _getUsedProps() const final;
   void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                   const bool dataChanged,
@@ -64,6 +66,9 @@ class SymbolMark_Proc : public BaseMark {
   bool _doStandardBlend();
 
   void _updateShader() final;
+
+  void _buildPipelineDescriptors() final;
+  void _buildPipelines(PerGpuData& gpuData) final;
   void _buildFillPrimitiveAssemblies(PerGpuData& gpuData) final;
   void _bindUniformProperties(const GfxDriver::DeviceContext& device_ctx,
                               GfxDriver::Material& activeMaterial,

@@ -3,6 +3,7 @@
 #include <array>
 
 #include "GfxDriver/Drivers/GL/Resources/Types.h"
+#include "GfxDriver/Pipeline/Types.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
 #include "QueryRenderer/Interface/Distributed/RawRenderData.h"
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
@@ -36,6 +37,11 @@ class DistributedRenderBufferCompositor {
   GfxDriver::MaterialUqPtr _accumulatorMaterial;
   GfxDriver::resource_ptr<GfxDriver::Texture2dArray> _accumulationCpTextureArray;
   GfxDriver::resource_ptr<GfxDriver::Texture2dArray> _accumulationTextureArray;
+
+  GfxDriver::PipelineDescriptorUqPtr _compositorPipelineDescriptor;
+  GfxDriver::PipelineDescriptorUqPtr _accumulatorPipelineDescriptor;
+  GfxDriver::resource_ptr<GfxDriver::Pipeline> _compositorPipeline;
+  GfxDriver::resource_ptr<GfxDriver::Pipeline> _accumulatorPipeline;
 
   uint32_t _numSamples;
 

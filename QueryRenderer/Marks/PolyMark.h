@@ -29,6 +29,9 @@ class PolyMark : public BaseMark {
   BaseRenderPropertyConstSet _usedFillPropsConst;
   BaseRenderPropertyConstSet _usedStrokePropsConst;
 
+  enum DrawStage { kStencil = 0, kCover = 1, kOutline = 2 };
+  gfx::PipelineDescriptorUqPtr pipeline_descriptors_[3];
+
   void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) final;
   bool _doFill();
   bool _doStroke();
@@ -44,6 +47,8 @@ class PolyMark : public BaseMark {
 
   void _updateShader() final;
 
+  void _buildPipelineDescriptors() final;
+  void _buildPipelines(PerGpuData& gpuData) final;
   void _buildFillPrimitiveAssemblies(PerGpuData& gpuData) final;
   void _buildStrokePrimitiveAssemblies(PerGpuData& gpuData) final;
 
@@ -63,17 +68,6 @@ class PolyMark : public BaseMark {
                             const BaseRenderPropertyConstSet& vboProps,
                             GfxDriver::Material& activeMaterial,
                             GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap);
-
-  enum StencilThenCoverStage {
-    kStencilThenCoverStage_Start,
-    kStencilThenCoverStage_Stencil,
-    kStencilThenCoverStage_Cover,
-    kStencilThenCoverStage_Finish
-  };
-
-  void configureForStencilThenCoverStage(
-      gfx::PipelineDescriptorUqPtr& pipeline_descriptor,
-      StencilThenCoverStage eStencilThenCoverStage);
 };
 
 }  // namespace QueryRenderer

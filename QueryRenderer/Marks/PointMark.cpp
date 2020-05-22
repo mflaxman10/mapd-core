@@ -8,6 +8,7 @@
 #include "GfxDriver/Drivers/GL/GLProfiler.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/QueryDataTable.h"
@@ -222,8 +223,34 @@ void PointMark::_updateShader() {
   _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kFill, "PointMark Fill", builders);
   _shaderDirty = false;
 
-  // set the props dirty to force a rebind with the new shader
+  // set the props and pipeline dirty to force a rebind with the new shader
   setPropsDirty();
+  setPipelinesDirty();
+}
+
+void PointMark::_buildPipelineDescriptors() {
+  if (!_pipelineDescriptor) {
+    _pipelineDescriptor = std::make_unique<gfx::PipelineDescriptor>();
+    CHECK(_pipelineDescriptor);
+  }
+
+  _pipelineDescriptor->setEnableProgramPointSize(true);
+  _pipelineDescriptor->setEnableMultisample(!hasAccumulator());
+}
+
+void PointMark::_buildPipelines(PerGpuData& perGpuData) {
+  CHECK(perGpuData.fillPrimitiveAssemblies.size());
+  CHECK(perGpuData.fillPrimitiveAssemblies[0]);
+  CHECK(perGpuData.fillMaterials.size());
+  CHECK(perGpuData.fillMaterials[0]);
+
+  perGpuData.destroyPipelines();
+  perGpuData.pipelines.push_back(perGpuData.getResourceManager().createPipeline(
+      "PointMark Fill",
+      _pipelineDescriptor.get(),
+      perGpuData.fillMaterials[0].get(),
+      perGpuData.fillPrimitiveAssemblies[0].get()));
+  CHECK(perGpuData.pipelines[0]);
 }
 
 void PointMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
@@ -306,40 +333,7 @@ bool PointMark::draw(const GfxDriver::DeviceContext& deviceContext,
         !markGpuData.fillPrimitiveAssemblies.empty());
   auto gl_context = GfxDriver::GL::OpenGLContext::getGLFromDevice(deviceContext);
 
-  ///////////////////////////////////////////////////////////////////////////////
-  //
-  // PIPELINE INIT
-
-  auto pipeline_descriptor = gl_context->getResourceManager().createPipelineDescriptor();
-
-  // mark-type-agnostic fixed pipeline state normally set by QueryRenderer::renderPasses()
-
-  // make these the PD defaults?
-  pipeline_descriptor->setEnableBlend(true);
-  pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
-  pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
-                                    gfx::BlendFunc::kOneMinusSrcAlpha);
-  pipeline_descriptor->setEnableDepthTest(false);
-
-  // dynamic pipeline actions/state normally set by QueryRenderer::renderPasses()
-
-  pipeline_descriptor->setEnableMultisample(!hasAccumulator());
-
-  // mark-type-specific actions/state
-
-  pipeline_descriptor->setEnableProgramPointSize(true);
-
-  // make this a PD default?
-  pipeline_descriptor->setPointSpriteCoordOrigin(gfx::PointSpriteCoordOrigin::kLowerLeft);
-
-  // END OF PIPELINE INIT
-  //
-  ///////////////////////////////////////////////////////////////////////////////
-
-  ScopeGuard const unbind = [&] {
-    pipeline_descriptor->setToDefault();
-    gl_context->activatePipelineDescriptor(*pipeline_descriptor);
-  };
+  ScopeGuard const unbind = [&] { gl_context->unbindPipeline(); };
 
   if (hasProjection()) {
     markGpuData.fillMaterials[0]->setViewportAttributes(
@@ -348,10 +342,7 @@ bool PointMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
   _bindUniformProperties(*markGpuData.fillMaterials[0]);
 
-  pipeline_descriptor->setPrimitiveAssembly(markGpuData.fillPrimitiveAssemblies[0].get());
-  pipeline_descriptor->setMaterial(markGpuData.fillMaterials[0].get());
-
-  gl_context->activatePipelineDescriptor(*pipeline_descriptor);
+  gl_context->bindPipeline(*markGpuData.pipelines[0]);
 
   // now draw points
   gl_context->drawVertexBuffers(

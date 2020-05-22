@@ -19,8 +19,8 @@ class GLMaterial : public Material {
   GLMaterial() = delete;
   ~GLMaterial() = default;
 
-  void prepareForRendering() override;
-  void unprepareForRendering() override;
+  void prepareForRendering() const override;
+  void unprepareForRendering() const override;
 };
 
 }  // namespace GL

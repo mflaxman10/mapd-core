@@ -42,69 +42,36 @@ static constexpr std::array<std::string_view, 1> point_sprite_coord_origin_to_st
 class PipelineDescriptor {
  public:
   PipelineDescriptor();
-  virtual ~PipelineDescriptor() {}
-
-  void setToDefault();
 
   void setEnableBlend(bool value) { enable_blend_ = value; }
-
   void setEnableMultisample(bool value) { enable_multisample_ = value; }
-
   void setEnableDepthTest(bool value) { enable_depth_test_ = value; }
-
   void setEnableStencilTest(bool value) { enable_stencil_test_ = value; }
-
   void setEnableProgramPointSize(bool value) { enable_program_point_size_ = value; }
-
   void setDepthFunc(DepthFunc value) { depth_func_ = value; }
-
   void setColorMask(bool value) { color_mask_ = value; }
-
   void setDepthMask(bool value) { depth_mask_ = value; }
-
   void setStencilMask(uint32_t value) { stencil_mask_ = value; }
-
   void setBlendColor(float r, float g, float b, float a) { blend_color_ = {r, g, b, a}; }
-
   void setBlendFunc(BlendFunc src, BlendFunc dst) {
     blend_func_src_ = src;
     blend_func_dst_ = dst;
   }
   void setBlendEquation(BlendEquation eqn) { blend_equation_ = eqn; }
-
   void setStencilOp(StencilOp sfail, StencilOp dpfail, StencilOp dppass) {
     stencil_op_sfail_ = sfail;
     stencil_op_dpfail_ = dpfail;
     stencil_op_dppass_ = dppass;
   }
-
   void setStencilFunc(StencilFunc func, int32_t ref, uint32_t mask) {
     stencil_func_ = func;
     stencil_func_ref_ = ref;
     stencil_func_mask_ = mask;
   }
-
   void setPointSpriteCoordOrigin(PointSpriteCoordOrigin value) {
     point_sprite_coord_origin_ = value;
   }
 
-  void setMaterial(Material* material) { material_ = material; }
-
-  void setPrimitiveAssembly(PrimitiveAssembly* primitive_assembly) {
-    primitive_assembly_ = primitive_assembly;
-  }
-
-  void setIndirectDrawVertexBuffer(IndirectDrawVertexBuffer* buffer) {
-    indirect_draw_vertex_buffer_ = buffer;
-    indirect_draw_index_buffer_ = nullptr;
-  }
-
-  void setIndirectDrawIndexBuffer(IndirectDrawIndexBuffer* buffer) {
-    indirect_draw_index_buffer_ = buffer;
-    indirect_draw_vertex_buffer_ = nullptr;
-  }
-
- protected:
   bool enable_blend_;
   bool enable_multisample_;
   bool enable_depth_test_;
@@ -125,10 +92,6 @@ class PipelineDescriptor {
   int32_t stencil_func_ref_;
   uint32_t stencil_func_mask_;
   PointSpriteCoordOrigin point_sprite_coord_origin_;
-  Material* material_;
-  PrimitiveAssembly* primitive_assembly_;
-  IndirectDrawVertexBuffer* indirect_draw_vertex_buffer_;
-  IndirectDrawIndexBuffer* indirect_draw_index_buffer_;
 };
 
 }  // namespace gfx

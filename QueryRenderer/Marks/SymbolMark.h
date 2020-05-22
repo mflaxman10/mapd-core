@@ -59,6 +59,9 @@ class SymbolMark : public BaseMark {
   static std::vector<GfxDriver::IndirectDrawIndexData> geomFillData;
   static std::vector<GfxDriver::IndirectDrawVertexData> geomStrokeData;
 
+  enum DrawStage { kFill0, kFill1, kStroke0, kStroke1 };
+  gfx::PipelineDescriptorUqPtr _pipelineDescriptor;
+
   BaseRenderPropertyConstSet _getUsedProps() const final;
   void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                   const bool dataChanged,
@@ -75,6 +78,8 @@ class SymbolMark : public BaseMark {
 
   void _updateShader() final;
 
+  void _buildPipelineDescriptors() final;
+  void _buildPipelines(PerGpuData& gpuData) final;
   void _buildFillPrimitiveAssemblies(PerGpuData& gpuData) final;
   void _buildStrokePrimitiveAssemblies(PerGpuData& gpuData) final;
 

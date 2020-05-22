@@ -35,6 +35,8 @@ std::string to_string(const ResourceType value) {
       return "ImageView";
     case ResourceType::kImageSampler:
       return "ImageSampler";
+    case ResourceType::kPipeline:
+      return "Pipeline";
   }
   return "";
 }

@@ -19,6 +19,7 @@ class Buffer;
 class Shader;
 class ImageView;
 class ImageSampler;
+class Pipeline;
 
 // resource wrapper classes
 class BufferWrapper;

@@ -6,6 +6,7 @@
 #include "GfxDriver/Resources/ImageView.h"
 #include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
+#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/Shader.h"
 #include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/Texture2d.h"
@@ -257,6 +258,11 @@ void ResourceManager::releaseSharedBuffer(
   }
 }
 
+void ResourceManager::destroyPipeline(resource_ptr<Pipeline> pipeline) {
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
+  removeResource(unlockResourcePtr(pipeline), ResourceType::kPipeline);
+}
+
 const ResourceManager::Stats ResourceManager::getStats() const {
   Stats stats = {};
   for (auto const& resource : resources_) {
@@ -302,6 +308,8 @@ const ResourceManager::Stats ResourceManager::getStats() const {
           stats.num_image_views++;
         case ResourceType::kImageSampler:
           stats.num_image_samplers++;
+        case ResourceType::kPipeline:
+          stats.num_pipelines++;
       }
     }
   }

@@ -91,6 +91,14 @@ class GLResourceManager : public ResourceManager {
                                         BufferAccessType access_type,
                                         BufferAccessFreq access_freq) final;
 
+  resource_ptr<Pipeline> createPipeline(
+      const std::string& resource_tracking_string,
+      const PipelineDescriptor* pipeline_descriptor,
+      const Material* material,
+      const PrimitiveAssembly* primitive_assembly,
+      const IndirectDrawVertexBuffer* indirect_draw_vertex_buffer,
+      const IndirectDrawIndexBuffer* indirect_draw_index_buffer) final;
+
   // pipeline component factories
   PrimitiveAssemblyUqPtr createPrimitiveAssembly(
       const std::string& resource_tracking_string,
@@ -107,7 +115,6 @@ class GLResourceManager : public ResourceManager {
   MaterialUqPtr createMaterial(const std::string& resource_tracking_string,
                                ShaderManager::BuilderShPtrVector& builders) const final;
   MaterialUqPtr cloneMaterial(const Material& material_to_clone) const final;
-  PipelineDescriptorUqPtr createPipelineDescriptor() const final;
 
   GLResourceManager() = delete;
   GLResourceManager(const GLResourceManager&) = delete;

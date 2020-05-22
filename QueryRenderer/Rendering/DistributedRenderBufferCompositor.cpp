@@ -5,6 +5,7 @@
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/Enums.h"
+#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/Types.h"
@@ -102,6 +103,33 @@ void DistributedRenderBufferCompositor::_initResources() {
       width,
       height,
       1);
+
+  //
+  // pipeline descriptors
+  //
+
+  if (!_compositorPipelineDescriptor) {
+    CHECK(!_accumulatorPipelineDescriptor);
+    _compositorPipelineDescriptor = std::make_unique<gfx::PipelineDescriptor>();
+    _accumulatorPipelineDescriptor = std::make_unique<gfx::PipelineDescriptor>();
+    CHECK(_compositorPipelineDescriptor);
+    CHECK(_accumulatorPipelineDescriptor);
+  }
+
+  _compositorPipelineDescriptor->setEnableMultisample(true);
+
+  // accumulator PD default
+  //
+  // pipelines
+  //
+
+  _compositorPipeline = rsrc_mgr.createPipeline("DistComp composite",
+                                                _compositorPipelineDescriptor.get(),
+                                                _compositorMaterial.get());
+
+  _accumulatorPipeline = rsrc_mgr.createPipeline("DistComp accumulate",
+                                                 _accumulatorPipelineDescriptor.get(),
+                                                 _accumulatorMaterial.get());
 }
 
 void DistributedRenderBufferCompositor::_destroyResources() {
@@ -123,6 +151,11 @@ void DistributedRenderBufferCompositor::_destroyResources() {
 
   _compositorMaterial = nullptr;
   _accumulatorMaterial = nullptr;
+
+  rsrcMgr.destroyPipeline(std::move(_compositorPipeline));
+  rsrcMgr.destroyPipeline(std::move(_accumulatorPipeline));
+  _compositorPipelineDescriptor = nullptr;
+  _accumulatorPipeline = nullptr;
 }
 
 const DeviceContext& DistributedRenderBufferCompositor::getDeviceContext() const {
@@ -205,14 +238,12 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   const auto currHitTest = _framebuffer.doHitTest();
   const auto currDepthTest = _framebuffer.doDepthTest();
 
-  auto pipeline_descriptor = glContext->getResourceManager().createPipelineDescriptor();
-
-  ScopeGuard const reset_pipeline = [&] {
-    pipeline_descriptor->setToDefault();
-    glContext->activatePipelineDescriptor(*pipeline_descriptor);
+  ScopeGuard const reset_framebuffer = [&] {
     _framebuffer.setHitTest(currHitTest);
     _framebuffer.setDepthTest(currDepthTest);
   };
+
+  ScopeGuard const reset_pipeline = [&] { glContext->unbindPipeline(); };
 
   _framebuffer.setHitTest(false);
   _framebuffer.setDepthTest(false);
@@ -225,6 +256,8 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
 
   glContext->setViewport(0, 0, width, height);
 
+  glContext->bindPipeline(*_accumulatorPipeline);
+
   for (const auto& accum_layer_ptr : all_accum_layers) {
     _accumulatorMaterial->setUniformAttribute(
         "numAccumTextures", static_cast<int32_t>(accum_layer_ptr->accum_depth));
@@ -234,18 +267,6 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
         accum_layer_ptr->accum_depth,
         PixelFormat::kR32UI,
         accum_layer_ptr->getUncompressedAccumData(width, height).data());
-
-    // previously inherited from QR
-    // make these the PD defaults?
-    pipeline_descriptor->setEnableBlend(true);
-    pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
-    pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
-                                      gfx::BlendFunc::kOneMinusSrcAlpha);
-    pipeline_descriptor->setEnableDepthTest(false);
-
-    pipeline_descriptor->setMaterial(_accumulatorMaterial.get());
-
-    glContext->activatePipelineDescriptor(*pipeline_descriptor);
 
     glContext->drawFullscreenQuad();
   }
@@ -383,30 +404,11 @@ void DistributedRenderBufferCompositor::render(
           // the actual render pass here
           //
 
-          {
-            auto pipeline_descriptor =
-                glContext->getResourceManager().createPipelineDescriptor();
+          if (doHitTest || !isAccumPass) {
+            ScopeGuard const reset_pipeline = [&] { glContext->unbindPipeline(); };
 
-            ScopeGuard const reset_pipeline = [&] {
-              pipeline_descriptor->setToDefault();
-              glContext->activatePipelineDescriptor(*pipeline_descriptor);
-            };
-
-            // previously inherited from QR
-            // make these the PD defaults?
-            pipeline_descriptor->setEnableBlend(true);
-            pipeline_descriptor->setBlendEquation(gfx::BlendEquation::kAdd);
-            pipeline_descriptor->setBlendFunc(gfx::BlendFunc::kOne,
-                                              gfx::BlendFunc::kOneMinusSrcAlpha);
-            pipeline_descriptor->setEnableDepthTest(false);
-
-            pipeline_descriptor->setEnableMultisample(true);
-            pipeline_descriptor->setMaterial(_compositorMaterial.get());
-
-            if (doHitTest || !isAccumPass) {
-              glContext->activatePipelineDescriptor(*pipeline_descriptor);
-              glContext->drawFullscreenQuad();
-            }
+            glContext->bindPipeline(*_compositorPipeline);
+            glContext->drawFullscreenQuad();
           }
         }
       }

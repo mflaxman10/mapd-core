@@ -174,6 +174,20 @@ class ResourceManager {
   void releaseSharedBuffer(shared_resource_ptr<BufferWrapper> buffer_wrapper);
 
   //
+  // pipelines
+  //
+
+  virtual resource_ptr<Pipeline> createPipeline(
+      const std::string& resource_tracking_string,
+      const PipelineDescriptor* pipeline_descriptor,
+      const Material* material,
+      const PrimitiveAssembly* primitive_assembly = nullptr,
+      const IndirectDrawVertexBuffer* indirect_draw_vertex_buffer = nullptr,
+      const IndirectDrawIndexBuffer* indirect_draw_index_buffer = nullptr) = 0;
+
+  virtual void destroyPipeline(resource_ptr<Pipeline> pipeline);
+
+  //
   // pipeline components
   //
 
@@ -197,8 +211,6 @@ class ResourceManager {
 
   virtual MaterialUqPtr cloneMaterial(const Material& material_to_clone) const = 0;
 
-  virtual PipelineDescriptorUqPtr createPipelineDescriptor() const = 0;
-
   //
   // stats
   //
@@ -212,6 +224,7 @@ class ResourceManager {
     uint32_t num_buffers[static_cast<uint32_t>(BufferType::kCOUNT)] = {};
     uint32_t num_image_views = 0U;
     uint32_t num_image_samplers = 0U;
+    uint32_t num_pipelines = 0U;
     uint64_t bytes_used_textures = 0ULL;
     uint64_t bytes_used_buffers[static_cast<uint32_t>(BufferType::kCOUNT)] = {};
 

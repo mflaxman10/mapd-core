@@ -11,6 +11,7 @@
 #include "QueryRenderer/Rendering/HitTestBuffers.h"
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
+#include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
 
 using namespace gl;
 
@@ -253,7 +254,7 @@ namespace {
 std::vector<std::byte> get_concatenated_color_sample_buffers(
     const RootPerGpuData* gpuData,
     QueryFramebuffer& rndrFbo,
-    QueryRenderSMAAPass& smaaPass,
+    SeparateMultiSamplesPass& separateMultiSamplesPass,
     int width,
     int height) {
   auto num_samples = rndrFbo.getNumSamples();
@@ -262,11 +263,10 @@ std::vector<std::byte> get_concatenated_color_sample_buffers(
   CHECK_LE(width, (int)rndrFbo.getWidth());
   CHECK_LE(height, (int)rndrFbo.getHeight());
   auto gfx_framebuffer = rndrFbo.getFramebuffer();
-  smaaPass.runSeparateMultisamplePass(
+  separateMultiSamplesPass.runPass(
       width, height, gpuData->getDeviceContext(), gfx_framebuffer);
 
-  auto& separate_ms_textures =
-      smaaPass.getSeparateMultisampleTextures(gpuData->getGpuId());
+  auto& separate_ms_textures = separateMultiSamplesPass.getTextures(gpuData->getGpuId());
   CHECK_EQ(separate_ms_textures.size(), num_samples);
 
   std::vector<std::byte> concatenated_pixels(width * height * 4 * num_samples);
@@ -307,7 +307,6 @@ auto render_raw_pass_complete_single(RootPerGpuData* perGpuData,
              ScaleAccumRender* accumRenderer) mutable {
     auto width = render_context.getWidth();
     auto height = render_context.getHeight();
-    auto& smaa_pass = render_context.getGlobalContext().getSMAAPass();
     if (passUsedGpus.size()) {
       renderFbo->bind();
       CHECK(passUsedGpus.size() == 1);
@@ -364,9 +363,12 @@ auto render_raw_pass_complete_single(RootPerGpuData* perGpuData,
             id_buffers = aaFbo->readIdBuffers(width, height);
             *finalIdFbo = aaFbo;
           }
-
           auto pixels = get_concatenated_color_sample_buffers(
-              perGpuData, *renderFbo, smaa_pass, width, height);
+              perGpuData,
+              *renderFbo,
+              *render_context.getGlobalContext().getSeparateMultiSamplesPass(),
+              width,
+              height);
 
           rawDataRtn->addColorRenderPass(
               passCnt, width, height, 4, renderFbo->getNumSamples(), pixels, id_buffers);
@@ -458,7 +460,7 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
           auto pixels = get_concatenated_color_sample_buffers(
               compGpuData,
               comp_fbo,
-              render_context.getGlobalContext().getSMAAPass(),
+              *render_context.getGlobalContext().getSeparateMultiSamplesPass(),
               width,
               height);
 

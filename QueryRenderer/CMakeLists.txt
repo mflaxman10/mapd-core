@@ -132,6 +132,7 @@ list(APPEND QUERY_RENDERER_SOURCES
   Rendering/HitTestBuffers.cpp
   Rendering/QueryRenderCompositor.cpp
   Rendering/QueryRenderSMAAPass.cpp
+  Rendering/SeparateMultiSamplesPass.cpp
   Rendering/DistributedRenderBufferCompositor.cpp)
 
 if (ENABLE_CUDA)

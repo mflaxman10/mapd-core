@@ -1,0 +1,192 @@
+#include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
+
+#include <string_view>
+
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/Resources/Enums.h"
+#include "GfxDriver/Resources/Pipeline.h"
+#include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/ResourceTracking.h"
+#include "Shared/scope.h"
+
+using ::gfx::DeviceContext;
+using ::gfx::PixelFormat;
+using ::gfx::SamplerFilterMode;
+using ::gfx::SamplerWrapMode;
+using ::gfx::TextureSamplerState;
+
+namespace QueryRenderer {
+
+constexpr static std::string_view resource_tracking_name = "Separate MS Pass";
+
+SeparateMultiSamplesPass::GpuData::GpuData(const gfx::DeviceContext& device_ctx)
+    : device_ctx_{device_ctx} {}
+
+SeparateMultiSamplesPass::GpuData::~GpuData() {
+  destroyResources();
+}
+
+void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
+                                                             uint32_t height,
+                                                             uint32_t num_samples) {
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, false);
+  auto& resource_mgr = device_ctx_.getResourceManager();
+
+  // Create or resize multisample sample separation FBO
+  if (num_samples > 1) {
+    if (fbo_ == nullptr) {
+      attachment_mgr_.clear();
+      for (uint32_t i = 0; i < num_samples; ++i) {
+        auto ms_tex = resource_mgr.createTexture2d(
+            ResourceTrackingString(resource_tracking_name, i),
+            width,
+            height,
+            PixelFormat::kRGBA8,
+            1,
+            TextureSamplerState(SamplerFilterMode::kLinear,
+                                SamplerFilterMode::kLinear,
+                                SamplerWrapMode::kClampEdge,
+                                SamplerWrapMode::kClampEdge));
+        textures_.push_back(std::move(ms_tex));
+        auto attachment = static_cast<gfx::Framebuffer::Attachment>(
+            static_cast<int>(gfx::Framebuffer::Attachment::kColor0) + i);
+        attachment_mgr_.addAttachment(attachment, textures_.back().get());
+      }
+      fbo_ = resource_mgr.createFramebuffer(resource_tracking_name, attachment_mgr_);
+    } else {
+      fbo_->resize(width, height);
+    }
+  }
+}
+
+void SeparateMultiSamplesPass::GpuData::destroyResources() {
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, false);
+  auto& resource_mgr = device_ctx_.getResourceManager();
+  if (fbo_) {
+    resource_mgr.destroyFramebuffer(std::move(fbo_));
+  }
+
+  for (auto& tex : textures_) {
+    resource_mgr.destroyTexture2d(std::move(tex));
+  }
+  textures_.clear();
+
+  if (pipeline_) {
+    resource_mgr.destroyPipeline(std::move(pipeline_));
+  }
+  material_ = nullptr;
+}
+
+SeparateMultiSamplesPass::SeparateMultiSamplesPass(const GlobalRenderContext& global_ctx)
+    : global_ctx_{global_ctx}
+    , num_samples_{global_ctx.getNumSamples()}
+    , initialized_{false} {
+  CHECK((num_samples_ == 2) || (num_samples_ == 4))
+      << "SeparateMultiSamplesPass only supported for 2 or 4 samples";
+
+  pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
+  pipeline_descriptor_->setEnableBlend(false);
+}
+
+SeparateMultiSamplesPass::~SeparateMultiSamplesPass() {
+  destroyResources();
+}
+
+void SeparateMultiSamplesPass::initBaseResources() {
+  // create shader builders
+  auto const& shader_mgr = global_ctx_.getGfxContext().getShaderManager();
+  auto shader_builders =
+      shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
+                                      {"Rendering/SMAASeparateMultiSample.frag"}});
+
+  //
+  // initialize GpuData map
+  //
+  auto& root_gpu_data_map = global_ctx_.getRootPerGpuData();
+  DeviceContext::ContextGuard ctx_guard(nullptr, false);
+  for (auto& root_gpu_data_itr : root_gpu_data_map) {
+    auto const& device_ctx = root_gpu_data_itr->getDeviceContext();
+    auto [gpu_data_itr, result] =
+        gpu_data_map_.try_emplace(device_ctx.getGpuId(), device_ctx);
+    CHECK(result) << "Failed to create GpuData for SeparateMultiSamplesPass";
+    auto& gpu_data = gpu_data_itr->second;
+
+    ctx_guard.activate(&device_ctx);
+    auto& resource_mgr = device_ctx.getResourceManager();
+
+    gpu_data.material_ =
+        resource_mgr.createMaterial(resource_tracking_name, shader_builders);
+
+    gpu_data.pipeline_ = resource_mgr.createPipeline(
+        resource_tracking_name, pipeline_descriptor_.get(), gpu_data.material_.get());
+  }
+
+  initialized_ = true;
+}
+
+void SeparateMultiSamplesPass::destroyResources() {
+  ScopeGuard exit_destroy = [this]() {
+    if (initialized_) {
+      LOG(WARNING) << "SeparateMultiSamplesPass failed to destroy";
+    }
+    initialized_ = false;
+  };
+
+  for (auto& gpu_data_itr : gpu_data_map_) {
+    gpu_data_itr.second.destroyResources();
+  }
+  gpu_data_map_.clear();
+
+  pipeline_descriptor_ = nullptr;
+
+  initialized_ = false;
+}
+
+void SeparateMultiSamplesPass::prepareRenderTargets(uint32_t width, uint32_t height) {
+  if (!initialized_) {
+    initBaseResources();
+    CHECK(initialized_);
+  }
+  for (auto& gpu_data_itr : gpu_data_map_) {
+    gpu_data_itr.second.prepareRenderTargets(width, height, num_samples_);
+  }
+}
+const std::vector<gfx::resource_ptr<gfx::Texture2d>>&
+SeparateMultiSamplesPass::getTextures(GpuId gpu_id) const {
+  return gpu_data_map_.at(gpu_id).textures_;
+}
+
+void SeparateMultiSamplesPass::runPass(uint32_t viewport_width,
+                                       uint32_t viewport_height,
+                                       const DeviceContext& device_ctx,
+                                       gfx::Framebuffer* input_fbo) {
+  CHECK(initialized_);
+  CHECK(input_fbo);
+  auto& gpu_data = gpu_data_map_.at(device_ctx.getGpuId());
+
+  auto gl_context = gfx::GL::OpenGLContext::getGLFromDevice(device_ctx);
+
+  auto input_texture = input_fbo->getAttachmentManager().getAttachmentTexture(
+      gfx::Framebuffer::Attachment::kColor0);
+  RUNTIME_EX_ASSERT(
+      input_texture && input_texture->getResourceType() == gfx::ResourceType::kTexture2d,
+      "Texture attachment in runSeparateMultisamplePass input framebuffer is not a 2D "
+      "texture");
+
+  gpu_data.material_->setSamplerAttribute("colorTex", *input_texture);
+
+  const auto bound_fbo = gl_context->getBoundFramebuffer();
+  ScopeGuard const unbind_framebuffer = [&] { gl_context->bindFramebuffer(bound_fbo); };
+
+  gl_context->bindFramebuffer(gpu_data.fbo_.get());
+  gl_context->clearAttachmentsToZero();
+
+  ScopeGuard const reset_pipeline = [&] { gl_context->unbindPipeline(); };
+  gl_context->bindPipeline(*gpu_data.pipeline_);
+  gl_context->drawFullscreenQuad();
+}
+
+}  // namespace QueryRenderer

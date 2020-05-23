@@ -32,17 +32,6 @@ class QueryRenderSMAAPass : boost::noncopyable {
                gfx::Framebuffer* output_fbo,
                const bool clear_output_fbo = true);
 
-  //
-  // Separate multisample pass support
-  //
-  const std::vector<gfx::resource_ptr<gfx::Texture2d>>& getSeparateMultisampleTextures(
-      GpuId gpu_id) const;
-
-  void runSeparateMultisamplePass(uint32_t viewport_width,
-                                  uint32_t viewport_height,
-                                  const gfx::DeviceContext& device_ctx,
-                                  gfx::Framebuffer* input_fbo);
-
  private:
   class GpuData {
    public:
@@ -74,13 +63,6 @@ class QueryRenderSMAAPass : boost::noncopyable {
     gfx::resource_ptr<gfx::Pipeline> neighborhood_blend_first_pipeline_;
     gfx::resource_ptr<gfx::Pipeline> neighborhood_blend_other_pipeline_;
 
-    // Separate multi-sample support
-    gfx::MaterialUqPtr separate_multisample_material_;
-    gfx::resource_ptr<gfx::Framebuffer> separate_multisample_fbo_;
-    gfx::AttachmentManager separate_multisample_attachment_mgr_;
-    std::vector<gfx::resource_ptr<gfx::Texture2d>> separate_multisample_textures_;
-    gfx::resource_ptr<gfx::Pipeline> separate_multisample_pipeline_;
-
     friend class QueryRenderSMAAPass;
   };
 
@@ -100,7 +82,6 @@ class QueryRenderSMAAPass : boost::noncopyable {
   gfx::PipelineDescriptorUqPtr blending_weight_pipeline_descriptor_;
   gfx::PipelineDescriptorUqPtr neighborhood_blend_first_pipeline_descriptor_;
   gfx::PipelineDescriptorUqPtr neighborhood_blend_other_pipeline_descriptor_;
-  gfx::PipelineDescriptorUqPtr separate_multisample_pipeline_descriptor_;
 
   // Initialize the gpu data map and build the material resources
   void initBaseResources();

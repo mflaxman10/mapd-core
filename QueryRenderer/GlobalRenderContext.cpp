@@ -11,6 +11,7 @@
 #include "QueryRenderer/Rendering/DistributedRenderBufferCompositor.h"
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
+#include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
 #include "Shared/scope.h"
 
 #ifdef HAVE_CUDA
@@ -220,6 +221,10 @@ void GlobalRenderContext::initCachesAndResources() {
       QueryRenderSMAAPass::SMAAQualityPreset::kHigh,
       QueryRenderSMAAPass::SMAAEdgeDetectionType::kLuma);
 
+  if (num_samples_ > 1) {
+    separate_multisamples_pass_ = std::make_unique<SeparateMultiSamplesPass>(*this);
+  }
+
   // Initialize the multi-gpu compositor
   if (device_group.size() > 1) {
     multi_gpu_compositor_ = std::make_unique<QueryRenderCompositor>(*this, cuda_mgr);
@@ -281,6 +286,10 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
     }
     // Update antialiasing passes
     smaa_pass_->prepareRenderTargets(render_target_width_, render_target_height_);
+    if (separate_multisamples_pass_ != nullptr) {
+      separate_multisamples_pass_->prepareRenderTargets(render_target_width_,
+                                                        render_target_height_);
+    }
   }
 
   // Update the multi-gpu and distributed compositors
@@ -302,6 +311,7 @@ void GlobalRenderContext::clearGpuMemory() {
   }
   multi_gpu_compositor_ = nullptr;
   smaa_pass_ = nullptr;
+  separate_multisamples_pass_ = nullptr;
   gpu_data_map_.clear();
   render_target_width_ = 0;
   render_target_height_ = 0;
@@ -309,6 +319,7 @@ void GlobalRenderContext::clearGpuMemory() {
   // Clear hit-test cache
   query_result_cache_->clear();
 }
+
 void GlobalRenderContext::clearCpuMemory() {
   query_result_cache_->clear();
 }

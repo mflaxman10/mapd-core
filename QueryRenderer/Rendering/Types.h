@@ -39,6 +39,9 @@ using QueryRenderCompositorUqPtr = std::unique_ptr<QueryRenderCompositor>;
 class QueryRenderSMAAPass;
 using QueryRenderSMAAPassUqPtr = std::unique_ptr<QueryRenderSMAAPass>;
 
+class SeparateMultiSamplesPass;
+using SeparateMultiSamplesPassUqPtr = std::unique_ptr<SeparateMultiSamplesPass>;
+
 class DistributedRenderBufferCompositor;
 using DistributedRenderBufferCompositorUqPtr =
     std::unique_ptr<DistributedRenderBufferCompositor>;

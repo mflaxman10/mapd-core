@@ -23,13 +23,13 @@ class GLResourceManager : public ResourceManager {
                              const ShaderManager& shader_mgr);
   ~GLResourceManager() final;
 
-  resource_ptr<Shader> createShader(const std::string& resource_tracking_string,
+  resource_ptr<Shader> createShader(std::string_view resource_tracking_string,
                                     ShaderManager::BuilderShPtrVector& builders) final;
 
   resource_ptr<Shader> cloneShaderFrom(const Shader* src_shader) final;
 
   resource_ptr<Texture2d> createTexture2d(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       uint32_t width,
       uint32_t height,
       PixelFormat pixel_format,
@@ -38,7 +38,7 @@ class GLResourceManager : public ResourceManager {
       const void* pixel_data = nullptr) final;
 
   resource_ptr<Texture2dArray> createTexture2dArray(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       uint32_t width,
       uint32_t height,
       uint32_t depth,
@@ -46,32 +46,30 @@ class GLResourceManager : public ResourceManager {
       uint32_t num_samples = 1,
       TextureSamplerState sampler_state = TextureSamplerState()) final;
 
-  resource_ptr<ImageView> createImageView(const std::string& resource_tracking_string,
+  resource_ptr<ImageView> createImageView(std::string_view resource_tracking_string,
                                           const Texture2d& image,
                                           ImageAspect image_aspect) final;
 
-  resource_ptr<ImageView> createImageView(const std::string& resource_tracking_string,
+  resource_ptr<ImageView> createImageView(std::string_view resource_tracking_string,
                                           const Texture2dArray& image_array,
                                           ImageAspect image_aspect) final;
 
-  resource_ptr<ImageSampler> createImageSampler(
-      const std::string& resource_tracking_string,
-      const Texture2d& image) final;
+  resource_ptr<ImageSampler> createImageSampler(std::string_view resource_tracking_string,
+                                                const Texture2d& image) final;
 
-  resource_ptr<ImageSampler> createImageSampler(
-      const std::string& resource_tracking_string,
-      const Texture2dArray& image_array) final;
+  resource_ptr<ImageSampler> createImageSampler(std::string_view resource_tracking_string,
+                                                const Texture2dArray& image_array) final;
 
-  resource_ptr<Framebuffer> createFramebuffer(const std::string& resource_tracking_string,
+  resource_ptr<Framebuffer> createFramebuffer(std::string_view resource_tracking_string,
                                               AttachmentManager& attachment_mgr) final;
 
   resource_ptr<GLVertexArray> createVertexArray(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       const Material& material,
       const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
       IndexBuffer* ibo = nullptr);  // GL ONLY!
   resource_ptr<GLVertexArray> createInstancingVertexArray(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       const Material& material,
       const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
       const VboLayoutAttrToShaderAttrMap& instances_attr_map,
@@ -81,18 +79,18 @@ class GLResourceManager : public ResourceManager {
   void destroyFramebuffer(resource_ptr<Framebuffer> framebuffer) final;
   void destroyVertexArray(resource_ptr<GLVertexArray> vao);  // GL ONLY!
 
-  resource_ptr<Buffer> createBaseBuffer(const std::string& resource_tracking_string,
+  resource_ptr<Buffer> createBaseBuffer(std::string_view resource_tracking_string,
                                         BufferType buffer_type,
                                         BufferAccessType access_type,
                                         BufferAccessFreq access_freq) final;
-  resource_ptr<Buffer> createBaseBuffer(const std::string& resource_tracking_string,
+  resource_ptr<Buffer> createBaseBuffer(std::string_view resource_tracking_string,
                                         BufferType buffer_type,
                                         uint64_t num_bytes,
                                         BufferAccessType access_type,
                                         BufferAccessFreq access_freq) final;
 
   resource_ptr<Pipeline> createPipeline(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       const PipelineDescriptor* pipeline_descriptor,
       const Material* material,
       const PrimitiveAssembly* primitive_assembly,
@@ -101,18 +99,18 @@ class GLResourceManager : public ResourceManager {
 
   // pipeline component factories
   PrimitiveAssemblyUqPtr createPrimitiveAssembly(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       const Material& material,
       const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
       IndexBuffer* ibo = nullptr) const final;
   PrimitiveAssemblyUqPtr createPrimitiveAssembly(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       const Material& material,
       const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
       const VboLayoutAttrToShaderAttrMap& instances_attr_map,
       const uint32_t num_instances_per_attr = 1,
       IndexBuffer* instanced_ibo = nullptr) const final;
-  MaterialUqPtr createMaterial(const std::string& resource_tracking_string,
+  MaterialUqPtr createMaterial(std::string_view resource_tracking_string,
                                ShaderManager::BuilderShPtrVector& builders) const final;
   MaterialUqPtr cloneMaterial(const Material& material_to_clone) const final;
 

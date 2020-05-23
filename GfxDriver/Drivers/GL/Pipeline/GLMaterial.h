@@ -11,7 +11,7 @@ namespace GL {
 class GLMaterial : public Material {
  public:
   explicit GLMaterial(const DeviceContext& device_ctx,
-                      const std::string& resource_tracking_string,
+                      std::string_view resource_tracking_string,
                       ShaderManager::BuilderShPtrVector& builders)
       : Material(device_ctx, resource_tracking_string, builders) {}
   explicit GLMaterial(const DeviceContext& device_ctx, const Material& material_to_clone)

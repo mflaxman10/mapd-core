@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "GfxDriver/Pipeline/Types.h"
@@ -29,7 +30,7 @@ class ResourceManager {
   // shaders
   //
   virtual resource_ptr<Shader> createShader(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       ShaderManager::BuilderShPtrVector& builders) = 0;
 
   virtual resource_ptr<Shader> cloneShaderFrom(const Shader* src_shader) = 0;
@@ -41,7 +42,7 @@ class ResourceManager {
   //
 
   virtual resource_ptr<Texture2d> createTexture2d(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       uint32_t width,
       uint32_t height,
       PixelFormat pixel_format,
@@ -50,7 +51,7 @@ class ResourceManager {
       const void* pixel_data = nullptr) = 0;
 
   virtual resource_ptr<Texture2dArray> createTexture2dArray(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       uint32_t width,
       uint32_t height,
       uint32_t depth,
@@ -70,23 +71,23 @@ class ResourceManager {
   //
 
   virtual resource_ptr<ImageView> createImageView(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       const Texture2d& image,
       ImageAspect image_aspect) = 0;
 
   virtual resource_ptr<ImageView> createImageView(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       const Texture2dArray& image_array,
       ImageAspect image_aspect) = 0;
 
   virtual void destroyImageView(resource_ptr<ImageView> image_view);
 
   virtual resource_ptr<ImageSampler> createImageSampler(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       const Texture2d& image) = 0;
 
   virtual resource_ptr<ImageSampler> createImageSampler(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       const Texture2dArray& image_array) = 0;
 
   virtual void destroyImageSampler(resource_ptr<ImageSampler> image_sampler);
@@ -96,7 +97,7 @@ class ResourceManager {
   //
 
   virtual resource_ptr<Framebuffer> createFramebuffer(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       AttachmentManager& attachment_mgr) = 0;
 
   virtual void destroyFramebuffer(resource_ptr<Framebuffer> framebuffer) = 0;
@@ -107,63 +108,63 @@ class ResourceManager {
 
   resource_ptr<BufferWrapper> createBuffer(
       BufferType buffer_type,
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kDynamic);
 
   resource_ptr<BufferWrapper> createBuffer(
       BufferType buffer_type,
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       uint64_t num_bytes,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kDynamic);
 
   resource_ptr<BufferWrapper> createIndexBuffer(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       IndexBufferDataType data_type = IndexBufferDataType::kUnsignedInt,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
 
   resource_ptr<BufferWrapper> createIndexBuffer(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       uint64_t num_bytes,
       IndexBufferDataType data_type = IndexBufferDataType::kUnsignedInt,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
 
   resource_ptr<BufferWrapper> createIndexBuffer(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       const std::vector<uint16_t>& items,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
 
   resource_ptr<BufferWrapper> createIndexBuffer(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       const std::vector<uint32_t>& items,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
 
   resource_ptr<BufferWrapper> createIndirectDrawVertexBuffer(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       const std::vector<IndirectDrawVertexData>& items,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
 
   resource_ptr<BufferWrapper> createIndirectDrawIndexBuffer(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       const std::vector<IndirectDrawIndexData>& items,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
 
   resource_ptr<BufferWrapper> createPixelBuffer(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       uint32_t width,
       uint32_t height,
       PixelFormat pixel_format,
       BufferAccessFreq access_freq = BufferAccessFreq::kDynamic);
 
   resource_ptr<BufferWrapper> createPixelBuffer(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       uint32_t width,
       uint32_t height,
       PixelFormat pixel_format,
@@ -178,7 +179,7 @@ class ResourceManager {
   //
 
   virtual resource_ptr<Pipeline> createPipeline(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       const PipelineDescriptor* pipeline_descriptor,
       const Material* material,
       const PrimitiveAssembly* primitive_assembly = nullptr,
@@ -192,13 +193,13 @@ class ResourceManager {
   //
 
   virtual PrimitiveAssemblyUqPtr createPrimitiveAssembly(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       const Material& material,
       const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
       IndexBuffer* ibo = nullptr) const = 0;
 
   virtual PrimitiveAssemblyUqPtr createPrimitiveAssembly(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       const Material& material,
       const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
       const VboLayoutAttrToShaderAttrMap& instances_attr_map,
@@ -206,7 +207,7 @@ class ResourceManager {
       IndexBuffer* instanced_ibo = nullptr) const = 0;
 
   virtual MaterialUqPtr createMaterial(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       ShaderManager::BuilderShPtrVector& builders) const = 0;
 
   virtual MaterialUqPtr cloneMaterial(const Material& material_to_clone) const = 0;
@@ -237,20 +238,20 @@ class ResourceManager {
 
  protected:
   Resource* addResource(ResourceUqPtr&& resource,
-                        const std::string& resource_tracking_string);
+                        std::string_view resource_tracking_string);
 
   void removeResource(Resource* resource, ResourceType resourceType);
 
   void cleanupResources();
 
   virtual resource_ptr<Buffer> createBaseBuffer(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       BufferType buffer_type,
       BufferAccessType access_type = BufferAccessType::kHostVisible,
       BufferAccessFreq access_freq = BufferAccessFreq::kStatic) = 0;
 
   virtual resource_ptr<Buffer> createBaseBuffer(
-      const std::string& resource_tracking_string,
+      std::string_view resource_tracking_string,
       BufferType buffer_type,
       uint64_t num_bytes,
       BufferAccessType access_type = BufferAccessType::kHostVisible,

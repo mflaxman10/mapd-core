@@ -23,8 +23,7 @@ ShaderRedecorator::~ShaderRedecorator() {
   clear();
 }
 
-void ShaderRedecorator::initialize(bool use_vulkan_rules,
-                                   const std::string& shader_name) {
+void ShaderRedecorator::initialize(bool use_vulkan_rules, std::string_view shader_name) {
   clear();
   use_vulkan_rules_ = use_vulkan_rules;
   shader_name_ = shader_name;

@@ -8,7 +8,7 @@
 namespace gfx {
 
 Material::Material(const DeviceContext& device_ctx,
-                   const std::string& resource_tracking_string,
+                   std::string_view resource_tracking_string,
                    ShaderManager::BuilderShPtrVector& builders)
     : device_ctx_(device_ctx) {
   auto& rsrc_mgr = device_ctx_.getResourceManager();
@@ -29,14 +29,14 @@ Material::~Material() {
 }
 
 void Material::createLocalUniformBuffersForShader(
-    const std::string& resource_tracking_string) {
+    std::string_view resource_tracking_string) {
   auto& rsrc_mgr = device_ctx_.getResourceManager();
   auto const& lubci = shader_->getLocalUniformBufferCreationInfo();
   for (auto const& lub : lubci) {
     auto const& binding = lub.first;
     auto const& num_bytes = lub.second;
     auto buffer_resource_tracking_string =
-        resource_tracking_string + " UBO(" + std::to_string(binding) + ")";
+        std::string(resource_tracking_string) + " UBO(" + std::to_string(binding) + ")";
     local_uniform_buffers_[binding] = rsrc_mgr.createBuffer(
         BufferType::kUniformBuffer, buffer_resource_tracking_string, num_bytes);
   }

@@ -15,7 +15,7 @@ VulkanResourceManager::VulkanResourceManager(const DeviceContext& device_ctx,
     : ResourceManager(device_ctx, shader_mgr) {}
 
 resource_ptr<Buffer> VulkanResourceManager::createBaseBuffer(
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     BufferType buffer_type,
     BufferAccessType access_type,
     BufferAccessFreq access_freq) {
@@ -25,7 +25,7 @@ resource_ptr<Buffer> VulkanResourceManager::createBaseBuffer(
 }
 
 resource_ptr<Buffer> VulkanResourceManager::createBaseBuffer(
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     BufferType buffer_type,
     uint64_t num_bytes,
     BufferAccessType access_type,
@@ -36,7 +36,7 @@ resource_ptr<Buffer> VulkanResourceManager::createBaseBuffer(
 }
 
 resource_ptr<Texture2d> VulkanResourceManager::createTexture2d(
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     uint32_t width,
     uint32_t height,
     PixelFormat pixel_format,
@@ -55,7 +55,7 @@ resource_ptr<Texture2d> VulkanResourceManager::createTexture2d(
 }
 
 resource_ptr<Texture2dArray> VulkanResourceManager::createTexture2dArray(
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     uint32_t width,
     uint32_t height,
     uint32_t depth,
@@ -74,7 +74,7 @@ resource_ptr<Texture2dArray> VulkanResourceManager::createTexture2dArray(
 }
 
 resource_ptr<ImageView> VulkanResourceManager::createImageView(
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     const Texture2d& image,
     ImageAspect image_aspect) {
   auto r(std::make_unique<VulkanImageView>(image, image_aspect));
@@ -83,7 +83,7 @@ resource_ptr<ImageView> VulkanResourceManager::createImageView(
 }
 
 resource_ptr<ImageView> VulkanResourceManager::createImageView(
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     const Texture2dArray& image_array,
     ImageAspect image_aspect) {
   auto r(std::make_unique<VulkanImageView>(image_array, image_aspect));
@@ -92,7 +92,7 @@ resource_ptr<ImageView> VulkanResourceManager::createImageView(
 }
 
 resource_ptr<ImageSampler> VulkanResourceManager::createImageSampler(
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     const Texture2d& image) {
   auto r(std::make_unique<VulkanImageSampler>(image));
   return make_resource_ptr<ImageSampler>(
@@ -100,7 +100,7 @@ resource_ptr<ImageSampler> VulkanResourceManager::createImageSampler(
 }
 
 resource_ptr<ImageSampler> VulkanResourceManager::createImageSampler(
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     const Texture2dArray& image_array) {
   auto r(std::make_unique<VulkanImageSampler>(image_array));
   return make_resource_ptr<ImageSampler>(
@@ -108,7 +108,7 @@ resource_ptr<ImageSampler> VulkanResourceManager::createImageSampler(
 }
 
 PrimitiveAssemblyUqPtr VulkanResourceManager::createPrimitiveAssembly(
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
     IndexBuffer* ibo) const {
@@ -120,7 +120,7 @@ PrimitiveAssemblyUqPtr VulkanResourceManager::createPrimitiveAssembly(
 }
 
 PrimitiveAssemblyUqPtr VulkanResourceManager::createPrimitiveAssembly(
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
     const VboLayoutAttrToShaderAttrMap& instances_attr_map,

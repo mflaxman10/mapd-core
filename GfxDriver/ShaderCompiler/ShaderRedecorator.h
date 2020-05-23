@@ -11,7 +11,7 @@ class ShaderRedecorator {
   ShaderRedecorator();
   ~ShaderRedecorator();
 
-  void initialize(bool use_vulkan_rules, const std::string& shader_name);
+  void initialize(bool use_vulkan_rules, std::string_view shader_name);
   void clear();
 
   // public for use by DefaultIoMapResolver

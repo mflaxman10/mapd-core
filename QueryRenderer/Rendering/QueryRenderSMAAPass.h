@@ -20,7 +20,7 @@ class QueryRenderSMAAPass : boost::noncopyable {
   QueryRenderSMAAPass(
       const GlobalRenderContext& global_ctx,
       SMAAQualityPreset quality_preset = SMAAQualityPreset::kHigh,
-      SMAAEdgeDetectionType edge_detect_yype = SMAAEdgeDetectionType::kColor);
+      SMAAEdgeDetectionType edge_detect_type = SMAAEdgeDetectionType::kColor);
   ~QueryRenderSMAAPass();
 
   void prepareRenderTargets(uint32_t width, uint32_t height);

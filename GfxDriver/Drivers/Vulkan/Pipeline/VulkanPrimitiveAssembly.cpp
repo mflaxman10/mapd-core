@@ -105,7 +105,7 @@ VkFormat attr_type_to_vk_format(BaseTypeGLSL* attr_type) {
 
 VulkanPrimitiveAssembly::VulkanPrimitiveAssembly(
     const DeviceContext& device_ctx,
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
     IndexBuffer* ibo)
@@ -124,7 +124,7 @@ VulkanPrimitiveAssembly::VulkanPrimitiveAssembly(
 
 VulkanPrimitiveAssembly::VulkanPrimitiveAssembly(
     const DeviceContext& device_ctx,
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
     const VboLayoutAttrToShaderAttrMap& instances_attr_map,

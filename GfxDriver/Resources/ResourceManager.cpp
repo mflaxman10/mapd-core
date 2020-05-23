@@ -23,7 +23,7 @@ namespace gfx {
 
 resource_ptr<BufferWrapper> ResourceManager::createBuffer(
     BufferType buffer_type,
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     BufferAccessType access_type,
     BufferAccessFreq access_freq) {
   auto buffer =
@@ -58,7 +58,7 @@ resource_ptr<BufferWrapper> ResourceManager::createBuffer(
 
 resource_ptr<BufferWrapper> ResourceManager::createBuffer(
     BufferType buffer_type,
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     uint64_t num_bytes,
     BufferAccessType access_type,
     BufferAccessFreq access_freq) {
@@ -93,7 +93,7 @@ resource_ptr<BufferWrapper> ResourceManager::createBuffer(
 }
 
 resource_ptr<BufferWrapper> ResourceManager::createIndexBuffer(
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     IndexBufferDataType data_type,
     BufferAccessType access_type,
     BufferAccessFreq access_freq) {
@@ -106,7 +106,7 @@ resource_ptr<BufferWrapper> ResourceManager::createIndexBuffer(
 }
 
 resource_ptr<BufferWrapper> ResourceManager::createIndexBuffer(
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     uint64_t num_bytes,
     IndexBufferDataType data_type,
     BufferAccessType access_type,
@@ -123,7 +123,7 @@ resource_ptr<BufferWrapper> ResourceManager::createIndexBuffer(
 }
 
 resource_ptr<BufferWrapper> ResourceManager::createIndexBuffer(
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     const std::vector<uint16_t>& items,
     BufferAccessType access_type,
     BufferAccessFreq access_freq) {
@@ -136,7 +136,7 @@ resource_ptr<BufferWrapper> ResourceManager::createIndexBuffer(
 }
 
 resource_ptr<BufferWrapper> ResourceManager::createIndexBuffer(
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     const std::vector<uint32_t>& items,
     BufferAccessType access_type,
     BufferAccessFreq access_freq) {
@@ -149,7 +149,7 @@ resource_ptr<BufferWrapper> ResourceManager::createIndexBuffer(
 }
 
 resource_ptr<BufferWrapper> ResourceManager::createIndirectDrawVertexBuffer(
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     const std::vector<IndirectDrawVertexData>& items,
     BufferAccessType access_type,
     BufferAccessFreq access_freq) {
@@ -164,7 +164,7 @@ resource_ptr<BufferWrapper> ResourceManager::createIndirectDrawVertexBuffer(
 }
 
 resource_ptr<BufferWrapper> ResourceManager::createIndirectDrawIndexBuffer(
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     const std::vector<IndirectDrawIndexData>& items,
     BufferAccessType access_type,
     BufferAccessFreq access_freq) {
@@ -179,7 +179,7 @@ resource_ptr<BufferWrapper> ResourceManager::createIndirectDrawIndexBuffer(
 }
 
 resource_ptr<BufferWrapper> ResourceManager::createPixelBuffer(
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     uint32_t width,
     uint32_t height,
     PixelFormat pixel_format,
@@ -195,7 +195,7 @@ resource_ptr<BufferWrapper> ResourceManager::createPixelBuffer(
 }
 
 resource_ptr<BufferWrapper> ResourceManager::createPixelBuffer(
-    const std::string& resource_tracking_string,
+    std::string_view resource_tracking_string,
     uint32_t width,
     uint32_t height,
     PixelFormat pixel_format,
@@ -317,7 +317,7 @@ const ResourceManager::Stats ResourceManager::getStats() const {
 }
 
 Resource* ResourceManager::addResource(ResourceUqPtr&& resource,
-                                       const std::string& resource_tracking_string) {
+                                       std::string_view resource_tracking_string) {
 #if DEBUG_LOG_RESOURCE_ADD_REMOVE
   LOG(INFO) << "ResourceManager " << device_ctx_.getGpuId() << " creating "
             << to_string(resource->getResourceType()) << " resource for "
@@ -347,7 +347,7 @@ Resource* ResourceManager::addResource(ResourceUqPtr&& resource,
   resources_[rsrc_id]->_setTrackingData(
       {resource_tracking_string, getCurrentStackTrace()});
 #else
-  resources_[rsrc_id]->setTrackingData({resource_tracking_string, ""});
+  resources_[rsrc_id]->setTrackingData({std::string(resource_tracking_string), ""});
 #endif
   return raw_resource;
 }

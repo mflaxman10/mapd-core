@@ -1,12 +1,10 @@
-#ifndef _QUERYRENDERER_RESOURCE_TRACKING_H_
-#define _QUERYRENDERER_RESOURCE_TRACKING_H_
+#pragma once
 
 #include <string>
+#include <string_view>
 
 namespace QueryRenderer {
 
-std::string ResourceTrackingString(const std::string& resourceCreator,
+std::string ResourceTrackingString(std::string_view resourceCreator,
                                    const int resourceIndex = -1);
 }
-
-#endif  // _QUERYRENDERER_RESOURCE_TRACKING_H_

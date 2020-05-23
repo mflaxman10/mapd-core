@@ -121,7 +121,7 @@ GLShader::CompileResult GLShader::compileShader(ShaderManager::Builder& builder)
   return {compiled, error_string};
 }
 
-void GLShader::initResource(const std::string& resource_tracking_string,
+void GLShader::initResource(std::string_view resource_tracking_string,
                             const ShaderManager::BuilderShPtrVector& builders) {
   shader_redecorator_.initialize(false /* OpenGL */, resource_tracking_string);
 

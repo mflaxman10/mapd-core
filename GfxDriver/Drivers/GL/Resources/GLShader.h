@@ -68,7 +68,7 @@ class GLShader : public Shader {
   // Create / destroy GLShader
   CompileResult compileShader(ShaderManager::Builder& builder);
   CompileResult linkProgram(const gl::GLuint program_id);
-  void initResource(const std::string& resource_tracking_string,
+  void initResource(std::string_view resource_tracking_string,
                     const ShaderManager::BuilderShPtrVector& builders);
   void cloneTo(GLShader& dest) const;
   void cleanupResourceBase() final;

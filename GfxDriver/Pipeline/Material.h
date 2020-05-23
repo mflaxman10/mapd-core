@@ -12,7 +12,7 @@ namespace gfx {
 class Material {
  public:
   explicit Material(const DeviceContext& device_ctx,
-                    const std::string& resource_tracking_string,
+                    std::string_view resource_tracking_string,
                     ShaderManager::BuilderShPtrVector& builders);
   explicit Material(const DeviceContext& device_ctx, const Material& material_to_clone);
   Material() = delete;
@@ -91,7 +91,7 @@ class Material {
                                 uint32_t attr_size,
                                 uint32_t vector_index = 0);
 
-  void createLocalUniformBuffersForShader(const std::string& resource_tracking_string);
+  void createLocalUniformBuffersForShader(std::string_view resource_tracking_string);
 };
 
 // specialization declaration of setUniformAttribute<float, 6>

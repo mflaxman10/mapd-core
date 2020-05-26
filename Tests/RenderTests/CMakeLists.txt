@@ -32,6 +32,10 @@ add_custom_target(render_sanity_tests
     COMMAND env ${CMAKE_CTEST_COMMAND} --verbose --label-regex render_sanity
     DEPENDS ${RENDER_SANITY_TESTS})
 
+if (ENABLE_TESTS)
+  add_dependencies(sanity_tests render_sanity_tests)
+endif()
+
 add_custom_target(shader_compiler_tests
     COMMAND ${CMAKE_CTEST_COMMAND} --verbose --tests-regex "\"(ShaderCompilerTest)\""
     DEPENDS ShaderCompilerTest)

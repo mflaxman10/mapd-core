@@ -98,12 +98,14 @@ void GLTextureTransferContext::destroyCudaResources() {
 
 void GLTextureTransferContext::registerSourceDevice(
     RootPerGpuData& gpu_data,
-    std::vector<gfx::Texture2d*>&& textures) {
+    std::vector<gfx::Texture2d*>&& textures,
+    uint32_t dest_texture_array_index) {
   auto const& device_ctx = gpu_data.getDeviceContext();
   auto gpu_id = device_ctx.getGpuId();
   auto cuda_ctx = cuda_mgr_->getDeviceContexts().at(gpu_id - start_gpu_id_);
   CHECK(cuda_ctx);
-  auto result = source_gpu_data_.try_emplace(gpu_id, device_ctx, cuda_ctx, gpu_id);
+  auto result = source_gpu_data_.try_emplace(
+      gpu_id, device_ctx, cuda_ctx, gpu_id, dest_texture_array_index);
   CHECK(result.second) << "Failed to register source gpu";
   result.first->second.textures = textures;
 }
@@ -121,8 +123,7 @@ void GLTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id) {
   auto num_textures = src_gpu_data.textures.size();
   CHECK_LE(num_textures, dest_texture_arrays_.size());
 
-  // zero based gpu index for selecting destination texture array index
-  auto gpu_index = gpu_id - start_gpu_id_;
+  auto texture_array_index = src_gpu_data.dest_texture_array_index;
 
   // Cuda array pointers for the copy
   std::vector<CUarray> dest_cuda_array_ptrs(num_textures);
@@ -146,11 +147,11 @@ void GLTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id) {
   auto dest_state_guard =
       std::make_unique<CudaStateGuard>(dest_device_ctx_, dest_cuda_ctx_);
   for (size_t i = 0; i < num_textures; ++i) {
-    CHECK_LT(gpu_index, dest_texture_arrays_[i]->getDepth());
+    CHECK_LT(texture_array_index, dest_texture_arrays_[i]->getDepth());
     dest_state_guard->mapCudaResource(dest_cuda_resources_[i]);
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
         cuGraphicsSubResourceGetMappedArray(
-            &dest_cuda_array_ptrs[i], dest_cuda_resources_[i], gpu_index, 0),
+            &dest_cuda_array_ptrs[i], dest_cuda_resources_[i], texture_array_index, 0),
         dest_gpu_id_,
         kErrAppendStr);
   }

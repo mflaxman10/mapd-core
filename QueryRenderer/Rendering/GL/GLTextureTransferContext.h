@@ -18,7 +18,9 @@ namespace QueryRenderer {
  *
  * vector index controlling which Texture2dArray to copy to is controlled by
  * the Texture2d vector index
- * Texture2dArray's array index is driven by gpu id
+ * Texture2dArray's array index is set by the client when registering
+ * a device. This enables tolerance of sparse gpu_ids in the used_gpu set, in
+ * cases where a query doesn't use a contiguous group of gpus. See BE-5089
  *
  * Implementation uses Cuda to perform the peer-to-peer copying since OpenGL
  * does not support peer-to-peer copying.
@@ -39,7 +41,8 @@ class GLTextureTransferContext {
   void setDestinationTextureArrays(std::vector<gfx::Texture2dArray*>&& texture_arrays);
 
   void registerSourceDevice(RootPerGpuData& gpu_data,
-                            std::vector<gfx::Texture2d*>&& textures);
+                            std::vector<gfx::Texture2d*>&& textures,
+                            uint32_t dest_texture_array_index);
 
   void buildCudaResources(uint32_t width, uint32_t height);
   void destroyCudaResources();
@@ -77,14 +80,19 @@ class GLTextureTransferContext {
     const gfx::DeviceContext& device_ctx;
     CUcontext cuda_ctx{nullptr};
     GpuId gpu_id{0};
+    uint32_t dest_texture_array_index{0};
     std::vector<gfx::Texture2d*> textures;
     std::vector<CUgraphicsResource> cuda_resources;
 
     SourceGpuData() = delete;
     explicit SourceGpuData(const gfx::DeviceContext& device_ctx,
                            const CUcontext cuda_ctx,
-                           GpuId gpu_id)
-        : device_ctx{device_ctx}, cuda_ctx{cuda_ctx}, gpu_id{gpu_id} {}
+                           GpuId gpu_id,
+                           uint32_t dest_texture_array_index)
+        : device_ctx{device_ctx}
+        , cuda_ctx{cuda_ctx}
+        , gpu_id{gpu_id}
+        , dest_texture_array_index{dest_texture_array_index} {}
   };
   std::map<GpuId, SourceGpuData> source_gpu_data_;
 };

@@ -190,6 +190,8 @@ void GLMultiGpuCompositor::initTransferContexts(
 
   // Register source devices and source textures
   auto& smaa_pass = global_context_.getSMAAPass();
+
+  uint32_t texture_array_index = 0;
   for (auto gpu_id : registered_gpus_) {
     auto& gpu_data = global_context_.getGpuData(gpu_id);
     if (init_rgba_context) {
@@ -198,7 +200,8 @@ void GLMultiGpuCompositor::initTransferContexts(
       for (auto const& texture : smaa_textures) {
         src_textures.push_back(texture.get());
       }
-      rgba_transfer_ctx_->registerSourceDevice(gpu_data, std::move(src_textures));
+      rgba_transfer_ctx_->registerSourceDevice(
+          gpu_data, std::move(src_textures), texture_array_index);
     }
     if (init_id_context) {
       auto* src_framebuffer = gpu_data.getAntiAliasingFramebuffer();
@@ -206,13 +209,15 @@ void GLMultiGpuCompositor::initTransferContexts(
       for (size_t i = 0; i < id_attachment_types.size(); ++i) {
         src_textures[i] = src_framebuffer->getTexture2d(id_attachment_types[i]);
       }
-      id_transfer_ctx_->registerSourceDevice(gpu_data, std::move(src_textures));
+      id_transfer_ctx_->registerSourceDevice(
+          gpu_data, std::move(src_textures), texture_array_index);
     }
     if (init_accum_context) {
       // source accumulation cuda resources are not cached, so just register
       // the source device with an empty vector
-      accum_transfer_ctx_->registerSourceDevice(gpu_data, {});
+      accum_transfer_ctx_->registerSourceDevice(gpu_data, {}, texture_array_index);
     }
+    texture_array_index++;
   }
 
   if (init_rgba_context) {

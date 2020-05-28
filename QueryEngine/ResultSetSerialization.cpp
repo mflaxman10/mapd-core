@@ -520,7 +520,7 @@ void ResultSet::serializeCountDistinctColumns(TSerializedRows& serialized_rows) 
       row_set_mem_owner_->count_distinct_bitmaps_.begin(),
       row_set_mem_owner_->count_distinct_bitmaps_.end(),
       [](const RowSetMemoryOwner::CountDistinctBitmapBuffer& count_distinct_buffer) {
-        return !count_distinct_buffer.system_allocated;
+        return !count_distinct_buffer.physical_buffer;
       });
   // find and track active CountDistinctBuffers still in the current resultset
   create_active_buffer_set(count_distinct_active_buffer_set);
@@ -529,7 +529,7 @@ void ResultSet::serializeCountDistinctColumns(TSerializedRows& serialized_rows) 
   size_t zero_block_count = 0;
   for (const auto& bitmap : row_set_mem_owner_->count_distinct_bitmaps_) {
     reviewed_bitmaps++;
-    if (bitmap_pool_buffers && bitmap.system_allocated) {
+    if (bitmap_pool_buffers && bitmap.physical_buffer) {
       continue;
     }
     // check bit map is in current active set
@@ -689,11 +689,11 @@ void ResultSet::unserializeCountDistinctColumns(const TSerializedRows& serialize
       case TCountDistinctImplType::Bitmap: {
         CHECK(!count_distinct_set.storage.bitmap.empty());
         const auto bitmap_byte_sz = count_distinct_set.storage.bitmap.size();
-        auto count_distinct_buffer = static_cast<int8_t*>(checked_malloc(bitmap_byte_sz));
+        auto count_distinct_buffer = row_set_mem_owner_->allocate(bitmap_byte_sz);
         memcpy(
             count_distinct_buffer, &count_distinct_set.storage.bitmap[0], bitmap_byte_sz);
         row_set_mem_owner_->addCountDistinctBuffer(
-            count_distinct_buffer, bitmap_byte_sz, true);
+            count_distinct_buffer, bitmap_byte_sz, /*physical_buffer=*/true);
         storage_->addCountDistinctSetPointerMapping(
             count_distinct_set.remote_ptr,
             reinterpret_cast<int64_t>(count_distinct_buffer));

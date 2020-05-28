@@ -82,8 +82,12 @@ resource_ptr<Texture2dArray> GLResourceManager::createTexture2dArray(
 
 resource_ptr<Framebuffer> GLResourceManager::createFramebuffer(
     std::string_view resource_tracking_string,
-    AttachmentManager& attachment_mgr) {
-  auto r(std::make_unique<GLFramebuffer>(device_ctx_, attachment_mgr));
+    AttachmentManager& attachment_mgr,
+    uint32_t width,
+    uint32_t height,
+    uint32_t num_samples) {
+  auto r(std::make_unique<GLFramebuffer>(
+      device_ctx_, attachment_mgr, width, height, num_samples));
   return make_resource_ptr<Framebuffer>(
       addResource(std::move(r), resource_tracking_string));
 }

@@ -1,4 +1,6 @@
-#include "AttachmentManager.h"
+#include "GfxDriver/Resources/AttachmentManager.h"
+
+#include "GfxDriver/Resources/Texture2d.h"
 
 namespace gfx {
 
@@ -26,6 +28,18 @@ void AttachmentManager::addAttachment(const Framebuffer::Attachment attachment,
 
 void AttachmentManager::removeAttachment(const Framebuffer::Attachment attachment) {
   _attachmentMap.erase(attachment);
+}
+
+void AttachmentManager::validateAttachments(uint32_t width,
+                                            uint32_t height,
+                                            uint32_t num_samples) {
+  for (auto itr = _attachmentMap.begin(); itr != _attachmentMap.end(); ++itr) {
+    auto* texture = itr->texturePtr;
+    CHECK(texture);
+    CHECK_EQ(texture->getWidth(), width);
+    CHECK_EQ(texture->getHeight(), height);
+    CHECK_EQ(texture->getNumSamples(), num_samples);
+  }
 }
 
 void AttachmentManager::enableAllAttachments() {

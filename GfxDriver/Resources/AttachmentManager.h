@@ -1,15 +1,14 @@
-#ifndef GFXDRIVER_ATTACHMENTMANAGER_H_
-#define GFXDRIVER_ATTACHMENTMANAGER_H_
+#pragma once
 
-#include <GfxDriver/Resources/Framebuffer.h>
+#include <memory>
+#include <unordered_map>
 
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/member.hpp>
 #include <boost/multi_index/random_access_index.hpp>
 #include <boost/multi_index_container.hpp>
 
-#include <memory>
-#include <unordered_map>
+#include "GfxDriver/Resources/Framebuffer.h"
 
 namespace gfx {
 
@@ -29,6 +28,8 @@ class AttachmentManager {
   void removeAttachment(const Framebuffer::Attachment attachment);
 
   static bool isColorAttachment(const Framebuffer::Attachment attachment);
+
+  void validateAttachments(uint32_t width, uint32_t height, uint32_t num_samples);
 
   void enableAllAttachments();
   void disableAllAttachments();
@@ -81,5 +82,3 @@ class AttachmentManager {
 };
 
 }  // namespace gfx
-
-#endif  // GFXDRIVER_ATTACHMENTMANAGER_H_

@@ -61,7 +61,10 @@ class GLResourceManager : public ResourceManager {
                                                 const Texture2dArray& image_array) final;
 
   resource_ptr<Framebuffer> createFramebuffer(std::string_view resource_tracking_string,
-                                              AttachmentManager& attachment_mgr) final;
+                                              AttachmentManager& attachment_mgr,
+                                              uint32_t width,
+                                              uint32_t height,
+                                              uint32_t num_samples) final;
 
   resource_ptr<GLVertexArray> createVertexArray(
       std::string_view resource_tracking_string,

@@ -55,7 +55,8 @@ void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
             static_cast<int>(gfx::Framebuffer::Attachment::kColor0) + i);
         attachment_mgr_.addAttachment(attachment, textures_.back().get());
       }
-      fbo_ = resource_mgr.createFramebuffer(resource_tracking_name, attachment_mgr_);
+      fbo_ = resource_mgr.createFramebuffer(
+          resource_tracking_name, attachment_mgr_, width, height, 1);
     } else {
       fbo_->resize(width, height);
     }

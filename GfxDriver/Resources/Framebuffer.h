@@ -9,6 +9,8 @@
 
 namespace gfx {
 
+class AttachmentManager;
+
 class Framebuffer : public Resource {
  public:
   enum class Attachment : uint8_t {
@@ -24,13 +26,17 @@ class Framebuffer : public Resource {
 
   using AttachmentVector = std::vector<Attachment>;
 
-  explicit Framebuffer(const DeviceContext& device_ctx);
+  explicit Framebuffer(const DeviceContext& device_ctx,
+                       AttachmentManager& attachment_mgr,
+                       uint32_t width,
+                       uint32_t height,
+                       uint32_t num_samples);
   ~Framebuffer() override;
   Framebuffer() = delete;
 
-  virtual uint32_t getWidth() const = 0;
-  virtual uint32_t getHeight() const = 0;
-  virtual uint32_t getNumSamples() const = 0;
+  uint32_t getWidth() const { return width_; }
+  uint32_t getHeight() const { return height_; }
+  uint32_t getNumSamples() const { return num_samples_; }
 
   virtual void readPixels(const Attachment attachment,
                           const uint32_t start_x,
@@ -60,6 +66,7 @@ class Framebuffer : public Resource {
   virtual void activateEnabledAttachmentsForDrawing() = 0;
 
  protected:
+  AttachmentManager& attachment_mgr_;
   uint32_t width_;
   uint32_t height_;
   uint32_t num_samples_;

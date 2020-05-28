@@ -11,6 +11,7 @@
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/Resources/AttachmentManager.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "Shared/Logger.h"
 #include "Shared/scope.h"
@@ -463,8 +464,8 @@ TEST_F(FramebufferTest, CanCreateFramebuffer) {
     attachment_mgr.addAttachment(Framebuffer::Attachment::kColor0, texture.get());
 
     resource_ptr<Framebuffer> framebuffer;
-    EXPECT_NO_THROW(
-        framebuffer = resource_mgr.createFramebuffer("Test Framebuffer", attachment_mgr));
+    EXPECT_NO_THROW(framebuffer = resource_mgr.createFramebuffer(
+                        "Test Framebuffer", attachment_mgr, size, size, 1));
     EXPECT_EQ(resource_mgr.getStats().num_framebuffers,
               initial_resource_stats.num_framebuffers + 1);
     resource_mgr.destroyFramebuffer(std::move(framebuffer));

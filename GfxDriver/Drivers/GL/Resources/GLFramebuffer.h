@@ -3,7 +3,6 @@
 #include "GfxDriver/Drivers/GL/Resources/GLResource.h"
 #include "GfxDriver/Drivers/GL/Resources/Types.h"
 #include "GfxDriver/Drivers/GL/Types.h"
-#include "GfxDriver/Resources/AttachmentManager.h"
 #include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Types.h"
 
@@ -19,15 +18,14 @@ namespace GL {
 class GLFramebuffer : public Framebuffer {
  public:
   explicit GLFramebuffer(const DeviceContext& device_ctx,
-                         AttachmentManager& attachment_mgr);
+                         AttachmentManager& attachment_mgr,
+                         uint32_t width,
+                         uint32_t height,
+                         uint32_t num_samples);
   ~GLFramebuffer() override;
   GLFramebuffer() = delete;
 
   ResourceHandle getResourceHandle() const final { return fbo_; }
-
-  uint32_t getWidth() const final;
-  uint32_t getHeight() const final;
-  uint32_t getNumSamples() const final;
 
   void readPixels(const Attachment attachment,
                   const uint32_t start_x,
@@ -68,9 +66,6 @@ class GLFramebuffer : public Framebuffer {
  private:
   // framebuffer object id
   gl::GLuint fbo_;
-
-  // attachment manager
-  AttachmentManager& attachment_mgr_;
 
   void initResource() final;
   void cleanupResourceBase() final;

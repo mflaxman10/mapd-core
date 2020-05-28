@@ -68,7 +68,7 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(uint32_t width,
     edge_and_weight_attachment_mgr_.addAttachment(gfx::Framebuffer::Attachment::kColor1,
                                                   blending_weight_texture_.get());
     edge_and_weight_fbo_ = resource_mgr.createFramebuffer(
-        "SMAA Edge and Weight", edge_and_weight_attachment_mgr_);
+        "SMAA Edge and Weight", edge_and_weight_attachment_mgr_, width, height, 1);
   } else {
     edge_and_weight_fbo_->resize(width, height);
   }

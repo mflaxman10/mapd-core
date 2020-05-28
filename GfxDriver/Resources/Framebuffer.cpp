@@ -1,11 +1,22 @@
-#include <GfxDriver/RenderError.h>
+#include "GfxDriver/Resources/Framebuffer.h"
 
-#include "Framebuffer.h"
+#include "GfxDriver/RenderError.h"
+#include "GfxDriver/Resources/AttachmentManager.h"
 
 namespace gfx {
 
-Framebuffer::Framebuffer(const DeviceContext& deviceCtx)
-    : Resource(deviceCtx, ResourceType::kFramebuffer) {}
+Framebuffer::Framebuffer(const DeviceContext& device_context,
+                         AttachmentManager& attachment_mgr,
+                         uint32_t width,
+                         uint32_t height,
+                         uint32_t num_samples)
+    : Resource(device_context, ResourceType::kFramebuffer)
+    , attachment_mgr_{attachment_mgr}
+    , width_{width}
+    , height_{height}
+    , num_samples_{num_samples} {
+  attachment_mgr_.validateAttachments(width_, height_, num_samples_);
+}
 
 Framebuffer::~Framebuffer() {}
 

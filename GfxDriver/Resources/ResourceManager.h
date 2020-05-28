@@ -98,7 +98,10 @@ class ResourceManager {
 
   virtual resource_ptr<Framebuffer> createFramebuffer(
       std::string_view resource_tracking_string,
-      AttachmentManager& attachment_mgr) = 0;
+      AttachmentManager& attachment_mgr,
+      uint32_t width,
+      uint32_t height,
+      uint32_t num_samples) = 0;
 
   virtual void destroyFramebuffer(resource_ptr<Framebuffer> framebuffer) = 0;
 

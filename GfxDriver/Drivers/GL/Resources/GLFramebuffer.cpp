@@ -9,6 +9,7 @@
 #include "GfxDriver/Drivers/GL/Resources/GLTexture2d.h"
 #include "GfxDriver/Drivers/GL/Resources/Utils.h"
 #include "GfxDriver/RenderError.h"
+#include "GfxDriver/Resources/AttachmentManager.h"
 #include "GfxDriver/Resources/Buffer.h"
 
 using namespace gl;
@@ -31,8 +32,11 @@ gl::GLenum framebufferAttachmentToGLEnum(const Framebuffer::Attachment value) {
 }
 
 GLFramebuffer::GLFramebuffer(const DeviceContext& device_ctx,
-                             AttachmentManager& attachment_mgr)
-    : Framebuffer(device_ctx), fbo_(0), attachment_mgr_(attachment_mgr) {
+                             AttachmentManager& attachment_mgr,
+                             uint32_t width,
+                             uint32_t height,
+                             uint32_t num_samples)
+    : Framebuffer(device_ctx, attachment_mgr, width, height, num_samples), fbo_(0) {
   initResource();
 }
 
@@ -123,31 +127,6 @@ void GLFramebuffer::cleanupResourceBase() {
 void GLFramebuffer::makeEmpty() {
   fbo_ = 0;
   attachment_mgr_.clear();
-}
-
-uint32_t GLFramebuffer::getWidth() const {
-  // @TODO(se) this could be more elegant
-  auto const& all_attachments = attachment_mgr_.getAllAttachments();
-  if (all_attachments.size()) {
-    return attachment_mgr_.getAttachmentTexture(all_attachments[0])->getWidth();
-  }
-  return 0;
-}
-
-uint32_t GLFramebuffer::getHeight() const {
-  auto const& all_attachments = attachment_mgr_.getAllAttachments();
-  if (all_attachments.size()) {
-    return attachment_mgr_.getAttachmentTexture(all_attachments[0])->getHeight();
-  }
-  return 0;
-}
-
-uint32_t GLFramebuffer::getNumSamples() const {
-  auto const& all_attachments = attachment_mgr_.getAllAttachments();
-  if (all_attachments.size()) {
-    return attachment_mgr_.getAttachmentTexture(all_attachments[0])->getNumSamples();
-  }
-  return 0;
 }
 
 void GLFramebuffer::readPixels(const Attachment attachment,

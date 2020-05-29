@@ -26,6 +26,7 @@
 #include "QueryEngine/GroupByAndAggregate.h"
 #include "Shared/Compressor.h"
 #include "StringDictionary/StringDictionary.h"
+#include "Utils/DdlUtils.h"
 
 const std::string CommandLineOptions::nodeIds_token = {"node_id"};
 
@@ -859,7 +860,11 @@ std::stringstream sanitize_config_file(std::ifstream& in) {
   std::stringstream ss;
   std::string line;
   while (std::getline(in, line)) {
-    ss << line << "\n";
+    // Skip config file only options
+    if (!boost::starts_with(line, "allowed-import-paths") &&
+        !boost::starts_with(line, "allowed-export-paths")) {
+      ss << line << "\n";
+    }
     if (line == "[web]") {
       break;
     }
@@ -986,6 +991,16 @@ void CommandLineOptions::validate() {
   LOG(INFO) << " Maximum Idle session duration " << idle_session_duration;
 
   LOG(INFO) << " Maximum active session duration " << max_session_duration;
+
+  ddl_utils::FilePathWhitelist::initializeFromConfigFile(system_parameters.config_file);
+
+  ddl_utils::FilePathBlacklist::addToBlacklist(base_path + "/mapd_catalogs");
+  ddl_utils::FilePathBlacklist::addToBlacklist(base_path + "/mapd_data");
+  ddl_utils::FilePathBlacklist::addToBlacklist(base_path + "/mapd_log");
+  if (!license_path.empty()) {
+    ddl_utils::FilePathBlacklist::addToBlacklist(license_path);
+  }
+  // TODO: add encryption cert path
 }
 
 boost::optional<int> CommandLineOptions::parse_command_line(
@@ -1023,7 +1038,8 @@ boost::optional<int> CommandLineOptions::parse_command_line(
     if (!trim_and_check_file_exists(authMetadata.ca_file_name, "ca file name")) {
       return 1;
     }
-    if (!trim_and_check_file_exists(system_parameters.ssl_trust_store, "ssl trust store")) {
+    if (!trim_and_check_file_exists(system_parameters.ssl_trust_store,
+                                    "ssl trust store")) {
       return 1;
     }
     if (!trim_and_check_file_exists(system_parameters.ssl_keystore, "ssl key store")) {
@@ -1188,7 +1204,8 @@ boost::optional<int> CommandLineOptions::parse_command_line(
   boost::algorithm::trim_if(system_parameters.ha_brokers, boost::is_any_of("\"'"));
   boost::algorithm::trim_if(system_parameters.ha_group_id, boost::is_any_of("\"'"));
   boost::algorithm::trim_if(system_parameters.ha_shared_data, boost::is_any_of("\"'"));
-  boost::algorithm::trim_if(system_parameters.ha_unique_server_id, boost::is_any_of("\"'"));
+  boost::algorithm::trim_if(system_parameters.ha_unique_server_id,
+                            boost::is_any_of("\"'"));
 
   if (!system_parameters.ha_group_id.empty()) {
     LOG(INFO) << " HA group id " << system_parameters.ha_group_id;

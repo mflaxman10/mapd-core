@@ -247,7 +247,7 @@ void HAHandler::sql_execute_gdf(TDataFrame& _return,
   db_handler_->sql_execute_gdf(_return, session, query, device_id, first_n);
 };
 
-void HAHandler::sql_validate(TTableDescriptor& _return,
+void HAHandler::sql_validate(TRowDescriptor& _return,
                              const TSessionId& session,
                              const std::string& query) {
   db_handler_->sql_validate(_return, session, query);

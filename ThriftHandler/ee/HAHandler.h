@@ -112,7 +112,7 @@ class HAHandler : public OmniSciIf {
                      const int32_t device_id) override;
   void interrupt(const TSessionId& query_session,
                  const TSessionId& interrupt_session) override;
-  void sql_validate(TTableDescriptor& _return,
+  void sql_validate(TRowDescriptor& _return,
                     const TSessionId& session,
                     const std::string& query) override;
   void get_completion_hints(std::vector<TCompletionHint>& hints,

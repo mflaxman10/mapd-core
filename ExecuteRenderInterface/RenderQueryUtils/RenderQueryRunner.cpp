@@ -51,11 +51,10 @@ RenderQueryRunner::RenderQueryRunner(
     const std::shared_ptr<const RenderSession> render_session)
     : render_handler_(render_handler)
     , render_manager_(render_manager)
-    , executor_(Executor::getExecutor(
-          render_session->getSessionInfo().getCatalog().getCurrentDB().dbId,
-          db_handler.jit_debug_ ? "/tmp" : "",
-          db_handler.jit_debug_ ? "mapdquery" : "",
-          db_handler.mapd_parameters_))
+    , executor_(Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID,
+                                      db_handler.jit_debug_ ? "/tmp" : "",
+                                      db_handler.jit_debug_ ? "mapdquery" : "",
+                                      db_handler.mapd_parameters_))
     , render_info_(std::move(render_session), {true})
     , render_query_exec_opts_({db_handler.allow_multifrag_,
                                db_handler.allow_loop_joins_,

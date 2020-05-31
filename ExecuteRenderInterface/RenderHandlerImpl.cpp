@@ -152,13 +152,6 @@ void RenderHandler::Impl::render_vega(
   };
 
   CHECK(session_info);
-  const auto& cat = session_info->getCatalog();
-  auto executor = Executor::getExecutor(cat.getCurrentDB().dbId,
-                                        db_handler_->jit_debug_ ? "/tmp" : "",
-                                        db_handler_->jit_debug_ ? "mapdquery" : "",
-                                        db_handler_->mapd_parameters_);
-  CHECK(executor);
-
   auto& leaf_aggregator = db_handler_->leaf_aggregator_;
   auto render_session =
       std::make_shared<const ::QueryRenderer::RenderSession>(session_info, widget_id);
@@ -344,9 +337,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
 
   total_time = measure<>::execution([&]() {
     auto& cat = session_info->getCatalog();
-    auto executor = Executor::getExecutor(
-        cat.getCurrentDB().dbId, "", "", db_handler_->mapd_parameters_);
-    CHECK(executor && render_manager_);
+    CHECK(render_manager_);
     auto render_session =
         std::make_shared<const ::QueryRenderer::RenderSession>(session_info, widget_id);
 

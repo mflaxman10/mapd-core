@@ -227,8 +227,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                g_enable_runtime_query_interrupt,
                                g_runtime_query_interrupt_frequency};
         const auto clock_begin = timer_start();
-        auto executor =
-            Executor::getExecutor(session_ptr->getCatalog().getCurrentDB().dbId);
+        auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
         const auto result = leaf_aggregator.execute(
             executor.get(), *session_ptr, query_ra, eo, nullptr, outer_fragment_indices);
         _return.total_time_ms = timer_stop(clock_begin);
@@ -253,7 +252,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
               ->parse_to_ra(query_state_proxy, query_str, {}, false, mapd_parameters)
               .first.plan_result;
       auto& cat = session_ptr->getCatalog();
-      auto executor = Executor::getExecutor(cat.getCurrentDB().dbId);
+      auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
       RelAlgExecutor ra_executor(executor.get(), cat, query_ra);
       auto result = ra_executor.executeRelAlgQuery(CompilationOptions::defaults(),
                                                    ExecutionOptions::defaults(),
@@ -275,8 +274,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       // TODO(adb): Use database locking to ensure atomicity across concurrent distributed
       // operations
       std::string query_session = "";
-      auto executor =
-          Executor::getExecutor(session_ptr->getCatalog().getCurrentDB().dbId).get();
+      auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID).get();
       if (g_enable_runtime_query_interrupt) {
         // a request of query execution without session id can happen, i.e., test query
         // if so, we turn back to the original way such that
@@ -627,7 +625,7 @@ int64_t MapDLeafHandler::query_get_outer_fragment_count(const TSessionId& sessio
       &session_copy, boost::null_deleter());
   auto query_state = query_state::QueryState::create(session_ptr, select_query);
 
-  auto executor = Executor::getExecutor(catalog.getCurrentDB().dbId);
+  auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
   const auto device_type = ExecutorDeviceType::CPU;
   auto calcite_mgr = catalog.getCalciteMgr();
 
@@ -723,7 +721,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
                          ExecutorType::Native,
                          outer_frags};
   RelAlgExecutionOptions ra_eo{co, eo, nullptr, 0};
-  auto executor = Executor::getExecutor(cat.getCurrentDB().dbId,
+  auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID,
                                         mapd_handler_->jit_debug_ ? "/tmp" : "",
                                         mapd_handler_->jit_debug_ ? "mapdquery" : "",
                                         mapd_handler_->mapd_parameters_);

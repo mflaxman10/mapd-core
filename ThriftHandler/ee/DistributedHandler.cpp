@@ -14,7 +14,6 @@
 #include "Distributed/ee/Cluster.h"
 #endif
 
-extern int64_t g_compression_limit_bytes;
 static std::atomic_flag execute_spin_lock_ = ATOMIC_FLAG_INIT;
 
 namespace {

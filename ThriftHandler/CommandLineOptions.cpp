@@ -1,0 +1,1227 @@
+/*
+ * Copyright 2020 OmniSci, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+
+#include <iostream>
+
+#include "CommandLineOptions.h"
+#include "Licensing/AWSMarketplace.h"
+#include "MapDRelease.h"
+#include "QueryEngine/GroupByAndAggregate.h"
+#include "Shared/Compressor.h"
+#include "StringDictionary/StringDictionary.h"
+
+const std::string CommandLineOptions::nodeIds_token = {"node_id"};
+
+extern std::string cluster_command_line_arg;
+
+bool g_enable_thrift_logs{false};
+
+unsigned connect_timeout{20000};
+unsigned recv_timeout{300000};
+unsigned send_timeout{300000};
+
+#ifdef MAPD_EDITION_EE
+namespace {
+void initialize_blosc(std::string& compressor_name) {
+  const auto compressor = BloscCompressor::getCompressor();
+
+  // The number of threads for now is arbitrary. We can micro optimize it later if
+  // needed
+  compressor->setThreads(std::thread::hardware_concurrency());
+
+  // We chosse faster compressor, accepting slightly lower compression ratio
+  // https://lz4.github.io/lz4/
+  auto rcode = compressor->setCompressor(compressor_name);
+
+  if (rcode < 0) {
+    LOG(ERROR) << "Cannot compress data using " << std::string(compressor_name)
+               << "Try to use default compressor for the session.";
+  }
+}
+}  // namespace
+#endif
+
+void CommandLineOptions::init_logging() {
+  if (verbose_logging && logger::Severity::DEBUG1 < log_options_.severity_) {
+    log_options_.severity_ = logger::Severity::DEBUG1;
+  }
+  validate_base_path();
+  log_options_.set_base_path(base_path);
+  logger::init(log_options_);
+}
+
+void CommandLineOptions::fillOptions() {
+  help_desc.add_options()("help,h", "Show available options.");
+  help_desc.add_options()(
+      "allow-cpu-retry",
+      po::value<bool>(&g_allow_cpu_retry)
+          ->default_value(g_allow_cpu_retry)
+          ->implicit_value(true),
+      R"(Allow the queries which failed on GPU to retry on CPU, even when watchdog is enabled.)");
+  help_desc.add_options()("allow-loop-joins",
+                          po::value<bool>(&allow_loop_joins)
+                              ->default_value(allow_loop_joins)
+                              ->implicit_value(true),
+                          "Enable loop joins.");
+  help_desc.add_options()("bigint-count",
+                          po::value<bool>(&g_bigint_count)
+                              ->default_value(g_bigint_count)
+                              ->implicit_value(true),
+                          "Use 64-bit count.");
+  help_desc.add_options()("calcite-max-mem",
+                          po::value<size_t>(&mapd_parameters.calcite_max_mem)
+                              ->default_value(mapd_parameters.calcite_max_mem),
+                          "Max memory available to calcite JVM.");
+  if (!dist_v5_) {
+    help_desc.add_options()("calcite-port",
+                            po::value<int>(&mapd_parameters.calcite_port)
+                                ->default_value(mapd_parameters.calcite_port),
+                            "Calcite port number.");
+  }
+  help_desc.add_options()("config",
+                          po::value<std::string>(&mapd_parameters.config_file),
+                          "Path to server configuration file.");
+  help_desc.add_options()("cpu-buffer-mem-bytes",
+                          po::value<size_t>(&mapd_parameters.cpu_buffer_mem_bytes)
+                              ->default_value(mapd_parameters.cpu_buffer_mem_bytes),
+                          "Size of memory reserved for CPU buffers, in bytes.");
+  help_desc.add_options()(
+      "cpu-only",
+      po::value<bool>(&cpu_only)->default_value(cpu_only)->implicit_value(true),
+      "Run on CPU only, even if GPUs are available.");
+  help_desc.add_options()("cuda-block-size",
+                          po::value<size_t>(&mapd_parameters.cuda_block_size)
+                              ->default_value(mapd_parameters.cuda_block_size),
+                          "Size of block to use on GPU.");
+  help_desc.add_options()("cuda-grid-size",
+                          po::value<size_t>(&mapd_parameters.cuda_grid_size)
+                              ->default_value(mapd_parameters.cuda_grid_size),
+                          "Size of grid to use on GPU.");
+  if (!dist_v5_) {
+    help_desc.add_options()(
+        "data",
+        po::value<std::string>(&base_path)->required()->default_value("data"),
+        "Directory path to OmniSci data storage (catalogs, raw data, log files, etc).");
+    positional_options.add("data", 1);
+  }
+  help_desc.add_options()("db-query-list",
+                          po::value<std::string>(&db_query_file),
+                          "Path to file containing OmniSci warmup queries.");
+  help_desc.add_options()(
+      "exit-after-warmup",
+      po::value<bool>(&exit_after_warmup)->default_value(false)->implicit_value(true),
+      "Exit after OmniSci warmup queries.");
+  help_desc.add_options()("dynamic-watchdog-time-limit",
+                          po::value<unsigned>(&dynamic_watchdog_time_limit)
+                              ->default_value(dynamic_watchdog_time_limit)
+                              ->implicit_value(10000),
+                          "Dynamic watchdog time limit, in milliseconds.");
+  help_desc.add_options()("enable-debug-timer",
+                          po::value<bool>(&g_enable_debug_timer)
+                              ->default_value(g_enable_debug_timer)
+                              ->implicit_value(true),
+                          "Enable debug timer logging.");
+  help_desc.add_options()("enable-dynamic-watchdog",
+                          po::value<bool>(&enable_dynamic_watchdog)
+                              ->default_value(enable_dynamic_watchdog)
+                              ->implicit_value(true),
+                          "Enable dynamic watchdog.");
+  help_desc.add_options()("enable-filter-push-down",
+                          po::value<bool>(&g_enable_filter_push_down)
+                              ->default_value(g_enable_filter_push_down)
+                              ->implicit_value(true),
+                          "Enable filter push down through joins.");
+  help_desc.add_options()("enable-overlaps-hashjoin",
+                          po::value<bool>(&g_enable_overlaps_hashjoin)
+                              ->default_value(g_enable_overlaps_hashjoin)
+                              ->implicit_value(true),
+                          "Enable the overlaps hash join framework allowing for range "
+                          "join (e.g. spatial overlaps) computation using a hash table.");
+  help_desc.add_options()("enable-hashjoin-many-to-many",
+                          po::value<bool>(&g_enable_hashjoin_many_to_many)
+                              ->default_value(g_enable_hashjoin_many_to_many)
+                              ->implicit_value(true),
+                          "Enable the overlaps hash join framework allowing for range "
+                          "join (e.g. spatial overlaps) computation using a hash table.");
+  help_desc.add_options()("enable-runtime-query-interrupt",
+                          po::value<bool>(&enable_runtime_query_interrupt)
+                              ->default_value(enable_runtime_query_interrupt)
+                              ->implicit_value(true),
+                          "Enable runtime query interrupt.");
+  help_desc.add_options()("runtime-query-interrupt-frequency",
+                          po::value<unsigned>(&runtime_query_interrupt_frequency)
+                              ->default_value(runtime_query_interrupt_frequency)
+                              ->implicit_value(1000),
+                          "A frequency of checking the request of runtime query "
+                          "interrupt from user (in millisecond).");
+  if (!dist_v5_) {
+    help_desc.add_options()(
+        "enable-string-dict-hash-cache",
+        po::value<bool>(&g_cache_string_hash)
+            ->default_value(g_cache_string_hash)
+            ->implicit_value(true),
+        "Cache string hash values in the string dictionary server during import.");
+  }
+  help_desc.add_options()(
+      "enable-thrift-logs",
+      po::value<bool>(&g_enable_thrift_logs)
+          ->default_value(g_enable_thrift_logs)
+          ->implicit_value(true),
+      "Enable writing messages directly from thrift to stdout/stderr.");
+  help_desc.add_options()("enable-watchdog",
+                          po::value<bool>(&enable_watchdog)
+                              ->default_value(enable_watchdog)
+                              ->implicit_value(true),
+                          "Enable watchdog.");
+  help_desc.add_options()(
+      "filter-push-down-low-frac",
+      po::value<float>(&g_filter_push_down_low_frac)
+          ->default_value(g_filter_push_down_low_frac)
+          ->implicit_value(g_filter_push_down_low_frac),
+      "Lower threshold for selectivity of filters that are pushed down.");
+  help_desc.add_options()(
+      "filter-push-down-high-frac",
+      po::value<float>(&g_filter_push_down_high_frac)
+          ->default_value(g_filter_push_down_high_frac)
+          ->implicit_value(g_filter_push_down_high_frac),
+      "Higher threshold for selectivity of filters that are pushed down.");
+  help_desc.add_options()("filter-push-down-passing-row-ubound",
+                          po::value<size_t>(&g_filter_push_down_passing_row_ubound)
+                              ->default_value(g_filter_push_down_passing_row_ubound)
+                              ->implicit_value(g_filter_push_down_passing_row_ubound),
+                          "Upperbound on the number of rows that should pass the filter "
+                          "if the selectivity is less than "
+                          "the high fraction threshold.");
+  help_desc.add_options()("from-table-reordering",
+                          po::value<bool>(&g_from_table_reordering)
+                              ->default_value(g_from_table_reordering)
+                              ->implicit_value(true),
+                          "Enable automatic table reordering in FROM clause.");
+  help_desc.add_options()("gpu-buffer-mem-bytes",
+                          po::value<size_t>(&mapd_parameters.gpu_buffer_mem_bytes)
+                              ->default_value(mapd_parameters.gpu_buffer_mem_bytes),
+                          "Size of memory reserved for GPU buffers, in bytes, per GPU.");
+  help_desc.add_options()("gpu-input-mem-limit",
+                          po::value<double>(&mapd_parameters.gpu_input_mem_limit)
+                              ->default_value(mapd_parameters.gpu_input_mem_limit),
+                          "Force query to CPU when input data memory usage exceeds this "
+                          "percentage of available GPU memory.");
+  help_desc.add_options()(
+      "hll-precision-bits",
+      po::value<int>(&g_hll_precision_bits)
+          ->default_value(g_hll_precision_bits)
+          ->implicit_value(g_hll_precision_bits),
+      "Number of bits used from the hash value used to specify the bucket number.");
+  if (!dist_v5_) {
+    help_desc.add_options()("http-port",
+                            po::value<int>(&http_port)->default_value(http_port),
+                            "HTTP port number.");
+  }
+  help_desc.add_options()(
+      "idle-session-duration",
+      po::value<int>(&idle_session_duration)->default_value(idle_session_duration),
+      "Maximum duration of idle session.");
+  help_desc.add_options()("inner-join-fragment-skipping",
+                          po::value<bool>(&g_inner_join_fragment_skipping)
+                              ->default_value(g_inner_join_fragment_skipping)
+                              ->implicit_value(true),
+                          "Enable/disable inner join fragment skipping. This feature is "
+                          "considered stable and is enabled by default. This "
+                          "parameter will be removed in a future release.");
+  help_desc.add_options()(
+      "max-session-duration",
+      po::value<int>(&max_session_duration)->default_value(max_session_duration),
+      "Maximum duration of active session.");
+  help_desc.add_options()(
+      "null-div-by-zero",
+      po::value<bool>(&g_null_div_by_zero)
+          ->default_value(g_null_div_by_zero)
+          ->implicit_value(true),
+      "Return null on division by zero instead of throwing an exception.");
+  help_desc.add_options()(
+      "num-reader-threads",
+      po::value<size_t>(&num_reader_threads)->default_value(num_reader_threads),
+      "Number of reader threads to use.");
+  help_desc.add_options()(
+      "overlaps-max-table-size-bytes",
+      po::value<size_t>(&g_overlaps_max_table_size_bytes)
+          ->default_value(g_overlaps_max_table_size_bytes),
+      "The maximum size in bytes of the hash table for an overlaps hash join.");
+  if (!dist_v5_) {
+    help_desc.add_options()("port,p",
+                            po::value<int>(&mapd_parameters.omnisci_server_port)
+                                ->default_value(mapd_parameters.omnisci_server_port),
+                            "TCP Port number.");
+  }
+  help_desc.add_options()("num-gpus",
+                          po::value<int>(&num_gpus)->default_value(num_gpus),
+                          "Number of gpus to use.");
+  help_desc.add_options()(
+      "read-only",
+      po::value<bool>(&read_only)->default_value(read_only)->implicit_value(true),
+      "Enable read-only mode.");
+  help_desc.add_options()(
+      "res-gpu-mem",
+      po::value<size_t>(&reserved_gpu_mem)->default_value(reserved_gpu_mem),
+      "Reduces GPU memory available to the OmniSci allocator by this amount. Used for "
+      "compiled code cache and ancillary GPU functions and other processes that may also "
+      "be using the GPU concurrent with OmniSciDB.");
+  help_desc.add_options()("start-gpu",
+                          po::value<int>(&start_gpu)->default_value(start_gpu),
+                          "First gpu to use.");
+  help_desc.add_options()("trivial-loop-join-threshold",
+                          po::value<unsigned>(&g_trivial_loop_join_threshold)
+                              ->default_value(g_trivial_loop_join_threshold)
+                              ->implicit_value(1000),
+                          "The maximum number of rows in the inner table of a loop join "
+                          "considered to be trivially small.");
+  help_desc.add_options()("verbose",
+                          po::value<bool>(&verbose_logging)
+                              ->default_value(verbose_logging)
+                              ->implicit_value(true),
+                          "Write additional debug log messages to server logs.");
+  help_desc.add_options()(
+      "enable-runtime-udf",
+      po::value<bool>(&enable_runtime_udf)
+          ->default_value(enable_runtime_udf)
+          ->implicit_value(true),
+      "Enable runtime UDF registration by passing signatures and corresponding LLVM IR "
+      "to the `register_runtime_udf` endpoint. For use with the Python Remote Backend "
+      "Compiler server, packaged separately.");
+  help_desc.add_options()("version,v", "Print Version Number.");
+  help_desc.add_options()("enable-experimental-string-functions",
+                          po::value<bool>(&g_enable_experimental_string_functions)
+                              ->default_value(g_enable_experimental_string_functions)
+                              ->implicit_value(true),
+                          "Enable experimental string functions.");
+#ifdef ENABLE_FSI
+  help_desc.add_options()(
+      "enable-fsi",
+      po::value<bool>(&g_enable_fsi)->default_value(g_enable_fsi)->implicit_value(true),
+      "Enable foreign storage interface.");
+#endif  // ENABLE_FSI
+  help_desc.add_options()(
+      "enable-interoperability",
+      po::value<bool>(&g_enable_interop)
+          ->default_value(g_enable_interop)
+          ->implicit_value(true),
+      "Enable offloading of query portions to an external execution engine.");
+  help_desc.add_options()("enable-union",
+                          po::value<bool>(&g_enable_union)
+                              ->default_value(g_enable_union)
+                              ->implicit_value(true),
+                          "Enable UNION ALL SQL clause.");
+  help_desc.add_options()(
+      "calcite-service-timeout",
+      po::value<size_t>(&mapd_parameters.calcite_timeout)
+          ->default_value(mapd_parameters.calcite_timeout),
+      "Calcite server timeout (milliseconds). Increase this on systems with frequent "
+      "schema changes or when running large numbers of parallel queries.");
+#ifdef HAVE_RENDERING
+  help_desc.add_options()("rendering",
+                          po::value<bool>(&enable_rendering)
+                              ->default_value(enable_rendering)
+                              ->implicit_value(true),
+                          "Enable backend rendering.");
+  help_desc.add_options()(
+      "render-mem-bytes",
+      po::value<size_t>(&render_mem_bytes)->default_value(render_mem_bytes),
+      "Size of memory reserved for rendering, in bytes.");
+  help_desc.add_options()(
+      "max-concurrent-render-sessions",
+      po::value<size_t>(&max_concurrent_render_sessions)
+          ->default_value(max_concurrent_render_sessions),
+      "Max number of concurrent render sessions (SessionId:WidgetId)");
+  help_desc.add_options()(
+      "enable-auto-clear-render-mem",
+      po::value<bool>(&enable_auto_clear_render_mem)
+          ->default_value(enable_auto_clear_render_mem)
+          ->implicit_value(true),
+      "Enable auto clearing of render memory on OutOfGpuMemory errors.");
+  help_desc.add_options()(
+      "render-oom-retry-threshold",
+      po::value<int>(&render_oom_retry_threshold)
+          ->default_value(render_oom_retry_threshold),
+      "If enable-auto-clear-render-mem is true, a retry of the render command can be "
+      "performed after an OutOfGpuMemoryError exception. A retry will only occur if the "
+      "first run took less than the threshold set here (in milliseconds). A value of 0 "
+      "will disable retries on render OOM.");
+#endif  // HAVE_RENDERING
+#ifdef MAPD_EDITION_EE
+  help_desc.add_options()("license",
+                          po::value<std::string>(&license_path),
+                          "Path to file containing license key.");
+  help_desc.add_options()(
+      "ldap-uri",
+      po::value<std::string>(&authMetadata.uri)->default_value(std::string("")),
+      "ldap server uri. Enterprise only.");
+  help_desc.add_options()(
+      "ldap-dn",
+      po::value<std::string>(&authMetadata.distinguishedName)
+          ->default_value(std::string("uid=%s,cn=users,cn=accounts,dc=mapd,dc=com")),
+      "ldap DN Distinguished Name. Enterprise only.");
+  help_desc.add_options()(
+      "ldap-role-query-url",
+      po::value<std::string>(&authMetadata.ldapQueryUrl)->default_value(std::string("")),
+      "ldap query role URL. Enterprise only.");
+  help_desc.add_options()(
+      "ldap-role-query-regex",
+      po::value<std::string>(&authMetadata.ldapRoleRegex)->default_value(std::string("")),
+      "RegEx to use to extract role from role query result. Enterprise only.");
+  help_desc.add_options()("ldap-superuser-role",
+                          po::value<std::string>(&authMetadata.ldapSuperUserRole)
+                              ->default_value(std::string("")),
+                          "The role name to identify a superuser. Enterprise only.");
+#ifdef HAVE_SAML
+  help_desc.add_options()("saml-metadata-file",
+                          po::value<std::string>(&authMetadata.samlIdpMetadataFile)
+                              ->default_value(std::string("")),
+                          "Path to Identity provider metadata file. Enterprise only.");
+  help_desc.add_options()(
+      "saml-sp-target-url",
+      po::value<std::string>(&authMetadata.samlSpTargetUrl)
+          ->default_value(std::string("")),
+      "URL of the service provider for which SAML assertions should be "
+      "generated. Enterprise only.");
+  help_desc.add_options()(
+      "saml-sync-roles",
+      po::value<bool>(&authMetadata.samlSyncRoles)->default_value(false),
+      "Enable mapping of SAML groups to OmniSci roles. Enterprise only.");
+  help_desc.add_options()(
+      "saml-signed-response",
+      po::value<bool>(&authMetadata.samlSignedResponse)->default_value(true),
+      "Are SAML responses signed by IdP? Enterprise only.");
+  help_desc.add_options()(
+      "saml-signed-assertion",
+      po::value<bool>(&authMetadata.samlSignedAssertion)->default_value(true),
+      "Are SAML assertions signed by IdP? Enterprise only.");
+#endif  // HAVE_SAML
+#if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
+  help_desc.add_options()("krb5-service-name",
+                          po::value<std::string>(&authMetadata.krb5ServiceName)
+                              ->default_value(std::string("")),
+                          "Name of service stored in kerberos key store");
+  help_desc.add_options()(
+      "krb5-service-keytab",
+      po::value<std::string>(&authMetadata.krb5Keytable)->default_value(std::string("")),
+      "path to krb5 service key table.");
+#endif
+  help_desc.add_options()(
+      "allow-local-auth-fallback",
+      po::value<bool>(&authMetadata.allowLocalAuthFallback)
+          ->default_value(false)
+          ->implicit_value(true),
+      "Enables fallback to internally-stored login credentials if SAML logins and/or "
+      "LDAP logins and/or PKI logins are enabled, but those fail.");
+  if (!dist_v5_) {
+    help_desc.add_options()("cluster",
+                            po::value<std::string>(&cluster_file),
+                            "Path to data leaves list JSON file. Enterprise only.");
+    help_desc.add_options()("string-servers",
+                            po::value<std::string>(&cluster_file),
+                            "Path to string servers list JSON file. Enterprise only.");
+  }
+#if defined(HAVE_DISTRIBUTED_5_0)
+  if (dist_v5_) {  // Need to add for boost, even though it is checked earlier
+    help_desc.add_options()(cluster_command_line_arg.c_str(),
+                            po::value<std::string>(&cluster_topology_file),
+                            "Path to cluster topology JSON file. Enterprise only.");
+  }
+#endif
+  if (!dist_v5_) {
+    help_desc.add_options()("leaf-conn-timeout",
+                            po::value<unsigned>(&connect_timeout)
+                                ->default_value(connect_timeout)
+                                ->implicit_value(connect_timeout),
+                            "Leaf connect timeout, in milliseconds. Enterprise only.");
+    help_desc.add_options()("leaf-recv-timeout",
+                            po::value<unsigned>(&recv_timeout)
+                                ->default_value(recv_timeout)
+                                ->implicit_value(recv_timeout),
+                            "Leaf receive timeout, in milliseconds. Enterprise only.");
+    help_desc.add_options()("leaf-send-timeout",
+                            po::value<unsigned>(&send_timeout)
+                                ->default_value(send_timeout)
+                                ->implicit_value(send_timeout),
+                            "Leaf send timeout, in milliseconds. Enterprise only.");
+  }
+  help_desc.add_options()("compression-limit-bytes",
+                          po::value<size_t>(&g_compression_limit_bytes)
+                              ->default_value(g_compression_limit_bytes)
+                              ->implicit_value(g_compression_limit_bytes),
+                          "Compress query results when transferring between aggregator "
+                          "and leaf nodes. Enterprise only.");
+  help_desc.add_options()(
+      "compressor",
+      po::value<std::string>(&compressor)->default_value(compressor),
+      "Blosc compression algorithm utilized in distributed mode to compress query "
+      "results when transferring data over a network.");
+  initialize_blosc(compressor);
+  help_desc.add_options()(
+      "ha-group-id",
+      po::value<std::string>(&mapd_parameters.ha_group_id),
+      "High Availability Group Id when running in HA mode. Enterprise only.");
+  help_desc.add_options()("ha-unique-server-id",
+                          po::value<std::string>(&mapd_parameters.ha_unique_server_id),
+                          "Unique id to identify this server in the High Availability "
+                          "Group. Enterprise only.");
+  help_desc.add_options()(
+      "ha-brokers",
+      po::value<std::string>(&mapd_parameters.ha_brokers),
+      "Location of the High Availability broker servers. Enterprise only.");
+  help_desc.add_options()("ha-shared-data",
+                          po::value<std::string>(&mapd_parameters.ha_shared_data),
+                          "Directory path to shared OmniSci directory for High "
+                          "Availability mode. Enterprise only.");
+  if (dist_v5_) {  // Need to add for boost, even though it is checked earlier
+    help_desc.add_options()(nodeIds_token.c_str(),
+                            po::value<std::string>(&clusterIds_arg)->default_value(""),
+                            "Node Id to start");
+  }
+#endif  //  MAPD_EDITION_EE
+  help_desc.add_options()("seek-kafka-commit",
+                          po::value<int64_t>(&g_omni_kafka_seek)
+                              ->default_value(g_omni_kafka_seek)
+                              ->implicit_value(g_omni_kafka_seek),
+                          "Seek to kafka commit offset for the omnisci server replica. "
+                          "Used to skip messages which user don't wish to be replayed");
+  help_desc.add_options()(
+      "stringdict-parallelizm",
+      po::value<bool>(&g_enable_stringdict_parallel)
+          ->default_value(g_enable_stringdict_parallel)
+          ->implicit_value(true),
+      "Allow StringDictionary to parallelize loads using multiple threads");
+  help_desc.add(log_options_.get_options());
+}
+
+void CommandLineOptions::fillAdvancedOptions() {
+  developer_desc.add_options()("dev-options", "Print internal developer options.");
+#ifdef MAPD_EDITION_EE
+  developer_desc.add_options()(
+      "auth-rest-token",
+      po::value<std::string>(&authMetadata.restToken)->default_value(std::string("")),
+      "Token for REST-based authentication. Enterprise only.");
+  developer_desc.add_options()(
+      "auth-rest-url",
+      po::value<std::string>(&authMetadata.restUrl)->default_value(std::string("")),
+      "URL for REST-based authentication. Enterprise only.");
+#endif  //  MAPD_EDITION_EE
+  developer_desc.add_options()(
+      "enable-calcite-view-optimize",
+      po::value<bool>(&mapd_parameters.enable_calcite_view_optimize)
+          ->default_value(mapd_parameters.enable_calcite_view_optimize)
+          ->implicit_value(true),
+      "Enable additional calcite (query plan) optimizations when a view is part of the "
+      "query.");
+  developer_desc.add_options()(
+      "enable-columnar-output",
+      po::value<bool>(&g_enable_columnar_output)
+          ->default_value(g_enable_columnar_output)
+          ->implicit_value(true),
+      "Enable columnar output for intermediate/final query steps.");
+  developer_desc.add_options()("enable-legacy-syntax",
+                               po::value<bool>(&enable_legacy_syntax)
+                                   ->default_value(enable_legacy_syntax)
+                                   ->implicit_value(true),
+                               "Enable legacy syntax.");
+  developer_desc.add_options()(
+      "enable-multifrag",
+      po::value<bool>(&allow_multifrag)
+          ->default_value(allow_multifrag)
+          ->implicit_value(true),
+      "Enable execution over multiple fragments in a single round-trip to GPU.");
+  developer_desc.add_options()(
+      "enable-shared-mem-group-by",
+      po::value<bool>(&g_enable_smem_group_by)
+          ->default_value(g_enable_smem_group_by)
+          ->implicit_value(true),
+      "Enable using GPU shared memory for some GROUP BY queries.");
+  developer_desc.add_options()(
+      "gpu-shared-mem-threshold",
+      po::value<size_t>(&g_gpu_smem_threshold)->default_value(g_gpu_smem_threshold),
+      "GPU shared memory threshold (in bytes). If query requires larger buffers than "
+      "this threshold, we disable those optimizations. 0 (default) means no static cap.");
+  developer_desc.add_options()(
+      "enable-shared-mem-grouped-non-count-agg",
+      po::value<bool>(&g_enable_smem_grouped_non_count_agg)
+          ->default_value(g_enable_smem_grouped_non_count_agg)
+          ->implicit_value(true),
+      "Enable using GPU shared memory for grouped non-count aggregate queries.");
+  developer_desc.add_options()(
+      "enable-shared-mem-non-grouped-agg",
+      po::value<bool>(&g_enable_smem_non_grouped_agg)
+          ->default_value(g_enable_smem_non_grouped_agg)
+          ->implicit_value(true),
+      "Enable using GPU shared memory for non-grouped aggregate queries.");
+  developer_desc.add_options()("enable-direct-columnarization",
+                               po::value<bool>(&g_enable_direct_columnarization)
+                                   ->default_value(g_enable_direct_columnarization)
+                                   ->implicit_value(true),
+                               "Enables/disables a more optimized columnarization method "
+                               "for intermediate steps in multi-step queries.");
+  developer_desc.add_options()("enable-window-functions",
+                               po::value<bool>(&g_enable_window_functions)
+                                   ->default_value(g_enable_window_functions)
+                                   ->implicit_value(true),
+                               "Enable experimental window function support.");
+  developer_desc.add_options()("enable-table-functions",
+                               po::value<bool>(&g_enable_table_functions)
+                                   ->default_value(g_enable_table_functions)
+                                   ->implicit_value(true),
+                               "Enable experimental table functions support.");
+  developer_desc.add_options()(
+      "jit-debug-ir",
+      po::value<bool>(&jit_debug)->default_value(jit_debug)->implicit_value(true),
+      "Enable runtime debugger support for the JIT. Note that this flag is "
+      "incompatible "
+      "with the `ENABLE_JIT_DEBUG` build flag. The generated code can be found at "
+      "`/tmp/mapdquery`.");
+  developer_desc.add_options()(
+      "intel-jit-profile",
+      po::value<bool>(&intel_jit_profile)
+          ->default_value(intel_jit_profile)
+          ->implicit_value(true),
+      "Enable runtime support for the JIT code profiling using Intel VTune.");
+  developer_desc.add_options()(
+      "enable-modern-thread-pool",
+      po::value<bool>(&g_use_tbb_pool)
+          ->default_value(g_use_tbb_pool)
+          ->implicit_value(true),
+      "Enable a new thread pool implementation for queuing kernels for execution.");
+  developer_desc.add_options()(
+      "skip-intermediate-count",
+      po::value<bool>(&g_skip_intermediate_count)
+          ->default_value(g_skip_intermediate_count)
+          ->implicit_value(true),
+      "Skip pre-flight counts for intermediate projections with no filters.");
+  developer_desc.add_options()(
+      "strip-join-covered-quals",
+      po::value<bool>(&g_strip_join_covered_quals)
+          ->default_value(g_strip_join_covered_quals)
+          ->implicit_value(true),
+      "Remove quals from the filtered count if they are covered by a "
+      "join condition (currently only ST_Contains).");
+  developer_desc.add_options()(
+      "max-output-projection-allocation-bytes",
+      po::value<size_t>(&g_max_memory_allocation_size)
+          ->default_value(g_max_memory_allocation_size),
+      "Maximum allocation size for a fixed output buffer allocation for projection "
+      "queries with no pre-flight count. Default is the maximum slab size (sizes "
+      "greater "
+      "than the maximum slab size have no affect). Requires bump allocator.");
+  developer_desc.add_options()(
+      "min-output-projection-allocation-bytes",
+      po::value<size_t>(&g_min_memory_allocation_size)
+          ->default_value(g_min_memory_allocation_size),
+      "Minimum allocation size for a fixed output buffer allocation for projection "
+      "queries with no pre-flight count. If an allocation of this size cannot be "
+      "obtained, the query will be retried with different execution parameters and/or "
+      "on "
+      "CPU (if allow-cpu-retry is enabled). Requires bump allocator.");
+  developer_desc.add_options()("enable-bump-allocator",
+                               po::value<bool>(&g_enable_bump_allocator)
+                                   ->default_value(g_enable_bump_allocator)
+                                   ->implicit_value(true),
+                               "Enable the bump allocator for projection queries on "
+                               "GPU. The bump allocator will "
+                               "allocate a fixed size buffer for each query, track the "
+                               "number of rows passing the "
+                               "kernel during query execution, and copy back only the "
+                               "rows that passed the kernel "
+                               "to CPU after execution. When disabled, pre-flight "
+                               "count queries are used to size "
+                               "the output buffer for projection queries.");
+
+  developer_desc.add_options()("ssl-cert",
+                               po::value<std::string>(&mapd_parameters.ssl_cert_file)
+                                   ->default_value(std::string("")),
+                               "SSL Validated public certficate.");
+
+  developer_desc.add_options()(
+      "pki-db-client-auth",
+      po::value<bool>(&authMetadata.pki_db_client_auth)->default_value(false),
+      "Use client PKI authentication to the database.");
+
+  developer_desc.add_options()(
+      "pki-db-client-auth-X509-subj-fields",
+      po::value<std::string>(&authMetadata.pki_db_client_auth_x509_subj_fields)
+          ->default_value("CN"),
+      "An ordered semicolon-separated list of X509 subject fields used to construct a "
+      "database user name. For example, if \"CN;emailAddress\" is supplied, the process "
+      "will extract and concatenate these two fields to form the user id. If \"ALL\" is "
+      "supplied then the whole certificate subject is used.");
+
+  developer_desc.add_options()(
+      "ssl-transport-client-auth",
+      po::value<bool>(&mapd_parameters.ssl_transport_client_auth)->default_value(false),
+      "SSL Use client PKI authentication at the transport layer.");
+
+#ifdef X509_CRL
+  developer_desc.add_options()("ssl-crl",
+                               po::value<std::string>(&mapd_parameters.ssl_crl_file)
+                                   ->default_value(std::string("")),
+                               "SSL Certificate Revocation file.");
+  developer_desc.add_options()(
+      "ssl-crl-cert",
+      po::value<std::string>(&mapd_parameters.ssl_crl_cert_file)
+          ->default_value(std::string("")),
+      "SSL Certificate used to generate certificate revocation file."
+      "If empty the ssl-cert certificate will be used.");
+#endif
+  developer_desc.add_options()("ssl-private-key",
+                               po::value<std::string>(&mapd_parameters.ssl_key_file)
+                                   ->default_value(std::string("")),
+                               "SSL private key file.");
+  // Note ssl_trust_store is passed through to Calcite via mapd_parameters
+  // todo(jack): add ensure ssl-trust-store exists if cert and private key in use
+  developer_desc.add_options()("ssl-trust-store",
+                               po::value<std::string>(&mapd_parameters.ssl_trust_store)
+                                   ->default_value(std::string("")),
+                               "SSL public CA certifcates (java trust store) to validate "
+                               "TLS connections (passed through to the Calcite server).");
+
+  developer_desc.add_options()(
+      "ssl-trust-password",
+      po::value<std::string>(&mapd_parameters.ssl_trust_password)
+          ->default_value(std::string("")),
+      "SSL password for java trust store provided via --ssl-trust-store parameter.");
+
+  developer_desc.add_options()(
+      "ssl-trust-ca",
+      po::value<std::string>(&mapd_parameters.ssl_trust_ca_file)
+          ->default_value(std::string("")),
+      "SSL public CA certificates to validate TLS connection(as a client).");
+
+  developer_desc.add_options()(
+      "ssl-trust-ca-server",
+      po::value<std::string>(&authMetadata.ca_file_name)->default_value(std::string("")),
+      "SSL public CA certificates to validate TLS connection(as a server).");
+
+  developer_desc.add_options()("ssl-keystore",
+                               po::value<std::string>(&mapd_parameters.ssl_keystore)
+                                   ->default_value(std::string("")),
+                               "SSL server credentials as a java key store (passed "
+                               "through to the Calcite server).");
+
+  developer_desc.add_options()(
+      "ssl-keystore-password",
+      po::value<std::string>(&mapd_parameters.ssl_keystore_password)
+          ->default_value(std::string("")),
+      "SSL password for java keystore, provide by via --ssl-keystore.");
+
+  developer_desc.add_options()(
+      "udf",
+      po::value<std::string>(&udf_file_name),
+      "Load user defined extension functions from this file at startup. The file is "
+      "expected to be a C/C++ file with extension .cpp.");
+
+  developer_desc.add_options()(
+      "udf-compiler-path",
+      po::value<std::string>(&udf_compiler_path),
+      "Provide absolute path to clang++ used in udf compilation.");
+
+  developer_desc.add_options()("udf-compiler-options",
+                               po::value<std::vector<std::string>>(&udf_compiler_options),
+                               "Specify compiler options to tailor udf compilation.");
+}
+
+std::string CommandLineOptions::getNodeIds() {
+  std::string returns;
+  if (vm.count(nodeIds_token) > 0) {
+    returns = vm[nodeIds_token].as<std::string>();
+  }
+  return returns;
+}
+
+std::vector<std::string> CommandLineOptions::getNodeIdsArray() {
+  using namespace boost;
+  using namespace std;
+
+  std::string nodeIds(getNodeIds());
+  std::vector<std::string> returns;
+  split(returns, nodeIds, is_any_of(",*"), token_compress_on);
+
+  return returns;
+}
+
+namespace {
+
+std::vector<LeafHostInfo> only_db_leaves(const std::vector<LeafHostInfo>& all_leaves) {
+  std::vector<LeafHostInfo> data_leaves;
+  std::copy_if(
+      all_leaves.begin(),
+      all_leaves.end(),
+      std::back_inserter(data_leaves),
+      [](const LeafHostInfo& leaf) { return leaf.getRole() == NodeRole::DbLeaf; });
+  return data_leaves;
+}
+
+std::vector<LeafHostInfo> only_string_leaves(
+    const std::vector<LeafHostInfo>& all_leaves) {
+  std::vector<LeafHostInfo> string_leaves;
+  std::copy_if(
+      all_leaves.begin(),
+      all_leaves.end(),
+      std::back_inserter(string_leaves),
+      [](const LeafHostInfo& leaf) { return leaf.getRole() == NodeRole::String; });
+  return string_leaves;
+}
+
+}  // namespace
+
+// TODO Refactor MapDProgramOtions and dependents to the extend possible
+// Added to workaround the mess in the CommandLineOptions
+// so that the old code still works and keeps working
+// while peopele are adding to it
+void CommandLineOptions::overrideFrom(const Distributed::ClusterOptions& options,
+                                      LeafHostInfo& host,
+                                      const std::vector<LeafHostInfo>& hosts,
+                                      rapidjson::Document& cluster_json) {
+  using namespace rapidjson;
+
+  if (host.getRole() == NodeRole::String) {
+    CHECK(cluster_json.HasMember("stringDictionary"));
+    auto& sd = cluster_json["stringDictionary"];
+    base_path = sd["data"].GetString();
+  }
+
+  mapd_parameters.omnisci_server_port = host.getPort();
+  mapd_parameters.calcite_port = mapd_parameters.omnisci_server_port + 1;
+
+  if (host.getRole() == NodeRole::Aggregator) {
+    http_port = options.aggregator.httpPort();
+    mapd_parameters.aggregator = true;
+  }
+
+  db_leaves = only_db_leaves(hosts);
+  g_leaf_count = db_leaves.size();
+
+  if (host.getRole() == NodeRole::DbLeaf) {
+    db_leaves.clear();  // Old code has if statements for it
+
+    CHECK(cluster_json.HasMember("leaves"));
+    bool found = false;
+    const rapidjson::Value& leaves = cluster_json["leaves"];
+    for (Value::ConstValueIterator itr_leaves = leaves.Begin();
+         itr_leaves != leaves.End();
+         ++itr_leaves) {
+      if (itr_leaves->GetObject()["node-id"].GetString() == host.getNodeId()) {
+        base_path = itr_leaves->GetObject()["data"].GetString();
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      throw std::runtime_error("The data path not found '" + host.getNodeId() + "'");
+    }
+  }
+
+  if (host.getRole() == NodeRole::Aggregator) {
+    CHECK(cluster_json.HasMember("aggregator"));
+    base_path = cluster_json["aggregator"].GetObject()["data"].GetString();
+  }
+  g_cluster = true;  // Old code has if statements for it
+  string_leaves = only_string_leaves(hosts);
+}
+
+namespace {
+
+std::stringstream sanitize_config_file(std::ifstream& in) {
+  // Strip the web section out of the config file so boost can validate program options
+  std::stringstream ss;
+  std::string line;
+  while (std::getline(in, line)) {
+    ss << line << "\n";
+    if (line == "[web]") {
+      break;
+    }
+  }
+  return ss;
+}
+
+bool trim_and_check_file_exists(std::string& filename, const std::string desc) {
+  if (!filename.empty()) {
+    boost::algorithm::trim_if(filename, boost::is_any_of("\"'"));
+    if (!boost::filesystem::exists(filename)) {
+      std::cerr << desc << " " << filename << " does not exist." << std::endl;
+      return false;
+    }
+  }
+  return true;
+}
+
+}  // namespace
+
+void CommandLineOptions::validate_base_path() {
+  boost::algorithm::trim_if(base_path, boost::is_any_of("\"'"));
+  if (!boost::filesystem::exists(base_path)) {
+    throw std::runtime_error("OmniSci base directory does not exist at " + base_path);
+  }
+}
+
+void CommandLineOptions::validate() {
+  boost::algorithm::trim_if(base_path, boost::is_any_of("\"'"));
+  const auto data_path = boost::filesystem::path(base_path) / "mapd_data";
+  if (!boost::filesystem::exists(data_path)) {
+    throw std::runtime_error("OmniSci data directory does not exist at '" + base_path +
+                             "'");
+  }
+
+  {
+    const auto lock_file = boost::filesystem::path(base_path) / "omnisci_server_pid.lck";
+    auto pid = std::to_string(getpid());
+
+    int pid_fd = open(lock_file.c_str(), O_RDWR | O_CREAT, 0644);
+    if (pid_fd == -1) {
+      auto err = std::string("Failed to open PID file ") + lock_file.c_str() + ". " +
+                 strerror(errno) + ".";
+      throw std::runtime_error(err);
+    }
+    if (lockf(pid_fd, F_TLOCK, 0) == -1) {
+      close(pid_fd);
+      auto err = std::string("Another OmniSci Server is using data directory ") +
+                 base_path + ".";
+      throw std::runtime_error(err);
+    }
+    if (ftruncate(pid_fd, 0) == -1) {
+      close(pid_fd);
+      auto err = std::string("Failed to truncate PID file ") + lock_file.c_str() + ". " +
+                 strerror(errno) + ".";
+      throw std::runtime_error(err);
+    }
+    if (write(pid_fd, pid.c_str(), pid.length()) == -1) {
+      close(pid_fd);
+      auto err = std::string("Failed to write PID file ") + lock_file.c_str() + ". " +
+                 strerror(errno) + ".";
+      throw std::runtime_error(err);
+    }
+  }
+  boost::algorithm::trim_if(db_query_file, boost::is_any_of("\"'"));
+  if (db_query_file.length() > 0 && !boost::filesystem::exists(db_query_file)) {
+    throw std::runtime_error("File containing DB queries " + db_query_file +
+                             " does not exist.");
+  }
+  const auto db_file =
+      boost::filesystem::path(base_path) / "mapd_catalogs" / OMNISCI_SYSTEM_CATALOG;
+  if (!boost::filesystem::exists(db_file)) {
+    {  // check old system catalog existsense
+      const auto db_file = boost::filesystem::path(base_path) / "mapd_catalogs/mapd";
+      if (!boost::filesystem::exists(db_file)) {
+        throw std::runtime_error("OmniSci system catalog " + OMNISCI_SYSTEM_CATALOG +
+                                 " does not exist.");
+      }
+    }
+  }
+  if (license_path.length() == 0) {
+    license_path = base_path + "/omnisci.license";
+  }
+
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
+  boost::algorithm::trim_if(license_path, boost::is_any_of("\"'"));
+  if (boost::filesystem::exists(license_path)) {
+    try {
+      license_claims.updateClaimsFromPath(license_path, true);
+      auto soft_expiration = std::time_t(license_claims.getClaims().soft_exp);
+      LOG(INFO) << "License will expire at: "
+                << std::put_time(std::gmtime(&soft_expiration), "%F %T%z");
+    } catch (const std::exception& e) {
+      throw std::runtime_error(std::string("License failure: ") + e.what());
+    }
+  } else {
+    LOG(INFO) << "License file not found: " << license_path;
+  }
+#endif  // HAVE_LICENSING
+
+  // add all parameters to be displayed on startup
+  LOG(INFO) << "OmniSci started with data directory at '" << base_path << "'";
+  if (vm.count("license-path")) {
+    LOG(INFO) << "License key path set to '" << license_path << "'";
+  }
+#if defined(HAVE_DISTRIBUTED_5_0)
+  if (vm.count(cluster_command_line_arg)) {
+    LOG(INFO) << "Cluster file specified at '" << cluster_topology_file << "'";
+  }
+#endif
+  LOG(INFO) << " Watchdog is set to " << enable_watchdog;
+  LOG(INFO) << " Dynamic Watchdog is set to " << enable_dynamic_watchdog;
+  if (enable_dynamic_watchdog) {
+    LOG(INFO) << " Dynamic Watchdog timeout is set to " << dynamic_watchdog_time_limit;
+  }
+  LOG(INFO) << " Runtime query interrupt is set to " << enable_runtime_query_interrupt;
+  if (enable_runtime_query_interrupt) {
+    LOG(INFO) << " A frequency of checking runtime query interrupt request is set to "
+              << runtime_query_interrupt_frequency << " (in ms.)";
+  }
+
+  LOG(INFO) << " Debug Timer is set to " << g_enable_debug_timer;
+
+  LOG(INFO) << " Maximum Idle session duration " << idle_session_duration;
+
+  LOG(INFO) << " Maximum active session duration " << max_session_duration;
+}
+
+boost::optional<int> CommandLineOptions::parse_command_line(
+    int argc,
+    char const* const* argv,
+    const bool should_init_logging) {
+  po::options_description all_desc("All options");
+  all_desc.add(help_desc).add(developer_desc);
+
+  try {
+    po::store(po::command_line_parser(argc, argv)
+                  .options(all_desc)
+                  .positional(positional_options)
+                  .run(),
+              vm);
+    po::notify(vm);
+
+    if (vm.count("config")) {
+      std::ifstream settings_file(mapd_parameters.config_file);
+
+      auto sanitized_settings = sanitize_config_file(settings_file);
+
+      po::store(po::parse_config_file(sanitized_settings, all_desc, false), vm);
+      po::notify(vm);
+      settings_file.close();
+    }
+
+    if (should_init_logging) {
+      init_logging();
+    }
+
+    if (!trim_and_check_file_exists(mapd_parameters.ssl_cert_file, "ssl cert file")) {
+      return 1;
+    }
+    if (!trim_and_check_file_exists(authMetadata.ca_file_name, "ca file name")) {
+      return 1;
+    }
+    if (!trim_and_check_file_exists(mapd_parameters.ssl_trust_store, "ssl trust store")) {
+      return 1;
+    }
+    if (!trim_and_check_file_exists(mapd_parameters.ssl_keystore, "ssl key store")) {
+      return 1;
+    }
+    if (!trim_and_check_file_exists(mapd_parameters.ssl_key_file, "ssl key file")) {
+      return 1;
+    }
+    if (!trim_and_check_file_exists(mapd_parameters.ssl_trust_ca_file, "ssl ca file")) {
+      return 1;
+    }
+#ifdef X509_CRL
+    if (!trim_and_check_file_exists(mapd_parameters.ssl_crl_file, "ssl crl file")) {
+      return 1;
+    }
+    if (!trim_and_check_file_exists(mapd_parameters.ssl_crl_cert_file,
+                                    "ssl crl cert file")) {
+      return 1;
+    }
+#endif
+    if (authMetadata.pki_db_client_auth == true && !vm.count("ssl-cert")) {
+      std::cerr << "Usage: ERROR db pki auth enabled without supporting options."
+                << "ssl-cert must be specified to allow for an encrypted connection."
+                << "ssl-trust-ca-server may also be used to specify a CA file to "
+                   "validate the client certificates."
+                << std::endl
+                << std::endl;
+      std::cout << help_desc << std::endl;
+      return 0;
+    }
+    boost::algorithm::trim_if(authMetadata.pki_db_client_auth_x509_subj_fields,
+                              boost::is_any_of("\"'"));
+    if (vm.count("cluster") || vm.count("string-servers")) {
+      CHECK_NE(!!vm.count("cluster"), !!vm.count("string-servers"));
+      boost::algorithm::trim_if(cluster_file, boost::is_any_of("\"'"));
+      auto all_nodes =
+          LeafHostInfo::parseClusterConfig(cluster_file,
+                                           connect_timeout,
+                                           recv_timeout,
+                                           send_timeout,
+                                           mapd_parameters.ssl_cert_file,
+                                           mapd_parameters.ssl_trust_ca_file);
+      db_leaves = only_db_leaves(all_nodes);
+      g_leaf_count = db_leaves.size();
+      if (vm.count("cluster")) {
+        mapd_parameters.aggregator = true;
+      } else {
+        db_leaves.clear();
+      }
+      string_leaves = only_string_leaves(all_nodes);
+      g_cluster = true;
+    }
+
+    if (vm.count("help")) {
+      std::cerr << "Usage: omnisci_server <data directory path> [-p <port number>] "
+                   "[--http-port <http port number>] [--flush-log] [--version|-v]"
+                << std::endl
+                << std::endl;
+      std::cout << help_desc << std::endl;
+      return 0;
+    }
+    if (vm.count("dev-options")) {
+      std::cout << "Usage: omnisci_server <data directory path> [-p <port number>] "
+                   "[--http-port <http port number>] [--flush-log] [--version|-v]"
+                << std::endl
+                << std::endl;
+      std::cout << developer_desc << std::endl;
+      return 0;
+    }
+    if (vm.count("version")) {
+      std::cout << "OmniSci Version: " << MAPD_RELEASE << std::endl;
+      return 0;
+    }
+
+    g_enable_watchdog = enable_watchdog;
+    g_enable_dynamic_watchdog = enable_dynamic_watchdog;
+    g_dynamic_watchdog_time_limit = dynamic_watchdog_time_limit;
+    g_enable_runtime_query_interrupt = enable_runtime_query_interrupt;
+    g_runtime_query_interrupt_frequency = runtime_query_interrupt_frequency;
+  } catch (po::error& e) {
+    std::cerr << "Usage Error: " << e.what() << std::endl;
+    return 1;
+  }
+
+  if (g_hll_precision_bits < 1 || g_hll_precision_bits > 16) {
+    std::cerr << "hll-precision-bits must be between 1 and 16." << std::endl;
+    return 1;
+  }
+
+#ifdef TIME_LIMITED_BUILD
+  // capture build date
+  std::string build_date(__DATE__);
+  int day_limit = TIME_LIMITED_NUMBER_OF_DAYS;
+  std::cerr << "This is a time limited build, you have " << day_limit
+            << " days from build date: " << build_date << std::endl;
+  // this is our string in fixed format will always work.... famous last words
+  std::tm tm_struct;
+  char* p = strptime(build_date.c_str(), "%b %d %Y", &tm_struct);
+  tm_struct.tm_sec = tm_struct.tm_min = tm_struct.tm_hour = tm_struct.tm_isdst = 0;
+  CHECK(p);
+  time_t build_day_epoch = mktime(&tm_struct);
+  time_t current = std::time(0);
+  int64_t day_diff = (current - build_day_epoch) / (24 * 60 * 60);
+  if (day_diff > day_limit) {
+    std::cerr << "Time limited build - EXPIRED.  Please contact support@omnisci.com for "
+                 "an extension."
+              << std::endl;
+    // give users a 5 day grace period
+    if (day_diff > (day_limit + 5)) {
+      return 2;
+    }
+  }
+#endif  // TIME_LIMITED_BUILD
+
+  try {
+    if (!validate_server()) {
+      std::cerr << "License validation failed, please contact support@omnisci.com."
+                << std::endl;
+      return 2;
+    }
+  } catch (const std::exception& e) {
+    std::cerr << "License validation failed, please contact support@omnisci.com: "
+              << e.what() << std::endl;
+    return 2;
+  }
+
+  if (!g_from_table_reordering) {
+    LOG(INFO) << " From clause table reordering is disabled";
+  }
+
+  if (g_enable_filter_push_down) {
+    LOG(INFO) << " Filter push down for JOIN is enabled";
+  }
+
+  if (vm.count("udf")) {
+    boost::algorithm::trim_if(udf_file_name, boost::is_any_of("\"'"));
+
+    if (!boost::filesystem::exists(udf_file_name)) {
+      LOG(ERROR) << " User defined function file " << udf_file_name << " does not exist.";
+      return 1;
+    }
+
+    LOG(INFO) << " User provided extension functions loaded from " << udf_file_name;
+  }
+
+  if (vm.count("udf-compiler-path")) {
+    boost::algorithm::trim_if(udf_compiler_path, boost::is_any_of("\"'"));
+  }
+
+  auto trim_string = [](std::string& s) {
+    boost::algorithm::trim_if(s, boost::is_any_of("\"'"));
+  };
+
+  if (vm.count("udf-compiler-options")) {
+    std::for_each(udf_compiler_options.begin(), udf_compiler_options.end(), trim_string);
+  }
+
+  if (enable_runtime_udf) {
+    LOG(INFO) << " Runtime user defined extension functions enabled globally.";
+  }
+
+  boost::algorithm::trim_if(mapd_parameters.ha_brokers, boost::is_any_of("\"'"));
+  boost::algorithm::trim_if(mapd_parameters.ha_group_id, boost::is_any_of("\"'"));
+  boost::algorithm::trim_if(mapd_parameters.ha_shared_data, boost::is_any_of("\"'"));
+  boost::algorithm::trim_if(mapd_parameters.ha_unique_server_id, boost::is_any_of("\"'"));
+
+  if (!mapd_parameters.ha_group_id.empty()) {
+    LOG(INFO) << " HA group id " << mapd_parameters.ha_group_id;
+    if (mapd_parameters.ha_unique_server_id.empty()) {
+      LOG(ERROR) << "Starting server in HA mode --ha-unique-server-id must be set ";
+      return 5;
+    } else {
+      LOG(INFO) << " HA unique server id " << mapd_parameters.ha_unique_server_id;
+    }
+    if (mapd_parameters.ha_brokers.empty()) {
+      LOG(ERROR) << "Starting server in HA mode --ha-brokers must be set ";
+      return 6;
+    } else {
+      LOG(INFO) << " HA brokers " << mapd_parameters.ha_brokers;
+    }
+    if (mapd_parameters.ha_shared_data.empty()) {
+      LOG(ERROR) << "Starting server in HA mode --ha-shared-data must be set ";
+      return 7;
+    } else {
+      LOG(INFO) << " HA shared data is " << mapd_parameters.ha_shared_data;
+    }
+  }
+  LOG(INFO) << " cuda block size " << mapd_parameters.cuda_block_size;
+  LOG(INFO) << " cuda grid size  " << mapd_parameters.cuda_grid_size;
+  LOG(INFO) << " calcite JVM max memory  " << mapd_parameters.calcite_max_mem;
+  LOG(INFO) << " OmniSci Server Port  " << mapd_parameters.omnisci_server_port;
+  LOG(INFO) << " OmniSci Calcite Port  " << mapd_parameters.calcite_port;
+  LOG(INFO) << " Enable Calcite view optimize "
+            << mapd_parameters.enable_calcite_view_optimize;
+
+  LOG(INFO) << " Allow Local Auth Fallback: "
+            << (authMetadata.allowLocalAuthFallback ? "enabled" : "disabled");
+
+  boost::algorithm::trim_if(authMetadata.distinguishedName, boost::is_any_of("\"'"));
+  boost::algorithm::trim_if(authMetadata.uri, boost::is_any_of("\"'"));
+  boost::algorithm::trim_if(authMetadata.ldapQueryUrl, boost::is_any_of("\"'"));
+  boost::algorithm::trim_if(authMetadata.ldapRoleRegex, boost::is_any_of("\"'"));
+  boost::algorithm::trim_if(authMetadata.ldapSuperUserRole, boost::is_any_of("\"'"));
+  boost::algorithm::trim_if(authMetadata.restToken, boost::is_any_of("\"'"));
+  boost::algorithm::trim_if(authMetadata.restUrl, boost::is_any_of("\"'"));
+#ifdef HAVE_SAML
+  boost::algorithm::trim_if(authMetadata.samlIdpMetadataFile, boost::is_any_of("\"'"));
+  boost::algorithm::trim_if(authMetadata.samlSpTargetUrl, boost::is_any_of("\"'"));
+#endif
+
+  return boost::none;
+}

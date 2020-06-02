@@ -7,6 +7,7 @@
 // =================================================================================================
 
 #include "ULDataEngine.h"
+#include "ILogger.h"
 #include "ULConnection.h"
 #include "ULDriver.h"
 #include "ULEnvironment.h"
@@ -193,10 +194,43 @@ DSIMetadataSource* ULDataEngine::MakeNewMetadataTable(
   }
 }
 
+std::string standardize_query(const simba_wstring& in_query) {
+  std::string query = simba_wstring(in_query).ToLower().GetAsPlatformString();
+  // replace all white space with a single space
+  std::regex whiteNoise("\\s+");
+  query = std::regex_replace(query, whiteNoise, " ");
+
+  // Remove spaces before brackets so tha query like
+  // query 'insert into tb1 (f1, f2, f3) values (v1, v2, v3)
+  // becomes 'insert into tb1(f1, f2, f3) values(v1, v2, v3)
+  std::regex spaceBeforeBracket(" \\(");
+  query = std::regex_replace(query, spaceBeforeBracket, "(");
+
+  // remove the space around comas to make spliting
+  // field list or value lists (see above example) easier.
+  std::regex spaceAroundComa("( , )|( ,)|(, )");
+  query = std::regex_replace(query, spaceAroundComa, ",");
+  return query;
+}
+
+std::string process_insert_tablename(const std::string& table_name,
+                                     std::vector<std::string>& insert_field_lst) {
+  // regex to capture the table name if it is followed immediately
+  // by '(' as in table_name(field1, field2)
+  // std::regex bracketEx("^([^\\(]*)\\(");
+  std::regex has_bracketed_field_lst("^([^\\(]*)\\(([^\\)]*)");
+  std::smatch matches;
+  if (std::regex_search(table_name, matches, has_bracketed_field_lst) &&
+      matches.size() == 3) {
+    std::string fields = matches[2];
+    boost::algorithm::split(insert_field_lst, fields, boost::algorithm::is_any_of(","));
+    // once insertTable overwitten matches can't be used.
+    return matches[1];
+  }
+  return table_name;
+}
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 IQueryExecutor* ULDataEngine::Prepare(const simba_wstring& in_sqlQuery) {
-  std::regex qEx("([^'.*]\\?[^.*'])");
-  std::regex whiteEx("(\\s)");
   ENTRANCE_LOG(GetLog(), "OmniSci::ODBCDriver", "ULDataEngine", "Prepare");
 
   // This is the point where you will send the request to your SQL-enabled data source for
@@ -213,31 +247,44 @@ IQueryExecutor* ULDataEngine::Prepare(const simba_wstring& in_sqlQuery) {
   //         See ULQueryExecutor.
 
   // Determine if doing a SELECT or DML/DDL via very, very simple parsing.
-  simba_wstring sqlQuery(in_sqlQuery);
-  sqlQuery.ToLower();
+  std::string query = standardize_query(in_sqlQuery);
 
   std::vector<std::string> queryTok;
-  std::string query = sqlQuery.GetAsPlatformString();
-  query = std::regex_replace(query, whiteEx, " ");
   boost::algorithm::split(queryTok, query, boost::algorithm::is_any_of(" "));
-  bool isSelect = false;
-  bool isInsert = false;
-  std::string insertTable = "";
+
+  ULQueryExecutor::CMD_TYPE command_type = ULQueryExecutor::CMD_TYPE::undefined_type;
   if (queryTok.size() > 1) {
-    isSelect = (queryTok[0] == "select");
-    isInsert = (queryTok[0] == "insert");
+    if (queryTok[0] == "select") {
+      command_type = ULQueryExecutor::CMD_TYPE::select_type;
+    } else if (queryTok[0] == "insert") {
+      command_type = ULQueryExecutor::CMD_TYPE::insert_type;
+    }
   }
-  if (isInsert && queryTok.size() > 2)
-    insertTable = queryTok[2];
 
+  std::regex qEx("([^'.*]\\?[^.*'])");
   bool isParameterized = std::regex_search(query, qEx);
-
   ULConnection* conn = static_cast<ULConnection*>(m_statement->GetParentConnection());
 
+  std::string insert_table =
+      (ULQueryExecutor::is_insert(command_type) && queryTok.size() > 2) ? queryTok[2]
+                                                                        : "";
+
+  if (ULQueryExecutor::is_insert(command_type)) {
+    std::vector<std::string> insert_field_lst;
+    insert_table = process_insert_tablename(insert_table, insert_field_lst);
+    auto qE = new ULQueryExecutor(GetLog(),
+                                  command_type,
+                                  isParameterized,
+                                  conn->m_client,
+                                  in_sqlQuery.GetAsPlatformString(),
+                                  conn->m_maxRows);
+    qE->add_insert_table_name(insert_table);
+    qE->add_insert_fields(insert_field_lst);
+    return qE;
+  }
+
   return new ULQueryExecutor(GetLog(),
-                             isSelect,
-                             isInsert,
-                             insertTable,
+                             command_type,
                              isParameterized,
                              conn->m_client,
                              in_sqlQuery.GetAsPlatformString(),

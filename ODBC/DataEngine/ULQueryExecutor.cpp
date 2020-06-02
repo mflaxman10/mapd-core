@@ -9,6 +9,7 @@
 #include "PersistentClient.h"
 #include "sstream"
 
+#include "BadColumnException.h"
 #include "BadDefaultParamException.h"
 #include "DSIResults.h"
 #include "DSISimpleResultSet.h"
@@ -24,6 +25,7 @@
 #include "ULConnection.h"
 #include "ULQueryExecutor.h"
 #include "ULResultSet.h"
+#include "utilities/utilities.h"
 
 #ifndef _WIN32
 #include <termios.h>
@@ -53,38 +55,20 @@ std::string trim(const std::string& str) {
   size_t last = str.find_last_not_of(' ');
   return str.substr(first, (last - first + 1));
 }
-
-// Public
-// ==========================================================================================
-////////////////////////////////////////////////////////////////////////////////////////////////////
-ULQueryExecutor::ULQueryExecutor(ILogger* in_log,
-                                 bool in_isSelect,
-                                 bool in_isInsert,
-                                 std::string in_insertTable,
-                                 bool in_isParameterized,
-                                 std::shared_ptr<PersistentClient> client,
-                                 std::string query,
-                                 simba_int32 maxRows)
-    : m_log(in_log), m_isParameterized(in_isParameterized), m_results(new DSIResults()) {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "ULQueryExecutor");
-
-  m_paramCount = 0;
-  m_isPrepared = false;
-  m_insertTable = in_insertTable;
-  std::regex qEx("([^'.*]\\?[^.*']|\\?$)");
-  std::regex qEx1("(\\( *\\?)");
-  std::regex qEx2("(\\? *,)");
-  std::regex qEx3("(\\? *\\))");
-  string qry = query;
-
+simba_uint16 ULQueryExecutor::test_parameterized_number() const {
+  static const std::regex qEx("([^'.*]\\?[^.*']|\\?$)");
+  static const std::regex qEx1("(\\( *\\?)");
+  static const std::regex qEx2("(\\? *,)");
+  static const std::regex qEx3("(\\? *\\))");
+  string qry = m_query;
+  simba_uint16 param_count = 0;
   if (m_isParameterized) {
     std::smatch m;
     while (true) {
-      if (!std::regex_search(qry, m, qEx))
+      if (!std::regex_search(qry, m, qEx)) {
         break;
-
-      m_paramCount++;
-
+      }
+      param_count++;
       if (std::regex_search(qry, m, qEx1)) {
         qry = std::regex_replace(qry, qEx1, "X", std::regex_constants::format_first_only);
         continue;
@@ -94,17 +78,40 @@ ULQueryExecutor::ULQueryExecutor(ILogger* in_log,
       } else if (std::regex_search(qry, m, qEx3)) {
         qry = std::regex_replace(qry, qEx3, "X", std::regex_constants::format_first_only);
         continue;
-      } else
+      } else {
         ULTHROW(DIAG_WRONG_NUM_PARAMS, L"MDParseParams");
+      }
     }
   }
+  return param_count;
+}
 
-  m_isSelect = in_isSelect;
-  m_isInsert = in_isInsert;
-  m_client = client;
-  // m_sessionId = sessionId;
-  m_query = query;
-  m_maxRows = maxRows;
+// Public
+// ==========================================================================================
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
+ULQueryExecutor::ULQueryExecutor(ILogger* in_log,
+                                 ULQueryExecutor::CMD_TYPE cmd_type,
+                                 bool in_isParameterized,
+                                 std::shared_ptr<PersistentClient> client,
+                                 std::string query,
+                                 simba_int32 maxRows)
+    : m_log(in_log)
+    , m_isParameterized(in_isParameterized)
+    , m_paramCount(0)
+    , m_isPrepared(false)
+    , m_query(query)
+    , m_maxRows(maxRows)
+    , command_type_(cmd_type)
+    , insert_table_name_("")
+    , m_client(client)
+    , insert_fields_(0)
+    , m_pushedParams()
+    , m_results(new DSIResults()) {
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", __FILE__, std::to_string(__LINE__).c_str());
+
+  // sets m_paramCount
+  m_paramCount = test_parameterized_number();
 
   // Create the results. This is necessary even though no execution has happened as ODBC
   // allows metadata to be returned at prepare time. If your data source cannot return
@@ -114,19 +121,46 @@ ULQueryExecutor::ULQueryExecutor(ILogger* in_log,
   // applications should not rely on metadata at prepare. You should test to determine if
   // any key applications have problems if you cannot return metadata until execution.
   TRowSet row_set;
-  // m_results->AddResult(new ULResultSet(m_log, row_set));
-  // If the statement is an insert, successful insertion row count of rowcount is assumed.
-  if (m_isInsert)
+  if (is_insert(command_type_)) {
     m_results->AddResult(new DSISimpleRowCountResult((simba_unsigned_native)1));
-  else
+  } else {
     m_results->AddResult(new ULResultSet(m_log, row_set));
+  }
 }
 
+void ULQueryExecutor::add_insert_fields(std::vector<std::string>& fields) {
+  insert_fields_ = fields;
+}
+
+void ULQueryExecutor::reorder_field_vector(TRowDescriptor& row_descriptor) {
+  std::map<std::string, TColumnType> sort_map;
+  for (auto ele : row_descriptor) {
+    sort_map.emplace(ele.col_name, ele);
+  }
+  row_descriptor.clear();
+  for (auto index : insert_fields_) {
+    auto descriptor_ref = sort_map.find(index);
+    if (descriptor_ref == sort_map.end()) {
+      std::vector<simba_wstring> err_details{L"Column [",
+                                             simba_wstring(index),
+                                             L"] not found in table [",
+                                             simba_wstring(insert_table_name_),
+                                             L"] for insert sql ",
+                                             simba_wstring(m_query)};
+
+      throw BadColumnException(
+          L"ColumnNotFound", err_details, NO_ROW_NUMBER, COLUMN_NUMBER_UNKNOWN);
+    }
+    row_descriptor.push_back(descriptor_ref->second);
+  }
+}
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ULQueryExecutor::~ULQueryExecutor() {
   ;  // Do nothing.
 }
-
+void ULQueryExecutor::add_insert_table_name(const std::string& table_name) {
+  insert_table_name_ = table_name;
+}
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULQueryExecutor::CancelExecute() {
   ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "CancelExecute");
@@ -148,98 +182,59 @@ void ULQueryExecutor::PopulateParameters(IParameterManager* in_parameterManager)
   ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "PopulateParameters");
 
   IParameterSource* paramSource;
-  TRowDescriptor row_descriptor;
   TTableDetails table_details;
   TColumnType col;
-  TTypeInfo typeInfo;
 
   // PopulateParameters is called only when the statement is prepared via
   // SQLPrepare().
   m_isPrepared = true;
 
-  if (!m_isInsert)
+  if (!is_insert(command_type_)) {
     ULTHROW(DIAG_INVALID_INFO_TYPE, L"MDParamInsert");
+  }
 
   if (m_isParameterized) {
-    m_client->get_table_details(table_details, m_insertTable);
-    row_descriptor = table_details.row_desc;
+    m_client->get_table_details(table_details, insert_table_name_);
+    // Note as of May 2020 if the command is_Parameterized it must
+    // be an insert command; however going forward this may not be the case.
+    if (is_insert(command_type_)) {
+      if (insert_fields_.size() > 0) {
+        reorder_field_vector(table_details.row_desc);
+      }
+    }
 
     simba_uint16 i = 0;
-    for (const auto& swift_column : row_descriptor) {
-      col = swift_column;
-      typeInfo = col.col_type;
+    for (const auto& col : table_details.row_desc) {
+      SQLTypeDefinition sD = getTypeDefinition(col.col_type.type);
+
       paramSource = in_parameterManager->RegisterParameter(++i);
       paramSource->SetParameterType(DSI_PARAM_INPUT);
-      switch (typeInfo.type) {
+      paramSource->SetSQLType(sD.dataType);
+      // Deal with specific case
+      switch (col.col_type.type) {
         case TDatumType::STR: {
-          paramSource->SetSQLType(SQL_VARCHAR);
-          paramSource->SetLength(typeInfo.precision);
-          break;
-        }
-        case TDatumType::TINYINT: {
-          paramSource->SetSQLType(SQL_TINYINT);
-          break;
-        }
-        case TDatumType::SMALLINT: {
-          paramSource->SetSQLType(SQL_SMALLINT);
-          break;
-        }
-        case TDatumType::INT: {
-          paramSource->SetSQLType(SQL_INTEGER);
-          break;
-        }
-        case TDatumType::BIGINT: {
-          paramSource->SetSQLType(SQL_BIGINT);
-          break;
-        }
-        case TDatumType::FLOAT: {
-          paramSource->SetSQLType(SQL_FLOAT);
-          break;
-        }
-        case TDatumType::DOUBLE: {
-          paramSource->SetSQLType(SQL_DOUBLE);
+          paramSource->SetLength(col.col_type.precision);
           break;
         }
         case TDatumType::DECIMAL: {
-          paramSource->SetSQLType(SQL_DECIMAL);
-          paramSource->SetLength((simba_int16)typeInfo.precision);
-          paramSource->SetScale((simba_int16)typeInfo.scale);
+          paramSource->SetLength((simba_int16)col.col_type.precision);
+          paramSource->SetScale((simba_int16)col.col_type.scale);
           break;
         }
-        case TDatumType::TIME: {
-          paramSource->SetSQLType(SQL_TIME);
-          break;
-        }
-        case TDatumType::TIMESTAMP: {
-          paramSource->SetSQLType(SQL_TIMESTAMP);
-          break;
-        }
-        case TDatumType::DATE: {
-          paramSource->SetSQLType(SQL_DATE);
-          break;
-        }
-        case TDatumType::BOOL: {
-          paramSource->SetSQLType(SQL_TINYINT);
-          break;
-        }
-        case TDatumType::INTERVAL_YEAR_MONTH: {
-          paramSource->SetSQLType(SQL_INTERVAL_YEAR_TO_MONTH);
-          break;
-        }
-        case TDatumType::INTERVAL_DAY_TIME: {
-          paramSource->SetSQLType(SQL_INTERVAL_DAY_TO_SECOND);
-          break;
+        case TDatumType::LINESTRING:
+        case TDatumType::POLYGON:
+        case TDatumType::MULTIPOLYGON: {
+          std::vector<simba_wstring> err;
+          err.push_back("Geometry parameter types not allowed in prepare statement");
+          throw BadDefaultParamException(L"AttrDataTypeNotRecog", err);
         }
         default:
-          std::vector<simba_wstring> err;
-          err.push_back("Param type not allowed in prepare statement");
-          throw BadDefaultParamException(L"AttrDataTypeNotRecog", err);
+          break;
       }
     }
   }
 }
-
-////////////////////////////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////
 void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
                                     IParameterSource* in_paramSrc) {
   ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "PushParamData");
@@ -745,7 +740,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
         in_paramSetStatusSet->SetStatus(in_inputParamSetIter->GetParameterSetIndex(),
                                         DSI_PARAMSET_SUCCESS);
       }
-      m_client->load_table_binary_columnar(m_insertTable, tcolVec);
+      m_client->load_table_binary_columnar(insert_table_name_, tcolVec);
       tcolVec.clear();
       return;
     } else {
@@ -1115,7 +1110,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
 
   // The "max rows" configuration attribute also gets added as a LIMIT contraint for
   // SELECT queries.
-  if (m_isSelect && m_maxRows > 0) {
+  if (is_select(command_type_) && m_maxRows > 0) {
     try {
       if (!std::regex_search(query, limitEx)) {
         query = regex_replace(query, endSemiColonEx, "");
@@ -1138,8 +1133,9 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
 
   query = regex_replace(query, endSemiColonEx, "");
 
-  m_client->sql_execute(result, query + (m_isSelect ? "" : ";"), false, nonce, m_maxRows);
-  if (m_isSelect) {
+  m_client->sql_execute(
+      result, query + (is_select(command_type_) ? "" : ";"), false, nonce, m_maxRows);
+  if (is_select(command_type_)) {
     if (!m_isPrepared) {
       m_results->EraseResult(0);
     }
@@ -1147,12 +1143,14 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   } else {
     // DDL statements typically return -1 (ROW_COUNT_UNKNOWN), while DML statements return
     // the number of rows affected by the DML statement.
-    if (!m_isPrepared)
+    if (!m_isPrepared) {
       m_results->EraseResult(0);
-    if (m_isInsert)
+    }
+    if (is_insert(command_type_)) {
       m_results->AddResult(new DSISimpleRowCountResult((simba_unsigned_native)1));
-    else
+    } else {
       m_results->AddResult(new DSISimpleRowCountResult((simba_unsigned_native)-1));
+    }
   }
 }
 

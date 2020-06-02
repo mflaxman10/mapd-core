@@ -12,7 +12,8 @@ Base_tble::~Base_tble() {}
 
 Table_tt1::Table_tt1(L_connection& conn)
     : Base_tble(std::string("tt_1")), dr_conn(conn) {}
-const std::wstring Table_tt1::param_insert_stm = L"insert into tt_1 values (?, ?)";
+const std::wstring Table_tt1::param_insert_stm =
+    L"insert into tt_1(p_string, m_int) values (?, ?)";
 const std::wstring Table_tt1::sql_select = L"select * from tt_1";
 void Table_tt1::create_table() {
   Local_Handle hstmt(SQL_HANDLE_STMT);

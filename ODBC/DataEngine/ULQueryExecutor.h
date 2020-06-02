@@ -34,6 +34,26 @@ class ULQueryExecutor : public Simba::DSI::IQueryExecutor {
   // Public
   // ======================================================================================
  public:
+  enum class CMD_TYPE { undefined_type = 0, select_type = 1, insert_type = 2 };
+  inline static bool is_select(CMD_TYPE cT) {
+    if (cT == CMD_TYPE::select_type) {
+      return true;
+    }
+    return false;
+  }
+  inline static bool is_insert(CMD_TYPE cT) {
+    if (cT == CMD_TYPE::insert_type) {
+      return true;
+    }
+    return false;
+  }
+  inline static bool is_undefined(CMD_TYPE cT) {
+    if (cT == CMD_TYPE::undefined_type) {
+      return true;
+    }
+    return false;
+  }
+
   /// @brief Constructor.
   ///
   /// @param in_log               The logger to use for this object. (NOT OWN)
@@ -41,9 +61,7 @@ class ULQueryExecutor : public Simba::DSI::IQueryExecutor {
   /// @param in_isParameterized   True if a parameter exists in the query; false
   /// otherwise.
   ULQueryExecutor(ILogger* in_log,
-                  bool in_isSelect,
-                  bool in_isInsert,
-                  std::string in_insertTable,
+                  CMD_TYPE command_type,
                   bool in_isParameterized,
                   std::shared_ptr<PersistentClient> client,
                   std::string query,
@@ -51,7 +69,8 @@ class ULQueryExecutor : public Simba::DSI::IQueryExecutor {
 
   /// @brief Destructor.
   virtual ~ULQueryExecutor();
-
+  void add_insert_table_name(const std::string& table_name);
+  void add_insert_fields(std::vector<std::string>& fields);
   /// @brief Clears parameter data that has been pushed down and cancels the current
   /// execution.
   ///
@@ -360,38 +379,26 @@ class ULQueryExecutor : public Simba::DSI::IQueryExecutor {
 
   // The executed query.
   std::string m_query;
+  simba_int32 m_maxRows;
+  CMD_TYPE command_type_;
+  simba_string insert_table_name_;
+  // MapD Thrift Client.
+  std::shared_ptr<PersistentClient> m_client;
+  std::vector<std::string> insert_fields_;
+  typedef struct {
+    std::shared_ptr<std::string>(value);
+    std::string stringValue;
+  } MAPD_PUSHED_PARAM;
+  std::queue<MAPD_PUSHED_PARAM> m_pushedParams;
+  AutoPtr<Simba::DSI::DSIResults> m_results;
 
   typedef struct {
     std::string value;
     std::string stringValue;
   } MAPD_PARAM;
 
-  typedef struct {
-    std::shared_ptr<std::string>(value);
-    std::string stringValue;
-  } MAPD_PUSHED_PARAM;
-
-  std::queue<MAPD_PUSHED_PARAM> m_pushedParams;
-
-  // Max rows in a select.
-  simba_int32 m_maxRows;
-
-  // A flag indicating if a select statement.
-  bool m_isSelect;
-
-  // A flag indicating if an insert statement.
-  bool m_isInsert;
-
-  // Target table for inserts.
-  simba_string m_insertTable;
-
-  // MapD Thrift Client.
-  std::shared_ptr<PersistentClient> m_client;
-
-  // OmniSciClient session ID.
-
-  // The results managed by the executor. (OWN)
-  AutoPtr<Simba::DSI::DSIResults> m_results;
+  void reorder_field_vector(TRowDescriptor& row_descriptor);
+  simba_uint16 test_parameterized_number() const;
 };
 }  // namespace UltraLight
 }  // namespace Simba

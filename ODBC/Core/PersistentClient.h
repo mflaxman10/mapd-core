@@ -38,6 +38,7 @@ class PersistentClient {
                const std::string& dbname);
 
   void disconnect();
+  void sql_validate(TRowDescriptor& _return, const std::string& query);
   void sql_execute(TQueryResult& _return,
                    const std::string& query,
                    const bool column_format,

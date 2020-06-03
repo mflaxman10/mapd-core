@@ -153,4 +153,26 @@ inline std::pair<std::string, std::string> file_path_split(
     throw Simba::Support::ErrorException(key, UL_ERROR, id, msgParams);  \
   }
 
+// Key must point to an xml error message taking 3 extra argumnets
+// on original message
+#define EXTRA_EXCEPTION_DETAILS(key, id, ex, msg) \
+  extra_exception_details(__FILE__, __LINE__, key, id, ex, msg)
+inline void extra_exception_details(std::string file,
+                                    unsigned int lineno,
+                                    DiagState key,
+                                    simba_wstring id,
+                                    Simba::Support::ErrorException& ex,
+                                    simba_wstring& message) {
+  const std::vector<simba_wstring>* old_msg_params = ex.GetMessageParams();
+  {
+    std::vector<simba_wstring> msg_params;
+    msg_params = *old_msg_params;
+    msg_params.push_back(simba_wstring(file_path_split(file).first));
+    msg_params.push_back(simba_wstring(std::to_string(lineno)));
+    msg_params.push_back(message);
+    throw Simba::Support::ErrorException(
+        key, Simba::UltraLight::UL_ERROR, id, msg_params);
+  }
+}
+
 #endif

@@ -1019,6 +1019,44 @@ TEST(ODBCTests, Test13_parallel) {
   for (size_t target = 0; target < futures.size(); target++)
     futures[target].get();
 }
+
+TEST(ODBCTests, Test14_SQL_prepare_on_select) {
+  Driver_connection dr_conn(Driver_connection::default_connection_str);
+
+  Table_sqlprepare bt_tble(dr_conn);
+  // The test creates three different tables; the first with
+  // a single m_text16 TEXT encoding dict(16)) column the next
+  // with two columns - (m_int INTEGER, m_text16 TEXT encoding dict(16)).
+  // The last with two similar columns - (m_text16 TEXT encoding dict(16), m_int INTEGER)
+  // This ensure the columns are returned in the correct order.
+  for (auto index : std::vector<unsigned int>{1, 2, 3}) {
+    bt_tble.create_table(index);
+
+    Local_Handle hstmt(SQL_HANDLE_STMT);
+    hstmt.allocate(dr_conn.get_connection());
+
+    RETCODE rc =
+        SQLPrepare(hstmt,
+                   const_cast<SQLWCHAR*>(Table_sqlprepare::sql_select_str.c_str()),
+                   (SQLINTEGER)Table_sqlprepare::sql_select_str.length());
+    ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+    SQLSMALLINT numColumn = 0;
+    rc = SQLNumResultCols(hstmt, &numColumn);
+    SQLSMALLINT buffUsed = 0;
+    std::vector<std::wstring> labels;
+    for (SQLUSMALLINT i = 1; i < numColumn + 1; i++) {
+      std::array<char, 1024> buff;
+      rc = SQLColAttribute(
+          hstmt, i, SQL_DESC_LABEL, &buff, (SQLSMALLINT)1024, &buffUsed, NULL);
+      ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+      wchar_t* ppp = (wchar_t*)&buff;
+      std::wstring label(ppp, ppp + buffUsed);
+      labels.emplace_back(label);
+    }
+    ASSERT_TRUE(bt_tble.test_reference_values(index, labels));
+  }
+}
+
 /* main module and arguments processing */
 namespace po = boost::program_options;
 int main(int argc, char* argv[]) {

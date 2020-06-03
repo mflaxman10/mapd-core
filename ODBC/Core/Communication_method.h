@@ -48,16 +48,16 @@ inline void doMethodCall(PersistentClient* pC, FUNCTOR_TYPE functor) {
                   "connection. Error [";
       e_stream << ttE.what() << "]";
     } catch (TOmniSciException& tmE) {
-      e_stream << "TOmniSciException caught Thrift connection, retry connection. "
-                  "Error [";
+      ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", w_converter(tmE.what()))
       e_stream << tmE.error_msg << "]";
     } catch (TException& tE) {
       ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", w_converter(tE.what()));
     } catch (...) {
       ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", L"Unknown error");
     }
-    if (retry_count++ >= 2)
+    if (retry_count++ >= 2) {
       ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", w_converter(e_stream.str()));
+    }
     pC->m_log->LogWarning("",
                           __FILE__,
                           std::to_string(__LINE__).c_str(),

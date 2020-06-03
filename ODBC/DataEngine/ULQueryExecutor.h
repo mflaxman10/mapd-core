@@ -397,6 +397,7 @@ class ULQueryExecutor : public Simba::DSI::IQueryExecutor {
     std::string stringValue;
   } MAPD_PARAM;
 
+  void set_select_meta_data(TRowSet& row_set);
   void reorder_field_vector(TRowDescriptor& row_descriptor);
   simba_uint16 test_parameterized_number() const;
 };

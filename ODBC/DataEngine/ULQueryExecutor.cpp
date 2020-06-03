@@ -124,6 +124,9 @@ ULQueryExecutor::ULQueryExecutor(ILogger* in_log,
   if (is_insert(command_type_)) {
     m_results->AddResult(new DSISimpleRowCountResult((simba_unsigned_native)1));
   } else {
+    if (is_select(command_type_)) {
+      set_select_meta_data(row_set);
+    }
     m_results->AddResult(new ULResultSet(m_log, row_set));
   }
 }
@@ -1183,4 +1186,15 @@ simba_uint16 ULQueryExecutor::GetNumParams() {
   ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "GetNumParams");
 
   return m_paramCount;
+}
+
+void ULQueryExecutor::set_select_meta_data(TRowSet& row_set) {
+  TRowDescriptor trow_descriptor;
+  try {
+    m_client->sql_validate(trow_descriptor, m_query);
+  } catch (Simba::Support::ErrorException& ex) {
+    simba_wstring param = L"Error for query [" + m_query + L"]";
+    EXTRA_EXCEPTION_DETAILS(DIAG_GENERAL_ERROR, L"OMTableMetaData", ex, param);
+  }
+  row_set.__set_row_desc(trow_descriptor);
 }

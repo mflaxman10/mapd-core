@@ -197,6 +197,13 @@ void PersistentClient::sql_execute(TQueryResult& _return,
         _return, m_sessionId, query, column_format, nonce, first_n, -1);
   });
 }
+
+void PersistentClient::sql_validate(TRowDescriptor& _return, const std::string& query) {
+  doMethodCall(this, [this, &_return, query]() {
+    m_mapd_client->sql_validate(_return, m_sessionId, query);
+  });
+}
+
 void PersistentClient::get_tables(std::vector<std::string>& _return) {
   doMethodCall(this,
                [this, &_return]() { m_mapd_client->get_tables(_return, m_sessionId); });

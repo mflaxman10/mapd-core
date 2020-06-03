@@ -149,3 +149,32 @@ class Table_tt4 : public Base_tble {
   std::vector<wchar_t> m_multi_polygon;
   SQLLEN m_multi_polygon_len = 0;
 };
+
+class Table_sqlprepare : public Base_tble {
+  /*used to load a table and do a SQLPrepare on a select to get meta data*/
+ public:
+  static const std::wstring create_table_str_def1;
+  static const std::wstring create_table_str_def2;
+  static const std::wstring create_table_str_def3;
+  static const std::wstring drop_table_str;
+  static const std::wstring sql_select_str;  // L"select * from sqlprepare_table"
+
+  explicit Table_sqlprepare(L_connection& conn);  // : dr_conn(conn) {}
+  void create_table();
+  void create_table(unsigned int index);
+  void load_data() {}
+  void load_data(int num_rows = 0) {}
+  bool test_max_values() { return false; }
+  bool test_reference_values();
+  bool test_reference_values(unsigned int index,
+                             const std::vector<std::wstring>& values) const;
+  void zero_bind_data() {}
+  void max_bind_data() {}
+  void min_bind_data() {}
+  void bind_param(Local_Handle& hstmt, Param_type param_type) {}
+  void bind_col(Local_Handle& hstmt) {}
+
+  // private:
+  L_connection& dr_conn;
+  const std::string m_label = "sqlprepare_table";
+};

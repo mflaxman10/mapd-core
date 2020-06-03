@@ -206,7 +206,7 @@ std::string standardize_query(const simba_wstring& in_query) {
   std::regex spaceBeforeBracket(" \\(");
   query = std::regex_replace(query, spaceBeforeBracket, "(");
 
-  // remove the space around comas to make spliting
+  // remove the space around commas to make spliting
   // field list or value lists (see above example) easier.
   std::regex spaceAroundComa("( , )|( ,)|(, )");
   query = std::regex_replace(query, spaceAroundComa, ",");

@@ -581,3 +581,86 @@ void Table_tt4::bind_col(Local_Handle& hstmt) {
                   &m_multi_polygon_len);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 }
+
+// sqlprepare
+
+/*used to load a table and do a SQLPrepare on a select to get meta data*/
+
+const std::wstring Table_sqlprepare::sql_select_str = L"select * from sqlprepare_table";
+
+const std::wstring Table_sqlprepare::create_table_str_def1 =
+    L"create table sqlprepare_table (m_text16 TEXT encoding dict(16))";
+const std::wstring Table_sqlprepare::create_table_str_def2 =
+    L"create table sqlprepare_table (m_int INTEGER, m_text16 TEXT encoding "
+    L"dict(16))";
+const std::wstring Table_sqlprepare::create_table_str_def3 =
+    L"create table sqlprepare_table (m_text16 TEXT encoding dict(16), m_int "
+    L"INTEGER)";
+const std::wstring Table_sqlprepare::drop_table_str =
+    L"drop table if exists sqlprepare_table";
+Table_sqlprepare::Table_sqlprepare(L_connection& conn)
+    : Base_tble(std::string("sqlprepare_table")), dr_conn(conn) {}
+void Table_sqlprepare::create_table() {
+  create_table(1);
+}
+void Table_sqlprepare::create_table(
+    unsigned int index) {  // index defaults to 1 in header
+  Local_Handle hstmt(SQL_HANDLE_STMT);
+  hstmt.allocate(dr_conn.get_connection());
+  RETCODE rc = SQLExecDirect(
+      hstmt, const_cast<SQLWCHAR*>(Table_sqlprepare::drop_table_str.c_str()), SQL_NTS);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+  switch (index) {
+    case 1: {
+      rc = SQLExecDirect(
+          hstmt,
+          const_cast<SQLWCHAR*>(Table_sqlprepare::create_table_str_def1.c_str()),
+          SQL_NTS);
+      break;
+    }
+    case 2: {
+      rc = SQLExecDirect(
+          hstmt,
+          const_cast<SQLWCHAR*>(Table_sqlprepare::create_table_str_def2.c_str()),
+          SQL_NTS);
+      break;
+    }
+    case 3: {
+      rc = SQLExecDirect(
+          hstmt,
+          const_cast<SQLWCHAR*>(Table_sqlprepare::create_table_str_def3.c_str()),
+          SQL_NTS);
+      break;
+    }
+    default:
+      throw std::runtime_error("invalid index supplied");
+  }
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+}
+
+bool Table_sqlprepare::test_reference_values() {
+  throw std::runtime_error(
+      "test_reference_values with param not implement in this class");
+}
+
+bool Table_sqlprepare::test_reference_values(
+    unsigned int index,
+    const std::vector<std::wstring>& values) const {
+  switch (index) {
+    case 1: {
+      bool xxx = (values.size() == 1 && values[0].compare(L"VARCHAR"));
+      return xxx;
+    }
+    case 2: {
+      return (values.size() == 2 && values[0].compare(L"VARCHAR") &&
+              values[1].compare(L"INTEGER"));
+    }
+    case 3: {
+      return (values.size() == 2 && values[0].compare(L"INTEGER") &&
+              values[1].compare(L"VARCHAR"));
+    }
+    default:
+      throw std::range_error("invalid index supplied");
+  }
+  return false;
+}

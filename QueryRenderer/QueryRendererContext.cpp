@@ -291,12 +291,14 @@ void QueryRendererContext::buildMarkShaders(
     const std::string& resourceTrackingString,
     gfx::ShaderManager::BuilderShPtrVector builders) const {
   gfx::DeviceContext::ContextGuard ctx_guard(nullptr, false);
+  auto caches = getShaderManager().createCacheVector(builders);
+
   for (auto& itr : mark._perGpuData) {
     auto& mark_per_gpu_data = itr.second;
     auto& root_per_gpu_data = mark_per_gpu_data.getRootPerGpuData();
     ctx_guard.activate(&root_per_gpu_data.getDeviceContext());
     auto material = root_per_gpu_data.getResourceManager().createMaterial(
-        resourceTrackingString, builders);
+        resourceTrackingString, caches);
     switch (slot) {
       case MarkGpuResourceSlot::kFill:
         mark_per_gpu_data.fillMaterials.push_back(std::move(material));

@@ -26,6 +26,7 @@
 
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/ShaderCompiler/JSONSchemas.h"
+#include "GfxDriver/ShaderCompiler/ShaderRedecorator.h"
 #include "GfxDriver/ShaderCompiler/SpirvArtifacts.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
 #include "GfxDriver/TypeGLSL.h"
@@ -100,18 +101,8 @@ void ShaderManager::Builder::addOperator(OpType type,
                                          std::string str1,
                                          std::string str2,
                                          bool is_required) {
-  // reset the cache
-  cache_.is_valid = false;
   // TODO(is_required to std::optional)
   op_list_.emplace_back(type, std::move(str1), std::move(str2), is_required);
-}
-
-void ShaderManager::Builder::clearCache() {
-  cache_.is_valid = false;
-  cache_.glsl.clear();
-  cache_.glsl.shrink_to_fit();
-  cache_.spirv.resize(0);
-  cache_.spirv.shrink_to_fit();
 }
 
 ShaderStage ShaderManager::Builder::getShaderStage() const {
@@ -186,7 +177,6 @@ void ShaderManager::Builder::replaceFunctionDefinition(std::string name,
 void ShaderManager::Builder::addSubroutineBinding(std::string call,
                                                   std::string target,
                                                   bool is_required) {
-  cache_.is_valid = false;
   subroutine_map_[call] = {target, is_required};
 }
 namespace {
@@ -327,7 +317,8 @@ spirv_t optimize_spirv(const spirv_t& spirv_in) {
 ShaderManager::ShaderManager(LibraryUqPtr library)
     : library_(std::move(library))
     , can_save_artifacts_(false)
-    , always_save_artifacts_(ShaderArtifactTypeBits::kNone) {
+    , always_save_artifacts_(ShaderArtifactTypeBits::kNone)
+    , use_vulkan_rules_(false) {
   CHECK(library_);
   glslang_wrapper_ = std::make_unique<GlslangWrapper>(*library_);
   library_->add("Marks/typeDefines.glsl", "glsl", "glsl", type_defines_string);
@@ -355,8 +346,9 @@ ShaderManager::~ShaderManager() {
   library_ = nullptr;
 }
 
-void ShaderManager::init(std::string_view extension_str) {
+void ShaderManager::init(std::string_view extension_str, bool use_vulkan_rules) {
   extension_str_ = extension_str;
+  use_vulkan_rules_ = use_vulkan_rules;
 }
 
 const std::string& ShaderManager::getTemplate(const std::string& internal_path) const {
@@ -451,19 +443,14 @@ std::string ShaderManager::buildGlslSubString(const Builder& builder) const {
   // just return the glsl string (no preamble)
   return processOperators(builder, nullptr).first;
 }
+
 // For Spirv, we generate a Glsl string and a function call replace map. This
 // encapsulates both the kReplaceFuncCall operator and subroutines. These get passed
 // to glslang which first parses the GLSL into parse trees. We then traverse those
 // replacing function call nodes with their new targets.
-spirv_t ShaderManager::buildSpirv(Builder& builder,
-                                  bool use_vulkan_rules,
-                                  bool save_artifacts) const {
-  // Return cached spirv if we have it
-  if (builder.cache_.is_valid) {
-    return builder.cache_.spirv;
-  }
-  builder.clearCache();
-
+std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(Builder& builder,
+                                                       bool use_vulkan_rules,
+                                                       bool save_artifacts) const {
   // Seed a unified function call replacement map to handle both subroutine
   // call rebinding and plain replacement operators. This can all be cleaned up once
   // we commit to Spirv exclusively and ditch the pure GLSL path.
@@ -472,15 +459,13 @@ spirv_t ShaderManager::buildSpirv(Builder& builder,
 
   // Build GLSL string and function bindings
   // TODO(scb): multi-string support in glslangWrapper
-  std::string local_preamble;
-  std::tie(builder.cache_.glsl, local_preamble) =
-      processOperators(builder, &func_rebind_map);
+  auto const [glsl, local_preamble] = processOperators(builder, &func_rebind_map);
 
   // Generate spirv
   std::string pretty_name = library_item_to_filename(builder.library_item_);
   auto compile_result =
       glslang_wrapper_->glslToSpirv(pretty_name,
-                                    builder.cache_.glsl,
+                                    glsl,
                                     spirv_shader_header + local_preamble,
                                     builder.entry_point_,
                                     builder.shader_stage_,
@@ -489,17 +474,18 @@ spirv_t ShaderManager::buildSpirv(Builder& builder,
 
   spirv_t opt_spirv;
 
+  spirv_t spirv;
   // Check if the spirv blob is empty
   if (!compile_result.first.empty()) {
-    builder.cache_.spirv = std::move(compile_result.first);
-
     // TODO(scb): formalize spirv-opt pass / reflection
 #if USE_SPIRV_OPT
     // TODO(scb): decide if we want to keep both the vanilla and optimized spirv around.
     // For now we only keep one, and just return vanilla vs optimized based on the
     // build flag.
     // Will resolve this with formal support for spirv-opt [BE-2779]
-    builder.cache_.spirv = optimize_spirv(builder.cache_.spirv);
+    spirv = optimize_spirv(std::move(compile_result.first));
+#else
+    spirv = std::move(compile_result.first);
 #endif
   } else {
     // Write all artifacts on error with debug builds
@@ -522,22 +508,17 @@ spirv_t ShaderManager::buildSpirv(Builder& builder,
         serializeBuilder(builder, basename);
       }
 
-      write_spirv_artifacts(builder.cache_.glsl,
-                            builder.cache_.spirv,
-                            opt_spirv,
-                            basename,
-                            artifacts_to_save);
+      write_spirv_artifacts(glsl, spirv, opt_spirv, basename, artifacts_to_save);
     }
   }
 
   // Check if the spirv is empty. We do this last so we can save any useful artifacts
   // for debugging first. CompileResult should contain useful error log info, but handle
   // the empty case too.
-  RUNTIME_EX_ASSERT(!builder.cache_.spirv.empty(),
+  RUNTIME_EX_ASSERT(!spirv.empty(),
                     compile_result.second.empty()
                         ? "Error generating Spir-V for \"" + pretty_name + "\""
                         : compile_result.second);
-  builder.cache_.is_valid = true;
 
 #if 0
   // print cache size
@@ -546,15 +527,10 @@ spirv_t ShaderManager::buildSpirv(Builder& builder,
   std::cout << "  glsl:     " << builder.cache_.glsl.size() << "\n";
 #endif
 
-  return builder.cache_.spirv;
-}
+  auto const& shader_stage = builder.getShaderStage();
 
-ShaderReflection& ShaderManager::getReflection(Builder& builder) const {
-  return builder.cache_.reflection;
-}
-
-const ShaderReflection& ShaderManager::getReflection(const Builder& builder) const {
-  return builder.cache_.reflection;
+  return std::make_unique<ShaderCache>(
+      std::move(spirv), std::move(glsl), shader_stage, std::move(builder.entry_point_));
 }
 
 void ShaderManager::saveArtifacts(const Builder& builder,
@@ -573,9 +549,31 @@ void ShaderManager::saveArtifacts(const Builder& builder,
 
     serializeBuilder(builder, basename);
 
-    write_spirv_artifacts(
-        builder.cache_.glsl, builder.cache_.spirv, spirv_t(), basename, type);
+    // TODO(matt,t): Disabled as we move from builders to caches
+    //    write_spirv_artifacts(
+    //        builder.cache_.glsl, builder.cache_.spirv, spirv_t(), basename, type);
   }
+}
+
+ShaderCacheShPtrVector ShaderManager::createCacheVector(BuilderShPtrVector& builders,
+                                                        bool save_artifacts) const {
+  ShaderCacheShPtrVector caches;
+  ShaderRedecorator shader_redecorator;
+  // TODO(matt.t): pass in a real resource tracking string
+  shader_redecorator.initialize(use_vulkan_rules_, "");
+
+  for (auto& builder : builders) {
+    auto cache = createCache(builder, false);
+    shader_redecorator.redecorate(cache->getSpirv(), cache->getReflection());
+    caches.push_back(cache);
+  }
+
+  return caches;
+}
+
+std::shared_ptr<ShaderCache> ShaderManager::createCache(BuilderShPtr& builder,
+                                                        bool save_artifacts) const {
+  return buildSpirv(*builder, use_vulkan_rules_, save_artifacts);
 }
 
 ShaderManager::BuilderShPtr ShaderManager::createBuilder(
@@ -599,11 +597,6 @@ ShaderManager::BuilderShPtr ShaderManager::cloneBuilder(const Builder& src) cons
       std::make_shared<Builder>(src.library_item_, src.requires_, src.entry_point_);
   clone->op_list_ = src.op_list_;
   clone->subroutine_map_ = src.subroutine_map_;
-
-  clone->cache_.is_valid = src.cache_.is_valid;
-  clone->cache_.spirv = src.cache_.spirv;
-  clone->cache_.glsl = src.cache_.glsl;
-  clone->cache_.reflection = src.cache_.reflection;  // @TODO(se) need this?
 
   return clone;
 }

@@ -54,6 +54,7 @@ class DriverInstance : boost::noncopyable {
   static const std::thread::id main_thread_id_;
 
   BaseDriverUqPtr driver_;
+  DriverType driver_type_;
   const GfxContext& gfx_context_;
 };
 

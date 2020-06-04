@@ -12,8 +12,8 @@ class GLMaterial : public Material {
  public:
   explicit GLMaterial(const DeviceContext& device_ctx,
                       std::string_view resource_tracking_string,
-                      ShaderManager::BuilderShPtrVector& builders)
-      : Material(device_ctx, resource_tracking_string, builders) {}
+                      ShaderCacheShPtrVector& caches)
+      : Material(device_ctx, resource_tracking_string, caches) {}
   explicit GLMaterial(const DeviceContext& device_ctx, const Material& material_to_clone)
       : Material(device_ctx, material_to_clone) {}
   GLMaterial() = delete;

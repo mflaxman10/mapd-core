@@ -9,10 +9,10 @@ namespace gfx {
 
 Material::Material(const DeviceContext& device_ctx,
                    std::string_view resource_tracking_string,
-                   ShaderManager::BuilderShPtrVector& builders)
+                   ShaderCacheShPtrVector& caches)
     : device_ctx_(device_ctx) {
   auto& rsrc_mgr = device_ctx_.getResourceManager();
-  shader_ = rsrc_mgr.createShader(resource_tracking_string, builders);
+  shader_ = rsrc_mgr.createShader(resource_tracking_string, caches);
   createLocalUniformBuffersForShader(resource_tracking_string);
 }
 

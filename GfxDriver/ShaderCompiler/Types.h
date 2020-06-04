@@ -45,4 +45,7 @@ using GlslangWrapperUqPtr = std::unique_ptr<GlslangWrapper>;
 class ShaderReflection;
 using ShaderReflectionUqPtr = std::unique_ptr<ShaderReflection>;
 
+class ShaderCache;
+using ShaderCacheShPtrVector = std::vector<std::shared_ptr<ShaderCache>>;
+
 }  // namespace gfx

@@ -205,6 +205,7 @@ void QueryRenderSMAAPass::initBaseResources() {
   if (use_predication_) {
     edge_detect_builders[1]->addPreambleString("#define SMAA_PREDICATION");
   }
+  auto edge_detect_caches = shader_mgr.createCacheVector(edge_detect_builders);
 
   // build the blending weight calculation shader
   auto blend_weight_builders =
@@ -212,6 +213,7 @@ void QueryRenderSMAAPass::initBaseResources() {
                                       {"Rendering/SMAABlendingWeightCalculation.frag"}});
 
   blend_weight_builders[1]->addPreambleString(quality_preset_str);
+  auto blend_weight_caches = shader_mgr.createCacheVector(blend_weight_builders);
 
   // build the neighborhood blending shader
   auto blend_builders = shader_mgr.createBuilderVector(
@@ -221,6 +223,7 @@ void QueryRenderSMAAPass::initBaseResources() {
   if (use_reprojection_) {
     blend_builders[1]->addPreambleString("#define SMAA_REPROJECTION");
   }
+  auto blend_caches = shader_mgr.createCacheVector(blend_builders);
 
   //
   // initialize GpuData map, creating the GpuData classes and materials
@@ -238,11 +241,11 @@ void QueryRenderSMAAPass::initBaseResources() {
     auto& resource_mgr = device_ctx.getResourceManager();
 
     gpu_data.edge_detection_material_ =
-        resource_mgr.createMaterial("SMAA Edge Detection", edge_detect_builders);
+        resource_mgr.createMaterial("SMAA Edge Detection", edge_detect_caches);
     gpu_data.blending_weight_material_ =
-        resource_mgr.createMaterial("SMAA Blending Weight", blend_weight_builders);
+        resource_mgr.createMaterial("SMAA Blending Weight", blend_weight_caches);
     gpu_data.neighborhood_blend_material_ =
-        resource_mgr.createMaterial("SMAA Neighborhood Blend", blend_builders);
+        resource_mgr.createMaterial("SMAA Neighborhood Blend", blend_caches);
 
     gpu_data.area_texture_ =
         resource_mgr.createTexture2d(ResourceTrackingString("SMAA Area"),

@@ -127,24 +127,32 @@ void GlobalRenderContext::initCachesAndResources() {
                                       {"Rendering/accumulatorTx_findExtents.frag"}});
   accum_extents_builders_single[1]->prependTemplate(
       "Rendering/accumulatorTx_singleValFunc.glsl");
+  auto accum_extents_caches_single =
+      shader_mgr.createCacheVector(accum_extents_builders_single);
+
   auto accum_stddev_builders_single =
       shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
                                       {"Rendering/accumulatorTx_findStdDev.frag"}});
   accum_stddev_builders_single[1]->prependTemplate(
       "Rendering/accumulatorTx_singleValFunc.glsl");
+  auto accum_stddev_caches_single =
+      shader_mgr.createCacheVector(accum_stddev_builders_single);
+
   auto accum_extents_builders_array =
       shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
                                       {"Rendering/accumulatorTx_findExtents.frag"}});
-
   accum_extents_builders_array[1]->prependTemplate(
       "Rendering/accumulatorTx_arrayValFunc.glsl");
+  auto accum_extents_caches_array =
+      shader_mgr.createCacheVector(accum_extents_builders_array);
 
   auto accum_stddev_builders_array =
       shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
                                       {"Rendering/accumulatorTx_findStdDev.frag"}});
-
   accum_stddev_builders_array[1]->prependTemplate(
       "Rendering/accumulatorTx_arrayValFunc.glsl");
+  auto accum_stddev_caches_array =
+      shader_mgr.createCacheVector(accum_stddev_builders_array);
 
   // Build global gpu resources
   for (auto const& device_info : device_group) {
@@ -203,16 +211,16 @@ void GlobalRenderContext::initCachesAndResources() {
     {
       auto& materials = *gpu_data->accumExtentsMaterialsPtr;
       materials.textureExtents =
-          rsrc_mgr.createMaterial("Accum Extents", accum_extents_builders_single);
+          rsrc_mgr.createMaterial("Accum Extents", accum_extents_caches_single);
 
       materials.textureStdDev =
-          rsrc_mgr.createMaterial("Accum StdDev", accum_stddev_builders_single);
+          rsrc_mgr.createMaterial("Accum StdDev", accum_stddev_caches_single);
 
       materials.textureArrayExtents =
-          rsrc_mgr.createMaterial("Accum Extents Array", accum_extents_builders_array);
+          rsrc_mgr.createMaterial("Accum Extents Array", accum_extents_caches_array);
 
       materials.textureArrayStdDev =
-          rsrc_mgr.createMaterial("Accum StdDev Array", accum_stddev_builders_array);
+          rsrc_mgr.createMaterial("Accum StdDev Array", accum_stddev_caches_array);
     }
   }
 

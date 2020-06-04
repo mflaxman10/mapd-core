@@ -44,9 +44,9 @@ GLShader::~GLShader() {
   cleanupResource();
 }
 
-GLShader::CompileResult GLShader::compileShader(ShaderManager::Builder& builder) {
+GLShader::CompileResult GLShader::compileShader(ShaderCache& cache) {
   GLuint id;
-  switch (builder.getShaderStage()) {
+  switch (cache.getShaderStage()) {
     case ShaderStage::kVertex:
       CHECK_GL_ERROR(vert_shader_id_ = glCreateShader(GL_VERTEX_SHADER));
       id = vert_shader_id_;
@@ -65,15 +65,9 @@ GLShader::CompileResult GLShader::compileShader(ShaderManager::Builder& builder)
       CHECK(false);
   }
 
-  auto const& shader_mgr = getDeviceContext().getResourceManager().getShaderManager();
-
-  // compile and cache spirv binary (undecorated)
-  auto spirv = shader_mgr.buildSpirv(builder, false /* OpenGL */);
-  auto entry_point = builder.getEntryPoint();
+  auto& spirv = cache.getSpirv();
+  auto& entry_point = cache.getEntryPoint();
   CHECK(!spirv.empty());
-
-  // decorate for this Shader
-  shader_redecorator_.redecorate(spirv, shader_mgr.getReflection(builder));
 
   // pass to GL
   if (getDeviceContext().queryDriverCapability(DriverCapability::kSpirV)) {
@@ -122,20 +116,19 @@ GLShader::CompileResult GLShader::compileShader(ShaderManager::Builder& builder)
 }
 
 void GLShader::initResource(std::string_view resource_tracking_string,
-                            const ShaderManager::BuilderShPtrVector& builders) {
-  shader_redecorator_.initialize(false /* OpenGL */, resource_tracking_string);
+                            const ShaderCacheShPtrVector& caches) {
+  caches_ = caches;
 
-  builders_ = builders;
-
-  auto const& shader_mgr = getDeviceContext().getResourceManager().getShaderManager();
-  for (auto builder : builders) {
-    if (builder != nullptr) {
-      auto compile_result = compileShader(*builder);
+  //  auto const& shader_mgr = getDeviceContext().getResourceManager().getShaderManager();
+  for (auto const& cache : caches) {
+    if (cache != nullptr) {
+      auto compile_result = compileShader(*cache);
       if (!compile_result.first) {
         cleanupResourceBase();
-        if (shader_artifacts_enabled_in_build()) {
-          shader_mgr.saveArtifacts(*builder);
-        }
+        // TODO(matt.t): Disabled as we convert from builder to caches
+        //        if (shader_artifacts_enabled_in_build()) {
+        //          shader_mgr.saveArtifacts(*builder);
+        //        }
 
         // TODO(scb): add shader stage name back in
         THROW_RUNTIME_EX("Error compiling shader: " + compile_result.second + "\n");
@@ -159,11 +152,12 @@ void GLShader::initResource(std::string_view resource_tracking_string,
     if (!link_result.first) {
 // clean out the shader references
 #ifndef NDEBUG
-      for (auto builder : builders) {
-        if (builder != nullptr) {
-          shader_mgr.saveArtifacts(*builder);
-        }
-      }
+      // TODO(matt.t): fix this to work with caches
+//      for (auto builder : caches) {
+//        if (builder != nullptr) {
+//          shader_mgr.saveArtifacts(*builder);
+//        }
+//      }
 #endif
       cleanupResourceBase();
       THROW_RUNTIME_EX("Error linking shader program: " + link_result.second);
@@ -174,8 +168,8 @@ void GLShader::initResource(std::string_view resource_tracking_string,
   // where the ShaderManager gets these from is unimportant
   // and will change as Steve rejiggers the cache
   reflections_.clear();
-  for (auto const& builder : builders_) {
-    reflections_.push_back(&shader_mgr.getReflection(*builder));
+  for (auto const& cache : caches_) {
+    reflections_.push_back(&cache->getReflection());
   }
 
   // capture local uniform buffer info
@@ -221,9 +215,9 @@ void GLShader::initResource(std::string_view resource_tracking_string,
 }
 
 void GLShader::cloneTo(GLShader& dest) const {
-  CHECK_GT(builders_.size(), 0u);
+  CHECK_GT(caches_.size(), 0u);
   DeviceContext::ContextGuard ctx_guard(&dest.getDeviceContext(), true);
-  dest.initResource(getTrackingData().origin + " (clone)", builders_);
+  dest.initResource(getTrackingData().origin + " (clone)", caches_);
 }
 
 void GLShader::cleanupResourceBase() {
@@ -246,13 +240,12 @@ void GLShader::cleanupResourceBase() {
 }
 
 void GLShader::makeEmpty() {
-  builders_.clear();
+  caches_.clear();
   reflections_.clear();
   vert_shader_id_ = 0;
   geom_shader_id_ = 0;
   frag_shader_id_ = 0;
   program_id_ = 0;
-  shader_redecorator_.clear();
 }
 
 bool GLShader::hasUniformAttribute(const std::string& attr_name) const {

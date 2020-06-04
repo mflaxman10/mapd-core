@@ -1011,16 +1011,20 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& render_context,
     // single vs multi-gpu earlier in the setup process we can change this, but this is
     // low overhead enough to not stress about it.
     auto [builders_single, builders_multi] = get2ndPassShaderBuilders(texture_array_size);
+    auto caches_single =
+        render_context_.getShaderManager().createCacheVector(builders_single);
+    auto caches_multi =
+        render_context_.getShaderManager().createCacheVector(builders_multi);
     for (auto& root_gpu_data : render_context_.getGlobalContext().getRootPerGpuData()) {
       auto rtn = per_gpu_data_map_.try_emplace(root_gpu_data->getGpuId(), *root_gpu_data);
       auto& gpu_data = rtn.first->second;
       DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
       gpu_data.accum_2nd_pass_material_single =
           gpu_data.getResourceManager().createMaterial("Accum 2nd Pass Single",
-                                                       builders_single);
+                                                       caches_single);
       gpu_data.accum_2nd_pass_material_array =
           gpu_data.getResourceManager().createMaterial("Accum 2nd Pass Multi",
-                                                       builders_multi);
+                                                       caches_multi);
     }
 
     render_context.addAccumulatorScale(parent_scale_.getName());
@@ -1028,15 +1032,19 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& render_context,
     is_shader_dirty_ = false;
   } else if (!just_built_ && is_shader_dirty_) {
     auto [builders_single, builders_multi] = get2ndPassShaderBuilders(texture_array_size);
+    auto caches_single =
+        render_context_.getShaderManager().createCacheVector(builders_single);
+    auto caches_multi =
+        render_context_.getShaderManager().createCacheVector(builders_multi);
     for (auto& gpu_data_itr : per_gpu_data_map_) {
       auto& gpu_data = gpu_data_itr.second;
       DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
       gpu_data.accum_2nd_pass_material_single =
           gpu_data.getResourceManager().createMaterial("Accum 2nd Pass Single",
-                                                       builders_single);
+                                                       caches_single);
       gpu_data.accum_2nd_pass_material_array =
           gpu_data.getResourceManager().createMaterial("Accum 2nd Pass Multi",
-                                                       builders_multi);
+                                                       caches_multi);
     }
     is_shader_dirty_ = false;
   } else {

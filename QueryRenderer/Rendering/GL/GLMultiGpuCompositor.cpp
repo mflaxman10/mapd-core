@@ -305,19 +305,21 @@ void GLMultiGpuCompositor::initMaterialResources() {
     builders[1]->replaceFirstTag("numSamples", std::to_string(num_samples_));
   }
   builders[1]->replaceFirstTag("doMultiSample", std::to_string(do_multisample));
+  auto caches = shader_mgr.createCacheVector(builders);
 
   // Create the compositing material
-  gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_, false);
+  gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_);
   compositor_material_ =
-      comp_device_ctx_.getResourceManager().createMaterial("Multi GPU Comp", builders);
+      comp_device_ctx_.getResourceManager().createMaterial("Multi GPU Comp", caches);
 
   // Create builders and material for accumulation compositing pass
   auto accum_builders =
       shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
                                       {"Rendering/multiGpuCompositeAccumulator.frag"}});
+  auto accum_caches = shader_mgr.createCacheVector(accum_builders);
 
   accumulator_material_ = comp_device_ctx_.getResourceManager().createMaterial(
-      "Multi GPU Comp Accum", accum_builders);
+      "Multi GPU Comp Accum", accum_caches);
 }
 
 void GLMultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_ctx,

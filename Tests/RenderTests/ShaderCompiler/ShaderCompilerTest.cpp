@@ -113,7 +113,7 @@ class ShaderCompilerTest : public GTestBase {
     shaderMgr = std::make_unique<ShaderManager>(std::move(library));
     ASSERT_NE(nullptr, shaderMgr) << "Failed to create ShaderMgr";
 
-    ASSERT_NO_THROW(shaderMgr->init(g_extensionString))
+    ASSERT_NO_THROW(shaderMgr->init(g_extensionString, USE_VULKAN_RULES))
         << "ShaderManager::init() threw an exception";
   }
 
@@ -133,8 +133,8 @@ class ShaderCompilerTest : public GTestBase {
     auto builder = deserialize_builder(builder_pathname, *shaderMgr);
     ASSERT_NE(builder, nullptr)
         << "Failed to deserialize builder file: " << builder_pathname;
-
-    spirv_t spirv_gen = shaderMgr->buildSpirv(*builder, USE_VULKAN_RULES);
+    auto shader_cache = shaderMgr->createCache(builder);
+    auto& spirv_gen = shader_cache->getSpirv();
 
     if (g_regenerate_spv) {
       LOG(WARNING) << "Regenerating " << results_pathname;

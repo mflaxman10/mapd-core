@@ -65,13 +65,14 @@ void DistributedRenderBufferCompositor::_initResources() {
   auto accum_builders =
       shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
                                       {"Rendering/multiGpuCompositeAccumulator.frag"}});
+  auto accum_caches = shader_mgr.createCacheVector(accum_builders);
 
-  _accumulatorMaterial = rsrc_mgr.createMaterial("Dist Comp Accum", accum_builders);
+  _accumulatorMaterial = rsrc_mgr.createMaterial("Dist Comp Accum", accum_caches);
 
   auto builders = shader_mgr.createBuilderVector(
       {{"Rendering/fullScreenTriangle.vert"}, {"Rendering/distributedCompositor.frag"}});
-
-  _compositorMaterial = rsrc_mgr.createMaterial("Dist Comp", builders);
+  auto caches = shader_mgr.createCacheVector(builders);
+  _compositorMaterial = rsrc_mgr.createMaterial("Dist Comp", caches);
 
   auto width = _framebuffer.getWidth();
   auto height = _framebuffer.getHeight();

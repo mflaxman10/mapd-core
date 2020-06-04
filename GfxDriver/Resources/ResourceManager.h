@@ -29,9 +29,8 @@ class ResourceManager {
   //
   // shaders
   //
-  virtual resource_ptr<Shader> createShader(
-      std::string_view resource_tracking_string,
-      ShaderManager::BuilderShPtrVector& builders) = 0;
+  virtual resource_ptr<Shader> createShader(std::string_view resource_tracking_string,
+                                            ShaderCacheShPtrVector& caches) = 0;
 
   virtual resource_ptr<Shader> cloneShaderFrom(const Shader* src_shader) = 0;
 
@@ -209,9 +208,8 @@ class ResourceManager {
       const uint32_t num_instances_per_attr = 1,
       IndexBuffer* instanced_ibo = nullptr) const = 0;
 
-  virtual MaterialUqPtr createMaterial(
-      std::string_view resource_tracking_string,
-      ShaderManager::BuilderShPtrVector& builders) const = 0;
+  virtual MaterialUqPtr createMaterial(std::string_view resource_tracking_string,
+                                       ShaderCacheShPtrVector& caches) const = 0;
 
   virtual MaterialUqPtr cloneMaterial(const Material& material_to_clone) const = 0;
 

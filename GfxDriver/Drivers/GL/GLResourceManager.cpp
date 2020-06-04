@@ -28,9 +28,9 @@ GLResourceManager::~GLResourceManager() {
 
 resource_ptr<Shader> GLResourceManager::createShader(
     std::string_view resource_tracking_string,
-    ShaderManager::BuilderShPtrVector& builders) {
+    ShaderCacheShPtrVector& caches) {
   auto r(std::make_unique<GLShader>(device_ctx_));
-  r->initResource(resource_tracking_string, builders);
+  r->initResource(resource_tracking_string, caches);
   return make_resource_ptr<Shader>(addResource(std::move(r), resource_tracking_string));
 }
 
@@ -207,10 +207,9 @@ PrimitiveAssemblyUqPtr GLResourceManager::createPrimitiveAssembly(
                                                instanced_ibo);
 }
 
-MaterialUqPtr GLResourceManager::createMaterial(
-    std::string_view resource_tracking_string,
-    ShaderManager::BuilderShPtrVector& builders) const {
-  return std::make_unique<GLMaterial>(device_ctx_, resource_tracking_string, builders);
+MaterialUqPtr GLResourceManager::createMaterial(std::string_view resource_tracking_string,
+                                                ShaderCacheShPtrVector& caches) const {
+  return std::make_unique<GLMaterial>(device_ctx_, resource_tracking_string, caches);
 }
 
 MaterialUqPtr GLResourceManager::cloneMaterial(const Material& material_to_clone) const {

@@ -19,7 +19,7 @@ namespace gfx {
 const std::thread::id DriverInstance::main_thread_id_ = std::this_thread::get_id();
 
 DriverInstance::DriverInstance(DriverType type, const GfxContext& gfx_context)
-    : driver_{nullptr}, gfx_context_{gfx_context} {
+    : driver_{nullptr}, driver_type_{type}, gfx_context_{gfx_context} {
   if (std::this_thread::get_id() != main_thread_id_) {
     THROW_RUNTIME_EX("A GLDevice instance can only be created on the main thread");
   }
@@ -70,7 +70,8 @@ std::vector<omnisci::UUID> DriverInstance::getUUIDs() const {
 }
 
 void DriverInstance::initShaderManager(ShaderManager& shader_mgr) const {
-  shader_mgr.init(driver_->getShaderExtensionStr());
+  bool use_vulkan_rules = driver_type_ == DriverType::kVulkan;
+  shader_mgr.init(driver_->getShaderExtensionStr(), use_vulkan_rules);
 }
 
 DeviceContextUqPtr DriverInstance::createDeviceContext(const omnisci::UUID& uuid,

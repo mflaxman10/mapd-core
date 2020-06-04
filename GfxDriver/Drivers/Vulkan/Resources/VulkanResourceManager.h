@@ -14,7 +14,7 @@ class VulkanResourceManager : public ResourceManager {
   ~VulkanResourceManager() final = default;
 
   resource_ptr<Shader> createShader(std::string_view resource_tracking_string,
-                                    ShaderManager::BuilderShPtrVector& builders) final {
+                                    ShaderCacheShPtrVector& caches) final {
     return nullptr;
   }
 
@@ -96,7 +96,7 @@ class VulkanResourceManager : public ResourceManager {
       IndexBuffer* instanced_ibo = nullptr) const final;
 
   MaterialUqPtr createMaterial(std::string_view resource_tracking_string,
-                               ShaderManager::BuilderShPtrVector& builders) const final {
+                               ShaderCacheShPtrVector& caches) const final {
     return nullptr;
   }
   MaterialUqPtr cloneMaterial(const Material& material_to_clone) const final {

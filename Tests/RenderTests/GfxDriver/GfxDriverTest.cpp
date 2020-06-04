@@ -435,13 +435,14 @@ using ShaderTest =
 TEST_F(ShaderTest, CanCreateShaderWithBuilders) {
   auto builders = this->gfx_context_->getShaderManager().createBuilderVector(
       {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SMAASeparateMultiSample.frag"}});
+  auto caches = this->gfx_context_->getShaderManager().createCacheVector(builders);
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
     EXPECT_TRUE(device->getLimits().areValid());
     auto& resource_mgr = device->getResourceManager();
     auto initial_resource_stats = resource_mgr.getStats();
     resource_ptr<Shader> shader;
-    EXPECT_NO_THROW(shader = resource_mgr.createShader("Test Shader", builders));
+    EXPECT_NO_THROW(shader = resource_mgr.createShader("Test Shader", caches));
     ASSERT_NE(shader, nullptr);
     EXPECT_EQ(resource_mgr.getStats().num_shaders,
               initial_resource_stats.num_shaders + 1);

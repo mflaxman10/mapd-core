@@ -102,6 +102,7 @@ void SeparateMultiSamplesPass::initBaseResources() {
   auto shader_builders =
       shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
                                       {"Rendering/SMAASeparateMultiSample.frag"}});
+  auto shader_caches = shader_mgr.createCacheVector(shader_builders, false);
 
   //
   // initialize GpuData map
@@ -119,7 +120,7 @@ void SeparateMultiSamplesPass::initBaseResources() {
     auto& resource_mgr = device_ctx.getResourceManager();
 
     gpu_data.material_ =
-        resource_mgr.createMaterial(resource_tracking_name, shader_builders);
+        resource_mgr.createMaterial(resource_tracking_name, shader_caches);
 
     gpu_data.pipeline_ = resource_mgr.createPipeline(
         resource_tracking_name, pipeline_descriptor_.get(), gpu_data.material_.get());

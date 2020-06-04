@@ -49,7 +49,8 @@ list(APPEND GFXDRIVER_SOURCES
   ShaderCompiler/Library.cpp
   ShaderCompiler/ShaderManager.cpp
   ShaderCompiler/ShaderRedecorator.cpp
-  ShaderCompiler/ShaderReflection.cpp)
+  ShaderCompiler/ShaderReflection.cpp
+  ShaderCompiler/ShaderCache.cpp)
 
 set(GFXDRIVER_DEFS "" PARENT_SCOPE)
 set(GFXDRIVER_INCLUDE_DIRS "")

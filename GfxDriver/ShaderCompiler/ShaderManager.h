@@ -7,6 +7,7 @@
 
 #include "GfxDriver/ShaderCompiler/GlslangWrapper.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
+#include "GfxDriver/ShaderCompiler/ShaderCache.h"
 #include "GfxDriver/ShaderCompiler/ShaderReflection.h"
 
 namespace gfx {
@@ -22,7 +23,7 @@ class ShaderManager : boost::noncopyable {
   ~ShaderManager();
 
   //! Initialize the ShaderManager. Generally only called by the GfxDriver instance
-  void init(std::string_view extension_str);
+  void init(std::string_view extension_str, bool use_vulkan_rules);
 
   //! Retrieve a raw template string from the shader library
   const std::string& getTemplate(const std::string& internal_path) const;
@@ -175,22 +176,9 @@ class ShaderManager : boost::noncopyable {
                      std::string str1 = std::string(),
                      std::string str2 = std::string(),
                      bool is_required = false);
-    void clearCache();
-
-    // Simple cache
-    // TODO(scb) I forsee needing the cache to be detachable from the Builder
-    // as both grow more complex. The cache itself should remain opaque outside
-    // the compiler infrastructure. For now keeping it tucked away here works fine
-    struct Cache {
-      spirv_t spirv;
-      std::string glsl;
-      ShaderReflection reflection;
-      bool is_valid = false;
-    };
 
     std::vector<Operator> op_list_;
     SubroutineMap subroutine_map_;
-    Cache cache_;
 
     friend class ::gfx::ShaderManager;
   };
@@ -215,14 +203,14 @@ class ShaderManager : boost::noncopyable {
   std::string buildGlslSubString(const Builder& builder) const;
 
   // Process operators, invoke glslang, and return a spirv binary suitable for final
-  // specialization (OpenGL spirv only, no Vulkan rules yet).
-  spirv_t buildSpirv(Builder& builder,
-                     bool use_vulkan_rules,
-                     bool save_artifacts = false) const;
+  // specialization.
+  ShaderCacheShPtrVector createCacheVector(BuilderShPtrVector& builders,
+                                           bool save_artifacts = false) const;
 
-  // Fetch a reference to the ShaderReflection object in the cache for this builder
-  ShaderReflection& getReflection(Builder& builder) const;
-  const ShaderReflection& getReflection(const Builder& builder) const;
+  // Like createCacheVector, but operates on only one builder, and returns one cache.
+  // NOTE: this explicitly does _not_ redecorate the shaders.
+  std::shared_ptr<ShaderCache> createCache(BuilderShPtr& builder,
+                                           bool save_artifacts = false) const;
 
   // Saves all available artifacts for a processed Builder.
   // If shader compilation fails, this will be called to save all available artifacts
@@ -249,6 +237,14 @@ class ShaderManager : boost::noncopyable {
   // <source, preamble>
   using ProcessResult = std::pair<std::string, std::string>;
   ProcessResult processOperators(const Builder& builder, SubroutineMap* rebind_map) const;
+
+  bool use_vulkan_rules_;
+
+  // Process operators, invoke glslang, and return a spirv binary suitable for final
+  // specialization (OpenGL spirv only, no Vulkan rules yet).
+  std::unique_ptr<ShaderCache> buildSpirv(Builder& builder,
+                                          bool use_vulkan_rules,
+                                          bool save_artifacts = false) const;
 
   void serializeBuilder(const Builder& builder, const std::string& filename) const;
 };

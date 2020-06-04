@@ -60,16 +60,14 @@ class GLShader : public Shader {
   gl::GLuint geom_shader_id_;
   gl::GLuint frag_shader_id_;
 
-  ShaderManager::BuilderShPtrVector builders_;
+  ShaderCacheShPtrVector caches_;
   std::vector<const ShaderReflection*> reflections_;
 
-  ShaderRedecorator shader_redecorator_;
-
   // Create / destroy GLShader
-  CompileResult compileShader(ShaderManager::Builder& builder);
+  CompileResult compileShader(ShaderCache& cache);
   CompileResult linkProgram(const gl::GLuint program_id);
   void initResource(std::string_view resource_tracking_string,
-                    const ShaderManager::BuilderShPtrVector& builders);
+                    const ShaderCacheShPtrVector& caches);
   void cloneTo(GLShader& dest) const;
   void cleanupResourceBase() final;
   void makeEmpty() final;

@@ -82,6 +82,18 @@ class ResourceManager {
   //
   // buffers
   //
+  virtual resource_ptr<Buffer> createBaseBuffer(
+      std::string_view resource_tracking_string,
+      BufferType buffer_type,
+      BufferAccessType access_type = BufferAccessType::kHostVisible,
+      BufferAccessFreq access_freq = BufferAccessFreq::kStatic) = 0;
+
+  virtual resource_ptr<Buffer> createBaseBuffer(
+      std::string_view resource_tracking_string,
+      BufferType buffer_type,
+      uint64_t num_bytes,
+      BufferAccessType access_type = BufferAccessType::kHostVisible,
+      BufferAccessFreq access_freq = BufferAccessFreq::kStatic) = 0;
 
   resource_ptr<BufferWrapper> createBuffer(
       BufferType buffer_type,
@@ -147,6 +159,8 @@ class ResourceManager {
       PixelFormat pixel_format,
       void* pixel_data,
       BufferAccessFreq access_freq = BufferAccessFreq::kDynamic);
+
+  virtual void destroyBaseBuffer(resource_ptr<Buffer> buffer);
 
   void destroyBuffer(resource_ptr<BufferWrapper> buffer_wrapper);
   void releaseSharedBuffer(shared_resource_ptr<BufferWrapper> buffer_wrapper);
@@ -221,21 +235,6 @@ class ResourceManager {
   void removeResource(Resource* resource, ResourceType resourceType);
 
   void cleanupResources();
-
-  virtual resource_ptr<Buffer> createBaseBuffer(
-      std::string_view resource_tracking_string,
-      BufferType buffer_type,
-      BufferAccessType access_type = BufferAccessType::kHostVisible,
-      BufferAccessFreq access_freq = BufferAccessFreq::kStatic) = 0;
-
-  virtual resource_ptr<Buffer> createBaseBuffer(
-      std::string_view resource_tracking_string,
-      BufferType buffer_type,
-      uint64_t num_bytes,
-      BufferAccessType access_type = BufferAccessType::kHostVisible,
-      BufferAccessFreq access_freq = BufferAccessFreq::kStatic) = 0;
-
-  virtual void destroyBaseBuffer(resource_ptr<Buffer> buffer);
 
   const DeviceContext& device_ctx_;
   const ShaderManager& shader_mgr_;

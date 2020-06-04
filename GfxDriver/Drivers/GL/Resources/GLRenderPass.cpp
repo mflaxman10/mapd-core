@@ -23,6 +23,11 @@ const Framebuffer::AttachmentVector& GLRenderPass::getSubpassAttachments(
   return subpass_attachments_[subpass_index];
 }
 
+uint32_t GLRenderPass::getSubpassAttachmentCount(uint32_t subpass_index) const {
+  CHECK_LT(subpass_index, subpass_attachments_.size());
+  return subpass_attachments_[subpass_index].size();
+}
+
 void GLRenderPass::cleanupResourceBase() {}
 
 void GLRenderPass::makeEmpty() {

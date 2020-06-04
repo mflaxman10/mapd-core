@@ -5,6 +5,7 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanFramebuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanShaderModule.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
@@ -14,7 +15,8 @@ namespace gfx {
 
 VulkanResourceManager::VulkanResourceManager(const DeviceContext& device_ctx,
                                              const ShaderManager& shader_mgr)
-    : ResourceManager(device_ctx, shader_mgr) {}
+    : ResourceManager(device_ctx, shader_mgr)
+    , vulkan_device_ctx_{*static_cast<const VulkanDeviceContext*>(&device_ctx)} {}
 
 resource_ptr<VulkanShaderModule> VulkanResourceManager::createShaderModule(
     std::string_view resource_tracking_string,
@@ -49,6 +51,23 @@ resource_ptr<RenderPass> VulkanResourceManager::createRenderPass(
       device_ctx_, attachment_mgr, subpass_descriptors));
   return make_resource_ptr<RenderPass>(
       addResource(std::move(r), resource_tracking_string));
+}
+
+resource_ptr<Framebuffer> VulkanResourceManager::createFramebuffer(
+    std::string_view resource_tracking_string,
+    const RenderPass& render_pass,
+    AttachmentManager& attachment_mgr,
+    uint32_t width,
+    uint32_t height,
+    uint32_t num_samples) {
+  auto r(std::make_unique<VulkanFramebuffer>(
+      vulkan_device_ctx_, render_pass, attachment_mgr, width, height, num_samples));
+  return make_resource_ptr<Framebuffer>(
+      addResource(std::move(r), resource_tracking_string));
+}
+
+void VulkanResourceManager::destroyFramebuffer(resource_ptr<Framebuffer> framebuffer) {
+  removeResource(unlockResourcePtr(framebuffer), ResourceType::kFramebuffer);
 }
 
 resource_ptr<Buffer> VulkanResourceManager::createBaseBuffer(

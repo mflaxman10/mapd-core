@@ -19,6 +19,8 @@ class GLPipeline : public Pipeline {
                       const IndirectDrawIndexBuffer* indirect_draw_index_buffer);
   ~GLPipeline() override;
 
+  ResourceHandle getResourceHandle() const final { return 0u; }
+
   DynamicStateBits getDynamicStateBits() const final { return DynamicStateBits::kAll; }
 
   void bind() const final;

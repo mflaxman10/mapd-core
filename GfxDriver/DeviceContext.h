@@ -43,7 +43,7 @@ class DeviceContext : boost::noncopyable {
 
   explicit DeviceContext(const BaseDriver& driver);
   DeviceContext() = delete;
-  virtual ~DeviceContext();
+  virtual ~DeviceContext() = default;
 
   // Cuda ID (ignores start_gpu, respects CUDA_VISIBLE_DEVICES)
   virtual const DeviceId getGpuId() const = 0;

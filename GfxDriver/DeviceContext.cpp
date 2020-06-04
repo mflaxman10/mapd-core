@@ -44,10 +44,6 @@ void DeviceContext::ContextGuard::activate(const DeviceContext* deviceCtx) {
 
 DeviceContext::DeviceContext(const BaseDriver& driver) : driver_(driver) {}
 
-DeviceContext::~DeviceContext() {
-  command_list_ = nullptr;
-}
-
 CommandList& DeviceContext::getCommandList() const {
   CHECK(command_list_);
   return *command_list_;

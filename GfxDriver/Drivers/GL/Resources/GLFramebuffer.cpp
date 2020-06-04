@@ -57,7 +57,7 @@ void GLFramebuffer::initResource() {
 
   auto const& all_attachments = attachment_mgr_.getAllAttachments();
   for (auto const& attachment : all_attachments) {
-    auto gl_texture =
+    auto* gl_texture =
         static_cast<const GLTexture2d*>(attachment_mgr_.getAttachmentTexture(attachment));
     CHECK_GL_ERROR(glFramebufferTexture2D(GL_FRAMEBUFFER,
                                           framebufferAttachmentToGLEnum(attachment),

@@ -11,17 +11,7 @@ namespace gfx {
 
 // TODO:
 // - VkAttachmentDescription LOAD_OP_CLEAR to auto-clear attachments
-// - SubpassDependencies
-
-// struct VkSubpassDependency {
-//     uint32_t                srcSubpass;
-//     uint32_t                dstSubpass;
-//     VkPipelineStageFlags    srcStageMask;
-//     VkPipelineStageFlags    dstStageMask;
-//     VkAccessFlags           srcAccessMask;
-//     VkAccessFlags           dstAccessMask;
-//     VkDependencyFlags       dependencyFlags;
-// };
+// - API for SubpassDependencies
 
 namespace {
 struct SubpassData {
@@ -44,9 +34,11 @@ VulkanRenderPass::VulkanRenderPass(
   VkAttachmentReference vk_depth_stencil_ref = {};
   bool have_depth_stencil = false;
 
+  //
   // Create VkAttachmentDescriptors for each attachment
   // Create VkAttachmentReferences for all attachments to use with subpasses
   // Fill attachment index set to use for preserve attachment init
+  //
   auto const& layout = attachment_mgr.getLayout();
   vk_attachment_descs.reserve(layout.attachments.size());
   std::set<uint32_t> attachment_id_set;
@@ -58,10 +50,11 @@ VulkanRenderPass::VulkanRenderPass(
     vk_desc.samples = num_samples_to_vk_sample_flag_bits(item.num_samples);
     if (AttachmentManager::isColorAttachment(item.bind_point)) {
       // TODO: VK_ATTACHMENT_LOAD_OP_CLEAR support
-      vk_desc.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+      // vk_desc.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+      vk_desc.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
       vk_desc.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
       vk_desc.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-      vk_desc.finalLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+      vk_desc.finalLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
 
       VkAttachmentReference ref = {};
       ref.attachment = attachment_index;
@@ -85,21 +78,27 @@ VulkanRenderPass::VulkanRenderPass(
 
     vk_attachment_descs.push_back(vk_desc);
     attachment_id_set.insert(attachment_index);
+    vk_clear_values_.push_back(pixel_format_to_vk_clear_value(item.format));
   }
 
+  //
   // Build SubpassDescriptions
+  //
   uint32_t num_subpasses = subpass_descriptors.empty() ? 1 : subpass_descriptors.size();
   std::vector<VkSubpassDescription> vk_subpass_descs;
   vk_subpass_descs.reserve(num_subpasses);
   std::vector<SubpassData> subpass_data(num_subpasses);
+  subpass_attachment_counts_.reserve(num_subpasses);
 
   if (subpass_descriptors.empty()) {
     // No subpass specified so use all attachments for required subpass 0
     VkSubpassDescription desc = {};
     desc.colorAttachmentCount = vk_color_refs.size();
     desc.pColorAttachments = vk_color_refs.data();
+    subpass_attachment_counts_.push_back(desc.colorAttachmentCount);
     if (have_depth_stencil) {
       desc.pDepthStencilAttachment = &vk_depth_stencil_ref;
+      subpass_attachment_counts_.back()++;
     }
     vk_subpass_descs.push_back(desc);
   } else {
@@ -111,6 +110,7 @@ VulkanRenderPass::VulkanRenderPass(
       // Loop over subpass attachments building references and updating
       // unused attachments set needed to populate pPreserveAttachments
       auto unused_attachments = attachment_id_set;
+      uint32_t attachment_count = 0;
       for (auto const& attachment : subpass.attachments) {
         auto attachment_index = layout.getIndex(attachment);
         if (AttachmentManager::isColorAttachment(attachment)) {
@@ -118,11 +118,14 @@ VulkanRenderPass::VulkanRenderPass(
           ref.attachment = attachment_index;
           ref.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
           data.color_attachments.push_back(ref);
+          attachment_count++;
         } else {
           data.depth_stencil_attachment = vk_depth_stencil_ref;
+          attachment_count++;
         }
         unused_attachments.erase(attachment_index);
       }
+      subpass_attachment_counts_.push_back(attachment_count);
 
       // Input attachments
       for (auto const& input_attachment : subpass_descriptors[i].input_attachments) {
@@ -154,16 +157,44 @@ VulkanRenderPass::VulkanRenderPass(
     }
   }
 
+  //
+  // Subpass Dependencies
+  //
+  // Currently hardcodes 2 dependencies for testing:
+  //  1/ transition from read EXTERNAL subpass to read+write subpass 0 at
+  //     color attachment output stage
+  //  2/ transition from subpass 0 color attachment stage to read only
+  //     EXTERNAL subpass at bottom of pipe stage
+  //
+  std::array<VkSubpassDependency, 2> dependencies;
+  dependencies[0].srcSubpass = VK_SUBPASS_EXTERNAL;
+  dependencies[0].dstSubpass = 0;
+  dependencies[0].srcStageMask = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
+  dependencies[0].dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+  dependencies[0].srcAccessMask = VK_ACCESS_MEMORY_READ_BIT;
+  dependencies[0].dstAccessMask =
+      VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+  dependencies[0].dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
+
+  dependencies[1].srcSubpass = 0;
+  dependencies[1].dstSubpass = VK_SUBPASS_EXTERNAL;
+  dependencies[1].srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+  dependencies[1].dstStageMask = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
+  dependencies[1].srcAccessMask =
+      VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+  dependencies[1].dstAccessMask = VK_ACCESS_MEMORY_READ_BIT;
+  dependencies[1].dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
+
   // Create VkRenderPass
   VkRenderPassCreateInfo render_pass_ci = {};
   render_pass_ci.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
   render_pass_ci.flags = 0;  // reserved
-  render_pass_ci.attachmentCount = vk_attachment_descs.size();
+  render_pass_ci.attachmentCount = static_cast<uint32_t>(vk_attachment_descs.size());
   render_pass_ci.pAttachments = vk_attachment_descs.data();
-  render_pass_ci.subpassCount = vk_subpass_descs.size();
+  render_pass_ci.subpassCount = static_cast<uint32_t>(vk_subpass_descs.size());
   render_pass_ci.pSubpasses = vk_subpass_descs.data();
-  render_pass_ci.dependencyCount = 0;      // TODO
-  render_pass_ci.pDependencies = nullptr;  // TODO
+  render_pass_ci.dependencyCount = static_cast<uint32_t>(dependencies.size());
+  render_pass_ci.pDependencies = dependencies.data();
 
   const VulkanDeviceContext& vk_device =
       static_cast<const VulkanDeviceContext&>(getDeviceContext());
@@ -174,6 +205,11 @@ VulkanRenderPass::VulkanRenderPass(
 
 VulkanRenderPass::~VulkanRenderPass() {
   cleanupResourceBase();
+}
+
+uint32_t VulkanRenderPass::getSubpassAttachmentCount(uint32_t subpass_index) const {
+  CHECK_LT(subpass_index, subpass_attachment_counts_.size());
+  return subpass_attachment_counts_[subpass_index];
 }
 
 void VulkanRenderPass::cleanupResourceBase() {

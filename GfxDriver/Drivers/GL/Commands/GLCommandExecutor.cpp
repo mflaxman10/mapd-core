@@ -126,6 +126,7 @@ void GLCommandExecutor::drawFullScreenQuad(Pipeline& pipeline) {
 }
 
 void GLCommandExecutor::drawVertices(Pipeline& pipeline,
+                                     BufferWrapper& buffer,
                                      uint32_t start_index,
                                      uint32_t count) {
   if (is_pipeline_bound_) {

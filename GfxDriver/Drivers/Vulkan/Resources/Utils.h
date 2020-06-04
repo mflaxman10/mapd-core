@@ -13,6 +13,8 @@ VkImageAspectFlags pixel_format_to_vk_image_aspect_flags(PixelFormat pixel_forma
 
 VkImageUsageFlagBits image_usage_bits_to_vk_image_usage_bits(ImageUsageBits bits);
 
+VkClearValue pixel_format_to_vk_clear_value(PixelFormat pixel_format);
+
 VkFilter sampler_filter_mode_to_vk_filter(SamplerFilterMode sampler_filter_mode);
 
 VkSamplerAddressMode sampler_wrap_mode_to_vk_sampler_address_mode(

@@ -323,10 +323,25 @@ const std::vector<VkWriteDescriptorSet>& VulkanMaterial::getDescriptorSetWriters
   return descriptor_set_writers_;
 }
 
+void VulkanMaterial::updateDescriptorSets() {
+  bindLocalUniformBuffers();
+  const VulkanDeviceContext& vk_device =
+      static_cast<const VulkanDeviceContext&>(getDeviceContext());
+  vkUpdateDescriptorSets(vk_device.getHandle(),
+                         descriptor_set_writers_.size(),
+                         descriptor_set_writers_.data(),
+                         0,
+                         nullptr);
+}
+
 void VulkanMaterial::clearDescriptorSetWriters() {
   descriptor_set_writers_.clear();
   descriptor_set_writer_buffer_infos_.clear();
   descriptor_set_writer_image_infos_.clear();
+}
+
+VkDescriptorSet VulkanMaterial::getDescriptorSet() const {
+  return descriptor_set_;
 }
 
 void VulkanMaterial::bindLocalUniformBuffers() {

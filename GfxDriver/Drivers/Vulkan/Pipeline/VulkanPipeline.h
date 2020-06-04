@@ -17,11 +17,15 @@ class VulkanPipeline : public Pipeline {
                           const IndirectDrawIndexBuffer* indirect_draw_index_buffer);
   ~VulkanPipeline() override;
 
+  ResourceHandle getResourceHandle() const final {
+    return reinterpret_cast<ResourceHandle>(pipeline_);
+  }
+
   DynamicStateBits getDynamicStateBits() const final;
 
-  void create(VkRenderPass render_pass_handle,
-              VkPipelineCache pipeline_cache,
-              const uint32_t num_attachments);
+  VkPipelineLayout getLayout() const;
+
+  void create(const RenderPass& render_pass_handle);
 
   void bind() const final;
   void compare() const final;

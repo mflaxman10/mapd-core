@@ -27,6 +27,9 @@ gl::GLenum target_from_buffer_type(const BufferType type) {
       return gl::GL_DRAW_INDIRECT_BUFFER;
     case BufferType::kShaderStorageBuffer:
       return gl::GL_SHADER_STORAGE_BUFFER;
+    case BufferType::kTransferSource:
+    case BufferType::kTransferDestination:
+      CHECK(false) << "Transfer buffers are not supported by OpenGL";
     default:
       CHECK(false);
   }
@@ -48,6 +51,9 @@ gl::GLenum binding_from_buffer_type(const BufferType type) {
       return gl::GL_DRAW_INDIRECT_BUFFER_BINDING;
     case BufferType::kShaderStorageBuffer:
       return gl::GL_SHADER_STORAGE_BUFFER_BINDING;
+    case BufferType::kTransferSource:
+    case BufferType::kTransferDestination:
+      CHECK(false) << "Transfer buffers are not supported by OpenGL";
     default:
       CHECK(false);
   }

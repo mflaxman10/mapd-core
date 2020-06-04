@@ -1,0 +1,71 @@
+#pragma once
+
+#include "GfxDriver/Resources/Framebuffer.h"
+
+#include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
+
+namespace gfx {
+class VulkanFramebuffer : public Framebuffer {
+ public:
+  explicit VulkanFramebuffer(const VulkanDeviceContext& device_ctx,
+                             const RenderPass& render_pass,
+                             AttachmentManager& attachment_mgr,
+                             uint32_t width,
+                             uint32_t height,
+                             uint32_t num_samples);
+  ~VulkanFramebuffer() override;
+  VulkanFramebuffer() = delete;
+
+  ResourceHandle getResourceHandle() const final {
+    return reinterpret_cast<ResourceHandle>(vk_framebuffer_);
+  }
+
+  void resize(const uint32_t width, const uint32_t height) final;
+
+  void activateEnabledAttachmentsForDrawing() final {}
+
+  void readPixels(const Attachment attachment,
+                  const uint32_t start_x,
+                  const uint32_t start_y,
+                  const uint32_t width,
+                  const uint32_t height,
+                  const PixelFormat pixel_format,
+                  void* data) final;
+
+  void copyToFramebuffer(Framebuffer& dst_fbo,
+                         const Attachment src_attachment,
+                         const uint32_t src_x,
+                         const uint32_t src_y,
+                         const uint32_t src_width,
+                         const uint32_t src_height,
+                         const Attachment dst_attachment,
+                         const uint32_t dst_x,
+                         const uint32_t dst_y,
+                         const uint32_t dst_width,
+                         const uint32_t dst_height,
+                         const SamplerFilterMode filter) final;
+
+  // TODO: Currently GL only
+  // Can be implemented using a wrapper around StagingContext which is capable
+  // of deferred transfers
+  // void copyPixelsToBoundPixelBuffer(const Attachment attachment,
+  //                                   const uint32_t start_x,
+  //                                   const uint32_t start_y,
+  //                                   const uint32_t width,
+  //                                   const uint32_t height,
+  //                                   const uint64_t offset_bytes,
+  //                                   const PixelFormat pixel_format);
+
+ private:
+  VulkanDeviceContext& vk_device_;
+  const RenderPass& render_pass_;
+
+  VkFramebuffer vk_framebuffer_;
+
+  void initResource() final;
+  void destroyResource();
+  void cleanupResourceBase() final;
+  void makeEmpty() final;
+};
+
+}  // namespace gfx

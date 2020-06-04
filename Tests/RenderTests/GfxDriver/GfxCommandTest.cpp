@@ -21,6 +21,7 @@ class RenderPassMock : public RenderPass {
  public:
   explicit RenderPassMock(const DeviceContext& device_ctx) : RenderPass(device_ctx) {}
   uint32_t getNumSubpasses() const override { return 0u; }
+  uint32_t getSubpassAttachmentCount(uint32_t subpass_index) const override { return 0u; }
   ResourceHandle getResourceHandle() const override { return 0u; }
 
  private:
@@ -108,6 +109,8 @@ class PipelineMock : public Pipeline {
       : Pipeline(device_ctx, nullptr, nullptr, nullptr, nullptr, nullptr) {}
   ~PipelineMock() override {}
 
+  ResourceHandle getResourceHandle() const override { return 0u; }
+
   DynamicStateBits getDynamicStateBits() const override {
     return DynamicStateBits::kNone;
   };
@@ -164,6 +167,20 @@ class Texture2dMock : public Texture2d {
 };
 
 //
+// BufferWrapper
+//
+class BufferWrapperMock : public BufferWrapper {
+ public:
+  explicit BufferWrapperMock() : BufferWrapper(nullptr) {}
+  ~BufferWrapperMock() override = default;
+
+  void create(const void* data, uint64_t num_bytes) override {}
+  void makeEmpty() override {}
+  void cleanupResource() override {}
+  void markDirty() override {}
+};
+
+//
 // CommandListBuilder
 // Helper class to build CommandLists containing all current commands
 //
@@ -175,7 +192,8 @@ class CommandListBuilder {
                                                        *render_pass_,
                                                        attachment_mgr_)}
       , pipeline_{std::make_unique<PipelineMock>(device_ctx)}
-      , texture_{std::make_unique<Texture2dMock>(device_ctx)} {
+      , texture_{std::make_unique<Texture2dMock>(device_ctx)}
+      , buffer_{std::make_unique<BufferWrapperMock>()} {
     auto shader_cache = std::make_shared<ShaderCache>(spirv_t(),
                                                       std::string(),
                                                       ShaderReflection(),
@@ -191,7 +209,7 @@ class CommandListBuilder {
     cmd_list.beginRenderPass(*render_pass_, *framebuffer_, false);
     cmd_list.setViewport(0, 0, 0, 0);
     cmd_list.drawFullscreen(*pipeline_);
-    cmd_list.drawVertices(*pipeline_, 0, 0);
+    cmd_list.drawVertices(*pipeline_, *buffer_, 0, 0);
     cmd_list.nextSubpass();
     cmd_list.endRenderPass();
   }
@@ -203,6 +221,7 @@ class CommandListBuilder {
   std::unique_ptr<MaterialMock> material_;
   std::unique_ptr<PipelineMock> pipeline_;
   std::unique_ptr<Texture2dMock> texture_;
+  std::unique_ptr<BufferWrapperMock> buffer_;
 };
 
 //
@@ -237,6 +256,11 @@ class ExecutorMock : public CommandExecutor {
   void setRenderArea(uint32_t x, uint32_t y, uint32_t width, uint32_t height) override {}
   void resetState(bool abort_on_exception) override {}
 
+  // Command sequence
+  void beginCommandSequence() override {}
+  void submitCommandSequence(bool wait_until_complete) override {}
+  void waitForCompletion() override {}
+
   void beginRenderPass(RenderPass& render_pass,
                        Framebuffer& framebuffer,
                        bool clear_to_zero) override {
@@ -249,7 +273,10 @@ class ExecutorMock : public CommandExecutor {
     maybe_throw();
   }
   void drawFullScreenQuad(Pipeline& pipeline) override { maybe_throw(); }
-  void drawVertices(Pipeline& pipeline, uint32_t start_index, uint32_t count) override {
+  void drawVertices(Pipeline& pipeline,
+                    BufferWrapper& buffer,
+                    uint32_t start_index,
+                    uint32_t count) override {
     maybe_throw();
   }
 

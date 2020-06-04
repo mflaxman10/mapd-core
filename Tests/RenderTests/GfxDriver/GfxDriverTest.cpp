@@ -281,6 +281,27 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrBufferWrapperTest) {
   }
 }
 
+ImageUsageBits pixel_format_to_image_usage_bits(PixelFormat format) {
+  switch (format) {
+    case PixelFormat::kR8:
+    case PixelFormat::kRG8:
+    case PixelFormat::kRGB8:
+    case PixelFormat::kRGBA8:
+    case PixelFormat::kR32UI:
+    case PixelFormat::kR32I:
+      return ImageUsageBits::kColorAttachmentBit;
+    case PixelFormat::kDepth24:
+    case PixelFormat::kDepth32F:
+    case PixelFormat::kDepth24Stencil8:
+    case PixelFormat::kDepth32FStencil8:
+      return ImageUsageBits::kDepthStencilAttachmentBit;
+    case PixelFormat::kCOUNT:
+      CHECK(false);
+  }
+  UNREACHABLE();
+  return ImageUsageBits::kNone;
+}
+
 // Test create / destroy of Texture2d and Texture2dArray with all required formats. Should
 // be expanded in the future for more API coverage (SamplerState etc)
 TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
@@ -308,17 +329,14 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
         continue;
       }
 
+      auto usage_bits = pixel_format_to_image_usage_bits(pixel_format);
+
       // Texture2d
       {
         resource_ptr<Texture2d> texture;
         std::string tracking_string("CanCreateTextureTest_" + to_string(pixel_format));
-        EXPECT_NO_THROW(
-            texture = resource_mgr.createTexture2d(tracking_string,
-                                                   width,
-                                                   height,
-                                                   pixel_format,
-                                                   1,
-                                                   ImageUsageBits::kColorAttachmentBit));
+        EXPECT_NO_THROW(texture = resource_mgr.createTexture2d(
+                            tracking_string, width, height, pixel_format, 1, usage_bits));
         ASSERT_NE(nullptr, texture);
         EXPECT_EQ(texture->getTrackingData().origin, tracking_string);
         EXPECT_EQ(texture->getPixelFormat(), pixel_format);
@@ -334,14 +352,13 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
         resource_ptr<Texture2dArray> texture_array;
         std::string tracking_string("CanCreateTextureArrayTest_" +
                                     to_string(pixel_format));
-        EXPECT_NO_THROW(texture_array = resource_mgr.createTexture2dArray(
-                            tracking_string,
-                            width,
-                            height,
-                            array_depth,
-                            pixel_format,
-                            1,
-                            ImageUsageBits::kColorAttachmentBit));
+        EXPECT_NO_THROW(texture_array = resource_mgr.createTexture2dArray(tracking_string,
+                                                                          width,
+                                                                          height,
+                                                                          array_depth,
+                                                                          pixel_format,
+                                                                          1,
+                                                                          usage_bits));
         ASSERT_NE(nullptr, texture_array);
         EXPECT_EQ(texture_array->getTrackingData().origin, tracking_string);
         EXPECT_EQ(texture_array->getPixelFormat(), pixel_format);
@@ -353,6 +370,50 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
       }
     }
     EXPECT_EQ(initial_resource_stats, resource_mgr.getStats());
+  }
+}
+
+/*
+ * Framebuffer
+ */
+TYPED_TEST(TypedDeviceContextTest, CanCreateAndResizeFramebuffer) {
+  constexpr uint32_t size_1 = 256;
+  constexpr uint32_t size_2 = 300;
+  for (auto& device : this->device_contexts_) {
+    DeviceContext::ContextGuard ctx_guard(device.get(), false);
+    auto& resource_mgr = device->getResourceManager();
+    auto initial_resource_stats = resource_mgr.getStats();
+    AttachmentManager attachment_mgr;
+    resource_ptr<Texture2d> texture;
+    ASSERT_NO_THROW(
+        texture = resource_mgr.createTexture2d("Test Framebuffer Attachment",
+                                               size_1,
+                                               size_1,
+                                               PixelFormat::kRGBA8,
+                                               1,
+                                               ImageUsageBits::kColorAttachmentBit |
+                                                   ImageUsageBits::kTransferSrcBit |
+                                                   ImageUsageBits::kTransferDestBit));
+    attachment_mgr.setAttachment(Framebuffer::Attachment::kColor0, texture.get());
+
+    resource_ptr<RenderPass> render_pass;
+    ASSERT_NO_THROW(render_pass = resource_mgr.createRenderPass(
+                        "Test RenderPass", attachment_mgr, {}));
+
+    resource_ptr<Framebuffer> framebuffer;
+    EXPECT_NO_THROW(
+        framebuffer = resource_mgr.createFramebuffer(
+            "Test Framebuffer", *render_pass, attachment_mgr, size_1, size_1, 1));
+    EXPECT_EQ(resource_mgr.getStats().num_framebuffers,
+              initial_resource_stats.num_framebuffers + 1);
+
+    EXPECT_NO_THROW(framebuffer->resize(size_2, size_2));
+
+    EXPECT_NO_THROW(resource_mgr.destroyRenderPass(std::move(render_pass)));
+    EXPECT_NO_THROW(resource_mgr.destroyFramebuffer(std::move(framebuffer)));
+    attachment_mgr.clear();
+    EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(texture)));
+    EXPECT_EQ(resource_mgr.getStats(), initial_resource_stats);
   }
 }
 
@@ -527,41 +588,6 @@ TEST_F(VulkanRenderPassTest, CanCreateVulkanRenderPassWithSubpasses) {
 }
 
 #endif
-
-/*
- * Framebuffer
- */
-using FramebufferTest = DeviceContextTest<::testing::Test, GL::OpenGLDriver>;
-TEST_F(FramebufferTest, CanCreateFramebuffer) {
-  constexpr uint32_t size = 256;
-  for (auto& device : this->device_contexts_) {
-    DeviceContext::ContextGuard ctx_guard(device.get(), false);
-    auto& resource_mgr = device->getResourceManager();
-    auto initial_resource_stats = resource_mgr.getStats();
-    AttachmentManager attachment_mgr;
-    auto texture = resource_mgr.createTexture2d("Test Framebuffer Attachment",
-                                                size,
-                                                size,
-                                                PixelFormat::kRGBA8,
-                                                1,
-                                                ImageUsageBits::kColorAttachmentBit);
-    attachment_mgr.setAttachment(Framebuffer::Attachment::kColor0, texture.get());
-
-    auto render_pass =
-        resource_mgr.createRenderPass("Test RenderPass", attachment_mgr, {});
-
-    resource_ptr<Framebuffer> framebuffer;
-    EXPECT_NO_THROW(framebuffer = resource_mgr.createFramebuffer(
-                        "Test Framebuffer", *render_pass, attachment_mgr, size, size, 1));
-    EXPECT_EQ(resource_mgr.getStats().num_framebuffers,
-              initial_resource_stats.num_framebuffers + 1);
-    resource_mgr.destroyRenderPass(std::move(render_pass));
-    resource_mgr.destroyFramebuffer(std::move(framebuffer));
-    attachment_mgr.clear();
-    resource_mgr.destroyTexture2d(std::move(texture));
-    EXPECT_EQ(resource_mgr.getStats(), initial_resource_stats);
-  }
-}
 
 /*
  * Death tests

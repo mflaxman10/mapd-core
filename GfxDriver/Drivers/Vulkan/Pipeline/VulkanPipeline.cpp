@@ -38,6 +38,10 @@ Pipeline::DynamicStateBits VulkanPipeline::getDynamicStateBits() const {
   return kViewport;
 }
 
+VkPipelineLayout VulkanPipeline::getLayout() const {
+  return pipeline_layout_;
+}
+
 void VulkanPipeline::cleanupResourceBase() {
   const VulkanDeviceContext& vk_device =
       static_cast<const VulkanDeviceContext&>(getDeviceContext());
@@ -56,9 +60,7 @@ void VulkanPipeline::cleanupResourceBase() {
 
 void VulkanPipeline::makeEmpty() {}
 
-void VulkanPipeline::create(VkRenderPass render_pass_handle,
-                            VkPipelineCache pipeline_cache,
-                            const uint32_t num_attachments) {
+void VulkanPipeline::create(const RenderPass& render_pass) {
   // conversions from gfx enums to VK enums
   static constexpr std::array<VkCompareOp, 2> depth_func_to_vk = {
       VK_COMPARE_OP_LESS, VK_COMPARE_OP_GREATER_OR_EQUAL};
@@ -95,7 +97,8 @@ void VulkanPipeline::create(VkRenderPass render_pass_handle,
   // unless individual attachments mode is enabled (which I assume we won't be doing) the
   // number here must match the RenderPass but all the color_blend_attachment_states must
   // be identical
-
+  // TODO(scb): add subpass index to PipelineDescriptor
+  auto num_attachments = render_pass.getSubpassAttachmentCount(pd.subpass_index_);
   std::vector<VkPipelineColorBlendAttachmentState> color_blend_attachment_states(
       num_attachments);
 
@@ -254,9 +257,8 @@ void VulkanPipeline::create(VkRenderPass render_pass_handle,
   rasterization_state_ci.rasterizerDiscardEnable = VK_FALSE;
   rasterization_state_ci.polygonMode = VK_POLYGON_MODE_FILL;
   rasterization_state_ci.lineWidth = 1.0f;
-  rasterization_state_ci.cullMode =
-      VK_CULL_MODE_BACK_BIT;  // @TODO(se) verify this for empty-PA quads, per Sascha
-  rasterization_state_ci.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+  rasterization_state_ci.cullMode = VK_CULL_MODE_BACK_BIT;
+  rasterization_state_ci.frontFace = VK_FRONT_FACE_CLOCKWISE;
   rasterization_state_ci.depthBiasEnable = VK_FALSE;
   rasterization_state_ci.depthBiasConstantFactor = 0.0f;  // optional
   rasterization_state_ci.depthBiasClamp = 0.0f;           // optional
@@ -330,13 +332,14 @@ void VulkanPipeline::create(VkRenderPass render_pass_handle,
   pipeline_ci.pColorBlendState = &color_blend_state_ci;
   pipeline_ci.pDynamicState = &pipeline_dynamic_state_ci;
   pipeline_ci.layout = pipeline_layout_;
-  pipeline_ci.renderPass = render_pass_handle;
-  pipeline_ci.subpass = 0;
+  pipeline_ci.renderPass =
+      reinterpret_cast<VkRenderPass>(render_pass.getResourceHandle());
+  pipeline_ci.subpass = pd.subpass_index_;
   pipeline_ci.basePipelineHandle = VK_NULL_HANDLE;  // optional
   pipeline_ci.basePipelineIndex = -1;               // optional
 
   result = vkCreateGraphicsPipelines(
-      vk_device.getHandle(), pipeline_cache, 1, &pipeline_ci, nullptr, &pipeline_);
+      vk_device.getHandle(), VK_NULL_HANDLE, 1, &pipeline_ci, nullptr, &pipeline_);
   CHECK_VKRESULT(result, "creating Graphics Pipeline");
 
   //

@@ -3,9 +3,11 @@
 #include <memory>
 #include <string>
 
+#include "GfxDriver/Drivers/Vulkan/VulkanPlatform.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Resources/BufferLayout.h"
+#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/Texture2d.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
@@ -53,9 +55,10 @@ RenderTargetReturn build_attachments(ResourceManager& resource_mgr,
   AttachmentManager attachment_mgr;
   std::vector<resource_ptr<Texture2d>> textures;
   for (auto const& [pixel_format, attachment] : target_descs) {
-    ImageUsageBits usage_bits = attachment_mgr.isColorAttachment(attachment)
+    ImageUsageBits usage_bits = AttachmentManager::isColorAttachment(attachment)
                                     ? ImageUsageBits::kColorAttachmentBit
                                     : ImageUsageBits::kDepthStencilAttachmentBit;
+    usage_bits |= ImageUsageBits::kTransferSrcBit;
     textures.emplace_back(resource_mgr.createTexture2d(
         "Test", render_width, render_height, pixel_format, 1, usage_bits));
     CHECK(textures.back());
@@ -87,9 +90,9 @@ class RenderTestBase : public DeviceContextTest<GTEST_BASE, DRIVER_TYPE, SHADER_
   void SetUp() override { Base::SetUp(); }
   void TearDown() override { Base::TearDown(); }
 
-  void doImageOperation(Framebuffer& framebuffer,
-                        const Framebuffer::Attachment attachment,
-                        const std::string& filename_base) {
+  static void doImageOperation(Framebuffer& framebuffer,
+                               const Framebuffer::Attachment attachment,
+                               const std::string& filename_base) {
     if constexpr (g_image_operation == ImageOperation::kWrite) {
       write_png_image(
           framebuffer, attachment, g_golden_images_path + filename_base + ".png");
@@ -100,12 +103,25 @@ class RenderTestBase : public DeviceContextTest<GTEST_BASE, DRIVER_TYPE, SHADER_
   }
 };
 
-using RenderTest = RenderTestBase<::testing::Test, GL::OpenGLDriver>;
+#define USE_TYPED_TEST 1
+
+#if USE_TYPED_TEST
+template <typename DRIVER_TYPE, typename SHADER_LIBRARY = GfxRenderTestShaderLibrary>
+using TypedRenderTest = RenderTestBase<::testing::Test, DRIVER_TYPE, SHADER_LIBRARY>;
+TYPED_TEST_SUITE(TypedRenderTest, DriverTypes);
+#else
+using RenderTest = RenderTestBase<::testing::Test, VulkanDriver>;
+#endif
 
 //
 // Draw Fullscreen Triangle
 //
+#if USE_TYPED_TEST
+TYPED_TEST(TypedRenderTest, DrawFullscreenTriangle) {
+#else
 TEST_F(RenderTest, DrawFullscreenTriangle) {
+#endif
+  // begin_renderdoc_vulkan_capture();
   auto& device = *this->device_contexts_[0];
   DeviceContext::ContextGuard ctx_guard(&device, false);
 
@@ -121,8 +137,12 @@ TEST_F(RenderTest, DrawFullscreenTriangle) {
   // material
   auto material = resource_mgr.createMaterial("Test", caches);
   ASSERT_NE(material, nullptr);
-  material->setUniformAttribute<std::array<float, 2>>(
-      "imageSize", {static_cast<float>(render_width), static_cast<float>(render_height)});
+  std::array<float, 2> dimensions{static_cast<float>(render_width),
+                                  static_cast<float>(render_height)};
+  material->setUniformAttribute("imageSize", dimensions);
+  material->setUniformAttribute("invertY", 0);
+
+  material->updateDescriptorSets();
 
   // attachment manager and textures
   auto [attachment_mgr, textures] = build_attachments(
@@ -138,6 +158,7 @@ TEST_F(RenderTest, DrawFullscreenTriangle) {
   // pipeline
   PipelineDescriptor pipeline_desc;
   auto pipeline = resource_mgr.createPipeline("Test", &pipeline_desc, material.get());
+  pipeline->create(*render_pass);
 
   // render via command list
   device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
@@ -148,7 +169,7 @@ TEST_F(RenderTest, DrawFullscreenTriangle) {
       .flush();
 
   // Image operation (golden-image compare)
-  doImageOperation(
+  this->doImageOperation(
       *framebuffer, Framebuffer::Attachment::kColor0, "draw_fullscreen_test");
 
   // destroy resources
@@ -159,12 +180,18 @@ TEST_F(RenderTest, DrawFullscreenTriangle) {
     resource_mgr.destroyTexture2d(std::move(texture));
   }
   resource_mgr.destroyRenderPass(std::move(render_pass));
+  // end_renderdoc_vulkan_capture();
 }
 
 //
 // Draw One Triangle
 //
+#if USE_TYPED_TEST
+TYPED_TEST(TypedRenderTest, DrawOneTriangle) {
+#else
 TEST_F(RenderTest, DrawOneTriangle) {
+#endif
+  // begin_renderdoc_vulkan_capture();
   auto& device = *this->device_contexts_[0];
   DeviceContext::ContextGuard ctx_guard(&device, false);
 
@@ -194,8 +221,9 @@ TEST_F(RenderTest, DrawOneTriangle) {
   ASSERT_NE(framebuffer, nullptr);
 
   // vertex buffer, layout, and attr map
-  auto vertex_buffer = resource_mgr.createBuffer(BufferType::kVertexBuffer, "Test");
-  ASSERT_NE(vertex_buffer, nullptr);
+  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
+      BufferType::kVertexBuffer, "Test", BufferAccessType::kDeviceLocal);
+  ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
   ASSERT_NE(buffer_layout, nullptr);
@@ -208,13 +236,12 @@ TEST_F(RenderTest, DrawOneTriangle) {
                                      0.5f,  0.5f,  0.0f, 0.0f, 1.0f};
   // clang-format on
 
-  static_cast<VertexBuffer*>(vertex_buffer.get())
-      ->createWithLayout(
-          vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
+  auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
+  vertex_buffer->createWithLayout(
+      vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
 
   VboLayoutAttrToShaderAttrMap attr_map;
-  auto pair =
-      std::make_pair(static_cast<VertexBuffer*>(vertex_buffer.get()), buffer_layout);
+  auto pair = std::make_pair(vertex_buffer, buffer_layout);
   auto attr_list =
       VboAttrToShaderAttrList{{"in_position", "in_position"}, {"in_color", "in_color"}};
   attr_map.insert({pair, attr_list});
@@ -226,27 +253,30 @@ TEST_F(RenderTest, DrawOneTriangle) {
   auto pipeline = resource_mgr.createPipeline(
       "Test", &pipeline_desc, material.get(), primitive_assembly.get());
 
+  pipeline->create(*render_pass);
+
   // render via command list
   device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
   cmd_list.beginRenderPass(*render_pass, *framebuffer, true)
-      .drawVertices(*pipeline, 0, 3)
+      .drawVertices(*pipeline, *vertex_buffer, 0, 3)
       .endRenderPass()
       .flush();
 
   // Image operation (golden-image compare)
-  doImageOperation(
+  this->doImageOperation(
       *framebuffer, Framebuffer::Attachment::kColor0, "draw_one_triangle_test");
 
   // destroy resources
   resource_mgr.destroyPipeline(std::move(pipeline));
   material = nullptr;
-  resource_mgr.destroyBuffer(std::move(vertex_buffer));
+  resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
   resource_mgr.destroyFramebuffer(std::move(framebuffer));
   for (auto& texture : textures) {
     resource_mgr.destroyTexture2d(std::move(texture));
   }
   resource_mgr.destroyRenderPass(std::move(render_pass));
+  // end_renderdoc_vulkan_capture();
 }
 
 }  // namespace GfxDriverTests

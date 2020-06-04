@@ -21,6 +21,7 @@ class RenderPass : public Resource {
   virtual ~RenderPass() = default;
 
   virtual uint32_t getNumSubpasses() const = 0;
+  virtual uint32_t getSubpassAttachmentCount(uint32_t subpass_index) const = 0;
 };
 
 }  // namespace gfx

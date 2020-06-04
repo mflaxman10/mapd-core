@@ -1,9 +1,11 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 
+#include "GfxDriver/Drivers/Vulkan/Commands/FenceManager.h"
+#include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
+#include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandExecutor.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
-
 namespace gfx {
 
 VulkanDeviceContext::VulkanDeviceContext(const BaseDriver& driver,
@@ -12,6 +14,8 @@ VulkanDeviceContext::VulkanDeviceContext(const BaseDriver& driver,
     : DeviceContext(driver), gpu_id_(gpu_id), physical_device_(physical_device) {}
 
 VulkanDeviceContext::~VulkanDeviceContext() {
+  command_list_ = nullptr;
+  command_executor_ = nullptr;
   destroyDevice();
 }
 
@@ -55,6 +59,8 @@ void VulkanDeviceContext::createDevice(
 
   // create helper classes
   memory_mgr_ = std::make_unique<VulkanMemoryMgr>(*this);
+  fence_mgr_ = std::make_unique<FenceManager>(*this);
+  staging_context_ = std::make_unique<StagingContext>(*this);
 
   // populate DeviceLimits
   auto const& vk_limits = physical_device_.getLimits();
@@ -66,6 +72,8 @@ void VulkanDeviceContext::createDevice(
 
 void VulkanDeviceContext::destroyDevice() {
   // Destroy everything in reverse order
+  staging_context_ = nullptr;
+  fence_mgr_ = nullptr;
   memory_mgr_ = nullptr;
 
   if (vk_device_ != nullptr) {
@@ -116,6 +124,9 @@ void VulkanDeviceContext::createResourceManager(const ShaderManager& shader_mgr)
   resource_manager_ = std::make_unique<VulkanResourceManager>(*this, shader_mgr);
 }
 
-void VulkanDeviceContext::createCommandList() {}
+void VulkanDeviceContext::createCommandList() {
+  command_executor_ = std::make_unique<VulkanCommandExecutor>(*this, graphics_queue_);
+  command_list_ = std::make_unique<CommandList>(*command_executor_);
+}
 
 }  // namespace gfx

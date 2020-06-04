@@ -35,7 +35,10 @@ OpenGLContext* OpenGLContext::getGLFromDevice(const DeviceContext& device_contex
 OpenGLContext::OpenGLContext(const BaseDriver& driver)
     : DeviceContext(driver), bind_state_{}, current_material_{nullptr} {}
 
-OpenGLContext::~OpenGLContext() {}
+OpenGLContext::~OpenGLContext() {
+  command_list_ = nullptr;
+  command_executor_ = nullptr;
+}
 
 ResourceManager& OpenGLContext::getResourceManager() const {
   RUNTIME_EX_ASSERT(

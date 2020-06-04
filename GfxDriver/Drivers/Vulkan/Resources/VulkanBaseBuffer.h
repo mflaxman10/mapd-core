@@ -6,6 +6,8 @@
 
 namespace gfx {
 
+VkFlags buffer_type_to_memory_properties_bits(BufferType buffer_type);
+
 class VulkanBaseBuffer : public Buffer {
  public:
   explicit VulkanBaseBuffer(const DeviceContext& device_ctx,
@@ -33,10 +35,17 @@ class VulkanBaseBuffer : public Buffer {
   void cleanupResourceBase() override;
   void makeEmpty() override;
 
-  uint64_t num_bytes_;
+ private:
+  void map(void** data);
+  void unmap();
 
+  uint64_t num_bytes_;
   VkDeviceMemory vk_device_memory_;
   VkMemoryRequirements vk_memory_requirements_;
+  // TODO(scb): replace is_mappable_ with BufferAccessType once that
+  // is properly set everywhere
+  bool is_mappable_;
+  bool is_mapped_;
 };
 
 }  // namespace gfx

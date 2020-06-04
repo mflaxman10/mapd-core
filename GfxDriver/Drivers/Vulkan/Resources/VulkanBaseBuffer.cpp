@@ -1,8 +1,10 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
 
+#include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
+#include "Shared/scope.h"
 
 namespace gfx {
 
@@ -23,25 +25,10 @@ VkFlags buffer_type_to_usage_bits(BufferType buffer_type) {
       return VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
     case BufferType::kPixelBuffer:
       CHECK(false) << "PixelBuffers not supported on Vulkan!";
-    case BufferType::kCOUNT:
-      break;
-  }
-  CHECK(false) << "Unsupported BufferType!";
-  return 0;
-}
-
-VkFlags buffer_type_to_memory_properties_bits(BufferType buffer_type) {
-  switch (buffer_type) {
-    case BufferType::kVertexBuffer:
-    case BufferType::kIndexBuffer:
-    case BufferType::kIndirectDrawVertexBuffer:
-    case BufferType::kIndirectDrawIndexBuffer:
-      return VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-    case BufferType::kUniformBuffer:
-    case BufferType::kShaderStorageBuffer:
-      return VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-    case BufferType::kPixelBuffer:
-      CHECK(false) << "PixelBuffers not supported on Vulkan!";
+    case BufferType::kTransferSource:
+      return VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+    case BufferType::kTransferDestination:
+      return VK_BUFFER_USAGE_TRANSFER_DST_BIT;
     case BufferType::kCOUNT:
       break;
   }
@@ -52,13 +39,15 @@ VkFlags buffer_type_to_memory_properties_bits(BufferType buffer_type) {
 bool buffer_type_to_enable_export(BufferType buffer_type) {
   switch (buffer_type) {
     case BufferType::kVertexBuffer:
-      return true;  // guessing
+    case BufferType::kUniformBuffer:
+    case BufferType::kShaderStorageBuffer:
     case BufferType::kIndexBuffer:
     case BufferType::kIndirectDrawVertexBuffer:
     case BufferType::kIndirectDrawIndexBuffer:
-    case BufferType::kUniformBuffer:
-    case BufferType::kShaderStorageBuffer:
-      return false;  // guessing
+      return false;
+    case BufferType::kTransferSource:
+    case BufferType::kTransferDestination:
+      return false;
     case BufferType::kPixelBuffer:
       CHECK(false) << "PixelBuffers not supported on Vulkan!";
     case BufferType::kCOUNT:
@@ -70,14 +59,39 @@ bool buffer_type_to_enable_export(BufferType buffer_type) {
 
 }  // namespace
 
+// TODO(scb): This should not be necessary as that was the purpose of the
+// BufferAccessType flags. This needs to be cleaned up
+VkFlags buffer_type_to_memory_properties_bits(BufferType buffer_type) {
+  switch (buffer_type) {
+    case BufferType::kVertexBuffer:
+    case BufferType::kIndexBuffer:
+    case BufferType::kIndirectDrawVertexBuffer:
+    case BufferType::kIndirectDrawIndexBuffer:
+      return VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+    case BufferType::kUniformBuffer:
+    case BufferType::kShaderStorageBuffer:
+    case BufferType::kTransferSource:
+    case BufferType::kTransferDestination:
+      return VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    case BufferType::kPixelBuffer:
+      CHECK(false) << "PixelBuffers not supported on Vulkan!";
+    case BufferType::kCOUNT:
+      break;
+  }
+  CHECK(false) << "Unsupported BufferType!";
+  return 0;
+}
+
 VulkanBaseBuffer::VulkanBaseBuffer(const DeviceContext& device_ctx,
                                    BufferType type,
                                    BufferAccessType access_type,
                                    BufferAccessFreq access_freq)
     : Buffer(device_ctx, type)
-    , num_bytes_(0)
-    , vk_device_memory_(VK_NULL_HANDLE)
-    , vk_memory_requirements_({}) {}
+    , num_bytes_{0}
+    , vk_device_memory_{VK_NULL_HANDLE}
+    , vk_memory_requirements_({})
+    , is_mappable_{access_type == BufferAccessType::kHostVisible}
+    , is_mapped_{false} {}
 
 VulkanBaseBuffer::VulkanBaseBuffer(const DeviceContext& device_ctx,
                                    BufferType type,
@@ -139,6 +153,7 @@ void VulkanBaseBuffer::create(const void* data, uint64_t num_bytes) {
   VkBufferCreateInfo buffer_info = {};
   buffer_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
   buffer_info.size = num_bytes;
+  // TODO(scb): usage flags should be taken directly from BufferAccessType
   buffer_info.usage = buffer_type_to_usage_bits(getType());
   buffer_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
@@ -172,6 +187,10 @@ void VulkanBaseBuffer::create(const void* data, uint64_t num_bytes) {
   num_bytes_ = num_bytes;
 
   setUsable();
+
+  if (data) {
+    updateSubData(data, num_bytes, 0);
+  }
 }
 
 void VulkanBaseBuffer::updateSubData(const void* data,
@@ -183,29 +202,58 @@ void VulkanBaseBuffer::updateSubData(const void* data,
                         " as it would overrun the buffer of " +
                         std::to_string(num_bytes_) + " bytes.");
 
-  RUNTIME_EX_ASSERT(buffer_type_to_memory_properties_bits(getType()) &
-                        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,
-                    "VulkanBaseBuffer is not mappable!");
-
-  const VulkanDeviceContext& vk_device =
-      static_cast<const VulkanDeviceContext&>(getDeviceContext());
+  VulkanDeviceContext& vk_device =
+      static_cast<VulkanDeviceContext&>(*const_cast<DeviceContext*>(&getDeviceContext()));
 
   // map buffer
   void* buffer_data = nullptr;
-  VkResult result = vkMapMemory(vk_device.getHandle(),
-                                vk_device_memory_,
-                                0,
-                                vk_memory_requirements_.size,
-                                0,
-                                &buffer_data);
-  CHECK_VKRESULT(result, "mapping buffer");
+  VulkanBaseBuffer* staging_buffer = nullptr;
+  if (is_mappable_) {
+    map(&buffer_data);
+  } else {
+    staging_buffer = static_cast<VulkanBaseBuffer*>(
+        vk_device.getStagingContext().acquireStagingBuffer(num_bytes));
+    CHECK(staging_buffer);
+    staging_buffer->map(&buffer_data);
+    CHECK(buffer_data);
+  }
+
+  ScopeGuard cleanup_mapping = [&] {
+    // unmap buffer
+    if (is_mappable_) {
+      unmap();
+    } else {
+      vk_device.getStagingContext().releaseStagingBuffer(this);
+    }
+  };
 
   // copy data
   void* buffer_sub_data = (void*)((unsigned char*)buffer_data + byte_offset);
   memcpy(buffer_sub_data, data, num_bytes);
+}
 
-  // unmap buffer
-  vkUnmapMemory(vk_device.getHandle(), vk_device_memory_);
+void VulkanBaseBuffer::map(void** data) {
+  CHECK(buffer_type_to_memory_properties_bits(getType()) &
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
+  const VulkanDeviceContext* vk_device =
+      static_cast<const VulkanDeviceContext*>(&getDeviceContext());
+
+  VkResult result = vkMapMemory(vk_device->getHandle(),
+                                vk_device_memory_,
+                                0,
+                                vk_memory_requirements_.size,
+                                0,
+                                data);
+  CHECK_VKRESULT(result, "mapping buffer");
+  is_mapped_ = true;
+}
+
+void VulkanBaseBuffer::unmap() {
+  CHECK(is_mapped_);
+  const VulkanDeviceContext* vk_device =
+      static_cast<const VulkanDeviceContext*>(&getDeviceContext());
+  vkUnmapMemory(vk_device->getHandle(), vk_device_memory_);
+  is_mapped_ = false;
 }
 
 }  // namespace gfx

@@ -43,6 +43,7 @@ class PipelineDescriptor {
  public:
   PipelineDescriptor();
 
+  void setSubpassIndex(uint32_t value) { subpass_index_ = value; }
   void setEnableBlend(bool value) { enable_blend_ = value; }
   void setEnableMultisample(bool value) { enable_multisample_ = value; }
   void setEnableDepthTest(bool value) { enable_depth_test_ = value; }
@@ -72,6 +73,7 @@ class PipelineDescriptor {
     point_sprite_coord_origin_ = value;
   }
 
+  uint32_t subpass_index_;
   bool enable_blend_;
   bool enable_multisample_;
   bool enable_depth_test_;

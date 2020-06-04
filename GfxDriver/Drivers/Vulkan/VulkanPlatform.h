@@ -13,6 +13,9 @@ namespace gfx {
 
 class VulkanDriver;
 
+void begin_renderdoc_vulkan_capture();
+void end_renderdoc_vulkan_capture();
+
 /**
  * Wrapper around the platform specific loading code. This class is responsible for
  * initializing the standard Vulkan loader, resolving the handful of functions that

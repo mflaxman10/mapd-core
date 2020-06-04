@@ -86,7 +86,10 @@ class CommandList : boost::noncopyable {
   // Draw commands
   //
   CommandList& drawFullscreen(Pipeline& pipeline);
-  CommandList& drawVertices(Pipeline& pipeline, uint32_t start_index, uint32_t count);
+  CommandList& drawVertices(Pipeline& pipeline,
+                            BufferWrapper& buffer,
+                            uint32_t start_index,
+                            uint32_t count);
 
  private:
   CommandExecutor& executor_;

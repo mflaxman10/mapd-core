@@ -24,7 +24,7 @@ void CmdDrawFullscreenQuad::executeImpl(CommandExecutor& executor) {
 }
 
 void CmdDrawVertices::executeImpl(CommandExecutor& executor) {
-  executor.drawVertices(pipeline, start_index, count);
+  executor.drawVertices(pipeline, buffer, start_index, count);
 }
 
 }  // namespace gfx

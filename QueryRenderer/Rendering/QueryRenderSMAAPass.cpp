@@ -194,7 +194,7 @@ QueryRenderSMAAPass::QueryRenderSMAAPass(const GlobalRenderContext& global_ctx,
   edge_detection_pipeline_descriptor_->setEnableBlend(false);
 
   blending_weight_pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
-  // TODO: blending_weight_pipeline_descriptor_->setSubpassIndex(1);
+  blending_weight_pipeline_descriptor_->setSubpassIndex(1);
   blending_weight_pipeline_descriptor_->setEnableBlend(false);
 
   neighborhood_blend_first_pipeline_descriptor_ =

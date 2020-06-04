@@ -101,12 +101,19 @@ if(ENABLE_VULKAN)
     Drivers/Vulkan/Resources/VulkanResourceManager.cpp
     Drivers/Vulkan/Resources/VulkanShaderModule.cpp
     Drivers/Vulkan/Resources/VulkanTexture2d.cpp
-    Drivers/Vulkan/Resources/VulkanTexture2dArray.cpp)
+    Drivers/Vulkan/Resources/VulkanTexture2dArray.cpp
+    Drivers/Vulkan/Resources/VulkanFramebuffer.cpp)
 
   list(APPEND GFXDRIVER_SOURCES
     Drivers/Vulkan/Pipeline/VulkanMaterial.cpp
     Drivers/Vulkan/Pipeline/VulkanPipeline.cpp
     Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.cpp)
+
+  list(APPEND GFXDRIVER_SOURCES
+    Drivers/Vulkan/Commands/FenceManager.cpp
+    Drivers/Vulkan/Commands/VulkanCommandBuffers.cpp
+    Drivers/Vulkan/Commands/VulkanCommandExecutor.cpp
+    Drivers/Vulkan/Commands/StagingContext.cpp)
 
   # Vulkan required packages
   find_package(Vulkan REQUIRED)

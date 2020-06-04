@@ -2,6 +2,7 @@
 
 #include "GfxDriver/Resources/ResourceManager.h"
 
+#include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 
 namespace gfx {
@@ -54,11 +55,9 @@ class VulkanResourceManager : public ResourceManager {
                                               AttachmentManager& attachment_mgr,
                                               uint32_t width,
                                               uint32_t height,
-                                              uint32_t num_samples) final {
-    return nullptr;
-  }
+                                              uint32_t num_samples) final;
 
-  void destroyFramebuffer(resource_ptr<Framebuffer> framebuffer) final {}
+  void destroyFramebuffer(resource_ptr<Framebuffer> framebuffer) final;
 
   resource_ptr<Buffer> createBaseBuffer(std::string_view resource_tracking_string,
                                         BufferType buffer_type,
@@ -96,6 +95,9 @@ class VulkanResourceManager : public ResourceManager {
   MaterialUqPtr createMaterial(std::string_view resource_tracking_string,
                                ShaderCacheShPtrVector& caches) const final;
   MaterialUqPtr cloneMaterial(const Material& material_to_clone) const final;
+
+ private:
+  const VulkanDeviceContext& vulkan_device_ctx_;
 };
 
 }  // namespace gfx

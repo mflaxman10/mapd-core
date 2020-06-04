@@ -27,6 +27,7 @@ class VulkanMaterial : public Material {
   // Material
   //
   void clearResourceBindingCache() final;
+  void updateDescriptorSets() final;
 
   void setSamplerAttribute(std::string_view attr_name, const Texture2d& texture) final;
   void setSamplerAttribute(std::string_view attr_name,
@@ -53,6 +54,8 @@ class VulkanMaterial : public Material {
 
   const std::vector<VkWriteDescriptorSet>& getDescriptorSetWriters() const;
   void clearDescriptorSetWriters();
+
+  VkDescriptorSet getDescriptorSet() const;
 
   // @TODO(scb) better name? deliberately not making virtual with GL version
   // no unbind equivalent needed

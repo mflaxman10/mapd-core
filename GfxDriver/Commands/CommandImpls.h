@@ -47,10 +47,14 @@ struct CmdDrawFullscreenQuad final : public Command<CmdDrawFullscreenQuad> {
 
 struct CmdDrawVertices final : public Command<CmdDrawVertices> {
   Pipeline& pipeline;
+  BufferWrapper& buffer;
   uint32_t start_index;
   uint32_t count;
-  CmdDrawVertices(Pipeline& pipeline, uint32_t start_index, uint32_t count)
-      : pipeline{pipeline}, start_index{start_index}, count{count} {}
+  CmdDrawVertices(Pipeline& pipeline,
+                  BufferWrapper& buffer,
+                  uint32_t start_index,
+                  uint32_t count)
+      : pipeline{pipeline}, buffer{buffer}, start_index{start_index}, count{count} {}
   void executeImpl(CommandExecutor& executor);
 };
 

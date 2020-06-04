@@ -29,7 +29,32 @@ VkFormat pixel_format_to_vk_format(PixelFormat pixel_format) {
     case PixelFormat::kCOUNT:
       CHECK(false);
   }
+  UNREACHABLE();
   return VK_FORMAT_UNDEFINED;
+}
+
+VkClearValue pixel_format_to_vk_clear_value(PixelFormat pixel_format) {
+  VkClearValue rtn;
+  switch (pixel_format) {
+    case PixelFormat::kR8:
+    case PixelFormat::kRG8:
+    case PixelFormat::kRGB8:
+    case PixelFormat::kRGBA8:
+    case PixelFormat::kR32UI:
+    case PixelFormat::kR32I:
+      rtn.color = {{0, 0, 0, 0}};
+      return rtn;
+    case PixelFormat::kDepth24:
+    case PixelFormat::kDepth32F:
+    case PixelFormat::kDepth24Stencil8:
+    case PixelFormat::kDepth32FStencil8:
+      rtn.depthStencil = {1.0f, 0};
+      return rtn;
+    case PixelFormat::kCOUNT:
+      CHECK(false);
+  }
+  UNREACHABLE();
+  return VkClearValue{};
 }
 
 VkImageAspectFlags pixel_format_to_vk_image_aspect_flags(PixelFormat pixel_format) {
@@ -50,6 +75,7 @@ VkImageAspectFlags pixel_format_to_vk_image_aspect_flags(PixelFormat pixel_forma
     case PixelFormat::kCOUNT:
       CHECK(false);
   }
+  UNREACHABLE();
   return VkImageAspectFlags{};
 }
 
@@ -110,6 +136,7 @@ VkSamplerAddressMode sampler_wrap_mode_to_vk_sampler_address_mode(
     case SamplerWrapMode::kCOUNT:
       CHECK(false);
   }
+  UNREACHABLE();
   return VK_SAMPLER_ADDRESS_MODE_REPEAT;
 }
 
@@ -147,6 +174,7 @@ VkShaderStageFlagBits shader_stage_to_vk_shader_stage_flag(ShaderStage shader_st
     default:
       CHECK(false) << "Unsupported Shader Stage!";
   }
+  UNREACHABLE();
   return VK_SHADER_STAGE_FLAG_BITS_MAX_ENUM;
 }
 

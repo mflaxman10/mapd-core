@@ -22,10 +22,14 @@ ResourceType resource_type_from_buffer_type(BufferType buffer_type) {
       return ResourceType::kIndirectDrawIndexBuffer;
     case BufferType::kShaderStorageBuffer:
       return ResourceType::kShaderStorageBuffer;
+    case BufferType::kTransferSource:
+      return ResourceType::kBaseBuffer;
+    case BufferType::kTransferDestination:
+      return ResourceType::kBaseBuffer;
     case BufferType::kCOUNT:
       break;
   }
-  CHECK(false);
+  UNREACHABLE();
   return ResourceType{0};
 }
 

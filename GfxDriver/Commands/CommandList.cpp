@@ -53,12 +53,14 @@ void CommandList::flush() {
 
 void CommandList::execute() {
   CommandListIterator itr(*this);
+  executor_.beginCommandSequence();
   DeviceContext::ContextGuard ctx_guard(&executor_.getDeviceContext(), true);
   try {
     while (itr.hasCommandsRemaining()) {
       auto* command = itr.getNextCommand();
       command->execute(executor_);
     }
+    executor_.submitCommandSequence(true);
   } catch (OutOfGpuMemoryError& e) {
     auto current_exception = std::current_exception();
     clear();
@@ -117,11 +119,12 @@ CommandList& CommandList::drawFullscreen(Pipeline& pipeline) {
 }
 
 CommandList& CommandList::drawVertices(Pipeline& pipeline,
+                                       BufferWrapper& buffer,
                                        uint32_t start_index,
                                        uint32_t count) {
   CHECK_EQ(is_inside_renderpass_, true)
       << "Command must be recording inside a render pass";
-  addCommand<CmdDrawVertices>(pipeline, start_index, count);
+  addCommand<CmdDrawVertices>(pipeline, buffer, start_index, count);
   return *this;
 }
 

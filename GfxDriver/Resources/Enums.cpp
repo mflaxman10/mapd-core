@@ -17,6 +17,8 @@ std::string to_string(const ResourceType value) {
       return "Texture2d";
     case ResourceType::kTexture2dArray:
       return "Texture2dArray";
+    case ResourceType::kBaseBuffer:
+      return "BaseBuffer";
     case ResourceType::kVertexBuffer:
       return "VertexBuffer";
     case ResourceType::kIndexBuffer:
@@ -319,6 +321,10 @@ std::string to_string(const BufferType value) {
       return "INDIRECT_DRAW_INDEX";
     case BufferType::kShaderStorageBuffer:
       return "SHADER_STORAGE";
+    case BufferType::kTransferSource:
+      return "TRANSFER_SOURCE";
+    case BufferType::kTransferDestination:
+      return "TRANSFER_DESTINATION";
     case BufferType::kCOUNT:
       CHECK(false);
   }
@@ -348,6 +354,26 @@ uint32_t pixelFormatDataSize(const PixelFormat value) {
       CHECK(false);
   }
   return 0;
+}
+
+bool is_color_pixel_format(const PixelFormat value) {
+  switch (value) {
+    case PixelFormat::kR8:
+    case PixelFormat::kRG8:
+    case PixelFormat::kRGB8:
+    case PixelFormat::kRGBA8:
+    case PixelFormat::kR32UI:
+    case PixelFormat::kR32I:
+      return true;
+    case PixelFormat::kDepth24:
+    case PixelFormat::kDepth32F:
+    case PixelFormat::kDepth24Stencil8:
+    case PixelFormat::kDepth32FStencil8:
+      return false;
+    case PixelFormat::kCOUNT:
+      CHECK(false);
+  }
+  return false;
 }
 
 BufferAttrType getFloatEquivalentType(const BufferAttrType intype) {

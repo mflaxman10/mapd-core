@@ -10,7 +10,8 @@ namespace gfx {
 // most of our render operations
 
 PipelineDescriptor::PipelineDescriptor()
-    : enable_blend_{true}  // not GL default
+    : subpass_index_{0u}
+    , enable_blend_{true}  // not GL default
     , enable_multisample_{false}
     , enable_depth_test_{false}
     , enable_stencil_test_{false}

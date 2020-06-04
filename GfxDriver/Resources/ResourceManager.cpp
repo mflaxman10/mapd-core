@@ -283,6 +283,7 @@ const ResourceManager::Stats ResourceManager::getStats() const {
               texture_array->getDepth() * texture_array->getNumSamples() *
               pixelFormatDataSize(texture_array->getPixelFormat());
         } break;
+        case ResourceType::kBaseBuffer:
         case ResourceType::kVertexBuffer:
         case ResourceType::kIndexBuffer:
         case ResourceType::kUniformBuffer:

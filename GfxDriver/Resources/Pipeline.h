@@ -18,7 +18,6 @@ class Pipeline : public Resource {
                     const IndirectDrawVertexBuffer* indirect_draw_vertex_buffer,
                     const IndirectDrawIndexBuffer* indirect_draw_index_buffer)
       : Resource(device_ctx, ResourceType::kPipeline)
-      , resource_handle_{0}
       , pipeline_descriptor_{pipeline_descriptor}
       , material_{material}
       , primitive_assembly_{primitive_assembly}
@@ -27,11 +26,15 @@ class Pipeline : public Resource {
   Pipeline() = delete;
   ~Pipeline() override {}
 
-  ResourceHandle getResourceHandle() const final { return resource_handle_; }
   virtual DynamicStateBits getDynamicStateBits() const = 0;
+
+  const Material* getMaterial() const { return material_; }
 
   virtual void bind() const = 0;
   virtual void compare() const = 0;
+
+  // Create API resource object (VkPipeline)
+  virtual void create(const RenderPass& render_pass) {}
 
   const PrimitiveAssembly& getPrimitiveAssembly() const {
     CHECK(primitive_assembly_);
@@ -59,7 +62,6 @@ class Pipeline : public Resource {
   }
 
  protected:
-  ResourceHandle resource_handle_;
   const PipelineDescriptor* pipeline_descriptor_;
   const Material* material_;
   const PrimitiveAssembly* primitive_assembly_;

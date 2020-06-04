@@ -10,6 +10,8 @@
 namespace gfx {
 
 class VulkanMemoryMgr;
+class StagingContext;
+class FenceManager;
 
 class VulkanDeviceContext : public DeviceContext {
  public:
@@ -55,6 +57,8 @@ class VulkanDeviceContext : public DeviceContext {
 
   // Support classes
   VulkanMemoryMgr& getMemoryManager() const { return *memory_mgr_; }
+  StagingContext& getStagingContext() { return *staging_context_; }
+  FenceManager& getFenceManager() { return *fence_mgr_; }
 
   // Command queues
   VulkanQueue& getGraphicsQueue() { return graphics_queue_; }
@@ -86,6 +90,8 @@ class VulkanDeviceContext : public DeviceContext {
   VkDevice vk_device_;
   std::unique_ptr<VulkanMemoryMgr> memory_mgr_;
   ResourceManagerUqPtr resource_manager_;
+  std::unique_ptr<StagingContext> staging_context_;
+  std::unique_ptr<FenceManager> fence_mgr_;
   DeviceLimits limits_;
 
   VulkanQueue graphics_queue_;

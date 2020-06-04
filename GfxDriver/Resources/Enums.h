@@ -16,6 +16,7 @@ enum class ResourceType : uint8_t {
   kFramebuffer,
   kTexture2d,
   kTexture2dArray,
+  kBaseBuffer,
   kVertexBuffer,
   kIndexBuffer,
   kUniformBuffer,
@@ -97,6 +98,8 @@ enum class BufferType : uint8_t {
   kIndirectDrawVertexBuffer,
   kIndirectDrawIndexBuffer,
   kShaderStorageBuffer,
+  kTransferSource,
+  kTransferDestination,
   kCOUNT
 };
 
@@ -181,6 +184,7 @@ std::string to_string(const BufferType value);
  **/
 
 uint32_t pixelFormatDataSize(const PixelFormat pixelFormat);
+bool is_color_pixel_format(const PixelFormat pixel_format);
 BufferAttrType getFloatEquivalentType(const BufferAttrType intype);
 
 /**

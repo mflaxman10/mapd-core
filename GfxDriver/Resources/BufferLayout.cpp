@@ -1,6 +1,6 @@
 #include "GfxDriver/Resources/BufferLayout.h"
 
-#include "GfxDriver/Resources/Shader.h"
+#include "GfxDriver/Pipeline/Material.h"
 
 using namespace gl;
 
@@ -238,22 +238,23 @@ void InterleavedBufferLayout::addAttribute(const std::string& attr_name,
   item_byte_size_ += attr_type_info[enum_val]->numBytes();
 }
 
-void InterleavedBufferLayout::bindToShader(BindAttributeLambda bind_attribute,
-                                           const Shader& shader,
-                                           const uint64_t used_bytes,
-                                           const uint64_t offset_bytes,
-                                           const std::string& attr,
-                                           const std::string& shader_attr,
-                                           const uint32_t num_instances_for_attr) const {
+void InterleavedBufferLayout::bindToMaterial(
+    BindAttributeLambda bind_attribute,
+    const Material& material,
+    const uint64_t used_bytes,
+    const uint64_t offset_bytes,
+    const std::string& attr,
+    const std::string& shader_attr,
+    const uint32_t num_instances_for_attr) const {
   const BufferAttrMap_by_name& name_lookup = attr_map_.get<name>();
   BufferAttrMap_by_name::iterator itr;
 
   RUNTIME_EX_ASSERT((itr = name_lookup.find(attr)) != name_lookup.end(),
-                    "InterleavedBufferLayout::bindToShader(): attribute " + attr +
+                    "InterleavedBufferLayout::bindToMaterial(): attribute " + attr +
                         " does not exist in layout.");
   bind_attribute(
       itr->type_info,
-      shader.getVertexAttributeLocation(shader_attr.length() ? shader_attr : itr->name),
+      material.getVertexAttributeLocation(shader_attr.length() ? shader_attr : itr->name),
       item_byte_size_,
       offset_bytes + itr->offset,
       num_instances_for_attr);
@@ -275,13 +276,13 @@ void SequentialBufferLayout::addAttribute(const std::string& attr_name,
   item_byte_size_ += attr_type_info[enum_val]->numBytes();
 }
 
-void SequentialBufferLayout::bindToShader(BindAttributeLambda bind_attribute,
-                                          const Shader& shader,
-                                          const uint64_t used_bytes,
-                                          const uint64_t offset_bytes,
-                                          const std::string& attr,
-                                          const std::string& shader_attr,
-                                          const uint32_t num_instances_for_attr) const {
+void SequentialBufferLayout::bindToMaterial(BindAttributeLambda bind_attribute,
+                                            const Material& material,
+                                            const uint64_t used_bytes,
+                                            const uint64_t offset_bytes,
+                                            const std::string& attr,
+                                            const std::string& shader_attr,
+                                            const uint32_t num_instances_for_attr) const {
   RUNTIME_EX_ASSERT(hasAttribute(attr),
                     "SequentialBufferLayout::bindToRenderer(): attribute " + attr +
                         " doesn't exist in layout.");
@@ -292,7 +293,7 @@ void SequentialBufferLayout::bindToShader(BindAttributeLambda bind_attribute,
   for (auto const& element : attr_map_) {
     auto const& attr_type_glsl = element.type_info;
     if (element.name == attr) {
-      auto attr_location = shader.getVertexAttributeLocation(
+      auto attr_location = material.getVertexAttributeLocation(
           shader_attr.length() ? shader_attr : element.name);
       bind_attribute(
           attr_type_glsl, attr_location, element.stride, offset, num_instances_for_attr);

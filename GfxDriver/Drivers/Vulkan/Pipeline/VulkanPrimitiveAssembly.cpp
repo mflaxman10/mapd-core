@@ -185,10 +185,6 @@ void VulkanPrimitiveAssembly::init(
     // @TODO support multiple VBOs
     one_vertex_count_to_rule_them_all_ = vbo->getLayoutManager().numItems(layout);
 
-    // must have a shader
-    auto shader = material.getMaterialShader();
-    CHECK(shader);
-
     // must have some attributes
     CHECK(attr_pairs.size());
 
@@ -223,13 +219,13 @@ void VulkanPrimitiveAssembly::init(
 
     // tell the layout to process the attributes using the above lambda
     for (auto& attr_pair : attr_pairs) {
-      layout_data.layout->bindToShader(bind_attribute,
-                                       *shader,
-                                       layout_data.used_bytes,
-                                       layout_data.offset_bytes,
-                                       attr_pair.first,
-                                       attr_pair.second,
-                                       1);
+      layout_data.layout->bindToMaterial(bind_attribute,
+                                         material,
+                                         layout_data.used_bytes,
+                                         layout_data.offset_bytes,
+                                         attr_pair.first,
+                                         attr_pair.second,
+                                         1);
     }
   }
 

@@ -2,7 +2,6 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Resources/ResourceManager.h"
-#include "GfxDriver/Resources/Shader.h"
 #include "GfxDriver/Resources/UniformBuffer.h"
 
 namespace gfx {
@@ -10,36 +9,21 @@ namespace gfx {
 Material::Material(const DeviceContext& device_ctx,
                    std::string_view resource_tracking_string,
                    ShaderCacheShPtrVector& caches)
-    : device_ctx_(device_ctx) {
-  auto& rsrc_mgr = device_ctx_.getResourceManager();
-  shader_ = rsrc_mgr.createShader(resource_tracking_string, caches);
-  createLocalUniformBuffersForShader(resource_tracking_string);
+    : device_ctx_{device_ctx}
+    , resource_tracking_string_{resource_tracking_string}
+    , caches_{caches} {
+  createLocalUniformBuffers();
 }
 
 Material::Material(const DeviceContext& device_ctx, const Material& material_to_clone)
-    : device_ctx_(device_ctx) {
-  auto& rsrc_mgr = device_ctx_.getResourceManager();
-  auto src_shader = material_to_clone.getMaterialShader();
-  shader_ = rsrc_mgr.cloneShaderFrom(src_shader);
-  createLocalUniformBuffersForShader(src_shader->getTrackingData().origin);
+    : device_ctx_{device_ctx}
+    , resource_tracking_string_{material_to_clone.resource_tracking_string_}
+    , caches_{material_to_clone.caches_} {
+  createLocalUniformBuffers();
 }
 
 Material::~Material() {
   shutdown();
-}
-
-void Material::createLocalUniformBuffersForShader(
-    std::string_view resource_tracking_string) {
-  auto& rsrc_mgr = device_ctx_.getResourceManager();
-  auto const& lubci = shader_->getLocalUniformBufferCreationInfo();
-  for (auto const& lub : lubci) {
-    auto const& binding = lub.first;
-    auto const& num_bytes = lub.second;
-    auto buffer_resource_tracking_string =
-        std::string(resource_tracking_string) + " UBO(" + std::to_string(binding) + ")";
-    local_uniform_buffers_[binding] = rsrc_mgr.createBuffer(
-        BufferType::kUniformBuffer, buffer_resource_tracking_string, num_bytes);
-  }
 }
 
 void Material::shutdown() {
@@ -52,16 +36,60 @@ void Material::shutdown() {
   }
   local_uniform_buffers_.clear();
 
-  // destroy shader
-  rsrc_mgr.destroyShader(std::move(shader_));
+  // forget caches
+  caches_.clear();
+}
+
+void Material::createLocalUniformBuffers() {
+  auto& rsrc_mgr = device_ctx_.getResourceManager();
+
+  std::unordered_set<std::string> unique_names;
+  std::unordered_set<int> unique_bindings;
+
+  // for each cache
+  for (auto const& cache : caches_) {
+    auto const& reflection = cache->getReflection();
+    // get the UBO names in this reflection
+    auto const uniform_buffer_names = reflection.getAllUniformBufferNames();
+    for (auto const& uniform_buffer_name : uniform_buffer_names) {
+      // get binding and size for this UBO by name and validate
+      auto binding = reflection.getUniformBufferBinding(uniform_buffer_name);
+      auto block_size = reflection.getUniformBufferBlockSize(uniform_buffer_name);
+      CHECK(binding >= 0 && block_size > 0)
+          << "Failed to get binding and/or size for UBO '" << uniform_buffer_name << "'";
+
+      // ensure unique names and bindings across all reflections
+      CHECK(unique_names.find(std::string(uniform_buffer_name)) == unique_names.end())
+          << "Found duplicate UBO name '" << uniform_buffer_name << "'";
+      CHECK(unique_bindings.find(binding) == unique_bindings.end())
+          << "Found duplicate UBO binding " << binding << " for UBO '"
+          << uniform_buffer_name << "'";
+      unique_names.insert(std::string(uniform_buffer_name));
+      unique_bindings.insert(binding);
+
+      // round up the required size to the UBO alignment for the device
+      // otherwise the UBO creation will throw a warning
+      uint64_t ubo_alignment = getDeviceContext().getLimits().uniform_buffer_alignment;
+      uint64_t required_buffer_size =
+          (((uint64_t)block_size + ubo_alignment - 1) / ubo_alignment) * ubo_alignment;
+
+      // create the buffer
+      auto buffer_resource_tracking_string =
+          resource_tracking_string_ + " UBO(" + std::to_string(binding) + ")";
+      local_uniform_buffers_[binding] =
+          rsrc_mgr.createBuffer(BufferType::kUniformBuffer,
+                                buffer_resource_tracking_string,
+                                required_buffer_size);
+    }
+  }
 }
 
 // specialization implementation of setUniformAttribute<float, 6>
 template <>
-void Material::setUniformAttribute<float, 6>(const std::string& attr_name,
+void Material::setUniformAttribute<float, 6>(std::string_view attr_name,
                                              const std::array<float, 6>& attr_value) {
-  auto const& ai = shader_->getUniformBlockAttrInfo(attr_name);
-  // unpack mat3x2 provided as float[6] to std140 layout
+  auto const& ai = getUniformBufferAttrInfo(attr_name);
+  // re-express mat3x2 provided as float[6] in std140 layout form
   std::array<float, 12> unpacked_attr_value = {attr_value[0],
                                                attr_value[1],
                                                0.0f,
@@ -74,13 +102,13 @@ void Material::setUniformAttribute<float, 6>(const std::string& attr_name,
                                                attr_value[5],
                                                0.0f,
                                                0.0f};
-  setUniformBlockAttribute(ai, (void*)&unpacked_attr_value[0], sizeof(float) * 12);
+  setUniformBufferAttribute(ai, (void*)&unpacked_attr_value[0], sizeof(float) * 12);
 }
 
-void Material::setUniformBlockAttribute(const ShaderReflection::ItemInfo& ai,
-                                        void* attr_value_bytes,
-                                        uint32_t attr_size,
-                                        uint32_t vector_index) {
+void Material::setUniformBufferAttribute(const ShaderReflection::ItemInfo& ai,
+                                         void* attr_value_bytes,
+                                         uint32_t attr_size,
+                                         uint32_t vector_index) {
   // look up the UBO by binding
   auto const& it = local_uniform_buffers_.find(ai.binding_or_location);
   CHECK(it != local_uniform_buffers_.end());
@@ -105,58 +133,6 @@ void Material::setUniformBlockAttribute(const ShaderReflection::ItemInfo& ai,
   pubo->updateSubData(attr_value_bytes, attr_size, overall_offset);
 }
 
-//
-// facade the rest of Shader for now
-//
-
-bool Material::hasUniformAttribute(const std::string& attr_name) const {
-  return shader_->hasUniformAttribute(attr_name);
-}
-
-void Material::setSamplerAttribute(const std::string& attr_name,
-                                   const Texture2d& texture) {
-  shader_->setSamplerAttribute(attr_name, texture);
-}
-
-void Material::setSamplerAttribute(const std::string& attr_name,
-                                   const Texture2dArray& texture_array) {
-  shader_->setSamplerAttribute(attr_name, texture_array);
-}
-
-void Material::setSamplerArrayAttribute(
-    const std::string& attr_name,
-    const std::vector<resource_ptr<Texture2dArray>>& texture_arrays) {
-  shader_->setSamplerArrayAttribute(attr_name, texture_arrays);
-}
-
-void Material::setImageLoadStoreAttribute(const std::string& attr_name,
-                                          const Texture2d& texture) {
-  shader_->setImageLoadStoreAttribute(attr_name, texture);
-}
-
-void Material::setImageLoadStoreAttribute(const std::string& attr_name,
-                                          const Texture2dArray& texture_array) {
-  shader_->setImageLoadStoreAttribute(attr_name, texture_array);
-}
-
-void Material::setImageLoadStoreAttribute(const std::string& attr_name,
-                                          const std::vector<Texture2d*>& textures) {
-  shader_->setImageLoadStoreAttribute(attr_name, textures);
-}
-
-void Material::bindShaderStorageBufferToBlock(const std::string& block_name,
-                                              const ShaderStorageBuffer* ssbo) {
-  shader_->bindShaderStorageBufferToBlock(block_name, ssbo);
-}
-
-bool Material::hasVertexAttribute(const std::string& attr_name) const {
-  return shader_->hasVertexAttribute(attr_name);
-}
-
-uint32_t Material::getVertexAttributeLocation(const std::string& attr_name) const {
-  return shader_->getVertexAttributeLocation(attr_name);
-}
-
 void Material::setViewportAttributes(uint32_t x,
                                      uint32_t y,
                                      uint32_t width,
@@ -172,6 +148,98 @@ void Material::setViewportAttributes(uint32_t x,
     setUniformAttribute<int>("viewport_geom.width", width);
     setUniformAttribute<int>("viewport_geom.height", height);
   }
+}
+
+bool Material::hasUniformAttribute(std::string_view attr_name) const {
+  for (auto const& cache : caches_) {
+    auto const& reflection = cache->getReflection();
+    if (reflection.hasUniformBufferAttr(attr_name)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool Material::hasVertexAttribute(std::string_view attr_name) const {
+  for (auto const& cache : caches_) {
+    auto const& reflection = cache->getReflection();
+    if (reflection.hasVertexAttr(attr_name)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+uint32_t Material::getVertexAttributeLocation(std::string_view attr_name) const {
+  for (auto const& cache : caches_) {
+    auto const& reflection = cache->getReflection();
+    if (reflection.hasVertexAttr(attr_name)) {
+      return static_cast<uint32_t>(reflection.getVertexAttrLocation(attr_name));
+    }
+  }
+  THROW_RUNTIME_EX("Attribute '" + std::string(attr_name) +
+                   "' does not exist in shader. Cannot get attribute location.");
+}
+
+const ShaderReflection::ItemInfo& Material::getUniformBufferAttrInfo(
+    std::string_view uniform_buffer_name) const {
+  for (auto const& cache : caches_) {
+    auto const& reflection = cache->getReflection();
+    auto const& ai = reflection.getUniformBufferAttrItemInfo(uniform_buffer_name);
+    if (ai.binding_or_location >= 0) {
+      return ai;
+    }
+  }
+  THROW_RUNTIME_EX("Failed to find Uniform Buffer AttrInfo for '" +
+                   std::string(uniform_buffer_name) + "'");
+}
+
+const ShaderReflection::ItemInfo& Material::getShaderStorageBufferAttrInfo(
+    std::string_view shader_storage_buffer_name) const {
+  for (auto const& cache : caches_) {
+    auto const& reflection = cache->getReflection();
+    auto const& ai =
+        reflection.getShaderStorageBufferAttrItemInfo(shader_storage_buffer_name);
+    if (ai.binding_or_location >= 0) {
+      return ai;
+    }
+  }
+  THROW_RUNTIME_EX("Failed to find Shader Storage Buffer AttrInfo for '" +
+                   std::string(shader_storage_buffer_name) + "'");
+}
+
+std::pair<int, int> Material::getSamplerTextureUnitAndArraySize(
+    std::string_view sampler_name) const {
+  int texture_unit{-1};
+  int array_size{-1};
+  for (auto const& cache : caches_) {
+    auto const& reflection = cache->getReflection();
+    auto binding = reflection.getSamplerBinding(sampler_name);
+    if (binding >= 0) {
+      texture_unit = binding;
+      array_size = reflection.getSamplerArraySize(sampler_name);
+      return {texture_unit, array_size};
+    }
+  }
+  THROW_RUNTIME_EX("Failed to find Sampler AttrInfo for '" + std::string(sampler_name) +
+                   "'");
+}
+
+std::pair<int, int> Material::getStorageImageImageUnitAndArraySize(
+    std::string_view storage_image_name) const {
+  int image_unit{-1};
+  int array_size{-1};
+  for (auto const& cache : caches_) {
+    auto const& reflection = cache->getReflection();
+    auto binding = reflection.getStorageImageBinding(storage_image_name);
+    if (binding >= 0) {
+      image_unit = binding;
+      array_size = reflection.getStorageImageArraySize(storage_image_name);
+      return {image_unit, array_size};
+    }
+  }
+  THROW_RUNTIME_EX("Failed to find StorageImage AttrInfo for '" +
+                   std::string(storage_image_name) + "'");
 }
 
 }  // namespace gfx

@@ -27,16 +27,6 @@ class ResourceManager {
   const ShaderManager& getShaderManager() const { return shader_mgr_; }
 
   //
-  // shaders
-  //
-  virtual resource_ptr<Shader> createShader(std::string_view resource_tracking_string,
-                                            ShaderCacheShPtrVector& caches) = 0;
-
-  virtual resource_ptr<Shader> cloneShaderFrom(const Shader* src_shader) = 0;
-
-  virtual void destroyShader(resource_ptr<Shader> shader);
-
-  //
   // textures (to be renamed images)
   //
 
@@ -218,7 +208,8 @@ class ResourceManager {
   //
 
   struct Stats {
-    uint32_t num_shaders = 0U;
+    uint32_t num_shader_programs = 0U;
+    uint32_t num_shader_modules = 0U;
     uint32_t num_framebuffers = 0U;
     uint32_t num_primitive_assemblies = 0U;
     uint32_t num_textures = 0U;

@@ -571,8 +571,8 @@ ShaderCacheShPtrVector ShaderManager::createCacheVector(BuilderShPtrVector& buil
   return caches;
 }
 
-std::shared_ptr<ShaderCache> ShaderManager::createCache(BuilderShPtr& builder,
-                                                        bool save_artifacts) const {
+ShaderCacheShPtr ShaderManager::createCache(BuilderShPtr& builder,
+                                            bool save_artifacts) const {
   return buildSpirv(*builder, use_vulkan_rules_, save_artifacts);
 }
 

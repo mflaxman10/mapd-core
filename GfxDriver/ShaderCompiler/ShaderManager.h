@@ -209,8 +209,7 @@ class ShaderManager : boost::noncopyable {
 
   // Like createCacheVector, but operates on only one builder, and returns one cache.
   // NOTE: this explicitly does _not_ redecorate the shaders.
-  std::shared_ptr<ShaderCache> createCache(BuilderShPtr& builder,
-                                           bool save_artifacts = false) const;
+  ShaderCacheShPtr createCache(BuilderShPtr& builder, bool save_artifacts = false) const;
 
   // Saves all available artifacts for a processed Builder.
   // If shader compilation fails, this will be called to save all available artifacts

@@ -231,10 +231,6 @@ void GLVertexArray::setVboLayoutAttrs(const Material& material,
   }
   CHECK(layout);
 
-  // must have a shader
-  auto shader = material.getMaterialShader();
-  CHECK(shader);
-
   // must have some attributes
   CHECK(attr_pairs.size());
 
@@ -311,13 +307,13 @@ void GLVertexArray::setVboLayoutAttrs(const Material& material,
 
   // tell the layout to process the attributes using the above lambda
   for (auto& attr_pair : attr_pairs) {
-    layout_data.layout->bindToShader(bind_attribute,
-                                     *shader,
-                                     layout_data.used_bytes,
-                                     layout_data.offset_bytes,
-                                     attr_pair.first,
-                                     attr_pair.second,
-                                     num_instances_per_attr);
+    layout_data.layout->bindToMaterial(bind_attribute,
+                                       material,
+                                       layout_data.used_bytes,
+                                       layout_data.offset_bytes,
+                                       attr_pair.first,
+                                       attr_pair.second,
+                                       num_instances_per_attr);
   }
 
   // register this VBO as in use by this VAO

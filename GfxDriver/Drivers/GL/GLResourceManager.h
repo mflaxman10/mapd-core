@@ -6,7 +6,7 @@
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Drivers/GL/Resources/GLFramebuffer.h"
 #include "GfxDriver/Drivers/GL/Resources/GLPixelBuffer2d.h"
-#include "GfxDriver/Drivers/GL/Resources/GLShader.h"
+#include "GfxDriver/Drivers/GL/Resources/GLShaderProgram.h"
 #include "GfxDriver/Drivers/GL/Resources/GLTexture2d.h"
 #include "GfxDriver/Drivers/GL/Resources/GLTexture2dArray.h"
 #include "GfxDriver/Drivers/GL/Resources/GLVertexArray.h"
@@ -23,10 +23,14 @@ class GLResourceManager : public ResourceManager {
                              const ShaderManager& shader_mgr);
   ~GLResourceManager() final;
 
-  resource_ptr<Shader> createShader(std::string_view resource_tracking_string,
-                                    ShaderCacheShPtrVector& caches) final;
+  resource_ptr<GLShaderProgram> createShaderProgram(
+      std::string_view resource_tracking_string,
+      ShaderCacheShPtrVector& caches);
 
-  resource_ptr<Shader> cloneShaderFrom(const Shader* src_shader) final;
+  resource_ptr<GLShaderProgram> cloneShaderProgramFrom(
+      const GLShaderProgram* src_shader_program);
+
+  void destroyShaderProgram(resource_ptr<GLShaderProgram> shader_program);
 
   resource_ptr<Texture2d> createTexture2d(
       std::string_view resource_tracking_string,

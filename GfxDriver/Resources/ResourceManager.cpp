@@ -7,7 +7,6 @@
 #include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
 #include "GfxDriver/Resources/Pipeline.h"
-#include "GfxDriver/Resources/Shader.h"
 #include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/Texture2d.h"
 #include "GfxDriver/Resources/Texture2dArray.h"
@@ -211,11 +210,6 @@ resource_ptr<BufferWrapper> ResourceManager::createPixelBuffer(
   return buffer_wrapper;
 }
 
-void ResourceManager::destroyShader(resource_ptr<Shader> shader) {
-  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
-  removeResource(unlockResourcePtr(shader), ResourceType::kShader);
-}
-
 void ResourceManager::destroyTexture2d(resource_ptr<Texture2d> tex) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
   removeResource(unlockResourcePtr(tex), ResourceType::kTexture2d);
@@ -268,8 +262,11 @@ const ResourceManager::Stats ResourceManager::getStats() const {
   for (auto const& resource : resources_) {
     if (resource.get()) {
       switch (resource->getResourceType()) {
-        case ResourceType::kShader:
-          stats.num_shaders++;
+        case ResourceType::kShaderProgram:
+          stats.num_shader_programs++;
+          break;
+        case ResourceType::kShaderModule:
+          stats.num_shader_modules++;
           break;
         case ResourceType::kFramebuffer:
           stats.num_framebuffers++;

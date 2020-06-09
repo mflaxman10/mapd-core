@@ -1,0 +1,33 @@
+#pragma once
+
+#include <vulkan/vulkan.h>
+
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
+#include "GfxDriver/Resources/Resource.h"
+#include "GfxDriver/ShaderCompiler/ShaderRedecorator.h"
+
+namespace gfx {
+
+class VulkanShaderModule : public Resource {
+ public:
+  explicit VulkanShaderModule(const DeviceContext& device_ctx);
+  ~VulkanShaderModule() override;
+
+  ResourceHandle getResourceHandle() const final {
+    return ResourceHandle(shader_module_);
+  }
+
+ private:
+  ShaderCacheShPtr cache_;
+  VkShaderModule shader_module_;
+
+  void initResource(std::string_view resource_tracking_string,
+                    const ShaderCacheShPtr& cache);
+  void cloneTo(VulkanShaderModule& dest) const;
+  void cleanupResourceBase() final;
+  void makeEmpty() final;
+
+  friend class ::gfx::VulkanResourceManager;
+};
+
+}  // namespace gfx

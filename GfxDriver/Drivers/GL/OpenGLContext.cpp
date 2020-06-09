@@ -341,13 +341,14 @@ GLProfilerShPtr OpenGLContext::getProfiler() {
 
 void OpenGLContext::bindMaterial(const Material* material) {
   if (current_material_) {
-    current_material_->unprepareForRendering();
-    bind_state_.bindShader(nullptr);
+    static_cast<const GLMaterial*>(current_material_)->unbindLocalUniformBuffers();
+    bind_state_.bindShaderProgram(nullptr);
     current_material_ = nullptr;
   }
   if (material) {
-    bind_state_.bindShader(material->getMaterialShader());
-    material->prepareForRendering();
+    auto* gl_material = static_cast<const GLMaterial*>(material);
+    bind_state_.bindShaderProgram(gl_material->getMaterialShaderProgram());
+    gl_material->bindLocalUniformBuffers();
     current_material_ = material;
   }
 }

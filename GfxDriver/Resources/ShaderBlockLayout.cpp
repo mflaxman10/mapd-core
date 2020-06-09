@@ -441,13 +441,13 @@ uint64_t ShaderBlockLayout::_addDataFromSizeInternal(const uint64_t data_size,
   return offset;
 }
 
-void ShaderBlockLayout::bindToShader(BindAttributeLambda bind_attribute,
-                                     const Shader& shader,
-                                     const uint64_t used_bytes,
-                                     const uint64_t offset_bytes,
-                                     const std::string& attr,
-                                     const std::string& shader_attr,
-                                     const uint32_t num_instances_per_attr) const {
+void ShaderBlockLayout::bindToMaterial(BindAttributeLambda bind_attribute,
+                                       const Material& material,
+                                       const uint64_t used_bytes,
+                                       const uint64_t offset_bytes,
+                                       const std::string& attr,
+                                       const std::string& shader_attr,
+                                       const uint32_t num_instances_per_attr) const {
   THROW_RUNTIME_EX(
       "A ShaderBlockLayout cannot be bound to a shader. It is instead defined by a "
       "shader via a shader storage "

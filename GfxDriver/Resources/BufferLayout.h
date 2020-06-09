@@ -77,13 +77,13 @@ class BaseBufferLayout {
                                                  uint64_t offset,
                                                  uint32_t num_instances)>;
 
-  virtual void bindToShader(BindAttributeLambda bind_attribute,
-                            const Shader& shader,
-                            const uint64_t used_bytes,
-                            const uint64_t offset_bytes,
-                            const std::string& attr = "",
-                            const std::string& shader_attr = "",
-                            const uint32_t num_instances_for_attr = 0) const = 0;
+  virtual void bindToMaterial(BindAttributeLambda bind_attribute,
+                              const Material& material,
+                              const uint64_t used_bytes,
+                              const uint64_t offset_bytes,
+                              const std::string& attr = "",
+                              const std::string& shader_attr = "",
+                              const uint32_t num_instances_for_attr = 0) const = 0;
 
  protected:
   // tags for boost::multi_index_container
@@ -147,13 +147,13 @@ class InterleavedBufferLayout : public BaseBufferLayout {
     item_byte_size_ += attr_type_info[enum_val]->numBytes();
   }
 
-  void bindToShader(BindAttributeLambda bind_attribute,
-                    const Shader& hader,
-                    const uint64_t used_bytes,
-                    const uint64_t offset_bytes,
-                    const std::string& attr = "",
-                    const std::string& shader_attr = "",
-                    const uint32_t num_instances_for_attr = 0) const final;
+  void bindToMaterial(BindAttributeLambda bind_attribute,
+                      const Material& material,
+                      const uint64_t used_bytes,
+                      const uint64_t offset_bytes,
+                      const std::string& attr = "",
+                      const std::string& shader_attr = "",
+                      const uint32_t num_instances_for_attr = 0) const final;
 };
 
 class SequentialBufferLayout : public BaseBufferLayout {
@@ -181,13 +181,13 @@ class SequentialBufferLayout : public BaseBufferLayout {
     item_byte_size_ += attr_type_info[enum_val]->numBytes();
   }
 
-  void bindToShader(BindAttributeLambda bind_attribute,
-                    const Shader& shader,
-                    const uint64_t used_bytes,
-                    const uint64_t offset_bytes,
-                    const std::string& attr = "",
-                    const std::string& shader_attr = "",
-                    const uint32_t num_instances_for_attr = 0) const final;
+  void bindToMaterial(BindAttributeLambda bind_attribute,
+                      const Material& material,
+                      const uint64_t used_bytes,
+                      const uint64_t offset_bytes,
+                      const std::string& attr = "",
+                      const std::string& shader_attr = "",
+                      const uint32_t num_instances_for_attr = 0) const final;
 };
 
 }  // namespace gfx

@@ -30,9 +30,13 @@ class VulkanPrimitiveAssembly : public PrimitiveAssembly {
   bool isDirty() const final;
   void markDirty() final;
 
-  // experiments
-  VkPipelineVertexInputStateCreateInfo* getPipelineVertexInputStateCreateInfo();
-  VkPipelineInputAssemblyStateCreateInfo* getPipelineInputAssemblyStateCreateInfo();
+  const VkPipelineVertexInputStateCreateInfo* getPipelineVertexInputStateCI() const {
+    return &vertex_input_state_ci_;
+  }
+
+  const VkPipelineInputAssemblyStateCreateInfo* getPipelineInputAssemblyStateCI() const {
+    return &input_assembly_state_ci_;
+  };
 
  protected:
   void init(const Material& material,

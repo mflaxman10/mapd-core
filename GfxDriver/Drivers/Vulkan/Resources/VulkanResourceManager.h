@@ -6,6 +6,8 @@
 
 namespace gfx {
 
+class VulkanShaderModule;
+
 class VulkanResourceManager : public ResourceManager {
  public:
   explicit VulkanResourceManager(const DeviceContext& device_ctx,
@@ -13,12 +15,14 @@ class VulkanResourceManager : public ResourceManager {
   VulkanResourceManager() = delete;
   ~VulkanResourceManager() final = default;
 
-  resource_ptr<Shader> createShader(std::string_view resource_tracking_string,
-                                    ShaderCacheShPtrVector& caches) final {
-    return nullptr;
-  }
+  resource_ptr<VulkanShaderModule> createShaderModule(
+      std::string_view resource_tracking_string,
+      ShaderCacheShPtr& cache);
 
-  resource_ptr<Shader> cloneShaderFrom(const Shader* src_shader) final { return nullptr; }
+  resource_ptr<VulkanShaderModule> cloneShaderModuleFrom(
+      const VulkanShaderModule* src_shader_module);
+
+  void destroyShaderModule(resource_ptr<VulkanShaderModule> shader);
 
   resource_ptr<Texture2d> createTexture2d(
       std::string_view resource_tracking_string,
@@ -78,9 +82,7 @@ class VulkanResourceManager : public ResourceManager {
       const Material* material,
       const PrimitiveAssembly* primitive_assembly,
       const IndirectDrawVertexBuffer* indirect_draw_vertex_buffer,
-      const IndirectDrawIndexBuffer* indirect_draw_index_buffer) {
-    return nullptr;
-  }
+      const IndirectDrawIndexBuffer* indirect_draw_index_buffer) final;
 
   PrimitiveAssemblyUqPtr createPrimitiveAssembly(
       std::string_view resource_tracking_string,
@@ -96,12 +98,8 @@ class VulkanResourceManager : public ResourceManager {
       IndexBuffer* instanced_ibo = nullptr) const final;
 
   MaterialUqPtr createMaterial(std::string_view resource_tracking_string,
-                               ShaderCacheShPtrVector& caches) const final {
-    return nullptr;
-  }
-  MaterialUqPtr cloneMaterial(const Material& material_to_clone) const final {
-    return nullptr;
-  };
+                               ShaderCacheShPtrVector& caches) const final;
+  MaterialUqPtr cloneMaterial(const Material& material_to_clone) const final;
 };
 
 }  // namespace gfx

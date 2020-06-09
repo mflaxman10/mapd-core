@@ -8,7 +8,7 @@
 namespace gfx {
 namespace GL {
 
-class GLShader;
+class GLShaderProgram;
 class GLFramebuffer;
 class GLTexture2d;
 class GLTexture2dArray;

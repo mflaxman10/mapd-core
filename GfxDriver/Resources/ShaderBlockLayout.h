@@ -67,13 +67,13 @@ class ShaderBlockLayout : public BaseBufferLayout {
   uint64_t _addDataFromSizeInternal(const uint64_t data_size,
                                     const uint32_t num_components);
 
-  void bindToShader(BindAttributeLambda bind_attribute,
-                    const Shader& shader,
-                    const uint64_t used_bytes,
-                    const uint64_t offset_bytes,
-                    const std::string& attr = "",
-                    const std::string& shader_attr = "",
-                    const uint32_t num_instances_per_attr = 0) const final;
+  void bindToMaterial(BindAttributeLambda bind_attribute,
+                      const Material& material,
+                      const uint64_t used_bytes,
+                      const uint64_t offset_bytes,
+                      const std::string& attr = "",
+                      const std::string& shader_attr = "",
+                      const uint32_t num_instances_per_attr = 0) const final;
 
   BufferType buffer_type_;
   ShaderBlockLayoutType layout_type_;

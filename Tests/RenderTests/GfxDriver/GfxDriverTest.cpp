@@ -439,16 +439,18 @@ TEST_F(ShaderTest, CanCreateShaderWithBuilders) {
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
     EXPECT_TRUE(device->getLimits().areValid());
-    auto& resource_mgr = device->getResourceManager();
-    auto initial_resource_stats = resource_mgr.getStats();
-    resource_ptr<Shader> shader;
-    EXPECT_NO_THROW(shader = resource_mgr.createShader("Test Shader", caches));
-    ASSERT_NE(shader, nullptr);
-    EXPECT_EQ(resource_mgr.getStats().num_shaders,
-              initial_resource_stats.num_shaders + 1);
-    resource_mgr.destroyShader(std::move(shader));
-    EXPECT_EQ(shader, nullptr);
-    EXPECT_EQ(resource_mgr.getStats(), initial_resource_stats);
+    auto& gl_resource_mgr =
+        static_cast<GL::GLResourceManager&>(device->getResourceManager());
+    auto initial_resource_stats = gl_resource_mgr.getStats();
+    resource_ptr<GL::GLShaderProgram> shader_program;
+    EXPECT_NO_THROW(shader_program = gl_resource_mgr.createShaderProgram(
+                        "Test Shader Program", caches));
+    ASSERT_NE(shader_program, nullptr);
+    EXPECT_EQ(gl_resource_mgr.getStats().num_shader_programs,
+              initial_resource_stats.num_shader_programs + 1);
+    gl_resource_mgr.destroyShaderProgram(std::move(shader_program));
+    EXPECT_EQ(shader_program, nullptr);
+    EXPECT_EQ(gl_resource_mgr.getStats(), initial_resource_stats);
   }
 }
 

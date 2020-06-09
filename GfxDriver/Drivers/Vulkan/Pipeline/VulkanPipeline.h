@@ -17,22 +17,19 @@ class VulkanPipeline : public Pipeline {
                           const IndirectDrawIndexBuffer* indirect_draw_index_buffer);
   ~VulkanPipeline() override;
 
-  void buildCreateInfos(const uint32_t num_attachments);
+  void create(VkRenderPass render_pass_handle,
+              VkPipelineCache pipeline_cache,
+              const uint32_t num_attachments);
 
   void bind() const final;
   void compare() const final;
 
  private:
+  VkPipeline pipeline_;
+  VkPipelineLayout pipeline_layout_;
+
   void cleanupResourceBase() final;
   void makeEmpty() final;
-
-  bool is_built;
-  std::vector<VkPipelineColorBlendAttachmentState> color_blend_attachment_states_;
-  VkPipelineColorBlendStateCreateInfo color_blend_state_ci_;
-  VkPipelineDepthStencilStateCreateInfo depth_stencil_state_ci_;
-  VkPipelineMultisampleStateCreateInfo multisample_state_ci_;
-
-  // friend class ::gfx::VulkanResourceManager;
 };
 
 }  // namespace gfx

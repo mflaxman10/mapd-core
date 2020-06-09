@@ -7,8 +7,10 @@ namespace gfx {
 
 std::string to_string(const ResourceType value) {
   switch (value) {
-    case ResourceType::kShader:
+    case ResourceType::kShaderProgram:
       return "Shader";
+    case ResourceType::kShaderModule:
+      return "ShaderModule";
     case ResourceType::kFramebuffer:
       return "Framebuffer";
     case ResourceType::kTexture2d:
@@ -21,22 +23,22 @@ std::string to_string(const ResourceType value) {
       return "IndexBuffer";
     case ResourceType::kUniformBuffer:
       return "UniformBuffer";
-    case ResourceType::kPixelBuffer:
-      return "PixelBuffer";
+    case ResourceType::kShaderStorageBuffer:
+      return "ShaderStorageBuffer";
     case ResourceType::kIndirectDrawVertexBuffer:
       return "IndirectDrawVertexBuffer";
     case ResourceType::kIndirectDrawIndexBuffer:
       return "IndirectDrawIndexBuffer";
+    case ResourceType::kPixelBuffer:
+      return "PixelBuffer";
     case ResourceType::kVertexArray:
       return "VertexArray";
-    case ResourceType::kShaderStorageBuffer:
-      return "ShaderStorageBuffer";
+    case ResourceType::kPipeline:
+      return "Pipeline";
     case ResourceType::kImageView:
       return "ImageView";
     case ResourceType::kImageSampler:
       return "ImageSampler";
-    case ResourceType::kPipeline:
-      return "Pipeline";
   }
   return "";
 }

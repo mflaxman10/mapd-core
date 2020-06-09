@@ -5,6 +5,7 @@
 
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/Resources/Enums.h"
+#include "Shared/string_view_unordered_map.h"
 
 namespace gfx {
 
@@ -37,61 +38,63 @@ class ShaderReflection {
   void clear();
   ShaderReflection& operator=(const ShaderReflection& rhs);
 
-  void addVertexAttr(const std::string& name, int location, int array_size);
-  void addSampler(const std::string& name, int set, int binding, int array_size);
-  void addStorageImage(const std::string& name, int set, int binding, int array_size);
-  void addUniformBuffer(const std::string& name, int set, int binding, int block_size);
-  void addShaderStorageBuffer(const std::string& name,
+  void addVertexAttr(std::string_view name, int location, int array_size);
+  void addSampler(std::string_view name, int set, int binding, int array_size);
+  void addStorageImage(std::string_view name, int set, int binding, int array_size);
+  void addUniformBuffer(std::string_view name, int set, int binding, int block_size);
+  void addShaderStorageBuffer(std::string_view name,
                               int set,
                               int binding,
                               int block_size);
-  void addUniformBufferAttr(const std::string& name,
+  void addUniformBufferAttr(std::string_view name,
                             int set,
                             int binding,
                             int offset,
                             int size);
-  void addShaderStorageBufferAttr(const std::string& name,
+  void addShaderStorageBufferAttr(std::string_view name,
                                   int set,
                                   int binding,
                                   int offset,
                                   int size);
 
-  bool hasVertexAttr(const std::string& name) const;
-  bool hasSampler(const std::string& name) const;
-  bool hasStorageImage(const std::string& name) const;
-  bool hasUniformBuffer(const std::string& name) const;
-  bool hasShaderStorageBuffer(const std::string& name) const;
-  bool hasUniformBufferAttr(const std::string& name) const;
-  bool hasShaderStorageBufferAttr(const std::string& name) const;
+  bool hasVertexAttr(std::string_view name) const;
+  bool hasSampler(std::string_view name) const;
+  bool hasStorageImage(std::string_view name) const;
+  bool hasUniformBuffer(std::string_view name) const;
+  bool hasShaderStorageBuffer(std::string_view name) const;
+  bool hasUniformBufferAttr(std::string_view name) const;
+  bool hasShaderStorageBufferAttr(std::string_view name) const;
 
-  int getVertexAttrLocation(const std::string& name) const;
-  int getVertexAttrArraySize(const std::string& name) const;
-  int getSamplerSet(const std::string& name) const;
-  int getSamplerBinding(const std::string& name) const;
-  int getSamplerArraySize(const std::string& name) const;
-  int getStorageImageSet(const std::string& name) const;
-  int getStorageImageBinding(const std::string& name) const;
-  int getStorageImageArraySize(const std::string& name) const;
-  int getUniformBufferSet(const std::string& name) const;
-  int getUniformBufferBinding(const std::string& name) const;
-  int getUniformBufferBlockSize(const std::string& name) const;
-  int getShaderStorageBufferSet(const std::string& name) const;
-  int getShaderStorageBufferBinding(const std::string& name) const;
-  int getShaderStorageBufferBlockSize(const std::string& name) const;
-  const ItemInfo& getUniformBufferAttrItemInfo(const std::string& name) const;
-  const ItemInfo& getShaderStorageBufferAttrItemInfo(const std::string& name) const;
+  int getVertexAttrLocation(std::string_view name) const;
+  int getVertexAttrArraySize(std::string_view name) const;
+  int getSamplerSet(std::string_view name) const;
+  int getSamplerBinding(std::string_view name) const;
+  int getSamplerArraySize(std::string_view name) const;
+  int getStorageImageSet(std::string_view name) const;
+  int getStorageImageBinding(std::string_view name) const;
+  int getStorageImageArraySize(std::string_view name) const;
+  int getUniformBufferSet(std::string_view name) const;
+  int getUniformBufferBinding(std::string_view name) const;
+  int getUniformBufferBlockSize(std::string_view name) const;
+  int getShaderStorageBufferSet(std::string_view name) const;
+  int getShaderStorageBufferBinding(std::string_view name) const;
+  int getShaderStorageBufferBlockSize(std::string_view name) const;
+  const ItemInfo& getUniformBufferAttrItemInfo(std::string_view name) const;
+  const ItemInfo& getShaderStorageBufferAttrItemInfo(std::string_view name) const;
 
   using NameVector = std::vector<std::string_view>;
   const NameVector getAllUniformBufferNames() const;
-  // add other getAll*Names() as required
+  const NameVector getAllShaderStorageBufferNames() const;
+  const NameVector getAllSamplerNames() const;
+  const NameVector getAllStorageImageNames() const;
 
  private:
   class NameToItemInfoMap {
    public:
-    using MapType = std::unordered_map<std::string, ItemInfo>;
-    bool contains(const std::string& key) const { return map_.find(key) != map_.end(); }
-    const ItemInfo& find_or_default(const std::string& key) const {
-      auto const& itr = map_.find(key);
+    using MapType = string_view_unordered_map<ItemInfo>;
+    bool contains(std::string_view name) const { return map_.find(name) != map_.end(); }
+    const ItemInfo& find_or_default(std::string_view name) const {
+      auto const& itr = map_.find(name);
       if (itr != map_.end()) {
         return itr->second;
       }
@@ -99,10 +102,11 @@ class ShaderReflection {
     }
     void clear() { map_.clear(); }
     const MapType& the_map() const { return map_; }
-    void insert_unless_different(const std::string& name,
+    void insert_unless_different(std::string_view name,
                                  ItemInfo value,
-                                 const std::string& type_name) {
-      RUNTIME_EX_ASSERT(map_.try_emplace(name, value).second, type_name + " repeated");
+                                 std::string_view type_name) {
+      RUNTIME_EX_ASSERT(map_.try_emplace(name, value).second,
+                        std::string(type_name) + " repeated");
     }
     NameToItemInfoMap& operator=(const NameToItemInfoMap& rhs) {
       map_ = rhs.map_;
@@ -110,7 +114,7 @@ class ShaderReflection {
     }
 
    private:
-    const ItemInfo default_item_info;
+    static const ItemInfo default_item_info;
     MapType map_;
   };
 

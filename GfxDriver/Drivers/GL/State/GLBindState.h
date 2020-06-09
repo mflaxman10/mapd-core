@@ -13,7 +13,7 @@ class OpenGLContext;
 class GLBindState {
  public:
   const Framebuffer* bound_fbo_;
-  const Shader* bound_shader_;
+  const GLShaderProgram* bound_shader_program_;
   const GLVertexArray* bound_vao_;
   const GLPixelBuffer2d* bound_write_pbo_;
   const IndirectDrawVertexBuffer* bound_indirect_vertex_buffer_;
@@ -24,7 +24,7 @@ class GLBindState {
   ~GLBindState() = default;
 
   void bindFramebuffer(const Framebuffer* fbo);
-  void bindShader(const Shader* shader);
+  void bindShaderProgram(const GLShaderProgram* shader_program);
   void bindVertexArray(const GLVertexArray* vao);
   void bindWritePixelBuffer(const GLPixelBuffer2d* pbo);
   void bindIndirectDrawVertexBuffer(const IndirectDrawVertexBuffer* indirect_buffer);
@@ -33,7 +33,7 @@ class GLBindState {
   void bindShaderStorageBuffer(const uint32_t binding, const ShaderStorageBuffer* ssbo);
 
   const Framebuffer* getBoundFramebuffer() const;
-  const Shader* getBoundShader() const;
+  const GLShaderProgram* getBoundShaderProgram() const;
   const GLVertexArray* getBoundVertexArray() const;
   const GLPixelBuffer2d* getBoundWritePixelBuffer() const;
   const IndirectDrawVertexBuffer* getBoundIndirectDrawVertexBuffer() const;

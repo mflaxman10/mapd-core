@@ -26,20 +26,29 @@ GLResourceManager::~GLResourceManager() {
   cleanupResources();
 }
 
-resource_ptr<Shader> GLResourceManager::createShader(
+resource_ptr<GLShaderProgram> GLResourceManager::createShaderProgram(
     std::string_view resource_tracking_string,
     ShaderCacheShPtrVector& caches) {
-  auto r(std::make_unique<GLShader>(device_ctx_));
+  auto r(std::make_unique<GLShaderProgram>(device_ctx_));
   r->initResource(resource_tracking_string, caches);
-  return make_resource_ptr<Shader>(addResource(std::move(r), resource_tracking_string));
+  return make_resource_ptr<GLShaderProgram>(
+      addResource(std::move(r), resource_tracking_string));
 }
 
-resource_ptr<Shader> GLResourceManager::cloneShaderFrom(const Shader* src_shader) {
-  auto r(std::make_unique<GLShader>(device_ctx_));
-  auto src_gl_shader = static_cast<const GLShader*>(src_shader);
-  src_gl_shader->cloneTo(*r);
+resource_ptr<GLShaderProgram> GLResourceManager::cloneShaderProgramFrom(
+    const GLShaderProgram* src_shader_program) {
+  auto r(std::make_unique<GLShaderProgram>(device_ctx_));
+  auto src_gl_shader_program = static_cast<const GLShaderProgram*>(src_shader_program);
+  src_gl_shader_program->cloneTo(*r);
   auto resource_tracking_string = r->getTrackingData().origin;
-  return make_resource_ptr<Shader>(addResource(std::move(r), resource_tracking_string));
+  return make_resource_ptr<GLShaderProgram>(
+      addResource(std::move(r), resource_tracking_string));
+}
+
+void GLResourceManager::destroyShaderProgram(
+    resource_ptr<GLShaderProgram> shader_program) {
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
+  removeResource(unlockResourcePtr(shader_program), ResourceType::kShaderProgram);
 }
 
 resource_ptr<Texture2d> GLResourceManager::createTexture2d(

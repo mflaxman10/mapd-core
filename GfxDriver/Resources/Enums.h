@@ -9,21 +9,22 @@ namespace gfx {
  **/
 
 enum class ResourceType : uint8_t {
-  kShader,
+  kShaderProgram,
+  kShaderModule,
   kFramebuffer,
   kTexture2d,
   kTexture2dArray,
   kVertexBuffer,
   kIndexBuffer,
   kUniformBuffer,
-  kPixelBuffer,
+  kShaderStorageBuffer,
   kIndirectDrawVertexBuffer,
   kIndirectDrawIndexBuffer,
+  kPixelBuffer,
   kVertexArray,
-  kShaderStorageBuffer,
+  kPipeline,
   kImageView,
-  kImageSampler,
-  kPipeline
+  kImageSampler
 };
 
 /**

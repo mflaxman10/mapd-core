@@ -3,7 +3,6 @@
 #include <vector>
 
 #include "GfxDriver/Resources/ResourcePtr.h"
-#include "GfxDriver/Resources/Shader.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderReflection.h"
 
@@ -20,83 +19,83 @@ class Material {
 
   const DeviceContext& getDeviceContext() const { return device_ctx_; }
 
-  void shutdown();
-
-  // accessor for the owned Shader
-  const Shader* getMaterialShader() const { return shader_.get(); }
-
-  bool hasUniformAttribute(const std::string& attr_name) const;
-
   // TODO(croot): this doesn't work if called like so:
   // shader.setUniformAttribute("attrName", 1+2);
   // Need to find a way to deal with this
   template <typename T>
-  void setUniformAttribute(const std::string& attr_name, const T attr_value) {
-    auto const& ai = shader_->getUniformBlockAttrInfo(attr_name);
-    setUniformBlockAttribute(ai, (void*)&attr_value, sizeof(T));
+  void setUniformAttribute(std::string_view attr_name, const T attr_value) {
+    auto const& ai = getUniformBufferAttrInfo(attr_name);
+    setUniformBufferAttribute(ai, (void*)&attr_value, sizeof(T));
   }
 
   template <typename T>
-  void setUniformAttribute(const std::string& attr_name,
-                           const std::vector<T>& attr_value) {
-    auto const& ai = shader_->getUniformBlockAttrInfo(attr_name);
+  void setUniformAttribute(std::string_view attr_name, const std::vector<T>& attr_value) {
+    auto const& ai = getUniformBufferAttrInfo(attr_name);
     // arrays must be expanded to minimum stride of 16
     for (uint32_t i = 0; i < attr_value.size(); i++) {
-      setUniformBlockAttribute(ai, (void*)&attr_value[i], sizeof(T), i);
+      setUniformBufferAttribute(ai, (void*)&attr_value[i], sizeof(T), i);
     }
   }
 
   template <typename T, size_t N>
-  void setUniformAttribute(const std::string& attr_name,
+  void setUniformAttribute(std::string_view attr_name,
                            const std::array<T, N>& attr_value) {
-    auto const& ai = shader_->getUniformBlockAttrInfo(attr_name);
-    setUniformBlockAttribute(ai, (void*)&attr_value[0], sizeof(T) * N);
+    auto const& ai = getUniformBufferAttrInfo(attr_name);
+    setUniformBufferAttribute(ai, (void*)&attr_value[0], sizeof(T) * N);
   }
   // note specialization for <float, 6> below
 
-  // these are just facaded to the Shader for now
-  // @TODO(se) anything which references new reflection can come up into Material
-  // for now that would require exposing Shader::_builderPtrs (is that OK?)
-  void setSamplerAttribute(const std::string& attr_name, const Texture2d& texture);
-  void setSamplerAttribute(const std::string& attr_name,
-                           const Texture2dArray& texture_array);
-  void setSamplerArrayAttribute(
-      const std::string& attr_name,
-      const std::vector<resource_ptr<Texture2dArray>>& texture_arrays);
-  void setImageLoadStoreAttribute(const std::string& attr_name, const Texture2d& texture);
-  void setImageLoadStoreAttribute(const std::string& attr_name,
-                                  const Texture2dArray& texture_array);
-  void setImageLoadStoreAttribute(const std::string& attr_name,
-                                  const std::vector<Texture2d*>& textures);
-  void bindShaderStorageBufferToBlock(const std::string& block_name,
-                                      const ShaderStorageBuffer* ssbo);
-  bool hasVertexAttribute(const std::string& attr_name) const;
-  uint32_t getVertexAttributeLocation(const std::string& attr_name) const;
+  virtual void setSamplerAttribute(std::string_view attr_name,
+                                   const Texture2d& texture) = 0;
+  virtual void setSamplerAttribute(std::string_view attr_name,
+                                   const Texture2dArray& texture_array) = 0;
+  virtual void setSamplerArrayAttribute(
+      std::string_view attr_name,
+      const std::vector<resource_ptr<Texture2dArray>>& texture_arrays) = 0;
+  virtual void setImageLoadStoreAttribute(std::string_view attr_name,
+                                          const Texture2d& texture) = 0;
+  virtual void setImageLoadStoreAttribute(std::string_view attr_name,
+                                          const Texture2dArray& texture_array) = 0;
+  virtual void setImageLoadStoreAttribute(std::string_view attr_name,
+                                          const std::vector<Texture2d*>& textures) = 0;
+  virtual void bindShaderStorageBufferToBlock(std::string_view block_name,
+                                              const ShaderStorageBuffer* ssbo) = 0;
 
-  // this takes the place of bindLocalUniformBuffers() and will get folded up into
-  // pipeline
-  // @TODO(se/scb) find better names
-  virtual void prepareForRendering() const = 0;
-  virtual void unprepareForRendering() const = 0;
+  bool hasUniformAttribute(std::string_view attr_name) const;
+  bool hasVertexAttribute(std::string_view attr_name) const;
+  uint32_t getVertexAttributeLocation(std::string_view attr_name) const;
 
   void setViewportAttributes(uint32_t x, uint32_t y, uint32_t width, uint32_t height);
 
  protected:
   const DeviceContext& device_ctx_;
-  resource_ptr<Shader> shader_;
+  std::string resource_tracking_string_;
   std::unordered_map<int, resource_ptr<BufferWrapper>> local_uniform_buffers_;
 
-  void setUniformBlockAttribute(const ShaderReflection::ItemInfo& ai,
-                                void* attr_value_bytes,
-                                uint32_t attr_size,
-                                uint32_t vector_index = 0);
+  ShaderCacheShPtrVector caches_;
 
-  void createLocalUniformBuffersForShader(std::string_view resource_tracking_string);
+  void setUniformBufferAttribute(const ShaderReflection::ItemInfo& ai,
+                                 void* attr_value_bytes,
+                                 uint32_t attr_size,
+                                 uint32_t vector_index = 0);
+
+  void shutdown();
+
+  void createLocalUniformBuffers();
+
+  const ShaderReflection::ItemInfo& getUniformBufferAttrInfo(
+      std::string_view uniform_buffer_name) const;
+  const ShaderReflection::ItemInfo& getShaderStorageBufferAttrInfo(
+      std::string_view shader_storage_buffer_name) const;
+  std::pair<int, int> getSamplerTextureUnitAndArraySize(
+      std::string_view sampler_name) const;
+  std::pair<int, int> getStorageImageImageUnitAndArraySize(
+      std::string_view storage_image_name) const;
 };
 
 // specialization declaration of setUniformAttribute<float, 6>
 template <>
-void Material::setUniformAttribute<float, 6>(const std::string& attr_name,
+void Material::setUniformAttribute<float, 6>(std::string_view attr_name,
                                              const std::array<float, 6>& attr_value);
 
 };  // namespace gfx

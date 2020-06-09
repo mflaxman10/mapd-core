@@ -9,8 +9,6 @@
 #include "Shared/sqltypes.h"
 #include "Utils.h"
 
-#include <GfxDriver/Drivers/GL/Resources/GLShader.h>
-
 #include <boost/algorithm/string/join.hpp>
 
 namespace QueryRenderer {

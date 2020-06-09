@@ -46,6 +46,7 @@ class ShaderReflection;
 using ShaderReflectionUqPtr = std::unique_ptr<ShaderReflection>;
 
 class ShaderCache;
+using ShaderCacheShPtr = std::shared_ptr<ShaderCache>;
 using ShaderCacheShPtrVector = std::vector<std::shared_ptr<ShaderCache>>;
 
 }  // namespace gfx

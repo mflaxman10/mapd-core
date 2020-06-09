@@ -4,11 +4,11 @@
 
 #include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Drivers/GL/Resources/GLPixelBuffer2d.h"
+#include "GfxDriver/Drivers/GL/Resources/GLShaderProgram.h"
 #include "GfxDriver/Drivers/GL/Resources/GLVertexArray.h"
 #include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
-#include "GfxDriver/Resources/Shader.h"
 #include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/UniformBuffer.h"
 
@@ -42,7 +42,7 @@ namespace GL {
 
 GLBindState::GLBindState()
     : bound_fbo_(nullptr)
-    , bound_shader_(nullptr)
+    , bound_shader_program_(nullptr)
     , bound_vao_(nullptr)
     , bound_write_pbo_(nullptr)
     , bound_indirect_vertex_buffer_(nullptr)
@@ -59,12 +59,12 @@ void GLBindState::bindFramebuffer(const Framebuffer* fbo) {
   CHECK_IN_SYNC_GL_STATE(GL_FRAMEBUFFER_BINDING, fbo_id);
 }
 
-void GLBindState::bindShader(const Shader* shader) {
-  GLuint program_id = (shader ? shader->getResourceHandle() : 0);
+void GLBindState::bindShaderProgram(const GLShaderProgram* shader_program) {
+  GLuint program_id = (shader_program ? shader_program->getResourceHandle() : 0);
 
-  if (bound_shader_ != shader) {
+  if (bound_shader_program_ != shader_program) {
     CHECK_GL_ERROR(glUseProgram(program_id));
-    bound_shader_ = shader;
+    bound_shader_program_ = shader_program;
   }
 
   CHECK_IN_SYNC_GL_STATE(GL_CURRENT_PROGRAM, program_id);
@@ -161,8 +161,8 @@ const Framebuffer* GLBindState::getBoundFramebuffer() const {
   return bound_fbo_;
 }
 
-const Shader* GLBindState::getBoundShader() const {
-  return bound_shader_;
+const GLShaderProgram* GLBindState::getBoundShaderProgram() const {
+  return bound_shader_program_;
 }
 
 const GLVertexArray* GLBindState::getBoundVertexArray() const {

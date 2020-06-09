@@ -2,6 +2,10 @@
 
 #include "Shared/Logger.h"
 
+#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
+#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 
 namespace gfx {
@@ -18,9 +22,9 @@ VulkanPipeline::VulkanPipeline(
                material,
                primitive_assembly,
                indirect_draw_vertex_buffer,
-               indirect_draw_index_buffer) {
-  setUsable();
-}
+               indirect_draw_index_buffer)
+    , pipeline_{VK_NULL_HANDLE}
+    , pipeline_layout_{VK_NULL_HANDLE} {}
 
 VulkanPipeline::~VulkanPipeline() {
   cleanupResource();
@@ -30,12 +34,26 @@ void VulkanPipeline::bind() const {}
 void VulkanPipeline::compare() const {}
 
 void VulkanPipeline::cleanupResourceBase() {
+  const VulkanDeviceContext& vk_device =
+      static_cast<const VulkanDeviceContext&>(getDeviceContext());
+
+  if (pipeline_ != VK_NULL_HANDLE) {
+    vkDestroyPipeline(vk_device.getHandle(), pipeline_, nullptr);
+    pipeline_ = VK_NULL_HANDLE;
+  }
+  if (pipeline_layout_ != VK_NULL_HANDLE) {
+    vkDestroyPipelineLayout(vk_device.getHandle(), pipeline_layout_, nullptr);
+    pipeline_layout_ = VK_NULL_HANDLE;
+  }
+
   makeEmpty();
 }
 
 void VulkanPipeline::makeEmpty() {}
 
-void VulkanPipeline::buildCreateInfos(const uint32_t num_attachments) {
+void VulkanPipeline::create(VkRenderPass render_pass_handle,
+                            VkPipelineCache pipeline_cache,
+                            const uint32_t num_attachments) {
   // conversions from gfx enums to VK enums
   static constexpr std::array<VkCompareOp, 2> depth_func_to_vk = {
       VK_COMPARE_OP_LESS, VK_COMPARE_OP_GREATER_OR_EQUAL};
@@ -55,11 +73,29 @@ void VulkanPipeline::buildCreateInfos(const uint32_t num_attachments) {
   CHECK(pipeline_descriptor_);
   auto const& pd = *pipeline_descriptor_;
 
+  const VulkanDeviceContext& vk_device =
+      static_cast<const VulkanDeviceContext&>(getDeviceContext());
+
+  auto const* vk_material = static_cast<const VulkanMaterial*>(material_);
+
+  auto const* vk_primitive_assembly =
+      static_cast<const VulkanPrimitiveAssembly*>(primitive_assembly_);
+
+  VkResult result = VK_SUCCESS;
+
+  //
+  // color blend and blend attachment state
+  //
+
   // unless individual attachments mode is enabled (which I assume we won't be doing) the
   // number here must match the RenderPass but all the color_blend_attachment_states must
   // be identical
-  color_blend_attachment_states_.resize(num_attachments, {});
-  for (auto& color_blend_attachment_state : color_blend_attachment_states_) {
+
+  std::vector<VkPipelineColorBlendAttachmentState> color_blend_attachment_states(
+      num_attachments);
+
+  for (auto& color_blend_attachment_state : color_blend_attachment_states) {
+    color_blend_attachment_state = {};
     color_blend_attachment_state.colorWriteMask =
         pd.color_mask_ ? (VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
                           VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT)
@@ -79,16 +115,16 @@ void VulkanPipeline::buildCreateInfos(const uint32_t num_attachments) {
         blend_equation_to_vk[static_cast<int>(pd.blend_equation_)];
   }
 
-  color_blend_state_ci_ = {};
-  color_blend_state_ci_.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-  color_blend_state_ci_.logicOpEnable = VK_FALSE;    // logic blend, not used
-  color_blend_state_ci_.logicOp = VK_LOGIC_OP_COPY;  // logic blend, not used
-  color_blend_state_ci_.attachmentCount = num_attachments;
-  color_blend_state_ci_.pAttachments = color_blend_attachment_states_.data();
-  color_blend_state_ci_.blendConstants[0] = pd.blend_color_[0];  // unless dynamic?
-  color_blend_state_ci_.blendConstants[1] = pd.blend_color_[1];
-  color_blend_state_ci_.blendConstants[2] = pd.blend_color_[2];
-  color_blend_state_ci_.blendConstants[3] = pd.blend_color_[3];
+  VkPipelineColorBlendStateCreateInfo color_blend_state_ci = {};
+  color_blend_state_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+  color_blend_state_ci.logicOpEnable = VK_FALSE;    // logic blend, not used
+  color_blend_state_ci.logicOp = VK_LOGIC_OP_COPY;  // logic blend, not used
+  color_blend_state_ci.attachmentCount = num_attachments;
+  color_blend_state_ci.pAttachments = color_blend_attachment_states.data();
+  color_blend_state_ci.blendConstants[0] = pd.blend_color_[0];  // unless dynamic?
+  color_blend_state_ci.blendConstants[1] = pd.blend_color_[1];
+  color_blend_state_ci.blendConstants[2] = pd.blend_color_[2];
+  color_blend_state_ci.blendConstants[3] = pd.blend_color_[3];
 
   VkStencilOpState stencil_op_state = {};
   stencil_op_state.failOp = stencil_op_to_vk[static_cast<int>(pd.stencil_op_sfail_)];
@@ -100,35 +136,188 @@ void VulkanPipeline::buildCreateInfos(const uint32_t num_attachments) {
   stencil_op_state.writeMask = pd.stencil_mask_;
   stencil_op_state.reference = pd.stencil_func_ref_;
 
-  depth_stencil_state_ci_ = {};
-  depth_stencil_state_ci_.sType =
-      VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
-  depth_stencil_state_ci_.depthTestEnable = pd.enable_depth_test_;
-  depth_stencil_state_ci_.depthWriteEnable = pd.depth_mask_;
-  depth_stencil_state_ci_.depthCompareOp =
-      depth_func_to_vk[static_cast<int>(pd.depth_func_)];
-  depth_stencil_state_ci_.depthBoundsTestEnable = VK_FALSE;  // default
-  depth_stencil_state_ci_.minDepthBounds = 0.0f;             // default
-  depth_stencil_state_ci_.maxDepthBounds = 1.0f;             // default
-  depth_stencil_state_ci_.stencilTestEnable = pd.enable_stencil_test_;
-  depth_stencil_state_ci_.front = stencil_op_state;
-  depth_stencil_state_ci_.back = stencil_op_state;
+  //
+  // depth stencil state
+  //
 
-  multisample_state_ci_ = {};
-  multisample_state_ci_.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
-  multisample_state_ci_.rasterizationSamples =
+  VkPipelineDepthStencilStateCreateInfo depth_stencil_state_ci = {};
+  depth_stencil_state_ci.sType =
+      VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+  depth_stencil_state_ci.depthTestEnable = pd.enable_depth_test_;
+  depth_stencil_state_ci.depthWriteEnable = pd.depth_mask_;
+  depth_stencil_state_ci.depthCompareOp =
+      depth_func_to_vk[static_cast<int>(pd.depth_func_)];
+  depth_stencil_state_ci.depthBoundsTestEnable = VK_FALSE;  // default
+  depth_stencil_state_ci.minDepthBounds = 0.0f;             // default
+  depth_stencil_state_ci.maxDepthBounds = 1.0f;             // default
+  depth_stencil_state_ci.stencilTestEnable = pd.enable_stencil_test_;
+  depth_stencil_state_ci.front = stencil_op_state;
+  depth_stencil_state_ci.back = stencil_op_state;
+
+  //
+  // multisample state
+  //
+
+  VkPipelineMultisampleStateCreateInfo multisample_state_ci = {};
+  multisample_state_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+  multisample_state_ci.rasterizationSamples =
       pd.enable_multisample_ ? VK_SAMPLE_COUNT_4_BIT : VK_SAMPLE_COUNT_1_BIT;
-  multisample_state_ci_.sampleShadingEnable = VK_FALSE;
-  multisample_state_ci_.minSampleShading = VK_FALSE;
-  multisample_state_ci_.pSampleMask = nullptr;  // enable all samples
-  multisample_state_ci_.alphaToCoverageEnable = VK_FALSE;
-  multisample_state_ci_.alphaToOneEnable = VK_FALSE;
+  multisample_state_ci.sampleShadingEnable = VK_FALSE;
+  multisample_state_ci.minSampleShading = VK_FALSE;
+  multisample_state_ci.pSampleMask = nullptr;  // enable all samples
+  multisample_state_ci.alphaToCoverageEnable = VK_FALSE;
+  multisample_state_ci.alphaToOneEnable = VK_FALSE;
 
   // Not yet handled:
   //   enable_program_point_size (no equivalent, always on in Vulkan, size must be >= 1.0)
   //   point_sprite_coord_origin (no equivalent, hopefully defaults to lower-left anyway)
 
-  is_built = true;
+  //
+  // shader stages
+  //
+
+  std::vector<VkPipelineShaderStageCreateInfo> shader_stage_cis;
+
+  if (auto const vk_shader_module_vert =
+          vk_material->getShaderModule(ShaderStage::kVertex)) {
+    VkPipelineShaderStageCreateInfo shader_stage_ci = {};
+    shader_stage_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    shader_stage_ci.stage = VK_SHADER_STAGE_VERTEX_BIT;
+    shader_stage_ci.module = vk_shader_module_vert;
+    shader_stage_ci.pName = vk_material->getEntryPoint(ShaderStage::kVertex);
+    shader_stage_cis.push_back(shader_stage_ci);
+  }
+
+  if (auto const vk_shader_module_frag =
+          vk_material->getShaderModule(ShaderStage::kFragment)) {
+    VkPipelineShaderStageCreateInfo shader_stage_ci = {};
+    shader_stage_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    shader_stage_ci.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+    shader_stage_ci.module = vk_shader_module_frag;
+    shader_stage_ci.pName = vk_material->getEntryPoint(ShaderStage::kFragment);
+    shader_stage_cis.push_back(shader_stage_ci);
+  }
+
+  if (auto const vk_shader_module_geom =
+          vk_material->getShaderModule(ShaderStage::kGeometry)) {
+    VkPipelineShaderStageCreateInfo shader_stage_ci = {};
+    shader_stage_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    shader_stage_ci.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+    shader_stage_ci.module = vk_shader_module_geom;
+    shader_stage_ci.pName = vk_material->getEntryPoint(ShaderStage::kGeometry);
+    shader_stage_cis.push_back(shader_stage_ci);
+  }
+
+  //
+  // viewport state
+  //
+  // actual viewport and scissor will be set dynamically
+  // but you still need the basic setup (counts etc.)
+  //
+
+  VkViewport static_viewport = {};
+  static_viewport.x = 0.0f;
+  static_viewport.y = 0.0f;
+  static_viewport.width = 0.0f;
+  static_viewport.height = 0.0f;
+  static_viewport.minDepth = 0.0f;
+  static_viewport.maxDepth = 1.0f;
+
+  VkRect2D static_scissor = {};
+  static_scissor.offset = {0, 0};
+  static_scissor.extent = {0, 0};
+
+  VkPipelineViewportStateCreateInfo viewport_state_ci = {};
+
+  viewport_state_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+  viewport_state_ci.viewportCount = 1;
+  viewport_state_ci.pViewports = &static_viewport;
+  viewport_state_ci.scissorCount = 1;
+  viewport_state_ci.pScissors = &static_scissor;
+
+  //
+  // rasterization state
+  //
+
+  // stolen from vksandbox
+  // check valid
+
+  VkPipelineRasterizationStateCreateInfo rasterization_state_ci = {};
+  rasterization_state_ci.sType =
+      VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+  rasterization_state_ci.depthClampEnable = VK_FALSE;
+  rasterization_state_ci.rasterizerDiscardEnable = VK_FALSE;
+  rasterization_state_ci.polygonMode = VK_POLYGON_MODE_FILL;
+  rasterization_state_ci.lineWidth = 1.0f;
+  rasterization_state_ci.cullMode = VK_CULL_MODE_BACK_BIT;
+  rasterization_state_ci.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+  rasterization_state_ci.depthBiasEnable = VK_FALSE;
+  rasterization_state_ci.depthBiasConstantFactor = 0.0f;  // optional
+  rasterization_state_ci.depthBiasClamp = 0.0f;           // optional
+  rasterization_state_ci.depthBiasSlopeFactor = 0.0f;     // optional
+
+  //
+  // pipeline layout
+  //
+
+  VkDescriptorSetLayout vk_descriptor_set_layout = vk_material->getDescriptorSetLayout();
+
+  VkPipelineLayoutCreateInfo pipeline_layout_ci = {};
+  pipeline_layout_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+  pipeline_layout_ci.setLayoutCount = 1;
+  pipeline_layout_ci.pSetLayouts = &vk_descriptor_set_layout;
+  pipeline_layout_ci.pushConstantRangeCount = 0;     // optional
+  pipeline_layout_ci.pPushConstantRanges = nullptr;  // optional
+
+  result = vkCreatePipelineLayout(
+      vk_device.getHandle(), &pipeline_layout_ci, nullptr, &pipeline_layout_);
+  CHECK_VKRESULT(result, "creating PipelineLayout");
+
+  //
+  // pipeline dynamic state
+  //
+
+  constexpr static std::array<VkDynamicState, 2> pipeline_dynamic_states = {
+      VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
+  // add more as required
+
+  VkPipelineDynamicStateCreateInfo pipeline_dynamic_state_ci = {};
+  pipeline_dynamic_state_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+  pipeline_dynamic_state_ci.dynamicStateCount = pipeline_dynamic_states.size();
+  pipeline_dynamic_state_ci.pDynamicStates = pipeline_dynamic_states.data();
+
+  //
+  // create the pipeline
+  //
+
+  VkGraphicsPipelineCreateInfo pipeline_ci = {};
+  pipeline_ci.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+  pipeline_ci.stageCount = shader_stage_cis.size();
+  pipeline_ci.pStages = shader_stage_cis.data();
+  pipeline_ci.pVertexInputState = vk_primitive_assembly->getPipelineVertexInputStateCI();
+  pipeline_ci.pInputAssemblyState =
+      vk_primitive_assembly->getPipelineInputAssemblyStateCI();
+  pipeline_ci.pViewportState = &viewport_state_ci;
+  pipeline_ci.pRasterizationState = &rasterization_state_ci;
+  pipeline_ci.pMultisampleState = &multisample_state_ci;
+  pipeline_ci.pDepthStencilState = &depth_stencil_state_ci;
+  pipeline_ci.pColorBlendState = &color_blend_state_ci;
+  pipeline_ci.pDynamicState = &pipeline_dynamic_state_ci;
+  pipeline_ci.layout = pipeline_layout_;
+  pipeline_ci.renderPass = render_pass_handle;
+  pipeline_ci.subpass = 0;
+  pipeline_ci.basePipelineHandle = VK_NULL_HANDLE;  // optional
+  pipeline_ci.basePipelineIndex = -1;               // optional
+
+  result = vkCreateGraphicsPipelines(
+      vk_device.getHandle(), pipeline_cache, 1, &pipeline_ci, nullptr, &pipeline_);
+  CHECK_VKRESULT(result, "creating Graphics Pipeline");
+
+  //
+  // done!
+  //
+
+  setUsable();
 }
 
 }  // namespace gfx

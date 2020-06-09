@@ -1,10 +1,13 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 
 #include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
+#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanImageSampler.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanImageView.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanShaderModule.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2dArray.h"
 
@@ -13,6 +16,31 @@ namespace gfx {
 VulkanResourceManager::VulkanResourceManager(const DeviceContext& device_ctx,
                                              const ShaderManager& shader_mgr)
     : ResourceManager(device_ctx, shader_mgr) {}
+
+resource_ptr<VulkanShaderModule> VulkanResourceManager::createShaderModule(
+    std::string_view resource_tracking_string,
+    ShaderCacheShPtr& cache) {
+  auto r(std::make_unique<VulkanShaderModule>(device_ctx_));
+  r->initResource(resource_tracking_string, cache);
+  return make_resource_ptr<VulkanShaderModule>(
+      addResource(std::move(r), resource_tracking_string));
+}
+
+resource_ptr<VulkanShaderModule> VulkanResourceManager::cloneShaderModuleFrom(
+    const VulkanShaderModule* src_shader_program) {
+  auto r(std::make_unique<VulkanShaderModule>(device_ctx_));
+  auto src_vk_shader_module = static_cast<const VulkanShaderModule*>(src_shader_program);
+  src_vk_shader_module->cloneTo(*r);
+  auto resource_tracking_string = r->getTrackingData().origin;
+  return make_resource_ptr<VulkanShaderModule>(
+      addResource(std::move(r), resource_tracking_string));
+}
+
+void VulkanResourceManager::destroyShaderModule(
+    resource_ptr<VulkanShaderModule> shader_module) {
+  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
+  removeResource(unlockResourcePtr(shader_module), ResourceType::kShaderModule);
+}
 
 resource_ptr<Buffer> VulkanResourceManager::createBaseBuffer(
     std::string_view resource_tracking_string,
@@ -107,6 +135,22 @@ resource_ptr<ImageSampler> VulkanResourceManager::createImageSampler(
       addResource(std::move(r), resource_tracking_string));
 }
 
+resource_ptr<Pipeline> VulkanResourceManager::createPipeline(
+    std::string_view resource_tracking_string,
+    const PipelineDescriptor* pipeline_descriptor,
+    const Material* material,
+    const PrimitiveAssembly* primitive_assembly,
+    const IndirectDrawVertexBuffer* indirect_draw_vertex_buffer,
+    const IndirectDrawIndexBuffer* indirect_draw_index_buffer) {
+  auto r(std::make_unique<VulkanPipeline>(device_ctx_,
+                                          pipeline_descriptor,
+                                          material,
+                                          primitive_assembly,
+                                          indirect_draw_vertex_buffer,
+                                          indirect_draw_index_buffer));
+  return make_resource_ptr<Pipeline>(addResource(std::move(r), resource_tracking_string));
+}
+
 PrimitiveAssemblyUqPtr VulkanResourceManager::createPrimitiveAssembly(
     std::string_view resource_tracking_string,
     const Material& material,
@@ -133,6 +177,17 @@ PrimitiveAssemblyUqPtr VulkanResourceManager::createPrimitiveAssembly(
                                                    instances_attr_map,
                                                    num_instances_per_attr,
                                                    instanced_ibo);
+}
+
+MaterialUqPtr VulkanResourceManager::createMaterial(
+    std::string_view resource_tracking_string,
+    ShaderCacheShPtrVector& caches) const {
+  return std::make_unique<VulkanMaterial>(device_ctx_, resource_tracking_string, caches);
+}
+
+MaterialUqPtr VulkanResourceManager::cloneMaterial(
+    const Material& material_to_clone) const {
+  return std::make_unique<VulkanMaterial>(device_ctx_, material_to_clone);
 }
 
 }  // namespace gfx

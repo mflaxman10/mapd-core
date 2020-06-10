@@ -57,8 +57,7 @@ bool DistributedLoader::load(
 
 bool DistributedLoader::loadNoCheckpoint(
     const std::vector<std::unique_ptr<import_export::TypedImportBuffer>>& import_buffers,
-    const size_t row_count,
-    const Importer_NS::FileScanMetadata*) {
+    const size_t row_count) {
   return loadDistImpl(import_buffers, row_count);
 }
 

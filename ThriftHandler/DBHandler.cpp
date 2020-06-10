@@ -698,7 +698,7 @@ void DBHandler::interrupt(const TSessionId& query_session,
   // and the interrupt session is one of existing session in the leaf node (leaf)
   // so we can think there exists a logical mapping
   // between query_session (agg) and interrupt_session (leaf)
-  auto stdlog = STDLOG(get_session_ptr(interrupt_session, false));
+  auto stdlog = STDLOG(get_session_ptr(interrupt_session));
   stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   if (g_enable_dynamic_watchdog || g_enable_runtime_query_interrupt) {
     // Shared lock to allow simultaneous interrupts of multiple sessions
@@ -786,7 +786,7 @@ void DBHandler::get_status(std::vector<TServerStatus>& _return,
 
 void DBHandler::get_hardware_info(TClusterHardwareInfo& _return,
                                   const TSessionId& session) {
-  auto stdlog = STDLOG(get_session_ptr(session, false));
+  auto stdlog = STDLOG(get_session_ptr(session));
   stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   THardwareInfo ret;
   const auto cuda_mgr = data_mgr_->getCudaMgr();
@@ -1213,7 +1213,7 @@ void DBHandler::sql_execute_gdf(TDataFrame& _return,
                                 const std::string& query_str,
                                 const int32_t device_id,
                                 const int32_t first_n) {
-  auto stdlog = STDLOG(get_session_ptr(session, false));
+  auto stdlog = STDLOG(get_session_ptr(session));
   sql_execute_df(_return, session, query_str, TDeviceType::GPU, device_id, first_n);
 }
 
@@ -1316,7 +1316,7 @@ void DBHandler::get_completion_hints(std::vector<TCompletionHint>& hints,
                                      const TSessionId& session,
                                      const std::string& sql,
                                      const int cursor) {
-  auto stdlog = STDLOG(get_session_ptr(session, false));
+  auto stdlog = STDLOG(get_session_ptr(session));
   std::vector<std::string> visible_tables;  // Tables allowed for the given session.
   get_completion_hints_unsorted(hints, visible_tables, stdlog, sql, cursor);
   const auto proj_tokens = extract_projection_tokens_for_completion(sql);
@@ -2398,7 +2398,7 @@ void DBHandler::get_databases(std::vector<TDBInfo>& dbinfos, const TSessionId& s
 
 void DBHandler::set_execution_mode(const TSessionId& session,
                                    const TExecuteMode::type mode) {
-  auto stdlog = STDLOG(get_session_ptr(session, false));
+  auto stdlog = STDLOG(get_session_ptr(session));
   stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   mapd_unique_lock<mapd_shared_mutex> write_lock(sessions_mutex_);
   auto session_it = get_session_it_unsafe(session, write_lock, true);
@@ -4424,7 +4424,7 @@ void DBHandler::import_geo_table(const TSessionId& session,
 void DBHandler::import_table_status(TImportStatus& _return,
                                     const TSessionId& session,
                                     const std::string& import_id) {
-  auto stdlog = STDLOG(get_session_ptr(session, false), "import_table_status", import_id);
+  auto stdlog = STDLOG(get_session_ptr(session), "import_table_status", import_id);
   stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   auto is = import_export::Importer::get_import_status(import_id);
   _return.elapsed = is.elapsed.count();
@@ -4437,8 +4437,8 @@ void DBHandler::get_first_geo_file_in_archive(std::string& _return,
                                               const TSessionId& session,
                                               const std::string& archive_path_in,
                                               const TCopyParams& copy_params) {
-  auto stdlog = STDLOG(
-      get_session_ptr(session, false), "get_first_geo_file_in_archive", archive_path_in);
+  auto stdlog =
+      STDLOG(get_session_ptr(session), "get_first_geo_file_in_archive", archive_path_in);
   stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   std::string archive_path(archive_path_in);
 
@@ -4478,8 +4478,8 @@ void DBHandler::get_all_files_in_archive(std::vector<std::string>& _return,
                                          const TSessionId& session,
                                          const std::string& archive_path_in,
                                          const TCopyParams& copy_params) {
-  auto stdlog = STDLOG(
-      get_session_ptr(session, false), "get_all_files_in_archive", archive_path_in);
+  auto stdlog =
+      STDLOG(get_session_ptr(session), "get_all_files_in_archive", archive_path_in);
   stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
 
   std::string archive_path(archive_path_in);
@@ -4512,8 +4512,7 @@ void DBHandler::get_layers_in_geo_file(std::vector<TGeoFileLayerInfo>& _return,
                                        const TSessionId& session,
                                        const std::string& file_name_in,
                                        const TCopyParams& cp) {
-  auto stdlog =
-      STDLOG(get_session_ptr(session, false), "get_layers_in_geo_file", file_name_in);
+  auto stdlog = STDLOG(get_session_ptr(session), "get_layers_in_geo_file", file_name_in);
   stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   std::string file_name(file_name_in);
 
@@ -5609,7 +5608,7 @@ std::pair<TPlanResult, lockmgr::LockedTableDescriptors> DBHandler::parse_to_ra(
 
 int64_t DBHandler::query_get_outer_fragment_count(const TSessionId& session,
                                                   const std::string& select_query) {
-  auto stdlog = STDLOG(get_session_ptr(session, false));
+  auto stdlog = STDLOG(get_session_ptr(session));
   if (!leaf_handler_) {
     THROW_MAPD_EXCEPTION("Distributed support is disabled.");
   }
@@ -5658,7 +5657,7 @@ void DBHandler::update_leaf(const LeafHostInfo& host_info) {
 void DBHandler::check_table_consistency(TTableMeta& _return,
                                         const TSessionId& session,
                                         const int32_t table_id) {
-  auto stdlog = STDLOG(get_session_ptr(session, false));
+  auto stdlog = STDLOG(get_session_ptr(session));
   if (!leaf_handler_) {
     THROW_MAPD_EXCEPTION("Distributed support is disabled.");
   }

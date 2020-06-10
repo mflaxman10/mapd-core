@@ -26,7 +26,6 @@
 
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/ShaderCompiler/JSONSchemas.h"
-#include "GfxDriver/ShaderCompiler/ShaderRedecorator.h"
 #include "GfxDriver/ShaderCompiler/SpirvArtifacts.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
 #include "GfxDriver/TypeGLSL.h"
@@ -448,9 +447,11 @@ std::string ShaderManager::buildGlslSubString(const Builder& builder) const {
 // encapsulates both the kReplaceFuncCall operator and subroutines. These get passed
 // to glslang which first parses the GLSL into parse trees. We then traverse those
 // replacing function call nodes with their new targets.
-std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(Builder& builder,
-                                                       bool use_vulkan_rules,
-                                                       bool save_artifacts) const {
+std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
+    Builder& builder,
+    ShaderRedecorator* shader_redecorator,
+    bool use_vulkan_rules,
+    bool save_artifacts) const {
   // Seed a unified function call replacement map to handle both subroutine
   // call rebinding and plain replacement operators. This can all be cleaned up once
   // we commit to Spirv exclusively and ditch the pure GLSL path.
@@ -471,6 +472,14 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(Builder& builder,
                                     builder.shader_stage_,
                                     func_rebind_map,
                                     use_vulkan_rules);
+
+  // default reflection
+  ShaderReflection reflection;
+
+  // populate reflection here?
+  if (shader_redecorator) {
+    shader_redecorator->redecorate(compile_result.first, reflection);
+  }
 
   spirv_t opt_spirv;
 
@@ -527,10 +536,11 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(Builder& builder,
   std::cout << "  glsl:     " << builder.cache_.glsl.size() << "\n";
 #endif
 
-  auto const& shader_stage = builder.getShaderStage();
-
-  return std::make_unique<ShaderCache>(
-      std::move(spirv), std::move(glsl), shader_stage, std::move(builder.entry_point_));
+  return std::make_unique<ShaderCache>(std::move(spirv),
+                                       std::move(glsl),
+                                       std::move(reflection),
+                                       builder.getShaderStage(),
+                                       std::move(builder.entry_point_));
 }
 
 void ShaderManager::saveArtifacts(const Builder& builder,
@@ -563,8 +573,8 @@ ShaderCacheShPtrVector ShaderManager::createCacheVector(BuilderShPtrVector& buil
   shader_redecorator.initialize(use_vulkan_rules_, "");
 
   for (auto& builder : builders) {
-    auto cache = createCache(builder, false);
-    shader_redecorator.redecorate(cache->getSpirv(), cache->getReflection());
+    ShaderCacheShPtr cache = std::move(
+        buildSpirv(*builder, &shader_redecorator, use_vulkan_rules_, save_artifacts));
     caches.push_back(cache);
   }
 
@@ -573,7 +583,7 @@ ShaderCacheShPtrVector ShaderManager::createCacheVector(BuilderShPtrVector& buil
 
 ShaderCacheShPtr ShaderManager::createCache(BuilderShPtr& builder,
                                             bool save_artifacts) const {
-  return buildSpirv(*builder, use_vulkan_rules_, save_artifacts);
+  return buildSpirv(*builder, nullptr, use_vulkan_rules_, save_artifacts);
 }
 
 ShaderManager::BuilderShPtr ShaderManager::createBuilder(

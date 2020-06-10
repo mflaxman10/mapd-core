@@ -8,6 +8,7 @@
 #include "GfxDriver/ShaderCompiler/GlslangWrapper.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
 #include "GfxDriver/ShaderCompiler/ShaderCache.h"
+#include "GfxDriver/ShaderCompiler/ShaderRedecorator.h"
 #include "GfxDriver/ShaderCompiler/ShaderReflection.h"
 
 namespace gfx {
@@ -242,6 +243,7 @@ class ShaderManager : boost::noncopyable {
   // Process operators, invoke glslang, and return a spirv binary suitable for final
   // specialization (OpenGL spirv only, no Vulkan rules yet).
   std::unique_ptr<ShaderCache> buildSpirv(Builder& builder,
+                                          ShaderRedecorator* shader_redecorator,
                                           bool use_vulkan_rules,
                                           bool save_artifacts = false) const;
 

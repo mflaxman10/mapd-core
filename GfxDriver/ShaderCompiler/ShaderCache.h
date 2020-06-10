@@ -12,6 +12,7 @@ class ShaderCache : boost::noncopyable {
  public:
   explicit ShaderCache(spirv_t&& spirv,
                        const std::string&& glsl,
+                       ShaderReflection&& reflection,
                        const ShaderStage shader_stage,
                        std::string&& entry_point);
 

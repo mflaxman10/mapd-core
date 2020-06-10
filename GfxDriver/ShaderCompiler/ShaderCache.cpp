@@ -4,9 +4,14 @@ namespace gfx {
 
 ShaderCache::ShaderCache(spirv_t&& spirv,
                          const std::string&& glsl,
+                         ShaderReflection&& reflection,
                          const ShaderStage shader_stage,
                          std::string&& entry_point)
-    : spirv_(spirv), glsl_(glsl), stage_(shader_stage), entry_point_(entry_point) {}
+    : spirv_{spirv}
+    , glsl_{glsl}
+    , reflection_{reflection}
+    , stage_{shader_stage}
+    , entry_point_{entry_point} {}
 
 spirv_t& ShaderCache::getSpirv() {
   return spirv_;

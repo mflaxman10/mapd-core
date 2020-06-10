@@ -19,11 +19,7 @@ class ShaderRedecorator {
   // values above 1023 will get wrapped
   constexpr static uint32_t kUninitializedDecoration = 999;
 
-  // GL
   void redecorate(spirv_t& spirv, ShaderReflection& reflection);
-
-  // Vulkan
-  void redecorate(spirv_t& spirv, int set, ShaderReflection& reflection);
 
  private:
   void redecorateInternal(spirv_t& spirv, int set, ShaderReflection& reflection);

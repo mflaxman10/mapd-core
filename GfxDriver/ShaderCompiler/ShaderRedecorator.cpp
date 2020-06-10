@@ -117,14 +117,7 @@ std::string decoration_to_string(spv::Decoration decoration) {
 }  // namespace
 
 void ShaderRedecorator::redecorate(spirv_t& spirv, ShaderReflection& reflection) {
-  CHECK(!use_vulkan_rules_);
-  redecorateInternal(spirv, -1, reflection);
-}
-
-void ShaderRedecorator::redecorate(spirv_t& spirv,
-                                   int set,
-                                   ShaderReflection& reflection) {
-  CHECK(use_vulkan_rules_);
+  int set = use_vulkan_rules_ ? 0 : -1;
   redecorateInternal(spirv, set, reflection);
 }
 

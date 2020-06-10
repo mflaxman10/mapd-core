@@ -3,6 +3,7 @@
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 
 #include <set>
+#include <unordered_map>
 
 #include "GfxDriver/Types.h"
 #include "QueryRenderer/Rendering/GL/GLTextureTransferContext.h"
@@ -86,6 +87,8 @@ class GLMultiGpuCompositor : public QueryRenderCompositorImpl {
   uint32_t num_samples_;
 
   std::set<GpuId> registered_gpus_;
+  std::unordered_map<GpuId, uint32_t> gpu_id_to_texture_array_index_map_;
+  uint32_t used_texture_array_bitmap_;
 
   // render target dimensions
   uint32_t width_;

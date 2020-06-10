@@ -7,7 +7,7 @@ layout(location = 3) out int tableId;
 #define doMultiSample <doMultiSample>
 #define numSamples <numSamples>
 
-#if doMultiSample==1
+#if doMultiSample == 1
 uniform sampler2DArray[numSamples] rgbaArraySampler;
 uniform usampler2DArray id1AArraySampler;
 uniform usampler2DArray id1BArraySampler;
@@ -23,26 +23,27 @@ uniform isampler2DArray id2ArraySampler;
 #define COMP_FUNC_ID 1
 
 layout(std140) uniform EGL_MULTI_GPU_COMPOSITE_FRAG_UBO_TYPE {
-  int rgbaArraySize;
-  int idArraySize;
-  int idBArraySize;
+  int usedIndexRangeStart;
+  int usedIndexRangeEnd;
+  uint usedIndexBitmap;
+  int useIds;
+  int useIdsB;
   int passIdx;
   int functionSelector;
 };
 
 void compositeColor() {
-  vec4 dstColor = vec4(0,0,0,0);
-  vec4 srcColor = vec4(0,0,0,0);
+  vec4 dstColor = vec4(0, 0, 0, 0);
+  vec4 srcColor = vec4(0, 0, 0, 0);
   float dstFactor = 1.0;
 
   uint primitiveId1A = 0;
   uint primitiveId1B = 0;
   int primitiveTableId = 0;
-  int i = rgbaArraySize - 1;
+  int i = usedIndexRangeEnd;
   int idIdx = -1;
 
-  while (i >= 0) {
-
+  while (i >= usedIndexRangeStart) {
     // doing our own blend here to avoid mulitple texture lookups.
     // We're doing the same blend according to:
     // glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
@@ -51,24 +52,26 @@ void compositeColor() {
     // were to ever change, we'd have to change that here as well.
     // These options could be exposed via specialization constants.
 
+    if (((1 << i) & usedIndexBitmap) != 0) {
 #if doMultiSample == 1
-    srcColor = texelFetch(rgbaArraySampler[gl_SampleID], ivec3(gl_FragCoord.xy, i), 0);
+      srcColor = texelFetch(rgbaArraySampler[gl_SampleID], ivec3(gl_FragCoord.xy, i), 0);
 #else
-    srcColor = texelFetch(rgbaArraySampler, ivec3(gl_FragCoord.xy, i), 0);
+      srcColor = texelFetch(rgbaArraySampler, ivec3(gl_FragCoord.xy, i), 0);
 #endif
 
-    if (srcColor.a > 0.0) {
-      if (idIdx < 0) {
-        idIdx = i;
-      }
-      dstColor = vec4(dstFactor * srcColor.rgb + dstColor.rgb, dstFactor * srcColor.a + dstColor.a);
-      dstFactor *= 1.0 - srcColor.a;
+      if (srcColor.a > 0.0) {
+        if (idIdx < 0) {
+          idIdx = i;
+        }
+        dstColor = vec4(dstFactor * srcColor.rgb + dstColor.rgb,
+                        dstFactor * srcColor.a + dstColor.a);
+        dstFactor *= 1.0 - srcColor.a;
 
-      if (dstFactor <= 0.0) {
-        break;
+        if (dstFactor <= 0.0) {
+          break;
+        }
       }
     }
-
     --i;
   }
 
@@ -76,9 +79,9 @@ void compositeColor() {
     discard;
   }
 
-  if (idArraySize > 0) {
+  if (useIds == 1) {
     primitiveId1A = texelFetch(id1AArraySampler, ivec3(gl_FragCoord.xy, idIdx), 0).r;
-    if (idBArraySize > 0) {
+    if (useIdsB == 1) {
       primitiveId1B = texelFetch(id1BArraySampler, ivec3(gl_FragCoord.xy, idIdx), 0).r;
     }
     primitiveTableId = texelFetch(id2ArraySampler, ivec3(gl_FragCoord.xy, idIdx), 0).r;
@@ -94,10 +97,10 @@ void compositeAccumulatorIds() {
   uint primitiveIdA = 0;
   uint primitiveIdB = 0;
   int primitiveTableId = 0;
-  int i=0;
-  while (i < idArraySize) {
+  int i = usedIndexRangeStart;
+  while (i <= usedIndexRangeEnd) {
     primitiveIdA = texelFetch(id1AArraySampler, ivec3(gl_FragCoord.xy, i), 0).r;
-    if (i < idBArraySize) {
+    if (useIdsB == 1) {
       primitiveIdB = texelFetch(id1BArraySampler, ivec3(gl_FragCoord.xy, i), 0).r;
     }
     primitiveTableId = texelFetch(id2ArraySampler, ivec3(gl_FragCoord.xy, i), 0).r;

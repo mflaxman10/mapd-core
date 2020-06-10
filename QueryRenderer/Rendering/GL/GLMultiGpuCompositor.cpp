@@ -30,6 +30,7 @@ GLMultiGpuCompositor::GLMultiGpuCompositor(const GlobalRenderContext& global_con
     , comp_device_ctx_{global_context.getGpuDataFromIndex(0).getDeviceContext()}
     , start_gpu_id_{global_context.getStartGpuId()}
     , num_samples_{global_context_.getNumSamples()}
+    , used_texture_array_bitmap_{0u}
     , width_{0}
     , height_{0} {
   framebuffer_ = std::make_unique<QueryFramebuffer>(
@@ -58,6 +59,7 @@ QueryFramebuffer& GLMultiGpuCompositor::getFramebuffer() {
 }
 
 void GLMultiGpuCompositor::destroyTextureArrays() {
+  gpu_id_to_texture_array_index_map_.clear();
   gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_);
 
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
@@ -145,6 +147,12 @@ void GLMultiGpuCompositor::prepareRenderTargets(
       initTransferContexts(render_context);
     }
   }
+  // fill bitmap
+  used_texture_array_bitmap_ = 0u;
+  for (auto id : used_gpus) {
+    used_texture_array_bitmap_ =
+        used_texture_array_bitmap_ | (1u << gpu_id_to_texture_array_index_map_[id]);
+  }
 }
 
 void GLMultiGpuCompositor::purgeResourceCache() {
@@ -192,6 +200,8 @@ void GLMultiGpuCompositor::initTransferContexts(
   auto* separate_multisamples_pass = global_context_.getSeparateMultiSamplesPass();
   uint32_t texture_array_index = 0;
   for (auto gpu_id : registered_gpus_) {
+    gpu_id_to_texture_array_index_map_[gpu_id] = texture_array_index;
+
     auto& gpu_data = global_context_.getGpuData(gpu_id);
     if (init_rgba_context) {
       auto const& multisample_textures = separate_multisamples_pass->getTextures(gpu_id);
@@ -466,8 +476,19 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
 
     compositor_material_->setSamplerArrayAttribute("rgbaArraySampler",
                                                    rgba_texture_arrays_);
+
     compositor_material_->setUniformAttribute(
-        "rgbaArraySize", static_cast<int32_t>(pass_used_gpus.size()));
+        "usedIndexRangeStart",
+        static_cast<int32_t>(
+            gpu_id_to_texture_array_index_map_[*pass_used_gpus.begin()]));
+
+    compositor_material_->setUniformAttribute(
+        "usedIndexRangeEnd",
+        static_cast<int32_t>(
+            gpu_id_to_texture_array_index_map_[*pass_used_gpus.rbegin()]));
+
+    compositor_material_->setUniformAttribute("usedIndexBitmap",
+                                              used_texture_array_bitmap_);
 
     if (do_hit_test) {
       CHECK(id1A_texture_array_->getDepth() == id2_texture_array_->getDepth());
@@ -478,14 +499,14 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
                                                   *id1B_texture_array_);
       }
       compositor_material_->setSamplerAttribute("id2ArraySampler", *id2_texture_array_);
+      compositor_material_->setUniformAttribute("useIds", static_cast<int32_t>(true));
       compositor_material_->setUniformAttribute(
-          "idArraySize", static_cast<int32_t>(pass_used_gpus.size()));
-      compositor_material_->setUniformAttribute(
-          "idBArraySize",
-          (id1B_texture_array_ ? static_cast<int32_t>(pass_used_gpus.size())
-                               : static_cast<int32_t>(0)));
+          "useIdsB",
+          (id1B_texture_array_ ? static_cast<int32_t>(true)
+                               : static_cast<int32_t>(false)));
     } else {
-      compositor_material_->setUniformAttribute("idArraySize", 0);
+      compositor_material_->setUniformAttribute("useIds", static_cast<int32_t>(false));
+      compositor_material_->setUniformAttribute("useIdsB", static_cast<int32_t>(false));
     }
 
     compositor_material_->setUniformAttribute("passIdx", pass_index);

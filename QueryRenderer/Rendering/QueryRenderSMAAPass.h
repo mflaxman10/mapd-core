@@ -28,6 +28,7 @@ class QueryRenderSMAAPass : boost::noncopyable {
   void runPass(uint32_t viewport_width,
                uint32_t viewport_height,
                const gfx::DeviceContext& device_context,
+               gfx::CommandList& command_list,
                gfx::Framebuffer* input_fbo,
                gfx::Framebuffer* output_fbo,
                const bool clear_output_fbo = true);

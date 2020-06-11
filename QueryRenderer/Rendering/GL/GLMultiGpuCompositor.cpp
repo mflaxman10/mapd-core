@@ -461,6 +461,7 @@ void GLMultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device
           render_context.getWidth(),
           render_context.getHeight(),
           src_device_ctx,
+          global_context_.getGpuData(src_gpu_id).getCommandList(),
           framebuffer.getFramebuffer());
 
       rgba_transfer_ctx_->copyTexturesFromDevice(src_gpu_id);

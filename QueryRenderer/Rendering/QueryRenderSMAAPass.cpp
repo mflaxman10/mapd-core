@@ -330,6 +330,7 @@ void QueryRenderSMAAPass::prepareRenderTargets(uint32_t width, uint32_t height) 
 void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
                                   uint32_t viewport_height,
                                   const DeviceContext& device_ctx,
+                                  gfx::CommandList& cmd_list,
                                   gfx::Framebuffer* input_fbo,
                                   gfx::Framebuffer* output_fbo,
                                   const bool clear_output_fbo) {
@@ -383,7 +384,7 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
   auto* separate_multisample_pass = global_ctx_.getSeparateMultiSamplesPass();
   if (do_multisample) {
     separate_multisample_pass->runPass(
-        viewport_width, viewport_height, device_ctx, input_fbo);
+        viewport_width, viewport_height, device_ctx, cmd_list, input_fbo);
   }
 
   for (uint32_t i = 0; i < input_fbo->getNumSamples(); ++i) {

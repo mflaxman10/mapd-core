@@ -249,6 +249,7 @@ QueryFramebuffer* QueryRenderer::runAntialiasingPass(const QueryRendererContext&
   global_context_.getSMAAPass().runPass(width,
                                         height,
                                         gpu_data.getDeviceContext(),
+                                        gpu_data.getCommandList(),
                                         source_fbo.getFramebuffer(),
                                         output_fbo->getFramebuffer());
 
@@ -275,8 +276,11 @@ std::vector<std::byte> get_concatenated_color_sample_buffers(
   CHECK_LE(width, (int)rndrFbo.getWidth());
   CHECK_LE(height, (int)rndrFbo.getHeight());
   auto gfx_framebuffer = rndrFbo.getFramebuffer();
-  separateMultiSamplesPass.runPass(
-      width, height, gpuData->getDeviceContext(), gfx_framebuffer);
+  separateMultiSamplesPass.runPass(width,
+                                   height,
+                                   gpuData->getDeviceContext(),
+                                   gpuData->getCommandList(),
+                                   gfx_framebuffer);
 
   auto& separate_ms_textures = separateMultiSamplesPass.getTextures(gpuData->getGpuId());
   CHECK_EQ(separate_ms_textures.size(), num_samples);

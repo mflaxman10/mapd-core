@@ -2,13 +2,15 @@
 
 #include <string_view>
 
-#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/RenderError.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/Resources/Texture2d.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/ResourceTracking.h"
 #include "Shared/scope.h"
@@ -166,13 +168,12 @@ SeparateMultiSamplesPass::getTextures(GpuId gpu_id) const {
 void SeparateMultiSamplesPass::runPass(uint32_t viewport_width,
                                        uint32_t viewport_height,
                                        const DeviceContext& device_ctx,
+                                       gfx::CommandList& cmd_list,
                                        gfx::Framebuffer* input_fbo) {
   CHECK(initialized_);
   CHECK(input_fbo);
   RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
   auto& gpu_data = gpu_data_map_.at(device_ctx.getGpuId());
-
-  auto gl_context = gfx::GL::OpenGLContext::getGLFromDevice(device_ctx);
 
   auto input_texture = input_fbo->getAttachmentManager().getAttachmentTexture(
       gfx::Framebuffer::Attachment::kColor0);
@@ -185,15 +186,11 @@ void SeparateMultiSamplesPass::runPass(uint32_t viewport_width,
 
   gpu_data.material_->setSamplerAttribute("colorTex", *input_texture);
 
-  const auto bound_fbo = gl_context->getBoundFramebuffer();
-  ScopeGuard const unbind_framebuffer = [&] { gl_context->bindFramebuffer(bound_fbo); };
-
-  gl_context->bindFramebuffer(gpu_data.fbo_.get());
-  gl_context->clearAttachmentsToZero();
-
-  ScopeGuard const reset_pipeline = [&] { gl_context->unbindPipeline(); };
-  gl_context->bindPipeline(*gpu_data.pipeline_);
-  gl_context->drawFullscreenQuad();
+  cmd_list.beginRenderPass(
+      gpu_data.fbo_.get(), 0, 0, viewport_width, viewport_height, true);
+  cmd_list.drawFullscreen(gpu_data.pipeline_.get());
+  cmd_list.endRenderPass();
+  cmd_list.flush();
 }
 
 }  // namespace QueryRenderer

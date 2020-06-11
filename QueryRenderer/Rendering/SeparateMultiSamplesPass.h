@@ -5,6 +5,7 @@
 
 #include <boost/noncopyable.hpp>
 
+#include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/Resources/AttachmentManager.h"
 #include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Resources/Types.h"
@@ -24,6 +25,7 @@ class SeparateMultiSamplesPass : boost::noncopyable {
   void runPass(uint32_t viewport_width,
                uint32_t viewport_height,
                const gfx::DeviceContext& device_ctx,
+               gfx::CommandList& command_list,
                gfx::Framebuffer* input_fbo);
 
  private:

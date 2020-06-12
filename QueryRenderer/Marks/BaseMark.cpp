@@ -1171,6 +1171,10 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
         } else {
           markGpuData.strokePrimitiveAssemblies.clear();
         }
+
+        if (markGpuData.pipelines.empty()) {
+          _buildPipelines(markGpuData);
+        }
       }
     }
   }

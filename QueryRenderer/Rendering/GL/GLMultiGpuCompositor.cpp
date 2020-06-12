@@ -24,15 +24,20 @@ constexpr int COMP_FUNC_ID_SELECTOR = 1;
 namespace QueryRenderer {
 
 GLMultiGpuCompositor::GLMultiGpuCompositor(const GlobalRenderContext& global_context,
-                                           const CudaMgr_Namespace::CudaMgr* cuda_mgr)
+                                           const CudaMgr_Namespace::CudaMgr* cuda_mgr,
+                                           const bool use_last_gpu)
     : global_context_{global_context}
     , cuda_mgr_{cuda_mgr}
-    , comp_device_ctx_{global_context.getGpuDataFromIndex(0).getDeviceContext()}
+    , comp_device_ctx_{global_context
+                           .getGpuData(use_last_gpu ? global_context.getLastGpuId()
+                                                    : global_context.getStartGpuId())
+                           .getDeviceContext()}
     , start_gpu_id_{global_context.getStartGpuId()}
     , num_samples_{global_context_.getNumSamples()}
     , used_texture_array_bitmap_{0u}
     , width_{0}
     , height_{0} {
+  LOG(INFO) << "Multi-GPU compositor using GPU " << comp_device_ctx_.getGpuId();
   framebuffer_ = std::make_unique<QueryFramebuffer>(
       comp_device_ctx_, true, false, false, num_samples_);
   initMaterialResources();

@@ -527,6 +527,15 @@ void CommandLineOptions::fillAdvancedOptions() {
       po::value<std::string>(&authMetadata.restUrl)->default_value(std::string("")),
       "URL for REST-based authentication. Enterprise only.");
 #endif  //  MAPD_EDITION_EE
+#ifdef HAVE_RENDERING
+  developer_desc.add_options()(
+      "render-compositor-use-last-gpu",
+      po::value<bool>(&render_compositor_use_last_gpu)
+          ->default_value(render_compositor_use_last_gpu)
+          ->implicit_value(true),
+      "Enables/disables using the highest deviceID for render compositing. This can "
+      "reduce memory pressure on device 0.");
+#endif  //  HAVE_RENDERING
   developer_desc.add_options()(
       "enable-calcite-view-optimize",
       po::value<bool>(&system_parameters.enable_calcite_view_optimize)

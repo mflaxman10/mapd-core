@@ -49,7 +49,8 @@ namespace QueryRenderer {
 class GLMultiGpuCompositor : public QueryRenderCompositorImpl {
  public:
   explicit GLMultiGpuCompositor(const GlobalRenderContext& global_context,
-                                const CudaMgr_Namespace::CudaMgr* cuda_mgr);
+                                const CudaMgr_Namespace::CudaMgr* cuda_mgr,
+                                const bool use_last_gpu);
   GLMultiGpuCompositor() = delete;
 
   ~GLMultiGpuCompositor() final;

@@ -17,12 +17,13 @@ class GlobalRenderContext : private boost::noncopyable {
  public:
   GlobalRenderContext(const QueryRenderManager& qrm,
                       const gfx::GfxContext& gfx_context,
-                      const size_t renderMemBytes,
-                      const uint32_t numSamples);
+                      const size_t render_mem_bytes,
+                      const bool use_last_gpu_for_compositor,
+                      const uint32_t num_samples);
   ~GlobalRenderContext();
 
   // Handle lazy initialization
-  void init(const gfx::DriverInstance& gfxDriver);
+  void init(const gfx::DriverInstance& gfx_driver);
 
   // Clear memory resources
   void clearGpuMemory();
@@ -35,7 +36,8 @@ class GlobalRenderContext : private boost::noncopyable {
   // gpu_index is monotonically increasing index of just devices IN USE. So if num-gpus is
   // set to 1, gpu_index will always = 0 no matter how many devices are available.
 
-  GpuId getStartGpuId() const;  // TODO(scb): deprecate
+  GpuId getStartGpuId() const;  // TODO(scb): replace with DeviceGroup
+  GpuId getLastGpuId() const;
 
   inline RootPerGpuDataMap& getRootPerGpuData() { return gpu_data_map_; }
   inline const RootPerGpuDataMap& getRootPerGpuData() const { return gpu_data_map_; }
@@ -89,6 +91,7 @@ class GlobalRenderContext : private boost::noncopyable {
   std::unique_ptr<QueryResultCache> query_result_cache_;
 
   const size_t render_mem_bytes_;
+  const bool use_last_gpu_for_compositor_;
   const uint32_t num_samples_;
 
   // current size of framebuffers and dependent textures (accum pools, etc)

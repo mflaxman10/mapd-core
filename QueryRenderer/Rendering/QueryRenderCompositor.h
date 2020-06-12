@@ -63,7 +63,8 @@ class QueryRenderCompositorImpl {
 class QueryRenderCompositor {
  public:
   QueryRenderCompositor(const GlobalRenderContext& global_context,
-                        const CudaMgr_Namespace::CudaMgr* cuda_mgr);
+                        const CudaMgr_Namespace::CudaMgr* cuda_mgr,
+                        const bool use_last_gpu);
 
   ~QueryRenderCompositor();
 

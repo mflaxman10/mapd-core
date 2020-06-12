@@ -49,6 +49,7 @@ void QueryRenderManager::atExitHandler() {
 QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
                                        const size_t render_mem_bytes,
                                        const size_t render_cache_limit,
+                                       const bool compositor_use_last_gpu,
                                        const size_t num_samples)
     : cuda_mgr_(cuda_mgr)
     , command_queue_(std::make_unique<RenderCmdQueue>())
@@ -67,7 +68,7 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
                                                    std::move(shader_library));
 
   global_context_ = std::make_unique<GlobalRenderContext>(
-      *this, *gfx_context_, render_mem_bytes, num_samples);
+      *this, *gfx_context_, render_mem_bytes, compositor_use_last_gpu, num_samples);
   renderer_ = std::make_unique<QueryRenderer>(*global_context_);
 
   poly_cache_mgr_ =

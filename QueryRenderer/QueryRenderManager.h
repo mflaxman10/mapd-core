@@ -37,6 +37,7 @@ class QueryRenderManager {
   QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
                      const size_t render_mem_bytes = 500000,
                      const size_t render_cache_limit = 500,
+                     const bool compositor_use_last_gpu = false,
                      const size_t num_samples = 1);
 
   ~QueryRenderManager();

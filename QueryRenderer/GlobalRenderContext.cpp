@@ -29,13 +29,15 @@ using ::GfxDriver::DeviceContext;
 
 GlobalRenderContext::GlobalRenderContext(const QueryRenderManager& qrm,
                                          const gfx::GfxContext& gfx_context,
-                                         const size_t renderMemBytes,
-                                         const uint32_t numSamples)
+                                         const size_t render_mem_bytes,
+                                         const bool use_last_gpu_for_compositor,
+                                         const uint32_t num_samples)
     : render_mgr_(qrm)
     , gfx_context_(gfx_context)
     , query_result_cache_(std::make_unique<QueryResultCache>())
-    , render_mem_bytes_(renderMemBytes)
-    , num_samples_(numSamples)
+    , render_mem_bytes_(render_mem_bytes)
+    , use_last_gpu_for_compositor_(use_last_gpu_for_compositor)
+    , num_samples_(num_samples)
     , render_target_width_(0)
     , render_target_height_(0) {
   CHECK(query_result_cache_);
@@ -235,7 +237,8 @@ void GlobalRenderContext::initCachesAndResources() {
 
   // Initialize the multi-gpu compositor
   if (device_group.size() > 1) {
-    multi_gpu_compositor_ = std::make_unique<QueryRenderCompositor>(*this, cuda_mgr);
+    multi_gpu_compositor_ = std::make_unique<QueryRenderCompositor>(
+        *this, cuda_mgr, use_last_gpu_for_compositor_);
   }
 #endif  // HAVE_CUDA
 }
@@ -336,6 +339,12 @@ GpuId GlobalRenderContext::getStartGpuId() const {
   const RootPerGpuDataMap_in_order& in_order = gpu_data_map_.get<inorder>();
   CHECK(in_order.size());
   return in_order[0]->getGpuId();
+}
+
+GpuId GlobalRenderContext::getLastGpuId() const {
+  const RootPerGpuDataMap_in_order& in_order = gpu_data_map_.get<inorder>();
+  CHECK(in_order.size());
+  return in_order.back()->getGpuId();
 }
 
 RootPerGpuData& GlobalRenderContext::getGpuData(GpuId gpu_id) const {

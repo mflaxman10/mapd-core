@@ -8,9 +8,10 @@
 namespace QueryRenderer {
 
 QueryRenderCompositor::QueryRenderCompositor(const GlobalRenderContext& global_context,
-                                             const CudaMgr_Namespace::CudaMgr* cuda_mgr) {
+                                             const CudaMgr_Namespace::CudaMgr* cuda_mgr,
+                                             const bool use_last_gpu) {
 #ifdef HAVE_CUDA
-  impl_ = std::make_unique<GLMultiGpuCompositor>(global_context, cuda_mgr);
+  impl_ = std::make_unique<GLMultiGpuCompositor>(global_context, cuda_mgr, use_last_gpu);
 #else
   CHECK(false) << "Multi-gpu compositing is not available in Cuda disabled builds";
 #endif

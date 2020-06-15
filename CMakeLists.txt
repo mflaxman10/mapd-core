@@ -515,6 +515,7 @@ if(NOT "${MAPD_EDITION_LOWER}" STREQUAL "os")
     add_subdirectory(ThirdParty/muparserx)
 
     option(ENABLE_RENDER_TESTS "Build backend renderer tests" ON)
+    option(ENABLE_RENDER_LOGGER "Enable detailed render logging in debug builds" OFF)
 
     option(ENABLE_VULKAN "Build Vulkan GfxDriver" OFF)
     if(ENABLE_VULKAN)

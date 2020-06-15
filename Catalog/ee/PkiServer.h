@@ -3,19 +3,17 @@
  * PkiServer.h
  */
 #pragma once
+
 #include <functional>
 #include <memory>
 
 #include <openssl/pem.h>
 #include <openssl/x509.h>
 #include <openssl/x509v3.h>
-#include "Catalog/AuthMetadata.h"
 
-using X509_STORE_ptr = std::unique_ptr<X509_STORE, std::function<void(X509_STORE*)>>;
-#ifdef X509_CRL
-using X509_CRL_ptr = std::unique_ptr<X509_CRL, std::function<void(X509_CRL*)>>;
-#endif
-using X509_ptr = std::unique_ptr<X509, std::function<void(X509*)>>;
+#include "Catalog/AuthMetadata.h"
+#include "Shared/ee/OpenSSLTypes.h"
+
 class PkiServer {
  public:
   PkiServer();

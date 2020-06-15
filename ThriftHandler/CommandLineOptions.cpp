@@ -24,6 +24,9 @@
 #include "Licensing/AWSMarketplace.h"
 #include "MapDRelease.h"
 #include "QueryEngine/GroupByAndAggregate.h"
+#ifdef MAPD_EDITION_EE
+#include "Shared/ee/Encryption.h"
+#endif  // MAPD_EDITION_EE
 #include "Shared/Compressor.h"
 #include "StringDictionary/StringDictionary.h"
 #include "Utils/DdlUtils.h"
@@ -334,6 +337,10 @@ void CommandLineOptions::fillOptions() {
                               ->default_value(g_enable_fsi_cache)
                               ->implicit_value(true),
                           "Enable caching of foreign table data on disk.");
+  help_desc.add_options()("encryption-key-store",
+                          po::value<std::string>(&encryption_key_store_path),
+                          "Path to directory where encryption related keys will reside.");
+
 #endif  // ENABLE_FSI
   help_desc.add_options()(
       "enable-interoperability",
@@ -1083,7 +1090,31 @@ void CommandLineOptions::validate() {
   if (!license_path.empty()) {
     ddl_utils::FilePathBlacklist::addToBlacklist(license_path);
   }
-  // TODO: add encryption cert path
+#ifdef MAPD_EDITION_EE
+  if (g_enable_fsi) {
+    const std::string default_key_store_path = base_path + "/omnisci_key_store";
+    if (encryption_key_store_path.empty()) {
+      encryption_key_store_path = default_key_store_path;
+    } else if (encryption_key_store_path != default_key_store_path &&
+               boost::filesystem::exists(default_key_store_path)) {
+      throw std::runtime_error{
+          "A new encryption key store and the default key store cannot exist at the same "
+          "time. Please move keys in the default key store to the new location and "
+          "delete the default key store."};
+    }
+
+    if (!boost::filesystem::exists(encryption_key_store_path)) {
+      boost::filesystem::create_directory(encryption_key_store_path);
+      boost::filesystem::permissions(encryption_key_store_path,
+                                     boost::filesystem::perms::group_all |
+                                         boost::filesystem::perms::others_all |
+                                         boost::filesystem::perms::remove_perms);
+    }
+    PkiEncryptor::setKeyStorePath(encryption_key_store_path);
+    PkiEncryptor::generateEncryptionCertificateIfNotExists();
+    ddl_utils::FilePathBlacklist::addToBlacklist(encryption_key_store_path);
+  }
+#endif  // MAPD_EDITION_EE
 }
 
 boost::optional<int> CommandLineOptions::parse_command_line(

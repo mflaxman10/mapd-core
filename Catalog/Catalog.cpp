@@ -2718,15 +2718,18 @@ void Catalog::createUserMapping(
                                std::to_string(user_mapping->foreign_server_id)});
 
   if (sqliteConnector_.getNumRows() == 0) {
-    // TODO: encrypt and pass user mapping options
-    CHECK(user_mapping->options.empty());
+    const std::vector<std::string> params{std::to_string(user_mapping->user_id),
+                                          std::to_string(user_mapping->foreign_server_id),
+                                          user_mapping->type,
+                                          user_mapping->options};
+    using BindType = SqliteConnector::BindType;
+    const std::vector<BindType> bind_types{
+        BindType::TEXT, BindType::TEXT, BindType::TEXT, BindType::BLOB};
     sqliteConnector_.query_with_text_params(
         "INSERT INTO omnisci_user_mappings (user_id, foreign_server_id, type, options) "
         "VALUES (?, ?, ?, ?)",
-        std::vector<std::string>{std::to_string(user_mapping->user_id),
-                                 std::to_string(user_mapping->foreign_server_id),
-                                 user_mapping->type,
-                                 user_mapping->options});
+        params,
+        bind_types);
     sqliteConnector_.query_with_text_params(
         "SELECT id from omnisci_user_mappings where user_id = ? and foreign_server_id = "
         "?",

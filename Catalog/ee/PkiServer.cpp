@@ -11,10 +11,6 @@
 #include "PkiServer.h"
 #include "Shared/Logger.h"
 
-#if (OPENSSL_VERSION_NUMBER <= 0x10100000L) /* OpenSSL 1.1.0+ */
-#define ASN1_STRING_get0_data(x) ASN1_STRING_data(x)
-#endif
-
 std::string get_subj_from_x509_name(X509_NAME* x509_name) {
   std::stringstream subject;
   char* n = X509_NAME_oneline(x509_name, NULL, 0);
@@ -80,12 +76,6 @@ std::vector<unsigned int> PkiServer::NID_store_static;
 bool PkiServer::class_initialized = false;
 
 #ifdef X509_CRL
-void x509_CRL_deleter(X509_CRL* x509_crl) {
-  if (x509_crl != nullptr) {
-    X509_CRL_free(x509_crl);
-  }
-}
-
 X509_CRL* create_CRL(std::string crl_filename) {
   BIO* bio = BIO_new_file(crl_filename.c_str(), "r");
   X509_CRL* crl = PEM_read_bio_X509_CRL(bio, nullptr, nullptr, nullptr);
@@ -93,18 +83,6 @@ X509_CRL* create_CRL(std::string crl_filename) {
   return crl;
 }
 #endif
-
-void x509_deleter(X509* x509) {
-  if (x509 != nullptr) {
-    X509_free(x509);
-  }
-}
-
-void x509_store_deleter(X509_STORE* x509_store) {
-  if (x509_store != nullptr) {
-    X509_STORE_free(x509_store);
-  }
-}
 
 X509* create_x509_from_file(std::string ca_filename) {
   // Note: the existence of ca_filename is checked in MapDServer.cpp
@@ -251,19 +229,6 @@ void PkiServer::validate_certificate(const std::string& pki_cert,
 #endif  // X509_CRL
 }
 
-using EVP_PKEY_ptr = std::unique_ptr<EVP_PKEY, std::function<void(EVP_PKEY*)>>;
-void free_evp(EVP_PKEY* pkey) {
-  if (nullptr != pkey) {
-    EVP_PKEY_free(pkey);
-  }
-}
-
-using RSA_ptr = std::unique_ptr<RSA, std::function<void(RSA*)>>;
-void free_rsa(RSA* rsa) {
-  if (nullptr != rsa) {
-    RSA_free(rsa);
-  }
-}
 #include "Shared/base64.h"
 void PkiServer::encrypt_session(const std::string& pki_cert, std::string& session) {
   if (pki_cert.empty()) {

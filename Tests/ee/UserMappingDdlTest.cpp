@@ -21,8 +21,10 @@
 
 #include <gtest/gtest.h>
 
-#include "DBHandlerTestHelpers.h"
-#include "TestHelpers.h"
+#include "Catalog/OptionsContainer.h"
+#include "Shared/ee/Encryption.h"
+#include "Tests/DBHandlerTestHelpers.h"
+#include "Tests/TestHelpers.h"
 
 #ifndef BASE_PATH
 #define BASE_PATH "./tmp"
@@ -105,9 +107,7 @@ class UserMappingTest : public DBHandlerTestFixture {
     ASSERT_EQ(user_id, user_mapping->user_id);
     ASSERT_EQ(server_id, user_mapping->foreign_server_id);
     ASSERT_EQ(foreign_storage::UserMappingType::USER, user_mapping->type);
-
-    // TODO: update when user mapping encryption is implemented
-    ASSERT_TRUE(user_mapping->options.empty());
+    assertEncryptedOptions(user_mapping->options);
   }
 
   void assertExpectedPublicUserMapping() {
@@ -126,9 +126,21 @@ class UserMappingTest : public DBHandlerTestFixture {
     ASSERT_EQ(OMNISCI_ROOT_USER_ID, user_mapping->user_id);
     ASSERT_EQ(test_server_id, user_mapping->foreign_server_id);
     ASSERT_EQ(foreign_storage::UserMappingType::PUBLIC, user_mapping->type);
+    assertEncryptedOptions(user_mapping->options);
+  }
 
-    // TODO: update when user mapping encryption is implemented
-    ASSERT_TRUE(user_mapping->options.empty());
+  void assertEncryptedOptions(const std::string& encrypted_options) {
+    ASSERT_FALSE(encrypted_options.empty());
+    ASSERT_TRUE(encrypted_options.find("test_key") == std::string::npos);
+    ASSERT_TRUE(encrypted_options.find("test_value") == std::string::npos);
+
+    const auto& plain_text = PkiEncryptor::privateKeyDecrypt(encrypted_options);
+    foreign_storage::OptionsContainer options_container{};
+    options_container.populateOptionsMap(plain_text);
+
+    const auto& options = options_container.options;
+    ASSERT_FALSE(options.find("TEST_KEY") == options.end());
+    ASSERT_EQ("test_value", options.find("TEST_KEY")->second);
   }
 
   inline static int32_t test_user_1_id;
@@ -347,6 +359,7 @@ TEST_F(DropUserMappingTest, FsiDisabled) {
 int main(int argc, char** argv) {
   TestHelpers::init_logger_stderr_only(argc, argv);
   testing::InitGoogleTest(&argc, argv);
+  PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
   g_enable_fsi = true;
 
   int err{0};

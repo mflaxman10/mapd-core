@@ -19,6 +19,9 @@
 #include <boost/algorithm/string/predicate.hpp>
 
 #include "Catalog/Catalog.h"
+#ifdef MAPD_EDITION_EE
+#include "Shared/ee/Encryption.h"
+#endif  // MAPD_EDITION_EE
 #include "Catalog/SysCatalog.h"
 #include "DataMgr/ForeignStorage/CsvDataWrapper.h"
 #include "DataMgr/ForeignStorage/ParquetDataWrapper.h"
@@ -805,7 +808,12 @@ void CreateUserMappingCommand::execute(TQueryResult& _return) {
   user_mapping->user_id = user_id;
   user_mapping->type = user_mapping_type;
 
-  // TODO: validate and encrypt user mapping options
+  // TODO: validate user mapping options when S3 data wrapper is added
+  rapidjson::StringBuffer buffer;
+  rapidjson::Writer<rapidjson::StringBuffer> writer{buffer};
+  ddl_payload_["options"].Accept(writer);
+  const std::string options_str = buffer.GetString();
+  user_mapping->options = PkiEncryptor::publicKeyEncrypt(options_str);
   session_ptr_->getCatalog().createUserMapping(std::move(user_mapping),
                                                ddl_payload_["ifNotExists"].GetBool());
 }

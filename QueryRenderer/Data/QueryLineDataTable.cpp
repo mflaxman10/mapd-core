@@ -1,9 +1,11 @@
-#include "QueryLineDataTable.h"
-#include "../GlobalRenderContext.h"
-#include "../QueryDataLayout.h"
-#include "../QueryRendererContext.h"
-#include "../Utils/StringUtils.h"
-#include "Utils.h"
+#include "QueryRenderer/Data/QueryLineDataTable.h"
+
+#include "GfxDriver/RenderLogger.h"
+#include "QueryRenderer/Data/Utils.h"
+#include "QueryRenderer/GlobalRenderContext.h"
+#include "QueryRenderer/QueryDataLayout.h"
+#include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Utils/StringUtils.h"
 
 namespace QueryRenderer {
 
@@ -133,6 +135,7 @@ void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(
     const GlobalRenderContext& globalContext,
     bool use_index_buffer,
     const std::string& vega_data_table_name) {
+  RENDER_LOG_SCOPE() << "table name: " << vega_data_table_name;
   // TODO(croot): collapse this function into a parent class as it is nearly identical
   // to BaseQueryPolyDataTable::_initGpuResourcesFromBuffers()
 
@@ -645,6 +648,7 @@ bool SqlQueryLineDataTableJSON::_isInternalCacheUpToDate() {
 
 void SqlQueryLineDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
                                                    const bool force) {
+  RENDER_LOG_SCOPE();
   auto currSql = _sqlQueryStr;
   auto currQueryOpts = _queryOpts;
   BaseQueryDataTableSQLJSON::_updateFromJSONObj(json_loc, force);
@@ -722,6 +726,7 @@ bool SqlQueryLineDataTableJSON::_runQueryAndInitResources(
     const GlobalRenderContext& globalContext,
     bool isInitializing,
     const JSONLocation& json_loc) {
+  RENDER_LOG_SCOPE();
   auto query_execd = false;
   if (!_justInitialized) {
     // first run the sql query, then initialize the resources

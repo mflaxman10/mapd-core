@@ -1,6 +1,7 @@
 #include "PerGpuData.h"
 
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/RenderLogger.h"
 #include "Rendering/DistributedRenderBufferCompositor.h"
 #include "Rendering/QueryAccumTxPool.h"
 #include "Rendering/QueryFramebuffer.h"
@@ -48,6 +49,7 @@ const ::GfxDriver::DeviceContext& RootPerGpuData::getDeviceContext() const {
 }
 
 void RootPerGpuData::prepareRenderTargets(uint32_t width, uint32_t height) {
+  RENDER_LOG_SCOPE_P(getGpuId());
   GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContextPtr.get(), true);
   CHECK(msFramebufferPtr);
   msFramebufferPtr->resize(width, height);

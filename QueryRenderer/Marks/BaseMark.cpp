@@ -803,6 +803,7 @@ bool BaseMark::updateFromJSONObj(const JSONLocation& obj_loc) {
 void BaseMark::update() {
   std::shared_ptr<SqlQueryDataTableJSON> dataPtr;
   bool forceFill = false, forceStroke = false;
+  RENDER_LOG_SCOPE();
   if (!_perGpuData.size()) {
     return;
   } else if (!_propsDirty) {
@@ -834,6 +835,7 @@ void BaseMark::update() {
       }
 
       if (!forceFill && !forceStroke && !_shaderDirty) {
+        RENDER_LOG() << "nothing to update";
         return;
       }
     } else {
@@ -1044,6 +1046,7 @@ void BaseMark::PerGpuData::cloneShaders(PerGpuData& dest) {
 }
 
 void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializing) {
+  RENDER_LOG_SCOPE();
   auto& qrmPerGpuData = ctx.getGlobalContext().getRootPerGpuData();
 
   int numGpus = _perGpuData.size();

@@ -1,26 +1,25 @@
-#include "QueryPolyDataTable.h"
-#include "QueryRenderer/Cache/ResultCache.h"
-#include "QueryRenderer/GlobalRenderContext.h"
-#include "QueryRenderer/QueryDataLayout.h"
-#include "QueryRenderer/QueryRendererContext.h"
-#include "QueryRenderer/Utils/StringUtils.h"
-#include "Utils.h"
+#include "QueryRenderer/Data/QueryPolyDataTable.h"
 
-#include "PolyData2d.h"
-
-#include <GfxDriver/Colors/ColorRGBA.h>
-#include <GfxDriver/Math/AABox.h>
-#include <GfxDriver/Resources/BufferLayout.h>
-#include "GfxDriver/Resources/ShaderBlockLayout.h"
+#include <sstream>
 
 #include <boost/algorithm/string.hpp>
 #include <boost/dynamic_bitset.hpp>
 #include <boost/filesystem.hpp>
 #include <boost/regex.hpp>
 
-#include <sstream>
-
-#include <QueryEngine/Execute.h>
+#include "GfxDriver/Colors/ColorRGBA.h"
+#include "GfxDriver/Math/AABox.h"
+#include "GfxDriver/RenderLogger.h"
+#include "GfxDriver/Resources/BufferLayout.h"
+#include "GfxDriver/Resources/ShaderBlockLayout.h"
+#include "QueryEngine/Execute.h"
+#include "QueryRenderer/Cache/ResultCache.h"
+#include "QueryRenderer/Data/PolyData2d.h"
+#include "QueryRenderer/Data/Utils.h"
+#include "QueryRenderer/GlobalRenderContext.h"
+#include "QueryRenderer/QueryDataLayout.h"
+#include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Utils/StringUtils.h"
 
 namespace QueryRenderer {
 
@@ -438,6 +437,8 @@ PolyTableDataInfo BaseQueryPolyDataTable::getPolyBufferData(const GpuId& gpuId) 
 void BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(
     const GlobalRenderContext& globalContext,
     const std::string& vega_data_table_name) {
+  RENDER_LOG_SCOPE() << "table name: " << vega_data_table_name;
+
   // TODO(croot/simon): collapse this function into BQDT
 
   std::vector<GpuId> unusedGpus;
@@ -745,6 +746,7 @@ bool SqlQueryPolyDataTableJSON::_isInternalCacheUpToDate() {
 
 void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
                                                    const bool force) {
+  RENDER_LOG_SCOPE();
   auto currSql = _sqlQueryStr;
   auto currQueryOpts = _queryOpts;
   auto currTableInfo =
@@ -972,6 +974,7 @@ bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(
     bool isInitializing,
     const JSONLocation* json_loc,
     const bool force_non_insitu) {
+  RENDER_LOG_SCOPE();
   bool query_execd = false;
   if (!_justInitialized) {
     // first run the sql query, then initialize resources

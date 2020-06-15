@@ -5,6 +5,7 @@
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
@@ -156,6 +157,7 @@ void SeparateMultiSamplesPass::prepareRenderTargets(uint32_t width, uint32_t hei
     gpu_data_itr.second.prepareRenderTargets(width, height, num_samples_);
   }
 }
+
 const std::vector<gfx::resource_ptr<gfx::Texture2d>>&
 SeparateMultiSamplesPass::getTextures(GpuId gpu_id) const {
   return gpu_data_map_.at(gpu_id).textures_;
@@ -167,6 +169,7 @@ void SeparateMultiSamplesPass::runPass(uint32_t viewport_width,
                                        gfx::Framebuffer* input_fbo) {
   CHECK(initialized_);
   CHECK(input_fbo);
+  RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
   auto& gpu_data = gpu_data_map_.at(device_ctx.getGpuId());
 
   auto gl_context = gfx::GL::OpenGLContext::getGLFromDevice(device_ctx);
@@ -174,9 +177,11 @@ void SeparateMultiSamplesPass::runPass(uint32_t viewport_width,
   auto input_texture = input_fbo->getAttachmentManager().getAttachmentTexture(
       gfx::Framebuffer::Attachment::kColor0);
   RUNTIME_EX_ASSERT(
-      input_texture && input_texture->getResourceType() == gfx::ResourceType::kTexture2d,
+      input_texture &&
+          input_texture->getResourceType() == gfx::ResourceType::kTexture2d &&
+          input_texture->getNumSamples() > 1,
       "Texture attachment in runSeparateMultisamplePass input framebuffer is not a 2D "
-      "texture");
+      "multisample texture");
 
   gpu_data.material_->setSamplerAttribute("colorTex", *input_texture);
 

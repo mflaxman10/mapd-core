@@ -1,17 +1,17 @@
-#include "QueryDataTable.h"
-#include "../GlobalRenderContext.h"
-#include "../QueryRendererContext.h"
-#include "../Utils/StringUtils.h"
-#include "Utils.h"
+#include "QueryRenderer/Data/QueryDataTable.h"
 
-#include <GfxDriver/Resources/BufferLayout.h>
-
-#include <QueryEngine/Execute.h>
+#include <sstream>
 
 #include <boost/algorithm/string.hpp>
 #include <boost/filesystem.hpp>
 
-#include <sstream>
+#include "GfxDriver/RenderLogger.h"
+#include "GfxDriver/Resources/BufferLayout.h"
+#include "QueryEngine/Execute.h"
+#include "QueryRenderer/Data/Utils.h"
+#include "QueryRenderer/GlobalRenderContext.h"
+#include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Utils/StringUtils.h"
 
 namespace QueryRenderer {
 
@@ -31,6 +31,7 @@ std::set<GpuId> BaseQueryDataTableVBO::getUsedGpuIds() const {
   for (auto& itr : _perGpuData) {
     rtn.insert(itr.first);
   }
+  RENDER_LOG_SCOPE_P(rtn);
 
   return rtn;
 }
@@ -38,6 +39,7 @@ std::set<GpuId> BaseQueryDataTableVBO::getUsedGpuIds() const {
 void BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(
     const GlobalRenderContext& globalContext,
     const QueryDataLayoutShPtr& layoutPtr) {
+  RENDER_LOG_SCOPE();
   // TODO(croot): collapse this function into a parent class as it is nearly identical
   // to BaseQueryPolyDataTable::_initGpuResourcesFromBuffers()
 
@@ -64,7 +66,10 @@ void BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(
       // Must have a layout. If not, there's no data from the query.
       if (layoutPtr) {
         for (const auto& item : globalContext.getRootPerGpuData()) {
-          if (item->getQueryResultBuffer()->getNumUsedBytes(layoutPtr) > 0) {
+          auto used_bytes = item->getQueryResultBuffer()->getNumUsedBytes(layoutPtr);
+          RENDER_LOG() << "gpu " << item->getGpuId() << " result buffer " << used_bytes
+                       << " bytes";
+          if (used_bytes > 0) {
             if (_perGpuData.find(item->getGpuId()) == _perGpuData.end()) {
               auto rtn = _perGpuData.emplace(std::piecewise_construct,
                                              std::forward_as_tuple(item->getGpuId()),
@@ -72,10 +77,12 @@ void BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(
               rtn.first->second.vbo = item->getQueryResultBufferShPtr();
             }
           } else {
+            RENDER_LOG() << "unusedGpu - " << item->getGpuId();
             unusedGpus.push_back(item->getGpuId());
           }
         }
       } else {
+        RENDER_LOG() << "no layout, clearing perGpuData map";
         _perGpuData.clear();
       }
       break;
@@ -85,6 +92,7 @@ void BaseQueryDataTableVBO::_initGpuResourcesFromBuffers(
                        std::to_string(static_cast<int>(getType())));
   }
 
+  RENDER_LOG() << "erasing per gpu data for " << unusedGpus.size() << " gpus";
   for (auto gpuId : unusedGpus) {
     _perGpuData.erase(gpuId);
   }
@@ -232,13 +240,17 @@ QueryDataLayoutShPtr SqlQueryDataTableJSON::getVboQueryDataLayout() const {
 }
 
 bool SqlQueryDataTableJSON::_isInternalCacheUpToDate() {
+  RENDER_LOG_SCOPE();
   if (_perGpuData.size()) {
+    RENDER_LOG() << "_perGpuData.size = " << _perGpuData.size();
     if (!_vboQueryDataLayoutPtr) {
+      RENDER_LOG() << "_vboQueryDataLayoutPtr == null";
       return false;
     }
 
     for (auto itr = _perGpuData.begin(); itr != _perGpuData.end(); ++itr) {
       if (!itr->second.vbo->hasBufferLayout(_vboQueryDataLayoutPtr)) {
+        RENDER_LOG() << "missing buffer layout for gpu: " << itr->second.getGpuId();
         return false;
       }
     }
@@ -249,12 +261,14 @@ bool SqlQueryDataTableJSON::_isInternalCacheUpToDate() {
 
 void SqlQueryDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
                                                const bool force) {
+  RENDER_LOG_SCOPE();
   auto currSql = _sqlQueryStr;
   auto currRenderOpts = _queryOpts;
   BaseQueryDataTableSQLJSON::_updateFromJSONObj(json_loc, force);
 
   if (currSql != _sqlQueryStr || currRenderOpts != _queryOpts || force ||
       !_isInternalCacheUpToDate()) {
+    RENDER_LOG() << "** sql changed, rerunning query **";
     // sql changed, re-run the query
     _runQueryAndInitResources(_ctx.getGlobalContext(), true, &json_loc);
   }
@@ -264,6 +278,7 @@ bool SqlQueryDataTableJSON::_runQueryAndInitResources(
     const GlobalRenderContext& globalContext,
     const bool isInitializing,
     const JSONLocation* json_loc) {
+  RENDER_LOG_SCOPE();
   bool query_execd = false;
   if (!_justInitialized) {
     // first run the sql query, then initialize resources
@@ -307,6 +322,7 @@ bool SqlQueryDataTableJSON::_runQueryAndInitResources(
 }
 
 bool SqlQueryDataTableJSON::_initGpuResources(const GlobalRenderContext& globalContext) {
+  RENDER_LOG_SCOPE();
   bool data_updated = false;
   if (!_justInitialized) {
     if (!_isInternalCacheUpToDate()) {
@@ -315,6 +331,7 @@ bool SqlQueryDataTableJSON::_initGpuResources(const GlobalRenderContext& globalC
   } else {
     _justInitialized = false;
   }
+  RENDER_LOG() << "data updated: " << (data_updated ? "true" : "false");
   return data_updated;
 }
 

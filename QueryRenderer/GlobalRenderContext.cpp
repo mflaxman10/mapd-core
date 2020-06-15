@@ -5,6 +5,7 @@
 #include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "QueryRenderer/Cache/ResultCache.h"
 #include "QueryRenderer/QueryRenderManager.h"
@@ -113,6 +114,7 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
 }
 
 void GlobalRenderContext::initCachesAndResources() {
+  RENDER_LOG_SCOPE();
 #ifdef HAVE_CUDA
   auto cuda_mgr = render_mgr_.getCudaMgr();
   // TODO: no cuda mode
@@ -303,10 +305,12 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
   // 1 to many to 1 gpu configurations.
   // TODO: maybe destroy any render targets we don't need anymore base on above
   // information
+  RENDER_LOG_SCOPE_P(used_gpus);
   auto width_to_use = std::max(render_target_width_, render_context.getWidth() + 1);
   auto height_to_use = std::max(render_target_height_, render_context.getHeight());
   if ((width_to_use != render_target_width_) ||
       (height_to_use != render_target_height_)) {
+    RENDER_LOG() << "render target size [" << width_to_use << "x" << height_to_use << "]";
     // Ensure any resource caches are cleared before resizing render target resources
     if (multi_gpu_compositor_) {
       multi_gpu_compositor_->purgeResourceCache();
@@ -339,6 +343,7 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
 }
 
 void GlobalRenderContext::clearGpuMemory() {
+  RENDER_LOG_SCOPE();
   // to force proper teardown, we need to clear out the distributed compositor first
   distributed_compositor_ = nullptr;
   for (auto& gpu_data : gpu_data_map_) {

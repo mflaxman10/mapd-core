@@ -183,10 +183,13 @@ void PointMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 }
 
 void PointMark::_updateShader() {
+  RENDER_LOG_SCOPE();
   if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx.isReadyForRender(*this)) {
     // early out
+    RENDER_LOG() << "nothing to do";
     return;
   }
+  RENDER_LOG() << "building shaders";
 
   auto& shader_mgr = _ctx.getShaderManager();
 
@@ -328,6 +331,7 @@ void PointMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ct
 
 bool PointMark::draw(const GfxDriver::DeviceContext& deviceContext,
                      const PerGpuData& markGpuData) {
+  RENDER_LOG_SCOPE_P(deviceContext.getGpuId());
   // NOTE: shader should have been updated before calling this
   CHECK(!markGpuData.fillMaterials.empty() &&
         !markGpuData.fillPrimitiveAssemblies.empty());

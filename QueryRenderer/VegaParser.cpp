@@ -13,6 +13,7 @@
 #include "Utils/RapidJSONUtils.h"
 
 #include <GfxDriver/RenderError.h>
+#include <GfxDriver/RenderLogger.h>
 #include <GfxDriver/ShaderCompiler/SpirvArtifacts.h>
 #include <GfxDriver/ShaderCompiler/Types.h>
 
@@ -35,6 +36,7 @@ constexpr char kPremultipliedAlphaProp[] = "premultipliedAlpha";
 VegaParser::VegaParser(QueryRendererContext& ctx) : ctx_(ctx) {}
 
 void VegaParser::parse(const std::string& jsonStr) {
+  RENDER_LOG_SCOPE();
   try {
     parseInternal(jsonStr);
 

@@ -1,17 +1,17 @@
-#include "QueryRenderer.h"
-#include "GlobalRenderContext.h"
-#include "QueryRendererContext.h"
-#include "VegaParser.h"
+#include "QueryRenderer/QueryRenderer.h"
 
-#include <GfxDriver/Drivers/GL/OpenGLContext.h>
-
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/RenderLogger.h"
+#include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Marks/BaseMark.h"
 #include "QueryRenderer/Projections/Projection.h"
+#include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/DistributedRenderBufferCompositor.h"
 #include "QueryRenderer/Rendering/HitTestBuffers.h"
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
+#include "QueryRenderer/VegaParser.h"
 
 using namespace gl;
 
@@ -22,9 +22,9 @@ using namespace gl;
 
 namespace QueryRenderer {
 
-using ::GfxDriver::DeviceContext;
-using ::GfxDriver::PixelFormat;
-using ::GfxDriver::GL::OpenGLContext;
+using ::gfx::DeviceContext;
+using ::gfx::PixelFormat;
+using ::gfx::GL::OpenGLContext;
 
 QueryRenderer::QueryRenderer(GlobalRenderContext& globalContext) noexcept
     : global_context_(globalContext) {}
@@ -54,6 +54,8 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
   auto do_hit_test = ctx.doHitTest();
   std::set<GpuId> pass_gpus;
 
+  RENDER_LOG_SCOPE_P(usedGpus);
+
   // FIXME(scb): Replace all Scale with ScaleAccumRender throughout
   for (size_t i = 0; i < ctx.mark_configs_.size(); ++i) {
     curr_accum_scale = ctx.mark_configs_[i]->getAccumulatorScale();
@@ -79,6 +81,8 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
       accumulator_index = 0;
     }
     active_accum_scale = curr_accum_scale;
+
+    RENDER_LOG() << "Drawing mark " << i << (active_accum_scale ? " with accum" : "");
 
     gpu_index = 0;
     for (auto gpu_id : usedGpus) {
@@ -163,6 +167,7 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
 // private method called by renderToPng()
 void QueryRenderer::render(QueryRendererContext& ctx,
                            const std::set<GpuId>& usedGpus) const {
+  RENDER_LOG_SCOPE_P(usedGpus);
   try {
     // update everything marked dirty before rendering
     ctx.updateSceneGraph();
@@ -233,6 +238,8 @@ void QueryRenderer::render(QueryRendererContext& ctx,
 QueryFramebuffer* QueryRenderer::runAntialiasingPass(const QueryRendererContext& ctx,
                                                      RootPerGpuData& gpu_data,
                                                      QueryFramebuffer& source_fbo) const {
+  RENDER_LOG_SCOPE_P(gpu_data.getGpuId());
+
   auto output_fbo = gpu_data.getAntiAliasingFramebuffer();
   CHECK(output_fbo);
 
@@ -261,6 +268,7 @@ std::vector<std::byte> get_concatenated_color_sample_buffers(
     SeparateMultiSamplesPass& separateMultiSamplesPass,
     int width,
     int height) {
+  RENDER_LOG_SCOPE_P(gpuData->getGpuId());
   auto num_samples = rndrFbo.getNumSamples();
   CHECK_GT(num_samples, 1u);
 
@@ -492,6 +500,7 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
 
 // Distributed rendering
 RawRenderData QueryRenderer::renderRawData(QueryRendererContext& ctx) const {
+  RENDER_LOG_SCOPE();
   try {
     // update everything marked dirty before rendering
     ctx.updateSceneGraph();
@@ -645,6 +654,7 @@ void unpremultiply_pixels(uint32_t width, uint32_t height, unsigned char* p) {
 PngData QueryRenderer::renderToPng(QueryRendererContext& ctx,
                                    int compressionLevel) const {
   auto used_gpus = ctx.getUsedGpus();
+  RENDER_LOG_SCOPE_P(used_gpus);
   render(ctx, used_gpus);
 
   try {
@@ -661,14 +671,18 @@ PngData QueryRenderer::renderToPng(QueryRendererContext& ctx,
         CHECK(compositor);
         const auto& device_context = compositor->getDeviceContext();
         auto& comp_gpu_data = global_context_.getGpuData(device_context.getGpuId());
+        RENDER_LOG() << "Reading color buffer from compositor's gpu "
+                     << device_context.getGpuId();
 
         DeviceContext::ContextGuard ctx_guard(&device_context, true);
 
         auto aa_fbo = comp_gpu_data.getAntiAliasingFramebuffer();
         if (aa_fbo) {
+          RENDER_LOG() << "using global antialiasing framebuffer";
           aa_fbo->bind();
           pixels = aa_fbo->readColorBuffer(0, 0, width, height);
         } else {
+          RENDER_LOG() << "reading directly from compositor's framebuffer";
           pixels = compositor->getFramebuffer().readColorBuffer(0, 0, width, height);
         }
       } else {
@@ -708,6 +722,7 @@ PngData QueryRenderer::renderToPng(QueryRendererContext& ctx,
 PngData QueryRenderer::compositeRenderDataToPng(QueryRendererContext& ctx,
                                                 const std::vector<RawRenderData>& buffers,
                                                 int compressionLevel) const {
+  RENDER_LOG_SCOPE();
   try {
     // BE-3915
     // this should never be the case, but tolerate it just in case

@@ -8,6 +8,7 @@
 
 #include <GfxDriver/DeviceContext.h>
 #include <GfxDriver/Pipeline/PipelineDescriptor.h>
+#include <GfxDriver/RenderLogger.h>
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
 #include <GfxDriver/Types.h>
 

@@ -16,6 +16,7 @@
 #include "GfxDriver/Drivers/GL/Resources/GLPipeline.h"
 #include "GfxDriver/Drivers/GL/Resources/GLVertexArray.h"
 #include "GfxDriver/RenderError.h"
+#include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
@@ -76,6 +77,8 @@ void OpenGLContext::setViewport(const uint32_t x,
                                 const uint32_t width,
                                 const uint32_t height) {
   // TODO(croot): support indexed viewports?
+  RENDER_LOG_SCOPE_P(getGpuId())
+      << " viewport " << '[' << x << ", " << y << ", " << width << ", " << height << ']';
   CHECK_GL_ERROR(glViewport(x, y, width, height));
 }
 

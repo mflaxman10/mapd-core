@@ -5,6 +5,7 @@
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/GlobalRenderContext.h"
@@ -38,6 +39,8 @@ GLMultiGpuCompositor::GLMultiGpuCompositor(const GlobalRenderContext& global_con
     , width_{0}
     , height_{0} {
   LOG(INFO) << "Multi-GPU compositor using GPU " << comp_device_ctx_.getGpuId();
+  RENDER_LOG() << "Using gpu " << comp_device_ctx_.getGpuId()
+               << " for multi-gpu compositing";
   framebuffer_ = std::make_unique<QueryFramebuffer>(
       comp_device_ctx_, true, false, false, num_samples_);
   initMaterialResources();
@@ -98,6 +101,7 @@ void GLMultiGpuCompositor::prepareRenderTargets(
     uint32_t height,
     const QueryRendererContext& render_context,
     const std::set<GpuId>& used_gpus) {
+  RENDER_LOG_SCOPE_P(used_gpus);
   // check if all used_gpus have been registered
   bool did_used_gpus_change = false;
   for (auto id : used_gpus) {
@@ -112,6 +116,7 @@ void GLMultiGpuCompositor::prepareRenderTargets(
 
   // Purge everything for major structural changes
   if (did_used_gpus_change || did_render_target_size_change) {
+    RENDER_LOG() << "rebuilding render targets";
     purgeResourceCache();
 
     registered_gpus_ = used_gpus;
@@ -339,6 +344,49 @@ void GLMultiGpuCompositor::initMaterialResources() {
       "Multi GPU Comp Accum", accum_caches);
 }
 
+void GLMultiGpuCompositor::initPipelines() {
+  //
+  // pipeline descriptors
+  //
+
+  if (!compositor_pipeline_descriptor_) {
+    CHECK(!accumulator_pipeline_descriptor_);
+    compositor_pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
+    accumulator_pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
+    CHECK(compositor_pipeline_descriptor_);
+    CHECK(accumulator_pipeline_descriptor_);
+  }
+
+  compositor_pipeline_descriptor_->setEnableMultisample(true);
+
+  // accumulator PD default
+
+  //
+  // pipelines
+  //
+
+  auto gl_context = gfx::GL::OpenGLContext::getGLFromDevice(comp_device_ctx_);
+
+  compositor_pipeline_ = gl_context->getResourceManager().createPipeline(
+      "GL multi-comp composite pass",
+      compositor_pipeline_descriptor_.get(),
+      compositor_material_.get());
+
+  accumulator_pipeline_ = gl_context->getResourceManager().createPipeline(
+      "GL multi-comp accumulation pass",
+      accumulator_pipeline_descriptor_.get(),
+      accumulator_material_.get());
+}
+
+void GLMultiGpuCompositor::destroyPipelines() {
+  auto gl_context = gfx::GL::OpenGLContext::getGLFromDevice(comp_device_ctx_);
+
+  gl_context->getResourceManager().destroyPipeline(std::move(compositor_pipeline_));
+  gl_context->getResourceManager().destroyPipeline(std::move(accumulator_pipeline_));
+  compositor_pipeline_descriptor_ = nullptr;
+  accumulator_pipeline_descriptor_ = nullptr;
+}
+
 void GLMultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_ctx,
                                             QueryFramebuffer& framebuffer,
                                             const QueryRendererContext& render_context,
@@ -346,9 +394,11 @@ void GLMultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device
                                             ScaleAccumRender* accum_render,
                                             const int accumulator_index) {
   auto src_gpu_id = src_device_ctx.getGpuId();
-  auto& src_gpu_data = global_context_.getGpuData(src_gpu_id);
+  RENDER_LOG_SCOPE_P(src_gpu_id);
 
   if (accum_render) {
+    RENDER_LOG() << "compositing accumulation";
+
     // Loop over each source texture2d on the source device and copy it
     // into our "copy_texture_array", with the source texture index being
     // the target texture array's array index (depth will match accum texture count).
@@ -408,8 +458,9 @@ void GLMultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device
   }
 
   if (render_context.doHitTest()) {
+    RENDER_LOG() << "copying hit test data";
     CHECK(id_transfer_ctx_);
-    auto aaFbo = src_gpu_data.getAntiAliasingFramebuffer();
+    auto aaFbo = global_context_.getGpuData(src_gpu_id).getAntiAliasingFramebuffer();
     framebuffer.copyToFramebuffer(*(aaFbo), 0, 0, width_, height_, false, true, false);
 
     id_transfer_ctx_->copyTexturesFromDevice(src_gpu_id);
@@ -421,6 +472,7 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
                                          const QueryRendererContext& render_context,
                                          const int pass_index,
                                          ScaleAccumRender* accum_renderer) {
+  RENDER_LOG_SCOPE_P(pass_used_gpus) << " pass_index: " << pass_index;
   gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_);
 
   auto viewport_width = render_context.getWidth();
@@ -443,6 +495,7 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
   gl_context->setViewport(0, 0, viewport_width, viewport_height);
 
   if (pass_index == 0) {
+    RENDER_LOG() << "clearing compositor framebuffer";
     comp_device_ctx_.clearAttachmentsToZero();
   }
 
@@ -451,7 +504,7 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
       // NOTE: the blend equations should have been set in QueryRenderer
       // gl_context->enable(static_cast<gl::GLenum>(gl::GL_BLEND)); ???
       // @TODO accum render should set this itself?!
-
+      RENDER_LOG() << "Run accumulation 2nd pass targetting compositor framebuffer";
       if (!pass_complete_override_cb_) {
         accum_renderer->render(comp_device_ctx_,
                                *framebuffer_,
@@ -475,6 +528,7 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
         return;
       }
 
+      RENDER_LOG() << "performing composite";
       framebuffer_->setHitTest(do_hit_test);
       // TODO(croot): when full depth testing is supported, make sure to
       // do setDepthTest(doDepthTest)
@@ -534,6 +588,7 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
   }
 
   if (pass_complete_override_cb_) {
+    RENDER_LOG() << "calling pass complete override callback";
     pass_complete_override_cb_(
         render_used_gpus, pass_used_gpus, render_context, pass_index, accum_renderer);
   }
@@ -544,6 +599,7 @@ void GLMultiGpuCompositor::render(const QueryRendererContext& ctx,
                                   PassCompleteCBFunc pass_complete_override_cb) {
   ScopeGuard compositeStateHolder = [this] { pass_complete_override_cb_ = nullptr; };
 
+  RENDER_LOG_SCOPE_P(used_gpus);
   // store the overide callback
   pass_complete_override_cb_ = pass_complete_override_cb;
 
@@ -557,55 +613,14 @@ void GLMultiGpuCompositor::render(const QueryRendererContext& ctx,
 
   // clear out the accumulation texture if needed
   if (ctx.getNumRequiredAccumulatorTextures()) {
+    RENDER_LOG() << "clearing accum texture array for "
+                 << ctx.getNumRequiredAccumulatorTextures() << " textures";
     gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_, false);
     accumulation_texture_array_->clear(gfx::PixelFormat::kR32UI, nullptr);
   }
 
   global_context_.getRenderer().renderPasses(
       ctx, used_gpus, per_pass_gpu_cb, pass_complete_cb);
-}
-
-void GLMultiGpuCompositor::initPipelines() {
-  //
-  // pipeline descriptors
-  //
-
-  if (!compositor_pipeline_descriptor_) {
-    CHECK(!accumulator_pipeline_descriptor_);
-    compositor_pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
-    accumulator_pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
-    CHECK(compositor_pipeline_descriptor_);
-    CHECK(accumulator_pipeline_descriptor_);
-  }
-
-  compositor_pipeline_descriptor_->setEnableMultisample(true);
-
-  // accumulator PD default
-
-  //
-  // pipelines
-  //
-
-  auto gl_context = gfx::GL::OpenGLContext::getGLFromDevice(comp_device_ctx_);
-
-  compositor_pipeline_ = gl_context->getResourceManager().createPipeline(
-      "GL multi-comp composite pass",
-      compositor_pipeline_descriptor_.get(),
-      compositor_material_.get());
-
-  accumulator_pipeline_ = gl_context->getResourceManager().createPipeline(
-      "GL multi-comp accumulation pass",
-      accumulator_pipeline_descriptor_.get(),
-      accumulator_material_.get());
-}
-
-void GLMultiGpuCompositor::destroyPipelines() {
-  auto gl_context = gfx::GL::OpenGLContext::getGLFromDevice(comp_device_ctx_);
-
-  gl_context->getResourceManager().destroyPipeline(std::move(compositor_pipeline_));
-  gl_context->getResourceManager().destroyPipeline(std::move(accumulator_pipeline_));
-  compositor_pipeline_descriptor_ = nullptr;
-  accumulator_pipeline_descriptor_ = nullptr;
 }
 
 }  // namespace QueryRenderer

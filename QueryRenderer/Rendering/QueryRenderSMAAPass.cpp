@@ -6,6 +6,7 @@
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
@@ -338,6 +339,8 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
   auto gpu_id = device_ctx.getGpuId();
   auto& gpu_data = gpu_data_map_.at(gpu_id);
 
+  RENDER_LOG_SCOPE_P(gpu_id);
+
   auto input_texture = input_fbo->getAttachmentManager().getAttachmentTexture(
       gfx::Framebuffer::Attachment::kColor0);
   RUNTIME_EX_ASSERT(
@@ -449,6 +452,7 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
       output_fbo->activateEnabledAttachmentsForDrawing();
 
       if (i == 0 && clear_output_fbo) {
+        RENDER_LOG() << "clearing output framebuffer attachments";
         gl_context->clearAttachmentsToZero();
       }
 

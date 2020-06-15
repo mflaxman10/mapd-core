@@ -11,6 +11,7 @@
 
 #include "DataMgr/DataMgr.h"
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "QueryRenderer/Cache/ResultCache.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
@@ -82,6 +83,7 @@ const CudaMgr_Namespace::CudaMgr* QueryRendererContext::getCudaMgr() const {
 }
 
 void QueryRendererContext::updateConfigGpuResources() {
+  RENDER_LOG_SCOPE();
   for (auto data_table : data_table_map_) {
     auto base_data_table = std::dynamic_pointer_cast<BaseQueryDataTable>(data_table);
     CHECK(base_data_table);
@@ -109,6 +111,7 @@ void QueryRendererContext::updateConfigGpuResources() {
 }
 
 void QueryRendererContext::postJSONUpdate() {
+  RENDER_LOG_SCOPE();
   for (auto data_table : data_table_map_) {
     data_table->_postJSONUpdate();
   }
@@ -169,7 +172,7 @@ bool QueryRendererContext::hasDataTable(const std::string& tableName) const {
 QueryDataTableShPtr QueryRendererContext::getDataTable(
     const std::string& tableName) const {
   QueryDataTableShPtr rtn(nullptr);
-
+  RENDER_LOG_SCOPE() << "tableName: " << tableName;
   auto& name_lookup = data_table_map_.get<DataTableName>();
   auto itr = name_lookup.find(tableName);
   if (itr != name_lookup.end()) {
@@ -293,6 +296,7 @@ void QueryRendererContext::buildMarkShaders(
     const MarkGpuResourceSlot slot,
     const std::string& resourceTrackingString,
     gfx::ShaderManager::BuilderShPtrVector builders) const {
+  RENDER_LOG_SCOPE();
   gfx::DeviceContext::ContextGuard ctx_guard(nullptr, false);
   auto caches = getShaderManager().createCacheVector(builders);
 

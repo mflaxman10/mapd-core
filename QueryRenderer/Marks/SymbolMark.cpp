@@ -5,6 +5,7 @@
 #include "GfxDriver/Drivers/GL/GLProfiler.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
@@ -691,10 +692,13 @@ void SymbolMark::_buildShaders(ShaderBuilderVector& builders,
 }
 
 void SymbolMark::_updateShader() {
+  RENDER_LOG_SCOPE();
   if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx.isReadyForRender(*this)) {
     // early out
+    RENDER_LOG() << "nothing to do";
     return;
   }
+  RENDER_LOG() << "building shaders";
 
   ShaderManager::BuilderShPtrVector circle_fill_builders, geom_fill_builders;
   ShaderManager::BuilderShPtrVector circle_stroke_builders, geom_stroke_builders;
@@ -1222,11 +1226,8 @@ void SymbolMark::_updateRenderPropertyGpuResources(const QueryRendererContext& c
 
 bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
                       const PerGpuData& markGpuData) {
+  RENDER_LOG_SCOPE_P(deviceContext.getGpuId());
   // NOTE: shader should have been updated before calling this
-#if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
-  GfxDriver::GL::GLTimerQuery gltimer;
-  gltimer.start();
-#endif
   auto gl_context = OpenGLContext::getGLFromDevice(deviceContext);
 
   ScopeGuard const restore_state = [&] { gl_context->unbindPipeline(); };

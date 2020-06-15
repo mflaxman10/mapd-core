@@ -11,6 +11,7 @@
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
@@ -592,10 +593,13 @@ bool SymbolMark_Proc::_doStandardBlend() {
 }
 
 void SymbolMark_Proc::_updateShader() {
+  RENDER_LOG_SCOPE();
   if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx.isReadyForRender(*this)) {
     // early out
+    RENDER_LOG() << "nothing to do";
     return;
   }
+  RENDER_LOG() << "building shaders";
 
   auto& shader_mgr = _ctx.getShaderManager();
   auto do_angle = _doAngle();
@@ -844,11 +848,8 @@ void SymbolMark_Proc::_updateRenderPropertyGpuResources(
 
 bool SymbolMark_Proc::draw(const GfxDriver::DeviceContext& deviceContext,
                            const PerGpuData& markGpuData) {
+  RENDER_LOG_SCOPE_P(deviceContext.getGpuId());
   // NOTE: shader should have been updated before calling this
-#if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
-  GfxDriver::GL::GLTimerQuery gltimer;
-  gltimer.start();
-#endif
   auto gl_context = OpenGLContext::getGLFromDevice(deviceContext);
 
   ScopeGuard const restore_state = [&] { gl_context->unbindPipeline(); };
@@ -860,13 +861,6 @@ bool SymbolMark_Proc::draw(const GfxDriver::DeviceContext& deviceContext,
 
   gl_context->drawVertexBuffers(
       GL_POINTS, 0, markGpuData.fillPrimitiveAssemblies[0]->numVertices());
-
-#if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
-  gltimer.end();
-  float elapsed = gltimer.getElapsed();
-  std::cout << "SymbolMark_Proc::draw[gpuId:" << deviceContext.getGpuId()
-            << "] Time: " << elapsed << " ms" << std::endl;
-#endif
 
   return true;
 }

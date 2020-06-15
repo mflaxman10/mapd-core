@@ -5,6 +5,7 @@
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
@@ -340,10 +341,13 @@ bool PolyMark::_doStroke() {
 }
 
 void PolyMark::_updateShader() {
+  RENDER_LOG_SCOPE();
   if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx.isReadyForRender(*this)) {
     // early out
+    RENDER_LOG() << "nothing to do";
     return;
   }
+  RENDER_LOG() << "building shaders";
 
   ShaderBuilderVector poly_builders, line_builders;
 
@@ -639,9 +643,8 @@ void PolyMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx
 
 bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
                     const PerGpuData& markGpuData) {
+  RENDER_LOG_SCOPE_P(deviceContext.getGpuId());
   // NOTE: shader should have been updated before calling this
-  START_RENDERER_TIMER(draw_timer);
-
   auto gl_context = OpenGLContext::getGLFromDevice(deviceContext);
 
   CHECK(_dataPtr);
@@ -692,8 +695,6 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
     auto const numPolys = indvbo_bounds->numItems();
     markGpuData.fillMaterials[0]->setUniformAttribute("totalNumPolys",
                                                       static_cast<uint32_t>(numPolys));
-
-    START_RENDERER_TIMER(polys_timer);
 
     gl_context->clearStencilAttachmentToZero();
 
@@ -760,8 +761,6 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
       // draw bounds quads of this group
       gl_context->drawIndirectVertexBuffers(GL_TRIANGLE_FAN);
     }
-
-    STOP_RENDERER_TIMER(polys_timer, gl_context, INFO, "draw(polys)");
   }
 
   // now draw outlines
@@ -812,16 +811,9 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
     markGpuData.strokeMaterials[0]->setUniformAttribute<int>("totalNumItems",
                                                              static_cast<int>(numItems));
 
-    START_RENDERER_TIMER(lines_timer);
-
     gl_context->bindPipeline(*markGpuData.pipelines[kOutline]);
-
     gl_context->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
-
-    STOP_RENDERER_TIMER(lines_timer, gl_context, INFO, "draw(lines)");
   }
-
-  STOP_RENDERER_TIMER(draw_timer, gl_context, INFO, "draw");
 
   return true;
 }

@@ -2,6 +2,7 @@
 
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
@@ -283,10 +284,13 @@ bool LineMark::_doStroke() {
 }
 
 void LineMark::_updateShader() {
+  RENDER_LOG_SCOPE();
   if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx.isReadyForRender(*this)) {
     // early out
+    RENDER_LOG() << "nothing to do";
     return;
   }
+  RENDER_LOG() << "building shaders";
 
   // TODO(scb): If stroke is disabled the Mark should be skipped entirely. We need to add
   // an API to allow the renderer to check if a Mark should be processed at all. We may
@@ -503,6 +507,7 @@ void LineMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx
 
 bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
                     const PerGpuData& markGpuData) {
+  RENDER_LOG_SCOPE_P(deviceContext.getGpuId());
   // NOTE: shader should have been updated before calling this
   auto gl_context = OpenGLContext::getGLFromDevice(deviceContext);
 

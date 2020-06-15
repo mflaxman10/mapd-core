@@ -2,6 +2,7 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/RenderError.h"
+#include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/Texture2d.h"
@@ -123,6 +124,8 @@ std::vector<Texture2d*> QueryAccumTxPool::acquireAccumTextures(uint32_t width,
                                                                uint32_t height,
                                                                int32_t num_textures) {
   std::lock_guard<std::mutex> pool_lock(pool_mutex_);
+  RENDER_LOG_SCOPE() << " for " << num_textures << " textures [" << width << "x" << height
+                     << "]";
 
   CHECK_LE(width, tx_width_);
   CHECK_LE(height, tx_height_);
@@ -148,6 +151,7 @@ std::vector<Texture2d*> QueryAccumTxPool::acquireAccumTextures(uint32_t width,
     free_accum_tx_queue_.erase(free_itr);
     free_itr = next_free_itr;
 
+    RENDER_LOG() << "using texture id " << texture->getResourceHandle();
     // What if the consumer of the texture resizes it outside of here?
     // Should we check that here? Currently that isn't done, but what if
     // the consumer does that?

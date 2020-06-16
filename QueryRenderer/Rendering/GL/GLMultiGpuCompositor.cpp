@@ -386,7 +386,7 @@ void GLMultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device
     accumulator_material_->setUniformAttribute("numAccumTextures",
                                                static_cast<int32_t>(src_textures.size()));
 
-    gl_context->setViewport(0, 0, width_, height_);
+    gl_context->setViewport(0, 0, render_context.getWidth(), render_context.getHeight());
 
     gl_context->bindPipeline(*accumulator_pipeline_);
     gl_context->drawFullscreenQuad();

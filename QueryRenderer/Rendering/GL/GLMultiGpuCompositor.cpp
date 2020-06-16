@@ -439,84 +439,91 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
     comp_device_ctx_.clearAttachmentsToZero();
   }
 
-  if (accum_renderer) {
-    // NOTE: the blend equations should have been set in QueryRenderer
-    // gl_context->enable(static_cast<gl::GLenum>(gl::GL_BLEND)); ???
-    // @TODO accum render should set this itself?!
+  if (pass_used_gpus.size() > 0) {
+    if (accum_renderer) {
+      // NOTE: the blend equations should have been set in QueryRenderer
+      // gl_context->enable(static_cast<gl::GLenum>(gl::GL_BLEND)); ???
+      // @TODO accum render should set this itself?!
 
-    if (!pass_complete_override_cb_) {
-      accum_renderer->render(comp_device_ctx_,
-                             *framebuffer_,
-                             viewport_width,
-                             viewport_height,
-                             accumulation_texture_array_.get());
+      if (!pass_complete_override_cb_) {
+        accum_renderer->render(comp_device_ctx_,
+                               *framebuffer_,
+                               viewport_width,
+                               viewport_height,
+                               accumulation_texture_array_.get());
+      }
+
+      if (!do_hit_test) {
+        // can just return at this point
+        // TODO(croot): this may need to change at some point if other things need to be
+        // rendered with an accumulation Depth? Alternate rendering styles (i.e.
+        // stroking?)
+        if (pass_complete_override_cb_) {
+          pass_complete_override_cb_(render_used_gpus,
+                                     pass_used_gpus,
+                                     render_context,
+                                     pass_index,
+                                     accum_renderer);
+        }
+        return;
+      }
+
+      framebuffer_->setHitTest(do_hit_test);
+      // TODO(croot): when full depth testing is supported, make sure to
+      // do setDepthTest(doDepthTest)
+      framebuffer_->setDepthTest(false);
+      framebuffer_->bind();
     }
 
-    if (!do_hit_test) {
-      // can just return at this point
-      // TODO(croot): this may need to change at some point if other things need to be
-      // rendered with an accumulation Depth? Alternate rendering styles (i.e. stroking?)
-      if (pass_complete_override_cb_) {
-        pass_complete_override_cb_(
-            render_used_gpus, pass_used_gpus, render_context, pass_index, accum_renderer);
-      }
-      return;
-    }
+    {
+      // scope for this actual render pass
+      ScopeGuard reset_pipeline = [&] { gl_context->unbindPipeline(); };
 
-    framebuffer_->setHitTest(do_hit_test);
-    // TODO(croot): when full depth testing is supported, make sure to
-    // do setDepthTest(doDepthTest)
-    framebuffer_->setDepthTest(false);
-    framebuffer_->bind();
-  }
+      compositor_material_->setSamplerArrayAttribute("rgbaArraySampler",
+                                                     rgba_texture_arrays_);
 
-  {
-    // scope for this actual render pass
-    ScopeGuard reset_pipeline = [&] { gl_context->unbindPipeline(); };
-
-    compositor_material_->setSamplerArrayAttribute("rgbaArraySampler",
-                                                   rgba_texture_arrays_);
-
-    compositor_material_->setUniformAttribute(
-        "usedIndexRangeStart",
-        static_cast<int32_t>(
-            gpu_id_to_texture_array_index_map_[*pass_used_gpus.begin()]));
-
-    compositor_material_->setUniformAttribute(
-        "usedIndexRangeEnd",
-        static_cast<int32_t>(
-            gpu_id_to_texture_array_index_map_[*pass_used_gpus.rbegin()]));
-
-    compositor_material_->setUniformAttribute("usedIndexBitmap",
-                                              used_texture_array_bitmap_);
-
-    if (do_hit_test) {
-      CHECK(id1A_texture_array_->getDepth() == id2_texture_array_->getDepth());
-      compositor_material_->setSamplerAttribute("id1AArraySampler", *id1A_texture_array_);
-      if (id1B_texture_array_) {
-        CHECK(id1A_texture_array_->getDepth() == id1B_texture_array_->getDepth());
-        compositor_material_->setSamplerAttribute("id1BArraySampler",
-                                                  *id1B_texture_array_);
-      }
-      compositor_material_->setSamplerAttribute("id2ArraySampler", *id2_texture_array_);
-      compositor_material_->setUniformAttribute("useIds", static_cast<int32_t>(true));
       compositor_material_->setUniformAttribute(
-          "useIdsB",
-          (id1B_texture_array_ ? static_cast<int32_t>(true)
-                               : static_cast<int32_t>(false)));
-    } else {
-      compositor_material_->setUniformAttribute("useIds", static_cast<int32_t>(false));
-      compositor_material_->setUniformAttribute("useIdsB", static_cast<int32_t>(false));
+          "usedIndexRangeStart",
+          static_cast<int32_t>(
+              gpu_id_to_texture_array_index_map_[*pass_used_gpus.begin()]));
+
+      compositor_material_->setUniformAttribute(
+          "usedIndexRangeEnd",
+          static_cast<int32_t>(
+              gpu_id_to_texture_array_index_map_[*pass_used_gpus.rbegin()]));
+
+      compositor_material_->setUniformAttribute("usedIndexBitmap",
+                                                used_texture_array_bitmap_);
+
+      if (do_hit_test) {
+        CHECK(id1A_texture_array_->getDepth() == id2_texture_array_->getDepth());
+        compositor_material_->setSamplerAttribute("id1AArraySampler",
+                                                  *id1A_texture_array_);
+        if (id1B_texture_array_) {
+          CHECK(id1A_texture_array_->getDepth() == id1B_texture_array_->getDepth());
+          compositor_material_->setSamplerAttribute("id1BArraySampler",
+                                                    *id1B_texture_array_);
+        }
+        compositor_material_->setSamplerAttribute("id2ArraySampler", *id2_texture_array_);
+        compositor_material_->setUniformAttribute("useIds", static_cast<int32_t>(true));
+        compositor_material_->setUniformAttribute(
+            "useIdsB",
+            (id1B_texture_array_ ? static_cast<int32_t>(true)
+                                 : static_cast<int32_t>(false)));
+      } else {
+        compositor_material_->setUniformAttribute("useIds", static_cast<int32_t>(false));
+        compositor_material_->setUniformAttribute("useIdsB", static_cast<int32_t>(false));
+      }
+
+      compositor_material_->setUniformAttribute("passIdx", pass_index);
+
+      compositor_material_->setUniformAttribute(
+          "functionSelector",
+          (accum_renderer ? COMP_FUNC_ID_SELECTOR : COMP_FUNC_COLOR_SELECTOR));
+
+      gl_context->bindPipeline(*compositor_pipeline_);
+      gl_context->drawFullscreenQuad();
     }
-
-    compositor_material_->setUniformAttribute("passIdx", pass_index);
-
-    compositor_material_->setUniformAttribute(
-        "functionSelector",
-        (accum_renderer ? COMP_FUNC_ID_SELECTOR : COMP_FUNC_COLOR_SELECTOR));
-
-    gl_context->bindPipeline(*compositor_pipeline_);
-    gl_context->drawFullscreenQuad();
   }
 
   if (pass_complete_override_cb_) {

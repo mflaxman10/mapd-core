@@ -1121,8 +1121,31 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
     }
   }
 
+  // Remove PerGpuData for GPUs that are no longer in use
   for (auto gpuId : unusedGpus) {
-    _perGpuData.erase(gpuId);
+    // If there is no overlap between the old set of gpus and the new set, dirty flags may
+    // be lost that were set by data changes during query execution. We need to ensure the
+    // dirty state is captured.
+    auto itr = _perGpuData.find(gpuId);
+    if (itr != _perGpuData.end()) {
+      if (!_propsDirty) {
+        for (auto& pa : itr->second.fillPrimitiveAssemblies) {
+          if (pa->isDirty()) {
+            _propsDirty = true;
+            break;
+          }
+        }
+      }
+      if (!_propsDirty) {
+        for (auto& pa : itr->second.strokePrimitiveAssemblies) {
+          if (pa->isDirty()) {
+            _propsDirty = true;
+            break;
+          }
+        }
+      }
+      _perGpuData.erase(itr);
+    }
   }
 
   if (numGpus && _perGpuData.size() == 0) {

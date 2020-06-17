@@ -53,16 +53,6 @@ static bool clampWidthAndHeightToSrc(uint32_t start_x,
   return rtn;
 }
 
-template <typename T, typename GLType>
-static void readIdBuffer(uint32_t start_x,
-                         uint32_t start_y,
-                         int32_t width,
-                         int32_t height,
-                         T* id_buffer,
-                         const GLenum attachment,
-                         Texture2d* tex,
-                         Framebuffer* fbo) {}
-
 QueryFramebuffer::QueryFramebuffer(const DeviceContext& device_ctx,
                                    bool do_hit_test,
                                    bool do_depth_test,

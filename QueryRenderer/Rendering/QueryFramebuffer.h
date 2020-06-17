@@ -1,10 +1,5 @@
 #pragma once
 
-#include <glbinding/gl/types.h>
-
-#include "GfxDriver/Drivers/GL/Resources/Enums.h"
-#include "GfxDriver/Drivers/GL/Resources/Types.h"
-#include "GfxDriver/Drivers/GL/Types.h"
 #include "GfxDriver/Resources/AttachmentManager.h"
 #include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Resources/ResourcePtr.h"

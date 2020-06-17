@@ -103,7 +103,7 @@ class BaseQueryDataTableSQL {
     CHECK(_allTableInfo);
     return *_allTableInfo;
   }
-  std::string getSqlQueryStr() const { return _sqlQueryStr; }
+  const std::string& getSqlQueryStr() const { return _sqlQueryStr; }
 
   const RowIdHitTestOffsetData* getRowIdOffsetData() const;
 

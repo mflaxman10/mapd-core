@@ -273,6 +273,8 @@ class BaseMark {
   void _unsubscribeFromDataEvent();
   void _subscribeToDataEvent();
 
+  bool _hasPackedPixelCoordDataColumn(std::string& name) const;
+
   ScaleWkPtr _activeAccumulator;
   ProjectionWkPtr _activeProjection;
   RefCallbackId _projectionRefSubscriptionId = 0;

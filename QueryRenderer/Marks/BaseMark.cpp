@@ -1557,6 +1557,15 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
     builder->replaceFirstTag("numid", std::to_string(_ids.size()));
   }
 
+  // for symbol/legacysymbol marks only...
+  // check if the query generates a packed pixel coord data column
+  bool has_packed_pixel_coord_data_column{false};
+  std::string packed_pixel_coord_data_column_name;
+  if (getType() == GeomType::SYMBOLS || getType() == GeomType::LEGACY_SYMBOLS) {
+    has_packed_pixel_coord_data_column =
+        _hasPackedPixelCoordDataColumn(packed_pixel_coord_data_column_name);
+  }
+
   // now inject extra function calls on the property. This can be done either via
   // scales, projections, decimal-to-double conversion, and/or casting.
   for (auto prop : props) {
@@ -1567,8 +1576,8 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
              ? ssboInstanceName
              : nullptr));
 
-    const auto is_packed_pixel_coord = prop->isPackedPixelCoord();
-    if (is_packed_pixel_coord) {
+    if (has_packed_pixel_coord_data_column &&
+        prop->getDataColumnNameRef() == packed_pixel_coord_data_column_name) {
       //
       // this is mutually exclusive with everything else
       //
@@ -1718,6 +1727,24 @@ void BaseMark::_subscribeToDataEvent() {
   auto cb = std::bind(
       &BaseMark::_dataRefUpdateCB, this, std::placeholders::_1, std::placeholders::_2);
   _dataRefSubscriptionId = _ctx.subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, cb);
+}
+
+bool BaseMark::_hasPackedPixelCoordDataColumn(std::string& data_column_name) const {
+  auto sql_data_ptr = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(_dataPtr);
+  if (sql_data_ptr) {
+    auto const& sql_str = sql_data_ptr->getSqlQueryStr();
+    // check for any pixel_bin_packed function and capture its "AS" name
+    std::regex pixel_bin_packed_regex(
+        "(?:rect_|reg_hex_(?:horiz_|vert_))pixel_bin_packed\\(.+?\\)\\s+AS\\s+(\\w+)",
+        std::regex::icase);
+    std::smatch as_match;
+    if (std::regex_search(sql_str, as_match, pixel_bin_packed_regex)) {
+      CHECK_GE(as_match.size(), 2U) << "Unexpected smatch (" << as_match.size() << ")";
+      data_column_name = as_match[1].str();
+      return true;
+    }
+  }
+  return false;
 }
 
 }  // namespace QueryRenderer

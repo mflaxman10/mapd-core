@@ -35,7 +35,6 @@ class BaseRenderProperty {
       , _allowsAccumulatorScale(allowsAccumulatorScale)
       , _allowsNonColorStrings(allowsNonColorStrings)
       , _decimalExpScale(0)
-      , _isPackedPixelCoord(false)
       , _vboAttrName("")
       , _realColId(-1)
       , _realTableId(-1)
@@ -84,7 +83,6 @@ class BaseRenderProperty {
   bool hasSsboPtr(const GpuId& gpuId) const;
 
   bool isDecimal() const { return _decimalExpScale != 0; }
-  bool isPackedPixelCoord() const { return _isPackedPixelCoord; }
 
   ::GfxDriver::TypeGLSLShPtr getDecimalTypeGLSL() const {
     return std::make_shared<::GfxDriver::TypeGLSL<double, 1>>();
@@ -147,7 +145,6 @@ class BaseRenderProperty {
   const bool _allowsAccumulatorScale;
   const bool _allowsNonColorStrings;
   uint64_t _decimalExpScale;
-  bool _isPackedPixelCoord;
 
   std::string _vboAttrName;
   int _realColId;
@@ -587,10 +584,8 @@ class RenderProperty : public BaseRenderProperty {
     auto vboType = bufToUse->getAttributeTypeGLSL(_vboAttrName, layout);
     auto typeToUse = vboType;
     auto prevIsDecimal = isDecimal();
-    auto prevIsPackedPixelCoord = isPackedPixelCoord();
 
     _decimalExpScale = 0;
-    _isPackedPixelCoord = false;
     if (!_flexibleType && (!_useScale || !hasScale)) {
       // if _flexibleType is false, then the render property is rigid,
       // meaning it cannot accept certain types. So validate the type of the attribute
@@ -607,18 +602,9 @@ class RenderProperty : public BaseRenderProperty {
 
       // NOTE: decimal types are only determined via data buffers.
       _decimalExpScale = layout->getDecimalExp(_vboAttrName);
-    } else if (layout && layout->isPackedPixelCoordAttr(_vboAttrName)) {
-      // @TODO(se)
-      // Overriding typeToUse as with Decimal is supposed to fix
-      // the types in the shader so that the function chaining
-      // still works, but it doesn't seem to have any effect
-      // For now just set this flag so that we know to use a
-      // PackedPixelCoordWriter to modify the function chain
-      _isPackedPixelCoord = true;
     }
 
-    if (!_inType || *_inType != *vboType || prevIsDecimal != isDecimal() ||
-        prevIsPackedPixelCoord != isPackedPixelCoord()) {
+    if (!_inType || *_inType != *vboType || prevIsDecimal != isDecimal()) {
       inchanged = true;
     }
     _inType = vboType;

@@ -1,11 +1,12 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanShaderModule.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/ShaderStorageBuffer.h"
-#include "GfxDriver/Resources/Texture2d.h"
 #include "GfxDriver/Resources/UniformBuffer.h"
 
 namespace gfx {
@@ -43,9 +44,11 @@ void VulkanMaterial::createShaderModules() {
   for (auto& cache : caches_) {
     auto shader_stage = cache->getShaderStage();
     CHECK(shader_stage_modules_.find(shader_stage) == shader_stage_modules_.end())
-        << "Found duplicate ShaderStage (" << static_cast<int>(shader_stage) << ")";
+        << "Found duplicate ShaderStage (" << to_string(shader_stage) << ")";
+    auto shader_module_resource_tracking_string =
+        resource_tracking_string_ + " (" + to_string(shader_stage) + ")";
     shader_stage_modules_[shader_stage] =
-        vk_rsrc_mgr.createShaderModule(resource_tracking_string_, cache);
+        vk_rsrc_mgr.createShaderModule(shader_module_resource_tracking_string, cache);
   }
 }
 
@@ -283,11 +286,9 @@ VkShaderModule VulkanMaterial::getShaderModule(ShaderStage shader_stage) const {
 
 const char* VulkanMaterial::getEntryPoint(ShaderStage shader_stage) const {
   auto const itr = shader_stage_modules_.find(shader_stage);
-  if (itr != shader_stage_modules_.end()) {
-    // return reinterpret_cast<VkShaderModule>(itr->second->getEntryPoint());
-    // incomplete
-  }
-  return "main";
+  CHECK(itr != shader_stage_modules_.end());
+  CHECK(itr->second->cache_);
+  return itr->second->cache_->getEntryPoint().c_str();
 }
 
 VkDescriptorSetLayout VulkanMaterial::getDescriptorSetLayout() const {
@@ -340,10 +341,12 @@ void VulkanMaterial::addDescriptorSetWriteBuffer(const BufferWrapper* buffer,
 void VulkanMaterial::addDescriptorSetWriteImage(const Texture2d& image,
                                                 int binding,
                                                 bool as_storage_image) {
+  auto vk_image = static_cast<const VulkanTexture2d&>(image);
+
   VkDescriptorImageInfo image_info = {};
   image_info.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;  // ?
-  image_info.imageView = nullptr;                                     // ?
-  image_info.sampler = nullptr;                                       // ?
+  image_info.imageView = vk_image.getImageView();
+  image_info.sampler = vk_image.getSampler();
 
   descriptor_set_writer_image_infos_.push_back(image_info);
 

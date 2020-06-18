@@ -49,4 +49,10 @@ class ShaderCache;
 using ShaderCacheShPtr = std::shared_ptr<ShaderCache>;
 using ShaderCacheShPtrVector = std::vector<std::shared_ptr<ShaderCache>>;
 
+// conversions to string
+std::string to_string(const ShaderStage id);
+
 }  // namespace gfx
+
+// streaming
+std::ostream& operator<<(std::ostream& os, const gfx::ShaderStage value);

@@ -4,10 +4,11 @@
 
 #include <vulkan/vulkan.h>
 
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanShaderModule.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 
 namespace gfx {
+
+class VulkanShaderModule;
 
 class VulkanMaterial : public Material {
  public:

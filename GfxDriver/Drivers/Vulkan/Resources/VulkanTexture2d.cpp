@@ -20,9 +20,11 @@ VulkanTexture2d::VulkanTexture2d(const DeviceContext& device_ctx,
                 pixel_format,
                 num_samples,
                 std::move(sampler_state))
-    , vk_image_(VK_NULL_HANDLE)
-    , vk_device_memory_(VK_NULL_HANDLE)
-    , vk_memory_requirements_({}) {
+    , vk_image_{VK_NULL_HANDLE}
+    , vk_image_view_{VK_NULL_HANDLE}
+    , vk_sampler_{VK_NULL_HANDLE}
+    , vk_device_memory_{VK_NULL_HANDLE}
+    , vk_memory_requirements_{{}} {
   RUNTIME_EX_ASSERT(width > 0 && height > 0,
                     "Invalid dimensions for the texture. Dimensions must be > 0");
   initResource(pixel_data);
@@ -38,6 +40,10 @@ void VulkanTexture2d::initResource(const void* pixel_data) {
 
   const VulkanDeviceContext& vk_device =
       static_cast<const VulkanDeviceContext&>(getDeviceContext());
+
+  //
+  // create image
+  //
 
   // create info
   VkImageCreateInfo image_info = {};
@@ -79,12 +85,84 @@ void VulkanTexture2d::initResource(const void* pixel_data) {
   // bind memory to image
   vkBindImageMemory(vk_device.getHandle(), vk_image_, vk_device_memory_, 0);
 
+  //
+  // create image view
+  //
+
+  VkImageViewCreateInfo view_info = {};
+  view_info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+  view_info.image = vk_image_;
+  view_info.viewType = VK_IMAGE_VIEW_TYPE_2D;
+  view_info.format = pixel_format_to_vk_format(pixel_format_);
+  view_info.subresourceRange.aspectMask =
+      pixel_format_to_vk_image_aspect_flags(pixel_format_);
+  view_info.subresourceRange.baseMipLevel = 0;
+  view_info.subresourceRange.levelCount = 1;  // @TODO mip support
+  view_info.subresourceRange.baseArrayLayer = 0;
+  view_info.subresourceRange.layerCount = 1;
+
+  result = vkCreateImageView(vk_device.getHandle(), &view_info, nullptr, &vk_image_view_);
+  CHECK_VKRESULT(result, "creating image view");
+
+  //
+  // create sampler?
+  //
+
+  bool needs_sampler = true;
+
+  if (needs_sampler) {
+    VkSamplerCreateInfo sampler_info = {};
+    sampler_info.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+    sampler_info.magFilter =
+        sampler_filter_mode_to_vk_filter(getSamplerState().magFilterMode);
+    sampler_info.minFilter =
+        sampler_filter_mode_to_vk_filter(getSamplerState().magFilterMode);
+
+    sampler_info.addressModeU =
+        sampler_wrap_mode_to_vk_sampler_address_mode(getSamplerState().wrapModeS);
+    sampler_info.addressModeV =
+        sampler_wrap_mode_to_vk_sampler_address_mode(getSamplerState().wrapModeT);
+    sampler_info.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+
+    sampler_info.anisotropyEnable = VK_FALSE;  // @TODO enable aniso?
+    sampler_info.maxAnisotropy = 0.0f;
+
+    sampler_info.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
+
+    // enable to allow specifying coordinates in [0,textureSize] form
+    sampler_info.unnormalizedCoordinates = VK_FALSE;
+
+    // allow compare with fixed value during filtering
+    // generally useful for shadow PCF
+    sampler_info.compareEnable = VK_FALSE;
+    sampler_info.compareOp = VK_COMPARE_OP_ALWAYS;
+
+    // mip-mapping
+    sampler_info.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;  // @TODO support mipmapping
+    sampler_info.mipLodBias = 0;
+    sampler_info.minLod = 0.0f;
+    sampler_info.maxLod = 1.0f;
+
+    result = vkCreateSampler(vk_device.getHandle(), &sampler_info, nullptr, &vk_sampler_);
+    CHECK_VKRESULT(result, "creating sampler");
+  }
+
   setUsable();
 }
 
 void VulkanTexture2d::cleanupResourceBase() {
   const VulkanDeviceContext& vk_device =
       static_cast<const VulkanDeviceContext&>(getDeviceContext());
+
+  if (vk_sampler_ != VK_NULL_HANDLE) {
+    vkDestroySampler(vk_device.getHandle(), vk_sampler_, nullptr);
+    vk_sampler_ = VK_NULL_HANDLE;
+  }
+
+  if (vk_image_view_ != VK_NULL_HANDLE) {
+    vkDestroyImageView(vk_device.getHandle(), vk_image_view_, nullptr);
+    vk_image_view_ = VK_NULL_HANDLE;
+  }
 
   if (vk_image_ != VK_NULL_HANDLE) {
     vkDestroyImage(vk_device.getHandle(), vk_image_, nullptr);

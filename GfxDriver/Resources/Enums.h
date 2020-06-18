@@ -22,9 +22,7 @@ enum class ResourceType : uint8_t {
   kIndirectDrawIndexBuffer,
   kPixelBuffer,
   kVertexArray,
-  kPipeline,
-  kImageView,
-  kImageSampler
+  kPipeline
 };
 
 /**

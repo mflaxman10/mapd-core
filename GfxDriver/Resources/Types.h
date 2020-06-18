@@ -16,8 +16,6 @@ class Texture2d;
 class Texture2dArray;
 class Framebuffer;
 class Buffer;
-class ImageView;
-class ImageSampler;
 class Pipeline;
 
 // resource wrapper classes

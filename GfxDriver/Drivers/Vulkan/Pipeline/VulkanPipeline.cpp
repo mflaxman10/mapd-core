@@ -249,7 +249,8 @@ void VulkanPipeline::create(VkRenderPass render_pass_handle,
   rasterization_state_ci.rasterizerDiscardEnable = VK_FALSE;
   rasterization_state_ci.polygonMode = VK_POLYGON_MODE_FILL;
   rasterization_state_ci.lineWidth = 1.0f;
-  rasterization_state_ci.cullMode = VK_CULL_MODE_BACK_BIT;
+  rasterization_state_ci.cullMode =
+      VK_CULL_MODE_BACK_BIT;  // @TODO(se) verify this for empty-PA quads, per Sascha
   rasterization_state_ci.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
   rasterization_state_ci.depthBiasEnable = VK_FALSE;
   rasterization_state_ci.depthBiasConstantFactor = 0.0f;  // optional
@@ -290,13 +291,24 @@ void VulkanPipeline::create(VkRenderPass render_pass_handle,
   // create the pipeline
   //
 
+  VkPipelineVertexInputStateCreateInfo empty_vertex_input_state_ci = {};
+  empty_vertex_input_state_ci.sType =
+      VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+  empty_vertex_input_state_ci.vertexAttributeDescriptionCount = 0;
+  empty_vertex_input_state_ci.pVertexAttributeDescriptions = nullptr;
+  empty_vertex_input_state_ci.vertexBindingDescriptionCount = 0;
+  empty_vertex_input_state_ci.pVertexBindingDescriptions = nullptr;
+
   VkGraphicsPipelineCreateInfo pipeline_ci = {};
   pipeline_ci.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
   pipeline_ci.stageCount = shader_stage_cis.size();
   pipeline_ci.pStages = shader_stage_cis.data();
-  pipeline_ci.pVertexInputState = vk_primitive_assembly->getPipelineVertexInputStateCI();
+  pipeline_ci.pVertexInputState =
+      vk_primitive_assembly ? vk_primitive_assembly->getPipelineVertexInputStateCI()
+                            : &empty_vertex_input_state_ci;
   pipeline_ci.pInputAssemblyState =
-      vk_primitive_assembly->getPipelineInputAssemblyStateCI();
+      vk_primitive_assembly ? vk_primitive_assembly->getPipelineInputAssemblyStateCI()
+                            : nullptr;
   pipeline_ci.pViewportState = &viewport_state_ci;
   pipeline_ci.pRasterizationState = &rasterization_state_ci;
   pipeline_ci.pMultisampleState = &multisample_state_ci;

@@ -2,8 +2,6 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Resources/Buffer.h"
-#include "GfxDriver/Resources/ImageSampler.h"
-#include "GfxDriver/Resources/ImageView.h"
 #include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
 #include "GfxDriver/Resources/Pipeline.h"
@@ -220,16 +218,6 @@ void ResourceManager::destroyTexture2dArray(resource_ptr<Texture2dArray> tex_arr
   removeResource(unlockResourcePtr(tex_array), ResourceType::kTexture2dArray);
 }
 
-void ResourceManager::destroyImageView(resource_ptr<ImageView> image_view) {
-  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
-  removeResource(unlockResourcePtr(image_view), ResourceType::kImageView);
-}
-
-void ResourceManager::destroyImageSampler(resource_ptr<ImageSampler> image_sampler) {
-  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
-  removeResource(unlockResourcePtr(image_sampler), ResourceType::kImageSampler);
-}
-
 void ResourceManager::destroyBaseBuffer(resource_ptr<Buffer> buffer) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
   removeResource(unlockResourcePtr(buffer), buffer->getResourceType());
@@ -301,10 +289,6 @@ const ResourceManager::Stats ResourceManager::getStats() const {
           stats.num_buffers[buffer_type_index]++;
           stats.bytes_used_buffers[buffer_type_index] += buffer->getNumBytes();
         } break;
-        case ResourceType::kImageView:
-          stats.num_image_views++;
-        case ResourceType::kImageSampler:
-          stats.num_image_samplers++;
         case ResourceType::kPipeline:
           stats.num_pipelines++;
       }

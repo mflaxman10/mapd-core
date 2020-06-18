@@ -25,6 +25,8 @@ class VulkanTexture2dArray : public Texture2dArray {
   ResourceHandle getResourceHandle() const final {
     return reinterpret_cast<ResourceHandle>(vk_image_);
   }
+  VkImageView getImageView() const { return vk_image_view_; }
+  VkSampler getSampler() const { return vk_sampler_; }
 
   uint32_t getWidth() const { return width_; }
   uint32_t getHeight() const { return height_; }
@@ -76,6 +78,9 @@ class VulkanTexture2dArray : public Texture2dArray {
   void rebuild(uint32_t width, uint32_t height, uint32_t depth);
 
   VkImage vk_image_;
+  VkImageView vk_image_view_;
+  VkSampler vk_sampler_;
+
   VkDeviceMemory vk_device_memory_;
   VkMemoryRequirements vk_memory_requirements_;
 };

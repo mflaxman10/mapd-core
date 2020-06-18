@@ -2,6 +2,7 @@
 
 #include <vulkan/vulkan.h>
 
+#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Resources/Resource.h"
 #include "GfxDriver/ShaderCompiler/ShaderRedecorator.h"
@@ -27,6 +28,7 @@ class VulkanShaderModule : public Resource {
   void cleanupResourceBase() final;
   void makeEmpty() final;
 
+  friend class ::gfx::VulkanMaterial;
   friend class ::gfx::VulkanResourceManager;
 };
 

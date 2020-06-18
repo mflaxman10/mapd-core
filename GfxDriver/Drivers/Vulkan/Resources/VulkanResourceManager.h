@@ -42,20 +42,6 @@ class VulkanResourceManager : public ResourceManager {
       uint32_t num_samples = 1,
       TextureSamplerState sampler_state = TextureSamplerState()) final;
 
-  resource_ptr<ImageView> createImageView(std::string_view resource_tracking_string,
-                                          const Texture2d& image,
-                                          ImageAspect image_aspect) final;
-
-  resource_ptr<ImageView> createImageView(std::string_view resource_tracking_string,
-                                          const Texture2dArray& image_array,
-                                          ImageAspect image_aspect) final;
-
-  resource_ptr<ImageSampler> createImageSampler(std::string_view resource_tracking_string,
-                                                const Texture2d& image) final;
-
-  resource_ptr<ImageSampler> createImageSampler(std::string_view resource_tracking_string,
-                                                const Texture2dArray& image_array) final;
-
   resource_ptr<Framebuffer> createFramebuffer(std::string_view resource_tracking_string,
                                               AttachmentManager& attachment_mgr,
                                               uint32_t width,

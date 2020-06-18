@@ -4,6 +4,7 @@
 #include <set>
 
 #ifdef HAVE_VULKAN
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 #endif
@@ -283,29 +284,24 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrBufferWrapperTest) {
 // Test create / destroy of Texture2d and Texture2dArray with all required formats. Should
 // be expanded in the future for more API coverage (SamplerState etc)
 TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
-  static constexpr std::array<std::pair<PixelFormat, ImageAspect>,
-                              static_cast<size_t>(PixelFormat::kCOUNT)>
-      pixel_formats_and_aspects{
-          {{PixelFormat::kR8, ImageAspect::kColor},
-           {PixelFormat::kRG8, ImageAspect::kColor},
-           {PixelFormat::kRGB8, ImageAspect::kColor},
-           {PixelFormat::kRGBA8, ImageAspect::kColor},
-           {PixelFormat::kR32UI, ImageAspect::kColor},
-           {PixelFormat::kR32I, ImageAspect::kColor},
-           {PixelFormat::kDepth24, ImageAspect::kDepth},
-           {PixelFormat::kDepth32F, ImageAspect::kDepth},
-           {PixelFormat::kDepth24Stencil8, ImageAspect::kDepthStencil},
-           {PixelFormat::kDepth32FStencil8, ImageAspect::kDepthStencil}}};
+  static constexpr std::array<PixelFormat, static_cast<size_t>(PixelFormat::kCOUNT)>
+      pixel_formats{{PixelFormat::kR8,
+                     PixelFormat::kRG8,
+                     PixelFormat::kRGB8,
+                     PixelFormat::kRGBA8,
+                     PixelFormat::kR32UI,
+                     PixelFormat::kR32I,
+                     PixelFormat::kDepth24,
+                     PixelFormat::kDepth32F,
+                     PixelFormat::kDepth24Stencil8,
+                     PixelFormat::kDepth32FStencil8}};
   constexpr uint32_t width = 512;
   constexpr uint32_t height = 386;  // test non-power of 2
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
     auto initial_resource_stats = resource_mgr.getStats();
-    for (auto const& pixel_format_and_aspect : pixel_formats_and_aspects) {
-      auto const& pixel_format = pixel_format_and_aspect.first;
-      auto const& image_aspect = pixel_format_and_aspect.second;
-
+    for (auto const& pixel_format : pixel_formats) {
       // some APIs don't support some formats
       if (!device->isPixelFormatSupported(pixel_format)) {
         LOG(WARNING) << "Skipping unsupported PixelFormat::k" << to_string(pixel_format);
@@ -323,31 +319,6 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
         EXPECT_EQ(texture->getPixelFormat(), pixel_format);
         EXPECT_EQ(texture->getWidth(), width);
         EXPECT_EQ(texture->getHeight(), height);
-
-        // ImageView for Texture2d
-        {
-          resource_ptr<ImageView> image_view;
-          std::string tracking_string("CanCreateImageViewTest_" +
-                                      to_string(pixel_format));
-          EXPECT_NO_THROW(image_view = resource_mgr.createImageView(
-                              tracking_string, *texture, image_aspect));
-          ASSERT_NE(nullptr, image_view);
-          EXPECT_NO_THROW(resource_mgr.destroyImageView(std::move(image_view)));
-          EXPECT_EQ(nullptr, image_view);
-        }
-
-        // Sampler for Texture2d
-        {
-          resource_ptr<ImageSampler> image_sampler;
-          std::string tracking_string("CanCreateImageSamplerTest_" +
-                                      to_string(pixel_format));
-          EXPECT_NO_THROW(image_sampler =
-                              resource_mgr.createImageSampler(tracking_string, *texture));
-          ASSERT_NE(nullptr, image_sampler);
-          EXPECT_NO_THROW(resource_mgr.destroyImageSampler(std::move(image_sampler)));
-          EXPECT_EQ(nullptr, image_sampler);
-        }
-
         EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(texture)));
         EXPECT_EQ(nullptr, texture);
       }
@@ -366,31 +337,6 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
         EXPECT_EQ(texture_array->getWidth(), width);
         EXPECT_EQ(texture_array->getHeight(), height);
         EXPECT_EQ(texture_array->getDepth(), array_depth);
-
-        // ImageView for Texture2dArray
-        {
-          resource_ptr<ImageView> image_view;
-          std::string tracking_string("CanCreateImageViewArrayTest_" +
-                                      to_string(pixel_format));
-          EXPECT_NO_THROW(image_view = resource_mgr.createImageView(
-                              tracking_string, *texture_array, image_aspect));
-          ASSERT_NE(nullptr, image_view);
-          EXPECT_NO_THROW(resource_mgr.destroyImageView(std::move(image_view)));
-          EXPECT_EQ(nullptr, image_view);
-        }
-
-        // Sampler for Texture2dArray
-        {
-          resource_ptr<ImageSampler> image_sampler;
-          std::string tracking_string("CanCreateImageSamplerArrayTest_" +
-                                      to_string(pixel_format));
-          EXPECT_NO_THROW(image_sampler = resource_mgr.createImageSampler(
-                              tracking_string, *texture_array));
-          ASSERT_NE(nullptr, image_sampler);
-          EXPECT_NO_THROW(resource_mgr.destroyImageSampler(std::move(image_sampler)));
-          EXPECT_EQ(nullptr, image_sampler);
-        }
-
         EXPECT_NO_THROW(resource_mgr.destroyTexture2dArray(std::move(texture_array)));
         EXPECT_EQ(nullptr, texture_array);
       }
@@ -428,11 +374,11 @@ INSTANTIATE_TEST_SUITE_P(CreateBuffers,
                          ::testing::Values(32, 128, 512, 1024));
 
 /*
- * Shader (change declaration to a typed DC test once vulkan is supportable)
+ * GL Shader
  */
-using ShaderTest =
+using GLShaderTest =
     DeviceContextTest<::testing::Test, GL::OpenGLDriver, QueryRendererShaderLibrary>;
-TEST_F(ShaderTest, CanCreateShaderWithBuilders) {
+TEST_F(GLShaderTest, CanCreateShaderWithBuildersGL) {
   auto builders = this->gfx_context_->getShaderManager().createBuilderVector(
       {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SMAASeparateMultiSample.frag"}});
   auto caches = this->gfx_context_->getShaderManager().createCacheVector(builders);
@@ -454,6 +400,43 @@ TEST_F(ShaderTest, CanCreateShaderWithBuilders) {
   }
 }
 
+/*
+ * Vulkan Shader
+ */
+#ifdef HAVE_VULKAN
+using VulkanShaderTest =
+    DeviceContextTest<::testing::Test, VulkanDriver, QueryRendererShaderLibrary>;
+TEST_F(VulkanShaderTest, CanCreateShaderWithBuildersVulkan) {
+  auto builders = this->gfx_context_->getShaderManager().createBuilderVector(
+      {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SMAASeparateMultiSample.frag"}});
+  auto caches = this->gfx_context_->getShaderManager().createCacheVector(builders);
+  for (auto& device : this->device_contexts_) {
+    DeviceContext::ContextGuard ctx_guard(device.get(), false);
+    EXPECT_TRUE(device->getLimits().areValid());
+    auto& vk_resource_mgr =
+        static_cast<VulkanResourceManager&>(device->getResourceManager());
+    auto initial_resource_stats = vk_resource_mgr.getStats();
+    resource_ptr<VulkanShaderModule> shader_module_vert, shader_module_frag;
+    EXPECT_NO_THROW(shader_module_vert = vk_resource_mgr.createShaderModule(
+                        "Test Vert ShaderModule", caches[0]));
+    EXPECT_NO_THROW(shader_module_frag = vk_resource_mgr.createShaderModule(
+                        "Test Frag ShaderModule", caches[1]));
+    ASSERT_NE(shader_module_vert, nullptr);
+    ASSERT_NE(shader_module_frag, nullptr);
+    EXPECT_EQ(vk_resource_mgr.getStats().num_shader_modules,
+              initial_resource_stats.num_shader_modules + 2);
+    vk_resource_mgr.destroyShaderModule(std::move(shader_module_vert));
+    vk_resource_mgr.destroyShaderModule(std::move(shader_module_frag));
+    EXPECT_EQ(shader_module_vert, nullptr);
+    EXPECT_EQ(shader_module_frag, nullptr);
+    EXPECT_EQ(vk_resource_mgr.getStats(), initial_resource_stats);
+  }
+}
+#endif
+
+/*
+ * Framebuffer
+ */
 using FramebufferTest = DeviceContextTest<::testing::Test, GL::OpenGLDriver>;
 TEST_F(FramebufferTest, CanCreateFramebuffer) {
   constexpr uint32_t size = 256;

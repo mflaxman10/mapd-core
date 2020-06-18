@@ -22,6 +22,8 @@ class VulkanTexture2d : public Texture2d {
   ResourceHandle getResourceHandle() const final {
     return reinterpret_cast<ResourceHandle>(vk_image_);
   }
+  VkImageView getImageView() const { return vk_image_view_; }
+  VkSampler getSampler() const { return vk_sampler_; }
 
   void clear(const PixelFormat pixelFormat, const void* pixel_data = nullptr) final;
   void clearRegion(const uint32_t start_x,
@@ -58,6 +60,9 @@ class VulkanTexture2d : public Texture2d {
   void makeEmpty() final;
 
   VkImage vk_image_;
+  VkImageView vk_image_view_;
+  VkSampler vk_sampler_;
+
   VkDeviceMemory vk_device_memory_;
   VkMemoryRequirements vk_memory_requirements_;
 };

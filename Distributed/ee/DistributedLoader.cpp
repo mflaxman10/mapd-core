@@ -48,7 +48,7 @@ int32_t DistributedLoader::getTableEpoch() {
 }
 
 bool DistributedLoader::load(
-    const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
+    const std::vector<std::unique_ptr<import_export::TypedImportBuffer>>& import_buffers,
     const size_t row_count) {
   bool ret = loadDistImpl(import_buffers, row_count);
   checkpoint();
@@ -56,13 +56,13 @@ bool DistributedLoader::load(
 }
 
 bool DistributedLoader::loadNoCheckpoint(
-    const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
+    const std::vector<std::unique_ptr<import_export::TypedImportBuffer>>& import_buffers,
     const size_t row_count) {
   return loadDistImpl(import_buffers, row_count);
 }
 
 bool DistributedLoader::loadDistImpl(
-    const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
+    const std::vector<std::unique_ptr<import_export::TypedImportBuffer>>& import_buffers,
     const size_t row_count) {
   if (table_desc_->nShards) {
     std::vector<OneShardBuffers> all_shard_import_buffers;
@@ -96,7 +96,7 @@ bool DistributedLoader::loadDistImpl(
 }
 
 bool DistributedLoader::loadToShard(
-    const std::vector<std::unique_ptr<Importer_NS::TypedImportBuffer>>& import_buffers,
+    const std::vector<std::unique_ptr<import_export::TypedImportBuffer>>& import_buffers,
     const size_t row_count,
     const size_t shard_idx) {
   const auto shard_tables = catalog_.getPhysicalTablesDescriptors(table_desc_);

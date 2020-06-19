@@ -212,8 +212,8 @@ void DistributedQueryRunner::runImport(Parser::CopyTableStmt* import_stmt) {
   auto importer = [this](const Catalog_Namespace::Catalog& cat,
                          const TableDescriptor* td,
                          const std::string& file_path,
-                         const Importer_NS::CopyParams& copy_params) {
-    return std::make_unique<Importer_NS::Importer>(
+                         const import_export::CopyParams& copy_params) {
+    return std::make_unique<import_export::Importer>(
         new DistributedLoader(*session_info_, td, leaf_aggregator_.get()),
         file_path,
         copy_params);
@@ -222,7 +222,7 @@ void DistributedQueryRunner::runImport(Parser::CopyTableStmt* import_stmt) {
   return;
 }
 
-std::unique_ptr<Importer_NS::Loader> DistributedQueryRunner::getLoader(
+std::unique_ptr<import_export::Loader> DistributedQueryRunner::getLoader(
     const TableDescriptor* td) const {
   CHECK(session_info_);
   CHECK(leaf_aggregator_);

@@ -40,7 +40,7 @@ class DistributedQueryRunner : public QueryRunner {
                                  const bool allow_loop_joins,
                                  const bool just_explain = false) override;
   void runImport(Parser::CopyTableStmt* import_stmt) override;
-  std::unique_ptr<Importer_NS::Loader> getLoader(
+  std::unique_ptr<import_export::Loader> getLoader(
       const TableDescriptor* td) const override;
 
   LeafAggregator* getLeafAggregator() const { return leaf_aggregator_.get(); }

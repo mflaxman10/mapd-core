@@ -79,6 +79,7 @@ class VulkanDeviceContext : public DeviceContext {
 
  private:
   void createResourceManager(const ShaderManager& shader_mgr) final;
+  void createCommandList() final;
 
   const DeviceId gpu_id_;
   const VulkanPhysicalDevice& physical_device_;

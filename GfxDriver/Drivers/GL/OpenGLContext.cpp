@@ -9,6 +9,7 @@
 #include "GfxDriver/Colors/ColorRGBA.h"
 #include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/Drivers/GL/CheckGLError.h"
+#include "GfxDriver/Drivers/GL/Commands/GLCommandExecutor.h"
 #include "GfxDriver/Drivers/GL/GLProfiler.h"
 #include "GfxDriver/Drivers/GL/GLResourceManager.h"
 #include "GfxDriver/Drivers/GL/Pipeline/GLMaterial.h"
@@ -32,7 +33,7 @@ OpenGLContext* OpenGLContext::getGLFromDevice(const DeviceContext& device_contex
 }
 
 OpenGLContext::OpenGLContext(const BaseDriver& driver)
-    : DeviceContext(driver), bind_state_(), current_material_(nullptr) {}
+    : DeviceContext(driver), bind_state_{}, current_material_{nullptr} {}
 
 OpenGLContext::~OpenGLContext() {}
 
@@ -296,6 +297,11 @@ void OpenGLContext::drawFullscreenQuad() {
 
 void OpenGLContext::createResourceManager(const ShaderManager& shader_mgr) {
   gl_resource_mgr_ = std::make_unique<GLResourceManager>(*this, shader_mgr);
+}
+
+void OpenGLContext::createCommandList() {
+  command_executor_ = std::make_unique<GLCommandExecutor>(*this);
+  command_list_ = std::make_unique<CommandList>(*command_executor_);
 }
 
 void OpenGLContext::cleanupResources() {

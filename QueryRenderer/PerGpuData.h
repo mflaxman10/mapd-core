@@ -6,6 +6,7 @@
 #include <boost/multi_index/tag.hpp>
 #include <boost/multi_index_container.hpp>
 
+#include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Types.h"
@@ -78,6 +79,7 @@ class RootPerGpuData : private boost::noncopyable {
   GpuId getGpuId() const;
   const gfx::DeviceContext& getDeviceContext() const;
   gfx::ResourceManager& getResourceManager() const;
+  gfx::CommandList& getCommandList() const;
 
   void prepareRenderTargets(uint32_t width, uint32_t height);
 

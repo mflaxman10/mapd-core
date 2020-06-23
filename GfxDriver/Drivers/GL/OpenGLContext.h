@@ -34,8 +34,6 @@ class OpenGLContext : public DeviceContext {
   //
   ResourceManager& getResourceManager() const override;
 
-  // Capabilities
-
   // we only ever clear to zero (either all, or depth only, or stencil only)
   void clearAttachmentsToZero() const final;
   void clearDepthAttachmentToZero() const final;
@@ -115,6 +113,7 @@ class OpenGLContext : public DeviceContext {
   struct TypeToGLGetSelector {};
 
   void createResourceManager(const ShaderManager& shader_mgr) final;
+  void createCommandList() final;
 
   GLBindState bind_state_;
   const Material* current_material_;

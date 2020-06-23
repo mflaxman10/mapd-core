@@ -22,7 +22,7 @@ void AccumExtentsPipelines::destroyPipelines(gfx::ResourceManager& resource_mgr)
   }
 }
 
-RootPerGpuData::RootPerGpuData(GfxDriver::DeviceContextUqPtr&& deviceContext)
+RootPerGpuData::RootPerGpuData(gfx::DeviceContextUqPtr&& deviceContext)
     : deviceContextPtr(std::move(deviceContext)) {}
 
 RootPerGpuData::~RootPerGpuData() {
@@ -31,26 +31,29 @@ RootPerGpuData::~RootPerGpuData() {
 
   // TODO(scb): explictly null shared pointers so we can
   // bind and lock the context during shutdown
-  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContextPtr.get(), false);
+  gfx::DeviceContext::ContextGuard ctx_guard(deviceContextPtr.get(), false);
 }
 
 GpuId RootPerGpuData::getGpuId() const {
   return getDeviceContext().getGpuId();
 }
 
-const ::GfxDriver::DeviceContext& RootPerGpuData::getDeviceContext() const {
+const gfx::DeviceContext& RootPerGpuData::getDeviceContext() const {
   CHECK(deviceContextPtr);
   return *deviceContextPtr;
 }
 
-::GfxDriver::ResourceManager& RootPerGpuData::getResourceManager() const {
-  return ::GfxDriver::GL::OpenGLContext::getGLFromDevice(*deviceContextPtr)
-      ->getResourceManager();
+gfx::ResourceManager& RootPerGpuData::getResourceManager() const {
+  return deviceContextPtr->getResourceManager();
+}
+
+gfx::CommandList& RootPerGpuData::getCommandList() const {
+  return deviceContextPtr->getCommandList();
 }
 
 void RootPerGpuData::prepareRenderTargets(uint32_t width, uint32_t height) {
   RENDER_LOG_SCOPE_P(getGpuId());
-  GfxDriver::DeviceContext::ContextGuard ctx_guard(deviceContextPtr.get(), true);
+  gfx::DeviceContext::ContextGuard ctx_guard(deviceContextPtr.get(), true);
   CHECK(msFramebufferPtr);
   msFramebufferPtr->resize(width, height);
 
@@ -192,7 +195,7 @@ void RootPerGpuData::releaseLineAndPolyBuffers() {
 }
 
 void RootPerGpuData::_clearResources() {
-  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
+  gfx::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
 
   _tmpLineBufferWkPtrMap.clear();
   _tmpPolyBufferWkPtrMap.clear();
@@ -220,11 +223,11 @@ GpuId BasePerGpuData::getGpuId() const {
   return rootPerGpuData.getGpuId();
 }
 
-const ::GfxDriver::DeviceContext& BasePerGpuData::getDeviceContext() const {
+const gfx::DeviceContext& BasePerGpuData::getDeviceContext() const {
   return rootPerGpuData.getDeviceContext();
 }
 
-::GfxDriver::ResourceManager& BasePerGpuData::getResourceManager() const {
+gfx::ResourceManager& BasePerGpuData::getResourceManager() const {
   return rootPerGpuData.getResourceManager();
 }
 

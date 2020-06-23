@@ -116,4 +116,6 @@ void VulkanDeviceContext::createResourceManager(const ShaderManager& shader_mgr)
   resource_manager_ = std::make_unique<VulkanResourceManager>(*this, shader_mgr);
 }
 
+void VulkanDeviceContext::createCommandList() {}
+
 }  // namespace gfx

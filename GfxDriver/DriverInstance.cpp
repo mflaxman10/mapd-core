@@ -85,6 +85,7 @@ DeviceContextUqPtr DriverInstance::createDeviceContext(const omnisci::UUID& uuid
                         ": " + to_string(uuid));
 
   device_context->createResourceManager(gfx_context_.getShaderManager());
+  device_context->createCommandList();
 
   return device_context;
 }

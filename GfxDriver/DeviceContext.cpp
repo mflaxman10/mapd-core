@@ -44,7 +44,14 @@ void DeviceContext::ContextGuard::activate(const DeviceContext* deviceCtx) {
 
 DeviceContext::DeviceContext(const BaseDriver& driver) : driver_(driver) {}
 
-DeviceContext::~DeviceContext() {}
+DeviceContext::~DeviceContext() {
+  command_list_ = nullptr;
+}
+
+CommandList& DeviceContext::getCommandList() const {
+  CHECK(command_list_);
+  return *command_list_;
+}
 
 DeviceContext* DeviceContext::getCurrentThreadDevice() {
   std::lock_guard<std::mutex> thread_lock(device_context_mutex_);

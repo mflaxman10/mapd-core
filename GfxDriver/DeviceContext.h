@@ -14,6 +14,9 @@
 #include "GfxDriver/Types.h"
 #include "Shared/uuid.h"
 
+#include "GfxDriver/Commands/CommandExecutor.h"
+#include "GfxDriver/Commands/CommandList.h"
+
 namespace gfx {
 
 class DeviceContext : boost::noncopyable {
@@ -69,8 +72,14 @@ class DeviceContext : boost::noncopyable {
   virtual void clearDepthAttachmentToZero() const = 0;
   virtual void clearStencilAttachmentToZero() const = 0;
 
+  // Command support
+  // TODO: move to a command context?
+  CommandList& getCommandList() const;
+
  protected:
   const BaseDriver& driver_;
+  CommandExecutorUqPtr command_executor_;
+  CommandListUqPtr command_list_;
 
   void makeActiveOnCurrentThread();
 
@@ -81,6 +90,7 @@ class DeviceContext : boost::noncopyable {
   static std::mutex device_context_mutex_;
 
   virtual void createResourceManager(const ShaderManager& shader_mgr) = 0;
+  virtual void createCommandList() = 0;
 
   friend class BaseDriver;
   friend class DriverInstance;

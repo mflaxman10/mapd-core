@@ -52,6 +52,11 @@ void defaultDebugCallback(gl::GLenum source,
                           const gl::GLchar* message,
                           const void* userParam);
 
+struct GLScopeDisableExceptions {
+  GLScopeDisableExceptions();
+  ~GLScopeDisableExceptions();
+};
+
 }  // namespace GL
 
 }  // namespace gfx

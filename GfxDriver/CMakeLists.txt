@@ -40,6 +40,11 @@ list(APPEND GFXDRIVER_SOURCES
   Pipeline/BufferLayoutManager.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
+  Commands/MemoryArena.cpp
+  Commands/CommandList.cpp
+  Commands/CommandImpls.cpp)
+
+list(APPEND GFXDRIVER_SOURCES
   Colors/BaseColor4f.cpp
   Colors/ColorRGBA.cpp
   Colors/ColorHSL.cpp
@@ -119,6 +124,9 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
 
   list(APPEND GFXDRIVER_SOURCES
     Drivers/GL/State/GLBindState.cpp)
+
+  list(APPEND GFXDRIVER_SOURCES
+    Drivers/GL/Commands/GLCommandExecutor.cpp)
 
   list(APPEND GFXDRIVER_SOURCES
     Drivers/GL/Pipeline/GLPrimitiveAssembly.cpp

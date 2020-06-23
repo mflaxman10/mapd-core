@@ -9,6 +9,8 @@ using namespace gl;
 namespace gfx {
 namespace GL {
 
+thread_local bool g_enable_exceptions = true;
+
 std::string getGLErrorStr(const GLenum err) {
   if (err != GL_NO_ERROR) {
     switch (err) {
@@ -47,16 +49,29 @@ std::string getGLErrorStr() {
   return getGLErrorStr(glGetError());
 }
 
+GLScopeDisableExceptions::GLScopeDisableExceptions() {
+  g_enable_exceptions = false;
+}
+
+GLScopeDisableExceptions::~GLScopeDisableExceptions() {
+  g_enable_exceptions = true;
+}
+
 void checkGLError(std::string_view cmd, std::string_view file, int line) {
   const GLenum err = glGetError();
   if (err != GL_NO_ERROR) {
     std::string errStr = getGLErrorStr(err);
-    if (err != GL_OUT_OF_MEMORY) {
-      THROW_RUNTIME_EX(std::string(cmd) + ": Error " + errStr + " - " +
-                       std::string(file) + ":" + std::to_string(line));
+    if (g_enable_exceptions) {
+      if (err != GL_OUT_OF_MEMORY) {
+        THROW_RUNTIME_EX(std::string(cmd) + ": Error " + errStr + " - " +
+                         std::string(file) + ":" + std::to_string(line));
+      } else {
+        LOG(ERROR) << errStr << " OpenGL error - " << cmd << ": " << file << ":" << line;
+        throw ::gfx::OutOfGpuMemoryError(errStr + " OpenGL error");
+      }
     } else {
-      LOG(ERROR) << errStr << " OpenGL error - " << cmd << ": " << file << ":" << line;
-      throw ::gfx::OutOfGpuMemoryError(errStr + " OpenGL error");
+      LOG(WARNING) << errStr << " OpenGL error with exceptions disabled - " << cmd << ": "
+                   << file << ":" << line;
     }
   }
 }
@@ -76,10 +91,13 @@ void checkGLMemError(const char* file, int line) {
       errorsLogged = true;
     }
   }
-
-  if (err == GL_OUT_OF_MEMORY) {
-    LOG(ERROR) << "GL_OUT_OF_MEMORY OpenGL error - " << file << ":" << line;
-    throw ::gfx::OutOfGpuMemoryError("GL_OUT_OF_MEMORY OpenGL error");
+  if (g_enable_exceptions) {
+    if (err == GL_OUT_OF_MEMORY) {
+      LOG(ERROR) << "GL_OUT_OF_MEMORY OpenGL error - " << file << ":" << line;
+      throw ::gfx::OutOfGpuMemoryError("GL_OUT_OF_MEMORY OpenGL error");
+    }
+  } else {
+    LOG(WARNING) << "GLMemError with exceptions disabled - " << file << ":" << line;
   }
 }
 

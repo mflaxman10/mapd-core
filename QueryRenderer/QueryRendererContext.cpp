@@ -98,11 +98,6 @@ void QueryRendererContext::updateConfigGpuResources() {
   for (auto& mark : mark_configs_) {
     mark->_initGpuResources(*this, false);
   }
-
-  // Ensure we have PBOs for the current GPU
-  // TODO(scb): change this to take the set as a parameter as part of cleaning
-  // up [BE-3833]
-  hit_test_buffers_->validatePbo();
 }
 
 void QueryRendererContext::postJSONUpdate() {

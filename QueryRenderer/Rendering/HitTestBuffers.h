@@ -28,9 +28,8 @@ class HitTestBuffers {
   HitInfo getIdAt(uint32_t x, uint32_t y, uint32_t pixelRadius);
 
   // PBO management
-  void createPbo(const std::set<GpuId>& usedGpus, int width = -1, int height = -1);
+  void createPbo(const GpuId final_render_gpu_id, int width = -1, int height = -1);
   void releasePbo();
-  void validatePbo();
 
   // Cpu buffers
   inline void setCpuCacheDirty() { id_pixels_dirty_ = true; }

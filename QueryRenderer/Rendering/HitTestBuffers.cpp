@@ -206,11 +206,21 @@ void HitTestBuffers::updateFromFramebuffer(QueryFramebuffer& fbo) {
   id_pixels_dirty_ = true;
 }
 
-void HitTestBuffers::createPbo(const std::set<GpuId>& usedGpus, int width, int height) {
-  if (!usedGpus.empty() && (!pbo_1a_ || !pbo_1b_ || !pbo_2_)) {
-    auto gpu_id = usedGpus.size() == 1 ? *usedGpus.begin()
-                                       : ctx_.getGlobalContext().getCompositorGpuId();
-    auto& gpu_data = ctx_.getGlobalContext().getGpuData(gpu_id);
+/*
+ * Creates pbos for a specific gpu id. The gpu id should refer to the gpu which is
+ * doing the final color render pass and SMAA. If a composite is being performed, this
+ * should be the compositor gpu. If a composite is unnecessary, then this is the gpuid of
+ * the one-off render. If pbos exist that do not match the final_render_gpu_id argument,
+ * then those pbos are released back to the pool and new ones grabbed from the pool of the
+ * gpu id argument.
+ */
+void HitTestBuffers::createPbo(const GpuId final_render_gpu_id, int width, int height) {
+  if (pbo_gpu_ != final_render_gpu_id) {
+    releasePbo();
+  }
+
+  if (!pbo_1a_ || !pbo_1b_ || !pbo_2_) {
+    auto& gpu_data = ctx_.getGlobalContext().getGpuData(final_render_gpu_id);
 
     DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
 
@@ -230,7 +240,7 @@ void HitTestBuffers::createPbo(const std::set<GpuId>& usedGpus, int width, int h
 void HitTestBuffers::releasePbo() {
   if (pbo_1a_ || pbo_1b_ || pbo_2_) {
     auto& gpu_data = ctx_.getGlobalContext().getGpuData(pbo_gpu_);
-    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
+    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
 
     if (pbo_1a_) {
       pbo_1a_ = nullptr;
@@ -248,25 +258,6 @@ void HitTestBuffers::releasePbo() {
     }
 
     pbo_gpu_ = GfxDriver::NullDeviceId;
-  }
-}
-
-void HitTestBuffers::validatePbo() {
-  if (pbo_1a_ || pbo_1b_ || pbo_2_) {
-    CHECK_NE(pbo_gpu_, GfxDriver::NullDeviceId);
-    auto gpu_ids = ctx_.getUsedGpus();
-
-    bool is_valid = (gpu_ids.size() && (pbo_gpu_ == *gpu_ids.begin()));
-    if (is_valid && gpu_ids.size() > 1) {
-      auto const& global_context = ctx_.getGlobalContext();
-      if (global_context.getCompositorGpuId() != pbo_gpu_) {
-        is_valid = false;
-      }
-    }
-
-    if (!is_valid) {
-      releasePbo();
-    }
   }
 }
 

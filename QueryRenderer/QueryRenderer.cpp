@@ -168,9 +168,6 @@ void QueryRenderer::render(QueryRendererContext& ctx,
     ctx.updateSceneGraph();
 
     global_context_.prepareRenderTargets(ctx, usedGpus);
-    if (ctx.doHitTest()) {
-      ctx.hit_test_buffers_->createPbo(usedGpus);
-    }
 
     int num_gpus_to_render = usedGpus.size();
     auto is_multisampled = global_context_.getNumSamples() > 1;
@@ -178,13 +175,17 @@ void QueryRenderer::render(QueryRendererContext& ctx,
     if (num_gpus_to_render) {
       if (num_gpus_to_render == 1) {
         // Single gpu, no compositor
-        auto& gpu_data = global_context_.getGpuData(*usedGpus.begin());
+        const auto gpu_id = *usedGpus.begin();
+        auto& gpu_data = global_context_.getGpuData(gpu_id);
         auto const& device_context = gpu_data.getDeviceContext();
         auto render_fbo = gpu_data.getRenderFramebuffer();
+        if (ctx.doHitTest()) {
+          ctx.hit_test_buffers_->createPbo(gpu_id);
+        }
         CHECK(render_fbo);
         QueryRenderer::renderPasses(
             ctx,
-            {gpu_data.getGpuId()},
+            {gpu_id},
             nullptr,
             [&device_context, render_fbo, &ctx](const std::set<GpuId>&,
                                                 const std::set<GpuId>&,
@@ -203,8 +204,11 @@ void QueryRenderer::render(QueryRendererContext& ctx,
                                                                        : *render_fbo);
         }
       } else {
-        auto& comp_gpu_data =
-            global_context_.getGpuData(global_context_.getCompositorGpuId());
+        const auto compositor_gpu_id = global_context_.getCompositorGpuId();
+        auto& comp_gpu_data = global_context_.getGpuData(compositor_gpu_id);
+        if (ctx.doHitTest()) {
+          ctx.hit_test_buffers_->createPbo(compositor_gpu_id);
+        }
         auto compositor = global_context_.getMultiGpuCompositor();
         compositor->render(ctx, usedGpus);
         auto& comp_fbo = compositor->getFramebuffer();
@@ -498,9 +502,16 @@ RawRenderData QueryRenderer::renderRawData(QueryRendererContext& ctx) const {
 
     global_context_.prepareRenderTargets(ctx, used_gpus);
 
-    if (ctx.doHitTest()) {
-      ctx.hit_test_buffers_->createPbo(used_gpus);
-    }
+    // if this method is called from the aggregator, that means a distributed composite
+    // will eventually be executed (see logic in the render callback lambda at the head of
+    // LeafAggregator::render() -
+    // https://github.com/omnisci/omniscidb-internal/blob/v5.3.0/Distributed/ee/LeafAggregator.cpp#L826),
+    // so there's no need to do do asynchronous transfers of id buffers here.
+    // TODO(croot): this is a bit ugly as it's removed from the the control logic in
+    // LeafAggregator::render. There may be a better way to control this. One such way is
+    // an execution policy for this method, which to start could be a simple bool
+    // argument.
+    const auto use_pbos = ctx.doHitTest() && !ctx.isAggregatorRender();
 
     RawRenderData raw_data_rtn(width, height);
 
@@ -521,6 +532,10 @@ RawRenderData QueryRenderer::renderRawData(QueryRendererContext& ctx) const {
         // default to this unless changed
         final_id_fbo = render_fbo;
 
+        if (use_pbos) {
+          ctx.hit_test_buffers_->createPbo(gpu_id);
+        }
+
         QueryRenderer::renderPasses(ctx,
                                     {gpu_id},
                                     nullptr,  // no gpu callback
@@ -534,8 +549,13 @@ RawRenderData QueryRenderer::renderRawData(QueryRendererContext& ctx) const {
         // multi-gpu, need to composite
         // Pass everything to the compositor, which will handle the call
         // to renderPasses
-        auto& comp_gpu_data =
-            global_context_.getGpuData(global_context_.getCompositorGpuId());
+        auto compositor_gpu_id = global_context_.getCompositorGpuId();
+        auto& comp_gpu_data = global_context_.getGpuData(compositor_gpu_id);
+
+        if (use_pbos) {
+          ctx.hit_test_buffers_->createPbo(compositor_gpu_id);
+        }
+
         auto compositor = global_context_.getMultiGpuCompositor();
         CHECK(compositor);
 
@@ -558,7 +578,7 @@ RawRenderData QueryRenderer::renderRawData(QueryRendererContext& ctx) const {
         CHECK(final_id_fbo->getNumSamples() == 1);
       }
 
-      if (final_id_fbo && ctx.doHitTest()) {
+      if (final_id_fbo && use_pbos) {
         ctx.hit_test_buffers_->updateFromFramebuffer(*final_id_fbo);
       }
 

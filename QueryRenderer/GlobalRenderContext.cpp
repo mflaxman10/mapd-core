@@ -381,9 +381,9 @@ DistributedRenderBufferCompositor* GlobalRenderContext::getDistributedCompositor
       "Cannot get a distributed render compositor. There are no devices initialized.");
 
   if (!distributed_compositor_ && ctx.isAggregatorRender()) {
-    // TODO(scb): shouldn't this be in_order to ensure it's the start gpu?
-    auto gpu_data_itr = gpu_data_map_.begin();
-    auto fbo = (*gpu_data_itr)->getRenderFramebuffer();
+    auto gpu_id_to_use = multi_gpu_compositor_ ? getCompositorGpuId() : getStartGpuId();
+    auto* fbo = getGpuData(gpu_id_to_use).getRenderFramebuffer();
+    CHECK(fbo);
     CHECK(fbo->getNumSamples() == 4);  // until [BE-3318] is done
     distributed_compositor_ = std::make_unique<DistributedRenderBufferCompositor>(*fbo);
     CHECK(distributed_compositor_);

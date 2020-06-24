@@ -133,18 +133,6 @@ void RenderSessionMgr::addRenderSession(
 
   renderer_map_.emplace(render_session, std::move(context));
 }
-void RenderSessionMgr::removeRenderSession(const RenderSession& render_session) {
-  auto itr = renderer_map_.find(render_session);
-
-  if (itr == renderer_map_.end()) {
-    return;
-  }
-  renderer_map_.erase(itr);
-
-  if (itr == active_session_itr_) {
-    clearActiveRenderSession();
-  }
-}
 
 void RenderSessionMgr::removeSessionId(const SessionId& session_id) {
   auto& session_id_map = renderer_map_.get<SessionIdTag>();
@@ -171,6 +159,13 @@ void RenderSessionMgr::clearActiveRenderSession() {
   if (active_session_itr_ != renderer_map_.end()) {
     active_session_itr_ = renderer_map_.end();
     LOG(INFO) << "Active render session UNSET";
+  }
+}
+
+void RenderSessionMgr::iterateRenderSessions(
+    std::function<void(const RenderSessionInfo&)> callback) {
+  for (auto& session : renderer_map_) {
+    callback(session);
   }
 }
 

@@ -342,6 +342,11 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
   }
 }
 
+void GlobalRenderContext::resetRenderTargetSize() {
+  render_target_width_ = 0u;
+  render_target_height_ = 0u;
+}
+
 void GlobalRenderContext::clearGpuMemory() {
   RENDER_LOG_SCOPE();
   // to force proper teardown, we need to clear out the distributed compositor first

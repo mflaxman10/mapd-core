@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <functional>
 #include <memory>
 
 #include <boost/multi_index/hashed_index.hpp>
@@ -13,7 +14,6 @@
 #include "QueryRenderer/Types.h"
 
 namespace QueryRenderer {
-
 class RenderSessionMgr {
  public:
   struct RenderSessionInfo {
@@ -38,12 +38,12 @@ class RenderSessionMgr {
   const RenderSessionInfo* setActiveRenderSession(
       const RenderSession& render_session) const;
   void updateActiveLastRenderTime() const;
+  void iterateRenderSessions(std::function<void(const RenderSessionInfo&)> callback);
 
   bool hasSessionId(const SessionId& session_id) const;
   bool hasRenderSession(const RenderSession& render_session) const;
   void addRenderSession(std::shared_ptr<const RenderSession> render_session,
                         QueryRendererContextUqPtr context);
-  void removeRenderSession(const RenderSession& render_session);
   void removeSessionId(const SessionId& session_id);
 
   void clear();

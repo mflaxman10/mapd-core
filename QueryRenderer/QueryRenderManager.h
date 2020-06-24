@@ -56,8 +56,6 @@ class QueryRenderManager {
   bool hasRenderSession(const RenderSession& render_session) const;
   void setActiveRenderSession(const RenderSession& render_session);
 
-  void removeRenderSession(const RenderSession& render_session);
-
   // Removes all widgets/sessions for a particular session id.
   void removeSessionId(const SessionId& session_id);
 
@@ -202,6 +200,7 @@ class QueryRenderManager {
   std::string getDistributedVegaSerialization(const RenderSession& render_session) const;
 
   void clearGpuMemoryInternal();
+  void validateRenderTargetSize();
 
   static void atExitHandler();
 

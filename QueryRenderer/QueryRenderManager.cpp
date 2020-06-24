@@ -157,16 +157,37 @@ bool QueryRenderManager::hasRenderSession(const RenderSession& render_session) c
   return render_session_mgr_->hasRenderSession(render_session);
 }
 
-void QueryRenderManager::removeRenderSession(const RenderSession& render_session) {
-  std::lock_guard<std::mutex> render_lock(render_mutex_);
-  command_queue_->submit(
-      [&] { render_session_mgr_->removeRenderSession(render_session); });
-}
-
 // Removes all render sessions for a particular session id.
 void QueryRenderManager::removeSessionId(const SessionId& session_id) {
   std::lock_guard<std::mutex> render_lock(render_mutex_);
-  command_queue_->submit([&] { render_session_mgr_->removeSessionId(session_id); });
+  command_queue_->submit([&] {
+    render_session_mgr_->removeSessionId(session_id);
+    validateRenderTargetSize();
+  });
+}
+
+void QueryRenderManager::validateRenderTargetSize() {
+  uint32_t max_width = 0;
+  uint32_t max_height = 0;
+  constexpr auto max_idle_time = std::chrono::milliseconds(60000);  // 1 minute
+  auto cutoff_time = getCurrentTimeMS() - max_idle_time;
+  render_session_mgr_->iterateRenderSessions(
+      [&](const RenderSessionMgr::RenderSessionInfo& session_info) {
+        auto* ctx = session_info.render_context.get();
+        // only consider sessions that have rendered in the last minute
+        if ((session_info.last_render_time > cutoff_time) && ctx) {
+          if (ctx->getWidth() > max_width) {
+            max_width = ctx->getWidth();
+          }
+          if (ctx->getHeight() > max_height) {
+            max_height = ctx->getHeight();
+          }
+        }
+      });
+  if ((global_context_->getRenderTargetWidth() > (max_width + 1)) ||
+      (global_context_->getRenderTargetHeight() > max_height)) {
+    global_context_->resetRenderTargetSize();
+  }
 }
 
 CudaHandle QueryRenderManager::getCudaHandle(size_t gpu_index) {

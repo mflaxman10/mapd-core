@@ -71,6 +71,10 @@ class GlobalRenderContext : private boost::noncopyable {
   void prepareRenderTargets(const QueryRendererContext& render_context,
                             const std::set<GpuId>& used_gpus);
 
+  // Set the internal width/height to 0. This will force a render target
+  // rebuild on the next render
+  void resetRenderTargetSize();
+
   inline uint32_t getRenderTargetWidth() const { return render_target_width_; }
   inline uint32_t getRenderTargetHeight() const { return render_target_height_; }
 

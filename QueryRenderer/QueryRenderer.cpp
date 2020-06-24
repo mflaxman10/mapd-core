@@ -817,7 +817,7 @@ void QueryRenderer::applyProjectionTransforms(QueryRendererContext& ctx) const {
 // catch the exception and gracefully stop the Render request.
 #ifdef HAVE_CUDA
       proj_ptr->applyProjectionTransformToData(
-          data_ptr, ctx.getCudaMgr(), global_context_, mark->getCoordProps());
+          data_ptr, *ctx.getDataMgr(), global_context_, mark->getCoordProps());
 #else
       THROW_RUNTIME_EX(
           "Spatial projection currently not supported in CUDA-disabled builds.");

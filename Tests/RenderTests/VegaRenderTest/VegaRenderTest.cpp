@@ -9,6 +9,7 @@
 #include <QueryRenderer/Utils/StringUtils.h>
 
 #ifdef HAVE_CUDA
+#include "CudaMgr/CudaMgr.h"
 #include "VegaRenderTestCudaSetup.h"
 #else  // !HAVE_CUDA
 #include "VegaRenderTestCpuSetup.h"
@@ -21,6 +22,7 @@
 #include <rapidjson/error/en.h>
 
 #include <boost/algorithm/string/join.hpp>
+#include <boost/filesystem.hpp>
 #include <boost/program_options.hpp>
 #include <fstream>
 #include <vector>
@@ -613,9 +615,12 @@ int main(int argc, char* argv[]) {
   // FLAGS_log_dir = "./LOGS";
 
 #ifdef HAVE_CUDA
-  CudaMgr_Namespace::CudaMgr cudaMgr(-1, 0);
+  auto tmp_name = boost::filesystem::temp_directory_path();
+  tmp_name /= boost::filesystem::unique_path("VegaRenderTest-%%%%");
+  std::cerr << "CROOT - tmp data path to appease datamgr: " << tmp_name << std::endl;
+  Data_Namespace::DataMgr dataMgr(tmp_name.string(), SystemParameters(), true, -1);
   std::unique_ptr<QueryRenderManager> renderManager(
-      new QueryRenderManager(&cudaMgr, 500000, 1500, 4));
+      new QueryRenderManager(&dataMgr, 500000, 1500, 4));
 #else
   std::unique_ptr<QueryRenderManager> renderManager(
       new QueryRenderManager(nullptr, 500000, 1500, 4));

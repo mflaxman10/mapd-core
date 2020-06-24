@@ -1,5 +1,6 @@
-#ifndef QUERYRENDERER_THRUST_SPATIALPROJECTIONTX_H_
-#define QUERYRENDERER_THRUST_SPATIALPROJECTIONTX_H_
+#pragma once
+
+#include <string>
 
 #include <thrust/device_ptr.h>
 #include <thrust/execution_policy.h>
@@ -7,9 +8,8 @@
 #include <thrust/transform.h>
 
 #include <GfxDriver/Drivers/GL/Resources/Types.h>
-#include "../../Utils/thrust/ThrustGLBufferAttrItr.h"
-
-#include <string>
+#include "QueryRenderer/Utils/thrust/ThrustExecutionContext.h"
+#include "QueryRenderer/Utils/thrust/ThrustGLBufferAttrItr.h"
 
 namespace QueryRenderer {
 namespace thrust {
@@ -34,7 +34,8 @@ class ThrustProjectionTransform {
   };
 
   template <class T>
-  static void transform(int8_t* cuda_ptr,
+  static void transform(DataMgrThrustContext& context,
+                        int8_t* cuda_ptr,
                         uint64_t num_bytes,
                         const std::string& attr_name,
                         const ::GfxDriver::BufferLayoutShPtr& data_layout_ptr,
@@ -59,14 +60,14 @@ class ThrustProjectionTransform {
           ::thrust::make_tuple(vertex_attr_col->begin(), key_col->begin()));
       auto zip_end = ::thrust::make_zip_iterator(
           ::thrust::make_tuple(vertex_attr_col->end(), key_col->end()));
-      ::thrust::transform_if(::thrust::device,
+      ::thrust::transform_if(context.device_policy,
                              zip_begin,
                              zip_end,
                              vertex_attr_col->begin(),
                              T(),
                              is_valid(*invalidkey));
     } else {
-      ::thrust::transform(::thrust::device,
+      ::thrust::transform(context.device_policy,
                           vertex_attr_col->begin(),
                           vertex_attr_col->end(),
                           vertex_attr_col->begin(),
@@ -77,5 +78,3 @@ class ThrustProjectionTransform {
 
 }  // namespace thrust
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_THRUST_SPATIALPROJECTIONTX_H_

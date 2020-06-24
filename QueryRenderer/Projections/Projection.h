@@ -46,7 +46,7 @@ class Projection : public JSONRefObject {
 
   virtual void applyProjectionTransformToData(
       const QueryDataTableShPtr dataPtr,
-      const CudaMgr_Namespace::CudaMgr* cuda_mgr_ptr,
+      Data_Namespace::DataMgr& data_mgr,
       const GlobalRenderContext& globalContext,
       const std::vector<BaseMark::CoordAttrInfo2d>& coord_prop_info) const = 0;
 
@@ -61,6 +61,7 @@ class Projection : public JSONRefObject {
 
   template <class PROJECTION_TRANSFORM_POLICY>
   static void applyProjectionTransform(
+      DataMgrThrustContext& thrust_context,
       int8_t* handle,
       const uint64_t num_bytes,
       const BufferLayoutShPtr& data_layout,
@@ -69,8 +70,10 @@ class Projection : public JSONRefObject {
       const int64_t* const invalidkey,
       PROJECTION_TRANSFORM_POLICY const& TransformPolicy) {
     CHECK(handle);
-    TransformPolicy.x(handle, num_bytes, data_layout, x_attr_name, invalidkey);
-    TransformPolicy.y(handle, num_bytes, data_layout, y_attr_name, invalidkey);
+    TransformPolicy.x(
+        thrust_context, handle, num_bytes, data_layout, x_attr_name, invalidkey);
+    TransformPolicy.y(
+        thrust_context, handle, num_bytes, data_layout, y_attr_name, invalidkey);
   }
 
   static void updateShaderFunction(::GfxDriver::ShaderManager::Builder& builder,
@@ -116,7 +119,7 @@ class MercatorProjection : public Projection {
 
   void applyProjectionTransformToData(
       const QueryDataTableShPtr dataPtr,
-      const CudaMgr_Namespace::CudaMgr* cuda_mgr_ptr,
+      Data_Namespace::DataMgr& data_mgr,
       const GlobalRenderContext& globalContext,
       const std::vector<BaseMark::CoordAttrInfo2d>& coord_attr_info) const override;
 

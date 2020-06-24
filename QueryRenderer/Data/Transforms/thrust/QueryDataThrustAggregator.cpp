@@ -1,9 +1,11 @@
 #include "QueryDataThrustAggregator.h"
+
 #include <CudaMgr/CudaMgr.h>
 #include "../../../Utils/RapidJSONUtils.h"
 #include "../../../Utils/TypeUtils.h"
 #include "../AggXformOp.h"
 #include "../Utils.h"
+#include "DataMgr/DataMgr.h"
 
 namespace QueryRenderer {
 namespace thrust {
@@ -35,7 +37,7 @@ static AggDataList createEmptyDataFromType() {
 }  // namespace
 
 BaseThrustOpEvaluator::BaseThrustOpEvaluator(const XformOp* prnt_xform_op)
-    : OpEvaluator(prnt_xform_op) {}
+    : OpEvaluator(prnt_xform_op), execution_context_(nullptr) {}
 
 AggDataList BaseThrustOpEvaluator::createSingularNullFromType(
     const QueryDataType dataType) {
@@ -438,7 +440,7 @@ AggDistinctHistogramProps::AggDistinctHistogramProps(const JSONLocation& json_lo
 
 void AggDistinctHistogramProps::_validate() {
   if (num_bins == 0 || num_bins > 10000) {
-    throw std::runtime_error("num quantiles must be in the range 1-10000");
+    throw std::runtime_error("num bins must be in the range 1-10000");
   }
 }
 
@@ -868,7 +870,7 @@ void AggQuantileEvaluator::initWithNullData(const QueryDataType dataType) {
 
 OpEvaluatorShPtr AggQuantileEvaluator::create(
     const AggQuantileOp* prnt_xform_op,
-    const CudaMgr_Namespace::CudaMgr& cuda_mgr,
+    Data_Namespace::DataMgr& data_mgr,
     const std::unordered_map<std::string, OpEvaluatorShPtr>& dependencyResults,
     const std::string& distincthistogramattr,
     const AggQuantileProps& props) {
@@ -905,11 +907,13 @@ OpEvaluatorShPtr AggQuantileEvaluator::create(
     // the merged histogram results up front, so no merging is necessary. That means,
     // when we get to this point, all the data required should be available.
 
-    auto& cudaCtxVector = cuda_mgr.getDeviceContexts();
+    auto& cudaCtxVector = data_mgr.getCudaMgr()->getDeviceContexts();
     // TODO(croot): have a better metric for which gpu to use here
     // Use the one with less gpu memory?
     // Defaulting to the first for now.
     CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[0]), 0);
+    evalop->setExecutionContext(
+        std::make_unique<DataMgrThrustContext>(ThrustAllocator(&data_mgr, 0)));
     evalop->runOpFromHistogramResults(distinctresult);
   } else {
     evalop->results_ =

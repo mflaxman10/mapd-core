@@ -15,6 +15,8 @@
 #include <thrust/device_ptr.h>
 #endif  // HAVE_CUDA
 
+#include "QueryRenderer/Interface/DataMgr_ForwardDeclarations.h"
+
 namespace QueryRenderer {
 
 class XformOp {
@@ -169,6 +171,7 @@ class XformOp {
   EvalResult _cachedResult;
   std::unordered_map<XformOp*, XformOpWkPtr> _dependents;
 
+  Data_Namespace::DataMgr& getDataMgr();
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const;
 
   const QueryRendererContext& getRenderContext() const;

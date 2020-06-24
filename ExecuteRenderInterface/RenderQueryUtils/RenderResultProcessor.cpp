@@ -1524,9 +1524,13 @@ class PolyResultBufferInfo {
    *
    * This is thread safe.
    */
-  void runThrustStage1(const EncodingType geo_enc_type) {
+  void runThrustStage1(DataMgrThrustContext&& thrust_context,
+                       const EncodingType geo_enc_type) {
     if (qob_base_ptr) {
-      pdc.ConvertStage1(
+      CHECK(!pdc);
+      pdc = std::make_unique<::QueryEngine::Rendering::thrust::PolygonDataConverter>(
+          std::move(thrust_context));
+      pdc->ConvertStage1(
           gpu_row_count,
           qob_base_ptr,
           qob_stride,
@@ -1595,48 +1599,50 @@ class PolyResultBufferInfo {
       std::vector<uint32_t> num_rows_per_active_render_group;
       std::vector<uint32_t> num_polys_per_active_render_group;
 
+      CHECK(pdc);
+
       // run stage 2
       // @TODO simplify argument list with structs
       if (_is_geo_data_on_device) {
-        pdc.ConvertStage2(stage1_row_count,
-                          qob_base_ptr,
-                          qob_stride,
-                          qob_geo_coords_slot,
-                          qob_geo_rings_slot,
-                          qob_geo_bounds_slot,
-                          ::QueryEngine::Rendering::thrust::TransformMode::kPassThrough,
-                          geo_enc_type,
-                          per_row_data_buffer_col_idxs,
-                          per_row_data_ssbo_offsets,
-                          per_row_data_buffer_col_types,
-                          ssbo_align_bytes,
-                          cuda_handles,
-                          active_render_groups,
-                          num_rows_per_active_render_group,
-                          num_polys_per_active_render_group,
-                          qob_base_ptr + bounds_buffer_ptr_offset,
-                          nullptr,
-                          nullptr);
+        pdc->ConvertStage2(stage1_row_count,
+                           qob_base_ptr,
+                           qob_stride,
+                           qob_geo_coords_slot,
+                           qob_geo_rings_slot,
+                           qob_geo_bounds_slot,
+                           ::QueryEngine::Rendering::thrust::TransformMode::kPassThrough,
+                           geo_enc_type,
+                           per_row_data_buffer_col_idxs,
+                           per_row_data_ssbo_offsets,
+                           per_row_data_buffer_col_types,
+                           ssbo_align_bytes,
+                           cuda_handles,
+                           active_render_groups,
+                           num_rows_per_active_render_group,
+                           num_polys_per_active_render_group,
+                           qob_base_ptr + bounds_buffer_ptr_offset,
+                           nullptr,
+                           nullptr);
       } else {
-        pdc.ConvertStage2(stage1_row_count,
-                          qob_base_ptr,
-                          qob_stride,
-                          qob_geo_coords_slot,
-                          qob_geo_rings_slot,
-                          qob_geo_bounds_slot,
-                          ::QueryEngine::Rendering::thrust::TransformMode::kPassThrough,
-                          geo_enc_type,
-                          per_row_data_buffer_col_idxs,
-                          per_row_data_ssbo_offsets,
-                          per_row_data_buffer_col_types,
-                          ssbo_align_bytes,
-                          cuda_handles,
-                          active_render_groups,
-                          num_rows_per_active_render_group,
-                          num_polys_per_active_render_group,
-                          qob_base_ptr + bounds_buffer_ptr_offset,
-                          qob_base_ptr + coords_buffer_ptr_offset,
-                          qob_base_ptr + rings_buffer_ptr_offset);
+        pdc->ConvertStage2(stage1_row_count,
+                           qob_base_ptr,
+                           qob_stride,
+                           qob_geo_coords_slot,
+                           qob_geo_rings_slot,
+                           qob_geo_bounds_slot,
+                           ::QueryEngine::Rendering::thrust::TransformMode::kPassThrough,
+                           geo_enc_type,
+                           per_row_data_buffer_col_idxs,
+                           per_row_data_ssbo_offsets,
+                           per_row_data_buffer_col_types,
+                           ssbo_align_bytes,
+                           cuda_handles,
+                           active_render_groups,
+                           num_rows_per_active_render_group,
+                           num_polys_per_active_render_group,
+                           qob_base_ptr + bounds_buffer_ptr_offset,
+                           qob_base_ptr + coords_buffer_ptr_offset,
+                           qob_base_ptr + rings_buffer_ptr_offset);
       }
 
       // build map of rows and polys per render group
@@ -1706,7 +1712,7 @@ class PolyResultBufferInfo {
   int8_t* qob_base_ptr{nullptr};
 
   // functional object for running the thrust polygon conversions.
-  ::QueryEngine::Rendering::thrust::PolygonDataConverter pdc;
+  std::unique_ptr<::QueryEngine::Rendering::thrust::PolygonDataConverter> pdc;
 
   // the render buffer ptrs
   PolyBufferPtrs buffer_ptrs;
@@ -2119,15 +2125,17 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
   // broken up awkwardly like this.
 
   // run thrust stage 1
-  multithread_container(
-      gpu_idx_to_poly_data_map.begin(),
-      gpu_idx_to_poly_data_map.end(),
-      [&](decltype(gpu_idx_to_poly_data_map)::value_type* item) {
-        CHECK_RENDER_CUDA_ERRORS(
-            cuCtxSetCurrent(cuda_device_contexts[item->second.gpu_idx]),
-            item->second.gpu_idx);
-        item->second.runThrustStage1(geo_col_sql_type.get_compression());
-      });
+  multithread_container(gpu_idx_to_poly_data_map.begin(),
+                        gpu_idx_to_poly_data_map.end(),
+                        [&](decltype(gpu_idx_to_poly_data_map)::value_type* item) {
+                          CHECK_RENDER_CUDA_ERRORS(
+                              cuCtxSetCurrent(cuda_device_contexts[item->second.gpu_idx]),
+                              item->second.gpu_idx);
+                          item->second.runThrustStage1(
+                              DataMgrThrustContext(ThrustAllocator(
+                                  render_manager.getDataMgr(), item->second.gpu_idx)),
+                              geo_col_sql_type.get_compression());
+                        });
 
   // NOTE: adding the release scope guard first in case the initialize call fails within
   // that first loop
@@ -2478,7 +2486,9 @@ void RenderResultProcessor::renderGeoInSitu(
   auto vertLayout = buildLinePolyVboLayout();
 
   // get the CUDA contexts
-  auto& cudaDeviceContexts = render_manager.getCudaMgr()->getDeviceContexts();
+  auto data_mgr = render_manager.getDataMgr();
+  CHECK(data_mgr);
+  auto& cudaDeviceContexts = data_mgr->getCudaMgr()->getDeviceContexts();
   int numGpus = (int)cudaDeviceContexts.size();
 
   //
@@ -2549,12 +2559,14 @@ void RenderResultProcessor::renderGeoInSitu(
 
     // set the context for this GPU
     CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaDeviceContexts[gpuId]), gpuId);
+    DataMgrThrustContext thrust_context(ThrustAllocator(data_mgr, gpuId));
 
     // now completely diverge based on render type
     switch (in_situ_geo_render_type) {
       case InSituGeoRenderType::kPOLYGONS: {
         // make a PolygonDataConverter
-        ::QueryEngine::Rendering::thrust::PolygonDataConverter pdc;
+        ::QueryEngine::Rendering::thrust::PolygonDataConverter pdc(
+            std::move(thrust_context));
 
         // outputs of stage 1
         uint32_t row_count = 0;   // number of non-empty rows
@@ -2666,7 +2678,8 @@ void RenderResultProcessor::renderGeoInSitu(
       }
       case InSituGeoRenderType::kLINES: {
         // make a LineDataConverter
-        ::QueryEngine::Rendering::thrust::LineDataConverter ldc;
+        ::QueryEngine::Rendering::thrust::LineDataConverter ldc(
+            std::move(thrust_context));
 
         // outputs of stage 1
         uint32_t row_count = 0;   // number of non-empty rows

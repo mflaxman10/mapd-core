@@ -1,5 +1,5 @@
 set(EXECUTE_RENDER_INTERFACE_SOURCES RenderHandlerImpl.cpp)
-set(EXECUTE_RENDER_INTERFACE_LIBS)
+set(EXECUTE_RENDER_INTERFACE_DEPS)
 
 list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES RenderHandlerImpl.cpp)
 list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES
@@ -10,83 +10,90 @@ list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES
       RenderQueryUtils/RenderQueryRunnerLeaf.cpp
       RenderQueryUtils/RenderResultProcessor.cpp)
 
-string(TOUPPER "${CMAKE_BUILD_TYPE}" CMAKE_BUILD_TYPE_UPPERCASE)
-if(CMAKE_BUILD_TYPE_UPPERCASE MATCHES DEBUG)
+if(ENABLE_CUDA)
+  string(TOUPPER "${CMAKE_BUILD_TYPE}" CMAKE_BUILD_TYPE_UPPERCASE)
+  if(CMAKE_BUILD_TYPE_UPPERCASE MATCHES DEBUG)
   list(APPEND NVCC_BUILD_TYPE_ARGS -DTHRUST_DEBUG -g)
-else()
+  else()
   list(APPEND NVCC_BUILD_TYPE_ARGS -O3)
+  endif()
+
+  set(MAPD_DEFINITIONS "-DHAVE_CUDA")
+
+  add_custom_command(
+      DEPENDS RenderQueryUtils/thrust/ThrustPolygons.cu
+      OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ThrustPolygons.o
+      COMMAND nvcc
+      ARGS
+          -I ${CMAKE_SOURCE_DIR}
+          -I ${glbinding_INCLUDE_DIR}
+          ${MAPD_HOST_COMPILER_FLAG}
+          -Xcompiler -fPIC
+          -D_FORCE_INLINES
+          ${MAPD_DEFINITIONS}
+          ${CUDA_COMPILATION_ARCH}
+          -std=c++14
+          -Xcudafe "--diag_suppress=virtual_function_decl_hidden"
+          ${NVCC_BUILD_TYPE_ARGS}
+          -c ${CMAKE_CURRENT_SOURCE_DIR}/RenderQueryUtils/thrust/ThrustPolygons.cu
+      )
+  list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/ThrustPolygons.o)
+
+  add_custom_command(
+      DEPENDS RenderQueryUtils/thrust/ThrustLines.cu
+      OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ThrustLines.o
+      COMMAND nvcc
+      ARGS
+          -I ${CMAKE_SOURCE_DIR}
+          -I ${glbinding_INCLUDE_DIR}
+          ${MAPD_HOST_COMPILER_FLAG}
+          -Xcompiler -fPIC
+          -D_FORCE_INLINES
+          ${MAPD_DEFINITIONS}
+          ${CUDA_COMPILATION_ARCH}
+          -std=c++14
+          -Xcudafe "--diag_suppress=virtual_function_decl_hidden"
+          ${NVCC_BUILD_TYPE_ARGS}
+          -c ${CMAKE_CURRENT_SOURCE_DIR}/RenderQueryUtils/thrust/ThrustLines.cu
+      )
+  list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/ThrustLines.o)
+
+  add_custom_command(
+      DEPENDS RenderQueryUtils/thrust/ThrustTransform.cu
+      OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ThrustTransform.o
+      COMMAND nvcc
+      ARGS
+          -I ${CMAKE_SOURCE_DIR}
+          -I ${glbinding_INCLUDE_DIR}
+          ${MAPD_HOST_COMPILER_FLAG}
+          -Xcompiler -fPIC
+          -D_FORCE_INLINES
+          ${MAPD_DEFINITIONS}
+          ${CUDA_COMPILATION_ARCH}
+          -std=c++14
+          -Xcudafe "--diag_suppress=virtual_function_decl_hidden"
+          ${NVCC_BUILD_TYPE_ARGS}
+          -c ${CMAKE_CURRENT_SOURCE_DIR}/RenderQueryUtils/thrust/ThrustTransform.cu
+      )
+  list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/ThrustTransform.o)
+
+  # indicates to cmake that these files can be generated concurrently with other tasks
+  add_custom_target(ERIThrustTargets
+      DEPENDS
+          ${CMAKE_CURRENT_BINARY_DIR}/ThrustPolygons.o
+          ${CMAKE_CURRENT_BINARY_DIR}/ThrustLines.o
+          ${CMAKE_CURRENT_BINARY_DIR}/ThrustTransform.o
+      )
+
+  list(APPEND EXECUTE_RENDER_INTERFACE_DEPS ERIThrustTargets)
 endif()
 
-add_custom_command(
-    DEPENDS RenderQueryUtils/thrust/ThrustPolygons.cu
-    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ThrustPolygons.o
-    COMMAND nvcc
-    ARGS
-        -I ${CMAKE_SOURCE_DIR}
-        -I ${glbinding_INCLUDE_DIR}
-        ${MAPD_HOST_COMPILER_FLAG}
-        -Xcompiler -fPIC
-        -D_FORCE_INLINES
-        ${MAPD_DEFINITIONS}
-        ${CUDA_COMPILATION_ARCH}
-        -std=c++14
-        -Xcudafe "--diag_suppress=virtual_function_decl_hidden"
-        ${NVCC_BUILD_TYPE_ARGS}
-        -c ${CMAKE_CURRENT_SOURCE_DIR}/RenderQueryUtils/thrust/ThrustPolygons.cu
-    )
-list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/ThrustPolygons.o)
-
-add_custom_command(
-    DEPENDS RenderQueryUtils/thrust/ThrustLines.cu
-    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ThrustLines.o
-    COMMAND nvcc
-    ARGS
-        -I ${CMAKE_SOURCE_DIR}
-        -I ${glbinding_INCLUDE_DIR}
-        ${MAPD_HOST_COMPILER_FLAG}
-        -Xcompiler -fPIC
-        -D_FORCE_INLINES
-        ${MAPD_DEFINITIONS}
-        ${CUDA_COMPILATION_ARCH}
-        -std=c++14
-        -Xcudafe "--diag_suppress=virtual_function_decl_hidden"
-        ${NVCC_BUILD_TYPE_ARGS}
-        -c ${CMAKE_CURRENT_SOURCE_DIR}/RenderQueryUtils/thrust/ThrustLines.cu
-    )
-list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/ThrustLines.o)
-
-add_custom_command(
-    DEPENDS RenderQueryUtils/thrust/ThrustTransform.cu
-    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ThrustTransform.o
-    COMMAND nvcc
-    ARGS
-        -I ${CMAKE_SOURCE_DIR}
-        -I ${glbinding_INCLUDE_DIR}
-        ${MAPD_HOST_COMPILER_FLAG}
-        -Xcompiler -fPIC
-        -D_FORCE_INLINES
-        ${MAPD_DEFINITIONS}
-        ${CUDA_COMPILATION_ARCH}
-        -std=c++14
-        -Xcudafe "--diag_suppress=virtual_function_decl_hidden"
-        ${NVCC_BUILD_TYPE_ARGS}
-        -c ${CMAKE_CURRENT_SOURCE_DIR}/RenderQueryUtils/thrust/ThrustTransform.cu
-    )
-list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/ThrustTransform.o)
-
-# indicates to cmake that these files can be generated concurrently with other tasks
-add_custom_target(ERIThrustTargets
-    DEPENDS
-        ${CMAKE_CURRENT_BINARY_DIR}/ThrustPolygons.o
-        ${CMAKE_CURRENT_BINARY_DIR}/ThrustLines.o
-        ${CMAKE_CURRENT_BINARY_DIR}/ThrustTransform.o
-    )
-
 add_library(ExecuteRenderInterface ${EXECUTE_RENDER_INTERFACE_SOURCES})
-add_dependencies(ExecuteRenderInterface ERIThrustTargets)
+
+if (EXECUTE_RENDER_INTERFACE_DEPS)
+  add_dependencies(ExecuteRenderInterface ${EXECUTE_RENDER_INTERFACE_DEPS})
+endif()
 
 # NOTE: needed the below calcite include to get access to TFilterPushDownInfo in "gen-cpp/calciteserver_types.h"
 # TFilterPushDownInfo is required for RA parsing
 add_dependencies(ExecuteRenderInterface Calcite)
-
-target_link_libraries(ExecuteRenderInterface ${EXECUTE_RENDER_INTERFACE_LIBS})

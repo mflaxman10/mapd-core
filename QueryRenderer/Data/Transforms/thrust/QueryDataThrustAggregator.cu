@@ -1,16 +1,16 @@
-#include "../../../Utils/NumericUtils.h"
-#include "../../../Utils/thrust/ThrustGLBufferAttrItr.h"
-#include "GfxDriver/RenderError.h"
 #include "QueryDataThrustAggregator.h"
 
 #include <thrust/binary_search.h>
-#include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
 #include <thrust/extrema.h>
 #include <thrust/gather.h>
 #include <thrust/inner_product.h>
 #include <thrust/reduce.h>
 #include <thrust/unique.h>
+
+#include "GfxDriver/RenderError.h"
+#include "QueryRenderer/Utils/NumericUtils.h"
+#include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"
+#include "QueryRenderer/Utils/thrust/ThrustGLBufferAttrItr.h"
 
 namespace QueryRenderer {
 namespace thrust {
@@ -65,8 +65,10 @@ void AggCountOpEvaluator<AggCountOp>::runOp(
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
   uint32_t val(0);
   if (keyCol) {
-    val = ::thrust::count_if(
-        ::thrust::device, keyCol->begin(), keyCol->end(), is_valid(invalid_key_));
+    val = ::thrust::count_if(getExecutionContext().device_policy,
+                             keyCol->begin(),
+                             keyCol->end(),
+                             is_valid(invalid_key_));
   } else {
     val = buf->getLayoutManager().numItems(inputinfo.dataLayout);
   }
@@ -98,6 +100,7 @@ struct ValidEval {
   };
 
   static AggDataList eval(
+      DataMgrThrustContext& execution_context,
       const int64_t invalidkey,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
@@ -113,11 +116,15 @@ struct ValidEval {
           ::thrust::make_tuple(col->begin(), keyCol->begin()));
       auto zip_end =
           ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
-      val = ::thrust::count_if(
-          ::thrust::device, zip_begin, zip_end, is_key_notnull(invalidkey, nullval));
+      val = ::thrust::count_if(execution_context.device_policy,
+                               zip_begin,
+                               zip_end,
+                               is_key_notnull(invalidkey, nullval));
     } else {
-      val = ::thrust::count_if(
-          ::thrust::device, col->begin(), col->end(), is_not_null(nullval));
+      val = ::thrust::count_if(execution_context.device_policy,
+                               col->begin(),
+                               col->end(),
+                               is_not_null(nullval));
     }
     return {std::make_shared<AnyDataType>(QueryDataType::UINT, val)};
   }
@@ -163,6 +170,7 @@ struct MissingEval {
   };
 
   static AggDataList eval(
+      DataMgrThrustContext& execution_context,
       const int64_t invalidkey,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
@@ -178,11 +186,13 @@ struct MissingEval {
           ::thrust::make_tuple(col->begin(), keyCol->begin()));
       auto zip_end =
           ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
-      val = ::thrust::count_if(
-          ::thrust::device, zip_begin, zip_end, is_key_null(invalidkey, nullval));
+      val = ::thrust::count_if(execution_context.device_policy,
+                               zip_begin,
+                               zip_end,
+                               is_key_null(invalidkey, nullval));
     } else {
       val = ::thrust::count_if(
-          ::thrust::device, col->begin(), col->end(), is_null(nullval));
+          execution_context.device_policy, col->begin(), col->end(), is_null(nullval));
     }
     return {std::make_shared<AnyDataType>(QueryDataType::UINT, val)};
   }
@@ -263,6 +273,7 @@ struct MinimumEval {
   }
 
   static AggDataList eval(
+      DataMgrThrustContext& execution_context,
       const int64_t invalidkey,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
@@ -278,16 +289,20 @@ struct MinimumEval {
           ::thrust::make_tuple(col->begin(), keyCol->begin()));
       auto zip_end =
           ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
-      auto minelem = ::thrust::min_element(
-          ::thrust::device, zip_begin, zip_end, tupleCompare(invalidkey, nullval));
+      auto minelem = ::thrust::min_element(execution_context.device_policy,
+                                           zip_begin,
+                                           zip_end,
+                                           tupleCompare(invalidkey, nullval));
       if (minelem == zip_end || ::thrust::get<1>(*minelem) == invalidkey) {
         val = nullval;
       } else {
         val = ::thrust::get<0>(*minelem);
       }
     } else {
-      auto minelem = ::thrust::min_element(
-          ::thrust::device, col->begin(), col->end(), nullCompare(nullval));
+      auto minelem = ::thrust::min_element(execution_context.device_policy,
+                                           col->begin(),
+                                           col->end(),
+                                           nullCompare(nullval));
       if (minelem == col->end()) {
         val = nullval;
       } else {
@@ -366,6 +381,7 @@ struct MaximumEval {
   }
 
   static AggDataList eval(
+      DataMgrThrustContext& execution_context,
       const int64_t invalidkey,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
@@ -381,16 +397,20 @@ struct MaximumEval {
           ::thrust::make_tuple(col->begin(), keyCol->begin()));
       auto zip_end =
           ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
-      auto maxelem = ::thrust::max_element(
-          ::thrust::device, zip_begin, zip_end, tupleCompare(invalidkey, nullval));
+      auto maxelem = ::thrust::max_element(execution_context.device_policy,
+                                           zip_begin,
+                                           zip_end,
+                                           tupleCompare(invalidkey, nullval));
       if (maxelem == zip_end || ::thrust::get<1>(*maxelem) == invalidkey) {
         val = nullval;
       } else {
         val = ::thrust::get<0>(*maxelem);
       }
     } else {
-      auto maxelem = ::thrust::max_element(
-          ::thrust::device, col->begin(), col->end(), nullCompare(nullval));
+      auto maxelem = ::thrust::max_element(execution_context.device_policy,
+                                           col->begin(),
+                                           col->end(),
+                                           nullCompare(nullval));
       if (maxelem == col->end()) {
         val = nullval;
       } else {
@@ -462,6 +482,7 @@ struct SumEval {
   }
 
   static AggDataList eval(
+      DataMgrThrustContext& execution_context,
       const int64_t invalidkey,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
@@ -479,14 +500,14 @@ struct SumEval {
           ::thrust::make_tuple(col->begin(), keyCol->begin()));
       auto zip_end =
           ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
-      val = ::thrust::transform_reduce(::thrust::device,
+      val = ::thrust::transform_reduce(execution_context.device_policy,
                                        zip_begin,
                                        zip_end,
                                        keySum(invalidkey, nullval),
                                        T(0),
                                        ::thrust::plus<T>());
     } else {
-      val = ::thrust::transform_reduce(::thrust::device,
+      val = ::thrust::transform_reduce(execution_context.device_policy,
                                        col->begin(),
                                        col->end(),
                                        nullTransform(nullval),
@@ -567,7 +588,8 @@ struct SqDiffSumEval {
     }
   };
 
-  static AggDataList eval(const int64_t invalidkey,
+  static AggDataList eval(DataMgrThrustContext& execution_context,
+                          const int64_t invalidkey,
                           const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                           const size_t numbytes,
                           const CudaMappedBuffers::InputInfo& inputinfo,
@@ -589,13 +611,15 @@ struct SqDiffSumEval {
         auto zip_end =
             ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
         val = ::thrust::transform_reduce(
+            execution_context.device_policy,
             zip_begin,
             zip_end,
             keysquareddiff<OutType>(invalidkey, meanval, nullval),
             OutType(0),
             ::thrust::plus<OutType>());
       } else {
-        val = ::thrust::transform_reduce(col->begin(),
+        val = ::thrust::transform_reduce(execution_context.device_policy,
+                                         col->begin(),
                                          col->end(),
                                          squarediff<OutType>(meanval, nullval),
                                          OutType(0),
@@ -658,7 +682,8 @@ struct SqDiffSumEval<int64_t> {
     }
   };
 
-  static AggDataList eval(const int64_t invalidkey,
+  static AggDataList eval(DataMgrThrustContext& execution_context,
+                          const int64_t invalidkey,
                           const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                           const size_t numbytes,
                           const CudaMappedBuffers::InputInfo& inputinfo,
@@ -678,6 +703,7 @@ struct SqDiffSumEval<int64_t> {
         auto zip_end =
             ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), keyCol->end()));
         val = ::thrust::transform_reduce(
+            execution_context.device_policy,
             zip_begin,
             zip_end,
             keysquareddiff(invalidkey, mean.getVal<double>(), inputinfo.typeInfo),
@@ -685,6 +711,7 @@ struct SqDiffSumEval<int64_t> {
             ::thrust::plus<double>());
       } else {
         val = ::thrust::transform_reduce(
+            execution_context.device_policy,
             col->begin(),
             col->end(),
             squarediff(mean.getVal<double>(), inputinfo.typeInfo),
@@ -715,21 +742,22 @@ namespace {
 template <typename T, int numElems = 1>
 struct DistinctEval {
   static AggDataList getReturnVal(const SQLTypeInfo& type_info,
-                                  ::thrust::device_vector<T>& distinctvec,
+                                  ::thrust::device_ptr<T> distinctvec,
                                   const size_t numresults) {
     std::vector<T> h_results(numresults);
 
     // NOTE: cuMemcpy is much faster than thrust copy routines such as
     // std::vector<T>(resultvec.begin(), newends.first)) This is likely because the
-    // std::vector copy does an iteration through the iterators. A direct memcpy is much,
-    // much faster.
+    // std::vector copy does an iteration through the iterators. A direct memcpy is
+    // much, much faster.
     cuMemcpyDtoH(&h_results[0],
-                 (CUdeviceptr)::thrust::raw_pointer_cast(distinctvec.data()),
+                 (CUdeviceptr)::thrust::raw_pointer_cast(distinctvec),
                  numresults * sizeof(T));
     return {std::make_shared<AnyDataType>(std::move(h_results))};
   }
 
   static AggDataList eval(
+      DataMgrThrustContext& execution_context,
       const int64_t invalidkey,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
@@ -741,8 +769,10 @@ struct DistinctEval {
     // the entire distributed set.
     uint32_t numitems = 0;
     if (keyCol) {
-      numitems = ::thrust::count_if(
-          ::thrust::device, keyCol->begin(), keyCol->end(), is_valid(invalidkey));
+      numitems = ::thrust::count_if(execution_context.device_policy,
+                                    keyCol->begin(),
+                                    keyCol->end(),
+                                    is_valid(invalidkey));
     } else {
       numitems = buf->getLayoutManager().numItems(inputinfo.dataLayout);
     }
@@ -752,34 +782,35 @@ struct DistinctEval {
     }
 
     // TODO(croot): use data mgr to allocate these extra arrays
-    ::thrust::device_vector<T> distinctvec(numitems);
+    auto distinctvec = make_device_vector_from_context<T>(execution_context, numitems);
     auto col = thrust::getThrustVboColumn<T, numElems>(
         thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
     if (keyCol) {
-      ::thrust::copy_if(::thrust::device,
+      ::thrust::copy_if(execution_context.device_policy,
                         col->begin(),
                         col->end(),
                         keyCol->begin(),
                         distinctvec.begin(),
                         is_valid(invalidkey));
     } else {
-      ::thrust::copy(::thrust::device, col->begin(), col->end(), distinctvec.begin());
+      ::thrust::copy(
+          execution_context.device_policy, col->begin(), col->end(), distinctvec.begin());
     }
 
-    ::thrust::sort(::thrust::device, distinctvec.begin(), distinctvec.end());
-    auto newend =
-        ::thrust::unique(::thrust::device, distinctvec.begin(), distinctvec.end());
+    ::thrust::sort(
+        execution_context.device_policy, distinctvec.begin(), distinctvec.end());
+    auto newend = ::thrust::unique(
+        execution_context.device_policy, distinctvec.begin(), distinctvec.end());
 
     const auto numresults = newend - distinctvec.begin();
-    return getReturnVal(inputinfo.typeInfo, distinctvec, numresults);
+    return getReturnVal(inputinfo.typeInfo, distinctvec.data(), numresults);
   }
 };
 
 template <>
-AggDataList DistinctEval<int64_t>::getReturnVal(
-    const SQLTypeInfo& type_info,
-    ::thrust::device_vector<int64_t>& distinctvec,
-    const size_t numresults) {
+AggDataList DistinctEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
+                                                ::thrust::device_ptr<int64_t> distinctvec,
+                                                const size_t numresults) {
   std::vector<int64_t> h_results(numresults);
 
   // NOTE: cuMemcpy is much faster than thrust copy routines such as
@@ -787,7 +818,7 @@ AggDataList DistinctEval<int64_t>::getReturnVal(
   // std::vector copy does an iteration through the iterators. A direct memcpy is much,
   // much faster.
   cuMemcpyDtoH(&h_results[0],
-               (CUdeviceptr)::thrust::raw_pointer_cast(distinctvec.data()),
+               (CUdeviceptr)::thrust::raw_pointer_cast(distinctvec),
                numresults * sizeof(int64_t));
   if (type_info.is_decimal()) {
     DecimalConverter conv(type_info.get_scale());
@@ -831,8 +862,8 @@ struct DistinctHistogramEval {
 
     // NOTE: cuMemcpy is much faster than thrust copy routines such as
     // std::vector<T>(resultvec.begin(), newends.first)) This is likely because the
-    // std::vector copy does an iteration through the iterators. A direct memcpy is much,
-    // much faster.
+    // std::vector copy does an iteration through the iterators. A direct memcpy is
+    // much, much faster.
     cuMemcpyDtoH(&h_results[0], (CUdeviceptr)resultvec, numresults * sizeof(T));
     cuMemcpyDtoH(
         &h_resultscnt[0], (CUdeviceptr)resultcntvec, numresults * sizeof(uint32_t));
@@ -862,7 +893,8 @@ struct DistinctHistogramEval {
     }
   };
 
-  static AggDataList eval(const int64_t invalidkey,
+  static AggDataList eval(DataMgrThrustContext& execution_context,
+                          const int64_t invalidkey,
                           const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                           const size_t numbytes,
                           const CudaMappedBuffers::InputInfo& inputinfo,
@@ -874,8 +906,10 @@ struct DistinctHistogramEval {
     // the entire distributed set.
     uint32_t numitems = 0;
     if (keyCol) {
-      numitems = ::thrust::count_if(
-          ::thrust::device, keyCol->begin(), keyCol->end(), is_valid(invalidkey));
+      numitems = ::thrust::count_if(execution_context.device_policy,
+                                    keyCol->begin(),
+                                    keyCol->end(),
+                                    is_valid(invalidkey));
     } else {
       numitems = buf->getLayoutManager().numItems(inputinfo.dataLayout);
     }
@@ -899,26 +933,25 @@ struct DistinctHistogramEval {
     // resultvec =    [ 1, 3, 5, 6, 7, 8, 10]
     // resultcntvec = [ 3, 2, 2, 1, 1, 1,  2]
     //
-
-    // TODO(croot): use data mgr to allocate these extra arrays
-    ::thrust::device_vector<T> distinctvec(numitems);
-
+    auto distinctvec = make_device_vector_from_context<T>(execution_context, numitems);
     auto col = thrust::getThrustVboColumn<T, numElems>(
         thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
     if (keyCol) {
-      ::thrust::copy_if(::thrust::device,
+      ::thrust::copy_if(execution_context.device_policy,
                         col->begin(),
                         col->end(),
                         keyCol->begin(),
                         distinctvec.begin(),
                         is_valid(invalidkey));
     } else {
-      ::thrust::copy(::thrust::device, col->begin(), col->end(), distinctvec.begin());
+      ::thrust::copy(
+          execution_context.device_policy, col->begin(), col->end(), distinctvec.begin());
     }
 
-    ::thrust::sort(::thrust::device, distinctvec.begin(), distinctvec.end());
+    ::thrust::sort(
+        execution_context.device_policy, distinctvec.begin(), distinctvec.end());
 
-    const auto numresults = ::thrust::inner_product(::thrust::device,
+    const auto numresults = ::thrust::inner_product(execution_context.device_policy,
                                                     distinctvec.begin(),
                                                     distinctvec.end() - 1,
                                                     distinctvec.begin() + 1,
@@ -928,9 +961,10 @@ struct DistinctHistogramEval {
 
     auto final_numresults = numresults;
 
-    ::thrust::device_vector<T> resultvec(numresults);
-    ::thrust::device_vector<uint32_t> resultcntvec(numresults);
-    auto newends = ::thrust::reduce_by_key(::thrust::device,
+    auto resultvec = make_device_vector_from_context<T>(execution_context, numresults);
+    auto resultcntvec =
+        make_device_vector_from_context<uint32_t>(execution_context, numresults);
+    auto newends = ::thrust::reduce_by_key(execution_context.device_policy,
                                            distinctvec.begin(),
                                            distinctvec.end(),
                                            ::thrust::make_constant_iterator(1),
@@ -942,34 +976,34 @@ struct DistinctHistogramEval {
     T* vals_to_use;
     uint32_t* cnts_to_use;
 
-    ::thrust::device_vector<T> reduced_vals;
-    ::thrust::device_vector<uint32_t> reduced_cnts;
+    auto reduced_vals = make_device_vector_from_context<T>(execution_context);
+    auto reduced_cnts = make_device_vector_from_context<uint32_t>(execution_context);
     if (props.approximate && numresults > props.num_bins) {
       auto final_reduce_size = props.num_bins;
       // The following algorithm is the following:
       // We'll quantile the input set of data according to the number of bins we want to
       // use to make the approximation. To build out these quantiles, we'll determine
-      // approximately how many values should be in each bin. We'll take the median value
-      // in each bin to be the new "approximate" value for the bin, and we'll collapse all
-      // the counts for each bin accordingly. Because the input data is already
-      // histogram-binned, we're working around that datastructure, which is a little
-      // tricky.
+      // approximately how many values should be in each bin. We'll take the median
+      // value in each bin to be the new "approximate" value for the bin, and we'll
+      // collapse all the counts for each bin accordingly. Because the input data is
+      // already histogram-binned, we're working around that datastructure, which is a
+      // little tricky.
       //
       // TODO(croot): we may be overcomplicating this by doing the lookups against the
       // unique values and their respective counts. Why don't we lookup directly in the
-      // original values? That would certainly be easier. The caveat being that every bin
-      // would have the exact same # of values in the end. Maybe that would be ok
+      // original values? That would certainly be easier. The caveat being that every
+      // bin would have the exact same # of values in the end. Maybe that would be ok
       //
       // We'll keep using the above example input data to illustrate what's being done
       // here. resultvec =    [ 1, 3, 5, 6, 7, 8, 10] resultcntvec = [ 3, 2, 2, 1, 1, 1,
       // 2]
       //
-      // We'll maintain 2 examples here to illustrate. One where we take the above inputs
-      // and reduce to 2 & 10 examples.
+      // We'll maintain 2 examples here to illustrate. One where we take the above
+      // inputs and reduce to 2 & 10 examples.
       //
       // after inclusive_scan:
       // resultcntvec = [ 3, 5, 7, 8, 9, 10, 12]
-      ::thrust::inclusive_scan(::thrust::device,
+      ::thrust::inclusive_scan(execution_context.device_policy,
                                resultcntvec.begin(),
                                resultcntvec.end(),
                                resultcntvec.begin());
@@ -977,16 +1011,19 @@ struct DistinctHistogramEval {
       const double quantile_diff =
           (static_cast<double>(numitems) - 1) / static_cast<double>(final_reduce_size);
 
-      ::thrust::device_vector<uint32_t> bin_indices(final_reduce_size);
-      ::thrust::device_vector<uint32_t> input_indices(final_reduce_size);
+      auto bin_indices =
+          make_device_vector_from_context<uint32_t>(execution_context, final_reduce_size);
+      auto input_indices =
+          make_device_vector_from_context<uint32_t>(execution_context, final_reduce_size);
 
       // We're first going to calculate the median value for each bin. The index for the
-      // median value will therefore = curridx * quantile_diff + 0.5*quantile_diff Example
-      // 1: bin_indices = [ 0, 1 ]
+      // median value will therefore = curridx * quantile_diff + 0.5*quantile_diff
+      // Example 1: bin_indices = [ 0, 1 ]
       //
       // Example 2:
       // bin_indices = [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ]
-      ::thrust::sequence(::thrust::device, bin_indices.begin(), bin_indices.end());
+      ::thrust::sequence(
+          execution_context.device_policy, bin_indices.begin(), bin_indices.end());
 
       // Example 1:
       // quantile_diff = 12 - 1 / 2 = 5.5
@@ -995,7 +1032,7 @@ struct DistinctHistogramEval {
       // Example 2:
       // quantile_diff = 12 - 1 / 10 = 1.1
       // bin_indices = [ 1, 2, 3, 4, 5, 7, 8, 9, 10, 11 ]
-      ::thrust::transform(::thrust::device,
+      ::thrust::transform(execution_context.device_policy,
                           bin_indices.begin(),
                           bin_indices.end(),
                           bin_indices.begin(),
@@ -1006,7 +1043,7 @@ struct DistinctHistogramEval {
       //
       // Example 2:
       // input_indices = [ 0, 0, 1, 1, 2, 3, 4, 5, 6, 6]
-      ::thrust::upper_bound(::thrust::device,
+      ::thrust::upper_bound(execution_context.device_policy,
                             resultcntvec.begin(),
                             resultcntvec.end(),
                             bin_indices.begin(),
@@ -1023,7 +1060,7 @@ struct DistinctHistogramEval {
       // Example 2:
       // bin_indices = [ 2, 4, 5, 7, 8, 9, 11]
       // input_indices = [ 0, 1, 2, 3, 4, 5, 6]
-      auto newends = ::thrust::unique_by_key(::thrust::device,
+      auto newends = ::thrust::unique_by_key(execution_context.device_policy,
                                              input_indices.rbegin(),
                                              input_indices.rend(),
                                              bin_indices.rbegin());
@@ -1047,8 +1084,11 @@ struct DistinctHistogramEval {
       //
       // Example 2:
       // reduced_vals = [ 1, 3, 5, 6, 7, 8, 10 ]
-      ::thrust::gather(
-          ::thrust::device, lstart, lend, resultvec.begin(), reduced_vals.begin());
+      ::thrust::gather(execution_context.device_policy,
+                       lstart,
+                       lend,
+                       resultvec.begin(),
+                       reduced_vals.begin());
 
       // Now offset the initial bin indices to get to the end of the bin.
       // From the end of the bin we'll get the count. This will be used to suggest
@@ -1058,7 +1098,7 @@ struct DistinctHistogramEval {
       //
       // Example 2:
       // bin_indices = [3, 5, 6, 8, 9, 10, 11]
-      ::thrust::transform(::thrust::device,
+      ::thrust::transform(execution_context.device_policy,
                           qstart,
                           qend,
                           qstart,
@@ -1071,7 +1111,7 @@ struct DistinctHistogramEval {
       //
       // Example 2:
       // input_indices = [ 0, 1, 2, 3, 4, 5, 6 ]
-      ::thrust::lower_bound(::thrust::device,
+      ::thrust::lower_bound(execution_context.device_policy,
                             resultcntvec.begin(),
                             resultcntvec.end(),
                             qstart,
@@ -1084,12 +1124,15 @@ struct DistinctHistogramEval {
       //
       // Example 2
       // reduce_cnts = [ 3, 5, 7, 8, 9, 10, 12]
-      ::thrust::gather(
-          ::thrust::device, lstart, lend, resultcntvec.begin(), reduced_cnts.begin());
+      ::thrust::gather(execution_context.device_policy,
+                       lstart,
+                       lend,
+                       resultcntvec.begin(),
+                       reduced_cnts.begin());
 
       // Because of the initial histogram, again we can have duplicates here, so we need
       // to clear those out. This should be ok for approximates
-      auto reduced_newends = ::thrust::unique_by_key(::thrust::device,
+      auto reduced_newends = ::thrust::unique_by_key(execution_context.device_policy,
                                                      reduced_cnts.begin(),
                                                      reduced_cnts.end(),
                                                      reduced_vals.begin());
@@ -1106,7 +1149,7 @@ struct DistinctHistogramEval {
       // Example 2:
       // reduced_cnts = [3, 2, 2, 1, 1, 1, 2]
       ::thrust::adjacent_difference(
-          ::thrust::device, red_cnts_start, red_cnts_end, red_cnts_start);
+          execution_context.device_policy, red_cnts_start, red_cnts_end, red_cnts_start);
 
       // So in the end
       // Example 1:
@@ -1180,18 +1223,21 @@ void AggDistinctHistogramEvaluator::runOp(
 namespace {
 
 template <typename T, typename TT>
-void findQuantiles(std::vector<T>& quantiles,
+void findQuantiles(DataMgrThrustContext& execution_context,
+                   std::vector<T>& quantiles,
                    const AggQuantileProps& props,
                    const std::vector<T>& vals,
-                   const ::thrust::device_vector<T>& thrust_vals,
                    const AnyDataType& distinct_cnts) {
   const auto& cnts = distinct_cnts.getVectorRef<TT>();
-  ::thrust::device_vector<TT> thrust_cnts(distinct_cnts.size());
+  auto thrust_cnts =
+      make_device_vector_from_context<TT>(execution_context, distinct_cnts.size());
   cuMemcpyHtoD((CUdeviceptr)::thrust::raw_pointer_cast(thrust_cnts.data()),
                &cnts[0],
                cnts.size() * sizeof(TT));
-  ::thrust::inclusive_scan(
-      ::thrust::device, thrust_cnts.begin(), thrust_cnts.end(), thrust_cnts.begin());
+  ::thrust::inclusive_scan(execution_context.device_policy,
+                           thrust_cnts.begin(),
+                           thrust_cnts.end(),
+                           thrust_cnts.begin());
   const uint32_t population_size = thrust_cnts[thrust_cnts.size() - 1];
   if (population_size == 1) {
     quantiles.resize(quantiles.size() + props.num_quantiles - 1, vals[0]);
@@ -1202,8 +1248,10 @@ void findQuantiles(std::vector<T>& quantiles,
     double curr_quantile = quantile_diff;
     for (size_t i = 0; i < props.num_quantiles - 1; ++i, curr_quantile += quantile_diff) {
       const auto quantile_idx = static_cast<TT>(std::ceil(curr_quantile));
-      const auto range = ::thrust::equal_range(
-          ::thrust::device, thrust_cnts.begin(), thrust_cnts.end(), quantile_idx);
+      const auto range = ::thrust::equal_range(execution_context.device_policy,
+                                               thrust_cnts.begin(),
+                                               thrust_cnts.end(),
+                                               quantile_idx);
       const auto idx1 = range.first - thrust_cnts.begin();
       const auto value0 = vals[idx1];
       if (range.first != range.second) {
@@ -1221,7 +1269,8 @@ void findQuantiles(std::vector<T>& quantiles,
 
 template <typename T, int numElems = 1>
 struct QuantileEval {
-  static AggDataList eval(const AggQuantileProps& props,
+  static AggDataList eval(DataMgrThrustContext& execution_context,
+                          const AggQuantileProps& props,
                           const AnyDataType& distinct_vals,
                           const AnyDataType& distinct_cnts) {
     const auto& vals = distinct_vals.getVectorRef<T>();
@@ -1237,14 +1286,16 @@ struct QuantileEval {
         quantiles.push_back(distinct_vals.getValAtIndex<T>(0));
       }
 
-      ::thrust::device_vector<T> thrust_vals(vals.size());
+      auto thrust_vals =
+          make_device_vector_from_context<T>(execution_context, vals.size());
       cuMemcpyHtoD((CUdeviceptr)::thrust::raw_pointer_cast(thrust_vals.data()),
                    &vals[0],
                    vals.size() * sizeof(T));
       if (distinct_cnts.getType() == QueryDataType::UINT) {
-        findQuantiles<T, uint32_t>(quantiles, props, vals, thrust_vals, distinct_cnts);
+        findQuantiles<T, uint32_t>(
+            execution_context, quantiles, props, vals, distinct_cnts);
       } else {
-        findQuantiles<T, int>(quantiles, props, vals, thrust_vals, distinct_cnts);
+        findQuantiles<T, int>(execution_context, quantiles, props, vals, distinct_cnts);
       }
 
       if (props.include_extrema) {
@@ -1272,7 +1323,8 @@ void AggQuantileEvaluator::runOpFromHistogramResults(
 namespace {
 template <typename T, int numElems = 1>
 struct TopBottomKEval {
-  static AggDataList eval(const bool ascending,
+  static AggDataList eval(DataMgrThrustContext& execution_context,
+                          const bool ascending,
                           const uint16_t k,
                           const AnyDataType& distinct_vals,
                           const AnyDataType& distinct_cnts) {
@@ -1281,24 +1333,25 @@ struct TopBottomKEval {
       return {std::make_shared<AnyDataType>(vals)};
     }
 
-    ::thrust::device_vector<T> thrust_vals(vals.size());
+    auto thrust_vals = make_device_vector_from_context<T>(execution_context, vals.size());
     cuMemcpyHtoD((CUdeviceptr)::thrust::raw_pointer_cast(thrust_vals.data()),
                  &vals[0],
                  vals.size() * sizeof(T));
     if (distinct_cnts.getType() == QueryDataType::UINT) {
       const auto& cnts = distinct_cnts.getVectorRef<uint32_t>();
-      ::thrust::device_vector<uint32_t> thrust_cnts(distinct_cnts.size());
+      auto thrust_cnts = make_device_vector_from_context<uint32_t>(execution_context,
+                                                                   distinct_cnts.size());
       cuMemcpyHtoD((CUdeviceptr)::thrust::raw_pointer_cast(thrust_cnts.data()),
                    &cnts[0],
                    cnts.size() * sizeof(uint32_t));
       if (ascending) {
-        ::thrust::sort_by_key(::thrust::device,
+        ::thrust::sort_by_key(execution_context.device_policy,
                               thrust_cnts.begin(),
                               thrust_cnts.end(),
                               thrust_vals.begin(),
                               ::thrust::less<uint32_t>());
       } else {
-        ::thrust::sort_by_key(::thrust::device,
+        ::thrust::sort_by_key(execution_context.device_policy,
                               thrust_cnts.begin(),
                               thrust_cnts.end(),
                               thrust_vals.begin(),
@@ -1306,18 +1359,19 @@ struct TopBottomKEval {
       }
     } else {
       const auto& cnts = distinct_cnts.getVectorRef<int>();
-      ::thrust::device_vector<int> thrust_cnts(distinct_cnts.size());
+      auto thrust_cnts = make_device_vector_from_context<uint32_t>(execution_context,
+                                                                   distinct_cnts.size());
       cuMemcpyHtoD((CUdeviceptr)::thrust::raw_pointer_cast(thrust_cnts.data()),
                    &cnts[0],
                    cnts.size() * sizeof(int));
       if (ascending) {
-        ::thrust::sort_by_key(::thrust::device,
+        ::thrust::sort_by_key(execution_context.device_policy,
                               thrust_cnts.begin(),
                               thrust_cnts.end(),
                               thrust_vals.begin(),
                               ::thrust::less<int>());
       } else {
-        ::thrust::sort_by_key(::thrust::device,
+        ::thrust::sort_by_key(execution_context.device_policy,
                               thrust_cnts.begin(),
                               thrust_cnts.end(),
                               thrust_vals.begin(),

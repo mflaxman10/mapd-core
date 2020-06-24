@@ -376,6 +376,14 @@ const XformOp::EvalResult XformOp::evaluate(const std::string& evaluatorName,
   return evaluateInternal(evaluatorName, myMappedBuffersPtr);
 }
 
+Data_Namespace::DataMgr& XformOp::getDataMgr() {
+  const auto prntXform = _prntXform.lock();
+  CHECK(prntXform);
+  auto data_mgr = prntXform->_ctx.getDataMgr();
+  CHECK(data_mgr);
+  return *data_mgr;
+}
+
 const CudaMgr_Namespace::CudaMgr* XformOp::getCudaMgr() const {
   const auto prntXform = _prntXform.lock();
   CHECK(prntXform);

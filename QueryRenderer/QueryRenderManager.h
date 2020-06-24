@@ -1,9 +1,11 @@
 #pragma once
 
-#include "CudaMgr/CudaMgr.h"
+#include <mutex>
+
 #include "GfxDriver/GfxContext.h"
 #include "QueryRenderer/Cache/HitTestCacheResults.h"
 #include "QueryRenderer/Interface/AggDataTypes.h"
+#include "QueryRenderer/Interface/DataMgr_ForwardDeclarations.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 #include "QueryRenderer/Interface/RenderRequestInfo.h"
 #include "QueryRenderer/Interface/RenderSession.h"
@@ -34,7 +36,7 @@ class QueryRenderManager {
   static constexpr int16_t kAggregatorNodeIndex = 4094;
   static constexpr int64_t kNonDistributedNodeIndex = -1;
 
-  QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
+  QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
                      const size_t render_mem_bytes = 500000,
                      const size_t render_cache_limit = 500,
                      const bool compositor_use_last_gpu = false,
@@ -42,7 +44,9 @@ class QueryRenderManager {
 
   ~QueryRenderManager();
 
-  const CudaMgr_Namespace::CudaMgr* getCudaMgr() const { return cuda_mgr_; }
+  Data_Namespace::DataMgr* getDataMgr() { return data_mgr_; }
+  CudaMgr_Namespace::CudaMgr* getCudaMgr();
+  const CudaMgr_Namespace::CudaMgr* getCudaMgr() const;
   const QueryRenderer& getRenderer() const { return *renderer_; }
 
   //
@@ -141,7 +145,7 @@ class QueryRenderManager {
   void clearCpuMemory();
 
  private:
-  CudaMgr_Namespace::CudaMgr* cuda_mgr_;
+  Data_Namespace::DataMgr* data_mgr_;
   std::unique_ptr<RenderCmdQueue> command_queue_;
   std::unique_ptr<gfx::GfxContext> gfx_context_;
 

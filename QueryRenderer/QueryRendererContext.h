@@ -4,13 +4,13 @@
 #include <boost/multi_index/mem_fun.hpp>
 #include <boost/multi_index_container.hpp>
 
-#include "CudaMgr/CudaMgr.h"
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Math/Matrix2d.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/Transforms/Enums.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Interface/AggDataTypes.h"
+#include "QueryRenderer/Interface/DataMgr_ForwardDeclarations.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 #include "QueryRenderer/JSONRefObject.h"
 #include "QueryRenderer/Marks/Types.h"
@@ -54,7 +54,7 @@ class QueryRendererContext {
   // kPostAggregation refers to leaf-merging has been performed, and
   // the aggregated data has been set by the aggregator.
   enum class DistribDataAggMode { kPreAggregation, kPostAggregation };
-  explicit QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
+  explicit QueryRendererContext(Data_Namespace::DataMgr* dataMgr,
                                 const RenderSession* renderSession,
                                 GlobalRenderContext& globalContext,
                                 bool doHitTest = false,
@@ -63,7 +63,8 @@ class QueryRendererContext {
   ~QueryRendererContext();
 
   // system components
-  const CudaMgr_Namespace::CudaMgr* getCudaMgr() const { return cuda_mgr_; }
+  Data_Namespace::DataMgr* getDataMgr() const { return data_mgr_; }
+  const CudaMgr_Namespace::CudaMgr* getCudaMgr() const;
   const gfx::ShaderManager& getShaderManager() const;
 
   // Metadata (may be null)
@@ -313,7 +314,7 @@ class QueryRendererContext {
   //
   // System
   //
-  CudaMgr_Namespace::CudaMgr* cuda_mgr_;
+  Data_Namespace::DataMgr* data_mgr_;
   GlobalRenderContext& global_context_;
 
   //

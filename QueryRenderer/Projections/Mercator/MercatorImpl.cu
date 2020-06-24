@@ -40,22 +40,34 @@ struct y_functor : thrust::ThrustProjectionFunctor {
   }
 };
 
-void MercatorTransformationPolicy::x(int8_t* handle,
+void MercatorTransformationPolicy::x(DataMgrThrustContext& thrust_context,
+                                     int8_t* handle,
                                      uint64_t num_bytes,
                                      const BufferLayoutShPtr& data_layout,
                                      const std::string& x_attr_name,
                                      const int64_t* const invalidkey) const {
-  thrust::ThrustProjectionTransform::transform(
-      handle, num_bytes, x_attr_name, data_layout, invalidkey, x_functor());
+  thrust::ThrustProjectionTransform::transform(thrust_context,
+                                               handle,
+                                               num_bytes,
+                                               x_attr_name,
+                                               data_layout,
+                                               invalidkey,
+                                               x_functor());
 }
 
-void MercatorTransformationPolicy::y(int8_t* handle,
+void MercatorTransformationPolicy::y(DataMgrThrustContext& thrust_context,
+                                     int8_t* handle,
                                      uint64_t num_bytes,
                                      const BufferLayoutShPtr& data_layout,
                                      const std::string& y_attr_name,
                                      const int64_t* const invalidkey) const {
-  thrust::ThrustProjectionTransform::transform(
-      handle, num_bytes, y_attr_name, data_layout, invalidkey, y_functor());
+  thrust::ThrustProjectionTransform::transform(thrust_context,
+                                               handle,
+                                               num_bytes,
+                                               y_attr_name,
+                                               data_layout,
+                                               invalidkey,
+                                               y_functor());
 }
 
 double MercatorTransformationPolicy::transformX(double x) {

@@ -19,17 +19,37 @@
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 
+#include "DataMgr/Allocators/thrust/TypedThrustAllocator.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustTransform.h"
 #include "GfxDriver/Drivers/GL/Resources/Enums.h"
 #include "QueryRenderer/Interop/CudaHandle.h"
+#include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"
 #include "Shared/sqltypes.h"
 
 namespace QueryEngine {
 namespace Rendering {
 namespace thrust {
 
+using Data_Namespace::ThrustAllocatorDeviceVector;
+using Data_Namespace::TypedThrustAllocator;
+
 class PolygonDataConverter {
  public:
+  PolygonDataConverter(QueryRenderer::DataMgrThrustContext&& thrust_context)
+      : thrust_context_(std::move(thrust_context))
+      , d_sorted_row_index(
+            QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_))
+      , d_render_groups(
+            QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_))
+      , d_num_verts_per_row(
+            QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_))
+      , d_num_polys_per_row(
+            QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_))
+      , d_first_vert_per_row(
+            QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_))
+      , d_first_poly_per_row(
+            QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_)) {}
+
   //
   // Stage 1
   //
@@ -82,12 +102,13 @@ class PolygonDataConverter {
 
  private:
   // device persistent between the two stages
-  ::thrust::device_vector<uint32_t> d_sorted_row_index;
-  ::thrust::device_vector<uint32_t> d_render_groups;
-  ::thrust::device_vector<uint32_t> d_num_verts_per_row;
-  ::thrust::device_vector<uint32_t> d_num_polys_per_row;
-  ::thrust::device_vector<uint32_t> d_first_vert_per_row;
-  ::thrust::device_vector<uint32_t> d_first_poly_per_row;
+  QueryRenderer::DataMgrThrustContext thrust_context_;
+  ThrustAllocatorDeviceVector<uint32_t> d_sorted_row_index;
+  ThrustAllocatorDeviceVector<uint32_t> d_render_groups;
+  ThrustAllocatorDeviceVector<uint32_t> d_num_verts_per_row;
+  ThrustAllocatorDeviceVector<uint32_t> d_num_polys_per_row;
+  ThrustAllocatorDeviceVector<uint32_t> d_first_vert_per_row;
+  ThrustAllocatorDeviceVector<uint32_t> d_first_poly_per_row;
 };
 
 }  // namespace thrust

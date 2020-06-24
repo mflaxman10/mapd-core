@@ -19,19 +19,34 @@
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 
+#include "DataMgr/Allocators/thrust/TypedThrustAllocator.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustTransform.h"
 #include "GfxDriver/Drivers/GL/Resources/Enums.h"
 #include "QueryRenderer/Interop/CudaHandle.h"
+#include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"
 #include "Shared/sqltypes.h"
 
 namespace QueryEngine {
 namespace Rendering {
 namespace thrust {
 
+using Data_Namespace::ThrustAllocatorDeviceVector;
+using Data_Namespace::TypedThrustAllocator;
+
 class LineDataConverter {
  public:
-  LineDataConverter() {}
-  ~LineDataConverter() {}
+  LineDataConverter(QueryRenderer::DataMgrThrustContext&& thrust_context)
+      : thrust_context_(std::move(thrust_context))
+      , d_valid_row_indices(
+            QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_))
+      , d_num_verts_per_valid_row(
+            QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_))
+      , d_num_lines_per_valid_row(
+            QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_))
+      , d_first_vert_per_valid_row(
+            QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_))
+      , d_first_line_per_valid_row(
+            QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_)) {}
 
   //
   // Stage 1
@@ -74,11 +89,12 @@ class LineDataConverter {
 
  private:
   // device persistent between the two stages
-  ::thrust::device_vector<uint32_t> d_valid_row_indices;
-  ::thrust::device_vector<uint32_t> d_num_verts_per_valid_row;
-  ::thrust::device_vector<uint32_t> d_num_lines_per_valid_row;
-  ::thrust::device_vector<uint32_t> d_first_vert_per_valid_row;
-  ::thrust::device_vector<uint32_t> d_first_line_per_valid_row;
+  QueryRenderer::DataMgrThrustContext thrust_context_;
+  ThrustAllocatorDeviceVector<uint32_t> d_valid_row_indices;
+  ThrustAllocatorDeviceVector<uint32_t> d_num_verts_per_valid_row;
+  ThrustAllocatorDeviceVector<uint32_t> d_num_lines_per_valid_row;
+  ThrustAllocatorDeviceVector<uint32_t> d_first_vert_per_valid_row;
+  ThrustAllocatorDeviceVector<uint32_t> d_first_line_per_valid_row;
 };
 
 }  // namespace thrust

@@ -88,7 +88,7 @@ bool MercatorProjection::updateFromJSONObj(const JSONLocation& json_loc) {
 
 void MercatorProjection::applyProjectionTransformToData(
     const QueryDataTableShPtr data_ptr,
-    const CudaMgr_Namespace::CudaMgr* cuda_mgr_ptr,
+    Data_Namespace::DataMgr& data_mgr,
     const GlobalRenderContext& globalContext,
     const std::vector<BaseMark::CoordAttrInfo2d>& coord_prop_info) const {
 #ifdef HAVE_CUDA
@@ -129,6 +129,7 @@ void MercatorProjection::applyProjectionTransformToData(
     return;
   }
 
+  auto cuda_mgr_ptr = data_mgr.getCudaMgr();
   CudaMappedBuffers::InputMap inputs;
   std::unordered_map<std::string, std::string> xy_map;
 
@@ -171,16 +172,18 @@ void MercatorProjection::applyProjectionTransformToData(
     auto all_input_info =
         buffer_interop_handler.getCudaBuffersForInputs(data_ptr, inputs);
 
-    auto perGpuWork = [cuda_mgr_ptr](const auto& gpu_item,
-                                     const auto& data_layout,
-                                     const auto& x_attr_name,
-                                     const auto& y_attr_name) {
+    auto perGpuWork = [&data_mgr, cuda_mgr_ptr](const auto& gpu_item,
+                                                const auto& data_layout,
+                                                const auto& x_attr_name,
+                                                const auto& y_attr_name) {
       cuda_mgr_ptr->setContext(gpu_item.first);
+      DataMgrThrustContext thrust_context(ThrustAllocator(&data_mgr, gpu_item.first));
       const auto offset =
           gpu_item.second.buf->getLayoutManager().getOffsetBytes(data_layout);
       const auto bytestouse =
           gpu_item.second.buf->getLayoutManager().getNumUsedBytes(data_layout);
       Projection::applyProjectionTransform(
+          thrust_context,
 #ifdef HAVE_CUDA
           reinterpret_cast<int8_t*>(
               ::thrust::raw_pointer_cast(gpu_item.second.thrustDataPtr + offset)),

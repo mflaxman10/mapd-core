@@ -1,5 +1,7 @@
 #include "QueryRenderer/QueryRenderManager.h"
 
+#include "CudaMgr/CudaMgr.h"
+#include "DataMgr/DataMgr.h"
 #include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Resources/Enums.h"
@@ -46,12 +48,12 @@ void QueryRenderManager::atExitHandler() {
   }
 }
 
-QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
+QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
                                        const size_t render_mem_bytes,
                                        const size_t render_cache_limit,
                                        const bool compositor_use_last_gpu,
                                        const size_t num_samples)
-    : cuda_mgr_(cuda_mgr)
+    : data_mgr_(data_mgr)
     , command_queue_(std::make_unique<RenderCmdQueue>())
     , render_session_mgr_(std::make_unique<RenderSessionMgr>(render_cache_limit)) {
   auto shader_library = std::make_unique<GfxDriver::Library>();
@@ -71,10 +73,11 @@ QueryRenderManager::QueryRenderManager(CudaMgr_Namespace::CudaMgr* cuda_mgr,
       *this, *gfx_context_, render_mem_bytes, compositor_use_last_gpu, num_samples);
   renderer_ = std::make_unique<QueryRenderer>(*global_context_);
 
+  auto cuda_mgr = data_mgr->getCudaMgr();
   poly_cache_mgr_ =
-      std::make_unique<PolyMgr>(*global_context_, *command_queue_, cuda_mgr_);
+      std::make_unique<PolyMgr>(*global_context_, *command_queue_, cuda_mgr);
   line_cache_mgr_ = std::make_unique<LineMgr>(
-      *global_context_, *command_queue_, cuda_mgr_, buffer_mutex_);
+      *global_context_, *command_queue_, cuda_mgr, buffer_mutex_);
 
   // Register our atexit handler. This is necessary to ensure that we clear resources
   // and destroy contexts before the ICDs atexit handlers are called.
@@ -100,13 +103,23 @@ QueryRenderManager::~QueryRenderManager() {
   }
 }
 
+CudaMgr_Namespace::CudaMgr* QueryRenderManager::getCudaMgr() {
+  CHECK(data_mgr_);
+  return data_mgr_->getCudaMgr();
+}
+
+const CudaMgr_Namespace::CudaMgr* QueryRenderManager::getCudaMgr() const {
+  CHECK(data_mgr_);
+  return data_mgr_->getCudaMgr();
+}
+
 size_t QueryRenderManager::getRenderMemorySizeInBytes() const {
   return global_context_->getRenderMemBytes();
 }
 
 void QueryRenderManager::setCudaContext(const size_t gpu_index) const {
 #ifdef HAVE_CUDA
-  cuda_mgr_->setContext(gpu_index);
+  getCudaMgr()->setContext(gpu_index);
 #endif  // HAVE_CUDA
 }
 
@@ -117,7 +130,7 @@ void QueryRenderManager::addRenderSessionInternal(
   // Lazy init of GlobalRenderContext
   global_context_->init(gfx_context_->getPrimaryDriver());
   auto ctx = std::make_unique<QueryRendererContext>(
-      cuda_mgr_, render_session.get(), *global_context_, do_hit_test, do_depth_test);
+      data_mgr_, render_session.get(), *global_context_, do_hit_test, do_depth_test);
   render_session_mgr_->addRenderSession(render_session, std::move(ctx));
 }
 

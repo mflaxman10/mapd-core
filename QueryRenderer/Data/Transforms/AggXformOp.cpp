@@ -13,6 +13,8 @@
 #include "QueryRenderer/Utils/TypeUtils.h"
 
 #ifdef HAVE_CUDA
+#include "DataMgr/Allocators/ThrustAllocator.h"
+#include "DataMgr/DataMgr.h"
 #include "QueryRenderer/Utils/CudaUtils.h"
 #endif  // HAVE_CUDA
 
@@ -167,7 +169,7 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
     AggOpClass* agg_op,
     const XformShPtr& prnt_xform,
     const CudaMappedBuffers::InputMap& inputs,
-    const CudaMgr_Namespace::CudaMgr* cuda_mgr,
+    Data_Namespace::DataMgr& data_mgr,
     QueryRendererContext& ctx,
     const std::string& evaluator_name,
     const bool must_have_data,
@@ -199,13 +201,16 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
       CHECK(dep_op);
       const auto& results = dep_op->getResults();
       if (results.size()) {
-        auto& cudaCtxVector = cuda_mgr->getDeviceContexts();
+        auto& cudaCtxVector = data_mgr.getCudaMgr()->getDeviceContexts();
         // TODO(croot): have a better metric for which gpu to use here
         // Use the one with less gpu memory?
         // Defaulting to the first for now.
         CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[0]), 0);
-        op_eval =
-            thrust::ThrustDepResultOpEvaluator::createEvaluator(agg_op, dep_op, Fargs...);
+        op_eval = thrust::ThrustDepResultOpEvaluator::createEvaluator(
+            agg_op,
+            dep_op,
+            std::make_unique<DataMgrThrustContext>(ThrustAllocator(&data_mgr, 0)),
+            Fargs...);
 
         if (is_distrib_render) {
           ctx.setAggData(evaluator_name,
@@ -236,7 +241,7 @@ const XformOp::EvalResult evaluateThrustOperator(
     AggOpClass* agg_op,
     const XformShPtr& prnt_xform,
     const CudaMappedBuffers::InputMap& inputs,
-    const CudaMgr_Namespace::CudaMgr* cudamgr,
+    Data_Namespace::DataMgr& data_mgr,
     QueryRendererContext& ctx,
     const std::string& evaluator_name,
     CudaMappedBuffers* mapped_buffers,
@@ -276,15 +281,18 @@ const XformOp::EvalResult evaluateThrustOperator(
                         agg_op,
                         std::placeholders::_1,
                         std::placeholders::_2,
-                        *itr,
                         std::placeholders::_3,
+                        *itr,
                         std::placeholders::_4,
+                        std::placeholders::_5,
                         std::forward<Targs>(Fargs)...);
-          auto& cudaCtxVector = cudamgr->getDeviceContexts();
-          auto dowork = [&cudaCtxVector, &createfunc](const auto& gpuitem) {
+          auto& cudaCtxVector = data_mgr.getCudaMgr()->getDeviceContexts();
+          auto dowork = [&data_mgr, &cudaCtxVector, &createfunc](const auto& gpuitem) {
             CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[gpuitem.first]),
                                      gpuitem.first);
-            return createfunc(gpuitem.second.thrustDataPtr,
+            return createfunc(std::make_unique<DataMgrThrustContext>(
+                                  ThrustAllocator(&data_mgr, gpuitem.first)),
+                              gpuitem.second.thrustDataPtr,
                               gpuitem.second.numbytes,
                               gpuitem.second.buf,
                               gpuitem.second.invalidKey);
@@ -410,7 +418,7 @@ const XformOp::EvalResult AggCountOp::_evaluate(
   return evaluateThrustOperator(this,
                                 _prntXform.lock(),
                                 _inputs,
-                                getCudaMgr(),
+                                getDataMgr(),
                                 getRenderContextNonConst(),
                                 evaluatorName,
                                 mappedBuffers,
@@ -438,7 +446,7 @@ const XformOp::EvalResult AggValidOp::_evaluate(
   return evaluateThrustOperator(this,
                                 _prntXform.lock(),
                                 _inputs,
-                                getCudaMgr(),
+                                getDataMgr(),
                                 getRenderContextNonConst(),
                                 evaluatorName,
                                 mappedBuffers,
@@ -466,7 +474,7 @@ const XformOp::EvalResult AggMissingOp::_evaluate(
   return evaluateThrustOperator(this,
                                 _prntXform.lock(),
                                 _inputs,
-                                getCudaMgr(),
+                                getDataMgr(),
                                 getRenderContextNonConst(),
                                 evaluatorName,
                                 mappedBuffers,
@@ -486,7 +494,7 @@ const XformOp::EvalResult AggMinOp::_evaluate(
   return evaluateThrustOperator(this,
                                 _prntXform.lock(),
                                 _inputs,
-                                getCudaMgr(),
+                                getDataMgr(),
                                 getRenderContextNonConst(),
                                 evaluatorName,
                                 mappedBuffers,
@@ -506,7 +514,7 @@ const XformOp::EvalResult AggMaxOp::_evaluate(
   return evaluateThrustOperator(this,
                                 _prntXform.lock(),
                                 _inputs,
-                                getCudaMgr(),
+                                getDataMgr(),
                                 getRenderContextNonConst(),
                                 evaluatorName,
                                 mappedBuffers,
@@ -526,7 +534,7 @@ const XformOp::EvalResult AggSumOp::_evaluate(
   return evaluateThrustOperator(this,
                                 _prntXform.lock(),
                                 _inputs,
-                                getCudaMgr(),
+                                getDataMgr(),
                                 getRenderContextNonConst(),
                                 evaluatorName,
                                 mappedBuffers,
@@ -635,7 +643,7 @@ const XformOp::EvalResult AggSqDiffSumOp::_evaluate(
   return evaluateThrustOperator(this,
                                 _prntXform.lock(),
                                 _inputs,
-                                getCudaMgr(),
+                                getDataMgr(),
                                 getRenderContextNonConst(),
                                 evaluatorName,
                                 mappedBuffers,
@@ -842,7 +850,7 @@ const XformOp::EvalResult AggDistinctOp::_evaluate(
   return evaluateThrustOperator(this,
                                 _prntXform.lock(),
                                 _inputs,
-                                getCudaMgr(),
+                                getDataMgr(),
                                 getRenderContextNonConst(),
                                 evaluatorName,
                                 mappedBuffers,
@@ -915,7 +923,7 @@ const XformOp::EvalResult AggDistinctHistogramOp::_evaluate(
   return evaluateThrustOperator(this,
                                 _prntXform.lock(),
                                 _inputs,
-                                getCudaMgr(),
+                                getDataMgr(),
                                 getRenderContextNonConst(),
                                 evaluatorName,
                                 mappedBuffers,
@@ -947,10 +955,9 @@ const XformOp::EvalResult AggQuantileOp::_evaluate(
   try {
     CHECK_EQ(depoutputs_.size(), 1u);
     const auto itr = depoutputs_.begin();
-    auto cuda_mgr = this->getCudaMgr();
-    CHECK(cuda_mgr);
-    return {true,
-            Evaluator::create(this, *cuda_mgr, dependencyResults, itr->second, props_)};
+    return {
+        true,
+        Evaluator::create(this, getDataMgr(), dependencyResults, itr->second, props_)};
   } catch (...) {
     LOG_AGG_INFO_AND_THROW(*this);
   }
@@ -988,7 +995,7 @@ const XformOp::EvalResult AggTopBottomKOp::_evaluate(
   return evaluateThrustOperatorFromDepResults(this,
                                               _prntXform.lock(),
                                               _inputs,
-                                              getCudaMgr(),
+                                              getDataMgr(),
                                               getRenderContextNonConst(),
                                               evaluatorName,
                                               false,

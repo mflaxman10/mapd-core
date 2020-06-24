@@ -103,7 +103,7 @@ RenderHandler::Impl::Impl(DBHandler* db_handler,
   // or cpu-mode with software rendering is supported.
   if (!db_handler_->cpu_mode_only_) {
     render_manager_ = std::make_unique<::QueryRenderer::QueryRenderManager>(
-        db_handler_->data_mgr_->getCudaMgr(),
+        db_handler_->data_mgr_.get(),
         render_mem_bytes,
         max_concurrent_render_sessions,
         compositor_use_last_gpu,

@@ -9,6 +9,7 @@
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
 
+#include "DataMgr/DataMgr.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "QueryRenderer/Cache/ResultCache.h"
@@ -34,13 +35,13 @@ QueryRendererContext::DataTableTypeKey::operator()(
   return static_cast<result_type>(rtn);
 }
 
-QueryRendererContext::QueryRendererContext(CudaMgr_Namespace::CudaMgr* cudaMgr,
+QueryRendererContext::QueryRendererContext(Data_Namespace::DataMgr* dataMgr,
                                            const RenderSession* renderSession,
                                            GlobalRenderContext& globalContext,
                                            bool doHitTest,
                                            bool doDepthTest)
     : num_required_accumulator_textures_(0)
-    , cuda_mgr_(cudaMgr)
+    , data_mgr_(dataMgr)
     , global_context_(globalContext)
     , render_session_(renderSession)
     , do_hit_test_(doHitTest)
@@ -71,6 +72,13 @@ void QueryRendererContext::clear() {
   event_callbacks_map_.clear();
   json_cache_ = nullptr;
   num_required_accumulator_textures_ = 0;
+}
+
+const CudaMgr_Namespace::CudaMgr* QueryRendererContext::getCudaMgr() const {
+  if (data_mgr_) {
+    return data_mgr_->getCudaMgr();
+  }
+  return nullptr;
 }
 
 void QueryRendererContext::updateConfigGpuResources() {

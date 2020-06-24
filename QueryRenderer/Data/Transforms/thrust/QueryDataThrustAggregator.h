@@ -6,6 +6,8 @@
 #include "../../../Utils/CudaUtils.h"
 #include "../Types.h"
 
+#include "QueryRenderer/Utils/thrust/ThrustExecutionContext.h"
+
 #ifdef HAVE_CUDA
 #include <thrust/device_ptr.h>
 #else
@@ -42,32 +44,42 @@ class BaseThrustOpEvaluator : public OpEvaluator {
  protected:
   BaseThrustOpEvaluator(const XformOp* prnt_xform_op);
 
+  void setExecutionContext(std::unique_ptr<DataMgrThrustContext> execution_context) {
+    CHECK(!execution_context_);
+    execution_context_ = std::move(execution_context);
+  }
+
+  DataMgrThrustContext& getExecutionContext() {
+    CHECK(execution_context_);
+    return *execution_context_;
+  }
+
   template <template <typename, int> class Functor, typename... Targs>
   void runMultiTypeOp(const QueryDataType columnDataType, Targs&&... Fargs) {
     switch (columnDataType) {
       case QueryDataType::INT:
-        results_ =
-            Functor<QueryDataTypeSelector<QueryDataType::INT>::type, 1>::eval(Fargs...);
+        results_ = Functor<QueryDataTypeSelector<QueryDataType::INT>::type, 1>::eval(
+            getExecutionContext(), Fargs...);
         break;
       case QueryDataType::UINT:
-        results_ =
-            Functor<QueryDataTypeSelector<QueryDataType::UINT>::type, 1>::eval(Fargs...);
+        results_ = Functor<QueryDataTypeSelector<QueryDataType::UINT>::type, 1>::eval(
+            getExecutionContext(), Fargs...);
         break;
       case QueryDataType::FLOAT:
-        results_ =
-            Functor<QueryDataTypeSelector<QueryDataType::FLOAT>::type, 1>::eval(Fargs...);
+        results_ = Functor<QueryDataTypeSelector<QueryDataType::FLOAT>::type, 1>::eval(
+            getExecutionContext(), Fargs...);
         break;
       case QueryDataType::DOUBLE:
         results_ = Functor<QueryDataTypeSelector<QueryDataType::DOUBLE>::type, 1>::eval(
-            Fargs...);
+            getExecutionContext(), Fargs...);
         break;
       case QueryDataType::UINT64:
         results_ = Functor<QueryDataTypeSelector<QueryDataType::UINT64>::type, 1>::eval(
-            Fargs...);
+            getExecutionContext(), Fargs...);
         break;
       case QueryDataType::INT64:
-        results_ =
-            Functor<QueryDataTypeSelector<QueryDataType::INT64>::type, 1>::eval(Fargs...);
+        results_ = Functor<QueryDataTypeSelector<QueryDataType::INT64>::type, 1>::eval(
+            getExecutionContext(), Fargs...);
         break;
       default:
         throw std::runtime_error(
@@ -93,6 +105,8 @@ class BaseThrustOpEvaluator : public OpEvaluator {
 
   virtual void initWithNullData(const QueryDataType dataType) = 0;
 
+  std::unique_ptr<DataMgrThrustContext> execution_context_;
+
  private:
   virtual void initWithEmptyData(const QueryDataType dataType) = 0;
 
@@ -106,6 +120,7 @@ class ThrustOpEvaluator : public BaseThrustOpEvaluator {
   template <class XformOpClass, typename... Targs>
   static OpEvaluatorShPtr createEvaluator(
       const XformOpClass* prnt_xform_op,
+      std::unique_ptr<DataMgrThrustContext> execution_context,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
       const CudaMappedBuffers::InputInfo& inputinfo,
@@ -114,6 +129,7 @@ class ThrustOpEvaluator : public BaseThrustOpEvaluator {
       Targs&&... Fargs) {
     std::shared_ptr<ThrustOpEvaluator> op(new typename XformOpClass::Evaluator(
         prnt_xform_op, invalidkey ? *invalidkey : 0, Fargs...));
+    op->setExecutionContext(std::move(execution_context));
     runOp(op, thrustDataPtr, numbytes, inputinfo, buf, invalidkey);
     return op;
   }
@@ -168,12 +184,15 @@ class ThrustDepResultOpEvaluator : public BaseThrustOpEvaluator {
   ~ThrustDepResultOpEvaluator() override = default;
 
   template <class XformOpClass, typename... Targs>
-  static OpEvaluatorShPtr createEvaluator(const XformOpClass* prnt_xform_op,
-                                          const OpEvaluatorShPtr& dep_op,
-                                          Targs&&... Fargs) {
+  static OpEvaluatorShPtr createEvaluator(
+      const XformOpClass* prnt_xform_op,
+      const OpEvaluatorShPtr& dep_op,
+      std::unique_ptr<DataMgrThrustContext> execution_context,
+      Targs&&... Fargs) {
 #ifdef HAVE_CUDA
     std::shared_ptr<ThrustDepResultOpEvaluator> op(
         new typename XformOpClass::Evaluator(prnt_xform_op, Fargs...));
+    op->setExecutionContext(std::move(execution_context));
     try {
       op->runOpFromDepResults(dep_op);
     } catch (std::bad_alloc& err) {
@@ -522,7 +541,7 @@ class AggQuantileEvaluator : public ThrustDepResultOpEvaluator {
   OpType getOpType() const final;
   static OpEvaluatorShPtr create(
       const AggQuantileOp* prnt_xform_op,
-      const CudaMgr_Namespace::CudaMgr& cuda_mgr,
+      Data_Namespace::DataMgr& data_mgr,
       const std::unordered_map<std::string, OpEvaluatorShPtr>& dependencyResults,
       const std::string& distincthistogramattr,
       const AggQuantileProps& props);

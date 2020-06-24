@@ -7,6 +7,7 @@
 #include <boost/multi_index_container.hpp>
 
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Types.h"
 #include "QueryRenderer/Interop/QueryBuffer.h"
 #include "QueryRenderer/Interop/Types.h"
@@ -55,21 +56,28 @@ using TmpLineBufferWkPtrMap = std::unordered_map<std::string, TmpLineBufferWkPtr
 using TmpRowsAndPolysPerRenderGroupMap =
     std::unordered_map<std::string, RowsAndPolysPerRenderGroupUqPtr>;
 
-struct AccumExtentsMaterials {
-  GfxDriver::MaterialUqPtr textureExtents;
-  GfxDriver::MaterialUqPtr textureArrayExtents;
-  GfxDriver::MaterialUqPtr textureStdDev;
-  GfxDriver::MaterialUqPtr textureArrayStdDev;
+struct AccumExtentsPipelines {
+  enum Index { kSingle, kArray, kCount };
+  gfx::MaterialUqPtr extentsMaterials[kCount];
+  gfx::MaterialUqPtr stdDevMaterials[kCount];
+
+  gfx::PipelineDescriptorUqPtr extentsPipelineDesc;
+  gfx::PipelineDescriptorUqPtr stdDevPipelineDesc;
+
+  gfx::resource_ptr<gfx::Pipeline> extentsPipelines[kCount];
+  gfx::resource_ptr<gfx::Pipeline> stdDevPipelines[kCount];
+
+  void destroyPipelines(gfx::ResourceManager& resource_manager);
 };
 
 class RootPerGpuData : private boost::noncopyable {
  public:
-  RootPerGpuData(GfxDriver::DeviceContextUqPtr&& deviceContext);
+  RootPerGpuData(gfx::DeviceContextUqPtr&& deviceContext);
   ~RootPerGpuData();
 
   GpuId getGpuId() const;
-  const ::GfxDriver::DeviceContext& getDeviceContext() const;
-  ::GfxDriver::ResourceManager& getResourceManager() const;
+  const gfx::DeviceContext& getDeviceContext() const;
+  gfx::ResourceManager& getResourceManager() const;
 
   void prepareRenderTargets(uint32_t width, uint32_t height);
 
@@ -110,9 +118,9 @@ class RootPerGpuData : private boost::noncopyable {
     return *indiboBufferPoolPtr;
   }
 
-  const AccumExtentsMaterials& getAccumExtentsMaterials() const {
-    CHECK(accumExtentsMaterialsPtr);
-    return *accumExtentsMaterialsPtr;
+  const AccumExtentsPipelines& getAccumExtentsPipelines() const {
+    CHECK(accumExtentsPipelinesPtr);
+    return *accumExtentsPipelinesPtr;
   }
 
   TmpLineBufferWkPtrs* getTmpLineBuffersForDataTable(const std::string& data_table_name);
@@ -132,7 +140,7 @@ class RootPerGpuData : private boost::noncopyable {
   void releaseLineAndPolyBuffers();
 
  private:
-  GfxDriver::DeviceContextUqPtr deviceContextPtr;
+  gfx::DeviceContextUqPtr deviceContextPtr;
   QueryVertexBufferShPtr queryResultBufferPtr;
 
   // TODO(croot): make a pool of framebuffers?
@@ -151,7 +159,7 @@ class RootPerGpuData : private boost::noncopyable {
   std::unique_ptr<QueryBufferPool<QueryIndirectVbo>> indvboBufferPoolPtr;
   std::unique_ptr<QueryBufferPool<QueryIndirectIbo>> indiboBufferPoolPtr;
 
-  std::unique_ptr<AccumExtentsMaterials> accumExtentsMaterialsPtr;
+  std::unique_ptr<AccumExtentsPipelines> accumExtentsPipelinesPtr;
 
   // Support multi-layer rendering using buffer pool allocations by mapping the
   // data table name to the temporary buffer pointers and other data
@@ -196,8 +204,8 @@ class BasePerGpuData {
   GpuId getGpuId() const;
   const RootPerGpuData& getRootPerGpuData() const { return rootPerGpuData; }
   RootPerGpuData& getRootPerGpuData() { return rootPerGpuData; }
-  const ::GfxDriver::DeviceContext& getDeviceContext() const;
-  ::GfxDriver::ResourceManager& getResourceManager() const;
+  const gfx::DeviceContext& getDeviceContext() const;
+  gfx::ResourceManager& getResourceManager() const;
 
   QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(uint32_t width, uint32_t height);
   void setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo);

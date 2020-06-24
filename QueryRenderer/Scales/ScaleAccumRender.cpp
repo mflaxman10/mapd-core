@@ -195,7 +195,7 @@ class ScaleAccumRender::PerGpuData : public BasePerGpuData {
   gfx::MaterialUqPtr accum_2nd_pass_material_single;
   gfx::MaterialUqPtr accum_2nd_pass_material_array;
 
-  gfx::resource_ptr<gfx::Pipeline> pipelines[3][2];
+  gfx::resource_ptr<gfx::Pipeline> pipelines[2];
 
   explicit PerGpuData(RootPerGpuData& root_data) : BasePerGpuData(root_data) {}
 };
@@ -664,7 +664,7 @@ void ScaleAccumRender::postRender(const GpuId& gpu_id) {
 
 RenderAccumStats ScaleAccumRender::runExtentsPass(
     const gfx::DeviceContext& device_context,
-    const AccumExtentsMaterials& materials,
+    const AccumExtentsPipelines& pipelines,
     Texture2d* extent_texture,
     const Texture2d* texture,
     const Texture2dArray* texture_array,
@@ -672,10 +672,7 @@ RenderAccumStats ScaleAccumRender::runExtentsPass(
     const uint32_t width,
     const uint32_t height) {
   auto gl_context = OpenGLContext::getGLFromDevice(device_context);
-
-  auto gpu_id = device_context.getGpuId();
-  auto& gpu_data = getGpuData(gpu_id);
-
+  CHECK(texture || texture_array) << "runExtentsPass requires a texture or texture array";
   {
     // flushing to make sure all commands from the previous passes are complete
     // to ensure that the accumulation buffers are updated properly
@@ -693,17 +690,19 @@ RenderAccumStats ScaleAccumRender::runExtentsPass(
 
     extent_texture->setPixels(5, 1, gfx::PixelFormat::kR32UI, init_extents.data());
 
+    int index = 0;
     if (texture) {
-      materials.textureExtents->setImageLoadStoreAttribute("inExtents", *extent_texture);
-      materials.textureExtents->setSamplerAttribute("inTxPixelCounter", *texture);
-      gl_context->bindPipeline(*gpu_data.pipelines[kExtents][kSingle]);
-    } else if (texture_array) {
-      materials.textureArrayExtents->setImageLoadStoreAttribute("inExtents",
-                                                                *extent_texture);
-      materials.textureArrayExtents->setSamplerAttribute("inTxArrayPixelCounter",
-                                                         *texture_array);
-      gl_context->bindPipeline(*gpu_data.pipelines[kExtents][kArray]);
+      index = AccumExtentsPipelines::kSingle;
+      pipelines.extentsMaterials[index]->setSamplerAttribute("inTxPixelCounter",
+                                                             *texture);
+    } else {  // texture_array
+      index = AccumExtentsPipelines::kArray;
+      pipelines.extentsMaterials[index]->setSamplerAttribute("inTxArrayPixelCounter",
+                                                             *texture_array);
     }
+    pipelines.extentsMaterials[index]->setImageLoadStoreAttribute("inExtents",
+                                                                  *extent_texture);
+    gl_context->bindPipeline(*pipelines.extentsPipelines[index]);
 
     gl_context->drawFullscreenQuad();
   }
@@ -716,15 +715,18 @@ RenderAccumStats ScaleAccumRender::runExtentsPass(
     ScopeGuard reset_pipeline = [&] { gl_context->unbindPipeline(); };
 
     if (texture) {
-      materials.textureStdDev->setImageLoadStoreAttribute("inExtents", *extent_texture);
-      materials.textureStdDev->setSamplerAttribute("inTxPixelCounter", *texture);
-      gl_context->bindPipeline(*gpu_data.pipelines[kStdDev][kSingle]);
-    } else if (texture_array) {
-      materials.textureArrayStdDev->setImageLoadStoreAttribute("inExtents",
-                                                               *extent_texture);
-      materials.textureArrayStdDev->setSamplerAttribute("inTxArrayPixelCounter",
-                                                        *texture_array);
-      gl_context->bindPipeline(*gpu_data.pipelines[kStdDev][kArray]);
+      int index = AccumExtentsPipelines::kSingle;
+      pipelines.stdDevMaterials[index]->setImageLoadStoreAttribute("inExtents",
+                                                                   *extent_texture);
+      pipelines.stdDevMaterials[index]->setSamplerAttribute("inTxPixelCounter", *texture);
+      gl_context->bindPipeline(*pipelines.stdDevPipelines[index]);
+    } else {  // texture_array
+      int index = AccumExtentsPipelines::kArray;
+      pipelines.stdDevMaterials[index]->setImageLoadStoreAttribute("inExtents",
+                                                                   *extent_texture);
+      pipelines.stdDevMaterials[index]->setSamplerAttribute("inTxArrayPixelCounter",
+                                                            *texture_array);
+      gl_context->bindPipeline(*pipelines.stdDevPipelines[index]);
     }
 
     gl_context->drawFullscreenQuad();
@@ -765,18 +767,15 @@ void ScaleAccumRender::render(const gfx::DeviceContext& device_context,
   // the 2nd pass of the accumulation, when using 1 gpu, does not
   // do anything with the ids, or in other words GL_COLOR_ATTACHMENT1 of
   // the fbo, so disable it.
+  auto& attachment_mgr = fbo->getAttachmentManager();
+  auto attachment_state = attachment_mgr.getEnabledAttachments();
+  ScopeGuard reset_fbo_attachments = [&] {
+    attachment_mgr.setEnabledAttachments(attachment_state);
+  };
 
-  // TODO(croot): re-activate GL_COLOR_ATTACHMENT1/2 after we're all done?
-  // TODO(croot): improve this API:
-  // 1) the enable/disableAttachment functions should maybe return true/false
-  //    if the attachment was changed? But how would we deal with the multiple
-  //    attachment methods?
-  // 2) add a separate activate method just for drawing and only temporarily
-  //    enables/disables the attachments provided?
-  // 3) improve the activateEnabledAttachmentsForDrawing method name?
-  fbo->getAttachmentManager().disableAttachment(Framebuffer::Attachment::kColor1);
-  fbo->getAttachmentManager().disableAttachment(Framebuffer::Attachment::kColor2);
-  fbo->getAttachmentManager().disableAttachment(Framebuffer::Attachment::kColor3);
+  attachment_mgr.disableAttachment(Framebuffer::Attachment::kColor1);
+  attachment_mgr.disableAttachment(Framebuffer::Attachment::kColor2);
+  attachment_mgr.disableAttachment(Framebuffer::Attachment::kColor3);
   fbo->activateEnabledAttachmentsForDrawing();
 
   if (accumulator_type_ == AccumulatorType::kDensity &&
@@ -793,7 +792,7 @@ void ScaleAccumRender::render(const gfx::DeviceContext& device_context,
       CHECK_GE(comp_texture_array->getDepth(), 1u) << "GpuId: " << gpu_id;
       accum_stats =
           runExtentsPass(device_context,
-                         gpu_data.getRootPerGpuData().getAccumExtentsMaterials(),
+                         gpu_data.getRootPerGpuData().getAccumExtentsPipelines(),
                          extent_texture,
                          nullptr,
                          comp_texture_array,
@@ -804,7 +803,7 @@ void ScaleAccumRender::render(const gfx::DeviceContext& device_context,
       CHECK_EQ(gpu_data.accumulator_texture_array.size(), 1u) << "GpuId: " << gpu_id;
       accum_stats =
           runExtentsPass(device_context,
-                         gpu_data.getRootPerGpuData().getAccumExtentsMaterials(),
+                         gpu_data.getRootPerGpuData().getAccumExtentsPipelines(),
                          extent_texture,
                          gpu_data.accumulator_texture_array[0],
                          nullptr,
@@ -884,9 +883,9 @@ void ScaleAccumRender::render(const gfx::DeviceContext& device_context,
   parent_scale_.bindAccumulatorColors(*accum_material_ptr, "inColors");
 
   if (comp_texture_array) {
-    gl_context->bindPipeline(*gpu_data.pipelines[kAccum][kArray]);
+    gl_context->bindPipeline(*gpu_data.pipelines[kArray]);
   } else {
-    gl_context->bindPipeline(*gpu_data.pipelines[kAccum][kSingle]);
+    gl_context->bindPipeline(*gpu_data.pipelines[kSingle]);
   }
 
   gl_context->drawFullscreenQuad();
@@ -998,115 +997,58 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& render_context,
   // Get the number of texture to use per-gpu
   uint32_t texture_array_size = getNumTextures();
 
-  if (!per_gpu_data_map_.size()) {
+  // There's currently no clear way to determine if a query is going to result in
+  // single or multi-gpu results from here, so we build two versions of the shaders
+  // in advance, and select the correct one during the render call.
+  // If we switch to always using texture arrays, or we are able to cleanly determine
+  // single vs multi-gpu earlier in the setup process we can change this, but this is
+  // low overhead enough to not stress about it.
+
+  if (per_gpu_data_map_.empty()) {
     if (!initializing) {
       // doing a lazy init, so only initialize when properly instructed to do so
       return;
     }
-
-    // There's currently no clear way to determine if a query is going to result in
-    // single or multi-gpu results from here, so we build two versions of the shaders
-    // in advance, and select the correct one during the render call.
-    // If we switch to always using texture arrays, or we are able to cleanly determine
-    // single vs multi-gpu earlier in the setup process we can change this, but this is
-    // low overhead enough to not stress about it.
-    auto [builders_single, builders_multi] = get2ndPassShaderBuilders(texture_array_size);
-    auto caches_single =
-        render_context_.getShaderManager().createCacheVector(builders_single);
-    auto caches_multi =
-        render_context_.getShaderManager().createCacheVector(builders_multi);
-    for (auto& root_gpu_data : render_context_.getGlobalContext().getRootPerGpuData()) {
-      auto rtn = per_gpu_data_map_.try_emplace(root_gpu_data->getGpuId(), *root_gpu_data);
-      auto& gpu_data = rtn.first->second;
-      DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
-      gpu_data.accum_2nd_pass_material_single =
-          gpu_data.getResourceManager().createMaterial("Accum 2nd Pass Single",
-                                                       caches_single);
-      gpu_data.accum_2nd_pass_material_array =
-          gpu_data.getResourceManager().createMaterial("Accum 2nd Pass Multi",
-                                                       caches_multi);
+    auto& root_gpu_data_map = render_context_.getGlobalContext().getRootPerGpuData();
+    for (auto& root_gpu_data : root_gpu_data_map) {
+      per_gpu_data_map_.try_emplace(root_gpu_data->getGpuId(), *root_gpu_data);
     }
-
     render_context.addAccumulatorScale(parent_scale_.getName());
-    just_built_ = true;
-    is_shader_dirty_ = false;
-  } else if (!just_built_ && is_shader_dirty_) {
+    is_shader_dirty_ = true;
+  }
+
+  if (is_shader_dirty_) {
     auto [builders_single, builders_multi] = get2ndPassShaderBuilders(texture_array_size);
     auto caches_single =
         render_context_.getShaderManager().createCacheVector(builders_single);
     auto caches_multi =
         render_context_.getShaderManager().createCacheVector(builders_multi);
+
+    destroyPipelines();
+    pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
+
     for (auto& gpu_data_itr : per_gpu_data_map_) {
       auto& gpu_data = gpu_data_itr.second;
       DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
+      // accum (single)
       gpu_data.accum_2nd_pass_material_single =
           gpu_data.getResourceManager().createMaterial("Accum 2nd Pass Single",
                                                        caches_single);
+      gpu_data.pipelines[kSingle] = gpu_data.getResourceManager().createPipeline(
+          "ScaleAccum Accum Single",
+          pipeline_descriptor_.get(),
+          gpu_data.accum_2nd_pass_material_single.get());
+
+      // accum (array)
       gpu_data.accum_2nd_pass_material_array =
           gpu_data.getResourceManager().createMaterial("Accum 2nd Pass Multi",
                                                        caches_multi);
+      gpu_data.pipelines[kArray] = gpu_data.getResourceManager().createPipeline(
+          "ScaleAccum Accum Array",
+          pipeline_descriptor_.get(),
+          gpu_data.accum_2nd_pass_material_array.get());
     }
     is_shader_dirty_ = false;
-  } else {
-    just_built_ = false;
-  }
-
-  destroyPipelines();
-
-  //
-  // populate pipeline descriptors
-  //
-
-  // all PDs default
-  pipeline_descriptors_[kExtents] = std::make_unique<gfx::PipelineDescriptor>();
-  pipeline_descriptors_[kStdDev] = std::make_unique<gfx::PipelineDescriptor>();
-  pipeline_descriptors_[kAccum] = std::make_unique<gfx::PipelineDescriptor>();
-
-  //
-  // create pipelines
-  //
-
-  for (auto& gpu_data_itr : per_gpu_data_map_) {
-    auto& gpu_data = gpu_data_itr.second;
-    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
-
-    // extents (single)
-    gpu_data.pipelines[kExtents][kSingle] = gpu_data.getResourceManager().createPipeline(
-        "ScaleAccum Extents Single",
-        pipeline_descriptors_[kExtents].get(),
-        gpu_data.getRootPerGpuData().getAccumExtentsMaterials().textureExtents.get());
-
-    // extents (array)
-    gpu_data.pipelines[kExtents][kArray] = gpu_data.getResourceManager().createPipeline(
-        "ScaleAccum Extents Array",
-        pipeline_descriptors_[kExtents].get(),
-        gpu_data.getRootPerGpuData()
-            .getAccumExtentsMaterials()
-            .textureArrayExtents.get());
-
-    // stddev (single)
-    gpu_data.pipelines[kStdDev][kSingle] = gpu_data.getResourceManager().createPipeline(
-        "ScaleAccum StdDev Single",
-        pipeline_descriptors_[kStdDev].get(),
-        gpu_data.getRootPerGpuData().getAccumExtentsMaterials().textureStdDev.get());
-
-    // stddev (array)
-    gpu_data.pipelines[kStdDev][kArray] = gpu_data.getResourceManager().createPipeline(
-        "ScaleAccum StdDev Array",
-        pipeline_descriptors_[kStdDev].get(),
-        gpu_data.getRootPerGpuData().getAccumExtentsMaterials().textureArrayStdDev.get());
-
-    // accum (single)
-    gpu_data.pipelines[kAccum][kSingle] = gpu_data.getResourceManager().createPipeline(
-        "ScaleAccum Accum Single",
-        pipeline_descriptors_[kAccum].get(),
-        gpu_data.accum_2nd_pass_material_single.get());
-
-    // accum (array)
-    gpu_data.pipelines[kAccum][kArray] = gpu_data.getResourceManager().createPipeline(
-        "ScaleAccum Accum Array",
-        pipeline_descriptors_[kAccum].get(),
-        gpu_data.accum_2nd_pass_material_array.get());
   }
 }
 
@@ -1129,34 +1071,16 @@ void ScaleAccumRender::destroyPipelines() {
   for (auto& gpu_data_itr : per_gpu_data_map_) {
     auto& gpu_data = gpu_data_itr.second;
     DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
-    if (gpu_data.pipelines[kExtents][kSingle]) {
+    if (gpu_data.pipelines[kSingle]) {
       gpu_data.getResourceManager().destroyPipeline(
-          std::move(gpu_data.pipelines[kExtents][kSingle]));
+          std::move(gpu_data.pipelines[kSingle]));
     }
-    if (gpu_data.pipelines[kExtents][kArray]) {
+    if (gpu_data.pipelines[kArray]) {
       gpu_data.getResourceManager().destroyPipeline(
-          std::move(gpu_data.pipelines[kExtents][kArray]));
-    }
-    if (gpu_data.pipelines[kStdDev][kSingle]) {
-      gpu_data.getResourceManager().destroyPipeline(
-          std::move(gpu_data.pipelines[kStdDev][kSingle]));
-    }
-    if (gpu_data.pipelines[kStdDev][kArray]) {
-      gpu_data.getResourceManager().destroyPipeline(
-          std::move(gpu_data.pipelines[kStdDev][kArray]));
-    }
-    if (gpu_data.pipelines[kAccum][kSingle]) {
-      gpu_data.getResourceManager().destroyPipeline(
-          std::move(gpu_data.pipelines[kAccum][kSingle]));
-    }
-    if (gpu_data.pipelines[kAccum][kArray]) {
-      gpu_data.getResourceManager().destroyPipeline(
-          std::move(gpu_data.pipelines[kAccum][kArray]));
+          std::move(gpu_data.pipelines[kArray]));
     }
   }
-  pipeline_descriptors_[kExtents] = nullptr;
-  pipeline_descriptors_[kStdDev] = nullptr;
-  pipeline_descriptors_[kAccum] = nullptr;
+  pipeline_descriptor_ = nullptr;
 }
 
 std::string ScaleAccumRender::toString() const {

@@ -109,9 +109,8 @@ class ScaleAccumRender : boost::noncopyable {
 
   PerGpuDataMap per_gpu_data_map_;
 
-  enum PipelineIndex1 { kExtents, kStdDev, kAccum };
-  enum PipelineIndex2 { kSingle, kArray };
-  gfx::PipelineDescriptorUqPtr pipeline_descriptors_[3];
+  enum PipelineIndex { kSingle, kArray };
+  gfx::PipelineDescriptorUqPtr pipeline_descriptor_;
 
   uint32_t num_values_;
   uint32_t num_textures_;
@@ -174,7 +173,7 @@ class ScaleAccumRender : boost::noncopyable {
   void destroyPipelines();
 
   RenderAccumStats runExtentsPass(const gfx::DeviceContext& device_context,
-                                  const AccumExtentsMaterials& materials,
+                                  const AccumExtentsPipelines& pipelines,
                                   gfx::Texture2d* extent_texture,
                                   const gfx::Texture2d* texture,
                                   const gfx::Texture2dArray* texture_array,
@@ -190,7 +189,6 @@ class ScaleAccumRender : boost::noncopyable {
   using ShaderBuilderPair = std::pair<gfx::ShaderManager::BuilderShPtrVector,
                                       gfx::ShaderManager::BuilderShPtrVector>;
   ShaderBuilderPair get2ndPassShaderBuilders(uint32_t num_textures);
-
   void buildSubroutineBindings(gfx::ShaderManager::Builder& builder);
 
   std::string getPercentCategoryUniformName() const;

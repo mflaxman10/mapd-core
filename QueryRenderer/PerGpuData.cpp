@@ -10,6 +10,17 @@
 
 namespace QueryRenderer {
 
+void AccumExtentsPipelines::destroyPipelines(gfx::ResourceManager& resource_mgr) {
+  for (int i = 0; i < kCount; ++i) {
+    if (extentsPipelines[i]) {
+      resource_mgr.destroyPipeline(std::move(extentsPipelines[i]));
+    }
+    if (stdDevPipelines[i]) {
+      resource_mgr.destroyPipeline(std::move(stdDevPipelines[i]));
+    }
+  }
+}
+
 RootPerGpuData::RootPerGpuData(GfxDriver::DeviceContextUqPtr&& deviceContext)
     : deviceContextPtr(std::move(deviceContext)) {}
 
@@ -196,7 +207,11 @@ void RootPerGpuData::_clearResources() {
   aaFramebufferPtr.reset();
   msFramebufferPtr.reset();
   queryResultBufferPtr.reset();
-  accumExtentsMaterialsPtr.reset();
+
+  if (accumExtentsPipelinesPtr) {
+    accumExtentsPipelinesPtr->destroyPipelines(getResourceManager());
+    accumExtentsPipelinesPtr = nullptr;
+  }
 }
 
 GpuId BasePerGpuData::getGpuId() const {

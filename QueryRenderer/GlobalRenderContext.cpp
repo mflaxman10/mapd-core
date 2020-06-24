@@ -4,6 +4,7 @@
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/GfxContext.h"
+#include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "QueryRenderer/Cache/ResultCache.h"
 #include "QueryRenderer/QueryRenderManager.h"
@@ -156,7 +157,9 @@ void GlobalRenderContext::initCachesAndResources() {
   auto accum_stddev_caches_array =
       shader_mgr.createCacheVector(accum_stddev_builders_array);
 
+  //
   // Build global gpu resources
+  //
   for (auto const& device_info : device_group) {
     if (cuda_mgr) {
       // need to set a cuda context before creating gl/cuda interop buffers
@@ -209,20 +212,41 @@ void GlobalRenderContext::initCachesAndResources() {
     gpu_data->indvboBufferPoolPtr =
         std::make_unique<QueryBufferPool<QueryIndirectVbo>>(rsrc_mgr);
 
-    gpu_data->accumExtentsMaterialsPtr = std::make_unique<AccumExtentsMaterials>();
+    gpu_data->accumExtentsPipelinesPtr = std::make_unique<AccumExtentsPipelines>();
     {
-      auto& materials = *gpu_data->accumExtentsMaterialsPtr;
-      materials.textureExtents =
+      auto& pipelines = *gpu_data->accumExtentsPipelinesPtr;
+      using Pipeline = AccumExtentsPipelines;
+      // create materials
+      pipelines.extentsMaterials[Pipeline::kSingle] =
           rsrc_mgr.createMaterial("Accum Extents", accum_extents_caches_single);
-
-      materials.textureStdDev =
-          rsrc_mgr.createMaterial("Accum StdDev", accum_stddev_caches_single);
-
-      materials.textureArrayExtents =
+      pipelines.extentsMaterials[Pipeline::kArray] =
           rsrc_mgr.createMaterial("Accum Extents Array", accum_extents_caches_array);
-
-      materials.textureArrayStdDev =
+      pipelines.stdDevMaterials[Pipeline::kSingle] =
+          rsrc_mgr.createMaterial("Accum StdDev", accum_stddev_caches_single);
+      pipelines.stdDevMaterials[Pipeline::kArray] =
           rsrc_mgr.createMaterial("Accum StdDev Array", accum_stddev_caches_array);
+
+      // create pipeline descs
+      pipelines.extentsPipelineDesc = std::make_unique<gfx::PipelineDescriptor>();
+      pipelines.stdDevPipelineDesc = std::make_unique<gfx::PipelineDescriptor>();
+
+      // create pipelines
+      pipelines.extentsPipelines[Pipeline::kSingle] =
+          rsrc_mgr.createPipeline("Accum Extents Single",
+                                  pipelines.extentsPipelineDesc.get(),
+                                  pipelines.extentsMaterials[Pipeline::kSingle].get());
+      pipelines.extentsPipelines[Pipeline::kArray] =
+          rsrc_mgr.createPipeline("Accum Extents Array",
+                                  pipelines.extentsPipelineDesc.get(),
+                                  pipelines.extentsMaterials[Pipeline::kArray].get());
+      pipelines.stdDevPipelines[Pipeline::kSingle] =
+          rsrc_mgr.createPipeline("Accum StdDev Single",
+                                  pipelines.stdDevPipelineDesc.get(),
+                                  pipelines.stdDevMaterials[Pipeline::kSingle].get());
+      pipelines.stdDevPipelines[Pipeline::kArray] =
+          rsrc_mgr.createPipeline("Accum StdDev Array",
+                                  pipelines.stdDevPipelineDesc.get(),
+                                  pipelines.stdDevMaterials[Pipeline::kArray].get());
     }
   }
 

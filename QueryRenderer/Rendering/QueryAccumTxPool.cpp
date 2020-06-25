@@ -242,17 +242,11 @@ void QueryAccumTxPool::releaseExtentsTexture(Texture2d* texture) {
 }
 
 void QueryAccumTxPool::resizeTextures(uint32_t width, uint32_t height) {
-  uint32_t my_width, my_height;
-
   std::lock_guard<std::mutex> pool_lock(pool_mutex_);
   gfx::DeviceContext::ContextGuard ctx_guard(&device_context_, true);
 
   for (auto& item : accum_tx_map_) {
-    auto* tex = item.first;
-    my_width = std::max(width, tex->getWidth());
-    my_height = std::max(height, tex->getHeight());
-
-    tex->resize(my_width, my_height);
+    item.first->resize(width, height);
   }
   tx_width_ = width;
   tx_height_ = height;

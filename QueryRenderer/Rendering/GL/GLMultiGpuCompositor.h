@@ -91,6 +91,8 @@ class GLMultiGpuCompositor : public QueryRenderCompositorImpl {
   std::unordered_map<GpuId, uint32_t> gpu_id_to_texture_array_index_map_;
   uint32_t used_texture_array_bitmap_;
 
+  bool are_resources_complete_;
+
   // render target dimensions
   uint32_t width_;
   uint32_t height_;

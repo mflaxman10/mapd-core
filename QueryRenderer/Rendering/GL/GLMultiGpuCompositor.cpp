@@ -36,6 +36,7 @@ GLMultiGpuCompositor::GLMultiGpuCompositor(const GlobalRenderContext& global_con
     , start_gpu_id_{global_context.getStartGpuId()}
     , num_samples_{global_context_.getNumSamples()}
     , used_texture_array_bitmap_{0u}
+    , are_resources_complete_{false}
     , width_{0}
     , height_{0} {
   LOG(INFO) << "Multi-GPU compositor using GPU " << comp_device_ctx_.getGpuId();
@@ -102,6 +103,15 @@ void GLMultiGpuCompositor::prepareRenderTargets(
     const QueryRendererContext& render_context,
     const std::set<GpuId>& used_gpus) {
   RENDER_LOG_SCOPE_P(used_gpus);
+
+  // If caches are incomplete, call purge to ensure there is no
+  // partial state remaining from an exception
+  if (!are_resources_complete_) {
+    purgeResourceCache();
+  } else {
+    are_resources_complete_ = false;
+  }
+
   // check if all used_gpus have been registered
   bool did_used_gpus_change = false;
   for (auto id : used_gpus) {
@@ -154,6 +164,7 @@ void GLMultiGpuCompositor::prepareRenderTargets(
     }
     initTransferContexts(render_context);
   }
+  are_resources_complete_ = true;
 }
 
 void GLMultiGpuCompositor::purgeResourceCache() {

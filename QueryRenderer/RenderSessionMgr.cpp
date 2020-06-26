@@ -1,6 +1,7 @@
 #include "QueryRenderer/RenderSessionMgr.h"
 
 #include "GfxDriver/RenderError.h"
+#include "GfxDriver/RenderLogger.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Utils/TimeUtils.h"
 #include "Shared/Logger.h"
@@ -170,6 +171,7 @@ void RenderSessionMgr::iterateRenderSessions(
 }
 
 void RenderSessionMgr::purgeUnusedRenderSessionsInternal() const {
+  RENDER_LOG_SCOPE();
   std::chrono::milliseconds cutoff_time = getCurrentTimeMS() - max_widget_idle_time_;
 
   // the currently active itr should not be a purgable
@@ -187,6 +189,7 @@ void RenderSessionMgr::purgeUnusedRenderSessionsInternal() const {
 
   LOG_IF(INFO, cnt > 0) << "QueryRenderManager - purging " << cnt
                         << " idle render sessions.";
+  RENDER_LOG() << "purging " << cnt << " idle render sessions";
 
   last_render_time_list.erase(last_render_time_list.begin(), itr);
 }

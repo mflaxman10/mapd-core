@@ -29,6 +29,12 @@ namespace QueryRenderer {
 
 using ::GfxDriver::DeviceContext;
 
+std::pair<uint32_t, uint32_t> get_render_target_size_from_render_size(
+    uint32_t render_width,
+    uint32_t render_height) {
+  return {render_width + 1, render_height};
+}
+
 GlobalRenderContext::GlobalRenderContext(const QueryRenderManager& qrm,
                                          const gfx::GfxContext& gfx_context,
                                          const size_t render_mem_bytes,
@@ -306,8 +312,10 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
   // TODO: maybe destroy any render targets we don't need anymore base on above
   // information
   RENDER_LOG_SCOPE_P(used_gpus);
-  auto width_to_use = std::max(render_target_width_, render_context.getWidth() + 1);
-  auto height_to_use = std::max(render_target_height_, render_context.getHeight());
+  auto [required_width, required_height] = get_render_target_size_from_render_size(
+      render_context.getWidth(), render_context.getHeight());
+  auto width_to_use = std::max(render_target_width_, required_width);
+  auto height_to_use = std::max(render_target_height_, required_height);
   if ((width_to_use != render_target_width_) ||
       (height_to_use != render_target_height_)) {
     RENDER_LOG() << "render target size [" << width_to_use << "x" << height_to_use << "]";
@@ -343,6 +351,7 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
 }
 
 void GlobalRenderContext::resetRenderTargetSize() {
+  RENDER_LOG_SCOPE();
   render_target_width_ = 0u;
   render_target_height_ = 0u;
 }

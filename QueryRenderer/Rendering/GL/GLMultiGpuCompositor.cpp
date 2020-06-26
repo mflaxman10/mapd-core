@@ -37,8 +37,8 @@ GLMultiGpuCompositor::GLMultiGpuCompositor(const GlobalRenderContext& global_con
     , num_samples_{global_context_.getNumSamples()}
     , used_texture_array_bitmap_{0u}
     , are_resources_complete_{false}
-    , width_{0}
-    , height_{0} {
+    , render_target_width_{0}
+    , render_target_height_{0} {
   LOG(INFO) << "Multi-GPU compositor using GPU " << comp_device_ctx_.getGpuId();
   RENDER_LOG() << "Using gpu " << comp_device_ctx_.getGpuId()
                << " for multi-gpu compositing";
@@ -122,7 +122,8 @@ void GLMultiGpuCompositor::prepareRenderTargets(
   }
 
   // Check for render target size change
-  bool did_render_target_size_change = (width_ != width) || (height_ != height);
+  bool did_render_target_size_change =
+      (render_target_width_ != width) || (render_target_height_ != height);
 
   // Purge everything for major structural changes
   if (did_used_gpus_change || did_render_target_size_change) {
@@ -132,8 +133,8 @@ void GLMultiGpuCompositor::prepareRenderTargets(
     registered_gpus_ = used_gpus;
     auto num_gpus = registered_gpus_.size();
 
-    width_ = width;
-    height_ = height;
+    render_target_width_ = width;
+    render_target_height_ = height;
 
     if (num_gpus > 1) {
       createBaseTextureArrays(num_gpus);
@@ -248,13 +249,13 @@ void GLMultiGpuCompositor::initTransferContexts(
   }
 
   if (init_rgba_context) {
-    rgba_transfer_ctx_->buildCudaResources(width_, height_);
+    rgba_transfer_ctx_->buildCudaResources(render_target_width_, render_target_height_);
   }
   if (init_id_context) {
-    id_transfer_ctx_->buildCudaResources(width_, height_);
+    id_transfer_ctx_->buildCudaResources(render_target_width_, render_target_height_);
   }
   if (init_accum_context) {
-    accum_transfer_ctx_->buildCudaResources(width_, height_);
+    accum_transfer_ctx_->buildCudaResources(render_target_width_, render_target_height_);
   }
 }
 
@@ -271,8 +272,8 @@ void GLMultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
   for (uint32_t i = 0; i < num_samples_; ++i) {
     rgba_texture_arrays_[i] = resource_mgr.createTexture2dArray(
         ResourceTrackingString("GLQueryRenderCompositor RGBA", i),
-        width_,
-        height_,
+        render_target_width_,
+        render_target_height_,
         num_gpus,
         gfx::PixelFormat::kRGBA8,
         1);
@@ -280,23 +281,23 @@ void GLMultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
   if (framebuffer_->doHitTest()) {
     id1A_texture_array_ = resource_mgr.createTexture2dArray(
         ResourceTrackingString("GLQueryRenderCompositor ID1A"),
-        width_,
-        height_,
+        render_target_width_,
+        render_target_height_,
         num_gpus,
         gfx::PixelFormat::kR32UI,
         1);
     id1B_texture_array_ = resource_mgr.createTexture2dArray(
         ResourceTrackingString("GLQueryRenderCompositor ID1B"),
-        width_,
-        height_,
+        render_target_width_,
+        render_target_height_,
         num_gpus,
         gfx::PixelFormat::kR32UI,
         1);
 
     id2_texture_array_ = resource_mgr.createTexture2dArray(
         ResourceTrackingString("GLQueryRenderCompositor ID2"),
-        width_,
-        height_,
+        render_target_width_,
+        render_target_height_,
         num_gpus,
         gfx::PixelFormat::kR32I,
         1);
@@ -310,14 +311,14 @@ void GLMultiGpuCompositor::createAccumTextureArrays(uint32_t num_accum_textures)
   if (num_accum_textures > 0) {
     accumulation_texture_array_ = resource_mgr.createTexture2dArray(
         ResourceTrackingString("GLQueryRenderCompositor Accum"),
-        width_,
-        height_,
+        render_target_width_,
+        render_target_height_,
         num_accum_textures,
         gfx::PixelFormat::kR32UI);
     accumulation_copy_texture_array_ = resource_mgr.createTexture2dArray(
         ResourceTrackingString("GLQueryRenderCompositor Accum Cp"),
-        width_,
-        height_,
+        render_target_width_,
+        render_target_height_,
         num_accum_textures,
         gfx::PixelFormat::kR32UI);
   }
@@ -472,7 +473,8 @@ void GLMultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device
     RENDER_LOG() << "copying hit test data";
     CHECK(id_transfer_ctx_);
     auto aaFbo = global_context_.getGpuData(src_gpu_id).getAntiAliasingFramebuffer();
-    framebuffer.copyToFramebuffer(*(aaFbo), 0, 0, width_, height_, false, true, false);
+    framebuffer.copyToFramebuffer(
+        *(aaFbo), 0, 0, render_target_width_, render_target_height_, false, true, false);
 
     id_transfer_ctx_->copyTexturesFromDevice(src_gpu_id);
   }
@@ -491,8 +493,8 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
   auto do_hit_test = render_context.doHitTest();
 
   // TODO(scb): these checks are now superfluous
-  CHECK_LE(viewport_width, width_);
-  CHECK_LE(viewport_height, height_);
+  CHECK_LE(viewport_width, render_target_width_);
+  CHECK_LE(viewport_height, render_target_height_);
 
   // no hit testing with accumulation
   framebuffer_->setHitTest(accum_renderer ? false : do_hit_test);

@@ -60,8 +60,8 @@ class GLMultiGpuCompositor : public QueryRenderCompositorImpl {
 
   // Ensure the required texture arrays and transfer contexts are initialized and
   // properly sized for the set of used gpus for the current render context.
-  void prepareRenderTargets(uint32_t width,
-                            uint32_t height,
+  void prepareRenderTargets(uint32_t render_target_width,
+                            uint32_t render_target_height,
                             const QueryRendererContext& render_context,
                             const std::set<GpuId>& used_gpus) final;
 
@@ -94,8 +94,8 @@ class GLMultiGpuCompositor : public QueryRenderCompositorImpl {
   bool are_resources_complete_;
 
   // render target dimensions
-  uint32_t width_;
-  uint32_t height_;
+  uint32_t render_target_width_;
+  uint32_t render_target_height_;
 
   std::unique_ptr<QueryFramebuffer> framebuffer_;  // Composited framebuffer
 

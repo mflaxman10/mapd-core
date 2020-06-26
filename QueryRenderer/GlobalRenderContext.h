@@ -13,6 +13,12 @@ namespace QueryRenderer {
 class SqlPolyQueryCacheMap;
 class QueryResultCache;
 
+// Utility function to convert a requested render size to a render target size including
+// any necessary padding
+std::pair<uint32_t, uint32_t> get_render_target_size_from_render_size(
+    uint32_t render_width,
+    uint32_t render_height);
+
 class GlobalRenderContext : private boost::noncopyable {
  public:
   GlobalRenderContext(const QueryRenderManager& qrm,

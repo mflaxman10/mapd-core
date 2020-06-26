@@ -127,6 +127,7 @@ void QueryRenderManager::addRenderSessionInternal(
     std::shared_ptr<const RenderSession> render_session,
     bool do_hit_test,
     bool do_depth_test) {
+  RENDER_LOG_SCOPE();
   // Lazy init of GlobalRenderContext
   global_context_->init(gfx_context_->getPrimaryDriver());
   auto ctx = std::make_unique<QueryRendererContext>(
@@ -167,6 +168,7 @@ void QueryRenderManager::removeSessionId(const SessionId& session_id) {
 }
 
 void QueryRenderManager::validateRenderTargetSize() {
+  RENDER_LOG_SCOPE();
   uint32_t max_width = 0;
   uint32_t max_height = 0;
   constexpr auto max_idle_time = std::chrono::milliseconds(60000);  // 1 minute
@@ -184,8 +186,10 @@ void QueryRenderManager::validateRenderTargetSize() {
           }
         }
       });
-  if ((global_context_->getRenderTargetWidth() > (max_width + 1)) ||
-      (global_context_->getRenderTargetHeight() > max_height)) {
+  auto [required_width, required_height] =
+      get_render_target_size_from_render_size(max_width, max_height);
+  if ((global_context_->getRenderTargetWidth() > required_width) ||
+      (global_context_->getRenderTargetHeight() > required_height)) {
     global_context_->resetRenderTargetSize();
   }
 }

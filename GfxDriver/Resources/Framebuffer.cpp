@@ -6,6 +6,7 @@
 namespace gfx {
 
 Framebuffer::Framebuffer(const DeviceContext& device_context,
+                         const RenderPass& render_pass,
                          AttachmentManager& attachment_mgr,
                          uint32_t width,
                          uint32_t height,

@@ -27,7 +27,7 @@ class QueryRenderSMAAPass : boost::noncopyable {
 
   void runPass(uint32_t viewport_width,
                uint32_t viewport_height,
-               const gfx::DeviceContext& device_context,
+               GpuId gpu_id,
                gfx::CommandList& command_list,
                gfx::Framebuffer* input_fbo,
                gfx::Framebuffer* output_fbo,
@@ -39,11 +39,17 @@ class QueryRenderSMAAPass : boost::noncopyable {
     explicit GpuData(const gfx::DeviceContext& device_ctx);
     ~GpuData();
 
-    void prepareRenderTargets(uint32_t width, uint32_t height, uint32_t num_samples);
+    void prepareRenderTargets(uint32_t width,
+                              uint32_t height,
+                              uint32_t num_samples,
+                              const gfx::AttachmentManager& aa_fb_attachment_mgr);
     void destroyResources();
 
    private:
     const gfx::DeviceContext& device_ctx_;
+
+    gfx::resource_ptr<gfx::RenderPass> edge_and_weight_render_pass_;
+    gfx::resource_ptr<gfx::RenderPass> smaa_render_pass_;
 
     gfx::resource_ptr<gfx::Framebuffer> edge_and_weight_fbo_;
     gfx::AttachmentManager edge_and_weight_attachment_mgr_;

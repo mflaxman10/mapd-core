@@ -18,6 +18,7 @@ namespace GL {
 class GLFramebuffer : public Framebuffer {
  public:
   explicit GLFramebuffer(const DeviceContext& device_ctx,
+                         const RenderPass& render_pass,
                          AttachmentManager& attachment_mgr,
                          uint32_t width,
                          uint32_t height,

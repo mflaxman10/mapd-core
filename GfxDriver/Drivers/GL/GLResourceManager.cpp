@@ -6,6 +6,7 @@
 #include "GfxDriver/Drivers/GL/Pipeline/GLPrimitiveAssembly.h"
 #include "GfxDriver/Drivers/GL/Resources/GLBaseBuffer.h"
 #include "GfxDriver/Drivers/GL/Resources/GLPipeline.h"
+#include "GfxDriver/Drivers/GL/Resources/GLRenderPass.h"
 
 #define DEBUG_BOUND_DESTRUCTIONS 0
 
@@ -87,14 +88,25 @@ resource_ptr<Texture2dArray> GLResourceManager::createTexture2dArray(
       addResource(std::move(r), resource_tracking_string));
 }
 
+resource_ptr<RenderPass> GLResourceManager::createRenderPass(
+    std::string_view resource_tracking_string,
+    const AttachmentManager& attachment_mgr,
+    const std::vector<SubpassDescriptor>& subpass_descriptors) {
+  auto r(
+      std::make_unique<GLRenderPass>(device_ctx_, attachment_mgr, subpass_descriptors));
+  return make_resource_ptr<RenderPass>(
+      addResource(std::move(r), resource_tracking_string));
+}
+
 resource_ptr<Framebuffer> GLResourceManager::createFramebuffer(
     std::string_view resource_tracking_string,
+    const RenderPass& render_pass,
     AttachmentManager& attachment_mgr,
     uint32_t width,
     uint32_t height,
     uint32_t num_samples) {
   auto r(std::make_unique<GLFramebuffer>(
-      device_ctx_, attachment_mgr, width, height, num_samples));
+      device_ctx_, render_pass, attachment_mgr, width, height, num_samples));
   return make_resource_ptr<Framebuffer>(
       addResource(std::move(r), resource_tracking_string));
 }

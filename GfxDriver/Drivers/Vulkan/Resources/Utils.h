@@ -15,4 +15,6 @@ VkFilter sampler_filter_mode_to_vk_filter(SamplerFilterMode sampler_filter_mode)
 VkSamplerAddressMode sampler_wrap_mode_to_vk_sampler_address_mode(
     SamplerWrapMode sampler_wrap_mode);
 
+VkSampleCountFlagBits num_samples_to_vk_sample_flag_bits(uint32_t num_samples);
+
 }  // namespace gfx

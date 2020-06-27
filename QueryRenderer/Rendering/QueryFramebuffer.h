@@ -88,6 +88,7 @@ class QueryFramebuffer {
 
   gfx::Framebuffer* getFramebuffer() const { return fbo_.get(); }
   gfx::Texture2d* getTexture2d(FboAttachment texture_type) const;
+  const gfx::AttachmentManager& getAttachmentManager() const { return attachment_mgr_; }
 
   static gfx::resource_ptr<gfx::Texture2d> createFboTexture2d(
       const std::string& resource_tracking_string,
@@ -110,6 +111,7 @@ class QueryFramebuffer {
   gfx::resource_ptr<gfx::Texture2d> id2_texture_;
   gfx::resource_ptr<gfx::Texture2d> depth_texture_;  // depth or depth+stencil
   gfx::resource_ptr<gfx::Framebuffer> fbo_;
+  gfx::resource_ptr<gfx::RenderPass> render_pass_;
   gfx::AttachmentManager attachment_mgr_;
 
   void init(uint32_t width, uint32_t height);

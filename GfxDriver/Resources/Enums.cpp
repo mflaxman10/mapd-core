@@ -35,6 +35,8 @@ std::string to_string(const ResourceType value) {
       return "VertexArray";
     case ResourceType::kPipeline:
       return "Pipeline";
+    case ResourceType::kRenderPass:
+      return "RenderPass";
   }
   return "";
 }

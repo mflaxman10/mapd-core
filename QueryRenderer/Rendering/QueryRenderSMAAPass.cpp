@@ -3,14 +3,17 @@
 #include <string>
 #include <string_view>
 
-#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Pipeline.h"
+#include "GfxDriver/Resources/RenderPass.h"
 #include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/Resources/Texture2d.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/Rendering/QueryFramebuffer.h"
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
 #include "QueryRenderer/Rendering/textures/AreaTex.h"
 #include "QueryRenderer/Rendering/textures/SearchTex.h"
@@ -34,13 +37,15 @@ QueryRenderSMAAPass::GpuData::~GpuData() {
   destroyResources();
 }
 
-void QueryRenderSMAAPass::GpuData::prepareRenderTargets(uint32_t width,
-                                                        uint32_t height,
-                                                        uint32_t num_samples) {
+void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
+    uint32_t width,
+    uint32_t height,
+    uint32_t num_samples,
+    const gfx::AttachmentManager& aa_fb_attachment_mgr) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, false);
   auto& resource_mgr = device_ctx_.getResourceManager();
 
-  // Create or resize edge detect and blend weight FBO
+  // Edge and weight RenderPass and Framebuffer
   if (edge_and_weight_fbo_ == nullptr) {
     edge_and_weight_attachment_mgr_.clear();
     edge_detection_texture_ =
@@ -68,16 +73,49 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(uint32_t width,
                                                          SamplerWrapMode::kClampEdge));
     edge_and_weight_attachment_mgr_.addAttachment(gfx::Framebuffer::Attachment::kColor1,
                                                   blending_weight_texture_.get());
-    edge_and_weight_fbo_ = resource_mgr.createFramebuffer(
-        "SMAA Edge and Weight", edge_and_weight_attachment_mgr_, width, height, 1);
+
+    if (edge_and_weight_render_pass_) {
+      resource_mgr.destroyRenderPass(std::move(edge_and_weight_render_pass_));
+    }
+
+    std::vector<gfx::SubpassDescriptor> subpasses(2);
+    subpasses[0].attachments = {gfx::Framebuffer::Attachment::kColor0};
+    subpasses[1].attachments = {gfx::Framebuffer::Attachment::kColor1};
+    subpasses[1].input_attachments = {gfx::Framebuffer::Attachment::kColor0};
+    edge_and_weight_render_pass_ = resource_mgr.createRenderPass(
+        "SMAA Edge and Weight", edge_and_weight_attachment_mgr_, subpasses);
+
+    edge_and_weight_fbo_ = resource_mgr.createFramebuffer("SMAA Edge and Weight",
+                                                          *edge_and_weight_render_pass_,
+                                                          edge_and_weight_attachment_mgr_,
+                                                          width,
+                                                          height,
+                                                          1);
   } else {
     edge_and_weight_fbo_->resize(width, height);
+  }
+
+  if (smaa_render_pass_ == nullptr) {
+    // Create RenderPass compatible with the Antialiasing Framebuffer
+    smaa_render_pass_ =
+        resource_mgr.createRenderPass("SMAA main pass",
+                                      aa_fb_attachment_mgr,
+                                      {{{gfx::Framebuffer::Attachment::kColor0}}});
   }
 }
 
 void QueryRenderSMAAPass::GpuData::destroyResources() {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, false);
   auto& resource_mgr = device_ctx_.getResourceManager();
+
+  // destroy renderpasses
+  if (edge_and_weight_render_pass_) {
+    resource_mgr.destroyRenderPass(std::move(edge_and_weight_render_pass_));
+  }
+  if (smaa_render_pass_) {
+    resource_mgr.destroyRenderPass(std::move(smaa_render_pass_));
+  }
+
   // destroy standalone textures
   if (area_texture_) {
     resource_mgr.destroyTexture2d(std::move(area_texture_));
@@ -153,6 +191,7 @@ QueryRenderSMAAPass::QueryRenderSMAAPass(const GlobalRenderContext& global_ctx,
   edge_detection_pipeline_descriptor_->setEnableBlend(false);
 
   blending_weight_pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
+  // TODO: blending_weight_pipeline_descriptor_->setSubpassIndex(1);
   blending_weight_pipeline_descriptor_->setEnableBlend(false);
 
   neighborhood_blend_first_pipeline_descriptor_ =
@@ -324,7 +363,11 @@ void QueryRenderSMAAPass::prepareRenderTargets(uint32_t width, uint32_t height) 
     CHECK(initialized_);
   }
   for (auto& gpu_data_itr : gpu_data_map_) {
-    gpu_data_itr.second.prepareRenderTargets(width, height, num_samples_);
+    auto const* aa_framebuffer =
+        global_ctx_.getGpuData(gpu_data_itr.second.device_ctx_.getGpuId())
+            .getAntiAliasingFramebuffer();
+    gpu_data_itr.second.prepareRenderTargets(
+        width, height, num_samples_, aa_framebuffer->getAttachmentManager());
   }
 }
 
@@ -382,7 +425,7 @@ static constexpr std::string_view kBlendTex{"blendTex"};
 
 void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
                                   uint32_t viewport_height,
-                                  const DeviceContext& device_ctx,
+                                  GpuId gpu_id,
                                   gfx::CommandList& cmd_list,
                                   gfx::Framebuffer* input_fbo,
                                   gfx::Framebuffer* output_fbo,
@@ -390,7 +433,6 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
   CHECK(initialized_);
   CHECK(input_fbo && output_fbo);
 
-  auto gpu_id = device_ctx.getGpuId();
   auto& gpu_data = gpu_data_map_.at(gpu_id);
 
   RENDER_LOG_SCOPE_P(gpu_id);
@@ -414,22 +456,22 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
     output_fbo->getAttachmentManager().setEnabledAttachments(curr_output_attachments);
   };
 
-  gfx::DeviceContext::ContextGuard ctx_guard(&device_ctx, false);
-
   bool do_multisample = input_fbo->getNumSamples() > 1;
   auto* separate_multisample_pass = global_ctx_.getSeparateMultiSamplesPass();
   if (do_multisample) {
-    separate_multisample_pass->runPass(
-        viewport_width, viewport_height, device_ctx, cmd_list, input_fbo);
+    separate_multisample_pass->runPass(gpu_id, cmd_list, input_fbo);
   }
+
+  // Required to set uniforms
+  gfx::DeviceContext::ContextGuard ctx_guard(&gpu_data.device_ctx_, false);
 
   // Viewport
   updateViewportUniforms(viewport_width, viewport_height, gpu_data);
-  cmd_list.setViewport(0, 0, viewport_width, viewport_height);
 
   for (uint32_t i = 0; i < input_fbo->getNumSamples(); ++i) {
-    // Edge detection pass
+    // Edge detect and weight calc RenderPass
     {
+      // Edge detection subpass
       input_texture = do_multisample
                           ? separate_multisample_pass->getTextures(gpu_id)[i].get()
                           : input_texture;
@@ -440,20 +482,14 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
                                    smaa_attr_names::kColorTex,
                                    input_texture);
 
-      cmd_list.beginRenderPass(gpu_data.edge_and_weight_fbo_.get(), true);
-      gpu_data.edge_and_weight_attachment_mgr_.enableAllAttachments();
-      gpu_data.edge_and_weight_fbo_->activateEnabledAttachmentsForDrawing();
-
+      cmd_list.beginRenderPass(gpu_data.edge_and_weight_render_pass_.get(),
+                               gpu_data.edge_and_weight_fbo_.get(),
+                               true);
       cmd_list.drawFullscreen(gpu_data.edge_detection_pipeline_.get());
-      cmd_list.endRenderPass();
-    }
 
-    // Ensure the edge detect pass is dispatched before submitting the blend weight draw
-    // TODO: replace with subpass dependency
-    cmd_list.flush();
+      cmd_list.nextSubpass();
 
-    // Compute blend weights
-    {
+      // Compute blend weights subpass
       auto* blending_weight_material = gpu_data.blending_weight_material_.get();
       if (do_multisample) {
         // Note that this works despite being outside the command list since it doesn't
@@ -473,18 +509,14 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
                                    smaa_attr_names::kSearchTex,
                                    gpu_data.search_texture_.get());
 
-      cmd_list.beginRenderPass(gpu_data.edge_and_weight_fbo_.get(), false);
       cmd_list.drawFullscreen(gpu_data.blending_weight_pipeline_.get());
       cmd_list.endRenderPass();
     }
 
-    // SMAA pass
+    // SMAA RenderPass
     {
-      output_fbo->getAttachmentManager().setEnabledAttachments(
-          {gfx::Framebuffer::Attachment::kColor0});
-      output_fbo->activateEnabledAttachmentsForDrawing();
-
-      cmd_list.beginRenderPass(output_fbo, clear_output_fbo && (i == 0));
+      cmd_list.beginRenderPass(
+          gpu_data.smaa_render_pass_.get(), output_fbo, clear_output_fbo && (i == 0));
 
       auto* neighborhood_blend_material = gpu_data.neighborhood_blend_material_.get();
       cmd_list.setSamplerAttribute(

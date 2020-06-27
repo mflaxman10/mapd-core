@@ -16,8 +16,6 @@ namespace gfx {
  * */
 class CommandExecutor : boost::noncopyable {
  public:
-  explicit CommandExecutor(const DeviceContext& device_context) {}
-  CommandExecutor() = delete;
   virtual ~CommandExecutor() = default;
 
   virtual const DeviceContext& getDeviceContext() const = 0;
@@ -27,7 +25,8 @@ class CommandExecutor : boost::noncopyable {
   virtual void resetState(bool abort_on_exception) = 0;
 
   // Commands
-  virtual void beginRenderPass(Framebuffer* framebuffer,
+  virtual void beginRenderPass(RenderPass* render_pass,
+                               Framebuffer* framebuffer,
                                uint32_t x,
                                uint32_t y,
                                uint32_t width,
@@ -35,6 +34,8 @@ class CommandExecutor : boost::noncopyable {
                                bool do_set_viewport,
                                bool clear_to_zero) = 0;
   virtual void endRenderPass() = 0;
+  virtual void nextSubpass() = 0;
+
   virtual void setViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height) = 0;
   virtual void drawFullScreenQuad(Pipeline* pipeline) = 0;
   virtual void setSamplerAttribute(Material* material,

@@ -7,6 +7,7 @@
 namespace gfx {
 
 struct CmdBeginRenderPass final : public Command<CmdBeginRenderPass> {
+  RenderPass* render_pass;
   Framebuffer* framebuffer;
   uint32_t x;
   uint32_t y;
@@ -14,14 +15,16 @@ struct CmdBeginRenderPass final : public Command<CmdBeginRenderPass> {
   uint32_t height;
   bool do_set_viewport;
   bool clear_to_zero;
-  CmdBeginRenderPass(Framebuffer* framebuffer,
+  CmdBeginRenderPass(RenderPass* render_pass,
+                     Framebuffer* framebuffer,
                      uint32_t x,
                      uint32_t y,
                      uint32_t width,
                      uint32_t height,
                      bool do_set_viewport,
                      bool clear_to_zero)
-      : framebuffer{framebuffer}
+      : render_pass{render_pass}
+      , framebuffer{framebuffer}
       , x{x}
       , y{y}
       , width{width}
@@ -33,6 +36,11 @@ struct CmdBeginRenderPass final : public Command<CmdBeginRenderPass> {
 
 struct CmdEndRenderPass final : public Command<CmdEndRenderPass> {
   CmdEndRenderPass() = default;
+  void executeImpl(CommandExecutor& executor);
+};
+
+struct CmdNextSubpass final : public Command<CmdNextSubpass> {
+  CmdNextSubpass() = default;
   void executeImpl(CommandExecutor& executor);
 };
 

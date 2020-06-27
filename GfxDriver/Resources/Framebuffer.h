@@ -26,7 +26,17 @@ class Framebuffer : public Resource {
 
   using AttachmentVector = std::vector<Attachment>;
 
+  struct Layout {
+    struct AttachmentDesc {
+      Framebuffer::Attachment bind_point;
+      PixelFormat format;
+      uint32_t num_samples;
+    };
+    std::vector<AttachmentDesc> attachments;
+  };
+
   explicit Framebuffer(const DeviceContext& device_ctx,
+                       const RenderPass& render_pass,
                        AttachmentManager& attachment_mgr,
                        uint32_t width,
                        uint32_t height,

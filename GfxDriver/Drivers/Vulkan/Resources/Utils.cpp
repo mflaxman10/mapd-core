@@ -80,4 +80,27 @@ VkSamplerAddressMode sampler_wrap_mode_to_vk_sampler_address_mode(
   return VK_SAMPLER_ADDRESS_MODE_REPEAT;
 }
 
+VkSampleCountFlagBits num_samples_to_vk_sample_flag_bits(uint32_t num_samples) {
+  switch (num_samples) {
+    case 1:
+      return VK_SAMPLE_COUNT_1_BIT;
+    case 2:
+      return VK_SAMPLE_COUNT_2_BIT;
+    case 4:
+      return VK_SAMPLE_COUNT_4_BIT;
+    case 8:
+      return VK_SAMPLE_COUNT_8_BIT;
+    case 16:
+      return VK_SAMPLE_COUNT_16_BIT;
+    case 32:
+      return VK_SAMPLE_COUNT_32_BIT;
+    case 64:
+      return VK_SAMPLE_COUNT_64_BIT;
+    default:
+      CHECK(false) << "Unsupported sample count. Must be power of 2, maximum 64";
+  }
+  UNREACHABLE();
+  return VK_SAMPLE_COUNT_1_BIT;
+}
+
 }  // namespace gfx

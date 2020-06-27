@@ -457,9 +457,7 @@ void GLMultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device
   } else {
     if (num_samples_ > 1) {
       global_context_.getSeparateMultiSamplesPass()->runPass(
-          render_context.getWidth(),
-          render_context.getHeight(),
-          src_device_ctx,
+          src_gpu_id,
           global_context_.getGpuData(src_gpu_id).getCommandList(),
           framebuffer.getFramebuffer());
 

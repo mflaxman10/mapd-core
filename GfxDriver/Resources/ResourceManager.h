@@ -7,6 +7,7 @@
 #include "GfxDriver/Pipeline/Types.h"
 #include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Resources/IndexBuffer.h"
+#include "GfxDriver/Resources/RenderPass.h"
 #include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Resources/TextureSamplerState.h"
 #include "GfxDriver/Resources/Types.h"
@@ -52,11 +53,23 @@ class ResourceManager {
   virtual void destroyTexture2dArray(resource_ptr<Texture2dArray> tex_array);
 
   //
+  // renderpass
+  //
+
+  virtual resource_ptr<RenderPass> createRenderPass(
+      std::string_view resource_tracking_string,
+      const AttachmentManager& attachment_mgr,
+      const std::vector<SubpassDescriptor>& subpass_descriptors) = 0;
+
+  virtual void destroyRenderPass(resource_ptr<RenderPass> render_pass);
+
+  //
   // framebuffer
   //
 
   virtual resource_ptr<Framebuffer> createFramebuffer(
       std::string_view resource_tracking_string,
+      const RenderPass& render_pass,
       AttachmentManager& attachment_mgr,
       uint32_t width,
       uint32_t height,
@@ -186,6 +199,7 @@ class ResourceManager {
     uint32_t num_texture_arrays = 0U;
     uint32_t num_buffers[static_cast<uint32_t>(BufferType::kCOUNT)] = {};
     uint32_t num_pipelines = 0U;
+    uint32_t num_render_passes = 0U;
     uint64_t bytes_used_textures = 0ULL;
     uint64_t bytes_used_buffers[static_cast<uint32_t>(BufferType::kCOUNT)] = {};
 

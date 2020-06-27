@@ -147,8 +147,10 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
     attachment_mgr_.addAttachment(Framebuffer::Attachment::kDepth, depth_texture_.get());
   }
 
+  render_pass_ = resource_mgr.createRenderPass("QueryFramebuffer", attachment_mgr_, {});
+
   fbo_ = resource_mgr.createFramebuffer(
-      "QueryFramebuffer", attachment_mgr_, width, height, num_samples_);
+      "QueryFramebuffer", *render_pass_, attachment_mgr_, width, height, num_samples_);
 
   initialized_ = true;
 }
@@ -162,6 +164,11 @@ void QueryFramebuffer::destroy() {
   };
 
   auto& resource_mgr = device_ctx_.getResourceManager();
+
+  // destroy RenderPass
+  if (render_pass_) {
+    resource_mgr.destroyRenderPass(std::move(render_pass_));
+  }
 
   // destroy FBO
   if (fbo_) {

@@ -38,9 +38,10 @@ void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, false);
   auto& resource_mgr = device_ctx_.getResourceManager();
 
-  // Create or resize multisample sample separation FBO
+  // Create or resize Framebuffer and RenderPass
   if (num_samples > 1) {
     if (fbo_ == nullptr) {
+      // Populate attachments
       attachment_mgr_.clear();
       for (uint32_t i = 0; i < num_samples; ++i) {
         auto ms_tex = resource_mgr.createTexture2d(
@@ -58,8 +59,13 @@ void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
             static_cast<int>(gfx::Framebuffer::Attachment::kColor0) + i);
         attachment_mgr_.addAttachment(attachment, textures_.back().get());
       }
+      if (render_pass_) {
+        resource_mgr.destroyRenderPass(std::move(render_pass_));
+      }
+      render_pass_ =
+          resource_mgr.createRenderPass(resource_tracking_name, attachment_mgr_, {});
       fbo_ = resource_mgr.createFramebuffer(
-          resource_tracking_name, attachment_mgr_, width, height, 1);
+          resource_tracking_name, *render_pass_, attachment_mgr_, width, height, 1);
     } else {
       fbo_->resize(width, height);
     }
@@ -69,6 +75,10 @@ void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
 void SeparateMultiSamplesPass::GpuData::destroyResources() {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, false);
   auto& resource_mgr = device_ctx_.getResourceManager();
+  if (render_pass_) {
+    resource_mgr.destroyRenderPass(std::move(render_pass_));
+  }
+
   if (fbo_) {
     resource_mgr.destroyFramebuffer(std::move(fbo_));
   }
@@ -167,15 +177,13 @@ SeparateMultiSamplesPass::getTextures(GpuId gpu_id) const {
 namespace {
 static constexpr std::string_view kColorTexAttrName = "colorTex";
 }
-void SeparateMultiSamplesPass::runPass(uint32_t viewport_width,
-                                       uint32_t viewport_height,
-                                       const DeviceContext& device_ctx,
+void SeparateMultiSamplesPass::runPass(GpuId gpu_id,
                                        gfx::CommandList& cmd_list,
                                        gfx::Framebuffer* input_fbo) {
   CHECK(initialized_);
   CHECK(input_fbo);
-  RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
-  auto& gpu_data = gpu_data_map_.at(device_ctx.getGpuId());
+  RENDER_LOG_SCOPE_P(gpu_id);
+  auto& gpu_data = gpu_data_map_.at(gpu_id);
 
   auto input_texture = input_fbo->getAttachmentManager().getAttachmentTexture(
       gfx::Framebuffer::Attachment::kColor0);
@@ -189,9 +197,10 @@ void SeparateMultiSamplesPass::runPass(uint32_t viewport_width,
   cmd_list.setSamplerAttribute(
       gpu_data.material_.get(), kColorTexAttrName, input_texture);
 
-  cmd_list.beginRenderPass(gpu_data.fbo_.get(), true);
+  cmd_list.beginRenderPass(gpu_data.render_pass_.get(), gpu_data.fbo_.get(), true);
   cmd_list.drawFullscreen(gpu_data.pipeline_.get());
   cmd_list.endRenderPass();
+
   cmd_list.flush();
 }
 

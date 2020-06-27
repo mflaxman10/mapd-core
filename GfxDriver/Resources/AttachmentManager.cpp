@@ -156,6 +156,17 @@ Texture2d* AttachmentManager::getAttachmentTexture(
   return itr->texturePtr;
 }
 
+Framebuffer::Layout AttachmentManager::getLayout() const {
+  Framebuffer::Layout rtn;
+  const AttachmentMap_in_order& inOrder = _attachmentMap.get<inorder>();
+  std::for_each(inOrder.begin(), inOrder.end(), [&rtn](const AttachmentData& item) {
+    rtn.attachments.push_back({item.attachment,
+                               item.texturePtr->getPixelFormat(),
+                               item.texturePtr->getNumSamples()});
+  });
+  return rtn;
+}
+
 void AttachmentManager::clear() {
   _attachmentMap.clear();
 }

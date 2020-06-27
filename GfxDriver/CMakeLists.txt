@@ -24,6 +24,7 @@ list(APPEND GFXDRIVER_SOURCES
   Resources/IndexBuffer.cpp
   Resources/IndirectDrawBuffer.cpp
   Resources/LayoutBuffer.cpp
+  Resources/RenderPass.cpp
   Resources/Resource.cpp
   Resources/ResourceManager.cpp
   Resources/ShaderBlockLayout.cpp
@@ -96,6 +97,7 @@ if(ENABLE_VULKAN)
   list(APPEND GFXDRIVER_SOURCES
     Drivers/Vulkan/Resources/Utils.cpp
     Drivers/Vulkan/Resources/VulkanBaseBuffer.cpp
+    Drivers/Vulkan/Resources/VulkanRenderPass.cpp
     Drivers/Vulkan/Resources/VulkanResourceManager.cpp
     Drivers/Vulkan/Resources/VulkanShaderModule.cpp
     Drivers/Vulkan/Resources/VulkanTexture2d.cpp
@@ -139,6 +141,7 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
     Drivers/GL/Resources/GLFramebuffer.cpp
     Drivers/GL/Resources/GLPipeline.cpp
     Drivers/GL/Resources/GLPixelBuffer2d.cpp
+    Drivers/GL/Resources/GLRenderPass.cpp
     Drivers/GL/Resources/GLShaderProgram.cpp
     Drivers/GL/Resources/GLTexture2d.cpp
     Drivers/GL/Resources/GLTexture2dArray.cpp

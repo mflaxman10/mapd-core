@@ -50,7 +50,13 @@ class GLResourceManager : public ResourceManager {
       uint32_t num_samples = 1,
       TextureSamplerState sampler_state = TextureSamplerState()) final;
 
+  resource_ptr<RenderPass> createRenderPass(
+      std::string_view resource_tracking_string,
+      const AttachmentManager& attachment_mgr,
+      const std::vector<SubpassDescriptor>& subpass_descriptors) override;
+
   resource_ptr<Framebuffer> createFramebuffer(std::string_view resource_tracking_string,
+                                              const RenderPass& render_pass,
                                               AttachmentManager& attachment_mgr,
                                               uint32_t width,
                                               uint32_t height,

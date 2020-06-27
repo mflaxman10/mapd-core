@@ -16,7 +16,6 @@ namespace gfx {
  * AttachmentManager
  *  Class used to manage attachments of a framebuffer
  */
-
 class AttachmentManager {
  public:
   // @TODO(se) enforce minimum MAX_COLOR_ATTACHMENTS in DriverInstance
@@ -46,6 +45,8 @@ class AttachmentManager {
   Framebuffer::AttachmentVector getEnabledColorAttachments() const;
 
   Texture2d* getAttachmentTexture(const Framebuffer::Attachment attachment) const;
+
+  Framebuffer::Layout getLayout() const;
 
   void clear();
 

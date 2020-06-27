@@ -409,7 +409,6 @@ TEST_F(VulkanShaderTest, CanCreateShaderWithBuildersVulkan) {
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
       {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SeparateMultiSample.frag"}});
   for (auto& device : this->device_contexts_) {
-    DeviceContext::ContextGuard ctx_guard(device.get(), false);
     EXPECT_TRUE(device->getLimits().areValid());
     auto& vk_resource_mgr =
         static_cast<VulkanResourceManager&>(device->getResourceManager());
@@ -430,6 +429,71 @@ TEST_F(VulkanShaderTest, CanCreateShaderWithBuildersVulkan) {
     EXPECT_EQ(vk_resource_mgr.getStats(), initial_resource_stats);
   }
 }
+
+/*
+ * Vulkan RenderPass
+ */
+using VulkanRenderPassTest =
+    DeviceContextTest<::testing::Test, VulkanDriver, EmptyShaderLibrary>;
+TEST_F(VulkanRenderPassTest, CanCreateVulkanRenderPassWithSubpasses) {
+  static constexpr uint32_t tex_size = 32;
+  static constexpr uint32_t samples = 4;
+  for (auto& device : this->device_contexts_) {
+    auto& resource_mgr = device->getResourceManager();
+    // Create textures to use as attachments
+    auto rgba_tex = resource_mgr.createTexture2d(
+        "Test", tex_size, tex_size, PixelFormat::kRGBA8, samples);
+    auto id1a_tex = resource_mgr.createTexture2d(
+        "Test", tex_size, tex_size, PixelFormat::kR32UI, samples);
+    auto id1b_tex = resource_mgr.createTexture2d(
+        "Test", tex_size, tex_size, PixelFormat::kR32UI, samples);
+    auto id2_tex = resource_mgr.createTexture2d(
+        "Test", tex_size, tex_size, PixelFormat::kR32I, samples);
+    auto depth_tex = resource_mgr.createTexture2d(
+        "Test", tex_size, tex_size, PixelFormat::kDepth32F, samples);
+
+    ASSERT_NE(rgba_tex, nullptr);
+    ASSERT_NE(id1a_tex, nullptr);
+    ASSERT_NE(id1b_tex, nullptr);
+    ASSERT_NE(id2_tex, nullptr);
+    ASSERT_NE(depth_tex, nullptr);
+
+    AttachmentManager attachment_mgr;
+    attachment_mgr.addAttachment(Framebuffer::Attachment::kColor0, rgba_tex.get());
+    attachment_mgr.addAttachment(Framebuffer::Attachment::kColor1, id1a_tex.get());
+    attachment_mgr.addAttachment(Framebuffer::Attachment::kColor2, id1b_tex.get());
+    attachment_mgr.addAttachment(Framebuffer::Attachment::kColor3, id2_tex.get());
+    attachment_mgr.addAttachment(Framebuffer::Attachment::kDepth, depth_tex.get());
+
+    // Default RenderPass - 1 automatic subpass using all attachments
+    auto render_pass = resource_mgr.createRenderPass("Test", attachment_mgr, {});
+    ASSERT_NE(render_pass, nullptr);
+    resource_mgr.destroyRenderPass(std::move(render_pass));
+    ASSERT_EQ(render_pass, nullptr);
+
+    // 2 subpasses. Use first subpass attachments as inputs to second subpass
+    std::vector<SubpassDescriptor> subpasses(2);
+    subpasses[0].attachments = {Framebuffer::Attachment::kColor0,
+                                Framebuffer::Attachment::kDepth};
+    subpasses[1].attachments = {Framebuffer::Attachment::kColor1,
+                                Framebuffer::Attachment::kColor2,
+                                Framebuffer::Attachment::kColor3};
+    subpasses[1].input_attachments = {Framebuffer::Attachment::kColor0,
+                                      Framebuffer::Attachment::kDepth};
+    render_pass = resource_mgr.createRenderPass("Test", attachment_mgr, subpasses);
+    ASSERT_NE(render_pass, nullptr);
+    resource_mgr.destroyRenderPass(std::move(render_pass));
+    ASSERT_EQ(render_pass, nullptr);
+
+    // Destroy textures
+    resource_mgr.destroyTexture2d(std::move(rgba_tex));
+    resource_mgr.destroyTexture2d(std::move(id1a_tex));
+    resource_mgr.destroyTexture2d(std::move(id1b_tex));
+    resource_mgr.destroyTexture2d(std::move(id2_tex));
+    resource_mgr.destroyTexture2d(std::move(depth_tex));
+  }
+}
+
 #endif
 
 /*
@@ -447,11 +511,15 @@ TEST_F(FramebufferTest, CanCreateFramebuffer) {
         "Test Framebuffer Attachment", size, size, PixelFormat::kRGBA8, 1);
     attachment_mgr.addAttachment(Framebuffer::Attachment::kColor0, texture.get());
 
+    auto render_pass =
+        resource_mgr.createRenderPass("Test RenderPass", attachment_mgr, {});
+
     resource_ptr<Framebuffer> framebuffer;
     EXPECT_NO_THROW(framebuffer = resource_mgr.createFramebuffer(
-                        "Test Framebuffer", attachment_mgr, size, size, 1));
+                        "Test Framebuffer", *render_pass, attachment_mgr, size, size, 1));
     EXPECT_EQ(resource_mgr.getStats().num_framebuffers,
               initial_resource_stats.num_framebuffers + 1);
+    resource_mgr.destroyRenderPass(std::move(render_pass));
     resource_mgr.destroyFramebuffer(std::move(framebuffer));
     attachment_mgr.clear();
     resource_mgr.destroyTexture2d(std::move(texture));

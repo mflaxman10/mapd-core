@@ -17,6 +17,7 @@ class Texture2dArray;
 class Framebuffer;
 class Buffer;
 class Pipeline;
+class RenderPass;
 
 // resource wrapper classes
 class BufferWrapper;

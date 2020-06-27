@@ -2,15 +2,17 @@
 
 #include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Resources/AttachmentManager.h"
+#include "GfxDriver/Resources/RenderPass.h"
 
 namespace gfx {
 namespace GL {
 
 GLCommandExecutor::GLCommandExecutor(const DeviceContext& device_context)
-    : CommandExecutor(device_context)
-    , gl_context_{*OpenGLContext::getGLFromDevice(device_context)}
+    : gl_context_{*OpenGLContext::getGLFromDevice(device_context)}
     , is_pipeline_bound_{false}
-    , restore_framebuffer_{nullptr} {}
+    , restore_framebuffer_{nullptr}
+    , subpass_index_{0} {}
 
 const DeviceContext& GLCommandExecutor::getDeviceContext() const {
   return gl_context_;
@@ -21,9 +23,14 @@ void GLCommandExecutor::resetState(bool abort_on_exception) {
   // warnings
   auto gl_exception_disable = GLScopeDisableExceptions();
   try {
+    subpass_index_ = 0;
     if (is_pipeline_bound_) {
       is_pipeline_bound_ = false;
       gl_context_.unbindPipeline();
+    }
+    if (framebuffer_) {
+      framebuffer_->getAttachmentManager().setEnabledAttachments(restore_attachments_);
+      restore_attachments_.clear();
     }
     if (restore_framebuffer_ != nullptr) {
       restore_framebuffer_ = nullptr;
@@ -45,15 +52,28 @@ void GLCommandExecutor::resetState(bool abort_on_exception) {
 //
 // Commands
 //
-void GLCommandExecutor::beginRenderPass(Framebuffer* framebuffer,
+void GLCommandExecutor::beginRenderPass(RenderPass* render_pass,
+                                        Framebuffer* framebuffer,
                                         uint32_t x,
                                         uint32_t y,
                                         uint32_t width,
                                         uint32_t height,
                                         bool do_set_viewport,
                                         bool clear_to_zero) {
+  CHECK(render_pass);
+  CHECK(framebuffer);
+  render_pass_ = static_cast<GLRenderPass*>(render_pass);
+  framebuffer_ = framebuffer;
+  subpass_index_ = 0;
+
   restore_framebuffer_ = gl_context_.getBoundFramebuffer();
   gl_context_.bindFramebuffer(framebuffer);
+
+  auto& attachment_manager = framebuffer_->getAttachmentManager();
+  restore_attachments_ = attachment_manager.getEnabledAttachments();
+  framebuffer_->getAttachmentManager().setEnabledAttachments(
+      render_pass_->getSubpassAttachments(0));
+
   if (clear_to_zero) {
     gl_context_.clearAttachmentsToZero();
   }
@@ -63,11 +83,28 @@ void GLCommandExecutor::beginRenderPass(Framebuffer* framebuffer,
 }
 
 void GLCommandExecutor::endRenderPass() {
+  render_pass_ = nullptr;
+  subpass_index_ = 0;
+
+  framebuffer_->getAttachmentManager().setEnabledAttachments(restore_attachments_);
+  framebuffer_ = nullptr;
   gl_context_.bindFramebuffer(restore_framebuffer_);
   restore_framebuffer_ = nullptr;
+  restore_attachments_.clear();
+
   if (is_pipeline_bound_) {
     gl_context_.unbindPipeline();
     is_pipeline_bound_ = false;
+  }
+}
+
+void GLCommandExecutor::nextSubpass() {
+  CHECK(render_pass_);
+  CHECK(framebuffer_);
+  gl_context_.flush();
+  if (++subpass_index_ < render_pass_->getNumSubpasses()) {
+    auto const& attachments = render_pass_->getSubpassAttachments(subpass_index_);
+    framebuffer_->getAttachmentManager().setEnabledAttachments(attachments);
   }
 }
 

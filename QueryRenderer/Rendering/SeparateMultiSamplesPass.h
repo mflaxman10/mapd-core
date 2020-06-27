@@ -22,11 +22,7 @@ class SeparateMultiSamplesPass : boost::noncopyable {
 
   const std::vector<gfx::resource_ptr<gfx::Texture2d>>& getTextures(GpuId gpu_id) const;
 
-  void runPass(uint32_t viewport_width,
-               uint32_t viewport_height,
-               const gfx::DeviceContext& device_ctx,
-               gfx::CommandList& command_list,
-               gfx::Framebuffer* input_fbo);
+  void runPass(GpuId gpu_id, gfx::CommandList& command_list, gfx::Framebuffer* input_fbo);
 
  private:
   class GpuData {
@@ -42,6 +38,7 @@ class SeparateMultiSamplesPass : boost::noncopyable {
 
     // Separate multi-sample support
     gfx::MaterialUqPtr material_;
+    gfx::resource_ptr<gfx::RenderPass> render_pass_;
     gfx::resource_ptr<gfx::Framebuffer> fbo_;
     gfx::AttachmentManager attachment_mgr_;
     std::vector<gfx::resource_ptr<gfx::Texture2d>> textures_;

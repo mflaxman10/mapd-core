@@ -5,6 +5,7 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanShaderModule.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2dArray.h"
@@ -38,6 +39,16 @@ void VulkanResourceManager::destroyShaderModule(
     resource_ptr<VulkanShaderModule> shader_module) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
   removeResource(unlockResourcePtr(shader_module), ResourceType::kShaderModule);
+}
+
+resource_ptr<RenderPass> VulkanResourceManager::createRenderPass(
+    std::string_view resource_tracking_string,
+    const AttachmentManager& attachment_mgr,
+    const std::vector<SubpassDescriptor>& subpass_descriptors) {
+  auto r(std::make_unique<VulkanRenderPass>(
+      device_ctx_, attachment_mgr, subpass_descriptors));
+  return make_resource_ptr<RenderPass>(
+      addResource(std::move(r), resource_tracking_string));
 }
 
 resource_ptr<Buffer> VulkanResourceManager::createBaseBuffer(

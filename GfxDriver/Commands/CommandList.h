@@ -56,8 +56,10 @@ class CommandList : boost::noncopyable {
   // Clear all commands in the list. Does NOT destruct the commands
   void clear();
 
+  //
   // Command insertion
   // Create new commands in the command list, allocated from the arena
+  //
 
   //
   // Free commands - do not need to be inside a RenderPass
@@ -74,7 +76,8 @@ class CommandList : boost::noncopyable {
   // OpenGL will automatically call setViewport
   // Vulkan will pass region to VkCmdBeginRenderPass
   // Pipelines do not require dynamic viewport state
-  void beginRenderPass(Framebuffer* framebuffer,
+  void beginRenderPass(RenderPass* render_pass,
+                       Framebuffer* framebuffer,
                        uint32_t x,
                        uint32_t y,
                        uint32_t width,
@@ -84,10 +87,14 @@ class CommandList : boost::noncopyable {
   // beginRenderPass with no viewport
   // Viewport must be set manually
   // Vulkan pipelines MUST have dynamic viewport state
-  void beginRenderPass(Framebuffer* framebuffer, bool clear_to_zero);
+  void beginRenderPass(RenderPass* render_pass,
+                       Framebuffer* framebuffer,
+                       bool clear_to_zero);
 
-  // close current render pass
   void endRenderPass();
+
+  // Advance to the next subpass in the RenderPass
+  void nextSubpass();
 
   //
   // Draw commands

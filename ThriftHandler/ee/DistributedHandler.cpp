@@ -640,11 +640,14 @@ int64_t MapDLeafHandler::query_get_outer_fragment_count(const TSessionId& sessio
                                       false,
                                       true)
                             .plan_result;
-  CompilationOptions co = {
-      device_type, true, ExecutorOptLevel::LoopStrengthReduction, false};
+  RelAlgExecutor ra_executor(executor.get(), catalog, query_ra);
+  const auto& query_hints = ra_executor.getParsedQueryHints();
+  CompilationOptions co = {query_hints.cpu_mode ? ExecutorDeviceType::CPU : device_type,
+                           true,
+                           ExecutorOptLevel::LoopStrengthReduction,
+                           false};
   ExecutionOptions eo = {
       false, true, false, true, false, false, false, false, 10000, false, false, 0.9};
-  RelAlgExecutor ra_executor(executor.get(), catalog, query_ra);
   auto frag_count = ra_executor.getOuterFragmentCount(co, eo);
 
   return static_cast<int64_t>(frag_count);
@@ -694,16 +697,26 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
 #ifdef MAPD_EDITION_EE
   const auto session_info = mapd_handler_->get_session_copy(leaf_session);
   const auto& cat = session_info.getCatalog();
-
-  CompilationOptions co =
-      CompilationOptions::defaults(session_info.get_executor_device_type());
-  co.with_dynamic_watchdog = g_enable_dynamic_watchdog;
-
   std::vector<size_t> outer_frags;
   for (auto idx : outer_fragment_indices) {
     outer_frags.push_back(static_cast<size_t>(idx));
   }
-
+  auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID,
+                                        mapd_handler_->jit_debug_ ? "/tmp" : "",
+                                        mapd_handler_->jit_debug_ ? "mapdquery" : "",
+                                        mapd_handler_->system_parameters_);
+  executor->setCatalog(&cat);
+  mapd_unique_lock<mapd_shared_mutex> session_write_lock(executor->getSessionLock());
+  executor->setCurrentQuerySession(parent_session, session_write_lock);
+  session_write_lock.unlock();
+  auto ra_executor = std::make_unique<RelAlgExecutor>(executor.get(), cat, query_ra);
+  const auto& query_hints = ra_executor->getParsedQueryHints();
+  CompilationOptions co =
+      CompilationOptions::defaults(session_info.get_executor_device_type());
+  if (query_hints.cpu_mode) {
+    co.device_type = ExecutorDeviceType::CPU;
+  }
+  co.with_dynamic_watchdog = g_enable_dynamic_watchdog;
   ExecutionOptions eo = {false,
                          mapd_handler_->allow_multifrag_,
                          just_explain,
@@ -721,15 +734,6 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
                          ExecutorType::Native,
                          outer_frags};
   RelAlgExecutionOptions ra_eo{co, eo, nullptr, 0};
-  auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID,
-                                        mapd_handler_->jit_debug_ ? "/tmp" : "",
-                                        mapd_handler_->jit_debug_ ? "mapdquery" : "",
-                                        mapd_handler_->system_parameters_);
-  executor->setCatalog(&cat);
-  mapd_unique_lock<mapd_shared_mutex> session_write_lock(executor->getSessionLock());
-  executor->setCurrentQuerySession(parent_session, session_write_lock);
-  session_write_lock.unlock();
-  auto ra_executor = std::make_unique<RelAlgExecutor>(executor.get(), cat, query_ra);
   auto closure = PendingExecutionClosure::create(std::move(ra_executor), cat, ra_eo);
   _return.id = closure->getId();
   _return.column_ranges = column_ranges_to_thrift(closure->getColRangeCache());

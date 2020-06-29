@@ -962,7 +962,7 @@ void SysCatalog::dropUser(const string& name) {
                             std::to_string(user.userId));
 #ifdef MAPD_EDITION_EE
     if (g_enable_fsi) {
-      for (const auto catalog : getCatalogsForAllDbs()) {
+      for (const auto& catalog : getCatalogsForAllDbs()) {
         catalog->dropAllUserMappingsForUser(user.userId);
       }
     }

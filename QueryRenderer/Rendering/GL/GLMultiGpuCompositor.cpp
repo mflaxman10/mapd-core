@@ -158,12 +158,13 @@ void GLMultiGpuCompositor::prepareRenderTargets(
 
   // fill bitmap
   if (num_gpus > 1) {
+    initTransferContexts(render_context);
+
     used_texture_array_bitmap_ = 0u;
     for (auto id : used_gpus) {
       used_texture_array_bitmap_ =
           used_texture_array_bitmap_ | (1u << gpu_id_to_texture_array_index_map_[id]);
     }
-    initTransferContexts(render_context);
   }
   are_resources_complete_ = true;
 }

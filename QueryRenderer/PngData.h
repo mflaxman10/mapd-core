@@ -35,7 +35,6 @@ class PngData {
               int compression_level);
 
   std::vector<std::byte> png_data_;
-  int png_size_;
 };
 
 }  // namespace QueryRenderer

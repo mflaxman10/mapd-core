@@ -145,7 +145,7 @@ void PngData::writeToFile(const std::string& filename) {
   RUNTIME_EX_ASSERT(!png_data_.empty(),
                     "Cannot write file " + filename + ". The pixels are empty.");
   std::ofstream png_file(filename, std::ios::binary);
-  png_file.write(reinterpret_cast<const char*>(png_data_.data()), png_size_);
+  png_file.write(reinterpret_cast<const char*>(png_data_.data()), png_data_.size());
   png_file.close();
 }
 

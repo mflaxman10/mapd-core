@@ -64,7 +64,7 @@ class CommandList : boost::noncopyable {
   //
   // Free commands - do not need to be inside a RenderPass
   //
-  void setViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height);
+  CommandList& setViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height);
 
   //
   // RenderPass commands
@@ -76,39 +76,39 @@ class CommandList : boost::noncopyable {
   // OpenGL will automatically call setViewport
   // Vulkan will pass region to VkCmdBeginRenderPass
   // Pipelines do not require dynamic viewport state
-  void beginRenderPass(RenderPass* render_pass,
-                       Framebuffer* framebuffer,
-                       uint32_t x,
-                       uint32_t y,
-                       uint32_t width,
-                       uint32_t height,
-                       bool clear_to_zero);
+  CommandList& beginRenderPass(RenderPass* render_pass,
+                               Framebuffer* framebuffer,
+                               uint32_t x,
+                               uint32_t y,
+                               uint32_t width,
+                               uint32_t height,
+                               bool clear_to_zero);
 
   // beginRenderPass with no viewport
   // Viewport must be set manually
   // Vulkan pipelines MUST have dynamic viewport state
-  void beginRenderPass(RenderPass* render_pass,
-                       Framebuffer* framebuffer,
-                       bool clear_to_zero);
+  CommandList& beginRenderPass(RenderPass* render_pass,
+                               Framebuffer* framebuffer,
+                               bool clear_to_zero);
 
-  void endRenderPass();
+  CommandList& endRenderPass();
 
   // Advance to the next subpass in the RenderPass
-  void nextSubpass();
+  CommandList& nextSubpass();
 
   //
   // Draw commands
   //
-  void drawFullscreen(Pipeline* pipeline);
+  CommandList& drawFullscreen(Pipeline* pipeline);
 
   //
   // Resource commands
   //
 
   // attr_name is NOT copied, so MUST outlive the command list
-  void setSamplerAttribute(Material* material,
-                           std::string_view attr_name,
-                           Texture2d* texture);
+  CommandList& setSamplerAttribute(Material* material,
+                                   std::string_view attr_name,
+                                   Texture2d* texture);
 
  private:
   CommandExecutor& executor_;

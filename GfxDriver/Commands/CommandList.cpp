@@ -80,49 +80,57 @@ void CommandList::execute() {
 //
 // CommandList command insertion methods
 //
-void CommandList::setViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
+CommandList& CommandList::setViewport(uint32_t x,
+                                      uint32_t y,
+                                      uint32_t width,
+                                      uint32_t height) {
   addCommand<CmdSetViewport>(x, y, width, height);
+  return *this;
 }
 
-void CommandList::beginRenderPass(RenderPass* render_pass,
-                                  Framebuffer* framebuffer,
-                                  uint32_t x,
-                                  uint32_t y,
-                                  uint32_t width,
-                                  uint32_t height,
-                                  bool clear_to_zero) {
+CommandList& CommandList::beginRenderPass(RenderPass* render_pass,
+                                          Framebuffer* framebuffer,
+                                          uint32_t x,
+                                          uint32_t y,
+                                          uint32_t width,
+                                          uint32_t height,
+                                          bool clear_to_zero) {
   CHECK_EQ(is_inside_renderpass_, false)
       << "beginRenderPass must not be called while inside a render pass";
   addCommand<CmdBeginRenderPass>(
       render_pass, framebuffer, x, y, width, height, true, clear_to_zero);
   is_inside_renderpass_ = true;
   renderpass_has_viewport_ = true;
+  return *this;
 }
 
-void CommandList::beginRenderPass(RenderPass* render_pass,
-                                  Framebuffer* framebuffer,
-                                  bool clear_to_zero) {
+CommandList& CommandList::beginRenderPass(RenderPass* render_pass,
+                                          Framebuffer* framebuffer,
+                                          bool clear_to_zero) {
   CHECK_EQ(is_inside_renderpass_, false)
       << "beginRenderPass must not be called while inside a render pass";
   addCommand<CmdBeginRenderPass>(
       render_pass, framebuffer, 0, 0, 0, 0, false, clear_to_zero);
   is_inside_renderpass_ = true;
   renderpass_has_viewport_ = false;
+  return *this;
 }
 
-void CommandList::endRenderPass() {
+CommandList& CommandList::endRenderPass() {
   CHECK(is_inside_renderpass_);
   addCommand<CmdEndRenderPass>();
   is_inside_renderpass_ = false;
   renderpass_has_viewport_ = false;
+  return *this;
 }
 
-void CommandList::nextSubpass() {
+CommandList& CommandList::nextSubpass() {
   CHECK(is_inside_renderpass_);
   addCommand<CmdNextSubpass>();
+  return *this;
 }
 
-void CommandList::drawFullscreen(Pipeline* pipeline) {
+CommandList& CommandList::drawFullscreen(Pipeline* pipeline) {
   CHECK_EQ(is_inside_renderpass_, true)
       << "Command must be recording inside a render pass";
   if (!renderpass_has_viewport_) {
@@ -130,12 +138,14 @@ void CommandList::drawFullscreen(Pipeline* pipeline) {
         << "Pipeline must support dymamic viewports";
   }
   addCommand<CmdDrawFullscreenQuad>(pipeline);
+  return *this;
 }
 
-void CommandList::setSamplerAttribute(Material* material,
-                                      std::string_view attr_name,
-                                      Texture2d* texture) {
+CommandList& CommandList::setSamplerAttribute(Material* material,
+                                              std::string_view attr_name,
+                                              Texture2d* texture) {
   addCommand<CmdSetSamplerAttribute>(material, attr_name, texture);
+  return *this;
 }
 
 //

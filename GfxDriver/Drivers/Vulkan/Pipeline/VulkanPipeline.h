@@ -17,6 +17,8 @@ class VulkanPipeline : public Pipeline {
                           const IndirectDrawIndexBuffer* indirect_draw_index_buffer);
   ~VulkanPipeline() override;
 
+  DynamicStateBits getDynamicStateBits() const final;
+
   void create(VkRenderPass render_pass_handle,
               VkPipelineCache pipeline_cache,
               const uint32_t num_attachments);

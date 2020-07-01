@@ -88,6 +88,10 @@ class QueryRenderSMAAPass : boost::noncopyable {
   void initBaseResources();
   void destroyResources();
 
+  void updateViewportUniforms(uint32_t viewport_width,
+                              uint32_t viewport_height,
+                              GpuData& gpu_data);
+
   // Separate multi-sample support
   std::vector<std::array<float, 4>> subsample_indices_;
 };

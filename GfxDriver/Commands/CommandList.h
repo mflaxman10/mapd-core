@@ -56,26 +56,52 @@ class CommandList : boost::noncopyable {
   // Clear all commands in the list. Does NOT destruct the commands
   void clear();
 
-  //
   // Command insertion
   // Create new commands in the command list, allocated from the arena
+
   //
   // Free commands - do not need to be inside a RenderPass
   //
   void setViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height);
 
-  // RenderPass commands - begin/end and commands that must be issued inside a render pass
   //
+  // RenderPass commands
+  // begin/end and commands that must be issued inside a render pass
   // beginRenderPass must be followed by an endRenderPass or flush will fail
+  //
+
+  // beginRenderPass with viewport region
+  // OpenGL will automatically call setViewport
+  // Vulkan will pass region to VkCmdBeginRenderPass
+  // Pipelines do not require dynamic viewport state
   void beginRenderPass(Framebuffer* framebuffer,
                        uint32_t x,
                        uint32_t y,
                        uint32_t width,
                        uint32_t height,
                        bool clear_to_zero);
+
+  // beginRenderPass with no viewport
+  // Viewport must be set manually
+  // Vulkan pipelines MUST have dynamic viewport state
+  void beginRenderPass(Framebuffer* framebuffer, bool clear_to_zero);
+
+  // close current render pass
   void endRenderPass();
 
+  //
+  // Draw commands
+  //
   void drawFullscreen(Pipeline* pipeline);
+
+  //
+  // Resource commands
+  //
+
+  // attr_name is NOT copied, so MUST outlive the command list
+  void setSamplerAttribute(Material* material,
+                           std::string_view attr_name,
+                           Texture2d* texture);
 
  private:
   CommandExecutor& executor_;
@@ -83,7 +109,9 @@ class CommandList : boost::noncopyable {
   int32_t command_count_;
   BaseCommand* root_;        // list head pointer
   BaseCommand** next_link_;  // pointer to the tail command's next pointer
+
   bool is_inside_renderpass_;
+  bool renderpass_has_viewport_;  // used to enforce pipeline dynamic state
 
   // Allocate a new command from the MemoryArena
   // Set root command if first command otherwise set next_link_

@@ -33,6 +33,11 @@ VulkanPipeline::~VulkanPipeline() {
 void VulkanPipeline::bind() const {}
 void VulkanPipeline::compare() const {}
 
+Pipeline::DynamicStateBits VulkanPipeline::getDynamicStateBits() const {
+  // All pipelines currently require dynamic viewports
+  return kViewport;
+}
+
 void VulkanPipeline::cleanupResourceBase() {
   const VulkanDeviceContext& vk_device =
       static_cast<const VulkanDeviceContext&>(getDeviceContext());

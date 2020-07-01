@@ -13,6 +13,8 @@ class GLCommandExecutor : public CommandExecutor {
   GLCommandExecutor() = delete;
   ~GLCommandExecutor() final = default;
 
+  const DeviceContext& getDeviceContext() const;
+
   void resetState(bool abort_on_exception) final;
 
   // Commands
@@ -21,11 +23,15 @@ class GLCommandExecutor : public CommandExecutor {
                        uint32_t y,
                        uint32_t width,
                        uint32_t height,
+                       bool do_set_viewport,
                        bool clear_to_zero) final;
   void endRenderPass() final;
 
   void setViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height) final;
   void drawFullScreenQuad(Pipeline* pipeline) final;
+  void setSamplerAttribute(Material* material,
+                           std::string_view attr_name,
+                           Texture2d* texture) final;
 
  private:
   OpenGLContext& gl_context_;

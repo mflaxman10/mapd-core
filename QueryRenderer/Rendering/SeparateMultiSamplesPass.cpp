@@ -165,6 +165,9 @@ SeparateMultiSamplesPass::getTextures(GpuId gpu_id) const {
   return gpu_data_map_.at(gpu_id).textures_;
 }
 
+namespace {
+static constexpr std::string_view kColorTexAttrName = "colorTex";
+}
 void SeparateMultiSamplesPass::runPass(uint32_t viewport_width,
                                        uint32_t viewport_height,
                                        const DeviceContext& device_ctx,
@@ -184,10 +187,10 @@ void SeparateMultiSamplesPass::runPass(uint32_t viewport_width,
       "Texture attachment in runSeparateMultisamplePass input framebuffer is not a 2D "
       "multisample texture");
 
-  gpu_data.material_->setSamplerAttribute("colorTex", *input_texture);
+  cmd_list.setSamplerAttribute(
+      gpu_data.material_.get(), kColorTexAttrName, input_texture);
 
-  cmd_list.beginRenderPass(
-      gpu_data.fbo_.get(), 0, 0, viewport_width, viewport_height, true);
+  cmd_list.beginRenderPass(gpu_data.fbo_.get(), true);
   cmd_list.drawFullscreen(gpu_data.pipeline_.get());
   cmd_list.endRenderPass();
   cmd_list.flush();

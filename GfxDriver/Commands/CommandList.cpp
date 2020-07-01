@@ -4,8 +4,10 @@
 
 #include "GfxDriver/Commands/CommandExecutor.h"
 #include "GfxDriver/Commands/CommandImpls.h"
+#include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/RenderLogger.h"
+#include "GfxDriver/Resources/Pipeline.h"
 #include "Shared/Logger.h"
 
 namespace gfx {
@@ -18,7 +20,8 @@ CommandList::CommandList(CommandExecutor& executor)
     , command_count_{0}
     , root_{nullptr}
     , next_link_{nullptr}
-    , is_inside_renderpass_{false} {}
+    , is_inside_renderpass_{false}
+    , renderpass_has_viewport_{false} {}
 
 BaseCommand* CommandList::alloc(uint32_t size, size_t alignment) {
   BaseCommand* rtn = static_cast<BaseCommand*>(arena_.alloc(size, alignment));
@@ -37,17 +40,22 @@ void CommandList::clear() {
   command_count_ = 0;
   root_ = nullptr;
   next_link_ = nullptr;
+  is_inside_renderpass_ = false;
+  renderpass_has_viewport_ = false;
   arena_.clear();
 }
 
 void CommandList::flush() {
   RENDER_LOG_SCOPE();
+  CHECK_NE(is_inside_renderpass_, true) << "beginRenderPass must be followed by "
+                                           "endRenderPass before flushing command buffer";
   execute();
   clear();
 }
 
 void CommandList::execute() {
   CommandListIterator itr(*this);
+  DeviceContext::ContextGuard ctx_guard(&executor_.getDeviceContext(), true);
   try {
     while (itr.hasCommandsRemaining()) {
       auto* command = itr.getNextCommand();
@@ -82,21 +90,41 @@ void CommandList::beginRenderPass(Framebuffer* framebuffer,
                                   uint32_t width,
                                   uint32_t height,
                                   bool clear_to_zero) {
-  addCommand<CmdBeginRenderPass>(framebuffer, x, y, width, height, clear_to_zero);
   CHECK_EQ(is_inside_renderpass_, false)
       << "beginRenderPass must not be call while inside a render pass";
+  addCommand<CmdBeginRenderPass>(framebuffer, x, y, width, height, true, clear_to_zero);
   is_inside_renderpass_ = true;
+  renderpass_has_viewport_ = true;
+}
+
+void CommandList::beginRenderPass(Framebuffer* framebuffer, bool clear_to_zero) {
+  CHECK_EQ(is_inside_renderpass_, false)
+      << "beginRenderPass must not be call while inside a render pass";
+  addCommand<CmdBeginRenderPass>(framebuffer, 0, 0, 0, 0, false, clear_to_zero);
+  is_inside_renderpass_ = true;
+  renderpass_has_viewport_ = false;
 }
 
 void CommandList::endRenderPass() {
   addCommand<CmdEndRenderPass>();
   is_inside_renderpass_ = false;
+  renderpass_has_viewport_ = false;
 }
 
 void CommandList::drawFullscreen(Pipeline* pipeline) {
   CHECK_EQ(is_inside_renderpass_, true)
       << "Command must be recording inside a render pass";
+  if (!renderpass_has_viewport_) {
+    CHECK(pipeline->getDynamicStateBits() & Pipeline::DynamicStateBits::kViewport)
+        << "Pipeline must support dymamic viewports";
+  }
   addCommand<CmdDrawFullscreenQuad>(pipeline);
+}
+
+void CommandList::setSamplerAttribute(Material* material,
+                                      std::string_view attr_name,
+                                      Texture2d* texture) {
+  addCommand<CmdSetSamplerAttribute>(material, attr_name, texture);
 }
 
 //

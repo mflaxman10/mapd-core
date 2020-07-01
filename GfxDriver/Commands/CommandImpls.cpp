@@ -4,7 +4,8 @@
 namespace gfx {
 
 void CmdBeginRenderPass::executeImpl(CommandExecutor& executor) {
-  executor.beginRenderPass(framebuffer, x, y, width, height, clear_to_zero);
+  executor.beginRenderPass(
+      framebuffer, x, y, width, height, do_set_viewport, clear_to_zero);
 }
 
 void CmdEndRenderPass::executeImpl(CommandExecutor& executor) {
@@ -17,6 +18,10 @@ void CmdSetViewport::executeImpl(CommandExecutor& executor) {
 
 void CmdDrawFullscreenQuad::executeImpl(CommandExecutor& executor) {
   executor.drawFullScreenQuad(pipeline);
+}
+
+void CmdSetSamplerAttribute::executeImpl(CommandExecutor& executor) {
+  executor.setSamplerAttribute(material, attr_name, texture);
 }
 
 }  // namespace gfx

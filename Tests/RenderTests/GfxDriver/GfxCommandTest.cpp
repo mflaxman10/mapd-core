@@ -15,7 +15,8 @@ struct TestException : public std::exception {
 // to test exception handling by CommandList
 class ExecutorMock : public CommandExecutor {
  public:
-  explicit ExecutorMock(const DeviceContext& device_ctx) : CommandExecutor(device_ctx) {}
+  explicit ExecutorMock(const DeviceContext& device_ctx)
+      : CommandExecutor(device_ctx), device_ctx_{device_ctx} {}
   ~ExecutorMock() override = default;
 
   bool do_throw{false};
@@ -27,6 +28,7 @@ class ExecutorMock : public CommandExecutor {
   }
 
   // CommandExecutor
+  const DeviceContext& getDeviceContext() const override { return device_ctx_; }
   void resetState(bool abort_on_exception) override {}
 
   void beginRenderPass(Framebuffer* framebuffer,
@@ -34,6 +36,7 @@ class ExecutorMock : public CommandExecutor {
                        uint32_t y,
                        uint32_t width,
                        uint32_t height,
+                       bool do_set_viewport,
                        bool clear_to_zero) override {
     maybe_throw();
   }
@@ -42,6 +45,14 @@ class ExecutorMock : public CommandExecutor {
     maybe_throw();
   }
   void drawFullScreenQuad(Pipeline* pipeline) override { maybe_throw(); }
+  void setSamplerAttribute(Material* material,
+                           std::string_view attr_name,
+                           Texture2d* texture) override {
+    maybe_throw();
+  }
+
+ private:
+  const DeviceContext& device_ctx_;
 };
 
 // Check if a pointer is aligned

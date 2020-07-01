@@ -9,6 +9,8 @@ namespace gfx {
 
 class Pipeline : public Resource {
  public:
+  enum DynamicStateBits { kNone = 0x00, kViewport = 0x01, kAll = 0xFFFF };
+
   explicit Pipeline(const DeviceContext& device_ctx,
                     const PipelineDescriptor* pipeline_descriptor,
                     const Material* material,
@@ -26,6 +28,7 @@ class Pipeline : public Resource {
   ~Pipeline() override {}
 
   ResourceHandle getResourceHandle() const final { return resource_handle_; }
+  virtual DynamicStateBits getDynamicStateBits() const = 0;
 
   virtual void bind() const = 0;
   virtual void compare() const = 0;

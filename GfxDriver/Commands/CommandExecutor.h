@@ -20,6 +20,8 @@ class CommandExecutor : boost::noncopyable {
   CommandExecutor() = delete;
   virtual ~CommandExecutor() = default;
 
+  virtual const DeviceContext& getDeviceContext() const = 0;
+
   // Attempt to clean up internal state. Should generally only be called
   // in exceptional cases, such as when an error occurs mid execution
   virtual void resetState(bool abort_on_exception) = 0;
@@ -30,10 +32,14 @@ class CommandExecutor : boost::noncopyable {
                                uint32_t y,
                                uint32_t width,
                                uint32_t height,
+                               bool do_set_viewport,
                                bool clear_to_zero) = 0;
   virtual void endRenderPass() = 0;
   virtual void setViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height) = 0;
   virtual void drawFullScreenQuad(Pipeline* pipeline) = 0;
+  virtual void setSamplerAttribute(Material* material,
+                                   std::string_view attr_name,
+                                   Texture2d* texture) = 0;
 };
 
 using CommandExecutorUqPtr = std::unique_ptr<CommandExecutor>;

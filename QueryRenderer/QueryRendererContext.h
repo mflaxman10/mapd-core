@@ -54,8 +54,7 @@ class QueryRendererContext {
   // kPostAggregation refers to leaf-merging has been performed, and
   // the aggregated data has been set by the aggregator.
   enum class DistribDataAggMode { kPreAggregation, kPostAggregation };
-  explicit QueryRendererContext(Data_Namespace::DataMgr* dataMgr,
-                                const RenderSession* renderSession,
+  explicit QueryRendererContext(const RenderSession* renderSession,
                                 GlobalRenderContext& globalContext,
                                 bool doHitTest = false,
                                 bool doDepthTest = false);
@@ -63,7 +62,7 @@ class QueryRendererContext {
   ~QueryRendererContext();
 
   // system components
-  Data_Namespace::DataMgr* getDataMgr() const { return data_mgr_; }
+  Data_Namespace::DataMgr* getDataMgr() const;
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const;
   const gfx::ShaderManager& getShaderManager() const;
 
@@ -314,7 +313,6 @@ class QueryRendererContext {
   //
   // System
   //
-  Data_Namespace::DataMgr* data_mgr_;
   GlobalRenderContext& global_context_;
 
   //

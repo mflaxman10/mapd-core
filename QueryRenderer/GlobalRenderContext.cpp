@@ -1,6 +1,7 @@
 #include "GlobalRenderContext.h"
 
 #include "CudaMgr/CudaMgr.h"
+#include "DataMgr/DataMgr.h"
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/GfxContext.h"
@@ -37,11 +38,13 @@ std::pair<uint32_t, uint32_t> get_render_target_size_from_render_size(
 
 GlobalRenderContext::GlobalRenderContext(const QueryRenderManager& qrm,
                                          const gfx::GfxContext& gfx_context,
+                                         Data_Namespace::DataMgr* const data_mgr,
                                          const size_t render_mem_bytes,
                                          const bool use_last_gpu_for_compositor,
                                          const uint32_t num_samples)
     : render_mgr_(qrm)
     , gfx_context_(gfx_context)
+    , data_mgr_(data_mgr)
     , query_result_cache_(std::make_unique<QueryResultCache>())
     , render_mem_bytes_(render_mem_bytes)
     , use_last_gpu_for_compositor_(use_last_gpu_for_compositor)
@@ -447,6 +450,17 @@ const GfxDriver::GfxContext& GlobalRenderContext::getGfxContext() const {
 
 const QueryRenderer& GlobalRenderContext::getRenderer() const {
   return render_mgr_.getRenderer();
+}
+
+Data_Namespace::DataMgr* GlobalRenderContext::getDataMgr() {
+  return data_mgr_;
+}
+
+const CudaMgr_Namespace::CudaMgr* GlobalRenderContext::getCudaMgr() const {
+  if (data_mgr_) {
+    return data_mgr_->getCudaMgr();
+  }
+  return nullptr;
 }
 
 }  // namespace QueryRenderer

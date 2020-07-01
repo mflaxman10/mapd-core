@@ -44,8 +44,7 @@ class QueryRenderManager {
 
   ~QueryRenderManager();
 
-  Data_Namespace::DataMgr* getDataMgr() { return data_mgr_; }
-  CudaMgr_Namespace::CudaMgr* getCudaMgr();
+  Data_Namespace::DataMgr* getDataMgr();
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const;
   const QueryRenderer& getRenderer() const { return *renderer_; }
 
@@ -143,7 +142,6 @@ class QueryRenderManager {
   void clearCpuMemory();
 
  private:
-  Data_Namespace::DataMgr* data_mgr_;
   std::unique_ptr<RenderCmdQueue> command_queue_;
   std::unique_ptr<gfx::GfxContext> gfx_context_;
 

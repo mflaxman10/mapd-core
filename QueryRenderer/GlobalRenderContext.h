@@ -6,6 +6,7 @@
 #include <boost/noncopyable.hpp>
 
 #include "GfxDriver/GfxContext.h"
+#include "QueryRenderer/Interface/DataMgr_ForwardDeclarations.h"
 #include "QueryRenderer/PerGpuData.h"
 
 namespace QueryRenderer {
@@ -23,6 +24,7 @@ class GlobalRenderContext : private boost::noncopyable {
  public:
   GlobalRenderContext(const QueryRenderManager& qrm,
                       const gfx::GfxContext& gfx_context,
+                      Data_Namespace::DataMgr* const data_mgr,
                       const size_t render_mem_bytes,
                       const bool use_last_gpu_for_compositor,
                       const uint32_t num_samples);
@@ -89,9 +91,14 @@ class GlobalRenderContext : private boost::noncopyable {
     return *query_result_cache_;
   }
 
+  // Data/CudaMgr
+  Data_Namespace::DataMgr* getDataMgr();
+  const CudaMgr_Namespace::CudaMgr* getCudaMgr() const;
+
  private:
   const QueryRenderManager& render_mgr_;
   const gfx::GfxContext& gfx_context_;
+  Data_Namespace::DataMgr* const data_mgr_;
   RootPerGpuDataMap gpu_data_map_;
   QueryRenderSMAAPassUqPtr smaa_pass_;
   SeparateMultiSamplesPassUqPtr separate_multisamples_pass_;

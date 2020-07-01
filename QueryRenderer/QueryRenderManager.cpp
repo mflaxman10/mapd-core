@@ -53,8 +53,7 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
                                        const size_t render_cache_limit,
                                        const bool compositor_use_last_gpu,
                                        const size_t num_samples)
-    : data_mgr_(data_mgr)
-    , command_queue_(std::make_unique<RenderCmdQueue>())
+    : command_queue_(std::make_unique<RenderCmdQueue>())
     , render_session_mgr_(std::make_unique<RenderSessionMgr>(render_cache_limit)) {
   auto shader_library = std::make_unique<GfxDriver::Library>();
 
@@ -69,8 +68,12 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
   gfx_context_ = std::make_unique<gfx::GfxContext>(gfx::DriverType::kOpenGL,
                                                    std::move(shader_library));
 
-  global_context_ = std::make_unique<GlobalRenderContext>(
-      *this, *gfx_context_, render_mem_bytes, compositor_use_last_gpu, num_samples);
+  global_context_ = std::make_unique<GlobalRenderContext>(*this,
+                                                          *gfx_context_,
+                                                          data_mgr,
+                                                          render_mem_bytes,
+                                                          compositor_use_last_gpu,
+                                                          num_samples);
   renderer_ = std::make_unique<QueryRenderer>(*global_context_);
 
   auto cuda_mgr = data_mgr->getCudaMgr();
@@ -103,14 +106,12 @@ QueryRenderManager::~QueryRenderManager() {
   }
 }
 
-CudaMgr_Namespace::CudaMgr* QueryRenderManager::getCudaMgr() {
-  CHECK(data_mgr_);
-  return data_mgr_->getCudaMgr();
+Data_Namespace::DataMgr* QueryRenderManager::getDataMgr() {
+  return global_context_->getDataMgr();
 }
 
 const CudaMgr_Namespace::CudaMgr* QueryRenderManager::getCudaMgr() const {
-  CHECK(data_mgr_);
-  return data_mgr_->getCudaMgr();
+  return global_context_->getCudaMgr();
 }
 
 size_t QueryRenderManager::getRenderMemorySizeInBytes() const {
@@ -131,7 +132,7 @@ void QueryRenderManager::addRenderSessionInternal(
   // Lazy init of GlobalRenderContext
   global_context_->init(gfx_context_->getPrimaryDriver());
   auto ctx = std::make_unique<QueryRendererContext>(
-      data_mgr_, render_session.get(), *global_context_, do_hit_test, do_depth_test);
+      render_session.get(), *global_context_, do_hit_test, do_depth_test);
   render_session_mgr_->addRenderSession(render_session, std::move(ctx));
 }
 

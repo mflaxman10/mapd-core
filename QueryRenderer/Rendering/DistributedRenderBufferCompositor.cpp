@@ -253,7 +253,7 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   _accumulatorMaterial->setImageLoadStoreAttribute("inTxPixelCounter",
                                                    *_accumulationTextureArray);
 
-  glContext->setViewport(0, 0, width, height);
+  deviceContext.getCommandExecutor().setRenderArea(0, 0, width, height);
 
   glContext->bindPipeline(*_accumulatorPipeline);
 
@@ -309,7 +309,7 @@ void DistributedRenderBufferCompositor::render(
   _framebuffer.setDepthTest(doDepthTest);
   _framebuffer.bind();
 
-  glContext->setViewport(0, 0, width, height);
+  deviceContext.getCommandExecutor().setRenderArea(0, 0, width, height);
   glContext->clearAttachmentsToZero();
 
   for (int i = passIdxRange[0]; i <= passIdxRange[1]; i++) {

@@ -72,21 +72,7 @@ class CommandList : boost::noncopyable {
   // beginRenderPass must be followed by an endRenderPass or flush will fail
   //
 
-  // beginRenderPass with viewport region
-  // OpenGL will automatically call setViewport
-  // Vulkan will pass region to VkCmdBeginRenderPass
-  // Pipelines do not require dynamic viewport state
-  CommandList& beginRenderPass(RenderPass* render_pass,
-                               Framebuffer* framebuffer,
-                               uint32_t x,
-                               uint32_t y,
-                               uint32_t width,
-                               uint32_t height,
-                               bool clear_to_zero);
-
-  // beginRenderPass with no viewport
-  // Viewport must be set manually
-  // Vulkan pipelines MUST have dynamic viewport state
+  // RenderRegion MUST be set on the CommandExecutor
   CommandList& beginRenderPass(RenderPass* render_pass,
                                Framebuffer* framebuffer,
                                bool clear_to_zero);
@@ -118,7 +104,6 @@ class CommandList : boost::noncopyable {
   BaseCommand** next_link_;  // pointer to the tail command's next pointer
 
   bool is_inside_renderpass_;
-  bool renderpass_has_viewport_;  // used to enforce pipeline dynamic state
 
   // Allocate a new command from the MemoryArena
   // Set root command if first command otherwise set next_link_

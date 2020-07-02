@@ -4,8 +4,7 @@
 namespace gfx {
 
 void CmdBeginRenderPass::executeImpl(CommandExecutor& executor) {
-  executor.beginRenderPass(
-      render_pass, framebuffer, x, y, width, height, do_set_viewport, clear_to_zero);
+  executor.beginRenderPass(render_pass, framebuffer, clear_to_zero);
 }
 
 void CmdEndRenderPass::executeImpl(CommandExecutor& executor) {

@@ -53,6 +53,11 @@ CommandList& DeviceContext::getCommandList() const {
   return *command_list_;
 }
 
+CommandExecutor& DeviceContext::getCommandExecutor() const {
+  CHECK(command_executor_);
+  return *command_executor_;
+}
+
 DeviceContext* DeviceContext::getCurrentThreadDevice() {
   std::lock_guard<std::mutex> thread_lock(device_context_mutex_);
   return g_current_device_context;

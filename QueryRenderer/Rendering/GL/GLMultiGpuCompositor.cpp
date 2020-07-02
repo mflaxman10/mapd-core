@@ -450,7 +450,8 @@ void GLMultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device
     accumulator_material_->setUniformAttribute("numAccumTextures",
                                                static_cast<int32_t>(src_textures.size()));
 
-    gl_context->setViewport(0, 0, render_context.getWidth(), render_context.getHeight());
+    gl_context->getCommandExecutor().setRenderArea(
+        0, 0, render_context.getWidth(), render_context.getHeight());
 
     gl_context->bindPipeline(*accumulator_pipeline_);
     gl_context->drawFullscreenQuad();
@@ -504,7 +505,8 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
   framebuffer_->bind();
 
   auto gl_context = gfx::GL::OpenGLContext::getGLFromDevice(comp_device_ctx_);
-  gl_context->setViewport(0, 0, viewport_width, viewport_height);
+  comp_device_ctx_.getCommandExecutor().setRenderArea(
+      0, 0, viewport_width, viewport_height);
 
   if (pass_index == 0) {
     RENDER_LOG() << "clearing compositor framebuffer";

@@ -20,8 +20,7 @@ CommandList::CommandList(CommandExecutor& executor)
     , command_count_{0}
     , root_{nullptr}
     , next_link_{nullptr}
-    , is_inside_renderpass_{false}
-    , renderpass_has_viewport_{false} {}
+    , is_inside_renderpass_{false} {}
 
 BaseCommand* CommandList::alloc(uint32_t size, size_t alignment) {
   BaseCommand* rtn = static_cast<BaseCommand*>(arena_.alloc(size, alignment));
@@ -41,7 +40,6 @@ void CommandList::clear() {
   root_ = nullptr;
   next_link_ = nullptr;
   is_inside_renderpass_ = false;
-  renderpass_has_viewport_ = false;
   arena_.clear();
 }
 
@@ -90,29 +88,11 @@ CommandList& CommandList::setViewport(uint32_t x,
 
 CommandList& CommandList::beginRenderPass(RenderPass* render_pass,
                                           Framebuffer* framebuffer,
-                                          uint32_t x,
-                                          uint32_t y,
-                                          uint32_t width,
-                                          uint32_t height,
                                           bool clear_to_zero) {
   CHECK_EQ(is_inside_renderpass_, false)
       << "beginRenderPass must not be called while inside a render pass";
-  addCommand<CmdBeginRenderPass>(
-      render_pass, framebuffer, x, y, width, height, true, clear_to_zero);
+  addCommand<CmdBeginRenderPass>(render_pass, framebuffer, clear_to_zero);
   is_inside_renderpass_ = true;
-  renderpass_has_viewport_ = true;
-  return *this;
-}
-
-CommandList& CommandList::beginRenderPass(RenderPass* render_pass,
-                                          Framebuffer* framebuffer,
-                                          bool clear_to_zero) {
-  CHECK_EQ(is_inside_renderpass_, false)
-      << "beginRenderPass must not be called while inside a render pass";
-  addCommand<CmdBeginRenderPass>(
-      render_pass, framebuffer, 0, 0, 0, 0, false, clear_to_zero);
-  is_inside_renderpass_ = true;
-  renderpass_has_viewport_ = false;
   return *this;
 }
 
@@ -120,7 +100,6 @@ CommandList& CommandList::endRenderPass() {
   CHECK(is_inside_renderpass_);
   addCommand<CmdEndRenderPass>();
   is_inside_renderpass_ = false;
-  renderpass_has_viewport_ = false;
   return *this;
 }
 
@@ -133,10 +112,6 @@ CommandList& CommandList::nextSubpass() {
 CommandList& CommandList::drawFullscreen(Pipeline* pipeline) {
   CHECK_EQ(is_inside_renderpass_, true)
       << "Command must be recording inside a render pass";
-  if (!renderpass_has_viewport_) {
-    CHECK(pipeline->getDynamicStateBits() & Pipeline::DynamicStateBits::kViewport)
-        << "Pipeline must support dymamic viewports";
-  }
   addCommand<CmdDrawFullscreenQuad>(pipeline);
   return *this;
 }

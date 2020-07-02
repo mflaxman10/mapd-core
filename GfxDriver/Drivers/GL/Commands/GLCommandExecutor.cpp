@@ -18,6 +18,13 @@ const DeviceContext& GLCommandExecutor::getDeviceContext() const {
   return gl_context_;
 }
 
+void GLCommandExecutor::setRenderArea(uint32_t x,
+                                      uint32_t y,
+                                      uint32_t width,
+                                      uint32_t height) {
+  gl_context_.setViewport(x, y, width, height);
+}
+
 void GLCommandExecutor::resetState(bool abort_on_exception) {
   // disable exceptions during cleanup. GL errors will be logged as non-fatal
   // warnings
@@ -54,11 +61,6 @@ void GLCommandExecutor::resetState(bool abort_on_exception) {
 //
 void GLCommandExecutor::beginRenderPass(RenderPass* render_pass,
                                         Framebuffer* framebuffer,
-                                        uint32_t x,
-                                        uint32_t y,
-                                        uint32_t width,
-                                        uint32_t height,
-                                        bool do_set_viewport,
                                         bool clear_to_zero) {
   CHECK(render_pass);
   CHECK(framebuffer);
@@ -76,9 +78,6 @@ void GLCommandExecutor::beginRenderPass(RenderPass* render_pass,
 
   if (clear_to_zero) {
     gl_context_.clearAttachmentsToZero();
-  }
-  if (do_set_viewport) {
-    gl_context_.setViewport(0, 0, width, height);
   }
 }
 

@@ -75,6 +75,7 @@ class DeviceContext : boost::noncopyable {
   // Command support
   // TODO: move to a command context?
   CommandList& getCommandList() const;
+  CommandExecutor& getCommandExecutor() const;
 
  protected:
   const BaseDriver& driver_;

@@ -110,7 +110,8 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
 
       if (i == 0) {
         framebuffer->setHitTest(do_hit_test);
-        gl_context->setViewport(0, 0, ctx.getWidth(), ctx.getHeight());
+        device_context.getCommandExecutor().setRenderArea(
+            0, 0, ctx.getWidth(), ctx.getHeight());
       }
 
       framebuffer->bind();

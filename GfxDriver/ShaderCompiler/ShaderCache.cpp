@@ -7,11 +7,11 @@ ShaderCache::ShaderCache(spirv_t&& spirv,
                          ShaderReflection&& reflection,
                          const ShaderStage shader_stage,
                          std::string&& entry_point)
-    : spirv_{spirv}
-    , glsl_{glsl}
-    , reflection_{reflection}
+    : spirv_{std::move(spirv)}
+    , glsl_{std::move(glsl)}
+    , reflection_{std::move(reflection)}
     , stage_{shader_stage}
-    , entry_point_{entry_point} {}
+    , entry_point_{std::move(entry_point)} {}
 
 spirv_t& ShaderCache::getSpirv() {
   return spirv_;

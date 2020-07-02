@@ -603,7 +603,7 @@ void SymbolMark_Proc::_updateShader() {
 
   auto& shader_mgr = _ctx.getShaderManager();
   auto do_angle = _doAngle();
-  ShaderManager::BuilderShPtrVector builders;
+  ShaderManager::BuilderUqPtrVector builders;
   if (do_angle) {
     builders = shader_mgr.createBuilderVector({{"Marks/fastSymbolTemplate_passthru.vert"},
                                                {"Marks/fastSymbolTemplate.frag"},
@@ -682,7 +682,8 @@ void SymbolMark_Proc::_updateShader() {
   }
 
   _ctx.clearMarkShaders(*this);
-  _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kFill, "SymbolMark Fill", builders);
+  _ctx.buildMarkShaders(
+      *this, MarkGpuResourceSlot::kFill, "SymbolMark Fill", std::move(builders));
   _shaderDirty = false;
 
   // set the props dirty to force a rebind with the new shader

@@ -63,18 +63,25 @@ void PointMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
   if (!_ctx.isJSONCacheUpToDate(prevPath, prop_loc) || dataChanged || init) {
     const auto objNumCheck = BaseMark::validateNumPropFunc(*this);
     const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
-    const auto initPropFunc = std::bind(BaseMark::initPropFromJSONObj,
-                                        &_ctx,
-                                        _dataPtr,
-                                        dataChanged,
-                                        std::placeholders::_1,
-                                        std::placeholders::_2,
-                                        _propertiesJsonPath,
-                                        std::placeholders::_3,
-                                        std::placeholders::_4,
-                                        std::placeholders::_5,
-                                        std::placeholders::_6,
-                                        std::placeholders::_7);
+    const auto initPropFunc = [this, dataChanged](const auto& prop_loc,
+                                                  auto* prop,
+                                                  auto validateTypeFunc,
+                                                  auto postUpdateFunc,
+                                                  auto postDataUpdateFunc,
+                                                  auto postUpToDateFunc,
+                                                  auto postEmptyFunc) {
+      return BaseMark::initPropFromJSONObj(&_ctx,
+                                           _dataPtr,
+                                           dataChanged,
+                                           prop_loc,
+                                           prop,
+                                           _propertiesJsonPath,
+                                           validateTypeFunc,
+                                           postUpdateFunc,
+                                           postDataUpdateFunc,
+                                           postUpToDateFunc,
+                                           postEmptyFunc);
+    };
 
     initPropFunc(
         prop_loc,
@@ -223,7 +230,8 @@ void PointMark::_updateShader() {
   BaseMark::_setColorConvertSubroutines(*builders[0], _fillColor);
 
   _ctx.clearMarkShaders(*this);
-  _ctx.buildMarkShaders(*this, MarkGpuResourceSlot::kFill, "PointMark Fill", builders);
+  _ctx.buildMarkShaders(
+      *this, MarkGpuResourceSlot::kFill, "PointMark Fill", std::move(builders));
   _shaderDirty = false;
 
   // set the props and pipeline dirty to force a rebind with the new shader

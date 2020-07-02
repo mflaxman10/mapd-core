@@ -565,7 +565,7 @@ void ShaderManager::saveArtifacts(const Builder& builder,
   }
 }
 
-ShaderCacheShPtrVector ShaderManager::createCacheVector(BuilderShPtrVector& builders,
+ShaderCacheShPtrVector ShaderManager::createCacheVector(BuilderUqPtrVector&& builders,
                                                         bool save_artifacts) const {
   ShaderCacheShPtrVector caches;
   ShaderRedecorator shader_redecorator;
@@ -573,47 +573,52 @@ ShaderCacheShPtrVector ShaderManager::createCacheVector(BuilderShPtrVector& buil
   shader_redecorator.initialize(use_vulkan_rules_, "");
 
   for (auto& builder : builders) {
-    ShaderCacheShPtr cache = std::move(
+    caches.push_back(
         buildSpirv(*builder, &shader_redecorator, use_vulkan_rules_, save_artifacts));
-    caches.push_back(cache);
   }
 
   return caches;
 }
 
-ShaderCacheShPtr ShaderManager::createCache(BuilderShPtr& builder,
+ShaderCacheShPtr ShaderManager::createCache(BuilderUqPtr&& builder,
                                             bool save_artifacts) const {
   return buildSpirv(*builder, nullptr, use_vulkan_rules_, save_artifacts);
 }
 
-ShaderManager::BuilderShPtr ShaderManager::createBuilder(
+ShaderCacheShPtrVector ShaderManager::createCacheVectorFromTemplate(
+    const std::vector<Builder::ConstructionArgs>& args_vector,
+    bool save_artifacts) const {
+  return createCacheVector(createBuilderVector(args_vector), save_artifacts);
+}
+
+ShaderManager::BuilderUqPtr ShaderManager::createBuilder(
     const std::string& template_name,
     const Builder::Requires requires,
     const std::string& entry_point) const {
-  return std::make_shared<Builder>(library_->get(template_name), requires, entry_point);
+  return std::make_unique<Builder>(library_->get(template_name), requires, entry_point);
 }
 
-ShaderManager::BuilderShPtrVector ShaderManager::createBuilderVector(
+ShaderManager::BuilderUqPtrVector ShaderManager::createBuilderVector(
     const std::vector<Builder::ConstructionArgs>& builderArgs) const {
-  BuilderShPtrVector rtn;
+  BuilderUqPtrVector rtn;
   for (const auto& args : builderArgs) {
     rtn.push_back(createBuilder(args.template_name, args.requires, args.entry_point));
   }
   return rtn;
 }
 
-ShaderManager::BuilderShPtr ShaderManager::cloneBuilder(const Builder& src) const {
+ShaderManager::BuilderUqPtr ShaderManager::cloneBuilder(const Builder& src) const {
   auto clone =
-      std::make_shared<Builder>(src.library_item_, src.requires_, src.entry_point_);
+      std::make_unique<Builder>(src.library_item_, src.requires_, src.entry_point_);
   clone->op_list_ = src.op_list_;
   clone->subroutine_map_ = src.subroutine_map_;
 
   return clone;
 }
 
-ShaderManager::BuilderShPtrVector ShaderManager::cloneBuilderVector(
-    const BuilderShPtrVector& src_vector) const {
-  BuilderShPtrVector rtn;
+ShaderManager::BuilderUqPtrVector ShaderManager::cloneBuilderVector(
+    const BuilderUqPtrVector& src_vector) const {
+  BuilderUqPtrVector rtn;
   for (const auto& src : src_vector) {
     rtn.push_back(std::move(cloneBuilder(*(src.get()))));
   }
@@ -764,7 +769,7 @@ void ShaderManager::serializeBuilder(const Builder& builder,
   }
 }
 
-ShaderManager::BuilderShPtr ShaderManager::deserializeBuilder(
+ShaderManager::BuilderUqPtr ShaderManager::deserializeBuilder(
     const std::string& json_string) {
   using namespace rapidjson;
   using OpType = ShaderManager::Builder::OpType;

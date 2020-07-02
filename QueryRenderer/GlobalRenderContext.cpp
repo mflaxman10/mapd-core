@@ -142,7 +142,7 @@ void GlobalRenderContext::initCachesAndResources() {
   accum_extents_builders_single[1]->prependTemplate(
       "Rendering/accumulatorTx_singleValFunc.glsl");
   auto accum_extents_caches_single =
-      shader_mgr.createCacheVector(accum_extents_builders_single);
+      shader_mgr.createCacheVector(std::move(accum_extents_builders_single));
 
   auto accum_stddev_builders_single =
       shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
@@ -150,7 +150,7 @@ void GlobalRenderContext::initCachesAndResources() {
   accum_stddev_builders_single[1]->prependTemplate(
       "Rendering/accumulatorTx_singleValFunc.glsl");
   auto accum_stddev_caches_single =
-      shader_mgr.createCacheVector(accum_stddev_builders_single);
+      shader_mgr.createCacheVector(std::move(accum_stddev_builders_single));
 
   auto accum_extents_builders_array =
       shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
@@ -158,7 +158,7 @@ void GlobalRenderContext::initCachesAndResources() {
   accum_extents_builders_array[1]->prependTemplate(
       "Rendering/accumulatorTx_arrayValFunc.glsl");
   auto accum_extents_caches_array =
-      shader_mgr.createCacheVector(accum_extents_builders_array);
+      shader_mgr.createCacheVector(std::move(accum_extents_builders_array));
 
   auto accum_stddev_builders_array =
       shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
@@ -166,7 +166,7 @@ void GlobalRenderContext::initCachesAndResources() {
   accum_stddev_builders_array[1]->prependTemplate(
       "Rendering/accumulatorTx_arrayValFunc.glsl");
   auto accum_stddev_caches_array =
-      shader_mgr.createCacheVector(accum_stddev_builders_array);
+      shader_mgr.createCacheVector(std::move(accum_stddev_builders_array));
 
   //
   // Build global gpu resources

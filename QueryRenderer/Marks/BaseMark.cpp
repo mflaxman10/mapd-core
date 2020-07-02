@@ -1063,14 +1063,14 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
     usedGpuIds.insert((*qrmItr)->getGpuId());
     auto perGpuItr = _perGpuData.find((*qrmItr)->getGpuId());
     if (perGpuItr == _perGpuData.end()) {
-      auto rtn = _perGpuData.emplace(std::piecewise_construct,
-                                     std::forward_as_tuple((*qrmItr)->getGpuId()),
-                                     std::forward_as_tuple(**qrmItr));
+      auto [per_gpu_itr, emplace_succeeded] =
+          _perGpuData.try_emplace((*qrmItr)->getGpuId(), **qrmItr);
+      CHECK(emplace_succeeded);
 
-      auto& gpuData = rtn.first->second;
+      auto& gpuData = per_gpu_itr->second;
       if (update) {
         auto beginItr = _perGpuData.begin();
-        if (beginItr == rtn.first) {
+        if (beginItr == per_gpu_itr) {
           beginItr++;
         }
         CHECK(beginItr != _perGpuData.end());
@@ -1096,13 +1096,13 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
         qrmItr = qrmPerGpuData.find(gpuId);
         CHECK(qrmItr != qrmPerGpuData.end());
 
-        auto rtn = _perGpuData.emplace(std::piecewise_construct,
-                                       std::forward_as_tuple((*qrmItr)->getGpuId()),
-                                       std::forward_as_tuple(**qrmItr));
-        auto& gpuData = rtn.first->second;
+        auto [per_gpu_itr, emplace_succeeded] =
+            _perGpuData.try_emplace((*qrmItr)->getGpuId(), **qrmItr);
+        CHECK(emplace_succeeded);
+        auto& gpuData = per_gpu_itr->second;
         if (update) {
           auto beginItr = _perGpuData.begin();
-          if (beginItr == rtn.first) {
+          if (beginItr == per_gpu_itr) {
             beginItr++;
           }
           CHECK(beginItr != _perGpuData.end() &&
@@ -1227,12 +1227,10 @@ void BaseMark::_unsubscribeFromProjectionEvent() {
 
 void BaseMark::_subscribeToProjectionEvent(const ProjectionShPtr& projectionPtr) {
   CHECK_EQ(_projectionRefSubscriptionId, RefCallbackId(0));
-  auto cb = std::bind(&BaseMark::_projectionRefUpdateCB,
-                      this,
-                      std::placeholders::_1,
-                      std::placeholders::_2);
   _projectionRefSubscriptionId =
-      _ctx.subscribeToRefEvent(RefEventType::ALL, projectionPtr, cb);
+      _ctx.subscribeToRefEvent(RefEventType::ALL, projectionPtr, [this](auto&&... args) {
+        return this->_projectionRefUpdateCB(std::forward<decltype(args)>(args)...);
+      });
 }
 
 void BaseMark::_projectionRefUpdateCB(RefEventType refEventType,
@@ -1750,9 +1748,10 @@ void BaseMark::_subscribeToDataEvent() {
   CHECK_EQ(_dataRefSubscriptionId, RefCallbackId(0));
   auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
   CHECK(dataJSONPtr);
-  auto cb = std::bind(
-      &BaseMark::_dataRefUpdateCB, this, std::placeholders::_1, std::placeholders::_2);
-  _dataRefSubscriptionId = _ctx.subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, cb);
+  _dataRefSubscriptionId =
+      _ctx.subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, [this](auto&&... args) {
+        return this->_dataRefUpdateCB(std::forward<decltype(args)>(args)...);
+      });
 }
 
 bool BaseMark::_hasPackedPixelCoordDataColumn(std::string& data_column_name) const {

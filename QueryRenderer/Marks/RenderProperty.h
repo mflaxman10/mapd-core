@@ -386,11 +386,10 @@ class RenderProperty : public BaseRenderProperty {
   void _setupScaleCB(const ScaleShPtr& scalePtr) {
     // setup callbacks for scale updates
     CHECK_EQ(_scaleRefSubscriptionId, RefCallbackId(0));
-    auto cb = std::bind(&RenderProperty<T, numComponents>::_scaleRefUpdateCB,
-                        this,
-                        std::placeholders::_1,
-                        std::placeholders::_2);
-    _scaleRefSubscriptionId = _ctx.subscribeToRefEvent(RefEventType::ALL, scalePtr, cb);
+    _scaleRefSubscriptionId =
+        _ctx.subscribeToRefEvent(RefEventType::ALL, scalePtr, [this](auto&&... args) {
+          return this->_scaleRefUpdateCB(std::forward<decltype(args)>(args)...);
+        });
   }
 
   void _updateScalePtr(const ScaleShPtr& scalePtr) override {

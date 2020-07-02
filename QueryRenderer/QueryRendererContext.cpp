@@ -293,10 +293,20 @@ void QueryRendererContext::buildMarkShaders(
     BaseMark& mark,
     const MarkGpuResourceSlot slot,
     const std::string& resourceTrackingString,
-    gfx::ShaderManager::BuilderShPtrVector builders) const {
+    gfx::ShaderManager::BuilderUqPtrVector builders) const {
   RENDER_LOG_SCOPE();
   gfx::DeviceContext::ContextGuard ctx_guard(nullptr, false);
-  auto caches = getShaderManager().createCacheVector(builders);
+
+  if (vega_meta_data_ &&
+      (vega_meta_data_->shader_artifacts_to_save != gfx::ShaderArtifactTypeBits::kNone)) {
+    for (auto const& builder : builders) {
+      getShaderManager().saveArtifacts(*builder,
+                                       vega_meta_data_->short_name,
+                                       vega_meta_data_->shader_artifacts_to_save);
+    }
+  }
+
+  auto caches = getShaderManager().createCacheVector(std::move(builders));
 
   for (auto& itr : mark._perGpuData) {
     auto& mark_per_gpu_data = itr.second;
@@ -313,14 +323,6 @@ void QueryRendererContext::buildMarkShaders(
         break;
       default:
         CHECK(false);
-    }
-  }
-  if (vega_meta_data_ &&
-      (vega_meta_data_->shader_artifacts_to_save != gfx::ShaderArtifactTypeBits::kNone)) {
-    for (auto const builder : builders) {
-      getShaderManager().saveArtifacts(*builder,
-                                       vega_meta_data_->short_name,
-                                       vega_meta_data_->shader_artifacts_to_save);
     }
   }
 }

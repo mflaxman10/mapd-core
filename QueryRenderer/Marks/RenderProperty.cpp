@@ -210,11 +210,10 @@ bool BaseRenderProperty::_internalInitFromData(const std::string& attrName,
     CHECK_EQ(_dataRefSubscriptionId, RefCallbackId(0));
     auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataPtr);
     CHECK(dataJSONPtr);
-    auto cb = std::bind(&BaseRenderProperty::_dataRefUpdateCB,
-                        this,
-                        std::placeholders::_1,
-                        std::placeholders::_2);
-    _dataRefSubscriptionId = _ctx.subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, cb);
+    _dataRefSubscriptionId =
+        _ctx.subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, [this](auto&&... args) {
+          return this->_dataRefUpdateCB(std::forward<decltype(args)>(args)...);
+        });
 
     _setPropsDirty();  // if the data reference changed in any way, be sure to set the
                        // props dirty to rebuild the vao
@@ -385,10 +384,9 @@ bool BaseRenderProperty::initGpuResources(const QueryRendererContext& ctx,
     if (_perGpuData.find(gpuId) == _perGpuData.end()) {
       auto qrmItr = qrmPerGpuData.find(gpuId);
       CHECK(qrmItr != qrmPerGpuData.end());
-      auto rtn = _perGpuData.emplace(std::piecewise_construct,
-                                     std::forward_as_tuple(gpuId),
-                                     std::forward_as_tuple(**qrmItr));
-      auto& gpuData = rtn.first->second;
+      auto [per_gpu_itr, emplace_succeeded] = _perGpuData.try_emplace(gpuId, **qrmItr);
+      CHECK(emplace_succeeded);
+      auto& gpuData = per_gpu_itr->second;
       if (_dataPtr) {
         if (_dataPtr->hasAttribute(_vboAttrName)) {
           QueryLayoutBufferShPtr bufferPtr =

@@ -218,7 +218,7 @@
       "class": "vertex"
     },
     {
-      "filename": "SMAASeparateMultiSample.frag",
+      "filename": "SeparateMultiSample.frag",
       "file_path": "./Rendering/shaders",
       "internal_path": "Rendering/",
       "language": "glsl",

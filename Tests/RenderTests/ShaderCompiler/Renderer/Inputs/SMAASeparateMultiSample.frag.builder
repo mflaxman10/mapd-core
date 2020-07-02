@@ -1,3 +1,0 @@
-{
-  "baseTemplate": "Rendering/SMAASeparateMultiSample.frag"
-}

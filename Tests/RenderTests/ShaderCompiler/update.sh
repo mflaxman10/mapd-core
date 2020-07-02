@@ -11,7 +11,7 @@ cp $SHADER_ARTIFACTS/SMAABlendingWeightCalculation.frag.builder ./Renderer/Input
 cp $SHADER_ARTIFACTS/SMAAEdgeDetection.frag.builder ./Renderer/Inputs/SMAAEdgeDetection.frag.builder
 cp $SHADER_ARTIFACTS/SMAANeighborhoodBlending.frag.builder ./Renderer/Inputs/SMAANeighborhoodBlending.frag.builder
 cp $SHADER_ARTIFACTS/SMAAPassThru.vert.builder ./Renderer/Inputs/SMAAPassThru.vert.builder
-cp $SHADER_ARTIFACTS/SMAASeparateMultiSample.frag.builder ./Renderer/Inputs/SMAASeparateMultiSample.frag.builder
+cp $SHADER_ARTIFACTS/SeparateMultiSample.frag.builder ./Renderer/Inputs/SeparateMultiSample.frag.builder
 
 cp $SHADER_ARTIFACTS/MSMultiGpuComposite.frag.spv ./Renderer/Results/$VARIANT/MSMultiGpuComposite.frag.spv
 cp $SHADER_ARTIFACTS/fullScreenTriangle.vert.spv ./Renderer/Results/$VARIANT/fullScreenTriangle.vert.spv
@@ -19,7 +19,7 @@ cp $SHADER_ARTIFACTS/SMAABlendingWeightCalculation.frag.spv ./Renderer/Results/$
 cp $SHADER_ARTIFACTS/SMAAEdgeDetection.frag.spv ./Renderer/Results/$VARIANT/SMAAEdgeDetection.frag.spv
 cp $SHADER_ARTIFACTS/SMAANeighborhoodBlending.frag.spv ./Renderer/Results/$VARIANT/SMAANeighborhoodBlending.frag.spv
 cp $SHADER_ARTIFACTS/SMAAPassThru.vert.spv ./Renderer/Results/$VARIANT/SMAAPassThru.vert.spv
-cp $SHADER_ARTIFACTS/SMAASeparateMultiSample.frag.spv ./Renderer/Results/$VARIANT/SMAASeparateMultiSample.frag.spv
+cp $SHADER_ARTIFACTS/SeparateMultiSample.frag.spv ./Renderer/Results/$VARIANT/SeparateMultiSample.frag.spv
 
 cp $SHADER_ARTIFACTS/fastSymbolTemplate.frag.builder ./Manual/Inputs/fastSymbolTemplate.frag.builder
 cp $SHADER_ARTIFACTS/fastSymbolTemplate.vert.builder ./Manual/Inputs/fastSymbolTemplate.vert.builder

@@ -150,7 +150,7 @@ class QueryRendererContext {
   void buildMarkShaders(BaseMark& mark,
                         const MarkGpuResourceSlot slot,
                         const std::string& resourceTrackingString,
-                        gfx::ShaderManager::BuilderShPtrVector builders) const;
+                        gfx::ShaderManager::BuilderUqPtrVector builders) const;
   void clearMarkShaders(BaseMark& mark) const;
   bool drawMark(const uint32_t mark_config_index,
                 const gfx::DeviceContext& deviceContext) const;

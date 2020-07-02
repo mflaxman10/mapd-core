@@ -184,19 +184,19 @@ class ShaderManager : boost::noncopyable {
     friend class ::gfx::ShaderManager;
   };
 
-  using BuilderShPtr = std::shared_ptr<Builder>;
-  using BuilderShPtrVector = std::vector<BuilderShPtr>;
+  using BuilderUqPtr = std::unique_ptr<Builder>;
+  using BuilderUqPtrVector = std::vector<BuilderUqPtr>;
 
-  BuilderShPtr createBuilder(
+  BuilderUqPtr createBuilder(
       const std::string& template_name,
       const Builder::Requires requires = Builder::Requires::kNothing,
       const std::string& entry_point = std::string()) const;
 
-  BuilderShPtrVector createBuilderVector(
+  BuilderUqPtrVector createBuilderVector(
       const std::vector<Builder::ConstructionArgs>& args_vector) const;
 
-  BuilderShPtr cloneBuilder(const Builder& src) const;
-  BuilderShPtrVector cloneBuilderVector(const BuilderShPtrVector& src) const;
+  BuilderUqPtr cloneBuilder(const Builder& src) const;
+  BuilderUqPtrVector cloneBuilderVector(const BuilderUqPtrVector& src) const;
 
   // Build a raw glsl string with no additional preamble code. This is intended as
   // a stop-gap to allow scales to use builders without fundamentally changing
@@ -205,12 +205,18 @@ class ShaderManager : boost::noncopyable {
 
   // Process operators, invoke glslang, and return a spirv binary suitable for final
   // specialization.
-  ShaderCacheShPtrVector createCacheVector(BuilderShPtrVector& builders,
+  ShaderCacheShPtrVector createCacheVector(BuilderUqPtrVector&& builders,
                                            bool save_artifacts = false) const;
 
   // Like createCacheVector, but operates on only one builder, and returns one cache.
   // NOTE: this explicitly does _not_ redecorate the shaders.
-  ShaderCacheShPtr createCache(BuilderShPtr& builder, bool save_artifacts = false) const;
+  ShaderCacheShPtr createCache(BuilderUqPtr&& builder, bool save_artifacts = false) const;
+
+  // Takes the same args as `createBuilderVector()`, but immediately turns the Builder
+  // into a ShaderCache vector and returns that, rather than returning the builder.
+  ShaderCacheShPtrVector createCacheVectorFromTemplate(
+      const std::vector<Builder::ConstructionArgs>& args_vector,
+      bool save_artifacts = false) const;
 
   // Saves all available artifacts for a processed Builder.
   // If shader compilation fails, this will be called to save all available artifacts
@@ -222,7 +228,7 @@ class ShaderManager : boost::noncopyable {
                      ShaderArtifactTypeBits type = ShaderArtifactTypeBits::kAll) const;
 
   // Deserialization (used by test fixtures).
-  BuilderShPtr deserializeBuilder(const std::string& serialized_json);
+  BuilderUqPtr deserializeBuilder(const std::string& serialized_json);
 
  private:
   LibraryUqPtr library_;

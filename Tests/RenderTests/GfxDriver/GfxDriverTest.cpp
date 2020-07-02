@@ -379,9 +379,8 @@ INSTANTIATE_TEST_SUITE_P(CreateBuffers,
 using GLShaderTest =
     DeviceContextTest<::testing::Test, GL::OpenGLDriver, QueryRendererShaderLibrary>;
 TEST_F(GLShaderTest, CanCreateShaderWithBuildersGL) {
-  auto builders = this->gfx_context_->getShaderManager().createBuilderVector(
-      {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SMAASeparateMultiSample.frag"}});
-  auto caches = this->gfx_context_->getShaderManager().createCacheVector(builders);
+  auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
+      {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SeparateMultiSample.frag"}});
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
     EXPECT_TRUE(device->getLimits().areValid());
@@ -407,9 +406,8 @@ TEST_F(GLShaderTest, CanCreateShaderWithBuildersGL) {
 using VulkanShaderTest =
     DeviceContextTest<::testing::Test, VulkanDriver, QueryRendererShaderLibrary>;
 TEST_F(VulkanShaderTest, CanCreateShaderWithBuildersVulkan) {
-  auto builders = this->gfx_context_->getShaderManager().createBuilderVector(
-      {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SMAASeparateMultiSample.frag"}});
-  auto caches = this->gfx_context_->getShaderManager().createCacheVector(builders);
+  auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
+      {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SeparateMultiSample.frag"}});
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
     EXPECT_TRUE(device->getLimits().areValid());

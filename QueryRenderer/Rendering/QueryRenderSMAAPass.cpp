@@ -206,7 +206,7 @@ void QueryRenderSMAAPass::initBaseResources() {
   if (use_predication_) {
     edge_detect_builders[1]->addPreambleString("#define SMAA_PREDICATION");
   }
-  auto edge_detect_caches = shader_mgr.createCacheVector(edge_detect_builders);
+  auto edge_detect_caches = shader_mgr.createCacheVector(std::move(edge_detect_builders));
 
   // build the blending weight calculation shader
   auto blend_weight_builders =
@@ -214,7 +214,8 @@ void QueryRenderSMAAPass::initBaseResources() {
                                       {"Rendering/SMAABlendingWeightCalculation.frag"}});
 
   blend_weight_builders[1]->addPreambleString(quality_preset_str);
-  auto blend_weight_caches = shader_mgr.createCacheVector(blend_weight_builders);
+  auto blend_weight_caches =
+      shader_mgr.createCacheVector(std::move(blend_weight_builders));
 
   // build the neighborhood blending shader
   auto blend_builders = shader_mgr.createBuilderVector(
@@ -224,7 +225,7 @@ void QueryRenderSMAAPass::initBaseResources() {
   if (use_reprojection_) {
     blend_builders[1]->addPreambleString("#define SMAA_REPROJECTION");
   }
-  auto blend_caches = shader_mgr.createCacheVector(blend_builders);
+  auto blend_caches = shader_mgr.createCacheVector(std::move(blend_builders));
 
   //
   // initialize GpuData map, creating the GpuData classes and materials

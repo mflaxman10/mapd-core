@@ -121,8 +121,6 @@ GLShaderProgram::CompileResult GLShaderProgram::compileShader(ShaderCache& cache
 
 void GLShaderProgram::initResource(std::string_view resource_tracking_string,
                                    const ShaderCacheShPtrVector& caches) {
-  caches_ = caches;
-
   for (auto const& cache : caches) {
     if (cache != nullptr) {
       auto compile_result = compileShader(*cache);
@@ -167,6 +165,7 @@ void GLShaderProgram::initResource(std::string_view resource_tracking_string,
     }
   }
 
+  caches_ = caches;
   setUsable();
 }
 

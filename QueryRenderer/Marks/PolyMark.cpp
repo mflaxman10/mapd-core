@@ -101,18 +101,25 @@ void PolyMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     const auto objNumCheck = BaseMark::validateNumPropFunc(*this);
     const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
     const auto objEnumCheck = BaseMark::validateEnumPropFunc(*this);
-    const auto initPropFunc = std::bind(BaseMark::initPropFromJSONObj,
-                                        &_ctx,
-                                        _dataPtr,
-                                        dataChanged,
-                                        std::placeholders::_1,
-                                        std::placeholders::_2,
-                                        _propertiesJsonPath,
-                                        std::placeholders::_3,
-                                        std::placeholders::_4,
-                                        std::placeholders::_5,
-                                        std::placeholders::_6,
-                                        std::placeholders::_7);
+    const auto initPropFunc = [this, dataChanged](const auto& prop_loc,
+                                                  auto* prop,
+                                                  auto validateTypeFunc,
+                                                  auto postUpdateFunc,
+                                                  auto postDataUpdateFunc,
+                                                  auto postUpToDateFunc,
+                                                  auto postEmptyFunc) {
+      return BaseMark::initPropFromJSONObj(&_ctx,
+                                           _dataPtr,
+                                           dataChanged,
+                                           prop_loc,
+                                           prop,
+                                           _propertiesJsonPath,
+                                           validateTypeFunc,
+                                           postUpdateFunc,
+                                           postDataUpdateFunc,
+                                           postUpToDateFunc,
+                                           postEmptyFunc);
+    };
 
     initPropFunc(
         prop_loc,
@@ -381,11 +388,11 @@ void PolyMark::_updateShader() {
   _ctx.clearMarkShaders(*this);
   if (do_fill) {
     _ctx.buildMarkShaders(
-        *this, MarkGpuResourceSlot::kFill, "PolyMark Fill", poly_builders);
+        *this, MarkGpuResourceSlot::kFill, "PolyMark Fill", std::move(poly_builders));
   }
   if (do_stroke) {
     _ctx.buildMarkShaders(
-        *this, MarkGpuResourceSlot::kStroke, "PolyMark Stroke", line_builders);
+        *this, MarkGpuResourceSlot::kStroke, "PolyMark Stroke", std::move(line_builders));
   }
 
   _shaderDirty = false;

@@ -62,16 +62,14 @@ void DistributedRenderBufferCompositor::_initResources() {
   auto& rsrc_mgr = deviceContext.getResourceManager();
   auto& shader_mgr = rsrc_mgr.getShaderManager();
 
-  auto accum_builders =
-      shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
-                                      {"Rendering/multiGpuCompositeAccumulator.frag"}});
-  auto accum_caches = shader_mgr.createCacheVector(accum_builders);
+  auto accum_caches = shader_mgr.createCacheVectorFromTemplate(
+      {{"Rendering/fullScreenTriangle.vert"},
+       {"Rendering/multiGpuCompositeAccumulator.frag"}});
 
   _accumulatorMaterial = rsrc_mgr.createMaterial("Dist Comp Accum", accum_caches);
 
-  auto builders = shader_mgr.createBuilderVector(
+  auto caches = shader_mgr.createCacheVectorFromTemplate(
       {{"Rendering/fullScreenTriangle.vert"}, {"Rendering/distributedCompositor.frag"}});
-  auto caches = shader_mgr.createCacheVector(builders);
   _compositorMaterial = rsrc_mgr.createMaterial("Dist Comp", caches);
 
   auto width = _framebuffer.getWidth();

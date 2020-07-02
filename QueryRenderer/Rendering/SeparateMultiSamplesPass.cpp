@@ -102,10 +102,9 @@ SeparateMultiSamplesPass::~SeparateMultiSamplesPass() {
 void SeparateMultiSamplesPass::initBaseResources() {
   // create shader builders
   auto const& shader_mgr = global_ctx_.getGfxContext().getShaderManager();
-  auto shader_builders =
-      shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
-                                      {"Rendering/SMAASeparateMultiSample.frag"}});
-  auto shader_caches = shader_mgr.createCacheVector(shader_builders, false);
+  auto shader_caches = shader_mgr.createCacheVectorFromTemplate(
+      {{"Rendering/fullScreenTriangle.vert"}, {"Rendering/SeparateMultiSample.frag"}},
+      false);
 
   //
   // initialize GpuData map

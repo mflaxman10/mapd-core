@@ -1020,9 +1020,9 @@ void ScaleAccumRender::initGpuResources(QueryRendererContext& render_context,
   if (is_shader_dirty_) {
     auto [builders_single, builders_multi] = get2ndPassShaderBuilders(texture_array_size);
     auto caches_single =
-        render_context_.getShaderManager().createCacheVector(builders_single);
+        render_context_.getShaderManager().createCacheVector(std::move(builders_single));
     auto caches_multi =
-        render_context_.getShaderManager().createCacheVector(builders_multi);
+        render_context_.getShaderManager().createCacheVector(std::move(builders_multi));
 
     destroyPipelines();
     pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();

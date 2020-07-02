@@ -81,7 +81,7 @@ std::pair<bool, spirv_t> read_spirv_file(const std::string& pathname) {
   return {false, spirv_t()};
 }
 
-ShaderManager::BuilderShPtr deserialize_builder(const std::string& filename,
+ShaderManager::BuilderUqPtr deserialize_builder(const std::string& filename,
                                                 ShaderManager& shaderMgr) {
   auto read_result = read_file(filename);
   if (read_result.first) {
@@ -133,7 +133,7 @@ class ShaderCompilerTest : public GTestBase {
     auto builder = deserialize_builder(builder_pathname, *shaderMgr);
     ASSERT_NE(builder, nullptr)
         << "Failed to deserialize builder file: " << builder_pathname;
-    auto shader_cache = shaderMgr->createCache(builder);
+    auto shader_cache = shaderMgr->createCache(std::move(builder));
     auto& spirv_gen = shader_cache->getSpirv();
 
     if (g_regenerate_spv) {
@@ -206,7 +206,7 @@ static std::vector<FromFileTestInfo> builder_to_spirv_renderer_cases({
     {"Renderer", "SMAAEdgeDetection.frag"},
     {"Renderer", "SMAANeighborhoodBlending.frag"},
     {"Renderer", "SMAAPassThru.vert"},
-    {"Renderer", "SMAASeparateMultiSample.frag"}});
+    {"Renderer", "SeparateMultiSample.frag"}});
 
 static std::vector<FromFileTestInfo> builder_to_spirv_legacy_cases({
     {"Manual", "fastSymbolTemplate.frag"},

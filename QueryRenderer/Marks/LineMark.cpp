@@ -88,18 +88,25 @@ void LineMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     const auto objNumCheck = BaseMark::validateNumPropFunc(*this);
     const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
     const auto objEnumCheck = BaseMark::validateEnumPropFunc(*this);
-    const auto initPropFunc = std::bind(BaseMark::initPropFromJSONObj,
-                                        &_ctx,
-                                        _dataPtr,
-                                        dataChanged,
-                                        std::placeholders::_1,
-                                        std::placeholders::_2,
-                                        _propertiesJsonPath,
-                                        std::placeholders::_3,
-                                        std::placeholders::_4,
-                                        std::placeholders::_5,
-                                        std::placeholders::_6,
-                                        std::placeholders::_7);
+    const auto initPropFunc = [this, dataChanged](const auto& prop_loc,
+                                                  auto* prop,
+                                                  auto validateTypeFunc,
+                                                  auto postUpdateFunc,
+                                                  auto postDataUpdateFunc,
+                                                  auto postUpToDateFunc,
+                                                  auto postEmptyFunc) {
+      return BaseMark::initPropFromJSONObj(&_ctx,
+                                           _dataPtr,
+                                           dataChanged,
+                                           prop_loc,
+                                           prop,
+                                           _propertiesJsonPath,
+                                           validateTypeFunc,
+                                           postUpdateFunc,
+                                           postDataUpdateFunc,
+                                           postUpToDateFunc,
+                                           postEmptyFunc);
+    };
 
     initPropFunc(
         prop_loc,
@@ -311,7 +318,7 @@ void LineMark::_updateShader() {
 
     _ctx.clearMarkShaders(*this);
     _ctx.buildMarkShaders(
-        *this, MarkGpuResourceSlot::kStroke, "LineMark Stroke", builders);
+        *this, MarkGpuResourceSlot::kStroke, "LineMark Stroke", std::move(builders));
   }
 
   // TODO(croot): should check the shader block layout attached

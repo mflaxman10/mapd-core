@@ -330,18 +330,25 @@ void SymbolMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     const auto objNumCheck = BaseMark::validateNumPropFunc(*this);
     const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
     const auto objEnumCheck = BaseMark::validateEnumPropFunc(*this);
-    const auto initPropFunc = std::bind(BaseMark::initPropFromJSONObj,
-                                        &_ctx,
-                                        _dataPtr,
-                                        dataChanged,
-                                        std::placeholders::_1,
-                                        std::placeholders::_2,
-                                        _propertiesJsonPath,
-                                        std::placeholders::_3,
-                                        std::placeholders::_4,
-                                        std::placeholders::_5,
-                                        std::placeholders::_6,
-                                        std::placeholders::_7);
+    const auto initPropFunc = [this, dataChanged](const auto& prop_loc,
+                                                  auto* prop,
+                                                  auto validateTypeFunc,
+                                                  auto postUpdateFunc,
+                                                  auto postDataUpdateFunc,
+                                                  auto postUpToDateFunc,
+                                                  auto postEmptyFunc) {
+      return BaseMark::initPropFromJSONObj(&_ctx,
+                                           _dataPtr,
+                                           dataChanged,
+                                           prop_loc,
+                                           prop,
+                                           _propertiesJsonPath,
+                                           validateTypeFunc,
+                                           postUpdateFunc,
+                                           postDataUpdateFunc,
+                                           postUpToDateFunc,
+                                           postEmptyFunc);
+    };
 
     const auto preIsStaticShape = isEnumExplicitlyDefined(_shape);
     auto preShape = static_cast<int>(SymbolShapeType::CIRCLE);
@@ -700,8 +707,8 @@ void SymbolMark::_updateShader() {
   }
   RENDER_LOG() << "building shaders";
 
-  ShaderManager::BuilderShPtrVector circle_fill_builders, geom_fill_builders;
-  ShaderManager::BuilderShPtrVector circle_stroke_builders, geom_stroke_builders;
+  ShaderManager::BuilderUqPtrVector circle_fill_builders, geom_fill_builders;
+  ShaderManager::BuilderUqPtrVector circle_stroke_builders, geom_stroke_builders;
 
   const bool is_static_shape = isEnumExplicitlyDefined(_shape);
   const bool do_fill = _doFill();
@@ -781,8 +788,8 @@ void SymbolMark::_updateShader() {
       circle_stroke_frag_builder->replaceFirstTag("isCircle", "1");
       circle_stroke_frag_builder->replaceFirstTag("isFillPass", "0");
 
-      circle_stroke_builders.push_back(circle_stroke_vert_builder);
-      circle_stroke_builders.push_back(circle_stroke_frag_builder);
+      circle_stroke_builders.push_back(std::move(circle_stroke_vert_builder));
+      circle_stroke_builders.push_back(std::move(circle_stroke_frag_builder));
 
       _buildShaders(circle_stroke_builders, _usedStrokePropsConst);
     }
@@ -793,9 +800,9 @@ void SymbolMark::_updateShader() {
       auto stroke_geom_builder = shader_mgr.createBuilder("Marks/lineTemplate.geom");
       stroke_geom_builder->replaceFirstTag("doStrokeAccum", "0");
       auto stroke_frag_builder = shader_mgr.createBuilder("Marks/lineTemplate.frag");
-      geom_stroke_builders.push_back(stroke_vert_builder);
-      geom_stroke_builders.push_back(stroke_frag_builder);
-      geom_stroke_builders.push_back(stroke_geom_builder);
+      geom_stroke_builders.push_back(std::move(stroke_vert_builder));
+      geom_stroke_builders.push_back(std::move(stroke_frag_builder));
+      geom_stroke_builders.push_back(std::move(stroke_geom_builder));
 
       _buildShaders(geom_stroke_builders, _usedStrokePropsConst);
     }
@@ -815,41 +822,41 @@ void SymbolMark::_updateShader() {
   _ctx.clearMarkShaders(*this);
   if (is_static_shape) {
     if (do_fill) {
-      _ctx.buildMarkShaders(
-          *this,
-          MarkGpuResourceSlot::kFill,
-          requires_circle_shaders ? "SymbolMark (old) Circle Fill"
-                                  : "SymbolMark (old) Geom Fill",
-          requires_circle_shaders ? circle_fill_builders : geom_fill_builders);
+      _ctx.buildMarkShaders(*this,
+                            MarkGpuResourceSlot::kFill,
+                            requires_circle_shaders ? "SymbolMark (old) Circle Fill"
+                                                    : "SymbolMark (old) Geom Fill",
+                            requires_circle_shaders ? std::move(circle_fill_builders)
+                                                    : std::move(geom_fill_builders));
     }
     if (do_stroke) {
-      _ctx.buildMarkShaders(
-          *this,
-          MarkGpuResourceSlot::kStroke,
-          requires_circle_shaders ? "SymbolMark (old) Circle Stroke"
-                                  : "SymbolMark (old) Geom Stroke",
-          requires_circle_shaders ? circle_stroke_builders : geom_stroke_builders);
+      _ctx.buildMarkShaders(*this,
+                            MarkGpuResourceSlot::kStroke,
+                            requires_circle_shaders ? "SymbolMark (old) Circle Stroke"
+                                                    : "SymbolMark (old) Geom Stroke",
+                            requires_circle_shaders ? std::move(circle_stroke_builders)
+                                                    : std::move(geom_stroke_builders));
     }
   } else {
     if (do_fill) {
       _ctx.buildMarkShaders(*this,
                             MarkGpuResourceSlot::kFill,
                             "SymbolMark (old) Circle Fill",
-                            circle_fill_builders);
+                            std::move(circle_fill_builders));
       _ctx.buildMarkShaders(*this,
                             MarkGpuResourceSlot::kFill,
                             "SymbolMark (old) Geom Fill",
-                            geom_fill_builders);
+                            std::move(geom_fill_builders));
     }
     if (do_stroke) {
       _ctx.buildMarkShaders(*this,
                             MarkGpuResourceSlot::kStroke,
                             "SymbolMark (old) Circle Stroke",
-                            circle_stroke_builders);
+                            std::move(circle_stroke_builders));
       _ctx.buildMarkShaders(*this,
                             MarkGpuResourceSlot::kStroke,
                             "SymbolMark (old) Geom Stroke",
-                            geom_stroke_builders);
+                            std::move(geom_stroke_builders));
     }
   }
 

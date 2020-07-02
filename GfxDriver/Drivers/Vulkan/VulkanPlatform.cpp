@@ -11,7 +11,6 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/RenderDoc/RenderDoc.h"
 #include "GfxDriver/RenderError.h"
-#include "MapDRelease.h"
 
 #ifdef NDEBUG
 #define USE_VALIDATION_LAYERS 0
@@ -199,8 +198,8 @@ void VulkanPlatform::createInstance() {
   EnvVarSetRestore icd_names_env_set("VK_ICD_FILENAMES", icd_paths.str().c_str());
 #endif  // USE_VULKAN_ICD_ALLOWLIST
 
-  auto app_version =
-      VK_MAKE_VERSION(MAPD_VERSION_MAJOR, MAPD_VERSION_MINOR, MAPD_VERSION_PATCH);
+  auto app_version = VK_MAKE_VERSION(
+      VK_INSTANCE_APP_VERS_MAJOR, VK_INSTANCE_APP_VERS_MINOR, VK_INSTANCE_APP_VERS_PATCH);
   VkApplicationInfo app_info = {};
   app_info.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
   // TODO(scb): There is no actual core string for the application name. We need to decide

@@ -89,6 +89,9 @@ list(APPEND GFXDRIVER_SOURCES
 list(APPEND GFXDRIVER_LIBS ${SpirvCross_LIBRARIES})
 
 if(ENABLE_VULKAN)
+  add_compile_definitions(VK_INSTANCE_APP_VERS_MAJOR=${MAPD_VERSION_MAJOR})
+  add_compile_definitions(VK_INSTANCE_APP_VERS_MINOR=${MAPD_VERSION_MINOR})
+  add_compile_definitions(VK_INSTANCE_APP_VERS_PATCH=${MAPD_VERSION_PATCH})
   list(APPEND GFXDRIVER_SOURCES
     Drivers/Vulkan/VulkanDriver.cpp
     Drivers/Vulkan/VulkanPlatform.cpp

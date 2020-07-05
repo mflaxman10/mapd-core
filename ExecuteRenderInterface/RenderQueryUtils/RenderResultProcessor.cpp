@@ -2003,14 +2003,19 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
   // from the result set which knows of this state.
   const auto& geo_col_sql_type = result_targets[polygeo_idx].get_type_info();
 
-  CHECK(geo_col_sql_type.get_compression() == EncodingType::kENCODING_GEOINT ||
-        geo_col_sql_type.get_compression() == EncodingType::kENCODING_NONE)
-      << "Only supports uncompressed, or geo-int compressed geo data";
-  CHECK_EQ(geo_col_sql_type.get_comp_param() % 8, 0);
-  CHECK(geo_col_sql_type.get_comp_param() == 32 ||
-        geo_col_sql_type.get_comp_param() == 64)
-      << "Expecting geo data of size 4 or 8 bytes";
-  const auto num_coord_bytes = geo_col_sql_type.get_comp_param() / 8;
+  // validate coords encoding
+  // we only support uncompressed and compressed(32) for now
+  const auto coords_encoding = geo_col_sql_type.get_compression();
+  const auto coords_comp_param = geo_col_sql_type.get_comp_param();
+  if (!(coords_encoding == kENCODING_NONE ||
+        (coords_encoding == kENCODING_GEOINT && coords_comp_param == 32))) {
+    throw std::runtime_error("MULTIPOLYGON geo column '" + poly_column_prefix +
+                             "' has unsupported compression type " +
+                             geo_col_sql_type.to_string() +
+                             ". It must be 'NONE' or 'COMPRESSED(32)')");
+  }
+  const auto num_coord_bytes =
+      coords_encoding == kENCODING_GEOINT ? coords_comp_param / 8 : sizeof(double);
 
   // per-thread callback for capturing a row from the result set
   const auto do_thread_state_capture_row_data =

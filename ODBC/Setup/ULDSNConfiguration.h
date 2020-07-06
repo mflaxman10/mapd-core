@@ -122,6 +122,8 @@ class ULDSNConfiguration {
   const simba_wstring GetAllowAnonymousServer() const;
   const simba_wstring& GetCACertPath() const;
   const simba_wstring& GetProtocol() const;
+  const simba_wstring& GetAllowTextEscape() const;
+  const simba_wstring& GetUseSchemaPlaceHolder() const;
   /// @brief Loads the DSN entry specified by the arguments from the registry
   ///
   /// @param in_attributeString       List of attributes in the form of keyword-value
@@ -217,6 +219,8 @@ class ULDSNConfiguration {
   void SetAllowAnonymousServer(const simba_wstring& allowAnonymous);
   void SetCACertPath(const simba_wstring& ca_cert_path);
   void SetProtocol(const simba_wstring& protocol);
+  void SetAllowTextEscape(const simba_wstring& allow_text_escape);
+  void SetAllowSchemaPlaceHolder(const simba_wstring& allow_schema_placeholder);
 
   // Private
   // =====================================================================================

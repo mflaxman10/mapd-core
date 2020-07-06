@@ -22,6 +22,11 @@
 #include "base_tble.h"
 #include "gtest/gtest.h"
 #include "utils.h"
+
+namespace po = boost::program_options;
+// make options global to easily allow individual test access.
+po::variables_map vm;
+
 #define ERR_TEST(rc, handle, htype)                                   \
   if (rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO) {             \
     FAIL() << "RC = " << rc << ":" << get_sql_details(handle, htype); \
@@ -357,17 +362,20 @@ TEST(ODBCTests, Test02_SQLDriverConnect) {
  */
 
 TEST(ODBCTests, Test03a_SQL_string_insert_select) {
-  Driver_connection dr_conn(Driver_connection::default_connection_str);
-
-  Table_tt1 bt_tble(dr_conn);
+  std::wstring connection_str = Driver_connection::default_connection_str +
+                                L";TEXT_ESCAPE=true;REMOVE_SCHEMA_PLACEHOLDER=true";
+  Driver_connection conn(connection_str);
+  Table_tt1 bt_tble(conn);
   bt_tble.create_table();
   bt_tble.load_data();
   {
     Local_Handle hstmt(SQL_HANDLE_STMT);
-    hstmt.allocate(dr_conn.get_connection());
+    hstmt.allocate(conn.get_connection());
 
     bt_tble.bind_param(hstmt, Param_type::input_output);
     bt_tble.max_bind_data();
+    bt_tble.add_quote_to_text();
+
     RETCODE rc = SQLPrepare(
         hstmt, const_cast<SQLWCHAR*>(Table_tt1::param_insert_stm.c_str()), SQL_NTS);
     ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
@@ -376,15 +384,17 @@ TEST(ODBCTests, Test03a_SQL_string_insert_select) {
   }
   {
     Local_Handle hstmt(SQL_HANDLE_STMT);
-    hstmt.allocate(dr_conn.get_connection());
+    hstmt.allocate(conn.get_connection());
 
     bt_tble.bind_col(hstmt);
     bt_tble.zero_bind_data();
 
-    std::wstring sql_statement = L"select * from tt_1";
+    std::string dbname = vm["dbname"].as<std::string>();
+    std::wstring dbw(dbname.begin(), dbname.end());
+    std::wstring sql_statement = L"select * from " + dbw + L"..tt_1";
     RETCODE rc =
         SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statement.c_str()), SQL_NTS);
-    ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+    ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
 
     while (true) {
       rc = SQLFetch(hstmt);
@@ -439,7 +449,7 @@ TEST(ODBCTests, Test04_SQLGetInfo) {
       conn.get_connection(), SQL_ODBC_VER, &v1_string[0], v_string_size, nullptr);
   ASSERT_EQ(rc, SQL_SUCCESS);
 
-  // Check SQL_DRIVER_ODBC_VER
+// Check SQL_DRIVER_ODBC_VER
 #ifdef WIN32
   std::wstring version(L"03");
 #else
@@ -466,6 +476,69 @@ TEST(ODBCTests, Test04_SQLGetInfo) {
   ASSERT_TRUE(dbname_str == L"mapd" || dbname_str == L"omnisci");
 }
 
+TEST(ODBCTests, Test05_SQLTable) {
+  DSN_connection conn(DSN_connection::default_connection_str);
+  RETCODE rc;
+  Table_tt2 bt_tble2(conn);
+
+  bt_tble2.create_table();
+  Local_Handle hstmt(SQL_HANDLE_STMT);
+  hstmt.allocate(conn.get_connection());
+  std::array<unsigned char, 1024> db_name;
+  std::array<unsigned char, 1024> schema_name;
+  std::array<unsigned char, 1024> table_name;
+  std::array<unsigned char, 1024> table_type;
+  std::array<unsigned char, 1024> remarks;
+  int i = 1;
+  SQLLEN strlen_or_ind;
+  rc = SQLBindCol(
+      hstmt, (SQLUSMALLINT)i++, SQL_C_CHAR, &db_name[0], db_name.size(), &strlen_or_ind);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+  rc = SQLBindCol(hstmt,
+                  (SQLUSMALLINT)i++,
+                  SQL_C_CHAR,
+                  &schema_name[0],
+                  schema_name.size(),
+                  &strlen_or_ind);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+  rc = SQLBindCol(hstmt,
+                  (SQLUSMALLINT)i++,
+                  SQL_C_CHAR,
+                  &table_name[0],
+                  table_name.size(),
+                  &strlen_or_ind);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+  rc = SQLBindCol(hstmt,
+                  (SQLUSMALLINT)i++,
+                  SQL_C_CHAR,
+                  &table_type[0],
+                  table_type.size(),
+                  &strlen_or_ind);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+  rc = SQLBindCol(
+      hstmt, (SQLUSMALLINT)i++, SQL_C_CHAR, &remarks[0], remarks.size(), &strlen_or_ind);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+  rc = SQLTables(hstmt,
+                 (SQLWCHAR*)SQL_ALL_CATALOGS,
+                 SQL_NTS,
+                 (SQLWCHAR*)"",
+                 SQL_NTS,
+                 (SQLWCHAR*)"",
+                 SQL_NTS,
+                 (SQLWCHAR*)"",
+                 SQL_NTS);
+  unsigned int index = 0;
+  while (true) {
+    rc = SQLFetch(hstmt);
+    if (rc == SQL_NO_DATA)
+      break;
+    else
+      ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+    index++;
+  }
+  ASSERT_TRUE(index > 0);
+}
+
 /*
  * SQLTablePrivilegestest
  */
@@ -473,7 +546,8 @@ void sqlTablePrivileges(Driver_connection& dr_conn, std::string input_table_name
 
 TEST(ODBCTests, Test05_SQLTablePrivileges) {
   // Calls get_users, get_db_object_privs and get_tables
-  // Add a version of this test to look at users other than mapd (JDBC does this)
+  // Add a version of this test to look at users other than mapd (JDBC does
+  // this)
   Driver_connection dr_conn(Driver_connection::default_connection_str);
 
   Table_tt2 bt_tble2(dr_conn);
@@ -631,7 +705,8 @@ void sql_columns(Base_tble* bt_tble, Driver_connection& dr_conn) {
     SQLSMALLINT TargetType = -1;
     std::array<char, BUFF_SIZE> TargetValuePtr;
     SQLLEN StrLen_or_Ind;
-  } dataBinding[num_columns];  // Baecause of the std::array num_columns must be constexpr
+  } dataBinding[num_columns];  // Baecause of the std::array num_columns must be
+                               // constexpr
 
   RETCODE rc;
 
@@ -713,7 +788,7 @@ TEST(ODBCTests, Test06_properties) {
  *  SQLExecDirect insert using bind param / select using bind col
  */
 
-TEST(ODBCTests, Test07_load_bindp_fetch_bindc_nums) {
+TEST(ODBCTests, Test07_load_max_bindp_fetch_bindc_nums) {
   DSN_connection dr_conn(DSN_connection::default_connection_str);
 
   Table_tt2 bt_tble(dr_conn);
@@ -998,7 +1073,8 @@ int fn_p(int target, int sleep_time) {
 }
 
 TEST(ODBCTests, Test13_parallel) {
-  // Some of our customers call the ODBC driver from products like tableau server,
+  // Some of our customers call the ODBC driver from products like tableau
+  // server,
   // which form a number of connection to the db in a pool.  This is an
   // attempt to emulate that kind of environment.
   Driver_connection dr_conn(Driver_connection::default_connection_str);
@@ -1027,7 +1103,8 @@ TEST(ODBCTests, Test14_SQL_prepare_on_select) {
   // The test creates three different tables; the first with
   // a single m_text16 TEXT encoding dict(16)) column the next
   // with two columns - (m_int INTEGER, m_text16 TEXT encoding dict(16)).
-  // The last with two similar columns - (m_text16 TEXT encoding dict(16), m_int INTEGER)
+  // The last with two similar columns - (m_text16 TEXT encoding dict(16), m_int
+  // INTEGER)
   // This ensure the columns are returned in the correct order.
   for (auto index : std::vector<unsigned int>{1, 2, 3}) {
     bt_tble.create_table(index);
@@ -1058,7 +1135,6 @@ TEST(ODBCTests, Test14_SQL_prepare_on_select) {
 }
 
 /* main module and arguments processing */
-namespace po = boost::program_options;
 int main(int argc, char* argv[]) {
   ::testing::InitGoogleTest(&argc, argv);
   try {
@@ -1086,8 +1162,6 @@ int main(int argc, char* argv[]) {
     desc.add_options()("password",
                        po::value<std::string>()->default_value("HyperInteractive"),
                        "database user password");
-
-    po::variables_map vm;
 
     po::parse_command_line(argc, argv, desc);
 

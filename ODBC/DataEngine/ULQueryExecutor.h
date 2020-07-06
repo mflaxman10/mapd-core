@@ -63,9 +63,8 @@ class ULQueryExecutor : public Simba::DSI::IQueryExecutor {
   ULQueryExecutor(ILogger* in_log,
                   CMD_TYPE command_type,
                   bool in_isParameterized,
-                  std::shared_ptr<PersistentClient> client,
-                  std::string query,
-                  simba_int32 maxRows);
+                  ULConnection* conn,
+                  std::string query);
 
   /// @brief Destructor.
   virtual ~ULQueryExecutor();
@@ -379,11 +378,8 @@ class ULQueryExecutor : public Simba::DSI::IQueryExecutor {
 
   // The executed query.
   std::string m_query;
-  simba_int32 m_maxRows;
   CMD_TYPE command_type_;
   simba_string insert_table_name_;
-  // MapD Thrift Client.
-  std::shared_ptr<PersistentClient> m_client;
   std::vector<std::string> insert_fields_;
   typedef struct {
     std::shared_ptr<std::string>(value);
@@ -391,7 +387,7 @@ class ULQueryExecutor : public Simba::DSI::IQueryExecutor {
   } MAPD_PUSHED_PARAM;
   std::queue<MAPD_PUSHED_PARAM> m_pushedParams;
   AutoPtr<Simba::DSI::DSIResults> m_results;
-
+  ULConnection* conn_;
   typedef struct {
     std::string value;
     std::string stringValue;
@@ -400,6 +396,7 @@ class ULQueryExecutor : public Simba::DSI::IQueryExecutor {
   void set_select_meta_data(TRowSet& row_set);
   void reorder_field_vector(TRowDescriptor& row_descriptor);
   simba_uint16 test_parameterized_number() const;
+  void remove_schema_placeholder(std::string& src, const std::string& placholder_name);
 };
 }  // namespace UltraLight
 }  // namespace Simba

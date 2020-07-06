@@ -36,7 +36,9 @@ SQLTypeDefinition getTypeDefinition(TDatumType::type type) {
       {TDatumType::INT, SQLTypeDefinition{SQL_INTEGER, L"INTEGER", 10}},
       {TDatumType::BIGINT, SQLTypeDefinition{SQL_BIGINT, L"BIGINT", 20}},
       {TDatumType::FLOAT, SQLTypeDefinition{SQL_FLOAT, L"FLOAT", 15}},
-      {TDatumType::DECIMAL, SQLTypeDefinition{SQL_DECIMAL, L"DECIMAL", 15}},
+      // Note DECIMAL has to map to SQL_DOUBLE or simba is unable to
+      // convert it properly
+      {TDatumType::DECIMAL, SQLTypeDefinition{SQL_DOUBLE, L"DECIMAL", 15}},
       {TDatumType::DOUBLE, SQLTypeDefinition{SQL_DOUBLE, L"DOUBLE", 0}},
       {TDatumType::STR, SQLTypeDefinition{SQL_VARCHAR, L"VARCHAR", 0}},
       {TDatumType::POLYGON, SQLTypeDefinition{SQL_VARCHAR, L"POLYGON", MAX_VARCHAR_LEN}},

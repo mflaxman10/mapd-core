@@ -49,6 +49,7 @@ class Table_tt1 : public Base_tble {
   void min_bind_data();
   void bind_param(Local_Handle& hstmt, Param_type param_type);
   void bind_col(Local_Handle& hstmt);
+  void add_quote_to_text();
 
  private:
   L_connection& dr_conn;
@@ -60,7 +61,7 @@ class Table_tt1 : public Base_tble {
 class Table_tt2 : public Base_tble {
  public:
   static const std::wstring
-      param_insert_stm;                  // L"insert into tt2 values (?, ?, ?, ?, ?, ?)"
+      param_insert_stm;  // L"insert into tt2 values (?, ?, ?, ?, ?, ? , ?)"
   static const std::wstring sql_select;  // L"select * from tt2"
 
   explicit Table_tt2(L_connection& conn);  // : dr_conn(conn) {}
@@ -85,6 +86,7 @@ class Table_tt2 : public Base_tble {
   SQLBIGINT m_big_int = (std::numeric_limits<SQLBIGINT>::max)();
   SQLREAL m_real = (std::numeric_limits<SQLREAL>::max)();
   SQLDOUBLE m_double = (std::numeric_limits<SQLDOUBLE>::max)();
+  std::array<SQLDECIMAL, 11> decimal_;  //= "999.999999"
 };
 
 class Table_tt3 : public Base_tble {

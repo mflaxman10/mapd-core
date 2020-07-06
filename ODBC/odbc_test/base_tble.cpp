@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include <boost/algorithm/string.hpp>
 #include <boost/core/ignore_unused.hpp>
 #include <boost/math/special_functions/next.hpp>
 #include <boost/math/special_functions/relative_difference.hpp>
@@ -36,6 +37,7 @@ void Table_tt1::load_data() {
 bool Table_tt1::test_reference_values() {
   std::array<char, 1024> reference_value1;
   reference_value1.fill('X');
+  reference_value1[5] = '\'';
   reference_value1[1023] = '\0';
   std::array<char, 1024> reference_value2;
   reference_value2.fill(' ');
@@ -64,7 +66,9 @@ void Table_tt1::max_bind_data() {
   m_output_buffer[x1 - 1] = '\0';
   m_int = (std::numeric_limits<SQLINTEGER>::max)();
 }
-
+void Table_tt1::add_quote_to_text() {
+  m_output_buffer[5] = '\'';
+}
 void Table_tt1::min_bind_data() {
   std::copy(m_label.begin(), m_label.end(), m_output_buffer.data());
 }
@@ -124,12 +128,35 @@ bool Table_tt1::test_max_values() {
   return true;
 }
 // tt2
+void min_decimal(std::array<SQLDECIMAL, 11>& decimal) {
+  decimal[0] = '0';
+  decimal[1] = '0';
+  decimal[2] = '0';
+  decimal[3] = '0';
+  decimal[4] = '0';
+  decimal[5] = '0';
+  decimal[6] = '0';
+  decimal[7] = '0';
+  decimal[8] = '\0';
+}
+void max_decimal(std::array<SQLDECIMAL, 11>& decimal) {
+  decimal[0] = '9';
+  decimal[1] = '9';
+  decimal[2] = '9';
+  decimal[3] = '.';
+  decimal[4] = '9';
+  decimal[5] = '9';
+  decimal[6] = '9';
+  decimal[7] = '9';
+  decimal[8] = '\0';
+}
 
-Table_tt2::Table_tt2(L_connection& conn)
-    : Base_tble(std::string("tt_2")), dr_conn(conn) {}
+Table_tt2::Table_tt2(L_connection& conn) : Base_tble(std::string("tt_2")), dr_conn(conn) {
+  max_decimal(decimal_);
+}
 
 const std::wstring Table_tt2::param_insert_stm =
-    L"insert into tt_2 values (?, ?, ?, ?, ?)";
+    L"insert into tt_2 values (?, ?, ?, ?, ?, ?)";
 const std::wstring Table_tt2::sql_select = L"select * from tt_2";
 
 void Table_tt2::create_table() {
@@ -141,7 +168,8 @@ void Table_tt2::create_table() {
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 
   sql_statment =
-      L"create table tt_2 (p_smallint SMALLINT, p_int INTEGER, p_big BIGINT,"
+      L"create table tt_2 (p_smallint SMALLINT, p_decimal DECIMAL(10,6), p_int INTEGER, "
+      L"p_big BIGINT,"
       L"p_real REAL, p_double DOUBLE)";
 
   rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statment.c_str()), SQL_NTS);
@@ -152,10 +180,13 @@ void Table_tt2::load_data(int num_rows) {
   Local_Handle hstmt(SQL_HANDLE_STMT);
   hstmt.allocate(dr_conn.get_connection());
 
+  // decimal is an std::array of unsigned char.  The strings is null terminated.
+  std::wstring dec(decimal_.begin(),
+                   std::find(std::begin(decimal_), std::end(decimal_), '\0'));
   for (int lint = 0; lint < num_rows; ++lint) {
     std::wstringstream ss;
-    ss << L"insert into tt_2 values (" << m_small_int << "," << lint << "," << m_big_int
-       << "," << m_real << "," << m_double << ")";
+    ss << L"insert into tt_2 values (" << m_small_int << "," << dec << "," << lint << ","
+       << m_big_int << "," << m_real << "," << m_double << ")";
     RETCODE rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(ss.str().c_str()), SQL_NTS);
     TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
   }
@@ -164,10 +195,12 @@ void Table_tt2::load_data(int num_rows) {
 void Table_tt2::load_data() {
   Local_Handle hstmt(SQL_HANDLE_STMT);
   hstmt.allocate(dr_conn.get_connection());
-
+  // decimal is an std::array of unsigned char.  The strings is null terminated.
+  std::wstring dec(decimal_.begin(),
+                   std::find(std::begin(decimal_), std::end(decimal_), '\0'));
   std::wstringstream ss;
-  ss << L"insert into tt_2 values (" << m_small_int << "," << m_int << "," << m_big_int
-     << "," << m_real << "," << m_double << ")";
+  ss << L"insert into tt_2 values (" << m_small_int << "," << dec << "," << m_int << ","
+     << m_big_int << "," << m_real << "," << m_double << ")";
 
   RETCODE rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(ss.str().c_str()), SQL_NTS);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
@@ -179,6 +212,7 @@ void Table_tt2::zero_bind_data() {
   m_big_int = 0;
   m_real = 0;
   m_double = 0;
+  min_decimal(decimal_);
 }
 bool Table_tt2::test_reference_values() {
   return test_max_values();
@@ -191,8 +225,9 @@ bool Table_tt2::test_max_values() {
   double double_err = (std::fabs(m_double - (std::numeric_limits<SQLDOUBLE>::max)())) /
                       (std::numeric_limits<SQLDOUBLE>::max)();
   constexpr double double_acceptable_err = 0.0002;
-
-  if (m_small_int == (std::numeric_limits<SQLSMALLINT>::max)() &&
+  std::string dec(decimal_.begin(),
+                  std::find(std::begin(decimal_), std::end(decimal_), '\0'));
+  if (m_small_int == (std::numeric_limits<SQLSMALLINT>::max)() && dec == "999.9999" &&
       m_int == (std::numeric_limits<SQLINTEGER>::max)() &&
       m_big_int == (std::numeric_limits<SQLBIGINT>::max)() &&
       float_err <= float_acceptable_err && double_err <= double_acceptable_err) {
@@ -200,6 +235,7 @@ bool Table_tt2::test_max_values() {
   }
   std::cerr << "ERROR in cmp:"
             << "\n\t" << m_small_int << ":" << (std::numeric_limits<SQLSMALLINT>::max)()
+            << "\n\t" << dec << ":999.99999"
             << "\n\t" << m_int << ":" << (std::numeric_limits<SQLINTEGER>::max)()
             << "\n\t" << m_big_int << ":" << (std::numeric_limits<SQLBIGINT>::max)()
             << "\n\t" << m_real << ":" << (std::numeric_limits<SQLREAL>::max)() << "\n\t"
@@ -211,10 +247,10 @@ bool Table_tt2::test_max_values() {
 void Table_tt2::max_bind_data() {
   // Note Windows may define a max macro. Extra () prevent macro expansion.
   m_small_int = (std::numeric_limits<SQLSMALLINT>::max)();
+  max_decimal(decimal_);
   m_int = (std::numeric_limits<SQLINTEGER>::max)();
   m_big_int = (std::numeric_limits<SQLBIGINT>::max)();
   m_real = (std::numeric_limits<SQLREAL>::max)();
-
   m_double = (std::numeric_limits<SQLDOUBLE>::max)();
 }
 
@@ -226,7 +262,9 @@ bool Table_tt2::test_min_values() {
                       (std::numeric_limits<SQLDOUBLE>::min)();
   constexpr double double_acceptable_err = 0.0002;
 
-  if (m_small_int == ((std::numeric_limits<SQLSMALLINT>::min)() + 1) &&
+  std::string dec(decimal_.begin(),
+                  std::find(std::begin(decimal_), std::end(decimal_), '\0'));
+  if (m_small_int == ((std::numeric_limits<SQLSMALLINT>::min)() + 1) && dec == "0" &&
       m_int == ((std::numeric_limits<SQLINTEGER>::min)() + 1) &&
       m_big_int == ((std::numeric_limits<SQLBIGINT>::min)() + 1) &&
       float_err <= float_acceptable_err && double_err <= double_acceptable_err) {
@@ -234,6 +272,7 @@ bool Table_tt2::test_min_values() {
   }
   std::cerr << "ERROR in cmp:"
             << "\n\t" << m_small_int << ":" << (std::numeric_limits<SQLSMALLINT>::min)()
+            << "\n\t" << dec << ":0"
             << "\n\t" << m_int << ":" << (std::numeric_limits<SQLINTEGER>::min)()
             << "\n\t" << m_big_int << ":" << (std::numeric_limits<SQLBIGINT>::min)()
             << "\n\t" << m_real << ":" << (std::numeric_limits<SQLREAL>::min)() << "\n\t"
@@ -245,11 +284,11 @@ bool Table_tt2::test_min_values() {
 void Table_tt2::min_bind_data() {
   // Note Windows may define a max macro. Extra () prevent macro expansion.
   m_small_int = (std::numeric_limits<SQLSMALLINT>::min)() + 1;
+  min_decimal(decimal_);
   m_int = (std::numeric_limits<SQLINTEGER>::min)() + 1;
   m_big_int = (std::numeric_limits<SQLBIGINT>::min)() + 1;
   m_real = (std::numeric_limits<SQLREAL>::min)();
   m_real = boost::math::float_next(m_real);
-
   m_double = (std::numeric_limits<SQLDOUBLE>::min)();
   m_double = boost::math::float_next(m_double);
 }
@@ -267,6 +306,10 @@ void Table_tt2::bind_param(Local_Handle& hstmt, Param_type param_type) {
                                 &m_small_int,
                                 sizeof(SQLSMALLINT),
                                 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(
+      hstmt, i++, p_type, SQL_C_CHAR, SQL_DOUBLE, 0, 0, &decimal_, 11, 0);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 
   rc = SQLBindParameter(
@@ -305,6 +348,9 @@ void Table_tt2::bind_param(Local_Handle& hstmt, Param_type param_type) {
 void Table_tt2::bind_col(Local_Handle& hstmt) {
   SQLSMALLINT i = 1;
   RETCODE rc = SQLBindCol(hstmt, i++, SQL_C_SSHORT, &m_small_int, sizeof(SQLSMALLINT), 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindCol(hstmt, i++, SQL_C_CHAR, &decimal_, 10, 0);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 
   rc = SQLBindCol(hstmt, i++, SQL_C_SLONG, &m_int, sizeof(SQLINTEGER), 0);

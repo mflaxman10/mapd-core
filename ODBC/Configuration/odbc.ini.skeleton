@@ -36,3 +36,13 @@ SERVER_CA_CERT=<PATH_TO_SERVER_CA_CERT>
 # option defaults to false and is not recommended.
 # Possible values; true or false
 ALLOW_ANONYMOUS_SERVER=false
+#
+# Escape single quotes in text for parameterized inserts
+TEXT_ESCAPE=<true|false>
+#
+# Remove extra '.' when blank schema name incorrectly added
+# for example database_name..table_name will be converted 
+# to database_name.table_name.
+REMOVE_SCHEMA_PLACEHOLDER=<true|false>
+.
+

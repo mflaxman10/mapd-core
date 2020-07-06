@@ -65,7 +65,9 @@ int string_to_numeric(const std::string& port) {
 ULConnection::ULConnection(IEnvironment* in_environment)
     : DSIConnection(in_environment)
     , m_log(in_environment->GetLog())
-    , m_isConnected(false) {
+    , m_isConnected(false)
+    , remove_placeholder_schema_(false)
+    , quote_escape_on_insert_text_(false) {
   ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULConnection", "ULConnection");
 
   // Default connection properties are set by the DSIConnection parent class,
@@ -218,7 +220,8 @@ bool ULConnection::getAllowAnonynousInd() {
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings) {
   ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULConnection", "Connect");
-
+  set_text_escape_option(in_connectionSettings);
+  set_schema_placeholder(in_connectionSettings);
   // The SimbaEngine SDK will call UpdateConnectionSettings() prior to calling
   // this
   // function. This will ensure that all valid keys required to create a
@@ -604,10 +607,24 @@ void ULConnection::DoReset() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-void ULConnection::SetConnectionPropertyValues() {
-  ;  // Set at connect time only.
+void ULConnection::SetConnectionPropertyValues() {}
+
+void ULConnection::set_text_escape_option(
+    const DSIConnSettingRequestMap& in_connectionSettings) {
+  std::string text_escape =
+      GetOptionalSettingOrDefault(UL_ALLOW_TEXT_ESCAPE, in_connectionSettings, L"false")
+          .GetStringValue();
+  quote_escape_on_insert_text_ = (text_escape == "false") ? false : true;
 }
 
+void ULConnection::set_schema_placeholder(
+    const DSIConnSettingRequestMap& in_connectionSettings) {
+  std::string text_escape =
+      GetOptionalSettingOrDefault(
+          UL_REMOVE_SCHEMA_PLACEHOLDER, in_connectionSettings, L"false")
+          .GetStringValue();
+  remove_placeholder_schema_ = (text_escape == "false") ? false : true;
+}
 bool validate_jwt(const std::vector<std::string>& claims,
                   std::string nonce,
                   ILogger* m_log) {

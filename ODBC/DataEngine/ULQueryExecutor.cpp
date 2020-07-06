@@ -39,6 +39,7 @@
 #else
 #include "boost/date_time/posix_time/posix_time.hpp"
 #endif
+#include <boost/algorithm/string.hpp>
 #include <boost/core/ignore_unused.hpp>
 #include <boost/lexical_cast.hpp>
 #include <regex>
@@ -47,14 +48,28 @@ using namespace Simba::DSI;
 using namespace std;
 using namespace boost;
 
-std::string trim(const std::string& str) {
-  size_t first = str.find_first_not_of(' ');
-  if (std::string::npos == first) {
-    return str;
+void ULQueryExecutor::remove_schema_placeholder(std::string& tgt,
+                                                const std::string& src) {
+  size_t src_length = src.length();
+  tgt.assign(src_length, ' ');
+  bool have_dot = false;
+  bool in_quote = false;
+  unsigned int tgt_index = 0;
+  for (unsigned int src_index = 0; src_index < src_length; ++src_index) {
+    if (have_dot && src[src_index] != '.')
+      have_dot = false;
+
+    if (src[src_index] == '\'')
+      in_quote = !in_quote;
+    if (in_quote || !in_quote && !have_dot) {
+      tgt[tgt_index++] = src[src_index];
+    }
+    if (!in_quote && src[src_index] == '.')
+      have_dot = true;
   }
-  size_t last = str.find_last_not_of(' ');
-  return str.substr(first, (last - first + 1));
+  tgt.erase(tgt_index);
 }
+
 simba_uint16 ULQueryExecutor::test_parameterized_number() const {
   static const std::regex qEx("([^'.*]\\?[^.*']|\\?$)");
   static const std::regex qEx1("(\\( *\\?)");
@@ -93,21 +108,19 @@ simba_uint16 ULQueryExecutor::test_parameterized_number() const {
 ULQueryExecutor::ULQueryExecutor(ILogger* in_log,
                                  ULQueryExecutor::CMD_TYPE cmd_type,
                                  bool in_isParameterized,
-                                 std::shared_ptr<PersistentClient> client,
-                                 std::string query,
-                                 simba_int32 maxRows)
+                                 ULConnection* conn,
+                                 std::string query)
     : m_log(in_log)
     , m_isParameterized(in_isParameterized)
     , m_paramCount(0)
     , m_isPrepared(false)
     , m_query(query)
-    , m_maxRows(maxRows)
     , command_type_(cmd_type)
     , insert_table_name_("")
-    , m_client(client)
     , insert_fields_(0)
     , m_pushedParams()
-    , m_results(new DSIResults()) {
+    , m_results(new DSIResults())
+    , conn_(conn) {
   ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", __FILE__, std::to_string(__LINE__).c_str());
 
   // sets m_paramCount
@@ -138,21 +151,20 @@ void ULQueryExecutor::add_insert_fields(std::vector<std::string>& fields) {
 void ULQueryExecutor::reorder_field_vector(TRowDescriptor& row_descriptor) {
   std::map<std::string, TColumnType> sort_map;
   for (auto ele : row_descriptor) {
+    boost::algorithm::to_lower(ele.col_name);
     sort_map.emplace(ele.col_name, ele);
   }
   row_descriptor.clear();
   for (auto index : insert_fields_) {
     auto descriptor_ref = sort_map.find(index);
     if (descriptor_ref == sort_map.end()) {
-      std::vector<simba_wstring> err_details{L"Column [",
-                                             simba_wstring(index),
-                                             L"] not found in table [",
-                                             simba_wstring(insert_table_name_),
-                                             L"] for insert sql ",
-                                             simba_wstring(m_query)};
+      std::vector<simba_wstring> err_details{
+          L"Column [" + simba_wstring(index) + L"] not found in table [" +
+          simba_wstring(insert_table_name_) + L"] for insert sql " +
+          simba_wstring(m_query)};
 
       throw BadColumnException(
-          L"ColumnNotFound", err_details, NO_ROW_NUMBER, COLUMN_NUMBER_UNKNOWN);
+          L"InvalidColumnName", err_details, NO_ROW_NUMBER, COLUMN_NUMBER_UNKNOWN);
     }
     row_descriptor.push_back(descriptor_ref->second);
   }
@@ -197,7 +209,7 @@ void ULQueryExecutor::PopulateParameters(IParameterManager* in_parameterManager)
   }
 
   if (m_isParameterized) {
-    m_client->get_table_details(table_details, insert_table_name_);
+    conn_->m_client->get_table_details(table_details, insert_table_name_);
     // Note as of May 2020 if the command is_Parameterized it must
     // be an insert command; however going forward this may not be the case.
     if (is_insert(command_type_)) {
@@ -393,6 +405,28 @@ bool ULQueryExecutor::IsBulkExecuteSupported(
   return false;
 }
 
+void quote_escape(const std::string& source, std::string& target) {
+  // adds an 'escape' single quote for odd numbers of quotes in source.
+  unsigned int quote_counter = 0;
+  // reserver a bit of extra space - unlikely to have many quotes
+  // in string.
+  target.reserve(source.length() + 2);
+  for (auto c : source) {
+    if (c == '\'') {
+      quote_counter++;
+    } else {
+      if (quote_counter != 0) {
+        // if quote_counter is odd increment by one to add a quote
+        quote_counter += (quote_counter & 0x1);
+        while (quote_counter) {
+          target += '\'';
+          quote_counter--;
+        }
+      }
+      target += c;
+    }
+  }
+}
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
                               IParameterSetIter* in_inputParamSetIter,
@@ -568,7 +602,6 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   ostringstream convert;
   simba_uint32 inputLength;
   const void* inputData;
-  string query;
   int i;
 
   // The iterator to the current column in the data.
@@ -606,7 +639,13 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
 
   DEBUG_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "Execute (string dump)", q1);
   */
-  query = trim(m_query);
+  std::string query;
+  if (conn_->remove_placeholder_schema_) {
+    remove_schema_placeholder(query, m_query);
+  } else {
+    query = m_query;
+  }
+  boost::trim(query);
 
   // tcolVec.reserve(m_paramCount);
   for (i = 0; i < m_paramCount; i++) {
@@ -743,7 +782,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
         in_paramSetStatusSet->SetStatus(in_inputParamSetIter->GetParameterSetIndex(),
                                         DSI_PARAMSET_SUCCESS);
       }
-      m_client->load_table_binary_columnar(insert_table_name_, tcolVec);
+      conn_->m_client->load_table_binary_columnar(insert_table_name_, tcolVec);
       tcolVec.clear();
       return;
     } else {
@@ -778,8 +817,12 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
             case SQL_CHAR:
             case SQL_VARCHAR: {
               const simba_char* cStr = reinterpret_cast<const simba_char*>(inputData);
+              if (conn_->quote_escape_on_insert_text_ == true) {
+                quote_escape(std::string(cStr, cStr + inputLength), mapd_param.value);
+              } else {
+                mapd_param.value = std::string(cStr, cStr + inputLength);
+              }
               mapd_param.stringValue = "'";
-              mapd_param.value = std::string(cStr, cStr + inputLength);
               paramVec.push_back(mapd_param);
               break;
             }
@@ -912,6 +955,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
                                       DSI_PARAMSET_SUCCESS);
     }
   }
+
   // Replace white spaces in the query with spaces.
   query = std::regex_replace(query, whiteEx, " ");
 
@@ -1113,11 +1157,11 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
 
   // The "max rows" configuration attribute also gets added as a LIMIT contraint for
   // SELECT queries.
-  if (is_select(command_type_) && m_maxRows > 0) {
+  if (is_select(command_type_) && conn_->m_maxRows > 0) {
     try {
       if (!std::regex_search(query, limitEx)) {
         query = regex_replace(query, endSemiColonEx, "");
-        query.append(" LIMIT " + std::to_string(m_maxRows));
+        query.append(" LIMIT " + std::to_string(conn_->m_maxRows));
       }
     } catch (std::regex_error& e) {
       std::cout << "Invalid EX " << e.what() << std::endl;
@@ -1136,8 +1180,11 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
 
   query = regex_replace(query, endSemiColonEx, "");
 
-  m_client->sql_execute(
-      result, query + (is_select(command_type_) ? "" : ";"), false, nonce, m_maxRows);
+  conn_->m_client->sql_execute(result,
+                               query + (is_select(command_type_) ? "" : ";"),
+                               false,
+                               nonce,
+                               conn_->m_maxRows);
   if (is_select(command_type_)) {
     if (!m_isPrepared) {
       m_results->EraseResult(0);
@@ -1190,10 +1237,16 @@ simba_uint16 ULQueryExecutor::GetNumParams() {
 
 void ULQueryExecutor::set_select_meta_data(TRowSet& row_set) {
   TRowDescriptor trow_descriptor;
+  std::string schema_modified_query;
   try {
-    m_client->sql_validate(trow_descriptor, m_query);
+    if (conn_->remove_placeholder_schema_) {
+      remove_schema_placeholder(schema_modified_query, m_query);
+      conn_->m_client->sql_validate(trow_descriptor, schema_modified_query);
+    } else {
+      conn_->m_client->sql_validate(trow_descriptor, m_query);
+    }
   } catch (Simba::Support::ErrorException& ex) {
-    simba_wstring param = L"Error for query [" + m_query + L"]";
+    simba_wstring param = L"Error for query [" + schema_modified_query + L"]";
     EXTRA_EXCEPTION_DETAILS(DIAG_GENERAL_ERROR, L"OMTableMetaData", ex, param);
   }
   row_set.__set_row_desc(trow_descriptor);

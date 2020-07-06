@@ -163,6 +163,8 @@ class ULConnection : public Simba::DSI::DSIConnection {
 
   // Maximum fetched rows.
   simba_int32 m_maxRows;
+  bool remove_placeholder_schema_;
+  bool quote_escape_on_insert_text_;
 
   // Private
   // =====================================================================================
@@ -190,7 +192,8 @@ class ULConnection : public Simba::DSI::DSIConnection {
   unsigned int arbitrate_port_numbers(unsigned int source_port, unsigned int host_port);
   void set_properties(const simba_string& version);
   bool getAllowAnonynousInd();
-
+  void set_text_escape_option(const DSI::DSIConnSettingRequestMap& in_connectionSettings);
+  void set_schema_placeholder(const DSI::DSIConnSettingRequestMap& in_connectionSettings);
   // The driver log. (NOT OWN)
   ILogger* m_log;
 

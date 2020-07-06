@@ -210,6 +210,14 @@ const simba_wstring& ULDSNConfiguration::GetCACertPath() const {
 const simba_wstring& ULDSNConfiguration::GetProtocol() const {
   GET_VALUE(UL_PROTOCOL_KEY);
 }
+const simba_wstring& ULDSNConfiguration::GetAllowTextEscape() const {
+  GET_VALUE(UL_ALLOW_TEXT_ESCAPE);
+}
+
+const simba_wstring& ULDSNConfiguration::GetUseSchemaPlaceHolder() const {
+  GET_VALUE(UL_REMOVE_SCHEMA_PLACEHOLDER);
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULDSNConfiguration::Load(const simba_wstring& in_attributeString, bool in_isNewDsn) {
   m_logger->LogFunctionEntrance("OmniSci::ODBCDriver", "ULDSNConfiguration", "Load");
@@ -504,6 +512,14 @@ void ULDSNConfiguration::SetCACertPath(const simba_wstring& ca_cert_path) {
 void ULDSNConfiguration::SetProtocol(const simba_wstring& protocol) {
   m_configuration[UL_PROTOCOL_KEY] = protocol;
 }
+void ULDSNConfiguration::SetAllowTextEscape(const simba_wstring& allow_text_escape) {
+  m_configuration[UL_ALLOW_TEXT_ESCAPE] = allow_text_escape;
+}
+void ULDSNConfiguration::SetAllowSchemaPlaceHolder(
+    const simba_wstring& remove_schema_placeholder) {
+  m_configuration[UL_REMOVE_SCHEMA_PLACEHOLDER] = remove_schema_placeholder;
+}
+
 // Private
 // =========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////

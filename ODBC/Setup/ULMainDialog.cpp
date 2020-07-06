@@ -142,6 +142,7 @@ INT_PTR ULMainDialog::ActionProc(HWND hwndDlg,
           case IDC_RADIO_BINARY_ENC:
           case IDC_RADIO_HTTPS: {
             HWND hndl = GetDlgItem(hwndDlg, IDC_CHECK_ANONYMOUS_SERVER);
+
             EnableWindow(hndl, TRUE);
             break;
           }
@@ -358,6 +359,16 @@ void ULMainDialog::Initialize(HWND in_dialogHandle, LPARAM in_lParam) {
   } else {
     CheckDlgButton(in_dialogHandle, IDC_CHECK_ANONYMOUS_SERVER, BST_UNCHECKED);
   }
+
+  CheckDlgButton(
+      in_dialogHandle,
+      IDC_CHECK_ESCAPE_CHAR,
+      (settings->GetAllowTextEscape() == L"true") ? BST_CHECKED : BST_UNCHECKED);
+  CheckDlgButton(
+      in_dialogHandle,
+      IDC_CHECK_USE_SCHEMA_PLACEHOLDER,
+      (settings->GetUseSchemaPlaceHolder() == L"true") ? BST_CHECKED : BST_UNCHECKED);
+
   HWND hndl = GetDlgItem(in_dialogHandle, IDC_CHECK_ANONYMOUS_SERVER);
   EnableWindow(hndl, FALSE);
   if (protocol.ToLower() == L"http") {
@@ -516,6 +527,14 @@ void ULMainDialog::SaveSettings(HWND in_dialogHandle, bool in_savePassword) {
     } else {
       config->SetAllowAnonymousServer("false");
     }
+    config->SetAllowTextEscape(
+        (IsDlgButtonChecked(in_dialogHandle, IDC_CHECK_ESCAPE_CHAR)) ? L"true"
+                                                                     : L"false");
+    config->SetAllowSchemaPlaceHolder(
+        (IsDlgButtonChecked(in_dialogHandle, IDC_CHECK_USE_SCHEMA_PLACEHOLDER))
+            ? L"true"
+            : L"false");
+
     if (BST_CHECKED == IsDlgButtonChecked(in_dialogHandle, IDC_RADIO_BINARY)) {
       config->SetProtocol(L"BINARY");
     } else if (BST_CHECKED == IsDlgButtonChecked(in_dialogHandle, IDC_RADIO_BINARY_ENC)) {

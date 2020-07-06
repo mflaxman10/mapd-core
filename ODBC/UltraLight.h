@@ -73,6 +73,8 @@ static const simba_wstring UL_CONNECTION_TIMEOUT_KEY(L"CONNECTION_TIMEOUT");
 static const simba_wstring UL_ALLOW_ANONYMOUS_SERVER(L"ALLOW_ANONYMOUS_SERVER");
 static const simba_wstring UL_PROTOCOL_KEY(L"PROTOCOL");
 static const simba_wstring UL_SERVER_CA_CERT_KEY(L"SERVER_CA_CERT");
+static const simba_wstring UL_ALLOW_TEXT_ESCAPE(L"TEXT_ESCAPE");
+static const simba_wstring UL_REMOVE_SCHEMA_PLACEHOLDER(L"REMOVE_SCHEMA_PLACEHOLDER");
 /// The connection key to use when looking up the LNG in the connection string.
 // static const simba_wstring UL_LNG_KEY(L"LNG");
 

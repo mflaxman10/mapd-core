@@ -272,21 +272,13 @@ IQueryExecutor* ULDataEngine::Prepare(const simba_wstring& in_sqlQuery) {
   if (ULQueryExecutor::is_insert(command_type)) {
     std::vector<std::string> insert_field_lst;
     insert_table = process_insert_tablename(insert_table, insert_field_lst);
-    auto qE = new ULQueryExecutor(GetLog(),
-                                  command_type,
-                                  isParameterized,
-                                  conn->m_client,
-                                  in_sqlQuery.GetAsPlatformString(),
-                                  conn->m_maxRows);
+    auto qE = new ULQueryExecutor(
+        GetLog(), command_type, isParameterized, conn, in_sqlQuery.GetAsPlatformString());
     qE->add_insert_table_name(insert_table);
     qE->add_insert_fields(insert_field_lst);
     return qE;
   }
 
-  return new ULQueryExecutor(GetLog(),
-                             command_type,
-                             isParameterized,
-                             conn->m_client,
-                             in_sqlQuery.GetAsPlatformString(),
-                             conn->m_maxRows);
+  return new ULQueryExecutor(
+      GetLog(), command_type, isParameterized, conn, in_sqlQuery.GetAsPlatformString());
 }

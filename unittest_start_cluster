@@ -80,8 +80,8 @@ else
   echo "You can start ExecuteTest in aggregator mode in the following way:"
   echo "./ExecuteTest "--gtest_output=xml:../" --string-server localhost:9041 --leaf-server localhost:9191 --leaf-server localhost:9291 --enable-columnar-output=$COLUMNAR"
   echo
-  echo "You can start ImportTest in aggregator mode in the following way:"
-  echo "./ImportTest "--gtest_output=xml:../" --string-server localhost:9041 --leaf-server localhost:9191 --leaf-server localhost:9291"
+  echo "You can start ImportExportTest in aggregator mode in the following way:"
+  echo "./ImportExportTest "--gtest_output=xml:../" --string-server localhost:9041 --leaf-server localhost:9191 --leaf-server localhost:9291"
   echo
   echo "You can start DBObjectPrivilegesTest in aggregator mode in the following way:"
   echo "./DBObjectPrivilegesTest "--gtest_output=xml:../" --string-server localhost:9041 --leaf-server localhost:9191 --leaf-server localhost:9291"

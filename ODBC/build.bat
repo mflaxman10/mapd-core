@@ -57,8 +57,8 @@ copy %SIMBAENGINE_THIRDPARTY_DIR%\icu\53.1.x\Windows_vs2015\release32md\lib\sbic
 copy "%VCToolsRedistDir%"\vcredist_x*.exe
 mkdir ErrorMessages
 xcopy /s ..\..\DataAccessComponents\ErrorMessages ErrorMessages
-del OmniSciInstall.zip
-7z a -r OmniSciInstall_%MAPD_ODBC_VERSION%.zip -w *.xml *.dll installer.exe vcredist_x64.exe vcredist_x86.exe connection_test.exe
+del OmniSciInstall_*.zip
+7z a -r OmniSciInstall_%OMNISCI_ODBC_VERSION%.zip -w *.xml *.dll installer.exe vcredist_x64.exe vcredist_x86.exe connection_test.exe
 
 del c:\PROGRA~1\OmniSci\ODBC\libs\OmniSciODBC32.dll
 del c:\PROGRA~1\OmniSci\ODBC\libs\OmniSciODBC64.dll

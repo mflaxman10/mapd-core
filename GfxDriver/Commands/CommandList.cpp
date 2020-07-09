@@ -86,8 +86,8 @@ CommandList& CommandList::setViewport(uint32_t x,
   return *this;
 }
 
-CommandList& CommandList::beginRenderPass(RenderPass* render_pass,
-                                          Framebuffer* framebuffer,
+CommandList& CommandList::beginRenderPass(RenderPass& render_pass,
+                                          Framebuffer& framebuffer,
                                           bool clear_to_zero) {
   CHECK_EQ(is_inside_renderpass_, false)
       << "beginRenderPass must not be called while inside a render pass";
@@ -109,16 +109,16 @@ CommandList& CommandList::nextSubpass() {
   return *this;
 }
 
-CommandList& CommandList::drawFullscreen(Pipeline* pipeline) {
+CommandList& CommandList::drawFullscreen(Pipeline& pipeline) {
   CHECK_EQ(is_inside_renderpass_, true)
       << "Command must be recording inside a render pass";
   addCommand<CmdDrawFullscreenQuad>(pipeline);
   return *this;
 }
 
-CommandList& CommandList::setSamplerAttribute(Material* material,
+CommandList& CommandList::setSamplerAttribute(Material& material,
                                               std::string_view attr_name,
-                                              Texture2d* texture) {
+                                              Texture2d& texture) {
   addCommand<CmdSetSamplerAttribute>(material, attr_name, texture);
   return *this;
 }

@@ -73,8 +73,8 @@ class CommandList : boost::noncopyable {
   //
 
   // RenderRegion MUST be set on the CommandExecutor
-  CommandList& beginRenderPass(RenderPass* render_pass,
-                               Framebuffer* framebuffer,
+  CommandList& beginRenderPass(RenderPass& render_pass,
+                               Framebuffer& framebuffer,
                                bool clear_to_zero);
 
   CommandList& endRenderPass();
@@ -85,16 +85,16 @@ class CommandList : boost::noncopyable {
   //
   // Draw commands
   //
-  CommandList& drawFullscreen(Pipeline* pipeline);
+  CommandList& drawFullscreen(Pipeline& pipeline);
 
   //
   // Resource commands
   //
 
   // attr_name is NOT copied, so MUST outlive the command list
-  CommandList& setSamplerAttribute(Material* material,
+  CommandList& setSamplerAttribute(Material& material,
                                    std::string_view attr_name,
-                                   Texture2d* texture);
+                                   Texture2d& texture);
 
  private:
   CommandExecutor& executor_;

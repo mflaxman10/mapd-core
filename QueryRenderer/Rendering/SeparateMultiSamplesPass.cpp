@@ -194,14 +194,12 @@ void SeparateMultiSamplesPass::runPass(GpuId gpu_id,
       "Texture attachment in runSeparateMultisamplePass input framebuffer is not a 2D "
       "multisample texture");
 
-  cmd_list.setSamplerAttribute(
-      gpu_data.material_.get(), kColorTexAttrName, input_texture);
+  cmd_list.setSamplerAttribute(*gpu_data.material_, kColorTexAttrName, *input_texture);
 
-  cmd_list.beginRenderPass(gpu_data.render_pass_.get(), gpu_data.fbo_.get(), true);
-  cmd_list.drawFullscreen(gpu_data.pipeline_.get());
-  cmd_list.endRenderPass();
-
-  cmd_list.flush();
+  cmd_list.beginRenderPass(*gpu_data.render_pass_, *gpu_data.fbo_, true)
+      .drawFullscreen(*gpu_data.pipeline_)
+      .endRenderPass()
+      .flush();
 }
 
 }  // namespace QueryRenderer

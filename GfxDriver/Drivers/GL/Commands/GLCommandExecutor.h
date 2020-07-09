@@ -23,17 +23,17 @@ class GLCommandExecutor : public CommandExecutor {
   void setRenderArea(uint32_t x, uint32_t y, uint32_t width, uint32_t height);
 
   // Commands
-  void beginRenderPass(RenderPass* render_pass,
-                       Framebuffer* framebuffer,
+  void beginRenderPass(RenderPass& render_pass,
+                       Framebuffer& framebuffer,
                        bool clear_to_zero) final;
   void endRenderPass() final;
   void nextSubpass() final;
 
   void setViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height) final;
-  void drawFullScreenQuad(Pipeline* pipeline) final;
-  void setSamplerAttribute(Material* material,
+  void drawFullScreenQuad(Pipeline& pipeline) final;
+  void setSamplerAttribute(Material& material,
                            std::string_view attr_name,
-                           Texture2d* texture) final;
+                           Texture2d& texture) final;
 
  private:
   OpenGLContext& gl_context_;

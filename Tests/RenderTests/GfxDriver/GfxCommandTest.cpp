@@ -2,17 +2,222 @@
 
 #include "GfxDriver/Commands/CommandExecutor.h"
 #include "GfxDriver/Commands/CommandList.h"
+#include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Resources/Framebuffer.h"
+#include "GfxDriver/Resources/Pipeline.h"
+#include "GfxDriver/Resources/RenderPass.h"
+#include "GfxDriver/Resources/Texture2d.h"
 
 namespace GfxDriverTests {
 
-// Simple exception to test propagation
+//
+// Resource mock stubs to use when populating commands
+//
+
+//
+// RenderPass
+//
+class RenderPassMock : public RenderPass {
+ public:
+  explicit RenderPassMock(const DeviceContext& device_ctx) : RenderPass(device_ctx) {}
+  uint32_t getNumSubpasses() const override { return 0u; }
+  ResourceHandle getResourceHandle() const override { return 0u; }
+
+ private:
+  void cleanupResourceBase() override {}
+  void makeEmpty() override {}
+};
+
+//
+// Framebuffer
+//
+class FramebufferMock : public Framebuffer {
+ public:
+  explicit FramebufferMock(const DeviceContext& device_ctx,
+                           const RenderPass& render_pass,
+                           AttachmentManager& attachment_mgr)
+      : Framebuffer(device_ctx, render_pass, attachment_mgr, 16, 16, 1) {}
+  ResourceHandle getResourceHandle() const override { return 0u; }
+
+  void readPixels(const Attachment attachment,
+                  const uint32_t start_x,
+                  const uint32_t start_y,
+                  const uint32_t width,
+                  const uint32_t height,
+                  const PixelFormat pixel_format,
+                  void* data) override {}
+  void copyToFramebuffer(Framebuffer& dst_fbo,
+                         const Attachment src_attachment,
+                         const uint32_t src_x,
+                         const uint32_t src_y,
+                         const uint32_t src_width,
+                         const uint32_t src_height,
+                         const Attachment dst_attachment,
+                         const uint32_t dst_x,
+                         const uint32_t dst_y,
+                         const uint32_t dst_width,
+                         const uint32_t dst_height,
+                         const SamplerFilterMode filter) override {}
+
+  void resize(const uint32_t width, const uint32_t height) override {}
+  // TODO: getAttachmentManager() does not need to be virtual
+  AttachmentManager& getAttachmentManager() const override { return attachment_mgr_; }
+  void activateEnabledAttachmentsForDrawing() override {}
+
+ protected:
+  void initResource() override {}
+
+ private:
+  void cleanupResourceBase() override {}
+  void makeEmpty() override {}
+};
+
+//
+// Material
+//
+class MaterialMock : public Material {
+ public:
+  explicit MaterialMock(const DeviceContext& device_ctx, ShaderCacheShPtrVector& caches)
+      : Material(device_ctx, "Simple Mock Material", caches) {}
+  ~MaterialMock() override = default;
+
+  void setSamplerAttribute(std::string_view attr_name,
+                           const Texture2d& texture) override {}
+  void setSamplerAttribute(std::string_view attr_name,
+                           const Texture2dArray& texture_array) override {}
+  void setSamplerArrayAttribute(
+      std::string_view attr_name,
+      const std::vector<resource_ptr<Texture2dArray>>& texture_arrays) override {}
+  void setImageLoadStoreAttribute(std::string_view attr_name,
+                                  const Texture2d& texture) override {}
+  void setImageLoadStoreAttribute(std::string_view attr_name,
+                                  const Texture2dArray& texture_array) override {}
+  void setImageLoadStoreAttribute(std::string_view attr_name,
+                                  const std::vector<Texture2d*>& textures) override {}
+  void bindShaderStorageBufferToBlock(std::string_view block_name,
+                                      const ShaderStorageBuffer* ssbo) override {}
+};
+
+//
+// Pipeline
+//
+class PipelineMock : public Pipeline {
+ public:
+  explicit PipelineMock(const DeviceContext& device_ctx)
+      : Pipeline(device_ctx, nullptr, nullptr, nullptr, nullptr, nullptr) {}
+  ~PipelineMock() override {}
+
+  DynamicStateBits getDynamicStateBits() const override {
+    return DynamicStateBits::kNone;
+  };
+  void bind() const override {}
+  void compare() const override {}
+
+ private:
+  void cleanupResourceBase() override {}
+  void makeEmpty() override {}
+};
+
+//
+// Texture2d
+//
+class Texture2dMock : public Texture2d {
+ public:
+  explicit Texture2dMock(const DeviceContext& device_ctx)
+      : Texture2d(device_ctx, 16, 16, PixelFormat::kRGBA8) {}
+  ~Texture2dMock() override {}
+
+  ResourceHandle getResourceHandle() const override { return 0u; }
+
+  void resize(const uint32_t width, const uint32_t height) override {}
+  void clear(const PixelFormat pixel_format, const void* pixel_data = nullptr) override {}
+  void clearRegion(const uint32_t start_x,
+                   const uint32_t start_y,
+                   const uint32_t width,
+                   const uint32_t height,
+                   const PixelFormat pixel_format,
+                   const void* pixel_data = nullptr) override {}
+  void setPixels(const uint32_t width,
+                 const uint32_t height,
+                 const PixelFormat pixel_format,
+                 const void* pixel_data,
+                 const uint32_t start_x = 0,
+                 const uint32_t start_y = 0) override {}
+  void getPixels(const PixelFormat pixel_format,
+                 void* pixel_data,
+                 const uint64_t buffer_size) override {}
+  void getPixels(const uint32_t width,
+                 const uint32_t height,
+                 const PixelFormat pixel_format,
+                 void* pixel_data,
+                 const uint64_t buffer_size,
+                 const uint32_t start_x = 0,
+                 const uint32_t start_y = 0) override {}
+
+ protected:
+  void initResource(const void* pixel_data) override {}
+
+ private:
+  void cleanupResourceBase() override {}
+  void makeEmpty() override {}
+};
+
+//
+// CommandListBuilder
+// Helper class to build CommandLists containing all current commands
+//
+class CommandListBuilder {
+ public:
+  explicit CommandListBuilder(const DeviceContext& device_ctx)
+      : render_pass_{std::make_unique<RenderPassMock>(device_ctx)}
+      , framebuffer_{std::make_unique<FramebufferMock>(device_ctx,
+                                                       *render_pass_,
+                                                       attachment_mgr_)}
+      , pipeline_{std::make_unique<PipelineMock>(device_ctx)}
+      , texture_{std::make_unique<Texture2dMock>(device_ctx)} {
+    auto shader_cache = std::make_shared<ShaderCache>(spirv_t(),
+                                                      std::string(),
+                                                      ShaderReflection(),
+                                                      ShaderStage::kVertex,
+                                                      std::string());
+    auto shader_cache_vector = ShaderCacheShPtrVector{shader_cache};
+    material_ = std::make_unique<MaterialMock>(device_ctx, shader_cache_vector);
+  }
+
+  static constexpr std::string_view attr_name = "TestAttr";
+  static constexpr int32_t cmd_count = 6;
+  void populateCommandList(CommandList& cmd_list) {
+    cmd_list.setSamplerAttribute(*material_, attr_name, *texture_);
+    cmd_list.beginRenderPass(*render_pass_, *framebuffer_, false);
+    cmd_list.setViewport(0, 0, 0, 0);
+    cmd_list.drawFullscreen(*pipeline_);
+    cmd_list.nextSubpass();
+    cmd_list.endRenderPass();
+  }
+
+ private:
+  AttachmentManager attachment_mgr_;
+  std::unique_ptr<RenderPassMock> render_pass_;
+  std::unique_ptr<FramebufferMock> framebuffer_;
+  std::unique_ptr<MaterialMock> material_;
+  std::unique_ptr<PipelineMock> pipeline_;
+  std::unique_ptr<Texture2dMock> texture_;
+};
+
+//
+// TestException
+// used to test propagation
+//
 struct TestException : public std::exception {
   const char* what() const throw() override { return "Test Exception"; }
 };
 
-// Mock executor class to enable testing CommandList execution
+//
+// CommandExecutor mock
+// For testing CommandList execution
 // Can optionally be set to throw an exception during command processing
 // to test exception handling by CommandList
+//
 class ExecutorMock : public CommandExecutor {
  public:
   explicit ExecutorMock(const DeviceContext& device_ctx) : device_ctx_{device_ctx} {}
@@ -31,8 +236,8 @@ class ExecutorMock : public CommandExecutor {
   void setRenderArea(uint32_t x, uint32_t y, uint32_t width, uint32_t height) override {}
   void resetState(bool abort_on_exception) override {}
 
-  void beginRenderPass(RenderPass* render_pass,
-                       Framebuffer* framebuffer,
+  void beginRenderPass(RenderPass& render_pass,
+                       Framebuffer& framebuffer,
                        bool clear_to_zero) override {
     maybe_throw();
   }
@@ -42,10 +247,10 @@ class ExecutorMock : public CommandExecutor {
   void setViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height) override {
     maybe_throw();
   }
-  void drawFullScreenQuad(Pipeline* pipeline) override { maybe_throw(); }
-  void setSamplerAttribute(Material* material,
+  void drawFullScreenQuad(Pipeline& pipeline) override { maybe_throw(); }
+  void setSamplerAttribute(Material& material,
                            std::string_view attr_name,
-                           Texture2d* texture) override {
+                           Texture2d& texture) override {
     maybe_throw();
   }
 
@@ -58,6 +263,13 @@ bool is_aligned(void* ptr, uint32_t alignment) {
   return reinterpret_cast<std::uintptr_t>(ptr) % alignment == 0;
 }
 
+//
+// Tests
+//
+
+//
+// MemoryArena tests
+//
 // Test that suballocations are properly aligned
 TEST(MemoryArenaTest, TestAlignment) {
   MemoryArena arena(256);
@@ -68,30 +280,23 @@ TEST(MemoryArenaTest, TestAlignment) {
   }
 }
 
-// Utility to fill a command list with valid but "empty" commands
-constexpr int32_t cmd_list_count = 5;
-void populate_command_list(CommandList& cmd_list) {
-  cmd_list.beginRenderPass(nullptr, nullptr, false);
-  cmd_list.setViewport(0, 0, 0, 0);
-  cmd_list.drawFullscreen(nullptr);
-  cmd_list.nextSubpass();
-  cmd_list.endRenderPass();
-}
-
+//
 // CommandList tests
+//
 TEST_F(OpenGLContextTest, CommandListTest) {
   auto& device_context = *this->device_contexts_[0];
 
+  CommandListBuilder cmd_builder(device_context);
   ExecutorMock executor(device_context);
   CommandList cmd_list(executor);
-  populate_command_list(cmd_list);
+  cmd_builder.populateCommandList(cmd_list);
 
-  EXPECT_EQ(cmd_list.getCount(), cmd_list_count);
+  EXPECT_EQ(cmd_list.getCount(), CommandListBuilder::cmd_count);
   EXPECT_EQ(cmd_list.hasCommands(), true);
 
   CommandListIterator list_itr(cmd_list);
 
-  for (int32_t i = 0; i < cmd_list_count; ++i) {
+  for (int32_t i = 0; i < CommandListBuilder::cmd_count; ++i) {
     ASSERT_EQ(list_itr.hasCommandsRemaining(), true) << "expected command at i=" << i;
     auto* cmd = list_itr.getNextCommand();
     ASSERT_NE(cmd, nullptr) << "null command i=" << i;
@@ -106,7 +311,7 @@ TEST_F(OpenGLContextTest, CommandListTest) {
   EXPECT_EQ(cmd_list.hasCommands(), false);
 
   // Test exception
-  populate_command_list(cmd_list);
+  cmd_builder.populateCommandList(cmd_list);
   executor.do_throw = true;
   EXPECT_THROW(cmd_list.flush(), TestException);
   EXPECT_EQ(cmd_list.hasCommands(), false);

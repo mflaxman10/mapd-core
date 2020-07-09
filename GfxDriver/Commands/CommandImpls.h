@@ -7,11 +7,11 @@
 namespace gfx {
 
 struct CmdBeginRenderPass final : public Command<CmdBeginRenderPass> {
-  RenderPass* render_pass;
-  Framebuffer* framebuffer;
+  RenderPass& render_pass;
+  Framebuffer& framebuffer;
   bool clear_to_zero;
-  CmdBeginRenderPass(RenderPass* render_pass,
-                     Framebuffer* framebuffer,
+  CmdBeginRenderPass(RenderPass& render_pass,
+                     Framebuffer& framebuffer,
                      bool clear_to_zero)
       : render_pass{render_pass}
       , framebuffer{framebuffer}
@@ -40,18 +40,18 @@ struct CmdSetViewport final : public Command<CmdSetViewport> {
 };
 
 struct CmdDrawFullscreenQuad final : public Command<CmdDrawFullscreenQuad> {
-  Pipeline* pipeline;
-  CmdDrawFullscreenQuad(Pipeline* pipeline) : pipeline{pipeline} {}
+  Pipeline& pipeline;
+  CmdDrawFullscreenQuad(Pipeline& pipeline) : pipeline{pipeline} {}
   void executeImpl(CommandExecutor& executor);
 };
 
 struct CmdSetSamplerAttribute final : public Command<CmdSetSamplerAttribute> {
-  Material* material;
+  Material& material;
   std::string_view attr_name;
-  Texture2d* texture;
-  CmdSetSamplerAttribute(Material* material,
+  Texture2d& texture;
+  CmdSetSamplerAttribute(Material& material,
                          std::string_view attr_name,
-                         Texture2d* texture)
+                         Texture2d& texture)
       : material{material}, attr_name{attr_name}, texture{texture} {}
   void executeImpl(CommandExecutor& executor);
 };

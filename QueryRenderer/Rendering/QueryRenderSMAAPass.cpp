@@ -463,72 +463,72 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
   }
 
   // Required to set uniforms
+  // Do not restore original context
   gfx::DeviceContext::ContextGuard ctx_guard(&gpu_data.device_ctx_, false);
 
   // Viewport
   updateViewportUniforms(viewport_width, viewport_height, gpu_data);
 
   for (uint32_t i = 0; i < input_fbo->getNumSamples(); ++i) {
+    auto* blending_weight_material = gpu_data.blending_weight_material_.get();
+    if (do_multisample) {
+      // Note that this works despite being outside the command list since it doesn't
+      // step on anything, it just needs to be set somewhere in the per sample loop
+      // prior to the flush().
+      blending_weight_material->setUniformAttribute<std::array<float, 4>>(
+          "subsampleIndices", subsample_indices_[i]);
+    }
+
     // Edge detect and weight calc RenderPass
     {
-      // Edge detection subpass
       input_texture = do_multisample
                           ? separate_multisample_pass->getTextures(gpu_id)[i].get()
                           : input_texture;
       CHECK(input_texture) << "Failed to get input texture for gpu " << gpu_id
                            << "sample " << i;
 
-      cmd_list.setSamplerAttribute(gpu_data.edge_detection_material_.get(),
-                                   smaa_attr_names::kColorTex,
-                                   input_texture);
+      // Edge detection subpass
+      cmd_list
+          .setSamplerAttribute(*gpu_data.edge_detection_material_,
+                               smaa_attr_names::kColorTex,
+                               *input_texture)
+          .beginRenderPass(*gpu_data.edge_and_weight_render_pass_,
+                           *gpu_data.edge_and_weight_fbo_,
+                           true)
+          .drawFullscreen(*gpu_data.edge_detection_pipeline_);
 
-      cmd_list.beginRenderPass(gpu_data.edge_and_weight_render_pass_.get(),
-                               gpu_data.edge_and_weight_fbo_.get(),
-                               true);
-      cmd_list.drawFullscreen(gpu_data.edge_detection_pipeline_.get());
-
-      cmd_list.nextSubpass();
-
-      // Compute blend weights subpass
-      auto* blending_weight_material = gpu_data.blending_weight_material_.get();
-      if (do_multisample) {
-        // Note that this works despite being outside the command list since it doesn't
-        // step on anything, it just needs to be set somewhere in the per sample loop
-        // prior to the flush().
-        blending_weight_material->setUniformAttribute<std::array<float, 4>>(
-            "subsampleIndices", subsample_indices_[i]);
-      }
-
-      cmd_list.setSamplerAttribute(blending_weight_material,
-                                   smaa_attr_names::kEdgeTex,
-                                   gpu_data.edge_detection_texture_.get());
-      cmd_list.setSamplerAttribute(blending_weight_material,
-                                   smaa_attr_names::kAreaTex,
-                                   gpu_data.area_texture_.get());
-      cmd_list.setSamplerAttribute(blending_weight_material,
-                                   smaa_attr_names::kSearchTex,
-                                   gpu_data.search_texture_.get());
-
-      cmd_list.drawFullscreen(gpu_data.blending_weight_pipeline_.get());
-      cmd_list.endRenderPass();
+      // Blend weight calc subpass
+      cmd_list
+          .setSamplerAttribute(*blending_weight_material,
+                               smaa_attr_names::kEdgeTex,
+                               *gpu_data.edge_detection_texture_)
+          .setSamplerAttribute(*blending_weight_material,
+                               smaa_attr_names::kAreaTex,
+                               *gpu_data.area_texture_)
+          .setSamplerAttribute(*blending_weight_material,
+                               smaa_attr_names::kSearchTex,
+                               *gpu_data.search_texture_)
+          .nextSubpass()
+          .drawFullscreen(*gpu_data.blending_weight_pipeline_)
+          .endRenderPass();
     }
 
     // SMAA RenderPass
     {
+      auto& neighborhood_blend_material = *gpu_data.neighborhood_blend_material_;
+      cmd_list
+          .setSamplerAttribute(
+              neighborhood_blend_material, smaa_attr_names::kColorTex, *input_texture)
+          .setSamplerAttribute(neighborhood_blend_material,
+                               smaa_attr_names::kBlendTex,
+                               *gpu_data.blending_weight_texture_);
+      // TODO LOAD_OP_CLEAR
       cmd_list.beginRenderPass(
-          gpu_data.smaa_render_pass_.get(), output_fbo, clear_output_fbo && (i == 0));
-
-      auto* neighborhood_blend_material = gpu_data.neighborhood_blend_material_.get();
-      cmd_list.setSamplerAttribute(
-          neighborhood_blend_material, smaa_attr_names::kColorTex, input_texture);
-      cmd_list.setSamplerAttribute(neighborhood_blend_material,
-                                   smaa_attr_names::kBlendTex,
-                                   gpu_data.blending_weight_texture_.get());
-
+          *gpu_data.smaa_render_pass_, *output_fbo, clear_output_fbo && (i == 0));
       if (i == 0) {
-        cmd_list.drawFullscreen(gpu_data.neighborhood_blend_first_pipeline_.get());
+        cmd_list.drawFullscreen(*gpu_data.neighborhood_blend_first_pipeline_);
       } else {
-        cmd_list.drawFullscreen(gpu_data.neighborhood_blend_other_pipeline_.get());
+        cmd_list.drawFullscreen(*gpu_data.neighborhood_blend_other_pipeline_);
       }
       cmd_list.endRenderPass();
     }

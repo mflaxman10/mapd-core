@@ -59,17 +59,15 @@ void GLCommandExecutor::resetState(bool abort_on_exception) {
 //
 // Commands
 //
-void GLCommandExecutor::beginRenderPass(RenderPass* render_pass,
-                                        Framebuffer* framebuffer,
+void GLCommandExecutor::beginRenderPass(RenderPass& render_pass,
+                                        Framebuffer& framebuffer,
                                         bool clear_to_zero) {
-  CHECK(render_pass);
-  CHECK(framebuffer);
-  render_pass_ = static_cast<GLRenderPass*>(render_pass);
-  framebuffer_ = framebuffer;
+  render_pass_ = static_cast<GLRenderPass*>(&render_pass);
+  framebuffer_ = &framebuffer;
   subpass_index_ = 0;
 
   restore_framebuffer_ = gl_context_.getBoundFramebuffer();
-  gl_context_.bindFramebuffer(framebuffer);
+  gl_context_.bindFramebuffer(&framebuffer);
 
   auto& attachment_manager = framebuffer_->getAttachmentManager();
   restore_attachments_ = attachment_manager.getEnabledAttachments();
@@ -114,21 +112,21 @@ void GLCommandExecutor::setViewport(uint32_t x,
   gl_context_.setViewport(0, 0, width, height);
 }
 
-void GLCommandExecutor::drawFullScreenQuad(Pipeline* pipeline) {
+void GLCommandExecutor::drawFullScreenQuad(Pipeline& pipeline) {
   if (is_pipeline_bound_) {
     gl_context_.unbindPipeline();
   }
 
-  gl_context_.bindPipeline(*pipeline);
+  gl_context_.bindPipeline(pipeline);
   is_pipeline_bound_ = true;
 
   gl_context_.drawFullscreenQuad();
 }
 
-void GLCommandExecutor::setSamplerAttribute(Material* material,
+void GLCommandExecutor::setSamplerAttribute(Material& material,
                                             std::string_view attr_name,
-                                            Texture2d* texture) {
-  material->setSamplerAttribute(attr_name, *texture);
+                                            Texture2d& texture) {
+  material.setSamplerAttribute(attr_name, texture);
 }
 
 }  // namespace GL

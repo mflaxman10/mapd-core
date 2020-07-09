@@ -29,17 +29,17 @@ class CommandExecutor : boost::noncopyable {
   virtual void setRenderArea(uint32_t x, uint32_t y, uint32_t width, uint32_t height) = 0;
 
   // Commands
-  virtual void beginRenderPass(RenderPass* render_pass,
-                               Framebuffer* framebuffer,
+  virtual void beginRenderPass(RenderPass& render_pass,
+                               Framebuffer& framebuffer,
                                bool clear_to_zero) = 0;
   virtual void endRenderPass() = 0;
   virtual void nextSubpass() = 0;
 
   virtual void setViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height) = 0;
-  virtual void drawFullScreenQuad(Pipeline* pipeline) = 0;
-  virtual void setSamplerAttribute(Material* material,
+  virtual void drawFullScreenQuad(Pipeline& pipeline) = 0;
+  virtual void setSamplerAttribute(Material& material,
                                    std::string_view attr_name,
-                                   Texture2d* texture) = 0;
+                                   Texture2d& texture) = 0;
 };
 
 using CommandExecutorUqPtr = std::unique_ptr<CommandExecutor>;

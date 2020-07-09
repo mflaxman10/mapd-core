@@ -108,6 +108,10 @@ void VulkanTexture2d::initResource(const void* pixel_data) {
   // create sampler?
   //
 
+  // always create a sampler for now regardless of TextureSamplerState values
+  // we can choose not to use the sampler at descriptor-set-write time if this
+  // texture is used as a storage image
+  // @TODO(se) simplify TextureSamplerState and allow for explicit "no sampler"
   bool needs_sampler = true;
 
   if (needs_sampler) {

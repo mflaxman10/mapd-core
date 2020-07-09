@@ -296,13 +296,15 @@ void VulkanPipeline::create(VkRenderPass render_pass_handle,
   // create the pipeline
   //
 
-  VkPipelineVertexInputStateCreateInfo empty_vertex_input_state_ci = {};
-  empty_vertex_input_state_ci.sType =
-      VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-  empty_vertex_input_state_ci.vertexAttributeDescriptionCount = 0;
-  empty_vertex_input_state_ci.pVertexAttributeDescriptions = nullptr;
-  empty_vertex_input_state_ci.vertexBindingDescriptionCount = 0;
-  empty_vertex_input_state_ci.pVertexBindingDescriptions = nullptr;
+  // default vertex input state if no PrimitiveAssembly attached (for quad rendering)
+  constexpr static VkPipelineVertexInputStateCreateInfo empty_vertex_input_state_ci{
+      VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+      nullptr,
+      0,
+      0,
+      nullptr,
+      0,
+      nullptr};
 
   VkGraphicsPipelineCreateInfo pipeline_ci = {};
   pipeline_ci.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;

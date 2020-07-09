@@ -87,9 +87,8 @@ class Material {
       std::string_view uniform_buffer_name) const;
   const ShaderReflection::ItemInfo& getShaderStorageBufferAttrInfo(
       std::string_view shader_storage_buffer_name) const;
-  std::pair<int, int> getSamplerTextureUnitAndArraySize(
-      std::string_view sampler_name) const;
-  std::pair<int, int> getStorageImageImageUnitAndArraySize(
+  std::pair<int, int> getSamplerBindingAndArraySize(std::string_view sampler_name) const;
+  std::pair<int, int> getStorageImageBindingAndArraySize(
       std::string_view storage_image_name) const;
 };
 

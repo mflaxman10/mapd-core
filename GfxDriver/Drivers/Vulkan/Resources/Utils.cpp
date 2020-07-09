@@ -103,4 +103,18 @@ VkSampleCountFlagBits num_samples_to_vk_sample_flag_bits(uint32_t num_samples) {
   return VK_SAMPLE_COUNT_1_BIT;
 }
 
+VkShaderStageFlagBits shader_stage_to_vk_shader_stage_flag(ShaderStage shader_stage) {
+  switch (shader_stage) {
+    case ShaderStage::kVertex:
+      return VK_SHADER_STAGE_VERTEX_BIT;
+    case ShaderStage::kFragment:
+      return VK_SHADER_STAGE_FRAGMENT_BIT;
+    case ShaderStage::kGeometry:
+      return VK_SHADER_STAGE_GEOMETRY_BIT;
+    default:
+      CHECK(false) << "Unsupported Shader Stage!";
+  }
+  return VK_SHADER_STAGE_FLAG_BITS_MAX_ENUM;
+}
+
 }  // namespace gfx

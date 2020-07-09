@@ -4,6 +4,9 @@
 
 #include <vulkan/vulkan.h>
 
+#include <deque>
+#include <vector>
+
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 
 namespace gfx {
@@ -20,6 +23,10 @@ class VulkanMaterial : public Material {
   VulkanMaterial() = delete;
   ~VulkanMaterial();
 
+  //
+  // Material
+  //
+
   void setSamplerAttribute(std::string_view attr_name, const Texture2d& texture) final;
   void setSamplerAttribute(std::string_view attr_name,
                            const Texture2dArray& texture_array) final;
@@ -35,12 +42,21 @@ class VulkanMaterial : public Material {
   void bindShaderStorageBufferToBlock(std::string_view block_name,
                                       const ShaderStorageBuffer* ssbo) final;
 
+  //
+  // VulkanMaterial
+  //
+
   VkShaderModule getShaderModule(ShaderStage shader_stage) const;
   const char* getEntryPoint(ShaderStage shader_stage) const;
   VkDescriptorSetLayout getDescriptorSetLayout() const;
 
   const std::vector<VkWriteDescriptorSet>& getDescriptorSetWriters() const;
   void clearDescriptorSetWriters();
+
+  // @TODO(scb) better name? deliberately not making virtual with GL version
+  // no unbind equivalent needed
+  // call once to add descriptor writes for UBOs
+  void bindLocalUniformBuffers();
 
  private:
   VkDescriptorSetLayout descriptor_set_layout_;
@@ -50,20 +66,21 @@ class VulkanMaterial : public Material {
   std::unordered_map<ShaderStage, resource_ptr<VulkanShaderModule>> shader_stage_modules_;
 
   std::vector<VkWriteDescriptorSet> descriptor_set_writers_;
-  std::vector<VkDescriptorBufferInfo> descriptor_set_writer_buffer_infos_;
-  std::vector<VkDescriptorImageInfo> descriptor_set_writer_image_infos_;
+  std::deque<VkDescriptorBufferInfo> descriptor_set_writer_buffer_infos_;
+  std::deque<VkDescriptorImageInfo> descriptor_set_writer_image_infos_;
 
   void createShaderModules();
   void destroyShaderModules();
 
-  // Vulkan experiments
-  void initVulkanStuff();
-  void destroyVulkanStuff();
+  // layout, pool, and set
+  void createDescriptorResources();
+  void destroyDescriptorResources();
 
-  void addDescriptorSetWriteBuffer(const BufferWrapper* buffer, int binding);
-  void addDescriptorSetWriteImage(const Texture2d& image,
-                                  int binding,
-                                  bool as_storage_image);
+  void addDescriptorSetWriteForBuffer(const BufferWrapper* buffer, int binding);
+  void addDescriptorSetWriteForImage(VkImageView image_view,
+                                     VkSampler sampler,
+                                     uint32_t binding,
+                                     bool as_storage_image);
 };
 
 }  // namespace gfx

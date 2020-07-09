@@ -208,34 +208,28 @@ const ShaderReflection::ItemInfo& Material::getShaderStorageBufferAttrInfo(
                    std::string(shader_storage_buffer_name) + "'");
 }
 
-std::pair<int, int> Material::getSamplerTextureUnitAndArraySize(
+std::pair<int, int> Material::getSamplerBindingAndArraySize(
     std::string_view sampler_name) const {
-  int texture_unit{-1};
-  int array_size{-1};
   for (auto const& cache : caches_) {
     auto const& reflection = cache->getReflection();
     auto binding = reflection.getSamplerBinding(sampler_name);
     if (binding >= 0) {
-      texture_unit = binding;
-      array_size = reflection.getSamplerArraySize(sampler_name);
-      return {texture_unit, array_size};
+      auto array_size = reflection.getSamplerArraySize(sampler_name);
+      return {binding, array_size};
     }
   }
   THROW_RUNTIME_EX("Failed to find Sampler AttrInfo for '" + std::string(sampler_name) +
                    "'");
 }
 
-std::pair<int, int> Material::getStorageImageImageUnitAndArraySize(
+std::pair<int, int> Material::getStorageImageBindingAndArraySize(
     std::string_view storage_image_name) const {
-  int image_unit{-1};
-  int array_size{-1};
   for (auto const& cache : caches_) {
     auto const& reflection = cache->getReflection();
     auto binding = reflection.getStorageImageBinding(storage_image_name);
     if (binding >= 0) {
-      image_unit = binding;
-      array_size = reflection.getStorageImageArraySize(storage_image_name);
-      return {image_unit, array_size};
+      auto array_size = reflection.getStorageImageArraySize(storage_image_name);
+      return {binding, array_size};
     }
   }
   THROW_RUNTIME_EX("Failed to find StorageImage AttrInfo for '" +

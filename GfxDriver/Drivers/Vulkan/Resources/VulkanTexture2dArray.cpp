@@ -94,14 +94,14 @@ void VulkanTexture2dArray::initResource() {
   VkImageViewCreateInfo view_info = {};
   view_info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
   view_info.image = vk_image_;
-  view_info.viewType = VK_IMAGE_VIEW_TYPE_2D;
+  view_info.viewType = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
   view_info.format = pixel_format_to_vk_format(pixel_format_);
   view_info.subresourceRange.aspectMask =
       pixel_format_to_vk_image_aspect_flags(pixel_format_);
   view_info.subresourceRange.baseMipLevel = 0;
   view_info.subresourceRange.levelCount = 1;  // @TODO mip support
   view_info.subresourceRange.baseArrayLayer = 0;
-  view_info.subresourceRange.layerCount = 1;
+  view_info.subresourceRange.layerCount = depth_;
 
   result = vkCreateImageView(vk_device.getHandle(), &view_info, nullptr, &vk_image_view_);
   CHECK_VKRESULT(result, "creating image view");
@@ -110,6 +110,10 @@ void VulkanTexture2dArray::initResource() {
   // create sampler?
   //
 
+  // always create a sampler for now regardless of TextureSamplerState values
+  // we can choose not to use the sampler at descriptor-set-write time if this
+  // texture is used as a storage image
+  // @TODO(se) simplify TextureSamplerState and allow for explicit "no sampler"
   bool needs_sampler = true;
 
   if (needs_sampler) {

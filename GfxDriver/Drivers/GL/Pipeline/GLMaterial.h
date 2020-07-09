@@ -17,6 +17,10 @@ class GLMaterial : public Material {
   GLMaterial() = delete;
   ~GLMaterial();
 
+  //
+  // Material
+  //
+
   void setSamplerAttribute(std::string_view attr_name, const Texture2d& texture) final;
   void setSamplerAttribute(std::string_view attr_name,
                            const Texture2dArray& texture_array) final;
@@ -32,10 +36,14 @@ class GLMaterial : public Material {
   void bindShaderStorageBufferToBlock(std::string_view block_name,
                                       const ShaderStorageBuffer* ssbo) final;
 
-  // GL specific
+  //
+  // GLMaterial
+  //
+
   const GLShaderProgram* getMaterialShaderProgram() const {
     return shader_program_.get();
   }
+
   void bindLocalUniformBuffers() const;
   void unbindLocalUniformBuffers() const;
 

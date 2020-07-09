@@ -3,6 +3,7 @@
 #include <vulkan/vulkan.h>
 
 #include "GfxDriver/Resources/Enums.h"
+#include "GfxDriver/ShaderCompiler/Types.h"
 
 namespace gfx {
 
@@ -16,5 +17,7 @@ VkSamplerAddressMode sampler_wrap_mode_to_vk_sampler_address_mode(
     SamplerWrapMode sampler_wrap_mode);
 
 VkSampleCountFlagBits num_samples_to_vk_sample_flag_bits(uint32_t num_samples);
+
+VkShaderStageFlagBits shader_stage_to_vk_shader_stage_flag(ShaderStage shader_stage);
 
 }  // namespace gfx

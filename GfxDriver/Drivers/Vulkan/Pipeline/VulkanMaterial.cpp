@@ -1,8 +1,10 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 
+#include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanShaderModule.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2dArray.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/Resources/Buffer.h"
@@ -19,7 +21,7 @@ VulkanMaterial::VulkanMaterial(const DeviceContext& device_ctx,
     , descriptor_pool_{VK_NULL_HANDLE}
     , descriptor_set_{VK_NULL_HANDLE} {
   createShaderModules();
-  initVulkanStuff();
+  createDescriptorResources();
 }
 
 VulkanMaterial::VulkanMaterial(const DeviceContext& device_ctx,
@@ -29,11 +31,12 @@ VulkanMaterial::VulkanMaterial(const DeviceContext& device_ctx,
     , descriptor_pool_{VK_NULL_HANDLE}
     , descriptor_set_{VK_NULL_HANDLE} {
   createShaderModules();
-  initVulkanStuff();
+  createDescriptorResources();
 }
 
 VulkanMaterial::~VulkanMaterial() {
-  destroyVulkanStuff();
+  clearDescriptorSetWriters();
+  destroyDescriptorResources();
   destroyShaderModules();
 }
 
@@ -63,27 +66,7 @@ void VulkanMaterial::destroyShaderModules() {
   shader_stage_modules_.clear();
 }
 
-namespace {
-
-VkShaderStageFlagBits shader_stage_to_vk_shader_stage_flag(ShaderStage shader_stage) {
-  switch (shader_stage) {
-    case ShaderStage::kVertex:
-      return VK_SHADER_STAGE_VERTEX_BIT;
-    case ShaderStage::kFragment:
-      return VK_SHADER_STAGE_FRAGMENT_BIT;
-    case ShaderStage::kGeometry:
-      return VK_SHADER_STAGE_GEOMETRY_BIT;
-    case ShaderStage::kTessControl:
-    case ShaderStage::kTessEval:
-    case ShaderStage::kCompute:
-      CHECK(false) << "Unsupported Shader Stage!";
-  }
-  return VK_SHADER_STAGE_FLAG_BITS_MAX_ENUM;
-}
-
-}  // namespace
-
-void VulkanMaterial::initVulkanStuff() {
+void VulkanMaterial::createDescriptorResources() {
   const VulkanDeviceContext& vk_device =
       static_cast<const VulkanDeviceContext&>(getDeviceContext());
 
@@ -192,7 +175,7 @@ void VulkanMaterial::initVulkanStuff() {
   CHECK_VKRESULT(result, "creating descriptor set");
 }
 
-void VulkanMaterial::destroyVulkanStuff() {
+void VulkanMaterial::destroyDescriptorResources() {
   const VulkanDeviceContext& vk_device =
       static_cast<const VulkanDeviceContext&>(getDeviceContext());
 
@@ -214,61 +197,88 @@ void VulkanMaterial::destroyVulkanStuff() {
 
 void VulkanMaterial::setSamplerAttribute(std::string_view attr_name,
                                          const Texture2d& texture) {
-  auto const [texture_unit, array_size] = getSamplerTextureUnitAndArraySize(attr_name);
+  auto const [binding, array_size] = getSamplerBindingAndArraySize(attr_name);
+  CHECK_GE(binding, 0);
   CHECK_EQ(array_size, 1);
-  addDescriptorSetWriteImage(texture, texture_unit, false);
-  // not convinced
-  // binding and texture_unit are NOT the same thing
+  auto vulkan_texture = static_cast<const VulkanTexture2d&>(texture);
+  addDescriptorSetWriteForImage(
+      vulkan_texture.getImageView(), vulkan_texture.getSampler(), binding, false);
 }
 
 void VulkanMaterial::setSamplerAttribute(std::string_view attr_name,
                                          const Texture2dArray& texture_array) {
-  auto const [first_texture_unit, array_size] =
-      getSamplerTextureUnitAndArraySize(attr_name);
+  auto const [binding, array_size] = getSamplerBindingAndArraySize(attr_name);
+  CHECK_GE(binding, 0);
   CHECK_EQ(array_size, 1);
-  // incomplete
+  auto vulkan_texture_array = static_cast<const VulkanTexture2dArray&>(texture_array);
+  addDescriptorSetWriteForImage(vulkan_texture_array.getImageView(),
+                                vulkan_texture_array.getSampler(),
+                                binding,
+                                false);
 }
 
 void VulkanMaterial::setSamplerArrayAttribute(
     std::string_view attr_name,
     const std::vector<resource_ptr<Texture2dArray>>& texture_arrays) {
-  auto const [first_texture_unit, array_size] =
-      getSamplerTextureUnitAndArraySize(attr_name);
+  auto const [first_binding, array_size] = getSamplerBindingAndArraySize(attr_name);
+  CHECK_GE(first_binding, 0);
   CHECK_EQ(array_size, static_cast<int>(texture_arrays.size()));
-  // incomplete
+  uint32_t array_index{0};
+  for (auto const& texture_array : texture_arrays) {
+    auto vulkan_texture_array = static_cast<const VulkanTexture2dArray&>(*texture_array);
+    addDescriptorSetWriteForImage(vulkan_texture_array.getImageView(),
+                                  vulkan_texture_array.getSampler(),
+                                  first_binding + array_index,
+                                  false);
+    array_index++;
+  }
 }
 
 void VulkanMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
                                                 const Texture2d& texture) {
-  auto const [image_unit, array_size] = getStorageImageImageUnitAndArraySize(attr_name);
+  auto const [binding, array_size] = getStorageImageBindingAndArraySize(attr_name);
+  CHECK_GE(binding, 0);
   CHECK_EQ(array_size, 1);
-  addDescriptorSetWriteImage(texture, image_unit, true);
-  // binding and image_unit are NOT the same thing
+  auto vulkan_texture = static_cast<const VulkanTexture2d&>(texture);
+  addDescriptorSetWriteForImage(
+      vulkan_texture.getImageView(), vulkan_texture.getSampler(), binding, true);
 }
 
 void VulkanMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
                                                 const Texture2dArray& texture_array) {
-  auto const [first_image_unit, array_size] =
-      getStorageImageImageUnitAndArraySize(attr_name);
+  auto const [binding, array_size] = getStorageImageBindingAndArraySize(attr_name);
+  CHECK_GE(binding, 0);
   CHECK_EQ(array_size, 1);
-  // incomplete
+  auto vulkan_texture_array = static_cast<const VulkanTexture2dArray&>(texture_array);
+  addDescriptorSetWriteForImage(vulkan_texture_array.getImageView(),
+                                vulkan_texture_array.getSampler(),
+                                binding,
+                                true);
 }
 
 void VulkanMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
                                                 const std::vector<Texture2d*>& textures) {
-  auto const [first_image_unit, array_size] =
-      getStorageImageImageUnitAndArraySize(attr_name);
+  auto const [first_binding, array_size] = getStorageImageBindingAndArraySize(attr_name);
+  CHECK_GE(first_binding, 0);
   CHECK_EQ(array_size, static_cast<int>(textures.size()));
-  // incomplete
+  uint32_t array_index{0};
+  for (auto const* texture : textures) {
+    auto vulkan_texture = static_cast<const VulkanTexture2d&>(*texture);
+    addDescriptorSetWriteForImage(vulkan_texture.getImageView(),
+                                  vulkan_texture.getSampler(),
+                                  first_binding + array_index,
+                                  true);
+    array_index++;
+  }
 }
 
 void VulkanMaterial::bindShaderStorageBufferToBlock(std::string_view block_name,
                                                     const ShaderStorageBuffer* ssbo) {
   for (auto const& cache : caches_) {
     auto const& reflection = cache->getReflection();
-    auto buffer_binding = reflection.getShaderStorageBufferBinding(block_name);
-    if (buffer_binding >= 0) {
-      addDescriptorSetWriteBuffer(ssbo, buffer_binding);
+    auto binding = reflection.getShaderStorageBufferBinding(block_name);
+    if (binding >= 0) {
+      addDescriptorSetWriteForBuffer(ssbo, binding);
       return;
     }
   }
@@ -306,8 +316,16 @@ void VulkanMaterial::clearDescriptorSetWriters() {
   descriptor_set_writer_image_infos_.clear();
 }
 
-void VulkanMaterial::addDescriptorSetWriteBuffer(const BufferWrapper* buffer,
-                                                 int binding) {
+void VulkanMaterial::bindLocalUniformBuffers() {
+  for (auto const& binding_and_ubo : local_uniform_buffers_) {
+    auto const& binding = binding_and_ubo.first;
+    auto const& ubo = binding_and_ubo.second;
+    addDescriptorSetWriteForBuffer(ubo.get(), binding);
+  }
+}
+
+void VulkanMaterial::addDescriptorSetWriteForBuffer(const BufferWrapper* buffer,
+                                                    int binding) {
   VkDescriptorBufferInfo buffer_info = {};
   buffer_info.buffer = reinterpret_cast<VkBuffer>(buffer->getResourceHandle());
   buffer_info.offset = 0;
@@ -319,7 +337,7 @@ void VulkanMaterial::addDescriptorSetWriteBuffer(const BufferWrapper* buffer,
   writer.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
   writer.dstSet = descriptor_set_;
   writer.dstBinding = binding;
-  writer.dstArrayElement = 0;
+  writer.dstArrayElement = 0;  // always zero because we only have one set
   switch (buffer->getType()) {
     case BufferType::kShaderStorageBuffer:
       writer.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
@@ -330,7 +348,7 @@ void VulkanMaterial::addDescriptorSetWriteBuffer(const BufferWrapper* buffer,
     default:
       CHECK(false) << "Unsupported Buffer Type";
   }
-  writer.descriptorCount = 1;
+  writer.descriptorCount = 1;  // one write per buffer_info
   writer.pBufferInfo = &descriptor_set_writer_buffer_infos_.back();
   writer.pImageInfo = nullptr;
   writer.pTexelBufferView = nullptr;
@@ -338,15 +356,16 @@ void VulkanMaterial::addDescriptorSetWriteBuffer(const BufferWrapper* buffer,
   descriptor_set_writers_.push_back(writer);
 }
 
-void VulkanMaterial::addDescriptorSetWriteImage(const Texture2d& image,
-                                                int binding,
-                                                bool as_storage_image) {
-  auto vk_image = static_cast<const VulkanTexture2d&>(image);
-
+void VulkanMaterial::addDescriptorSetWriteForImage(VkImageView image_view,
+                                                   VkSampler sampler,
+                                                   uint32_t binding,
+                                                   bool as_storage_image) {
   VkDescriptorImageInfo image_info = {};
-  image_info.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;  // ?
-  image_info.imageView = vk_image.getImageView();
-  image_info.sampler = vk_image.getSampler();
+  image_info.imageLayout =
+      VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;  // assume all images have been
+                                                 // transitioned to this?
+  image_info.imageView = image_view;
+  image_info.sampler = as_storage_image ? VK_NULL_HANDLE : sampler;
 
   descriptor_set_writer_image_infos_.push_back(image_info);
 
@@ -354,10 +373,10 @@ void VulkanMaterial::addDescriptorSetWriteImage(const Texture2d& image,
   writer.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
   writer.dstSet = descriptor_set_;
   writer.dstBinding = binding;
-  writer.dstArrayElement = 0;
+  writer.dstArrayElement = 0;  // always zero because we only have one set
   writer.descriptorType = as_storage_image ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE
                                            : VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-  writer.descriptorCount = 1;
+  writer.descriptorCount = 1;  // one write per image_info
   writer.pBufferInfo = nullptr;
   writer.pImageInfo = &descriptor_set_writer_image_infos_.back();
   writer.pTexelBufferView = nullptr;

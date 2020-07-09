@@ -41,7 +41,7 @@ void GLMaterial::destroyShaderProgram() {
 void GLMaterial::setSamplerAttribute(std::string_view attr_name,
                                      const Texture2d& texture) {
   int texture_unit, array_size;
-  std::tie(texture_unit, array_size) = getSamplerTextureUnitAndArraySize(attr_name);
+  std::tie(texture_unit, array_size) = getSamplerBindingAndArraySize(attr_name);
   CHECK_EQ(array_size, 1);
   const gl::GLuint id = texture.getResourceHandle();
   CHECK_GL_ERROR(gl::glBindTextures(texture_unit, 1, &id));
@@ -50,7 +50,7 @@ void GLMaterial::setSamplerAttribute(std::string_view attr_name,
 void GLMaterial::setSamplerAttribute(std::string_view attr_name,
                                      const Texture2dArray& texture_array) {
   int first_texture_unit, array_size;
-  std::tie(first_texture_unit, array_size) = getSamplerTextureUnitAndArraySize(attr_name);
+  std::tie(first_texture_unit, array_size) = getSamplerBindingAndArraySize(attr_name);
   CHECK_EQ(array_size, 1);
   const gl::GLuint id = texture_array.getResourceHandle();
   CHECK_GL_ERROR(gl::glBindTextures(first_texture_unit, 1, &id));
@@ -60,7 +60,7 @@ void GLMaterial::setSamplerArrayAttribute(
     std::string_view attr_name,
     const std::vector<resource_ptr<Texture2dArray>>& texture_arrays) {
   int first_texture_unit, array_size;
-  std::tie(first_texture_unit, array_size) = getSamplerTextureUnitAndArraySize(attr_name);
+  std::tie(first_texture_unit, array_size) = getSamplerBindingAndArraySize(attr_name);
   CHECK_EQ(array_size, static_cast<int>(texture_arrays.size()));
   std::vector<gl::GLuint> ids;
   for (auto const& texture_array : texture_arrays) {
@@ -72,7 +72,7 @@ void GLMaterial::setSamplerArrayAttribute(
 void GLMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
                                             const Texture2d& texture) {
   int image_unit, array_size;
-  std::tie(image_unit, array_size) = getStorageImageImageUnitAndArraySize(attr_name);
+  std::tie(image_unit, array_size) = getStorageImageBindingAndArraySize(attr_name);
   CHECK_EQ(array_size, 1);
   const gl::GLuint id = texture.getResourceHandle();
   CHECK_GL_ERROR(gl::glBindImageTextures(image_unit, 1, &id));
@@ -81,8 +81,7 @@ void GLMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
 void GLMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
                                             const Texture2dArray& texture_array) {
   int first_image_unit, array_size;
-  std::tie(first_image_unit, array_size) =
-      getStorageImageImageUnitAndArraySize(attr_name);
+  std::tie(first_image_unit, array_size) = getStorageImageBindingAndArraySize(attr_name);
   CHECK_EQ(array_size, 1);
   const gl::GLuint id = texture_array.getResourceHandle();
   CHECK_GL_ERROR(gl::glBindImageTextures(first_image_unit, 1, &id));
@@ -91,8 +90,7 @@ void GLMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
 void GLMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
                                             const std::vector<Texture2d*>& textures) {
   int first_image_unit, array_size;
-  std::tie(first_image_unit, array_size) =
-      getStorageImageImageUnitAndArraySize(attr_name);
+  std::tie(first_image_unit, array_size) = getStorageImageBindingAndArraySize(attr_name);
   CHECK_EQ(array_size, static_cast<int>(textures.size()));
   std::vector<gl::GLuint> ids;
   for (auto const& texture : textures) {

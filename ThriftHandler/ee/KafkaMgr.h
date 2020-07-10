@@ -29,7 +29,7 @@ static constexpr int32_t MSG_IMPORT_TABLE{7};
 static constexpr int32_t MSG_CREATE_DASHBOARD{8};
 static constexpr int32_t MSG_REPLACE_DASHBOARD{9};
 static constexpr int32_t MSG_DELETE_DASHBOARD{10};
-static constexpr int32_t MSG_SHARE_DASHBOARD{11};
+static constexpr int32_t MSG_SHARE_DASHBOARDS{11};
 static constexpr int32_t MSG_UNSHARE_DASHBOARD{12};
 static constexpr int32_t MSG_SET_LICENSE_KEY{13};
 
@@ -61,6 +61,7 @@ static constexpr int32_t MSG_SET_LICENSE_KEY{13};
 #define K_DASHBOARD_PERMISSIONS "DASHBOARD_PERMISSIONS"
 #define K_GRANT_ROLE "GRANT_ROLE"
 #define K_LICENSE_KEY "LICENSE_KEY"
+#define K_DASHBOARD_IDS "DASHBOARD_IDS"
 
 class KafkaMgr {
  public:
@@ -88,7 +89,7 @@ class KafkaMgr {
   void create_dashboard(const rapidjson::Document& document);
   void replace_dashboard(const rapidjson::Document& document);
   void delete_dashboard(const rapidjson::Document& document);
-  void share_dashboard(const rapidjson::Document& document);
+  void shareDashboards(const rapidjson::Document& document);
   void unshare_dashboard(const rapidjson::Document& document);
   void set_license_key(const rapidjson::Document& document);
 

@@ -80,6 +80,21 @@ void addBoolean(rapidjson::Document& d, const std::string& name, const bool valu
   d.AddMember(nameV, valueV, d.GetAllocator());
 }
 
+void addIntVector(rapidjson::Document& d,
+                  const std::string& name,
+                  const std::vector<int>& values) {
+  rapidjson::Value valueV(rapidjson::kArrayType);
+  rapidjson::Document::AllocatorType& allocator = d.GetAllocator();
+  for (const auto& value : values) {
+    rapidjson::Value temp;
+    temp.SetInt(value);
+    valueV.PushBack(temp, allocator);
+  }
+  rapidjson::Value nameV;
+  nameV.SetString(name.c_str(), allocator);
+  d.AddMember(nameV, valueV, allocator);
+}
+
 void addStringVector(rapidjson::Document& d,
                      const std::string& name,
                      const std::vector<std::string>& values) {
@@ -878,34 +893,39 @@ void HAHandler::delete_dashboard(const TSessionId& session, const int32_t dashbo
     throw ex;
   }
 }
+
+void HAHandler::share_dashboards(const TSessionId& session,
+                                 const std::vector<int32_t>& dashboard_ids,
+                                 const std::vector<std::string>& groups,
+                                 const TDashboardPermissions& permissions) {
+  const auto uuid_str = getUUID();
+  auto d = getDocument(MSG_SHARE_DASHBOARDS, uuid_str, session);
+
+  addIntVector(d, K_DASHBOARD_IDS, dashboard_ids);
+  addStringVector(d, K_GROUPS, groups);
+  addPermissions(d, K_DASHBOARD_PERMISSIONS, permissions);
+  const auto kafka_message = serializeJson(d);
+
+  if (kafka_->send_message_confirm_local_receipt(uuid_str, kafka_message)) {
+    db_handler_->share_dashboards(session, dashboard_ids, groups, permissions);
+  } else {
+    TOmniSciException ex;
+    ex.error_msg = std::string(
+                       "HA mode: failed to "
+                       "share_dashboards on consumer ") +
+                   std::string(K_DASHBOARD_IDS) + std::string(" ") +
+                   join(dashboard_ids, ", ");
+    throw ex;
+  }
+}
+
 void HAHandler::share_dashboard(const TSessionId& session,
                                 const int32_t dashboard_id,
                                 const std::vector<std::string>& groups,
                                 const std::vector<std::string>& objects,
                                 const TDashboardPermissions& permissions,
                                 const bool grant_role) {
-  const auto uuid_str = getUUID();
-  auto d = getDocument(MSG_SHARE_DASHBOARD, uuid_str, session);
-
-  addInt(d, K_DASHBOARD_ID, dashboard_id);
-  addStringVector(d, K_GROUPS, groups);
-  addStringVector(d, K_OBJECTS, objects);
-  addPermissions(d, K_DASHBOARD_PERMISSIONS, permissions);
-  addBoolean(d, K_GRANT_ROLE, grant_role);
-  const auto kafka_message = serializeJson(d);
-
-  if (kafka_->send_message_confirm_local_receipt(uuid_str, kafka_message)) {
-    db_handler_->share_dashboard(
-        session, dashboard_id, groups, objects, permissions, grant_role);
-  } else {
-    TOmniSciException ex;
-    ex.error_msg = std::string(
-                       "HA mode: failed to "
-                       "share_dashboard on consumer ") +
-                   std::string(K_DASHBOARD_ID) + std::string(" ") +
-                   std::to_string(dashboard_id);
-    throw ex;
-  }
+  share_dashboards(session, {dashboard_id}, groups, permissions);
 }
 void HAHandler::unshare_dashboard(const TSessionId& session,
                                   const int32_t dashboard_id,

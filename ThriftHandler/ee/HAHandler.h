@@ -156,6 +156,10 @@ class HAHandler : public OmniSciIf {
                          const std::string& image_hash,
                          const std::string& dashboard_metadata) override;
   void delete_dashboard(const TSessionId& session, const int32_t dashboard_id) override;
+  void share_dashboards(const TSessionId& session,
+                        const std::vector<int32_t>& dashboard_ids,
+                        const std::vector<std::string>& groups,
+                        const TDashboardPermissions& permissions) override;
   void share_dashboard(const TSessionId& session,
                        const int32_t dashboard_id,
                        const std::vector<std::string>& groups,

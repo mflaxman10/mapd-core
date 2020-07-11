@@ -875,20 +875,27 @@ void HAHandler::replace_dashboard(const TSessionId& session,
   }
 }
 void HAHandler::delete_dashboard(const TSessionId& session, const int32_t dashboard_id) {
-  const auto uuid_str = getUUID();
-  auto d = getDocument(MSG_DELETE_DASHBOARD, uuid_str, session);
+  delete_dashboards(session, {dashboard_id});
+}
 
-  addInt(d, K_DASHBOARD_ID, dashboard_id);
+void HAHandler::delete_dashboards(const TSessionId& session,
+                                  const std::vector<int32_t>& dashboard_ids) {
+  const auto uuid_str = getUUID();
+  auto d = getDocument(MSG_DELETE_DASHBOARDS, uuid_str, session);
+
+  addIntVector(d, K_DASHBOARD_IDS, dashboard_ids);
   const auto kafka_message = serializeJson(d);
 
   if (kafka_->send_message_confirm_local_receipt(uuid_str, kafka_message)) {
-    db_handler_->delete_dashboard(session, dashboard_id);
+    db_handler_->delete_dashboards(session, dashboard_ids);
 
   } else {
     TOmniSciException ex;
-    ex.error_msg = std::string("HA mode: failed to delete dashboard on consumer ") +
-                   std::string(K_DASHBOARD_ID) + std::string(" ") +
-                   std::to_string(dashboard_id);
+    ex.error_msg = std::string("HA mode: failed to delete dashboards on consumer ") +
+                   std::string(K_DASHBOARD_IDS);
+    for (auto& id : dashboard_ids) {
+      ex.error_msg += std::string(" ") + std::to_string(id);
+    }
     LOG(ERROR) << ex.error_msg;
     throw ex;
   }

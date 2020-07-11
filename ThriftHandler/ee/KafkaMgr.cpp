@@ -663,8 +663,8 @@ void KafkaMgr::process_message(const rapidjson::Document& document) {
     case MSG_REPLACE_DASHBOARD:
       replace_dashboard(document);
       return;
-    case MSG_DELETE_DASHBOARD:
-      delete_dashboard(document);
+    case MSG_DELETE_DASHBOARDS:
+      deleteDashboards(document);
       return;
     case MSG_UNSHARE_DASHBOARD:
       unshare_dashboard(document);
@@ -718,13 +718,17 @@ void KafkaMgr::replace_dashboard(const rapidjson::Document& document) {
   }
 }
 
-void KafkaMgr::delete_dashboard(const rapidjson::Document& document) {
+void KafkaMgr::deleteDashboards(const rapidjson::Document& document) {
   TSessionId session;
   try {
     mapd_handler_->internal_connect(
         session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
 
-    mapd_handler_->delete_dashboard(session, document[K_DASHBOARD_ID].GetInt());
+    std::vector<int> ids;
+    for (const auto& id : document[K_DASHBOARD_IDS].GetArray()) {
+      ids.emplace_back(id.GetInt());
+    }
+    mapd_handler_->delete_dashboards(session, ids);
 
     mapd_handler_->disconnect(session);
   } catch (TOmniSciException& e) {

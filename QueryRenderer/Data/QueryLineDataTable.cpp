@@ -174,7 +174,7 @@ void BaseQueryLineDataTable::_initGpuResourcesFromBuffers(
             rtn.first->second.vbo = line_vbo;
           }
 
-          auto line_ssbo = tmpDataPtrs->perRowData.lock();
+          auto line_ssbo = tmpDataPtrs->per_row_data.lock();
           if (line_ssbo) {
             rtn.first->second.ssbo = line_ssbo;
           }

@@ -476,22 +476,22 @@ void BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(
             rtn.first->second.vbo = poly_vbo;
           }
 
-          auto line_indirect_draw_vbo = tmpDataPtrs->lineDrawStruct.lock();
+          auto line_indirect_draw_vbo = tmpDataPtrs->line_draw_struct.lock();
           if (line_indirect_draw_vbo) {
             rtn.first->second.ivbo_lines = line_indirect_draw_vbo;
           }
 
-          auto poly_indirect_draw_vbo = tmpDataPtrs->polyDrawStruct.lock();
+          auto poly_indirect_draw_vbo = tmpDataPtrs->poly_draw_struct.lock();
           if (poly_indirect_draw_vbo) {
             rtn.first->second.ivbo_polys = poly_indirect_draw_vbo;
           }
 
-          auto bounds_draw_indirect_vbo = tmpDataPtrs->boundsDrawStruct.lock();
+          auto bounds_draw_indirect_vbo = tmpDataPtrs->bounds_draw_struct.lock();
           if (bounds_draw_indirect_vbo) {
             rtn.first->second.ivbo_bounds = bounds_draw_indirect_vbo;
           }
 
-          auto poly_ssbo = tmpDataPtrs->perRowData.lock();
+          auto poly_ssbo = tmpDataPtrs->per_row_data.lock();
           if (poly_ssbo) {
             rtn.first->second.ssbo = poly_ssbo;
           }

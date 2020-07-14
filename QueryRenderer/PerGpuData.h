@@ -22,32 +22,32 @@ namespace QueryRenderer {
 
 struct PolyBufferPtrs {
   QueryVertexBufferShPtr verts;
-  QueryIndirectVboShPtr lineDrawStruct;
-  QueryIndirectVboShPtr polyDrawStruct;
-  QueryIndirectVboShPtr boundsDrawStruct;
-  QueryShaderStorageBufferShPtr perRowData;
+  QueryIndirectVboShPtr line_draw_struct;
+  QueryIndirectVboShPtr poly_draw_struct;
+  QueryIndirectVboShPtr bounds_draw_struct;
+  QueryShaderStorageBufferShPtr per_row_data;
 };
 
 struct LineBufferPtrs {
   QueryVertexBufferShPtr verts;
   QueryIndexBufferShPtr indices;
-  QueryShaderStorageBufferShPtr perRowData;
+  QueryShaderStorageBufferShPtr per_row_data;
   QueryIndirectVboShPtr indirectVertexStruct;
   QueryIndirectIboShPtr indirectIndexStruct;
 };
 
 struct TmpPolyBufferWkPtrs {
   std::weak_ptr<QueryVertexBuffer> verts;
-  std::weak_ptr<QueryIndirectVbo> lineDrawStruct;
-  std::weak_ptr<QueryIndirectVbo> polyDrawStruct;
-  std::weak_ptr<QueryIndirectVbo> boundsDrawStruct;
-  std::weak_ptr<QueryShaderStorageBuffer> perRowData;
+  std::weak_ptr<QueryIndirectVbo> line_draw_struct;
+  std::weak_ptr<QueryIndirectVbo> poly_draw_struct;
+  std::weak_ptr<QueryIndirectVbo> bounds_draw_struct;
+  std::weak_ptr<QueryShaderStorageBuffer> per_row_data;
 };
 
 struct TmpLineBufferWkPtrs {
   std::weak_ptr<QueryVertexBuffer> verts;
   std::weak_ptr<QueryIndexBuffer> indices;
-  std::weak_ptr<QueryShaderStorageBuffer> perRowData;
+  std::weak_ptr<QueryShaderStorageBuffer> per_row_data;
   std::weak_ptr<QueryIndirectVbo> indirectVertexStruct;
   std::weak_ptr<QueryIndirectIbo> indirectIndexStruct;
 };

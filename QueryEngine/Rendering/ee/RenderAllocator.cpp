@@ -21,7 +21,7 @@
 
 #ifdef HAVE_RENDERING
 #include "CudaMgr/CudaMgr.h"
-#include "QueryRenderer/Interop/CudaHandle.h"
+#include "QueryRenderer/Interop/InteropBufferHandle.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/QueryRenderManager.h"
 #endif  // HAVE_RENDERING
@@ -122,8 +122,8 @@ RenderAllocatorMap::RenderAllocatorMap(
   int numDevices = static_cast<int>(render_manager_->getNumGpus());
   for (int i = 0; i < numDevices; ++i) {
     auto cudaHandle = render_manager_->getCudaHandle(i);
-    render_allocator_map_.emplace_back(reinterpret_cast<int8_t*>(cudaHandle.handle),
-                                       cudaHandle.numBytes,
+    render_allocator_map_.emplace_back(cudaHandle.handle,
+                                       cudaHandle.mapped_byte_size,
                                        i,
                                        block_size_x,
                                        grid_size_x,

@@ -22,7 +22,7 @@ class RenderSessionMgr;
 class PolyMgr;
 class LineMgr;
 class GlobalRenderContext;
-struct CudaHandle;
+struct InteropBufferHandle;
 
 class QueryRenderManager {
  public:
@@ -68,7 +68,7 @@ class QueryRenderManager {
   //
   // Cuda interop
   //
-  CudaHandle getCudaHandle(size_t gpu_index);
+  InteropBufferHandle getCudaHandle(size_t gpu_index);
   void setCudaHandleUsedBytes(size_t gpu_index,
                               size_t num_used_bytes,
                               const QueryDataLayoutShPtr& vert_layout);

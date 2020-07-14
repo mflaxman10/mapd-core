@@ -70,7 +70,7 @@ CudaMappedBuffers::~CudaMappedBuffers() {
     bool deviceactive = false;
     CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[item.first]), item.first);
     for (auto& bufitem : item.second) {
-      if (bufitem.second.mapped) {
+      if (bufitem.first && bufitem.second.handle) {
         if (!deviceactive) {
           auto buffer_wrapper = bufitem.first->getBufferWrapper();
           auto const& device_context = buffer_wrapper->getDeviceContext();
@@ -158,12 +158,13 @@ CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(
               bufinItr = insert.first;
             }
 
-            bufferInputs.modify(bufinItr,
-                                BufferInfo::AddNewBufferData(gpuIdx,
-                                                             thrustDataPtr,
-                                                             bitr->second.numBytes,
-                                                             layout_buffer,
-                                                             invalidKey));
+            bufferInputs.modify(
+                bufinItr,
+                BufferInfo::AddNewBufferData(gpuIdx,
+                                             thrustDataPtr,
+                                             bitr->second.mapped_byte_size,
+                                             layout_buffer,
+                                             invalidKey));
           }
 #else
             CHECK(false) << "Vega operator buffer evaluation requires CUDA";

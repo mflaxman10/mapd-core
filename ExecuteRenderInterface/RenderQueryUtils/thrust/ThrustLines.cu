@@ -578,17 +578,17 @@ void LineDataConverter::ConvertStage2(
     const std::vector<uint32_t> per_row_data_buffer_col_offsets,
     const std::vector<::gfx::BufferAttrType> per_row_data_buffer_col_types,
     uint32_t per_row_data_buffer_stride,
-    const ::QueryRenderer::LineCudaHandles& cuda_handles) {
+    const ::QueryRenderer::LineInteropBufferHandles& cuda_handles) {
   //
   // GET RAW BUFFER POINTERS FROM CUDA HANDLES
   //
 
-  ::thrust::device_ptr<double> pd_vertex_data =
-      ::thrust::device_pointer_cast(reinterpret_cast<double*>(cuda_handles.verts.handle));
+  ::thrust::device_ptr<double> pd_vertex_data = ::thrust::device_pointer_cast(
+      reinterpret_cast<double*>(cuda_handles.vbo_handle.handle));
   ::thrust::device_ptr<uint32_t> pd_line_draw_data = ::thrust::device_pointer_cast(
-      reinterpret_cast<uint32_t*>(cuda_handles.lineDrawStruct.handle));
+      reinterpret_cast<uint32_t*>(cuda_handles.line_indirect_vbo_handle.handle));
   ::thrust::device_ptr<int8_t> pd_per_row_data = ::thrust::device_pointer_cast(
-      reinterpret_cast<int8_t*>(cuda_handles.perRowData.handle));
+      reinterpret_cast<int8_t*>(cuda_handles.ssbo_handle.handle));
 
   //
   // SELECT TRANSFORM FUNCTION

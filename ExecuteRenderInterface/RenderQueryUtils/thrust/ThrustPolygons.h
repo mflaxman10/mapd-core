@@ -22,7 +22,7 @@
 #include "DataMgr/Allocators/thrust/TypedThrustAllocator.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustTransform.h"
 #include "GfxDriver/Drivers/GL/Resources/Enums.h"
-#include "QueryRenderer/Interop/CudaHandle.h"
+#include "QueryRenderer/Interop/InteropBufferHandle.h"
 #include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"
 #include "Shared/sqltypes.h"
 
@@ -92,7 +92,7 @@ class PolygonDataConverter {
       const std::vector<uint32_t> per_row_data_buffer_col_offsets,
       const std::vector<::gfx::BufferAttrType> per_row_data_buffer_col_types,
       uint32_t per_row_data_buffer_stride,
-      const ::QueryRenderer::PolyCudaHandles& cuda_handles,
+      const ::QueryRenderer::PolyInteropBufferHandles& cuda_handles,
       std::vector<uint32_t>& active_render_groups,
       std::vector<uint32_t>& num_rows_per_active_render_group,
       std::vector<uint32_t>& num_polys_per_active_render_group,

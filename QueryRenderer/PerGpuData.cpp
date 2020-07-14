@@ -176,16 +176,16 @@ void RootPerGpuData::releaseLineAndPolyBuffers() {
   for (auto& entry : _tmpLineBufferWkPtrMap) {
     vboBufferPoolPtr->setRsrcInactive(entry.second.verts);
     iboBufferPoolPtr->setRsrcInactive(entry.second.indices);
-    ssboBufferPoolPtr->setRsrcInactive(entry.second.perRowData);
+    ssboBufferPoolPtr->setRsrcInactive(entry.second.per_row_data);
     indvboBufferPoolPtr->setRsrcInactive(entry.second.indirectVertexStruct);
     indiboBufferPoolPtr->setRsrcInactive(entry.second.indirectIndexStruct);
   }
   for (auto& entry : _tmpPolyBufferWkPtrMap) {
     vboBufferPoolPtr->setRsrcInactive(entry.second.verts);
-    indvboBufferPoolPtr->setRsrcInactive(entry.second.lineDrawStruct);
-    indvboBufferPoolPtr->setRsrcInactive(entry.second.polyDrawStruct);
-    indvboBufferPoolPtr->setRsrcInactive(entry.second.boundsDrawStruct);
-    ssboBufferPoolPtr->setRsrcInactive(entry.second.perRowData);
+    indvboBufferPoolPtr->setRsrcInactive(entry.second.line_draw_struct);
+    indvboBufferPoolPtr->setRsrcInactive(entry.second.poly_draw_struct);
+    indvboBufferPoolPtr->setRsrcInactive(entry.second.bounds_draw_struct);
+    ssboBufferPoolPtr->setRsrcInactive(entry.second.per_row_data);
   }
 
   // empty the temp maps

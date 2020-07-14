@@ -25,34 +25,34 @@ PolyBufferPtrs create_the_poly_table_buffers(const std::string& data_table_name,
   }
 
   if (table_byte_data.num_line_indirect_draw_bytes > 0) {
-    tmp_poly_buffer_wk_ptrs.lineDrawStruct =
+    tmp_poly_buffer_wk_ptrs.line_draw_struct =
         gpu_data.getIndVboBufferPool().getInactiveRsrc(
             *table_byte_data.num_line_indirect_draw_bytes);
-    buffer_ptrs.lineDrawStruct = tmp_poly_buffer_wk_ptrs.lineDrawStruct.lock();
-    CHECK(buffer_ptrs.lineDrawStruct);
+    buffer_ptrs.line_draw_struct = tmp_poly_buffer_wk_ptrs.line_draw_struct.lock();
+    CHECK(buffer_ptrs.line_draw_struct);
   }
 
   if (table_byte_data.num_poly_indirect_draw_bytes > 0) {
-    tmp_poly_buffer_wk_ptrs.polyDrawStruct =
+    tmp_poly_buffer_wk_ptrs.poly_draw_struct =
         gpu_data.getIndVboBufferPool().getInactiveRsrc(
             *table_byte_data.num_poly_indirect_draw_bytes);
-    buffer_ptrs.polyDrawStruct = tmp_poly_buffer_wk_ptrs.polyDrawStruct.lock();
-    CHECK(buffer_ptrs.polyDrawStruct);
+    buffer_ptrs.poly_draw_struct = tmp_poly_buffer_wk_ptrs.poly_draw_struct.lock();
+    CHECK(buffer_ptrs.poly_draw_struct);
   }
 
   if (table_byte_data.num_bounds_indirect_draw_bytes > 0) {
-    tmp_poly_buffer_wk_ptrs.boundsDrawStruct =
+    tmp_poly_buffer_wk_ptrs.bounds_draw_struct =
         gpu_data.getIndVboBufferPool().getInactiveRsrc(
             *table_byte_data.num_bounds_indirect_draw_bytes);
-    buffer_ptrs.boundsDrawStruct = tmp_poly_buffer_wk_ptrs.boundsDrawStruct.lock();
-    CHECK(buffer_ptrs.boundsDrawStruct);
+    buffer_ptrs.bounds_draw_struct = tmp_poly_buffer_wk_ptrs.bounds_draw_struct.lock();
+    CHECK(buffer_ptrs.bounds_draw_struct);
   }
 
   if (table_byte_data.num_ssbo_bytes > 0) {
-    tmp_poly_buffer_wk_ptrs.perRowData =
+    tmp_poly_buffer_wk_ptrs.per_row_data =
         gpu_data.getSsboBufferPool().getInactiveRsrc(*table_byte_data.num_ssbo_bytes);
-    buffer_ptrs.perRowData = tmp_poly_buffer_wk_ptrs.perRowData.lock();
-    CHECK(buffer_ptrs.perRowData);
+    buffer_ptrs.per_row_data = tmp_poly_buffer_wk_ptrs.per_row_data.lock();
+    CHECK(buffer_ptrs.per_row_data);
   }
 
   return buffer_ptrs;
@@ -79,28 +79,28 @@ void set_the_poly_table_buffer_ready_for_render(const PolyBufferPtrs& poly_buffe
     }
   }
 
-  if (poly_buffers.perRowData) {
-    auto used_bytes = poly_buffers.perRowData->getNumBytes();
-    poly_buffers.perRowData->updatePostQuery(used_bytes);
+  if (poly_buffers.per_row_data) {
+    auto used_bytes = poly_buffers.per_row_data->getNumBytes();
+    poly_buffers.per_row_data->updatePostQuery(used_bytes);
 
     if (ssbo_layout) {
-      poly_buffers.perRowData->setQueryDataLayout(ssbo_layout, used_bytes, 0);
+      poly_buffers.per_row_data->setQueryDataLayout(ssbo_layout, used_bytes, 0);
     }
   }
 
-  if (poly_buffers.lineDrawStruct) {
-    poly_buffers.lineDrawStruct->updatePostQuery(
-        poly_buffers.lineDrawStruct->getNumBytes());
+  if (poly_buffers.line_draw_struct) {
+    poly_buffers.line_draw_struct->updatePostQuery(
+        poly_buffers.line_draw_struct->getNumBytes());
   }
 
-  if (poly_buffers.polyDrawStruct) {
-    poly_buffers.polyDrawStruct->updatePostQuery(
-        poly_buffers.polyDrawStruct->getNumBytes());
+  if (poly_buffers.poly_draw_struct) {
+    poly_buffers.poly_draw_struct->updatePostQuery(
+        poly_buffers.poly_draw_struct->getNumBytes());
   }
 
-  if (poly_buffers.boundsDrawStruct) {
-    poly_buffers.boundsDrawStruct->updatePostQuery(
-        poly_buffers.boundsDrawStruct->getNumBytes());
+  if (poly_buffers.bounds_draw_struct) {
+    poly_buffers.bounds_draw_struct->updatePostQuery(
+        poly_buffers.bounds_draw_struct->getNumBytes());
   }
 }
 
@@ -140,10 +140,10 @@ PolyBufferPtrs PolyMgr::createPolyTableInSituBuffers(
   return rtn;
 }
 
-PolyCudaHandles PolyMgr::getPolyTableInSituBuffersCudaHandles(
+PolyInteropBufferHandles PolyMgr::getPolyTableInSituBuffersCudaHandles(
     const PolyBufferPtrs& buffers,
     const size_t gpu_index) {
-  PolyCudaHandles rtn;
+  PolyInteropBufferHandles rtn;
 #ifdef HAVE_CUDA
   // accessing GPU resources, so must run on the render thread
   command_queue_.submit([&] {
@@ -152,19 +152,20 @@ PolyCudaHandles PolyMgr::getPolyTableInSituBuffersCudaHandles(
     GfxDriver::DeviceContext::ContextGuard ctx_guard(
         &global_context_.getGpuDataFromIndex(gpu_index).getDeviceContext(), false);
     if (buffers.verts) {
-      rtn.verts = buffers.verts->getCudaHandlePreQuery();
+      rtn.vbo_handle = buffers.verts->getCudaHandlePreQuery();
     }
-    if (buffers.perRowData) {
-      rtn.perRowData = buffers.perRowData->getCudaHandlePreQuery();
+    if (buffers.per_row_data) {
+      rtn.ssbo_handle = buffers.per_row_data->getCudaHandlePreQuery();
     }
-    if (buffers.lineDrawStruct) {
-      rtn.lineDrawStruct = buffers.lineDrawStruct->getCudaHandlePreQuery();
+    if (buffers.line_draw_struct) {
+      rtn.line_indirect_vbo_handle = buffers.line_draw_struct->getCudaHandlePreQuery();
     }
-    if (buffers.polyDrawStruct) {
-      rtn.polyDrawStruct = buffers.polyDrawStruct->getCudaHandlePreQuery();
+    if (buffers.poly_draw_struct) {
+      rtn.poly_indirect_vbo_handle = buffers.poly_draw_struct->getCudaHandlePreQuery();
     }
-    if (buffers.boundsDrawStruct) {
-      rtn.boundsDrawStruct = buffers.boundsDrawStruct->getCudaHandlePreQuery();
+    if (buffers.bounds_draw_struct) {
+      rtn.bounds_indirect_vbo_handle =
+          buffers.bounds_draw_struct->getCudaHandlePreQuery();
     }
   });
 #endif

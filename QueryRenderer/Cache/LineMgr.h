@@ -54,8 +54,9 @@ class LineMgr : boost::noncopyable {
                                               const LineTableByteData& init_table_data);
 
   // switch buffers to CUDA mode for Thrust population
-  LineCudaHandles getLineTableInSituBuffersCudaHandles(const LineBufferPtrs& line_buffers,
-                                                       const size_t gpu_index);
+  LineInteropBufferHandles getLineTableInSituBuffersCudaHandles(
+      const LineBufferPtrs& line_buffers,
+      const size_t gpu_index);
 
   // release in-situ line buffers for rendering (INCOMPLETE)
   void releaseLineTableInSituBuffersForRendering(const LineBufferPtrs& line_buffers,

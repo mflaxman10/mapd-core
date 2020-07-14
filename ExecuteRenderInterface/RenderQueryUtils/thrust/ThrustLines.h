@@ -22,7 +22,7 @@
 #include "DataMgr/Allocators/thrust/TypedThrustAllocator.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustTransform.h"
 #include "GfxDriver/Drivers/GL/Resources/Enums.h"
-#include "QueryRenderer/Interop/CudaHandle.h"
+#include "QueryRenderer/Interop/InteropBufferHandle.h"
 #include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"
 #include "Shared/sqltypes.h"
 
@@ -85,7 +85,7 @@ class LineDataConverter {
       const std::vector<uint32_t> per_row_data_buffer_col_offsets,
       const std::vector<::gfx::BufferAttrType> per_row_data_buffer_col_types,
       uint32_t per_row_data_buffer_stride,
-      const ::QueryRenderer::LineCudaHandles& cuda_handles);
+      const ::QueryRenderer::LineInteropBufferHandles& cuda_handles);
 
  private:
   // device persistent between the two stages

@@ -11,7 +11,7 @@
 #include <thrust/device_ptr.h>
 #endif
 
-#include "../Interop/CudaHandle.h"
+#include "../Interop/InteropBufferHandle.h"
 
 #include <GfxDriver/Drivers/GL/Resources/Types.h>
 #include <boost/multi_index/hashed_index.hpp>
@@ -135,7 +135,7 @@ struct CudaMappedBuffers : ::boost::noncopyable {
   using BufferInfoMap_by_AttrName = BufferInfoMap::index<BufferInfoByAttr>;
 
   using CudaBufMap =
-      std::map<size_t, std::unordered_map<QueryLayoutBufferShPtr, CudaHandle>>;
+      std::map<size_t, std::unordered_map<QueryLayoutBufferShPtr, InteropBufferHandle>>;
   CudaBufMap mapped_buffers;
 
   CudaMappedBuffers(const CudaMgr_Namespace::CudaMgr* cudaMgr,

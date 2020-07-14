@@ -13,7 +13,7 @@
 #include "GfxDriver/Resources/ShaderBlockLayout.h"
 #include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
-#include "QueryRenderer/Interop/CudaHandle.h"
+#include "QueryRenderer/Interop/InteropBufferHandle.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/Types.h"
 #include "Shared/ShapeDrawData.h"
@@ -92,10 +92,10 @@ class QueryBuffer {
   }
 
 #ifdef HAVE_CUDA
-  CudaHandle getCudaHandleForCudaUse(const bool use_all_allocated_bytes = false);
+  InteropBufferHandle getCudaHandleForCudaUse(const bool use_all_allocated_bytes = false);
   void unsetCudaHandleForRenderUse();
 
-  CudaHandle getCudaHandlePreQuery(const bool use_all_allocated_bytes = false);
+  InteropBufferHandle getCudaHandlePreQuery(const bool use_all_allocated_bytes = false);
 #endif
 
   void updatePostQuery(const uint64_t num_used_bytes);
@@ -149,13 +149,14 @@ class QueryLayoutBuffer {
   uint64_t getLayoutOffsetBytes(const QueryDataLayoutShPtr& layout_ptr = nullptr) const;
 
 #ifdef HAVE_CUDA
-  CudaHandle getCudaHandleForCudaUse(const bool use_all_allocated_bytes = false) {
+  InteropBufferHandle getCudaHandleForCudaUse(
+      const bool use_all_allocated_bytes = false) {
     return src_interop_buffer_.getCudaHandleForCudaUse(use_all_allocated_bytes);
   }
   void unsetCudaHandleForRenderUse() {
     return src_interop_buffer_.unsetCudaHandleForRenderUse();
   }
-  CudaHandle getCudaHandlePreQuery(const bool use_all_allocated_bytes = false) {
+  InteropBufferHandle getCudaHandlePreQuery(const bool use_all_allocated_bytes = false) {
     return src_interop_buffer_.getCudaHandlePreQuery(use_all_allocated_bytes);
   }
 #endif

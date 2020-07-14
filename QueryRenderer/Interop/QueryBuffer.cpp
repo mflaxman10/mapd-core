@@ -73,13 +73,13 @@ constexpr uint64_t max_4byte_int() {
 }
 }  // namespace
 
-CudaHandle QueryBuffer::getCudaHandleForCudaUse(const bool use_all_allocated_bytes) {
+InteropBufferHandle QueryBuffer::getCudaHandleForCudaUse(
+    const bool use_all_allocated_bytes) {
   const auto gpu_id = getGpuId();
 
   // TODO(croot): what if the buffer is already being used in some operation.
   // We may want to look into some kind of command queue on the buffers,
   // using some kind of sync object or the like
-  bool mapped = false;
   if (!is_mapped_for_interop_) {
     // now map the buffer for cuda
     CUgraphicsResource cuda_gfx_resource = getCudaGraphicsResource();
@@ -138,11 +138,9 @@ CudaHandle QueryBuffer::getCudaHandleForCudaUse(const bool use_all_allocated_byt
     }
 
     is_mapped_for_interop_ = true;
-    mapped = true;
   }
 
-  return CudaHandle(
-      reinterpret_cast<void*>(mapped_interop_ptr_), mapped_used_bytes_, mapped);
+  return {reinterpret_cast<int8_t*>(mapped_interop_ptr_), mapped_used_bytes_};
 }
 
 void QueryBuffer::unsetCudaHandleForRenderUse() {
@@ -159,7 +157,8 @@ void QueryBuffer::unsetCudaHandleForRenderUse() {
   mapped_used_bytes_ = 0;
 }
 
-CudaHandle QueryBuffer::getCudaHandlePreQuery(const bool use_all_allocated_bytes) {
+InteropBufferHandle QueryBuffer::getCudaHandlePreQuery(
+    const bool use_all_allocated_bytes) {
   // Handling the state of the buffer since the GL VBO needs to be mapped/unmapped to/from
   // a CUDA buffer. Managing the state ensures that the mapping/unmapping is done in the
   // appropriate order.

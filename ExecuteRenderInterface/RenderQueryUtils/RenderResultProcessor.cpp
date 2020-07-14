@@ -1718,7 +1718,7 @@ class PolyResultBufferInfo {
   PolyBufferPtrs buffer_ptrs;
 
   // the cuda handles for the above render buffers - needed for thrust
-  PolyCudaHandles cuda_handles;
+  PolyInteropBufferHandles cuda_handles;
 
   // stores the number of rows and polygons per render group
   RowsAndPolysPerRenderGroupUqPtr rows_polys_per_render_grp;
@@ -2634,7 +2634,7 @@ void RenderResultProcessor::renderGeoInSitu(
         };
 
         // switch the buffers we just created to CUDA mode and get their handles
-        PolyCudaHandles cudaHandles =
+        PolyInteropBufferHandles cudaHandles =
             poly_mgr.getPolyTableInSituBuffersCudaHandles(bufferPtrs, gpuId);
 
         // outputs of stage 2
@@ -2746,7 +2746,7 @@ void RenderResultProcessor::renderGeoInSitu(
         };
 
         // switch the buffers we just created to CUDA mode and get their handles
-        LineCudaHandles cudaHandles =
+        LineInteropBufferHandles cudaHandles =
             line_mgr.getLineTableInSituBuffersCudaHandles(bufferPtrs, gpuId);
 
         START_RENDERER_TIMER(thrust_stage2_timer);

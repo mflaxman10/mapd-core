@@ -165,7 +165,10 @@ void GLMultiGpuCompositor::prepareRenderTargets(
       used_texture_array_bitmap_ =
           used_texture_array_bitmap_ | (1u << gpu_id_to_texture_array_index_map_[id]);
     }
+
+    initMaterialResourceBindingCaches();
   }
+
   are_resources_complete_ = true;
 }
 
@@ -356,6 +359,36 @@ void GLMultiGpuCompositor::initMaterialResources() {
       "Multi GPU Comp Accum", accum_caches);
 }
 
+void GLMultiGpuCompositor::initMaterialResourceBindingCaches() {
+  // Compositor material
+  CHECK(compositor_material_);
+  CHECK_GT(rgba_texture_arrays_.size(), size_t(0));
+  compositor_material_->clearResourceBindingCache();
+  compositor_material_->setSamplerArrayAttribute("rgbaArraySampler",
+                                                 rgba_texture_arrays_);
+
+  if (framebuffer_->doHitTest()) {
+    // TODO: move these to a different descriptor set in vulkan so we can skip
+    // them if a render doesn't require them
+    CHECK(id1A_texture_array_);
+    CHECK(id2_texture_array_);
+    compositor_material_->setSamplerAttribute("id1AArraySampler", *id1A_texture_array_);
+    if (id1B_texture_array_) {
+      compositor_material_->setSamplerAttribute("id1BArraySampler", *id1B_texture_array_);
+    }
+    compositor_material_->setSamplerAttribute("id2ArraySampler", *id2_texture_array_);
+  }
+
+  // Accumulator material
+  accumulator_material_->clearResourceBindingCache();
+  if (accumulation_texture_array_) {
+    accumulator_material_->setSamplerAttribute("accumulatorSampler",
+                                               *accumulation_copy_texture_array_);
+    accumulator_material_->setImageLoadStoreAttribute("inTxPixelCounter",
+                                                      *accumulation_texture_array_);
+  }
+}
+
 void GLMultiGpuCompositor::initPipelines() {
   //
   // pipeline descriptors
@@ -443,10 +476,6 @@ void GLMultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device
 
     framebuffer_->bind();
 
-    accumulator_material_->setSamplerAttribute("accumulatorSampler",
-                                               *accumulation_copy_texture_array_);
-    accumulator_material_->setImageLoadStoreAttribute("inTxPixelCounter",
-                                                      *accumulation_texture_array_);
     accumulator_material_->setUniformAttribute("numAccumTextures",
                                                static_cast<int32_t>(src_textures.size()));
 
@@ -554,9 +583,6 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
       // scope for this actual render pass
       ScopeGuard reset_pipeline = [&] { gl_context->unbindPipeline(); };
 
-      compositor_material_->setSamplerArrayAttribute("rgbaArraySampler",
-                                                     rgba_texture_arrays_);
-
       compositor_material_->setUniformAttribute(
           "usedIndexRangeStart",
           static_cast<int32_t>(
@@ -571,15 +597,6 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
                                                 used_texture_array_bitmap_);
 
       if (do_hit_test) {
-        CHECK(id1A_texture_array_->getDepth() == id2_texture_array_->getDepth());
-        compositor_material_->setSamplerAttribute("id1AArraySampler",
-                                                  *id1A_texture_array_);
-        if (id1B_texture_array_) {
-          CHECK(id1A_texture_array_->getDepth() == id1B_texture_array_->getDepth());
-          compositor_material_->setSamplerAttribute("id1BArraySampler",
-                                                    *id1B_texture_array_);
-        }
-        compositor_material_->setSamplerAttribute("id2ArraySampler", *id2_texture_array_);
         compositor_material_->setUniformAttribute("useIds", static_cast<int32_t>(true));
         compositor_material_->setUniformAttribute(
             "useIdsB",

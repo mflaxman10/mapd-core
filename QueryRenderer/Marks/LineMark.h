@@ -39,15 +39,13 @@ class LineMark : public BaseMark {
                      const std::string& ssboInstanceName);
 
   void _updateShader() final;
+  void _setUniformAttributes(PerGpuData& gpuData) final;
 
   void _buildPipelineDescriptors() final;
   void _buildPipelines(PerGpuData& gpuData) final;
   void _buildStrokePrimitiveAssemblies(PerGpuData& gpuData) final;
 
   void _buildSubroutineBindings(ShaderBuilder& builder);
-
-  void _bindUniformProperties(GfxDriver::Material& activeMaterial,
-                              const BaseRenderPropertyConstSet& props);
 
   void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
                                          const std::set<GpuId>& usedGpus,

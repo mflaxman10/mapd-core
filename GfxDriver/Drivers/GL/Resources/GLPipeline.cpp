@@ -81,7 +81,6 @@ void GLPipeline::cleanupResourceBase() {
 void GLPipeline::makeEmpty() {}
 
 void GLPipeline::bind() const {
-  RENDER_LOG_SCOPE();
   // get this pipeline's GL context
   OpenGLContext& gl_context = getOpenGLContextNonConst(this);
 

@@ -20,6 +20,7 @@ class GLMaterial : public Material {
   //
   // Material
   //
+  void clearResourceBindingCache() final;
 
   void setSamplerAttribute(std::string_view attr_name, const Texture2d& texture) final;
   void setSamplerAttribute(std::string_view attr_name,
@@ -39,16 +40,18 @@ class GLMaterial : public Material {
   //
   // GLMaterial
   //
+  void bindResources() const;
+  void unbindResources() const;
 
   const GLShaderProgram* getMaterialShaderProgram() const {
     return shader_program_.get();
   }
 
-  void bindLocalUniformBuffers() const;
-  void unbindLocalUniformBuffers() const;
-
  private:
+  struct BindingCache;
+
   resource_ptr<GLShaderProgram> shader_program_;
+  std::unique_ptr<BindingCache> binding_cache_;
 
   void createShaderProgram();
   void destroyShaderProgram();

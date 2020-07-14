@@ -783,15 +783,18 @@ void SymbolMark_Proc::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
           "SymbolMark_Proc", *gpuData.fillMaterials[0], attrMap));
 }
 
-void SymbolMark_Proc::_bindUniformProperties(const GfxDriver::DeviceContext& device_ctx,
-                                             GfxDriver::Material& activeMaterial,
-                                             uint32_t viewport_width,
-                                             uint32_t viewport_height) {
+void SymbolMark_Proc::_setUniformAttributes(PerGpuData& markGpuData) {
   RENDER_LOG_SCOPE();
+  auto& activeMaterial = *markGpuData.fillMaterials[0];
+  auto viewport_width = _ctx.getWidth();
+  auto viewport_height = _ctx.getHeight();
+
+  activeMaterial.clearResourceBindingCache();
+
   BaseMark::_bindKeyPropUniformAttributes(activeMaterial);
 
   if (hasProjection()) {
-    activeMaterial.setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
+    activeMaterial.setViewportAttributes(0, 0, viewport_width, viewport_height);
   }
 
   for (auto prop : _propBufLocState.vboProps) {
@@ -856,9 +859,6 @@ bool SymbolMark_Proc::draw(const GfxDriver::DeviceContext& deviceContext,
   auto gl_context = OpenGLContext::getGLFromDevice(deviceContext);
 
   ScopeGuard const restore_state = [&] { gl_context->unbindPipeline(); };
-
-  _bindUniformProperties(
-      deviceContext, *markGpuData.fillMaterials[0], _ctx.getWidth(), _ctx.getHeight());
 
   gl_context->bindPipeline(*markGpuData.pipelines[0]);
 

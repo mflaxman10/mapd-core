@@ -129,6 +129,8 @@ void DistributedRenderBufferCompositor::_initResources() {
   _accumulatorPipeline = rsrc_mgr.createPipeline("DistComp accumulate",
                                                  _accumulatorPipelineDescriptor.get(),
                                                  _accumulatorMaterial.get());
+
+  _initBaseCompositorMaterialBindingCache();
 }
 
 void DistributedRenderBufferCompositor::_destroyResources() {
@@ -180,7 +182,25 @@ void DistributedRenderBufferCompositor::prepareRenderTargets(const uint32_t widt
     }
 
     _id2Texture->resize(width, height);
+
+    _initBaseCompositorMaterialBindingCache();
   }
+}
+
+void DistributedRenderBufferCompositor::_initBaseCompositorMaterialBindingCache() {
+  _compositorMaterial->clearResourceBindingCache();
+  _compositorMaterial->setSamplerAttribute("rgbaSamplerArray", *_rgbaTextureArray);
+  _compositorMaterial->setSamplerAttribute("id1ASampler", *_id1ATexture);
+  _compositorMaterial->setSamplerAttribute("id1BSampler", *_id1BTexture);
+  _compositorMaterial->setSamplerAttribute("id2Sampler", *_id2Texture);
+}
+
+void DistributedRenderBufferCompositor::_initAccumMaterialBindingCache() {
+  _accumulatorMaterial->clearResourceBindingCache();
+  _accumulatorMaterial->setSamplerAttribute("accumulatorSampler",
+                                            *_accumulationCpTextureArray);
+  _accumulatorMaterial->setImageLoadStoreAttribute("inTxPixelCounter",
+                                                   *_accumulationTextureArray);
 }
 
 void DistributedRenderBufferCompositor::_combineAccumulationLayers(
@@ -221,12 +241,14 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
         height,
         max_depth,
         PixelFormat::kR32UI);
+    _initAccumMaterialBindingCache();
   } else {
     if (static_cast<uint32_t>(width) > _accumulationCpTextureArray->getWidth() ||
         static_cast<uint32_t>(height) > _accumulationCpTextureArray->getHeight() ||
         static_cast<uint32_t>(max_depth) != _accumulationCpTextureArray->getDepth()) {
       _accumulationCpTextureArray->resize(width, height, max_depth);
       _accumulationTextureArray->resize(width, height, max_depth);
+      _initAccumMaterialBindingCache();
     }
   }
 
@@ -247,11 +269,6 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
   _framebuffer.setHitTest(false);
   _framebuffer.setDepthTest(false);
   _framebuffer.bind();
-
-  _accumulatorMaterial->setSamplerAttribute("accumulatorSampler",
-                                            *_accumulationCpTextureArray);
-  _accumulatorMaterial->setImageLoadStoreAttribute("inTxPixelCounter",
-                                                   *_accumulationTextureArray);
 
   deviceContext.getCommandExecutor().setRenderArea(0, 0, width, height);
 
@@ -371,8 +388,6 @@ void DistributedRenderBufferCompositor::render(
               _rgbaTextureArray->setPixelsAtIndex(
                   sample_index, width, height, PixelFormat::kRGBA8, sample_pixels);
             }
-            _compositorMaterial->setSamplerAttribute("rgbaSamplerArray",
-                                                     *_rgbaTextureArray);
           }
 
           if (doHitTest) {
@@ -380,13 +395,11 @@ void DistributedRenderBufferCompositor::render(
             CHECK(rowIds1AData.size());
             _id1ATexture->setPixels(
                 width, height, PixelFormat::kR32UI, rowIds1AData.data());
-            _compositorMaterial->setSamplerAttribute("id1ASampler", *_id1ATexture);
             if (_id1BTexture) {
               auto rowIds1BData = itr->second.getUncompressedRowIdsB(width, height);
               CHECK(rowIds1BData.size());
               _id1BTexture->setPixels(
                   width, height, PixelFormat::kR32UI, rowIds1BData.data());
-              _compositorMaterial->setSamplerAttribute("id1BSampler", *_id1BTexture);
               _compositorMaterial->setUniformAttribute("useIdBSampler",
                                                        static_cast<int32_t>(1));
             } else {
@@ -396,7 +409,6 @@ void DistributedRenderBufferCompositor::render(
             auto tableIdData = itr->second.getUncompressedTableIds(width, height);
             CHECK(tableIdData.size());
             _id2Texture->setPixels(width, height, PixelFormat::kR32I, tableIdData.data());
-            _compositorMaterial->setSamplerAttribute("id2Sampler", *_id2Texture);
           }
 
           //

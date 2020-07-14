@@ -145,6 +145,7 @@ class GLMultiGpuCompositor : public QueryRenderCompositorImpl {
 
   void initMaterialResources();
   void initTransferContexts(const QueryRendererContext& render_context);
+  void initMaterialResourceBindingCaches();
 
   void initPipelines();
   void destroyPipelines();

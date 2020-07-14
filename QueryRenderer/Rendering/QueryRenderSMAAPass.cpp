@@ -357,17 +357,34 @@ void QueryRenderSMAAPass::destroyResources() {
   initialized_ = false;
 }
 
+namespace smaa_attr_names {
+static constexpr std::string_view kEdgeTex{"edgeTex"};
+static constexpr std::string_view kAreaTex{"areaTex"};
+static constexpr std::string_view kSearchTex{"searchTex"};
+static constexpr std::string_view kColorTex{"colorTex"};
+static constexpr std::string_view kBlendTex{"blendTex"};
+}  // namespace smaa_attr_names
+
 void QueryRenderSMAAPass::prepareRenderTargets(uint32_t width, uint32_t height) {
   if (!initialized_) {
     initBaseResources();
     CHECK(initialized_);
   }
   for (auto& gpu_data_itr : gpu_data_map_) {
-    auto const* aa_framebuffer =
-        global_ctx_.getGpuData(gpu_data_itr.second.device_ctx_.getGpuId())
-            .getAntiAliasingFramebuffer();
-    gpu_data_itr.second.prepareRenderTargets(
+    auto& gpu_data = gpu_data_itr.second;
+    auto const* aa_framebuffer = global_ctx_.getGpuData(gpu_data.device_ctx_.getGpuId())
+                                     .getAntiAliasingFramebuffer();
+    gpu_data.prepareRenderTargets(
         width, height, num_samples_, aa_framebuffer->getAttachmentManager());
+
+    // Material binding caches
+    gpu_data.blending_weight_material_->clearResourceBindingCache();
+    gpu_data.blending_weight_material_->setSamplerAttribute(
+        smaa_attr_names::kEdgeTex, *gpu_data.edge_detection_texture_);
+    gpu_data.blending_weight_material_->setSamplerAttribute(smaa_attr_names::kAreaTex,
+                                                            *gpu_data.area_texture_);
+    gpu_data.blending_weight_material_->setSamplerAttribute(smaa_attr_names::kSearchTex,
+                                                            *gpu_data.search_texture_);
   }
 }
 
@@ -414,14 +431,6 @@ void QueryRenderSMAAPass::updateViewportUniforms(uint32_t viewport_width,
   neighborhood_blend_material->setUniformAttribute<std::array<float, 2>>(
       "VIEWPORT_SCALING", viewport_scaling);
 }
-
-namespace smaa_attr_names {
-static constexpr std::string_view kEdgeTex{"edgeTex"};
-static constexpr std::string_view kAreaTex{"areaTex"};
-static constexpr std::string_view kSearchTex{"searchTex"};
-static constexpr std::string_view kColorTex{"colorTex"};
-static constexpr std::string_view kBlendTex{"blendTex"};
-}  // namespace smaa_attr_names
 
 void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
                                   uint32_t viewport_height,
@@ -486,28 +495,16 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
                           : input_texture;
       CHECK(input_texture) << "Failed to get input texture for gpu " << gpu_id
                            << "sample " << i;
+      gpu_data.edge_detection_material_->clearResourceBindingCache();
+      gpu_data.edge_detection_material_->setSamplerAttribute(smaa_attr_names::kColorTex,
+                                                             *input_texture);
 
-      // Edge detection subpass
+      // Edge detection and blend weight calc subpasses
       cmd_list
-          .setSamplerAttribute(*gpu_data.edge_detection_material_,
-                               smaa_attr_names::kColorTex,
-                               *input_texture)
           .beginRenderPass(*gpu_data.edge_and_weight_render_pass_,
                            *gpu_data.edge_and_weight_fbo_,
                            true)
-          .drawFullscreen(*gpu_data.edge_detection_pipeline_);
-
-      // Blend weight calc subpass
-      cmd_list
-          .setSamplerAttribute(*blending_weight_material,
-                               smaa_attr_names::kEdgeTex,
-                               *gpu_data.edge_detection_texture_)
-          .setSamplerAttribute(*blending_weight_material,
-                               smaa_attr_names::kAreaTex,
-                               *gpu_data.area_texture_)
-          .setSamplerAttribute(*blending_weight_material,
-                               smaa_attr_names::kSearchTex,
-                               *gpu_data.search_texture_)
+          .drawFullscreen(*gpu_data.edge_detection_pipeline_)
           .nextSubpass()
           .drawFullscreen(*gpu_data.blending_weight_pipeline_)
           .endRenderPass();
@@ -515,13 +512,12 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
 
     // SMAA RenderPass
     {
-      auto& neighborhood_blend_material = *gpu_data.neighborhood_blend_material_;
-      cmd_list
-          .setSamplerAttribute(
-              neighborhood_blend_material, smaa_attr_names::kColorTex, *input_texture)
-          .setSamplerAttribute(neighborhood_blend_material,
-                               smaa_attr_names::kBlendTex,
-                               *gpu_data.blending_weight_texture_);
+      gpu_data.neighborhood_blend_material_->clearResourceBindingCache();
+      gpu_data.neighborhood_blend_material_->setSamplerAttribute(
+          smaa_attr_names::kColorTex, *input_texture);
+      gpu_data.neighborhood_blend_material_->setSamplerAttribute(
+          smaa_attr_names::kBlendTex, *gpu_data.blending_weight_texture_);
+
       // TODO LOAD_OP_CLEAR
       cmd_list.beginRenderPass(
           *gpu_data.smaa_render_pass_, *output_fbo, clear_output_fbo && (i == 0));

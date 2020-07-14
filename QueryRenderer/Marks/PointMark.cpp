@@ -299,35 +299,41 @@ void PointMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
           "PointMark", *gpuData.fillMaterials[0], attrMap));
 }
 
-void PointMark::_bindUniformProperties(GfxDriver::Material& activeMaterial) {
+void PointMark::_setUniformAttributes(PerGpuData& gpuData) {
   RENDER_LOG_SCOPE();
-  BaseMark::_bindKeyPropUniformAttributes(activeMaterial);
+  auto& material = *gpuData.fillMaterials[0];
+  material.clearResourceBindingCache();
+
+  BaseMark::_bindKeyPropUniformAttributes(material);
 
   for (auto prop : _propBufLocState.vboProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
-      scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
+      scaleRefPtr->bindUniforms(material, "_" + prop->getName());
     }
   }
 
   for (auto prop : _propBufLocState.uniformProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
-      scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
+      scaleRefPtr->bindUniforms(material, "_" + prop->getName());
     }
 
-    prop->setUniformAttribute(activeMaterial, prop->getName());
+    prop->setUniformAttribute(material, prop->getName());
   }
 
   for (auto prop : _propBufLocState.decimalProps) {
-    prop->setDecimalScaleUniformAttribute(activeMaterial);
+    prop->setDecimalScaleUniformAttribute(material);
   }
 
-  BaseMark::_bindIDPropUniformAttributes(activeMaterial);
-  BaseMark::_setProjectionUniformAttributes(activeMaterial);
+  BaseMark::_bindIDPropUniformAttributes(material);
+  BaseMark::_setProjectionUniformAttributes(material);
 
-  activeMaterial.setUniformAttribute("uViewProjMatrix",
-                                     _ctx.getViewProjMatrix().getDataArrayRef());
+  material.setUniformAttribute("uViewProjMatrix",
+                               _ctx.getViewProjMatrix().getDataArrayRef());
+  if (hasProjection()) {
+    material.setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
+  }
 }
 
 void PointMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
@@ -347,13 +353,6 @@ bool PointMark::draw(const GfxDriver::DeviceContext& deviceContext,
   auto gl_context = GfxDriver::GL::OpenGLContext::getGLFromDevice(deviceContext);
 
   ScopeGuard const unbind = [&] { gl_context->unbindPipeline(); };
-
-  if (hasProjection()) {
-    markGpuData.fillMaterials[0]->setViewportAttributes(
-        0, 0, _ctx.getWidth(), _ctx.getHeight());
-  }
-
-  _bindUniformProperties(*markGpuData.fillMaterials[0]);
 
   gl_context->bindPipeline(*markGpuData.pipelines[0]);
 

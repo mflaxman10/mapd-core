@@ -692,13 +692,12 @@ RenderAccumStats ScaleAccumRender::runExtentsPass(
 
     extent_texture->setPixels(5, 1, gfx::PixelFormat::kR32UI, init_extents.data());
 
-    int index = 0;
+    int index = texture ? AccumExtentsPipelines::kSingle : AccumExtentsPipelines::kArray;
+    pipelines.extentsMaterials[index]->clearResourceBindingCache();
     if (texture) {
-      index = AccumExtentsPipelines::kSingle;
       pipelines.extentsMaterials[index]->setSamplerAttribute("inTxPixelCounter",
                                                              *texture);
     } else {  // texture_array
-      index = AccumExtentsPipelines::kArray;
       pipelines.extentsMaterials[index]->setSamplerAttribute("inTxArrayPixelCounter",
                                                              *texture_array);
     }
@@ -716,14 +715,14 @@ RenderAccumStats ScaleAccumRender::runExtentsPass(
 
     ScopeGuard reset_pipeline = [&] { gl_context->unbindPipeline(); };
 
+    int index = texture ? AccumExtentsPipelines::kSingle : AccumExtentsPipelines::kArray;
+    pipelines.stdDevMaterials[index]->clearResourceBindingCache();
     if (texture) {
-      int index = AccumExtentsPipelines::kSingle;
       pipelines.stdDevMaterials[index]->setImageLoadStoreAttribute("inExtents",
                                                                    *extent_texture);
       pipelines.stdDevMaterials[index]->setSamplerAttribute("inTxPixelCounter", *texture);
       gl_context->bindPipeline(*pipelines.stdDevPipelines[index]);
     } else {  // texture_array
-      int index = AccumExtentsPipelines::kArray;
       pipelines.stdDevMaterials[index]->setImageLoadStoreAttribute("inExtents",
                                                                    *extent_texture);
       pipelines.stdDevMaterials[index]->setSamplerAttribute("inTxArrayPixelCounter",
@@ -835,6 +834,7 @@ void ScaleAccumRender::render(const gfx::DeviceContext& device_context,
   } else {
     accum_material_ptr = gpu_data.accum_2nd_pass_material_single.get();
   }
+  accum_material_ptr->clearResourceBindingCache();
 
   if (comp_texture_array) {
     accum_material_ptr->setImageLoadStoreAttribute("inTxArrayPixelCounter",

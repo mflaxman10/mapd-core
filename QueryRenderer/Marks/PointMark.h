@@ -29,12 +29,11 @@ class PointMark : public BaseMark {
                                   const bool dataChanged,
                                   const bool init) final;
   void _updateShader() final;
+  void _setUniformAttributes(PerGpuData& markGpuData) final;
 
   void _buildPipelineDescriptors() final;
   void _buildPipelines(PerGpuData& gpuData) final;
   void _buildFillPrimitiveAssemblies(PerGpuData& gpuData) final;
-
-  void _bindUniformProperties(GfxDriver::Material& activeMaterial);
 
   void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
                                          const std::set<GpuId>& usedGpus,

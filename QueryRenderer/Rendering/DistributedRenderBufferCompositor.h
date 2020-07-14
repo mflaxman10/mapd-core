@@ -49,6 +49,8 @@ class DistributedRenderBufferCompositor {
 
   void _initResources();
   void _destroyResources();
+  void _initBaseCompositorMaterialBindingCache();
+  void _initAccumMaterialBindingCache();
   void _combineAccumulationLayers(
       const ::GfxDriver::DeviceContext& deviceContext,
       const std::vector<RawRenderData>::const_iterator& startDataItr,

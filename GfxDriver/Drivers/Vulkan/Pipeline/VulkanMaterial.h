@@ -26,6 +26,7 @@ class VulkanMaterial : public Material {
   //
   // Material
   //
+  void clearResourceBindingCache() final;
 
   void setSamplerAttribute(std::string_view attr_name, const Texture2d& texture) final;
   void setSamplerAttribute(std::string_view attr_name,

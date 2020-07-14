@@ -55,6 +55,7 @@ class BaseMark {
   void setShaderDirty() { _shaderDirty = true; }
   void setPropsDirty() { _propsDirty = true; }
   void setPipelinesDirty() { _pipelinesDirty = true; }
+  void setUniformsDirty() { _uniformsDirty = true; }
 
   const QueryDataTableShPtr getDataPtr() const { return _dataPtr; }
   const std::unordered_set<QueryDataTableShPtr> getDataRefs() const;
@@ -201,6 +202,7 @@ class BaseMark {
   bool _shaderDirty;
   bool _propsDirty;
   bool _pipelinesDirty;
+  bool _uniformsDirty;
 
   PropBufferState _propBufLocState;
 
@@ -243,11 +245,13 @@ class BaseMark {
   void _updatePrimitiveAssemblies(const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
                                   const bool forceFill,
                                   const bool forceStroke);
+  void _updateUniformProperties();
 
   virtual void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                           const bool dataChanged,
                                           const bool init) = 0;
   virtual void _updateShader() = 0;
+  virtual void _setUniformAttributes(PerGpuData& gpuData) = 0;
 
   virtual void _updatePipelines();
 

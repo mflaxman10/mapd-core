@@ -223,6 +223,7 @@ class BaseRenderProperty {
   void _unsubscribeFromDataEvent();
   void _setShaderDirty();
   void _setPropsDirty();
+  void _setUniformsDirty();
 
   std::string _printInfo() const;
 
@@ -541,7 +542,11 @@ class RenderProperty : public BaseRenderProperty {
     if (resetTypes) {
       _resetTypes();
     }
+    auto oldVal = _uniformVal;
     _uniformVal = RapidJSONUtils::getAnyDataFromJSONObj(obj_loc, _allowsNonColorStrings);
+    if (_uniformVal != oldVal) {
+      _setUniformsDirty();
+    }
     _validateValue(hasScale, obj_loc.getPathRef());
   }
 
@@ -659,6 +664,7 @@ class RenderProperty : public BaseRenderProperty {
         if (_scalePtr->isShaderDirty()) {
           _setShaderDirty();
         }
+        _setUniformsDirty();
         break;
       }
       case RefEventType::REPLACE:

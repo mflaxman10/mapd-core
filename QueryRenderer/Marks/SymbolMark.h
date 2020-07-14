@@ -77,14 +77,14 @@ class SymbolMark : public BaseMark {
                                 const BaseRenderPropertyConstSet& props);
 
   void _updateShader() final;
+  void _setUniformAttributes(PerGpuData& markGpuData) final;
+  void _setUniformAttributes(const BaseRenderPropertyConstSet& props,
+                             GfxDriver::Material& activeMaterial);
 
   void _buildPipelineDescriptors() final;
   void _buildPipelines(PerGpuData& gpuData) final;
   void _buildFillPrimitiveAssemblies(PerGpuData& gpuData) final;
   void _buildStrokePrimitiveAssemblies(PerGpuData& gpuData) final;
-
-  void _bindUniformProperties(const BaseRenderPropertyConstSet& props,
-                              GfxDriver::Material& activeMaterial);
 
   void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
                                          const std::set<GpuId>& usedGpus,

@@ -461,9 +461,12 @@ void LineMark::_buildSubroutineBindings(ShaderBuilder& builder) {
   BaseMark::_setColorConvertSubroutines(builder, _strokeColor);
 }
 
-void LineMark::_bindUniformProperties(GfxDriver::Material& activeMaterial,
-                                      const BaseRenderPropertyConstSet& props) {
+void LineMark::_setUniformAttributes(PerGpuData& gpuData) {
   RENDER_LOG_SCOPE();
+  auto& activeMaterial = *gpuData.strokeMaterials[0];
+  auto const& props = _usedPropsConst;
+  activeMaterial.clearResourceBindingCache();
+
   for (const auto prop : _propBufLocState.vboProps) {
     if (props.find(prop) != props.end() &&
         activeMaterial.hasVertexAttribute(prop->getName())) {
@@ -501,8 +504,23 @@ void LineMark::_bindUniformProperties(GfxDriver::Material& activeMaterial,
   BaseMark::_bindIDPropUniformAttributes(activeMaterial);
   BaseMark::_setProjectionUniformAttributes(activeMaterial);
 
+  if (_propBufLocState.ssboProps.size()) {
+    // the same ssbo should be used for all ssbo props,
+    // so only need to grab from first one
+    auto* ssbo = (*_propBufLocState.ssboProps.begin())
+                     ->getSsboPtr(gpuData.getGpuId())
+                     ->getShaderStorageBufferPtr();
+    CHECK(ssbo);
+
+    activeMaterial.setUniformAttribute("uSSBOIndexBase", static_cast<int32_t>(0));
+    activeMaterial.bindShaderStorageBufferToBlock(getLineBlockName(), ssbo);
+  }
+
   activeMaterial.setUniformAttribute("uViewProjMatrix",
                                      _ctx.getViewProjMatrix().getDataArrayRef());
+  // set the viewport in the shader, the viewport is
+  // needed to do screen-space line widths
+  activeMaterial.setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
 }
 
 void LineMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
@@ -530,40 +548,9 @@ bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
   }
   CHECK(!markGpuData.strokePrimitiveAssemblies.empty());
 
-  const GfxDriver::ShaderStorageBuffer* ssbo = nullptr;
-
-  ScopeGuard const unbind = [&] {
-    gl_context->unbindPipeline();
-    if (ssbo) {
-      markGpuData.strokeMaterials[0]->bindShaderStorageBufferToBlock(getLineBlockName(),
-                                                                     nullptr);
-    }
-  };
-
-  // set the viewport in the shader, the viewport is
-  // needed to do screen-space line widths
-  markGpuData.strokeMaterials[0]->setViewportAttributes(
-      0, 0, _ctx.getWidth(), _ctx.getHeight());
-
-  // NOTE: the ibo will be bound with the vao object
-  _bindUniformProperties(*markGpuData.strokeMaterials[0], _usedPropsConst);
+  ScopeGuard const unbind = [&] { gl_context->unbindPipeline(); };
 
   auto const gpuId = deviceContext.getGpuId();
-
-  // ssbo?
-  if (_propBufLocState.ssboProps.size()) {
-    // the same ssbo should be used for all ssbo
-    // props, so only need to grab from first one
-    ssbo = (*_propBufLocState.ssboProps.begin())
-               ->getSsboPtr(gpuId)
-               ->getShaderStorageBufferPtr();
-    CHECK(ssbo);
-
-    markGpuData.strokeMaterials[0]->setUniformAttribute("uSSBOIndexBase",
-                                                        static_cast<int32_t>(0));
-    markGpuData.strokeMaterials[0]->bindShaderStorageBufferToBlock(getLineBlockName(),
-                                                                   ssbo);
-  }
 
   gl_context->bindPipeline(*markGpuData.pipelines[0]);
 
@@ -580,5 +567,4 @@ bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
 LineMark::operator std::string() const {
   return "LineMark " + std::string(_ctx.getRenderSession());
 }
-
 };  // namespace QueryRenderer

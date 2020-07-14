@@ -66,6 +66,10 @@ void VulkanMaterial::destroyShaderModules() {
   shader_stage_modules_.clear();
 }
 
+void VulkanMaterial::clearResourceBindingCache() {
+  clearDescriptorSetWriters();
+}
+
 void VulkanMaterial::createDescriptorResources() {
   const VulkanDeviceContext& vk_device =
       static_cast<const VulkanDeviceContext&>(getDeviceContext());

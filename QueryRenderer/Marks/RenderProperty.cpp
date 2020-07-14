@@ -442,6 +442,10 @@ void BaseRenderProperty::_setPropsDirty() {
   _prntMark->setPropsDirty();
 }
 
+void BaseRenderProperty::_setUniformsDirty() {
+  _prntMark->setUniformsDirty();
+}
+
 std::string BaseRenderProperty::_printInfo() const {
   return "(property name: " + _name + ", vbo attr name: \"" + _vboAttrName +
          "\", parent mark type: " + to_string(_prntMark->getType()) + ") " +

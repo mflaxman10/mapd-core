@@ -182,7 +182,8 @@ void SeparateMultiSamplesPass::runPass(GpuId gpu_id,
                                        gfx::Framebuffer* input_fbo) {
   CHECK(initialized_);
   CHECK(input_fbo);
-  RENDER_LOG_SCOPE_P(gpu_id);
+  RENDER_LOG_SCOPE_P(gpu_id) << "input_fbo: " << input_fbo->getTrackingData().origin
+                             << "  id: " << input_fbo->getResourceHandle();
   auto& gpu_data = gpu_data_map_.at(gpu_id);
 
   auto input_texture = input_fbo->getAttachmentManager().getAttachmentTexture(
@@ -194,7 +195,8 @@ void SeparateMultiSamplesPass::runPass(GpuId gpu_id,
       "Texture attachment in runSeparateMultisamplePass input framebuffer is not a 2D "
       "multisample texture");
 
-  cmd_list.setSamplerAttribute(*gpu_data.material_, kColorTexAttrName, *input_texture);
+  gpu_data.material_->clearResourceBindingCache();
+  gpu_data.material_->setSamplerAttribute(kColorTexAttrName, *input_texture);
 
   cmd_list.beginRenderPass(*gpu_data.render_pass_, *gpu_data.fbo_, true)
       .drawFullscreen(*gpu_data.pipeline_)

@@ -19,6 +19,8 @@ class Material {
 
   const DeviceContext& getDeviceContext() const { return device_ctx_; }
 
+  virtual void clearResourceBindingCache() = 0;
+
   // TODO(croot): this doesn't work if called like so:
   // shader.setUniformAttribute("attrName", 1+2);
   // Need to find a way to deal with this

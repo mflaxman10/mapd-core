@@ -1167,8 +1167,8 @@ void SymbolMark::_buildSubroutineBindings(ShaderBuilder& builder,
   }
 }
 
-void SymbolMark::_bindUniformProperties(const BaseRenderPropertyConstSet& props,
-                                        GfxDriver::Material& activeMaterial) {
+void SymbolMark::_setUniformAttributes(const BaseRenderPropertyConstSet& props,
+                                       GfxDriver::Material& activeMaterial) {
   RENDER_LOG_SCOPE();
   BaseMark::_bindKeyPropUniformAttributes(activeMaterial);
   for (auto prop : _propBufLocState.vboProps) {
@@ -1220,6 +1220,9 @@ void SymbolMark::_bindUniformProperties(const BaseRenderPropertyConstSet& props,
     activeMaterial.setUniformAttribute("uSinAngle", std::sin(angle));
     activeMaterial.setUniformAttribute("uCosAngle", std::cos(angle));
   }
+  if (hasProjection()) {
+    activeMaterial.setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
+  }
 }
 
 void SymbolMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
@@ -1232,6 +1235,71 @@ void SymbolMark::_updateRenderPropertyGpuResources(const QueryRendererContext& c
   }
 }
 
+void SymbolMark::_setUniformAttributes(PerGpuData& gpuData) {
+  // now draw symbols, starting with fill
+  auto gpuId = gpuData.getGpuId();
+  if (gpuData.pipelines[kFill0]) {
+    auto& mat0 = gpuData.fillMaterials[0];
+    auto& pa0 = gpuData.fillPrimitiveAssemblies[0];
+
+    _setUniformAttributes(_usedFillPropsConst, *mat0);
+
+    auto numInstances = pa0->numInstances();
+    mat0->setUniformAttribute("totalNumInstances",
+                              std::max(static_cast<int>(numInstances) - 1, 1));
+    if (isEnumExplicitlyDefined(_shape, gpuId)) {
+      auto idx = _shape.getUniformValue();
+      mat0->setUniformAttribute("currShapeType", idx);
+    } else {
+      const auto circleIdx = static_cast<int>(SymbolShapeType::CIRCLE);
+      mat0->setUniformAttribute("currShapeType", circleIdx);
+
+      auto& mat1 = gpuData.fillMaterials[1];
+      auto& pa1 = gpuData.fillPrimitiveAssemblies[1];
+
+      if (hasProjection()) {
+        mat1->setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
+      }
+
+      _setUniformAttributes(_usedFillPropsConst, *mat1);
+      numInstances = pa1->numInstances();
+      mat1->setUniformAttribute("totalNumInstances",
+                                std::max(static_cast<int>(numInstances) - 1, 1));
+    }
+  }
+
+  if (gpuData.pipelines[kStroke0]) {
+    auto& mat0 = gpuData.strokeMaterials[0];
+    auto& pa0 = gpuData.strokePrimitiveAssemblies[0];
+    _setUniformAttributes(_usedStrokePropsConst, *mat0);
+    const auto numInstances = pa0->numInstances();
+    mat0->setUniformAttribute("totalNumInstances",
+                              std::max(static_cast<int>(numInstances) - 1, 1));
+
+    if (isEnumExplicitlyDefined(_shape, gpuId)) {
+      auto idx = _shape.getUniformValue();
+      mat0->setUniformAttribute("currShapeType", idx);
+
+      if (idx != static_cast<int>(SymbolShapeType::CIRCLE)) {
+        mat0->setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
+      }
+    } else {
+      const auto circleIdx = static_cast<int>(SymbolShapeType::CIRCLE);
+      mat0->setUniformAttribute("currShapeType", circleIdx);
+
+      auto& mat1 = gpuData.strokeMaterials[1];
+      auto& pa1 = gpuData.strokePrimitiveAssemblies[1];
+
+      _setUniformAttributes(_usedStrokePropsConst, *mat1);
+      const auto numInstances = pa1->numInstances();
+      mat1->setUniformAttribute("totalNumInstances",
+                                std::max(static_cast<int>(numInstances) - 1, 1));
+
+      mat1->setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
+    }
+  }
+}
+
 bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
                       const PerGpuData& markGpuData) {
   RENDER_LOG_SCOPE_P(deviceContext.getGpuId());
@@ -1240,27 +1308,15 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
   ScopeGuard const restore_state = [&] { gl_context->unbindPipeline(); };
 
-  gl_context->clearDepthAttachmentToZero();  // always? not
-                                             // gated by
-                                             // do_clear?
+  gl_context->clearDepthAttachmentToZero();  // always? not gated by do_clear?
 
   // now draw symbols, starting with fill
   if (markGpuData.pipelines[kFill0]) {
-    auto& mat0 = markGpuData.fillMaterials[0];
     auto& pa0 = markGpuData.fillPrimitiveAssemblies[0];
 
-    if (hasProjection()) {
-      mat0->setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
-    }
-
-    _bindUniformProperties(_usedFillPropsConst, *mat0);
     auto numInstances = pa0->numInstances();
-    mat0->setUniformAttribute("totalNumInstances",
-                              std::max(static_cast<int>(numInstances) - 1, 1));
-
     if (isEnumExplicitlyDefined(_shape, deviceContext.getGpuId())) {
       auto idx = _shape.getUniformValue();
-      mat0->setUniformAttribute("currShapeType", idx);
 
       gl_context->bindPipeline(*markGpuData.pipelines[kFill0]);
       gl_context->drawInstancedIndexBuffers(GL_TRIANGLES,
@@ -1270,7 +1326,6 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
                                             numInstances);
     } else {
       const auto circleIdx = static_cast<int>(SymbolShapeType::CIRCLE);
-      mat0->setUniformAttribute("currShapeType", circleIdx);
 
       gl_context->bindPipeline(*markGpuData.pipelines[kFill0]);
       gl_context->drawInstancedIndexBuffers(GL_TRIANGLES,
@@ -1281,15 +1336,6 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
       auto& mat1 = markGpuData.fillMaterials[1];
       auto& pa1 = markGpuData.fillPrimitiveAssemblies[1];
-
-      if (hasProjection()) {
-        mat1->setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
-      }
-
-      _bindUniformProperties(_usedFillPropsConst, *mat1);
-      numInstances = pa1->numInstances();
-      mat1->setUniformAttribute("totalNumInstances",
-                                std::max(static_cast<int>(numInstances) - 1, 1));
 
       gl_context->bindPipeline(*markGpuData.pipelines[kFill1]);
 
@@ -1302,31 +1348,21 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
                                               geomFillData[i].firstIndex,
                                               geomFillData[i].count,
                                               0,
-                                              numInstances);
+                                              pa1->numInstances());
       }
     }
   }
 
   // now draw outlines
   if (markGpuData.pipelines[kStroke0]) {
-    auto& mat0 = markGpuData.strokeMaterials[0];
     auto& pa0 = markGpuData.strokePrimitiveAssemblies[0];
 
-    _bindUniformProperties(_usedStrokePropsConst, *mat0);
-
     const auto numInstances = pa0->numInstances();
-    mat0->setUniformAttribute("totalNumInstances",
-                              std::max(static_cast<int>(numInstances) - 1, 1));
 
     if (isEnumExplicitlyDefined(_shape, deviceContext.getGpuId())) {
       auto idx = _shape.getUniformValue();
-      mat0->setUniformAttribute("currShapeType", idx);
 
       if (idx == static_cast<int>(SymbolShapeType::CIRCLE)) {
-        if (hasProjection()) {
-          mat0->setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
-        }
-
         gl_context->bindPipeline(*markGpuData.pipelines[kStroke0]);
         gl_context->drawInstancedIndexBuffers(GL_TRIANGLES,
                                               geomFillData[idx].firstIndex,
@@ -1334,8 +1370,6 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
                                               0,
                                               numInstances);
       } else {
-        mat0->setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
-
         gl_context->bindPipeline(*markGpuData.pipelines[kStroke0]);
         gl_context->drawInstancedVertexBuffers(GL_LINE_STRIP_ADJACENCY,
                                                geomStrokeData[idx].firstIndex,
@@ -1344,23 +1378,18 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
                                                numInstances);
       }
     } else {
-      // TODO(croot): if a scale is being used, just
-      // traverse the shapes that are actually used in
-      // the scale.
-      // TODO(croot): do a pre-compute pass that will A)
-      // compute all the scales first to avoid
-      // duplicating efforts in multiple passes and B)
-      // possibly sort by shape type and draw instanced
-      // vertex buffers for each sorted shape (with
-      // associated instance count). The latter sort and
-      // possibly shape counts could be done in sql if
-      // we had a structured API
+      // TODO(croot): if a scale is being used, just traverse the shapes that are actually
+      // used in the scale.
 
-      // do circle first, it's rendered differently than
-      // the rest, so it uses a different shader. Circle
-      // shader will be the first one in the extra list
+      // TODO(croot): do a pre-compute pass that will A) compute all the scales first to
+      // avoid duplicating efforts in multiple passes and B) possibly sort by shape type
+      // and draw instanced vertex buffers for each sorted shape (with associated instance
+      // count). The latter sort and possibly shape counts could be done in sql if we had
+      // a structured API
+
+      // do circle first, it's rendered differently than the rest, so it uses a different
+      // shader. Circle shader will be the first one in the extra list
       const auto circleIdx = static_cast<int>(SymbolShapeType::CIRCLE);
-      mat0->setUniformAttribute("currShapeType", circleIdx);
 
       gl_context->bindPipeline(*markGpuData.pipelines[kStroke0]);
       gl_context->drawInstancedIndexBuffers(GL_TRIANGLES,
@@ -1372,13 +1401,7 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
       auto& mat1 = markGpuData.strokeMaterials[1];
       auto& pa1 = markGpuData.strokePrimitiveAssemblies[1];
 
-      _bindUniformProperties(_usedStrokePropsConst, *mat1);
       const auto numInstances = pa1->numInstances();
-      mat1->setUniformAttribute("totalNumInstances",
-                                std::max(static_cast<int>(numInstances) - 1, 1));
-
-      mat1->setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
-
       for (int i = 0; i < static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE); ++i) {
         if (i == circleIdx) {
           continue;

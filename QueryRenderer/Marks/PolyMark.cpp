@@ -592,9 +592,60 @@ void PolyMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
           "PolyMark (Stroke)", *gpuData.strokeMaterials[0], attrMap, nullptr));
 }
 
-void PolyMark::_bindUniformProperties(GfxDriver::Material& activeMaterial,
-                                      const BaseRenderPropertyConstSet& props,
-                                      const bool isFillPass) {
+void PolyMark::_setUniformAttributes(PerGpuData& gpuData) {
+  RENDER_LOG_SCOPE();
+  auto gpuId = gpuData.getGpuId();
+  CHECK(_dataPtr);
+  auto polyTable = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(_dataPtr);
+  CHECK(polyTable);
+  if (!gpuData.fillMaterials.empty()) {
+    auto& fillMaterial = *gpuData.fillMaterials[0];
+    fillMaterial.clearResourceBindingCache();
+    _setUniformAttributes(fillMaterial, _usedFillPropsConst, true);
+
+    if (_propBufLocState.ssboProps.size()) {
+      // the same ssbo should be used for all ssbo
+      // props, so only need to grab from first one
+      auto* ssbo = (*_propBufLocState.ssboProps.begin())
+                       ->getSsboPtr(gpuId)
+                       ->getShaderStorageBufferPtr();
+      CHECK(ssbo);
+
+      // Validate SSBO item counts
+      auto indvbo_bounds = polyTable->getIndirectDrawVertexBuffer_bounds(gpuId);
+      CHECK(indvbo_bounds);
+      CHECK(ssbo->getLayoutManager().numItems() == indvbo_bounds->numItems());
+
+      fillMaterial.bindShaderStorageBufferToBlock(getFillBlockName(), ssbo);
+    }
+  }
+  if (!gpuData.strokeMaterials.empty()) {
+    auto& strokeMaterial = *gpuData.strokeMaterials[0];
+    strokeMaterial.clearResourceBindingCache();
+    _setUniformAttributes(strokeMaterial, _usedStrokePropsConst, false);
+
+    if (_propBufLocState.ssboProps.size()) {
+      // the same SSBO should be used for all SSBO
+      // props, so only need to grab from first one
+      auto* ssbo = (*_propBufLocState.ssboProps.begin())
+                       ->getSsboPtr(gpuId)
+                       ->getShaderStorageBufferPtr();
+      CHECK(ssbo);
+
+      // Validate SSBO item counts
+      auto indvbo_lines = polyTable->getIndirectDrawVertexBuffer_lines(gpuId);
+      CHECK(indvbo_lines);
+      CHECK(ssbo->getLayoutManager().numItems() == indvbo_lines->numItems());
+
+      strokeMaterial.bindShaderStorageBufferToBlock(getStrokeBlockName(), ssbo);
+      strokeMaterial.setUniformAttribute("uSSBOIndexBase", static_cast<int32_t>(0));
+    }
+  }
+}
+
+void PolyMark::_setUniformAttributes(GfxDriver::Material& activeMaterial,
+                                     const BaseRenderPropertyConstSet& props,
+                                     const bool isFillPass) {
   RENDER_LOG_SCOPE();
   for (auto prop : _propBufLocState.vboProps) {
     if (props.find(prop) != props.end() &&
@@ -639,6 +690,9 @@ void PolyMark::_bindUniformProperties(GfxDriver::Material& activeMaterial,
 
   activeMaterial.setUniformAttribute("uViewProjMatrix",
                                      _ctx.getViewProjMatrix().getDataArrayRef());
+  if (hasProjection()) {
+    activeMaterial.setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
+  }
 }
 
 void PolyMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
@@ -661,46 +715,16 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
   auto polyTable = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(_dataPtr);
   CHECK(polyTable);
 
-  const GfxDriver::ShaderStorageBuffer* ssbo = nullptr;
-
   gl_context->clearDepthAttachmentToZero();
 
   if (!markGpuData.fillMaterials.empty()) {
     CHECK(!markGpuData.fillPrimitiveAssemblies.empty());
-
-    ScopeGuard const restore_pass_state = [&] {
-      if (ssbo) {
-        markGpuData.fillMaterials[0]->bindShaderStorageBufferToBlock(getFillBlockName(),
-                                                                     nullptr);
-      }
-    };
-
-    if (hasProjection()) {
-      markGpuData.fillMaterials[0]->setViewportAttributes(
-          0, 0, _ctx.getWidth(), _ctx.getHeight());
-    }
-
-    _bindUniformProperties(*markGpuData.fillMaterials[0], _usedFillPropsConst, true);
-
     auto const gpuId = deviceContext.getGpuId();
     auto indvbo_bounds = polyTable->getIndirectDrawVertexBuffer_bounds(gpuId);
     CHECK(indvbo_bounds);
 
     auto const& rowsAndPolysPerRenderGroup =
         polyTable->getRowsAndPolysPerRenderGroup(gpuId);
-
-    if (_propBufLocState.ssboProps.size()) {
-      // the same ssbo should be used for all ssbo
-      // props, so only need to grab from first one
-      ssbo = (*_propBufLocState.ssboProps.begin())
-                 ->getSsboPtr(gpuId)
-                 ->getShaderStorageBufferPtr();
-      CHECK(ssbo);
-      CHECK(ssbo->getLayoutManager().numItems() == indvbo_bounds->numItems());
-
-      markGpuData.fillMaterials[0]->bindShaderStorageBufferToBlock(getFillBlockName(),
-                                                                   ssbo);
-    }
 
     auto const numPolys = indvbo_bounds->numItems();
     markGpuData.fillMaterials[0]->setUniformAttribute("totalNumPolys",
@@ -778,44 +802,12 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
   if (!markGpuData.strokeMaterials.empty()) {
     ScopeGuard const unbind = [&] { gl_context->unbindPipeline(); };
 
-    // reset the ubo to null and re-grab if there are
-    // stroke-related props in it
-    ssbo = nullptr;
-
+    // reset the ubo to null and re-grab if there are stroke-related props in it
     CHECK(!markGpuData.strokePrimitiveAssemblies.empty());
-
-    ScopeGuard const restore_pass_state = [&] {
-      if (ssbo) {
-        markGpuData.strokeMaterials[0]->bindShaderStorageBufferToBlock(
-            getStrokeBlockName(), nullptr);
-      }
-    };
-
-    // set the viewport in the shader, the viewport is
-    // needed to do screen-space line widths
-    markGpuData.strokeMaterials[0]->setViewportAttributes(
-        0, 0, _ctx.getWidth(), _ctx.getHeight());
-
-    _bindUniformProperties(*markGpuData.strokeMaterials[0], _usedStrokePropsConst, false);
 
     auto const gpuId = deviceContext.getGpuId();
     auto indvbo_lines = polyTable->getIndirectDrawVertexBuffer_lines(gpuId);
     CHECK(indvbo_lines);
-
-    if (_propBufLocState.ssboProps.size()) {
-      // the same SSBO should be used for all SSBO
-      // props, so only need to grab from first one
-      ssbo = (*_propBufLocState.ssboProps.begin())
-                 ->getSsboPtr(gpuId)
-                 ->getShaderStorageBufferPtr();
-      CHECK(ssbo);
-      CHECK(ssbo->getLayoutManager().numItems() == indvbo_lines->numItems());
-
-      markGpuData.strokeMaterials[0]->bindShaderStorageBufferToBlock(getStrokeBlockName(),
-                                                                     ssbo);
-      markGpuData.strokeMaterials[0]->setUniformAttribute("uSSBOIndexBase",
-                                                          static_cast<int32_t>(0));
-    }
 
     auto const numItems = indvbo_lines->numItems();
     markGpuData.strokeMaterials[0]->setUniformAttribute<int>("totalNumItems",

@@ -140,6 +140,7 @@ BaseMark::BaseMark(GeomType geomType,
     , _shaderDirty(true)
     , _propsDirty(true)
     , _pipelinesDirty(true)
+    , _uniformsDirty(true)
     , _x(this, "x", ctx)
     , _y(this, "y", ctx)
     , _opacity(this, "opacity", ctx) {
@@ -835,7 +836,10 @@ void BaseMark::update() {
       }
 
       if (!forceFill && !forceStroke && !_shaderDirty) {
-        RENDER_LOG() << "nothing to update";
+        RENDER_LOG() << "No structural updates";
+        if (_uniformsDirty) {
+          _updateUniformProperties();
+        }
         return;
       }
     } else {
@@ -848,6 +852,7 @@ void BaseMark::update() {
   _updateShader();
   _updatePrimitiveAssemblies(dataPtr, forceFill, forceStroke);
   _updatePipelines();
+  _updateUniformProperties();
 }
 
 std::vector<BaseMark::CoordAttrInfo2d> BaseMark::getCoordProps() const {
@@ -958,6 +963,17 @@ void BaseMark::_setColorConvertSubroutines(ShaderBuilder& builder,
                        std::to_string(static_cast<int>(colorProp.getColorType())) +
                        ". Cannot bind fill color uniform");
   }
+}
+
+void BaseMark::_updateUniformProperties() {
+  RENDER_LOG_SCOPE();
+  for (auto& itr : _perGpuData) {
+    auto& markGpuData = itr.second;
+    auto const& deviceContext = markGpuData.getDeviceContext();
+    GfxDriver::DeviceContext::ContextGuard ctx_guard(&deviceContext, false);
+    _setUniformAttributes(markGpuData);
+  }
+  _uniformsDirty = false;
 }
 
 void BaseMark::_updatePrimitiveAssemblies(

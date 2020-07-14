@@ -666,14 +666,14 @@ void KafkaMgr::process_message(const rapidjson::Document& document) {
     case MSG_DELETE_DASHBOARDS:
       deleteDashboards(document);
       return;
-    case MSG_UNSHARE_DASHBOARD:
-      unshare_dashboard(document);
+    case MSG_UNSHARE_DASHBOARDS:
+      shareOrUnshareDashboards(document, false);
       return;
     case MSG_SET_LICENSE_KEY:
       set_license_key(document);
       return;
     case MSG_SHARE_DASHBOARDS:
-      shareDashboards(document);
+      shareOrUnshareDashboards(document, true);
       return;
   }
   LOG(FATAL) << "Unknown message type received on HA queue : " << msg_type << " UUID "
@@ -736,7 +736,8 @@ void KafkaMgr::deleteDashboards(const rapidjson::Document& document) {
   }
 }
 
-void KafkaMgr::shareDashboards(const rapidjson::Document& document) {
+void KafkaMgr::shareOrUnshareDashboards(const rapidjson::Document& document,
+                                        const bool do_share) {
   TSessionId session;
   try {
     mapd_handler_->internal_connect(
@@ -761,40 +762,11 @@ void KafkaMgr::shareDashboards(const rapidjson::Document& document) {
     permissions.view_ = itr++->GetBool();
     permissions.edit_ = itr++->GetBool();
 
-    mapd_handler_->share_dashboards(session, dashboard_ids, groups, permissions);
-
-    mapd_handler_->disconnect(session);
-  } catch (TOmniSciException& e) {
-    LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
-  }
-}
-
-void KafkaMgr::unshare_dashboard(const rapidjson::Document& document) {
-  TSessionId session;
-  try {
-    mapd_handler_->internal_connect(
-        session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
-
-    std::vector<std::string> groups;
-    for (const auto& group : document[K_GROUPS].GetArray()) {
-      groups.emplace_back(group.GetString());
+    if (do_share) {
+      mapd_handler_->share_dashboards(session, dashboard_ids, groups, permissions);
+    } else {
+      mapd_handler_->unshare_dashboards(session, dashboard_ids, groups, permissions);
     }
-    std::vector<std::string> objects;
-    for (const auto& object : document[K_OBJECTS].GetArray()) {
-      objects.emplace_back(object.GetString());
-    }
-    TDashboardPermissions permissions;
-
-    // We read and write the permissions in order of the defined string
-    auto permissions_json = document[K_DASHBOARD_PERMISSIONS].GetArray();
-    auto itr = permissions_json.begin();
-    permissions.create_ = itr++->GetBool();
-    permissions.delete_ = itr++->GetBool();
-    permissions.view_ = itr++->GetBool();
-    permissions.edit_ = itr++->GetBool();
-
-    mapd_handler_->unshare_dashboard(
-        session, document[K_DASHBOARD_ID].GetInt(), groups, objects, permissions);
 
     mapd_handler_->disconnect(session);
   } catch (TOmniSciException& e) {

@@ -168,6 +168,10 @@ class HAHandler : public OmniSciIf {
                        const std::vector<std::string>& objects,
                        const TDashboardPermissions& permissions,
                        const bool grant_role) override;
+  void unshare_dashboards(const TSessionId& session,
+                          const std::vector<int32_t>& dashboard_ids,
+                          const std::vector<std::string>& groups,
+                          const TDashboardPermissions& permissions) override;
   void unshare_dashboard(const TSessionId& session,
                          const int32_t dashboard_id,
                          const std::vector<std::string>& groups,
@@ -309,6 +313,11 @@ class HAHandler : public OmniSciIf {
   rapidjson::Document getDocument(const int32_t msg_type,
                                   const std::string uuid,
                                   const TSessionId& session);
+  void shareOrUnshareDashboards(const TSessionId& session,
+                                const std::vector<int32_t>& dashboard_ids,
+                                const std::vector<std::string>& groups,
+                                const TDashboardPermissions& permissions,
+                                const bool do_share);
   mapd::shared_ptr<DBHandler>& db_handler_;
   mapd::shared_ptr<KafkaMgr> kafka_;
   boost::uuids::random_generator generator_;

@@ -1169,6 +1169,7 @@ void SymbolMark::_buildSubroutineBindings(ShaderBuilder& builder,
 
 void SymbolMark::_bindUniformProperties(const BaseRenderPropertyConstSet& props,
                                         GfxDriver::Material& activeMaterial) {
+  RENDER_LOG_SCOPE();
   BaseMark::_bindKeyPropUniformAttributes(activeMaterial);
   for (auto prop : _propBufLocState.vboProps) {
     if ((props.find(prop) != props.end() &&
@@ -1191,18 +1192,18 @@ void SymbolMark::_bindUniformProperties(const BaseRenderPropertyConstSet& props,
         scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
       }
 
-      prop->bindUniformToRenderer(activeMaterial, prop->getName());
+      prop->setUniformAttribute(activeMaterial, prop->getName());
     }
   }
 
   for (auto prop : _propBufLocState.decimalProps) {
     if (props.find(prop) != props.end()) {
-      prop->bindUniformScaleToRenderer(activeMaterial);
+      prop->setDecimalScaleUniformAttribute(activeMaterial);
     }
   }
 
   BaseMark::_bindIDPropUniformAttributes(activeMaterial);
-  BaseMark::_bindUniformProperties(activeMaterial);
+  BaseMark::_setProjectionUniformAttributes(activeMaterial);
 
   float pivotx = (_posDimTypes.xType == CoordinateType::CENTER ? 0.0f : 0.5f);
   float pivoty = (_posDimTypes.yType == CoordinateType::CENTER ? 0.0f : 0.5f);

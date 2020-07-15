@@ -72,7 +72,7 @@ class Material {
   std::string resource_tracking_string_;
   std::unordered_map<int, resource_ptr<BufferWrapper>> local_uniform_buffers_;
 
-  ShaderCacheShPtrVector caches_;
+  ShaderCacheShPtrVector shader_caches_;
 
   void setUniformBufferAttribute(const ShaderReflection::ItemInfo& ai,
                                  void* attr_value_bytes,

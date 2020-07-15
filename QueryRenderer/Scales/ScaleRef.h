@@ -11,6 +11,7 @@
 #include <boost/algorithm/string/replace.hpp>
 
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/RenderLogger.h"
 
 namespace QueryRenderer {
 
@@ -167,6 +168,7 @@ class ScaleRef : public BaseScaleRef {
 
   void bindUniforms(GfxDriver::Material& material,
                     const std::string& extraSuffix) override {
+    RENDER_LOG_SCOPE();
     _verifyScalePointer();
 
     auto accumRender = _scalePtr->getAccumRender();

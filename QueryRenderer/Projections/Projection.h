@@ -41,7 +41,7 @@ class Projection : public JSONRefObject {
 
   virtual bool updateFromJSONObj(const JSONLocation& json_loc) = 0;
 
-  virtual void bindUniformsToRenderer(GfxDriver::Material& activeMaterial) = 0;
+  virtual void setUniformAttributes(GfxDriver::Material& activeMaterial) = 0;
   virtual ProjectionShaderShPtrPair getShaderSrc() = 0;
 
   virtual void applyProjectionTransformToData(
@@ -125,7 +125,7 @@ class MercatorProjection : public Projection {
 
   ProjectionShaderShPtrPair getShaderSrc() final;
 
-  void bindUniformsToRenderer(GfxDriver::Material& activeMaterial) final;
+  void setUniformAttributes(GfxDriver::Material& activeMaterial) final;
 
   operator std::string() const override {
     return "MercatorProjection(name: " + _name + ")" +

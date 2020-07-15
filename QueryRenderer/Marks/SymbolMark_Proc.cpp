@@ -787,6 +787,7 @@ void SymbolMark_Proc::_bindUniformProperties(const GfxDriver::DeviceContext& dev
                                              GfxDriver::Material& activeMaterial,
                                              uint32_t viewport_width,
                                              uint32_t viewport_height) {
+  RENDER_LOG_SCOPE();
   BaseMark::_bindKeyPropUniformAttributes(activeMaterial);
 
   if (hasProjection()) {
@@ -796,6 +797,7 @@ void SymbolMark_Proc::_bindUniformProperties(const GfxDriver::DeviceContext& dev
   for (auto prop : _propBufLocState.vboProps) {
     const auto& scaleRefPtr = prop->getScaleReference();
     if (scaleRefPtr != nullptr) {
+      RENDER_LOG() << "binding VBO property: " << prop->getName();
       scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
     }
   }
@@ -806,15 +808,15 @@ void SymbolMark_Proc::_bindUniformProperties(const GfxDriver::DeviceContext& dev
       scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
     }
 
-    prop->bindUniformToRenderer(activeMaterial, prop->getName());
+    prop->setUniformAttribute(activeMaterial, prop->getName());
   }
 
   for (auto prop : _propBufLocState.decimalProps) {
-    prop->bindUniformScaleToRenderer(activeMaterial);
+    prop->setDecimalScaleUniformAttribute(activeMaterial);
   }
 
   BaseMark::_bindIDPropUniformAttributes(activeMaterial);
-  BaseMark::_bindUniformProperties(activeMaterial);
+  BaseMark::_setProjectionUniformAttributes(activeMaterial);
 
   float pivotx = (_posDimTypes.xType == CoordinateType::CENTER ? 0.0f : 0.5f);
   float pivoty = (_posDimTypes.yType == CoordinateType::CENTER ? 0.0f : 0.5f);

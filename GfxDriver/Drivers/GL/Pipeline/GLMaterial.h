@@ -12,7 +12,7 @@ class GLMaterial : public Material {
  public:
   explicit GLMaterial(const DeviceContext& device_ctx,
                       std::string_view resource_tracking_string,
-                      ShaderCacheShPtrVector& caches);
+                      ShaderCacheShPtrVector& shader_caches);
   explicit GLMaterial(const DeviceContext& device_ctx, const Material& material_to_clone);
   GLMaterial() = delete;
   ~GLMaterial();

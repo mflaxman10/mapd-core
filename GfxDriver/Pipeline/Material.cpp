@@ -8,17 +8,17 @@ namespace gfx {
 
 Material::Material(const DeviceContext& device_ctx,
                    std::string_view resource_tracking_string,
-                   ShaderCacheShPtrVector& caches)
+                   ShaderCacheShPtrVector& shader_caches)
     : device_ctx_{device_ctx}
     , resource_tracking_string_{resource_tracking_string}
-    , caches_{caches} {
+    , shader_caches_{shader_caches} {
   createLocalUniformBuffers();
 }
 
 Material::Material(const DeviceContext& device_ctx, const Material& material_to_clone)
     : device_ctx_{device_ctx}
     , resource_tracking_string_{material_to_clone.resource_tracking_string_}
-    , caches_{material_to_clone.caches_} {
+    , shader_caches_{material_to_clone.shader_caches_} {
   createLocalUniformBuffers();
 }
 
@@ -37,7 +37,7 @@ void Material::shutdown() {
   local_uniform_buffers_.clear();
 
   // forget caches
-  caches_.clear();
+  shader_caches_.clear();
 }
 
 void Material::createLocalUniformBuffers() {
@@ -47,7 +47,7 @@ void Material::createLocalUniformBuffers() {
   std::unordered_set<int> unique_bindings;
 
   // for each cache
-  for (auto const& cache : caches_) {
+  for (auto const& cache : shader_caches_) {
     auto const& reflection = cache->getReflection();
     // get the UBO names in this reflection
     auto const uniform_buffer_names = reflection.getAllUniformBufferNames();
@@ -151,7 +151,7 @@ void Material::setViewportAttributes(uint32_t x,
 }
 
 bool Material::hasUniformAttribute(std::string_view attr_name) const {
-  for (auto const& cache : caches_) {
+  for (auto const& cache : shader_caches_) {
     auto const& reflection = cache->getReflection();
     if (reflection.hasUniformBufferAttr(attr_name)) {
       return true;
@@ -161,7 +161,7 @@ bool Material::hasUniformAttribute(std::string_view attr_name) const {
 }
 
 bool Material::hasVertexAttribute(std::string_view attr_name) const {
-  for (auto const& cache : caches_) {
+  for (auto const& cache : shader_caches_) {
     auto const& reflection = cache->getReflection();
     if (reflection.hasVertexAttr(attr_name)) {
       return true;
@@ -171,7 +171,7 @@ bool Material::hasVertexAttribute(std::string_view attr_name) const {
 }
 
 uint32_t Material::getVertexAttributeLocation(std::string_view attr_name) const {
-  for (auto const& cache : caches_) {
+  for (auto const& cache : shader_caches_) {
     auto const& reflection = cache->getReflection();
     if (reflection.hasVertexAttr(attr_name)) {
       return static_cast<uint32_t>(reflection.getVertexAttrLocation(attr_name));
@@ -183,7 +183,7 @@ uint32_t Material::getVertexAttributeLocation(std::string_view attr_name) const 
 
 const ShaderReflection::ItemInfo& Material::getUniformBufferAttrInfo(
     std::string_view uniform_buffer_name) const {
-  for (auto const& cache : caches_) {
+  for (auto const& cache : shader_caches_) {
     auto const& reflection = cache->getReflection();
     auto const& ai = reflection.getUniformBufferAttrItemInfo(uniform_buffer_name);
     if (ai.binding_or_location >= 0) {
@@ -196,7 +196,7 @@ const ShaderReflection::ItemInfo& Material::getUniformBufferAttrInfo(
 
 const ShaderReflection::ItemInfo& Material::getShaderStorageBufferAttrInfo(
     std::string_view shader_storage_buffer_name) const {
-  for (auto const& cache : caches_) {
+  for (auto const& cache : shader_caches_) {
     auto const& reflection = cache->getReflection();
     auto const& ai =
         reflection.getShaderStorageBufferAttrItemInfo(shader_storage_buffer_name);
@@ -210,7 +210,7 @@ const ShaderReflection::ItemInfo& Material::getShaderStorageBufferAttrInfo(
 
 std::pair<int, int> Material::getSamplerBindingAndArraySize(
     std::string_view sampler_name) const {
-  for (auto const& cache : caches_) {
+  for (auto const& cache : shader_caches_) {
     auto const& reflection = cache->getReflection();
     auto binding = reflection.getSamplerBinding(sampler_name);
     if (binding >= 0) {
@@ -224,7 +224,7 @@ std::pair<int, int> Material::getSamplerBindingAndArraySize(
 
 std::pair<int, int> Material::getStorageImageBindingAndArraySize(
     std::string_view storage_image_name) const {
-  for (auto const& cache : caches_) {
+  for (auto const& cache : shader_caches_) {
     auto const& reflection = cache->getReflection();
     auto binding = reflection.getStorageImageBinding(storage_image_name);
     if (binding >= 0) {

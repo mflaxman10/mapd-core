@@ -8,6 +8,7 @@
 #include "GfxDriver/Drivers/GL/Pipeline/GLPrimitiveAssembly.h"
 #include "GfxDriver/Drivers/GL/Resources/Utils.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/RenderLogger.h"
 
 namespace gfx {
 namespace GL {
@@ -80,6 +81,7 @@ void GLPipeline::cleanupResourceBase() {
 void GLPipeline::makeEmpty() {}
 
 void GLPipeline::bind() const {
+  RENDER_LOG_SCOPE();
   // get this pipeline's GL context
   OpenGLContext& gl_context = getOpenGLContextNonConst(this);
 

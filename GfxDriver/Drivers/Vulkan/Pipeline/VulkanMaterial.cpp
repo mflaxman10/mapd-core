@@ -44,7 +44,7 @@ void VulkanMaterial::createShaderModules() {
   auto& vk_rsrc_mgr =
       static_cast<VulkanResourceManager&>(device_ctx_.getResourceManager());
 
-  for (auto& cache : caches_) {
+  for (auto& cache : shader_caches_) {
     auto shader_stage = cache->getShaderStage();
     CHECK(shader_stage_modules_.find(shader_stage) == shader_stage_modules_.end())
         << "Found duplicate ShaderStage (" << to_string(shader_stage) << ")";
@@ -84,7 +84,7 @@ void VulkanMaterial::createDescriptorResources() {
        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 0},
        {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 0}}};
 
-  for (auto const& cache : caches_) {
+  for (auto const& cache : shader_caches_) {
     auto const& shader_stage = cache->getShaderStage();
     auto const& reflection = cache->getReflection();
 
@@ -274,7 +274,7 @@ void VulkanMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
 
 void VulkanMaterial::bindShaderStorageBufferToBlock(std::string_view block_name,
                                                     const ShaderStorageBuffer* ssbo) {
-  for (auto const& cache : caches_) {
+  for (auto const& cache : shader_caches_) {
     auto const& reflection = cache->getReflection();
     auto binding = reflection.getShaderStorageBufferBinding(block_name);
     if (binding >= 0) {

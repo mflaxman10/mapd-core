@@ -3,6 +3,7 @@
 #include "Utils.h"
 
 #include <GfxDriver/ShaderCompiler/ShaderManager.h>
+#include "GfxDriver/RenderLogger.h"
 
 namespace QueryRenderer {
 
@@ -330,6 +331,7 @@ void BaseScale::bindUniforms(GfxDriver::Material& material,
                              bool useRange,
                              bool useAccum,
                              const SQLTypeInfo* sqlTypeInfoPtr) {
+  RENDER_LOG_SCOPE();
   // configure binding options
   BindOptions bind_options{
       useDomain, useRange, useAccum && (_accumRender != nullptr), true};

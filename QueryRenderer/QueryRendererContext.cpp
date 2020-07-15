@@ -955,6 +955,7 @@ void QueryRendererContext::fireRefEvent(const RefEventType eventType,
 }
 
 void QueryRendererContext::updateSceneGraph() {
+  RENDER_LOG_SCOPE();
   for (auto& mark : mark_configs_) {
     mark->update();
   }

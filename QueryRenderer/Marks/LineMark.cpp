@@ -463,6 +463,7 @@ void LineMark::_buildSubroutineBindings(ShaderBuilder& builder) {
 
 void LineMark::_bindUniformProperties(GfxDriver::Material& activeMaterial,
                                       const BaseRenderPropertyConstSet& props) {
+  RENDER_LOG_SCOPE();
   for (const auto prop : _propBufLocState.vboProps) {
     if (props.find(prop) != props.end() &&
         activeMaterial.hasVertexAttribute(prop->getName())) {
@@ -488,17 +489,17 @@ void LineMark::_bindUniformProperties(GfxDriver::Material& activeMaterial,
       scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
     }
 
-    prop->bindUniformToRenderer(activeMaterial, prop->getName());
+    prop->setUniformAttribute(activeMaterial, prop->getName());
   }
 
   for (auto prop : _propBufLocState.decimalProps) {
     if (props.find(prop) != props.end()) {
-      prop->bindUniformScaleToRenderer(activeMaterial);
+      prop->setDecimalScaleUniformAttribute(activeMaterial);
     }
   }
 
   BaseMark::_bindIDPropUniformAttributes(activeMaterial);
-  BaseMark::_bindUniformProperties(activeMaterial);
+  BaseMark::_setProjectionUniformAttributes(activeMaterial);
 
   activeMaterial.setUniformAttribute("uViewProjMatrix",
                                      _ctx.getViewProjMatrix().getDataArrayRef());

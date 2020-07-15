@@ -300,6 +300,7 @@ void PointMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
 }
 
 void PointMark::_bindUniformProperties(GfxDriver::Material& activeMaterial) {
+  RENDER_LOG_SCOPE();
   BaseMark::_bindKeyPropUniformAttributes(activeMaterial);
 
   for (auto prop : _propBufLocState.vboProps) {
@@ -315,15 +316,15 @@ void PointMark::_bindUniformProperties(GfxDriver::Material& activeMaterial) {
       scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
     }
 
-    prop->bindUniformToRenderer(activeMaterial, prop->getName());
+    prop->setUniformAttribute(activeMaterial, prop->getName());
   }
 
   for (auto prop : _propBufLocState.decimalProps) {
-    prop->bindUniformScaleToRenderer(activeMaterial);
+    prop->setDecimalScaleUniformAttribute(activeMaterial);
   }
 
   BaseMark::_bindIDPropUniformAttributes(activeMaterial);
-  BaseMark::_bindUniformProperties(activeMaterial);
+  BaseMark::_setProjectionUniformAttributes(activeMaterial);
 
   activeMaterial.setUniformAttribute("uViewProjMatrix",
                                      _ctx.getViewProjMatrix().getDataArrayRef());

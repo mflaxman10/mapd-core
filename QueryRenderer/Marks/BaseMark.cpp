@@ -869,14 +869,14 @@ void BaseMark::_setKeyInShaderBuilder(ShaderBuilder& builder) {
   builder.replaceFirstTag("useKey", std::to_string(useKey));
 }
 
-void BaseMark::_bindUniformProperties(GfxDriver::Material& activeMaterial) {
+void BaseMark::_setProjectionUniformAttributes(GfxDriver::Material& activeMaterial) {
   if (hasProjection()) {
     // bind projection properties separately from viewport, since we need renderer
     // context to bind viewport uniform
     const auto projectionPtr = getProjection();
     RUNTIME_EX_ASSERT(projectionPtr,
                       "Mark references a projection but no projection object was found.");
-    projectionPtr->bindUniformsToRenderer(activeMaterial);
+    projectionPtr->setUniformAttributes(activeMaterial);
   }
 }
 

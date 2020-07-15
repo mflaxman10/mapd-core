@@ -8,6 +8,7 @@
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "QueryRenderer/Data/Types.h"
@@ -579,6 +580,7 @@ void ScaleAccumRender::bindUniforms(gfx::Material& material,
                                     const std::string& extra_suffix,
                                     const AnyDataType* pct_cat_val_ptr,
                                     const AnyDataType* pct_margin_val_ptr) {
+  RENDER_LOG_SCOPE();
   auto& gpu_data = getGpuData(material.getDeviceContext().getGpuId());
   material.setImageLoadStoreAttribute("inTxPixelCounter",
                                       gpu_data.accumulator_texture_array);

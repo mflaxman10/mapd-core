@@ -150,6 +150,7 @@ void OpenGLContext::drawVertexBuffers(const GLenum primitive_mode,
 void OpenGLContext::drawIndirectVertexBuffers(const GLenum primitive_mode,
                                               const uint32_t start_index,
                                               int32_t num_items_to_draw) {
+  RENDER_LOG_SCOPE();
   auto bound_vao = bind_state_.getBoundVertexArray();
   CHECK(bound_vao && bound_vao->isUsable());
 
@@ -172,6 +173,7 @@ void OpenGLContext::drawInstancedVertexBuffers(GLenum primitive_mode,
                                                int32_t num_items_to_draw_instanced,
                                                const uint32_t start_instances_index,
                                                int32_t num_instances) {
+  RENDER_LOG_SCOPE();
   auto bound_vao = bind_state_.getBoundVertexArray();
   CHECK(bound_vao && bound_vao->isUsable());
 
@@ -209,6 +211,7 @@ gl::GLenum index_data_type_to_enum(const IndexBufferDataType index_data_type) {
 void OpenGLContext::drawIndirectIndexBuffers(const GLenum primitive_mode,
                                              const uint32_t start_index,
                                              int32_t num_items_to_draw) {
+  RENDER_LOG_SCOPE();
   auto bound_vao = bind_state_.getBoundVertexArray();
   CHECK(bound_vao && bound_vao->isUsable());
 
@@ -236,6 +239,7 @@ void OpenGLContext::drawInstancedIndexBuffers(const GLenum primitive_mode,
                                               int32_t num_items_to_draw_instanced,
                                               const uint32_t start_instances_index,
                                               int32_t num_instances) {
+  RENDER_LOG_SCOPE();
   auto bound_vao = bind_state_.getBoundVertexArray();
   CHECK(bound_vao && bound_vao->isUsable());
 
@@ -262,6 +266,7 @@ void OpenGLContext::drawInstancedIndexBuffers(const GLenum primitive_mode,
 }
 
 void OpenGLContext::drawFullscreenQuad() {
+  RENDER_LOG_SCOPE();
   // fetch the raw current bindings
   GLint vbo_id = 0;
   GLint ibo_id = 0;

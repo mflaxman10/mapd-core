@@ -367,7 +367,7 @@ void BaseRenderProperty::addToVboAttrMap(
   }
 }
 
-void BaseRenderProperty::bindUniformScaleToRenderer(
+void BaseRenderProperty::setDecimalScaleUniformAttribute(
     GfxDriver::Material& activeMaterial) const {
   if (_decimalExpScale > 0 && _outType) {
     activeMaterial.setUniformAttribute<uint64_t>(_name + "_ExpScale", _decimalExpScale);
@@ -709,7 +709,7 @@ ColorUnion RenderProperty<ColorUnion, 1>::getUniformValue() const {
 }
 
 template <>
-void RenderProperty<ColorUnion, 1>::bindUniformToRenderer(
+void RenderProperty<ColorUnion, 1>::setUniformAttribute(
     GfxDriver::Material& activeMaterial,
     const std::string& uniformAttrName) const {
   if (_inType) {

@@ -595,11 +595,13 @@ void PolyMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
 void PolyMark::_bindUniformProperties(GfxDriver::Material& activeMaterial,
                                       const BaseRenderPropertyConstSet& props,
                                       const bool isFillPass) {
+  RENDER_LOG_SCOPE();
   for (auto prop : _propBufLocState.vboProps) {
     if (props.find(prop) != props.end() &&
         activeMaterial.hasVertexAttribute(prop->getName())) {
       const auto& scaleRefPtr = prop->getScaleReference();
       if (scaleRefPtr != nullptr) {
+        RENDER_LOG() << "bind vbo property: " << prop->getName();
         scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
       }
     }
@@ -609,6 +611,7 @@ void PolyMark::_bindUniformProperties(GfxDriver::Material& activeMaterial,
     if (props.find(prop) != props.end()) {
       const auto& scaleRefPtr = prop->getScaleReference();
       if (scaleRefPtr != nullptr) {
+        RENDER_LOG() << "bind ssbo property: " << prop->getName();
         scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
       }
     }
@@ -621,18 +624,18 @@ void PolyMark::_bindUniformProperties(GfxDriver::Material& activeMaterial,
         scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
       }
 
-      prop->bindUniformToRenderer(activeMaterial, prop->getName());
+      prop->setUniformAttribute(activeMaterial, prop->getName());
     }
   }
 
   for (auto prop : _propBufLocState.decimalProps) {
     if (props.find(prop) != props.end()) {
-      prop->bindUniformScaleToRenderer(activeMaterial);
+      prop->setDecimalScaleUniformAttribute(activeMaterial);
     }
   }
 
   BaseMark::_bindIDPropUniformAttributes(activeMaterial);
-  BaseMark::_bindUniformProperties(activeMaterial);
+  BaseMark::_setProjectionUniformAttributes(activeMaterial);
 
   activeMaterial.setUniformAttribute("uViewProjMatrix",
                                      _ctx.getViewProjMatrix().getDataArrayRef());

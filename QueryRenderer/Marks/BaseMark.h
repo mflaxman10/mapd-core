@@ -226,7 +226,7 @@ class BaseMark {
   void _setColorConvertSubroutines(ShaderBuilder& builder,
                                    const ColorRenderProperty& colorProp);
 
-  void _bindUniformProperties(GfxDriver::Material& activeMaterial);
+  void _setProjectionUniformAttributes(GfxDriver::Material& activeMaterial);
   void _bindIDPropUniformAttributes(GfxDriver::Material& activeMaterial);
   void _bindKeyPropUniformAttributes(GfxDriver::Material& activeMaterial);
 

@@ -119,10 +119,10 @@ class BaseRenderProperty {
   void addToVboAttrMap(const GpuId& gpuId,
                        ::GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap) const;
 
-  virtual void bindUniformToRenderer(GfxDriver::Material& activeMaterial,
-                                     const std::string& uniformAttrName) const = 0;
+  virtual void setUniformAttribute(GfxDriver::Material& activeMaterial,
+                                   const std::string& uniformAttrName) const = 0;
 
-  void bindUniformScaleToRenderer(GfxDriver::Material& activeMaterial) const;
+  void setDecimalScaleUniformAttribute(GfxDriver::Material& activeMaterial) const;
 
   std::string getDataColumnName() const { return _vboAttrName; }
   const std::string& getDataColumnNameRef() const { return _vboAttrName; }
@@ -304,8 +304,8 @@ class RenderProperty : public BaseRenderProperty {
 
   T getUniformValue() const { return _uniformVal.getVal<T>(); };
 
-  void bindUniformToRenderer(GfxDriver::Material& activeMaterial,
-                             const std::string& uniformAttrName) const override {
+  void setUniformAttribute(GfxDriver::Material& activeMaterial,
+                           const std::string& uniformAttrName) const override {
     if (_inType) {
       if (_vboInitType == VboInitType::FROM_SCALEREF) {
         if (dynamic_cast<::GfxDriver::TypeGLSL<int, 1>*>(_inType.get())) {
@@ -699,7 +699,7 @@ template <>
     const;
 
 template <>
-void RenderProperty<::GfxDriver::ColorUnion, 1>::bindUniformToRenderer(
+void RenderProperty<::GfxDriver::ColorUnion, 1>::setUniformAttribute(
     GfxDriver::Material& activeMaterial,
     const std::string& uniformAttrName) const;
 

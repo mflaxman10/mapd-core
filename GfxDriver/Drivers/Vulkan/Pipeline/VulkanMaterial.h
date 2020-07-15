@@ -17,7 +17,7 @@ class VulkanMaterial : public Material {
  public:
   explicit VulkanMaterial(const DeviceContext& device_ctx,
                           std::string_view resource_tracking_string,
-                          ShaderCacheShPtrVector& caches);
+                          ShaderCacheShPtrVector& shader_caches);
   explicit VulkanMaterial(const DeviceContext& device_ctx,
                           const Material& material_to_clone);
   VulkanMaterial() = delete;

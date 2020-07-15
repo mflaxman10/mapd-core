@@ -4,6 +4,7 @@
 
 #include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/UniformBuffer.h"
 
@@ -12,8 +13,8 @@ namespace GL {
 
 GLMaterial::GLMaterial(const DeviceContext& device_ctx,
                        std::string_view resource_tracking_string,
-                       ShaderCacheShPtrVector& caches)
-    : Material(device_ctx, resource_tracking_string, caches) {
+                       ShaderCacheShPtrVector& shader_caches)
+    : Material(device_ctx, resource_tracking_string, shader_caches) {
   createShaderProgram();
 }
 
@@ -29,7 +30,8 @@ GLMaterial::~GLMaterial() {
 void GLMaterial::createShaderProgram() {
   auto& gl_rsrc_mgr =
       static_cast<GL::GLResourceManager&>(device_ctx_.getResourceManager());
-  shader_program_ = gl_rsrc_mgr.createShaderProgram(resource_tracking_string_, caches_);
+  shader_program_ =
+      gl_rsrc_mgr.createShaderProgram(resource_tracking_string_, shader_caches_);
 }
 
 void GLMaterial::destroyShaderProgram() {
@@ -40,6 +42,7 @@ void GLMaterial::destroyShaderProgram() {
 
 void GLMaterial::setSamplerAttribute(std::string_view attr_name,
                                      const Texture2d& texture) {
+  RENDER_LOG_SCOPE() << "Texture2d";
   int texture_unit, array_size;
   std::tie(texture_unit, array_size) = getSamplerBindingAndArraySize(attr_name);
   CHECK_EQ(array_size, 1);
@@ -49,6 +52,7 @@ void GLMaterial::setSamplerAttribute(std::string_view attr_name,
 
 void GLMaterial::setSamplerAttribute(std::string_view attr_name,
                                      const Texture2dArray& texture_array) {
+  RENDER_LOG_SCOPE() << "Texture2dArray";
   int first_texture_unit, array_size;
   std::tie(first_texture_unit, array_size) = getSamplerBindingAndArraySize(attr_name);
   CHECK_EQ(array_size, 1);
@@ -59,6 +63,7 @@ void GLMaterial::setSamplerAttribute(std::string_view attr_name,
 void GLMaterial::setSamplerArrayAttribute(
     std::string_view attr_name,
     const std::vector<resource_ptr<Texture2dArray>>& texture_arrays) {
+  RENDER_LOG_SCOPE();
   int first_texture_unit, array_size;
   std::tie(first_texture_unit, array_size) = getSamplerBindingAndArraySize(attr_name);
   CHECK_EQ(array_size, static_cast<int>(texture_arrays.size()));
@@ -71,6 +76,7 @@ void GLMaterial::setSamplerArrayAttribute(
 
 void GLMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
                                             const Texture2d& texture) {
+  RENDER_LOG_SCOPE() << "Texture2d singleton";
   int image_unit, array_size;
   std::tie(image_unit, array_size) = getStorageImageBindingAndArraySize(attr_name);
   CHECK_EQ(array_size, 1);
@@ -80,6 +86,7 @@ void GLMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
 
 void GLMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
                                             const Texture2dArray& texture_array) {
+  RENDER_LOG_SCOPE() << "Texture2dArray singleton";
   int first_image_unit, array_size;
   std::tie(first_image_unit, array_size) = getStorageImageBindingAndArraySize(attr_name);
   CHECK_EQ(array_size, 1);
@@ -89,6 +96,7 @@ void GLMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
 
 void GLMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
                                             const std::vector<Texture2d*>& textures) {
+  RENDER_LOG_SCOPE() << "Texture2d vector";
   int first_image_unit, array_size;
   std::tie(first_image_unit, array_size) = getStorageImageBindingAndArraySize(attr_name);
   CHECK_EQ(array_size, static_cast<int>(textures.size()));
@@ -101,7 +109,8 @@ void GLMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
 
 void GLMaterial::bindShaderStorageBufferToBlock(std::string_view block_name,
                                                 const ShaderStorageBuffer* ssbo) {
-  for (auto const& cache : caches_) {
+  RENDER_LOG_SCOPE();
+  for (auto const& cache : shader_caches_) {
     auto const& reflection = cache->getReflection();
     auto buffer_binding = reflection.getShaderStorageBufferBinding(block_name);
     if (buffer_binding >= 0) {
@@ -115,6 +124,8 @@ void GLMaterial::bindShaderStorageBufferToBlock(std::string_view block_name,
 }
 
 void GLMaterial::bindLocalUniformBuffers() const {
+  RENDER_LOG_SCOPE() << " material: " << shader_program_->getTrackingData().origin
+                     << "  id: " << shader_program_->getResourceHandle();
   auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
   for (auto const& binding_and_ubo : local_uniform_buffers_) {
     gl_context->bindUniformBuffer(
@@ -124,6 +135,8 @@ void GLMaterial::bindLocalUniformBuffers() const {
 }
 
 void GLMaterial::unbindLocalUniformBuffers() const {
+  RENDER_LOG_SCOPE() << " material: " << shader_program_->getTrackingData().origin
+                     << "  id: " << shader_program_->getResourceHandle();
   auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
   for (auto const& binding_and_ubo : local_uniform_buffers_) {
     gl_context->bindUniformBuffer(binding_and_ubo.first, nullptr);

@@ -209,7 +209,7 @@ InteropBufferHandle QueryRenderManager::getCudaHandle(size_t gpu_index) {
       setCudaContext(gpu_index);
       DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
       query_result_buffer->reset();
-      rtn = query_result_buffer->getCudaHandlePreQuery();
+      rtn = query_result_buffer->getHandleForInteropUse();
     });
   }
 
@@ -233,7 +233,7 @@ void QueryRenderManager::setCudaHandleUsedBytes(size_t gpu_index,
     command_queue_->submit([&] {
       setCudaContext(gpu_index);
       DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
-      query_result_buffer->updatePostQuery(num_used_bytes);
+      query_result_buffer->updateMappedBytesUsedPostQuery(num_used_bytes);
 
       if (vert_layout) {
         query_result_buffer->setQueryDataLayout(vert_layout, num_used_bytes);
@@ -288,7 +288,7 @@ void QueryRenderManager::setRenderBufferDataLayout(
     command_queue_->submit([&] {
       GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(),
                                                        false);
-      query_result_buffer->updatePostQuery(num_used_bytes);
+      query_result_buffer->updateMappedBytesUsedPostQuery(num_used_bytes);
 
       query_result_buffer->setQueryDataLayout(vert_layout, num_used_bytes, offset_bytes);
     });

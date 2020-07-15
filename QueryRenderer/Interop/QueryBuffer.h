@@ -72,14 +72,17 @@ class QueryBuffer {
     RUNTIME_EX_ASSERT(!layout_ptr,
                       "getNumUsedBytes() must take no arguments. Perhaps this function "
                       "was meant to be overridden by a derived class");
-    return used_bytes_;
+    return mapped_used_byte_size_;
   }
 
   uint64_t getNumBytes() const {
     return (buffer_resource_ ? buffer_resource_->getNumBytes() : 0);
   }
-  void setUsedBytes(const uint64_t used_bytes) { used_bytes_ = used_bytes; }
-  void reset() { used_bytes_ = 0; }
+  void setUsedBytes(const uint64_t mapped_used_bytes) {
+    mapped_used_byte_size_ = mapped_used_bytes;
+  }
+  void rebuild(const uint64_t num_bytes);
+  void reset() { mapped_used_byte_size_ = 0; }
 
   gfx::ResourceType getResourceType() const {
     CHECK(buffer_resource_);
@@ -91,15 +94,9 @@ class QueryBuffer {
     return buffer_resource_.get();
   }
 
-#ifdef HAVE_CUDA
-  InteropBufferHandle getCudaHandleForCudaUse(const bool use_all_allocated_bytes = false);
-  void unsetCudaHandleForRenderUse();
-
-  InteropBufferHandle getCudaHandlePreQuery(const bool use_all_allocated_bytes = false);
-#endif
-
-  void updatePostQuery(const uint64_t num_used_bytes);
-  void rebuild(const uint64_t num_bytes);
+  InteropBufferHandle getHandleForInteropUse(const bool use_all_allocated_bytes = false);
+  void releaseHandleForRenderUse();
+  void updateMappedBytesUsedPostQuery(const uint64_t num_used_bytes);
 
   operator std::string() const;
 
@@ -107,27 +104,20 @@ class QueryBuffer {
   gfx::ResourceManager& resource_mgr_;
   gfx::resource_ptr<gfx::BufferWrapper> buffer_resource_;
 
+ private:
+  InteropBufferHandle mapped_buffer_handle_;
+  uint64_t mapped_used_byte_size_;
+
 #ifdef HAVE_CUDA
+  std::unordered_map<CUcontext, CUgraphicsResource> cuda_resource_map_;
+  std::unordered_set<CUgraphicsResource> mapped_cuda_resources_;
+  CUgraphicsResource getCudaGraphicsResource();
+  void mapCudaGraphicsResource(CUgraphicsResource& cuda_gfx_resource);
+  void unmapCudaGraphicsResource(const CUgraphicsResource& cuda_gfx_resource);
+
   void initCudaGraphicsResource();
   void removeCudaGraphicsResource();
   void removeAllCudaGraphicsResources();
-#endif
-
- private:
-  bool is_mapped_for_interop_;
-  uint64_t used_bytes_;
-
-#ifdef HAVE_CUDA
-  CUdeviceptr mapped_interop_ptr_;
-  uint64_t mapped_used_bytes_;
-
-  std::unordered_map<CUcontext, CUgraphicsResource> cuda_resource_map_;
-  std::unordered_set<CUgraphicsResource> mapped_cuda_resources_;
-
-  CUgraphicsResource getCudaGraphicsResource();
-
-  void mapCudaGraphicsResource(CUgraphicsResource& cuda_gfx_resource);
-  void unmapCudaGraphicsResource(const CUgraphicsResource& cuda_gfx_resource);
 #endif  // HAVE_CUDA
 };
 
@@ -148,20 +138,14 @@ class QueryLayoutBuffer {
   uint64_t getNumUsedBytes(const QueryDataLayoutShPtr& layout_ptr = nullptr) const;
   uint64_t getLayoutOffsetBytes(const QueryDataLayoutShPtr& layout_ptr = nullptr) const;
 
-#ifdef HAVE_CUDA
-  InteropBufferHandle getCudaHandleForCudaUse(
-      const bool use_all_allocated_bytes = false) {
-    return src_interop_buffer_.getCudaHandleForCudaUse(use_all_allocated_bytes);
+  InteropBufferHandle getHandleForInteropUse(const bool use_all_allocated_bytes = false) {
+    return src_interop_buffer_.getHandleForInteropUse(use_all_allocated_bytes);
   }
-  void unsetCudaHandleForRenderUse() {
-    return src_interop_buffer_.unsetCudaHandleForRenderUse();
+  void releaseHandleForRenderUse() {
+    return src_interop_buffer_.releaseHandleForRenderUse();
   }
-  InteropBufferHandle getCudaHandlePreQuery(const bool use_all_allocated_bytes = false) {
-    return src_interop_buffer_.getCudaHandlePreQuery(use_all_allocated_bytes);
-  }
-#endif
-  void updatePostQuery(const uint64_t num_used_bytes) {
-    src_interop_buffer_.updatePostQuery(num_used_bytes);
+  void updateMappedBytesUsedPostQuery(const uint64_t num_used_bytes) {
+    src_interop_buffer_.updateMappedBytesUsedPostQuery(num_used_bytes);
   }
   void rebuild(const uint64_t num_bytes) { src_interop_buffer_.rebuild(num_bytes); }
   void reset();

@@ -61,7 +61,7 @@ void set_the_line_table_buffers_ready_for_render(
   // NOTE: it is assumed that all bytes allocated are used
   if (line_buffers.verts) {
     auto used_bytes = line_buffers.verts->getNumBytes();
-    line_buffers.verts->updatePostQuery(used_bytes);
+    line_buffers.verts->updateMappedBytesUsedPostQuery(used_bytes);
 
     if (vert_layout) {
       line_buffers.verts->setQueryDataLayout(vert_layout, used_bytes, 0);
@@ -72,7 +72,7 @@ void set_the_line_table_buffers_ready_for_render(
 
   if (line_buffers.per_row_data) {
     auto used_bytes = line_buffers.per_row_data->getNumBytes();
-    line_buffers.per_row_data->updatePostQuery(used_bytes);
+    line_buffers.per_row_data->updateMappedBytesUsedPostQuery(used_bytes);
 
     if (ssbo_layout) {
       line_buffers.per_row_data->setQueryDataLayout(ssbo_layout, used_bytes, 0);
@@ -82,16 +82,17 @@ void set_the_line_table_buffers_ready_for_render(
   }
 
   if (line_buffers.indices) {
-    line_buffers.indices->updatePostQuery(line_buffers.indices->getNumBytes());
+    line_buffers.indices->updateMappedBytesUsedPostQuery(
+        line_buffers.indices->getNumBytes());
   }
 
   if (line_buffers.indirectVertexStruct) {
-    line_buffers.indirectVertexStruct->updatePostQuery(
+    line_buffers.indirectVertexStruct->updateMappedBytesUsedPostQuery(
         line_buffers.indirectVertexStruct->getNumBytes());
   }
 
   if (line_buffers.indirectIndexStruct) {
-    line_buffers.indirectIndexStruct->updatePostQuery(
+    line_buffers.indirectIndexStruct->updateMappedBytesUsedPostQuery(
         line_buffers.indirectIndexStruct->getNumBytes());
   }
 }
@@ -137,7 +138,7 @@ void LineMgr::bufferLineData(
 
 #ifdef HAVE_CUDA
     if (line_data_buffers.verts) {
-      auto verts_cuda_handle = line_data_buffers.verts->getCudaHandlePreQuery();
+      auto verts_cuda_handle = line_data_buffers.verts->getHandleForInteropUse();
       size_t cu_vertex_byte_offset = 0;
       for (const auto& line_draw_buffer_data : line_draw_buffer_data_vec) {
         cuMemcpyHtoD(
@@ -163,7 +164,7 @@ void LineMgr::bufferLineData(
 
     if (use_index_buffer && line_byte_data.num_index_buffer_bytes > 0) {
       CHECK(line_data_buffers.indices);
-      auto indices_cuda_handle = line_data_buffers.indices->getCudaHandlePreQuery();
+      auto indices_cuda_handle = line_data_buffers.indices->getHandleForInteropUse();
 
       size_t cu_index_byte_offset = 0;
       for (const auto& line_draw_buffer_data : line_draw_buffer_data_vec) {
@@ -177,7 +178,7 @@ void LineMgr::bufferLineData(
 
     if (line_data_buffers.per_row_data) {
       auto per_row_data_cuda_handle =
-          line_data_buffers.per_row_data->getCudaHandlePreQuery();
+          line_data_buffers.per_row_data->getHandleForInteropUse();
       cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(per_row_data_cuda_handle.handle),
                    render_query_result_data.get(),
                    line_byte_data.num_ssbo_bytes);
@@ -185,7 +186,7 @@ void LineMgr::bufferLineData(
 
     if (line_data_buffers.indirectVertexStruct) {
       auto indirect_vertex_struct_cuda_handle =
-          line_data_buffers.indirectVertexStruct->getCudaHandlePreQuery();
+          line_data_buffers.indirectVertexStruct->getHandleForInteropUse();
       cuMemcpyHtoD(
           reinterpret_cast<CUdeviceptr>(indirect_vertex_struct_cuda_handle.handle),
           &indir_draw_vbo_data[0],
@@ -194,7 +195,7 @@ void LineMgr::bufferLineData(
 
     if (use_index_buffer && line_data_buffers.indirectIndexStruct) {
       auto indirect_index_struct_cuda_handle =
-          line_data_buffers.indirectIndexStruct->getCudaHandlePreQuery();
+          line_data_buffers.indirectIndexStruct->getHandleForInteropUse();
       cuMemcpyHtoD(
           reinterpret_cast<CUdeviceptr>(indirect_index_struct_cuda_handle.handle),
           &indir_draw_ibo_data[0],
@@ -303,14 +304,14 @@ LineInteropBufferHandles LineMgr::getLineTableInSituBuffersCudaHandles(
     GfxDriver::DeviceContext::ContextGuard ctx_guard(
         &global_context_.getGpuDataFromIndex(gpu_index).getDeviceContext(), false);
     if (line_buffers.verts) {
-      rtn.vbo_handle = line_buffers.verts->getCudaHandlePreQuery();
+      rtn.vbo_handle = line_buffers.verts->getHandleForInteropUse();
     }
     if (line_buffers.per_row_data) {
-      rtn.ssbo_handle = line_buffers.per_row_data->getCudaHandlePreQuery();
+      rtn.ssbo_handle = line_buffers.per_row_data->getHandleForInteropUse();
     }
     if (line_buffers.indirectVertexStruct) {
       rtn.line_indirect_vbo_handle =
-          line_buffers.indirectVertexStruct->getCudaHandlePreQuery();
+          line_buffers.indirectVertexStruct->getHandleForInteropUse();
     }
   });
 #endif

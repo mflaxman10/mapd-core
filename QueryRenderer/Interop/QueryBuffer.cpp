@@ -23,15 +23,7 @@ constexpr gfx::BufferAccessFreq default_access_freq = gfx::BufferAccessFreq::kDy
 QueryBuffer::QueryBuffer(gfx::ResourceManager& resource_mgr,
                          const gfx::BufferType buffer_type,
                          const uint64_t num_bytes)
-    : resource_mgr_(resource_mgr)
-    , buffer_resource_(nullptr)
-    , is_mapped_for_interop_(false)
-    , used_bytes_(0)
-#ifdef HAVE_CUDA
-    , mapped_interop_ptr_(0)
-    , mapped_used_bytes_(0)
-#endif  // HAVE_CUDA
-{
+    : resource_mgr_(resource_mgr), buffer_resource_(nullptr), mapped_used_byte_size_(0) {
   if (num_bytes > 0) {
     buffer_resource_ =
         resource_mgr_.createBuffer(buffer_type,
@@ -62,10 +54,9 @@ int32_t QueryBuffer::getGpuId() const {
   return buffer_resource_->getDeviceContext().getGpuId();
 }
 
-#ifdef HAVE_CUDA
 namespace {
 constexpr uint64_t max_buffer_size() {
-  return 0x1660000000;  // max buf size of 96GB (max gpu mem using NVLink)
+  return 0x1660000000;  // max buf size of 96GB (max gpu mem using NVLink with a )
 }
 
 constexpr uint64_t max_4byte_int() {
@@ -73,20 +64,23 @@ constexpr uint64_t max_4byte_int() {
 }
 }  // namespace
 
-InteropBufferHandle QueryBuffer::getCudaHandleForCudaUse(
+InteropBufferHandle QueryBuffer::getHandleForInteropUse(
     const bool use_all_allocated_bytes) {
   const auto gpu_id = getGpuId();
 
   // TODO(croot): what if the buffer is already being used in some operation.
   // We may want to look into some kind of command queue on the buffers,
   // using some kind of sync object or the like
-  if (!is_mapped_for_interop_) {
-    // now map the buffer for cuda
-    CUgraphicsResource cuda_gfx_resource = getCudaGraphicsResource();
-    mapCudaGraphicsResource(cuda_gfx_resource);
+  if (mapped_buffer_handle_.handle == nullptr) {
+    auto& mapped_byte_size = mapped_buffer_handle_.mapped_byte_size;
 
     CHECK(buffer_resource_);
     auto num_buffer_bytes = buffer_resource_->getNumBytes();
+
+#ifdef HAVE_CUDA
+    // now map the buffer for cuda
+    CUgraphicsResource cuda_gfx_resource = getCudaGraphicsResource();
+    mapCudaGraphicsResource(cuda_gfx_resource);
 
     // NOTE: so it seems that although the second argument to
     // cuGraphicsResourceGetMappedPointer() is a size_t*, from experimentation its seems
@@ -101,86 +95,73 @@ InteropBufferHandle QueryBuffer::getCudaHandleForCudaUse(
     RUNTIME_EX_ASSERT(num_buffer_bytes <= max_buffer_size(),
                       "Only buffers less than size " + std::to_string(max_buffer_size()) +
                           " are supported.");
-    uint64_t mapped_bytes = 0;
+
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-        cuGraphicsResourceGetMappedPointer(&mapped_interop_ptr_,
-                                           reinterpret_cast<size_t*>(&mapped_bytes),
-                                           cuda_gfx_resource),
+        cuGraphicsResourceGetMappedPointer(
+            reinterpret_cast<CUdeviceptr*>(&mapped_buffer_handle_.handle),
+            reinterpret_cast<size_t*>(&mapped_byte_size),
+            cuda_gfx_resource),
         gpu_id,
         "mapping cuda buffer " + std::string(*this));
 
-    mapped_used_bytes_ = mapped_bytes;
-    if (num_buffer_bytes == mapped_bytes ||
-        num_buffer_bytes == (mapped_bytes & max_4byte_int())) {
-      mapped_used_bytes_ = num_buffer_bytes;
+    if (num_buffer_bytes == (mapped_byte_size & max_4byte_int())) {
+      mapped_byte_size = num_buffer_bytes;
     } else if (num_buffer_bytes > max_4byte_int()) {
       for (uint64_t i = 1; i <= (max_buffer_size() >> 32); ++i) {
-        // only going 0x8FFFFFFFF deep here, so max of 38.5GB buffer
-        // TODO(croot): should we go higher than this?
-        if (num_buffer_bytes == (i << 32) + (mapped_bytes & max_4byte_int())) {
-          mapped_used_bytes_ = num_buffer_bytes;
+        // going bit-by-bit to capture the real mapped buffer size due to the NOTE above.
+        // With a 96GB max buffer size, this loop will iterate a max 22 times
+        // (0x166FFFFFFF >> 32)
+        if (num_buffer_bytes == (i << 32) + (mapped_byte_size & max_4byte_int())) {
+          mapped_byte_size = num_buffer_bytes;
           break;
         }
       }
     }
+#else
+    THROW_RUNTIME_EX("Cuda-disabled interop is currently unsupported");
+#endif  // HAVE_CUDA
 
     if (use_all_allocated_bytes) {
-      LOG_IF(ERROR, mapped_used_bytes_ != num_buffer_bytes)
+      LOG_IF(ERROR, mapped_byte_size != num_buffer_bytes)
           << "QueryBuffer " << gpu_id << ": couldn't successfully map all "
-          << num_buffer_bytes << " bytes. Was only able to map " << mapped_used_bytes_
+          << num_buffer_bytes << " bytes. Was only able to map " << mapped_byte_size
           << " bytes for cuda.";
 
     } else {
-      LOG_IF(WARNING, mapped_used_bytes_ != num_buffer_bytes)
+      LOG_IF(WARNING, mapped_byte_size != num_buffer_bytes)
           << "QueryBuffer " << gpu_id << ": couldn't successfully map all "
-          << num_buffer_bytes << " bytes. Was only able to map " << mapped_used_bytes_
+          << num_buffer_bytes << " bytes. Was only able to map " << mapped_byte_size
           << " bytes for cuda.";
     }
-
-    is_mapped_for_interop_ = true;
   }
 
-  return {reinterpret_cast<int8_t*>(mapped_interop_ptr_), mapped_used_bytes_};
+  return mapped_buffer_handle_;
 }
 
-void QueryBuffer::unsetCudaHandleForRenderUse() {
-  if (!is_mapped_for_interop_) {
+void QueryBuffer::releaseHandleForRenderUse() {
+  if (mapped_buffer_handle_.handle == nullptr) {
     return;
   }
 
+#ifdef HAVE_CUDA
   // unmap buffer object
   CUgraphicsResource cuda_gfx_resource = getCudaGraphicsResource();
   unmapCudaGraphicsResource(cuda_gfx_resource);
-
-  is_mapped_for_interop_ = false;
-  mapped_interop_ptr_ = 0;
-  mapped_used_bytes_ = 0;
-}
-
-InteropBufferHandle QueryBuffer::getCudaHandlePreQuery(
-    const bool use_all_allocated_bytes) {
-  // Handling the state of the buffer since the GL VBO needs to be mapped/unmapped to/from
-  // a CUDA buffer. Managing the state ensures that the mapping/unmapping is done in the
-  // appropriate order.
-
-  // TODO(croot): make thread safe? There is already a mutex in the QueryRenderManager
-  // class so it is essentially thread safe now, but perhaps that mutex should be here, or
-  // an additional one here. Might improve thread performance.
-  return getCudaHandleForCudaUse(use_all_allocated_bytes);
-}
+#else
+  THROW_RUNTIME_EX("Cuda-disabled interop currently unsupported.");
 #endif  // HAVE_CUDA
 
-void QueryBuffer::updatePostQuery(const uint64_t num_used_bytes) {
-  used_bytes_ = num_used_bytes;
+  mapped_buffer_handle_ = {nullptr, 0};
+}
 
-#ifdef HAVE_CUDA
-  unsetCudaHandleForRenderUse();
-#endif
+void QueryBuffer::updateMappedBytesUsedPostQuery(const uint64_t num_used_bytes) {
+  mapped_used_byte_size_ = num_used_bytes;
+  releaseHandleForRenderUse();
 }
 
 void QueryBuffer::rebuild(const uint64_t num_bytes) {
-  RUNTIME_EX_ASSERT(!is_mapped_for_interop_,
-                    "Cannot rebuild a buffer while it is currently mapped for cuda.");
+  RUNTIME_EX_ASSERT(mapped_buffer_handle_.handle == nullptr,
+                    "Cannot rebuild a buffer while it is currently mapped for interop.");
 
   if (buffer_resource_) {
     if (num_bytes != buffer_resource_->getNumBytes()) {
@@ -210,7 +191,7 @@ void QueryBuffer::initCudaGraphicsResource() {
   CUcontext current_cuda_context;
   CUdevice cuda_context_device;
 
-  CHECK(!is_mapped_for_interop_);
+  CHECK(mapped_buffer_handle_.handle == nullptr);
 
   auto gpu_id = getGpuId();
   CHECK_RENDER_CUDA_ERRORS(cuCtxGetCurrent(&current_cuda_context), gpu_id);
@@ -252,7 +233,7 @@ void QueryBuffer::removeCudaGraphicsResource() {
   CUcontext current_cuda_context;
   CUdevice cuda_context_device;
 
-  CHECK(!is_mapped_for_interop_);
+  CHECK(mapped_buffer_handle_.handle == nullptr);
 
   auto gpu_id = getGpuId();
   CHECK_RENDER_CUDA_ERRORS(cuCtxGetCurrent(&current_cuda_context), gpu_id);

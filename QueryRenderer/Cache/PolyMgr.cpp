@@ -72,7 +72,7 @@ void set_the_poly_table_buffer_ready_for_render(const PolyBufferPtrs& poly_buffe
   // NOTE: it is assumed that all bytes allocated are used
   if (poly_buffers.verts) {
     auto used_bytes = poly_buffers.verts->getNumBytes();
-    poly_buffers.verts->updatePostQuery(used_bytes);
+    poly_buffers.verts->updateMappedBytesUsedPostQuery(used_bytes);
 
     if (vert_layout) {
       poly_buffers.verts->setQueryDataLayout(vert_layout, used_bytes, 0);
@@ -81,7 +81,7 @@ void set_the_poly_table_buffer_ready_for_render(const PolyBufferPtrs& poly_buffe
 
   if (poly_buffers.per_row_data) {
     auto used_bytes = poly_buffers.per_row_data->getNumBytes();
-    poly_buffers.per_row_data->updatePostQuery(used_bytes);
+    poly_buffers.per_row_data->updateMappedBytesUsedPostQuery(used_bytes);
 
     if (ssbo_layout) {
       poly_buffers.per_row_data->setQueryDataLayout(ssbo_layout, used_bytes, 0);
@@ -89,17 +89,17 @@ void set_the_poly_table_buffer_ready_for_render(const PolyBufferPtrs& poly_buffe
   }
 
   if (poly_buffers.line_draw_struct) {
-    poly_buffers.line_draw_struct->updatePostQuery(
+    poly_buffers.line_draw_struct->updateMappedBytesUsedPostQuery(
         poly_buffers.line_draw_struct->getNumBytes());
   }
 
   if (poly_buffers.poly_draw_struct) {
-    poly_buffers.poly_draw_struct->updatePostQuery(
+    poly_buffers.poly_draw_struct->updateMappedBytesUsedPostQuery(
         poly_buffers.poly_draw_struct->getNumBytes());
   }
 
   if (poly_buffers.bounds_draw_struct) {
-    poly_buffers.bounds_draw_struct->updatePostQuery(
+    poly_buffers.bounds_draw_struct->updateMappedBytesUsedPostQuery(
         poly_buffers.bounds_draw_struct->getNumBytes());
   }
 }
@@ -152,20 +152,20 @@ PolyInteropBufferHandles PolyMgr::getPolyTableInSituBuffersCudaHandles(
     GfxDriver::DeviceContext::ContextGuard ctx_guard(
         &global_context_.getGpuDataFromIndex(gpu_index).getDeviceContext(), false);
     if (buffers.verts) {
-      rtn.vbo_handle = buffers.verts->getCudaHandlePreQuery();
+      rtn.vbo_handle = buffers.verts->getHandleForInteropUse();
     }
     if (buffers.per_row_data) {
-      rtn.ssbo_handle = buffers.per_row_data->getCudaHandlePreQuery();
+      rtn.ssbo_handle = buffers.per_row_data->getHandleForInteropUse();
     }
     if (buffers.line_draw_struct) {
-      rtn.line_indirect_vbo_handle = buffers.line_draw_struct->getCudaHandlePreQuery();
+      rtn.line_indirect_vbo_handle = buffers.line_draw_struct->getHandleForInteropUse();
     }
     if (buffers.poly_draw_struct) {
-      rtn.poly_indirect_vbo_handle = buffers.poly_draw_struct->getCudaHandlePreQuery();
+      rtn.poly_indirect_vbo_handle = buffers.poly_draw_struct->getHandleForInteropUse();
     }
     if (buffers.bounds_draw_struct) {
       rtn.bounds_indirect_vbo_handle =
-          buffers.bounds_draw_struct->getCudaHandlePreQuery();
+          buffers.bounds_draw_struct->getHandleForInteropUse();
     }
   });
 #endif

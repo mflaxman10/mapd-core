@@ -77,7 +77,7 @@ CudaMappedBuffers::~CudaMappedBuffers() {
           ctx_guard.activate(&device_context);
           deviceactive = true;
         }
-        bufitem.first->unsetCudaHandleForRenderUse();
+        bufitem.first->releaseHandleForRenderUse();
       }
     }
   }
@@ -136,7 +136,7 @@ CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(
               // TODO(scb) pull this out and capture in the lambda instead?
               ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
                   &(*perGpuItr)->getDeviceContext(), false);
-              auto cudaHandle = buffer->getCudaHandleForCudaUse();
+              auto cudaHandle = buffer->getHandleForInteropUse();
               auto insert = itr->second.insert({buffer, cudaHandle});
               CHECK(insert.second);
               bitr = insert.first;

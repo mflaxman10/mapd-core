@@ -211,7 +211,11 @@ void RenderAllocatorMap::prepForRendering(
         i, render_allocator_map_[i].getAllocatedSize(), query_data_layout);
   }
 #endif  // HAVE_CUDA
-  // Note: Without cuda, we don't need to unmap buffers back to opengl
+  // NOTE: We need to do this clear so the data layout is maintained in the query output
+  // buffers. If this clear isn't performed, the RenderAllocatorMap destructor would
+  // eventually be called which sets the used bytes of the query output buffers to 0 which
+  // in turn deletes all the layouts attached. Note: Without cuda, we don't need to unmap
+  // buffers back to opengl so the clear is all that's needed.
   render_allocator_map_.clear();
 #endif  // HAVE_RENDERINGG
 }

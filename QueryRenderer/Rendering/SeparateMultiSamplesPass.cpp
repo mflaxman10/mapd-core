@@ -12,6 +12,8 @@
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/Texture2d.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/GlobalRenderContext.h"
+#include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 #include "QueryRenderer/ResourceTracking.h"
 #include "Shared/scope.h"
 
@@ -23,7 +25,8 @@ using ::gfx::TextureSamplerState;
 
 namespace QueryRenderer {
 
-constexpr static std::string_view resource_tracking_name = "Separate MS Pass";
+static constexpr std::string_view resource_tracking_name = "Separate MS Pass";
+static constexpr std::string_view color_tex_attr_name = "colorTex";
 
 SeparateMultiSamplesPass::GpuData::GpuData(const gfx::DeviceContext& device_ctx)
     : device_ctx_{device_ctx} {}
@@ -72,6 +75,38 @@ void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
   }
 }
 
+void SeparateMultiSamplesPass::GpuData::postPrepareRenderTargets(
+    const GlobalRenderContext& global_ctx,
+    const GpuId gpu_id) {
+  // this should always exist fully
+  resources_rndr_.framebuffer =
+      global_ctx.getGpuData(gpu_id).getRenderFramebuffer()->getFramebuffer();
+  CHECK(resources_rndr_.framebuffer);
+  auto texture = resources_rndr_.framebuffer->getAttachmentManager().getAttachmentTexture(
+      gfx::Framebuffer::Attachment::kColor0);
+  CHECK(texture);
+  resources_rndr_.material->clearResourceBindingCache();
+  resources_rndr_.material->setSamplerAttribute(color_tex_attr_name, *texture);
+
+  // this will only exist in multi-GPU and only on one GPU
+  // tolerate various levels of lazy initialization
+  resources_comp_.framebuffer = nullptr;
+  auto compositor = global_ctx.getMultiGpuCompositor();
+  if (compositor) {
+    if (gpu_id == global_ctx.getCompositorGpuId()) {
+      resources_comp_.framebuffer = compositor->getFramebuffer().getFramebuffer();
+      if (resources_comp_.framebuffer) {
+        auto texture =
+            resources_comp_.framebuffer->getAttachmentManager().getAttachmentTexture(
+                gfx::Framebuffer::Attachment::kColor0);
+        CHECK(texture);
+        resources_comp_.material->clearResourceBindingCache();
+        resources_comp_.material->setSamplerAttribute(color_tex_attr_name, *texture);
+      }
+    }
+  }
+}
+
 void SeparateMultiSamplesPass::GpuData::destroyResources() {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, false);
   auto& resource_mgr = device_ctx_.getResourceManager();
@@ -88,10 +123,17 @@ void SeparateMultiSamplesPass::GpuData::destroyResources() {
   }
   textures_.clear();
 
-  if (pipeline_) {
-    resource_mgr.destroyPipeline(std::move(pipeline_));
+  if (resources_rndr_.pipeline) {
+    resource_mgr.destroyPipeline(std::move(resources_rndr_.pipeline));
   }
-  material_ = nullptr;
+  resources_rndr_.framebuffer = nullptr;
+  resources_rndr_.material = nullptr;
+
+  if (resources_comp_.pipeline) {
+    resource_mgr.destroyPipeline(std::move(resources_comp_.pipeline));
+  }
+  resources_comp_.framebuffer = nullptr;
+  resources_comp_.material = nullptr;
 }
 
 SeparateMultiSamplesPass::SeparateMultiSamplesPass(const GlobalRenderContext& global_ctx)
@@ -131,11 +173,19 @@ void SeparateMultiSamplesPass::initBaseResources() {
     ctx_guard.activate(&device_ctx);
     auto& resource_mgr = device_ctx.getResourceManager();
 
-    gpu_data.material_ =
-        resource_mgr.createMaterial(resource_tracking_name, shader_caches);
+    gpu_data.resources_rndr_.material = resource_mgr.createMaterial(
+        std::string(resource_tracking_name) + " Rndr", shader_caches);
+    gpu_data.resources_rndr_.pipeline =
+        resource_mgr.createPipeline(std::string(resource_tracking_name) + " Rndr",
+                                    pipeline_descriptor_.get(),
+                                    gpu_data.resources_rndr_.material.get());
 
-    gpu_data.pipeline_ = resource_mgr.createPipeline(
-        resource_tracking_name, pipeline_descriptor_.get(), gpu_data.material_.get());
+    gpu_data.resources_comp_.material = resource_mgr.createMaterial(
+        std::string(resource_tracking_name) + " Comp", shader_caches);
+    gpu_data.resources_comp_.pipeline =
+        resource_mgr.createPipeline(std::string(resource_tracking_name) + " Comp",
+                                    pipeline_descriptor_.get(),
+                                    gpu_data.resources_comp_.material.get());
   }
 
   initialized_ = true;
@@ -169,14 +219,17 @@ void SeparateMultiSamplesPass::prepareRenderTargets(uint32_t width, uint32_t hei
   }
 }
 
+void SeparateMultiSamplesPass::postPrepareRenderTargets() {
+  for (auto& gpu_data_itr : gpu_data_map_) {
+    gpu_data_itr.second.postPrepareRenderTargets(global_ctx_, gpu_data_itr.first);
+  }
+}
+
 const std::vector<gfx::resource_ptr<gfx::Texture2d>>&
 SeparateMultiSamplesPass::getTextures(GpuId gpu_id) const {
   return gpu_data_map_.at(gpu_id).textures_;
 }
 
-namespace {
-static constexpr std::string_view kColorTexAttrName = "colorTex";
-}
 void SeparateMultiSamplesPass::runPass(GpuId gpu_id,
                                        gfx::CommandList& cmd_list,
                                        gfx::Framebuffer* input_fbo) {
@@ -186,20 +239,17 @@ void SeparateMultiSamplesPass::runPass(GpuId gpu_id,
                              << "  id: " << input_fbo->getResourceHandle();
   auto& gpu_data = gpu_data_map_.at(gpu_id);
 
-  auto input_texture = input_fbo->getAttachmentManager().getAttachmentTexture(
-      gfx::Framebuffer::Attachment::kColor0);
-  RUNTIME_EX_ASSERT(
-      input_texture &&
-          input_texture->getResourceType() == gfx::ResourceType::kTexture2d &&
-          input_texture->getNumSamples() > 1,
-      "Texture attachment in runSeparateMultisamplePass input framebuffer is not a 2D "
-      "multisample texture");
-
-  gpu_data.material_->clearResourceBindingCache();
-  gpu_data.material_->setSamplerAttribute(kColorTexAttrName, *input_texture);
+  gfx::Pipeline* pipeline_to_use = nullptr;
+  if (input_fbo == gpu_data.resources_rndr_.framebuffer) {
+    pipeline_to_use = gpu_data.resources_rndr_.pipeline.get();
+  } else if (input_fbo == gpu_data.resources_comp_.framebuffer) {
+    pipeline_to_use = gpu_data.resources_comp_.pipeline.get();
+  } else {
+    CHECK(false) << "Unexpected input_fbo";
+  }
 
   cmd_list.beginRenderPass(*gpu_data.render_pass_, *gpu_data.fbo_, true)
-      .drawFullscreen(*gpu_data.pipeline_)
+      .drawFullscreen(*pipeline_to_use)
       .endRenderPass()
       .flush();
 }

@@ -66,7 +66,9 @@ class GlobalRenderContext : private boost::noncopyable {
   }
 
   // Compositors
-  QueryRenderCompositor* getMultiGpuCompositor() { return multi_gpu_compositor_.get(); }
+  QueryRenderCompositor* getMultiGpuCompositor() const {
+    return multi_gpu_compositor_.get();
+  }
   DistributedRenderBufferCompositor* getDistributedCompositor(
       const QueryRendererContext& ctx);
   GpuId getCompositorGpuId() const;

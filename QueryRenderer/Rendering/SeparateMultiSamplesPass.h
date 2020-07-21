@@ -19,6 +19,7 @@ class SeparateMultiSamplesPass : boost::noncopyable {
   ~SeparateMultiSamplesPass();
 
   void prepareRenderTargets(uint32_t width, uint32_t height);
+  void postPrepareRenderTargets();
 
   const std::vector<gfx::resource_ptr<gfx::Texture2d>>& getTextures(GpuId gpu_id) const;
 
@@ -32,17 +33,24 @@ class SeparateMultiSamplesPass : boost::noncopyable {
 
     void prepareRenderTargets(uint32_t width, uint32_t height, uint32_t num_samples);
     void destroyResources();
+    void postPrepareRenderTargets(const GlobalRenderContext& global_ctx,
+                                  const GpuId gpu_id);
 
    private:
     const gfx::DeviceContext& device_ctx_;
 
     // Separate multi-sample support
-    gfx::MaterialUqPtr material_;
     gfx::resource_ptr<gfx::RenderPass> render_pass_;
     gfx::resource_ptr<gfx::Framebuffer> fbo_;
     gfx::AttachmentManager attachment_mgr_;
     std::vector<gfx::resource_ptr<gfx::Texture2d>> textures_;
-    gfx::resource_ptr<gfx::Pipeline> pipeline_;
+
+    struct Resources {
+      gfx::MaterialUqPtr material;
+      gfx::resource_ptr<gfx::Pipeline> pipeline;
+      gfx::Framebuffer* framebuffer = nullptr;
+    };
+    Resources resources_rndr_, resources_comp_;
 
     friend class SeparateMultiSamplesPass;
   };

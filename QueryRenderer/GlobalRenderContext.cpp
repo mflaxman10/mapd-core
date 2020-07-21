@@ -351,6 +351,11 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
     distributed_compositor_->prepareRenderTargets(render_target_width_,
                                                   render_target_height_);
   }
+
+  // cache separateMS bindings
+  if (separate_multisamples_pass_ != nullptr) {
+    separate_multisamples_pass_->postPrepareRenderTargets();
+  }
 }
 
 void GlobalRenderContext::resetRenderTargetSize() {

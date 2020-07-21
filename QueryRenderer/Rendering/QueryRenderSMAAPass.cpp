@@ -41,7 +41,7 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
     uint32_t width,
     uint32_t height,
     uint32_t num_samples,
-    const gfx::AttachmentManager& aa_fb_attachment_mgr) {
+    gfx::AttachmentManager& aa_fb_attachment_mgr) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, false);
   auto& resource_mgr = device_ctx_.getResourceManager();
 
@@ -58,7 +58,7 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
                                                          SamplerFilterMode::kLinear,
                                                          SamplerWrapMode::kClampEdge,
                                                          SamplerWrapMode::kClampEdge));
-    edge_and_weight_attachment_mgr_.addAttachment(gfx::Framebuffer::Attachment::kColor0,
+    edge_and_weight_attachment_mgr_.setAttachment(gfx::Framebuffer::Attachment::kColor0,
                                                   edge_detection_texture_.get());
 
     blending_weight_texture_ =
@@ -71,7 +71,7 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
                                                          SamplerFilterMode::kLinear,
                                                          SamplerWrapMode::kClampEdge,
                                                          SamplerWrapMode::kClampEdge));
-    edge_and_weight_attachment_mgr_.addAttachment(gfx::Framebuffer::Attachment::kColor1,
+    edge_and_weight_attachment_mgr_.setAttachment(gfx::Framebuffer::Attachment::kColor1,
                                                   blending_weight_texture_.get());
 
     if (edge_and_weight_render_pass_) {
@@ -372,8 +372,8 @@ void QueryRenderSMAAPass::prepareRenderTargets(uint32_t width, uint32_t height) 
   }
   for (auto& gpu_data_itr : gpu_data_map_) {
     auto& gpu_data = gpu_data_itr.second;
-    auto const* aa_framebuffer = global_ctx_.getGpuData(gpu_data.device_ctx_.getGpuId())
-                                     .getAntiAliasingFramebuffer();
+    auto* aa_framebuffer = global_ctx_.getGpuData(gpu_data.device_ctx_.getGpuId())
+                               .getAntiAliasingFramebuffer();
     gpu_data.prepareRenderTargets(
         width, height, num_samples_, aa_framebuffer->getAttachmentManager());
 

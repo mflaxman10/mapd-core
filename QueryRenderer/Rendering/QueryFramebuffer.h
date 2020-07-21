@@ -88,7 +88,7 @@ class QueryFramebuffer {
 
   gfx::Framebuffer* getFramebuffer() const { return fbo_.get(); }
   gfx::Texture2d* getTexture2d(FboAttachment texture_type) const;
-  const gfx::AttachmentManager& getAttachmentManager() const { return attachment_mgr_; }
+  gfx::AttachmentManager& getAttachmentManager() { return attachment_mgr_; }
 
   static gfx::resource_ptr<gfx::Texture2d> createFboTexture2d(
       const std::string& resource_tracking_string,

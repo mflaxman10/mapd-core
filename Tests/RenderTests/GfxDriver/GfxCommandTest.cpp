@@ -60,8 +60,7 @@ class FramebufferMock : public Framebuffer {
                          const SamplerFilterMode filter) override {}
 
   void resize(const uint32_t width, const uint32_t height) override {}
-  // TODO: getAttachmentManager() does not need to be virtual
-  AttachmentManager& getAttachmentManager() const override { return attachment_mgr_; }
+
   void activateEnabledAttachmentsForDrawing() override {}
 
  protected:

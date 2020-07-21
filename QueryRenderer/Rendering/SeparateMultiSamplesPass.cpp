@@ -60,7 +60,7 @@ void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
         textures_.push_back(std::move(ms_tex));
         auto attachment = static_cast<gfx::Framebuffer::Attachment>(
             static_cast<int>(gfx::Framebuffer::Attachment::kColor0) + i);
-        attachment_mgr_.addAttachment(attachment, textures_.back().get());
+        attachment_mgr_.setAttachment(attachment, textures_.back().get());
       }
       if (render_pass_) {
         resource_mgr.destroyRenderPass(std::move(render_pass_));

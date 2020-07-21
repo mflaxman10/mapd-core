@@ -4,7 +4,7 @@ namespace gfx {
 namespace GL {
 
 GLRenderPass::GLRenderPass(const DeviceContext& device_ctx,
-                           const AttachmentManager& attachment_mgr,
+                           AttachmentManager& attachment_mgr,
                            const std::vector<SubpassDescriptor>& subpass_descriptors)
     : RenderPass(device_ctx) {
   if (subpass_descriptors.empty()) {

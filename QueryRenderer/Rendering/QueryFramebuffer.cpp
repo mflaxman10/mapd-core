@@ -98,7 +98,7 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                                      width,
                                      height,
                                      num_samples_);
-  attachment_mgr_.addAttachment(Framebuffer::Attachment::kColor0, rgba_texture_.get());
+  attachment_mgr_.setAttachment(Framebuffer::Attachment::kColor0, rgba_texture_.get());
 
   if (default_do_hit_test_) {
     id1A_texture_ = createFboTexture2d(ResourceTrackingString("QueryFramebuffer ID1A"),
@@ -107,7 +107,7 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                                        width,
                                        height,
                                        num_samples_);
-    attachment_mgr_.addAttachment(Framebuffer::Attachment::kColor1, id1A_texture_.get());
+    attachment_mgr_.setAttachment(Framebuffer::Attachment::kColor1, id1A_texture_.get());
 
     id1B_texture_ = createFboTexture2d(ResourceTrackingString("QueryFramebuffer ID1B"),
                                        resource_mgr,
@@ -115,7 +115,7 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                                        width,
                                        height,
                                        num_samples_);
-    attachment_mgr_.addAttachment(Framebuffer::Attachment::kColor2, id1B_texture_.get());
+    attachment_mgr_.setAttachment(Framebuffer::Attachment::kColor2, id1B_texture_.get());
 
     id2_texture_ = createFboTexture2d(ResourceTrackingString("QueryFramebuffer ID2"),
                                       resource_mgr,
@@ -123,7 +123,7 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                                       width,
                                       height,
                                       num_samples_);
-    attachment_mgr_.addAttachment(Framebuffer::Attachment::kColor3, id2_texture_.get());
+    attachment_mgr_.setAttachment(Framebuffer::Attachment::kColor3, id2_texture_.get());
   }
 
   if (default_do_depth_test_ && default_do_stencil_) {
@@ -134,8 +134,8 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                            width,
                            height,
                            num_samples_);
-    attachment_mgr_.addAttachment(Framebuffer::Attachment::kDepth, depth_texture_.get());
-    attachment_mgr_.addAttachment(Framebuffer::Attachment::kStencil,
+    attachment_mgr_.setAttachment(Framebuffer::Attachment::kDepth, depth_texture_.get());
+    attachment_mgr_.setAttachment(Framebuffer::Attachment::kStencil,
                                   depth_texture_.get());
   } else if (default_do_depth_test_) {
     depth_texture_ = createFboTexture2d(ResourceTrackingString("QueryFramebuffer Depth"),
@@ -144,7 +144,7 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                                         width,
                                         height,
                                         num_samples_);
-    attachment_mgr_.addAttachment(Framebuffer::Attachment::kDepth, depth_texture_.get());
+    attachment_mgr_.setAttachment(Framebuffer::Attachment::kDepth, depth_texture_.get());
   }
 
   render_pass_ = resource_mgr.createRenderPass("QueryFramebuffer", attachment_mgr_, {});

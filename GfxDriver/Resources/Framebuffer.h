@@ -33,6 +33,12 @@ class Framebuffer : public Resource {
       uint32_t num_samples;
     };
     std::vector<AttachmentDesc> attachments;
+    std::map<Framebuffer::Attachment, uint32_t> indices;
+    const uint32_t getIndex(const Framebuffer::Attachment attachment) const {
+      auto const& itr = indices.find(attachment);
+      CHECK(itr != indices.end());
+      return itr->second;
+    }
   };
 
   explicit Framebuffer(const DeviceContext& device_ctx,
@@ -47,6 +53,8 @@ class Framebuffer : public Resource {
   uint32_t getWidth() const { return width_; }
   uint32_t getHeight() const { return height_; }
   uint32_t getNumSamples() const { return num_samples_; }
+
+  AttachmentManager& getAttachmentManager() const { return attachment_mgr_; }
 
   virtual void readPixels(const Attachment attachment,
                           const uint32_t start_x,
@@ -70,8 +78,6 @@ class Framebuffer : public Resource {
                                  const SamplerFilterMode filter) = 0;
 
   virtual void resize(const uint32_t width, const uint32_t height) = 0;
-
-  virtual AttachmentManager& getAttachmentManager() const = 0;
 
   virtual void activateEnabledAttachmentsForDrawing() = 0;
 

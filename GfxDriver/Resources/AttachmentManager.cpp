@@ -13,28 +13,35 @@ namespace gfx {
 }
 
 bool AttachmentManager::hasAttachment(const Framebuffer::Attachment attachment) const {
-  return (_attachmentMap.find(attachment) != _attachmentMap.end());
+  return (attachment_map_.find(attachment) != attachment_map_.end());
 }
 
-void AttachmentManager::addAttachment(const Framebuffer::Attachment attachment,
-                                      Texture2d* texturePtr) {
-  // we must not already have an attachment of this type
-  auto itr = _attachmentMap.find(attachment);
-  CHECK(itr == _attachmentMap.end());
-  // add it to the map
-  AttachmentData data = {attachment, texturePtr, true};
-  _attachmentMap.insert(data);
-}
-
-void AttachmentManager::removeAttachment(const Framebuffer::Attachment attachment) {
-  _attachmentMap.erase(attachment);
+void AttachmentManager::setAttachment(const Framebuffer::Attachment attachment,
+                                      Texture2d* texture) {
+  CHECK(texture) << "Must be passed a texture!";
+  if (frozen_layout_.attachments.size()) {
+    // find in the map
+    auto itr = attachment_map_.find(attachment);
+    CHECK(itr != attachment_map_.end()) << "Attachment not found!";
+    // ensure new texture has the same format as the old
+    CHECK(itr->second.texture->getPixelFormat() == texture->getPixelFormat())
+        << "New Texture has different PixelFormat!";
+    CHECK(itr->second.texture->getNumSamples() == texture->getNumSamples())
+        << "New Texture has different NumSamples!";
+    // update texture
+    itr->second.texture = texture;
+  } else {
+    // insert in map (must not already be present)
+    CHECK(attachment_map_.try_emplace(attachment, texture, true).second)
+        << "Attachment already exists!";
+  }
 }
 
 void AttachmentManager::validateAttachments(uint32_t width,
                                             uint32_t height,
                                             uint32_t num_samples) {
-  for (auto itr = _attachmentMap.begin(); itr != _attachmentMap.end(); ++itr) {
-    auto* texture = itr->texturePtr;
+  for (auto const& elem : attachment_map_) {
+    auto* texture = elem.second.texture;
     CHECK(texture);
     CHECK_EQ(texture->getWidth(), width);
     CHECK_EQ(texture->getHeight(), height);
@@ -42,133 +49,83 @@ void AttachmentManager::validateAttachments(uint32_t width,
   }
 }
 
-void AttachmentManager::enableAllAttachments() {
-  ChangeActive enabled(true);
-  for (auto itr = _attachmentMap.begin(); itr != _attachmentMap.end(); ++itr) {
-    _attachmentMap.modify(itr, enabled);
-  }
-}
-
-void AttachmentManager::disableAllAttachments() {
-  ChangeActive disabled(false);
-  for (auto itr = _attachmentMap.begin(); itr != _attachmentMap.end(); ++itr) {
-    _attachmentMap.modify(itr, disabled);
-  }
-}
-
 void AttachmentManager::enableAttachments(
     const Framebuffer::AttachmentVector& attachments) {
-  ChangeActive enabled(true);
   for (auto const& attachment : attachments) {
-    auto itr = _attachmentMap.find(attachment);
-    if (itr != _attachmentMap.end()) {
-      _attachmentMap.modify(itr, enabled);
-    }
+    auto itr = attachment_map_.find(attachment);
+    CHECK(itr != attachment_map_.end());
+    itr->second.active = true;
   }
 }
 
 void AttachmentManager::disableAttachments(
     const Framebuffer::AttachmentVector& attachments) {
-  ChangeActive disabled(false);
-  AttachmentMap _attachmentMap;
   for (auto const& attachment : attachments) {
-    auto itr = _attachmentMap.find(attachment);
-    if (itr != _attachmentMap.end()) {
-      _attachmentMap.modify(itr, disabled);
-    }
-  }
-}
-
-void AttachmentManager::enableAttachment(const Framebuffer::Attachment attachment) {
-  ChangeActive enabled(true);
-  auto itr = _attachmentMap.find(attachment);
-  if (itr != _attachmentMap.end()) {
-    _attachmentMap.modify(itr, enabled);
-  }
-}
-
-void AttachmentManager::disableAttachment(const Framebuffer::Attachment attachment) {
-  ChangeActive disabled(false);
-  auto itr = _attachmentMap.find(attachment);
-  if (itr != _attachmentMap.end()) {
-    _attachmentMap.modify(itr, disabled);
+    auto itr = attachment_map_.find(attachment);
+    CHECK(itr != attachment_map_.end());
+    itr->second.active = false;
   }
 }
 
 void AttachmentManager::setEnabledAttachments(
     const Framebuffer::AttachmentVector& attachments) {
-  disableAllAttachments();
+  for (auto& elem : attachment_map_) {
+    elem.second.active = false;
+  }
   enableAttachments(attachments);
-}
-
-void AttachmentManager::setDisabledAttachments(
-    const Framebuffer::AttachmentVector& attachments) {
-  enableAllAttachments();
-  disableAttachments(attachments);
 }
 
 Framebuffer::AttachmentVector AttachmentManager::getAllAttachments() const {
   Framebuffer::AttachmentVector rtn;
-  const AttachmentMap_in_order& inOrder = _attachmentMap.get<inorder>();
-  std::for_each(inOrder.begin(), inOrder.end(), [&rtn](const AttachmentData& item) {
-    rtn.push_back(item.attachment);
-  });
+  for (auto const& elem : attachment_map_) {
+    rtn.push_back(elem.first);
+  }
   return rtn;
 }
 
 Framebuffer::AttachmentVector AttachmentManager::getEnabledAttachments() const {
   Framebuffer::AttachmentVector rtn;
-  const AttachmentMap_in_order& inOrder = _attachmentMap.get<inorder>();
-  std::for_each(inOrder.begin(), inOrder.end(), [&rtn](const AttachmentData& item) {
-    if (item.active) {
-      rtn.push_back(item.attachment);
+  for (auto const& elem : attachment_map_) {
+    if (elem.second.active) {
+      rtn.push_back(elem.first);
     }
-  });
-  return rtn;
-}
-
-Framebuffer::AttachmentVector AttachmentManager::getDisabledAttachments() const {
-  Framebuffer::AttachmentVector rtn;
-  const AttachmentMap_in_order& inOrder = _attachmentMap.get<inorder>();
-  std::for_each(inOrder.begin(), inOrder.end(), [&rtn](const AttachmentData& item) {
-    if (!item.active) {
-      rtn.push_back(item.attachment);
-    }
-  });
+  }
   return rtn;
 }
 
 Framebuffer::AttachmentVector AttachmentManager::getEnabledColorAttachments() const {
   Framebuffer::AttachmentVector rtn;
-  const AttachmentMap_in_order& inOrder = _attachmentMap.get<inorder>();
-  std::for_each(inOrder.begin(), inOrder.end(), [&rtn](const AttachmentData& item) {
-    if (item.active && isColorAttachment(item.attachment)) {
-      rtn.push_back(item.attachment);
+  for (auto const& elem : attachment_map_) {
+    if (isColorAttachment(elem.first) && elem.second.active) {
+      rtn.push_back(elem.first);
     }
-  });
+  }
   return rtn;
 }
 
 Texture2d* AttachmentManager::getAttachmentTexture(
     const Framebuffer::Attachment attachment) const {
-  auto itr = _attachmentMap.find(attachment);
-  CHECK(itr != _attachmentMap.end());
-  return itr->texturePtr;
+  auto itr = attachment_map_.find(attachment);
+  CHECK(itr != attachment_map_.end());
+  return itr->second.texture;
 }
 
-Framebuffer::Layout AttachmentManager::getLayout() const {
-  Framebuffer::Layout rtn;
-  const AttachmentMap_in_order& inOrder = _attachmentMap.get<inorder>();
-  std::for_each(inOrder.begin(), inOrder.end(), [&rtn](const AttachmentData& item) {
-    rtn.attachments.push_back({item.attachment,
-                               item.texturePtr->getPixelFormat(),
-                               item.texturePtr->getNumSamples()});
-  });
-  return rtn;
+const Framebuffer::Layout& AttachmentManager::getLayout() {
+  if (frozen_layout_.attachments.size() == 0) {
+    uint32_t index = 0;
+    for (auto const& elem : attachment_map_) {
+      frozen_layout_.attachments.push_back({elem.first,
+                                            elem.second.texture->getPixelFormat(),
+                                            elem.second.texture->getNumSamples()});
+      frozen_layout_.indices.try_emplace(elem.first, index++);
+    }
+  }
+  return frozen_layout_;
 }
 
 void AttachmentManager::clear() {
-  _attachmentMap.clear();
+  attachment_map_.clear();
+  frozen_layout_.attachments.clear();
 }
 
 }  // namespace gfx

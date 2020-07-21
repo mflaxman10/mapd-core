@@ -42,7 +42,7 @@ class QueryRenderSMAAPass : boost::noncopyable {
     void prepareRenderTargets(uint32_t width,
                               uint32_t height,
                               uint32_t num_samples,
-                              const gfx::AttachmentManager& aa_fb_attachment_mgr);
+                              gfx::AttachmentManager& aa_fb_attachment_mgr);
     void destroyResources();
 
    private:

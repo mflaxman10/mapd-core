@@ -1,5 +1,6 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
 
+#include <map>
 #include <set>
 
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
@@ -33,7 +34,7 @@ struct SubpassData {
 
 VulkanRenderPass::VulkanRenderPass(
     const DeviceContext& device_ctx,
-    const AttachmentManager& attachment_mgr,
+    AttachmentManager& attachment_mgr,
     const std::vector<SubpassDescriptor>& subpass_descriptors)
     : RenderPass(device_ctx), vk_render_pass_{VK_NULL_HANDLE}, num_subpasses_{0} {
   // attachment descs for renderpass createinfo
@@ -46,16 +47,16 @@ VulkanRenderPass::VulkanRenderPass(
   // Create VkAttachmentDescriptors for each attachment
   // Create VkAttachmentReferences for all attachments to use with subpasses
   // Fill attachment index set to use for preserve attachment init
-  auto layout = attachment_mgr.getLayout();
+  auto const& layout = attachment_mgr.getLayout();
   vk_attachment_descs.reserve(layout.attachments.size());
   std::set<uint32_t> attachment_id_set;
-  uint32_t current_index = 0;
   for (auto const& item : layout.attachments) {
+    auto attachment_index = layout.getIndex(item.bind_point);
     VkAttachmentDescription vk_desc = {};
     vk_desc.flags = 0;  // optional - alias bit
     vk_desc.format = pixel_format_to_vk_format(item.format);
     vk_desc.samples = num_samples_to_vk_sample_flag_bits(item.num_samples);
-    if (attachment_mgr.isColorAttachment(item.bind_point)) {
+    if (AttachmentManager::isColorAttachment(item.bind_point)) {
       // TODO: VK_ATTACHMENT_LOAD_OP_CLEAR support
       vk_desc.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
       vk_desc.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
@@ -63,7 +64,7 @@ VulkanRenderPass::VulkanRenderPass(
       vk_desc.finalLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
 
       VkAttachmentReference ref = {};
-      ref.attachment = current_index;
+      ref.attachment = attachment_index;
       ref.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
       vk_color_refs.push_back(ref);
     } else {
@@ -76,16 +77,13 @@ VulkanRenderPass::VulkanRenderPass(
       vk_desc.initialLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
       vk_desc.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
-      vk_depth_stencil_ref.attachment = current_index;
+      vk_depth_stencil_ref.attachment = attachment_index;
       vk_depth_stencil_ref.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
       have_depth_stencil = true;
     }
 
-    bind_point_to_attachment_map_[item.bind_point] = current_index;
-
     vk_attachment_descs.push_back(vk_desc);
-    attachment_id_set.insert(current_index);
-    current_index++;
+    attachment_id_set.insert(attachment_index);
   }
 
   // Build SubpassDescriptions
@@ -113,8 +111,8 @@ VulkanRenderPass::VulkanRenderPass(
       // unused attachments set needed to populate pPreserveAttachments
       auto unused_attachments = attachment_id_set;
       for (auto const& attachment : subpass.attachments) {
-        auto attachment_index = bind_point_to_attachment_map_.at(attachment);
-        if (attachment_mgr.isColorAttachment(attachment)) {
+        auto attachment_index = layout.getIndex(attachment);
+        if (AttachmentManager::isColorAttachment(attachment)) {
           VkAttachmentReference ref = {};
           ref.attachment = attachment_index;
           ref.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -128,7 +126,7 @@ VulkanRenderPass::VulkanRenderPass(
       // Input attachments
       for (auto const& input_attachment : subpass_descriptors[i].input_attachments) {
         VkAttachmentReference input_ref = {};
-        input_ref.attachment = bind_point_to_attachment_map_[input_attachment];
+        input_ref.attachment = layout.getIndex(input_attachment);
         input_ref.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         data.input_attachments.push_back(input_ref);
       }
@@ -189,7 +187,6 @@ void VulkanRenderPass::cleanupResourceBase() {
 void VulkanRenderPass::makeEmpty() {
   vk_render_pass_ = VK_NULL_HANDLE;
   num_subpasses_ = 0;
-  bind_point_to_attachment_map_.clear();
 }
 
 }  // namespace gfx

@@ -774,9 +774,10 @@ void ScaleAccumRender::render(const gfx::DeviceContext& device_context,
     attachment_mgr.setEnabledAttachments(attachment_state);
   };
 
-  attachment_mgr.disableAttachment(Framebuffer::Attachment::kColor1);
-  attachment_mgr.disableAttachment(Framebuffer::Attachment::kColor2);
-  attachment_mgr.disableAttachment(Framebuffer::Attachment::kColor3);
+  attachment_mgr.disableAttachments({Framebuffer::Attachment::kColor1,
+                                     Framebuffer::Attachment::kColor2,
+                                     Framebuffer::Attachment::kColor3});
+
   fbo->activateEnabledAttachmentsForDrawing();
 
   if (accumulator_type_ == AccumulatorType::kDensity &&

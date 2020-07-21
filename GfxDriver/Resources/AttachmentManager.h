@@ -1,12 +1,6 @@
 #pragma once
 
-#include <memory>
-#include <unordered_map>
-
-#include <boost/multi_index/hashed_index.hpp>
-#include <boost/multi_index/member.hpp>
-#include <boost/multi_index/random_access_index.hpp>
-#include <boost/multi_index_container.hpp>
+#include <map>
 
 #include "GfxDriver/Resources/Framebuffer.h"
 
@@ -23,63 +17,37 @@ class AttachmentManager {
   ~AttachmentManager() = default;
 
   bool hasAttachment(const Framebuffer::Attachment attachment) const;
-  void addAttachment(const Framebuffer::Attachment attachment, Texture2d* texturePtr);
-  void removeAttachment(const Framebuffer::Attachment attachment);
+  void setAttachment(const Framebuffer::Attachment attachment, Texture2d* texturePtr);
 
   static bool isColorAttachment(const Framebuffer::Attachment attachment);
 
   void validateAttachments(uint32_t width, uint32_t height, uint32_t num_samples);
 
-  void enableAllAttachments();
-  void disableAllAttachments();
   void enableAttachments(const Framebuffer::AttachmentVector& attachments);
   void disableAttachments(const Framebuffer::AttachmentVector& attachments);
-  void enableAttachment(const Framebuffer::Attachment attachment);
-  void disableAttachment(const Framebuffer::Attachment attachment);
   void setEnabledAttachments(const Framebuffer::AttachmentVector& attachments);
-  void setDisabledAttachments(const Framebuffer::AttachmentVector& attachments);
 
   Framebuffer::AttachmentVector getAllAttachments() const;
   Framebuffer::AttachmentVector getEnabledAttachments() const;
-  Framebuffer::AttachmentVector getDisabledAttachments() const;
   Framebuffer::AttachmentVector getEnabledColorAttachments() const;
 
   Texture2d* getAttachmentTexture(const Framebuffer::Attachment attachment) const;
 
-  Framebuffer::Layout getLayout() const;
+  const Framebuffer::Layout& getLayout();
 
   void clear();
 
  private:
   struct AttachmentData {
-    Framebuffer::Attachment attachment;
-    Texture2d* texturePtr;
-    bool active;
+    AttachmentData(Texture2d* texture, bool active) : texture{texture}, active{active} {}
+    Texture2d* texture = nullptr;
+    bool active = false;
   };
 
-  struct inorder {};
+  // ordered map so that "get" iterations are in attachment enum order
+  std::map<Framebuffer::Attachment, AttachmentData> attachment_map_;
 
-  struct ChangeActive {
-    ChangeActive(bool active) : active(active) {}
-    void operator()(AttachmentData& data) { data.active = active; }
-
-   private:
-    bool active;
-  };
-
-  using AttachmentMap = ::boost::multi_index_container<
-      AttachmentData,
-      ::boost::multi_index::indexed_by<
-          // hashed on name
-          ::boost::multi_index::hashed_unique<
-              ::boost::multi_index::member<AttachmentData,
-                                           Framebuffer::Attachment,
-                                           &AttachmentData::attachment>>,
-          ::boost::multi_index::random_access<::boost::multi_index::tag<inorder>>>>;
-
-  using AttachmentMap_in_order = AttachmentMap::index<inorder>::type;
-
-  AttachmentMap _attachmentMap;
+  Framebuffer::Layout frozen_layout_;
 };
 
 }  // namespace gfx

@@ -459,11 +459,11 @@ TEST_F(VulkanRenderPassTest, CanCreateVulkanRenderPassWithSubpasses) {
     ASSERT_NE(depth_tex, nullptr);
 
     AttachmentManager attachment_mgr;
-    attachment_mgr.addAttachment(Framebuffer::Attachment::kColor0, rgba_tex.get());
-    attachment_mgr.addAttachment(Framebuffer::Attachment::kColor1, id1a_tex.get());
-    attachment_mgr.addAttachment(Framebuffer::Attachment::kColor2, id1b_tex.get());
-    attachment_mgr.addAttachment(Framebuffer::Attachment::kColor3, id2_tex.get());
-    attachment_mgr.addAttachment(Framebuffer::Attachment::kDepth, depth_tex.get());
+    attachment_mgr.setAttachment(Framebuffer::Attachment::kColor0, rgba_tex.get());
+    attachment_mgr.setAttachment(Framebuffer::Attachment::kColor1, id1a_tex.get());
+    attachment_mgr.setAttachment(Framebuffer::Attachment::kColor2, id1b_tex.get());
+    attachment_mgr.setAttachment(Framebuffer::Attachment::kColor3, id2_tex.get());
+    attachment_mgr.setAttachment(Framebuffer::Attachment::kDepth, depth_tex.get());
 
     // Default RenderPass - 1 automatic subpass using all attachments
     auto render_pass = resource_mgr.createRenderPass("Test", attachment_mgr, {});
@@ -509,7 +509,7 @@ TEST_F(FramebufferTest, CanCreateFramebuffer) {
     AttachmentManager attachment_mgr;
     auto texture = resource_mgr.createTexture2d(
         "Test Framebuffer Attachment", size, size, PixelFormat::kRGBA8, 1);
-    attachment_mgr.addAttachment(Framebuffer::Attachment::kColor0, texture.get());
+    attachment_mgr.setAttachment(Framebuffer::Attachment::kColor0, texture.get());
 
     auto render_pass =
         resource_mgr.createRenderPass("Test RenderPass", attachment_mgr, {});

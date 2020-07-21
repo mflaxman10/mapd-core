@@ -394,10 +394,6 @@ void GLFramebuffer::resize(uint32_t width, uint32_t height) {
   }
 }
 
-AttachmentManager& GLFramebuffer::getAttachmentManager() const {
-  return attachment_mgr_;
-}
-
 void GLFramebuffer::activateEnabledAttachmentsForDrawing() {
   std::vector<gl::GLenum> active_color_attachments;
 

@@ -60,8 +60,6 @@ class GLFramebuffer : public Framebuffer {
 
   void resize(const uint32_t width, const uint32_t height) final;
 
-  AttachmentManager& getAttachmentManager() const final;
-
   void activateEnabledAttachmentsForDrawing() final;
 
  private:

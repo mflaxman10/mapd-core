@@ -33,6 +33,11 @@ class Pipeline : public Resource {
   virtual void bind() const = 0;
   virtual void compare() const = 0;
 
+  const PrimitiveAssembly& getPrimitiveAssembly() const {
+    CHECK(primitive_assembly_);
+    return *primitive_assembly_;
+  }
+
   void updatePipelineDescriptor(const PipelineDescriptor* pipeline_descriptor) {
     pipeline_descriptor_ = pipeline_descriptor;
   }

@@ -116,10 +116,12 @@ CommandList& CommandList::drawFullscreen(Pipeline& pipeline) {
   return *this;
 }
 
-CommandList& CommandList::setSamplerAttribute(Material& material,
-                                              std::string_view attr_name,
-                                              Texture2d& texture) {
-  addCommand<CmdSetSamplerAttribute>(material, attr_name, texture);
+CommandList& CommandList::drawVertices(Pipeline& pipeline,
+                                       uint32_t start_index,
+                                       uint32_t count) {
+  CHECK_EQ(is_inside_renderpass_, true)
+      << "Command must be recording inside a render pass";
+  addCommand<CmdDrawVertices>(pipeline, start_index, count);
   return *this;
 }
 

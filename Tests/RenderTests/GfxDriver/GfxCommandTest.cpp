@@ -188,10 +188,10 @@ class CommandListBuilder {
   static constexpr std::string_view attr_name = "TestAttr";
   static constexpr int32_t cmd_count = 6;
   void populateCommandList(CommandList& cmd_list) {
-    cmd_list.setSamplerAttribute(*material_, attr_name, *texture_);
     cmd_list.beginRenderPass(*render_pass_, *framebuffer_, false);
     cmd_list.setViewport(0, 0, 0, 0);
     cmd_list.drawFullscreen(*pipeline_);
+    cmd_list.drawVertices(*pipeline_, 0, 0);
     cmd_list.nextSubpass();
     cmd_list.endRenderPass();
   }
@@ -249,9 +249,7 @@ class ExecutorMock : public CommandExecutor {
     maybe_throw();
   }
   void drawFullScreenQuad(Pipeline& pipeline) override { maybe_throw(); }
-  void setSamplerAttribute(Material& material,
-                           std::string_view attr_name,
-                           Texture2d& texture) override {
+  void drawVertices(Pipeline& pipeline, uint32_t start_index, uint32_t count) override {
     maybe_throw();
   }
 

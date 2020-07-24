@@ -4,6 +4,9 @@
 
 namespace gfx {
 
+PrimitiveAssembly::PrimitiveAssembly(const PrimitiveTopology topology)
+    : topology_{topology} {}
+
 PrimitiveAssembly::~PrimitiveAssembly() {
   for (auto const& dependency : dependencies_) {
     dependency->removeDependent(this);

@@ -1,8 +1,10 @@
 #include "GfxDriver/Drivers/GL/Commands/GLCommandExecutor.h"
 
 #include "GfxDriver/Drivers/GL/CheckGLError.h"
+#include "GfxDriver/Drivers/GL/Pipeline/GLPrimitiveAssembly.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Resources/AttachmentManager.h"
+#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/RenderPass.h"
 
 namespace gfx {
@@ -123,10 +125,19 @@ void GLCommandExecutor::drawFullScreenQuad(Pipeline& pipeline) {
   gl_context_.drawFullscreenQuad();
 }
 
-void GLCommandExecutor::setSamplerAttribute(Material& material,
-                                            std::string_view attr_name,
-                                            Texture2d& texture) {
-  material.setSamplerAttribute(attr_name, texture);
+void GLCommandExecutor::drawVertices(Pipeline& pipeline,
+                                     uint32_t start_index,
+                                     uint32_t count) {
+  if (is_pipeline_bound_) {
+    gl_context_.unbindPipeline();
+  }
+
+  gl_context_.bindPipeline(pipeline);
+  is_pipeline_bound_ = true;
+
+  auto topology =
+      primitive_topology_to_gl_enum(pipeline.getPrimitiveAssembly().getTopology());
+  gl_context_.drawVertexBuffers(topology, start_index, count);
 }
 
 }  // namespace GL

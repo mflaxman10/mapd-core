@@ -23,8 +23,8 @@ void CmdDrawFullscreenQuad::executeImpl(CommandExecutor& executor) {
   executor.drawFullScreenQuad(pipeline);
 }
 
-void CmdSetSamplerAttribute::executeImpl(CommandExecutor& executor) {
-  executor.setSamplerAttribute(material, attr_name, texture);
+void CmdDrawVertices::executeImpl(CommandExecutor& executor) {
+  executor.drawVertices(pipeline, start_index, count);
 }
 
 }  // namespace gfx

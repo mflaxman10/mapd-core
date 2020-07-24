@@ -101,15 +101,46 @@ VkFormat attr_type_to_vk_format(BaseTypeGLSL* attr_type) {
   return VK_FORMAT_UNDEFINED;
 }
 
+VkPrimitiveTopology primitive_topology_to_vk_primitive_topology(
+    PrimitiveTopology topology) {
+  switch (topology) {
+    case PrimitiveTopology::kPointList:
+      return VK_PRIMITIVE_TOPOLOGY_POINT_LIST;
+    case PrimitiveTopology::kLineList:
+      return VK_PRIMITIVE_TOPOLOGY_LINE_LIST;
+    case PrimitiveTopology::kLineStrip:
+      return VK_PRIMITIVE_TOPOLOGY_LINE_STRIP;
+    case PrimitiveTopology::kTriangleList:
+      return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    case PrimitiveTopology::kTriangleStrip:
+      return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+    case PrimitiveTopology::kTriangleFan:
+      return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN;
+    case PrimitiveTopology::kLineListAdjacency:
+      return VK_PRIMITIVE_TOPOLOGY_LINE_LIST_WITH_ADJACENCY;
+    case PrimitiveTopology::kLineStripAdjacency:
+      return VK_PRIMITIVE_TOPOLOGY_LINE_STRIP_WITH_ADJACENCY;
+    case PrimitiveTopology::kTriangleListAdjacency:
+      return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST_WITH_ADJACENCY;
+    case PrimitiveTopology::kTriangleStripAdjacency:
+      return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP_WITH_ADJACENCY;
+  }
+  UNREACHABLE();
+  return VK_PRIMITIVE_TOPOLOGY_MAX_ENUM;
+}
+
 }  // namespace
 
 VulkanPrimitiveAssembly::VulkanPrimitiveAssembly(
     const DeviceContext& device_ctx,
     std::string_view resource_tracking_string,
+    const PrimitiveTopology topology,
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
     IndexBuffer* ibo)
-    : one_vertex_count_to_rule_them_all_(0U), one_index_count_to_rule_them_all_(0U) {
+    : PrimitiveAssembly(topology)
+    , one_vertex_count_to_rule_them_all_(0U)
+    , one_index_count_to_rule_them_all_(0U) {
   // init
   init(material, vbo_layout_attr_to_shader_attr_map, ibo);
 
@@ -125,12 +156,15 @@ VulkanPrimitiveAssembly::VulkanPrimitiveAssembly(
 VulkanPrimitiveAssembly::VulkanPrimitiveAssembly(
     const DeviceContext& device_ctx,
     std::string_view resource_tracking_string,
+    const PrimitiveTopology topology,
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
     const VboLayoutAttrToShaderAttrMap& instances_attr_map,
     const uint32_t num_instances_per_attr,
     IndexBuffer* instanced_ibo)
-    : one_vertex_count_to_rule_them_all_(0U), one_index_count_to_rule_them_all_(0U) {
+    : PrimitiveAssembly(topology)
+    , one_vertex_count_to_rule_them_all_(0U)
+    , one_index_count_to_rule_them_all_(0U) {
   CHECK(false) << "VulkanPrimitiveAssembly does not support instancing yet!";
 }
 
@@ -251,7 +285,8 @@ void VulkanPrimitiveAssembly::init(
   input_assembly_state_ci_ = {};
   input_assembly_state_ci_.sType =
       VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
-  input_assembly_state_ci_.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+  input_assembly_state_ci_.topology =
+      primitive_topology_to_vk_primitive_topology(getTopology());
   input_assembly_state_ci_.primitiveRestartEnable = VK_FALSE;
 }
 

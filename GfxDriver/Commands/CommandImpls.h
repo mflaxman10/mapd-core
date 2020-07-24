@@ -45,14 +45,12 @@ struct CmdDrawFullscreenQuad final : public Command<CmdDrawFullscreenQuad> {
   void executeImpl(CommandExecutor& executor);
 };
 
-struct CmdSetSamplerAttribute final : public Command<CmdSetSamplerAttribute> {
-  Material& material;
-  std::string_view attr_name;
-  Texture2d& texture;
-  CmdSetSamplerAttribute(Material& material,
-                         std::string_view attr_name,
-                         Texture2d& texture)
-      : material{material}, attr_name{attr_name}, texture{texture} {}
+struct CmdDrawVertices final : public Command<CmdDrawVertices> {
+  Pipeline& pipeline;
+  uint32_t start_index;
+  uint32_t count;
+  CmdDrawVertices(Pipeline& pipeline, uint32_t start_index, uint32_t count)
+      : pipeline{pipeline}, start_index{start_index}, count{count} {}
   void executeImpl(CommandExecutor& executor);
 };
 

@@ -1,22 +1,51 @@
-#include "GLPrimitiveAssembly.h"
+#include "GfxDriver/Drivers/GL/Pipeline/GLPrimitiveAssembly.h"
 
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
-
 #include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 
 #define DEBUG_LOG_VAO_LIFETIME 0
 
+using namespace gl;
+
 namespace gfx {
 namespace GL {
+
+GLenum primitive_topology_to_gl_enum(PrimitiveTopology topology) {
+  switch (topology) {
+    case PrimitiveTopology::kPointList:
+      return GL_POINTS;
+    case PrimitiveTopology::kLineList:
+      return GL_LINES;
+    case PrimitiveTopology::kLineStrip:
+      return GL_LINE_STRIP;
+    case PrimitiveTopology::kTriangleList:
+      return GL_TRIANGLES;
+    case PrimitiveTopology::kTriangleStrip:
+      return GL_TRIANGLE_STRIP;
+    case PrimitiveTopology::kTriangleFan:
+      return GL_TRIANGLE_FAN;
+    case PrimitiveTopology::kLineListAdjacency:
+      return GL_LINES_ADJACENCY;
+    case PrimitiveTopology::kLineStripAdjacency:
+      return GL_LINE_STRIP_ADJACENCY;
+    case PrimitiveTopology::kTriangleListAdjacency:
+      return GL_TRIANGLES_ADJACENCY;
+    case PrimitiveTopology::kTriangleStripAdjacency:
+      return GL_TRIANGLE_STRIP_ADJACENCY;
+  }
+  UNREACHABLE();
+  return GL_NONE;
+}
 
 GLPrimitiveAssembly::GLPrimitiveAssembly(
     const DeviceContext& device_ctx,
     std::string_view resource_tracking_string,
+    const PrimitiveTopology topology,
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
     IndexBuffer* ibo)
-    : device_ctx_(device_ctx) {
+    : PrimitiveAssembly(topology), device_ctx_(device_ctx) {
   auto& gl_rsrc_mgr = static_cast<GLResourceManager&>(
       OpenGLContext::getGLFromDevice(device_ctx_)->getResourceManager());
   vertex_array_ = gl_rsrc_mgr.createVertexArray(
@@ -39,12 +68,13 @@ GLPrimitiveAssembly::GLPrimitiveAssembly(
 GLPrimitiveAssembly::GLPrimitiveAssembly(
     const DeviceContext& device_ctx,
     std::string_view resource_tracking_string,
+    const PrimitiveTopology topology,
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
     const VboLayoutAttrToShaderAttrMap& instances_attr_map,
     const uint32_t num_instances_per_attr,
     IndexBuffer* instanced_ibo)
-    : device_ctx_(device_ctx) {
+    : PrimitiveAssembly(topology), device_ctx_(device_ctx) {
   auto& glResourceMgr = static_cast<GLResourceManager&>(
       OpenGLContext::getGLFromDevice(device_ctx_)->getResourceManager());
   vertex_array_ = glResourceMgr.createInstancingVertexArray(resource_tracking_string,

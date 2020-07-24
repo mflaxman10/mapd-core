@@ -998,6 +998,7 @@ void SymbolMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
     gpuData.fillPrimitiveAssemblies[0] =
         gpuData.getResourceManager().createPrimitiveAssembly(
             "SymbolMark (Fill 0)",
+            gfx::PrimitiveTopology::kTriangleList,
             *gpuData.fillMaterials[0],
             instancedAttrMap,
             attrMap,
@@ -1012,6 +1013,7 @@ void SymbolMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
     gpuData.fillPrimitiveAssemblies[0] =
         gpuData.getResourceManager().createPrimitiveAssembly(
             "SymbolMark (Fill 0)",
+            gfx::PrimitiveTopology::kTriangleList,
             *gpuData.fillMaterials[0],
             instancedAttrMap,
             attrMap,
@@ -1024,6 +1026,7 @@ void SymbolMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
       gpuData.fillPrimitiveAssemblies[i] =
           gpuData.getResourceManager().createPrimitiveAssembly(
               "SymbolMark (Fill " + std::to_string(i) + ")",
+              gfx::PrimitiveTopology::kTriangleList,
               *gpuData.fillMaterials[i],
               instancedAttrMap,
               attrMap,
@@ -1105,6 +1108,7 @@ void SymbolMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
       gpuData.strokePrimitiveAssemblies[0] =
           gpuData.getResourceManager().createPrimitiveAssembly(
               "SymbolMark (Stroke 0)",
+              gfx::PrimitiveTopology::kTriangleList,
               *gpuData.strokeMaterials[0],
               instancedAttrMap,
               attrMap,
@@ -1116,6 +1120,7 @@ void SymbolMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
       gpuData.strokePrimitiveAssemblies[0] =
           gpuData.getResourceManager().createPrimitiveAssembly(
               "SymbolMark (Stroke 0)",
+              gfx::PrimitiveTopology::kLineStripAdjacency,
               *gpuData.strokeMaterials[0],
               instancedAttrMap,
               attrMap,
@@ -1127,21 +1132,25 @@ void SymbolMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
         {{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
          {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
     gpuData.strokePrimitiveAssemblies[0] =
-        gpuData.getResourceManager().createPrimitiveAssembly("SymbolMark (Stroke 0)",
-                                                             *gpuData.strokeMaterials[0],
-                                                             instancedAttrMap,
-                                                             attrMap,
-                                                             1,
-                                                             ibo);
+        gpuData.getResourceManager().createPrimitiveAssembly(
+            "SymbolMark (Stroke 0)",
+            gfx::PrimitiveTopology::kTriangleList,
+            *gpuData.strokeMaterials[0],
+            instancedAttrMap,
+            attrMap,
+            1,
+            ibo);
 
     instancedAttrMap = {{{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
                          {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
     gpuData.strokePrimitiveAssemblies[1] =
-        gpuData.getResourceManager().createPrimitiveAssembly("SymbolMark (Stroke 1)",
-                                                             *gpuData.strokeMaterials[1],
-                                                             instancedAttrMap,
-                                                             attrMap,
-                                                             1);
+        gpuData.getResourceManager().createPrimitiveAssembly(
+            "SymbolMark (Stroke 1)",
+            gfx::PrimitiveTopology::kLineStripAdjacency,
+            *gpuData.strokeMaterials[1],
+            instancedAttrMap,
+            attrMap,
+            1);
   }
   CHECK(!gpuData.strokePrimitiveAssemblies.empty());
 }

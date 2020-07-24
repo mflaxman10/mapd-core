@@ -169,12 +169,14 @@ class ResourceManager {
 
   virtual PrimitiveAssemblyUqPtr createPrimitiveAssembly(
       std::string_view resource_tracking_string,
+      const PrimitiveTopology topology,
       const Material& material,
       const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
       IndexBuffer* ibo = nullptr) const = 0;
 
   virtual PrimitiveAssemblyUqPtr createPrimitiveAssembly(
       std::string_view resource_tracking_string,
+      const PrimitiveTopology topology,
       const Material& material,
       const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
       const VboLayoutAttrToShaderAttrMap& instances_attr_map,

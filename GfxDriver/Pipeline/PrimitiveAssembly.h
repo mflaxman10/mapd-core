@@ -17,8 +17,23 @@ using VboLayoutAttrToShaderAttrMap = std::map<VboAndLayoutPair, VboAttrToShaderA
 
 class PrimitiveAssemblyDependency;
 
+enum class PrimitiveTopology : uint8_t {
+  kPointList,
+  kLineList,
+  kLineStrip,
+  kTriangleList,
+  kTriangleStrip,
+  kTriangleFan,
+  kLineListAdjacency,
+  kLineStripAdjacency,
+  kTriangleListAdjacency,
+  kTriangleStripAdjacency
+};
+
 class PrimitiveAssembly {
  public:
+  explicit PrimitiveAssembly(const PrimitiveTopology topology);
+  PrimitiveAssembly() = delete;
   virtual ~PrimitiveAssembly();
 
   virtual uint32_t numVertices() const = 0;
@@ -27,11 +42,13 @@ class PrimitiveAssembly {
   virtual bool isDirty() const = 0;
   virtual void markDirty() = 0;
 
+  PrimitiveTopology getTopology() const { return topology_; }
   void addDependency(PrimitiveAssemblyDependency* dependency);
   void removeDependency(PrimitiveAssemblyDependency* dependency);
 
  private:
   std::unordered_set<PrimitiveAssemblyDependency*> dependencies_;
+  PrimitiveTopology topology_;
 };
 
 }  // namespace gfx

@@ -780,7 +780,10 @@ void SymbolMark_Proc::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
   gpuData.fillPrimitiveAssemblies.clear();
   gpuData.fillPrimitiveAssemblies.push_back(
       gpuData.getResourceManager().createPrimitiveAssembly(
-          "SymbolMark_Proc", *gpuData.fillMaterials[0], attrMap));
+          "SymbolMark_Proc",
+          gfx::PrimitiveTopology::kPointList,
+          *gpuData.fillMaterials[0],
+          attrMap));
 }
 
 void SymbolMark_Proc::_setUniformAttributes(PerGpuData& markGpuData) {

@@ -430,7 +430,11 @@ void LineMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
   gpuData.strokePrimitiveAssemblies.clear();
   gpuData.strokePrimitiveAssemblies.push_back(
       gpuData.getResourceManager().createPrimitiveAssembly(
-          "LineMark", *gpuData.strokeMaterials[0], attrMap, ibo));
+          "LineMark",
+          gfx::PrimitiveTopology::kLineStripAdjacency,
+          *gpuData.strokeMaterials[0],
+          attrMap,
+          ibo));
 }
 
 void LineMark::_buildSubroutineBindings(ShaderBuilder& builder) {

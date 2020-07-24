@@ -576,7 +576,11 @@ void PolyMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
   gpuData.fillPrimitiveAssemblies.clear();
   gpuData.fillPrimitiveAssemblies.push_back(
       gpuData.getResourceManager().createPrimitiveAssembly(
-          "PolyMark (Fill)", *gpuData.fillMaterials[0], attrMap, nullptr));
+          "PolyMark (Fill)",
+          gfx::PrimitiveTopology::kTriangleFan,
+          *gpuData.fillMaterials[0],
+          attrMap,
+          nullptr));
 }
 
 void PolyMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
@@ -589,7 +593,11 @@ void PolyMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
   gpuData.strokePrimitiveAssemblies.clear();
   gpuData.strokePrimitiveAssemblies.push_back(
       gpuData.getResourceManager().createPrimitiveAssembly(
-          "PolyMark (Stroke)", *gpuData.strokeMaterials[0], attrMap, nullptr));
+          "PolyMark (Stroke)",
+          gfx::PrimitiveTopology::kLineStripAdjacency,
+          *gpuData.strokeMaterials[0],
+          attrMap,
+          nullptr));
 }
 
 void PolyMark::_setUniformAttributes(PerGpuData& gpuData) {

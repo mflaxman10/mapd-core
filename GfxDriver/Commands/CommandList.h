@@ -86,15 +86,7 @@ class CommandList : boost::noncopyable {
   // Draw commands
   //
   CommandList& drawFullscreen(Pipeline& pipeline);
-
-  //
-  // Resource commands
-  //
-
-  // attr_name is NOT copied, so MUST outlive the command list
-  CommandList& setSamplerAttribute(Material& material,
-                                   std::string_view attr_name,
-                                   Texture2d& texture);
+  CommandList& drawVertices(Pipeline& pipeline, uint32_t start_index, uint32_t count);
 
  private:
   CommandExecutor& executor_;

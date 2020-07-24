@@ -31,9 +31,7 @@ class GLCommandExecutor : public CommandExecutor {
 
   void setViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height) final;
   void drawFullScreenQuad(Pipeline& pipeline) final;
-  void setSamplerAttribute(Material& material,
-                           std::string_view attr_name,
-                           Texture2d& texture) final;
+  void drawVertices(Pipeline& pipeline, uint32_t start_index, uint32_t count) final;
 
  private:
   OpenGLContext& gl_context_;

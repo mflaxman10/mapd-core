@@ -296,7 +296,10 @@ void PointMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
   gpuData.fillPrimitiveAssemblies.clear();
   gpuData.fillPrimitiveAssemblies.push_back(
       gpuData.getResourceManager().createPrimitiveAssembly(
-          "PointMark", *gpuData.fillMaterials[0], attrMap));
+          "PointMark",
+          gfx::PrimitiveTopology::kPointList,
+          *gpuData.fillMaterials[0],
+          attrMap));
 }
 
 void PointMark::_setUniformAttributes(PerGpuData& gpuData) {

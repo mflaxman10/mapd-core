@@ -37,9 +37,7 @@ class CommandExecutor : boost::noncopyable {
 
   virtual void setViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height) = 0;
   virtual void drawFullScreenQuad(Pipeline& pipeline) = 0;
-  virtual void setSamplerAttribute(Material& material,
-                                   std::string_view attr_name,
-                                   Texture2d& texture) = 0;
+  virtual void drawVertices(Pipeline& pipeline, uint32_t start_index, uint32_t count) = 0;
 };
 
 using CommandExecutorUqPtr = std::unique_ptr<CommandExecutor>;

@@ -200,11 +200,13 @@ resource_ptr<Pipeline> GLResourceManager::createPipeline(
 
 PrimitiveAssemblyUqPtr GLResourceManager::createPrimitiveAssembly(
     std::string_view resource_tracking_string,
+    const PrimitiveTopology topology,
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
     IndexBuffer* ibo) const {
   return std::make_unique<GLPrimitiveAssembly>(device_ctx_,
                                                resource_tracking_string,
+                                               topology,
                                                material,
                                                vbo_layout_attr_to_shader_attr_map,
                                                ibo);
@@ -212,6 +214,7 @@ PrimitiveAssemblyUqPtr GLResourceManager::createPrimitiveAssembly(
 
 PrimitiveAssemblyUqPtr GLResourceManager::createPrimitiveAssembly(
     std::string_view resource_tracking_string,
+    const PrimitiveTopology topology,
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
     const VboLayoutAttrToShaderAttrMap& instances_attr_map,
@@ -219,6 +222,7 @@ PrimitiveAssemblyUqPtr GLResourceManager::createPrimitiveAssembly(
     IndexBuffer* instanced_ibo) const {
   return std::make_unique<GLPrimitiveAssembly>(device_ctx_,
                                                resource_tracking_string,
+                                               topology,
                                                material,
                                                instanced_attr_map,
                                                instances_attr_map,

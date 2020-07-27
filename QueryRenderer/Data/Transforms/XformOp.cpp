@@ -20,16 +20,17 @@ namespace QueryRenderer {
 using ::GfxDriver::BufferAttrType;
 using ::GfxDriver::BufferLayoutShPtr;
 
-void XformOp::validateNumericGLType(const QueryDataTableShPtr& inDataPtr,
-                                    const CudaMappedBuffers::InputMap& inputs,
-                                    const XformOp* currop) {
+void XformOp::validateNumericGLType(
+    const QueryDataTableShPtr& inDataPtr,
+    const ThrustInteropBufferMgr::LayoutAttrInfoSet& inputs,
+    const XformOp* currop) {
   for (const auto& inputinfo : inputs) {
-    const auto attrType = inDataPtr->getAttributeGLType(inputinfo.attrName);
+    const auto attrType = inDataPtr->getAttributeGLType(inputinfo.attr_name);
     RUNTIME_EX_ASSERT(
         attrType == BufferAttrType::kUint || attrType == BufferAttrType::kInt ||
             attrType == BufferAttrType::kFloat || attrType == BufferAttrType::kDouble ||
             attrType == BufferAttrType::kUint64 || attrType == BufferAttrType::kInt64,
-        "Input \"" + inputinfo.attrName + "\" is of type " +
+        "Input \"" + inputinfo.attr_name + "\" is of type " +
             ::GfxDriver::to_string_gl_enum(attrType) +
             ". Only numeric types are currently supported as generic gl inputs for "
             "transform operator " +
@@ -235,7 +236,7 @@ void XformOp::_serialize(std::stringstream& ss) const {
 }
 
 XformOp::XformOp(const XformShPtr& prntXform,
-                 const CudaMappedBuffers::InputMap& inputs,
+                 const ThrustInteropBufferMgr::LayoutAttrInfoSet& inputs,
                  const bool isVectorOp)
     : _prntXform(prntXform)
     , _inputs(inputs)
@@ -244,7 +245,7 @@ XformOp::XformOp(const XformShPtr& prntXform,
     , _isVector(isVectorOp) {}
 
 XformOp::XformOp(const XformShPtr& prntXform,
-                 const CudaMappedBuffers::InputInfo& inputInfo,
+                 const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
                  const bool isVectorOp)
     : _prntXform(prntXform)
     , _cachedResult({false, nullptr})
@@ -254,7 +255,7 @@ XformOp::XformOp(const XformShPtr& prntXform,
 }
 
 XformOp::XformOp(const XformShPtr& prntXform,
-                 const std::vector<CudaMappedBuffers::InputInfo>& allInputInfo,
+                 const std::vector<ThrustInteropBufferMgr::LayoutAttrInfo>& allInputInfo,
                  const bool isVectorOp)
     : _prntXform(prntXform)
     , _cachedResult({false, nullptr})
@@ -270,7 +271,7 @@ std::unordered_set<std::string> XformOp::getInputAttrNames() const {
   std::transform(_inputs.begin(),
                  _inputs.end(),
                  std::inserter(rtn, rtn.end()),
-                 [](const auto& input) { return input.attrName; });
+                 [](const auto& input) { return input.attr_name; });
   return rtn;
 }
 
@@ -291,11 +292,11 @@ void XformOp::_validateInputs() const {
   auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(inDataPtr);
   if (dataPtr) {
     for (const auto& inputinfo : _inputs) {
-      auto querydatalayout = getDataLayoutForAttribute(inDataPtr, inputinfo.attrName);
+      auto querydatalayout = getDataLayoutForAttribute(inDataPtr, inputinfo.attr_name);
       CHECK(querydatalayout);
-      const auto& typeinfo = querydatalayout->getAttrSQLTypeInfoRef(inputinfo.attrName);
+      const auto& typeinfo = querydatalayout->getAttrSQLTypeInfoRef(inputinfo.attr_name);
       RUNTIME_EX_ASSERT(typeinfo.is_number(),
-                        "Input \"" + inputinfo.attrName + "\" is of type " +
+                        "Input \"" + inputinfo.attr_name + "\" is of type " +
                             typeinfo.get_type_name() +
                             ". Only numeric types are currently supported as inputs for "
                             "aggregate transform operator " +
@@ -309,7 +310,7 @@ void XformOp::_validateInputs() const {
 template <>
 XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(
     const std::string& evaluatorName,
-    CudaMappedBuffers* mappedBuffers) {
+    ThrustInteropBufferMgr* mappedBuffers) {
   RUNTIME_EX_ASSERT(
       _isVector,
       std::string(*this) +
@@ -338,8 +339,8 @@ XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(
                         "vector of strings.");
 
   const auto itr = _inputs.begin();
-  auto layout = getDataLayoutForAttribute(inDataPtr, itr->attrName);
-  CHECK(layout) << std::string(*this) << ": Layout can't be found for: " << itr->attrName
+  auto layout = getDataLayoutForAttribute(inDataPtr, itr->attr_name);
+  CHECK(layout) << std::string(*this) << ": Layout can't be found for: " << itr->attr_name
                 << " in table " << sqlDataTable->getName();
 
   auto evalResult = evaluate(evaluatorName, mappedBuffers);
@@ -357,18 +358,18 @@ XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(
 
   return {evalResult.eval_finished,
           render_query_runner->getStringsFromIds(
-              itr->attrName, ids, layout.get(), sqlDataTable->getResultRows())};
+              itr->attr_name, ids, layout.get(), sqlDataTable->getResultRows())};
 }
 
 const XformOp::EvalResult XformOp::evaluate(const std::string& evaluatorName,
-                                            CudaMappedBuffers* mappedBuffers) {
+                                            ThrustInteropBufferMgr* mappedBuffers) {
   const auto prntXform = _prntXform.lock();
   CHECK(prntXform);
 
-  std::unique_ptr<CudaMappedBuffers> myMappedBuffers;
-  CudaMappedBuffers* myMappedBuffersPtr = mappedBuffers;
+  std::unique_ptr<ThrustInteropBufferMgr> myMappedBuffers;
+  ThrustInteropBufferMgr* myMappedBuffersPtr = mappedBuffers;
   if (!myMappedBuffersPtr) {
-    myMappedBuffers = std::make_unique<CudaMappedBuffers>(
+    myMappedBuffers = std::make_unique<ThrustInteropBufferMgr>(
         prntXform->_ctx.getCudaMgr(), prntXform->_ctx.getGlobalContext());
     myMappedBuffersPtr = myMappedBuffers.get();
   }
@@ -400,8 +401,9 @@ QueryRendererContext& XformOp::getRenderContextNonConst() {
   return const_cast<QueryRendererContext&>(getRenderContext());
 }
 
-const XformOp::EvalResult XformOp::evaluateInternal(const std::string& evaluatorName,
-                                                    CudaMappedBuffers* mapped_buffers) {
+const XformOp::EvalResult XformOp::evaluateInternal(
+    const std::string& evaluatorName,
+    ThrustInteropBufferMgr* mapped_buffers) {
   if (_dirty) {
     EvaluatedDepOpMap dependentVals;
     auto depInfoPtr = _getDependencyOps();

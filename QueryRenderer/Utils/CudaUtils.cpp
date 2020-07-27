@@ -11,33 +11,34 @@
 
 namespace QueryRenderer {
 
-QueryDataType CudaMappedBuffers::InputInfo::getTypeFromInputInfo(
-    const CudaMappedBuffers::InputInfo& input) {
-  CHECK(input.dataLayout);
-  const auto& attrInfo = input.dataLayout->getAttributeInfo(input.attrName);
-  return convertToQueryDataType(attrInfo.type);
+QueryDataType ThrustInteropBufferMgr::LayoutAttrInfo::getTypeFromLayoutAttr(
+    const ThrustInteropBufferMgr::LayoutAttrInfo& attr_info) {
+  CHECK(attr_info.buffer_layout);
+  const auto& layout_attr_info =
+      attr_info.buffer_layout->getAttributeInfo(attr_info.attr_name);
+  return convertToQueryDataType(layout_attr_info.type);
 }
 
 #ifdef HAVE_CUDA
 
 void checkRenderCudaErrors(const CUresult result,
-                           const GpuId gpuId,
+                           const GpuId gpu_id,
                            const char* filename,
                            const int lineno) {
   if (result == CUDA_ERROR_INVALID_GRAPHICS_CONTEXT) {
-    auto deviceContext = ::GfxDriver::DeviceContext::getCurrentThreadDevice();
-    if (!deviceContext) {
+    auto device_context = gfx::DeviceContext::getCurrentThreadDevice();
+    if (!device_context) {
       CHECK(false) << "CUDA error code=" << result
                    << ". No gl context is set as current. " << filename << ":" << lineno;
     } else {
       CHECK(false) << "CUDA error code=" << result
-                   << ". Current context is on gpu: " << deviceContext->getGpuId()
-                   << ", but expecting it to be on " << gpuId << ". " << filename << ":"
+                   << ". Current context is on gpu: " << device_context->getGpuId()
+                   << ", but expecting it to be on " << gpu_id << ". " << filename << ":"
                    << lineno;
     }
   } else if (result == CUDA_ERROR_OUT_OF_MEMORY) {
-    throw GfxDriver::OutOfGpuMemoryError("Cuda out of memory error on gpu: " +
-                                         std::to_string(gpuId));
+    throw gfx::OutOfGpuMemoryError("Cuda out of memory error on gpu: " +
+                                   std::to_string(gpu_id));
   } else {
     CHECK(result == CUDA_SUCCESS)
         << "CUDA error code=" << result << ": " << filename << ":" << lineno;
@@ -46,125 +47,124 @@ void checkRenderCudaErrors(const CUresult result,
 
 #endif  // HAVE_CUDA
 
-CudaMappedBuffers::CudaMappedBuffers(const CudaMgr_Namespace::CudaMgr* cudaMgr,
-                                     const GlobalRenderContext& globalContext)
-    : _cudaMgr(cudaMgr), global_context_(globalContext) {
+ThrustInteropBufferMgr::ThrustInteropBufferMgr(const CudaMgr_Namespace::CudaMgr* cuda_mgr,
+                                               const GlobalRenderContext& global_context)
+    : cuda_mgr_(cuda_mgr), global_context_(global_context) {
 #ifndef HAVE_CUDA
   RUNTIME_EX_ASSERT(false, "Vega Transforms currently not supported without CUDA.");
 #endif  // !HAVE_CUDA
-  CHECK(cudaMgr);
+  CHECK(cuda_mgr_);
 #ifdef HAVE_CUDA
-  CHECK_RENDER_CUDA_ERRORS(cuCtxGetCurrent(&_currCudaCtx), 0);
+  CHECK_RENDER_CUDA_ERRORS(cuCtxGetCurrent(&curr_cuda_ctx_), 0);
 #endif  // HAVE_CUDA
 }
 
-CudaMappedBuffers::~CudaMappedBuffers() {
+ThrustInteropBufferMgr::~ThrustInteropBufferMgr() {
 #ifdef HAVE_CUDA
   ScopeGuard atexit = [this] {
-    CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(_currCudaCtx), 0);
+    CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(curr_cuda_ctx_), 0);
   };
-  ::GfxDriver::DeviceContext::ContextGuard ctx_guard(nullptr, true);
+  gfx::DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
-  auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
-  for (auto& item : mapped_buffers) {
-    bool deviceactive = false;
-    CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[item.first]), item.first);
-    for (auto& bufitem : item.second) {
-      if (bufitem.first && bufitem.second.handle) {
-        if (!deviceactive) {
-          auto buffer_wrapper = bufitem.first->getBufferWrapper();
+  auto& cuda_ctx_vector = cuda_mgr_->getDeviceContexts();
+  for (auto& [gpu_idx, layout_interop_buffer_map] : mapped_buffers_) {
+    bool device_active = false;
+    CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cuda_ctx_vector[gpu_idx]), gpu_idx);
+    for (auto& [buffer_layout, interop_buffer] : layout_interop_buffer_map) {
+      if (buffer_layout && interop_buffer.handle) {
+        if (!device_active) {
+          auto buffer_wrapper = buffer_layout->getBufferWrapper();
           auto const& device_context = buffer_wrapper->getDeviceContext();
           ctx_guard.activate(&device_context);
-          deviceactive = true;
+          device_active = true;
         }
-        bufitem.first->releaseHandleForRenderUse();
+        buffer_layout->releaseHandleForRenderUse();
       }
     }
   }
 #endif  // HAVE_CUDA
 }
 
-CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(
-    const QueryDataTableShPtr& inputDataPtr,
-    const InputMap& inputs) {
-  BufferInfoMap bufferInputs;
+ThrustInteropBufferMgr::ThrustInteropBufferSet
+ThrustInteropBufferMgr::getThrustBuffersForAttrs(
+    const QueryDataTableShPtr& source_data_ptr,
+    const LayoutAttrInfoSet& attr_infos) {
+  ThrustInteropBufferSet buffer_inputs;
   std::for_each(
-      inputs.begin(),
-      inputs.end(),
-      [this, &bufferInputs, &inputDataPtr](const auto& input) {
-        auto bufferMap = inputDataPtr->getAttributeDataBuffers(input.attrName);
-        if (bufferMap.size()) {
-          for (auto& item : bufferMap) {
-            auto buffer = item.second.lock();
-            CHECK(buffer);
+      attr_infos.begin(),
+      attr_infos.end(),
+      [this, &buffer_inputs, &source_data_ptr](const auto& attr_info) {
+        auto buffer_map = source_data_ptr->getAttributeDataBuffers(attr_info.attr_name);
+        if (buffer_map.size()) {
+          for (auto& [gpu_id, buffer_layout_wk_ptr] : buffer_map) {
+            auto buffer_layout = buffer_layout_wk_ptr.lock();
+            CHECK(buffer_layout);
 
             // We're only grabbing the query layout buffer here to get at the
             // value of the invalid key.
             // If invalid rows are purged before rendering, this can be removed
             // because we'd be assured that no invalid keys exist.
-            // Or if we can settle on a static value for the invalid key and ensure that
-            // "key" is used as an internal keyword and can't be used elsewhere,
+            // Or if we can settle on a static value for the invalid key and ensure
+            // that "key" is used as an internal keyword and can't be used elsewhere,
             // than this can also be removed.
-            std::shared_ptr<int64_t> invalidKey;
-            auto* queryResultBuffer = buffer.get();
-            if (queryResultBuffer) {
-              auto queryDataLayoutPtr = queryResultBuffer->getQueryDataLayout();
-              if (queryDataLayoutPtr) {
-                invalidKey = std::make_shared<int64_t>(queryDataLayoutPtr->invalidKey);
+            std::shared_ptr<int64_t> invalid_key;
+            auto* query_layout_buffer = buffer_layout.get();
+            if (query_layout_buffer) {
+              auto query_data_layout = query_layout_buffer->getQueryDataLayout();
+              if (query_data_layout) {
+                invalid_key = std::make_shared<int64_t>(query_data_layout->invalidKey);
               }
             }
 
 #ifdef HAVE_CUDA
-            auto gpuId = item.first;
-            auto& cudaCtxVector = _cudaMgr->getDeviceContexts();
-            const auto startGpuId = global_context_.getStartGpuId();
-            auto gpuIdx = gpuId - startGpuId;
-            CudaMappedBuffers::CudaBufMap::iterator itr;
-            auto cudaCtx = cudaCtxVector[gpuIdx];
-            CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtx), gpuId);
-            if ((itr = mapped_buffers.find(gpuIdx)) == mapped_buffers.end()) {
-              auto insert = mapped_buffers.insert({gpuIdx, {{}}});
-              CHECK(insert.second);
-              itr = insert.first;
-            }
+            auto& cuda_ctx_vector = cuda_mgr_->getDeviceContexts();
+            const auto start_gpu_id = global_context_.getStartGpuId();
+            auto gpu_idx = gpu_id - start_gpu_id;
+            auto cuda_ctx = cuda_ctx_vector[gpu_idx];
+            CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cuda_ctx), gpu_id);
+            auto& layout_to_interop_handle_map =
+                mapped_buffers_.try_emplace(gpu_idx, LayoutInteropHandleMap())
+                    .first->second;
 
-            typename decltype(itr->second)::iterator bitr;
-            if ((bitr = itr->second.find(buffer)) == itr->second.end()) {
+            auto layout_handle_map_itr = layout_to_interop_handle_map.find(buffer_layout);
+            if (layout_handle_map_itr == layout_to_interop_handle_map.end()) {
               auto& qrm_per_gpu_data = global_context_.getRootPerGpuData();
-              auto perGpuItr = qrm_per_gpu_data.find(gpuId);
-              CHECK(perGpuItr != qrm_per_gpu_data.end());
+              auto per_gpu_itr = qrm_per_gpu_data.find(gpu_id);
+              CHECK(per_gpu_itr != qrm_per_gpu_data.end());
               // TODO(scb) pull this out and capture in the lambda instead?
-              ::GfxDriver::DeviceContext::ContextGuard ctx_guard(
-                  &(*perGpuItr)->getDeviceContext(), false);
-              auto cudaHandle = buffer->getHandleForInteropUse();
-              auto insert = itr->second.insert({buffer, cudaHandle});
+              gfx::DeviceContext::ContextGuard ctx_guard(
+                  &(*per_gpu_itr)->getDeviceContext(), false);
+              auto interop_handle = buffer_layout->getHandleForInteropUse();
+              auto insert =
+                  layout_to_interop_handle_map.insert({buffer_layout, interop_handle});
               CHECK(insert.second);
-              bitr = insert.first;
+              layout_handle_map_itr = insert.first;
             }
 
-            auto devptr = reinterpret_cast<int8_t*>(bitr->second.handle);
-            ::thrust::device_ptr<int8_t> thrustDataPtr =
-                ::thrust::device_pointer_cast(devptr);
-            auto buffer_wrapper = bitr->first->getBufferWrapper();
-            auto layout_buffer =
-                dynamic_cast<const GfxDriver::LayoutBuffer*>(buffer_wrapper);
+            auto thrust_data_ptr =
+                ::thrust::device_pointer_cast(layout_handle_map_itr->second.handle);
+            auto layout_buffer = dynamic_cast<const gfx::LayoutBuffer*>(
+                layout_handle_map_itr->first->getBufferWrapper());
             CHECK(layout_buffer);
 
-            typename BufferInfoMap::iterator bufinItr;
-            if ((bufinItr = bufferInputs.find(input.attrName)) == bufferInputs.end()) {
-              auto insert =
-                  bufferInputs.emplace(input.attrName, input.typeInfo, input.dataLayout);
+            // NOTE: can't use try_emplace here because buffer_inputs is currently a
+            // boost::mutli_index_container. If that's changed to a std container,
+            // try_emplace could be used instead
+            auto buffer_inputs_itr = buffer_inputs.find(attr_info.attr_name);
+            if (buffer_inputs_itr == buffer_inputs.end()) {
+              auto insert = buffer_inputs.emplace(
+                  attr_info.attr_name, attr_info.type_info, attr_info.buffer_layout);
               CHECK(insert.second);
-              bufinItr = insert.first;
+              buffer_inputs_itr = insert.first;
             }
 
-            bufferInputs.modify(
-                bufinItr,
-                BufferInfo::AddNewBufferData(gpuIdx,
-                                             thrustDataPtr,
-                                             bitr->second.mapped_byte_size,
-                                             layout_buffer,
-                                             invalidKey));
+            buffer_inputs.modify(buffer_inputs_itr,
+                                 ThrustBufferAttrInfo::ThrustBufferDescriptorCreator(
+                                     gpu_idx,
+                                     thrust_data_ptr,
+                                     layout_handle_map_itr->second.mapped_byte_size,
+                                     layout_buffer,
+                                     invalid_key));
           }
 #else
             CHECK(false) << "Vega operator buffer evaluation requires CUDA";
@@ -172,7 +172,7 @@ CudaMappedBuffers::BufferInfoMap CudaMappedBuffers::getCudaBuffersForInputs(
 #endif  // HAVE_CUDA
         }
       });
-  return bufferInputs;
+  return buffer_inputs;
 }
 
 }  // namespace QueryRenderer

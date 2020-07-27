@@ -130,7 +130,7 @@ void MercatorProjection::applyProjectionTransformToData(
   }
 
   auto cuda_mgr_ptr = data_mgr.getCudaMgr();
-  CudaMappedBuffers::InputMap inputs;
+  ThrustInteropBufferMgr::LayoutAttrInfoSet inputs;
   std::unordered_map<std::string, std::string> xy_map;
 
   for (const auto& coord_prop : coord_prop_info) {
@@ -168,9 +168,9 @@ void MercatorProjection::applyProjectionTransformToData(
   }
 
   if (inputs.size()) {
-    CudaMappedBuffers buffer_interop_handler(cuda_mgr_ptr, globalContext);
+    ThrustInteropBufferMgr buffer_interop_handler(cuda_mgr_ptr, globalContext);
     auto all_input_info =
-        buffer_interop_handler.getCudaBuffersForInputs(data_ptr, inputs);
+        buffer_interop_handler.getThrustBuffersForAttrs(data_ptr, inputs);
 
     auto perGpuWork = [&data_mgr, cuda_mgr_ptr](const auto& gpu_item,
                                                 const auto& data_layout,
@@ -179,14 +179,14 @@ void MercatorProjection::applyProjectionTransformToData(
       cuda_mgr_ptr->setContext(gpu_item.first);
       DataMgrThrustContext thrust_context(ThrustAllocator(&data_mgr, gpu_item.first));
       const auto offset =
-          gpu_item.second.buf->getLayoutManager().getOffsetBytes(data_layout);
+          gpu_item.second.layout_buffer->getLayoutManager().getOffsetBytes(data_layout);
       const auto bytestouse =
-          gpu_item.second.buf->getLayoutManager().getNumUsedBytes(data_layout);
+          gpu_item.second.layout_buffer->getLayoutManager().getNumUsedBytes(data_layout);
       Projection::applyProjectionTransform(
           thrust_context,
 #ifdef HAVE_CUDA
           reinterpret_cast<int8_t*>(
-              ::thrust::raw_pointer_cast(gpu_item.second.thrustDataPtr + offset)),
+              ::thrust::raw_pointer_cast(gpu_item.second.thrust_data_ptr + offset)),
 #else
           nullptr,
 #endif  // HAVE_CUDA
@@ -194,25 +194,25 @@ void MercatorProjection::applyProjectionTransformToData(
           data_layout,
           x_attr_name,
           y_attr_name,
-          gpu_item.second.invalidKey.get(),
+          gpu_item.second.invalid_key.get(),
           MercatorTransformationPolicy());
     };
     for (auto& input_info : all_input_info) {
-      if (input_info.bufferDataMap.size()) {
-        if (input_info.bufferDataMap.size() == 1) {
-          perGpuWork(*(input_info.bufferDataMap.begin()),
-                     input_info.dataLayout,
-                     input_info.attrName,
-                     xy_map.at(input_info.attrName));
+      if (input_info.buffer_data_map.size()) {
+        if (input_info.buffer_data_map.size() == 1) {
+          perGpuWork(*(input_info.buffer_data_map.begin()),
+                     input_info.buffer_layout,
+                     input_info.attr_name,
+                     xy_map.at(input_info.attr_name));
         } else {
           std::vector<std::future<void>> threads;
-          for (auto& item : input_info.bufferDataMap) {
+          for (auto& item : input_info.buffer_data_map) {
             threads.push_back(std::async(std::launch::async,
                                          perGpuWork,
                                          item,
-                                         input_info.dataLayout,
-                                         input_info.attrName,
-                                         xy_map.at(input_info.attrName)));
+                                         input_info.buffer_layout,
+                                         input_info.attr_name,
+                                         xy_map.at(input_info.attr_name)));
           }
           for (auto& child : threads) {
             child.get();

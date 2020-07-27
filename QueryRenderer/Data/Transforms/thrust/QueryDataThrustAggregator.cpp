@@ -98,13 +98,13 @@ ThrustOpEvaluator::ThrustOpEvaluator(const XformOp* prnt_xform_op,
 void ThrustOpEvaluator::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const CudaMappedBuffers::InputInfo& inputinfo,
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<ThrustVboColumn<int64_t, 1>>& keyCol) {
 #ifdef HAVE_CUDA
   CHECK(false) << "Thrust op evaluation for operator " << getOpType() << " on column \""
-               << inputinfo.attrName << " is not supported.";
+               << inputinfo.attr_name << " is not supported.";
 #else
   THROW_RUNTIME_EX("Op " + to_string(getOpType()) +
                    " is not implemented yet without CUDA.");

@@ -107,19 +107,20 @@ void validateDataLayoutForThrust(const AggOp* currOp,
   }
 }
 
-void validateNumOrDictEncodedStrInput(const QueryDataTableShPtr& inDataPtr,
-                                      const CudaMappedBuffers::InputMap& inputs,
-                                      const AggOp* currop) {
+void validateNumOrDictEncodedStrInput(
+    const QueryDataTableShPtr& inDataPtr,
+    const ThrustInteropBufferMgr::LayoutAttrInfoSet& inputs,
+    const AggOp* currop) {
   auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(inDataPtr);
   if (dataPtr) {
     for (const auto& inputinfo : inputs) {
-      auto querydatalayout = getDataLayoutForAttribute(inDataPtr, inputinfo.attrName);
+      auto querydatalayout = getDataLayoutForAttribute(inDataPtr, inputinfo.attr_name);
       CHECK(querydatalayout);
-      const auto& typeinfo = querydatalayout->getAttrSQLTypeInfoRef(inputinfo.attrName);
+      const auto& typeinfo = querydatalayout->getAttrSQLTypeInfoRef(inputinfo.attr_name);
       RUNTIME_EX_ASSERT(
           typeinfo.is_number() ||
               (typeinfo.is_string() && typeinfo.get_compression() == kENCODING_DICT),
-          "Input \"" + inputinfo.attrName + "\" is of type " + typeinfo.get_type_name() +
+          "Input \"" + inputinfo.attr_name + "\" is of type " + typeinfo.get_type_name() +
               ". Only numeric types and dict-encoded strings are currently supported as "
               "inputs for "
               "aggregate transform operator " +
@@ -168,7 +169,7 @@ template <typename AggOpClass, typename... Targs>
 const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
     AggOpClass* agg_op,
     const XformShPtr& prnt_xform,
-    const CudaMappedBuffers::InputMap& inputs,
+    const ThrustInteropBufferMgr::LayoutAttrInfoSet& inputs,
     Data_Namespace::DataMgr& data_mgr,
     QueryRendererContext& ctx,
     const std::string& evaluator_name,
@@ -187,13 +188,13 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
     if (is_distrib_render &&
         ctx.hasAggData(evaluator_name,
                        prnt_xform->getSourceDataTableName(),
-                       inputitr->attrName,
+                       inputitr->attr_name,
                        (serialized_op_str = XformOp::serializeOperatorProps(agg_op)),
                        QueryRendererContext::DistribDataAggMode::kPostAggregation)) {
       const auto& data =
           ctx.getAggData(evaluator_name,
                          prnt_xform->getSourceDataTableName(),
-                         inputitr->attrName,
+                         inputitr->attr_name,
                          serialized_op_str,
                          QueryRendererContext::DistribDataAggMode::kPostAggregation);
       op_eval = thrust::ThrustOpEvaluator::createEvaluatorFromData(agg_op, data);
@@ -215,7 +216,7 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
         if (is_distrib_render) {
           ctx.setAggData(evaluator_name,
                          prnt_xform->getSourceDataTableName(),
-                         inputitr->attrName,
+                         inputitr->attr_name,
                          serialized_op_str,
                          op_eval->getResults(),
                          ctx.isAggregatorRender()
@@ -240,11 +241,11 @@ template <typename AggOpClass, typename... Targs>
 const XformOp::EvalResult evaluateThrustOperator(
     AggOpClass* agg_op,
     const XformShPtr& prnt_xform,
-    const CudaMappedBuffers::InputMap& inputs,
+    const ThrustInteropBufferMgr::LayoutAttrInfoSet& inputs,
     Data_Namespace::DataMgr& data_mgr,
     QueryRendererContext& ctx,
     const std::string& evaluator_name,
-    CudaMappedBuffers* mapped_buffers,
+    ThrustInteropBufferMgr* mapped_buffers,
     const bool must_have_data,
     Targs&&... Fargs) {
   CHECK(prnt_xform);
@@ -259,23 +260,23 @@ const XformOp::EvalResult evaluateThrustOperator(
     if (is_distrib_render &&
         ctx.hasAggData(evaluator_name,
                        prnt_xform->getSourceDataTableName(),
-                       inputitr->attrName,
+                       inputitr->attr_name,
                        (serialized_op_str = XformOp::serializeOperatorProps(agg_op)),
                        QueryRendererContext::DistribDataAggMode::kPostAggregation)) {
       const auto& data =
           ctx.getAggData(evaluator_name,
                          prnt_xform->getSourceDataTableName(),
-                         inputitr->attrName,
+                         inputitr->attr_name,
                          serialized_op_str,
                          QueryRendererContext::DistribDataAggMode::kPostAggregation);
       op_eval = thrust::ThrustOpEvaluator::createEvaluatorFromData(agg_op, data);
     } else {
-      auto bufferInfo = mapped_buffers->getCudaBuffersForInputs(
+      auto bufferInfo = mapped_buffers->getThrustBuffersForAttrs(
           prnt_xform->getInputDataTable(), inputs);
       if (bufferInfo.size()) {
         CHECK_EQ(bufferInfo.size(), 1u);
         auto itr = bufferInfo.begin();
-        if (itr->bufferDataMap.size()) {
+        if (itr->buffer_data_map.size()) {
           auto createfunc =
               std::bind(thrust::ThrustOpEvaluator::createEvaluator<AggOpClass, Targs...>,
                         agg_op,
@@ -292,14 +293,14 @@ const XformOp::EvalResult evaluateThrustOperator(
                                      gpuitem.first);
             return createfunc(std::make_unique<DataMgrThrustContext>(
                                   ThrustAllocator(&data_mgr, gpuitem.first)),
-                              gpuitem.second.thrustDataPtr,
-                              gpuitem.second.numbytes,
-                              gpuitem.second.buf,
-                              gpuitem.second.invalidKey);
+                              gpuitem.second.thrust_data_ptr,
+                              gpuitem.second.num_bytes,
+                              gpuitem.second.layout_buffer,
+                              gpuitem.second.invalid_key);
           };
-          if (itr->bufferDataMap.size() > 1) {
+          if (itr->buffer_data_map.size() > 1) {
             std::vector<std::future<OpEvaluatorShPtr>> perGpuThreads;
-            for (auto& item : itr->bufferDataMap) {
+            for (auto& item : itr->buffer_data_map) {
               perGpuThreads.push_back(std::async(std::launch::async, dowork, item));
             }
 
@@ -309,7 +310,7 @@ const XformOp::EvalResult evaluateThrustOperator(
             }
             op_eval = AggOpClass::Evaluator::mergeEvaluators(threadEvaluators);
           } else {
-            op_eval = dowork(*(itr->bufferDataMap.begin()));
+            op_eval = dowork(*(itr->buffer_data_map.begin()));
           }
         } else if (!must_have_data) {
           op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op, *itr);
@@ -321,7 +322,7 @@ const XformOp::EvalResult evaluateThrustOperator(
         if (is_distrib_render) {
           ctx.setAggData(evaluator_name,
                          prnt_xform->getSourceDataTableName(),
-                         itr->attrName,
+                         itr->attr_name,
                          serialized_op_str,
                          op_eval->getResults(),
                          ctx.isAggregatorRender()
@@ -334,7 +335,7 @@ const XformOp::EvalResult evaluateThrustOperator(
           eval_finished = false;
           ctx.setAggData(evaluator_name,
                          prnt_xform->getSourceDataTableName(),
-                         inputitr->attrName,
+                         inputitr->attr_name,
                          serialized_op_str,
                          thrust::ThrustOpEvaluator::createNullEvaluator(agg_op, *inputitr)
                              ->getResults(),
@@ -363,12 +364,12 @@ SQLTypeInfo AggOp::getOutputType() const {
   CHECK(inDataPtr);
   CHECK_EQ(_inputs.size(), 1u);
   const auto itr = _inputs.begin();
-  auto layout = getDataLayoutForAttribute(inDataPtr, itr->attrName);
+  auto layout = getDataLayoutForAttribute(inDataPtr, itr->attr_name);
   if (layout) {
-    return layout->getAttrSQLTypeInfoRef(itr->attrName);
+    return layout->getAttrSQLTypeInfoRef(itr->attr_name);
   }
   return QueryDataLayout::render_type_to_sql_type(
-      inDataPtr->getAttributeGLType(itr->attrName));
+      inDataPtr->getAttributeGLType(itr->attr_name));
 }
 
 BufferAttrType AggOp::getOutputBufferAttrType() const {
@@ -379,14 +380,14 @@ BufferAttrType AggOp::getOutputBufferAttrType() const {
   CHECK_EQ(_inputs.size(), 1u);
 
   const auto itr = _inputs.begin();
-  if (!inDataPtr->hasAttribute(itr->attrName)) {
+  if (!inDataPtr->hasAttribute(itr->attr_name)) {
     const auto& ctx = getRenderContext();
     CHECK(ctx.isAggregatorRender() || ctx.isLeafRender());
-    auto layout = getDataLayoutForAttribute(inDataPtr, itr->attrName);
-    CHECK(layout) << "attr: \"" << itr->attrName << "\", op: " << to_string(getOpType());
-    return layout->getBufferLayout()->getAttributeType(itr->attrName);
+    auto layout = getDataLayoutForAttribute(inDataPtr, itr->attr_name);
+    CHECK(layout) << "attr: \"" << itr->attr_name << "\", op: " << to_string(getOpType());
+    return layout->getBufferLayout()->getAttributeType(itr->attr_name);
   }
-  return inDataPtr->getAttributeGLType(itr->attrName);
+  return inDataPtr->getAttributeGLType(itr->attr_name);
 }
 
 void AggOp::_validateInputBuffers() {
@@ -394,9 +395,9 @@ void AggOp::_validateInputBuffers() {
     _visitedInputs = std::make_shared<std::unordered_set<std::string>>();
   }
   for (auto& input : _inputs) {
-    if (_visitedInputs->find(input.attrName) == _visitedInputs->end()) {
-      validateDataLayoutForThrust(this, input.attrName, input.dataLayout);
-      _visitedInputs->insert(input.attrName);
+    if (_visitedInputs->find(input.attr_name) == _visitedInputs->end()) {
+      validateDataLayoutForThrust(this, input.attr_name, input.buffer_layout);
+      _visitedInputs->insert(input.attr_name);
     }
   }
 }
@@ -412,7 +413,7 @@ void AggCountOp::_validateInputs() const {
 
 const XformOp::EvalResult AggCountOp::_evaluate(
     const std::string& evaluatorName,
-    CudaMappedBuffers* mappedBuffers,
+    ThrustInteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
@@ -440,7 +441,7 @@ void AggValidOp::_validateInputs() const {
 
 const XformOp::EvalResult AggValidOp::_evaluate(
     const std::string& evaluatorName,
-    CudaMappedBuffers* mappedBuffers,
+    ThrustInteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
@@ -468,7 +469,7 @@ void AggMissingOp::_validateInputs() const {
 
 const XformOp::EvalResult AggMissingOp::_evaluate(
     const std::string& evaluatorName,
-    CudaMappedBuffers* mappedBuffers,
+    ThrustInteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
@@ -488,7 +489,7 @@ const XformOp::EvalResult AggMissingOp::_evaluate(
 /*********************** MIN evaluation ***********************/
 const XformOp::EvalResult AggMinOp::_evaluate(
     const std::string& evaluatorName,
-    CudaMappedBuffers* mappedBuffers,
+    ThrustInteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
@@ -508,7 +509,7 @@ const XformOp::EvalResult AggMinOp::_evaluate(
 /*********************** MAX evaluation ***********************/
 const XformOp::EvalResult AggMaxOp::_evaluate(
     const std::string& evaluatorName,
-    CudaMappedBuffers* mappedBuffers,
+    ThrustInteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
@@ -528,7 +529,7 @@ const XformOp::EvalResult AggMaxOp::_evaluate(
 /*********************** SUM evaluation ***********************/
 const XformOp::EvalResult AggSumOp::_evaluate(
     const std::string& evaluatorName,
-    CudaMappedBuffers* mappedBuffers,
+    ThrustInteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
@@ -611,7 +612,7 @@ SQLTypeInfo AggAvgOp::getOutputType() const {
 
 const XformOp::EvalResult AggAvgOp::_evaluate(
     const std::string& evaluatorName,
-    CudaMappedBuffers* mappedBuffers,
+    ThrustInteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
   try {
     return {
@@ -633,7 +634,7 @@ SQLTypeInfo AggSqDiffSumOp::getOutputType() const {
 
 const XformOp::EvalResult AggSqDiffSumOp::_evaluate(
     const std::string& evaluatorName,
-    CudaMappedBuffers* mappedBuffers,
+    ThrustInteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   auto avgitr =
@@ -737,7 +738,7 @@ SQLTypeInfo AggVarianceOp::getOutputType() const {
 
 const XformOp::EvalResult AggVarianceOp::_evaluate(
     const std::string& evaluatorName,
-    CudaMappedBuffers* mappedBuffers,
+    ThrustInteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
   try {
     return {
@@ -819,7 +820,7 @@ SQLTypeInfo AggStdDevOp::getOutputType() const {
 
 const XformOp::EvalResult AggStdDevOp::_evaluate(
     const std::string& evaluatorName,
-    CudaMappedBuffers* mappedBuffers,
+    ThrustInteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
   try {
     return {true,
@@ -844,7 +845,7 @@ void AggDistinctOp::_validateInputs() const {
 
 const XformOp::EvalResult AggDistinctOp::_evaluate(
     const std::string& evaluatorName,
-    CudaMappedBuffers* mappedBuffers,
+    ThrustInteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
@@ -893,7 +894,7 @@ void AggCountDistinctOp::_validateInputs() const {
 
 const XformOp::EvalResult AggCountDistinctOp::_evaluate(
     const std::string& evaluatorName,
-    CudaMappedBuffers* mappedBuffers,
+    ThrustInteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
   try {
     return {true,
@@ -917,7 +918,7 @@ void AggDistinctHistogramOp::_validateInputs() const {
 
 const XformOp::EvalResult AggDistinctHistogramOp::_evaluate(
     const std::string& evaluatorName,
-    CudaMappedBuffers* mappedBuffers,
+    ThrustInteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
@@ -950,7 +951,7 @@ SQLTypeInfo AggQuantileOp::getOutputType() const {
 
 const XformOp::EvalResult AggQuantileOp::_evaluate(
     const std::string& evaluatorName,
-    CudaMappedBuffers* mappedBuffers,
+    ThrustInteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
   try {
     CHECK_EQ(depoutputs_.size(), 1u);
@@ -981,7 +982,7 @@ void AggTopBottomKOp::_validateInputs() const {
 
 const XformOp::EvalResult AggTopBottomKOp::_evaluate(
     const std::string& evaluatorName,
-    CudaMappedBuffers* mappedBuffers,
+    ThrustInteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   auto distinct_hist_itr = dependencyResults.find(
@@ -1057,7 +1058,7 @@ void setInputDependency(XformOp* thisop,
 
 /*********************** AVERAGE dependency info ***********************/
 XformOp::DepOpDefsMap AggAvgOp::buildDependencyOutputs(
-    const CudaMappedBuffers::InputInfo& inputInfo) {
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo) {
   DepOpDefsMap rtn = {{XformOp::serializeOpType(OpType::COUNT_VALID), "cntval"},
                       {XformOp::serializeOpType(OpType::SUM), "sumval"}};
   return rtn;
@@ -1136,7 +1137,7 @@ const XformOp::DepOpMap* AggSqDiffSumOp::_getDependencyOps(
 
 /*********************** VARIANCE dependency info ***********************/
 XformOp::DepOpDefsMap AggVarianceOp::buildDependencyOutputs(
-    const CudaMappedBuffers::InputInfo& inputInfo) {
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo) {
   DepOpDefsMap rtn = {{XformOp::serializeOpType(OpType::COUNT_VALID), "cntval"},
                       {XformOp::serializeOpType(OpType::SQDIFFSUM), "sqdiffsumval"}};
   return rtn;
@@ -1259,7 +1260,7 @@ std::string serializeDepsFromProps(const AggQuantileOp::Props& props) {
 
 AggQuantileOp::AggQuantileOp(
     const XformShPtr& prntXform,
-    const CudaMappedBuffers::InputInfo& inputinfo,
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
     std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
     const uint16_t num_quantiles,
     const bool include_extrema,
@@ -1275,7 +1276,7 @@ AggQuantileOp::AggQuantileOp(
 
 AggQuantileOp::AggQuantileOp(
     const XformShPtr& prntXform,
-    const CudaMappedBuffers::InputInfo& inputinfo,
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
     std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
     const bool approximate,
     const size_t num_bins)
@@ -1289,7 +1290,7 @@ AggQuantileOp::AggQuantileOp(
 
 AggQuantileOp::AggQuantileOp(
     const XformShPtr& prntXform,
-    const CudaMappedBuffers::InputInfo& inputinfo,
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
     std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
     const JSONLocation& json_loc)
     : AggQuantileOp(prntXform,

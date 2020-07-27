@@ -45,7 +45,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
                                         value>::type* = nullptr>
   std::vector<T> getTypedVectorData(const std::string& attr) const {
     CHECK(_xformPtr);
-    CudaMappedBuffers mappedBuffers(_ctx.getCudaMgr(), _ctx.getGlobalContext());
+    ThrustInteropBufferMgr mappedBuffers(_ctx.getCudaMgr(), _ctx.getGlobalContext());
 
     RUNTIME_EX_ASSERT(_xformPtr->hasOutput(attr),
                       createJSONRefError("Cannot evaluate operator for \"" + attr +
@@ -75,7 +75,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
     CHECK(_xformPtr);
     std::vector<T> rtnvals;
 
-    CudaMappedBuffers mappedBuffers(_ctx.getCudaMgr(), _ctx.getGlobalContext());
+    ThrustInteropBufferMgr mappedBuffers(_ctx.getCudaMgr(), _ctx.getGlobalContext());
     for (const auto& attr : attrs) {
       RUNTIME_EX_ASSERT(_xformPtr->hasOutput(attr),
                         createJSONRefError("Cannot evaluate operator for \"" + attr +

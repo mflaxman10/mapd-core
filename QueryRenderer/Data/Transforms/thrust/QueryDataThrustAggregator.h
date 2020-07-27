@@ -123,7 +123,7 @@ class ThrustOpEvaluator : public BaseThrustOpEvaluator {
       std::unique_ptr<DataMgrThrustContext> execution_context,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
-      const CudaMappedBuffers::InputInfo& inputinfo,
+      const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
       const GfxDriver::LayoutBuffer* buf,
       const std::shared_ptr<int64_t>& invalidkey,
       Targs&&... Fargs) {
@@ -141,7 +141,7 @@ class ThrustOpEvaluator : public BaseThrustOpEvaluator {
   static void runOp(std::shared_ptr<ThrustOpEvaluator>& op_evaluator,
                     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                     const size_t numbytes,
-                    const CudaMappedBuffers::InputInfo& inputinfo,
+                    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
                     const GfxDriver::LayoutBuffer* buf,
                     const std::shared_ptr<int64_t>& invalidkey);
 
@@ -149,7 +149,7 @@ class ThrustOpEvaluator : public BaseThrustOpEvaluator {
   void runMultiTypeOp(const QueryDataType columnDataType,
                       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                       const size_t numbytes,
-                      const CudaMappedBuffers::InputInfo& inputinfo,
+                      const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
                       const GfxDriver::LayoutBuffer* buf,
                       const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol,
                       Targs&&... Fargs) {
@@ -166,7 +166,7 @@ class ThrustOpEvaluator : public BaseThrustOpEvaluator {
  private:
   virtual void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                      const size_t numbytes,
-                     const CudaMappedBuffers::InputInfo& inputinfo,
+                     const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
                      const QueryDataType columnDataType,
                      const GfxDriver::LayoutBuffer* buf,
                      const std::shared_ptr<ThrustVboColumn<int64_t, 1>>& keyCol);
@@ -249,7 +249,7 @@ class AggCountOpEvaluator : public ThrustCountOpEvaluator {
 #ifdef HAVE_CUDA
   void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
              const size_t numbytes,
-             const CudaMappedBuffers::InputInfo& inputinfo,
+             const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
              const GfxDriver::LayoutBuffer* buf,
              const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final {
@@ -267,7 +267,7 @@ template <>
 void AggCountOpEvaluator<AggCountOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const CudaMappedBuffers::InputInfo& inputinfo,
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol);
@@ -276,7 +276,7 @@ template <>
 void AggCountOpEvaluator<AggValidOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const CudaMappedBuffers::InputInfo& inputinfo,
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol);
@@ -285,7 +285,7 @@ template <>
 void AggCountOpEvaluator<AggMissingOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const CudaMappedBuffers::InputInfo& inputinfo,
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol);
@@ -308,7 +308,7 @@ class AggMinMaxOpEvaluator : public ThrustOpEvaluator {
 #ifdef HAVE_CUDA
   void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
              const size_t numbytes,
-             const CudaMappedBuffers::InputInfo& inputinfo,
+             const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
              const GfxDriver::LayoutBuffer* buf,
              const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final {
@@ -346,7 +346,7 @@ template <>
 void AggMinMaxOpEvaluator<AggMinOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const CudaMappedBuffers::InputInfo& inputinfo,
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol);
@@ -355,7 +355,7 @@ template <>
 void AggMinMaxOpEvaluator<AggMaxOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const CudaMappedBuffers::InputInfo& inputinfo,
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol);
@@ -389,7 +389,7 @@ class AggSumEvaluator : public ThrustSumOpEvaluator {
 #ifdef HAVE_CUDA
   void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
              const size_t numbytes,
-             const CudaMappedBuffers::InputInfo& inputinfo,
+             const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
              const GfxDriver::LayoutBuffer* buf,
              const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
@@ -413,7 +413,7 @@ class AggSqDiffSumEvaluator : public ThrustSumOpEvaluator {
 #ifdef HAVE_CUDA
   void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
              const size_t numbytes,
-             const CudaMappedBuffers::InputInfo& inputinfo,
+             const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
              const GfxDriver::LayoutBuffer* buf,
              const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
@@ -442,7 +442,7 @@ class AggDistinctEvaluator : public ThrustOpEvaluator {
 #ifdef HAVE_CUDA
   void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
              const size_t numbytes,
-             const CudaMappedBuffers::InputInfo& inputinfo,
+             const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
              const GfxDriver::LayoutBuffer* buf,
              const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
@@ -496,7 +496,7 @@ class AggDistinctHistogramEvaluator : public ThrustOpEvaluator {
 #ifdef HAVE_CUDA
   void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
              const size_t numbytes,
-             const CudaMappedBuffers::InputInfo& inputinfo,
+             const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
              const GfxDriver::LayoutBuffer* buf,
              const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;

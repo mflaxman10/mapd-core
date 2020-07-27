@@ -56,7 +56,7 @@ class XformOp {
     const std::vector<T> vector;
   };
 
-  const CudaMappedBuffers::InputMap& getInputs() const { return _inputs; }
+  const ThrustInteropBufferMgr::LayoutAttrInfoSet& getInputs() const { return _inputs; }
   std::unordered_set<std::string> getInputAttrNames() const;
 
   virtual OpType getOpType() const = 0;
@@ -81,7 +81,7 @@ class XformOp {
   template <typename T,
             typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
   TypedEvalResult<T> evaluateValue(const std::string& evaluatorName,
-                                   CudaMappedBuffers* mappedBuffers = nullptr) {
+                                   ThrustInteropBufferMgr* mappedBuffers = nullptr) {
     RUNTIME_EX_ASSERT(
         !_isVector,
         std::string(*this) +
@@ -111,7 +111,7 @@ class XformOp {
                     std::is_same<std::string, typename std::remove_cv<T>::type>::value>::
                                         value>::type* = nullptr>
   TypedArrayResult<T> evaluateVector(const std::string& evaluatorName,
-                                     CudaMappedBuffers* mappedBuffers = nullptr) {
+                                     ThrustInteropBufferMgr* mappedBuffers = nullptr) {
     RUNTIME_EX_ASSERT(
         _isVector,
         std::string(*this) +
@@ -134,14 +134,15 @@ class XformOp {
   }
 
   const EvalResult evaluate(const std::string& evaluatorName,
-                            CudaMappedBuffers* mappedBuffers = nullptr);
+                            ThrustInteropBufferMgr* mappedBuffers = nullptr);
 
   void setDirty();
   void clearCacheWithoutPropagatingDirtyFlag();
 
-  static void validateNumericGLType(const QueryDataTableShPtr& inDataPtr,
-                                    const CudaMappedBuffers::InputMap& inputs,
-                                    const XformOp* currop);
+  static void validateNumericGLType(
+      const QueryDataTableShPtr& inDataPtr,
+      const ThrustInteropBufferMgr::LayoutAttrInfoSet& inputs,
+      const XformOp* currop);
 
   static inline std::string serializeOpType(const OpType op) {
     return std::to_string(static_cast<int>(op));
@@ -155,19 +156,19 @@ class XformOp {
 
  protected:
   XformOp(const XformShPtr& prntXform,
-          const CudaMappedBuffers::InputMap& inputs,
+          const ThrustInteropBufferMgr::LayoutAttrInfoSet& inputs,
           const bool isArrayOp);
 
   XformOp(const XformShPtr& prntXform,
-          const CudaMappedBuffers::InputInfo& inputinfo,
+          const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
           const bool isArrayOp);
 
   XformOp(const XformShPtr& prntXform,
-          const std::vector<CudaMappedBuffers::InputInfo>& allInputInfo,
+          const std::vector<ThrustInteropBufferMgr::LayoutAttrInfo>& allInputInfo,
           const bool isArrayOp);
 
   const XformWkPtr _prntXform;
-  CudaMappedBuffers::InputMap _inputs;
+  ThrustInteropBufferMgr::LayoutAttrInfoSet _inputs;
   EvalResult _cachedResult;
   std::unordered_map<XformOp*, XformOpWkPtr> _dependents;
 
@@ -178,9 +179,9 @@ class XformOp {
   QueryRendererContext& getRenderContextNonConst();
 
   const EvalResult evaluateInternal(const std::string& evavluatorName,
-                                    CudaMappedBuffers* mappedBuffers);
+                                    ThrustInteropBufferMgr* mappedBuffers);
   virtual const EvalResult _evaluate(const std::string& evaluatorName,
-                                     CudaMappedBuffers* mappedBuffers,
+                                     ThrustInteropBufferMgr* mappedBuffers,
                                      const EvaluatedDepOpMap& dependencyResults) = 0;
 
   DepOpMap* _getDependencyOps(const std::string* opType = nullptr) {
@@ -217,7 +218,7 @@ class XformOp {
 template <>
 XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(
     const std::string& evaluatorName,
-    CudaMappedBuffers* mappedBuffers);
+    ThrustInteropBufferMgr* mappedBuffers);
 /*** specializations done **/
 
 class XformDepOp : public XformOp {
@@ -227,17 +228,17 @@ class XformDepOp : public XformOp {
 
  protected:
   XformDepOp(const XformShPtr& prntXform,
-             const CudaMappedBuffers::InputMap& inputs,
+             const ThrustInteropBufferMgr::LayoutAttrInfoSet& inputs,
              const bool isArrayOp)
       : XformOp(prntXform, inputs, isArrayOp) {}
 
   XformDepOp(const XformShPtr& prntXform,
-             const CudaMappedBuffers::InputInfo& inputinfo,
+             const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
              const bool isArrayOp)
       : XformOp(prntXform, inputinfo, isArrayOp) {}
 
   XformDepOp(const XformShPtr& prntXform,
-             const std::vector<CudaMappedBuffers::InputInfo>& allInputInfo,
+             const std::vector<ThrustInteropBufferMgr::LayoutAttrInfo>& allInputInfo,
              const bool isArrayOp)
       : XformOp(prntXform, allInputInfo, isArrayOp) {}
 

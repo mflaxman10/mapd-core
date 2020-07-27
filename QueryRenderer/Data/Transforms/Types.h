@@ -63,20 +63,23 @@ class OpEvaluator {
   template <class XformOpClass>
   static OpEvaluatorShPtr createEmptyEvaluator(
       const XformOpClass* prnt_xform_op,
-      const CudaMappedBuffers::InputInfo& input) {
+      const ThrustInteropBufferMgr::LayoutAttrInfo& input) {
     std::shared_ptr<typename XformOpClass::Evaluator> rtn(
         new typename XformOpClass::Evaluator(prnt_xform_op));
-    const auto dataType = CudaMappedBuffers::InputInfo::getTypeFromInputInfo(input);
+    const auto dataType =
+        ThrustInteropBufferMgr::LayoutAttrInfo::getTypeFromLayoutAttr(input);
     rtn->initWithEmptyData(dataType);
     return rtn;
   }
 
   template <class XformOpClass>
-  static OpEvaluatorShPtr createNullEvaluator(const XformOpClass* prnt_xform_op,
-                                              const CudaMappedBuffers::InputInfo& input) {
+  static OpEvaluatorShPtr createNullEvaluator(
+      const XformOpClass* prnt_xform_op,
+      const ThrustInteropBufferMgr::LayoutAttrInfo& input) {
     std::shared_ptr<typename XformOpClass::Evaluator> rtn(
         new typename XformOpClass::Evaluator(prnt_xform_op));
-    const auto dataType = CudaMappedBuffers::InputInfo::getTypeFromInputInfo(input);
+    const auto dataType =
+        ThrustInteropBufferMgr::LayoutAttrInfo::getTypeFromLayoutAttr(input);
     rtn->initWithNullData(dataType);
     return rtn;
   }

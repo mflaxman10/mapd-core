@@ -133,7 +133,7 @@ BufferAttrType getGLTypeFromValueType(const ::mup::Value& val) {
 FormulaXformOp::FormulaXformOp(const XformShPtr& prntXform,
                                const std::string& formulaStr,
                                const DepOpMap& dependencies)
-    : XformDepOp(prntXform, CudaMappedBuffers::InputMap(), false)
+    : XformDepOp(prntXform, ThrustInteropBufferMgr::LayoutAttrInfoSet(), false)
     , _formulaStr(formulaStr)
     , _dependencies(dependencies)
     , _cachedOutputType(BufferAttrType::kCOUNT) {
@@ -321,7 +321,7 @@ OpEvaluatorShPtr FormulaXformOp::Evaluator::create(
 
 const XformOp::EvalResult FormulaXformOp::_evaluate(
     const std::string& evaluatorName,
-    CudaMappedBuffers* mappedBuffers,
+    ThrustInteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
   CHECK_EQ(dependencyResults.size(), _dependencies.size());
   try {

@@ -18,21 +18,22 @@ namespace thrust {
 void ThrustOpEvaluator::runOp(std::shared_ptr<ThrustOpEvaluator>& op_evaluator,
                               const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                               const size_t numbytes,
-                              const CudaMappedBuffers::InputInfo& inputinfo,
+                              const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
                               const ::GfxDriver::LayoutBuffer* buf,
                               const std::shared_ptr<int64_t>& invalidkey) {
   CHECK(op_evaluator);
-  const auto dataType = CudaMappedBuffers::InputInfo::getTypeFromInputInfo(inputinfo);
-  auto offset = buf->getLayoutManager().getOffsetBytes(inputinfo.dataLayout);
+  const auto dataType =
+      ThrustInteropBufferMgr::LayoutAttrInfo::getTypeFromLayoutAttr(inputinfo);
+  auto offset = buf->getLayoutManager().getOffsetBytes(inputinfo.buffer_layout);
   auto dataPtr = thrustDataPtr + offset;
-  auto bytestouse = buf->getLayoutManager().getNumUsedBytes(inputinfo.dataLayout);
+  auto bytestouse = buf->getLayoutManager().getNumUsedBytes(inputinfo.buffer_layout);
 
   std::shared_ptr<thrust::ThrustVboColumn<int64_t>> keycol;
-  if (invalidkey && inputinfo.dataLayout->hasAttribute("key") &&
-      inputinfo.dataLayout->getAttributeType("key") ==
+  if (invalidkey && inputinfo.buffer_layout->hasAttribute("key") &&
+      inputinfo.buffer_layout->getAttributeType("key") ==
           ::GfxDriver::BufferAttrType::kInt64) {
     keycol = thrust::getThrustVboColumn<int64_t>(
-        dataPtr, bytestouse, "key", inputinfo.dataLayout);
+        dataPtr, bytestouse, "key", inputinfo.buffer_layout);
   }
 
   try {
@@ -59,7 +60,7 @@ template <>
 void AggCountOpEvaluator<AggCountOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const CudaMappedBuffers::InputInfo& inputinfo,
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
@@ -70,7 +71,7 @@ void AggCountOpEvaluator<AggCountOp>::runOp(
                              keyCol->end(),
                              is_valid(invalid_key_));
   } else {
-    val = buf->getLayoutManager().numItems(inputinfo.dataLayout);
+    val = buf->getLayoutManager().numItems(inputinfo.buffer_layout);
   }
   results_ = {std::make_shared<AnyDataType>(QueryDataType::UINT, val)};
 }
@@ -104,13 +105,13 @@ struct ValidEval {
       const int64_t invalidkey,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
-      const CudaMappedBuffers::InputInfo& inputinfo,
+      const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
       const ::GfxDriver::LayoutBuffer* buf,
       const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
     uint32_t val(0);
     auto col = thrust::getThrustVboColumn<T, numElems>(
-        thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
-    const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.typeInfo);
+        thrustDataPtr, numbytes, inputinfo.attr_name, inputinfo.buffer_layout);
+    const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.type_info);
     if (keyCol) {
       auto zip_begin = ::thrust::make_zip_iterator(
           ::thrust::make_tuple(col->begin(), keyCol->begin()));
@@ -136,7 +137,7 @@ template <>
 void AggCountOpEvaluator<AggValidOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const CudaMappedBuffers::InputInfo& inputinfo,
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
@@ -174,13 +175,13 @@ struct MissingEval {
       const int64_t invalidkey,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
-      const CudaMappedBuffers::InputInfo& inputinfo,
+      const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
       const ::GfxDriver::LayoutBuffer* buf,
       const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
     uint32_t val(0);
     auto col = thrust::getThrustVboColumn<T, numElems>(
-        thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
-    const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.typeInfo);
+        thrustDataPtr, numbytes, inputinfo.attr_name, inputinfo.buffer_layout);
+    const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.type_info);
     if (keyCol) {
       auto zip_begin = ::thrust::make_zip_iterator(
           ::thrust::make_tuple(col->begin(), keyCol->begin()));
@@ -204,7 +205,7 @@ template <>
 void AggCountOpEvaluator<AggMissingOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const CudaMappedBuffers::InputInfo& inputinfo,
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
@@ -277,13 +278,14 @@ struct MinimumEval {
       const int64_t invalidkey,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
-      const CudaMappedBuffers::InputInfo& inputinfo,
+      const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
       const ::GfxDriver::LayoutBuffer* buf,
       const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
     T val(0);
     auto col = thrust::getThrustVboColumn<T, numElems>(
-        thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
-    const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.typeInfo);
+        thrustDataPtr, numbytes, inputinfo.attr_name, inputinfo.buffer_layout);
+    const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.type_info);
+
     if (keyCol) {
       auto zip_begin = ::thrust::make_zip_iterator(
           ::thrust::make_tuple(col->begin(), keyCol->begin()));
@@ -312,7 +314,7 @@ struct MinimumEval {
     if (val == nullval) {
       val = getNullValue<T>();
     }
-    return getReturnVal(inputinfo.typeInfo, val);
+    return getReturnVal(inputinfo.type_info, val);
   }
 };
 
@@ -333,7 +335,7 @@ template <>
 void AggMinMaxOpEvaluator<AggMinOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const CudaMappedBuffers::InputInfo& inputinfo,
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
@@ -385,13 +387,13 @@ struct MaximumEval {
       const int64_t invalidkey,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
-      const CudaMappedBuffers::InputInfo& inputinfo,
+      const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
       const ::GfxDriver::LayoutBuffer* buf,
       const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
     T val(0);
     auto col = thrust::getThrustVboColumn<T, numElems>(
-        thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
-    const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.typeInfo);
+        thrustDataPtr, numbytes, inputinfo.attr_name, inputinfo.buffer_layout);
+    const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.type_info);
     if (keyCol) {
       auto zip_begin = ::thrust::make_zip_iterator(
           ::thrust::make_tuple(col->begin(), keyCol->begin()));
@@ -420,7 +422,7 @@ struct MaximumEval {
     if (val == nullval) {
       val = getNullValue<T>();
     }
-    return getReturnVal(inputinfo.typeInfo, val);
+    return getReturnVal(inputinfo.type_info, val);
   }
 };
 
@@ -440,7 +442,7 @@ template <>
 void AggMinMaxOpEvaluator<AggMaxOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const CudaMappedBuffers::InputInfo& inputinfo,
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
@@ -486,13 +488,13 @@ struct SumEval {
       const int64_t invalidkey,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
-      const CudaMappedBuffers::InputInfo& inputinfo,
+      const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
       const ::GfxDriver::LayoutBuffer* buf,
       const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
     T val(0);
     auto col = thrust::getThrustVboColumn<T, numElems>(
-        thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
-    const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.typeInfo);
+        thrustDataPtr, numbytes, inputinfo.attr_name, inputinfo.buffer_layout);
+    const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.type_info);
 
     // TODO(croot): handle overflow
     if (keyCol) {
@@ -514,7 +516,7 @@ struct SumEval {
                                        T(0),
                                        ::thrust::plus<T>());
     }
-    return getReturnVal(inputinfo.typeInfo, val);
+    return getReturnVal(inputinfo.type_info, val);
   }
 };
 
@@ -533,7 +535,7 @@ AggDataList SumEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
 void AggSumEvaluator::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const CudaMappedBuffers::InputInfo& inputinfo,
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
@@ -592,15 +594,15 @@ struct SqDiffSumEval {
                           const int64_t invalidkey,
                           const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                           const size_t numbytes,
-                          const CudaMappedBuffers::InputInfo& inputinfo,
+                          const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
                           const ::GfxDriver::LayoutBuffer* buf,
                           const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol,
                           const AnyDataType& mean) {
     using OutType = typename FloatingPtTypeSelector<T>::type;
     OutType val(0);
     auto col = thrust::getThrustVboColumn<T, numElems>(
-        thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
-    const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.typeInfo);
+        thrustDataPtr, numbytes, inputinfo.attr_name, inputinfo.buffer_layout);
+    const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.type_info);
     auto meanval = mean.getVal<OutType>();
     if (isNullValue(meanval)) {
       val = meanval;
@@ -686,13 +688,13 @@ struct SqDiffSumEval<int64_t> {
                           const int64_t invalidkey,
                           const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                           const size_t numbytes,
-                          const CudaMappedBuffers::InputInfo& inputinfo,
+                          const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
                           const ::GfxDriver::LayoutBuffer* buf,
                           const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol,
                           const AnyDataType& mean) {
     double val(0);
     auto col = thrust::getThrustVboColumn<int64_t>(
-        thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
+        thrustDataPtr, numbytes, inputinfo.attr_name, inputinfo.buffer_layout);
     auto meanval = mean.getVal<double>();
     if (isNullValue(meanval)) {
       val = meanval;
@@ -706,7 +708,7 @@ struct SqDiffSumEval<int64_t> {
             execution_context.device_policy,
             zip_begin,
             zip_end,
-            keysquareddiff(invalidkey, mean.getVal<double>(), inputinfo.typeInfo),
+            keysquareddiff(invalidkey, mean.getVal<double>(), inputinfo.type_info),
             double(0),
             ::thrust::plus<double>());
       } else {
@@ -714,7 +716,7 @@ struct SqDiffSumEval<int64_t> {
             execution_context.device_policy,
             col->begin(),
             col->end(),
-            squarediff(mean.getVal<double>(), inputinfo.typeInfo),
+            squarediff(mean.getVal<double>(), inputinfo.type_info),
             double(0),
             ::thrust::plus<double>());
       }
@@ -728,7 +730,7 @@ struct SqDiffSumEval<int64_t> {
 void AggSqDiffSumEvaluator::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const CudaMappedBuffers::InputInfo& inputinfo,
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
@@ -761,7 +763,7 @@ struct DistinctEval {
       const int64_t invalidkey,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
-      const CudaMappedBuffers::InputInfo& inputinfo,
+      const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
       const ::GfxDriver::LayoutBuffer* buf,
       const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
     // NOTE; not using count as a dependency here because we need the individual counts
@@ -774,7 +776,7 @@ struct DistinctEval {
                                     keyCol->end(),
                                     is_valid(invalidkey));
     } else {
-      numitems = buf->getLayoutManager().numItems(inputinfo.dataLayout);
+      numitems = buf->getLayoutManager().numItems(inputinfo.buffer_layout);
     }
 
     if (!numitems) {
@@ -784,7 +786,7 @@ struct DistinctEval {
     // TODO(croot): use data mgr to allocate these extra arrays
     auto distinctvec = make_device_vector_from_context<T>(execution_context, numitems);
     auto col = thrust::getThrustVboColumn<T, numElems>(
-        thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
+        thrustDataPtr, numbytes, inputinfo.attr_name, inputinfo.buffer_layout);
     if (keyCol) {
       ::thrust::copy_if(execution_context.device_policy,
                         col->begin(),
@@ -803,7 +805,7 @@ struct DistinctEval {
         execution_context.device_policy, distinctvec.begin(), distinctvec.end());
 
     const auto numresults = newend - distinctvec.begin();
-    return getReturnVal(inputinfo.typeInfo, distinctvec.data(), numresults);
+    return getReturnVal(inputinfo.type_info, distinctvec.data(), numresults);
   }
 };
 
@@ -840,7 +842,7 @@ AggDataList DistinctEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
 void AggDistinctEvaluator::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const CudaMappedBuffers::InputInfo& inputinfo,
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
@@ -897,7 +899,7 @@ struct DistinctHistogramEval {
                           const int64_t invalidkey,
                           const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                           const size_t numbytes,
-                          const CudaMappedBuffers::InputInfo& inputinfo,
+                          const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
                           const ::GfxDriver::LayoutBuffer* buf,
                           const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol,
                           const AggDistinctHistogramProps& props) {
@@ -911,7 +913,7 @@ struct DistinctHistogramEval {
                                     keyCol->end(),
                                     is_valid(invalidkey));
     } else {
-      numitems = buf->getLayoutManager().numItems(inputinfo.dataLayout);
+      numitems = buf->getLayoutManager().numItems(inputinfo.buffer_layout);
     }
 
     if (!numitems) {
@@ -935,7 +937,7 @@ struct DistinctHistogramEval {
     //
     auto distinctvec = make_device_vector_from_context<T>(execution_context, numitems);
     auto col = thrust::getThrustVboColumn<T, numElems>(
-        thrustDataPtr, numbytes, inputinfo.attrName, inputinfo.dataLayout);
+        thrustDataPtr, numbytes, inputinfo.attr_name, inputinfo.buffer_layout);
     if (keyCol) {
       ::thrust::copy_if(execution_context.device_policy,
                         col->begin(),
@@ -1167,7 +1169,7 @@ struct DistinctHistogramEval {
       cnts_to_use = ::thrust::raw_pointer_cast(resultcntvec.data());
     }
 
-    return getReturnVal(inputinfo.typeInfo, vals_to_use, cnts_to_use, final_numresults);
+    return getReturnVal(inputinfo.type_info, vals_to_use, cnts_to_use, final_numresults);
   }
 };
 
@@ -1211,7 +1213,7 @@ AggDataList DistinctHistogramEval<int64_t>::getReturnVal(const SQLTypeInfo& type
 void AggDistinctHistogramEvaluator::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const CudaMappedBuffers::InputInfo& inputinfo,
+    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {

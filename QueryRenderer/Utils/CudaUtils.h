@@ -1,23 +1,22 @@
-#ifndef QUERYRENDERER_CUDAUTILS_H_
-#define QUERYRENDERER_CUDAUTILS_H_
+#pragma once
 
 #include <string>
-#include "../Data/Types.h"
-#include "../Interop/Types.h"
-#include "../Types.h"
 
 #ifdef HAVE_CUDA
 #include <cuda.h>
 #include <thrust/device_ptr.h>
 #endif
 
-#include "../Interop/InteropBufferHandle.h"
-
-#include <GfxDriver/Drivers/GL/Resources/Types.h>
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/member.hpp>
 #include <boost/multi_index_container.hpp>
 #include <boost/noncopyable.hpp>
+
+#include "GfxDriver/Drivers/GL/Resources/Types.h"
+#include "QueryRenderer/Data/Types.h"
+#include "QueryRenderer/Interop/InteropBufferHandle.h"
+#include "QueryRenderer/Interop/Types.h"
+#include "QueryRenderer/Types.h"
 
 namespace CudaMgr_Namespace {
 class CudaMgr;
@@ -38,7 +37,7 @@ void checkRenderCudaErrors(const CUresult result,
 #define CHECK_RENDER_CUDA_ERRORS_MEMCHECK(result, gpuid, outofmem_errstr)                \
   try {                                                                                  \
     checkRenderCudaErrors(result, gpuid, __FILE__, __LINE__);                            \
-  } catch (::GfxDriver::OutOfGpuMemoryError & err) {                                     \
+  } catch (gfx::OutOfGpuMemoryError & err) {                                             \
     LOG(ERROR) << err.what() << " during " << outofmem_errstr << ". " << __FILE__ << ":" \
                << __LINE__;                                                              \
     throw err;                                                                           \
@@ -46,113 +45,104 @@ void checkRenderCudaErrors(const CUresult result,
 
 #endif  // HAVE_CUDA
 
-struct CudaMappedBuffers : ::boost::noncopyable {
-  struct InputInfo {
-    const std::string attrName;
-    const SQLTypeInfo typeInfo;
-    const ::GfxDriver::BufferLayoutShPtr dataLayout;
+class ThrustInteropBufferMgr : ::boost::noncopyable {
+ public:
+  struct LayoutAttrInfo {
+    const std::string attr_name;
+    const SQLTypeInfo type_info;
+    const gfx::BufferLayoutShPtr buffer_layout;
 
-    InputInfo(const std::string& attr,
-              const SQLTypeInfo& ti,
-              const ::GfxDriver::BufferLayoutShPtr& layout)
-        : attrName(attr), typeInfo(ti), dataLayout(layout) {}
+    LayoutAttrInfo(const std::string& in_attr_name,
+                   const SQLTypeInfo& in_type_info,
+                   const gfx::BufferLayoutShPtr& in_buffer_layout)
+        : attr_name(in_attr_name)
+        , type_info(in_type_info)
+        , buffer_layout(in_buffer_layout) {}
 
-    static QueryDataType getTypeFromInputInfo(const InputInfo& input);
+    static QueryDataType getTypeFromLayoutAttr(const LayoutAttrInfo& attr_info);
   };
 
-  struct InputByAttr {};
-  struct InputByLayout {};
-  using InputMap = ::boost::multi_index_container<
-      InputInfo,
-      ::boost::multi_index::indexed_by<
-          ::boost::multi_index::hashed_unique<
-              ::boost::multi_index::tag<InputByAttr>,
-              ::boost::multi_index::
-                  member<InputInfo, const std::string, &InputInfo::attrName>>,
-          ::boost::multi_index::hashed_non_unique<
-              ::boost::multi_index::tag<InputByLayout>,
-              ::boost::multi_index::member<InputInfo,
-                                           const ::GfxDriver::BufferLayoutShPtr,
-                                           &InputInfo::dataLayout>>>>;
-  using InputMap_by_Input = InputMap::index<InputByAttr>::type;
-  using InputMap_by_Layout = InputMap::index<InputByLayout>::type;
+  // NOTE: this could be a std::unordered_set in c++20 when "equivalent" key
+  // comparisons become available
+  using LayoutAttrInfoSet = ::boost::multi_index_container<
+      LayoutAttrInfo,
+      ::boost::multi_index::indexed_by<::boost::multi_index::hashed_unique<
+          ::boost::multi_index::
+              member<LayoutAttrInfo, const std::string, &LayoutAttrInfo::attr_name>>>>;
 
-  struct BufferInfo : public InputInfo {
-    struct BufferData {
+  struct ThrustBufferAttrInfo : public LayoutAttrInfo {
+    struct ThrustBufferDescriptor {
 #ifdef HAVE_CUDA
-      ::thrust::device_ptr<int8_t> thrustDataPtr;
+      ::thrust::device_ptr<int8_t> thrust_data_ptr;
 #endif  // HAVE_CUDA
-      const size_t numbytes;
-      const ::GfxDriver::LayoutBuffer* buf;
-      const std::shared_ptr<int64_t> invalidKey;
+      const uint64_t num_bytes;
+      const gfx::LayoutBuffer* layout_buffer;
+      const std::shared_ptr<int64_t> invalid_key;
     };
 
-    struct AddNewBufferData {
-      AddNewBufferData(const size_t gpuIdx,
+    struct ThrustBufferDescriptorCreator {
+      ThrustBufferDescriptorCreator(const size_t gpu_idx,
 #ifdef HAVE_CUDA
-                       const ::thrust::device_ptr<int8_t>& thrustPtr,
+                                    const ::thrust::device_ptr<int8_t>& thrust_data_ptr,
 #endif
-                       const size_t bytes,
-                       const ::GfxDriver::LayoutBuffer* glbuf,
-                       const std::shared_ptr<int64_t>& invalidKeyVal)
-          : _gpuIdx(gpuIdx)
-          , _bufData({
+                                    const uint64_t num_bytes,
+                                    const gfx::LayoutBuffer* layout_buffer,
+                                    const std::shared_ptr<int64_t>& invalid_key)
+          : gpu_idx_(gpu_idx)
+          , buffer_data_({
 #ifdef HAVE_CUDA
-                thrustPtr,
+                thrust_data_ptr,
 #endif
-                bytes,
-                glbuf,
-                invalidKeyVal}) {
+                num_bytes,
+                layout_buffer,
+                invalid_key}) {
       }
 
-      void operator()(BufferInfo& bufInfo) {
-        CHECK(bufInfo.bufferDataMap.find(_gpuIdx) == bufInfo.bufferDataMap.end());
-        bufInfo.bufferDataMap.insert({_gpuIdx, _bufData});
+      void operator()(ThrustBufferAttrInfo& buffer_info) {
+        CHECK(buffer_info.buffer_data_map.find(gpu_idx_) ==
+              buffer_info.buffer_data_map.end());
+        buffer_info.buffer_data_map.insert({gpu_idx_, buffer_data_});
       }
 
      private:
-      const size_t _gpuIdx;
-      const BufferData _bufData;
+      const size_t gpu_idx_;
+      const ThrustBufferDescriptor buffer_data_;
     };
 
-    using BufferDataMap = std::map<GpuId, BufferData>;
+    using BufferDataMap = std::map<GpuId, ThrustBufferDescriptor>;
+    BufferDataMap buffer_data_map;
 
-    BufferDataMap bufferDataMap;
-
-    BufferInfo(const std::string& attr,
-               const SQLTypeInfo& ti,
-               const ::GfxDriver::BufferLayoutShPtr& layout)
-        : InputInfo(attr, ti, layout) {}
+    ThrustBufferAttrInfo(const std::string& attr_name,
+                         const SQLTypeInfo& type_info,
+                         const gfx::BufferLayoutShPtr& buffer_layout)
+        : LayoutAttrInfo(attr_name, type_info, buffer_layout) {}
   };
 
-  struct BufferInfoByAttr {};
-  using BufferInfoMap = ::boost::multi_index_container<
-      BufferInfo,
+  using ThrustInteropBufferSet = ::boost::multi_index_container<
+      ThrustBufferAttrInfo,
       ::boost::multi_index::indexed_by<::boost::multi_index::hashed_unique<
-          ::boost::multi_index::tag<BufferInfoByAttr>,
           ::boost::multi_index::
-              member<InputInfo, const std::string, &InputInfo::attrName>>>>;
-  using BufferInfoMap_by_AttrName = BufferInfoMap::index<BufferInfoByAttr>;
+              member<LayoutAttrInfo, const std::string, &LayoutAttrInfo::attr_name>>>>;
 
-  using CudaBufMap =
-      std::map<size_t, std::unordered_map<QueryLayoutBufferShPtr, InteropBufferHandle>>;
-  CudaBufMap mapped_buffers;
+  ThrustInteropBufferMgr(const CudaMgr_Namespace::CudaMgr* cuda_mgr,
+                         const GlobalRenderContext& global_context);
+  ~ThrustInteropBufferMgr();
 
-  CudaMappedBuffers(const CudaMgr_Namespace::CudaMgr* cudaMgr,
-                    const GlobalRenderContext& globalContext);
-  ~CudaMappedBuffers();
-
-  BufferInfoMap getCudaBuffersForInputs(const QueryDataTableShPtr& inputDataPtr,
-                                        const InputMap& inputs);
+  ThrustInteropBufferSet getThrustBuffersForAttrs(
+      const QueryDataTableShPtr& source_data_table,
+      const LayoutAttrInfoSet& attr_infos);
 
  private:
 #ifdef HAVE_CUDA
-  CUcontext _currCudaCtx;
+  CUcontext curr_cuda_ctx_;
 #endif  // HAVE_CUDA
-  const CudaMgr_Namespace::CudaMgr* _cudaMgr;
+  const CudaMgr_Namespace::CudaMgr* cuda_mgr_;
   const GlobalRenderContext& global_context_;
+
+  using LayoutInteropHandleMap =
+      std::unordered_map<QueryLayoutBufferShPtr, InteropBufferHandle>;
+  using InteropHandleMap = std::map<size_t, LayoutInteropHandleMap>;
+  InteropHandleMap mapped_buffers_;
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_CUDAUTILS_H_

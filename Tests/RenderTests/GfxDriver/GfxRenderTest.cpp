@@ -1,0 +1,249 @@
+#include "Tests/RenderTests/GfxDriver/GfxDriverTestFixtures.h"
+
+#include <memory>
+#include <string>
+
+#include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/Resources/BufferLayout.h"
+#include "GfxDriver/Resources/Texture2d.h"
+#include "GfxDriver/Resources/VertexBuffer.h"
+#include "GfxDriver/ShaderCompiler/Library.h"
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "Tests/RenderTests/Utils/ImageUtils.h"
+
+/**
+ * GfxRenderTests
+ *
+ * - Golden image tests
+ *   control via g_image_operation
+ *   Compare renders to golden images using ImageOperation::kCompare
+ *   Update golden images using ImageOperation::kWrite
+ *   Set to kDoNothing if you don't want any image operations
+ *
+ *   !!! Must only be committed with ImageOperation::kCompare !!!
+ *
+ * - Shader files can be added using the ShaderManifest.json file
+ *   in the path specified by g_shaders_path
+ *
+ * */
+namespace GfxDriverTests {
+
+enum class ImageOperation { kDoNothing, kWrite, kCompare };
+static constexpr ImageOperation g_image_operation = ImageOperation::kCompare;
+
+// Render dimensions for all tests (golden images 320x240)
+static constexpr uint32_t render_width = 320;
+static constexpr uint32_t render_height = 240;
+
+// File paths
+static std::string g_golden_images_path(std::string(RENDER_TESTS_PATH) +
+                                        "GfxDriver/golden_images/");
+static std::string g_shaders_path(std::string(RENDER_TESTS_PATH) + "GfxDriver/shaders/");
+
+//
+// build_attachments utility
+//
+using RenderTargetDesc = std::pair<PixelFormat, Framebuffer::Attachment>;
+using RenderTargetReturn =
+    std::pair<AttachmentManager, std::vector<resource_ptr<Texture2d>>>;
+
+RenderTargetReturn build_attachments(ResourceManager& resource_mgr,
+                                     const std::vector<RenderTargetDesc>& target_descs) {
+  AttachmentManager attachment_mgr;
+  std::vector<resource_ptr<Texture2d>> textures;
+  for (auto const& [pixel_format, attachment] : target_descs) {
+    textures.emplace_back(
+        resource_mgr.createTexture2d("Test", render_width, render_height, pixel_format));
+    CHECK(textures.back());
+    attachment_mgr.setAttachment(attachment, textures.back().get());
+  }
+  return {attachment_mgr, std::move(textures)};
+}
+
+//
+// GfxRenderTestShaderLibrary
+//
+class GfxRenderTestShaderLibrary {
+ public:
+  static void init(Library& library) {
+    library.addFromManifestFile("ShaderManifest.json", g_shaders_path);
+  }
+};
+
+//
+// RenderTestBase fixture template
+//
+template <typename GTEST_BASE,
+          typename DRIVER_TYPE,
+          typename SHADER_LIBRARY = GfxRenderTestShaderLibrary>
+class RenderTestBase : public DeviceContextTest<GTEST_BASE, DRIVER_TYPE, SHADER_LIBRARY> {
+ protected:
+  using Base = DeviceContextTest<GTEST_BASE, DRIVER_TYPE, SHADER_LIBRARY>;
+
+  void SetUp() override { Base::SetUp(); }
+  void TearDown() override { Base::TearDown(); }
+
+  void doImageOperation(Framebuffer& framebuffer,
+                        const Framebuffer::Attachment attachment,
+                        const std::string& filename_base) {
+    if constexpr (g_image_operation == ImageOperation::kWrite) {
+      write_png_image(
+          framebuffer, attachment, g_golden_images_path + filename_base + ".png");
+    } else if (g_image_operation == ImageOperation::kCompare) {
+      compare_to_png_image(
+          framebuffer, attachment, g_golden_images_path + filename_base + ".png");
+    }
+  }
+};
+
+using RenderTest = RenderTestBase<::testing::Test, GL::OpenGLDriver>;
+
+//
+// Draw Fullscreen Triangle
+//
+TEST_F(RenderTest, DrawFullscreenTriangle) {
+  auto& device = *this->device_contexts_[0];
+  DeviceContext::ContextGuard ctx_guard(&device, false);
+
+  // Generate spirv
+  auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
+      {{"RenderTests/fullScreenTriangle.vert"}, {"RenderTests/drawFullScreenTest.frag"}});
+  ASSERT_NE(caches.size(), size_t{0});
+  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
+  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+
+  auto& resource_mgr = device.getResourceManager();
+
+  // material
+  auto material = resource_mgr.createMaterial("Test", caches);
+  ASSERT_NE(material, nullptr);
+  material->setUniformAttribute<std::array<float, 2>>(
+      "imageSize", {static_cast<float>(render_width), static_cast<float>(render_height)});
+
+  // attachment manager and textures
+  auto [attachment_mgr, textures] = build_attachments(
+      resource_mgr, {{PixelFormat::kRGBA8, Framebuffer::Attachment::kColor0}});
+
+  // renderpass and framebuffer
+  auto render_pass = resource_mgr.createRenderPass("Test", attachment_mgr, {});
+  ASSERT_NE(render_pass, nullptr);
+  auto framebuffer = resource_mgr.createFramebuffer(
+      "Test", *render_pass, attachment_mgr, render_width, render_height, 1u);
+  ASSERT_NE(framebuffer, nullptr);
+
+  // pipeline
+  PipelineDescriptor pipeline_desc;
+  auto pipeline = resource_mgr.createPipeline("Test", &pipeline_desc, material.get());
+
+  // render via command list
+  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  auto& cmd_list = device.getCommandList();
+  cmd_list.beginRenderPass(*render_pass, *framebuffer, true)
+      .drawFullscreen(*pipeline)
+      .endRenderPass()
+      .flush();
+
+  // Image operation (golden-image compare)
+  doImageOperation(
+      *framebuffer, Framebuffer::Attachment::kColor0, "draw_fullscreen_test");
+
+  // destroy resources
+  resource_mgr.destroyPipeline(std::move(pipeline));
+  material = nullptr;
+  resource_mgr.destroyFramebuffer(std::move(framebuffer));
+  for (auto& texture : textures) {
+    resource_mgr.destroyTexture2d(std::move(texture));
+  }
+  resource_mgr.destroyRenderPass(std::move(render_pass));
+}
+
+//
+// Draw One Triangle
+//
+TEST_F(RenderTest, DrawOneTriangle) {
+  auto& device = *this->device_contexts_[0];
+  DeviceContext::ContextGuard ctx_guard(&device, false);
+
+  // Generate spirv
+  auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
+      {{"RenderTests/drawOneTriangleTest.vert"},
+       {"RenderTests/drawOneTriangleTest.frag"}});
+  ASSERT_NE(caches.size(), size_t{0});
+  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
+  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+
+  auto& resource_mgr = device.getResourceManager();
+
+  // material
+  auto material = resource_mgr.createMaterial("Test", caches);
+  ASSERT_NE(material, nullptr);
+
+  // attachment manager and textures
+  auto [attachment_mgr, textures] = build_attachments(
+      resource_mgr, {{PixelFormat::kRGBA8, Framebuffer::Attachment::kColor0}});
+
+  // renderpass and framebuffer
+  auto render_pass = resource_mgr.createRenderPass("Test", attachment_mgr, {});
+  ASSERT_NE(render_pass, nullptr);
+  auto framebuffer = resource_mgr.createFramebuffer(
+      "Test", *render_pass, attachment_mgr, render_width, render_height, 1u);
+  ASSERT_NE(framebuffer, nullptr);
+
+  // vertex buffer, layout, and attr map
+  auto vertex_buffer = resource_mgr.createBuffer(BufferType::kVertexBuffer, "Test");
+  ASSERT_NE(vertex_buffer, nullptr);
+
+  auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
+  ASSERT_NE(buffer_layout, nullptr);
+  buffer_layout->addAttribute("in_position", BufferAttrType::kVec2f);
+  buffer_layout->addAttribute("in_color", BufferAttrType::kVec3f);
+
+  // clang-format off
+  std::array<float, 15> vertex_data{-0.5f,  0.5f,  1.0f, 0.0f, 0.0f,
+                                     0.0f, -0.5f,  0.0f, 1.0f, 0.0f,
+                                     0.5f,  0.5f,  0.0f, 0.0f, 1.0f};
+  // clang-format on
+
+  static_cast<VertexBuffer*>(vertex_buffer.get())
+      ->createWithLayout(
+          vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
+
+  VboLayoutAttrToShaderAttrMap attr_map;
+  auto pair =
+      std::make_pair(static_cast<VertexBuffer*>(vertex_buffer.get()), buffer_layout);
+  auto attr_list =
+      VboAttrToShaderAttrList{{"in_position", "in_position"}, {"in_color", "in_color"}};
+  attr_map.insert({pair, attr_list});
+
+  // pipeline
+  auto primitive_assembly = resource_mgr.createPrimitiveAssembly(
+      "Test", PrimitiveTopology::kTriangleList, *material, attr_map);
+  PipelineDescriptor pipeline_desc;
+  auto pipeline = resource_mgr.createPipeline(
+      "Test", &pipeline_desc, material.get(), primitive_assembly.get());
+
+  // render via command list
+  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  auto& cmd_list = device.getCommandList();
+  cmd_list.beginRenderPass(*render_pass, *framebuffer, true)
+      .drawVertices(*pipeline, 0, 3)
+      .endRenderPass()
+      .flush();
+
+  // Image operation (golden-image compare)
+  doImageOperation(
+      *framebuffer, Framebuffer::Attachment::kColor0, "draw_one_triangle_test");
+
+  // destroy resources
+  resource_mgr.destroyPipeline(std::move(pipeline));
+  material = nullptr;
+  resource_mgr.destroyBuffer(std::move(vertex_buffer));
+  resource_mgr.destroyFramebuffer(std::move(framebuffer));
+  for (auto& texture : textures) {
+    resource_mgr.destroyTexture2d(std::move(texture));
+  }
+  resource_mgr.destroyRenderPass(std::move(render_pass));
+}
+
+}  // namespace GfxDriverTests

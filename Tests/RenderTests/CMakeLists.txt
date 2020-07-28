@@ -6,10 +6,12 @@ add_subdirectory(VegaRenderTest)
 add_executable(ShaderCompilerTest ShaderCompiler/ShaderCompilerTest.cpp)
 add_executable(GfxDriverTest
   GfxDriver/GfxDriverTest.cpp
-  GfxDriver/GfxCommandTest.cpp)
+  GfxDriver/GfxCommandTest.cpp
+  GfxDriver/GfxRenderTest.cpp
+  Utils/ImageUtils.cpp)
 
-# Path to ShaderCompiler test data
-target_compile_definitions(ShaderCompilerTest PRIVATE SHADER_COMPILER_TEST_SOURCE_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/\")
+# Path to tests for data file loading
+add_compile_definitions(RENDER_TESTS_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/\")
 
 target_include_directories(ShaderCompilerTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
 target_include_directories(GfxDriverTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)

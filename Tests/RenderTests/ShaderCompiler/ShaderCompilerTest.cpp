@@ -155,8 +155,7 @@ class ShaderCompilerTest : public GTestBase {
   ShaderManagerUqPtr shaderMgr;
 };
 
-static std::string tests_path(std::string(SHADER_COMPILER_TEST_SOURCE_PATH) +
-                              "ShaderCompiler/");
+static std::string tests_path(std::string(RENDER_TESTS_PATH) + "ShaderCompiler/");
 
 // Can't use until we bump gtest versions :(
 #if 0

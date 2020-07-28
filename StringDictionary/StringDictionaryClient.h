@@ -32,6 +32,7 @@
 
 using namespace ::apache::thrift::transport;
 
+constexpr bool sds_with_keepalive = true;
 constexpr size_t sds_conn_timeout = 5000;
 constexpr size_t sds_recv_timeout = 10000;
 constexpr size_t sds_send_timeout = 10000;

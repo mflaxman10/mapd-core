@@ -330,6 +330,7 @@ void StringDictionaryClient::setupClient() {
                                                             server_host_.getPort(),
                                                             server_host_.getCACertFile(),
                                                             with_timeout_,
+                                                            sds_with_keepalive,
                                                             sds_conn_timeout,
                                                             sds_recv_timeout,
                                                             sds_send_timeout);

@@ -52,6 +52,10 @@ void RapidJsonDeserializer::storeProperty(const rapidjson::Value& obj,
 
 AggregatorOptions::AggregatorOptions() {}
 
+bool AggregatorOptions::leafWithKeepAlive() const {
+  return leaf_with_keepalive;
+}
+
 unsigned AggregatorOptions::leafConnTimeout() const {
   return leaf_conn_timeout;
 }
@@ -68,6 +72,7 @@ unsigned AggregatorOptions::httpPort() const {
 }
 
 void AggregatorOptions::deserialize(const rapidjson::Value& agg) {
+  storeProperty(agg, "leaf-with-keepalive", leaf_with_keepalive);
   storeProperty(agg, "leaf-conn-timeout", leaf_conn_timeout);
   storeProperty(agg, "leaf-recv-timeout", leaf_recv_timeout);
   storeProperty(agg, "leaf-send-timeout", leaf_send_timeout);
@@ -199,6 +204,7 @@ std::vector<LeafHostInfo> ClusterOptions::parseClusterConfig(
     LeafHostInfo lh(host,
                     port,
                     role,
+                    options.aggregator.leafWithKeepAlive(),
                     options.aggregator.leafConnTimeout(),
                     options.aggregator.leafRecvTimeout(),
                     options.aggregator.leafSendTimeout(),

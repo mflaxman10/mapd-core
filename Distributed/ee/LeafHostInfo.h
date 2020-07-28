@@ -52,6 +52,7 @@ class ReadOnlyFileStream {
 
 class LeafHostInfo {
  public:
+  static constexpr bool default_with_keepalive = true;
   static constexpr unsigned default_connect_timeout = 20000;
   static constexpr unsigned default_recv_timeout = 300000;
   static constexpr unsigned default_send_timeout = 300000;
@@ -59,6 +60,7 @@ class LeafHostInfo {
   explicit LeafHostInfo(const std::string& host,
                         const uint16_t port,
                         const NodeRole role,
+                        const bool with_keepalive = default_with_keepalive,
                         const unsigned connect_timeout = default_connect_timeout,
                         const unsigned recv_timeout = default_recv_timeout,
                         const unsigned send_timeout = default_send_timeout,
@@ -68,6 +70,7 @@ class LeafHostInfo {
       : host_(host)
       , port_(port)
       , role_(role)
+      , with_keepalive_(with_keepalive)
       , connect_timeout_(connect_timeout)
       , recv_timeout_(recv_timeout)
       , send_timeout_(send_timeout)
@@ -85,6 +88,7 @@ class LeafHostInfo {
 
   NodeRole getRole() const { return role_; }
 
+  const bool getWithKeepAlive() const { return with_keepalive_; }
   const unsigned getConnectTimeout() const { return connect_timeout_; }
   const unsigned getRecvTimeout() const { return recv_timeout_; }
   const unsigned getSendTimeout() const { return send_timeout_; }
@@ -92,7 +96,8 @@ class LeafHostInfo {
   const std::string& getCACertFile() const { return ca_ref_cert_; }
 
   static std::vector<LeafHostInfo> parseClusterConfig(const std::string& file_pathconst,
-                                                      unsigned connect_timeout,
+                                                      const bool with_keepalive,
+                                                      const unsigned connect_timeout,
                                                       const unsigned recv_timeout,
                                                       const unsigned send_timeout,
                                                       const std::string& server_cert,
@@ -101,6 +106,7 @@ class LeafHostInfo {
   std::string host_;
   uint16_t port_;
   NodeRole role_;
+  bool with_keepalive_;
   unsigned connect_timeout_;
   unsigned recv_timeout_;
   unsigned send_timeout_;

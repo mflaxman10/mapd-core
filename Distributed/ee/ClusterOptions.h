@@ -37,6 +37,7 @@ class RapidJsonDeserializer {
 
 class AggregatorOptions : protected RapidJsonDeserializer {
  public:
+  bool leafWithKeepAlive() const;
   unsigned leafConnTimeout() const;
   unsigned leafRecvTimeout() const;
   unsigned leafSendTimeout() const;
@@ -49,6 +50,7 @@ class AggregatorOptions : protected RapidJsonDeserializer {
  private:
   explicit AggregatorOptions();
 
+  bool leaf_with_keepalive = LeafHostInfo::default_with_keepalive;
   unsigned leaf_conn_timeout = LeafHostInfo::default_connect_timeout;
   unsigned leaf_recv_timeout = LeafHostInfo::default_recv_timeout;
   unsigned leaf_send_timeout = LeafHostInfo::default_send_timeout;

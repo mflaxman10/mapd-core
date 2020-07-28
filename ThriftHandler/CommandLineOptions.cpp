@@ -40,6 +40,7 @@ extern float g_fraction_code_cache_to_evict;
 unsigned connect_timeout{20000};
 unsigned recv_timeout{300000};
 unsigned send_timeout{300000};
+bool with_keepalive{false};
 
 #ifdef MAPD_EDITION_EE
 namespace {
@@ -351,6 +352,11 @@ void CommandLineOptions::fillOptions() {
           ->default_value(system_parameters.calcite_timeout),
       "Calcite server timeout (milliseconds). Increase this on systems with frequent "
       "schema changes or when running large numbers of parallel queries.");
+  help_desc.add_options()("calcite-service-keepalive",
+                          po::value<size_t>(&system_parameters.calcite_keepalive)
+                              ->default_value(system_parameters.calcite_keepalive)
+                              ->implicit_value(true),
+                          "Enable keepalive on Calcite connections.");
 #ifdef HAVE_RENDERING
   help_desc.add_options()("rendering",
                           po::value<bool>(&enable_rendering)
@@ -478,6 +484,11 @@ void CommandLineOptions::fillOptions() {
                                 ->default_value(send_timeout)
                                 ->implicit_value(send_timeout),
                             "Leaf send timeout, in milliseconds. Enterprise only.");
+    help_desc.add_options()("leaf-keepalive",
+                            po::value<bool>(&with_keepalive)
+                                ->default_value(with_keepalive)
+                                ->implicit_value(true),
+                            "Enable keepalives on leaf connections. Enterprise only.");
   }
   help_desc.add_options()("compression-limit-bytes",
                           po::value<size_t>(&g_compression_limit_bytes)
@@ -1146,6 +1157,7 @@ boost::optional<int> CommandLineOptions::parse_command_line(
                                            connect_timeout,
                                            recv_timeout,
                                            send_timeout,
+                                           with_keepalive,
                                            system_parameters.ssl_cert_file,
                                            system_parameters.ssl_trust_ca_file);
       db_leaves = only_db_leaves(all_nodes);

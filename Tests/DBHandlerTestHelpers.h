@@ -199,6 +199,7 @@ class DBHandlerTestFixture : public testing::Test {
       system_parameters_.calcite_port = 3280;
 
       if (!cluster_config_file_path_.empty()) {
+        const bool with_keepalive{true};
         const unsigned connect_timeout{20000};
         const unsigned recv_timeout{300000};
         const unsigned send_timeout{300000};
@@ -208,6 +209,7 @@ class DBHandlerTestFixture : public testing::Test {
                                              connect_timeout,
                                              recv_timeout,
                                              send_timeout,
+                                             with_keepalive,
                                              system_parameters_.ssl_cert_file,
                                              system_parameters_.ssl_trust_ca_file);
         for (const auto& node : all_nodes) {

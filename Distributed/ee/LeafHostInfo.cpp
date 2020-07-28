@@ -17,6 +17,7 @@ NodeRole parse_role(const std::string& str) {
 }  // namespace
 
 std::vector<LeafHostInfo> LeafHostInfo::parseClusterConfig(const std::string& file_path,
+                                                           const bool with_keepalive,
                                                            const unsigned connect_timeout,
                                                            const unsigned recv_timeout,
                                                            const unsigned send_timeout,
@@ -40,6 +41,7 @@ std::vector<LeafHostInfo> LeafHostInfo::parseClusterConfig(const std::string& fi
     leaves.emplace_back(host,
                         port,
                         role,
+                        with_keepalive,
                         connect_timeout,
                         recv_timeout,
                         send_timeout,

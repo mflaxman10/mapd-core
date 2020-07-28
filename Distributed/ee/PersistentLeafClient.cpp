@@ -207,6 +207,7 @@ std::unique_ptr<OmniSciClient> PersistentLeafClient::getClient() {
                                                leaf_host_.getPort(),
                                                leaf_host_.getCACertFile(),
                                                with_timeout_,
+                                               leaf_host_.getWithKeepAlive(),
                                                leaf_host_.getConnectTimeout(),
                                                leaf_host_.getRecvTimeout(),
                                                leaf_host_.getSendTimeout());

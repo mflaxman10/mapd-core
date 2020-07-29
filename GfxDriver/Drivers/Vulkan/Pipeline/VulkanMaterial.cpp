@@ -154,29 +154,38 @@ void VulkanMaterial::createDescriptorResources() {
   //
   // descriptor pool
   //
+  std::vector<VkDescriptorPoolSize> used_pool_sizes;
+  for (auto const& pool_size : pool_sizes) {
+    if (pool_size.descriptorCount > 0) {
+      used_pool_sizes.emplace_back(pool_size);
+    }
+  }
 
-  VkDescriptorPoolCreateInfo pool_ci = {};
-  pool_ci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-  pool_ci.poolSizeCount = static_cast<uint32_t>(pool_sizes.size());
-  pool_ci.pPoolSizes = pool_sizes.data();
-  pool_ci.maxSets = 1;
+  if (used_pool_sizes.size()) {
+    VkDescriptorPoolCreateInfo pool_ci = {};
+    pool_ci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+    pool_ci.poolSizeCount = static_cast<uint32_t>(used_pool_sizes.size());
+    pool_ci.pPoolSizes = used_pool_sizes.data();
+    pool_ci.maxSets = 1;
 
-  result =
-      vkCreateDescriptorPool(vk_device.getHandle(), &pool_ci, nullptr, &descriptor_pool_);
-  CHECK_VKRESULT(result, "creating descriptor pool");
+    result = vkCreateDescriptorPool(
+        vk_device.getHandle(), &pool_ci, nullptr, &descriptor_pool_);
+    CHECK_VKRESULT(result, "creating descriptor pool");
 
-  //
-  // descriptor set
-  //
+    //
+    // descriptor set
+    //
 
-  VkDescriptorSetAllocateInfo alloc_info = {};
-  alloc_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-  alloc_info.descriptorPool = descriptor_pool_;
-  alloc_info.descriptorSetCount = 1;
-  alloc_info.pSetLayouts = &descriptor_set_layout_;
+    VkDescriptorSetAllocateInfo alloc_info = {};
+    alloc_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+    alloc_info.descriptorPool = descriptor_pool_;
+    alloc_info.descriptorSetCount = 1;
+    alloc_info.pSetLayouts = &descriptor_set_layout_;
 
-  result = vkAllocateDescriptorSets(vk_device.getHandle(), &alloc_info, &descriptor_set_);
-  CHECK_VKRESULT(result, "creating descriptor set");
+    result =
+        vkAllocateDescriptorSets(vk_device.getHandle(), &alloc_info, &descriptor_set_);
+    CHECK_VKRESULT(result, "creating descriptor set");
+  }
 }
 
 void VulkanMaterial::destroyDescriptorResources() {

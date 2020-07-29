@@ -80,8 +80,7 @@ GLShaderProgram::CompileResult GLShaderProgram::compileShader(ShaderCache& cache
                                   GL_SHADER_BINARY_FORMAT_SPIR_V,
                                   (void*)spirv.data(),
                                   static_cast<GLsizei>(spirv.size() * 4)));
-    CHECK_GL_ERROR(glSpecializeShaderARB(
-        id, entry_point.empty() ? "main" : entry_point.c_str(), 0, nullptr, nullptr));
+    CHECK_GL_ERROR(glSpecializeShaderARB(id, entry_point.c_str(), 0, nullptr, nullptr));
   } else {
     // Fallback for using OpenGL without spir-v support. Use spirv-cross to take
     // the layout decorated spirv back to GLSL and feed that to OpenGL.

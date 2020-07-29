@@ -58,9 +58,9 @@ VulkanRenderPass::VulkanRenderPass(
     vk_desc.samples = num_samples_to_vk_sample_flag_bits(item.num_samples);
     if (AttachmentManager::isColorAttachment(item.bind_point)) {
       // TODO: VK_ATTACHMENT_LOAD_OP_CLEAR support
-      vk_desc.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+      vk_desc.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
       vk_desc.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-      vk_desc.initialLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+      vk_desc.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
       vk_desc.finalLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
 
       VkAttachmentReference ref = {};
@@ -71,10 +71,11 @@ VulkanRenderPass::VulkanRenderPass(
       CHECK_EQ(have_depth_stencil, false)
           << "Only one depth / stencil attachment supported";
       // TODO: VK_ATTACHMENT_LOAD_OP_CLEAR support
-      vk_desc.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+      vk_desc.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+      vk_desc.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
       vk_desc.stencilStoreOp = VK_ATTACHMENT_STORE_OP_STORE;
       // TODO: stencil vs depth+stencil
-      vk_desc.initialLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+      vk_desc.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
       vk_desc.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
       vk_depth_stencil_ref.attachment = attachment_index;
@@ -129,6 +130,7 @@ VulkanRenderPass::VulkanRenderPass(
         input_ref.attachment = layout.getIndex(input_attachment);
         input_ref.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         data.input_attachments.push_back(input_ref);
+        unused_attachments.erase(input_ref.attachment);
       }
 
       // Populate VkSubpassDescription and add to vector

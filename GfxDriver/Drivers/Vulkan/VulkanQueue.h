@@ -18,8 +18,11 @@ class VulkanQueue : boost::noncopyable {
   VkResult submit(uint32_t submit_count, VkSubmitInfo* submit_info, VkFence fence);
   void waitIdle();
 
+  uint32_t getFamilyIndices() { return family_index_; }
+
  private:
   VkQueue vk_queue_;
+  uint32_t family_index_;
 };
 
 }  // namespace gfx

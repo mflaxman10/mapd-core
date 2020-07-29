@@ -306,6 +306,13 @@ void VulkanPipeline::create(VkRenderPass render_pass_handle,
       0,
       nullptr};
 
+  constexpr static VkPipelineInputAssemblyStateCreateInfo empty_input_assembly_state_ci{
+      VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+      nullptr,
+      0,
+      VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
+      VK_FALSE};
+
   VkGraphicsPipelineCreateInfo pipeline_ci = {};
   pipeline_ci.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
   pipeline_ci.stageCount = shader_stage_cis.size();
@@ -315,7 +322,7 @@ void VulkanPipeline::create(VkRenderPass render_pass_handle,
                             : &empty_vertex_input_state_ci;
   pipeline_ci.pInputAssemblyState =
       vk_primitive_assembly ? vk_primitive_assembly->getPipelineInputAssemblyStateCI()
-                            : nullptr;
+                            : &empty_input_assembly_state_ci;
   pipeline_ci.pViewportState = &viewport_state_ci;
   pipeline_ci.pRasterizationState = &rasterization_state_ci;
   pipeline_ci.pMultisampleState = &multisample_state_ci;

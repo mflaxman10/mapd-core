@@ -536,11 +536,12 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
   std::cout << "  glsl:     " << builder.cache_.glsl.size() << "\n";
 #endif
 
-  return std::make_unique<ShaderCache>(std::move(spirv),
-                                       std::move(glsl),
-                                       std::move(reflection),
-                                       builder.getShaderStage(),
-                                       std::move(builder.entry_point_));
+  return std::make_unique<ShaderCache>(
+      std::move(spirv),
+      std::move(glsl),
+      std::move(reflection),
+      builder.getShaderStage(),
+      builder.entry_point_.empty() ? "main" : std::move(builder.entry_point_));
 }
 
 void ShaderManager::saveArtifacts(const Builder& builder,

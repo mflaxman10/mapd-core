@@ -4,7 +4,7 @@
 
 namespace gfx {
 
-VulkanQueue::VulkanQueue() : vk_queue_(VK_NULL_HANDLE) {}
+VulkanQueue::VulkanQueue() : vk_queue_(VK_NULL_HANDLE), family_index_{0} {}
 
 VkResult VulkanQueue::submit(uint32_t submit_count,
                              VkSubmitInfo* submit_info,
@@ -22,6 +22,7 @@ void VulkanQueue::waitIdle() {
 
 void VulkanQueue::init(VkDevice device, uint32_t family_index, uint32_t queue_index) {
   vkGetDeviceQueue(device, family_index, queue_index, &vk_queue_);
+  family_index_ = family_index;
 }
 
 }  // namespace gfx

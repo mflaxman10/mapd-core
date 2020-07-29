@@ -6,7 +6,7 @@
 #include <GfxDriver/Colors/ColorLAB.h>
 #include <GfxDriver/Colors/ColorRGBA.h>
 #include <GfxDriver/Resources/BufferLayout.h>
-#include <QueryRenderer/Utils/EnumBitmaskOps.h>
+#include <Shared/EnumBitmaskOps.h>
 #include <Shared/sqltypes.h>
 
 #include <memory>
@@ -54,8 +54,6 @@ enum class QDTLayoutChangedFlags : uint8_t {
   kVboContentsOrOffset = 0x03,  // vbo contents or offset
   kSsboContents = 0x04          // ssbo contents
 };
-
-ENABLE_BITMASK_OPS(QDTLayoutChangedFlags);
 
 bool isBaseDataTableType(const QueryDataTableType);
 std::string getBaseDataTableTypesAsStr();
@@ -216,5 +214,7 @@ std::ostream& operator<<(std::ostream&, QueryDataTableType);
 std::ostream& operator<<(std::ostream&, QueryDataTableBaseType);
 
 }  // namespace QueryRenderer
+
+ENABLE_BITMASK_OPS(QueryRenderer::QDTLayoutChangedFlags);
 
 #endif  // QUERYRENDERER_DATA_TYPES_H_

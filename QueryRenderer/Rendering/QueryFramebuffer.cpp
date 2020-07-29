@@ -16,6 +16,7 @@ namespace QueryRenderer {
 
 using ::gfx::DeviceContext;
 using ::gfx::Framebuffer;
+using ::gfx::ImageUsageBits;
 using ::gfx::PixelFormat;
 using ::gfx::ResourceManager;
 using ::gfx::SamplerFilterMode;
@@ -91,13 +92,17 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
   auto& resource_mgr = device_ctx_.getResourceManager();
 
   attachment_mgr_.clear();
+  ImageUsageBits extra_usage_bits = ImageUsageBits::kSampledBit |
+                                    ImageUsageBits::kTransferSrcBit |
+                                    ImageUsageBits::kTransferDestBit;
 
   rgba_texture_ = createFboTexture2d(ResourceTrackingString("QueryFramebuffer RGBA"),
                                      resource_mgr,
                                      FboAttachment::Color,
                                      width,
                                      height,
-                                     num_samples_);
+                                     num_samples_,
+                                     extra_usage_bits);
   attachment_mgr_.setAttachment(Framebuffer::Attachment::kColor0, rgba_texture_.get());
 
   if (default_do_hit_test_) {
@@ -106,7 +111,8 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                                        FboAttachment::ID1A,
                                        width,
                                        height,
-                                       num_samples_);
+                                       num_samples_,
+                                       extra_usage_bits);
     attachment_mgr_.setAttachment(Framebuffer::Attachment::kColor1, id1A_texture_.get());
 
     id1B_texture_ = createFboTexture2d(ResourceTrackingString("QueryFramebuffer ID1B"),
@@ -114,7 +120,8 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                                        FboAttachment::ID1B,
                                        width,
                                        height,
-                                       num_samples_);
+                                       num_samples_,
+                                       extra_usage_bits);
     attachment_mgr_.setAttachment(Framebuffer::Attachment::kColor2, id1B_texture_.get());
 
     id2_texture_ = createFboTexture2d(ResourceTrackingString("QueryFramebuffer ID2"),
@@ -122,7 +129,8 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                                       FboAttachment::ID2,
                                       width,
                                       height,
-                                      num_samples_);
+                                      num_samples_,
+                                      extra_usage_bits);
     attachment_mgr_.setAttachment(Framebuffer::Attachment::kColor3, id2_texture_.get());
   }
 
@@ -133,7 +141,8 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                            FboAttachment::Depth_And_Stencil,
                            width,
                            height,
-                           num_samples_);
+                           num_samples_,
+                           ImageUsageBits::kNone);
     attachment_mgr_.setAttachment(Framebuffer::Attachment::kDepth, depth_texture_.get());
     attachment_mgr_.setAttachment(Framebuffer::Attachment::kStencil,
                                   depth_texture_.get());
@@ -143,7 +152,8 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                                         FboAttachment::Depth,
                                         width,
                                         height,
-                                        num_samples_);
+                                        num_samples_,
+                                        ImageUsageBits::kNone);
     attachment_mgr_.setAttachment(Framebuffer::Attachment::kDepth, depth_texture_.get());
   }
 
@@ -718,29 +728,52 @@ gfx::resource_ptr<Texture2d> QueryFramebuffer::createFboTexture2d(
     FboAttachment texture_type,
     uint32_t width,
     uint32_t height,
-    uint32_t num_samples) {
+    uint32_t num_samples,
+    ImageUsageBits extra_usage_bits) {
   switch (texture_type) {
     case FboAttachment::Color:
       return resource_mgr.createTexture2d(
-          resource_tracking_string, width, height, PixelFormat::kRGBA8, num_samples);
+          resource_tracking_string,
+          width,
+          height,
+          PixelFormat::kRGBA8,
+          num_samples,
+          ImageUsageBits::kColorAttachmentBit | extra_usage_bits);
     case FboAttachment::ID1A:
     case FboAttachment::ID1B:
       return resource_mgr.createTexture2d(
-          resource_tracking_string, width, height, PixelFormat::kR32UI, num_samples);
+          resource_tracking_string,
+          width,
+          height,
+          PixelFormat::kR32UI,
+          num_samples,
+          ImageUsageBits::kColorAttachmentBit | extra_usage_bits);
     case FboAttachment::ID2:
       // The ID2_BUFFER is used to store the table-id of the id stored in ID_BUFFER.
       // We need the table id hit-testing in multi-layer rendering.
       return resource_mgr.createTexture2d(
-          resource_tracking_string, width, height, PixelFormat::kR32I, num_samples);
+          resource_tracking_string,
+          width,
+          height,
+          PixelFormat::kR32I,
+          num_samples,
+          ImageUsageBits::kColorAttachmentBit | extra_usage_bits);
     case FboAttachment::Depth:
       return resource_mgr.createTexture2d(
-          resource_tracking_string, width, height, PixelFormat::kDepth32F, num_samples);
+          resource_tracking_string,
+          width,
+          height,
+          PixelFormat::kDepth32F,
+          num_samples,
+          ImageUsageBits::kDepthStencilAttachmentBit | extra_usage_bits);
     case FboAttachment::Depth_And_Stencil:
-      return resource_mgr.createTexture2d(resource_tracking_string,
-                                          width,
-                                          height,
-                                          PixelFormat::kDepth32FStencil8,
-                                          num_samples);
+      return resource_mgr.createTexture2d(
+          resource_tracking_string,
+          width,
+          height,
+          PixelFormat::kDepth32FStencil8,
+          num_samples,
+          ImageUsageBits::kDepthStencilAttachmentBit | extra_usage_bits);
     default:
       CHECK(false);
   }

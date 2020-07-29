@@ -21,6 +21,7 @@
 #include "Shared/scope.h"
 
 using ::gfx::DeviceContext;
+using ::gfx::ImageUsageBits;
 using ::gfx::PixelFormat;
 using ::gfx::ResourceManager;
 using ::gfx::ResourceType;
@@ -48,29 +49,31 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
   // Edge and weight RenderPass and Framebuffer
   if (edge_and_weight_fbo_ == nullptr) {
     edge_and_weight_attachment_mgr_.clear();
-    edge_detection_texture_ =
-        resource_mgr.createTexture2d(ResourceTrackingString("SMAA Edge Detection"),
-                                     width,
-                                     height,
-                                     PixelFormat::kRGBA8,
-                                     1,
-                                     TextureSamplerState(SamplerFilterMode::kLinear,
-                                                         SamplerFilterMode::kLinear,
-                                                         SamplerWrapMode::kClampEdge,
-                                                         SamplerWrapMode::kClampEdge));
+    edge_detection_texture_ = resource_mgr.createTexture2d(
+        ResourceTrackingString("SMAA Edge Detection"),
+        width,
+        height,
+        PixelFormat::kRGBA8,
+        1,
+        ImageUsageBits::kColorAttachmentBit | ImageUsageBits::kSampledBit,
+        TextureSamplerState(SamplerFilterMode::kLinear,
+                            SamplerFilterMode::kLinear,
+                            SamplerWrapMode::kClampEdge,
+                            SamplerWrapMode::kClampEdge));
     edge_and_weight_attachment_mgr_.setAttachment(gfx::Framebuffer::Attachment::kColor0,
                                                   edge_detection_texture_.get());
 
-    blending_weight_texture_ =
-        resource_mgr.createTexture2d(ResourceTrackingString("SMAA Blending Weight"),
-                                     width,
-                                     height,
-                                     PixelFormat::kRGBA8,
-                                     1,
-                                     TextureSamplerState(SamplerFilterMode::kLinear,
-                                                         SamplerFilterMode::kLinear,
-                                                         SamplerWrapMode::kClampEdge,
-                                                         SamplerWrapMode::kClampEdge));
+    blending_weight_texture_ = resource_mgr.createTexture2d(
+        ResourceTrackingString("SMAA Blending Weight"),
+        width,
+        height,
+        PixelFormat::kRGBA8,
+        1,
+        ImageUsageBits::kColorAttachmentBit | ImageUsageBits::kSampledBit,
+        TextureSamplerState(SamplerFilterMode::kLinear,
+                            SamplerFilterMode::kLinear,
+                            SamplerWrapMode::kClampEdge,
+                            SamplerWrapMode::kClampEdge));
     edge_and_weight_attachment_mgr_.setAttachment(gfx::Framebuffer::Attachment::kColor1,
                                                   blending_weight_texture_.get());
 
@@ -294,6 +297,7 @@ void QueryRenderSMAAPass::initBaseResources() {
                                      AREATEX_HEIGHT,
                                      PixelFormat::kRG8,
                                      1,
+                                     ImageUsageBits::kColorAttachmentBit,
                                      TextureSamplerState(SamplerFilterMode::kLinear,
                                                          SamplerFilterMode::kLinear,
                                                          SamplerWrapMode::kClampEdge,
@@ -306,6 +310,7 @@ void QueryRenderSMAAPass::initBaseResources() {
                                      SEARCHTEX_HEIGHT,
                                      PixelFormat::kR8,
                                      1,
+                                     ImageUsageBits::kColorAttachmentBit,
                                      TextureSamplerState(SamplerFilterMode::kLinear,
                                                          SamplerFilterMode::kLinear,
                                                          SamplerWrapMode::kClampEdge,

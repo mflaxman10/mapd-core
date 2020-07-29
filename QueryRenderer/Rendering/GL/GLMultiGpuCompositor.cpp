@@ -22,6 +22,9 @@
 constexpr int COMP_FUNC_COLOR_SELECTOR = 0;
 constexpr int COMP_FUNC_ID_SELECTOR = 1;
 
+using ::gfx::ImageUsageBits;
+using ::gfx::PixelFormat;
+
 namespace QueryRenderer {
 
 GLMultiGpuCompositor::GLMultiGpuCompositor(const GlobalRenderContext& global_context,
@@ -279,8 +282,9 @@ void GLMultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
         render_target_width_,
         render_target_height_,
         num_gpus,
-        gfx::PixelFormat::kRGBA8,
-        1);
+        PixelFormat::kRGBA8,
+        1,
+        ImageUsageBits::kSampledBit | ImageUsageBits::kTransferDestBit);
   }
   if (framebuffer_->doHitTest()) {
     id1A_texture_array_ = resource_mgr.createTexture2dArray(
@@ -288,23 +292,26 @@ void GLMultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
         render_target_width_,
         render_target_height_,
         num_gpus,
-        gfx::PixelFormat::kR32UI,
-        1);
+        PixelFormat::kR32UI,
+        1,
+        ImageUsageBits::kSampledBit | ImageUsageBits::kTransferDestBit);
     id1B_texture_array_ = resource_mgr.createTexture2dArray(
         ResourceTrackingString("GLQueryRenderCompositor ID1B"),
         render_target_width_,
         render_target_height_,
         num_gpus,
-        gfx::PixelFormat::kR32UI,
-        1);
+        PixelFormat::kR32UI,
+        1,
+        ImageUsageBits::kSampledBit | ImageUsageBits::kTransferDestBit);
 
     id2_texture_array_ = resource_mgr.createTexture2dArray(
         ResourceTrackingString("GLQueryRenderCompositor ID2"),
         render_target_width_,
         render_target_height_,
         num_gpus,
-        gfx::PixelFormat::kR32I,
-        1);
+        PixelFormat::kR32I,
+        1,
+        ImageUsageBits::kSampledBit | ImageUsageBits::kTransferDestBit);
   }
 }
 
@@ -318,13 +325,17 @@ void GLMultiGpuCompositor::createAccumTextureArrays(uint32_t num_accum_textures)
         render_target_width_,
         render_target_height_,
         num_accum_textures,
-        gfx::PixelFormat::kR32UI);
+        PixelFormat::kR32UI,
+        1,
+        ImageUsageBits::kStorageBit | ImageUsageBits::kTransferSrcBit);
     accumulation_copy_texture_array_ = resource_mgr.createTexture2dArray(
         ResourceTrackingString("GLQueryRenderCompositor Accum Cp"),
         render_target_width_,
         render_target_height_,
         num_accum_textures,
-        gfx::PixelFormat::kR32UI);
+        PixelFormat::kR32UI,
+        1,
+        ImageUsageBits::kSampledBit | ImageUsageBits::kTransferDestBit);
   }
 }
 
@@ -647,7 +658,7 @@ void GLMultiGpuCompositor::render(const QueryRendererContext& ctx,
     RENDER_LOG() << "clearing accum texture array for "
                  << ctx.getNumRequiredAccumulatorTextures() << " textures";
     gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_, false);
-    accumulation_texture_array_->clear(gfx::PixelFormat::kR32UI, nullptr);
+    accumulation_texture_array_->clear(PixelFormat::kR32UI, nullptr);
   }
 
   global_context_.getRenderer().renderPasses(

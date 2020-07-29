@@ -90,13 +90,17 @@ class QueryFramebuffer {
   gfx::Texture2d* getTexture2d(FboAttachment texture_type) const;
   gfx::AttachmentManager& getAttachmentManager() { return attachment_mgr_; }
 
+  // kColorAttachment, and kDepthStencilAttachment usage bits will be handled
+  // automatically. Other bits like kTransferDest and kSampled should be passed in
+  // extra_usage_bits if required
   static gfx::resource_ptr<gfx::Texture2d> createFboTexture2d(
       const std::string& resource_tracking_string,
       gfx::ResourceManager& resource_mgr,
       FboAttachment texture_type,
       uint32_t width,
       uint32_t height,
-      uint32_t num_samples);
+      uint32_t num_samples,
+      gfx::ImageUsageBits extra_usage_bits);
 
  private:
   const gfx::DeviceContext& device_ctx_;

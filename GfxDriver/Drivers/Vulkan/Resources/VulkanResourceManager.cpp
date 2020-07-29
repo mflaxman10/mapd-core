@@ -78,6 +78,7 @@ resource_ptr<Texture2d> VulkanResourceManager::createTexture2d(
     uint32_t height,
     PixelFormat pixel_format,
     uint32_t num_samples,
+    ImageUsageBits usage_bits,
     TextureSamplerState sampler_state,
     const void* pixel_data) {
   auto r(std::make_unique<VulkanTexture2d>(device_ctx_,
@@ -85,6 +86,7 @@ resource_ptr<Texture2d> VulkanResourceManager::createTexture2d(
                                            height,
                                            pixel_format,
                                            num_samples,
+                                           usage_bits,
                                            std::move(sampler_state),
                                            pixel_data));
   return make_resource_ptr<Texture2d>(
@@ -98,6 +100,7 @@ resource_ptr<Texture2dArray> VulkanResourceManager::createTexture2dArray(
     uint32_t depth,
     PixelFormat pixel_format,
     uint32_t num_samples,
+    ImageUsageBits usage_bits,
     TextureSamplerState sampler_state) {
   auto r(std::make_unique<VulkanTexture2dArray>(device_ctx_,
                                                 width,
@@ -105,6 +108,7 @@ resource_ptr<Texture2dArray> VulkanResourceManager::createTexture2dArray(
                                                 depth,
                                                 pixel_format,
                                                 num_samples,
+                                                usage_bits,
                                                 std::move(sampler_state)));
   return make_resource_ptr<Texture2dArray>(
       addResource(std::move(r), resource_tracking_string));

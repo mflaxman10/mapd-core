@@ -18,13 +18,14 @@
 #include "Shared/scope.h"
 
 using namespace gl;
-using ::GfxDriver::DeviceContext;
-using ::GfxDriver::InterleavedBufferLayout;
-using ::GfxDriver::InterleavedBufferLayoutShPtr;
-using ::GfxDriver::PixelFormat;
-using ::GfxDriver::ShaderManager;
-using ::GfxDriver::TextureSamplerState;
-using ::GfxDriver::GL::OpenGLContext;
+using ::gfx::DeviceContext;
+using ::gfx::ImageUsageBits;
+using ::gfx::InterleavedBufferLayout;
+using ::gfx::InterleavedBufferLayoutShPtr;
+using ::gfx::PixelFormat;
+using ::gfx::ShaderManager;
+using ::gfx::TextureSamplerState;
+using ::gfx::GL::OpenGLContext;
 
 // TODO(scb) Once we can count on glslang, use a header with defines
 // for selection and make it sharable between with the shader and standard
@@ -34,7 +35,7 @@ using ::GfxDriver::GL::OpenGLContext;
 
 namespace QueryRenderer {
 
-using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
+using ShaderBuilder = ::gfx::ShaderManager::Builder;
 
 DistributedRenderBufferCompositor::DistributedRenderBufferCompositor(
     QueryFramebuffer& framebuffer)
@@ -75,33 +76,40 @@ void DistributedRenderBufferCompositor::_initResources() {
   auto width = _framebuffer.getWidth();
   auto height = _framebuffer.getHeight();
 
+  ImageUsageBits usage_bits =
+      ImageUsageBits::kTransferDestBit | ImageUsageBits::kSampledBit;
   _rgbaTextureArray = rsrc_mgr.createTexture2dArray(
       ResourceTrackingString("DistributedRenderBufferCompositor RGBA"),
       width,
       height,
       _numSamples,
-      PixelFormat::kRGBA8);
+      PixelFormat::kRGBA8,
+      1,
+      usage_bits);
   _id1ATexture = QueryFramebuffer::createFboTexture2d(
       ResourceTrackingString("DistributedRenderBufferCompositor ID1A"),
       rsrc_mgr,
       FboAttachment::ID1A,
       width,
       height,
-      1);
+      1,
+      usage_bits);
   _id1BTexture = QueryFramebuffer::createFboTexture2d(
       ResourceTrackingString("DistributedRenderBufferCompositor ID1B"),
       rsrc_mgr,
       FboAttachment::ID1B,
       width,
       height,
-      1);
+      1,
+      usage_bits);
   _id2Texture = QueryFramebuffer::createFboTexture2d(
       ResourceTrackingString("DistributedRenderBufferCompositor ID2"),
       rsrc_mgr,
       FboAttachment::ID2,
       width,
       height,
-      1);
+      1,
+      usage_bits);
 
   //
   // pipeline descriptors
@@ -234,13 +242,17 @@ void DistributedRenderBufferCompositor::_combineAccumulationLayers(
         width,
         height,
         max_depth,
-        PixelFormat::kR32UI);
+        PixelFormat::kR32UI,
+        1,
+        ImageUsageBits::kSampledBit | ImageUsageBits::kTransferDestBit);
     _accumulationTextureArray = rsrcMgr.createTexture2dArray(
         ResourceTrackingString("DistributedRenderBufferCompositor Accum"),
         width,
         height,
         max_depth,
-        PixelFormat::kR32UI);
+        PixelFormat::kR32UI,
+        1,
+        ImageUsageBits::kStorageBit);
     _initAccumMaterialBindingCache();
   } else {
     if (static_cast<uint32_t>(width) > _accumulationCpTextureArray->getWidth() ||

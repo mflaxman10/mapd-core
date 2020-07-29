@@ -17,7 +17,8 @@ class VulkanTexture2dArray : public Texture2dArray {
       uint32_t height,
       uint32_t depth,
       PixelFormat pixel_format,
-      uint32_t num_samples = 1,
+      uint32_t num_samples,
+      ImageUsageBits usage_bits,
       TextureSamplerState sampler_state = TextureSamplerState());
   ~VulkanTexture2dArray() override;
   VulkanTexture2dArray() = delete;
@@ -80,6 +81,7 @@ class VulkanTexture2dArray : public Texture2dArray {
   VkImage vk_image_;
   VkImageView vk_image_view_;
   VkSampler vk_sampler_;
+  VkImageUsageFlagBits vk_usage_bits_;
 
   VkDeviceMemory vk_device_memory_;
   VkMemoryRequirements vk_memory_requirements_;

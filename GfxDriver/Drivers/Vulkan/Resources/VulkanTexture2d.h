@@ -13,7 +13,8 @@ class VulkanTexture2d : public Texture2d {
                            uint32_t width,
                            uint32_t height,
                            PixelFormat pixel_format,
-                           uint32_t num_samples = 1,
+                           uint32_t num_samples,
+                           ImageUsageBits usage_bits,
                            TextureSamplerState sampler_state = TextureSamplerState(),
                            const void* pixel_data = nullptr);
   ~VulkanTexture2d() override;
@@ -62,6 +63,7 @@ class VulkanTexture2d : public Texture2d {
   VkImage vk_image_;
   VkImageView vk_image_view_;
   VkSampler vk_sampler_;
+  VkImageUsageFlagBits vk_usage_bits_;
 
   VkDeviceMemory vk_device_memory_;
   VkMemoryRequirements vk_memory_requirements_;

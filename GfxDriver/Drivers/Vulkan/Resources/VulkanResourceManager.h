@@ -29,7 +29,8 @@ class VulkanResourceManager : public ResourceManager {
       uint32_t width,
       uint32_t height,
       PixelFormat pixel_format,
-      uint32_t num_samples = 1,
+      uint32_t num_samples,
+      ImageUsageBits usage_bits,
       TextureSamplerState sampler_state = TextureSamplerState(),
       const void* pixel_data = nullptr) final;
 
@@ -39,7 +40,8 @@ class VulkanResourceManager : public ResourceManager {
       uint32_t height,
       uint32_t depth,
       PixelFormat pixel_format,
-      uint32_t num_samples = 1,
+      uint32_t num_samples,
+      ImageUsageBits usage_bits,
       TextureSamplerState sampler_state = TextureSamplerState()) final;
 
   resource_ptr<RenderPass> createRenderPass(

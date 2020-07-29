@@ -53,8 +53,11 @@ RenderTargetReturn build_attachments(ResourceManager& resource_mgr,
   AttachmentManager attachment_mgr;
   std::vector<resource_ptr<Texture2d>> textures;
   for (auto const& [pixel_format, attachment] : target_descs) {
-    textures.emplace_back(
-        resource_mgr.createTexture2d("Test", render_width, render_height, pixel_format));
+    ImageUsageBits usage_bits = attachment_mgr.isColorAttachment(attachment)
+                                    ? ImageUsageBits::kColorAttachmentBit
+                                    : ImageUsageBits::kDepthStencilAttachmentBit;
+    textures.emplace_back(resource_mgr.createTexture2d(
+        "Test", render_width, render_height, pixel_format, 1, usage_bits));
     CHECK(textures.back());
     attachment_mgr.setAttachment(attachment, textures.back().get());
   }

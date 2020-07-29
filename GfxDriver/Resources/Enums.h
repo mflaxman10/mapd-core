@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <string>
 
+#include "Shared/EnumBitmaskOps.h"
+
 namespace gfx {
 /**
  * Resource Types
@@ -46,6 +48,18 @@ enum class PixelFormat : uint8_t {
 };
 
 enum class ImageAspect : uint8_t { kColor, kDepth, kStencil, kDepthStencil, kCOUNT };
+
+enum class ImageUsageBits {
+  kNone = 0,
+  kTransferSrcBit = 1 << 0,
+  kTransferDestBit = 1 << 1,
+  kSampledBit = 1 << 2,
+  kStorageBit = 1 << 3,
+  kColorAttachmentBit = 1 << 4,
+  kDepthStencilAttachmentBit = 1 << 5,
+  kTransientAttachmentBit = 1 << 6,
+  kInputAttachmentBit = 1 << 7
+};
 
 /**
  * Buffer access controls
@@ -189,3 +203,5 @@ std::ostream& operator<<(std::ostream& os, const IndexBufferDataType value);
 std::ostream& operator<<(std::ostream& os, const BufferType value);
 
 }  // namespace gfx
+
+ENABLE_BITMASK_OPS(::gfx::ImageUsageBits);

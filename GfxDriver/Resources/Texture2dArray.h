@@ -14,7 +14,7 @@ class Texture2dArray : public Resource {
                           uint32_t height,
                           uint32_t depth,
                           PixelFormat pixel_format,
-                          uint32_t num_samples = 1,
+                          uint32_t num_samples,
                           TextureSamplerState sampler_state = TextureSamplerState());
   ~Texture2dArray() override;
   Texture2dArray() = delete;

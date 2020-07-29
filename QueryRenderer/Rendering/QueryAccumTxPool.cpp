@@ -10,6 +10,7 @@
 
 namespace QueryRenderer {
 
+using ::gfx::ImageUsageBits;
 using ::gfx::PixelFormat;
 using ::gfx::SamplerFilterMode;
 using ::gfx::SamplerWrapMode;
@@ -48,16 +49,17 @@ void QueryAccumTxPool::createAndRegisterAccumTexture(uint32_t width,
                                                      int32_t num_textures) {
   RUNTIME_EX_ASSERT(accum_tx_map_.size() < max_textures,
                     "Max number of accumulation textures in pool reached!");
-  auto texture =
-      resource_mgr_.createTexture2d(ResourceTrackingString("QueryAccumTxPool Texture"),
-                                    width,
-                                    height,
-                                    PixelFormat::kR32UI,
-                                    1,
-                                    TextureSamplerState(SamplerFilterMode::kNearest,
-                                                        SamplerFilterMode::kNearest,
-                                                        SamplerWrapMode::kClampEdge,
-                                                        SamplerWrapMode::kClampEdge));
+  auto texture = resource_mgr_.createTexture2d(
+      ResourceTrackingString("QueryAccumTxPool Texture"),
+      width,
+      height,
+      PixelFormat::kR32UI,
+      1,
+      ImageUsageBits::kStorageBit | ImageUsageBits::kSampledBit,
+      TextureSamplerState(SamplerFilterMode::kNearest,
+                          SamplerFilterMode::kNearest,
+                          SamplerWrapMode::kClampEdge,
+                          SamplerWrapMode::kClampEdge));
   auto* raw_texture_pointer = texture.get();
   auto tx_container = std::make_unique<TextureContainer>(std::move(texture), idx);
   CHECK(tx_container);
@@ -186,16 +188,17 @@ Texture2d* QueryAccumTxPool::acquireExtentsTexture() {
   gfx::Texture2d* raw_texture_pointer{};
 
   if (free_extents_tx_queue_.size() == 0) {
-    auto texture =
-        resource_mgr_.createTexture2d(ResourceTrackingString("QueryAccumTxPool Extents"),
-                                      5,
-                                      1,
-                                      PixelFormat::kR32UI,
-                                      1,
-                                      TextureSamplerState(SamplerFilterMode::kNearest,
-                                                          SamplerFilterMode::kNearest,
-                                                          SamplerWrapMode::kClampEdge,
-                                                          SamplerWrapMode::kClampEdge));
+    auto texture = resource_mgr_.createTexture2d(
+        ResourceTrackingString("QueryAccumTxPool Extents"),
+        5,
+        1,
+        PixelFormat::kR32UI,
+        1,
+        ImageUsageBits::kStorageBit | ImageUsageBits::kSampledBit,
+        TextureSamplerState(SamplerFilterMode::kNearest,
+                            SamplerFilterMode::kNearest,
+                            SamplerWrapMode::kClampEdge,
+                            SamplerWrapMode::kClampEdge));
     raw_texture_pointer = texture.get();
     auto tx_container = std::make_unique<TextureContainer>(std::move(texture), -1);
     CHECK(tx_container);

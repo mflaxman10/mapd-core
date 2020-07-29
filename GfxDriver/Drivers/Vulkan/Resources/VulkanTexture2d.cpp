@@ -12,6 +12,7 @@ VulkanTexture2d::VulkanTexture2d(const DeviceContext& device_ctx,
                                  uint32_t height,
                                  PixelFormat pixel_format,
                                  uint32_t num_samples,
+                                 ImageUsageBits usage_bits,
                                  TextureSamplerState sampler_state,
                                  const void* pixel_data)
     : Texture2d(device_ctx,
@@ -23,6 +24,7 @@ VulkanTexture2d::VulkanTexture2d(const DeviceContext& device_ctx,
     , vk_image_{VK_NULL_HANDLE}
     , vk_image_view_{VK_NULL_HANDLE}
     , vk_sampler_{VK_NULL_HANDLE}
+    , vk_usage_bits_{image_usage_bits_to_vk_image_usage_bits(usage_bits)}
     , vk_device_memory_{VK_NULL_HANDLE}
     , vk_memory_requirements_{{}} {
   RUNTIME_EX_ASSERT(width > 0 && height > 0,
@@ -54,15 +56,14 @@ void VulkanTexture2d::initResource(const void* pixel_data) {
   image_info.extent.depth = 1;
   image_info.arrayLayers = 1;
   image_info.format = pixel_format_to_vk_format(pixel_format_);
-  image_info.samples = (VkSampleCountFlagBits)(1 << num_samples_);
+  image_info.samples = num_samples_to_vk_sample_flag_bits(num_samples_);
   image_info.flags = 0;
 
   // more create info (TBD)
   image_info.mipLevels = 1;
   image_info.tiling = VK_IMAGE_TILING_OPTIMAL;
   image_info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-  image_info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
-                     VK_IMAGE_USAGE_SAMPLED_BIT;
+  image_info.usage = vk_usage_bits_;
   image_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
   // create

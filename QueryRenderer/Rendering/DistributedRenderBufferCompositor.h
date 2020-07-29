@@ -15,7 +15,7 @@ class DistributedRenderBufferCompositor {
   DistributedRenderBufferCompositor(QueryFramebuffer& framebuffer);
   ~DistributedRenderBufferCompositor();
 
-  const ::GfxDriver::DeviceContext& getDeviceContext() const;
+  const gfx::DeviceContext& getDeviceContext() const;
   QueryFramebuffer* getFramebufferPtr() { return &_framebuffer; }
 
   uint32_t getWidth() const;
@@ -27,21 +27,21 @@ class DistributedRenderBufferCompositor {
  private:
   QueryFramebuffer& _framebuffer;
 
-  GfxDriver::MaterialUqPtr _compositorMaterial;
+  gfx::MaterialUqPtr _compositorMaterial;
 
-  GfxDriver::resource_ptr<GfxDriver::Texture2dArray> _rgbaTextureArray;
-  GfxDriver::resource_ptr<GfxDriver::Texture2d> _id1ATexture;
-  GfxDriver::resource_ptr<GfxDriver::Texture2d> _id1BTexture;
-  GfxDriver::resource_ptr<GfxDriver::Texture2d> _id2Texture;
+  gfx::resource_ptr<gfx::Texture2dArray> _rgbaTextureArray;
+  gfx::resource_ptr<gfx::Texture2d> _id1ATexture;
+  gfx::resource_ptr<gfx::Texture2d> _id1BTexture;
+  gfx::resource_ptr<gfx::Texture2d> _id2Texture;
 
-  GfxDriver::MaterialUqPtr _accumulatorMaterial;
-  GfxDriver::resource_ptr<GfxDriver::Texture2dArray> _accumulationCpTextureArray;
-  GfxDriver::resource_ptr<GfxDriver::Texture2dArray> _accumulationTextureArray;
+  gfx::MaterialUqPtr _accumulatorMaterial;
+  gfx::resource_ptr<gfx::Texture2dArray> _accumulationCpTextureArray;
+  gfx::resource_ptr<gfx::Texture2dArray> _accumulationTextureArray;
 
-  GfxDriver::PipelineDescriptorUqPtr _compositorPipelineDescriptor;
-  GfxDriver::PipelineDescriptorUqPtr _accumulatorPipelineDescriptor;
-  GfxDriver::resource_ptr<GfxDriver::Pipeline> _compositorPipeline;
-  GfxDriver::resource_ptr<GfxDriver::Pipeline> _accumulatorPipeline;
+  gfx::PipelineDescriptorUqPtr _compositorPipelineDescriptor;
+  gfx::PipelineDescriptorUqPtr _accumulatorPipelineDescriptor;
+  gfx::resource_ptr<gfx::Pipeline> _compositorPipeline;
+  gfx::resource_ptr<gfx::Pipeline> _accumulatorPipeline;
 
   uint32_t _numSamples;
 
@@ -52,7 +52,7 @@ class DistributedRenderBufferCompositor {
   void _initBaseCompositorMaterialBindingCache();
   void _initAccumMaterialBindingCache();
   void _combineAccumulationLayers(
-      const ::GfxDriver::DeviceContext& deviceContext,
+      const ::gfx::DeviceContext& deviceContext,
       const std::vector<RawRenderData>::const_iterator& startDataItr,
       const std::vector<RawRenderData>::const_iterator& endDataItr,
       const RawPassData& startAccumPassData,

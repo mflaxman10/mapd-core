@@ -13,7 +13,7 @@ class Texture2d : public Resource {
                      uint32_t width,
                      uint32_t height,
                      PixelFormat pixel_format,
-                     uint32_t num_samples = 1,
+                     uint32_t num_samples,
                      TextureSamplerState sampler_state = TextureSamplerState());
   ~Texture2d() override;
   Texture2d() = delete;

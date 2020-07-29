@@ -18,10 +18,9 @@
 #include "Shared/scope.h"
 
 using ::gfx::DeviceContext;
-using ::gfx::PixelFormat;
+using ::gfx::ImageUsageBits;
 using ::gfx::SamplerFilterMode;
 using ::gfx::SamplerWrapMode;
-using ::gfx::TextureSamplerState;
 
 namespace QueryRenderer {
 
@@ -51,12 +50,13 @@ void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
             ResourceTrackingString(resource_tracking_name, i),
             width,
             height,
-            PixelFormat::kRGBA8,
+            gfx::PixelFormat::kRGBA8,
             1,
-            TextureSamplerState(SamplerFilterMode::kLinear,
-                                SamplerFilterMode::kLinear,
-                                SamplerWrapMode::kClampEdge,
-                                SamplerWrapMode::kClampEdge));
+            ImageUsageBits::kColorAttachmentBit | ImageUsageBits::kSampledBit,
+            gfx::TextureSamplerState(SamplerFilterMode::kLinear,
+                                     SamplerFilterMode::kLinear,
+                                     SamplerWrapMode::kClampEdge,
+                                     SamplerWrapMode::kClampEdge));
         textures_.push_back(std::move(ms_tex));
         auto attachment = static_cast<gfx::Framebuffer::Attachment>(
             static_cast<int>(gfx::Framebuffer::Attachment::kColor0) + i);

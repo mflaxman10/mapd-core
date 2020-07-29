@@ -1,7 +1,7 @@
 #ifndef QUERYRENDERER_SCALES_TYPES_H_
 #define QUERYRENDERER_SCALES_TYPES_H_
 
-#include "../Utils/EnumBitmaskOps.h"
+#include "Shared/EnumBitmaskOps.h"
 
 #include <functional>
 #include <memory>
@@ -35,8 +35,6 @@ enum class AccumulatorType : uint8_t {
   kAll = 0xFF
 };
 
-ENABLE_BITMASK_OPS(AccumulatorType)
-
 // Domain / range validity flags
 enum class ScaleDRChangedFlags : uint8_t {
   kNone = 0x00,
@@ -48,8 +46,6 @@ enum class ScaleDRChangedFlags : uint8_t {
   kRange = 0x0C  // RangeSize | RangeVals
 };
 
-ENABLE_BITMASK_OPS(ScaleDRChangedFlags)
-
 enum class ScaleShaderUpdateFlags : uint8_t {
   kNone = 0x00,
   kTemplate = 0x01,
@@ -59,8 +55,6 @@ enum class ScaleShaderUpdateFlags : uint8_t {
   kNumRanges = 0x10,
   kAll = 0xFF
 };
-
-ENABLE_BITMASK_OPS(ScaleShaderUpdateFlags)
 
 class BaseScaleDomainRangeData;
 using ScaleDomainRangeDataUqPtr = std::unique_ptr<BaseScaleDomainRangeData>;
@@ -95,5 +89,9 @@ template <typename T>
 using ConvertFuncT = std::function<T(const T&)>;
 
 }  // namespace QueryRenderer
+
+ENABLE_BITMASK_OPS(QueryRenderer::AccumulatorType)
+ENABLE_BITMASK_OPS(QueryRenderer::ScaleDRChangedFlags)
+ENABLE_BITMASK_OPS(QueryRenderer::ScaleShaderUpdateFlags)
 
 #endif  // QUERYRENDERER_SCALES_TYPES_H_

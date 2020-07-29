@@ -53,6 +53,39 @@ VkImageAspectFlags pixel_format_to_vk_image_aspect_flags(PixelFormat pixel_forma
   return VkImageAspectFlags{};
 }
 
+VkImageUsageFlagBits image_usage_bits_to_vk_image_usage_bits(ImageUsageBits bits) {
+  int vk_bits{0};
+  if (ImageUsageBits::kTransferSrcBit == (bits & ImageUsageBits::kTransferSrcBit)) {
+    vk_bits |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+  }
+  if (ImageUsageBits::kTransferDestBit == (bits & ImageUsageBits::kTransferDestBit)) {
+    vk_bits |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+  }
+  if (ImageUsageBits::kSampledBit == (bits & ImageUsageBits::kSampledBit)) {
+    vk_bits |= VK_IMAGE_USAGE_SAMPLED_BIT;
+  }
+  if (ImageUsageBits::kStorageBit == (bits & ImageUsageBits::kStorageBit)) {
+    vk_bits |= VK_IMAGE_USAGE_STORAGE_BIT;
+  }
+  if (ImageUsageBits::kColorAttachmentBit ==
+      (bits & ImageUsageBits::kColorAttachmentBit)) {
+    vk_bits |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+  }
+  if (ImageUsageBits::kDepthStencilAttachmentBit ==
+      (bits & ImageUsageBits::kDepthStencilAttachmentBit)) {
+    vk_bits |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+  }
+  if (ImageUsageBits::kTransientAttachmentBit ==
+      (bits & ImageUsageBits::kTransientAttachmentBit)) {
+    vk_bits |= VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT;
+  }
+  if (ImageUsageBits::kInputAttachmentBit ==
+      (bits & ImageUsageBits::kInputAttachmentBit)) {
+    vk_bits |= VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT;
+  }
+  return static_cast<VkImageUsageFlagBits>(vk_bits);
+}
+
 VkFilter sampler_filter_mode_to_vk_filter(SamplerFilterMode sampler_filter_mode) {
   switch (sampler_filter_mode) {
     case SamplerFilterMode::kLinear:

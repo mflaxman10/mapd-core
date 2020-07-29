@@ -125,7 +125,7 @@ class PipelineMock : public Pipeline {
 class Texture2dMock : public Texture2d {
  public:
   explicit Texture2dMock(const DeviceContext& device_ctx)
-      : Texture2d(device_ctx, 16, 16, PixelFormat::kRGBA8) {}
+      : Texture2d(device_ctx, 16, 16, PixelFormat::kRGBA8, 1) {}
   ~Texture2dMock() override {}
 
   ResourceHandle getResourceHandle() const override { return 0u; }

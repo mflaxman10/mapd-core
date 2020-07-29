@@ -56,6 +56,7 @@ resource_ptr<Texture2d> GLResourceManager::createTexture2d(
     uint32_t height,
     PixelFormat pixel_format,
     uint32_t num_samples,
+    ImageUsageBits usage_bits,
     TextureSamplerState sampler_state,
     const void* pixel_data) {
   auto r(std::make_unique<GLTexture2d>(device_ctx_,
@@ -76,6 +77,7 @@ resource_ptr<Texture2dArray> GLResourceManager::createTexture2dArray(
     uint32_t depth,
     PixelFormat pixel_format,
     uint32_t num_samples,
+    ImageUsageBits usage_bits,
     TextureSamplerState sampler_state) {
   auto r(std::make_unique<GLTexture2dArray>(device_ctx_,
                                             width,

@@ -312,8 +312,13 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
       {
         resource_ptr<Texture2d> texture;
         std::string tracking_string("CanCreateTextureTest_" + to_string(pixel_format));
-        EXPECT_NO_THROW(texture = resource_mgr.createTexture2d(
-                            tracking_string, width, height, pixel_format));
+        EXPECT_NO_THROW(
+            texture = resource_mgr.createTexture2d(tracking_string,
+                                                   width,
+                                                   height,
+                                                   pixel_format,
+                                                   1,
+                                                   ImageUsageBits::kColorAttachmentBit));
         ASSERT_NE(nullptr, texture);
         EXPECT_EQ(texture->getTrackingData().origin, tracking_string);
         EXPECT_EQ(texture->getPixelFormat(), pixel_format);
@@ -330,7 +335,13 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
         std::string tracking_string("CanCreateTextureArrayTest_" +
                                     to_string(pixel_format));
         EXPECT_NO_THROW(texture_array = resource_mgr.createTexture2dArray(
-                            tracking_string, width, height, array_depth, pixel_format));
+                            tracking_string,
+                            width,
+                            height,
+                            array_depth,
+                            pixel_format,
+                            1,
+                            ImageUsageBits::kColorAttachmentBit));
         ASSERT_NE(nullptr, texture_array);
         EXPECT_EQ(texture_array->getTrackingData().origin, tracking_string);
         EXPECT_EQ(texture_array->getPixelFormat(), pixel_format);
@@ -441,16 +452,37 @@ TEST_F(VulkanRenderPassTest, CanCreateVulkanRenderPassWithSubpasses) {
   for (auto& device : this->device_contexts_) {
     auto& resource_mgr = device->getResourceManager();
     // Create textures to use as attachments
-    auto rgba_tex = resource_mgr.createTexture2d(
-        "Test", tex_size, tex_size, PixelFormat::kRGBA8, samples);
-    auto id1a_tex = resource_mgr.createTexture2d(
-        "Test", tex_size, tex_size, PixelFormat::kR32UI, samples);
-    auto id1b_tex = resource_mgr.createTexture2d(
-        "Test", tex_size, tex_size, PixelFormat::kR32UI, samples);
-    auto id2_tex = resource_mgr.createTexture2d(
-        "Test", tex_size, tex_size, PixelFormat::kR32I, samples);
-    auto depth_tex = resource_mgr.createTexture2d(
-        "Test", tex_size, tex_size, PixelFormat::kDepth32F, samples);
+    auto rgba_tex = resource_mgr.createTexture2d("Test",
+                                                 tex_size,
+                                                 tex_size,
+                                                 PixelFormat::kRGBA8,
+                                                 samples,
+                                                 ImageUsageBits::kColorAttachmentBit);
+    auto id1a_tex = resource_mgr.createTexture2d("Test",
+                                                 tex_size,
+                                                 tex_size,
+                                                 PixelFormat::kR32UI,
+                                                 samples,
+                                                 ImageUsageBits::kColorAttachmentBit);
+    auto id1b_tex = resource_mgr.createTexture2d("Test",
+                                                 tex_size,
+                                                 tex_size,
+                                                 PixelFormat::kR32UI,
+                                                 samples,
+                                                 ImageUsageBits::kColorAttachmentBit);
+    auto id2_tex = resource_mgr.createTexture2d("Test",
+                                                tex_size,
+                                                tex_size,
+                                                PixelFormat::kR32I,
+                                                samples,
+                                                ImageUsageBits::kColorAttachmentBit);
+    auto depth_tex =
+        resource_mgr.createTexture2d("Test",
+                                     tex_size,
+                                     tex_size,
+                                     PixelFormat::kDepth32F,
+                                     samples,
+                                     ImageUsageBits::kDepthStencilAttachmentBit);
 
     ASSERT_NE(rgba_tex, nullptr);
     ASSERT_NE(id1a_tex, nullptr);
@@ -507,8 +539,12 @@ TEST_F(FramebufferTest, CanCreateFramebuffer) {
     auto& resource_mgr = device->getResourceManager();
     auto initial_resource_stats = resource_mgr.getStats();
     AttachmentManager attachment_mgr;
-    auto texture = resource_mgr.createTexture2d(
-        "Test Framebuffer Attachment", size, size, PixelFormat::kRGBA8, 1);
+    auto texture = resource_mgr.createTexture2d("Test Framebuffer Attachment",
+                                                size,
+                                                size,
+                                                PixelFormat::kRGBA8,
+                                                1,
+                                                ImageUsageBits::kColorAttachmentBit);
     attachment_mgr.setAttachment(Framebuffer::Attachment::kColor0, texture.get());
 
     auto render_pass =

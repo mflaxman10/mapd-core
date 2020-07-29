@@ -72,7 +72,7 @@ InteropBufferHandle QueryBuffer::getHandleForInteropUse(
   // We may want to look into some kind of command queue on the buffers,
   // using some kind of sync object or the like
   if (mapped_buffer_handle_.handle == nullptr) {
-    auto& mapped_byte_size = mapped_buffer_handle_.mapped_byte_size;
+    auto& mapped_byte_size = mapped_buffer_handle_.num_bytes;
 
     CHECK(buffer_resource_);
     auto num_buffer_bytes = buffer_resource_->getNumBytes();

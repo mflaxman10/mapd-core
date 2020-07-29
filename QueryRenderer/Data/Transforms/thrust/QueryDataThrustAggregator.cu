@@ -18,12 +18,11 @@ namespace thrust {
 void ThrustOpEvaluator::runOp(std::shared_ptr<ThrustOpEvaluator>& op_evaluator,
                               const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                               const size_t numbytes,
-                              const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+                              const LayoutAttrInfo& inputinfo,
                               const ::GfxDriver::LayoutBuffer* buf,
                               const std::shared_ptr<int64_t>& invalidkey) {
   CHECK(op_evaluator);
-  const auto dataType =
-      ThrustInteropBufferMgr::LayoutAttrInfo::getTypeFromLayoutAttr(inputinfo);
+  const auto dataType = LayoutAttrInfo::getTypeFromLayoutAttr(inputinfo);
   auto offset = buf->getLayoutManager().getOffsetBytes(inputinfo.buffer_layout);
   auto dataPtr = thrustDataPtr + offset;
   auto bytestouse = buf->getLayoutManager().getNumUsedBytes(inputinfo.buffer_layout);
@@ -60,7 +59,7 @@ template <>
 void AggCountOpEvaluator<AggCountOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+    const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
@@ -105,7 +104,7 @@ struct ValidEval {
       const int64_t invalidkey,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
-      const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+      const LayoutAttrInfo& inputinfo,
       const ::GfxDriver::LayoutBuffer* buf,
       const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
     uint32_t val(0);
@@ -137,7 +136,7 @@ template <>
 void AggCountOpEvaluator<AggValidOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+    const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
@@ -175,7 +174,7 @@ struct MissingEval {
       const int64_t invalidkey,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
-      const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+      const LayoutAttrInfo& inputinfo,
       const ::GfxDriver::LayoutBuffer* buf,
       const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
     uint32_t val(0);
@@ -205,7 +204,7 @@ template <>
 void AggCountOpEvaluator<AggMissingOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+    const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
@@ -278,7 +277,7 @@ struct MinimumEval {
       const int64_t invalidkey,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
-      const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+      const LayoutAttrInfo& inputinfo,
       const ::GfxDriver::LayoutBuffer* buf,
       const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
     T val(0);
@@ -335,7 +334,7 @@ template <>
 void AggMinMaxOpEvaluator<AggMinOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+    const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
@@ -387,7 +386,7 @@ struct MaximumEval {
       const int64_t invalidkey,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
-      const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+      const LayoutAttrInfo& inputinfo,
       const ::GfxDriver::LayoutBuffer* buf,
       const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
     T val(0);
@@ -442,7 +441,7 @@ template <>
 void AggMinMaxOpEvaluator<AggMaxOp>::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+    const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
@@ -488,7 +487,7 @@ struct SumEval {
       const int64_t invalidkey,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
-      const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+      const LayoutAttrInfo& inputinfo,
       const ::GfxDriver::LayoutBuffer* buf,
       const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
     T val(0);
@@ -535,7 +534,7 @@ AggDataList SumEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
 void AggSumEvaluator::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+    const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
@@ -594,7 +593,7 @@ struct SqDiffSumEval {
                           const int64_t invalidkey,
                           const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                           const size_t numbytes,
-                          const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+                          const LayoutAttrInfo& inputinfo,
                           const ::GfxDriver::LayoutBuffer* buf,
                           const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol,
                           const AnyDataType& mean) {
@@ -688,7 +687,7 @@ struct SqDiffSumEval<int64_t> {
                           const int64_t invalidkey,
                           const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                           const size_t numbytes,
-                          const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+                          const LayoutAttrInfo& inputinfo,
                           const ::GfxDriver::LayoutBuffer* buf,
                           const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol,
                           const AnyDataType& mean) {
@@ -730,7 +729,7 @@ struct SqDiffSumEval<int64_t> {
 void AggSqDiffSumEvaluator::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+    const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
@@ -763,7 +762,7 @@ struct DistinctEval {
       const int64_t invalidkey,
       const ::thrust::device_ptr<int8_t>& thrustDataPtr,
       const size_t numbytes,
-      const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+      const LayoutAttrInfo& inputinfo,
       const ::GfxDriver::LayoutBuffer* buf,
       const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
     // NOTE; not using count as a dependency here because we need the individual counts
@@ -842,7 +841,7 @@ AggDataList DistinctEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
 void AggDistinctEvaluator::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+    const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
@@ -899,7 +898,7 @@ struct DistinctHistogramEval {
                           const int64_t invalidkey,
                           const ::thrust::device_ptr<int8_t>& thrustDataPtr,
                           const size_t numbytes,
-                          const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+                          const LayoutAttrInfo& inputinfo,
                           const ::GfxDriver::LayoutBuffer* buf,
                           const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol,
                           const AggDistinctHistogramProps& props) {
@@ -1213,7 +1212,7 @@ AggDataList DistinctHistogramEval<int64_t>::getReturnVal(const SQLTypeInfo& type
 void AggDistinctHistogramEvaluator::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+    const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {

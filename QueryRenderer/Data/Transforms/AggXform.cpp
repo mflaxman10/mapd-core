@@ -215,8 +215,7 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
     CHECK(attrDataLayout);
 
     const auto typeInfo = _dataPtr->getAttributeTypeInfo(colName);
-    const ThrustInteropBufferMgr::LayoutAttrInfo inputinfo{
-        colName, typeInfo, attrDataLayout};
+    const LayoutAttrInfo inputinfo{colName, typeInfo, attrDataLayout};
 
     auto& operatorNameTypeMap = _ops.get<OpByNameAndType>();
     auto opmapItr = operatorNameTypeMap.find(std::make_tuple(colName, serializedOp));

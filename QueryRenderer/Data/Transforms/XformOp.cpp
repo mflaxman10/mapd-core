@@ -20,10 +20,9 @@ namespace QueryRenderer {
 using ::GfxDriver::BufferAttrType;
 using ::GfxDriver::BufferLayoutShPtr;
 
-void XformOp::validateNumericGLType(
-    const QueryDataTableShPtr& inDataPtr,
-    const ThrustInteropBufferMgr::LayoutAttrInfoSet& inputs,
-    const XformOp* currop) {
+void XformOp::validateNumericGLType(const QueryDataTableShPtr& inDataPtr,
+                                    const LayoutAttrInfoSet& inputs,
+                                    const XformOp* currop) {
   for (const auto& inputinfo : inputs) {
     const auto attrType = inDataPtr->getAttributeGLType(inputinfo.attr_name);
     RUNTIME_EX_ASSERT(
@@ -236,7 +235,7 @@ void XformOp::_serialize(std::stringstream& ss) const {
 }
 
 XformOp::XformOp(const XformShPtr& prntXform,
-                 const ThrustInteropBufferMgr::LayoutAttrInfoSet& inputs,
+                 const LayoutAttrInfoSet& inputs,
                  const bool isVectorOp)
     : _prntXform(prntXform)
     , _inputs(inputs)
@@ -245,7 +244,7 @@ XformOp::XformOp(const XformShPtr& prntXform,
     , _isVector(isVectorOp) {}
 
 XformOp::XformOp(const XformShPtr& prntXform,
-                 const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+                 const LayoutAttrInfo& inputInfo,
                  const bool isVectorOp)
     : _prntXform(prntXform)
     , _cachedResult({false, nullptr})
@@ -255,7 +254,7 @@ XformOp::XformOp(const XformShPtr& prntXform,
 }
 
 XformOp::XformOp(const XformShPtr& prntXform,
-                 const std::vector<ThrustInteropBufferMgr::LayoutAttrInfo>& allInputInfo,
+                 const std::vector<LayoutAttrInfo>& allInputInfo,
                  const bool isVectorOp)
     : _prntXform(prntXform)
     , _cachedResult({false, nullptr})
@@ -310,7 +309,7 @@ void XformOp::_validateInputs() const {
 template <>
 XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(
     const std::string& evaluatorName,
-    ThrustInteropBufferMgr* mappedBuffers) {
+    InteropBufferMgr* mappedBuffers) {
   RUNTIME_EX_ASSERT(
       _isVector,
       std::string(*this) +
@@ -362,14 +361,14 @@ XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(
 }
 
 const XformOp::EvalResult XformOp::evaluate(const std::string& evaluatorName,
-                                            ThrustInteropBufferMgr* mappedBuffers) {
+                                            InteropBufferMgr* mappedBuffers) {
   const auto prntXform = _prntXform.lock();
   CHECK(prntXform);
 
-  std::unique_ptr<ThrustInteropBufferMgr> myMappedBuffers;
-  ThrustInteropBufferMgr* myMappedBuffersPtr = mappedBuffers;
+  std::unique_ptr<InteropBufferMgr> myMappedBuffers;
+  InteropBufferMgr* myMappedBuffersPtr = mappedBuffers;
   if (!myMappedBuffersPtr) {
-    myMappedBuffers = std::make_unique<ThrustInteropBufferMgr>(
+    myMappedBuffers = std::make_unique<InteropBufferMgr>(
         prntXform->_ctx.getCudaMgr(), prntXform->_ctx.getGlobalContext());
     myMappedBuffersPtr = myMappedBuffers.get();
   }
@@ -401,9 +400,8 @@ QueryRendererContext& XformOp::getRenderContextNonConst() {
   return const_cast<QueryRendererContext&>(getRenderContext());
 }
 
-const XformOp::EvalResult XformOp::evaluateInternal(
-    const std::string& evaluatorName,
-    ThrustInteropBufferMgr* mapped_buffers) {
+const XformOp::EvalResult XformOp::evaluateInternal(const std::string& evaluatorName,
+                                                    InteropBufferMgr* mapped_buffers) {
   if (_dirty) {
     EvaluatedDepOpMap dependentVals;
     auto depInfoPtr = _getDependencyOps();

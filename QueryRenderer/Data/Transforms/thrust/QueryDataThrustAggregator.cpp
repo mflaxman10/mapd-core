@@ -98,7 +98,7 @@ ThrustOpEvaluator::ThrustOpEvaluator(const XformOp* prnt_xform_op,
 void ThrustOpEvaluator::runOp(
     const ::thrust::device_ptr<int8_t>& thrustDataPtr,
     const size_t numbytes,
-    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+    const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<ThrustVboColumn<int64_t, 1>>& keyCol) {

@@ -130,7 +130,7 @@ void MercatorProjection::applyProjectionTransformToData(
   }
 
   auto cuda_mgr_ptr = data_mgr.getCudaMgr();
-  ThrustInteropBufferMgr::LayoutAttrInfoSet inputs;
+  LayoutAttrInfoSet inputs;
   std::unordered_map<std::string, std::string> xy_map;
 
   for (const auto& coord_prop : coord_prop_info) {
@@ -168,7 +168,7 @@ void MercatorProjection::applyProjectionTransformToData(
   }
 
   if (inputs.size()) {
-    ThrustInteropBufferMgr buffer_interop_handler(cuda_mgr_ptr, globalContext);
+    InteropBufferMgr buffer_interop_handler(cuda_mgr_ptr, globalContext);
     auto all_input_info =
         buffer_interop_handler.getThrustBuffersForAttrs(data_ptr, inputs);
 

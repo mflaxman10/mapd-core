@@ -4,7 +4,7 @@
 #include <future>
 #include <memory>
 #include "../../Interface/AggDataTypes.h"
-#include "../../Utils/CudaUtils.h"
+#include "../../Interop/LayoutAttrInfo.h"
 #include "Enums.h"
 
 #ifndef __CUDACC__
@@ -61,25 +61,21 @@ class OpEvaluator {
 #endif  // __CUDACC__
 
   template <class XformOpClass>
-  static OpEvaluatorShPtr createEmptyEvaluator(
-      const XformOpClass* prnt_xform_op,
-      const ThrustInteropBufferMgr::LayoutAttrInfo& input) {
+  static OpEvaluatorShPtr createEmptyEvaluator(const XformOpClass* prnt_xform_op,
+                                               const LayoutAttrInfo& input) {
     std::shared_ptr<typename XformOpClass::Evaluator> rtn(
         new typename XformOpClass::Evaluator(prnt_xform_op));
-    const auto dataType =
-        ThrustInteropBufferMgr::LayoutAttrInfo::getTypeFromLayoutAttr(input);
+    const auto dataType = LayoutAttrInfo::getTypeFromLayoutAttr(input);
     rtn->initWithEmptyData(dataType);
     return rtn;
   }
 
   template <class XformOpClass>
-  static OpEvaluatorShPtr createNullEvaluator(
-      const XformOpClass* prnt_xform_op,
-      const ThrustInteropBufferMgr::LayoutAttrInfo& input) {
+  static OpEvaluatorShPtr createNullEvaluator(const XformOpClass* prnt_xform_op,
+                                              const LayoutAttrInfo& input) {
     std::shared_ptr<typename XformOpClass::Evaluator> rtn(
         new typename XformOpClass::Evaluator(prnt_xform_op));
-    const auto dataType =
-        ThrustInteropBufferMgr::LayoutAttrInfo::getTypeFromLayoutAttr(input);
+    const auto dataType = LayoutAttrInfo::getTypeFromLayoutAttr(input);
     rtn->initWithNullData(dataType);
     return rtn;
   }

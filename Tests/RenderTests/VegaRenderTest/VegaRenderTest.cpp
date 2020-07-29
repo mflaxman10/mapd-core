@@ -187,11 +187,11 @@ struct SimplePointRowRuntimeDetails : public CudaRuntimeDetails {
 
   void preExecuteGpu(const int gpuIdx, const size_t usedBytes) final {
     cudaHandle = renderMgr_.getCudaHandle(gpuIdx);
-    if (usedBytes > cudaHandle.mapped_byte_size) {
+    if (usedBytes > cudaHandle.num_bytes) {
       throw std::runtime_error(
           "Attempting to generate " + std::to_string(usedBytes) +
           " bytes of data but the buffer has only been allocated for " +
-          std::to_string(cudaHandle.mapped_byte_size) + " bytes.");
+          std::to_string(cudaHandle.num_bytes) + " bytes.");
     }
   }
 

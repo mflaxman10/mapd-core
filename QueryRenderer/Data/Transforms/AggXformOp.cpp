@@ -107,10 +107,9 @@ void validateDataLayoutForThrust(const AggOp* currOp,
   }
 }
 
-void validateNumOrDictEncodedStrInput(
-    const QueryDataTableShPtr& inDataPtr,
-    const ThrustInteropBufferMgr::LayoutAttrInfoSet& inputs,
-    const AggOp* currop) {
+void validateNumOrDictEncodedStrInput(const QueryDataTableShPtr& inDataPtr,
+                                      const LayoutAttrInfoSet& inputs,
+                                      const AggOp* currop) {
   auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(inDataPtr);
   if (dataPtr) {
     for (const auto& inputinfo : inputs) {
@@ -169,7 +168,7 @@ template <typename AggOpClass, typename... Targs>
 const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
     AggOpClass* agg_op,
     const XformShPtr& prnt_xform,
-    const ThrustInteropBufferMgr::LayoutAttrInfoSet& inputs,
+    const LayoutAttrInfoSet& inputs,
     Data_Namespace::DataMgr& data_mgr,
     QueryRendererContext& ctx,
     const std::string& evaluator_name,
@@ -238,16 +237,15 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
 }
 
 template <typename AggOpClass, typename... Targs>
-const XformOp::EvalResult evaluateThrustOperator(
-    AggOpClass* agg_op,
-    const XformShPtr& prnt_xform,
-    const ThrustInteropBufferMgr::LayoutAttrInfoSet& inputs,
-    Data_Namespace::DataMgr& data_mgr,
-    QueryRendererContext& ctx,
-    const std::string& evaluator_name,
-    ThrustInteropBufferMgr* mapped_buffers,
-    const bool must_have_data,
-    Targs&&... Fargs) {
+const XformOp::EvalResult evaluateThrustOperator(AggOpClass* agg_op,
+                                                 const XformShPtr& prnt_xform,
+                                                 const LayoutAttrInfoSet& inputs,
+                                                 Data_Namespace::DataMgr& data_mgr,
+                                                 QueryRendererContext& ctx,
+                                                 const std::string& evaluator_name,
+                                                 InteropBufferMgr* mapped_buffers,
+                                                 const bool must_have_data,
+                                                 Targs&&... Fargs) {
   CHECK(prnt_xform);
   CHECK_EQ(inputs.size(), 1u);
   const auto inputitr = inputs.begin();
@@ -413,7 +411,7 @@ void AggCountOp::_validateInputs() const {
 
 const XformOp::EvalResult AggCountOp::_evaluate(
     const std::string& evaluatorName,
-    ThrustInteropBufferMgr* mappedBuffers,
+    InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
@@ -441,7 +439,7 @@ void AggValidOp::_validateInputs() const {
 
 const XformOp::EvalResult AggValidOp::_evaluate(
     const std::string& evaluatorName,
-    ThrustInteropBufferMgr* mappedBuffers,
+    InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
@@ -469,7 +467,7 @@ void AggMissingOp::_validateInputs() const {
 
 const XformOp::EvalResult AggMissingOp::_evaluate(
     const std::string& evaluatorName,
-    ThrustInteropBufferMgr* mappedBuffers,
+    InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
@@ -489,7 +487,7 @@ const XformOp::EvalResult AggMissingOp::_evaluate(
 /*********************** MIN evaluation ***********************/
 const XformOp::EvalResult AggMinOp::_evaluate(
     const std::string& evaluatorName,
-    ThrustInteropBufferMgr* mappedBuffers,
+    InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
@@ -509,7 +507,7 @@ const XformOp::EvalResult AggMinOp::_evaluate(
 /*********************** MAX evaluation ***********************/
 const XformOp::EvalResult AggMaxOp::_evaluate(
     const std::string& evaluatorName,
-    ThrustInteropBufferMgr* mappedBuffers,
+    InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
@@ -529,7 +527,7 @@ const XformOp::EvalResult AggMaxOp::_evaluate(
 /*********************** SUM evaluation ***********************/
 const XformOp::EvalResult AggSumOp::_evaluate(
     const std::string& evaluatorName,
-    ThrustInteropBufferMgr* mappedBuffers,
+    InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
@@ -612,7 +610,7 @@ SQLTypeInfo AggAvgOp::getOutputType() const {
 
 const XformOp::EvalResult AggAvgOp::_evaluate(
     const std::string& evaluatorName,
-    ThrustInteropBufferMgr* mappedBuffers,
+    InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
   try {
     return {
@@ -634,7 +632,7 @@ SQLTypeInfo AggSqDiffSumOp::getOutputType() const {
 
 const XformOp::EvalResult AggSqDiffSumOp::_evaluate(
     const std::string& evaluatorName,
-    ThrustInteropBufferMgr* mappedBuffers,
+    InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   auto avgitr =
@@ -738,7 +736,7 @@ SQLTypeInfo AggVarianceOp::getOutputType() const {
 
 const XformOp::EvalResult AggVarianceOp::_evaluate(
     const std::string& evaluatorName,
-    ThrustInteropBufferMgr* mappedBuffers,
+    InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
   try {
     return {
@@ -820,7 +818,7 @@ SQLTypeInfo AggStdDevOp::getOutputType() const {
 
 const XformOp::EvalResult AggStdDevOp::_evaluate(
     const std::string& evaluatorName,
-    ThrustInteropBufferMgr* mappedBuffers,
+    InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
   try {
     return {true,
@@ -845,7 +843,7 @@ void AggDistinctOp::_validateInputs() const {
 
 const XformOp::EvalResult AggDistinctOp::_evaluate(
     const std::string& evaluatorName,
-    ThrustInteropBufferMgr* mappedBuffers,
+    InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
@@ -894,7 +892,7 @@ void AggCountDistinctOp::_validateInputs() const {
 
 const XformOp::EvalResult AggCountDistinctOp::_evaluate(
     const std::string& evaluatorName,
-    ThrustInteropBufferMgr* mappedBuffers,
+    InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
   try {
     return {true,
@@ -918,7 +916,7 @@ void AggDistinctHistogramOp::_validateInputs() const {
 
 const XformOp::EvalResult AggDistinctHistogramOp::_evaluate(
     const std::string& evaluatorName,
-    ThrustInteropBufferMgr* mappedBuffers,
+    InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
@@ -951,7 +949,7 @@ SQLTypeInfo AggQuantileOp::getOutputType() const {
 
 const XformOp::EvalResult AggQuantileOp::_evaluate(
     const std::string& evaluatorName,
-    ThrustInteropBufferMgr* mappedBuffers,
+    InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
   try {
     CHECK_EQ(depoutputs_.size(), 1u);
@@ -982,7 +980,7 @@ void AggTopBottomKOp::_validateInputs() const {
 
 const XformOp::EvalResult AggTopBottomKOp::_evaluate(
     const std::string& evaluatorName,
-    ThrustInteropBufferMgr* mappedBuffers,
+    InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
 #ifdef HAVE_CUDA
   auto distinct_hist_itr = dependencyResults.find(
@@ -1057,8 +1055,7 @@ void setInputDependency(XformOp* thisop,
 }  // namespace
 
 /*********************** AVERAGE dependency info ***********************/
-XformOp::DepOpDefsMap AggAvgOp::buildDependencyOutputs(
-    const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo) {
+XformOp::DepOpDefsMap AggAvgOp::buildDependencyOutputs(const LayoutAttrInfo& inputInfo) {
   DepOpDefsMap rtn = {{XformOp::serializeOpType(OpType::COUNT_VALID), "cntval"},
                       {XformOp::serializeOpType(OpType::SUM), "sumval"}};
   return rtn;
@@ -1137,7 +1134,7 @@ const XformOp::DepOpMap* AggSqDiffSumOp::_getDependencyOps(
 
 /*********************** VARIANCE dependency info ***********************/
 XformOp::DepOpDefsMap AggVarianceOp::buildDependencyOutputs(
-    const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo) {
+    const LayoutAttrInfo& inputInfo) {
   DepOpDefsMap rtn = {{XformOp::serializeOpType(OpType::COUNT_VALID), "cntval"},
                       {XformOp::serializeOpType(OpType::SQDIFFSUM), "sqdiffsumval"}};
   return rtn;
@@ -1260,7 +1257,7 @@ std::string serializeDepsFromProps(const AggQuantileOp::Props& props) {
 
 AggQuantileOp::AggQuantileOp(
     const XformShPtr& prntXform,
-    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+    const LayoutAttrInfo& inputinfo,
     std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
     const uint16_t num_quantiles,
     const bool include_extrema,
@@ -1276,7 +1273,7 @@ AggQuantileOp::AggQuantileOp(
 
 AggQuantileOp::AggQuantileOp(
     const XformShPtr& prntXform,
-    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+    const LayoutAttrInfo& inputinfo,
     std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
     const bool approximate,
     const size_t num_bins)
@@ -1290,7 +1287,7 @@ AggQuantileOp::AggQuantileOp(
 
 AggQuantileOp::AggQuantileOp(
     const XformShPtr& prntXform,
-    const ThrustInteropBufferMgr::LayoutAttrInfo& inputinfo,
+    const LayoutAttrInfo& inputinfo,
     std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
     const JSONLocation& json_loc)
     : AggQuantileOp(prntXform,

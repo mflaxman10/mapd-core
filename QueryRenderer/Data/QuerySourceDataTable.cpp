@@ -162,7 +162,7 @@ template <>
 std::vector<std::string> QuerySourceDataTable::getTypedVectorData<std::string>(
     const std::string& attr) const {
   CHECK(_xformPtr);
-  ThrustInteropBufferMgr mappedBuffers(_ctx.getCudaMgr(), _ctx.getGlobalContext());
+  InteropBufferMgr mappedBuffers(_ctx.getCudaMgr(), _ctx.getGlobalContext());
 
   RUNTIME_EX_ASSERT(_xformPtr->hasOutput(attr),
                     createJSONRefError("Cannot evaluate operator for \"" + attr +

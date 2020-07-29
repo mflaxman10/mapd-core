@@ -38,7 +38,7 @@ class FormulaXformOp : public XformDepOp {
   mutable ::GfxDriver::BufferAttrType _cachedOutputType;
 
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      ThrustInteropBufferMgr* mappedBuffers,
+                                      InteropBufferMgr* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;
   const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const final {
     return &_dependencies;

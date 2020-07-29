@@ -27,7 +27,7 @@ class AggOp : public XformOp {
     }
   };
 
-  ThrustInteropBufferMgr::LayoutAttrInfo getInputInfo() const {
+  LayoutAttrInfo getInputInfo() const {
     CHECK_EQ(_inputs.size(), 1u);
     return *(_inputs.begin());
   }
@@ -39,7 +39,7 @@ class AggOp : public XformOp {
 
  protected:
   AggOp(const XformShPtr& prntXform,
-        const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+        const LayoutAttrInfo& inputInfo,
         std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
         const bool isVectorOp)
       : XformOp(prntXform, inputInfo, isVectorOp), _visitedInputs(visitedInputs) {}
@@ -56,7 +56,7 @@ class AggDepOp : public AggOp {
 
  protected:
   AggDepOp(const XformShPtr& prntXform,
-           const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+           const LayoutAttrInfo& inputInfo,
            std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
            const bool isVectorOp)
       : AggOp(prntXform, inputInfo, visitedInputs, isVectorOp) {}
@@ -69,7 +69,7 @@ class AggCountOp : public AggOp {
  public:
   using Evaluator = thrust::AggCountOpEvaluator<AggCountOp>;
   AggCountOp(const XformShPtr& prntXform,
-             const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+             const LayoutAttrInfo& inputInfo,
              std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
       : AggOp(prntXform, inputInfo, visitedInputs, false) {
     _validateInputs();
@@ -88,7 +88,7 @@ class AggCountOp : public AggOp {
  private:
   void _validateInputs() const final;
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      ThrustInteropBufferMgr* mappedBuffers,
+                                      InteropBufferMgr* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;
 };
 
@@ -102,7 +102,7 @@ class AggValidOp : public AggOp {
  public:
   using Evaluator = thrust::AggCountOpEvaluator<AggValidOp>;
   AggValidOp(const XformShPtr& prntXform,
-             const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+             const LayoutAttrInfo& inputInfo,
              std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
       : AggOp(prntXform, inputInfo, visitedInputs, false) {
     _validateInputs();
@@ -119,7 +119,7 @@ class AggValidOp : public AggOp {
  private:
   void _validateInputs() const final;
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      ThrustInteropBufferMgr* mappedBuffers,
+                                      InteropBufferMgr* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;
 };
 
@@ -133,7 +133,7 @@ class AggMissingOp : public AggOp {
  public:
   using Evaluator = thrust::AggCountOpEvaluator<AggMissingOp>;
   AggMissingOp(const XformShPtr& prntXform,
-               const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+               const LayoutAttrInfo& inputInfo,
                std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
       : AggOp(prntXform, inputInfo, visitedInputs, false) {
     _validateInputs();
@@ -150,7 +150,7 @@ class AggMissingOp : public AggOp {
  private:
   void _validateInputs() const final;
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      ThrustInteropBufferMgr* mappedBuffers,
+                                      InteropBufferMgr* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;
 };
 
@@ -164,7 +164,7 @@ class AggMinOp : public AggOp {
  public:
   using Evaluator = thrust::AggMinMaxOpEvaluator<AggMinOp>;
   AggMinOp(const XformShPtr& prntXform,
-           const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+           const LayoutAttrInfo& inputInfo,
            std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
       : AggOp(prntXform, inputInfo, visitedInputs, false) {
     _validateInputs();
@@ -176,7 +176,7 @@ class AggMinOp : public AggOp {
 
  private:
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      ThrustInteropBufferMgr* mappedBuffers,
+                                      InteropBufferMgr* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;
 };
 
@@ -190,7 +190,7 @@ class AggMaxOp : public AggOp {
  public:
   using Evaluator = thrust::AggMinMaxOpEvaluator<AggMaxOp>;
   AggMaxOp(const XformShPtr& prntXform,
-           const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+           const LayoutAttrInfo& inputInfo,
            std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
       : AggOp(prntXform, inputInfo, visitedInputs, false) {
     _validateInputs();
@@ -202,7 +202,7 @@ class AggMaxOp : public AggOp {
 
  private:
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      ThrustInteropBufferMgr* mappedBuffers,
+                                      InteropBufferMgr* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;
 };
 
@@ -216,7 +216,7 @@ class AggSumOp : public AggOp {
  public:
   using Evaluator = thrust::AggSumEvaluator;
   AggSumOp(const XformShPtr& prntXform,
-           const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+           const LayoutAttrInfo& inputInfo,
            std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
       : AggOp(prntXform, inputInfo, visitedInputs, false) {
     _validateInputs();
@@ -228,7 +228,7 @@ class AggSumOp : public AggOp {
 
  private:
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      ThrustInteropBufferMgr* mappedBuffers,
+                                      InteropBufferMgr* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;
 };
 
@@ -241,7 +241,7 @@ struct OpSelector<OpType::SUM> {
 class AggAvgOp : public AggDepOp {
  public:
   AggAvgOp(const XformShPtr& prntXform,
-           const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+           const LayoutAttrInfo& inputInfo,
            std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
       : AggDepOp(prntXform, inputInfo, visitedInputs, false)
       , depoutputs(buildDependencyOutputs(inputInfo)) {
@@ -271,12 +271,11 @@ class AggAvgOp : public AggDepOp {
   };
 
  private:
-  static DepOpDefsMap buildDependencyOutputs(
-      const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo);
+  static DepOpDefsMap buildDependencyOutputs(const LayoutAttrInfo& inputInfo);
   const DepOpDefsMap depoutputs;
 
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      ThrustInteropBufferMgr* mappedBuffers,
+                                      InteropBufferMgr* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;
 
   const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const final;
@@ -293,7 +292,7 @@ class AggSqDiffSumOp : public AggDepOp {
  public:
   using Evaluator = thrust::AggSqDiffSumEvaluator;
   AggSqDiffSumOp(const XformShPtr& prntXform,
-                 const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+                 const LayoutAttrInfo& inputInfo,
                  std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
       : AggDepOp(prntXform, inputInfo, visitedInputs, false) {
     _validateInputs();
@@ -313,7 +312,7 @@ class AggSqDiffSumOp : public AggDepOp {
   static const DepOpDefsMap depoutputs;
 
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      ThrustInteropBufferMgr* mappedBuffers,
+                                      InteropBufferMgr* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;
   const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const final;
   const DepOpDefsMap* _getDepOpDefsMap() const final { return &depoutputs; }
@@ -328,7 +327,7 @@ struct OpSelector<OpType::SQDIFFSUM> {
 class AggVarianceOp : public AggDepOp {
  public:
   AggVarianceOp(const XformShPtr& prntXform,
-                const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+                const LayoutAttrInfo& inputInfo,
                 std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
                 const bool is_pop)
       : AggDepOp(prntXform, inputInfo, visitedInputs, false)
@@ -372,14 +371,13 @@ class AggVarianceOp : public AggDepOp {
   };
 
  protected:
-  static DepOpDefsMap buildDependencyOutputs(
-      const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo);
+  static DepOpDefsMap buildDependencyOutputs(const LayoutAttrInfo& inputInfo);
   const DepOpDefsMap depoutputs;
 
  private:
   const XformOp::EvalResult _evaluate(
       const std::string& evaluatorName,
-      ThrustInteropBufferMgr* mappedBuffers,
+      InteropBufferMgr* mappedBuffers,
       const EvaluatedDepOpMap& dependencyResults) override;
 
   const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const final;
@@ -402,7 +400,7 @@ struct OpSelector<OpType::VARIANCEP> {
 class AggStdDevOp : public AggDepOp {
  public:
   AggStdDevOp(const XformShPtr& prntXform,
-              const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+              const LayoutAttrInfo& inputInfo,
               std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
               const bool is_pop)
       : AggDepOp(prntXform, inputInfo, visitedInputs, false), is_pop_(is_pop) {
@@ -444,7 +442,7 @@ class AggStdDevOp : public AggDepOp {
 
   const XformOp::EvalResult _evaluate(
       const std::string& evaluatorName,
-      ThrustInteropBufferMgr* mappedBuffers,
+      InteropBufferMgr* mappedBuffers,
       const EvaluatedDepOpMap& dependencyResults) override;
 
   const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const override;
@@ -468,7 +466,7 @@ class AggDistinctOp : public AggOp {
  public:
   using Evaluator = thrust::AggDistinctEvaluator;
   AggDistinctOp(const XformShPtr& prntXform,
-                const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+                const LayoutAttrInfo& inputInfo,
                 std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
       : AggOp(prntXform, inputInfo, visitedInputs, true) {
     _validateInputs();
@@ -481,7 +479,7 @@ class AggDistinctOp : public AggOp {
  private:
   void _validateInputs() const final;
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      ThrustInteropBufferMgr* mappedBuffers,
+                                      InteropBufferMgr* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;
 };
 
@@ -494,7 +492,7 @@ struct OpSelector<OpType::DISTINCT> {
 class AggCountDistinctOp : public AggDepOp {
  public:
   AggCountDistinctOp(const XformShPtr& prntXform,
-                     const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+                     const LayoutAttrInfo& inputInfo,
                      std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
       : AggDepOp(prntXform, inputInfo, visitedInputs, false) {
     _validateInputs();
@@ -527,7 +525,7 @@ class AggCountDistinctOp : public AggDepOp {
 
   void _validateInputs() const final;
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      ThrustInteropBufferMgr* mappedBuffers,
+                                      InteropBufferMgr* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;
 
   const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const final;
@@ -546,7 +544,7 @@ class AggDistinctHistogramOp : public AggOp {
   using Evaluator = thrust::AggDistinctHistogramEvaluator;
 
   AggDistinctHistogramOp(const XformShPtr& prntXform,
-                         const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+                         const LayoutAttrInfo& inputInfo,
                          std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
                          const bool approximate = Props::defaultApproximate(),
                          const size_t num_bins = Props::defaultNumBins())
@@ -566,7 +564,7 @@ class AggDistinctHistogramOp : public AggOp {
  private:
   void _validateInputs() const final;
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      ThrustInteropBufferMgr* mappedBuffers,
+                                      InteropBufferMgr* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;
 
   void _serializeProps(std::stringstream& ss) const final { props_.serialize(ss); }
@@ -594,7 +592,7 @@ class AggQuantileOp : public AggDepOp {
 
   AggQuantileOp(
       const XformShPtr& prntXform,
-      const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+      const LayoutAttrInfo& inputInfo,
       std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
       const uint16_t num_quantiles,
       const bool include_extrema = Props::defaultIncludeExtrema(),
@@ -603,13 +601,13 @@ class AggQuantileOp : public AggDepOp {
 
   AggQuantileOp(
       const XformShPtr& prntXform,
-      const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+      const LayoutAttrInfo& inputInfo,
       std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
       const bool approximate = AggDistinctHistogramOp::Props::defaultApproximate(),
       const size_t num_bins = AggDistinctHistogramOp::Props::defaultNumBins());
 
   AggQuantileOp(const XformShPtr& prntXform,
-                const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+                const LayoutAttrInfo& inputInfo,
                 std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
                 const JSONLocation& json_loc);
 
@@ -633,7 +631,7 @@ class AggQuantileOp : public AggDepOp {
 
  private:
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      ThrustInteropBufferMgr* mappedBuffers,
+                                      InteropBufferMgr* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;
 
   const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const final;
@@ -671,7 +669,7 @@ class AggTopBottomKOp : public AggDepOp {
   AggTopBottomKOp(const bool ascending,
                   const uint16_t k,
                   const XformShPtr& prntXform,
-                  const ThrustInteropBufferMgr::LayoutAttrInfo& inputInfo,
+                  const LayoutAttrInfo& inputInfo,
                   std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
       : AggDepOp(prntXform, inputInfo, visitedInputs, true), asc_(ascending), k_(k) {
     _validateInputs();
@@ -694,7 +692,7 @@ class AggTopBottomKOp : public AggDepOp {
 
   void _validateInputs() const final;
   const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      ThrustInteropBufferMgr* mappedBuffers,
+                                      InteropBufferMgr* mappedBuffers,
                                       const EvaluatedDepOpMap& dependencyResults) final;
 
   const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const final;

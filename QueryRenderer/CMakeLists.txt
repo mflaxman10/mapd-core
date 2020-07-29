@@ -171,8 +171,11 @@ list(APPEND QUERY_RENDERER_SOURCES
   Utils/TimeUtils.cpp
   Utils/TypeUtils.cpp
   Utils/NumericUtils.cpp
-  Utils/CudaUtils.cpp
-  Interop/QueryBuffer.cpp)
+  Utils/CudaUtils.cpp)
+
+list(APPEND QUERY_RENDERER_SOURCES
+  Interop/QueryBuffer.cpp
+  Interop/InteropBufferMgr.cpp)
 
 list (APPEND QUERY_RENDERER_SOURCES
   Interface/RenderSession.cpp

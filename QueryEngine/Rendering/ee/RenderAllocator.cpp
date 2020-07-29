@@ -123,7 +123,7 @@ RenderAllocatorMap::RenderAllocatorMap(
   for (int i = 0; i < numDevices; ++i) {
     auto cudaHandle = render_manager_->getCudaHandle(i);
     render_allocator_map_.emplace_back(cudaHandle.handle,
-                                       cudaHandle.mapped_byte_size,
+                                       cudaHandle.num_bytes,
                                        i,
                                        block_size_x,
                                        grid_size_x,

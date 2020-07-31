@@ -1,16 +1,15 @@
-#ifndef QUERYRENDERER_DATA_BASEQUERYDATATABLE_H_
-#define QUERYRENDERER_DATA_BASEQUERYDATATABLE_H_
+#pragma once
 
-#include "../Interface/RenderQueryRunnerInterface.h"
-#include "../Interface/SqlSelectedTableInfo.h"
-#include "../Interop/Types.h"
-#include "../JSONRefObject.h"
-#include "../Types.h"
-#include "../Utils/RapidJSONUtils.h"
-#include "Types.h"
+#include "GfxDriver/Drivers/GL/Resources/Types.h"
+#include "QueryRenderer/Data/Types.h"
+#include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
+#include "QueryRenderer/Interface/SqlSelectedTableInfo.h"
+#include "QueryRenderer/Interop/Types.h"
+#include "QueryRenderer/JSONRefObject.h"
+#include "QueryRenderer/Types.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
+#include "Shared/Rendering/RenderQueryOptions.h"
 
-#include <GfxDriver/Drivers/GL/Resources/Types.h>
-#include <Shared/Rendering/RenderQueryOptions.h>
 #include "rapidjson/document.h"
 #include "rapidjson/pointer.h"
 
@@ -21,37 +20,36 @@ namespace QueryRenderer {
 
 class BaseQueryDataTable {
  public:
-  BaseQueryDataTable(QueryDataTableType type, QueryDataTableBaseType baseType)
-      : _type(type), _baseType(baseType) {}
+  BaseQueryDataTable(QueryDataTableType type, QueryDataTableBaseType base_type)
+      : type_(type), base_type_(base_type) {}
   virtual ~BaseQueryDataTable() {}
 
   virtual bool hasData() const = 0;
-  virtual int numRows(const GpuId& gpuId) = 0;
-  virtual bool hasAttribute(const std::string& attrName) const = 0;
+  virtual int numRows(const GpuId gpu_id) = 0;
+  virtual bool hasAttribute(const std::string& attr_name) const = 0;
   virtual std::set<std::string> getAllAttrNames() const = 0;
-  virtual QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
-                                                        const std::string& attrName) = 0;
+  virtual QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId gpu_id,
+                                                        const std::string& attr_name) = 0;
   virtual std::map<GpuId, QueryLayoutBufferWkPtr> getAttributeDataBuffers(
-      const std::string& attrName) = 0;
-  virtual SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const = 0;
-  virtual QueryDataType getAttributeType(const std::string& attrName) const = 0;
-  virtual ::GfxDriver::BufferAttrType getAttributeGLType(
-      const std::string& attrName) const = 0;
-  virtual ::GfxDriver::BufferLayoutShPtr getAttributeGLDataLayout(
-      const std::string& attrName) = 0;
+      const std::string& attr_name) = 0;
+  virtual SQLTypeInfo getAttributeTypeInfo(const std::string& attr_name) const = 0;
+  virtual QueryDataType getAttributeType(const std::string& attr_name) const = 0;
+  virtual gfx::BufferAttrType getAttributeGLType(const std::string& attr_name) const = 0;
+  virtual gfx::BufferLayoutShPtr getAttributeGLDataLayout(
+      const std::string& attr_name) = 0;
 
-  QueryDataTableType getType() const { return _type; }
-  QueryDataTableBaseType getBaseType() const { return _baseType; }
+  QueryDataTableType getType() const { return type_; }
+  QueryDataTableBaseType getBaseType() const { return base_type_; }
 
   virtual std::set<GpuId> getUsedGpuIds() const = 0;
 
  protected:
-  QueryDataTableType _type;
-  QueryDataTableBaseType _baseType;
+  QueryDataTableType type_;
+  QueryDataTableBaseType base_type_;
 
  private:
-  virtual bool _initGpuResources(const GlobalRenderContext& globalContext) = 0;
-  virtual void _markForDeletion() {}
+  virtual bool initGpuResources(const GlobalRenderContext& global_ctx) = 0;
+  virtual void markForDeletion() {}
 
   friend class QueryRendererContext;
   friend class VegaParser;
@@ -64,7 +62,7 @@ class BaseQueryDataTableJSON : public JSONRefObject {
                          const JSONLocation& json_loc);
   ~BaseQueryDataTableJSON() override {}
 
-  bool updateFromJSONObj(const JSONLocation& json_loc, const bool force = false);
+  bool updateFromJSONObj(const JSONLocation& json_loc, const bool force_update = false);
 
   virtual bool jsonNeedsUpdating() const { return false; }
 
@@ -75,13 +73,13 @@ class BaseQueryDataTableJSON : public JSONRefObject {
         createJSONRefError("Evaluating data table to JSON is not currently supported."));
   }
 
-  virtual void _postJSONUpdate() {}
-  virtual void _postSceneGraphUpdate() {}
+  virtual void postJSONUpdate() {}
+  virtual void postSceneGraphUpdate() {}
 
  private:
-  virtual bool _isInternalCacheUpToDate() { return true; }
-  virtual void _updateFromJSONObj(const JSONLocation& json_loc,
-                                  const bool force = false) = 0;
+  virtual bool isInternalCacheUpToDate() { return true; }
+  virtual void updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                         const bool force_update = false) = 0;
 
   friend class QueryRendererContext;
 };
@@ -89,29 +87,30 @@ class BaseQueryDataTableJSON : public JSONRefObject {
 class BaseQueryDataTableSQL {
  public:
   BaseQueryDataTableSQL()
-      : _allTableInfo(std::make_shared<SQLSelectedTableContainer>()) {}
+      : all_table_info_(std::make_shared<SQLSelectedTableContainer>()) {}
 
   virtual ~BaseQueryDataTableSQL() {}
 
   int32_t getPrimaryTableId() const;
   std::string getPrimaryTableName() const {
-    CHECK(_allTableInfo);
-    return (_allTableInfo->phys_tables.size() ? (*_allTableInfo).phys_tables[0].table_name
-                                              : "");
+    CHECK(all_table_info_);
+    return (all_table_info_->phys_tables.size()
+                ? (*all_table_info_).phys_tables[0].table_name
+                : "");
   }
   const SQLSelectedTableContainer& getAllTableInfoRef() const {
-    CHECK(_allTableInfo);
-    return *_allTableInfo;
+    CHECK(all_table_info_);
+    return *all_table_info_;
   }
-  const std::string& getSqlQueryStr() const { return _sqlQueryStr; }
+  const std::string& getSqlQueryStr() const { return sql_query_str_; }
 
   const RowIdHitTestOffsetData* getRowIdOffsetData() const;
 
  protected:
-  QueryResultCacheItemShPtr _queryCachePtr;
-  std::shared_ptr<SQLSelectedTableContainer> _allTableInfo;
-  std::string _sqlQueryStr;
-  RenderQueryOptions _queryOpts;
+  QueryResultCacheItemShPtr query_cache_;
+  std::shared_ptr<SQLSelectedTableContainer> all_table_info_;
+  std::string sql_query_str_;
+  RenderQueryOptions query_opts_;
 };
 
 class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
@@ -120,60 +119,57 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
   BaseQueryDataTableSQLJSON(QueryRendererContext& ctx,
                             const std::string& name,
                             const JSONLocation& json_loc,
-                            const RenderQuerySpecialtyType renderQueryType);
+                            const RenderQuerySpecialtyType render_query_type);
 
   ~BaseQueryDataTableSQLJSON() override;
 
   virtual QueryDataLayoutShPtr getVboQueryDataLayout() const {
-    return _vboQueryDataLayoutPtr;
+    return vbo_query_data_layout_;
   }
   virtual QueryDataLayoutShPtr getSsboQueryDataLayout() const {
-    return _ssboQueryDataLayoutPtr;
+    return ssbo_query_data_layout_;
   }
-  ::GfxDriver::BufferLayoutShPtr getVboGLBufferLayout() const;
-  ::GfxDriver::BufferLayoutShPtr getSsboGLBufferLayout() const;
-  const ResultSet* getResultRows() const { return _resultRows.get(); }
+  gfx::BufferLayoutShPtr getVboGLBufferLayout() const;
+  gfx::BufferLayoutShPtr getSsboGLBufferLayout() const;
+  const ResultSet* getResultRows() const { return result_rows_.get(); }
 
-  inline bool couldRunInSitu() const { return _query_could_run_in_situ; }
+  inline bool couldRunInSitu() const { return query_could_run_in_situ_; }
 
   inline bool hasLayoutChanged(const QDTLayoutChangedFlags layout_change_type) const {
-    return (_layoutChangedFlags & layout_change_type) != QDTLayoutChangedFlags::kNone;
+    return (layout_changed_flags_ & layout_change_type) != QDTLayoutChangedFlags::kNone;
   }
 
  protected:
-  bool _hasExecutableSql() const;
-  void _addNonInSituResultsToHitTestCache(
+  bool hasExecutableSql() const;
+  void addNonInSituResultsToHitTestCache(
       const std::shared_ptr<ResultSet>& results,
       const std::string& sql_query,
       TargetEntries&& target_meta_info,
       const std::shared_ptr<SQLSelectedTableContainer>& all_table_info,
       const bool could_run_insitu);
-  bool _executeQuery(const JSONLocation* json_loc,
-                     const OptionalStr& sqlQueryOverride = OptionalStr(),
-                     const bool force_noninsitu_render = false);
-  void _updateFromJSONObj(const JSONLocation& json_loc,
-                          const bool force = false) override;
-  void _postSceneGraphUpdate() override;
+  bool executeQuery(const JSONLocation* json_loc,
+                    const OptionalStr& sql_query_override = OptionalStr(),
+                    const bool force_non_in_situ_render = false);
+  void updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                 const bool force_update = false) override;
+  void postSceneGraphUpdate() override;
 
-  QueryDataLayoutShPtr _vboQueryDataLayoutPtr;
-  QueryDataLayoutShPtr _ssboQueryDataLayoutPtr;
-  RenderQuerySpecialtyType _renderQueryType;
+  QueryDataLayoutShPtr vbo_query_data_layout_;
+  QueryDataLayoutShPtr ssbo_query_data_layout_;
+  RenderQuerySpecialtyType render_query_type_;
 
-  std::shared_ptr<ResultSet> _resultRows;
+  std::shared_ptr<ResultSet> result_rows_;
 
-  bool _query_was_in_situ;
-  bool _query_could_run_in_situ;
-  QDTLayoutChangedFlags _layoutChangedFlags;
+  bool query_was_in_situ_;
+  bool query_could_run_in_situ_;
+  QDTLayoutChangedFlags layout_changed_flags_;
 
  private:
-  void _clear();
-  void _clearQueryCache();
-  void _compareLayoutsAndUpdateChangedFlags(
-      const QDTLayoutChangedFlags layout_change_type,
-      const QueryDataLayout* orig_layout,
-      const QueryDataLayout* curr_layout);
+  void clear();
+  void clearQueryCache();
+  void compareLayoutsAndUpdateChangedFlags(const QDTLayoutChangedFlags layout_change_type,
+                                           const QueryDataLayout* orig_layout,
+                                           const QueryDataLayout* curr_layout);
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_DATA_BASEQUERYDATATABLE_H_

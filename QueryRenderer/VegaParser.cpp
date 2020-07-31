@@ -283,7 +283,7 @@ void VegaParser::parseInternal(const std::string& jsonStr) {
             ctx_.data_table_map_.get<QueryRendererContext::DataTableName>();
         for (const auto& itr : unvisited_names) {
           auto data_table = ctx_.getDataTable(itr);
-          data_table->_markForDeletion();
+          data_table->markForDeletion();
           auto data_table_json =
               std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_table);
           CHECK(data_table_json);
@@ -294,7 +294,7 @@ void VegaParser::parseInternal(const std::string& jsonStr) {
       } else {
         for (auto kv : ctx_.data_table_map_) {
           auto data_table = ctx_.getDataTable(kv->getNameRef());
-          data_table->_markForDeletion();
+          data_table->markForDeletion();
           auto data_table_json =
               std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_table);
           CHECK(data_table_json);

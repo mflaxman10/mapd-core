@@ -1,14 +1,13 @@
-#include "BaseQueryDataTable.h"
-#include "QueryRenderer/Data/Types.h"
-#include "Utils.h"
+#include "QueryRenderer/Data/BaseQueryDataTable.h"
 
 #include "QueryRenderer/Cache/ResultCache.h"
+#include "QueryRenderer/Data/Types.h"
+#include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
-
-#include <Shared/StringTransform.h>
+#include "Shared/StringTransform.h"
 
 namespace QueryRenderer {
 
@@ -18,64 +17,58 @@ BaseQueryDataTableJSON::BaseQueryDataTableJSON(QueryRendererContext& ctx,
     : JSONRefObject(ctx, RefType::DATA, name, json_loc.getPathRef()) {}
 
 bool BaseQueryDataTableJSON::updateFromJSONObj(const JSONLocation& json_loc,
-                                               const bool force) {
-  bool cacheUpToDate = true;
-  if (!force && _ctx.isJSONCacheUpToDate(_jsonPath, json_loc) &&
-      (cacheUpToDate = _isInternalCacheUpToDate())) {
+                                               const bool force_update) {
+  bool cache_up_to_date = true;
+  if (!force_update && _ctx.isJSONCacheUpToDate(_jsonPath, json_loc) &&
+      (cache_up_to_date = isInternalCacheUpToDate())) {
     _jsonPath = json_loc.getPathRef();
     return false;
   }
-  _updateFromJSONObj(json_loc, force || !cacheUpToDate);
+  updateFromJSONObjInternal(json_loc, force_update || !cache_up_to_date);
   _jsonPath = json_loc.getPathRef();
 
   return true;
 }
 
 int32_t BaseQueryDataTableSQL::getPrimaryTableId() const {
-  CHECK(_allTableInfo);
-  return (_queryCachePtr ? _queryCachePtr->table_id
-                         : (_allTableInfo->phys_tables.size()
-                                ? _allTableInfo->phys_tables[0].table_id
-                                : QueryResultCache::empty_table_id));
+  CHECK(all_table_info_);
+  return (query_cache_ ? query_cache_->table_id
+                       : (all_table_info_->phys_tables.size()
+                              ? all_table_info_->phys_tables[0].table_id
+                              : QueryResultCache::empty_table_id));
 }
 
 const RowIdHitTestOffsetData* BaseQueryDataTableSQL::getRowIdOffsetData() const {
-  return _queryCachePtr ? _queryCachePtr->row_id_offset_data.get() : nullptr;
+  return query_cache_ ? query_cache_->row_id_offset_data.get() : nullptr;
 }
 
 BaseQueryDataTableSQLJSON::BaseQueryDataTableSQLJSON(
     QueryRendererContext& ctx,
     const std::string& name,
     const JSONLocation& json_loc,
-    const RenderQuerySpecialtyType renderQueryType)
+    const RenderQuerySpecialtyType render_query_type)
     : BaseQueryDataTableJSON(ctx, name, json_loc)
     , BaseQueryDataTableSQL()
-    , _renderQueryType(renderQueryType)
-    , _query_was_in_situ(false)
-    , _layoutChangedFlags(QDTLayoutChangedFlags::kNone) {}
+    , render_query_type_(render_query_type)
+    , query_was_in_situ_(false)
+    , layout_changed_flags_(QDTLayoutChangedFlags::kNone) {}
 
 BaseQueryDataTableSQLJSON::~BaseQueryDataTableSQLJSON() {
-  _clearQueryCache();
+  clearQueryCache();
 }
 
-::GfxDriver::BufferLayoutShPtr BaseQueryDataTableSQLJSON::getVboGLBufferLayout() const {
-  auto qlayout = getVboQueryDataLayout();
-  if (qlayout) {
-    return qlayout->getBufferLayout();
-  }
-  return nullptr;
+gfx::BufferLayoutShPtr BaseQueryDataTableSQLJSON::getVboGLBufferLayout() const {
+  auto layout = getVboQueryDataLayout();
+  return layout ? layout->getBufferLayout() : nullptr;
 }
 
-::GfxDriver::BufferLayoutShPtr BaseQueryDataTableSQLJSON::getSsboGLBufferLayout() const {
-  auto qlayout = getSsboQueryDataLayout();
-  if (qlayout) {
-    return qlayout->getBufferLayout();
-  }
-  return nullptr;
+gfx::BufferLayoutShPtr BaseQueryDataTableSQLJSON::getSsboGLBufferLayout() const {
+  auto layout = getSsboQueryDataLayout();
+  return layout ? layout->getBufferLayout() : nullptr;
 }
 
-void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const JSONLocation& json_loc,
-                                                   const bool force) {
+void BaseQueryDataTableSQLJSON::updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                                          const bool force) {
   const auto sql_loc = json_loc.getMember(JSONSchema_v1::Data::kSqlProp);
   RUNTIME_EX_ASSERT(sql_loc.isValid() && sql_loc.isString(),
                     RapidJSONUtils::createJsonParseError(
@@ -84,13 +77,13 @@ void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const JSONLocation& json_loc,
                             std::string(JSONSchema_v1::Data::kSqlProp) +
                             "\" property and it must be a string"));
 
-  _sqlQueryStr = sql_loc.getString();
+  sql_query_str_ = sql_loc.getString();
 
   // TODO(croot) -- should we validate the sql?
 
   // remove newlines, linefeeds, and tabs not inside quotes (BE-3857)
   bool sql_string_has_consistent_quoting =
-      remove_unquoted_newlines_linefeeds_and_tabs_from_sql_string(_sqlQueryStr);
+      remove_unquoted_newlines_linefeeds_and_tabs_from_sql_string(sql_query_str_);
   if (!sql_string_has_consistent_quoting) {
     LOG(WARNING) << "Render Query SQL string has inconsistent quoting!";
   }
@@ -98,14 +91,14 @@ void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const JSONLocation& json_loc,
   const auto hittest_loc = json_loc.getMember(
       JSONSchema_v1::Data::kEnableHitTestingProp, JSONValueType::kBool, false);
   if (hittest_loc.isValid()) {
-    _queryOpts.inject_rowid = hittest_loc.getBool();
+    query_opts_.inject_rowid = hittest_loc.getBool();
   } else {
-    _queryOpts.inject_rowid = false;
+    query_opts_.inject_rowid = false;
   }
 
   // TODO(croot) - for backwards compatibility, the dbTableName doesn't have to be present
   // but should it be required? Or can we somehow extract it from the sql?
-  _allTableInfo = std::make_shared<SQLSelectedTableContainer>();
+  all_table_info_ = std::make_shared<SQLSelectedTableContainer>();
   const auto db_table_loc = json_loc.getMember(JSONSchema_v1::Data::kDbNameProp);
   if (db_table_loc.isValid()) {
     RUNTIME_EX_ASSERT(db_table_loc.isString(),
@@ -116,7 +109,7 @@ void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const JSONLocation& json_loc,
 
     // TODO(croot): should we throw a deprecation warning? Also, remove support for this
     // very old poly structure
-    _allTableInfo->phys_tables.emplace_back(
+    all_table_info_->phys_tables.emplace_back(
         QueryResultCache::empty_table_id, db_table_loc.getString(), 0);
   }
   // TODO(croot): call the query parse cb to get at all the tables used in the query here?
@@ -124,67 +117,67 @@ void BaseQueryDataTableSQLJSON::_updateFromJSONObj(const JSONLocation& json_loc,
   _jsonPath = json_loc.getPathRef();
 }
 
-void BaseQueryDataTableSQLJSON::_postSceneGraphUpdate() {
-  BaseQueryDataTableJSON::_postSceneGraphUpdate();
-  _layoutChangedFlags = QDTLayoutChangedFlags::kNone;
+void BaseQueryDataTableSQLJSON::postSceneGraphUpdate() {
+  BaseQueryDataTableJSON::postSceneGraphUpdate();
+  layout_changed_flags_ = QDTLayoutChangedFlags::kNone;
 }
 
-bool BaseQueryDataTableSQLJSON::_hasExecutableSql() const {
-  return (_sqlQueryStr.length() && _sqlQueryStr != "select x, y from tweets;");
+bool BaseQueryDataTableSQLJSON::hasExecutableSql() const {
+  return (sql_query_str_.length() && sql_query_str_ != "select x, y from tweets;");
 }
 
-void BaseQueryDataTableSQLJSON::_clearQueryCache() {
-  if (_queryCachePtr) {
+void BaseQueryDataTableSQLJSON::clearQueryCache() {
+  if (query_cache_) {
     _ctx.getGlobalContext().getRenderQueryCacheMap().removeQueryResultsFromCache(
-        _queryCachePtr);
+        query_cache_);
   }
-  _queryCachePtr = nullptr;
+  query_cache_ = nullptr;
 }
 
-void BaseQueryDataTableSQLJSON::_clear() {
-  CHECK(_allTableInfo);
-  _allTableInfo->clear();
-  _clearQueryCache();
-  _resultRows = nullptr;
-  _query_was_in_situ = false;
+void BaseQueryDataTableSQLJSON::clear() {
+  CHECK(all_table_info_);
+  all_table_info_->clear();
+  clearQueryCache();
+  result_rows_ = nullptr;
+  query_was_in_situ_ = false;
 }
 
-void BaseQueryDataTableSQLJSON::_addNonInSituResultsToHitTestCache(
+void BaseQueryDataTableSQLJSON::addNonInSituResultsToHitTestCache(
     const std::shared_ptr<ResultSet>& results,
     const std::string& sql_query,
     TargetEntries&& target_entries,
     const std::shared_ptr<SQLSelectedTableContainer>& all_table_info,
     const bool could_run_insitu) {
-  auto& queryCacheMap = _ctx.getGlobalContext().getRenderQueryCacheMap();
+  auto& query_cache_map = _ctx.getGlobalContext().getRenderQueryCacheMap();
 
   // caches non-insitu results for later hit-testing
-  if (!queryCacheMap.hasQueryCache(sql_query)) {
-    if (_queryCachePtr) {
-      queryCacheMap.removeQueryResultsFromCache(_queryCachePtr);
+  if (!query_cache_map.hasQueryCache(sql_query)) {
+    if (query_cache_) {
+      query_cache_map.removeQueryResultsFromCache(query_cache_);
     }
-    _queryCachePtr = queryCacheMap.addQueryResultToCache(
+    query_cache_ = query_cache_map.addQueryResultToCache(
         sql_query, results, std::move(target_entries), all_table_info, could_run_insitu);
   } else {
-    _queryCachePtr = queryCacheMap.updateQueryResultsInCache(
+    query_cache_ = query_cache_map.updateQueryResultsInCache(
         sql_query, results, std::move(target_entries));
   }
 }
 
-void BaseQueryDataTableSQLJSON::_compareLayoutsAndUpdateChangedFlags(
+void BaseQueryDataTableSQLJSON::compareLayoutsAndUpdateChangedFlags(
     QDTLayoutChangedFlags layout_change_type,
     const QueryDataLayout* orig_layout,
     const QueryDataLayout* curr_layout) {
   if (orig_layout != curr_layout &&
       (!orig_layout || !curr_layout || *orig_layout != *curr_layout)) {
-    _layoutChangedFlags |= layout_change_type;
+    layout_changed_flags_ |= layout_change_type;
   } else {
-    _layoutChangedFlags &= ~layout_change_type;
+    layout_changed_flags_ &= ~layout_change_type;
   }
 }
 
-bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
-                                              const OptionalStr& sqlQueryOverride,
-                                              const bool force_noninsitu_render) {
+bool BaseQueryDataTableSQLJSON::executeQuery(const JSONLocation* json_loc,
+                                             const OptionalStr& sql_query_override,
+                                             const bool force_non_in_situ_render) {
   // now execute the query
   // TODO(croot): should this be a lazy load? The only time executing here could
   // be wasteful to do here is if this data is not referenced at all when
@@ -193,70 +186,71 @@ bool BaseQueryDataTableSQLJSON::_executeQuery(const JSONLocation* json_loc,
 
   // NOTE: "select x, y from tweets;" was a placeholder sql in the vega
   // Need to check for that for backwards compatibility.
-  if (_hasExecutableSql()) {
+  if (hasExecutableSql()) {
     auto render_query_runner = _ctx.getRenderQueryRunner();
     if (render_query_runner) {
-      const std::string& sqlQueryToUse(sqlQueryOverride ? *sqlQueryOverride
-                                                        : _sqlQueryStr);
-      auto renderTimerPtr = _ctx.getRenderTimer();
+      const std::string& sql_query_to_use{sql_query_override ? *sql_query_override
+                                                             : sql_query_str_};
+      auto render_timer = _ctx.getRenderTimer();
       JSONLocation loc = (json_loc ? *json_loc : _ctx.getJSONObj(_jsonPath));
       CHECK(loc.isValid());
       auto render_execute_info =
-          render_query_runner->executeQuery(*renderTimerPtr,
-                                            sqlQueryToUse,
+          render_query_runner->executeQuery(*render_timer,
+                                            sql_query_to_use,
                                             &loc,
-                                            _queryOpts,
-                                            _renderQueryType,
-                                            force_noninsitu_render);
+                                            query_opts_,
+                                            render_query_type_,
+                                            force_non_in_situ_render);
 
       // capture whether the render was in-situ
-      _query_was_in_situ = render_execute_info.in_situ_data;
-      _query_could_run_in_situ = render_execute_info.could_run_insitu;
+      query_was_in_situ_ = render_execute_info.in_situ_data;
+      query_could_run_in_situ_ = render_execute_info.could_run_insitu;
 
-      auto origVboLayout = _vboQueryDataLayoutPtr;
-      auto origSsboLayout = _ssboQueryDataLayoutPtr;
+      auto orig_vbo_layout = vbo_query_data_layout_;
+      auto orig_ssbo_layout = ssbo_query_data_layout_;
 
-      _vboQueryDataLayoutPtr = render_execute_info.vbo_data_layout;
-      _ssboQueryDataLayoutPtr = render_execute_info.ssbo_data_layout;
+      vbo_query_data_layout_ = render_execute_info.vbo_data_layout;
+      ssbo_query_data_layout_ = render_execute_info.ssbo_data_layout;
 
-      _compareLayoutsAndUpdateChangedFlags(QDTLayoutChangedFlags::kVboContents,
-                                           origVboLayout.get(),
-                                           _vboQueryDataLayoutPtr.get());
+      compareLayoutsAndUpdateChangedFlags(QDTLayoutChangedFlags::kVboContents,
+                                          orig_vbo_layout.get(),
+                                          vbo_query_data_layout_.get());
 
-      _compareLayoutsAndUpdateChangedFlags(QDTLayoutChangedFlags::kSsboContents,
-                                           origSsboLayout.get(),
-                                           _ssboQueryDataLayoutPtr.get());
+      compareLayoutsAndUpdateChangedFlags(QDTLayoutChangedFlags::kSsboContents,
+                                          orig_ssbo_layout.get(),
+                                          ssbo_query_data_layout_.get());
 
       CHECK(render_execute_info.result_rows);
       auto& table_info = render_execute_info.referenced_tables;
       CHECK(table_info.phys_tables.size() > 0);
-      CHECK(_allTableInfo);
+      CHECK(all_table_info_);
       LOG_IF(WARNING,
-             !_allTableInfo->phys_tables.empty() &&
-                 _allTableInfo->phys_tables[0].table_name !=
+             !all_table_info_->phys_tables.empty() &&
+                 all_table_info_->phys_tables[0].table_name !=
                      table_info.phys_tables[0].table_name)
           << "The primary table to render \"" << table_info.phys_tables[0].table_name
           << "\" does not match the dbTableName json attribute: "
-          << _allTableInfo->phys_tables[0].table_name
+          << all_table_info_->phys_tables[0].table_name
           << ". Using the table referenced in the query.";
-      _allTableInfo = std::make_shared<SQLSelectedTableContainer>(std::move(table_info));
+      all_table_info_ =
+          std::make_shared<SQLSelectedTableContainer>(std::move(table_info));
 
-      _resultRows = render_execute_info.result_rows;
+      result_rows_ = render_execute_info.result_rows;
 
       // always adding query execution info to hit-test cache as the target_entries may
       // be used when resolving a positive hit-test
-      _addNonInSituResultsToHitTestCache(
-          _resultRows,
-          sqlQueryToUse,
+      addNonInSituResultsToHitTestCache(
+          result_rows_,
+          sql_query_to_use,
           std::move(render_execute_info.target_entries),
-          _allTableInfo,
+          all_table_info_,
           render_execute_info.in_situ_data || render_execute_info.could_run_insitu);
 
       return true;
     }
   } else {
-    _vboQueryDataLayoutPtr.reset();
-    _ssboQueryDataLayoutPtr.reset();
+    vbo_query_data_layout_.reset();
+    ssbo_query_data_layout_.reset();
   }
 
   return false;

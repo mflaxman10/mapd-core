@@ -6,6 +6,7 @@
 
 #include <rapidjson/document.h>
 #include <rapidjson/pointer.h>
+
 #include <boost/lexical_cast.hpp>
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/member.hpp>
@@ -34,20 +35,20 @@ class BaseQueryDataTableVBO : public BaseQueryDataTable {
    public:
     QueryVertexBufferShPtr vbo;
 
-    explicit PerGpuData(RootPerGpuData& rootData, QueryVertexBufferShPtr vbo = nullptr)
-        : BasePerGpuData(rootData), vbo(vbo) {}
+    explicit PerGpuData(RootPerGpuData& root_data, QueryVertexBufferShPtr vbo = nullptr)
+        : BasePerGpuData(root_data), vbo(vbo) {}
 
     ~PerGpuData() override {
       // TODO(scb) explcit resource destruction
-      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
+      gfx::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
     }
   };
   using PerGpuDataMap = std::map<GpuId, PerGpuData>;
 
-  mutable PerGpuDataMap _perGpuData;
+  mutable PerGpuDataMap per_gpu_data_;
 
-  void _initGpuResourcesFromBuffers(const GlobalRenderContext& globalContext,
-                                    const QueryDataLayoutShPtr& layoutPtr = nullptr);
+  void initGpuResourcesFromBuffers(const GlobalRenderContext& global_ctx,
+                                   const QueryDataLayoutShPtr& layout = nullptr);
 
  private:
   friend class QueryRendererContext;
@@ -62,47 +63,47 @@ class SqlQueryDataTableJSON : public BaseQueryDataTableVBO,
   ~SqlQueryDataTableJSON() override {}
 
   bool hasData() const final;
-  bool hasAttribute(const std::string& attrName) const final;
+  bool hasAttribute(const std::string& attr_name) const final;
   std::set<std::string> getAllAttrNames() const final;
-  QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
-                                                const std::string& attrName) final;
+  QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId gpu_id,
+                                                const std::string& attr_name) final;
   std::map<GpuId, QueryLayoutBufferWkPtr> getAttributeDataBuffers(
-      const std::string& attrName) final;
-  SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
-  QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::GfxDriver::BufferAttrType getAttributeGLType(const std::string& attrName) const final;
-  ::GfxDriver::BufferLayoutShPtr getAttributeGLDataLayout(
-      const std::string& attrName) final;
+      const std::string& attr_name) final;
+  SQLTypeInfo getAttributeTypeInfo(const std::string& attr_name) const final;
+  QueryDataType getAttributeType(const std::string& attr_name) const final;
+  gfx::BufferAttrType getAttributeGLType(const std::string& attr_name) const final;
+  gfx::BufferLayoutShPtr getAttributeGLDataLayout(const std::string& attr_name) final;
 
-  int numRows(const GpuId& gpuId) final;
+  int numRows(const GpuId gpu_id) final;
 
   QueryDataLayoutShPtr getVboQueryDataLayout() const final;
 
  private:
-  bool _justInitialized;
-  std::map<GpuId, size_t> _currBufOffsetBytes;
+  bool just_initialized_;
+  std::map<GpuId, size_t> curr_buf_offset_bytes_;
 
-  bool _isInternalCacheUpToDate() final;
-  void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;
-  bool _runQueryAndInitResources(const GlobalRenderContext& globalContext,
-                                 const bool isInitializing,
-                                 const JSONLocation* json_loc = nullptr);
-  bool _initGpuResources(const GlobalRenderContext& globalContext) final;
+  bool isInternalCacheUpToDate() final;
+  void updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                 const bool force_update = false) final;
+  bool runQueryAndInitResources(const GlobalRenderContext& global_ctx,
+                                const bool is_initializing,
+                                const JSONLocation* json_loc = nullptr);
+  bool initGpuResources(const GlobalRenderContext& global_ctx) final;
 };
 
 struct TypelessColumnData {
   void* data;
-  size_t numItems;
-  size_t numBytesPerItem;
+  size_t num_items;
+  size_t num_bytes_per_item;
 };
 
 class DataColumn {
  public:
   enum class InitType { ROW_MAJOR = 0, COLUMN_MAJOR };
 
-  std::string columnName;
+  std::string column_name;
 
-  explicit DataColumn(const std::string& name) : columnName(name) {}
+  explicit DataColumn(const std::string& name) : column_name(name) {}
   virtual ~DataColumn() {}
 
   virtual int size() = 0;
@@ -122,57 +123,57 @@ template <typename T>
 class TDataColumn : public DataColumn {
  public:
   TDataColumn(const std::string& name, int size = 0)
-      : DataColumn(name), _columnDataPtr(new std::vector<T>(size)) {}
-  TDataColumn(const std::string& name, const JSONLocation& json_loc, InitType initType)
-      : DataColumn(name), _columnDataPtr(new std::vector<T>()) {
-    if (initType == DataColumn::InitType::ROW_MAJOR) {
-      _initFromRowMajorJSONObj(json_loc);
+      : DataColumn(name), column_data_(new std::vector<T>(size)) {}
+  TDataColumn(const std::string& name, const JSONLocation& json_loc, InitType init_type)
+      : DataColumn(name), column_data_(new std::vector<T>()) {
+    if (init_type == DataColumn::InitType::ROW_MAJOR) {
+      initFromRowMajorJSONObj(json_loc);
     } else {
-      _initFromColMajorJSONObj(json_loc);
+      initFromColMajorJSONObj(json_loc);
     }
   }
   ~TDataColumn() override {}
 
-  T& operator[](unsigned int i) { return (*_columnDataPtr)[i]; }
+  T& operator[](unsigned int i) { return (*column_data_)[i]; }
 
   void push_back(const std::string& val) override {
     // TODO(croot): this would throw a boost::bad_lexical_cast error
     // if the conversion can't be done.. I may need to throw
     // a MapD-compliant exception
-    _columnDataPtr->push_back(boost::lexical_cast<T>(val));
+    column_data_->push_back(boost::lexical_cast<T>(val));
   }
 
   QueryDataType getColumnType() override {
     return TypeToQueryDataTypeSelector<T>::getQueryDataType();
   }
 
-  std::shared_ptr<std::vector<T>> getColumnData() { return _columnDataPtr; }
+  std::shared_ptr<std::vector<T>> getColumnData() { return column_data_; }
   TypelessColumnData getTypelessColumnData() override {
     return TypelessColumnData(
-        {static_cast<void*>(&(*_columnDataPtr)[0]), _columnDataPtr->size(), sizeof(T)});
+        {static_cast<void*>(&(*column_data_)[0]), column_data_->size(), sizeof(T)});
   };
 
   std::pair<T, T> getExtrema() {
-    auto result = std::minmax_element(_columnDataPtr->begin(), _columnDataPtr->end());
+    auto result = std::minmax_element(column_data_->begin(), column_data_->end());
 
     RUNTIME_EX_ASSERT(
-        result.first != _columnDataPtr->end() && result.second != _columnDataPtr->end(),
+        result.first != column_data_->end() && result.second != column_data_->end(),
         std::string(*this) + " getExtrema(): cannot find the extrema of the column.");
 
     return std::make_pair(*result.first, *result.second);
   }
 
-  int size() override { return _columnDataPtr->size(); }
+  int size() override { return column_data_->size(); }
 
   operator std::string() const {
     return "TDataColumn<" + std::string(typeid(T).name()) +
-           ">(column name: " + columnName + ")";
+           ">(column name: " + column_name + ")";
   }
 
  private:
-  std::shared_ptr<std::vector<T>> _columnDataPtr;
+  std::shared_ptr<std::vector<T>> column_data_;
 
-  void _initFromRowMajorJSONObj(const JSONLocation& json_loc) {
+  void initFromRowMajorJSONObj(const JSONLocation& json_loc) {
     RUNTIME_EX_ASSERT(json_loc.isArray(),
                       RapidJSONUtils::createJsonParseError(
                           json_loc, "Row-major data object is not an array."));
@@ -185,62 +186,58 @@ class TDataColumn : public DataColumn {
               array_item_loc,
               "Item " + std::to_string(i) +
                   "in data array must be an object for row-major-defined data."));
-      const auto column_loc = array_item_loc.getMember(columnName);
+      const auto column_loc = array_item_loc.getMember(column_name);
       RUNTIME_EX_ASSERT(column_loc.isValid(),
                         RapidJSONUtils::createJsonParseError(
                             array_item_loc,
-                            "column \"" + columnName +
+                            "column \"" + column_name +
                                 "\" does not exist in row-major-defined data item " +
                                 std::to_string(i)));
 
-      _columnDataPtr->push_back(RapidJSONUtils::getNumValFromJSONObj<T>(column_loc));
+      column_data_->push_back(RapidJSONUtils::getNumValFromJSONObj<T>(column_loc));
     }
   }
 
-  void _initFromColMajorJSONObj(const JSONLocation& json_loc) {
+  void initFromColMajorJSONObj(const JSONLocation& json_loc) {
     THROW_RUNTIME_EX("Column-major data is not yet supported.");
   }
 };
 
 template <>
-void TDataColumn<::GfxDriver::ColorRGBA>::push_back(const std::string& val);
+void TDataColumn<gfx::ColorRGBA>::push_back(const std::string& val);
 
 template <>
-void TDataColumn<::GfxDriver::ColorRGBA>::_initFromRowMajorJSONObj(
-    const JSONLocation& json_loc);
+void TDataColumn<gfx::ColorRGBA>::initFromRowMajorJSONObj(const JSONLocation& json_loc);
 
 template <>
-void TDataColumn<::GfxDriver::ColorHSL>::push_back(const std::string& val);
+void TDataColumn<gfx::ColorHSL>::push_back(const std::string& val);
 
 template <>
-void TDataColumn<::GfxDriver::ColorHSL>::_initFromRowMajorJSONObj(
-    const JSONLocation& json_loc);
+void TDataColumn<gfx::ColorHSL>::initFromRowMajorJSONObj(const JSONLocation& json_loc);
 
 template <>
-void TDataColumn<::GfxDriver::ColorLAB>::push_back(const std::string& val);
+void TDataColumn<gfx::ColorLAB>::push_back(const std::string& val);
 
 template <>
-void TDataColumn<::GfxDriver::ColorLAB>::_initFromRowMajorJSONObj(
-    const JSONLocation& json_loc);
+void TDataColumn<gfx::ColorLAB>::initFromRowMajorJSONObj(const JSONLocation& json_loc);
 
 template <>
-void TDataColumn<::GfxDriver::ColorHCL>::push_back(const std::string& val);
+void TDataColumn<gfx::ColorHCL>::push_back(const std::string& val);
 
 template <>
-void TDataColumn<::GfxDriver::ColorHCL>::_initFromRowMajorJSONObj(
-    const JSONLocation& json_loc);
+void TDataColumn<gfx::ColorHCL>::initFromRowMajorJSONObj(const JSONLocation& json_loc);
 
 class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
  public:
   enum class VboType { SEQUENTIAL = 0, INTERLEAVED, INDIVIDUAL };
-  static const std::string defaultIdColumnName;
+  static const std::string kDefaultIdColumnName;
 
-  static DataColumnUqPtr createDataColumnFromRowMajorObj(const std::string& columnName,
+  static DataColumnUqPtr createDataColumnFromRowMajorObj(const std::string& column_name,
                                                          const JSONLocation& row_item_loc,
                                                          const JSONLocation& array_loc);
 
   static DataColumnUqPtr createColorDataColumnFromRowMajorObj(
-      const std::string& columnName,
+      const std::string& column_name,
       const JSONLocation& row_item_loc,
       const JSONLocation& array_loc);
 
@@ -248,37 +245,36 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
             const std::string& name,
             const JSONLocation& json_loc,
             QueryDataTableType type,
-            bool buildIdColumn = false,
-            VboType vboType = VboType::SEQUENTIAL);
+            bool build_id_column = false,
+            VboType vbo_type = VboType::SEQUENTIAL);
   ~DataTable() override {}
 
   template <typename C1, typename C2>
   std::pair<C1, C2> getExtrema(const std::string& column);
 
   bool hasData() const final;
-  bool hasAttribute(const std::string& attrName) const final {
-    const auto& nameLookup = _columns.get<DataColumn::ColumnName>();
-    return (nameLookup.find(attrName) != nameLookup.end());
+  bool hasAttribute(const std::string& attr_name) const final {
+    auto const& name_lookup = columns_.get<DataColumn::ColumnName>();
+    return (name_lookup.find(attr_name) != name_lookup.end());
   }
 
   std::set<std::string> getAllAttrNames() const final;
-  SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
-  QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::GfxDriver::BufferAttrType getAttributeGLType(const std::string& attrName) const final;
-  ::GfxDriver::BufferLayoutShPtr getAttributeGLDataLayout(
-      const std::string& attrName) final;
-  DataColumnShPtr getColumn(const std::string& columnName);
+  SQLTypeInfo getAttributeTypeInfo(const std::string& attr_name) const final;
+  QueryDataType getAttributeType(const std::string& attr_name) const final;
+  gfx::BufferAttrType getAttributeGLType(const std::string& attr_name) const final;
+  gfx::BufferLayoutShPtr getAttributeGLDataLayout(const std::string& attr_name) final;
+  DataColumnShPtr getColumn(const std::string& column_name);
 
-  QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
-                                                const std::string& attrName) final;
+  QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId gpu_id,
+                                                const std::string& attr_name) final;
   std::map<GpuId, QueryLayoutBufferWkPtr> getAttributeDataBuffers(
-      const std::string& attrName) final;
+      const std::string& attr_name) final;
 
-  int numRows(const GpuId& gpuId) final { return _numRows; }
+  int numRows(const GpuId gpu_id) final { return num_rows_; }
 
  private:
-  VboType _vboType;
-  int _numRows;
+  VboType vbo_type_;
+  int num_rows_;
 
   using ColumnMap = boost::multi_index_container<
       DataColumnShPtr,
@@ -289,23 +285,24 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
           boost::multi_index::hashed_unique<
               boost::multi_index::tag<DataColumn::ColumnName>,
               boost::multi_index::
-                  member<DataColumn, std::string, &DataColumn::columnName>>>>;
+                  member<DataColumn, std::string, &DataColumn::column_name>>>>;
 
   using ColumnMap_by_name = ColumnMap::index<DataColumn::ColumnName>::type;
 
-  ColumnMap _columns;
+  ColumnMap columns_;
 
-  void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;
-  void _buildColumnsFromJSONObj(const JSONLocation& json_loc, bool buildIdColumn);
-  void _populateColumnsFromJSONObj(const JSONLocation& json_loc);
-  void _readDataFromFile(const std::string& filename);
-  void _readFromCsvFile(const std::string& filename);
+  void updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                 const bool force_update = false) final;
+  void buildColumnsFromJSONObj(const JSONLocation& json_loc, bool build_id_column);
+  void populateColumnsFromJSONObj(const JSONLocation& json_loc);
+  void readDataFromFile(const std::string& file_name);
+  void readFromCsvFile(const std::string& file_name);
 
-  void _initBuffers(BaseQueryDataTableVBO::PerGpuData& perGpuData) const;
-  std::pair<::GfxDriver::BufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>>
-  _createVBOData() const;
+  void initBuffers(BaseQueryDataTableVBO::PerGpuData& per_gpu_data) const;
+  std::pair<gfx::BufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>>
+  createVBOData() const;
 
-  bool _initGpuResources(const GlobalRenderContext& globalContext) final;
+  bool initGpuResources(const GlobalRenderContext& global_ctx) final;
 };
 
 using DataTableUqPtr = std::unique_ptr<DataTable>;

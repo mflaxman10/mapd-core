@@ -38,7 +38,7 @@ class AggXform : public BaseXform {
   ~AggXform() override {}
 
   bool hasData() const final { return true; }
-  int numRows(const GpuId& gpuId) final { return 1; }
+  int numRows(const GpuId gpuId) final { return 1; }
 
   XformType getXformType() const final { return XformType::AGGREGATE; }
   bool hasOutput(const std::string& output) const final;

@@ -23,34 +23,35 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::BufferAttrType;
-using ::GfxDriver::BufferLayoutShPtr;
-using ::GfxDriver::BufferType;
-using ::GfxDriver::ColorRGBA;
-using ::GfxDriver::IndirectDrawIndexData;
-using ::GfxDriver::IndirectDrawVertexData;
-using ::GfxDriver::InterleavedBufferLayout;
-using ::GfxDriver::SequentialBufferLayout;
-using ::GfxDriver::ShaderBlockLayout;
-using ::GfxDriver::ShaderBlockLayoutShPtr;
-using ::GfxDriver::ShaderBlockLayoutType;
+using gfx::BufferAttrType;
+using gfx::BufferLayoutShPtr;
+using gfx::BufferType;
+using gfx::ColorRGBA;
+using gfx::IndirectDrawIndexData;
+using gfx::IndirectDrawVertexData;
+using gfx::InterleavedBufferLayout;
+using gfx::SequentialBufferLayout;
+using gfx::ShaderBlockLayout;
+using gfx::ShaderBlockLayoutShPtr;
+using gfx::ShaderBlockLayoutType;
 
 namespace {
-std::string build_poly_render_query(const std::string& polyTableName,
-                                    const std::string& factsTableName,
-                                    const std::string& filterExpr,
-                                    const std::string& aggExpr,
-                                    const std::string& factsKey,
-                                    const std::string& polysKey) {
-  return "SELECT " + polyTableName + ".rowid, " + aggExpr + " FROM " + factsTableName +
-         ", " + polyTableName + " WHERE " + filterExpr +
-         (filterExpr.empty() ? "" : " AND ") + factsTableName + "." + factsKey + " = " +
-         polyTableName + "." + polysKey + " GROUP BY " + polyTableName + ".rowid;";
+std::string build_poly_render_query(const std::string& poly_table_name,
+                                    const std::string& facts_table_name,
+                                    const std::string& filter_expr,
+                                    const std::string& agg_expr,
+                                    const std::string& facts_key,
+                                    const std::string& polys_key) {
+  return "SELECT " + poly_table_name + ".rowid, " + agg_expr + " FROM " +
+         facts_table_name + ", " + poly_table_name + " WHERE " + filter_expr +
+         (filter_expr.empty() ? "" : " AND ") + facts_table_name + "." + facts_key +
+         " = " + poly_table_name + "." + polys_key + " GROUP BY " + poly_table_name +
+         ".rowid;";
 }
 
 std::string transform_to_poly_render_query(const std::string& query_str,
-                                           const std::string& polyTableName,
-                                           const std::string& polysKey) {
+                                           const std::string& poly_table_name,
+                                           const std::string& polys_key) {
   auto result = query_str;
   {
     boost::regex aliased_group_expr{R"(\s+([^\s]+)\s+as\s+([^(\s|,)]+))",
@@ -74,10 +75,10 @@ std::string transform_to_poly_render_query(const std::string& query_str,
     boost::smatch what;
     CHECK(boost::regex_search(result, what, group_expr));
     groupby_expr = what[1];
-    boost::ireplace_all(result, std::string(what[1]), polyTableName + ".rowid");
+    boost::ireplace_all(result, std::string(what[1]), poly_table_name + ".rowid");
   }
   CHECK(!groupby_expr.empty());
-  const auto join_filter = groupby_expr + " = " + polyTableName + "." + polysKey;
+  const auto join_filter = groupby_expr + " = " + poly_table_name + "." + polys_key;
   {
     boost::regex where_expr(R"(\s+where\s+(.*)\s+group\s+by)",
                             boost::regex::extended | boost::regex::icase);
@@ -92,12 +93,12 @@ std::string transform_to_poly_render_query(const std::string& query_str,
       CHECK(boost::regex_search(result, what_from, from_expr));
       result.replace(what_from.position(),
                      what_from.length(),
-                     " FROM " + std::string(what_from[1]) + ", " + polyTableName + " ");
+                     " FROM " + std::string(what_from[1]) + ", " + poly_table_name + " ");
     } else {
       CHECK(boost::regex_search(result, what_from, from_expr));
       result.replace(what_from.position(),
                      what_from.length(),
-                     " FROM " + std::string(what_from[1]) + ", " + polyTableName +
+                     " FROM " + std::string(what_from[1]) + ", " + poly_table_name +
                          " WHERE " + join_filter + " ");
     }
   }
@@ -302,160 +303,123 @@ std::pair<OptionalStr, bool> inject_poly_columns_for_render(
 }
 }  // namespace
 
-std::string BaseQueryPolyDataTable::xcoordName = "x";
-std::string BaseQueryPolyDataTable::ycoordName = "y";
+std::string BaseQueryPolyDataTable::x_coord_name = "x";
+std::string BaseQueryPolyDataTable::y_coord_name = "y";
+
+BaseQueryPolyDataTable::PerGpuData& BaseQueryPolyDataTable::getPerGpuData(
+    const GpuId gpu_id) {
+  auto itr = per_gpu_data_.find(gpu_id);
+  RUNTIME_EX_ASSERT(
+      itr != per_gpu_data_.end(),
+      "Cannot find gpu id: " + std::to_string(gpu_id) +
+          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
+  return itr->second;
+}
+
+const BaseQueryPolyDataTable::PerGpuData& BaseQueryPolyDataTable::getPerGpuData(
+    const GpuId gpu_id) const {
+  auto itr = per_gpu_data_.find(gpu_id);
+  RUNTIME_EX_ASSERT(
+      itr != per_gpu_data_.end(),
+      "Cannot find gpu id: " + std::to_string(gpu_id) +
+          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
+  return itr->second;
+}
 
 GfxDriver::VertexBuffer* BaseQueryPolyDataTable::getVertexBuffer(
-    const GpuId& gpuId) const {
-  auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(
-      itr != _perGpuData.end(),
-      "Cannot find gpu id: " + std::to_string(gpuId) +
-          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
-
-  return (itr->second.vbo ? itr->second.vbo->getVertexBufferPtr() : nullptr);
+    const GpuId gpu_id) const {
+  auto const& gpu_data = getPerGpuData(gpu_id);
+  return (gpu_data.vbo ? gpu_data.vbo->getVertexBufferPtr() : nullptr);
 }
 
 GfxDriver::ShaderStorageBuffer* BaseQueryPolyDataTable::getShaderStorageBuffer(
-    const GpuId& gpuId) const {
-  auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(
-      itr != _perGpuData.end(),
-      "Cannot find gpu id: " + std::to_string(gpuId) +
-          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
-
-  return (itr->second.ssbo ? itr->second.ssbo->getShaderStorageBufferPtr() : nullptr);
+    const GpuId gpu_id) const {
+  auto const& gpu_data = getPerGpuData(gpu_id);
+  return (gpu_data.ssbo ? gpu_data.ssbo->getShaderStorageBufferPtr() : nullptr);
 }
 
 GfxDriver::IndirectDrawVertexBuffer*
-BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_lines(const GpuId& gpuId) const {
-  auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(
-      itr != _perGpuData.end(),
-      "Cannot find gpu id: " + std::to_string(gpuId) +
-          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
-
-  return (itr->second.ivbo_lines ? itr->second.ivbo_lines->getIndirectVboPtr() : nullptr);
+BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_lines(const GpuId gpu_id) const {
+  auto const& gpu_data = getPerGpuData(gpu_id);
+  return (gpu_data.ivbo_lines ? gpu_data.ivbo_lines->getIndirectVboPtr() : nullptr);
 }
 
 GfxDriver::IndirectDrawVertexBuffer*
-BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_polys(const GpuId& gpuId) const {
-  auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(
-      itr != _perGpuData.end(),
-      "Cannot find gpu id: " + std::to_string(gpuId) +
-          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
-
-  return (itr->second.ivbo_polys ? itr->second.ivbo_polys->getIndirectVboPtr() : nullptr);
+BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_polys(const GpuId gpu_id) const {
+  auto const& gpu_data = getPerGpuData(gpu_id);
+  return (gpu_data.ivbo_polys ? gpu_data.ivbo_polys->getIndirectVboPtr() : nullptr);
 }
 
 GfxDriver::IndirectDrawVertexBuffer*
-BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_bounds(const GpuId& gpuId) const {
-  auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(
-      itr != _perGpuData.end(),
-      "Cannot find gpu id: " + std::to_string(gpuId) +
-          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
-
-  return (itr->second.ivbo_bounds ? itr->second.ivbo_bounds->getIndirectVboPtr()
-                                  : nullptr);
+BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_bounds(const GpuId gpu_id) const {
+  auto const& gpu_data = getPerGpuData(gpu_id);
+  return (gpu_data.ivbo_bounds ? gpu_data.ivbo_bounds->getIndirectVboPtr() : nullptr);
 }
 
 void BaseQueryPolyDataTable::setRowsAndPolysPerRenderGroup(
-    const GpuId& gpuId,
+    const GpuId gpu_id,
     RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup) {
-  auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(
-      itr != _perGpuData.end(),
-      "Cannot find gpu id: " + std::to_string(gpuId) +
-          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
-  itr->second.rows_and_polys_per_render_group = std::move(rowsAndPolysPerRenderGroup);
+  auto& gpu_data = getPerGpuData(gpu_id);
+  gpu_data.rows_and_polys_per_render_group = std::move(rowsAndPolysPerRenderGroup);
 }
 
 const RowsAndPolysPerRenderGroup& BaseQueryPolyDataTable::getRowsAndPolysPerRenderGroup(
-    const GpuId& gpuId) const {
-  auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(
-      itr != _perGpuData.end(),
-      "Cannot find gpu id: " + std::to_string(gpuId) +
-          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
-  return *itr->second.rows_and_polys_per_render_group;
+    const GpuId gpu_id) const {
+  auto const& gpu_data = getPerGpuData(gpu_id);
+  return *gpu_data.rows_and_polys_per_render_group;
 }
 
 std::set<GpuId> BaseQueryPolyDataTable::getUsedGpuIds() const {
   std::set<GpuId> rtn;
-
-  for (auto& itr : _perGpuData) {
+  for (auto& itr : per_gpu_data_) {
     rtn.insert(itr.first);
   }
-
   return rtn;
 }
 
 PolyTableByteData BaseQueryPolyDataTable::getPolyBufferByteData(
-    const GpuId& gpuId) const {
-  auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(
-      itr != _perGpuData.end(),
-      "Cannot find gpu id: " + std::to_string(gpuId) +
-          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
-
+    const GpuId gpu_id) const {
+  auto const& gpu_data = getPerGpuData(gpu_id);
   return {
-      (itr->second.vbo ? static_cast<int>(itr->second.vbo->getNumBytes()) : 0),
-      (itr->second.ivbo_lines ? static_cast<int>(itr->second.ivbo_lines->getNumBytes())
-                              : 0),
-      (itr->second.ivbo_polys ? static_cast<int>(itr->second.ivbo_polys->getNumBytes())
-                              : 0),
-      (itr->second.ivbo_bounds ? static_cast<int>(itr->second.ivbo_bounds->getNumBytes())
-                               : 0),
-      (itr->second.ssbo ? static_cast<int>(itr->second.ssbo->getNumBytes()) : 0),
+      (gpu_data.vbo ? static_cast<int>(gpu_data.vbo->getNumBytes()) : 0),
+      (gpu_data.ivbo_lines ? static_cast<int>(gpu_data.ivbo_lines->getNumBytes()) : 0),
+      (gpu_data.ivbo_polys ? static_cast<int>(gpu_data.ivbo_polys->getNumBytes()) : 0),
+      (gpu_data.ivbo_bounds ? static_cast<int>(gpu_data.ivbo_bounds->getNumBytes()) : 0),
+      (gpu_data.ssbo ? static_cast<int>(gpu_data.ssbo->getNumBytes()) : 0),
   };
 }
 
-PolyTableDataInfo BaseQueryPolyDataTable::getPolyBufferData(const GpuId& gpuId) const {
-  auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(
-      itr != _perGpuData.end(),
-      "Cannot find gpu id: " + std::to_string(gpuId) +
-          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
-
-  PolyTableDataInfo bufferData;
-
-  bufferData.num_vertices = (itr->second.vbo ? itr->second.vbo->numVertices() : 0);
-  bufferData.num_lines =
-      (itr->second.ivbo_lines ? itr->second.ivbo_lines->numItems() : 0);
-  bufferData.num_polys =
-      (itr->second.ivbo_polys ? itr->second.ivbo_polys->numItems() : 0);
-  bufferData.num_bounds =
-      (itr->second.ivbo_bounds ? itr->second.ivbo_bounds->numItems() : 0);
-  bufferData.num_ssbo_bytes =
-      (itr->second.ssbo ? itr->second.ssbo->getNumUsedBytes() : 0);
-
-  return bufferData;
+PolyTableDataInfo BaseQueryPolyDataTable::getPolyBufferData(const GpuId gpu_id) const {
+  auto const& gpu_data = getPerGpuData(gpu_id);
+  PolyTableDataInfo buffer_data;
+  buffer_data.num_vertices = (gpu_data.vbo ? gpu_data.vbo->numVertices() : 0);
+  buffer_data.num_lines = (gpu_data.ivbo_lines ? gpu_data.ivbo_lines->numItems() : 0);
+  buffer_data.num_polys = (gpu_data.ivbo_polys ? gpu_data.ivbo_polys->numItems() : 0);
+  buffer_data.num_bounds = (gpu_data.ivbo_bounds ? gpu_data.ivbo_bounds->numItems() : 0);
+  buffer_data.num_ssbo_bytes = (gpu_data.ssbo ? gpu_data.ssbo->getNumUsedBytes() : 0);
+  return buffer_data;
 }
 
-void BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(
-    const GlobalRenderContext& globalContext,
+void BaseQueryPolyDataTable::initGpuResourcesFromBuffers(
+    const GlobalRenderContext& global_ctx,
     const std::string& vega_data_table_name) {
   RENDER_LOG_SCOPE() << "table name: " << vega_data_table_name;
 
   // TODO(croot/simon): collapse this function into BQDT
 
-  std::vector<GpuId> unusedGpus;
+  std::vector<GpuId> unused_gpus;
   switch (getType()) {
     case QueryDataTableType::EMBEDDED:
     case QueryDataTableType::URL: {
       // forcing these tables to always be on the first gpu
-      auto& qrm_per_gpu_data = globalContext.getRootPerGpuData();
+      auto& qrm_per_gpu_data = global_ctx.getRootPerGpuData();
       auto itr = qrm_per_gpu_data.begin();
-      if (_perGpuData.find((*itr)->getGpuId()) == _perGpuData.end()) {
-        _perGpuData.emplace(std::piecewise_construct,
-                            std::forward_as_tuple((*itr)->getGpuId()),
-                            std::forward_as_tuple(**itr));
+      if (per_gpu_data_.find((*itr)->getGpuId()) == per_gpu_data_.end()) {
+        per_gpu_data_.try_emplace((*itr)->getGpuId(), **itr);
       }
 
       for (++itr; itr != qrm_per_gpu_data.end(); ++itr) {
-        unusedGpus.push_back((*itr)->getGpuId());
+        unused_gpus.push_back((*itr)->getGpuId());
       }
 
       break;
@@ -464,34 +428,32 @@ void BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(
       RUNTIME_EX_ASSERT(vega_data_table_name.size() > 0,
                         "Unable to find name for poly data table when attempting to "
                         "initialize from buffers.");
-      for (const auto& item : globalContext.getRootPerGpuData()) {
-        auto tmpDataPtrs = item->getTmpPolyBuffersForDataTable(vega_data_table_name);
-        if (tmpDataPtrs) {
-          auto rtn = _perGpuData.emplace(std::piecewise_construct,
-                                         std::forward_as_tuple(item->getGpuId()),
-                                         std::forward_as_tuple(*item));
+      for (const auto& item : global_ctx.getRootPerGpuData()) {
+        auto tmp_data_ptrs = item->getTmpPolyBuffersForDataTable(vega_data_table_name);
+        if (tmp_data_ptrs) {
+          auto rtn = per_gpu_data_.try_emplace(item->getGpuId(), *item);
 
-          auto poly_vbo = tmpDataPtrs->verts.lock();
+          auto poly_vbo = tmp_data_ptrs->verts.lock();
           if (poly_vbo) {
             rtn.first->second.vbo = poly_vbo;
           }
 
-          auto line_indirect_draw_vbo = tmpDataPtrs->line_draw_struct.lock();
+          auto line_indirect_draw_vbo = tmp_data_ptrs->line_draw_struct.lock();
           if (line_indirect_draw_vbo) {
             rtn.first->second.ivbo_lines = line_indirect_draw_vbo;
           }
 
-          auto poly_indirect_draw_vbo = tmpDataPtrs->poly_draw_struct.lock();
+          auto poly_indirect_draw_vbo = tmp_data_ptrs->poly_draw_struct.lock();
           if (poly_indirect_draw_vbo) {
             rtn.first->second.ivbo_polys = poly_indirect_draw_vbo;
           }
 
-          auto bounds_draw_indirect_vbo = tmpDataPtrs->bounds_draw_struct.lock();
+          auto bounds_draw_indirect_vbo = tmp_data_ptrs->bounds_draw_struct.lock();
           if (bounds_draw_indirect_vbo) {
             rtn.first->second.ivbo_bounds = bounds_draw_indirect_vbo;
           }
 
-          auto poly_ssbo = tmpDataPtrs->per_row_data.lock();
+          auto poly_ssbo = tmp_data_ptrs->per_row_data.lock();
           if (poly_ssbo) {
             rtn.first->second.ssbo = poly_ssbo;
           }
@@ -503,7 +465,7 @@ void BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(
                 item->extractRowsAndPolysPerRenderGroupForDataTable(vega_data_table_name);
           }
         } else {
-          unusedGpus.push_back(item->getGpuId());
+          unused_gpus.push_back(item->getGpuId());
         }
       }
       break;
@@ -513,19 +475,19 @@ void BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(
                        std::to_string(static_cast<int>(getType())));
   }
 
-  for (auto gpuId : unusedGpus) {
-    _perGpuData.erase(gpuId);
+  for (auto gpu_id : unused_gpus) {
+    per_gpu_data_.erase(gpu_id);
   }
 }
 
-void BaseQueryPolyDataTable::_cleanupGpuResources() {
-  for (auto& perGpuDataItem : _perGpuData) {
-    perGpuDataItem.second.vbo = nullptr;
-    perGpuDataItem.second.ssbo = nullptr;
-    perGpuDataItem.second.ivbo_lines = nullptr;
-    perGpuDataItem.second.ivbo_polys = nullptr;
-    perGpuDataItem.second.ivbo_bounds = nullptr;
-    perGpuDataItem.second.rows_and_polys_per_render_group = nullptr;
+void BaseQueryPolyDataTable::cleanupGpuResources() {
+  for (auto& item : per_gpu_data_) {
+    item.second.vbo = nullptr;
+    item.second.ssbo = nullptr;
+    item.second.ivbo_lines = nullptr;
+    item.second.ivbo_polys = nullptr;
+    item.second.ivbo_bounds = nullptr;
+    item.second.rows_and_polys_per_render_group = nullptr;
   }
 }
 
@@ -534,91 +496,86 @@ SqlQueryPolyDataTableJSON::SqlQueryPolyDataTableJSON(QueryRendererContext& ctx,
                                                      const JSONLocation& json_loc)
     : BaseQueryPolyDataTable(QueryDataTableType::SQLQUERY)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::POLYS)
-    , _justInitialized(false)
-    , _queryTypeChanged(true) {
-  _updateFromJSONObj(json_loc);
+    , just_initialized_{false}
+    , query_type_changed_{true} {
+  updateFromJSONObjInternal(json_loc);
 }
 
 bool SqlQueryPolyDataTableJSON::hasData() const {
-  auto vbolayout = getVboQueryDataLayout();
-  CHECK(vbolayout);
-  for (auto& item : _perGpuData) {
-    if (item.second.vbo && item.second.vbo->numVertices(vbolayout)) {
+  auto vbo_layout = getVboQueryDataLayout();
+  CHECK(vbo_layout);
+  for (auto& item : per_gpu_data_) {
+    if (item.second.vbo && item.second.vbo->numVertices(vbo_layout)) {
       return true;
     }
   }
   return false;
 }
 
-bool SqlQueryPolyDataTableJSON::hasAttribute(const std::string& attrName) const {
-  const auto vbolayout = getVboQueryDataLayout();
-  if (vbolayout && vbolayout->hasAttribute(attrName)) {
+bool SqlQueryPolyDataTableJSON::hasAttribute(const std::string& attr_name) const {
+  const auto vbo_layout = getVboQueryDataLayout();
+  if (vbo_layout && vbo_layout->hasAttribute(attr_name)) {
     return true;
   }
-  const auto ssbolayout = getSsboQueryDataLayout();
-  return ssbolayout && ssbolayout->hasAttribute(attrName);
+  const auto ssbo_layout = getSsboQueryDataLayout();
+  return ssbo_layout && ssbo_layout->hasAttribute(attr_name);
 }
 
 std::set<std::string> SqlQueryPolyDataTableJSON::getAllAttrNames() const {
   std::set<std::string> rtn;
-  const auto vbolayout = getVboQueryDataLayout();
-  if (vbolayout) {
-    auto attrs = vbolayout->getAllAttrNames();
+  const auto vbo_layout = getVboQueryDataLayout();
+  if (vbo_layout) {
+    auto attrs = vbo_layout->getAllAttrNames();
     std::copy(attrs.begin(), attrs.end(), std::inserter(rtn, rtn.end()));
   }
-  const auto ssbolayout = getSsboQueryDataLayout();
-  if (ssbolayout) {
-    auto attrs = ssbolayout->getAllAttrNames();
+  const auto ssbo_layout = getSsboQueryDataLayout();
+  if (ssbo_layout) {
+    auto attrs = ssbo_layout->getAllAttrNames();
     std::copy(attrs.begin(), attrs.end(), std::inserter(rtn, rtn.end()));
   }
   return rtn;
 }
 
 QueryLayoutBufferWkPtr SqlQueryPolyDataTableJSON::getAttributeDataBuffer(
-    const GpuId& gpuId,
-    const std::string& attrName) {
-  auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(itr != _perGpuData.end(),
-                    createJSONRefError("Cannot get attribute data buffer for gpu " +
-                                       std::to_string(gpuId) +
-                                       ". Used gpus: " + to_string(getUsedGpuIds())));
-  const auto vbolayout = getVboQueryDataLayout();
-  const auto ssbolayout = getSsboQueryDataLayout();
-  CHECK(vbolayout);
-  CHECK(ssbolayout);
-  if (itr->second.vbo && itr->second.vbo->hasAttribute(attrName, vbolayout.get())) {
-    return itr->second.vbo;
-  } else if (itr->second.ssbo &&
-             itr->second.ssbo->hasAttribute(attrName, ssbolayout.get())) {
-    return itr->second.ssbo;
+    const GpuId gpu_id,
+    const std::string& attr_name) {
+  auto const& gpu_data = getPerGpuData(gpu_id);
+  const auto vbo_layout = getVboQueryDataLayout();
+  const auto ssbo_layout = getSsboQueryDataLayout();
+  CHECK(vbo_layout);
+  CHECK(ssbo_layout);
+  if (gpu_data.vbo && gpu_data.vbo->hasAttribute(attr_name, vbo_layout.get())) {
+    return gpu_data.vbo;
+  } else if (gpu_data.ssbo && gpu_data.ssbo->hasAttribute(attr_name, ssbo_layout.get())) {
+    return gpu_data.ssbo;
   } else {
     THROW_RUNTIME_EX(
-        createJSONRefError("Attribute \"" + attrName + "\" does not exist."));
+        createJSONRefError("Attribute \"" + attr_name + "\" does not exist."));
   }
   return QueryLayoutBufferWkPtr();
 }
 
 std::map<GpuId, QueryLayoutBufferWkPtr>
-SqlQueryPolyDataTableJSON::getAttributeDataBuffers(const std::string& attrName) {
+SqlQueryPolyDataTableJSON::getAttributeDataBuffers(const std::string& attr_name) {
   std::map<GpuId, QueryLayoutBufferWkPtr> rtn;
-  std::map<GpuId, QueryLayoutBufferWkPtr>::iterator insertedItr;
+  std::map<GpuId, QueryLayoutBufferWkPtr>::iterator inserted_itr;
   if (hasData()) {
     // Note: not checking that the data layout ptrs exist here because that would
     // already be done in hasData()
-    const auto vbolayout = getVboQueryDataLayout();
-    const auto ssbolayout = getSsboQueryDataLayout();
-    CHECK(vbolayout);
-    CHECK(ssbolayout);
-    for (auto& itr : _perGpuData) {
-      if (itr.second.vbo && itr.second.vbo->hasAttribute(attrName, vbolayout.get())) {
-        insertedItr = rtn.insert({itr.first, itr.second.vbo}).first;
+    const auto vbo_layout = getVboQueryDataLayout();
+    const auto ssbo_layout = getSsboQueryDataLayout();
+    CHECK(vbo_layout);
+    CHECK(ssbo_layout);
+    for (auto& itr : per_gpu_data_) {
+      if (itr.second.vbo && itr.second.vbo->hasAttribute(attr_name, vbo_layout.get())) {
+        inserted_itr = rtn.insert({itr.first, itr.second.vbo}).first;
       } else if (itr.second.ssbo &&
-                 itr.second.ssbo->hasAttribute(attrName, ssbolayout.get())) {
-        insertedItr = rtn.insert({itr.first, itr.second.ssbo}).first;
+                 itr.second.ssbo->hasAttribute(attr_name, ssbo_layout.get())) {
+        inserted_itr = rtn.insert({itr.first, itr.second.ssbo}).first;
       } else {
         RUNTIME_EX_ASSERT(
             !itr.second.ssbo,
-            createJSONRefError("Cannot get data buffer for \"" + attrName +
+            createJSONRefError("Cannot get data buffer for \"" + attr_name +
                                "\". The attribute does not exist in the line data."));
         // if we reach here, the data is empty, or in other words possible empty query
         // Note: we're only checking for the existence of the uniform buffer above
@@ -626,144 +583,132 @@ SqlQueryPolyDataTableJSON::getAttributeDataBuffers(const std::string& attrName) 
         // If the ubo doesn't exist, that means the query returned 0 results.
         continue;
       }
-      CHECK(!rtn.begin()->second.expired() && !insertedItr->second.expired() &&
+      CHECK(!rtn.begin()->second.expired() && !inserted_itr->second.expired() &&
             rtn.begin()->second.lock()->getResourceType() ==
-                insertedItr->second.lock()->getResourceType());
+                inserted_itr->second.lock()->getResourceType());
     }
   }
   return rtn;
 }
 
 SQLTypeInfo SqlQueryPolyDataTableJSON::getAttributeTypeInfo(
-    const std::string& attrName) const {
-  const auto vbolayout = getVboQueryDataLayout();
-  if (vbolayout && vbolayout->hasAttribute(attrName)) {
-    return vbolayout->getAttrSQLTypeInfoRef(attrName);
+    const std::string& attr_name) const {
+  const auto vbo_layout = getVboQueryDataLayout();
+  if (vbo_layout && vbo_layout->hasAttribute(attr_name)) {
+    return vbo_layout->getAttrSQLTypeInfoRef(attr_name);
   }
 
-  const auto ssbolayout = getSsboQueryDataLayout();
-  if (ssbolayout && ssbolayout->hasAttribute(attrName)) {
-    return ssbolayout->getAttrSQLTypeInfoRef(attrName);
+  const auto ssbo_layout = getSsboQueryDataLayout();
+  if (ssbo_layout && ssbo_layout->hasAttribute(attr_name)) {
+    return ssbo_layout->getAttrSQLTypeInfoRef(attr_name);
   }
 
-  RUNTIME_EX_ASSERT(vbolayout || ssbolayout,
-                    createJSONRefError("Cannot get type for \"" + attrName +
+  RUNTIME_EX_ASSERT(vbo_layout || ssbo_layout,
+                    createJSONRefError("Cannot get type for \"" + attr_name +
                                        "\". The poly vega data table has no data."));
-  THROW_RUNTIME_EX(createJSONRefError("Cannot get type for \"" + attrName +
+  THROW_RUNTIME_EX(createJSONRefError("Cannot get type for \"" + attr_name +
                                       "\". The attribute does not exist."));
 }
 
 QueryDataType SqlQueryPolyDataTableJSON::getAttributeType(
-    const std::string& attrName) const {
-  return convertToQueryDataType(getAttributeGLType(attrName));
+    const std::string& attr_name) const {
+  return convertToQueryDataType(getAttributeGLType(attr_name));
 }
 
 BufferAttrType SqlQueryPolyDataTableJSON::getAttributeGLType(
-    const std::string& attrName) const {
-  const auto vbolayout = getVboQueryDataLayout();
-  const auto ssbolayout = getSsboQueryDataLayout();
-  const auto gllayout = (vbolayout && vbolayout->hasAttribute(attrName)
-                             ? vbolayout->getBufferLayout()
-                             : (ssbolayout && ssbolayout->hasAttribute(attrName)
-                                    ? ssbolayout->getBufferLayout()
+    const std::string& attr_name) const {
+  const auto vbo_layout = getVboQueryDataLayout();
+  const auto ssbo_layout = getSsboQueryDataLayout();
+  const auto gllayout = (vbo_layout && vbo_layout->hasAttribute(attr_name)
+                             ? vbo_layout->getBufferLayout()
+                             : (ssbo_layout && ssbo_layout->hasAttribute(attr_name)
+                                    ? ssbo_layout->getBufferLayout()
                                     : nullptr));
   if (gllayout) {
-    return gllayout->getAttributeType(attrName);
+    return gllayout->getAttributeType(attr_name);
   }
 
   RUNTIME_EX_ASSERT(
-      vbolayout || ssbolayout,
-      createJSONRefError("Cannot get type for \"" + attrName +
+      vbo_layout || ssbo_layout,
+      createJSONRefError("Cannot get type for \"" + attr_name +
                          "\". The poly table has not been initialized with data yet."));
   THROW_RUNTIME_EX(
-      createJSONRefError("Cannot get type for \"" + attrName +
+      createJSONRefError("Cannot get type for \"" + attr_name +
                          "\". The attribute does not exist in the line data."));
 }
 
 BufferLayoutShPtr SqlQueryPolyDataTableJSON::getAttributeGLDataLayout(
-    const std::string& attrName) {
-  const auto vbolayout = getVboQueryDataLayout();
-  const auto ssbolayout = getSsboQueryDataLayout();
-  const auto gllayout = (vbolayout && vbolayout->hasAttribute(attrName)
-                             ? vbolayout->getBufferLayout()
-                             : (ssbolayout && ssbolayout->hasAttribute(attrName)
-                                    ? ssbolayout->getBufferLayout()
+    const std::string& attr_name) {
+  const auto vbo_layout = getVboQueryDataLayout();
+  const auto ssbo_layout = getSsboQueryDataLayout();
+  const auto gllayout = (vbo_layout && vbo_layout->hasAttribute(attr_name)
+                             ? vbo_layout->getBufferLayout()
+                             : (ssbo_layout && ssbo_layout->hasAttribute(attr_name)
+                                    ? ssbo_layout->getBufferLayout()
                                     : nullptr));
   if (gllayout) {
     return gllayout;
   }
 
-  RUNTIME_EX_ASSERT(vbolayout || ssbolayout,
-                    createJSONRefError("Cannot get the layout for \"" + attrName +
+  RUNTIME_EX_ASSERT(vbo_layout || ssbo_layout,
+                    createJSONRefError("Cannot get the layout for \"" + attr_name +
                                        "\". The poly vega data table has no data."));
 
-  THROW_RUNTIME_EX(createJSONRefError("Cannot get layout for \"" + attrName +
+  THROW_RUNTIME_EX(createJSONRefError("Cannot get layout for \"" + attr_name +
                                       "\". The attribute does not exist."));
 }
 
-int SqlQueryPolyDataTableJSON::numRows(const GpuId& gpuId) {
-  auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(
-      itr != _perGpuData.end(),
-      createJSONRefError("Cannot find poly data on gpu " + std::to_string(gpuId) +
-                         ". Used gpus: " + to_string(getUsedGpuIds())));
-  return (itr->second.ivbo_bounds ? itr->second.ivbo_bounds->numItems() : 0);
+int SqlQueryPolyDataTableJSON::numRows(const GpuId gpu_id) {
+  auto const& gpu_data = getPerGpuData(gpu_id);
+  return (gpu_data.ivbo_bounds ? gpu_data.ivbo_bounds->numItems() : 0);
 }
 
 std::set<GpuId> SqlQueryPolyDataTableJSON::getUsedGpuIds() const {
   std::set<GpuId> rtn;
-  for (auto& itr : _perGpuData) {
+  for (auto& itr : per_gpu_data_) {
     rtn.insert(itr.first);
   }
   return rtn;
 }
 
 void SqlQueryPolyDataTableJSON::setRowsAndPolysPerRenderGroup(
-    const GpuId& gpuId,
+    const GpuId gpu_id,
     RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup) {
-  auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(
-      itr != _perGpuData.end(),
-      createJSONRefError("Cannot find poly data on gpu " + std::to_string(gpuId) +
-                         ". Used gpus: " + to_string(getUsedGpuIds())));
-  itr->second.rows_and_polys_per_render_group = std::move(rowsAndPolysPerRenderGroup);
-  return;
+  auto& gpu_data = getPerGpuData(gpu_id);
+  gpu_data.rows_and_polys_per_render_group = std::move(rowsAndPolysPerRenderGroup);
 }
 
 const RowsAndPolysPerRenderGroup&
-SqlQueryPolyDataTableJSON::getRowsAndPolysPerRenderGroup(const GpuId& gpuId) const {
-  auto itr = _perGpuData.find(gpuId);
-  RUNTIME_EX_ASSERT(
-      itr != _perGpuData.end(),
-      createJSONRefError("Cannot find poly data on gpu " + std::to_string(gpuId) +
-                         ". Used gpus: " + to_string(getUsedGpuIds())));
-  return *itr->second.rows_and_polys_per_render_group;
+SqlQueryPolyDataTableJSON::getRowsAndPolysPerRenderGroup(const GpuId gpu_id) const {
+  auto const& gpu_data = getPerGpuData(gpu_id);
+  return *gpu_data.rows_and_polys_per_render_group;
 }
 
-bool SqlQueryPolyDataTableJSON::_isInternalCacheUpToDate() {
+bool SqlQueryPolyDataTableJSON::isInternalCacheUpToDate() {
   return false;
 }
 
-void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
-                                                   const bool force) {
+void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                                          const bool force) {
   RENDER_LOG_SCOPE();
-  auto currSql = _sqlQueryStr;
-  auto currQueryOpts = _queryOpts;
-  auto currTableInfo =
-      _allTableInfo;  // copies the table info before they are changed in the following
-                      // BaseQueryDataTableSQLJSON::_updateFromJSONObj()
-                      // Used for extra validation.
-                      // NOTE: this is copying a shared ptr. The original shared_ptr is
-                      // being reset in the following
-                      // BaseQueryDataTableSQLJSON::_updateFromJSONObj() so this should
-                      // still be ok.
-                      // TODO(croot): remove this if we parse/validate the sql in
-                      // BaseQueryDataTableSQLJSON::_updateFromJSONObj()
-  CHECK(currTableInfo);
-  BaseQueryDataTableSQLJSON::_updateFromJSONObj(json_loc, force);
-  CHECK(_allTableInfo);
+  auto curr_query_str = sql_query_str_;
+  auto curr_query_opts = query_opts_;
+  auto curr_table_info =
+      all_table_info_;  // copies the table info before they are changed in the following
+                        // BaseQueryDataTableSQLJSON::_updateFromJSONObj()
+                        // Used for extra validation.
+                        // NOTE: this is copying a shared ptr. The original shared_ptr is
+                        // being reset in the following
+                        // BaseQueryDataTableSQLJSON::_updateFromJSONObj() so this should
+                        // still be ok.
+                        // TODO(croot): remove this if we parse/validate the sql in
+                        // BaseQueryDataTableSQLJSON::_updateFromJSONObj()
+  CHECK(curr_table_info);
+  BaseQueryDataTableSQLJSON::updateFromJSONObjInternal(json_loc, force);
+  CHECK(all_table_info_);
 
-  bool executeQuery = (currSql != _sqlQueryStr || currQueryOpts != _queryOpts);
+  bool execute_query =
+      (curr_query_str != sql_query_str_ || curr_query_opts != query_opts_);
 
   const auto key_loc = json_loc.getMember(JSONSchema_v1::Data::kPolysKeyProp);
   if (key_loc.isValid()) {
@@ -774,14 +719,14 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
             "Poly data object \"" + _name + "\" has a \"" +
                 std::string(JSONSchema_v1::Data::kPolysKeyProp) +
                 "\" property, but it is not a string. It must be a string"));
-    if (!executeQuery) {
-      executeQuery = _polysKey != key_loc.getString();
+    if (!execute_query) {
+      execute_query = polys_key_ != key_loc.getString();
     }
-    _polysKey = key_loc.getString();
+    polys_key_ = key_loc.getString();
 
     RUNTIME_EX_ASSERT(
-        !_allTableInfo->phys_tables.empty() &&
-            !_allTableInfo->phys_tables[0].table_name.empty(),
+        !all_table_info_->phys_tables.empty() &&
+            !all_table_info_->phys_tables[0].table_name.empty(),
         RapidJSONUtils::createJsonParseError(
             key_loc,
             "Poly data object \"" + _name + "\" has a \"" +
@@ -789,10 +734,10 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
                 "\" property and therefore requires a \"dbTableName\" string property."));
 
   } else {
-    if (_polysKey.size()) {
-      executeQuery = true;
+    if (polys_key_.size()) {
+      execute_query = true;
     }
-    _polysKey = "";
+    polys_key_ = "";
   }
 
   // A "factsKey" indicates options to build up your query in the json
@@ -800,7 +745,7 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
   const auto facts_loc = json_loc.getMember(JSONSchema_v1::Data::kFactsKeyProp);
   if (facts_loc.isValid()) {
     RUNTIME_EX_ASSERT(
-        !_polysKey.empty(),
+        !polys_key_.empty(),
         RapidJSONUtils::createJsonParseError(
             facts_loc,
             "Poly data object \"" + _name + "\" has a \"" +
@@ -814,10 +759,10 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
             "Poly data object \"" + _name + "\" has a \"" +
                 std::string(JSONSchema_v1::Data::kFactsKeyProp) +
                 "\" property, but it is not a string. It must be a string"));
-    if (!executeQuery) {
-      executeQuery = _factsKey != facts_loc.getString();
+    if (!execute_query) {
+      execute_query = facts_key_ != facts_loc.getString();
     }
-    _factsKey = facts_loc.getString();
+    facts_key_ = facts_loc.getString();
 
     const auto facts_table_loc =
         json_loc.getMember(JSONSchema_v1::Data::kFactsTableNameProp);
@@ -829,10 +774,10 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
                               "\" property and therefore requires a \"" +
                               std::string(JSONSchema_v1::Data::kFactsTableNameProp) +
                               "\" string property."));
-    if (!executeQuery) {
-      executeQuery = _factsTableName != facts_table_loc.getString();
+    if (!execute_query) {
+      execute_query = facts_table_name_ != facts_table_loc.getString();
     }
-    _factsTableName = facts_table_loc.getString();
+    facts_table_name_ = facts_table_loc.getString();
 
     const auto agg_loc = json_loc.getMember(JSONSchema_v1::Data::kAggExprProp);
     if (agg_loc.isValid()) {
@@ -843,15 +788,15 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
               "Poly data object \"" + _name + "\" has a \"" +
                   std::string(JSONSchema_v1::Data::kAggExprProp) +
                   "\" property, but it is not a string. It must be a string."));
-      if (!executeQuery) {
-        executeQuery = _aggExpr != agg_loc.getString();
+      if (!execute_query) {
+        execute_query = agg_expr_ != agg_loc.getString();
       }
-      _aggExpr = agg_loc.getString();
+      agg_expr_ = agg_loc.getString();
     } else {
-      if (_aggExpr.size()) {
-        executeQuery = true;
+      if (agg_expr_.size()) {
+        execute_query = true;
       }
-      _aggExpr = "";
+      agg_expr_ = "";
     }
 
     const auto filter_loc = json_loc.getMember(JSONSchema_v1::Data::kFilterExprProp);
@@ -863,48 +808,48 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
               "Poly data object \"" + _name + "\" has a \"" +
                   std::string(JSONSchema_v1::Data::kFilterExprProp) +
                   "\" property, but it is not a string. It must be a string."));
-      if (!executeQuery) {
-        executeQuery = _filterExpr != filter_loc.getString();
+      if (!execute_query) {
+        execute_query = filter_expr_ != filter_loc.getString();
       }
-      _filterExpr = filter_loc.getString();
+      filter_expr_ = filter_loc.getString();
     } else {
-      if (_filterExpr.size()) {
-        executeQuery = true;
+      if (filter_expr_.size()) {
+        execute_query = true;
       }
-      _filterExpr = "";
+      filter_expr_ = "";
     }
 
   } else {
-    if (_factsKey.size()) {
-      executeQuery = true;
+    if (facts_key_.size()) {
+      execute_query = true;
     }
-    _factsKey = "";
-    _aggExpr = "";
-    _filterExpr = "";
-    _factsTableName = "";
+    facts_key_ = "";
+    agg_expr_ = "";
+    filter_expr_ = "";
+    facts_table_name_ = "";
   }
 
-  if (executeQuery) {
+  if (execute_query) {
     bool force_non_insitu = false;
 
     // TODO(croot): do we only need to build the override sql
     // when executeQuery is true, or do we need to build it when
     // (force || !_isInternalCacheUpToDate()) also?
     // I think it only needs to be built only when executeQuery is true
-    if (_hasExecutableSql() && !_polysKey.empty()) {
-      if (!_factsKey.empty()) {
-        _sqlQueryStrOverride = build_poly_render_query(getPrimaryTableName(),
-                                                       _factsTableName,
-                                                       _filterExpr,
-                                                       _aggExpr,
-                                                       _factsKey,
-                                                       _polysKey);
+    if (hasExecutableSql() && !polys_key_.empty()) {
+      if (!facts_key_.empty()) {
+        sql_query_str_override_ = build_poly_render_query(getPrimaryTableName(),
+                                                          facts_table_name_,
+                                                          filter_expr_,
+                                                          agg_expr_,
+                                                          facts_key_,
+                                                          polys_key_);
       } else {
-        _sqlQueryStrOverride = transform_to_poly_render_query(
-            _sqlQueryStr, getPrimaryTableName(), _polysKey);
+        sql_query_str_override_ = transform_to_poly_render_query(
+            sql_query_str_, getPrimaryTableName(), polys_key_);
       }
     } else {
-      _sqlQueryStrOverride = OptionalStr();
+      sql_query_str_override_ = OptionalStr();
     }
 
     // now parse the query to extract the table names. This is needed
@@ -916,149 +861,150 @@ void SqlQueryPolyDataTableJSON::_updateFromJSONObj(const JSONLocation& json_loc,
     // that needs to do this in order to verify the cache.
     auto render_query_runner = _ctx.getRenderQueryRunner();
     if (render_query_runner) {
-      auto renderTimerPtr = _ctx.getRenderTimer();
-      const auto& sqlStrToUse = _getSqlStrToUseRef();
-      auto renderParseInfo = render_query_runner->executeQueryParse(
-          *renderTimerPtr, sqlStrToUse, &json_loc, _queryOpts, _renderQueryType);
+      auto render_timer = _ctx.getRenderTimer();
+      const auto& sql_str_to_use = getSqlStrToUseRef();
+      auto render_parse_info = render_query_runner->executeQueryParse(
+          *render_timer, sql_str_to_use, &json_loc, query_opts_, render_query_type_);
 
-      auto& tableInfo = renderParseInfo.referenced_tables;
-      CHECK(tableInfo.phys_tables.size() > 0);
-      CHECK(_allTableInfo);
+      auto& table_info = render_parse_info.referenced_tables;
+      CHECK(table_info.phys_tables.size() > 0);
+      CHECK(all_table_info_);
       LOG_IF(WARNING,
-             !_allTableInfo->phys_tables.empty() &&
-                 _allTableInfo->phys_tables[0].table_name !=
-                     tableInfo.phys_tables[0].table_name)
-          << "The primary table to render \"" << tableInfo.phys_tables[0].table_name
+             !all_table_info_->phys_tables.empty() &&
+                 all_table_info_->phys_tables[0].table_name !=
+                     table_info.phys_tables[0].table_name)
+          << "The primary table to render \"" << table_info.phys_tables[0].table_name
           << "\" does not match the dbTableName json attribute: "
-          << _allTableInfo->phys_tables[0].table_name
+          << all_table_info_->phys_tables[0].table_name
           << ". Using the table referenced in the query.";
 
-      _allTableInfo = std::make_shared<SQLSelectedTableContainer>(std::move(tableInfo));
+      all_table_info_ =
+          std::make_shared<SQLSelectedTableContainer>(std::move(table_info));
 
       // Check columns for poly geo column, if it exists, inject the extra column info if
       // necessary (i.e. bounds/render_group info)
       const auto enable_insitu_loc =
           json_loc.getMember(JSONSchema_v1::Data::kEnableInSituPolysProp);
-      if (!enable_insitu_loc.isValid() && !_sqlQueryStrOverride) {
-        std::tie(_sqlQueryStrOverride, force_non_insitu) =
-            inject_poly_columns_for_render(_sqlQueryStr, renderParseInfo.target_entries);
+      if (!enable_insitu_loc.isValid() && !sql_query_str_override_) {
+        std::tie(sql_query_str_override_, force_non_insitu) =
+            inject_poly_columns_for_render(sql_query_str_,
+                                           render_parse_info.target_entries);
       }
     }
-    _runQueryAndInitResources(_ctx.getGlobalContext(), true, &json_loc, force_non_insitu);
+    runQueryAndInitResources(_ctx.getGlobalContext(), true, &json_loc, force_non_insitu);
   } else {
     LOG_IF(WARNING,
-           _allTableInfo->phys_tables.size() &&
-               _allTableInfo->phys_tables != currTableInfo->phys_tables)
+           all_table_info_->phys_tables.size() &&
+               all_table_info_->phys_tables != curr_table_info->phys_tables)
         << "The primary poly table to render \""
-        << currTableInfo->phys_tables[0].table_name
+        << curr_table_info->phys_tables[0].table_name
         << "\" does not match the \"dbTableName\" json attribute: "
-        << _allTableInfo->phys_tables[0].table_name
+        << all_table_info_->phys_tables[0].table_name
         << ". Using the table referenced in the query.";
-    _allTableInfo = currTableInfo;
+    all_table_info_ = curr_table_info;
 
-    if (force || !_isInternalCacheUpToDate()) {
+    if (force || !isInternalCacheUpToDate()) {
       // TODO(croot): validate the query here?
       // sql changed, re-run the query
-      _runQueryAndInitResources(
-          _ctx.getGlobalContext(), true, &json_loc, !_query_was_in_situ);
+      runQueryAndInitResources(
+          _ctx.getGlobalContext(), true, &json_loc, !query_was_in_situ_);
     }
   }
 }
 
-const std::string& SqlQueryPolyDataTableJSON::_getSqlStrToUseRef() const {
-  return (_sqlQueryStrOverride ? *_sqlQueryStrOverride : _sqlQueryStr);
+const std::string& SqlQueryPolyDataTableJSON::getSqlStrToUseRef() const {
+  return (sql_query_str_override_ ? *sql_query_str_override_ : sql_query_str_);
 }
 
-bool SqlQueryPolyDataTableJSON::_runQueryAndInitResources(
-    const GlobalRenderContext& globalContext,
-    bool isInitializing,
+bool SqlQueryPolyDataTableJSON::runQueryAndInitResources(
+    const GlobalRenderContext& global_ctx,
+    bool is_initializing,
     const JSONLocation* json_loc,
     const bool force_non_insitu) {
   RENDER_LOG_SCOPE();
   bool query_execd = false;
-  if (!_justInitialized) {
+  if (!just_initialized_) {
     // first run the sql query, then initialize resources
-    query_execd = _executeQuery(json_loc, _sqlQueryStrOverride, force_non_insitu);
+    query_execd = executeQuery(json_loc, sql_query_str_override_, force_non_insitu);
 
-    BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(globalContext, _name);
+    BaseQueryPolyDataTable::initGpuResourcesFromBuffers(global_ctx, _name);
   }
 
-  _justInitialized = isInitializing;
+  just_initialized_ = is_initializing;
   return query_execd;
 }
 
-bool SqlQueryPolyDataTableJSON::_initGpuResources(
-    const GlobalRenderContext& globalContext) {
+bool SqlQueryPolyDataTableJSON::initGpuResources(const GlobalRenderContext& global_ctx) {
   // TODO(croot): only need to execute the query when
   // the query has changed -- which is currently handled in the _updateFromJSONObj
   // method but what if the tables themselves have changed? Should re-run query in that
   // case here.
   bool data_updated = false;
-  if (!_isInternalCacheUpToDate()) {
+  if (!isInternalCacheUpToDate()) {
     data_updated =
-        _runQueryAndInitResources(globalContext, false, nullptr, !_query_was_in_situ);
+        runQueryAndInitResources(global_ctx, false, nullptr, !query_was_in_situ_);
   } else {
-    _justInitialized = false;
+    just_initialized_ = false;
   }
   return data_updated;
 }
 
-bool SqlQueryPolyDataTableJSON::_hasTmpTableBuffers() {
+bool SqlQueryPolyDataTableJSON::hasTmpTableBuffers() {
   for (const auto& item : _ctx.getGlobalContext().getRootPerGpuData()) {
-    auto tmpDataPtrs = item->getTmpPolyBuffersForDataTable(_name);
-    if (tmpDataPtrs) {
+    auto tmp_data_ptrs = item->getTmpPolyBuffersForDataTable(_name);
+    if (tmp_data_ptrs) {
       return true;
     }
   }
   return false;
 }
 
-void SqlQueryPolyDataTableJSON::_postSceneGraphUpdate() {
-  BaseQueryDataTableSQLJSON::_postSceneGraphUpdate();
-  _queryTypeChanged = false;
+void SqlQueryPolyDataTableJSON::postSceneGraphUpdate() {
+  BaseQueryDataTableSQLJSON::postSceneGraphUpdate();
+  query_type_changed_ = false;
 }
 
 static JSONLocation validateCoordinate(const JSONLocation& json_loc,
-                                       const std::string& coordName) {
-  const auto coord_loc = json_loc.getMember(coordName);
+                                       const std::string& coord_name) {
+  const auto coord_loc = json_loc.getMember(coord_name);
   RUNTIME_EX_ASSERT(
       coord_loc.isValid(),
       RapidJSONUtils::createJsonParseError(
-          json_loc, "Polygonal data is missing the \"" + coordName + "\" coordinate."));
+          json_loc, "Polygonal data is missing the \"" + coord_name + "\" coordinate."));
 
   RUNTIME_EX_ASSERT(
       coord_loc.isArray(),
       RapidJSONUtils::createJsonParseError(
           coord_loc,
-          "Polygonal data for coordinate \"" + coordName + "\" must be an array."));
+          "Polygonal data for coordinate \"" + coord_name + "\" must be an array."));
 
   RUNTIME_EX_ASSERT(
       coord_loc.size() > 0,
       RapidJSONUtils::createJsonParseError(
-          coord_loc, "Data for polygonal coordinate \"" + coordName + "\" is empty."));
+          coord_loc, "Data for polygonal coordinate \"" + coord_name + "\" is empty."));
 
   const auto first_item_loc = coord_loc[0];
-  bool isArray;
-  RUNTIME_EX_ASSERT((isArray = first_item_loc.isArray()) || first_item_loc.isNumber(),
+  bool is_array{false};
+  RUNTIME_EX_ASSERT((is_array = first_item_loc.isArray()) || first_item_loc.isNumber(),
                     RapidJSONUtils::createJsonParseError(
                         first_item_loc,
-                        "Unsupported type for coordinate \"" + coordName +
+                        "Unsupported type for coordinate \"" + coord_name +
                             "\". Coordinates must be arrays of numbers, or arrays of "
                             "arrays of numbers."));
 
-  auto array_loc = (isArray ? &first_item_loc : &coord_loc);
+  auto array_loc = (is_array ? &first_item_loc : &coord_loc);
 
   RUNTIME_EX_ASSERT(array_loc->size() >= 3,
                     RapidJSONUtils::createJsonParseError(
                         *array_loc,
-                        "Coordinate \"" + coordName +
+                        "Coordinate \"" + coord_name +
                             "\" needs to have at least 3 values to create a polygon."));
 
   const auto first_coord_loc = (*array_loc)[0];
   RUNTIME_EX_ASSERT(
       first_coord_loc.isNumber(),
       RapidJSONUtils::createJsonParseError(
-          first_coord_loc, "Coordinate \"" + coordName + "\" must be a number."));
+          first_coord_loc, "Coordinate \"" + coord_name + "\" must be a number."));
 
   return coord_loc;
 }
@@ -1067,11 +1013,11 @@ namespace {
 template <typename T>
 void buildPolygonFromJSONObj(const JSONLocation& x_arr_loc,
                              const JSONLocation& y_arr_loc,
-                             T& polyData) {
+                             T& poly_data) {
   typename T::datatype x, y;
   double x_d, y_d;
 
-  polyData.beginRing();
+  poly_data.beginRing();
 
   // NOTE: xarray & yarray have already been validated (both are arrays and are of the
   // same size)
@@ -1102,107 +1048,107 @@ void buildPolygonFromJSONObj(const JSONLocation& x_arr_loc,
     x_d = static_cast<double>(x);
     y_d = static_cast<double>(y);
 
-    polyData.addPoint(x_d, y_d);
+    poly_data.addPoint(x_d, y_d);
   }
 
-  polyData.endRing();
+  poly_data.endRing();
 }
 
 template <typename T, bool INTERLEAVED>
-int populatePolyData(std::unique_ptr<char[]>& byteDataPtr,
-                     RowsAndPolysPerRenderGroupUqPtr& rowsAndPolysPerRenderGroup,
-                     TDataColumn<T>* polyDataCol) {
+int populatePolyData(std::unique_ptr<char[]>& byte_data,
+                     RowsAndPolysPerRenderGroupUqPtr& rows_and_polys_per_render_group,
+                     TDataColumn<T>* poly_data_col) {
   // data size
-  int dataSz = sizeof(typename T::datatype);
+  int data_size = sizeof(typename T::datatype);
 
   // separator value
   const auto SEPARATOR_VAL = std::numeric_limits<typename T::datatype>::lowest();
 
   // the PolyData
-  std::vector<T>* polyDataVec = polyDataCol->getColumnData().get();
-  CHECK(polyDataVec);
+  std::vector<T>* poly_data_vec = poly_data_col->getColumnData().get();
+  CHECK(poly_data_vec);
 
   // first pass
   // count verts and determine expansion for repeats and separators
-  int numTotalVerts = 0;
-  for (const auto& pd : *polyDataVec) {
+  int num_total_verts = 0;
+  for (const auto& pd : *poly_data_vec) {
     // how many raw verts
-    int numRawVerts = pd.numVerts();
-    CHECK_GT(numRawVerts, 0);
+    int num_raw_verts = pd.numVerts();
+    CHECK_GT(num_raw_verts, 0);
     // how many rings
-    int numRings = pd.ring_sizes.size();
-    CHECK_GT(numRings, 0);
+    int num_rings = pd.ring_sizes.size();
+    CHECK_GT(num_rings, 0);
     // now we know how many repeats and separators will be inserted
-    int numRepeatVerts = numRings * 3;
-    int numSeparatorVerts = numRings - 1;
+    int num_repeat_verts = num_rings * 3;
+    int num_separator_verts = num_rings - 1;
     // how many bounds verts
-    int numBoundsVerts = 4;
+    int num_bounds_verts = 4;
     // total
-    numTotalVerts += (numRawVerts + numRepeatVerts + numSeparatorVerts + numBoundsVerts);
+    num_total_verts +=
+        (num_raw_verts + num_repeat_verts + num_separator_verts + num_bounds_verts);
 
     // now populate the render group data
-    CHECK_GE(pd.renderGroup, 0u);
-    auto it = rowsAndPolysPerRenderGroup->find(pd.renderGroup);
-    if (it != rowsAndPolysPerRenderGroup->end()) {
+    CHECK_GE(pd.render_group, 0u);
+    auto it = rows_and_polys_per_render_group->find(pd.render_group);
+    if (it != rows_and_polys_per_render_group->end()) {
       it->second.first++;
-      it->second.second += numRings;
+      it->second.second += num_rings;
     } else {
-      (*rowsAndPolysPerRenderGroup)[pd.renderGroup] = {1, numRings};
+      (*rows_and_polys_per_render_group)[pd.render_group] = {1, num_rings};
     }
   }
 
   // how many total bytes
-  int numTotalBytes = numTotalVerts * dataSz * 2;
+  int num_total_bytes = num_total_verts * data_size * 2;
 
   // now we can make the output buffer
-  byteDataPtr = std::make_unique<char[]>(numTotalBytes);
-  char* byteData = byteDataPtr.get();
-  CHECK(byteData);
-  memset(byteData, 0x0, numTotalBytes);
+  byte_data = std::make_unique<char[]>(num_total_bytes);
+  CHECK(byte_data.get());
+  memset(byte_data.get(), 0x0, num_total_bytes);
 
   // second pass
   // copy in the verts, with repeats and separators
   if (INTERLEAVED) {
     // interleaved version
-    int startBytes = 0;
-    for (const auto& pd : *polyDataVec) {
-      size_t numRings = pd.ring_sizes.size();
-      CHECK_GE(numRings, 0u);
-      size_t lastRing = numRings - 1;
-      int startVert = 0;
-      for (size_t ring = 0; ring < numRings; ring++) {
+    int start_bytes = 0;
+    for (const auto& pd : *poly_data_vec) {
+      size_t num_rings = pd.ring_sizes.size();
+      CHECK_GE(num_rings, 0u);
+      size_t last_ring = num_rings - 1;
+      int start_vert = 0;
+      for (size_t ring = 0; ring < num_rings; ring++) {
         int rs = pd.ring_sizes[ring];
         CHECK_GE(rs, 3);
         // copy raw verts
         for (int i = 0; i < rs; ++i) {
-          CHECK_LT(startBytes, numTotalBytes);
-          memcpy(byteData + startBytes, &pd.x_coords[startVert + i], dataSz);
-          startBytes += dataSz;
-          CHECK_LT(startBytes, numTotalBytes);
-          memcpy(byteData + startBytes, &pd.y_coords[startVert + i], dataSz);
-          startBytes += dataSz;
+          CHECK_LT(start_bytes, num_total_bytes);
+          memcpy(byte_data.get() + start_bytes, &pd.x_coords[start_vert + i], data_size);
+          start_bytes += data_size;
+          CHECK_LT(start_bytes, num_total_bytes);
+          memcpy(byte_data.get() + start_bytes, &pd.y_coords[start_vert + i], data_size);
+          start_bytes += data_size;
         }
         // repeat first three verts
         for (int i = 0; i < 3; ++i) {
-          CHECK_LT(startBytes, numTotalBytes);
-          memcpy(byteData + startBytes, &pd.x_coords[startVert + i], dataSz);
-          startBytes += dataSz;
-          CHECK_LT(startBytes, numTotalBytes);
-          memcpy(byteData + startBytes, &pd.y_coords[startVert + i], dataSz);
-          startBytes += dataSz;
+          CHECK_LT(start_bytes, num_total_bytes);
+          memcpy(byte_data.get() + start_bytes, &pd.x_coords[start_vert + i], data_size);
+          start_bytes += data_size;
+          CHECK_LT(start_bytes, num_total_bytes);
+          memcpy(byte_data.get() + start_bytes, &pd.y_coords[start_vert + i], data_size);
+          start_bytes += data_size;
         }
         // separator between rings only
-        if (ring < lastRing) {
+        if (ring < last_ring) {
           // separator
-          CHECK_LT(startBytes, numTotalBytes);
-          memcpy(byteData + startBytes, &SEPARATOR_VAL, dataSz);
-          startBytes += dataSz;
-          CHECK_LT(startBytes, numTotalBytes);
-          memcpy(byteData + startBytes, &SEPARATOR_VAL, dataSz);
-          startBytes += dataSz;
+          CHECK_LT(start_bytes, num_total_bytes);
+          memcpy(byte_data.get() + start_bytes, &SEPARATOR_VAL, data_size);
+          start_bytes += data_size;
+          CHECK_LT(start_bytes, num_total_bytes);
+          memcpy(byte_data.get() + start_bytes, &SEPARATOR_VAL, data_size);
+          start_bytes += data_size;
         }
         // next ring
-        startVert += rs;
+        start_vert += rs;
       }
       // bounds
       typename T::datatype bounds[8] = {pd.bounds.getMinPoint()[0],  // LL
@@ -1213,55 +1159,55 @@ int populatePolyData(std::unique_ptr<char[]>& byteDataPtr,
                                         pd.bounds.getMaxPoint()[1],
                                         pd.bounds.getMaxPoint()[0],  // LR
                                         pd.bounds.getMinPoint()[1]};
-      CHECK_LT(startBytes, numTotalBytes);
-      memcpy(byteData + startBytes, &bounds, dataSz * 8);
-      startBytes += dataSz * 8;
+      CHECK_LT(start_bytes, num_total_bytes);
+      memcpy(byte_data.get() + start_bytes, &bounds, data_size * 8);
+      start_bytes += data_size * 8;
     }
-    CHECK_EQ(startBytes, numTotalBytes);
+    CHECK_EQ(start_bytes, num_total_bytes);
   } else {
     // sequential version
-    int startBytesX = 0;
-    int startBytesY = numTotalVerts * dataSz;
-    const size_t numBytes3 = 3 * dataSz;
-    for (const auto& pd : *polyDataVec) {
+    int start_bytes_x = 0;
+    int start_bytes_y = num_total_verts * data_size;
+    const size_t num_bytes3 = 3 * data_size;
+    for (const auto& pd : *poly_data_vec) {
       // x and y must be the same size
       CHECK(pd.x_coords.size() == pd.y_coords.size());
-      size_t numRings = pd.ring_sizes.size();
-      size_t lastRing = numRings - 1;
-      int startVert = 0;
-      for (size_t ring = 0; ring < numRings; ring++) {
+      size_t num_rings = pd.ring_sizes.size();
+      size_t last_ring = num_rings - 1;
+      int start_vert = 0;
+      for (size_t ring = 0; ring < num_rings; ring++) {
         int rs = pd.ring_sizes[ring];
         CHECK_GE(rs, 3);
         // copy x and y raw verts
-        const size_t numBytesRaw = rs * dataSz;
-        CHECK_LT(startBytesX, numTotalBytes);
-        CHECK_LT(startBytesY, numTotalBytes);
-        memcpy(byteData + startBytesX, &pd.x_coords[startVert], numBytesRaw);
-        memcpy(byteData + startBytesY, &pd.y_coords[startVert], numBytesRaw);
+        const size_t numBytesRaw = rs * data_size;
+        CHECK_LT(start_bytes_x, num_total_bytes);
+        CHECK_LT(start_bytes_y, num_total_bytes);
+        memcpy(byte_data.get() + start_bytes_x, &pd.x_coords[start_vert], numBytesRaw);
+        memcpy(byte_data.get() + start_bytes_y, &pd.y_coords[start_vert], numBytesRaw);
         // step
-        startBytesX += numBytesRaw;
-        startBytesY += numBytesRaw;
+        start_bytes_x += numBytesRaw;
+        start_bytes_y += numBytesRaw;
         // repeat and and y first three verts
-        CHECK_LT(startBytesX, numTotalBytes);
-        CHECK_LT(startBytesY, numTotalBytes);
-        memcpy(byteData + startBytesX, &pd.x_coords[startVert], numBytes3);
-        memcpy(byteData + startBytesY, &pd.y_coords[startVert], numBytes3);
+        CHECK_LT(start_bytes_x, num_total_bytes);
+        CHECK_LT(start_bytes_y, num_total_bytes);
+        memcpy(byte_data.get() + start_bytes_x, &pd.x_coords[start_vert], num_bytes3);
+        memcpy(byte_data.get() + start_bytes_y, &pd.y_coords[start_vert], num_bytes3);
         // step
-        startBytesX += numBytes3;
-        startBytesY += numBytes3;
+        start_bytes_x += num_bytes3;
+        start_bytes_y += num_bytes3;
         // separator between rings only
-        if (ring < lastRing) {
+        if (ring < last_ring) {
           // separator
-          CHECK_LT(startBytesX, numTotalBytes);
-          CHECK_LT(startBytesY, numTotalBytes);
-          memcpy(byteData + startBytesX, &SEPARATOR_VAL, dataSz);
-          memcpy(byteData + startBytesY, &SEPARATOR_VAL, dataSz);
+          CHECK_LT(start_bytes_x, num_total_bytes);
+          CHECK_LT(start_bytes_y, num_total_bytes);
+          memcpy(byte_data.get() + start_bytes_x, &SEPARATOR_VAL, data_size);
+          memcpy(byte_data.get() + start_bytes_y, &SEPARATOR_VAL, data_size);
           // step
-          startBytesX += dataSz;
-          startBytesY += dataSz;
+          start_bytes_x += data_size;
+          start_bytes_y += data_size;
         }
         // next ring
-        startVert += rs;
+        start_vert += rs;
       }
       // bounds
       typename T::datatype boundsX[4] = {pd.bounds.getMinPoint()[0],   // LLX
@@ -1272,19 +1218,19 @@ int populatePolyData(std::unique_ptr<char[]>& byteDataPtr,
                                          pd.bounds.getMaxPoint()[1],   // ULY
                                          pd.bounds.getMaxPoint()[1],   // URY
                                          pd.bounds.getMinPoint()[1]};  // LRY
-      CHECK_LT(startBytesX, numTotalBytes);
-      CHECK_LT(startBytesY, numTotalBytes);
-      memcpy(byteData + startBytesX, &boundsX, dataSz * 4);
-      memcpy(byteData + startBytesY, &boundsY, dataSz * 4);
-      startBytesX += dataSz * 4;
-      startBytesY += dataSz * 4;
+      CHECK_LT(start_bytes_x, num_total_bytes);
+      CHECK_LT(start_bytes_y, num_total_bytes);
+      memcpy(byte_data.get() + start_bytes_x, &boundsX, data_size * 4);
+      memcpy(byte_data.get() + start_bytes_y, &boundsY, data_size * 4);
+      start_bytes_x += data_size * 4;
+      start_bytes_y += data_size * 4;
     }
-    CHECK_EQ(startBytesX, numTotalVerts * dataSz);
-    CHECK_EQ(startBytesY, numTotalBytes);
+    CHECK_EQ(start_bytes_x, num_total_verts * data_size);
+    CHECK_EQ(start_bytes_y, num_total_bytes);
   }
 
   // done
-  return numTotalBytes;
+  return num_total_bytes;
 }
 
 JSONLocation getCoordStartItem(const JSONLocation& coord_loc) {
@@ -1297,25 +1243,25 @@ JSONLocation getCoordStartItem(const JSONLocation& coord_loc) {
   return first_item_loc;
 }
 
-DataColumnUqPtr createPolyDataColumnFromRowMajorObj(const std::string& columnName,
+DataColumnUqPtr createPolyDataColumnFromRowMajorObj(const std::string& column_name,
                                                     const JSONLocation& x_coord_loc,
                                                     const JSONLocation& y_coord_loc,
                                                     const JSONLocation& arr_loc) {
   const auto x_item_loc = getCoordStartItem(x_coord_loc);
   const auto y_item_loc = getCoordStartItem(y_coord_loc);
-  DataColumnUqPtr polyDataColumnPtr;
+  DataColumnUqPtr poly_data_column_ptr;
   if (x_item_loc.isNumber()) {
     RUNTIME_EX_ASSERT(
         y_item_loc.isNumber(),
         RapidJSONUtils::createJsonParseError(
             arr_loc, "x and y coordinates of the array are different types."));
     // TODO(croot): How do we properly handle floats?
-    polyDataColumnPtr = std::make_unique<TDataColumn<PolyData2dDS>>(
-        columnName, arr_loc, DataColumn::InitType::ROW_MAJOR);
-    auto polyDataColumn =
-        dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumnPtr.get());
-    CHECK(polyDataColumn != nullptr);
-    return polyDataColumnPtr;
+    poly_data_column_ptr = std::make_unique<TDataColumn<PolyData2dDS>>(
+        column_name, arr_loc, DataColumn::InitType::ROW_MAJOR);
+    auto poly_data_column =
+        dynamic_cast<TDataColumn<PolyData2dDS>*>(poly_data_column_ptr.get());
+    CHECK(poly_data_column != nullptr);
+    return poly_data_column_ptr;
   } else {
     THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
         x_item_loc,
@@ -1391,12 +1337,12 @@ template <>
 void TDataColumn<PolyData2dDS>::push_back(const std::string& val) {}
 
 template <>
-void TDataColumn<PolyData2dDS>::_initFromRowMajorJSONObj(const JSONLocation& json_loc) {
+void TDataColumn<PolyData2dDS>::initFromRowMajorJSONObj(const JSONLocation& json_loc) {
   RUNTIME_EX_ASSERT(json_loc.isArray(),
                     RapidJSONUtils::createJsonParseError(
                         json_loc, "Row-major data object is not an array."));
 
-  RenderGroupAnalyzer renderGroupAnalyzer;
+  RenderGroupAnalyzer render_group_analyzer;
 
   for (size_t i = 0; i < json_loc.size(); ++i) {
     const auto item_loc = json_loc[i];
@@ -1407,8 +1353,8 @@ void TDataColumn<PolyData2dDS>::_initFromRowMajorJSONObj(const JSONLocation& jso
             "Item " + std::to_string(i) +
                 " in data array must be an object for row-major-defined data."));
 
-    const auto x_loc = validateCoordinate(item_loc, PolyDataTable::xcoordName);
-    const auto y_loc = validateCoordinate(item_loc, PolyDataTable::ycoordName);
+    const auto x_loc = validateCoordinate(item_loc, PolyDataTable::x_coord_name);
+    const auto y_loc = validateCoordinate(item_loc, PolyDataTable::y_coord_name);
 
     // We know after validation that the objects at mitrx & mitry are arrays > 0
     RUNTIME_EX_ASSERT(x_loc.size() == y_loc.size(),
@@ -1418,9 +1364,9 @@ void TDataColumn<PolyData2dDS>::_initFromRowMajorJSONObj(const JSONLocation& jso
                               " in data array has mismatched sizes in the \"x\" & \"y\" "
                               "coords. They must be the same length."));
 
-    _columnDataPtr->emplace_back();
+    column_data_->emplace_back();
     if (x_loc[0].isArray()) {
-      _columnDataPtr->back().beginPoly();
+      column_data_->back().beginPoly();
       for (size_t i = 0; i < x_loc.size(); i++) {
         const auto x_item_loc = x_loc[i];
         const auto y_item_loc = y_loc[i];
@@ -1434,18 +1380,18 @@ void TDataColumn<PolyData2dDS>::_initFromRowMajorJSONObj(const JSONLocation& jso
                     "coords. They must be the same type & same length."));
 
         buildPolygonFromJSONObj<PolyData2dDS>(
-            x_item_loc, y_item_loc, _columnDataPtr->back());
+            x_item_loc, y_item_loc, column_data_->back());
       }
-      _columnDataPtr->back().endPoly();
+      column_data_->back().endPoly();
     } else {
-      _columnDataPtr->back().beginPoly();
-      buildPolygonFromJSONObj<PolyData2dDS>(x_loc, y_loc, _columnDataPtr->back());
-      _columnDataPtr->back().endPoly();
+      column_data_->back().beginPoly();
+      buildPolygonFromJSONObj<PolyData2dDS>(x_loc, y_loc, column_data_->back());
+      column_data_->back().endPoly();
     }
 
-    _columnDataPtr->back().renderGroup =
-        renderGroupAnalyzer.insertBoundsAndReturnRenderGroup(
-            _columnDataPtr->back().bounds);
+    column_data_->back().render_group =
+        render_group_analyzer.insertBoundsAndReturnRenderGroup(
+            column_data_->back().bounds);
   }
 }
 
@@ -1454,20 +1400,20 @@ QueryDataType TDataColumn<PolyData2dDS>::getColumnType() {
   return QueryDataType::POLYGON_DOUBLE;
 }
 
-std::string PolyDataTable::defaultPolyDataColumnName = "__polydata__";
+std::string PolyDataTable::kDefaultPolyDataColumnName = "__polydata__";
 
 PolyDataTable::PolyDataTable(QueryRendererContext& ctx,
                              const std::string& name,
                              const JSONLocation& json_loc,
                              QueryDataTableType type,
-                             bool buildIdColumn,
-                             DataTable::VboType vboType)
+                             bool build_id_column,
+                             DataTable::VboType vbo_type)
     : BaseQueryPolyDataTable(type)
     , BaseQueryDataTableJSON(ctx, name, json_loc)
-    , _vboType(vboType)
-    , _numRows(0) {
-  _buildPolyDataFromJSONObj(json_loc, buildIdColumn);
-  _initGpuResources(ctx.getGlobalContext());
+    , vbo_type_{vbo_type}
+    , num_rows_{0} {
+  buildPolyDataFromJSONObj(json_loc, build_id_column);
+  initGpuResources(ctx.getGlobalContext());
 }
 
 PolyDataTable::~PolyDataTable() {}
@@ -1475,7 +1421,7 @@ PolyDataTable::~PolyDataTable() {}
 bool PolyDataTable::hasData() const {
   // only need to check for vbo data here. If that doesn't exist, there would be no
   // geom to render
-  for (auto& item : _perGpuData) {
+  for (auto& item : per_gpu_data_) {
     if (item.second.vbo && item.second.vbo->numVertices()) {
       return true;
     }
@@ -1483,41 +1429,36 @@ bool PolyDataTable::hasData() const {
   return false;
 }
 
-bool PolyDataTable::hasAttribute(const std::string& attrName) const {
-  if (attrName == xcoordName || attrName == ycoordName) {
+bool PolyDataTable::hasAttribute(const std::string& attr_name) const {
+  if (attr_name == x_coord_name || attr_name == y_coord_name) {
     return true;
   } else {
-    const auto& nameLookup = _columns.get<DataColumn::ColumnName>();
-    return (nameLookup.find(attrName) != nameLookup.end());
+    const auto& nameLookup = columns_.get<DataColumn::ColumnName>();
+    return (nameLookup.find(attr_name) != nameLookup.end());
   }
 }
 
 std::set<std::string> PolyDataTable::getAllAttrNames() const {
-  std::set<std::string> rtn = {xcoordName, ycoordName};
-  for (auto& column : _columns) {
-    rtn.insert(column->columnName);
+  std::set<std::string> rtn = {x_coord_name, y_coord_name};
+  for (auto& column : columns_) {
+    rtn.insert(column->column_name);
   }
   return rtn;
 }
 
 QueryLayoutBufferWkPtr PolyDataTable::getAttributeDataBuffer(
-    const GpuId& gpuId,
-    const std::string& attrName) {
-  auto itr = _perGpuData.find(gpuId);
+    const GpuId gpu_id,
+    const std::string& attr_name) {
+  auto& gpu_data = getPerGpuData(gpu_id);
 
-  RUNTIME_EX_ASSERT(
-      itr != _perGpuData.end(),
-      createJSONRefError("Cannot get buffer for gpu " + std::to_string(gpuId) +
-                         ". Used gpus: " + to_string(getUsedGpuIds())));
+  initBuffers(gpu_data);
 
-  _initBuffers(itr->second);
-
-  if (itr->second.vbo->hasAttribute(attrName)) {
-    return itr->second.vbo;
-  } else if (itr->second.ssbo->hasAttribute(attrName)) {
-    return itr->second.ssbo;
+  if (gpu_data.vbo->hasAttribute(attr_name)) {
+    return gpu_data.vbo;
+  } else if (gpu_data.ssbo->hasAttribute(attr_name)) {
+    return gpu_data.ssbo;
   } else {
-    THROW_RUNTIME_EX(createJSONRefError("Cannot get buffer for \"" + attrName +
+    THROW_RUNTIME_EX(createJSONRefError("Cannot get buffer for \"" + attr_name +
                                         "\". Attribute does not exist."));
   }
 
@@ -1525,105 +1466,106 @@ QueryLayoutBufferWkPtr PolyDataTable::getAttributeDataBuffer(
 }
 
 std::map<GpuId, QueryLayoutBufferWkPtr> PolyDataTable::getAttributeDataBuffers(
-    const std::string& attrName) {
+    const std::string& attr_name) {
   std::map<GpuId, QueryLayoutBufferWkPtr> rtn;
-  std::map<GpuId, QueryLayoutBufferWkPtr>::iterator insertedItr;
-  std::pair<BufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> vboData;
+  std::map<GpuId, QueryLayoutBufferWkPtr>::iterator inserted_itr;
+  std::pair<BufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> vbo_data;
 
-  for (auto& itr : _perGpuData) {
-    _initBuffers(itr.second);
+  for (auto& itr : per_gpu_data_) {
+    initBuffers(itr.second);
 
-    if (itr.second.vbo->hasAttribute(attrName)) {
-      insertedItr = rtn.insert({itr.first, itr.second.vbo}).first;
-    } else if (itr.second.ssbo->hasAttribute(attrName)) {
-      insertedItr = rtn.insert({itr.first, itr.second.ssbo}).first;
+    if (itr.second.vbo->hasAttribute(attr_name)) {
+      inserted_itr = rtn.insert({itr.first, itr.second.vbo}).first;
+    } else if (itr.second.ssbo->hasAttribute(attr_name)) {
+      inserted_itr = rtn.insert({itr.first, itr.second.ssbo}).first;
     } else {
-      THROW_RUNTIME_EX(createJSONRefError("Cannot get buffers for \"" + attrName +
+      THROW_RUNTIME_EX(createJSONRefError("Cannot get buffers for \"" + attr_name +
                                           "\". Attribute does not exist."));
     }
 
-    CHECK(!rtn.begin()->second.expired() && !insertedItr->second.expired() &&
+    CHECK(!rtn.begin()->second.expired() && !inserted_itr->second.expired() &&
           rtn.begin()->second.lock()->getResourceType() ==
-              insertedItr->second.lock()->getResourceType());
+              inserted_itr->second.lock()->getResourceType());
   }
 
   return rtn;
 }
 
-SQLTypeInfo PolyDataTable::getAttributeTypeInfo(const std::string& attrName) const {
-  return QueryDataLayout::render_type_to_sql_type(getAttributeGLType(attrName));
+SQLTypeInfo PolyDataTable::getAttributeTypeInfo(const std::string& attr_name) const {
+  return QueryDataLayout::render_type_to_sql_type(getAttributeGLType(attr_name));
 }
 
-QueryDataType PolyDataTable::getAttributeType(const std::string& attrName) const {
-  return convertToQueryDataType(getAttributeGLType(attrName));
+QueryDataType PolyDataTable::getAttributeType(const std::string& attr_name) const {
+  return convertToQueryDataType(getAttributeGLType(attr_name));
 }
 
-BufferAttrType PolyDataTable::getAttributeGLType(const std::string& attrName) const {
+BufferAttrType PolyDataTable::getAttributeGLType(const std::string& attr_name) const {
   // all buffers should have the same set of attributes, so only need to check the first
   // one.
-  auto itr = _perGpuData.begin();
-  CHECK(itr != _perGpuData.end());
+  auto itr = per_gpu_data_.begin();
+  CHECK(itr != per_gpu_data_.end());
 
-  _initBuffers(itr->second);
+  initBuffers(itr->second);
 
-  BufferAttrType attrType;
-  if (itr->second.vbo->hasAttribute(attrName)) {
-    attrType = itr->second.vbo->getAttributeType(attrName);
-  } else if (itr->second.ssbo->hasAttribute(attrName)) {
-    attrType = itr->second.ssbo->getAttributeType(attrName);
+  BufferAttrType attr_type;
+  if (itr->second.vbo->hasAttribute(attr_name)) {
+    attr_type = itr->second.vbo->getAttributeType(attr_name);
+  } else if (itr->second.ssbo->hasAttribute(attr_name)) {
+    attr_type = itr->second.ssbo->getAttributeType(attr_name);
   } else {
-    THROW_RUNTIME_EX(createJSONRefError("Cannot get type for \"" + attrName +
+    THROW_RUNTIME_EX(createJSONRefError("Cannot get type for \"" + attr_name +
                                         "\". Attribute does not exist."));
   }
 
-  return attrType;
+  return attr_type;
 }
 
-BufferLayoutShPtr PolyDataTable::getAttributeGLDataLayout(const std::string& attrName) {
+BufferLayoutShPtr PolyDataTable::getAttributeGLDataLayout(const std::string& attr_name) {
   // all buffers should have the same set of attributes, so only need to check the first
   // one.
-  auto itr = _perGpuData.begin();
-  CHECK(itr != _perGpuData.end());
+  auto itr = per_gpu_data_.begin();
+  CHECK(itr != per_gpu_data_.end());
 
-  _initBuffers(itr->second);
+  initBuffers(itr->second);
 
-  BufferLayoutShPtr rtnlayout;
-  if (itr->second.vbo->hasAttribute(attrName)) {
-    auto glbuffer = itr->second.vbo->getVertexBufferPtr();
-    rtnlayout = glbuffer->getLayoutManager().getBufferLayoutAtIndex(0);
-  } else if (itr->second.ssbo->hasAttribute(attrName)) {
-    auto glbuffer = itr->second.ssbo->getShaderStorageBufferPtr();
-    rtnlayout = glbuffer->getLayoutManager().getBufferLayoutAtIndex(0);
+  BufferLayoutShPtr rtn_layout;
+  if (itr->second.vbo->hasAttribute(attr_name)) {
+    auto gl_buffer = itr->second.vbo->getVertexBufferPtr();
+    rtn_layout = gl_buffer->getLayoutManager().getBufferLayoutAtIndex(0);
+  } else if (itr->second.ssbo->hasAttribute(attr_name)) {
+    auto gl_buffer = itr->second.ssbo->getShaderStorageBufferPtr();
+    rtn_layout = gl_buffer->getLayoutManager().getBufferLayoutAtIndex(0);
   } else {
-    THROW_RUNTIME_EX(createJSONRefError("Cannot get layout for \"" + attrName +
+    THROW_RUNTIME_EX(createJSONRefError("Cannot get layout for \"" + attr_name +
                                         "\". Attribute does not exist."));
   }
 
-  return rtnlayout;
+  return rtn_layout;
 }
 
-DataColumnShPtr PolyDataTable::getColumn(const std::string& columnName) {
+DataColumnShPtr PolyDataTable::getColumn(const std::string& column_name) {
   RUNTIME_EX_ASSERT(
-      columnName != xcoordName && columnName != ycoordName,
-      createJSONRefError("\"" + columnName +
+      column_name != x_coord_name && column_name != y_coord_name,
+      createJSONRefError("\"" + column_name +
                          "\" is embedded in a special column specific to the polygon "
                          "and is not supported for external use yet."));
 
-  ColumnMap_by_name& nameLookup = _columns.get<DataColumn::ColumnName>();
+  ColumnMap_by_name& name_lookup = columns_.get<DataColumn::ColumnName>();
 
   ColumnMap_by_name::iterator itr;
-  RUNTIME_EX_ASSERT((itr = nameLookup.find(columnName)) != nameLookup.end(),
-                    createJSONRefError("Cannot get data for \"" + columnName +
+  RUNTIME_EX_ASSERT((itr = name_lookup.find(column_name)) != name_lookup.end(),
+                    createJSONRefError("Cannot get data for \"" + column_name +
                                        "\". The column does not exist."));
 
   return *itr;
 }
 
-void PolyDataTable::_updateFromJSONObj(const JSONLocation& json_loc, const bool force) {
+void PolyDataTable::updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                              const bool force) {
   CHECK(false) << "PolyDataTable::_updateFromJSONObj() has yet to be implemented.";
 }
 
-void PolyDataTable::_readDataFromFile(const JSONLocation& data_loc) {
+void PolyDataTable::readDataFromFile(const JSONLocation& data_loc) {
   CHECK(data_loc.isString());
   const auto filename = data_loc.getString();
   boost::filesystem::path p(filename);  // avoid repeated path construction below
@@ -1657,7 +1599,7 @@ void PolyDataTable::_readDataFromFile(const JSONLocation& data_loc) {
           "\" is not a supported poly data file."));
 }
 
-void PolyDataTable::_buildPolyRowsFromJSONObj(const JSONLocation& json_loc) {
+void PolyDataTable::buildPolyRowsFromJSONObj(const JSONLocation& json_loc) {
   // NOTE: obj has already been verified to be an array and have at least 1 item
   const auto item_loc = json_loc[0];
   RUNTIME_EX_ASSERT(
@@ -1665,41 +1607,42 @@ void PolyDataTable::_buildPolyRowsFromJSONObj(const JSONLocation& json_loc) {
       RapidJSONUtils::createJsonParseError(
           item_loc, "Every row of JSON polygon data must be defined as an object."));
 
-  const auto x_loc = validateCoordinate(item_loc, xcoordName);
-  const auto y_loc = validateCoordinate(item_loc, ycoordName);
+  const auto x_loc = validateCoordinate(item_loc, x_coord_name);
+  const auto y_loc = validateCoordinate(item_loc, y_coord_name);
 
-  _columns.push_back(createPolyDataColumnFromRowMajorObj(
-      defaultPolyDataColumnName, x_loc, y_loc, json_loc));
+  columns_.push_back(createPolyDataColumnFromRowMajorObj(
+      kDefaultPolyDataColumnName, x_loc, y_loc, json_loc));
 
   // init all non-coord columns
-  for (const auto& colName : item_loc.getMemberNames()) {
-    if (colName == xcoordName || colName == ycoordName) {
+  for (const auto& col_name : item_loc.getMemberNames()) {
+    if (col_name == x_coord_name || col_name == y_coord_name) {
       continue;
     }
 
-    const auto col_loc = item_loc[colName];
+    const auto col_loc = item_loc[col_name];
     // TODO: Support strings? bools? Anything else?
     if (col_loc.isNumber()) {
-      _columns.push_back(
-          DataTable::createDataColumnFromRowMajorObj(colName, col_loc, json_loc));
+      columns_.push_back(
+          DataTable::createDataColumnFromRowMajorObj(col_name, col_loc, json_loc));
     } else if (col_loc.isString()) {
       RUNTIME_EX_ASSERT(ColorRGBA::isColorString(col_loc.getString()),
                         RapidJSONUtils::createJsonParseError(
                             col_loc,
-                            "Unsupported string for polygonal data column \"" + colName +
+                            "Unsupported string for polygonal data column \"" + col_name +
                                 "\". Only color strings are currently supported."));
-      _columns.push_back(
-          DataTable::createColorDataColumnFromRowMajorObj(colName, col_loc, json_loc));
+      columns_.push_back(
+          DataTable::createColorDataColumnFromRowMajorObj(col_name, col_loc, json_loc));
     } else {
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
           col_loc,
-          "Unsupported type for polygonal data column \"" + std::string(colName) + "\""));
+          "Unsupported type for polygonal data column \"" + std::string(col_name) +
+              "\""));
     }
   }
 }
 
-void PolyDataTable::_buildPolyDataFromJSONObj(const JSONLocation& json_loc,
-                                              bool buildIdColumn) {
+void PolyDataTable::buildPolyDataFromJSONObj(const JSONLocation& json_loc,
+                                             bool build_id_column) {
   RUNTIME_EX_ASSERT(
       json_loc.isObject(),
       RapidJSONUtils::createJsonParseError(
@@ -1729,7 +1672,7 @@ void PolyDataTable::_buildPolyDataFromJSONObj(const JSONLocation& json_loc,
                       RapidJSONUtils::createJsonParseError(
                           data_loc, "There is no polygon data defined."));
 
-    _buildPolyRowsFromJSONObj(data_loc);
+    buildPolyRowsFromJSONObj(data_loc);
   } else if ((data_loc = json_loc.getMember(JSONSchema_v1::Data::kUrlProp)).isValid()) {
     RUNTIME_EX_ASSERT(data_loc.isString(),
                       RapidJSONUtils::createJsonParseError(
@@ -1737,7 +1680,7 @@ void PolyDataTable::_buildPolyDataFromJSONObj(const JSONLocation& json_loc,
                           "\"" + std::string(JSONSchema_v1::Data::kUrlProp) +
                               "\" property must be a string."));
 
-    _readDataFromFile(data_loc);
+    readDataFromFile(data_loc);
   } else {
     THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
         json_loc,
@@ -1747,73 +1690,71 @@ void PolyDataTable::_buildPolyDataFromJSONObj(const JSONLocation& json_loc,
   }
 
   // TODO(croot) - throw a warning instead if no data?
-  RUNTIME_EX_ASSERT(_columns.size(),
+  RUNTIME_EX_ASSERT(columns_.size(),
                     RapidJSONUtils::createJsonParseError(
                         json_loc, "There are no columns in the poly data table."));
-  _numRows = (*_columns.begin())->size();
+  num_rows_ = (*columns_.begin())->size();
 
-  if (buildIdColumn) {
-    TDataColumn<unsigned int>* idColumn =
-        new TDataColumn<unsigned int>(DataTable::defaultIdColumnName, _numRows);
+  if (build_id_column) {
+    TDataColumn<unsigned int>* id_column = new TDataColumn<unsigned int>(
+        std::string(DataTable::kDefaultIdColumnName), num_rows_);
 
-    for (int i = 0; i < _numRows; ++i) {
-      (*idColumn)[i] = i;
+    for (int i = 0; i < num_rows_; ++i) {
+      (*id_column)[i] = i;
     }
 
-    _columns.push_back(DataColumnUqPtr(idColumn));
+    columns_.push_back(DataColumnUqPtr(id_column));
   }
 }
 
-DataColumnShPtr PolyDataTable::_getPolyDataColumn() const {
-  const auto& nameLookup = _columns.get<DataColumn::ColumnName>();
-  auto polyitr = nameLookup.find(defaultPolyDataColumnName);
+DataColumnShPtr PolyDataTable::getPolyDataColumn() const {
+  const auto& nameLookup = columns_.get<DataColumn::ColumnName>();
+  auto polyitr = nameLookup.find(kDefaultPolyDataColumnName);
   CHECK(polyitr != nameLookup.end());
-
   return *polyitr;
 }
 
-void PolyDataTable::_initBuffers(BaseQueryPolyDataTable::PerGpuData& gpuData) const {
-  if (gpuData.vbo == nullptr) {
-    const auto& qrmGpuData = gpuData.getRootPerGpuData();
-    ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&qrmGpuData.getDeviceContext(),
-                                                       false);
-    auto& rsrcMgr = qrmGpuData.getResourceManager();
+void PolyDataTable::initBuffers(BaseQueryPolyDataTable::PerGpuData& gpu_data) const {
+  if (gpu_data.vbo == nullptr) {
+    const auto& qrm_gpu_data = gpu_data.getRootPerGpuData();
+    gfx::DeviceContext::ContextGuard ctx_guard(&qrm_gpu_data.getDeviceContext(), false);
+    auto& rsrc_mgr = qrm_gpu_data.getResourceManager();
 
-    gpuData.rows_and_polys_per_render_group =
+    gpu_data.rows_and_polys_per_render_group =
         std::make_unique<RowsAndPolysPerRenderGroup>();
-    auto vboData = _createVBOData(gpuData.rows_and_polys_per_render_group);
-    gpuData.vbo = std::make_shared<QueryVertexBuffer>(rsrcMgr);
-    gpuData.vbo->create(
-        std::get<1>(vboData).get(), std::get<2>(vboData), std::get<0>(vboData));
+    auto vbo_data = createVBOData(gpu_data.rows_and_polys_per_render_group);
+    gpu_data.vbo = std::make_shared<QueryVertexBuffer>(rsrc_mgr);
+    gpu_data.vbo->create(
+        std::get<1>(vbo_data).get(), std::get<2>(vbo_data), std::get<0>(vbo_data));
 
-    auto ssboData = _createSSBOData();
-    gpuData.ssbo = std::make_shared<QueryShaderStorageBuffer>(rsrcMgr);
-    gpuData.ssbo->create(
-        std::get<1>(ssboData).get(), std::get<2>(ssboData), std::get<0>(ssboData));
+    auto ssbo_data = createSSBOData();
+    gpu_data.ssbo = std::make_shared<QueryShaderStorageBuffer>(rsrc_mgr);
+    gpu_data.ssbo->create(
+        std::get<1>(ssbo_data).get(), std::get<2>(ssbo_data), std::get<0>(ssbo_data));
 
-    auto lineData = _createLineDrawData();
-    gpuData.ivbo_lines = std::make_shared<QueryIndirectVbo>(rsrcMgr, lineData);
+    auto line_data = createLineDrawData();
+    gpu_data.ivbo_lines = std::make_shared<QueryIndirectVbo>(rsrc_mgr, line_data);
 
-    auto polyData = _createPolyDrawData();
-    gpuData.ivbo_polys = std::make_shared<QueryIndirectVbo>(rsrcMgr, polyData);
+    auto poly_data = createPolyDrawData();
+    gpu_data.ivbo_polys = std::make_shared<QueryIndirectVbo>(rsrc_mgr, poly_data);
 
-    auto boundsData = _createBoundsDrawData();
-    gpuData.ivbo_bounds = std::make_shared<QueryIndirectVbo>(rsrcMgr, boundsData);
+    auto bounds_data = createBoundsDrawData();
+    gpu_data.ivbo_bounds = std::make_shared<QueryIndirectVbo>(rsrc_mgr, bounds_data);
   }
 }
 
 std::tuple<BufferLayoutShPtr, std::unique_ptr<char[]>, size_t>
-PolyDataTable::_createVBOData(
-    RowsAndPolysPerRenderGroupUqPtr& rowsAndPolysPerRenderGroup) const {
-  BufferLayoutShPtr vboLayoutPtr;
+PolyDataTable::createVBOData(
+    RowsAndPolysPerRenderGroupUqPtr& rows_and_polys_per_render_group) const {
+  BufferLayoutShPtr rtn_layout;
   QueryVertexBufferShPtr vbo;
 
-  auto polyDataColumn = _getPolyDataColumn();
+  auto poly_data_column = getPolyDataColumn();
 
-  switch (_vboType) {
+  switch (vbo_type_) {
     case DataTable::VboType::SEQUENTIAL: {
-      vboLayoutPtr = std::make_shared<SequentialBufferLayout>();
-      auto vboLayout = dynamic_cast<SequentialBufferLayout*>(vboLayoutPtr.get());
+      rtn_layout = std::make_shared<SequentialBufferLayout>();
+      auto vbo_layout = dynamic_cast<SequentialBufferLayout*>(rtn_layout.get());
 
       // build up the layout of the vertex buffer
 
@@ -1821,20 +1762,20 @@ PolyDataTable::_createVBOData(
       // support them ever, like fill/stroke color defined per vertex,
       // or varying stroke widths
 
-      int numBytes = 0;
+      int num_bytes = 0;
 
-      std::unique_ptr<char[]> byteDataPtr;
+      std::unique_ptr<char[]> byte_data;
 
-      switch (polyDataColumn->getColumnType()) {
+      switch (poly_data_column->getColumnType()) {
         case QueryDataType::POLYGON_DOUBLE: {
-          vboLayout->addAttribute(xcoordName, BufferAttrType::kDouble);
-          vboLayout->addAttribute(ycoordName, BufferAttrType::kDouble);
+          vbo_layout->addAttribute(x_coord_name, BufferAttrType::kDouble);
+          vbo_layout->addAttribute(y_coord_name, BufferAttrType::kDouble);
 
-          auto tPolyDataColumn =
-              dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumn.get());
+          auto t_poly_data_column =
+              dynamic_cast<TDataColumn<PolyData2dDS>*>(poly_data_column.get());
 
-          numBytes = populatePolyData<PolyData2dDS, false>(
-              byteDataPtr, rowsAndPolysPerRenderGroup, tPolyDataColumn);
+          num_bytes = populatePolyData<PolyData2dDS, false>(
+              byte_data, rows_and_polys_per_render_group, t_poly_data_column);
 
           break;
         }
@@ -1845,14 +1786,14 @@ PolyDataTable::_createVBOData(
           break;
       }
 
-      return std::make_tuple(vboLayoutPtr, std::move(byteDataPtr), numBytes);
+      return std::make_tuple(rtn_layout, std::move(byte_data), num_bytes);
 
       break;
     }
 
     case DataTable::VboType::INTERLEAVED: {
-      vboLayoutPtr = std::make_shared<InterleavedBufferLayout>();
-      auto vboLayout = dynamic_cast<InterleavedBufferLayout*>(vboLayoutPtr.get());
+      rtn_layout = std::make_shared<InterleavedBufferLayout>();
+      auto vbo_layout = dynamic_cast<InterleavedBufferLayout*>(rtn_layout.get());
 
       // build up the layout of the vertex buffer
 
@@ -1860,19 +1801,19 @@ PolyDataTable::_createVBOData(
       // support them ever, like fill/stroke color defined per vertex,
       // or varying stroke widths
 
-      int numBytes = 0;
+      int num_bytes = 0;
 
-      std::unique_ptr<char[]> byteDataPtr;
+      std::unique_ptr<char[]> byte_data;
 
-      switch (polyDataColumn->getColumnType()) {
+      switch (poly_data_column->getColumnType()) {
         case QueryDataType::POLYGON_DOUBLE: {
-          vboLayout->addAttribute(xcoordName, BufferAttrType::kDouble);
-          vboLayout->addAttribute(ycoordName, BufferAttrType::kDouble);
+          vbo_layout->addAttribute(x_coord_name, BufferAttrType::kDouble);
+          vbo_layout->addAttribute(y_coord_name, BufferAttrType::kDouble);
 
-          auto tPolyDataColumn =
-              dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumn.get());
-          numBytes = populatePolyData<PolyData2dDS, true>(
-              byteDataPtr, rowsAndPolysPerRenderGroup, tPolyDataColumn);
+          auto t_poly_data_column =
+              dynamic_cast<TDataColumn<PolyData2dDS>*>(poly_data_column.get());
+          num_bytes = populatePolyData<PolyData2dDS, true>(
+              byte_data, rows_and_polys_per_render_group, t_poly_data_column);
 
           break;
         }
@@ -1883,7 +1824,7 @@ PolyDataTable::_createVBOData(
           break;
       }
 
-      return std::make_tuple(vboLayoutPtr, std::move(byteDataPtr), numBytes);
+      return std::make_tuple(rtn_layout, std::move(byte_data), num_bytes);
 
       break;
     }
@@ -1900,92 +1841,91 @@ PolyDataTable::_createVBOData(
 }
 
 std::tuple<ShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
-PolyDataTable::_createSSBOData() const {
-  ShaderBlockLayoutShPtr blockLayoutPtr = std::make_shared<ShaderBlockLayout>(
+PolyDataTable::createSSBOData() const {
+  ShaderBlockLayoutShPtr block_layout = std::make_shared<ShaderBlockLayout>(
       BufferType::kShaderStorageBuffer, ShaderBlockLayoutType::kStd430);
 
   ColumnMap::iterator itr;
 
   // don't include the polydata column
-  std::vector<std::pair<TypelessColumnData, int>> columnData(_columns.size() - 1);
+  std::vector<std::pair<TypelessColumnData, int>> column_data(columns_.size() - 1);
 
   int idx = 0;
-  blockLayoutPtr->beginAddingAttrs();
-  for (itr = _columns.begin(); itr != _columns.end(); ++itr) {
-    if ((*itr)->columnName == defaultPolyDataColumnName) {
+  block_layout->beginAddingAttrs();
+  for (itr = columns_.begin(); itr != columns_.end(); ++itr) {
+    if ((*itr)->column_name == kDefaultPolyDataColumnName) {
       continue;
     }
 
     switch ((*itr)->getColumnType()) {
       case QueryDataType::UINT:
-        blockLayoutPtr->addAttribute<unsigned int>((*itr)->columnName);
+        block_layout->addAttribute<unsigned int>((*itr)->column_name);
         break;
       case QueryDataType::INT:
-        blockLayoutPtr->addAttribute<int>((*itr)->columnName);
+        block_layout->addAttribute<int>((*itr)->column_name);
         break;
       case QueryDataType::FLOAT:
-        blockLayoutPtr->addAttribute<float>((*itr)->columnName);
+        block_layout->addAttribute<float>((*itr)->column_name);
         break;
       case QueryDataType::DOUBLE:
-        blockLayoutPtr->addAttribute<double>((*itr)->columnName);
+        block_layout->addAttribute<double>((*itr)->column_name);
         break;
       case QueryDataType::COLOR:
-        blockLayoutPtr->addAttribute<float, 4>((*itr)->columnName);
+        block_layout->addAttribute<float, 4>((*itr)->column_name);
         break;
       default:
         THROW_RUNTIME_EX(createJSONRefError(
-            "Column type for column \"" + (*itr)->columnName + "\" in data table \"" +
+            "Column type for column \"" + (*itr)->column_name + "\" in data table \"" +
             _name + "\" is not supported. Cannot build vertex buffer."));
         break;
     }
 
-    columnData[idx] =
+    column_data[idx] =
         std::make_pair((*itr)->getTypelessColumnData(),
-                       blockLayoutPtr->getAttributeByteOffset((*itr)->columnName));
+                       block_layout->getAttributeByteOffset((*itr)->column_name));
 
     idx++;
   }
-  blockLayoutPtr->endAddingAttrs();
+  block_layout->endAddingAttrs();
 
   // now cpy the column data into one big buffer, interleaving the data, and
   // buffer it all to the gpu via the VBO.
   // char byteData[numBytes];
-  size_t bytesInBlock = blockLayoutPtr->getNumBytesInBlock();
-  size_t numBytes = bytesInBlock * _numRows;
+  size_t bytes_in_block = block_layout->getNumBytesInBlock();
+  size_t num_bytes = bytes_in_block * num_rows_;
 
-  std::unique_ptr<char[]> byteDataPtr = std::make_unique<char[]>(numBytes);
-  char* byteData = byteDataPtr.get();
-  memset(byteData, 0x0, numBytes);
+  auto byte_data = std::make_unique<char[]>(num_bytes);
+  memset(byte_data.get(), 0x0, num_bytes);
 
-  int startIdx = 0;
+  int start_idx = 0;
   int offset = 0;
-  int bytesPerItem;
-  for (int i = 0; i < _numRows; ++i) {
-    for (size_t j = 0; j < columnData.size(); ++j) {
-      bytesPerItem = columnData[j].first.numBytesPerItem;
-      offset = columnData[j].second;
-      memcpy(&byteData[startIdx + offset],
-             static_cast<char*>(columnData[j].first.data) + (i * bytesPerItem),
-             bytesPerItem);
+  int bytes_per_item;
+  for (int i = 0; i < num_rows_; ++i) {
+    for (size_t j = 0; j < column_data.size(); ++j) {
+      bytes_per_item = column_data[j].first.num_bytes_per_item;
+      offset = column_data[j].second;
+      memcpy(&byte_data[start_idx + offset],
+             static_cast<char*>(column_data[j].first.data) + (i * bytes_per_item),
+             bytes_per_item);
     }
-    startIdx += bytesInBlock;
+    start_idx += bytes_in_block;
   }
 
-  return std::make_tuple(blockLayoutPtr, std::move(byteDataPtr), numBytes);
+  return std::make_tuple(block_layout, std::move(byte_data), num_bytes);
 }
 
-std::vector<IndirectDrawVertexData> PolyDataTable::_createLineDrawData() const {
+std::vector<IndirectDrawVertexData> PolyDataTable::createLineDrawData() const {
   std::vector<IndirectDrawVertexData> data;
-  auto polyDataColumn = _getPolyDataColumn();
+  auto poly_data_column = getPolyDataColumn();
 
-  switch (polyDataColumn->getColumnType()) {
+  switch (poly_data_column->getColumnType()) {
     case QueryDataType::POLYGON_DOUBLE: {
-      auto tPolyDataColumn =
-          dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumn.get());
-      std::vector<PolyData2dDS>* polyDataVec = tPolyDataColumn->getColumnData().get();
+      auto t_poly_data_column =
+          dynamic_cast<TDataColumn<PolyData2dDS>*>(poly_data_column.get());
+      auto* poly_data_vec = t_poly_data_column->getColumnData().get();
 
-      unsigned int firstIndex = 0U;
-      for (const auto& pd : *polyDataVec) {
+      unsigned int first_index = 0U;
+      for (const auto& pd : *poly_data_vec) {
         // all lines for row together
         unsigned int count = 0U;
         for (auto rs : pd.ring_sizes) {
@@ -1995,11 +1935,11 @@ std::vector<IndirectDrawVertexData> PolyDataTable::_createLineDrawData() const {
         // no separator after last ring of row
         count--;
         // store
-        data.emplace_back(count, firstIndex);
+        data.emplace_back(count, first_index);
         // next row
-        firstIndex += count;
+        first_index += count;
         // skip bounds
-        firstIndex += 4;
+        first_index += 4;
       }
 
       break;
@@ -2014,34 +1954,34 @@ std::vector<IndirectDrawVertexData> PolyDataTable::_createLineDrawData() const {
   return data;
 }
 
-std::vector<IndirectDrawVertexData> PolyDataTable::_createPolyDrawData() const {
+std::vector<IndirectDrawVertexData> PolyDataTable::createPolyDrawData() const {
   std::vector<IndirectDrawVertexData> data;
-  auto polyDataColumn = _getPolyDataColumn();
+  auto poly_data_column = getPolyDataColumn();
 
-  switch (polyDataColumn->getColumnType()) {
+  switch (poly_data_column->getColumnType()) {
     case QueryDataType::POLYGON_DOUBLE: {
-      auto tPolyDataColumn =
-          dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumn.get());
-      std::vector<PolyData2dDS>* polyDataVec = tPolyDataColumn->getColumnData().get();
+      auto t_poly_data_column =
+          dynamic_cast<TDataColumn<PolyData2dDS>*>(poly_data_column.get());
+      auto* poly_data_vec = t_poly_data_column->getColumnData().get();
 
-      unsigned int firstIndex = 0U;
-      for (const auto& pd : *polyDataVec) {
+      unsigned int first_index = 0U;
+      for (const auto& pd : *poly_data_vec) {
         // all polys for row individually
-        size_t numRings = pd.ring_sizes.size();
-        size_t lastRing = numRings - 1;
-        for (size_t ring = 0; ring < numRings; ring++) {
+        size_t num_rings = pd.ring_sizes.size();
+        size_t last_ring = num_rings - 1;
+        for (size_t ring = 0; ring < num_rings; ring++) {
           // ring only
           unsigned int count = pd.ring_sizes[ring];
-          data.emplace_back(count, firstIndex);
+          data.emplace_back(count, first_index);
           // skip repeated points
-          firstIndex += count + 3;
+          first_index += count + 3;
           // skip separator?
-          if (ring < lastRing) {
-            firstIndex++;
+          if (ring < last_ring) {
+            first_index++;
           }
         }
         // skip bounds
-        firstIndex += 4;
+        first_index += 4;
       }
 
       break;
@@ -2056,18 +1996,18 @@ std::vector<IndirectDrawVertexData> PolyDataTable::_createPolyDrawData() const {
   return data;
 }
 
-std::vector<IndirectDrawVertexData> PolyDataTable::_createBoundsDrawData() const {
+std::vector<IndirectDrawVertexData> PolyDataTable::createBoundsDrawData() const {
   std::vector<IndirectDrawVertexData> data;
-  auto polyDataColumn = _getPolyDataColumn();
+  auto poly_data_column = getPolyDataColumn();
 
-  switch (polyDataColumn->getColumnType()) {
+  switch (poly_data_column->getColumnType()) {
     case QueryDataType::POLYGON_DOUBLE: {
-      auto tPolyDataColumn =
-          dynamic_cast<TDataColumn<PolyData2dDS>*>(polyDataColumn.get());
-      std::vector<PolyData2dDS>* polyDataVec = tPolyDataColumn->getColumnData().get();
+      auto t_poly_data_column =
+          dynamic_cast<TDataColumn<PolyData2dDS>*>(poly_data_column.get());
+      auto* poly_data_vec = t_poly_data_column->getColumnData().get();
 
-      unsigned int firstIndex = 0U;
-      for (const auto& pd : *polyDataVec) {
+      unsigned int first_index = 0U;
+      for (const auto& pd : *poly_data_vec) {
         // all lines for row together
         unsigned int count = 0U;
         for (auto rs : pd.ring_sizes) {
@@ -2077,11 +2017,11 @@ std::vector<IndirectDrawVertexData> PolyDataTable::_createBoundsDrawData() const
         // no separator after last ring of row
         count--;
         // next four are the bounds
-        data.emplace_back(4, firstIndex + count);
+        data.emplace_back(4, first_index + count);
         // next row
-        firstIndex += count;
+        first_index += count;
         // skip bounds
-        firstIndex += 4;
+        first_index += 4;
       }
 
       break;
@@ -2096,8 +2036,8 @@ std::vector<IndirectDrawVertexData> PolyDataTable::_createBoundsDrawData() const
   return data;
 }
 
-bool PolyDataTable::_initGpuResources(const GlobalRenderContext& globalContext) {
-  BaseQueryPolyDataTable::_initGpuResourcesFromBuffers(globalContext);
+bool PolyDataTable::initGpuResources(const GlobalRenderContext& global_ctx) {
+  BaseQueryPolyDataTable::initGpuResourcesFromBuffers(global_ctx);
   return false;  // the actual data was not updated here, so returning false
 }
 

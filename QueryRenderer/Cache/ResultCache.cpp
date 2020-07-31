@@ -277,11 +277,12 @@ HitTestCacheResults QueryResultCache::getQueryCacheResults(
                      [rowid_to_unpack](const auto& used_table) {
                        return HitTestTableInfo{
                            used_table,
-                           {{DataTable::defaultIdColumnName, rowid_to_unpack}}};
+                           {{DataTable::kDefaultIdColumnName, rowid_to_unpack}}};
                      });
     } else {
-      hittest_table_info.push_back({*used_tables.phys_tables.begin(),
-                                    {{DataTable::defaultIdColumnName, rowid_to_unpack}}});
+      hittest_table_info.push_back(
+          {*used_tables.phys_tables.begin(),
+           {{DataTable::kDefaultIdColumnName, rowid_to_unpack}}});
     }
   }
 

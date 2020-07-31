@@ -1,17 +1,18 @@
-#ifndef QUERYRENDERER_DATA_TYPES_H_
-#define QUERYRENDERER_DATA_TYPES_H_
+#pragma once
 
-#include <GfxDriver/Colors/ColorHCL.h>
-#include <GfxDriver/Colors/ColorHSL.h>
-#include <GfxDriver/Colors/ColorLAB.h>
-#include <GfxDriver/Colors/ColorRGBA.h>
-#include <GfxDriver/Resources/BufferLayout.h>
-#include <Shared/EnumBitmaskOps.h>
-#include <Shared/sqltypes.h>
+#include "GfxDriver/Colors/ColorHCL.h"
+#include "GfxDriver/Colors/ColorHSL.h"
+#include "GfxDriver/Colors/ColorLAB.h"
+#include "GfxDriver/Colors/ColorRGBA.h"
+#include "GfxDriver/Resources/BufferLayout.h"
+#include "Shared/EnumBitmaskOps.h"
+#include "Shared/sqltypes.h"
 
 #include <memory>
 
 namespace QueryRenderer {
+
+// @TODO(se) 7/28/20 style these enum values, but not yet
 
 enum class QueryDataType {
   UINT = 0,
@@ -90,9 +91,9 @@ using SqlQueryLineDataTableShPtr = std::shared_ptr<SqlQueryLineDataTableJSON>;
 class QuerySourceDataTable;
 using QuerySourceDataTableShPtr = std::shared_ptr<QuerySourceDataTable>;
 
-std::string to_string(QueryDataType dataType);
-std::string to_string(QueryDataTableType dataTableType);
-std::string to_string(QueryDataTableBaseType dataTableBaseType);
+std::string to_string(QueryDataType data_type);
+std::string to_string(QueryDataTableType data_table_type);
+std::string to_string(QueryDataTableBaseType data_table_base_type);
 
 template <typename T, class Enable = void>
 struct TypeToQueryDataTypeSelector {
@@ -102,21 +103,20 @@ struct TypeToQueryDataTypeSelector {
     CHECK(false) << "Needs to be defined in a specialization";
     return QueryDataType::INT;
   }
-  static ::GfxDriver::TypeGLSLShPtr getTypeGLSLPtr() {
-    return std::make_shared<::GfxDriver::TypeGLSL<BufferType, numComponents()>>();
+  static gfx::TypeGLSLShPtr getTypeGLSLPtr() {
+    return std::make_shared<gfx::TypeGLSL<BufferType, numComponents()>>();
   }
 };
 
 template <typename T>
 struct TypeToQueryDataTypeSelector<
     T,
-    typename std::enable_if<::GfxDriver::is_color<T>::value ||
-                            ::GfxDriver::is_color_union<T>::value>::type> {
+    typename std::enable_if_t<gfx::is_color<T>::value || gfx::is_color_union<T>::value>> {
   using BufferType = float;
   static constexpr int numComponents() { return 4; }
   static QueryDataType getQueryDataType() { return QueryDataType::COLOR; }
-  static ::GfxDriver::TypeGLSLShPtr getTypeGLSLPtr() {
-    return std::make_shared<::GfxDriver::TypeGLSL<BufferType, numComponents()>>();
+  static gfx::TypeGLSLShPtr getTypeGLSLPtr() {
+    return std::make_shared<gfx::TypeGLSL<BufferType, numComponents()>>();
   }
 };
 
@@ -143,14 +143,14 @@ struct TypeToQueryDataTypeSelector<std::string> {
   using BufferType = int32_t;
   static constexpr int numComponents() { return 1; }
   static QueryDataType getQueryDataType();
-  static ::GfxDriver::TypeGLSLShPtr getTypeGLSLPtr() {
-    return std::make_shared<::GfxDriver::TypeGLSL<BufferType, numComponents()>>();
+  static gfx::TypeGLSLShPtr getTypeGLSLPtr() {
+    return std::make_shared<gfx::TypeGLSL<BufferType, numComponents()>>();
   }
 };
 
 bool isArithmeticQueryDataType(const QueryDataType type);
-QueryDataType convertToQueryDataType(const ::GfxDriver::BufferAttrType gltype);
-QueryDataType convertToQueryDataType(const SQLTypeInfo& typeinfo);
+QueryDataType convertToQueryDataType(const gfx::BufferAttrType gl_type);
+QueryDataType convertToQueryDataType(const SQLTypeInfo& type_info);
 
 template <QueryDataType dataType>
 struct QueryDataTypeSelector {
@@ -182,7 +182,7 @@ struct QueryDataTypeSelector<QueryDataType::INT64> {
 };
 template <>
 struct QueryDataTypeSelector<QueryDataType::COLOR> {
-  using type = GfxDriver::ColorUnion;
+  using type = gfx::ColorUnion;
 };
 template <>
 struct QueryDataTypeSelector<QueryDataType::STRING> {
@@ -216,5 +216,3 @@ std::ostream& operator<<(std::ostream&, QueryDataTableBaseType);
 }  // namespace QueryRenderer
 
 ENABLE_BITMASK_OPS(QueryRenderer::QDTLayoutChangedFlags);
-
-#endif  // QUERYRENDERER_DATA_TYPES_H_

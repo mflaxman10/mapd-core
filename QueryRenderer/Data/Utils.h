@@ -1,9 +1,8 @@
-#ifndef QUERYRENDERER_DATA_UTILS_H_
-#define QUERYRENDERER_DATA_UTILS_H_
+#pragma once
 
-#include "../Types.h"
-#include "../Utils/RapidJSONUtils.h"
-#include "Types.h"
+#include "QueryRenderer/Data/Types.h"
+#include "QueryRenderer/Types.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
 
@@ -48,9 +47,7 @@ QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
                                     QueryRendererContext& ctx,
                                     const std::string& name = "");
 
-QueryDataLayoutShPtr getDataLayoutForAttribute(const QueryDataTableShPtr& inDataPtr,
-                                               const std::string& attrName);
+QueryDataLayoutShPtr getDataLayoutForAttribute(const QueryDataTableShPtr& in_data,
+                                               const std::string& attr_name);
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_DATA_UTILS_H_

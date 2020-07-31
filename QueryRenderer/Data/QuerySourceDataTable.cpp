@@ -6,17 +6,17 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::BufferAttrType;
-using ::GfxDriver::BufferLayoutShPtr;
-using ::GfxDriver::InterleavedBufferLayout;
-using ::GfxDriver::InterleavedBufferLayoutShPtr;
+using gfx::BufferAttrType;
+using gfx::BufferLayoutShPtr;
+using gfx::InterleavedBufferLayout;
+using gfx::InterleavedBufferLayoutShPtr;
 
 QuerySourceDataTable::QuerySourceDataTable(QueryRendererContext& ctx,
                                            const std::string& name,
                                            const JSONLocation& json_loc)
     : BaseQueryDataTable(QueryDataTableType::SOURCED, QueryDataTableBaseType::BASIC_VBO)
     , BaseQueryDataTableJSON(ctx, name, json_loc) {
-  _updateFromJSONObj(json_loc);
+  updateFromJSONObjInternal(json_loc);
 }
 
 bool QuerySourceDataTable::hasData() const {
@@ -24,14 +24,14 @@ bool QuerySourceDataTable::hasData() const {
   return false;
 }
 
-int QuerySourceDataTable::numRows(const GpuId& gpuId) {
+int QuerySourceDataTable::numRows(const GpuId gpu_id) {
   CHECK(false) << "to be implemented";
   return 0;
 }
 
-bool QuerySourceDataTable::hasAttribute(const std::string& attrName) const {
-  CHECK(_xformPtr);
-  return _xformPtr->hasAttribute(attrName);
+bool QuerySourceDataTable::hasAttribute(const std::string& attr_name) const {
+  CHECK(xform_);
+  return xform_->hasAttribute(attr_name);
 }
 
 std::set<std::string> QuerySourceDataTable::getAllAttrNames() const {
@@ -40,39 +40,39 @@ std::set<std::string> QuerySourceDataTable::getAllAttrNames() const {
 }
 
 QueryLayoutBufferWkPtr QuerySourceDataTable::getAttributeDataBuffer(
-    const GpuId& gpuId,
-    const std::string& attrName) {
+    const GpuId gpu_id,
+    const std::string& attr_name) {
   CHECK(false) << "to be implemented";
   return QueryLayoutBufferWkPtr();
 }
 
 std::map<GpuId, QueryLayoutBufferWkPtr> QuerySourceDataTable::getAttributeDataBuffers(
-    const std::string& attrName) {
+    const std::string& attr_name) {
   CHECK(false) << "to be implemented";
   return {};
 }
 
 SQLTypeInfo QuerySourceDataTable::getAttributeTypeInfo(
-    const std::string& attrName) const {
-  CHECK(_xformPtr);
-  return _xformPtr->getAttributeTypeInfo(attrName);
+    const std::string& attr_name) const {
+  CHECK(xform_);
+  return xform_->getAttributeTypeInfo(attr_name);
 }
 
-QueryDataType QuerySourceDataTable::getAttributeType(const std::string& attrName) const {
-  CHECK(_xformPtr);
-  return _xformPtr->getAttributeType(attrName);
+QueryDataType QuerySourceDataTable::getAttributeType(const std::string& attr_name) const {
+  CHECK(xform_);
+  return xform_->getAttributeType(attr_name);
 }
 
 BufferAttrType QuerySourceDataTable::getAttributeGLType(
-    const std::string& attrName) const {
-  CHECK(_xformPtr);
-  return _xformPtr->getAttributeGLType(attrName);
+    const std::string& attr_name) const {
+  CHECK(xform_);
+  return xform_->getAttributeGLType(attr_name);
 }
 
 BufferLayoutShPtr QuerySourceDataTable::getAttributeGLDataLayout(
-    const std::string& attrName) {
-  CHECK(_xformPtr);
-  return _xformPtr->getAttributeGLDataLayout(attrName);
+    const std::string& attr_name) {
+  CHECK(xform_);
+  return xform_->getAttributeGLDataLayout(attr_name);
 }
 
 std::set<GpuId> QuerySourceDataTable::getUsedGpuIds() const {
@@ -81,39 +81,39 @@ std::set<GpuId> QuerySourceDataTable::getUsedGpuIds() const {
 }
 
 std::string QuerySourceDataTable::getSourceTableName() const {
-  auto jsonDataPtr = dynamic_cast<const BaseQueryDataTableJSON*>(_dataPtr.get());
-  CHECK(jsonDataPtr);
-  return jsonDataPtr->getName();
+  auto json_data = dynamic_cast<const BaseQueryDataTableJSON*>(data_.get());
+  CHECK(json_data);
+  return json_data->getName();
 }
 
-OpType QuerySourceDataTable::getAttributeOpType(const std::string& attrName) const {
-  CHECK(_xformPtr);
-  RUNTIME_EX_ASSERT(hasAttribute(attrName),
-                    createJSONRefError("Cannot get operator type for \"" + attrName +
+OpType QuerySourceDataTable::getAttributeOpType(const std::string& attr_name) const {
+  CHECK(xform_);
+  RUNTIME_EX_ASSERT(hasAttribute(attr_name),
+                    createJSONRefError("Cannot get operator type for \"" + attr_name +
                                        "\". Output does not exist."));
 
-  auto op = _xformPtr->getOutputOp(attrName);
+  auto op = xform_->getOutputOp(attr_name);
   CHECK(op);
   return op->getOpType();
 }
 
-bool QuerySourceDataTable::isVectorAttribute(const std::string& attrName) const {
-  CHECK(_xformPtr);
-  RUNTIME_EX_ASSERT(hasAttribute(attrName),
-                    createJSONRefError("Cannot check whether \"" + attrName +
+bool QuerySourceDataTable::isVectorAttribute(const std::string& attr_name) const {
+  CHECK(xform_);
+  RUNTIME_EX_ASSERT(hasAttribute(attr_name),
+                    createJSONRefError("Cannot check whether \"" + attr_name +
                                        "\" is an array. The output does not exist."));
-  auto op = _xformPtr->getOutputOp(attrName);
+  auto op = xform_->getOutputOp(attr_name);
   CHECK(op);
   return op->isVectorOp();
 }
 
-bool QuerySourceDataTable::_isInternalCacheUpToDate() {
+bool QuerySourceDataTable::isInternalCacheUpToDate() {
   return true;  // noop, we are not maintaining an internal cache in any way that could be
                 // affected by an unchanging vega
 }
 
-void QuerySourceDataTable::_updateFromJSONObj(const JSONLocation& json_loc,
-                                              const bool force) {
+void QuerySourceDataTable::updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                                     const bool force) {
   const auto source_loc = json_loc.getMember(JSONSchema_v1::Data::kSourceProp);
   RUNTIME_EX_ASSERT(source_loc.isValid() && source_loc.isString(),
                     RapidJSONUtils::createJsonParseError(
@@ -122,21 +122,21 @@ void QuerySourceDataTable::_updateFromJSONObj(const JSONLocation& json_loc,
                             std::string(JSONSchema_v1::Data::kSourceProp) +
                             "\" property and it must be a string"));
 
-  auto sourceName = std::string(source_loc.getString());
-  if (!_ctx.isJSONCacheUpToDate(_jsonSourcePath, source_loc)) {
-    _dataPtr = _ctx.getDataTable(sourceName);
+  auto source_name = std::string(source_loc.getString());
+  if (!_ctx.isJSONCacheUpToDate(json_source_path_, source_loc)) {
+    data_ = _ctx.getDataTable(source_name);
 
     RUNTIME_EX_ASSERT(
-        _dataPtr,
+        data_,
         RapidJSONUtils::createJsonParseError(
             source_loc,
-            "Source data reference \"" + sourceName + "\" does not exist in the vega."));
+            "Source data reference \"" + source_name + "\" does not exist in the vega."));
   }
-  _jsonSourcePath = source_loc.getPathRef();
+  json_source_path_ = source_loc.getPathRef();
 
-  CHECK(_dataPtr);
-  auto jsonDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
-  CHECK(jsonDataPtr);
+  CHECK(data_);
+  auto json_data = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_);
+  CHECK(json_data);
 
   const auto xform_loc = json_loc.getMember(JSONSchema_v1::Data::kTransformProp);
   RUNTIME_EX_ASSERT(xform_loc.isValid() && xform_loc.isArray(),
@@ -150,10 +150,10 @@ void QuerySourceDataTable::_updateFromJSONObj(const JSONLocation& json_loc,
     // Be sure to clear out the cached distributed agg xform data on a data change
     _ctx.clearAggDataForEvaluator(_name);
   }
-  _xformPtr = createTransform(_ctx, _dataPtr, xform_loc);
+  xform_ = createTransform(_ctx, data_, xform_loc);
 }
 
-bool QuerySourceDataTable::_initGpuResources(const GlobalRenderContext& globalContext) {
+bool QuerySourceDataTable::initGpuResources(const GlobalRenderContext& global_ctx) {
   return false;  // noop. No additional gpu resources needed here
 }
 
@@ -161,27 +161,27 @@ bool QuerySourceDataTable::_initGpuResources(const GlobalRenderContext& globalCo
 template <>
 std::vector<std::string> QuerySourceDataTable::getTypedVectorData<std::string>(
     const std::string& attr) const {
-  CHECK(_xformPtr);
-  InteropBufferMgr mappedBuffers(_ctx.getCudaMgr(), _ctx.getGlobalContext());
+  CHECK(xform_);
+  InteropBufferMgr mapped_buffers(_ctx.getCudaMgr(), _ctx.getGlobalContext());
 
-  RUNTIME_EX_ASSERT(_xformPtr->hasOutput(attr),
+  RUNTIME_EX_ASSERT(xform_->hasOutput(attr),
                     createJSONRefError("Cannot evaluate operator for \"" + attr +
                                        "\". The output does not exist."));
 
-  auto opPtr = _xformPtr->getOutputOp(attr);
-  CHECK(opPtr);
+  auto op = xform_->getOutputOp(attr);
+  CHECK(op);
   RUNTIME_EX_ASSERT(
-      opPtr->isVectorOp(),
+      op->isVectorOp(),
       createJSONRefError("Cannot evaluate operator for \"" + attr +
                          "\". The output is not an array. Only array outputs are "
                          "currently supported for evaluating to string."));
 
-  auto evalResult = opPtr->evaluateVector<std::string>(_name, &mappedBuffers);
-  LOG_IF(INFO, !evalResult.eval_finished)
+  auto eval_result = op->evaluateVector<std::string>(_name, &mapped_buffers);
+  LOG_IF(INFO, !eval_result.eval_finished)
       << "Distributed transform evaluation for output \"" << attr
       << "\" will be continued on the "
       << (_ctx.isAggregatorRender() ? "leaves" : "aggregator") << ".";
-  return evalResult.vector;
+  return eval_result.vector;
 }
 
 }  // namespace QueryRenderer

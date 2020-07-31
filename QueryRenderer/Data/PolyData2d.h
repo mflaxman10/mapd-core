@@ -1,5 +1,5 @@
 /*
- * Copyright 2017 MapD Technologies, Inc.
+ * Copyright 2020 OmniSci, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,17 +14,16 @@
  * limitations under the License.
  */
 
-#ifndef SHARED_POLYDATA2D_H_
-#define SHARED_POLYDATA2D_H_
+#pragma once
 
 #include "Shared/ShapeDrawData.h"
-
-#include <GfxDriver/Math/AABox.h>
-#include <GfxDriver/Math/Point.h>
 
 #include <boost/geometry.hpp>
 #include <boost/geometry/geometries/box.hpp>
 #include <boost/geometry/geometries/point.hpp>
+
+#include "GfxDriver/Math/AABox.h"
+#include "GfxDriver/Math/Point.h"
 
 template <typename T, bool SEQUENTIAL>
 struct PolyData2d {
@@ -40,10 +39,10 @@ struct PolyData2d {
   std::vector<T> coords, x_coords, y_coords;
   std::vector<int> ring_sizes;
   std::vector<int> poly_rings;
-  size_t renderGroup;
+  size_t render_group;
   std::string wkt;
 
-  PolyData2d() : renderGroup(0U), _inPoly(false), _inRing(false) {}
+  PolyData2d() : render_group{0U}, in_poly_{false}, in_ring_{false} {}
   ~PolyData2d() {}
 
   size_t numVerts() const { return SEQUENTIAL ? x_coords.size() : coords.size() / 2U; }
@@ -52,8 +51,8 @@ struct PolyData2d {
 
   void beginPoly() {
     // validate
-    CHECK_EQ(_inPoly, false);
-    _inPoly = true;
+    CHECK_EQ(in_poly_, false);
+    in_poly_ = true;
 
     // start a new poly
     poly_rings.push_back(ring_sizes.size());
@@ -61,9 +60,9 @@ struct PolyData2d {
 
   void beginRing() {
     // validate
-    CHECK_EQ(_inPoly, true);
-    CHECK_EQ(_inRing, false);
-    _inRing = true;
+    CHECK_EQ(in_poly_, true);
+    CHECK_EQ(in_ring_, false);
+    in_ring_ = true;
 
     // start a new ring
     ring_sizes.push_back(0);
@@ -71,8 +70,8 @@ struct PolyData2d {
 
   void addPoint(T x, T y) {
     // validate
-    CHECK_EQ(_inPoly, true);
-    CHECK_EQ(_inRing, true);
+    CHECK_EQ(in_poly_, true);
+    CHECK_EQ(in_ring_, true);
 
     // add to coords list
     if (SEQUENTIAL) {
@@ -92,9 +91,9 @@ struct PolyData2d {
 
   void endRing() {
     // validate
-    CHECK_EQ(_inPoly, true);
-    CHECK_EQ(_inRing, true);
-    _inRing = false;
+    CHECK_EQ(in_poly_, true);
+    CHECK_EQ(in_ring_, true);
+    in_ring_ = false;
 
     // add the ring to the current poly
     poly_rings.back()++;
@@ -102,8 +101,8 @@ struct PolyData2d {
 
   void endPoly() {
     // validate
-    CHECK_EQ(_inPoly, true);
-    _inPoly = false;
+    CHECK_EQ(in_poly_, true);
+    in_poly_ = false;
   }
 
   BoostBox getBoostBox() {
@@ -116,10 +115,10 @@ struct PolyData2d {
     return box;
   }
 
-  void setWKT(const char* wktIn) { wkt = wktIn; }
+  void setWKT(const char* in_wkt) { wkt = in_wkt; }
 
  private:
-  bool _inPoly, _inRing;
+  bool in_poly_, in_ring_;
 };
 
 // explicit types
@@ -128,5 +127,3 @@ using PolyData2dFS = PolyData2d<float, true>;
 using PolyData2dFI = PolyData2d<float, false>;
 using PolyData2dDS = PolyData2d<double, true>;
 using PolyData2dDI = PolyData2d<double, false>;
-
-#endif  // SHARED_POLYDATA2D_H_

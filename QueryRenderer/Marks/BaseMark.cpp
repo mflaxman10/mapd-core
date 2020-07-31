@@ -243,7 +243,7 @@ void BaseMark::_initIds(const bool dataChanged) {
         auto dataAttrs = _dataPtr->getAllAttrNames();
         bool foundRowId = false;
         for (auto& attr : dataAttrs) {
-          if (attr == DataTable::defaultIdColumnName) {
+          if (attr == DataTable::kDefaultIdColumnName) {
             foundRowId = true;
             break;
           }
@@ -258,7 +258,7 @@ void BaseMark::_initIds(const bool dataChanged) {
             }
           }
 
-          _ids[0].initializeFromData(DataTable::defaultIdColumnName, _dataPtr);
+          _ids[0].initializeFromData(DataTable::kDefaultIdColumnName, _dataPtr);
         } else {
           _ids.clear();
         }

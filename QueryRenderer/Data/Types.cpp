@@ -1,17 +1,18 @@
-#include "Types.h"
-#include "../Utils/StringUtils.h"
+#include "QueryRenderer/Data/Types.h"
+
+#include "QueryRenderer/Utils/StringUtils.h"
 
 namespace QueryRenderer {
 
-using ::GfxDriver::BufferAttrType;
-using ::GfxDriver::ColorHCL;
-using ::GfxDriver::ColorHSL;
-using ::GfxDriver::ColorLAB;
-using ::GfxDriver::ColorRGBA;
-using ::GfxDriver::ColorUnion;
+using gfx::BufferAttrType;
+using gfx::ColorHCL;
+using gfx::ColorHSL;
+using gfx::ColorLAB;
+using gfx::ColorRGBA;
+using gfx::ColorUnion;
 
-std::string to_string(QueryDataType dataType) {
-  switch (dataType) {
+std::string to_string(QueryDataType data_type) {
+  switch (data_type) {
     case QueryDataType::UINT:
       return "UINT";
     case QueryDataType::INT:
@@ -44,8 +45,8 @@ std::string to_string(QueryDataType dataType) {
   return "";
 }
 
-std::string to_string(QueryDataTableType dataTableType) {
-  switch (dataTableType) {
+std::string to_string(QueryDataTableType data_table_type) {
+  switch (data_table_type) {
     case QueryDataTableType::SQLQUERY:
       return "SQLQUERY";
     case QueryDataTableType::EMBEDDED:
@@ -62,8 +63,8 @@ std::string to_string(QueryDataTableType dataTableType) {
   return "";
 }
 
-std::string to_string(QueryDataTableBaseType dataTableBaseType) {
-  switch (dataTableBaseType) {
+std::string to_string(QueryDataTableBaseType data_table_base_type) {
+  switch (data_table_base_type) {
     case QueryDataTableBaseType::BASIC_VBO:
       return "BASIC_VBO";
     case QueryDataTableBaseType::POLY:
@@ -138,8 +139,8 @@ bool isArithmeticQueryDataType(const QueryDataType type) {
          type == QueryDataType::UINT64 || type == QueryDataType::INT64;
 }
 
-QueryDataType convertToQueryDataType(const ::GfxDriver::BufferAttrType attrType) {
-  switch (attrType) {
+QueryDataType convertToQueryDataType(const gfx::BufferAttrType attr_type) {
+  switch (attr_type) {
     case BufferAttrType::kUint:
       return QueryDataType::UINT;
     case BufferAttrType::kInt:
@@ -156,19 +157,19 @@ QueryDataType convertToQueryDataType(const ::GfxDriver::BufferAttrType attrType)
       return QueryDataType::INT64;
     default:
       THROW_RUNTIME_EX(
-          "GL buffer attribute type: " + std::to_string(static_cast<int>(attrType)) +
+          "GL buffer attribute type: " + std::to_string(static_cast<int>(attr_type)) +
           " cannot be converted into a query data type.");
   }
 
   return QueryDataType::INT;
 }
 
-QueryDataType convertToQueryDataType(const SQLTypeInfo& typeinfo) {
-  if (typeinfo.is_string() && typeinfo.get_compression() == kENCODING_DICT) {
+QueryDataType convertToQueryDataType(const SQLTypeInfo& type_info) {
+  if (type_info.is_string() && type_info.get_compression() == kENCODING_DICT) {
     return QueryDataType::STRING;
   }
 
-  switch (typeinfo.get_type()) {
+  switch (type_info.get_type()) {
     case kBOOLEAN:
     case kTINYINT:
     case kSMALLINT:
@@ -183,13 +184,13 @@ QueryDataType convertToQueryDataType(const SQLTypeInfo& typeinfo) {
     case kDOUBLE:
       return QueryDataType::DOUBLE;
     default:
-      THROW_RUNTIME_EX("SQL type: " + typeinfo.get_type_name() +
-                       " with compression: " + typeinfo.get_compression_name() +
+      THROW_RUNTIME_EX("SQL type: " + type_info.get_type_name() +
+                       " with compression: " + type_info.get_compression_name() +
                        " cannot be converted into a query data type.");
   }
 
-  CHECK(false) << "SQL type: " << typeinfo.get_type_name()
-               << ", compression: " << typeinfo.get_compression_name();
+  CHECK(false) << "SQL type: " << type_info.get_type_name()
+               << ", compression: " << type_info.get_compression_name();
   return QueryDataType::INT;
 }
 

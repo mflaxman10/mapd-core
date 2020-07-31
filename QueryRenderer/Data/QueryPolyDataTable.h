@@ -1,42 +1,41 @@
-#ifndef QUERYRENDERER_DATA_QUERYPOLYDATATABLE_H_
-#define QUERYRENDERER_DATA_QUERYPOLYDATATABLE_H_
+#pragma once
 
-#include <GfxDriver/Drivers/GL/Resources/Types.h>
-#include "QueryDataTable.h"
+#include "GfxDriver/Drivers/GL/Resources/Types.h"
+#include "QueryRenderer/Data/QueryDataTable.h"
 
 namespace QueryRenderer {
 
 class BaseQueryPolyDataTable : public BaseQueryDataTable {
  public:
-  static std::string xcoordName;
-  static std::string ycoordName;
+  static std::string x_coord_name;
+  static std::string y_coord_name;
 
   BaseQueryPolyDataTable(QueryDataTableType type)
       : BaseQueryDataTable(type, QueryDataTableBaseType::POLY) {}
   ~BaseQueryPolyDataTable() override {}
 
-  GfxDriver::VertexBuffer* getVertexBuffer(const GpuId& gpuId) const;
-  GfxDriver::ShaderStorageBuffer* getShaderStorageBuffer(const GpuId& gpuId) const;
-  GfxDriver::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer_lines(
-      const GpuId& gpuId) const;
-  GfxDriver::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer_polys(
-      const GpuId& gpuId) const;
-  GfxDriver::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer_bounds(
-      const GpuId& gpuId) const;
+  gfx::VertexBuffer* getVertexBuffer(const GpuId gpu_id) const;
+  gfx::ShaderStorageBuffer* getShaderStorageBuffer(const GpuId gpu_id) const;
+  gfx::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer_lines(
+      const GpuId gpu_id) const;
+  gfx::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer_polys(
+      const GpuId gpu_id) const;
+  gfx::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer_bounds(
+      const GpuId gpu_id) const;
 
   virtual void setRowsAndPolysPerRenderGroup(
-      const GpuId& gpuId,
-      RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup);
+      const GpuId gpu_id,
+      RowsAndPolysPerRenderGroupUqPtr&& rows_and_polys_per_render_group);
   virtual const RowsAndPolysPerRenderGroup& getRowsAndPolysPerRenderGroup(
-      const GpuId& gpuId) const;
+      const GpuId gpu_id) const;
 
-  bool isEmpty() const { return _perGpuData.empty(); }
+  bool isEmpty() const { return per_gpu_data_.empty(); }
   std::set<GpuId> getUsedGpuIds() const override;
 
-  PolyTableByteData getPolyBufferByteData(const GpuId& gpuId) const;
-  PolyTableDataInfo getPolyBufferData(const GpuId& gpuId) const;
+  PolyTableByteData getPolyBufferByteData(const GpuId gpu_id) const;
+  PolyTableDataInfo getPolyBufferData(const GpuId gpu_id) const;
 
-  void _cleanupGpuResources();
+  void cleanupGpuResources();
 
  protected:
   class PerGpuData : public BasePerGpuData {
@@ -54,25 +53,28 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
                         const QueryIndirectVboShPtr& ivbo_lines = nullptr,
                         const QueryIndirectVboShPtr& ivbo_polys = nullptr,
                         const QueryIndirectVboShPtr& ivbo_bounds = nullptr)
-        : BasePerGpuData(rootData)
-        , vbo(vbo)
-        , ssbo(ssbo)
-        , ivbo_lines(ivbo_lines)
-        , ivbo_polys(ivbo_polys)
-        , ivbo_bounds(ivbo_bounds) {}
+        : BasePerGpuData{rootData}
+        , vbo{vbo}
+        , ssbo{ssbo}
+        , ivbo_lines{ivbo_lines}
+        , ivbo_polys{ivbo_polys}
+        , ivbo_bounds{ivbo_bounds} {}
 
     ~PerGpuData() override {
       // need to make active to properly delete gpu resources
       // TODO(croot): reset to previously active renderer?
-      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
+      gfx::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
     }
   };
   using PerGpuDataMap = std::map<GpuId, PerGpuData>;
 
-  mutable PerGpuDataMap _perGpuData;
+  mutable PerGpuDataMap per_gpu_data_;
 
-  void _initGpuResourcesFromBuffers(const GlobalRenderContext& globalContext,
-                                    const std::string& vega_data_table_name = "");
+  void initGpuResourcesFromBuffers(const GlobalRenderContext& global_ctx,
+                                   const std::string& vega_data_table_name = "");
+
+  PerGpuData& getPerGpuData(const GpuId gpu_id);
+  const PerGpuData& getPerGpuData(const GpuId gpu_id) const;
 
  private:
   friend class QueryRendererContext;
@@ -87,85 +89,84 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   ~SqlQueryPolyDataTableJSON() override = default;
 
   bool hasData() const final;
-  bool hasAttribute(const std::string& attrName) const final;
+  bool hasAttribute(const std::string& attr_name) const final;
   std::set<std::string> getAllAttrNames() const final;
-  QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
-                                                const std::string& attrName) final;
+  QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId gpu_id,
+                                                const std::string& attr_name) final;
   std::map<GpuId, QueryLayoutBufferWkPtr> getAttributeDataBuffers(
-      const std::string& attrName) final;
-  SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
-  QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::GfxDriver::BufferAttrType getAttributeGLType(const std::string& attrName) const final;
-  ::GfxDriver::BufferLayoutShPtr getAttributeGLDataLayout(
-      const std::string& attrName) final;
-  int numRows(const GpuId& gpuId) final;
+      const std::string& attr_name) final;
+  SQLTypeInfo getAttributeTypeInfo(const std::string& attr_name) const final;
+  QueryDataType getAttributeType(const std::string& attr_name) const final;
+  gfx::BufferAttrType getAttributeGLType(const std::string& attr_name) const final;
+  gfx::BufferLayoutShPtr getAttributeGLDataLayout(const std::string& attr_name) final;
+  int numRows(const GpuId gpu_id) final;
   std::set<GpuId> getUsedGpuIds() const final;
 
   bool jsonNeedsUpdating() const final { return true; }
 
   void setRowsAndPolysPerRenderGroup(
-      const GpuId& gpuId,
-      RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup) override;
+      const GpuId gpu_id,
+      RowsAndPolysPerRenderGroupUqPtr&& rows_and_polys_per_render_group) override;
   const RowsAndPolysPerRenderGroup& getRowsAndPolysPerRenderGroup(
-      const GpuId& gpuId) const override;
+      const GpuId gpu_id) const override;
 
-  bool hasQueryTypeChanged() const { return _queryTypeChanged; }
+  bool hasQueryTypeChanged() const { return query_type_changed_; }
 
  private:
-  bool _justInitialized;
-  OptionalStr _sqlQueryStrOverride;
-  std::string _polysKey;
-  std::string _factsKey;
-  std::string _aggExpr;
-  std::string _filterExpr;
-  std::string _factsTableName;
-  bool _queryTypeChanged;
+  bool just_initialized_;
+  OptionalStr sql_query_str_override_;
+  std::string polys_key_;
+  std::string facts_key_;
+  std::string agg_expr_;
+  std::string filter_expr_;
+  std::string facts_table_name_;
+  bool query_type_changed_;
 
-  const std::string& _getSqlStrToUseRef() const;
+  const std::string& getSqlStrToUseRef() const;
 
-  bool _isInternalCacheUpToDate() final;
-  void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;
-  bool _runQueryAndInitResources(const GlobalRenderContext& globalContext,
-                                 bool isInitializing,
-                                 const JSONLocation* json_loc,
-                                 const bool force_noninsitu_render);
-  bool _initGpuResources(const GlobalRenderContext& globalContext) final;
-  bool _hasTmpTableBuffers();
-  void _postSceneGraphUpdate() final;
+  bool isInternalCacheUpToDate() final;
+  void updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                 const bool force_update = false) final;
+  bool runQueryAndInitResources(const GlobalRenderContext& global_ctx,
+                                bool is_initializing,
+                                const JSONLocation* json_loc,
+                                const bool force_non_in_situ_render);
+  bool initGpuResources(const GlobalRenderContext& global_ctx) final;
+  bool hasTmpTableBuffers();
+  void postSceneGraphUpdate() final;
 };
 
 // TODO(croot): create a base class for basic data tables (i.e. DataTable/PolyDataTable)
 class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJSON {
  public:
-  static std::string defaultPolyDataColumnName;
+  static std::string kDefaultPolyDataColumnName;
 
   PolyDataTable(QueryRendererContext& ctx,
                 const std::string& name,
                 const JSONLocation& json_loc,
                 QueryDataTableType type,
-                bool buildIdColumn = false,
-                DataTable::VboType vboType = DataTable::VboType::SEQUENTIAL);
+                bool build_id_column = false,
+                DataTable::VboType vbo_type = DataTable::VboType::SEQUENTIAL);
   ~PolyDataTable() override;
 
-  int numRows(const GpuId& gpuId) override { return _numRows; }
+  int numRows(const GpuId gpu_id) override { return num_rows_; }
 
   bool hasData() const final;
-  bool hasAttribute(const std::string& attrName) const final;
+  bool hasAttribute(const std::string& attr_name) const final;
   std::set<std::string> getAllAttrNames() const final;
-  QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
-                                                const std::string& attrName) final;
+  QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId gpu_id,
+                                                const std::string& attr_name) final;
   std::map<GpuId, QueryLayoutBufferWkPtr> getAttributeDataBuffers(
-      const std::string& attrName) final;
-  SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
-  QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::GfxDriver::BufferAttrType getAttributeGLType(const std::string& attrName) const final;
-  ::GfxDriver::BufferLayoutShPtr getAttributeGLDataLayout(
-      const std::string& attrName) final;
-  DataColumnShPtr getColumn(const std::string& columnName);
+      const std::string& attr_name) final;
+  SQLTypeInfo getAttributeTypeInfo(const std::string& attr_name) const final;
+  QueryDataType getAttributeType(const std::string& attr_name) const final;
+  gfx::BufferAttrType getAttributeGLType(const std::string& attr_name) const final;
+  gfx::BufferLayoutShPtr getAttributeGLDataLayout(const std::string& attr_name) final;
+  DataColumnShPtr getColumn(const std::string& column_name);
 
  private:
-  DataTable::VboType _vboType;
-  int _numRows;
+  DataTable::VboType vbo_type_;
+  int num_rows_;
 
   using ColumnMap = boost::multi_index_container<
       DataColumnShPtr,
@@ -176,33 +177,32 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
           boost::multi_index::hashed_unique<
               boost::multi_index::tag<DataColumn::ColumnName>,
               boost::multi_index::
-                  member<DataColumn, std::string, &DataColumn::columnName>>>>;
+                  member<DataColumn, std::string, &DataColumn::column_name>>>>;
 
   using ColumnMap_by_name = ColumnMap::index<DataColumn::ColumnName>::type;
 
-  ColumnMap _columns;
+  ColumnMap columns_;
 
-  void _updateFromJSONObj(const JSONLocation& json_loc, const bool force = false) final;
+  void updateFromJSONObjInternal(const JSONLocation& json_loc,
+                                 const bool force_update = false) final;
 
-  void _buildPolyRowsFromJSONObj(const JSONLocation& json_loc);
-  void _buildPolyDataFromJSONObj(const JSONLocation& json_loc, bool buildIdColumn);
+  void buildPolyRowsFromJSONObj(const JSONLocation& json_loc);
+  void buildPolyDataFromJSONObj(const JSONLocation& json_loc, bool build_id_column);
 
-  void _readDataFromFile(const JSONLocation& data_loc);
+  void readDataFromFile(const JSONLocation& data_loc);
 
-  DataColumnShPtr _getPolyDataColumn() const;
+  DataColumnShPtr getPolyDataColumn() const;
 
-  void _initBuffers(BaseQueryPolyDataTable::PerGpuData& perGpuData) const;
-  std::tuple<::GfxDriver::BufferLayoutShPtr, std::unique_ptr<char[]>, size_t>
-  _createVBOData(RowsAndPolysPerRenderGroupUqPtr& rowsAndPolysPerRenderGroup) const;
-  std::tuple<::GfxDriver::ShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
-  _createSSBOData() const;
-  std::vector<::GfxDriver::IndirectDrawVertexData> _createLineDrawData() const;
-  std::vector<::GfxDriver::IndirectDrawVertexData> _createPolyDrawData() const;
-  std::vector<::GfxDriver::IndirectDrawVertexData> _createBoundsDrawData() const;
+  void initBuffers(BaseQueryPolyDataTable::PerGpuData& per_gpu_data) const;
+  std::tuple<gfx::BufferLayoutShPtr, std::unique_ptr<char[]>, size_t> createVBOData(
+      RowsAndPolysPerRenderGroupUqPtr& rows_and_polys_per_render_group) const;
+  std::tuple<gfx::ShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
+  createSSBOData() const;
+  std::vector<gfx::IndirectDrawVertexData> createLineDrawData() const;
+  std::vector<gfx::IndirectDrawVertexData> createPolyDrawData() const;
+  std::vector<gfx::IndirectDrawVertexData> createBoundsDrawData() const;
 
-  bool _initGpuResources(const GlobalRenderContext& globalContext) final;
+  bool initGpuResources(const GlobalRenderContext& global_ctx) final;
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_DATA_QUERYPOLYDATATABLE_H_

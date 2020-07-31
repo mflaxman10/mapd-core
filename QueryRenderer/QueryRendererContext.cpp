@@ -85,7 +85,7 @@ void QueryRendererContext::updateConfigGpuResources() {
   for (auto data_table : data_table_map_) {
     auto base_data_table = std::dynamic_pointer_cast<BaseQueryDataTable>(data_table);
     CHECK(base_data_table);
-    if (base_data_table->_initGpuResources(getGlobalContext())) {
+    if (base_data_table->initGpuResources(getGlobalContext())) {
       auto json_ref_obj = std::dynamic_pointer_cast<JSONRefObject>(base_data_table);
       if (json_ref_obj) {
         fireRefEvent(RefEventType::UPDATE, json_ref_obj);
@@ -111,7 +111,7 @@ void QueryRendererContext::updateConfigGpuResources() {
 void QueryRendererContext::postJSONUpdate() {
   RENDER_LOG_SCOPE();
   for (auto data_table : data_table_map_) {
-    data_table->_postJSONUpdate();
+    data_table->postJSONUpdate();
   }
 
   for (auto& scale : scale_config_map_) {
@@ -432,11 +432,11 @@ void QueryRendererContext::releaseLineOrPolyBuffers() {
   for (auto data : data_table_map_) {
     auto line_data = std::dynamic_pointer_cast<SqlQueryLineDataTableJSON>(data);
     if (line_data) {
-      line_data->_cleanupGpuResources();
+      line_data->cleanupGpuResources();
     } else {
       auto poly_data = std::dynamic_pointer_cast<SqlQueryPolyDataTableJSON>(data);
       if (poly_data) {
-        poly_data->_cleanupGpuResources();
+        poly_data->cleanupGpuResources();
       }
     }
   }
@@ -830,7 +830,7 @@ void QueryRendererContext::setAggDataMap(const AggDataMap& aggMap,
       if (data_itr != data_lookup.end()) {
         auto source_data_table = dynamic_cast<QuerySourceDataTable*>(data_itr->get());
         CHECK(source_data_table);
-        source_data_table->_markAggXformsDirtyAfterRenderStep();
+        source_data_table->markAggXformsDirtyAfterRenderStep();
         fireRefEvent(RefEventType::UPDATE, *data_itr);
       }
     }
@@ -965,7 +965,7 @@ void QueryRendererContext::updateSceneGraph() {
   // TODO(croot): use a proper signal/slot for this - use boost::signals2
   // TODO(croot): handle scales/projections/marks?
   for (auto data_table : data_table_map_) {
-    data_table->_postSceneGraphUpdate();
+    data_table->postSceneGraphUpdate();
   }
 }
 

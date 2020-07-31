@@ -13,7 +13,7 @@ class BaseXform : public BaseQueryDataTable {
 
   bool hasAttribute(const std::string& attrName) const final;
   std::set<std::string> getAllAttrNames() const final;
-  QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId& gpuId,
+  QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId gpuId,
                                                 const std::string& attrName) final;
   std::map<GpuId, QueryLayoutBufferWkPtr> getAttributeDataBuffers(
       const std::string& attrName) final;
@@ -53,7 +53,7 @@ class BaseXform : public BaseQueryDataTable {
  private:
   void initialize(const XformShPtr& ptr, const JSONLocation& obj_loc);
   virtual void _initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) = 0;
-  bool _initGpuResources(const GlobalRenderContext& globalContext) final;
+  bool initGpuResources(const GlobalRenderContext& global_ctx) final;
   void _markAggOpsDirtyAfterRenderStep(const std::string& evaluatorName);
   virtual void _markAggOpsDirtyAfterRenderStepInternal(
       const std::string& evaluatorName) = 0;

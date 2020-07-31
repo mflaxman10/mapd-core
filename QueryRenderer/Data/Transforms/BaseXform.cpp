@@ -20,7 +20,7 @@ std::set<std::string> BaseXform::getAllAttrNames() const {
   return std::set<std::string>(attrvec.begin(), attrvec.end());
 }
 
-QueryLayoutBufferWkPtr BaseXform::getAttributeDataBuffer(const GpuId& gpuId,
+QueryLayoutBufferWkPtr BaseXform::getAttributeDataBuffer(const GpuId gpuId,
                                                          const std::string& attrName) {
   CHECK(false) << "To be implemented";
   return QueryLayoutBufferWkPtr();
@@ -67,7 +67,7 @@ std::set<GpuId> BaseXform::getUsedGpuIds() const {
   return {};
 }
 
-bool BaseXform::_initGpuResources(const GlobalRenderContext& globalContext) {
+bool BaseXform::initGpuResources(const GlobalRenderContext& globalContext) {
   CHECK(false) << "To be implemented";
   return false;
 }

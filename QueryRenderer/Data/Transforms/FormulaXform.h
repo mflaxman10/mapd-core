@@ -11,7 +11,7 @@ class FormulaXform : public BaseXform {
   ~FormulaXform() override {}
 
   bool hasData() const final { return true; }
-  int numRows(const GpuId& gpuId) final { return 1; }
+  int numRows(const GpuId gpuId) final { return 1; }
 
   XformType getXformType() const final { return XformType::FORMULA; }
   bool hasOutput(const std::string& output) const final;

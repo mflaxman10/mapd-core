@@ -97,6 +97,12 @@ class GlobalRenderContext : private boost::noncopyable {
   Data_Namespace::DataMgr* getDataMgr();
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const;
 
+  // accum renderer
+  AccumRenderer& getAccumRenderer() const {
+    CHECK(accum_renderer_);
+    return *accum_renderer_;
+  }
+
  private:
   const QueryRenderManager& render_mgr_;
   const gfx::GfxContext& gfx_context_;
@@ -106,6 +112,7 @@ class GlobalRenderContext : private boost::noncopyable {
   SeparateMultiSamplesPassUqPtr separate_multisamples_pass_;
   QueryRenderCompositorUqPtr multi_gpu_compositor_;
   DistributedRenderBufferCompositorUqPtr distributed_compositor_;
+  AccumRendererUqPtr accum_renderer_;
 
   std::unique_ptr<QueryResultCache> query_result_cache_;
 

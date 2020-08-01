@@ -11,6 +11,7 @@
 #include "QueryRenderer/Cache/ResultCache.h"
 #include "QueryRenderer/QueryRenderManager.h"
 #include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Rendering/AccumRenderer.h"
 #include "QueryRenderer/Rendering/DistributedRenderBufferCompositor.h"
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
@@ -69,6 +70,8 @@ GlobalRenderContext::~GlobalRenderContext() {
   }
 
   smaa_pass_ = nullptr;
+
+  accum_renderer_ = nullptr;
 }
 
 void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
@@ -275,6 +278,9 @@ void GlobalRenderContext::initCachesAndResources() {
     multi_gpu_compositor_ = std::make_unique<QueryRenderCompositor>(
         *this, cuda_mgr, use_last_gpu_for_compositor_);
   }
+
+  // make an accum renderer
+  accum_renderer_ = std::make_unique<AccumRenderer>(*this);
 #endif  // HAVE_CUDA
 }
 

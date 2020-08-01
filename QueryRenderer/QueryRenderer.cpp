@@ -6,6 +6,7 @@
 #include "QueryRenderer/Marks/BaseMark.h"
 #include "QueryRenderer/Projections/Projection.h"
 #include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Rendering/AccumRenderer.h"
 #include "QueryRenderer/Rendering/DistributedRenderBufferCompositor.h"
 #include "QueryRenderer/Rendering/HitTestBuffers.h"
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"
@@ -197,10 +198,13 @@ void QueryRenderer::render(QueryRendererContext& ctx,
                                                 const std::set<GpuId>&,
                                                 const QueryRendererContext&,
                                                 int,
-                                                ScaleAccumRender* accumRenderer) {
-              if (accumRenderer) {
-                accumRenderer->render(
-                    device_context, *render_fbo, ctx.getWidth(), ctx.getHeight());
+                                                ScaleAccumRender* scale_accum_render) {
+              if (scale_accum_render) {
+                ctx.getGlobalContext().getAccumRenderer().render(*scale_accum_render,
+                                                                 device_context,
+                                                                 *render_fbo,
+                                                                 ctx.getWidth(),
+                                                                 ctx.getHeight());
               }
             });
 

@@ -5,13 +5,13 @@
 
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/PerGpuData.h"
+#include "QueryRenderer/Rendering/RenderAccumStats.h"
 #include "QueryRenderer/Scales/Types.h"
 #include "QueryRenderer/Types.h"
 #include "QueryRenderer/Utils/AnyDataType.h"
 
 namespace QueryRenderer {
 
-struct RenderAccumStats;
 class QueryFramebuffer;
 
 class ScaleAccumRender : boost::noncopyable {
@@ -71,19 +71,14 @@ class ScaleAccumRender : boost::noncopyable {
 
   void bindScaleSubroutines(gfx::ShaderManager::Builder& builder);
 
-  // rendering
-  void preRender(const GpuId& gpu_id);
-  void postRender(const GpuId& gpu_id);
-  void render(const gfx::DeviceContext& device_context,
-              QueryFramebuffer& framebuffer,
-              const uint32_t width,
-              const uint32_t height,
-              const gfx::Texture2dArray* comp_texture_array = nullptr);
-
   // textures
   void initGpuResources(QueryRendererContext& render_context, bool is_initializing);
-  const std::vector<gfx::Texture2d*>& getTextureArrayRef(const GpuId& gpu_id);
+  std::vector<gfx::Texture2d*>& getTextureArrayRef(
+      const GpuId& gpu_id);  // made non-const
   uint32_t getNumTextures();
+
+  void preRender(const GpuId& gpu_id);
+  void postRender(const GpuId& gpu_id);
 
   //
   // Percent Accumulation
@@ -95,6 +90,21 @@ class ScaleAccumRender : boost::noncopyable {
   // Logging
   // FIXME(scb) - verify output is useful
   std::string toString() const;
+
+  // added (some maybe temporary)
+  BaseScale& getParentScale() const { return parent_scale_; }
+  bool doFindMinDensity() const { return do_find_min_density_; }
+  bool doFindMaxDensity() const { return do_find_max_density_; }
+  bool doFindStdDev() const { return do_find_std_dev_; }
+  uint32_t getMinDensity() const { return min_density_; }
+  uint32_t getMaxDensity() const { return max_density_; }
+  uint8_t getNumMinStdDev() const { return num_min_std_dev_; }
+  uint8_t getNumMaxStdDev() const { return num_max_std_dev_; }
+  gfx::Material* get2ndPassMaterialSingle(const GpuId& gpu_id);
+  gfx::Material* get2ndPassMaterialArray(const GpuId& gpu_id);
+  gfx::Pipeline* getPipelineSingle(const GpuId& gpu_id);
+  gfx::Pipeline* getPipelineArray(const GpuId& gpu_id);
+  void setAccumStats(const RenderAccumStats& accum_stats);
 
  private:
   BaseScale& parent_scale_;
@@ -171,15 +181,6 @@ class ScaleAccumRender : boost::noncopyable {
 
   void clearResources();
   void destroyPipelines();
-
-  RenderAccumStats runExtentsPass(const gfx::DeviceContext& device_context,
-                                  const AccumExtentsPipelines& pipelines,
-                                  gfx::Texture2d* extent_texture,
-                                  const gfx::Texture2d* texture,
-                                  const gfx::Texture2dArray* texture_array,
-                                  bool do_calc_std_dev,
-                                  const uint32_t width,
-                                  const uint32_t height);
 
   std::string getSubroutineName() const;
 

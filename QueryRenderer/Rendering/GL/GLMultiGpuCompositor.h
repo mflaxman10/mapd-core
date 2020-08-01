@@ -154,14 +154,14 @@ class GLMultiGpuCompositor : public QueryRenderCompositorImpl {
                         QueryFramebuffer& framebuffer,
                         const QueryRendererContext& render_context,
                         const int pass_index,
-                        ScaleAccumRender* accum_renderer,
+                        ScaleAccumRender* scale_accum_render,
                         const int accumulator_index);
 
   void compositePass(const std::set<GpuId>& render_used_gpus,
                      const std::set<GpuId>& pass_used_gpus,
                      const QueryRendererContext& render_context,
                      const int pass_index,
-                     ScaleAccumRender* accum_renderer);
+                     ScaleAccumRender* scale_accum_render);
 
   PassCompleteCBFunc pass_complete_override_cb_;
 };

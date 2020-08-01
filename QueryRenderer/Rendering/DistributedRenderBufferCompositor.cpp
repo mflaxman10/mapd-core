@@ -12,6 +12,7 @@
 #include "QueryRenderer/Interface/Distributed/RawRenderPassData.h"
 #include "QueryRenderer/Marks/BaseMark.h"
 #include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Rendering/AccumRenderer.h"
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 #include "QueryRenderer/ResourceTracking.h"
 #include "Shared/measure.h"
@@ -365,14 +366,16 @@ void DistributedRenderBufferCompositor::render(
               CHECK(markConfigs.size() >= 1 && markConfigs[0]->hasAccumulator());
               auto scalePtr = markConfigs[0]->getAccumulatorScale();
               CHECK(scalePtr);
-              auto accumRender = scalePtr->getAccumRender();
-              CHECK(accumRender);
-              accumRender->initGpuResources(ctx, true);
-              accumRender->render(deviceContext,
-                                  _framebuffer,
-                                  width,
-                                  height,
-                                  _accumulationTextureArray.get());
+              auto scale_accum_render = scalePtr->getAccumRender();
+              CHECK(scale_accum_render);
+              scale_accum_render->initGpuResources(ctx, true);
+              ctx.getGlobalContext().getAccumRenderer().render(
+                  *scale_accum_render,
+                  deviceContext,
+                  _framebuffer,
+                  width,
+                  height,
+                  _accumulationTextureArray.get());
 
               // restore state that the accum render changed
               _framebuffer.setHitTest(doHitTest);

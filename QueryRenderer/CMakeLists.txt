@@ -139,7 +139,8 @@ list(APPEND QUERY_RENDERER_SOURCES
   Rendering/QueryRenderCompositor.cpp
   Rendering/QueryRenderSMAAPass.cpp
   Rendering/SeparateMultiSamplesPass.cpp
-  Rendering/DistributedRenderBufferCompositor.cpp)
+  Rendering/DistributedRenderBufferCompositor.cpp
+  Rendering/AccumRenderer.cpp)
 
 if (ENABLE_CUDA)
   list(APPEND QUERY_RENDERER_SOURCES

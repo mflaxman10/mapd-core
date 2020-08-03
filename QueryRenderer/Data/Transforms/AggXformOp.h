@@ -67,7 +67,7 @@ class AggDepOp : public AggOp {
 /*********************** COUNT operator ***********************/
 class AggCountOp : public AggOp {
  public:
-  using Evaluator = thrust::AggCountOpEvaluator<AggCountOp>;
+  using Evaluator = AggCountOpEvaluator<AggCountOp>;
   AggCountOp(const XformShPtr& prntXform,
              const LayoutAttrInfo& inputInfo,
              std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
@@ -100,7 +100,7 @@ struct OpSelector<OpType::COUNT> {
 /*********************** VALID operator ***********************/
 class AggValidOp : public AggOp {
  public:
-  using Evaluator = thrust::AggCountOpEvaluator<AggValidOp>;
+  using Evaluator = AggCountOpEvaluator<AggValidOp>;
   AggValidOp(const XformShPtr& prntXform,
              const LayoutAttrInfo& inputInfo,
              std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
@@ -131,7 +131,7 @@ struct OpSelector<OpType::COUNT_VALID> {
 /********************** MISSING operator **********************/
 class AggMissingOp : public AggOp {
  public:
-  using Evaluator = thrust::AggCountOpEvaluator<AggMissingOp>;
+  using Evaluator = AggCountOpEvaluator<AggMissingOp>;
   AggMissingOp(const XformShPtr& prntXform,
                const LayoutAttrInfo& inputInfo,
                std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
@@ -162,7 +162,7 @@ struct OpSelector<OpType::COUNT_MISSING> {
 /************************ MIN operator ************************/
 class AggMinOp : public AggOp {
  public:
-  using Evaluator = thrust::AggMinMaxOpEvaluator<AggMinOp>;
+  using Evaluator = AggMinMaxOpEvaluator<AggMinOp>;
   AggMinOp(const XformShPtr& prntXform,
            const LayoutAttrInfo& inputInfo,
            std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
@@ -188,7 +188,7 @@ struct OpSelector<OpType::MIN> {
 /************************ MAX operator ************************/
 class AggMaxOp : public AggOp {
  public:
-  using Evaluator = thrust::AggMinMaxOpEvaluator<AggMaxOp>;
+  using Evaluator = AggMinMaxOpEvaluator<AggMaxOp>;
   AggMaxOp(const XformShPtr& prntXform,
            const LayoutAttrInfo& inputInfo,
            std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
@@ -214,7 +214,7 @@ struct OpSelector<OpType::MAX> {
 /************************ SUM operator ************************/
 class AggSumOp : public AggOp {
  public:
-  using Evaluator = thrust::AggSumEvaluator;
+  using Evaluator = AggSumEvaluator;
   AggSumOp(const XformShPtr& prntXform,
            const LayoutAttrInfo& inputInfo,
            std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
@@ -290,7 +290,7 @@ struct OpSelector<OpType::AVG> {
 /********************* SQDIFFSUM operator *********************/
 class AggSqDiffSumOp : public AggDepOp {
  public:
-  using Evaluator = thrust::AggSqDiffSumEvaluator;
+  using Evaluator = AggSqDiffSumEvaluator;
   AggSqDiffSumOp(const XformShPtr& prntXform,
                  const LayoutAttrInfo& inputInfo,
                  std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
@@ -464,7 +464,7 @@ struct OpSelector<OpType::STDDEVP> {
 /********************* DISTINCT operator **********************/
 class AggDistinctOp : public AggOp {
  public:
-  using Evaluator = thrust::AggDistinctEvaluator;
+  using Evaluator = AggDistinctEvaluator;
   AggDistinctOp(const XformShPtr& prntXform,
                 const LayoutAttrInfo& inputInfo,
                 std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
@@ -540,8 +540,8 @@ struct OpSelector<OpType::COUNTDISTINCT> {
 /***************** DISTINCT_HISTOGRAM operator ****************/
 class AggDistinctHistogramOp : public AggOp {
  public:
-  using Props = thrust::AggDistinctHistogramProps;
-  using Evaluator = thrust::AggDistinctHistogramEvaluator;
+  using Props = AggDistinctHistogramProps;
+  using Evaluator = AggDistinctHistogramEvaluator;
 
   AggDistinctHistogramOp(const XformShPtr& prntXform,
                          const LayoutAttrInfo& inputInfo,
@@ -587,8 +587,8 @@ struct OpSelector<OpType::DISTINCT_HISTOGRAM> {
 /******************* MEDIAN/QUANTILE operator *****************/
 class AggQuantileOp : public AggDepOp {
  public:
-  using Props = thrust::AggQuantileProps;
-  using Evaluator = thrust::AggQuantileEvaluator;
+  using Props = AggQuantileProps;
+  using Evaluator = AggQuantileEvaluator;
 
   AggQuantileOp(
       const XformShPtr& prntXform,
@@ -665,7 +665,7 @@ struct OpSelector<OpType::QUANTILE> {
 /******************** TOPK/BOTTOMK operator *******************/
 class AggTopBottomKOp : public AggDepOp {
  public:
-  using Evaluator = thrust::AggTopBottomKEvaluator;
+  using Evaluator = AggTopBottomKEvaluator;
   AggTopBottomKOp(const bool ascending,
                   const uint16_t k,
                   const XformShPtr& prntXform,

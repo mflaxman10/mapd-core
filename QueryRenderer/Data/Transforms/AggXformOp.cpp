@@ -196,7 +196,7 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
                          inputitr->attr_name,
                          serialized_op_str,
                          QueryRendererContext::DistribDataAggMode::kPostAggregation);
-      op_eval = thrust::ThrustOpEvaluator::createEvaluatorFromData(agg_op, data);
+      op_eval = ThrustOpEvaluator::createEvaluatorFromData(agg_op, data);
     } else {
       CHECK(dep_op);
       const auto& results = dep_op->getResults();
@@ -206,7 +206,7 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
         // Use the one with less gpu memory?
         // Defaulting to the first for now.
         CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[0]), 0);
-        op_eval = thrust::ThrustDepResultOpEvaluator::createEvaluator(
+        op_eval = ThrustDepResultOpEvaluator::createEvaluator(
             agg_op,
             dep_op,
             std::make_unique<DataMgrThrustContext>(ThrustAllocator(&data_mgr, 0)),
@@ -224,7 +224,7 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
           eval_finished = ctx.isAggregatorRender();
         }
       } else if (!must_have_data) {
-        op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op, *inputitr);
+        op_eval = ThrustOpEvaluator::createEmptyEvaluator(agg_op, *inputitr);
       } else {
         throw OpEmptyDataError("There is no data for operator " +
                                to_string(agg_op->getOpType()) + ".");
@@ -267,7 +267,7 @@ const XformOp::EvalResult evaluateThrustOperator(AggOpClass* agg_op,
                          inputitr->attr_name,
                          serialized_op_str,
                          QueryRendererContext::DistribDataAggMode::kPostAggregation);
-      op_eval = thrust::ThrustOpEvaluator::createEvaluatorFromData(agg_op, data);
+      op_eval = ThrustOpEvaluator::createEvaluatorFromData(agg_op, data);
     } else {
       auto bufferInfo = mapped_buffers->getThrustBuffersForAttrs(
           prnt_xform->getInputDataTable(), inputs);
@@ -276,7 +276,7 @@ const XformOp::EvalResult evaluateThrustOperator(AggOpClass* agg_op,
         auto itr = bufferInfo.begin();
         if (itr->buffer_data_map.size()) {
           auto createfunc =
-              std::bind(thrust::ThrustOpEvaluator::createEvaluator<AggOpClass, Targs...>,
+              std::bind(ThrustOpEvaluator::createEvaluator<AggOpClass, Targs...>,
                         agg_op,
                         std::placeholders::_1,
                         std::placeholders::_2,
@@ -311,7 +311,7 @@ const XformOp::EvalResult evaluateThrustOperator(AggOpClass* agg_op,
             op_eval = dowork(*(itr->buffer_data_map.begin()));
           }
         } else if (!must_have_data) {
-          op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op, *itr);
+          op_eval = ThrustOpEvaluator::createEmptyEvaluator(agg_op, *itr);
         } else {
           throw OpEmptyDataError("There is no data for operator " +
                                  to_string(agg_op->getOpType()) + ".");
@@ -331,15 +331,15 @@ const XformOp::EvalResult evaluateThrustOperator(AggOpClass* agg_op,
       } else {
         if (is_distrib_render) {
           eval_finished = false;
-          ctx.setAggData(evaluator_name,
-                         prnt_xform->getSourceDataTableName(),
-                         inputitr->attr_name,
-                         serialized_op_str,
-                         thrust::ThrustOpEvaluator::createNullEvaluator(agg_op, *inputitr)
-                             ->getResults(),
-                         QueryRendererContext::DistribDataAggMode::kPreAggregation);
+          ctx.setAggData(
+              evaluator_name,
+              prnt_xform->getSourceDataTableName(),
+              inputitr->attr_name,
+              serialized_op_str,
+              ThrustOpEvaluator::createNullEvaluator(agg_op, *inputitr)->getResults(),
+              QueryRendererContext::DistribDataAggMode::kPreAggregation);
         } else if (!must_have_data) {
-          op_eval = thrust::ThrustOpEvaluator::createEmptyEvaluator(agg_op, *inputitr);
+          op_eval = ThrustOpEvaluator::createEmptyEvaluator(agg_op, *inputitr);
         } else {
           throw OpEmptyDataError("There is no data for operator " +
                                  to_string(agg_op->getOpType()) + ".");

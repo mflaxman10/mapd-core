@@ -8,11 +8,10 @@
 #include <thrust/transform.h>
 
 #include <GfxDriver/Drivers/GL/Resources/Types.h>
+#include "QueryRenderer/Utils/thrust/ThrustBufferColumn.h"
 #include "QueryRenderer/Utils/thrust/ThrustExecutionContext.h"
-#include "QueryRenderer/Utils/thrust/ThrustGLBufferAttrItr.h"
 
 namespace QueryRenderer {
-namespace thrust {
 
 struct ThrustProjectionFunctor : public ::thrust::unary_function<double, double> {
   virtual __host__ __device__ double operator()(const double& y) const = 0;
@@ -41,18 +40,18 @@ class ThrustProjectionTransform {
                         const ::GfxDriver::BufferLayoutShPtr& data_layout_ptr,
                         const int64_t* const invalidkey,
                         T op) {
-    std::shared_ptr<ThrustVboColumn<double>> vertex_attr_col;
+    std::shared_ptr<ThrustBufferColumn<double>> vertex_attr_col;
     ::thrust::device_ptr<int8_t> cuda_thrust_ptr(cuda_ptr);
-    vertex_attr_col = getThrustVboColumn<double>(
+    vertex_attr_col = createThrustBufferColumn<double>(
         cuda_thrust_ptr, num_bytes, attr_name, data_layout_ptr);
 
-    std::shared_ptr<thrust::ThrustVboColumn<int64_t>> key_col;
+    std::shared_ptr<ThrustBufferColumn<int64_t>> key_col;
     // TODO(croot): remove the hardcoded "key" and put it in a const somewhere, and remove
     // all references of hardcoded "key" attrname
     if (invalidkey && data_layout_ptr->hasAttribute("key") &&
         data_layout_ptr->getAttributeType("key") == ::GfxDriver::BufferAttrType::kInt64) {
-      key_col =
-          getThrustVboColumn<int64_t>(cuda_thrust_ptr, num_bytes, "key", data_layout_ptr);
+      key_col = createThrustBufferColumn<int64_t>(
+          cuda_thrust_ptr, num_bytes, "key", data_layout_ptr);
     }
 
     if (key_col) {
@@ -76,5 +75,4 @@ class ThrustProjectionTransform {
   }
 };
 
-}  // namespace thrust
 }  // namespace QueryRenderer

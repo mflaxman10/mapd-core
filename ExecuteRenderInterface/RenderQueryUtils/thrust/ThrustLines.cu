@@ -33,9 +33,7 @@
 #include "QueryEngine/GpuRtConstants.h"
 #include "Shared/Logger.h"
 
-namespace QueryEngine {
-namespace Rendering {
-namespace thrust {
+namespace QueryRenderer {
 
 //
 // THRUST FUNCTORS
@@ -724,6 +722,4 @@ void LineDataConverter::ConvertStage2(
   run_thrust_stage_checked("free device memory", free_device_memory, nullptr, row_count);
 }
 
-}  // namespace thrust
-}  // namespace Rendering
-}  // namespace QueryEngine
+}  // namespace QueryRenderer

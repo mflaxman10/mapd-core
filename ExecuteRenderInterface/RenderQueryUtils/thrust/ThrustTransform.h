@@ -17,9 +17,7 @@
 #ifndef _QUERYENGINE_RENDERING_EE_THRUSTTRANSFORM_H_
 #define _QUERYENGINE_RENDERING_EE_THRUSTTRANSFORM_H_
 
-namespace QueryEngine {
-namespace Rendering {
-namespace thrust {
+namespace QueryRenderer {
 
 enum class TransformMode { kPassThrough, kLonLatToMercator };
 
@@ -27,8 +25,6 @@ using TransformFunctionPtr = void (*)(double&, double&);
 
 __host__ __device__ void LonLatToMercator(double& x, double& y);
 
-}  // namespace thrust
-}  // namespace Rendering
-}  // namespace QueryEngine
+}  // namespace QueryRenderer
 
-#endif  // _QUERYENGINE_RENDERING_EE_THRUSTLINES_H_
+#endif  // _QUERYENGINE_RENDERING_EE_THRUSTTRANSFORM_H_

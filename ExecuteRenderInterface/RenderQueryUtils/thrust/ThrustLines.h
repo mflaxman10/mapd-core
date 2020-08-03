@@ -26,27 +26,24 @@
 #include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"
 #include "Shared/sqltypes.h"
 
-namespace QueryEngine {
-namespace Rendering {
-namespace thrust {
+namespace QueryRenderer {
 
 using Data_Namespace::ThrustAllocatorDeviceVector;
 using Data_Namespace::TypedThrustAllocator;
 
 class LineDataConverter {
  public:
-  LineDataConverter(QueryRenderer::DataMgrThrustContext&& thrust_context)
+  LineDataConverter(DataMgrThrustContext&& thrust_context)
       : thrust_context_(std::move(thrust_context))
-      , d_valid_row_indices(
-            QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_))
+      , d_valid_row_indices(make_device_vector_from_context<uint32_t>(thrust_context_))
       , d_num_verts_per_valid_row(
-            QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_))
+            make_device_vector_from_context<uint32_t>(thrust_context_))
       , d_num_lines_per_valid_row(
-            QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_))
+            make_device_vector_from_context<uint32_t>(thrust_context_))
       , d_first_vert_per_valid_row(
-            QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_))
+            make_device_vector_from_context<uint32_t>(thrust_context_))
       , d_first_line_per_valid_row(
-            QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_)) {}
+            make_device_vector_from_context<uint32_t>(thrust_context_)) {}
 
   //
   // Stage 1
@@ -85,11 +82,11 @@ class LineDataConverter {
       const std::vector<uint32_t> per_row_data_buffer_col_offsets,
       const std::vector<::gfx::BufferAttrType> per_row_data_buffer_col_types,
       uint32_t per_row_data_buffer_stride,
-      const ::QueryRenderer::LineInteropBufferHandles& cuda_handles);
+      const LineInteropBufferHandles& cuda_handles);
 
  private:
   // device persistent between the two stages
-  QueryRenderer::DataMgrThrustContext thrust_context_;
+  DataMgrThrustContext thrust_context_;
   ThrustAllocatorDeviceVector<uint32_t> d_valid_row_indices;
   ThrustAllocatorDeviceVector<uint32_t> d_num_verts_per_valid_row;
   ThrustAllocatorDeviceVector<uint32_t> d_num_lines_per_valid_row;
@@ -97,6 +94,4 @@ class LineDataConverter {
   ThrustAllocatorDeviceVector<uint32_t> d_first_line_per_valid_row;
 };
 
-}  // namespace thrust
-}  // namespace Rendering
-}  // namespace QueryEngine
+}  // namespace QueryRenderer

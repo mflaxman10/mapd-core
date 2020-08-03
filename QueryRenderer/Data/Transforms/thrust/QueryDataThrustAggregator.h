@@ -32,10 +32,8 @@ class AggTopBottomKOp;
 
 class JSONLocation;
 
-namespace thrust {
-
 template <typename T, int numElems>
-class ThrustVboColumn;
+class ThrustBufferColumn;
 
 class BaseThrustOpEvaluator : public OpEvaluator {
  public:
@@ -151,7 +149,7 @@ class ThrustOpEvaluator : public BaseThrustOpEvaluator {
                       const size_t numbytes,
                       const LayoutAttrInfo& inputinfo,
                       const GfxDriver::LayoutBuffer* buf,
-                      const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol,
+                      const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol,
                       Targs&&... Fargs) {
     BaseThrustOpEvaluator::runMultiTypeOp<Functor>(columnDataType,
                                                    invalid_key_,
@@ -169,7 +167,7 @@ class ThrustOpEvaluator : public BaseThrustOpEvaluator {
                      const LayoutAttrInfo& inputinfo,
                      const QueryDataType columnDataType,
                      const GfxDriver::LayoutBuffer* buf,
-                     const std::shared_ptr<ThrustVboColumn<int64_t, 1>>& keyCol);
+                     const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol);
 };
 
 /*
@@ -252,7 +250,7 @@ class AggCountOpEvaluator : public ThrustCountOpEvaluator {
              const LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
              const GfxDriver::LayoutBuffer* buf,
-             const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final {
+             const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) final {
     CHECK(false);  // A specialization override is required.
   }
 #endif  // HAVE_CUDA
@@ -270,7 +268,7 @@ void AggCountOpEvaluator<AggCountOp>::runOp(
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const GfxDriver::LayoutBuffer* buf,
-    const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol);
+    const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol);
 
 template <>
 void AggCountOpEvaluator<AggValidOp>::runOp(
@@ -279,7 +277,7 @@ void AggCountOpEvaluator<AggValidOp>::runOp(
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const GfxDriver::LayoutBuffer* buf,
-    const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol);
+    const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol);
 
 template <>
 void AggCountOpEvaluator<AggMissingOp>::runOp(
@@ -288,7 +286,7 @@ void AggCountOpEvaluator<AggMissingOp>::runOp(
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const GfxDriver::LayoutBuffer* buf,
-    const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol);
+    const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol);
 #endif  // HAVE_CUDA
 
 // Min/Max operators
@@ -311,7 +309,7 @@ class AggMinMaxOpEvaluator : public ThrustOpEvaluator {
              const LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
              const GfxDriver::LayoutBuffer* buf,
-             const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final {
+             const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) final {
     CHECK(false);  // A specialization override is required
   }
 #endif  // HAVE_CUDA
@@ -349,7 +347,7 @@ void AggMinMaxOpEvaluator<AggMinOp>::runOp(
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const GfxDriver::LayoutBuffer* buf,
-    const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol);
+    const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol);
 
 template <>
 void AggMinMaxOpEvaluator<AggMaxOp>::runOp(
@@ -358,7 +356,7 @@ void AggMinMaxOpEvaluator<AggMaxOp>::runOp(
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const GfxDriver::LayoutBuffer* buf,
-    const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol);
+    const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol);
 #endif  // HAVE_CUDA
 
 // Sum operators
@@ -392,7 +390,7 @@ class AggSumEvaluator : public ThrustSumOpEvaluator {
              const LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
              const GfxDriver::LayoutBuffer* buf,
-             const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
+             const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) final;
 #endif  // HAVE_CUDA
 
   friend class OpEvaluator;
@@ -416,7 +414,7 @@ class AggSqDiffSumEvaluator : public ThrustSumOpEvaluator {
              const LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
              const GfxDriver::LayoutBuffer* buf,
-             const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
+             const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) final;
 #endif  // HAVE_CUDA
 
   void initWithNullData(const QueryDataType dataType) final;
@@ -445,7 +443,7 @@ class AggDistinctEvaluator : public ThrustOpEvaluator {
              const LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
              const GfxDriver::LayoutBuffer* buf,
-             const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
+             const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) final;
 #endif  // HAVE_CUDA
 
   void initWithEmptyData(const QueryDataType dataType) final;
@@ -499,7 +497,7 @@ class AggDistinctHistogramEvaluator : public ThrustOpEvaluator {
              const LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
              const GfxDriver::LayoutBuffer* buf,
-             const std::shared_ptr<thrust::ThrustVboColumn<int64_t, 1>>& keyCol) final;
+             const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) final;
 #endif  // HAVE_CUDA
 
   void initWithEmptyData(const QueryDataType dataType) final;
@@ -586,7 +584,6 @@ class AggTopBottomKEvaluator : public ThrustDepResultOpEvaluator {
   friend class ThrustDepResultOpEvaluator;
 };
 
-}  // namespace thrust
 }  // namespace QueryRenderer
 
 #endif  // QUERYRENDERER_THRUST_QUERYDATATHRUSTAGGREGATOR_H_

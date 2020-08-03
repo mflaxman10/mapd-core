@@ -7,7 +7,7 @@ namespace QueryRenderer {
 
 using ::GfxDriver::Math::DEGTORAD_d;
 
-struct x_functor : thrust::ThrustProjectionFunctor {
+struct x_functor : ThrustProjectionFunctor {
   inline __host__ __device__ double conv_4326_900913(const double x) const {
     double inRadians = x * DEGTORAD_d;
     return (inRadians + M_PI) / (2.0 * M_PI);
@@ -23,7 +23,7 @@ struct x_functor : thrust::ThrustProjectionFunctor {
   }
 };
 
-struct y_functor : thrust::ThrustProjectionFunctor {
+struct y_functor : ThrustProjectionFunctor {
   inline __host__ __device__ double conv_4326_900913(const double y) const {
     double inRadians = y * DEGTORAD_d;
     double inArg = M_PI_4 + inRadians * 0.5;
@@ -46,13 +46,13 @@ void MercatorTransformationPolicy::x(DataMgrThrustContext& thrust_context,
                                      const BufferLayoutShPtr& data_layout,
                                      const std::string& x_attr_name,
                                      const int64_t* const invalidkey) const {
-  thrust::ThrustProjectionTransform::transform(thrust_context,
-                                               handle,
-                                               num_bytes,
-                                               x_attr_name,
-                                               data_layout,
-                                               invalidkey,
-                                               x_functor());
+  ThrustProjectionTransform::transform(thrust_context,
+                                       handle,
+                                       num_bytes,
+                                       x_attr_name,
+                                       data_layout,
+                                       invalidkey,
+                                       x_functor());
 }
 
 void MercatorTransformationPolicy::y(DataMgrThrustContext& thrust_context,
@@ -61,13 +61,13 @@ void MercatorTransformationPolicy::y(DataMgrThrustContext& thrust_context,
                                      const BufferLayoutShPtr& data_layout,
                                      const std::string& y_attr_name,
                                      const int64_t* const invalidkey) const {
-  thrust::ThrustProjectionTransform::transform(thrust_context,
-                                               handle,
-                                               num_bytes,
-                                               y_attr_name,
-                                               data_layout,
-                                               invalidkey,
-                                               y_functor());
+  ThrustProjectionTransform::transform(thrust_context,
+                                       handle,
+                                       num_bytes,
+                                       y_attr_name,
+                                       data_layout,
+                                       invalidkey,
+                                       y_functor());
 }
 
 double MercatorTransformationPolicy::transformX(double x) {

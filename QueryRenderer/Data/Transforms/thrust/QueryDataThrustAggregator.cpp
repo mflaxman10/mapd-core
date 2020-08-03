@@ -8,7 +8,6 @@
 #include "DataMgr/DataMgr.h"
 
 namespace QueryRenderer {
-namespace thrust {
 
 namespace {
 void checkSingleValueResults(const AggDataList& r) {
@@ -101,7 +100,7 @@ void ThrustOpEvaluator::runOp(
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
-    const std::shared_ptr<ThrustVboColumn<int64_t, 1>>& keyCol) {
+    const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) {
 #ifdef HAVE_CUDA
   CHECK(false) << "Thrust op evaluation for operator " << getOpType() << " on column \""
                << inputinfo.attr_name << " is not supported.";
@@ -1081,5 +1080,4 @@ void AggTopBottomKEvaluator::initWithNullData(const QueryDataType dataType) {
   initWithEmptyData(dataType);
 }
 
-}  // namespace thrust
 }  // namespace QueryRenderer

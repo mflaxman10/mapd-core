@@ -10,10 +10,9 @@
 #include "GfxDriver/RenderError.h"
 #include "QueryRenderer/Utils/NumericUtils.h"
 #include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"
-#include "QueryRenderer/Utils/thrust/ThrustGLBufferAttrItr.h"
+#include "QueryRenderer/Utils/thrust/ThrustBufferColumn.h"
 
 namespace QueryRenderer {
-namespace thrust {
 
 void ThrustOpEvaluator::runOp(std::shared_ptr<ThrustOpEvaluator>& op_evaluator,
                               const ::thrust::device_ptr<int8_t>& thrustDataPtr,
@@ -27,11 +26,11 @@ void ThrustOpEvaluator::runOp(std::shared_ptr<ThrustOpEvaluator>& op_evaluator,
   auto dataPtr = thrustDataPtr + offset;
   auto bytestouse = buf->getLayoutManager().getNumUsedBytes(inputinfo.buffer_layout);
 
-  std::shared_ptr<thrust::ThrustVboColumn<int64_t>> keycol;
+  std::shared_ptr<ThrustBufferColumn<int64_t>> keycol;
   if (invalidkey && inputinfo.buffer_layout->hasAttribute("key") &&
       inputinfo.buffer_layout->getAttributeType("key") ==
           ::GfxDriver::BufferAttrType::kInt64) {
-    keycol = thrust::getThrustVboColumn<int64_t>(
+    keycol = createThrustBufferColumn<int64_t>(
         dataPtr, bytestouse, "key", inputinfo.buffer_layout);
   }
 
@@ -62,7 +61,7 @@ void AggCountOpEvaluator<AggCountOp>::runOp(
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
-    const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
+    const std::shared_ptr<ThrustBufferColumn<int64_t>>& keyCol) {
   uint32_t val(0);
   if (keyCol) {
     val = ::thrust::count_if(getExecutionContext().device_policy,
@@ -99,16 +98,15 @@ struct ValidEval {
     __host__ __device__ bool operator()(const T& val) { return val != _nullval; }
   };
 
-  static AggDataList eval(
-      DataMgrThrustContext& execution_context,
-      const int64_t invalidkey,
-      const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-      const size_t numbytes,
-      const LayoutAttrInfo& inputinfo,
-      const ::GfxDriver::LayoutBuffer* buf,
-      const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
+  static AggDataList eval(DataMgrThrustContext& execution_context,
+                          const int64_t invalidkey,
+                          const ::thrust::device_ptr<int8_t>& thrustDataPtr,
+                          const size_t numbytes,
+                          const LayoutAttrInfo& inputinfo,
+                          const ::GfxDriver::LayoutBuffer* buf,
+                          const std::shared_ptr<ThrustBufferColumn<int64_t>>& keyCol) {
     uint32_t val(0);
-    auto col = thrust::getThrustVboColumn<T, numElems>(
+    auto col = createThrustBufferColumn<T, numElems>(
         thrustDataPtr, numbytes, inputinfo.attr_name, inputinfo.buffer_layout);
     const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.type_info);
     if (keyCol) {
@@ -139,7 +137,7 @@ void AggCountOpEvaluator<AggValidOp>::runOp(
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
-    const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
+    const std::shared_ptr<ThrustBufferColumn<int64_t>>& keyCol) {
   ThrustOpEvaluator::runMultiTypeOp<ValidEval>(
       columnDataType, thrustDataPtr, numbytes, inputinfo, buf, keyCol);
 }
@@ -169,16 +167,15 @@ struct MissingEval {
     __host__ __device__ bool operator()(const T& val) { return val == _nullval; }
   };
 
-  static AggDataList eval(
-      DataMgrThrustContext& execution_context,
-      const int64_t invalidkey,
-      const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-      const size_t numbytes,
-      const LayoutAttrInfo& inputinfo,
-      const ::GfxDriver::LayoutBuffer* buf,
-      const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
+  static AggDataList eval(DataMgrThrustContext& execution_context,
+                          const int64_t invalidkey,
+                          const ::thrust::device_ptr<int8_t>& thrustDataPtr,
+                          const size_t numbytes,
+                          const LayoutAttrInfo& inputinfo,
+                          const ::GfxDriver::LayoutBuffer* buf,
+                          const std::shared_ptr<ThrustBufferColumn<int64_t>>& keyCol) {
     uint32_t val(0);
-    auto col = thrust::getThrustVboColumn<T, numElems>(
+    auto col = createThrustBufferColumn<T, numElems>(
         thrustDataPtr, numbytes, inputinfo.attr_name, inputinfo.buffer_layout);
     const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.type_info);
     if (keyCol) {
@@ -207,7 +204,7 @@ void AggCountOpEvaluator<AggMissingOp>::runOp(
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
-    const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
+    const std::shared_ptr<ThrustBufferColumn<int64_t>>& keyCol) {
   ThrustOpEvaluator::runMultiTypeOp<MissingEval>(
       columnDataType, thrustDataPtr, numbytes, inputinfo, buf, keyCol);
 }
@@ -272,16 +269,15 @@ struct MinimumEval {
         TypeToQueryDataTypeSelector<T>::getQueryDataType(), val)};
   }
 
-  static AggDataList eval(
-      DataMgrThrustContext& execution_context,
-      const int64_t invalidkey,
-      const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-      const size_t numbytes,
-      const LayoutAttrInfo& inputinfo,
-      const ::GfxDriver::LayoutBuffer* buf,
-      const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
+  static AggDataList eval(DataMgrThrustContext& execution_context,
+                          const int64_t invalidkey,
+                          const ::thrust::device_ptr<int8_t>& thrustDataPtr,
+                          const size_t numbytes,
+                          const LayoutAttrInfo& inputinfo,
+                          const ::GfxDriver::LayoutBuffer* buf,
+                          const std::shared_ptr<ThrustBufferColumn<int64_t>>& keyCol) {
     T val(0);
-    auto col = thrust::getThrustVboColumn<T, numElems>(
+    auto col = createThrustBufferColumn<T, numElems>(
         thrustDataPtr, numbytes, inputinfo.attr_name, inputinfo.buffer_layout);
     const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.type_info);
 
@@ -337,7 +333,7 @@ void AggMinMaxOpEvaluator<AggMinOp>::runOp(
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
-    const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
+    const std::shared_ptr<ThrustBufferColumn<int64_t>>& keyCol) {
   ThrustOpEvaluator::runMultiTypeOp<MinimumEval>(
       columnDataType, thrustDataPtr, numbytes, inputinfo, buf, keyCol);
 }
@@ -381,16 +377,15 @@ struct MaximumEval {
         TypeToQueryDataTypeSelector<T>::getQueryDataType(), val)};
   }
 
-  static AggDataList eval(
-      DataMgrThrustContext& execution_context,
-      const int64_t invalidkey,
-      const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-      const size_t numbytes,
-      const LayoutAttrInfo& inputinfo,
-      const ::GfxDriver::LayoutBuffer* buf,
-      const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
+  static AggDataList eval(DataMgrThrustContext& execution_context,
+                          const int64_t invalidkey,
+                          const ::thrust::device_ptr<int8_t>& thrustDataPtr,
+                          const size_t numbytes,
+                          const LayoutAttrInfo& inputinfo,
+                          const ::GfxDriver::LayoutBuffer* buf,
+                          const std::shared_ptr<ThrustBufferColumn<int64_t>>& keyCol) {
     T val(0);
-    auto col = thrust::getThrustVboColumn<T, numElems>(
+    auto col = createThrustBufferColumn<T, numElems>(
         thrustDataPtr, numbytes, inputinfo.attr_name, inputinfo.buffer_layout);
     const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.type_info);
     if (keyCol) {
@@ -444,7 +439,7 @@ void AggMinMaxOpEvaluator<AggMaxOp>::runOp(
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
-    const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
+    const std::shared_ptr<ThrustBufferColumn<int64_t>>& keyCol) {
   ThrustOpEvaluator::runMultiTypeOp<MaximumEval>(
       columnDataType, thrustDataPtr, numbytes, inputinfo, buf, keyCol);
 }
@@ -482,16 +477,15 @@ struct SumEval {
         TypeToQueryDataTypeSelector<T>::getQueryDataType(), val)};
   }
 
-  static AggDataList eval(
-      DataMgrThrustContext& execution_context,
-      const int64_t invalidkey,
-      const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-      const size_t numbytes,
-      const LayoutAttrInfo& inputinfo,
-      const ::GfxDriver::LayoutBuffer* buf,
-      const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
+  static AggDataList eval(DataMgrThrustContext& execution_context,
+                          const int64_t invalidkey,
+                          const ::thrust::device_ptr<int8_t>& thrustDataPtr,
+                          const size_t numbytes,
+                          const LayoutAttrInfo& inputinfo,
+                          const ::GfxDriver::LayoutBuffer* buf,
+                          const std::shared_ptr<ThrustBufferColumn<int64_t>>& keyCol) {
     T val(0);
-    auto col = thrust::getThrustVboColumn<T, numElems>(
+    auto col = createThrustBufferColumn<T, numElems>(
         thrustDataPtr, numbytes, inputinfo.attr_name, inputinfo.buffer_layout);
     const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.type_info);
 
@@ -531,13 +525,12 @@ AggDataList SumEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
 }
 }  // namespace
 
-void AggSumEvaluator::runOp(
-    const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-    const size_t numbytes,
-    const LayoutAttrInfo& inputinfo,
-    const QueryDataType columnDataType,
-    const ::GfxDriver::LayoutBuffer* buf,
-    const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
+void AggSumEvaluator::runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
+                            const size_t numbytes,
+                            const LayoutAttrInfo& inputinfo,
+                            const QueryDataType columnDataType,
+                            const ::GfxDriver::LayoutBuffer* buf,
+                            const std::shared_ptr<ThrustBufferColumn<int64_t>>& keyCol) {
   ThrustOpEvaluator::runMultiTypeOp<SumEval>(
       columnDataType, thrustDataPtr, numbytes, inputinfo, buf, keyCol);
 }
@@ -595,11 +588,11 @@ struct SqDiffSumEval {
                           const size_t numbytes,
                           const LayoutAttrInfo& inputinfo,
                           const ::GfxDriver::LayoutBuffer* buf,
-                          const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol,
+                          const std::shared_ptr<ThrustBufferColumn<int64_t>>& keyCol,
                           const AnyDataType& mean) {
     using OutType = typename FloatingPtTypeSelector<T>::type;
     OutType val(0);
-    auto col = thrust::getThrustVboColumn<T, numElems>(
+    auto col = createThrustBufferColumn<T, numElems>(
         thrustDataPtr, numbytes, inputinfo.attr_name, inputinfo.buffer_layout);
     const auto nullval = getNullValueFromTypeInfo<T>(inputinfo.type_info);
     auto meanval = mean.getVal<OutType>();
@@ -689,10 +682,10 @@ struct SqDiffSumEval<int64_t> {
                           const size_t numbytes,
                           const LayoutAttrInfo& inputinfo,
                           const ::GfxDriver::LayoutBuffer* buf,
-                          const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol,
+                          const std::shared_ptr<ThrustBufferColumn<int64_t>>& keyCol,
                           const AnyDataType& mean) {
     double val(0);
-    auto col = thrust::getThrustVboColumn<int64_t>(
+    auto col = createThrustBufferColumn<int64_t>(
         thrustDataPtr, numbytes, inputinfo.attr_name, inputinfo.buffer_layout);
     auto meanval = mean.getVal<double>();
     if (isNullValue(meanval)) {
@@ -722,7 +715,7 @@ struct SqDiffSumEval<int64_t> {
     }
     return {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, val)};
   }
-};
+};  // namespace
 
 }  // namespace
 
@@ -732,7 +725,7 @@ void AggSqDiffSumEvaluator::runOp(
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
-    const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
+    const std::shared_ptr<ThrustBufferColumn<int64_t>>& keyCol) {
   CHECK(avg_result_);
   ThrustOpEvaluator::runMultiTypeOp<SqDiffSumEval>(
       columnDataType, thrustDataPtr, numbytes, inputinfo, buf, keyCol, *avg_result_);
@@ -757,14 +750,13 @@ struct DistinctEval {
     return {std::make_shared<AnyDataType>(std::move(h_results))};
   }
 
-  static AggDataList eval(
-      DataMgrThrustContext& execution_context,
-      const int64_t invalidkey,
-      const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-      const size_t numbytes,
-      const LayoutAttrInfo& inputinfo,
-      const ::GfxDriver::LayoutBuffer* buf,
-      const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
+  static AggDataList eval(DataMgrThrustContext& execution_context,
+                          const int64_t invalidkey,
+                          const ::thrust::device_ptr<int8_t>& thrustDataPtr,
+                          const size_t numbytes,
+                          const LayoutAttrInfo& inputinfo,
+                          const ::GfxDriver::LayoutBuffer* buf,
+                          const std::shared_ptr<ThrustBufferColumn<int64_t>>& keyCol) {
     // NOTE; not using count as a dependency here because we need the individual counts
     // per gpu. If we grabbed the count as a dependency we'd get the total of all
     // the entire distributed set.
@@ -784,7 +776,7 @@ struct DistinctEval {
 
     // TODO(croot): use data mgr to allocate these extra arrays
     auto distinctvec = make_device_vector_from_context<T>(execution_context, numitems);
-    auto col = thrust::getThrustVboColumn<T, numElems>(
+    auto col = createThrustBufferColumn<T, numElems>(
         thrustDataPtr, numbytes, inputinfo.attr_name, inputinfo.buffer_layout);
     if (keyCol) {
       ::thrust::copy_if(execution_context.device_policy,
@@ -844,7 +836,7 @@ void AggDistinctEvaluator::runOp(
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
-    const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
+    const std::shared_ptr<ThrustBufferColumn<int64_t>>& keyCol) {
   ThrustOpEvaluator::runMultiTypeOp<DistinctEval>(
       columnDataType, thrustDataPtr, numbytes, inputinfo, buf, keyCol);
 }
@@ -900,7 +892,7 @@ struct DistinctHistogramEval {
                           const size_t numbytes,
                           const LayoutAttrInfo& inputinfo,
                           const ::GfxDriver::LayoutBuffer* buf,
-                          const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol,
+                          const std::shared_ptr<ThrustBufferColumn<int64_t>>& keyCol,
                           const AggDistinctHistogramProps& props) {
     // NOTE; not using count as a dependency here because we need the individual counts
     // per gpu. If we grabbed the count as a dependency we'd get the total of all
@@ -935,7 +927,7 @@ struct DistinctHistogramEval {
     // resultcntvec = [ 3, 2, 2, 1, 1, 1,  2]
     //
     auto distinctvec = make_device_vector_from_context<T>(execution_context, numitems);
-    auto col = thrust::getThrustVboColumn<T, numElems>(
+    auto col = createThrustBufferColumn<T, numElems>(
         thrustDataPtr, numbytes, inputinfo.attr_name, inputinfo.buffer_layout);
     if (keyCol) {
       ::thrust::copy_if(execution_context.device_policy,
@@ -1215,7 +1207,7 @@ void AggDistinctHistogramEvaluator::runOp(
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const ::GfxDriver::LayoutBuffer* buf,
-    const std::shared_ptr<thrust::ThrustVboColumn<int64_t>>& keyCol) {
+    const std::shared_ptr<ThrustBufferColumn<int64_t>>& keyCol) {
   ThrustOpEvaluator::runMultiTypeOp<DistinctHistogramEval>(
       columnDataType, thrustDataPtr, numbytes, inputinfo, buf, keyCol, props_);
 }
@@ -1399,5 +1391,4 @@ void AggTopBottomKEvaluator::runOpFromDepResults(const OpEvaluatorShPtr& dep_op)
       results[0]->getType(), asc_, k_, *results[0], *results[1]);
 }
 
-}  // namespace thrust
 }  // namespace QueryRenderer

@@ -1528,8 +1528,7 @@ class PolyResultBufferInfo {
                        const EncodingType geo_enc_type) {
     if (qob_base_ptr) {
       CHECK(!pdc);
-      pdc = std::make_unique<::QueryEngine::Rendering::thrust::PolygonDataConverter>(
-          std::move(thrust_context));
+      pdc = std::make_unique<PolygonDataConverter>(std::move(thrust_context));
       pdc->ConvertStage1(
           gpu_row_count,
           qob_base_ptr,
@@ -1610,7 +1609,7 @@ class PolyResultBufferInfo {
                            qob_geo_coords_slot,
                            qob_geo_rings_slot,
                            qob_geo_bounds_slot,
-                           ::QueryEngine::Rendering::thrust::TransformMode::kPassThrough,
+                           TransformMode::kPassThrough,
                            geo_enc_type,
                            per_row_data_buffer_col_idxs,
                            per_row_data_ssbo_offsets,
@@ -1630,7 +1629,7 @@ class PolyResultBufferInfo {
                            qob_geo_coords_slot,
                            qob_geo_rings_slot,
                            qob_geo_bounds_slot,
-                           ::QueryEngine::Rendering::thrust::TransformMode::kPassThrough,
+                           TransformMode::kPassThrough,
                            geo_enc_type,
                            per_row_data_buffer_col_idxs,
                            per_row_data_ssbo_offsets,
@@ -1712,7 +1711,7 @@ class PolyResultBufferInfo {
   int8_t* qob_base_ptr{nullptr};
 
   // functional object for running the thrust polygon conversions.
-  std::unique_ptr<::QueryEngine::Rendering::thrust::PolygonDataConverter> pdc;
+  std::unique_ptr<PolygonDataConverter> pdc;
 
   // the render buffer ptrs
   PolyBufferPtrs buffer_ptrs;
@@ -2570,8 +2569,7 @@ void RenderResultProcessor::renderGeoInSitu(
     switch (in_situ_geo_render_type) {
       case InSituGeoRenderType::kPOLYGONS: {
         // make a PolygonDataConverter
-        ::QueryEngine::Rendering::thrust::PolygonDataConverter pdc(
-            std::move(thrust_context));
+        PolygonDataConverter pdc(std::move(thrust_context));
 
         // outputs of stage 1
         uint32_t row_count = 0;   // number of non-empty rows
@@ -2652,7 +2650,7 @@ void RenderResultProcessor::renderGeoInSitu(
                           coords_ptr_buffer_col_idx,
                           ring_sizes_ptr_buffer_col_idx,
                           bounds_ptr_buffer_col_idx,
-                          ::QueryEngine::Rendering::thrust::TransformMode::kPassThrough,
+                          TransformMode::kPassThrough,
                           coords_encoding,
                           per_row_data_buffer_col_idxs,
                           per_row_data_ssbo_offsets,
@@ -2683,8 +2681,7 @@ void RenderResultProcessor::renderGeoInSitu(
       }
       case InSituGeoRenderType::kLINES: {
         // make a LineDataConverter
-        ::QueryEngine::Rendering::thrust::LineDataConverter ldc(
-            std::move(thrust_context));
+        LineDataConverter ldc(std::move(thrust_context));
 
         // outputs of stage 1
         uint32_t row_count = 0;   // number of non-empty rows
@@ -2755,7 +2752,7 @@ void RenderResultProcessor::renderGeoInSitu(
         ldc.ConvertStage2(query_output_buffer_base_ptr,
                           query_output_buffer_stride,
                           coords_ptr_buffer_col_idx,
-                          ::QueryEngine::Rendering::thrust::TransformMode::kPassThrough,
+                          TransformMode::kPassThrough,
                           coords_encoding,
                           per_row_data_buffer_col_idxs,
                           per_row_data_ssbo_offsets,

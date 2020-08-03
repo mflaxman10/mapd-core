@@ -16,9 +16,7 @@
 
 #include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustTransform.h"
 
-namespace QueryEngine {
-namespace Rendering {
-namespace thrust {
+namespace QueryRenderer {
 
 //
 // TRANSFORMS
@@ -30,6 +28,4 @@ __host__ __device__ void LonLatToMercator(double& x, double& y) {
   y = 6378136.99911 * log(tan(0.00872664626 * y + 0.785398163397));
 }
 
-}  // namespace thrust
-}  // namespace Rendering
-}  // namespace QueryEngine
+}  // namespace QueryRenderer

@@ -72,6 +72,17 @@ find_library(Arrow_GPU_CUDA_LIBRARY
   /usr/local/homebrew/lib
   /opt/local/lib)
 
+find_library(Arrow_DEPS_LIBRARY
+  NAMES arrow_bundled_dependencies
+  HINTS
+  ENV LD_LIBRARY_PATH
+  ENV DYLD_LIBRARY_PATH
+  PATHS
+  /usr/lib
+  /usr/local/lib
+  /usr/local/homebrew/lib
+  /opt/local/lib)
+
 get_filename_component(Arrow_LIBRARY_DIR ${Arrow_LIBRARY} DIRECTORY)
 
 if(Arrow_USE_STATIC_LIBS)
@@ -79,7 +90,7 @@ if(Arrow_USE_STATIC_LIBS)
 endif()
 
 # Set standard CMake FindPackage variables if found.
-set(Arrow_LIBRARIES ${Arrow_LIBRARY} ${Arrow_DC_LIBRARY})
+set(Arrow_LIBRARIES ${Arrow_LIBRARY} ${Arrow_DC_LIBRARY} ${Arrow_DEPS_LIBRARY})
 set(Arrow_GPU_CUDA_LIBRARIES ${Arrow_GPU_CUDA_LIBRARY})
 set(Arrow_LIBRARY_DIRS ${Arrow_LIBRARY_DIR})
 set(Arrow_INCLUDE_DIRS ${Arrow_LIBRARY_DIR}/../include)

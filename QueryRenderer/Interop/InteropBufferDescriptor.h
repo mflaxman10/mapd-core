@@ -7,7 +7,7 @@
 #include <thrust/device_ptr.h>
 #endif
 
-#include "GfxDriver/Drivers/GL/Resources/Types.h"
+#include "GfxDriver/Resources/Types.h"
 
 namespace QueryRenderer {
 

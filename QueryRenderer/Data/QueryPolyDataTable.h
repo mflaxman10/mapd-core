@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GfxDriver/Drivers/GL/Resources/Types.h"
+#include "GfxDriver/Resources/Types.h"
 #include "QueryRenderer/Data/QueryDataTable.h"
 
 namespace QueryRenderer {

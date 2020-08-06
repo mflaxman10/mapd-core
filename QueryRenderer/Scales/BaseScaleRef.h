@@ -2,8 +2,8 @@
 
 #include <unordered_set>
 
-#include "GfxDriver/Drivers/GL/Types.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "GfxDriver/Types.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Marks/Types.h"
 #include "QueryRenderer/Scales/Types.h"

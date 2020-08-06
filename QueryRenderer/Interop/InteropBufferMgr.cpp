@@ -1,7 +1,7 @@
 #include "QueryRenderer/Interop/InteropBufferMgr.h"
 
 #include "CudaMgr/CudaMgr.h"
-#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/LayoutBuffer.h"

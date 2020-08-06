@@ -1,6 +1,6 @@
 #include "PerGpuData.h"
 
-#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/RenderLogger.h"
 #include "Rendering/DistributedRenderBufferCompositor.h"
 #include "Rendering/QueryAccumTxPool.h"

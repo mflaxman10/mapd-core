@@ -6,7 +6,7 @@
 #include <rapidjson/document.h>
 #include <rapidjson/pointer.h>
 
-#include "GfxDriver/Drivers/GL/Resources/Types.h"
+#include "GfxDriver/Resources/Types.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 #include "QueryRenderer/Interface/SqlSelectedTableInfo.h"

@@ -1,7 +1,7 @@
 #ifndef QUERYRENDERER_THRUST_QUERYDATATHRUSTAGGREGATOR_H_
 #define QUERYRENDERER_THRUST_QUERYDATATHRUSTAGGREGATOR_H_
 
-#include <GfxDriver/Drivers/GL/Resources/Types.h>
+#include <GfxDriver/Resources/Types.h>
 #include "../../../Utils/AnyDataType.h"
 #include "../../../Utils/CudaUtils.h"
 #include "../Types.h"

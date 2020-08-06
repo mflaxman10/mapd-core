@@ -1,7 +1,7 @@
 #ifndef QUERYRENDERER_XFORMOP_H_
 #define QUERYRENDERER_XFORMOP_H_
 
-#include <GfxDriver/Drivers/GL/Resources/Types.h>
+#include <GfxDriver/Resources/Types.h>
 #include <unordered_set>
 #include <vector>
 #include "../../Interop/InteropBufferMgr.h"

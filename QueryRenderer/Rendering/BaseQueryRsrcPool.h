@@ -1,8 +1,8 @@
 #ifndef QUERYRENDERER_BASEQUERYRSRCPOOL_H_
 #define QUERYRENDERER_BASEQUERYRSRCPOOL_H_
 
-#include <GfxDriver/Drivers/GL/Types.h>
 #include <GfxDriver/RenderError.h>
+#include <GfxDriver/Types.h>
 #include "../Utils/TimeUtils.h"
 
 #include <boost/multi_index/hashed_index.hpp>

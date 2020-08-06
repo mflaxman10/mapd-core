@@ -9,7 +9,7 @@
 #include <boost/multi_index_container.hpp>
 #include <boost/noncopyable.hpp>
 
-#include "GfxDriver/Drivers/GL/Resources/Types.h"
+#include "GfxDriver/Resources/Types.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Interop/InteropBufferDescriptor.h"
 #include "QueryRenderer/Interop/InteropBufferHandle.h"

@@ -85,11 +85,11 @@ class Projection : public JSONRefObject {
   ProjectionType _type;
 
   std::string _printInfo() const {
-    return "VegaProjection(name: " + _name + ") " + std::string(_ctx.getRenderSession());
+    return "VegaProjection(name: " + name_ + ") " + std::string(ctx_.getRenderSession());
   }
 
-  void _toJSONInternal(rapidjson::Value& obj,
-                       rapidjson::Document::AllocatorType& allocator) const final {
+  void toJSONInternal(rapidjson::Value& obj,
+                      rapidjson::Document::AllocatorType& allocator) const final {
     // TODO(adb)
     THROW_RUNTIME_EX(std::string(*this) +
                      ": Evaluate projection to JSON is not supported.");
@@ -128,8 +128,8 @@ class MercatorProjection : public Projection {
   void setUniformAttributes(GfxDriver::Material& activeMaterial) final;
 
   operator std::string() const override {
-    return "MercatorProjection(name: " + _name + ")" +
-           std::string(_ctx.getRenderSession());
+    return "MercatorProjection(name: " + name_ + ")" +
+           std::string(ctx_.getRenderSession());
   }
 
  protected:

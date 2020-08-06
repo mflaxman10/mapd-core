@@ -1,10 +1,11 @@
-#include "Types.h"
+#include "QueryRenderer/Scales/Types.h"
+
 #include <string>
 
 namespace QueryRenderer {
 
-std::string to_string(const ScaleType scaleType) {
-  switch (scaleType) {
+std::string to_string(const ScaleType scale_type) {
+  switch (scale_type) {
     case ScaleType::kLinear:
       return "LINEAR";
     case ScaleType::kLog:
@@ -22,14 +23,14 @@ std::string to_string(const ScaleType scaleType) {
     case ScaleType::kUndefined:
       return "UNDEFINED";
     default:
-      return "<scale type " + std::to_string(static_cast<int>(scaleType)) + ">";
+      return "<scale type " + std::to_string(static_cast<int>(scale_type)) + ">";
   }
 
   return "";
 }
 
-std::string to_string(const AccumulatorType accumType) {
-  switch (accumType) {
+std::string to_string(const AccumulatorType accum_type) {
+  switch (accum_type) {
     case AccumulatorType::kMin:
       return "MIN";
     case AccumulatorType::kMax:
@@ -49,8 +50,8 @@ std::string to_string(const AccumulatorType accumType) {
   return "";
 }
 
-std::string to_string(const ScaleInterpType interpType) {
-  switch (interpType) {
+std::string to_string(const ScaleInterpType interp_type) {
+  switch (interp_type) {
     case ScaleInterpType::kRgb:
       return "InterpolateRGB";
     case ScaleInterpType::kHsl:
@@ -66,7 +67,7 @@ std::string to_string(const ScaleInterpType interpType) {
     case ScaleInterpType::kUndefined:
       return "UNDEFINED";
     default:
-      return "scale interpolator type " + std::to_string(static_cast<int>(interpType)) +
+      return "scale interpolator type " + std::to_string(static_cast<int>(interp_type)) +
              ">";
   }
   return "";
@@ -74,20 +75,20 @@ std::string to_string(const ScaleInterpType interpType) {
 
 std::vector<std::string> getScaleInterpTypes(
     const std::vector<ScaleInterpType>& interps) {
-  int numInterpTypes = interps.size();
-  bool useArg = numInterpTypes > 0;
-  if (!useArg) {
-    numInterpTypes = static_cast<int>(ScaleInterpType::kUndefined);
+  int num_interp_types = interps.size();
+  bool use_arg = num_interp_types > 0;
+  if (!use_arg) {
+    num_interp_types = static_cast<int>(ScaleInterpType::kUndefined);
   }
 
-  std::vector<std::string> rtn(numInterpTypes);
-  if (useArg) {
+  std::vector<std::string> rtn(num_interp_types);
+  if (use_arg) {
     int i = 0;
     for (auto& interp : interps) {
       rtn[i++] = to_string(interp);
     }
   } else {
-    for (int i = 0; i < numInterpTypes; ++i) {
+    for (int i = 0; i < num_interp_types; ++i) {
       rtn[i] = to_string(static_cast<ScaleInterpType>(i));
     }
   }

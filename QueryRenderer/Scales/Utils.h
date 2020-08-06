@@ -1,17 +1,16 @@
-#ifndef QUERYRENDERER_SCALES_UTILS_H_
-#define QUERYRENDERER_SCALES_UTILS_H_
-
-#include "../Data/Types.h"
-#include "../Types.h"
-#include "Types.h"
-#include "rapidjson/document.h"
-#include "rapidjson/pointer.h"
-
-#include <GfxDriver/Colors/Types.h>
-#include <GfxDriver/RenderError.h>
+#pragma once
 
 #include <boost/any.hpp>
-#include "../Utils/RapidJSONUtils.h"
+
+#include <rapidjson/document.h>
+#include <rapidjson/pointer.h>
+
+#include "GfxDriver/Colors/Types.h"
+#include "GfxDriver/RenderError.h"
+#include "QueryRenderer/Data/Types.h"
+#include "QueryRenderer/Scales/Types.h"
+#include "QueryRenderer/Types.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
 
@@ -39,7 +38,7 @@ constexpr char kInterpolatorProp[] = "interpolator";
 
 std::vector<std::string> getFieldsFromDataRef(const JSONLocation& data_loc,
                                               const QueryRendererContext& ctx,
-                                              const QueryDataTableShPtr& tablePtr);
+                                              const QueryDataTableShPtr& table);
 
 std::string getScaleNameFromJSONObj(const JSONLocation& json_loc);
 ScaleType getScaleTypeFromJSONObj(const JSONLocation& json_loc);
@@ -48,41 +47,39 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const JSONLocation& json_loc,
                                                 const ScaleType scaleType);
 QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
                                                const QueryRendererContext& ctx,
-                                               const ScaleType scaleType);
-std::pair<::GfxDriver::ColorType, ScaleInterpType> getScaleRangeColorTypeFromJSONObj(
+                                               const ScaleType scale_type);
+std::pair<gfx::ColorType, ScaleInterpType> getScaleRangeColorTypeFromJSONObj(
     const JSONLocation& json_loc);
 
 ScaleInterpType getScaleInterpTypeFromJSONObj(const JSONLocation& json_loc);
 AccumulatorType getScaleAccumulatorTypeFromJSONObj(const JSONLocation& json_loc);
 
-bool isScaleDomainCompatible(const ScaleType scaleType, const QueryDataType domainType);
-bool isScaleRangeCompatible(const ScaleType scaleType, const QueryDataType rangeType);
-bool areTypesCompatible(const QueryDataType srcType, const QueryDataType inType);
-bool areTypesCompatible(const std::type_info& srcType, const std::type_info& inType);
+bool isScaleDomainCompatible(const ScaleType scale_type, const QueryDataType domain_type);
+bool isScaleRangeCompatible(const ScaleType scale_type, const QueryDataType range_type);
+bool areTypesCompatible(const QueryDataType src_type, const QueryDataType in_type);
+bool areTypesCompatible(const std::type_info& src_type, const std::type_info& in_type);
 
 // TODO(scb): use ScaleManager
-QueryDataType convertTypeIdToDataType(const std::type_info& srcTypeId);
+QueryDataType convertTypeIdToDataType(const std::type_info& src_type_id);
 
 template <>
-GfxDriver::ColorRGBA convertType(const QueryDataType type,
-                                 const boost::any& value,
-                                 const bool ignore_null);
+gfx::ColorRGBA convertType(const QueryDataType type,
+                           const boost::any& value,
+                           const bool ignore_null);
 
 template <>
-GfxDriver::ColorHSL convertType(const QueryDataType type,
-                                const boost::any& value,
-                                const bool ignore_null);
+gfx::ColorHSL convertType(const QueryDataType type,
+                          const boost::any& value,
+                          const bool ignore_null);
 
 template <>
-GfxDriver::ColorLAB convertType(const QueryDataType type,
-                                const boost::any& value,
-                                const bool ignore_null);
+gfx::ColorLAB convertType(const QueryDataType type,
+                          const boost::any& value,
+                          const bool ignore_null);
 
 template <>
-GfxDriver::ColorHCL convertType(const QueryDataType type,
-                                const boost::any& value,
-                                const bool ignore_null);
+gfx::ColorHCL convertType(const QueryDataType type,
+                          const boost::any& value,
+                          const bool ignore_null);
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_SCALES_UTILS_H_

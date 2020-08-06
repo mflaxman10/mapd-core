@@ -34,9 +34,9 @@ using ::gfx::Texture2dArray;
 using ::gfx::TypeGLSLShPtr;
 using ::gfx::GL::OpenGLContext;
 
-TypeGLSLShPtr get_percent_type_GLSL(const AnyDataType* pct_cat_val_ptr) {
-  if (pct_cat_val_ptr) {
-    switch (pct_cat_val_ptr->getType()) {
+TypeGLSLShPtr get_percent_type_GLSL(const AnyDataType* pct_cat_val) {
+  if (pct_cat_val) {
+    switch (pct_cat_val->getType()) {
       case QueryDataType::UINT:
         return TypeToQueryDataTypeSelector<
             QueryDataTypeSelector<QueryDataType::UINT>::type>::getTypeGLSLPtr();
@@ -63,7 +63,7 @@ TypeGLSLShPtr get_percent_type_GLSL(const AnyDataType* pct_cat_val_ptr) {
         break;
       default:
         THROW_RUNTIME_EX("A percent accumulation scale with a category value of type " +
-                         to_string(pct_cat_val_ptr->getType()) + " is not supported.");
+                         to_string(pct_cat_val->getType()) + " is not supported.");
     }
   }
   return nullptr;
@@ -97,15 +97,15 @@ ScaleShaderUpdateFlags ScaleAccumRender::updateScaleShaderBuilder(
   if (accumulator_type_ == AccumulatorType::kPct) {
     bool use_ref_pct_cat =
         (scale_ref != nullptr) && (scale_ref->getPctCatValPtr() != nullptr);
-    const auto pct_cat_val_ptr =
-        use_ref_pct_cat ? scale_ref->getPctCatValPtr() : pct_cat_val_ptr_.get();
-    const auto pct_margin_val_ptr =
-        use_ref_pct_cat ? scale_ref->getPctMarginValPtr() : pct_margin_val_ptr_.get();
+    const auto pct_cat_val =
+        use_ref_pct_cat ? scale_ref->getPctCatValPtr() : pct_cat_val_.get();
+    const auto pct_margin_val =
+        use_ref_pct_cat ? scale_ref->getPctMarginValPtr() : pct_margin_val_.get();
 
-    CHECK(pct_cat_val_ptr && (!pct_margin_val_ptr || (pct_cat_val_ptr->getType() ==
-                                                      pct_margin_val_ptr->getType())));
+    CHECK(pct_cat_val &&
+          (!pct_margin_val || (pct_cat_val->getType() == pct_margin_val->getType())));
 
-    auto type_gl = get_percent_type_GLSL(pct_cat_val_ptr);
+    auto type_gl = get_percent_type_GLSL(pct_cat_val);
     builder.replaceFirstTag("domainType", type_gl->declString());
     builder.replaceAllTags("domainTypeEnum", type_gl->enumString());
     rtn |= (ScaleShaderUpdateFlags::kDomain | ScaleShaderUpdateFlags::kNumDomains |
@@ -118,50 +118,50 @@ template <typename T>
 static void bind_percent_uniforms(gfx::Material& material,
                                   const std::string& cat_uniform_name,
                                   const std::string& margin_uniform_name,
-                                  const AnyDataType* pct_cat_val_ptr,
-                                  const AnyDataType* pct_margin_val_ptr) {
-  material.setUniformAttribute<T>(cat_uniform_name, pct_cat_val_ptr->getVal<T>());
-  material.setUniformAttribute<T>(
-      margin_uniform_name, pct_margin_val_ptr ? pct_margin_val_ptr->getVal<T>() : (T)0);
+                                  const AnyDataType* pct_cat_val,
+                                  const AnyDataType* pct_margin_val) {
+  material.setUniformAttribute<T>(cat_uniform_name, pct_cat_val->getVal<T>());
+  material.setUniformAttribute<T>(margin_uniform_name,
+                                  pct_margin_val ? pct_margin_val->getVal<T>() : (T)0);
 }
 
 void ScaleAccumRender::bindPercentUniforms(gfx::Material& material,
                                            const std::string& extra_suffix,
-                                           const AnyDataType* pct_cat_val_ptr,
-                                           const AnyDataType* pct_margin_val_ptr) {
-  CHECK(pct_cat_val_ptr && (!pct_margin_val_ptr ||
-                            pct_cat_val_ptr->getType() == pct_margin_val_ptr->getType()));
+                                           const AnyDataType* pct_cat_val,
+                                           const AnyDataType* pct_margin_val) {
+  CHECK(pct_cat_val &&
+        (!pct_margin_val || pct_cat_val->getType() == pct_margin_val->getType()));
   auto category_name = getPercentCategoryUniformName() + extra_suffix;
   auto margin_name = getPercentMarginUniformName() + extra_suffix;
 
-  switch (pct_cat_val_ptr->getType()) {
+  switch (pct_cat_val->getType()) {
     case QueryDataType::UINT:
       bind_percent_uniforms<QueryDataTypeSelector<QueryDataType::UINT>::type>(
-          material, category_name, margin_name, pct_cat_val_ptr, pct_margin_val_ptr);
+          material, category_name, margin_name, pct_cat_val, pct_margin_val);
       break;
     case QueryDataType::INT:
       bind_percent_uniforms<QueryDataTypeSelector<QueryDataType::INT>::type>(
-          material, category_name, margin_name, pct_cat_val_ptr, pct_margin_val_ptr);
+          material, category_name, margin_name, pct_cat_val, pct_margin_val);
       break;
     case QueryDataType::FLOAT:
       bind_percent_uniforms<QueryDataTypeSelector<QueryDataType::FLOAT>::type>(
-          material, category_name, margin_name, pct_cat_val_ptr, pct_margin_val_ptr);
+          material, category_name, margin_name, pct_cat_val, pct_margin_val);
       break;
     case QueryDataType::DOUBLE:
       bind_percent_uniforms<QueryDataTypeSelector<QueryDataType::DOUBLE>::type>(
-          material, category_name, margin_name, pct_cat_val_ptr, pct_margin_val_ptr);
+          material, category_name, margin_name, pct_cat_val, pct_margin_val);
       break;
     case QueryDataType::UINT64:
       bind_percent_uniforms<QueryDataTypeSelector<QueryDataType::UINT64>::type>(
-          material, category_name, margin_name, pct_cat_val_ptr, pct_margin_val_ptr);
+          material, category_name, margin_name, pct_cat_val, pct_margin_val);
       break;
     case QueryDataType::INT64:
       bind_percent_uniforms<QueryDataTypeSelector<QueryDataType::INT64>::type>(
-          material, category_name, margin_name, pct_cat_val_ptr, pct_margin_val_ptr);
+          material, category_name, margin_name, pct_cat_val, pct_margin_val);
       break;
     default:
       THROW_RUNTIME_EX("A percent accumulation scale with a category value of type " +
-                       to_string(pct_cat_val_ptr->getType()) +
+                       to_string(pct_cat_val->getType()) +
                        " is not supported. Cannot bind attributes.");
   }
 }
@@ -333,15 +333,15 @@ bool ScaleAccumRender::updateFromJSONObj(const JSONLocation& json_loc) {
                               "\" attribute is missing which is required for "
                               "percent-based accumulations"));
 
-    if (!pct_cat_val_ptr_) {
-      pct_cat_val_ptr_ = std::make_unique<AnyDataType>();
+    if (!pct_cat_val_) {
+      pct_cat_val_ = std::make_unique<AnyDataType>();
     }
     const auto num_pct_cat_val = RapidJSONUtils::getAnyDataFromJSONObj(pctcat_loc, true);
-    if (num_pct_cat_val != (*pct_cat_val_ptr_)) {
+    if (num_pct_cat_val != (*pct_cat_val_)) {
       pct_accum_changed_ = true;
-      (*pct_cat_val_ptr_) = num_pct_cat_val;
+      (*pct_cat_val_) = num_pct_cat_val;
     }
-    const auto pct_cat_type = pct_cat_val_ptr_->getType();
+    const auto pct_cat_type = pct_cat_val_->getType();
     JSONLocation pctmargin_loc;
     if (isArithmeticQueryDataType(pct_cat_type) &&
         (pctmargin_loc = json_loc.getMember(JSONSchema_v1::Scales::kPctCatMarginProp))
@@ -352,31 +352,31 @@ bool ScaleAccumRender::updateFromJSONObj(const JSONLocation& json_loc) {
               pctmargin_loc,
               "Property must be a numeric value for percent-based accumulations"));
 
-      if (!pct_margin_val_ptr_) {
-        pct_margin_val_ptr_ = std::make_unique<AnyDataType>();
+      if (!pct_margin_val_) {
+        pct_margin_val_ = std::make_unique<AnyDataType>();
       }
       const auto new_pct_margin =
           RapidJSONUtils::getAnyDataFromJSONObj(pctmargin_loc, false);
-      if (new_pct_margin != (*pct_margin_val_ptr_)) {
+      if (new_pct_margin != (*pct_margin_val_)) {
         pct_accum_changed_ = true;
-        (*pct_margin_val_ptr_) = new_pct_margin;
+        (*pct_margin_val_) = new_pct_margin;
       }
-      auto main_type = RapidJSONUtils::getHigherPriorityDataType(*pct_cat_val_ptr_,
-                                                                 *pct_margin_val_ptr_);
+      auto main_type =
+          RapidJSONUtils::getHigherPriorityDataType(*pct_cat_val_, *pct_margin_val_);
       if (main_type != pct_cat_type) {
         pct_accum_changed_ = true;
-        pct_cat_val_ptr_->convertToType(main_type);
+        pct_cat_val_->convertToType(main_type);
       }
 
-      if (main_type != pct_margin_val_ptr_->getType()) {
+      if (main_type != pct_margin_val_->getType()) {
         pct_accum_changed_ = true;
-        pct_margin_val_ptr_->convertToType(main_type);
+        pct_margin_val_->convertToType(main_type);
       }
     } else {
-      if (pct_margin_val_ptr_) {
+      if (pct_margin_val_) {
         pct_accum_changed_ = true;
       }
-      pct_margin_val_ptr_.reset();
+      pct_margin_val_.reset();
     }
   }
 
@@ -388,8 +388,8 @@ bool ScaleAccumRender::updateFromJSONObj(const JSONLocation& json_loc) {
               " does not support an accumulator of type " + to_string(type) + "."));
 
   if (type != AccumulatorType::kPct) {
-    pct_cat_val_ptr_.reset();
-    pct_margin_val_ptr_.reset();
+    pct_cat_val_.reset();
+    pct_margin_val_.reset();
     pct_accum_changed_ = (accumulator_type_ == AccumulatorType::kPct);
   } else if (type != AccumulatorType::kDensity) {
     accum_stats_.reset();
@@ -427,15 +427,15 @@ void ScaleAccumRender::toJSON(rapidjson::Value& obj,
   switch (accumulator_type_) {
     case AccumulatorType::kPct: {
       rapidjson::Value pct;
-      if (pct_cat_val_ptr_) {
-        pct = RapidJSONUtils::valToJSON(*pct_cat_val_ptr_, allocator);
+      if (pct_cat_val_) {
+        pct = RapidJSONUtils::valToJSON(*pct_cat_val_, allocator);
       } else {
         pct = rapidjson::Value("undefined");
       }
       obj.AddMember("pctCategory", pct, allocator);
-      if (pct_margin_val_ptr_) {
+      if (pct_margin_val_) {
         obj.AddMember("pctCategoryMargin",
-                      RapidJSONUtils::valToJSON(*pct_margin_val_ptr_, allocator),
+                      RapidJSONUtils::valToJSON(*pct_margin_val_, allocator),
                       allocator);
       }
       break;
@@ -491,13 +491,13 @@ void ScaleAccumRender::toJSON(rapidjson::Value& obj,
 // PctAccum
 //
 TypeGLSLShPtr ScaleAccumRender::getPercentTypeGLSL() const {
-  return get_percent_type_GLSL(pct_cat_val_ptr_.get());
+  return get_percent_type_GLSL(pct_cat_val_.get());
 }
 const AnyDataType* ScaleAccumRender::getPercentCategoryVal() const {
-  return pct_cat_val_ptr_.get();
+  return pct_cat_val_.get();
 }
 const AnyDataType* ScaleAccumRender::getPercentMargin() const {
-  return pct_margin_val_ptr_.get();
+  return pct_margin_val_.get();
 }
 std::string ScaleAccumRender::getPercentCategoryUniformName() const {
   return "uPctVal_" + parent_scale_.getName();
@@ -554,8 +554,8 @@ void ScaleAccumRender::setNumVals(const uint32_t num_vals) {
 //
 void ScaleAccumRender::bindUniforms(gfx::Material& material,
                                     const std::string& extra_suffix,
-                                    const AnyDataType* pct_cat_val_ptr,
-                                    const AnyDataType* pct_margin_val_ptr) {
+                                    const AnyDataType* pct_cat_val,
+                                    const AnyDataType* pct_margin_val) {
   RENDER_LOG_SCOPE();
   auto& gpu_data = getGpuData(material.getDeviceContext().getGpuId());
   material.setImageLoadStoreAttribute("inTxPixelCounter",
@@ -571,8 +571,8 @@ void ScaleAccumRender::bindUniforms(gfx::Material& material,
     bindPercentUniforms(
         material,
         extra_suffix,
-        pct_cat_val_ptr != nullptr ? pct_cat_val_ptr : pct_cat_val_ptr_.get(),
-        pct_margin_val_ptr != nullptr ? pct_margin_val_ptr : pct_margin_val_ptr_.get());
+        pct_cat_val != nullptr ? pct_cat_val : pct_cat_val_.get(),
+        pct_margin_val != nullptr ? pct_margin_val : pct_margin_val_.get());
   }
 }
 
@@ -627,35 +627,35 @@ std::string ScaleAccumRender::get1stPassFragSource(ShaderManager::Builder& build
   return frag_source;
 }
 
-void ScaleAccumRender::preRender(const GpuId& gpu_id) {
+void ScaleAccumRender::preRender(const GpuId gpu_id) {
   auto& gpu_data = getGpuData(gpu_id);
   CHECK_EQ(gpu_data.accumulator_texture_array.size(), 0u) << "GpuId: " << gpu_id;
   gpu_data.accumulator_texture_array = gpu_data.getAccumTxPool().acquireAccumTextures(
       render_context_.getWidth(), render_context_.getHeight(), getNumTextures());
 }
 
-void ScaleAccumRender::postRender(const GpuId& gpu_id) {
+void ScaleAccumRender::postRender(const GpuId gpu_id) {
   auto& gpu_data = getGpuData(gpu_id);
   gpu_data.getAccumTxPool().releaseAccumTextures(gpu_data.accumulator_texture_array);
   gpu_data.accumulator_texture_array.clear();
 }
 
 // made non-const
-std::vector<Texture2d*>& ScaleAccumRender::getTextureArrayRef(const GpuId& gpu_id) {
+std::vector<Texture2d*>& ScaleAccumRender::getTextureArrayRef(const GpuId gpu_id) {
   return getGpuData(gpu_id).accumulator_texture_array;
 }
 
 // added (some maybe temporary)
-gfx::Material* ScaleAccumRender::get2ndPassMaterialSingle(const GpuId& gpu_id) {
+gfx::Material* ScaleAccumRender::get2ndPassMaterialSingle(const GpuId gpu_id) {
   return getGpuData(gpu_id).accum_2nd_pass_material_single.get();
 }
-gfx::Material* ScaleAccumRender::get2ndPassMaterialArray(const GpuId& gpu_id) {
+gfx::Material* ScaleAccumRender::get2ndPassMaterialArray(const GpuId gpu_id) {
   return getGpuData(gpu_id).accum_2nd_pass_material_array.get();
 }
-gfx::Pipeline* ScaleAccumRender::getPipelineSingle(const GpuId& gpu_id) {
+gfx::Pipeline* ScaleAccumRender::getPipelineSingle(const GpuId gpu_id) {
   return getGpuData(gpu_id).pipelines[kSingle].get();
 }
-gfx::Pipeline* ScaleAccumRender::getPipelineArray(const GpuId& gpu_id) {
+gfx::Pipeline* ScaleAccumRender::getPipelineArray(const GpuId gpu_id) {
   return getGpuData(gpu_id).pipelines[kArray].get();
 }
 void ScaleAccumRender::setAccumStats(const RenderAccumStats& accum_stats) {

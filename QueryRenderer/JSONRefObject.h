@@ -1,15 +1,14 @@
-#ifndef QUERYRENDERER_JSONREFOBJECT_H_
-#define QUERYRENDERER_JSONREFOBJECT_H_
+#pragma once
 
-#include "Types.h"
-
-#include "QueryRenderer/Utils/JSONRefErrorLogger.h"
-#include "QueryRenderer/Utils/RapidJSONUtils.h"
+#include <functional>
+#include <memory>
 
 #include <rapidjson/pointer.h>
 #include <rapidjson/writer.h>
-#include <functional>
-#include <memory>
+
+#include "QueryRenderer/Types.h"
+#include "QueryRenderer/Utils/JSONRefErrorLogger.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
 
@@ -18,34 +17,34 @@ class JSONRefObject {
  public:
   virtual ~JSONRefObject() {}
 
-  RefType getRefType() const { return _refType; }
-  std::string getName() const { return _name; }
-  const std::string& getNameRef() const { return _name; }
-  const rapidjson::Pointer& getJsonPathRef() const { return _jsonPath; }
-  const QueryRendererContext& getQueryRendererContext() const { return _ctx; }
+  RefType getRefType() const { return ref_type_; }
+  std::string getName() const { return name_; }
+  const std::string& getNameRef() const { return name_; }
+  const rapidjson::Pointer& getJsonPathRef() const { return json_path_; }
+  const QueryRendererContext& getQueryRendererContext() const { return ctx_; }
 
   rapidjson::Value toJSON(rapidjson::Document::AllocatorType* allocator = nullptr) const;
 
  protected:
   JSONRefObject(QueryRendererContext& ctx,
-                const RefType refType,
+                const RefType ref_type,
                 const std::string& name,
-                const rapidjson::Pointer& jsonPath)
-      : _ctx(ctx), _name(name), _jsonPath(jsonPath), _refType(refType) {}
+                const rapidjson::Pointer& json_path)
+      : ctx_{ctx}, name_{name}, json_path_{json_path}, ref_type_{ref_type} {}
 
   inline JSONRefErrorLogger createJSONRefError(std::string&& err_str) const {
     return JSONRefErrorLogger(*this, std::move(err_str));
   }
 
-  QueryRendererContext& _ctx;
-  std::string _name;
-  rapidjson::Pointer _jsonPath;
+  QueryRendererContext& ctx_;
+  std::string name_;
+  rapidjson::Pointer json_path_;
 
  private:
-  RefType _refType;
+  RefType ref_type_;
 
-  virtual void _toJSONInternal(rapidjson::Value& obj,
-                               rapidjson::Document::AllocatorType& allocator) const = 0;
+  virtual void toJSONInternal(rapidjson::Value& obj,
+                              rapidjson::Document::AllocatorType& allocator) const = 0;
 };
 using RefObjWkPtr = std::shared_ptr<JSONRefObject>;
 using RefObjShPtr = std::shared_ptr<JSONRefObject>;
@@ -55,15 +54,13 @@ using RefEventCallback = std::function<void(RefEventType, const RefObjShPtr&)>;
 using RefCallbackId = uint32_t;
 using PropUpdateCallbackId = uint32_t;
 
-std::string to_string(const RefEventType refEventType);
-std::string to_string(const RefType refType);
-std::string to_string(const RefEventType refEventType);
+std::string to_string(const RefEventType ref_event_type);
+std::string to_string(const RefType ref_type);
+std::string to_string(const RefEventType ref_event_type);
 
 }  // namespace QueryRenderer
 
 std::ostream& operator<<(std::ostream& os,
-                         const QueryRenderer::RefEventType refEventType);
-std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefType refType);
-std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefEventType refType);
-
-#endif  // QUERYRENDERER_JSONREFOBJECT_H_
+                         const QueryRenderer::RefEventType ref_event_type);
+std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefType ref_type);
+std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefEventType ref_type);

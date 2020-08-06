@@ -1,7 +1,6 @@
-#ifndef QUERYRENDERER_SCALES_QUANTIZE_SCALE_H_
-#define QUERYRENDERER_SCALES_QUANTIZE_SCALE_H_
+#pragma once
 
-#include "Scale.h"
+#include "QueryRenderer/Scales/Scale.h"
 
 namespace QueryRenderer {
 
@@ -10,63 +9,64 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
  public:
   QuantizeScale(const JSONLocation& json_loc,
                 QueryRendererContext& ctx,
-                BaseScale& prntBaseScale,
-                const QueryDataType domainDataType,
-                const QueryDataType rangeDataType)
+                BaseScale& parent_base_scale,
+                const QueryDataType domain_data_type,
+                const QueryDataType range_data_type)
       : Scale<DomainType, RangeType>(json_loc,
                                      ctx,
-                                     prntBaseScale,
-                                     domainDataType,
-                                     rangeDataType) {}
+                                     parent_base_scale,
+                                     domain_data_type,
+                                     range_data_type) {}
 
   ~QuantizeScale() override {}
 
  public:
-  operator std::string() const final { return "QuantizeScale" + this->_printInfo(); }
+  operator std::string() const final { return "QuantizeScale" + this->printInfo(); }
 
  private:
-  void _modifyBindOptions(BaseScale::BindOptions& opt) final {
-    opt.useNull = true;
-    if (opt.useAccum) {
-      opt.useRange = false;
+  void modifyBindOptions(BaseScale::BindOptions& opt) final {
+    opt.use_null = true;
+    if (opt.use_accum) {
+      opt.use_range = false;
     }
   }
 
-  BaseScale::ScaleShaderType _getShaderType() final {
+  BaseScale::ScaleShaderType getShaderType() final {
     return BaseScale::ScaleShaderType::kQuantize;
   }
 
-  void _updateFromJSONObj(const JSONLocation& json_loc) final {}
+  void updateFromJSONObj(const JSONLocation& json_loc) final {}
 
-  void _postDRDataJSONUpdate(const JSONLocation& json_loc) override {
+  void postDRDataJSONUpdate(const JSONLocation& json_loc) override {
     // FIXME(scb): allow override here? (base, coerced, override consistency)
-    _validateDomainRangeSizes(
-        this->_prntBaseScale.getDomainData(true)->getJSONLocation());
+    validateDomainRangeSizes(
+        this->parent_base_scale_.getDomainData(true)->getJSONLocation());
   }
 
-  uint32_t _getNumValuesForAccumulation() const override {
-    return this->_prntBaseScale.getRangeData()->size() + (this->_hasNullVal ? 1 : 0);
+  uint32_t getNumValuesForAccumulation() const override {
+    return this->parent_base_scale_.getRangeData()->size() +
+           (this->has_null_val_ ? 1 : 0);
   }
 
   // FIXME(scb): Boilerplate + coupling. Should be containable to BaseScale + AccumRender.
-  void _bindAccumulatorColors(GfxDriver::Material& material,
-                              const std::string& attrName) final {
-    RUNTIME_EX_ASSERT(this->_prntBaseScale.getRangeDataType() == QueryDataType::COLOR,
+  void bindAccumulatorColors(gfx::Material& material,
+                             const std::string& attr_name) final {
+    RUNTIME_EX_ASSERT(this->parent_base_scale_.getRangeDataType() == QueryDataType::COLOR,
                       "Colors are currently the only supported accumulation types.");
 
     // use override if present otherwise base
-    auto data = this->_getRangeVectorData();
+    auto data = this->getRangeVectorData();
 
-    if (this->_hasNullVal) {
-      data.push_back(this->_nullVal);
+    if (this->has_null_val_) {
+      data.push_back(this->null_val_);
     }
 
-    CHECK(static_cast<uint32_t>(data.size()) == _getNumValuesForAccumulation());
-    material.setUniformAttribute(attrName, data);
+    CHECK(static_cast<uint32_t>(data.size()) == getNumValuesForAccumulation());
+    material.setUniformAttribute(attr_name, data);
   }
 
-  void _validateDomainRangeSizes(const JSONLocation& json_loc) final {
-    if (this->_ctx.isReadyForRender(this->_prntBaseScale)) {
+  void validateDomainRangeSizes(const JSONLocation& json_loc) final {
+    if (this->ctx_.isReadyForRender(this->parent_base_scale_)) {
       // Only doing this validation in the case where we're not distributed or we're not
       // in post-vega transform aggregation mode
       // TODO(croot): Find a better way to control when validation and evaluation is
@@ -76,7 +76,7 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
       // Quantize Scales require a Domain size of exactly 2
 
       // FIXME(scb): allow override here? (base, coerced, override consistency)
-      auto domain_size = this->_prntBaseScale.getDomainData()->size();
+      auto domain_size = this->parent_base_scale_.getDomainData()->size();
 
       RUNTIME_EX_ASSERT(domain_size == 2,
                         RapidJSONUtils::createJsonParseError(
@@ -88,5 +88,3 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_SCALES_QUANTIZE_SCALE_H_

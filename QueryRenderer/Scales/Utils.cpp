@@ -1,23 +1,23 @@
-#include "Utils.h"
-
-#include "../Data/BaseQueryDataTable.h"
-#include "../QueryRendererContext.h"
-#include "../Utils/StringUtils.h"
+#include "QueryRenderer/Scales/Utils.h"
 
 #include <boost/algorithm/string/join.hpp>
 
+#include "QueryRenderer/Data/BaseQueryDataTable.h"
+#include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Utils/StringUtils.h"
+
 namespace QueryRenderer {
 
-using ::GfxDriver::ColorHCL;
-using ::GfxDriver::ColorHSL;
-using ::GfxDriver::ColorLAB;
-using ::GfxDriver::ColorRGBA;
+using ::gfx::ColorHCL;
+using ::gfx::ColorHSL;
+using ::gfx::ColorLAB;
+using ::gfx::ColorRGBA;
 
 std::vector<std::string> getFieldsFromDataRef(const JSONLocation& data_loc,
                                               const QueryRendererContext& ctx,
-                                              const QueryDataTableShPtr& tablePtr) {
-  auto jsonDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(tablePtr);
-  CHECK(jsonDataPtr);
+                                              const QueryDataTableShPtr& table) {
+  auto json_data = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(table);
+  CHECK(json_data);
 
   JSONLocation field_loc;
   RUNTIME_EX_ASSERT(
@@ -33,9 +33,9 @@ std::vector<std::string> getFieldsFromDataRef(const JSONLocation& data_loc,
               std::string(JSONSchema_v1::Scales::kFieldsProp) +
               "\" (array of strings) property."));
 
-  std::vector<std::string> columnNames;
+  std::vector<std::string> column_names;
   if (field_loc.isString()) {
-    columnNames = {field_loc.getString()};
+    column_names = {field_loc.getString()};
   } else {
     for (size_t i = 0; i < field_loc.size(); ++i) {
       const auto field_item_loc = field_loc[i];
@@ -46,16 +46,16 @@ std::vector<std::string> getFieldsFromDataRef(const JSONLocation& data_loc,
               "All items in the \"" + std::string(JSONSchema_v1::Scales::kFieldsProp) +
                   "\" property must be strings."));
       const std::string col_name = field_item_loc.getString();
-      RUNTIME_EX_ASSERT(tablePtr->hasAttribute(col_name),
+      RUNTIME_EX_ASSERT(table->hasAttribute(col_name),
                         RapidJSONUtils::createJsonParseError(
                             field_item_loc,
                             "\"" + col_name + "\" does not exist in the data table \"" +
-                                jsonDataPtr->getName() + "\"."));
-      columnNames.emplace_back(field_item_loc.getString());
+                                json_data->getName() + "\"."));
+      column_names.emplace_back(field_item_loc.getString());
     }
   }
 
-  return columnNames;
+  return column_names;
 }
 
 namespace {
@@ -72,34 +72,35 @@ QueryDataType getDataTypeFromDataRefJSONObj(const JSONLocation& json_loc,
           (data_loc.isValid() ? data_loc : json_loc),
           "Data reference object doesn't contain a \"" +
               std::string(JSONSchema_v1::Scales::kDataProp) + "\" string property."));
-  std::string dataTableName = data_loc.getString();
-  QueryDataTableShPtr tablePtr = ctx.getDataTable(dataTableName);
-  RUNTIME_EX_ASSERT(tablePtr != nullptr,
-                    RapidJSONUtils::createJsonParseError(
-                        data_loc, "Data table \"" + dataTableName + "\" doesn't exist."));
+  std::string data_table_name = data_loc.getString();
+  QueryDataTableShPtr table = ctx.getDataTable(data_table_name);
+  RUNTIME_EX_ASSERT(
+      table != nullptr,
+      RapidJSONUtils::createJsonParseError(
+          data_loc, "Data table \"" + data_table_name + "\" doesn't exist."));
 
-  auto columnNames = getFieldsFromDataRef(json_loc, ctx, tablePtr);
-  CHECK(columnNames.size());
+  auto column_names = getFieldsFromDataRef(json_loc, ctx, table);
+  CHECK(column_names.size());
 
-  auto rtntype = tablePtr->getAttributeType(columnNames[0]);
-  for (size_t i = 1; i < columnNames.size(); ++i) {
-    auto itemtype = tablePtr->getAttributeType(columnNames[i]);
+  auto rtn_type = table->getAttributeType(column_names[0]);
+  for (size_t i = 1; i < column_names.size(); ++i) {
+    auto item_type = table->getAttributeType(column_names[i]);
 
     try {
-      auto highertype = RapidJSONUtils::getHigherPriorityDataType(rtntype, itemtype);
-      if (highertype != rtntype) {
-        rtntype = highertype;
+      auto higher_type = RapidJSONUtils::getHigherPriorityDataType(rtn_type, item_type);
+      if (higher_type != rtn_type) {
+        rtn_type = higher_type;
       }
     } catch (const std::runtime_error& e) {
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
           data_loc,
           "Scale domain item at index " + std::to_string(i) +
-              " has an incompatible type. " + to_string(rtntype) +
-              " is not compatible with " + to_string(itemtype)));
+              " has an incompatible type. " + to_string(rtn_type) +
+              " is not compatible with " + to_string(item_type)));
     }
   }
 
-  return rtntype;
+  return rtn_type;
 }
 }  // namespace
 
@@ -134,24 +135,24 @@ ScaleType getScaleTypeFromJSONObj(const JSONLocation& json_loc) {
                           type_loc,
                           "\"" + std::string(JSONSchema_v1::Scales::kTypeProp) +
                               "\" property in scale objects must be a string."));
-    std::string strScaleType(type_loc.getString());
-    if (strScaleType == "linear") {
+    std::string str_scale_type(type_loc.getString());
+    if (str_scale_type == "linear") {
       rtn = ScaleType::kLinear;
-    } else if (strScaleType == "log") {
+    } else if (str_scale_type == "log") {
       rtn = ScaleType::kLog;
-    } else if (strScaleType == "pow") {
+    } else if (str_scale_type == "pow") {
       rtn = ScaleType::kPow;
-    } else if (strScaleType == "sqrt") {
+    } else if (str_scale_type == "sqrt") {
       rtn = ScaleType::kSqrt;
-    } else if (strScaleType == "ordinal") {
+    } else if (str_scale_type == "ordinal") {
       rtn = ScaleType::kOrdinal;
-    } else if (strScaleType == "quantize") {
+    } else if (str_scale_type == "quantize") {
       rtn = ScaleType::kQuantize;
-    } else if (strScaleType == "threshold") {
+    } else if (str_scale_type == "threshold") {
       rtn = ScaleType::kThreshold;
     } else {
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-          type_loc, "Scale type \"" + strScaleType + "\" is not a supported type."));
+          type_loc, "Scale type \"" + str_scale_type + "\" is not a supported type."));
     }
   }
 
@@ -160,12 +161,12 @@ ScaleType getScaleTypeFromJSONObj(const JSONLocation& json_loc) {
 
 QueryDataType getScaleDomainDataTypeFromJSONObj(const JSONLocation& json_loc,
                                                 const QueryRendererContext& ctx,
-                                                const ScaleType scaleType) {
-  bool isObject = false;
+                                                const ScaleType scale_type) {
+  bool is_object = false;
 
   // TODO(croot): expose "domain" as a const somewhere.
   const auto domain_loc = json_loc.getMember(JSONSchema_v1::Scales::kDomainProp);
-  RUNTIME_EX_ASSERT(domain_loc.isValid() && ((isObject = domain_loc.isObject()) ||
+  RUNTIME_EX_ASSERT(domain_loc.isValid() && ((is_object = domain_loc.isObject()) ||
                                              (domain_loc.isArray() && domain_loc.size())),
                     RapidJSONUtils::createJsonParseError(
                         (domain_loc.isValid() ? domain_loc : json_loc),
@@ -173,117 +174,121 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const JSONLocation& json_loc,
                             "\" property for scales must exist "
                             "and must be an object or an array."));
 
-  QueryDataType domainType{QueryDataType::UINT};
-  if (isObject) {
-    domainType = getDataTypeFromDataRefJSONObj(domain_loc, ctx);
+  QueryDataType domain_type{QueryDataType::UINT};
+
+  if (is_object) {
+    domain_type = getDataTypeFromDataRefJSONObj(domain_loc, ctx);
   } else {
     // TODO(croot): Probably need to have specific classes to correspond
     // to the different scales. For example, ordinal/categorical scales
     // can support strings for domain values. Others shouldn't.
     // Will allow all domains to accept all strings for now.
 
-    AnyDataType domainAnyType, itemAnyType;
-    size_t startIdx = 0;
-    switch (scaleType) {
+    AnyDataType domain_any_type, item_any_type;
+    size_t start_idx = 0;
+    switch (scale_type) {
       case ScaleType::kLog:
       case ScaleType::kSqrt:
       case ScaleType::kPow:
         // TODO(croot): support float?
-        domainAnyType.set(QueryDataType::DOUBLE, double(0));
-        startIdx = 0;
+        domain_any_type.set(QueryDataType::DOUBLE, double(0));
+        start_idx = 0;
         break;
       default: {
         const auto domain_item_loc = domain_loc[0];
-        domainAnyType = RapidJSONUtils::getAnyDataFromJSONObj(domain_item_loc, true);
-        startIdx = 1;
+        domain_any_type = RapidJSONUtils::getAnyDataFromJSONObj(domain_item_loc, true);
+        start_idx = 1;
         break;
       }
     }
 
     // If the domain is a single-value array, just take the type from the JSON obj
-    domainType = domainAnyType.getType();
-    for (size_t i = startIdx; i < domain_loc.size(); ++i) {
+    domain_type = domain_any_type.getType();
+    for (size_t i = start_idx; i < domain_loc.size(); ++i) {
       const auto domain_item_loc = domain_loc[i];
-      itemAnyType = RapidJSONUtils::getAnyDataFromJSONObj(domain_item_loc, true);
+      item_any_type = RapidJSONUtils::getAnyDataFromJSONObj(domain_item_loc, true);
 
       try {
-        domainType =
-            RapidJSONUtils::getHigherPriorityDataType(domainAnyType, itemAnyType);
-        if (domainType != domainAnyType.getType()) {
-          domainAnyType = itemAnyType;
+        domain_type =
+            RapidJSONUtils::getHigherPriorityDataType(domain_any_type, item_any_type);
+        if (domain_type != domain_any_type.getType()) {
+          domain_any_type = item_any_type;
         }
       } catch (const std::runtime_error& e) {
         THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
             domain_item_loc,
             "Scale domain item at index " + std::to_string(i) +
-                " has an incompatible type. " + to_string(domainAnyType.getType()) +
-                " is not compatible with " + to_string(itemAnyType.getType())));
+                " has an incompatible type. " + to_string(domain_any_type.getType()) +
+                " is not compatible with " + to_string(item_any_type.getType())));
       }
     }
   }
 
-  auto accumType = getScaleAccumulatorTypeFromJSONObj(json_loc);
-  if (accumType == AccumulatorType::kDensity) {
-    domainType =
-        RapidJSONUtils::getHigherPriorityDataType(domainType, QueryDataType::FLOAT);
+  auto accum_type = getScaleAccumulatorTypeFromJSONObj(json_loc);
+  if (accum_type == AccumulatorType::kDensity) {
+    domain_type =
+        RapidJSONUtils::getHigherPriorityDataType(domain_type, QueryDataType::FLOAT);
   }
 
-  return domainType;
+  return domain_type;
 }
 
 QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
                                                const QueryRendererContext& ctx,
-                                               const ScaleType scaleType) {
-  bool isObject = false;
-  bool isString;
+                                               const ScaleType scale_type) {
+  bool is_object = false;
+  bool is_string;
 
   const auto range_loc = json_loc.getMember(JSONSchema_v1::Scales::kRangeProp);
   RUNTIME_EX_ASSERT(
       range_loc.isValid() &&
-          ((isObject = range_loc.isObject()) || (isString = range_loc.isString()) ||
+          ((is_object = range_loc.isObject()) || (is_string = range_loc.isString()) ||
            (range_loc.isArray() && range_loc.size())),
       RapidJSONUtils::createJsonParseError(
           (range_loc.isValid() ? range_loc : json_loc),
           "\"" + std::string(JSONSchema_v1::Scales::kRangeProp) +
               "\" property for scales must exist and must be an object or a string."));
 
-  QueryDataType rangeType{QueryDataType::UINT};
-  if (isObject) {
-    rangeType = getDataTypeFromDataRefJSONObj(range_loc, ctx);
-  } else if (isString) {
-    std::string strVal = makeLowerCase(range_loc.getString());
-    bool isWidthHeight;
-    RUNTIME_EX_ASSERT(
-        (isWidthHeight = strVal == "width" || strVal == "height") || strVal == "symbol",
-        RapidJSONUtils::createJsonParseError(
-            range_loc,
-            "Invalid \"" + std::string(JSONSchema_v1::Scales::kRangeProp) +
-                "\" string property for "
-                "scales. Only string literals supported are "
-                "\"width\", \"height\", and \"symbol\""));
+  QueryDataType range_type{QueryDataType::UINT};
 
-    rangeType = (isWidthHeight ? QueryDataType::FLOAT : QueryDataType::SYMBOL_SHAPE_ENUM);
+  if (is_object) {
+    range_type = getDataTypeFromDataRefJSONObj(range_loc, ctx);
+  } else if (is_string) {
+    std::string str_val = makeLowerCase(range_loc.getString());
+    bool is_width_height;
+    RUNTIME_EX_ASSERT((is_width_height = str_val == "width" || str_val == "height") ||
+                          str_val == "symbol",
+                      RapidJSONUtils::createJsonParseError(
+                          range_loc,
+                          "Invalid \"" + std::string(JSONSchema_v1::Scales::kRangeProp) +
+                              "\" string property for "
+                              "scales. Only string literals supported are "
+                              "\"width\", \"height\", and \"symbol\""));
+
+    range_type =
+        (is_width_height ? QueryDataType::FLOAT : QueryDataType::SYMBOL_SHAPE_ENUM);
   } else {
     auto range_item_loc = range_loc[0];
-    AnyDataType rangeAnyType = RapidJSONUtils::getAnyDataFromJSONObj(range_item_loc),
-                itemAnyType;
-    rangeType = rangeAnyType.getType();
+    AnyDataType range_any_type = RapidJSONUtils::getAnyDataFromJSONObj(range_item_loc),
+                item_any_type;
+    range_type = range_any_type.getType();
 
     for (size_t i = 1; i < range_loc.size(); ++i) {
       range_item_loc = range_loc[i];
-      itemAnyType = RapidJSONUtils::getAnyDataFromJSONObj(range_item_loc);
+      item_any_type = RapidJSONUtils::getAnyDataFromJSONObj(range_item_loc);
 
       try {
-        rangeType = RapidJSONUtils::getHigherPriorityDataType(rangeAnyType, itemAnyType);
-        if (rangeType != rangeAnyType.getType()) {
-          rangeAnyType = itemAnyType;
+        range_type =
+            RapidJSONUtils::getHigherPriorityDataType(range_any_type, item_any_type);
+        if (range_type != range_any_type.getType()) {
+          range_any_type = item_any_type;
         }
       } catch (const std::runtime_error& e) {
         THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
             range_item_loc,
             "Scale range item at index " + std::to_string(i) +
-                " has an incompatible type. " + to_string(rangeAnyType.getType()) +
-                " is not compatible with " + to_string(itemAnyType.getType())));
+                " has an incompatible type. " + to_string(range_any_type.getType()) +
+                " is not compatible with " + to_string(item_any_type.getType())));
       }
     }
   }
@@ -291,61 +296,61 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
   // TODO(croot): this should be more appropriately handled by a parser specific to each
   // scale type. Since a refactor regarding a decoupling of json parser and operators,
   // I'll leave save that for then rather than deal with it now.
-  switch (scaleType) {
+  switch (scale_type) {
     case ScaleType::kOrdinal: {
       const auto default_loc = json_loc.getMember(JSONSchema_v1::Scales::kDefaultProp);
       if (default_loc.isValid()) {
-        auto itemType = RapidJSONUtils::getDataTypeFromJSONObj(default_loc);
+        auto item_type = RapidJSONUtils::getDataTypeFromJSONObj(default_loc);
         RUNTIME_EX_ASSERT(
-            areTypesCompatible(rangeType, itemType),
+            areTypesCompatible(range_type, item_type),
             RapidJSONUtils::createJsonParseError(
                 default_loc,
-                "The scale of type " + to_string(scaleType) + " has a range of type " +
-                    to_string(rangeType) + " which is not compatible with a \"" +
+                "The scale of type " + to_string(scale_type) + " has a range of type " +
+                    to_string(range_type) + " which is not compatible with a \"" +
                     std::string(JSONSchema_v1::Scales::kDefaultProp) +
-                    "\" property of type " + to_string(itemType) + "."));
-        rangeType = RapidJSONUtils::getHigherPriorityDataType(rangeType, itemType);
+                    "\" property of type " + to_string(item_type) + "."));
+        range_type = RapidJSONUtils::getHigherPriorityDataType(range_type, item_type);
       }
     }  // let pass thru to default case to check for nullValue
     default: {
       const auto null_value_loc =
           json_loc.getMember(JSONSchema_v1::Scales::kNullValueProp);
       if (null_value_loc.isValid()) {
-        auto itemType = RapidJSONUtils::getDataTypeFromJSONObj(null_value_loc);
+        auto item_type = RapidJSONUtils::getDataTypeFromJSONObj(null_value_loc);
         RUNTIME_EX_ASSERT(
-            areTypesCompatible(rangeType, itemType),
+            areTypesCompatible(range_type, item_type),
             RapidJSONUtils::createJsonParseError(
                 null_value_loc,
-                "The scale of type " + to_string(scaleType) + " has a range of type " +
-                    to_string(rangeType) + " which is not compatible with a \"" +
+                "The scale of type " + to_string(scale_type) + " has a range of type " +
+                    to_string(range_type) + " which is not compatible with a \"" +
                     std::string(JSONSchema_v1::Scales::kNullValueProp) +
-                    "\" property of type " + to_string(itemType) + "."));
-        rangeType = RapidJSONUtils::getHigherPriorityDataType(rangeType, itemType);
+                    "\" property of type " + to_string(item_type) + "."));
+        range_type = RapidJSONUtils::getHigherPriorityDataType(range_type, item_type);
       }
       break;
     }
   }
 
-  return rangeType;
+  return range_type;
 }
 
 namespace {
-::GfxDriver::ColorType getColorTypeFromScaleInterpType(const ScaleInterpType interpType) {
-  switch (interpType) {
+gfx::ColorType getColorTypeFromScaleInterpType(const ScaleInterpType interp_type) {
+  switch (interp_type) {
     case ScaleInterpType::kRgb:
-      return ::GfxDriver::ColorType::RGBA;
+      return gfx::ColorType::RGBA;
     case ScaleInterpType::kHsl:
     case ScaleInterpType::kHslLong:
-      return ::GfxDriver::ColorType::HSL;
+      return gfx::ColorType::HSL;
     case ScaleInterpType::kLab:
-      return ::GfxDriver::ColorType::LAB;
+      return gfx::ColorType::LAB;
     case ScaleInterpType::kHcl:
     case ScaleInterpType::kHclLong:
-      return ::GfxDriver::ColorType::HCL;
+      return gfx::ColorType::HCL;
     case ScaleInterpType::kUndefined:
-      return ::GfxDriver::ColorType::INVALID;
+      return gfx::ColorType::INVALID;
   }
-  return ::GfxDriver::ColorType::INVALID;
+  return gfx::ColorType::INVALID;
 }
 }  // namespace
 
@@ -364,33 +369,33 @@ ScaleInterpType getScaleInterpTypeFromJSONObj(const JSONLocation& json_loc) {
           "Scale interpolators must be a string of one of the following: [" +
               boost::algorithm::join(getScaleInterpTypes(), ", ") + "]"));
 
-  const auto strVal = std::string(interp_loc.getString());
-  static std::vector<std::regex> interpRegex;
-  if (!interpRegex.size()) {
-    auto interpStrings = getScaleInterpTypes();
-    for (auto& interpStr : interpStrings) {
-      interpRegex.emplace_back("^\\s*" + interpStr + "\\s*$",
-                               std::regex_constants::icase);
+  const auto str_val = std::string(interp_loc.getString());
+  static std::vector<std::regex> interp_regex;
+  if (!interp_regex.size()) {
+    auto interp_strings = getScaleInterpTypes();
+    for (auto& interp_str : interp_strings) {
+      interp_regex.emplace_back("^\\s*" + interp_str + "\\s*$",
+                                std::regex_constants::icase);
     }
   }
 
-  for (size_t i = 0; i < interpRegex.size(); ++i) {
-    if (std::regex_match(strVal, interpRegex[i])) {
+  for (size_t i = 0; i < interp_regex.size(); ++i) {
+    if (std::regex_match(str_val, interp_regex[i])) {
       return static_cast<ScaleInterpType>(i);
     }
   }
 
   THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
       interp_loc,
-      "Interpolator \"" + strVal +
+      "Interpolator \"" + str_val +
           "\" is not a supported interpolator type. Supported validators are [" +
           boost::algorithm::join(getScaleInterpTypes(), ", ") + "]"));
   return ScaleInterpType::kUndefined;
 }
 
-std::pair<::GfxDriver::ColorType, ScaleInterpType> getScaleRangeColorTypeFromJSONObj(
+std::pair<gfx::ColorType, ScaleInterpType> getScaleRangeColorTypeFromJSONObj(
     const JSONLocation& json_loc) {
-  ::GfxDriver::ColorType colorType = ::GfxDriver::ColorType::RGBA;
+  gfx::ColorType color_type = gfx::ColorType::RGBA;
 
   CHECK(json_loc.isObject());
   const auto range_loc = json_loc.getMember(JSONSchema_v1::Scales::kRangeProp);
@@ -399,13 +404,13 @@ std::pair<::GfxDriver::ColorType, ScaleInterpType> getScaleRangeColorTypeFromJSO
   const auto range_item_loc = range_loc[0];
   CHECK(range_item_loc.isString());
 
-  auto interpType = getScaleInterpTypeFromJSONObj(json_loc);
-  colorType = getColorTypeFromScaleInterpType(interpType);
-  if (colorType == ::GfxDriver::ColorType::INVALID) {
-    colorType = ::GfxDriver::getColorTypeFromColorString(range_item_loc.getString());
+  auto interp_type = getScaleInterpTypeFromJSONObj(json_loc);
+  color_type = getColorTypeFromScaleInterpType(interp_type);
+  if (color_type == gfx::ColorType::INVALID) {
+    color_type = gfx::getColorTypeFromColorString(range_item_loc.getString());
   }
 
-  return std::make_pair(colorType, interpType);
+  return std::make_pair(color_type, interp_type);
 }
 
 AccumulatorType getScaleAccumulatorTypeFromJSONObj(const JSONLocation& json_loc) {
@@ -445,20 +450,23 @@ AccumulatorType getScaleAccumulatorTypeFromJSONObj(const JSONLocation& json_loc)
   return rtn;
 }
 
-bool isScaleDomainCompatible(const ScaleType scaleType, const QueryDataType domainType) {
+bool isScaleDomainCompatible(const ScaleType scale_type,
+                             const QueryDataType domain_type) {
   // TODO(croot): put this in the scale classes? It's easier to do here because
   // otherwise we'd have to do template specializations, which would require a lot
   // of extra code, so keeping here for now.
-  switch (scaleType) {
+  switch (scale_type) {
     case ScaleType::kLog:
     case ScaleType::kPow:
     case ScaleType::kSqrt:
-      return (domainType == QueryDataType::DOUBLE || domainType == QueryDataType::FLOAT);
+      return (domain_type == QueryDataType::DOUBLE ||
+              domain_type == QueryDataType::FLOAT);
     case ScaleType::kQuantize:
     case ScaleType::kThreshold:
-      return (domainType == QueryDataType::UINT || domainType == QueryDataType::INT ||
-              domainType == QueryDataType::UINT64 || domainType == QueryDataType::INT64 ||
-              domainType == QueryDataType::FLOAT || domainType == QueryDataType::DOUBLE);
+      return (
+          domain_type == QueryDataType::UINT || domain_type == QueryDataType::INT ||
+          domain_type == QueryDataType::UINT64 || domain_type == QueryDataType::INT64 ||
+          domain_type == QueryDataType::FLOAT || domain_type == QueryDataType::DOUBLE);
     default:
       return true;
   }
@@ -466,63 +474,63 @@ bool isScaleDomainCompatible(const ScaleType scaleType, const QueryDataType doma
   return true;
 }
 
-bool isScaleRangeCompatible(const ScaleType scaleType, const QueryDataType rangeType) {
+bool isScaleRangeCompatible(const ScaleType scale_type, const QueryDataType range_type) {
   return true;
 }
 
-bool areTypesCompatible(const QueryDataType srcType, const QueryDataType inType) {
-  if (srcType == inType) {
+bool areTypesCompatible(const QueryDataType src_type, const QueryDataType in_type) {
+  if (src_type == in_type) {
     return true;
   }
 
-  switch (srcType) {
+  switch (src_type) {
     case QueryDataType::UINT:
     case QueryDataType::INT:
-      return (inType == QueryDataType::UINT || inType == QueryDataType::INT);
+      return (in_type == QueryDataType::UINT || in_type == QueryDataType::INT);
     case QueryDataType::FLOAT:
-      return (inType == QueryDataType::UINT || inType == QueryDataType::INT ||
-              inType == QueryDataType::FLOAT);
+      return (in_type == QueryDataType::UINT || in_type == QueryDataType::INT ||
+              in_type == QueryDataType::FLOAT);
     case QueryDataType::UINT64:
     case QueryDataType::INT64:
-      return (inType == QueryDataType::UINT || inType == QueryDataType::INT ||
-              inType == QueryDataType::UINT64 || inType == QueryDataType::INT64);
+      return (in_type == QueryDataType::UINT || in_type == QueryDataType::INT ||
+              in_type == QueryDataType::UINT64 || in_type == QueryDataType::INT64);
     case QueryDataType::DOUBLE:
-      return (inType == QueryDataType::UINT || inType == QueryDataType::INT ||
-              inType == QueryDataType::FLOAT || inType == QueryDataType::UINT64 ||
-              inType == QueryDataType::INT64 || inType == QueryDataType::DOUBLE);
+      return (in_type == QueryDataType::UINT || in_type == QueryDataType::INT ||
+              in_type == QueryDataType::FLOAT || in_type == QueryDataType::UINT64 ||
+              in_type == QueryDataType::INT64 || in_type == QueryDataType::DOUBLE);
     default:
       return false;
   }
 }
 
-bool areTypesCompatible(const std::type_info& srcType, const std::type_info& inType) {
-  return areTypesCompatible(convertTypeIdToDataType(srcType),
-                            convertTypeIdToDataType(inType));
+bool areTypesCompatible(const std::type_info& src_type, const std::type_info& in_type) {
+  return areTypesCompatible(convertTypeIdToDataType(src_type),
+                            convertTypeIdToDataType(in_type));
 }
 
-QueryDataType convertTypeIdToDataType(const std::type_info& srcTypeId) {
-  if (srcTypeId == typeid(int)) {
+QueryDataType convertTypeIdToDataType(const std::type_info& src_type_id) {
+  if (src_type_id == typeid(int)) {
     return QueryDataType::INT;
-  } else if (srcTypeId == typeid(unsigned int)) {
+  } else if (src_type_id == typeid(unsigned int)) {
     return QueryDataType::UINT;
-  } else if (srcTypeId == typeid(float)) {
+  } else if (src_type_id == typeid(float)) {
     return QueryDataType::FLOAT;
-  } else if (srcTypeId == typeid(int64_t)) {
+  } else if (src_type_id == typeid(int64_t)) {
     return QueryDataType::INT64;
-  } else if (srcTypeId == typeid(uint64_t)) {
+  } else if (src_type_id == typeid(uint64_t)) {
     return QueryDataType::UINT64;
-  } else if (srcTypeId == typeid(double)) {
+  } else if (src_type_id == typeid(double)) {
     return QueryDataType::DOUBLE;
-  } else if (srcTypeId == typeid(::GfxDriver::ColorRGBA)) {
+  } else if (src_type_id == typeid(gfx::ColorRGBA)) {
     return QueryDataType::COLOR;
-  } else if (srcTypeId == typeid(::GfxDriver::ColorHSL)) {
+  } else if (src_type_id == typeid(gfx::ColorHSL)) {
     return QueryDataType::COLOR;
-  } else if (srcTypeId == typeid(::GfxDriver::ColorLAB)) {
+  } else if (src_type_id == typeid(gfx::ColorLAB)) {
     return QueryDataType::COLOR;
-  } else if (srcTypeId == typeid(::GfxDriver::ColorHCL)) {
+  } else if (src_type_id == typeid(gfx::ColorHCL)) {
     return QueryDataType::COLOR;
   } else {
-    THROW_RUNTIME_EX("Type id: " + std::string(srcTypeId.name()) +
+    THROW_RUNTIME_EX("Type id: " + std::string(src_type_id.name()) +
                      " cannot be converted to a QueryDataType");
   }
   return QueryDataType::INT;

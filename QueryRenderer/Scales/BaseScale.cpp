@@ -1,9 +1,9 @@
-#include "BaseScale.h"
-#include "ScaleRef.h"
-#include "Utils.h"
+#include "QueryRenderer/Scales/BaseScale.h"
 
-#include <GfxDriver/ShaderCompiler/ShaderManager.h>
 #include "GfxDriver/RenderLogger.h"
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/Scales/ScaleRef.h"
+#include "QueryRenderer/Scales/Utils.h"
 
 namespace QueryRenderer {
 
@@ -12,55 +12,55 @@ BaseScale::BaseScale(const JSONLocation& json_loc,
                      const std::string& name,
                      const ScaleType type)
     : JSONRefObject(ctx, RefType::SCALE, name, json_loc.getPathRef())
-    , _type(type)
-    , _drChangedFlags(ScaleDRChangedFlags::kNone)
-    , _accumulatorChanged(false)
-    , _markedForDeletion(false) {}
+    , type_{type}
+    , dr_changed_flags_{ScaleDRChangedFlags::kNone}
+    , accumulator_changed_{false}
+    , marked_for_deletion_{false} {}
 
 BaseScale::~BaseScale() {}
 
-void BaseScale::setScaleImpl(ScaleImplUqPtr scalePtr) {
-  CHECK(_implPtr == nullptr);
-  _implPtr = std::move(scalePtr);
+void BaseScale::setScaleImpl(ScaleImplUqPtr impl) {
+  CHECK(impl_ == nullptr);
+  impl_ = std::move(impl);
 }
 
-void BaseScale::setDomainData(ScaleDomainRangeDataUqPtr domainDataPtr) {
-  _domainDataPtr = std::move(domainDataPtr);
-  _domainDataPtr->setParentScale(this);
-  _domainTypeGLSL = _domainDataPtr->getTypeGLSL();
+void BaseScale::setDomainData(ScaleDomainRangeDataUqPtr domain_data) {
+  domain_data_ = std::move(domain_data);
+  domain_data_->setParentScale(this);
+  domain_type_glsl_ = domain_data_->getTypeGLSL();
 }
-void BaseScale::setRangeData(ScaleDomainRangeDataUqPtr rangeDataPtr) {
-  _rangeDataPtr = std::move(rangeDataPtr);
-  _rangeDataPtr->setParentScale(this);
-  _rangeTypeGLSL = _rangeDataPtr->getTypeGLSL();
+void BaseScale::setRangeData(ScaleDomainRangeDataUqPtr range_data) {
+  range_data_ = std::move(range_data);
+  range_data_->setParentScale(this);
+  range_type_glsl_ = range_data_->getTypeGLSL();
 }
 
 bool BaseScale::updateFromJSONObj(const JSONLocation& json_loc) {
   bool changed = false;
-  if (!_ctx.isJSONCacheUpToDate(_jsonPath, json_loc)) {
+  if (!ctx_.isJSONCacheUpToDate(json_path_, json_loc)) {
     RUNTIME_EX_ASSERT(
         json_loc.isObject(),
         RapidJSONUtils::createJsonParseError(json_loc, "Scale items must be objects."));
 
     // Update implementation first - allowing validate and convert functions to
     // properly initialize before updating input DomainRangeData objects
-    _implPtr->_updateFromJSONObj(json_loc);
+    impl_->updateFromJSONObj(json_loc);
 
     // Update DomainRangeData inputs
-    _drChangedFlags |= _implPtr->_updateDRDataFromJSONObj(json_loc);
-    changed = _drChangedFlags != ScaleDRChangedFlags::kNone;
+    dr_changed_flags_ |= impl_->updateDRDataFromJSONObj(json_loc);
+    changed = dr_changed_flags_ != ScaleDRChangedFlags::kNone;
 
     if (hasDomainDataChanged()) {
-      _domainOverrideData.reset();
+      domain_override_data_.reset();
     }
 
     if (hasRangeDataChanged()) {
-      _rangeOverrideData.reset();
+      range_override_data_.reset();
     }
 
     // Final parse cleanup and validation
     if (changed) {
-      _implPtr->_postDRDataJSONUpdate(json_loc);
+      impl_->postDRDataJSONUpdate(json_loc);
     }
 
     // TODO(scb): unify validity tracking
@@ -69,16 +69,16 @@ bool BaseScale::updateFromJSONObj(const JSONLocation& json_loc) {
     // though technically clamp could be made a uniform or vulkan push constant.
 
     // Implementation specific null handling
-    _implPtr->_initNullValueFromJSONObj(json_loc);
+    impl_->initNullValueFromJSONObj(json_loc);
 
     // Check if any other special properties have changed (eg clamp)
-    bool propsChanged = _implPtr->_havePropertiesChanged();
+    bool props_changed = impl_->havePropertiesChanged();
 
     // Update the accumulator (create/validate/destroy)
     // TODO(scb): Ideally this call can be moved out of BaseScale and handled by QRC
-    const bool accumUpdated = _updateAccumulatorFromJSONObj(json_loc);
+    const bool accum_updated = updateAccumulatorFromJSONObj(json_loc);
 
-    changed = changed || accumUpdated || propsChanged;
+    changed = changed || accum_updated || props_changed;
     QueryDataType dtype = getDomainDataType();
     RUNTIME_EX_ASSERT(
         getAccumulatorType() != AccumulatorType::kDensity ||
@@ -89,78 +89,78 @@ bool BaseScale::updateFromJSONObj(const JSONLocation& json_loc) {
             "values which are used as percentages of the final accumulation "
             "counts."));
 
-    if (_accumRender != nullptr) {
+    if (accum_render_ != nullptr) {
       // Let the accumulation render do any processing/validation post json update.
       // Also let the accumulation render know if any properties changed so it can rebuild
       // the second pass shader
       // TODO(croot): Would this be better if it were a pull system rather than a push?
-      _accumRender->postScaleUpdateFromJSONObj(propsChanged);
+      accum_render_->postScaleUpdateFromJSONObj(props_changed);
     }
-  } else if (_jsonPath != json_loc.getPathRef()) {
-    _drChangedFlags = ScaleDRChangedFlags::kNone;
-    _domainDataPtr->updateJSONPath(json_loc.getPathRef(), false);
-    _rangeDataPtr->updateJSONPath(json_loc.getPathRef(), false);
+  } else if (json_path_ != json_loc.getPathRef()) {
+    dr_changed_flags_ = ScaleDRChangedFlags::kNone;
+    domain_data_->updateJSONPath(json_loc.getPathRef(), false);
+    range_data_->updateJSONPath(json_loc.getPathRef(), false);
   }
-  _setJSONPathRef(json_loc.getPathRef());
+  setJSONPathRef(json_loc.getPathRef());
 
   return changed;
 }
 
-const BaseScaleDomainRangeData* BaseScale::getDomainData(const bool getOrig) const {
-  if (!getOrig && _domainOverrideData.dataPtr) {
-    return _domainOverrideData.dataPtr.get();
+const BaseScaleDomainRangeData* BaseScale::getDomainData(const bool get_orig) const {
+  if (!get_orig && domain_override_data_.data) {
+    return domain_override_data_.data.get();
   }
-  return _domainDataPtr.get();
+  return domain_data_.get();
 };
 
-const BaseScaleDomainRangeData* BaseScale::getRangeData(const bool getOrig) const {
-  if (!getOrig && _rangeOverrideData) {
-    return _rangeOverrideData.get();
+const BaseScaleDomainRangeData* BaseScale::getRangeData(const bool get_orig) const {
+  if (!get_orig && range_override_data_) {
+    return range_override_data_.get();
   }
-  return _rangeDataPtr.get();
+  return range_data_.get();
 };
 
 QueryDataType BaseScale::getDomainDataType() const {
-  return _domainDataPtr->getType();
+  return domain_data_->getType();
 }
 QueryDataType BaseScale::getRangeDataType() const {
-  return _rangeDataPtr->getType();
+  return range_data_->getType();
 }
 
-::GfxDriver::ColorType BaseScale::getRangeColorType() const {
-  return _implPtr->_getRangeColorType();
+gfx::ColorType BaseScale::getRangeColorType() const {
+  return impl_->getRangeColorType();
 }
 
 QueryDataType BaseScale::getPrimaryDomainDataType() const {
   // FIXME(scb): Called by RenderProperty in this very specific circumstance. This logic
   // really needs to be elsewhere, since it's a coupling between RenderProperty and
   // accumulation, and Scales are caught in the crossfire.
-  if (_accumRender != nullptr && _accumRender->getType() == AccumulatorType::kPct &&
-      _accumRender->getPercentCategoryVal()) {
-    return _accumRender->getPercentCategoryVal()->getType();
+  if (accum_render_ != nullptr && accum_render_->getType() == AccumulatorType::kPct &&
+      accum_render_->getPercentCategoryVal()) {
+    return accum_render_->getPercentCategoryVal()->getType();
   }
 
   return getDomainDataType();
 }
 
-const ::GfxDriver::TypeGLSLShPtr& BaseScale::getDomainTypeGLSL(bool getOrig) const {
+const gfx::TypeGLSLShPtr& BaseScale::getDomainTypeGLSL(bool get_orig) const {
   RUNTIME_EX_ASSERT(
-      _domainTypeGLSL != nullptr,
+      domain_type_glsl_ != nullptr,
       std::string(*this) + " getDomainTypeGLSL(): the domain type is uninitialized.");
-  if (!getOrig && _domainOverrideData.dataPtr) {
-    return _domainOverrideData.dataPtr->getTypeGLSL();
+  if (!get_orig && domain_override_data_.data) {
+    return domain_override_data_.data->getTypeGLSL();
   }
-  return _domainTypeGLSL;
+  return domain_type_glsl_;
 }
 
-const ::GfxDriver::TypeGLSLShPtr& BaseScale::getRangeTypeGLSL(bool getOrig) const {
+const gfx::TypeGLSLShPtr& BaseScale::getRangeTypeGLSL(bool get_orig) const {
   RUNTIME_EX_ASSERT(
-      _rangeTypeGLSL != nullptr,
+      range_type_glsl_ != nullptr,
       std::string(*this) + " getRangeTypeGLSL(): the range type is uninitialized.");
-  if (!getOrig && _rangeOverrideData) {
-    return _rangeOverrideData->getTypeGLSL();
+  if (!get_orig && range_override_data_) {
+    return range_override_data_->getTypeGLSL();
   }
-  return _rangeTypeGLSL;
+  return range_type_glsl_;
 }
 
 bool BaseScale::hasDataRef() const {
@@ -173,47 +173,46 @@ bool BaseScale::hasDataRef() const {
 const std::unordered_set<QueryDataTableShPtr> BaseScale::getDataRefs() const {
   std::unordered_set<QueryDataTableShPtr> rtn;
   auto domain = getDomainData(true);
-  auto domainDataRef = domain->getDataRef();
-  if (domainDataRef) {
-    rtn.insert(domainDataRef);
+  auto domain_data_ref = domain->getDataRef();
+  if (domain_data_ref) {
+    rtn.insert(domain_data_ref);
   }
   auto range = getRangeData(true);
-  auto rangeDataRef = range->getDataRef();
-  if (rangeDataRef) {
-    rtn.insert(rangeDataRef);
+  auto range_data_ref = range->getDataRef();
+  if (range_data_ref) {
+    rtn.insert(range_data_ref);
   }
   return rtn;
 }
 
 BaseScale::DomainTypeUniforms BaseScale::getDomainTypeUniforms(
-    const std::string& extraSuffix,
-    const SQLTypeInfo* sqlTypeInfoPtr) const {
+    const std::string& extra_suffix,
+    const SQLTypeInfo* sql_type_info) const {
   const auto type =
-      sqlTypeInfoPtr ? convertToQueryDataType(*sqlTypeInfoPtr) : getDomainDataType();
-  std::pair<QueryDataType, std::unordered_map<std::string, boost::any>> rtn(
-      type, std::unordered_map<std::string, boost::any>());
-  if (sqlTypeInfoPtr) {
-    if (_implPtr->_hasNullValue()) {
+      sql_type_info ? convertToQueryDataType(*sql_type_info) : getDomainDataType();
+  auto rtn = std::make_pair(type, std::unordered_map<std::string, boost::any>());
+  if (sql_type_info) {
+    if (impl_->hasNullValue()) {
       boost::any null_val;
       switch (rtn.first) {
         case QueryDataType::INT:
           null_val =
               getNullValueFromTypeInfo<QueryDataTypeSelector<QueryDataType::INT>::type>(
-                  *sqlTypeInfoPtr);
+                  *sql_type_info);
           break;
         case QueryDataType::INT64:
           null_val =
               getNullValueFromTypeInfo<QueryDataTypeSelector<QueryDataType::INT64>::type>(
-                  *sqlTypeInfoPtr);
+                  *sql_type_info);
           break;
         case QueryDataType::FLOAT:
           null_val =
               getNullValueFromTypeInfo<QueryDataTypeSelector<QueryDataType::FLOAT>::type>(
-                  *sqlTypeInfoPtr);
+                  *sql_type_info);
           break;
         case QueryDataType::DOUBLE:
           null_val = getNullValueFromTypeInfo<
-              QueryDataTypeSelector<QueryDataType::DOUBLE>::type>(*sqlTypeInfoPtr);
+              QueryDataTypeSelector<QueryDataType::DOUBLE>::type>(*sql_type_info);
           break;
         case QueryDataType::STRING:  // strings will be int32_t (dict-encoded). So update
                                      // the return type and null value accordingly
@@ -225,143 +224,144 @@ BaseScale::DomainTypeUniforms BaseScale::getDomainTypeUniforms(
           break;
         default:
           CHECK(false) << "Unsupported sql type conversion from "
-                       << sqlTypeInfoPtr->get_type_name() << " to " << type;
+                       << sql_type_info->get_type_name() << " to " << type;
       }
-      rtn.second.emplace(_getNullGLSLAttrName(extraSuffix), null_val);
+      rtn.second.emplace(getNullGLSLAttrName(extra_suffix), null_val);
     }
   }
 
-  _implPtr->_getDomainTypeUniformsInternal(rtn, extraSuffix, sqlTypeInfoPtr);
+  impl_->getDomainTypeUniformsInternal(rtn, extra_suffix, sql_type_info);
 
   return rtn;
 }
 
 BaseScale::RangeTypeUniforms BaseScale::getRangeTypeUniforms(
-    const std::string& extraSuffix) const {
-  return _implPtr->_getRangeTypeUniforms(extraSuffix);
+    const std::string& extra_suffix) const {
+  return impl_->getRangeTypeUniforms(extra_suffix);
 }
 
 // Creates a mangled name for evaluating the scale.
 // Examples: "evalQuantitativeScale_pos_x", "evalOrdinalScale_color_color"
-std::string BaseScale::getScaleGLSLFuncName(const std::string& extraSuffix,
-                                            const bool useAccumulator) {
-  std::string scaleName;
+std::string BaseScale::getScaleGLSLFuncName(const std::string& extra_suffix,
+                                            const bool use_accumulator) {
+  std::string scale_name;
 
   // FIXME(scb): move to accumulator
-  if (useAccumulator && getAccumulatorType() == AccumulatorType::kPct) {
-    return "evalPctScale_" + _name + extraSuffix;
+  if (use_accumulator && getAccumulatorType() == AccumulatorType::kPct) {
+    return "evalPctScale_" + name_ + extra_suffix;
   }
 
   // FIXME(scb): move to impl
-  switch (_type) {
+  switch (type_) {
     case ScaleType::kLinear:
     case ScaleType::kLog:
     case ScaleType::kPow:
     case ScaleType::kSqrt:
-      scaleName = "Quantitative";
+      scale_name = "Quantitative";
       break;
     case ScaleType::kOrdinal:
-      scaleName = "Ordinal";
+      scale_name = "Ordinal";
       break;
     case ScaleType::kQuantize:
-      scaleName = "Quantize";
+      scale_name = "Quantize";
       break;
     case ScaleType::kThreshold:
-      scaleName = "Threshold";
+      scale_name = "Threshold";
       break;
     default:
       THROW_RUNTIME_EX(std::string(*this) +
                        " getScaleGLSLFuncName(): scale type is not supported.");
   }
 
-  return "eval" + scaleName + "Scale_" + _name + extraSuffix;
+  return "eval" + scale_name + "Scale_" + name_ + extra_suffix;
 }
 
 //
 // Accumulation rendering
 //
 AccumulatorType BaseScale::getValidAccumTypeMask() const {
-  return _implPtr->_getValidAccumTypeMask();
+  return impl_->getValidAccumTypeMask();
 }
 
 bool BaseScale::supportsAccumNulls() const {
-  return _implPtr->_supportsAccumNulls();
+  return impl_->supportsAccumNulls();
 }
 
 ScaleAccumRender* BaseScale::getAccumRender() const {
-  return _accumRender.get();
+  return accum_render_.get();
 }
 
 AccumulatorType BaseScale::getAccumulatorType() const {
-  return _accumRender != nullptr ? _accumRender->getType() : AccumulatorType::kUndefined;
+  return accum_render_ != nullptr ? accum_render_->getType()
+                                  : AccumulatorType::kUndefined;
 }
 
 bool BaseScale::hasAccumulator() const {
-  return _accumRender != nullptr;
+  return accum_render_ != nullptr;
 }
 
 uint32_t BaseScale::getNumValuesForAccumulation() const {
-  return _implPtr->_getNumValuesForAccumulation();
+  return impl_->getNumValuesForAccumulation();
 }
 
-bool BaseScale::_updateAccumulatorFromJSONObj(const JSONLocation& json_loc) {
+bool BaseScale::updateAccumulatorFromJSONObj(const JSONLocation& json_loc) {
   auto type = getScaleAccumulatorTypeFromJSONObj(json_loc);
   if (type != AccumulatorType::kUndefined) {
-    if (_accumRender == nullptr) {
-      _accumRender = std::make_unique<ScaleAccumRender>(*this, _ctx);
-      CHECK(_accumRender);
+    if (accum_render_ == nullptr) {
+      accum_render_ = std::make_unique<ScaleAccumRender>(*this, ctx_);
+      CHECK(accum_render_);
     }
-    _accumulatorChanged = _accumRender->updateFromJSONObj(json_loc);
-  } else if (_accumRender != nullptr) {
+    accumulator_changed_ = accum_render_->updateFromJSONObj(json_loc);
+  } else if (accum_render_ != nullptr) {
     // purge existing accumulation renderer
-    _accumRender = nullptr;
-    _accumulatorChanged = true;
+    accum_render_ = nullptr;
+    accumulator_changed_ = true;
   }
-  return _accumulatorChanged;
+  return accumulator_changed_;
 }
 
-void BaseScale::bindAccumulatorColors(GfxDriver::Material& material,
-                                      const std::string& attrName) {
-  _implPtr->_bindAccumulatorColors(material, attrName);
+void BaseScale::bindAccumulatorColors(gfx::Material& material,
+                                      const std::string& attr_name) {
+  impl_->bindAccumulatorColors(material, attr_name);
 }
 
-void BaseScale::bindUniforms(GfxDriver::Material& material,
-                             const std::string& extraSuffix,
-                             bool useDomain,
-                             bool useRange,
-                             bool useAccum,
-                             const SQLTypeInfo* sqlTypeInfoPtr) {
+void BaseScale::bindUniforms(gfx::Material& material,
+                             const std::string& extra_suffix,
+                             bool use_domain,
+                             bool use_range,
+                             bool use_accum,
+                             const SQLTypeInfo* sql_type_info) {
   RENDER_LOG_SCOPE();
   // configure binding options
   BindOptions bind_options{
-      useDomain, useRange, useAccum && (_accumRender != nullptr), true};
-  _implPtr->_modifyBindOptions(bind_options);
-  _implPtr->_bindUniforms(material, extraSuffix, bind_options, sqlTypeInfoPtr);
+      use_domain, use_range, use_accum && (accum_render_ != nullptr), true};
+  impl_->modifyBindOptions(bind_options);
+  impl_->bindUniforms(material, extra_suffix, bind_options, sql_type_info);
 }
 
-void BaseScale::buildSubroutineBindings(::GfxDriver::ShaderManager::Builder& builder,
-                                        const std::string& extraSuffix,
-                                        bool isAccumFinalPass) {
+void BaseScale::buildSubroutineBindings(gfx::ShaderManager::Builder& builder,
+                                        const std::string& extra_suffix,
+                                        bool is_accum_final_pass) {
   // Most scales only get integrated into the vertex shader, but we can
   // end up here due to the need for accumulation to manipulate the fragment shader,
   // which is handled in ScaleRef (just up the call stack from here). Marks (top of
   // the stack), have to call down here with both vertex and fragment builders as
   // a result. If a scale ever needs to modify the fragment shader as well we'll need
   // to improve this
-  if (isAccumFinalPass || builder.getShaderStage() == ::GfxDriver::ShaderStage::kVertex) {
-    _implPtr->_bindImplementationSubroutines(builder, extraSuffix, isAccumFinalPass);
+  if (is_accum_final_pass || builder.getShaderStage() == gfx::ShaderStage::kVertex) {
+    impl_->bindImplementationSubroutines(builder, extra_suffix, is_accum_final_pass);
 
     // Handle null value test
     // useNullValue is only false during the second accumulation pass
-    const std::string postfix = _name + extraSuffix;
+    const std::string postfix = name_ + extra_suffix;
     // only allow custom null values if
     // - shader defines null value test AND
     // - one has been set AND
     // - not accumulating OR
     // - accumulator allows it AND NOT
     // - final accumulation pass
-    if (!isAccumFinalPass && _implPtr->_hasNullValue() &&
-        ((_accumRender == nullptr) || _accumRender->supportsCustomNullValue())) {
+    if (!is_accum_final_pass && impl_->hasNullValue() &&
+        ((accum_render_ == nullptr) || accum_render_->supportsCustomNullValue())) {
       builder.addSubroutineBinding(
           "isNullValFunc_" + postfix, "isNullVal_" + postfix, false);
     } else {
@@ -396,25 +396,25 @@ static std::string get_scale_shader_template_name(const BaseScale::ScaleShaderTy
 // the Scale code in a separate parse tree.
 
 // NOTE: refPtr will be null when called from ScaleAccumRender
-std::string BaseScale::getGLSLCode(const BaseScaleRef* refPtr,
-                                   const std::string& extraSuffix,
-                                   bool useAccum) const {
-  const auto scale_shader_type = _implPtr->_getShaderType();
+std::string BaseScale::getGLSLCode(const BaseScaleRef* ref,
+                                   const std::string& extra_suffix,
+                                   bool use_accum) const {
+  const auto scale_shader_type = impl_->getShaderType();
 
   // FIXME(scb): update this
-  CHECK(!_domainOverrideData.dataPtr ||
-        _domainOverrideData.dataPtr->size() == getDomainData()->size());
+  CHECK(!domain_override_data_.data ||
+        domain_override_data_.data->size() == getDomainData()->size());
   RUNTIME_EX_ASSERT(getDomainData()->size() > 0 && getRangeData()->size() > 0,
                     std::string(*this) +
-                        " updateShaderBuilder(): domain/range of scale \"" + _name +
+                        " updateShaderBuilder(): domain/range of scale \"" + name_ +
                         "\" has no value.");
 
   ScaleShaderUpdateFlags updated_flags = ScaleShaderUpdateFlags::kTemplate;
 
-  bool enable_accum = useAccum && hasAccumulator();
+  bool enable_accum = use_accum && hasAccumulator();
   std::string template_name;
   if (enable_accum) {
-    template_name = _accumRender->getScaleShaderTemplateOverride();
+    template_name = accum_render_->getScaleShaderTemplateOverride();
   }
   if (template_name.empty()) {
     template_name = get_scale_shader_template_name(scale_shader_type);
@@ -424,16 +424,16 @@ std::string BaseScale::getGLSLCode(const BaseScaleRef* refPtr,
   // TODO(scb): Ultimately we should be able to add this as a child component
   // to the primary builder. There are several approaches to that, but I prefer
   // to wait until after we shed the non-Spirv code path.
-  auto sub_builder = _ctx.getShaderManager().createBuilder(template_name);
+  auto sub_builder = ctx_.getShaderManager().createBuilder(template_name);
 
   if (enable_accum) {
-    updated_flags |= _accumRender->updateScaleShaderBuilder(refPtr, *sub_builder);
+    updated_flags |= accum_render_->updateScaleShaderBuilder(ref, *sub_builder);
   }
 
   if ((ScaleShaderUpdateFlags::kDomain & updated_flags) ==
       ScaleShaderUpdateFlags::kNone) {
     auto type_gl_to_use =
-        refPtr != nullptr ? refPtr->getDomainTypeGLSL() : getDomainTypeGLSL(false);
+        ref != nullptr ? ref->getDomainTypeGLSL() : getDomainTypeGLSL(false);
     CHECK(type_gl_to_use);
     auto glsl_type = type_gl_to_use->declString();
     sub_builder->replaceFirstTag("domainType", glsl_type);
@@ -444,7 +444,7 @@ std::string BaseScale::getGLSLCode(const BaseScaleRef* refPtr,
     // NOTE(croot): not using the range override data here because it should
     // be the same type as the original range data
     auto type_gl_to_use =
-        refPtr != nullptr ? refPtr->getRangeTypeGLSL() : getRangeTypeGLSL(true);
+        ref != nullptr ? ref->getRangeTypeGLSL() : getRangeTypeGLSL(true);
     CHECK(type_gl_to_use);
     auto glsl_type = type_gl_to_use->declString();
     sub_builder->replaceFirstTag("rangeType", glsl_type);
@@ -463,122 +463,122 @@ std::string BaseScale::getGLSLCode(const BaseScaleRef* refPtr,
 
   // TODO(scb): global accum flag? scoped to scale? etc.
   sub_builder->replaceAllTags("doAccum", std::to_string(enable_accum));
-  sub_builder->replaceAllTags("name", _name + extraSuffix);
+  sub_builder->replaceAllTags("name", name_ + extra_suffix);
 
-  _implPtr->_modifyShaderTemplate(*sub_builder);
+  impl_->modifyShaderTemplate(*sub_builder);
 
-  return _ctx.getShaderManager().buildGlslSubString(*sub_builder);
+  return ctx_.getShaderManager().buildGlslSubString(*sub_builder);
 }
 
 void BaseScale::postJSONUpdate() {
   // unset from update
   // TODO(croot): should scales have an update function much like a mark
   // that's called in QueryRendererContext::update?
-  _drChangedFlags = ScaleDRChangedFlags::kNone;
-  _accumulatorChanged = false;
-  if (_accumRender) {
-    _accumRender->resetChangedFlags();
+  dr_changed_flags_ = ScaleDRChangedFlags::kNone;
+  accumulator_changed_ = false;
+  if (accum_render_) {
+    accum_render_->resetChangedFlags();
   }
 
-  auto domainPtr = getDomainData();
-  if (domainPtr) {
-    domainPtr->postJSONUpdate();
+  auto domain = getDomainData();
+  if (domain) {
+    domain->postJSONUpdate();
   }
 
-  auto rangePtr = getRangeData();
-  if (rangePtr) {
-    rangePtr->postJSONUpdate();
+  auto range = getRangeData();
+  if (range) {
+    range->postJSONUpdate();
   }
 }
 
 void BaseScale::markForDeletion() {
-  auto domainPtr = getDomainData();
-  if (domainPtr) {
-    domainPtr->markForDeletion();
+  auto domain = getDomainData();
+  if (domain) {
+    domain->markForDeletion();
   }
-  auto rangePtr = getRangeData();
-  if (rangePtr) {
-    rangePtr->markForDeletion();
+  auto range = getRangeData();
+  if (range) {
+    range->markForDeletion();
   }
-  _markedForDeletion = true;
+  marked_for_deletion_ = true;
 }
 
-void BaseScale::_toJSONInternal(rapidjson::Value& obj,
-                                rapidjson::Document::AllocatorType& allocator) const {
+void BaseScale::toJSONInternal(rapidjson::Value& obj,
+                               rapidjson::Document::AllocatorType& allocator) const {
   obj.AddMember(
-      "type", RapidJSONUtils::valToJSON(to_string(_type), allocator), allocator);
+      "type", RapidJSONUtils::valToJSON(to_string(type_), allocator), allocator);
 
-  auto domainPtr = getDomainData(true);
-  CHECK(domainPtr);
-  obj.AddMember("domain", domainPtr->toJSON(allocator), allocator);
-  auto rangePtr = getRangeData(true);
-  CHECK(rangePtr);
-  obj.AddMember("range", rangePtr->toJSON(allocator), allocator);
+  auto domain = getDomainData(true);
+  CHECK(domain);
+  obj.AddMember("domain", domain->toJSON(allocator), allocator);
+  auto range = getRangeData(true);
+  CHECK(range);
+  obj.AddMember("range", range->toJSON(allocator), allocator);
 
-  if (_accumRender != nullptr) {
-    _accumRender->toJSON(obj, allocator);
+  if (accum_render_ != nullptr) {
+    accum_render_->toJSON(obj, allocator);
   }
 
-  _implPtr->_toJSONInternal(obj, allocator);
+  impl_->toJSONInternal(obj, allocator);
 }
 
-void BaseScale::_setDomainOverride(const ScaleDomainRangeDataShPtr& domainOverridePtr,
-                                   const QueryDataTableSqlShPtr& domainOverrideTablePtr) {
-  _domainOverrideData.dataPtr = domainOverridePtr;
-  _domainOverrideData.dataTablePtr = domainOverrideTablePtr;
+void BaseScale::setDomainOverride(const ScaleDomainRangeDataShPtr& domain_override,
+                                  const QueryDataTableSqlShPtr& domain_override_table) {
+  domain_override_data_.data = domain_override;
+  domain_override_data_.data_table = domain_override_table;
 }
 
-void BaseScale::_setRangeOverride(const ScaleDomainRangeDataShPtr& rangeOverridePtr) {
-  if (rangeOverridePtr) {
-    auto rangeData = getRangeData(true);
-    CHECK(rangeData->getTypeInfo() == rangeOverridePtr->getTypeInfo() &&
-          rangeData->size() == rangeOverridePtr->size());
+void BaseScale::setRangeOverride(const ScaleDomainRangeDataShPtr& range_override) {
+  if (range_override) {
+    auto range_data = getRangeData(true);
+    CHECK(range_data->getTypeInfo() == range_override->getTypeInfo() &&
+          range_data->size() == range_override->size());
   }
-  _rangeOverrideData = rangeOverridePtr;
+  range_override_data_ = range_override;
 }
 
-bool BaseScale::_hasDomainOverride() const {
-  return _domainOverrideData.dataPtr != nullptr;
+bool BaseScale::hasDomainOverride() const {
+  return domain_override_data_.data != nullptr;
 }
 
-bool BaseScale::_hasRangeOverride() const {
-  return _rangeOverrideData != nullptr;
+bool BaseScale::hasRangeOverride() const {
+  return range_override_data_ != nullptr;
 }
 
-std::string BaseScale::_getDomainOverrideTableName() const {
-  auto tablePtr =
-      std::dynamic_pointer_cast<BaseQueryDataTableSQL>(_domainOverrideData.dataTablePtr);
-  if (tablePtr) {
-    return tablePtr->getPrimaryTableName();
+std::string BaseScale::getDomainOverrideTableName() const {
+  auto table =
+      std::dynamic_pointer_cast<BaseQueryDataTableSQL>(domain_override_data_.data_table);
+  if (table) {
+    return table->getPrimaryTableName();
   }
   return "";
 }
 
 bool BaseScale::isShaderDirty() const {
-  bool size_changed =
-      ScaleDRChangedFlags::kNone != (_drChangedFlags & (ScaleDRChangedFlags::kDomainSize |
-                                                        ScaleDRChangedFlags::kRangeSize));
-  if (_implPtr->_havePropertiesChanged() || _accumulatorChanged || size_changed) {
+  bool size_changed = ScaleDRChangedFlags::kNone !=
+                      (dr_changed_flags_ & (ScaleDRChangedFlags::kDomainSize |
+                                            ScaleDRChangedFlags::kRangeSize));
+  if (impl_->havePropertiesChanged() || accumulator_changed_ || size_changed) {
     return true;
   }
-  if (_accumRender && _accumRender->hasNumTexturesChanged()) {
+  if (accum_render_ && accum_render_->hasNumTexturesChanged()) {
     return true;
   }
   return false;
 }
 
-void BaseScale::_setDRChangedFlags(ScaleDRChangedFlags flags) {
-  _drChangedFlags |= flags;
+void BaseScale::setDRChangedFlags(ScaleDRChangedFlags flags) {
+  dr_changed_flags_ |= flags;
   if ((flags & ScaleDRChangedFlags::kDomainSize) != ScaleDRChangedFlags::kNone) {
-    _implPtr->_validateDomainRangeSizes(_domainDataPtr->getJSONLocation());
+    impl_->validateDomainRangeSizes(domain_data_->getJSONLocation());
   }
   if ((flags & ScaleDRChangedFlags::kRangeSize) != ScaleDRChangedFlags::kNone) {
-    _implPtr->_validateDomainRangeSizes(_rangeDataPtr->getJSONLocation());
+    impl_->validateDomainRangeSizes(range_data_->getJSONLocation());
   }
 }
 
-std::string BaseScale::_printInfo() const {
-  return "(name: " + _name + ") " + std::string(_ctx.getRenderSession());
+std::string BaseScale::printInfo() const {
+  return "(name: " + name_ + ") " + std::string(ctx_.getRenderSession());
 }
 
 }  // namespace QueryRenderer

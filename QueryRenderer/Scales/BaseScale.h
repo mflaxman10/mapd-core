@@ -1,12 +1,10 @@
-#ifndef QUERYRENDERER_SCALES_BASESCALE_H_
-#define QUERYRENDERER_SCALES_BASESCALE_H_
-
-#include "../JSONRefObject.h"
-#include "Types.h"
-
-#include <GfxDriver/ShaderCompiler/ShaderManager.h>
+#pragma once
 
 #include <unordered_set>
+
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/JSONRefObject.h"
+#include "QueryRenderer/Scales/Types.h"
 
 namespace QueryRenderer {
 
@@ -18,10 +16,10 @@ class BaseScale : public JSONRefObject {
   enum class ScaleShaderType : uint8_t { kQuantitative, kOrdinal, kQuantize, kThreshold };
 
   struct BindOptions {
-    bool useDomain;
-    bool useRange;
-    bool useAccum;
-    bool useNull;
+    bool use_domain;
+    bool use_range;
+    bool use_accum;
+    bool use_null;
   };
 
   BaseScale(const JSONLocation& json_loc,
@@ -35,10 +33,10 @@ class BaseScale : public JSONRefObject {
   // Factory settings
   //
   void setScaleImpl(ScaleImplUqPtr impl);
-  void setDomainData(ScaleDomainRangeDataUqPtr domainDataPtr);
-  void setRangeData(ScaleDomainRangeDataUqPtr rangeDataPtr);
+  void setDomainData(ScaleDomainRangeDataUqPtr domain_data);
+  void setRangeData(ScaleDomainRangeDataUqPtr range_data);
 
-  ScaleType getType() { return _type; }
+  ScaleType getType() { return type_; }
 
   // returns true if domain or range data, null value, accumulator, or any
   // other special properties changed (eg clamp, which impacts the shader).
@@ -59,7 +57,7 @@ class BaseScale : public JSONRefObject {
   bool hasAccumulator() const;
 
   uint32_t getNumValuesForAccumulation() const;
-  void bindAccumulatorColors(GfxDriver::Material& material, const std::string& attrName);
+  void bindAccumulatorColors(gfx::Material& material, const std::string& attr_name);
 
   ScaleAccumRender* getAccumRender() const;  // may be null
 
@@ -69,31 +67,31 @@ class BaseScale : public JSONRefObject {
   QueryDataType getDomainDataType() const;
   QueryDataType getRangeDataType() const;
 
-  ::GfxDriver::ColorType getRangeColorType() const;
+  gfx::ColorType getRangeColorType() const;
 
   // This is ultimately checking for STRING data types and is only
   // called by RenderProperty.
   QueryDataType getPrimaryDomainDataType() const;
 
-  // When getOrig == false, returns the TypeGLSL to use. In cases with an override type
+  // When get_orig == false, returns the TypeGLSL to use. In cases with an override type
   // (e.g. uint for string data), it returns the override type.
   // This flag exists due to external callers that expected the non-override return,
   // particularly in RenderProperty.
-  // FIXME(scb): continue cleaning up external callers so getOrig is not required.
-  const ::GfxDriver::TypeGLSLShPtr& getDomainTypeGLSL(bool getOrig = true) const;
-  const ::GfxDriver::TypeGLSLShPtr& getRangeTypeGLSL(bool getOrig = true) const;
+  // FIXME(scb): continue cleaning up external callers so get_orig is not required.
+  const gfx::TypeGLSLShPtr& getDomainTypeGLSL(bool get_orig = true) const;
+  const gfx::TypeGLSLShPtr& getRangeTypeGLSL(bool get_orig = true) const;
 
   // DomainRangeData accessors
-  const BaseScaleDomainRangeData* getDomainData(const bool getOrig = false) const;
-  const BaseScaleDomainRangeData* getRangeData(const bool getOrig = false) const;
+  const BaseScaleDomainRangeData* getDomainData(const bool get_orig = false) const;
+  const BaseScaleDomainRangeData* getRangeData(const bool get_orig = false) const;
 
-  BaseScaleDomainRangeData* getDomainData(const bool getOrig = false) {
+  BaseScaleDomainRangeData* getDomainData(const bool get_orig = false) {
     return const_cast<BaseScaleDomainRangeData*>(
-        static_cast<const BaseScale&>(*this).getDomainData(getOrig));
+        static_cast<const BaseScale&>(*this).getDomainData(get_orig));
   }
-  BaseScaleDomainRangeData* getRangeData(const bool getOrig = false) {
+  BaseScaleDomainRangeData* getRangeData(const bool get_orig = false) {
     return const_cast<BaseScaleDomainRangeData*>(
-        static_cast<const BaseScale&>(*this).getRangeData(getOrig));
+        static_cast<const BaseScale&>(*this).getRangeData(get_orig));
   }
 
   // DataRef accessor
@@ -103,44 +101,46 @@ class BaseScale : public JSONRefObject {
   //
   // Shader code
   //
-  std::string getScaleGLSLFuncName(const std::string& extraSuffix, bool useAccumulator);
+  std::string getScaleGLSLFuncName(const std::string& extra_suffix, bool use_accumulator);
 
   // Called by ScaleRef (from Marks) and ScaleAccumRender
-  std::string getGLSLCode(const BaseScaleRef* refPtr,
-                          const std::string& extraSuffix,
-                          bool useAccum) const;
+  std::string getGLSLCode(const BaseScaleRef* ref,
+                          const std::string& extra_suffix,
+                          bool use_accum) const;
 
-  std::string getDomainGLSLTypeName(const std::string& extraSuffix = "") {
-    return "domainType_" + _name + extraSuffix;
+  std::string getDomainGLSLTypeName(const std::string& extra_suffix = "") {
+    return "domainType_" + name_ + extra_suffix;
   }
-  std::string getRangeGLSLTypeName(const std::string& extraSuffix = "") {
-    return "rangeType_" + _name + extraSuffix;
+  std::string getRangeGLSLTypeName(const std::string& extra_suffix = "") {
+    return "rangeType_" + name_ + extra_suffix;
   }
 
-  std::string getDomainGLSLUniformName() { return "uDomains_" + _name; }
-  std::string getRangeGLSLUniformName() { return "uRanges_" + _name; }
+  std::string getDomainGLSLUniformName() { return "uDomains_" + name_; }
+  std::string getRangeGLSLUniformName() { return "uRanges_" + name_; }
 
-  void bindUniforms(GfxDriver::Material& material,
-                    const std::string& extraSuffix,
-                    bool useDomain,
-                    bool useRange,
-                    bool useAccum,
-                    const SQLTypeInfo* sql_type_info_ptr);
+  void bindUniforms(gfx::Material& material,
+                    const std::string& extra_suffix,
+                    bool use_domain,
+                    bool use_range,
+                    bool use_accum,
+                    const SQLTypeInfo* sql_type_info);
 
-  void buildSubroutineBindings(::GfxDriver::ShaderManager::Builder& builder,
-                               const std::string& extraSuffix,
-                               bool isAccumFinalPass);
+  void buildSubroutineBindings(gfx::ShaderManager::Builder& builder,
+                               const std::string& extra_suffix,
+                               bool is_accum_final_pass);
   //
   // Change notification
   //
   bool hasDomainDataChanged() const {
-    return (_drChangedFlags & ScaleDRChangedFlags::kDomain) != ScaleDRChangedFlags::kNone;
+    return (dr_changed_flags_ & ScaleDRChangedFlags::kDomain) !=
+           ScaleDRChangedFlags::kNone;
   }
   bool hasRangeDataChanged() const {
-    return (_drChangedFlags & ScaleDRChangedFlags::kRange) != ScaleDRChangedFlags::kNone;
+    return (dr_changed_flags_ & ScaleDRChangedFlags::kRange) !=
+           ScaleDRChangedFlags::kNone;
   }
 
-  bool isMarkedForDeletion() const { return _markedForDeletion; }
+  bool isMarkedForDeletion() const { return marked_for_deletion_; }
   bool isShaderDirty() const;
 
   //
@@ -149,69 +149,69 @@ class BaseScale : public JSONRefObject {
   using DomainTypeUniforms =
       std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>;
   DomainTypeUniforms getDomainTypeUniforms(const std::string& extra_suffix,
-                                           const SQLTypeInfo* sql_type_info_ptr) const;
+                                           const SQLTypeInfo* sql_type_info) const;
 
   using RangeTypeUniforms =
       std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>;
-  RangeTypeUniforms getRangeTypeUniforms(const std::string& extraSuffix) const;
+  RangeTypeUniforms getRangeTypeUniforms(const std::string& extra_suffix) const;
 
  private:
-  ScaleType _type;
-  ScaleImplUqPtr _implPtr;
-  ScaleAccumRenderUqPtr _accumRender;
+  ScaleType type_;
+  ScaleImplUqPtr impl_;
+  ScaleAccumRenderUqPtr accum_render_;
 
-  ScaleDomainRangeDataUqPtr _domainDataPtr;
-  ScaleDomainRangeDataUqPtr _rangeDataPtr;
+  ScaleDomainRangeDataUqPtr domain_data_;
+  ScaleDomainRangeDataUqPtr range_data_;
 
   // TODO(croot): somehow consolidate all the types and use typeid() or the like
   // to handle type-ness.
-  ::GfxDriver::TypeGLSLShPtr _domainTypeGLSL;
-  ::GfxDriver::TypeGLSLShPtr _rangeTypeGLSL;
+  gfx::TypeGLSLShPtr domain_type_glsl_;
+  gfx::TypeGLSLShPtr range_type_glsl_;
 
-  ScaleDRChangedFlags _drChangedFlags;
-  bool _accumulatorChanged;
-  bool _markedForDeletion;
+  ScaleDRChangedFlags dr_changed_flags_;
+  bool accumulator_changed_;
+  bool marked_for_deletion_;
 
   struct OverrideData {
-    ScaleDomainRangeDataShPtr dataPtr;
-    QueryDataTableSqlShPtr dataTablePtr;
+    ScaleDomainRangeDataShPtr data;
+    QueryDataTableSqlShPtr data_table;
 
     void reset() {
-      dataPtr = nullptr;
-      dataTablePtr = nullptr;
+      data = nullptr;
+      data_table = nullptr;
     }
   };
 
-  OverrideData _domainOverrideData;
-  ScaleDomainRangeDataShPtr _rangeOverrideData;
+  OverrideData domain_override_data_;
+  ScaleDomainRangeDataShPtr range_override_data_;
 
-  bool _updateAccumulatorFromJSONObj(const JSONLocation& json_loc);
+  bool updateAccumulatorFromJSONObj(const JSONLocation& json_loc);
 
-  void _setJSONPathRef(const rapidjson::Pointer& objPath) { _jsonPath = objPath; }
+  void setJSONPathRef(const rapidjson::Pointer& obj_path) { json_path_ = obj_path; }
 
-  void _toJSONInternal(rapidjson::Value& obj,
-                       rapidjson::Document::AllocatorType& allocator) const override;
+  void toJSONInternal(rapidjson::Value& obj,
+                      rapidjson::Document::AllocatorType& allocator) const override;
 
-  inline std::string _getNullGLSLAttrName(const std::string& extraSuffix) const {
-    return "nullDomainVal_" + this->_name + extraSuffix;
+  inline std::string getNullGLSLAttrName(const std::string& extra_suffix) const {
+    return "nullDomainVal_" + this->name_ + extra_suffix;
   }
 
   // Domain / Range overrides
   // These are set by ScaleRef when coercing types
-  void _setDomainOverride(const ScaleDomainRangeDataShPtr& domainOverridePtr,
-                          const QueryDataTableSqlShPtr& domainOverrideTablePtr);
-  void _setRangeOverride(const ScaleDomainRangeDataShPtr& rangeOverridePtr);
-  bool _hasDomainOverride() const;
-  bool _hasRangeOverride() const;
-  std::string _getDomainOverrideTableName() const;
+  void setDomainOverride(const ScaleDomainRangeDataShPtr& domain_override,
+                         const QueryDataTableSqlShPtr& domain_override_table);
+  void setRangeOverride(const ScaleDomainRangeDataShPtr& range_override);
+  bool hasDomainOverride() const;
+  bool hasRangeOverride() const;
+  std::string getDomainOverrideTableName() const;
 
-  void _setDRChangedFlags(ScaleDRChangedFlags flags);
+  void setDRChangedFlags(ScaleDRChangedFlags flags);
 
-  std::string _printInfo() const;
+  std::string printInfo() const;
   // FIXME(scb) - verify this still outputs adequate info.
   // Make operator explicit or convert to a toString(). The latter
   // is more typical for classes that don't need to convert to string.
-  operator std::string() const { return _printInfo(); }
+  operator std::string() const { return printInfo(); }
 
   // calls numerous ScaleDomainRangeData override related functions
   friend class BaseScaleRef;
@@ -236,68 +236,64 @@ class ScaleImplBase {
 
  protected:
   // Accumulation
-  virtual AccumulatorType _getValidAccumTypeMask() const = 0;
-  virtual bool _supportsAccumNulls() const = 0;
+  virtual AccumulatorType getValidAccumTypeMask() const = 0;
+  virtual bool supportsAccumNulls() const = 0;
 
-  virtual uint32_t _getNumValuesForAccumulation() const = 0;
-  virtual void _bindAccumulatorColors(GfxDriver::Material& material,
-                                      const std::string& attrName) = 0;
+  virtual uint32_t getNumValuesForAccumulation() const = 0;
+  virtual void bindAccumulatorColors(gfx::Material& material,
+                                     const std::string& attr_name) = 0;
   // Properties and nulls
-  virtual void _initNullValueFromJSONObj(const JSONLocation& json_loc) = 0;
-  virtual bool _hasNullValue() const = 0;
-  virtual bool _havePropertiesChanged() const = 0;
+  virtual void initNullValueFromJSONObj(const JSONLocation& json_loc) = 0;
+  virtual bool hasNullValue() const = 0;
+  virtual bool havePropertiesChanged() const = 0;
 
   // Range binding
-  virtual ::GfxDriver::ColorType _getRangeColorType() const = 0;
-  virtual BaseScale::RangeTypeUniforms _getRangeTypeUniforms(
-      const std::string& extraSuffix) const = 0;
+  virtual gfx::ColorType getRangeColorType() const = 0;
+  virtual BaseScale::RangeTypeUniforms getRangeTypeUniforms(
+      const std::string& extra_suffix) const = 0;
 
   // Only used by Threshold
-  virtual void _validateDomainRangeSizes(const JSONLocation& json_loc) = 0;
+  virtual void validateDomainRangeSizes(const JSONLocation& json_loc) = 0;
 
   // Serialization
-  virtual void _toJSONInternal(rapidjson::Value& obj,
-                               rapidjson::Document::AllocatorType& allocator) const = 0;
+  virtual void toJSONInternal(rapidjson::Value& obj,
+                              rapidjson::Document::AllocatorType& allocator) const = 0;
 
  private:
   //
   // JSON parsing
   //
   // Primary parsing. Called prior to domain range updating
-  virtual void _updateFromJSONObj(const JSONLocation& json_loc) = 0;
+  virtual void updateFromJSONObj(const JSONLocation& json_loc) = 0;
   // Let the connected DomainRangeData objects update
-  virtual ScaleDRChangedFlags _updateDRDataFromJSONObj(const JSONLocation& json_loc) = 0;
+  virtual ScaleDRChangedFlags updateDRDataFromJSONObj(const JSONLocation& json_loc) = 0;
   // Final (optional) update opportunity after the JSON cache has been checked and the
   // DomainRangeData inputs have been updated.
   // Only called if the json cache was updated or a DomainRangeData updated
-  virtual void _postDRDataJSONUpdate(const JSONLocation& json_loc) {}
+  virtual void postDRDataJSONUpdate(const JSONLocation& json_loc) {}
 
   //
   // Uniform and Subroutine handling
   //
-  virtual void _modifyBindOptions(BaseScale::BindOptions& opt) = 0;
-  virtual BaseScale::ScaleShaderType _getShaderType() = 0;
-  virtual void _modifyShaderTemplate(GfxDriver::ShaderManager::Builder& builder) const {}
+  virtual void modifyBindOptions(BaseScale::BindOptions& opt) = 0;
+  virtual BaseScale::ScaleShaderType getShaderType() = 0;
+  virtual void modifyShaderTemplate(gfx::ShaderManager::Builder& builder) const {}
 
-  virtual void _bindUniforms(GfxDriver::Material& material,
-                             const std::string& extraSuffix,
-                             const BaseScale::BindOptions& bindOpt,
-                             const SQLTypeInfo* sqlTypeInfoPtr) = 0;
+  virtual void bindUniforms(gfx::Material& material,
+                            const std::string& extra_suffix,
+                            const BaseScale::BindOptions& bind_opt,
+                            const SQLTypeInfo* sql_type_info) = 0;
 
-  virtual void _getDomainTypeUniformsInternal(
-      BaseScale::DomainTypeUniforms& uniform_data,
-      const std::string& extra_suffix,
-      const SQLTypeInfo* sqlTypeInfoPtr) const = 0;
+  virtual void getDomainTypeUniformsInternal(BaseScale::DomainTypeUniforms& uniform_data,
+                                             const std::string& extra_suffix,
+                                             const SQLTypeInfo* sql_type_info) const = 0;
 
   // Set subroutines specifc to the implementation (optional)
-  virtual void _bindImplementationSubroutines(
-      ::GfxDriver::ShaderManager::Builder& builder,
-      const std::string& extraSuffix,
-      bool isAccumFinalPass) {}
+  virtual void bindImplementationSubroutines(gfx::ShaderManager::Builder& builder,
+                                             const std::string& extra_suffix,
+                                             bool is_accum_final_pass) {}
 
   friend class BaseScale;
 };
 
 }  // namespace QueryRenderer
-
-#endif  //  QUERYRENDERER_SCALES_BASESCALE_H_

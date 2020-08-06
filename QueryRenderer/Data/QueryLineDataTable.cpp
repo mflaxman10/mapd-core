@@ -9,17 +9,17 @@
 
 namespace QueryRenderer {
 
-using gfx::BufferAttrType;
-using gfx::BufferLayoutShPtr;
-using gfx::BufferType;
-using gfx::ColorRGBA;
-using gfx::IndirectDrawIndexData;
-using gfx::IndirectDrawVertexData;
-using gfx::InterleavedBufferLayout;
-using gfx::SequentialBufferLayout;
-using gfx::ShaderBlockLayout;
-using gfx::ShaderBlockLayoutShPtr;
-using gfx::ShaderBlockLayoutType;
+using ::gfx::BufferAttrType;
+using ::gfx::BufferLayoutShPtr;
+using ::gfx::BufferType;
+using ::gfx::ColorRGBA;
+using ::gfx::IndirectDrawIndexData;
+using ::gfx::IndirectDrawVertexData;
+using ::gfx::InterleavedBufferLayout;
+using ::gfx::SequentialBufferLayout;
+using ::gfx::ShaderBlockLayout;
+using ::gfx::ShaderBlockLayoutShPtr;
+using ::gfx::ShaderBlockLayoutType;
 
 const std::string BaseQueryLineDataTable::x_coord_name = "x";
 const std::string BaseQueryLineDataTable::y_coord_name = "y";
@@ -653,7 +653,7 @@ void SqlQueryLineDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
       format_loc.isValid() && (format_loc.isObject() || format_loc.isString()),
       RapidJSONUtils::createJsonParseError(
           (format_loc.isValid() ? format_loc : json_loc),
-          "Line data object \"" + _name + "\" must contain a \"" +
+          "Line data object \"" + name_ + "\" must contain a \"" +
               std::string(JSONSchema_v1::Data::kFormatProp) +
               "\" property and it must be an object or a string"));
 
@@ -662,7 +662,7 @@ void SqlQueryLineDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
     RUNTIME_EX_ASSERT(coords_loc.isValid() && coords_loc.isObject(),
                       RapidJSONUtils::createJsonParseError(
                           (coords_loc.isValid() ? coords_loc : format_loc),
-                          "Line data object \"" + _name +
+                          "Line data object \"" + name_ +
                               "\" must contain a \"coords\" property "
                               "and it must be an object"));
 
@@ -670,7 +670,7 @@ void SqlQueryLineDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
     RUNTIME_EX_ASSERT(x_loc.isValid() && x_loc.isArray(),
                       RapidJSONUtils::createJsonParseError(
                           x_loc.isValid() ? x_loc : coords_loc,
-                          "Line data object \"" + _name +
+                          "Line data object \"" + name_ +
                               "\" must contain a coords object consisting of arrays of x "
                               "and y indices."));
 
@@ -678,14 +678,14 @@ void SqlQueryLineDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
     RUNTIME_EX_ASSERT(y_loc.isValid() && y_loc.isArray(),
                       RapidJSONUtils::createJsonParseError(
                           y_loc.isValid() ? y_loc : coords_loc,
-                          "Line data object \"" + _name +
+                          "Line data object \"" + name_ +
                               "\" must contain a coords object consisting of arrays of x "
                               "and y indices."));
 
     RUNTIME_EX_ASSERT(x_loc.size() == y_loc.size(),
                       RapidJSONUtils::createJsonParseError(
                           coords_loc,
-                          "Line data object \"" + _name +
+                          "Line data object \"" + name_ +
                               "\" vertex arrays must both be the same size."));
 
     for (size_t i = 0; i < x_loc.size(); ++i) {
@@ -694,7 +694,7 @@ void SqlQueryLineDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
           x_array_loc.isString() || x_array_loc.isObject(),
           RapidJSONUtils::createJsonParseError(
               x_array_loc,
-              "Line data object \"" + _name +
+              "Line data object \"" + name_ +
                   "\" coordinates must be either strings (column references) "
                   "or objects (array column references)."));
 
@@ -703,7 +703,7 @@ void SqlQueryLineDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
           y_array_loc.isString() || y_array_loc.isObject(),
           RapidJSONUtils::createJsonParseError(
               y_array_loc,
-              "Line data object \"" + _name +
+              "Line data object \"" + name_ +
                   "\" coordinates must be either strings (column references) "
                   "or objects (array column references)."));
     }
@@ -714,7 +714,7 @@ void SqlQueryLineDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
        !isInternalCacheUpToDate());
 
   if (execute_query) {
-    runQueryAndInitResources(_ctx.getGlobalContext(), true, json_loc);
+    runQueryAndInitResources(ctx_.getGlobalContext(), true, json_loc);
   }
 }
 
@@ -735,7 +735,7 @@ bool SqlQueryLineDataTableJSON::runQueryAndInitResources(
 
     // now initialize resources
     BaseQueryLineDataTable::initGpuResourcesFromBuffers(
-        global_ctx, use_index_buffer, _name);
+        global_ctx, use_index_buffer, name_);
   }
   just_initialized_ = is_initializing;
   return query_execd;
@@ -743,7 +743,7 @@ bool SqlQueryLineDataTableJSON::runQueryAndInitResources(
 
 bool SqlQueryLineDataTableJSON::initGpuResources(
     const GlobalRenderContext& globalContext) {
-  auto json_obj = _ctx.getJSONObj(_jsonPath);
+  auto json_obj = ctx_.getJSONObj(json_path_);
   CHECK(json_obj.isValid());
   return runQueryAndInitResources(globalContext, false, json_obj);
 }

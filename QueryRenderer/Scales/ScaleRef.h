@@ -1,88 +1,85 @@
-#ifndef QUERYRENDERER_SCALES_SCALEREF_H_
-#define QUERYRENDERER_SCALES_SCALEREF_H_
-
-#include "../Data/Utils.h"
-#include "BaseScaleRef.h"
-#include "ScaleAccumRender.h"
-#include "ScaleDomainRangeData.h"
-
-#include <QueryEngine/Execute.h>
+#pragma once
 
 #include <boost/algorithm/string/replace.hpp>
 
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/RenderLogger.h"
+#include "QueryEngine/Execute.h"
+#include "QueryRenderer/Data/Utils.h"
+#include "QueryRenderer/Scales/BaseScaleRef.h"
+#include "QueryRenderer/Scales/ScaleAccumRender.h"
+#include "QueryRenderer/Scales/ScaleDomainRangeData.h"
 
 namespace QueryRenderer {
 
 template <class T, class TT, class Enable = void>
 struct ConvertDomainRangeData {
   void operator()(QueryRendererContext& ctx,
-                  std::shared_ptr<ScaleDomainRangeData<T>>& destData,
-                  ScaleDomainRangeData<TT>* srcData) {
-    std::vector<TT>& srcVec = srcData->getVectorDataRef();
+                  std::shared_ptr<ScaleDomainRangeData<T>>& dest_data,
+                  ScaleDomainRangeData<TT>* src_data) {
+    std::vector<TT>& src_vec = src_data->getVectorDataRef();
 
-    destData = std::make_shared<ScaleDomainRangeData<T>>(
+    dest_data = std::make_shared<ScaleDomainRangeData<T>>(
         ctx,
-        srcData->isDomain(),
-        srcData->getName(),
+        src_data->isDomain(),
+        src_data->getName(),
         TypeToQueryDataTypeSelector<T>::getQueryDataType(),
-        srcVec.size(),
-        srcData->useString());
-    std::vector<T>& destVec = destData->getVectorDataRef();
-    for (size_t i = 0; i < srcVec.size(); ++i) {
-      destVec[i] = static_cast<T>(srcVec[i]);
+        src_vec.size(),
+        src_data->useString());
+    std::vector<T>& dest_vec = dest_data->getVectorDataRef();
+    for (size_t i = 0; i < src_vec.size(); ++i) {
+      dest_vec[i] = static_cast<T>(src_vec[i]);
     }
   }
 };
 
 template <class T, class TT>
-struct ConvertDomainRangeData<T,
-                              TT,
-                              typename std::enable_if_t<::GfxDriver::is_color<T>::value &&
-                                                        std::is_arithmetic<TT>::value>> {
+struct ConvertDomainRangeData<
+    T,
+    TT,
+    typename std::enable_if_t<gfx::is_color<T>::value && std::is_arithmetic_v<TT>>> {
   void operator()(QueryRendererContext& ctx,
-                  std::shared_ptr<ScaleDomainRangeData<T>>& destData,
-                  ScaleDomainRangeData<TT>* srcData) {
-    THROW_RUNTIME_EX("Cannot convert a numeric value (" + std::string(*srcData) +
+                  std::shared_ptr<ScaleDomainRangeData<T>>& dest_data,
+                  ScaleDomainRangeData<TT>* src_data) {
+    THROW_RUNTIME_EX("Cannot convert a numeric value (" + std::string(*src_data) +
                      ") to a color" +
-                     (destData ? " (" + std::string(*destData) + ")." : "."));
+                     (dest_data ? " (" + std::string(*dest_data) + ")." : "."));
   }
 };
 
 template <class T, class TT>
-struct ConvertDomainRangeData<T,
-                              TT,
-                              typename std::enable_if_t<std::is_arithmetic<T>::value &&
-                                                        GfxDriver::is_color<TT>::value>> {
+struct ConvertDomainRangeData<
+    T,
+    TT,
+    typename std::enable_if_t<std::is_arithmetic_v<T> && gfx::is_color<TT>::value>> {
   void operator()(QueryRendererContext& ctx,
-                  std::shared_ptr<ScaleDomainRangeData<T>>& destData,
-                  ScaleDomainRangeData<TT>* srcData) {
-    THROW_RUNTIME_EX("Cannot convert a color (" + std::string(*srcData) +
+                  std::shared_ptr<ScaleDomainRangeData<T>>& dest_data,
+                  ScaleDomainRangeData<TT>* src_data) {
+    THROW_RUNTIME_EX("Cannot convert a color (" + std::string(*src_data) +
                      ") to a numeric value" +
-                     (destData ? " (" + std::string(*destData) + ")." : "."));
+                     (dest_data ? " (" + std::string(*dest_data) + ")." : "."));
   }
 };
 
 template <class T, class TT>
-struct ConvertDomainRangeData<T,
-                              TT,
-                              typename std::enable_if_t<::GfxDriver::is_color<T>::value &&
-                                                        GfxDriver::is_color<TT>::value>> {
+struct ConvertDomainRangeData<
+    T,
+    TT,
+    typename std::enable_if_t<gfx::is_color<T>::value && gfx::is_color<TT>::value>> {
   void operator()(QueryRendererContext& ctx,
-                  std::shared_ptr<ScaleDomainRangeData<T>>& destData,
-                  ScaleDomainRangeData<TT>* srcData) {
-    std::vector<TT>& srcVec = srcData->getVectorDataRef();
+                  std::shared_ptr<ScaleDomainRangeData<T>>& dest_data,
+                  ScaleDomainRangeData<TT>* src_data) {
+    std::vector<TT>& src_vec = src_data->getVectorDataRef();
 
-    destData = std::make_shared<ScaleDomainRangeData<T>>(ctx,
-                                                         srcData->isDomain(),
-                                                         srcData->getName(),
-                                                         QueryDataType::COLOR,
-                                                         srcVec.size(),
-                                                         srcData->useString());
-    std::vector<T>& destVec = destData->getVectorDataRef();
-    for (size_t i = 0; i < srcVec.size(); ++i) {
-      convertColor(srcVec[i], destVec[i]);
+    dest_data = std::make_shared<ScaleDomainRangeData<T>>(ctx,
+                                                          src_data->isDomain(),
+                                                          src_data->getName(),
+                                                          QueryDataType::COLOR,
+                                                          src_vec.size(),
+                                                          src_data->useString());
+    std::vector<T>& dest_vec = dest_data->getVectorDataRef();
+    for (size_t i = 0; i < src_vec.size(); ++i) {
+      convertColor(src_vec[i], dest_vec[i]);
     }
   }
 };
@@ -91,387 +88,373 @@ template <typename DomainType, typename RangeType>
 class ScaleRef : public BaseScaleRef {
  public:
   ScaleRef(QueryRendererContext& ctx,
-           const ScaleShPtr& scalePtr,
-           BaseRenderProperty* rndrProp,
-           const QueryDataType domainDataType =
+           const ScaleShPtr& scale,
+           BaseRenderProperty* rndr_prop,
+           const QueryDataType domain_data_type =
                TypeToQueryDataTypeSelector<DomainType>::getQueryDataType(),
-           const QueryDataType rangeDataType =
+           const QueryDataType range_data_type =
                TypeToQueryDataTypeSelector<RangeType>::getQueryDataType())
-      : BaseScaleRef(ctx, scalePtr, rndrProp)
-      , _coercedDomainData(nullptr)
-      , _coercedRangeData(nullptr)
-      , _coercedDomainDataType(domainDataType)
-      , _coercedRangeDataType(rangeDataType)
-      , _sorted(false) {
-    _updateDomainRange(true, true, true);
-    _initScalePtr(_coercedDomainData, _coercedRangeData);
+      : BaseScaleRef(ctx, scale, rndr_prop)
+      , coerced_domain_data_{nullptr}
+      , coerced_range_data_{nullptr}
+      , coerced_domain_data_type_{domain_data_type}
+      , coerced_range_data_type_{range_data_type}
+      , sorted_{false} {
+    updateDomainRange(true, true, true);
+    initScalePtr(coerced_domain_data_, coerced_range_data_);
   }
 
   ~ScaleRef() override {}
 
   QueryDataType getDomainDataType() const final {
-    _verifyScalePointer();
-    if (_coercedDomainData) {
-      return _coercedDomainData->getType();
+    verifyScalePointer();
+    if (coerced_domain_data_) {
+      return coerced_domain_data_->getType();
     }
-    return _scalePtr->getDomainDataType();
+    return scale_->getDomainDataType();
   }
 
   QueryDataType getRangeDataType() const final {
-    _verifyScalePointer();
-    if (_coercedRangeData) {
-      return _coercedRangeData->getType();
+    verifyScalePointer();
+    if (coerced_range_data_) {
+      return coerced_range_data_->getType();
     }
-    return _scalePtr->getRangeDataType();
+    return scale_->getRangeDataType();
   }
 
-  const ::GfxDriver::TypeGLSLShPtr& getDomainTypeGLSL() const override {
-    _verifyScalePointer();
-    if (_coercedDomainData) {
-      return _coercedDomainData->getTypeGLSL();
-    }
-
-    return _scalePtr->getDomainTypeGLSL(false);
-  }
-
-  const ::GfxDriver::TypeGLSLShPtr& getRangeTypeGLSL() const override {
-    _verifyScalePointer();
-    if (_coercedRangeData) {
-      return _coercedRangeData->getTypeGLSL();
+  const gfx::TypeGLSLShPtr& getDomainTypeGLSL() const override {
+    verifyScalePointer();
+    if (coerced_domain_data_) {
+      return coerced_domain_data_->getTypeGLSL();
     }
 
-    return _scalePtr->getRangeTypeGLSL(false);
+    return scale_->getDomainTypeGLSL(false);
   }
 
-  std::string getGLSLCode(const std::string& extraSuffix) const override {
-    _verifyScalePointer();
-    return _scalePtr->getGLSLCode(this, extraSuffix, true);
+  const gfx::TypeGLSLShPtr& getRangeTypeGLSL() const override {
+    verifyScalePointer();
+    if (coerced_range_data_) {
+      return coerced_range_data_->getTypeGLSL();
+    }
+
+    return scale_->getRangeTypeGLSL(false);
   }
 
-  void updateScaleRef(const ScaleShPtr& scalePtr) override {
+  std::string getGLSLCode(const std::string& extra_suffix) const override {
+    verifyScalePointer();
+    return scale_->getGLSLCode(this, extra_suffix, true);
+  }
+
+  void updateScaleRef(const ScaleShPtr& scale) override {
     // check if we arrived here in response to a RefEventType::REPLACE callback from
     // RenderProperty
-    if (scalePtr != _scalePtr) {
-      _deleteScalePtr();
-      _scalePtr = scalePtr;
+    if (scale != scale_) {
+      deleteScalePtr();
+      scale_ = scale;
     }
 
-    _updateDomainRange(
-        _scalePtr->hasDomainDataChanged(),
-        _scalePtr->hasRangeDataChanged(),
-        _scalePtr->getAccumRender() && scalePtr->getAccumRender()->hasPctAccumChanged());
+    updateDomainRange(
+        scale_->hasDomainDataChanged(),
+        scale_->hasRangeDataChanged(),
+        scale_->getAccumRender() && scale_->getAccumRender()->hasPctAccumChanged());
 
     // if we get to this point, that means the scale is going to be used by a mark.
     // So we'll initialize any gpu resources the scale may use now.
-    _initScalePtr(_coercedDomainData, _coercedRangeData);
+    initScalePtr(coerced_domain_data_, coerced_range_data_);
   }
 
-  void bindUniforms(GfxDriver::Material& material,
-                    const std::string& extraSuffix) override {
+  void bindUniforms(gfx::Material& material, const std::string& extra_suffix) override {
     RENDER_LOG_SCOPE();
-    _verifyScalePointer();
+    verifyScalePointer();
 
-    auto accumRender = _scalePtr->getAccumRender();
-    bool coerceDomain =
-        (_coercedDomainData != nullptr &&
-         (accumRender == nullptr || accumRender->supportsDomainCoercion()));
-    bool coerceRange = _coercedRangeData != nullptr && accumRender == nullptr;
+    auto accum_render = scale_->getAccumRender();
+    bool coerce_domain =
+        (coerced_domain_data_ != nullptr &&
+         (accum_render == nullptr || accum_render->supportsDomainCoercion()));
+    bool coerce_range = coerced_range_data_ != nullptr && accum_render == nullptr;
 
     const SQLTypeInfo* sql_type_info = nullptr;
-    const auto column_name = _getDataColumnName();
+    const auto column_name = getDataColumnName();
     if (column_name.length()) {
-      auto layout_ptr = getDataLayoutForAttribute(_getDataTablePtr(), column_name);
+      auto layout_ptr = getDataLayoutForAttribute(getDataTablePtr(), column_name);
       if (layout_ptr) {
         sql_type_info = layout_ptr->getAttrSQLTypeInfoPtr(column_name);
       }
     }
 
-    if (coerceDomain) {
-      material.setUniformAttribute(_scalePtr->getDomainGLSLUniformName() + extraSuffix,
-                                   _coercedDomainData->getVectorDataRef());
+    if (coerce_domain) {
+      material.setUniformAttribute(scale_->getDomainGLSLUniformName() + extra_suffix,
+                                   coerced_domain_data_->getVectorDataRef());
 
-      auto domainUniformData =
-          _scalePtr->getDomainTypeUniforms(extraSuffix, sql_type_info);
-      auto& domainType = domainUniformData.first;
-      auto& uniformMap = domainUniformData.second;
-      const auto ignore_null_conversion = true;
+      auto const domain_uniform_data =
+          scale_->getDomainTypeUniforms(extra_suffix, sql_type_info);
+      auto const& domain_type = domain_uniform_data.first;
+      auto const& uniform_map = domain_uniform_data.second;
+      constexpr bool ignore_null_conversion = true;
 
-      for (auto& itr : uniformMap) {
+      for (auto const& [name, value] : uniform_map) {
         material.setUniformAttribute(
-            itr.first,
-            convertType<DomainType>(domainType, itr.second, ignore_null_conversion));
+            name, convertType<DomainType>(domain_type, value, ignore_null_conversion));
       }
     }
 
-    if (coerceRange) {
-      material.setUniformAttribute(_scalePtr->getRangeGLSLUniformName() + extraSuffix,
-                                   _coercedRangeData->getVectorDataRef());
+    if (coerce_range) {
+      material.setUniformAttribute(scale_->getRangeGLSLUniformName() + extra_suffix,
+                                   coerced_range_data_->getVectorDataRef());
 
-      auto rangeUniformData = _scalePtr->getRangeTypeUniforms(extraSuffix);
-      auto& rangeType = rangeUniformData.first;
-      auto& uniformMap = rangeUniformData.second;
+      auto const range_uniform_data = scale_->getRangeTypeUniforms(extra_suffix);
+      auto const& range_type = range_uniform_data.first;
+      auto const& uniform_map = range_uniform_data.second;
 
-      for (auto& itr : uniformMap) {
-        material.setUniformAttribute(itr.first,
-                                     convertType<RangeType>(rangeType, itr.second));
+      for (auto const& [name, value] : uniform_map) {
+        material.setUniformAttribute(name, convertType<RangeType>(range_type, value));
       }
     }
 
-    // extraSuffix comes from the renderProperty allowing the shader to hold more
+    // extra_suffix comes from the renderProperty allowing the shader to hold more
     // than one instance of the scale (e.g. "_x" and "_y" for quantitative scales)
-    _scalePtr->bindUniforms(
-        material, extraSuffix, !coerceDomain, !coerceRange, true, sql_type_info);
+    scale_->bindUniforms(
+        material, extra_suffix, !coerce_domain, !coerce_range, true, sql_type_info);
 
-    if (accumRender) {
-      if (accumRender->getType() == AccumulatorType::kPct && _pctCatValPtr) {
-        accumRender->bindUniforms(
-            material, extraSuffix, _pctCatValPtr.get(), _pctMarginValPtr.get());
+    if (accum_render) {
+      if (accum_render->getType() == AccumulatorType::kPct && pct_cat_val_) {
+        accum_render->bindUniforms(
+            material, extra_suffix, pct_cat_val_.get(), pct_margin_val_.get());
       } else {
-        accumRender->bindUniforms(material, extraSuffix, nullptr, nullptr);
+        accum_render->bindUniforms(material, extra_suffix, nullptr, nullptr);
       }
     }
   }
 
   BaseScaleDomainRangeData* getDomainData() final {
-    _verifyScalePointer();
-    if (_coercedDomainData) {
-      return _coercedDomainData.get();
+    verifyScalePointer();
+    if (coerced_domain_data_) {
+      return coerced_domain_data_.get();
     }
 
-    return _scalePtr->getDomainData();
+    return scale_->getDomainData();
   }
 
   BaseScaleDomainRangeData* getRangeData() final {
-    _verifyScalePointer();
-    if (_coercedRangeData) {
-      return _coercedRangeData.get();
+    verifyScalePointer();
+    if (coerced_range_data_) {
+      return coerced_range_data_.get();
     }
 
-    return _scalePtr->getRangeData();
+    return scale_->getRangeData();
   }
 
   operator std::string() const final {
     return "ScaleRef<" + std::string(typeid(DomainType).name()) + ", " +
-           std::string(typeid(RangeType).name()) + "> " + _printInfo();
+           std::string(typeid(RangeType).name()) + "> " + printInfo();
   }
 
  private:
-  std::shared_ptr<ScaleDomainRangeData<DomainType>> _coercedDomainData;
-  std::shared_ptr<ScaleDomainRangeData<RangeType>> _coercedRangeData;
-  const QueryDataType _coercedDomainDataType;
-  const QueryDataType _coercedRangeDataType;
+  std::shared_ptr<ScaleDomainRangeData<DomainType>> coerced_domain_data_;
+  std::shared_ptr<ScaleDomainRangeData<RangeType>> coerced_range_data_;
+  const QueryDataType coerced_domain_data_type_;
+  const QueryDataType coerced_range_data_type_;
 
-  bool _sorted;
+  bool sorted_;
 
-  void _updateDomainRange(const bool updateDomain,
-                          const bool updateRange,
-                          const bool updateAccum = false,
-                          const bool force = false) {
-    CHECK(_scalePtr != nullptr);
+  void updateDomainRange(const bool update_domain,
+                         const bool update_range,
+                         const bool update_accum = false,
+                         const bool force_update = false) {
+    CHECK(scale_ != nullptr);
 
-    ScaleDomainRangeData<unsigned int>* uintDomain;
-    ScaleDomainRangeData<int>* intDomain;
-    ScaleDomainRangeData<float>* floatDomain;
-    ScaleDomainRangeData<uint64_t>* uint64Domain;
-    ScaleDomainRangeData<int64_t>* int64Domain;
-    ScaleDomainRangeData<double>* doubleDomain;
-    ScaleDomainRangeData<std::string>* stringDomain;
-    ScaleDomainRangeData<::GfxDriver::ColorRGBA>* colorRGBADomain;
-    ScaleDomainRangeData<::GfxDriver::ColorHSL>* colorHSLDomain;
-    ScaleDomainRangeData<::GfxDriver::ColorLAB>* colorLABDomain;
-    ScaleDomainRangeData<::GfxDriver::ColorHCL>* colorHCLDomain;
-
-    bool prevSorted = _sorted, doSort = false;
+    bool prev_sorted = sorted_, do_sort = false;
 
     // reset the sort flag
-    _sorted = false;
+    sorted_ = false;
 
-    const bool isDomainContinuous = isContinuousDomainScale(_scalePtr->getType());
-    auto accumRender = _scalePtr->getAccumRender();
-    const bool isPctAccum =
-        accumRender && accumRender->getType() == AccumulatorType::kPct;
+    const bool is_domain_continuous = isContinuousDomainScale(scale_->getType());
+    auto accum_render = scale_->getAccumRender();
+    const bool is_pct_accum =
+        accum_render && accum_render->getType() == AccumulatorType::kPct;
 
-    if (updateDomain && !isPctAccum) {
-      BaseScaleDomainRangeData* domainDataPtr = _scalePtr->getDomainData(true);
-      const auto& theirDomainType = domainDataPtr->getTypeInfo();
-      const auto& ourDomainType = typeid(DomainType);
-      if (force || (!isDomainContinuous && theirDomainType != ourDomainType) ||
-          (isDomainContinuous && !areTypesCompatible(theirDomainType, ourDomainType))) {
-        if ((uintDomain =
-                 dynamic_cast<ScaleDomainRangeData<unsigned int>*>(domainDataPtr))) {
+    if (update_domain && !is_pct_accum) {
+      BaseScaleDomainRangeData* domain_data = scale_->getDomainData(true);
+      const auto& their_domain_type = domain_data->getTypeInfo();
+      const auto& our_domain_type = typeid(DomainType);
+      if (force_update ||
+          (!is_domain_continuous && their_domain_type != our_domain_type) ||
+          (is_domain_continuous &&
+           !areTypesCompatible(their_domain_type, our_domain_type))) {
+        if (auto* uint_domain =
+                dynamic_cast<ScaleDomainRangeData<unsigned int>*>(domain_data)) {
           ConvertDomainRangeData<DomainType, unsigned int>()(
-              _ctx, _coercedDomainData, uintDomain);
-        } else if ((intDomain =
-                        dynamic_cast<ScaleDomainRangeData<int>*>(domainDataPtr))) {
-          ConvertDomainRangeData<DomainType, int>()(_ctx, _coercedDomainData, intDomain);
-        } else if ((floatDomain =
-                        dynamic_cast<ScaleDomainRangeData<float>*>(domainDataPtr))) {
+              ctx_, coerced_domain_data_, uint_domain);
+        } else if (auto* int_domain =
+                       dynamic_cast<ScaleDomainRangeData<int>*>(domain_data)) {
+          ConvertDomainRangeData<DomainType, int>()(
+              ctx_, coerced_domain_data_, int_domain);
+        } else if (auto* float_domain =
+                       dynamic_cast<ScaleDomainRangeData<float>*>(domain_data)) {
           ConvertDomainRangeData<DomainType, float>()(
-              _ctx, _coercedDomainData, floatDomain);
-        } else if ((uint64Domain =
-                        dynamic_cast<ScaleDomainRangeData<uint64_t>*>(domainDataPtr))) {
+              ctx_, coerced_domain_data_, float_domain);
+        } else if (auto* uint64_domain =
+                       dynamic_cast<ScaleDomainRangeData<uint64_t>*>(domain_data)) {
           ConvertDomainRangeData<DomainType, uint64_t>()(
-              _ctx, _coercedDomainData, uint64Domain);
-        } else if ((int64Domain =
-                        dynamic_cast<ScaleDomainRangeData<int64_t>*>(domainDataPtr))) {
+              ctx_, coerced_domain_data_, uint64_domain);
+        } else if (auto* int64_domain =
+                       dynamic_cast<ScaleDomainRangeData<int64_t>*>(domain_data)) {
           ConvertDomainRangeData<DomainType, int64_t>()(
-              _ctx, _coercedDomainData, int64Domain);
-        } else if ((doubleDomain =
-                        dynamic_cast<ScaleDomainRangeData<double>*>(domainDataPtr))) {
+              ctx_, coerced_domain_data_, int64_domain);
+        } else if (auto* double_domain =
+                       dynamic_cast<ScaleDomainRangeData<double>*>(domain_data)) {
           ConvertDomainRangeData<DomainType, double>()(
-              _ctx, _coercedDomainData, doubleDomain);
-        } else if ((stringDomain = dynamic_cast<ScaleDomainRangeData<std::string>*>(
-                        domainDataPtr))) {
-          _doStringToDataConversion(stringDomain);
-          doSort = true;
+              ctx_, coerced_domain_data_, double_domain);
+        } else if (auto* string_domain =
+                       dynamic_cast<ScaleDomainRangeData<std::string>*>(domain_data)) {
+          doStringToDataConversion(string_domain);
+          do_sort = true;
         } else {
           THROW_RUNTIME_EX(std::string(*this) +
                            ": Cannot create scale reference - unsupported domain type.");
         }
       } else {
-        _coercedDomainData = nullptr;
+        coerced_domain_data_ = nullptr;
       }
     }
 
-    if (updateAccum && isPctAccum) {
-      const auto& theirPctCat = accumRender->getPercentCategoryVal();
-      CHECK(theirPctCat);
-      const auto theirPctType = theirPctCat->getType();
-      const auto ourPctType = TypeToQueryDataTypeSelector<DomainType>::getQueryDataType();
+    if (update_accum && is_pct_accum) {
+      const auto& their_pct_cat = accum_render->getPercentCategoryVal();
+      CHECK(their_pct_cat);
+      const auto their_pct_type = their_pct_cat->getType();
+      const auto our_pct_type =
+          TypeToQueryDataTypeSelector<DomainType>::getQueryDataType();
 
-      if (force || (!isDomainContinuous && theirPctType != ourPctType) ||
-          (isDomainContinuous && !areTypesCompatible(theirPctType, ourPctType))) {
-        if (!_pctCatValPtr) {
-          _pctCatValPtr = std::make_unique<AnyDataType>();
+      if (force_update || (!is_domain_continuous && their_pct_type != our_pct_type) ||
+          (is_domain_continuous && !areTypesCompatible(their_pct_type, our_pct_type))) {
+        if (!pct_cat_val_) {
+          pct_cat_val_ = std::make_unique<AnyDataType>();
         }
 
-        (*_pctCatValPtr) = (*theirPctCat);
-        if (theirPctType == QueryDataType::STRING) {
-          _doStringToDataConversion(nullptr, _pctCatValPtr.get());
+        (*pct_cat_val_) = (*their_pct_cat);
+        if (their_pct_type == QueryDataType::STRING) {
+          doStringToDataConversion(nullptr, pct_cat_val_.get());
         } else {
-          _pctCatValPtr->convertToType(ourPctType);
+          pct_cat_val_->convertToType(our_pct_type);
         }
 
-        const auto& theirPctMargin = accumRender->getPercentMargin();
-        if (theirPctMargin) {
-          if (!_pctMarginValPtr) {
-            _pctMarginValPtr = std::make_unique<AnyDataType>();
+        const auto& their_pct_margin = accum_render->getPercentMargin();
+        if (their_pct_margin) {
+          if (!pct_margin_val_) {
+            pct_margin_val_ = std::make_unique<AnyDataType>();
           }
 
-          (*_pctMarginValPtr) = (*theirPctMargin);
-          _pctMarginValPtr->convertToType(ourPctType);
+          (*pct_margin_val_) = (*their_pct_margin);
+          pct_margin_val_->convertToType(our_pct_type);
         } else {
-          _pctMarginValPtr.reset();
+          pct_margin_val_.reset();
         }
       }
-    } else if (!isPctAccum) {
-      _pctCatValPtr.reset();
-      _pctMarginValPtr.reset();
+    } else if (!is_pct_accum) {
+      pct_cat_val_.reset();
+      pct_margin_val_.reset();
     }
 
     // make sure to un-sort the range if it was previously sorted
-    if (updateRange || (!doSort && prevSorted)) {
-      BaseScaleDomainRangeData* rangeDataPtr = _scalePtr->getRangeData(true);
-      if (force || rangeDataPtr->getTypeInfo() != typeid(RangeType)) {
-        if ((uintDomain =
-                 dynamic_cast<ScaleDomainRangeData<unsigned int>*>(rangeDataPtr))) {
+    if (update_range || (!do_sort && prev_sorted)) {
+      BaseScaleDomainRangeData* range_data = scale_->getRangeData(true);
+      if (force_update || range_data->getTypeInfo() != typeid(RangeType)) {
+        if (auto* uint_domain =
+                dynamic_cast<ScaleDomainRangeData<unsigned int>*>(range_data)) {
           ConvertDomainRangeData<RangeType, unsigned int>()(
-              _ctx, _coercedRangeData, uintDomain);
-        } else if ((intDomain = dynamic_cast<ScaleDomainRangeData<int>*>(rangeDataPtr))) {
-          ConvertDomainRangeData<RangeType, int>()(_ctx, _coercedRangeData, intDomain);
-        } else if ((floatDomain =
-                        dynamic_cast<ScaleDomainRangeData<float>*>(rangeDataPtr))) {
+              ctx_, coerced_range_data_, uint_domain);
+        } else if (auto* int_domain =
+                       dynamic_cast<ScaleDomainRangeData<int>*>(range_data)) {
+          ConvertDomainRangeData<RangeType, int>()(ctx_, coerced_range_data_, int_domain);
+        } else if (auto* float_domain =
+                       dynamic_cast<ScaleDomainRangeData<float>*>(range_data)) {
           ConvertDomainRangeData<RangeType, float>()(
-              _ctx, _coercedRangeData, floatDomain);
-        } else if ((uint64Domain =
-                        dynamic_cast<ScaleDomainRangeData<uint64_t>*>(rangeDataPtr))) {
+              ctx_, coerced_range_data_, float_domain);
+        } else if (auto* uint64_domain =
+                       dynamic_cast<ScaleDomainRangeData<uint64_t>*>(range_data)) {
           ConvertDomainRangeData<RangeType, uint64_t>()(
-              _ctx, _coercedRangeData, uint64Domain);
-        } else if ((int64Domain =
-                        dynamic_cast<ScaleDomainRangeData<int64_t>*>(rangeDataPtr))) {
+              ctx_, coerced_range_data_, uint64_domain);
+        } else if (auto* int64_domain =
+                       dynamic_cast<ScaleDomainRangeData<int64_t>*>(range_data)) {
           ConvertDomainRangeData<RangeType, int64_t>()(
-              _ctx, _coercedRangeData, int64Domain);
-        } else if ((doubleDomain =
-                        dynamic_cast<ScaleDomainRangeData<double>*>(rangeDataPtr))) {
+              ctx_, coerced_range_data_, int64_domain);
+        } else if (auto* double_domain =
+                       dynamic_cast<ScaleDomainRangeData<double>*>(range_data)) {
           ConvertDomainRangeData<RangeType, double>()(
-              _ctx, _coercedRangeData, doubleDomain);
+              ctx_, coerced_range_data_, double_domain);
         }
         // TODO(croot): support other strings?
-        else if ((colorRGBADomain =
-                      dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorRGBA>*>(
-                          rangeDataPtr))) {
-          ConvertDomainRangeData<RangeType, ::GfxDriver::ColorRGBA>()(
-              _ctx, _coercedRangeData, colorRGBADomain);
-        } else if ((colorHSLDomain =
-                        dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorHSL>*>(
-                            rangeDataPtr))) {
-          ConvertDomainRangeData<RangeType, ::GfxDriver::ColorHSL>()(
-              _ctx, _coercedRangeData, colorHSLDomain);
-        } else if ((colorLABDomain =
-                        dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorLAB>*>(
-                            rangeDataPtr))) {
-          ConvertDomainRangeData<RangeType, ::GfxDriver::ColorLAB>()(
-              _ctx, _coercedRangeData, colorLABDomain);
-        } else if ((colorHCLDomain =
-                        dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorHCL>*>(
-                            rangeDataPtr))) {
-          ConvertDomainRangeData<RangeType, ::GfxDriver::ColorHCL>()(
-              _ctx, _coercedRangeData, colorHCLDomain);
+        else if (auto* color_rgba_domain =
+                     dynamic_cast<ScaleDomainRangeData<gfx::ColorRGBA>*>(range_data)) {
+          ConvertDomainRangeData<RangeType, gfx::ColorRGBA>()(
+              ctx_, coerced_range_data_, color_rgba_domain);
+        } else if (auto* color_hsl_domain =
+                       dynamic_cast<ScaleDomainRangeData<gfx::ColorHSL>*>(range_data)) {
+          ConvertDomainRangeData<RangeType, gfx::ColorHSL>()(
+              ctx_, coerced_range_data_, color_hsl_domain);
+        } else if (auto* color_lab_domain =
+                       dynamic_cast<ScaleDomainRangeData<gfx::ColorLAB>*>(range_data)) {
+          ConvertDomainRangeData<RangeType, gfx::ColorLAB>()(
+              ctx_, coerced_range_data_, color_lab_domain);
+        } else if (auto* color_hcl_domain =
+                       dynamic_cast<ScaleDomainRangeData<gfx::ColorHCL>*>(range_data)) {
+          ConvertDomainRangeData<RangeType, gfx::ColorHCL>()(
+              ctx_, coerced_range_data_, color_hcl_domain);
         } else {
           THROW_RUNTIME_EX(std::string(*this) +
                            ": Cannot create scale reference - unsupported range type.");
         }
       } else {
-        _coercedRangeData = nullptr;
+        coerced_range_data_ = nullptr;
       }
     }
   }
 
-  void _doStringToDataConversion(ScaleDomainRangeData<std::string>* domainData = nullptr,
-                                 AnyDataType* pctAccumData = nullptr) {
-    CHECK(domainData || pctAccumData);
-    auto render_query_runner = _ctx.getRenderQueryRunner();
+  void doStringToDataConversion(ScaleDomainRangeData<std::string>* domain_data = nullptr,
+                                AnyDataType* pct_accum_data = nullptr) {
+    CHECK(domain_data || pct_accum_data);
+    auto render_query_runner = ctx_.getRenderQueryRunner();
 
     RUNTIME_EX_ASSERT(render_query_runner != nullptr,
                       std::string(*this) +
                           ": An render_query_runner is not defined. Cannot numerically "
                           "convert a string column.");
 
-    auto& dataTable = _getDataTablePtr();
+    auto& data_table = getDataTablePtr();
     RUNTIME_EX_ASSERT(
-        dataTable != nullptr,
+        data_table != nullptr,
         std::string(*this) + ": A data table is not referenced by render property \"" +
-            _getRndrPropName() + "\". Cannot numerically convert a string column.");
+            getRenderPropertyName() + "\". Cannot numerically convert a string column.");
 
-    auto sqlDataTable = dynamic_cast<BaseQueryDataTableSQLJSON*>(dataTable.get());
+    auto sql_data_table = dynamic_cast<BaseQueryDataTableSQLJSON*>(data_table.get());
     RUNTIME_EX_ASSERT(
-        sqlDataTable != nullptr,
+        sql_data_table != nullptr,
         std::string(*this) + ": The data table referenced by render property \"" +
-            _getRndrPropName() +
+            getRenderPropertyName() +
             "\" is not an sql data table. Cannot numerically convert a string column");
 
-    const auto& tableInfo = sqlDataTable->getAllTableInfoRef();
-    RUNTIME_EX_ASSERT(tableInfo.phys_tables.size() > 0,
+    const auto& table_info = sql_data_table->getAllTableInfoRef();
+    RUNTIME_EX_ASSERT(table_info.phys_tables.size() > 0,
                       std::string(*this) +
                           "The sql data table referenced by render property \"" +
-                          _getRndrPropName() +
+                          getRenderPropertyName() +
                           "\" is not properly initialized. It is either missing a "
                           "\"dbTableName\" property or the "
                           "query wasn't executed. Cannot numerically "
                           "convert a string column");
 
-    std::string colName = _getDataColumnName();
-    RUNTIME_EX_ASSERT(colName.length() != 0,
+    std::string col_name = getDataColumnName();
+    RUNTIME_EX_ASSERT(col_name.length() != 0,
                       std::string(*this) + ": The render property \"" +
-                          _getRndrPropName() +
+                          getRenderPropertyName() +
                           "\" is missing a column name to reference in the data. Cannot "
                           "numerically convert a string column.");
 
-    QueryDataLayoutShPtr queryDataLayoutPtr = sqlDataTable->getVboQueryDataLayout();
+    QueryDataLayoutShPtr query_data_layout = sql_data_table->getVboQueryDataLayout();
     // TODO(croot): check whether the colName exists in the layout
-    if (!queryDataLayoutPtr || !queryDataLayoutPtr->hasAttribute(colName)) {
-      queryDataLayoutPtr = sqlDataTable->getSsboQueryDataLayout();
-      if (!queryDataLayoutPtr) {
+    if (!query_data_layout || !query_data_layout->hasAttribute(col_name)) {
+      query_data_layout = sql_data_table->getSsboQueryDataLayout();
+      if (!query_data_layout) {
         // We can run into a scenario where there still exists a referenced data ptr, but
         // that data ptr has nothing in it. We handle that case by just returning here,
         // but this scale ref should/will not do anything in the future (like init a
@@ -481,51 +464,52 @@ class ScaleRef : public BaseScaleRef {
       }
 
       RUNTIME_EX_ASSERT(
-          queryDataLayoutPtr->hasAttribute(colName),
+          query_data_layout->hasAttribute(col_name),
           "The vega data \"" +
-              RapidJSONUtils::getPointerPath(sqlDataTable->getJsonPathRef()) +
-              " does not have a layout that contains the attribute \"" + colName + "\"");
+              RapidJSONUtils::getPointerPath(sql_data_table->getJsonPathRef()) +
+              " does not have a layout that contains the attribute \"" + col_name + "\"");
     }
 
-    if (domainData) {
-      auto& vec = domainData->getVectorDataRef();
-      _coercedDomainData =
-          std::make_shared<ScaleDomainRangeData<DomainType>>(_ctx,
+    if (domain_data) {
+      auto& vec = domain_data->getVectorDataRef();
+      coerced_domain_data_ =
+          std::make_shared<ScaleDomainRangeData<DomainType>>(ctx_,
                                                              true,
-                                                             domainData->getName(),
-                                                             _coercedDomainDataType,
+                                                             domain_data->getName(),
+                                                             coerced_domain_data_type_,
                                                              vec.size(),
-                                                             domainData->useString());
+                                                             domain_data->useString());
 
       // get dict-encoded string ids from the render query runner
-      std::vector<DomainType>& coercedVec = _coercedDomainData->getVectorDataRef();
-      auto stringIds = render_query_runner->getStringIds(
-          colName, vec, queryDataLayoutPtr.get(), sqlDataTable->getResultRows(), true);
-      CHECK(vec.size() == stringIds.size() && vec.size() == coercedVec.size());
-      for (size_t i = 0; i < stringIds.size(); ++i) {
-        coercedVec[i] = static_cast<DomainType>(stringIds[i]);
+      std::vector<DomainType>& coerced_vec = coerced_domain_data_->getVectorDataRef();
+      auto string_ids = render_query_runner->getStringIds(
+          col_name, vec, query_data_layout.get(), sql_data_table->getResultRows(), true);
+      CHECK(vec.size() == string_ids.size() && vec.size() == coerced_vec.size());
+      for (size_t i = 0; i < string_ids.size(); ++i) {
+        coerced_vec[i] = static_cast<DomainType>(string_ids[i]);
       }
     }
 
-    if (pctAccumData) {
-      CHECK(pctAccumData->getType() == QueryDataType::STRING);
-      const auto newType = TypeToQueryDataTypeSelector<DomainType>::getQueryDataType();
-      auto stringIds = render_query_runner->getStringIds(colName,
-                                                         {pctAccumData->getStringVal()},
-                                                         queryDataLayoutPtr.get(),
-                                                         sqlDataTable->getResultRows());
-      pctAccumData->set(newType, static_cast<DomainType>(stringIds[0]));
+    if (pct_accum_data) {
+      CHECK(pct_accum_data->getType() == QueryDataType::STRING);
+      const auto new_type = TypeToQueryDataTypeSelector<DomainType>::getQueryDataType();
+      auto string_ids =
+          render_query_runner->getStringIds(col_name,
+                                            {pct_accum_data->getStringVal()},
+                                            query_data_layout.get(),
+                                            sql_data_table->getResultRows());
+      pct_accum_data->set(new_type, static_cast<DomainType>(string_ids[0]));
     }
   }
 
-  void _sort(bool domainUpdated, bool rangeUpdated) {
-    _verifyScalePointer();
+  void sort(bool domain_updated, bool range_updated) {
+    verifyScalePointer();
 
-    bool hasDomain = (domainUpdated && _coercedDomainData != nullptr);
-    bool hasRange = (rangeUpdated && _coercedRangeData != nullptr);
+    bool has_domain = (domain_updated && coerced_domain_data_ != nullptr);
+    bool has_range = (range_updated && coerced_range_data_ != nullptr);
 
     // force a copy of both the domain and range to sort
-    _updateDomainRange(!hasDomain, !hasRange, false, true);
+    updateDomainRange(!has_domain, !has_range, false, true);
 
     // TODO(croot): somehow do a sort in place? Not sure how to do this without
     // creating an iterator class on the ScaleRef objects (which might be nice
@@ -538,13 +522,13 @@ class ScaleRef : public BaseScaleRef {
     // be equal. You can have more domains than ranges and vice-versa. So we need
     // to sort by the smaller of the two and leave the hanging items alone.
 
-    std::vector<DomainType>& domainVec = _coercedDomainData->getVectorDataRef();
-    std::vector<RangeType>& rangeVec = _coercedRangeData->getVectorDataRef();
+    auto& domain_vec = coerced_domain_data_->getVectorDataRef();
+    auto& range_vec = coerced_range_data_->getVectorDataRef();
 
-    int numDomains = domainVec.size();
-    int numRanges = rangeVec.size();
+    int num_domains = domain_vec.size();
+    int num_ranges = range_vec.size();
 
-    if (numRanges < numDomains) {
+    if (num_ranges < num_domains) {
       // NOTE: this is a bug as the range colors don't follow along with the domains.
       // The problem is this - _sort() is currently only called when the domain of a
       // scale is driven by a string-encoded dict column, which requires a sort since
@@ -562,29 +546,27 @@ class ScaleRef : public BaseScaleRef {
       // solves this problem so that it works appropriately.
       // We're keeping the _sort function around for possible future use
       // but it is as of now unused.
-      std::sort(domainVec.begin(), domainVec.end());
+      std::sort(domain_vec.begin(), domain_vec.end());
     } else {
-      std::vector<std::pair<DomainType, RangeType>> sortVec(numDomains);
-      for (int i = 0; i < numDomains; ++i) {
-        sortVec[i] = std::make_pair(domainVec[i], rangeVec[i]);
+      std::vector<std::pair<DomainType, RangeType>> sort_vec(num_domains);
+      for (int i = 0; i < num_domains; ++i) {
+        sort_vec[i] = std::make_pair(domain_vec[i], range_vec[i]);
       }
 
       std::sort(
-          sortVec.begin(),
-          sortVec.end(),
+          sort_vec.begin(),
+          sort_vec.end(),
           [](const std::pair<DomainType, RangeType>& a,
              const std::pair<DomainType, RangeType>& b) { return a.first < b.first; });
 
-      for (int i = 0; i < numDomains; ++i) {
-        domainVec[i] = sortVec[i].first;
-        rangeVec[i] = sortVec[i].second;
+      for (int i = 0; i < num_domains; ++i) {
+        domain_vec[i] = sort_vec[i].first;
+        range_vec[i] = sort_vec[i].second;
       }
     }
 
-    _sorted = true;
+    sorted_ = true;
   }
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_SCALES_SCALEREF_H_

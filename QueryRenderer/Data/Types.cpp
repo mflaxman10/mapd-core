@@ -4,12 +4,12 @@
 
 namespace QueryRenderer {
 
-using gfx::BufferAttrType;
-using gfx::ColorHCL;
-using gfx::ColorHSL;
-using gfx::ColorLAB;
-using gfx::ColorRGBA;
-using gfx::ColorUnion;
+using ::gfx::BufferAttrType;
+using ::gfx::ColorHCL;
+using ::gfx::ColorHSL;
+using ::gfx::ColorLAB;
+using ::gfx::ColorRGBA;
+using ::gfx::ColorUnion;
 
 std::string to_string(QueryDataType data_type) {
   switch (data_type) {

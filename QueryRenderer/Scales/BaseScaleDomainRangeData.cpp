@@ -1,83 +1,80 @@
-#include "BaseScaleDomainRangeData.h"
-#include "BaseScale.h"
+#include "QueryRenderer/Scales/BaseScaleDomainRangeData.h"
 
-#include "../Data/QuerySourceDataTable.h"
-#include "../Utils/StringUtils.h"
+#include "QueryRenderer/Data/QuerySourceDataTable.h"
+#include "QueryRenderer/Scales/BaseScale.h"
+#include "QueryRenderer/Utils/StringUtils.h"
 
 namespace QueryRenderer {
 
 std::string BaseScaleDomainRangeData::validateArrayColsFromDataRef(
-    const std::vector<std::string>& columnNames,
-    const QuerySourceDataTable* sourcedDataPtr) {
-  std::vector<std::string> arraycols;
-  for (const auto& columnName : columnNames) {
-    if (sourcedDataPtr->isVectorAttribute(columnName)) {
-      arraycols.push_back(columnName);
+    const std::vector<std::string>& column_names,
+    const QuerySourceDataTable* source_data) {
+  std::vector<std::string> array_cols;
+  for (const auto& column_name : column_names) {
+    if (source_data->isVectorAttribute(column_name)) {
+      array_cols.push_back(column_name);
     }
   }
-  const auto arraycnt = arraycols.size();
-  if (arraycnt > 1 || (arraycnt == 1 && columnNames.size() != 1)) {
+  const auto array_cnt = array_cols.size();
+  if (array_cnt > 1 || (array_cnt == 1 && column_names.size() != 1)) {
     throw std::runtime_error(
-        (arraycnt == 1
-             ? "Data column " + arraycols[0] + " is an array column, but there are " +
-                   std::to_string(columnNames.size()) +
+        (array_cnt == 1
+             ? "Data column " + array_cols[0] + " is an array column, but there are " +
+                   std::to_string(column_names.size()) +
                    " columns attempted to be retrieved from the " +
-                   sourcedDataPtr->getName() + " data table."
-             : to_string(arraycols) + " are all array columns.") +
+                   source_data->getName() + " data table."
+             : to_string(array_cols) + " are all array columns.") +
         " When an array column is being referenced, it must be the only column.");
   }
 
-  return (arraycnt ? arraycols[0] : "");
+  return (array_cnt ? array_cols[0] : "");
 }
 
-void BaseScaleDomainRangeData::_subscribeToDataEvent(
-    const QueryDataTableShPtr& dataRefPtr) {
+void BaseScaleDomainRangeData::subscribeToDataEvent(const QueryDataTableShPtr& data_ref) {
   // setup callbacks for data updates
-  CHECK(_prntScale);
-  CHECK_EQ(_dataRefSubscriptionId, RefCallbackId(0));
-  auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataRefPtr);
-  CHECK(dataJSONPtr);
-  auto cb = std::bind(&BaseScaleDomainRangeData::_dataRefUpdateCB,
-                      this,
-                      std::placeholders::_1,
-                      std::placeholders::_2);
-  _dataRefSubscriptionId = _ctx.subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, cb);
-  _dataRefPtr = dataRefPtr;
+  CHECK(prnt_scale_);
+  CHECK_EQ(data_ref_subscription_id_, RefCallbackId(0));
+  auto data_json = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_ref);
+  CHECK(data_json);
+  auto cb = [this](RefEventType ref_event_type, const RefObjShPtr& ref_obj) {
+    dataRefUpdateCB(ref_event_type, ref_obj);
+  };
+  data_ref_subscription_id_ = ctx_.subscribeToRefEvent(RefEventType::ALL, data_json, cb);
+  data_ref_ = data_ref;
 }
 
-void BaseScaleDomainRangeData::_unsubscribeFromDataEvent() {
-  if (_dataRefPtr && _dataRefSubscriptionId) {
-    CHECK(_prntScale);
-    auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataRefPtr);
-    CHECK(dataJSONPtr);
-    _ctx.unsubscribeFromRefEvent(RefEventType::ALL, dataJSONPtr, _dataRefSubscriptionId);
-    _dataRefSubscriptionId = 0;
+void BaseScaleDomainRangeData::unsubscribeFromDataEvent() {
+  if (data_ref_ && data_ref_subscription_id_) {
+    CHECK(prnt_scale_);
+    auto data_json = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_ref_);
+    CHECK(data_json);
+    ctx_.unsubscribeFromRefEvent(RefEventType::ALL, data_json, data_ref_subscription_id_);
+    data_ref_subscription_id_ = 0;
   }
 }
 
-void BaseScaleDomainRangeData::_dataRefUpdateCB(RefEventType refEventType,
-                                                const RefObjShPtr& refObjPtr) {
-  CHECK(_prntScale);
-  auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTable>(refObjPtr);
-  CHECK(dataPtr);
+void BaseScaleDomainRangeData::dataRefUpdateCB(RefEventType ref_event_type,
+                                               const RefObjShPtr& ref_obj) {
+  CHECK(prnt_scale_);
+  auto data = std::dynamic_pointer_cast<BaseQueryDataTable>(ref_obj);
+  CHECK(data);
 
-  switch (refEventType) {
+  switch (ref_event_type) {
     case RefEventType::UPDATE:
-      CHECK(dataPtr == _dataRefPtr);
+      CHECK(data == data_ref_);
     // pass thru to the REPLACE code
     case RefEventType::REPLACE: {
-      if (_justUpdated) {
+      if (just_updated_) {
         return;
       }
-      const auto dataobj_loc = _ctx.getJSONObj(_jsonPath);
-      CHECK(dataobj_loc.isValid())
-          << RapidJSONUtils::getPointerPath(dataobj_loc.getPathRef());
-      bool sizeChanged, valsChanged;
-      std::tie(sizeChanged, valsChanged) =
-          _updateDataFromDataRef(_prntScale->getType(), dataobj_loc, dataPtr);
+      const auto data_obj_loc = ctx_.getJSONObj(json_path_);
+      CHECK(data_obj_loc.isValid())
+          << RapidJSONUtils::getPointerPath(data_obj_loc.getPathRef());
+      auto const [size_changed, vals_changed] =
+          updateDataFromDataRef(prnt_scale_->getType(), data_obj_loc, data);
       ScaleDRChangedFlags changed_flags(ScaleDRChangedFlags::kNone);
 
-      if (sizeChanged) {
+      if (size_changed) {
         if (isDomain()) {
           changed_flags |= ScaleDRChangedFlags::kDomainSize;
         } else {
@@ -85,7 +82,7 @@ void BaseScaleDomainRangeData::_dataRefUpdateCB(RefEventType refEventType,
         }
       }
 
-      if (valsChanged) {
+      if (vals_changed) {
         if (isDomain()) {
           changed_flags |= ScaleDRChangedFlags::kDomainVals;
         } else {
@@ -93,18 +90,18 @@ void BaseScaleDomainRangeData::_dataRefUpdateCB(RefEventType refEventType,
         }
 
         if (changed_flags != ScaleDRChangedFlags::kNone) {
-          _prntScale->_setDRChangedFlags(static_cast<ScaleDRChangedFlags>(changed_flags));
+          prnt_scale_->setDRChangedFlags(static_cast<ScaleDRChangedFlags>(changed_flags));
         }
 
         // NOTE: not doing a vals changed validation here as that is currently being done
         // in the above _updateDataFromDataRef() call
       }
-      _ctx.fireRefEvent(RefEventType::UPDATE, _prntScale);
+      ctx_.fireRefEvent(RefEventType::UPDATE, prnt_scale_);
       break;
     }
     case RefEventType::REMOVE:
       THROW_RUNTIME_EX(
-          std::string(*this) + ": Error, data table " + refObjPtr->getName() +
+          std::string(*this) + ": Error, data table " + ref_obj->getName() +
           " has been removed but is still being referenced by this scale domain/range.")
       break;
     case RefEventType::ALL:
@@ -117,20 +114,20 @@ void BaseScaleDomainRangeData::_dataRefUpdateCB(RefEventType refEventType,
 // Parsing and updates
 //
 JSONLocation BaseScaleDomainRangeData::getJSONLocation() {
-  return JSONLocation(_ctx.getRenderSession(), nullptr, _jsonPath);
+  return JSONLocation(ctx_.getRenderSession(), nullptr, json_path_);
 }
 
-void BaseScaleDomainRangeData::updateJSONPath(const rapidjson::Pointer& objPath,
+void BaseScaleDomainRangeData::updateJSONPath(const rapidjson::Pointer& obj_path,
                                               const bool updating) {
-  // _jsonPath should only be updated via this function
-  _jsonPath = objPath.Append(_name.c_str(), _name.length());
-  _justUpdated = updating;
+  // json_path_ should only be updated via this function
+  json_path_ = obj_path.Append(name_.c_str(), name_.length());
+  just_updated_ = updating;
 }
 void BaseScaleDomainRangeData::postJSONUpdate() {
-  _justUpdated = false;
+  just_updated_ = false;
 }
 void BaseScaleDomainRangeData::markForDeletion() {
-  _unsubscribeFromDataEvent();
+  unsubscribeFromDataEvent();
 }
 
 }  // namespace QueryRenderer

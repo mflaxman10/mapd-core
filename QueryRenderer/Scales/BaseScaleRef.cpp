@@ -1,103 +1,104 @@
-#include "BaseScaleRef.h"
-#include "../Marks/RenderProperty.h"
-#include "BaseScale.h"
+#include "QueryRenderer/Scales/BaseScaleRef.h"
+
+#include "QueryRenderer/Marks/RenderProperty.h"
+#include "QueryRenderer/Scales/BaseScale.h"
 
 namespace QueryRenderer {
 
-using ::GfxDriver::ColorHCL;
-using ::GfxDriver::ColorHSL;
-using ::GfxDriver::ColorLAB;
-using ::GfxDriver::ColorRGBA;
+using ::gfx::ColorHCL;
+using ::gfx::ColorHSL;
+using ::gfx::ColorLAB;
+using ::gfx::ColorRGBA;
 
 BaseScaleRef::BaseScaleRef(QueryRendererContext& ctx,
-                           const ScaleShPtr& scalePtr,
-                           BaseRenderProperty* rndrProp)
-    : _ctx(ctx), _scalePtr(scalePtr), _rndrPropPtr(rndrProp) {}
+                           const ScaleShPtr& scale,
+                           BaseRenderProperty* rndr_prop)
+    : ctx_(ctx), scale_(scale), rndr_prop_(rndr_prop) {}
 
 std::string BaseScaleRef::getName() const {
-  _verifyScalePointer();
-  return _scalePtr->getName();
+  verifyScalePointer();
+  return scale_->getName();
 }
 
 const std::string& BaseScaleRef::getNameRef() {
-  _verifyScalePointer();
-  return _scalePtr->getNameRef();
+  verifyScalePointer();
+  return scale_->getNameRef();
 }
 
-const ::GfxDriver::TypeGLSLShPtr& BaseScaleRef::getDomainTypeGLSL() {
-  _verifyScalePointer();
-  return _scalePtr->getDomainTypeGLSL(false);
+const gfx::TypeGLSLShPtr& BaseScaleRef::getDomainTypeGLSL() {
+  verifyScalePointer();
+  return scale_->getDomainTypeGLSL(false);
 }
 
-const ::GfxDriver::TypeGLSLShPtr& BaseScaleRef::getRangeTypeGLSL() {
-  _verifyScalePointer();
-  return _scalePtr->getRangeTypeGLSL(false);
+const gfx::TypeGLSLShPtr& BaseScaleRef::getRangeTypeGLSL() {
+  verifyScalePointer();
+  return scale_->getRangeTypeGLSL(false);
 }
 
-std::string BaseScaleRef::getDomainGLSLTypeName(const std::string& extraSuffix) {
-  _verifyScalePointer();
-  return _scalePtr->getDomainGLSLTypeName(extraSuffix);
+std::string BaseScaleRef::getDomainGLSLTypeName(const std::string& extra_suffix) {
+  verifyScalePointer();
+  return scale_->getDomainGLSLTypeName(extra_suffix);
 }
 
-std::string BaseScaleRef::getRangeGLSLTypeName(const std::string& extraSuffix) {
-  _verifyScalePointer();
-  return _scalePtr->getRangeGLSLTypeName(extraSuffix);
+std::string BaseScaleRef::getRangeGLSLTypeName(const std::string& extra_suffix) {
+  verifyScalePointer();
+  return scale_->getRangeGLSLTypeName(extra_suffix);
 }
 
-std::string BaseScaleRef::getScaleGLSLFuncName(const std::string& extraSuffix) {
-  _verifyScalePointer();
-  return _scalePtr->getScaleGLSLFuncName(extraSuffix, true);
+std::string BaseScaleRef::getScaleGLSLFuncName(const std::string& extra_suffix) {
+  verifyScalePointer();
+  return scale_->getScaleGLSLFuncName(extra_suffix, true);
 }
 
-void BaseScaleRef::buildSubroutineBindings(::GfxDriver::ShaderManager::Builder& builder,
-                                           const std::string& extraSuffix) {
-  _scalePtr->buildSubroutineBindings(builder, extraSuffix, false);
-  auto accum_render = _scalePtr->getAccumRender();
+void BaseScaleRef::buildSubroutineBindings(gfx::ShaderManager::Builder& builder,
+                                           const std::string& extra_suffix) {
+  scale_->buildSubroutineBindings(builder, extra_suffix, false);
+  auto accum_render = scale_->getAccumRender();
   if (accum_render) {
     accum_render->bindScaleSubroutines(builder);
   }
 }
 
 const AnyDataType* BaseScaleRef::getPctCatValPtr() const {
-  return _pctCatValPtr.get();
+  return pct_cat_val_.get();
 }
 
 const AnyDataType* BaseScaleRef::getPctMarginValPtr() const {
-  return _pctMarginValPtr.get();
+  return pct_margin_val_.get();
 }
 
-void BaseScaleRef::_verifyScalePointer() const {
+void BaseScaleRef::verifyScalePointer() const {
   RUNTIME_EX_ASSERT(
-      _scalePtr != nullptr,
+      scale_ != nullptr,
       std::string(*this) + ": The scale reference object is uninitialized.");
 }
 
-const QueryDataTableShPtr& BaseScaleRef::_getDataTablePtr() {
-  return _rndrPropPtr->getDataTablePtr();
+const QueryDataTableShPtr& BaseScaleRef::getDataTablePtr() {
+  return rndr_prop_->getDataTablePtr();
 }
 
-std::string BaseScaleRef::_getDataColumnName() {
-  return _rndrPropPtr->getDataColumnName();
+std::string BaseScaleRef::getDataColumnName() {
+  return rndr_prop_->getDataColumnName();
 }
 
-std::string BaseScaleRef::_getRndrPropName() {
-  return _rndrPropPtr->getName();
+std::string BaseScaleRef::getRenderPropertyName() {
+  return rndr_prop_->getName();
 }
 
 // FIXME(scb): What if 2 ScaleRefs have different domain overrides?
 // Scales should pull the override from the ScaleRef similar to coerced
 // types. This should allow making the ScalePtr const (which it needs to
 // be if we want to allow multiple refs to the same scale to always work)
-void BaseScaleRef::_initScalePtr(const ScaleDomainRangeDataShPtr& domainDataPtr,
-                                 const ScaleDomainRangeDataShPtr& rangeDataPtr) {
+void BaseScaleRef::initScalePtr(const ScaleDomainRangeDataShPtr& domainDataPtr,
+                                const ScaleDomainRangeDataShPtr& rangeDataPtr) {
   // doing this here because we only need to initialize
   // the gpu resources for a scale when it is being used
   // by a mark and it is guaranteed to be used by a mark
   // when a scale ref is created/updated, so we can
   // initialize the gpu resources here.
-  auto accumulates = _scalePtr->hasAccumulator();
+  auto accumulates = scale_->hasAccumulator();
   if (accumulates) {
-    auto scaleDomainDataPtr = _scalePtr->getDomainData(true);
+    auto scaleDomainDataPtr = scale_->getDomainData(true);
     CHECK(scaleDomainDataPtr);
     if (scaleDomainDataPtr->getType() == QueryDataType::STRING) {
       // we've got a scale that is accumulating, but it has
@@ -119,76 +120,75 @@ void BaseScaleRef::_initScalePtr(const ScaleDomainRangeDataShPtr& domainDataPtr,
       // conversion can take place on the parent scale and
       // therefore this wouldn't be needed.
 
-      auto dataTable =
-          std::dynamic_pointer_cast<BaseQueryDataTableSQL>(_getDataTablePtr());
-      CHECK(dataTable);
+      auto data_table =
+          std::dynamic_pointer_cast<BaseQueryDataTableSQL>(getDataTablePtr());
+      CHECK(data_table);
 
-      bool hasOverride = _scalePtr->_hasDomainOverride();
-      RUNTIME_EX_ASSERT(!hasOverride || _scalePtr->_getDomainOverrideTableName() ==
-                                            dataTable->getPrimaryTableName(),
+      bool has_override = scale_->hasDomainOverride();
+      RUNTIME_EX_ASSERT(!has_override || scale_->getDomainOverrideTableName() ==
+                                             data_table->getPrimaryTableName(),
                         std::string(*this) +
                             "Error trying to initialize a scale reference object. The "
                             "accumulator scale \"" +
-                            _scalePtr->getName() +
+                            scale_->getName() +
                             "\" is being referenced, but its domain has "
                             "dictionary-encoded strings and it's already "
                             "tied to table: " +
-                            _scalePtr->_getDomainOverrideTableName() +
+                            scale_->getDomainOverrideTableName() +
                             " whereas this reference is tied to table: " +
-                            dataTable->getPrimaryTableName() +
+                            data_table->getPrimaryTableName() +
                             ". Any references to accumulation scales that have a "
                             "dictionary-encoded string domain "
                             "must use the same data table.");
 
-      if (!hasOverride) {
-        _scalePtr->_setDomainOverride(domainDataPtr, dataTable);
+      if (!has_override) {
+        scale_->setDomainOverride(domainDataPtr, data_table);
       }
 
-      _scalePtr->_setRangeOverride(rangeDataPtr);
+      scale_->setRangeOverride(rangeDataPtr);
     }
   }
 
-  if (_scalePtr->getAccumRender()) {
-    _scalePtr->getAccumRender()->initGpuResources(_ctx, true);
+  if (scale_->getAccumRender()) {
+    scale_->getAccumRender()->initGpuResources(ctx_, true);
   }
 
   if (accumulates) {
-    _rndrPropPtr->_setAccumulatorFromScale(_scalePtr);
+    rndr_prop_->_setAccumulatorFromScale(scale_);
   } else {
-    _rndrPropPtr->_clearAccumulatorFromScale(_scalePtr);
+    rndr_prop_->_clearAccumulatorFromScale(scale_);
   }
 }
 
-void BaseScaleRef::_deleteScalePtr() {
-  _rndrPropPtr->_clearScalePtrForReplacement(_scalePtr);
-  _scalePtr = nullptr;
+void BaseScaleRef::deleteScalePtr() {
+  rndr_prop_->_clearScalePtrForReplacement(scale_);
+  scale_ = nullptr;
 }
 
-std::string BaseScaleRef::_printInfo() const {
-  std::string rtn = std::string(_ctx.getRenderSession());
-  if (_scalePtr) {
-    rtn += ", scale reference: " + std::string(*_scalePtr);
+std::string BaseScaleRef::printInfo() const {
+  std::string rtn = std::string(ctx_.getRenderSession());
+  if (scale_) {
+    rtn += ", scale reference: " + std::string(*scale_);
   }
-  if (_rndrPropPtr) {
-    rtn += ", render property: " + std::string(*_rndrPropPtr);
+  if (rndr_prop_) {
+    rtn += ", render property: " + std::string(*rndr_prop_);
   }
 
   return rtn;
 }
 
 AccumulatorType BaseScaleRef::getAccumulatorType() const {
-  _verifyScalePointer();
-  return _scalePtr->getAccumulatorType();
+  verifyScalePointer();
+  return scale_->getAccumulatorType();
 }
 
 bool BaseScaleRef::hasAccumulator() const {
-  _verifyScalePointer();
-  return _scalePtr->hasAccumulator();
+  verifyScalePointer();
+  return scale_->hasAccumulator();
 }
 
 const std::unordered_set<QueryDataTableShPtr> BaseScaleRef::getDataRefs() const {
-  return (_scalePtr ? _scalePtr->getDataRefs()
-                    : std::unordered_set<QueryDataTableShPtr>());
+  return (scale_ ? scale_->getDataRefs() : std::unordered_set<QueryDataTableShPtr>());
 }
 
 }  // namespace QueryRenderer

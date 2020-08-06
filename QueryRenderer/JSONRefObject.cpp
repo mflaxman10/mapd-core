@@ -1,4 +1,4 @@
-#include "JSONRefObject.h"
+#include "QueryRenderer/JSONRefObject.h"
 
 namespace QueryRenderer {
 
@@ -10,14 +10,14 @@ rapidjson::Value JSONRefObject::toJSON(
     allocator = &d->GetAllocator();
   }
   rapidjson::Value obj(rapidjson::kObjectType);
-  rapidjson::Value namev(_name.c_str(), _name.length(), *allocator);
+  rapidjson::Value namev(name_.c_str(), name_.length(), *allocator);
   obj.AddMember("name", namev, *allocator);
-  _toJSONInternal(obj, *allocator);
+  toJSONInternal(obj, *allocator);
   return obj;
 }
 
-std::string to_string(const RefType refType) {
-  switch (refType) {
+std::string to_string(const RefType ref_type) {
+  switch (ref_type) {
     case RefType::DATA:
       return "DATA";
     case RefType::SCALE:
@@ -29,8 +29,8 @@ std::string to_string(const RefType refType) {
   return "";
 }
 
-std::string to_string(const RefEventType refEventType) {
-  switch (refEventType) {
+std::string to_string(const RefEventType ref_event_type) {
+  switch (ref_event_type) {
     case RefEventType::UPDATE:
       return "UPDATE";
     case RefEventType::REMOVE:
@@ -46,13 +46,13 @@ std::string to_string(const RefEventType refEventType) {
 
 }  // namespace QueryRenderer
 
-std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefType refType) {
-  os << QueryRenderer::to_string(refType);
+std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefType ref_type) {
+  os << QueryRenderer::to_string(ref_type);
   return os;
 }
 
 std::ostream& operator<<(std::ostream& os,
-                         const QueryRenderer::RefEventType refEventType) {
-  os << QueryRenderer::to_string(refEventType);
+                         const QueryRenderer::RefEventType ref_event_type) {
+  os << QueryRenderer::to_string(ref_event_type);
   return os;
 }

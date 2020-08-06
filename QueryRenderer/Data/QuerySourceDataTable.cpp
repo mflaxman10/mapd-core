@@ -6,10 +6,10 @@
 
 namespace QueryRenderer {
 
-using gfx::BufferAttrType;
-using gfx::BufferLayoutShPtr;
-using gfx::InterleavedBufferLayout;
-using gfx::InterleavedBufferLayoutShPtr;
+using ::gfx::BufferAttrType;
+using ::gfx::BufferLayoutShPtr;
+using ::gfx::InterleavedBufferLayout;
+using ::gfx::InterleavedBufferLayoutShPtr;
 
 QuerySourceDataTable::QuerySourceDataTable(QueryRendererContext& ctx,
                                            const std::string& name,
@@ -118,13 +118,13 @@ void QuerySourceDataTable::updateFromJSONObjInternal(const JSONLocation& json_lo
   RUNTIME_EX_ASSERT(source_loc.isValid() && source_loc.isString(),
                     RapidJSONUtils::createJsonParseError(
                         source_loc.isValid() ? source_loc : json_loc,
-                        "Source data object \"" + _name + "\" must contain an \"" +
+                        "Source data object \"" + name_ + "\" must contain an \"" +
                             std::string(JSONSchema_v1::Data::kSourceProp) +
                             "\" property and it must be a string"));
 
   auto source_name = std::string(source_loc.getString());
-  if (!_ctx.isJSONCacheUpToDate(json_source_path_, source_loc)) {
-    data_ = _ctx.getDataTable(source_name);
+  if (!ctx_.isJSONCacheUpToDate(json_source_path_, source_loc)) {
+    data_ = ctx_.getDataTable(source_name);
 
     RUNTIME_EX_ASSERT(
         data_,
@@ -142,15 +142,15 @@ void QuerySourceDataTable::updateFromJSONObjInternal(const JSONLocation& json_lo
   RUNTIME_EX_ASSERT(xform_loc.isValid() && xform_loc.isArray(),
                     RapidJSONUtils::createJsonParseError(
                         xform_loc.isValid() ? xform_loc : json_loc,
-                        "Source data object \"" + _name + "\" must contain a \"" +
+                        "Source data object \"" + name_ + "\" must contain a \"" +
                             std::string(JSONSchema_v1::Data::kTransformProp) +
                             "\" property and it must be an array."));
 
-  if (_ctx.isAggregatorRender()) {
+  if (ctx_.isAggregatorRender()) {
     // Be sure to clear out the cached distributed agg xform data on a data change
-    _ctx.clearAggDataForEvaluator(_name);
+    ctx_.clearAggDataForEvaluator(name_);
   }
-  xform_ = createTransform(_ctx, data_, xform_loc);
+  xform_ = createTransform(ctx_, data_, xform_loc);
 }
 
 bool QuerySourceDataTable::initGpuResources(const GlobalRenderContext& global_ctx) {
@@ -162,7 +162,7 @@ template <>
 std::vector<std::string> QuerySourceDataTable::getTypedVectorData<std::string>(
     const std::string& attr) const {
   CHECK(xform_);
-  InteropBufferMgr mapped_buffers(_ctx.getCudaMgr(), _ctx.getGlobalContext());
+  InteropBufferMgr mapped_buffers(ctx_.getCudaMgr(), ctx_.getGlobalContext());
 
   RUNTIME_EX_ASSERT(xform_->hasOutput(attr),
                     createJSONRefError("Cannot evaluate operator for \"" + attr +
@@ -176,11 +176,11 @@ std::vector<std::string> QuerySourceDataTable::getTypedVectorData<std::string>(
                          "\". The output is not an array. Only array outputs are "
                          "currently supported for evaluating to string."));
 
-  auto eval_result = op->evaluateVector<std::string>(_name, &mapped_buffers);
+  auto eval_result = op->evaluateVector<std::string>(name_, &mapped_buffers);
   LOG_IF(INFO, !eval_result.eval_finished)
       << "Distributed transform evaluation for output \"" << attr
       << "\" will be continued on the "
-      << (_ctx.isAggregatorRender() ? "leaves" : "aggregator") << ".";
+      << (ctx_.isAggregatorRender() ? "leaves" : "aggregator") << ".";
   return eval_result.vector;
 }
 

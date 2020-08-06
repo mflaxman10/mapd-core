@@ -1,5 +1,7 @@
-#include "Scale.h"
-#include "Utils.h"
+#include "QueryRenderer/Scales/ScaleFactory.h"
+
+#include "QueryRenderer/Scales/Scale.h"
+#include "QueryRenderer/Scales/Utils.h"
 
 // Scale type instantiation
 #define ENABLE_ORDINAL 1
@@ -18,51 +20,52 @@
 #define ENABLE_SINGLE_TYPE 0
 
 #if ENABLE_ORDINAL
-#include "OrdinalScale.h"
+#include "QueryRenderer/Scales/OrdinalScale.h"
 #endif
 #if ENABLE_QUANTITATIVE
-#include "QuantitativeScale.h"
+#include "QueryRenderer/Scales/QuantitativeScale.h"
 #endif
 #if ENABLE_QUANTIZE
-#include "QuantizeScale.h"
+#include "QueryRenderer/Scales/QuantizeScale.h"
 #endif
 #if ENABLE_THRESHOLD
-#include "ThresholdScale.h"
+#include "QueryRenderer/Scales/ThresholdScale.h"
 #endif
 
-#include <GfxDriver/Colors/ColorHCL.h>
-#include <GfxDriver/Colors/ColorHSL.h>
-#include <GfxDriver/Colors/ColorLAB.h>
-#include <GfxDriver/Colors/ColorRGBA.h>
+#include "GfxDriver/Colors/ColorHCL.h"
+#include "GfxDriver/Colors/ColorHSL.h"
+#include "GfxDriver/Colors/ColorLAB.h"
+#include "GfxDriver/Colors/ColorRGBA.h"
+
 #include <boost/any.hpp>
 #include <type_traits>
 
 namespace QueryRenderer {
 
-using ::GfxDriver::ColorHCL;
-using ::GfxDriver::ColorHSL;
-using ::GfxDriver::ColorLAB;
-using ::GfxDriver::ColorRGBA;
+using ::gfx::ColorHCL;
+using ::gfx::ColorHSL;
+using ::gfx::ColorLAB;
+using ::gfx::ColorRGBA;
 
 namespace {
 template <typename DomainType, typename RangeType>
 ScaleShPtr createScalePtr(
     const JSONLocation& json_loc,
     QueryRendererContext& ctx,
-    const QueryDataType domainType,
-    const QueryDataType rangeType,
-    const std::string& scaleName,
-    const ScaleType scaleType,
-    const ScaleInterpType interpType = ScaleInterpType::kUndefined) {
+    const QueryDataType domain_type,
+    const QueryDataType range_type,
+    const std::string& scale_name,
+    const ScaleType scale_type,
+    const ScaleInterpType interp_type = ScaleInterpType::kUndefined) {
   ScaleShPtr base_scale_ptr =
-      std::make_shared<BaseScale>(json_loc, ctx, scaleName, scaleType);
+      std::make_shared<BaseScale>(json_loc, ctx, scale_name, scale_type);
   CHECK(base_scale_ptr);
   std::unique_ptr<ScaleImplBase> scale_impl_ptr;
-  switch (scaleType) {
+  switch (scale_type) {
 #if ENABLE_QUANTITATIVE
     case ScaleType::kLinear:
       scale_impl_ptr = std::make_unique<QuantitativeScale<DomainType, RangeType>>(
-          json_loc, ctx, *base_scale_ptr.get(), domainType, rangeType, interpType);
+          json_loc, ctx, *base_scale_ptr.get(), domain_type, range_type, interp_type);
       break;
 
     // log, pow, and sqrt only supported for double domain types
@@ -72,10 +75,10 @@ ScaleShPtr createScalePtr(
     case ScaleType::kPow:
     case ScaleType::kSqrt: {
       // TODO(croot): support float?
-      bool isValid = std::is_same<DomainType, double>::value;
-      CHECK(isValid);
+      bool is_valid = std::is_same_v<DomainType, double>;
+      CHECK(is_valid);
       scale_impl_ptr = std::make_unique<QuantitativeScale<double, RangeType>>(
-          json_loc, ctx, *base_scale_ptr.get(), domainType, rangeType, interpType);
+          json_loc, ctx, *base_scale_ptr.get(), domain_type, range_type, interp_type);
     }
 #endif
     break;
@@ -83,27 +86,27 @@ ScaleShPtr createScalePtr(
     case ScaleType::kOrdinal:
 #if ENABLE_ORDINAL
       scale_impl_ptr = std::make_unique<OrdinalScale<DomainType, RangeType>>(
-          json_loc, ctx, *base_scale_ptr.get(), domainType, rangeType);
+          json_loc, ctx, *base_scale_ptr.get(), domain_type, range_type);
 #endif
       break;
 
     case ScaleType::kQuantize:
 #if ENABLE_QUANTIZE
       scale_impl_ptr = std::make_unique<QuantizeScale<DomainType, RangeType>>(
-          json_loc, ctx, *base_scale_ptr.get(), domainType, rangeType);
+          json_loc, ctx, *base_scale_ptr.get(), domain_type, range_type);
 #endif
       break;
 
     case ScaleType::kThreshold:
 #if ENABLE_THRESHOLD
       scale_impl_ptr = std::make_unique<ThresholdScale<DomainType, RangeType>>(
-          json_loc, ctx, *base_scale_ptr.get(), domainType, rangeType);
+          json_loc, ctx, *base_scale_ptr.get(), domain_type, range_type);
 #endif
       break;
 
     default:
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-          json_loc, "Scale type " + to_string(scaleType) + " is unsupported."));
+          json_loc, "Scale type " + to_string(scale_type) + " is unsupported."));
   }
 
   CHECK(scale_impl_ptr);
@@ -111,11 +114,11 @@ ScaleShPtr createScalePtr(
 
   ScaleDomainRangeDataUqPtr domain_data_ptr =
       std::make_unique<ScaleDomainRangeData<DomainType>>(
-          ctx, true, "domain", domainType, false);
+          ctx, true, "domain", domain_type, false);
   CHECK(domain_data_ptr);
   ScaleDomainRangeDataUqPtr range_data_ptr =
       std::make_unique<ScaleDomainRangeData<RangeType>>(
-          ctx, false, "range", rangeType, true);
+          ctx, false, "range", range_type, true);
   CHECK(range_data_ptr);
 
   // TODO(scb): move ownership to scale_impl_ptr?
@@ -130,32 +133,30 @@ ScaleShPtr createScalePtr(
 template <typename DomainType>
 ScaleShPtr createRangeColorScalePtr(const JSONLocation& json_loc,
                                     QueryRendererContext& ctx,
-                                    const QueryDataType domainType,
-                                    const QueryDataType rangeType,
-                                    const std::string& scaleName,
-                                    ScaleType scaleType) {
-  CHECK(rangeType == QueryDataType::COLOR);
-  ::GfxDriver::ColorType colorType;
-  ScaleInterpType interpType;
-  std::tie(colorType, interpType) = getScaleRangeColorTypeFromJSONObj(json_loc);
+                                    const QueryDataType domain_type,
+                                    const QueryDataType range_type,
+                                    const std::string& scale_name,
+                                    ScaleType scale_type) {
+  CHECK(range_type == QueryDataType::COLOR);
+  auto const [color_type, interp_type] = getScaleRangeColorTypeFromJSONObj(json_loc);
 
-  switch (colorType) {
-    case ::GfxDriver::ColorType::RGBA:
+  switch (color_type) {
+    case gfx::ColorType::RGBA:
       return createScalePtr<DomainType, ColorRGBA>(
-          json_loc, ctx, domainType, rangeType, scaleName, scaleType, interpType);
-    case ::GfxDriver::ColorType::HSL:
+          json_loc, ctx, domain_type, range_type, scale_name, scale_type, interp_type);
+    case gfx::ColorType::HSL:
       return createScalePtr<DomainType, ColorHSL>(
-          json_loc, ctx, domainType, rangeType, scaleName, scaleType, interpType);
-    case ::GfxDriver::ColorType::LAB:
+          json_loc, ctx, domain_type, range_type, scale_name, scale_type, interp_type);
+    case gfx::ColorType::LAB:
       return createScalePtr<DomainType, ColorLAB>(
-          json_loc, ctx, domainType, rangeType, scaleName, scaleType, interpType);
-    case ::GfxDriver::ColorType::HCL:
+          json_loc, ctx, domain_type, range_type, scale_name, scale_type, interp_type);
+    case gfx::ColorType::HCL:
       return createScalePtr<DomainType, ColorHCL>(
-          json_loc, ctx, domainType, rangeType, scaleName, scaleType, interpType);
+          json_loc, ctx, domain_type, range_type, scale_name, scale_type, interp_type);
     default:
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
           json_loc,
-          "Unsupported color type: " + std::to_string(static_cast<int>(colorType)) +
+          "Unsupported color type: " + std::to_string(static_cast<int>(color_type)) +
               ". Cannot create scale with color range."));
   }
   return nullptr;
@@ -164,51 +165,51 @@ ScaleShPtr createRangeColorScalePtr(const JSONLocation& json_loc,
 template <typename DomainType>
 ScaleShPtr createRangeSymbolShapeEnumPtr(const JSONLocation& json_loc,
                                          QueryRendererContext& ctx,
-                                         const QueryDataType domainType,
-                                         const QueryDataType rangeType,
-                                         const std::string& scaleName,
-                                         ScaleType scaleType) {
-  CHECK(rangeType == QueryDataType::SYMBOL_SHAPE_ENUM);
+                                         const QueryDataType domain_type,
+                                         const QueryDataType range_type,
+                                         const std::string& scale_name,
+                                         ScaleType scale_type) {
+  CHECK(range_type == QueryDataType::SYMBOL_SHAPE_ENUM);
   RUNTIME_EX_ASSERT(
-      scaleType == ScaleType::kOrdinal || scaleType == ScaleType::kThreshold,
+      scale_type == ScaleType::kOrdinal || scale_type == ScaleType::kThreshold,
       RapidJSONUtils::createJsonParseError(json_loc,
                                            "Symbol shapes can only be used as the range "
                                            "for ordinal or threshold scales."));
   return createScalePtr<DomainType, unsigned int>(
-      json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+      json_loc, ctx, domain_type, range_type, scale_name, scale_type);
 }
 
 template <typename RangeType>
 ScaleShPtr createDomainColorScalePtr(const JSONLocation& json_loc,
                                      QueryRendererContext& ctx,
-                                     const QueryDataType domainType,
-                                     const QueryDataType rangeType,
-                                     const std::string& scaleName,
-                                     ScaleType scaleType) {
-  CHECK(domainType == QueryDataType::COLOR);
+                                     const QueryDataType domain_type,
+                                     const QueryDataType range_type,
+                                     const std::string& scale_name,
+                                     ScaleType scale_type) {
+  CHECK(domain_type == QueryDataType::COLOR);
   const auto domain_loc = json_loc.getMember(JSONSchema_v1::Scales::kDomainProp);
   CHECK(domain_loc.isValid() && domain_loc.isArray() && domain_loc.size());
 
   const auto domain_item_loc = domain_loc[0];
   CHECK(domain_loc.isString());
-  auto colorType = ::GfxDriver::getColorTypeFromColorString(domain_loc.getString());
-  switch (colorType) {
-    case ::GfxDriver::ColorType::RGBA:
+  auto color_type = gfx::getColorTypeFromColorString(domain_loc.getString());
+  switch (color_type) {
+    case gfx::ColorType::RGBA:
       return createScalePtr<ColorRGBA, RangeType>(
-          json_loc, ctx, domainType, rangeType, scaleName, scaleType);
-    case ::GfxDriver::ColorType::HSL:
+          json_loc, ctx, domain_type, range_type, scale_name, scale_type);
+    case gfx::ColorType::HSL:
       return createScalePtr<ColorHSL, RangeType>(
-          json_loc, ctx, domainType, rangeType, scaleName, scaleType);
-    case ::GfxDriver::ColorType::LAB:
+          json_loc, ctx, domain_type, range_type, scale_name, scale_type);
+    case gfx::ColorType::LAB:
       return createScalePtr<ColorLAB, RangeType>(
-          json_loc, ctx, domainType, rangeType, scaleName, scaleType);
-    case ::GfxDriver::ColorType::HCL:
+          json_loc, ctx, domain_type, range_type, scale_name, scale_type);
+    case gfx::ColorType::HCL:
       return createScalePtr<ColorHCL, RangeType>(
-          json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+          json_loc, ctx, domain_type, range_type, scale_name, scale_type);
     default:
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
           domain_item_loc,
-          "Unsupported color type: " + std::to_string(static_cast<int>(colorType)) +
+          "Unsupported color type: " + std::to_string(static_cast<int>(color_type)) +
               ". Cannot create scale with color range."));
   }
   return nullptr;
@@ -220,314 +221,315 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
                        QueryRendererContext& ctx,
                        const std::string& name,
                        ScaleType type) {
-  std::string scaleName(name);
-  if (!scaleName.length()) {
-    scaleName = getScaleNameFromJSONObj(json_loc);
+  std::string scale_name(name);
+  if (!scale_name.length()) {
+    scale_name = getScaleNameFromJSONObj(json_loc);
   }
 
-  RUNTIME_EX_ASSERT(scaleName.length() > 0,
+  RUNTIME_EX_ASSERT(scale_name.length() > 0,
                     RapidJSONUtils::createJsonParseError(
                         json_loc, "Scales must have a \"name\" property"));
 
-  ScaleType scaleType(type);
-  if (scaleType == ScaleType::kUndefined) {
-    scaleType = getScaleTypeFromJSONObj(json_loc);
+  ScaleType scale_type(type);
+  if (scale_type == ScaleType::kUndefined) {
+    scale_type = getScaleTypeFromJSONObj(json_loc);
   }
 
-  RUNTIME_EX_ASSERT(scaleType != ScaleType::kUndefined,
+  RUNTIME_EX_ASSERT(scale_type != ScaleType::kUndefined,
                     RapidJSONUtils::createJsonParseError(
-                        json_loc, "Scale type for \"" + scaleName + "\" is undefined."));
+                        json_loc, "Scale type for \"" + scale_name + "\" is undefined."));
 
-  QueryDataType domainType = getScaleDomainDataTypeFromJSONObj(json_loc, ctx, scaleType);
-  QueryDataType rangeType = getScaleRangeDataTypeFromJSONObj(json_loc, ctx, scaleType);
-
-  RUNTIME_EX_ASSERT(
-      isScaleDomainCompatible(scaleType, domainType),
-      RapidJSONUtils::createJsonParseError(json_loc,
-                                           "Domain type " + to_string(domainType) +
-                                               " is not supported for a " +
-                                               to_string(scaleType) + " scale."));
+  QueryDataType domain_type =
+      getScaleDomainDataTypeFromJSONObj(json_loc, ctx, scale_type);
+  QueryDataType range_type = getScaleRangeDataTypeFromJSONObj(json_loc, ctx, scale_type);
 
   RUNTIME_EX_ASSERT(
-      isScaleRangeCompatible(scaleType, rangeType),
+      isScaleDomainCompatible(scale_type, domain_type),
       RapidJSONUtils::createJsonParseError(json_loc,
-                                           "Range type " + to_string(domainType) +
+                                           "Domain type " + to_string(domain_type) +
                                                " is not supported for a " +
-                                               to_string(scaleType) + " scale."));
+                                               to_string(scale_type) + " scale."));
 
-  switch (domainType) {
+  RUNTIME_EX_ASSERT(
+      isScaleRangeCompatible(scale_type, range_type),
+      RapidJSONUtils::createJsonParseError(json_loc,
+                                           "Range type " + to_string(domain_type) +
+                                               " is not supported for a " +
+                                               to_string(scale_type) + " scale."));
+
+  switch (domain_type) {
 #if ENABLE_NUMERIC_TYPES
 
     case QueryDataType::UINT:
-      switch (rangeType) {
+      switch (range_type) {
         case QueryDataType::UINT:
           return createScalePtr<unsigned int, unsigned int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
 #if !ENABLE_SINGLE_TYPE
         case QueryDataType::INT:
           return createScalePtr<unsigned int, int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::FLOAT:
           return createScalePtr<unsigned int, float>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::UINT64:
           return createScalePtr<unsigned int, uint64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::INT64:
           return createScalePtr<unsigned int, int64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::DOUBLE:
           return createScalePtr<unsigned int, double>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::COLOR:
           return createRangeColorScalePtr<unsigned int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::SYMBOL_SHAPE_ENUM:
           return createRangeSymbolShapeEnumPtr<unsigned int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
 #endif
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               json_loc,
               "Range type is unsupported: " +
-                  std::to_string(static_cast<int>(rangeType))));
+                  std::to_string(static_cast<int>(range_type))));
       }
 #if !ENABLE_SINGLE_TYPE
     case QueryDataType::INT:
-      switch (rangeType) {
+      switch (range_type) {
         case QueryDataType::UINT:
           return createScalePtr<int, unsigned int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::INT:
           return createScalePtr<int, int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::FLOAT:
           return createScalePtr<int, float>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::UINT64:
           return createScalePtr<int, uint64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::INT64:
           return createScalePtr<int, int64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::DOUBLE:
           return createScalePtr<int, double>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::COLOR:
           return createRangeColorScalePtr<int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::SYMBOL_SHAPE_ENUM:
           return createRangeSymbolShapeEnumPtr<int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               json_loc,
               "Range type is unsupported: " +
-                  std::to_string(static_cast<int>(rangeType))));
+                  std::to_string(static_cast<int>(range_type))));
       }
     case QueryDataType::UINT64:
-      switch (rangeType) {
+      switch (range_type) {
         case QueryDataType::UINT:
           return createScalePtr<uint64_t, unsigned int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::INT:
           return createScalePtr<uint64_t, int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::FLOAT:
           return createScalePtr<uint64_t, float>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::UINT64:
           return createScalePtr<uint64_t, uint64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::INT64:
           return createScalePtr<uint64_t, int64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::DOUBLE:
           return createScalePtr<uint64_t, double>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::COLOR:
           return createRangeColorScalePtr<uint64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::SYMBOL_SHAPE_ENUM:
           return createRangeSymbolShapeEnumPtr<uint64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               json_loc,
               "Range type is unsupported: " +
-                  std::to_string(static_cast<int>(rangeType))));
+                  std::to_string(static_cast<int>(range_type))));
       }
     case QueryDataType::INT64:
-      switch (rangeType) {
+      switch (range_type) {
         case QueryDataType::UINT:
           return createScalePtr<int64_t, unsigned int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::INT:
           return createScalePtr<int64_t, int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::FLOAT:
           return createScalePtr<int64_t, float>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::UINT64:
           return createScalePtr<int64_t, uint64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::INT64:
           return createScalePtr<int64_t, int64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::DOUBLE:
           return createScalePtr<int64_t, double>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::COLOR:
           return createRangeColorScalePtr<int64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::SYMBOL_SHAPE_ENUM:
           return createRangeSymbolShapeEnumPtr<int64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               json_loc,
               "Range type is unsupported: " +
-                  std::to_string(static_cast<int>(rangeType))));
+                  std::to_string(static_cast<int>(range_type))));
       }
     case QueryDataType::FLOAT:
-      switch (rangeType) {
+      switch (range_type) {
         case QueryDataType::UINT:
           return createScalePtr<float, unsigned int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::INT:
           return createScalePtr<float, int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::FLOAT:
           return createScalePtr<float, float>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::UINT64:
           return createScalePtr<float, uint64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::INT64:
           return createScalePtr<float, int64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::DOUBLE:
           return createScalePtr<float, double>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::COLOR:
           return createRangeColorScalePtr<float>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::SYMBOL_SHAPE_ENUM:
           return createRangeSymbolShapeEnumPtr<float>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               json_loc,
               "Range type is unsupported: " +
-                  std::to_string(static_cast<int>(rangeType))));
+                  std::to_string(static_cast<int>(range_type))));
       }
 #endif
 
     case QueryDataType::DOUBLE:
-      switch (rangeType) {
+      switch (range_type) {
         case QueryDataType::UINT:
           return createScalePtr<double, unsigned int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::INT:
           return createScalePtr<double, int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::FLOAT:
           return createScalePtr<double, float>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::UINT64:
           return createScalePtr<double, uint64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::INT64:
           return createScalePtr<double, int64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::DOUBLE:
           return createScalePtr<double, double>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::COLOR:
           return createRangeColorScalePtr<double>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::SYMBOL_SHAPE_ENUM:
           return createRangeSymbolShapeEnumPtr<double>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               json_loc,
               "Range type is unsupported: " +
-                  std::to_string(static_cast<int>(rangeType))));
+                  std::to_string(static_cast<int>(range_type))));
       }
 #endif
 
 #if ENABLE_COLOR_TYPES
     case QueryDataType::COLOR:
-      switch (rangeType) {
+      switch (range_type) {
         case QueryDataType::UINT:
           return createDomainColorScalePtr<unsigned int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::INT:
           return createDomainColorScalePtr<int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::FLOAT:
           return createDomainColorScalePtr<float>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::UINT64:
           return createDomainColorScalePtr<uint64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::INT64:
           return createDomainColorScalePtr<int64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::DOUBLE:
           return createDomainColorScalePtr<double>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::COLOR:
           return createRangeColorScalePtr<ColorRGBA>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::SYMBOL_SHAPE_ENUM:
           RUNTIME_EX_ASSERT(
-              scaleType == ScaleType::kOrdinal,
+              scale_type == ScaleType::kOrdinal,
               RapidJSONUtils::createJsonParseError(
                   json_loc,
                   "Symbol shapes can only be used as the range for ordinal scales."));
           return createDomainColorScalePtr<unsigned int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               json_loc,
               "Range type is unsupported: " +
-                  std::to_string(static_cast<int>(rangeType))));
+                  std::to_string(static_cast<int>(range_type))));
       }
 #endif
 #if ENABLE_STRING_TYPES
     case QueryDataType::STRING:
-      switch (rangeType) {
+      switch (range_type) {
         case QueryDataType::UINT:
           return createScalePtr<std::string, unsigned int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::INT:
           return createScalePtr<std::string, int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::FLOAT:
           return createScalePtr<std::string, float>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::UINT64:
           return createScalePtr<std::string, uint64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::INT64:
           return createScalePtr<std::string, int64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::DOUBLE:
           return createScalePtr<std::string, double>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::COLOR:
           return createRangeColorScalePtr<std::string>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::SYMBOL_SHAPE_ENUM:
           return createRangeSymbolShapeEnumPtr<std::string>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               json_loc,
               "Range type is unsupported: " +
-                  std::to_string(static_cast<int>(rangeType))));
+                  std::to_string(static_cast<int>(range_type))));
       }
 #endif
 #if ENABLE_OTHER_TYPES
@@ -542,36 +544,36 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
       //    to be stored in 32-bit registers when passed as uniforms
       // TODO(croot): one way to possibly avert doing this is to use a
       // ScaleDomainRangeData class template specialization for booleans
-      switch (rangeType) {
+      switch (range_type) {
         case QueryDataType::UINT:
           return createScalePtr<unsigned int, unsigned int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::INT:
           return createScalePtr<unsigned int, int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::FLOAT:
           return createScalePtr<unsigned int, float>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::UINT64:
           return createScalePtr<unsigned int, uint64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::INT64:
           return createScalePtr<unsigned int, int64_t>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::DOUBLE:
           return createScalePtr<unsigned int, double>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::COLOR:
           return createRangeColorScalePtr<unsigned int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         case QueryDataType::SYMBOL_SHAPE_ENUM:
           return createRangeSymbolShapeEnumPtr<unsigned int>(
-              json_loc, ctx, domainType, rangeType, scaleName, scaleType);
+              json_loc, ctx, domain_type, range_type, scale_name, scale_type);
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               json_loc,
               "Range type is unsupported: " +
-                  std::to_string(static_cast<int>(rangeType))));
+                  std::to_string(static_cast<int>(range_type))));
       }
     case QueryDataType::SYMBOL_SHAPE_ENUM:
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(

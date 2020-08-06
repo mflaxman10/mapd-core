@@ -1,5 +1,4 @@
-#ifndef QUERYRENDERER_SCALES_TYPES_H_
-#define QUERYRENDERER_SCALES_TYPES_H_
+#pragma once
 
 #include "Shared/EnumBitmaskOps.h"
 
@@ -71,9 +70,9 @@ using ScaleRefWkPtr = std::weak_ptr<BaseScaleRef>;
 class ScaleAccumRender;
 using ScaleAccumRenderUqPtr = std::unique_ptr<ScaleAccumRender>;
 
-std::string to_string(const ScaleType scaleType);
-std::string to_string(const AccumulatorType accumType);
-std::string to_string(const ScaleInterpType interpType);
+std::string to_string(const ScaleType scale_type);
+std::string to_string(const AccumulatorType accum_type);
+std::string to_string(const ScaleInterpType interp_type);
 std::vector<std::string> getScaleInterpTypes(
     const std::vector<ScaleInterpType>& interps = {});
 
@@ -93,5 +92,3 @@ using ConvertFuncT = std::function<T(const T&)>;
 ENABLE_BITMASK_OPS(QueryRenderer::AccumulatorType)
 ENABLE_BITMASK_OPS(QueryRenderer::ScaleDRChangedFlags)
 ENABLE_BITMASK_OPS(QueryRenderer::ScaleShaderUpdateFlags)
-
-#endif  // QUERYRENDERER_SCALES_TYPES_H_

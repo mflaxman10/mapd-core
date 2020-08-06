@@ -15,15 +15,15 @@
 
 namespace QueryRenderer {
 
-using gfx::BufferAttrType;
-using gfx::BufferLayoutShPtr;
-using gfx::ColorHCL;
-using gfx::ColorHSL;
-using gfx::ColorLAB;
-using gfx::ColorRGBA;
-using gfx::ColorUnion;
-using gfx::InterleavedBufferLayout;
-using gfx::SequentialBufferLayout;
+using ::gfx::BufferAttrType;
+using ::gfx::BufferLayoutShPtr;
+using ::gfx::ColorHCL;
+using ::gfx::ColorHSL;
+using ::gfx::ColorLAB;
+using ::gfx::ColorRGBA;
+using ::gfx::ColorUnion;
+using ::gfx::InterleavedBufferLayout;
+using ::gfx::SequentialBufferLayout;
 
 std::set<GpuId> BaseQueryDataTableVBO::getUsedGpuIds() const {
   std::set<GpuId> rtn;
@@ -267,7 +267,7 @@ void SqlQueryDataTableJSON::updateFromJSONObjInternal(const JSONLocation& json_l
       !isInternalCacheUpToDate()) {
     RENDER_LOG() << "** sql changed, rerunning query **";
     // sql changed, re-run the query
-    runQueryAndInitResources(_ctx.getGlobalContext(), true, &json_loc);
+    runQueryAndInitResources(ctx_.getGlobalContext(), true, &json_loc);
   }
 }
 
@@ -704,7 +704,7 @@ DataTable::createVBOData() const {
           default:
             THROW_RUNTIME_EX(
                 createJSONRefError("Column type for column \"" + (*itr)->column_name +
-                                   "\" in data table \"" + _name +
+                                   "\" in data table \"" + name_ +
                                    "\" is not supported. Cannot build vertex buffer."));
             break;
         }
@@ -765,7 +765,7 @@ DataTable::createVBOData() const {
           default:
             THROW_RUNTIME_EX(
                 createJSONRefError("Column type for column \"" + (*itr)->column_name +
-                                   "\" in data table \"" + _name +
+                                   "\" in data table \"" + name_ +
                                    "\" is not supported. Cannot build vertex buffer."));
             break;
         }

@@ -19,13 +19,13 @@ BaseQueryDataTableJSON::BaseQueryDataTableJSON(QueryRendererContext& ctx,
 bool BaseQueryDataTableJSON::updateFromJSONObj(const JSONLocation& json_loc,
                                                const bool force_update) {
   bool cache_up_to_date = true;
-  if (!force_update && _ctx.isJSONCacheUpToDate(_jsonPath, json_loc) &&
+  if (!force_update && ctx_.isJSONCacheUpToDate(json_path_, json_loc) &&
       (cache_up_to_date = isInternalCacheUpToDate())) {
-    _jsonPath = json_loc.getPathRef();
+    json_path_ = json_loc.getPathRef();
     return false;
   }
   updateFromJSONObjInternal(json_loc, force_update || !cache_up_to_date);
-  _jsonPath = json_loc.getPathRef();
+  json_path_ = json_loc.getPathRef();
 
   return true;
 }
@@ -73,7 +73,7 @@ void BaseQueryDataTableSQLJSON::updateFromJSONObjInternal(const JSONLocation& js
   RUNTIME_EX_ASSERT(sql_loc.isValid() && sql_loc.isString(),
                     RapidJSONUtils::createJsonParseError(
                         (sql_loc.isValid() ? sql_loc : json_loc),
-                        "SQL data object \"" + _name + "\" must contain an \"" +
+                        "SQL data object \"" + name_ + "\" must contain an \"" +
                             std::string(JSONSchema_v1::Data::kSqlProp) +
                             "\" property and it must be a string"));
 
@@ -114,7 +114,7 @@ void BaseQueryDataTableSQLJSON::updateFromJSONObjInternal(const JSONLocation& js
   }
   // TODO(croot): call the query parse cb to get at all the tables used in the query here?
 
-  _jsonPath = json_loc.getPathRef();
+  json_path_ = json_loc.getPathRef();
 }
 
 void BaseQueryDataTableSQLJSON::postSceneGraphUpdate() {
@@ -128,7 +128,7 @@ bool BaseQueryDataTableSQLJSON::hasExecutableSql() const {
 
 void BaseQueryDataTableSQLJSON::clearQueryCache() {
   if (query_cache_) {
-    _ctx.getGlobalContext().getRenderQueryCacheMap().removeQueryResultsFromCache(
+    ctx_.getGlobalContext().getRenderQueryCacheMap().removeQueryResultsFromCache(
         query_cache_);
   }
   query_cache_ = nullptr;
@@ -148,7 +148,7 @@ void BaseQueryDataTableSQLJSON::addNonInSituResultsToHitTestCache(
     TargetEntries&& target_entries,
     const std::shared_ptr<SQLSelectedTableContainer>& all_table_info,
     const bool could_run_insitu) {
-  auto& query_cache_map = _ctx.getGlobalContext().getRenderQueryCacheMap();
+  auto& query_cache_map = ctx_.getGlobalContext().getRenderQueryCacheMap();
 
   // caches non-insitu results for later hit-testing
   if (!query_cache_map.hasQueryCache(sql_query)) {
@@ -187,12 +187,12 @@ bool BaseQueryDataTableSQLJSON::executeQuery(const JSONLocation* json_loc,
   // NOTE: "select x, y from tweets;" was a placeholder sql in the vega
   // Need to check for that for backwards compatibility.
   if (hasExecutableSql()) {
-    auto render_query_runner = _ctx.getRenderQueryRunner();
+    auto render_query_runner = ctx_.getRenderQueryRunner();
     if (render_query_runner) {
       const std::string& sql_query_to_use{sql_query_override ? *sql_query_override
                                                              : sql_query_str_};
-      auto render_timer = _ctx.getRenderTimer();
-      JSONLocation loc = (json_loc ? *json_loc : _ctx.getJSONObj(_jsonPath));
+      auto render_timer = ctx_.getRenderTimer();
+      JSONLocation loc = (json_loc ? *json_loc : ctx_.getJSONObj(json_path_));
       CHECK(loc.isValid());
       auto render_execute_info =
           render_query_runner->executeQuery(*render_timer,

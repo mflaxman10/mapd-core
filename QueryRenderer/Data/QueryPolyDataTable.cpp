@@ -23,17 +23,17 @@
 
 namespace QueryRenderer {
 
-using gfx::BufferAttrType;
-using gfx::BufferLayoutShPtr;
-using gfx::BufferType;
-using gfx::ColorRGBA;
-using gfx::IndirectDrawIndexData;
-using gfx::IndirectDrawVertexData;
-using gfx::InterleavedBufferLayout;
-using gfx::SequentialBufferLayout;
-using gfx::ShaderBlockLayout;
-using gfx::ShaderBlockLayoutShPtr;
-using gfx::ShaderBlockLayoutType;
+using ::gfx::BufferAttrType;
+using ::gfx::BufferLayoutShPtr;
+using ::gfx::BufferType;
+using ::gfx::ColorRGBA;
+using ::gfx::IndirectDrawIndexData;
+using ::gfx::IndirectDrawVertexData;
+using ::gfx::InterleavedBufferLayout;
+using ::gfx::SequentialBufferLayout;
+using ::gfx::ShaderBlockLayout;
+using ::gfx::ShaderBlockLayoutShPtr;
+using ::gfx::ShaderBlockLayoutType;
 
 namespace {
 std::string build_poly_render_query(const std::string& poly_table_name,
@@ -716,7 +716,7 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
         key_loc.isString(),
         RapidJSONUtils::createJsonParseError(
             key_loc,
-            "Poly data object \"" + _name + "\" has a \"" +
+            "Poly data object \"" + name_ + "\" has a \"" +
                 std::string(JSONSchema_v1::Data::kPolysKeyProp) +
                 "\" property, but it is not a string. It must be a string"));
     if (!execute_query) {
@@ -729,7 +729,7 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
             !all_table_info_->phys_tables[0].table_name.empty(),
         RapidJSONUtils::createJsonParseError(
             key_loc,
-            "Poly data object \"" + _name + "\" has a \"" +
+            "Poly data object \"" + name_ + "\" has a \"" +
                 std::string(JSONSchema_v1::Data::kPolysKeyProp) +
                 "\" property and therefore requires a \"dbTableName\" string property."));
 
@@ -748,7 +748,7 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
         !polys_key_.empty(),
         RapidJSONUtils::createJsonParseError(
             facts_loc,
-            "Poly data object \"" + _name + "\" has a \"" +
+            "Poly data object \"" + name_ + "\" has a \"" +
                 std::string(JSONSchema_v1::Data::kFactsKeyProp) +
                 "\" property and therefore requires a \"polyKeys\" string property."));
 
@@ -756,7 +756,7 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
         facts_loc.isString(),
         RapidJSONUtils::createJsonParseError(
             facts_loc,
-            "Poly data object \"" + _name + "\" has a \"" +
+            "Poly data object \"" + name_ + "\" has a \"" +
                 std::string(JSONSchema_v1::Data::kFactsKeyProp) +
                 "\" property, but it is not a string. It must be a string"));
     if (!execute_query) {
@@ -769,7 +769,7 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
     RUNTIME_EX_ASSERT(facts_table_loc.isValid() && facts_table_loc.isString(),
                       RapidJSONUtils::createJsonParseError(
                           facts_table_loc.isValid() ? facts_table_loc : json_loc,
-                          "Poly data object \"" + _name + "\" has a \"" +
+                          "Poly data object \"" + name_ + "\" has a \"" +
                               std::string(JSONSchema_v1::Data::kFactsKeyProp) +
                               "\" property and therefore requires a \"" +
                               std::string(JSONSchema_v1::Data::kFactsTableNameProp) +
@@ -785,7 +785,7 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
           agg_loc.isString(),
           RapidJSONUtils::createJsonParseError(
               agg_loc,
-              "Poly data object \"" + _name + "\" has a \"" +
+              "Poly data object \"" + name_ + "\" has a \"" +
                   std::string(JSONSchema_v1::Data::kAggExprProp) +
                   "\" property, but it is not a string. It must be a string."));
       if (!execute_query) {
@@ -805,7 +805,7 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
           filter_loc.isString(),
           RapidJSONUtils::createJsonParseError(
               filter_loc,
-              "Poly data object \"" + _name + "\" has a \"" +
+              "Poly data object \"" + name_ + "\" has a \"" +
                   std::string(JSONSchema_v1::Data::kFilterExprProp) +
                   "\" property, but it is not a string. It must be a string."));
       if (!execute_query) {
@@ -859,9 +859,9 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
     // TODO(croot): eventually move this up into
     // BaseQueryDataTableSQLJSON::_updateFromJSONObj but polys are currently the only mark
     // that needs to do this in order to verify the cache.
-    auto render_query_runner = _ctx.getRenderQueryRunner();
+    auto render_query_runner = ctx_.getRenderQueryRunner();
     if (render_query_runner) {
-      auto render_timer = _ctx.getRenderTimer();
+      auto render_timer = ctx_.getRenderTimer();
       const auto& sql_str_to_use = getSqlStrToUseRef();
       auto render_parse_info = render_query_runner->executeQueryParse(
           *render_timer, sql_str_to_use, &json_loc, query_opts_, render_query_type_);
@@ -891,7 +891,7 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
                                            render_parse_info.target_entries);
       }
     }
-    runQueryAndInitResources(_ctx.getGlobalContext(), true, &json_loc, force_non_insitu);
+    runQueryAndInitResources(ctx_.getGlobalContext(), true, &json_loc, force_non_insitu);
   } else {
     LOG_IF(WARNING,
            all_table_info_->phys_tables.size() &&
@@ -907,7 +907,7 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
       // TODO(croot): validate the query here?
       // sql changed, re-run the query
       runQueryAndInitResources(
-          _ctx.getGlobalContext(), true, &json_loc, !query_was_in_situ_);
+          ctx_.getGlobalContext(), true, &json_loc, !query_was_in_situ_);
     }
   }
 }
@@ -927,7 +927,7 @@ bool SqlQueryPolyDataTableJSON::runQueryAndInitResources(
     // first run the sql query, then initialize resources
     query_execd = executeQuery(json_loc, sql_query_str_override_, force_non_insitu);
 
-    BaseQueryPolyDataTable::initGpuResourcesFromBuffers(global_ctx, _name);
+    BaseQueryPolyDataTable::initGpuResourcesFromBuffers(global_ctx, name_);
   }
 
   just_initialized_ = is_initializing;
@@ -950,8 +950,8 @@ bool SqlQueryPolyDataTableJSON::initGpuResources(const GlobalRenderContext& glob
 }
 
 bool SqlQueryPolyDataTableJSON::hasTmpTableBuffers() {
-  for (const auto& item : _ctx.getGlobalContext().getRootPerGpuData()) {
-    auto tmp_data_ptrs = item->getTmpPolyBuffersForDataTable(_name);
+  for (const auto& item : ctx_.getGlobalContext().getRootPerGpuData()) {
+    auto tmp_data_ptrs = item->getTmpPolyBuffersForDataTable(name_);
     if (tmp_data_ptrs) {
       return true;
     }
@@ -1876,7 +1876,7 @@ PolyDataTable::createSSBOData() const {
       default:
         THROW_RUNTIME_EX(createJSONRefError(
             "Column type for column \"" + (*itr)->column_name + "\" in data table \"" +
-            _name + "\" is not supported. Cannot build vertex buffer."));
+            name_ + "\" is not supported. Cannot build vertex buffer."));
         break;
     }
 

@@ -1,9 +1,8 @@
-#ifndef QUERYRENDERER_SCALES_SCALE_FACTORY_H_
-#define QUERYRENDERER_SCALES_SCALE_FACTORY_H_
-
-#include "Types.h"
+#pragma once
 
 #include <string>
+
+#include "QueryRenderer/Scales/Types.h"
 
 namespace QueryRenderer {
 
@@ -17,5 +16,3 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
                        ScaleType type = ScaleType::kUndefined);
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_SCALES_SCALE_FACTORY_H_

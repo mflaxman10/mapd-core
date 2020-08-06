@@ -33,8 +33,8 @@ class ScaleAccumRender : boost::noncopyable {
   // Percent accumulation
   void bindPercentUniforms(gfx::Material& material,
                            const std::string& extra_suffix,
-                           const AnyDataType* pct_cat_val_ptr,
-                           const AnyDataType* pct_margin_val_ptr);
+                           const AnyDataType* pct_cat_val,
+                           const AnyDataType* pct_margin_val);
   //
   // parsing
   //
@@ -55,8 +55,8 @@ class ScaleAccumRender : boost::noncopyable {
   // uniforms
   void bindUniforms(gfx::Material& material,
                     const std::string& extra_suffix,
-                    const AnyDataType* pct_cat_val_ptr,
-                    const AnyDataType* pct_margin_val_ptr);
+                    const AnyDataType* pct_cat_val,
+                    const AnyDataType* pct_margin_val);
 
   //
   // Shaders
@@ -73,12 +73,11 @@ class ScaleAccumRender : boost::noncopyable {
 
   // textures
   void initGpuResources(QueryRendererContext& render_context, bool is_initializing);
-  std::vector<gfx::Texture2d*>& getTextureArrayRef(
-      const GpuId& gpu_id);  // made non-const
+  std::vector<gfx::Texture2d*>& getTextureArrayRef(const GpuId gpu_id);  // made non-const
   uint32_t getNumTextures();
 
-  void preRender(const GpuId& gpu_id);
-  void postRender(const GpuId& gpu_id);
+  void preRender(const GpuId gpu_id);
+  void postRender(const GpuId gpu_id);
 
   //
   // Percent Accumulation
@@ -100,10 +99,10 @@ class ScaleAccumRender : boost::noncopyable {
   uint32_t getMaxDensity() const { return max_density_; }
   uint8_t getNumMinStdDev() const { return num_min_std_dev_; }
   uint8_t getNumMaxStdDev() const { return num_max_std_dev_; }
-  gfx::Material* get2ndPassMaterialSingle(const GpuId& gpu_id);
-  gfx::Material* get2ndPassMaterialArray(const GpuId& gpu_id);
-  gfx::Pipeline* getPipelineSingle(const GpuId& gpu_id);
-  gfx::Pipeline* getPipelineArray(const GpuId& gpu_id);
+  gfx::Material* get2ndPassMaterialSingle(const GpuId gpu_id);
+  gfx::Material* get2ndPassMaterialArray(const GpuId gpu_id);
+  gfx::Pipeline* getPipelineSingle(const GpuId gpu_id);
+  gfx::Pipeline* getPipelineArray(const GpuId gpu_id);
   void setAccumStats(const RenderAccumStats& accum_stats);
 
  private:
@@ -155,8 +154,8 @@ class ScaleAccumRender : boost::noncopyable {
   bool do_find_std_dev_;
   std::unique_ptr<RenderAccumStats> accum_stats_;
 
-  std::unique_ptr<AnyDataType> pct_cat_val_ptr_;
-  std::unique_ptr<AnyDataType> pct_margin_val_ptr_;
+  std::unique_ptr<AnyDataType> pct_cat_val_;
+  std::unique_ptr<AnyDataType> pct_margin_val_;
   bool pct_accum_changed_;
 
   // using this bool to determine whether the gpu resources for an accumulator

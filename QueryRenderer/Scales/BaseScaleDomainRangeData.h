@@ -1,41 +1,40 @@
-#ifndef QUERYRENDERER_SCALES_BASESCALEDOMAINRANGEDATA_H_
-#define QUERYRENDERER_SCALES_BASESCALEDOMAINRANGEDATA_H_
-
-#include "../Data/Types.h"
-#include "../Types.h"
-#include "Types.h"
-
-#include "../JSONRefObject.h"
-#include "rapidjson/document.h"
-#include "rapidjson/pointer.h"
+#pragma once
 
 #include <string>
+
+#include <rapidjson/document.h>
+#include <rapidjson/pointer.h>
+
+#include "QueryRenderer/Data/Types.h"
+#include "QueryRenderer/JSONRefObject.h"
+#include "QueryRenderer/Scales/Types.h"
+#include "QueryRenderer/Types.h"
 
 namespace QueryRenderer {
 
 class BaseScaleDomainRangeData {
  public:
   BaseScaleDomainRangeData(QueryRendererContext& ctx,
-                           const bool isDomain,
+                           const bool is_domain,
                            const std::string& name,
-                           const QueryDataType dataType,
-                           const bool useString = false)
-      : _prntScale(nullptr)
-      , _ctx(ctx)
-      , _isDomain(isDomain)
-      , _name(name)
-      , _dataType(dataType)
-      , _useString(useString)
-      , _dataRefSubscriptionId(0)
-      , _justUpdated(false) {}
+                           const QueryDataType data_type,
+                           const bool use_string = false)
+      : prnt_scale_{nullptr}
+      , ctx_{ctx}
+      , is_domain_{is_domain}
+      , name_{name}
+      , data_type_{data_type}
+      , use_string_{use_string}
+      , data_ref_subscription_id_{0}
+      , just_updated_{false} {}
   virtual ~BaseScaleDomainRangeData() {}
 
   //
   // Required
   //
   virtual uint32_t size() const = 0;  // TODO(scb): 32-bits enough?
-  QueryDataType getType() const { return _dataType; }
-  virtual const ::GfxDriver::TypeGLSLShPtr& getTypeGLSL() = 0;
+  QueryDataType getType() const { return data_type_; }
+  virtual const gfx::TypeGLSLShPtr& getTypeGLSL() = 0;
   virtual const std::type_info& getTypeInfo() const = 0;
 
   virtual rapidjson::Value toJSON(
@@ -44,62 +43,60 @@ class BaseScaleDomainRangeData {
   //
   // Basic properties
   //
-  bool isDomain() const { return _isDomain; }
-  std::string getName() const { return _name; }
-  bool useString() const { return _useString; }
+  bool isDomain() const { return is_domain_; }
+  std::string getName() const { return name_; }
+  bool useString() const { return use_string_; }
 
   //
   // Parsing and updates
   //
   JSONLocation getJSONLocation();
-  void updateJSONPath(const rapidjson::Pointer& objPath, const bool updating);
+  void updateJSONPath(const rapidjson::Pointer& obj_path, const bool updating);
   void postJSONUpdate();
   void markForDeletion();
 
   //
   // DataRef access
   //
-  bool hasDataRef() const { return _dataRefPtr != nullptr; }
-  QueryDataTableShPtr getDataRef() const { return _dataRefPtr; }
+  bool hasDataRef() const { return data_ref_ != nullptr; }
+  QueryDataTableShPtr getDataRef() const { return data_ref_; }
 
   // Scale binding
-  void setParentScale(BaseScale* parent) { _prntScale = parent; }
+  void setParentScale(BaseScale* parent) { prnt_scale_ = parent; }
 
   // Logging
   virtual operator std::string() const = 0;
 
  protected:
-  BaseScale* _prntScale;
-  QueryRendererContext& _ctx;
-  const bool _isDomain;
-  const std::string _name;
-  const QueryDataType _dataType;
-  const bool _useString;
-  rapidjson::Pointer _jsonPath;
+  BaseScale* prnt_scale_;
+  QueryRendererContext& ctx_;
+  const bool is_domain_;
+  const std::string name_;
+  const QueryDataType data_type_;
+  const bool use_string_;
+  rapidjson::Pointer json_path_;
 
-  void _subscribeToDataEvent(const QueryDataTableShPtr& dataRefPtr);
-  void _unsubscribeFromDataEvent();
+  void subscribeToDataEvent(const QueryDataTableShPtr& data_ref);
+  void unsubscribeFromDataEvent();
 
   static std::string validateArrayColsFromDataRef(
-      const std::vector<std::string>& columnNames,
-      const QuerySourceDataTable* sourcedDataPtr);
+      const std::vector<std::string>& column_names,
+      const QuerySourceDataTable* source_data);
 
  private:
-  QueryDataTableShPtr _dataRefPtr;
-  RefCallbackId _dataRefSubscriptionId;
-  bool _justUpdated;
+  QueryDataTableShPtr data_ref_;
+  RefCallbackId data_ref_subscription_id_;
+  bool just_updated_;
 
-  void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
+  void dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& ref_obj);
 
-  virtual std::pair<bool, bool> _updateDataFromDataRef(
+  virtual std::pair<bool, bool> updateDataFromDataRef(
       const ScaleType type,
       const JSONLocation& data_loc,
-      const QueryDataTableShPtr& dataRefPtr) {
+      const QueryDataTableShPtr& data_ref) {
     CHECK(false);
     return std::make_pair(false, false);
   }
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_SCALES_BASESCALEDOMAINRANGEDATA_H_

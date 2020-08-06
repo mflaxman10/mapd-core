@@ -1,18 +1,18 @@
-#ifndef QUERYRENDERER_SCALES_QUANTITATIVE_SCALE_H_
-#define QUERYRENDERER_SCALES_QUANTITATIVE_SCALE_H_
+#pragma once
 
-#include "Scale.h"
+#include <cfenv>
 
 #include <boost/algorithm/string/join.hpp>
-#include <cfenv>
+
+#include "QueryRenderer/Scales/Scale.h"
 
 namespace QueryRenderer {
 
 template <typename T>
-using EnableIfDouble = std::enable_if_t<std::is_same<T, double>::value>;
+using EnableIfDouble = std::enable_if_t<std::is_same_v<T, double>>;
 
 template <typename T>
-using EnableIfNotDouble = std::enable_if_t<!std::is_same<T, double>::value>;
+using EnableIfNotDouble = std::enable_if_t<!std::is_same_v<T, double>>;
 
 namespace details {
 template <typename T, EnableIfDouble<T>* = nullptr>
@@ -27,9 +27,7 @@ ConvertFuncT<T> getQuantConvertFunc(const ScaleType scale_type,
     case ScaleType::kLog:
       return static_cast<T (*)(T)>(std::log);
     case ScaleType::kPow:
-      return std::bind(static_cast<T (*)(T, T)>(std::pow),
-                       std::placeholders::_1,
-                       static_cast<T>(exponent));
+      return [exponent](T value) -> T { return std::pow(value, exponent); };
     default:
       CHECK(false) << "Invalid scale type: " << static_cast<int>(scale_type);
   }
@@ -171,82 +169,82 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
  public:
   QuantitativeScale(const JSONLocation& json_loc,
                     QueryRendererContext& ctx,
-                    BaseScale& prntBaseScale,
-                    const QueryDataType domainDataType,
-                    const QueryDataType rangeDataType,
-                    const ScaleInterpType interpType = ScaleInterpType::kUndefined)
+                    BaseScale& parent_base_scale,
+                    const QueryDataType domain_data_type,
+                    const QueryDataType range_data_type,
+                    const ScaleInterpType interp_type = ScaleInterpType::kUndefined)
       : Scale<DomainType, RangeType>(json_loc,
                                      ctx,
-                                     prntBaseScale,
-                                     domainDataType,
-                                     rangeDataType)
+                                     parent_base_scale,
+                                     domain_data_type,
+                                     range_data_type)
 
-      , _useClamp(false)
-      , _interpType(interpType)
-      , _domainValidateFunc(nullptr)
-      , _domainConvertFunc(nullptr)
-      , _arePropsDirty(false)
-      , _powExponent(1.0f) {
+      , use_clamp_{false}
+      , interp_type_{interp_type}
+      , domain_validate_func_{nullptr}
+      , domain_convert_func_{nullptr}
+      , are_props_dirty_{false}
+      , pow_exponent_{1.0f} {
     // Map external scale type to internal quantitative type
-    auto scale_type = prntBaseScale.getType();
+    auto scale_type = parent_base_scale.getType();
 
     switch (scale_type) {
       case ScaleType::kLinear:
-        _quantitativeType = QuantitativeType::kLinear;
+        quantitative_type_ = QuantitativeType::kLinear;
         break;
       case ScaleType::kLog:
-        _quantitativeType = QuantitativeType::kLog;
-        _domainValidateFunc = _validateLogFunc<DomainType>;
+        quantitative_type_ = QuantitativeType::kLog;
+        domain_validate_func_ = validateLogFunc<DomainType>;
         break;
       case ScaleType::kSqrt:
-        _quantitativeType = QuantitativeType::kSqrt;
-        _domainValidateFunc = _validateSqrtFunc<DomainType>;
+        quantitative_type_ = QuantitativeType::kSqrt;
+        domain_validate_func_ = validateSqrtFunc<DomainType>;
         break;
       case ScaleType::kPow:
-        _quantitativeType = QuantitativeType::kPow;
-        _domainValidateFunc = std::bind(_validatePowFunc<DomainType>,
-                                        std::placeholders::_1,
-                                        std::placeholders::_2,
-                                        _powExponent);
+        quantitative_type_ = QuantitativeType::kPow;
+        domain_validate_func_ = [this](const JSONLocation& json_loc,
+                                       const DomainType& val) {
+          validatePowFunc<DomainType>(json_loc, val, pow_exponent_);
+        };
         break;
       default:
         THROW_RUNTIME_EX("Invalid QuantitativeScale type");
     }
-    _domainConvertFunc = details::getQuantConvertFunc<DomainType>(scale_type);
+    domain_convert_func_ = details::getQuantConvertFunc<DomainType>(scale_type);
   }
 
   ~QuantitativeScale() override {}
 
-  ConvertFuncT<DomainType> _getDomainConvertFunction() final {
-    return _domainConvertFunc;
+  ConvertFuncT<DomainType> getDomainConvertFunction() final {
+    return domain_convert_func_;
   }
 
   operator std::string() const final {
-    switch (_quantitativeType) {
+    switch (quantitative_type_) {
       case QuantitativeType::kLinear:
-        return "LinearScale " + this->_printInfo();
+        return "LinearScale " + this->printInfo();
       case QuantitativeType::kLog:
-        return "LogScale " + this->_printInfo();
+        return "LogScale " + this->printInfo();
       case QuantitativeType::kPow:
-        return "PowScale " + this->_printInfo();
+        return "PowScale " + this->printInfo();
       case QuantitativeType::kSqrt:
-        return "SqrtScale " + this->_printInfo();
+        return "SqrtScale " + this->printInfo();
       default:
         return std::string();
     }
   }
 
  protected:
-  AccumulatorType _getValidAccumTypeMask() const final {
+  AccumulatorType getValidAccumTypeMask() const final {
     return AccumulatorType::kDensity | AccumulatorType::kPct;
   }
 
-  bool _havePropertiesChanged() const final {
-    return this->_hasNullChanged || _arePropsDirty;
+  bool havePropertiesChanged() const final {
+    return this->has_null_changed_ || are_props_dirty_;
   }
 
-  ValidateFuncT<DomainType> _getDomainValidateFunction() override {
-    return _domainValidateFunc;
+  ValidateFuncT<DomainType> getDomainValidateFunction() override {
+    return domain_validate_func_;
   }
 
  private:
@@ -254,188 +252,192 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   // scale types.
   enum class QuantitativeType { kLinear, kLog, kPow, kSqrt };
 
-  QuantitativeType _quantitativeType;
+  QuantitativeType quantitative_type_;
 
-  bool _useClamp;
-  ScaleInterpType _interpType;
-  ValidateFuncT<DomainType> _domainValidateFunc;
-  ConvertFuncT<DomainType> _domainConvertFunc;
-  bool _arePropsDirty;
+  bool use_clamp_;
+  ScaleInterpType interp_type_;
+  ValidateFuncT<DomainType> domain_validate_func_;
+  ConvertFuncT<DomainType> domain_convert_func_;
+  bool are_props_dirty_;
 
-  void _updateFromJSONObj(const JSONLocation& json_loc) final {
+  void updateFromJSONObj(const JSONLocation& json_loc) final {
     // Pull special properties
-    if (_quantitativeType == QuantitativeType::kPow) {
+    if (quantitative_type_ == QuantitativeType::kPow) {
       const auto exp_loc = json_loc.getMember(JSONSchema_v1::Scales::kExponentProp);
       if (exp_loc.isValid()) {
         RUNTIME_EX_ASSERT(exp_loc.isNumber(),
                           RapidJSONUtils::createJsonParseError(
                               exp_loc, "Expecting a number for pow scales."));
 
-        _powExponent = RapidJSONUtils::getNumValFromJSONObj<float>(exp_loc);
+        pow_exponent_ = RapidJSONUtils::getNumValFromJSONObj<float>(exp_loc);
       } else {
         // TODO(croot): set a const default for _powExponent somewhere
-        _powExponent = 1.0f;
+        pow_exponent_ = 1.0f;
       }
 
-      _domainValidateFunc = std::bind(_validatePowFunc<DomainType>,
-                                      std::placeholders::_1,
-                                      std::placeholders::_2,
-                                      _powExponent);
-      _domainConvertFunc = details::getQuantConvertFunc<DomainType>(
-          this->_prntBaseScale.getType(), _powExponent);
+      domain_validate_func_ = [this](const JSONLocation& json_loc,
+                                     const DomainType& val) {
+        validatePowFunc<DomainType>(json_loc, val, pow_exponent_);
+      };
+      domain_convert_func_ = details::getQuantConvertFunc<DomainType>(
+          this->parent_base_scale_.getType(), pow_exponent_);
     }
 
     // Handle clamp updating
     {
-      const bool prevClamp = _useClamp;
+      const bool prev_clamp = use_clamp_;
+
       const auto clamp_loc = json_loc.getMember(JSONSchema_v1::Scales::kClampProp);
       if (clamp_loc.isValid()) {
         RUNTIME_EX_ASSERT(clamp_loc.isBool(),
                           RapidJSONUtils::createJsonParseError(
                               clamp_loc, "The property must be a boolean."));
-        _useClamp = clamp_loc.getBool();
+        use_clamp_ = clamp_loc.getBool();
       } else {
-        // TODO(croot): set a const default for _useClamp somewhere
+        // TODO(croot): set a const default for use_clamp_ somewhere
         // Clamping by default makes sense for Density accumulation.
         // TODO(croot): should that be a default for other types?
-        _useClamp =
-            (this->_prntBaseScale.getAccumulatorType() == AccumulatorType::kDensity
+        use_clamp_ =
+            (this->parent_base_scale_.getAccumulatorType() == AccumulatorType::kDensity
                  ? true
                  : false);
       }
 
-      _arePropsDirty = prevClamp != _useClamp;
+      are_props_dirty_ = prev_clamp != use_clamp_;
     }
 
     {
-      auto interpType = getScaleInterpTypeFromJSONObj(json_loc);
-      if (interpType != ScaleInterpType::kUndefined) {
+      auto interp_type = getScaleInterpTypeFromJSONObj(json_loc);
+      if (interp_type != ScaleInterpType::kUndefined) {
         RUNTIME_EX_ASSERT(
-            _validateInterpolator(interpType),
+            validateInterpolator(interp_type),
             RapidJSONUtils::createJsonParseError(
                 json_loc,
-                "Invalid type " + to_string(interpType) + ". " +
-                    to_string(this->_prntBaseScale.getType()) +
+                "Invalid type " + to_string(interp_type) + ". " +
+                    to_string(this->parent_base_scale_.getType()) +
                     " scales with a range of type " +
-                    to_string(this->_prntBaseScale.getRangeDataType()) +
+                    to_string(this->parent_base_scale_.getRangeDataType()) +
                     " only support the following interpolators: [" +
                     boost::algorithm::join(
-                        getScaleInterpTypes(_getSupportedInterpolators()), ", ") +
+                        getScaleInterpTypes(getSupportedInterpolators()), ", ") +
                     "]"));
       }
-      _arePropsDirty = _arePropsDirty || interpType != _interpType;
-      _interpType = interpType;
+      are_props_dirty_ = are_props_dirty_ || interp_type != interp_type_;
+      interp_type_ = interp_type;
     }
   }
 
-  void _postDRDataJSONUpdate(const JSONLocation& json_loc) final {}
+  void postDRDataJSONUpdate(const JSONLocation& json_loc) final {}
 
-  uint32_t _getNumValuesForAccumulation() const override {
+  uint32_t getNumValuesForAccumulation() const override {
     // null values will be accumulated separately, where appropriate
     // FIXME(scb): allow override here? (base, coerced, override consistency)
-    return this->_prntBaseScale.getRangeData(true)->size() + (this->_hasNullVal ? 1 : 0);
+    return this->parent_base_scale_.getRangeData(true)->size() +
+           (this->has_null_val_ ? 1 : 0);
   }
 
-  void _toJSONInternal(rapidjson::Value& obj,
-                       rapidjson::Document::AllocatorType& allocator) const override {
-    Scale<DomainType, RangeType>::_toJSONInternal(obj, allocator);
+  void toJSONInternal(rapidjson::Value& obj,
+                      rapidjson::Document::AllocatorType& allocator) const override {
+    Scale<DomainType, RangeType>::toJSONInternal(obj, allocator);
     // TODO(croot): move the "clamp" prop name into a const somewhere.
-    obj.AddMember("clamp", _useClamp, allocator);
-    if (_quantitativeType == QuantitativeType::kPow) {
-      obj.AddMember("exponent", _powExponent, allocator);
+    obj.AddMember("clamp", use_clamp_, allocator);
+    if (quantitative_type_ == QuantitativeType::kPow) {
+      obj.AddMember("exponent", pow_exponent_, allocator);
     }
   }
 
-  void _modifyBindOptions(BaseScale::BindOptions& opt) final {
-    if (opt.useAccum) {
-      opt.useDomain = false;
-      opt.useRange = false;
-      opt.useNull = false;
+  void modifyBindOptions(BaseScale::BindOptions& opt) final {
+    if (opt.use_accum) {
+      opt.use_domain = false;
+      opt.use_range = false;
+      opt.use_null = false;
     } else {
-      opt.useNull = true;
+      opt.use_null = true;
     }
   }
 
-  void _bindUniforms(GfxDriver::Material& material,
-                     const std::string& extraSuffix,
-                     const BaseScale::BindOptions& bindOpt,
-                     const SQLTypeInfo* sqlTypeInfoPtr) final {
-    Scale<DomainType, RangeType>::_bindUniforms(
-        material, extraSuffix, bindOpt, sqlTypeInfoPtr);
-    if (_quantitativeType == QuantitativeType::kPow) {
+  void bindUniforms(gfx::Material& material,
+                    const std::string& extra_suffix,
+                    const BaseScale::BindOptions& bind_opt,
+                    const SQLTypeInfo* sql_type_info) final {
+    Scale<DomainType, RangeType>::bindUniforms(
+        material, extra_suffix, bind_opt, sql_type_info);
+    if (quantitative_type_ == QuantitativeType::kPow) {
       material.setUniformAttribute(
-          "uExponent_" + this->_prntBaseScale.getName() + extraSuffix, _powExponent);
+          "uExponent_" + this->parent_base_scale_.getName() + extra_suffix,
+          pow_exponent_);
     }
   }
 
-  void _bindImplementationSubroutines(::GfxDriver::ShaderManager::Builder& builder,
-                                      const std::string& extraSuffix,
-                                      bool isAccumFinalPass) final {
+  void bindImplementationSubroutines(gfx::ShaderManager::Builder& builder,
+                                     const std::string& extra_suffix,
+                                     bool is_accum_final_pass) final {
     // We need to set these subroutines IF:
     //  - no accumulator has been set on this scale
     //  - accumulator is set and it's the final accumulator pass but NOT for the initial
     //  pass
     // FIXME(scb): This is not a sane API, but it is current logical requirement
-    if (isAccumFinalPass == this->_prntBaseScale.hasAccumulator()) {
+    if (is_accum_final_pass == this->parent_base_scale_.hasAccumulator()) {
       // TODO(croot): cache these name bindings so we're not building up these strings
       // every time.
 
-      std::string transformFunc;
-      std::string interpFunc;
-      switch (_quantitativeType) {
+      std::string transform_func;
+      std::string interp_func;
+      switch (quantitative_type_) {
         case QuantitativeType::kLinear:
-          transformFunc = "passThruTransform";
+          transform_func = "passThruTransform";
           break;
         case QuantitativeType::kLog:
-          transformFunc = "logTransform";
+          transform_func = "logTransform";
           break;
         case QuantitativeType::kPow:
-          transformFunc = "powTransform";
+          transform_func = "powTransform";
           break;
         case QuantitativeType::kSqrt:
-          transformFunc = "sqrtTransform";
+          transform_func = "sqrtTransform";
           break;
         default:
-          THROW_RUNTIME_EX("ScaleType " + to_string(this->_prntBaseScale.getType()) +
+          THROW_RUNTIME_EX("ScaleType " + to_string(this->parent_base_scale_.getType()) +
                            " does not have a supported glsl transform func.");
       }
 
-      switch (_interpType) {
+      switch (interp_type_) {
         case ScaleInterpType::kHsl:
         case ScaleInterpType::kHcl:
-          interpFunc = "colorInterpHslHcl";
+          interp_func = "colorInterpHslHcl";
           break;
         case ScaleInterpType::kHslLong:
         case ScaleInterpType::kHclLong:
-          interpFunc = "colorInterpHslHclLong";
+          interp_func = "colorInterpHslHclLong";
           break;
         default:
-          interpFunc = "defaultInterp";
+          interp_func = "defaultInterp";
           break;
       }
 
       // TODO: string_view
-      const std::string name = this->_prntBaseScale.getName();
-      transformFunc += "_" + name + extraSuffix;
-      interpFunc += "_" + name + extraSuffix;
+      const std::string name = this->parent_base_scale_.getName();
+      transform_func += "_" + name + extra_suffix;
+      interp_func += "_" + name + extra_suffix;
 
       builder.addSubroutineBinding(
-          "quantTransform_" + name + extraSuffix, transformFunc, true);
-      builder.addSubroutineBinding("quantInterp_" + name + extraSuffix, interpFunc, true);
+          "quantTransform_" + name + extra_suffix, transform_func, true);
+      builder.addSubroutineBinding(
+          "quantInterp_" + name + extra_suffix, interp_func, true);
     }
   }
 
-  BaseScale::ScaleShaderType _getShaderType() final {
+  BaseScale::ScaleShaderType getShaderType() final {
     return BaseScale::ScaleShaderType::kQuantitative;
   }
 
-  void _modifyShaderTemplate(GfxDriver::ShaderManager::Builder& builder) const final {
-    builder.replaceAllTags("useClamp", std::to_string(_useClamp));
+  void modifyShaderTemplate(gfx::ShaderManager::Builder& builder) const final {
+    builder.replaceAllTags("useClamp", std::to_string(use_clamp_));
   }
 
   // Log support (DomainType=double only)
   template <typename T = DomainType, EnableIfDouble<T>* = nullptr>
-  static void _validateLogFunc(const JSONLocation& json_loc, const T& val) {
+  static void validateLogFunc(const JSONLocation& json_loc, const T& val) {
     RUNTIME_EX_ASSERT(val > 0,
                       RapidJSONUtils::createJsonParseError(
                           json_loc,
@@ -444,11 +446,11 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   }
 
   template <typename T = DomainType, EnableIfNotDouble<T>* = nullptr>
-  static void _validateLogFunc(const JSONLocation& json_loc, const T& val) {}
+  static void validateLogFunc(const JSONLocation& json_loc, const T& val) {}
 
   // Sqrt scale support (DomainType=double only)
   template <typename T = DomainType, EnableIfDouble<T>* = nullptr>
-  static void _validateSqrtFunc(const JSONLocation& json_loc, const T& val) {
+  static void validateSqrtFunc(const JSONLocation& json_loc, const T& val) {
     RUNTIME_EX_ASSERT(
         val >= 0,
         RapidJSONUtils::createJsonParseError(
@@ -457,7 +459,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   }
 
   template <typename T = DomainType, EnableIfNotDouble<T>* = nullptr>
-  static void _validateSqrtFunc(const JSONLocation& json_loc, const T& val) {}
+  static void validateSqrtFunc(const JSONLocation& json_loc, const T& val) {}
 
   // Pow scale support
 
@@ -465,12 +467,12 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   // a pow() of a float in glsl. That, and because of polymorphism issues when
   // there's a ScaleRef() object doing type coercion, it's easiest to just
   // keep this as a float.
-  float _powExponent;
+  float pow_exponent_;
 
   template <typename T = DomainType, EnableIfDouble<T>* = nullptr>
-  static void _validatePowFunc(const JSONLocation& json_loc,
-                               const DomainType& val,
-                               const float exponent) {
+  static void validatePowFunc(const JSONLocation& json_loc,
+                              const DomainType& val,
+                              const float exponent) {
     if (math_errhandling & MATH_ERREXCEPT) {
       std::feclearexcept(FE_ALL_EXCEPT);
       std::pow(val, exponent);
@@ -515,15 +517,15 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   }
 
   template <typename T = DomainType, EnableIfNotDouble<T>* = nullptr>
-  static void _validatePowFunc(const JSONLocation& json_loc,
-                               const DomainType& val,
-                               const float exponent) {}
+  static void validatePowFunc(const JSONLocation& json_loc,
+                              const DomainType& val,
+                              const float exponent) {}
 
   // Interpolator support
-  bool _validateInterpolator(const ScaleInterpType interpType) {
-    auto interps = _getSupportedInterpolators();
+  bool validateInterpolator(const ScaleInterpType interp_type) {
+    auto interps = getSupportedInterpolators();
     for (auto& interp : interps) {
-      if (interp == interpType) {
+      if (interp == interp_type) {
         return true;
       }
     }
@@ -531,50 +533,48 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   }
 
   template <typename T = RangeType,
-            typename std::enable_if_t<std::is_arithmetic<T>::value>* = nullptr>
-  std::vector<ScaleInterpType> _getSupportedInterpolators() const {
+            typename std::enable_if_t<std::is_arithmetic_v<T>>* = nullptr>
+  std::vector<ScaleInterpType> getSupportedInterpolators() const {
     return {};
   }
 
   template <typename T = RangeType,
-            ::GfxDriver::EnableIfSpecificColorType<T, ::GfxDriver::ColorRGBA>* = nullptr>
-  std::vector<ScaleInterpType> _getSupportedInterpolators() const {
+            gfx::EnableIfSpecificColorType<T, gfx::ColorRGBA>* = nullptr>
+  std::vector<ScaleInterpType> getSupportedInterpolators() const {
     return {ScaleInterpType::kRgb};
   }
 
   template <typename T = RangeType,
-            ::GfxDriver::EnableIfSpecificColorType<T, ::GfxDriver::ColorHSL>* = nullptr>
-  std::vector<ScaleInterpType> _getSupportedInterpolators() const {
+            gfx::EnableIfSpecificColorType<T, gfx::ColorHSL>* = nullptr>
+  std::vector<ScaleInterpType> getSupportedInterpolators() const {
     return {ScaleInterpType::kHsl, ScaleInterpType::kHslLong};
   }
 
   template <typename T = RangeType,
-            ::GfxDriver::EnableIfSpecificColorType<T, ::GfxDriver::ColorLAB>* = nullptr>
-  std::vector<ScaleInterpType> _getSupportedInterpolators() const {
+            gfx::EnableIfSpecificColorType<T, gfx::ColorLAB>* = nullptr>
+  std::vector<ScaleInterpType> getSupportedInterpolators() const {
     return {ScaleInterpType::kLab};
   }
 
   template <typename T = RangeType,
-            ::GfxDriver::EnableIfSpecificColorType<T, ::GfxDriver::ColorHCL>* = nullptr>
-  std::vector<ScaleInterpType> _getSupportedInterpolators() const {
+            gfx::EnableIfSpecificColorType<T, gfx::ColorHCL>* = nullptr>
+  std::vector<ScaleInterpType> getSupportedInterpolators() const {
     return {ScaleInterpType::kHcl, ScaleInterpType::kHclLong};
   }
 
-  void _bindAccumulatorColors(GfxDriver::Material& material,
-                              const std::string& attrName) final {
-    RUNTIME_EX_ASSERT(this->_prntBaseScale.getRangeDataType() == QueryDataType::COLOR,
+  void bindAccumulatorColors(gfx::Material& material,
+                             const std::string& attr_name) final {
+    RUNTIME_EX_ASSERT(this->parent_base_scale_.getRangeDataType() == QueryDataType::COLOR,
                       "Colors are currently the only supported accumulation types.");
 
-    auto data = this->_getRangeVectorData();
-    if (this->_hasNullVal) {
-      data.push_back(this->_nullVal);
+    auto data = this->getRangeVectorData();
+    if (this->has_null_val_) {
+      data.push_back(this->null_val_);
     }
 
-    CHECK(static_cast<uint32_t>(data.size()) == _getNumValuesForAccumulation());
-    material.setUniformAttribute(attrName, data);
+    CHECK(static_cast<uint32_t>(data.size()) == getNumValuesForAccumulation());
+    material.setUniformAttribute(attr_name, data);
   }
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_SCALES_QUANTITATIVE_SCALE_H_

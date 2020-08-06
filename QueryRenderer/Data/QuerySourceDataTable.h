@@ -38,12 +38,12 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
   template <typename T,
             typename std::enable_if<std::integral_constant<
                 bool,
-                std::is_arithmetic<T>::value ||
-                    std::is_same<std::string, typename std::remove_cv<T>::type>::value>::
+                std::is_arithmetic_v<T> ||
+                    std::is_same_v<std::string, typename std::remove_cv<T>::type>>::
                                         value>::type* = nullptr>
   std::vector<T> getTypedVectorData(const std::string& attr) const {
     CHECK(xform_);
-    InteropBufferMgr mapped_buffers(_ctx.getCudaMgr(), _ctx.getGlobalContext());
+    InteropBufferMgr mapped_buffers(ctx_.getCudaMgr(), ctx_.getGlobalContext());
 
     RUNTIME_EX_ASSERT(xform_->hasOutput(attr),
                       createJSONRefError("Cannot evaluate operator for \"" + attr +
@@ -52,28 +52,27 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
     auto op = xform_->getOutputOp(attr);
     CHECK(op);
     if (op->isVectorOp()) {
-      auto eval_result = op->evaluateVector<T>(_name, &mapped_buffers);
+      auto eval_result = op->evaluateVector<T>(name_, &mapped_buffers);
       LOG_IF(INFO, !eval_result.eval_finished)
           << "Distributed transform evaluation for output \"" << attr
           << "\" will be continued on the "
-          << (_ctx.isAggregatorRender() ? "leaves" : "aggregator") << ".";
+          << (ctx_.isAggregatorRender() ? "leaves" : "aggregator") << ".";
       return eval_result.vector;
     }
-    auto eval_result = op->evaluateValue<T>(_name, &mapped_buffers);
+    auto eval_result = op->evaluateValue<T>(name_, &mapped_buffers);
     LOG_IF(INFO, !eval_result.eval_finished)
         << "Distributed transform evaluation for output \"" << attr
         << "\" will be continued on the "
-        << (_ctx.isAggregatorRender() ? "leaves" : "aggregator") << ".";
+        << (ctx_.isAggregatorRender() ? "leaves" : "aggregator") << ".";
     return {eval_result.value};
   }
 
-  template <typename T,
-            typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
+  template <typename T, typename std::enable_if<std::is_arithmetic_v<T>>::type* = nullptr>
   std::vector<T> getTypedVectorData(const std::vector<std::string>& attrs) const {
     CHECK(xform_);
     std::vector<T> rtn_vals;
 
-    InteropBufferMgr mapped_buffers(_ctx.getCudaMgr(), _ctx.getGlobalContext());
+    InteropBufferMgr mapped_buffers(ctx_.getCudaMgr(), ctx_.getGlobalContext());
     for (const auto& attr : attrs) {
       RUNTIME_EX_ASSERT(xform_->hasOutput(attr),
                         createJSONRefError("Cannot evaluate operator for \"" + attr +
@@ -87,11 +86,11 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
               "Cannot evaluate operator for \"" + attr +
               "\". It is an operator resulting in a array, which is not supported."));
 
-      auto eval_result = op->evaluateValue<T>(_name, &mapped_buffers);
+      auto eval_result = op->evaluateValue<T>(name_, &mapped_buffers);
       LOG_IF(INFO, !eval_result.eval_finished)
           << "Distributed transform evaluation for output \"" << attr
           << "\" will be continued on the "
-          << (_ctx.isAggregatorRender() ? "leaves" : "aggregator") << ".";
+          << (ctx_.isAggregatorRender() ? "leaves" : "aggregator") << ".";
 
       rtn_vals.push_back(eval_result.value);
     }
@@ -111,7 +110,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
 
   void markAggXformsDirtyAfterRenderStep() {
     CHECK(xform_);
-    xform_->_markAggOpsDirtyAfterRenderStep(_name);
+    xform_->_markAggOpsDirtyAfterRenderStep(name_);
   }
 
   void postJSONUpdate() final {

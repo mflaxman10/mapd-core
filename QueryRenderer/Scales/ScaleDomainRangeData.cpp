@@ -1,13 +1,13 @@
-#include "ScaleDomainRangeData.h"
+#include "QueryRenderer/Scales/ScaleDomainRangeData.h"
 
-#include <GfxDriver/Colors/ColorUnion.h>
+#include "GfxDriver/Colors/ColorUnion.h"
 
-using ::GfxDriver::ColorHCL;
-using ::GfxDriver::ColorHSL;
-using ::GfxDriver::ColorLAB;
-using ::GfxDriver::ColorRGBA;
-using ::GfxDriver::ColorUnion;
-using ::GfxDriver::TypeGLSLShPtr;
+using ::gfx::ColorHCL;
+using ::gfx::ColorHSL;
+using ::gfx::ColorLAB;
+using ::gfx::ColorRGBA;
+using ::gfx::ColorUnion;
+using ::gfx::TypeGLSLShPtr;
 
 namespace QueryRenderer {
 
@@ -29,18 +29,18 @@ ColorRGBA ScaleDomainRangeData<ColorRGBA>::getDataValueFromJSONObj(
 }
 
 template <>
-std::pair<bool, bool> ScaleDomainRangeData<ColorRGBA>::_updateDataFromDataRef(
+std::pair<bool, bool> ScaleDomainRangeData<ColorRGBA>::updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& data_loc,
-    const QueryDataTableShPtr& tablePtr) {
+    const QueryDataTableShPtr& table) {
   THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
       data_loc, "Color domain/ranges do not currently support data references."));
   return std::make_pair(false, false);
 }
 
 template <>
-void ScaleDomainRangeData<ColorRGBA>::_setFromStringValue(const JSONLocation& str_loc,
-                                                          ScaleType type) {
+void ScaleDomainRangeData<ColorRGBA>::setFromStringValue(const JSONLocation& str_loc,
+                                                         ScaleType type) {
   CHECK(false) << RapidJSONUtils::getPointerPath(str_loc.getPathRef());
 }
 
@@ -62,18 +62,18 @@ ColorHSL ScaleDomainRangeData<ColorHSL>::getDataValueFromJSONObj(
 }
 
 template <>
-std::pair<bool, bool> ScaleDomainRangeData<ColorHSL>::_updateDataFromDataRef(
+std::pair<bool, bool> ScaleDomainRangeData<ColorHSL>::updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& json_loc,
-    const QueryDataTableShPtr& tablePtr) {
+    const QueryDataTableShPtr& table) {
   THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
       json_loc, "Color domain/ranges do not currently support data references."));
   return std::make_pair(false, false);
 }
 
 template <>
-void ScaleDomainRangeData<ColorHSL>::_setFromStringValue(const JSONLocation& str_loc,
-                                                         ScaleType type) {
+void ScaleDomainRangeData<ColorHSL>::setFromStringValue(const JSONLocation& str_loc,
+                                                        ScaleType type) {
   CHECK(false) << RapidJSONUtils::getPointerPath(str_loc.getPathRef());
 }
 
@@ -95,18 +95,18 @@ ColorLAB ScaleDomainRangeData<ColorLAB>::getDataValueFromJSONObj(
 }
 
 template <>
-std::pair<bool, bool> ScaleDomainRangeData<ColorLAB>::_updateDataFromDataRef(
+std::pair<bool, bool> ScaleDomainRangeData<ColorLAB>::updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& data_loc,
-    const QueryDataTableShPtr& tablePtr) {
+    const QueryDataTableShPtr& table) {
   THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
       data_loc, "Color domain/ranges do not currently support data references."));
   return std::make_pair(false, false);
 }
 
 template <>
-void ScaleDomainRangeData<ColorLAB>::_setFromStringValue(const JSONLocation& str_loc,
-                                                         ScaleType type) {
+void ScaleDomainRangeData<ColorLAB>::setFromStringValue(const JSONLocation& str_loc,
+                                                        ScaleType type) {
   CHECK(false) << RapidJSONUtils::getPointerPath(str_loc.getPathRef());
 }
 
@@ -128,18 +128,18 @@ ColorHCL ScaleDomainRangeData<ColorHCL>::getDataValueFromJSONObj(
 }
 
 template <>
-std::pair<bool, bool> ScaleDomainRangeData<ColorHCL>::_updateDataFromDataRef(
+std::pair<bool, bool> ScaleDomainRangeData<ColorHCL>::updateDataFromDataRef(
     const ScaleType type,
     const JSONLocation& data_loc,
-    const QueryDataTableShPtr& tablePtr) {
+    const QueryDataTableShPtr& table) {
   THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
       data_loc, "Color domain/ranges do not currently support data references."));
   return std::make_pair(false, false);
 }
 
 template <>
-void ScaleDomainRangeData<ColorHCL>::_setFromStringValue(const JSONLocation& str_loc,
-                                                         ScaleType type) {
+void ScaleDomainRangeData<ColorHCL>::setFromStringValue(const JSONLocation& str_loc,
+                                                        ScaleType type) {
   CHECK(false) << RapidJSONUtils::getPointerPath(str_loc.getPathRef());
 }
 
@@ -161,34 +161,34 @@ std::string ScaleDomainRangeData<std::string>::getDataValueFromJSONObj(
 }
 
 template <>
-std::vector<std::string> ScaleDomainRangeData<std::string>::_getDataFromEmbeddedDataRef(
-    const std::vector<std::string>& columnNames,
-    BaseQueryDataTable* dataRefPtr) {
+std::vector<std::string> ScaleDomainRangeData<std::string>::getDataFromEmbeddedDataRef(
+    const std::vector<std::string>& column_names,
+    BaseQueryDataTable* data_ref) {
   throw std::runtime_error(
       "String domain/ranges do not support embedded data references");
   return {};
 }
 
 template <>
-std::vector<std::string> ScaleDomainRangeData<std::string>::_getDataFromSourcedDataRef(
-    const std::vector<std::string>& columnNames,
-    BaseQueryDataTable* dataRefPtr) {
-  auto sourcedDataPtr = dynamic_cast<QuerySourceDataTable*>(dataRefPtr);
-  CHECK(sourcedDataPtr);
-  const auto arraycol =
-      BaseScaleDomainRangeData::validateArrayColsFromDataRef(columnNames, sourcedDataPtr);
-  if (!arraycol.size()) {
-    throw std::runtime_error("The output \"" + columnNames[0] +
-                             "\" from source data table \"" + sourcedDataPtr->getName() +
+std::vector<std::string> ScaleDomainRangeData<std::string>::getDataFromSourcedDataRef(
+    const std::vector<std::string>& column_names,
+    BaseQueryDataTable* data_ref) {
+  auto source_data = dynamic_cast<QuerySourceDataTable*>(data_ref);
+  CHECK(source_data);
+  const auto array_col =
+      BaseScaleDomainRangeData::validateArrayColsFromDataRef(column_names, source_data);
+  if (!array_col.size()) {
+    throw std::runtime_error("The output \"" + column_names[0] +
+                             "\" from source data table \"" + source_data->getName() +
                              "\" is not an array output. String domain/ranges can only "
                              "reference outputs that result in string arrays.");
   }
-  return sourcedDataPtr->getTypedVectorData<std::string>(arraycol);
+  return source_data->getTypedVectorData<std::string>(array_col);
 }
 
 template <>
-void ScaleDomainRangeData<std::string>::_setFromStringValue(const JSONLocation& str_loc,
-                                                            ScaleType type) {
+void ScaleDomainRangeData<std::string>::setFromStringValue(const JSONLocation& str_loc,
+                                                           ScaleType type) {
   CHECK(false) << RapidJSONUtils::getPointerPath(str_loc.getPathRef());
 }
 

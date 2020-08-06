@@ -1,5 +1,11 @@
 #pragma once
 
+#include <map>
+#include <set>
+
+#include <rapidjson/document.h>
+#include <rapidjson/pointer.h>
+
 #include "GfxDriver/Drivers/GL/Resources/Types.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
@@ -9,12 +15,6 @@
 #include "QueryRenderer/Types.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
 #include "Shared/Rendering/RenderQueryOptions.h"
-
-#include "rapidjson/document.h"
-#include "rapidjson/pointer.h"
-
-#include <map>
-#include <set>
 
 namespace QueryRenderer {
 
@@ -67,8 +67,8 @@ class BaseQueryDataTableJSON : public JSONRefObject {
   virtual bool jsonNeedsUpdating() const { return false; }
 
  protected:
-  void _toJSONInternal(rapidjson::Value& obj,
-                       rapidjson::Document::AllocatorType& allocator) const final {
+  void toJSONInternal(rapidjson::Value& obj,
+                      rapidjson::Document::AllocatorType& allocator) const final {
     THROW_RUNTIME_EX(
         createJSONRefError("Evaluating data table to JSON is not currently supported."));
   }

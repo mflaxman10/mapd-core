@@ -61,7 +61,7 @@ fi
 
 echo '[' > unittest_cluster_data/cluster.js
 echo '{"host": "localhost", "port": 9191, "role": "dbleaf"},' >> unittest_cluster_data/cluster.js
-echo '{"host": "localhost", "port": 9291, "role": "dbleaf"},' >> unittest_cluster_data/cluster.js 
+echo '{"host": "localhost", "port": 9291, "role": "dbleaf"},' >> unittest_cluster_data/cluster.js
 echo '{"host": "localhost", "port": 9041, "role": "string"}' >> unittest_cluster_data/cluster.js
 echo ']' >> unittest_cluster_data/cluster.js
 
@@ -117,7 +117,7 @@ MAPD_SDS1_PID=$!
 ./bin/omnisci_server unittest_cluster_data/leaf1 $LEAF1_GPU_ARG --enable-columnar-output=$COLUMNAR --enable-union=1 --port 9191 --http-port 9190 --calcite-port 9193 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf1> /' | tee unittest_cluster_data/leaf1.log) &
 MAPD_LEAD1_PID=$!
 
-./bin/omnisci_server unittest_cluster_data/leaf2 $LEAF1_GPU_ARG --enable-columnar-output=$COLUMNAR --enable-union=1 --port 9291 --http-port 9290 --calcite-port 9293 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf2> /' | tee unittest_cluster_data/leaf2.log) &
+./bin/omnisci_server unittest_cluster_data/leaf2 $LEAF2_GPU_ARG --enable-columnar-output=$COLUMNAR --enable-union=1 --port 9291 --http-port 9290 --calcite-port 9293 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf2> /' | tee unittest_cluster_data/leaf2.log) &
 MAPD_LEAD2_PID=$!
 
 if $AGGREGATOR ; then

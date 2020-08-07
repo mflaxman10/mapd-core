@@ -1,4 +1,5 @@
-#include "StringUtils.h"
+#include "QueryRenderer/Utils/StringUtils.h"
+
 #include <algorithm>
 
 namespace QueryRenderer {

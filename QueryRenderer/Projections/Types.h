@@ -1,11 +1,10 @@
-#ifndef QUERYRENDERER_PROJECTIONS_TYPES_H_
-#define QUERYRENDERER_PROJECTIONS_TYPES_H_
+#pragma once
 
 #include <memory>
 
 namespace QueryRenderer {
 
-enum class ProjectionType { MERCATOR = 0, UNDEFINED };
+enum class ProjectionType { kMercator = 0, kUndefined };
 
 class Projection;
 using ProjectionShPtr = std::shared_ptr<Projection>;
@@ -18,5 +17,3 @@ struct ProjectionShaderShPtrPair {
   ProjectionShaderShPtr y;
 };
 }  // namespace QueryRenderer
-
-#endif

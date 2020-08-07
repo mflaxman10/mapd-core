@@ -1,11 +1,11 @@
-#ifndef QUERYRENDERER_PROJECTIONS_POLICYTMPL_
-#define QUERYRENDERER_PROJECTIONS_POLICYTMPL_
+#pragma once
 
-#include <GfxDriver/Drivers/GL/Resources/Types.h>
+#include "GfxDriver/Resources/Types.h"
+#include "QueryRenderer/Utils/thrust/ThrustExecutionContext.h"
 
 namespace QueryRenderer {
 
-using ::GfxDriver::BufferLayoutShPtr;
+using ::gfx::BufferLayoutShPtr;
 
 class ProjectionTransformationPolicy {
  public:
@@ -14,7 +14,7 @@ class ProjectionTransformationPolicy {
                  uint64_t num_bytes,
                  const BufferLayoutShPtr& data_layout,
                  const std::string& x_attr_name,
-                 const int64_t* const invalidkey) const = 0;
+                 const int64_t* const invalid_key) const = 0;
   virtual void y(DataMgrThrustContext& thrust_context,
                  int8_t* handle,
                  uint64_t num_bytes,
@@ -24,5 +24,3 @@ class ProjectionTransformationPolicy {
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_PROJECTIONS_POLICYTMPL_

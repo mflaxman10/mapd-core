@@ -1,12 +1,9 @@
-#ifndef QUERYRENDERER_TYPEUTILS_H_
-#define QUERYRENDERER_TYPEUTILS_H_
+#pragma once
 
-#include <Shared/sqltypes.h>
-#include "../Data/Types.h"
+#include "QueryRenderer/Data/Types.h"
+#include "Shared/sqltypes.h"
 
 namespace QueryRenderer {
-SQLTypeInfo getFltEquivType(const SQLTypeInfo& type);
-QueryDataType getFltEquivType(const QueryDataType dataType);
+SQLTypeInfo getFloatEquivalentType(const SQLTypeInfo& type);
+QueryDataType getFloatEquivalentType(const QueryDataType data_type);
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_TYPEUTILS_H_

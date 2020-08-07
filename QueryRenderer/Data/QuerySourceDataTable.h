@@ -67,7 +67,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
     return {eval_result.value};
   }
 
-  template <typename T, typename std::enable_if<std::is_arithmetic_v<T>>::type* = nullptr>
+  template <typename T, typename std::enable_if_t<std::is_arithmetic_v<T>>* = nullptr>
   std::vector<T> getTypedVectorData(const std::vector<std::string>& attrs) const {
     CHECK(xform_);
     std::vector<T> rtn_vals;

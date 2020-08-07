@@ -181,7 +181,7 @@ std::string to_string(const BufferType value);
  **/
 
 uint32_t pixelFormatDataSize(const PixelFormat pixelFormat);
-BufferAttrType getFltEquivType(const BufferAttrType intype);
+BufferAttrType getFloatEquivalentType(const BufferAttrType intype);
 
 /**
  * streaming

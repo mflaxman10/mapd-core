@@ -605,7 +605,7 @@ OpEvaluatorShPtr AggAvgOp::Evaluator::create(
 }
 
 SQLTypeInfo AggAvgOp::getOutputType() const {
-  return getFltEquivType(AggOp::getOutputType());
+  return getFloatEquivalentType(AggOp::getOutputType());
 }
 
 const XformOp::EvalResult AggAvgOp::_evaluate(
@@ -627,7 +627,7 @@ const XformOp::EvalResult AggAvgOp::_evaluate(
 
 /**************** SQDIFFSUM evaluation (variance dependency only) ******************/
 SQLTypeInfo AggSqDiffSumOp::getOutputType() const {
-  return getFltEquivType(AggOp::getOutputType());
+  return getFloatEquivalentType(AggOp::getOutputType());
 }
 
 const XformOp::EvalResult AggSqDiffSumOp::_evaluate(
@@ -731,7 +731,7 @@ OpEvaluatorShPtr AggVarianceOp::Evaluator::create(
 }
 
 SQLTypeInfo AggVarianceOp::getOutputType() const {
-  return getFltEquivType(AggOp::getOutputType());
+  return getFloatEquivalentType(AggOp::getOutputType());
 }
 
 const XformOp::EvalResult AggVarianceOp::_evaluate(
@@ -813,7 +813,7 @@ OpEvaluatorShPtr AggStdDevOp::Evaluator::create(
 }
 
 SQLTypeInfo AggStdDevOp::getOutputType() const {
-  return getFltEquivType(AggOp::getOutputType());
+  return getFloatEquivalentType(AggOp::getOutputType());
 }
 
 const XformOp::EvalResult AggStdDevOp::_evaluate(
@@ -944,7 +944,7 @@ void AggDistinctHistogramOp::serializePropsFromJSONObj(std::stringstream& ss,
 SQLTypeInfo AggQuantileOp::getOutputType() const {
   // NOTE: median is a floating-pt value to properly handle the case
   // where there is an even number of values to compute the median
-  return getFltEquivType(AggOp::getOutputType());
+  return getFloatEquivalentType(AggOp::getOutputType());
 }
 
 const XformOp::EvalResult AggQuantileOp::_evaluate(

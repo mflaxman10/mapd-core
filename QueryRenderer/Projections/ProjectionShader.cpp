@@ -1,4 +1,5 @@
-#include "ProjectionShader.h"
+#include "QueryRenderer/Projections/ProjectionShader.h"
+
 #include <boost/algorithm/string/join.hpp>
 
 namespace QueryRenderer {
@@ -13,7 +14,7 @@ void ProjectionShader::addUniform(const std::string& type, const std::string& na
 
 void ProjectionShader::addFunctionArgument(const std::string& type,
                                            const std::string& name) {
-  funcArgs_.push_back("in " + type + " " + name);
+  func_args_.push_back("in " + type + " " + name);
 }
 
 void ProjectionShader::setFunctionBody(const std::string& body) {
@@ -21,15 +22,15 @@ void ProjectionShader::setFunctionBody(const std::string& body) {
 }
 
 std::string ProjectionShader::getFunctionDeclaration(
-    const std::string& funcName,
-    const std::string& returnType) const {
+    const std::string& func_name,
+    const std::string& return_type) const {
   std::string ret;
 
-  ret += returnType;
+  ret += return_type;
   ret += " ";
-  ret += funcName;
+  ret += func_name;
   ret += "(";
-  ret += boost::algorithm::join(funcArgs_, " ");
+  ret += boost::algorithm::join(func_args_, " ");
 
   ret += ")";
 
@@ -43,16 +44,16 @@ std::string ProjectionShader::getFunctionBody() const {
 std::string ProjectionShader::getDecl() const {
   std::string ret;
 
-  for (auto& defineStr : defines_) {
-    ret += defineStr + "\n";
+  for (auto& define_str : defines_) {
+    ret += define_str + "\n";
   }
   ret += "\n";
 
   // TODO(scb): Builder should handle UBO and tag
   if (uniforms_.size()) {
     ret += "layout(std140) uniform PROJECTION_UBO_TYPE_" + name_ + " {\n";
-    for (auto& uniformStr : uniforms_) {
-      ret += "  " + uniformStr + "\n";
+    for (auto& uniform_str : uniforms_) {
+      ret += "  " + uniform_str + "\n";
     }
     ret += "};\n";
   }

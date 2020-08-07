@@ -1,12 +1,11 @@
-#include "Projection.h"
-#include <GfxDriver/Math/Matrix2d.h>
-#include "../Data/Utils.h"
-#include "../Utils/CudaUtils.h"
-#include "Utils.h"
+#include "QueryRenderer/Projections/Projection.h"
 
-#include "Mercator/MercatorPolicy.h"
-
-#include <GfxDriver/Pipeline/BufferLayoutManager.h>
+#include "GfxDriver/Math/Matrix2d.h"
+#include "GfxDriver/Pipeline/BufferLayoutManager.h"
+#include "QueryRenderer/Data/Utils.h"
+#include "QueryRenderer/Projections/Mercator/MercatorPolicy.h"
+#include "QueryRenderer/Projections/Utils.h"
+#include "QueryRenderer/Utils/CudaUtils.h"
 
 #ifdef HAVE_CUDA
 #include <thrust/device_ptr.h>
@@ -15,19 +14,19 @@
 namespace QueryRenderer {
 
 void Projection::updateShaderFunction(
-    ::GfxDriver::ShaderManager::Builder& builder,
-    const std::string& funcName,
-    const std::string& funcType,
-    const ProjectionShaderShPtr& projectionShaderSrcPtr) {
+    gfx::ShaderManager::Builder& builder,
+    const std::string& func_name,
+    const std::string& func_type,
+    const ProjectionShaderShPtr& projection_shader_src) {
   // TODO(scb): add subcomponents to the Builder
-  auto funcDeclaration =
-      projectionShaderSrcPtr->getFunctionDeclaration(funcName, funcType);
-  auto funcBody = projectionShaderSrcPtr->getFunctionBody();
+  auto func_declaration =
+      projection_shader_src->getFunctionDeclaration(func_name, func_type);
+  auto func_body = projection_shader_src->getFunctionBody();
 
-  auto func = funcDeclaration + "{\n" + funcBody + "}";
-  boost::replace_all(func, builder.makeTag("inTType"), funcType);
+  auto func = func_declaration + "{\n" + func_body + "}";
+  boost::replace_all(func, builder.makeTag("inTType"), func_type);
 
-  builder.replaceFunctionDefinition(funcName, func, false);
+  builder.replaceFunctionDefinition(func_name, func, false);
 }
 
 bool MercatorProjection::updateFromJSONObj(const JSONLocation& json_loc) {
@@ -72,12 +71,12 @@ bool MercatorProjection::updateFromJSONObj(const JSONLocation& json_loc) {
 
       const auto x_loc = bounds_loc.getMember(JSONSchema_v1::Projections::kXProp);
       if (x_loc.isValid()) {
-        _xbounds = get_bounds(x_loc);
+        x_bounds_ = get_bounds(x_loc);
       }
 
       const auto y_loc = bounds_loc.getMember(JSONSchema_v1::Projections::kYProp);
       if (y_loc.isValid()) {
-        _ybounds = get_bounds(y_loc);
+        y_bounds_ = get_bounds(y_loc);
       }
     }
     return true;
@@ -87,12 +86,12 @@ bool MercatorProjection::updateFromJSONObj(const JSONLocation& json_loc) {
 }
 
 void MercatorProjection::applyProjectionTransformToData(
-    const QueryDataTableShPtr data_ptr,
+    const QueryDataTableShPtr data,
     Data_Namespace::DataMgr& data_mgr,
-    const GlobalRenderContext& globalContext,
+    const GlobalRenderContext& global_ctx,
     const std::vector<BaseMark::CoordAttrInfo2d>& coord_prop_info) const {
 #ifdef HAVE_CUDA
-  if (!data_ptr->hasData() || !coord_prop_info.size()) {
+  if (!data->hasData() || !coord_prop_info.size()) {
     // early out
     // TODO(croot): what about if a user puts in a uniform for x/y?
     // For example:
@@ -142,13 +141,13 @@ void MercatorProjection::applyProjectionTransformToData(
     if (x_col && y_col) {
       const auto& x_attr = *x_col;
       const auto& y_attr = *y_col;
-      auto query_data_layout = getDataLayoutForAttribute(data_ptr, x_attr);
-      CHECK(query_data_layout == getDataLayoutForAttribute(data_ptr, y_attr));
+      auto query_data_layout = getDataLayoutForAttribute(data, x_attr);
+      CHECK(query_data_layout == getDataLayoutForAttribute(data, y_attr));
       if (query_data_layout) {
-        query_data_layout->setSpatialProjection(ProjectionType::MERCATOR);
+        query_data_layout->setSpatialProjection(ProjectionType::kMercator);
         if (!query_data_layout->hasSpatialProjectionForAttr(x_attr)) {
           query_data_layout->setSpatialProjectionForAttr(x_attr, true);
-          const auto gl_layout = data_ptr->getAttributeGLDataLayout(x_attr);
+          const auto gl_layout = data->getAttributeGLDataLayout(x_attr);
           inputs.emplace(
               x_attr, query_data_layout->getAttrSQLTypeInfoRef(x_attr), gl_layout);
           xy_map.insert({x_attr, y_attr});
@@ -168,14 +167,13 @@ void MercatorProjection::applyProjectionTransformToData(
   }
 
   if (inputs.size()) {
-    InteropBufferMgr buffer_interop_handler(cuda_mgr_ptr, globalContext);
-    auto all_input_info =
-        buffer_interop_handler.getThrustBuffersForAttrs(data_ptr, inputs);
+    InteropBufferMgr buffer_interop_handler(cuda_mgr_ptr, global_ctx);
+    auto all_input_info = buffer_interop_handler.getThrustBuffersForAttrs(data, inputs);
 
-    auto perGpuWork = [&data_mgr, cuda_mgr_ptr](const auto& gpu_item,
-                                                const auto& data_layout,
-                                                const auto& x_attr_name,
-                                                const auto& y_attr_name) {
+    auto per_gpu_work = [&data_mgr, cuda_mgr_ptr](const auto& gpu_item,
+                                                  const auto& data_layout,
+                                                  const auto& x_attr_name,
+                                                  const auto& y_attr_name) {
       cuda_mgr_ptr->setContext(gpu_item.first);
       DataMgrThrustContext thrust_context(ThrustAllocator(&data_mgr, gpu_item.first));
       const auto offset =
@@ -200,15 +198,15 @@ void MercatorProjection::applyProjectionTransformToData(
     for (auto& input_info : all_input_info) {
       if (input_info.buffer_data_map.size()) {
         if (input_info.buffer_data_map.size() == 1) {
-          perGpuWork(*(input_info.buffer_data_map.begin()),
-                     input_info.buffer_layout,
-                     input_info.attr_name,
-                     xy_map.at(input_info.attr_name));
+          per_gpu_work(*(input_info.buffer_data_map.begin()),
+                       input_info.buffer_layout,
+                       input_info.attr_name,
+                       xy_map.at(input_info.attr_name));
         } else {
           std::vector<std::future<void>> threads;
           for (auto& item : input_info.buffer_data_map) {
             threads.push_back(std::async(std::launch::async,
-                                         perGpuWork,
+                                         per_gpu_work,
                                          item,
                                          input_info.buffer_layout,
                                          input_info.attr_name,
@@ -227,46 +225,46 @@ void MercatorProjection::applyProjectionTransformToData(
 }
 
 ProjectionShaderShPtrPair MercatorProjection::getShaderSrc() {
-  CHECK(xProjectionShaderPtr);
-  CHECK(yProjectionShaderPtr);
-  return {xProjectionShaderPtr, yProjectionShaderPtr};
+  CHECK(x_projection_shader_);
+  CHECK(y_projection_shader_);
+  return {x_projection_shader_, y_projection_shader_};
 }
 
-void MercatorProjection::setUniformAttributes(GfxDriver::Material& activeMaterial) {
+void MercatorProjection::setUniformAttributes(gfx::Material& active_material) {
 #ifdef HAVE_CUDA
-  auto xmin_bounds = MercatorTransformationPolicy::transformX(_xbounds[0]);
-  auto xmax_bounds = MercatorTransformationPolicy::transformX(_xbounds[1]);
-  double xscale = 1.0 / (xmax_bounds - xmin_bounds);
+  auto x_min_bounds = MercatorTransformationPolicy::transformX(x_bounds_[0]);
+  auto x_max_bounds = MercatorTransformationPolicy::transformX(x_bounds_[1]);
+  double x_scale = 1.0 / (x_max_bounds - x_min_bounds);
 
-  auto ymin_bounds = MercatorTransformationPolicy::transformY(_ybounds[0]);
-  auto ymax_bounds = MercatorTransformationPolicy::transformY(_ybounds[1]);
-  double yscale = 1.0 / (ymax_bounds - ymin_bounds);
+  auto y_min_bounds = MercatorTransformationPolicy::transformY(y_bounds_[0]);
+  auto y_max_bounds = MercatorTransformationPolicy::transformY(y_bounds_[1]);
+  double y_scale = 1.0 / (y_max_bounds - y_min_bounds);
 
-  ::GfxDriver::Math::Matrix2d<double> viewProjMatrix(
-      {xscale, 0, 0, yscale, -1.0 * xmin_bounds, -1.0 * ymin_bounds});
+  gfx::Math::Matrix2d<double> view_proj_matrix(
+      {x_scale, 0, 0, y_scale, -1.0 * x_min_bounds, -1.0 * y_min_bounds});
 #else
   // TODO(adb): If we don't have CUDA available, the projection will throw an error during
   // the transform step. Therefore, we can just set an empty matrix uniform when building
   // up the shaders.
-  ::GfxDriver::Math::Matrix2d<double> viewProjMatrix({0, 0, 0, 0, 0, 0});
+  gfx::Math::Matrix2d<double> view_proj_matrix({0, 0, 0, 0, 0, 0});
 #endif  // HAVE_CUDA
-  activeMaterial.setUniformAttribute("uProjectionViewProjMatrix",
-                                     viewProjMatrix.getDataArrayRef());
+  active_material.setUniformAttribute("uProjectionViewProjMatrix",
+                                      view_proj_matrix.getDataArrayRef());
 }
 
 void MercatorProjection::initShaderSource() {
-  xProjectionShaderPtr = std::make_shared<ProjectionShader>("x");
+  x_projection_shader_ = std::make_shared<ProjectionShader>("x");
 
-  xProjectionShaderPtr->addUniform("dmat3x2", "uProjectionViewProjMatrix");
-  xProjectionShaderPtr->addFunctionArgument("<inTType>", "x");
-  xProjectionShaderPtr->setFunctionBody(R"glsl(
+  x_projection_shader_->addUniform("dmat3x2", "uProjectionViewProjMatrix");
+  x_projection_shader_->addFunctionArgument("<inTType>", "x");
+  x_projection_shader_->setFunctionBody(R"glsl(
     return <inTType>( (double(x) + uProjectionViewProjMatrix[2][0]) * uProjectionViewProjMatrix[0][0] * double(viewport.width) );
 )glsl");
 
-  yProjectionShaderPtr = std::make_shared<ProjectionShader>("y");
+  y_projection_shader_ = std::make_shared<ProjectionShader>("y");
 
-  yProjectionShaderPtr->addFunctionArgument("<inTType>", "y");
-  yProjectionShaderPtr->setFunctionBody(R"glsl(
+  y_projection_shader_->addFunctionArgument("<inTType>", "y");
+  y_projection_shader_->setFunctionBody(R"glsl(
     return <inTType>( (double(y) + uProjectionViewProjMatrix[2][1]) * uProjectionViewProjMatrix[1][1] * double(viewport.height) );
 )glsl");
 }

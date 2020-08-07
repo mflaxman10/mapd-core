@@ -1,26 +1,27 @@
-#include "RapidJSONUtils.h"
-#include "NumericUtils.h"
-#include "StringUtils.h"
-#include "rapidjson/stringbuffer.h"
-#include "rapidjson/writer.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
+
+#include <rapidjson/stringbuffer.h>
+#include <rapidjson/writer.h>
+
+#include "QueryRenderer/Utils/NumericUtils.h"
+#include "QueryRenderer/Utils/StringUtils.h"
 
 namespace QueryRenderer {
 
 namespace {
 template <typename FromType,
           typename ToType,
-          typename std::enable_if<std::is_integral<FromType>::value>::type* = nullptr>
-bool isLosslessIntegralConversion(const AnyDataType& dataType) {
-  auto val = dataType.getVal<FromType>();
+          typename std::enable_if_t<std::is_integral_v<FromType>>* = nullptr>
+bool isLosslessIntegralConversion(const AnyDataType& data_type) {
+  auto val = data_type.getVal<FromType>();
   return static_cast<FromType>(static_cast<ToType>(val)) == val;
 }
 
-template <
-    typename FromType,
-    typename ToType,
-    typename std::enable_if<std::is_floating_point<FromType>::value>::type* = nullptr>
-bool isLosslessFloatingPtConversion(const AnyDataType& dataType) {
-  auto val = dataType.getVal<FromType>();
+template <typename FromType,
+          typename ToType,
+          typename std::enable_if_t<std::is_floating_point_v<FromType>>* = nullptr>
+bool isLosslessFloatingPtConversion(const AnyDataType& data_type) {
+  auto val = data_type.getVal<FromType>();
   auto convval = static_cast<FromType>(static_cast<ToType>(val)) == val;
   return convval <= val && convval >= val;
 }
@@ -55,47 +56,47 @@ std::string to_string(const JSONValueType type) {
 }  // namespace
 
 JSONLocation JSONLocation::operator[](const size_t i) const {
-  CHECK(value) << RapidJSONUtils::getPointerPath(path);
-  return JSONLocation(getRenderSessionRef(), &(*value)[i], path.Append(i));
+  CHECK(value_) << RapidJSONUtils::getPointerPath(path_);
+  return JSONLocation(getRenderSessionRef(), &(*value_)[i], path_.Append(i));
 }
 
 JSONLocation JSONLocation::operator[](const std::string& key) const {
-  CHECK(value) << RapidJSONUtils::getPointerPath(path);
+  CHECK(value_) << RapidJSONUtils::getPointerPath(path_);
   return JSONLocation(getRenderSessionRef(),
-                      &(*value)[key.c_str()],
-                      path.Append(key.c_str(), key.length()));
+                      &(*value_)[key.c_str()],
+                      path_.Append(key.c_str(), key.length()));
 }
 
 bool JSONLocation::hasMember(const std::string& key) const {
-  if (value) {
-    return value->HasMember(key.c_str());
+  if (value_) {
+    return value_->HasMember(key.c_str());
   }
   return false;
 }
 
 JSONLocation JSONLocation::getMember(const std::string& key) const {
   JSONLocation rtn{
-      getRenderSessionRef(), nullptr, path.Append(key.c_str(), key.length())};
-  const auto mitr = value->FindMember(key.c_str());
-  if (mitr != value->MemberEnd()) {
-    rtn.value = &mitr->value;
+      getRenderSessionRef(), nullptr, path_.Append(key.c_str(), key.length())};
+  const auto mitr = value_->FindMember(key.c_str());
+  if (mitr != value_->MemberEnd()) {
+    rtn.value_ = &mitr->value;
   }
   return rtn;
 }
 
 JSONLocation JSONLocation::getMember(const std::string& key,
-                                     const JSONValueType expectsType,
-                                     const bool isRequired) const {
+                                     const JSONValueType expects_type,
+                                     const bool is_required) const {
   if (hasMember(key)) {
     auto loc = getMember(key);
-    RUNTIME_EX_ASSERT(loc.isType(expectsType),
+    RUNTIME_EX_ASSERT(loc.isType(expects_type),
                       RapidJSONUtils::createJsonParseError(
                           loc,
                           "the \"" + key + "\" member must be of type " +
-                              to_string(expectsType) + "."));
+                              to_string(expects_type) + "."));
     return loc;
   } else {
-    RUNTIME_EX_ASSERT(!isRequired,
+    RUNTIME_EX_ASSERT(!is_required,
                       RapidJSONUtils::createJsonParseError(
                           *this, "\"" + key + "\" property is required."));
     return JSONLocation();
@@ -103,22 +104,22 @@ JSONLocation JSONLocation::getMember(const std::string& key,
 }
 
 JSONLocation JSONLocation::getArrayMember(const size_t i,
-                                          const JSONValueType expectsType) const {
+                                          const JSONValueType expects_type) const {
   CHECK(isArray());
   CHECK_LT(i, size());
   auto rtn = (*this)[i];
   RUNTIME_EX_ASSERT(
-      rtn.isType(expectsType),
+      rtn.isType(expects_type),
       RapidJSONUtils::createJsonParseError(
-          *this, "array member must be of type " + to_string(expectsType) + "."));
+          *this, "array member must be of type " + to_string(expects_type) + "."));
   return rtn;
 }
 
 std::vector<std::string> JSONLocation::getMemberNames() const {
-  std::vector<std::string> rtn(value ? value->MemberCount() : 0);
-  if (value) {
+  std::vector<std::string> rtn(value_ ? value_->MemberCount() : 0);
+  if (value_) {
     size_t i = 0;
-    for (auto itr = value->MemberBegin(); itr != value->MemberEnd(); ++itr, ++i) {
+    for (auto itr = value_->MemberBegin(); itr != value_->MemberEnd(); ++itr, ++i) {
       rtn[i] = itr->name.GetString();
     }
   }
@@ -132,30 +133,30 @@ std::string RapidJSONUtils::getObjAsString(const rapidjson::Value& obj) {
   return std::string(sb.GetString());
 }
 
-JSONRefErrorLogger RapidJSONUtils::createJsonParseError(const JSONLocation& objLoc,
-                                                        std::string&& errStr) {
+JSONRefErrorLogger RapidJSONUtils::createJsonParseError(const JSONLocation& obj_loc,
+                                                        std::string&& err_str) {
   return JSONRefErrorLogger(
-      objLoc.getRenderSessionRef(), objLoc.getPathRef(), std::move(errStr));
+      obj_loc.getRenderSessionRef(), obj_loc.getPathRef(), std::move(err_str));
 }
 
 JSONRefErrorLogger RapidJSONUtils::createJsonParseError(
-    const RenderSession& renderSession,
-    const rapidjson::Pointer& objPath,
-    std::string&& errStr) {
-  return JSONRefErrorLogger(renderSession, objPath, std::move(errStr));
+    const RenderSession& render_session,
+    const rapidjson::Pointer& obj_path,
+    std::string&& err_str) {
+  return JSONRefErrorLogger(render_session, obj_path, std::move(err_str));
 }
 
-QueryDataType RapidJSONUtils::getDataTypeFromJSONObj(const JSONLocation& objLoc,
-                                                     bool supportString) {
-  return getAnyDataFromJSONObj(objLoc, supportString).getType();
+QueryDataType RapidJSONUtils::getDataTypeFromJSONObj(const JSONLocation& obj_loc,
+                                                     bool support_string) {
+  return getAnyDataFromJSONObj(obj_loc, support_string).getType();
 }
 
-AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const JSONLocation& objLoc,
-                                                  bool supportString) {
+AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const JSONLocation& obj_loc,
+                                                  bool support_string) {
   AnyDataType rtn;
-  const auto& obj = objLoc.getValueRef();
+  const auto& obj = obj_loc.getValueRef();
   rapidjson::Type type = obj.GetType();
-  int enumVal;
+  int enum_val;
 
   switch (type) {
     case rapidjson::kNumberType:
@@ -181,24 +182,24 @@ AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const JSONLocation& objLoc,
         }
       } else {
         THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-            objLoc, "RapidJSON number type is not supported."));
+            obj_loc, "RapidJSON number type is not supported."));
       }
       break;
     case rapidjson::kStringType: {
       // TODO(croot): pass valid string types to validate this or provide a validation
       // function as a pointer to validate the strings
       std::string val = obj.GetString();
-      if (supportString) {
+      if (support_string) {
         rtn.set(QueryDataType::STRING, val);
-      } else if (::GfxDriver::isColorString(val)) {
-        rtn.set(QueryDataType::COLOR, ::GfxDriver::ColorUnion(val));
-      } else if ((enumVal = convertStringToSymbolShapeEnum(val)) >= 0) {
-        rtn.set(QueryDataType::SYMBOL_SHAPE_ENUM, enumVal);
-      } else if ((enumVal = convertStringToAngleUnitEnum(val)) >= 0) {
-        rtn.set(QueryDataType::ANGLE_UNIT_ENUM, enumVal);
+      } else if (gfx::isColorString(val)) {
+        rtn.set(QueryDataType::COLOR, gfx::ColorUnion(val));
+      } else if ((enum_val = convertStringToSymbolShapeEnum(val)) >= 0) {
+        rtn.set(QueryDataType::SYMBOL_SHAPE_ENUM, enum_val);
+      } else if ((enum_val = convertStringToAngleUnitEnum(val)) >= 0) {
+        rtn.set(QueryDataType::ANGLE_UNIT_ENUM, enum_val);
       } else {
         THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-            objLoc, "non-color or non-symbol shape strings are not a supported type."));
+            obj_loc, "non-color or non-symbol shape strings are not a supported type."));
       }
       break;
     }
@@ -207,64 +208,64 @@ AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const JSONLocation& objLoc,
       rtn.set(QueryDataType::BOOL, obj.GetBool());
       break;
     default:
-      THROW_RUNTIME_EX(
-          RapidJSONUtils::createJsonParseError(objLoc, "type from JSON is unsupported."));
+      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+          obj_loc, "type from JSON is unsupported."));
   }
 
   return rtn;
 }
 
 QueryDataType RapidJSONUtils::getHigherPriorityDataType(
-    const AnyDataType& baseDataType,
-    const AnyDataType& checkDataType) {
-  auto baseType = baseDataType.getType();
-  auto checkType = checkDataType.getType();
+    const AnyDataType& base_data_type,
+    const AnyDataType& check_data_type) {
+  auto base_type = base_data_type.getType();
+  auto check_type = check_data_type.getType();
 
-  if (baseType == checkType) {
-    return baseType;
+  if (base_type == check_type) {
+    return base_type;
   }
 
-  switch (baseType) {
+  switch (base_type) {
     case QueryDataType::FLOAT:
-      if (checkType == QueryDataType::INT) {
-        if (isLosslessIntegralConversion<int, float>(checkDataType)) {
+      if (check_type == QueryDataType::INT) {
+        if (isLosslessIntegralConversion<int, float>(check_data_type)) {
           return QueryDataType::FLOAT;
         } else {
           // double will hold both
           return QueryDataType::DOUBLE;
         }
-      } else if (checkType == QueryDataType::UINT) {
-        if (isLosslessIntegralConversion<unsigned int, float>(checkDataType)) {
+      } else if (check_type == QueryDataType::UINT) {
+        if (isLosslessIntegralConversion<unsigned int, float>(check_data_type)) {
           return QueryDataType::FLOAT;
         } else {
           // double will hold both
           return QueryDataType::DOUBLE;
         }
-      } else if (checkType == QueryDataType::INT64) {
-        if (isLosslessIntegralConversion<int64_t, float>(checkDataType)) {
+      } else if (check_type == QueryDataType::INT64) {
+        if (isLosslessIntegralConversion<int64_t, float>(check_data_type)) {
           return QueryDataType::FLOAT;
         }
-      } else if (checkType == QueryDataType::UINT64) {
-        if (isLosslessIntegralConversion<uint64_t, float>(checkDataType)) {
+      } else if (check_type == QueryDataType::UINT64) {
+        if (isLosslessIntegralConversion<uint64_t, float>(check_data_type)) {
           return QueryDataType::FLOAT;
         }
-      } else if (checkType == QueryDataType::DOUBLE) {
+      } else if (check_type == QueryDataType::DOUBLE) {
         return QueryDataType::DOUBLE;
       }
     // NOTE: intentionally not breaking the FLOAT case to let
     // INT64/UINT64 convertible to double pass thru
     case QueryDataType::DOUBLE:
-      if (checkType == QueryDataType::UINT || checkType == QueryDataType::INT ||
-          checkType == QueryDataType::FLOAT) {
+      if (check_type == QueryDataType::UINT || check_type == QueryDataType::INT ||
+          check_type == QueryDataType::FLOAT) {
         return QueryDataType::DOUBLE;
-      } else if (checkType == QueryDataType::INT64) {
-        if (isLosslessIntegralConversion<int64_t, double>(checkDataType)) {
+      } else if (check_type == QueryDataType::INT64) {
+        if (isLosslessIntegralConversion<int64_t, double>(check_data_type)) {
           return QueryDataType::INT64;
         } else {
           return QueryDataType::DOUBLE;
         }
-      } else if (checkType == QueryDataType::UINT64) {
-        if (isLosslessIntegralConversion<uint64_t, double>(checkDataType)) {
+      } else if (check_type == QueryDataType::UINT64) {
+        if (isLosslessIntegralConversion<uint64_t, double>(check_data_type)) {
           return QueryDataType::UINT64;
         } else {
           return QueryDataType::DOUBLE;
@@ -272,68 +273,68 @@ QueryDataType RapidJSONUtils::getHigherPriorityDataType(
       }
       break;
     case QueryDataType::INT:
-      if (checkType == QueryDataType::UINT) {
-        if (isLosslessIntegralConversion<int, unsigned int>(baseDataType)) {
+      if (check_type == QueryDataType::UINT) {
+        if (isLosslessIntegralConversion<int, unsigned int>(base_data_type)) {
           return QueryDataType::UINT;
         } else {
           // the int < 0, so int64 will hold both
           return QueryDataType::INT64;
         }
-      } else if (checkType == QueryDataType::FLOAT) {
-        if (isLosslessIntegralConversion<int, float>(baseDataType)) {
+      } else if (check_type == QueryDataType::FLOAT) {
+        if (isLosslessIntegralConversion<int, float>(base_data_type)) {
           return QueryDataType::FLOAT;
         } else {
           // double will hold both
           return QueryDataType::DOUBLE;
         }
-      } else if (checkType == QueryDataType::UINT64) {
-        if (isLosslessIntegralConversion<int, uint64_t>(baseDataType)) {
+      } else if (check_type == QueryDataType::UINT64) {
+        if (isLosslessIntegralConversion<int, uint64_t>(base_data_type)) {
           return QueryDataType::UINT64;
-        } else if (isLosslessIntegralConversion<uint64_t, double>(baseDataType)) {
+        } else if (isLosslessIntegralConversion<uint64_t, double>(base_data_type)) {
           // double will hold both
           return QueryDataType::DOUBLE;
         }
-      } else if (checkType == QueryDataType::INT64 ||
-                 checkType == QueryDataType::DOUBLE) {
-        return checkType;
+      } else if (check_type == QueryDataType::INT64 ||
+                 check_type == QueryDataType::DOUBLE) {
+        return check_type;
       }
       break;
     case QueryDataType::UINT:
-      if (checkType == QueryDataType::INT) {
-        if (isLosslessIntegralConversion<int, unsigned int>(checkDataType)) {
+      if (check_type == QueryDataType::INT) {
+        if (isLosslessIntegralConversion<int, unsigned int>(check_data_type)) {
           return QueryDataType::UINT;
         } else {
           // the int < 0, so int64 will hold both
           return QueryDataType::INT64;
         }
-      } else if (checkType == QueryDataType::FLOAT) {
-        if (isLosslessIntegralConversion<unsigned int, float>(baseDataType)) {
+      } else if (check_type == QueryDataType::FLOAT) {
+        if (isLosslessIntegralConversion<unsigned int, float>(base_data_type)) {
           return QueryDataType::FLOAT;
         } else {
           // double will hold both
           return QueryDataType::DOUBLE;
         }
-      } else if (checkType == QueryDataType::INT64 ||
-                 checkType == QueryDataType::UINT64 ||
-                 checkType == QueryDataType::DOUBLE) {
-        return checkType;
+      } else if (check_type == QueryDataType::INT64 ||
+                 check_type == QueryDataType::UINT64 ||
+                 check_type == QueryDataType::DOUBLE) {
+        return check_type;
       }
       break;
     case QueryDataType::INT64:
-      if (checkType == QueryDataType::INT || checkType == QueryDataType::UINT) {
+      if (check_type == QueryDataType::INT || check_type == QueryDataType::UINT) {
         return QueryDataType::INT64;
-      } else if (checkType == QueryDataType::FLOAT ||
-                 checkType == QueryDataType::DOUBLE) {
-        if (isLosslessIntegralConversion<int64_t, double>(baseDataType)) {
+      } else if (check_type == QueryDataType::FLOAT ||
+                 check_type == QueryDataType::DOUBLE) {
+        if (isLosslessIntegralConversion<int64_t, double>(base_data_type)) {
           // double will hold both
           return QueryDataType::DOUBLE;
         }
         return QueryDataType::INT64;
-      } else if (checkType == QueryDataType::UINT64) {
-        if (isLosslessIntegralConversion<int64_t, uint64_t>(baseDataType)) {
+      } else if (check_type == QueryDataType::UINT64) {
+        if (isLosslessIntegralConversion<int64_t, uint64_t>(base_data_type)) {
           return QueryDataType::UINT64;
-        } else if (isLosslessIntegralConversion<int64_t, double>(baseDataType) &&
-                   isLosslessIntegralConversion<uint64_t, double>(checkDataType)) {
+        } else if (isLosslessIntegralConversion<int64_t, double>(base_data_type) &&
+                   isLosslessIntegralConversion<uint64_t, double>(check_data_type)) {
           // double will hold both
           return QueryDataType::DOUBLE;
         }
@@ -341,31 +342,31 @@ QueryDataType RapidJSONUtils::getHigherPriorityDataType(
       }
       break;
     case QueryDataType::UINT64:
-      if (checkType == QueryDataType::INT) {
-        if (isLosslessIntegralConversion<int, uint64_t>(checkDataType)) {
+      if (check_type == QueryDataType::INT) {
+        if (isLosslessIntegralConversion<int, uint64_t>(check_data_type)) {
           return QueryDataType::UINT64;
-        } else if (isLosslessIntegralConversion<uint64_t, double>(baseDataType)) {
+        } else if (isLosslessIntegralConversion<uint64_t, double>(base_data_type)) {
           // double will hold both
           return QueryDataType::DOUBLE;
         }
         // let pass thru to throw an error
-      } else if (checkType == QueryDataType::UINT) {
+      } else if (check_type == QueryDataType::UINT) {
         return QueryDataType::UINT64;
-      } else if (checkType == QueryDataType::FLOAT ||
-                 checkType == QueryDataType::DOUBLE) {
-        if (isLosslessIntegralConversion<uint64_t, double>(baseDataType)) {
+      } else if (check_type == QueryDataType::FLOAT ||
+                 check_type == QueryDataType::DOUBLE) {
+        if (isLosslessIntegralConversion<uint64_t, double>(base_data_type)) {
           // double will hold both
           return QueryDataType::DOUBLE;
         }
-        if (checkDataType.getVal<double>() >= 0) {
+        if (check_data_type.getVal<double>() >= 0) {
           return QueryDataType::UINT64;
         }
         // let pass thru to throw an error
-      } else if (checkType == QueryDataType::INT64) {
-        if (isLosslessIntegralConversion<int64_t, uint64_t>(checkDataType)) {
+      } else if (check_type == QueryDataType::INT64) {
+        if (isLosslessIntegralConversion<int64_t, uint64_t>(check_data_type)) {
           return QueryDataType::UINT64;
-        } else if (isLosslessIntegralConversion<uint64_t, double>(baseDataType) &&
-                   isLosslessIntegralConversion<int64_t, double>(checkDataType)) {
+        } else if (isLosslessIntegralConversion<uint64_t, double>(base_data_type) &&
+                   isLosslessIntegralConversion<int64_t, double>(check_data_type)) {
           // double will hold both
           return QueryDataType::DOUBLE;
         }
@@ -376,21 +377,22 @@ QueryDataType RapidJSONUtils::getHigherPriorityDataType(
       break;
   }
 
-  THROW_RUNTIME_EX(std::string(baseDataType) + " is incompatible with " +
-                   std::string(checkDataType));
-  return baseType;
+  THROW_RUNTIME_EX(std::string(base_data_type) + " is incompatible with " +
+                   std::string(check_data_type));
+  return base_type;
 }
 
 QueryDataType RapidJSONUtils::getHigherPriorityDataType(
-    const QueryDataType baseDataType,
-    const QueryDataType checkDataType) {
-  if (baseDataType == checkDataType) {
-    return baseDataType;
+    const QueryDataType base_data_type,
+    const QueryDataType check_data_type) {
+  if (base_data_type == check_data_type) {
+    return base_data_type;
   }
 
-  switch (baseDataType) {
+  switch (base_data_type) {
     case QueryDataType::FLOAT:
-      if (checkDataType == QueryDataType::INT || checkDataType == QueryDataType::UINT) {
+      if (check_data_type == QueryDataType::INT ||
+          check_data_type == QueryDataType::UINT) {
         return QueryDataType::FLOAT;
       } else {
         return QueryDataType::DOUBLE;
@@ -398,47 +400,48 @@ QueryDataType RapidJSONUtils::getHigherPriorityDataType(
     case QueryDataType::DOUBLE:
       return QueryDataType::DOUBLE;
     case QueryDataType::INT:
-      if (checkDataType == QueryDataType::UINT) {
+      if (check_data_type == QueryDataType::UINT) {
         // if int < 0, so int64 will hold both
         return QueryDataType::INT64;
-      } else if (checkDataType == QueryDataType::UINT64) {
+      } else if (check_data_type == QueryDataType::UINT64) {
         return QueryDataType::DOUBLE;
-      } else if (checkDataType == QueryDataType::FLOAT ||
-                 checkDataType == QueryDataType::INT64 ||
-                 checkDataType == QueryDataType::DOUBLE) {
-        return checkDataType;
+      } else if (check_data_type == QueryDataType::FLOAT ||
+                 check_data_type == QueryDataType::INT64 ||
+                 check_data_type == QueryDataType::DOUBLE) {
+        return check_data_type;
       }
       break;
     case QueryDataType::UINT:
-      if (checkDataType == QueryDataType::INT) {
+      if (check_data_type == QueryDataType::INT) {
         // if the int < 0, so int64 will hold both
         return QueryDataType::INT64;
-      } else if (checkDataType == QueryDataType::FLOAT ||
-                 checkDataType == QueryDataType::INT64 ||
-                 checkDataType == QueryDataType::UINT64 ||
-                 checkDataType == QueryDataType::DOUBLE) {
-        return checkDataType;
+      } else if (check_data_type == QueryDataType::FLOAT ||
+                 check_data_type == QueryDataType::INT64 ||
+                 check_data_type == QueryDataType::UINT64 ||
+                 check_data_type == QueryDataType::DOUBLE) {
+        return check_data_type;
       }
       break;
     case QueryDataType::INT64:
-      if (checkDataType == QueryDataType::INT || checkDataType == QueryDataType::UINT) {
+      if (check_data_type == QueryDataType::INT ||
+          check_data_type == QueryDataType::UINT) {
         return QueryDataType::INT64;
-      } else if (checkDataType == QueryDataType::FLOAT ||
-                 checkDataType == QueryDataType::DOUBLE) {
+      } else if (check_data_type == QueryDataType::FLOAT ||
+                 check_data_type == QueryDataType::DOUBLE) {
         return QueryDataType::DOUBLE;
-      } else if (checkDataType == QueryDataType::UINT64) {
+      } else if (check_data_type == QueryDataType::UINT64) {
         return QueryDataType::DOUBLE;
       }
       break;
     case QueryDataType::UINT64:
-      if (checkDataType == QueryDataType::INT) {
+      if (check_data_type == QueryDataType::INT) {
         return QueryDataType::DOUBLE;
-      } else if (checkDataType == QueryDataType::UINT) {
+      } else if (check_data_type == QueryDataType::UINT) {
         return QueryDataType::UINT64;
-      } else if (checkDataType == QueryDataType::FLOAT ||
-                 checkDataType == QueryDataType::DOUBLE) {
+      } else if (check_data_type == QueryDataType::FLOAT ||
+                 check_data_type == QueryDataType::DOUBLE) {
         return QueryDataType::DOUBLE;
-      } else if (checkDataType == QueryDataType::INT64) {
+      } else if (check_data_type == QueryDataType::INT64) {
         return QueryDataType::DOUBLE;
       }
       break;
@@ -447,9 +450,9 @@ QueryDataType RapidJSONUtils::getHigherPriorityDataType(
       break;
   }
 
-  THROW_RUNTIME_EX(to_string(baseDataType) + " is incompatible with " +
-                   to_string(checkDataType));
-  return baseDataType;
+  THROW_RUNTIME_EX(to_string(base_data_type) + " is incompatible with " +
+                   to_string(check_data_type));
+  return base_data_type;
 }
 
 rapidjson::Value RapidJSONUtils::valToJSON(
@@ -486,7 +489,7 @@ rapidjson::Value RapidJSONUtils::valToJSON(
       return valToJSON(
           makeLowerCase(to_string(static_cast<AngleUnit>(val.getVal<int>()))), allocator);
     case QueryDataType::COLOR:
-      return valToJSON(val.getColorRef<::GfxDriver::ColorUnion>(), allocator);
+      return valToJSON(val.getColorRef<gfx::ColorUnion>(), allocator);
     case QueryDataType::STRING:
       return valToJSON(val.getStringVal(), allocator);
     case QueryDataType::BOOL:

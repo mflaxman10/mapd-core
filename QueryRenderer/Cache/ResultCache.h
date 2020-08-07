@@ -1,5 +1,4 @@
-#ifndef QUERYRENDERER_CACHE_RESULTCACHE_H_
-#define QUERYRENDERER_CACHE_RESULTCACHE_H_
+#pragma once
 
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/ordered_index.hpp>
@@ -31,13 +30,13 @@ struct QueryResultCacheItem {
   std::chrono::milliseconds last_used_time;
 
   explicit QueryResultCacheItem(
-      const TableId tableId,
-      const std::string& sqlStr,
-      const size_t numBytes,
+      const TableId table_id,
+      const std::string& sql_str,
+      const size_t num_bytes,
       const std::shared_ptr<ResultSet>& results,
-      TargetEntries&& inResultTargets,
-      const std::shared_ptr<SQLSelectedTableContainer>& usedTablesInQuery,
-      const bool couldRunInSitu);
+      TargetEntries&& in_result_targets,
+      const std::shared_ptr<SQLSelectedTableContainer>& used_tables_in_query,
+      const bool could_run_in_situ);
 
   bool hasResults() const;
   bool isProjectionQuery() const { return !hasResults() || could_run_insitu; }
@@ -50,26 +49,26 @@ class QueryResultCache {
   QueryResultCache() : total_cached_bytes_(0) {}
 
   QueryResultCacheItemShPtr addQueryResultToCache(
-      const std::string& sqlStr,
+      const std::string& sql_str,
       const std::shared_ptr<ResultSet>& results,
-      TargetEntries&& resultRowShape,
-      const std::shared_ptr<SQLSelectedTableContainer>& usedTablesInQuery,
-      const bool couldRunInSitu);
+      TargetEntries&& result_row_shape,
+      const std::shared_ptr<SQLSelectedTableContainer>& used_tables_in_query,
+      const bool could_run_in_situ);
 
   QueryResultCacheItemShPtr updateQueryResultsInCache(
-      const std::string& sqlStr,
+      const std::string& sql_str,
       const std::shared_ptr<ResultSet>& results,
-      TargetEntries&& resultRowShape);
+      TargetEntries&& result_row_shape);
 
-  void removeQueryResultsFromCache(const QueryResultCacheItemShPtr& itemPtr);
+  void removeQueryResultsFromCache(const QueryResultCacheItemShPtr& item);
   void clear();
 
-  bool hasQueryCache(const std::string& sqlStr);
+  bool hasQueryCache(const std::string& sql_str);
 
   HitTestCacheResults getQueryCacheResults(
       const Catalog_Namespace::Catalog& cat,
-      const TableId tableId,
-      const int64_t rowidToUnpack/*,
+      const TableId table_id,
+      const int64_t rowid_to_unpack/*,
       const ResultSet::GeoReturnType geoReturnType*/) const;
 
  private:
@@ -83,11 +82,11 @@ class QueryResultCache {
 
   struct UpdateCacheResults {
     UpdateCacheResults(const std::shared_ptr<ResultSet>& results,
-                       TargetEntries&& resultTargets,
-                       const size_t numBytes,
-                       bool updateTime = true);
+                       TargetEntries&& result_targets,
+                       const size_t num_bytes,
+                       bool update_time = true);
 
-    void operator()(QueryResultCacheItemShPtr& renderCache);
+    void operator()(QueryResultCacheItemShPtr& render_cache);
 
    private:
     std::chrono::milliseconds new_time_;
@@ -125,5 +124,3 @@ class QueryResultCache {
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_CACHE_RESULTCACHE_H_

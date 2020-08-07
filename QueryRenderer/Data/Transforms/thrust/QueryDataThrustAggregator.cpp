@@ -220,11 +220,11 @@ OpType AggSqDiffSumEvaluator::getOpType() const {
 }
 
 void AggSqDiffSumEvaluator::initWithNullData(const QueryDataType dataType) {
-  results_ = createSingularNullFromType(getFltEquivType(dataType));
+  results_ = createSingularNullFromType(getFloatEquivalentType(dataType));
 }
 
 void AggSqDiffSumEvaluator::initWithEmptyData(const QueryDataType dataType) {
-  results_ = createSingularValueFromType(getFltEquivType(dataType));
+  results_ = createSingularValueFromType(getFloatEquivalentType(dataType));
 }
 
 /********************** DISTINCT evaluator *********************/

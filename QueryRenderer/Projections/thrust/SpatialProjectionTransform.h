@@ -7,7 +7,7 @@
 #include <thrust/functional.h>
 #include <thrust/transform.h>
 
-#include <GfxDriver/Drivers/GL/Resources/Types.h>
+#include "GfxDriver/Resources/Types.h"
 #include "QueryRenderer/Utils/thrust/ThrustBufferColumn.h"
 #include "QueryRenderer/Utils/thrust/ThrustExecutionContext.h"
 
@@ -22,36 +22,36 @@ struct ThrustProjectionFunctor : public ::thrust::unary_function<double, double>
 class ThrustProjectionTransform {
  public:
   struct is_valid {
-    const int64_t _invalidkey;
+    const int64_t invalid_key_;
 
-    is_valid(const int64_t invalidkey) : _invalidkey(invalidkey) {}
+    is_valid(const int64_t invalid_key) : invalid_key_{invalid_key} {}
 
     __host__ __device__ bool operator()(
         const ::thrust::tuple<double, int64_t>& val) const {
-      return ::thrust::get<1>(val) != _invalidkey;
+      return ::thrust::get<1>(val) != invalid_key_;
     }
   };
 
   template <class T>
   static void transform(DataMgrThrustContext& context,
-                        int8_t* cuda_ptr,
+                        int8_t* cuda_data,
                         uint64_t num_bytes,
                         const std::string& attr_name,
-                        const ::GfxDriver::BufferLayoutShPtr& data_layout_ptr,
-                        const int64_t* const invalidkey,
+                        const gfx::BufferLayoutShPtr& data_layout,
+                        const int64_t* const invalid_key,
                         T op) {
     std::shared_ptr<ThrustBufferColumn<double>> vertex_attr_col;
-    ::thrust::device_ptr<int8_t> cuda_thrust_ptr(cuda_ptr);
+    ::thrust::device_ptr<int8_t> cuda_thrust_ptr(cuda_data);
     vertex_attr_col = createThrustBufferColumn<double>(
-        cuda_thrust_ptr, num_bytes, attr_name, data_layout_ptr);
+        cuda_thrust_ptr, num_bytes, attr_name, data_layout);
 
     std::shared_ptr<ThrustBufferColumn<int64_t>> key_col;
     // TODO(croot): remove the hardcoded "key" and put it in a const somewhere, and remove
     // all references of hardcoded "key" attrname
-    if (invalidkey && data_layout_ptr->hasAttribute("key") &&
-        data_layout_ptr->getAttributeType("key") == ::GfxDriver::BufferAttrType::kInt64) {
+    if (invalid_key && data_layout->hasAttribute("key") &&
+        data_layout->getAttributeType("key") == gfx::BufferAttrType::kInt64) {
       key_col = createThrustBufferColumn<int64_t>(
-          cuda_thrust_ptr, num_bytes, "key", data_layout_ptr);
+          cuda_thrust_ptr, num_bytes, "key", data_layout);
     }
 
     if (key_col) {
@@ -64,7 +64,7 @@ class ThrustProjectionTransform {
                              zip_end,
                              vertex_attr_col->begin(),
                              T(),
-                             is_valid(*invalidkey));
+                             is_valid(*invalid_key));
     } else {
       ::thrust::transform(context.device_policy,
                           vertex_attr_col->begin(),

@@ -1,10 +1,10 @@
-#ifndef QUERYRENDERER_NUMERICUTILS_H_
-#define QUERYRENDERER_NUMERICUTILS_H_
+#pragma once
 
-#include <GfxDriver/RenderError.h>
-#include <Shared/sqltypes.h>
 #include <string>
 #include <typeinfo>
+
+#include "GfxDriver/RenderError.h"
+#include "Shared/sqltypes.h"
 
 namespace QueryRenderer {
 
@@ -48,8 +48,7 @@ inline bool isNullValue(const T val) {
   return val == getNullValue<T>();
 }
 
-template <typename T,
-          typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
+template <typename T, typename std::enable_if_t<std::is_arithmetic<T>::value>* = nullptr>
 struct FloatingPtTypeSelector {
   using type = float;
 };
@@ -132,5 +131,3 @@ template <>
 double getNullValueFromTypeInfo<double>(const SQLTypeInfo& type_info);
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_NUMERICUTILS_H_

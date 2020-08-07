@@ -1,9 +1,9 @@
-#ifndef QUERYRENDERER_JSONREFERRORLOGGER_H_
-#define QUERYRENDERER_JSONREFERRORLOGGER_H_
+#pragma once
 
-#include <GfxDriver/RenderError.h>
 #include <rapidjson/document.h>
 #include <rapidjson/pointer.h>
+
+#include "GfxDriver/RenderError.h"
 
 namespace QueryRenderer {
 
@@ -12,7 +12,7 @@ class QueryRendererContext;
 class JSONRefObject;
 class JSONLocation;
 
-struct JSONRefErrorLogger : public ::gfx::RenderErrorLogger {
+struct JSONRefErrorLogger : public gfx::RenderErrorLogger {
   const RenderSession& session;
   const rapidjson::Pointer& json_path;
   const std::string err_str;
@@ -28,5 +28,3 @@ struct JSONRefErrorLogger : public ::gfx::RenderErrorLogger {
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_JSONREFERRORLOGGER_H_

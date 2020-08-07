@@ -16,12 +16,12 @@ constexpr bool g_traverse_agg_functions = false;
 }  // namespace
 
 RowIdHitTestOffsetData::RowIdHitTestOffsetData(
-    const std::string& inSqlStr,
-    const PhysicalTableInfoContainer& usedTables,
-    const TargetEntries& resultTargets)
-    : sql_str(inSqlStr) {
+    const std::string& in_sql_str,
+    const PhysicalTableInfoContainer& used_tables,
+    const TargetEntries& result_targets)
+    : sql_str{in_sql_str} {
   // Builds up the rowid bit-shift offsets from all the rowid columns in the sql.
-  const auto& idLookup = usedTables.get<SelectedTableInfo::IdTag>();
+  const auto& id_lookup = used_tables.get<SelectedTableInfo::IdTag>();
 
   // rowid_regex captures "rowid", "rowid0", "rowid1" right now, as our shaders only
   // handle 3 separate rowids.
@@ -39,7 +39,7 @@ RowIdHitTestOffsetData::RowIdHitTestOffsetData(
   tables.clear();
   offsets.clear();
 
-  for (auto& target : resultTargets) {
+  for (auto& target : result_targets) {
     if (std::regex_match(target->get_resname(), rowid_match, rowid_regex)) {
       // found a column from the sql that matches our rowid regex, so grab the expr and
       // collect the ColumnVar to build out the table and bit-shift data
@@ -80,10 +80,10 @@ RowIdHitTestOffsetData::RowIdHitTestOffsetData(
         }
 
         // Double check that we have the table info for this rowid in the query.
-        auto itr = idLookup.find(col_target->get_table_id());
-        if (itr == idLookup.end()) {
+        auto itr = id_lookup.find(col_target->get_table_id());
+        if (itr == id_lookup.end()) {
           CHECK(false) << "Cannot find table id " << col_target->get_table_id()
-                       << " in used tables of size " << idLookup.size()
+                       << " in used tables of size " << id_lookup.size()
                        << ". Query: " << sql_str;
         }
 
@@ -114,9 +114,9 @@ RowIdHitTestOffsetData::RowIdHitTestOffsetData(
  * respective table data.
  */
 HitTestTableContainer RowIdHitTestOffsetData::unpackRowId(
-    const int64_t rowIdToUnpack,
-    const PhysicalTableInfoContainer& usedTables) const {
-  auto rowid = rowIdToUnpack;
+    const int64_t row_id_to_unpack,
+    const PhysicalTableInfoContainer& used_tables) const {
+  auto rowid = row_id_to_unpack;
   HitTestTableContainer hittest_table_info;
 
   if (rowid_offsets.size()) {
@@ -133,9 +133,9 @@ HitTestTableContainer RowIdHitTestOffsetData::unpackRowId(
     // this means we could not properly backtrace the TargetValue expr to a valid table
     // (see comments in RowIdHitTestOffsetData::initialize() for more info). In this case
     // we assume the primary table from the query is the table the rowid is being from.
-    auto& first_table = *usedTables.begin();
+    auto& first_table = *used_tables.begin();
     hittest_table_info.push_back(
-        {first_table, {{DataTable::kDefaultIdColumnName, rowIdToUnpack}}});
+        {first_table, {{DataTable::kDefaultIdColumnName, row_id_to_unpack}}});
   }
   return hittest_table_info;
 }

@@ -1,16 +1,16 @@
-#include "../thrust/SpatialProjectionTransform.h"
-#include "MercatorPolicy.h"
+#include "QueryRenderer/Projections/Mercator/MercatorPolicy.h"
 
-#include <GfxDriver/Math/Constants.h>
+#include "GfxDriver/Math/Constants.h"
+#include "QueryRenderer/Projections/thrust/SpatialProjectionTransform.h"
 
 namespace QueryRenderer {
 
-using ::GfxDriver::Math::DEGTORAD_d;
+using ::gfx::Math::DEGTORAD_d;
 
 struct x_functor : ThrustProjectionFunctor {
   inline __host__ __device__ double conv_4326_900913(const double x) const {
-    double inRadians = x * DEGTORAD_d;
-    return (inRadians + M_PI) / (2.0 * M_PI);
+    double in_radians = x * DEGTORAD_d;
+    return (in_radians + M_PI) / (2.0 * M_PI);
   }
 
   __host__ __device__ double operator()(const double& x) const {
@@ -25,9 +25,9 @@ struct x_functor : ThrustProjectionFunctor {
 
 struct y_functor : ThrustProjectionFunctor {
   inline __host__ __device__ double conv_4326_900913(const double y) const {
-    double inRadians = y * DEGTORAD_d;
-    double inArg = M_PI_4 + inRadians * 0.5;
-    return (M_PI + log(tan(inArg))) / (2.0 * M_PI);
+    double in_radians = y * DEGTORAD_d;
+    double in_arg = M_PI_4 + in_radians * 0.5;
+    return (M_PI + log(tan(in_arg))) / (2.0 * M_PI);
   }
 
   __host__ __device__ double operator()(const double& y) const {
@@ -45,13 +45,13 @@ void MercatorTransformationPolicy::x(DataMgrThrustContext& thrust_context,
                                      uint64_t num_bytes,
                                      const BufferLayoutShPtr& data_layout,
                                      const std::string& x_attr_name,
-                                     const int64_t* const invalidkey) const {
+                                     const int64_t* const invalid_key) const {
   ThrustProjectionTransform::transform(thrust_context,
                                        handle,
                                        num_bytes,
                                        x_attr_name,
                                        data_layout,
-                                       invalidkey,
+                                       invalid_key,
                                        x_functor());
 }
 
@@ -60,13 +60,13 @@ void MercatorTransformationPolicy::y(DataMgrThrustContext& thrust_context,
                                      uint64_t num_bytes,
                                      const BufferLayoutShPtr& data_layout,
                                      const std::string& y_attr_name,
-                                     const int64_t* const invalidkey) const {
+                                     const int64_t* const invalid_key) const {
   ThrustProjectionTransform::transform(thrust_context,
                                        handle,
                                        num_bytes,
                                        y_attr_name,
                                        data_layout,
-                                       invalidkey,
+                                       invalid_key,
                                        y_functor());
 }
 

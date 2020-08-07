@@ -1,11 +1,10 @@
-#ifndef QUERYRENDERER_PROJECTIONS_MERCATORPOLICY_
-#define QUERYRENDERER_PROJECTIONS_MERCATORPOLICY_
+#pragma once
 
-#include "../PolicyTemplate.h"
+#include "QueryRenderer/Projections/PolicyTemplate.h"
 
 namespace QueryRenderer {
 
-using ::GfxDriver::BufferLayoutShPtr;
+using ::gfx::BufferLayoutShPtr;
 
 class MercatorTransformationPolicy : public ProjectionTransformationPolicy {
  public:
@@ -14,19 +13,17 @@ class MercatorTransformationPolicy : public ProjectionTransformationPolicy {
          uint64_t num_bytes,
          const BufferLayoutShPtr& data_layout,
          const std::string& x_attr_name,
-         const int64_t* const invalidkey) const override;
+         const int64_t* const invalid_key) const override;
 
   void y(DataMgrThrustContext& thrust_context,
          int8_t* handle,
          uint64_t num_bytes,
          const BufferLayoutShPtr& data_layout,
          const std::string& y_attr_name,
-         const int64_t* const invalidkey) const override;
+         const int64_t* const invalid_key) const override;
 
   static double transformX(double x);
   static double transformY(double y);
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_PROJECTIONS_MERCATORPOLICY_

@@ -1,12 +1,11 @@
-#ifndef QUERYRENDERER_PROJECTIONS_UTILS_H_
-#define QUERYRENDERER_PROJECTIONS_UTILS_H_
+#pragma once
 
-#include "../Types.h"
-#include "Types.h"
-#include "rapidjson/document.h"
-#include "rapidjson/pointer.h"
+#include <rapidjson/document.h>
+#include <rapidjson/pointer.h>
 
-#include "../Utils/RapidJSONUtils.h"
+#include "QueryRenderer/Projections/Types.h"
+#include "QueryRenderer/Types.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
 
@@ -28,7 +27,5 @@ ProjectionType getProjectionTypeFromJSONObj(const JSONLocation& json_loc);
 ProjectionShPtr createProjection(const JSONLocation& json_loc,
                                  QueryRendererContext& ctx,
                                  const std::string& name = "",
-                                 ProjectionType type = ProjectionType::UNDEFINED);
+                                 ProjectionType type = ProjectionType::kUndefined);
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_PROJECTIONS_UTILS_H_

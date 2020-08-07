@@ -167,7 +167,7 @@ struct QueryDataLayout {
 
   static const std::string dummyPrefix;
   ::GfxDriver::BufferLayoutShPtr _convertedLayout;
-  ProjectionType _projectedState = ProjectionType::UNDEFINED;
+  ProjectionType _projectedState = ProjectionType::kUndefined;
 
   AliasInfoMap _aliasInfoMap;
 

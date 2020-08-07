@@ -350,7 +350,7 @@ uint32_t pixelFormatDataSize(const PixelFormat value) {
   return 0;
 }
 
-BufferAttrType getFltEquivType(const BufferAttrType intype) {
+BufferAttrType getFloatEquivalentType(const BufferAttrType intype) {
   switch (intype) {
     case BufferAttrType::kInt:
     case BufferAttrType::kUint:

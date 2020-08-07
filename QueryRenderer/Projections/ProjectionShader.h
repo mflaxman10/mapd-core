@@ -1,5 +1,4 @@
-#ifndef QUERYRENDERER_PROJECTIONS_PROJECTIONSHADER_H_
-#define QUERYRENDERER_PROJECTIONS_PROJECTIONSHADER_H_
+#pragma once
 
 #include <string>
 #include <vector>
@@ -16,8 +15,8 @@ class ProjectionShader {
   void addFunctionArgument(const std::string& type, const std::string& name);
   void setFunctionBody(const std::string& body);
 
-  std::string getFunctionDeclaration(const std::string& funcName,
-                                     const std::string& returnType) const;
+  std::string getFunctionDeclaration(const std::string& func_name,
+                                     const std::string& return_type) const;
   std::string getFunctionBody() const;
   std::string getDecl() const;
 
@@ -28,10 +27,8 @@ class ProjectionShader {
 
   std::vector<std::string> defines_;
   std::vector<std::string> uniforms_;
-  std::vector<std::string> funcArgs_;
+  std::vector<std::string> func_args_;
   std::string body_;
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_PROJECTIONS_PROJECTIONSHADER_H_

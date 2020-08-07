@@ -1,5 +1,5 @@
-#include "Utils.h"
-#include "Projection.h"
+#include "QueryRenderer/Projections/Utils.h"
+#include "QueryRenderer/Projections/Projection.h"
 
 namespace QueryRenderer {
 
@@ -20,7 +20,7 @@ std::string getProjectionNameFromJSONObj(const JSONLocation& json_loc) {
 }
 
 ProjectionType getProjectionTypeFromJSONObj(const JSONLocation& json_loc) {
-  ProjectionType rtn = ProjectionType::MERCATOR;
+  ProjectionType rtn = ProjectionType::kMercator;
 
   RUNTIME_EX_ASSERT(json_loc.isObject(),
                     RapidJSONUtils::createJsonParseError(
@@ -37,7 +37,7 @@ ProjectionType getProjectionTypeFromJSONObj(const JSONLocation& json_loc) {
     std::string strProjType(type_loc.getString());
 
     if (strProjType == "mercator") {
-      rtn = ProjectionType::MERCATOR;
+      rtn = ProjectionType::kMercator;
     } else {
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
           type_loc, "projection type \"" + strProjType + "\" is not a supported type."));
@@ -51,33 +51,33 @@ ProjectionShPtr createProjection(const JSONLocation& json_loc,
                                  QueryRendererContext& ctx,
                                  const std::string& name,
                                  ProjectionType type) {
-  ProjectionShPtr ret(nullptr);
-  std::string projectionName(name);
-  if (!projectionName.length()) {
-    projectionName = getProjectionNameFromJSONObj(json_loc);
+  ProjectionShPtr ret{nullptr};
+  std::string projection_name{name};
+  if (!projection_name.length()) {
+    projection_name = getProjectionNameFromJSONObj(json_loc);
   }
 
   RUNTIME_EX_ASSERT(
-      projectionName.length() > 0,
+      projection_name.length() > 0,
       RapidJSONUtils::createJsonParseError(
           json_loc,
           "Projections must have a \"" +
               std::string(JSONSchema_v1::Projections::kNameProp) + "\" property."));
 
-  ProjectionType projectionType(type);
-  if (projectionType == ProjectionType::UNDEFINED) {
-    projectionType = getProjectionTypeFromJSONObj(json_loc);
+  ProjectionType projection_type{type};
+  if (projection_type == ProjectionType::kUndefined) {
+    projection_type = getProjectionTypeFromJSONObj(json_loc);
   }
 
-  switch (projectionType) {
-    case ProjectionType::MERCATOR: {
+  switch (projection_type) {
+    case ProjectionType::kMercator: {
       ret = std::make_shared<MercatorProjection>(
-          json_loc, ctx, projectionName, projectionType);
+          json_loc, ctx, projection_name, projection_type);
       break;
     }
     default: {
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-          json_loc, "Projection type for \"" + projectionName + "\" is undefined."));
+          json_loc, "Projection type for \"" + projection_name + "\" is undefined."));
     }
   }
 

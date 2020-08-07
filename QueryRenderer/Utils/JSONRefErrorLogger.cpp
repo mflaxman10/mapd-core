@@ -1,8 +1,8 @@
-#include "JSONRefErrorLogger.h"
-#include "../Interface/RenderSession.h"
-#include "../JSONRefObject.h"
-#include "../QueryRendererContext.h"
-#include "RapidJSONUtils.h"
+#include "QueryRenderer/Utils/JSONRefErrorLogger.h"
+#include "QueryRenderer/Interface/RenderSession.h"
+#include "QueryRenderer/JSONRefObject.h"
+#include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
 
@@ -12,13 +12,13 @@ constexpr const char json_err_str_prefix[] = "JSON parse error";
 }  // namespace
 
 JSONRefErrorLogger::JSONRefErrorLogger(const JSONRefObject& obj, std::string&& in_err_str)
-    : ::GfxDriver::RenderErrorLogger(enable_logging)
+    : gfx::RenderErrorLogger(enable_logging)
     , session(obj.getQueryRendererContext().getRenderSession())
     , json_path(obj.getJsonPathRef())
     , err_str(std::move(in_err_str)) {}
 
 JSONRefErrorLogger::JSONRefErrorLogger(const JSONLocation& loc, std::string&& in_err_str)
-    : ::GfxDriver::RenderErrorLogger(enable_logging)
+    : gfx::RenderErrorLogger(enable_logging)
     , session(loc.getRenderSessionRef())
     , json_path(loc.getPathRef())
     , err_str(std::move(in_err_str)) {}
@@ -26,7 +26,7 @@ JSONRefErrorLogger::JSONRefErrorLogger(const JSONLocation& loc, std::string&& in
 JSONRefErrorLogger::JSONRefErrorLogger(const RenderSession& in_session,
                                        const rapidjson::Pointer& in_json_path,
                                        std::string&& in_err_str)
-    : ::GfxDriver::RenderErrorLogger(enable_logging)
+    : gfx::RenderErrorLogger(enable_logging)
     , session(in_session)
     , json_path(in_json_path)
     , err_str(std::move(in_err_str)) {}

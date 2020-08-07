@@ -437,7 +437,7 @@ ProjectionType QueryDataLayout::getSpatialProjection() const {
 }
 
 bool QueryDataLayout::hasSpatialProjectionForAttr(const std::string& attr) const {
-  if (_projectedState == ProjectionType::UNDEFINED) {
+  if (_projectedState == ProjectionType::kUndefined) {
     return false;
   }
 
@@ -458,7 +458,7 @@ void QueryDataLayout::setSpatialProjectionForAttr(const std::string& attr,
                     "Cannot set spatial projection for \"" + attr +
                         "\". The attribute is not in the QueryDataLayout.");
 
-  RUNTIME_EX_ASSERT(_projectedState != ProjectionType::UNDEFINED,
+  RUNTIME_EX_ASSERT(_projectedState != ProjectionType::kUndefined,
                     "Cannot set spatial projection for \"" + attr +
                         "\". The layout has an undefined projection.");
 

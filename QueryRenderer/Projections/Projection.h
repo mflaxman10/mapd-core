@@ -1,31 +1,29 @@
-#ifndef QUERYRENDERER_PROJECTIONS_PROJECTION_H_
-#define QUERYRENDERER_PROJECTIONS_PROJECTION_H_
-
-#include "../Marks/BaseMark.h"
-#include "../QueryRendererContext.h"
-#include "../Types.h"
-#include "ProjectionShader.h"
-#include "Types.h"
-
-#include <GfxDriver/ShaderCompiler/ShaderManager.h>
+#pragma once
 
 #include <string>
 
-#include "rapidjson/document.h"
-#include "rapidjson/pointer.h"
+#include <rapidjson/document.h>
+#include <rapidjson/pointer.h>
+
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/Marks/BaseMark.h"
+#include "QueryRenderer/Projections/ProjectionShader.h"
+#include "QueryRenderer/Projections/Types.h"
+#include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Types.h"
 
 namespace QueryRenderer {
 
-using ::GfxDriver::BufferLayoutShPtr;
+using ::gfx::BufferLayoutShPtr;
 
 class ProjectionShaderPolicy {
  public:
   virtual ~ProjectionShaderPolicy() {}
 
   virtual void updateShader(
-      ::GfxDriver::ShaderManager::Builder& builder,
-      const ProjectionShaderShPtr& xProjectionShaderSrcPtr,
-      const ProjectionShaderShPtr& yProjectionShaderSrcPtr) const = 0;
+      gfx::ShaderManager::Builder& builder,
+      const ProjectionShaderShPtr& x_projection_shader_src,
+      const ProjectionShaderShPtr& y_projection_shader_src) const = 0;
 };
 
 class Projection : public JSONRefObject {
@@ -33,30 +31,30 @@ class Projection : public JSONRefObject {
   Projection(const JSONLocation& json_loc,
              QueryRendererContext& ctx,
              const std::string& name = "",
-             const ProjectionType type = ProjectionType::UNDEFINED)
+             const ProjectionType type = ProjectionType::kUndefined)
       : JSONRefObject(ctx, RefType::PROJECTION, name, json_loc.getPathRef())
-      , _type(type) {}
+      , type_{type} {}
 
   ~Projection() override {}
 
   virtual bool updateFromJSONObj(const JSONLocation& json_loc) = 0;
 
-  virtual void setUniformAttributes(GfxDriver::Material& activeMaterial) = 0;
+  virtual void setUniformAttributes(gfx::Material& active_material) = 0;
   virtual ProjectionShaderShPtrPair getShaderSrc() = 0;
 
   virtual void applyProjectionTransformToData(
-      const QueryDataTableShPtr dataPtr,
+      const QueryDataTableShPtr data,
       Data_Namespace::DataMgr& data_mgr,
-      const GlobalRenderContext& globalContext,
+      const GlobalRenderContext& global_ctx,
       const std::vector<BaseMark::CoordAttrInfo2d>& coord_prop_info) const = 0;
 
-  void updateShader(::GfxDriver::ShaderManager::Builder& builder,
+  void updateShader(gfx::ShaderManager::Builder& builder,
                     const ProjectionShaderPolicy& mark_policy) {
-    auto projectionShaderSrc = getShaderSrc();
-    mark_policy.updateShader(builder, projectionShaderSrc.x, projectionShaderSrc.y);
+    auto projection_shader_src = getShaderSrc();
+    mark_policy.updateShader(builder, projection_shader_src.x, projection_shader_src.y);
   }
 
-  ProjectionType type() const { return _type; }
+  ProjectionType type() const { return type_; }
   virtual operator std::string() const = 0;
 
   template <class PROJECTION_TRANSFORM_POLICY>
@@ -67,22 +65,22 @@ class Projection : public JSONRefObject {
       const BufferLayoutShPtr& data_layout,
       const std::string& x_attr_name,
       const std::string& y_attr_name,
-      const int64_t* const invalidkey,
+      const int64_t* const invalid_key,
       PROJECTION_TRANSFORM_POLICY const& TransformPolicy) {
     CHECK(handle);
     TransformPolicy.x(
-        thrust_context, handle, num_bytes, data_layout, x_attr_name, invalidkey);
+        thrust_context, handle, num_bytes, data_layout, x_attr_name, invalid_key);
     TransformPolicy.y(
-        thrust_context, handle, num_bytes, data_layout, y_attr_name, invalidkey);
+        thrust_context, handle, num_bytes, data_layout, y_attr_name, invalid_key);
   }
 
-  static void updateShaderFunction(::GfxDriver::ShaderManager::Builder& builder,
-                                   const std::string& funcName,
-                                   const std::string& funcType,
-                                   const ProjectionShaderShPtr& projectionShaderSrcPtr);
+  static void updateShaderFunction(gfx::ShaderManager::Builder& builder,
+                                   const std::string& func_name,
+                                   const std::string& func_type,
+                                   const ProjectionShaderShPtr& projection_shader_src);
 
  protected:
-  ProjectionType _type;
+  ProjectionType type_;
 
   std::string _printInfo() const {
     return "VegaProjection(name: " + name_ + ") " + std::string(ctx_.getRenderSession());
@@ -118,14 +116,14 @@ class MercatorProjection : public Projection {
   bool updateFromJSONObj(const JSONLocation& json_loc) override;
 
   void applyProjectionTransformToData(
-      const QueryDataTableShPtr dataPtr,
+      const QueryDataTableShPtr data,
       Data_Namespace::DataMgr& data_mgr,
-      const GlobalRenderContext& globalContext,
+      const GlobalRenderContext& global_ctx,
       const std::vector<BaseMark::CoordAttrInfo2d>& coord_attr_info) const override;
 
   ProjectionShaderShPtrPair getShaderSrc() final;
 
-  void setUniformAttributes(GfxDriver::Material& activeMaterial) final;
+  void setUniformAttributes(gfx::Material& active_material) final;
 
   operator std::string() const override {
     return "MercatorProjection(name: " + name_ + ")" +
@@ -133,15 +131,13 @@ class MercatorProjection : public Projection {
   }
 
  protected:
-  ProjectionShaderShPtr xProjectionShaderPtr;
-  ProjectionShaderShPtr yProjectionShaderPtr;
+  ProjectionShaderShPtr x_projection_shader_;
+  ProjectionShaderShPtr y_projection_shader_;
 
-  std::array<double, 2> _xbounds = {{-180., 180.}};
-  std::array<double, 2> _ybounds = {{-85.06, 85.06}};
+  std::array<double, 2> x_bounds_ = {{-180., 180.}};
+  std::array<double, 2> y_bounds_ = {{-85.06, 85.06}};
 
   void initShaderSource();
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_PROJECTIONS_PROJECTION_H

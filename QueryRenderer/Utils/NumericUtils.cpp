@@ -1,4 +1,4 @@
-#include "NumericUtils.h"
+#include "QueryRenderer/Utils/NumericUtils.h"
 
 namespace QueryRenderer {
 

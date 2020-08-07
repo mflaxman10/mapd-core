@@ -1,8 +1,8 @@
-#include "TypeUtils.h"
+#include "QueryRenderer/Utils/TypeUtils.h"
 
 namespace QueryRenderer {
 
-SQLTypeInfo getFltEquivType(const SQLTypeInfo& type) {
+SQLTypeInfo getFloatEquivalentType(const SQLTypeInfo& type) {
   switch (type.get_size()) {
     case 1:
     case 2:
@@ -16,8 +16,8 @@ SQLTypeInfo getFltEquivType(const SQLTypeInfo& type) {
   return SQLTypeInfo();
 }
 
-QueryDataType getFltEquivType(const QueryDataType dataType) {
-  switch (dataType) {
+QueryDataType getFloatEquivalentType(const QueryDataType data_type) {
+  switch (data_type) {
     case QueryDataType::INT:
     case QueryDataType::UINT:
     case QueryDataType::FLOAT:
@@ -27,7 +27,7 @@ QueryDataType getFltEquivType(const QueryDataType dataType) {
     case QueryDataType::DOUBLE:
       return QueryDataType::DOUBLE;
     default:
-      throw std::runtime_error("Cannot convert " + to_string(dataType) +
+      throw std::runtime_error("Cannot convert " + to_string(data_type) +
                                " to floating-pt");
   }
 }

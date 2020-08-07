@@ -9,9 +9,9 @@
 namespace QueryRenderer {
 
 struct RowIdHitTestOffsetData {
-  RowIdHitTestOffsetData(const std::string& inSqlStr,
-                         const PhysicalTableInfoContainer& usedTables,
-                         const TargetEntries& resultTargets);
+  RowIdHitTestOffsetData(const std::string& in_sql_str,
+                         const PhysicalTableInfoContainer& used_tables,
+                         const TargetEntries& result_targets);
 
   RowIdHitTestOffsetData() = delete;
   RowIdHitTestOffsetData(const RowIdHitTestOffsetData&) = delete;
@@ -21,8 +21,8 @@ struct RowIdHitTestOffsetData {
   const std::vector<uint32_t> rowid_offsets;
   const std::string& sql_str;
 
-  HitTestTableContainer unpackRowId(const int64_t rowidToUnpack,
-                                    const PhysicalTableInfoContainer& usedTables) const;
+  HitTestTableContainer unpackRowId(const int64_t rowid_to_unpack,
+                                    const PhysicalTableInfoContainer& used_tables) const;
 };
 
 }  // namespace QueryRenderer

@@ -253,7 +253,7 @@ class AggAvgOp : public AggDepOp {
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final;
   ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
-    return ::GfxDriver::getFltEquivType(AggOp::getOutputBufferAttrType());
+    return ::GfxDriver::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
@@ -303,7 +303,7 @@ class AggSqDiffSumOp : public AggDepOp {
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final;
   ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
-    return ::GfxDriver::getFltEquivType(AggOp::getOutputBufferAttrType());
+    return ::GfxDriver::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
@@ -343,7 +343,7 @@ class AggVarianceOp : public AggDepOp {
   OpType getOpType() const override { return operatorType(is_pop_); }
   SQLTypeInfo getOutputType() const final;
   ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
-    return ::GfxDriver::getFltEquivType(AggOp::getOutputBufferAttrType());
+    return ::GfxDriver::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
@@ -414,7 +414,7 @@ class AggStdDevOp : public AggDepOp {
   OpType getOpType() const override { return operatorType(is_pop_); }
   SQLTypeInfo getOutputType() const final;
   ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
-    return ::GfxDriver::getFltEquivType(AggOp::getOutputBufferAttrType());
+    return ::GfxDriver::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const override;
   void setDependency(const XformOpShPtr& op) override;
@@ -622,7 +622,7 @@ class AggQuantileOp : public AggDepOp {
   // where the quantile lands in-between two values.
   SQLTypeInfo getOutputType() const final;
   ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
-    return ::GfxDriver::getFltEquivType(AggOp::getOutputBufferAttrType());
+    return ::GfxDriver::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;

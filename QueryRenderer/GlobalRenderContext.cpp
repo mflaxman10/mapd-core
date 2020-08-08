@@ -9,7 +9,7 @@
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "QueryRenderer/Cache/ResultCache.h"
-#include "QueryRenderer/QueryRenderManager.h"
+#include "QueryRenderer/QueryRenderer.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/AccumRenderer.h"
 #include "QueryRenderer/Rendering/DistributedRenderBufferCompositor.h"
@@ -37,15 +37,15 @@ std::pair<uint32_t, uint32_t> get_render_target_size_from_render_size(
   return {render_width + 1, render_height};
 }
 
-GlobalRenderContext::GlobalRenderContext(const QueryRenderManager& qrm,
-                                         const gfx::GfxContext& gfx_context,
+GlobalRenderContext::GlobalRenderContext(const gfx::GfxContext& gfx_context,
                                          Data_Namespace::DataMgr* const data_mgr,
+                                         CudaMgr_Namespace::CudaMgr* const cuda_mgr,
                                          const size_t render_mem_bytes,
                                          const bool use_last_gpu_for_compositor,
                                          const uint32_t num_samples)
-    : render_mgr_(qrm)
-    , gfx_context_(gfx_context)
+    : gfx_context_(gfx_context)
     , data_mgr_(data_mgr)
+    , cuda_mgr_(cuda_mgr)
     , query_result_cache_(std::make_unique<QueryResultCache>())
     , render_mem_bytes_(render_mem_bytes)
     , use_last_gpu_for_compositor_(use_last_gpu_for_compositor)
@@ -56,22 +56,7 @@ GlobalRenderContext::GlobalRenderContext(const QueryRenderManager& qrm,
 }
 
 GlobalRenderContext::~GlobalRenderContext() {
-  // clear out the compositors first
-  if (multi_gpu_compositor_) {
-    DeviceContext::ContextGuard ctx_guard(&multi_gpu_compositor_->getDeviceContext(),
-                                          false);
-    multi_gpu_compositor_ = nullptr;
-  }
-
-  if (distributed_compositor_) {
-    DeviceContext::ContextGuard ctx_guard(&distributed_compositor_->getDeviceContext(),
-                                          false);
-    distributed_compositor_ = nullptr;
-  }
-
-  smaa_pass_ = nullptr;
-
-  accum_renderer_ = nullptr;
+  clearGpuMemory();
 }
 
 void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
@@ -80,9 +65,8 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
   }
 
 #ifdef HAVE_CUDA
-  auto cuda_mgr = render_mgr_.getCudaMgr();
-  CHECK(cuda_mgr);
-  auto const& device_group = cuda_mgr->getDeviceGroup();
+  CHECK(cuda_mgr_);
+  auto const& device_group = cuda_mgr_->getDeviceGroup();
   unsigned int cuda_device_count;
   std::vector<CUdevice> cuda_devices(GfxDriver::g_max_num_render_devices);
   for (auto const& device_info : device_group) {
@@ -128,11 +112,8 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
 void GlobalRenderContext::initCachesAndResources() {
   RENDER_LOG_SCOPE();
 #ifdef HAVE_CUDA
-  auto cuda_mgr = render_mgr_.getCudaMgr();
   // TODO: no cuda mode
-  auto const& device_group = cuda_mgr->getDeviceGroup();
-
-  RootPerGpuData* gpu_data;
+  auto const& device_group = cuda_mgr_->getDeviceGroup();
 
   // deactivate renderer after initialization
   DeviceContext::ContextGuard ctx_guard(nullptr, true);
@@ -175,14 +156,14 @@ void GlobalRenderContext::initCachesAndResources() {
   // Build global gpu resources
   //
   for (auto const& device_info : device_group) {
-    if (cuda_mgr) {
+    if (cuda_mgr_) {
       // need to set a cuda context before creating gl/cuda interop buffers
-      cuda_mgr->setContext(device_info.index);
+      cuda_mgr_->setContext(device_info.index);
     }
 
     auto itr = gpu_data_map_.find(device_info.cuda_id);
     CHECK(itr != gpu_data_map_.end());
-    gpu_data = itr->get();
+    auto* gpu_data = itr->get();
 
     CHECK(gpu_data->deviceContextPtr != nullptr);
 
@@ -264,6 +245,7 @@ void GlobalRenderContext::initCachesAndResources() {
     }
   }
 
+  query_renderer_ = std::make_unique<QueryRenderer>(*this);
   smaa_pass_ = std::make_unique<QueryRenderSMAAPass>(
       *this,
       QueryRenderSMAAPass::SMAAQualityPreset::kHigh,
@@ -276,7 +258,7 @@ void GlobalRenderContext::initCachesAndResources() {
   // Initialize the multi-gpu compositor
   if (device_group.size() > 1) {
     multi_gpu_compositor_ = std::make_unique<QueryRenderCompositor>(
-        *this, cuda_mgr, use_last_gpu_for_compositor_);
+        *this, cuda_mgr_, use_last_gpu_for_compositor_);
   }
 
   // make an accum renderer
@@ -378,6 +360,8 @@ void GlobalRenderContext::clearGpuMemory() {
     gpu_data->_clearResources();
   }
   multi_gpu_compositor_ = nullptr;
+  query_renderer_ = nullptr;
+  accum_renderer_ = nullptr;
   smaa_pass_ = nullptr;
   separate_multisamples_pass_ = nullptr;
   gpu_data_map_.clear();
@@ -460,7 +444,7 @@ const GfxDriver::GfxContext& GlobalRenderContext::getGfxContext() const {
 }
 
 const QueryRenderer& GlobalRenderContext::getRenderer() const {
-  return render_mgr_.getRenderer();
+  return *query_renderer_;
 }
 
 Data_Namespace::DataMgr* GlobalRenderContext::getDataMgr() {
@@ -468,10 +452,7 @@ Data_Namespace::DataMgr* GlobalRenderContext::getDataMgr() {
 }
 
 const CudaMgr_Namespace::CudaMgr* GlobalRenderContext::getCudaMgr() const {
-  if (data_mgr_) {
-    return data_mgr_->getCudaMgr();
-  }
-  return nullptr;
+  return cuda_mgr_;
 }
 
 }  // namespace QueryRenderer

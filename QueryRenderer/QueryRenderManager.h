@@ -46,7 +46,7 @@ class QueryRenderManager {
 
   Data_Namespace::DataMgr* getDataMgr();
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const;
-  const QueryRenderer& getRenderer() const { return *renderer_; }
+  const QueryRenderer& getRenderer() const;
 
   //
   // RenderSession API
@@ -146,7 +146,6 @@ class QueryRenderManager {
   std::unique_ptr<gfx::GfxContext> gfx_context_;
 
   std::unique_ptr<GlobalRenderContext> global_context_;
-  std::unique_ptr<QueryRenderer> renderer_;
   std::unique_ptr<RenderSessionMgr> render_session_mgr_;
   std::unique_ptr<PolyMgr> poly_cache_mgr_;
   std::unique_ptr<LineMgr> line_cache_mgr_;

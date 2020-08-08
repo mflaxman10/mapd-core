@@ -91,6 +91,8 @@ void GLMultiGpuCompositor::destroyBaseTextureArrays() {
 }
 
 void GLMultiGpuCompositor::destroyAccumTextureArrays() {
+  gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_);
+
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
 
   if (accumulation_texture_array_) {

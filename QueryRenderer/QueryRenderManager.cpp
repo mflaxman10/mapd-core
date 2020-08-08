@@ -43,7 +43,6 @@ void QueryRenderManager::atExitHandler() {
     // the ICD atexit handlers pull the rug out from under us
     g_render_manager->clearGpuMemoryInternal();
     g_render_manager->command_queue_->stop();
-    g_render_manager->renderer_ = nullptr;
     g_render_manager->gfx_context_ = nullptr;
   }
 }
@@ -68,15 +67,13 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
   gfx_context_ = std::make_unique<gfx::GfxContext>(gfx::DriverType::kOpenGL,
                                                    std::move(shader_library));
 
-  global_context_ = std::make_unique<GlobalRenderContext>(*this,
-                                                          *gfx_context_,
+  auto cuda_mgr = data_mgr->getCudaMgr();
+  global_context_ = std::make_unique<GlobalRenderContext>(*gfx_context_,
                                                           data_mgr,
+                                                          cuda_mgr,
                                                           render_mem_bytes,
                                                           compositor_use_last_gpu,
                                                           num_samples);
-  renderer_ = std::make_unique<QueryRenderer>(*global_context_);
-
-  auto cuda_mgr = data_mgr->getCudaMgr();
   poly_cache_mgr_ =
       std::make_unique<PolyMgr>(*global_context_, *command_queue_, cuda_mgr);
   line_cache_mgr_ = std::make_unique<LineMgr>(
@@ -101,7 +98,6 @@ QueryRenderManager::~QueryRenderManager() {
   if (!at_exit_called) {
     clearGpuMemoryInternal();
     command_queue_->stop();
-    renderer_ = nullptr;
     gfx_context_ = nullptr;
   }
 }
@@ -112,6 +108,10 @@ Data_Namespace::DataMgr* QueryRenderManager::getDataMgr() {
 
 const CudaMgr_Namespace::CudaMgr* QueryRenderManager::getCudaMgr() const {
   return global_context_->getCudaMgr();
+}
+
+const QueryRenderer& QueryRenderManager::getRenderer() const {
+  return global_context_->getRenderer();
 }
 
 size_t QueryRenderManager::getRenderMemorySizeInBytes() const {
@@ -352,7 +352,7 @@ void QueryRenderManager::executeVegaParse(
   // buffers have been unmapped back to GL. The projection code will map the buffers to
   // CUDA and then unset cuda handles for Rendering use once it's done.
   auto session_info = render_session_mgr_->getActiveSession();
-  renderer_->applyProjectionTransforms(*session_info->render_context);
+  global_context_->getRenderer().applyProjectionTransforms(*session_info->render_context);
 
   // Note: this time includes query queue time
   render_timer->vega_parse_time_ms =
@@ -449,7 +449,7 @@ RenderRequestInfo QueryRenderManager::executeDistributedRenderInternal(
   RenderRequestInfo rtn;
   command_queue_->submit([&] {
     rtn = executeRender(render_session, render_timer, [&](auto& ctx) {
-      return renderer_->renderRawData(ctx);
+      return global_context_->getRenderer().renderRawData(ctx);
     });
   });
   return rtn;
@@ -477,7 +477,7 @@ PngData QueryRenderManager::executeDistributedCompositeRenderInternal(
   PngData rtn;
   auto session_info = render_session_mgr_->validateActiveRenderSession(render_session);
   command_queue_->submit([&] {
-    rtn = renderer_->compositeRenderDataToPng(
+    rtn = global_context_->getRenderer().compositeRenderDataToPng(
         *session_info->render_context, buffers, compression_level);
   });
   return rtn;
@@ -537,7 +537,8 @@ RenderRequestInfo QueryRenderManager::runRenderRequest(
       std::move(render_query_runner),
       [&](auto& ctx) {
         PngData::validateCompressionLevel(compression_level);
-        auto png_data = renderer_->renderToPng(ctx, compression_level);
+        auto png_data =
+            global_context_->getRenderer().renderToPng(ctx, compression_level);
         return png_data.toString();
       },
       do_hit_test,

@@ -22,9 +22,9 @@ std::pair<uint32_t, uint32_t> get_render_target_size_from_render_size(
 
 class GlobalRenderContext : private boost::noncopyable {
  public:
-  GlobalRenderContext(const QueryRenderManager& qrm,
-                      const gfx::GfxContext& gfx_context,
+  GlobalRenderContext(const gfx::GfxContext& gfx_context,
                       Data_Namespace::DataMgr* const data_mgr,
+                      CudaMgr_Namespace::CudaMgr* const cuda_mgr,
                       const size_t render_mem_bytes,
                       const bool use_last_gpu_for_compositor,
                       const uint32_t num_samples);
@@ -104,9 +104,10 @@ class GlobalRenderContext : private boost::noncopyable {
   }
 
  private:
-  const QueryRenderManager& render_mgr_;
   const gfx::GfxContext& gfx_context_;
   Data_Namespace::DataMgr* const data_mgr_;
+  CudaMgr_Namespace::CudaMgr* const cuda_mgr_;
+  std::unique_ptr<QueryRenderer> query_renderer_;
   RootPerGpuDataMap gpu_data_map_;
   QueryRenderSMAAPassUqPtr smaa_pass_;
   SeparateMultiSamplesPassUqPtr separate_multisamples_pass_;

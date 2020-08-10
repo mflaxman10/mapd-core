@@ -72,6 +72,7 @@ class QueryRendererContext {
   // View definition
   uint32_t getWidth() const { return static_cast<uint32_t>(width_); }
   uint32_t getHeight() const { return static_cast<uint32_t>(height_); }
+  void setWidthHeight(const size_t width, const size_t height);
 
   const gfx::Math::Matrix2d<float>& getViewProjMatrix() const;
 
@@ -360,7 +361,6 @@ class QueryRendererContext {
     return std::make_pair(&pre_agg_data_, &post_agg_data_);
   }
 
-  void setWidthHeight(const size_t width, const size_t height);
   void setViewRenderOptions(const ViewRenderOptions& viewRenderOptions);
 
   void clear();

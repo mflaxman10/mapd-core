@@ -16,6 +16,7 @@
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
+#include "Shared/DeviceGroup.h"
 #include "Shared/scope.h"
 
 #ifdef HAVE_CUDA
@@ -73,7 +74,7 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
     DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
     auto itr = gpu_data_map_.insert(std::make_unique<RootPerGpuData>(
-        gfxDriver.createDeviceContext(device_info.uuid, device_info.cuda_id)));
+        gfxDriver.createDeviceContext(device_info.uuid, device_info.gpu_id)));
 
     auto& device_context = itr.first->get()->getDeviceContext();
     // Activate the GL context so we can verify only 1 cuda device is associated
@@ -90,7 +91,7 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
     CHECK(cu_result != CUDA_ERROR_NO_DEVICE)
         << "Failed to get cuda device count for current OpenGL context on device "
         << device_info.uuid;
-    CHECK_EQ(cuda_devices[0], device_info.cuda_id)
+    CHECK_EQ(cuda_devices[0], device_info.gpu_id)
         << "Cuda ID mismatch for OpenGL context on device " << device_info.uuid;
   }
 #else
@@ -161,7 +162,7 @@ void GlobalRenderContext::initCachesAndResources() {
       cuda_mgr_->setContext(device_info.index);
     }
 
-    auto itr = gpu_data_map_.find(device_info.cuda_id);
+    auto itr = gpu_data_map_.find(device_info.gpu_id);
     CHECK(itr != gpu_data_map_.end());
     auto* gpu_data = itr->get();
 

@@ -183,9 +183,12 @@ void VulkanPlatform::createInstance() {
 #endif
 
 #if USE_VULKAN_ICD_ALLOWLIST
-  EnvVarSetRestore icd_names_env_set(
-      "VK_ICD_FILENAMES",
-      "/etc/vulkan/icd.d/nvidia_icd.json:/usr/share/vulkan/icd.d/nvidia_icd.json");
+  std::ostringstream icd_paths;
+  icd_paths << "/etc/vulkan/icd.d/nvidia_icd.json"
+            << ":/etc/vulkan/icd.d/nvidia_icd.x86_64.json"
+            << ":/usr/share/vulkan/icd.d/nvidia_icd.json"
+            << ":/usr/share/vulkan/icd.d/nvidia_icd.x86_64.json";
+  EnvVarSetRestore icd_names_env_set("VK_ICD_FILENAMES", icd_paths.str().c_str());
 #endif
 
   auto app_version =

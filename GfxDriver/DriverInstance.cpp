@@ -59,6 +59,10 @@ std::string_view DriverInstance::getName() const {
   return driver_->getName();
 }
 
+DriverType DriverInstance::getType() const {
+  return driver_type_;
+}
+
 uint32_t DriverInstance::getNumGpus() const {
   CHECK(driver_ != nullptr);
   return driver_->getNumGpus();

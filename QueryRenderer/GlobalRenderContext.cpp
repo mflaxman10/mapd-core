@@ -76,23 +76,25 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
     auto itr = gpu_data_map_.insert(std::make_unique<RootPerGpuData>(
         gfxDriver.createDeviceContext(device_info.uuid, device_info.gpu_id)));
 
-    auto& device_context = itr.first->get()->getDeviceContext();
-    // Activate the GL context so we can verify only 1 cuda device is associated
-    ctx_guard.activate(&device_context);
+    if (gfx_context_.getPrimaryDriver().getType() == gfx::DriverType::kOpenGL) {
+      auto& device_context = itr.first->get()->getDeviceContext();
+      // Activate the GL context so we can verify only 1 cuda device is associated
+      ctx_guard.activate(&device_context);
 
-    // TODO(scb): Has this ever happened and how do we trigger it?
-    auto cu_result = cuGLGetDevices(&cuda_device_count,
-                                    cuda_devices.data(),
-                                    GfxDriver::g_max_num_render_devices,
-                                    CU_GL_DEVICE_LIST_ALL);
-    CHECK(cuda_device_count == 1)
-        << "Expected 1 compatible cuda device for each OpenGL context but found "
-        << cuda_device_count;
-    CHECK(cu_result != CUDA_ERROR_NO_DEVICE)
-        << "Failed to get cuda device count for current OpenGL context on device "
-        << device_info.uuid;
-    CHECK_EQ(cuda_devices[0], device_info.gpu_id)
-        << "Cuda ID mismatch for OpenGL context on device " << device_info.uuid;
+      // TODO(scb): Has this ever happened and how do we trigger it?
+      auto cu_result = cuGLGetDevices(&cuda_device_count,
+                                      cuda_devices.data(),
+                                      GfxDriver::g_max_num_render_devices,
+                                      CU_GL_DEVICE_LIST_ALL);
+      CHECK(cuda_device_count == 1)
+          << "Expected 1 compatible cuda device for each OpenGL context but found "
+          << cuda_device_count;
+      CHECK(cu_result != CUDA_ERROR_NO_DEVICE)
+          << "Failed to get cuda device count for current OpenGL context on device "
+          << device_info.uuid;
+      CHECK_EQ(cuda_devices[0], device_info.gpu_id)
+          << "Cuda ID mismatch for OpenGL context on device " << device_info.uuid;
+    }
   }
 #else
   THROW_RUNTIME_EX("Rendering is currently not supported in Cuda disabled builds");

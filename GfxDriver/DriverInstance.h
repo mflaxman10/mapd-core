@@ -41,6 +41,7 @@ class DriverInstance : boost::noncopyable {
 
   bool queryCapability(DriverCapability capability) const;
   std::string_view getName() const;
+  DriverType getType() const;
 
   //! Initialize driver specific builtins in the ShaderManager
   void initShaderManager(ShaderManager& shader_mgr) const;

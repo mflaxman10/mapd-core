@@ -213,7 +213,7 @@ void VulkanMaterial::setSamplerAttribute(std::string_view attr_name,
   auto const [binding, array_size] = getSamplerBindingAndArraySize(attr_name);
   CHECK_GE(binding, 0);
   CHECK_EQ(array_size, 1);
-  auto vulkan_texture = static_cast<const VulkanTexture2d&>(texture);
+  auto const& vulkan_texture = static_cast<const VulkanTexture2d&>(texture);
   addDescriptorSetWriteForImage(
       vulkan_texture.getImageView(), vulkan_texture.getSampler(), binding, false);
 }
@@ -223,7 +223,8 @@ void VulkanMaterial::setSamplerAttribute(std::string_view attr_name,
   auto const [binding, array_size] = getSamplerBindingAndArraySize(attr_name);
   CHECK_GE(binding, 0);
   CHECK_EQ(array_size, 1);
-  auto vulkan_texture_array = static_cast<const VulkanTexture2dArray&>(texture_array);
+  auto const& vulkan_texture_array =
+      static_cast<const VulkanTexture2dArray&>(texture_array);
   addDescriptorSetWriteForImage(vulkan_texture_array.getImageView(),
                                 vulkan_texture_array.getSampler(),
                                 binding,
@@ -238,7 +239,8 @@ void VulkanMaterial::setSamplerArrayAttribute(
   CHECK_EQ(array_size, static_cast<int>(texture_arrays.size()));
   uint32_t array_index{0};
   for (auto const& texture_array : texture_arrays) {
-    auto vulkan_texture_array = static_cast<const VulkanTexture2dArray&>(*texture_array);
+    auto const& vulkan_texture_array =
+        static_cast<const VulkanTexture2dArray&>(*texture_array);
     addDescriptorSetWriteForImage(vulkan_texture_array.getImageView(),
                                   vulkan_texture_array.getSampler(),
                                   first_binding + array_index,
@@ -252,7 +254,7 @@ void VulkanMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
   auto const [binding, array_size] = getStorageImageBindingAndArraySize(attr_name);
   CHECK_GE(binding, 0);
   CHECK_EQ(array_size, 1);
-  auto vulkan_texture = static_cast<const VulkanTexture2d&>(texture);
+  auto const& vulkan_texture = static_cast<const VulkanTexture2d&>(texture);
   addDescriptorSetWriteForImage(
       vulkan_texture.getImageView(), vulkan_texture.getSampler(), binding, true);
 }
@@ -262,7 +264,8 @@ void VulkanMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
   auto const [binding, array_size] = getStorageImageBindingAndArraySize(attr_name);
   CHECK_GE(binding, 0);
   CHECK_EQ(array_size, 1);
-  auto vulkan_texture_array = static_cast<const VulkanTexture2dArray&>(texture_array);
+  auto const& vulkan_texture_array =
+      static_cast<const VulkanTexture2dArray&>(texture_array);
   addDescriptorSetWriteForImage(vulkan_texture_array.getImageView(),
                                 vulkan_texture_array.getSampler(),
                                 binding,
@@ -276,7 +279,7 @@ void VulkanMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
   CHECK_EQ(array_size, static_cast<int>(textures.size()));
   uint32_t array_index{0};
   for (auto const* texture : textures) {
-    auto vulkan_texture = static_cast<const VulkanTexture2d&>(*texture);
+    auto const& vulkan_texture = *static_cast<const VulkanTexture2d*>(texture);
     addDescriptorSetWriteForImage(vulkan_texture.getImageView(),
                                   vulkan_texture.getSampler(),
                                   first_binding + array_index,

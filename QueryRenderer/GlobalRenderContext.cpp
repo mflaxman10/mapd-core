@@ -208,28 +208,7 @@ void GlobalRenderContext::initCachesAndResources() {
     gpu_data->indvbo_buffer_pool_ =
         std::make_unique<QueryBufferPool<QueryIndirectVbo>>(rsrc_mgr);
 
-    // create common RenderPasses
-    {
-      auto& attachment_mgr = gpu_data->ms_framebuffer_->getAttachmentManager();
-      gpu_data->common_render_passes_[static_cast<int>(
-          CommonRenderPassType::kAllAttachments)] =
-          rsrc_mgr.createRenderPass("Common all attachments", attachment_mgr, {});
-      gpu_data
-          ->common_render_passes_[static_cast<int>(CommonRenderPassType::kColorOnly)] =
-          rsrc_mgr.createRenderPass("Common color only",
-                                    attachment_mgr,
-                                    {{{gfx::Framebuffer::Attachment::kColor0}}});
-
-      std::vector<gfx::SubpassDescriptor> subpasses(2);
-      subpasses[0].attachments = {gfx::Framebuffer::Attachment::kDepth,
-                                  gfx::Framebuffer::Attachment::kStencil};
-      subpasses[1].attachments = attachment_mgr.getAllAttachments();
-      gpu_data->common_render_passes_[static_cast<int>(
-          CommonRenderPassType::kDepthStencilThenAll)] =
-          rsrc_mgr.createRenderPass(
-              "Common depthstencil then all", attachment_mgr, subpasses);
-    }
-
+    // accum extents
     gpu_data->accum_extents_pipelines_ = std::make_unique<AccumExtentsPipelines>();
     {
       auto& pipelines = *gpu_data->accum_extents_pipelines_;
@@ -268,6 +247,7 @@ void GlobalRenderContext::initCachesAndResources() {
     }
   }
 
+  // Renderer and support components
   query_renderer_ = std::make_unique<QueryRenderer>(*this);
   smaa_pass_ = std::make_unique<QueryRenderSMAAPass>(
       *this,
@@ -344,6 +324,11 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
     for (auto& gpu_data : gpu_data_map_) {
       DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), false);
       gpu_data->prepareRenderTargets(render_target_width_, render_target_height_);
+
+      // create common RenderPasses if uninitialized
+      if (!gpu_data->common_render_passes_[0]) {
+        createCommonRenderPasses(*gpu_data);
+      }
     }
     // Update antialiasing passes
     smaa_pass_->prepareRenderTargets(render_target_width_, render_target_height_);
@@ -367,6 +352,26 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
   if (separate_multisamples_pass_ != nullptr) {
     separate_multisamples_pass_->postPrepareRenderTargets();
   }
+}
+
+void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
+  auto& rsrc_mgr = gpu_data.getDeviceContext().getResourceManager();
+  auto& attachment_mgr = gpu_data.ms_framebuffer_->getAttachmentManager();
+  gpu_data
+      .common_render_passes_[static_cast<int>(CommonRenderPassType::kAllAttachments)] =
+      rsrc_mgr.createRenderPass("Common all attachments", attachment_mgr, {});
+  gpu_data.common_render_passes_[static_cast<int>(CommonRenderPassType::kColorOnly)] =
+      rsrc_mgr.createRenderPass("Common color only",
+                                attachment_mgr,
+                                {{{gfx::Framebuffer::Attachment::kColor0}}});
+
+  std::vector<gfx::SubpassDescriptor> subpasses(2);
+  subpasses[0].attachments = {gfx::Framebuffer::Attachment::kDepthStencil};
+  subpasses[1].attachments = attachment_mgr.getAllAttachments();
+  gpu_data.common_render_passes_[static_cast<int>(
+      CommonRenderPassType::kDepthStencilThenAll)] =
+      rsrc_mgr.createRenderPass(
+          "Common depthstencil then all", attachment_mgr, subpasses);
 }
 
 void GlobalRenderContext::resetRenderTargetSize() {

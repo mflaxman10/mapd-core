@@ -1,6 +1,7 @@
 #pragma once
 
 #include <glbinding/gl/types.h>
+#include <boost/noncopyable.hpp>
 
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/Resources/Enums.h"
@@ -9,7 +10,7 @@
 
 namespace gfx {
 
-class Resource {
+class Resource : boost::noncopyable {
  public:
   Resource() = delete;
   explicit Resource(const DeviceContext& device_ctx, ResourceType type);

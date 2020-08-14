@@ -55,7 +55,8 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
         height,
         PixelFormat::kRGBA8,
         1,
-        ImageUsageBits::kColorAttachmentBit | ImageUsageBits::kSampledBit,
+        ImageUsageBits::kColorAttachmentBit | ImageUsageBits::kInputAttachmentBit |
+            ImageUsageBits::kSampledBit,
         TextureSamplerState(SamplerFilterMode::kLinear,
                             SamplerFilterMode::kLinear,
                             SamplerWrapMode::kClampEdge,

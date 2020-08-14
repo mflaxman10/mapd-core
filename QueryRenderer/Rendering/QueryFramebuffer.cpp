@@ -143,8 +143,7 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                            height,
                            num_samples_,
                            ImageUsageBits::kNone);
-    attachment_mgr_.setAttachment(Framebuffer::Attachment::kDepth, depth_texture_.get());
-    attachment_mgr_.setAttachment(Framebuffer::Attachment::kStencil,
+    attachment_mgr_.setAttachment(Framebuffer::Attachment::kDepthStencil,
                                   depth_texture_.get());
   } else if (default_do_depth_test_) {
     depth_texture_ = createFboTexture2d(ResourceTrackingString("QueryFramebuffer Depth"),
@@ -158,9 +157,11 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
   }
 
   render_pass_ = resource_mgr.createRenderPass("QueryFramebuffer", attachment_mgr_, {});
+  CHECK(render_pass_);
 
   fbo_ = resource_mgr.createFramebuffer(
       "QueryFramebuffer", *render_pass_, attachment_mgr_, width, height, num_samples_);
+  CHECK(fbo_);
 
   initialized_ = true;
 }
@@ -296,10 +297,15 @@ QueryFramebuffer::getEnabledDisabledAttachments() const {
     disableAttachments.push_back(Framebuffer::Attachment::kColor3);
   }
 
+  // Pick the correct attachment type (depth or depth + stencil) based
+  // on what was used during creation
+  auto depth_attachment_type = default_do_stencil_
+                                   ? Framebuffer::Attachment::kDepthStencil
+                                   : Framebuffer::Attachment::kDepth;
   if (do_depth_test_) {
-    enableAttachments.push_back(Framebuffer::Attachment::kDepth);
+    enableAttachments.push_back(depth_attachment_type);
   } else if (default_do_depth_test_) {
-    disableAttachments.push_back(Framebuffer::Attachment::kDepth);
+    disableAttachments.push_back(depth_attachment_type);
   }
 
   return {std::move(enableAttachments), std::move(disableAttachments)};

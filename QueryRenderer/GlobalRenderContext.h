@@ -88,6 +88,8 @@ class GlobalRenderContext : private boost::noncopyable {
   inline uint32_t getRenderTargetWidth() const { return render_target_width_; }
   inline uint32_t getRenderTargetHeight() const { return render_target_height_; }
 
+  void createCommonRenderPasses(RootPerGpuData& gpu_data);
+
   inline QueryResultCache& getRenderQueryCacheMap() { return *query_result_cache_; }
   inline const QueryResultCache& getRenderQueryCacheMap() const {
     return *query_result_cache_;

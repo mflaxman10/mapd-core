@@ -21,6 +21,7 @@ VulkanFramebuffer::VulkanFramebuffer(const VulkanDeviceContext& device_ctx,
 }
 
 VulkanFramebuffer::~VulkanFramebuffer() {
+  destroyResource();
   cleanupResource();
 }
 

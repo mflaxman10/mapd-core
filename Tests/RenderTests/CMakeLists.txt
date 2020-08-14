@@ -10,22 +10,32 @@ add_executable(GfxDriverTest
   GfxDriver/GfxRenderTest.cpp
   Utils/ImageUtils.cpp)
 
+add_executable(QueryRendererTest
+  QueryRenderer/QueryRendererTest.cpp
+  Utils/ImageUtils.cpp)
+
 # Path to tests for data file loading
 add_compile_definitions(RENDER_TESTS_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/\")
 
 target_include_directories(ShaderCompilerTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
 target_include_directories(GfxDriverTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
+target_include_directories(QueryRendererTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
 
 target_link_libraries(ShaderCompilerTest gtest GfxDriver Shared ShaderTemplates)
 target_link_libraries(GfxDriverTest gtest GfxDriver Shared ShaderTemplates ${CMAKE_DL_LIBS})
 
+set(QUERY_RENDER_TEST_LIBS mapd_thrift GfxDriver QueryRenderer ShaderTemplates ${MAPD_LIBRARIES} ${CMAKE_DL_LIBS} ${CUDA_LIBRARIES} ${Boost_LIBRARIES})
+target_link_libraries(QueryRendererTest gtest ${QUERY_RENDER_TEST_LIBS})
+
 set(TEST_ARGS "--gtest_output=xml:../../")
 add_test(ShaderCompilerTest ShaderCompilerTest ${TEST_ARGS})
 add_test(GfxDriverTest GfxDriverTest ${TEST_ARGS})
+add_test(QueryRendererTest QueryRendererTest ${TEST_ARGS})
 
 set(RENDER_SANITY_TESTS
   ShaderCompilerTest
   GfxDriverTest
+  QueryRendererTest
 )
 
 set_tests_properties(${RENDER_SANITY_TESTS} PROPERTIES LABELS "render_sanity")
@@ -47,3 +57,13 @@ add_custom_target(shader_compiler_tests
 add_custom_target(gfx_driver_tests
     COMMAND ${CMAKE_CTEST_COMMAND} --verbose --tests-regex "\"(GfxDriverTest)\""
     DEPENDS GfxDriverTest)
+
+# Symlink to build/QueryEngine to enable locating runtime files for native codegen and cuda (.bc and .fatbin)
+add_custom_target(symlink_query_engine_target
+    COMMAND ${CMAKE_COMMAND} -E create_symlink ${CMAKE_CURRENT_BINARY_DIR}/../../QueryEngine ${CMAKE_CURRENT_BINARY_DIR}/../QueryEngine)
+
+add_dependencies(QueryRendererTest symlink_query_engine_target)
+
+add_custom_target(query_renderer_tests
+    COMMAND ${CMAKE_CTEST_COMMAND} --verbose, --tests-regex "\"(QueryRendererTest)\""
+    DEPENDS QueryRendererTest symlink_query_engine_target)

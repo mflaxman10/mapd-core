@@ -124,7 +124,8 @@ struct GfxContextFactory {
 };
 
 #ifdef HAVE_VULKAN
-using DriverTypes = ::testing::Types<GL::OpenGLDriver, VulkanDriver>;
+// Vulkan must be first due to quirks with eglReleaseThread
+using DriverTypes = ::testing::Types<VulkanDriver, GL::OpenGLDriver>;
 #else
 using DriverTypes = ::testing::Types<GL::OpenGLDriver>;
 #endif
@@ -157,8 +158,7 @@ class DriverTest : public GTEST_BASE {
   }
 
   void TearDown() override {
-    ASSERT_NO_THROW(gfx_context_ = nullptr)
-        << "DriverInstance destructor threw an exception";
+    ASSERT_NO_THROW(gfx_context_ = nullptr) << "GfxContext destructor threw an exception";
   }
 
  protected:

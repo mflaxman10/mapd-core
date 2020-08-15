@@ -2,7 +2,6 @@
 
 #include <regex>
 
-#include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
@@ -16,7 +15,6 @@
 namespace QueryRenderer {
 
 using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
-using ::GfxDriver::GL::OpenGLContext;
 
 OptionalStr BaseMark::CoordAttrInfo2d::constructOptFromPropCoord(
     const RenderProperty<float>& coord_prop) {

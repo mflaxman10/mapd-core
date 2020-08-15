@@ -66,6 +66,13 @@ void RootPerGpuData::prepareRenderTargets(uint32_t width, uint32_t height) {
   }
 }
 
+gfx::RenderPass& RootPerGpuData::getCommonRenderPass(CommonRenderPassType type) const {
+  CHECK(type != CommonRenderPassType::kCount);
+  auto* render_pass = commonRenderPasses[static_cast<int>(type)].get();
+  CHECK(render_pass);
+  return *render_pass;
+}
+
 QueryIdMapPixelBufferUIntWkPtr RootPerGpuData::getInactiveRowIdMapPbo(uint32_t width,
                                                                       uint32_t height) {
   CHECK(pboPoolUIntPtr);
@@ -213,9 +220,14 @@ void RootPerGpuData::_clearResources() {
   msFramebufferPtr.reset();
   queryResultBufferPtr.reset();
 
+  auto& resource_mgr = getResourceManager();
   if (accumExtentsPipelinesPtr) {
-    accumExtentsPipelinesPtr->destroyPipelines(getResourceManager());
+    accumExtentsPipelinesPtr->destroyPipelines(resource_mgr);
     accumExtentsPipelinesPtr = nullptr;
+  }
+
+  for (auto& render_pass : commonRenderPasses) {
+    resource_mgr.destroyRenderPass(std::move(render_pass));
   }
 }
 

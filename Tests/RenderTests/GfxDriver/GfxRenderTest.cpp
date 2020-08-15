@@ -259,7 +259,7 @@ TEST_F(RenderTest, DrawOneTriangle) {
   device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
   cmd_list.beginRenderPass(*render_pass, *framebuffer, true)
-      .drawVertices(*pipeline, *vertex_buffer, 0, 3)
+      .drawVertices(*pipeline, *vertex_buffer, 3)
       .endRenderPass()
       .flush();
 

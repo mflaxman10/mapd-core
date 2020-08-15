@@ -45,7 +45,8 @@ GLPrimitiveAssembly::GLPrimitiveAssembly(
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
     IndexBuffer* ibo)
-    : PrimitiveAssembly(topology), device_ctx_(device_ctx) {
+    : PrimitiveAssembly(topology, vbo_layout_attr_to_shader_attr_map, ibo)
+    , device_ctx_(device_ctx) {
   auto& gl_rsrc_mgr = static_cast<GLResourceManager&>(
       OpenGLContext::getGLFromDevice(device_ctx_)->getResourceManager());
   vertex_array_ = gl_rsrc_mgr.createVertexArray(

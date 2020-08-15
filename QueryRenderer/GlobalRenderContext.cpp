@@ -207,6 +207,27 @@ void GlobalRenderContext::initCachesAndResources() {
     gpu_data->indvboBufferPoolPtr =
         std::make_unique<QueryBufferPool<QueryIndirectVbo>>(rsrc_mgr);
 
+    // create common RenderPasses
+    {
+      auto& attachment_mgr = gpu_data->msFramebufferPtr->getAttachmentManager();
+      gpu_data
+          ->commonRenderPasses[static_cast<int>(CommonRenderPassType::kAllAttachments)] =
+          rsrc_mgr.createRenderPass("Common all attachments", attachment_mgr, {});
+      gpu_data->commonRenderPasses[static_cast<int>(CommonRenderPassType::kColorOnly)] =
+          rsrc_mgr.createRenderPass("Common color only",
+                                    attachment_mgr,
+                                    {{{gfx::Framebuffer::Attachment::kColor0}}});
+
+      std::vector<gfx::SubpassDescriptor> subpasses(2);
+      subpasses[0].attachments = {gfx::Framebuffer::Attachment::kDepth,
+                                  gfx::Framebuffer::Attachment::kStencil};
+      subpasses[1].attachments = attachment_mgr.getAllAttachments();
+      gpu_data->commonRenderPasses[static_cast<int>(
+          CommonRenderPassType::kDepthStencilThenAll)] =
+          rsrc_mgr.createRenderPass(
+              "Common depthstencil then all", attachment_mgr, subpasses);
+    }
+
     gpu_data->accumExtentsPipelinesPtr = std::make_unique<AccumExtentsPipelines>();
     {
       auto& pipelines = *gpu_data->accumExtentsPipelinesPtr;

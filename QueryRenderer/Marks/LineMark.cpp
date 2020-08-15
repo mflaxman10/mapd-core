@@ -1,6 +1,5 @@
 #include "QueryRenderer/Marks/LineMark.h"
 
-#include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Pipeline.h"
@@ -12,15 +11,12 @@
 #include "QueryRenderer/Projections/Projection.h"
 #include "Shared/scope.h"
 
-using namespace gl;
-
 namespace QueryRenderer {
 
 using ::GfxDriver::ShaderStage;
 using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 using ::GfxDriver::ShaderBlockLayout;
 using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
-using ::GfxDriver::GL::OpenGLContext;
 
 namespace {
 inline std::string getLineBlockName() {
@@ -536,11 +532,10 @@ void LineMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx
 }
 
 bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
-                    const PerGpuData& markGpuData) {
+                    const PerGpuData& markGpuData,
+                    GfxDriver::Framebuffer& framebuffer) {
   RENDER_LOG_SCOPE_P(deviceContext.getGpuId());
   // NOTE: shader should have been updated before calling this
-  auto gl_context = OpenGLContext::getGLFromDevice(deviceContext);
-
   CHECK(_dataPtr);
   QueryLineDataTableShPtr lineTable =
       std::dynamic_pointer_cast<BaseQueryLineDataTable>(_dataPtr);
@@ -551,19 +546,31 @@ bool LineMark::draw(const GfxDriver::DeviceContext& deviceContext,
     return true;
   }
   CHECK(!markGpuData.strokePrimitiveAssemblies.empty());
+  auto& primitive_assembly = markGpuData.strokePrimitiveAssemblies[0];
 
-  ScopeGuard const unbind = [&] { gl_context->unbindPipeline(); };
-
+  auto const& root_gpu_data = markGpuData.getRootPerGpuData();
+  auto& cmd_list = root_gpu_data.getCommandList();
   auto const gpuId = deviceContext.getGpuId();
 
-  gl_context->bindPipeline(*markGpuData.pipelines[0]);
+  cmd_list.beginRenderPass(
+      root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments),
+      framebuffer,
+      false);
 
-  auto indibo = lineTable->getIndirectDrawIndexBuffer(gpuId);
+  auto const* indibo = lineTable->getIndirectDrawIndexBuffer(gpuId);
+  auto const* vbo = primitive_assembly->getVertexBuffer();
+  CHECK(vbo);
   if (indibo) {
-    gl_context->drawIndirectIndexBuffers(GL_LINE_STRIP_ADJACENCY);
+    auto* ibo = primitive_assembly->getIndexBuffer();
+    CHECK(ibo);
+    cmd_list.drawIndirectIndexed(
+        *markGpuData.pipelines[0], *vbo, *ibo, *indibo, indibo->numItems());
   } else {
-    gl_context->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
+    auto indvbo = lineTable->getIndirectDrawVertexBuffer(gpuId);
+    cmd_list.drawIndirect(*markGpuData.pipelines[0], *vbo, *indvbo, indvbo->numItems());
   }
+
+  cmd_list.endRenderPass().flush();
 
   return true;
 }

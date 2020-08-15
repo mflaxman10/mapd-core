@@ -35,16 +35,41 @@ class GLCommandExecutor : public CommandExecutor {
   void nextSubpass() final;
 
   void setViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height) final;
+
   void drawFullScreenQuad(Pipeline& pipeline) final;
+
   void drawVertices(Pipeline& pipeline,
-                    BufferWrapper& buffer,
-                    uint32_t start_index,
-                    uint32_t count) final;
+                    const VertexBuffer& buffer,
+                    uint32_t vertex_count,
+                    uint32_t first_vertex) final;
+
+  void drawIndirect(Pipeline& pipeline,
+                    const VertexBuffer& vertex_buffer,
+                    const IndirectDrawVertexBuffer& indirect_buffer,
+                    uint32_t draw_count,
+                    uint32_t first_index) final;
+
+  void drawIndirectIndexed(Pipeline& pipeline,
+                           const VertexBuffer& vertex_buffer,
+                           const IndexBuffer& index_buffer,
+                           const IndirectDrawIndexBuffer& indirect_buffer,
+                           uint32_t draw_count,
+                           uint32_t first_index) final;
+
+  void drawIndexed(Pipeline& pipeline,
+                   const VertexBuffer& vertex_buffer,
+                   const IndexBuffer& index_buffer,
+                   uint32_t index_count,
+                   uint32_t first_index,
+                   uint32_t instance_count,
+                   uint32_t first_instance) final;
+
+  void setIntUniformAttribute(Material& material, std::string_view name, int value) final;
 
  private:
   OpenGLContext& gl_context_;
 
-  bool is_pipeline_bound_;
+  Pipeline* bound_pipeline_;
 
   const Framebuffer* restore_framebuffer_;
   Framebuffer::AttachmentVector restore_attachments_;
@@ -53,6 +78,8 @@ class GLCommandExecutor : public CommandExecutor {
   GLRenderPass* render_pass_;
   Framebuffer* framebuffer_;
   uint32_t subpass_index_;
+
+  gl::GLenum bindPipelineAndGetPrimitiveMode(Pipeline& pipeline);
 };
 
 using GLCommandExecutorUqPtr = std::unique_ptr<GLCommandExecutor>;

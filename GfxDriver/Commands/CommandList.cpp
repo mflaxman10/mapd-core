@@ -113,18 +113,70 @@ CommandList& CommandList::nextSubpass() {
 
 CommandList& CommandList::drawFullscreen(Pipeline& pipeline) {
   CHECK_EQ(is_inside_renderpass_, true)
-      << "Command must be recording inside a render pass";
+      << "drawFullscreen command must be recording inside a render pass";
   addCommand<CmdDrawFullscreenQuad>(pipeline);
   return *this;
 }
 
 CommandList& CommandList::drawVertices(Pipeline& pipeline,
-                                       BufferWrapper& buffer,
-                                       uint32_t start_index,
-                                       uint32_t count) {
+                                       const VertexBuffer& buffer,
+                                       uint32_t vertex_count,
+                                       uint32_t first_vertex) {
   CHECK_EQ(is_inside_renderpass_, true)
-      << "Command must be recording inside a render pass";
-  addCommand<CmdDrawVertices>(pipeline, buffer, start_index, count);
+      << "drawVertices command must be recording inside a render pass";
+  addCommand<CmdDrawVertices>(pipeline, buffer, vertex_count, first_vertex);
+  return *this;
+}
+
+CommandList& CommandList::drawIndirect(Pipeline& pipeline,
+                                       const VertexBuffer& vertex_buffer,
+                                       const IndirectDrawVertexBuffer& indirect_buffer,
+                                       uint32_t draw_count,
+                                       uint32_t first_index) {
+  CHECK_EQ(is_inside_renderpass_, true)
+      << "drawIndirect command must be recording inside a render pass";
+  addCommand<CmdDrawIndirect>(
+      pipeline, vertex_buffer, indirect_buffer, draw_count, first_index);
+  return *this;
+}
+
+CommandList& CommandList::drawIndirectIndexed(
+    Pipeline& pipeline,
+    const VertexBuffer& vertex_buffer,
+    const IndexBuffer& index_buffer,
+    const IndirectDrawIndexBuffer& indirect_buffer,
+    uint32_t draw_count,
+    uint32_t first_index) {
+  CHECK_EQ(is_inside_renderpass_, true)
+      << "drawIndirectIndexed command must be recording inside a render pass";
+  addCommand<CmdDrawIndirectIndexed>(
+      pipeline, vertex_buffer, index_buffer, indirect_buffer, draw_count, first_index);
+  return *this;
+}
+
+CommandList& CommandList::drawIndexed(Pipeline& pipeline,
+                                      const VertexBuffer& vertex_buffer,
+                                      const IndexBuffer& index_buffer,
+                                      uint32_t index_count,
+                                      uint32_t start_index,
+                                      uint32_t instance_count,
+                                      uint32_t start_instance) {
+  CHECK_EQ(is_inside_renderpass_, true)
+      << "drawIndexed command must be recording inside a render pass";
+  addCommand<CmdDrawIndexed>(pipeline,
+                             vertex_buffer,
+                             index_buffer,
+                             index_count,
+                             start_index,
+                             instance_count,
+                             start_instance);
+  return *this;
+}
+
+CommandList& CommandList::setIntUniformAttribute(Material& material,
+                                                 std::string_view name,
+                                                 int value) {
+  addCommand<CmdSetIntUniformAttribute>(material, name, value);
   return *this;
 }
 

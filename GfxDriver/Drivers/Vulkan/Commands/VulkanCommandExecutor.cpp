@@ -2,11 +2,15 @@
 
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPipeline.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanQueue.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/Resources/BufferWrapper.h"
+#include "GfxDriver/Resources/IndexBuffer.h"
+#include "GfxDriver/Resources/IndirectDrawBuffer.h"
+#include "GfxDriver/Resources/VertexBuffer.h"
 
 namespace gfx {
 
@@ -19,7 +23,10 @@ VulkanCommandExecutor::VulkanCommandExecutor(VulkanDeviceContext& device_context
     , render_area_{}
     , render_pass_{nullptr}
     , framebuffer_{nullptr}
-    , subpass_index_{0} {
+    , subpass_index_{0}
+    , bound_pipeline_{VK_NULL_HANDLE}
+    , bound_vertex_buffer_{VK_NULL_HANDLE}
+    , bound_index_buffer_{VK_NULL_HANDLE} {
   command_pool_->createPool(queue.getFamilyIndices());
 }
 
@@ -61,14 +68,14 @@ void VulkanCommandExecutor::submitCommandSequence(bool wait_until_complete) {
     // TODO: pending command buffers
     LOG(FATAL) << "wait_until_complete must always be true";
   }
-  active_buffer_ = nullptr;
+  clearBindings();
 }
 
 void VulkanCommandExecutor::resetState(bool abort_on_exception) {
   try {
     if (active_buffer_) {
       command_pool_->releaseCommandBuffer(active_buffer_);
-      active_buffer_ = nullptr;
+      clearBindings();
     }
   } catch (...) {
     if (abort_on_exception) {
@@ -108,6 +115,7 @@ void VulkanCommandExecutor::endRenderPass() {
 }
 
 void VulkanCommandExecutor::nextSubpass() {
+  CHECK(active_buffer_);
   CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
   // No secondary command buffer support, so all subpasses are inline
   // VK_SUBPASS_CONTENTS_SECONDARY_COMMAND_BUFFERS support will require a new state
@@ -120,6 +128,7 @@ void VulkanCommandExecutor::setViewport(uint32_t x,
                                         uint32_t y,
                                         uint32_t width,
                                         uint32_t height) {
+  CHECK(active_buffer_);
   static constexpr bool invert_viewport_y = false;
   VkViewport viewport = {};
   if constexpr (invert_viewport_y) {
@@ -145,59 +154,167 @@ void VulkanCommandExecutor::setViewport(uint32_t x,
   vkCmdSetScissor(active_buffer_->getHandle(), 0, 1, &scissor);
 }
 
-namespace {
 // command buffer must be recording, and must be inside render pass
-void bind_pipeline_for_draw(const VkCommandBuffer vk_cmd_buffer,
-                            const VulkanPipeline& pipeline) {
-  // bind descriptor sets
-  auto const* material = reinterpret_cast<const VulkanMaterial*>(pipeline.getMaterial());
-  auto descriptor_set = material->getDescriptorSet();
-  if (descriptor_set) {
-    vkCmdBindDescriptorSets(vk_cmd_buffer,
-                            VK_PIPELINE_BIND_POINT_GRAPHICS,
-                            pipeline.getLayout(),
-                            0,
-                            1,
-                            &descriptor_set,
-                            0,
-                            nullptr);
+void VulkanCommandExecutor::bindPipeline(const VkCommandBuffer vk_cmd_buffer,
+                                         const Pipeline& pipeline) {
+  auto const* vulkan_pipeline = static_cast<const VulkanPipeline*>(&pipeline);
+
+  // get pipeline handle and check if already bound
+  auto* vk_pipeline = reinterpret_cast<VkPipeline>(pipeline.getResourceHandle());
+  if (vk_pipeline != bound_pipeline_) {
+    // bind descriptor sets
+    auto const* material = static_cast<const VulkanMaterial*>(pipeline.getMaterial());
+    auto descriptor_set = material->getDescriptorSet();
+    if (descriptor_set) {
+      vkCmdBindDescriptorSets(vk_cmd_buffer,
+                              VK_PIPELINE_BIND_POINT_GRAPHICS,
+                              vulkan_pipeline->getLayout(),
+                              0,
+                              1,
+                              &descriptor_set,
+                              0,
+                              nullptr);
+    }
+
+    // bind pipeline
+    vkCmdBindPipeline(vk_cmd_buffer,
+                      VK_PIPELINE_BIND_POINT_GRAPHICS,
+                      reinterpret_cast<VkPipeline>(pipeline.getResourceHandle()));
+    bound_pipeline_ = vk_pipeline;
   }
-  // bind pipeline
-  vkCmdBindPipeline(vk_cmd_buffer,
-                    VK_PIPELINE_BIND_POINT_GRAPHICS,
-                    reinterpret_cast<VkPipeline>(pipeline.getResourceHandle()));
 }
-}  // namespace
+
+void VulkanCommandExecutor::bindVertexBuffer(const VkCommandBuffer vk_cmd_buffer,
+                                             const VertexBuffer& vertex_buffer) {
+  auto vk_vertex_buffer = reinterpret_cast<VkBuffer>(vertex_buffer.getResourceHandle());
+  if (vk_vertex_buffer != bound_vertex_buffer_) {
+    static VkDeviceSize offsets[] = {0u};
+    vkCmdBindVertexBuffers(vk_cmd_buffer, 0, 1, &vk_vertex_buffer, offsets);
+    bound_vertex_buffer_ = vk_vertex_buffer;
+  }
+  CHECK(bound_vertex_buffer_ != VK_NULL_HANDLE);
+}
+
+void VulkanCommandExecutor::bindIndexBuffer(const VkCommandBuffer vk_cmd_buffer,
+                                            const IndexBuffer& index_buffer) {
+  auto vk_index_buffer = reinterpret_cast<VkBuffer>(index_buffer.getResourceHandle());
+  if (vk_index_buffer != bound_index_buffer_) {
+    vkCmdBindIndexBuffer(
+        vk_cmd_buffer,
+        vk_index_buffer,
+        0u,
+        index_buffer_data_type_to_vk_index_type(index_buffer.getIndexDataType()));
+    bound_index_buffer_ = vk_index_buffer;
+  }
+  CHECK(bound_index_buffer_ != VK_NULL_HANDLE);
+}
 
 void VulkanCommandExecutor::drawFullScreenQuad(Pipeline& pipeline) {
+  CHECK(active_buffer_);
   CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
   auto vk_cmd_buffer = active_buffer_->getHandle();
 
-  auto const* vulkan_pipeline = reinterpret_cast<const VulkanPipeline*>(&pipeline);
-  bind_pipeline_for_draw(vk_cmd_buffer, *vulkan_pipeline);
+  bindPipeline(vk_cmd_buffer, pipeline);
 
   // draw
   vkCmdDraw(vk_cmd_buffer, 3, 1, 0, 0);
 }
 
 void VulkanCommandExecutor::drawVertices(Pipeline& pipeline,
-                                         BufferWrapper& buffer,
-                                         uint32_t start_index,
-                                         uint32_t count) {
+                                         const VertexBuffer& vertex_buffer,
+                                         uint32_t vertex_count,
+                                         uint32_t first_vertex) {
+  CHECK(active_buffer_);
   CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
   auto vk_cmd_buffer = active_buffer_->getHandle();
 
-  // bind descriptor sets
-  auto const* vulkan_pipeline = reinterpret_cast<const VulkanPipeline*>(&pipeline);
-  bind_pipeline_for_draw(vk_cmd_buffer, *vulkan_pipeline);
+  // bind pipeline and descriptor sets
+  bindPipeline(vk_cmd_buffer, pipeline);
 
   // bind vertex buffer
-  auto handle = reinterpret_cast<VkBuffer>(buffer.getResourceHandle());
-  VkDeviceSize offset{0u};
-  vkCmdBindVertexBuffers(vk_cmd_buffer, 0, 1, &handle, &offset);
+  bindVertexBuffer(vk_cmd_buffer, vertex_buffer);
 
   // draw
-  vkCmdDraw(vk_cmd_buffer, count, 1, start_index, 0);
+  vkCmdDraw(vk_cmd_buffer, vertex_count, 1, first_vertex, 0);
+}
+
+void VulkanCommandExecutor::drawIndirect(Pipeline& pipeline,
+                                         const VertexBuffer& vertex_buffer,
+                                         const IndirectDrawVertexBuffer& indirect_buffer,
+                                         uint32_t draw_count,
+                                         uint32_t first_index) {
+  CHECK(active_buffer_);
+  CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
+  auto vk_cmd_buffer = active_buffer_->getHandle();
+
+  // bind pipeline and descriptor sets
+  bindPipeline(vk_cmd_buffer, pipeline);
+
+  // bind vertex buffer
+  bindVertexBuffer(vk_cmd_buffer, vertex_buffer);
+
+  // draw
+  auto buffer_handle = reinterpret_cast<VkBuffer>(indirect_buffer.getResourceHandle());
+  VkDeviceSize offset = first_index * sizeof(VkDrawIndirectCommand);
+  vkCmdDrawIndirect(
+      vk_cmd_buffer, buffer_handle, offset, draw_count, sizeof(VkDrawIndirectCommand));
+}
+
+void VulkanCommandExecutor::drawIndirectIndexed(
+    Pipeline& pipeline,
+    const VertexBuffer& vertex_buffer,
+    const IndexBuffer& index_buffer,
+    const IndirectDrawIndexBuffer& indirect_buffer,
+    uint32_t draw_count,
+    uint32_t first_index) {
+  CHECK(active_buffer_);
+  CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
+  auto vk_cmd_buffer = active_buffer_->getHandle();
+
+  // bind pipeline and descriptor sets
+  bindPipeline(vk_cmd_buffer, pipeline);
+
+  // bind vertex and index buffers
+  bindVertexBuffer(vk_cmd_buffer, vertex_buffer);
+  bindIndexBuffer(vk_cmd_buffer, index_buffer);
+
+  // draw
+  auto buffer_handle = reinterpret_cast<VkBuffer>(indirect_buffer.getResourceHandle());
+  VkDeviceSize offset = first_index * sizeof(VkDrawIndexedIndirectCommand);
+  vkCmdDrawIndexedIndirect(vk_cmd_buffer,
+                           buffer_handle,
+                           offset,
+                           draw_count,
+                           sizeof(VkDrawIndexedIndirectCommand));
+}
+
+void VulkanCommandExecutor::drawIndexed(Pipeline& pipeline,
+                                        const VertexBuffer& vertex_buffer,
+                                        const IndexBuffer& index_buffer,
+                                        uint32_t index_count,
+                                        uint32_t first_index,
+                                        uint32_t instance_count,
+                                        uint32_t first_instance) {
+  CHECK(active_buffer_);
+  CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
+  auto vk_cmd_buffer = active_buffer_->getHandle();
+
+  // bind pipeline and descriptor sets
+  bindPipeline(vk_cmd_buffer, pipeline);
+
+  // bind vertex and index buffers
+  bindVertexBuffer(vk_cmd_buffer, vertex_buffer);
+  bindIndexBuffer(vk_cmd_buffer, index_buffer);
+
+  // draw
+  vkCmdDrawIndexed(
+      vk_cmd_buffer, index_count, instance_count, first_index, 0, first_instance);
+}
+
+void VulkanCommandExecutor::setIntUniformAttribute(Material& material,
+                                                   std::string_view name,
+                                                   int value) {
+  LOG(FATAL) << "Replace with push constant [BE-5366]";
 }
 
 }  // namespace gfx

@@ -75,7 +75,8 @@ class BaseMark {
   void clearAccumulatorScale();
 
   virtual bool draw(const GfxDriver::DeviceContext& deviceContext,
-                    const PerGpuData& markGpuData) = 0;
+                    const PerGpuData& markGpuData,
+                    gfx::Framebuffer& framebuffer) = 0;
 
   void setInvalidKey(const int64_t invalidKey) { _invalidKey = invalidKey; }
 

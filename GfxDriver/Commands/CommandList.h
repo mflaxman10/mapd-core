@@ -86,10 +86,40 @@ class CommandList : boost::noncopyable {
   // Draw commands
   //
   CommandList& drawFullscreen(Pipeline& pipeline);
+
   CommandList& drawVertices(Pipeline& pipeline,
-                            BufferWrapper& buffer,
-                            uint32_t start_index,
-                            uint32_t count);
+                            const VertexBuffer& buffer,
+                            uint32_t vertex_count,
+                            uint32_t first_vertex = 0u);
+
+  CommandList& drawIndirect(Pipeline& pipeline,
+                            const VertexBuffer& vertex_buffer,
+                            const IndirectDrawVertexBuffer& indirect_buffer,
+                            uint32_t draw_count,
+                            uint32_t first_index = 0u);
+
+  CommandList& drawIndirectIndexed(Pipeline& pipeline,
+                                   const VertexBuffer& vertex_buffer,
+                                   const IndexBuffer& index_buffer,
+                                   const IndirectDrawIndexBuffer& indirect_buffer,
+                                   uint32_t draw_count,
+                                   uint32_t first_index = 0u);
+
+  CommandList& drawIndexed(Pipeline& pipeline,
+                           const VertexBuffer& vertex_buffer,
+                           const IndexBuffer& index_buffer,
+                           uint32_t index_count,
+                           uint32_t start_index = 0u,
+                           uint32_t instance_count = 0u,
+                           uint32_t start_instance = 0u);
+
+  //
+  // TEMP commands
+  //
+  // setIntUniformAttribute - Used by SymbolMark. Replace with push constant
+  CommandList& setIntUniformAttribute(Material& material,
+                                      std::string_view name,
+                                      int value);
 
  private:
   CommandExecutor& executor_;

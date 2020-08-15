@@ -2,8 +2,6 @@
 
 #include <boost/algorithm/string/find.hpp>
 
-#include "GfxDriver/Drivers/GL/GLProfiler.h"
-#include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Pipeline.h"
@@ -14,8 +12,6 @@
 #include "QueryRenderer/Projections/Projection.h"
 #include "Shared/scope.h"
 
-using namespace gl;
-
 namespace QueryRenderer {
 
 using ::GfxDriver::InterleavedBufferLayout;
@@ -24,7 +20,6 @@ using ::GfxDriver::ShaderManager;
 using ::GfxDriver::ShaderStage;
 using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
 using ::GfxDriver::VertexBuffer;
-using ::GfxDriver::GL::OpenGLContext;
 using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 
 namespace {
@@ -1310,81 +1305,93 @@ void SymbolMark::_setUniformAttributes(PerGpuData& gpuData) {
 }
 
 bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
-                      const PerGpuData& markGpuData) {
+                      const PerGpuData& markGpuData,
+                      GfxDriver::Framebuffer& framebuffer) {
   RENDER_LOG_SCOPE_P(deviceContext.getGpuId());
+
+  static constexpr std::string_view kCurrShapeTypeName{"currShapeType"};
+
   // NOTE: shader should have been updated before calling this
-  auto gl_context = OpenGLContext::getGLFromDevice(deviceContext);
+  deviceContext.clearDepthAttachmentToZero();
 
-  ScopeGuard const restore_state = [&] { gl_context->unbindPipeline(); };
+  auto const& root_gpu_data = markGpuData.getRootPerGpuData();
+  auto& cmd_list = root_gpu_data.getCommandList();
+  auto& render_pass =
+      root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments);
 
-  gl_context->clearDepthAttachmentToZero();  // always? not gated by do_clear?
+  auto const* instanced_ibo =
+      static_cast<GfxDriver::IndexBuffer*>(markGpuData.instancedGeomIboPtr.get());
+  auto const* instanced_vbo =
+      static_cast<GfxDriver::VertexBuffer*>(markGpuData.instancedGeomVboPtr.get());
 
   // now draw symbols, starting with fill
   if (markGpuData.pipelines[kFill0]) {
     auto& pa0 = markGpuData.fillPrimitiveAssemblies[0];
-
     auto numInstances = pa0->numInstances();
+
+    cmd_list.beginRenderPass(render_pass, framebuffer, false);
+
     if (isEnumExplicitlyDefined(_shape, deviceContext.getGpuId())) {
       auto idx = _shape.getUniformValue();
-
-      gl_context->bindPipeline(*markGpuData.pipelines[kFill0]);
-      gl_context->drawInstancedIndexBuffers(GL_TRIANGLES,
-                                            geomFillData[idx].firstIndex,
-                                            geomFillData[idx].count,
-                                            0,
-                                            numInstances);
+      cmd_list.drawIndexed(*markGpuData.pipelines[kFill0],
+                           *instanced_vbo,
+                           *instanced_ibo,
+                           geomFillData[idx].count,
+                           geomFillData[idx].firstIndex,
+                           numInstances);
     } else {
       const auto circleIdx = static_cast<int>(SymbolShapeType::CIRCLE);
+      cmd_list.drawIndexed(*markGpuData.pipelines[kFill0],
+                           *instanced_vbo,
+                           *instanced_ibo,
+                           geomFillData[circleIdx].count,
+                           geomFillData[circleIdx].firstIndex,
+                           numInstances);
 
-      gl_context->bindPipeline(*markGpuData.pipelines[kFill0]);
-      gl_context->drawInstancedIndexBuffers(GL_TRIANGLES,
-                                            geomFillData[circleIdx].firstIndex,
-                                            geomFillData[circleIdx].count,
-                                            0,
-                                            numInstances);
+      auto& mat1 = *markGpuData.fillMaterials[1];
+      auto num_instances = markGpuData.fillPrimitiveAssemblies[1]->numInstances();
 
-      auto& mat1 = markGpuData.fillMaterials[1];
-      auto& pa1 = markGpuData.fillPrimitiveAssemblies[1];
-
-      gl_context->bindPipeline(*markGpuData.pipelines[kFill1]);
-
+      auto& pipeline = *markGpuData.pipelines[kFill1];
       for (int i = 0; i < static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE); ++i) {
         if (i == circleIdx) {
           continue;
         }
-        mat1->setUniformAttribute("currShapeType", i);
-        gl_context->drawInstancedIndexBuffers(GL_TRIANGLES,
-                                              geomFillData[i].firstIndex,
-                                              geomFillData[i].count,
-                                              0,
-                                              pa1->numInstances());
+        // TODO(scb) use push constant [BE-5366]
+        cmd_list.setIntUniformAttribute(mat1, kCurrShapeTypeName, i);
+        cmd_list.drawIndexed(pipeline,
+                             *instanced_vbo,
+                             *instanced_ibo,
+                             geomFillData[i].count,
+                             geomFillData[i].firstIndex,
+                             num_instances);
       }
     }
+    cmd_list.endRenderPass().flush();
   }
 
   // now draw outlines
   if (markGpuData.pipelines[kStroke0]) {
-    auto& pa0 = markGpuData.strokePrimitiveAssemblies[0];
+    const auto numInstances = markGpuData.strokePrimitiveAssemblies[0]->numInstances();
 
-    const auto numInstances = pa0->numInstances();
+    cmd_list.beginRenderPass(render_pass, framebuffer, false);
 
     if (isEnumExplicitlyDefined(_shape, deviceContext.getGpuId())) {
       auto idx = _shape.getUniformValue();
 
       if (idx == static_cast<int>(SymbolShapeType::CIRCLE)) {
-        gl_context->bindPipeline(*markGpuData.pipelines[kStroke0]);
-        gl_context->drawInstancedIndexBuffers(GL_TRIANGLES,
-                                              geomFillData[idx].firstIndex,
-                                              geomFillData[idx].count,
-                                              0,
-                                              numInstances);
+        cmd_list.drawIndexed(*markGpuData.pipelines[kStroke0],
+                             *instanced_vbo,
+                             *instanced_ibo,
+                             geomFillData[idx].count,
+                             geomFillData[idx].firstIndex,
+                             numInstances);
       } else {
-        gl_context->bindPipeline(*markGpuData.pipelines[kStroke0]);
-        gl_context->drawInstancedVertexBuffers(GL_LINE_STRIP_ADJACENCY,
-                                               geomStrokeData[idx].firstIndex,
-                                               geomStrokeData[idx].count,
-                                               0,
-                                               numInstances);
+        cmd_list.drawIndexed(*markGpuData.pipelines[kStroke0],
+                             *instanced_vbo,
+                             *instanced_ibo,
+                             geomStrokeData[idx].count,
+                             geomStrokeData[idx].firstIndex,
+                             numInstances);
       }
     } else {
       // TODO(croot): if a scale is being used, just traverse the shapes that are actually
@@ -1400,39 +1407,34 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
       // shader. Circle shader will be the first one in the extra list
       const auto circleIdx = static_cast<int>(SymbolShapeType::CIRCLE);
 
-      gl_context->bindPipeline(*markGpuData.pipelines[kStroke0]);
-      gl_context->drawInstancedIndexBuffers(GL_TRIANGLES,
-                                            geomFillData[circleIdx].firstIndex,
-                                            geomFillData[circleIdx].count,
-                                            0,
-                                            numInstances);
+      cmd_list.drawIndexed(*markGpuData.pipelines[kStroke0],
+                           *instanced_vbo,
+                           *instanced_ibo,
+                           geomFillData[circleIdx].count,
+                           geomFillData[circleIdx].firstIndex,
+                           numInstances);
 
-      auto& mat1 = markGpuData.strokeMaterials[1];
-      auto& pa1 = markGpuData.strokePrimitiveAssemblies[1];
+      auto& mat1 = *markGpuData.strokeMaterials[1];
 
-      const auto numInstances = pa1->numInstances();
+      const auto numInstances = markGpuData.strokePrimitiveAssemblies[1]->numInstances();
       for (int i = 0; i < static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE); ++i) {
         if (i == circleIdx) {
           continue;
         }
-        mat1->setUniformAttribute("currShapeType", i);
+        // TODO(scb) use push constant [BE-5366]
+        cmd_list.setIntUniformAttribute(mat1, kCurrShapeTypeName, i);
 
-        gl_context->bindPipeline(*markGpuData.pipelines[kStroke1]);
-        gl_context->drawInstancedVertexBuffers(GL_LINE_STRIP_ADJACENCY,
-                                               geomStrokeData[i].firstIndex,
-                                               geomStrokeData[i].count,
-                                               0,
-                                               numInstances);
+        cmd_list.drawIndexed(*markGpuData.pipelines[kStroke1],
+                             *instanced_vbo,
+                             *instanced_ibo,
+                             geomStrokeData[i].count,
+                             geomStrokeData[i].firstIndex,
+                             numInstances);
       }
     }
-  }
 
-#if GLRENDERER_PROFILE_MODE == GLRENDERER_PROFILE_CPU_AND_GPU
-  gltimer.end();
-  float elapsed = gltimer.getElapsed();
-  std::cout << "SymbolMark::draw[gpuId:" << gpuId << "] Time: " << elapsed << " ms"
-            << std::endl;
-#endif
+    cmd_list.endRenderPass().flush();
+  }
 
   return true;
 }

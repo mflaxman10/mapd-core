@@ -33,11 +33,19 @@ enum class PrimitiveTopology : uint8_t {
 class PrimitiveAssembly {
  public:
   explicit PrimitiveAssembly(const PrimitiveTopology topology);
+  explicit PrimitiveAssembly(
+      const PrimitiveTopology topology,
+      const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
+      IndexBuffer* index_buffer);
   PrimitiveAssembly() = delete;
   virtual ~PrimitiveAssembly();
 
   virtual uint32_t numVertices() const = 0;
+  const VertexBuffer* getVertexBuffer() { return vertex_buffer_; }
+
   virtual uint32_t numIndices() const = 0;
+  const IndexBuffer* getIndexBuffer() { return index_buffer_; }
+
   virtual uint32_t numInstances() const = 0;
   virtual bool isDirty() const = 0;
   virtual void markDirty() = 0;
@@ -49,6 +57,8 @@ class PrimitiveAssembly {
  private:
   std::unordered_set<PrimitiveAssemblyDependency*> dependencies_;
   PrimitiveTopology topology_;
+  VertexBuffer* vertex_buffer_;
+  IndexBuffer* index_buffer_;
 };
 
 }  // namespace gfx

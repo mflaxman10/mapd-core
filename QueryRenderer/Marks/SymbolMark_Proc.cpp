@@ -3,12 +3,8 @@
 #include <iterator>
 #include <regex>
 
-#include <glbinding/gl/functions.h>
 #include <boost/algorithm/string/find.hpp>
 
-#include "GfxDriver/Drivers/GL/CheckGLError.h"
-#include "GfxDriver/Drivers/GL/GLProfiler.h"
-#include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/RenderLogger.h"
@@ -27,7 +23,6 @@ namespace QueryRenderer {
 using ::GfxDriver::ShaderManager;
 using ::GfxDriver::ShaderStage;
 using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
-using ::GfxDriver::GL::OpenGLContext;
 using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 
 namespace {
@@ -856,17 +851,24 @@ void SymbolMark_Proc::_updateRenderPropertyGpuResources(
 }
 
 bool SymbolMark_Proc::draw(const GfxDriver::DeviceContext& deviceContext,
-                           const PerGpuData& markGpuData) {
+                           const PerGpuData& markGpuData,
+                           GfxDriver::Framebuffer& framebuffer) {
   RENDER_LOG_SCOPE_P(deviceContext.getGpuId());
   // NOTE: shader should have been updated before calling this
-  auto gl_context = OpenGLContext::getGLFromDevice(deviceContext);
 
-  ScopeGuard const restore_state = [&] { gl_context->unbindPipeline(); };
+  auto const& root_gpu_data = markGpuData.getRootPerGpuData();
+  auto& primitive_assembly = markGpuData.fillPrimitiveAssemblies[0];
 
-  gl_context->bindPipeline(*markGpuData.pipelines[0]);
-
-  gl_context->drawVertexBuffers(
-      GL_POINTS, 0, markGpuData.fillPrimitiveAssemblies[0]->numVertices());
+  root_gpu_data.getCommandList()
+      .beginRenderPass(
+          root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments),
+          framebuffer,
+          false)
+      .drawVertices(*markGpuData.pipelines[0],
+                    *primitive_assembly->getVertexBuffer(),
+                    primitive_assembly->numVertices())
+      .endRenderPass()
+      .flush();
 
   return true;
 }

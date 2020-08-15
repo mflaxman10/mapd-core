@@ -11,7 +11,8 @@ class LineMark : public BaseMark {
   ~LineMark() override;
 
   bool draw(const GfxDriver::DeviceContext& deviceContext,
-            const PerGpuData& markGpuData) final;
+            const PerGpuData& markGpuData,
+            GfxDriver::Framebuffer& framebuffer) final;
 
   operator std::string() const final;
 

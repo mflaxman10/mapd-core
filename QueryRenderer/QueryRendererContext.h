@@ -153,7 +153,8 @@ class QueryRendererContext {
                         gfx::ShaderManager::BuilderUqPtrVector builders) const;
   void clearMarkShaders(BaseMark& mark) const;
   bool drawMark(const uint32_t mark_config_index,
-                const gfx::DeviceContext& deviceContext) const;
+                const gfx::DeviceContext& deviceContext,
+                gfx::Framebuffer& framebuffer) const;
 
   // Entity validation
   bool isReadyForRender(const BaseScale& scale) const;

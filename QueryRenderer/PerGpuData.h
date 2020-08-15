@@ -71,6 +71,17 @@ struct AccumExtentsPipelines {
   void destroyPipelines(gfx::ResourceManager& resource_manager);
 };
 
+// CommonRenderPassType
+// Single subpass except kDepthStencilThenColor which is 2 subpasses:
+//  subpass 0 = DepthStencil only
+//  subpass 1 = All attachments (Vulkan TODO: special treatment of depth/stencil?)
+enum class CommonRenderPassType {
+  kAllAttachments,
+  kColorOnly,
+  kDepthStencilThenAll,
+  kCount
+};
+
 class RootPerGpuData : private boost::noncopyable {
  public:
   RootPerGpuData(gfx::DeviceContextUqPtr&& deviceContext);
@@ -87,6 +98,8 @@ class RootPerGpuData : private boost::noncopyable {
   QueryVertexBufferShPtr getQueryResultBufferShPtr() { return queryResultBufferPtr; }
   QueryFramebuffer* getRenderFramebuffer() { return msFramebufferPtr.get(); }
   QueryFramebuffer* getAntiAliasingFramebuffer() { return aaFramebufferPtr.get(); }
+
+  gfx::RenderPass& getCommonRenderPass(CommonRenderPassType type) const;
 
   QueryIdMapPboPoolUInt* getRowIdMapPboPool() { return pboPoolUIntPtr.get(); }
   QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(uint32_t width, uint32_t height);
@@ -154,6 +167,10 @@ class RootPerGpuData : private boost::noncopyable {
   QueryIdMapPboPoolUIntUqPtr pboPoolUIntPtr;
   QueryIdMapPboPoolIntUqPtr pboPoolIntPtr;
   QueryAccumTxPoolUqPtr accumTxPoolPtr;
+
+  std::array<gfx::resource_ptr<gfx::RenderPass>,
+             static_cast<int>(CommonRenderPassType::kCount)>
+      commonRenderPasses;
 
   std::unique_ptr<QueryBufferPool<QueryVertexBuffer>> vboBufferPoolPtr;
   std::unique_ptr<QueryBufferPool<QueryIndexBuffer>> iboBufferPoolPtr;

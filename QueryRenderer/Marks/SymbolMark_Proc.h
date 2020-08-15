@@ -10,7 +10,8 @@ class SymbolMark_Proc : public BaseMark {
   ~SymbolMark_Proc() override;
 
   bool draw(const GfxDriver::DeviceContext& deviceContext,
-            const PerGpuData& markGpuData) final;
+            const PerGpuData& markGpuData,
+            GfxDriver::Framebuffer& framebuffer) final;
 
   std::vector<CoordAttrInfo2d> getCoordProps() const final;
 

@@ -178,4 +178,15 @@ VkShaderStageFlagBits shader_stage_to_vk_shader_stage_flag(ShaderStage shader_st
   return VK_SHADER_STAGE_FLAG_BITS_MAX_ENUM;
 }
 
+VkIndexType index_buffer_data_type_to_vk_index_type(IndexBufferDataType data_type) {
+  switch (data_type) {
+    case IndexBufferDataType::kUnsignedShort:
+      return VK_INDEX_TYPE_UINT16;
+    case IndexBufferDataType::kUnsignedInt:
+      return VK_INDEX_TYPE_UINT32;
+  }
+  UNREACHABLE();
+  return VK_INDEX_TYPE_UINT16;
+}
+
 }  // namespace gfx

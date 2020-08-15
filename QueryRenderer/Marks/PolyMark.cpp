@@ -2,7 +2,7 @@
 
 #include <regex>
 
-#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/RenderLogger.h"
@@ -16,14 +16,11 @@
 #include "QueryRenderer/Utils/ProfUtils.h"
 #include "Shared/scope.h"
 
-using namespace gl;
-
 namespace QueryRenderer {
 
 using ::GfxDriver::ShaderBlockLayout;
 using ::GfxDriver::ShaderStage;
 using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
-using ::GfxDriver::GL::OpenGLContext;
 using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
 
 namespace {
@@ -714,31 +711,43 @@ void PolyMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx
 }
 
 bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
-                    const PerGpuData& markGpuData) {
+                    const PerGpuData& markGpuData,
+                    GfxDriver::Framebuffer& framebuffer) {
   RENDER_LOG_SCOPE_P(deviceContext.getGpuId());
   // NOTE: shader should have been updated before calling this
-  auto gl_context = OpenGLContext::getGLFromDevice(deviceContext);
-
   CHECK(_dataPtr);
   auto polyTable = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(_dataPtr);
   CHECK(polyTable);
 
-  gl_context->clearDepthAttachmentToZero();
+  // TODO(scb): clear attachment in beginRenderPass
+  deviceContext.clearDepthAttachmentToZero();
+
+  auto const& root_gpu_data = markGpuData.getRootPerGpuData();
+  auto& cmd_list = root_gpu_data.getCommandList();
 
   if (!markGpuData.fillMaterials.empty()) {
     CHECK(!markGpuData.fillPrimitiveAssemblies.empty());
     auto const gpuId = deviceContext.getGpuId();
-    auto indvbo_bounds = polyTable->getIndirectDrawVertexBuffer_bounds(gpuId);
+    auto const* vbo = markGpuData.fillPrimitiveAssemblies[0]->getVertexBuffer();
+    CHECK(vbo);
+    auto const* indvbo_polys = polyTable->getIndirectDrawVertexBuffer_polys(gpuId);
+    CHECK(indvbo_polys);
+    auto const* indvbo_bounds = polyTable->getIndirectDrawVertexBuffer_bounds(gpuId);
     CHECK(indvbo_bounds);
 
     auto const& rowsAndPolysPerRenderGroup =
         polyTable->getRowsAndPolysPerRenderGroup(gpuId);
 
     auto const numPolys = indvbo_bounds->numItems();
+    // TODO(scb) use push constant [BE-5366]
     markGpuData.fillMaterials[0]->setUniformAttribute("totalNumPolys",
                                                       static_cast<uint32_t>(numPolys));
 
-    gl_context->clearStencilAttachmentToZero();
+    auto& render_pass =
+        root_gpu_data.getCommonRenderPass(CommonRenderPassType::kDepthStencilThenAll);
+
+    // TODO(scb): clear attachment in beginRenderPass
+    deviceContext.clearStencilAttachmentToZero();
 
     // do we have any render groups?
     if (rowsAndPolysPerRenderGroup.size()) {
@@ -748,81 +757,82 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
       int polyFanStart = 0, boundsStart = 0;
       for (auto const& rp : rowsAndPolysPerRenderGroup) {
-        ScopeGuard const unbind = [&] { gl_context->unbindPipeline(); };
-
         // how many polys and bounds in this group
         int numBounds = rp.second.first;
         int numPolyFans = rp.second.second;
         CHECK_GE(numBounds, 1);
         CHECK_GE(numPolyFans, 1);
 
-        // stencil mode
-        gl_context->bindPipeline(*markGpuData.pipelines[kStencil]);
-
-        // draw poly fans of this group
-        gl_context->drawIndirectVertexBuffers(GL_TRIANGLE_FAN, polyFanStart, numPolyFans);
-        polyFanStart += numPolyFans;
-
-        // cover mode
-        gl_context->bindPipeline(*markGpuData.pipelines[kCover]);
-
         // set SSBO index base
         if (_propBufLocState.ssboProps.size()) {
+          // TODO(scb) use push constant [BE-5366]
           markGpuData.fillMaterials[0]->setUniformAttribute(
               "uSSBOIndexBase", static_cast<int32_t>(boundsStart));
         }
 
-        // draw bounds quads of this group
-        gl_context->drawIndirectVertexBuffers(GL_TRIANGLE_FAN, boundsStart, numBounds);
+        cmd_list.beginRenderPass(render_pass, framebuffer, false)
+            .drawIndirect(*markGpuData.pipelines[kStencil],
+                          *vbo,
+                          *indvbo_polys,
+                          numPolyFans,
+                          polyFanStart)
+            .nextSubpass()
+            .drawIndirect(*markGpuData.pipelines[kCover],
+                          *vbo,
+                          *indvbo_bounds,
+                          numBounds,
+                          boundsStart)
+            .endRenderPass()
+            .flush();
+
+        polyFanStart += numPolyFans;
         boundsStart += numBounds;
       }
     } else {
       //
-      // no render groups defined
-      // just render all the polys and bounds in one
-      // pass this may result in overlap artefacts
+      // No render groups defined
+      // Render all the polys and bounds in one pass this may result in overlap artifacts
       //
-
-      ScopeGuard const unbind = [&] { gl_context->unbindPipeline(); };
-
-      // stencil mode
-      gl_context->bindPipeline(*markGpuData.pipelines[kStencil]);
-
-      // draw poly fans of this group
-      gl_context->drawIndirectVertexBuffers(GL_TRIANGLE_FAN);
-
-      // cover mode
-      gl_context->bindPipeline(*markGpuData.pipelines[kCover]);
-
-      // set SSBO index base
-      if (_propBufLocState.ssboProps.size()) {
-        markGpuData.fillMaterials[0]->setUniformAttribute("uSSBOIndexBase",
-                                                          static_cast<int32_t>(0));
-      }
-
-      // draw bounds quads of this group
-      gl_context->drawIndirectVertexBuffers(GL_TRIANGLE_FAN);
+      cmd_list.beginRenderPass(render_pass, framebuffer, false)
+          .drawIndirect(*markGpuData.pipelines[kStencil],
+                        *vbo,
+                        *indvbo_polys,
+                        indvbo_polys->numItems())
+          .nextSubpass()
+          .drawIndirect(*markGpuData.pipelines[kCover],
+                        *vbo,
+                        *indvbo_bounds,
+                        indvbo_bounds->numItems())
+          .endRenderPass()
+          .flush();
     }
   }
 
   // now draw outlines
 
   if (!markGpuData.strokeMaterials.empty()) {
-    ScopeGuard const unbind = [&] { gl_context->unbindPipeline(); };
-
     // reset the ubo to null and re-grab if there are stroke-related props in it
     CHECK(!markGpuData.strokePrimitiveAssemblies.empty());
 
     auto const gpuId = deviceContext.getGpuId();
-    auto indvbo_lines = polyTable->getIndirectDrawVertexBuffer_lines(gpuId);
+    auto* vbo = markGpuData.strokePrimitiveAssemblies[0]->getVertexBuffer();
+    CHECK(vbo);
+    auto* indvbo_lines = polyTable->getIndirectDrawVertexBuffer_lines(gpuId);
     CHECK(indvbo_lines);
 
+    // TODO(scb) use push constant [BE-5366]
     auto const numItems = indvbo_lines->numItems();
     markGpuData.strokeMaterials[0]->setUniformAttribute<int>("totalNumItems",
                                                              static_cast<int>(numItems));
 
-    gl_context->bindPipeline(*markGpuData.pipelines[kOutline]);
-    gl_context->drawIndirectVertexBuffers(GL_LINE_STRIP_ADJACENCY);
+    cmd_list
+        .beginRenderPass(
+            root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments),
+            framebuffer,
+            false)
+        .drawIndirect(*markGpuData.pipelines[kOutline], *vbo, *indvbo_lines, numItems)
+        .endRenderPass()
+        .flush();
   }
 
   return true;

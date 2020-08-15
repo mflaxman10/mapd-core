@@ -1,12 +1,9 @@
 #include "QueryRenderer/Marks/PointMark.h"
 
-#include <glbinding/gl/functions.h>
 #include <boost/algorithm/string/regex.hpp>
 #include <boost/algorithm/string/replace.hpp>
 
-#include "GfxDriver/Drivers/GL/CheckGLError.h"
-#include "GfxDriver/Drivers/GL/GLProfiler.h"
-#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
@@ -17,8 +14,6 @@
 #include "QueryRenderer/Projections/Projection.h"
 #include "QueryRenderer/Scales/BaseScaleRef.h"
 #include "Shared/scope.h"
-
-using namespace gl;
 
 namespace QueryRenderer {
 
@@ -348,20 +343,26 @@ void PointMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ct
 }
 
 bool PointMark::draw(const GfxDriver::DeviceContext& deviceContext,
-                     const PerGpuData& markGpuData) {
+                     const PerGpuData& markGpuData,
+                     GfxDriver::Framebuffer& framebuffer) {
   RENDER_LOG_SCOPE_P(deviceContext.getGpuId());
   // NOTE: shader should have been updated before calling this
   CHECK(!markGpuData.fillMaterials.empty() &&
         !markGpuData.fillPrimitiveAssemblies.empty());
-  auto gl_context = GfxDriver::GL::OpenGLContext::getGLFromDevice(deviceContext);
 
-  ScopeGuard const unbind = [&] { gl_context->unbindPipeline(); };
-
-  gl_context->bindPipeline(*markGpuData.pipelines[0]);
-
-  // now draw points
-  gl_context->drawVertexBuffers(
-      GL_POINTS, 0, markGpuData.fillPrimitiveAssemblies[0]->numVertices());
+  auto const& root_gpu_data = markGpuData.getRootPerGpuData();
+  auto& primitive_assembly = markGpuData.fillPrimitiveAssemblies[0];
+  // TODO: color only if accumulation?
+  root_gpu_data.getCommandList()
+      .beginRenderPass(
+          root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments),
+          framebuffer,
+          false)
+      .drawVertices(*markGpuData.pipelines[0],
+                    *primitive_assembly->getVertexBuffer(),
+                    primitive_assembly->numVertices())
+      .endRenderPass()
+      .flush();
 
   return true;
 }

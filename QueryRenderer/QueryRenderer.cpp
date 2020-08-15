@@ -127,7 +127,7 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
 
       // TODO(croot): only draw geom on this gpu if the geom is configured to use
       // this gpu
-      if (ctx.drawMark(i, device_context)) {
+      if (ctx.drawMark(i, device_context, *framebuffer->getFramebuffer())) {
         pass_gpus.insert(gpu_id);
 
         if (perPassGpuCB) {

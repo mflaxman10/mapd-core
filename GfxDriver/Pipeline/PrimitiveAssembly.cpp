@@ -5,7 +5,14 @@
 namespace gfx {
 
 PrimitiveAssembly::PrimitiveAssembly(const PrimitiveTopology topology)
-    : topology_{topology} {}
+    : topology_{topology}, vertex_buffer_{nullptr}, index_buffer_{nullptr} {}
+
+PrimitiveAssembly::PrimitiveAssembly(const PrimitiveTopology topology,
+                                     const VboLayoutAttrToShaderAttrMap& attr_map,
+                                     IndexBuffer* index_buffer)
+    : topology_{topology}
+    , vertex_buffer_{attr_map.begin()->first.first}
+    , index_buffer_{index_buffer} {}
 
 PrimitiveAssembly::~PrimitiveAssembly() {
   for (auto const& dependency : dependencies_) {

@@ -43,11 +43,36 @@ class VulkanCommandExecutor : public CommandExecutor {
   void nextSubpass() final;
 
   void setViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height) final;
+
   void drawFullScreenQuad(Pipeline& pipeline) final;
+
   void drawVertices(Pipeline& pipeline,
-                    BufferWrapper& buffer,
-                    uint32_t start_index,
-                    uint32_t count) final;
+                    const VertexBuffer& buffer,
+                    uint32_t vertex_count,
+                    uint32_t first_vertex) final;
+
+  void drawIndirect(Pipeline& pipeline,
+                    const VertexBuffer& vertex_buffer,
+                    const IndirectDrawVertexBuffer& indirect_buffer,
+                    uint32_t draw_count,
+                    uint32_t first_index) final;
+
+  void drawIndirectIndexed(Pipeline& pipeline,
+                           const VertexBuffer& vertex_buffer,
+                           const IndexBuffer& index_buffer,
+                           const IndirectDrawIndexBuffer& buffer,
+                           uint32_t draw_count,
+                           uint32_t first_index) final;
+
+  void drawIndexed(Pipeline& pipeline,
+                   const VertexBuffer& vertex_buffer,
+                   const IndexBuffer& index_buffer,
+                   uint32_t index_count,
+                   uint32_t start_index,
+                   uint32_t instance_count,
+                   uint32_t start_instance) final;
+
+  void setIntUniformAttribute(Material& material, std::string_view name, int value) final;
 
  private:
   VulkanDeviceContext& device_context_;
@@ -56,11 +81,28 @@ class VulkanCommandExecutor : public CommandExecutor {
 
   VulkanCommandBuffer* active_buffer_;
 
-  // renderpass tracking
+  // Renderpass tracking
   VkRect2D render_area_;
   RenderPass* render_pass_;
   Framebuffer* framebuffer_;
   uint32_t subpass_index_;
+
+  // Pipeline and buffer bindings for active_buffer_
+  VkPipeline bound_pipeline_;
+  VkBuffer bound_vertex_buffer_;
+  VkBuffer bound_index_buffer_;
+
+  void bindPipeline(const VkCommandBuffer vk_cmd_buffer, const Pipeline& pipeline);
+  void bindVertexBuffer(const VkCommandBuffer vk_cmd_buffer,
+                        const VertexBuffer& vertex_buffer);
+  void bindIndexBuffer(const VkCommandBuffer vk_cmd_buffer,
+                       const IndexBuffer& index_buffer);
+  inline void clearBindings() {
+    bound_pipeline_ = VK_NULL_HANDLE;
+    bound_vertex_buffer_ = VK_NULL_HANDLE;
+    bound_index_buffer_ = VK_NULL_HANDLE;
+    active_buffer_ = nullptr;
+  }
 };
 
 }  // namespace gfx

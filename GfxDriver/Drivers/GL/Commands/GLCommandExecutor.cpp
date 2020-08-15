@@ -4,6 +4,7 @@
 #include "GfxDriver/Drivers/GL/Pipeline/GLPrimitiveAssembly.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Resources/AttachmentManager.h"
+#include "GfxDriver/Resources/IndirectDrawBuffer.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/RenderPass.h"
 
@@ -12,7 +13,7 @@ namespace GL {
 
 GLCommandExecutor::GLCommandExecutor(const DeviceContext& device_context)
     : gl_context_{*OpenGLContext::getGLFromDevice(device_context)}
-    , is_pipeline_bound_{false}
+    , bound_pipeline_{nullptr}
     , restore_framebuffer_{nullptr}
     , subpass_index_{0} {}
 
@@ -33,9 +34,9 @@ void GLCommandExecutor::resetState(bool abort_on_exception) {
   auto gl_exception_disable = GLScopeDisableExceptions();
   try {
     subpass_index_ = 0;
-    if (is_pipeline_bound_) {
-      is_pipeline_bound_ = false;
+    if (bound_pipeline_) {
       gl_context_.unbindPipeline();
+      bound_pipeline_ = nullptr;
     }
     if (framebuffer_) {
       framebuffer_->getAttachmentManager().setEnabledAttachments(restore_attachments_);
@@ -91,9 +92,9 @@ void GLCommandExecutor::endRenderPass() {
   restore_framebuffer_ = nullptr;
   restore_attachments_.clear();
 
-  if (is_pipeline_bound_) {
+  if (bound_pipeline_) {
     gl_context_.unbindPipeline();
-    is_pipeline_bound_ = false;
+    bound_pipeline_ = nullptr;
   }
 }
 
@@ -114,31 +115,68 @@ void GLCommandExecutor::setViewport(uint32_t x,
   gl_context_.setViewport(0, 0, width, height);
 }
 
-void GLCommandExecutor::drawFullScreenQuad(Pipeline& pipeline) {
-  if (is_pipeline_bound_) {
-    gl_context_.unbindPipeline();
+gl::GLenum GLCommandExecutor::bindPipelineAndGetPrimitiveMode(Pipeline& pipeline) {
+  // check if already bound pipeline is null or different
+  if (bound_pipeline_ != &pipeline) {
+    if (bound_pipeline_) {
+      gl_context_.unbindPipeline();
+      bound_pipeline_ = nullptr;
+    }
+    gl_context_.bindPipeline(pipeline);
+    bound_pipeline_ = &pipeline;
   }
+  CHECK(bound_pipeline_);
+  return primitive_topology_to_gl_enum(bound_pipeline_->getTopology());
+}
 
-  gl_context_.bindPipeline(pipeline);
-  is_pipeline_bound_ = true;
-
+void GLCommandExecutor::drawFullScreenQuad(Pipeline& pipeline) {
+  bindPipelineAndGetPrimitiveMode(pipeline);
   gl_context_.drawFullscreenQuad();
 }
 
 void GLCommandExecutor::drawVertices(Pipeline& pipeline,
-                                     BufferWrapper& buffer,
-                                     uint32_t start_index,
-                                     uint32_t count) {
-  if (is_pipeline_bound_) {
-    gl_context_.unbindPipeline();
-  }
+                                     const VertexBuffer& buffer,
+                                     uint32_t vertex_count,
+                                     uint32_t first_vertex) {
+  auto primitive_mode = bindPipelineAndGetPrimitiveMode(pipeline);
+  gl_context_.drawVertexBuffers(primitive_mode, first_vertex, vertex_count);
+}
 
-  gl_context_.bindPipeline(pipeline);
-  is_pipeline_bound_ = true;
+void GLCommandExecutor::drawIndirect(Pipeline& pipeline,
+                                     const VertexBuffer& vertex_buffer,
+                                     const IndirectDrawVertexBuffer& buffer,
+                                     uint32_t draw_count,
+                                     uint32_t first_index) {
+  auto primitive_mode = bindPipelineAndGetPrimitiveMode(pipeline);
+  gl_context_.drawIndirectVertexBuffers(primitive_mode, first_index, draw_count);
+}
 
-  auto topology =
-      primitive_topology_to_gl_enum(pipeline.getPrimitiveAssembly().getTopology());
-  gl_context_.drawVertexBuffers(topology, start_index, count);
+void GLCommandExecutor::drawIndirectIndexed(Pipeline& pipeline,
+                                            const VertexBuffer& vertex_buffer,
+                                            const IndexBuffer& index_buffer,
+                                            const IndirectDrawIndexBuffer& buffer,
+                                            uint32_t draw_count,
+                                            uint32_t first_index) {
+  auto primitive_mode = bindPipelineAndGetPrimitiveMode(pipeline);
+  gl_context_.drawIndirectIndexBuffers(primitive_mode, first_index, draw_count);
+}
+
+void GLCommandExecutor::drawIndexed(Pipeline& pipeline,
+                                    const VertexBuffer& vertex_buffer,
+                                    const IndexBuffer& index_buffer,
+                                    uint32_t index_count,
+                                    uint32_t first_index,
+                                    uint32_t instance_count,
+                                    uint32_t first_instance) {
+  auto primitive_mode = bindPipelineAndGetPrimitiveMode(pipeline);
+  gl_context_.drawInstancedIndexBuffers(
+      primitive_mode, first_index, index_count, first_instance, instance_count);
+}
+
+void GLCommandExecutor::setIntUniformAttribute(Material& material,
+                                               std::string_view name,
+                                               int value) {
+  material.setUniformAttribute(name, value);
 }
 
 }  // namespace GL

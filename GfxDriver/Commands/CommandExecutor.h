@@ -41,11 +41,38 @@ class CommandExecutor : boost::noncopyable {
   virtual void nextSubpass() = 0;
 
   virtual void setViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height) = 0;
+
   virtual void drawFullScreenQuad(Pipeline& pipeline) = 0;
+
   virtual void drawVertices(Pipeline& pipeline,
-                            BufferWrapper& buffer,
-                            uint32_t start_index,
-                            uint32_t count) = 0;
+                            const VertexBuffer& buffer,
+                            uint32_t count,
+                            uint32_t first_vertex) = 0;
+
+  virtual void drawIndirect(Pipeline& pipeline,
+                            const VertexBuffer& vertex_buffer,
+                            const IndirectDrawVertexBuffer& indirect_buffer,
+                            uint32_t draw_count,
+                            uint32_t start_index) = 0;
+
+  virtual void drawIndirectIndexed(Pipeline& pipeline,
+                                   const VertexBuffer& vertex_buffer,
+                                   const IndexBuffer& index_buffer,
+                                   const IndirectDrawIndexBuffer& indirect_buffer,
+                                   uint32_t draw_count,
+                                   uint32_t start_index) = 0;
+
+  virtual void drawIndexed(Pipeline& pipeline,
+                           const VertexBuffer& vertex_buffer,
+                           const IndexBuffer& index_buffer,
+                           uint32_t index_count,
+                           uint32_t start_index,
+                           uint32_t instance_count,
+                           uint32_t start_instance) = 0;
+
+  virtual void setIntUniformAttribute(Material& material,
+                                      std::string_view name,
+                                      int value) = 0;
 };
 
 using CommandExecutorUqPtr = std::unique_ptr<CommandExecutor>;

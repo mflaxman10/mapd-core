@@ -138,7 +138,7 @@ VulkanPrimitiveAssembly::VulkanPrimitiveAssembly(
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
     IndexBuffer* ibo)
-    : PrimitiveAssembly(topology)
+    : PrimitiveAssembly(topology, vbo_layout_attr_to_shader_attr_map, ibo)
     , one_vertex_count_to_rule_them_all_(0U)
     , one_index_count_to_rule_them_all_(0U) {
   // init

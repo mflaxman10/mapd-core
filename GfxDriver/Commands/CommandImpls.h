@@ -47,14 +47,92 @@ struct CmdDrawFullscreenQuad final : public Command<CmdDrawFullscreenQuad> {
 
 struct CmdDrawVertices final : public Command<CmdDrawVertices> {
   Pipeline& pipeline;
-  BufferWrapper& buffer;
-  uint32_t start_index;
-  uint32_t count;
+  const VertexBuffer& buffer;
+  uint32_t vertex_count;
+  uint32_t first_vertex;
   CmdDrawVertices(Pipeline& pipeline,
-                  BufferWrapper& buffer,
-                  uint32_t start_index,
-                  uint32_t count)
-      : pipeline{pipeline}, buffer{buffer}, start_index{start_index}, count{count} {}
+                  const VertexBuffer& buffer,
+                  uint32_t vertex_count,
+                  uint32_t first_vertex)
+      : pipeline{pipeline}
+      , buffer{buffer}
+      , vertex_count{vertex_count}
+      , first_vertex{first_vertex} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
+struct CmdDrawIndirect final : public Command<CmdDrawIndirect> {
+  Pipeline& pipeline;
+  const VertexBuffer& vertex_buffer;
+  const IndirectDrawVertexBuffer& indirect_buffer;
+  uint32_t draw_count;
+  uint32_t first_index;
+  CmdDrawIndirect(Pipeline& pipeline,
+                  const VertexBuffer& vertex_buffer,
+                  const IndirectDrawVertexBuffer& indirect_buffer,
+                  uint32_t draw_count,
+                  uint32_t first_index)
+      : pipeline{pipeline}
+      , vertex_buffer{vertex_buffer}
+      , indirect_buffer{indirect_buffer}
+      , draw_count{draw_count}
+      , first_index{first_index} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
+struct CmdDrawIndirectIndexed final : public Command<CmdDrawIndirectIndexed> {
+  Pipeline& pipeline;
+  const VertexBuffer& vertex_buffer;
+  const IndexBuffer& index_buffer;
+  const IndirectDrawIndexBuffer& indirect_buffer;
+  uint32_t draw_count;
+  uint32_t first_index;
+  CmdDrawIndirectIndexed(Pipeline& pipeline,
+                         const VertexBuffer& vertex_buffer,
+                         const IndexBuffer& index_buffer,
+                         const IndirectDrawIndexBuffer& indirect_buffer,
+                         uint32_t draw_count,
+                         uint32_t first_index)
+      : pipeline{pipeline}
+      , vertex_buffer{vertex_buffer}
+      , index_buffer{index_buffer}
+      , indirect_buffer{indirect_buffer}
+      , draw_count{draw_count}
+      , first_index{first_index} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
+struct CmdDrawIndexed final : public Command<CmdDrawIndexed> {
+  Pipeline& pipeline;
+  const VertexBuffer& vertex_buffer;
+  const IndexBuffer& index_buffer;
+  uint32_t index_count;
+  uint32_t start_index;
+  uint32_t instance_count;
+  uint32_t start_instance;
+  CmdDrawIndexed(Pipeline& pipeline,
+                 const VertexBuffer& vertex_buffer,
+                 const IndexBuffer& index_buffer,
+                 uint32_t index_count,
+                 uint32_t start_index,
+                 uint32_t instance_count,
+                 uint32_t start_instance)
+      : pipeline{pipeline}
+      , vertex_buffer{vertex_buffer}
+      , index_buffer{index_buffer}
+      , index_count{index_count}
+      , start_index{start_index}
+      , instance_count{instance_count}
+      , start_instance{start_instance} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
+struct CmdSetIntUniformAttribute final : public Command<CmdSetIntUniformAttribute> {
+  Material& material;
+  std::string_view name;
+  int value;
+  CmdSetIntUniformAttribute(Material& material, std::string_view name, int value)
+      : material{material}, name{name}, value{value} {}
   void executeImpl(CommandExecutor& executor);
 };
 

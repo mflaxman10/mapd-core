@@ -24,7 +24,31 @@ void CmdDrawFullscreenQuad::executeImpl(CommandExecutor& executor) {
 }
 
 void CmdDrawVertices::executeImpl(CommandExecutor& executor) {
-  executor.drawVertices(pipeline, buffer, start_index, count);
+  executor.drawVertices(pipeline, buffer, vertex_count, first_vertex);
+}
+
+void CmdDrawIndirect::executeImpl(CommandExecutor& executor) {
+  executor.drawIndirect(
+      pipeline, vertex_buffer, indirect_buffer, draw_count, first_index);
+}
+
+void CmdDrawIndirectIndexed::executeImpl(CommandExecutor& executor) {
+  executor.drawIndirectIndexed(
+      pipeline, vertex_buffer, index_buffer, indirect_buffer, draw_count, first_index);
+}
+
+void CmdDrawIndexed::executeImpl(CommandExecutor& executor) {
+  executor.drawIndexed(pipeline,
+                       vertex_buffer,
+                       index_buffer,
+                       index_count,
+                       start_index,
+                       instance_count,
+                       start_instance);
+}
+
+void CmdSetIntUniformAttribute::executeImpl(CommandExecutor& executor) {
+  executor.setIntUniformAttribute(material, name, value);
 }
 
 }  // namespace gfx

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "GfxDriver/Pipeline/PrimitiveAssembly.h"
 #include "GfxDriver/Pipeline/Types.h"
 #include "GfxDriver/Resources/Resource.h"
 #include "GfxDriver/Resources/ResourcePtr.h"
@@ -36,9 +37,12 @@ class Pipeline : public Resource {
   // Create API resource object (VkPipeline)
   virtual void create(const RenderPass& render_pass) {}
 
-  const PrimitiveAssembly& getPrimitiveAssembly() const {
-    CHECK(primitive_assembly_);
-    return *primitive_assembly_;
+  PrimitiveTopology getTopology() const {
+    if (primitive_assembly_) {
+      return primitive_assembly_->getTopology();
+    } else {
+      return PrimitiveTopology::kTriangleList;
+    }
   }
 
   void updatePipelineDescriptor(const PipelineDescriptor* pipeline_descriptor) {

@@ -7,6 +7,7 @@
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/RenderPass.h"
 #include "GfxDriver/Resources/Texture2d.h"
+#include "GfxDriver/Resources/VertexBuffer.h"
 
 namespace GfxDriverTests {
 
@@ -209,7 +210,10 @@ class CommandListBuilder {
     cmd_list.beginRenderPass(*render_pass_, *framebuffer_, false);
     cmd_list.setViewport(0, 0, 0, 0);
     cmd_list.drawFullscreen(*pipeline_);
-    cmd_list.drawVertices(*pipeline_, *buffer_, 0, 0);
+    // This is not valid, but the vertex_buffer is not accessed by the mock executor
+    // so we can get away with it
+    auto* vertex_buffer = reinterpret_cast<VertexBuffer*>(buffer_.get());
+    cmd_list.drawVertices(*pipeline_, *vertex_buffer, 0, 0);
     cmd_list.nextSubpass();
     cmd_list.endRenderPass();
   }
@@ -272,11 +276,46 @@ class ExecutorMock : public CommandExecutor {
   void setViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height) override {
     maybe_throw();
   }
+
   void drawFullScreenQuad(Pipeline& pipeline) override { maybe_throw(); }
+
   void drawVertices(Pipeline& pipeline,
-                    BufferWrapper& buffer,
-                    uint32_t start_index,
-                    uint32_t count) override {
+                    const VertexBuffer& buffer,
+                    uint32_t vertex_count,
+                    uint32_t first_vertex) override {
+    maybe_throw();
+  }
+
+  void drawIndirect(Pipeline& pipeline,
+                    const VertexBuffer& vertex_buffer,
+                    const IndirectDrawVertexBuffer& indirect_buffer,
+                    uint32_t draw_count,
+                    uint32_t first_index) override {
+    maybe_throw();
+  }
+
+  void drawIndirectIndexed(Pipeline& pipeline,
+                           const VertexBuffer& vertex_buffer,
+                           const IndexBuffer& index_buffer,
+                           const IndirectDrawIndexBuffer& indirect_buffer,
+                           uint32_t draw_count,
+                           uint32_t first_index) override {
+    maybe_throw();
+  }
+
+  void drawIndexed(Pipeline& pipeline,
+                   const VertexBuffer& vertex_buffer,
+                   const IndexBuffer& index_buffer,
+                   uint32_t index_count,
+                   uint32_t start_index,
+                   uint32_t instance_count,
+                   uint32_t start_instance) override {
+    maybe_throw();
+  }
+
+  void setIntUniformAttribute(Material& material,
+                              std::string_view name,
+                              int value) override {
     maybe_throw();
   }
 

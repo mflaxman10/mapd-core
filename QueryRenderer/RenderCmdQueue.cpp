@@ -26,122 +26,121 @@ namespace QueryRenderer {
 // RenderCmdQueue
 //
 
-RenderCmdQueue::RenderCmdQueue() : _curr_cmd_id(-1), _alive(true), _stopped(false) {
-  std::thread t1(&RenderCmdQueue::_start, this);
-  _executor_thread_id = t1.get_id();
+RenderCmdQueue::RenderCmdQueue()
+    : current_command_id_(-1), alive_(true), stopped_(false) {
+  std::thread t1(&RenderCmdQueue::start, this);
+  executor_thread_id_ = t1.get_id();
   t1.detach();
 }
 
 RenderCmdQueue::~RenderCmdQueue() {
-  if (_alive) {
+  if (alive_) {
     stop();
   }
 }
 
-void RenderCmdQueue::submit(RenderFunc renderFunc, CleanupFunc cleanFunc) {
-  if (std::this_thread::get_id() == _executor_thread_id) {
-    ScopeGuard reset_renderer = [cleanFunc] {
-      if (cleanFunc) {
-        cleanFunc();
+void RenderCmdQueue::submit(RenderFunc render_func, CleanupFunc clean_func) {
+  if (std::this_thread::get_id() == executor_thread_id_) {
+    ScopeGuard reset_renderer = [clean_func] {
+      if (clean_func) {
+        clean_func();
       }
-      // TODO(scb): ContextGuard
-      // PRIORITIZE FIGURING OUT THE ScopeGuard/ContextGuard OVERLAP
-      auto currDevice = ::GfxDriver::DeviceContext::getCurrentThreadDevice();
-      if (currDevice) {
-        currDevice->makeInactive();
+      auto curr_device = gfx::DeviceContext::getCurrentThreadDevice();
+      if (curr_device) {
+        curr_device->makeInactive();
       }
     };
-    renderFunc();
+    render_func();
   } else {
-    _submitToQueue(renderFunc, cleanFunc);
+    submitToQueue(render_func, clean_func);
   }
 }
 
 void RenderCmdQueue::stop() {
-  if (_alive || !_stopped) {
-    _alive = false;
-    _end_cmd_condv.notify_all();
-    _start_cmd_condv.notify_all();
+  if (alive_ || !stopped_) {
+    alive_ = false;
+    end_command_condv_.notify_all();
+    start_command_condv_.notify_all();
 
-    std::unique_lock<std::mutex> lock(_stopping_mtx);
-    _stopping_condv.wait(lock, [this] { return _stopped; });
+    std::unique_lock<std::mutex> lock(stopping_mutex_);
+    stopping_condv_.wait(lock, [this] { return stopped_; });
   }
 }
 
-void RenderCmdQueue::_submitToQueue(RenderFunc renderFunc, CleanupFunc cleanFunc) {
-  CHECK(!_stopped);
+void RenderCmdQueue::submitToQueue(RenderFunc render_func, CleanupFunc clean_func) {
+  CHECK(!stopped_);
   ssize_t cmd_id(-1);
   {
-    std::lock_guard<std::mutex> lock(_start_cmd_mtx);
-    cmd_id = ++_curr_cmd_id;
-    _cmd_queue.emplace_back(renderFunc, cleanFunc, cmd_id);
+    std::lock_guard<std::mutex> lock(start_command_mutex_);
+    cmd_id = ++current_command_id_;
+    command_queue_.emplace_back(render_func, clean_func, cmd_id);
   }
-  _start_cmd_condv.notify_one();
+  start_command_condv_.notify_one();
 
-  std::unique_lock<std::mutex> lock(_end_cmd_mtx);
-  _end_cmd_condv.wait(lock,
-                      [this, &cmd_id] { return _finished_cmd.id == cmd_id || !_alive; });
-  if (_alive && _finished_cmd.err) {
-    std::rethrow_exception(_finished_cmd.err);
+  std::unique_lock<std::mutex> lock(end_command_mutex_);
+  end_command_condv_.wait(
+      lock, [this, &cmd_id] { return finished_command_.id == cmd_id || !alive_; });
+  if (alive_ && finished_command_.err) {
+    std::rethrow_exception(finished_command_.err);
   }
 }
 
-void RenderCmdQueue::_runNextRenderCommand() {
-  std::unique_lock<std::mutex> lock(_start_cmd_mtx);
-  _start_cmd_condv.wait(lock, [this] { return _cmd_queue.size() || !_alive; });
-  if (_alive) {
-    auto cmd = _cmd_queue.front();
-    _cmd_queue.pop_front();
+void RenderCmdQueue::runNextRenderCommand() {
+  std::unique_lock<std::mutex> lock(start_command_mutex_);
+  start_command_condv_.wait(lock, [this] { return command_queue_.size() || !alive_; });
+  if (alive_) {
+    auto command = command_queue_.front();
+    command_queue_.pop_front();
     try {
-      ScopeGuard unset_renderer = [&cmd] {
-        if (cmd.cleanFunc) {
-          cmd.cleanFunc();
+      ScopeGuard unset_renderer = [&command] {
+        if (command.clean_func) {
+          command.clean_func();
         }
-        auto currDevice = ::GfxDriver::DeviceContext::getCurrentThreadDevice();
-        if (currDevice) {
-          currDevice->makeInactive();
+        auto curr_device = gfx::DeviceContext::getCurrentThreadDevice();
+        if (curr_device) {
+          curr_device->makeInactive();
         }
       };
-      cmd.renderFunc();
+      command.render_func();
     } catch (...) {
-      cmd.err = std::current_exception();
+      command.err = std::current_exception();
     }
-    _addFinishedCommand(cmd);
+    addFinishedCommand(command);
   }
 }
 
-void RenderCmdQueue::_addFinishedCommand(const RenderCmdQueue::RenderCommand& cmd) {
+void RenderCmdQueue::addFinishedCommand(const RenderCmdQueue::RenderCommand& command) {
   {
-    std::lock_guard<std::mutex> lock(_end_cmd_mtx);
-    _finished_cmd = cmd;
+    std::lock_guard<std::mutex> lock(end_command_mutex_);
+    finished_command_ = command;
   }
-  _end_cmd_condv.notify_one();
+  end_command_condv_.notify_one();
 }
 
-void RenderCmdQueue::_setStopped() {
+void RenderCmdQueue::setStopped() {
   {
-    std::lock_guard<std::mutex> lock(_stopping_mtx);
-    _stopped = true;
+    std::lock_guard<std::mutex> lock(stopping_mutex_);
+    stopped_ = true;
   }
-  _stopping_condv.notify_one();
+  stopping_condv_.notify_one();
 }
 
-void RenderCmdQueue::_start() {
+void RenderCmdQueue::start() {
   ScopeGuard thread_exit = [this] {
-    if (_alive) {
+    if (alive_) {
       CHECK(false) << "Render thread exited abnormally";
-      _alive = false;
+      alive_ = false;
     }
-    _setStopped();
+    setStopped();
   };
 
   while (true) {
-    _runNextRenderCommand();
-    if (!_alive) {
+    runNextRenderCommand();
+    if (!alive_) {
       break;
     }
   }
-  _alive = false;
+  alive_ = false;
 }
 
 }  // namespace QueryRenderer

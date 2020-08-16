@@ -1,5 +1,4 @@
-#ifndef QUERYRENDERER_THRIFTUTILS_H_
-#define QUERYRENDERER_THRIFTUTILS_H_
+#pragma once
 
 #include "QueryRenderer/Interface/AggDataTypes.h"
 #include "gen-cpp/omnisci_types.h"
@@ -19,5 +18,3 @@ TRenderAggDataMap mergeDistributedRenderStepResults(
     const std::vector<TRenderStepResult>& leaf_render_steps_data);
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_THRIFTUTILS_H_

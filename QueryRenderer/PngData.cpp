@@ -1,12 +1,14 @@
-#include "PngData.h"
-#include <GfxDriver/RenderError.h>
-#include <png.h>
+#include "QueryRenderer/PngData.h"
+
+#include <algorithm>
 #include <cassert>
 #include <cstring>
 #include <fstream>
 #include <vector>
 
-#include <algorithm>
+#include <png.h>
+
+#include "GfxDriver/RenderError.h"
 
 namespace QueryRenderer {
 

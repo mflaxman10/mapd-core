@@ -11,7 +11,7 @@ BaseScale::BaseScale(const JSONLocation& json_loc,
                      QueryRendererContext& ctx,
                      const std::string& name,
                      const ScaleType type)
-    : JSONRefObject(ctx, RefType::SCALE, name, json_loc.getPathRef())
+    : JSONRefObject(ctx, RefType::kScale, name, json_loc.getPathRef())
     , type_{type}
     , dr_changed_flags_{ScaleDRChangedFlags::kNone}
     , accumulator_changed_{false}

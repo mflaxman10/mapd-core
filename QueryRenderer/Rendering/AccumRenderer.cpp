@@ -64,17 +64,17 @@ RenderAccumStats AccumRenderer::runExtentsPass(const gfx::DeviceContext& device_
     extent_texture->setPixels(5, 1, gfx::PixelFormat::kR32UI, init_extents.data());
 
     int index = texture ? AccumExtentsPipelines::kSingle : AccumExtentsPipelines::kArray;
-    pipelines.extentsMaterials[index]->clearResourceBindingCache();
+    pipelines.extents_materials[index]->clearResourceBindingCache();
     if (texture) {
-      pipelines.extentsMaterials[index]->setSamplerAttribute("inTxPixelCounter",
-                                                             *texture);
+      pipelines.extents_materials[index]->setSamplerAttribute("inTxPixelCounter",
+                                                              *texture);
     } else {  // texture_array
-      pipelines.extentsMaterials[index]->setSamplerAttribute("inTxArrayPixelCounter",
-                                                             *texture_array);
+      pipelines.extents_materials[index]->setSamplerAttribute("inTxArrayPixelCounter",
+                                                              *texture_array);
     }
-    pipelines.extentsMaterials[index]->setImageLoadStoreAttribute("inExtents",
-                                                                  *extent_texture);
-    gl_context->bindPipeline(*pipelines.extentsPipelines[index]);
+    pipelines.extents_materials[index]->setImageLoadStoreAttribute("inExtents",
+                                                                   *extent_texture);
+    gl_context->bindPipeline(*pipelines.extents_pipelines[index]);
 
     gl_context->drawFullscreenQuad();
   }
@@ -87,18 +87,19 @@ RenderAccumStats AccumRenderer::runExtentsPass(const gfx::DeviceContext& device_
     ScopeGuard reset_pipeline = [&] { gl_context->unbindPipeline(); };
 
     int index = texture ? AccumExtentsPipelines::kSingle : AccumExtentsPipelines::kArray;
-    pipelines.stdDevMaterials[index]->clearResourceBindingCache();
+    pipelines.std_dev_materials[index]->clearResourceBindingCache();
     if (texture) {
-      pipelines.stdDevMaterials[index]->setImageLoadStoreAttribute("inExtents",
-                                                                   *extent_texture);
-      pipelines.stdDevMaterials[index]->setSamplerAttribute("inTxPixelCounter", *texture);
-      gl_context->bindPipeline(*pipelines.stdDevPipelines[index]);
+      pipelines.std_dev_materials[index]->setImageLoadStoreAttribute("inExtents",
+                                                                     *extent_texture);
+      pipelines.std_dev_materials[index]->setSamplerAttribute("inTxPixelCounter",
+                                                              *texture);
+      gl_context->bindPipeline(*pipelines.std_dev_pipelines[index]);
     } else {  // texture_array
-      pipelines.stdDevMaterials[index]->setImageLoadStoreAttribute("inExtents",
-                                                                   *extent_texture);
-      pipelines.stdDevMaterials[index]->setSamplerAttribute("inTxArrayPixelCounter",
-                                                            *texture_array);
-      gl_context->bindPipeline(*pipelines.stdDevPipelines[index]);
+      pipelines.std_dev_materials[index]->setImageLoadStoreAttribute("inExtents",
+                                                                     *extent_texture);
+      pipelines.std_dev_materials[index]->setSamplerAttribute("inTxArrayPixelCounter",
+                                                              *texture_array);
+      gl_context->bindPipeline(*pipelines.std_dev_pipelines[index]);
     }
 
     gl_context->drawFullscreenQuad();

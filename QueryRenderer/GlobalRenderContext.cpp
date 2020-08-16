@@ -165,13 +165,11 @@ void GlobalRenderContext::initCachesAndResources() {
     CHECK(itr != gpu_data_map_.end());
     auto* gpu_data = itr->get();
 
-    CHECK(gpu_data->deviceContextPtr != nullptr);
-
     auto const& device_context = gpu_data->getDeviceContext();
     auto& rsrc_mgr = gpu_data->getResourceManager();
     DeviceContext::ContextGuard ctx_guard(&device_context, true);
 
-    gpu_data->msFramebufferPtr = std::make_unique<QueryFramebuffer>(
+    gpu_data->ms_framebuffer_ = std::make_unique<QueryFramebuffer>(
         device_context, true, true, true, num_samples_);
 
     // create a framebuffer for anti-aliasing.
@@ -181,39 +179,40 @@ void GlobalRenderContext::initCachesAndResources() {
 
     // NOTE: The multi-gpu compositor uses these resources to blit/sample multi-sampled
     // textures
-    gpu_data->aaFramebufferPtr =
+    gpu_data->aa_framebuffer_ =
         std::make_unique<QueryFramebuffer>(device_context, true, false, false, 1);
 
     // TODO(croot): can make the query result buffer a unique ptr when the embedded data
     // is decoupled from the BaseQueryDataTableVBO class in QueryDataLayout.cpp and the
     // PerGpuData.vbo in that class is made into a pointer or reference.
-    gpu_data->queryResultBufferPtr =
+    gpu_data->query_result_buffer_ =
         (render_mem_bytes_
              ? std::make_shared<QueryVertexBuffer>(rsrc_mgr, render_mem_bytes_)
              : nullptr);
 
-    gpu_data->pboPoolUIntPtr =
+    gpu_data->pbo_pool_uint_ =
         std::make_unique<QueryIdMapPboPool<unsigned int>>(rsrc_mgr);
-    gpu_data->pboPoolIntPtr = std::make_unique<QueryIdMapPboPool<int>>(rsrc_mgr);
+    gpu_data->pbo_pool_int_ = std::make_unique<QueryIdMapPboPool<int>>(rsrc_mgr);
 
-    gpu_data->vboBufferPoolPtr =
+    gpu_data->vbo_buffer_pool_ =
         std::make_unique<QueryBufferPool<QueryVertexBuffer>>(rsrc_mgr);
-    gpu_data->iboBufferPoolPtr =
+    gpu_data->ibo_buffer_pool_ =
         std::make_unique<QueryBufferPool<QueryIndexBuffer>>(rsrc_mgr);
-    gpu_data->ssboBufferPoolPtr =
+    gpu_data->ssbo_buffer_pool_ =
         std::make_unique<QueryBufferPool<QueryShaderStorageBuffer>>(rsrc_mgr);
-    gpu_data->indiboBufferPoolPtr =
+    gpu_data->indibo_buffer_pool_ =
         std::make_unique<QueryBufferPool<QueryIndirectIbo>>(rsrc_mgr);
-    gpu_data->indvboBufferPoolPtr =
+    gpu_data->indvbo_buffer_pool_ =
         std::make_unique<QueryBufferPool<QueryIndirectVbo>>(rsrc_mgr);
 
     // create common RenderPasses
     {
-      auto& attachment_mgr = gpu_data->msFramebufferPtr->getAttachmentManager();
-      gpu_data
-          ->commonRenderPasses[static_cast<int>(CommonRenderPassType::kAllAttachments)] =
+      auto& attachment_mgr = gpu_data->ms_framebuffer_->getAttachmentManager();
+      gpu_data->common_render_passes_[static_cast<int>(
+          CommonRenderPassType::kAllAttachments)] =
           rsrc_mgr.createRenderPass("Common all attachments", attachment_mgr, {});
-      gpu_data->commonRenderPasses[static_cast<int>(CommonRenderPassType::kColorOnly)] =
+      gpu_data
+          ->common_render_passes_[static_cast<int>(CommonRenderPassType::kColorOnly)] =
           rsrc_mgr.createRenderPass("Common color only",
                                     attachment_mgr,
                                     {{{gfx::Framebuffer::Attachment::kColor0}}});
@@ -222,47 +221,47 @@ void GlobalRenderContext::initCachesAndResources() {
       subpasses[0].attachments = {gfx::Framebuffer::Attachment::kDepth,
                                   gfx::Framebuffer::Attachment::kStencil};
       subpasses[1].attachments = attachment_mgr.getAllAttachments();
-      gpu_data->commonRenderPasses[static_cast<int>(
+      gpu_data->common_render_passes_[static_cast<int>(
           CommonRenderPassType::kDepthStencilThenAll)] =
           rsrc_mgr.createRenderPass(
               "Common depthstencil then all", attachment_mgr, subpasses);
     }
 
-    gpu_data->accumExtentsPipelinesPtr = std::make_unique<AccumExtentsPipelines>();
+    gpu_data->accum_extents_pipelines_ = std::make_unique<AccumExtentsPipelines>();
     {
-      auto& pipelines = *gpu_data->accumExtentsPipelinesPtr;
+      auto& pipelines = *gpu_data->accum_extents_pipelines_;
       using Pipeline = AccumExtentsPipelines;
       // create materials
-      pipelines.extentsMaterials[Pipeline::kSingle] =
+      pipelines.extents_materials[Pipeline::kSingle] =
           rsrc_mgr.createMaterial("Accum Extents", accum_extents_caches_single);
-      pipelines.extentsMaterials[Pipeline::kArray] =
+      pipelines.extents_materials[Pipeline::kArray] =
           rsrc_mgr.createMaterial("Accum Extents Array", accum_extents_caches_array);
-      pipelines.stdDevMaterials[Pipeline::kSingle] =
+      pipelines.std_dev_materials[Pipeline::kSingle] =
           rsrc_mgr.createMaterial("Accum StdDev", accum_stddev_caches_single);
-      pipelines.stdDevMaterials[Pipeline::kArray] =
+      pipelines.std_dev_materials[Pipeline::kArray] =
           rsrc_mgr.createMaterial("Accum StdDev Array", accum_stddev_caches_array);
 
       // create pipeline descs
-      pipelines.extentsPipelineDesc = std::make_unique<gfx::PipelineDescriptor>();
-      pipelines.stdDevPipelineDesc = std::make_unique<gfx::PipelineDescriptor>();
+      pipelines.extents_pipeline_desc = std::make_unique<gfx::PipelineDescriptor>();
+      pipelines.std_dev_pipeline_desc = std::make_unique<gfx::PipelineDescriptor>();
 
       // create pipelines
-      pipelines.extentsPipelines[Pipeline::kSingle] =
+      pipelines.extents_pipelines[Pipeline::kSingle] =
           rsrc_mgr.createPipeline("Accum Extents Single",
-                                  pipelines.extentsPipelineDesc.get(),
-                                  pipelines.extentsMaterials[Pipeline::kSingle].get());
-      pipelines.extentsPipelines[Pipeline::kArray] =
+                                  pipelines.extents_pipeline_desc.get(),
+                                  pipelines.extents_materials[Pipeline::kSingle].get());
+      pipelines.extents_pipelines[Pipeline::kArray] =
           rsrc_mgr.createPipeline("Accum Extents Array",
-                                  pipelines.extentsPipelineDesc.get(),
-                                  pipelines.extentsMaterials[Pipeline::kArray].get());
-      pipelines.stdDevPipelines[Pipeline::kSingle] =
+                                  pipelines.extents_pipeline_desc.get(),
+                                  pipelines.extents_materials[Pipeline::kArray].get());
+      pipelines.std_dev_pipelines[Pipeline::kSingle] =
           rsrc_mgr.createPipeline("Accum StdDev Single",
-                                  pipelines.stdDevPipelineDesc.get(),
-                                  pipelines.stdDevMaterials[Pipeline::kSingle].get());
-      pipelines.stdDevPipelines[Pipeline::kArray] =
+                                  pipelines.std_dev_pipeline_desc.get(),
+                                  pipelines.std_dev_materials[Pipeline::kSingle].get());
+      pipelines.std_dev_pipelines[Pipeline::kArray] =
           rsrc_mgr.createPipeline("Accum StdDev Array",
-                                  pipelines.stdDevPipelineDesc.get(),
-                                  pipelines.stdDevMaterials[Pipeline::kArray].get());
+                                  pipelines.std_dev_pipeline_desc.get(),
+                                  pipelines.std_dev_materials[Pipeline::kArray].get());
     }
   }
 
@@ -297,14 +296,14 @@ bool GlobalRenderContext::areCachesAndResourcesComplete() const {
   } else {
     for (auto const& data : gpu_data_map_) {
       bool result = true;
-      result = result && data->msFramebufferPtr;
-      result = result && data->pboPoolUIntPtr;
-      result = result && data->pboPoolIntPtr;
-      result = result && data->vboBufferPoolPtr;
-      result = result && data->iboBufferPoolPtr;
-      result = result && data->ssboBufferPoolPtr;
-      result = result && data->indiboBufferPoolPtr;
-      result = result && data->indvboBufferPoolPtr;
+      result = result && data->ms_framebuffer_;
+      result = result && data->pbo_pool_uint_;
+      result = result && data->pbo_pool_int_;
+      result = result && data->vbo_buffer_pool_;
+      result = result && data->ibo_buffer_pool_;
+      result = result && data->ssbo_buffer_pool_;
+      result = result && data->indibo_buffer_pool_;
+      result = result && data->indvbo_buffer_pool_;
       if (!result) {
         return false;
       }
@@ -378,7 +377,7 @@ void GlobalRenderContext::clearGpuMemory() {
   // to force proper teardown, we need to clear out the distributed compositor first
   distributed_compositor_ = nullptr;
   for (auto& gpu_data : gpu_data_map_) {
-    gpu_data->_clearResources();
+    gpu_data->clearResources();
   }
   multi_gpu_compositor_ = nullptr;
   query_renderer_ = nullptr;

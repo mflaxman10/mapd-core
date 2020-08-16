@@ -5,6 +5,6 @@
 
 namespace QueryRenderer {
 
-std::string ResourceTrackingString(std::string_view resourceCreator,
-                                   const int resourceIndex = -1);
+std::string ResourceTrackingString(std::string_view resource_creator,
+                                   const int resource_index = -1);
 }

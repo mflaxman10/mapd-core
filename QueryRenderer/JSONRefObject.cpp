@@ -18,14 +18,14 @@ rapidjson::Value JSONRefObject::toJSON(
 
 std::string to_string(const RefType ref_type) {
   switch (ref_type) {
-    case RefType::DATA:
+    case RefType::kData:
       return "DATA";
-    case RefType::SCALE:
+    case RefType::kScale:
       return "SCALE";
-    default:
-      return "UNKNOWN";
+    case RefType::kProjection:
+      return "PROJECTION";
   }
-
+  UNREACHABLE();
   return "";
 }
 
@@ -40,7 +40,7 @@ std::string to_string(const RefEventType ref_event_type) {
     case RefEventType::ALL:
       return "ALL";
   }
-
+  UNREACHABLE();
   return "";
 }
 

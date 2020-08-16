@@ -36,19 +36,19 @@ LineBufferPtrs create_the_line_table_buffers(const std::string& data_table_name,
   }
 
   if (table_byte_data.num_indirect_vertex_bytes > 0) {
-    tmp_line_buffer_wk_ptrs.indirectVertexStruct =
+    tmp_line_buffer_wk_ptrs.indirect_vertex_struct =
         gpu_data.getIndVboBufferPool().getInactiveRsrc(
             table_byte_data.num_indirect_vertex_bytes);
-    rtn.indirectVertexStruct = tmp_line_buffer_wk_ptrs.indirectVertexStruct.lock();
-    CHECK(rtn.indirectVertexStruct);
+    rtn.indirect_vertex_struct = tmp_line_buffer_wk_ptrs.indirect_vertex_struct.lock();
+    CHECK(rtn.indirect_vertex_struct);
   }
 
   if (table_byte_data.num_indirect_index_bytes > 0) {
-    tmp_line_buffer_wk_ptrs.indirectIndexStruct =
+    tmp_line_buffer_wk_ptrs.indirect_index_struct =
         gpu_data.getIndIboBufferPool().getInactiveRsrc(
             table_byte_data.num_indirect_index_bytes);
-    rtn.indirectIndexStruct = tmp_line_buffer_wk_ptrs.indirectIndexStruct.lock();
-    CHECK(rtn.indirectIndexStruct);
+    rtn.indirect_index_struct = tmp_line_buffer_wk_ptrs.indirect_index_struct.lock();
+    CHECK(rtn.indirect_index_struct);
   }
 
   return rtn;
@@ -86,14 +86,14 @@ void set_the_line_table_buffers_ready_for_render(
         line_buffers.indices->getNumBytes());
   }
 
-  if (line_buffers.indirectVertexStruct) {
-    line_buffers.indirectVertexStruct->updateMappedBytesUsedPostQuery(
-        line_buffers.indirectVertexStruct->getNumBytes());
+  if (line_buffers.indirect_vertex_struct) {
+    line_buffers.indirect_vertex_struct->updateMappedBytesUsedPostQuery(
+        line_buffers.indirect_vertex_struct->getNumBytes());
   }
 
-  if (line_buffers.indirectIndexStruct) {
-    line_buffers.indirectIndexStruct->updateMappedBytesUsedPostQuery(
-        line_buffers.indirectIndexStruct->getNumBytes());
+  if (line_buffers.indirect_index_struct) {
+    line_buffers.indirect_index_struct->updateMappedBytesUsedPostQuery(
+        line_buffers.indirect_index_struct->getNumBytes());
   }
 }
 }  // namespace
@@ -115,8 +115,8 @@ void LineMgr::bufferLineData(
     const std::unique_ptr<char[]>& render_query_result_data,
     const size_t num_render_data_bytes,
     const LineTableByteData& line_byte_data,
-    const std::vector<GfxDriver::IndirectDrawVertexData>& indir_draw_vbo_data,
-    const std::vector<GfxDriver::IndirectDrawIndexData>& indir_draw_ibo_data,
+    const std::vector<gfx::IndirectDrawVertexData>& indir_draw_vbo_data,
+    const std::vector<gfx::IndirectDrawIndexData>& indir_draw_ibo_data,
     const QueryDataLayoutShPtr& ssbo_layout,
     const QueryDataLayoutShPtr& vert_layout,
     const bool use_index_buffer,
@@ -131,7 +131,7 @@ void LineMgr::bufferLineData(
 #ifdef HAVE_CUDA
     cuda_mgr_->setContext(gpu_index);
 #endif
-    GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
+    gfx::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
 
     auto line_data_buffers =
         create_the_line_table_buffers(vega_data_table_name, line_byte_data, gpu_data);
@@ -184,18 +184,18 @@ void LineMgr::bufferLineData(
                    line_byte_data.num_ssbo_bytes);
     }
 
-    if (line_data_buffers.indirectVertexStruct) {
+    if (line_data_buffers.indirect_vertex_struct) {
       auto indirect_vertex_struct_cuda_handle =
-          line_data_buffers.indirectVertexStruct->getHandleForInteropUse();
+          line_data_buffers.indirect_vertex_struct->getHandleForInteropUse();
       cuMemcpyHtoD(
           reinterpret_cast<CUdeviceptr>(indirect_vertex_struct_cuda_handle.handle),
           &indir_draw_vbo_data[0],
           line_byte_data.num_indirect_vertex_bytes);
     }
 
-    if (use_index_buffer && line_data_buffers.indirectIndexStruct) {
+    if (use_index_buffer && line_data_buffers.indirect_index_struct) {
       auto indirect_index_struct_cuda_handle =
-          line_data_buffers.indirectIndexStruct->getHandleForInteropUse();
+          line_data_buffers.indirect_index_struct->getHandleForInteropUse();
       cuMemcpyHtoD(
           reinterpret_cast<CUdeviceptr>(indirect_index_struct_cuda_handle.handle),
           &indir_draw_ibo_data[0],
@@ -254,13 +254,13 @@ void LineMgr::bufferLineData(
                              nullptr);
     }
 
-    if (line_data_buffers.indirectVertexStruct) {
-      auto indvbo = line_data_buffers.indirectVertexStruct->getIndirectVboPtr();
+    if (line_data_buffers.indirect_vertex_struct) {
+      auto indvbo = line_data_buffers.indirect_vertex_struct->getIndirectVboPtr();
       indvbo->create(indir_draw_vbo_data);
     }
 
-    if (use_index_buffer && line_data_buffers.indirectIndexStruct) {
-      auto indibo = line_data_buffers.indirectIndexStruct->getIndirectIboPtr();
+    if (use_index_buffer && line_data_buffers.indirect_index_struct) {
+      auto indibo = line_data_buffers.indirect_index_struct->getIndirectIboPtr();
       indibo->create(indir_draw_ibo_data);
     }
 #endif  // HAVE_CUDA
@@ -285,7 +285,7 @@ LineBufferPtrs LineMgr::createLineTableInSituBuffers(
   // creating GPU resources, so must run on the render thread
   command_queue_.submit([&] {
     cuda_mgr_->setContext(gpu_index);
-    GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
+    gfx::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
     rtn = create_the_line_table_buffers(line_table_name, init_table_data, gpu_data);
   });
   return rtn;
@@ -301,7 +301,7 @@ LineInteropBufferHandles LineMgr::getLineTableInSituBuffersCudaHandles(
   // accessing GPU resources, so must run on the render thread
   command_queue_.submit([&] {
     cuda_mgr_->setContext(gpu_index);
-    GfxDriver::DeviceContext::ContextGuard ctx_guard(
+    gfx::DeviceContext::ContextGuard ctx_guard(
         &global_context_.getGpuDataFromIndex(gpu_index).getDeviceContext(), false);
     if (line_buffers.verts) {
       rtn.vbo_handle = line_buffers.verts->getHandleForInteropUse();
@@ -309,9 +309,9 @@ LineInteropBufferHandles LineMgr::getLineTableInSituBuffersCudaHandles(
     if (line_buffers.per_row_data) {
       rtn.ssbo_handle = line_buffers.per_row_data->getHandleForInteropUse();
     }
-    if (line_buffers.indirectVertexStruct) {
+    if (line_buffers.indirect_vertex_struct) {
       rtn.line_indirect_vbo_handle =
-          line_buffers.indirectVertexStruct->getHandleForInteropUse();
+          line_buffers.indirect_vertex_struct->getHandleForInteropUse();
     }
   });
 #endif
@@ -328,7 +328,7 @@ void LineMgr::releaseLineTableInSituBuffersForRendering(
   // accessing GPU resources, so must run on the render thread
   command_queue_.submit([&] {
     cuda_mgr_->setContext(gpu_index);
-    GfxDriver::DeviceContext::ContextGuard ctx_guard(
+    gfx::DeviceContext::ContextGuard ctx_guard(
         &global_context_.getGpuDataFromIndex(gpu_index).getDeviceContext(), false);
     set_the_line_table_buffers_ready_for_render(line_buffers, vert_layout, ssbo_layout);
   });

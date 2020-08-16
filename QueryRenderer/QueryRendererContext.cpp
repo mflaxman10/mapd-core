@@ -513,7 +513,7 @@ RefCallbackId QueryRendererContext::subscribeToRefEvent(const RefEventType event
   const std::string& event_obj_name = eventObj->getNameRef();
 
   switch (ref_type) {
-    case RefType::DATA: {
+    case RefType::kData: {
       RUNTIME_EX_ASSERT(hasDataTable(event_obj_name),
                         "QueryRendererContext " + std::string(*render_session_) +
                             ": Cannot subscribe to event for data table \"" +
@@ -521,13 +521,13 @@ RefCallbackId QueryRendererContext::subscribeToRefEvent(const RefEventType event
                             "\". The data table does not exist.");
       break;
     }
-    case RefType::SCALE:
+    case RefType::kScale:
       RUNTIME_EX_ASSERT(hasScale(event_obj_name),
                         "QueryRendererContext " + std::string(*render_session_) +
                             ": Cannot subscribe to event for scale \"" +
                             eventObj->getNameRef() + "\". The scale does not exist.");
       break;
-    case RefType::PROJECTION:
+    case RefType::kProjection:
       RUNTIME_EX_ASSERT(hasProjection(event_obj_name),
                         "QueryRendererContext " + std::string(*render_session_) +
                             ": Cannot subscribe to event for projection \"" +

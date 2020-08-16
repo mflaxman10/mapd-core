@@ -326,32 +326,31 @@ const BaseQueryPolyDataTable::PerGpuData& BaseQueryPolyDataTable::getPerGpuData(
   return itr->second;
 }
 
-GfxDriver::VertexBuffer* BaseQueryPolyDataTable::getVertexBuffer(
-    const GpuId gpu_id) const {
+gfx::VertexBuffer* BaseQueryPolyDataTable::getVertexBuffer(const GpuId gpu_id) const {
   auto const& gpu_data = getPerGpuData(gpu_id);
   return (gpu_data.vbo ? gpu_data.vbo->getVertexBufferPtr() : nullptr);
 }
 
-GfxDriver::ShaderStorageBuffer* BaseQueryPolyDataTable::getShaderStorageBuffer(
+gfx::ShaderStorageBuffer* BaseQueryPolyDataTable::getShaderStorageBuffer(
     const GpuId gpu_id) const {
   auto const& gpu_data = getPerGpuData(gpu_id);
   return (gpu_data.ssbo ? gpu_data.ssbo->getShaderStorageBufferPtr() : nullptr);
 }
 
-GfxDriver::IndirectDrawVertexBuffer*
-BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_lines(const GpuId gpu_id) const {
+gfx::IndirectDrawVertexBuffer* BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_lines(
+    const GpuId gpu_id) const {
   auto const& gpu_data = getPerGpuData(gpu_id);
   return (gpu_data.ivbo_lines ? gpu_data.ivbo_lines->getIndirectVboPtr() : nullptr);
 }
 
-GfxDriver::IndirectDrawVertexBuffer*
-BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_polys(const GpuId gpu_id) const {
+gfx::IndirectDrawVertexBuffer* BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_polys(
+    const GpuId gpu_id) const {
   auto const& gpu_data = getPerGpuData(gpu_id);
   return (gpu_data.ivbo_polys ? gpu_data.ivbo_polys->getIndirectVboPtr() : nullptr);
 }
 
-GfxDriver::IndirectDrawVertexBuffer*
-BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_bounds(const GpuId gpu_id) const {
+gfx::IndirectDrawVertexBuffer* BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_bounds(
+    const GpuId gpu_id) const {
   auto const& gpu_data = getPerGpuData(gpu_id);
   return (gpu_data.ivbo_bounds ? gpu_data.ivbo_bounds->getIndirectVboPtr() : nullptr);
 }

@@ -1,4 +1,4 @@
-#ifndef QUERYRENDERER_VEGAPARSER_H_
+#pragma once
 
 #include <string>
 #include <utility>
@@ -12,15 +12,12 @@ class VegaParser {
   VegaParser(QueryRendererContext& ctx);
   ~VegaParser() = default;
 
-  void parse(const std::string& jsonStr);
+  void parse(const std::string& json_str);
 
  private:
   QueryRendererContext& ctx_;
 
-  void parseInternal(const std::string& jsonStr);
+  void parseInternal(const std::string& json_str);
 };
 
 }  // namespace QueryRenderer
-
-#define QUERYRENDERER_VEGAPARSER_H_
-#endif  // QUERYRENDERER_VEGAPARSER_H_

@@ -32,7 +32,7 @@ class Projection : public JSONRefObject {
              QueryRendererContext& ctx,
              const std::string& name = "",
              const ProjectionType type = ProjectionType::kUndefined)
-      : JSONRefObject(ctx, RefType::PROJECTION, name, json_loc.getPathRef())
+      : JSONRefObject(ctx, RefType::kProjection, name, json_loc.getPathRef())
       , type_{type} {}
 
   ~Projection() override {}

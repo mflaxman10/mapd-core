@@ -1,21 +1,20 @@
-#include "VegaParser.h"
-#include "QueryRendererContext.h"
-
-#include "Data/QueryDataTable.h"
-#include "Data/Utils.h"
-#include "Marks/BaseMark.h"
-#include "Marks/Utils.h"
-#include "Projections/Projection.h"
-#include "Projections/Utils.h"
-#include "Scales/ScaleFactory.h"
+#include "QueryRenderer/VegaParser.h"
 
 #include <rapidjson/error/en.h>
-#include "Utils/RapidJSONUtils.h"
 
-#include <GfxDriver/RenderError.h>
-#include <GfxDriver/RenderLogger.h>
-#include <GfxDriver/ShaderCompiler/SpirvArtifacts.h>
-#include <GfxDriver/ShaderCompiler/Types.h>
+#include "GfxDriver/RenderError.h"
+#include "GfxDriver/RenderLogger.h"
+#include "GfxDriver/ShaderCompiler/SpirvArtifacts.h"
+#include "GfxDriver/ShaderCompiler/Types.h"
+#include "QueryRenderer/Data/QueryDataTable.h"
+#include "QueryRenderer/Data/Utils.h"
+#include "QueryRenderer/Marks/BaseMark.h"
+#include "QueryRenderer/Marks/Utils.h"
+#include "QueryRenderer/Projections/Projection.h"
+#include "QueryRenderer/Projections/Utils.h"
+#include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Scales/ScaleFactory.h"
+#include "Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
 
@@ -35,10 +34,10 @@ constexpr char kPremultipliedAlphaProp[] = "premultipliedAlpha";
 
 VegaParser::VegaParser(QueryRendererContext& ctx) : ctx_(ctx) {}
 
-void VegaParser::parse(const std::string& jsonStr) {
+void VegaParser::parse(const std::string& json_str) {
   RENDER_LOG_SCOPE();
   try {
-    parseInternal(jsonStr);
+    parseInternal(json_str);
 
     // now update the data
     ctx_.updateConfigGpuResources();
@@ -52,10 +51,10 @@ void VegaParser::parse(const std::string& jsonStr) {
   }
 }
 
-void VegaParser::parseInternal(const std::string& jsonStr) {
+void VegaParser::parseInternal(const std::string& json_str) {
   auto json_document = std::make_unique<rapidjson::Document>();
 
-  json_document->Parse(jsonStr.c_str());
+  json_document->Parse(json_str.c_str());
 
   // TODO(croot): this can be removed if the executor will handle the initial parse.
   RUNTIME_EX_ASSERT(
@@ -159,14 +158,14 @@ void VegaParser::parseInternal(const std::string& jsonStr) {
         }
 
         auto build_data_table = [this, &data_events, &unvisited_names, &visited_names](
-                                    const JSONLocation& jsonLoc,
-                                    const std::string& tableName,
-                                    const QueryDataTableBaseType baseDataType,
-                                    const QueryDataTableType dataType,
+                                    const JSONLocation& json_loc,
+                                    const std::string& table_name,
+                                    const QueryDataTableBaseType base_data_type,
+                                    const QueryDataTableType data_type,
                                     const bool force) {
-          auto data_table = ctx_.getDataTable(tableName);
+          auto data_table = ctx_.getDataTable(table_name);
           if (!data_table) {
-            data_table = createDataTable(jsonLoc, ctx_, tableName);
+            data_table = createDataTable(json_loc, ctx_, table_name);
             auto data_table_json =
                 std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_table);
             CHECK(data_table_json);
@@ -175,15 +174,15 @@ void VegaParser::parseInternal(const std::string& jsonStr) {
             // TODO(croot): data table is changing. Need to validate any previously
             // existing references. One way to do this is store a map of all objects
             // changing in-place in order to validate.
-            if (data_table->getBaseType() != baseDataType ||
-                data_table->getType() != dataType) {
+            if (data_table->getBaseType() != base_data_type ||
+                data_table->getType() != data_type) {
               // completely new data table type, so destroy previous one and
               // build a new one from scratch.
               auto& name_lookup =
                   ctx_.data_table_map_.get<QueryRendererContext::DataTableName>();
-              auto itr = name_lookup.find(tableName);
+              auto itr = name_lookup.find(table_name);
               CHECK(itr != name_lookup.end());
-              data_table = createDataTable(jsonLoc, ctx_, tableName);
+              data_table = createDataTable(json_loc, ctx_, table_name);
               auto data_table_json =
                   std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_table);
               CHECK(data_table_json);
@@ -195,31 +194,31 @@ void VegaParser::parseInternal(const std::string& jsonStr) {
               auto data_table_json =
                   std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_table);
               CHECK(data_table_json);
-              if (data_table_json->updateFromJSONObj(jsonLoc, force)) {
+              if (data_table_json->updateFromJSONObj(json_loc, force)) {
                 data_events[static_cast<size_t>(RefEventType::UPDATE)].push_back(
                     data_table_json);
               }
             }
           }
 
-          unvisited_names.erase(tableName);
-          visited_names.insert(std::move(tableName));
+          unvisited_names.erase(table_name);
+          visited_names.insert(std::move(table_name));
         };
 
         for (size_t i = 0; i < data_loc.size(); ++i) {
           bool force = false;
           const auto data_item_loc = data_loc[i];
 
-          auto table_name = getDataTableNameFromJSONObj(data_item_loc);
-          if (sourced_names.find(table_name) != sourced_names.end()) {
+          auto this_table_name = getDataTableNameFromJSONObj(data_item_loc);
+          if (sourced_names.find(this_table_name) != sourced_names.end()) {
             continue;
           }
 
-          RUNTIME_EX_ASSERT(
-              visited_names.find(table_name) == visited_names.end(),
-              RapidJSONUtils::createJsonParseError(
-                  data_item_loc,
-                  "a data table with the name \"" + table_name + "\" already exists."));
+          RUNTIME_EX_ASSERT(visited_names.find(this_table_name) == visited_names.end(),
+                            RapidJSONUtils::createJsonParseError(
+                                data_item_loc,
+                                "a data table with the name \"" + this_table_name +
+                                    "\" already exists."));
 
           auto table_types = getDataTableTypesFromJSONObj(data_item_loc);
           if (table_types.second == QueryDataTableType::SOURCED) {
@@ -274,8 +273,11 @@ void VegaParser::parseInternal(const std::string& jsonStr) {
             }
           }
 
-          build_data_table(
-              data_item_loc, table_name, table_types.first, table_types.second, force);
+          build_data_table(data_item_loc,
+                           this_table_name,
+                           table_types.first,
+                           table_types.second,
+                           force);
         }
 
         // now remove any unused tables that may be lingering around
@@ -351,9 +353,9 @@ void VegaParser::parseInternal(const std::string& jsonStr) {
         // remove any unused projections that may be lingering around
         auto& proj_name_lookup =
             ctx_.projection_config_map_.get<QueryRendererContext::ProjectionName>();
-        for (const auto& unvisitedName : unvisited_names) {
-          projection = ctx_.getProjection(unvisitedName);
-          proj_name_lookup.erase(unvisitedName);
+        for (const auto& unvisited_name : unvisited_names) {
+          projection = ctx_.getProjection(unvisited_name);
+          proj_name_lookup.erase(unvisited_name);
           projection_events[static_cast<size_t>(RefEventType::REMOVE)].push_back(
               projection);
         }
@@ -450,11 +452,11 @@ void VegaParser::parseInternal(const std::string& jsonStr) {
         // now remove any unused scales that may be lingering around
         auto& scale_name_lookup =
             ctx_.scale_config_map_.get<QueryRendererContext::ScaleName>();
-        for (const auto& unvisitedName : unvisited_names) {
-          scale = ctx_.getScale(unvisitedName);
+        for (const auto& unvisited_name : unvisited_names) {
+          scale = ctx_.getScale(unvisited_name);
           scale->markForDeletion();
-          scale_name_lookup.erase(unvisitedName);
-          ctx_.accumulator_scales_.erase(unvisitedName);
+          scale_name_lookup.erase(unvisited_name);
+          ctx_.accumulator_scales_.erase(unvisited_name);
           scale_events[static_cast<size_t>(RefEventType::REMOVE)].push_back(scale);
         }
 

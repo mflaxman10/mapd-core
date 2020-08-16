@@ -1,5 +1,4 @@
-#ifndef QUERYRENDERER_PNGDATA_H_
-#define QUERYRENDERER_PNGDATA_H_
+#pragma once
 
 #include <cstddef>
 #include <memory>
@@ -38,5 +37,3 @@ class PngData {
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_PNGDATA_H_

@@ -174,7 +174,7 @@ void BaseQueryLineDataTable::initGpuResourcesFromBuffers(
             rtn.first->second.ssbo = line_ssbo;
           }
 
-          auto line_indirect_vbo = tmp_data_ptrs->indirectVertexStruct.lock();
+          auto line_indirect_vbo = tmp_data_ptrs->indirect_vertex_struct.lock();
           if (line_indirect_vbo) {
             rtn.first->second.ind_vbo = line_indirect_vbo;
           }
@@ -185,7 +185,7 @@ void BaseQueryLineDataTable::initGpuResourcesFromBuffers(
               rtn.first->second.ibo = line_ibo;
             }
 
-            auto line_indirect_ibo = tmp_data_ptrs->indirectIndexStruct.lock();
+            auto line_indirect_ibo = tmp_data_ptrs->indirect_index_struct.lock();
             if (line_indirect_ibo) {
               rtn.first->second.ind_ibo = line_indirect_ibo;
             }

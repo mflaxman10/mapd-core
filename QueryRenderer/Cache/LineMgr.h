@@ -28,21 +28,20 @@ class LineMgr : boost::noncopyable {
   //
   // Cached lines
   //
-  void bufferLineData(
-      const std::string& vega_data_table_name,
-      const std::vector<SqlQueryLineJSONParser::LineDrawBufferData>&
-          line_draw_buffer_data_vector,
-      const QueryDataLayout::LayoutType& vertex_layout,
-      const std::unique_ptr<char[]>& render_query_result_data,
-      const size_t num_render_data_bytes,
-      const LineTableByteData& line_byte_data,
-      const std::vector<::GfxDriver::IndirectDrawVertexData>& indir_draw_vbo_data,
-      const std::vector<::GfxDriver::IndirectDrawIndexData>& indir_draw_ibo_data,
-      const QueryDataLayoutShPtr& ssbo_layout,
-      const QueryDataLayoutShPtr& vert_layout,
-      const bool use_index_buffer,
-      const size_t bytes_per_row,
-      const size_t gpu_index);
+  void bufferLineData(const std::string& vega_data_table_name,
+                      const std::vector<SqlQueryLineJSONParser::LineDrawBufferData>&
+                          line_draw_buffer_data_vector,
+                      const QueryDataLayout::LayoutType& vertex_layout,
+                      const std::unique_ptr<char[]>& render_query_result_data,
+                      const size_t num_render_data_bytes,
+                      const LineTableByteData& line_byte_data,
+                      const std::vector<gfx::IndirectDrawVertexData>& indir_draw_vbo_data,
+                      const std::vector<gfx::IndirectDrawIndexData>& indir_draw_ibo_data,
+                      const QueryDataLayoutShPtr& ssbo_layout,
+                      const QueryDataLayoutShPtr& vert_layout,
+                      const bool use_index_buffer,
+                      const size_t bytes_per_row,
+                      const size_t gpu_index);
 
   //
   // in-situ lines

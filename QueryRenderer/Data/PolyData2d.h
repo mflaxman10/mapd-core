@@ -29,8 +29,8 @@ template <typename T, bool SEQUENTIAL>
 struct PolyData2d {
   using datatype = T;
 
-  using Bounds = GfxDriver::Math::AABox<T, 2>;
-  using Point = GfxDriver::Math::Point<T, 2>;
+  using Bounds = gfx::Math::AABox<T, 2>;
+  using Point = gfx::Math::Point<T, 2>;
   using BoostPoint = boost::geometry::model::point<T, 2, boost::geometry::cs::cartesian>;
   using BoostBox = boost::geometry::model::box<BoostPoint>;
   using BoostRectangle = std::pair<BoostBox, PolyData2d<T, SEQUENTIAL>*>;

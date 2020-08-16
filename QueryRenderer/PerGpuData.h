@@ -32,8 +32,8 @@ struct LineBufferPtrs {
   QueryVertexBufferShPtr verts;
   QueryIndexBufferShPtr indices;
   QueryShaderStorageBufferShPtr per_row_data;
-  QueryIndirectVboShPtr indirectVertexStruct;
-  QueryIndirectIboShPtr indirectIndexStruct;
+  QueryIndirectVboShPtr indirect_vertex_struct;
+  QueryIndirectIboShPtr indirect_index_struct;
 };
 
 struct TmpPolyBufferWkPtrs {
@@ -48,8 +48,8 @@ struct TmpLineBufferWkPtrs {
   std::weak_ptr<QueryVertexBuffer> verts;
   std::weak_ptr<QueryIndexBuffer> indices;
   std::weak_ptr<QueryShaderStorageBuffer> per_row_data;
-  std::weak_ptr<QueryIndirectVbo> indirectVertexStruct;
-  std::weak_ptr<QueryIndirectIbo> indirectIndexStruct;
+  std::weak_ptr<QueryIndirectVbo> indirect_vertex_struct;
+  std::weak_ptr<QueryIndirectIbo> indirect_index_struct;
 };
 
 using TmpPolyBufferWkPtrMap = std::unordered_map<std::string, TmpPolyBufferWkPtrs>;
@@ -59,16 +59,16 @@ using TmpRowsAndPolysPerRenderGroupMap =
 
 struct AccumExtentsPipelines {
   enum Index { kSingle, kArray, kCount };
-  gfx::MaterialUqPtr extentsMaterials[kCount];
-  gfx::MaterialUqPtr stdDevMaterials[kCount];
+  gfx::MaterialUqPtr extents_materials[kCount];
+  gfx::MaterialUqPtr std_dev_materials[kCount];
 
-  gfx::PipelineDescriptorUqPtr extentsPipelineDesc;
-  gfx::PipelineDescriptorUqPtr stdDevPipelineDesc;
+  gfx::PipelineDescriptorUqPtr extents_pipeline_desc;
+  gfx::PipelineDescriptorUqPtr std_dev_pipeline_desc;
 
-  gfx::resource_ptr<gfx::Pipeline> extentsPipelines[kCount];
-  gfx::resource_ptr<gfx::Pipeline> stdDevPipelines[kCount];
+  gfx::resource_ptr<gfx::Pipeline> extents_pipelines[kCount];
+  gfx::resource_ptr<gfx::Pipeline> std_dev_pipelines[kCount];
 
-  void destroyPipelines(gfx::ResourceManager& resource_manager);
+  void destroyPipelines(gfx::ResourceManager& resource_mgr);
 };
 
 // CommonRenderPassType
@@ -94,48 +94,48 @@ class RootPerGpuData : private boost::noncopyable {
 
   void prepareRenderTargets(uint32_t width, uint32_t height);
 
-  QueryVertexBuffer* getQueryResultBuffer() { return queryResultBufferPtr.get(); }
-  QueryVertexBufferShPtr getQueryResultBufferShPtr() { return queryResultBufferPtr; }
-  QueryFramebuffer* getRenderFramebuffer() { return msFramebufferPtr.get(); }
-  QueryFramebuffer* getAntiAliasingFramebuffer() { return aaFramebufferPtr.get(); }
+  QueryVertexBuffer* getQueryResultBuffer() { return query_result_buffer_.get(); }
+  QueryVertexBufferShPtr getQueryResultBufferShPtr() { return query_result_buffer_; }
+  QueryFramebuffer* getRenderFramebuffer() { return ms_framebuffer_.get(); }
+  QueryFramebuffer* getAntiAliasingFramebuffer() { return aa_framebuffer_.get(); }
 
   gfx::RenderPass& getCommonRenderPass(CommonRenderPassType type) const;
 
-  QueryIdMapPboPoolUInt* getRowIdMapPboPool() { return pboPoolUIntPtr.get(); }
+  QueryIdMapPboPoolUInt* getRowIdMapPboPool() { return pbo_pool_uint_.get(); }
   QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(uint32_t width, uint32_t height);
   void setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo);
 
-  QueryIdMapPboPoolInt* getTableIdMapPboPool() { return pboPoolIntPtr.get(); }
+  QueryIdMapPboPoolInt* getTableIdMapPboPool() { return pbo_pool_int_.get(); }
   QueryIdMapPixelBufferIntWkPtr getInactiveTableIdMapPbo(uint32_t width, uint32_t height);
   void setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo);
 
-  bool hasAccumTxPool() const { return accumTxPoolPtr != nullptr; }
+  bool hasAccumTxPool() const { return accum_tx_pool_ != nullptr; }
   QueryAccumTxPool& getAccumTxPool();
 
   QueryBufferPool<QueryVertexBuffer>& getVboBufferPool() {
-    CHECK(vboBufferPoolPtr);
-    return *vboBufferPoolPtr;
+    CHECK(vbo_buffer_pool_);
+    return *vbo_buffer_pool_;
   }
   QueryBufferPool<QueryIndexBuffer>& getIboBufferPool() {
-    CHECK(iboBufferPoolPtr);
-    return *iboBufferPoolPtr;
+    CHECK(ibo_buffer_pool_);
+    return *ibo_buffer_pool_;
   }
   QueryBufferPool<QueryShaderStorageBuffer>& getSsboBufferPool() {
-    CHECK(ssboBufferPoolPtr);
-    return *ssboBufferPoolPtr;
+    CHECK(ssbo_buffer_pool_);
+    return *ssbo_buffer_pool_;
   }
   QueryBufferPool<QueryIndirectVbo>& getIndVboBufferPool() {
-    CHECK(indvboBufferPoolPtr);
-    return *indvboBufferPoolPtr;
+    CHECK(indvbo_buffer_pool_);
+    return *indvbo_buffer_pool_;
   }
   QueryBufferPool<QueryIndirectIbo>& getIndIboBufferPool() {
-    CHECK(indiboBufferPoolPtr);
-    return *indiboBufferPoolPtr;
+    CHECK(indibo_buffer_pool_);
+    return *indibo_buffer_pool_;
   }
 
   const AccumExtentsPipelines& getAccumExtentsPipelines() const {
-    CHECK(accumExtentsPipelinesPtr);
-    return *accumExtentsPipelinesPtr;
+    CHECK(accum_extents_pipelines_);
+    return *accum_extents_pipelines_;
   }
 
   TmpLineBufferWkPtrs* getTmpLineBuffersForDataTable(const std::string& data_table_name);
@@ -147,7 +147,7 @@ class RootPerGpuData : private boost::noncopyable {
       const std::string& data_table_name);
   void createRowsAndPolysPerRenderGroupForDataTable(
       const std::string& data_table_name,
-      RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup);
+      RowsAndPolysPerRenderGroupUqPtr&& rows_and_polys_per_render_group);
 
   bool hasRowsAndPolysPerRenderGroupForDataTable(const std::string& data_table_name);
   RowsAndPolysPerRenderGroupUqPtr extractRowsAndPolysPerRenderGroupForDataTable(
@@ -155,46 +155,46 @@ class RootPerGpuData : private boost::noncopyable {
   void releaseLineAndPolyBuffers();
 
  private:
-  gfx::DeviceContextUqPtr deviceContextPtr;
-  QueryVertexBufferShPtr queryResultBufferPtr;
+  gfx::DeviceContextUqPtr device_ctx_;
+  QueryVertexBufferShPtr query_result_buffer_;
 
   // TODO(croot): make a pool of framebuffers?
   // This would be necessary if we ever support asynchronous
   // queries, even partially (i.e. the cuda part of the query
   // may be serialized, but the render part could run asynchronously.)
-  QueryFramebufferUqPtr msFramebufferPtr;
-  QueryFramebufferUqPtr aaFramebufferPtr;
-  QueryIdMapPboPoolUIntUqPtr pboPoolUIntPtr;
-  QueryIdMapPboPoolIntUqPtr pboPoolIntPtr;
-  QueryAccumTxPoolUqPtr accumTxPoolPtr;
+  QueryFramebufferUqPtr ms_framebuffer_;
+  QueryFramebufferUqPtr aa_framebuffer_;
+  QueryIdMapPboPoolUIntUqPtr pbo_pool_uint_;
+  QueryIdMapPboPoolIntUqPtr pbo_pool_int_;
+  QueryAccumTxPoolUqPtr accum_tx_pool_;
 
   std::array<gfx::resource_ptr<gfx::RenderPass>,
              static_cast<int>(CommonRenderPassType::kCount)>
-      commonRenderPasses;
+      common_render_passes_;
 
-  std::unique_ptr<QueryBufferPool<QueryVertexBuffer>> vboBufferPoolPtr;
-  std::unique_ptr<QueryBufferPool<QueryIndexBuffer>> iboBufferPoolPtr;
-  std::unique_ptr<QueryBufferPool<QueryShaderStorageBuffer>> ssboBufferPoolPtr;
-  std::unique_ptr<QueryBufferPool<QueryIndirectVbo>> indvboBufferPoolPtr;
-  std::unique_ptr<QueryBufferPool<QueryIndirectIbo>> indiboBufferPoolPtr;
+  std::unique_ptr<QueryBufferPool<QueryVertexBuffer>> vbo_buffer_pool_;
+  std::unique_ptr<QueryBufferPool<QueryIndexBuffer>> ibo_buffer_pool_;
+  std::unique_ptr<QueryBufferPool<QueryShaderStorageBuffer>> ssbo_buffer_pool_;
+  std::unique_ptr<QueryBufferPool<QueryIndirectVbo>> indvbo_buffer_pool_;
+  std::unique_ptr<QueryBufferPool<QueryIndirectIbo>> indibo_buffer_pool_;
 
-  std::unique_ptr<AccumExtentsPipelines> accumExtentsPipelinesPtr;
+  std::unique_ptr<AccumExtentsPipelines> accum_extents_pipelines_;
 
   // Support multi-layer rendering using buffer pool allocations by mapping the
   // data table name to the temporary buffer pointers and other data
-  TmpPolyBufferWkPtrMap _tmpPolyBufferWkPtrMap;
-  TmpLineBufferWkPtrMap _tmpLineBufferWkPtrMap;
-  TmpRowsAndPolysPerRenderGroupMap _tmpRowsAndPolysPerRenderGroupMap;
+  TmpPolyBufferWkPtrMap tmp_poly_buffer_wk_ptr_map_;
+  TmpLineBufferWkPtrMap tmp_line_buffer_wk_ptr_map_;
+  TmpRowsAndPolysPerRenderGroupMap tmp_rows_and_polys_per_render_group_map_;
 
-  void _clearResources();
+  void clearResources();
   friend class GlobalRenderContext;
 };
 
 struct inorder {};
 struct RootPerGpuDataId {
   using result_type = GpuId;
-  result_type operator()(const RootPerGpuDataUqPtr& perGpuData) const {
-    return perGpuData->getGpuId();
+  result_type operator()(const RootPerGpuDataUqPtr& per_gpu_data) const {
+    return per_gpu_data->getGpuId();
   }
 };
 
@@ -210,8 +210,8 @@ using RootPerGpuDataMap_in_order = RootPerGpuDataMap::index<inorder>::type;
 
 class BasePerGpuData {
  public:
-  explicit BasePerGpuData(RootPerGpuData& rootPerGpuData)
-      : rootPerGpuData(rootPerGpuData) {}
+  explicit BasePerGpuData(RootPerGpuData& root_per_gpu_data)
+      : root_per_gpu_data_{root_per_gpu_data} {}
   virtual ~BasePerGpuData() {
     // need to make active to properly destroy gpu resources
     // TODO(croot): uncomment this if we have GL resources at
@@ -221,8 +221,8 @@ class BasePerGpuData {
   }
 
   GpuId getGpuId() const;
-  const RootPerGpuData& getRootPerGpuData() const { return rootPerGpuData; }
-  RootPerGpuData& getRootPerGpuData() { return rootPerGpuData; }
+  const RootPerGpuData& getRootPerGpuData() const { return root_per_gpu_data_; }
+  RootPerGpuData& getRootPerGpuData() { return root_per_gpu_data_; }
   const gfx::DeviceContext& getDeviceContext() const;
   gfx::ResourceManager& getResourceManager() const;
 
@@ -236,7 +236,7 @@ class BasePerGpuData {
   QueryAccumTxPool& getAccumTxPool();
 
  private:
-  RootPerGpuData& rootPerGpuData;
+  RootPerGpuData& root_per_gpu_data_;
 };
 
 }  // namespace QueryRenderer

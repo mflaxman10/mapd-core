@@ -1,7 +1,8 @@
-#include "ThriftUtils.h"
-#include "Data/Transforms/Types.h"
+#include "QueryRenderer/ThriftUtils.h"
+
+#include "QueryRenderer/Data/Transforms/Types.h"
+#include "QueryRenderer/Utils/AnyDataType.h"
 #include "Shared/Compressor.h"
-#include "Utils/AnyDataType.h"
 
 namespace QueryRenderer {
 
@@ -45,33 +46,33 @@ std::shared_ptr<AnyDataType> convert_vector_renderdatum_to_anydatatype(
     case TDatumType::SMALLINT:
     case TDatumType::INT: {
       std::vector<int> vals(data.cnt);
-      const auto bytesz = data.cnt * sizeof(int);
+      const auto num_bytes = data.cnt * sizeof(int);
       compressor->decompressOrMemcpy(
-          (uint8_t*)data.value.data(), data.value.size(), (uint8_t*)&vals[0], bytesz);
+          (uint8_t*)data.value.data(), data.value.size(), (uint8_t*)&vals[0], num_bytes);
 
       return std::make_shared<AnyDataType>(std::move(vals));
     }
     case TDatumType::BIGINT: {
       std::vector<int64_t> vals(data.cnt);
-      const auto bytesz = data.cnt * sizeof(int64_t);
+      const auto num_bytes = data.cnt * sizeof(int64_t);
       compressor->decompressOrMemcpy(
-          (uint8_t*)data.value.data(), data.value.size(), (uint8_t*)&vals[0], bytesz);
+          (uint8_t*)data.value.data(), data.value.size(), (uint8_t*)&vals[0], num_bytes);
 
       return std::make_shared<AnyDataType>(std::move(vals));
     }
     case TDatumType::FLOAT: {
       std::vector<float> vals(data.cnt);
-      const auto bytesz = data.cnt * sizeof(float);
+      const auto num_bytes = data.cnt * sizeof(float);
       compressor->decompressOrMemcpy(
-          (uint8_t*)data.value.data(), data.value.size(), (uint8_t*)&vals[0], bytesz);
+          (uint8_t*)data.value.data(), data.value.size(), (uint8_t*)&vals[0], num_bytes);
 
       return std::make_shared<AnyDataType>(std::move(vals));
     }
     case TDatumType::DOUBLE: {
       std::vector<double> vals(data.cnt);
-      const auto bytesz = data.cnt * sizeof(double);
+      const auto num_bytes = data.cnt * sizeof(double);
       compressor->decompressOrMemcpy(
-          (uint8_t*)data.value.data(), data.value.size(), (uint8_t*)&vals[0], bytesz);
+          (uint8_t*)data.value.data(), data.value.size(), (uint8_t*)&vals[0], num_bytes);
 
       return std::make_shared<AnyDataType>(std::move(vals));
     }
@@ -85,7 +86,7 @@ std::shared_ptr<AnyDataType> convert_vector_renderdatum_to_anydatatype(
 
 TRenderDatum convert_value_anydatatype_to_thrift(
     const std::shared_ptr<AnyDataType>& value,
-    size_t* total_sz) {
+    size_t* total_size) {
   CHECK(value);
   CHECK(!value->isVector());
   TRenderDatum rtn;
@@ -133,8 +134,8 @@ TRenderDatum convert_value_anydatatype_to_thrift(
                                " to thrift is not supported.");
   }
 
-  if (total_sz) {
-    *total_sz += rtn.value.size();
+  if (total_size) {
+    *total_size += rtn.value.size();
   }
 
   return rtn;
@@ -142,22 +143,22 @@ TRenderDatum convert_value_anydatatype_to_thrift(
 
 TRenderDatum convert_vector_anydatatype_to_thrift(
     const std::shared_ptr<AnyDataType>& value,
-    size_t* total_sz) {
+    size_t* total_size) {
   std::vector<uint8_t> compressed_data;
 
   // NOTE: as of 03/14/18 blosc returns an int for blosc_compress, meaning that it has a
   // max 2GB compressed size. Seems it could has limits then. Hopefully we never hit those
   // limits here.
-  int newsz;
+  int new_size;
 
   CHECK(value);
   CHECK(value->isVector());
   TRenderDatum rtn;
   rtn.cnt = value->size();
-  size_t typesz;
-  const void* dataptr = nullptr;
+  size_t type_size;
+  const void* data_bytes = nullptr;
 
-  // NOTE: the above void* dataptr is being set to the data of a vector ref.
+  // NOTE: the above void* data_bytes is being set to the data of a vector ref.
   // At this point, there is no multithreading, so the underlying data in that vector
   // will not change, but if multithreading could ever be supported by the time we
   // hit this code, this could break because the data could change underneath us.
@@ -166,48 +167,48 @@ TRenderDatum convert_vector_anydatatype_to_thrift(
     case QueryDataType::INT: {
       rtn.type = TDatumType::INT;
       auto& vals = value->getVectorRef<QueryDataTypeSelector<QueryDataType::INT>::type>();
-      dataptr = &vals[0];
-      typesz = sizeof(QueryDataTypeSelector<QueryDataType::INT>::type);
+      data_bytes = &vals[0];
+      type_size = sizeof(QueryDataTypeSelector<QueryDataType::INT>::type);
       break;
     }
     case QueryDataType::INT64: {
       rtn.type = TDatumType::BIGINT;
       auto& vals =
           value->getVectorRef<QueryDataTypeSelector<QueryDataType::INT64>::type>();
-      dataptr = &vals[0];
-      typesz = sizeof(QueryDataTypeSelector<QueryDataType::INT64>::type);
+      data_bytes = &vals[0];
+      type_size = sizeof(QueryDataTypeSelector<QueryDataType::INT64>::type);
       break;
     }
     case QueryDataType::UINT: {
       rtn.type = TDatumType::INT;
       auto& vals =
           value->getVectorRef<QueryDataTypeSelector<QueryDataType::UINT>::type>();
-      dataptr = &vals[0];
-      typesz = sizeof(QueryDataTypeSelector<QueryDataType::UINT>::type);
+      data_bytes = &vals[0];
+      type_size = sizeof(QueryDataTypeSelector<QueryDataType::UINT>::type);
       break;
     }
     case QueryDataType::UINT64: {
       rtn.type = TDatumType::BIGINT;
       auto& vals =
           value->getVectorRef<QueryDataTypeSelector<QueryDataType::UINT64>::type>();
-      dataptr = &vals[0];
-      typesz = sizeof(QueryDataTypeSelector<QueryDataType::UINT64>::type);
+      data_bytes = &vals[0];
+      type_size = sizeof(QueryDataTypeSelector<QueryDataType::UINT64>::type);
       break;
     }
     case QueryDataType::FLOAT: {
       rtn.type = TDatumType::FLOAT;
       auto& vals =
           value->getVectorRef<QueryDataTypeSelector<QueryDataType::FLOAT>::type>();
-      dataptr = &vals[0];
-      typesz = sizeof(QueryDataTypeSelector<QueryDataType::FLOAT>::type);
+      data_bytes = &vals[0];
+      type_size = sizeof(QueryDataTypeSelector<QueryDataType::FLOAT>::type);
       break;
     }
     case QueryDataType::DOUBLE: {
       rtn.type = TDatumType::DOUBLE;
       auto& vals =
           value->getVectorRef<QueryDataTypeSelector<QueryDataType::DOUBLE>::type>();
-      dataptr = &vals[0];
-      typesz = sizeof(QueryDataTypeSelector<QueryDataType::DOUBLE>::type);
+      data_bytes = &vals[0];
+      type_size = sizeof(QueryDataTypeSelector<QueryDataType::DOUBLE>::type);
       break;
     }
     default:
@@ -216,39 +217,39 @@ TRenderDatum convert_vector_anydatatype_to_thrift(
                                " to thrift is not supported.");
   }
 
-  size_t bytesz = value->size() * typesz;
-  compressed_data.resize(bytesz);
+  auto num_bytes = value->size() * type_size;
+  compressed_data.resize(num_bytes);
   const auto compressor = BloscCompressor::getCompressor();
 
   try {
-    newsz = compressor->compress(
-        (uint8_t*)dataptr, bytesz, (uint8_t*)&compressed_data[0], bytesz, 0);
-    rtn.value = std::string(reinterpret_cast<char*>(&compressed_data[0]), newsz);
+    new_size = compressor->compress(
+        (uint8_t*)data_bytes, num_bytes, (uint8_t*)&compressed_data[0], num_bytes, 0);
+    rtn.value = std::string(reinterpret_cast<char*>(&compressed_data[0]), new_size);
   } catch (const CompressionFailedError& e) {
-    rtn.value = std::string(reinterpret_cast<const char*>(dataptr), bytesz);
+    rtn.value = std::string(reinterpret_cast<const char*>(data_bytes), num_bytes);
   }
 
-  if (total_sz) {
-    (*total_sz) += rtn.value.size();
+  if (total_size) {
+    (*total_size) += rtn.value.size();
   }
   return rtn;
 }
 
 TRenderDatum convert_anydatatype_to_thrift(const std::shared_ptr<AnyDataType>& value,
-                                           size_t* total_sz) {
+                                           size_t* total_size) {
   CHECK(value);
   if (value->isVector()) {
-    return convert_vector_anydatatype_to_thrift(value, total_sz);
+    return convert_vector_anydatatype_to_thrift(value, total_size);
   }
-  return convert_value_anydatatype_to_thrift(value, total_sz);
+  return convert_value_anydatatype_to_thrift(value, total_size);
 }
 
 std::vector<TRenderDatum> convert_anydatatype_array_to_thrift(
     const AggDataList& anydatatype_array,
-    size_t* total_sz) {
+    size_t* total_size) {
   std::vector<TRenderDatum> rtn(anydatatype_array.size());
   for (size_t i = 0; i < anydatatype_array.size(); ++i) {
-    rtn[i] = convert_anydatatype_to_thrift(anydatatype_array[i], total_sz);
+    rtn[i] = convert_anydatatype_to_thrift(anydatatype_array[i], total_size);
   }
   return rtn;
 }
@@ -284,12 +285,13 @@ std::vector<TRenderDatum> convert_anydatatype_array_to_renderdatum_array(
 
 AggDataMap convertThriftAggDataMap(const TRenderAggDataMap& merged_data) {
   AggDataMap merged_agg_data;
-  for (auto& evalitem : merged_data) {
-    for (auto& tableitem : evalitem.second) {
-      for (auto& attritem : tableitem.second) {
-        for (auto& opitem : attritem.second) {
-          merged_agg_data[evalitem.first][tableitem.first][attritem.first][opitem.first] =
-              convert_renderdatum_array_to_anydatatype_array(opitem.second);
+  for (auto& eval_item : merged_data) {
+    for (auto& table_item : eval_item.second) {
+      for (auto& attr_item : table_item.second) {
+        for (auto& op_item : attr_item.second) {
+          merged_agg_data[eval_item.first][table_item.first][attr_item.first]
+                         [op_item.first] = convert_renderdatum_array_to_anydatatype_array(
+                             op_item.second);
         }
       }
     }

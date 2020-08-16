@@ -1,5 +1,4 @@
-#ifndef QUERYRENDERER_TYPES_H_
-#define QUERYRENDERER_TYPES_H_
+#pragma once
 
 #include <boost/optional.hpp>
 #include <memory>
@@ -40,5 +39,3 @@ class HitTestBuffers;
 using HitTestBuffersUqPtr = std::unique_ptr<HitTestBuffers>;
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_TYPES_H_

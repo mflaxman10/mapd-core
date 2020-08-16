@@ -14,7 +14,7 @@ namespace QueryRenderer {
 BaseQueryDataTableJSON::BaseQueryDataTableJSON(QueryRendererContext& ctx,
                                                const std::string& name,
                                                const JSONLocation& json_loc)
-    : JSONRefObject(ctx, RefType::DATA, name, json_loc.getPathRef()) {}
+    : JSONRefObject(ctx, RefType::kData, name, json_loc.getPathRef()) {}
 
 bool BaseQueryDataTableJSON::updateFromJSONObj(const JSONLocation& json_loc,
                                                const bool force_update) {

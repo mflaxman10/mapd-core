@@ -12,7 +12,7 @@
 
 namespace QueryRenderer {
 
-enum class RefType { DATA = 0, PROJECTION, SCALE };
+enum class RefType { kData = 0, kProjection, kScale };
 class JSONRefObject {
  public:
   virtual ~JSONRefObject() {}

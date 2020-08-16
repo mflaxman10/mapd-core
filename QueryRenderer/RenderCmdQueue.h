@@ -1,5 +1,5 @@
 /*
- * Copyright 2018 OmniSci, Inc.
+ * Copyright 2020 OmniSci, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,8 +14,7 @@
  * limitations under the License.
  */
 
-#ifndef _QUERYRENDERER_RENDERCMDQUEUE_H_
-#define _QUERYRENDERER_RENDERCMDQUEUE_H_
+#pragma once
 
 #include <condition_variable>
 #include <functional>
@@ -34,45 +33,43 @@ class RenderCmdQueue {
   RenderCmdQueue();
   ~RenderCmdQueue();
 
-  void submit(RenderFunc renderFunc, CleanupFunc cleanFunc = nullptr);
+  void submit(RenderFunc render_func, CleanupFunc clean_func = nullptr);
   void stop();
 
  private:
   struct RenderCommand {
-    RenderFunc renderFunc;
-    CleanupFunc cleanFunc;
+    RenderFunc render_func;
+    CleanupFunc clean_func;
     ssize_t id;
     std::exception_ptr err;
 
     RenderCommand() : id(-1) {}
     RenderCommand(RenderFunc rf, CleanupFunc cf, const ssize_t i)
-        : renderFunc(rf), cleanFunc(cf), id(i) {}
+        : render_func(rf), clean_func(cf), id(i) {}
   };
 
-  std::list<RenderCommand> _cmd_queue;
-  std::mutex _start_cmd_mtx;
-  std::condition_variable _start_cmd_condv;
+  std::list<RenderCommand> command_queue_;
+  std::mutex start_command_mutex_;
+  std::condition_variable start_command_condv_;
 
-  ssize_t _curr_cmd_id;
-  RenderCommand _finished_cmd;
-  std::mutex _end_cmd_mtx;
-  std::condition_variable _end_cmd_condv;
+  ssize_t current_command_id_;
+  RenderCommand finished_command_;
+  std::mutex end_command_mutex_;
+  std::condition_variable end_command_condv_;
 
-  std::mutex _stopping_mtx;
-  std::condition_variable _stopping_condv;
+  std::mutex stopping_mutex_;
+  std::condition_variable stopping_condv_;
 
-  bool _alive;
-  bool _stopped;
+  bool alive_;
+  bool stopped_;
 
-  std::thread::id _executor_thread_id;
+  std::thread::id executor_thread_id_;
 
-  void _submitToQueue(RenderFunc renderFunc, CleanupFunc cleanFunc);
-  void _runNextRenderCommand();
-  void _addFinishedCommand(const RenderCommand& cmd);
-  void _start();
-  void _setStopped();
+  void submitToQueue(RenderFunc render_func, CleanupFunc clean_func);
+  void runNextRenderCommand();
+  void addFinishedCommand(const RenderCommand& command);
+  void start();
+  void setStopped();
 };
 
 }  // namespace QueryRenderer
-
-#endif  // _QUERYRENDERER_RENDERCMDQUEUE_H_

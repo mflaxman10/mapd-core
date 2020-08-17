@@ -19,6 +19,7 @@
 #include <thread>
 #include <vector>
 
+#include <regex>
 #include "base_tble.h"
 #include "gtest/gtest.h"
 #include "utils.h"
@@ -1131,6 +1132,107 @@ TEST(ODBCTests, Test14_SQL_prepare_on_select) {
       labels.emplace_back(label);
     }
     ASSERT_TRUE(bt_tble.test_reference_values(index, labels));
+  }
+}
+
+void insert_dbname(std::string& query, const std::string match_str) {
+  std::string dbname = vm["dbname"].as<std::string>();
+
+  static const std::regex matcher(match_str);
+  query = std::regex_replace(query, matcher, dbname);
+}
+
+TEST(ODBCTests, Test15ts) {
+  Driver_connection dr_conn(Driver_connection::default_connection_str);
+  {
+    Local_Handle hstmt(SQL_HANDLE_STMT);
+    std::wstring drop = L"drop table if exists T_DWB_01_NET_DATA_CA;";
+    hstmt.allocate(dr_conn.get_connection());
+    RETCODE rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(drop.c_str()), SQL_NTS);
+    ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+    std::wstring create_sql =
+        L"create table T_DWB_01_NET_DATA_CA "
+        L"(EFFECTIVE_HOUR timestamp, EFFECTIVE_DATE "
+        L"date);";
+
+    rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(create_sql.c_str()), SQL_NTS);
+    ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+  }
+  {
+    Local_Handle hstmt(SQL_HANDLE_STMT);
+    hstmt.allocate(dr_conn.get_connection());
+    std::string sql_command =
+        "select  \"EFFECTIVE_HOUR\" "
+        "from(select \"EFFECTIVE_HOUR\","
+        "\"C1\","
+        "case when \"C1\" is not null then \"C1\" else {ts '1899-12-28 "
+        "00:00:00'} end as"
+        " \"C2\","
+        "case when \"C1\" is null then 0 else 1 end as"
+        " \"C3\" from(select \"EFFECTIVE_HOUR\","
+        "\"EFFECTIVE_HOUR\" as \"C1\" from "
+        "\"DATABASENAME_ZZZ\".\"T_DWB_01_NET_DATA_CA\") as"
+        " \"ITBL\" group by \"EFFECTIVE_HOUR\","
+        " \"C1\") as \"ITBL\" order by \"ITBL\".\"C2\","
+        "\"ITBL\".\"C3\" limit 501";
+    insert_dbname(sql_command, "DATABASENAME_ZZZ");
+    std::wstring xxx(sql_command.begin(), sql_command.end());
+    RETCODE rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(xxx.c_str()), SQL_NTS);
+    ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+  }
+  {
+    Local_Handle hstmt(SQL_HANDLE_STMT);
+
+    hstmt.allocate(dr_conn.get_connection());
+    std::string sql_command =
+        "select \"EFFECTIVE_DATE\" from("
+        "select \"EFFECTIVE_DATE\","
+        "\"C1\","
+        "case when \"C1\" is not null then cast(\"C1\" as TIMESTAMP) else {"
+        "ts '1899-12-28 00:00:00'} end as \"C2\","
+        "case when \"C1\" is null then 0 else 1 end as "
+        "\"C3\" from(select \"EFFECTIVE_DATE\","
+        "\"EFFECTIVE_DATE\" as \"C1\" from "
+        "\"DATABASENAME_ZZZ\".\"T_DWB_01_NET_DATA_CA\") as "
+        "\"ITBL\" group by \"EFFECTIVE_DATE\","
+        "\"C1\") as \"ITBL\" order by \"ITBL\".\"C2\","
+        "\"ITBL\".\"C3\" limit 501";
+    insert_dbname(sql_command, "DATABASENAME_ZZZ");
+    std::wstring xxx(sql_command.begin(), sql_command.end());
+    RETCODE rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(xxx.c_str()), SQL_NTS);
+    ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+  }
+  {
+    Local_Handle hstmt(SQL_HANDLE_STMT);
+    hstmt.allocate(dr_conn.get_connection());
+
+    std::string sql_command =
+        "select \"EFFECTIVE_DATE\","
+        "\"EFFECTIVE_HOUR\" from("
+        "select \"EFFECTIVE_DATE\","
+        "\"EFFECTIVE_HOUR\","
+        "\"C1\","
+        "\"C2\","
+        "case when \"C1\" is not null then cast(\"C1\" as TIMESTAMP) else {"
+        "ts '1899-12-28 00:00:00'} end as \"C3\","
+        "case when \"C1\" is null then 0 else 1 end as \"C4\","
+        "case when \"C2\" is not null then "
+        "\"C2\" else {ts '1899-12-28 00:00:00'} end as \"C5\","
+        "case when \"C2\" is null then 0 else 1 end as \"C6\" from("
+        "select \"EFFECTIVE_DATE\","
+        "\"EFFECTIVE_HOUR\","
+        "\"EFFECTIVE_DATE\" as \"C1\","
+        "\"EFFECTIVE_HOUR\" as \"C2\" from "
+        "\"DATABASENAME_ZZZ\".\"T_DWB_01_NET_DATA_CA\") as "
+        "\"ITBL\" group by \"EFFECTIVE_DATE\","
+        "\"EFFECTIVE_HOUR\","
+        "\"C1\","
+        "\"C2\") as \"ITBL\" order by \"ITBL\".\"C3\","
+        "\"ITBL\".\"C4\", \"ITBL\".\"C5\", \"ITBL\".\"C6\" limit 501";
+    insert_dbname(sql_command, "DATABASENAME_ZZZ");
+    std::wstring xxx(sql_command.begin(), sql_command.end());
+    RETCODE rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(xxx.c_str()), SQL_NTS);
+    ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
   }
 }
 

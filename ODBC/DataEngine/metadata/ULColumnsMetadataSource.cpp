@@ -260,6 +260,7 @@ void ULColumnsMetadataSource::InitializeData(std::string table,
           info.m_dataType = SQL_VARCHAR;
           info.m_bufferLength = info.m_columnSize = MAX_VARCHAR_LEN;
           info.m_decimalDigits = 0;
+          info.m_typeName = "VARCHAR";
           break;
         }
         case TDatumType::SMALLINT: {
@@ -267,6 +268,7 @@ void ULColumnsMetadataSource::InitializeData(std::string table,
           info.m_decimalDigits = 0;
           info.m_bufferLength = 0;
           info.m_columnSize = 5;
+          info.m_typeName = "SMALLINT";
           break;
         }
         case TDatumType::INT: {
@@ -280,6 +282,7 @@ void ULColumnsMetadataSource::InitializeData(std::string table,
           info.m_dataType = SQL_BIGINT;
           info.m_decimalDigits = info.m_bufferLength = 0;
           info.m_columnSize = 20;
+          info.m_typeName = "BIGINT";
           break;
         }
         case TDatumType::FLOAT:
@@ -288,6 +291,7 @@ void ULColumnsMetadataSource::InitializeData(std::string table,
           info.m_decimalDigits = 15;
           info.m_bufferLength = 0;
           info.m_columnSize = 15;
+          info.m_typeName = "FLOAT";
           break;
         }
         case TDatumType::DECIMAL: {
@@ -295,6 +299,7 @@ void ULColumnsMetadataSource::InitializeData(std::string table,
           info.m_decimalDigits = boost::numeric_cast<simba_int16>(typeInfo.scale);
           info.m_bufferLength = typeInfo.precision + 2;
           info.m_columnSize = typeInfo.precision;
+          info.m_typeName = "DECIMAL";
           break;
         }
         case TDatumType::TIME: {
@@ -302,6 +307,7 @@ void ULColumnsMetadataSource::InitializeData(std::string table,
           info.m_decimalDigits = 0;
           info.m_bufferLength = 0;
           info.m_columnSize = 8;
+          info.m_typeName = "TIME";
           break;
         }
         case TDatumType::TIMESTAMP: {
@@ -310,6 +316,7 @@ void ULColumnsMetadataSource::InitializeData(std::string table,
           info.m_bufferLength = 0;
           info.m_columnSize = 19 + typeInfo.precision;
           info.m_decimalDigits = boost::numeric_cast<simba_int16>(typeInfo.precision);
+          info.m_typeName = "TIMESTAMP";
           break;
         }
         case TDatumType::DATE: {
@@ -317,6 +324,7 @@ void ULColumnsMetadataSource::InitializeData(std::string table,
           info.m_decimalDigits = 0;
           info.m_bufferLength = 0;
           info.m_columnSize = 10;
+          info.m_typeName = "DATE";
           break;
         }
         case TDatumType::BOOL: {
@@ -324,18 +332,21 @@ void ULColumnsMetadataSource::InitializeData(std::string table,
           info.m_decimalDigits = 0;
           info.m_bufferLength = 0;
           info.m_columnSize = 1;
+          info.m_typeName = "BIT";
           break;
         }
         case TDatumType::INTERVAL_YEAR_MONTH:
           info.m_dataType = SQL_INTERVAL_YEAR_TO_MONTH;
           info.m_decimalDigits = 0;
           info.m_bufferLength = info.m_columnSize = 0;
+          info.m_typeName = "INTERVAL_YEAR_TO_MONTH";
           break;
         case TDatumType::INTERVAL_DAY_TIME:
           info.m_dataType = SQL_INTERVAL_DAY_TO_SECOND;
           info.m_decimalDigits = 0;
           info.m_bufferLength = 0;
           info.m_columnSize = 0;
+          info.m_typeName = "INTERVAL_DAY_TO_SECOND";
           break;
         case TDatumType::POINT:
         case TDatumType::LINESTRING:

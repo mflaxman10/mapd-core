@@ -40,6 +40,13 @@ echo Done Installer
 copy ..\..\xxx32\OmniSciODBC32.dll
 copy ..\..\xxx64\OmniSciODBC64.dll
 copy ..\..\xxx64\examples\connection_test.exe
+copy ..\..\OmniSciPBIC\OmniSciPBIC.mez
+if EXIST OmniSciPBIC rd/s/q OmniSciPBIC
+mkdir OmniSciPBIC
+copy ..\..\OmniSciPBIC\OmniSciPBIC.mez OmniSciPBIC\.
+copy ..\..\OmniSciPBIC\LICENSE OmniSciPBIC\.
+copy ..\..\OmniSciAlteryx\OmniSciODBC64.lua
+
 echo Copy Simba 3rd party
 copy %SIMBAENGINE_THIRDPARTY_DIR%\openssl\1.1.0\Windows_vs2015\release64md\bin\libcrypto-1_1-x64.dll
 copy %SIMBAENGINE_THIRDPARTY_DIR%\openssl\1.1.0\Windows_vs2015\release64md\bin\libssl-1_1-x64.dll
@@ -58,7 +65,7 @@ copy "%VCToolsRedistDir%"\vcredist_x*.exe
 mkdir ErrorMessages
 xcopy /s ..\..\DataAccessComponents\ErrorMessages ErrorMessages
 del OmniSciInstall_*.zip
-7z a -r OmniSciInstall_%OMNISCI_ODBC_VERSION%.zip -w *.xml *.dll installer.exe vcredist_x64.exe vcredist_x86.exe connection_test.exe
+7z a -r OmniSciInstall_%OMNISCI_ODBC_VERSION%.zip -w *.lua *.xml *.dll installer.exe vcredist_x64.exe vcredist_x86.exe connection_test.exe OmniSciPBIC
 
 del c:\PROGRA~1\OmniSci\ODBC\libs\OmniSciODBC32.dll
 del c:\PROGRA~1\OmniSci\ODBC\libs\OmniSciODBC64.dll

@@ -198,7 +198,6 @@ void ULQueryExecutor::PopulateParameters(IParameterManager* in_parameterManager)
 
   IParameterSource* paramSource;
   TTableDetails table_details;
-  TColumnType col;
 
   // PopulateParameters is called only when the statement is prepared via
   // SQLPrepare().
@@ -428,6 +427,23 @@ void quote_escape(const std::string& source, std::string& target) {
   }
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
+
+bool process_for_power_bi_date_case(std::string& query) {
+  // At the moment we are unable to process two sides of a case that
+  // with different types.  Once we can this function should be removed.
+  static const std::regex else_part("else\\s+?\\{\\s*?ts\\s+?'1899-12-28 00:00:00'\\}");
+  static const std::regex case_catcher(
+      "case when.*is not null then cast.*else.*ts.*\'1899-12-28 00:00:00");
+  std::smatch matches;
+  bool found = std::regex_search(query, matches, case_catcher);
+  if (found) {
+    query = std::regex_replace(query, else_part, " ");
+  }
+  return found;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
 void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
                               IParameterSetIter* in_inputParamSetIter,
                               IParameterSetIter* in_outputParamSetIter,
@@ -550,8 +566,6 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
 
   std::regex dateEx("(\\{ *d *'\\d{4}-\\d{2}-\\d{2}' *\\})");
   std::regex timeEx("(\\{ *t *'\\d{2}:\\d{2}:\\d{2}' *\\})");
-  std::regex timestampEx(
-      "(\\{ *ts *'\\d{4}-\\d{2}-\\d{2} +\\d{2}:\\d{2}:\\d{2}.?\\d{0,}' *\\})");
   std::regex convertEx("(\\{ *fn +CONVERT *\\( *(.+?) *\\, *\\w{1,} *\\) *\\})");
   std::regex extractEx(
       "(\\{ *fn "
@@ -566,16 +580,14 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   std::regex currentTimeEx("(\\{ *fn +CURRENT_TIME\\(\\d{1,}\\))");
 
   std::regex convertPrefixEx("(\\{ *fn +CONVERT *\\( *)");
-  std::regex bracketEx("(\\{|\\})");
   std::regex doubleQuoteEx("(\")");
   std::regex endLineEx("($)");
   std::regex endSemiColonEx("(;$)");
-  std::regex defaultEx("(\\{ *fn +)");
   std::regex limitEx("( +LIMIT +\\d{1,}$)", std::regex::icase);
   std::regex countEx("(SUM *\\(\\{ *fn +CONVERT\\( *1 *, *SQL_BIGINT *\\)\\ *\\}\\))");
   std::regex globalEx("(CREATE +LOCAL +TEMPORARY +TABLE)", std::regex::icase);
   std::regex commitEx("(ON COMMIT PRESERVE ROWS)", std::regex::icase);
-  std::regex whiteEx("(\\s)");
+  std::regex whiteEx("(\\s)+");
   size_t loc;
 
   ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "Execute");
@@ -623,8 +635,11 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   if (m_query.length() == 0)
     return;
 
-  DEBUG_LOG(
-      m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "Execute query:", m_query.c_str());
+  DEBUG_LOG(m_log,
+            "OmniSci::ODBCDriver",
+            "ULQueryExecutor",
+            "Execute One query:",
+            m_query.c_str());
 
   /*
   char queryString[1000], q1[1000], *q = &q1[0];
@@ -959,14 +974,17 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   // Replace white spaces in the query with spaces.
   query = std::regex_replace(query, whiteEx, " ");
 
-  // Remove any double quotes from the query.
-  query = regex_replace(query, doubleQuoteEx, "");
-
   DEBUG_LOG(m_log,
             "OmniSci::ODBCDriver",
             "ULQueryExecutor",
             "Execute initial query: ",
             query.c_str());
+  process_for_power_bi_date_case(query);
+  // Remove any double quotes from the query.
+  query = regex_replace(query, doubleQuoteEx, "");
+
+  DEBUG_LOG(
+      m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "Execute query: ", query.c_str());
 
   for (int k = 0; k < m_paramCount; k++) {
     if (std::regex_search(query, m, qEx1)) {
@@ -1091,8 +1109,6 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
     query = regex_replace(query, datePrefixEx, "'");
   if (regex_search(query, timeEx))
     query = regex_replace(query, timePrefixEx, "'");
-  if (regex_search(query, timestampEx))
-    query = regex_replace(query, timestampPrefixEx, "'");
 
   query = std::regex_replace(query, countEx, "count(*)");
 
@@ -1138,22 +1154,6 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
     query = std::regex_replace(
         query, dayNameEx, trunc, std::regex_constants::format_first_only);
   }
-
-  // If no matches so far, and there is a "{ fn " in the query, punt.
-  // Take out the "{ fn " and hope for the best.  This all you need to
-  // do for many function scalars.
-  query = std::regex_replace(query, defaultEx, "");
-  /*
-  // CREATE LOCAL TEMPORARY TABLE gets replaced with CREATE TEMPORARY TABLE.
-  if (regex_search(query, globalEx))
-  {
-  query = regex_replace(query, globalEx, "CREATE TEMPORARY TABLE ");
-  query = regex_replace(query, commitEx, " ");
-  query += ";";
-  }
-  */
-  //  Finally, remove all curly brackets from the query.
-  query = regex_replace(query, bracketEx, "");
 
   // The "max rows" configuration attribute also gets added as a LIMIT contraint for
   // SELECT queries.
@@ -1245,9 +1245,13 @@ void ULQueryExecutor::set_select_meta_data(TRowSet& row_set) {
     } else {
       conn_->m_client->sql_validate(trow_descriptor, m_query);
     }
-  } catch (Simba::Support::ErrorException& ex) {
-    simba_wstring param = L"Error for query [" + schema_modified_query + L"]";
-    EXTRA_EXCEPTION_DETAILS(DIAG_GENERAL_ERROR, L"OMTableMetaData", ex, param);
+  } catch (Simba::Support::ErrorException&) {
+    // This is called for the SQLPrepare and the qeury
+    // hasn't gone through all of the ODBC side check and may fail
+    // when it shouldn't
+    std::string param =
+        "Warning couldn't get meta data for query [" + schema_modified_query + "]";
+    m_log->LogWarning("OmniSci::ODBCDriver", "set_select_meta_data", "", param.c_str());
   }
   row_set.__set_row_desc(trow_descriptor);
 }

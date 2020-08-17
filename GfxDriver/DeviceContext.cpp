@@ -4,7 +4,7 @@
 
 namespace gfx {
 
-thread_local DeviceContext* g_current_device_context;
+thread_local DeviceContext* g_current_device_context = nullptr;
 std::mutex DeviceContext::device_context_mutex_;
 
 DeviceContext::ContextGuard::ContextGuard(const DeviceContext* device_context,
@@ -57,6 +57,12 @@ CommandExecutor& DeviceContext::getCommandExecutor() const {
 DeviceContext* DeviceContext::getCurrentThreadDevice() {
   std::lock_guard<std::mutex> thread_lock(device_context_mutex_);
   return g_current_device_context;
+}
+
+void DeviceContext::destructBase() {
+  command_list_ = nullptr;
+  command_executor_ = nullptr;
+  makeInactive();
 }
 
 void DeviceContext::makeActiveOnCurrentThread() {

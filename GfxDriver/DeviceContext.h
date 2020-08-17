@@ -82,6 +82,7 @@ class DeviceContext : boost::noncopyable {
   CommandExecutorUqPtr command_executor_;
   CommandListUqPtr command_list_;
 
+  void destructBase();
   void makeActiveOnCurrentThread();
 
   virtual void makeActiveOnCurrentThreadImpl() = 0;

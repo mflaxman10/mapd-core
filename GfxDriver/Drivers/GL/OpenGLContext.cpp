@@ -36,8 +36,7 @@ OpenGLContext::OpenGLContext(const BaseDriver& driver)
     : DeviceContext(driver), bind_state_{}, current_material_{nullptr} {}
 
 OpenGLContext::~OpenGLContext() {
-  command_list_ = nullptr;
-  command_executor_ = nullptr;
+  destructBase();
 }
 
 ResourceManager& OpenGLContext::getResourceManager() const {

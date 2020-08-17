@@ -14,8 +14,7 @@ VulkanDeviceContext::VulkanDeviceContext(const BaseDriver& driver,
     : DeviceContext(driver), gpu_id_(gpu_id), physical_device_(physical_device) {}
 
 VulkanDeviceContext::~VulkanDeviceContext() {
-  command_list_ = nullptr;
-  command_executor_ = nullptr;
+  destructBase();
   destroyDevice();
 }
 

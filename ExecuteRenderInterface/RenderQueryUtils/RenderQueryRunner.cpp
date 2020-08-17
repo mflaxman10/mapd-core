@@ -315,7 +315,7 @@ SQLSelectedTableContainer RenderQueryRunner::getReferencedTablesPostQueryRun(
         continue;
       }
 
-      table_builder.push_back(*tablemeta);
+      table_builder.push_back(cat, *tablemeta);
     }
 
     if (!poly_td) {
@@ -327,12 +327,12 @@ SQLSelectedTableContainer RenderQueryRunner::getReferencedTablesPostQueryRun(
     // legacy poly cache rendering
     //
     // TODO(croot): remove this requirement if/when legacy poly cache is removed.
-    table_builder.push_front(*poly_td);
+    table_builder.push_front(cat, *poly_td);
   } else {
     for (const auto& table_name : render_info_.table_names) {
       const auto tablemeta = cat.getMetadataForTable(table_name);
       CHECK(tablemeta) << "Cant get metadata for table \"" << table_name << "\"";
-      table_builder.push_back(*tablemeta);
+      table_builder.push_back(cat, *tablemeta);
     }
   }
 

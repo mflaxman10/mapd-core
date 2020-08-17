@@ -76,7 +76,7 @@ using SelectedTableContainer = ::boost::multi_index_container<
                 member<SelectedTableInfo, TableId, &SelectedTableInfo::table_id>>>>;
 
 struct PhysicalTableInfo : public SelectedTableInfo {
-  PhysicalTableInfo(const TableDescriptor& td);
+  PhysicalTableInfo(const TableDescriptor& td, const Catalog_Namespace::Catalog& cat);
   explicit PhysicalTableInfo(TableId table_id,
                              const std::string& table_name,
                              const int64_t num_rows);

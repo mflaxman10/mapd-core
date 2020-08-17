@@ -1,9 +1,30 @@
 #include "QueryRenderer/Interface/SqlSelectedTableInfo.h"
 
+#include <numeric>
+
 #include "Analyzer/Analyzer.h"
 #include "Catalog/Catalog.h"
 
 namespace QueryRenderer {
+
+namespace {
+
+int64_t get_total_num_rows_for_table(const Catalog_Namespace::Catalog& cat,
+                                     const TableDescriptor& td) {
+  const auto physical_tds = cat.getPhysicalTablesDescriptors(&td);
+  return std::accumulate(
+      physical_tds.begin(),
+      physical_tds.end(),
+      0ll,
+      [](int64_t curr_val, auto const* physical_td) {
+        if (physical_td && physical_td->fragmenter) {
+          return curr_val + static_cast<int64_t>(physical_td->fragmenter->getNumRows());
+        }
+        return curr_val;
+      });
+}
+
+}  // namespace
 
 bool SelectedTableInfo::operator==(const SelectedTableInfo& other) const {
   return table_id == other.table_id && table_name == other.table_name;
@@ -13,9 +34,10 @@ bool SelectedTableInfo::operator==(const TableDescriptor& other_td) const {
   return table_id == other_td.tableId && table_name == other_td.tableName;
 }
 
-PhysicalTableInfo::PhysicalTableInfo(const TableDescriptor& td)
+PhysicalTableInfo::PhysicalTableInfo(const TableDescriptor& td,
+                                     const Catalog_Namespace::Catalog& cat)
     : SelectedTableInfo(td.tableId, td.tableName)
-    , num_rows(td.fragmenter ? td.fragmenter->getNumRows() : 0) {}
+    , num_rows(get_total_num_rows_for_table(cat, td)) {}
 
 PhysicalTableInfo::PhysicalTableInfo(TableId table_id,
                                      const std::string& table_name,

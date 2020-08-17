@@ -45,23 +45,25 @@ static void handle_multi_index_push_front(T& container,
 }
 }  // namespace
 
-void SQLSelectedTablesBuilder::push_back(const TableDescriptor& td) {
+void SQLSelectedTablesBuilder::push_back(const Catalog_Namespace::Catalog& cat,
+                                         const TableDescriptor& td) {
   if (td.isView) {
     auto [view_tables, view_cols] = resolveView(td);
     referenced_tables.views.emplace_back(
         td, std::move(view_tables), std::move(view_cols));
   } else {
-    referenced_tables.phys_tables.emplace_back(td);
+    referenced_tables.phys_tables.emplace_back(td, cat);
   }
 }
 
-void SQLSelectedTablesBuilder::push_front(const TableDescriptor& td) {
+void SQLSelectedTablesBuilder::push_front(const Catalog_Namespace::Catalog& cat,
+                                          const TableDescriptor& td) {
   if (td.isView) {
     auto [view_tables, view_cols] = resolveView(td);
     handle_multi_index_push_front(
         referenced_tables.views, td, std::move(view_tables), std::move(view_cols));
   } else {
-    handle_multi_index_push_front(referenced_tables.phys_tables, td);
+    handle_multi_index_push_front(referenced_tables.phys_tables, td, cat);
   }
 }
 

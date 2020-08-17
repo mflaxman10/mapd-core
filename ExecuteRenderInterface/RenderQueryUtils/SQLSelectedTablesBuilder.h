@@ -54,10 +54,10 @@ struct SQLSelectedTablesBuilder {
   SQLSelectedTablesBuilder& operator=(const SQLSelectedTablesBuilder&) = delete;
 
   // pushes a new selected-from table onto the back of the list
-  void push_back(const TableDescriptor& td);
+  void push_back(const Catalog_Namespace::Catalog& cat, const TableDescriptor& td);
 
   // pushes a new selected-from table onto the front of the list
-  void push_front(const TableDescriptor& td);
+  void push_front(const Catalog_Namespace::Catalog& cat, const TableDescriptor& td);
 
  private:
   /**

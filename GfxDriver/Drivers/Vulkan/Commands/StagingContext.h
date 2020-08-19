@@ -18,7 +18,8 @@ class StagingContext : boost::noncopyable {
   StagingContext() = delete;
   ~StagingContext();
 
-  void getPixelsFromTexture2d(const VulkanTexture2d& texture,
+  // src_texture's VkImage must be in COLOR_ATTACHMENT_OPTIMAL layout
+  void getPixelsFromTexture2d(const VulkanTexture2d& src_texture,
                               std::byte* pixels,
                               bool invert_y);
 
@@ -29,6 +30,11 @@ class StagingContext : boost::noncopyable {
   // dest_buffer must be device local
   // pass nullptr for dest_buffer to skip copy
   void releaseStagingBuffer(Buffer* dest_buffer);
+
+  // Release the staging buffer, automatically copying the data to dest_texture
+  // dest_texture must be device local
+  // pass nullptr for dest_texture to skip copy
+  void releaseStagingBuffer(Texture2d* dest_texture);
 
  private:
   VulkanDeviceContext& device_context_;

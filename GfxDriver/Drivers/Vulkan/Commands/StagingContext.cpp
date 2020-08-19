@@ -93,7 +93,7 @@ void StagingContext::getPixelsFromTexture2d(const VulkanTexture2d& texture,
   });
 
   // Create the image
-  // TODO(scb): persistent image tied to rendertarget sizing
+  // TODO(scb): Lazily allocated and sized persistent image
   auto result = vkCreateImage(vk_device, &image_info, nullptr, &dest_image);
   CHECK_VKRESULT(result, "Creating dest image");
 
@@ -117,6 +117,21 @@ void StagingContext::getPixelsFromTexture2d(const VulkanTexture2d& texture,
 
   auto* cmd_buffer = beginCommandRecording();
   auto vk_commands = cmd_buffer->getHandle();
+
+  // Transition source image to transfer src layout. This assumes source image is
+  // in COLOR_ATTACHMENT_OPTIMAL layout
+  // TODO(scb): Use EndRenderPass finalLayout implicit layout transition to ensure
+  // this happens automatically, then make this barrier optional
+  insertImageMemoryBarrier(
+      vk_commands,
+      texture.getImage(),
+      VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+      VK_ACCESS_TRANSFER_READ_BIT,
+      VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+      VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+      VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+      VK_PIPELINE_STAGE_TRANSFER_BIT,
+      VkImageSubresourceRange{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1});
 
   // Transition destination image to transfer destination layout
   insertImageMemoryBarrier(
@@ -238,6 +253,78 @@ void StagingContext::releaseStagingBuffer(Buffer* dest_buffer) {
                           " bytes to device buffer, target buffer is only " +
                           std::to_string(dest_buffer->getNumBytes()) + " bytes");
     copyBuffer(src_vk_buffer, dest_vk_buffer, src_size);
+  }
+}
+
+void StagingContext::releaseStagingBuffer(Texture2d* dest_texture) {
+  ScopeGuard destroy_staging_buffer = [&] {
+    device_context_.getResourceManager().destroyBaseBuffer(std::move(staging_buffer_));
+  };
+
+  if (dest_texture != nullptr) {
+    auto* vk_dest_texture = static_cast<VulkanTexture2d*>(dest_texture);
+
+    // Ensure image and buffer sizes match
+    auto src_size = staging_buffer_->getNumBytes();
+    size_t dest_size = dest_texture->getWidth() * dest_texture->getHeight() *
+                       pixelFormatDataSize(dest_texture->getPixelFormat());
+    // Ensure target buffer is large enough
+    RUNTIME_EX_ASSERT(dest_size >= src_size,
+                      "Unable to copy staging buffer of " + std::to_string(src_size) +
+                          " bytes to device buffer, target buffer is only " +
+                          std::to_string(dest_size) + " bytes");
+
+    VkImage dest_vk_image = vk_dest_texture->getImage();
+    auto* cmd_buffer = beginCommandRecording();
+
+    VkImageSubresourceRange subresource_range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+    // transition to TRANSFER_DST_OPTIMAL
+    insertImageMemoryBarrier(cmd_buffer->getHandle(),
+                             dest_vk_image,
+                             0,
+                             VK_ACCESS_TRANSFER_WRITE_BIT,
+                             VK_IMAGE_LAYOUT_UNDEFINED,
+                             VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                             VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                             VK_PIPELINE_STAGE_TRANSFER_BIT,
+                             subresource_range);
+
+    VkBufferImageCopy copy_region = {};
+
+    copy_region.bufferOffset = 0;
+    copy_region.bufferRowLength = 0;
+    copy_region.bufferImageHeight = 0;
+
+    copy_region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    copy_region.imageSubresource.mipLevel = 0;
+    copy_region.imageSubresource.baseArrayLayer = 0;
+    copy_region.imageSubresource.layerCount = 1;
+
+    copy_region.imageOffset = {0, 0, 0};
+    copy_region.imageExtent = {dest_texture->getWidth(), dest_texture->getHeight(), 1};
+
+    auto src_vk_buffer = reinterpret_cast<VkBuffer>(staging_buffer_->getResourceHandle());
+    vkCmdCopyBufferToImage(cmd_buffer->getHandle(),
+                           src_vk_buffer,
+                           dest_vk_image,
+                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                           1,
+                           &copy_region);
+
+    // Transition to SHADER_READ_ONLY layout as our only use for uploading images is
+    // to use them in shaders
+    insertImageMemoryBarrier(cmd_buffer->getHandle(),
+                             dest_vk_image,
+                             VK_ACCESS_TRANSFER_WRITE_BIT,
+                             VK_ACCESS_SHADER_READ_BIT,
+                             VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                             VK_PIPELINE_STAGE_TRANSFER_BIT,
+                             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                             subresource_range);
+
+    submitCommandSequence(cmd_buffer, 1000);
   }
 }
 

@@ -1,9 +1,13 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
 
+#include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanHostVisibleBufferWrapper.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
+#include "Shared/scope.h"
 
 namespace gfx {
 
@@ -39,9 +43,8 @@ VulkanTexture2d::~VulkanTexture2d() {
 void VulkanTexture2d::initResource(const void* pixel_data) {
   RUNTIME_EX_ASSERT(num_samples_ > 0,
                     "Invalid number of samples " + std::to_string(num_samples_));
-
-  const VulkanDeviceContext& vk_device =
-      static_cast<const VulkanDeviceContext&>(getDeviceContext());
+  VulkanDeviceContext& vk_device =
+      *static_cast<VulkanDeviceContext*>(const_cast<DeviceContext*>(&getDeviceContext()));
 
   //
   // create image
@@ -150,6 +153,26 @@ void VulkanTexture2d::initResource(const void* pixel_data) {
 
     result = vkCreateSampler(vk_device.getHandle(), &sampler_info, nullptr, &vk_sampler_);
     CHECK_VKRESULT(result, "creating sampler");
+  }
+
+  if (pixel_data) {
+    uint64_t num_bytes = width_ * height_ * pixelFormatDataSize(pixel_format_);
+    auto& staging = vk_device.getStagingContext();
+    auto* staging_buffer =
+        static_cast<VulkanBaseBuffer*>(staging.acquireStagingBuffer(num_bytes));
+    CHECK(staging_buffer);
+    void* buffer_data = nullptr;
+    VulkanHostVisibleBufferWrapper::mapImpl(*staging_buffer, &buffer_data);
+
+    CHECK(buffer_data);
+
+    ScopeGuard release_staging = [&] {
+      vk_device.getStagingContext().releaseStagingBuffer(this);
+    };
+
+    // copy data
+    void* buffer_sub_data = (void*)((unsigned char*)buffer_data);
+    memcpy(buffer_sub_data, pixel_data, num_bytes);
   }
 
   setUsable();

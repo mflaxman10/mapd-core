@@ -123,19 +123,26 @@ void SamlServer::login(std::string& username, const std::string& saml_response_b
 
 static std::vector<std::string> getGroups(const saml2::Assertion* assertion) {
   std::vector<std::string> groups;
-  XMLCh* attribute_name = XMLString::transcode("Groups");
+  std::unique_ptr<XMLCh, std::function<void(XMLCh*)>> attribute_name(
+      XMLString::transcode("Groups"), [](XMLCh* ptr) { XMLString::release(&ptr); });
   for (const AttributeStatement* attr_stmt : assertion->getAttributeStatements()) {
     for (const Attribute* attribute : attr_stmt->getAttributes()) {
-      if (XMLString::equals(attribute->getName(), attribute_name)) {
+      // some saml xml responses uses a lower case Groups label.
+      if (0 == XMLString::compareIString(attribute->getName(), attribute_name.get())) {
         for (const XMLObject* attribute_value : attribute->getAttributeValues()) {
-          char* group = XMLString::transcode(attribute_value->getTextContent());
-          groups.push_back(group);  // NOLINT
-          XMLString::release(&group);
+          std::unique_ptr<char, std::function<void(char*)>> raw_value(
+              XMLString::transcode(attribute_value->getTextContent()),
+              [](char* ptr) { XMLString::release(&ptr); });
+          std::vector<std::string> tmp_groups;
+          // Most saml xml  has separate attributes for each group.  Some however
+          // use a single field with a comma separated list.
+          const std::string raw = raw_value.get();
+          boost::split(tmp_groups, raw, boost::is_any_of(","));
+          groups.insert(groups.end(), tmp_groups.begin(), tmp_groups.end());
         }
       }
     }
   }
-  XMLString::release(&attribute_name);
   return groups;
 }
 
@@ -143,6 +150,7 @@ bool SamlServer::authenticate_user(std::string& user_name,
                                    const std::string& saml_response_base64,
                                    std::vector<std::string>& saml_roles) {
   // parse assertion from string
+
   std::string response_str = shared::decode_base64(saml_response_base64);
   std::stringstream ss(response_str);
 

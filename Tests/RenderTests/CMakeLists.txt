@@ -42,21 +42,26 @@ set_tests_properties(${RENDER_SANITY_TESTS} PROPERTIES LABELS "render_sanity")
 
 add_custom_target(render_sanity_tests_build_only DEPENDS ${RENDER_SANITY_TESTS})
 
+set(TEST_COMMAND GTEST_COLOR=1 ${CMAKE_CTEST_COMMAND} --verbose)
+
 add_custom_target(render_sanity_tests
-    COMMAND env ${CMAKE_CTEST_COMMAND} --verbose --label-regex render_sanity
-    DEPENDS ${RENDER_SANITY_TESTS})
+    COMMAND env ${TEST_COMMAND} --label-regex render_sanity
+    DEPENDS ${RENDER_SANITY_TESTS}
+    USES_TERMINAL)
 
 if (ENABLE_TESTS)
   add_dependencies(sanity_tests render_sanity_tests)
 endif()
 
 add_custom_target(shader_compiler_tests
-    COMMAND ${CMAKE_CTEST_COMMAND} --verbose --tests-regex "\"(ShaderCompilerTest)\""
-    DEPENDS ShaderCompilerTest)
+    COMMAND ${TEST_COMMAND} --tests-regex "\"(ShaderCompilerTest)\""
+    DEPENDS ShaderCompilerTest
+    USES_TERMINAL)
 
 add_custom_target(gfx_driver_tests
-    COMMAND ${CMAKE_CTEST_COMMAND} --verbose --tests-regex "\"(GfxDriverTest)\""
-    DEPENDS GfxDriverTest)
+    COMMAND ${TEST_COMMAND} --tests-regex "\"(GfxDriverTest)\""
+    DEPENDS GfxDriverTest
+    USES_TERMINAL)
 
 # Symlink to build/QueryEngine to enable locating runtime files for native codegen and cuda (.bc and .fatbin)
 add_custom_target(symlink_query_engine_target
@@ -65,5 +70,6 @@ add_custom_target(symlink_query_engine_target
 add_dependencies(QueryRendererTest symlink_query_engine_target)
 
 add_custom_target(query_renderer_tests
-    COMMAND ${CMAKE_CTEST_COMMAND} --verbose, --tests-regex "\"(QueryRendererTest)\""
-    DEPENDS QueryRendererTest symlink_query_engine_target)
+    COMMAND ${TEST_COMMAND} --tests-regex "\"(QueryRendererTest)\""
+    DEPENDS QueryRendererTest
+    USES_TERMINAL)

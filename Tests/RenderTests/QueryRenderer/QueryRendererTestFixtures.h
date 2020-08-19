@@ -10,16 +10,15 @@ using namespace QueryRenderer;
 
 namespace QueryRendererTests {
 
-template <typename GTEST_BASE, typename DRIVER_TYPE>
+template <typename GTEST_BASE, typename DRIVER_TYPE, typename SHADER_LIBRARY>
 class QueryRendererTestBase : public GTEST_BASE {
  protected:
   void SetUp() override {
     cuda_mgr_ = std::make_unique<CudaMgr_Namespace::CudaMgr>(1);
     ASSERT_NE(nullptr, cuda_mgr_) << "Failed to create CudaMgr";
 
-    gfx_context_ = GfxDriverTests::GfxContextFactory<
-        DRIVER_TYPE,
-        GfxDriverTests::QueryRendererShaderLibrary>::create();
+    gfx_context_ =
+        GfxDriverTests::GfxContextFactory<DRIVER_TYPE, SHADER_LIBRARY>::create();
     ASSERT_NE(nullptr, gfx_context_) << "Failed to create GfxContext";
 
     global_ctx_ = std::make_unique<GlobalRenderContext>(

@@ -18,7 +18,12 @@
 // When a validation layer reports an actual error, return true from the layer callback to
 // indicate that the Vulkan call being validated should abort. Calls that return a
 // VkResult will return VK_ERROR_VALIDATION_FAILED_EXT.
-#define FAIL_ON_VALIDATION_ERROR 0
+#define FAIL_ON_VALIDATION_ERROR 1
+
+// Any validation message will be treated as an error for both logging and abort
+// purposes (even INFO messages). This ensures all validation messages are seen
+// in stderr output (usually the terminal), and not just logged
+#define TREAT_VALIDATION_MESSAGES_AS_ERRORS 1
 
 // When using X, the nvidia driver will only expose a single GPU in multi-GPU
 // systems. This is their sledgehammer approach to restricting swapchain creation,
@@ -344,7 +349,7 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallbackFn(VkDebugReportFlagsEXT flag
                                                       const char* msg,
                                                       void* userData) {
   std::ostringstream logmsg;
-  VkBool32 rtn = VK_FALSE;  // default is don't abort
+  VkBool32 rtn = TREAT_VALIDATION_MESSAGES_AS_ERRORS ? VK_TRUE : VK_FALSE;
   if (flags & VK_DEBUG_REPORT_ERROR_BIT_EXT) {
     logmsg << "ERROR: ";
     if (FAIL_ON_VALIDATION_ERROR) {

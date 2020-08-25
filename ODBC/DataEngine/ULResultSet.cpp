@@ -26,15 +26,12 @@
 #include <iomanip>
 #include <iostream>
 #include <string>
-#else
-#include "boost/date_time/posix_time/posix_time.hpp"
 #endif
 #include <boost/numeric/conversion/cast.hpp>
 #include "utilities/utilities.h"
 
 using namespace Simba::UltraLight;
 using namespace Simba::DSI;
-std::pair<time_t, long> adjust_time(time_t t, int precision);
 
 // Public
 // ==========================================================================================
@@ -87,10 +84,6 @@ bool ULResultSet::RetrieveData(simba_uint16 in_column,
                                simba_signed_native in_offset,
                                simba_signed_native in_maxSize) {
   DEBUG_ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULResultSet", "RetrieveData");
-
-#ifdef _WIN32
-  boost::posix_time::ptime pt;
-#endif
 
   // SqlData is a container class for the internal types that map to the SQL types. The
   // type that is contained is determined by the SQL type that was indicated for each
@@ -152,49 +145,18 @@ bool ULResultSet::RetrieveData(simba_uint16 in_column,
           wstr, in_data, in_offset, in_maxSize);
     }
     case TDatumType::TIME: {
-      SQL_TIME_STRUCT sts;
-      std::tm tm_struct;
-      time_t t = datumVal.int_val;
-#ifdef _WIN32
-      pt = boost::posix_time::from_time_t(t);
-      tm_struct = boost::posix_time::to_tm(pt);
-#else
-      gmtime_r(&t, &tm_struct);
-#endif
-      temporal_conversion(tm_struct, sts);
+      SQL_TIME_STRUCT sts = to_SQL_TIME_STRUCT(datumVal.int_val);
       memcpy(in_data->GetBuffer(), &sts, sizeof(SQL_TIME_STRUCT));
       return false;
     }
     case TDatumType::TIMESTAMP: {
-      SQL_TIMESTAMP_STRUCT stmp;
-      std::tm tm_struct;
-      time_t t = datumVal.int_val;
-
-      int p = m_mapd_rows.row_desc[in_column].col_type.precision;
-      std::pair<time_t, long> adjusted = adjust_time(t, p);
-
-#ifdef _WIN32
-      pt = boost::posix_time::from_time_t(adjusted.first);
-      tm_struct = boost::posix_time::to_tm(pt);
-#else
-      gmtime_r(&adjusted.first, &tm_struct);
-#endif
-      temporal_conversion(tm_struct, stmp);
-      stmp.fraction = adjusted.second;
+      SQL_TIMESTAMP_STRUCT stmp = to_SQL_TIMESTAMP_STRUCT(
+          datumVal.int_val, m_mapd_rows.row_desc[in_column].col_type.precision);
       memcpy(in_data->GetBuffer(), &stmp, sizeof(SQL_TIMESTAMP_STRUCT));
       return false;
     }
     case TDatumType::DATE: {
-      SQL_DATE_STRUCT dts;
-      std::tm tm_struct;
-      time_t t = datumVal.int_val;
-#ifdef _WIN32
-      pt = boost::posix_time::from_time_t(t);
-      tm_struct = boost::posix_time::to_tm(pt);
-#else
-      gmtime_r(&t, &tm_struct);
-#endif
-      temporal_conversion(tm_struct, dts);
+      SQL_DATE_STRUCT dts = to_SQL_DATE_STRUCT(datumVal.int_val);
       memcpy(in_data->GetBuffer(), &dts, sizeof(SQL_DATE_STRUCT));
       return false;
     }
@@ -210,42 +172,6 @@ bool ULResultSet::RetrieveData(simba_uint16 in_column,
   }
 }
 
-std::pair<time_t, long> adjust_time(time_t t, int precision) {
-  unsigned int scale = 0;
-  unsigned int rescale = 0;
-  switch (precision) {
-    case 0:
-      return std::pair<time_t, long>(t, 0);
-    case 3:
-      scale = 1000;
-      rescale = 1000000;
-      break;
-    case 6:
-      scale = 1000000;
-      rescale = 1000;
-      break;
-    case 9:
-      scale = 1000000000;
-      rescale = 1;
-      break;
-    default:
-      throw std::invalid_argument("precision");
-  }
-#ifdef WIN32
-  long fraction = abs(t) % scale;
-#else
-  long fraction = labs(t) % scale;
-#endif
-  if (t < 0)
-    fraction = -fraction;
-  // standardise fraction
-  fraction = (fraction + scale) % scale;
-  // rescale to precision unit
-  fraction *= rescale;
-  t /= scale;
-  t -= (t <= 0 && fraction != 0) ? 1 : 0;
-  return std::pair<time_t, long>(t, fraction);
-}
 // Protected
 // =======================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////

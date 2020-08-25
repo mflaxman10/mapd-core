@@ -6,9 +6,9 @@
 #include <time.h>
 #include "UltraLight.h"
 
-void temporal_conversion(const struct tm& source, SQL_TIMESTAMP_STRUCT& target);
-void temporal_conversion(const struct tm& source, SQL_TIME_STRUCT& target);
-void temporal_conversion(const struct tm& source, SQL_DATE_STRUCT& target);
+SQL_TIMESTAMP_STRUCT to_SQL_TIMESTAMP_STRUCT(int64_t timestamp, int precision);
+SQL_TIME_STRUCT to_SQL_TIME_STRUCT(int64_t unixtime);
+SQL_DATE_STRUCT to_SQL_DATE_STRUCT(int64_t unixtime);
 
 struct SQLTypeDefinition {
   SQLTypeDefinition(simba_int16 dT, simba_wstring lN, simba_uint32 cB);

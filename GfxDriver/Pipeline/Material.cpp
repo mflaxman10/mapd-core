@@ -79,7 +79,9 @@ void Material::createLocalUniformBuffers() {
       local_uniform_buffers_[binding] =
           rsrc_mgr.createBuffer(BufferType::kUniformBuffer,
                                 buffer_resource_tracking_string,
-                                required_buffer_size);
+                                required_buffer_size,
+                                BufferAccessType::kHostVisible,
+                                BufferAccessFreq::kDynamic);
     }
   }
 }

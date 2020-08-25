@@ -221,8 +221,10 @@ TEST_F(RenderTest, DrawOneTriangle) {
   ASSERT_NE(framebuffer, nullptr);
 
   // vertex buffer, layout, and attr map
-  auto vertex_buffer_wrapper = resource_mgr.createBuffer(
-      BufferType::kVertexBuffer, "Test", BufferAccessType::kDeviceLocal);
+  auto vertex_buffer_wrapper = resource_mgr.createBuffer(BufferType::kVertexBuffer,
+                                                         "Test",
+                                                         BufferAccessType::kDeviceLocal,
+                                                         BufferAccessFreq::kDynamic);
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();

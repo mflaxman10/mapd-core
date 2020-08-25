@@ -2,6 +2,7 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Resources/Buffer.h"
+#include "GfxDriver/Resources/HostVisibleBufferWrapper.h"
 #include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
 #include "GfxDriver/Resources/Pipeline.h"
@@ -176,16 +177,38 @@ resource_ptr<BufferWrapper> ResourceManager::createIndirectDrawIndexBuffer(
   return buffer_wrapper;
 }
 
+resource_ptr<HostVisibleBufferWrapper> ResourceManager::createHostVisibleBuffer(
+    BufferType buffer_type,
+    std::string_view resource_tracking_string,
+    uint64_t num_bytes) {
+  return convertToHostVisibleBufferImpl(createBuffer(buffer_type,
+                                                     resource_tracking_string,
+                                                     num_bytes,
+                                                     BufferAccessType::kHostVisible,
+                                                     BufferAccessFreq::kDynamic));
+}
+
+resource_ptr<HostVisibleBufferWrapper> ResourceManager::convertToHostVisibleBuffer(
+    resource_ptr<BufferWrapper>&& source_buffer) {
+  // NOTE: it would probably make more sense to throw an error if the source_buffer is not
+  // tagged as a kHostVisible buffer, but what if the caller wants to retain ownership of
+  // the source_buffer after the throw as part of error resolution? How would we pass the
+  // source_buffer rval back to the caller? One hacky way is to create a new exception
+  // type that takes ownership of the source_buffer which can then be repossessed in a
+  // catch.
+  CHECK_EQ(source_buffer->getAccessType(), BufferAccessType::kHostVisible);
+  return convertToHostVisibleBufferImpl(std::move(source_buffer));
+}
+
 resource_ptr<BufferWrapper> ResourceManager::createPixelBuffer(
     std::string_view resource_tracking_string,
     uint32_t width,
     uint32_t height,
-    PixelFormat pixel_format,
-    BufferAccessFreq access_freq) {
+    PixelFormat pixel_format) {
   auto buffer = createBaseBuffer(resource_tracking_string,
                                  BufferType::kPixelBuffer,
                                  BufferAccessType::kHostVisible,
-                                 access_freq);
+                                 BufferAccessFreq::kDynamic);
   auto buffer_wrapper = make_resource_ptr<BufferWrapper, GL::GLPixelBuffer2d>(
       std::move(buffer), width, height, pixel_format, nullptr);
   CHECK(buffer_wrapper);
@@ -197,12 +220,11 @@ resource_ptr<BufferWrapper> ResourceManager::createPixelBuffer(
     uint32_t width,
     uint32_t height,
     PixelFormat pixel_format,
-    void* pixel_data,
-    BufferAccessFreq access_freq) {
+    void* pixel_data) {
   auto buffer = createBaseBuffer(resource_tracking_string,
                                  BufferType::kPixelBuffer,
                                  BufferAccessType::kHostVisible,
-                                 access_freq);
+                                 BufferAccessFreq::kDynamic);
   auto buffer_wrapper = make_resource_ptr<BufferWrapper, GL::GLPixelBuffer2d>(
       std::move(buffer), width, height, pixel_format, pixel_data);
   CHECK(buffer_wrapper);
@@ -239,6 +261,18 @@ void ResourceManager::releaseSharedBuffer(
     destroyBaseBuffer(std::move(buffer_wrapper->buffer_));
     unlockSharedResourcePtr<BufferWrapper>(buffer_wrapper);
   }
+}
+
+void ResourceManager::destroyHostVisibleBuffer(
+    resource_ptr<HostVisibleBufferWrapper> buffer_wrapper) {
+  CHECK(buffer_wrapper);
+  if (buffer_wrapper->source_buffer_wrapper_) {
+    if (buffer_wrapper->isMapped()) {
+      buffer_wrapper->unmap();
+    }
+    destroyBuffer(std::move(buffer_wrapper->source_buffer_wrapper_));
+  }
+  unlockResourcePtr<HostVisibleBufferWrapper>(buffer_wrapper);
 }
 
 void ResourceManager::destroyPipeline(resource_ptr<Pipeline> pipeline) {

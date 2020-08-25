@@ -66,7 +66,7 @@ GLBaseBuffer::GLBaseBuffer(const DeviceContext& device_ctx,
                            BufferType type,
                            BufferAccessType access_type,
                            BufferAccessFreq access_freq)
-    : Buffer(device_ctx, type)
+    : Buffer(device_ctx, type, access_type, access_freq)
     , usage_(buildBufferStorageMask(access_type, access_freq))
     , num_bytes_(0) {
   initResource();
@@ -77,7 +77,7 @@ GLBaseBuffer::GLBaseBuffer(const DeviceContext& device_ctx,
                            uint64_t num_bytes,
                            BufferAccessType access_type,
                            BufferAccessFreq access_freq)
-    : Buffer(device_ctx, type)
+    : Buffer(device_ctx, type, access_type, access_freq)
     , usage_(buildBufferStorageMask(access_type, access_freq))
     , num_bytes_(0) {
   initResource();

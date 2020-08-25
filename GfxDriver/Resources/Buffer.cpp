@@ -35,10 +35,15 @@ ResourceType resource_type_from_buffer_type(BufferType buffer_type) {
 
 }  // namespace
 
-Buffer::Buffer(const DeviceContext& device_ctx, BufferType buffer_type)
+Buffer::Buffer(const DeviceContext& device_ctx,
+               BufferType buffer_type,
+               BufferAccessType access_type,
+               BufferAccessFreq access_freq)
     : Resource(device_ctx, resource_type_from_buffer_type(buffer_type))
     , buffer_type_(buffer_type)
-    , resource_handle_(0) {}
+    , resource_handle_(0)
+    , access_type_(access_type)
+    , access_freq_(access_freq) {}
 
 Buffer::~Buffer() {}
 

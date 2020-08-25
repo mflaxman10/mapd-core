@@ -210,21 +210,24 @@ Buffer* StagingContext::acquireStagingBuffer(uint64_t size) {
   // TODO(scb): Persistent staging buffers
   // For now we just create and destroy the staging buffer and device memory
   // but this is slow
+  CHECK(staging_buffer_ == nullptr);
   auto& resource_mgr = device_context_.getResourceManager();
   // we require a host visible coherent buffer for staging purposes
   staging_buffer_ = resource_mgr.createBaseBuffer("Source staging buffer",
                                                   BufferType::kTransferSource,
                                                   size,
-                                                  BufferAccessType::kHostVisible);
+                                                  BufferAccessType::kHostVisible,
+                                                  BufferAccessFreq::kDynamic);
   return staging_buffer_.get();
 }
 
 void StagingContext::releaseStagingBuffer(Buffer* dest_buffer) {
+  CHECK(staging_buffer_);
   ScopeGuard destroy_staging_buffer = [&] {
     device_context_.getResourceManager().destroyBaseBuffer(std::move(staging_buffer_));
   };
   if (dest_buffer != nullptr) {
-    CHECK(buffer_type_to_memory_properties_bits(dest_buffer->getType()) &
+    CHECK(buffer_access_type_to_memory_properties_bits(dest_buffer->getAccessType()) &
           VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
     auto src_vk_buffer = reinterpret_cast<VkBuffer>(staging_buffer_->getResourceHandle());
     auto dest_vk_buffer = reinterpret_cast<VkBuffer>(dest_buffer->getResourceHandle());

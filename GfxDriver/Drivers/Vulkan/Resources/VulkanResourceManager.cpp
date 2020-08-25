@@ -6,6 +6,7 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanFramebuffer.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanHostVisibleBufferWrapper.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanShaderModule.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
@@ -90,6 +91,13 @@ resource_ptr<Buffer> VulkanResourceManager::createBaseBuffer(
   auto r(std::make_unique<VulkanBaseBuffer>(
       device_ctx_, buffer_type, num_bytes, access_type, access_freq));
   return make_resource_ptr<Buffer>(addResource(std::move(r), resource_tracking_string));
+}
+
+resource_ptr<HostVisibleBufferWrapper>
+VulkanResourceManager::convertToHostVisibleBufferImpl(
+    resource_ptr<BufferWrapper> source_buffer) {
+  return make_resource_ptr<HostVisibleBufferWrapper, VulkanHostVisibleBufferWrapper>(
+      std::move(source_buffer));
 }
 
 resource_ptr<Texture2d> VulkanResourceManager::createTexture2d(

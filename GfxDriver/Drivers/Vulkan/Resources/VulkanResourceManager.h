@@ -98,6 +98,9 @@ class VulkanResourceManager : public ResourceManager {
 
  private:
   const VulkanDeviceContext& vulkan_device_ctx_;
+
+  resource_ptr<HostVisibleBufferWrapper> convertToHostVisibleBufferImpl(
+      resource_ptr<BufferWrapper> source_buffer) final;
 };
 
 }  // namespace gfx

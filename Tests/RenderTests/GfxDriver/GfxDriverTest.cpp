@@ -13,6 +13,7 @@
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Resources/AttachmentManager.h"
+#include "GfxDriver/Resources/HostVisibleBufferWrapper.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "Shared/Logger.h"
 #include "Shared/scope.h"
@@ -225,12 +226,94 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateVertexBuffer) {
     auto& resource_mgr = device->getResourceManager();
     resource_ptr<BufferWrapper> vertex_buffer;
     std::string tracking_string("TestCanCreateVertexBuffer");
-    EXPECT_NO_THROW(vertex_buffer = resource_mgr.createBuffer(
-                        BufferType::kVertexBuffer, tracking_string, buffer_size));
+    EXPECT_NO_THROW(vertex_buffer =
+                        resource_mgr.createBuffer(BufferType::kVertexBuffer,
+                                                  tracking_string,
+                                                  buffer_size,
+                                                  BufferAccessType::kDeviceLocal,
+                                                  BufferAccessFreq::kStatic));
     ASSERT_NE(nullptr, vertex_buffer);
     EXPECT_EQ(vertex_buffer->getTrackingData().origin, tracking_string);
     EXPECT_NO_THROW(resource_mgr.destroyBuffer(std::move(vertex_buffer)));
     EXPECT_EQ(nullptr, vertex_buffer);
+  }
+}
+
+// Tests creating host-visible buffers.
+TYPED_TEST(TypedDeviceContextTest, CanCreateHostVisibleBuffers) {
+  static constexpr std::array<BufferType, 6> generic_buffer_types = {
+      BufferType::kVertexBuffer,
+      BufferType::kUniformBuffer,
+      BufferType::kIndirectDrawVertexBuffer,
+      BufferType::kIndirectDrawIndexBuffer,
+      BufferType::kShaderStorageBuffer};
+  constexpr uint64_t buffer_size = 1024;
+  for (auto& device : this->device_contexts_) {
+    DeviceContext::ContextGuard ctx_guard(device.get(), false);
+    auto& resource_mgr = device->getResourceManager();
+
+    for (auto buffer_type : generic_buffer_types) {
+      resource_ptr<BufferWrapper> buffer_wrapper;
+      // Test host-mapping
+
+      // Tests the convert API
+      std::string tracking_string("HostVisibleBufferConvertTest_" +
+                                  to_string(buffer_type));
+      EXPECT_NO_THROW(buffer_wrapper =
+                          resource_mgr.createBuffer(buffer_type,
+                                                    tracking_string,
+                                                    buffer_size,
+                                                    BufferAccessType::kHostVisible,
+                                                    BufferAccessFreq::kDynamic));
+      ASSERT_NE(nullptr, buffer_wrapper);
+      EXPECT_EQ(buffer_wrapper->getNumBytes(), buffer_size);
+      EXPECT_EQ(buffer_wrapper->getAccessType(), BufferAccessType::kHostVisible);
+      EXPECT_EQ(buffer_wrapper->isMappable(), true);
+
+      resource_ptr<HostVisibleBufferWrapper> host_visible_buffer_wrapper;
+      EXPECT_NO_THROW(
+          host_visible_buffer_wrapper =
+              resource_mgr.convertToHostVisibleBuffer(std::move(buffer_wrapper)));
+      ASSERT_EQ(nullptr, buffer_wrapper);
+
+      EXPECT_EQ(host_visible_buffer_wrapper->isMapped(), false);
+      void* mapped_ptr{nullptr};
+      host_visible_buffer_wrapper->map(&mapped_ptr);
+      EXPECT_NE(nullptr, mapped_ptr);
+      EXPECT_EQ(host_visible_buffer_wrapper->isMapped(), true);
+      host_visible_buffer_wrapper->unmap();
+      EXPECT_EQ(host_visible_buffer_wrapper->isMapped(), false);
+
+      buffer_wrapper = host_visible_buffer_wrapper->releaseSourceBuffer();
+      EXPECT_NE(nullptr, buffer_wrapper);
+
+      resource_mgr.destroyBuffer(std::move(buffer_wrapper));
+      ASSERT_EQ(nullptr, buffer_wrapper);
+
+      resource_mgr.destroyHostVisibleBuffer(std::move(host_visible_buffer_wrapper));
+      ASSERT_EQ(nullptr, host_visible_buffer_wrapper);
+
+      // Now tests the direct create/destroy API
+      EXPECT_NO_THROW(host_visible_buffer_wrapper = resource_mgr.createHostVisibleBuffer(
+                          buffer_type, tracking_string, buffer_size));
+      ASSERT_NE(nullptr, host_visible_buffer_wrapper);
+      EXPECT_EQ(host_visible_buffer_wrapper->getSourceBufferWrapper().getNumBytes(),
+                buffer_size);
+      EXPECT_EQ(host_visible_buffer_wrapper->getSourceBufferWrapper().getAccessType(),
+                BufferAccessType::kHostVisible);
+      EXPECT_EQ(host_visible_buffer_wrapper->getSourceBufferWrapper().isMappable(), true);
+
+      EXPECT_EQ(host_visible_buffer_wrapper->isMapped(), false);
+      mapped_ptr = nullptr;
+      host_visible_buffer_wrapper->map(&mapped_ptr);
+      EXPECT_NE(nullptr, mapped_ptr);
+      EXPECT_EQ(host_visible_buffer_wrapper->isMapped(), true);
+      host_visible_buffer_wrapper->unmap();
+      EXPECT_EQ(host_visible_buffer_wrapper->isMapped(), false);
+
+      resource_mgr.destroyHostVisibleBuffer(std::move(host_visible_buffer_wrapper));
+      ASSERT_EQ(nullptr, host_visible_buffer_wrapper);
+    }
   }
 }
 
@@ -253,16 +336,24 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrBufferWrapperTest) {
       std::string tracking_string("ResourcePtrBufferWrapperTest_" +
                                   to_string(buffer_type));
       // Test unique resource_ptr
-      EXPECT_NO_THROW(buffer_wrapper = resource_mgr.createBuffer(
-                          buffer_type, tracking_string, buffer_size));
+      EXPECT_NO_THROW(buffer_wrapper =
+                          resource_mgr.createBuffer(buffer_type,
+                                                    tracking_string,
+                                                    buffer_size,
+                                                    BufferAccessType::kDeviceLocal,
+                                                    BufferAccessFreq::kStatic));
       ASSERT_NE(nullptr, buffer_wrapper);
       EXPECT_EQ(buffer_wrapper->getTrackingData().origin, tracking_string);
       resource_mgr.destroyBuffer(std::move(buffer_wrapper));
       EXPECT_EQ(nullptr, buffer_wrapper);
 
       // Test shared_resource_ptr
-      EXPECT_NO_THROW(buffer_wrapper = resource_mgr.createBuffer(
-                          BufferType::kVertexBuffer, tracking_string, buffer_size));
+      EXPECT_NO_THROW(buffer_wrapper =
+                          resource_mgr.createBuffer(BufferType::kVertexBuffer,
+                                                    tracking_string,
+                                                    buffer_size,
+                                                    BufferAccessType::kDeviceLocal,
+                                                    BufferAccessFreq::kStatic));
       ASSERT_NE(nullptr, buffer_wrapper);
 
       auto shared_1 = make_shared_resource_ptr(std::move(buffer_wrapper));
@@ -429,9 +520,12 @@ TEST_P(GLBufferCreateWithSizeTest, WithSize) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
     resource_ptr<BufferWrapper> vertex_buffer{};
-    EXPECT_NO_THROW(vertex_buffer = resource_mgr.createBuffer(BufferType::kVertexBuffer,
-                                                              "CreateSizedBufferTests",
-                                                              buffer_size));
+    EXPECT_NO_THROW(vertex_buffer =
+                        resource_mgr.createBuffer(BufferType::kVertexBuffer,
+                                                  "CreateSizedBufferTests",
+                                                  buffer_size,
+                                                  BufferAccessType::kDeviceLocal,
+                                                  BufferAccessFreq::kStatic));
     ASSERT_NE(nullptr, vertex_buffer);
     auto const& tracking_data = vertex_buffer->getTrackingData();
     EXPECT_EQ(tracking_data.origin, std::string("CreateSizedBufferTests"));
@@ -622,8 +716,12 @@ TEST_F(OpenGLContextDeathTest, ResourcePtrLeakDeathTest) {
   // Trying to delete a resource_ptr directly, must use ResourceManager sink
   EXPECT_DEATH(
       {
-        auto buffer = device->getResourceManager().createBuffer(
-            BufferType::kVertexBuffer, "ResourcePtrLeakDeathTest", buffer_size);
+        auto buffer =
+            device->getResourceManager().createBuffer(BufferType::kVertexBuffer,
+                                                      "ResourcePtrLeakDeathTest",
+                                                      buffer_size,
+                                                      BufferAccessType::kDeviceLocal,
+                                                      BufferAccessFreq::kDynamic);
         buffer = nullptr;
       },
       "Resource leak");
@@ -631,8 +729,12 @@ TEST_F(OpenGLContextDeathTest, ResourcePtrLeakDeathTest) {
   // Leaking shared_resource_ptr
   EXPECT_DEATH(
       {
-        auto buffer = device->getResourceManager().createBuffer(
-            BufferType::kVertexBuffer, "ResourcePtrLeakDeathTest", buffer_size);
+        auto buffer =
+            device->getResourceManager().createBuffer(BufferType::kVertexBuffer,
+                                                      "ResourcePtrLeakDeathTest",
+                                                      buffer_size,
+                                                      BufferAccessType::kDeviceLocal,
+                                                      BufferAccessFreq::kDynamic);
         auto shared_1 = make_shared_resource_ptr(std::move(buffer));
         auto shared_2 = shared_1;
         shared_1 = nullptr;

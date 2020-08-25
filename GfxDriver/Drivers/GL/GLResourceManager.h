@@ -122,6 +122,9 @@ class GLResourceManager : public ResourceManager {
   GLResourceManager& operator=(const GLResourceManager&) = delete;
 
  private:
+  resource_ptr<HostVisibleBufferWrapper> convertToHostVisibleBufferImpl(
+      resource_ptr<BufferWrapper> source_buffer) final;
+
   friend class OpenGLContext;
 };
 

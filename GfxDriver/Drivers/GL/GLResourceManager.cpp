@@ -5,6 +5,7 @@
 #include "GfxDriver/Drivers/GL/Pipeline/GLMaterial.h"
 #include "GfxDriver/Drivers/GL/Pipeline/GLPrimitiveAssembly.h"
 #include "GfxDriver/Drivers/GL/Resources/GLBaseBuffer.h"
+#include "GfxDriver/Drivers/GL/Resources/GLHostVisibleBufferWrapper.h"
 #include "GfxDriver/Drivers/GL/Resources/GLPipeline.h"
 #include "GfxDriver/Drivers/GL/Resources/GLRenderPass.h"
 
@@ -183,6 +184,12 @@ resource_ptr<Buffer> GLResourceManager::createBaseBuffer(
       device_ctx_, buffer_type, num_bytes, access_type, access_freq));
   return make_resource_ptr<Buffer>(addResource(std::move(r), resource_tracking_string));
 }
+
+resource_ptr<HostVisibleBufferWrapper> GLResourceManager::convertToHostVisibleBufferImpl(
+    resource_ptr<BufferWrapper> source_buffer) {
+  return make_resource_ptr<HostVisibleBufferWrapper, GLHostVisibleBufferWrapper>(
+      std::move(source_buffer));
+};
 
 resource_ptr<Pipeline> GLResourceManager::createPipeline(
     std::string_view resource_tracking_string,

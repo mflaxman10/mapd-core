@@ -21,6 +21,7 @@ class RenderPass;
 
 // resource wrapper classes
 class BufferWrapper;
+class HostVisibleBufferWrapper;
 
 // other shared classes
 class AttachmentManager;

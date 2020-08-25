@@ -38,6 +38,8 @@ class GLBaseBuffer : public Buffer {
 
   gl::GLbitfield usage_;
   uint64_t num_bytes_;
+
+  friend class GLHostVisibleBufferWrapper;
 };
 
 }  // namespace GL

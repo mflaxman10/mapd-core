@@ -82,88 +82,84 @@ class ResourceManager {
   //
   // buffers
   //
-  virtual resource_ptr<Buffer> createBaseBuffer(
-      std::string_view resource_tracking_string,
-      BufferType buffer_type,
-      BufferAccessType access_type = BufferAccessType::kHostVisible,
-      BufferAccessFreq access_freq = BufferAccessFreq::kStatic) = 0;
+  virtual resource_ptr<Buffer> createBaseBuffer(std::string_view resource_tracking_string,
+                                                BufferType buffer_type,
+                                                BufferAccessType access_type,
+                                                BufferAccessFreq access_freq) = 0;
 
-  virtual resource_ptr<Buffer> createBaseBuffer(
-      std::string_view resource_tracking_string,
-      BufferType buffer_type,
-      uint64_t num_bytes,
-      BufferAccessType access_type = BufferAccessType::kHostVisible,
-      BufferAccessFreq access_freq = BufferAccessFreq::kStatic) = 0;
+  virtual resource_ptr<Buffer> createBaseBuffer(std::string_view resource_tracking_string,
+                                                BufferType buffer_type,
+                                                uint64_t num_bytes,
+                                                BufferAccessType access_type,
+                                                BufferAccessFreq access_freq) = 0;
 
-  resource_ptr<BufferWrapper> createBuffer(
-      BufferType buffer_type,
-      std::string_view resource_tracking_string,
-      BufferAccessType access_type = BufferAccessType::kHostVisible,
-      BufferAccessFreq access_freq = BufferAccessFreq::kDynamic);
+  resource_ptr<BufferWrapper> createBuffer(BufferType buffer_type,
+                                           std::string_view resource_tracking_string,
+                                           BufferAccessType access_type,
+                                           BufferAccessFreq access_freq);
 
-  resource_ptr<BufferWrapper> createBuffer(
-      BufferType buffer_type,
-      std::string_view resource_tracking_string,
-      uint64_t num_bytes,
-      BufferAccessType access_type = BufferAccessType::kHostVisible,
-      BufferAccessFreq access_freq = BufferAccessFreq::kDynamic);
+  resource_ptr<BufferWrapper> createBuffer(BufferType buffer_type,
+                                           std::string_view resource_tracking_string,
+                                           uint64_t num_bytes,
+                                           BufferAccessType access_type,
+                                           BufferAccessFreq access_freq);
 
-  resource_ptr<BufferWrapper> createIndexBuffer(
-      std::string_view resource_tracking_string,
-      IndexBufferDataType data_type = IndexBufferDataType::kUnsignedInt,
-      BufferAccessType access_type = BufferAccessType::kHostVisible,
-      BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
+  resource_ptr<BufferWrapper> createIndexBuffer(std::string_view resource_tracking_string,
+                                                IndexBufferDataType data_type,
+                                                BufferAccessType access_type,
+                                                BufferAccessFreq access_freq);
 
-  resource_ptr<BufferWrapper> createIndexBuffer(
-      std::string_view resource_tracking_string,
-      uint64_t num_bytes,
-      IndexBufferDataType data_type = IndexBufferDataType::kUnsignedInt,
-      BufferAccessType access_type = BufferAccessType::kHostVisible,
-      BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
+  resource_ptr<BufferWrapper> createIndexBuffer(std::string_view resource_tracking_string,
+                                                uint64_t num_bytes,
+                                                IndexBufferDataType data_type,
+                                                BufferAccessType access_type,
+                                                BufferAccessFreq access_freq);
 
-  resource_ptr<BufferWrapper> createIndexBuffer(
-      std::string_view resource_tracking_string,
-      const std::vector<uint16_t>& items,
-      BufferAccessType access_type = BufferAccessType::kHostVisible,
-      BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
+  resource_ptr<BufferWrapper> createIndexBuffer(std::string_view resource_tracking_string,
+                                                const std::vector<uint16_t>& items,
+                                                BufferAccessType access_type,
+                                                BufferAccessFreq access_freq);
 
-  resource_ptr<BufferWrapper> createIndexBuffer(
-      std::string_view resource_tracking_string,
-      const std::vector<uint32_t>& items,
-      BufferAccessType access_type = BufferAccessType::kHostVisible,
-      BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
+  resource_ptr<BufferWrapper> createIndexBuffer(std::string_view resource_tracking_string,
+                                                const std::vector<uint32_t>& items,
+                                                BufferAccessType access_type,
+                                                BufferAccessFreq access_freq);
 
   resource_ptr<BufferWrapper> createIndirectDrawVertexBuffer(
       std::string_view resource_tracking_string,
       const std::vector<IndirectDrawVertexData>& items,
-      BufferAccessType access_type = BufferAccessType::kHostVisible,
-      BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
+      BufferAccessType access_type,
+      BufferAccessFreq access_freq);
 
   resource_ptr<BufferWrapper> createIndirectDrawIndexBuffer(
       std::string_view resource_tracking_string,
       const std::vector<IndirectDrawIndexData>& items,
-      BufferAccessType access_type = BufferAccessType::kHostVisible,
-      BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
+      BufferAccessType access_type,
+      BufferAccessFreq access_freq);
 
-  resource_ptr<BufferWrapper> createPixelBuffer(
+  resource_ptr<HostVisibleBufferWrapper> createHostVisibleBuffer(
+      BufferType buffer_type,
       std::string_view resource_tracking_string,
-      uint32_t width,
-      uint32_t height,
-      PixelFormat pixel_format,
-      BufferAccessFreq access_freq = BufferAccessFreq::kDynamic);
+      uint64_t num_bytes);
 
-  resource_ptr<BufferWrapper> createPixelBuffer(
-      std::string_view resource_tracking_string,
-      uint32_t width,
-      uint32_t height,
-      PixelFormat pixel_format,
-      void* pixel_data,
-      BufferAccessFreq access_freq = BufferAccessFreq::kDynamic);
+  resource_ptr<HostVisibleBufferWrapper> convertToHostVisibleBuffer(
+      resource_ptr<BufferWrapper>&& source_buffer);
+
+  resource_ptr<BufferWrapper> createPixelBuffer(std::string_view resource_tracking_string,
+                                                uint32_t width,
+                                                uint32_t height,
+                                                PixelFormat pixel_format);
+
+  resource_ptr<BufferWrapper> createPixelBuffer(std::string_view resource_tracking_string,
+                                                uint32_t width,
+                                                uint32_t height,
+                                                PixelFormat pixel_format,
+                                                void* pixel_data);
 
   virtual void destroyBaseBuffer(resource_ptr<Buffer> buffer);
-
   void destroyBuffer(resource_ptr<BufferWrapper> buffer_wrapper);
   void releaseSharedBuffer(shared_resource_ptr<BufferWrapper> buffer_wrapper);
+  void destroyHostVisibleBuffer(resource_ptr<HostVisibleBufferWrapper> buffer_wrapper);
 
   //
   // pipelines
@@ -258,6 +254,13 @@ class ResourceManager {
     deleter->allow_delete_ = true;
     return p.get();
   }
+
+ private:
+  /**
+   * This is called internally after validation of the source_buffer
+   */
+  virtual resource_ptr<HostVisibleBufferWrapper> convertToHostVisibleBufferImpl(
+      resource_ptr<BufferWrapper> source_buffer) = 0;
 };
 
 }  // namespace gfx

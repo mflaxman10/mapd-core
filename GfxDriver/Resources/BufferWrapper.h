@@ -17,6 +17,9 @@ class BufferWrapper {
   BufferType getType() const;
   ResourceType getResourceType() const;
   ResourceHandle getResourceHandle() const;
+  BufferAccessType getAccessType() const;
+  BufferAccessFreq getAccessFreq() const;
+  bool isMappable() const;
   const ResourceTrackingData& getTrackingData() const;
 
   uint64_t getNumBytes() const;
@@ -33,7 +36,8 @@ class BufferWrapper {
  private:
   resource_ptr<Buffer> buffer_;
 
-  friend ResourceManager;
+  friend class ResourceManager;
+  friend class HostVisibleBufferWrapper;
 };
 
 }  // namespace gfx

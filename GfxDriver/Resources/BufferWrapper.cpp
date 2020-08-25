@@ -26,6 +26,21 @@ ResourceHandle BufferWrapper::getResourceHandle() const {
   return buffer_->getResourceHandle();
 }
 
+BufferAccessType BufferWrapper::getAccessType() const {
+  CHECK(buffer_);
+  return buffer_->getAccessType();
+}
+
+BufferAccessFreq BufferWrapper::getAccessFreq() const {
+  CHECK(buffer_);
+  return buffer_->getAccessFreq();
+}
+
+bool BufferWrapper::isMappable() const {
+  CHECK(buffer_);
+  return buffer_->isMappable();
+}
+
 const ResourceTrackingData& BufferWrapper::getTrackingData() const {
   CHECK(buffer_);
   return buffer_->getTrackingData();

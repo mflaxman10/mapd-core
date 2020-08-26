@@ -4,6 +4,7 @@
 
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
@@ -100,13 +101,10 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
   // color blend and blend attachment state
   //
 
-  // unless individual attachments mode is enabled (which I assume we won't be doing) the
-  // number here must match the RenderPass but all the color_blend_attachment_states must
-  // be identical
-  // TODO(scb): add subpass index to PipelineDescriptor
-  auto num_attachments = render_pass.getSubpassAttachmentCount(pd.subpass_index_);
+  auto num_color_attachments = static_cast<const VulkanRenderPass*>(&render_pass)
+                                   ->getSubpassColorAttachmentCount(pd.subpass_index_);
   std::vector<VkPipelineColorBlendAttachmentState> color_blend_attachment_states(
-      num_attachments);
+      num_color_attachments);
 
   for (uint32_t attachment_index = 0; attachment_index < num_color_attachments;
        ++attachment_index) {
@@ -140,7 +138,7 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
   color_blend_state_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
   color_blend_state_ci.logicOpEnable = VK_FALSE;    // logic blend, not used
   color_blend_state_ci.logicOp = VK_LOGIC_OP_COPY;  // logic blend, not used
-  color_blend_state_ci.attachmentCount = num_attachments;
+  color_blend_state_ci.attachmentCount = num_color_attachments;
   color_blend_state_ci.pAttachments = color_blend_attachment_states.data();
   color_blend_state_ci.blendConstants[0] = pd.blend_color_[0];  // unless dynamic?
   color_blend_state_ci.blendConstants[1] = pd.blend_color_[1];

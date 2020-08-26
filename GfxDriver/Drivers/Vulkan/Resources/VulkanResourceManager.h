@@ -48,6 +48,9 @@ class VulkanResourceManager : public ResourceManager {
   resource_ptr<RenderPass> createRenderPass(
       std::string_view resource_tracking_string,
       AttachmentManager& attachment_mgr,
+      bool do_clear_attachments,
+      ImageLayout initial_layout,
+      ImageLayout final_layout,
       const std::vector<SubpassDescriptor>& subpass_descriptors) override;
 
   resource_ptr<Framebuffer> createFramebuffer(std::string_view resource_tracking_string,

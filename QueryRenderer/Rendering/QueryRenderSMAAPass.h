@@ -48,11 +48,18 @@ class QueryRenderSMAAPass : boost::noncopyable {
    private:
     const gfx::DeviceContext& device_ctx_;
 
-    gfx::resource_ptr<gfx::RenderPass> edge_and_weight_render_pass_;
-    gfx::resource_ptr<gfx::RenderPass> smaa_render_pass_;
+    // gfx::resource_ptr<gfx::RenderPass> edge_and_weight_render_pass_;
+    gfx::resource_ptr<gfx::RenderPass> edge_detect_render_pass_;
+    gfx::resource_ptr<gfx::RenderPass> blending_weight_render_pass_;
+    gfx::resource_ptr<gfx::RenderPass> neighborhood_blend_first_render_pass_;
+    gfx::resource_ptr<gfx::RenderPass> neighborhood_blend_other_render_pass_;
 
-    gfx::resource_ptr<gfx::Framebuffer> edge_and_weight_fbo_;
-    gfx::AttachmentManager edge_and_weight_attachment_mgr_;
+    gfx::resource_ptr<gfx::Framebuffer> edge_detect_fbo_;
+    gfx::AttachmentManager edge_detect_attachment_mgr_;
+    gfx::resource_ptr<gfx::Framebuffer> blending_weight_fbo_;
+    gfx::AttachmentManager blending_weight_attachment_mgr_;
+    gfx::resource_ptr<gfx::Framebuffer> neighborhood_blend_fbo_;
+    gfx::AttachmentManager neighborhood_blend_attachment_mgr_;
 
     gfx::resource_ptr<gfx::Texture2d> edge_detection_texture_;
     gfx::MaterialUqPtr edge_detection_material_;

@@ -63,6 +63,11 @@ enum class ImageUsageBits {
 };
 
 /**
+ * Image layouts required for Vulkan renderpass image transitions
+ * */
+enum class ImageLayout { kUndefined, kAttachment, kShaderReadOnly, kTransferSrc };
+
+/**
  * Buffer access controls
  **/
 
@@ -194,6 +199,7 @@ BufferAttrType getFloatEquivalentType(const BufferAttrType intype);
 std::ostream& operator<<(std::ostream& os, const ResourceType value);
 std::ostream& operator<<(std::ostream& os, const PixelFormat value);
 std::ostream& operator<<(std::ostream& os, const ImageAspect value);
+std::ostream& operator<<(std::ostream& os, const ImageLayout value);
 std::ostream& operator<<(std::ostream& os, const BufferAccessType value);
 std::ostream& operator<<(std::ostream& os, const BufferAccessFreq value);
 std::ostream& operator<<(std::ostream& os, const SamplerFilterMode value);

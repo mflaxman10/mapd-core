@@ -14,7 +14,6 @@ class GLRenderPass : public RenderPass {
 
   // RenderPass
   uint32_t getNumSubpasses() const override { return subpass_attachments_.size(); }
-  uint32_t getSubpassAttachmentCount(uint32_t subpass_index) const;
 
   ResourceHandle getResourceHandle() const override { return 0u; }
 

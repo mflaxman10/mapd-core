@@ -531,7 +531,7 @@ void SMAABlendingWeightComputeOffsets(vec2 texcoord,
                     vec4(offset[0].xz, offset[1].yw));
 }
 
-layout(location = 1) out vec4 color;
+layout(location = 0) out vec4 color;
 
 uniform sampler2D edgeTex;
 uniform sampler2D areaTex;

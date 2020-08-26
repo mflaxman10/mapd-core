@@ -65,10 +65,17 @@ void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
       if (render_pass_) {
         resource_mgr.destroyRenderPass(std::move(render_pass_));
       }
-      render_pass_ =
-          resource_mgr.createRenderPass(resource_tracking_name, attachment_mgr_, {});
+      render_pass_ = resource_mgr.createRenderPass(resource_tracking_name,
+                                                   attachment_mgr_,
+                                                   true,
+                                                   gfx::ImageLayout::kUndefined,
+                                                   gfx::ImageLayout::kShaderReadOnly,
+                                                   {});
       fbo_ = resource_mgr.createFramebuffer(
           resource_tracking_name, *render_pass_, attachment_mgr_, width, height, 1);
+
+      resources_rndr_.pipeline->create(*render_pass_);
+      resources_comp_.pipeline->create(*render_pass_);
     } else {
       fbo_->resize(width, height);
     }
@@ -82,26 +89,29 @@ void SeparateMultiSamplesPass::GpuData::postPrepareRenderTargets(
   resources_rndr_.framebuffer =
       global_ctx.getGpuData(gpu_id).getRenderFramebuffer()->getFramebuffer();
   CHECK(resources_rndr_.framebuffer);
-  auto texture = resources_rndr_.framebuffer->getAttachmentManager().getAttachmentTexture(
-      gfx::Framebuffer::Attachment::kColor0);
+  auto* texture =
+      resources_rndr_.framebuffer->getAttachmentManager().getAttachmentTexture(
+          gfx::Framebuffer::Attachment::kColor0);
   CHECK(texture);
   resources_rndr_.material->clearResourceBindingCache();
   resources_rndr_.material->setSamplerAttribute(color_tex_attr_name, *texture);
+  resources_rndr_.material->updateDescriptorSets();
 
   // this will only exist in multi-GPU and only on one GPU
   // tolerate various levels of lazy initialization
   resources_comp_.framebuffer = nullptr;
-  auto compositor = global_ctx.getMultiGpuCompositor();
+  auto* compositor = global_ctx.getMultiGpuCompositor();
   if (compositor) {
     if (gpu_id == global_ctx.getCompositorGpuId()) {
       resources_comp_.framebuffer = compositor->getFramebuffer().getFramebuffer();
       if (resources_comp_.framebuffer) {
-        auto texture =
+        auto* texture =
             resources_comp_.framebuffer->getAttachmentManager().getAttachmentTexture(
                 gfx::Framebuffer::Attachment::kColor0);
         CHECK(texture);
         resources_comp_.material->clearResourceBindingCache();
         resources_comp_.material->setSamplerAttribute(color_tex_attr_name, *texture);
+        resources_comp_.material->updateDescriptorSets();
       }
     }
   }

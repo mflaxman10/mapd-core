@@ -10,13 +10,16 @@ class VulkanRenderPass : public RenderPass {
  public:
   explicit VulkanRenderPass(const DeviceContext& device_ctx,
                             AttachmentManager& attachment_mgr,
+                            bool do_clear_attachments,
+                            ImageLayout initial_layout,
+                            ImageLayout final_layout,
                             const std::vector<SubpassDescriptor>& subpass_descriptors);
   ~VulkanRenderPass() override;
 
   const std::vector<VkClearValue>& getClearValues() const { return vk_clear_values_; }
 
   uint32_t getNumSubpasses() const override { return num_subpasses_; }
-  uint32_t getSubpassAttachmentCount(uint32_t subpass_index) const override;
+  uint32_t getSubpassColorAttachmentCount(uint32_t subpass_index) const;
 
   ResourceHandle getResourceHandle() const override {
     return reinterpret_cast<ResourceHandle>(vk_render_pass_);
@@ -25,7 +28,7 @@ class VulkanRenderPass : public RenderPass {
  private:
   VkRenderPass vk_render_pass_;
   uint32_t num_subpasses_;
-  std::vector<uint32_t> subpass_attachment_counts_;
+  std::vector<uint32_t> subpass_color_attachment_counts_;
   std::vector<VkClearValue> vk_clear_values_;
 
   void makeEmpty() override;

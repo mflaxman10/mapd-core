@@ -39,9 +39,11 @@ static constexpr uint32_t render_width = 320;
 static constexpr uint32_t render_height = 240;
 
 // File paths
+namespace {
 static std::string g_golden_images_path(std::string(RENDER_TESTS_PATH) +
                                         "GfxDriver/golden_images/");
 static std::string g_shaders_path(std::string(RENDER_TESTS_PATH) + "GfxDriver/shaders/");
+}  // namespace
 
 //
 // build_attachments utility
@@ -149,7 +151,12 @@ TEST_F(RenderTest, DrawFullscreenTriangle) {
       resource_mgr, {{PixelFormat::kRGBA8, Framebuffer::Attachment::kColor0}});
 
   // renderpass and framebuffer
-  auto render_pass = resource_mgr.createRenderPass("Test", attachment_mgr, {});
+  auto render_pass = resource_mgr.createRenderPass("Test",
+                                                   attachment_mgr,
+                                                   false,
+                                                   ImageLayout::kUndefined,
+                                                   ImageLayout::kAttachment,
+                                                   {});
   ASSERT_NE(render_pass, nullptr);
   auto framebuffer = resource_mgr.createFramebuffer(
       "Test", *render_pass, attachment_mgr, render_width, render_height, 1u);
@@ -214,7 +221,12 @@ TEST_F(RenderTest, DrawOneTriangle) {
       resource_mgr, {{PixelFormat::kRGBA8, Framebuffer::Attachment::kColor0}});
 
   // renderpass and framebuffer
-  auto render_pass = resource_mgr.createRenderPass("Test", attachment_mgr, {});
+  auto render_pass = resource_mgr.createRenderPass("Test",
+                                                   attachment_mgr,
+                                                   true,
+                                                   ImageLayout::kUndefined,
+                                                   ImageLayout::kAttachment,
+                                                   {});
   ASSERT_NE(render_pass, nullptr);
   auto framebuffer = resource_mgr.createFramebuffer(
       "Test", *render_pass, attachment_mgr, render_width, render_height, 1u);

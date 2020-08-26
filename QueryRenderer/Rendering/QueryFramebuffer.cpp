@@ -156,7 +156,12 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
     attachment_mgr_.setAttachment(Framebuffer::Attachment::kDepth, depth_texture_.get());
   }
 
-  render_pass_ = resource_mgr.createRenderPass("QueryFramebuffer", attachment_mgr_, {});
+  render_pass_ = resource_mgr.createRenderPass("QueryFramebuffer",
+                                               attachment_mgr_,
+                                               true,
+                                               gfx::ImageLayout::kUndefined,
+                                               gfx::ImageLayout::kAttachment,
+                                               {});
   CHECK(render_pass_);
 
   fbo_ = resource_mgr.createFramebuffer(

@@ -359,10 +359,18 @@ void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
   auto& attachment_mgr = gpu_data.ms_framebuffer_->getAttachmentManager();
   gpu_data
       .common_render_passes_[static_cast<int>(CommonRenderPassType::kAllAttachments)] =
-      rsrc_mgr.createRenderPass("Common all attachments", attachment_mgr, {});
+      rsrc_mgr.createRenderPass("Common all attachments",
+                                attachment_mgr,
+                                true,
+                                gfx::ImageLayout::kUndefined,
+                                gfx::ImageLayout::kShaderReadOnly,
+                                {});
   gpu_data.common_render_passes_[static_cast<int>(CommonRenderPassType::kColorOnly)] =
       rsrc_mgr.createRenderPass("Common color only",
                                 attachment_mgr,
+                                true,
+                                gfx::ImageLayout::kUndefined,
+                                gfx::ImageLayout::kTransferSrc,
                                 {{{gfx::Framebuffer::Attachment::kColor0}}});
 
   std::vector<gfx::SubpassDescriptor> subpasses(2);
@@ -370,8 +378,12 @@ void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
   subpasses[1].attachments = attachment_mgr.getAllAttachments();
   gpu_data.common_render_passes_[static_cast<int>(
       CommonRenderPassType::kDepthStencilThenAll)] =
-      rsrc_mgr.createRenderPass(
-          "Common depthstencil then all", attachment_mgr, subpasses);
+      rsrc_mgr.createRenderPass("Common depthstencil then all",
+                                attachment_mgr,
+                                true,
+                                gfx::ImageLayout::kUndefined,
+                                gfx::ImageLayout::kShaderReadOnly,
+                                subpasses);
 }
 
 void GlobalRenderContext::resetRenderTargetSize() {

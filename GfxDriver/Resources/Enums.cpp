@@ -87,6 +87,21 @@ std::string to_string(const ImageAspect value) {
   return "";
 }
 
+std::string to_string(const ImageLayout value) {
+  switch (value) {
+    case ImageLayout::kUndefined:
+      return "Undefined";
+    case ImageLayout::kAttachment:
+      return "Attachment";
+    case ImageLayout::kShaderReadOnly:
+      return "ShaderReadOnly";
+    case ImageLayout::kTransferSrc:
+      return "TransferSrc";
+  }
+  UNREACHABLE();
+  return "";
+}
+
 std::string to_string(const BufferAccessType value) {
   switch (value) {
     case BufferAccessType::kHostVisible:
@@ -403,6 +418,11 @@ std::ostream& operator<<(std::ostream& os, const PixelFormat value) {
 }
 
 std::ostream& operator<<(std::ostream& os, const ImageAspect value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const ImageLayout value) {
   os << to_string(value);
   return os;
 }

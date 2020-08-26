@@ -22,7 +22,6 @@ class RenderPassMock : public RenderPass {
  public:
   explicit RenderPassMock(const DeviceContext& device_ctx) : RenderPass(device_ctx) {}
   uint32_t getNumSubpasses() const override { return 0u; }
-  uint32_t getSubpassAttachmentCount(uint32_t subpass_index) const override { return 0u; }
   ResourceHandle getResourceHandle() const override { return 0u; }
 
  private:

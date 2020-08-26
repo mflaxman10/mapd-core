@@ -488,8 +488,12 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateAndResizeFramebuffer) {
     attachment_mgr.setAttachment(Framebuffer::Attachment::kColor0, texture.get());
 
     resource_ptr<RenderPass> render_pass;
-    ASSERT_NO_THROW(render_pass = resource_mgr.createRenderPass(
-                        "Test RenderPass", attachment_mgr, {}));
+    ASSERT_NO_THROW(render_pass = resource_mgr.createRenderPass("Test RenderPass",
+                                                                attachment_mgr,
+                                                                false,
+                                                                ImageLayout::kUndefined,
+                                                                ImageLayout::kAttachment,
+                                                                {}));
 
     resource_ptr<Framebuffer> framebuffer;
     EXPECT_NO_THROW(
@@ -653,7 +657,12 @@ TEST_F(VulkanRenderPassTest, CanCreateVulkanRenderPassWithSubpasses) {
     attachment_mgr.setAttachment(Framebuffer::Attachment::kDepth, depth_tex.get());
 
     // Default RenderPass - 1 automatic subpass using all attachments
-    auto render_pass = resource_mgr.createRenderPass("Test", attachment_mgr, {});
+    auto render_pass = resource_mgr.createRenderPass("Test",
+                                                     attachment_mgr,
+                                                     true,
+                                                     ImageLayout::kUndefined,
+                                                     ImageLayout::kAttachment,
+                                                     {});
     ASSERT_NE(render_pass, nullptr);
     resource_mgr.destroyRenderPass(std::move(render_pass));
     ASSERT_EQ(render_pass, nullptr);
@@ -667,7 +676,12 @@ TEST_F(VulkanRenderPassTest, CanCreateVulkanRenderPassWithSubpasses) {
                                 Framebuffer::Attachment::kColor3};
     subpasses[1].input_attachments = {Framebuffer::Attachment::kColor0,
                                       Framebuffer::Attachment::kDepth};
-    render_pass = resource_mgr.createRenderPass("Test", attachment_mgr, subpasses);
+    render_pass = resource_mgr.createRenderPass("Test",
+                                                attachment_mgr,
+                                                false,
+                                                ImageLayout::kAttachment,
+                                                ImageLayout::kAttachment,
+                                                subpasses);
     ASSERT_NE(render_pass, nullptr);
     resource_mgr.destroyRenderPass(std::move(render_pass));
     ASSERT_EQ(render_pass, nullptr);

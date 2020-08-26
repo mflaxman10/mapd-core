@@ -61,6 +61,9 @@ class ResourceManager {
   virtual resource_ptr<RenderPass> createRenderPass(
       std::string_view resource_tracking_string,
       AttachmentManager& attachment_mgr,
+      bool do_clear_attachments,
+      ImageLayout initial_layout,
+      ImageLayout final_layout,
       const std::vector<SubpassDescriptor>& subpass_descriptors) = 0;
 
   virtual void destroyRenderPass(resource_ptr<RenderPass> render_pass);

@@ -14,17 +14,42 @@ namespace gfx {
 // - API for SubpassDependencies
 
 namespace {
+
+VkImageLayout image_layout_to_vk_image_layout(ImageLayout layout,
+                                              bool is_color_attachment) {
+  switch (layout) {
+    case ImageLayout::kUndefined:
+      return VK_IMAGE_LAYOUT_UNDEFINED;
+    case ImageLayout::kAttachment:
+      if (is_color_attachment) {
+        return VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+      } else {
+        return VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+      }
+    case ImageLayout::kShaderReadOnly:
+      return VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    case ImageLayout::kTransferSrc:
+      return VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+  }
+  UNREACHABLE();
+  return VK_IMAGE_LAYOUT_UNDEFINED;
+}
+
 struct SubpassData {
   std::vector<VkAttachmentReference> color_attachments;
   VkAttachmentReference depth_stencil_attachment;
   std::vector<VkAttachmentReference> input_attachments;
   std::vector<uint32_t> preserve_attachments;
 };
+
 }  // namespace
 
 VulkanRenderPass::VulkanRenderPass(
     const DeviceContext& device_ctx,
     AttachmentManager& attachment_mgr,
+    bool do_clear_attachments,
+    ImageLayout initial_layout,
+    ImageLayout final_layout,
     const std::vector<SubpassDescriptor>& subpass_descriptors)
     : RenderPass(device_ctx), vk_render_pass_{VK_NULL_HANDLE}, num_subpasses_{0} {
   // attachment descs for renderpass createinfo
@@ -42,20 +67,25 @@ VulkanRenderPass::VulkanRenderPass(
   auto const& layout = attachment_mgr.getLayout();
   vk_attachment_descs.reserve(layout.attachments.size());
   std::set<uint32_t> attachment_id_set;
+  VkAttachmentLoadOp load_op;
+  if (do_clear_attachments) {
+    load_op = VK_ATTACHMENT_LOAD_OP_CLEAR;
+  } else {
+    load_op = (initial_layout == ImageLayout::kUndefined)
+                  ? VK_ATTACHMENT_LOAD_OP_DONT_CARE
+                  : VK_ATTACHMENT_LOAD_OP_LOAD;
+  }
   for (auto const& item : layout.attachments) {
     auto attachment_index = layout.getIndex(item.bind_point);
     VkAttachmentDescription vk_desc = {};
     vk_desc.flags = 0;  // optional - alias bit
     vk_desc.format = pixel_format_to_vk_format(item.format);
     vk_desc.samples = num_samples_to_vk_sample_flag_bits(item.num_samples);
+    vk_desc.loadOp = load_op;
     if (AttachmentManager::isColorAttachment(item.bind_point)) {
-      // TODO: VK_ATTACHMENT_LOAD_OP_CLEAR support
-      // vk_desc.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-      vk_desc.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+      vk_desc.initialLayout = image_layout_to_vk_image_layout(initial_layout, true);
+      vk_desc.finalLayout = image_layout_to_vk_image_layout(final_layout, true);
       vk_desc.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-      vk_desc.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-      vk_desc.finalLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-
       VkAttachmentReference ref = {};
       ref.attachment = attachment_index;
       ref.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -63,12 +93,10 @@ VulkanRenderPass::VulkanRenderPass(
     } else {
       CHECK_EQ(have_depth_stencil, false)
           << "Only one depth / stencil attachment supported";
-      // TODO: VK_ATTACHMENT_LOAD_OP_CLEAR support
-      vk_desc.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-      vk_desc.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+      vk_desc.stencilLoadOp = load_op;
       vk_desc.stencilStoreOp = VK_ATTACHMENT_STORE_OP_STORE;
       // TODO: stencil vs depth+stencil
-      vk_desc.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+      vk_desc.initialLayout = image_layout_to_vk_image_layout(initial_layout, false);
       vk_desc.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
       vk_depth_stencil_ref.attachment = attachment_index;
@@ -88,17 +116,16 @@ VulkanRenderPass::VulkanRenderPass(
   std::vector<VkSubpassDescription> vk_subpass_descs;
   vk_subpass_descs.reserve(num_subpasses);
   std::vector<SubpassData> subpass_data(num_subpasses);
-  subpass_attachment_counts_.reserve(num_subpasses);
+  subpass_color_attachment_counts_.reserve(num_subpasses);
 
   if (subpass_descriptors.empty()) {
     // No subpass specified so use all attachments for required subpass 0
     VkSubpassDescription desc = {};
     desc.colorAttachmentCount = vk_color_refs.size();
     desc.pColorAttachments = vk_color_refs.data();
-    subpass_attachment_counts_.push_back(desc.colorAttachmentCount);
+    subpass_color_attachment_counts_.push_back(desc.colorAttachmentCount);
     if (have_depth_stencil) {
       desc.pDepthStencilAttachment = &vk_depth_stencil_ref;
-      subpass_attachment_counts_.back()++;
     }
     vk_subpass_descs.push_back(desc);
   } else {
@@ -110,7 +137,7 @@ VulkanRenderPass::VulkanRenderPass(
       // Loop over subpass attachments building references and updating
       // unused attachments set needed to populate pPreserveAttachments
       auto unused_attachments = attachment_id_set;
-      uint32_t attachment_count = 0;
+      uint32_t color_attachment_count = 0;
       for (auto const& attachment : subpass.attachments) {
         auto attachment_index = layout.getIndex(attachment);
         if (AttachmentManager::isColorAttachment(attachment)) {
@@ -118,14 +145,13 @@ VulkanRenderPass::VulkanRenderPass(
           ref.attachment = attachment_index;
           ref.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
           data.color_attachments.push_back(ref);
-          attachment_count++;
+          color_attachment_count++;
         } else {
           data.depth_stencil_attachment = vk_depth_stencil_ref;
-          attachment_count++;
         }
         unused_attachments.erase(attachment_index);
       }
-      subpass_attachment_counts_.push_back(attachment_count);
+      subpass_color_attachment_counts_.push_back(color_attachment_count);
 
       // Input attachments
       for (auto const& input_attachment : subpass_descriptors[i].input_attachments) {
@@ -207,9 +233,9 @@ VulkanRenderPass::~VulkanRenderPass() {
   cleanupResourceBase();
 }
 
-uint32_t VulkanRenderPass::getSubpassAttachmentCount(uint32_t subpass_index) const {
-  CHECK_LT(subpass_index, subpass_attachment_counts_.size());
-  return subpass_attachment_counts_[subpass_index];
+uint32_t VulkanRenderPass::getSubpassColorAttachmentCount(uint32_t subpass_index) const {
+  CHECK_LT(subpass_index, subpass_color_attachment_counts_.size());
+  return subpass_color_attachment_counts_[subpass_index];
 }
 
 void VulkanRenderPass::cleanupResourceBase() {

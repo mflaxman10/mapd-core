@@ -94,6 +94,9 @@ resource_ptr<Texture2dArray> GLResourceManager::createTexture2dArray(
 resource_ptr<RenderPass> GLResourceManager::createRenderPass(
     std::string_view resource_tracking_string,
     AttachmentManager& attachment_mgr,
+    bool do_clear_attachments,
+    ImageLayout initial_layout,
+    ImageLayout final_layout,
     const std::vector<SubpassDescriptor>& subpass_descriptors) {
   auto r(
       std::make_unique<GLRenderPass>(device_ctx_, attachment_mgr, subpass_descriptors));

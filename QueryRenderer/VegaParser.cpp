@@ -410,9 +410,9 @@ void VegaParser::parseInternal(const std::string& json_str) {
             // existing references. One way to do this is store a map of all objects
             // changing in-place in order to validate.
             auto curr_scale_type = getScaleTypeFromJSONObj(scale_item_loc);
-            auto curr_accum_render = scale->getAccumRender();
-            auto curr_accum_type = curr_accum_render ? curr_accum_render->getType()
-                                                     : AccumulatorType::kUndefined;
+            auto* curr_accum_state = scale->getAccumState();
+            auto curr_accum_type = curr_accum_state ? curr_accum_state->getType()
+                                                    : AccumulatorType::kUndefined;
             QueryDataType range_data_type;
             if (scale->getType() != curr_scale_type ||
                 curr_accum_type != getScaleAccumulatorTypeFromJSONObj(scale_item_loc) ||
@@ -456,7 +456,6 @@ void VegaParser::parseInternal(const std::string& json_str) {
           scale = ctx_.getScale(unvisited_name);
           scale->markForDeletion();
           scale_name_lookup.erase(unvisited_name);
-          ctx_.accumulator_scales_.erase(unvisited_name);
           scale_events[static_cast<size_t>(RefEventType::REMOVE)].push_back(scale);
         }
 
@@ -464,7 +463,6 @@ void VegaParser::parseInternal(const std::string& json_str) {
         for (auto& kv : ctx_.scale_config_map_) {
           const auto scale = ctx_.getScale(kv->getNameRef());
           scale->markForDeletion();
-          ctx_.accumulator_scales_.erase(kv->getNameRef());
           scale_events[static_cast<size_t>(RefEventType::REMOVE)].push_back(scale);
         }
         ctx_.scale_config_map_.clear();

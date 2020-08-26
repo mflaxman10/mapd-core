@@ -7,7 +7,8 @@
 #include "QueryEngine/Execute.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/Scales/BaseScaleRef.h"
-#include "QueryRenderer/Scales/ScaleAccumRender.h"
+#include "QueryRenderer/Scales/ScaleAccumRenderState.h"
+#include "QueryRenderer/Scales/ScaleAccumState.h"
 #include "QueryRenderer/Scales/ScaleDomainRangeData.h"
 
 namespace QueryRenderer {
@@ -156,7 +157,7 @@ class ScaleRef : public BaseScaleRef {
     updateDomainRange(
         scale_->hasDomainDataChanged(),
         scale_->hasRangeDataChanged(),
-        scale_->getAccumRender() && scale_->getAccumRender()->hasPctAccumChanged());
+        scale_->getAccumState() && scale_->getAccumState()->hasPctAccumChanged());
 
     // if we get to this point, that means the scale is going to be used by a mark.
     // So we'll initialize any gpu resources the scale may use now.
@@ -167,11 +168,12 @@ class ScaleRef : public BaseScaleRef {
     RENDER_LOG_SCOPE();
     verifyScalePointer();
 
-    auto accum_render = scale_->getAccumRender();
+    auto* accum_state = scale_->getAccumState();
+    auto* accum_render_state = scale_->getAccumRenderState();
     bool coerce_domain =
         (coerced_domain_data_ != nullptr &&
-         (accum_render == nullptr || accum_render->supportsDomainCoercion()));
-    bool coerce_range = coerced_range_data_ != nullptr && accum_render == nullptr;
+         (accum_state == nullptr || accum_state->supportsDomainCoercion()));
+    bool coerce_range = coerced_range_data_ != nullptr && accum_state == nullptr;
 
     const SQLTypeInfo* sql_type_info = nullptr;
     const auto column_name = getDataColumnName();
@@ -216,12 +218,12 @@ class ScaleRef : public BaseScaleRef {
     scale_->bindUniforms(
         material, extra_suffix, !coerce_domain, !coerce_range, true, sql_type_info);
 
-    if (accum_render) {
-      if (accum_render->getType() == AccumulatorType::kPct && pct_cat_val_) {
-        accum_render->bindUniforms(
+    if (accum_state && accum_render_state) {
+      if (accum_state->getType() == AccumulatorType::kPct && pct_cat_val_) {
+        accum_render_state->bindUniforms(
             material, extra_suffix, pct_cat_val_.get(), pct_margin_val_.get());
       } else {
-        accum_render->bindUniforms(material, extra_suffix, nullptr, nullptr);
+        accum_render_state->bindUniforms(material, extra_suffix, nullptr, nullptr);
       }
     }
   }
@@ -269,9 +271,9 @@ class ScaleRef : public BaseScaleRef {
     sorted_ = false;
 
     const bool is_domain_continuous = isContinuousDomainScale(scale_->getType());
-    auto accum_render = scale_->getAccumRender();
+    auto* accum_state = scale_->getAccumState();
     const bool is_pct_accum =
-        accum_render && accum_render->getType() == AccumulatorType::kPct;
+        accum_state && accum_state->getType() == AccumulatorType::kPct;
 
     if (update_domain && !is_pct_accum) {
       BaseScaleDomainRangeData* domain_data = scale_->getDomainData(true);
@@ -319,7 +321,7 @@ class ScaleRef : public BaseScaleRef {
     }
 
     if (update_accum && is_pct_accum) {
-      const auto& their_pct_cat = accum_render->getPercentCategoryVal();
+      const auto& their_pct_cat = accum_state->getPercentCategoryVal();
       CHECK(their_pct_cat);
       const auto their_pct_type = their_pct_cat->getType();
       const auto our_pct_type =
@@ -338,7 +340,7 @@ class ScaleRef : public BaseScaleRef {
           pct_cat_val_->convertToType(our_pct_type);
         }
 
-        const auto& their_pct_margin = accum_render->getPercentMargin();
+        const auto& their_pct_margin = accum_state->getPercentMargin();
         if (their_pct_margin) {
           if (!pct_margin_val_) {
             pct_margin_val_ = std::make_unique<AnyDataType>();

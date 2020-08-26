@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <memory>
 
 struct RenderAccumStats {
   unsigned int min{0};
@@ -23,3 +24,5 @@ struct RenderAccumStats {
       , variance{numpixels > 0 ? double(sqdiffsum) / double(numpixels) : 0}
       , stddev{std::sqrt(variance)} {}
 };
+
+using RenderAccumStatsUqPtr = std::unique_ptr<RenderAccumStats>;

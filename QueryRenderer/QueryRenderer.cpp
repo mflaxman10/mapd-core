@@ -48,7 +48,9 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
                                  const std::set<GpuId>& usedGpus,
                                  PerPassGpuCBFunc perPassGpuCB,
                                  PassCompleteCBFunc passCompleteCB) const {
-  ScaleShPtr active_accum_scale, prev_accum_scale, curr_accum_scale;
+  ScaleAccumRenderState* active_accum_render_state{nullptr};
+  ScaleAccumRenderState* prev_accum_render_state{nullptr};
+  ScaleAccumRenderState* curr_accum_render_state{nullptr};
   int accumulator_index = 0;
   int pass_index = 0;
   int gpu_index = 0;
@@ -57,33 +59,32 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
 
   RENDER_LOG_SCOPE_P(usedGpus);
 
-  // FIXME(scb): Replace all Scale with ScaleAccumRender throughout
   for (size_t i = 0; i < ctx.mark_configs_.size(); ++i) {
-    curr_accum_scale = ctx.mark_configs_[i]->getAccumulatorScale();
-    if (active_accum_scale) {
-      if (active_accum_scale != curr_accum_scale) {
+    auto curr_accum_scale = ctx.mark_configs_[i]->getAccumulatorScale();
+    curr_accum_render_state =
+        curr_accum_scale ? curr_accum_scale->getAccumRenderState() : nullptr;
+    if (active_accum_render_state) {
+      if (active_accum_render_state != curr_accum_render_state) {
         if (passCompleteCB) {
-          passCompleteCB(usedGpus,
-                         pass_gpus,
-                         ctx,
-                         pass_index++,
-                         active_accum_scale->getAccumRender());
+          passCompleteCB(
+              usedGpus, pass_gpus, ctx, pass_index++, active_accum_render_state);
         }
-        prev_accum_scale = active_accum_scale;
+        prev_accum_render_state = active_accum_render_state;
         pass_gpus.clear();
         accumulator_index = 0;
       } else {
         accumulator_index++;
       }
-    } else if (curr_accum_scale) {
-      prev_accum_scale = nullptr;
+    } else if (curr_accum_render_state) {
+      prev_accum_render_state = nullptr;
     } else {
-      prev_accum_scale = nullptr;
+      prev_accum_render_state = nullptr;
       accumulator_index = 0;
     }
-    active_accum_scale = curr_accum_scale;
+    active_accum_render_state = curr_accum_render_state;
 
-    RENDER_LOG() << "Drawing mark " << i << (active_accum_scale ? " with accum" : "");
+    RENDER_LOG() << "Drawing mark " << i
+                 << (active_accum_render_state ? " with accum" : "");
 
     gpu_index = 0;
     for (auto gpu_id : usedGpus) {
@@ -91,12 +92,12 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
       auto const& device_context = gpu_data.getDeviceContext();
       DeviceContext::ContextGuard ctx_guard(&device_context, false);
 
-      if (prev_accum_scale) {
-        prev_accum_scale->getAccumRender()->postRender(gpu_id);
+      if (prev_accum_render_state) {
+        prev_accum_render_state->postRender(gpu_id);
       }
 
-      if (accumulator_index == 0 && active_accum_scale) {
-        active_accum_scale->getAccumRender()->preRender(gpu_id);
+      if (accumulator_index == 0 && active_accum_render_state) {
+        active_accum_render_state->preRender(gpu_id, ctx.getWidth(), ctx.getHeight());
       }
 
       auto gl_context = OpenGLContext::getGLFromDevice(device_context);
@@ -131,18 +132,17 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
         pass_gpus.insert(gpu_id);
 
         if (perPassGpuCB) {
-          perPassGpuCB(
-              gpu_data.getDeviceContext(),
-              *framebuffer,
-              ctx,
-              gpu_index++,
-              active_accum_scale ? active_accum_scale->getAccumRender() : nullptr,
-              accumulator_index);
+          perPassGpuCB(gpu_data.getDeviceContext(),
+                       *framebuffer,
+                       ctx,
+                       gpu_index++,
+                       active_accum_render_state,
+                       accumulator_index);
         }
       }
     }
 
-    if (!active_accum_scale) {
+    if (!active_accum_render_state) {
       if (passCompleteCB) {
         passCompleteCB(usedGpus, pass_gpus, ctx, pass_index++, nullptr);
       }
@@ -150,18 +150,17 @@ void QueryRenderer::renderPasses(const QueryRendererContext& ctx,
     }
   }
 
-  if (active_accum_scale) {
+  if (active_accum_render_state) {
     // finish the accumulation by running the blending pass
     if (passCompleteCB) {
-      passCompleteCB(
-          usedGpus, pass_gpus, ctx, pass_index++, active_accum_scale->getAccumRender());
+      passCompleteCB(usedGpus, pass_gpus, ctx, pass_index++, active_accum_render_state);
     }
     pass_gpus.clear();
 
     for (auto gpu_id : usedGpus) {
       auto& gpu_data = global_context_.getGpuData(gpu_id);
       DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
-      active_accum_scale->getAccumRender()->postRender(gpu_id);
+      active_accum_render_state->postRender(gpu_id);
     }
   }
 }
@@ -190,23 +189,24 @@ void QueryRenderer::render(QueryRendererContext& ctx,
           ctx.hit_test_buffers_->createPbo(gpu_id);
         }
         CHECK(render_fbo);
-        QueryRenderer::renderPasses(
-            ctx,
-            {gpu_id},
-            nullptr,
-            [&device_context, render_fbo, &ctx](const std::set<GpuId>&,
-                                                const std::set<GpuId>&,
-                                                const QueryRendererContext&,
-                                                int,
-                                                ScaleAccumRender* scale_accum_render) {
-              if (scale_accum_render) {
-                ctx.getGlobalContext().getAccumRenderer().render(*scale_accum_render,
-                                                                 device_context,
-                                                                 *render_fbo,
-                                                                 ctx.getWidth(),
-                                                                 ctx.getHeight());
-              }
-            });
+        QueryRenderer::renderPasses(ctx,
+                                    {gpu_id},
+                                    nullptr,
+                                    [&device_context, render_fbo, &ctx](
+                                        const std::set<GpuId>&,
+                                        const std::set<GpuId>&,
+                                        const QueryRendererContext&,
+                                        int,
+                                        ScaleAccumRenderState* scale_accum_render_state) {
+                                      if (scale_accum_render_state) {
+                                        ctx.getGlobalContext().getAccumRenderer().render(
+                                            *scale_accum_render_state,
+                                            device_context,
+                                            *render_fbo,
+                                            ctx.getWidth(),
+                                            ctx.getHeight());
+                                      }
+                                    });
 
         auto aa_fbo = runAntialiasingPass(ctx, gpu_data, *render_fbo);
         if (ctx.doHitTest()) {
@@ -322,7 +322,7 @@ auto render_raw_pass_complete_single(RootPerGpuData* perGpuData,
              const std::set<GpuId>& passUsedGpus,
              const QueryRendererContext& render_context,
              int passCnt,
-             ScaleAccumRender* accumRenderer) mutable {
+             ScaleAccumRenderState* scale_accum_render_state) mutable {
     auto width = render_context.getWidth();
     auto height = render_context.getHeight();
     if (passUsedGpus.size()) {
@@ -333,10 +333,11 @@ auto render_raw_pass_complete_single(RootPerGpuData* perGpuData,
 
       IdBufferTuple id_buffers;
 
-      if (accumRenderer) {
+      if (scale_accum_render_state) {
         // Loop over the accumulator texture array and copy the raw pixel
         // data into the linear cpu buffer (size = num_tex * width * height)
-        auto& textures = accumRenderer->getTextureArrayRef(deviceContext->getGpuId());
+        auto& textures =
+            scale_accum_render_state->getTextureArrayRef(deviceContext->getGpuId());
 
         CHECK(textures.size());
         auto tx_width = textures[0]->getWidth();
@@ -419,7 +420,7 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
              const std::set<GpuId>& passUsedGpus,
              const QueryRendererContext& render_context,
              int pass_index,
-             ScaleAccumRender* accumRenderer) {
+             ScaleAccumRenderState* scale_accum_render_state) {
     if (passUsedGpus.size()) {
       const auto& device_context = compositor->getDeviceContext();
       DeviceContext::ContextGuard ctx_guard(&device_context, false);
@@ -432,7 +433,7 @@ auto render_raw_pass_complete_multi(RootPerGpuData* compGpuData,
       auto do_hit_test = render_context.doHitTest();
 
       IdBufferTuple id_buffers;
-      if (accumRenderer) {
+      if (scale_accum_render_state) {
         // copy accumulation buffers
         auto tex_array = compositor->getAccumulationTextureArrayPtr();
         auto tx_width = tex_array->getWidth();

@@ -859,11 +859,11 @@ std::vector<BaseMark::CoordAttrInfo2d> BaseMark::getCoordProps() const {
 
 void BaseMark::_insertAccumulationShaderCode(ShaderBuilder& fragBuilder) {
   if (hasAccumulator()) {
-    auto scale_ptr = _ctx.getScale(getAccumulatorScaleName());
-    auto accum_render = scale_ptr->getAccumRender();
-    CHECK(accum_render);
+    auto scale = _ctx.getScale(getAccumulatorScaleName());
+    auto* accum_state = scale->getAccumState();
+    CHECK(accum_state);
     fragBuilder.replaceFunctionDefinition(
-        "getFragColor", accum_render->get1stPassFragSource(fragBuilder), true);
+        "getFragColor", accum_state->get1stPassFragSource(fragBuilder), true);
   }
 }
 

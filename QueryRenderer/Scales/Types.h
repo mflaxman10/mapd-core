@@ -67,8 +67,10 @@ class BaseScaleRef;
 using ScaleRefShPtr = std::shared_ptr<BaseScaleRef>;
 using ScaleRefWkPtr = std::weak_ptr<BaseScaleRef>;
 
-class ScaleAccumRender;
-using ScaleAccumRenderUqPtr = std::unique_ptr<ScaleAccumRender>;
+class ScaleAccumState;
+using ScaleAccumStateUqPtr = std::unique_ptr<ScaleAccumState>;
+class ScaleAccumRenderState;
+using ScaleAccumRenderStateUqPtr = std::unique_ptr<ScaleAccumRenderState>;
 
 std::string to_string(const ScaleType scale_type);
 std::string to_string(const AccumulatorType accum_type);

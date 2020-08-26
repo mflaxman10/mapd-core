@@ -20,7 +20,8 @@
 #include "QueryRenderer/Rendering/RenderAccumStats.h"
 #include "QueryRenderer/Scales/BaseScale.h"
 #include "QueryRenderer/Scales/BaseScaleRef.h"
-#include "QueryRenderer/Scales/ScaleAccumRender.h"
+#include "QueryRenderer/Scales/ScaleAccumRenderState.h"
+#include "QueryRenderer/Scales/ScaleAccumState.h"
 #include "QueryRenderer/Scales/Utils.h"
 #include "QueryRenderer/Utils/StringUtils.h"
 #include "Shared/scope.h"
@@ -36,14 +37,15 @@ using ::gfx::Texture2dArray;
 using ::gfx::TypeGLSLShPtr;
 using ::gfx::GL::OpenGLContext;
 
-RenderAccumStats AccumRenderer::runExtentsPass(const gfx::DeviceContext& device_context,
-                                               const AccumExtentsPipelines& pipelines,
-                                               Texture2d* extent_texture,
-                                               const Texture2d* texture,
-                                               const Texture2dArray* texture_array,
-                                               bool do_calc_std_dev,
-                                               const uint32_t width,
-                                               const uint32_t height) {
+RenderAccumStatsUqPtr AccumRenderer::runExtentsPass(
+    const gfx::DeviceContext& device_context,
+    const AccumExtentsPipelines& pipelines,
+    Texture2d* extent_texture,
+    const Texture2d* texture,
+    const Texture2dArray* texture_array,
+    bool do_calc_std_dev,
+    const uint32_t width,
+    const uint32_t height) {
   auto gl_context = OpenGLContext::getGLFromDevice(device_context);
   CHECK(texture || texture_array) << "runExtentsPass requires a texture or texture array";
   {
@@ -111,18 +113,11 @@ RenderAccumStats AccumRenderer::runExtentsPass(const gfx::DeviceContext& device_
                             gfx::PixelFormat::kR32UI,
                             extents.data(),
                             sizeof(unsigned int) * extents.size());
-  RenderAccumStats stats(extents);
 
-#if 0
-  std::cerr << "CROOT - the extents - min: " << stats.min << ", max: " << stats.max << ", allCnt: " << stats.count
-            << ", numAccumPixels: " << stats.numpixels << ", mean: " << stats.avg << ", stdDev cnt: " << stats.sqdiffsum
-            << ", variance: " << stats.variance << ", std dev: " << stats.stddev << std::endl;
-#endif
-
-  return stats;
+  return std::make_unique<RenderAccumStats>(extents);
 }
 
-void AccumRenderer::render(ScaleAccumRender& scale,
+void AccumRenderer::render(ScaleAccumRenderState& scale_accum_render_state,
                            const gfx::DeviceContext& device_context,
                            QueryFramebuffer& framebuffer,
                            const uint32_t width,
@@ -152,10 +147,12 @@ void AccumRenderer::render(ScaleAccumRender& scale,
 
   fbo->activateEnabledAttachmentsForDrawing();
 
-  auto& accumulator_texture_array = scale.getTextureArrayRef(gpu_id);
+  auto& accumulator_texture_array = scale_accum_render_state.getTextureArrayRef(gpu_id);
 
-  if (scale.getType() == AccumulatorType::kDensity &&
-      (scale.doFindMinDensity() || scale.doFindMaxDensity() || scale.doFindStdDev())) {
+  if (scale_accum_render_state.getAccumulatorType() == AccumulatorType::kDensity &&
+      (scale_accum_render_state.getDoFindMinDensity() ||
+       scale_accum_render_state.getDoFindMaxDensity() ||
+       scale_accum_render_state.getDoFindStdDev())) {
     // there should only be 1 accumulation texture when the accumulation
     // type is DENSITY
 
@@ -163,7 +160,7 @@ void AccumRenderer::render(ScaleAccumRender& scale,
 
     // Get the extents from the texture pools. This involves building a shader
     // and running a full-screen pass.
-    RenderAccumStats accum_stats;
+    RenderAccumStatsUqPtr accum_stats;
     extent_texture = global_gpu_data.getAccumTxPool().acquireExtentsTexture();
     CHECK(extent_texture);
     if (comp_texture_array) {  // compositor texture array
@@ -173,7 +170,7 @@ void AccumRenderer::render(ScaleAccumRender& scale,
                                    extent_texture,
                                    nullptr,
                                    comp_texture_array,
-                                   scale.doFindStdDev(),
+                                   scale_accum_render_state.getDoFindStdDev(),
                                    width,
                                    height);
     } else {
@@ -183,11 +180,11 @@ void AccumRenderer::render(ScaleAccumRender& scale,
                                    extent_texture,
                                    accumulator_texture_array[0],
                                    nullptr,
-                                   scale.doFindStdDev(),
+                                   scale_accum_render_state.getDoFindStdDev(),
                                    width,
                                    height);
     }
-    scale.setAccumStats(accum_stats);
+    scale_accum_render_state.setAccumStats(std::move(accum_stats));
   }
 
   // make sure the command buffer is flushed to ensure all previous commands are
@@ -206,9 +203,9 @@ void AccumRenderer::render(ScaleAccumRender& scale,
 
   gfx::Material* accum_material_ptr = nullptr;
   if (comp_texture_array) {
-    accum_material_ptr = scale.get2ndPassMaterialArray(gpu_id);
+    accum_material_ptr = scale_accum_render_state.get2ndPassMaterialArray(gpu_id);
   } else {
-    accum_material_ptr = scale.get2ndPassMaterialSingle(gpu_id);
+    accum_material_ptr = scale_accum_render_state.get2ndPassMaterialSingle(gpu_id);
   }
   accum_material_ptr->clearResourceBindingCache();
 
@@ -220,13 +217,15 @@ void AccumRenderer::render(ScaleAccumRender& scale,
                                                    accumulator_texture_array);
   }
 
-  if (scale.doFindMinDensity() || scale.doFindMaxDensity() || scale.doFindStdDev()) {
+  if (scale_accum_render_state.getDoFindMinDensity() ||
+      scale_accum_render_state.getDoFindMaxDensity() ||
+      scale_accum_render_state.getDoFindStdDev()) {
     CHECK(extent_texture);
     accum_material_ptr->setSamplerAttribute("densityExtents", *extent_texture);
   }
 
   bool use_domain, use_range;
-  switch (scale.getType()) {
+  switch (scale_accum_render_state.getAccumulatorType()) {
     case AccumulatorType::kMin:
     case AccumulatorType::kMax:
     case AccumulatorType::kBlend:
@@ -239,30 +238,35 @@ void AccumRenderer::render(ScaleAccumRender& scale,
       use_range = true;
       break;
     default:
-      THROW_RUNTIME_EX("Accumulator type " + to_string(scale.getType()) +
+      THROW_RUNTIME_EX("Accumulator type " +
+                       to_string(scale_accum_render_state.getAccumulatorType()) +
                        " is currently unsupported for rendering");
   }
 
-  scale.getParentScale().bindUniforms(*accum_material_ptr,
-                                      "_ACCUMULATION",  // TODO(croot): expose as global
-                                      use_domain,
-                                      use_range,
-                                      false,
-                                      nullptr);
+  scale_accum_render_state.getParentScale().bindUniforms(
+      *accum_material_ptr,
+      "_ACCUMULATION",  // TODO(croot): expose as global
+      use_domain,
+      use_range,
+      false,
+      nullptr);
 
-  accum_material_ptr->setUniformAttribute<uint32_t>("minDensity", scale.getMinDensity());
-  accum_material_ptr->setUniformAttribute<uint32_t>("maxDensity", scale.getMaxDensity());
+  accum_material_ptr->setUniformAttribute<uint32_t>(
+      "minDensity", scale_accum_render_state.getMinDensity());
+  accum_material_ptr->setUniformAttribute<uint32_t>(
+      "maxDensity", scale_accum_render_state.getMaxDensity());
   accum_material_ptr->setUniformAttribute<float>(
-      "minStdDev", static_cast<float>(scale.getNumMinStdDev()));
+      "minStdDev", static_cast<float>(scale_accum_render_state.getNumMinStdDev()));
   accum_material_ptr->setUniformAttribute<float>(
-      "maxStdDev", static_cast<float>(scale.getNumMaxStdDev()));
+      "maxStdDev", static_cast<float>(scale_accum_render_state.getNumMaxStdDev()));
 
-  scale.getParentScale().bindAccumulatorColors(*accum_material_ptr, "inColors");
+  scale_accum_render_state.getParentScale().bindAccumulatorColors(*accum_material_ptr,
+                                                                  "inColors");
 
   if (comp_texture_array) {
-    gl_context->bindPipeline(*scale.getPipelineArray(gpu_id));
+    gl_context->bindPipeline(*scale_accum_render_state.getPipelineArray(gpu_id));
   } else {
-    gl_context->bindPipeline(*scale.getPipelineSingle(gpu_id));
+    gl_context->bindPipeline(*scale_accum_render_state.getPipelineSingle(gpu_id));
   }
 
   gl_context->drawFullscreenQuad();

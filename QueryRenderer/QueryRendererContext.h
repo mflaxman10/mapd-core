@@ -169,8 +169,6 @@ class QueryRendererContext {
 
   std::set<GpuId> getUsedGpus() const;
 
-  void addAccumulatorScale(const std::string& scaleName);
-  void removeAccumulatorScale(const std::string& scaleName);
   // Get the max used accumulator textures. Used to initialize compositor resources
   uint32_t getNumRequiredAccumulatorTextures() const;
 
@@ -309,7 +307,6 @@ class QueryRendererContext {
   ScaleConfigMap scale_config_map_;
   MarkUqPtrVector mark_configs_;
 
-  std::unordered_set<std::string> accumulator_scales_;
   uint32_t num_required_accumulator_textures_;
 
   //

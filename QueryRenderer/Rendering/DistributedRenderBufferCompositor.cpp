@@ -366,11 +366,11 @@ void DistributedRenderBufferCompositor::render(
               CHECK(markConfigs.size() >= 1 && markConfigs[0]->hasAccumulator());
               auto scalePtr = markConfigs[0]->getAccumulatorScale();
               CHECK(scalePtr);
-              auto scale_accum_render = scalePtr->getAccumRender();
-              CHECK(scale_accum_render);
-              scale_accum_render->initGpuResources(ctx, true);
+              auto scale_accum_render_state = scalePtr->getAccumRenderState();
+              CHECK(scale_accum_render_state);
+              scale_accum_render_state->initGpuResources(ctx, true);
               ctx.getGlobalContext().getAccumRenderer().render(
-                  *scale_accum_render,
+                  *scale_accum_render_state,
                   deviceContext,
                   _framebuffer,
                   width,

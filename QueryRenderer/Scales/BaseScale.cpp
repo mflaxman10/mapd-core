@@ -89,12 +89,12 @@ bool BaseScale::updateFromJSONObj(const JSONLocation& json_loc) {
             "values which are used as percentages of the final accumulation "
             "counts."));
 
-    if (accum_render_ != nullptr) {
+    if (accum_state_ != nullptr) {
       // Let the accumulation render do any processing/validation post json update.
       // Also let the accumulation render know if any properties changed so it can rebuild
       // the second pass shader
       // TODO(croot): Would this be better if it were a pull system rather than a push?
-      accum_render_->postScaleUpdateFromJSONObj(props_changed);
+      accum_state_->postScaleUpdateFromJSONObj(props_changed);
     }
   } else if (json_path_ != json_loc.getPathRef()) {
     dr_changed_flags_ = ScaleDRChangedFlags::kNone;
@@ -135,9 +135,9 @@ QueryDataType BaseScale::getPrimaryDomainDataType() const {
   // FIXME(scb): Called by RenderProperty in this very specific circumstance. This logic
   // really needs to be elsewhere, since it's a coupling between RenderProperty and
   // accumulation, and Scales are caught in the crossfire.
-  if (accum_render_ != nullptr && accum_render_->getType() == AccumulatorType::kPct &&
-      accum_render_->getPercentCategoryVal()) {
-    return accum_render_->getPercentCategoryVal()->getType();
+  if (accum_state_ != nullptr && accum_state_->getType() == AccumulatorType::kPct &&
+      accum_state_->getPercentCategoryVal()) {
+    return accum_state_->getPercentCategoryVal()->getType();
   }
 
   return getDomainDataType();
@@ -287,17 +287,20 @@ bool BaseScale::supportsAccumNulls() const {
   return impl_->supportsAccumNulls();
 }
 
-ScaleAccumRender* BaseScale::getAccumRender() const {
-  return accum_render_.get();
+ScaleAccumState* BaseScale::getAccumState() const {
+  return accum_state_.get();
+}
+
+ScaleAccumRenderState* BaseScale::getAccumRenderState() const {
+  return accum_render_state_.get();
 }
 
 AccumulatorType BaseScale::getAccumulatorType() const {
-  return accum_render_ != nullptr ? accum_render_->getType()
-                                  : AccumulatorType::kUndefined;
+  return accum_state_ != nullptr ? accum_state_->getType() : AccumulatorType::kUndefined;
 }
 
 bool BaseScale::hasAccumulator() const {
-  return accum_render_ != nullptr;
+  return accum_state_ != nullptr;
 }
 
 uint32_t BaseScale::getNumValuesForAccumulation() const {
@@ -307,14 +310,17 @@ uint32_t BaseScale::getNumValuesForAccumulation() const {
 bool BaseScale::updateAccumulatorFromJSONObj(const JSONLocation& json_loc) {
   auto type = getScaleAccumulatorTypeFromJSONObj(json_loc);
   if (type != AccumulatorType::kUndefined) {
-    if (accum_render_ == nullptr) {
-      accum_render_ = std::make_unique<ScaleAccumRender>(*this, ctx_);
-      CHECK(accum_render_);
+    if (accum_state_ == nullptr) {
+      accum_state_ = std::make_unique<ScaleAccumState>(*this, ctx_);
+      CHECK(accum_state_);
+      accum_render_state_ = std::make_unique<ScaleAccumRenderState>(*accum_state_);
+      CHECK(accum_render_state_);
     }
-    accumulator_changed_ = accum_render_->updateFromJSONObj(json_loc);
-  } else if (accum_render_ != nullptr) {
+    accumulator_changed_ = accum_state_->updateFromJSONObj(json_loc);
+  } else if (accum_state_ != nullptr) {
     // purge existing accumulation renderer
-    accum_render_ = nullptr;
+    accum_render_state_ = nullptr;
+    accum_state_ = nullptr;
     accumulator_changed_ = true;
   }
   return accumulator_changed_;
@@ -334,7 +340,7 @@ void BaseScale::bindUniforms(gfx::Material& material,
   RENDER_LOG_SCOPE();
   // configure binding options
   BindOptions bind_options{
-      use_domain, use_range, use_accum && (accum_render_ != nullptr), true};
+      use_domain, use_range, use_accum && (accum_state_ != nullptr), true};
   impl_->modifyBindOptions(bind_options);
   impl_->bindUniforms(material, extra_suffix, bind_options, sql_type_info);
 }
@@ -361,7 +367,7 @@ void BaseScale::buildSubroutineBindings(gfx::ShaderManager::Builder& builder,
     // - accumulator allows it AND NOT
     // - final accumulation pass
     if (!is_accum_final_pass && impl_->hasNullValue() &&
-        ((accum_render_ == nullptr) || accum_render_->supportsCustomNullValue())) {
+        ((accum_state_ == nullptr) || accum_state_->supportsCustomNullValue())) {
       builder.addSubroutineBinding(
           "isNullValFunc_" + postfix, "isNullVal_" + postfix, false);
     } else {
@@ -395,7 +401,7 @@ static std::string get_scale_shader_template_name(const BaseScale::ScaleShaderTy
 // sub-components (multi-string), we should use that instead to keep
 // the Scale code in a separate parse tree.
 
-// NOTE: refPtr will be null when called from ScaleAccumRender
+// NOTE: refPtr will be null when called from ScaleAccumState
 std::string BaseScale::getGLSLCode(const BaseScaleRef* ref,
                                    const std::string& extra_suffix,
                                    bool use_accum) const {
@@ -414,7 +420,7 @@ std::string BaseScale::getGLSLCode(const BaseScaleRef* ref,
   bool enable_accum = use_accum && hasAccumulator();
   std::string template_name;
   if (enable_accum) {
-    template_name = accum_render_->getScaleShaderTemplateOverride();
+    template_name = accum_state_->getScaleShaderTemplateOverride();
   }
   if (template_name.empty()) {
     template_name = get_scale_shader_template_name(scale_shader_type);
@@ -427,7 +433,7 @@ std::string BaseScale::getGLSLCode(const BaseScaleRef* ref,
   auto sub_builder = ctx_.getShaderManager().createBuilder(template_name);
 
   if (enable_accum) {
-    updated_flags |= accum_render_->updateScaleShaderBuilder(ref, *sub_builder);
+    updated_flags |= accum_state_->updateScaleShaderBuilder(ref, *sub_builder);
   }
 
   if ((ScaleShaderUpdateFlags::kDomain & updated_flags) ==
@@ -476,8 +482,8 @@ void BaseScale::postJSONUpdate() {
   // that's called in QueryRendererContext::update?
   dr_changed_flags_ = ScaleDRChangedFlags::kNone;
   accumulator_changed_ = false;
-  if (accum_render_) {
-    accum_render_->resetChangedFlags();
+  if (accum_state_) {
+    accum_state_->resetChangedFlags();
   }
 
   auto domain = getDomainData();
@@ -515,8 +521,8 @@ void BaseScale::toJSONInternal(rapidjson::Value& obj,
   CHECK(range);
   obj.AddMember("range", range->toJSON(allocator), allocator);
 
-  if (accum_render_ != nullptr) {
-    accum_render_->toJSON(obj, allocator);
+  if (accum_state_ != nullptr) {
+    accum_state_->toJSON(obj, allocator);
   }
 
   impl_->toJSONInternal(obj, allocator);
@@ -561,7 +567,7 @@ bool BaseScale::isShaderDirty() const {
   if (impl_->havePropertiesChanged() || accumulator_changed_ || size_changed) {
     return true;
   }
-  if (accum_render_ && accum_render_->hasNumTexturesChanged()) {
+  if (accum_state_ && accum_state_->hasNumTexturesChanged()) {
     return true;
   }
   return false;

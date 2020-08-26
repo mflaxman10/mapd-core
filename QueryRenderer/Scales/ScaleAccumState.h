@@ -4,7 +4,6 @@
 #include <boost/noncopyable.hpp>
 
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
-#include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/Rendering/RenderAccumStats.h"
 #include "QueryRenderer/Scales/Types.h"
 #include "QueryRenderer/Types.h"
@@ -14,14 +13,13 @@ namespace QueryRenderer {
 
 class QueryFramebuffer;
 
-class ScaleAccumRender : boost::noncopyable {
+class ScaleAccumState : boost::noncopyable {
  public:
   static const uint32_t max_textures;
 
-  explicit ScaleAccumRender(BaseScale& parent_scale,
-                            QueryRendererContext& render_context);
-  ScaleAccumRender() = delete;
-  ~ScaleAccumRender();
+  explicit ScaleAccumState(BaseScale& parent_scale, QueryRendererContext& render_context);
+  ScaleAccumState() = delete;
+  ~ScaleAccumState() = default;
 
   AccumulatorType getType() const { return accumulator_type_; }
   bool supportsDomainCoercion() const;
@@ -30,11 +28,6 @@ class ScaleAccumRender : boost::noncopyable {
   static uint32_t convertNumTexturesToNumVals(const uint32_t num_textures,
                                               const AccumulatorType accum_type);
 
-  // Percent accumulation
-  void bindPercentUniforms(gfx::Material& material,
-                           const std::string& extra_suffix,
-                           const AnyDataType* pct_cat_val,
-                           const AnyDataType* pct_margin_val);
   //
   // parsing
   //
@@ -52,12 +45,6 @@ class ScaleAccumRender : boost::noncopyable {
   // Serialization
   void toJSON(rapidjson::Value& obj, rapidjson::Document::AllocatorType& allocator) const;
 
-  // uniforms
-  void bindUniforms(gfx::Material& material,
-                    const std::string& extra_suffix,
-                    const AnyDataType* pct_cat_val,
-                    const AnyDataType* pct_margin_val);
-
   //
   // Shaders
   //
@@ -72,12 +59,7 @@ class ScaleAccumRender : boost::noncopyable {
   void bindScaleSubroutines(gfx::ShaderManager::Builder& builder);
 
   // textures
-  void initGpuResources(QueryRendererContext& render_context, bool is_initializing);
-  std::vector<gfx::Texture2d*>& getTextureArrayRef(const GpuId gpu_id);  // made non-const
   uint32_t getNumTextures();
-
-  void preRender(const GpuId gpu_id);
-  void postRender(const GpuId gpu_id);
 
   //
   // Percent Accumulation
@@ -90,20 +72,7 @@ class ScaleAccumRender : boost::noncopyable {
   // FIXME(scb) - verify output is useful
   std::string toString() const;
 
-  // added (some maybe temporary)
-  BaseScale& getParentScale() const { return parent_scale_; }
-  bool doFindMinDensity() const { return do_find_min_density_; }
-  bool doFindMaxDensity() const { return do_find_max_density_; }
-  bool doFindStdDev() const { return do_find_std_dev_; }
-  uint32_t getMinDensity() const { return min_density_; }
-  uint32_t getMaxDensity() const { return max_density_; }
-  uint8_t getNumMinStdDev() const { return num_min_std_dev_; }
-  uint8_t getNumMaxStdDev() const { return num_max_std_dev_; }
-  gfx::Material* get2ndPassMaterialSingle(const GpuId gpu_id);
-  gfx::Material* get2ndPassMaterialArray(const GpuId gpu_id);
-  gfx::Pipeline* getPipelineSingle(const GpuId gpu_id);
-  gfx::Pipeline* getPipelineArray(const GpuId gpu_id);
-  void setAccumStats(const RenderAccumStats& accum_stats);
+  void setAccumStats(RenderAccumStatsUqPtr&& accum_stats);
 
  private:
   BaseScale& parent_scale_;
@@ -112,14 +81,6 @@ class ScaleAccumRender : boost::noncopyable {
 
   bool type_changed_;
   bool scale_props_changed_;
-
-  class PerGpuData;
-  using PerGpuDataMap = std::map<GpuId, PerGpuData>;
-
-  PerGpuDataMap per_gpu_data_map_;
-
-  enum PipelineIndex { kSingle, kArray };
-  gfx::PipelineDescriptorUqPtr pipeline_descriptor_;
 
   uint32_t num_values_;
   uint32_t num_textures_;
@@ -152,7 +113,7 @@ class ScaleAccumRender : boost::noncopyable {
   uint32_t max_density_;
   bool do_find_max_density_;
   bool do_find_std_dev_;
-  std::unique_ptr<RenderAccumStats> accum_stats_;
+  RenderAccumStatsUqPtr accum_stats_;
 
   std::unique_ptr<AnyDataType> pct_cat_val_;
   std::unique_ptr<AnyDataType> pct_margin_val_;
@@ -178,9 +139,6 @@ class ScaleAccumRender : boost::noncopyable {
   // etc. stuff to an interface struct/class)
   bool just_built_;
 
-  void clearResources();
-  void destroyPipelines();
-
   std::string getSubroutineName() const;
 
   // Build the full-screen shader that will gather the results from the
@@ -196,7 +154,7 @@ class ScaleAccumRender : boost::noncopyable {
 
   void setNumVals(const uint32_t num_vals);
 
-  PerGpuData& getGpuData(GpuId gpu_id);
+  friend class ScaleAccumRenderState;
 };
 
 }  // namespace QueryRenderer

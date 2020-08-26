@@ -155,7 +155,8 @@ list(APPEND QUERY_RENDERER_SOURCES
   Scales/BaseScaleDomainRangeData.cpp
   Scales/ScaleDomainRangeData.cpp
   Scales/BaseScaleRef.cpp
-  Scales/ScaleAccumRender.cpp
+  Scales/ScaleAccumState.cpp
+  Scales/ScaleAccumRenderState.cpp
   Scales/Types.cpp
   Scales/Utils.cpp)
 

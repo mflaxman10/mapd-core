@@ -1,38 +1,19 @@
-#include "QueryRenderer/Scales/ScaleAccumRender.h"
-
-#include <limits>
+#include "QueryRenderer/Scales/ScaleAccumState.h"
 
 #include <boost/algorithm/string/join.hpp>
 #include <boost/algorithm/string/replace.hpp>
 
-#include "GfxDriver/Drivers/GL/OpenGLContext.h"
-#include "GfxDriver/Pipeline/Material.h"
-#include "GfxDriver/Pipeline/PipelineDescriptor.h"
-#include "GfxDriver/RenderLogger.h"
-#include "GfxDriver/Resources/Enums.h"
-#include "GfxDriver/Resources/Pipeline.h"
-#include "QueryRenderer/Data/Types.h"
-#include "QueryRenderer/GlobalRenderContext.h"
-#include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/QueryRendererContext.h"
-#include "QueryRenderer/Rendering/QueryFramebuffer.h"
-#include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 #include "QueryRenderer/Scales/BaseScale.h"
 #include "QueryRenderer/Scales/BaseScaleRef.h"
 #include "QueryRenderer/Scales/Utils.h"
 #include "QueryRenderer/Utils/StringUtils.h"
-#include "Shared/scope.h"
 
 namespace QueryRenderer {
 
-using ::gfx::DeviceContext;
-using ::gfx::Framebuffer;
 using ::gfx::ShaderManager;
 using ::gfx::ShaderStage;
-using ::gfx::Texture2d;
-using ::gfx::Texture2dArray;
 using ::gfx::TypeGLSLShPtr;
-using ::gfx::GL::OpenGLContext;
 
 TypeGLSLShPtr get_percent_type_GLSL(const AnyDataType* pct_cat_val) {
   if (pct_cat_val) {
@@ -71,10 +52,10 @@ TypeGLSLShPtr get_percent_type_GLSL(const AnyDataType* pct_cat_val) {
 
 // TODO(scb): max_textures seems quite arbitrary, and needs to handled at a higher level
 // in conjunction with device introspection.
-const uint32_t ScaleAccumRender::max_textures = 30;
+const uint32_t ScaleAccumState::max_textures = 30;
 
-uint32_t ScaleAccumRender::convertNumTexturesToNumVals(const uint32_t num_textures,
-                                                       const AccumulatorType accum_type) {
+uint32_t ScaleAccumState::convertNumTexturesToNumVals(const uint32_t num_textures,
+                                                      const AccumulatorType accum_type) {
   RUNTIME_EX_ASSERT(
       accum_type != AccumulatorType::kDensity && accum_type != AccumulatorType::kPct,
       "Cannot determine the number of accumulator values from a density/pct accumulator "
@@ -82,7 +63,7 @@ uint32_t ScaleAccumRender::convertNumTexturesToNumVals(const uint32_t num_textur
   return num_textures * 2;
 }
 
-std::string ScaleAccumRender::getScaleShaderTemplateOverride() const {
+std::string ScaleAccumState::getScaleShaderTemplateOverride() const {
   if (accumulator_type_ == AccumulatorType::kPct) {
     return std::string("Scales/accumulatorScalePct_1stPass.vert");
   } else {
@@ -90,7 +71,7 @@ std::string ScaleAccumRender::getScaleShaderTemplateOverride() const {
   }
 }
 
-ScaleShaderUpdateFlags ScaleAccumRender::updateScaleShaderBuilder(
+ScaleShaderUpdateFlags ScaleAccumState::updateScaleShaderBuilder(
     const BaseScaleRef* scale_ref,
     gfx::ShaderManager::Builder& builder) const {
   ScaleShaderUpdateFlags rtn = ScaleShaderUpdateFlags::kNone;
@@ -114,71 +95,8 @@ ScaleShaderUpdateFlags ScaleAccumRender::updateScaleShaderBuilder(
   return rtn;
 }
 
-template <typename T>
-static void bind_percent_uniforms(gfx::Material& material,
-                                  const std::string& cat_uniform_name,
-                                  const std::string& margin_uniform_name,
-                                  const AnyDataType* pct_cat_val,
-                                  const AnyDataType* pct_margin_val) {
-  material.setUniformAttribute<T>(cat_uniform_name, pct_cat_val->getVal<T>());
-  material.setUniformAttribute<T>(margin_uniform_name,
-                                  pct_margin_val ? pct_margin_val->getVal<T>() : (T)0);
-}
-
-void ScaleAccumRender::bindPercentUniforms(gfx::Material& material,
-                                           const std::string& extra_suffix,
-                                           const AnyDataType* pct_cat_val,
-                                           const AnyDataType* pct_margin_val) {
-  CHECK(pct_cat_val &&
-        (!pct_margin_val || pct_cat_val->getType() == pct_margin_val->getType()));
-  auto category_name = getPercentCategoryUniformName() + extra_suffix;
-  auto margin_name = getPercentMarginUniformName() + extra_suffix;
-
-  switch (pct_cat_val->getType()) {
-    case QueryDataType::UINT:
-      bind_percent_uniforms<QueryDataTypeSelector<QueryDataType::UINT>::type>(
-          material, category_name, margin_name, pct_cat_val, pct_margin_val);
-      break;
-    case QueryDataType::INT:
-      bind_percent_uniforms<QueryDataTypeSelector<QueryDataType::INT>::type>(
-          material, category_name, margin_name, pct_cat_val, pct_margin_val);
-      break;
-    case QueryDataType::FLOAT:
-      bind_percent_uniforms<QueryDataTypeSelector<QueryDataType::FLOAT>::type>(
-          material, category_name, margin_name, pct_cat_val, pct_margin_val);
-      break;
-    case QueryDataType::DOUBLE:
-      bind_percent_uniforms<QueryDataTypeSelector<QueryDataType::DOUBLE>::type>(
-          material, category_name, margin_name, pct_cat_val, pct_margin_val);
-      break;
-    case QueryDataType::UINT64:
-      bind_percent_uniforms<QueryDataTypeSelector<QueryDataType::UINT64>::type>(
-          material, category_name, margin_name, pct_cat_val, pct_margin_val);
-      break;
-    case QueryDataType::INT64:
-      bind_percent_uniforms<QueryDataTypeSelector<QueryDataType::INT64>::type>(
-          material, category_name, margin_name, pct_cat_val, pct_margin_val);
-      break;
-    default:
-      THROW_RUNTIME_EX("A percent accumulation scale with a category value of type " +
-                       to_string(pct_cat_val->getType()) +
-                       " is not supported. Cannot bind attributes.");
-  }
-}
-
-class ScaleAccumRender::PerGpuData : public BasePerGpuData {
- public:
-  std::vector<Texture2d*> accumulator_texture_array;
-  gfx::MaterialUqPtr accum_2nd_pass_material_single;
-  gfx::MaterialUqPtr accum_2nd_pass_material_array;
-
-  gfx::resource_ptr<gfx::Pipeline> pipelines[2];
-
-  explicit PerGpuData(RootPerGpuData& root_data) : BasePerGpuData(root_data) {}
-};
-
-ScaleAccumRender::ScaleAccumRender(BaseScale& parent_scale,
-                                   QueryRendererContext& render_context)
+ScaleAccumState::ScaleAccumState(BaseScale& parent_scale,
+                                 QueryRendererContext& render_context)
     : parent_scale_{parent_scale}
     , accumulator_type_{AccumulatorType::kUndefined}
     , render_context_{render_context}
@@ -198,30 +116,17 @@ ScaleAccumRender::ScaleAccumRender(BaseScale& parent_scale,
     , pct_accum_changed_{false}
     , just_built_{false} {}
 
-ScaleAccumRender::~ScaleAccumRender() {
-  clearResources();
-  destroyPipelines();
-  per_gpu_data_map_.clear();
-  render_context_.removeAccumulatorScale(parent_scale_.getName());
-}
-
-ScaleAccumRender::PerGpuData& ScaleAccumRender::getGpuData(GpuId gpu_id) {
-  auto itr = per_gpu_data_map_.find(gpu_id);
-  CHECK(itr != per_gpu_data_map_.end()) << "GpuId: " << gpu_id;
-  return itr->second;
-}
-
-bool ScaleAccumRender::supportsDomainCoercion() const {
+bool ScaleAccumState::supportsDomainCoercion() const {
   return (accumulator_type_ != AccumulatorType::kDensity) &&
          (accumulator_type_ != AccumulatorType::kPct);
 }
 
-bool ScaleAccumRender::supportsCustomNullValue() const {
+bool ScaleAccumState::supportsCustomNullValue() const {
   return (accumulator_type_ != AccumulatorType::kDensity) &&
          (accumulator_type_ != AccumulatorType::kPct);
 }
 
-bool ScaleAccumRender::updateFromJSONObj(const JSONLocation& json_loc) {
+bool ScaleAccumState::updateFromJSONObj(const JSONLocation& json_loc) {
   // NOTE: obj should be a JSON object by the time it reaches here
   CHECK(json_loc.isValid() && json_loc.isObject())
       << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
@@ -404,14 +309,14 @@ bool ScaleAccumRender::updateFromJSONObj(const JSONLocation& json_loc) {
   return type_changed_ || pct_accum_changed_;
 }
 
-void ScaleAccumRender::postScaleUpdateFromJSONObj(const bool scale_props_changed) {
+void ScaleAccumState::postScaleUpdateFromJSONObj(const bool scale_props_changed) {
   if (scale_props_changed) {
     setScalePropsChanged();
   }
   setNumVals(parent_scale_.getNumValuesForAccumulation());
 }
 
-void ScaleAccumRender::resetChangedFlags() {
+void ScaleAccumState::resetChangedFlags() {
   type_changed_ = false;
   scale_props_changed_ = false;
   num_values_changed_ = false;
@@ -419,8 +324,8 @@ void ScaleAccumRender::resetChangedFlags() {
   pct_accum_changed_ = false;
 }
 
-void ScaleAccumRender::toJSON(rapidjson::Value& obj,
-                              rapidjson::Document::AllocatorType& allocator) const {
+void ScaleAccumState::toJSON(rapidjson::Value& obj,
+                             rapidjson::Document::AllocatorType& allocator) const {
   obj.AddMember("accumulator",
                 RapidJSONUtils::valToJSON(to_string(accumulator_type_), allocator),
                 allocator);
@@ -490,19 +395,19 @@ void ScaleAccumRender::toJSON(rapidjson::Value& obj,
 //
 // PctAccum
 //
-TypeGLSLShPtr ScaleAccumRender::getPercentTypeGLSL() const {
+TypeGLSLShPtr ScaleAccumState::getPercentTypeGLSL() const {
   return get_percent_type_GLSL(pct_cat_val_.get());
 }
-const AnyDataType* ScaleAccumRender::getPercentCategoryVal() const {
+const AnyDataType* ScaleAccumState::getPercentCategoryVal() const {
   return pct_cat_val_.get();
 }
-const AnyDataType* ScaleAccumRender::getPercentMargin() const {
+const AnyDataType* ScaleAccumState::getPercentMargin() const {
   return pct_margin_val_.get();
 }
-std::string ScaleAccumRender::getPercentCategoryUniformName() const {
+std::string ScaleAccumState::getPercentCategoryUniformName() const {
   return "uPctVal_" + parent_scale_.getName();
 }
-std::string ScaleAccumRender::getPercentMarginUniformName() const {
+std::string ScaleAccumState::getPercentMarginUniformName() const {
   return "uPctMargin_" + parent_scale_.getName();
 }
 
@@ -529,7 +434,7 @@ size_t convertNumValsToNumTextures(const size_t num_vals, const AccumulatorType 
 }
 }  // namespace
 
-void ScaleAccumRender::setNumVals(const uint32_t num_vals) {
+void ScaleAccumState::setNumVals(const uint32_t num_vals) {
   RUNTIME_EX_ASSERT(num_vals > 0, toString() + ", need to have at least 1 accumulator.");
   if (num_vals != num_values_) {
     setNumValsChanged();
@@ -550,36 +455,9 @@ void ScaleAccumRender::setNumVals(const uint32_t num_vals) {
 }
 
 //
-// Uniforms
-//
-void ScaleAccumRender::bindUniforms(gfx::Material& material,
-                                    const std::string& extra_suffix,
-                                    const AnyDataType* pct_cat_val,
-                                    const AnyDataType* pct_margin_val) {
-  RENDER_LOG_SCOPE();
-  auto& gpu_data = getGpuData(material.getDeviceContext().getGpuId());
-  material.setImageLoadStoreAttribute("inTxPixelCounter",
-                                      gpu_data.accumulator_texture_array);
-
-  // TODO(croot): Do we need to be concerned about the possibility of
-  // the pct data being overridden?
-
-  // FIXME(scb): Find a better way to handle these Percent specializations, which are
-  // scattered everywhere. It *might* be worth subclassing ScaleAccumRenderer, but I
-  // don't think that captures all the dependencies across the renderer.
-  if (accumulator_type_ == AccumulatorType::kPct) {
-    bindPercentUniforms(
-        material,
-        extra_suffix,
-        pct_cat_val != nullptr ? pct_cat_val : pct_cat_val_.get(),
-        pct_margin_val != nullptr ? pct_margin_val : pct_margin_val_.get());
-  }
-}
-
-//
 // Subroutines
 //
-std::string ScaleAccumRender::getSubroutineName() const {
+std::string ScaleAccumState::getSubroutineName() const {
   // TODO(croot): should we verify that subroutines of the
   // same name don't exist? I'm choosing not to as I'm
   // assuming the shader compilation would fail if there are two
@@ -610,11 +488,11 @@ std::string ScaleAccumRender::getSubroutineName() const {
 //
 
 // Get the number of textures to use per-gpu in the first pass rendering.
-uint32_t ScaleAccumRender::getNumTextures() {
+uint32_t ScaleAccumState::getNumTextures() {
   return convertNumValsToNumTextures(num_values_, accumulator_type_);
 }
 
-std::string ScaleAccumRender::get1stPassFragSource(ShaderManager::Builder& builder) {
+std::string ScaleAccumState::get1stPassFragSource(ShaderManager::Builder& builder) {
   // TODO(scb): make this work through the builder
   std::string frag_source = render_context_.getShaderManager().getTemplate(
       "Scales/accumulatorScale_1stPass.frag");
@@ -627,46 +505,11 @@ std::string ScaleAccumRender::get1stPassFragSource(ShaderManager::Builder& build
   return frag_source;
 }
 
-void ScaleAccumRender::preRender(const GpuId gpu_id) {
-  auto& gpu_data = getGpuData(gpu_id);
-  CHECK_EQ(gpu_data.accumulator_texture_array.size(), 0u) << "GpuId: " << gpu_id;
-  gpu_data.accumulator_texture_array = gpu_data.getAccumTxPool().acquireAccumTextures(
-      render_context_.getWidth(), render_context_.getHeight(), getNumTextures());
+void ScaleAccumState::setAccumStats(RenderAccumStatsUqPtr&& accum_stats) {
+  accum_stats_ = std::move(accum_stats);
 }
 
-void ScaleAccumRender::postRender(const GpuId gpu_id) {
-  auto& gpu_data = getGpuData(gpu_id);
-  gpu_data.getAccumTxPool().releaseAccumTextures(gpu_data.accumulator_texture_array);
-  gpu_data.accumulator_texture_array.clear();
-}
-
-// made non-const
-std::vector<Texture2d*>& ScaleAccumRender::getTextureArrayRef(const GpuId gpu_id) {
-  return getGpuData(gpu_id).accumulator_texture_array;
-}
-
-// added (some maybe temporary)
-gfx::Material* ScaleAccumRender::get2ndPassMaterialSingle(const GpuId gpu_id) {
-  return getGpuData(gpu_id).accum_2nd_pass_material_single.get();
-}
-gfx::Material* ScaleAccumRender::get2ndPassMaterialArray(const GpuId gpu_id) {
-  return getGpuData(gpu_id).accum_2nd_pass_material_array.get();
-}
-gfx::Pipeline* ScaleAccumRender::getPipelineSingle(const GpuId gpu_id) {
-  return getGpuData(gpu_id).pipelines[kSingle].get();
-}
-gfx::Pipeline* ScaleAccumRender::getPipelineArray(const GpuId gpu_id) {
-  return getGpuData(gpu_id).pipelines[kArray].get();
-}
-void ScaleAccumRender::setAccumStats(const RenderAccumStats& accum_stats) {
-  if (!accum_stats_) {
-    accum_stats_ = std::make_unique<RenderAccumStats>();
-    CHECK(accum_stats_);
-  }
-  *accum_stats_ = accum_stats;
-}
-
-void ScaleAccumRender::buildSubroutineBindings(ShaderManager::Builder& builder) {
+void ScaleAccumState::buildSubroutineBindings(ShaderManager::Builder& builder) {
   builder.addSubroutineBinding("getAccumulatedColor", "", true);
 
   builder.addSubroutineBinding("getMinDensity", "getUniformMinDensity", true);
@@ -724,7 +567,7 @@ void ScaleAccumRender::buildSubroutineBindings(ShaderManager::Builder& builder) 
       true);
 }
 
-ScaleAccumRender::ShaderBuilderPair ScaleAccumRender::get2ndPassShaderBuilders(
+ScaleAccumState::ShaderBuilderPair ScaleAccumState::get2ndPassShaderBuilders(
     uint32_t num_textures) {
   auto& shader_mgr = render_context_.getShaderManager();
   auto builders = shader_mgr.createBuilderVector(
@@ -757,104 +600,13 @@ ScaleAccumRender::ShaderBuilderPair ScaleAccumRender::get2ndPassShaderBuilders(
   return std::make_pair(std::move(builders), std::move(builders_multi));
 }
 
-void ScaleAccumRender::bindScaleSubroutines(ShaderManager::Builder& builder) {
+void ScaleAccumState::bindScaleSubroutines(ShaderManager::Builder& builder) {
   if (builder.getShaderStage() == ShaderStage::kFragment) {
     builder.addSubroutineBinding("accumulate", getSubroutineName(), true);
   }
 }
 
-void ScaleAccumRender::initGpuResources(QueryRendererContext& render_context,
-                                        bool initializing) {
-  // Get the number of texture to use per-gpu
-  uint32_t texture_array_size = getNumTextures();
-
-  // There's currently no clear way to determine if a query is going to result in
-  // single or multi-gpu results from here, so we build two versions of the shaders
-  // in advance, and select the correct one during the render call.
-  // If we switch to always using texture arrays, or we are able to cleanly determine
-  // single vs multi-gpu earlier in the setup process we can change this, but this is
-  // low overhead enough to not stress about it.
-
-  if (per_gpu_data_map_.empty()) {
-    if (!initializing) {
-      // doing a lazy init, so only initialize when properly instructed to do so
-      return;
-    }
-    auto& root_gpu_data_map = render_context_.getGlobalContext().getRootPerGpuData();
-    for (auto& root_gpu_data : root_gpu_data_map) {
-      per_gpu_data_map_.try_emplace(root_gpu_data->getGpuId(), *root_gpu_data);
-    }
-    render_context.addAccumulatorScale(parent_scale_.getName());
-    is_shader_dirty_ = true;
-  }
-
-  if (is_shader_dirty_) {
-    auto [builders_single, builders_multi] = get2ndPassShaderBuilders(texture_array_size);
-    auto caches_single =
-        render_context_.getShaderManager().createCacheVector(std::move(builders_single));
-    auto caches_multi =
-        render_context_.getShaderManager().createCacheVector(std::move(builders_multi));
-
-    destroyPipelines();
-    pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
-
-    for (auto& gpu_data_itr : per_gpu_data_map_) {
-      auto& gpu_data = gpu_data_itr.second;
-      DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
-      // accum (single)
-      gpu_data.accum_2nd_pass_material_single =
-          gpu_data.getResourceManager().createMaterial("Accum 2nd Pass Single",
-                                                       caches_single);
-      gpu_data.pipelines[kSingle] = gpu_data.getResourceManager().createPipeline(
-          "ScaleAccum Accum Single",
-          pipeline_descriptor_.get(),
-          gpu_data.accum_2nd_pass_material_single.get());
-
-      // accum (array)
-      gpu_data.accum_2nd_pass_material_array =
-          gpu_data.getResourceManager().createMaterial("Accum 2nd Pass Multi",
-                                                       caches_multi);
-      gpu_data.pipelines[kArray] = gpu_data.getResourceManager().createPipeline(
-          "ScaleAccum Accum Array",
-          pipeline_descriptor_.get(),
-          gpu_data.accum_2nd_pass_material_array.get());
-    }
-    is_shader_dirty_ = false;
-  }
-}
-
-void ScaleAccumRender::clearResources() {
-  DeviceContext::ContextGuard ctx_guard(nullptr, true);
-  for (auto& gpu_data_itr : per_gpu_data_map_) {
-    auto& gpu_data = gpu_data_itr.second;
-
-    // release any accum textures still checked out
-    if (gpu_data.accumulator_texture_array.size() && gpu_data.hasAccumTxPool()) {
-      ctx_guard.activate(&gpu_data.getDeviceContext());
-      gpu_data.getAccumTxPool().releaseAccumTextures(gpu_data.accumulator_texture_array);
-    }
-    gpu_data.accum_2nd_pass_material_single = nullptr;
-    gpu_data.accum_2nd_pass_material_array = nullptr;
-  }
-}
-
-void ScaleAccumRender::destroyPipelines() {
-  for (auto& gpu_data_itr : per_gpu_data_map_) {
-    auto& gpu_data = gpu_data_itr.second;
-    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
-    if (gpu_data.pipelines[kSingle]) {
-      gpu_data.getResourceManager().destroyPipeline(
-          std::move(gpu_data.pipelines[kSingle]));
-    }
-    if (gpu_data.pipelines[kArray]) {
-      gpu_data.getResourceManager().destroyPipeline(
-          std::move(gpu_data.pipelines[kArray]));
-    }
-  }
-  pipeline_descriptor_ = nullptr;
-}
-
-std::string ScaleAccumRender::toString() const {
+std::string ScaleAccumState::toString() const {
   return parent_scale_.getName();
 }
 

@@ -53,14 +53,14 @@ using PerPassGpuCBFunc = std::function<void(const ::GfxDriver::DeviceContext&,
                                             QueryFramebuffer&,
                                             const QueryRendererContext&,
                                             const int,  // pass index
-                                            ScaleAccumRender*,
+                                            ScaleAccumRenderState*,
                                             const int)>;  // accumulator index
 
 using PassCompleteCBFunc = std::function<void(const std::set<GpuId>&,  // render used gpus
                                               const std::set<GpuId>&,  // pass used gpus
                                               const QueryRendererContext&,
                                               const int,  // pass index
-                                              ScaleAccumRender*)>;
+                                              ScaleAccumRenderState*)>;
 
 }  // namespace QueryRenderer
 

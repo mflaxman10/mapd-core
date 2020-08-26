@@ -398,9 +398,9 @@ class RenderProperty : public BaseRenderProperty {
     const bool isCurrentScale = (scalePtr == _scalePtr);
 
     const bool scaleAccumulation = _checkAccumulator(scalePtr);
-    auto accumRender = scalePtr->getAccumRender();
-    auto accumType =
-        (accumRender == nullptr) ? AccumulatorType::kUndefined : accumRender->getType();
+    auto* scale_accum_state = scalePtr->getAccumState();
+    auto accumType = (scale_accum_state == nullptr) ? AccumulatorType::kUndefined
+                                                    : scale_accum_state->getType();
 
     auto inTypeToUse = _inType;
     if (inTypeToUse) {
@@ -411,7 +411,7 @@ class RenderProperty : public BaseRenderProperty {
       if (_vboInitType != VboInitType::FROM_DATAREF) {
         // FIXME(scb): accum renderer should handle this logic
         if (scaleAccumulation && accumType == AccumulatorType::kPct) {
-          inTypeToUse = accumRender->getPercentTypeGLSL();
+          inTypeToUse = scale_accum_state->getPercentTypeGLSL();
         } else {
           inTypeToUse = scalePtr->getDomainTypeGLSL();
         }

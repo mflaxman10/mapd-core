@@ -53,9 +53,9 @@ std::string BaseScaleRef::getScaleGLSLFuncName(const std::string& extra_suffix) 
 void BaseScaleRef::buildSubroutineBindings(gfx::ShaderManager::Builder& builder,
                                            const std::string& extra_suffix) {
   scale_->buildSubroutineBindings(builder, extra_suffix, false);
-  auto accum_render = scale_->getAccumRender();
-  if (accum_render) {
-    accum_render->bindScaleSubroutines(builder);
+  auto* accum_state = scale_->getAccumState();
+  if (accum_state) {
+    accum_state->bindScaleSubroutines(builder);
   }
 }
 
@@ -149,8 +149,8 @@ void BaseScaleRef::initScalePtr(const ScaleDomainRangeDataShPtr& domainDataPtr,
     }
   }
 
-  if (scale_->getAccumRender()) {
-    scale_->getAccumRender()->initGpuResources(ctx_, true);
+  if (scale_->getAccumRenderState()) {
+    scale_->getAccumRenderState()->initGpuResources(ctx_, true);
   }
 
   if (accumulates) {

@@ -913,11 +913,11 @@ void RenderProperty<::GfxDriver::ColorUnion, 1>::_updateScalePtr(
     }
 
     if (_vboInitType != VboInitType::FROM_DATAREF) {
-      auto accumRender = scalePtr->getAccumRender();
+      auto* scale_accum_state = scalePtr->getAccumState();
       // FIXME(scb): accum renderer should handle this logic
-      if (scaleAccumulation && accumRender &&
-          accumRender->getType() == AccumulatorType::kPct) {
-        inTypeToUse = accumRender->getPercentTypeGLSL();
+      if (scaleAccumulation && scale_accum_state &&
+          scale_accum_state->getType() == AccumulatorType::kPct) {
+        inTypeToUse = scale_accum_state->getPercentTypeGLSL();
       } else {
         inTypeToUse = scalePtr->getDomainTypeGLSL();
       }

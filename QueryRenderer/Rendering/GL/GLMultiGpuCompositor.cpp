@@ -14,7 +14,8 @@
 #include "QueryRenderer/Rendering/AccumRenderer.h"
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
 #include "QueryRenderer/ResourceTracking.h"
-#include "QueryRenderer/Scales/ScaleAccumRender.h"
+#include "QueryRenderer/Scales/ScaleAccumRenderState.h"
+#include "QueryRenderer/Scales/ScaleAccumState.h"
 #include "Shared/Logger.h"
 #include "Shared/scope.h"
 
@@ -446,16 +447,17 @@ void GLMultiGpuCompositor::destroyPipelines() {
   accumulator_pipeline_descriptor_ = nullptr;
 }
 
-void GLMultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_ctx,
-                                            QueryFramebuffer& framebuffer,
-                                            const QueryRendererContext& render_context,
-                                            const int gpu_index,
-                                            ScaleAccumRender* scale_accum_render,
-                                            const int accumulator_index) {
+void GLMultiGpuCompositor::postPassPerGpuCB(
+    const gfx::DeviceContext& src_device_ctx,
+    QueryFramebuffer& framebuffer,
+    const QueryRendererContext& render_context,
+    const int gpu_index,
+    ScaleAccumRenderState* scale_accum_render_state,
+    const int accumulator_index) {
   auto src_gpu_id = src_device_ctx.getGpuId();
   RENDER_LOG_SCOPE_P(src_gpu_id);
 
-  if (scale_accum_render) {
+  if (scale_accum_render_state) {
     RENDER_LOG() << "compositing accumulation";
 
     // Loop over each source texture2d on the source device and copy it
@@ -467,7 +469,7 @@ void GLMultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device
     // texture is where we are summing the accumulation values from all the gpus
 
     // copy the source textures into the copy texture array
-    auto& src_textures = scale_accum_render->getTextureArrayRef(src_gpu_id);
+    auto& src_textures = scale_accum_render_state->getTextureArrayRef(src_gpu_id);
     accum_transfer_ctx_->copyTexturesFromDevice(src_gpu_id, src_textures);
 
     gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_, true);
@@ -523,11 +525,12 @@ void GLMultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device
   }
 }
 
-void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
-                                         const std::set<GpuId>& pass_used_gpus,
-                                         const QueryRendererContext& render_context,
-                                         const int pass_index,
-                                         ScaleAccumRender* scale_accum_render) {
+void GLMultiGpuCompositor::compositePass(
+    const std::set<GpuId>& render_used_gpus,
+    const std::set<GpuId>& pass_used_gpus,
+    const QueryRendererContext& render_context,
+    const int pass_index,
+    ScaleAccumRenderState* scale_accum_render_state) {
   RENDER_LOG_SCOPE_P(pass_used_gpus) << " pass_index: " << pass_index;
   gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_);
 
@@ -540,7 +543,7 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
   CHECK_LE(viewport_height, render_target_height_);
 
   // no hit testing with accumulation
-  framebuffer_->setHitTest(scale_accum_render ? false : do_hit_test);
+  framebuffer_->setHitTest(scale_accum_render_state ? false : do_hit_test);
 
   // TODO(croot): when full depth testing is supported, make sure to
   // do setDepthTest(doDepthTest)
@@ -557,14 +560,14 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
   }
 
   if (pass_used_gpus.size() > 0) {
-    if (scale_accum_render) {
+    if (scale_accum_render_state) {
       // NOTE: the blend equations should have been set in QueryRenderer
       // gl_context->enable(static_cast<gl::GLenum>(gl::GL_BLEND)); ???
       // @TODO accum render should set this itself?!
       RENDER_LOG() << "Run accumulation 2nd pass targetting compositor framebuffer";
       if (!pass_complete_override_cb_) {
         render_context.getGlobalContext().getAccumRenderer().render(
-            *scale_accum_render,
+            *scale_accum_render_state,
             comp_device_ctx_,
             *framebuffer_,
             viewport_width,
@@ -582,7 +585,7 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
                                      pass_used_gpus,
                                      render_context,
                                      pass_index,
-                                     scale_accum_render);
+                                     scale_accum_render_state);
         }
         return;
       }
@@ -627,7 +630,7 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
 
       compositor_material_->setUniformAttribute(
           "functionSelector",
-          (scale_accum_render ? COMP_FUNC_ID_SELECTOR : COMP_FUNC_COLOR_SELECTOR));
+          (scale_accum_render_state ? COMP_FUNC_ID_SELECTOR : COMP_FUNC_COLOR_SELECTOR));
 
       gl_context->bindPipeline(*compositor_pipeline_);
       gl_context->drawFullscreenQuad();
@@ -636,8 +639,11 @@ void GLMultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus
 
   if (pass_complete_override_cb_) {
     RENDER_LOG() << "calling pass complete override callback";
-    pass_complete_override_cb_(
-        render_used_gpus, pass_used_gpus, render_context, pass_index, scale_accum_render);
+    pass_complete_override_cb_(render_used_gpus,
+                               pass_used_gpus,
+                               render_context,
+                               pass_index,
+                               scale_accum_render_state);
   }
 }
 

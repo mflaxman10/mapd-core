@@ -59,7 +59,9 @@ class BaseScale : public JSONRefObject {
   uint32_t getNumValuesForAccumulation() const;
   void bindAccumulatorColors(gfx::Material& material, const std::string& attr_name);
 
-  ScaleAccumRender* getAccumRender() const;  // may be null
+  // these objects exist in sync (both or neither of these accessors may return null)
+  ScaleAccumState* getAccumState() const;
+  ScaleAccumRenderState* getAccumRenderState() const;
 
   //
   // Domain / Range data input
@@ -103,7 +105,7 @@ class BaseScale : public JSONRefObject {
   //
   std::string getScaleGLSLFuncName(const std::string& extra_suffix, bool use_accumulator);
 
-  // Called by ScaleRef (from Marks) and ScaleAccumRender
+  // Called by ScaleRef (from Marks) and ScaleAccumState
   std::string getGLSLCode(const BaseScaleRef* ref,
                           const std::string& extra_suffix,
                           bool use_accum) const;
@@ -158,7 +160,8 @@ class BaseScale : public JSONRefObject {
  private:
   ScaleType type_;
   ScaleImplUqPtr impl_;
-  ScaleAccumRenderUqPtr accum_render_;
+  ScaleAccumStateUqPtr accum_state_;
+  ScaleAccumRenderStateUqPtr accum_render_state_;
 
   ScaleDomainRangeDataUqPtr domain_data_;
   ScaleDomainRangeDataUqPtr range_data_;

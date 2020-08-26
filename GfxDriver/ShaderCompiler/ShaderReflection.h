@@ -1,5 +1,6 @@
 #pragma once
 
+#include <set>
 #include <unordered_map>
 #include <vector>
 
@@ -56,6 +57,7 @@ class ShaderReflection {
                                   int binding,
                                   int offset,
                                   int size);
+  void addFragmentShaderOutputLocation(int location);
 
   bool hasVertexAttr(std::string_view name) const;
   bool hasSampler(std::string_view name) const;
@@ -64,6 +66,7 @@ class ShaderReflection {
   bool hasShaderStorageBuffer(std::string_view name) const;
   bool hasUniformBufferAttr(std::string_view name) const;
   bool hasShaderStorageBufferAttr(std::string_view name) const;
+  bool hasFragmentShaderOutputLocation(int location) const;
 
   int getVertexAttrLocation(std::string_view name) const;
   int getVertexAttrArraySize(std::string_view name) const;
@@ -125,6 +128,7 @@ class ShaderReflection {
   NameToItemInfoMap vertex_attr_locations_;
   NameToItemInfoMap uniform_buffer_attrs_;
   NameToItemInfoMap shader_storage_buffer_attrs_;
+  std::set<int> fragment_shader_output_locations_;
 
   bool use_vulkan_rules_;
 

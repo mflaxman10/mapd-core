@@ -83,6 +83,12 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
   const VulkanDeviceContext& vk_device =
       static_cast<const VulkanDeviceContext&>(getDeviceContext());
 
+  // Destroy existing pipeline
+  if (pipeline_ != VK_NULL_HANDLE) {
+    vkDestroyPipeline(vk_device.getHandle(), pipeline_, nullptr);
+    pipeline_ = VK_NULL_HANDLE;
+  }
+
   auto const* vk_material = static_cast<const VulkanMaterial*>(material_);
 
   auto const* vk_primitive_assembly =
@@ -102,12 +108,19 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
   std::vector<VkPipelineColorBlendAttachmentState> color_blend_attachment_states(
       num_attachments);
 
-  for (auto& color_blend_attachment_state : color_blend_attachment_states) {
+  for (uint32_t attachment_index = 0; attachment_index < num_color_attachments;
+       ++attachment_index) {
+    auto& color_blend_attachment_state = color_blend_attachment_states[attachment_index];
+
     color_blend_attachment_state = {};
-    color_blend_attachment_state.colorWriteMask =
-        pd.color_mask_ ? (VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
-                          VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT)
-                       : 0U;
+    if (vk_material->hasFragmentShaderOutputLocation(attachment_index)) {
+      color_blend_attachment_state.colorWriteMask =
+          pd.color_mask_ ? (VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+                            VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT)
+                         : 0U;
+    } else {
+      color_blend_attachment_state.colorWriteMask = 0U;
+    }
     color_blend_attachment_state.blendEnable = pd.enable_blend_;
     color_blend_attachment_state.srcColorBlendFactor =
         blend_func_to_vk[static_cast<int>(pd.blend_func_src_)];

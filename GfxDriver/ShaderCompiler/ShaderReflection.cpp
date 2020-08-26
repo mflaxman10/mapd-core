@@ -100,6 +100,10 @@ void ShaderReflection::addShaderStorageBufferAttr(std::string_view name,
       name, {set, binding, offset, size}, "Shader Storage Buffer Attr");
 }
 
+void ShaderReflection::addFragmentShaderOutputLocation(int location) {
+  fragment_shader_output_locations_.insert(location);
+}
+
 bool ShaderReflection::hasVertexAttr(std::string_view name) const {
   return vertex_attr_locations_.contains(name);
 }
@@ -126,6 +130,11 @@ bool ShaderReflection::hasUniformBufferAttr(std::string_view name) const {
 
 bool ShaderReflection::hasShaderStorageBufferAttr(std::string_view name) const {
   return shader_storage_buffer_attrs_.contains(name);
+}
+
+bool ShaderReflection::hasFragmentShaderOutputLocation(int location) const {
+  auto const itr = fragment_shader_output_locations_.find(location);
+  return (itr != fragment_shader_output_locations_.end());
 }
 
 int ShaderReflection::getVertexAttrLocation(std::string_view name) const {

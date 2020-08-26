@@ -50,6 +50,7 @@ class VulkanMaterial : public Material {
 
   VkShaderModule getShaderModule(ShaderStage shader_stage) const;
   const char* getEntryPoint(ShaderStage shader_stage) const;
+  bool hasFragmentShaderOutputLocation(int location) const;
   VkDescriptorSetLayout getDescriptorSetLayout() const;
 
   const std::vector<VkWriteDescriptorSet>& getDescriptorSetWriters() const;

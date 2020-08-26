@@ -317,6 +317,15 @@ const char* VulkanMaterial::getEntryPoint(ShaderStage shader_stage) const {
   return itr->second->cache_->getEntryPoint().c_str();
 }
 
+bool VulkanMaterial::hasFragmentShaderOutputLocation(int location) const {
+  auto const itr = shader_stage_modules_.find(ShaderStage::kFragment);
+  if (itr != shader_stage_modules_.end()) {
+    CHECK(itr->second->cache_);
+    return itr->second->cache_->getReflection().hasFragmentShaderOutputLocation(location);
+  }
+  return false;
+}
+
 VkDescriptorSetLayout VulkanMaterial::getDescriptorSetLayout() const {
   CHECK(descriptor_set_layout_);
   return descriptor_set_layout_;

@@ -222,6 +222,13 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
     } else {
       LOG_IF(INFO, DEBUG_LOG_REFLECTION) << "  No Vertex Inputs";
     }
+  } else if (execution_model == spv::ExecutionModelFragment) {
+    if (resources.stage_outputs.size()) {
+      for (auto& output : resources.stage_outputs) {
+        reflection.addFragmentShaderOutputLocation(
+            compiler.get_decoration(output.id, spv::DecorationLocation));
+      }
+    }
   }
 
   auto decorate_buffers = [&](const spirv_cross::SmallVector<spirv_cross::Resource>&

@@ -317,6 +317,7 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const omnisci::UUID uuid,
     required_features.fragmentStoresAndAtomics = VK_TRUE;
     required_features.shaderFloat64 = VK_TRUE;
     required_features.shaderInt64 = VK_TRUE;
+    required_features.independentBlend = VK_TRUE;
 
     // Optional features
     if (physical_device.getFeatures().pipelineStatisticsQuery) {

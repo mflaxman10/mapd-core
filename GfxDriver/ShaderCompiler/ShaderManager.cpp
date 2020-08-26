@@ -477,7 +477,7 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
   ShaderReflection reflection;
 
   // populate reflection here?
-  if (shader_redecorator) {
+  if (shader_redecorator && !compile_result.first.empty()) {
     shader_redecorator->redecorate(compile_result.first, reflection);
   }
 

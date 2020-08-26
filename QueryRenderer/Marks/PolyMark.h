@@ -60,7 +60,7 @@ class PolyMark : public BaseMark {
 
   void _setUniformAttributes(GfxDriver::Material& activeMaterial,
                              const BaseRenderPropertyConstSet& props,
-                             const bool isFillPass);
+                             const bool is_stencil_pass);
 
   void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
                                          const std::set<GpuId>& usedGpus,

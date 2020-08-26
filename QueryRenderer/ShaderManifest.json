@@ -78,14 +78,21 @@
       "class": "fragment"
     },
     {
-      "filename": "polyTemplate.vert",
+      "filename": "polyTemplate_stencil.vert",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",
       "language": "glsl",
       "class": "vertex"
     },
     {
-      "filename": "polyTemplate.frag",
+      "filename": "polyTemplate_cover.vert",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "polyTemplate_cover.frag",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",
       "language": "glsl",

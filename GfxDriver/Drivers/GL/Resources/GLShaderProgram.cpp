@@ -143,7 +143,9 @@ void GLShaderProgram::initResource(std::string_view resource_tracking_string,
                       "An error occurred trying to create a shader program");
 
     CHECK_GL_ERROR(glAttachShader(program_id_, vert_shader_id_));
-    CHECK_GL_ERROR(glAttachShader(program_id_, frag_shader_id_));
+    if (frag_shader_id_) {
+      CHECK_GL_ERROR(glAttachShader(program_id_, frag_shader_id_));
+    }
     if (geom_shader_id_) {
       CHECK_GL_ERROR(glAttachShader(program_id_, geom_shader_id_));
     }

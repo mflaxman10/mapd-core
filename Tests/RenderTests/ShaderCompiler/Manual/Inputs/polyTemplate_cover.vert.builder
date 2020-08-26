@@ -1,5 +1,5 @@
 {
-  "baseTemplate": "Marks/polyTemplate.vert",
+  "baseTemplate": "Marks/polyTemplate_cover.vert",
   "operators": [
     {
       "name": "kReplaceFirstTag",

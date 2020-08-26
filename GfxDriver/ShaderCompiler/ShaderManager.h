@@ -18,6 +18,9 @@ namespace gfx {
 // blob.
 
 class ShaderManager : boost::noncopyable {
+  // <source, preamble>
+  using ProcessResult = std::pair<std::string, std::string>;
+
  public:
   explicit ShaderManager(LibraryUqPtr library);
   ShaderManager() = delete;
@@ -71,7 +74,8 @@ class ShaderManager : boost::noncopyable {
       kReplaceTemplate,
       kInsertBeforeFunc,
       kReplaceFuncCall,
-      kReplaceFuncDef
+      kReplaceFuncDef,
+      kReplaceWithSubBuilder
     };
 
     explicit Builder(const Library::Item& library_item,
@@ -106,10 +110,10 @@ class ShaderManager : boost::noncopyable {
     // Tags are built automatically from the input string so passing "foo" for tag_str
     // will cause a search for "<foo>"
     //
-    // replace the first occurance of the given `tag_str` with `new_str`
+    // replace the first occurrence of the given `tag_str` with `new_str`
     void replaceFirstTag(std::string tag_str, std::string new_str);
 
-    // replace all occurances of the given `tag_str` with `new_str`
+    // replace all occurrences of the given `tag_str` with `new_str`
     void replaceAllTags(std::string tag_str, std::string new_str);
 
     // Add secondary template as standalone string
@@ -128,7 +132,7 @@ class ShaderManager : boost::noncopyable {
     // function components. In some cases lexical assumptions are made about the
     // the shaders, such as "useU" + property name indicating a uniform value.
     //
-    // Builds a tag "<useU'name'>" and replaces occurances with 0 or 1 to indicate
+    // Builds a tag "<useU'name'>" and replaces occurrences with 0 or 1 to indicate
     // to the shader if the value is a uniform or not
     void setAttributeType(const std::string& name, bool is_uniform);
 
@@ -154,12 +158,19 @@ class ShaderManager : boost::noncopyable {
                                    std::string new_body,
                                    bool is_required);
 
+    // Exactly the same as replaceFunctionDefinition, except takes a Builder instead of a
+    // string. This builder is then processed to create the new function body, and the
+    // specified function definition is replaced with it.
+    void replaceFunctionWithSubBuilder(std::string func_name,
+                                       std::shared_ptr<Builder> sub_builder,
+                                       bool is_required);
+
     // Add a subroutine binding.
     // Required bindings will trigger an error if the subroutine is not found in the
     // shader. Subroutine bindings are resolved after the operator list is processed and
     // all substitutions and injections have been performed. Substitution happens after
     // parsing of the glsl but before creation of the Spirv binary (by manipulating the
-    // callgraph in the parse tree).
+    // call graph in the parse tree).
     void addSubroutineBinding(std::string call, std::string target, bool is_required);
 
    private:
@@ -168,14 +179,20 @@ class ShaderManager : boost::noncopyable {
     ShaderStage shader_stage_;
     Requires requires_;
     std::string entry_point_;
+    // Cached GLSL code after processing operators
+    ShaderManager::ProcessResult processed_code_;
+    // Is processed_code_ valid?
+    bool is_processed_ = false;
 
-    enum OpPos { kType, kStr1, kStr2, kRequired };
+    enum OpPos { kType, kStr1, kStr2, kSubBuilder, kRequired };
 
-    using Operator = std::tuple<OpType, std::string, std::string, bool>;
+    using Operator =
+        std::tuple<OpType, std::string, std::string, std::shared_ptr<Builder>, bool>;
 
     void addOperator(OpType type,
                      std::string str1 = std::string(),
                      std::string str2 = std::string(),
+                     std::shared_ptr<Builder> sub_builder = std::shared_ptr<Builder>(),
                      bool is_required = false);
 
     std::vector<Operator> op_list_;
@@ -186,6 +203,7 @@ class ShaderManager : boost::noncopyable {
 
   using BuilderUqPtr = std::unique_ptr<Builder>;
   using BuilderUqPtrVector = std::vector<BuilderUqPtr>;
+  using BuilderShPtr = std::shared_ptr<ShaderManager::Builder>;
 
   BuilderUqPtr createBuilder(
       const std::string& template_name,
@@ -197,11 +215,6 @@ class ShaderManager : boost::noncopyable {
 
   BuilderUqPtr cloneBuilder(const Builder& src) const;
   BuilderUqPtrVector cloneBuilderVector(const BuilderUqPtrVector& src) const;
-
-  // Build a raw glsl string with no additional preamble code. This is intended as
-  // a stop-gap to allow scales to use builders without fundamentally changing
-  // processes which requires replacing a function body with a generated string.
-  std::string buildGlslSubString(const Builder& builder) const;
 
   // Process operators, invoke glslang, and return a spirv binary suitable for final
   // specialization.
@@ -240,9 +253,7 @@ class ShaderManager : boost::noncopyable {
 
   GlslangWrapperUqPtr glslang_wrapper_;
 
-  // <source, preamble>
-  using ProcessResult = std::pair<std::string, std::string>;
-  ProcessResult processOperators(const Builder& builder, SubroutineMap* rebind_map) const;
+  ProcessResult processOperators(Builder& builder, SubroutineMap* rebind_map) const;
 
   bool use_vulkan_rules_;
 
@@ -253,6 +264,7 @@ class ShaderManager : boost::noncopyable {
                                           bool use_vulkan_rules,
                                           bool save_artifacts = false) const;
 
+  struct Serializer;
   void serializeBuilder(const Builder& builder, const std::string& filename) const;
 };
 

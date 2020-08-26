@@ -402,9 +402,10 @@ static std::string get_scale_shader_template_name(const BaseScale::ScaleShaderTy
 // the Scale code in a separate parse tree.
 
 // NOTE: refPtr will be null when called from ScaleAccumState
-std::string BaseScale::getGLSLCode(const BaseScaleRef* ref,
-                                   const std::string& extra_suffix,
-                                   bool use_accum) const {
+gfx::ShaderManager::BuilderShPtr BaseScale::getShaderSubBuilder(
+    const BaseScaleRef* ref,
+    const std::string& extra_suffix,
+    bool use_accum) const {
   const auto scale_shader_type = impl_->getShaderType();
 
   // FIXME(scb): update this
@@ -426,11 +427,9 @@ std::string BaseScale::getGLSLCode(const BaseScaleRef* ref,
     template_name = get_scale_shader_template_name(scale_shader_type);
   }
 
-  // ShaderStage is irrelevant here, but is a required parameter.
-  // TODO(scb): Ultimately we should be able to add this as a child component
-  // to the primary builder. There are several approaches to that, but I prefer
-  // to wait until after we shed the non-Spirv code path.
-  auto sub_builder = ctx_.getShaderManager().createBuilder(template_name);
+  // Explicit type so we can cast from unique ptr to shared
+  gfx::ShaderManager::BuilderShPtr sub_builder =
+      ctx_.getShaderManager().createBuilder(template_name);
 
   if (enable_accum) {
     updated_flags |= accum_state_->updateScaleShaderBuilder(ref, *sub_builder);
@@ -473,7 +472,7 @@ std::string BaseScale::getGLSLCode(const BaseScaleRef* ref,
 
   impl_->modifyShaderTemplate(*sub_builder);
 
-  return ctx_.getShaderManager().buildGlslSubString(*sub_builder);
+  return sub_builder;
 }
 
 void BaseScale::postJSONUpdate() {

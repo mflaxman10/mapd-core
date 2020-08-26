@@ -3,13 +3,9 @@
 // path management for builder serialization
 // TODO(scb) std::filesystem all the things
 #include <pwd.h>
-#include <sys/types.h>
-#include <unistd.h>
 
 #include <fstream>
 #include <functional>
-#include <iomanip>
-#include <regex>
 #include <utility>
 
 // string manipulation
@@ -22,7 +18,6 @@
 #include <rapidjson/prettywriter.h>
 #include <rapidjson/schema.h>
 #include <rapidjson/stringbuffer.h>
-#include <rapidjson/writer.h>
 
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/ShaderCompiler/JSONSchemas.h"
@@ -85,6 +80,273 @@ std::string make_tag_string(const std::string& tag_base) {
   return std::string(tag_open + tag_base + tag_close);
 }
 
+//
+// Builder Serialization / Deserialization
+//
+namespace {
+using OpType = ShaderManager::Builder::OpType;
+static std::unordered_map<std::string, OpType> string_to_operator_map = {
+    {"kAddPreamble", OpType::kAddPreamble},
+    {"kReplaceFirstTag", OpType::kReplaceFirstTag},
+    {"kReplaceAllTags", OpType::kReplaceAllTags},
+    {"kReplaceAll", OpType::kReplaceAll},
+    {"kPrependTemplate", OpType::kPrependTemplate},
+    {"kReplaceTemplate", OpType::kReplaceTemplate},
+    {"kInsertBeforeFunc", OpType::kInsertBeforeFunc},
+    {"kReplaceFuncCall", OpType::kReplaceFuncCall},
+    {"kReplaceFuncDef", OpType::kReplaceFuncDef},
+    {"kReplaceWithSubBuilder", OpType::kReplaceWithSubBuilder}};
+
+std::string to_string(const ShaderManager::Builder::OpType op) {
+  switch (op) {
+    case OpType::kAddPreamble:
+      return "kAddPreamble";
+    case OpType::kReplaceFirstTag:
+      return "kReplaceFirstTag";
+    case OpType::kReplaceAllTags:
+      return "kReplaceAllTags";
+    case OpType::kReplaceAll:
+      return "kReplaceAll";
+    case OpType::kPrependTemplate:
+      return "kPrependTemplate";
+    case OpType::kReplaceTemplate:
+      return "kReplaceTemplate";
+    case OpType::kInsertBeforeFunc:
+      return "kInsertBeforeFunc";
+    case OpType::kReplaceFuncCall:
+      return "kReplaceFuncCall";
+    case OpType::kReplaceFuncDef:
+      return "kReplaceFuncDef";
+    case OpType::kReplaceWithSubBuilder:
+      return "kReplaceWithSubBuilder";
+  }
+  return "";
+}
+
+void validate_builder_json_schema(const rapidjson::Document& document) {
+  using namespace rapidjson;
+
+  // Just use statics here to avoid pulling rapidjson into the main header
+  static std::unique_ptr<SchemaDocument> schema_doc;
+  static std::unique_ptr<SchemaValidator> validator;
+  if (!validator) {
+    // Prepare schema validator
+    Document sd;
+    if (sd.Parse(get_shader_builder_schema().c_str()).HasParseError()) {
+      LOG(ERROR) << "Invalid schema";
+    }
+    schema_doc = std::make_unique<SchemaDocument>(sd);
+    validator = std::make_unique<SchemaValidator>(*schema_doc);
+  } else {
+    validator->Reset();
+  }
+
+  if (!document.Accept(*validator)) {
+    // Invalid according to schema, build error string.
+    StringBuffer sb;
+    validator->GetInvalidSchemaPointer().StringifyUriFragment(sb);
+    std::string err("Schema validation failed: " + std::string(sb.GetString()) +
+                    "\nSchema keyword: " + validator->GetInvalidSchemaKeyword());
+    sb.Clear();
+    validator->GetInvalidDocumentPointer().StringifyUriFragment(sb);
+    err += std::string("\nDocument pointer: ") + sb.GetString();
+    THROW_RUNTIME_EX(err);
+  }
+}
+}  // namespace
+
+struct ShaderManager::Serializer {
+  // Converts a Builder into a JSON Object. Any sub-builders contained in the operators
+  // list are also serialized to JSON objects recursively. This is hidden away in a
+  // forward-declared struct so that we can keep rapidjson out of this class' headers.
+  static void serialize_builder_to_json(const ShaderManager::Builder& builder,
+                                        rapidjson::Value& builder_json,
+                                        rapidjson::Document::AllocatorType& allocator) {
+    // Shader template
+    std::string name = std::get<Library::ItemPos::kName>(builder.library_item_);
+    builder_json.AddMember("baseTemplate", name, allocator);
+
+    // Entrypoint
+    if (!builder.entry_point_.empty()) {
+      builder_json.AddMember("entryPoint", builder.entry_point_, allocator);
+    }
+
+    // Operators
+    if (!builder.op_list_.empty()) {
+      using Pos = ShaderManager::Builder::OpPos;
+      rapidjson::Value op_array(rapidjson::kArrayType);
+      for (const auto& op : builder.op_list_) {
+        rapidjson::Value op_json(rapidjson::kObjectType);
+        op_json.AddMember("name", to_string(std::get<Pos::kType>(op)), allocator);
+        op_json.AddMember("string1", std::get<Pos::kStr1>(op), allocator);
+        op_json.AddMember("string2", std::get<Pos::kStr2>(op), allocator);
+        // Recursively encode and add sub-builder object
+        if (std::get<Pos::kType>(op) == OpType::kReplaceWithSubBuilder) {
+          rapidjson::Value sub_builder_json(rapidjson::kObjectType);
+          serialize_builder_to_json(
+              *std::get<Pos::kSubBuilder>(op), sub_builder_json, allocator);
+          op_json.AddMember("sub_builder", sub_builder_json, allocator);
+        }
+        op_json.AddMember("required", std::get<Pos::kRequired>(op), allocator);
+        op_array.PushBack(op_json, allocator);
+      }
+      builder_json.AddMember("operators", op_array, allocator);
+    }
+
+    // Subroutines
+    if (!builder.subroutine_map_.empty()) {
+      rapidjson::Value sub_array(rapidjson::kArrayType);
+      for (const auto& sub : builder.subroutine_map_) {
+        rapidjson::Value sub_json(rapidjson::kObjectType);
+        sub_json.AddMember("call", sub.first, allocator);
+        sub_json.AddMember("target", sub.second.first, allocator);
+        sub_json.AddMember("required", sub.second.second, allocator);
+        sub_array.PushBack(sub_json, allocator);
+      }
+      builder_json.AddMember("subroutines", sub_array, allocator);
+    }
+  }
+
+  // Recursive function to deserialize a (sub-Builder)
+  static ShaderManager::BuilderUqPtr deserialize_builder_fragment(
+      rapidjson::Value& doc,
+      const ShaderManager& shader_mgr) {
+    using namespace rapidjson;
+
+    Value& template_name = doc["baseTemplate"];
+    std::string entry_point;
+    if (doc.HasMember("entryPoint")) {
+      entry_point = doc["entryPoint"].GetString();
+    }
+
+    auto builder = shader_mgr.createBuilder(
+        template_name.GetString(), Builder::Requires::kNothing, entry_point);
+    CHECK(builder);
+
+    if (doc.HasMember("operators")) {
+      Value& operators = doc["operators"];
+      if (operators.IsArray()) {
+        for (auto& op : operators.GetArray()) {
+          Value& val_name = op["name"];
+          Value& val_str1 = op["string1"];
+          Value& val_str2 = op["string2"];
+          Value& val_req = op["required"];
+
+          auto op_itr = string_to_operator_map.find(val_name.GetString());
+          CHECK(op_itr != string_to_operator_map.end());
+
+          std::string str1 = val_str1.GetString();
+          std::string str2 = val_str2.GetString();
+          bool req = val_req.GetBool();
+
+          switch (op_itr->second) {
+            case OpType::kAddPreamble:
+              builder->addPreambleString(str1);
+              break;
+            case OpType::kReplaceFirstTag:
+              builder->replaceFirstTag(str1, str2);
+              break;
+            case OpType::kReplaceAllTags:
+              builder->replaceAllTags(str1, str2);
+              break;
+            case OpType::kReplaceAll:
+              builder->replaceAll(str1, str2);
+              break;
+            case OpType::kPrependTemplate:
+              builder->prependTemplate(str1);
+              break;
+            case OpType::kReplaceTemplate:
+              builder->replaceTagWithTemplate(str1, str2);
+              break;
+            case OpType::kInsertBeforeFunc:
+              builder->insertBeforeFunction(str1, str2);
+              break;
+            case OpType::kReplaceFuncCall:
+              builder->replaceFunctionCall(str1, str2);
+              break;
+            case OpType::kReplaceFuncDef:
+              builder->replaceFunctionDefinition(str1, str2, req);
+              break;
+            case OpType::kReplaceWithSubBuilder:
+              Value& val_sub_builder = op["sub_builder"];
+              BuilderShPtr sub_builder =
+                  deserialize_builder_fragment(val_sub_builder, shader_mgr);
+              builder->replaceFunctionWithSubBuilder(str1, sub_builder, req);
+              break;
+          }
+        }
+      }
+    }
+
+    if (doc.HasMember("subroutines")) {
+      Value& subroutines = doc["subroutines"];
+      if (subroutines.IsArray()) {
+        for (auto& sr : subroutines.GetArray()) {
+          Value& val_call = sr["call"];
+          Value& val_targ = sr["target"];
+          Value& val_req = sr["required"];
+
+          builder->addSubroutineBinding(
+              val_call.GetString(), val_targ.GetString(), val_req.GetBool());
+        }
+      }
+    }
+
+    return builder;
+  }
+};
+
+void ShaderManager::serializeBuilder(const Builder& builder,
+                                     const std::string& filename) const {
+  if (shader_artifacts_enabled_in_build()) {
+    if (!can_save_artifacts_) {
+      LOG(WARNING) << "Unable to serialize shader builder, artifact saving unavailable";
+      return;
+    }
+
+    rapidjson::Document doc;
+    doc.SetObject();
+    auto& allocator = doc.GetAllocator();
+    Serializer::serialize_builder_to_json(builder, doc, allocator);
+
+    // Sanity check against the schema
+    validate_builder_json_schema(doc);
+
+    // convert to a pretty json string
+    rapidjson::StringBuffer buffer;
+    rapidjson::PrettyWriter<rapidjson::StringBuffer> writer(buffer);
+    writer.SetIndent(' ', 2);
+    doc.Accept(writer);
+
+    // write to file
+    std::string fullpath(artifact_path_ + filename + ".builder");
+    std::fstream file(fullpath, std::fstream::out);
+    if (!file) {
+      LOG(WARNING) << "Failed to open builder serialization file \'" + fullpath + "\'.";
+      return;
+    }
+
+    file << buffer.GetString();
+  }
+}
+
+ShaderManager::BuilderUqPtr ShaderManager::deserializeBuilder(
+    const std::string& json_string) {
+  // Initial parsing
+  rapidjson::Document doc;
+  if (doc.Parse(json_string.c_str()).HasParseError()) {
+    // Not a valid JSON
+    std::string err(GetParseError_En(doc.GetParseError()));
+    THROW_RUNTIME_EX("Error parsing builder serialization file: " + err);
+  }
+
+  validate_builder_json_schema(doc);
+
+  auto builder = Serializer::deserialize_builder_fragment(doc, *this);
+
+  return builder;
+}
+
 ShaderManager::Builder::Builder(const Library::Item& lib_item,
                                 Requires requires,
                                 const std::string& entry_point)
@@ -99,9 +361,12 @@ ShaderManager::Builder::~Builder() {}
 void ShaderManager::Builder::addOperator(OpType type,
                                          std::string str1,
                                          std::string str2,
+                                         std::shared_ptr<Builder> sub_builder,
                                          bool is_required) {
   // TODO(is_required to std::optional)
-  op_list_.emplace_back(type, std::move(str1), std::move(str2), is_required);
+  is_processed_ = false;
+  op_list_.emplace_back(
+      type, std::move(str1), std::move(str2), std::move(sub_builder), is_required);
 }
 
 ShaderStage ShaderManager::Builder::getShaderStage() const {
@@ -170,7 +435,22 @@ void ShaderManager::Builder::replaceFunctionCall(std::string orig_sig,
 void ShaderManager::Builder::replaceFunctionDefinition(std::string name,
                                                        std::string body,
                                                        bool is_required) {
-  addOperator(OpType::kReplaceFuncDef, std::move(name), std::move(body), is_required);
+  addOperator(OpType::kReplaceFuncDef,
+              std::move(name),
+              std::move(body),
+              std::shared_ptr<Builder>(),
+              is_required);
+}
+
+void ShaderManager::Builder::replaceFunctionWithSubBuilder(
+    std::string name,
+    std::shared_ptr<Builder> sub_builder,
+    bool is_required) {
+  addOperator(OpType::kReplaceWithSubBuilder,
+              std::move(name),
+              std::string(),
+              std::move(sub_builder),
+              is_required);
 }
 
 void ShaderManager::Builder::addSubroutineBinding(std::string call,
@@ -356,13 +636,16 @@ const std::string& ShaderManager::getTemplate(const std::string& internal_path) 
 }
 
 ShaderManager::ProcessResult ShaderManager::processOperators(
-    const Builder& builder,
+    Builder& builder,
     SubroutineMap* rebind_map) const {
+  if (builder.is_processed_) {
+    return builder.processed_code_;
+  }
+
   std::string output = std::get<Library::ItemPos::kCode>(builder.library_item_);
   CHECK(!output.empty());
 
   std::string local_preamble;
-  using OpType = Builder::OpType;
   using Pos = Builder::OpPos;
 
   for (const auto& op : builder.op_list_) {
@@ -432,15 +715,27 @@ ShaderManager::ProcessResult ShaderManager::processOperators(
         }
         break;
       }
+      case OpType::kReplaceWithSubBuilder: {
+        auto const& name = std::get<Pos::kStr1>(op);
+        auto range = get_function_bounds(output, name);
+        if (!range.empty()) {
+          auto const sub_builder_code =
+              processOperators(*(std::get<Pos::kSubBuilder>(op)), nullptr).first;
+          boost::replace_range(output, range, sub_builder_code);
+        } else if (std::get<Pos::kRequired>(op)) {
+          RUNTIME_EX_ASSERT(
+              false,
+              "Cannot find a properly defined \"" + name + "\" function in the shader.");
+        }
+        break;
+      }
     }
   }
 
-  return {output, local_preamble};
-}
+  builder.processed_code_ = {output, local_preamble};
+  builder.is_processed_ = true;
 
-std::string ShaderManager::buildGlslSubString(const Builder& builder) const {
-  // just return the glsl string (no preamble)
-  return processOperators(builder, nullptr).first;
+  return {output, local_preamble};
 }
 
 // For Spirv, we generate a Glsl string and a function call replace map. This
@@ -613,6 +908,11 @@ ShaderManager::BuilderUqPtr ShaderManager::cloneBuilder(const Builder& src) cons
       std::make_unique<Builder>(src.library_item_, src.requires_, src.entry_point_);
   clone->op_list_ = src.op_list_;
   clone->subroutine_map_ = src.subroutine_map_;
+  // Save two string copies if they'd just be ignored anyway
+  if (src.is_processed_) {
+    clone->is_processed_ = src.is_processed_;
+    clone->processed_code_ = src.processed_code_;
+  }
 
   return clone;
 }
@@ -621,244 +921,9 @@ ShaderManager::BuilderUqPtrVector ShaderManager::cloneBuilderVector(
     const BuilderUqPtrVector& src_vector) const {
   BuilderUqPtrVector rtn;
   for (const auto& src : src_vector) {
-    rtn.push_back(std::move(cloneBuilder(*(src.get()))));
+    rtn.push_back(cloneBuilder(*(src.get())));
   }
   return rtn;
-}
-
-//
-// Builder Serialization / Deserialization
-//
-namespace {
-using OpType = ShaderManager::Builder::OpType;
-static std::unordered_map<std::string, OpType> string_to_operator_map = {
-    {"kAddPreamble", OpType::kAddPreamble},
-    {"kReplaceFirstTag", OpType::kReplaceFirstTag},
-    {"kReplaceAllTags", OpType::kReplaceAllTags},
-    {"kReplaceAll", OpType::kReplaceAll},
-    {"kPrependTemplate", OpType::kPrependTemplate},
-    {"kReplaceTemplate", OpType::kReplaceTemplate},
-    {"kInsertBeforeFunc", OpType::kInsertBeforeFunc},
-    {"kReplaceFuncCall", OpType::kReplaceFuncCall},
-    {"kReplaceFuncDef", OpType::kReplaceFuncDef}};
-
-std::string to_string(const ShaderManager::Builder::OpType op) {
-  using OpType = ShaderManager::Builder::OpType;
-  switch (op) {
-    case OpType::kAddPreamble:
-      return "kAddPreamble";
-    case OpType::kReplaceFirstTag:
-      return "kReplaceFirstTag";
-    case OpType::kReplaceAllTags:
-      return "kReplaceAllTags";
-    case OpType::kReplaceAll:
-      return "kReplaceAll";
-    case OpType::kPrependTemplate:
-      return "kPrependTemplate";
-    case OpType::kReplaceTemplate:
-      return "kReplaceTemplate";
-    case OpType::kInsertBeforeFunc:
-      return "kInsertBeforeFunc";
-    case OpType::kReplaceFuncCall:
-      return "kReplaceFuncCall";
-    case OpType::kReplaceFuncDef:
-      return "kReplaceFuncDef";
-  }
-  return "";
-}
-
-void validate_builder_json_schema(const rapidjson::Document& document) {
-  using namespace rapidjson;
-
-  // Just use statics here to avoid pulling rapidjson into the main header
-  static std::unique_ptr<SchemaDocument> schema_doc;
-  static std::unique_ptr<SchemaValidator> validator;
-  if (!validator) {
-    // Prepare schema validator
-    Document sd;
-    if (sd.Parse(get_shader_builder_schema().c_str()).HasParseError()) {
-      LOG(ERROR) << "Invalid schema";
-    }
-    schema_doc = std::make_unique<SchemaDocument>(sd);
-    validator = std::make_unique<SchemaValidator>(*schema_doc);
-  } else {
-    validator->Reset();
-  }
-
-  if (!document.Accept(*validator)) {
-    // Invalid according to schema, build error string.
-    StringBuffer sb;
-    validator->GetInvalidSchemaPointer().StringifyUriFragment(sb);
-    std::string err("Schema validation failed: " + std::string(sb.GetString()) +
-                    "\nSchema keyword: " + validator->GetInvalidSchemaKeyword());
-    sb.Clear();
-    validator->GetInvalidDocumentPointer().StringifyUriFragment(sb);
-    err += std::string("\nDocument pointer: ") + sb.GetString();
-    THROW_RUNTIME_EX(err);
-  }
-}
-
-}  // namespace
-
-void ShaderManager::serializeBuilder(const Builder& builder,
-                                     const std::string& filename) const {
-  if (shader_artifacts_enabled_in_build()) {
-    if (!can_save_artifacts_) {
-      LOG(WARNING) << "Unable to serialize shader builder, artifact saving unavailable";
-      return;
-    }
-
-    rapidjson::Document doc;
-    doc.SetObject();
-    auto& allocator = doc.GetAllocator();
-
-    // Shader template
-    std::string name = std::get<Library::ItemPos::kName>(builder.library_item_);
-    doc.AddMember("baseTemplate", name, allocator);
-
-    // Entrypoint
-    if (!builder.entry_point_.empty()) {
-      doc.AddMember("entryPoint", builder.entry_point_, allocator);
-    }
-
-    // Operators
-    if (!builder.op_list_.empty()) {
-      using Pos = Builder::OpPos;
-      rapidjson::Value op_array(rapidjson::kArrayType);
-      for (const auto& op : builder.op_list_) {
-        rapidjson::Value op_json(rapidjson::kObjectType);
-        op_json.AddMember("name", to_string(std::get<Pos::kType>(op)), allocator);
-        op_json.AddMember("string1", std::get<Pos::kStr1>(op), allocator);
-        op_json.AddMember("string2", std::get<Pos::kStr2>(op), allocator);
-        op_json.AddMember("required", std::get<Pos::kRequired>(op), allocator);
-        op_array.PushBack(op_json, allocator);
-      }
-      doc.AddMember("operators", op_array, allocator);
-    }
-
-    // Subroutines
-    if (!builder.subroutine_map_.empty()) {
-      rapidjson::Value sub_array(rapidjson::kArrayType);
-      for (const auto& sub : builder.subroutine_map_) {
-        rapidjson::Value sub_json(rapidjson::kObjectType);
-        sub_json.AddMember("call", sub.first, allocator);
-        sub_json.AddMember("target", sub.second.first, allocator);
-        sub_json.AddMember("required", sub.second.second, allocator);
-        sub_array.PushBack(sub_json, allocator);
-      }
-      doc.AddMember("subroutines", sub_array, allocator);
-    }
-
-    // Sanity check against the schema
-    validate_builder_json_schema(doc);
-
-    // convert to a pretty json string
-    rapidjson::StringBuffer buffer;
-    rapidjson::PrettyWriter<rapidjson::StringBuffer> writer(buffer);
-    writer.SetIndent(' ', 2);
-    doc.Accept(writer);
-
-    // write to file
-    std::string fullpath(artifact_path_ + filename + ".builder");
-    std::fstream file(fullpath, std::fstream::out);
-    if (!file) {
-      LOG(WARNING) << "Failed to open builder serialization file \'" + fullpath + "\'.";
-      return;
-    }
-
-    file << buffer.GetString();
-  }
-}
-
-ShaderManager::BuilderUqPtr ShaderManager::deserializeBuilder(
-    const std::string& json_string) {
-  using namespace rapidjson;
-  using OpType = ShaderManager::Builder::OpType;
-
-  // Initial parsing
-  Document doc;
-  if (doc.Parse(json_string.c_str()).HasParseError()) {
-    // Not a valid JSON
-    std::string err(GetParseError_En(doc.GetParseError()));
-    THROW_RUNTIME_EX("Error parsing builder serialization file: " + err);
-  }
-
-  validate_builder_json_schema(doc);
-
-  Value& template_name = doc["baseTemplate"];
-  std::string entry_point;
-  if (doc.HasMember("entryPoint")) {
-    entry_point = doc["entryPoint"].GetString();
-  }
-
-  auto builder =
-      createBuilder(template_name.GetString(), Builder::Requires::kNothing, entry_point);
-  CHECK(builder);
-
-  if (doc.HasMember("operators")) {
-    Value& operators = doc["operators"];
-    if (operators.IsArray()) {
-      for (auto& op : operators.GetArray()) {
-        Value& val_name = op["name"];
-        Value& val_str1 = op["string1"];
-        Value& val_str2 = op["string2"];
-        Value& val_req = op["required"];
-
-        auto op_itr = string_to_operator_map.find(val_name.GetString());
-        CHECK(op_itr != string_to_operator_map.end());
-
-        std::string str1 = val_str1.GetString();
-        std::string str2 = val_str2.GetString();
-        bool req = val_req.GetBool();
-
-        switch (op_itr->second) {
-          case OpType::kAddPreamble:
-            builder->addPreambleString(str1);
-            break;
-          case OpType::kReplaceFirstTag:
-            builder->replaceFirstTag(str1, str2);
-            break;
-          case OpType::kReplaceAllTags:
-            builder->replaceAllTags(str1, str2);
-            break;
-          case OpType::kReplaceAll:
-            builder->replaceAll(str1, str2);
-            break;
-          case OpType::kPrependTemplate:
-            builder->prependTemplate(str1);
-            break;
-          case OpType::kReplaceTemplate:
-            builder->replaceTagWithTemplate(str1, str2);
-            break;
-          case OpType::kInsertBeforeFunc:
-            builder->insertBeforeFunction(str1, str2);
-            break;
-          case OpType::kReplaceFuncCall:
-            builder->replaceFunctionCall(str1, str2);
-            break;
-          case OpType::kReplaceFuncDef:
-            builder->replaceFunctionDefinition(str1, str2, req);
-            break;
-        }
-      }
-    }
-  }
-
-  if (doc.HasMember("subroutines")) {
-    Value& subroutines = doc["subroutines"];
-    if (subroutines.IsArray()) {
-      for (auto& sr : subroutines.GetArray()) {
-        Value& val_call = sr["call"];
-        Value& val_targ = sr["target"];
-        Value& val_req = sr["required"];
-
-        builder->addSubroutineBinding(
-            val_call.GetString(), val_targ.GetString(), val_req.GetBool());
-      }
-    }
-  }
-
-  return builder;
 }
 
 }  // namespace gfx

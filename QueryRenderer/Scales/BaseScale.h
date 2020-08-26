@@ -106,9 +106,9 @@ class BaseScale : public JSONRefObject {
   std::string getScaleGLSLFuncName(const std::string& extra_suffix, bool use_accumulator);
 
   // Called by ScaleRef (from Marks) and ScaleAccumState
-  std::string getGLSLCode(const BaseScaleRef* ref,
-                          const std::string& extra_suffix,
-                          bool use_accum) const;
+  gfx::ShaderManager::BuilderShPtr getShaderSubBuilder(const BaseScaleRef* ref,
+                                                       const std::string& extra_suffix,
+                                                       bool use_accum) const;
 
   std::string getDomainGLSLTypeName(const std::string& extra_suffix = "") {
     return "domainType_" + name_ + extra_suffix;

@@ -46,7 +46,8 @@ class BaseScaleRef {
   virtual const gfx::TypeGLSLShPtr& getDomainTypeGLSL() const = 0;
   virtual const gfx::TypeGLSLShPtr& getRangeTypeGLSL() const = 0;
 
-  virtual std::string getGLSLCode(const std::string& extra_suffix) const = 0;
+  virtual gfx::ShaderManager::BuilderShPtr getShaderSubBuilder(
+      const std::string& extra_suffix) const = 0;
 
   virtual void bindUniforms(gfx::Material& material, const std::string& extra_suffix) = 0;
 

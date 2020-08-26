@@ -151,7 +151,7 @@ class ShaderCompilerTest : public GTestBase {
     EXPECT_EQ(read_spirv, spirv_gen);
   }
 
- private:
+ protected:
   ShaderManagerUqPtr shaderMgr;
 };
 
@@ -235,6 +235,20 @@ INSTANTIATE_TEST_SUITE_P(Renderer,
 INSTANTIATE_TEST_SUITE_P(Legacy,
                          CompileToVulkanSpirv,
                          ::testing::ValuesIn(builder_to_spirv_legacy_cases));
+
+// TODO(matt.t): This needs to be cleaned up before PR
+using CompileSubBuilder = ShaderCompilerTest<::testing::Test, false>;
+TEST_F(CompileSubBuilder, SubBuilderTest) {
+  auto super_builder = shaderMgr->createBuilder("Rendering/multiGpuComposite.frag");
+  super_builder->replaceAllTags("doMultiSample", "Kilroy was here");
+  // Need to cast the unq ptr to a shared ptr, so can't use auto
+  std::shared_ptr<ShaderManager::Builder> sub_builder =
+      shaderMgr->createBuilder("Rendering/fullScreenTriangle.vert");
+
+  ASSERT_NO_THROW(super_builder->replaceFunctionWithSubBuilder(
+      "compositeColor", std::move(sub_builder), false));
+  ASSERT_NO_THROW(shaderMgr->saveArtifacts(*super_builder, "foobar-torok2"));
+}
 
 }  // namespace ShaderCompilerTests
 

@@ -94,6 +94,10 @@ static const std::string g_builder_schema = R"builder(
           "type": "string",
           "description": "Operator parameter."
         },
+        "sub_builder": {
+          "type": "object",
+          "description": "Optional embedded sub-Builder parameter"
+        },
         "required": {
           "type": "boolean",
           "description": "Is operator success a requirement."

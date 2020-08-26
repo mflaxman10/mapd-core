@@ -1666,7 +1666,7 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
         // it's probably not worth the effort to optimize.
         const auto suffix = "_" + prop->getName();
         const auto propFuncName = prop->getGLSLFunc();
-        const auto scaleCode = scaleRefPtr->getGLSLCode(suffix);
+        const auto scaleBuilder = scaleRefPtr->getShaderSubBuilder(suffix);
         const auto domainType = scaleRefPtr->getDomainGLSLTypeName(suffix);
         const auto funcName = scaleRefPtr->getScaleGLSLFuncName(suffix);
 
@@ -1683,7 +1683,8 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
         for (auto& builder : builders) {
           // Replace original function definition with the entirety of the scale code,
           // including supporting functions, UBO, etc.
-          builder->replaceFunctionDefinition(propFuncName, scaleCode, false);
+          builder->replaceFunctionWithSubBuilder(
+              propFuncName, std::move(scaleBuilder), false);
         }
       }
     }

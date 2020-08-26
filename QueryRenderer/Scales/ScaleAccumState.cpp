@@ -579,8 +579,8 @@ ScaleAccumState::ShaderBuilderPair ScaleAccumState::get2ndPassShaderBuilders(
   builders[1]->replaceAllTags("numAccumTextures", std::to_string(num_textures));
 
   std::string suffix = "_ACCUMULATION";
-  std::string scale_code = parent_scale_.getGLSLCode(nullptr, suffix, false);
-  builders[1]->replaceFunctionDefinition("getDensityColor", scale_code, true);
+  builders[1]->replaceFunctionWithSubBuilder(
+      "getDensityColor", parent_scale_.getShaderSubBuilder(nullptr, suffix, false), true);
 
   const auto func_signature = parent_scale_.getScaleGLSLFuncName(suffix, false) + "(pct)";
   builders[1]->replaceAll("getDensityColor(pct)", func_signature);

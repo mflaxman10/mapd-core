@@ -141,9 +141,10 @@ class ScaleRef : public BaseScaleRef {
     return scale_->getRangeTypeGLSL(false);
   }
 
-  std::string getGLSLCode(const std::string& extra_suffix) const override {
+  gfx::ShaderManager::BuilderShPtr getShaderSubBuilder(
+      const std::string& extra_suffix) const override {
     verifyScalePointer();
-    return scale_->getGLSLCode(this, extra_suffix, true);
+    return scale_->getShaderSubBuilder(this, extra_suffix, true);
   }
 
   void updateScaleRef(const ScaleShPtr& scale) override {

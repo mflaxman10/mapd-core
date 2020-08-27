@@ -1,9 +1,5 @@
 #pragma once
 
-#include <optional>
-#include <unordered_map>
-#include <unordered_set>
-
 #ifdef HAVE_CUDA
 #include <cuda.h>
 #endif  // HAVE_CUDA
@@ -109,15 +105,10 @@ class QueryBuffer {
   uint64_t mapped_used_byte_size_;
 
 #ifdef HAVE_CUDA
-  std::unordered_map<CUcontext, CUgraphicsResource> cuda_resource_map_;
-  std::unordered_set<CUgraphicsResource> mapped_cuda_resources_;
-  CUgraphicsResource getCudaGraphicsResource();
-  void mapCudaGraphicsResource(CUgraphicsResource& cuda_gfx_resource);
-  void unmapCudaGraphicsResource(const CUgraphicsResource& cuda_gfx_resource);
-
+  CUcontext cuda_resource_ctx_;
+  CUgraphicsResource cuda_gfx_resource_;
   void initCudaGraphicsResource();
   void removeCudaGraphicsResource();
-  void removeAllCudaGraphicsResources();
 #endif  // HAVE_CUDA
 };
 

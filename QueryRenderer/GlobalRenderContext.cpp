@@ -65,19 +65,25 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
     return;
   }
 
-#ifdef HAVE_CUDA
-  CHECK(cuda_mgr_);
-  auto const& device_group = cuda_mgr_->getDeviceGroup();
-  unsigned int cuda_device_count;
-  std::vector<CUdevice> cuda_devices(GfxDriver::g_max_num_render_devices);
+  auto const& device_group =
+      cuda_mgr_ ? cuda_mgr_->getDeviceGroup() : gfxDriver.getDeviceGroup();
+
   for (auto const& device_info : device_group) {
     DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
-    auto itr = gpu_data_map_.insert(std::make_unique<RootPerGpuData>(
+    gpu_data_map_.insert(std::make_unique<RootPerGpuData>(
         gfxDriver.createDeviceContext(device_info.uuid, device_info.gpu_id)));
+  }
 
-    if (gfx_context_.getPrimaryDriver().getType() == gfx::DriverType::kOpenGL) {
-      auto& device_context = itr.first->get()->getDeviceContext();
+#ifdef HAVE_CUDA
+  if (cuda_mgr_ &&
+      gfx_context_.getPrimaryDriver().getType() == gfx::DriverType::kOpenGL) {
+    unsigned int cuda_device_count;
+    std::vector<CUdevice> cuda_devices(GfxDriver::g_max_num_render_devices);
+    for (auto& gpu_data : gpu_data_map_) {
+      DeviceContext::ContextGuard ctx_guard(nullptr, true);
+
+      auto const& device_context = gpu_data->getDeviceContext();
       // Activate the GL context so we can verify only 1 cuda device is associated
       ctx_guard.activate(&device_context);
 
@@ -91,13 +97,12 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
           << cuda_device_count;
       CHECK(cu_result != CUDA_ERROR_NO_DEVICE)
           << "Failed to get cuda device count for current OpenGL context on device "
-          << device_info.uuid;
-      CHECK_EQ(cuda_devices[0], device_info.gpu_id)
-          << "Cuda ID mismatch for OpenGL context on device " << device_info.uuid;
+          << device_context.getGpuUUID();
+      CHECK_EQ(cuda_devices[0], static_cast<int>(device_context.getGpuId()))
+          << "Cuda ID mismatch for OpenGL context on device "
+          << device_context.getGpuUUID();
     }
   }
-#else
-  THROW_RUNTIME_EX("Rendering is currently not supported in Cuda disabled builds");
 #endif
 
   ScopeGuard completeness_check = [this] {
@@ -109,15 +114,12 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
       clearGpuMemory();
     }
   };
-  initCachesAndResources();
+  initCachesAndResources(device_group);
 }
 
-void GlobalRenderContext::initCachesAndResources() {
+void GlobalRenderContext::initCachesAndResources(
+    const omnisci::DeviceGroup& device_group) {
   RENDER_LOG_SCOPE();
-#ifdef HAVE_CUDA
-  // TODO: no cuda mode
-  auto const& device_group = cuda_mgr_->getDeviceGroup();
-
   // deactivate renderer after initialization
   DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
@@ -259,14 +261,13 @@ void GlobalRenderContext::initCachesAndResources() {
   }
 
   // Initialize the multi-gpu compositor
-  if (device_group.size() > 1) {
+  if (cuda_mgr_ && device_group.size() > 1u) {
     multi_gpu_compositor_ = std::make_unique<QueryRenderCompositor>(
         *this, cuda_mgr_, use_last_gpu_for_compositor_);
   }
 
   // make an accum renderer
   accum_renderer_ = std::make_unique<AccumRenderer>(*this);
-#endif  // HAVE_CUDA
 }
 
 bool GlobalRenderContext::areCachesAndResourcesComplete() const {

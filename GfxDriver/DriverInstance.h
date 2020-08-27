@@ -10,6 +10,7 @@
 #include "GfxDriver/Enums.h"
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Types.h"
+#include "Shared/DeviceGroup.h"
 #include "Shared/uuid.h"
 
 namespace gfx {
@@ -35,6 +36,9 @@ class DriverInstance : boost::noncopyable {
 
   uint32_t getNumGpus() const;
 
+  // Get DeviceGroup representing all supported devices in the system
+  const omnisci::DeviceGroup& getDeviceGroup() const;
+
   // Retrieve a vector of all available device UUIDs. This is useful for allowing
   // DeviceContext creation without Cuda and DeviceGroups
   std::vector<omnisci::UUID> getUUIDs() const;
@@ -57,6 +61,7 @@ class DriverInstance : boost::noncopyable {
   BaseDriverUqPtr driver_;
   DriverType driver_type_;
   const GfxContext& gfx_context_;
+  omnisci::DeviceGroup device_group_;
 };
 
 /**

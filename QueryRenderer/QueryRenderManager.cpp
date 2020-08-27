@@ -67,7 +67,11 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
   gfx_context_ = std::make_unique<gfx::GfxContext>(gfx::DriverType::kOpenGL,
                                                    std::move(shader_library));
 
-  auto cuda_mgr = data_mgr->getCudaMgr();
+  auto* cuda_mgr = data_mgr ? data_mgr->getCudaMgr() : nullptr;
+  // Filter our CudaMgrNoCuda stub
+  if (cuda_mgr && cuda_mgr->getDeviceCount() < 1) {
+    cuda_mgr = nullptr;
+  }
   global_context_ = std::make_unique<GlobalRenderContext>(*gfx_context_,
                                                           data_mgr,
                                                           cuda_mgr,

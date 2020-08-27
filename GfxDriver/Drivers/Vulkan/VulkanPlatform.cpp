@@ -35,7 +35,7 @@
 // mesa-vulkan-drivers use LLVM and will cause a static data startup conflict if
 // ICD discovery finds them. Since they are now a 'recommended' install when using
 // X, we need to allow-list drivers so the Vulkan loader ignores the mesa drivers.
-#define ALLOWLIST_ICDS 1
+#define USE_VULKAN_ICD_ALLOWLIST 1
 
 #define LOAD_RENDERDOC_API 0
 #if LOAD_RENDERDOC_API
@@ -182,7 +182,7 @@ void VulkanPlatform::createInstance() {
   EnvVarSetRestore display_env_set("DISPLAY", "");
 #endif
 
-#if ALLOWLIST_ICDS
+#if USE_VULKAN_ICD_ALLOWLIST
   EnvVarSetRestore icd_names_env_set(
       "VK_ICD_FILENAMES",
       "/etc/vulkan/icd.d/nvidia_icd.json:/usr/share/vulkan/icd.d/nvidia_icd.json");

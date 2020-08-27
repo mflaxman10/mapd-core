@@ -764,14 +764,12 @@ int main(int argc, char* argv[]) {
   ::testing::InitGoogleTest(&argc, argv);
 
   int err{0};
-#ifdef HAVE_CUDA
   try {
     testing::FLAGS_gtest_death_test_style = "threadsafe";
     err = RUN_ALL_TESTS();
   } catch (const std::exception& e) {
     LOG(ERROR) << e.what();
   }
-#endif
 
   return err;
 }

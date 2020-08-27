@@ -17,7 +17,7 @@ namespace GL {
 //
 // EglPlatform
 //
-EglPlatform::EglPlatform() : is_uuid_supported_(false) {
+EglPlatform::EglPlatform() : is_uuid_supported_{false} {
   extension_funcs_.eglQueryDevicesEXT =
       (PFNEGLQUERYDEVICESEXTPROC)eglGetProcAddress("eglQueryDevicesEXT");
   extension_funcs_.eglGetPlatformDisplayEXT =
@@ -30,9 +30,12 @@ EglPlatform::EglPlatform() : is_uuid_supported_(false) {
   RUNTIME_EX_ASSERT(
       extension_funcs_.eglGetPlatformDisplayEXT,
       "Required Egl extension function \'eglGetPlatformDisplayEXT\' not found.");
+#ifdef HAVE_CUDA
+  // Only needed to get the Cuda handle, and not supported by Mesa
   RUNTIME_EX_ASSERT(
       extension_funcs_.eglQueryDeviceAttribEXT,
       "Required Egl extension function \'eglQueryDeviceAttribEXT\' not found.");
+#endif
 }
 
 EglPlatform::~EglPlatform() {
@@ -220,6 +223,9 @@ void EglPlatform::enumerateDevices(EglOnFirstDeviceCB on_first_device_cb) {
   extension_funcs_.eglQueryDevicesEXT(num_devices, egl_devices.data(), &num_devices);
 
   bool have_api_versions = false;
+#ifndef HAVE_CUDA
+  EGLAttrib gpu_id = 0;  // used in no cuda builds
+#endif
   for (auto egl_device : egl_devices) {
     EglDeviceInfo info{.device = egl_device};
     // Just use a scope guard to handle cleanup, since we're guaranteed to end up with
@@ -318,7 +324,9 @@ void EglPlatform::enumerateDevices(EglOnFirstDeviceCB on_first_device_cb) {
         }
       }
 #else   // NO_CUDA
-      device_infos_.push_back({.device = info.device, .uuid = info.uuid});
+      device_infos_.push_back(
+          {.device = info.device, .uuid = info.uuid, .cuda_handle = gpu_id++});
+      device_infos_.back().limits = info.limits;
 #endif  // HAVE_CUDA
     }
   }

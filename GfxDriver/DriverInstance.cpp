@@ -45,6 +45,11 @@ DriverInstance::DriverInstance(DriverType type, const GfxContext& gfx_context)
                        std::to_string(static_cast<int>(type)));
   }
   LOG(INFO) << "Using GfxDriver: " << driver_->getName();
+
+  auto uuids = driver_->getUUIDs();
+  for (int32_t i = 0; i < static_cast<int32_t>(uuids.size()); ++i) {
+    device_group_.push_back({i, i, uuids[i]});
+  }
 }
 
 DriverInstance::~DriverInstance() {}
@@ -66,6 +71,10 @@ DriverType DriverInstance::getType() const {
 uint32_t DriverInstance::getNumGpus() const {
   CHECK(driver_ != nullptr);
   return driver_->getNumGpus();
+}
+
+const omnisci::DeviceGroup& DriverInstance::getDeviceGroup() const {
+  return device_group_;
 }
 
 std::vector<omnisci::UUID> DriverInstance::getUUIDs() const {

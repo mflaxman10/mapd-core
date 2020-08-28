@@ -23,8 +23,8 @@
 #include "QueryRenderer/Data/Transforms/Enums.h"
 #include "QueryRenderer/Interface/RenderRequestInfo.h"
 #include "QueryRenderer/QueryRenderManager.h"
-#include "QueryRenderer/QueryRenderer.h"
 #include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Renderer.h"
 #include "QueryRenderer/ThriftUtils.h"
 #endif  // HAVE_RENDERING
 

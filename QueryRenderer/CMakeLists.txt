@@ -13,7 +13,7 @@ set(QUERY_RENDERER_SOURCES
   PngData.cpp
   QueryDataLayout.cpp
   QueryRenderManager.cpp
-  QueryRenderer.cpp
+  Renderer.cpp
   QueryRendererContext.cpp
   VegaParser.cpp
   PerGpuData.cpp

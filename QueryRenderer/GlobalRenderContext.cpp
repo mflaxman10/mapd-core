@@ -9,8 +9,8 @@
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "QueryRenderer/Cache/ResultCache.h"
-#include "QueryRenderer/QueryRenderer.h"
 #include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Renderer.h"
 #include "QueryRenderer/Rendering/AccumRenderer.h"
 #include "QueryRenderer/Rendering/DistributedRenderBufferCompositor.h"
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"
@@ -250,7 +250,7 @@ void GlobalRenderContext::initCachesAndResources(
   }
 
   // Renderer and support components
-  query_renderer_ = std::make_unique<QueryRenderer>(*this);
+  renderer_ = std::make_unique<Renderer>(*this);
   smaa_pass_ = std::make_unique<QueryRenderSMAAPass>(
       *this,
       QueryRenderSMAAPass::SMAAQualityPreset::kHigh,
@@ -401,7 +401,7 @@ void GlobalRenderContext::clearGpuMemory() {
     gpu_data->clearResources();
   }
   multi_gpu_compositor_ = nullptr;
-  query_renderer_ = nullptr;
+  renderer_ = nullptr;
   accum_renderer_ = nullptr;
   smaa_pass_ = nullptr;
   separate_multisamples_pass_ = nullptr;
@@ -484,8 +484,8 @@ const GfxDriver::GfxContext& GlobalRenderContext::getGfxContext() const {
   return gfx_context_;
 }
 
-const QueryRenderer& GlobalRenderContext::getRenderer() const {
-  return *query_renderer_;
+const Renderer& GlobalRenderContext::getRenderer() const {
+  return *renderer_;
 }
 
 Data_Namespace::DataMgr* GlobalRenderContext::getDataMgr() {

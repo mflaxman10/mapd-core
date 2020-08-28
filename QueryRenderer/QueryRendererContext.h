@@ -234,7 +234,7 @@ class QueryRendererContext {
   QueryRendererContext(const QueryRendererContext&) = delete;
   QueryRendererContext& operator=(const QueryRendererContext&) = delete;
 
-  friend class QueryRenderer;
+  friend class Renderer;
   friend class VegaParser;
 
  private:

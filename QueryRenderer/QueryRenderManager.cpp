@@ -13,10 +13,10 @@
 #include "QueryRenderer/Cache/ResultCache.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
-#include "QueryRenderer/QueryRenderer.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/RenderCmdQueue.h"
 #include "QueryRenderer/RenderSessionMgr.h"
+#include "QueryRenderer/Renderer.h"
 #include "QueryRenderer/Utils/TimeUtils.h"
 #include "QueryRenderer/VegaParser.h"
 #include "Shared/measure.h"
@@ -114,7 +114,7 @@ const CudaMgr_Namespace::CudaMgr* QueryRenderManager::getCudaMgr() const {
   return global_context_->getCudaMgr();
 }
 
-const QueryRenderer& QueryRenderManager::getRenderer() const {
+const Renderer& QueryRenderManager::getRenderer() const {
   return global_context_->getRenderer();
 }
 

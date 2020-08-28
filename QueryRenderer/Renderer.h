@@ -10,10 +10,10 @@ namespace QueryRenderer {
 struct RawRenderData;
 class PngData;
 
-class QueryRenderer {
+class Renderer {
  public:
-  explicit QueryRenderer(GlobalRenderContext& global_ctx) noexcept;
-  ~QueryRenderer() = default;
+  explicit Renderer(GlobalRenderContext& global_context) noexcept;
+  ~Renderer() = default;
 
   // Primary rendering loop
   void renderPasses(const QueryRendererContext& ctx,

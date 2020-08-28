@@ -9,7 +9,6 @@
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/GlobalRenderContext.h"
-#include "QueryRenderer/QueryRenderer.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/AccumRenderer.h"
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"

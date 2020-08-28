@@ -46,7 +46,7 @@ class QueryRenderManager {
 
   Data_Namespace::DataMgr* getDataMgr();
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const;
-  const QueryRenderer& getRenderer() const;
+  const Renderer& getRenderer() const;
 
   //
   // RenderSession API

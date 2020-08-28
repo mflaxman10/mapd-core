@@ -8,6 +8,7 @@
 #include "GfxDriver/GfxContext.h"
 #include "QueryRenderer/Interface/DataMgr_ForwardDeclarations.h"
 #include "QueryRenderer/PerGpuData.h"
+#include "QueryRenderer/Renderer.h"
 #include "Shared/DeviceGroup.h"
 
 namespace QueryRenderer {
@@ -60,7 +61,7 @@ class GlobalRenderContext : private boost::noncopyable {
 
   // System components
   const gfx::GfxContext& getGfxContext() const;
-  const QueryRenderer& getRenderer() const;
+  const Renderer& getRenderer() const;
   QueryRenderSMAAPass& getSMAAPass() const { return *smaa_pass_; };
   SeparateMultiSamplesPass* getSeparateMultiSamplesPass() const {
     return separate_multisamples_pass_.get();
@@ -111,7 +112,7 @@ class GlobalRenderContext : private boost::noncopyable {
   Data_Namespace::DataMgr* const data_mgr_;
   CudaMgr_Namespace::CudaMgr* const cuda_mgr_;
   RootPerGpuDataMap gpu_data_map_;
-  std::unique_ptr<QueryRenderer> query_renderer_;
+  std::unique_ptr<Renderer> renderer_;
   QueryRenderSMAAPassUqPtr smaa_pass_;
   SeparateMultiSamplesPassUqPtr separate_multisamples_pass_;
   QueryRenderCompositorUqPtr multi_gpu_compositor_;

@@ -989,6 +989,12 @@ bool trim_and_check_file_exists(std::string& filename, const std::string desc) {
   return true;
 }
 
+void addOptionalFileToBlacklist(std::string& filename) {
+  if (!filename.empty()) {
+    ddl_utils::FilePathBlacklist::addToBlacklist(filename);
+  }
+}
+
 }  // namespace
 
 void CommandLineOptions::validate_base_path() {
@@ -1106,9 +1112,6 @@ void CommandLineOptions::validate() {
 #ifdef ENABLE_FSI
   ddl_utils::FilePathBlacklist::addToBlacklist(disk_cache_config.path);
 #endif
-  if (!license_path.empty()) {
-    ddl_utils::FilePathBlacklist::addToBlacklist(license_path);
-  }
 #ifdef MAPD_EDITION_EE
   if (g_enable_fsi) {
     const std::string default_key_store_path = base_path + "/omnisci_key_store";
@@ -1134,6 +1137,26 @@ void CommandLineOptions::validate() {
     ddl_utils::FilePathBlacklist::addToBlacklist(encryption_key_store_path);
   }
 #endif  // MAPD_EDITION_EE
+
+  ddl_utils::FilePathBlacklist::addToBlacklist("/etc/passwd");
+  ddl_utils::FilePathBlacklist::addToBlacklist("/etc/shadow");
+
+  // If passed in, blacklist all security config files
+  addOptionalFileToBlacklist(license_path);
+  addOptionalFileToBlacklist(system_parameters.ssl_cert_file);
+  addOptionalFileToBlacklist(authMetadata.ca_file_name);
+  addOptionalFileToBlacklist(system_parameters.ssl_trust_store);
+  addOptionalFileToBlacklist(system_parameters.ssl_keystore);
+  addOptionalFileToBlacklist(system_parameters.ssl_key_file);
+  addOptionalFileToBlacklist(system_parameters.ssl_trust_ca_file);
+#ifdef X509_CRL
+  addOptionalFileToBlacklist(system_parameters.ssl_crl_file);
+  addOptionalFileToBlacklist(system_parameters.ssl_crl_cert_file);
+#endif
+  addOptionalFileToBlacklist(cluster_file);
+#ifdef HAVE_SAML
+  addOptionalFileToBlacklist(authMetadata.samlIdpMetadataFile);
+#endif
 }
 
 boost::optional<int> CommandLineOptions::parse_command_line(

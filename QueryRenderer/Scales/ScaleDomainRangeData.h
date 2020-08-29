@@ -292,7 +292,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     return std::make_pair(data_vector_.size() != prev_size, true);
   }
 
-  void widthHeightUpdateCB(const size_t new_val, const size_t old_val) {
+  void widthHeightUpdateCB(const uint32_t new_val, const uint32_t old_val) {
     CHECK(data_vector_.size() == 2);
     data_vector_[0] = T(0);
     data_vector_[1] = static_cast<T>(new_val);
@@ -305,7 +305,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
   void setupWidthHeightPropCB(const std::string& prop_name) {
     // setup callbacks for width/height updates
-    auto cb = [this](const size_t w, const size_t h) { widthHeightUpdateCB(w, h); };
+    auto cb = [this](const uint32_t w, const uint32_t h) { widthHeightUpdateCB(w, h); };
     prop_cb_subscription_id_ = ctx_.subscribeToPropEvent(prop_name, cb);
   }
 

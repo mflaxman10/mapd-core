@@ -211,7 +211,7 @@ bool BaseRenderProperty::_internalInitFromData(const std::string& attrName,
     auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataPtr);
     CHECK(dataJSONPtr);
     _dataRefSubscriptionId =
-        _ctx.subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, [this](auto&&... args) {
+        _ctx.subscribeToRefEvent(RefEventType::kAll, dataJSONPtr, [this](auto&&... args) {
           return this->_dataRefUpdateCB(std::forward<decltype(args)>(args)...);
         });
 
@@ -536,10 +536,10 @@ void BaseRenderProperty::_dataRefUpdateCB(RefEventType refEventType,
   auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTable>(refObjPtr);
   CHECK(dataPtr);
   switch (refEventType) {
-    case RefEventType::UPDATE:
+    case RefEventType::kUpdate:
       CHECK(dataPtr == _dataPtr);
     // pass thru to the REPLACE code
-    case RefEventType::REPLACE: {
+    case RefEventType::kReplace: {
       CHECK(_vboAttrName.size());
       const auto* sqlDataPtr = dynamic_cast<BaseQueryDataTableSQLJSON*>(dataPtr.get());
       // TODO(croot): do an improved check here for when we're doing a distributed render?
@@ -568,7 +568,7 @@ void BaseRenderProperty::_dataRefUpdateCB(RefEventType refEventType,
       }
       break;
     }
-    case RefEventType::REMOVE:
+    case RefEventType::kRemove:
       THROW_RUNTIME_EX(
           std::string(*this) + ": Error, data table " + refObjPtr->getName() +
           " has been removed but is still being referenced by this render property.")
@@ -644,7 +644,7 @@ void BaseRenderProperty::_clearAccumulatorFromScale(const ScaleShPtr& scalePtr) 
 
 void BaseRenderProperty::_unsubscribeFromScaleEvent(const ScaleShPtr& scalePtr) {
   if (scalePtr && _scaleRefSubscriptionId) {
-    _ctx.unsubscribeFromRefEvent(RefEventType::ALL, scalePtr, _scaleRefSubscriptionId);
+    _ctx.unsubscribeFromRefEvent(RefEventType::kAll, scalePtr, _scaleRefSubscriptionId);
     _scaleRefSubscriptionId = 0;
   }
 }
@@ -653,7 +653,7 @@ void BaseRenderProperty::_unsubscribeFromDataEvent() {
   if (_dataPtr && _dataRefSubscriptionId) {
     auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
     CHECK(dataJSONPtr);
-    _ctx.unsubscribeFromRefEvent(RefEventType::ALL, dataJSONPtr, _dataRefSubscriptionId);
+    _ctx.unsubscribeFromRefEvent(RefEventType::kAll, dataJSONPtr, _dataRefSubscriptionId);
     _dataRefSubscriptionId = 0;
   }
 }

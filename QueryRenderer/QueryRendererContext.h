@@ -1,8 +1,10 @@
-#ifndef QUERYRENDERER_QUERYRENDERERCONTEXT_H_
-#define QUERYRENDERER_QUERYRENDERERCONTEXT_H_
+#pragma once
+
+#include <unordered_map>
 
 #include <boost/multi_index/mem_fun.hpp>
 #include <boost/multi_index_container.hpp>
+#include <boost/noncopyable.hpp>
 
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Math/Matrix2d.h"
@@ -19,8 +21,6 @@
 #include "QueryRenderer/Scales/Types.h"
 #include "QueryRenderer/Types.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
-
-#include <unordered_map>
 
 namespace QueryRenderer {
 
@@ -45,7 +45,7 @@ struct ViewRenderOptions {
 //
 // QueryRendererContext
 //
-class QueryRendererContext {
+class QueryRendererContext : boost::noncopyable {
  public:
   // different write-modes for storing distributed aggregation data
   // kPreAggregation refers to the mode where the leaves are generating
@@ -54,10 +54,10 @@ class QueryRendererContext {
   // kPostAggregation refers to leaf-merging has been performed, and
   // the aggregated data has been set by the aggregator.
   enum class DistribDataAggMode { kPreAggregation, kPostAggregation };
-  explicit QueryRendererContext(const RenderSession* renderSession,
-                                GlobalRenderContext& globalContext,
-                                bool doHitTest = false,
-                                bool doDepthTest = false);
+  explicit QueryRendererContext(const RenderSession* render_session,
+                                GlobalRenderContext& global_context,
+                                bool do_hit_test = false,
+                                bool do_depth_test = false);
 
   ~QueryRendererContext();
 
@@ -70,9 +70,9 @@ class QueryRendererContext {
   const VegaMetaData* getMetaData() const;
 
   // View definition
-  uint32_t getWidth() const { return static_cast<uint32_t>(width_); }
-  uint32_t getHeight() const { return static_cast<uint32_t>(height_); }
-  void setWidthHeight(const size_t width, const size_t height);
+  uint32_t getWidth() const { return width_; }
+  uint32_t getHeight() const { return height_; }
+  void setWidthHeight(const uint32_t width, const uint32_t height);
 
   const gfx::Math::Matrix2d<float>& getViewProjMatrix() const;
 
@@ -92,9 +92,9 @@ class QueryRendererContext {
   bool doHitTest() const { return do_hit_test_; }
   bool doDepthTest() const { return do_depth_test_; }
 
-  HitInfo getIdAt(size_t x, size_t y, size_t pixelRadius);
-  std::string getVegaTableNameFromIndex(const int8_t dataId) const;
-  QueryDataTableBaseType getVegaTableTypeWithTableId(const TableId tableId) const;
+  HitInfo getIdAt(uint32_t x, uint32_t y, uint32_t pixel_radius);
+  std::string getVegaTableNameFromIndex(const int8_t data_id) const;
+  QueryDataTableBaseType getVegaTableTypeWithTableId(const TableId table_id) const;
 
   //
   // QueryEngine / Executor
@@ -108,8 +108,8 @@ class QueryRendererContext {
   int16_t getNodeIdx() const { return node_index_; }
 
   void setQueryExecutionParams(RenderQueryRunnerUqPtr render_query_runner,
-                               std::shared_ptr<RenderQueryExecuteTimer>& renderTimer,
-                               const int16_t node_idx = -1);
+                               std::shared_ptr<RenderQueryExecuteTimer>& render_timer,
+                               const int16_t node_index = -1);
   void unsetQueryExecutionParams();
 
   //
@@ -118,8 +118,8 @@ class QueryRendererContext {
   const rapidjson::Value* getJsonCachePtr() const;
 
   bool isJSONCacheUpToDate(const rapidjson::Pointer& prev_path,
-                           const JSONLocation& obj_loc) const;
-  JSONLocation getJSONObj(const rapidjson::Pointer& objPath);
+                           const JSONLocation& obj_location) const;
+  JSONLocation getJSONObj(const rapidjson::Pointer& obj_path);
   bool jsonNeedsUpdating() const;
 
   //
@@ -133,28 +133,28 @@ class QueryRendererContext {
   //
 
   // Data table
-  bool hasDataTable(const std::string& tableName) const;
-  QueryDataTableShPtr getDataTable(const std::string& tableName) const;
-  int getDataIndex(const std::string& tableName) const;
+  bool hasDataTable(const std::string& table_name) const;
+  QueryDataTableShPtr getDataTable(const std::string& table_name) const;
+  int getDataIndex(const std::string& table_name) const;
 
   // Projections
-  bool hasProjection(const std::string& projectionConfigName) const;
-  ProjectionShPtr getProjection(const std::string& projectionConfigName) const;
+  bool hasProjection(const std::string& projection_name) const;
+  ProjectionShPtr getProjection(const std::string& projection_name) const;
 
   // Scales
-  bool hasScale(const std::string& scaleConfigName) const;
-  ScaleShPtr getScale(const std::string& scaleConfigName) const;
+  bool hasScale(const std::string& scale_name) const;
+  ScaleShPtr getScale(const std::string& scale_name) const;
 
   // Marks
-  const MarkConfigVector getMarkConfigsForPassIdx(const uint16_t passIdx) const;
+  const MarkConfigVector getMarkConfigsForPassIndex(const uint16_t pass_index) const;
   size_t getNumTotalMarks() const;
   void buildMarkShaders(BaseMark& mark,
                         const MarkGpuResourceSlot slot,
-                        const std::string& resourceTrackingString,
+                        const std::string& resource_tracking_string,
                         gfx::ShaderManager::BuilderUqPtrVector builders) const;
   void clearMarkShaders(BaseMark& mark) const;
   bool drawMark(const uint32_t mark_config_index,
-                const gfx::DeviceContext& deviceContext,
+                const gfx::DeviceContext& device_context,
                 gfx::Framebuffer& framebuffer) const;
 
   // Entity validation
@@ -174,33 +174,33 @@ class QueryRendererContext {
 
   bool isLeafRender() const;
   bool isAggregatorRender() const;
-  void setAggWriteMode(const DistribDataAggMode aggMode) { curr_write_mode_ = aggMode; }
+  void setAggWriteMode(const DistribDataAggMode agg_mode) { curr_write_mode_ = agg_mode; }
 
-  const AggDataMap& getAggDataMapRef(const DistribDataAggMode aggMode) const;
+  const AggDataMap& getAggDataMapRef(const DistribDataAggMode agg_mode) const;
   AggDataMap getAggDataMapAndClearOpp();
 
-  bool hasAggData(const DistribDataAggMode aggMode) const;
-  bool hasAggData(const std::string& evaluatorName,
-                  const DistribDataAggMode aggMode) const;
-  bool hasAggData(const std::string& evaluatorName,
-                  const std::string& tableName,
-                  const std::string& attrName,
-                  const std::string& opType,
-                  const DistribDataAggMode aggMode) const;
-  const AggDataList& getAggData(const std::string& evaluatorName,
-                                const std::string& tableName,
-                                const std::string& attrName,
-                                const std::string& opType,
-                                const DistribDataAggMode aggMode) const;
-  void setAggDataMap(const AggDataMap& aggMap, const DistribDataAggMode aggMode);
-  void setAggData(const std::string& evaluatorName,
-                  const std::string& tableName,
-                  const std::string& attrName,
-                  const std::string& opType,
+  bool hasAggData(const DistribDataAggMode agg_mode) const;
+  bool hasAggData(const std::string& evaluator_name,
+                  const DistribDataAggMode agg_mode) const;
+  bool hasAggData(const std::string& evaluator_name,
+                  const std::string& table_name,
+                  const std::string& attr_name,
+                  const std::string& op_type,
+                  const DistribDataAggMode agg_mode) const;
+  const AggDataList& getAggData(const std::string& evaluator_name,
+                                const std::string& table_name,
+                                const std::string& attr_name,
+                                const std::string& op_type,
+                                const DistribDataAggMode agg_mode) const;
+  void setAggDataMap(const AggDataMap& agg_map, const DistribDataAggMode agg_mode);
+  void setAggData(const std::string& evaluator_name,
+                  const std::string& table_name,
+                  const std::string& attr_name,
+                  const std::string& op_type,
                   const AggDataList& value,
-                  const DistribDataAggMode aggMode);
+                  const DistribDataAggMode agg_mode);
 
-  void clearAggDataForEvaluator(const std::string& evaluatorName);
+  void clearAggDataForEvaluator(const std::string& evaluator_name);
 
   //
   // Vega serialization
@@ -210,29 +210,25 @@ class QueryRendererContext {
   //
   // Event callbacks
   //
-  RefCallbackId subscribeToRefEvent(const RefEventType eventType,
-                                    const RefObjShPtr& eventObj,
+  RefCallbackId subscribeToRefEvent(const RefEventType event_type,
+                                    const RefObjShPtr& event_obj,
                                     RefEventCallback cb);
-  void unsubscribeFromRefEvent(const RefEventType eventType,
-                               const RefObjShPtr& eventObj,
-                               const RefCallbackId cbId);
-  void fireRefEvent(const RefEventType eventType, const RefObjShPtr& eventObj);
-  void fireRefEvent(const RefEventType eventType, const JSONRefObject* eventObj);
+  void unsubscribeFromRefEvent(const RefEventType event_type,
+                               const RefObjShPtr& event_obj,
+                               const RefCallbackId callback_id);
+  void fireRefEvent(const RefEventType event_type, const RefObjShPtr& event_obj);
+  void fireRefEvent(const RefEventType event_type, const JSONRefObject* event_obj);
 
   PropUpdateCallbackId subscribeToPropEvent(
-      const std::string& propName,
-      std::function<void(const size_t, const size_t)> cbFunc);
+      const std::string& prop_name,
+      std::function<void(const uint32_t, const uint32_t)> callback_func);
 
   PropUpdateCallbackId subscribeToPropEvent(
-      const std::string& propName,
+      const std::string& prop_name,
       std::function<void(const gfx::Math::Matrix2d<float>&,
-                         const gfx::Math::Matrix2d<float>&)> cbFunc);
+                         const gfx::Math::Matrix2d<float>&)> callback_func);
 
-  void unsubscribeFromPropEvent(const PropUpdateCallbackId cbId);
-
-  // non-copyable
-  QueryRendererContext(const QueryRendererContext&) = delete;
-  QueryRendererContext& operator=(const QueryRendererContext&) = delete;
+  void unsubscribeFromPropEvent(const PropUpdateCallbackId callback_id);
 
   friend class Renderer;
   friend class VegaParser;
@@ -335,8 +331,8 @@ class QueryRendererContext {
   AggDataMap post_agg_data_;
 
   inline const AggDataMap* const getAggMapFromMode(
-      const DistribDataAggMode aggMode) const {
-    switch (aggMode) {
+      const DistribDataAggMode agg_mode) const {
+    switch (agg_mode) {
       case DistribDataAggMode::kPreAggregation:
         return &pre_agg_data_;
       case DistribDataAggMode::kPostAggregation:
@@ -347,8 +343,8 @@ class QueryRendererContext {
   }
 
   inline std::pair<AggDataMap*, AggDataMap*> getAggMapAndOppositeFromMode(
-      const DistribDataAggMode aggMode) {
-    switch (aggMode) {
+      const DistribDataAggMode agg_mode) {
+    switch (agg_mode) {
       case DistribDataAggMode::kPreAggregation:
         return std::make_pair(&pre_agg_data_, &post_agg_data_);
       case DistribDataAggMode::kPostAggregation:
@@ -358,7 +354,7 @@ class QueryRendererContext {
     return std::make_pair(&pre_agg_data_, &post_agg_data_);
   }
 
-  void setViewRenderOptions(const ViewRenderOptions& viewRenderOptions);
+  void setViewRenderOptions(const ViewRenderOptions& view_render_options);
 
   void clear();
   void updateConfigGpuResources();
@@ -374,7 +370,7 @@ class QueryRendererContext {
   //
   using EventCallbackMap = std::unordered_map<RefCallbackId, RefEventCallback>;
   using EventCallbacksArray =
-      std::array<EventCallbackMap, static_cast<size_t>(RefEventType::ALL)>;
+      std::array<EventCallbackMap, static_cast<size_t>(RefEventType::kAll)>;
 
   using EventCallbacksByNameMap = std::unordered_map<std::string, EventCallbacksArray>;
   using EventCallbacksMap = std::unordered_map<int, EventCallbacksByNameMap>;
@@ -385,17 +381,17 @@ class QueryRendererContext {
 
   template <typename T>
   class EventedProperty {
-    using TParam = typename std::conditional<std::is_fundamental<T>::value, T, T&>::type;
+    using TParam = typename std::conditional_t<std::is_fundamental_v<T>, T, T&>;
     using CallbackFunc = std::function<void(const TParam, const TParam)>;
 
    public:
     EventedProperty() : curr_value_() {}
-    EventedProperty(const TParam propDefault) : curr_value_(propDefault) {}
+    EventedProperty(const TParam prop_default) : curr_value_{prop_default} {}
 
-    EventedProperty& operator=(const TParam newValue) {
-      if (newValue != curr_value_) {
+    EventedProperty& operator=(const TParam new_value) {
+      if (new_value != curr_value_) {
         auto old_value = curr_value_;
-        curr_value_ = newValue;
+        curr_value_ = new_value;
         for (auto& itr : callbacks_) {
           itr.second(curr_value_, old_value);
         }
@@ -407,13 +403,13 @@ class QueryRendererContext {
 
     operator T() const { return curr_value_; }
 
-    void addCallback(const PropUpdateCallbackId cbId, CallbackFunc callback) {
-      CHECK(callbacks_.find(cbId) == callbacks_.end());
-      callbacks_.insert({cbId, callback});
+    void addCallback(const PropUpdateCallbackId callback_id, CallbackFunc callback_func) {
+      CHECK(callbacks_.find(callback_id) == callbacks_.end());
+      callbacks_.insert({callback_id, callback_func});
     }
 
-    bool removeCallback(const PropUpdateCallbackId cbId) {
-      return callbacks_.erase(cbId) > 0;
+    bool removeCallback(const PropUpdateCallbackId callback_id) {
+      return callbacks_.erase(callback_id) > 0;
     }
 
    private:
@@ -421,8 +417,8 @@ class QueryRendererContext {
     std::unordered_map<PropUpdateCallbackId, CallbackFunc> callbacks_;
   };
 
-  EventedProperty<size_t> width_;
-  EventedProperty<size_t> height_;
+  EventedProperty<uint32_t> width_;
+  EventedProperty<uint32_t> height_;
   EventedProperty<gfx::Math::Matrix2d<float>> view_proj_matrix_;
 
   // @TODO(se) should this be an EventedProperty?
@@ -430,5 +426,3 @@ class QueryRendererContext {
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_QUERYRENDERERCONTEXT_H_

@@ -148,7 +148,7 @@ class ScaleRef : public BaseScaleRef {
   }
 
   void updateScaleRef(const ScaleShPtr& scale) override {
-    // check if we arrived here in response to a RefEventType::REPLACE callback from
+    // check if we arrived here in response to a RefEventType::kReplace callback from
     // RenderProperty
     if (scale != scale_) {
       deleteScalePtr();

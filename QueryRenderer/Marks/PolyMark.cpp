@@ -320,7 +320,7 @@ void PolyMark::_buildShaders(ShaderBuilderVector& builders,
 
 void PolyMark::_dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) {
   if (!_shaderDirty && _perGpuData.size() &&
-      (refEventType == RefEventType::UPDATE || refEventType == RefEventType::REPLACE)) {
+      (refEventType == RefEventType::kUpdate || refEventType == RefEventType::kReplace)) {
     auto dataPtr = std::dynamic_pointer_cast<SqlQueryPolyDataTableJSON>(refObjPtr);
     if (dataPtr) {
       if (dataPtr->hasLayoutChanged(QDTLayoutChangedFlags::kSsboContents)) {

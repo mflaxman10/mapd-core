@@ -143,7 +143,7 @@ void VegaParser::parseInternal(const std::string& json_str) {
     // Data table (DataRef in context)
     //
     std::array<std::vector<QueryDataTableJSONShPtr>,
-               static_cast<size_t>(RefEventType::ALL)>
+               static_cast<size_t>(RefEventType::kAll)>
         data_events;
     {
       auto data_loc =
@@ -188,14 +188,14 @@ void VegaParser::parseInternal(const std::string& json_str) {
               CHECK(data_table_json);
               name_lookup.replace(itr, data_table_json);
 
-              data_events[static_cast<size_t>(RefEventType::REPLACE)].push_back(
+              data_events[static_cast<size_t>(RefEventType::kReplace)].push_back(
                   data_table_json);
             } else {
               auto data_table_json =
                   std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_table);
               CHECK(data_table_json);
               if (data_table_json->updateFromJSONObj(json_loc, force)) {
-                data_events[static_cast<size_t>(RefEventType::UPDATE)].push_back(
+                data_events[static_cast<size_t>(RefEventType::kUpdate)].push_back(
                     data_table_json);
               }
             }
@@ -289,7 +289,7 @@ void VegaParser::parseInternal(const std::string& json_str) {
           auto data_table_json =
               std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_table);
           CHECK(data_table_json);
-          data_events[static_cast<size_t>(RefEventType::REMOVE)].push_back(
+          data_events[static_cast<size_t>(RefEventType::kRemove)].push_back(
               data_table_json);
           name_lookup.erase(itr);
         }
@@ -300,7 +300,7 @@ void VegaParser::parseInternal(const std::string& json_str) {
           auto data_table_json =
               std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_table);
           CHECK(data_table_json);
-          data_events[static_cast<size_t>(RefEventType::REMOVE)].push_back(
+          data_events[static_cast<size_t>(RefEventType::kRemove)].push_back(
               data_table_json);
         }
         ctx_.data_table_map_.clear();
@@ -310,7 +310,7 @@ void VegaParser::parseInternal(const std::string& json_str) {
     //
     // Projections
     //
-    std::array<std::vector<ProjectionShPtr>, static_cast<size_t>(RefEventType::ALL)>
+    std::array<std::vector<ProjectionShPtr>, static_cast<size_t>(RefEventType::kAll)>
         projection_events;
     {
       auto proj_loc =
@@ -342,7 +342,7 @@ void VegaParser::parseInternal(const std::string& json_str) {
             // TODO(adb): if we template the projection based on data type, we may need to
             // match the scale ptr type checking below
             if (projection->updateFromJSONObj(proj_item_loc)) {
-              projection_events[static_cast<size_t>(RefEventType::UPDATE)].push_back(
+              projection_events[static_cast<size_t>(RefEventType::kUpdate)].push_back(
                   projection);
             }
           }
@@ -356,14 +356,14 @@ void VegaParser::parseInternal(const std::string& json_str) {
         for (const auto& unvisited_name : unvisited_names) {
           projection = ctx_.getProjection(unvisited_name);
           proj_name_lookup.erase(unvisited_name);
-          projection_events[static_cast<size_t>(RefEventType::REMOVE)].push_back(
+          projection_events[static_cast<size_t>(RefEventType::kRemove)].push_back(
               projection);
         }
 
       } else {
         for (const auto& kv : ctx_.projection_config_map_) {
           const auto projection = ctx_.getProjection(kv->getNameRef());
-          projection_events[static_cast<size_t>(RefEventType::REMOVE)].push_back(
+          projection_events[static_cast<size_t>(RefEventType::kRemove)].push_back(
               projection);
         }
         ctx_.projection_config_map_.clear();
@@ -373,7 +373,7 @@ void VegaParser::parseInternal(const std::string& json_str) {
     //
     // Scales
     //
-    std::array<std::vector<ScaleShPtr>, static_cast<size_t>(RefEventType::ALL)>
+    std::array<std::vector<ScaleShPtr>, static_cast<size_t>(RefEventType::kAll)>
         scale_events;
     {
       auto scale_loc =
@@ -437,10 +437,10 @@ void VegaParser::parseInternal(const std::string& json_str) {
               name_lookup.replace(itr, scale);
               prev_scale->markForDeletion();
 
-              scale_events[static_cast<size_t>(RefEventType::REPLACE)].push_back(scale);
+              scale_events[static_cast<size_t>(RefEventType::kReplace)].push_back(scale);
             } else {
               if (scale->updateFromJSONObj(scale_item_loc)) {
-                scale_events[static_cast<size_t>(RefEventType::UPDATE)].push_back(scale);
+                scale_events[static_cast<size_t>(RefEventType::kUpdate)].push_back(scale);
               }
             }
           }
@@ -456,14 +456,14 @@ void VegaParser::parseInternal(const std::string& json_str) {
           scale = ctx_.getScale(unvisited_name);
           scale->markForDeletion();
           scale_name_lookup.erase(unvisited_name);
-          scale_events[static_cast<size_t>(RefEventType::REMOVE)].push_back(scale);
+          scale_events[static_cast<size_t>(RefEventType::kRemove)].push_back(scale);
         }
 
       } else {
         for (auto& kv : ctx_.scale_config_map_) {
           const auto scale = ctx_.getScale(kv->getNameRef());
           scale->markForDeletion();
-          scale_events[static_cast<size_t>(RefEventType::REMOVE)].push_back(scale);
+          scale_events[static_cast<size_t>(RefEventType::kRemove)].push_back(scale);
         }
         ctx_.scale_config_map_.clear();
       }

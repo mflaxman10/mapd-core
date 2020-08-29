@@ -39,7 +39,7 @@ void BaseScaleDomainRangeData::subscribeToDataEvent(const QueryDataTableShPtr& d
   auto cb = [this](RefEventType ref_event_type, const RefObjShPtr& ref_obj) {
     dataRefUpdateCB(ref_event_type, ref_obj);
   };
-  data_ref_subscription_id_ = ctx_.subscribeToRefEvent(RefEventType::ALL, data_json, cb);
+  data_ref_subscription_id_ = ctx_.subscribeToRefEvent(RefEventType::kAll, data_json, cb);
   data_ref_ = data_ref;
 }
 
@@ -48,7 +48,8 @@ void BaseScaleDomainRangeData::unsubscribeFromDataEvent() {
     CHECK(prnt_scale_);
     auto data_json = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_ref_);
     CHECK(data_json);
-    ctx_.unsubscribeFromRefEvent(RefEventType::ALL, data_json, data_ref_subscription_id_);
+    ctx_.unsubscribeFromRefEvent(
+        RefEventType::kAll, data_json, data_ref_subscription_id_);
     data_ref_subscription_id_ = 0;
   }
 }
@@ -60,10 +61,10 @@ void BaseScaleDomainRangeData::dataRefUpdateCB(RefEventType ref_event_type,
   CHECK(data);
 
   switch (ref_event_type) {
-    case RefEventType::UPDATE:
+    case RefEventType::kUpdate:
       CHECK(data == data_ref_);
     // pass thru to the REPLACE code
-    case RefEventType::REPLACE: {
+    case RefEventType::kReplace: {
       if (just_updated_) {
         return;
       }
@@ -96,15 +97,15 @@ void BaseScaleDomainRangeData::dataRefUpdateCB(RefEventType ref_event_type,
         // NOTE: not doing a vals changed validation here as that is currently being done
         // in the above _updateDataFromDataRef() call
       }
-      ctx_.fireRefEvent(RefEventType::UPDATE, prnt_scale_);
+      ctx_.fireRefEvent(RefEventType::kUpdate, prnt_scale_);
       break;
     }
-    case RefEventType::REMOVE:
+    case RefEventType::kRemove:
       THROW_RUNTIME_EX(
           std::string(*this) + ": Error, data table " + ref_obj->getName() +
           " has been removed but is still being referenced by this scale domain/range.")
       break;
-    case RefEventType::ALL:
+    case RefEventType::kAll:
       CHECK(false);
       break;
   }

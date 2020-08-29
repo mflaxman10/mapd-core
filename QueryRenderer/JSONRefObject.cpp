@@ -31,13 +31,13 @@ std::string to_string(const RefType ref_type) {
 
 std::string to_string(const RefEventType ref_event_type) {
   switch (ref_event_type) {
-    case RefEventType::UPDATE:
+    case RefEventType::kUpdate:
       return "UPDATE";
-    case RefEventType::REMOVE:
+    case RefEventType::kRemove:
       return "REMOVE";
-    case RefEventType::REPLACE:
+    case RefEventType::kReplace:
       return "REPLACE";
-    case RefEventType::ALL:
+    case RefEventType::kAll:
       return "ALL";
   }
   UNREACHABLE();

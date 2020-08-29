@@ -1234,7 +1234,7 @@ void BaseMark::_unsubscribeFromProjectionEvent() {
   auto projectionPtr = _activeProjection.lock();
   if (projectionPtr && _projectionRefSubscriptionId) {
     _ctx.unsubscribeFromRefEvent(
-        RefEventType::ALL, projectionPtr, _projectionRefSubscriptionId);
+        RefEventType::kAll, projectionPtr, _projectionRefSubscriptionId);
     _projectionRefSubscriptionId = 0;
   }
 }
@@ -1242,7 +1242,7 @@ void BaseMark::_unsubscribeFromProjectionEvent() {
 void BaseMark::_subscribeToProjectionEvent(const ProjectionShPtr& projectionPtr) {
   CHECK_EQ(_projectionRefSubscriptionId, RefCallbackId(0));
   _projectionRefSubscriptionId =
-      _ctx.subscribeToRefEvent(RefEventType::ALL, projectionPtr, [this](auto&&... args) {
+      _ctx.subscribeToRefEvent(RefEventType::kAll, projectionPtr, [this](auto&&... args) {
         return this->_projectionRefUpdateCB(std::forward<decltype(args)>(args)...);
       });
 }
@@ -1252,20 +1252,20 @@ void BaseMark::_projectionRefUpdateCB(RefEventType refEventType,
   auto projectionPtr = std::dynamic_pointer_cast<Projection>(refObjPtr);
   CHECK(projectionPtr);
   switch (refEventType) {
-    case RefEventType::UPDATE: {
+    case RefEventType::kUpdate: {
       // NOTE(adb): Currently, no need to mark shaders dirty when the mercator
       // projection changes. However, if we add attributes to the projection that
       // require rebuilding the shader, we will need to trigger that action here.
       break;
     }
-    case RefEventType::REPLACE: {
+    case RefEventType::kReplace: {
       auto curProjectionPtr = _activeProjection.lock();
       if (curProjectionPtr != projectionPtr) {
         _updateProjectionPtr(projectionPtr);
       }
       break;
     }
-    case RefEventType::REMOVE:
+    case RefEventType::kRemove:
       THROW_RUNTIME_EX(
           std::string(*this) + ": error, projection: " + refObjPtr->getName() +
           " has been removed but is still being referenced by this render property.")
@@ -1753,7 +1753,7 @@ void BaseMark::_unsubscribeFromDataEvent() {
   if (_dataPtr && _dataRefSubscriptionId) {
     auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
     CHECK(dataJSONPtr);
-    _ctx.unsubscribeFromRefEvent(RefEventType::ALL, dataJSONPtr, _dataRefSubscriptionId);
+    _ctx.unsubscribeFromRefEvent(RefEventType::kAll, dataJSONPtr, _dataRefSubscriptionId);
     _dataRefSubscriptionId = 0;
   }
 }
@@ -1764,7 +1764,7 @@ void BaseMark::_subscribeToDataEvent() {
   auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
   CHECK(dataJSONPtr);
   _dataRefSubscriptionId =
-      _ctx.subscribeToRefEvent(RefEventType::ALL, dataJSONPtr, [this](auto&&... args) {
+      _ctx.subscribeToRefEvent(RefEventType::kAll, dataJSONPtr, [this](auto&&... args) {
         return this->_dataRefUpdateCB(std::forward<decltype(args)>(args)...);
       });
 }

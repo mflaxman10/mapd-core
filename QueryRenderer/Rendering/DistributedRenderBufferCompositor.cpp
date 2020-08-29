@@ -362,7 +362,7 @@ void DistributedRenderBufferCompositor::render(
                   deviceContext, leafitr, pixelData.end(), itr->second, i);
               isAccumPass = true;
 
-              auto markConfigs = ctx.getMarkConfigsForPassIdx(i);
+              auto markConfigs = ctx.getMarkConfigsForPassIndex(i);
               CHECK(markConfigs.size() >= 1 && markConfigs[0]->hasAccumulator());
               auto scalePtr = markConfigs[0]->getAccumulatorScale();
               CHECK(scalePtr);

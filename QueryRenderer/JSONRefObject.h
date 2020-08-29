@@ -49,7 +49,7 @@ class JSONRefObject {
 using RefObjWkPtr = std::shared_ptr<JSONRefObject>;
 using RefObjShPtr = std::shared_ptr<JSONRefObject>;
 
-enum class RefEventType { UPDATE = 0, REMOVE, REPLACE, ALL };
+enum class RefEventType { kUpdate, kRemove, kReplace, kAll };
 using RefEventCallback = std::function<void(RefEventType, const RefObjShPtr&)>;
 using RefCallbackId = uint32_t;
 using PropUpdateCallbackId = uint32_t;

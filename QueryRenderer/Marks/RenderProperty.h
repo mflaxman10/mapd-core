@@ -388,7 +388,7 @@ class RenderProperty : public BaseRenderProperty {
     // setup callbacks for scale updates
     CHECK_EQ(_scaleRefSubscriptionId, RefCallbackId(0));
     _scaleRefSubscriptionId =
-        _ctx.subscribeToRefEvent(RefEventType::ALL, scalePtr, [this](auto&&... args) {
+        _ctx.subscribeToRefEvent(RefEventType::kAll, scalePtr, [this](auto&&... args) {
           return this->_scaleRefUpdateCB(std::forward<decltype(args)>(args)...);
         });
   }
@@ -650,7 +650,7 @@ class RenderProperty : public BaseRenderProperty {
     auto scalePtr = std::dynamic_pointer_cast<BaseScale>(refObjPtr);
     CHECK(scalePtr);
     switch (refEventType) {
-      case RefEventType::UPDATE: {
+      case RefEventType::kUpdate: {
         RUNTIME_EX_ASSERT(_allowsAccumulatorScale || !scalePtr->hasAccumulator(),
                           std::string(*this) + ": scale \"" + scalePtr->getName() +
                               "\" has an accumulator scale, but this property "
@@ -667,12 +667,12 @@ class RenderProperty : public BaseRenderProperty {
         _setUniformsDirty();
         break;
       }
-      case RefEventType::REPLACE:
+      case RefEventType::kReplace:
         if (scalePtr != _scalePtr) {
           _updateScalePtr(scalePtr);
         }
         break;
-      case RefEventType::REMOVE:
+      case RefEventType::kRemove:
         THROW_RUNTIME_EX(
             std::string(*this) + ": Error, scale: " + refObjPtr->getName() +
             " has been removed but is still being referenced by this render property.")

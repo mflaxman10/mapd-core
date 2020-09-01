@@ -777,7 +777,7 @@ PngData QueryRenderer::compositeRenderDataToPng(QueryRendererContext& ctx,
     auto gpu_id = device_context.getGpuId();
     global_context_.prepareRenderTargets(ctx, std::set<GpuId>{gpu_id});
     if (ctx.doHitTest()) {
-      ctx.hit_test_buffers_->createPbo({device_context.getGpuId()}, width, height);
+      ctx.hit_test_buffers_->createPbo(device_context.getGpuId(), width, height);
     }
 
     auto& gpu_data = global_context_.getGpuData(device_context.getGpuId());

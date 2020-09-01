@@ -162,7 +162,7 @@ void write_spirv_artifacts(const std::string& glsl_string,
 
         // Use the parser interface (demonstrate separate Parser invocation,
         // CompilerGLSL can take spirv directly as well).
-        spirv_cross::Parser spirv_parser(std::move(spirv_t(spv)));
+        spirv_cross::Parser spirv_parser{spirv_t(spv)};
         spirv_parser.parse();
         spirv_cross::CompilerGLSL glsl(spirv_parser.get_parsed_ir());
 

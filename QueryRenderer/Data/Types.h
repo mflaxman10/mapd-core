@@ -215,4 +215,4 @@ std::ostream& operator<<(std::ostream&, QueryDataTableBaseType);
 
 }  // namespace QueryRenderer
 
-ENABLE_BITMASK_OPS(QueryRenderer::QDTLayoutChangedFlags);
+ENABLE_BITMASK_OPS(::QueryRenderer::QDTLayoutChangedFlags);

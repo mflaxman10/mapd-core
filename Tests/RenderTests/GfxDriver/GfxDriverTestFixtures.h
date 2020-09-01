@@ -188,8 +188,8 @@ class DriverTest : public GTEST_BASE {
   DeviceIdVector mock_cuda_ids_;
 };
 
-template <typename DRIVER_TYPE, typename SHADER_LIBRARY = EmptyShaderLibrary>
-using TypedDriverTest = DriverTest<::testing::Test, DRIVER_TYPE, SHADER_LIBRARY>;
+template <typename DRIVER_TYPE>
+using TypedDriverTest = DriverTest<::testing::Test, DRIVER_TYPE, EmptyShaderLibrary>;
 
 // Instantiate test fixture using our type list. Any test based on this alias
 // will automatically be instantiated for both OpenGL and Vulkan.
@@ -238,9 +238,9 @@ class DeviceContextTest : public DriverTest<GTEST_BASE, DRIVER_TYPE, SHADER_LIBR
 
 // Instantiate test fixture using our type list. Any test based on this alias
 // will automatically be instantiated for both OpenGL and Vulkan.
-template <typename DRIVER_TYPE, typename SHADER_LIBRARY = EmptyShaderLibrary>
+template <typename DRIVER_TYPE>
 using TypedDeviceContextTest =
-    DeviceContextTest<::testing::Test, DRIVER_TYPE, SHADER_LIBRARY>;
+    DeviceContextTest<::testing::Test, DRIVER_TYPE, EmptyShaderLibrary>;
 TYPED_TEST_SUITE(TypedDeviceContextTest, DriverTypes);
 
 // Explicit driver type tests. Use for bulk testing of OpenGL or Vulkan

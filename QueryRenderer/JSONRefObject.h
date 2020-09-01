@@ -61,6 +61,6 @@ std::string to_string(const RefEventType ref_event_type);
 }  // namespace QueryRenderer
 
 std::ostream& operator<<(std::ostream& os,
-                         const QueryRenderer::RefEventType ref_event_type);
-std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefType ref_type);
-std::ostream& operator<<(std::ostream& os, const QueryRenderer::RefEventType ref_type);
+                         const ::QueryRenderer::RefEventType ref_event_type);
+std::ostream& operator<<(std::ostream& os, const ::QueryRenderer::RefType ref_type);
+std::ostream& operator<<(std::ostream& os, const ::QueryRenderer::RefEventType ref_type);

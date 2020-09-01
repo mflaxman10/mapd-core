@@ -198,7 +198,7 @@ void setLineVertexBufferDataEntry(
   };
   auto GeoDataFromTargetValue = [](const GeoTargetValue* geo_tv) {
     const auto& checked_geo_tv = geo_tv->get();
-    return boost::apply_visitor(GeoLineVertexBufferVisitor{}, checked_geo_tv);
+    return boost::apply_visitor(GeoLineVertexBufferVisitor(), checked_geo_tv);
   };
 
   int ctr = num_duplicate_entries - 1;

@@ -285,8 +285,7 @@ class DefaultIoMapResolver : public glslang::TIoMapResolver {
 //
 
 GlslangWrapper::GlslangWrapper(const Library& library)
-    : library_(library)
-    , includer_(library)
+    : includer_(library)
     // TODO (scb): Get limits from devices and reconcile deltas in the parent driver
     , resources_(DefaultTBuiltInResource) {
   glslang::InitializeProcess();

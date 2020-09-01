@@ -108,8 +108,9 @@ class RenderTestBase : public DeviceContextTest<GTEST_BASE, DRIVER_TYPE, SHADER_
 #define USE_TYPED_TEST 1
 
 #if USE_TYPED_TEST
-template <typename DRIVER_TYPE, typename SHADER_LIBRARY = GfxRenderTestShaderLibrary>
-using TypedRenderTest = RenderTestBase<::testing::Test, DRIVER_TYPE, SHADER_LIBRARY>;
+template <typename DRIVER_TYPE>
+using TypedRenderTest =
+    RenderTestBase<::testing::Test, DRIVER_TYPE, GfxRenderTestShaderLibrary>;
 TYPED_TEST_SUITE(TypedRenderTest, DriverTypes);
 #else
 using RenderTest = RenderTestBase<::testing::Test, VulkanDriver>;

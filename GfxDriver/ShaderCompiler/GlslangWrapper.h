@@ -57,7 +57,6 @@ class GlslangWrapper {
   GlslangWrapper& operator=(const GlslangWrapper&) = delete;
 
  private:
-  const Library& library_;
   GlslangIncluder includer_;
   TBuiltInResource resources_;
 

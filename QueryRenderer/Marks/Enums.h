@@ -39,7 +39,7 @@ std::string to_string(const GeomType value);
 
 }  // namespace QueryRenderer
 
-std::ostream& operator<<(std::ostream& os, const QueryRenderer::LineJoinType value);
-std::ostream& operator<<(std::ostream& os, const QueryRenderer::GeomType value);
-std::ostream& operator<<(std::ostream& os, const QueryRenderer::SymbolShapeType value);
-std::ostream& operator<<(std::ostream& os, const QueryRenderer::AngleUnit value);
+std::ostream& operator<<(std::ostream& os, const ::QueryRenderer::LineJoinType value);
+std::ostream& operator<<(std::ostream& os, const ::QueryRenderer::GeomType value);
+std::ostream& operator<<(std::ostream& os, const ::QueryRenderer::SymbolShapeType value);
+std::ostream& operator<<(std::ostream& os, const ::QueryRenderer::AngleUnit value);

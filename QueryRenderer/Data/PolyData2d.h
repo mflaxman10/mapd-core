@@ -40,7 +40,6 @@ struct PolyData2d {
   std::vector<int> ring_sizes;
   std::vector<int> poly_rings;
   size_t render_group;
-  std::string wkt;
 
   PolyData2d() : render_group{0U}, in_poly_{false}, in_ring_{false} {}
   ~PolyData2d() {}
@@ -114,8 +113,6 @@ struct PolyData2d {
                             BoostPoint(bounds.getMaxPoint()[0], bounds.getMaxPoint()[1]));
     return box;
   }
-
-  void setWKT(const char* in_wkt) { wkt = in_wkt; }
 
  private:
   bool in_poly_, in_ring_;

@@ -83,9 +83,6 @@ class VulkanCommandExecutor : public CommandExecutor {
 
   // Renderpass tracking
   VkRect2D render_area_;
-  RenderPass* render_pass_;
-  Framebuffer* framebuffer_;
-  uint32_t subpass_index_;
 
   // Pipeline and buffer bindings for active_buffer_
   VkPipeline bound_pipeline_;

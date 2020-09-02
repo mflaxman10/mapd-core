@@ -25,7 +25,7 @@ class VulkanPipeline : public Pipeline {
 
   VkPipelineLayout getLayout() const;
 
-  void create(const RenderPass& render_pass_handle);
+  void create(const RenderPass& render_pass_handle) final;
 
   void bind() const final;
   void compare() const final;

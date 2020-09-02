@@ -21,9 +21,6 @@ VulkanCommandExecutor::VulkanCommandExecutor(VulkanDeviceContext& device_context
     , command_pool_{std::make_unique<VulkanCommandPool>(device_context)}
     , active_buffer_{nullptr}
     , render_area_{}
-    , render_pass_{nullptr}
-    , framebuffer_{nullptr}
-    , subpass_index_{0}
     , bound_pipeline_{VK_NULL_HANDLE}
     , bound_vertex_buffer_{VK_NULL_HANDLE}
     , bound_index_buffer_{VK_NULL_HANDLE} {
@@ -150,7 +147,7 @@ void VulkanCommandExecutor::setViewport(uint32_t x,
   vkCmdSetViewport(active_buffer_->getHandle(), 0, 1, &viewport);
 
   // We want Viewport and Scissor to match, so set them both at the same time
-  VkRect2D scissor{static_cast<int32_t>(x), static_cast<int32_t>(y), width, height};
+  VkRect2D scissor{{static_cast<int32_t>(x), static_cast<int32_t>(y)}, {width, height}};
   vkCmdSetScissor(active_buffer_->getHandle(), 0, 1, &scissor);
 }
 

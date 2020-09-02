@@ -208,17 +208,19 @@ class ResourceManager {
   //
 
   struct Stats {
-    uint32_t num_shader_programs = 0U;
-    uint32_t num_shader_modules = 0U;
-    uint32_t num_framebuffers = 0U;
-    uint32_t num_primitive_assemblies = 0U;
-    uint32_t num_textures = 0U;
-    uint32_t num_texture_arrays = 0U;
-    uint32_t num_buffers[static_cast<uint32_t>(BufferType::kCOUNT)] = {};
-    uint32_t num_pipelines = 0U;
-    uint32_t num_render_passes = 0U;
-    uint64_t bytes_used_textures = 0ULL;
-    uint64_t bytes_used_buffers[static_cast<uint32_t>(BufferType::kCOUNT)] = {};
+    uint32_t num_shader_programs;
+    uint32_t num_shader_modules;
+    uint32_t num_framebuffers;
+    uint32_t num_primitive_assemblies;
+    uint32_t num_textures;
+    uint32_t num_texture_arrays;
+    uint32_t num_buffers[static_cast<uint32_t>(BufferType::kCOUNT)];
+    uint32_t num_pipelines;
+    uint32_t num_render_passes;
+    uint64_t bytes_used_textures;
+    uint64_t bytes_used_buffers[static_cast<uint32_t>(BufferType::kCOUNT)];
+
+    Stats() { std::memset(this, 0, sizeof(Stats)); }
 
     bool operator==(const Stats& rhs) const {
       return memcmp(this, &rhs, sizeof(Stats)) == 0;

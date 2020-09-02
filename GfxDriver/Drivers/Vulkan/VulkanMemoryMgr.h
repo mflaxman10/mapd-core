@@ -63,7 +63,6 @@ class VulkanMemoryMgr : public DeviceMemoryMgr {
  private:
   const VulkanDeviceContext& device_;
   VkPhysicalDeviceMemoryProperties mem_properties_;
-  uint32_t max_allocation_count_;
   uint32_t total_allocation_count_;
   VkDeviceSize total_allocation_size_;
   std::mutex allocation_lock_;

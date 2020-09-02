@@ -38,10 +38,7 @@ int VkAllocation::exportHandle() {
 }
 
 VulkanMemoryMgr::VulkanMemoryMgr(const VulkanDeviceContext& device)
-    : device_{device}
-    , max_allocation_count_{0}
-    , total_allocation_count_{0}
-    , ext_mem_type_index_{0} {
+    : device_{device}, total_allocation_count_{0}, ext_mem_type_index_{0} {
   vkGetPhysicalDeviceMemoryProperties(device_.getPhysicalDevice().getHandle(),
                                       &mem_properties_);
 

@@ -65,12 +65,12 @@ class VulkanResourceManager : public ResourceManager {
   resource_ptr<Buffer> createBaseBuffer(std::string_view resource_tracking_string,
                                         BufferType buffer_type,
                                         BufferAccessType access_type,
-                                        BufferAccessFreq access_freq);
+                                        BufferAccessFreq access_freq) final;
   resource_ptr<Buffer> createBaseBuffer(std::string_view resource_tracking_string,
                                         BufferType buffer_type,
                                         uint64_t num_bytes,
                                         BufferAccessType access_type,
-                                        BufferAccessFreq access_freq);
+                                        BufferAccessFreq access_freq) final;
 
   resource_ptr<Pipeline> createPipeline(
       std::string_view resource_tracking_string,

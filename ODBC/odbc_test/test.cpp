@@ -897,6 +897,30 @@ TEST(ODBCTests, Test08_load_bindp_fetch_bindc_tm) {
   ASSERT_TRUE(bt_tble.test_reference_values());
 }
 
+TEST(ODBCTests, Test08a_year_fn_tm) {
+  DSN_connection dr_conn(DSN_connection::default_connection_str);
+
+  Table_tt3 bt_tble(dr_conn);
+  bt_tble.create_table();
+
+  Local_Handle hstmt(SQL_HANDLE_STMT);
+  hstmt.allocate(dr_conn.get_connection());
+
+  RETCODE rc = SQLPrepare(
+      hstmt, const_cast<SQLWCHAR*>(Table_tt3::param_insert_stm.c_str()), SQL_NTS);
+  ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+
+  bt_tble.bind_param(hstmt, Param_type::input);
+  // Load the table
+  rc = SQLExecute(hstmt);
+  ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+  rc = SQLFreeStmt(hstmt, SQL_UNBIND);
+
+  rc = SQLExecDirect(
+      hstmt, const_cast<SQLWCHAR*>(Table_tt3::sql_select_year_fn.c_str()), SQL_NTS);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+}
+
 /*
  *  SQLExecDirect insert using bind param / select using bind col
  */

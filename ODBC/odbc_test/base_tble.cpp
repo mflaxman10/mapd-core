@@ -372,6 +372,7 @@ Table_tt3::Table_tt3(L_connection& conn) : Base_tble(std::string("tt3")), dr_con
 
 const std::wstring Table_tt3::param_insert_stm = L"insert into tt3 values (?, ?, ?)";
 const std::wstring Table_tt3::sql_select = L"select * from tt3";
+const std::wstring Table_tt3::sql_select_year_fn = L"select year(tm3) from tt3";
 
 void Table_tt3::create_table() {
   Local_Handle hstmt(SQL_HANDLE_STMT);

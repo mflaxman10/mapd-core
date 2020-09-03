@@ -25,6 +25,7 @@
 #include "ULConnection.h"
 #include "ULQueryExecutor.h"
 #include "ULResultSet.h"
+#include "utilities/sql_pattern_changes.h"
 #include "utilities/utilities.h"
 
 #ifndef _WIN32
@@ -405,6 +406,8 @@ bool ULQueryExecutor::IsBulkExecuteSupported(
 }
 
 void quote_escape(const std::string& source, std::string& target) {
+  // clear target first or we might append to previous field
+  target.clear();
   // adds an 'escape' single quote for odd numbers of quotes in source.
   unsigned int quote_counter = 0;
   // reserver a bit of extra space - unlikely to have many quotes
@@ -833,6 +836,8 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
             case SQL_VARCHAR: {
               const simba_char* cStr = reinterpret_cast<const simba_char*>(inputData);
               if (conn_->quote_escape_on_insert_text_ == true) {
+                // note - quote_escape clears the contents of mapd_param.value
+                // before copying/assigning to it.
                 quote_escape(std::string(cStr, cStr + inputLength), mapd_param.value);
               } else {
                 mapd_param.value = std::string(cStr, cStr + inputLength);
@@ -971,15 +976,20 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
     }
   }
 
-  // Replace white spaces in the query with spaces.
-  query = std::regex_replace(query, whiteEx, " ");
-
+  // The SQL passed from ULDataEngine has been 'standardized'
+  // (see - ULDataEngine::Prepare) such that
+  // white space(s) replaced with a single space, spaces around
+  // '(', ')' and ',' have been removed.
   DEBUG_LOG(m_log,
             "OmniSci::ODBCDriver",
             "ULQueryExecutor",
             "Execute initial query: ",
             query.c_str());
+
   process_for_power_bi_date_case(query);
+
+  OmniSci_utils::date_component_fn_translate(query);
+
   // Remove any double quotes from the query.
   query = regex_replace(query, doubleQuoteEx, "");
 

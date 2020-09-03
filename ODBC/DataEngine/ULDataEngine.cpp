@@ -29,6 +29,7 @@
 #include <boost/algorithm/string.hpp>
 #include <boost/core/ignore_unused.hpp>
 #include <regex>
+#include "utilities/sql_pattern_changes.h"
 
 using namespace Simba::UltraLight;
 using namespace Simba::DSI;
@@ -194,25 +195,6 @@ DSIMetadataSource* ULDataEngine::MakeNewMetadataTable(
   }
 }
 
-std::string standardize_query(const simba_wstring& in_query) {
-  std::string query = simba_wstring(in_query).ToLower().GetAsPlatformString();
-  // replace all white space with a single space
-  std::regex whiteNoise("\\s+");
-  query = std::regex_replace(query, whiteNoise, " ");
-
-  // Remove spaces before brackets so tha query like
-  // query 'insert into tb1 (f1, f2, f3) values (v1, v2, v3)
-  // becomes 'insert into tb1(f1, f2, f3) values(v1, v2, v3)
-  std::regex spaceBeforeBracket(" \\(");
-  query = std::regex_replace(query, spaceBeforeBracket, "(");
-
-  // remove the space around commas to make spliting
-  // field list or value lists (see above example) easier.
-  std::regex spaceAroundComa("( , )|( ,)|(, )");
-  query = std::regex_replace(query, spaceAroundComa, ",");
-  return query;
-}
-
 std::string process_insert_tablename(const std::string& table_name,
                                      std::vector<std::string>& insert_field_lst) {
   // regex to capture the table name if it is followed immediately
@@ -230,7 +212,7 @@ std::string process_insert_tablename(const std::string& table_name,
   return table_name;
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-IQueryExecutor* ULDataEngine::Prepare(const simba_wstring& in_sqlQuery) {
+IQueryExecutor* ULDataEngine::Prepare(const simba_wstring& in_query) {
   ENTRANCE_LOG(GetLog(), "OmniSci::ODBCDriver", "ULDataEngine", "Prepare");
 
   // This is the point where you will send the request to your SQL-enabled data source for
@@ -247,13 +229,18 @@ IQueryExecutor* ULDataEngine::Prepare(const simba_wstring& in_sqlQuery) {
   //         See ULQueryExecutor.
 
   // Determine if doing a SELECT or DML/DDL via very, very simple parsing.
-  std::string query = standardize_query(in_sqlQuery);
+  std::string query = in_query.GetAsPlatformString();
+  OmniSci_utils::standardize_query(query);
 
   std::vector<std::string> queryTok;
   boost::algorithm::split(queryTok, query, boost::algorithm::is_any_of(" "));
 
   ULQueryExecutor::CMD_TYPE command_type = ULQueryExecutor::CMD_TYPE::undefined_type;
   if (queryTok.size() > 1) {
+    std::transform(
+        queryTok[0].begin(), queryTok[0].end(), queryTok[0].begin(), [](char c) {
+          return static_cast<char>(::tolower(c));
+        });
     if (queryTok[0] == "select") {
       command_type = ULQueryExecutor::CMD_TYPE::select_type;
     } else if (queryTok[0] == "insert") {
@@ -268,17 +255,14 @@ IQueryExecutor* ULDataEngine::Prepare(const simba_wstring& in_sqlQuery) {
   std::string insert_table =
       (ULQueryExecutor::is_insert(command_type) && queryTok.size() > 2) ? queryTok[2]
                                                                         : "";
-
   if (ULQueryExecutor::is_insert(command_type)) {
     std::vector<std::string> insert_field_lst;
     insert_table = process_insert_tablename(insert_table, insert_field_lst);
-    auto qE = new ULQueryExecutor(
-        GetLog(), command_type, isParameterized, conn, in_sqlQuery.GetAsPlatformString());
+    auto qE = new ULQueryExecutor(GetLog(), command_type, isParameterized, conn, query);
     qE->add_insert_table_name(insert_table);
     qE->add_insert_fields(insert_field_lst);
     return qE;
   }
 
-  return new ULQueryExecutor(
-      GetLog(), command_type, isParameterized, conn, in_sqlQuery.GetAsPlatformString());
+  return new ULQueryExecutor(GetLog(), command_type, isParameterized, conn, query);
 }

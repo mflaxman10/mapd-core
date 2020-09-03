@@ -93,6 +93,7 @@ class Table_tt3 : public Base_tble {
  public:
   static const std::wstring param_insert_stm;  // = L"insert into tt3 values (?, ?, ?)";
   static const std::wstring sql_select;        // select * from tt3
+  static const std::wstring sql_select_year_fn;
 
   explicit Table_tt3(L_connection& conn);  // : dr_conn(conn) {}
   void create_table();

@@ -140,6 +140,7 @@ target_link_libraries(omnisci_thrift ${Thrift_LIBRARIES})
 
 set(odbc_source_files
     utilities/utilities.cpp
+    utilities/sql_pattern_changes.cpp
     utilities/ODBCThriftClient.cpp
     Core/ULConnection.cpp
     Core/ULDriver.cpp

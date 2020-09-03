@@ -175,6 +175,7 @@ class CacheControllingSelectQueryTest : public SelectQueryTest,
   }
 };
 
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 class S3SelectQueryTest : public SelectQueryTest {
  protected:
   void SetUp() override {
@@ -258,6 +259,7 @@ TEST_F(S3SelectQueryTest, InvalidBucket) {
   sql("DROP FOREIGN TABLE test_foreign_table;");
   sql("DROP SERVER s3_server_bucket;");
 }
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 
 class DataWrapperSelectQueryTest : public SelectQueryTest,
                                    public ::testing::WithParamInterface<std::string> {};

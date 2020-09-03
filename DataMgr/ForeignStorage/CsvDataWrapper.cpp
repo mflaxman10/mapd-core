@@ -28,9 +28,9 @@
 #include "ImportExport/DelimitedParserUtils.h"
 #include "ImportExport/Importer.h"
 #include "Utils/DdlUtils.h"
-#ifdef MAPD_EDITION_EE
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "DataMgr/ForeignStorage/ee/CsvReaderS3.h"
-#endif  //  MAPD_EDITION_EE
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 
 namespace foreign_storage {
 CsvDataWrapper::CsvDataWrapper(const int db_id, const ForeignTable* foreign_table)
@@ -813,12 +813,12 @@ void CsvDataWrapper::populateMetadataForChunkKeyPrefix(
       ForeignServer::LOCAL_FILE_STORAGE_TYPE) {
     csv_reader_ = std::make_unique<LocalMultiFileReader>(file_path, copy_params);
   } else {
-#ifdef MAPD_EDITION_EE
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     csv_reader_ = std::make_unique<MultiS3Reader>(
         file_path, copy_params, foreign_table_->foreign_server);
 #else
     UNREACHABLE();
-#endif
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   }
   size_t file_size;
   bool size_known = csv_reader_->getSize(file_size);

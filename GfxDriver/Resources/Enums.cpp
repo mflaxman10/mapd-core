@@ -49,8 +49,6 @@ std::string to_string(const PixelFormat value) {
       return "R8";
     case PixelFormat::kRG8:
       return "RG8";
-    case PixelFormat::kRGB8:
-      return "RGB8";
     case PixelFormat::kRGBA8:
       return "RGBA8";
     case PixelFormat::kR32UI:
@@ -352,8 +350,6 @@ uint32_t pixelFormatDataSize(const PixelFormat value) {
       return 1;
     case PixelFormat::kRG8:
       return 2;
-    case PixelFormat::kRGB8:
-      return 3;
     case PixelFormat::kRGBA8:
       return 4;
     case PixelFormat::kR32UI:
@@ -375,7 +371,6 @@ bool is_color_pixel_format(const PixelFormat value) {
   switch (value) {
     case PixelFormat::kR8:
     case PixelFormat::kRG8:
-    case PixelFormat::kRGB8:
     case PixelFormat::kRGBA8:
     case PixelFormat::kR32UI:
     case PixelFormat::kR32I:

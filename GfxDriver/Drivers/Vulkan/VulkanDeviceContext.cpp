@@ -21,12 +21,22 @@ VulkanDeviceContext::~VulkanDeviceContext() {
 void VulkanDeviceContext::createDevice(
     const CStrVector& required_extensions,
     const VkPhysicalDeviceFeatures& required_features) {
+  //
+  // Init queue create infos
+  //
   const QueueFamilyIndices& qf = physical_device_.getQueueFamilyIndices();
-  std::vector<VkDeviceQueueCreateInfo> queue_create_infos;
-  std::set<int> unique_queue_families = {qf.graphics, qf.compute, qf.transfer};
+  CHECK_NE(qf.graphics, QueueFamilyIndices::kUnitialized);  // required
+  std::set<int> unique_queue_families{qf.graphics};
+  if (qf.compute != QueueFamilyIndices::kUnitialized) {
+    unique_queue_families.insert(qf.compute);
+  }
+  if (qf.transfer != QueueFamilyIndices::kUnitialized) {
+    unique_queue_families.insert(qf.transfer);
+  }
 
   // Create a single queue for each unique family index
   float queue_priority = 1.0f;
+  std::vector<VkDeviceQueueCreateInfo> queue_create_infos;
   for (int queue_family : unique_queue_families) {
     VkDeviceQueueCreateInfo queue_create_info = {};
     queue_create_info.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
@@ -36,7 +46,9 @@ void VulkanDeviceContext::createDevice(
     queue_create_infos.push_back(queue_create_info);
   }
 
+  //
   // Create the device
+  //
   VkDeviceCreateInfo create_info = {};
   create_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
   create_info.queueCreateInfoCount = static_cast<uint32_t>(queue_create_infos.size());
@@ -51,10 +63,17 @@ void VulkanDeviceContext::createDevice(
       vkCreateDevice(physical_device_.getHandle(), &create_info, nullptr, &vk_device_),
       "Error creating VkDevice.");
 
-  // get our queue handles
-  graphics_queue_.init(vk_device_, qf.graphics, 0);
-  compute_queue_.init(vk_device_, qf.compute, 0);
-  transfer_queue_.init(vk_device_, qf.transfer, 0);
+  // create and init queue wrappers
+  graphics_queue_ = std::make_unique<VulkanQueue>();
+  graphics_queue_->init(vk_device_, qf.graphics, 0);
+  if (qf.compute != QueueFamilyIndices::kUnitialized) {
+    compute_queue_ = std::make_unique<VulkanQueue>();
+    compute_queue_->init(vk_device_, qf.compute, 0);
+  }
+  if (qf.transfer != QueueFamilyIndices::kUnitialized) {
+    transfer_queue_ = std::make_unique<VulkanQueue>();
+    transfer_queue_->init(vk_device_, qf.transfer, 0);
+  }
 
   // create helper classes
   memory_mgr_ = std::make_unique<VulkanMemoryMgr>(*this);
@@ -124,7 +143,7 @@ void VulkanDeviceContext::createResourceManager(const ShaderManager& shader_mgr)
 }
 
 void VulkanDeviceContext::createCommandList() {
-  command_executor_ = std::make_unique<VulkanCommandExecutor>(*this, graphics_queue_);
+  command_executor_ = std::make_unique<VulkanCommandExecutor>(*this, *graphics_queue_);
   command_list_ = std::make_unique<CommandList>(*command_executor_);
 }
 

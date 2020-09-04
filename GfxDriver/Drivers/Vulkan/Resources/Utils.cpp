@@ -10,8 +10,6 @@ VkFormat pixel_format_to_vk_format(PixelFormat pixel_format) {
       return VK_FORMAT_R8_UNORM;
     case PixelFormat::kRG8:
       return VK_FORMAT_R8G8_UNORM;
-    case PixelFormat::kRGB8:
-      return VK_FORMAT_R8G8B8_UNORM;
     case PixelFormat::kRGBA8:
       return VK_FORMAT_R8G8B8A8_UNORM;
     case PixelFormat::kR32UI:
@@ -38,7 +36,6 @@ VkClearValue pixel_format_to_vk_clear_value(PixelFormat pixel_format) {
   switch (pixel_format) {
     case PixelFormat::kR8:
     case PixelFormat::kRG8:
-    case PixelFormat::kRGB8:
     case PixelFormat::kRGBA8:
     case PixelFormat::kR32UI:
     case PixelFormat::kR32I:
@@ -61,7 +58,6 @@ VkImageAspectFlags pixel_format_to_vk_image_aspect_flags(PixelFormat pixel_forma
   switch (pixel_format) {
     case PixelFormat::kR8:
     case PixelFormat::kRG8:
-    case PixelFormat::kRGB8:
     case PixelFormat::kRGBA8:
     case PixelFormat::kR32UI:
     case PixelFormat::kR32I:

@@ -60,10 +60,14 @@ class VulkanDeviceContext : public DeviceContext {
   StagingContext& getStagingContext() { return *staging_context_; }
   FenceManager& getFenceManager() { return *fence_mgr_; }
 
+  //
   // Command queues
-  VulkanQueue& getGraphicsQueue() { return graphics_queue_; }
-  VulkanQueue& getComputeQueue() { return compute_queue_; }
-  VulkanQueue& getTransferQueue() { return transfer_queue_; }
+  //
+  // Graphics queue is required
+  VulkanQueue& getGraphicsQueue() { return *graphics_queue_; }
+  // Optional dedicated compute and transfer queues
+  VulkanQueue* getComputeQueue() { return compute_queue_.get(); }
+  VulkanQueue* getTransferQueue() { return transfer_queue_.get(); }
 
   // Utility functions
 
@@ -94,9 +98,9 @@ class VulkanDeviceContext : public DeviceContext {
   std::unique_ptr<FenceManager> fence_mgr_;
   DeviceLimits limits_;
 
-  VulkanQueue graphics_queue_;
-  VulkanQueue compute_queue_;
-  VulkanQueue transfer_queue_;
+  std::unique_ptr<VulkanQueue> graphics_queue_;
+  std::unique_ptr<VulkanQueue> compute_queue_;
+  std::unique_ptr<VulkanQueue> transfer_queue_;
 };
 
 }  // namespace gfx

@@ -37,7 +37,6 @@ enum class ResourceType : uint8_t {
 enum class PixelFormat : uint8_t {
   kR8,
   kRG8,
-  kRGB8,
   kRGBA8,
   kR32UI,
   kR32I,

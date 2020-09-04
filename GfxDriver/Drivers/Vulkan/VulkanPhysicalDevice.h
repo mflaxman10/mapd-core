@@ -16,9 +16,10 @@ using CStrVector = std::vector<const char*>;
 namespace gfx {
 
 struct QueueFamilyIndices {
-  int32_t graphics = -1;
-  int32_t compute = -1;
-  int32_t transfer = -1;
+  static constexpr int32_t kUnitialized = -1;
+  int32_t graphics = kUnitialized;
+  int32_t compute = kUnitialized;
+  int32_t transfer = kUnitialized;
 };
 
 class VulkanPhysicalDevice : boost::noncopyable {
@@ -55,7 +56,6 @@ class VulkanPhysicalDevice : boost::noncopyable {
   std::vector<VkExtensionProperties> available_extensions_;
 
   // queue families
-  bool are_queue_families_complete_;
   std::vector<VkQueueFamilyProperties> queue_family_props_;
   QueueFamilyIndices queue_family_indices_;
 

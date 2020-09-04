@@ -347,7 +347,7 @@ TEST(MemoryArenaTest, TestAlignment) {
 //
 // CommandList tests
 //
-TEST_F(OpenGLContextTest, CommandListTest) {
+TYPED_TEST(TypedDeviceContextTest, CommandListTest) {
   auto& device_context = *this->device_contexts_[0];
 
   CommandListBuilder cmd_builder(device_context);

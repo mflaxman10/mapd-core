@@ -187,7 +187,9 @@ void VulkanPlatform::createInstance() {
   icd_paths << "/etc/vulkan/icd.d/nvidia_icd.json"
             << ":/etc/vulkan/icd.d/nvidia_icd.x86_64.json"
             << ":/usr/share/vulkan/icd.d/nvidia_icd.json"
-            << ":/usr/share/vulkan/icd.d/nvidia_icd.x86_64.json";
+            << ":/usr/share/vulkan/icd.d/nvidia_icd.x86_64.json"
+            << ":/etc/vulkan/icd.d/intel_icd.x86_64.json"
+            << ":/usr/share/vulkan/icd.d/intel_icd.x86_64.json";
   EnvVarSetRestore icd_names_env_set("VK_ICD_FILENAMES", icd_paths.str().c_str());
 #endif
 
@@ -294,10 +296,6 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device) const 
     if (!featuresSupported) {
       return false;
     }
-
-  // if (!device.supportsQueueFamilies()) {
-  //   return false;
-  // }
 #endif
   return true;
 }

@@ -14,7 +14,6 @@ namespace gfx {
 VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
     : vk_physical_device_(device)
     , are_extensions_enumerated_(false)
-    , are_queue_families_complete_(false)
     , device_features_{}
     , properties_{} {
   vkGetPhysicalDeviceProperties(device, &properties_.base);
@@ -142,34 +141,24 @@ void VulkanPhysicalDevice::findQueueFamilies() {
   vkGetPhysicalDeviceQueueFamilyProperties(
       vk_physical_device_, &queue_family_count, queue_family_props_.data());
 
-  are_queue_families_complete_ = false;
-
   int i = 0;
   for (const auto& queue_family : queue_family_props_) {
-    // For now we just want a unified queue with support for
-    // graphics and compute, plus presentation when rendering to a window.
-    // Also look for a dedicated transfer queue family to allow queue
-    // syncing development (graphics and compute implicitly support transfer)
     if (queue_family.queueCount > 0) {
-      if (!are_queue_families_complete_ &&
-          (queue_family.queueFlags & VK_QUEUE_GRAPHICS_BIT) == VK_QUEUE_GRAPHICS_BIT) {
-        if ((queue_family.queueFlags & VK_QUEUE_COMPUTE_BIT) == VK_QUEUE_COMPUTE_BIT) {
-          queue_family_indices_.graphics = i;
-          queue_family_indices_.compute = i;
-
-          are_queue_families_complete_ = true;
-        }
-      } else if ((queue_family.queueFlags & VK_QUEUE_TRANSFER_BIT) ==
-                 VK_QUEUE_TRANSFER_BIT) {
+      if ((queue_family.queueFlags & VK_QUEUE_GRAPHICS_BIT) &&
+          (queue_family.queueFlags & VK_QUEUE_COMPUTE_BIT) &&
+          (queue_family.queueFlags & VK_QUEUE_TRANSFER_BIT)) {
+        // Found conformant graphics queue
+        queue_family_indices_.graphics = i;
+      } else if (queue_family.queueFlags & VK_QUEUE_COMPUTE_BIT) {
+        // Found dedicated compute queue
+        queue_family_indices_.compute = i;
+      } else if (queue_family.queueFlags & VK_QUEUE_TRANSFER_BIT) {
+        // Found dedicated transfer queues
         queue_family_indices_.transfer = i;
       }
     }
     i++;
   }
-}
-
-bool VulkanPhysicalDevice::supportsQueueFamilies() const {
-  return are_queue_families_complete_;
 }
 
 VkFormatProperties VulkanPhysicalDevice::getFormatProperties(VkFormat format) const {

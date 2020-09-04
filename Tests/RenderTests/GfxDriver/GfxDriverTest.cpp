@@ -29,6 +29,7 @@ namespace GfxDriverTests {
  * Create a GfxContext and ensure that it initializes properly. These are non-fixture
  * based tests
  */
+#if ENABLE_OPENGL_TESTS
 TEST(GfxContextTest, CanInitOpenGL) {
   auto library = std::make_unique<Library>();
   ASSERT_NE(nullptr, library) << "Failed to create Library";
@@ -49,6 +50,7 @@ TEST(GfxContextTest, CanInitOpenGL) {
 #endif
   EXPECT_NO_THROW(gfx_context = nullptr);
 }
+#endif
 
 #ifdef HAVE_VULKAN
 TEST(GfxContextTest, CanInitVulkan) {
@@ -183,6 +185,7 @@ TEST_F(VulkanDeviceContextTest, ExportVulkanMemoryTest) {
 /*
  * OpenGLContext specific tests
  */
+#if ENABLE_OPENGL_TESTS
 TEST_F(OpenGLContextTest, OpenGLContextGLPipelinePersistenceTest) {
   // Just grab context(0) in case of multi-gpu
   auto* glcontext = dynamic_cast<OpenGLContext*>(this->device_contexts_[0].get());
@@ -212,6 +215,7 @@ TEST_F(OpenGLContextTest, OpenGLContextGLPipelinePersistenceTest) {
   EXPECT_NO_THROW(glcontext->getResourceManager().destroyPipeline(std::move(pipeline)));
   EXPECT_NO_THROW(pipeline_descriptor = nullptr);
 }
+#endif
 
 /*
  * ResourceManager tests
@@ -376,7 +380,6 @@ ImageUsageBits pixel_format_to_image_usage_bits(PixelFormat format) {
   switch (format) {
     case PixelFormat::kR8:
     case PixelFormat::kRG8:
-    case PixelFormat::kRGB8:
     case PixelFormat::kRGBA8:
     case PixelFormat::kR32UI:
     case PixelFormat::kR32I:
@@ -399,7 +402,6 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
   static constexpr std::array<PixelFormat, static_cast<size_t>(PixelFormat::kCOUNT)>
       pixel_formats{{PixelFormat::kR8,
                      PixelFormat::kRG8,
-                     PixelFormat::kRGB8,
                      PixelFormat::kRGBA8,
                      PixelFormat::kR32UI,
                      PixelFormat::kR32I,
@@ -515,6 +517,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateAndResizeFramebuffer) {
 /*
  * Parameterized tests
  */
+#if ENABLE_OPENGL_TESTS
 using GLBufferCreateWithSizeTest = OpenGLContextTestWithParam<uint64_t>;
 
 // Test to run per-parameter in the suite
@@ -568,6 +571,7 @@ TEST_F(GLShaderTest, CanCreateShaderWithBuildersGL) {
     EXPECT_EQ(gl_resource_mgr.getStats(), initial_resource_stats);
   }
 }
+#endif
 
 /*
  * Vulkan Shader
@@ -700,6 +704,7 @@ TEST_F(VulkanRenderPassTest, CanCreateVulkanRenderPassWithSubpasses) {
 /*
  * Death tests
  */
+#if ENABLE_OPENGL_TESTS
 TEST(GfxContextDeathTest, TestInvalidDriverTypeDeathTest) {
   EXPECT_DEATH(std::make_unique<GfxContext>(static_cast<DriverType>(255),
                                             std::make_unique<Library>()),
@@ -756,6 +761,7 @@ TEST_F(OpenGLContextDeathTest, ResourcePtrLeakDeathTest) {
       },
       "Resource leak");
 }
+#endif
 
 }  // namespace GfxDriverTests
 

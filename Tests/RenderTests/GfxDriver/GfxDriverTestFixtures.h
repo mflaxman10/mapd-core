@@ -79,6 +79,8 @@ using DeviceIdVector = std::vector<DeviceId>;
 
 namespace GfxDriverTests {
 
+#define ENABLE_OPENGL_TESTS 1
+
 /*
  * Shader library initializers
  */
@@ -125,10 +127,19 @@ struct GfxContextFactory {
 
 #ifdef HAVE_VULKAN
 // Vulkan must be first due to quirks with eglReleaseThread
+#if ENABLE_OPENGL_TESTS
 using DriverTypes = ::testing::Types<VulkanDriver, GL::OpenGLDriver>;
-#else
+#else   // ENABLE_OPENGL_TESTS
+using DriverTypes = ::testing::Types<VulkanDriver>;
+#endif  // ENABLE_OPENGL_TESTS
+
+#else  // HAVE_VULKAN
+#if ENABLE_OPENGL_TESTS
 using DriverTypes = ::testing::Types<GL::OpenGLDriver>;
-#endif
+#else   // ENABLE_OPENGL_TESTS
+static_assert(false) << "Either Vulkan or OpenGL must be available";
+#endif  // ENABLE_OPENGL_TESTS
+#endif  // HAVE_VULKAN
 
 /*
  * Driver test fixture

@@ -4,10 +4,10 @@ PROJECT(OmniSciODBC)
 if(MSVC)
   # cmake on windows sets CMAKE_BUILD_TYPE to Debug by default
   # To force a dev build set MSVC_CMAKE_BUILD_TYPE
-  # If MSVC_CNAKE_BUILD_TPPE isn't set on windows then 
+  # If MSVC_CNAKE_BUILD_TPPE isn't set on windows then
   # unset CMAKE_BUILD_TYPE to keep the processing common
   # to linux and windows
-  if(DEFINED MSVC_CMAKE_BUILD_TYPE) 
+  if(DEFINED MSVC_CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE ${MSVC_CMAKE_BUILD_TYPE)
   else()
     unset(CMAKE_BUILD_TYPE CACHE)
@@ -25,7 +25,7 @@ string(TOLOWER "${CMAKE_BUILD_TYPE}" CMAKE_BUILD_TYPE_LOWER)
 #cmake_policy(SET CMP0074 OLD)
 # Copied from main product CMakeLists.txt
 set(OMNISCI_VERSION_MAJOR "5")
-set(OMNISCI_VERSION_MINOR "4")
+set(OMNISCI_VERSION_MINOR "5")
 set(OMNISCI_VERSION_PATCH "0")
 if("${CMAKE_BUILD_TYPE_LOWER}" STREQUAL "release")
   set(OMNISCI_VERSION_EXTRA "prod")
@@ -34,7 +34,7 @@ else()
 endif()
 set(OMNISCI_VERSION_RAW "${OMNISCI_VERSION_MAJOR}.${OMNISCI_VERSION_MINOR}.${OMNISCI_VERSION_PATCH}.${OMNISCI_VERSION_EXTRA}")
 set(OMNISCI_VERSION_ODBC_MAJOR "5")
-set(OMNISCI_VERSION_ODBC_MINOR "4")
+set(OMNISCI_VERSION_ODBC_MINOR "5")
 set(OMNISCI_VERSION_ODBC_PATCH "0")
 set(OMNISCI_VERSION_ODBC_EXTRA "dev")
 set(OMNISCI_VERSION_ODBC_RAW "${OMNISCI_VERSION_ODBC_MAJOR}.${OMNISCI_VERSION_ODBC_MINOR}.${OMNISCI_VERSION_ODBC_PATCH}${OMNISCI_VERSION_ODBC_EXTRA}")
@@ -65,7 +65,7 @@ if(MSVC)
   # RELEASE_TYPE used in FindSimba
   # to find the correct libraries to link with
   set(RELEASE_TYPE "${CMAKE_BUILD_TYPE_LOWER}")
-  # BITNESS is used in windows Simba find package 
+  # BITNESS is used in windows Simba find package
   set(BITNESS $ENV{BITNESS})
   set(ODBC_TARGET "OmniSciODBC${BITNESS}")
 else()
@@ -82,7 +82,7 @@ include_directories(${OPENSSL_INCLUDE_DIR})
 if(MSVC)
   add_definitions(-DNOMINMAX)
   file(TO_CMAKE_PATH $ENV{THRIFT_LIB_ROOT} THRIFT_ROOT)
-  # A bit cheeky on windows, but FindTHRIFT will use LD_LIBRARY_PATH 
+  # A bit cheeky on windows, but FindTHRIFT will use LD_LIBRARY_PATH
   set(ENV{LD_LIBRARY_PATH} ${THRIFT_ROOT}/${RELEASE_TYPE})
   SET(CMAKE_FIND_LIBRARY_PREFIXES "lib")
   find_package(Thrift REQUIRED)
@@ -151,7 +151,7 @@ set(odbc_source_files
     DataEngine/metadata/ULColumnsMetadataSource.cpp
     DataEngine/metadata/ULSchemaOnlyMetadataSource.cpp
     DataEngine/metadata/ULTablesMetadataSource.cpp
-    DataEngine/metadata/ULTablePrivMetadataSource.cpp 
+    DataEngine/metadata/ULTablePrivMetadataSource.cpp
     DataEngine/metadata/ULTypeInfoMetadataSource.cpp
     DataEngine/ULDataEngine.cpp
     DataEngine/ULQueryExecutor.cpp
@@ -206,8 +206,8 @@ else()
     ${CMAKE_SOURCE_DIR}/Configuration/odbcinst.ini.skeleton
     ${CMAKE_SOURCE_DIR}/Configuration/simba.ultralight.ini.skeleton)
   set(CONFIG_FILES
-    ${CMAKE_BINARY_DIR}/Config/.odbc.ini 
-    ${CMAKE_BINARY_DIR}/Config/.odbcinst.ini 
+    ${CMAKE_BINARY_DIR}/Config/.odbc.ini
+    ${CMAKE_BINARY_DIR}/Config/.odbcinst.ini
     ${CMAKE_BINARY_DIR}/Config/.simba.ultraligh.ini)
 
   add_custom_command(

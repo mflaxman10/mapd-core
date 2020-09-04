@@ -2,7 +2,7 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/RenderLogger.h"
-#include "Rendering/DistributedRenderBufferCompositor.h"
+#include "Rendering/DistributedCompositor.h"
 #include "Rendering/QueryAccumTxPool.h"
 #include "Rendering/QueryFramebuffer.h"
 #include "Rendering/QueryIdMapPboPool.h"

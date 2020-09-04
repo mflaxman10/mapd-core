@@ -12,7 +12,7 @@
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Renderer.h"
 #include "QueryRenderer/Rendering/AccumRenderer.h"
-#include "QueryRenderer/Rendering/DistributedRenderBufferCompositor.h"
+#include "QueryRenderer/Rendering/DistributedCompositor.h"
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
@@ -456,7 +456,7 @@ RootPerGpuData& GlobalRenderContext::getGpuDataFromIndex(size_t gpu_index) const
 // TODO(scb): A node is either the aggregator or a leaf, but we treat this state as
 // if it was configurable per render session. We need to move the aggregator flag
 // checks out of QueryRendererContext and into global configuration state.
-DistributedRenderBufferCompositor* GlobalRenderContext::getDistributedCompositor(
+DistributedCompositor* GlobalRenderContext::getDistributedCompositor(
     const QueryRendererContext& ctx) {
   RUNTIME_EX_ASSERT(
       gpu_data_map_.size(),
@@ -467,7 +467,7 @@ DistributedRenderBufferCompositor* GlobalRenderContext::getDistributedCompositor
     auto* fbo = getGpuData(gpu_id_to_use).getRenderFramebuffer();
     CHECK(fbo);
     CHECK(fbo->getNumSamples() == 4);  // until [BE-3318] is done
-    distributed_compositor_ = std::make_unique<DistributedRenderBufferCompositor>(*fbo);
+    distributed_compositor_ = std::make_unique<DistributedCompositor>(*fbo);
     CHECK(distributed_compositor_);
   }
   return distributed_compositor_.get();

@@ -45,9 +45,7 @@ using SeparateMultiSamplesPassUqPtr = std::unique_ptr<SeparateMultiSamplesPass>;
 class AccumRenderer;
 using AccumRendererUqPtr = std::unique_ptr<AccumRenderer>;
 
-class DistributedRenderBufferCompositor;
-using DistributedRenderBufferCompositorUqPtr =
-    std::unique_ptr<DistributedRenderBufferCompositor>;
+class DistributedCompositor;
 
 using PerPassGpuCBFunc = std::function<void(const ::GfxDriver::DeviceContext&,
                                             QueryFramebuffer&,

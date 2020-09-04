@@ -71,8 +71,7 @@ class GlobalRenderContext : private boost::noncopyable {
   QueryRenderCompositor* getMultiGpuCompositor() const {
     return multi_gpu_compositor_.get();
   }
-  DistributedRenderBufferCompositor* getDistributedCompositor(
-      const QueryRendererContext& ctx);
+  DistributedCompositor* getDistributedCompositor(const QueryRendererContext& ctx);
   GpuId getCompositorGpuId() const;
 
   inline size_t getRenderMemBytes() const { return render_mem_bytes_; }
@@ -116,7 +115,7 @@ class GlobalRenderContext : private boost::noncopyable {
   QueryRenderSMAAPassUqPtr smaa_pass_;
   SeparateMultiSamplesPassUqPtr separate_multisamples_pass_;
   QueryRenderCompositorUqPtr multi_gpu_compositor_;
-  DistributedRenderBufferCompositorUqPtr distributed_compositor_;
+  std::unique_ptr<DistributedCompositor> distributed_compositor_;
   AccumRendererUqPtr accum_renderer_;
 
   std::unique_ptr<QueryResultCache> query_result_cache_;

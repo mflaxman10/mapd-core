@@ -8,7 +8,7 @@
 #include "QueryRenderer/Projections/Projection.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/AccumRenderer.h"
-#include "QueryRenderer/Rendering/DistributedRenderBufferCompositor.h"
+#include "QueryRenderer/Rendering/DistributedCompositor.h"
 #include "QueryRenderer/Rendering/HitTestBuffers.h"
 #include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
@@ -790,7 +790,7 @@ PngData Renderer::compositeRenderDataToPng(QueryRendererContext& ctx,
     DeviceContext::ContextGuard ctx_guard(&device_context, false);
 
     // get the FBO the compositor is rendering into
-    auto* fbo = dist_compositor->getFramebufferPtr();
+    auto* fbo = dist_compositor->getFramebuffer();
     CHECK(fbo);
     CHECK(fbo->getNumSamples() == 1 || fbo->getNumSamples() == 4);
 

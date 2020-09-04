@@ -39,9 +39,9 @@ struct PolyData2d {
   std::vector<T> coords, x_coords, y_coords;
   std::vector<int> ring_sizes;
   std::vector<int> poly_rings;
-  size_t render_group;
+  int render_group;
 
-  PolyData2d() : render_group{0U}, in_poly_{false}, in_ring_{false} {}
+  PolyData2d() : render_group{-1}, in_poly_{false}, in_ring_{false} {}
   ~PolyData2d() {}
 
   size_t numVerts() const { return SEQUENTIAL ? x_coords.size() : coords.size() / 2U; }

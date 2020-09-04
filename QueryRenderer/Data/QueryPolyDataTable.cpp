@@ -1087,13 +1087,14 @@ int populatePolyData(std::unique_ptr<char[]>& byte_data,
         (num_raw_verts + num_repeat_verts + num_separator_verts + num_bounds_verts);
 
     // now populate the render group data
-    CHECK_GE(pd.render_group, 0u);
-    auto it = rows_and_polys_per_render_group->find(pd.render_group);
-    if (it != rows_and_polys_per_render_group->end()) {
-      it->second.first++;
-      it->second.second += num_rings;
-    } else {
-      (*rows_and_polys_per_render_group)[pd.render_group] = {1, num_rings};
+    if (pd.render_group >= 0) {
+      auto it = rows_and_polys_per_render_group->find(pd.render_group);
+      if (it != rows_and_polys_per_render_group->end()) {
+        it->second.first++;
+        it->second.second += num_rings;
+      } else {
+        (*rows_and_polys_per_render_group)[pd.render_group] = {1, num_rings};
+      }
     }
   }
 
@@ -1388,9 +1389,11 @@ void TDataColumn<PolyData2dDS>::initFromRowMajorJSONObj(const JSONLocation& json
       column_data_->back().endPoly();
     }
 
-    column_data_->back().render_group =
-        render_group_analyzer.insertBoundsAndReturnRenderGroup(
-            column_data_->back().bounds);
+    if (column_data_->back().numRings()) {
+      column_data_->back().render_group =
+          render_group_analyzer.insertBoundsAndReturnRenderGroup(
+              column_data_->back().bounds);
+    }
   }
 }
 

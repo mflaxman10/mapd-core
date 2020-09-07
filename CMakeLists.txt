@@ -438,6 +438,13 @@ add_subdirectory(ThirdParty/bcrypt)
 
 # PicoSHA2
 include_directories(ThirdParty/PicoSHA2)
+
+# ldap
+option(ENABLE_LDAP "Enable LDAP support" ON)
+if(ENABLE_LDAP)
+  add_definitions("-DENABLE_LDAP")
+endif()
+
 # opensaml
 option(ENABLE_SAML "Enable SAML support" ON)
 if(ENABLE_SAML)

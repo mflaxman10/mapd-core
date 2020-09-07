@@ -123,7 +123,9 @@ void SysCatalog::init(const std::string& basePath,
     basePath_ = basePath;
     dataMgr_ = dataMgr;
     authMetadata_ = &authMetadata;
+#ifdef ENABLE_LDAP
     ldap_server_.reset(new LdapServer(*authMetadata_));
+#endif
     rest_server_.reset(new RestServer(*authMetadata_));
     pki_server_.reset(new PkiServer(*authMetadata_));
 #ifdef HAVE_SAML
@@ -790,87 +792,63 @@ std::shared_ptr<Catalog> SysCatalog::login(std::string& dbname,
 
 #ifdef MAPD_EDITION_EE
 
-#ifdef HAVE_SAML
-
 // loginImpl() with EE code and SAML code enabled
 void SysCatalog::loginImpl(std::string& username,
                            const std::string& password,
                            UserMetadata& user_meta) {
   // username check is performed a second time inside PkiServer since the name the
   // effective username is derived from the client's cert
-  if (username != OMNISCI_ROOT_USER &&
-      (saml_server_->isRoleSyncInUse() || ldap_server_->isRoleSyncInUse() ||
-       pki_server_->inUse())) {
-    bool pki_succeeded = false;
-    bool saml_succeeded = false;
-    bool ldap_succeeded = false;
-    if (pki_server_->inUse()) {
-      try {
-        pki_server_->validate_certificate(password, username);
-        if (!getMetadataForUser(username, user_meta)) {
-          std::string err("PKI metadata for name [" + username + "] not found");
-          throw std::runtime_error(err);
-        }
-        pki_succeeded = true;
-      } catch (const std::exception& e) {
-        LOG(WARNING) << "PKI login failed: " << e.what();
-      }
+  if (username == OMNISCI_ROOT_USER) {
+    if (!checkPasswordForUser(password, username, user_meta)) {
+      throw std::runtime_error("Authentication failure");
     }
-    if (!pki_succeeded && saml_server_->isRoleSyncInUse()) {
-      try {
-        saml_server_->login(username, password);
-        saml_succeeded = true;
-      } catch (const std::exception& e) {
-        LOG(WARNING) << "SAML login failed: " << e.what();
+    return;
+  }
+  if (pki_server_->inUse()) {
+    try {
+      pki_server_->validate_certificate(password, username);
+      if (!getMetadataForUser(username, user_meta)) {
+        std::string err("PKI metadata for name [" + username + "] not found");
+        throw std::runtime_error(err);
       }
+      return;
+    } catch (const std::exception& e) {
+      LOG(WARNING) << "PKI login failed: " << e.what();
     }
-    if (!pki_succeeded && !saml_succeeded && ldap_server_->isRoleSyncInUse()) {
-      try {
-        ldap_server_->login(username, password);
-        ldap_succeeded = true;
-      } catch (const std::exception& e) {
-        LOG(WARNING) << "LDAP login failed: " << e.what();
-      }
-    }
-    if (!saml_succeeded && !ldap_succeeded && !pki_succeeded) {
-      if (authMetadata_->allowLocalAuthFallback) {
-        if (!checkPasswordForUserImpl(password, username, user_meta)) {
-          LOG(WARNING) << "Local login failed: Invalid credentials";
-          throw std::runtime_error("Authentication failure");
-        }
-      } else {
-        throw std::runtime_error("Authentication failure");
-      }
-    }
-    if (!pki_succeeded) {
-      // pki_auth will already have done this to check the cn
-      // name
+  }
+#ifdef HAVE_SAML
+  if (saml_server_->isRoleSyncInUse()) {
+    try {
+      saml_server_->login(username, password);
       getMetadataForUser(username, user_meta);
-    }
-  } else {
-    if (!checkPasswordForUser(password, username, user_meta)) {
-      throw std::runtime_error("Authentication failure");
-    }
-  }
-}
-
-#else  // HAVE_SAML
-
-// loginImpl() with EE code enabled but no SAML code
-void SysCatalog::loginImpl(std::string& username,
-                           const std::string& password,
-                           UserMetadata& user_meta) {
-  if (username != OMNISCI_ROOT_USER && ldap_server_->isRoleSyncInUse()) {
-    ldap_server_->login(username, password);
-    getMetadataForUser(username, user_meta);
-  } else {
-    if (!checkPasswordForUser(password, username, user_meta)) {
-      throw std::runtime_error("Authentication failure");
+      return;
+    } catch (const std::exception& e) {
+      LOG(WARNING) << "SAML login failed: " << e.what();
     }
   }
-}
+#endif
+#ifdef ENABLE_LDAP
+  if (ldap_server_->isRoleSyncInUse()) {
+    try {
+      ldap_server_->login(username, password);
+      getMetadataForUser(username, user_meta);
+      return;
+    } catch (const std::exception& e) {
+      LOG(WARNING) << "LDAP login failed: " << e.what();
+    }
+  }
+#endif
 
-#endif  // HAVE_SAML
+  // check password
+  if (allowLocalLogin()) {
+    if (!checkPasswordForUserImpl(password, username, user_meta)) {
+      LOG(WARNING) << "Local login failed: Invalid credentials";
+      throw std::runtime_error("Authentication failure");
+    }
+  } else {
+    throw std::runtime_error("Authentication failure");
+  }
+}
 
 #else  // MAPD_EDITION_EE
 
@@ -1339,6 +1317,19 @@ void SysCatalog::dropDatabase(const DBMetadata& db) {
 
 #ifdef MAPD_EDITION_EE
 
+bool SysCatalog::allowLocalLogin() const {
+  const bool remote_auth_in_use =
+#ifdef HAVE_SAML
+      saml_server_->inUse() ||
+#endif  // HAVE_SAML
+#ifdef ENABLE_LDAP
+      ldap_server_->inUse() ||
+#endif  // HAVE_LDAP
+      rest_server_->inUse() || pki_server_->inUse();
+  return (remote_auth_in_use && authMetadata_->allowLocalAuthFallback) ||
+         !remote_auth_in_use;
+}
+
 // checkPasswordForUser() with EE code enabled
 bool SysCatalog::checkPasswordForUser(const std::string& passwd,
                                       std::string& name,
@@ -1373,6 +1364,7 @@ bool SysCatalog::checkPasswordForUser(const std::string& passwd,
       LOG(WARNING) << "PKI login failed: " << e.what();
     }
   }
+#ifdef ENABLE_LDAP
   if (ldap_server_->inUse()) {
     try {
       std::vector<std::string> ldap_roles;
@@ -1387,7 +1379,7 @@ bool SysCatalog::checkPasswordForUser(const std::string& passwd,
       LOG(WARNING) << "LDAP login failed: " << e.what();
     }
   }
-
+#endif
   if (rest_server_->inUse()) {
     try {
       sys_write_lock write_lock(this);
@@ -1402,14 +1394,7 @@ bool SysCatalog::checkPasswordForUser(const std::string& passwd,
     }
   }
 
-  bool remoteAuthInUse =
-#ifdef HAVE_SAML
-      saml_server_->inUse() || ldap_server_->inUse() || rest_server_->inUse() ||
-      pki_server_->inUse();
-#else
-      ldap_server_->inUse() || rest_server_->inUse() || pki_server_->inUse();
-#endif  // HAVE_SAML
-  if ((remoteAuthInUse && authMetadata_->allowLocalAuthFallback) || !remoteAuthInUse) {
+  if (allowLocalLogin()) {
     if (!checkPasswordForUserImpl(passwd, name, user)) {
       LOG(WARNING) << "Local login failed: Invalid credentials";
       return false;

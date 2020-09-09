@@ -326,31 +326,32 @@ const BaseQueryPolyDataTable::PerGpuData& BaseQueryPolyDataTable::getPerGpuData(
   return itr->second;
 }
 
-gfx::VertexBuffer* BaseQueryPolyDataTable::getVertexBuffer(const GpuId gpu_id) const {
+const gfx::VertexBuffer* BaseQueryPolyDataTable::getVertexBuffer(
+    const GpuId gpu_id) const {
   auto const& gpu_data = getPerGpuData(gpu_id);
   return (gpu_data.vbo ? gpu_data.vbo->getVertexBufferPtr() : nullptr);
 }
 
-gfx::ShaderStorageBuffer* BaseQueryPolyDataTable::getShaderStorageBuffer(
+const gfx::ShaderStorageBuffer* BaseQueryPolyDataTable::getShaderStorageBuffer(
     const GpuId gpu_id) const {
   auto const& gpu_data = getPerGpuData(gpu_id);
   return (gpu_data.ssbo ? gpu_data.ssbo->getShaderStorageBufferPtr() : nullptr);
 }
 
-gfx::IndirectDrawVertexBuffer* BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_lines(
-    const GpuId gpu_id) const {
+const gfx::IndirectDrawVertexBuffer*
+BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_lines(const GpuId gpu_id) const {
   auto const& gpu_data = getPerGpuData(gpu_id);
   return (gpu_data.ivbo_lines ? gpu_data.ivbo_lines->getIndirectVboPtr() : nullptr);
 }
 
-gfx::IndirectDrawVertexBuffer* BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_polys(
-    const GpuId gpu_id) const {
+const gfx::IndirectDrawVertexBuffer*
+BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_polys(const GpuId gpu_id) const {
   auto const& gpu_data = getPerGpuData(gpu_id);
   return (gpu_data.ivbo_polys ? gpu_data.ivbo_polys->getIndirectVboPtr() : nullptr);
 }
 
-gfx::IndirectDrawVertexBuffer* BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_bounds(
-    const GpuId gpu_id) const {
+const gfx::IndirectDrawVertexBuffer*
+BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_bounds(const GpuId gpu_id) const {
   auto const& gpu_data = getPerGpuData(gpu_id);
   return (gpu_data.ivbo_bounds ? gpu_data.ivbo_bounds->getIndirectVboPtr() : nullptr);
 }
@@ -1725,14 +1726,17 @@ void PolyDataTable::initBuffers(BaseQueryPolyDataTable::PerGpuData& gpu_data) co
     gpu_data.rows_and_polys_per_render_group =
         std::make_unique<RowsAndPolysPerRenderGroup>();
     auto vbo_data = createVBOData(gpu_data.rows_and_polys_per_render_group);
-    gpu_data.vbo = std::make_shared<QueryVertexBuffer>(rsrc_mgr);
-    gpu_data.vbo->create(
-        std::get<1>(vbo_data).get(), std::get<2>(vbo_data), std::get<0>(vbo_data));
+    gpu_data.vbo = std::make_shared<QueryVertexBuffer>(rsrc_mgr,
+                                                       std::get<1>(vbo_data).get(),
+                                                       std::get<2>(vbo_data),
+                                                       std::get<0>(vbo_data));
 
     auto ssbo_data = createSSBOData();
-    gpu_data.ssbo = std::make_shared<QueryShaderStorageBuffer>(rsrc_mgr);
-    gpu_data.ssbo->create(
-        std::get<1>(ssbo_data).get(), std::get<2>(ssbo_data), std::get<0>(ssbo_data));
+    gpu_data.ssbo =
+        std::make_shared<QueryShaderStorageBuffer>(rsrc_mgr,
+                                                   std::get<1>(ssbo_data).get(),
+                                                   std::get<2>(ssbo_data),
+                                                   std::get<0>(ssbo_data));
 
     auto line_data = createLineDrawData();
     gpu_data.ivbo_lines = std::make_shared<QueryIndirectVbo>(rsrc_mgr, line_data);

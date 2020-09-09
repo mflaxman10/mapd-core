@@ -187,7 +187,7 @@ class ResourceManager {
       const PrimitiveTopology topology,
       const Material& material,
       const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-      IndexBuffer* ibo = nullptr) const = 0;
+      const IndexBuffer* ibo = nullptr) const = 0;
 
   virtual PrimitiveAssemblyUqPtr createPrimitiveAssembly(
       std::string_view resource_tracking_string,
@@ -196,7 +196,7 @@ class ResourceManager {
       const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
       const VboLayoutAttrToShaderAttrMap& instances_attr_map,
       const uint32_t num_instances_per_attr = 1,
-      IndexBuffer* instanced_ibo = nullptr) const = 0;
+      const IndexBuffer* instanced_ibo = nullptr) const = 0;
 
   virtual MaterialUqPtr createMaterial(std::string_view resource_tracking_string,
                                        ShaderCacheShPtrVector& caches) const = 0;

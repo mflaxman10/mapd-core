@@ -259,12 +259,11 @@ void QueryRenderManager::bufferVboData(int8_t* data,
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(buffer_mutex_);
 
-  auto query_result_buffer = gpu_data.getQueryResultBuffer();
-  if (query_result_buffer) {
+  auto query_result_vbo = gpu_data.getQueryResultBuffer();
+  if (query_result_vbo) {
     command_queue_->submit([&] {
       DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
-      auto vbo = query_result_buffer->getVertexBufferPtr();
-      vbo->updateSubDataWithLayout(
+      query_result_vbo->updateSubDataWithLayout(
           reinterpret_cast<void*>(data), num_data_bytes, vbo_buffer_offset, nullptr);
     });
   }

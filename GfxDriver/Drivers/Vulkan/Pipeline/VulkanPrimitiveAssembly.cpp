@@ -137,7 +137,7 @@ VulkanPrimitiveAssembly::VulkanPrimitiveAssembly(
     const PrimitiveTopology topology,
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-    IndexBuffer* ibo)
+    const IndexBuffer* ibo)
     : PrimitiveAssembly(topology, vbo_layout_attr_to_shader_attr_map, ibo)
     , one_vertex_count_to_rule_them_all_(0U)
     , one_index_count_to_rule_them_all_(0U) {
@@ -161,7 +161,7 @@ VulkanPrimitiveAssembly::VulkanPrimitiveAssembly(
     const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
     const VboLayoutAttrToShaderAttrMap& instances_attr_map,
     const uint32_t num_instances_per_attr,
-    IndexBuffer* instanced_ibo)
+    const IndexBuffer* instanced_ibo)
     : PrimitiveAssembly(topology)
     , one_vertex_count_to_rule_them_all_(0U)
     , one_index_count_to_rule_them_all_(0U) {
@@ -175,7 +175,7 @@ VulkanPrimitiveAssembly::~VulkanPrimitiveAssembly() {
 void VulkanPrimitiveAssembly::init(
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-    IndexBuffer* ibo) {
+    const IndexBuffer* ibo) {
   // reset
   attribute_descriptions_.clear();
 
@@ -200,7 +200,7 @@ void VulkanPrimitiveAssembly::init(
     // must have a VBO
     CHECK(vbo_layout.first);
     CHECK(vbo_layout.first->getType() == BufferType::kVertexBuffer);
-    auto vbo = static_cast<VertexBuffer*>(vbo_layout.first);
+    auto const* vbo = static_cast<const VertexBuffer*>(vbo_layout.first);
 
     // get the layout
     // if one is not passed in, just use the first one the LM knows about

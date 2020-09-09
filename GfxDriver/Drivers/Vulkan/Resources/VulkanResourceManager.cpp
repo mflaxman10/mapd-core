@@ -170,7 +170,7 @@ PrimitiveAssemblyUqPtr VulkanResourceManager::createPrimitiveAssembly(
     const PrimitiveTopology topology,
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-    IndexBuffer* ibo) const {
+    const IndexBuffer* ibo) const {
   return std::make_unique<VulkanPrimitiveAssembly>(device_ctx_,
                                                    resource_tracking_string,
                                                    topology,
@@ -186,7 +186,7 @@ PrimitiveAssemblyUqPtr VulkanResourceManager::createPrimitiveAssembly(
     const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
     const VboLayoutAttrToShaderAttrMap& instances_attr_map,
     const uint32_t num_instances_per_attr,
-    IndexBuffer* instanced_ibo) const {
+    const IndexBuffer* instanced_ibo) const {
   return std::make_unique<VulkanPrimitiveAssembly>(device_ctx_,
                                                    resource_tracking_string,
                                                    topology,

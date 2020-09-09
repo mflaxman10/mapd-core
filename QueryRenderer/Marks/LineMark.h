@@ -58,7 +58,7 @@ class LineMark : public BaseMark {
       const QueryDataTableShPtr& dataPtr,
       GfxDriver::Material& activeMaterial,
       GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap,
-      GfxDriver::IndexBuffer*& ibo);
+      const GfxDriver::IndexBuffer*& ibo);
 };
 
 };  // namespace QueryRenderer

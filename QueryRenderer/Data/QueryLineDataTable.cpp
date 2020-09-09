@@ -24,7 +24,8 @@ using ::gfx::ShaderBlockLayoutType;
 const std::string BaseQueryLineDataTable::x_coord_name = "x";
 const std::string BaseQueryLineDataTable::y_coord_name = "y";
 
-gfx::VertexBuffer* BaseQueryLineDataTable::getVertexBuffer(const GpuId gpu_id) const {
+const gfx::VertexBuffer* BaseQueryLineDataTable::getVertexBuffer(
+    const GpuId gpu_id) const {
   auto itr = per_gpu_data_.find(gpu_id);
   RUNTIME_EX_ASSERT(
       itr != per_gpu_data_.end(),
@@ -34,7 +35,7 @@ gfx::VertexBuffer* BaseQueryLineDataTable::getVertexBuffer(const GpuId gpu_id) c
   return (itr->second.vbo ? itr->second.vbo->getVertexBufferPtr() : nullptr);
 }
 
-gfx::IndexBuffer* BaseQueryLineDataTable::getIndexBuffer(const GpuId gpu_id) const {
+const gfx::IndexBuffer* BaseQueryLineDataTable::getIndexBuffer(const GpuId gpu_id) const {
   auto itr = per_gpu_data_.find(gpu_id);
   RUNTIME_EX_ASSERT(
       itr != per_gpu_data_.end(),
@@ -44,7 +45,7 @@ gfx::IndexBuffer* BaseQueryLineDataTable::getIndexBuffer(const GpuId gpu_id) con
   return (itr->second.ibo ? itr->second.ibo->getIndexBufferPtr() : nullptr);
 }
 
-gfx::ShaderStorageBuffer* BaseQueryLineDataTable::getShaderStorageBuffer(
+const gfx::ShaderStorageBuffer* BaseQueryLineDataTable::getShaderStorageBuffer(
     const GpuId gpu_id) const {
   auto itr = per_gpu_data_.find(gpu_id);
   RUNTIME_EX_ASSERT(
@@ -55,7 +56,7 @@ gfx::ShaderStorageBuffer* BaseQueryLineDataTable::getShaderStorageBuffer(
   return (itr->second.ssbo ? itr->second.ssbo->getShaderStorageBufferPtr() : nullptr);
 }
 
-gfx::IndirectDrawVertexBuffer* BaseQueryLineDataTable::getIndirectDrawVertexBuffer(
+const gfx::IndirectDrawVertexBuffer* BaseQueryLineDataTable::getIndirectDrawVertexBuffer(
     const GpuId gpu_id) const {
   auto itr = per_gpu_data_.find(gpu_id);
   RUNTIME_EX_ASSERT(
@@ -66,7 +67,7 @@ gfx::IndirectDrawVertexBuffer* BaseQueryLineDataTable::getIndirectDrawVertexBuff
   return (itr->second.ind_vbo ? itr->second.ind_vbo->getIndirectVboPtr() : nullptr);
 }
 
-gfx::IndirectDrawIndexBuffer* BaseQueryLineDataTable::getIndirectDrawIndexBuffer(
+const gfx::IndirectDrawIndexBuffer* BaseQueryLineDataTable::getIndirectDrawIndexBuffer(
     const GpuId gpu_id) const {
   auto itr = per_gpu_data_.find(gpu_id);
   RUNTIME_EX_ASSERT(
@@ -1355,16 +1356,17 @@ void LineDataTable::initBuffers(BaseQueryLineDataTable::PerGpuData& gpu_data) co
 
     // TODO(adb): flag whether or not to use index buffer
     auto vbo_data = createVBOData();
-    gpu_data.vbo = std::make_shared<QueryVertexBuffer>(rsrc_mgr);
-    gpu_data.vbo->create(std::get<1>(vbo_data).get(),
-                         num_verts_ * std::get<2>(vbo_data),
-                         std::get<0>(vbo_data));
+    gpu_data.vbo = std::make_shared<QueryVertexBuffer>(rsrc_mgr,
+                                                       std::get<1>(vbo_data).get(),
+                                                       num_verts_ * std::get<2>(vbo_data),
+                                                       std::get<0>(vbo_data));
 
     auto ssbo_data = createSSBOData();
-    gpu_data.ssbo = std::make_shared<QueryShaderStorageBuffer>(rsrc_mgr);
-    gpu_data.ssbo->create(std::get<1>(ssbo_data).get(),
-                          num_rows_ * std::get<2>(ssbo_data),
-                          std::get<0>(ssbo_data));
+    gpu_data.ssbo =
+        std::make_shared<QueryShaderStorageBuffer>(rsrc_mgr,
+                                                   std::get<1>(ssbo_data).get(),
+                                                   num_rows_ * std::get<2>(ssbo_data),
+                                                   std::get<0>(ssbo_data));
 
     auto ibo_data = createIBOData();
     gpu_data.ibo = std::make_shared<QueryIndexBuffer>(rsrc_mgr, ibo_data);

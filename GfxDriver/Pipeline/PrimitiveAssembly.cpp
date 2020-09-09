@@ -9,7 +9,7 @@ PrimitiveAssembly::PrimitiveAssembly(const PrimitiveTopology topology)
 
 PrimitiveAssembly::PrimitiveAssembly(const PrimitiveTopology topology,
                                      const VboLayoutAttrToShaderAttrMap& attr_map,
-                                     IndexBuffer* index_buffer)
+                                     const IndexBuffer* index_buffer)
     : topology_{topology}
     , vertex_buffer_{attr_map.begin()->first.first}
     , index_buffer_{index_buffer} {}
@@ -20,12 +20,12 @@ PrimitiveAssembly::~PrimitiveAssembly() {
   }
 }
 
-void PrimitiveAssembly::addDependency(PrimitiveAssemblyDependency* dependency) {
+void PrimitiveAssembly::addDependency(const PrimitiveAssemblyDependency* dependency) {
   dependency->addDependent(this);
   dependencies_.insert(dependency);
 }
 
-void PrimitiveAssembly::removeDependency(PrimitiveAssemblyDependency* dependency) {
+void PrimitiveAssembly::removeDependency(const PrimitiveAssemblyDependency* dependency) {
   dependencies_.erase(dependency);
 }
 

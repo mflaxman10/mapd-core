@@ -13,8 +13,7 @@ class LayoutBuffer : public BufferWrapper {
 
   virtual ~LayoutBuffer() override = default;
 
-  BufferLayoutManager& getLayoutManager();
-  const BufferLayoutManager& getLayoutManager() const;
+  BufferLayoutManager& getLayoutManager() const;
 
   void makeEmpty() override;
 

@@ -382,7 +382,7 @@ void LineMark::_buildPrimitiveAssemblyData(
     const QueryDataTableShPtr& dataPtr,
     GfxDriver::Material& activeMaterial,
     GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap,
-    GfxDriver::IndexBuffer*& ibo) {
+    const GfxDriver::IndexBuffer*& ibo) {
   int cnt = 0;
   int vboSize = 0;
   int itrSize = 0;
@@ -416,7 +416,7 @@ void LineMark::_buildPrimitiveAssemblyData(
 void LineMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
   CHECK(!gpuData.strokeMaterials.empty());
   VboLayoutAttrToShaderAttrMap attrMap;
-  GfxDriver::IndexBuffer* ibo = nullptr;
+  const GfxDriver::IndexBuffer* ibo = nullptr;
   _buildPrimitiveAssemblyData(gpuData.getGpuId(),
                               _propBufLocState.vboProps,
                               _dataPtr,

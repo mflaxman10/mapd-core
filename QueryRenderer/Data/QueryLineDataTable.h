@@ -13,11 +13,13 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
       : BaseQueryDataTable(type, QueryDataTableBaseType::LINE) {}
   ~BaseQueryLineDataTable() override {}
 
-  gfx::VertexBuffer* getVertexBuffer(const GpuId gpu_id) const;
-  gfx::IndexBuffer* getIndexBuffer(const GpuId gpu_id) const;
-  gfx::ShaderStorageBuffer* getShaderStorageBuffer(const GpuId gpu_id) const;
-  gfx::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer(const GpuId gpu_id) const;
-  gfx::IndirectDrawIndexBuffer* getIndirectDrawIndexBuffer(const GpuId gpu_id) const;
+  const gfx::VertexBuffer* getVertexBuffer(const GpuId gpu_id) const;
+  const gfx::IndexBuffer* getIndexBuffer(const GpuId gpu_id) const;
+  const gfx::ShaderStorageBuffer* getShaderStorageBuffer(const GpuId gpu_id) const;
+  const gfx::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer(
+      const GpuId gpu_id) const;
+  const gfx::IndirectDrawIndexBuffer* getIndirectDrawIndexBuffer(
+      const GpuId gpu_id) const;
 
   bool isEmpty() const { return per_gpu_data_.empty(); }
   bool usesGpu(const GpuId gpu_id) const {

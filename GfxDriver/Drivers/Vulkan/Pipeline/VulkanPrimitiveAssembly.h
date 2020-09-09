@@ -14,7 +14,7 @@ class VulkanPrimitiveAssembly : public PrimitiveAssembly {
       const PrimitiveTopology topology,
       const Material& material,
       const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-      IndexBuffer* ibo);
+      const IndexBuffer* ibo);
   explicit VulkanPrimitiveAssembly(const DeviceContext& device_ctx,
                                    std::string_view resource_tracking_string,
                                    const PrimitiveTopology topology,
@@ -22,7 +22,7 @@ class VulkanPrimitiveAssembly : public PrimitiveAssembly {
                                    const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
                                    const VboLayoutAttrToShaderAttrMap& instances_attr_map,
                                    const uint32_t num_instances_per_attr,
-                                   IndexBuffer* instanced_ibo);
+                                   const IndexBuffer* instanced_ibo);
   VulkanPrimitiveAssembly() = delete;
   ~VulkanPrimitiveAssembly();
 
@@ -43,7 +43,7 @@ class VulkanPrimitiveAssembly : public PrimitiveAssembly {
  protected:
   void init(const Material& material,
             const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-            IndexBuffer* ibo);
+            const IndexBuffer* ibo);
   void shutdown();
 
  private:

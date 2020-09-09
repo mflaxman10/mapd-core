@@ -355,7 +355,7 @@ void BaseRenderProperty::addToVboAttrMap(
           " addToVboAttrMap(): A vertex buffer is not defined. Cannot add vbo attrs to "
           "vbo->shader attr map.");
 
-  GfxDriver::VertexBuffer* glVbo = itr->second.vbo.lock()->getVertexBufferPtr();
+  auto const* glVbo = itr->second.vbo.lock()->getVertexBufferPtr();
   auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(_dataPtr);
   auto pair =
       std::make_pair(glVbo, (dataPtr ? dataPtr->getVboGLBufferLayout() : nullptr));

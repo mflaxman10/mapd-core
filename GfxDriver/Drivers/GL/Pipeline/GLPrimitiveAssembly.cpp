@@ -44,7 +44,7 @@ GLPrimitiveAssembly::GLPrimitiveAssembly(
     const PrimitiveTopology topology,
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-    IndexBuffer* ibo)
+    const IndexBuffer* ibo)
     : PrimitiveAssembly(topology, vbo_layout_attr_to_shader_attr_map, ibo)
     , device_ctx_(device_ctx) {
   auto& gl_rsrc_mgr = static_cast<GLResourceManager&>(
@@ -74,7 +74,7 @@ GLPrimitiveAssembly::GLPrimitiveAssembly(
     const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
     const VboLayoutAttrToShaderAttrMap& instances_attr_map,
     const uint32_t num_instances_per_attr,
-    IndexBuffer* instanced_ibo)
+    const IndexBuffer* instanced_ibo)
     : PrimitiveAssembly(topology), device_ctx_(device_ctx) {
   auto& glResourceMgr = static_cast<GLResourceManager&>(
       OpenGLContext::getGLFromDevice(device_ctx_)->getResourceManager());

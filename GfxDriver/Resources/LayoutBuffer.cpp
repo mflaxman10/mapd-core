@@ -6,10 +6,7 @@ LayoutBuffer::LayoutBuffer(resource_ptr<Buffer> buffer)
     : BufferWrapper(std::move(buffer))
     , layout_mgr_(std::make_unique<BufferLayoutManager>(*this)) {}
 
-BufferLayoutManager& LayoutBuffer::getLayoutManager() {
-  return *layout_mgr_;
-}
-const BufferLayoutManager& LayoutBuffer::getLayoutManager() const {
+BufferLayoutManager& LayoutBuffer::getLayoutManager() const {
   return *layout_mgr_;
 }
 

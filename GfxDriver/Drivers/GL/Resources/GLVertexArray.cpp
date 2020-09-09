@@ -26,7 +26,7 @@ GLVertexArray::GLVertexArray(
     const DeviceContext& device_ctx,
     const Material& material,
     const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-    IndexBuffer* ibo)
+    const IndexBuffer* ibo)
     : GLVertexArray(device_ctx) {
   auto [curr_vao, curr_vbo, curr_ibo] = preInitialize();
   for (auto& item : vbo_layout_attr_to_shader_attr_map) {
@@ -41,7 +41,7 @@ GLVertexArray::GLVertexArray(const DeviceContext& device_ctx,
                              const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
                              const VboLayoutAttrToShaderAttrMap& instances_attr_map,
                              const uint32_t num_instances_per_attr,
-                             IndexBuffer* instanced_ibo)
+                             const IndexBuffer* instanced_ibo)
     : GLVertexArray(device_ctx) {
   auto [curr_vao, curr_vbo, curr_ibo] = preInitialize();
   for (auto& item : instanced_attr_map) {
@@ -98,7 +98,7 @@ void GLVertexArray::validateBuffers() {
   BufferLayoutShPtr layout_to_use;
   for (auto& used_vbo : used_vbos_) {
     std::vector<std::pair<BufferLayoutShPtr, BufferLayoutShPtr>> buffer_replacements;
-    auto vbo = used_vbo.second.vbo;
+    auto const* vbo = used_vbo.second.vbo;
     if (!vbo) {
       THROW_RUNTIME_EX("A vbo used by vertex array " +
                        std::to_string(getResourceHandle()) +
@@ -220,7 +220,7 @@ void GLVertexArray::setVboLayoutAttrs(const Material& material,
   // must have a VBO
   CHECK(vbo_layout.first);
   CHECK(vbo_layout.first->getType() == BufferType::kVertexBuffer);
-  auto vbo = static_cast<VertexBuffer*>(vbo_layout.first);
+  auto const* vbo = static_cast<const VertexBuffer*>(vbo_layout.first);
 
   // get the layout
   // if one is not passed in, just use the first one the LM knows about
@@ -337,7 +337,7 @@ std::tuple<gl::GLint, gl::GLint, gl::GLint> GLVertexArray::preInitialize() {
   return std::make_tuple(curr_vao, curr_vbo, curr_ibo);
 }
 
-void GLVertexArray::postInitialize(IndexBuffer* ibo,
+void GLVertexArray::postInitialize(const IndexBuffer* ibo,
                                    gl::GLint curr_vao,
                                    gl::GLint curr_vbo,
                                    gl::GLint curr_ibo) {
@@ -357,7 +357,7 @@ void GLVertexArray::postInitialize(IndexBuffer* ibo,
   setUsable();
 }
 
-void GLVertexArray::addVertexBuffer(VertexBuffer* vbo,
+void GLVertexArray::addVertexBuffer(const VertexBuffer* vbo,
                                     const BufferLayoutShPtr& layout,
                                     const bool is_instances_buffer) {
   auto itr = used_vbos_.find(vbo);
@@ -414,7 +414,7 @@ void GLVertexArray::syncWithVBOs() {
   num_vertices_cache_.clear();
   num_instances_cache_.clear();
 
-  VertexBuffer* vbo = nullptr;
+  const VertexBuffer* vbo = nullptr;
 
   std::vector<const VertexBuffer*> vbos_to_delete;
   for (auto const& used_vbo : used_vbos_) {

@@ -10,6 +10,7 @@ class PrimitiveAssemblyDependency {
  public:
   ~PrimitiveAssemblyDependency() { removeAllDependents(); }
 
+ protected:
   void removeAllDependents() {
     for (auto const& dependent : dependents_) {
       dependent->removeDependency(this);
@@ -23,12 +24,15 @@ class PrimitiveAssemblyDependency {
     }
   }
 
-  void addDependent(PrimitiveAssembly* dependent) { dependents_.insert(dependent); }
-
-  void removeDependent(PrimitiveAssembly* dependent) { dependents_.erase(dependent); }
-
  private:
-  std::unordered_set<PrimitiveAssembly*> dependents_;
+  void addDependent(PrimitiveAssembly* dependent) const { dependents_.insert(dependent); }
+  void removeDependent(PrimitiveAssembly* dependent) const {
+    dependents_.erase(dependent);
+  }
+
+  mutable std::unordered_set<PrimitiveAssembly*> dependents_;
+
+  friend class PrimitiveAssembly;
 };
 
 }  // namespace gfx

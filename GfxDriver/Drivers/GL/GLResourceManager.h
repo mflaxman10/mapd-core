@@ -71,14 +71,14 @@ class GLResourceManager : public ResourceManager {
       std::string_view resource_tracking_string,
       const Material& material,
       const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-      IndexBuffer* ibo = nullptr);  // GL ONLY!
+      const IndexBuffer* ibo = nullptr);  // GL ONLY!
   resource_ptr<GLVertexArray> createInstancingVertexArray(
       std::string_view resource_tracking_string,
       const Material& material,
       const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
       const VboLayoutAttrToShaderAttrMap& instances_attr_map,
       const uint32_t num_instances_per_attr = 1,
-      IndexBuffer* instanced_ibo = nullptr);  // GL ONLY!
+      const IndexBuffer* instanced_ibo = nullptr);  // GL ONLY!
 
   void destroyFramebuffer(resource_ptr<Framebuffer> framebuffer) final;
   void destroyVertexArray(resource_ptr<GLVertexArray> vao);  // GL ONLY!
@@ -107,7 +107,7 @@ class GLResourceManager : public ResourceManager {
       const PrimitiveTopology topology,
       const Material& material,
       const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-      IndexBuffer* ibo = nullptr) const final;
+      const IndexBuffer* ibo = nullptr) const final;
   PrimitiveAssemblyUqPtr createPrimitiveAssembly(
       std::string_view resource_tracking_string,
       const PrimitiveTopology topology,
@@ -115,7 +115,7 @@ class GLResourceManager : public ResourceManager {
       const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
       const VboLayoutAttrToShaderAttrMap& instances_attr_map,
       const uint32_t num_instances_per_attr = 1,
-      IndexBuffer* instanced_ibo = nullptr) const final;
+      const IndexBuffer* instanced_ibo = nullptr) const final;
   MaterialUqPtr createMaterial(std::string_view resource_tracking_string,
                                ShaderCacheShPtrVector& caches) const final;
   MaterialUqPtr cloneMaterial(const Material& material_to_clone) const final;

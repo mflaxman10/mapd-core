@@ -12,7 +12,7 @@ namespace gfx {
 
 using VboAttrToShaderAttrPair = std::pair<std::string, std::string>;
 using VboAttrToShaderAttrList = std::vector<VboAttrToShaderAttrPair>;
-using VboAndLayoutPair = std::pair<VertexBuffer*, BufferLayoutShPtr>;
+using VboAndLayoutPair = std::pair<const VertexBuffer*, BufferLayoutShPtr>;
 using VboLayoutAttrToShaderAttrMap = std::map<VboAndLayoutPair, VboAttrToShaderAttrList>;
 
 class PrimitiveAssemblyDependency;
@@ -36,7 +36,7 @@ class PrimitiveAssembly {
   explicit PrimitiveAssembly(
       const PrimitiveTopology topology,
       const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-      IndexBuffer* index_buffer);
+      const IndexBuffer* index_buffer);
   PrimitiveAssembly() = delete;
   virtual ~PrimitiveAssembly();
 
@@ -51,14 +51,14 @@ class PrimitiveAssembly {
   virtual void markDirty() = 0;
 
   PrimitiveTopology getTopology() const { return topology_; }
-  void addDependency(PrimitiveAssemblyDependency* dependency);
-  void removeDependency(PrimitiveAssemblyDependency* dependency);
+  void addDependency(const PrimitiveAssemblyDependency* dependency);
+  void removeDependency(const PrimitiveAssemblyDependency* dependency);
 
  private:
-  std::unordered_set<PrimitiveAssemblyDependency*> dependencies_;
-  PrimitiveTopology topology_;
-  VertexBuffer* vertex_buffer_;
-  IndexBuffer* index_buffer_;
+  std::unordered_set<const PrimitiveAssemblyDependency*> dependencies_;
+  const PrimitiveTopology topology_;
+  const VertexBuffer* vertex_buffer_;
+  const IndexBuffer* index_buffer_;
 };
 
 }  // namespace gfx
